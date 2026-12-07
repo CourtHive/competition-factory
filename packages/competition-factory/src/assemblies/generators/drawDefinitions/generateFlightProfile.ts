@@ -11,7 +11,13 @@ import { ensureInt } from '@Tools/ensureInt';
 import { UUID } from '@Tools/UUID';
 
 // constants and types
-import { EXISTING_FLIGHT, INVALID_VALUES, ErrorType, MISSING_EVENT } from '@Constants/errorConditionConstants';
+import {
+  EXISTING_FLIGHT,
+  INVALID_PARTICIPANT_IDS,
+  INVALID_VALUES,
+  ErrorType,
+  MISSING_EVENT,
+} from '@Constants/errorConditionConstants';
 import { Flight, FlightProfile, ScaleAttributes, ScaleSortMethod, ScaledEntry } from '@Types/factoryTypes';
 import { ENTRIES_SCOPE_UNFLIGHTED, SPLIT_SHUTTLE, SPLIT_WATERFALL } from '@Constants/flightConstants';
 import { Entry, Event, StageTypeUnion, Tournament } from '@Types/tournamentTypes';
@@ -108,6 +114,19 @@ export function generateFlightProfile(params: GenerateFlightProfileArgs): {
     .filter(({ participantId }: { participantId: string }) => inScope(participantId))
     .filter((entry: { scaleValue?: unknown }) => !scaleRange || inScaleRange({ entry, scaleRange, scaleAttributes }));
 
+  // a scaled participant must have an entry in the event; a stale one is refused rather than flighted as nothing
+  const eventEntryParticipantIds = new Set(eventEntries.map(getParticipantId));
+  const unentered = scaledEntries
+    .map(getParticipantId)
+    .filter((participantId: string) => !eventEntryParticipantIds.has(participantId));
+  if (unentered.length) {
+    return decorateResult({
+      result: { error: INVALID_PARTICIPANT_IDS },
+      context: { participantIds: unentered },
+      stack,
+    });
+  }
+
   const scaledEntryParticipantIds = new Set(scaledEntries.map(getParticipantId));
   // a rating band leaves unrated entries out
   const unscaledEntries = shuffleArray(
@@ -139,8 +158,8 @@ export function generateFlightProfile(params: GenerateFlightProfileArgs): {
     ? Math.max(0, ...existingFlights.map(({ flightNumber }) => ensureInt(flightNumber) || 0))
     : 0;
 
-  // default is SPLIT_LEVEL_BASED - Evenly chunk sorted entries
-  // TODO(B10): Six entrants split into four level flights produce sizes 2, 2, 2 and 0.
+  // default is SPLIT_LEVEL_BASED - Evenly chunk sorted entries. Chunks are filled in order, so six entrants across four
+  // flights are 2, 2, 2 and 0: balancing would leave a flight of one entrant, which cannot be played.
   const chunkSize = Math.ceil(entriesCount / flightsCount);
   let splitEntries = chunkArray(flightEntries, chunkSize);
 
@@ -158,14 +177,18 @@ export function generateFlightProfile(params: GenerateFlightProfileArgs): {
   function getDrawEntries(entriesChunk) {
     return (entriesChunk ?? [])
       .map(({ participantId, scaleValue }: { participantId: string; scaleValue }) => {
-        // TODO(B10): A stale scaled participant without an event entry leaves an empty entry in the flight.
+        // every split participant has an event entry (a stale scaled participant is refused above)
         const entry = eventEntries.find((entry: Entry) => entry.participantId === participantId);
-        // TODO(B10): Refreshing a scale value from 9 to 0 retains 9; a missing value is never filled.
-        // A structured WTN rating is also copied onto an entry field declared numeric.
-        if (entry?.scaleValue && scaleValue) entry.scaleValue = scaleValue;
+        // the current rating replaces whatever the entry held, 0 included; the entry field is numeric, so a structured
+        // scale value (WTN carries a rating and a confidence) is resolved to its number
+        const value = resolveScaleValueNumber(scaleValue, {
+          accessor: scaleAttributes?.accessor,
+          scaleName: scaleAttributes?.scaleName,
+        });
+        if (entry && value !== undefined) entry.scaleValue = value;
         return entry;
       })
-      .sort((a, b) => a.scaleValue - b.scaleValue);
+      .sort(byScaleValue);
   }
 
   const flights = generateRange(0, flightsCount).map((index) => {
@@ -193,6 +216,17 @@ export function generateFlightProfile(params: GenerateFlightProfileArgs): {
     ...(appendFlights && { newFlights: flights }),
     ...(getDevContext() && { splitEntries: cloneData(splitEntries) }),
   };
+}
+
+// ascending by rating (0 is a rating); unrated entries follow every rated one, and the stable sort keeps ties, the
+// unrated included, in their input order
+function byScaleValue(a: Entry, b: Entry): number {
+  const aValue = resolveScaleValueNumber(a.scaleValue);
+  const bValue = resolveScaleValueNumber(b.scaleValue);
+  if (aValue === undefined || bValue === undefined) {
+    return (aValue === undefined ? 1 : 0) - (bValue === undefined ? 1 : 0);
+  }
+  return aValue - bValue;
 }
 
 type InScaleRangeArgs = {

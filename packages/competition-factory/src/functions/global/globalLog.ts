@@ -1,5 +1,6 @@
 import { finishingRoundRuntime } from '@Tools/finishingRoundRuntime';
 import { getDevContext } from '@Global/state/globalState';
+import { makeDeepCopy } from '@Tools/makeDeepCopy';
 import { installDevLog } from '@Tools/runtime';
 import { isString } from '@Tools/objects';
 import { logColors } from './logColors';
@@ -18,8 +19,8 @@ export function popGlobalLog() {
 }
 
 export function getGlobalLog(purge?: boolean) {
-  // TODO(B10): Changing an object in the returned array also changes the entry retained in the log.
-  const globalLogCopy = globalLog.slice();
+  // each entry is copied: a caller editing what it was given must not edit the retained log
+  const globalLogCopy = globalLog.map((entry) => makeDeepCopy(entry, false, true));
   if (purge) {
     globalLog.length = 0;
   }

@@ -43,7 +43,7 @@ export function processEventEntry({
 
   if (withSeeding) {
     if (seedAssignments) (participant.events as EventEntryMap)[eventId].seedAssignments = seedAssignments;
-    // TODO(B10): A numeric zero seed is dropped even when the same entry retains a zero ranking.
-    if (seedValue) (participant.events as EventEntryMap)[eventId].seedValue = seedValue;
+    // a zero seed is a value, kept like a zero ranking
+    if (seedValue != null) (participant.events as EventEntryMap)[eventId].seedValue = seedValue;
   }
 }

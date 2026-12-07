@@ -1,4 +1,5 @@
 import { getSideRatings } from '@Generators/drawDefinitions/drawTypes/adHoc/drawMatic/getSideRatings';
+import { pairingHash } from '@Generators/drawDefinitions/drawTypes/adHoc/drawMatic/generateCandidate';
 import mocksEngine from '@Assemblies/engines/mock';
 import tournamentEngine from '@Engines/syncEngine';
 import { expect, it } from 'vitest';
@@ -46,14 +47,20 @@ it('reads a ScaleItem rating by its scale accessor, and a pair as the sum of its
   });
   const adHocRatings = { a: scaleItem(10), b: scaleItem(12.5), c: 7, d: 3 };
 
-  expect(getSideRatings({ adHocRatings, scaleName: WTN, pairing: 'a|b' } as any)).toEqual([10, 12.5]);
-  expect(getSideRatings({ adHocRatings, scaleName: WTN, pairing: 'c|d' } as any)).toEqual([7, 3]);
+  expect(getSideRatings({ adHocRatings, scaleName: WTN, pairing: pairingHash('a', 'b') } as any)).toEqual([10, 12.5]);
+  expect(getSideRatings({ adHocRatings, scaleName: WTN, pairing: pairingHash('c', 'd') } as any)).toEqual([7, 3]);
 
   const tournamentParticipants = [
     { participantId: 'ab', individualParticipantIds: ['a', 'b'] },
     { participantId: 'cd', individualParticipantIds: ['c', 'd'] },
   ];
   expect(
-    getSideRatings({ tournamentParticipants, adHocRatings, scaleName: WTN, eventType: DOUBLES, pairing: 'ab|cd' }),
+    getSideRatings({
+      tournamentParticipants,
+      adHocRatings,
+      scaleName: WTN,
+      eventType: DOUBLES,
+      pairing: pairingHash('ab', 'cd'),
+    }),
   ).toEqual([22.5, 10]);
 });

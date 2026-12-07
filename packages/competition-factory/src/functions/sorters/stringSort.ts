@@ -17,7 +17,14 @@
 // Intl.Collator coerces values to strings before comparing them.
 const collator: { compare(a: unknown, b: unknown): number } = new Intl.Collator('en');
 
+// The collator treats canonically equivalent spellings (a composed é and e + combining accent) as
+// equal. Callers build pair keys from sorted IDs, so distinct strings must never tie: a tie is broken by
+// code units, which makes the order total and the key independent of input order.
 export function stringSort(a: unknown, b: unknown) {
-  // TODO(B10): Distinct IDs using equivalent accent spellings compare equal, so reversing a pair can change its key.
-  return collator.compare(a || '', b || '');
+  const first = String(a || '');
+  const second = String(b || '');
+  const collated = collator.compare(first, second);
+  if (collated) return collated;
+  if (first === second) return 0;
+  return first < second ? -1 : 1;
 }

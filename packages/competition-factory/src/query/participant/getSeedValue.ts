@@ -8,8 +8,9 @@ export function getSeedValue({ participant, drawId, event }) {
 
   const { categoryName, ageCategoryCode } = event?.category ?? {};
 
-  // TODO(B10): When the category name has no seeding scale, its age code is skipped in favor of the event ID.
-  const potentialScaleNames = [drawId, categoryName || ageCategoryCode, event?.eventId].filter(Boolean);
+  // Each candidate is tried in turn: a category name without a seeding scale falls through to its age code
+  // before the event ID.
+  const potentialScaleNames = [drawId, categoryName, ageCategoryCode, event?.eventId].filter(Boolean);
 
   for (const scaleName of potentialScaleNames) {
     const result = participantScaleItem({

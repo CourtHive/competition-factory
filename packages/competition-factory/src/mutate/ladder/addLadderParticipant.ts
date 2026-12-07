@@ -56,8 +56,9 @@ function ratingOf({ participant, ratingType, dynamic, eventType }: RatingOfArgs)
     const scaleValue: unknown = result?.scaleItem?.scaleValue;
     return parameters?.accessor && isObject(scaleValue) ? scaleValue[parameters.accessor] : scaleValue;
   };
-  // TODO(B10): A nonnumeric dynamic rating masks a usable published rating when seating a newcomer.
-  return (dynamic ? read(`${ratingType}.${DYNAMIC}`) : undefined) ?? read(ratingType);
+  // Only a numeric dynamic value can place anyone; otherwise the published rating is the one to use.
+  const dynamicValue = dynamic ? read(`${ratingType}.${DYNAMIC}`) : undefined;
+  return typeof dynamicValue === 'number' ? dynamicValue : read(ratingType);
 }
 
 /**

@@ -103,7 +103,7 @@ export function removeStructure(params: RemoveStructureArgs) {
   // have to re-derive the whole draw to find them — and `winnerMatchUpId`/`loserMatchUpId` are
   // projected read-model columns, so a missed edge is a silently stale row, not a cosmetic gap.
   // `drawDefinition` IS passed, and the draw notice it triggers is not redundant: `modifyDrawNotice`
-  // calls `addNotice` with `key: drawDefinition.drawId`, so every draw notice for this draw collapses
+  // keys its `addNotice` by the draw (within its tournament), so every draw notice for this draw collapses
   // onto the single one dispatched above. Measured on FIRST_MATCH_LOSER_CONSOLATION — 24 matchUp
   // notices at drawSize 32 and 48 at 64, ONE draw notice either way, with and without it.
   //

@@ -184,14 +184,18 @@ function processIndividualParticipantIds({
 }) {
   const missingParticipantIds: string[] = [];
 
-  for (const individualParticipantId of individualParticipantIds) {
+  // only a PAIR, TEAM or GROUP has members: ids stored on any other participant make no membership
+  const groupingKey = participantType && typeMap[participantType as keyof typeof typeMap];
+  if (!groupingKey) return { missingParticipantIds };
+
+  // a stored grouping that names an individual twice lists that individual's membership once
+  for (const individualParticipantId of new Set(individualParticipantIds)) {
     const individualParticipant = participantMap[individualParticipantId]?.participant;
     if (!individualParticipant) {
       missingParticipantIds.push(individualParticipantId);
       continue;
     }
-    // TODO(B10): Member IDs on an INDIVIDUAL or an untyped participant throw during map construction.
-    individualParticipant[typeMap[participantType as keyof typeof typeMap]].push(participantId);
+    individualParticipant[groupingKey].push(participantId);
 
     if ([TEAM, GROUP].includes(participantType!)) {
       const { participantRoleResponsibilities, participantOtherName, participantName, participantId, teamId } =
@@ -207,21 +211,22 @@ function processIndividualParticipantIds({
     }
 
     if (participantType === PAIR) {
-      // TODO(B10): A PAIR with the same player twice stores a missing partner under the key "undefined".
+      // a stored pair of one person has no partner to record
       const partnerParticipantId = individualParticipantIds.find((id) => id !== individualParticipantId);
-      participantMap[individualParticipantId].pairIdMap[participantId] = partnerParticipantId!;
-      participantMap[individualParticipantId].pairIdMap[partnerParticipantId!] = participantId;
+      if (partnerParticipantId !== undefined) {
+        participantMap[individualParticipantId].pairIdMap[participantId] = partnerParticipantId;
+        participantMap[individualParticipantId].pairIdMap[partnerParticipantId] = participantId;
+      }
     }
   }
 
   return { missingParticipantIds };
 }
 
-// Slots start as ID maps. The stored participant is copied in on the second pass.
-type ParticipantMapSlot = Omit<ParticipantMap[string], 'participant' | 'potentialMatchUps'> & {
+// Slots start as ID maps (potentialMatchUps stays one, keyed by matchUpId, until getParticipants returns its values).
+// The stored participant is copied in on the second pass.
+type ParticipantMapSlot = Omit<ParticipantMap[string], 'participant'> & {
   participant: Partial<ParticipantMap[string]['participant']>;
-  potentialMatchUps:
-    ParticipantMap[string]['potentialMatchUps'] | Record<string, ParticipantMap[string]['potentialMatchUps'][number]>;
 };
 
 function initializeParticipantId({
@@ -245,7 +250,6 @@ function initializeParticipantId({
 
   participantMap[participantId] = {
     structureParticipation: idMap(),
-    // TODO(B10): The internal map declares potentialMatchUps as an array but stores an ID map until hydration.
     potentialMatchUps: idMap(),
     scheduleConflicts: idMap(),
     scheduleItems: [],

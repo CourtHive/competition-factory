@@ -6,6 +6,7 @@ import { resolveScaleValueNumber } from '@Query/scales/resolveScaleValue';
 import { getParticipants } from '@Query/participants/getParticipants';
 import { validateTieFormat } from '@Validators/validateTieFormat';
 import { pairKey } from '@Mutate/participants/participantsIndex';
+import { isCollectionGender } from '@Validators/isCollectionGender';
 import { getParticipantId } from '@Functions/global/extractors';
 import type { HydratedParticipant } from '@Types/hydrated';
 import type { GeneratedPair } from '@Types/factoryTypes';
@@ -23,6 +24,7 @@ import { ResultType, LineUp } from '@Types/factoryTypes';
 import { TEAM_EVENT } from '@Constants/eventConstants';
 import { PAIR } from '@Constants/participantConstants';
 import { coercedGender } from '@Helpers/coercedGender';
+import { coercedSex } from '@Helpers/coercedSex';
 import { SUCCESS } from '@Constants/resultConstants';
 import { RANKING } from '@Constants/scaleConstants';
 import { isGendered } from '@Validators/isGendered';
@@ -30,6 +32,7 @@ import { isMixed } from '@Validators/isMixed';
 import {
   DRAW_DEFINITION_NOT_FOUND,
   INVALID_EVENT_TYPE,
+  INVALID_GENDER,
   INVALID_TIE_FORMAT,
   INVALID_VALUES,
   MISSING_TOURNAMENT_RECORD,
@@ -74,15 +77,18 @@ export function generateLineUps(params: GenerateLineUpsArgs): ResultType & {
   tieFormat = tieFormat ?? resolveTieFormat({ drawDefinition, event })?.tieFormat;
 
   if (validateTieFormat({ tieFormat }).error) return { error: INVALID_TIE_FORMAT };
+  // an unrecognised collection gender is refused rather than read as unrestricted
+  const unrecognised = tieFormat?.collectionDefinitions?.find(({ gender }) => !isCollectionGender(gender));
+  if (unrecognised) return { error: INVALID_GENDER, context: { gender: unrecognised.gender } };
 
   if (typeof scaleAccessor !== 'object' && !useDefaultEventRanking)
     return { error: INVALID_VALUES, context: { scaleAccessor } };
 
   const lineUps: { [key: string]: LineUp } = {};
 
-  // TODO(B10): Omitting direct entry statuses leaves every team out of the generated line-ups.
+  // an entry without a status is a direct acceptance, as draw generation reads it
   const targetEntries = (drawDefinition?.entries ?? event?.entries ?? []).filter(
-    (entry) => entry?.entryStatus === DIRECT_ACCEPTANCE,
+    (entry) => entry && (entry.entryStatus ?? DIRECT_ACCEPTANCE) === DIRECT_ACCEPTANCE,
   );
 
   const participantIds = targetEntries.map(getParticipantId);
@@ -161,8 +167,9 @@ export function generateLineUps(params: GenerateLineUpsArgs): ResultType & {
             const coerced = coercedGender(gender);
             const targetGender = coerced && ((isGendered(gender) && coerced) || (isMixed(gender) && [MALE, FEMALE][i]));
             return (
-              // TODO(B10): A roster sex of M fails the MALE collection comparison and leaves its line empty.
-              (!targetGender || targetGender === participant.person?.sex) &&
+              // a roster sex given as a short code (M/F/O) is read as its extended form; an unrecognised
+              // sex matches no gendered line
+              (!targetGender || targetGender === coercedSex(participant.person?.sex)) &&
               !collectionParticipantIds.includes(participant.participantId)
             );
           })?.participantId;

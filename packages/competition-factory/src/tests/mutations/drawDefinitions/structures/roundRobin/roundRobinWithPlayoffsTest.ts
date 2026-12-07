@@ -1,6 +1,7 @@
 import { tallyParticipantResults } from '@Query/matchUps/roundRobinTally/tallyParticipantResults';
 import { defined } from '@Tests/helpers/defined';
 import { allPlayoffPositionsFilled } from '@Query/drawDefinition/structureActions';
+import { getPositionAssignments } from '@Query/drawDefinition/positionsGetter';
 import { generateMatchUpOutcome } from '@Tests/helpers/generateMatchUpOutcome';
 import mocksEngine from '@Assemblies/engines/mock';
 import tournamentEngine from '@Engines/syncEngine';
@@ -96,8 +97,10 @@ export function roundRobinWithPlayoffsTest(params: {
 
   // check that each group has the expected number of possition asignments
   playoffStructures.forEach((structure, index: number) => {
-    // TODO(B10): A round-robin playoff has its seats in groups. Reading them on its container throws.
-    expect(structure.positionAssignments.length).toEqual(playoffGroups[index].positionAssignmentsCount);
+    // a round-robin playoff holds its seats in its groups; getPositionAssignments reads either shape
+    expect(getPositionAssignments({ structure }).positionAssignments.length).toEqual(
+      playoffGroups[index].positionAssignmentsCount,
+    );
   });
 
   const playoffStructureIds = playoffStructures.map((structure: Structure) => structure.structureId);
@@ -164,7 +167,8 @@ export function roundRobinWithPlayoffsTest(params: {
     });
   });
 
-  // TODO(B10): A fifth expected finishing group passes when the draw produces only four.
+  // every expected finishing group must be produced, and no other
+  expect(Object.keys(finishingPositionGroups).length).toEqual(finishingGroupSizes.length);
   Object.keys(finishingPositionGroups).forEach((key, index) => {
     expect(finishingPositionGroups[key].length).toEqual(finishingGroupSizes[index]);
   });
@@ -185,11 +189,12 @@ export function roundRobinWithPlayoffsTest(params: {
   );
 
   updatedPlayoffStructures.forEach((structure, index: number) => {
-    const participantIds = structure.positionAssignments
+    const { positionAssignments } = getPositionAssignments({ structure });
+    const participantIds = positionAssignments
       .map((assignment: PositionAssignment) => assignment.participantId)
       .filter(Boolean);
     expect(participantIds.length).toEqual(playoffGroups[index].participantIdsCount);
-    const byes = structure.positionAssignments.map((assignment: PositionAssignment) => assignment.bye).filter(Boolean);
+    const byes = positionAssignments.map((assignment: PositionAssignment) => assignment.bye).filter(Boolean);
     expect(byes.length).toEqual(playoffGroups[index].byesCount);
   });
 

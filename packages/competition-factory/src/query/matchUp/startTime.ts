@@ -1,8 +1,18 @@
+import { playTimeValue } from '@Query/matchUp/playTimeValue';
+
+// constants and types
 import { START_TIME } from '@Constants/timeItemConstants';
 import type { TimeItem } from '@Types/tournamentTypes';
 
+/**
+ * A matchUp's start of play: a first-class `schedule.startTime`, else the earliest START_TIME timeItem. It reads as
+ * `matchUpEndTime` does, so a schedule carrying both first-class times yields both.
+ */
 export function matchUpStartTime({ matchUp }) {
-  // TODO(B10): A schedule with first-class start and end times yields only the end time from the paired queries.
+  const firstClass = matchUp?.schedule?.startTime;
+  if (firstClass !== undefined && firstClass !== null && firstClass !== '') {
+    return { startTime: playTimeValue(firstClass) };
+  }
   const timeItems = matchUp?.timeItems ?? [];
   const getTimeStamp = (item: TimeItem) => (!item.createdAt ? 0 : new Date(item.createdAt).getTime());
   const startTimeItem = timeItems.reduce((startTimeItem: TimeItem | undefined, timeItem: TimeItem) => {
@@ -12,8 +22,8 @@ export function matchUpStartTime({ matchUp }) {
     return earlierStartTimeItem ? startTimeCandidate : startTimeItem;
   }, undefined);
 
-  // TODO(B10): A non-string time item reaches the schedule details field declared as a string.
-  const startTime = startTimeItem?.itemValue;
+  // the schedule declares a string: a numeric or Date value is given in that form, anything else is not a time
+  const startTime = playTimeValue(startTimeItem?.itemValue);
 
   return { startTime };
 }

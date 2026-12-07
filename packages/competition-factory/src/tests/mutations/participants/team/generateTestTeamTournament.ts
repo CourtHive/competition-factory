@@ -19,8 +19,8 @@ export function generateTeamTournament(params?) {
     singlesCount = 2,
     drawSize = 8,
   } = params || {};
-  // TODO(B10): Tests supply a valueGoal, but the fixture always computes one from the number of rubbers.
-  const valueGoal = Math.ceil((doublesCount + singlesCount) / 2);
+  // a caller's valueGoal is stored as given; without one, a majority of the rubbers is computed
+  const valueGoal = params?.valueGoal ?? Math.ceil((doublesCount + singlesCount) / 2);
   const tieFormat = {
     winCriteria: { valueGoal },
     collectionDefinitions: [

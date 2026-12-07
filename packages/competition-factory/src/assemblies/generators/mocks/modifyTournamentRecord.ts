@@ -114,6 +114,8 @@ function processExistingEvent({
           uniqueParticipantsCount,
           participantsProfile: eventProfile.participantsProfile,
           ratingsParameters: eventProfile.ratingsParameters,
+          // the event's position in the record, which keeps prefixed participant IDs distinct between events
+          eventIndex: tournamentRecord.events?.indexOf(event),
           tournamentRecord,
           eventProfile,
           uuids: eventProfile.uuids,

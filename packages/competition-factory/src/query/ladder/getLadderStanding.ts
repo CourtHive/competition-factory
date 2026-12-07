@@ -104,9 +104,11 @@ export function getLadderStanding(params: StandingArgs): LadderStanding {
           eventType: params.event?.eventType,
         })
       : undefined;
+    // only a numeric dynamic value can rank anyone; otherwise the published rating is used
     const ratingValue =
-      dynamicValue ??
-      readScale({ participant, scaleName: ratingType, scaleAccessor, eventType: params.event?.eventType });
+      typeof dynamicValue === 'number'
+        ? dynamicValue
+        : readScale({ participant, scaleName: ratingType, scaleAccessor, eventType: params.event?.eventType });
     return { participantId: assignment.participantId, ratingValue, storedPosition: assignment.drawPosition };
   });
 

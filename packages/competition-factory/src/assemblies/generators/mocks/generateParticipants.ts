@@ -128,38 +128,25 @@ export function generateParticipants(params: GenerateParticipantsArgs): {
     singlesRatings: Record<string, unknown[]> = {},
     doublesRatings: Record<string, unknown[]> = {};
 
-  const assignResult = (result: ReturnType<typeof genRatings>) => {
-    Object.assign(doublesRankings, result.doublesRankings);
-    Object.assign(singlesRankings, result.singlesRankings);
-    Object.assign(doublesRatings, result.doublesRatings);
-    Object.assign(singlesRatings, result.singlesRatings);
-  };
-
-  if (isObject(category)) {
+  const ratingCategories = [
+    ...(isObject(category) ? [category] : []),
+    ...(Array.isArray(categories) ? categories : []),
+  ];
+  for (const ratingCategory of ratingCategories) {
     const result = genRatings({
+      category: ratingCategory,
       scaledParticipantsCount,
       ratingsParameters,
       participantType,
       ratingsValues,
       rankingRange,
-      category,
       random,
     });
-    assignResult(result);
-  }
-  if (Array.isArray(categories)) {
-    categories.forEach((category) => {
-      const result = genRatings({
-        scaledParticipantsCount,
-        ratingsParameters,
-        participantType,
-        ratingsValues,
-        rankingRange,
-        category,
-        random,
-      });
-      assignResult(result);
-    });
+    if (result.error) return result;
+    Object.assign(doublesRankings, result.doublesRankings);
+    Object.assign(singlesRankings, result.singlesRankings);
+    Object.assign(doublesRatings, result.doublesRatings);
+    Object.assign(singlesRatings, result.singlesRatings);
   }
 
   const countryCodes = countries.filter((country) =>
@@ -405,14 +392,23 @@ function addScaleItem({
     category.ageCategoryCode;
   const itemType = [SCALE, scaleType, eventType, scaleName].join('.');
   const timeItem = { itemValue, itemType };
-  // TODO(B10): A supplied rating of zero is dropped while later nonzero ratings are attached to their participants.
-  if (scaleName && itemValue) {
+  // zero is a rating; only a participant past the end of the generated values has none
+  if (scaleName && itemValue != null) {
     participant.timeItems ??= [];
     participant.timeItems.push(timeItem);
   }
 }
 
-function genRatings(params) {
+type GeneratedScales = {
+  singlesRankings?: Record<string, number[]>;
+  doublesRankings?: Record<string, number[]>;
+  singlesRatings?: Record<string, unknown[]>;
+  doublesRatings?: Record<string, unknown[]>;
+  error?: ErrorType;
+  info?: string;
+};
+
+function genRatings(params): GeneratedScales {
   const { category, scaledParticipantsCount, ratingsParameters, participantType, random, ratingsValues = [] } = params;
   const rankingRange = category.rankingRange || params.rankingRange || [1, 1000];
   const doublesRankings: Record<string, number[]> = {},
@@ -427,14 +423,14 @@ function genRatings(params) {
     const [start, end] = rankingRange ?? [];
     singlesRankings[scaleName] = shuffleArray(generateRange(start, end), random).slice(
       0,
-      scaledParticipantsCount || randomInt(20, 30, random),
+      scaledParticipantsCount ?? randomInt(20, 30, random),
     );
 
     if ([PAIR, TEAM].includes(participantType)) {
       const [start, end] = rankingRange ?? [];
       doublesRankings[scaleName] = shuffleArray(generateRange(start, end), random).slice(
         0,
-        scaledParticipantsCount || randomInt(20, 30, random),
+        scaledParticipantsCount ?? randomInt(20, 30, random),
       );
     }
   }
@@ -457,8 +453,8 @@ function genRatings(params) {
       for (const attribute of attributeKeys) {
         const attributeValue = attributes[attribute];
 
-        // TODO(B10): A null custom rating attribute throws when the generator reads its generator flag.
-        if (typeof attributeValue === 'object' && attributeValue.generator) {
+        // a null attribute is a value like any other; only a generator object is drawn from its range
+        if (isObject(attributeValue) && attributeValue.generator) {
           const { range } = attributeValue;
           const [min, max] = range.slice().sort((a: number, b: number) => a - b);
 
@@ -471,12 +467,20 @@ function genRatings(params) {
       return generatedAttributes;
     };
 
-    // TODO(B10): A custom rating definition without a range throws when reading its endpoints.
+    // a definition is drawn from its range, as is each generated attribute: one without a numeric range is refused
+    const isRange = (value: unknown) => Array.isArray(value) && value.length === 2 && value.every(isNumeric);
+    const generatedAttributes = Object.values(attributes ?? {}).filter(
+      (value) => isObject(value) && (value as { generator?: unknown }).generator,
+    );
+    if (!isRange(range) || !generatedAttributes.every((value) => isRange((value as { range?: unknown }).range)))
+      return { error: INVALID_VALUES, info: `rating ${ratingType} needs a numeric [min, max] range` };
+
     const inverted = range[0] > range[1];
     const skew = inverted ? 2 : 0.7;
     const [min, max] = range.slice().sort((a: number, b: number) => a - b);
-    // TODO(B10): A ratingMax of zero permits positive ratings on a scale from zero to ten.
-    const inBand = (rating: number) => (!ratingMax || rating <= ratingMax) && (!ratingMin || rating >= ratingMin);
+    // a bound of zero is a bound
+    const inBand = (rating: number) =>
+      (ratingMax == null || rating <= ratingMax) && (ratingMin == null || rating >= ratingMin);
     // overgenerate because filter and restricted range will impact final count
     const drawInBand = () =>
       generateRange(0, 2000)
@@ -484,8 +488,8 @@ function genRatings(params) {
         .filter(inBand);
     const generateRatings = () => {
       const ratingsBucket = drawInBand();
-      // TODO(B10): A request for zero scaled participants still assigns a rating to every player in a small pool.
-      const count = scaledParticipantsCount || randomInt(20, 30, random);
+      // zero scaled participants rates none; only an absent count draws a default
+      const count = scaledParticipantsCount ?? randomInt(20, 30, random);
       // A band in the scale's thin tail can keep fewer than `count` of the 2,000 draws, and the participants past the
       // last kept value got no rating at all. Draw more until there are enough; a call that already had enough draws
       // exactly what it drew before.

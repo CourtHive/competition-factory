@@ -116,8 +116,8 @@ function handleBackspace({
   if (outcomeRemoved) {
     const lastSet = updatedSets.at(-1) ?? {};
     const { side1Score, side2Score } = lastSet;
-    // TODO(B10): Removing a retirement from a timed 4-0 leaves the winner unset; 4-1 restores it.
-    if (side1Score && side2Score) {
+    // a score of zero is a score: the set winner is restored whenever both scores are present
+    if (side1Score !== undefined && side2Score !== undefined) {
       const setWinner = (side1Score > side2Score && 1) || (side2Score > side1Score && 2) || undefined;
       if (setWinner) {
         lastSet.winningSide = setWinner;

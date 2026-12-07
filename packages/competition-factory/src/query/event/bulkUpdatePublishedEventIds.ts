@@ -31,9 +31,9 @@ export function bulkUpdatePublishedEventIds({ tournamentRecord, outcomes }: Bulk
   }, {});
 
   const relevantEventsIds = Object.keys(eventIdsMap);
-  const relevantEvents = tournamentRecord.events?.filter((event) => relevantEventsIds.includes(event.eventId));
-  // TODO(B10): A record with no events property throws here, while an empty events array returns no ids.
-  const publishedEventIds = relevantEvents!
+  // a record without events has none to publish, exactly as one with an empty events array
+  const relevantEvents = (tournamentRecord.events ?? []).filter((event) => relevantEventsIds.includes(event.eventId));
+  const publishedEventIds = relevantEvents
     .filter((event) => {
       const pubStatus = getEventPublishStatus({ event });
       const { drawDetails, drawIds } = pubStatus ?? {};

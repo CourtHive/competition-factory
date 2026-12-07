@@ -64,8 +64,8 @@ export function generateCollectionMatchUps({
       matchUpStatus: TO_BE_PLAYED,
       collectionPosition,
       collectionId,
-      // TODO(B10): Changing one line’s process codes also changes the collection and sibling lines.
-      processCodes,
+      // each line owns its list, so changing one line's codes leaves the collection and its siblings alone
+      processCodes: processCodes ? [...processCodes] : processCodes,
       matchUpType,
       isMock,
     };

@@ -7,6 +7,7 @@ import { isFemale } from '@Validators/isFemale';
 import { addDays, dateFromDay } from '@Tools/dateTime';
 import { ensureInt } from '@Tools/ensureInt';
 import { isMale } from '@Validators/isMale';
+import { isObject } from '@Tools/objects';
 
 // constants and fixtures
 import { INVALID_VALUES } from '@Constants/errorConditionConstants';
@@ -14,8 +15,8 @@ import { MALE, FEMALE } from '@Constants/genderConstants';
 import { countries } from '@Fixtures/countryData';
 
 export function generatePersons(params?) {
-  // TODO(B10): Zero generates one person. The numeric string "2" generates twenty MALE persons but only two FEMALE persons.
-  let count = params?.count || 1;
+  // zero is a count (no persons); only an absent count defaults to one
+  let count = params?.count ?? 1;
   const {
     personExtensions,
     consideredEndDate,
@@ -27,7 +28,15 @@ export function generatePersons(params?) {
     category,
     sex,
   } = params ?? {};
-  if (Number.isNaN(Number(count))) return { error: INVALID_VALUES };
+  // counts are summed and compared, so a numeric string concatenated ("2" + 0 is "20"): only whole numbers are read
+  const isCount = (value: unknown) => Number.isInteger(value) && (value as number) >= 0;
+  if (!isCount(count)) return { error: INVALID_VALUES };
+  if (gendersCount !== undefined && (!isObject(gendersCount) || !Object.values(gendersCount).every(isCount)))
+    return { error: INVALID_VALUES };
+
+  // a zero count returns no persons but draws as for one, so a seeded stream continues exactly where it did
+  const requestedCount = count;
+  if (count === 0) count = 1;
 
   // A sex outside the sex vocabulary (an event gender such as ANY or MIXED) asks for ungendered
   // persons: they are generated with no sex at all, since `addParticipants` refuses ANY or MIXED.
@@ -163,7 +172,7 @@ export function generatePersons(params?) {
   });
 
   return {
-    persons: (persons.length && persons) || shuffledPersons[0],
+    persons: persons.slice(0, requestedCount),
     nationalityCodes,
   };
 }

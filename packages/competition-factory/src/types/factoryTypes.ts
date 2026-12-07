@@ -395,7 +395,8 @@ export type PolicyDefinitions = {
 
 /** A directive `getExtensionUpdate` returns, to replay an extension on another engine through `executionQueue`. */
 export type QueueMethod =
-  | { method: 'addExtension'; params: { extension: Extension; discover: boolean } }
+  // `tournamentId` names the one tournament the extension is replayed to; without it every tournament receives it
+  | { method: 'addExtension'; params: { extension: Extension; discover: boolean; tournamentId?: string } }
   | { method: 'addEventExtension'; params: { eventId: string; extension: Extension } };
 
 export type RoundProfile = {
@@ -921,7 +922,7 @@ export type MatchUpFilters = {
   // only applies to inContext matchUps and only when processContext boolean is true
   processContext?: boolean;
 
-  stageSequences?: string[];
+  stageSequences?: (string | number)[];
   scheduledDates?: string[];
   participantIds?: string[];
   stages?: StageTypeUnion[];
@@ -1045,6 +1046,8 @@ export type DrawMaticArgs = {
   dynamicRatings?: boolean;
   convertToELO?: boolean;
   refreshDynamic?: boolean;
+  /** pair each round by the candidate whose largest rating gap is smallest, rather than by overall pairing value */
+  minimizeDelta?: boolean;
   encounterValue?: number;
   sameTeamValue?: number; // only required if not present in ratingsParameters.ts
   scaleAccessor?: string;

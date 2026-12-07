@@ -149,9 +149,10 @@ export function feedInMatchUps(params: FeedInMatchUpsArgs) {
       const roundIterations = instanceCount(feedRoundsProfile)[baseDrawRound];
       const iterationRange = generateRange(0, roundIterations);
       const finishingRoundNumber = roundsCount + 1 - roundNumber;
-      // TODO(B10): An empty finishing-round list hides links numbered from the start and can generate negative positions.
+      // a round is link fed when either list names it, as in the positionsFedByLinks count above; an empty list names
+      // nothing and so cannot hide the other
       const isLinkFedRound =
-        linkFedFinishingRoundNumbers?.includes(finishingRoundNumber) ?? linkFedRoundNumbers?.includes(roundNumber);
+        !!linkFedFinishingRoundNumbers?.includes(finishingRoundNumber) || !!linkFedRoundNumbers?.includes(roundNumber);
 
       iterationRange.forEach(() => {
         const iterationDrawPosition = (!isLinkFedRound && drawPosition) || undefined;

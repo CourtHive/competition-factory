@@ -423,8 +423,8 @@ function buildUpdateEntryStatus({
     targeted.forEach((entry: Entry) => {
       if (entryStatus || entryStage) moveEntryToGroup({ entries: list, entry, entryStatus, entryStage });
       if (extension) {
-        // TODO(B10): Writing a zero or false extension value removes the existing entry extension.
-        if (extension.value) {
+        // 0 and false are stored as values; only an absent value removes the extension
+        if (extension.value != null) {
           addExtension({ element: entry, extension });
         } else {
           removeExtension({ element: entry, name: extension.name });

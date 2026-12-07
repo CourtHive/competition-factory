@@ -15,7 +15,7 @@ export function getRatingConvertedToELO({
   const invertedScale = (sourceRatingRange?.[0] as number) > (sourceRatingRange?.[1] as number);
   const eloRatingRange = ratingsParameters[ELO].range;
 
-  // TODO(B10): Converting WTN 40 yields a negative ELO even though the ELO scale starts at zero.
+  // convertRange holds the result at the floor of the ELO scale's declared range, so no conversion goes negative
   return convertRange({
     value: invertedScale ? sourceRatingRange![0] - sourceRating : sourceRating,
     sourceRange: sourceRatingRange,

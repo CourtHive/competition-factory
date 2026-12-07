@@ -6,8 +6,8 @@ import { completedMatchUpStatuses, IN_PROGRESS } from '@Constants/matchUpStatusC
 export function validUpdate({ matchUp, updateInProgressMatchUps }) {
   return (
     !matchUp.winningSide &&
-    // TODO(B10): A completed match with no winning side passes this check because the statuses are nested in an array.
-    ![completedMatchUpStatuses].includes(matchUp.matchUpStatus) &&
+    // a dual can be completed without a winner (a double walkover, an abandoned dual), so the status is checked too
+    !completedMatchUpStatuses.includes(matchUp.matchUpStatus) &&
     (updateInProgressMatchUps || (matchUp.matchUpStatus !== IN_PROGRESS && !checkScoreHasValue(matchUp)))
   );
 }

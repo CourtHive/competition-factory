@@ -57,9 +57,9 @@ export function generateFMLC(params) {
     seedsCount,
   });
 
-  generateRange(0, seedsCount).forEach((i) => {
+  // seeds beyond the number of entrants have nobody to assign and are left empty
+  generateRange(0, Math.min(seedsCount ?? 0, participants.length)).forEach((i) => {
     const seedNumber = i + 1;
-    // TODO(B10): Requesting more seeds than entrants throws when the fixture reads the next participant.
     const participantId = participants[i].participantId;
     assignSeed({
       structureId: mainStructureId,

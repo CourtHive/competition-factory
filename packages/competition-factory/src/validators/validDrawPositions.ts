@@ -31,7 +31,7 @@ export function validDrawPositions({ matchUps }: DrawPositionArgs) {
   return allPositionsValid && !matchUpDrawPositionsNotArray;
 }
 
-// TODO(B10): An empty draw position stored as null fails here while validMatchUp accepts that same slot.
+// an empty slot may be stored as null or undefined; validMatchUp accepts both, and so does this
 function validDrawPosition(drawPosition) {
-  return drawPosition !== null && (drawPosition === undefined || !isNaN(drawPosition));
+  return drawPosition == null || !isNaN(drawPosition);
 }

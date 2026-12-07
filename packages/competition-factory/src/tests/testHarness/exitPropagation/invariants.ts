@@ -146,13 +146,15 @@ function matchUpInvariants(matchUp: any): InvariantViolation[] {
    * Scoped to sides that carry a real drawPosition. An empty feed slot awaiting an arrival is not a
    * BYE, and a `sides` entry with neither is not evidence of one.
    */
-  // TODO(B10): When both sides are BYEs, awarding the second side escapes the BYE_WON check.
-  const byeSide = (matchUp.sides ?? []).find((side: any) => side?.bye && typeof side?.drawPosition === 'number');
-  if (byeSide && winningSide === byeSide.sideNumber) {
+  // Every BYE side is checked, so a BYE on each side cannot hide an award to the second one.
+  const byeSides = (matchUp.sides ?? []).filter((side: any) => side?.bye && typeof side?.drawPosition === 'number');
+  const byeSide = byeSides[0];
+  const wonByeSide = byeSides.find((side: any) => winningSide === side.sideNumber);
+  if (wonByeSide) {
     record(
       'BYE_WON',
-      `matchUpStatus ${matchUpStatus} awards winningSide ${winningSide} to side ${byeSide.sideNumber}, ` +
-        `which is a BYE (drawPosition ${byeSide.drawPosition})`,
+      `matchUpStatus ${matchUpStatus} awards winningSide ${winningSide} to side ${wonByeSide.sideNumber}, ` +
+        `which is a BYE (drawPosition ${wonByeSide.drawPosition})`,
     );
   }
 

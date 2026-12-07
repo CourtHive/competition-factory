@@ -1,6 +1,7 @@
 import { DEFERRED_PAYLOAD, getCapturedStamps, getNoticeBuffer, getNoticeState } from '@Global/state/globalState';
 import { matchUpsOf, structuresOf } from '@Helpers/drawTopology/structureMembers';
 import { deferredQueryBinding } from '@Mutate/notifications/drawNotifications';
+import { heldNoticeEntityId } from '@Mutate/notifications/noticeOwner';
 import { DRAW_CHILDREN, MATCHUP_CHILDREN, RECORDED_ENTITY, recordedName, STRUCTURE_CHILDREN } from '../ops';
 import { cloneData } from '@Tools/cloneState';
 import { isObject } from '@Tools/objects';
@@ -91,7 +92,9 @@ function recordedNotice({ topic, key, payload }: Notice): RecordedNotice | undef
   }
   const entity = RECORDED_ENTITY[topic];
   if (!entity) return undefined;
-  return { ...base, fields: asData({ ...payload, [entity]: null }) };
+  // recorded by the entity it names: apply keys it again by the tournament it is raised for
+  const entityId = heldNoticeEntityId(key, payload.tournamentId);
+  return { ...base, key: entityId, fields: asData({ ...payload, [entity]: null }) };
 }
 
 /**

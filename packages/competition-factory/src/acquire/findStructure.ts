@@ -6,9 +6,9 @@ import { structureSort } from '@Functions/sorters/structureSort';
 // constants and types
 import { MISSING_STRUCTURES, STRUCTURE_NOT_FOUND, MISSING_DRAW_DEFINITION } from '@Constants/errorConditionConstants';
 import { DRAW_DEFINITION, STRUCTURE_ID } from '@Constants/attributeConstants';
-import { ITEM, validStages } from '@Constants/drawDefinitionConstants';
 import { StructureSortConfig, ResultType } from '@Types/factoryTypes';
 import { DrawDefinition, Structure } from '@Types/tournamentTypes';
+import { validStages } from '@Constants/drawDefinitionConstants';
 import { ROUND_TARGET } from '@Constants/extensionConstants';
 
 type FindStructureArgs = {
@@ -37,11 +37,8 @@ export function findStructure(params: FindStructureArgs): ResultType & FoundStru
 
   if (!structure) return { error: STRUCTURE_NOT_FOUND };
 
-  // TODO(B10): An untagged round-robin group is found, but only an explicitly tagged ITEM returns its container.
-  const containingStructure =
-    structure.structureType === ITEM
-      ? allStructures?.find((s) => structuresOf(s)?.some((s) => s.structureId === structureId))
-      : undefined;
+  // A group is identified by sitting inside a container's structures; its structureType tag is optional
+  const containingStructure = allStructures?.find((s) => structuresOf(s)?.some((s) => s.structureId === structureId));
 
   return { structure, containingStructure };
 }
@@ -50,7 +47,7 @@ type GetDrawStructuresArgs = {
   sortConfig?: StructureSortConfig;
   drawDefinition?: DrawDefinition;
   withStageGrouping?: boolean;
-  stageSequences?: string[];
+  stageSequences?: (string | number)[];
   stageSequence?: number;
   roundTarget?: number;
   stages?: string[];
@@ -79,7 +76,8 @@ export function getDrawStructures({
 
   const isRoundTarget = (structure: Structure) => {
     const value = firstClassOrExtension({ element: structure, attribute: 'roundTarget', name: ROUND_TARGET });
-    return !roundTarget || roundTarget === value;
+    // an explicit roundTarget of 0 is a value to match, not an absent filter
+    return roundTarget == null || roundTarget === value;
   };
 
   const structures =
@@ -110,13 +108,15 @@ export function getDrawStructures({
       (Array.isArray(stages) && (stages as readonly (string | undefined)[]).includes(structure.stage))
     );
   }
-  // TODO(B10): The declared string array ['1'] does not select a structure whose stageSequence is the number 1.
+  // Stored sequences are numbers while requested sequences may be strings: compare numerically.
+  // An explicit stageSequence of 0 is a value to match, not an absent filter
   function isStageSequence(structure: Structure) {
     return (
-      (!stageSequence && !Array.isArray(stageSequences)) ||
-      (stageSequence && structure.stageSequence === stageSequence) ||
+      (stageSequence == null && !Array.isArray(stageSequences)) ||
+      (stageSequence != null && structure.stageSequence === stageSequence) ||
       (Array.isArray(stageSequences) &&
-        (stageSequences as readonly (string | Structure['stageSequence'])[]).includes(structure.stageSequence))
+        structure.stageSequence != null &&
+        stageSequences.some((sequence) => sequence != null && Number(sequence) === structure.stageSequence))
     );
   }
 }

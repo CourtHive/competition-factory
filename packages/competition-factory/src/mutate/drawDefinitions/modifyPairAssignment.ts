@@ -1,10 +1,10 @@
 import { modifyDrawEntriesNotice, modifyEventEntriesNotice } from '@Mutate/notifications/entriesNotifications';
+import { deleteParticipants, resolveParticipantRemoval } from '@Mutate/participants/deleteParticipants';
 import { positionAssignmentsOf, structuresOf } from '@Helpers/drawTopology/structureMembers';
 import { modifyPositionAssignmentsNotice } from '@Mutate/notifications/drawNotifications';
 import { checkRequiredParameters } from '@Helpers/parameters/checkRequiredParameters';
 import { getPairedParticipant } from '@Query/participant/getPairedParticipant';
 import { modifyEventNotice } from '@Mutate/notifications/eventNotifications';
-import { deleteParticipants } from '@Mutate/participants/deleteParticipants';
 import { addParticipant } from '@Mutate/participants/addParticipant';
 import { getFlightProfile } from '@Query/event/getFlightProfile';
 import { entriesKey } from '@Mutate/events/eventChangeNotice';
@@ -104,6 +104,30 @@ export function modifyPairAssignment(params): ModifyPairAssignmentResult {
     ),
   ];
 
+  // if participant has no other entries then the pair can be destroyed
+  const participantOtherEntries = (tournamentRecord.events ?? []).some(
+    ({ entries, eventId, drawDefinitions }: Event) => {
+      if (event.eventId === eventId) {
+        return (drawDefinitions ?? []).some(({ drawId, entries }: DrawDefinition) =>
+          drawId === drawDefinition?.drawId ? false : entries?.find((entry) => entry.participantId === participantId),
+        );
+      } else {
+        return entries?.find((entry) => entry.participantId === participantId);
+      }
+    },
+  );
+
+  // The pair being replaced is deleted at the end when nothing else enters it. Whether that deletion would be refused
+  // (the pair is still placed in a team lineup, for instance) is decided here, before the replacement pair is added,
+  // against the record as it will be: this draw's positions no longer hold the pair once it is replaced.
+  if (!participantOtherEntries) {
+    const removal = resolveParticipantRemoval({
+      tournamentRecord: withoutDraw({ tournamentRecord, eventId: event.eventId, drawId: drawDefinition?.drawId }),
+      participantIds: [participantId],
+    });
+    if ('error' in removal) return removal;
+  }
+
   const { participant: existingPairParticipant } = getPairedParticipant({
     participantIds: individualParticipantIds,
     tournamentRecord,
@@ -174,19 +198,6 @@ export function modifyPairAssignment(params): ModifyPairAssignmentResult {
   );
   if (entriesKey(event.entries) !== eventEntriesBefore) modifyEventEntriesNotice({ tournamentId, event });
 
-  // if participant has no other entries then the pair can be destroyed
-  const participantOtherEntries = (tournamentRecord.events ?? []).some(
-    ({ entries, eventId, drawDefinitions }: Event) => {
-      if (event.eventId === eventId) {
-        return (drawDefinitions ?? []).some(({ drawId, entries }: DrawDefinition) =>
-          drawId === drawDefinition?.drawId ? false : entries?.find((entry) => entry.participantId === participantId),
-        );
-      } else {
-        return entries?.find((entry) => entry.participantId === participantId);
-      }
-    },
-  );
-
   if (!participantOtherEntries) {
     const result = deleteParticipants({
       addIndividualParticipantsToEvents: false,
@@ -245,4 +256,26 @@ function reassignPositionAssignments({
       modifyPositionAssignmentsNotice({ drawDefinition, tournamentId, structure, event });
     }
   }
+}
+
+// the record as a deletion check sees it once this draw no longer positions the replaced pair
+function withoutDraw({
+  tournamentRecord,
+  eventId,
+  drawId,
+}: {
+  tournamentRecord: Tournament;
+  eventId: string;
+  drawId?: string;
+}): Tournament {
+  if (!drawId) return tournamentRecord;
+  const events = (tournamentRecord.events ?? []).map((event) =>
+    event.eventId === eventId
+      ? {
+          ...event,
+          drawDefinitions: event.drawDefinitions?.filter((drawDefinition) => drawDefinition.drawId !== drawId),
+        }
+      : event,
+  );
+  return { ...tournamentRecord, events };
 }

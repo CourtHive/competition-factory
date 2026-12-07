@@ -11,9 +11,11 @@ import { now } from '@Tools/clock';
 
 // constants and types
 import { ScheduleTimesResult, ResultType } from '@Types/factoryTypes';
+import { INVALID_VALUES } from '@Constants/errorConditionConstants';
 import { ARRAY } from '@Constants/attributeConstants';
 
 const ROUNDING_EPSILON = 1e-9;
+const DEFAULT_AVERAGE_MATCHUP_MINUTES = 90;
 
 export function getScheduleTimes(params): ResultType & {
   /** timed matchUps at a venue with no court that no court could hold (§ 3.9 rule 4) */
@@ -22,10 +24,19 @@ export function getScheduleTimes(params): ResultType & {
   totalMatchUps?: number;
   timingProfile?: any;
 } {
-  const paramsCheck = checkRequiredParameters(params, [{ courts: true, _ofType: ARRAY }]);
+  let { date = getUTCdateString(now()), startTime, endTime, periodLength, courts } = params;
+
+  // without courts, a count of courts stands for that many courts open for the whole window
+  const { courtsCount } = params;
+  if (courts == null && courtsCount != null) {
+    if (!Number.isInteger(courtsCount) || courtsCount < 0)
+      return { error: INVALID_VALUES, info: 'courtsCount must be a whole number of courts' };
+    courts = courtGenerator({ startTime, endTime, count: courtsCount, date: extractDate(date) });
+  }
+
+  const paramsCheck = checkRequiredParameters({ ...params, courts }, [{ courts: true, _ofType: ARRAY }]);
   if (paramsCheck.error) return paramsCheck;
 
-  let { date = getUTCdateString(now()), startTime, endTime, periodLength, courts } = params;
   // the day runs from the courts' earliest opening to their latest closing on the date, unless the caller bounds it
   startTime = startTime ?? getDateTimeBoundary({ courts, scheduleDate: extractDate(date), startTime: true });
   endTime = endTime ?? getDateTimeBoundary({ courts, scheduleDate: extractDate(date), endTime: true });
@@ -34,11 +45,11 @@ export function getScheduleTimes(params): ResultType & {
   const {
     calculateStartTimeFromCourts = true,
     remainingScheduleTimes, // times remaining from previous scheduling iteration
-    averageMatchUpMinutes,
     clearScheduleDates,
-    courtsCount,
     bookings,
   } = params;
+  // the average a matchUp lasts when none is given: the 90 minutes the period length defaults to
+  const averageMatchUpMinutes = params.averageMatchUpMinutes ?? DEFAULT_AVERAGE_MATCHUP_MINUTES;
 
   periodLength = periodLength || calculatePeriodLength({ averageMatchUpMinutes });
 
@@ -64,11 +75,6 @@ export function getScheduleTimes(params): ResultType & {
 
   // accumulated time periods when a court was available for scheduling
   let cumulativePeriods = 0;
-
-  // TODO(B10): The required courts check refuses a count-only request before this generator can run.
-  if (!courts && courtsCount) {
-    courts = courtGenerator({ startTime, endTime, count: courtsCount, date });
-  }
 
   const { virtualCourts, unbookedMatchUpIds } = generateVirtualCourts({
     remainingScheduleTimes,
@@ -124,7 +130,6 @@ export function getScheduleTimes(params): ResultType & {
     // which should be possible given a number of periods and an average number of courts
     // available over the accumulated time
     const accumulatedTime = periodLength * averageCourts;
-    // TODO(B10): A four-hour court window returns zero slots when the optional match duration is omitted.
     const matchesCalculation = accumulatedTime / averageMatchUpMinutes;
     const calculatedTotal = period ? matchesCalculation * (period - 1) + averageCourts : averageCourts;
 

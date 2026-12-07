@@ -44,11 +44,12 @@ export function generateCourts(params: GenerateCourtsArgs): ResultType & Generat
   const { startDate, endDate } = params.tournamentRecord ?? {};
   const dates = params.dates ?? (startDate && endDate ? generateDateRange(startDate, endDate) : []);
 
-  // TODO(B10): Positional names and IDs are returned in reverse order and both caller arrays are emptied.
+  // names and IDs are positional: the caller's first belongs to the first court; the caller's arrays are only read
   const courts: Court[] = generateRange(1, params.count + 1).map((courtNumber) =>
     definedAttributes({
-      courtId: params.uuids?.pop() ?? (params.idPrefix && `${params.idPrefix}-${courtNumber}`) ?? UUID(),
-      courtName: params.courtNames?.pop() ?? (params.namePrefix && `${params.namePrefix} ${courtNumber}`),
+      // an empty idPrefix is no prefix: it would give every court the same empty ID
+      courtId: params.uuids?.[courtNumber - 1] ?? (params.idPrefix ? `${params.idPrefix}-${courtNumber}` : UUID()),
+      courtName: params.courtNames?.[courtNumber - 1] ?? (params.namePrefix && `${params.namePrefix} ${courtNumber}`),
       dateAvailability: dates.map((date) => ({
         startTime: params.startTime ?? '08:00',
         endTime: params.endTime ?? '20:00',

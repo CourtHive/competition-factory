@@ -6,8 +6,8 @@ import { numericSort } from './sorting';
 export function isPowerOf2(n?: unknown): boolean;
 // eslint-disable-next-line no-redeclare -- overload implementation
 export function isPowerOf2(n?) {
-  if (Number.isNaN(Number(n))) return false;
-  // TODO(B10): Bitwise truncation classifies fractional values such as 4.25 as powers of two.
+  // only whole numbers qualify: the bitwise test truncates, so a fractional value would otherwise pass
+  if (!Number.isInteger(Number(n))) return false;
   return n > 0 && (n & (n - 1)) === 0;
 }
 
@@ -32,9 +32,9 @@ export function deriveExponent(n: number) {
 }
 
 export function coerceEven(n: number | undefined): number {
-  // TODO(B10): For -1 the computed even value is zero, so the fallback returns the original odd value.
-  // An absent count takes the NaN branch.
-  return Number.isNaN(Number(n)) ? 0 : (n! % 2 && n! + 1) || n!;
+  // An absent count takes the NaN branch. An odd value moves up to the next even one, so -1 becomes 0.
+  if (Number.isNaN(Number(n))) return 0;
+  return n! % 2 ? n! + 1 : n!;
 }
 
 export function nearestPowerOf2(val: number): number {
@@ -57,7 +57,10 @@ export function nextPowerOf2(n: number): number | false;
 export function nextPowerOf2(n?: unknown): number | string | false;
 // eslint-disable-next-line no-redeclare -- overload implementation
 export function nextPowerOf2(n?) {
-  if (Number.isNaN(Number(n))) return false;
+  // an infinite value has no power of 2 at or above it, and stepping up from it would never end
+  if (!Number.isFinite(Number(n))) return false;
+  // a fractional value starts from the next whole number, which is where its power of 2 is found
+  if (!Number.isInteger(Number(n))) n = Math.ceil(Number(n));
   while (!isPowerOf2(n)) {
     n++;
   }
@@ -120,18 +123,24 @@ export function skewedDistribution(
 }
 
 export function safePct(numerator: number, denominator: number, round = true) {
-  // TODO(B10): A percentage that rounds to zero falls back to the unrounded ratio.
-  return denominator && isNumeric(numerator) && isNumeric(denominator)
-    ? (round && Math.round((numerator / denominator) * 100)) || numerator / denominator
-    : 0;
+  if (!denominator || !isNumeric(numerator) || !isNumeric(denominator)) return 0;
+  // a rounded percentage of 0 is 0; only an unrounded request returns the plain ratio
+  return round ? Math.round((numerator / denominator) * 100) : numerator / denominator;
 }
 
 export function fixedDecimals(value: number, to = 2) {
-  // TODO(B10): Rounding to three places first can change the second decimal and discard the fourth.
-  return Number.parseFloat(Number(Math.round(value * 1000) / 1000).toFixed(to));
+  // Rounded once, half away from zero, at the requested place. The scaled value is read at 15 significant digits
+  // first so a decimal half that binary floating point stores just below .5 (1.005 * 100) still rounds up.
+  const factor = Math.pow(10, to);
+  const scaled = Number.parseFloat((Math.abs(value) * factor).toPrecision(15));
+  const rounded = (Math.sign(value) * Math.round(scaled)) / factor;
+  return rounded === 0 ? 0 : rounded;
 }
 
-/** Maps `value` linearly from `sourceRange` onto `targetRange`, each `[a, b]` in either order; 0 without a source range. */
+/**
+ * Maps `value` linearly from `sourceRange` onto `targetRange`, each `[a, b]` in either order; 0 without a source or
+ * target range. The result never falls below the target's floor, and a zero-width source range maps to that floor.
+ */
 export function convertRange({
   value,
   sourceRange,
@@ -144,12 +153,17 @@ export function convertRange({
   if (!Array.isArray(sourceRange) || sourceRange.length !== 2) {
     return 0;
   }
+  if (!Array.isArray(targetRange) || targetRange.length !== 2) {
+    return 0;
+  }
   const minSourceRange = Math.min(...sourceRange);
   const maxSourceRange = Math.max(...sourceRange);
-  // TODO(B10): A missing target range throws, and a zero-width source range can produce NaN.
   const minTargetRange = Math.min(...targetRange);
   const maxTargetRange = Math.max(...targetRange);
-  return (
-    ((value - minSourceRange) * (maxTargetRange - minTargetRange)) / (maxSourceRange - minSourceRange) + minTargetRange
-  );
+  // a zero-width source has no scale to map along, so it takes the target's floor instead of dividing by zero
+  if (maxSourceRange === minSourceRange) return minTargetRange;
+  const converted =
+    ((value - minSourceRange) * (maxTargetRange - minTargetRange)) / (maxSourceRange - minSourceRange) + minTargetRange;
+  // a value below the source range is held at the target's floor: a rating scale does not extend below its floor
+  return Math.max(converted, minTargetRange);
 }

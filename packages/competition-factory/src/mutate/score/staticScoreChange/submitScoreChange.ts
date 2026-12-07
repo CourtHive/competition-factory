@@ -30,8 +30,8 @@ export function submitScoreChange(params?: AnalyzeMatchUpArgs & { value?: number
   if (!setNumber) {
     return { result: false, error: MISSING_SET_NUMBER };
   }
-  // TODO(B10): Submitting a score of zero is refused as a missing value.
-  if (!value) {
+  // 0 is a score: only an absent (or empty) value is missing
+  if (value === undefined || value === null || value === '') {
     return { result: false, error: MISSING_VALUE };
   }
 
@@ -59,10 +59,10 @@ function getModifiedSet(params) {
   let { matchUpFormat } = params ?? {};
   const analysis = analyzeMatchUp(params);
 
-  // TODO(B10): A score record without its optional sets throws during lookup.
-  const setObject = matchUp?.score?.sets.find((set: ScoreSet) => set.setNumber === setNumber);
-  // TODO(B10): Refusing a score change can leave the supplied set modified.
-  const modifiedSet = setObject ?? { setNumber };
+  // sets are optional on a score record
+  const setObject = matchUp?.score?.sets?.find((set: ScoreSet) => set.setNumber === setNumber);
+  // the change is made to a copy: the supplied set is left as it was, whether the change is accepted or refused
+  const modifiedSet = setObject ? { ...setObject } : { setNumber };
 
   if (isTiebreakValue) {
     if (!analysis.expectTimedSet) {

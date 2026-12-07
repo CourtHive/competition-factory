@@ -154,10 +154,10 @@ function generateVoluntaryConsolationDraft(params: GenerateVoluntaryConsolationA
   if (existingMatchUps.length) return { error: EXISTING_STRUCTURE };
   const structureId = stageStructures?.[0]?.structureId;
 
-  // TODO(B10): A refused draw type leaves generated defaults on the caller’s options.
-  Object.assign(
-    params,
-    definedAttributes({
+  // the generators read the derived values from a copy: the caller's options are never written to
+  const generatorParams = {
+    ...params,
+    ...definedAttributes({
       structureName: params.structureName ?? constantToString(VOLUNTARY_CONSOLATION),
       structureId,
       matchUpType,
@@ -165,9 +165,9 @@ function generateVoluntaryConsolationDraft(params: GenerateVoluntaryConsolationA
       drawSize,
       stage,
     }),
-  );
+  };
 
-  const result = getGenerators(params);
+  const result = getGenerators(generatorParams);
   if (result.error) return result;
 
   const generator = result.generators[drawType];

@@ -108,8 +108,8 @@ export function matchUpActions(params?: MatchUpActionsArgs): ResultType & {
 
   if (!matchUpId || !isString(matchUpId)) return { error: MISSING_MATCHUP_ID };
 
-  // TODO(B10): Side zero bypasses side validation and returns actions for the whole match.
-  if (sideNumber && ![1, 2].includes(sideNumber))
+  // only an absent side number asks for the whole match; any other value, 0 included, must be 1 or 2
+  if (sideNumber != null && ![1, 2].includes(sideNumber))
     return decorateResult({
       result: { error: INVALID_VALUES },
       context: { sideNumber },
@@ -528,8 +528,9 @@ function exitBeforeTheOpponentArrives({
   if (isAdHoc({ structure })) return undefined;
   const present = inContextMatchUp?.sides?.filter((side: any) => side?.participantId);
   if (present?.length !== 1) return undefined;
-  // TODO(B10): With no side number on the sole participant, the EXIT action offers NaN as the winning side.
   const exitingSideNumber = present[0].sideNumber;
+  // without a valid side number the winning side cannot be named, so no exit is offered
+  if (![1, 2].includes(exitingSideNumber)) return undefined;
   const winningSide = 3 - exitingSideNumber;
   const { positionAssignments } = getPositionAssignments({ drawDefinition, structureId: structure?.structureId });
   if (!exitAwardable({ positionAssignments, inContextMatchUp, winningSide })) return undefined;

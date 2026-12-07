@@ -88,10 +88,13 @@ function processMatchTiebreakRemoval({
     matchTiebreakScores = [priorSide1, undefined];
     newScore = opening + priorSide1;
   } else if (side2TiebreakScore !== undefined) {
-    // side 1 holds the derived high score: it is derived again from what remains of the low score
-    const highScore = side2TiebreakScore + tiebreakMargin(tiebreakTo, NoAD);
-    // TODO(B10): Backspace on a match tiebreak stored under a regular set format can write NaN as a score.
-    matchTiebreakScores[0] = Math.max(highScore, tiebreakTo);
+    // side 1 holds the derived high score: it is derived again from what remains of the low score.
+    // Without a match tiebreak target in the format there is nothing to derive it from, so the
+    // remaining digits are kept as they stand
+    if (Number.isFinite(tiebreakTo)) {
+      const highScore = side2TiebreakScore + tiebreakMargin(tiebreakTo, NoAD);
+      matchTiebreakScores[0] = Math.max(highScore, tiebreakTo);
+    }
     newScore = opening + matchTiebreakScores.join(MATCH_TIEBREAK_JOINER);
   } else if (side1TiebreakScore === undefined) {
     newScore = scoreString.slice(0, lastMatchTiebreakOpenBracketIndex);

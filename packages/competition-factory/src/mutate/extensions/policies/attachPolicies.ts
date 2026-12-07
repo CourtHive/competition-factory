@@ -174,8 +174,8 @@ function planPolicies(
       // a pinned policy keeps its provenance: `policyName` and `policyVersion` are stored with the value, as given
       if (policy.policyVersion !== undefined && !isString(policy.policyVersion))
         return { error: INVALID_VALUES, appliedPolicies, applied };
-      // TODO(B10): Later edits to the supplied policy change the stored tournament policy.
-      appliedPolicies[policyType] = params.policyDefinitions[policyType];
+      // stored as a copy: a later edit to the caller's policy object does not change the attached policy
+      appliedPolicies[policyType] = makeDeepCopy(policy, false, true);
       applied.push(policyType);
     }
   }

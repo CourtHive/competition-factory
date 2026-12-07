@@ -1,4 +1,4 @@
-import { removeCourtAssignment } from '@Mutate/matchUps/schedule/removeCourtAssignment';
+import { planCourtAssignmentRemoval } from '@Mutate/matchUps/schedule/removeCourtAssignment';
 import { checkAndUpdateSchedulingProfile } from '@Mutate/tournaments/schedulingProfile';
 import { allCompetitionMatchUps } from '@Query/matchUps/getAllCompetitionMatchUps';
 import { getAppliedPolicies } from '@Query/extensions/getAppliedPolicies';
@@ -30,6 +30,19 @@ export function deleteVenue(params: DeleteVenueArgs): {
   success?: boolean;
   error?: ErrorType;
 } {
+  const plan = planVenueDeletion(params);
+  if ('error' in plan) return plan;
+  plan.commit();
+  return { ...SUCCESS };
+}
+
+/**
+ * Decides whether a venue can be deleted, and plans every court assignment it removes, without writing anything: the
+ * commit removes them, deletes the venue from every record and updates the scheduling profile. Each scheduled matchUp
+ * is resolved in its own record, so a venue shared by linked tournaments is not refused after the first record's
+ * matchUps had been unscheduled.
+ */
+function planVenueDeletion(params: DeleteVenueArgs): { error: ErrorType; info?: string } | { commit: () => void } {
   if (typeof params?.venueId !== 'string') return { error: MISSING_VENUE_ID };
 
   const { tournamentRecord, venueId, force } = params;
@@ -57,17 +70,24 @@ export function deleteVenue(params: DeleteVenueArgs): {
   const allowModificationWhenMatchUpsScheduled =
     force ?? appliedPolicies?.[POLICY_TYPE_SCHEDULING]?.allowModificationWhenMatchUpsScheduled?.venues;
 
-  if (!matchUpsToUnschedule.length || allowModificationWhenMatchUpsScheduled) {
+  if (matchUpsToUnschedule.length && !allowModificationWhenMatchUpsScheduled) {
+    return deletionMessage({ matchUpsCount: matchUpsToUnschedule.length });
+  }
+
+  const removals: (() => void)[] = [];
+  for (const matchUp of matchUpsToUnschedule) {
+    const plan = planCourtAssignmentRemoval({
+      tournamentRecord: tournamentRecords[matchUp.tournamentId],
+      matchUpId: matchUp.matchUpId,
+      drawId: matchUp.drawId,
+    });
+    if ('error' in plan) return plan;
+    removals.push(plan.commit);
+  }
+
+  const commit = () => {
+    for (const removal of removals) removal();
     for (const tournamentRecord of Object.values(tournamentRecords)) {
-      // if no matchUpsToUnschedule this does nothing but avoid the deletionMessage
-      for (const matchUp of matchUpsToUnschedule) {
-        const result = removeCourtAssignment({
-          matchUpId: matchUp.matchUpId,
-          drawId: matchUp.drawId,
-          tournamentRecord,
-        });
-        if (result.error) return result;
-      }
       let deleted;
       tournamentRecord.venues = (tournamentRecord.venues ?? []).filter((venue: Venue | undefined) => {
         if (venue?.venueId !== venueId) return true;
@@ -84,13 +104,10 @@ export function deleteVenue(params: DeleteVenueArgs): {
         });
       }
     }
-  } else {
-    return deletionMessage({ matchUpsCount: matchUpsToUnschedule.length });
-  }
+    checkAndUpdateSchedulingProfile({ tournamentRecords });
+  };
 
-  checkAndUpdateSchedulingProfile({ tournamentRecords });
-
-  return { ...SUCCESS };
+  return { commit };
 }
 
 export function deleteVenues({
@@ -105,14 +122,16 @@ export function deleteVenues({
   if (!tournamentRecord) return { error: MISSING_TOURNAMENT_RECORD };
   if (!Array.isArray(venueIds)) return { error: INVALID_VALUES };
 
-  for (const venue of tournamentRecord.venues ?? []) {
-    const { venueId } = venue;
-    if (venueIds.includes(venueId)) {
-      const { venueId } = venue;
-      const result = deleteVenue({ tournamentRecord, venueId, force });
-      if (result.error) return result;
-    }
+  // every venue is checked before any is deleted: a later venue refused for its scheduled matchUps would otherwise
+  // leave the earlier venues deleted
+  const commits: (() => void)[] = [];
+  for (const { venueId } of tournamentRecord.venues ?? []) {
+    if (!venueIds.includes(venueId)) continue;
+    const plan = planVenueDeletion({ tournamentRecord, venueId, force });
+    if ('error' in plan) return plan;
+    commits.push(plan.commit);
   }
+  for (const commit of commits) commit();
 
   return { ...SUCCESS };
 }

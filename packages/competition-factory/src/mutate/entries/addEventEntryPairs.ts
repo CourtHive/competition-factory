@@ -1,9 +1,9 @@
 import { checkRequiredParameters } from '@Helpers/parameters/checkRequiredParameters';
 import { getPairedParticipant } from '@Query/participant/getPairedParticipant';
+import { addEventEntries, addEventEntriesRefusal } from './addEventEntries';
 import { addParticipants } from '@Mutate/participants/addParticipants';
 import { getParticipantId } from '@Functions/global/extractors';
 import { stringSort } from '@Functions/sorters/stringSort';
-import { addEventEntries } from './addEventEntries';
 import { intersection } from '@Tools/arrays';
 import { UUID } from '@Tools/UUID';
 
@@ -117,6 +117,31 @@ export function addEventEntryPairs(params: AddEventEntryPairsArgs): ResultType &
           (existing) => intersection(existing, participant.individualParticipantIds).length === 2,
         );
       });
+
+  // The entries are checked before any pair is added, against the record as it would be with the new pairs in it: a
+  // refused entry (a pair the event category does not admit, for instance) would otherwise leave the new pairs
+  // stored after the call refused.
+  const prospectiveRecord = {
+    ...tournamentRecord,
+    participants: [...(tournamentRecord.participants ?? []), ...newParticipants],
+  };
+  const prospectiveIds = participantIdPairs.map(
+    (participantIds) =>
+      newParticipants.find(
+        (participant) => intersection(participant.individualParticipantIds, participantIds).length === 2,
+      )?.participantId ?? getPairedParticipant({ tournamentRecord, participantIds }).participant?.participantId,
+  );
+  const entriesRefusal = addEventEntriesRefusal({
+    tournamentRecord: prospectiveRecord,
+    participantIds: prospectiveIds,
+    enforceCategory,
+    drawDefinition,
+    entryStatus,
+    entryStage,
+    drawId,
+    event,
+  });
+  if (entriesRefusal) return entriesRefusal;
 
   let info;
   let addedParticipants: any[] = [];

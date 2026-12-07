@@ -25,14 +25,14 @@ export function scheduledSortedMatchUps<T extends ScheduleSortable = HydratedMat
 
   // hash is used to store a sort order value for scheduled rounds
   const getHash = ({ eventId, drawId, structureId, roundNumber }: Omit<ScheduleSortable, 'schedule'>) => {
-    // TODO(B10): Structure S1 round 2 and structure S round 12 get the same sort key.
-    return `${eventId}|${drawId}|${structureId}${roundNumber}`;
+    // every coordinate is delimited: structure S1 round 2 and structure S round 12 are different rounds
+    return `${eventId}|${drawId}|${structureId}|${roundNumber}`;
   };
 
   if (schedulingProfile?.length) {
-    // TODO(B10): A stored profile date without venues makes competitionScheduleMatchUps throw here.
+    // a stored date without venues, or a venue without rounds, profiles nothing
     const roundsGroupings = schedulingProfile.flatMap(({ venues }: ScheduleProfileDate) =>
-      venues!.map(({ rounds }) => rounds!),
+      (venues ?? []).map(({ rounds }) => rounds ?? []),
     );
 
     roundsGroupings.forEach((grouping) => {

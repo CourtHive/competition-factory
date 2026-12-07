@@ -133,9 +133,10 @@ export function getPredictiveAccuracy(params: getPredictiveAccuracyArgs) {
       winningSide,
   );
 
-  // TODO(B10): singlesForDoubles selects singles ratings for the zone but does not reach the accuracy calculation.
+  // accuracy reads the same ratings as the zone: with singlesForDoubles a pair is judged by its singles ratings
   const accuracy = getGroupingAccuracy({
     matchUps: relevantMatchUps,
+    singlesForDoubles,
     excludeMargin,
     exclusionRule,
     valueAccessor,
@@ -231,20 +232,23 @@ function getSideValues({
 }: GetSideValuesArgs) {
   const sortedRange = exclusionRule?.range.slice().sort((a, b) => a - b);
 
+  // an exclusion value is read as a number (a numeric string such as '70' counts as 70); one that is not a number
+  // never matches the range, and is reported as a number when it does
   const checkExcludeParticipant = (scaleValue: unknown) => {
-    const exclusionValue = (scaleValue as Record<string, unknown> | undefined)?.[
-      exclusionRule?.valueAccessor as string
-    ];
+    const rawValue = (scaleValue as Record<string, unknown> | undefined)?.[exclusionRule?.valueAccessor as string];
+    const exclusionValue = resolveScaleValueNumber(rawValue);
     const exclude =
-      exclusionRule && (exclusionValue as number) >= sortedRange![0] && (exclusionValue as number) <= sortedRange![1];
+      !!exclusionRule &&
+      exclusionValue !== undefined &&
+      exclusionValue >= sortedRange![0] &&
+      exclusionValue <= sortedRange![1];
     return { exclude, exclusionValue };
   };
 
-  // TODO(B10): A predictive-accuracy query sorts the caller's sides in place.
-  return sides!
+  // sorted on a copy: the caller's sides keep their order
+  return [...sides!]
     .sort((a, b) => a.sideNumber! - b.sideNumber!)
     .map(({ participant }) => {
-      // TODO(B10): A numeric-string confidence is returned unchanged in the numeric exclusionValues array.
       const exclusionValues: number[] = [];
       const individualParticipants = participant?.individualParticipants;
       if (individualParticipants?.length) {
@@ -260,7 +264,7 @@ function getSideValues({
             scaleName,
           });
           const { exclude, exclusionValue } = checkExcludeParticipant(scaleValue);
-          if (exclude) exclusionValues.push(exclusionValue as number);
+          if (exclude) exclusionValues.push(exclusionValue!);
           scaleValues.push(scaleValue);
 
           // `value` started at 0 and `+=` was applied to the RAW value. With
@@ -293,16 +297,18 @@ function getSideValues({
           scaleName,
         });
         const { exclude, exclusionValue } = checkExcludeParticipant(scaleValue);
-        if (exclude) exclusionValues.push(exclusionValue as number);
+        if (exclude) exclusionValues.push(exclusionValue!);
 
+        // a rating is compared as a number: a numeric string is converted, anything else is a missing value
         return {
           participantName: participant.participantName,
+          value: resolveScaleValueNumber(value, { accessor: valueAccessor, scaleName }),
           exclusionValues,
           scaleValue,
-          value,
         };
       } else {
-        return {};
+        // no participant: nothing to exclude by rule, and no value, so the matchUp is excluded as missing values
+        return { exclusionValues: [] };
       }
     });
 }
@@ -366,10 +372,11 @@ export type PredictiveAccuracy = {
 
 type PredictionOptions = Pick<
   getPredictiveAccuracyArgs,
-  'excludeMargin' | 'exclusionRule' | 'valueAccessor' | 'scaleName'
+  'excludeMargin' | 'exclusionRule' | 'valueAccessor' | 'scaleName' | 'singlesForDoubles'
 > & { ascending: boolean };
 
 function getGroupingAccuracy({
+  singlesForDoubles,
   excludeMargin,
   exclusionRule,
   valueAccessor,
@@ -382,6 +389,7 @@ function getGroupingAccuracy({
 
   for (const matchUp of matchUps) {
     processMatchUp({
+      singlesForDoubles,
       matchUp,
       accuracy,
       excludeMargin,
@@ -401,6 +409,7 @@ function getGroupingAccuracy({
 }
 
 function processMatchUp({
+  singlesForDoubles,
   matchUp,
   accuracy,
   excludeMargin,
@@ -420,6 +429,7 @@ function processMatchUp({
   const winningIndex = winningSide - 1;
 
   const sideValues = getSideValues({
+    singlesForDoubles,
     exclusionRule,
     valueAccessor,
     matchUpType,
@@ -429,7 +439,7 @@ function processMatchUp({
 
   if (handleExclusionRule({ exclusionRule, sideValues, accuracy, score, winningSide })) return;
 
-  // TODO(B10): A nonnumeric rating string is counted as a wrong prediction with a NaN gap.
+  // side values are numbers or undefined, so a rating that is not a number is excluded here as a missing value
   if (hasMissingValues(sideValues)) {
     accuracy.excluded.push({
       scoreString: score?.scoreStringSide1,
@@ -492,8 +502,7 @@ function handleExclusionRule({
   winningSide: number;
 }) {
   if (exclusionRule) {
-    // TODO(B10): A missing side participant produces [undefined] and triggers a range exclusion with no matching value.
-    const exclusionValues = sideValues.flatMap(({ exclusionValues }) => exclusionValues) as number[];
+    const exclusionValues = sideValues.flatMap(({ exclusionValues }) => exclusionValues ?? []);
     if (exclusionValues.length) {
       accuracy.excluded.push({
         scoreString: score?.scoreStringSide1,

@@ -49,8 +49,12 @@ export function proConflicts({
     const order = ensureInt(m.schedule?.courtOrder);
     return order >= 1 && order <= maxCourtOrder;
   });
-  // TODO(B10): An issue-free recheck clears STATE but leaves the previous match IDs in ISSUE_IDS.
-  for (const { schedule } of onTheGrid) if (schedule) delete schedule[SCHEDULE_STATE];
+  // a recheck starts clean: the issue and the matchUps it named are both removed, so an issue-free row keeps neither
+  for (const { schedule } of onTheGrid) {
+    if (!schedule) continue;
+    delete schedule[SCHEDULE_STATE];
+    delete schedule[SCHEDULE_ISSUE_IDS];
+  }
 
   const result = checkConflicts(buildConflictsView({ tournamentRecords, useDeepDependencies, matchUps }));
 

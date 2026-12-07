@@ -64,8 +64,7 @@ export function setTournamentDates(params: SetTournamentDatesArgs): ResultType &
   datesRemoved?: string[];
   datesAdded?: string[];
 } {
-  const { tournamentRecord, startDate, endDate, weekdays, force } = params;
-  const activeDates = params.activeDates?.filter(Boolean);
+  const { tournamentRecord, weekdays, force } = params;
 
   const paramsCheck = checkRequiredParameters(params, [
     { tournamentRecord: true },
@@ -87,8 +86,12 @@ export function setTournamentDates(params: SetTournamentDatesArgs): ResultType &
   ]);
   if (paramsCheck.error) return paramsCheck;
 
-  if (endDate && startDate && new Date(endDate) < new Date(startDate)) return { error: INVALID_VALUES };
-  if (endDate && startDate && new Date(startDate) > new Date(endDate)) return { error: INVALID_VALUES };
+  // tournament dates are calendar days: a date given with a time of day is stored, compared and announced as its day
+  const startDate = params.startDate ? extractDate(params.startDate) : undefined;
+  const endDate = params.endDate ? extractDate(params.endDate) : undefined;
+  const activeDates = params.activeDates?.filter(Boolean).map((date) => extractDate(date));
+
+  if (endDate && startDate && endDate < startDate) return { error: INVALID_VALUES };
 
   if (activeDates?.length && !activeDatesInRange({ tournamentRecord, activeDates, startDate, endDate }))
     return { error: INVALID_DATE };
@@ -96,8 +99,8 @@ export function setTournamentDates(params: SetTournamentDatesArgs): ResultType &
   let checkScheduling;
   // if start has moved closer to end or end has moved closer to start, check for scheduling issues
   if (
-    (startDate && tournamentRecord.startDate && new Date(startDate) > new Date(tournamentRecord.startDate)) ||
-    (endDate && tournamentRecord.endDate && new Date(endDate) < new Date(tournamentRecord.endDate))
+    (startDate && tournamentRecord.startDate && startDate > dayOf(tournamentRecord.startDate)!) ||
+    (endDate && tournamentRecord.endDate && endDate < dayOf(tournamentRecord.endDate)!)
   ) {
     checkScheduling = true;
   }
@@ -308,18 +311,20 @@ function activeDatesInRange({
   startDate,
   endDate,
 }: TournamentDateBounds & { activeDates: string[] }) {
-  const start = startDate || tournamentRecord.startDate;
-  const end = endDate || tournamentRecord.endDate;
-  const validStart = !start || activeDates.every((d) => new Date(d) >= new Date(start));
-  const validEnd = !end || activeDates.every((d) => new Date(d) <= new Date(end));
+  // calendar days compare as strings; a stored bound that carries a time of day still includes its whole day
+  const start = dayOf(startDate || tournamentRecord.startDate);
+  const end = dayOf(endDate || tournamentRecord.endDate);
+  const validStart = !start || activeDates.every((d) => extractDate(d) >= start);
+  const validEnd = !end || activeDates.every((d) => extractDate(d) <= end);
   return validStart && validEnd;
 }
 
 function normalizeTournamentDateBounds({ tournamentRecord, startDate, endDate }: TournamentDateBounds) {
-  if (startDate && tournamentRecord.endDate && new Date(startDate) > new Date(tournamentRecord.endDate)) {
+  // compared as calendar days, so a bound on the other's day leaves it as it was
+  if (startDate && tournamentRecord.endDate && dayOf(startDate)! > dayOf(tournamentRecord.endDate)!) {
     tournamentRecord.endDate = startDate;
   }
-  if (endDate && tournamentRecord.startDate && new Date(endDate) < new Date(tournamentRecord.startDate)) {
+  if (endDate && tournamentRecord.startDate && dayOf(endDate)! < dayOf(tournamentRecord.startDate)!) {
     tournamentRecord.startDate = endDate;
   }
 }
@@ -374,8 +379,10 @@ export function setTournamentEndDate({ tournamentRecord, endDate, force }: Tourn
 export function findMatchUpsScheduledOutsideDates({ tournamentRecord, startDate, endDate }: TournamentDateBounds) {
   const matchUps = allTournamentMatchUps({ tournamentRecord }).matchUps ?? [];
 
-  const start = startDate && new Date(startDate);
-  const end = endDate && new Date(endDate);
+  // bounds and scheduled dates compare as calendar days: a start or end carrying a time of day still includes the
+  // whole of its day
+  const start = startDate ? extractDate(startDate) : undefined;
+  const end = endDate ? extractDate(endDate) : undefined;
 
   const scheduledDates: string[] = [];
   const matchUpIds: string[] = [];
@@ -384,9 +391,8 @@ export function findMatchUpsScheduledOutsideDates({ tournamentRecord, startDate,
   for (const matchUp of matchUps) {
     const scheduledDate = matchUp.schedule?.scheduledDate;
     if (!scheduledDate) continue;
-    // TODO(B10): A midday start bound rejects a match on the same calendar day that a date-only bound accepts.
-    const date = new Date(scheduledDate);
-    if ((start && date < start) || (end && date > end)) {
+    const date = extractDate(scheduledDate);
+    if (date && ((start && date < start) || (end && date > end))) {
       if (matchUp.matchUpStatus && completedMatchUpStatuses.includes(matchUp.matchUpStatus)) {
         completedMatchUpIds.push(matchUp.matchUpId);
         if (!completedDates.includes(scheduledDate)) completedDates.push(scheduledDate);

@@ -13,7 +13,7 @@ import { addScheduleItem } from '@Query/matchUps/addScheduleItem';
 import { lineScheduleOf } from '@Query/participants/lineSchedule';
 import { structureSort } from '@Functions/sorters/structureSort';
 import { getFlightProfile } from '@Query/event/getFlightProfile';
-import { timeSort, timeStringMinutes } from '@Tools/dateTime';
+import { timeStringMinutes } from '@Tools/dateTime';
 import { definedAttributes } from '@Tools/definedAttributes';
 import { extensionsToAttributes } from '@Tools/makeDeepCopy';
 import { processSides } from '@Query/matchUps/processSides';
@@ -529,20 +529,21 @@ function addParticipantDrawEntrySeedings({
   const includeSeeding = withSeeding && seedingPublished;
 
   const seedAssignments: ParticipantEventEntry['seedAssignments'] = includeSeeding ? {} : undefined;
+  // a seed value of 0 is a value: only an absent seed value falls back to the seed number
   const mainSeeding = includeSeeding
-    ? mainSeedingMap?.[participantId]?.seedValue || mainSeedingMap?.[participantId]?.seedNumber
+    ? (mainSeedingMap?.[participantId]?.seedValue ?? mainSeedingMap?.[participantId]?.seedNumber)
     : undefined;
-  const mainSeedingAssignments = mainSeeding ? mainSeedingMap?.[participantId] : undefined;
+  const mainSeedingAssignments = mainSeeding != null ? mainSeedingMap?.[participantId] : undefined;
   const qualifyingSeeding = includeSeeding
-    ? qualifyingSeedingMap?.[participantId]?.seedValue || qualifyingSeedingMap?.[participantId]?.seedNumber
+    ? (qualifyingSeedingMap?.[participantId]?.seedValue ?? qualifyingSeedingMap?.[participantId]?.seedNumber)
     : undefined;
-  const qualifyingSeedingAssignments = qualifyingSeeding ? qualifyingSeedingMap?.[participantId] : undefined;
+  const qualifyingSeedingAssignments = qualifyingSeeding != null ? qualifyingSeedingMap?.[participantId] : undefined;
 
-  if (seedAssignments && mainSeeding) seedAssignments[MAIN] = mainSeedingAssignments;
-  if (seedAssignments && qualifyingSeeding) seedAssignments[QUALIFYING] = qualifyingSeedingAssignments;
+  if (seedAssignments && mainSeeding != null) seedAssignments[MAIN] = mainSeedingAssignments;
+  if (seedAssignments && qualifyingSeeding != null) seedAssignments[QUALIFYING] = qualifyingSeedingAssignments;
 
-  const seedValue = mainSeeding || qualifyingSeeding;
-  if (seedValue) {
+  const seedValue = mainSeeding ?? qualifyingSeeding;
+  if (seedValue != null) {
     // seedings is returned as built, so an event type is an own key of a plain object rather than an idRecord key
     const eventSeedings = ownArray(participantMap[id].participant.seedings, eventType);
 
@@ -1107,6 +1108,20 @@ function computeRRFinishingPositions({
 const isUnplayedExit = (scheduleItem: { matchUpStatus?: MatchUpStatusUnion; checkScoreHasValue?: boolean }) =>
   isExit(scheduleItem.matchUpStatus) && !scheduleItem.checkScoreHasValue;
 
+/**
+ * Orders schedule items by scheduled date, then by the minutes of their scheduled time. The items are objects, so they
+ * are compared on their fields: a comparator for time strings would read every item as midnight and leave them unsorted.
+ */
+export function scheduleItemSort(
+  a: { scheduledDate?: string; scheduledTime?: string },
+  b: { scheduledDate?: string; scheduledTime?: string },
+): number {
+  const dateA = a.scheduledDate ?? '';
+  const dateB = b.scheduledDate ?? '';
+  if (dateA !== dateB) return dateA < dateB ? -1 : 1;
+  return timeStringMinutes(a.scheduledTime) - timeStringMinutes(b.scheduledTime);
+}
+
 function detectScheduleConflicts({ scheduleItems, potentialMatchUps, scheduleAnalysis }) {
   const scheduledMinutesDifference = isObject(scheduleAnalysis) ? scheduleAnalysis.scheduledMinutesDifference : 0;
   const scheduleConflicts: { [key: string]: ScheduleConflict } = {};
@@ -1119,7 +1134,7 @@ function detectScheduleConflicts({ scheduleItems, potentialMatchUps, scheduleAna
     return dateItems;
   }, idRecord());
 
-  Object.values(dateItems).forEach((items: any) => items.sort(timeSort));
+  Object.values(dateItems).forEach((items: any) => items.sort(scheduleItemSort));
 
   for (const scheduleItem of scheduleItems) {
     const { typeChangeTimeAfterRecovery, timeAfterRecovery, scheduledDate, scheduledTime } = scheduleItem;

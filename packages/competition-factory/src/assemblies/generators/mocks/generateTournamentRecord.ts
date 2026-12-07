@@ -370,9 +370,9 @@ function scheduleRounds(
 }
 
 function areValidProfiles(params: GenerateTournamentRecordArgs) {
-  // TODO(B10): A false, zero or empty-string leagueProfiles value is accepted and returns a successful empty event list.
+  // an omitted leagueProfiles is no leagues; any other value that is not an array is refused, a falsy one included
   return !(
-    (params.leagueProfiles && !Array.isArray(params.leagueProfiles)) ||
+    (params.leagueProfiles !== undefined && !Array.isArray(params.leagueProfiles)) ||
     (params.eventProfiles && !Array.isArray(params.eventProfiles)) ||
     (params.drawProfiles && !Array.isArray(params.drawProfiles))
   );

@@ -1,7 +1,7 @@
 import { checkRequiredParameters } from '@Helpers/parameters/checkRequiredParameters';
 import { getPersonRequests } from '@Query/matchUps/scheduling/getPersonRequests';
 import { canonicalRequest, ClockRequest } from './canonicalRequest';
-import { mergePersonRequests } from './mergePersonRequests';
+import { checkNewPersonRequests, mergePersonRequests } from './mergePersonRequests';
 import { savePersonRequests } from './savePersonRequests';
 
 // constants
@@ -35,6 +35,11 @@ export function modifyPersonRequests(params: ModifyPersonRequestsArgs) {
 
   const requestIds = canonicalRequests.map(({ requestId }) => requestId).filter(Boolean);
 
+  // the requests to add are checked before any stored request is modified: one refused refuses the call
+  const newRequests = canonicalRequests.filter((request) => !request.requestId);
+  const newCheck = checkNewPersonRequests({ personId, requests: newRequests });
+  if (newCheck.error) return { error: newCheck.error, info: newCheck.info };
+
   const { personRequests } = getPersonRequests({ tournamentRecords });
   const modifyRequests = (personId: string) => {
     if (personRequests) {
@@ -59,7 +64,6 @@ export function modifyPersonRequests(params: ModifyPersonRequestsArgs) {
     }
   }
 
-  const newRequests = canonicalRequests.filter((request) => !request.requestId);
   if (newRequests.length) {
     mergePersonRequests({ personRequests, personId, requests: newRequests });
   }

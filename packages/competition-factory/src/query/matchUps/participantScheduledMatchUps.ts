@@ -37,10 +37,11 @@ export function participantScheduledMatchUps({
     .filter(({ schedule }) => hasSchedule({ schedule, scheduleAttributes }))
     .reduce((dateMatchUps, matchUp) => {
       const { schedule } = matchUp;
-      const date = extractDate(schedule?.scheduledDate);
-      const time = extractTime(schedule?.scheduledTime);
-      // TODO(B10): A date-only match selected by scheduledDate is omitted from the returned schedule.
-      if (date && time) {
+      // a matchUp selected by any one schedule attribute is returned: a date-only matchUp under its date, and a
+      // time-only matchUp under the date its ISO scheduledTime carries
+      const date = extractDate(schedule?.scheduledDate) || extractDate(schedule?.scheduledTime);
+      // TODO(B10): A time-only matchUp whose scheduledTime is a bare time has no date to be returned under.
+      if (date) {
         if (dateMatchUps[date]) {
           dateMatchUps[date].push(matchUp);
         } else {
@@ -53,9 +54,13 @@ export function participantScheduledMatchUps({
   // sort all date matchUps
   const dates = Object.keys(scheduledMatchUps);
   dates.forEach((date) => {
-    (scheduledMatchUps as Record<string, (MatchUp | HydratedMatchUp)[]>)[date].sort((a, b) =>
-      timeSort(extractTime(a.schedule?.scheduledTime), extractTime(b.schedule?.scheduledTime)),
-    );
+    // a matchUp without a time follows the timed matchUps of its date, in the order supplied
+    (scheduledMatchUps as Record<string, (MatchUp | HydratedMatchUp)[]>)[date].sort((a, b) => {
+      const aTime = extractTime(a.schedule?.scheduledTime);
+      const bTime = extractTime(b.schedule?.scheduledTime);
+      if (!aTime || !bTime) return Number(!aTime) - Number(!bTime);
+      return timeSort(aTime, bTime);
+    });
   });
 
   return { ...SUCCESS, scheduledMatchUps };

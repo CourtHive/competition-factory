@@ -88,7 +88,8 @@ export function addParticipants({
     }
 
     const result = {
-      participants: returnParticipants && makeDeepCopy(addedParticipants),
+      // the added participants are returned only when asked for
+      ...(returnParticipants ? { participants: makeDeepCopy(addedParticipants) } : {}),
       addedCount: addedParticipants.length,
       ...SUCCESS,
     };

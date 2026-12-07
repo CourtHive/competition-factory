@@ -43,10 +43,10 @@ export function findCourt({ tournamentRecords, tournamentRecord, courtId }: Find
     const linkedTournamentIds =
       getLinkedTournamentIds({
         tournamentRecords,
-      }).linkedTournamentIds ?? [];
+      }).linkedTournamentIds ?? {};
 
-    // TODO(B10): The query returns a map typed as an array. A record absent from that map throws below.
-    const relevantIds = linkedTournamentIds[tournamentRecord!.tournamentId];
+    // the links are keyed by tournamentId; a record that is not among tournamentRecords has none
+    const relevantIds = linkedTournamentIds[tournamentRecord!.tournamentId] ?? [];
 
     // if there are linked tournaments search for the court in all linked tournaments. A QUERY: it used to add the
     // linked venue to tournamentRecord (the linked record's own object, so both records shared it); the one caller

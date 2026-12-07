@@ -9,17 +9,18 @@
 
 /** Left-pad a single-character value to two characters. */
 export function zeroPad(number): string {
-  // TODO(B10): A two-digit numeric input returns a number despite the string return type.
-  return number.toString()[1] ? number : '0' + number;
+  // always a string, including for a number that is already two digits wide
+  const text = number.toString();
+  return text[1] ? text : '0' + text;
 }
 
 /** True only for a value that is (or parses to) a valid `Date`; `new Date('xxx')` is false. */
 export function isDate(dateArg: unknown): boolean;
 // eslint-disable-next-line no-redeclare -- overload implementation
 export function isDate(dateArg) {
-  if (typeof dateArg == 'boolean') return false;
+  // null and booleans coerce to numbers but are not dates; epoch 0 itself is a date
+  if (dateArg === null || typeof dateArg == 'boolean') return false;
   // ignore warnings here as Number.isNaN causes the function to behave differently
-  // TODO(B10): null is accepted as a date through numeric coercion.
   const t = (dateArg instanceof Date && dateArg) || (!Number.isNaN(Number(dateArg)) && new Date(dateArg)) || false;
   return t && !Number.isNaN(Number(t.valueOf()));
 }

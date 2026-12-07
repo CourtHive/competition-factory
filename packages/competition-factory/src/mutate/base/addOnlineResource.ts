@@ -2,6 +2,7 @@ import { findResourceCourt, findResourceParticipant, onlineResourceNotice } from
 import { findOnlineResourceMatchUp, onlineResourceMatchUpNotice } from './onlineResourceMatchUp';
 import { decorateResult } from '@Functions/global/decorateResult';
 import { addNotice } from '@Global/state/globalState';
+import { makeDeepCopy } from '@Tools/makeDeepCopy';
 
 // constants and types
 import { COURT_NOT_FOUND, INVALID_PARTICIPANT, NOT_FOUND, VENUE_NOT_FOUND } from '@Constants/errorConditionConstants';
@@ -81,12 +82,15 @@ function mergeResource({
   onlineResource: OnlineResource;
 }): boolean {
   const before = JSON.stringify(element.onlineResources ?? []);
-  // TODO(B10): Adding an unnamed link removes earlier unnamed links with different identifiers.
+  // a resource replaces the one with the same name or the same identifier; an absent name or identifier matches
+  // nothing, so unnamed links with different identifiers are all kept
+  const sameAttribute = (resource: OnlineResource | undefined, attribute: typeof NAME | typeof IDENTIFIER) =>
+    onlineResource[attribute] != null && resource?.[attribute] === onlineResource[attribute];
   const onlineResources = (element.onlineResources ?? []).filter(
-    (resource) => resource?.[NAME] !== onlineResource[NAME] && resource?.[IDENTIFIER] !== onlineResource[IDENTIFIER],
+    (resource) => !sameAttribute(resource, NAME) && !sameAttribute(resource, IDENTIFIER),
   );
-  // TODO(B10): The stored resource aliases the input, so later caller edits also change the tournament.
-  onlineResources.push(onlineResource);
+  // stored as a copy: a later edit to the caller's object does not change the record
+  onlineResources.push(makeDeepCopy(onlineResource, false, true));
 
   element.onlineResources = onlineResources;
 

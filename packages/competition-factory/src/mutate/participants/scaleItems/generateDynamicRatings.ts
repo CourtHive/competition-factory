@@ -463,8 +463,8 @@ function updateRatingsForMatchUp({
   const ratingOf = (participantId: string) => {
     const scaleValue = scaleItemMap[participantId]?.scaleValue;
     const value = typeof scaleValue === 'object' ? scaleValue?.[accessor!] : scaleValue;
-    // TODO(B10): An existing zero rating is treated as an unrated participant when computing the side rating.
-    return Number(value) || defaultInitialization!;
+    // zero is a rating; only a value that does not resolve to a number starts from the scale's default
+    return resolveScaleValueNumber(value) ?? defaultInitialization!;
   };
   const sideRating = (ids: string[]) => ids.reduce((sum, id) => sum + ratingOf(id), 0) / ids.length;
   const winnerRating = sideRating(winnerIds);

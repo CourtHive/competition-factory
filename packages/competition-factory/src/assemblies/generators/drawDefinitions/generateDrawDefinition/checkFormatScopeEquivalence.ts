@@ -38,7 +38,6 @@ export function checkFormatScopeEquivalence({
 
     // if an equivalent matchUpFormat or tieFormat is attached to the event
     // there is no need to attach to the drawDefinition
-    // TODO(B10): Matching the event format also discards an explicit, different match-up type for the draw.
     if (!equivalentInScope) {
       if (tieFormat) {
         // on a COPY: checkTieFormat mints missing collectionIds IN PLACE, and `tieFormat` here is the
@@ -71,5 +70,20 @@ export function checkFormatScopeEquivalence({
     }
   }
 
+  attachOwnMatchUpType({ drawDefinition, matchUpType, event });
+
   return { error: undefined };
+}
+
+// a matchUpType other than the event's is the draw's own, whether or not its format is the event's
+function attachOwnMatchUpType({
+  drawDefinition,
+  matchUpType,
+  event,
+}: {
+  drawDefinition: DrawDefinition;
+  matchUpType?: EventTypeUnion;
+  event?: Event;
+}) {
+  if (matchUpType && matchUpType !== event?.eventType) drawDefinition.matchUpType = matchUpType;
 }

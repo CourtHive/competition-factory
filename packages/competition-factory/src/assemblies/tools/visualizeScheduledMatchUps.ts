@@ -15,15 +15,13 @@ export function visualizeScheduledMatchUps({ scheduledMatchUps, showGlobalLog }:
     [] as string[],
   );
 
-  // TODO(B10): The spread stores names under array indices. A structure ID lookup misses its name.
-  const structureNames = Array.isArray(structureIds) && {
-    ...structureIds.map((structureId) => {
+  // each structure's display name, keyed by its structureId
+  const structureNames: Record<string, string> = Object.fromEntries(
+    (structureIds ?? []).map((structureId) => {
       const { structureName, matchUpType } = scheduledMatchUps.find((matchUp) => matchUp.structureId === structureId)!;
-      return {
-        [structureId]: `${structureName} ${matchUpType}`,
-      };
+      return [structureId, `${structureName} ${matchUpType}`];
     }),
-  };
+  );
 
   structureIds?.forEach((structureId) => {
     pushGlobalLog(
@@ -53,14 +51,14 @@ export function visualizeScheduledMatchUps({ scheduledMatchUps, showGlobalLog }:
         true,
       );
       roundMatchUps[roundNumber as `${number}`].forEach(({ matchUpId, schedule }) => {
-        // TODO(B10): An unscheduled match throws while the visualization reads its time.
-        const scheduledTime = extractTime(schedule!.scheduledTime);
+        // an unscheduled matchUp is logged without a time, date or venue
+        const scheduledTime = extractTime(schedule?.scheduledTime);
         pushGlobalLog(
           {
             matchUpId,
             time: scheduledTime,
-            date: schedule!.scheduledDate,
-            venue: schedule!.venueId,
+            date: schedule?.scheduledDate,
+            venue: schedule?.venueId,
             keyColors: {
               time: 'brightcyan',
               date: 'brightcyan',

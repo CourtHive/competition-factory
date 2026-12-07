@@ -63,12 +63,12 @@ export function allPlayoffPositionsFilled(params: StructureActionsArgs) {
   let participantIdsCount = 0;
   const allPositionsFilled = (playoffStructures ?? []).reduce((allFilled, structure) => {
     const positionAssignments = getPositionAssignments({ structure }).positionAssignments ?? [];
-    // TODO(B10): One seated player and three empty positions are enough for the playoff to report that all positions are filled.
-    const structurePositionsFilled = positionAssignments?.filter((assignment) => {
+    // a structure is filled only when every one of its positions holds a participant or a bye
+    const structurePositionsFilled = positionAssignments.filter((assignment) => {
       if (assignment.participantId) participantIdsCount++;
-      return assignment?.bye ?? assignment?.participantId;
+      return !!assignment?.participantId || assignment?.bye === true;
     }).length;
-    return !!(structurePositionsFilled && allFilled);
+    return allFilled && structurePositionsFilled > 0 && structurePositionsFilled === positionAssignments.length;
   }, !!playoffStructures.length);
 
   // account for playoffStructure with only one participant

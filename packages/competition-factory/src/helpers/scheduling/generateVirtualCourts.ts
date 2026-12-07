@@ -78,14 +78,20 @@ export function generateVirtualCourts(params: GenerateVirtualCourtsArgs): Result
     }
   }
 
+  const unbookedMatchUpIds: string[] = [];
+  const knownCourtIds = new Set(courts.map(({ courtId }) => courtId));
+
   const { courtBookings, unassignedBookings } = bookings.reduce<{
     courtBookings: Record<string, VirtualCourtBooking[]>;
     unassignedBookings: VirtualCourtBooking[];
   }>(
     (accumulator, booking) => {
       const { courtId } = booking;
-      // TODO(B10): A booking naming an unknown court is omitted from both the courts and unbookedMatchUpIds.
-      if (courtId) {
+      // a booking naming a court that is not among the courts has nowhere to go: it is reported, not silently dropped
+      if (courtId && !knownCourtIds.has(courtId)) {
+        if (booking.matchUpId) unbookedMatchUpIds.push(booking.matchUpId);
+        pushGlobalLog({ method: 'generateVirtualCourts', unknownCourtBooking: booking });
+      } else if (courtId) {
         if (accumulator.courtBookings[courtId]) {
           accumulator.courtBookings[courtId].push(booking);
         } else {
@@ -99,7 +105,6 @@ export function generateVirtualCourts(params: GenerateVirtualCourtsArgs): Result
     { courtBookings: {}, unassignedBookings: [] },
   );
 
-  const unbookedMatchUpIds: string[] = [];
   const inProcessCourts = courts.map((court, index) => {
     const { courtId, courtName } = court;
     const bookingsThisCourt = courtBookings[courtId] ?? [];

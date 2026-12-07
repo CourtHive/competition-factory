@@ -208,6 +208,7 @@ function processStructureProfile({
       isMock,
       uuids,
     });
+    if (rrResult.error) return decorateResult({ result: rrResult, stack });
     targetRoundQualifiersCount = rrResult.groupCount;
     roundLimit = rrResult.maxRoundNumber;
     structure = rrResult.structures[0];

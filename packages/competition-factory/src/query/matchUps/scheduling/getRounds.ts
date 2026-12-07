@@ -242,9 +242,9 @@ export function getRounds({
               const { unscheduledCount, incompleteCount, matchUpsCount, isScheduled, isComplete, byeCount } =
                 getRoundProfile(matchUps);
 
-              // TODO(B10): Each split segment receives the minutes for the entire round.
+              // a segment is timed by its own matchUps, not the whole round's
               const roundTiming = getRoundTiming({
-                matchUps: round.matchUps,
+                matchUps,
                 tournamentRecords,
                 events,
                 round,

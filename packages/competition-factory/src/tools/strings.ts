@@ -1,6 +1,14 @@
 import { isString } from './objects';
 
-// TODO(B10): Formatting a player name already written as McDonald produces Mcdonald.
+// Each space-, hyphen- or apostrophe-separated segment gets a capital first letter. The rest of a segment
+// is lowercased only when it is all one case (SMITH, smith); a mixed-case remainder such as the
+// cDonald of McDonald was written deliberately and is kept, so stored names match the person record.
+function capitalizeSegment(segment: string): string {
+  const rest = segment.slice(1);
+  const mixedCase = rest !== rest.toLowerCase() && rest !== rest.toUpperCase();
+  return segment.charAt(0).toUpperCase() + (mixedCase ? rest : rest.toLowerCase());
+}
+
 export function capitalizeFirst<T>(str: T): T extends string ? string : T;
 // eslint-disable-next-line no-redeclare -- overload implementation
 export function capitalizeFirst(str: unknown): unknown {
@@ -10,8 +18,8 @@ export function capitalizeFirst(str: unknown): unknown {
         .split(' ')
         .map((name) =>
           name
-            .split('')
-            .map((c, i) => (i ? c.toLowerCase() : c.toUpperCase()))
+            .split(/([-'’])/)
+            .map(capitalizeSegment)
             .join(''),
         )
         .join(' ');

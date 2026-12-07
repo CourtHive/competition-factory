@@ -85,7 +85,10 @@ export function checkValidEntries({
   );
 
   const enteredParticipantIds = Object.keys(entryStatusMap);
-  // TODO(B10): An entry for an unknown participant drops out of validation and is reported valid.
+  // an entry whose participant is not in the tournament cannot be valid
+  const unknownParticipantIds = enteredParticipantIds.filter((id) => !known.has(id));
+  if (unknownParticipantIds.length) return { error: INVALID_ENTRIES, invalidParticipantIds: unknownParticipantIds };
+
   const enteredParticipants = participants.filter((participant) =>
     enteredParticipantIds.includes(participant.participantId),
   );

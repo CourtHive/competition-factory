@@ -108,11 +108,10 @@ export function compareTieFormats({ considerations = {}, descendant, ancestor }:
   descendantDifferences.collectionsValue = getCollectionsValue(descendantCollectionDefinitions);
   ancestorDifferences.collectionsValue = getCollectionsValue(ancestorCollectionDefinitions);
 
-  // TODO(B10): Two identical one-group formats report opposite nonzero group differences.
-  descendantDifferences.groupsCount =
-    ancestor?.collectionGroups?.length ?? (0 - (descendant?.collectionGroups?.length ?? 0) || 0);
-
-  ancestorDifferences.groupsCount = descendantDifferences.groupsCount ? -1 * descendantDifferences.groupsCount : 0;
+  // how many more groups each side has than the other: zero for both when the counts match
+  const groupsDelta = (descendant?.collectionGroups?.length ?? 0) - (ancestor?.collectionGroups?.length ?? 0);
+  descendantDifferences.groupsCount = groupsDelta;
+  ancestorDifferences.groupsCount = groupsDelta ? -groupsDelta : 0;
 
   const valueDifference =
     descendantDifferences.collectionsValue.totalValue - ancestorDifferences.collectionsValue.totalValue;
@@ -128,17 +127,13 @@ export function compareTieFormats({ considerations = {}, descendant, ancestor }:
     if (!comparisonAssignment) return true;
 
     if (assignment.valueKey !== comparisonAssignment.valueKey) return true;
-    // TODO(B10): Equivalent position-value profiles are compared by array identity.
-    if (assignment.value !== comparisonAssignment.value) return true;
-    if (Array.isArray(assignment.value)) {
-      return assignment.value.every((value, i) => (comparisonAssignment.value as typeof assignment.value)[i] === value);
-    }
-
-    return false;
+    // arrays (position profiles) are compared by content, so equivalent copies are not a difference
+    return !sameAssignmentValue(assignment.value, comparisonAssignment.value);
   });
 
-  // TODO(B10): Adding a collection group alone still reports that the formats are identical.
+  // a group added to or removed from one side is a difference even when every collection is unchanged
   const different =
+    groupsDelta !== 0 ||
     nameDifference ||
     orderDifference ||
     ancestorDesc !== descendantDesc ||
@@ -166,6 +161,18 @@ export function compareTieFormats({ considerations = {}, descendant, ancestor }:
     different,
     invalid,
   };
+}
+
+function sameAssignmentValue(value: unknown, other: unknown): boolean {
+  if (!Array.isArray(value) || !Array.isArray(other)) return value === other;
+  if (value.length !== other.length) return false;
+  return value.every((item, i) => {
+    const otherItem = other[i];
+    if (item && typeof item === 'object' && otherItem && typeof otherItem === 'object') {
+      return item.collectionPosition === otherItem.collectionPosition && item.matchUpValue === otherItem.matchUpValue;
+    }
+    return item === otherItem;
+  });
 }
 
 /**
@@ -214,12 +221,18 @@ function getCollectionsValue(definitions): CollectionsValue {
       assignmentValues.push({ valueKey, value });
     }
 
-    // TODO(B10): A comparable collection without a match count makes its total and the count difference NaN.
-    totalMatchUps += matchUpCount;
+    // a comparable collection may omit its count: it then contributes no matchUps
+    totalMatchUps += matchUpCount ?? 0;
 
-    // TODO(B10): A valid position profile stores matchUpValue. Summing its absent value field yields NaN.
+    // each position profile carries its value as matchUpValue
     if (collectionValueProfiles?.length)
-      return total + collectionValueProfiles.reduce((total: number, profile) => total + profile.value, 0);
+      return (
+        total +
+        collectionValueProfiles.reduce(
+          (total: number, profile: CollectionValueProfile) => total + (profile.matchUpValue ?? 0),
+          0,
+        )
+      );
 
     if (matchUpCount) {
       if (isConvertableInteger(matchUpValue)) return total + matchUpValue * matchUpCount;

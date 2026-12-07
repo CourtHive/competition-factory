@@ -20,13 +20,9 @@ export function getFirstTimeSlotStartTime({
   date: string;
 }) {
   // find the first timeSlot across all courts between startTime and endTime that can accommodate averageMatchUpMinutes
-  // TODO(B10): Without courts or explicit hours, calculating the time boundary throws.
-  startTime =
-    startTime ||
-    getDateTimeBoundary({ courts, scheduleDate: date, startTime: true } as Parameters<typeof getDateTimeBoundary>[0]);
-  endTime =
-    endTime ||
-    getDateTimeBoundary({ courts, scheduleDate: date, endTime: true } as Parameters<typeof getDateTimeBoundary>[0]);
+  // without courts there is no boundary to find, and no slot
+  startTime = startTime || getDateTimeBoundary({ courts: courts ?? [], scheduleDate: date, startTime: true });
+  endTime = endTime || getDateTimeBoundary({ courts: courts ?? [], scheduleDate: date, endTime: true });
 
   let firstTimeSlotStartTime: string | undefined;
   if (startTime && endTime) {
@@ -37,11 +33,13 @@ export function getFirstTimeSlotStartTime({
       const courtDate = getCourtDateAvailability({ court, date });
       const { timeSlots } = generateTimeSlots({ courtDate });
       timeSlots?.forEach((timeSlot) => {
-        const timeSlotStartTime = timeToDate(timeSlot.startTime, now());
-        const timeSlotEndTime = timeToDate(timeSlot.endTime, now());
-        // TODO(B10): A 09:00–12:00 window is rejected for a 10:00 start, but admits an hour before a 09:30 end.
-        if (timeSlotStartTime > dateEndTime || timeSlotStartTime < dateStartTime) return false;
-        if (timeSlotEndTime < dateStartTime) return false;
+        // only the part of the slot inside the window counts: a slot opening before the window starts at the window's
+        // start, and one running past the window's end has only the minutes before it
+        const slotStart = timeToDate(timeSlot.startTime, now());
+        const slotEnd = timeToDate(timeSlot.endTime, now());
+        const timeSlotStartTime = slotStart < dateStartTime ? dateStartTime : slotStart;
+        const timeSlotEndTime = slotEnd > dateEndTime ? dateEndTime : slotEnd;
+        if (timeSlotEndTime <= timeSlotStartTime) return false;
         const timeSlotMinutes = minutesDifference(timeSlotStartTime, timeSlotEndTime);
         const available = timeSlotMinutes >= averageMinutes;
         if (available) {

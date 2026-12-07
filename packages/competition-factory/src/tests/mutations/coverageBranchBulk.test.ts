@@ -65,7 +65,7 @@ describe('findTournamentId branch coverage', () => {
       },
       eventId: 'nonexistent',
     });
-    expect(result).toBeUndefined();
+    expect(result).toEqual({ tournamentId: undefined });
   });
 
   it('returns undefined when called with empty tournamentRecords', () => {
@@ -73,7 +73,7 @@ describe('findTournamentId branch coverage', () => {
       tournamentRecords: {},
       drawId: 'd1',
     });
-    expect(result).toBeUndefined();
+    expect(result).toEqual({ tournamentId: undefined });
   });
 });
 

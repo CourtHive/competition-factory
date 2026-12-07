@@ -58,9 +58,9 @@ export function replacementTest(params) {
   const shuffledDrawPositions = shuffleArray(participantDrawPositions);
 
   // if no byeLimit or positionsToReplaceWithBye array is provided, replace all positions with BYEs
-  // TODO(B10): A zero bye limit takes the full-draw replacement path and can leave byes in the completed fixture.
-  byeLimit = byeLimit || positionsToReplaceWithBye?.length;
-  const replacementCount = byeLimit || shuffledDrawPositions.length;
+  // and then reassign a random number of them; a byeLimit of zero replaces none
+  byeLimit = byeLimit ?? positionsToReplaceWithBye?.length;
+  const replacementCount = byeLimit ?? shuffledDrawPositions.length;
 
   positionsToReplaceWithBye = positionsToReplaceWithBye || shuffledDrawPositions.slice(0, replacementCount);
 
@@ -69,7 +69,7 @@ export function replacementTest(params) {
     replaceWithBye({ drawId, structureId, drawPosition });
   });
 
-  if (!byeLimit) {
+  if (byeLimit === undefined) {
     // get the updated positionAssignments
     const { positionAssignments: updatedPositionAssignments } = drawPositionAssignments({ drawId });
 

@@ -51,10 +51,10 @@ export function getCourtTimeBoundary({
     if (!candidate) return boundary;
     if (!boundary) return candidate;
 
-    // TODO(B10): The closing boundary chooses 16:00 over a second window closing at 22:00.
+    // the opening boundary is the earliest opening, the closing boundary the latest closing
     if (startTime) {
       if (timeStringMinutes(candidate) < timeStringMinutes(boundary)) boundary = candidate;
-    } else if (timeStringMinutes(boundary) > timeStringMinutes(candidate)) {
+    } else if (timeStringMinutes(candidate) > timeStringMinutes(boundary)) {
       boundary = candidate;
     }
 

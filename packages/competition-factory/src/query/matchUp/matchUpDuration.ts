@@ -4,11 +4,11 @@ import { competitionNowMs } from '@Tools/clock';
 
 // constants
 import { START_TIME, STOP_TIME, RESUME_TIME, END_TIME, END_DATE, SCHEDULED_DATE } from '@Constants/timeItemConstants';
-import { MISSING_MATCHUP, MISSING_TIME_ITEMS } from '@Constants/errorConditionConstants';
+import { INVALID_TIME, MISSING_MATCHUP, MISSING_TIME_ITEMS } from '@Constants/errorConditionConstants';
 
 import type { MatchUp, TimeItem } from '@Types/tournamentTypes';
 
-type Elapsed = { milliseconds: number; lastType?: string; lastValue?: TimeItem['itemValue'] };
+type Elapsed = { milliseconds: number; lastType?: string; lastValue?: TimeItem['itemValue']; lastMs?: number };
 
 const MS_PER_DAY = 1000 * 60 * 60 * 24;
 
@@ -30,27 +30,42 @@ export function matchUpDuration({ matchUp }: { matchUp?: Pick<MatchUp, 'schedule
   // Bare HH:MM time items are anchored to a single reference day. When a sparse
   // END_DATE marks a match that crossed midnight, the END_TIME item is anchored
   // that many calendar days later so the series sorts and the duration computes
-  // correctly. Absent END_DATE, all items share the reference day (unchanged).
+  // correctly; other items crossing midnight are placed below.
   // Use the same competition instant for the reference day and the live interval,
   // even when record timestamps are configured on a different clock.
   const competitionTime = competitionNowMs();
   const refDate = getUTCdateString(new Date(competitionTime));
-  // TODO(B10): After a midnight pause, bare resume times sort before the start and undercount play.
   const endOffsetDays = endDate && scheduledDate ? daysBetween(scheduledDate as string, endDate as string) : 0;
   const endRefDate = endOffsetDays ? dateStringDaysChange(refDate, endOffsetDays) : refDate;
-  const timeDate = (value: TimeItem['itemValue'], itemType: TimeItem['itemType']) => {
-    // TODO(B10): An invalid recorded start returns NaN milliseconds and NaN:NaN:NaN.
-    if (!validTimeString.test(value as string)) return new Date(value as string);
-    const dateString = itemType === END_TIME ? endRefDate : refDate;
-    return new Date(`${dateString}T${value}`);
+  const nextRefDate = dateStringDaysChange(refDate, 1);
+
+  const lifecycleItems = matchUp.timeItems.filter((timeItem) =>
+    [START_TIME, STOP_TIME, RESUME_TIME, END_TIME].includes(timeItem?.itemType as string),
+  );
+  // A start is recorded before every stop, resume and end, so a bare stop, resume or end reading earlier in the day
+  // than a bare start was recorded after midnight: it is read on the following day. A stated END_DATE places the end.
+  const bareStart = lifecycleItems.find(
+    (timeItem) => timeItem.itemType === START_TIME && validTimeString.test(timeItem.itemValue as string),
+  )?.itemValue as string | undefined;
+  const bareStartMs = bareStart === undefined ? undefined : new Date(`${refDate}T${bareStart}`).getTime();
+  const instantOf = (value: TimeItem['itemValue'], itemType: TimeItem['itemType']) => {
+    if (!validTimeString.test(value as string)) return new Date(value as string).getTime();
+    if (itemType === END_TIME && endOffsetDays) return new Date(`${endRefDate}T${value}`).getTime();
+    const sameDay = new Date(`${refDate}T${value}`).getTime();
+    const afterMidnight = itemType !== START_TIME && bareStartMs !== undefined && sameDay < bareStartMs;
+    return afterMidnight ? new Date(`${nextRefDate}T${value}`).getTime() : sameDay;
   };
 
-  const relevantTimeItems = matchUp.timeItems
-    .filter((timeItem) => [START_TIME, STOP_TIME, RESUME_TIME, END_TIME].includes(timeItem?.itemType as string))
-    .sort((a, b) => timeDate(a.itemValue, a.itemType).getTime() - timeDate(b.itemValue, b.itemType).getTime());
+  const timed = lifecycleItems.map((timeItem) => ({ timeItem, ms: instantOf(timeItem.itemValue, timeItem.itemType) }));
+  // a recorded time that is no time is refused: a duration read from it would be NaN
+  if (timed.some(({ ms }) => Number.isNaN(ms))) return { error: INVALID_TIME };
+  timed.sort((a, b) => a.ms - b.ms);
+  const instants = new Map(timed.map(({ timeItem, ms }) => [timeItem, ms]));
+  const relevantTimeItems = timed.map(({ timeItem }) => timeItem);
 
   const elapsed = relevantTimeItems.reduce<Elapsed>(
     (elapsed, timeItem) => {
+      const interval = () => (instants.get(timeItem) as number) - (elapsed.lastMs as number);
       let milliseconds;
       const itemTypeComponents = timeItem?.itemType?.split('.');
       const timeType = timeItem?.itemType?.startsWith('SCHEDULE.TIME') && itemTypeComponents![2];
@@ -61,20 +76,14 @@ export function matchUpDuration({ matchUp }: { matchUp?: Pick<MatchUp, 'schedule
           break;
         case END_TIME:
           if (elapsed.lastValue && [START_TIME, RESUME_TIME].includes(elapsed.lastType!)) {
-            const interval =
-              timeDate(timeItem.itemValue, timeItem.itemType).getTime() -
-              timeDate(elapsed.lastValue, elapsed.lastType).getTime();
-            milliseconds = elapsed.milliseconds + interval;
+            milliseconds = elapsed.milliseconds + interval();
           } else {
             milliseconds = elapsed.milliseconds;
           }
           break;
         case STOP_TIME:
           if ([START_TIME, RESUME_TIME].includes(elapsed.lastType!)) {
-            const interval =
-              timeDate(timeItem.itemValue, timeItem.itemType).getTime() -
-              timeDate(elapsed.lastValue, elapsed.lastType).getTime();
-            milliseconds = elapsed.milliseconds + interval;
+            milliseconds = elapsed.milliseconds + interval();
           } else {
             milliseconds = elapsed.milliseconds;
           }
@@ -87,13 +96,14 @@ export function matchUpDuration({ matchUp }: { matchUp?: Pick<MatchUp, 'schedule
         milliseconds,
         lastType: scheduleType,
         lastValue: timeItem.itemValue,
+        lastMs: instants.get(timeItem),
       };
     },
-    { milliseconds: 0, lastType: undefined, lastValue: undefined },
+    { milliseconds: 0, lastType: undefined, lastValue: undefined, lastMs: undefined },
   );
 
   if ([START_TIME, RESUME_TIME].includes(elapsed.lastType!)) {
-    const interval = competitionTime - timeDate(elapsed.lastValue, elapsed.lastType).getTime();
+    const interval = competitionTime - (elapsed.lastMs as number);
     elapsed.milliseconds += interval;
   }
 

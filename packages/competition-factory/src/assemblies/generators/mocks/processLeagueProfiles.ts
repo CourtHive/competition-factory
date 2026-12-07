@@ -101,23 +101,25 @@ export function processLeagueProfiles(params): ResultType | void {
       const consideredDate = leagueProfile.startDate ?? params.startDate;
       // a team-only league enumerates no individuals: the competition is between TEAMs and the
       // federation never publishes who played. Generating placeholder persons would invent data.
-      const participants =
-        leagueProfile.individualParticipants === false
-          ? []
-          : (generateParticipants({
-              ...leagueProfile?.participantsProfile,
-              participantsCount: teamSize,
-              consideredDate,
-              gendersCount,
-              category,
-              // persons have a sex, and only a MALE or FEMALE league names one: `gender` was passed under its
-              // own name, which generateParticipants never reads (M14, 2026-10-17)
-              sex: isGendered(gender) ? gender : undefined,
-              random,
-              uuids,
-            }).participants as Participant[]);
+      // a refused participants profile refuses the league
+      let participants: Participant[] = [];
+      if (leagueProfile.individualParticipants !== false) {
+        const generated = generateParticipants({
+          ...leagueProfile?.participantsProfile,
+          participantsCount: teamSize,
+          consideredDate,
+          gendersCount,
+          category,
+          // persons have a sex, and only a MALE or FEMALE league names one: `gender` was passed under its
+          // own name, which generateParticipants never reads (M14, 2026-10-17)
+          sex: isGendered(gender) ? gender : undefined,
+          random,
+          uuids,
+        });
+        if (generated.error) return generated;
+        participants = generated.participants as Participant[];
+      }
 
-      // TODO(B10): A refused participant profile leaves participants undefined and the league throws on map.
       const individualParticipantIds = participants.map((participant) => participant.participantId);
 
       entries.push({ participantId: teamParticipantId, entryStatus: DIRECT_ACCEPTANCE, entryStage: MAIN });

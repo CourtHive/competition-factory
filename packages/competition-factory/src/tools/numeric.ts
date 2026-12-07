@@ -16,8 +16,10 @@ export function isConvertableInteger(n: unknown): boolean {
 }
 
 export function isNumeric(value: unknown): boolean {
-  // TODO(B10): A label with a leading number, such as "12th", is accepted as numeric.
-  return !Number.isNaN(Number.parseFloat(value as string));
+  if (typeof value === 'number') return !Number.isNaN(value);
+  // the whole text must read as a number: a label with a leading number, such as "12th", is not numeric
+  const text = String(value).trim();
+  return text.length > 0 && !Number.isNaN(Number(text));
 }
 
 // return an object whose attributes are values and whose values are counts for values

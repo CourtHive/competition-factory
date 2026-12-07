@@ -120,7 +120,8 @@ test('parentOrganisation override is attached when provided', () => {
     parentOrganisation: mockProvider,
   });
   expect(result.success).toEqual(true);
-  expect(tournamentRecord.parentOrganisation).toEqual(mockProvider);
+  // the abbreviation a Tournament's organisation requires is generated from the name's initials
+  expect(tournamentRecord.parentOrganisation).toEqual({ ...mockProvider, organisationAbbreviation: 'MP1' });
 });
 
 test('multi-tournament pipeline: same real provider maps to same mock provider across records', () => {

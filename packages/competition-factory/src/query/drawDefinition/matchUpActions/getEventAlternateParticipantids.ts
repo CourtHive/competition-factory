@@ -6,7 +6,8 @@ import { ALTERNATE } from '@Constants/entryStatusConstants';
 import type { Entry } from '@Types/tournamentTypes';
 
 export function getEventAlternateParticipantIds({ eventEntries, structure }) {
-  // TODO(B10): An alternate entry with no structure reaches the stage lookup and throws.
+  // eligibility is judged against a structure's stage; without a structure no alternate is eligible
+  if (!structure) return [];
   const eligibleAlternate = (entry: Entry) =>
     entry.entryStatus === ALTERNATE && eligibleEntryStage({ structure, entry });
   const entryPositionSort = (a: Pick<Entry, 'entryPosition'>, b: Pick<Entry, 'entryPosition'>) =>

@@ -40,6 +40,13 @@ export function addVenue(params: AddVenueParams): ResultType & { venue?: Venue }
 
   let addedVenue;
 
+  // every record is checked before any stores the venue: a later record that already holds the venueId would
+  // otherwise refuse after the earlier records had stored it
+  for (const tournamentRecord of Object.values(tournamentRecords)) {
+    const prepared = prepareVenue({ tournamentRecord, context, venue: { ...venue, venueId } as Venue });
+    if (prepared.error) return prepared;
+  }
+
   for (const tournamentRecord of Object.values(tournamentRecords)) {
     const result = venueAdd({
       disableNotice: true,

@@ -54,8 +54,8 @@ export function getScaledEntries({
     })
     .filter((scaledEntry) => {
       const scaleValue = scaledEntry.scaleValue;
-      // TODO(B10): A custom comparator drops a zero-valued rating before sorting.
-      if (scaleSortMethod) return scaleValue;
+      // a custom comparator receives every entry with a scale value; zero is a rating, not an absent value
+      if (scaleSortMethod) return scaleValue != null;
       // Was: `Number.isNaN(scaleValue) || !Number.parseFloat(scaleValue)`.
       // Two defects. `!Number.parseFloat(v)` is a TRUTHINESS test, so a
       // legitimate 0 was dropped — and PSA / SQUASH_LEVELS / ITTF / BWF all

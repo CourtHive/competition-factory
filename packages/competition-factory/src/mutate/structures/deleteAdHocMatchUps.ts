@@ -58,16 +58,16 @@ export function deleteAdHocMatchUps(params: DeleteAdHocMatchUpsArgs): ResultType
   const { structure, structureId, existingMatchUps, matchUpIds } = structureResult;
 
   const matchUpIdsWithScoreValue: string[] = [];
-  const matchUpsToDelete =
-    existingMatchUps?.filter(({ matchUpId, score, winningSide }) => {
-      if (winningSide && !removeCompleted) return false;
-      if (winningSide || checkScoreHasValue({ score })) {
-        if (!winningSide && !removeIncomplete) return false;
-        // TODO(B10): An unselected completed match can trigger tally writes for an unscored deletion.
-        matchUpIdsWithScoreValue.push(matchUpId);
-      } else if (!removeUnAssigned) return false;
-      return matchUpIds?.includes(matchUpId);
-    }) ?? [];
+  const matchUpsToDelete = existingMatchUps.filter(({ matchUpId, score, winningSide }) => {
+    // only a selected match is deleted, and only a deleted scored match calls for a re-tally
+    if (!matchUpIds.includes(matchUpId)) return false;
+    if (winningSide && !removeCompleted) return false;
+    if (winningSide || checkScoreHasValue({ score })) {
+      if (!winningSide && !removeIncomplete) return false;
+      matchUpIdsWithScoreValue.push(matchUpId);
+    } else if (!removeUnAssigned) return false;
+    return true;
+  });
   const matchUpIdsToDelete = matchUpsToDelete.map(getMatchUpId);
   const tieMatchUpIdsToDelete: string[] = matchUpsToDelete
     .map(({ tieMatchUps }) => tieMatchUps?.map(getMatchUpId))
@@ -111,7 +111,7 @@ export function deleteAdHocMatchUps(params: DeleteAdHocMatchUpsArgs): ResultType
     if (matchUpIdsWithScoreValue.length && structure.positionAssignments && !isLadder(drawDefinition?.drawType)) {
       const matchUpFormat = structure?.matchUpFormat ?? drawDefinition?.matchUpFormat ?? event?.matchUpFormat;
 
-      const isDualMatchUp = structureResult.existingMatchUps!.some((matchUp) => matchUp.matchUpType === TEAM_MATCHUP);
+      const isDualMatchUp = existingMatchUps.some((matchUp) => matchUp.matchUpType === TEAM_MATCHUP);
       const matchUpFilters = isDualMatchUp ? { matchUpTypes: [TEAM_MATCHUP] } : undefined;
       const { matchUps } = getAllStructureMatchUps({
         afterRecoveryTimes: false,

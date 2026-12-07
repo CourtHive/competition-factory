@@ -2,7 +2,7 @@ import { severalWindowsPerDate, validDateAvailability } from '@Validators/valida
 import { getScheduledCourtMatchUps } from '@Query/venues/getScheduledCourtMatchUps';
 import { getAppliedPolicies } from '@Query/extensions/getAppliedPolicies';
 import { requireParams } from '@Helpers/parameters/requireParams';
-import { minutesDifference, timeToDate } from '@Tools/dateTime';
+import { extractTime, minutesDifference, timeToDate } from '@Tools/dateTime';
 import { addNotice } from '@Global/state/globalState';
 import { findCourt } from '@Query/venues/findCourt';
 import { startTimeSort } from '@Validators/time';
@@ -102,7 +102,10 @@ export function planCourtAvailability({
       if (!dateWindows.length) return true; // no availability for this date
 
       // The matchUp conflicts unless its scheduled time falls within a window: start <= time <= end
-      const matchUpTime = timeToDate(scheduledTime, now());
+      // a stored scheduledTime may be a full ISO date-time; only its wall-clock part is compared with the windows
+      const matchUpClock = extractTime(scheduledTime);
+      if (!matchUpClock) return false;
+      const matchUpTime = timeToDate(matchUpClock, now());
       return !dateWindows.some((window) => {
         const windowStart = timeToDate(window.startTime, now());
         const windowEnd = timeToDate(window.endTime, now());

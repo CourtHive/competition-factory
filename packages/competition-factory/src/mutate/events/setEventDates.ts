@@ -34,11 +34,11 @@ export function setEventStartDate({ tournamentRecord, event, startDate }: SetEve
   const { tournamentStartDate, tournamentEndDate } = result;
 
   // use extractDate() to ensure that only the YYYY-MM-DD part of date is used for comparison
-  // TODO(B10): A tournament starting on 1970-01-01 has timestamp zero and refuses valid event dates.
+  // 1970-01-01 is timestamp 0, a real date: the bounds are checked for presence, not truthiness
   const newEventStartDate = new Date(extractDate(startDate)).getTime();
   if (
-    !tournamentStartDate ||
-    !tournamentEndDate ||
+    tournamentStartDate == null ||
+    tournamentEndDate == null ||
     newEventStartDate < tournamentStartDate ||
     newEventStartDate > tournamentEndDate
   )
@@ -49,8 +49,8 @@ export function setEventStartDate({ tournamentRecord, event, startDate }: SetEve
     });
 
   // use extractDate() to ensure that only the YYYY-MM-DD part of date is used for comparison
-  const eventEndDate = event!.endDate && new Date(extractDate(event!.endDate)).getTime();
-  if (eventEndDate && newEventStartDate > eventEndDate) {
+  const eventEndDate = event!.endDate ? new Date(extractDate(event!.endDate)).getTime() : undefined;
+  if (eventEndDate !== undefined && newEventStartDate > eventEndDate) {
     // if the new startDate is after an existing endDate set the endDate to the startDate
     event!.endDate = startDate;
   }
@@ -77,16 +77,16 @@ export function setEventEndDate(params: { tournamentRecord?: Tournament; event?:
   // use extractDate() to ensure that only the YYYY-MM-DD part of date is used for comparison
   const newEventEndDate = new Date(extractDate(endDate)).getTime();
   if (
-    !tournamentStartDate ||
-    !tournamentEndDate ||
+    tournamentStartDate == null ||
+    tournamentEndDate == null ||
     newEventEndDate < tournamentStartDate ||
     newEventEndDate > tournamentEndDate
   )
     return { error: INVALID_DATE };
 
   // use extractDate() to ensure that only the YYYY-MM-DD part of date is used for comparison
-  const eventStartDate = event!.startDate && new Date(extractDate(event!.startDate)).getTime();
-  if (eventStartDate && newEventEndDate < eventStartDate) {
+  const eventStartDate = event!.startDate ? new Date(extractDate(event!.startDate)).getTime() : undefined;
+  if (eventStartDate !== undefined && newEventEndDate < eventStartDate) {
     // if the new endDate is before an existing startDate set the startDate to the endDate
     event!.startDate = endDate;
   }
@@ -119,8 +119,8 @@ export function setEventDates(params: SetEventDatesArgs): ResultType {
       endDate: false,
     },
     {
-      // TODO(B10): A non-array activeDates value throws before the invalid-date response can be returned.
-      [VALIDATE]: (value: unknown) => (value as unknown[]).filter(Boolean).every((d) => !!canonicalDate(d)),
+      // anything but an array of dates is refused as an invalid date rather than thrown on
+      [VALIDATE]: (value: unknown) => Array.isArray(value) && value.filter(Boolean).every((d) => !!canonicalDate(d)),
       [INVALID]: INVALID_DATE,
       activeDates: false,
     },
@@ -208,7 +208,9 @@ function datesOutsideTournament({
   const { tournamentStartDate, tournamentEndDate } = result;
   const outside = given.filter((date) => {
     const time = new Date(extractDate(date)).getTime();
-    return !tournamentStartDate || !tournamentEndDate || time < tournamentStartDate || time > tournamentEndDate;
+    return (
+      tournamentStartDate == null || tournamentEndDate == null || time < tournamentStartDate || time > tournamentEndDate
+    );
   });
   return { dates: outside };
 }

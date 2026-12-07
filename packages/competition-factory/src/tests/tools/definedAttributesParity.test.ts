@@ -52,6 +52,12 @@ function referenceDefinedElement(element: unknown): unknown {
   return Array.isArray(element) ? element.map(referenceDefinedElement) : referenceDefinedAttributes(element as object);
 }
 
+// A top-level array stays an array: its elements are treated as the elements of a nested array are. The replaced
+// implementation returned an object with numeric keys here, so its output is not the reference for this case.
+function referenceDefinedArray(source: unknown[], shallow: boolean) {
+  return shallow ? [...source] : source.map(referenceDefinedElement);
+}
+
 // the paths at which a result holds the source's own object rather than a rebuilt one
 function sharedPaths(result, source, path = '', found: string[] = []) {
   if (typeof result !== 'object' || result === null) return found;
@@ -104,7 +110,9 @@ it('filters every case exactly as the implementation it replaced', () => {
           for (const shallow of [undefined, false, true]) {
             const args = [ignoreFalse, ignoreEmptyArrays, shallow] as const;
             const result = definedAttributes(source, ...args);
-            const reference = referenceDefinedAttributes(source, ...args);
+            const reference = Array.isArray(source)
+              ? referenceDefinedArray(source, shallow || !deepCopy)
+              : referenceDefinedAttributes(source, ...args);
             expect(result).toStrictEqual(reference);
             expect(Object.keys(result ?? {})).toEqual(Object.keys(reference ?? {}));
             expect(sharedPaths(result, source)).toEqual(sharedPaths(reference, source));

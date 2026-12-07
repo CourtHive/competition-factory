@@ -392,7 +392,8 @@
       "param:index": 1
     },
     "getLinkedTournamentIds": {
-      "param:index": 1
+      "param:index": 1,
+      "ret:index": 1
     },
     "getMatchUpCheckInState": {
       "param:index": 1

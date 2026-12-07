@@ -2,18 +2,20 @@ import { checkRequiredParameters } from '@Helpers/parameters/checkRequiredParame
 import { addEventEntries } from '@Mutate/entries/addEventEntries';
 import { withDraftWrites } from '@Global/state/withDraftWrites';
 import { coercedGender } from '@Helpers/coercedGender';
+import { isCollectionGender } from '@Validators/isCollectionGender';
 import { isGendered } from '@Validators/isGendered';
 import { cloneData } from '@Tools/cloneState';
 import { isMixed } from '@Validators/isMixed';
+import { isAny } from '@Validators/isAny';
 import { takeUUID } from '@Tools/UUID';
 
 // Constants
 import type { CollectionDefinition, EntryStatusUnion, Event, TieFormat, Tournament } from '@Types/tournamentTypes';
 import { ONE_OF, TIE_FORMAT, TOURNAMENT_RECORD } from '@Constants/attributeConstants';
 import { DIRECT_ACCEPTANCE, UNGROUPED } from '@Constants/entryStatusConstants';
-import { INVALID_VALUES } from '@Constants/errorConditionConstants';
+import { INVALID_GENDER, INVALID_VALUES } from '@Constants/errorConditionConstants';
 import { TEAM_PARTICIPANT } from '@Constants/participantConstants';
-import { FEMALE, MALE, OTHER } from '@Constants/genderConstants';
+import { ANY, FEMALE, MALE } from '@Constants/genderConstants';
 import { DOUBLES_EVENT } from '@Constants/eventConstants';
 import type { ResultType } from '@Types/factoryTypes';
 import { SUCCESS } from '@Constants/resultConstants';
@@ -40,11 +42,14 @@ export function generateEventsFromTieFormat(
   if (paramsCheck.error) return paramsCheck;
 
   const tieFormat = params.tieFormat;
+  // an unrecognised collection gender is refused, never copied onto the generated event
+  const unrecognised = tieFormat.collectionDefinitions?.find(({ gender }) => !isCollectionGender(gender));
+  if (unrecognised) return { error: INVALID_GENDER, context: { gender: unrecognised.gender } };
   const uuids = params.uuids?.slice();
 
   const genderedParticipants = params.addEntriesFromTeams
     ? buildGenderedParticipants(params.tournamentRecord)
-    : { [MALE]: [] as string[], [FEMALE]: [] as string[] };
+    : { [MALE]: [] as string[], [FEMALE]: [] as string[], [ANY]: [] as string[] };
 
   const events: Event[] = [];
   for (const collectionDefinition of tieFormat.collectionDefinitions ?? []) {
@@ -80,7 +85,8 @@ export function generateEventsFromTieFormat(
 }
 
 function buildGenderedParticipants(tournamentRecord: Tournament) {
-  const genderedParticipants = { [MALE]: [] as string[], [FEMALE]: [] as string[] };
+  // every team member, whatever their sex, feeds an open (ANY or unclassified) event
+  const genderedParticipants = { [MALE]: [] as string[], [FEMALE]: [] as string[], [ANY]: [] as string[] };
   const teamParticipants = tournamentRecord.participants?.filter((p) => p.participantType === TEAM_PARTICIPANT);
   const individualParticipantIdSet = new Set(
     teamParticipants?.flatMap((teamParticipant) => teamParticipant.individualParticipantIds ?? []),
@@ -88,6 +94,7 @@ function buildGenderedParticipants(tournamentRecord: Tournament) {
 
   for (const participant of tournamentRecord.participants ?? []) {
     if (individualParticipantIdSet.has(participant.participantId)) {
+      genderedParticipants[ANY].push(participant.participantId);
       const gender = participant.person?.sex;
       if (gender && isGendered(gender)) {
         const coerced = coercedGender(gender);
@@ -113,10 +120,16 @@ function addTeamEntriesToEvent({
   const eventType = collectionDefinition.matchUpType;
   const eventGender = collectionDefinition.gender;
   const resolvedEntryStatus = eventType === DOUBLES_EVENT ? UNGROUPED : entryStatus || DIRECT_ACCEPTANCE;
-  // TODO(B10): An open or unclassified singles collection receives none of the eligible team members.
-  const participantIds = isMixed(eventGender)
-    ? [...genderedParticipants[MALE], ...genderedParticipants[FEMALE]]
-    : (genderedParticipants[coercedGender(eventGender) || OTHER] ?? []);
+  // a gendered event takes the members of that sex, a mixed event both, and an open event (ANY, or no gender)
+  // every member; an OTHER event is given no members (genders were checked before any event was built)
+  let participantIds: string[] = [];
+  if (isMixed(eventGender)) {
+    participantIds = [...genderedParticipants[MALE], ...genderedParticipants[FEMALE]];
+  } else if (eventGender == null || isAny(eventGender)) {
+    participantIds = genderedParticipants[ANY];
+  } else if (isGendered(eventGender)) {
+    participantIds = genderedParticipants[coercedGender(eventGender) as typeof MALE | typeof FEMALE];
+  }
 
   if (participantIds.length) {
     return addEventEntries({

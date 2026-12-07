@@ -81,7 +81,7 @@ export function extractAttributeValues({
   if (!participant) {
     return { error: MISSING_PARTICIPANT };
   }
-  const extractedValues: string[] = [];
+  const extractedValues: (string | number)[] = [];
   policyAttributes.forEach((policyAttribute: PolicyAttribute) => {
     const { directive, groupings, key, significantCharacters } = policyAttribute ?? {};
 

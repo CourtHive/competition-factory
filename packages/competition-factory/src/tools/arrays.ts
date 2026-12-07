@@ -1,4 +1,4 @@
-import { isConvertableInteger, instanceCount } from './numeric';
+import { isConvertableInteger, instanceCount, isNumeric } from './numeric';
 import { randomSource } from '@Tools/prng';
 
 /** `null` read as `undefined`, as `noNulls` maps it. */
@@ -16,8 +16,16 @@ export function unique(arr: unknown): unknown[];
 // eslint-disable-next-line no-redeclare -- overload implementation
 export function unique(arr: unknown) {
   if (!Array.isArray(arr)) return [];
-  // TODO(B10): NaN values disappear completely during deduplication.
-  return arr?.filter((item, i, s) => s.lastIndexOf(item) === i);
+  // Keeps the last occurrence of each value, in order. Values are compared as a Set compares them, so one NaN is
+  // kept, where an indexOf comparison never finds NaN and dropped every one.
+  const seen = new Set<unknown>();
+  const kept: unknown[] = [];
+  for (let i = arr.length - 1; i >= 0; i--) {
+    if (!(i in arr) || seen.has(arr[i])) continue;
+    seen.add(arr[i]);
+    kept.push(arr[i]);
+  }
+  return kept.reverse();
 }
 
 export function noNulls<A extends List>(arr: A): NullToUndefined<A[number]>[];
@@ -159,13 +167,9 @@ export function occurrences(val: unknown, arr: unknown): number;
 // eslint-disable-next-line no-redeclare -- overload implementation
 export function occurrences(val, arr: unknown) {
   if (!Array.isArray(arr)) return 0;
-  return (
-    // TODO(B10): The number 1 and the string "1" are counted as the same value.
-    arr.reduce<Record<PropertyKey, number>>((r, val) => {
-      r[val] = 1 + r[val] || 1;
-      return r;
-    }, {})[val] || 0
-  );
+  // compared by value and identity, not by property key, so the number 1 and the string "1" are different values
+  const same = (item: unknown) => item === val || (Number.isNaN(item) && Number.isNaN(val));
+  return arr.reduce<number>((count, item) => (same(item) ? count + 1 : count), 0);
 }
 export function subSort<A extends List>(
   arr: A | null | undefined,
@@ -178,22 +182,13 @@ export function subSort(arr: unknown, i: number, n: number, sortFx?: (a: never, 
 // eslint-disable-next-line no-redeclare -- overload implementation
 export function subSort(arr: unknown, i: number, n: number, sortFx) {
   if (!Array.isArray(arr)) return [];
-  // TODO(B10): Sorting part of an array of pairs flattens every pair in the result.
-  return ([] as unknown[]).concat(
-    ...arr.slice(0, i),
-    ...arr.slice(i, i + n).sort(sortFx),
-    ...arr.slice(i + n, arr.length),
-  );
+  // spread into an array literal, not concat, so an element that is itself an array stays whole
+  return [...arr.slice(0, i), ...arr.slice(i, i + n).sort(sortFx), ...arr.slice(i + n, arr.length)];
 }
 export function inPlaceSubSort<T>(arr: T[], i: number, n: number, sortFx?: (a: T, b: T) => number): unknown[] {
-  // TODO(B10): Sorting pairs in place replaces them with their individual elements.
-  const newarray = ([] as unknown[]).concat(
-    ...arr.slice(0, i),
-    ...arr.slice(i, i + n).sort(sortFx),
-    ...arr.slice(i + n, arr.length),
-  );
-  arr.length = 0;
-  (arr as unknown[]).push(...newarray); // use spread operator instead?
+  // only the sorted slice is written back, so an element that is itself an array stays whole
+  const sorted = arr.slice(i, i + n).sort(sortFx);
+  arr.splice(i, sorted.length, ...sorted);
   return arr;
 }
 export function chunkArray<A extends List>(arr: A | null | undefined, chunksize: number): Spread<A[number]>[][];
@@ -232,12 +227,12 @@ export function groupConsecutiveNumbers(arr: number[]) {
 
 export function allNumeric(arr: unknown): boolean {
   if (!Array.isArray(arr)) return false;
-  // TODO(B10): A numeric prefix makes an ordinal label such as "12th" count as a number.
-  return arr.reduce((numeric, item) => !isNaN(parseInt(item)) && numeric, true);
+  // each item must read whole as a number: an ordinal label such as "12th" is not numeric
+  return arr.every((item) => isNumeric(item));
 }
 export function noNumeric(arr: unknown): boolean {
   if (!Array.isArray(arr)) return false;
-  return arr.reduce((numeric, item) => isNaN(parseInt(item)) && numeric, true);
+  return arr.every((item) => !isNumeric(item));
 }
 
 /**
@@ -301,8 +296,9 @@ export function getMissingSequenceNumbers(arr: unknown, start = 1) {
   if (!Array.isArray(arr) || !arr.every(isConvertableInteger)) return [];
   const min = Math.min(...arr, start);
   const max = Math.max(...arr);
-  // TODO(B10): Numeric strings pass validation but are reported missing when compared with numbers.
-  return generateRange(min, max + 1).filter((n) => !arr.includes(n));
+  // numeric strings are accepted above, so they are compared as the numbers they hold
+  const present = new Set(arr.map(Number));
+  return generateRange(min, max + 1).filter((n) => !present.has(n));
 }
 
 export function lengthOrZero(value: unknown) {

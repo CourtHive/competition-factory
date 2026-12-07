@@ -245,14 +245,20 @@ export function addPressureOrder({ participantResults }: { participantResults: R
     .map((participantId) => {
       const participantResult = participantResults[participantId];
       const { pressureScores } = participantResult;
-      const averagePressure = pressureScores?.length ? avg(pressureScores) : 0;
-      return { participantId, averagePressure };
+      const average = pressureScores?.length ? avg(pressureScores) : 0;
+      // an average that is not a number ranks as 0, as it always has; NaN would leave the sort undefined
+      return { participantId, averagePressure: Number.isNaN(average) ? 0 : average };
     })
-    // TODO(B10): Equal average pressure receives different places according to ledger insertion order.
-    .sort((a, b) => (b.averagePressure || 0) - (a.averagePressure || 0))
-    .map((results, i) => ({ ...results, order: i + 1 }));
+    .sort((a, b) => b.averagePressure - a.averagePressure);
 
-  for (const item of pressureOrder) {
-    participantResults[item.participantId].pressureOrder = item.order;
-  }
+  // standard competition ranking, as finishing positions are assigned: equal averages share the higher place and the
+  // next distinct average takes its place by count, so the places do not depend on the order of the ledger
+  pressureOrder.forEach((item, i) => {
+    const previous = pressureOrder[i - 1];
+    const order =
+      previous && previous.averagePressure === item.averagePressure
+        ? participantResults[previous.participantId].pressureOrder
+        : i + 1;
+    participantResults[item.participantId].pressureOrder = order;
+  });
 }

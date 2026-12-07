@@ -108,8 +108,8 @@ export function filterParticipants({
   const participantIdSet = participantIds && new Set(participantIds);
   const drawEnteredSet = drawEnteredParticipantIds && new Set(drawEnteredParticipantIds);
   const eventEnteredSet = eventEnteredParticipantIds && new Set(eventEnteredParticipantIds);
-  // TODO(B10): A truthy, non-boolean positionedParticipants filter throws when checking membership.
-  const positionedSet = positionedParticipantIds && new Set(positionedParticipantIds);
+  // only true and false collect positioned ids: any other value finds no positioned participant
+  const positionedSet = new Set(positionedParticipantIds || []);
 
   participants = participants?.filter((participant) => {
     // Folds `participant.presence` when promoted, legacy SIGN_IN_STATUS timeItems when not.
@@ -124,8 +124,8 @@ export function filterParticipants({
     if (enableOrFiltering) {
       return (
         (genders && hasGender) ||
-        (positionedParticipants && (positionedSet as Set<string | undefined>).has(participantId)) ||
-        (positionedParticipants === false && !(positionedSet as Set<string | undefined>).has(participantId)) ||
+        (positionedParticipants && positionedSet.has(participantId)) ||
+        (positionedParticipants === false && !positionedSet.has(participantId)) ||
         drawEnteredSet?.has(participantId) ||
         eventEnteredSet?.has(participantId) ||
         participantIdSet?.has(participantId) ||
@@ -145,8 +145,8 @@ export function filterParticipants({
       return (
         (!genders || hasGender) &&
         (positionedParticipants === undefined ||
-          (positionedParticipants && (positionedSet as Set<string | undefined>).has(participantId)) ||
-          (positionedParticipants === false && !(positionedSet as Set<string | undefined>).has(participantId))) &&
+          (positionedParticipants && positionedSet.has(participantId)) ||
+          (positionedParticipants === false && !positionedSet.has(participantId))) &&
         (!drawEnteredParticipantIds || drawEnteredSet?.has(participantId)) &&
         (!eventEnteredParticipantIds || eventEnteredSet?.has(participantId)) &&
         (!participantIds || participantIdSet?.has(participantId)) &&

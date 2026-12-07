@@ -15,6 +15,7 @@ import { PlayoffAttributes, PolicyDefinitions, SeedingProfile } from '@Types/fac
 import { MAIN, ITEM, WIN_RATIO, CONTAINER } from '@Constants/drawDefinitionConstants';
 import { MatchUp, EventTypeUnion, TieFormat } from '@Types/tournamentTypes';
 import { BYE, TO_BE_PLAYED } from '@Constants/matchUpStatusConstants';
+import { INVALID_DRAW_SIZE } from '@Constants/errorConditionConstants';
 import { ROUND_TARGET } from '@Constants/extensionConstants';
 import { SUCCESS } from '@Constants/resultConstants';
 
@@ -69,6 +70,8 @@ export function generateRoundRobin(params: GenerateRoundRobinArgs) {
     appliedPolicies,
     drawSize,
   });
+  // a round robin group needs at least three players; fewer has no valid group size
+  if (!groupSize || !Number.isFinite(groupSize) || !groupCount) return { error: INVALID_DRAW_SIZE };
 
   const finishingPosition = WIN_RATIO;
 
@@ -155,8 +158,8 @@ function deriveGroups({
     groupSizeLimit,
     drawSize,
   });
-  // TODO(B10): For drawSize 1 or 2 the generator reports success with groupSize -Infinity and zero groups.
-  const maxValidGroupSize = validGroupSizes && Math.max(...validGroupSizes);
+  // empty when the draw is too small for any group; generateRoundRobin refuses that
+  const maxValidGroupSize = validGroupSizes?.length ? Math.max(...validGroupSizes) : undefined;
 
   const validGroupSize = groupSize && validGroupSizes?.includes(groupSize);
 
@@ -169,7 +172,7 @@ function deriveGroups({
     }
   }
 
-  const groupCount = Math.ceil(drawSize / groupSize!);
+  const groupCount = groupSize ? Math.ceil(drawSize / groupSize) : 0;
   return { groupSize, groupCount };
 }
 

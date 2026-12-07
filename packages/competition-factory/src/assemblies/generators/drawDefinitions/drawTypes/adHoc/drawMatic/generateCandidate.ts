@@ -140,11 +140,11 @@ function pairingsCount(candidate: DrawMaticCandidate) {
   return candidate.participantIdPairings.length;
 }
 
+// a candidate's identity is its set of pairs; serialized as nested lists, so no entrant ID can blur two candidates
 function candidateHash(candidate: DrawMaticCandidate) {
-  return candidate.participantIdPairings
-    .map(({ participantIds }) => participantIds.sort().join('|'))
-    .sort()
-    .join('/');
+  return JSON.stringify(
+    candidate.participantIdPairings.map(({ participantIds }) => JSON.stringify(participantIds.sort())).sort(),
+  );
 }
 
 type RoundCandiateArgs = {
@@ -222,8 +222,7 @@ function roundCandidate({
 
   // go through the valueSortedPairings (of all possible unique pairings)
   consideredPairings.forEach((rankedPairing) => {
-    // TODO(B10): A pipe inside an entrant ID becomes an extra player, including IDs outside the draw.
-    const participantIds = rankedPairing.pairing.split('|');
+    const participantIds = pairingIds(rankedPairing.pairing);
 
     if (!isOccupied(participantIds)) {
       occupy(participantIds);
@@ -255,6 +254,15 @@ function roundCandidate({
   return { value: candidateValue, participantIdPairings, maxDelta, maxDiff };
 }
 
-export function pairingHash(id1: string | undefined, id2: string | undefined) {
-  return [id1, id2].sort(stringSort).join('|');
+/**
+ * The key of an unordered pair of entrants: the sorted pair serialized as a two-element list. Any ID may contain any
+ * character, so joining IDs with a delimiter could make two different pairs share a key or split one ID into two.
+ */
+export function pairingHash(id1: string, id2: string) {
+  return JSON.stringify([id1, id2].sort(stringSort));
+}
+
+/** the two entrant IDs a `pairingHash` key was made from */
+export function pairingIds(pairing: string): [string, string] {
+  return JSON.parse(pairing);
 }

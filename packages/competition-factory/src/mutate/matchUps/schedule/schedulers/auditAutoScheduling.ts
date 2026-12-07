@@ -15,10 +15,10 @@ export function auditAutoScheduling({ autoSchedulingAudit, tournamentRecords }) 
     return values.reduce((count, value) => count + (value?.length || 0), 0);
   };
 
-  // TODO(B10): A date without venues or a venue without rounds throws while counting the audit.
+  // venues and rounds are optional in a profile: a date or venue without them counts no rounds
   const profileRoundsCount = (autoSchedulingAudit?.schedulingProfile ?? []).reduce(
     (count: number, dateProfile) =>
-      count + dateProfile.venues.reduce((vc: number, venue) => vc + venue.rounds.length, 0),
+      count + (dateProfile?.venues ?? []).reduce((vc: number, venue) => vc + (venue?.rounds?.length ?? 0), 0),
     0,
   );
 

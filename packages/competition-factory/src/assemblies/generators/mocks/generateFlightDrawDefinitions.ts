@@ -15,7 +15,12 @@ import {
 } from './recordedWrites';
 
 // constants
-import { DRAW_DEFINITION_NOT_FOUND, ErrorType, STRUCTURE_NOT_FOUND } from '@Constants/errorConditionConstants';
+import {
+  DRAW_DEFINITION_NOT_FOUND,
+  ErrorType,
+  INVALID_VALUES,
+  STRUCTURE_NOT_FOUND,
+} from '@Constants/errorConditionConstants';
 import { MAIN, ROUND_ROBIN_WITH_PLAYOFF } from '@Constants/drawDefinitionConstants';
 import type { MockCompletionOptions, MockDrawProfile } from '@Types/mocksTypes';
 import { DrawDefinition, Event, Tournament } from '@Types/tournamentTypes';
@@ -72,9 +77,11 @@ export function generateFlightDrawDefinitions({
 
     if (!generate) continue;
 
-    const seedingScaleName = categoryName || eventName;
+    // an event with neither category nor name (one added without them, then modified) is still seeded: its id names
+    // the scale, which the seeding scale items and the draw's seedingScaleName then share
+    const seedingScaleName = categoryName || eventName || event.eventId;
 
-    applySeeding({
+    const seedingResult = applySeeding({
       drawParticipantIds: drawEntries.filter(xa(PARTICIPANT_ID)).map(xa(PARTICIPANT_ID)),
       seedingScaleName,
       tournamentRecord,
@@ -82,6 +89,7 @@ export function generateFlightDrawDefinitions({
       startDate,
       eventType,
     });
+    if (seedingResult?.error) return { error: seedingResult.error, drawIds: [] };
 
     const genResult = generateAndAddDraw({
       drawProfile: drawProfiles[index],
@@ -142,11 +150,21 @@ export function generateFlightDrawDefinitions({
   return { ...SUCCESS, drawIds };
 }
 
-function applySeeding({ drawParticipantIds, seedingScaleName, tournamentRecord, seedsCount, startDate, eventType }) {
-  if (!tournamentRecord || !seedsCount || seedsCount > drawParticipantIds.length) return;
+function applySeeding({
+  drawParticipantIds,
+  seedingScaleName,
+  tournamentRecord,
+  seedsCount,
+  startDate,
+  eventType,
+}): { error?: ErrorType } | undefined {
+  if (!tournamentRecord || seedsCount == null) return undefined;
+  // a count that is not a whole number is refused rather than read as no seeds
+  if (!Number.isInteger(seedsCount) || seedsCount < 0) return { error: INVALID_VALUES };
+  // more seeds than the flight has participants seeds every participant, as the draw caps its seed limit at its entries
+  const seededCount = Math.min(seedsCount, drawParticipantIds.length);
 
-  const scaleValues = generateRange(1, seedsCount + 1);
-  scaleValues.forEach((scaleValue, index) => {
+  for (const [index, scaleValue] of generateRange(1, seededCount + 1).entries()) {
     const scaleItem = {
       scaleValue,
       scaleName: seedingScaleName,
@@ -155,14 +173,14 @@ function applySeeding({ drawParticipantIds, seedingScaleName, tournamentRecord, 
       scaleDate: startDate,
     };
 
-    const participantId = drawParticipantIds[index];
-    // TODO(B10): With no event or category name, a request for two seeds succeeds with no seeded participants.
-    setParticipantScaleItemRecorded({
+    const result = setParticipantScaleItemRecorded({
+      participantId: drawParticipantIds[index],
       tournamentRecord,
-      participantId,
       scaleItem,
     });
-  });
+    if (result.error) return { error: result.error };
+  }
+  return undefined;
 }
 
 function generateAndAddDraw({

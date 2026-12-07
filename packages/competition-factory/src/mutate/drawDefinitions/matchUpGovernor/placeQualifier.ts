@@ -7,7 +7,7 @@ import { randomMember } from '@Tools/arrays';
 
 // constants and types
 import type { DrawDefinition, Event, PositionAssignment, Structure, Tournament } from '@Types/tournamentTypes';
-import { STRUCTURE_NOT_FOUND } from '@Constants/errorConditionConstants';
+import { MISSING_PARTICIPANT_ID, STRUCTURE_NOT_FOUND } from '@Constants/errorConditionConstants';
 import type { HydratedMatchUp, HydratedSide } from '@Types/hydrated';
 import { TO_BE_PLAYED } from '@Constants/matchUpStatusConstants';
 import { DRAW } from '@Constants/drawDefinitionConstants';
@@ -15,37 +15,23 @@ import { SUCCESS } from '@Constants/resultConstants';
 import { ResultType } from '@Types/factoryTypes';
 
 export function placeQualifier(params): ResultType & { qualifierPlaced?: boolean } {
-  const { inContextDrawMatchUps, inContextMatchUp, drawDefinition, winningSide, random } = params;
+  const { inContextDrawMatchUps, drawDefinition, random } = params;
   const winnerTargetLink = params.targetData.targetLinks?.winnerTargetLink;
 
   if (winnerTargetLink.target.feedProfile !== DRAW) {
     return { ...SUCCESS, qualifierPlaced: undefined };
   }
 
-  const winningQualifierId = inContextMatchUp.sides.find(
-    ({ sideNumber }: HydratedSide) => sideNumber === winningSide,
-  )?.participantId;
+  const refusal = qualifierPlacementRefusal(params);
+  if (refusal) return refusal;
+  const winningQualifierId = winningQualifierIdOf(params);
 
-  // TODO(B10): Picking before checking the status can skip an open qualifier seat when another reserved match has started.
-  const mainDrawTargetMatchUp = findMainDrawTarget({
-    inContextDrawMatchUps,
-    winnerTargetLink,
-    random,
-  });
-
-  if (mainDrawTargetMatchUp?.matchUpStatus !== TO_BE_PLAYED) {
-    return { ...SUCCESS, qualifierPlaced: undefined };
-  }
-
-  const downstream = getTargetsDownstream({
-    matchUpId: mainDrawTargetMatchUp.matchUpId,
-    inContextDrawMatchUps,
-    drawDefinition,
-  });
-  if (downstream.error) return decorateResult({ result: downstream, stack: 'placeQualifier' });
-  if (downstream.activeDownstream) {
-    return { ...SUCCESS, qualifierPlaced: undefined };
-  }
+  // only a reserved seat that can still take the qualifier is a candidate: picking among all reserved seats could
+  // land on a started match and leave an open seat elsewhere unfilled
+  const candidates = openQualifierMatchUps({ inContextDrawMatchUps, winnerTargetLink, drawDefinition });
+  if (candidates.error) return decorateResult({ result: candidates, stack: 'placeQualifier' });
+  const mainDrawTargetMatchUp = randomMember(candidates.matchUps, random);
+  if (!mainDrawTargetMatchUp) return { ...SUCCESS, qualifierPlaced: undefined };
 
   return assignQualifierToPosition({
     mainDrawTargetMatchUp,
@@ -55,15 +41,56 @@ export function placeQualifier(params): ResultType & { qualifierPlaced?: boolean
   });
 }
 
-function findMainDrawTarget({ inContextDrawMatchUps, winnerTargetLink, random }) {
-  const mainDrawQualifierMatchUps = inContextDrawMatchUps.filter(
-    (m) =>
+/** What the qualifier checks read of an outcome: the qualifying matchUp, its winner and where the winner goes. */
+export type QualifierOutcome = {
+  targetData?: { targetLinks?: { winnerTargetLink?: { target?: { feedProfile?: string } } } };
+  inContextMatchUp?: { sides?: HydratedSide[] };
+  winningSide?: number;
+};
+
+function winningQualifierIdOf({ inContextMatchUp, winningSide }: QualifierOutcome): string | undefined {
+  return inContextMatchUp?.sides?.find(({ sideNumber }: HydratedSide) => sideNumber === winningSide)?.participantId;
+}
+
+/**
+ * A qualifying winner placed into a reserved MAIN seat must be identified: without a participant the seat would be
+ * claimed by nobody. Asked before the outcome is written, and again where the seat is filled.
+ */
+export function qualifierPlacementRefusal(params: QualifierOutcome): ResultType | undefined {
+  const winnerTargetLink = params.targetData?.targetLinks?.winnerTargetLink;
+  if (winnerTargetLink?.target?.feedProfile !== DRAW) return undefined;
+  if (winningQualifierIdOf(params)) return undefined;
+  return decorateResult({
+    info: 'the qualifying winner has no participant to place',
+    result: { error: MISSING_PARTICIPANT_ID },
+    stack: 'placeQualifier',
+  });
+}
+
+function openQualifierMatchUps({
+  inContextDrawMatchUps,
+  winnerTargetLink,
+  drawDefinition,
+}: {
+  inContextDrawMatchUps: HydratedMatchUp[];
+  winnerTargetLink: { target: { structureId?: string; roundNumber?: number } };
+  drawDefinition: DrawDefinition;
+}): ResultType & { matchUps: (HydratedMatchUp & { sides: HydratedSide[] })[] } {
+  const reserved = inContextDrawMatchUps.filter(
+    (m): m is HydratedMatchUp & { sides: HydratedSide[] } =>
       m.structureId === winnerTargetLink.target.structureId &&
       m.roundNumber === winnerTargetLink.target.roundNumber &&
-      // TODO(B10): A main-draw target without hydrated sides throws during qualifier placement.
-      m.sides.some(({ participantId, qualifier }: HydratedSide) => qualifier && !participantId),
+      m.matchUpStatus === TO_BE_PLAYED &&
+      // a target without hydrated sides holds no reserved seat
+      !!m.sides?.some(({ participantId, qualifier }: HydratedSide) => qualifier && !participantId),
   );
-  return randomMember(mainDrawQualifierMatchUps, random);
+  const matchUps: (HydratedMatchUp & { sides: HydratedSide[] })[] = [];
+  for (const matchUp of reserved) {
+    const downstream = getTargetsDownstream({ matchUpId: matchUp.matchUpId, inContextDrawMatchUps, drawDefinition });
+    if (downstream.error) return { ...downstream, matchUps: [] };
+    if (!downstream.activeDownstream) matchUps.push(matchUp);
+  }
+  return { matchUps };
 }
 
 function assignQualifierToPosition({
@@ -92,7 +119,6 @@ function assignQualifierToPosition({
 
   for (const positionAssignment of positionAssignments ?? []) {
     if (positionAssignment.drawPosition === targetDrawPosition && !positionAssignment.participantId) {
-      // TODO(B10): An unidentified qualifying winner leaves the reserved seat empty but reports qualifierPlaced.
       positionAssignment.participantId = winningQualifierId;
       updateStructureAssignments(structure, positionAssignments);
 

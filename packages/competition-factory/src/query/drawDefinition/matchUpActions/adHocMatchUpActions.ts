@@ -172,8 +172,8 @@ export function adHocMatchUpActions({
       type: REMOVE_PARTICIPANT,
     });
 
-    // TODO(B10): Omitted sides on a match in another round prevent actions on the selected match.
-    const getMatchUpPairing = (matchUp: MatchUp) => matchUp.sides!.map(getParticipantId);
+    // a stored match may omit its sides; it pairs nobody
+    const getMatchUpPairing = (matchUp: MatchUp) => (matchUp.sides ?? []).map(getParticipantId);
     const notThisMatchUp = ({ matchUpId }: Pick<MatchUp, 'matchUpId'>) => matchUpId !== matchUp.matchUpId;
     // a swap moves a participant into the other matchUp too, so a matchUp holding a result (a walkover included,
     // which carries no score) offers nobody to swap with

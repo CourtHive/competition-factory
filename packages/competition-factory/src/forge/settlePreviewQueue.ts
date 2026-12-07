@@ -45,7 +45,8 @@ function deliver(directives: Directives<string>, timeStamp: number, delivered: E
     const payloads = getPayloads({ topic });
     if (payloads?.length) delivered.push({ topic, payloads: copyPreviewValue(payloads) });
   }
-  if (mutationStatus && timeStamp && topics.includes(MUTATIONS)) {
+  // a timeStamp of 0 is the epoch, a real instant, as the live dispatch treats it
+  if (mutationStatus && timeStamp != null && topics.includes(MUTATIONS)) {
     delivered.push({
       topic: MUTATIONS,
       payloads: [{ tournamentId: undefined, directives: copyPreviewValue(directives), timeStamp }],

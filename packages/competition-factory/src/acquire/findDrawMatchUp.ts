@@ -13,15 +13,17 @@ import { ErrorType, MATCHUP_NOT_FOUND } from '@Constants/errorConditionConstants
 import { DRAW_DEFINITION, MATCHUP_ID } from '@Constants/attributeConstants';
 import { HydratedMatchUp } from '@Types/hydrated';
 
-/*
-  public version of findMatchUp
-*/
-export function publicFindDrawMatchUp(params: FindDrawMatchUpArgs) {
-  // TODO(B10): The public wrapper mutates the caller’s inContext flag and drops lookup errors.
-  Object.assign(params, { inContext: true });
-  return {
-    matchUp: makeDeepCopy(findDrawMatchUp(params).matchUp, false, true),
-  };
+/**
+ * Public version of findDrawMatchUp: a copy of the matchUp, in context unless the caller asks otherwise, or the lookup's
+ * error. The caller's params are not modified.
+ */
+export function publicFindDrawMatchUp(params: FindDrawMatchUpArgs): {
+  matchUp?: HydratedMatchUp;
+  error?: ErrorType;
+} {
+  const result = findDrawMatchUp({ ...params, inContext: params.inContext ?? true });
+  if (result.error) return { error: result.error };
+  return { matchUp: makeDeepCopy(result.matchUp, false, true) };
 }
 
 type FindDrawMatchUpArgs = {

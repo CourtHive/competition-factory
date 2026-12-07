@@ -21,8 +21,8 @@ type MatchLocation = {
 
 export function completeMatchUp(params) {
   const { drawDefinition, roundPosition, matchUpStatus, roundNumber, scoreString, structureId, winningSide } = params;
-  // TODO(B10): An empty score string passes a string as sets and is refused. Omitting it accepts the same winner.
-  const sets = scoreString && parseScoreString({ scoreString });
+  // an empty score string records no sets, exactly as an omitted one does
+  const sets = scoreString ? parseScoreString({ scoreString }) : undefined;
   const score = { sets };
   const { matchUp: targetMatchUp } = findMatchUpByRoundNumberAndPosition({
     drawDefinition: params.drawDefinition,
@@ -123,8 +123,8 @@ export function verifySideNumbers({
 
   const roundNumbers = expectedDrawPositions && (Object.keys(expectedDrawPositions) as `${number}`[]);
   roundNumbers?.forEach((roundNumber) => {
-    // TODO(B10): Asking for no positions in a missing round throws before comparing the expected empty list.
-    const profile = roundMatchUps?.[roundNumber].map((matchUp) => [
+    // a round the structure does not have has no positions to compare
+    const profile = (roundMatchUps?.[roundNumber] ?? []).map((matchUp) => [
       matchUp.drawPositions,
       matchUp.sides?.map((side) => side?.sideNumber).filter(Boolean),
     ]);
@@ -141,9 +141,9 @@ function verifyRoundCounts({
 }) {
   expectedRounds.forEach((count, i) => {
     const roundNumber = i + 1;
-    const matchUpCount = roundMatchUps?.[roundNumber]?.length;
-    // TODO(B10): An expected count of zero passes even for a round with four upcoming matches.
-    expect(count && matchUpCount).toEqual(count);
+    // an absent round has no matchUps, and an expected zero is compared like any other count
+    const matchUpCount = roundMatchUps?.[roundNumber]?.length ?? 0;
+    expect(matchUpCount).toEqual(count);
   });
 }
 

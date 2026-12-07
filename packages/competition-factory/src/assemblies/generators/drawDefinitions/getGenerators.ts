@@ -44,8 +44,8 @@ export function getGenerators(params): { generators?: any; error?: ErrorType } {
   };
   const structureId = params.structureId || getPrefixedStructureId() || uuids?.pop();
 
-  // TODO(B10): Looking up an attached feed-from-final policy skips a round that the same explicit policy keeps.
-  const appliedPolicies = params.appliedPolicies ?? getAppliedPolicies(params);
+  // the lookup returns its policies under `appliedPolicies`, the same shape the caller passes
+  const appliedPolicies = params.appliedPolicies ?? getAppliedPolicies(params).appliedPolicies;
   const feedPolicy = params.policyDefinitions?.[POLICY_TYPE_FEED_IN] || appliedPolicies?.[POLICY_TYPE_FEED_IN];
 
   // disable feeding from MAIN final unless policy specifies

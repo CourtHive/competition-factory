@@ -1,17 +1,14 @@
-import type { HydratedSide } from '@Types/hydrated';
-import { DOUBLES } from '@Constants/matchUpTypes';
+import type { HydratedParticipant, HydratedSide } from '@Types/hydrated';
 
-export function getIndividualParticipants(matchUp) {
-  const { sides, matchUpType } = matchUp ?? {};
-  return (sides ?? [])
-    .map((side: HydratedSide) => {
-      return (
-        // TODO(B10): A roster member blocks a doubles slot but is missed on a team side with the same members.
-        (matchUpType === DOUBLES && (side?.participant?.individualParticipants ?? [])) ||
-        // eslint-disable-next-line @typescript-eslint/prefer-nullish-coalescing -- a missing or falsy participant contributes an empty list
-        (side?.participant && [side.participant]) ||
-        []
-      );
-    })
-    .flat();
+/**
+ * The people on a matchUp's sides: a side whose participant has members (a pair, or a team with its roster) gives its
+ * members, so a person's requests hold for every matchUp they can play in; any other side gives its participant.
+ */
+export function getIndividualParticipants(matchUp): HydratedParticipant[] {
+  const { sides } = matchUp ?? {};
+  return (sides ?? []).flatMap((side: HydratedSide) => {
+    const participant = side?.participant;
+    if (!participant) return [];
+    return participant.individualParticipants?.length ? participant.individualParticipants : [participant];
+  });
 }

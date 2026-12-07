@@ -63,11 +63,11 @@ export function getProfileRounds({
   const segmentedRounds: { [key: string]: number } = {};
 
   const profileRounds = schedulingProfile
-    // a validated profile (and a stored one, validated when set) has venues, and rounds on each
-    // TODO(B10): A record imported with a profile date without venues throws when listing its rounds.
+    // a stored profile can arrive on an imported record without validation: a date without venues, or a venue
+    // without rounds, profiles nothing
     .map(({ venues, scheduleDate }) =>
-      venues!.map(({ rounds }) =>
-        rounds!.map((round) => {
+      (venues ?? []).map(({ rounds }) =>
+        (rounds ?? []).map((round) => {
           const roundRef = getRoundId(round);
           if (roundRef.roundSegment?.segmentsCount) {
             segmentedRounds[roundRef.id] = roundRef.roundSegment.segmentsCount;

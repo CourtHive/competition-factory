@@ -46,8 +46,12 @@ export function getDrawFormat(params: DrawFormatArgs): ResultType & { tieFormat?
   // drawDefinition cannot have both tieFormat and matchUpFormat
   let { tieFormat, matchUpFormat } = params;
 
-  // TODO(B10): Supplying both formats for singles returns both the match format and the team collections.
-  if (matchUpType === TEAM && eventType === TEAM) {
+  const teamDraw = matchUpType === TEAM && eventType === TEAM;
+  // outside a team draw a draw is scored by one matchUpFormat: a tieFormat beside it is a conflict, not a choice
+  if (!teamDraw && tieFormat && matchUpFormat)
+    return { error: INVALID_VALUES, info: 'a draw that is not TEAM takes a matchUpFormat or a tieFormat, not both' };
+
+  if (teamDraw) {
     // if there is an existingDrawDefinition which has a tieFormat on MAIN structure
     // use this tieFormat ONLY when no tieFormat is specified in params
     const existingMainTieFormat = existingDrawDefinition?.structures?.find(({ stage }) => stage === MAIN)?.tieFormat;

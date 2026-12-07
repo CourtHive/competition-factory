@@ -23,11 +23,12 @@ export function generateRoundRobinWithPlayOff(
     ...params,
     stage: MAIN,
   }; // default structureName
-  const { structures, groupCount, groupSize } = generateRoundRobin(mainDrawProperties);
-
-  if (groupCount < 1) {
+  const mainResult = generateRoundRobin(mainDrawProperties);
+  // a main structure with no group (too few players) cannot feed a playoff
+  if (mainResult.error || mainResult.groupCount < 1) {
     return { error: INVALID_CONFIGURATION };
   }
+  const { structures, groupCount, groupSize } = mainResult;
 
   // define a default playoff group if none specified
   const playoffGroups = structureOptions?.playoffGroups || [

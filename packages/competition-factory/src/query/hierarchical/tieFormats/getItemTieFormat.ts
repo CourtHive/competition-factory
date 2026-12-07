@@ -23,10 +23,11 @@ export function getItemTieFormat({ item, drawDefinition, structure, event }) {
   }
   if (structure?.tieFormat) return structure.tieFormat;
   if (structure?.tieFormatId) {
-    // TODO(B10): Resolving an event-held structure format throws when the optional draw is absent.
-    const structureTieFormat = drawDefinition.tieFormats?.find(
-      (tf: Pick<TieFormat, 'tieFormatId'>) => structure.tieFormatId === tf.tieFormatId,
-    );
+    // the referenced format may be held on the draw or on the event; either may be absent
+    const structureTieFormat =
+      drawDefinition?.tieFormats?.find(
+        (tf: Pick<TieFormat, 'tieFormatId'>) => structure.tieFormatId === tf.tieFormatId,
+      ) ?? event?.tieFormats?.find((tf: Pick<TieFormat, 'tieFormatId'>) => structure.tieFormatId === tf.tieFormatId);
     if (structureTieFormat) return structureTieFormat;
   }
 }

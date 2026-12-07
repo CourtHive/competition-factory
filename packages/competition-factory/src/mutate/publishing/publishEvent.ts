@@ -290,9 +290,10 @@ function mergeDrawDetail({
   drawId: string;
   event?: Event;
 }) {
-  let structureDetails = newDetail.structureDetails ?? drawDetails[drawId].structureDetails;
-  // TODO(B10): Adding MAIN also writes it into the stageDetails object supplied by the caller.
-  const stageDetails = newDetail.stageDetails ?? drawDetails[drawId].stageDetails ?? {};
+  // copies: the stage and structure changes below write into these, and the objects a caller supplied are theirs
+  const suppliedStructureDetails = newDetail.structureDetails ?? drawDetails[drawId].structureDetails;
+  const structureDetails = suppliedStructureDetails && { ...suppliedStructureDetails };
+  const stageDetails = { ...(newDetail.stageDetails ?? drawDetails[drawId].stageDetails) };
 
   const { structureIdsToRemove = [], structureIdsToAdd = [], stagesToRemove = [], stagesToAdd = [] } = newDetail;
 

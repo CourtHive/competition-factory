@@ -71,12 +71,12 @@ export function buildCourt({
   court,
   pending = [],
 }: BuildCourtArgs): ResultType & { court?: Court } {
-  const courtRecord: any = { ...courtTemplate(), venueId, courtId };
-  if (!courtRecord.courtId) {
-    courtRecord.courtId = UUID();
-  }
+  // the ID checked for a duplicate is the one stored: the argument or the court's own, which must agree when both are
+  // given; it is never replaced by the court's attributes afterwards
+  if (courtId && court?.courtId && court.courtId !== courtId)
+    return { error: INVALID_VALUES, info: 'courtId differs from court.courtId' };
+  const courtRecord: any = { ...courtTemplate(), venueId, courtId: courtId || court?.courtId || UUID() };
 
-  // TODO(B10): A nested courtId can overwrite the ID checked here and create a duplicate in the venue.
   const courtExists = [...(venue.courts ?? []), ...pending].some(
     (candidate) => candidate.courtId === courtRecord.courtId,
   );
@@ -84,22 +84,25 @@ export function buildCourt({
 
   // build new dateAvailability object with date/time extraction
   // an entry without a date is the court's default availability: it gets no date, not `date: ''`
+  // a booking keeps every attribute it was given (its ID, capacity, notes...); only its times are normalized
   const dateAvailability = (court?.dateAvailability ?? []).map((availabilty) => ({
     ...availabilty,
     ...(availabilty.date && { date: extractDate(availabilty.date) }),
     startTime: extractTime(availabilty.startTime),
     endTime: extractTime(availabilty.endTime),
-    // TODO(B10): Adding a practice booking keeps its times and type but drops its ID, capacity and notes.
-    bookings: availabilty.bookings?.map(({ startTime, endTime, bookingType }) => ({
-      startTime: extractTime(startTime),
-      endTime: extractTime(endTime),
-      bookingType,
+    bookings: availabilty.bookings?.map((booking) => ({
+      ...booking,
+      startTime: extractTime(booking.startTime),
+      endTime: extractTime(booking.endTime),
     })),
   }));
 
   const attributes = Object.keys(courtRecord) as (keyof Court)[];
   for (const attribute of attributes) {
-    if (court?.[attribute]) {
+    // the ID and venue are settled above
+    if (attribute === 'courtId' || attribute === ('venueId' as keyof Court)) continue;
+    // an explicit 0 or false (an altitude, a coordinate, floodlit) is a value; only an absent attribute is skipped
+    if (court?.[attribute] != null) {
       if (attribute === 'dateAvailability') {
         const result: any = validDateAvailability({ dateAvailability });
         if (!result.valid && result.error) return result;
@@ -133,18 +136,24 @@ export function addCourts(params: ACArgs) {
 
   const courtIds: string[] = [];
 
-  let success;
+  // Every record holding the venue is planned before any stores a court: a later record that refused (a courtId it
+  // already holds) would otherwise leave the courts stored in the records before it. Each record takes its own copy of
+  // the caller's courtIds, so linked records store the same ids and the caller's list is not consumed.
+  const commits: (() => ResultType & { courts?: Court[] })[] = [];
   for (const tournamentRecord of Object.values(tournamentRecords)) {
     const { venue } = findVenue({ tournamentRecord, venueId });
-    if (venue) {
-      const result = courtsAdd({ ...params, tournamentRecord });
-      for (const court of result?.courts ?? []) {
-        courtIds.push(court?.courtId);
-      }
-      if (result.error) return result;
-      success = true;
+    if (!venue) continue;
+    const plan = planCourts({ ...params, tournamentRecord, courtIds: params.courtIds && [...params.courtIds] });
+    if (!('commit' in plan)) return plan;
+    commits.push(plan.commit);
+  }
+
+  for (const commit of commits) {
+    for (const court of commit().courts ?? []) {
+      courtIds.push(court?.courtId);
     }
   }
+  const success = commits.length > 0;
 
   return success ? { ...SUCCESS, courtIds } : { error: VENUE_NOT_FOUND };
 }
@@ -166,7 +175,14 @@ export type AddCourtsArgs = {
   dates: string[];
 };
 
-export function courtsAdd({
+export function courtsAdd(params: AddCourtsArgs): ResultType & { courts?: Court[] } {
+  const plan = planCourts(params);
+  if (!('commit' in plan)) return plan;
+  return plan.commit();
+}
+
+// the courts a record would store, built and checked without storing them; the commit stores and announces them
+function planCourts({
   courtNameRoot = 'Court',
   dateAvailability = [],
   venueAbbreviationRoot,
@@ -180,7 +196,7 @@ export function courtsAdd({
   idPrefix,
   venueId,
   dates,
-}: AddCourtsArgs): ResultType & { courts?: Court[] } {
+}: AddCourtsArgs): ResultType | { commit: () => ResultType & { courts?: Court[] } } {
   if (!venueId) return { error: MISSING_VENUE_ID };
   const result = findVenue({ tournamentRecord, venueId });
   if (result.error) return result;
@@ -240,13 +256,15 @@ export function courtsAdd({
     });
   }
 
-  venue.courts ??= [];
-  venue.courts.push(...courtRecords);
-  addNotice({
-    payload: { venue, tournamentId: tournamentRecord.tournamentId },
-    topic: MODIFY_VENUE,
-    key: venue.venueId,
-  });
-
-  return { ...SUCCESS, courts: makeDeepCopy(courtRecords) };
+  const commit = () => {
+    venue.courts ??= [];
+    venue.courts.push(...courtRecords);
+    addNotice({
+      payload: { venue, tournamentId: tournamentRecord.tournamentId },
+      topic: MODIFY_VENUE,
+      key: venue.venueId,
+    });
+    return { ...SUCCESS, courts: makeDeepCopy(courtRecords) };
+  };
+  return { commit };
 }

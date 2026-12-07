@@ -125,11 +125,23 @@ function targetByRoundOutcome({
   matchUp: HydratedMatchUp;
 }): PositionTargetsResult {
   const { winnerMatchUpId, loserMatchUpId } = matchUp;
-  const { links } = getRoundLinks({
+  const roundLinksResult = getRoundLinks({
     roundNumber: matchUp.roundNumber,
     structureId: structure.structureId,
     drawDefinition,
   });
+  // a matchUp without a round number cannot be matched to its round's links; that is an error, not "no targets"
+  if (roundLinksResult.error) {
+    return {
+      ...decorateResult({
+        result: roundLinksResult,
+        stack: 'positionTargets',
+        context: { matchUpId: matchUp.matchUpId },
+      }),
+      error: roundLinksResult.error,
+    };
+  }
+  const { links } = roundLinksResult;
   const roundLinks = getRoundTargetLinks(links?.source);
   if (roundLinks.error) {
     const context = {

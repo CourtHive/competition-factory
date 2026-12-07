@@ -5,7 +5,7 @@ import { requireParams } from '@Helpers/parameters/requireParams';
 import { overlap } from '@Tools/arrays';
 
 // constants and types
-import { ErrorType, INVALID_VALUES } from '@Constants/errorConditionConstants';
+import { ErrorType, INVALID_VALUES, MISSING_ROUND_NUMBER } from '@Constants/errorConditionConstants';
 import { DRAW_DEFINITION, STRUCTURE_ID } from '@Constants/attributeConstants';
 import { DrawDefinition, DrawLink } from '@Types/tournamentTypes';
 import { WINNER } from '@Constants/drawDefinitionConstants';
@@ -31,7 +31,18 @@ export function getRoundLinks({
     structureId,
   });
 
-  // TODO(B10): Omitting the optional round number drops numbered links from both lists.
+  // without a round number a round-numbered link can be neither kept nor ruled out, so a structure that has one
+  // refuses the query rather than silently dropping it; links that carry no round number apply to every round
+  const hasNumberedLink =
+    links.source.some((link) => link.source?.roundNumber) || links.target.some((link) => link.target?.roundNumber);
+  if (roundNumber == null && hasNumberedLink) {
+    return decorateResult({
+      result: { error: MISSING_ROUND_NUMBER },
+      context: { structureId },
+      stack: 'getRoundLinks',
+    });
+  }
+
   const source = links.source.reduce<DrawLink[]>((source, link) => {
     return !link.source.roundNumber || link.source.roundNumber === roundNumber ? source.concat(link) : source;
   }, []);

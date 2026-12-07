@@ -148,7 +148,11 @@ export function modifyScheduling<T extends RecoveryRule>(
       'averageTimes' | 'matchUpFormat' | 'recoveryTimes'
     >,
 ) {
-  const { matchUpRecoveryTimes = [], matchUpAverageTimes = [], matchUpFormat } = params;
+  const { matchUpFormat } = params;
+  // stored rule lists that are not lists are read as empty; a rule naming no formats (a minutes-range recovery rule)
+  // is kept as it stands
+  const matchUpAverageTimes = Array.isArray(params.matchUpAverageTimes) ? params.matchUpAverageTimes : [];
+  const matchUpRecoveryTimes = Array.isArray(params.matchUpRecoveryTimes) ? params.matchUpRecoveryTimes : [];
 
   let { averageTimes: formatAverageTimes, recoveryTimes: formatRecoveryTimes } = params;
 
@@ -162,7 +166,7 @@ export function modifyScheduling<T extends RecoveryRule>(
     matchUpAverageTimes
       .map((definition) =>
         // filter out any existing definitions for this matchUpFormat
-        definition?.matchUpFormatCodes.includes(matchUpFormat)
+        definition?.matchUpFormatCodes?.includes(matchUpFormat)
           ? {
               ...definition,
               matchUpFormatCodes: definition.matchUpFormatCodes?.filter((code) => code !== matchUpFormat),
@@ -170,7 +174,7 @@ export function modifyScheduling<T extends RecoveryRule>(
           : definition,
       )
       // filter out any definitions that no longer have matchUpFormatCodes
-      .filter(({ matchUpFormatCodes }) => matchUpFormatCodes?.length)
+      .filter((definition) => definition?.matchUpFormatCodes?.length)
       .concat({
         matchUpFormatCodes: [matchUpFormat],
         averageTimes: formatAverageTimes,
@@ -186,8 +190,7 @@ export function modifyScheduling<T extends RecoveryRule>(
     matchUpRecoveryTimes
       .map<T | SchedulingFormatRecoveryTimes>((definition) =>
         // filter out any existing definitions for this matchUpFormat
-        // TODO(B10): Editing recovery throws on an existing minutes-range rule that omits matchUpFormatCodes.
-        definition?.matchUpFormatCodes!.includes(matchUpFormat)
+        definition?.matchUpFormatCodes?.includes(matchUpFormat)
           ? {
               ...definition,
               matchUpFormatCodes: definition.matchUpFormatCodes?.filter((code) => code !== matchUpFormat) as string[],
@@ -196,7 +199,7 @@ export function modifyScheduling<T extends RecoveryRule>(
       )
       // filter out any definitions that no longer have matchUpFormatCodes OR averageTimes
       // recoveryTimes can be keyed to averageTimes instead of matchUpFormats...
-      .filter(({ matchUpFormatCodes, averageTimes }: RecoveryRule) => matchUpFormatCodes?.length || averageTimes)
+      .filter((definition?: RecoveryRule) => definition?.matchUpFormatCodes?.length || definition?.averageTimes)
       .concat({
         matchUpFormatCodes: [matchUpFormat],
         recoveryTimes: formatRecoveryTimes,

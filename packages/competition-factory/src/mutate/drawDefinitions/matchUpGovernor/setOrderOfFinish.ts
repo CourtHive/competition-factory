@@ -9,7 +9,12 @@ import { isConvertableInteger } from '@Tools/math';
 import { uniqueValues } from '@Tools/arrays';
 
 // constants and types
-import { INVALID_MATCHUP_STATUS, INVALID_VALUES, MISSING_DRAW_DEFINITION } from '@Constants/errorConditionConstants';
+import {
+  DUPLICATE_VALUE,
+  INVALID_MATCHUP_STATUS,
+  INVALID_VALUES,
+  MISSING_DRAW_DEFINITION,
+} from '@Constants/errorConditionConstants';
 import { DrawDefinition, Event, Tournament } from '@Types/tournamentTypes';
 import { SUCCESS } from '@Constants/resultConstants';
 import { HydratedMatchUp } from '@Types/hydrated';
@@ -40,6 +45,15 @@ export function setOrderOfFinish({ tournamentRecord, drawDefinition, finishingOr
 
   const matchUpIds: string[] = completedMatchUps?.map(getMatchUpId) ?? [];
   const targetMatchUpIds = finishingOrder.map(getMatchUpId);
+
+  // a matchUp takes one finishing order: a repeat would leave only its last value standing
+  if (uniqueValues(targetMatchUpIds).length !== targetMatchUpIds.length) {
+    return decorateResult({
+      info: 'each matchUp may appear in finishingOrder only once',
+      result: { error: DUPLICATE_VALUE },
+      stack,
+    });
+  }
 
   const { matchUpTypes, roundNumbers, structureIds, matchUpTieIds, collectionIds } = (completedMatchUps ?? [])
     .filter(({ matchUpId }) => targetMatchUpIds.includes(matchUpId))
@@ -87,7 +101,6 @@ export function setOrderOfFinish({ tournamentRecord, drawDefinition, finishingOr
   const validValues = finishingOrder.every(({ orderOfFinish, matchUpId }) => {
     targetedMatchUpIds.push(matchUpId);
     if (orderOfFinish) orderOfFinishValues.push(orderOfFinish);
-    // TODO(B10): Two finishing orders for the same match pass validation. Only the last survives, leaving a gap.
     valuesMap[matchUpId] = orderOfFinish;
     validMatchUpId = matchUpIds.includes(matchUpId);
     validOrderOfFinish =

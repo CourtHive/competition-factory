@@ -123,8 +123,13 @@ export function resolveDeltaBoundaries(
       );
     }
 
-    // TODO(B10): Duplicate keys make different intervals indistinguishable in the resolved band.
-    boundaries.push(max === undefined ? { key: deltaBands[index].key } : { key: deltaBands[index].key, max });
+    // A key names exactly one interval; a repeat would make two intervals resolve to the same band.
+    const key = deltaBands[index].key;
+    if (boundaries.some((boundary) => boundary.key === key)) {
+      return invalidPolicy(`deltaBands[${index}].key ${key} is already used; each band needs a distinct key`);
+    }
+
+    boundaries.push(max === undefined ? { key } : { key, max });
   }
 
   return { boundaries };

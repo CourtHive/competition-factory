@@ -40,6 +40,7 @@ import type {
 
 // constants
 import { AD_HOC, CONTAINER, LADDER, ROUND_OUTCOME, SWISS, WIN_RATIO } from '@Constants/drawDefinitionConstants';
+import { ErrorType, INVALID_VALUES } from '@Constants/errorConditionConstants';
 import { DISABLE_LINKS } from '@Constants/extensionConstants';
 
 // ------------------------------------------------------------------- types
@@ -111,9 +112,18 @@ export interface UnplacedMatchUp {
   drawId?: string;
   /** the structureId it named — which no structure in that draw carries */
   structureId?: string;
+  /** why it could not be placed, when its identity alone does not say (a matchUp that names no draw) */
+  reason?: string;
 }
 
 export interface BuildFromSourcesResult {
+  /**
+   * INVALID_VALUES when a source holds a single object where a collection is expected (`drawsData`, `participants`,
+   * `dateMatchUps`, `matchUps`, `tournamentInfo.eventInfo`). Nothing is assembled from a refused call: `record` is empty and `info` names the field
+   * and the source's index.
+   */
+  error?: ErrorType;
+  info?: string;
   /** the assembled tournamentRecord: what the sources held, so its keys (tournamentId among them) may be absent */
   record: Partial<Tournament>;
   /** what each input was taken to be, by index — so a caller can show its work */
@@ -206,26 +216,37 @@ export function extractEventData(raw: unknown): EventDataDoc {
   return {
     tournamentInfo: eventDataNode?.tournamentInfo,
     eventInfo: eventDataNode?.eventInfo,
-    // TODO(B10): A single draw object passes through despite the documented drawsData array.
+    // collections are returned as found; buildFromSources refuses one that is not an array
     drawsData: eventDataNode?.drawsData ?? [],
     participants: root?.participants ?? eventDataNode?.participants ?? [],
   };
 }
 
-export function extractMatchUps(raw: unknown): unknown[] {
+// A collection as found in a source, and the field it was found under, so a refusal can name it.
+type FoundCollection = { values: unknown; field: string };
+
+function readMatchUps(raw: unknown): FoundCollection {
   const root = unwrapKeys(peelDataEnvelope(raw), ['tournamentMatchUps']) as
-    { dateMatchUps?: unknown[]; matchUps?: unknown[] } | undefined;
-  if (Array.isArray(root)) return root;
-  // TODO(B10): A single match object passes through here and fails when the assembler spreads it.
-  return root?.dateMatchUps ?? root?.matchUps ?? [];
+    { dateMatchUps?: unknown; matchUps?: unknown } | undefined;
+  if (Array.isArray(root)) return { values: root, field: 'matchUps' };
+  if (root?.dateMatchUps != null) return { values: root.dateMatchUps, field: 'dateMatchUps' };
+  return { values: root?.matchUps ?? [], field: 'matchUps' };
 }
 
+function readParticipants(raw: unknown): FoundCollection {
+  const root = unwrapKeys(peelDataEnvelope(raw), ['tournamentParticipants']) as { participants?: unknown } | undefined;
+  if (Array.isArray(root)) return { values: root, field: 'participants' };
+  return { values: root?.participants ?? [], field: 'participants' };
+}
+
+// The collection is returned as found; buildFromSources refuses one that is not an array.
+export function extractMatchUps(raw: unknown): unknown[] {
+  return readMatchUps(raw).values as unknown[];
+}
+
+// The collection is returned as found; buildFromSources refuses one that is not an array.
 export function extractParticipants(raw: unknown): unknown[] {
-  const root = unwrapKeys(peelDataEnvelope(raw), ['tournamentParticipants']) as
-    { participants?: unknown[] } | undefined;
-  if (Array.isArray(root)) return root;
-  // TODO(B10): A single participant object passes through here and fails when the assembler iterates it.
-  return root?.participants ?? [];
+  return readParticipants(raw).values as unknown[];
 }
 
 // --------------------------------------------------------------- classifier
@@ -259,12 +280,15 @@ function classifyArrayShape(arr: readonly unknown[]) {
 }
 
 function classifyObjectShape(obj: Record<string, unknown>) {
-  // TODO(B10): Unwrapped matchUps and eventInfo bags accepted by the extractors are classified as unknown.
+  // Every unwrapped bag the extractors read is classified as what they read it as. A bare `matchUps` bag is tested
+  // last: the factory's getParticipants output carries `matchUps` beside its `participants` and is a participants bag.
   if (obj.dateMatchUps) return MATCHUPS;
   if (obj.eventData) return EVENT_DATA;
   if (obj.tournamentInfo) return EVENT_DATA;
   if (obj.drawsData) return EVENT_DATA;
+  if (obj.eventInfo) return EVENT_DATA;
   if (looksLikeParticipantsBag(obj)) return PARTICIPANTS;
+  if (obj.matchUps) return MATCHUPS;
   return UNKNOWN;
 }
 
@@ -315,14 +339,39 @@ const MATCHUP_CONTEXT_KEYS = new Set([
   'structureName',
 ]);
 
-const SCHEDULE_KEYS = ['scheduledDate', 'scheduledTime', 'venueId', 'courtId', 'endTime'];
+// What a stored schedule holds and the published schedule carries: placement, court order, when the match was called
+// and scored, the assigned officials, annotations and a director's lock. Display names (courtName, venueName) and
+// timing estimates are hydration and are left behind.
+const SCHEDULE_KEYS = [
+  'scheduledDate',
+  'scheduledTime',
+  'venueId',
+  'courtId',
+  'courtOrder',
+  'calledAt',
+  'scoredTime',
+  'official',
+  'scorekeeper',
+  'timekeeper',
+  'courtAnnotation',
+  'homeParticipantId',
+  'timeModifiers',
+  'lock',
+  'endTime',
+];
 
 function cleanSchedule(sch: Record<string, unknown>) {
-  // TODO(B10): Rebuilding a published match drops courtOrder, calledAt, scoredTime and the assigned official.
   const next: Record<string, unknown> = {};
   for (const k of SCHEDULE_KEYS) {
-    if (sch[k]) next[k] = sch[k];
+    // a stated 0 (a court order) is a value; only an absent attribute is left out
+    if (sch[k] != null) next[k] = sch[k];
   }
+  // allocated courts are published with their venue and court names; the record keeps only their ids
+  if (Array.isArray(sch.allocatedCourts))
+    next.allocatedCourts = sch.allocatedCourts.map((court: { courtId?: string; venueId?: string }) => ({
+      courtId: court?.courtId,
+      ...(court?.venueId == null ? {} : { venueId: court.venueId }),
+    }));
   return next;
 }
 
@@ -427,12 +476,15 @@ function collectPositionsFromMatchUps(matchUps: ImportedMatchUp[], accumulator?:
   return positions;
 }
 
-// Bucket a flat matchUp list by its structureId (each group of a RR draw).
-function bucketMatchUpsByStructure(matchUps: ImportedMatchUp[]) {
+// Bucket a flat matchUp list by its structureId (each group of a RR draw). A matchUp that names no structure has no
+// bucket to go in; it is handed to `structureless` so the caller reports it as unplaced rather than losing it.
+function bucketMatchUpsByStructure(matchUps: ImportedMatchUp[], structureless?: ImportedMatchUp[]) {
   const byStructure = new Map<string, MatchUpBucket>();
   for (const m of matchUps) {
-    // TODO(B10): A schedule match with no structureId disappears without an unplacedMatchUps entry.
-    if (!m.structureId) continue;
+    if (!m.structureId) {
+      structureless?.push(m);
+      continue;
+    }
     if (!byStructure.has(m.structureId)) {
       byStructure.set(m.structureId, {
         name: m.structureName,
@@ -500,8 +552,8 @@ function buildTournamentMetadata(eventDataDocs: ImportedEventData[], matchUps: I
       tournamentName: ti.tournamentName,
       startDate: dateOnly(ti.startDate),
       endDate: dateOnly(ti.endDate),
-      // TODO(B10): Rebuilding a published tournament loses its localTimeZone and leaves only a timeZone field.
-      timeZone: ti.localTimeZone,
+      // a tournament states its time zone as localTimeZone; the rebuilt record keeps the same field
+      localTimeZone: ti.localTimeZone,
     };
   }
   const sample = matchUps.find((m) => m.tournamentId);
@@ -557,8 +609,10 @@ function mergeParticipants({
   for (const m of matchUps) {
     for (const s of m.sides ?? []) {
       const participant = s.participant;
-      // TODO(B10): A known player with a person name but no participantName is omitted even though the draw lists their entry.
-      if (!s.participantId || !participant?.participantName) continue;
+      // A side that names its participant, by participantName or by person, is a participant the draw enters, so it is
+      // kept: dropping it would leave that draw entry pointing at nobody.
+      if (!s.participantId || !participant || (participant.participantName == null && participant.person == null))
+        continue;
       add({ ...participant, participantId: s.participantId });
       for (const individual of participant.individualParticipants ?? []) {
         add(individual);
@@ -604,9 +658,16 @@ function buildGroupStructures(
 // CFS responses include only the CONTAINER structure with `roundMatchUps`
 // keyed by round number; the per-group ITEM structures must be derived
 // from the matchUps' own `structureId`s.
-function buildDrawDefinitionFromDrawData(draw: SourceDraw, report?: BuildReport) {
-  const drawDefinition: RebuiltDraw = buildFirstStructure(draw);
-  if ((draw.structures?.length ?? 0) < 2) return carrySourceFacts(draw, drawDefinition);
+function buildDrawDefinitionFromDrawData(draw: SourceDraw, report?: BuildReport, eventId?: string) {
+  const structureless: ImportedMatchUp[] = [];
+  const drawDefinition = buildDrawStructures(draw, structureless, report);
+  for (const m of structureless) report?.unplaced.push({ matchUpId: m?.matchUpId, eventId, drawId: draw.drawId });
+  return carrySourceFacts(draw, drawDefinition);
+}
+
+function buildDrawStructures(draw: SourceDraw, structureless: ImportedMatchUp[], report?: BuildReport) {
+  const drawDefinition: RebuiltDraw = buildFirstStructure(draw, structureless);
+  if ((draw.structures?.length ?? 0) < 2) return drawDefinition;
 
   const builtIds = new Set<string | undefined>();
   walkStructures(drawDefinition.structures, (s) => builtIds.add(s.structureId));
@@ -622,13 +683,13 @@ function buildDrawDefinitionFromDrawData(draw: SourceDraw, report?: BuildReport)
       continue;
     }
     builtIds.add(source.structureId);
-    drawDefinition.structures.push(buildSiblingStructure(source, draw.matchUpFormat));
+    drawDefinition.structures.push(buildSiblingStructure(source, structureless, draw.matchUpFormat));
   }
 
   const { links, derived, issues } = deriveSourceLinks({ draw });
   if (links.length) drawDefinition.links = links;
   report?.derivedLinks.push({ drawId: draw.drawId, derived, issues });
-  return carrySourceFacts(draw, drawDefinition);
+  return drawDefinition;
 }
 
 /**
@@ -724,7 +785,7 @@ function carryFinishingPositions(draw: SourceDraw, drawDefinition: Record<string
   return drawDefinition;
 }
 
-type BuildReport = { unbuilt: UnbuiltStructure[]; derivedLinks: DerivedLinksReport[] };
+type BuildReport = { unbuilt: UnbuiltStructure[]; derivedLinks: DerivedLinksReport[]; unplaced: UnplacedMatchUp[] };
 
 function unbuildableReason(source: SourceStructure | null | undefined, builtIds: ReadonlySet<string | undefined>) {
   if (source === null || typeof source !== 'object') return 'not a structure';
@@ -738,12 +799,12 @@ function unbuildableReason(source: SourceStructure | null | undefined, builtIds:
  * ROUND_ROBIN_WITH_PLAYOFF) derives its groups exactly as a first-structure container does; anything else is
  * one structure holding its own matchUps.
  */
-function buildSiblingStructure(source: SourceStructure, drawMatchUpFormat?: string) {
+function buildSiblingStructure(source: SourceStructure, structureless: ImportedMatchUp[], drawMatchUpFormat?: string) {
   const matchUpFormat = source.matchUpFormat ?? drawMatchUpFormat;
   const matchUps = collectRoundMatchUps(source);
   if (source.structureType === 'CONTAINER') {
     const { groupStructures, containerPositions } = buildGroupStructures(
-      bucketMatchUpsByStructure(matchUps),
+      bucketMatchUpsByStructure(matchUps, structureless),
       matchUpFormat,
       source.structureId,
       source,
@@ -769,11 +830,11 @@ function buildSiblingStructure(source: SourceStructure, drawMatchUpFormat?: stri
 }
 
 // The first structure, exactly as it has always been built: for a one-structure draw this IS the draw.
-function buildFirstStructure(draw: SourceDraw) {
+function buildFirstStructure(draw: SourceDraw, structureless: ImportedMatchUp[]) {
   const container = draw.structures?.[0];
   const matchUpFormat = draw.matchUpFormat;
   const allMatchUps = collectRoundMatchUps(container);
-  const byStructure = bucketMatchUpsByStructure(allMatchUps);
+  const byStructure = bucketMatchUpsByStructure(allMatchUps, structureless);
   const containerId = container?.structureId;
   const { groupStructures, containerPositions } = buildGroupStructures(
     byStructure,
@@ -865,10 +926,14 @@ function makeDrawShell(draw: SourceDraw, matchUpFormat: string | undefined, stru
 
 // When we only have schedule matchUps (no drawsData), reconstruct the
 // drawDefinition skeleton from matchUp context fields.
-function buildDrawDefinitionFromMatchUps(drawId: string, matchUps: ImportedMatchUp[]) {
+function buildDrawDefinitionFromMatchUps(
+  drawId: string,
+  matchUps: ImportedMatchUp[],
+  structureless: ImportedMatchUp[],
+) {
   const sample = matchUps[0];
   const matchUpFormat = sample.matchUpFormat;
-  const byStructure = bucketMatchUpsByStructure(matchUps);
+  const byStructure = bucketMatchUpsByStructure(matchUps, structureless);
   const { groupStructures, containerPositions } = buildGroupStructures(byStructure, matchUpFormat);
 
   const containerStructureId = sample.containerStructureId;
@@ -963,10 +1028,11 @@ function buildEvents({
 }) {
   const events: EventsById = new Map();
   seedEventsFromTournamentInfo(events, eventDataDocs);
-  const report: BuildReport = { unbuilt: [], derivedLinks: [] };
+  const report: BuildReport = { unbuilt: [], derivedLinks: [], unplaced: [] };
   ingestDrawsDataIntoEvents(events, eventDataDocs, report);
   unbuilt?.push(...report.unbuilt);
   derivedLinks?.push(...report.derivedLinks);
+  unplaced?.push(...report.unplaced);
   if (matchUps.length > 0) {
     // NOT `unplaced?.push(...ingest(...))` — optional chaining short-circuits the WHOLE expression,
     // so with no collector the ingest itself never runs and every matchUp silently disappears. The
@@ -987,6 +1053,7 @@ function buildEvents({
 
 function seedEventsFromTournamentInfo(events: EventsById, eventDataDocs: ImportedEventData[]) {
   for (const ed of eventDataDocs) {
+    // buildFromSources refuses a single object here; the guard keeps a hand-assembled call from iterating one
     const eiArr = Array.isArray(ed.tournamentInfo?.eventInfo) ? ed.tournamentInfo.eventInfo : [];
     for (const info of eiArr) {
       if (info?.eventId && !events.has(info.eventId)) {
@@ -1005,16 +1072,23 @@ function ingestDrawsDataIntoEvents(events: EventsById, eventDataDocs: ImportedEv
     for (const draw of ed.drawsData ?? []) {
       if (!draw?.drawId) continue;
       if (!event.drawDefinitions.some((d) => d.drawId === draw.drawId)) {
-        event.drawDefinitions.push(buildDrawDefinitionFromDrawData(draw, report));
+        event.drawDefinitions.push(buildDrawDefinitionFromDrawData(draw, report, info.eventId));
       }
     }
   }
 }
 
 function ingestMatchUpsIntoEvents(events: EventsById, matchUps: ImportedMatchUp[]): UnplacedMatchUp[] {
-  const unplaced: UnplacedMatchUp[] = [];
-  const grouped = groupMatchUpsByEventAndDraw(matchUps);
-  for (const [eventId, drawMap] of grouped) {
+  const { byEvent, eventless, drawless } = groupMatchUpsByEventAndDraw(matchUps);
+  const unplaced: UnplacedMatchUp[] = eventless.map((m) => ({
+    matchUpId: m?.matchUpId,
+    drawId: m?.drawId,
+    structureId: m?.structureId,
+  }));
+  for (const m of drawless) {
+    unplaced.push({ matchUpId: m?.matchUpId, eventId: m?.eventId, structureId: m?.structureId, reason: 'no drawId' });
+  }
+  for (const [eventId, drawMap] of byEvent) {
     const event = ensureEvent(events, eventId, drawMap);
     for (const [drawId, mList] of drawMap) {
       const existing = event.drawDefinitions.find((d) => d.drawId === drawId);
@@ -1023,25 +1097,36 @@ function ingestMatchUpsIntoEvents(events: EventsById, matchUps: ImportedMatchUp[
           unplaced.push({ matchUpId: m?.matchUpId, eventId, drawId, structureId: m?.structureId });
         }
       } else {
-        event.drawDefinitions.push(buildDrawDefinitionFromMatchUps(drawId, mList));
+        const structureless: ImportedMatchUp[] = [];
+        event.drawDefinitions.push(buildDrawDefinitionFromMatchUps(drawId, mList, structureless));
+        for (const m of structureless) unplaced.push({ matchUpId: m?.matchUpId, eventId, drawId });
       }
     }
   }
   return unplaced;
 }
 
+// A matchUp that names no event, or no draw, has nowhere to go; it is returned in `eventless` or `drawless` to be
+// reported as unplaced. No draw id is invented for it: a draw built under a made-up id would be a fabrication.
 function groupMatchUpsByEventAndDraw(matchUps: ImportedMatchUp[]) {
   const byEvent = new Map<string, Map<string, ImportedMatchUp[]>>();
+  const eventless: ImportedMatchUp[] = [];
+  const drawless: ImportedMatchUp[] = [];
   for (const m of matchUps) {
-    // TODO(B10): A schedule match with no eventId disappears without an unplacedMatchUps entry.
-    if (!m.eventId) continue;
+    if (!m.eventId) {
+      eventless.push(m);
+      continue;
+    }
+    if (!m.drawId) {
+      drawless.push(m);
+      continue;
+    }
     if (!byEvent.has(m.eventId)) byEvent.set(m.eventId, new Map());
     const drawMap = byEvent.get(m.eventId)!;
-    const drawId = m.drawId ?? '__unknown__';
-    if (!drawMap.has(drawId)) drawMap.set(drawId, []);
-    drawMap.get(drawId)!.push(m);
+    if (!drawMap.has(m.drawId)) drawMap.set(m.drawId, []);
+    drawMap.get(m.drawId)!.push(m);
   }
-  return byEvent;
+  return { byEvent, eventless, drawless };
 }
 
 function ensureEvent(events: EventsById, eventId: string, drawMap: Map<string, ImportedMatchUp[]>) {
@@ -1320,10 +1405,34 @@ export function buildTournamentRecord({
 //
 // Returns { record, classification, unknownCount } so callers can surface
 // "I skipped N sources I couldn't classify".
+type CollectedSources = { eventDataDocs: EventDataDoc[]; matchUpDocs: unknown[]; participantDocs: unknown[][] };
+
+// Adds one classified source to what is collected. Returns the name of a field that holds a single object where a
+// collection is expected: the source is then refused, because the assembler can neither iterate it nor guess whether
+// it stands for one item or a truncated list.
+function collectSource(kind: SourceKind, value: unknown, collected: CollectedSources): string | undefined {
+  if (kind === EVENT_DATA) {
+    const doc = extractEventData(value);
+    if (!Array.isArray(doc.drawsData)) return 'drawsData';
+    if (!Array.isArray(doc.participants)) return 'participants';
+    const tournamentEvents = (doc.tournamentInfo as { eventInfo?: unknown } | undefined)?.eventInfo;
+    if (tournamentEvents != null && !Array.isArray(tournamentEvents)) return 'tournamentInfo.eventInfo';
+    collected.eventDataDocs.push(doc);
+  } else if (kind === MATCHUPS) {
+    const { values, field } = readMatchUps(value);
+    if (!Array.isArray(values)) return field;
+    collected.matchUpDocs.push(...values);
+  } else if (kind === PARTICIPANTS) {
+    const { values, field } = readParticipants(value);
+    if (!Array.isArray(values)) return field;
+    collected.participantDocs.push(values);
+  }
+  return undefined;
+}
+
 export function buildFromSources(sources?: unknown[]): BuildFromSourcesResult {
-  const eventDataDocs: EventDataDoc[] = [];
-  const matchUpDocs: unknown[] = [];
-  const participantDocs: unknown[][] = [];
+  const collected: CollectedSources = { eventDataDocs: [], matchUpDocs: [], participantDocs: [] };
+  const { eventDataDocs, matchUpDocs, participantDocs } = collected;
   const classification: { index: number; kind: SourceKind }[] = [];
   let unknownCount = 0;
 
@@ -1331,10 +1440,24 @@ export function buildFromSources(sources?: unknown[]): BuildFromSourcesResult {
   for (let i = 0; i < length; i++) {
     const { kind, value } = classifySource(sources![i]);
     classification.push({ index: i, kind });
-    if (kind === EVENT_DATA) eventDataDocs.push(extractEventData(value));
-    else if (kind === MATCHUPS) matchUpDocs.push(...extractMatchUps(value));
-    else if (kind === PARTICIPANTS) participantDocs.push(extractParticipants(value));
-    else unknownCount += 1;
+    if (kind === UNKNOWN) {
+      unknownCount += 1;
+      continue;
+    }
+    const refusedField = collectSource(kind, value, collected);
+    if (refusedField) {
+      return {
+        error: INVALID_VALUES,
+        info: `${refusedField} must be an array (source ${i})`,
+        record: {},
+        classification,
+        unknownCount,
+        inferredLinks: [],
+        unplacedMatchUps: [],
+        unbuiltStructures: [],
+        derivedLinks: [],
+      };
+    }
   }
 
   const unplacedMatchUps: UnplacedMatchUp[] = [];

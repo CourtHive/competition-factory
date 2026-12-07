@@ -124,8 +124,8 @@ function clearSchedules({
   if (!Array.isArray(ignoreMatchUpStatuses) || !Array.isArray(venueIds)) {
     return { error: INVALID_VALUES };
   }
-  // TODO(B10): Each tournament appends venueId again to the caller's scheduleAttributes array.
-  if (venueIds.length) scheduleAttributes.push('venueId');
+  // a venue filter also selects matchUps holding only a venue; the caller's array is copied, never extended
+  const selectingAttributes = venueIds.length ? [...scheduleAttributes, 'venueId'] : scheduleAttributes;
 
   const inContextMatchUps =
     allTournamentMatchUps({
@@ -138,7 +138,7 @@ function clearSchedules({
   inContextMatchUps.forEach(({ matchUpStatus, schedule, drawId, matchUpId }) => {
     if (
       (!matchUpStatus || !ignoreMatchUpStatuses.includes(matchUpStatus)) &&
-      hasSchedule({ schedule, scheduleAttributes }) &&
+      hasSchedule({ schedule, scheduleAttributes: selectingAttributes }) &&
       (!venueIds?.length || venueIds.includes(schedule?.venueId ?? ''))
     ) {
       if (!drawMatchUpIds[drawId]) drawMatchUpIds[drawId] = [];

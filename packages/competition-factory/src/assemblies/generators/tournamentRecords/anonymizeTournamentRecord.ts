@@ -9,15 +9,14 @@ import { UUID } from '@Tools/UUID';
 
 // constants and types
 import { internalExtensions, LINKED_TOURNAMENTS, MUTATION_LOCKS } from '@Constants/extensionConstants';
-import type { Extension, MatchUp, Participant, Tournament, Venue } from '@Types/tournamentTypes';
+import type { Extension, MatchUp, Organisation, Participant, Tournament, Venue } from '@Types/tournamentTypes';
 import { GROUP, INDIVIDUAL, PAIR, TEAM } from '@Constants/participantConstants';
 import { MISSING_TOURNAMENT_RECORD } from '@Constants/errorConditionConstants';
 import type { AnonymizeTournamentRecordArgs } from '@Types/mocksTypes';
 import { FEMALE, MALE, OTHER } from '@Constants/genderConstants';
 import type { PresenceAttestation } from '@Types/presenceTypes';
-import { coercedGender } from '@Helpers/coercedGender';
 import { SUCCESS } from '@Constants/resultConstants';
-import { isGendered } from '@Validators/isGendered';
+import { coercedSex } from '@Helpers/coercedSex';
 
 /** a record element read and rewritten generically */
 type Loose = Record<string, any>;
@@ -289,11 +288,31 @@ function anonymizeTournamentHeader({
   // the caller side and pass the consistent mock per real provider. Absent any
   // mock, drop the field entirely — the real org would leak otherwise.
   if (parentOrganisation) {
-    // TODO(B10): An accepted partial organisation is written to a Tournament that requires its ID and abbreviation.
-    record.parentOrganisation = parentOrganisation;
+    record.parentOrganisation = completedOrganisation(parentOrganisation, context);
   } else {
     delete record.parentOrganisation;
   }
+}
+
+const ANONYMIZED_ORGANISATION_NAME = 'Anonymized Organisation';
+
+/**
+ * A Tournament's parentOrganisation requires an id, a name and an abbreviation. A replacement that omits any of them
+ * is completed with generated values: the original organisation's are never used, since they identify the real
+ * provider. The abbreviation is the initials of the name. The caller's object is copied, not changed.
+ */
+function completedOrganisation(organisation: Partial<Organisation>, context: Context): Organisation {
+  const organisationName = organisation.organisationName || ANONYMIZED_ORGANISATION_NAME;
+  const initials = organisationName
+    .split(/\s+/)
+    .map((word) => word.charAt(0).toUpperCase())
+    .join('');
+  return {
+    ...organisation,
+    organisationAbbreviation: organisation.organisationAbbreviation || initials,
+    organisationId: organisation.organisationId || context.newId(),
+    organisationName,
+  };
 }
 
 /**
@@ -401,13 +420,7 @@ function anonymizeIndividualPersons({
 
   const gendersCount = individualParticipants.reduce(
     (counts, participant) => {
-      const gender = participant.person?.sex;
-      const coerced = coercedGender(gender);
-      if (coerced && isGendered(gender)) {
-        counts[coerced] += 1;
-      } else {
-        counts[OTHER] += 1;
-      }
+      counts[personPoolOf(participant.person?.sex)] += 1;
       return counts;
     },
     { [MALE]: 0, [FEMALE]: 0, [OTHER]: 0 },
@@ -466,6 +479,15 @@ function buildAddressValues(individualParticipants: Participant[], random?: () =
   };
 }
 
+/**
+ * The pool a replacement person is drawn from. Pools are keyed by the long sex names, so the short codes F, M and O
+ * are read as FEMALE, MALE and OTHER; an absent or unrecognised sex draws from OTHER. Counting and drawing both use
+ * this, so every pool holds exactly the persons drawn from it.
+ */
+function personPoolOf(sex: unknown): string {
+  return coercedSex(sex) ?? OTHER;
+}
+
 function anonymizeIndividualPerson({
   anonymizeParticipantNames,
   individualParticipant,
@@ -477,11 +499,10 @@ function anonymizeIndividualPerson({
   context,
 }) {
   const person = individualParticipant?.person;
-  const gender = person?.sex || OTHER;
+  const gender = personPoolOf(person?.sex);
   const birthYear = extractDate(person?.birthDate)?.split('-')[0];
 
   const genderedIndex = genderedIndices[gender];
-  // TODO(B10): Short sex codes F, M and O index pools that were created under their long names.
   const generatedPerson = genderedPersons[gender][genderedIndex];
   genderedIndices[gender] += 1;
 

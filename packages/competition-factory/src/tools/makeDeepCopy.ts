@@ -70,8 +70,10 @@ function copyValue(sourceObject: unknown, iteration: number, settings: CopySetti
     return sourceObject;
   }
 
+  // a Date passed at the root becomes an ISO string, as a nested Date does
+  if (iteration === 0 && isDateObject(sourceObject)) return new Date(sourceObject as Date).toISOString();
+
   const { convertExtensions, removeExtensions, stringify, toJSON, modulate, keepKey } = settings;
-  // TODO(B10): A Date passed at the root becomes an empty object. A nested Date becomes an ISO string.
   const targetObject = (Array.isArray(sourceObject) ? [] : {}) as Record<string, unknown>;
 
   for (const key of Object.keys(sourceObject)) {
@@ -109,12 +111,10 @@ export function extensionsToAttributes(extensions: NamedValue[]): Record<string,
 // eslint-disable-next-line no-redeclare -- overload
 export function extensionsToAttributes(extensions?: NamedValue[] | null): Record<string, unknown>[] | undefined;
 // eslint-disable-next-line no-redeclare -- overload implementation
-export function extensionsToAttributes(extensions?: NamedValue[] | null) {
-  return extensions
-    ?.map((extension) => {
-      const { name, value } = extension;
-      // TODO(B10): False and zero extension values disappear when converted to attributes.
-      return name && value && { [`_${name}`]: value };
-    })
-    .filter(Boolean);
+export function extensionsToAttributes(extensions?: NamedValue[] | null): Record<string, unknown>[] | undefined {
+  // only an absent (undefined or null) value is skipped: false, 0 and '' are extension values
+  return extensions?.flatMap((extension) => {
+    const { name, value } = extension;
+    return name && value !== undefined && value !== null ? [{ [`_${name}`]: value }] : [];
+  });
 }

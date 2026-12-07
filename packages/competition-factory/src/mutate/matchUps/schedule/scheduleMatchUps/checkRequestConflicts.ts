@@ -44,7 +44,6 @@ export function checkRequestConflicts({
   );
   if (potentials) {
     // a DOUBLES potential is a pair: its people are its individual participants (R4)
-    // TODO(B10): A person present on a side and among the potentials is reported twice for one request.
     const potentialPersonIds = (matchUp?.potentialParticipants ?? [])
       .flat()
       .flatMap((participant: NonNullable<HydratedMatchUp['potentialParticipants']>[number][number]) =>
@@ -55,9 +54,10 @@ export function checkRequestConflicts({
     personIds.push(...potentialPersonIds);
   }
 
-  // TODO(B10): When a scheduled match has people, omitting the optional request map throws on lookup.
-  const relevantPersonRequests = personIds
-    .map((personId) => personRequests[personId]?.map((request: ClockRequest) => ({ ...request, personId })))
+  // each person once: someone both on a side and among the potentials holds one request, not two. Without a request
+  // map no person has requests, so there is nothing to conflict with
+  const relevantPersonRequests = [...new Set(personIds.filter((personId): personId is string => !!personId))]
+    .map((personId: string) => personRequests?.[personId]?.map((request: ClockRequest) => ({ ...request, personId })))
     .filter(Boolean)
     .flat()
     .filter((request: ClockRequest) => request.requestType === DO_NOT_SCHEDULE && sameDay(scheduleDate, request.date));
@@ -77,8 +77,16 @@ export function checkRequestConflicts({
       conflicts.push({ matchUpId, request, scheduleTime });
       requestConflicts[scheduleDate] ??= [];
       const dateConflicts: RequestConflict[] = requestConflicts[scheduleDate];
-      // TODO(B10): Two people with id-less legacy requests produce just one recorded conflict.
-      const recorded = dateConflicts.find((entry) => entry.request.requestId === requestId);
+      // a request is found by its id; a request stored before requests carried ids is found by its person and window,
+      // so two people's id-less requests are recorded apart
+      const recorded = dateConflicts.find((entry) =>
+        requestId === undefined
+          ? entry.request.requestId === undefined &&
+            entry.request.personId === request.personId &&
+            entry.request.startTime === startTime &&
+            entry.request.endTime === endTime
+          : entry.request.requestId === requestId,
+      );
       if (recorded) {
         if (!recorded.scheduleTimes.includes(scheduleTime)) recorded.scheduleTimes.push(scheduleTime);
         if (!recorded.matchUpIds.includes(matchUpId)) recorded.matchUpIds.push(matchUpId);

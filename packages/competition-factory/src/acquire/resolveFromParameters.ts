@@ -2,7 +2,7 @@ import { isObject, isString } from '@Tools/objects';
 import { findMatchUp } from '@Acquire/findMatchUp';
 
 // constants
-import { ErrorType, INVALID_VALUES, NOT_FOUND } from '@Constants/errorConditionConstants';
+import { ErrorType, INVALID_VALUES, NOT_FOUND, STRUCTURE_NOT_FOUND } from '@Constants/errorConditionConstants';
 import { MATCHUP, STRUCTURE } from '@Constants/attributeConstants';
 import type { Structure } from '@Types/tournamentTypes';
 
@@ -34,8 +34,8 @@ function findResolution({ params, param, attr, error }) {
     const result = (params.drawDefinition.structures ?? []).find(
       ({ structureId }: Pick<Structure, 'structureId'>) => structureId === params.structureId,
     );
-    // TODO(B10): A found structure has no length and triggers the supplied error; a missing structure throws.
-    return !result.length && error ? { error } : { structure: result };
+    // the structure when the draw holds it; otherwise the caller's error, or STRUCTURE_NOT_FOUND when none is supplied
+    return result ? { structure: result } : { error: error ?? STRUCTURE_NOT_FOUND };
   }
 
   if (param === MATCHUP) {

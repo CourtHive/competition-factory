@@ -6,6 +6,7 @@ import { getParticipantId } from '@Functions/global/extractors';
 import { addParticipants } from './addParticipants';
 import { isConvertableInteger } from '@Tools/math';
 import { generateRange } from '@Tools/arrays';
+import { isObject } from '@Tools/objects';
 
 // constants and types
 import { INDIVIDUAL, TEAM_PARTICIPANT } from '@Constants/participantConstants';
@@ -39,13 +40,15 @@ the parameter is generalized... as long as there is a `participantId` and a `sca
 scaleAttributes can include { accessor: 'attribute' } which will return scaleItem.scaleValue[accessor] for scaleValue
 */
 
+type ScaledParticipant = { participantId: string; scaleValue?: number };
+
 type ScaledTeamAssignmentArgs = {
   individualParticipantIds?: string[];
   clearExistingAssignments?: boolean;
   reverseAssignmentOrder?: boolean;
   teamParticipantIds?: string[];
   tournamentRecord: Tournament;
-  scaledParticipants?: { participantId: string; scaleValue?: number }[];
+  scaledParticipants?: ScaledParticipant[];
   initialTeamIndex?: number;
   /** `sortOrder` set: highest scale value first */
   scaleAttributes?: ScaleAttributes & { sortOrder?: string };
@@ -70,6 +73,8 @@ function validateScaledTeamArgs({
     (!Array.isArray(teamParticipantIds) && !isConvertableInteger(teamsCount) && !eventId) ||
     !isConvertableInteger(initialTeamIndex) ||
     (scaledParticipants && !Array.isArray(scaledParticipants)) ||
+    // each scaled participant is an object, checked before any is read
+    (Array.isArray(scaledParticipants) && scaledParticipants.some((element) => !isObject(element))) ||
     (scaleAttributes && (typeof scaleAttributes !== 'object' || !Object.keys(scaleAttributes).length))
   ) {
     return { error: INVALID_VALUES };
@@ -106,14 +111,19 @@ function collectRelevantTeams({
   tournamentRecord: Tournament;
   orderedTeamParticipantIds: string[];
 }) {
-  const relevantTeams: Participant[] = [];
-  // TODO(B10): Record order overrides the requested team order and the initial team index.
+  // teams are taken in the requested order (after initialTeamIndex), which decides who receives each entrant
+  const recordTeams = new Map<string, Participant>();
   for (const participant of tournamentRecord.participants ?? []) {
-    const { participantId, participantType } = participant;
-    if (!orderedTeamParticipantIds.includes(participantId)) continue;
-    if (participantType !== TEAM_PARTICIPANT) return { error: INVALID_PARTICIPANT_TYPE, participant };
-    relevantTeams.push(participant);
+    if (!orderedTeamParticipantIds.includes(participant.participantId)) continue;
+    if (participant.participantType !== TEAM_PARTICIPANT) return { error: INVALID_PARTICIPANT_TYPE, participant };
+    recordTeams.set(participant.participantId, participant);
   }
+  // a requested team that is not in the record is refused, not skipped
+  const missingTeamId = orderedTeamParticipantIds.find((teamParticipantId) => !recordTeams.has(teamParticipantId));
+  if (missingTeamId !== undefined) return { error: TEAM_NOT_FOUND, teamParticipantId: missingTeamId };
+  const relevantTeams = [...new Set(orderedTeamParticipantIds)].map(
+    (teamParticipantId) => recordTeams.get(teamParticipantId) as Participant,
+  );
   return { relevantTeams };
 }
 
@@ -126,7 +136,7 @@ function ensureTeamsCount({
   relevantTeams: Participant[];
 }) {
   if (teamsCount && relevantTeams.length < teamsCount) {
-    const addCount = teamsCount - (relevantTeams?.length || 0);
+    const addCount = teamsCount - relevantTeams.length;
     const nameBase = teamNameBase ?? 'Team';
     const teamParticipants = generateRange(0, addCount).map((i) => ({
       participantName: `${nameBase} ${i + 1}`,
@@ -150,40 +160,78 @@ function buildScaledParticipants({
   tournamentRecord,
   participantIdsToAssign,
   scaleAttributes,
-  scaledParticipants,
 }: {
   tournamentRecord: Tournament;
   participantIdsToAssign: string[];
   scaleAttributes?: ScaledTeamAssignmentArgs['scaleAttributes'];
-  scaledParticipants: NonNullable<ScaledTeamAssignmentArgs['scaledParticipants']>;
 }) {
+  const scaledParticipants: ScaledParticipant[] = [];
   for (const participant of tournamentRecord.participants ?? []) {
     const { participantId, participantType } = participant;
     if (!participantIdsToAssign.includes(participantId)) continue;
     if (participantType !== INDIVIDUAL) return { error: INVALID_PARTICIPANT_TYPE, participant };
 
-    const scaleItem = participantScaleItem({
+    // the scale item's value is already read through scaleAttributes.accessor
+    const scaleValue = participantScaleItem({
       scaleAttributes: scaleAttributes as ScaleAttributes, // required when no scaledParticipants are given
       participant,
-    })?.scaleItem;
+    })?.scaleItem?.scaleValue;
 
-    // TODO(B10): Reapplying the accessor to an already extracted rating drops its numeric value.
-    const scaleValue = scaleAttributes?.accessor
-      ? scaleItem?.scaleValue?.[scaleAttributes?.accessor]
-      : scaleItem?.scaleValue;
-
-    scaledParticipants.push({ participantId, scaleValue });
+    scaledParticipants.push({ participantId, scaleValue: numericScaleValue(scaleValue) });
   }
 
   if (!scaledParticipants.length) return { error: PARTICIPANT_NOT_FOUND };
+  // a requested participant who is not in the tournament is refused, not skipped
+  const found = new Set(scaledParticipants.map(getParticipantId));
+  const missing = participantIdsToAssign.find((participantId) => !found.has(participantId));
+  if (missing !== undefined) return { error: PARTICIPANT_NOT_FOUND, participantId: missing };
+  return { scaledParticipants };
+}
+
+/** every entrant must be an INDIVIDUAL participant of the tournament, named once */
+function validateScaledParticipants({
+  scaledParticipants,
+  tournamentRecord,
+}: {
+  scaledParticipants: ScaledParticipant[];
+  tournamentRecord: Tournament;
+}) {
+  const recordParticipants = new Map((tournamentRecord.participants ?? []).map((p) => [p.participantId, p]));
+  const seen = new Set<string>();
+  for (const scaledParticipant of scaledParticipants) {
+    const participantId = scaledParticipant?.participantId;
+    if (!participantId || typeof participantId !== 'string' || seen.has(participantId))
+      return { error: INVALID_VALUES, scaledParticipant };
+    seen.add(participantId);
+    const participant = recordParticipants.get(participantId);
+    if (!participant) return { error: PARTICIPANT_NOT_FOUND, scaledParticipant };
+    if (participant.participantType !== INDIVIDUAL) return { error: INVALID_PARTICIPANT_TYPE, participant };
+  }
   return undefined;
+}
+
+// a rating is any finite number, zero included; anything else is unrated and is placed last in either order
+function numericScaleValue(scaleValue: unknown): number | undefined {
+  if (scaleValue == null || scaleValue === '' || typeof scaleValue === 'boolean') return undefined;
+  const value = Number(scaleValue);
+  return Number.isFinite(value) ? value : undefined;
+}
+
+function sortScaledParticipants(scaledParticipants: ScaledParticipant[], descending: boolean) {
+  return [...scaledParticipants].sort((a, b) => {
+    const aValue = numericScaleValue(a.scaleValue);
+    const bValue = numericScaleValue(b.scaleValue);
+    if (aValue === undefined || bValue === undefined)
+      return (aValue === undefined ? 1 : 0) - (bValue === undefined ? 1 : 0);
+    return descending ? bValue - aValue : aValue - bValue;
+  });
 }
 
 function distributeParticipantsToTeams({
   scaledParticipants,
   relevantTeams,
 }: {
-  scaledParticipants: NonNullable<ScaledTeamAssignmentArgs['scaledParticipants']>;
+  scaledParticipants: ScaledParticipant[];
   relevantTeams: Participant[];
 }) {
   let index = 0;
@@ -191,8 +239,9 @@ function distributeParticipantsToTeams({
     for (const relevantTeam of relevantTeams) {
       if (index + 1 > scaledParticipants.length) break;
       const scaledParticipant = scaledParticipants[index];
-      // TODO(B10): Preserving memberships throws if an existing team has no individual ID list.
-      relevantTeam.individualParticipantIds!.push(scaledParticipant.participantId);
+      // a stored team may omit its list: it is a team with no members yet
+      relevantTeam.individualParticipantIds ??= [];
+      relevantTeam.individualParticipantIds.push(scaledParticipant.participantId);
       index++;
     }
     relevantTeams.reverse();
@@ -272,40 +321,37 @@ export function scaledTeamAssignment({
 
   const resolved = resolveTeamParticipantIds({ eventId, event, teamParticipantIds });
   if (resolved.error) return resolved;
-  teamParticipantIds = resolved.teamParticipantIds;
+  // a copy: the caller's list is not reordered
+  const requestedTeamIds = [...(resolved.teamParticipantIds ?? [])];
 
-  if (!teamParticipantIds?.length && !teamsCount) {
+  if (!requestedTeamIds.length && !teamsCount) {
     return {
       info: 'Missing teamParticipantIds or teamsCount',
       error: MISSING_VALUE,
     };
   }
 
-  let participantIdsToAssign = individualParticipantIds ?? scaledParticipants.map(({ participantId }) => participantId);
-
   if (reverseAssignmentOrder) {
-    teamParticipantIds?.reverse();
+    requestedTeamIds.reverse();
     initialTeamIndex += 1;
   }
-  if (initialTeamIndex > (teamParticipantIds?.length || 0) - 1) initialTeamIndex = 0;
+  if (initialTeamIndex > requestedTeamIds.length - 1) initialTeamIndex = 0;
 
-  const orderedTeamParticipantIds =
-    teamParticipantIds?.slice(initialTeamIndex).concat(...teamParticipantIds.slice(0, initialTeamIndex)) ?? [];
+  const orderedTeamParticipantIds = requestedTeamIds
+    .slice(initialTeamIndex)
+    .concat(...requestedTeamIds.slice(0, initialTeamIndex));
 
   const collected = collectRelevantTeams({ tournamentRecord, orderedTeamParticipantIds });
   if (collected.error) return collected;
   const { relevantTeams } = collected;
 
-  ensureTeamsCount({ teamsCount, relevantTeams, teamNameBase, tournamentRecord });
+  if (!relevantTeams.length && !teamsCount) return { error: TEAM_NOT_FOUND };
 
-  if (!relevantTeams.length) return { error: TEAM_NOT_FOUND };
-
-  // TODO(B10): An invalid blank entrant ID can leave all previous team assignments cleared.
-  if (clearExistingAssignments) {
-    for (const relevantTeam of relevantTeams) {
-      relevantTeam.individualParticipantIds = [];
-    }
-  } else {
+  // Everything is validated before the first write: teams are added, rosters cleared and entrants assigned only
+  // once the whole request is known to succeed.
+  let participantIdsToAssign = individualParticipantIds ?? scaledParticipants.map(({ participantId }) => participantId);
+  let candidates = [...scaledParticipants];
+  if (!clearExistingAssignments) {
     const preAssignedParticipantIds = new Set<string>(
       relevantTeams.flatMap((relevantTeam) => relevantTeam.individualParticipantIds ?? []),
     );
@@ -315,43 +361,40 @@ export function scaledTeamAssignment({
         (participantId) => !preAssignedParticipantIds.has(participantId),
       );
     } else {
-      scaledParticipants = scaledParticipants?.filter(
-        ({ participantId }) => !preAssignedParticipantIds.has(participantId),
-      );
+      candidates = candidates.filter(({ participantId }) => !preAssignedParticipantIds.has(participantId));
     }
   }
 
-  if (!individualParticipantIds?.length && !scaledParticipants?.length) {
+  if (!individualParticipantIds?.length && !candidates.length) {
     return { error: NO_CANDIDATES, info: 'Nothing to be done' };
   }
 
-  if (!scaledParticipants.length) {
-    const buildError = buildScaledParticipants({
-      tournamentRecord,
-      participantIdsToAssign,
-      scaleAttributes,
-      scaledParticipants,
-    });
-    if (buildError) return buildError;
+  if (!candidates.length) {
+    const built = buildScaledParticipants({ tournamentRecord, participantIdsToAssign, scaleAttributes });
+    if (built.error) return built;
+    candidates = built.scaledParticipants ?? [];
   }
 
-  // TODO(B10): In ascending order zero ranks after positive scale values.
-  scaledParticipants.sort((a, b) =>
-    scaleAttributes?.sortOrder
-      ? (b?.scaleValue || 0) - (a?.scaleValue || 0)
-      : (a?.scaleValue || Infinity) - (b?.scaleValue || Infinity),
-  );
+  const invalidEntrant = validateScaledParticipants({ scaledParticipants: candidates, tournamentRecord });
+  if (invalidEntrant) return invalidEntrant;
 
-  for (const scaledParticipant of scaledParticipants) {
-    // TODO(B10): An explicit nonempty ID outside the tournament can be stored on a team.
-    if (!scaledParticipant.participantId) return { error: INVALID_VALUES, scaledParticipant };
+  const sortedParticipants = sortScaledParticipants(candidates, !!scaleAttributes?.sortOrder);
+
+  ensureTeamsCount({ teamsCount, relevantTeams, teamNameBase, tournamentRecord });
+  // reached only when no team could be added, so nothing has been written
+  if (!relevantTeams.length) return { error: TEAM_NOT_FOUND };
+
+  if (clearExistingAssignments) {
+    for (const relevantTeam of relevantTeams) {
+      relevantTeam.individualParticipantIds = [];
+    }
   }
 
-  distributeParticipantsToTeams({ scaledParticipants, relevantTeams });
+  distributeParticipantsToTeams({ scaledParticipants: sortedParticipants, relevantTeams });
 
   removeAssignedFromEvents({ tournamentRecord, relevantTeams });
 
   modifyParticipantsNotice({ tournamentId: tournamentRecord.tournamentId, participants: relevantTeams });
 
-  return { ...SUCCESS, scaledParticipants };
+  return { ...SUCCESS, scaledParticipants: sortedParticipants };
 }

@@ -29,15 +29,15 @@ export function getAdHocStructureDetails(params: AdHocSelectionArgs) {
   const structure = drawDefinition.structures?.find((structure) => structure.structureId === structureId);
   if (!structure) return { error: STRUCTURE_NOT_FOUND };
 
-  const existingMatchUps = structure?.matchUps;
-  const structureHasRoundPositions = existingMatchUps?.find((matchUp) => !!matchUp.roundPosition);
+  // a stored structure may omit matchUps; it holds none
+  const existingMatchUps = structure.matchUps ?? [];
+  const structureHasRoundPositions = existingMatchUps.find((matchUp) => !!matchUp.roundPosition);
 
   if (structure.structures || structureHasRoundPositions || structure.finishingPosition === ROUND_OUTCOME) {
     return { error: INVALID_STRUCTURE };
   }
 
-  // TODO(B10): Deleting by round throws when matchUps is omitted, but succeeds with an empty list.
-  const existingRoundMatchUpIds = existingMatchUps!
+  const existingRoundMatchUpIds = existingMatchUps
     .filter(({ roundNumber }) => params.roundNumbers?.includes(roundNumber!))
     .map(getMatchUpId);
 
