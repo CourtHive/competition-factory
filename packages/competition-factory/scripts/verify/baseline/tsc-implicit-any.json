@@ -47,7 +47,7 @@
   "src/query/matchUp": 6,
   "src/query/matchUp/tieMatchUpScore": 1,
   "src/query/matchUps": 81,
-  "src/query/matchUps/roundRobinTally": 20,
+  "src/query/matchUps/roundRobinTally": 13,
   "src/query/participant": 3,
   "src/query/participants": 46,
   "src/query/scales": 26,
