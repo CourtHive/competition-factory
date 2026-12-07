@@ -21,7 +21,7 @@
   "src/helpers/scheduling": 5,
   "src/helpers/seeding": 1,
   "src/mutate/drawDefinitions": 23,
-  "src/mutate/drawDefinitions/matchUpGovernor": 25,
+  "src/mutate/drawDefinitions/matchUpGovernor": 18,
   "src/mutate/drawDefinitions/positionGovernor": 55,
   "src/mutate/drawDefinitions/positionGovernor/byePositioning": 29,
   "src/mutate/events": 2,
