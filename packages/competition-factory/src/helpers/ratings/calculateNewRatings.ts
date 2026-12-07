@@ -62,9 +62,9 @@ export function calculateNewRatings(params: CalculateNewRatings) {
   if (!ratingParameters) return { error: MISSING_VALUE };
 
   const ratingRange = ratingParameters.range || params.ratingRange;
-  // TODO(B10): A legitimate zero ELO is replaced by the default rating before the match is calculated.
-  winnerRating = winnerRating || ratingParameters.defaultInitialization;
-  loserRating = loserRating || ratingParameters.defaultInitialization;
+  // zero is a rating; only an absent rating starts from the scale's default
+  winnerRating = winnerRating ?? ratingParameters.defaultInitialization;
+  loserRating = loserRating ?? ratingParameters.defaultInitialization;
 
   const invertedScale = ratingRange[0] > ratingRange[1];
 
