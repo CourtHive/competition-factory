@@ -43,8 +43,8 @@ export function extractDate(dateString: unknown): string {
 }
 
 export function formatDate(date?: string | number | Date | null, separator = '-', format = 'YMD'): string {
-  // TODO(B10): Epoch milliseconds of zero format as an empty string while new Date(0) formats as a date.
-  if (!date) return '';
+  // only an absent value is empty: epoch 0 is an instant and formats like new Date(0)
+  if (date == null || date === '') return '';
   if (typeof date === 'string' && !date.includes('T')) date = date + 'T00:00';
 
   const d = new Date(date);
@@ -146,8 +146,10 @@ export function weekdays(date: Date | number, firstDayOfWeek = 0): string[] {
   function dayOfWeek(date: Date | number, index: number) {
     const d = new Date(date);
     const day = d.getDay();
-    // TODO(B10): For a Sunday in a Monday-first week, this selects the following week.
-    const diff = index - day;
+    // days since the week's first day, so a day before `firstDayOfWeek` in the Sunday-based numbering
+    // (a Sunday in a Monday-first week) stays in the week that contains it
+    const sinceWeekStart = (((day - firstDayOfWeek) % 7) + 7) % 7;
+    const diff = index - firstDayOfWeek - sinceWeekStart;
 
     const nextDate = new Date(d.setDate(d.getDate() + diff));
     return formatDate(nextDate);
@@ -167,7 +169,8 @@ export function sameDay(date1, date2) {
     const day = canonicalDate(date1);
     return day !== undefined && day === canonicalDate(date2);
   }
-  // TODO(B10): null and false are treated as calendar dates through epoch coercion.
+  // a value that is not a date (null, a boolean) is the same day as nothing, rather than epoch 0
+  if (!isDate(date1) || !isDate(date2)) return false;
   const d1 = new Date(date1);
   const d2 = new Date(date2);
   return d1.getFullYear() === d2.getFullYear() && d1.getMonth() === d2.getMonth() && d1.getDate() === d2.getDate();
