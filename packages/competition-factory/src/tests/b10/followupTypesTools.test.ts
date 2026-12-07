@@ -1,6 +1,7 @@
 import { getRoundRobinGroupMatchUps } from '@Helpers/drawTopology/roundRobin/roundRobinGroups';
 import { getDrawTypeCoercion } from '@Generators/drawDefinitions/getDrawTypeCoercion';
 import { getTournamentRecord, setTournamentRecord } from '@Global/state/syncGlobalState';
+import { buildCounters, filterCountersBySet } from '@Scoring/statistics/counters';
 import { findDrawMatchUp } from '@Acquire/findDrawMatchUp';
 import mocksEngine from '@Assemblies/engines/mock';
 import tournamentEngine from '@Engines/syncEngine';
@@ -107,5 +108,32 @@ describe('JSON2CSV without a delimiter', () => {
   it('quotes a value holding a custom column joiner', () => {
     const csv = JSON2CSV([{ a: 'x;y', b: 'x,y' }], { delimiter: '', columnJoiner: ';' });
     expect(csv).toEqual('a;b\r\n"x;y";x,y');
+  });
+});
+
+describe('statistics hand categories', () => {
+  const point = (attributes: any) => ({ server: 0, serve: 1, set: 0, game: 0, ...attributes });
+
+  it('store raw points, attributed to the player who hit the shot', () => {
+    const errorPoint = point({ winner: 0, result: 'Unforced Error', hand: 'Backhand' });
+    const winnerPoint = point({ winner: 1, result: 'Winner', hand: 'Forehand' });
+    const counters = buildCounters([errorPoint, winnerPoint] as any);
+    // side 1 hit the unforced error and the winner
+    expect(counters.teams[1].Backhand).toEqual([errorPoint]);
+    expect(counters.teams[1].Forehand).toEqual([winnerPoint]);
+    expect(counters.teams[0].Backhand).toBeUndefined();
+  });
+
+  it('an explicit shotBy names the hitter', () => {
+    const shot = point({ winner: 0, result: 'Forced Error', hand: 'Forehand', shotBy: 0 });
+    const counters = buildCounters([shot] as any);
+    expect(counters.teams[0].Forehand).toEqual([shot]);
+  });
+
+  it('are kept by the per-set filter', () => {
+    const first = point({ winner: 1, result: 'Winner', hand: 'Forehand', set: 0 });
+    const second = point({ winner: 1, result: 'Winner', hand: 'Forehand', set: 1 });
+    const filtered = filterCountersBySet(buildCounters([first, second] as any), 1);
+    expect(filtered.teams[1].Forehand).toEqual([second]);
   });
 });
