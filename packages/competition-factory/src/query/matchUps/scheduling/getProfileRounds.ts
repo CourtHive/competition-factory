@@ -22,14 +22,8 @@ type GetProfileRoundsArgs = {
   tournamentRecord?: Tournament;
   /** validated when given; otherwise the stored profile */
   schedulingProfile?: ScheduleProfileDate[];
-  withRoundId?: boolean;
 };
-export function getProfileRounds({
-  tournamentRecords,
-  schedulingProfile,
-  tournamentRecord,
-  withRoundId,
-}: GetProfileRoundsArgs): {
+export function getProfileRounds({ tournamentRecords, schedulingProfile, tournamentRecord }: GetProfileRoundsArgs): {
   /** by round id, the segment count of a segmented round */
   segmentedRounds?: { [roundId: string]: number };
   profileRounds?: ProfileRoundReference[];
@@ -72,12 +66,8 @@ export function getProfileRounds({
           if (roundRef.roundSegment?.segmentsCount) {
             segmentedRounds[roundRef.id] = roundRef.roundSegment.segmentsCount;
           }
-          return definedAttributes({
-            // TODO(B10): roundRef overwrites this choice, so withRoundId false still returns the ID.
-            id: withRoundId ? roundRef.id : undefined,
-            scheduleDate,
-            ...roundRef,
-          });
+          // every profile round carries its round id: segment counts and date exclusion are keyed by it
+          return definedAttributes({ scheduleDate, ...roundRef });
         }),
       ),
     )

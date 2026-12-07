@@ -252,7 +252,7 @@ describe('getProfileRounds branch coverage', () => {
     expect(result.profileRounds).toEqual([]);
   });
 
-  it('passes withRoundId through to round mapping', () => {
+  it('gives every profile round its round id', () => {
     const { tournamentRecord, drawIds } = mocksEngine.generateTournamentRecord({
       drawProfiles: [{ drawSize: 4 }],
       venueProfiles: [{ courtsCount: 2 }],
@@ -275,7 +275,7 @@ describe('getProfileRounds branch coverage', () => {
         ],
       },
     ];
-    const result = getProfileRounds({ tournamentRecord, schedulingProfile, withRoundId: true });
+    const result = getProfileRounds({ tournamentRecord, schedulingProfile });
     expect(result.profileRounds?.length).toBe(1);
     expect(result.profileRounds?.[0].id).toBeDefined();
   });
