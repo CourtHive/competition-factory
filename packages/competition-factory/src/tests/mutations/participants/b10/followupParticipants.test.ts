@@ -1,0 +1,145 @@
+import { planPairParticipant } from '@Mutate/participants/planPairParticipant';
+import { indexParticipants } from '@Mutate/participants/participantsIndex';
+import mocksEngine from '@Assemblies/engines/mock';
+import tournamentEngine from '@Engines/syncEngine';
+import { describe, expect, it } from 'vitest';
+
+// constants
+import { INDIVIDUAL, PAIR } from '@Constants/participantConstants';
+import { DOUBLES_EVENT } from '@Constants/eventConstants';
+import { COMPETITOR } from '@Constants/participantRoles';
+import {} from '@Constants/errorConditionConstants';
+
+function individualsTournament(participantsCount = 6) {
+  const result: any = mocksEngine.generateTournamentRecord({
+    participantsProfile: { participantsCount },
+    setState: true,
+  });
+  expect(result.success).toEqual(true);
+  return tournamentEngine
+    .getParticipants({ participantFilters: { participantTypes: [INDIVIDUAL] } })
+    .participants.map((participant: any) => participant.participantId);
+}
+
+const allParticipants = () => tournamentEngine.getTournament().tournamentRecord.participants ?? [];
+const pairsOf = (a: string, b: string) =>
+  allParticipants().filter(
+    (participant: any) =>
+      participant.participantType === PAIR &&
+      participant.individualParticipantIds.length === 2 &&
+      participant.individualParticipantIds.includes(a) &&
+      participant.individualParticipantIds.includes(b),
+  );
+const pairParticipant = (individualParticipantIds: string[]) => ({
+  participantRole: COMPETITOR,
+  individualParticipantIds,
+  participantType: PAIR,
+});
+
+describe('a pair is the same pair whichever order its individuals are given in', () => {
+  it('addParticipant returns the existing pair for the reversed order', () => {
+    const [a, b] = individualsTournament(4);
+    let result: any = tournamentEngine.addParticipant({
+      participant: pairParticipant([a, b]),
+      returnParticipant: true,
+    });
+    expect(result.success).toEqual(true);
+    const pairId = result.participant.participantId;
+
+    result = tournamentEngine.addParticipant({ participant: pairParticipant([b, a]), returnParticipant: true });
+    expect(result.success).toEqual(true);
+    expect(result.existingParticipant).toEqual(true);
+    expect(result.participant.participantId).toEqual(pairId);
+    expect(pairsOf(a, b).length).toEqual(1);
+
+    result = tournamentEngine.addParticipant({ participant: pairParticipant([a, b]) });
+    expect(result.existingParticipant).toEqual(true);
+    expect(pairsOf(a, b).length).toEqual(1);
+  });
+
+  it('addParticipants adds one pair for both orders, within a call and across calls', () => {
+    const [a, b, c, d] = individualsTournament(4);
+    let result: any = tournamentEngine.addParticipants({
+      participants: [pairParticipant([a, b]), pairParticipant([b, a])],
+    });
+    expect(result.success).toEqual(true);
+    expect(result.addedCount).toEqual(1);
+    expect(pairsOf(a, b).length).toEqual(1);
+
+    result = tournamentEngine.addParticipants({ participants: [pairParticipant([d, c])] });
+    expect(result.addedCount).toEqual(1);
+    result = tournamentEngine.addParticipants({ participants: [pairParticipant([c, d])] });
+    expect(result.success).toEqual(true);
+    expect(result.addedCount).toEqual(0);
+    expect(pairsOf(c, d).length).toEqual(1);
+  });
+
+  it('addPersons pairs two persons once, whichever side names the pairing and in either order', () => {
+    individualsTournament(0);
+    let result: any = tournamentEngine.addPersons({
+      persons: [
+        { personId: 'p1', standardGivenName: 'One', standardFamilyName: 'Person', pairedPersons: [{ personId: 'p2' }] },
+        { personId: 'p2', standardGivenName: 'Two', standardFamilyName: 'Person', pairedPersons: [{ personId: 'p1' }] },
+      ],
+    });
+    expect(result.success).toEqual(true);
+    const idOf = (personId: string) =>
+      allParticipants().find((participant: any) => participant.person?.personId === personId).participantId;
+    const [a, b] = [idOf('p1'), idOf('p2')];
+    expect(pairsOf(a, b).length).toEqual(1);
+
+    result = tournamentEngine.addPersons({ persons: [{ personId: 'p2', pairedPersons: [{ personId: 'p1' }] }] });
+    expect(result.success).toEqual(true);
+    expect(pairsOf(a, b).length).toEqual(1);
+  });
+
+  it('planPairParticipant finds the existing pair in either order, with and without an index', () => {
+    const [a, b] = individualsTournament(4);
+    tournamentEngine.addParticipant({ participant: pairParticipant([a, b]) });
+    const tournamentParticipants = allParticipants();
+    const existing = pairsOf(a, b)[0];
+    for (const individualParticipantIds of [
+      [a, b],
+      [b, a],
+    ]) {
+      for (const participantsIndex of [undefined, indexParticipants(tournamentParticipants)]) {
+        const plan: any = planPairParticipant({
+          participant: { individualParticipantIds },
+          tournamentParticipants,
+          participantsIndex,
+        });
+        expect(plan.existing.participantId).toEqual(existing.participantId);
+      }
+    }
+  });
+
+  it('addEventEntryPairs reuses an existing pair given in reverse order and adds one pair for both orders', () => {
+    const result: any = mocksEngine.generateTournamentRecord({
+      eventProfiles: [{ eventType: DOUBLES_EVENT }],
+      participantsProfile: { participantsCount: 8 },
+      setState: true,
+    });
+    const eventId = result.eventIds[0];
+    const [a, b, c, d] = tournamentEngine
+      .getParticipants({ participantFilters: { participantTypes: [INDIVIDUAL] } })
+      .participants.map((participant: any) => participant.participantId);
+    tournamentEngine.addParticipant({ participant: pairParticipant([a, b]) });
+    const existingId = pairsOf(a, b)[0].participantId;
+
+    let entryResult: any = tournamentEngine.addEventEntryPairs({ eventId, participantIdPairs: [[b, a]] });
+    expect(entryResult.success).toEqual(true);
+    expect(entryResult.newParticipantIds).toEqual([]);
+    expect(pairsOf(a, b).map((pair: any) => pair.participantId)).toEqual([existingId]);
+
+    entryResult = tournamentEngine.addEventEntryPairs({
+      participantIdPairs: [
+        [c, d],
+        [d, c],
+      ],
+      eventId,
+    });
+    expect(entryResult.success).toEqual(true);
+    expect(pairsOf(c, d).length).toEqual(1);
+    expect(entryResult.newParticipantIds).toEqual([pairsOf(c, d)[0].participantId]);
+  });
+});
