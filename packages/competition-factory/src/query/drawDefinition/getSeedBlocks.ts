@@ -175,7 +175,7 @@ export function getSeedGroups({
     });
 
     let seedNumber = 0;
-    const seedGroups = (seedBlocks ?? []).map((seedBlock) =>
+    const seedGroups = (seedBlocks ?? []).map((seedBlock: number[]) =>
       (seedBlock ?? []).map(() => {
         seedNumber += 1;
         return seedNumber;
@@ -217,7 +217,7 @@ export function getSeedingThresholds({
     roundRobinGroupsCount,
   });
 
-  const seedingThresholds = seedGroups?.map((seedNumberBlock) => Math.min(...seedNumberBlock)) ?? [];
+  const seedingThresholds = seedGroups?.map((seedNumberBlock: number[]) => Math.min(...seedNumberBlock)) ?? [];
 
   return { ...SUCCESS, seedingThresholds };
 }

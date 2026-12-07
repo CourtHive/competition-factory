@@ -16,7 +16,7 @@ type TreeMatchUpsArgs = {
   idPrefix?: string;
   drawSize: number;
   isMock?: boolean;
-  uuids?: string[];
+  uuids?: (string | undefined)[];
 };
 
 type TreeMatchUpsReturn = {

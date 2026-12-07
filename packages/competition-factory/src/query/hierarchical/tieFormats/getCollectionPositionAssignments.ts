@@ -9,7 +9,8 @@ export function getCollectionPositionAssignments({ collectionPosition, collectio
   const substitutions: Substitution[] = [];
 
   if (lineUp) {
-    const getOrderValue = (order) => (order === undefined ? -1 : order);
+    // eslint-disable-next-line @typescript-eslint/prefer-nullish-coalescing -- only an absent order sorts as -1
+    const getOrderValue = (order?: number) => (order === undefined ? -1 : order);
     const competitorAssignments = lineUp
       .map((teamCompetitor: TeamCompetitor) => {
         const { collectionAssignments, participantId } = teamCompetitor;
@@ -28,6 +29,7 @@ export function getCollectionPositionAssignments({ collectionPosition, collectio
     for (const competitorAssignment of competitorAssignments) {
       const { participantId, previousParticipantId, substitutionOrder } = competitorAssignment;
       if (assignedParticipantIds.includes(participantId)) continue;
+      // TODO(B10): A stored substitution can omit its order, although Substitution declares it as a number.
       if (previousParticipantId)
         substitutions.push({
           previousParticipantId,

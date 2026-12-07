@@ -49,7 +49,7 @@ export function generateCollectionMatchUps({
 
   const numberToGenerate = matchUpsLimit ?? matchUpCount ?? 0;
 
-  const getMatchUpId = (index) => {
+  const getMatchUpId = (index: number) => {
     if (!isMock && !matchUp?.isMock) return uuids?.pop() ?? UUID();
     const collectionId = collectionDefinition?.collectionId;
     // numbered by collection position, so lines added to a collection do not reuse the ids of those already there
@@ -64,6 +64,7 @@ export function generateCollectionMatchUps({
       matchUpStatus: TO_BE_PLAYED,
       collectionPosition,
       collectionId,
+      // TODO(B10): Changing one line’s process codes also changes the collection and sibling lines.
       processCodes,
       matchUpType,
       isMock,

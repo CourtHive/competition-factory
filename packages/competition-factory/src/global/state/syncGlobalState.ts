@@ -107,6 +107,7 @@ export function getTournamentId(): string | undefined {
   return syncGlobalState.tournamentId;
 }
 
+// TODO(B10): Looking up a missing tournament returns undefined despite the declared Tournament result.
 export function getTournamentRecord(tournamentId): Tournament {
   return syncGlobalState.tournamentRecords[tournamentId];
 }
@@ -115,17 +116,17 @@ export function getTournamentRecords() {
   return syncGlobalState.tournamentRecords;
 }
 
-export function setTournamentRecord(tournamentRecord) {
+export function setTournamentRecord(tournamentRecord?: Partial<Tournament> | null) {
   const tournamentId = tournamentRecord?.tournamentId;
   if (tournamentId) {
-    syncGlobalState.tournamentRecords[tournamentId] = tournamentRecord;
+    syncGlobalState.tournamentRecords[tournamentId] = tournamentRecord as Tournament;
     return { success: true };
   } else {
     return { error: INVALID_TOURNAMENT_RECORD };
   }
 }
 
-export function setTournamentId(tournamentId) {
+export function setTournamentId(tournamentId?: string) {
   if (!tournamentId) {
     syncGlobalState.tournamentId = undefined;
     return { success: true };
@@ -143,7 +144,7 @@ export function setTournamentRecords(tournamentRecords: { [key: string]: Tournam
   syncGlobalState.tournamentId = activeTournamentId(syncGlobalState.tournamentId, tournamentRecords);
 }
 
-export function removeTournamentRecord(tournamentId) {
+export function removeTournamentRecord(tournamentId: unknown) {
   if (typeof tournamentId !== 'string') return { error: INVALID_VALUES };
   if (!syncGlobalState.tournamentRecords[tournamentId]) return { error: NOT_FOUND };
 

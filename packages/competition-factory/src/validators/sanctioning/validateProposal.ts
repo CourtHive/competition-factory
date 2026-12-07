@@ -10,6 +10,7 @@ import { DIRECTOR } from '@Constants/participantRoles';
 import { SUCCESS } from '@Constants/resultConstants';
 
 // types
+import type { EventProposal } from '@Types/sanctioningTypes';
 import { TierClassification } from '@Types/tournamentTypes';
 import {
   TournamentProposal,
@@ -168,7 +169,12 @@ function validateCourts(proposal: TournamentProposal, tier: SanctioningTier, iss
   }
 }
 
-function validateEventConstraints(event, index: number, tier: SanctioningTier, issues: ValidationIssue[]) {
+function validateEventConstraints(
+  event: EventProposal & Pick<TournamentProposal, 'discipline'>,
+  index: number,
+  tier: SanctioningTier,
+  issues: ValidationIssue[],
+) {
   const prefix = `events[${index}]`;
   const tierName = tier.tierName;
 
@@ -186,6 +192,7 @@ function validateEventConstraints(event, index: number, tier: SanctioningTier, i
       severity: 'error',
     });
   }
+  // TODO(B10): A zero draw size passes a tier with an explicit list of positive draw sizes.
   if (tier.allowedDrawSizes?.length && event.drawSize && !tier.allowedDrawSizes.includes(event.drawSize)) {
     issues.push({
       field: `${prefix}.drawSize`,
@@ -215,6 +222,7 @@ function validateEventConstraints(event, index: number, tier: SanctioningTier, i
       severity: 'error',
     });
   }
+  // TODO(B10): The proposal declares discipline at tournament level, but this rule checks only each event.
   if (
     tier.allowedDisciplines?.length &&
     event.discipline &&
@@ -230,7 +238,13 @@ function validateEventConstraints(event, index: number, tier: SanctioningTier, i
   validateQualifyingConstraints(event, prefix, tier, issues);
 }
 
-function validateQualifyingConstraints(event, prefix: string, tier: SanctioningTier, issues: ValidationIssue[]) {
+function validateQualifyingConstraints(
+  event: EventProposal,
+  prefix: string,
+  tier: SanctioningTier,
+  issues: ValidationIssue[],
+) {
+  // TODO(B10): A maximum qualifying draw size of zero permits a positive qualifying draw size.
   if (!event.qualifyingDrawSize) return;
   if (tier.qualifyingAllowed === false) {
     issues.push({

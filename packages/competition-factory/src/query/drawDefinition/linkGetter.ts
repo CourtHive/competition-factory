@@ -26,12 +26,16 @@ export function getRoundLinks({
   const paramsCheck = requireParams({ drawDefinition, structureId }, [DRAW_DEFINITION, STRUCTURE_ID]);
   if (paramsCheck.error) return paramsCheck;
 
-  const { links } = getStructureLinks({ drawDefinition, structureId });
+  const { links }: { links: { source: DrawLink[]; target: DrawLink[] } } = getStructureLinks({
+    drawDefinition,
+    structureId,
+  });
 
-  const source = links.source.reduce((source, link) => {
+  // TODO(B10): Omitting the optional round number drops numbered links from both lists.
+  const source = links.source.reduce<DrawLink[]>((source, link) => {
     return !link.source.roundNumber || link.source.roundNumber === roundNumber ? source.concat(link) : source;
   }, []);
-  const target = links.target.reduce((target, link) => {
+  const target = links.target.reduce<DrawLink[]>((target, link) => {
     return !link.target.roundNumber || link.target.roundNumber === roundNumber ? target.concat(link) : target;
   }, []);
   return { links: { source, target } };

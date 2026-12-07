@@ -6,13 +6,13 @@ type ProcessKeysArgs = {
   targetElement: any;
 };
 
-export function getAccessorValue({ element, accessor }) {
+export function getAccessorValue({ element, accessor }: { element?: unknown; accessor?: unknown }) {
   if (typeof accessor !== 'string') return { values: [] };
   const targetElement = makeDeepCopy(element);
   const attributes = accessor.split('.');
 
-  const values: any[] = [];
-  let value;
+  const values: unknown[] = [];
+  let value: unknown;
   processKeys({ targetElement, attributes });
 
   const result: any = { value };
@@ -21,6 +21,8 @@ export function getAccessorValue({ element, accessor }) {
 
   function processKeys({ targetElement, attributes = [], significantCharacters }: ProcessKeysArgs) {
     for (const [index, attribute] of attributes.entries()) {
+      // TODO(B10): A missing intermediate key can match a later key on the wrong object.
+      // A present zero or false is also skipped by this truthiness check.
       if (targetElement?.[attribute]) {
         const remainingKeys = attributes.slice(index + 1);
         if (!remainingKeys.length) {

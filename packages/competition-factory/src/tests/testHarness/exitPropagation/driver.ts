@@ -1,4 +1,5 @@
 import { checkErrorAtomicity, checkInvariants, getDrawMatchUps, observeMutation } from './transitions';
+import type { MatchUpOutcome } from '@Types/factoryTypes';
 import type { PropertyFailure } from './transitions';
 
 // constants
@@ -94,7 +95,17 @@ export function nextPlayable(drawId: string, skip: Set<string> = new Set()): any
 /**
  * Apply one outcome and collect every property failure it produced.
  */
-export function step({ propagateExitStatus, matchUpId, drawId, outcome }): PropertyFailure[] {
+export function step({
+  propagateExitStatus,
+  matchUpId,
+  drawId,
+  outcome,
+}: {
+  propagateExitStatus: boolean;
+  matchUpId: string;
+  drawId: string;
+  outcome: Omit<MatchUpOutcome, 'matchUpStatus'> & { matchUpStatus?: string };
+}): PropertyFailure[] {
   const observation = observeMutation({ propagateExitStatus, matchUpId, drawId, outcome });
   return [...checkErrorAtomicity(observation, matchUpId), ...checkInvariants(observation, matchUpId)];
 }

@@ -7,7 +7,7 @@ import { nowIso } from '@Tools/clock';
 import { MutationLock, MutationLocksValue } from '@Types/mutationLockTypes';
 import { MUTATION_LOCKED } from '@Constants/errorConditionConstants';
 import { MUTATION_LOCKS } from '@Constants/extensionConstants';
-import type { Venue } from '@Types/tournamentTypes';
+import type { Extension, Venue } from '@Types/tournamentTypes';
 
 // Returns an error result if the method is blocked by a mutation lock, or undefined if allowed.
 export function checkMutationLock(
@@ -19,7 +19,7 @@ export function checkMutationLock(
 
   // Fast gate: check if mutation locks are enabled on this tournament.
   // This is a direct in-memory array scan — no function call overhead.
-  const gateLock = tournamentRecord.extensions?.find((ext) => ext?.name === MUTATION_LOCKS);
+  const gateLock = tournamentRecord.extensions?.find((ext: Extension | undefined) => ext?.name === MUTATION_LOCKS);
   if (!gateLock?.value?.enabled) return undefined;
 
   const scope = methodScopeMap[methodName];

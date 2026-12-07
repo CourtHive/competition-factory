@@ -1,4 +1,4 @@
-import type { PositionAssignment } from '@Types/tournamentTypes';
+import type { DrawDefinition, PositionAssignment } from '@Types/tournamentTypes';
 import type { HydratedMatchUp } from '@Types/hydrated';
 import {
   DOUBLE_WALKOVER,
@@ -146,6 +146,7 @@ function matchUpInvariants(matchUp: any): InvariantViolation[] {
    * Scoped to sides that carry a real drawPosition. An empty feed slot awaiting an arrival is not a
    * BYE, and a `sides` entry with neither is not evidence of one.
    */
+  // TODO(B10): When both sides are BYEs, awarding the second side escapes the BYE_WON check.
   const byeSide = (matchUp.sides ?? []).find((side: any) => side?.bye && typeof side?.drawPosition === 'number');
   if (byeSide && winningSide === byeSide.sideNumber) {
     record(
@@ -225,7 +226,7 @@ function matchUpInvariants(matchUp: any): InvariantViolation[] {
 }
 
 /** LUCKY_DRAW and ADAPTIVE, stated over the drawType strings so the harness stays version-independent */
-const LUCKY_BASED_DRAW_TYPES = ['LUCKY_DRAW', 'ADAPTIVE'];
+const LUCKY_BASED_DRAW_TYPES: DrawDefinition['drawType'][] = ['LUCKY_DRAW', 'ADAPTIVE'];
 
 /**
  * A SEAT `luckyDrawAdvancement` CREATED. Advancing a lucky-based round gives each advancing participant a fresh
@@ -327,7 +328,13 @@ function collectStructures(structures: any[], collected: any[]): void {
  * @param matchUps - inContext matchUps for the draw
  * @param drawDefinition - the draw whose structures supply positionAssignments
  */
-export function getInvariantViolations({ matchUps, drawDefinition }): InvariantViolation[] {
+export function getInvariantViolations({
+  matchUps,
+  drawDefinition,
+}: {
+  matchUps?: HydratedMatchUp[];
+  drawDefinition?: Partial<Pick<DrawDefinition, 'structures' | 'drawType'>>;
+}): InvariantViolation[] {
   const violations: InvariantViolation[] = [];
 
   for (const matchUp of matchUps ?? []) violations.push(...matchUpInvariants(matchUp));

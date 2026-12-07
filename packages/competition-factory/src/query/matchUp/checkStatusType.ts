@@ -6,17 +6,17 @@ import {
   activeMatchUpStatuses,
 } from '@Constants/matchUpStatusConstants';
 
-export function isDirectingMatchUpStatus({ matchUpStatus }) {
-  return directingMatchUpStatuses.includes(matchUpStatus);
+type StatusArgs = { matchUpStatus?: MatchUpStatusUnion };
+
+export function isDirectingMatchUpStatus({ matchUpStatus }: StatusArgs) {
+  return (directingMatchUpStatuses as readonly StatusArgs['matchUpStatus'][]).includes(matchUpStatus);
 }
 
-export function isActiveMatchUpStatus({ matchUpStatus }) {
-  return activeMatchUpStatuses.includes(matchUpStatus);
+export function isActiveMatchUpStatus({ matchUpStatus }: StatusArgs) {
+  return (activeMatchUpStatuses as readonly StatusArgs['matchUpStatus'][]).includes(matchUpStatus);
 }
 
-type IsNonDirectingArgs = {
-  matchUpStatus: MatchUpStatusUnion;
-};
+type IsNonDirectingArgs = { matchUpStatus: MatchUpStatusUnion };
 export function isNonDirectingMatchUpStatus({ matchUpStatus }: IsNonDirectingArgs) {
   return nonDirectingMatchUpStatuses.includes(matchUpStatus);
 }

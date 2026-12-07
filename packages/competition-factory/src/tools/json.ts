@@ -64,7 +64,7 @@ export function JSON2CSV(arrayOfJSON?: unknown, config?: JSON2CSVConfig & CSVTex
 // eslint-disable-next-line no-redeclare -- TypeScript overload, not a second implementation
 export function JSON2CSV(arrayOfJSON?: unknown, config?: unknown): string | string[][] | CSVRow[] | CSVError;
 // eslint-disable-next-line no-redeclare -- overload implementation
-export function JSON2CSV(arrayOfJSON?, config?): any {
+export function JSON2CSV(arrayOfJSON?: unknown, config?): string | string[][] | CSVRow[] | CSVError {
   if (config && typeof config !== 'object') return { error: INVALID_VALUES };
 
   let { columnTransform = {} } = config ?? {};
@@ -121,6 +121,7 @@ export function JSON2CSV(arrayOfJSON?, config?): any {
   const flattened = arrayOfJSON.filter(Boolean).map((obj) => flattenJSON(obj, keyJoiner));
 
   const transformColumns = Object.values(columnTransform).flat();
+  // TODO(B10): Reusing this export configuration appends the same transform fields again.
   if (includeTransformAccessors) columnAccessors.push(...transformColumns);
 
   const headerRow = flattened
@@ -137,11 +138,11 @@ export function JSON2CSV(arrayOfJSON?, config?): any {
     {},
     ...Object.keys(columnTransform)
       .reverse() // so that original order is preserved when later pushed
-      .map((transform) => columnTransform[transform].map((value) => ({ [value]: transform })).flat())
+      .map((transform) => (columnTransform[transform] as string[]).map((value) => ({ [value]: transform })).flat())
       .flat(),
   );
 
-  const sortColumns = (a, b) =>
+  const sortColumns = (a: string, b: string) =>
     !config?.sortOrder
       ? 0
       : (config.sortOrder.includes(a) &&
@@ -178,15 +179,17 @@ export function JSON2CSV(arrayOfJSON?, config?): any {
 
   if (onlyHeaderRow) return [mappedHeaderRow];
 
-  const withDelimiter = (value) => `${delimiter}${value}${delimiter}`;
+  // TODO(B10): A quote in a player name is emitted as a bare quote inside the quoted CSV field.
+  const withDelimiter = (value: unknown) => `${delimiter}${value}${delimiter}`;
 
   const columnValueCounts: number[] = [];
   const processRow = (row) => {
     return Object.values(
-      tranformedHeaderRow.reduce((columnsMap, columnName, columnIndex) => {
+      tranformedHeaderRow.reduce<Record<string, string>>((columnsMap, columnName, columnIndex) => {
         const accessors = columnTransform[columnName];
+        // TODO(B10): A score of zero is exported as an empty cell.
         const value =
-          (accessors?.length ? row[accessors.find((accessor) => row[accessor])] : row[columnName]) ||
+          (accessors?.length ? row[accessors.find((accessor: string) => row[accessor])] : row[columnName]) ||
           context?.[columnName] ||
           '';
 
@@ -203,6 +206,7 @@ export function JSON2CSV(arrayOfJSON?, config?): any {
 
   let flattenedRows = flattened.map(processRow);
 
+  // TODO(B10): A final empty column survives removeEmptyColumns.
   const indicesToRemove =
     removeEmptyColumns &&
     [...columnValueCounts]
@@ -211,7 +215,7 @@ export function JSON2CSV(arrayOfJSON?, config?): any {
       .reverse();
 
   if (indicesToRemove) {
-    const purge = (row) => row.filter((_, index) => !indicesToRemove.includes(index));
+    const purge = (row: string[]) => row.filter((_, index) => !indicesToRemove.includes(index));
     flattenedRows = flattenedRows.map(purge);
     mappedHeaderRow = purge(mappedHeaderRow);
   }
@@ -220,6 +224,7 @@ export function JSON2CSV(arrayOfJSON?, config?): any {
 
   if (returnTransformedJSON) {
     return rows.map((row) => {
+      // TODO(B10): A comma in a venue name shifts the following values into the wrong fields.
       const columnValues = row.split(columnJoiner);
       return Object.assign({}, ...columnValues.map((v, i) => ({ [mappedHeaderRow[i]]: v })));
     });
@@ -237,6 +242,7 @@ export function flattenJSON(
   path: string[] = [],
 ): Record<string, unknown> | false {
   return (
+    // TODO(B10): A nested null such as a missing venue reaches Object.keys and throws.
     typeof obj === 'object' &&
     Object.keys(obj as object).reduce((result: Record<string, unknown>, key: string) => {
       if (typeof (obj as Record<string, unknown>)[key] !== 'object') {

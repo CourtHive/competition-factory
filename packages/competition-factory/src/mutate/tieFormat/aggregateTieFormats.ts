@@ -8,6 +8,7 @@ import { UUID } from '@Tools/UUID';
 // constants and types
 import { MISSING_TOURNAMENT_RECORD } from '@Constants/errorConditionConstants';
 import { DrawDefinition, Structure, Tournament } from '@Types/tournamentTypes';
+import type { HydratedMatchUp } from '@Types/hydrated';
 import { TEAM_MATCHUP } from '@Constants/matchUpTypes';
 import { SUCCESS } from '@Constants/resultConstants';
 import { ResultType } from '@Types/factoryTypes';
@@ -85,7 +86,7 @@ export function aggregateTieFormats({
         });
       }
     };
-    const addNewTieFormat = (inContextMatchUp) => {
+    const addNewTieFormat = (inContextMatchUp: HydratedMatchUp) => {
       // a TEAM matchUp in a record with no tieFormat anywhere (an import) has no format to register
       if (!inContextMatchUp.tieFormat) return;
       const newTieFormat = makeDeepCopy(inContextMatchUp.tieFormat, undefined, true);
