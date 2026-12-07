@@ -6,7 +6,7 @@ import { checkQualifyingEntriesFit } from './checkQualifyingEntriesFit';
 import { entryNotPlaced } from './entriesNotPlaced';
 
 // constants and types
-import type { DrawDefinition, Entry, Event, Structure, Tournament } from '@Types/tournamentTypes';
+import type { DrawDefinition, DrawLink, Entry, Event, Structure, Tournament } from '@Types/tournamentTypes';
 import { MAIN, QUALIFYING } from '@Constants/drawDefinitionConstants';
 import type { EntryNotPlaced, GenerateDrawDefinitionArgs, ResultType } from '@Types/factoryTypes';
 import type { setUpDrawGeneration } from './setUpDrawGeneration';
@@ -80,6 +80,13 @@ export function processExistingDrawDefinition(params: ExistingDrawArgs): ResultT
   });
   if (fitResult.error) return fitResult;
 
+  // the qualifying links are built before anything is written: a qualifying group with no structure is refused
+  const mainStructure = drawDefinition.structures?.find(
+    ({ stage, stageSequence }) => stage === MAIN && stageSequence === 1,
+  );
+  const linksResult = getQualifyingLinks({ mainStructure, qualifyingDetails: qualifyingResult?.qualifyingDetails });
+  if (linksResult.error) return linksResult;
+
   drawDefinition.structures = drawDefinition.structures?.filter(
     ({ structureId }) => structureId !== existingQualifyingPlaceholderStructureId,
   );
@@ -89,7 +96,7 @@ export function processExistingDrawDefinition(params: ExistingDrawArgs): ResultT
       source.structureId !== existingQualifyingPlaceholderStructureId && surviving.has(source.structureId),
   );
 
-  const { qualifyingDrawPositionsCount, qualifyingDetails } = qualifyingResult ?? {};
+  const { qualifyingDrawPositionsCount } = qualifyingResult ?? {};
 
   if (qualifyingDrawPositionsCount) {
     if (qualifyingResult?.structures) {
@@ -100,9 +107,6 @@ export function processExistingDrawDefinition(params: ExistingDrawArgs): ResultT
     }
   }
 
-  const mainStructure = drawDefinition.structures?.find(
-    ({ stage, stageSequence }) => stage === MAIN && stageSequence === 1,
-  );
   // Qualifier counts are derived from structures and links
 
   // explicit drawEntries have been checked to fit; the event's QUALIFYING entries are taken first N, the rest warned
@@ -113,8 +117,10 @@ export function processExistingDrawDefinition(params: ExistingDrawArgs): ResultT
     event,
   });
   if (entriesResult.error) return entriesResult;
-  const qResult = processQualifyingDetails({ mainStructure, qualifyingDetails, drawDefinition });
-  if (qResult.error) return qResult;
+  if (linksResult.links.length) {
+    drawDefinition.links ??= [];
+    drawDefinition.links.push(...linksResult.links);
+  }
 
   return { drawDefinition, structureId, entriesNotPlaced: entriesResult.entriesNotPlaced };
 }
@@ -153,15 +159,14 @@ function addEntries({ tournamentRecord, drawDefinition, drawEntries, event }: Ad
   return { error: undefined, entriesNotPlaced };
 }
 
-function processQualifyingDetails({
+function getQualifyingLinks({
   mainStructure,
   qualifyingDetails,
-  drawDefinition,
 }: {
   mainStructure?: Structure;
   qualifyingDetails?;
-  drawDefinition: DrawDefinition;
-}): ResultType {
+}): ResultType & { links: DrawLink[] } {
+  const links: DrawLink[] = [];
   for (const qualifyingDetail of qualifyingDetails ?? []) {
     const {
       finalQualifyingRoundNumber: qualifyingRoundNumber,
@@ -171,24 +176,19 @@ function processQualifyingDetails({
       linkType,
     } = qualifyingDetail;
 
-    const link =
-      mainStructure &&
-      generateQualifyingLink({
-        targetStructureId: mainStructure.structureId,
-        sourceStructureId: qualifyingStructureId,
-        sourceRoundNumber: qualifyingRoundNumber,
-        finishingPositions,
-        targetEntryRound,
-        linkType,
-      })?.link;
-    // TODO(B10): An empty qualifying group produces a missing-source error outside link, so the draw is returned anyway.
-    if (link?.error) return link;
-
-    if (link) {
-      drawDefinition.links ??= [];
-      drawDefinition.links.push(link);
-    }
+    if (!mainStructure) continue;
+    // the error is returned beside the link, not on it: a group with no structure has no source to link
+    const result = generateQualifyingLink({
+      targetStructureId: mainStructure.structureId,
+      sourceStructureId: qualifyingStructureId,
+      sourceRoundNumber: qualifyingRoundNumber,
+      finishingPositions,
+      targetEntryRound,
+      linkType,
+    });
+    if (result.error) return { error: result.error, links };
+    links.push(result.link);
   }
 
-  return { error: undefined };
+  return { error: undefined, links };
 }
