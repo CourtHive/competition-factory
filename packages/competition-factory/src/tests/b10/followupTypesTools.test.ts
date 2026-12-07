@@ -19,9 +19,10 @@ import { JSON2CSV } from '@Tools/json';
 import { ROUND_ROBIN, SINGLE_ELIMINATION } from '@Constants/drawDefinitionConstants';
 import { INVALID_VALUES } from '@Constants/errorConditionConstants';
 import { POLICY_TYPE_DRAWS } from '@Constants/policyConstants';
-import { WTN } from '@Constants/ratingConstants';
+import { ELO, WTN } from '@Constants/ratingConstants';
 import { MALE } from '@Constants/genderConstants';
 import { SINGLES } from '@Constants/eventConstants';
+import { RATING } from '@Constants/scaleConstants';
 
 describe('published types describe the runtime (types asserted in typeAssertions/followupTypeCorrections.ts)', () => {
   it('a per-draw-type coercion threshold is returned as the number the policy holds', () => {
@@ -248,3 +249,51 @@ describe('tally perPlayer', () => {
     expect(shares.every((share) => share <= 1)).toEqual(true);
   });
 });
+
+describe('ratings are stored as numbers', () => {
+  it('a numeric-string rating, or rating accessor field, is written as a number without changing the caller item', () => {
+    const { tournamentRecord } = mocksEngine.generateTournamentRecord({
+      participantsProfile: { participantsCount: 1 },
+    });
+    tournamentEngine.setState(tournamentRecord);
+    const participantId = tournamentRecord.participants![0].participantId;
+
+    const scaleItem = { scaleType: RATING, eventType: SINGLES, scaleName: ELO, scaleValue: '70' };
+    let result: any = tournamentEngine.setParticipantScaleItem({ participantId, scaleItem });
+    expect(result.success).toEqual(true);
+    expect(scaleItem.scaleValue).toEqual('70');
+    let stored = readScaleItem(participantId, ELO);
+    expect(stored.scaleValue).toBe(70);
+
+    const objectItem = {
+      scaleValue: { wtnRating: '10.5', confidence: 80 },
+      scaleType: RATING,
+      eventType: SINGLES,
+      scaleName: WTN,
+    };
+    result = tournamentEngine.setParticipantScaleItems({
+      scaleItemsWithParticipantIds: [{ participantId, scaleItems: [objectItem] }],
+    });
+    expect(result.success).toEqual(true);
+    expect(objectItem.scaleValue.wtnRating).toEqual('10.5');
+    stored = readScaleItem(participantId, WTN);
+    expect(stored.scaleValue).toEqual({ wtnRating: 10.5, confidence: 80 });
+
+    // a non-numeric value is stored as it was
+    result = tournamentEngine.setParticipantScaleItem({
+      scaleItem: { ...scaleItem, scaleName: 'CUSTOM', scaleValue: 'A' },
+      participantId,
+    });
+    expect(result.success).toEqual(true);
+    expect(readScaleItem(participantId, 'CUSTOM').scaleValue).toEqual('A');
+  });
+});
+
+/** the stored time item's value, read from the record rather than through a getter that may convert it */
+
+function readScaleItem(participantId: string, scaleName: string) {
+  const { participant }: any = tournamentEngine.findParticipant({ participantId });
+  const itemType = ['SCALE', RATING, SINGLES, scaleName].join('.');
+  const timeItem = participant.timeItems.filter((item) => item.itemType === itemType).at(-1);
+  return { scaleValue: timeItem?.itemValue };
+}
