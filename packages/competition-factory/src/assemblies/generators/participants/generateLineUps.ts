@@ -23,6 +23,7 @@ import { ResultType, LineUp } from '@Types/factoryTypes';
 import { TEAM_EVENT } from '@Constants/eventConstants';
 import { PAIR } from '@Constants/participantConstants';
 import { coercedGender } from '@Helpers/coercedGender';
+import { coercedSex } from '@Helpers/coercedSex';
 import { SUCCESS } from '@Constants/resultConstants';
 import { RANKING } from '@Constants/scaleConstants';
 import { isGendered } from '@Validators/isGendered';
@@ -80,9 +81,9 @@ export function generateLineUps(params: GenerateLineUpsArgs): ResultType & {
 
   const lineUps: { [key: string]: LineUp } = {};
 
-  // TODO(B10): Omitting direct entry statuses leaves every team out of the generated line-ups.
+  // an entry without a status is a direct acceptance, as draw generation reads it
   const targetEntries = (drawDefinition?.entries ?? event?.entries ?? []).filter(
-    (entry) => entry?.entryStatus === DIRECT_ACCEPTANCE,
+    (entry) => entry && (entry.entryStatus ?? DIRECT_ACCEPTANCE) === DIRECT_ACCEPTANCE,
   );
 
   const participantIds = targetEntries.map(getParticipantId);
@@ -161,8 +162,9 @@ export function generateLineUps(params: GenerateLineUpsArgs): ResultType & {
             const coerced = coercedGender(gender);
             const targetGender = coerced && ((isGendered(gender) && coerced) || (isMixed(gender) && [MALE, FEMALE][i]));
             return (
-              // TODO(B10): A roster sex of M fails the MALE collection comparison and leaves its line empty.
-              (!targetGender || targetGender === participant.person?.sex) &&
+              // a roster sex given as a short code (M/F/O) is read as its extended form; an unrecognised
+              // sex matches no gendered line
+              (!targetGender || targetGender === coercedSex(participant.person?.sex)) &&
               !collectionParticipantIds.includes(participant.participantId)
             );
           })?.participantId;

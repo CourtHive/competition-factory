@@ -9,9 +9,7 @@ export function getCollectionPositionAssignments({ collectionPosition, collectio
   const substitutions: Substitution[] = [];
 
   if (lineUp) {
-    // eslint-disable-next-line @typescript-eslint/prefer-nullish-coalescing -- only an absent order sorts as -1
-    const getOrderValue = (order?: number) => (order === undefined ? -1 : order);
-    const competitorAssignments = lineUp
+    const positionAssignments = lineUp
       .map((teamCompetitor: TeamCompetitor) => {
         const { collectionAssignments, participantId } = teamCompetitor;
         const assignment = collectionAssignments?.find(
@@ -20,16 +18,28 @@ export function getCollectionPositionAssignments({ collectionPosition, collectio
         );
         return assignment && { participantId, ...assignment };
       })
-      .filter(Boolean)
+      .filter(Boolean);
+
+    // A substitution records its order: one more than the highest order already recorded at the position.
+    // A stored substitution without one is given the next order in line-up sequence, so it follows every
+    // recorded assignment; an assignment that is not a substitution and has no order sorts first.
+    let nextOrder = positionAssignments.reduce(
+      (max: number, assignment: CollectionAssignment) => Math.max(max, assignment.substitutionOrder ?? 0),
+      0,
+    );
+    const competitorAssignments = positionAssignments
+      .map((assignment: CollectionAssignment & { participantId: string }) => {
+        if (assignment.substitutionOrder != null || !assignment.previousParticipantId) return assignment;
+        nextOrder += 1;
+        return { ...assignment, substitutionOrder: nextOrder };
+      })
       .sort(
-        (a: CollectionAssignment, b: CollectionAssignment) =>
-          getOrderValue(a.substitutionOrder) - getOrderValue(b.substitutionOrder),
+        (a: CollectionAssignment, b: CollectionAssignment) => (a.substitutionOrder ?? -1) - (b.substitutionOrder ?? -1),
       );
 
     for (const competitorAssignment of competitorAssignments) {
       const { participantId, previousParticipantId, substitutionOrder } = competitorAssignment;
       if (assignedParticipantIds.includes(participantId)) continue;
-      // TODO(B10): A stored substitution can omit its order, although Substitution declares it as a number.
       if (previousParticipantId)
         substitutions.push({
           previousParticipantId,
