@@ -1,6 +1,8 @@
 import { planPairParticipant } from '@Mutate/participants/planPairParticipant';
 import { indexParticipants } from '@Mutate/participants/participantsIndex';
 import { handleCaughtError } from '@Global/state/globalState';
+import { useEngineCatch } from '@Tests/testHarness/engineCatch';
+import matchUpEngine from '@Assemblies/engines/matchUp';
 import mocksEngine from '@Assemblies/engines/mock';
 import tournamentEngine from '@Engines/syncEngine';
 import { describe, expect, it } from 'vitest';
@@ -396,5 +398,13 @@ describe('scaledTeamAssignment teamParticipantIds', () => {
         a,
       ]);
     }
+  });
+});
+
+describe('matchUpEngine caught errors', () => {
+  useEngineCatch();
+  it('returns the caught error of a method that throws', () => {
+    const result: any = matchUpEngine.generateScoreString({ sets: 5 } as any);
+    expect(result?.error).toBeDefined();
   });
 });

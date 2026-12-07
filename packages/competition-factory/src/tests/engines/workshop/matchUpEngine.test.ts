@@ -329,10 +329,10 @@ describe('matchUpEngine', () => {
     it('without devContext, errors in governor methods are caught', () => {
       matchUpEngineSync.setState({ matchUpId: '123' } as any);
       // Calling a namespace object (not a function) throws TypeError
-      // catch block handles it via handleCaughtError, returns undefined
+      // catch block handles it via handleCaughtError and returns its result
       const consoleSpy = vi.spyOn(console, 'log').mockImplementation(() => {});
       const result = matchUpEngineSync.generate({});
-      expect(result).toBeUndefined();
+      expect(result).toEqual({ error: 'governor[methodName] is not a function' });
       expectCaughtAndLogged(consoleSpy);
       consoleSpy.mockRestore();
     });
@@ -359,7 +359,7 @@ describe('matchUpEngine', () => {
       // Should be caught again
       const consoleSpy = vi.spyOn(console, 'log').mockImplementation(() => {});
       const result = matchUpEngineSync.generate({});
-      expect(result).toBeUndefined();
+      expect(result).toEqual({ error: 'governor[methodName] is not a function' });
       expectCaughtAndLogged(consoleSpy);
       consoleSpy.mockRestore();
     });
