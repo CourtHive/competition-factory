@@ -7,6 +7,7 @@ import { calculateNewRatings } from '@Helpers/ratings/calculateNewRatings';
 import { buildCounters, filterCountersBySet } from '@Scoring/statistics/counters';
 import { accumulate } from '@Functions/reducers/accumulate';
 import { findDrawMatchUp } from '@Acquire/findDrawMatchUp';
+import { rgbToHex } from '@Functions/global/logColors';
 import mocksEngine from '@Assemblies/engines/mock';
 import tournamentEngine from '@Engines/syncEngine';
 import { describe, expect, it } from 'vitest';
@@ -211,5 +212,14 @@ describe('genRatings', () => {
       participantsCount: 4,
     });
     expect(result.error).toEqual(INVALID_VALUES);
+  });
+});
+
+describe('rgbToHex', () => {
+  it('returns undefined for a channel that is not an integer from 0 to 255', () => {
+    expect(rgbToHex([256, 0, 0])).toBeUndefined();
+    expect(rgbToHex([-1, 0, 0])).toBeUndefined();
+    expect(rgbToHex([1.5, 0, 0])).toBeUndefined();
+    expect(rgbToHex([255, 0, 16])).toEqual('ff0010');
   });
 });
