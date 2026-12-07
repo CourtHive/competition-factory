@@ -1,6 +1,9 @@
 import { generateAndAttachFlights } from '@Tests/helpers/generateAndAttachFlights';
 import { resolveFromParameters } from '@Acquire/resolveFromParameters';
+import { findDrawDefinition } from '@Acquire/findDrawDefinition';
 import { publicFindDrawMatchUp } from '@Acquire/findDrawMatchUp';
+import { findTournamentId } from '@Acquire/findTournamentId';
+import { publicFindMatchUp } from '@Acquire/findMatchUp';
 import tournamentEngine from '@Engines/syncEngine';
 import mocksEngine from '@Assemblies/engines/mock';
 import { findEvent } from '@Acquire/findEvent';
@@ -237,5 +240,97 @@ describe('resolveFromParameters STRUCTURE', () => {
 
     result = resolveFromParameters({ drawDefinition, structureId: 'no-such-structure' }, [{ param: STRUCTURE }]);
     expect(result.error).toEqual(STRUCTURE_NOT_FOUND);
+  });
+});
+
+describe('publicFindMatchUp', () => {
+  const setup = () => {
+    const {
+      drawIds: [drawId],
+      tournamentRecord,
+    } = mocksEngine.generateTournamentRecord({ drawProfiles: [{ drawSize: 4 }], setState: true });
+    const matchUpId = tournamentEngine.allTournamentMatchUps().matchUps[0].matchUpId;
+    return { drawId, matchUpId, tournamentRecord };
+  };
+
+  it("leaves the caller's params unchanged", () => {
+    const { tournamentRecord, matchUpId } = setup();
+    const params = { tournamentRecord, matchUpId, inContext: false };
+    publicFindMatchUp(params);
+    expect(params.inContext).toEqual(false);
+  });
+
+  it('honours an explicit inContext: false', () => {
+    const { drawId, matchUpId } = setup();
+    let result: any = tournamentEngine.findMatchUp({ drawId, matchUpId, inContext: false });
+    expect(result.matchUp.matchUpId).toEqual(matchUpId);
+    expect(result.matchUp.drawId).toBeUndefined();
+
+    result = tournamentEngine.findMatchUp({ drawId, matchUpId });
+    expect(result.matchUp.drawId).toEqual(drawId);
+  });
+
+  it('reports a matchUp that is not in the named draw', () => {
+    const { drawId } = setup();
+    const result: any = tournamentEngine.findMatchUp({ drawId, matchUpId: 'no-such-matchUp' });
+    expect(result.error).toEqual(MATCHUP_NOT_FOUND);
+    expect(result.matchUp).toBeUndefined();
+  });
+});
+
+describe('an eventId and a drawId that disagree', () => {
+  const twoEvents = () => {
+    const { eventIds, drawIds, tournamentRecord } = mocksEngine.generateTournamentRecord({
+      drawProfiles: [{ drawSize: 4 }, { drawSize: 4 }],
+      setState: true,
+    });
+    return { eventIds, drawIds, tournamentRecord };
+  };
+
+  it('refuses a draw that belongs to another event', () => {
+    const { eventIds, drawIds } = twoEvents();
+    const { tournamentRecord } = tournamentEngine.getTournament();
+
+    let result: any = findEvent({ tournamentRecord, eventId: eventIds[0], drawId: drawIds[1] });
+    expect(result.error).toEqual(INVALID_VALUES);
+    expect(result.context).toMatchObject({ eventId: eventIds[0], drawId: drawIds[1] });
+    expect(result.event).toBeUndefined();
+
+    result = tournamentEngine.getEvent({ eventId: eventIds[0], drawId: drawIds[1] });
+    expect(result.error).toEqual(INVALID_VALUES);
+    expect(result.event).toBeUndefined();
+
+    result = tournamentEngine.getEvent({ eventId: eventIds[1], drawId: drawIds[1] });
+    expect(result.error).toBeUndefined();
+    expect(result.drawDefinition.drawId).toEqual(drawIds[1]);
+  });
+});
+
+describe('findTournamentId', () => {
+  it('refuses an id held by more than one tournament unless the tournament is named', () => {
+    const { first, second, drawId } = sharedDrawId();
+    const tournamentRecords = { [first.tournamentId]: first, [second.tournamentId]: second };
+
+    let result: any = findTournamentId({ tournamentRecords, drawId });
+    expect(result.error).toEqual(INVALID_VALUES);
+    expect(result.tournamentId).toBeUndefined();
+
+    result = findTournamentId({ tournamentRecords, drawId, tournamentId: second.tournamentId });
+    expect(result.tournamentId).toEqual(second.tournamentId);
+
+    result = findTournamentId({ tournamentRecords, eventId: first.events[0].eventId });
+    expect(result.tournamentId).toEqual(first.tournamentId);
+  });
+
+  it('passes the refusal on through findDrawDefinition', () => {
+    const { first, second, drawId } = sharedDrawId();
+    const tournamentRecords = { [first.tournamentId]: first, [second.tournamentId]: second };
+
+    let result: any = findDrawDefinition({ tournamentRecords, drawId });
+    expect(result.error).toEqual(INVALID_VALUES);
+    expect(result.drawDefinition).toBeUndefined();
+
+    result = findDrawDefinition({ tournamentRecords, drawId, tournamentId: second.tournamentId });
+    expect(result.drawDefinition).toBe(second.events[0].drawDefinitions[0]);
   });
 });

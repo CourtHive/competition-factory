@@ -66,8 +66,9 @@ export function updateTieMatchUpScore(params: UpdateTieMatchUpScoreArgs): {
     }) ??
     {};
 
-  const tournamentId = params.tournamentId || params.tournamentRecord?.tournamentId;
-  tournamentRecords && findTournamentId({ tournamentRecords, ...params });
+  const found = resolveTournamentId({ ...params, tournamentRecords });
+  if (found.error) return found;
+  const { tournamentId } = found;
   const tournamentRecord = tournamentId && tournamentRecords[tournamentId];
   if (!tournamentRecord) return { error: MISSING_TOURNAMENT_RECORD };
 
@@ -262,4 +263,18 @@ function keepsPendingCascadeExit(
 function restoreTieFormat(matchUp: MatchUp, heldTieFormat?: MatchUp['tieFormat']) {
   if (heldTieFormat) matchUp.tieFormat = heldTieFormat;
   else delete matchUp.tieFormat;
+}
+
+// the tournament named, or else the one that holds the event or draw; an id held by more than one is refused
+function resolveTournamentId(params: UpdateTieMatchUpScoreArgs & { tournamentRecords: TournamentRecords }): {
+  tournamentId?: string;
+  error?: ErrorType;
+} {
+  const tournamentId = params.tournamentId || params.tournamentRecord?.tournamentId;
+  if (tournamentId) return { tournamentId };
+  return findTournamentId({
+    tournamentRecords: params.tournamentRecords,
+    drawId: params.drawDefinition?.drawId,
+    eventId: params.event?.eventId,
+  });
 }

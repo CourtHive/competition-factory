@@ -86,7 +86,9 @@ function resolveDrawAndEvent(tournamentRecords: TournamentRecords, params: Param
   }
 
   const drawId = params.drawId || params.matchUp?.drawId;
-  const found = drawId ? findEvent({ tournamentRecords, tournamentId: params.tournamentId, drawId }) : undefined;
+  // an eventId given beside the drawId must name the draw's own event
+  const { eventId, tournamentId } = params;
+  const found = drawId ? findEvent({ tournamentRecords, tournamentId, eventId, drawId }) : undefined;
   const refused = lookupRefusal(found, DRAW_DEFINITION_NOT_FOUND);
   if (refused) return refused;
   if (drawPassed && !found?.drawDefinition) return { error: DRAW_DEFINITION_NOT_FOUND };

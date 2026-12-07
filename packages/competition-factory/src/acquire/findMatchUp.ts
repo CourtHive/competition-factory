@@ -43,10 +43,12 @@ type FindMatchUpResult = {
   error?: ErrorType;
 };
 
+// a copy of the matchUp, in context unless the caller asks otherwise; the caller's params are not modified
 export function publicFindMatchUp(params: FindMatchUpType): FindMatchUpResult {
-  Object.assign(params, { inContext: true });
-  const { matchUp, error } = findMatchUp(params);
-  return { matchUp: makeDeepCopy(matchUp, true, true), error };
+  const { matchUp, error } = findMatchUp({ ...params, inContext: params.inContext ?? true });
+  if (error) return { error };
+  if (!matchUp) return { error: MATCHUP_NOT_FOUND };
+  return { matchUp: makeDeepCopy(matchUp, true, true) };
 }
 
 export function findMatchUp(params: FindMatchUpType) {

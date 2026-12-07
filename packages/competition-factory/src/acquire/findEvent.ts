@@ -34,7 +34,7 @@ type Context = { [key: string]: unknown };
  * always come from the same record. A drawId is looked for among the events' draws and then among their flights; a
  * flight whose draw has not been generated resolves to its event with no draw. An id held by more than one loaded
  * tournament is refused unless `tournamentId` names one of them. A drawId found nowhere is reported missing even when
- * the eventId beside it is valid.
+ * the eventId beside it is valid, and one that belongs to another event than the eventId beside it is refused.
  */
 export function findEvent(params: FindEventArgs): FindEventResult {
   const { tournamentRecord, eventId, drawId } = params;
@@ -53,7 +53,19 @@ export function findEvent(params: FindEventArgs): FindEventResult {
     const found = records
       .map(({ events, tournamentId }) => findDrawInEvents(events ?? [], drawId, tournamentId))
       .filter((match): match is Found => !!match);
-    if (found.length) return pick({ found, tournamentId: params.tournamentId, context: { drawId }, stack });
+    if (found.length) {
+      const picked = pick({ found, tournamentId: params.tournamentId, context: { drawId }, stack });
+      const drawEventId = picked.event?.eventId;
+      if (eventId && drawEventId && drawEventId !== eventId) {
+        return notFound({
+          info: 'drawId belongs to a different event than eventId',
+          context: { eventId, drawId, drawEventId },
+          error: INVALID_VALUES,
+          stack,
+        });
+      }
+      return picked;
+    }
     if (eventId) return notFound({ error: DRAW_DEFINITION_NOT_FOUND, context: { drawId, eventId }, stack });
   }
 
