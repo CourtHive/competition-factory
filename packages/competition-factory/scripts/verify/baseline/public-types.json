@@ -64,7 +64,7 @@
     },
     "allocateTeamMatchUpCourts": {
       "param:index": 1,
-      "ret:index": 6
+      "ret:index": 3
     },
     "allTournamentMatchUps": {
       "param:index": 4,
@@ -121,6 +121,9 @@
     },
     "bulkUpdateCourtAssignments": {
       "param:index": 1
+    },
+    "bulkUpdatePublishedEventIds": {
+      "ret:index": 1
     },
     "calculateScheduleTimes": {
       "param:index": 1
@@ -629,7 +632,7 @@
     },
     "orderCollectionDefinitions": {
       "param:index": 1,
-      "ret:index": 6
+      "ret:index": 3
     },
     "positionActions": {
       "param:index": 1,
@@ -696,7 +699,7 @@
     },
     "removeMatchUpCourtAssignment": {
       "param:index": 1,
-      "ret:index": 6
+      "ret:index": 3
     },
     "removeMatchUpScorekeeper": {
       "param:index": 1
@@ -751,7 +754,7 @@
     },
     "setDelegatedOutcome": {
       "param:index": 1,
-      "ret:index": 6
+      "ret:index": 3
     },
     "setEventDisplay": {
       "param:index": 1
@@ -1065,11 +1068,14 @@
     "GetMatchUpsArgs": {
       "type:index": 4
     },
+    "GroupedMatchUp": {
+      "type:index": 6
+    },
     "GroupInfo": {
       "type:index": 1
     },
     "GroupsMatchUpsResult": {
-      "type:index": 3
+      "type:index": 2
     },
     "HydratedCourt": {
       "type:index": 1
