@@ -7,7 +7,7 @@ import { INVALID_DATE, INVALID_ENTRIES } from '@Constants/errorConditionConstant
 import { DIRECT_ACCEPTANCE, WITHDRAWN } from '@Constants/entryStatusConstants';
 import { DOUBLES_EVENT, SINGLES_EVENT } from '@Constants/eventConstants';
 import { ROUND_ROBIN } from '@Constants/drawDefinitionConstants';
-import { RATING } from '@Constants/scaleConstants';
+import { RANKING, RATING } from '@Constants/scaleConstants';
 
 const ORIGINAL_TZ = process.env.TZ;
 
@@ -55,6 +55,28 @@ describe('getEvents with drawIds', () => {
 
     result = tournamentEngine.getEvents({ withScaleValues: true });
     expect(Object.keys(result.eventScaleValues[eventId].draws).sort()).toEqual([...drawIds].sort());
+  });
+});
+
+describe('getEvents scale values', () => {
+  it('accumulates a ranking of 0 with the other rankings', () => {
+    const {
+      tournamentRecord,
+      eventIds: [eventId],
+    }: any = mocksEngine.generateTournamentRecord({ drawProfiles: [{ drawSize: 4 }] });
+    tournamentEngine.setState(tournamentRecord);
+    const participantIds = tournamentRecord.events[0].entries.map(({ participantId }) => participantId);
+    const scaleAttributes = { eventType: SINGLES_EVENT, scaleType: RANKING, scaleName: 'POINTS' };
+    const scaleValues = [0, 5, 3, 1];
+    const scaleItemsWithParticipantIds = participantIds.map((participantId, i) => ({
+      participantId,
+      scaleItems: [{ ...scaleAttributes, scaleValue: scaleValues[i], scaleDate: '2026-01-01' }],
+    }));
+    let result: any = tournamentEngine.setParticipantScaleItems({ scaleItemsWithParticipantIds });
+    expect(result.success).toEqual(true);
+
+    result = tournamentEngine.getEvents({ withScaleValues: true });
+    expect([...result.eventScaleValues[eventId].ranking.POINTS].sort()).toEqual([0, 1, 3, 5]);
   });
 });
 

@@ -93,7 +93,8 @@ function accumulateRatings(
     for (const ranking of participant?.rankings?.[eventType as EventTypeUnion] ?? []) {
       const scaleName = ranking.scaleName;
       if (!target.ranking[scaleName]) target.ranking[scaleName] = [];
-      if (ranking.scaleValue) target.ranking[scaleName].push(ranking.scaleValue);
+      // a ranking of 0 is a ranking; only an absent value is left out
+      if (ranking.scaleValue != null) target.ranking[scaleName].push(ranking.scaleValue);
     }
   }
 }
