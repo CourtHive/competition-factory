@@ -225,3 +225,57 @@ describe('clearScheduledMatchUps', () => {
     expect(result.error).toEqual(INVALID_DATE);
   });
 });
+
+describe('setEventDisplay', () => {
+  it('does not mutate the caller displaySettings', () => {
+    const {
+      eventIds: [eventId],
+    } = mocksEngine.generateTournamentRecord({ eventProfiles: [{}], setState: true });
+    const attributes = { courtName: true };
+    const displaySettings: any = {
+      draws: {
+        default: {
+          scheduleDetails: [
+            { attributes, dates: ['2024-01-01'] },
+            { attributes: { ...attributes }, dates: ['2024-01-02'] },
+          ],
+        },
+      },
+    };
+    const snapshot = structuredClone(displaySettings);
+    const result: any = tournamentEngine.setEventDisplay({ displaySettings, eventId });
+    expect(result.success).toEqual(true);
+    expect(displaySettings).toEqual(snapshot);
+    const stored = tournamentEngine
+      .getEvent({ eventId })
+      .event.timeItems.find(({ itemType }) => itemType.includes('PUBLISH'));
+    expect(JSON.stringify(stored)).toContain('2024-01-02');
+  });
+});
+
+describe('bulkRescheduleMatchUps', () => {
+  it('reports a matchUp a shift would move past the tournament end in notRescheduled', () => {
+    const startDate = '2024-01-01';
+    const endDate = '2024-01-02';
+    mocksEngine.generateTournamentRecord({
+      drawProfiles: [{ drawSize: 4 }],
+      venueProfiles: [{ courtsCount: 2 }],
+      startDate,
+      endDate,
+      setState: true,
+    });
+    const matchUpId = tournamentEngine.allTournamentMatchUps().matchUps[0].matchUpId;
+    let result: any = tournamentEngine.addMatchUpScheduleItems({
+      schedule: { scheduledDate: endDate },
+      matchUpId,
+      drawId: tournamentEngine.allTournamentMatchUps().matchUps[0].drawId,
+    });
+    expect(result.success).toEqual(true);
+    result = tournamentEngine.bulkRescheduleMatchUps({ matchUpIds: [matchUpId], scheduleChange: { daysChange: 1 } });
+    expect(result.success).toEqual(true);
+    expect(result.allRescheduled).toEqual(false);
+    expect(result.notRescheduled.map(({ matchUpId }) => matchUpId)).toEqual([matchUpId]);
+    const stored = tournamentEngine.allTournamentMatchUps({ matchUpFilters: { matchUpIds: [matchUpId] } }).matchUps[0];
+    expect(stored.schedule.scheduledDate).toEqual(endDate);
+  });
+});
