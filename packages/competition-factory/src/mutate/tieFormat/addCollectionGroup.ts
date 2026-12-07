@@ -100,6 +100,7 @@ function addGroup({
   tieFormat.collectionGroups = [...(tieFormat.collectionGroups ?? []), groupDefinition];
 
   return collectionGroupUpdate({
+    originalTieFormat: existingTieFormat,
     updateInProgressMatchUps,
     originalValueGoal,
     tournamentRecord,

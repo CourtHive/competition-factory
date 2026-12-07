@@ -31,19 +31,24 @@ import {
   MISSING_TIE_FORMAT,
 } from '@Constants/errorConditionConstants';
 
-// used to determine that all collections have the same collectionIds
+// used to determine that all collections have the same collectionIds.
+// A collection present only in `to` is a change from zero lines, so its lines are generated rather than the
+// format being stored without them; a collection with no lines in `to` is not a change.
 function checkStructureMatchUpCounts({ from, to }) {
   const referenceKeys = Object.keys(from);
   const sameKeys = intersection(referenceKeys, Object.keys(to)).length === referenceKeys.length;
+  const addedKeys = Object.keys(to).filter((collectionId) => !(collectionId in from) && to[collectionId] > 0);
 
   const differentMatchUpsCount = referenceKeys.filter((collectionId) => from[collectionId] !== to[collectionId]);
-  const matchUpsCountChanges = differentMatchUpsCount.map((collectionId) => ({
-    countChange: to[collectionId] - from[collectionId],
-    collectionId,
-  }));
+  const matchUpsCountChanges = differentMatchUpsCount
+    .map((collectionId) => ({
+      countChange: to[collectionId] - from[collectionId],
+      collectionId,
+    }))
+    .concat(addedKeys.map((collectionId) => ({ countChange: to[collectionId], collectionId })));
 
   const sameMatchUpsCount = referenceKeys.every((key) => from[key] === to[key]);
-  const equivalent = sameKeys && sameMatchUpsCount;
+  const equivalent = sameKeys && sameMatchUpsCount && !addedKeys.length;
   return { equivalent, matchUpsCountChanges };
 }
 
@@ -365,7 +370,8 @@ export function updateTieFormat({
     const matchUpIdsRemoved: string[] = [];
     const matchUpsAdded: MatchUp[] = [];
 
-    // Each change comes from a collection present among this match-up's tieMatchUps.
+    // Each change names a collection of this match-up's tieMatchUps or of the target format; a collection new to
+    // the match-up starts its lines at position 1.
     changes.forEach((change) => {
       if (change.countChange > 0) {
         const collectionPositionOffset = Math.max(

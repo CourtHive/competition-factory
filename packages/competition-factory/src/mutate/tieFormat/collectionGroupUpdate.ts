@@ -13,6 +13,8 @@ import { SUCCESS } from '@Constants/resultConstants';
 
 type CollectionGroupUpdateArgs = {
   updateInProgressMatchUps?: boolean;
+  /** the format before this edit: team matchUps holding a copy of it receive the edit */
+  originalTieFormat?: TieFormat;
   drawDefinition: DrawDefinition;
   tournamentRecord?: Tournament;
   wasAggregateValue?: boolean;
@@ -34,6 +36,7 @@ type CollectionGroupUpdateArgs = {
 };
 export function collectionGroupUpdate({
   updateInProgressMatchUps,
+  originalTieFormat,
   originalValueGoal,
   tournamentRecord,
   wasAggregateValue,
@@ -62,7 +65,8 @@ export function collectionGroupUpdate({
     }
   }
 
-  const { targetMatchUps } = getTargetTeamMatchUps({
+  const targetResult = getTargetTeamMatchUps({
+    inheritedTieFormat: originalTieFormat,
     updateInProgressMatchUps,
     drawDefinition,
     structureId,
@@ -70,11 +74,13 @@ export function collectionGroupUpdate({
     matchUpId,
     matchUp,
   });
+  if (targetResult.error) return targetResult;
+  const { skippedMatchUpIds } = targetResult;
 
   updateTargetTeamMatchUps({
     updateInProgressMatchUps,
+    targetMatchUps: targetResult.targetMatchUps ?? [],
     tournamentRecord,
-    targetMatchUps,
     drawDefinition,
     tieFormat,
     event,
@@ -107,5 +113,6 @@ export function collectionGroupUpdate({
 
   modifyDrawNotice({ drawDefinition, eventId: event?.eventId });
 
-  return { ...SUCCESS };
+  // team matchUps that carry their own tieFormat and so were left unchanged
+  return { ...SUCCESS, skippedMatchUpIds };
 }
