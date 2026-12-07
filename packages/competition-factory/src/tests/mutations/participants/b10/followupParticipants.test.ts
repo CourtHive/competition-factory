@@ -8,7 +8,12 @@ import { describe, expect, it } from 'vitest';
 import { INDIVIDUAL, PAIR, TEAM_PARTICIPANT } from '@Constants/participantConstants';
 import { DOUBLES_EVENT, TEAM_EVENT } from '@Constants/eventConstants';
 import { COMPETITOR } from '@Constants/participantRoles';
-import { INVALID_VALUES, PARTICIPANT_NOT_FOUND } from '@Constants/errorConditionConstants';
+import {
+  INVALID_PARTICIPANT_TYPE,
+  INVALID_VALUES,
+  MISSING_PARTICIPANT_ROLE,
+  PARTICIPANT_NOT_FOUND,
+} from '@Constants/errorConditionConstants';
 
 function individualsTournament(participantsCount = 6) {
   const result: any = mocksEngine.generateTournamentRecord({
@@ -230,5 +235,31 @@ describe('createTeamsFromParticipantAttributes', () => {
     expect(teamsOf(ids[3])).toEqual(['BBB']);
     expect(teamsOf(ids[4])).toEqual([]);
     expect(teamsOf(ids[5])).toEqual(['CCC']);
+  });
+});
+
+describe('mergeParticipants', () => {
+  it('refuses a new participant that has only a participantId', () => {
+    individualsTournament(2);
+    const before = allParticipants().length;
+    for (const [participant, error] of [
+      [{ participantId: 'bare' }, INVALID_PARTICIPANT_TYPE],
+      [{ participantId: 'noRole', participantType: INDIVIDUAL }, MISSING_PARTICIPANT_ROLE],
+      [{ participantType: INDIVIDUAL, participantRole: COMPETITOR }, INVALID_VALUES],
+    ]) {
+      const result: any = tournamentEngine.mergeParticipants({ participants: [participant] });
+      expect(result.error).toEqual(error);
+      expect(allParticipants().length).toEqual(before);
+    }
+  });
+
+  it('still merges a partial participant into an existing one', () => {
+    const [a] = individualsTournament(2);
+    const result: any = tournamentEngine.mergeParticipants({
+      participants: [{ participantId: a, participantOtherName: 'Merged' }],
+    });
+    expect(result.success).toEqual(true);
+    expect(result.modifiedParticipantsCount).toEqual(1);
+    expect(tournamentEngine.findParticipant({ participantId: a }).participant.participantOtherName).toEqual('Merged');
   });
 });

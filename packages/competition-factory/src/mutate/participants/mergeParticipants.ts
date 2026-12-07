@@ -4,13 +4,21 @@ import { retiredParticipantCheck } from '@Query/participants/individualMerge/ali
 import { addNotice } from '@Global/state/globalState';
 import { xa } from '@Tools/extractAttributes';
 import { deepMerge } from '@Tools/deepMerge';
+import { isObject } from '@Tools/objects';
 
 // constants and types
-import { INVALID_VALUES, MISSING_TOURNAMENT_RECORD } from '@Constants/errorConditionConstants';
+import { participantTypes } from '@Constants/participantConstants';
+import {
+  INVALID_PARTICIPANT_TYPE,
+  INVALID_VALUES,
+  MISSING_PARTICIPANT_ROLE,
+  MISSING_TOURNAMENT_RECORD,
+} from '@Constants/errorConditionConstants';
 import { PARTICIPANT_ID } from '@Constants/attributeConstants';
 import { ADD_PARTICIPANTS } from '@Constants/topicConstants';
 import { SUCCESS } from '@Constants/resultConstants';
 import { Participant, Tournament } from '@Types/tournamentTypes';
+import type { ResultType } from '@Types/factoryTypes';
 
 type MergeParticipantsArgs = {
   participants?: Participant[];
@@ -23,6 +31,8 @@ export function mergeParticipants({
   arraysToMerge,
 }: MergeParticipantsArgs) {
   if (!tournamentRecord) return { error: MISSING_TOURNAMENT_RECORD };
+  const incomplete = incompleteParticipant(incomingParticipants, tournamentRecord);
+  if (incomplete) return incomplete;
   const retired = retiredParticipantCheck(
     tournamentRecord,
     incomingParticipants.map((p) => p.participantId).filter(Boolean),
@@ -86,4 +96,24 @@ export function mergeParticipants({
     newParticipantsCount: newParticipants.length,
     ...SUCCESS,
   };
+}
+
+/**
+ * An incoming participant the record does not hold is stored as given: it must be a whole participant, with a
+ * participantId, a participantType and a participantRole (the merge defines no defaults for them). One that merges into
+ * a participant already held may be partial. Checked before anything is written.
+ */
+function incompleteParticipant(incomingParticipants: unknown, tournamentRecord: Tournament): ResultType | undefined {
+  if (!Array.isArray(incomingParticipants)) return { error: INVALID_VALUES, info: 'participants must be an array' };
+  const existingIds = new Set((tournamentRecord.participants ?? []).map(({ participantId }) => participantId));
+  for (const participant of incomingParticipants) {
+    if (!isObject(participant) || typeof participant.participantId !== 'string' || !participant.participantId)
+      return { error: INVALID_VALUES, info: 'each participant must be an object with a participantId' };
+    if (existingIds.has(participant.participantId)) continue;
+    const { participantId, participantType, participantRole } = participant;
+    if (typeof participantType !== 'string' || !Object.keys(participantTypes).includes(participantType))
+      return { error: INVALID_PARTICIPANT_TYPE, context: { participantId, participantType } };
+    if (!participantRole) return { error: MISSING_PARTICIPANT_ROLE, context: { participantId } };
+  }
+  return undefined;
 }
