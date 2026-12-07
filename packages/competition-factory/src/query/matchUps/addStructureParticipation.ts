@@ -53,8 +53,9 @@ export function addStructureParticipation({
   const structureParticipation = participantAggregator.structureParticipation[structureId];
 
   const { winner, loser } = matchUpFinishingPositionRanges;
-  // TODO(B10): An initial empty range blocks a later [1, 1] result because its width is NaN.
-  const finishingPositionRange = participantWon ? winner : loser;
+  // an empty range carries no position: it is not recorded, so it cannot block a later range
+  const range = participantWon ? winner : loser;
+  const finishingPositionRange = range?.length ? range : undefined;
   if (participantWon) {
     structureParticipation.winCount += 1;
     if (matchUpStatus === WALKOVER) {

@@ -62,8 +62,8 @@ function competitionMatchUpsUnredacted({
   nextMatchUps,
   inContext,
 }: CompetitionMatchUpsArgs): CompetitionMatchUpsResult {
-  // TODO(B10): A null tournament-record collection throws in Object.keys while an omitted one returns the error.
-  if (typeof tournamentRecords !== 'object' || !Object.keys(tournamentRecords).length)
+  // null is typeof 'object': it is refused like an absent collection
+  if (!tournamentRecords || typeof tournamentRecords !== 'object' || !Object.keys(tournamentRecords).length)
     return { error: MISSING_TOURNAMENT_RECORDS };
 
   const tournamentIds = Object.keys(tournamentRecords);

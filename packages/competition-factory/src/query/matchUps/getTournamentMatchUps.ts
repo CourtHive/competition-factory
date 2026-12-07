@@ -53,10 +53,10 @@ function tournamentMatchUpsUnredacted(params: GetMatchUpsArgs): GroupsMatchUpsRe
   const { appliedPolicies: tournamentAppliedPolicies } = getAppliedPolicies({
     tournamentRecord,
   });
-  // TODO(B10): Requesting one event by id removes that event before its matchUps can be filtered.
+  // a context filter naming events keeps those events; the rest are not read at all
   const filteredEventIds = contextFilters?.eventIds ?? [];
   const eventsDrawsMatchUps = events
-    .filter((event) => !filteredEventIds.includes(event.eventId))
+    .filter((event) => !filteredEventIds.length || filteredEventIds.includes(event.eventId))
     .map((event) => {
       const flightProfile = getFlightProfile({ event }).flightProfile;
       const additionalContext = {

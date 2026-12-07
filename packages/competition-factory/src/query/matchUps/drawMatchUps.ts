@@ -43,10 +43,8 @@ function getAllDrawMatchUpsUnredacted(params: GetAllDrawMatchUpsArgs): ResultTyp
   matchUpsMap?: MatchUpsMap;
 } {
   const stack = 'getAllDrawMatchUps';
-  // TODO(B10): Reading all matches adds requireParticipants to the request object supplied by the caller.
-  Object.assign(params, { requireParticipants: false });
-
-  const result = getDrawMatchUps(params);
+  // a copy, so the caller's request is not changed
+  const result = getDrawMatchUps({ ...params, requireParticipants: false });
 
   if (result.error) return decorateResult({ result, stack });
 
@@ -220,14 +218,14 @@ export function getDrawMatchUps(params): GroupsMatchUpsResult {
             bye: true,
           };
     const { abandoned, completed, upcoming, pending, bye } = nextFilter;
-    // TODO(B10): An explicit false in a next-match group selector is spread as an iterable and throws.
-    const matchUps = [].concat(
-      ...((abandoned && allAbandonedMatchUps) ?? []),
-      ...((completed && allCompletedMatchUps) ?? []),
-      ...((upcoming && allUpcomingMatchUps) ?? []),
-      ...((pending && allPendingMatchUps) ?? []),
-      ...((bye && allByeMatchUps) ?? []),
-    );
+    // a group set to false contributes nothing; `false ?? []` would be spread as false and throw
+    const matchUps: HydratedMatchUp[] = [
+      ...(abandoned ? allAbandonedMatchUps : []),
+      ...(completed ? allCompletedMatchUps : []),
+      ...(upcoming ? allUpcomingMatchUps : []),
+      ...(pending ? allPendingMatchUps : []),
+      ...(bye ? allByeMatchUps : []),
+    ];
     addUpcomingMatchUps({
       inContextDrawMatchUps: matchUps,
       drawDefinition,
