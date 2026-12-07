@@ -17,7 +17,7 @@ import type { SeedBlockInfo } from '@Query/drawDefinition/seedGetter';
 import type { MatchUpsMap } from '@Types/factoryTypes';
 
 // constants
-import { INSUFFICIENT_DRAW_POSITIONS } from '@Constants/errorConditionConstants';
+import { INSUFFICIENT_DRAW_POSITIONS, STRUCTURE_NOT_FOUND } from '@Constants/errorConditionConstants';
 import { PLAY_OFF, QUALIFYING } from '@Constants/drawDefinitionConstants';
 import { DIRECT_ENTRY_STATUSES } from '@Constants/entryStatusConstants';
 import { POLICY_TYPE_AVOIDANCE } from '@Constants/policyConstants';
@@ -61,9 +61,9 @@ export function positionUnseededParticipants({
 }: UnseededPositionArgs) {
   const stack = 'positionUnseededParticipants';
 
-  // TODO(B10): An unknown structure ID reaches the stage lookup without a structure in this placement helper.
-  if (!structure) ({ structure } = findStructure({ drawDefinition, structureId }) as { structure: Structure });
-  if (!structureId) ({ structureId } = structure);
+  structure ??= findStructure({ drawDefinition, structureId }).structure;
+  if (!structure) return decorateResult({ result: { error: STRUCTURE_NOT_FOUND }, stack });
+  if (!structureId) structureId = structure.structureId;
 
   const { positionAssignments } = structureAssignedDrawPositions({ structure });
   // Callers may omit drawSize (TMX positions a structure without it; so do playoff and voluntary consolation

@@ -10,7 +10,11 @@ import { ensureInt } from '@Tools/ensureInt';
 import type { DrawDefinition, Structure } from '@Types/tournamentTypes';
 
 // constants
-import { INVALID_STAGE, NO_DRAW_POSITIONS_AVAILABLE_FOR_QUALIFIERS } from '@Constants/errorConditionConstants';
+import {
+  INVALID_STAGE,
+  NO_DRAW_POSITIONS_AVAILABLE_FOR_QUALIFIERS,
+  STRUCTURE_NOT_FOUND,
+} from '@Constants/errorConditionConstants';
 import { CONSOLATION } from '@Constants/drawDefinitionConstants';
 import { SUCCESS } from '@Constants/resultConstants';
 
@@ -25,10 +29,9 @@ type QualifierPositionArgs = {
 
 export function positionQualifiers<T extends QualifierPositionArgs>(params: T) {
   const { random } = params;
-  // TODO(B10): The helper reads stage on a missing structure when the supplied structure ID cannot be found.
-  const structure = params.structure ?? findStructure(params as Parameters<typeof findStructure>[0]).structure!;
-
   const stack = 'positionQualifiers';
+  const structure = params.structure ?? findStructure(params as Parameters<typeof findStructure>[0]).structure;
+  if (!structure) return decorateResult({ result: { error: STRUCTURE_NOT_FOUND }, stack });
   const qualifierDrawPositions: number[] = [];
 
   if (structure.stage === CONSOLATION) {

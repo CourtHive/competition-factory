@@ -245,18 +245,10 @@ function eliminationSwap({
   event,
 }: DrawPositionSwap<ItemStructure>) {
   // if not a CONTAINER then swap occurs within elimination structure
-  // TODO(B10): Swapping two bracket positions without an assignments array throws before the missing-assignment check.
-  const assignments = structure?.positionAssignments!.filter((assignment) =>
+  // a structure without a positionAssignments array is read as one with none (addMissingSeats has seated both)
+  const assignments = (structure?.positionAssignments ?? []).filter((assignment) =>
     drawPositions?.includes(assignment.drawPosition),
   );
-
-  if (!assignments) {
-    return {
-      error: INVALID_VALUES,
-      structure,
-      info: 'Missing positionAssignments',
-    };
-  }
 
   // if both positions are BYE no need to do anything
   if (assignments.filter(({ bye }) => bye).length === 2) return { ...SUCCESS };
@@ -344,6 +336,10 @@ function addMissingSeats({ structure, drawPositions }: { structure: Structure; d
     const holder = holders.find((item) =>
       matchUpsOf(item)?.some((matchUp) => matchUp.drawPositions?.includes(drawPosition)),
     );
+    // a seat holder without a positionAssignments array is treated as one with an empty array
+    if (holder && !positionAssignmentsOf(holder)) {
+      (holder as ItemStructure).positionAssignments = [];
+    }
     positionAssignmentsOf(holder)?.push({ drawPosition });
   }
 }
@@ -523,11 +519,11 @@ function roundRobinSwap({
   event,
 }: DrawPositionSwap<ContainerStructure>) {
   const assignments = structure.structures?.reduce<PositionAssignment[]>((assignments, structure) => {
-    // TODO(B10): Omitting assignments on an unrelated round-robin group makes a swap in a populated group throw.
-    const structureAssignments = (structure as ItemStructure)?.positionAssignments!.filter((assignment) =>
+    // a group without a positionAssignments array is read as one with none
+    const structureAssignments = ((structure as ItemStructure)?.positionAssignments ?? []).filter((assignment) =>
       drawPositions?.includes(assignment.drawPosition),
     );
-    if (structureAssignments) assignments.push(...structureAssignments);
+    assignments.push(...structureAssignments);
     return assignments;
   }, []);
 

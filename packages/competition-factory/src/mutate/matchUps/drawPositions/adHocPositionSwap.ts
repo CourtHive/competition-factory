@@ -11,14 +11,7 @@ import { INVALID_PARTICIPANT_IDS, INVALID_STRUCTURE, STRUCTURE_NOT_FOUND } from 
 import type { DrawDefinition, Event, MatchUp, Tournament } from '@Types/tournamentTypes';
 import { SUCCESS } from '@Constants/resultConstants';
 import { ResultType } from '@Types/factoryTypes';
-import {
-  DRAW_DEFINITION,
-  INVALID,
-  MATCHUP_ID,
-  ROUND_NUMBER,
-  STRUCTURE_ID,
-  VALIDATE,
-} from '@Constants/attributeConstants';
+import { DRAW_DEFINITION, INVALID, ROUND_NUMBER, STRUCTURE_ID, VALIDATE } from '@Constants/attributeConstants';
 
 type AdHocPositionSwapArgs = {
   drawDefinition: DrawDefinition;
@@ -31,8 +24,8 @@ type AdHocPositionSwapArgs = {
 
 export function adHocPositionSwap(params: AdHocPositionSwapArgs): ResultType {
   const paramsCheck = checkRequiredParameters(params, [
-    // TODO(B10): This round-based swap requires a matchUpId absent from its argument type and never reads it.
-    { [DRAW_DEFINITION]: true, [STRUCTURE_ID]: true, [MATCHUP_ID]: true },
+    // the swap is found by round and participants, so no matchUpId is required
+    { [DRAW_DEFINITION]: true, [STRUCTURE_ID]: true },
     { [ROUND_NUMBER]: true, [VALIDATE]: (value: number) => Number.isInteger(value) && value > 0 },
     {
       [VALIDATE]: (value: unknown) => Array.isArray(value) && value.length === 2 && value.every(isString),
