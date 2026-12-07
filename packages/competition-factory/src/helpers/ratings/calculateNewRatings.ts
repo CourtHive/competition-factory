@@ -1,6 +1,7 @@
 import { ExpectationRule, LOGISTIC_400, ratingUpdate } from './ratingUpdate';
 import ratingsParameters from '@Fixtures/ratings/ratingsParameters';
 import { marginMultiplier } from './ratingsPolicyRules';
+import { reflectInRange } from './eloConversions';
 import { convertRange } from '@Tools/math';
 
 // constants
@@ -86,12 +87,12 @@ export function calculateNewRatings(params: CalculateNewRatings) {
   const convertedWinnerRating = convertRange({
     targetRange: eloRange,
     sourceRange: consideredRange,
-    value: invertedScale ? ratingRange[0] - winnerRating : winnerRating,
+    value: invertedScale ? reflectInRange(winnerRating, ratingRange) : winnerRating,
   });
   const convertedLoserRating = convertRange({
     targetRange: eloRange,
     sourceRange: consideredRange,
-    value: invertedScale ? ratingRange[0] - loserRating : loserRating,
+    value: invertedScale ? reflectInRange(loserRating, ratingRange) : loserRating,
   });
 
   const kMultiplier = marginMultiplier({ ...margin, winnerEloDiff: convertedWinnerRating - convertedLoserRating });
@@ -122,15 +123,23 @@ export function calculateNewRatings(params: CalculateNewRatings) {
     targetRange: consideredRange,
   });
 
+  // an inverted scale is reflected about its midpoint both ways, so its ends map to the ends of the ELO scale
   const updatedWinnerRating = invertedScale
-    ? ratingRange[0] - convertedUpdatedWinnerRating
+    ? reflectInRange(convertedUpdatedWinnerRating, ratingRange)
     : convertedUpdatedWinnerRating;
   let newWinnerRating = Number.parseFloat(updatedWinnerRating.toFixed(decimalPlaces));
-  const updatedLoserRating = invertedScale ? ratingRange[0] - convertedUpdatedLoserRating : convertedUpdatedLoserRating;
+  const updatedLoserRating = invertedScale
+    ? reflectInRange(convertedUpdatedLoserRating, ratingRange)
+    : convertedUpdatedLoserRating;
   let newLoserRating = Number.parseFloat(updatedLoserRating.toFixed(decimalPlaces));
 
-  // a rating that would leave the scale's range is not written
-  if (newWinnerRating < 0 || newLoserRating < 0) {
+  // a rating that would leave the scale's range is not written: below its floor (0 on ELO) or beyond either end
+  if (
+    newWinnerRating < 0 ||
+    newLoserRating < 0 ||
+    !inRange(ratingRange, newWinnerRating) ||
+    !inRange(ratingRange, newLoserRating)
+  ) {
     newWinnerRating = winnerRating;
     newLoserRating = loserRating;
   }

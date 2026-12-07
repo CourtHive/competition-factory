@@ -1,7 +1,9 @@
+import { getRatingConvertedFromELO, getRatingConvertedToELO } from '@Helpers/ratings/eloConversions';
 import { getRoundRobinGroupMatchUps } from '@Helpers/drawTopology/roundRobin/roundRobinGroups';
 import { getDrawTypeCoercion } from '@Generators/drawDefinitions/getDrawTypeCoercion';
 import { getTournamentRecord, setTournamentRecord } from '@Global/state/syncGlobalState';
 import { generatePersons } from '@Assemblies/generators/mocks/generatePersons';
+import { calculateNewRatings } from '@Helpers/ratings/calculateNewRatings';
 import { buildCounters, filterCountersBySet } from '@Scoring/statistics/counters';
 import { accumulate } from '@Functions/reducers/accumulate';
 import { findDrawMatchUp } from '@Acquire/findDrawMatchUp';
@@ -15,6 +17,7 @@ import { JSON2CSV } from '@Tools/json';
 import { ROUND_ROBIN, SINGLE_ELIMINATION } from '@Constants/drawDefinitionConstants';
 import { INVALID_VALUES } from '@Constants/errorConditionConstants';
 import { POLICY_TYPE_DRAWS } from '@Constants/policyConstants';
+import { WTN } from '@Constants/ratingConstants';
 import { MALE } from '@Constants/genderConstants';
 
 describe('published types describe the runtime (types asserted in typeAssertions/followupTypeCorrections.ts)', () => {
@@ -160,5 +163,28 @@ describe('mock gender counts', () => {
       absent.map(({ firstName, lastName }) => `${firstName} ${lastName}`),
     );
     expect(explicitZero.every(({ sex }) => sex === MALE)).toEqual(true);
+  });
+});
+
+describe('inverted-scale rating conversion', () => {
+  it('maps the ends of WTN to the ends of ELO, both ways, and never leaves either scale', () => {
+    expect(getRatingConvertedToELO({ sourceRatingType: WTN, sourceRating: 40 })).toEqual(0);
+    expect(getRatingConvertedToELO({ sourceRatingType: WTN, sourceRating: 39 })).toBeGreaterThan(0);
+    expect(getRatingConvertedToELO({ sourceRatingType: WTN, sourceRating: 1 })).toEqual(3000);
+    expect(getRatingConvertedFromELO({ targetRatingType: WTN, sourceRating: 3000 })).toEqual(1);
+    expect(getRatingConvertedFromELO({ targetRatingType: WTN, sourceRating: 0 })).toEqual(40);
+    expect(getRatingConvertedFromELO({ targetRatingType: WTN, sourceRating: 3500 })).toEqual(1);
+    expect(getRatingConvertedToELO({ sourceRatingType: WTN, sourceRating: 0.5 })).toEqual(3000);
+  });
+
+  it('dynamic WTN ratings reflect about the scale, so a top rating stays on the scale', () => {
+    const result: any = calculateNewRatings({ ratingType: WTN, winnerRating: 1, loserRating: 2 });
+    expect(result.newWinnerRating).toBeGreaterThanOrEqual(1);
+    expect(result.newLoserRating).toBeLessThanOrEqual(40);
+    // the converted ELO of WTN 20 is the middle of the scale, so an even match moves by K / 2 in ELO
+    const even: any = calculateNewRatings({ ratingType: WTN, winnerRating: 20, loserRating: 20 });
+    expect(even.newWinnerRating).toBeLessThan(20);
+    expect(even.newLoserRating).toBeGreaterThan(20);
+    expect(20 - even.newWinnerRating).toBeCloseTo(even.newLoserRating - 20, 1);
   });
 });
