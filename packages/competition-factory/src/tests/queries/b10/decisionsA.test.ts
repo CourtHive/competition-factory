@@ -1,6 +1,13 @@
 import { getParticipantIds } from '@Generators/drawDefinitions/drawTypes/adHoc/drawMatic/getParticipantIds';
 import { participantScheduledMatchUps } from '@Query/matchUps/participantScheduledMatchUps';
 import { calculateNewRatings } from '@Helpers/ratings/calculateNewRatings';
+import { dehydrateMatchUp } from '@Mutate/tournaments/dehydrate';
+import {
+  buildFromSources,
+  extractEventData,
+  extractMatchUps,
+  extractParticipants,
+} from '@Generators/ingestion/buildFromSources/buildFromSources';
 import { describe, expect, it } from 'vitest';
 
 // constants
@@ -46,5 +53,26 @@ describe('calculateNewRatings', () => {
     const atFloor: any = calculateNewRatings({ ratingType: 'ELO', winnerRating: 0, loserRating: 2 });
     expect(atFloor.newLoserRating).toEqual(0);
     expect(atFloor.newWinnerRating).toBeGreaterThan(0);
+  });
+});
+
+describe('dehydrateMatchUp', () => {
+  it("keeps a stored schedule's recorded end of play", () => {
+    const schedule = { scheduledDate: '2026-12-07', endTime: '2026-12-08T00:20', endDate: '2026-12-08' };
+    const stored: any = dehydrateMatchUp({ matchUpId: 'm1', schedule } as any);
+    expect(stored.schedule).toEqual(schedule);
+  });
+});
+
+describe('ingestion extractors', () => {
+  it('return a list only, while buildFromSources refuses the same source and names the field', () => {
+    const single = { tournamentMatchUps: { matchUps: { matchUpId: 'only' } } };
+    expect(extractMatchUps(single)).toEqual([]);
+    expect(extractParticipants({ tournamentParticipants: { participants: { participantId: 'p' } } })).toEqual([]);
+    expect(extractEventData({ eventData: { drawsData: { drawId: 'd' }, participants: {} } }).drawsData).toEqual([]);
+    expect(extractMatchUps({ tournamentMatchUps: { matchUps: [{ matchUpId: 'a' }] } })).toEqual([{ matchUpId: 'a' }]);
+    const refused: any = buildFromSources([single]);
+    expect(refused.error).toBeDefined();
+    expect(refused.info).toContain('matchUps');
   });
 });
