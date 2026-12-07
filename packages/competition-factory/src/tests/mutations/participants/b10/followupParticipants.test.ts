@@ -327,3 +327,25 @@ describe('addEventEntryPairs uuids', () => {
     expect(uuids).toEqual(['first-uuid', 'last-uuid']);
   });
 });
+
+describe('addParticipant input', () => {
+  it('stores and returns a copy, leaving the caller participant untouched', () => {
+    individualsTournament(0);
+    const participant: any = {
+      person: { standardGivenName: '  Given ', standardFamilyName: 'Family', sex: 'M' },
+      participantName: 'Given  Family',
+      participantType: INDIVIDUAL,
+      participantRole: COMPETITOR,
+    };
+    const snapshot = structuredClone(participant);
+    const result: any = tournamentEngine.addParticipant({ participant, returnParticipant: true });
+    expect(result.success).toEqual(true);
+    expect(participant).toEqual(snapshot);
+    const { participantId } = result.participant;
+    expect(typeof participantId).toEqual('string');
+    expect(result.participant.participantName).toEqual('Given Family');
+
+    participant.participantName = 'Changed Afterwards';
+    expect(tournamentEngine.findParticipant({ participantId }).participant.participantName).toEqual('Given Family');
+  });
+});
