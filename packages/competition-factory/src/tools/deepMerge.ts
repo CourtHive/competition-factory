@@ -9,16 +9,18 @@ export function deepMerge(existing, incoming, arrayMerge?: boolean | string[]) {
   const keys = unique(Object.keys(existing).concat(Object.keys(incoming)));
 
   return keys.reduce<Record<string, unknown>>((merged, key) => {
-    // TODO(B10): An incoming zero, false or empty string retains the previous value.
-    if (!incoming[key]) {
+    // only an absent (undefined or null) value defers to the other side: an incoming 0, false or '' is a value
+    if (incoming[key] === undefined || incoming[key] === null) {
       merged[key] = existing[key];
-    } else if (!existing[key]) {
+    } else if (existing[key] === undefined || existing[key] === null) {
       merged[key] = incoming[key];
     } else if (typeof existing[key] !== typeof incoming[key]) {
       merged[key] = incoming[key];
+    } else if (Array.isArray(existing[key]) !== Array.isArray(incoming[key])) {
+      // a list replaced by an object (or the reverse) is a replacement: there is nothing to merge element-wise
+      merged[key] = incoming[key];
     } else if (Array.isArray(existing[key])) {
       if (arrayMerge === true || (Array.isArray(arrayMerge) && arrayMerge.includes(key))) {
-        // TODO(B10): When a list is replaced by an object, array-merge mode calls map on the object.
         const mergedArrays = unique(
           existing[key].map((e) => JSON.stringify(e)).concat(incoming[key].map((i: unknown) => JSON.stringify(i))),
         ).map((u) => JSON.parse(u));

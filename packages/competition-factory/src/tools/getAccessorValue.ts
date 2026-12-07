@@ -1,7 +1,6 @@
 import { makeDeepCopy } from './makeDeepCopy';
 
 type ProcessKeysArgs = {
-  significantCharacters?: boolean;
   attributes: string[];
   targetElement: any;
 };
@@ -19,44 +18,22 @@ export function getAccessorValue({ element, accessor }: { element?: unknown; acc
   if (values.length) result.values = values;
   return result;
 
-  function processKeys({ targetElement, attributes = [], significantCharacters }: ProcessKeysArgs) {
+  // Each key is read from the object the previous key reached: a missing (undefined or null) key ends the path, so a
+  // later key is never matched on the wrong object. A present 0, false or '' is a value.
+  function processKeys({ targetElement, attributes = [] }: ProcessKeysArgs) {
     for (const [index, attribute] of attributes.entries()) {
-      // TODO(B10): A missing intermediate key can match a later key on the wrong object.
-      // A present zero or false is also skipped by this truthiness check.
-      if (targetElement?.[attribute]) {
-        const remainingKeys = attributes.slice(index + 1);
-        if (!remainingKeys.length) {
-          if (!value) value = targetElement[attribute];
-          if (!values.includes(targetElement[attribute])) {
-            values.push(targetElement[attribute]);
-          }
-        } else if (Array.isArray(targetElement[attribute])) {
-          const values = targetElement[attribute];
-          values.forEach((nestedTarget) =>
-            processKeys({
-              targetElement: nestedTarget,
-              attributes: remainingKeys,
-            }),
-          );
-        } else {
-          targetElement = targetElement[attribute];
-          checkValue({ targetElement, index });
-        }
-      }
-    }
+      const next = targetElement?.[attribute];
+      if (next === undefined || next === null) return;
 
-    function checkValue({ targetElement, index }) {
-      if (targetElement && index === attributes.length - 1 && ['string', 'number'].includes(typeof targetElement)) {
-        const extractedValue = significantCharacters ? targetElement.slice(0, significantCharacters) : targetElement;
-
-        if (value) {
-          if (!values.includes(extractedValue)) {
-            values.push(extractedValue);
-          }
-        } else {
-          value = extractedValue;
-          values.push(extractedValue);
-        }
+      const remainingKeys = attributes.slice(index + 1);
+      if (!remainingKeys.length) {
+        if (value === undefined) value = next;
+        if (!values.includes(next)) values.push(next);
+      } else if (Array.isArray(next)) {
+        next.forEach((nestedTarget) => processKeys({ targetElement: nestedTarget, attributes: remainingKeys }));
+        return;
+      } else {
+        targetElement = next;
       }
     }
   }

@@ -3,7 +3,8 @@ import { copySnapshot } from './runtime';
 export function definedAttributes(obj: object, ignoreFalse?: boolean, ignoreEmptyArrays?: boolean, shallow?: boolean) {
   if (typeof obj !== 'object' || obj === null) return obj;
   if (!copySnapshot.enabled) shallow = true;
-  // TODO(B10): Passing a top-level pairings array returns an object with numeric keys.
+  // an array in stays an array: its elements are treated as the elements of a nested array are
+  if (Array.isArray(obj)) return shallow ? [...obj] : obj.map(definedElement);
   return defined(obj, ignoreFalse, ignoreEmptyArrays, shallow);
 }
 

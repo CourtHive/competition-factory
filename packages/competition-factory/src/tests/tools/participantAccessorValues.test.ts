@@ -56,12 +56,22 @@ test('accessorValues can target person.sex when participantType: PAIR', () => {
   );
   expect(Object.keys(targetParticipant.ratings)).not.toBeUndefined();
 
+  // participants[0] is an INDIVIDUAL: it has no individualParticipants, so the path finds nothing (the root
+  // person.sex is not read in place of the missing intermediate key)
+  expect(participants[0].participantType).toEqual(INDIVIDUAL);
   const { value, values } = getAccessorValue({
     element: participants[0],
     accessor: 'individualParticipants.person.sex',
   });
-  expect(value).toEqual(MALE);
-  expect(values).toEqual([MALE]);
+  expect(value).toBeUndefined();
+  expect(values).toBeUndefined();
+
+  const pairResult = getAccessorValue({
+    element: ratedParticipant,
+    accessor: 'individualParticipants.person.sex',
+  });
+  expect(pairResult.value).toEqual(MALE);
+  expect(pairResult.values).toEqual([MALE]);
 
   const state = tournamentEngine.getTournament();
   targetParticipant = state.tournamentRecord.participants.find(

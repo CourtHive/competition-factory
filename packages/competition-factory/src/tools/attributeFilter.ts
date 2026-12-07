@@ -73,11 +73,16 @@ export function attributeFilter(params?: AttributeFilterArgs<unknown> | null): u
         } else {
           const value = (valuesObject as Record<string, unknown>)[vKey];
           const exclude = Array.isArray(tobj) && !tobj.includes(value);
-          // TODO(B10): At the root, an excluded value leaves earlier fields in the output, so key order changes the result.
-          if (exclude) return false;
+          // An excluded value excludes the whole record: fields copied before it are cleared, so the result does not
+          // depend on key order. An array member is then dropped; a root or nested object keeps no fields.
+          if (exclude) {
+            for (const copiedKey of Object.keys(outputObject)) delete outputObject[copiedKey];
+            return false;
+          }
 
-          // TODO(B10): An OR template for ordinary team names selects neither alternative here.
-          if (templateObject[vKey] || (wildcard && templateObject[vKey] !== false)) {
+          // read the template through the OR key, so `{ 'a||b': true }` selects both `a` and `b`
+          const templateValue = templateObject[templateKey];
+          if (templateValue || (wildcard && templateValue !== false)) {
             outputObject[vKey] = value;
           }
         }
