@@ -90,10 +90,12 @@ export function scheduledSortedMatchUps<T extends ScheduleSortable = HydratedMat
     for (const scheduledTime of sortedTimeKeys) {
       const timeGroup = timeGroups[scheduledTime];
 
+      // a round the profile does not list follows every profiled round (it sorted level with the first); order kept
+      const sortValue = (matchUp: T) => profileHash[getHash(matchUp)] ?? Number.POSITIVE_INFINITY;
       timeGroup.sort((a, b) => {
-        const sortValueA = profileHash[getHash(a)] || 0;
-        const sortValueB = profileHash[getHash(b)] || 0;
-        return sortValueA - sortValueB;
+        const sortValueA = sortValue(a);
+        const sortValueB = sortValue(b);
+        return sortValueA === sortValueB ? 0 : sortValueA - sortValueB;
       });
 
       sortedMatchUps.push(...timeGroup);

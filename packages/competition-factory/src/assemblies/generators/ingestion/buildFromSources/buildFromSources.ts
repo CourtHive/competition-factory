@@ -210,16 +210,29 @@ type EntryInfo = Pick<Entry, 'entryStage' | 'entryStatus'>;
 
 type EventDataEnvelope = Partial<EventDataDoc> & { eventData?: Partial<EventDataDoc> };
 
-export function extractEventData(raw: unknown): EventDataDoc {
+// The event data as found: collections are not checked, so buildFromSources can refuse one that is not an array.
+function readEventData(raw: unknown): EventDataDoc {
   const root = unwrapKeys(peelDataEnvelope(raw), ['tournamentPublicEventData']) as EventDataEnvelope | undefined;
   const eventDataNode = root?.eventData ?? root;
   return {
     tournamentInfo: eventDataNode?.tournamentInfo,
     eventInfo: eventDataNode?.eventInfo,
-    // collections are returned as found; buildFromSources refuses one that is not an array
     drawsData: eventDataNode?.drawsData ?? [],
     participants: root?.participants ?? eventDataNode?.participants ?? [],
   };
+}
+
+// a collection that is not a list (a single object, a malformed source) yields none
+const listOnly = (values: unknown): unknown[] => (Array.isArray(values) ? values : []);
+
+/**
+ * The event data in a published response. `drawsData` and `participants` are always lists: a source holding anything
+ * else there yields an empty list. `buildFromSources` given the same source refuses it with `INVALID_VALUES` and names
+ * the field, which is how to learn why.
+ */
+export function extractEventData(raw: unknown): EventDataDoc {
+  const doc = readEventData(raw);
+  return { ...doc, drawsData: listOnly(doc.drawsData), participants: listOnly(doc.participants) };
 }
 
 // A collection as found in a source, and the field it was found under, so a refusal can name it.
@@ -239,14 +252,20 @@ function readParticipants(raw: unknown): FoundCollection {
   return { values: root?.participants ?? [], field: 'participants' };
 }
 
-// The collection is returned as found; buildFromSources refuses one that is not an array.
+/**
+ * The matchUps in a published response, always as a list: a source holding anything else yields an empty list.
+ * `buildFromSources` given the same source refuses it with `INVALID_VALUES` and names the field.
+ */
 export function extractMatchUps(raw: unknown): unknown[] {
-  return readMatchUps(raw).values as unknown[];
+  return listOnly(readMatchUps(raw).values);
 }
 
-// The collection is returned as found; buildFromSources refuses one that is not an array.
+/**
+ * The participants in a published response, always as a list: a source holding anything else yields an empty list.
+ * `buildFromSources` given the same source refuses it with `INVALID_VALUES` and names the field.
+ */
 export function extractParticipants(raw: unknown): unknown[] {
-  return readParticipants(raw).values as unknown[];
+  return listOnly(readParticipants(raw).values);
 }
 
 // --------------------------------------------------------------- classifier
@@ -358,6 +377,7 @@ const SCHEDULE_KEYS = [
   'timeModifiers',
   'lock',
   'endTime',
+  'endDate',
 ];
 
 function cleanSchedule(sch: Record<string, unknown>) {
@@ -1412,7 +1432,7 @@ type CollectedSources = { eventDataDocs: EventDataDoc[]; matchUpDocs: unknown[];
 // it stands for one item or a truncated list.
 function collectSource(kind: SourceKind, value: unknown, collected: CollectedSources): string | undefined {
   if (kind === EVENT_DATA) {
-    const doc = extractEventData(value);
+    const doc = readEventData(value);
     if (!Array.isArray(doc.drawsData)) return 'drawsData';
     if (!Array.isArray(doc.participants)) return 'participants';
     const tournamentEvents = (doc.tournamentInfo as { eventInfo?: unknown } | undefined)?.eventInfo;

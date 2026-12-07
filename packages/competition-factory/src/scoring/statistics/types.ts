@@ -1,3 +1,4 @@
+import type { RallyShot } from '@Types/scoring/types';
 /**
  * Statistics Types
  *
@@ -61,6 +62,8 @@ export interface PointWithMetadata {
 
   // Rally information (from hive-eye: rally is a NUMBER)
   rally?: number; // Rally length (number of shots)
+  // every shot of the rally, when recorded (the point-by-point parser produces them): counted per shot, by hand
+  shots?: RallyShot[];
 
   // First serve information (present on 2nd serve after fault)
   first_serve?: {

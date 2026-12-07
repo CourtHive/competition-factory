@@ -1,5 +1,6 @@
 import { entityIdMismatch, EntityParams } from '@Helpers/parameters/entityIdMismatch';
 import { resolveOperatorMatchContext } from './resolveOperatorMatchContext';
+import { matchUpFiltersRefusal } from '@Validators/matchUpFilters';
 import { getTournamentId } from '@Global/state/globalState';
 import { findEvent } from '@Acquire/findEvent';
 import { isObject } from '@Tools/objects';
@@ -35,6 +36,11 @@ export function paramsMiddleware(
   if (methodName === 'matchUpActions' && params.operatorAudience !== undefined)
     return resolveOperatorMatchContext(tournamentRecords, params);
   if (params._middleware === false) return params;
+
+  // a filter value a filter cannot read would match nothing, silently: refused at the public boundary
+  const filtersRefusal =
+    matchUpFiltersRefusal(params.matchUpFilters) ?? matchUpFiltersRefusal(params.contextFilters, 'contextFilters');
+  if (filtersRefusal) return filtersRefusal;
 
   const payload = methodName ? PAYLOADS[methodName] : undefined;
   const refusal =

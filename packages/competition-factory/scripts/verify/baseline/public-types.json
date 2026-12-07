@@ -908,9 +908,6 @@
     "matchUps.getRoundMatchUps": {
       "ret:index": 2
     },
-    "matchUps.participantScheduledMatchUps": {
-      "param:index": 1
-    },
     "positionTargets": {
       "param:index": 1,
       "ret:index": 1

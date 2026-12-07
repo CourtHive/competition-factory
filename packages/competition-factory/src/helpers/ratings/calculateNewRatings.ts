@@ -127,22 +127,17 @@ export function calculateNewRatings(params: CalculateNewRatings) {
   const updatedWinnerRating = invertedScale
     ? reflectInRange(convertedUpdatedWinnerRating, ratingRange)
     : convertedUpdatedWinnerRating;
-  let newWinnerRating = Number.parseFloat(updatedWinnerRating.toFixed(decimalPlaces));
   const updatedLoserRating = invertedScale
     ? reflectInRange(convertedUpdatedLoserRating, ratingRange)
     : convertedUpdatedLoserRating;
-  let newLoserRating = Number.parseFloat(updatedLoserRating.toFixed(decimalPlaces));
 
-  // a rating that would leave the scale's range is not written: below its floor (0 on ELO) or beyond either end
-  if (
-    newWinnerRating < 0 ||
-    newLoserRating < 0 ||
-    !inRange(ratingRange, newWinnerRating) ||
-    !inRange(ratingRange, newLoserRating)
-  ) {
-    newWinnerRating = winnerRating;
-    newLoserRating = loserRating;
-  }
+  // a rating that would leave the scale's range is clamped to it, and never below 0: the update is kept, bounded
+  const floor = Math.max(0, Math.min(...ratingRange));
+  const ceiling = Math.max(...ratingRange);
+  const bounded = (rating: number) =>
+    Number.parseFloat(Math.min(ceiling, Math.max(floor, rating)).toFixed(decimalPlaces));
+  const newWinnerRating = bounded(updatedWinnerRating);
+  const newLoserRating = bounded(updatedLoserRating);
 
   return { newWinnerRating, newLoserRating };
 }

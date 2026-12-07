@@ -14,6 +14,8 @@ export const EVENT_WITHDRAWAL_REQUESTS = 'eventWithdrawalRequests';
 export const FACTORY = 'factory';
 export const FLIGHT_PROFILE = 'flightProfile';
 export const GROUPING_ATTRIBUTE = 'groupingAttribute';
+// the grouping value a generated team stands for, stored when the team is generated
+export const GROUPING_VALUE = 'groupingValue';
 export const LINEUPS = 'lineUps';
 export const LINKED_TOURNAMENTS = 'linkedTournamentsIds';
 export const MUTATION_LOCKS = 'mutationLocks';

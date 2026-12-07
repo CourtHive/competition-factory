@@ -20,18 +20,21 @@ import type { MatchUp } from '@Types/tournamentTypes';
  * @property {string[]} scheduledMatchUps[date] - The match-ups scheduled for the specified date.
  */
 
-type ParticiapntScheduledMatchUps = {
+type ParticiapntScheduledMatchUps<T> = {
   scheduleAttributes?: string[];
-  matchUps?: (MatchUp | HydratedMatchUp)[];
+  matchUps?: T[];
 };
 
-export function participantScheduledMatchUps({
+export function participantScheduledMatchUps<T extends MatchUp | HydratedMatchUp>({
   scheduleAttributes = ['scheduledDate', 'scheduledTime'],
   matchUps = [],
-}: ParticiapntScheduledMatchUps) {
+}: ParticiapntScheduledMatchUps<T>) {
   if (!validMatchUps(matchUps)) return { error: MISSING_MATCHUPS };
   if (!Array.isArray(scheduleAttributes)) return { error: INVALID_VALUES };
 
+  // a time-only matchUp whose scheduledTime is a bare time (HH:MM) has no date to be filed under: it is returned
+  // in undatedMatchUps, sorted by time, rather than dropped
+  const undatedMatchUps: T[] = [];
   const scheduledMatchUps = matchUps
     .filter(Boolean)
     .filter(({ schedule }) => hasSchedule({ schedule, scheduleAttributes }))
@@ -40,28 +43,29 @@ export function participantScheduledMatchUps({
       // a matchUp selected by any one schedule attribute is returned: a date-only matchUp under its date, and a
       // time-only matchUp under the date its ISO scheduledTime carries
       const date = extractDate(schedule?.scheduledDate) || extractDate(schedule?.scheduledTime);
-      // TODO(B10): A time-only matchUp whose scheduledTime is a bare time has no date to be returned under.
       if (date) {
         if (dateMatchUps[date]) {
           dateMatchUps[date].push(matchUp);
         } else {
           dateMatchUps[date] = [matchUp];
         }
+      } else {
+        undatedMatchUps.push(matchUp);
       }
       return dateMatchUps;
     }, {});
 
-  // sort all date matchUps
-  const dates = Object.keys(scheduledMatchUps);
-  dates.forEach((date) => {
-    // a matchUp without a time follows the timed matchUps of its date, in the order supplied
-    (scheduledMatchUps as Record<string, (MatchUp | HydratedMatchUp)[]>)[date].sort((a, b) => {
-      const aTime = extractTime(a.schedule?.scheduledTime);
-      const bTime = extractTime(b.schedule?.scheduledTime);
-      if (!aTime || !bTime) return Number(!aTime) - Number(!bTime);
-      return timeSort(aTime, bTime);
-    });
-  });
+  // a matchUp without a time follows the timed matchUps of its date, in the order supplied
+  const byTime = (a: T, b: T) => {
+    const aTime = extractTime(a.schedule?.scheduledTime);
+    const bTime = extractTime(b.schedule?.scheduledTime);
+    if (!aTime || !bTime) return Number(!aTime) - Number(!bTime);
+    return timeSort(aTime, bTime);
+  };
+  for (const date of Object.keys(scheduledMatchUps)) {
+    (scheduledMatchUps as Record<string, T[]>)[date].sort(byTime);
+  }
+  undatedMatchUps.sort(byTime);
 
-  return { ...SUCCESS, scheduledMatchUps };
+  return { ...SUCCESS, scheduledMatchUps, undatedMatchUps };
 }

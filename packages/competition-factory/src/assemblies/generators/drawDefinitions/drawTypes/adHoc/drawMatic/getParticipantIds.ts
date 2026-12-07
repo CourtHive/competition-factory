@@ -57,6 +57,13 @@ export function getParticipantIds(params: ParticipantSelectionArgs): ResultType 
         info: { invalidParticipantIds },
       });
   } else {
+    // a participant entered in more than one stage would be paired twice in one round: refused, as a repeated request is
+    const repeated = enteredParticipantIds.filter((id, i) => enteredParticipantIds.indexOf(id) !== i);
+    if (repeated.length)
+      return decorateResult({
+        result: { error: DUPLICATE_VALUE },
+        info: { duplicateParticipantIds: [...new Set(repeated)] },
+      });
     participantIds = enteredParticipantIds;
   }
 

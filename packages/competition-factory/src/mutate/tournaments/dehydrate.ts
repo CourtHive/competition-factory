@@ -82,6 +82,9 @@ const STORED_SCHEDULE_KEYS = new Set([
   'courtAnnotation',
   'courtId',
   'courtOrder',
+  // the recorded end of play, and the next calendar day it fell on when play crossed midnight
+  'endDate',
+  'endTime',
   'homeParticipantId',
   'lock',
   'official',
