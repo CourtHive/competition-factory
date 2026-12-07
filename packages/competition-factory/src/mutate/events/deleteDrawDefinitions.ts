@@ -238,12 +238,10 @@ export function deleteDrawDefinitions(params: DeleteDrawDefinitionArgs) {
   checkAndUpdateSchedulingProfile({ tournamentRecord });
 
   if (publishedDrawsDeleted) {
-    const drawDetails: Record<string, DrawPublishingDetails | { published: true }> = {};
+    const drawDetails: Record<string, DrawPublishingDetails> = {};
     for (const drawId of updatedDrawIds) {
-      // TODO(B10): The fallback puts published directly on the draw, while DrawPublishingDetails declares it in publishingDetail.
-      drawDetails[drawId] = publishStatus.drawDetails?.[drawId] ?? {
-        published: true,
-      };
+      // a draw listed as published without details keeps its published state where the publish status reads it
+      drawDetails[drawId] = publishStatus.drawDetails?.[drawId] ?? { publishingDetail: { published: true } };
     }
     const result = modifyEventPublishStatus({
       statusObject: { drawDetails },
