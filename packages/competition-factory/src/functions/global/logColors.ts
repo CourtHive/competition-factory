@@ -29,9 +29,6 @@ export const rgbColors = {
   tomato: [255, 99, 71],
 };
 
-// TODO(B10): Without two digits per channel, RGB [1, 16, 0] and [17, 0, 0] both format as 1100.
+// two digits per channel, so the channel boundaries survive: [1, 16, 0] is 011000 and [17, 0, 0] is 110000
 export const rgbToHex = (rgb: readonly number[]) =>
-  rgb.reduce((accum, colorVal) => {
-    accum += colorVal.toString(16);
-    return accum;
-  }, '');
+  rgb.reduce((accum, colorVal) => accum + colorVal.toString(16).padStart(2, '0'), '');

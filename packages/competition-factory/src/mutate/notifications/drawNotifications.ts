@@ -1,4 +1,11 @@
-import { addNotice, deleteNotice, DEFERRED_PAYLOAD, getCapturedStamps, markModified } from '@Global/state/globalState';
+import {
+  addNotice,
+  deleteNotice,
+  DEFERRED_PAYLOAD,
+  getCapturedStamps,
+  getPayloads,
+  markModified,
+} from '@Global/state/globalState';
 import { dropStaleStatusReasons } from '@Mutate/matchUps/matchUpStatus/sideStatusCodes';
 import { matchUpsOf, structuresOf } from '@Helpers/drawTopology/structureMembers';
 import { dropLegacyStatusCodes } from '@Helpers/drawTopology/legacyStatusCodes';
@@ -160,6 +167,9 @@ export function deleteMatchUpsNotice({
   });
   for (const matchUpId of matchUpIds) {
     deleteNotice({ key: matchUpId });
+    // an in-context notice is keyed by its tournament as well
+    if (tournamentId)
+      deleteNotice({ key: inContextNoticeKey(matchUpId, tournamentId), topic: UPDATE_INCONTEXT_MATCHUP });
   }
 
   return { ...SUCCESS };
@@ -401,7 +411,15 @@ type InContextNoticeArgs = {
   drawId?: string;
 };
 
-/** Hydrate only when delivered. The buffer coalesces repeated writes by matchUp id. */
+/**
+ * Tournaments may share a matchUp id, so an in-context notice is keyed by its tournament as well: repeated writes to
+ * one matchUp coalesce, and the same id in another tournament keeps its own notice.
+ */
+function inContextNoticeKey(matchUpId: string, tournamentId?: string) {
+  return tournamentId ? `${tournamentId}|${matchUpId}` : matchUpId;
+}
+
+/** Hydrate only when delivered. The buffer coalesces repeated writes by matchUp, per tournament. */
 export function deferInContextMatchUp(
   { matchUpId, inContextMatchUp, ...identity }: InContextNoticeArgs & { matchUpId: string },
   effects = liveNoticeEffects,
@@ -413,7 +431,7 @@ export function deferInContextMatchUp(
       matchUpId,
     },
     topic: UPDATE_INCONTEXT_MATCHUP,
-    key: matchUpId,
+    key: inContextNoticeKey(matchUpId, identity.tournamentId),
   });
   return { ...SUCCESS };
 }
@@ -431,8 +449,7 @@ export function updateInContextMatchUp({
   addNotice({
     payload: { inContextMatchUp, tournamentId },
     topic: UPDATE_INCONTEXT_MATCHUP,
-    // TODO(B10): Two tournaments sharing a match ID overwrite each other’s pending update.
-    key: inContextMatchUp.matchUpId,
+    key: inContextMatchUp.matchUpId ? inContextNoticeKey(inContextMatchUp.matchUpId, tournamentId) : undefined,
   });
 
   return { ...SUCCESS };
@@ -480,6 +497,12 @@ export function deleteDrawNotice({ tournamentId, eventId, drawId }: DeleteDrawNo
     topic: DELETED_DRAW_IDS,
   });
   deleteNotice({ key: drawId });
+  // seed notices are keyed per structure: purge those the draw's structures queued
+  for (const payload of getPayloads({ topic: MODIFY_SEED_ASSIGNMENTS }) ?? []) {
+    if (payload?.drawId === drawId) {
+      deleteNotice({ key: seedNoticeKey(drawId, payload.structureId), topic: MODIFY_SEED_ASSIGNMENTS });
+    }
+  }
 
   return { ...SUCCESS };
 }
@@ -518,6 +541,11 @@ type AssignmentNoticeArgs = {
   tournamentId?: string;
 };
 
+/** Each structure owns its seeds (a round robin group among them), so its seed notice is keyed by structure. */
+function seedNoticeKey(drawId: string, structureId: string) {
+  return `${drawId}|${structureId}`;
+}
+
 export function modifySeedAssignmentsNotice({
   drawDefinition,
   tournamentId,
@@ -535,8 +563,7 @@ export function modifySeedAssignmentsNotice({
   addNotice({
     payload: { tournamentId, eventId, drawId, structureId, seedAssignments },
     topic: MODIFY_SEED_ASSIGNMENTS,
-    // TODO(B10): Two structures seeded before dispatch share this key and only the last reaches the subscriber.
-    key: drawDefinition!.drawId,
+    key: seedNoticeKey(drawId, structureId),
   });
   modifyDrawNotice({
     structureIds: [structureId],

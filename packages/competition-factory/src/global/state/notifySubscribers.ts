@@ -44,8 +44,8 @@ export function notifySubscribers(params?: NotifySubscribersArgs) {
     if (payloads?.length) callListener({ topic, payloads });
   }
 
-  // TODO(B10): A mutation at epoch millisecond zero does not reach the mutation subscriber.
-  if (mutationStatus && timeStamp && topics.includes(MUTATIONS)) {
+  // a timeStamp of 0 is the epoch, a real instant: only an absent timeStamp withholds the notice
+  if (mutationStatus && timeStamp != null && topics.includes(MUTATIONS)) {
     const mutationPayloads = [{ tournamentId, directives, timeStamp }];
     callListener({
       payloads: mutationPayloads,
@@ -66,7 +66,7 @@ export async function notifySubscribersAsync(params?: NotifySubscribersArgs) {
     if (payloads?.length) await callListener({ topic, payloads });
   }
 
-  if (mutationStatus && timeStamp && topics.includes(MUTATIONS)) {
+  if (mutationStatus && timeStamp != null && topics.includes(MUTATIONS)) {
     const mutationPayloads = [{ tournamentId, directives, timeStamp }];
     await callListener({
       payloads: mutationPayloads,

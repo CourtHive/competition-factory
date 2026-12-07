@@ -103,6 +103,9 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
+// an in-context notice is buffered under its tournament and matchUp
+const inContextKey = (tournamentId: string, matchUpId: string) => `${tournamentId}|${matchUpId}`;
+
 function fresh(drawProfile = {}, policyDefinitions = {}, nonRandom = 1, hasLineUps = true) {
   vi.useFakeTimers({ toFake: ['Date'] });
   vi.setSystemTime(new Date('2026-11-08T12:00:00.000Z'));
@@ -273,7 +276,11 @@ it('clearing a double exit shares the reset score with its unwound product', () 
 });
 
 it('writes a TEAM line finishing order before its scored-time schedule and interleaves its notices', () => {
-  const { drawId, matchUps } = fresh({ drawSize: 4, eventType: TEAM, tieFormat: resolveTieFormat(USTA_COLLEGE) });
+  const { drawId, matchUps, record } = fresh({
+    drawSize: 4,
+    eventType: TEAM,
+    tieFormat: resolveTieFormat(USTA_COLLEGE),
+  });
   const dual = matchUps.find((m) => m.tieMatchUps?.length && m.roundNumber === 1 && m.roundPosition === 1)!;
   const line = dual.tieMatchUps![0];
   const buffers: { topic: string; key?: string }[][] = [];
@@ -294,9 +301,9 @@ it('writes a TEAM line finishing order before its scored-time schedule and inter
   expect(keys.indexOf('orderOfFinish')).toBeGreaterThan(-1);
   expect(keys.indexOf('schedule')).toBeGreaterThan(keys.indexOf('orderOfFinish'));
   expect(buffers.at(-1)).toEqual([
-    { topic: UPDATE_INCONTEXT_MATCHUP, key: line.matchUpId },
+    { topic: UPDATE_INCONTEXT_MATCHUP, key: inContextKey(record.tournamentId, line.matchUpId) },
     { topic: MODIFY_MATCHUP, key: line.matchUpId },
-    { topic: UPDATE_INCONTEXT_MATCHUP, key: dual.matchUpId },
+    { topic: UPDATE_INCONTEXT_MATCHUP, key: inContextKey(record.tournamentId, dual.matchUpId) },
     { topic: MODIFY_MATCHUP, key: dual.matchUpId },
   ]);
 });
@@ -404,10 +411,10 @@ it('a carry correction preserves raw notice interleaving and the landing reset k
   });
   writeNative('d', source.matchUpId, scenario.steps[0].outcome as object, scenario.steps[0].params);
   expect(buffers.at(-1)).toEqual([
-    { topic: UPDATE_INCONTEXT_MATCHUP, key: source.matchUpId },
+    { topic: UPDATE_INCONTEXT_MATCHUP, key: inContextKey(record.tournamentId, source.matchUpId) },
     { topic: MODIFY_MATCHUP, key: source.matchUpId },
     { topic: MODIFY_MATCHUP, key: relay.matchUpId },
-    { topic: UPDATE_INCONTEXT_MATCHUP, key: landing.matchUpId },
+    { topic: UPDATE_INCONTEXT_MATCHUP, key: inContextKey(record.tournamentId, landing.matchUpId) },
     { topic: MODIFY_MATCHUP, key: landing.matchUpId },
   ]);
   expect(Object.keys(landing).indexOf('winningSide')).toBeGreaterThan(Object.keys(landing).indexOf('matchUpFormat'));
@@ -710,7 +717,9 @@ it(
     expect(Object.hasOwn(dual, 'tieFormatId')).toBe(false);
     expect(observed.at(-1)?.[0]).toBe(UPDATE_INCONTEXT_MATCHUP);
     const buffer = buffers.at(-1)!;
-    const lineCallback = buffer.findIndex((n) => n.topic === UPDATE_INCONTEXT_MATCHUP && n.key === line.matchUpId);
+    const lineCallback = buffer.findIndex(
+      (n) => n.topic === UPDATE_INCONTEXT_MATCHUP && n.key === inContextKey(record.tournamentId, line.matchUpId),
+    );
     const otherModifications = buffer.flatMap((n, index) =>
       n.topic === MODIFY_MATCHUP && n.key !== line.matchUpId && n.key !== dual.matchUpId ? [index] : [],
     );
