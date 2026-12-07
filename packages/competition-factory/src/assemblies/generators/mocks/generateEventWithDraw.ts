@@ -15,6 +15,7 @@ import { getParticipantId } from '@Functions/global/extractors';
 import { isValidExtension } from '@Validators/isValidExtension';
 import { addExtension } from '@Mutate/extensions/addExtension';
 import { generateParticipants } from './generateParticipants';
+import { countedGenders } from './generatePersons';
 import { definedAttributes } from '@Tools/definedAttributes';
 import { rebuildPairsAsMixed } from './rebuildPairsAsMixed';
 import { withMockCollectionIds } from './mockCollectionIds';
@@ -202,7 +203,8 @@ function generateEventParticipants({
     uuids: drawProfile.uuids || participantsProfile?.uuids || uuids,
     ratingsParameters,
     participantType,
-    gendersCount,
+    // a gender tallied at 0 was not requested; an explicit 0 would ask for none of it
+    gendersCount: countedGenders(gendersCount),
     idPrefix,
     category,
     random,

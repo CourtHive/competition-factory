@@ -1,6 +1,7 @@
 import { createTeamsFromParticipantAttributes } from '@Mutate/participants/createTeamsFromAttributes';
 import { getParticipantId } from '@Functions/global/extractors';
 import { generateParticipants } from './generateParticipants';
+import { countedGenders } from './generatePersons';
 import { getParticipantsCount } from './getParticipantsCount';
 import { addParticipantsRecorded } from './recordedWrites';
 import { generateRange } from '@Tools/arrays';
@@ -50,7 +51,8 @@ export function addTournamentParticipants({
     participantsCount,
     participantType,
     uuids: idPool,
-    gendersCount,
+    // a gender tallied at 0 was not requested; an explicit 0 would ask for none of it
+    gendersCount: gendersCount && countedGenders(gendersCount),
     random,
   });
   if (generated.error) return generated;

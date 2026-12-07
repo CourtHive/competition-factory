@@ -1,18 +1,21 @@
 import { getRoundRobinGroupMatchUps } from '@Helpers/drawTopology/roundRobin/roundRobinGroups';
 import { getDrawTypeCoercion } from '@Generators/drawDefinitions/getDrawTypeCoercion';
 import { getTournamentRecord, setTournamentRecord } from '@Global/state/syncGlobalState';
+import { generatePersons } from '@Assemblies/generators/mocks/generatePersons';
 import { buildCounters, filterCountersBySet } from '@Scoring/statistics/counters';
 import { accumulate } from '@Functions/reducers/accumulate';
 import { findDrawMatchUp } from '@Acquire/findDrawMatchUp';
 import mocksEngine from '@Assemblies/engines/mock';
 import tournamentEngine from '@Engines/syncEngine';
 import { describe, expect, it } from 'vitest';
+import { createSeededRandom } from '@Tools/prng';
 import { JSON2CSV } from '@Tools/json';
 
 // constants
 import { ROUND_ROBIN, SINGLE_ELIMINATION } from '@Constants/drawDefinitionConstants';
 import { INVALID_VALUES } from '@Constants/errorConditionConstants';
 import { POLICY_TYPE_DRAWS } from '@Constants/policyConstants';
+import { MALE } from '@Constants/genderConstants';
 
 describe('published types describe the runtime (types asserted in typeAssertions/followupTypeCorrections.ts)', () => {
   it('a per-draw-type coercion threshold is returned as the number the policy holds', () => {
@@ -142,5 +145,20 @@ describe('statistics hand categories', () => {
 describe('accumulate', () => {
   it('sums numeric strings as numbers', () => {
     expect(accumulate([1, '2' as any, 3])).toEqual(6);
+  });
+});
+
+describe('mock gender counts', () => {
+  it('an explicit 0 is a count, not an absent one that falls through to the requested sex', () => {
+    const generate = (gendersCount) =>
+      generatePersons({ count: 6, sex: MALE, gendersCount, random: createSeededRandom(7) }).persons;
+    const explicitZero: any = generate({ [MALE]: 0 });
+    const absent: any = generate({});
+    // absent, the six are drawn as males; with none requested by gender they are drawn without one and then kept
+    // to the requested sex, so the same seed draws different persons
+    expect(explicitZero.map(({ firstName, lastName }) => `${firstName} ${lastName}`)).not.toEqual(
+      absent.map(({ firstName, lastName }) => `${firstName} ${lastName}`),
+    );
+    expect(explicitZero.every(({ sex }) => sex === MALE)).toEqual(true);
   });
 });
