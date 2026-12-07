@@ -17,6 +17,7 @@ import {
   INVALID_ENTRY_STATUS,
   INVALID_STAGE,
   INVALID_TIE_FORMAT,
+  INVALID_VALUES,
   PARTICIPANT_NOT_FOUND,
   STRUCTURE_NOT_FOUND,
   VENUE_NOT_FOUND,
@@ -26,6 +27,36 @@ const { USTA_BREWER_CUP } = tieFormatConstants;
 
 // a copy that later in-place edits cannot reach
 const recordsState = () => structuredClone(getTournamentRecords());
+
+// a stored record edited the way an import or an earlier write could leave it
+const editRecord = (edit: (tournamentRecord: any) => void) => {
+  const { tournamentRecord } = tournamentEngine.getTournament();
+  edit(tournamentRecord);
+  expect(tournamentEngine.setState(tournamentRecord).success).toEqual(true);
+};
+
+const FORMAT = 'SET3-S:6/TB7';
+const twoCollections = {
+  winCriteria: { valueGoal: 2 },
+  collectionDefinitions: [
+    {
+      collectionName: 'Singles',
+      matchUpFormat: FORMAT,
+      matchUpType: 'SINGLES',
+      collectionId: 'c1',
+      matchUpCount: 2,
+      matchUpValue: 1,
+    },
+    {
+      collectionName: 'Doubles',
+      matchUpFormat: FORMAT,
+      matchUpType: 'DOUBLES',
+      collectionId: 'c2',
+      matchUpCount: 1,
+      matchUpValue: 1,
+    },
+  ],
+};
 
 function unenteredParticipantIds() {
   const { participants } = tournamentEngine.getParticipants();
@@ -357,5 +388,25 @@ describe('addOnlineResource notifies only on change', () => {
     expect(result.success).toEqual(true);
     expect(notices.length).toEqual(1);
     globalState.setSubscriptions({ subscriptions: { [MODIFY_MATCHUP]: () => undefined } });
+  });
+});
+
+describe('updateTieMatchUpScore checks the dual tally before writing', () => {
+  it('refuses a round robin dual whose stored group holds no positionAssignments, writing nothing', () => {
+    const {
+      drawIds: [drawId],
+    } = mocksEngine.generateTournamentRecord({
+      drawProfiles: [{ drawSize: 4, eventType: TEAM_EVENT, drawType: 'ROUND_ROBIN', tieFormat: twoCollections }],
+      setState: true,
+    });
+    editRecord((tournamentRecord) => {
+      for (const group of tournamentRecord.events[0].drawDefinitions[0].structures[0].structures)
+        delete group.positionAssignments;
+    });
+    const dual = tournamentEngine.allTournamentMatchUps({ matchUpFilters: { matchUpTypes: ['TEAM'] } }).matchUps[0];
+    const before = recordsState();
+    const result: any = tournamentEngine.updateTieMatchUpScore({ drawId, matchUpId: dual.matchUpId });
+    expect(result.error).toEqual(INVALID_VALUES);
+    expect(recordsState()).toEqual(before);
   });
 });

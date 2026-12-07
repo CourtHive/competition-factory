@@ -1,6 +1,6 @@
 import { generateTieMatchUpScore } from '@Query/matchUp/tieMatchUpScore/generateTieMatchUpScore';
 import { resolveTieScoreSource } from '@Query/hierarchical/tieFormats/resolveTieScoreSource';
-import { modifyMatchUpScore, retallyDual } from '@Mutate/matchUps/score/modifyMatchUpScore';
+import { dualTallyRefusal, modifyMatchUpScore, retallyDual } from '@Mutate/matchUps/score/modifyMatchUpScore';
 import { setFirstClassOrExtension } from '@Mutate/extensions/setFirstClassOrExtension';
 import { resolveTieFormat } from '@Query/hierarchical/tieFormats/resolveTieFormat';
 import { firstClassOrExtension } from '@Helpers/extensions/firstClassOrExtension';
@@ -30,6 +30,7 @@ import {
   MatchUp,
   MatchUpStatusUnion,
   Score,
+  Structure,
   TieScoreSourceEnum,
   Tournament,
 } from '@Types/tournamentTypes';
@@ -78,7 +79,15 @@ export function updateTieMatchUpScore(params: UpdateTieMatchUpScoreArgs): {
 
   const { matchUp, structure } = result;
 
-  if (!matchUp.tieMatchUps) return { error: INVALID_MATCHUP };
+  const { disableAutoCalc, scoreIsReported, refusal } = preflightDual({
+    tournamentRecord,
+    drawDefinition,
+    removeScore,
+    structure,
+    matchUp,
+    event,
+  });
+  if (refusal) return refusal;
 
   ensureSideLineUps({
     tournamentId: tournamentRecord?.tournamentId,
@@ -87,18 +96,6 @@ export function updateTieMatchUpScore(params: UpdateTieMatchUpScoreArgs): {
     drawDefinition,
     event,
   });
-
-  const disableAutoCalc = firstClassOrExtension({
-    element: matchUp,
-    attribute: 'disableAutoCalc',
-    name: DISABLE_AUTO_CALC,
-  });
-
-  // a tieFormat declaring scoreSource: REPORTED states that the aggregate is authoritative and the lines
-  // are unpopulated by design, so there is nothing to derive a score FROM. disableAutoCalc is the
-  // per-matchUp manual override of the same effect; REPORTED is the declarative, inherited one.
-  const scoreIsReported =
-    resolveTieScoreSource({ drawDefinition, structure, matchUp, event }) === TieScoreSourceEnum.REPORTED;
 
   if (disableAutoCalc || scoreIsReported) {
     if (!removeScore) {
@@ -179,7 +176,7 @@ export function updateTieMatchUpScore(params: UpdateTieMatchUpScoreArgs): {
     TO_BE_PLAYED;
 
   const removeWinningSide = !!(matchUp.winningSide && !hasWinner);
-  const hasResults = matchUp.tieMatchUps.find(
+  const hasResults = (matchUp.tieMatchUps ?? []).find(
     ({ score, winningSide, matchUpStatus }) =>
       (score?.sets?.length && (score.sets[0].side1Score || score.sets[0].side2Score)) ||
       (matchUpStatus && completedMatchUpStatuses.includes(matchUpStatus)) ||
@@ -277,4 +274,32 @@ function resolveTournamentId(params: UpdateTieMatchUpScoreArgs & { tournamentRec
     drawId: params.drawDefinition?.drawId,
     eventId: params.event?.eventId,
   });
+}
+
+/**
+ * A matchUp that is not a dual is refused. Whether the dual's score is its own (disableAutoCalc) or reported (a tieFormat declaring scoreSource: REPORTED states
+ * that the aggregate is authoritative and the lines are unpopulated by design, so there is nothing to derive a score
+ * FROM; disableAutoCalc is the per-matchUp manual override of the same effect). Every other path writes and ends in
+ * the dual's tally, and a tally that would refuse is refused here, before any write.
+ */
+function preflightDual(args: {
+  tournamentRecord: Tournament;
+  drawDefinition: DrawDefinition;
+  removeScore?: boolean;
+  structure?: Structure;
+  matchUp: MatchUp;
+  event?: Event;
+}) {
+  const { drawDefinition, structure, matchUp, event, removeScore } = args;
+  if (!matchUp.tieMatchUps) return { refusal: { error: INVALID_MATCHUP } };
+  const disableAutoCalc = firstClassOrExtension({
+    element: matchUp,
+    attribute: 'disableAutoCalc',
+    name: DISABLE_AUTO_CALC,
+  });
+  const scoreIsReported =
+    resolveTieScoreSource({ drawDefinition, structure, matchUp, event }) === TieScoreSourceEnum.REPORTED;
+  const keepsStoredScore = (disableAutoCalc || scoreIsReported) && !removeScore;
+  const refusal: { error?: ErrorType } | undefined = keepsStoredScore ? undefined : dualTallyRefusal(args);
+  return { disableAutoCalc, scoreIsReported, refusal };
 }

@@ -827,6 +827,24 @@ const followUpCases: AuditCase[] = [
         drawId,
       }),
   },
+  {
+    method: 'updateTieMatchUpScore',
+    late: 'a round robin dual whose stored group holds no positionAssignments, so its tally refuses',
+    setup: () => {
+      const {
+        drawIds: [drawId],
+      } = mocksEngine.generateTournamentRecord({
+        drawProfiles: [{ drawSize: 4, eventType: TEAM_EVENT, drawType: 'ROUND_ROBIN', tieFormat }],
+        setState: true,
+      });
+      editRecord((tournamentRecord) => {
+        for (const group of firstDraw(tournamentRecord).structures[0].structures) delete group.positionAssignments;
+      });
+      const dual = tournamentEngine.allTournamentMatchUps({ matchUpFilters: { matchUpTypes: [TEAM] } }).matchUps[0];
+      return { drawId, matchUpId: dual.matchUpId };
+    },
+    call: ({ drawId, matchUpId }) => tournamentEngine.updateTieMatchUpScore({ drawId, matchUpId }),
+  },
 ];
 
 describe('a public mutation that refuses leaves the stored state as it was', () => {
