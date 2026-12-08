@@ -559,9 +559,7 @@ function addParticipantDrawEntrySeedings({
   if (seedValue != null) {
     // seedings is returned as built, so an event type is an own key of a plain object rather than an idRecord key
     // getParticipantMap gives every participant its seedings; an event without an eventType keeps the key "undefined"
-    const seedings = participantMap[id].participant.seedings as NonNullable<
-      MappedParticipant['participant']['seedings']
-    >;
+    const seedings = participantMap[id].participant.seedings!;
     const eventSeedings = ownArray(seedings, String(eventType));
 
     if (mainSeedingAssignments) {
