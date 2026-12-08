@@ -29,3 +29,4 @@
 ##### Event types
 
 - Pass `addEvent` an `eventType` of `SINGLES`, `DOUBLES`, `TEAM` or `HYBRID`, or omit it for the `SINGLES` default: any other value is refused with `INVALID_EVENT_TYPE`, writing nothing and sending no notices, where 7.x stored the value and reported success. [#6887](https://github.com/CourtHive/competition-factory/pull/6887)
+- Give `addEvent` (and `mocksEngine` event and draw profiles) a `category.type` of `AGE`, `BOTH` or `LEVEL`, a `surfaceCategory` from `SurfaceCategoryEnum` and an `eventLevel` from `TournamentLevelEnum`, or omit them; `modifyEvent` likewise for `category.type`. Any other value is refused with `INVALID_VALUES` (7.x stored it as given). #B68
