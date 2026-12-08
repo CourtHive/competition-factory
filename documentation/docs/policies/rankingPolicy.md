@@ -378,8 +378,13 @@ The highest threshold `<= drawSize` is used.
 ### Flight-Specific
 
 ```js
-{ 1: { flights: { 1: 1000, 2: 500 } } }
+{ 1: { flights: [1000, 500] } }
+// or within a level:
+{ 1: { level: { 1: { flights: [1000, 500] } } } }
 ```
+
+The list is read by `flightNumber` (flight 1 is the first entry). A level that names the flight wins over the
+definition's own `flights`, and a flight the list does not name falls through to the definition's `value`.
 
 ### Won/Lost Accessors
 

@@ -58,9 +58,11 @@ export function getAwardPoints({
     // only an object definition holds a level or a value of its own: any other definition is the candidate itself
     const definition = isObject(obj) ? obj : undefined;
     const targetElement = getTargetElement(level, definition?.level);
+    // most specific first: the level's flight, the level, the definition's own flight, the definition's value
     const candidates = [
       getFlightValue(flightNumber, targetElement),
       targetElement,
+      getFlightValue(flightNumber, definition),
       definition?.value ?? definition?.v ?? obj,
     ];
     // the first candidate that names a number decides; a number written as text is read as that number
