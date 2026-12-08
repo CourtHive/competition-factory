@@ -55,7 +55,7 @@ type ModifyPairAssignmentResult = ResultType & {
 // the declared request
 export function modifyPairAssignment(params: ModifyPairAssignmentArgs): ModifyPairAssignmentResult;
 // eslint-disable-next-line no-redeclare -- overload implementation
-export function modifyPairAssignment(params): ModifyPairAssignmentResult {
+export function modifyPairAssignment(params: ModifyPairAssignmentArgs): ModifyPairAssignmentResult {
   const paramsCheck = checkRequiredParameters(params, [
     { [EVENT]: true, [TOURNAMENT_RECORD]: true, [UUIDS]: false },
     {
@@ -181,7 +181,8 @@ export function modifyPairAssignment(params): ModifyPairAssignmentResult {
   }
 
   const eventEntriesBefore = entriesKey(event.entries);
-  event.entries = event.entries.map(
+  // the replacement was found among the event's entries above: the list is there
+  event.entries = (event.entries ?? []).map(
     (entry: Entry) =>
       // replace previous pair participantId with newPairParticipantid
       // remove replacmentIndividualParticipantId from event.entries

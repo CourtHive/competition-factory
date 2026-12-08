@@ -63,7 +63,10 @@ export function getBlockSortedRandomDrawPositions({
   const drawPositions: (number | number[])[] = [];
 
   validSeedBlocks.forEach((seedBlock) => processSeedBlock(seedBlock, byesToPlace, drawPositions, strictOrder, rng));
-  const blockSortedRandom = drawPositions.map((p) => (Array.isArray(p) ? shuffleArray(p, random) : p)).flat(Infinity);
+  // flattened to any depth, only drawPositions remain
+  const blockSortedRandom = drawPositions
+    .map((p) => (Array.isArray(p) ? shuffleArray(p, random) : p))
+    .flat(Infinity) as number[];
 
   if (isOdd(byesToPlace)) {
     const blockFirstSeedNumbers = validSeedBlocks.map((block) => block.seedNumbers[0]);
