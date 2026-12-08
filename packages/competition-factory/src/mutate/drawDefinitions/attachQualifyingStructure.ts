@@ -102,7 +102,7 @@ export function attachQualifying(params: AttachQualifyingArgs) {
   drawDefinition.structures.push(structure);
   drawDefinition.links.push(link);
 
-  resequenceStructures({ drawDefinition });
+  resequenceStructures({ drawDefinition, structureId: structure.structureId });
 
   // an ad hoc qualifying structure lists the qualifying stage's entrants (`writeAdHocRoster`)
   writeAdHocRoster({ drawDefinition, structure });

@@ -286,7 +286,7 @@ engine.attachQualifyingStructure({
 });
 ```
 
-Refused with `QUALIFYING_CAPACITY_EXCEEDED` when the qualifiers this structure produces exceed what the round takes: while nobody is placed in the target structure, or the round is not yet fed, the drawPositions the round has less the qualifiers every other qualifying structure already sends there; once the round is fed and participants are placed, the round's qualifier positions not yet fed (none, once its qualifying structures produce them all). The round is `link.target.roundNumber` (default 1); `getAvailableQualifyingTargets` reports each round's `availableQualifiersCount`, the limit applied here. A structure attached to a round already fed is a parallel qualifying structure: it shares the round's qualifying pool, its candidates being the pool less those positioned in the other structures, and is renamed (`Qualifying B`, ...) when its name is already taken.
+Refused with `QUALIFYING_CAPACITY_EXCEEDED` when the qualifiers this structure produces exceed what the round takes: while nobody is placed in the target structure, or the round is not yet fed, the drawPositions the round has less the qualifiers every other qualifying structure already sends there; once the round is fed and participants are placed, the round's qualifier positions not yet fed (none, once its qualifying structures produce them all). The round is `link.target.roundNumber` (default 1); `getAvailableQualifyingTargets` reports each round's `availableQualifiersCount`, the limit applied here. A structure attached to a round already fed is a parallel qualifying structure: it shares the round's qualifying pool, its candidates being the pool less those positioned in the other structures, and is renamed (`Qualifying B`, ...) when its name is already taken. A structure attached in front of a qualifying structure is its chain's sequence 1, and each structure its qualifiers go on into is at least one sequence later; the qualifying structures of other chains keep their `stageSequence`.
 
 ---
 
@@ -1324,7 +1324,8 @@ const { removedMatchUpIds, removedStructureIds } = engine.removeStructure({
 ```
 
 Removing a qualifying structure removes it, the qualifying structures that feed it and their links. Its entries stay
-in the draw, unplaced. The structure it fed keeps its qualifier positions, and any qualifiers already placed there
+in the draw, unplaced. The qualifying structures that remain keep their `stageSequence`, and so the entries each draws
+on: a second stage whose first stage is removed is still sequence 2, and takes a new first stage attached to it. The structure it fed keeps its qualifier positions, and any qualifiers already placed there
 keep their positions.
 
 One of several [parallel qualifying structures](./generation/generateDrawDefinition.md) is removed the same way: the
