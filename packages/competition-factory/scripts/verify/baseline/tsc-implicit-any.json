@@ -7,7 +7,6 @@
   "src/assemblies/generators/drawDefinitions/drawTypes": 48,
   "src/assemblies/generators/drawDefinitions/drawTypes/roundRobin": 1,
   "src/assemblies/generators/drawDefinitions/generateDrawDefinition": 31,
-  "src/assemblies/generators/mocks": 160,
   "src/assemblies/generators/simulation": 32,
   "src/assemblies/generators/tournamentRecords": 35,
   "src/functions/global": 1,
