@@ -121,11 +121,23 @@ export function getMatchUpDependencies(params: GetMatchUpDependenciesArgs): {
 
   let matchUps: HydratedMatchUp[] | undefined = targetMatchUps;
 
+  // The given draw's own matchUps. Participant dependencies are read from the participants hydration places on each
+  // matchUp (its sides, and the potential participants `nextMatchUps` adds), so they are read in context, as the
+  // records' matchUps are; with the draw's record, when there is one, for the pairs' individual participants.
+  // Otherwise the stored matchUps, which `structureOf` places by matchUpId; the result declares them hydrated.
+  const readDrawMatchUps = (): HydratedMatchUp[] | undefined =>
+    includeParticipantDependencies
+      ? allDrawMatchUps({
+          tournamentRecord: recordHolding(allTournamentRecords, drawDefinition) ?? tournamentRecord,
+          nextMatchUps: true,
+          inContext: true,
+          drawDefinition,
+        }).matchUps
+      : (allDrawMatchUps({ drawDefinition }).matchUps as HydratedMatchUp[] | undefined);
+
   if (positionLinks.length) {
     // without a record, the links are the given draw's: its own matchUps are the ones the links read
-    // a draw given alone is read without context: stored matchUps, which `structureOf` places by matchUpId
-    const drawMatchUps = () =>
-      matchUps?.length ? matchUps : (allDrawMatchUps({ drawDefinition }).matchUps as HydratedMatchUp[] | undefined);
+    const drawMatchUps = () => (matchUps?.length ? matchUps : readDrawMatchUps());
     if (!params.coversAllDraws)
       matchUps =
         params.competitionMatchUps ??
@@ -309,11 +321,7 @@ export function getMatchUpDependencies(params: GetMatchUpDependenciesArgs): {
     // malformed round link is refused either way
     const goesTo = readGoesTo(drawDefinition);
     if (goesTo?.error) return goesTo;
-    if (!matchUps?.length) {
-      // Stored matchUps, read without context; the result declares them hydrated. `structureOf` places a stored
-      // matchUp by its matchUpId, as it names no structure.
-      matchUps = allDrawMatchUps({ drawDefinition }).matchUps as HydratedMatchUp[] | undefined;
-    }
+    if (!matchUps?.length) matchUps = readDrawMatchUps();
     // sources before the matchUps they feed, as the competition branch sorts them: a qualifying structure added to a
     // draw follows MAIN in its structures, and its seats then inherited none of the qualifying round's own sources
     const stageKey = (matchUp: HydratedMatchUp) => ({ ...stageOf.get(structureOf(matchUp)), ...matchUp });
@@ -349,6 +357,14 @@ export function getMatchUpDependencies(params: GetMatchUpDependenciesArgs): {
     matchUps,
     ...SUCCESS,
   };
+}
+
+/** the record whose events hold the draw */
+function recordHolding(tournamentRecords: Tournament[], drawDefinition?: DrawDefinition): Tournament | undefined {
+  if (!drawDefinition) return undefined;
+  return tournamentRecords.find((record) =>
+    record.events?.some((event) => event.drawDefinitions?.some(({ drawId }) => drawId === drawDefinition.drawId)),
+  );
 }
 
 /**
