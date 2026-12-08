@@ -1,5 +1,5 @@
 import { getTargetElement } from './getTargetElement';
-import { isConvertableInteger } from '@Tools/math';
+import { awardNumber } from './awardValue';
 import { isObject } from '@Tools/objects';
 import type { FlightConfig } from '@Types/rankingTypes';
 
@@ -43,11 +43,8 @@ export function getAwardPoints({
       targetElement,
       definition?.value ?? definition?.v ?? obj,
     ];
-    const value = candidates.find(
-      // a whole number written as a string is accepted and returned as written, as it always was
-      (candidate): candidate is number =>
-        (typeof candidate === 'number' && Number.isFinite(candidate)) || isConvertableInteger(candidate),
-    );
+    // the first candidate that names a number decides; a number written as text is read as that number
+    const value = candidates.map(awardNumber).find((candidate) => candidate !== undefined);
     return { value };
   };
 
@@ -100,10 +97,13 @@ export function getAwardPoints({
     awardDefined = [s, d].some((value) => value !== undefined);
 
     requireWin = s === undefined ? defaultDef?.requireWin : sizeDefined.requireWin;
-  } else if (isConvertableInteger(valueObj) && winAccessor === undefined) {
+  } else if (winAccessor === undefined) {
     // when using participantWon non-objects are not valid
-    awardPoints = valueObj;
-    awardDefined = true;
+    const flatValue = awardNumber(valueObj);
+    if (flatValue !== undefined) {
+      awardPoints = flatValue;
+      awardDefined = true;
+    }
   }
 
   if (flightNumber && flights?.pct?.[flightNumber]) {

@@ -56,7 +56,7 @@ const { awardPoints, awardDefined, requireWin } = tools.rankings.getAwardPoints(
 });
 ```
 
-**Purpose:** Handles level-keyed values (`{ level: { 1: 1000, 2: 500 } }`), draw size thresholds (`[{ threshold: 16, value: 800 }]`), flight lookups, and `won`/`lost` accessors. `awardDefined` tells an explicit `0` (no points) from a value object that sets no award for the level, draw size or flight.
+**Purpose:** Handles level-keyed values (`{ level: { 1: 1000, 2: 500 } }`), draw size thresholds (`[{ threshold: 16, value: 800 }]`), flight lookups, and `won`/`lost` accessors. `awardDefined` tells an explicit `0` (no points) from a value object that sets no award for the level, draw size or flight. An award written as numeric text (`'40'`, `{ value: '40' }`) is returned as the number it names.
 
 ---
 
