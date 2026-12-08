@@ -373,13 +373,17 @@ The `level` parameter passed to `getTournamentPoints` selects the value.
 
 ```js
 { 1: [
-  { threshold: 16, value: 500 },
-  { threshold: 32, value: 800 },
-  { threshold: 64, value: 1000 },
+  { drawSize: 64, threshold: true, value: 1000 },
+  { drawSize: 32, threshold: true, value: 800 },
+  { drawSize: 16, threshold: true, value: 500 },
+  { value: 300 },
 ] }
 ```
 
-The highest threshold `<= drawSize` is used.
+An entry with `threshold: true` applies to its `drawSize` and to every larger draw. An entry naming the draw size
+exactly is used first; otherwise the first threshold entry that applies, in list order, so list the largest first; and
+otherwise the entry with no `drawSize` or `drawSizes`. Here a draw of 16 or 24 earns 500, 32 or 48 earns 800, 64 or 128
+earns 1000, and a draw of 8 earns 300.
 
 ### Flight-Specific
 
