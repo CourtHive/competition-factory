@@ -390,7 +390,7 @@ export type DisciplineUnion = `${DisciplineEnum}` | (string & {});
 export enum CategoryEnum {
   AGE = 'AGE',
   BOTH = 'BOTH',
-  LEVEL = 'LEVEL',
+  RATING = 'RATING',
 }
 export type CategoryUnion = `${CategoryEnum}`;
 

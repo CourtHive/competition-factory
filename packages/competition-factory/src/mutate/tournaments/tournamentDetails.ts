@@ -1,4 +1,5 @@
 import { addNotes, removeNotes } from '@Mutate/base/addRemoveNotes';
+import { categoryTypeRefusal } from '@Validators/categoryTypeRefusal';
 import { requireParams } from '@Helpers/parameters/requireParams';
 import { addNotice } from '@Global/state/globalState';
 
@@ -242,6 +243,11 @@ type SetTournamentCategoriesArgs = {
 export function setTournamentCategories({ tournamentRecord, categories }: SetTournamentCategoriesArgs) {
   const paramsCheck = requireParams({ tournamentRecord }, [TOURNAMENT_RECORD]);
   if (paramsCheck.error) return paramsCheck;
+  // a category written with a type outside its vocabulary is refused, not stored as given (or dropped)
+  for (const category of categories ?? []) {
+    const typeRefusal = categoryTypeRefusal(category);
+    if (typeRefusal) return typeRefusal;
+  }
   categories = (categories ?? []).filter((category) => category.categoryName && category.type);
 
   // Reject any removal that would leave an event.category orphaned. The join key matches what consumers use

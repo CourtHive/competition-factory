@@ -797,7 +797,7 @@
     },
     "CategoryEnum": {
       "type": "string",
-      "enum": ["AGE", "BOTH", "LEVEL"]
+      "enum": ["AGE", "BOTH", "RATING"]
     },
     "DisciplineEnum": {
       "type": "string",

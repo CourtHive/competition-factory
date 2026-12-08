@@ -1,4 +1,5 @@
 import { nonTeamTieFormatRefusal } from '@Validators/nonTeamTieFormat';
+import { categoryTypeRefusal } from '@Validators/categoryTypeRefusal';
 import { eventTypeRefusal } from '@Validators/eventTypeRefusal';
 import { nowIso } from '@Tools/clock';
 
@@ -38,6 +39,8 @@ export function updateEventProposal({ sanctioningRecord, eventProposalId, update
   const { eventProposalId: _ignored, ...safeUpdates } = updates;
   const typeRefusal = eventTypeRefusal(safeUpdates.eventType);
   if (typeRefusal) return typeRefusal;
+  const categoryRefusal = categoryTypeRefusal(safeUpdates.category);
+  if (categoryRefusal) return categoryRefusal;
   // judged as the proposal would stand after the update: a tieFormat on a proposal that is not TEAM is refused
   const updated = { ...event, ...safeUpdates };
   const tieFormatRefusal = nonTeamTieFormatRefusal(updated, updated.eventType);

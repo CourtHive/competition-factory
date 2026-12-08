@@ -3,7 +3,7 @@ import { INVALID_VALUES, type ErrorType } from '@Constants/errorConditionConstan
 import type { CategoryUnion } from '@Types/tournamentTypes';
 
 // keyed by the union, so the compiler holds it complete without the enum at run time
-const CATEGORY_TYPES: Record<CategoryUnion, true> = { AGE: true, BOTH: true, LEVEL: true };
+const CATEGORY_TYPES: Record<CategoryUnion, true> = { AGE: true, BOTH: true, RATING: true };
 
 /** a CategoryEnum member */
 export const isCategoryType = (value: unknown): value is CategoryUnion =>
