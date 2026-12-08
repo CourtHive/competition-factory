@@ -60,6 +60,7 @@ type BlockingMatchUp = {
   relation: 'source' | 'playedSource' | 'dependent';
   matchUpStatus?: MatchUpStatusUnion;
   structureId?: string;
+  containerStructureId?: string;
   roundNumber?: number;
   matchUpId: string;
 } & Placement;
@@ -134,11 +135,14 @@ export function playedOrderRefusal({
   const describe = (id: string, relation: BlockingMatchUp['relation']): BlockingMatchUp => {
     const hydrated = inContext.get(id);
     const stored = facts[id];
+    // the two ids name one place, so both come from the same reading: hydrated where there is one, else stored
+    const { structureId, containerStructureId } = hydrated?.structureId ? hydrated : (stored ?? {});
     return {
       ...placementOfId(id),
       matchUpStatus: stored?.matchUpStatus ?? hydrated?.matchUpStatus,
       roundNumber: stored?.roundNumber ?? hydrated?.roundNumber,
-      structureId: hydrated?.structureId ?? stored?.structureId,
+      structureId,
+      ...(containerStructureId && { containerStructureId }),
       matchUpId: id,
       relation,
     };

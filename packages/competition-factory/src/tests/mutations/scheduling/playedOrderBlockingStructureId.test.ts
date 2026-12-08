@@ -51,6 +51,7 @@ describe('a played-order refusal names the structure of each blocking matchUp', 
 
       const blocking = single.context.blockingMatchUps.find(({ matchUpId }) => matchUpId === source!.matchUpId);
       expect(blocking.structureId).toEqual(source!.structureId);
+      expect(blocking.containerStructureId).toEqual(source!.containerStructureId);
       expect(single.context.blockingMatchUps).toEqual(bulk.context.blockingMatchUps);
     });
   }
@@ -102,11 +103,12 @@ describe('a played-order refusal names the structure of each blocking matchUp', 
       expect(single.error).toEqual(ANACHRONISM);
       const blocking = single.context.blockingMatchUps.find((blocker) => blocker.matchUpId === source.matchUpId);
       expect(blocking.structureId).toEqual(source.structureId);
+      expect(blocking.containerStructureId).toEqual(source.containerStructureId);
       expect(single.context.blockingMatchUps).toEqual(bulk.context.blockingMatchUps);
     });
 
-    // a group's tie lines block nothing today: were they ever to, which structure names them is an open question
-    // (hydration names a line's container, its dual its group), and this case should fail to raise it
+    // a group's tie lines block nothing today; were they ever to, they would be named as their dual is (the group, in
+    // its round robin), though hydration names a line by the round robin alone: this case should fail to raise that
     it("a group dual's tie line dated after a dependent playoff dual blocks nothing", () => {
       const { drawId, matchUpDependencies, byId, playoffDual } = generate();
       const line = [...byId.values()].find(

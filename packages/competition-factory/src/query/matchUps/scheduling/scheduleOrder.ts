@@ -71,8 +71,10 @@ export type MatchUpDependencies = DependencyGraph;
 /** what the played order reads of a STORED matchUp: where it is placed, whether it was played, and how it is named */
 export type StoredPlayedOrderFacts = Placement & {
   matchUpStatus?: MatchUpStatusUnion;
-  /** the structure that holds the matchUp, as a hydrated matchUp names it: a round robin's group, a dual's structure */
+  /** the structure that holds the matchUp, as hydration names it: a round robin's group, a dual's structure */
   structureId?: string;
+  /** the round robin that holds the group, as hydration names it */
+  containerStructureId?: string;
   roundNumber?: number;
   played: boolean;
 };
@@ -91,13 +93,13 @@ export function drawPlayedOrderFacts(
   // to find that out, on every write of a scheduler's run, was most of a direct run's cost on a large draw
   if (!batched && !storedMatchUpPlaced(drawDefinition)) return undefined;
   const rawMatchUps: MatchUp[] = allDrawMatchUps({ drawDefinition, inContext: false }).matchUps ?? [];
-  const structureIds = holdingStructureIds(drawDefinition);
+  const structureIds = matchUpStructureIds(drawDefinition);
   const facts: DrawPlayedOrderFacts = {};
   for (const matchUp of rawMatchUps) {
     facts[matchUp.matchUpId] = {
       ...storedPlacement(matchUp),
       matchUpStatus: matchUp.matchUpStatus,
-      structureId: structureIds.get(matchUp.matchUpId),
+      ...structureIds.get(matchUp.matchUpId),
       roundNumber: matchUp.roundNumber,
       played: wasPlayed(matchUp),
     };
@@ -105,15 +107,23 @@ export function drawPlayedOrderFacts(
   return facts;
 }
 
-/** by matchUpId, the structure that stores the matchUp, or the dual it is a line of */
-function holdingStructureIds(drawDefinition: DrawDefinition): Map<string, string> {
-  const structureIds = new Map<string, string>();
-  const place = (structure: Structure) => {
+type StructureIds = { structureId: string; containerStructureId?: string };
+
+/**
+ * By matchUpId, the `structureId` and `containerStructureId` a hydrated round robin matchUp carries: the structure that
+ * stores the matchUp, or the dual it is a line of, and the round robin holding that group
+ */
+function matchUpStructureIds(drawDefinition: DrawDefinition): Map<string, StructureIds> {
+  const structureIds = new Map<string, StructureIds>();
+  const place = (structure: Structure, containerStructureId?: string) => {
+    const ids: StructureIds = containerStructureId
+      ? { structureId: structure.structureId, containerStructureId }
+      : { structureId: structure.structureId };
     for (const matchUp of matchUpsOf(structure) ?? []) {
-      structureIds.set(matchUp.matchUpId, structure.structureId);
-      for (const { matchUpId } of matchUp.tieMatchUps ?? []) structureIds.set(matchUpId, structure.structureId);
+      structureIds.set(matchUp.matchUpId, ids);
+      for (const { matchUpId } of matchUp.tieMatchUps ?? []) structureIds.set(matchUpId, ids);
     }
-    for (const member of structuresOf(structure) ?? []) place(member);
+    for (const member of structuresOf(structure) ?? []) place(member, structure.structureId);
   };
   for (const structure of drawDefinition.structures ?? []) place(structure);
   return structureIds;
