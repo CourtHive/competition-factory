@@ -1,13 +1,13 @@
 import { rereadTargets } from '@Mutate/drawDefinitions/matchUpGovernor/rereadTargets';
-import { withdrawDirectedPositions } from './removeDirectedParticipants';
-import { directScoredParticipants } from './directParticipants';
+import { withdrawDirectedPositions, type RemoveDirectedParticipantsArgs } from './removeDirectedParticipants';
+import { directScoredParticipants, type DirectParticipantsArgs } from './directParticipants';
 import { isAdHoc } from '@Query/drawDefinition/isAdHoc';
 import type { ResultType } from '@Types/factoryTypes';
 import { SUCCESS } from '@Constants/resultConstants';
 
 /** A line entered without a winner may still decide its dual on the other lines. */
 export function placeRetalliedWinner(
-  params,
+  params: RemoveDirectedParticipantsArgs & Omit<DirectParticipantsArgs, 'targetData'> & { matchUpTieId: string },
   winningSide: number | undefined,
   previousDirectionWithdrawn = false,
 ): ResultType {
@@ -20,9 +20,11 @@ export function placeRetalliedWinner(
     if (withdrawn.error) return withdrawn;
   }
   rereadTargets(params);
+  // targets were found above, so the dual they are read from is in hand; a reread replaces both or leaves them
+  const targetData = params.targetData!;
   return directScoredParticipants(
-    { ...params, projectedWinningSide: winningSide, winningSide },
-    params.targetData.matchUp.drawPositions,
+    { ...params, targetData, projectedWinningSide: winningSide, winningSide },
+    targetData.matchUp!.drawPositions,
     undefined,
     'placeRetalliedWinner',
   );

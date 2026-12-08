@@ -161,13 +161,15 @@ it('propagates no loser line-up when the stored loser matchUp is missing from th
 it('refuses a BYE target that holds no drawPositions', () => {
   const { tournamentRecord, drawDefinition, matchUpsMap, main, consolation, at } = fmlcDraw();
   const matchUp = at(main.structureId, 1, 1);
+  // malformed on purpose: a BYE target with no drawPositions, which `positionTargets` never returns
+  const targetData: any = {
+    targetLinks: { byeTargetLink: { target: { structureId: consolation.structureId } } },
+    targetMatchUps: { byeMatchUp: { drawPositions: [] } },
+  };
 
   const result: any = directScoredParticipants(
     {
-      targetData: {
-        targetLinks: { byeTargetLink: { target: { structureId: consolation.structureId } } },
-        targetMatchUps: { byeMatchUp: { drawPositions: [] } },
-      },
+      targetData,
       matchUpId: matchUp.matchUpId,
       inContextDrawMatchUps: [],
       matchUpStatus: COMPLETED,

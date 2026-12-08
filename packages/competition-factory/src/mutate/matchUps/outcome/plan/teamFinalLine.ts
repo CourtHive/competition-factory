@@ -297,7 +297,8 @@ function playPhases(
       removeWinningSide: false,
       context: 'updateTieMatchUpScore',
     });
-    if (tallied.error) return;
+    // a winner to place means the dual's targets were read, and a malformed link was refused before the plan
+    if (tallied.error || !targetData || targetData.error) return;
     const placed = directScoredParticipants(
       {
         ...common,
