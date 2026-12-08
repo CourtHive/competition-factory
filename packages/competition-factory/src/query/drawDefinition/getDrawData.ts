@@ -105,6 +105,9 @@ export type GetDrawDataArgs = {
   event?: Event;
 };
 
+/** A structure's `display` extension: the settings of the public channel when it names one, else the settings. */
+type DisplaySettings = { [PUBLIC_DISPLAY]?: unknown } | undefined;
+
 // NOTE: if { usePublishState: true } then { eventPublishState } or { event } must be provided
 export function getDrawData(params: GetDrawDataArgs): DrawDataResult {
   return withContextExclusion(params, getDrawDataUnredacted);
@@ -206,7 +209,7 @@ function getDrawDataUnredacted(params: GetDrawDataArgs): DrawDataResult {
       });
     })(structure ? [structure] : []);
     const completedStatuses: MatchUp['matchUpStatus'][] = [...completedMatchUpStatuses, BYE];
-    const displaySettings = findExtension({ element: structure, name: DISPLAY }).extension?.value;
+    const displaySettings = findExtension<DisplaySettings>({ element: structure, name: DISPLAY }).extension?.value;
     const structureActive = leafMatchUps.some(isPlayedMatchUp);
     if (structureActive) drawActive = true;
     structureHasMatchUps[structureId] = leafMatchUps.length > 0;
@@ -341,7 +344,7 @@ function getDrawDataUnredacted(params: GetDrawDataArgs): DrawDataResult {
             }
           : {};
 
-        const displaySettings = findExtension({ element: structure, name: DISPLAY }).extension?.value;
+        const displaySettings = findExtension<DisplaySettings>({ element: structure, name: DISPLAY }).extension?.value;
         structureInfo.display = displaySettings?.[PUBLIC_DISPLAY] ?? displaySettings;
         structureInfo.sourceStructureIds = sourceStructureIds[structureId];
         structureInfo.hasDrawFeedProfile = hasDrawFeedProfile[structureId];

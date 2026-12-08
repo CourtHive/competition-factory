@@ -3,7 +3,8 @@ import { intersection } from '@Tools/arrays';
 import { isObject } from '@Tools/objects';
 
 // constants
-import type { Event, TimeItem } from '@Types/tournamentTypes';
+import type { Event, Participant, TimeItem } from '@Types/tournamentTypes';
+import type { EventPublishedSeeding } from '@Types/factoryTypes';
 import { SCALE, SEEDING } from '@Constants/scaleConstants';
 
 export function getEventSeedAssignments({
@@ -13,10 +14,10 @@ export function getEventSeedAssignments({
   participant,
   event,
 }: {
-  publishedSeeding;
+  publishedSeeding?: EventPublishedSeeding;
   usePublishState?: boolean;
   withSeeding?: boolean | Record<string, string>;
-  participant;
+  participant: Participant;
   event: Event;
 }) {
   const eventSeedAssignments: any = {};
@@ -27,19 +28,21 @@ export function getEventSeedAssignments({
     {},
     ...(participant.timeItems ?? [])
       // itemType is optional on a time item: one without it is not a seeding item
-      .filter(({ itemType }) => itemType?.split('.')[1] === SEEDING)
+      .filter((item: TimeItem): item is TimeItem & { itemType: string } => item.itemType?.split('.')[1] === SEEDING)
       .map(({ itemType: seedingScaleName, itemValue: seedValue }: TimeItem & { itemType: string }) => ({
         [seedingScaleName]: seedValue,
       })),
   );
 
-  const eventSeedingScaleNames = (
-    (publishedSeeding?.stageSeedingScaleNames && Object.values(publishedSeeding?.stageSeedingScaleNames)) ||
+  const stageSeedingScaleNames = publishedSeeding?.stageSeedingScaleNames;
+  const seedingScaleNames = publishedSeeding?.seedingScaleNames;
+  const publishedScaleNames = (): string[] => {
+    if (stageSeedingScaleNames) return Object.values(stageSeedingScaleNames);
     // stored as a map by publishEventSeeding; a record written by an earlier version may hold a list
-    (isObject(publishedSeeding?.seedingScaleNames) && Object.values(publishedSeeding.seedingScaleNames)) ||
-    (Array.isArray(publishedSeeding?.seedingScaleNames) && publishedSeeding.seedingScaleNames) ||
-    []
-  ).map(getScaleAccessor);
+    if (isObject(seedingScaleNames) && !Array.isArray(seedingScaleNames)) return Object.values(seedingScaleNames);
+    return Array.isArray(seedingScaleNames) ? seedingScaleNames : [];
+  };
+  const eventSeedingScaleNames = publishedScaleNames().map(getScaleAccessor);
 
   const publishedEventSeedingScaleNames = intersection(Object.keys(seedingScales), eventSeedingScaleNames);
 
@@ -50,10 +53,10 @@ export function getEventSeedAssignments({
   );
 
   if (eventSeedingPublished && publishedEventSeedingScaleNames.length) {
-    if (publishedSeeding?.stageSeedingScaleNames) {
-      const scaleValues = Object.keys(publishedSeeding.stageSeedingScaleNames)
+    if (stageSeedingScaleNames) {
+      const scaleValues = Object.keys(stageSeedingScaleNames)
         .map((key) => {
-          const accessor = getScaleAccessor(publishedSeeding.stageSeedingScaleNames[key]);
+          const accessor = getScaleAccessor(stageSeedingScaleNames[key]);
           const scaleValue = seedingScales[accessor];
           return [key, scaleValue] as const;
         })
