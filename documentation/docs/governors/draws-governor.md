@@ -286,7 +286,7 @@ engine.attachQualifyingStructure({
 });
 ```
 
-Refused with `QUALIFYING_CAPACITY_EXCEEDED` when the qualifiers this structure produces, added to those every other qualifying structure already sends into the same round, exceed the drawPositions that round has. The round is `link.target.roundNumber` (default 1); `getAvailableQualifyingTargets` reports each round's `structuralCapacity`, the limit applied here.
+Refused with `QUALIFYING_CAPACITY_EXCEEDED` when the qualifiers this structure produces exceed what the round takes: while nobody is placed in the target structure, or the round is not yet fed, the drawPositions the round has less the qualifiers every other qualifying structure already sends there; once the round is fed and participants are placed, the round's qualifier positions not yet fed (none, once its qualifying structures produce them all). The round is `link.target.roundNumber` (default 1); `getAvailableQualifyingTargets` reports each round's `availableQualifiersCount`, the limit applied here. A structure attached to a round already fed is a parallel qualifying structure: it shares the round's qualifying pool, its candidates being the pool less those positioned in the other structures, and is renamed (`Qualifying B`, ...) when its name is already taken.
 
 ---
 
@@ -764,7 +764,7 @@ In a TEAM draw only TEAM matchUps are read: a dual's tieMatchUps share its round
 
 ## getAvailableQualifyingTargets
 
-The rounds of a structure that qualifying structures may feed, and how much room each has. Several qualifying structures may feed the same round as long as the qualifiers they produce, in aggregate, do not exceed the drawPositions that round has; `attachQualifyingStructure` enforces that rule. The rest of the numbers describe the placement state so a client can show "already fed by Qualifying (16)" and clamp its offer. Clamp on `remainingCapacity`, not `structuralCapacity`: a position holding a participant or a BYE is not room, so a main whose positions are all filled has none, and a qualifier already placed counts once, against the promise it fulfils.
+The rounds of a structure that qualifying structures may feed, and how much room each has. Several qualifying structures may feed the same round as long as the qualifiers they produce, in aggregate, do not exceed the drawPositions that round has, and, once the round is fed and participants are placed, its qualifier positions; `availableQualifiersCount` is what `attachQualifyingStructure` accepts. The rest of the numbers describe the placement state so a client can show "already fed by Qualifying (16)" and clamp its offer. Clamp on `remainingCapacity`, not `structuralCapacity`: a position holding a participant or a BYE is not room, so a main whose positions are all filled has none, and a qualifier already placed counts once, against the promise it fulfils.
 
 ```js
 const { valid, targets } = engine.getAvailableQualifyingTargets({
@@ -786,8 +786,10 @@ const { valid, targets } = engine.getAvailableQualifyingTargets({
 //     feedingStructures: [{ structureId, structureName: 'Qualifying', qualifiersCount: 16, placeholder: false }],
 //     promisedQualifiers: 16, // qualifiers already sent here by real qualifying structures
 //     reservedQualifiers: 0, // qualifiers a placeholder link reserves; a real structure consumes them
-//     structuralCapacity: 48, // drawPositionsCount - promisedQualifiers: what attach will accept
+//     structuralCapacity: 48, // drawPositionsCount - promisedQualifiers
 //     remainingCapacity: 0, // unfilled - owed - unplaced direct entries: the room a new qualifying has today
+//     availableQualifiersCount: 0, // what attach accepts: structuralCapacity, or, in a fed round with participants
+//     // placed, its qualifier positions not yet fed
 //   },
 // ]
 ```

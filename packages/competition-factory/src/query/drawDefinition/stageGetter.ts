@@ -1,5 +1,6 @@
 import { finishingPositionsOf, traversesByFinishingPosition } from '@Helpers/drawTopology/linkTraversal';
 import { positionAssignmentsOf } from '@Helpers/drawTopology/structureMembers';
+import { getSiblingPositionedIds } from '@Helpers/entries/qualifyingSiblings';
 import { pushGlobalLog } from '@Functions/global/globalLog';
 
 // Query
@@ -131,6 +132,11 @@ export function getStageEntries({
 
       return stageTarget && sameStageSequence && matchesEntryType && targetMatch ? entries.concat(entry) : entries;
     }, []) ?? [];
+
+  // parallel qualifying structures share one pool: a structure's candidates exclude those positioned in its siblings
+  const siblingPositionedIds = structureId ? getSiblingPositionedIds({ drawDefinition, structureId }) : undefined;
+  if (siblingPositionedIds?.size)
+    return entries.filter(({ participantId }) => !siblingPositionedIds.has(participantId));
 
   // handle POSITION entries
   if (structureId && stage === PLAY_OFF) {
