@@ -269,26 +269,16 @@ export function removeDoubleExit(params: RemoveDoubleExitArgs): ResultType {
       return decorateResult({ result: { ...SUCCESS }, stack });
     }
 
-    if (propagatesByeOnDoubleExit(appliedPolicies) || byePropagatedToLoserMatchUp) {
-      // a loser target is reached over a loser link; a seat it does not name is not cleared (`clearDrawPosition`
-      // refuses a missing drawPosition before it writes)
-      if (loserTargetLink && loserTargetDrawPosition !== undefined)
-        removeDirectedBye({
-          drawPosition: loserTargetDrawPosition,
-          targetLink: loserTargetLink,
-          inContextDrawMatchUps,
-          drawDefinition,
-          matchUpsMap,
+    const withdrawBye = propagatesByeOnDoubleExit(appliedPolicies) || byePropagatedToLoserMatchUp;
+    const result = withdrawBye
+      ? removeLoserTargetBye({ params, loserTargetLink, loserTargetDrawPosition })
+      : conditionallyRemoveDrawPosition({
+          ...params,
+          targetMatchUp: loserMatchUp,
+          structure: loserStructure,
+          iteration,
         });
-    } else {
-      const result = conditionallyRemoveDrawPosition({
-        ...params,
-        targetMatchUp: loserMatchUp,
-        structure: loserStructure,
-        iteration,
-      });
-      if (result.error) return decorateResult({ result, stack });
-    }
+    if (result.error) return decorateResult({ result, stack });
   } else if (loserMatchUp?.matchUpStatus === BYE) {
     /**
      * A LOSER TARGET THAT HOLDS A DRAW BYE IS VISITED TOO — to WITHDRAW, and only that.
@@ -324,6 +314,31 @@ export function removeDoubleExit(params: RemoveDoubleExitArgs): ResultType {
   }
 
   return decorateResult({ result: { ...SUCCESS }, stack });
+}
+
+/**
+ * The BYE this cascade sent to the loser target, taken back. A loser target is reached over a loser link; a seat it does
+ * not name is not cleared (`clearDrawPosition` refuses a missing drawPosition before it writes). A refused clear is the
+ * unwind's answer, never walked past.
+ */
+function removeLoserTargetBye({
+  loserTargetDrawPosition,
+  loserTargetLink,
+  params,
+}: {
+  loserTargetDrawPosition?: number;
+  loserTargetLink?: DrawLink;
+  params: RemoveDoubleExitArgs;
+}): ResultType {
+  if (!loserTargetLink || loserTargetDrawPosition === undefined) return { ...SUCCESS };
+  const { inContextDrawMatchUps, drawDefinition, matchUpsMap } = params;
+  return removeDirectedBye({
+    drawPosition: loserTargetDrawPosition,
+    targetLink: loserTargetLink,
+    inContextDrawMatchUps,
+    drawDefinition,
+    matchUpsMap,
+  });
 }
 
 /** the loser target's structure; one the draw does not hold is refused unless only the winner is taken back */
