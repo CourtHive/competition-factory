@@ -15,7 +15,7 @@ import { ensureInt } from '@Tools/ensureInt';
 
 // Constants
 import { IN_PROGRESS, INCOMPLETE, TO_BE_PLAYED } from '@Constants/matchUpStatusConstants';
-import type { MatchUpStatusUnion, Set as SetType } from '@Types/tournamentTypes';
+import type { MatchUpStatusUnion, Score, Set as SetType } from '@Types/tournamentTypes';
 import {
   SET_TIEBREAK_BRACKETS,
   MATCH_TIEBREAK_BRACKETS,
@@ -37,10 +37,22 @@ import {
 
 const VALID_VALUE_KEY_LIST = VALID_VALUE_KEYS.split(',');
 
-export function keyValueMatchUpScore(params) {
+type KeyedMatchUp = Pick<
+  KeyValueScoreArgs,
+  'scoreString' | 'sets' | 'winningSide' | 'matchUpStatus' | 'matchUpFormat'
+> & {
+  score?: Pick<Score, 'scoreStringSide1' | 'sets'>;
+};
+
+export function keyValueMatchUpScore(
+  params: Pick<KeyValueScoreArgs, 'value' | 'auto' | 'checkFormat' | 'shiftFirst' | 'lowSide' | 'matchUpFormat'> & {
+    matchUp: KeyedMatchUp;
+  },
+) {
   const { auto, checkFormat, shiftFirst, lowSide, value, matchUp } = params;
   const { score, winningSide, matchUpStatus, matchUpFormat } = matchUp;
   const scoreString = matchUp.scoreString || score?.scoreStringSide1;
+  // eslint-disable-next-line @typescript-eslint/prefer-nullish-coalescing -- a falsy legacy sets value falls back to the score
   const sets = matchUp.sets || score?.sets;
   const result = keyValueScore({
     scoreString,
@@ -308,10 +320,16 @@ type KeyValueScoreResult = {
   info?: string;
 };
 
+// TODO(B10): A refused key can return an undefined updated flag and preserve an empty status.
+type StoredKeyValueScoreResult = Omit<KeyValueScoreResult, 'matchUpStatus' | 'updated'> & { updated?: boolean } & Pick<
+    KeyValueScoreArgs,
+    'matchUpStatus'
+  >;
+
 /* shiftFirst indicates that SHIFT key refers to first opponent, rather than second */
 export function keyValueScore(params: KeyValueScoreArgs): KeyValueScoreResult;
 // eslint-disable-next-line no-redeclare -- overload implementation
-export function keyValueScore(params) {
+export function keyValueScore(params: KeyValueScoreArgs): StoredKeyValueScoreResult {
   let { lowSide = 1, value } = params;
   let { scoreString, sets = [], winningSide, matchUpStatus } = params;
   const { matchUpFormat, shiftFirst, auto = true } = params;
@@ -346,7 +364,7 @@ export function keyValueScore(params) {
 
   ({ value, scoreString } = normalizeValueAndScore({ analysis, value, scoreString, isShifted }));
 
-  const branchResult: any = processBranch({
+  const branchResult = processBranch({
     analysis,
     lowSide,
     sets,
@@ -490,7 +508,7 @@ function processBranch({
   } else if (([SCORE_JOINER, MATCH_TIEBREAK_JOINER] as readonly unknown[]).includes(value)) {
     info = 'invalid location for joiner';
   } else if (winningSide) {
-    return { earlyReturn: true, updated: false, info: 'matchUp is complete' };
+    return { earlyReturn: true as const, updated: false, info: 'matchUp is complete' };
   } else {
     ({
       info,
