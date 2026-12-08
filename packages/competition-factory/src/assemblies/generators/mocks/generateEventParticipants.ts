@@ -7,15 +7,28 @@ import { coercedGender } from '@Helpers/coercedGender';
 import { isGendered } from '@Validators/isGendered';
 
 // constants and types
+import type { MockEventProfile, MockParticipantsProfile } from '@Types/mocksTypes';
 import { MAIN, QUALIFYING } from '@Constants/drawDefinitionConstants';
+import type { Participant, Tournament } from '@Types/tournamentTypes';
 import { INDIVIDUAL, PAIR } from '@Constants/participantConstants';
 import { MALE, FEMALE, MIXED } from '@Constants/genderConstants';
 import { DOUBLES, SINGLES } from '@Constants/eventConstants';
-import { Participant } from '@Types/tournamentTypes';
 import type { ResultType } from '@Types/factoryTypes';
 import type { HydratedParticipant } from '@Types/hydrated';
 
-export function generateEventParticipants(params): ResultType & {
+type GenerateEventParticipantsArgs = {
+  // an existing event's attributes, or a new event's as its profile gives them
+  event: Pick<MockEventProfile, 'eventType' | 'category' | 'gender'>;
+  participantsProfile?: MockParticipantsProfile;
+  uniqueParticipantsCount: Record<string, number>;
+  ratingsParameters?: Record<string, unknown>;
+  eventProfile: MockEventProfile;
+  tournamentRecord: Tournament;
+  eventIndex?: number;
+  uuids?: string[];
+};
+
+export function generateEventParticipants(params: GenerateEventParticipantsArgs): ResultType & {
   uniqueDrawParticipants?: HydratedParticipant[];
   uniqueParticipantIds?: string[];
 } {
@@ -57,6 +70,7 @@ export function generateEventParticipants(params): ResultType & {
     // the most specific setting wins: the eventProfile's, then its participantsProfile's, then the call's
     scaledParticipantsCount: eventProfile.scaledParticipantsCount ?? participantsProfile.scaledParticipantsCount,
     rankingRange: eventProfile.rankingRange ?? participantsProfile.rankingRange,
+    // eslint-disable-next-line @typescript-eslint/prefer-nullish-coalescing -- a falsy value falls through, as before
     uuids: eventProfile.uuids || participantsProfile.uuids || uuids,
     consideredDate: tournamentRecord?.startDate,
     consideredEndDate: tournamentRecord?.endDate,

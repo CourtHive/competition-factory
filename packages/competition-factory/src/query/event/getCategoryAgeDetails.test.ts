@@ -4,7 +4,8 @@ import { expect, it } from 'vitest';
 const consideredDate = '2023-10-26';
 const late2005 = '2005-10-27';
 const late2004 = '2004-10-27';
-const late2012 = '2012-10-25';
+// on the considered date, a birthday that day counting: someone born on 2013-10-26 is 10
+const turnedTen = '2013-10-26';
 const mid2018 = '2018-06-06';
 
 const scenarios = [
@@ -68,7 +69,7 @@ const scenarios = [
       ageMin: 1,
     },
     expectation: {
-      ageMaxDate: '2022-10-25',
+      ageMaxDate: '2022-10-26',
       ageMinDate: '2009-10-27',
       consideredDate,
       ageMax: 13,
@@ -81,7 +82,7 @@ const scenarios = [
       ageMin: 9,
     },
     expectation: {
-      ageMaxDate: '2014-10-25',
+      ageMaxDate: '2014-10-26',
       ageMinDate: late2005,
       consideredDate,
       ageMax: 17,
@@ -99,7 +100,7 @@ const scenarios = [
   {
     category: { categoryName: 'C50-70', ageMin: 10, ageMax: 60 },
     expectation: {
-      ageMaxDate: '2013-10-25',
+      ageMaxDate: '2013-10-26',
       ageMinDate: '1962-10-27',
       combinedAge: true,
       consideredDate,
@@ -110,7 +111,7 @@ const scenarios = [
   {
     category: { ageCategoryCode: 'U18-10O' },
     expectation: {
-      ageMaxDate: late2012,
+      ageMaxDate: turnedTen,
       ageMinDate: late2005,
       consideredDate,
       ageMax: 17,
@@ -120,7 +121,7 @@ const scenarios = [
   {
     category: { ageCategoryCode: '10O-18U' },
     expectation: {
-      ageMaxDate: late2012,
+      ageMaxDate: turnedTen,
       ageMinDate: late2004,
       consideredDate,
       ageMax: 18,
@@ -131,7 +132,7 @@ const scenarios = [
     category: { ageCategoryCode: '10O-18U', ageMin: 9 },
     expectation: {
       errors: ['Invalid submitted ageMin: 9'],
-      ageMaxDate: late2012,
+      ageMaxDate: turnedTen,
       ageMinDate: late2004,
       consideredDate,
       ageMax: 18,
