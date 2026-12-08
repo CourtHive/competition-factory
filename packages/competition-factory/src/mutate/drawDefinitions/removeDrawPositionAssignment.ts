@@ -34,7 +34,7 @@ import {
 } from '@Query/drawDefinition/positionActionRefusal';
 
 // constants and types
-import { DrawDefinition, EntryStatusUnion, MatchUp, Structure } from '@Types/tournamentTypes';
+import { DrawDefinition, EntryStatusUnion, Event, MatchUp, Structure, Tournament } from '@Types/tournamentTypes';
 import type { ClearDrawPositionArgs } from '@Mutate/matchUps/drawPositions/positionClear';
 import { ALTERNATE, WITHDRAWN } from '@Constants/entryStatusConstants';
 import { PAIR } from '@Constants/participantConstants';
@@ -264,7 +264,10 @@ function settleReducedExitReasons(reduced: MatchUp[], drawDefinition?: DrawDefin
   for (const matchUp of new Set<MatchUp>(reduced)) dropWithdrawnExitReasons(matchUp, drawDefinition);
 }
 
-function clearAndReplace(params, stack: string): ResultType & { participantId?: string } {
+function clearAndReplace(
+  params: RemoveDrawPositionAssignmentArgs,
+  stack: string,
+): ResultType & { participantId?: string } {
   const {
     tournamentRecord,
     preserveScheduling,
@@ -289,39 +292,42 @@ function clearAndReplace(params, stack: string): ResultType & { participantId?: 
       event,
     }).appliedPolicies ?? {};
 
-  if ([ALTERNATE, WITHDRAWN].includes(entryStatus) && participantId) {
-    const { tournamentRecord } = params;
+  if (!!entryStatus && [ALTERNATE, WITHDRAWN].includes(entryStatus) && participantId) {
     const { participant } = findTournamentParticipant({
       tournamentRecord,
       participantId,
     });
     const { participantType, individualParticipantIds } = participant ?? {};
+    // The entry writers declare the record, the event and the drawId, and ask for them themselves: destroyPairEntry
+    // refuses their absence (`requireParams`) and modifyEntriesStatus reads each one optionally. Through the engine,
+    // which resolves the draw from its drawId, all three are present.
+    const entryContext = {
+      tournamentRecord: tournamentRecord as Tournament,
+      drawId: drawId as string,
+      event: event as Event,
+    };
 
     if (destroyPair && participantType === PAIR) {
       const result = destroyPairEntry({
-        tournamentRecord,
+        tournamentRecord: entryContext.tournamentRecord,
+        event: entryContext.event,
         drawDefinition,
         participantId,
-        event,
       });
       if (result.error) return decorateResult({ result, stack });
       if (individualParticipantIds)
         modifyEntriesStatus({
+          ...entryContext,
           participantIds: individualParticipantIds,
-          tournamentRecord,
           drawDefinition,
           entryStatus,
-          drawId,
-          event,
         });
     } else {
       modifyEntriesStatus({
+        ...entryContext,
         participantIds: [participantId],
-        tournamentRecord,
         drawDefinition,
         entryStatus,
-        drawId,
-        event,
       });
     }
   }
@@ -335,7 +341,8 @@ function clearAndReplace(params, stack: string): ResultType & { participantId?: 
       preserveScheduling,
       tournamentRecord,
       drawDefinition,
-      drawPosition,
+      // the seat cleared above is named by its drawPosition: one named by its participant was resolved to it first
+      drawPosition: drawPosition as number,
       structureId,
       matchUpsMap,
       event,
@@ -382,7 +389,7 @@ function clearAndReplace(params, stack: string): ResultType & { participantId?: 
  * - a PAIR dissolved on withdrawal (`destroyPair`) must be destroyable: `destroyGroupEntry`'s own
  *   refusals, with the seat being emptied excused from its "still assigned" check.
  */
-function removalRefusal(params): { error?: ErrorType } | undefined {
+function removalRefusal(params: RemoveDrawPositionAssignmentArgs): { error?: ErrorType } | undefined {
   const { tournamentRecord, replaceWithBye, drawDefinition, destroyPair, entryStatus, structureId, event } = params;
   const { structure } = findStructure({ drawDefinition, structureId });
   if (!structure) return undefined; // clearDrawPosition reports a missing structure as it always has
@@ -410,15 +417,16 @@ function removalRefusal(params): { error?: ErrorType } | undefined {
     return { error: LUCKY_DRAW_BYE_LIMIT };
 
   const participantId = params.participantId ?? seat.participantId;
-  if (!destroyPair || !participantId || ![ALTERNATE, WITHDRAWN].includes(entryStatus)) return undefined;
+  if (!destroyPair || !participantId || !entryStatus || ![ALTERNATE, WITHDRAWN].includes(entryStatus)) return undefined;
 
   const { participant } = findTournamentParticipant({ tournamentRecord, participantId });
   if (participant?.participantType !== PAIR) return undefined;
 
   return groupEntryDestructionError({
     releasedSeat: { drawId: drawDefinition.drawId, structureId, drawPosition: seat.drawPosition },
-    tournamentRecord,
+    // asked for by the refusal itself (`requireParams`), which refuses their absence
+    tournamentRecord: tournamentRecord as Tournament,
+    event: event as Event,
     participantId,
-    event,
   });
 }

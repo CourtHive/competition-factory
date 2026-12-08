@@ -17,7 +17,6 @@
   "src/helpers/parameters": 2,
   "src/helpers/scheduling": 1,
   "src/helpers/seeding": 1,
-  "src/mutate/drawDefinitions": 2,
   "src/mutate/drawDefinitions/matchUpGovernor": 8,
   "src/mutate/events": 2,
   "src/mutate/matchUps/drawPositions": 2,
