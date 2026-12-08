@@ -6,7 +6,10 @@ import { treeMatchUps } from './eliminationTree';
 import { generateRange } from '@Tools/arrays';
 import { ensureInt } from '@Tools/ensureInt';
 
-export function luckyDraw(params) {
+/** an elimination tree's args, which a power-of-2 lucky draw is; its drawSize is read as an integer, as given */
+type LuckyDrawArgs = Omit<Parameters<typeof treeMatchUps>[0], 'drawSize'> & { drawSize: number | string };
+
+export function luckyDraw(params: LuckyDrawArgs) {
   const {
     qualifyingRoundNumber, // round at which participants qualify
     finishingPositionOffset,
@@ -18,11 +21,11 @@ export function luckyDraw(params) {
     uuids,
   } = params;
 
-  if (!isConvertableInteger(drawSize) || drawSize < 2) {
+  if (!isConvertableInteger(drawSize) || ensureInt(drawSize) < 2) {
     return { matchUps: [], roundsCount: 0 };
   }
 
-  if (isPowerOf2(drawSize)) return treeMatchUps(params);
+  if (isPowerOf2(drawSize)) return treeMatchUps({ ...params, drawSize: ensureInt(drawSize) });
 
   const roundProfiles = luckyRoundProfiles(drawSize);
 

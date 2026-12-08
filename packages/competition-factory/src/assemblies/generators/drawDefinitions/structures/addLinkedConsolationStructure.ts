@@ -1,6 +1,6 @@
 import { storedNonTeamTieFormatRefusal } from '@Validators/nonTeamTieFormat';
 import { attachConsolationStructures } from '@Mutate/drawDefinitions/attachStructures';
-import { getGenerators } from '@Generators/drawDefinitions/getGenerators';
+import { getGenerators, type GetGeneratorsArgs } from '@Generators/drawDefinitions/getGenerators';
 import { matchUpFormatRefusal } from '@Validators/isValidMatchUpFormat';
 import { matchUpsOf } from '@Helpers/drawTopology/structureMembers';
 import { decorateResult } from '@Functions/global/decorateResult';
@@ -9,7 +9,7 @@ import { constantToString } from '@Tools/strings';
 
 // constants
 import { CONSOLATION, LOSER, MAIN, AD_HOC, TOP_DOWN } from '@Constants/drawDefinitionConstants';
-import type { DrawDefinition, DrawLink, Structure } from '@Types/tournamentTypes';
+import type { DrawDefinition, DrawLink, EventTypeUnion, Structure } from '@Types/tournamentTypes';
 import { SUCCESS } from '@Constants/resultConstants';
 import {
   INVALID_VALUES,
@@ -28,7 +28,7 @@ type GenerateConsolationArgs = {
   structureName?: string;
   structureType?: string;
   matchUpFormat?: string;
-  matchUpType?: string;
+  matchUpType?: EventTypeUnion;
   drawSize?: number;
 };
 
@@ -54,7 +54,7 @@ export function generateConsolationStructure({
   const formatRefusal = matchUpFormat ? matchUpFormatRefusal({ matchUpFormat }) : undefined;
   if (formatRefusal) return formatRefusal;
 
-  const generatorParams = {
+  const generatorParams: GetGeneratorsArgs = {
     stage: CONSOLATION,
     stageSequence: 1,
     structureName: structureName || constantToString(CONSOLATION),
@@ -63,7 +63,7 @@ export function generateConsolationStructure({
   };
 
   const { generators, error } = getGenerators(generatorParams);
-  if (error) return { error };
+  if (error ?? !generators) return { error };
 
   const generator = generators[structureType];
   if (!generator) return { error: UNRECOGNIZED_DRAW_TYPE };
