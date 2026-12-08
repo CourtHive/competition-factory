@@ -29,7 +29,8 @@ export type QualifyingTarget = {
   remainingCapacity: number; // unfilled - owed - unplaced direct entries: the positions a new qualifier could take today
   // the most qualifiers a new qualifying structure may send into this round: what attachQualifyingStructure accepts.
   // structuralCapacity, except in a round already fed by a qualifying structure whose structure has participants
-  // placed: there, the open qualifier positions its feeding structures will not fill (none, once they all are)
+  // placed: there, the round's open positions (qualifier positions not yet filled and positions since vacated, neither
+  // participant nor bye) less the qualifiers its feeding structures have yet to send
   availableQualifiersCount: number;
 };
 
@@ -145,8 +146,9 @@ export function getAvailableQualifyingTargets({
       const unplaced = roundNumber === 1 ? unplacedDirectEntriesCount : 0;
       const structuralCapacity = Math.max(0, drawPositions.length - promisedQualifiers);
       const qualifierPositionsCount = qualifierMarked(drawPositions);
-      // a round already fed, in a structure with participants placed, has only its qualifier positions left to share:
-      // those still open, less the qualifiers its feeding structures have yet to send. A qualifier position holding a
+      // a round already fed, in a structure with participants placed, has only its open positions left to share: the
+      // qualifier positions not yet filled and the positions vacated since (a withdrawal leaves neither participant
+      // nor bye), less the qualifiers its feeding structures have yet to send. A qualifier position holding a
       // qualifier of a structure since removed is taken, and is not one the remaining structures' qualifiers fill.
       const closedToStructure = promisedQualifiers > 0 && assignedParticipantIds.size > 0;
       const feederParticipantIds = new Set(
@@ -157,14 +159,13 @@ export function getAvailableQualifyingTargets({
             return source ? positionedParticipantIds(source) : [];
           }),
       );
-      const inRound = positionAssignments.filter((pa) => drawPositions.includes(pa.drawPosition));
-      const openQualifierPositionsCount = inRound.filter((pa) => pa.qualifier && !pa.participantId).length;
-      const placedFromFeedersCount = inRound.filter(
-        (pa) => pa.participantId && feederParticipantIds.has(pa.participantId),
+      const placedFromFeedersCount = positionAssignments.filter(
+        (pa) =>
+          drawPositions.includes(pa.drawPosition) && pa.participantId && feederParticipantIds.has(pa.participantId),
       ).length;
       return {
         availableQualifiersCount: closedToStructure
-          ? Math.max(0, openQualifierPositionsCount - Math.max(0, promisedQualifiers - placedFromFeedersCount))
+          ? Math.max(0, unfilledPositionsCount - Math.max(0, promisedQualifiers - placedFromFeedersCount))
           : structuralCapacity,
         remainingCapacity: Math.max(0, unfilledPositionsCount - owedQualifiers - unplaced),
         qualifierPositionsCount,
