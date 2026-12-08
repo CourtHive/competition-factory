@@ -6,6 +6,7 @@ import { decorateResult } from '@Functions/global/decorateResult';
 import { findStructure } from '@Acquire/findStructure';
 
 // constants and types
+import type { OutcomeContext } from '@Mutate/matchUps/matchUpStatus/setMatchUpState';
 import { MISSING_PARTICIPANT_ID } from '@Constants/errorConditionConstants';
 import { TO_BE_PLAYED } from '@Constants/matchUpStatusConstants';
 import { DRAW } from '@Constants/drawDefinitionConstants';
@@ -14,14 +15,14 @@ import type { HydratedMatchUp, HydratedSide } from '@Types/hydrated';
 import type { QualifierOutcome } from './placeQualifier';
 import { ResultType } from '@Types/factoryTypes';
 
-export function replaceQualifier(params): ResultType & { qualifierReplaced?: boolean } {
+export function replaceQualifier(params: OutcomeContext): ResultType & { qualifierReplaced?: boolean } {
   let qualifierReplaced;
   const { inContextDrawMatchUps, drawDefinition } = params;
 
   const winnerTargetLink = params.targetData.targetLinks?.winnerTargetLink;
 
-  // a qualifying structure that does not feed the main DRAW has nothing to change there
-  if (winnerTargetLink.target.feedProfile !== DRAW) return { ...SUCCESS, qualifierReplaced };
+  // a qualifying structure that does not feed the main DRAW (or feeds nothing) has nothing to change there
+  if (winnerTargetLink?.target.feedProfile !== DRAW) return { ...SUCCESS, qualifierReplaced };
 
   const refusal = qualifierReplacementRefusal(params);
   if (refusal) return refusal;

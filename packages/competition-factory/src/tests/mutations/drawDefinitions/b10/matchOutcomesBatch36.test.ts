@@ -209,7 +209,8 @@ describe('automatic qualifier placement', () => {
       },
     };
     let result: any;
-    expect(() => (result = placeQualifier(params))).not.toThrow();
+    // a partial outcome context: only the fields this branch reads
+    expect(() => (result = placeQualifier(params as unknown as Parameters<typeof placeQualifier>[0]))).not.toThrow();
     expect(result.success).toEqual(true);
     expect(result.qualifierPlaced).toBeUndefined();
   });
@@ -227,7 +228,10 @@ describe('qualifier replacement', () => {
       targetData: { targetLinks: { winnerTargetLink: { target } } },
     };
     let result: any;
-    expect(() => (result = replaceQualifier(params))).not.toThrow();
+    // a partial outcome context: only the fields this branch reads
+    expect(
+      () => (result = replaceQualifier(params as unknown as Parameters<typeof replaceQualifier>[0])),
+    ).not.toThrow();
     expect(result.error).toEqual(MISSING_PARTICIPANT_ID);
   });
 
@@ -245,7 +249,10 @@ describe('qualifier replacement', () => {
       targetData: { targetLinks: { winnerTargetLink: { target } } },
     };
     let result: any;
-    expect(() => (result = replaceQualifier(params))).not.toThrow();
+    // a partial outcome context: only the fields this branch reads
+    expect(
+      () => (result = replaceQualifier(params as unknown as Parameters<typeof replaceQualifier>[0])),
+    ).not.toThrow();
     expect(result.success).toEqual(true);
     expect(result.qualifierReplaced).toBeUndefined();
   });
@@ -448,7 +455,8 @@ describe('double-exit unwind', () => {
           drawDefinition,
           targetData,
           matchUp,
-        })),
+          // a partial context read before the loser target is reached: no structure, targets as read
+        } as unknown as Parameters<typeof removeDoubleExit>[0])),
     ).not.toThrow();
     expect(unwound.error).toEqual(MATCHUP_NOT_FOUND);
     expect(drawDefinition).toEqual(before);

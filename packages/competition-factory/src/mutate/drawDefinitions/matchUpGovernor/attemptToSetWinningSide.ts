@@ -20,10 +20,11 @@ import { POLICY_TYPE_PROGRESSION } from '@Constants/policyConstants';
 import { SUCCESS } from '@Constants/resultConstants';
 
 // types
+import type { OutcomeContext } from '@Mutate/matchUps/matchUpStatus/setMatchUpState';
 import type { DrawDefinition, Event, MatchUp, Tournament } from '@Types/tournamentTypes';
 import type { MatchUpsMap } from '@Types/factoryTypes';
 
-export function attemptToSetWinningSide(params) {
+export function attemptToSetWinningSide(params: OutcomeContext) {
   const stack = 'attemptToSetWinningSide';
   let connectedStructures;
   const context = {};
