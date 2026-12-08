@@ -1,6 +1,5 @@
 import { checkRequiredParameters } from '@Helpers/parameters/checkRequiredParameters';
 import { getParticipants } from '@Query/participants/getParticipants';
-import { pushGlobalLog } from '@Functions/global/globalLog';
 import { parse } from '@Helpers/matchUpFormatCode/parse';
 
 // constants and types
@@ -63,13 +62,6 @@ export function getAggregateTeamResults(params: GetAggregateTeamResultsArgs) {
   // use finishingPositionRange for each draw to determine bonus points
   for (const participant of participants ?? []) {
     if (participant.participantType === TEAM_PARTICIPANT) continue;
-    if (participant.draws?.[0]?.drawId === 'draw-0-3') {
-      pushGlobalLog({
-        method: 'getAggregateTeamResults',
-        participantType: participant.participantType,
-        finishingPositionRange: participant.draws[0].finishingPositionRange,
-      });
-    }
     const teamParticipant = getTeamParticipant(participant);
     if (!teamParticipant) continue;
     for (const draw of participant?.draws ?? []) {
