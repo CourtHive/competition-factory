@@ -13,7 +13,7 @@ import { findStructure } from '@Acquire/findStructure';
 import { shuffleArray } from '@Tools/arrays';
 
 // constants and types
-import { DrawDefinition, Event, Structure, Tournament } from '@Types/tournamentTypes';
+import { DrawDefinition, Event, SeedingProfileUnion, Structure, Tournament } from '@Types/tournamentTypes';
 import { PolicyDefinitions, SeedingProfile, MatchUpsMap } from '@Types/factoryTypes';
 import { CONTAINER, ITEM, QUALIFYING } from '@Constants/drawDefinitionConstants';
 import { STRUCTURE_NOT_FOUND } from '@Constants/errorConditionConstants';
@@ -24,7 +24,7 @@ type PositionByesArgs = {
   appliedPolicies?: PolicyDefinitions;
   provisionalPositioning?: boolean;
   tournamentRecord?: Tournament;
-  seedingProfile?: SeedingProfile;
+  seedingProfile?: SeedingProfile | SeedingProfileUnion;
   drawDefinition: DrawDefinition;
   matchUpsMap?: MatchUpsMap;
   structure?: Structure;

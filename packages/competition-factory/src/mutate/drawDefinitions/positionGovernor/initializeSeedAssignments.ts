@@ -11,7 +11,7 @@ import { generateRange } from '@Tools/arrays';
 import { ErrorType, SEEDSCOUNT_GREATER_THAN_DRAW_SIZE, STRUCTURE_NOT_FOUND } from '@Constants/errorConditionConstants';
 import { PolicyDefinitions, SeedingProfile } from '@Types/factoryTypes';
 import { POLICY_TYPE_SEEDING } from '@Constants/policyConstants';
-import { DrawDefinition } from '@Types/tournamentTypes';
+import { DrawDefinition, SeedingProfileUnion } from '@Types/tournamentTypes';
 import { SUCCESS } from '@Constants/resultConstants';
 
 type InitializeStructureSeedAssignmentsArgs = {
@@ -19,7 +19,7 @@ type InitializeStructureSeedAssignmentsArgs = {
   requireParticipantCount?: boolean;
   enforcePolicyLimits?: boolean;
   drawSizeProgression?: boolean;
-  seedingProfile?: SeedingProfile;
+  seedingProfile?: SeedingProfile | SeedingProfileUnion;
   drawDefinition: DrawDefinition;
   participantsCount?: number;
   participantCount?: number;
@@ -54,8 +54,9 @@ export function initializeStructureSeedAssignments({
   if (seedsCount > drawSize) return { error: SEEDSCOUNT_GREATER_THAN_DRAW_SIZE };
 
   const roundRobinGroupsCount = structuresOf(structure)?.length;
-  const groupSeedingThreshold =
-    isConvertableInteger(seedingProfile?.groupSeedingThreshold) && seedingProfile?.groupSeedingThreshold;
+  // a bare positioning string carries no group seeding threshold
+  const profileThreshold = typeof seedingProfile === 'object' ? seedingProfile.groupSeedingThreshold : undefined;
+  const groupSeedingThreshold = isConvertableInteger(profileThreshold) && profileThreshold;
 
   const seedGroups = getSeedGroups({
     roundRobinGroupsCount,

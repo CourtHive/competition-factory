@@ -33,6 +33,7 @@ import {
   Event,
   PositionAssignment,
   SeedAssignment,
+  SeedingProfileUnion,
   StageTypeUnion,
   Structure,
   Tournament,
@@ -48,7 +49,7 @@ type AutomatedPositioningArgs = {
   participants?: HydratedParticipant[];
   appliedPolicies?: PolicyDefinitions;
   provisionalPositioning?: boolean;
-  seedingProfile?: SeedingProfile;
+  seedingProfile?: SeedingProfile | SeedingProfileUnion;
   tournamentRecord?: Tournament;
   drawDefinition: DrawDefinition;
   multipleStructures?: boolean;
@@ -73,7 +74,7 @@ type ByeAndSeedPositioningArgs = {
   participants?: HydratedParticipant[];
   appliedPolicies?: PolicyDefinitions;
   provisionalPositioning?: boolean;
-  seedingProfile?: SeedingProfile;
+  seedingProfile?: SeedingProfile | SeedingProfileUnion;
   validSeedBlocks?: SeedBlock[];
   tournamentRecord?: Tournament;
   drawDefinition: DrawDefinition;

@@ -73,6 +73,7 @@ import type {
   MatchUp,
   MatchUpStatusUnion,
   PositionAssignment,
+  SeedingProfileUnion,
   Structure,
   Tournament,
 } from '@Types/tournamentTypes';
@@ -1556,7 +1557,7 @@ type AssignDrawPositionArgs = {
   arrivesWithExit?: boolean;
   sourceMatchUpStatus?: MatchUpStatusUnion;
   provisionalPositioning?: boolean;
-  seedingProfile?: SeedingProfile;
+  seedingProfile?: SeedingProfile | SeedingProfileUnion;
   tournamentRecord?: Tournament;
   drawDefinition: DrawDefinition;
   isQualifierPosition?: boolean;
@@ -1754,7 +1755,7 @@ function propagateSeedAssignment({
   provisionalPositioning?: boolean;
   tournamentRecord?: Tournament;
   drawDefinition: DrawDefinition;
-  seedingProfile?: SeedingProfile;
+  seedingProfile?: SeedingProfile | SeedingProfileUnion;
   participantId: string;
   structureId: string;
   structure: Structure;

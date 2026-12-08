@@ -9,7 +9,7 @@ import { generateRange } from '@Tools/arrays';
 // constants and types
 import { PolicyDefinitions, SeedBlock, SeedingProfile, MatchUpsMap, IdCollections } from '@Types/factoryTypes';
 import { ErrorType, MISSING_DRAW_POSITION } from '@Constants/errorConditionConstants';
-import { DrawDefinition, Event, Structure, Tournament } from '@Types/tournamentTypes';
+import { DrawDefinition, Event, SeedingProfileUnion, Structure, Tournament } from '@Types/tournamentTypes';
 import { HydratedMatchUp, HydratedParticipant } from '@Types/hydrated';
 import type { SeedBlockInfo } from '@Query/drawDefinition/seedGetter';
 import { GROUP, PAIR, TEAM } from '@Constants/participantConstants';
@@ -22,7 +22,7 @@ type PositionSeedBlocksArgs = {
   provisionalPositioning?: boolean;
   tournamentRecord?: Tournament;
   validSeedBlocks?: SeedBlock[];
-  seedingProfile?: SeedingProfile;
+  seedingProfile?: SeedingProfile | SeedingProfileUnion;
   drawDefinition: DrawDefinition;
   matchUpsMap?: MatchUpsMap;
   random?: () => number;

@@ -9,7 +9,7 @@ import { makeDeepCopy } from '@Tools/makeDeepCopy';
 
 // constants and types
 import { DRAW_DEFINITION_NOT_FOUND, ErrorType, INCOMPLETE_SOURCE_STRUCTURE } from '@Constants/errorConditionConstants';
-import { DrawDefinition, Event, PositionAssignment, Tournament } from '@Types/tournamentTypes';
+import { DrawDefinition, Event, PositionAssignment, SeedingProfileUnion, Tournament } from '@Types/tournamentTypes';
 import { SUCCESS } from '@Constants/resultConstants';
 import { SeedingProfile } from '@Types/factoryTypes';
 
@@ -20,7 +20,7 @@ type StructurePositionAssignmentType = {
 
 type AutomatedPlayoffPositioningArgs = {
   provisionalPositioning?: boolean;
-  seedingProfile?: SeedingProfile;
+  seedingProfile?: SeedingProfile | SeedingProfileUnion;
   tournamentRecord?: Tournament;
   drawDefinition: DrawDefinition;
   applyPositioning?: boolean;
@@ -102,7 +102,7 @@ type AutomatedPositioningArgs = Parameters<typeof positionStructure>[0];
 type PositionPlayoffsArgs = {
   placeStructure: (args: AutomatedPositioningArgs) => ReturnType<typeof positionStructure>;
   provisionalPositioning?: boolean;
-  seedingProfile?: SeedingProfile;
+  seedingProfile?: SeedingProfile | SeedingProfileUnion;
   tournamentRecord?: Tournament;
   drawDefinition: DrawDefinition;
   random?: () => number;
