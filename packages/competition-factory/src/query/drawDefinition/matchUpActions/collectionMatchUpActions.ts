@@ -50,7 +50,7 @@ export function collectionMatchUpActions({
   enforceGender?: boolean;
   participantId?: string;
   sideNumber?: number;
-  side: HydratedSide;
+  side?: HydratedSide;
   policyActions: ActionsStructurePolicy | undefined;
   matchUpId: string;
   matchUp: MatchUp;
@@ -122,10 +122,15 @@ export function collectionMatchUpActions({
         (isMatchUpEventType(DOUBLES_MATCHUP)(matchUpType) && (existingParticipantIds?.length ?? 0) < 4)));
 
   // extra step to avoid edge case where individual participant is part of both teams
-  const availableIds = availableParticipantIds?.filter((id) => !allParticipantIds?.includes(id));
+  // an id for a side; without a sideNumber, each side's group of ids
+  const availableIds = availableParticipantIds?.filter(
+    (id: string | { sideNumber: number }) => !allParticipantIds?.includes(id),
+  );
   // without a sideNumber the available players are grouped by side, which this profile filter does not match: ASSIGN
   // is offered for a side only, so its ids always come with their profiles
-  const available = availableParticipants?.filter(({ participantId }) => availableIds.includes(participantId));
+  const available = availableParticipants?.filter(({ participantId }: { participantId?: string }) =>
+    availableIds.includes(participantId),
+  );
 
   if (
     sideNumber &&

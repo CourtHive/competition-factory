@@ -69,7 +69,8 @@ export function attachQualifying(params: AttachQualifyingArgs) {
     });
 
   // several qualifying structures may feed one round, sharing its positions: never more qualifiers than it has
-  // drawPositions and, once the round is fed and participants are placed, than its qualifier positions not yet fed
+  // drawPositions and, once the round is fed and participants are placed, than its open positions (qualifier
+  // positions not yet filled, and positions vacated since) not owed to the structures already feeding it
   const targetRoundNumber = link.target.roundNumber ?? 1;
   const targetsResult = getAvailableQualifyingTargets({ drawDefinition, structureId: targetStructureId });
   if (targetsResult.error) return decorateResult({ result: targetsResult, stack: 'attachQualifyingStructure' });
@@ -77,7 +78,7 @@ export function attachQualifying(params: AttachQualifyingArgs) {
   const qualifiersCount = getLinkQualifiersCount({ drawDefinition, sourceStructure: structure, link });
   if (!target || qualifiersCount > target.availableQualifiersCount) {
     return decorateResult({
-      info: target?.availableQualifiersCount === 0 ? 'the round has no qualifier positions left to feed' : undefined,
+      info: target?.availableQualifiersCount === 0 ? 'the round has no open position left to feed' : undefined,
       result: { error: QUALIFYING_CAPACITY_EXCEEDED },
       context: {
         availableQualifiersCount: target?.availableQualifiersCount ?? 0,

@@ -261,6 +261,8 @@ function getAllStructureMatchUpsUnredacted(params: GetAllStructureMatchUps): All
     matchUps = filterMatchUps({
       matchUps: tieMatchUpIds.size ? matchUps.filter((m: MatchUp) => !tieMatchUpIds.has(m.matchUpId)) : matchUps,
       ...matchUpFilters,
+      // a stored matchUp carries no stage: its structure answers the stage filters
+      structure,
       // Readiness is derived by addMatchUpContext and applied in the post-hydration pass.
       readyToScore: false,
       filterMatchUpTypes: false,
@@ -316,6 +318,17 @@ function getAllStructureMatchUpsUnredacted(params: GetAllStructureMatchUps): All
       ...matchUpFilters,
       filterMatchUpTypes: false,
       filterMatchUpIds: false,
+      structure,
+    });
+  }
+  // contextFilters are applied to the hydrated matchUps. Read without context there are none, and the stage filters
+  // are the two the structure answers for the stored matchUps.
+  if (!inContext && (contextFilters?.stages || contextFilters?.stageSequences)) {
+    matchUps = filterMatchUps({
+      stageSequences: contextFilters.stageSequences,
+      stages: contextFilters.stages,
+      structure,
+      matchUps,
     });
   }
   // now filter again if there are any matchUpTypes or matchUpIds
