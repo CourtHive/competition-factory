@@ -57,6 +57,14 @@ export function constrainedPlayingDates(tournamentRecord?: Tournament, event?: E
   return constrained ? playingDates : undefined;
 }
 
+/**
+ * An event's ball type is kept on its category. A record whose event carries its own `ballType` (as mocks generated
+ * before 8.0.0 wrote it) is read from there when its category names none.
+ */
+export function eventBallType(event: Event & { ballType?: string }): string | undefined {
+  return event.category?.ballType ?? event.ballType;
+}
+
 export function extractEventInfo({ event, tournamentRecord }: { event: Event; tournamentRecord?: Tournament }): {
   eventInfo: TournamentEventInfo;
 } {
@@ -71,12 +79,12 @@ export function extractEventInfo({ event, tournamentRecord }: { event: Event; to
     eventType,
     startDate,
     category,
-    ballType,
     eventId,
     endDate,
     gender,
     notes,
-  } = event as Event & { ballType?: string; onlineResources?: any };
+  } = event as Event & { onlineResources?: any };
+  const ballType = eventBallType(event);
 
   const entriesCount = event.entries?.length ?? 0;
 

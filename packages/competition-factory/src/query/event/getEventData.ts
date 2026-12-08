@@ -5,7 +5,7 @@ import { getDrawIsPublished } from '@Query/publishing/getDrawIsPublished';
 import { isStructureVisible } from '@Query/publishing/isStructureVisible';
 import { getTournamentInfo } from '@Query/tournaments/getTournamentInfo';
 import { withContextExclusion } from '@Query/matchUps/contextExclusion';
-import { constrainedPlayingDates } from '@Query/event/extractEventInfo';
+import { constrainedPlayingDates, eventBallType } from '@Query/event/extractEventInfo';
 import { getParticipants } from '@Query/participants/getParticipants';
 import { getPublishState } from '@Query/publishing/getPublishState';
 import { findExtension } from '@Helpers/extensions/findExtension';
@@ -262,9 +262,8 @@ function getEventDataUnredacted(params: GetEventDataArgs): EventDataResult {
     gender,
     startDate,
     endDate,
-    ballType,
     discipline,
-  }: Event & Pick<EventInfo, 'ballType'>) => {
+  }: Event) => {
     return {
       eventId,
       eventName,
@@ -277,7 +276,7 @@ function getEventDataUnredacted(params: GetEventDataArgs): EventDataResult {
       gender,
       startDate,
       endDate,
-      ballType,
+      ballType: eventBallType(event),
       discipline,
     };
   })(event);
