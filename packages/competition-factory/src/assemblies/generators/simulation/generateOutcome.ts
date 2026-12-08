@@ -768,6 +768,24 @@ function generateIncompleteStandardSet({
   return { set, incomplete: true, winningSideNumber };
 }
 
+type TiebreakFormat = NonNullable<SetFormat['tiebreakFormat']>;
+
+type StandardSetGeneration = Omit<SetGeneration, 'matchUpStatus' | 'incomplete'> & {
+  tiebreakFormat?: TiebreakFormat;
+  tiebreakSet?: TiebreakFormat;
+  tiebreakAt?: number;
+  setFormat: SetFormat;
+  setTo?: number;
+};
+
+/**
+ * A draw that is made and discarded: a set with nothing to draw a value from still takes its draw from the seeded
+ * stream, as it always has, so every draw after it lands where it did.
+ */
+function discardDraw(random?: () => number) {
+  randomInt(0, 0, random);
+}
+
 function generateStandardSet({
   tiebreakFormat,
   reverseScores,
@@ -779,28 +797,34 @@ function generateStandardSet({
   random,
   setTo,
   set,
-}) {
+}: StandardSetGeneration) {
   // weight the range of possible low scores such that tiebreak sets are less likely
   // A one-game margin with no tiebreak (`5WB1`) ends the moment a side reaches setTo, so the loser holds
   // at most setTo - 1; with setTo itself in the range and no `winBy` passed to the complement it
   // generated 5-7, a set that should have ended at 5-4 (5 of 30 seeds, assessment M4). Only that
   // format's range changes, so no other format's draws move.
   const { winBy } = setFormat;
-  const lowCeiling = winBy === 1 && !tiebreakAt ? setTo - 1 : setTo;
-  const range = generateRange(1, lowCeiling + 1).flatMap((value) =>
-    generateRange(0, setTo + 2 - value).map(() => value),
-  );
-  const lowValue = range[randomInt(0, range.length - 1, random)];
+  // a tiebreak-only set has no games: there is no low games value to draw, and its points are the tiebreak's
+  let lowValue: number | undefined;
+  if (setTo) {
+    const lowCeiling = winBy === 1 && !tiebreakAt ? setTo - 1 : setTo;
+    const range = generateRange(1, lowCeiling + 1).flatMap((value) =>
+      generateRange(0, setTo + 2 - value).map(() => value),
+    );
+    lowValue = range[randomInt(0, range.length - 1, random)];
+  } else {
+    discardDraw(random);
+  }
 
-  const scores =
-    setTo &&
-    getSetComplement({
-      isSide1: true,
-      tiebreakAt,
-      lowValue,
-      setTo,
-      winBy,
-    });
+  const scores = setTo
+    ? getSetComplement({
+        isSide1: true,
+        tiebreakAt,
+        lowValue,
+        setTo,
+        winBy,
+      })
+    : false;
   const isTiebreakSet = !scores;
   const specifiedWinningSide = weightedRange.length === 1 && weightedRange[weightIndex] + 1;
 
@@ -850,6 +874,17 @@ function applyScoreOrientation({
   }
 }
 
+type TiebreakApplication = {
+  setAnalysis: ReturnType<typeof analyzeSet>;
+  specifiedWinningSide: number | false;
+  tiebreakFormat?: TiebreakFormat;
+  tiebreakSet?: TiebreakFormat;
+  random?: () => number;
+  isTiebreakSet: boolean;
+  reverseScores: number;
+  set: SetType;
+};
+
 function applyTiebreak({
   specifiedWinningSide,
   tiebreakFormat,
@@ -859,8 +894,15 @@ function applyTiebreak({
   setAnalysis,
   random,
   set,
-}) {
-  const { NoAD: tiebreakNoAd, tiebreakTo } = tiebreakFormat || (tiebreakSet ?? {});
+}: TiebreakApplication) {
+  const tiebreak = tiebreakFormat ?? tiebreakSet;
+  const tiebreakTo = tiebreak?.tiebreakTo;
+  // a set with no tiebreak target has no tiebreak points to draw
+  if (!tiebreakTo) {
+    discardDraw(random);
+    return undefined;
+  }
+  const tiebreakNoAd = tiebreak.NoAD;
   const range = generateRange(1, tiebreakTo + 1).flatMap((value) =>
     generateRange(0, tiebreakTo + 2 - value).map(() => value),
   );
@@ -893,7 +935,13 @@ function applyTiebreak({
  * Adjusts aggregate scores by `diff` favoring `side`, keeping all scores within bounds.
  * For unbounded formats (maxSetScore undefined), falls back to simple increment.
  */
-function adjustAggregateBounded(sets, side: number, diff: number, maxSetScore: number | undefined, adjustSet: number) {
+function adjustAggregateBounded(
+  sets: SetType[],
+  side: number,
+  diff: number,
+  maxSetScore: number | undefined,
+  adjustSet: number,
+) {
   const winKey = side === 1 ? 'side1Score' : 'side2Score';
   const loseKey = side === 1 ? 'side2Score' : 'side1Score';
 
@@ -910,17 +958,19 @@ function adjustAggregateBounded(sets, side: number, diff: number, maxSetScore: n
     const available = sets[idx][loseKey] ?? 0;
     if (available > 0) {
       const sub = Math.min(remaining, available);
-      sets[idx][loseKey] -= sub;
+      sets[idx][loseKey] = available - sub;
       remaining -= sub;
     }
   }
   // If still needed, increment the winning side
   for (let i = 0; remaining > 0 && i < sets.length; i++) {
     const idx = (adjustSet + i) % sets.length;
-    const headroom = maxSetScore - (sets[idx][winKey] ?? 0);
+    const score = sets[idx][winKey] ?? 0;
+    const headroom = maxSetScore - score;
     if (headroom > 0) {
       const add = Math.min(remaining, headroom);
-      sets[idx][winKey] += add;
+      // an absent score is a game score of 0, as the headroom reads it, never undefined + add
+      sets[idx][winKey] = score + add;
       remaining -= add;
     }
   }
