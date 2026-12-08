@@ -60,7 +60,14 @@ jobs:
         working-directory: documentation
         run: pnpm install --frozen-lockfile
 
-      # `docusaurus build` is the whole gate. It fails on an unresolvable sidebar id and —
+      # The docs site has its own ESLint config (documentation/eslint.config.mjs), outside the
+      # package's lint scope. Type-aware, so an unhandled promise in a demo component (such as an
+      # import('courthive-components') with no .catch) fails here rather than only in an editor.
+      - name: lint the docs site
+        working-directory: documentation
+        run: pnpm lint
+
+      # `docusaurus build` is the build gate. It fails on an unresolvable sidebar id and —
       # since onBrokenLinks is 'throw' — on any broken internal link.
       - name: build the docs site
         working-directory: documentation
