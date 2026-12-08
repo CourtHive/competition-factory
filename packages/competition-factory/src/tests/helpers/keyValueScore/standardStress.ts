@@ -99,13 +99,13 @@ export function stressTests({ matchUpFormat, setTo, games2Win = 2 }) {
 
     // can't enter interrupted when no scoreString has been entered
     ({ matchUp, updated } = scoreMatchUp({ value: 'i', lowSide: 1, matchUp }));
-    expect(updated).toEqual(undefined);
+    expect(updated).toEqual(false);
     expect(matchUp?.scoreString || undefined).toEqual(undefined);
     expect(matchUp?.winningSide).toEqual(undefined);
 
     // can't enter suspended when no scoreString has been entered
     ({ matchUp, updated } = scoreMatchUp({ value: 's', lowSide: 1, matchUp }));
-    expect(updated).toEqual(undefined);
+    expect(updated).toEqual(false);
     expect(matchUp?.scoreString || undefined).toEqual(undefined);
     expect(matchUp?.winningSide).toEqual(undefined);
 
@@ -291,13 +291,13 @@ export function singleSetStressTests({ matchUpFormat, setTo }) {
 
     // can't enter interrupted when no scoreString has been entered
     ({ matchUp, updated } = scoreMatchUp({ value: 'i', lowSide: 1, matchUp }));
-    expect(updated).toEqual(undefined);
+    expect(updated).toEqual(false);
     expect(matchUp?.scoreString || undefined).toEqual(undefined);
     expect(matchUp?.winningSide).toEqual(undefined);
 
     // can't enter suspended when no scoreString has been entered
     ({ matchUp, updated } = scoreMatchUp({ value: 's', lowSide: 1, matchUp }));
-    expect(updated).toEqual(undefined);
+    expect(updated).toEqual(false);
     expect(matchUp?.scoreString || undefined).toEqual(undefined);
     expect(matchUp?.winningSide).toEqual(undefined);
 
