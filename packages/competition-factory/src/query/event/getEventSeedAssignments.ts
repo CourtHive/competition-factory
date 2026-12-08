@@ -107,7 +107,7 @@ export function getEventSeedAssignments({
         (publishedSeeding?.published &&
           // if drawIds have been specified then don't attach event seeding here
           // defer to seedValue that is in seedAssignments for draw in which participant appears
-          !publishedSeeding?.published?.drawIds?.length);
+          !publishedSeeding.drawIds?.length);
 
       if (seedingPublished) {
         const seedValue = scaleItem.scaleValue;
