@@ -34,13 +34,18 @@ import {
 } from '@Query/drawDefinition/positionActionRefusal';
 
 // constants and types
-import { INVALID_DRAW_POSITION, LUCKY_DRAW_BYE_LIMIT, ErrorType } from '@Constants/errorConditionConstants';
 import { DrawDefinition, EntryStatusUnion, MatchUp, Structure } from '@Types/tournamentTypes';
 import type { ClearDrawPositionArgs } from '@Mutate/matchUps/drawPositions/positionClear';
 import { ALTERNATE, WITHDRAWN } from '@Constants/entryStatusConstants';
 import { PAIR } from '@Constants/participantConstants';
 import { SUCCESS } from '@Constants/resultConstants';
 import { ResultType } from '@Types/factoryTypes';
+import {
+  INVALID_DRAW_POSITION,
+  LUCKY_DRAW_BYE_LIMIT,
+  MISSING_DRAW_POSITION,
+  ErrorType,
+} from '@Constants/errorConditionConstants';
 
 /**
  * Removes the participant (or BYE) at a drawPosition, optionally withdrawing the entry and replacing it with a BYE.
@@ -65,10 +70,38 @@ function throughContainer(requested: RemoveDrawPositionAssignmentArgs): RemoveDr
   return { ...requested, structureId: placementStructureId({ drawDefinition, drawPosition, structureId }) };
 }
 
+/**
+ * A removal names its seat by drawPosition or by the participant in it. Named by the participant, the seat's drawPosition
+ * is found first, so that both forms are asked the same refusals and disable the same links. A participant not
+ * positioned in the structure names no seat, and is refused before anything is written.
+ */
+function seatOfParticipant(
+  requested: RemoveDrawPositionAssignmentArgs,
+): { params: RemoveDrawPositionAssignmentArgs; error?: undefined } | (ResultType & { params?: undefined }) {
+  const { drawDefinition, drawPosition, participantId, structureId } = requested;
+  if (drawPosition !== undefined || !participantId || !drawDefinition || !structureId) return { params: requested };
+  const { structure } = findStructure({ drawDefinition, structureId });
+  // a structure that cannot be found is reported by the removal as it always has been
+  if (!structure) return { params: requested };
+  const seat = getPositionAssignments({ structure }).positionAssignments?.find(
+    (assignment) => assignment.participantId === participantId,
+  );
+  if (!seat)
+    return decorateResult({
+      result: { error: MISSING_DRAW_POSITION },
+      info: 'the participant is not positioned in the structure',
+      context: { participantId, structureId },
+      stack: 'removeDrawPositionAssignment',
+    });
+  return { params: { ...requested, drawPosition: seat.drawPosition } };
+}
+
 export function removeDrawPositionAssignment(
   args: RemoveDrawPositionAssignmentArgs,
 ): ResultType & { participantId?: string } {
-  const params = throughContainer(args);
+  const seated = seatOfParticipant(args);
+  if (!seated.params) return seated;
+  const params = throughContainer(seated.params);
   // a seat a matchUp not yet decided still owes is not given a BYE where its arrival would then be refused
   const { drawDefinition, structureId, drawPosition, replaceWithBye } = params;
   // a consolation or playoff participant who arrived from a result that stands is not removed until it is cleared;
