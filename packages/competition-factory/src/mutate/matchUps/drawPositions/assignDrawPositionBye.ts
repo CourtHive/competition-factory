@@ -1299,11 +1299,23 @@ function advanceWinner({
   winnerMatchUp,
   matchUpsMap,
   event,
+}: {
+  inContextDrawMatchUps: HydratedMatchUp[];
+  winnerMatchUp: HydratedMatchUp;
+  drawPositionToAdvance: number;
+  byeFromPropagation?: boolean;
+  drawDefinition: DrawDefinition;
+  preserveScheduling?: boolean;
+  tournamentRecord?: Tournament;
+  sourceRoundPosition?: number;
+  matchUpsMap: MatchUpsMap;
+  event?: Event;
 }) {
   const stack = 'advanceWinner';
+  // `winnerMatchUp` is the in-context view of one of the draw's own matchUps, and the map holds every one of them
   const noContextWinnerMatchUp = matchUpsMap.drawMatchUps.find(
     (matchUp) => matchUp.matchUpId === winnerMatchUp.matchUpId,
-  );
+  )!;
   const inContextMatchUp = inContextDrawMatchUps.find((matchUp) => matchUp.matchUpId === winnerMatchUp.matchUpId);
   const structureId = inContextMatchUp?.structureId;
   const { structure } = findStructure({ drawDefinition, structureId });
@@ -1319,7 +1331,7 @@ function advanceWinner({
   // BYE branch below. If a BYE ever reaches here as the position to advance into an
   // already-populated matchUp, refuse rather than mis-place it. See the
   // never-advance-a-bye regression test (advanceWinnerNeverAdvancesBye.test.ts).
-  if (existingDrawPositions?.length > 1 && drawPositionToAdvanceIsBye) {
+  if ((existingDrawPositions?.length ?? 0) > 1 && drawPositionToAdvanceIsBye) {
     return decorateResult({ result: { error: DRAW_POSITION_ASSIGNED }, stack });
   }
   const pairedDrawPosition = existingDrawPositions?.find((drawPosition) => drawPosition !== drawPositionToAdvance);
@@ -1554,7 +1566,7 @@ function advanceWinner({
     releaseByeScheduling({ matchUp: noContextWinnerMatchUp });
   }
 
-  const changedDrawPosition = noContextWinnerMatchUp.drawPositions.find(
+  const changedDrawPosition = noContextWinnerMatchUp.drawPositions?.find(
     (position) => !twoDrawPositions.includes(position),
   );
 
@@ -1626,6 +1638,15 @@ function assignByeToLoserTarget({
   matchUpsMap,
   matchUp,
   event,
+}: {
+  inContextDrawMatchUps: HydratedMatchUp[];
+  byeFromPropagation?: boolean;
+  drawDefinition: DrawDefinition;
+  preserveScheduling?: boolean;
+  tournamentRecord?: Tournament;
+  matchUpsMap: MatchUpsMap;
+  matchUp: MatchUp;
+  event?: Event;
 }) {
   const targetData = positionTargets({
     matchUpId: matchUp.matchUpId,
@@ -1987,7 +2008,7 @@ function arrivalOppositePendingExit({
   drawDefinition: DrawDefinition;
   drawPositionIsBye?: boolean;
   drawPositionToAdvance: number;
-  drawPositions: number[];
+  drawPositions: (number | undefined)[];
   winnerMatchUp?: HydratedMatchUp;
   matchUp: MatchUp;
 }): number | undefined {

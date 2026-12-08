@@ -1,10 +1,23 @@
 import { participantScaleItem } from './participantScaleItem';
 
-// constants
+// constants and types
+import type { Event, Participant } from '@Types/tournamentTypes';
+import type { ScaleItem } from '@Types/factoryTypes';
 import { SEEDING } from '@Constants/scaleConstants';
 
-export function getSeedValue({ participant, drawId, event }) {
-  let seedValue;
+export function getSeedValue({
+  participant,
+  drawId,
+  event,
+}: {
+  participant?: Participant | null;
+  drawId?: string;
+  event?: Pick<Event, 'category' | 'eventId' | 'eventType'>;
+}) {
+  let seedValue: ScaleItem['scaleValue'];
+
+  // without a participant there is no scale item to read
+  if (!participant) return { seedValue };
 
   const { categoryName, ageCategoryCode } = event?.category ?? {};
 

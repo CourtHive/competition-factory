@@ -1,5 +1,6 @@
 import { tallyParticipantResults } from '@Query/matchUps/roundRobinTally/tallyParticipantResults';
 import { positionAssignmentsOf, structuresOf } from '@Helpers/drawTopology/structureMembers';
+import { finishingPositionsOf } from '@Helpers/drawTopology/linkTraversal';
 import { getDrawId, getMatchUpId, getParticipantId } from '@Functions/global/extractors';
 import { getPositionAssignments } from '@Query/drawDefinition/positionsGetter';
 import { getEventSeedAssignments } from '@Query/event/getEventSeedAssignments';
@@ -205,12 +206,14 @@ export function getParticipantEntries(params: ParticipantEntryArgs) {
   const rrContainerInfo: RRContainerInfo = idRecord();
 
   // an event type is a record value: "constructor" or "toString" must read as no rankings, not as a built-in
-  const getRanking = ({ eventType, scaleNames, participantId }) => {
+  const getRanking: RankingLookup = ({ eventType, scaleNames, participantId }) => {
     const rankings:
       Record<string, NonNullable<MappedParticipant['participant']['rankings']>[EventTypeUnion]> | undefined =
       participantMap[participantId]?.participant?.rankings;
-    if (!rankings || !Object.hasOwn(rankings, eventType)) return undefined;
-    return rankings[eventType]?.find((ranking) => scaleNames.includes(ranking.scaleName))?.scaleValue;
+    // an event without an eventType reads the key "undefined", as an absent key always has
+    const rankingKey = String(eventType);
+    if (!rankings || !Object.hasOwn(rankings, rankingKey)) return undefined;
+    return rankings[rankingKey]?.find((ranking) => scaleNames.includes(ranking.scaleName))?.scaleValue;
   };
 
   for (const event of tournamentRecord?.events ?? []) {
@@ -524,6 +527,17 @@ function addParticipantDrawEntrySeedings({
   qualifyingSeedingMap,
   seedingPublished,
   withSeeding,
+}: {
+  participantMap: ParticipantMap;
+  id: string;
+  participantId: string;
+  eventId: string;
+  eventType: EventTypeUnion | undefined;
+  drawId: string;
+  mainSeedingMap: SeedingMap | undefined;
+  qualifyingSeedingMap: SeedingMap | undefined;
+  seedingPublished: boolean | undefined;
+  withSeeding: boolean | undefined;
 }) {
   const includeSeeding = withSeeding && seedingPublished;
 
@@ -538,13 +552,15 @@ function addParticipantDrawEntrySeedings({
     : undefined;
   const qualifyingSeedingAssignments = qualifyingSeeding != null ? qualifyingSeedingMap?.[participantId] : undefined;
 
-  if (seedAssignments && mainSeeding != null) seedAssignments[MAIN] = mainSeedingAssignments;
-  if (seedAssignments && qualifyingSeeding != null) seedAssignments[QUALIFYING] = qualifyingSeedingAssignments;
+  if (seedAssignments && mainSeedingAssignments) seedAssignments[MAIN] = mainSeedingAssignments;
+  if (seedAssignments && qualifyingSeedingAssignments) seedAssignments[QUALIFYING] = qualifyingSeedingAssignments;
 
   const seedValue = mainSeeding ?? qualifyingSeeding;
   if (seedValue != null) {
     // seedings is returned as built, so an event type is an own key of a plain object rather than an idRecord key
-    const eventSeedings = ownArray(participantMap[id].participant.seedings, eventType);
+    // getParticipantMap gives every participant its seedings; an event without an eventType keeps the key "undefined"
+    const seedings = participantMap[id].participant.seedings!;
+    const eventSeedings = ownArray(seedings, String(eventType));
 
     if (mainSeedingAssignments) {
       eventSeedings.push({
@@ -560,11 +576,11 @@ function addParticipantDrawEntrySeedings({
     }
 
     if (seedAssignments) {
-      if (!participantMap[id].events[eventId].seedAssignments) participantMap[id].events[eventId].seedAssignments = {};
+      // keyed by eventId while the entries are gathered: getParticipants returns the values as an array
+      const eventEntry = (participantMap[id].events as Record<string, ParticipantEventEntry>)[eventId];
+      const eventSeedAssignments = (eventEntry.seedAssignments ??= {});
 
-      Object.keys(seedAssignments).forEach(
-        (stage) => (participantMap[id].events[eventId].seedAssignments[stage] = seedAssignments[stage]),
-      );
+      Object.keys(seedAssignments).forEach((stage) => (eventSeedAssignments[stage] = seedAssignments[stage]));
     }
   }
 
@@ -586,20 +602,32 @@ function processDrawEntries({
   flights,
   drawId,
   getRanking,
+}: Pick<ParticipantEntryArgs, 'usePublishState' | 'withRankingProfile' | 'withSeeding' | 'withDraws'> & {
+  drawDefinitions: DrawDefinition[];
+  participantMap: ParticipantMap;
+  derivedDrawInfo: DerivedDrawInfo;
+  eventPublishedSeeding: EventPublishStateEntry['status']['publishedSeeding'];
+  eventType: EventTypeUnion | undefined;
+  category: Category | undefined;
+  eventId: string;
+  flights: Flight[];
+  drawId: string;
+  getRanking: RankingLookup;
 }) {
   const drawDefinition = drawDefinitions.find((drawDefinition: DrawDefinition) => drawDefinition.drawId === drawId);
   const scaleNames = [category?.categoryName, category?.ageCategoryCode].filter(Boolean);
   const { structures = [], drawOrder, drawName, drawType, startDate, endDate } = drawDefinition ?? {};
   const flight = flights?.find((flight: Flight) => flight.drawId === drawId);
+  // eslint-disable-next-line @typescript-eslint/prefer-nullish-coalescing -- a falsy value falls through, as before
   const entries = drawDefinition?.entries || flight?.drawEntries || [];
   const flightNumber = flight?.flightNumber;
 
   // already in structureSort order: processEvent reads a sorted view of the draw
-  const orderedStructureIds = (drawDefinition?.structures ?? [])
-    .map(({ structureId, structures }: Structure & { structures?: Structure[] }) => {
+  const orderedStructureIds = (drawDefinition?.structures ?? []).flatMap(
+    ({ structureId, structures }: Structure & { structures?: Structure[] }) => {
       return [structureId, ...(structures ?? []).map(({ structureId }) => structureId)];
-    })
-    .flat(Infinity);
+    },
+  );
 
   let qualifyingPositionAssignments,
     qualifyingSeedAssignments,
@@ -651,7 +679,10 @@ function processDrawEntries({
     });
 
     const addParticipantDrawEntry = (id: string) => {
-      if (!participantMap[id] || participantMap[id].draws?.[drawId]) return;
+      if (!participantMap[id]) return;
+      // keyed by drawId while the entries are gathered: getParticipants returns the values as an array
+      const participantDraws = participantMap[id].draws as Record<string, ParticipantDrawEntry> | undefined;
+      if (participantDraws?.[drawId]) return;
 
       const { seedAssignments, seedValue } = addParticipantDrawEntrySeedings({
         participantMap,
@@ -667,7 +698,7 @@ function processDrawEntries({
       });
 
       if (withDraws || withRankingProfile) {
-        participantMap[id].draws[drawId] = definedAttributes(
+        (participantMap[id].draws as Record<string, ParticipantDrawEntry>)[drawId] = definedAttributes(
           {
             seedAssignments,
             entryPosition,
@@ -694,7 +725,7 @@ function processDrawEntries({
   }
 
   // `stage` is required, but an imported structure may omit it: there is then no stage to list
-  const stages = (drawDefinition?.structures ?? []).reduce((stages: Structure['stage'][], structure: Structure) => {
+  const stages = (drawDefinition?.structures ?? []).reduce((stages: StageTypeUnion[], structure: Structure) => {
     if (structure.stage && !stages.includes(structure.stage)) stages.push(structure.stage);
     return stages;
   }, []);
@@ -948,6 +979,14 @@ function calculateRRRange({
   drawDefinition,
   bracketSize,
   order,
+}: {
+  drawPositionsCount: number;
+  containerStructureId: string;
+  bracketsCount: number;
+  playoffStructure: Structure | undefined;
+  drawDefinition: DrawDefinition;
+  bracketSize: number;
+  order: number | undefined;
 }) {
   if (drawPositionsCount === bracketSize && order) {
     return [order, order];
@@ -956,8 +995,9 @@ function calculateRRRange({
     return [1, bracketsCount];
   }
   if (bracketsCount > 1 && order && playoffStructure) {
-    const advancingPositions = drawDefinition.links?.find((link) => link.source.structureId === containerStructureId)
-      ?.source?.finishingPositions;
+    const advancingPositions = finishingPositionsOf(
+      drawDefinition.links?.find((link) => link.source.structureId === containerStructureId)?.source,
+    );
     if (advancingPositions) {
       const totalAdvancing = advancingPositions.length * bracketsCount;
       if (advancingPositions.includes(order)) {
@@ -1000,7 +1040,9 @@ function processRRBracket({
   if (!groupMatchUps?.length) return;
 
   const positionAssignments = positionAssignmentsOf(containedStructure);
-  const bracketSize = positionAssignments?.length;
+  // participants are tallied from the positions they are assigned: a group with matchUps to tally has assignments
+  if (!positionAssignments) return;
+  const bracketSize = positionAssignments.length;
   const { subOrderMap } = createSubOrderMap({ positionAssignments });
 
   // the group is ordered as the draw orders it: by the tally policy in force and the group's matchUpFormat
@@ -1012,7 +1054,7 @@ function processRRBracket({
   });
   if (!tallyResult?.participantResults) return;
 
-  for (const [participantId, result] of Object.entries(tallyResult.participantResults) as any) {
+  for (const [participantId, result] of Object.entries(tallyResult.participantResults)) {
     const order = result.groupOrder || result.provisionalOrder;
     if (!order) continue;
 
@@ -1117,22 +1159,30 @@ export function scheduleItemSort(
   return timeStringMinutes(a.scheduledTime) - timeStringMinutes(b.scheduledTime);
 }
 
-function detectScheduleConflicts({ scheduleItems, potentialMatchUps, scheduleAnalysis }) {
-  const scheduledMinutesDifference = isObject(scheduleAnalysis) ? scheduleAnalysis.scheduledMinutesDifference : 0;
+function detectScheduleConflicts({
+  scheduleItems,
+  potentialMatchUps,
+  scheduleAnalysis,
+}: Pick<MappedParticipant, 'scheduleItems' | 'potentialMatchUps'> & Pick<ParticipantEntryArgs, 'scheduleAnalysis'>) {
+  const scheduledMinutesDifference =
+    typeof scheduleAnalysis === 'object' && isObject(scheduleAnalysis)
+      ? scheduleAnalysis.scheduledMinutesDifference
+      : 0;
   const scheduleConflicts: { [key: string]: ScheduleConflict } = {};
 
-  const dateItems = scheduleItems.reduce((dateItems, scheduleItem) => {
-    const { scheduledDate, scheduledTime } = scheduleItem;
+  const dateItems = scheduleItems.reduce((dateItems: Record<string, typeof scheduleItems>, scheduleItem) => {
+    // addScheduleItem always writes a scheduledDate: '' for a matchUp with none
+    const { scheduledDate = '', scheduledTime } = scheduleItem;
     if (!dateItems[scheduledDate]) dateItems[scheduledDate] = [];
     if (scheduledTime) dateItems[scheduledDate].push(scheduleItem);
 
     return dateItems;
   }, idRecord());
 
-  Object.values(dateItems).forEach((items: any) => items.sort(scheduleItemSort));
+  Object.values(dateItems).forEach((items) => items.sort(scheduleItemSort));
 
   for (const scheduleItem of scheduleItems) {
-    const { typeChangeTimeAfterRecovery, timeAfterRecovery, scheduledDate, scheduledTime } = scheduleItem;
+    const { typeChangeTimeAfterRecovery, timeAfterRecovery, scheduledDate = '', scheduledTime } = scheduleItem;
 
     const scheduleItemsToConsider = dateItems[scheduledDate];
     const scheduledMinutes = timeStringMinutes(scheduledTime);
@@ -1253,7 +1303,7 @@ function computeRankingProfileForParticipant({
     if (!participantAggregator.structureParticipation || !orderedStructureIds.length) continue;
     const groupOrder: RRGroupPlace | undefined = rrGroupPlaces[drawId]?.[participantId];
 
-    let finishingPositionRange;
+    let finishingPositionRange: number[] | undefined;
     let nonQualifyingOrder = 0;
 
     const orderedParticipation = orderedStructureIds
@@ -1261,6 +1311,7 @@ function computeRankingProfileForParticipant({
         const participation = participantAggregator.structureParticipation[structureId];
         if (!participation) return undefined;
 
+        // eslint-disable-next-line @typescript-eslint/prefer-nullish-coalescing -- a falsy value is replaced, as before
         if (!finishingPositionRange) finishingPositionRange = participation?.finishingPositionRange;
         if (diff(finishingPositionRange) > diff(participation?.finishingPositionRange))
           finishingPositionRange = participation?.finishingPositionRange;

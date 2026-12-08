@@ -164,15 +164,16 @@ export function weekdays(date: Date | number, firstDayOfWeek = 0): string[] {
  */
 export function sameDay(date1: unknown, date2: unknown): boolean;
 // eslint-disable-next-line no-redeclare -- overload implementation
-export function sameDay(date1, date2) {
+export function sameDay(date1: unknown, date2: unknown) {
   if (typeof date1 === 'string' || typeof date2 === 'string') {
     const day = canonicalDate(date1);
     return day !== undefined && day === canonicalDate(date2);
   }
   // a value that is not a date (null, a boolean) is the same day as nothing, rather than epoch 0
   if (!isDate(date1) || !isDate(date2)) return false;
-  const d1 = new Date(date1);
-  const d2 = new Date(date2);
+  // isDate: each is a Date, or a value that reads as a number and is given to Date as it stands
+  const d1 = new Date(date1 as Date | number);
+  const d2 = new Date(date2 as Date | number);
   return d1.getFullYear() === d2.getFullYear() && d1.getMonth() === d2.getMonth() && d1.getDate() === d2.getDate();
 }
 
