@@ -1,10 +1,14 @@
 // constants and types
 import { DOUBLES_EVENT, HYBRID_EVENT, SINGLES_EVENT, TEAM_EVENT } from '@Constants/eventConstants';
 import { INVALID_EVENT_TYPE, type ErrorType } from '@Constants/errorConditionConstants';
+import type { EventTypeUnion } from '@Types/tournamentTypes';
 
 /** The EventTypeEnum members, in enum order. */
 export const VALID_EVENT_TYPES: readonly string[] = [SINGLES_EVENT, DOUBLES_EVENT, TEAM_EVENT, HYBRID_EVENT];
 const VALID = new Set<unknown>(VALID_EVENT_TYPES);
+
+/** an EventTypeEnum member */
+export const isEventType = (eventType: unknown): eventType is EventTypeUnion => VALID.has(eventType);
 
 export type EventTypeRefusal = { error: ErrorType; context: { eventType: unknown; validEventTypes: string[] } };
 

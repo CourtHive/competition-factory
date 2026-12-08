@@ -65,7 +65,7 @@ import { COMPETITOR } from '@Constants/participantRoles';
 import { OBJECT } from '@Constants/attributeConstants';
 import { SEEDING } from '@Constants/timeItemConstants';
 import { SUCCESS } from '@Constants/resultConstants';
-import { profileEvent } from './profileEvent';
+import { profileEventValues, profileTieFormat, type EventValues } from './profileEventValues';
 import { nameMocks } from './nameMocks';
 import type {
   DrawDefinition,
@@ -1047,19 +1047,23 @@ export function generateEventWithDraw(params: GenerateEventWithDrawArgs): Genera
   // a tieFormat, tieFormatName or tieFormatId on a profile that is not TEAM is refused before anything is generated
   const tieFormatRefusal = nonTeamTieFormatRefusal(drawProfile, eventType);
   if (tieFormatRefusal) return tieFormatRefusal as GenerateEventWithDrawResult;
+  // the event's values, each refused as addEvent refuses it
+  const { values: eventValues = {}, ...valuesRefusal } = profileEventValues({ eventType, category, gender });
+  if (valuesRefusal.error) return valuesRefusal as GenerateEventWithDrawResult;
   const isHybrid = eventType === HYBRID;
   const participantType = eventType === DOUBLES ? PAIR : INDIVIDUAL;
 
-  const tieFormat = resolveTieFormat({
+  const resolved = resolveTieFormat({
     drawProfile,
     tournamentRecord,
+    eventValues,
     eventId,
     eventType,
-    category,
-    gender,
     hydrateCollections,
     isMock,
   });
+  if (resolved.error) return resolved as GenerateEventWithDrawResult;
+  const { tieFormat } = resolved;
 
   const categoryName = category?.categoryName || category?.ageCategoryCode || category?.ratingType;
 
@@ -1076,12 +1080,10 @@ export function generateEventWithDraw(params: GenerateEventWithDrawArgs): Genera
       : drawProfile.participantsCount) || 0;
 
   const mockEvent = buildMockEvent({
+    eventValues,
     eventName,
-    eventType,
     tieFormat,
-    category,
     eventId,
-    gender,
     timeItems,
     drawProfile,
     eventExtensions,
@@ -1254,27 +1256,26 @@ function calcQualifyingParticipantsCount({
 }
 
 function buildMockEvent({
+  eventValues,
   eventName,
-  eventType,
   tieFormat,
-  category,
   eventId,
-  gender,
   timeItems,
   drawProfile,
   eventExtensions,
-}: Pick<MockDrawProfile, 'eventExtensions' | 'timeItems' | 'category' | 'gender'> & {
-  tieFormat: ReturnType<typeof resolveTieFormat>;
-  eventType: NonNullable<MockDrawProfile['eventType']>;
+}: Pick<MockDrawProfile, 'eventExtensions' | 'timeItems'> & {
+  eventValues: EventValues;
+  tieFormat?: TieFormat;
   drawProfile: MockDrawProfile;
   eventName: string;
   eventId: string;
 }) {
   // the event's own category, named as the profile's will be once its participants are generated: the event is
   // added before that, and a client names the category it adds
+  const { category, eventType, gender } = eventValues;
   const categoryName = category?.categoryName || category?.ageCategoryCode || category?.ratingType;
   const eventCategory = category && { ...category, categoryName };
-  const event = profileEvent({ eventName, eventType, tieFormat, category: eventCategory, eventId, gender });
+  const event: Event = { eventName, eventType, tieFormat, category: eventCategory, eventId, gender };
 
   if (Array.isArray(timeItems)) {
     timeItems.forEach((timeItem) => addEventTimeItem({ event, timeItem }));
@@ -1295,36 +1296,34 @@ function buildMockEvent({
 function resolveTieFormat({
   drawProfile,
   tournamentRecord,
+  eventValues,
   eventId,
   eventType,
-  category,
-  gender,
   hydrateCollections,
   isMock,
-}: Pick<GenerateEventWithDrawArgs, 'tournamentRecord' | 'hydrateCollections' | 'isMock'> &
-  Pick<MockDrawProfile, 'category' | 'gender'> & {
-    eventType: NonNullable<MockDrawProfile['eventType']>;
-    drawProfile: MockDrawProfile;
-    eventId: string;
-  }) {
-  if (isObject(drawProfile.tieFormat)) return withMockCollectionIds(drawProfile.tieFormat, { eventId, isMock });
+}: Pick<GenerateEventWithDrawArgs, 'tournamentRecord' | 'hydrateCollections' | 'isMock'> & {
+  eventType: NonNullable<MockDrawProfile['eventType']>;
+  drawProfile: MockDrawProfile;
+  eventValues: EventValues;
+  eventId: string;
+}): ReturnType<typeof profileTieFormat> {
+  // a profile's own tieFormat is validated as addEvent validates it
+  if (isObject(drawProfile.tieFormat))
+    return profileTieFormat(withMockCollectionIds(drawProfile.tieFormat, { eventId, isMock }));
 
   if (drawProfile.tieFormatId) {
     const found = tournamentRecord?.events
       ?.find((e: Event) => e.eventId === eventId)
       ?.tieFormats?.find((tf: TieFormat) => tf.tieFormatId === drawProfile.tieFormatId);
-    if (found) return found;
+    if (found) return { tieFormat: found };
   }
 
   if (eventType === TEAM) {
-    return tieFormatDefaults({
-      event: profileEvent({ eventId, category, gender }),
-      hydrateCollections,
-      isMock,
-    });
+    const { category, gender } = eventValues;
+    return { tieFormat: tieFormatDefaults({ event: { eventId, category, gender }, hydrateCollections, isMock }) };
   }
 
-  return undefined;
+  return {};
 }
 
 function filterConsideredParticipants({
