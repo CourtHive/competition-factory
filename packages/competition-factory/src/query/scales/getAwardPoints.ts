@@ -24,7 +24,8 @@ export function getAwardPoints({
       const arrayMember = targetElement.find((m) => m.flight === flightNumber || m.f === flightNumber);
       return arrayMember?.value ?? arrayMember?.v; // no member for this flight: no flight value
     }
-    if (typeof targetElement === 'object') {
+    // a null level names nothing: it has no flight values to read
+    if (targetElement && typeof targetElement === 'object') {
       const flights = targetElement.flights || targetElement.f;
       if (Array.isArray(flights)) return flights[flightNumber - 1];
     }
