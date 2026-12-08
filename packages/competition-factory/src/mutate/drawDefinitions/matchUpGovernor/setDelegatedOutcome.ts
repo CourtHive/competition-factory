@@ -6,14 +6,25 @@ import { matchUpsOf, structuresOf } from '@Helpers/drawTopology/structureMembers
 import { findDrawMatchUp } from '@Acquire/findDrawMatchUp';
 
 // constants and types
-import type { DelegatedOutcome, MatchUp, Structure } from '@Types/tournamentTypes';
 import { DELEGATED_OUTCOME } from '@Constants/extensionConstants';
+import type { DelegatedOutcome, DrawDefinition, Event, MatchUp, Structure, Tournament } from '@Types/tournamentTypes';
 import {
   INVALID_VALUES,
   MISSING_DRAW_DEFINITION,
   MISSING_MATCHUP,
   MISSING_VALUE,
 } from '@Constants/errorConditionConstants';
+
+type DelegatedOutcomeArgs = {
+  /** stored, or in context: an inContext matchUp names its structure */
+  matchUp?: MatchUp & { structureId?: string };
+  drawDefinition?: DrawDefinition;
+  tournamentRecord?: Tournament;
+  outcome: DelegatedOutcome;
+  disableNotice?: boolean;
+  matchUpId?: string;
+  event?: Event;
+};
 
 export function setDelegatedOutcome({
   drawDefinition,
@@ -23,7 +34,7 @@ export function setDelegatedOutcome({
   outcome,
   matchUp,
   event,
-}) {
+}: DelegatedOutcomeArgs) {
   if (!matchUp && !drawDefinition) return { error: MISSING_DRAW_DEFINITION };
   if (!outcome) return { error: MISSING_VALUE, info: 'missing outcome' };
   if (!matchUp && !matchUpId) return { error: MISSING_MATCHUP };
@@ -31,13 +42,15 @@ export function setDelegatedOutcome({
   // a stored matchUp carries no structureId (an inContext one does): the lookup's structure names it
   let structureId = matchUp?.structureId;
   if (!matchUp) {
+    // without a matchUp, the absence of either was refused above
+    const givenMatchUpId = matchUpId as string;
     const result = findDrawMatchUp({
-      drawDefinition,
-      matchUpId,
+      drawDefinition: drawDefinition as DrawDefinition,
+      matchUpId: givenMatchUpId,
     });
     if (result.error) return result;
     matchUp = result.matchUp;
-    structureId = holdingStructureId(result.structure, matchUpId);
+    structureId = holdingStructureId(result.structure, givenMatchUpId);
   }
 
   const choice = collectionChoiceRefusal({ drawDefinition, event, matchUp });
@@ -69,7 +82,8 @@ export function setDelegatedOutcome({
   // A delegatedOutcome is a first-class matchUp attribute (NATIVE writeMode);
   // dispatch MODIFY_MATCHUP so downstream projections/consumers see the change
   // (and so `mutationStatus` is set, marking the record modified for persistence).
-  if (!disableNotice) {
+  // a missing matchUp was refused by the write above
+  if (!disableNotice && matchUp) {
     modifyMatchUpNotice({
       drawDefinition,
       tournamentId: tournamentRecord?.tournamentId,

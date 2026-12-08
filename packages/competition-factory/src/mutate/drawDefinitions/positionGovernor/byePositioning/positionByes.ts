@@ -13,8 +13,8 @@ import { findStructure } from '@Acquire/findStructure';
 import { shuffleArray } from '@Tools/arrays';
 
 // constants and types
-import { DrawDefinition, Event, Structure, Tournament } from '@Types/tournamentTypes';
-import { PolicyDefinitions, SeedingProfile, MatchUpsMap } from '@Types/factoryTypes';
+import { DrawDefinition, Event, SeedingProfileUnion, Structure, Tournament } from '@Types/tournamentTypes';
+import { PolicyDefinitions, SeedingProfile, MatchUpsMap, ResultType } from '@Types/factoryTypes';
 import { CONTAINER, ITEM, QUALIFYING } from '@Constants/drawDefinitionConstants';
 import { STRUCTURE_NOT_FOUND } from '@Constants/errorConditionConstants';
 import { SeedBlockInfo } from '@Query/drawDefinition/seedGetter';
@@ -24,7 +24,7 @@ type PositionByesArgs = {
   appliedPolicies?: PolicyDefinitions;
   provisionalPositioning?: boolean;
   tournamentRecord?: Tournament;
-  seedingProfile?: SeedingProfile;
+  seedingProfile?: SeedingProfile | SeedingProfileUnion;
   drawDefinition: DrawDefinition;
   matchUpsMap?: MatchUpsMap;
   structure?: Structure;
@@ -51,7 +51,7 @@ export function positionByes({
   seedsOnly,
   event,
   random,
-}: PositionByesArgs) {
+}: PositionByesArgs): ResultType & { byeDrawPositions?: number[]; unseededByePositions?: number[] } {
   if (!structure) ({ structure } = findStructure({ drawDefinition, structureId }));
   if (!structure) return { error: STRUCTURE_NOT_FOUND };
   if (!structureId) structureId = structure.structureId;

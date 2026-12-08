@@ -9,7 +9,15 @@ import { getParticipantId } from '@Functions/global/extractors';
 import { isObject } from '@Tools/objects';
 
 // constants and types
-import type { DrawDefinition, Entry, Event, StageTypeUnion, Structure, Tournament } from '@Types/tournamentTypes';
+import type {
+  DrawDefinition,
+  Entry,
+  Event,
+  SeedingProfileUnion,
+  StageTypeUnion,
+  Structure,
+  Tournament,
+} from '@Types/tournamentTypes';
 import type { PolicyDefinitions, SeedingProfile } from '@Types/factoryTypes';
 import { DIRECT_ENTRY_STATUSES } from '@Constants/entryStatusConstants';
 import { ROUND_TARGET } from '@Constants/extensionConstants';
@@ -26,7 +34,7 @@ export type StructureSeedingArgs = {
   appliedPolicies?: PolicyDefinitions;
   provisionalPositioning?: boolean;
   enforcePolicyLimits?: boolean;
-  seedingProfile?: SeedingProfile;
+  seedingProfile?: SeedingProfile | SeedingProfileUnion;
   tournamentRecord?: Tournament;
   drawDefinition: DrawDefinition;
   seedingScaleName?: string;

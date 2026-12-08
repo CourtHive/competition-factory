@@ -2,16 +2,28 @@ import { getMappedStructureMatchUps } from '@Query/matchUps/getMatchUpsMap';
 import { findPairedFeeder } from '@Query/matchUps/getPairedPreviousMatchup';
 import { pushGlobalLog } from '@Functions/global/globalLog';
 
-import type { MatchUp } from '@Types/tournamentTypes';
-
-// constants
+// constants and types
 import { DOUBLE_DEFAULT, DOUBLE_WALKOVER } from '@Constants/matchUpStatusConstants';
+import type { MatchUp, Structure } from '@Types/tournamentTypes';
+import type { MatchUpsMap } from '@Types/factoryTypes';
 
-export function getPairedPreviousMatchUpIsDoubleExit(params) {
+type PairedPreviousMatchUpArgs = {
+  /** the matchUp the drawPosition came from; with its `structureId` when it may be in another structure */
+  sourceMatchUp?: MatchUp & { structureId?: string };
+  /** the matchUp advanced into: stored or in context, read for its round and id only */
+  targetMatchUp: MatchUp;
+  matchUpsMap?: MatchUpsMap;
+  drawPosition?: number;
+  structure: Structure;
+};
+
+export function getPairedPreviousMatchUpIsDoubleExit(params: PairedPreviousMatchUpArgs) {
   let { sourceMatchUp } = params;
   const { targetMatchUp, structure, matchUpsMap, drawPosition } = params;
 
-  const previousRoundNumber = targetMatchUp.roundNumber > 1 && targetMatchUp.roundNumber - 1;
+  // a matchUp without a round number has no previous round
+  const targetRoundNumber = targetMatchUp.roundNumber ?? 0;
+  const previousRoundNumber = targetRoundNumber > 1 && targetRoundNumber - 1;
 
   const structureMatchUps: MatchUp[] = getMappedStructureMatchUps({
     structureId: structure.structureId,

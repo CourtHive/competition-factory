@@ -2,6 +2,7 @@ import { getPolicyDefinitions } from '@Query/extensions/getAppliedPolicies';
 import { getQualityWinPoints } from '@Query/scales/getQualityWinPoints';
 import { getParticipants } from '@Query/participants/getParticipants';
 import { getTargetElement } from '@Query/scales/getTargetElement';
+import { readRankingPolicyNumbers } from '@Query/scales/awardValue';
 import { getAwardProfile } from '@Query/scales/getAwardProfile';
 import { getAwardPoints } from '@Query/scales/getAwardPoints';
 import { getDevContext } from '@Global/state/globalState';
@@ -10,7 +11,6 @@ import { unique } from '@Tools/arrays';
 
 // constants and types
 import type { AwardProfile, LineValues, PointAward, RankingPolicy, TieWinPoints } from '@Types/rankingTypes';
-import { MISSING_POLICY_DEFINITION, MISSING_TOURNAMENT_RECORD } from '@Constants/errorConditionConstants';
 import type { DerivedDrawInfo, DerivedEventInfo } from '@Query/participants/getParticipantEntries';
 import type { ParticipantFilters, PolicyDefinitions } from '@Types/factoryTypes';
 import type { HydratedMatchUp, HydratedParticipant } from '@Types/hydrated';
@@ -21,6 +21,11 @@ import type { Category, Tournament } from '@Types/tournamentTypes';
 import { QUALIFYING } from '@Constants/drawDefinitionConstants';
 import { DOUBLES, TEAM_EVENT } from '@Constants/eventConstants';
 import { SUCCESS } from '@Constants/resultConstants';
+import {
+  MISSING_TOURNAMENT_RECORD,
+  MISSING_POLICY_DEFINITION,
+  INVALID_VALUES,
+} from '@Constants/errorConditionConstants';
 
 type AwardDates = Pick<Tournament, 'startDate' | 'endDate'>;
 type ParticipantDraw = NonNullable<HydratedParticipant['draws']>[number];
@@ -1058,10 +1063,15 @@ export function getTournamentPoints({
 
   const explicitOrAttached =
     policyDefinitions?.[POLICY_TYPE_RANKING_POINTS] ?? attachedPolicies?.[POLICY_TYPE_RANKING_POINTS];
-  const pointsPolicy =
+  const resolvedPolicy =
     explicitOrAttached ??
     (policyName ? policyRegistry.lookup({ policyType: POLICY_TYPE_RANKING_POINTS, name: policyName }) : undefined);
-  if (!pointsPolicy) return { error: MISSING_POLICY_DEFINITION };
+  if (!resolvedPolicy) return { error: MISSING_POLICY_DEFINITION };
+
+  // a policy is refused whole, before any points are worked out: a number written as text that names no number would
+  // otherwise score as a value the policy leaves unset. Numbers written as text are read as the numbers they name.
+  const { policy: pointsPolicy, unreadable } = readRankingPolicyNumbers(resolvedPolicy);
+  if (unreadable) return { error: INVALID_VALUES, info: unreadable };
 
   const awardProfiles = pointsPolicy.awardProfiles;
   let requireWinFirstRound = pointsPolicy.requireWinFirstRound;

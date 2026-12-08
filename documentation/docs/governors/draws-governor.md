@@ -341,6 +341,7 @@ const { positionAssignments, seedAssignments } = engine.automatedPositioning({
   enforcePolicyLimits, // optional - defaults to true: the seeding policy caps seedsCount for the entries present
   applyPositioning: false, // optional - compute without applying: see setPositionAssignments
   seedsCount, // optional - seeds to choose when the structure has none
+  qualifiersCount, // optional - qualifier positions to place when no qualifying link records them
   structureId,
   drawId,
 });

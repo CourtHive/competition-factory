@@ -38,7 +38,7 @@ The refreshed source-name scan found no name mentions in the scanned product sou
 
 Import `tools` from `competition-factory`.
 
-Resolves the draw-type coercion policy. Explicit policy definitions take precedence over applied policies, followed by the default `true`. Returns the policy value directly; it does not return `{ valid, targetDrawType }` and does not accept `drawSize`.
+Resolves the draw-type coercion policy. Explicit policy definitions take precedence over applied policies, followed by the default `true`. Returns the policy value directly; it does not return `{ valid, targetDrawType }` and does not accept `drawSize`. The result is always `true`, `false` or a number (a draw type's minimum size): a per-draw-type policy that does not name the `drawType`, or an empty or omitted `drawType`, falls through to the next source.
 
 ```js
 const drawTypeCoercion = tools.draws.getDrawTypeCoercion({

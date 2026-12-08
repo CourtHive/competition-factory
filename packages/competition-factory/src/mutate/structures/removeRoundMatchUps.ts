@@ -10,7 +10,7 @@ import { numericSort } from '@Tools/sorting';
 
 // constants and types
 import { INVALID_STRUCTURE, MISSING_VALUE, NOT_IMPLEMENTED } from '@Constants/errorConditionConstants';
-import type { DrawDefinition, Tournament, MatchUp, Event } from '@Types/tournamentTypes';
+import type { DrawDefinition, Tournament, ItemStructure, MatchUp, Event } from '@Types/tournamentTypes';
 import { TOURNAMENT_RECORD, DRAW_DEFINITION } from '@Constants/attributeConstants';
 import { completedMatchUpStatuses } from '@Constants/matchUpStatusConstants';
 import { SUCCESS } from '@Constants/resultConstants';
@@ -61,7 +61,8 @@ export function removeRoundMatchUps({
       eventId: event.eventId,
       drawDefinition,
       roundNumber,
-      structure,
+      // a container (round robin) was refused above
+      structure: structure as ItemStructure | undefined,
       event,
     });
   }
@@ -76,6 +77,16 @@ export function removeRoundMatchUps({
   });
 }
 
+type RemoveAdHocRoundArgs = {
+  removeCompletedMatchUps?: boolean;
+  drawDefinition: DrawDefinition;
+  structure?: ItemStructure;
+  tournamentId: string;
+  roundNumber: number;
+  eventId: string;
+  event: Event;
+};
+
 function removeAdHocRound({
   removeCompletedMatchUps,
   drawDefinition,
@@ -84,7 +95,7 @@ function removeAdHocRound({
   structure,
   eventId,
   event,
-}): ResultType & { deletedMatchUpsCount?: number; roundRemoved?: boolean } {
+}: RemoveAdHocRoundArgs): ResultType & { deletedMatchUpsCount?: number; roundRemoved?: boolean } {
   const matchUps = structure?.matchUps ?? [];
   const deletedTieMatchUpIds: string[] = [];
   const deletedMatchUpIds: string[] = [];
@@ -97,7 +108,8 @@ function removeAdHocRound({
       return nums.includes(roundNumber) ? nums : nums.concat(roundNumber);
     }, [])
     .sort(numericSort);
-  if (roundNumbers.includes(roundNumber)) {
+  // a round number is found only among a structure's own matchUps
+  if (structure && roundNumbers.includes(roundNumber)) {
     const updatedMatchUps = matchUps.filter((matchUp: MatchUp) => {
       const target =
         matchUp.roundNumber === roundNumber &&
@@ -125,7 +137,7 @@ function removeAdHocRound({
 
       if (!stillContainsRoundNumber) {
         updatedMatchUps.forEach((matchUp) => {
-          if (matchUp.roundNumber > roundNumber) {
+          if (matchUp.roundNumber && matchUp.roundNumber > roundNumber) {
             matchUp.roundNumber -= 1;
             // a stored rubber that carries its round moves with its dual, so the two never disagree
             for (const tieMatchUp of matchUp.tieMatchUps ?? []) {

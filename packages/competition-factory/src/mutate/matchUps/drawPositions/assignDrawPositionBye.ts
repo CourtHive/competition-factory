@@ -151,7 +151,7 @@ export function assignDrawPositionBye({
   structure,
   event,
   ...params
-}: AssignDrawPositionByeArgs) {
+}: AssignDrawPositionByeArgs): ResultType {
   const refused = entryRefusal(drawDefinition, drawPosition);
   if (refused) return refused;
   if (!structure) ({ structure } = findStructure({ drawDefinition, structureId }));
@@ -884,7 +884,7 @@ export function advanceDrawPosition({
   matchUpsMap,
   matchUpId,
   event,
-}: AdvanceDrawPositionType) {
+}: AdvanceDrawPositionType): ResultType {
   const stack = 'advanceDrawPosition';
   pushGlobalLog({ method: stack, color: 'cyan', drawPositionToAdvance });
 
@@ -938,7 +938,9 @@ export function advanceDrawPosition({
         structureId,
         event,
       });
-    // NOTE: error conditions are ignored
+    // Its result is not read. Its refusals (a BYE advanced into a full matchUp, a loser seat that cannot take a BYE) are
+    // what `byeWalkRefusal` asks of a public BYE placement before anything is written. Measured 2026-12-08 across the
+    // mutation, generator and engine suites (23,288 tests): it returned no error, nor did the fed-seat BYE below.
     advanceWinner({
       sourceRoundPosition: matchUp?.roundPosition,
       byeFromPropagation,
@@ -1614,6 +1616,7 @@ function advanceWinner({
       if (result?.error) return result;
     }
   }
+  return undefined;
 }
 
 /**
@@ -1647,7 +1650,7 @@ function assignByeToLoserTarget({
   matchUpsMap: MatchUpsMap;
   matchUp: MatchUp;
   event?: Event;
-}) {
+}): ResultType | undefined {
   const targetData = positionTargets({
     matchUpId: matchUp.matchUpId,
     inContextDrawMatchUps,
@@ -1928,7 +1931,7 @@ export function assignFedDrawPositionBye({
   loserMatchUp,
   matchUpsMap,
   event,
-}: AssignFedDrawPositionByeType) {
+}: AssignFedDrawPositionByeType): ResultType | undefined {
   const { roundNumber } = loserMatchUp;
 
   const stack = 'assignFedDrawPositionBye';
@@ -1952,6 +1955,7 @@ export function assignFedDrawPositionBye({
     });
     if (result.error) return result;
   }
+  return undefined;
 }
 
 /**

@@ -73,6 +73,7 @@ import type {
   MatchUp,
   MatchUpStatusUnion,
   PositionAssignment,
+  SeedingProfileUnion,
   Structure,
   Tournament,
 } from '@Types/tournamentTypes';
@@ -92,6 +93,7 @@ import {
   DRAW_POSITION_ASSIGNED,
   STRUCTURE_NOT_FOUND,
   DRAW_POSITION_ACTIVE,
+  MATCHUP_NOT_FOUND,
   ErrorType,
 } from '@Constants/errorConditionConstants';
 
@@ -150,6 +152,10 @@ export function assignMatchUpDrawPosition({
   if (!structure) return { error: STRUCTURE_NOT_FOUND };
 
   const matchUp = matchUpsMap?.drawMatchUps?.find((matchUp) => matchUp.matchUpId === matchUpId);
+  // The matchUp in context is a hydration of this stored one, so the stored matchUp is found whenever the structure
+  // was: its absence would mean the in-context matchUps and the matchUpsMap describe different draws. Refused here,
+  // before anything is written: the steps below (the paired previous double exit among them) read it.
+  if (!matchUp) return decorateResult({ result: { error: MATCHUP_NOT_FOUND }, context: { matchUpId }, stack });
 
   const drawPositions: number[] = matchUp?.drawPositions ?? [];
   let { positionAdded, positionAssigned, updatedDrawPositions } = getUpdatedDrawPositions({
@@ -759,7 +765,7 @@ type WinnerAdvancement = PlacementContext & {
   arrivesWithExit?: boolean;
   structure: Structure;
   drawPosition: number;
-  matchUp?: MatchUp;
+  matchUp: MatchUp;
 };
 
 /**
@@ -1556,7 +1562,7 @@ type AssignDrawPositionArgs = {
   arrivesWithExit?: boolean;
   sourceMatchUpStatus?: MatchUpStatusUnion;
   provisionalPositioning?: boolean;
-  seedingProfile?: SeedingProfile;
+  seedingProfile?: SeedingProfile | SeedingProfileUnion;
   tournamentRecord?: Tournament;
   drawDefinition: DrawDefinition;
   isQualifierPosition?: boolean;
@@ -1754,7 +1760,7 @@ function propagateSeedAssignment({
   provisionalPositioning?: boolean;
   tournamentRecord?: Tournament;
   drawDefinition: DrawDefinition;
-  seedingProfile?: SeedingProfile;
+  seedingProfile?: SeedingProfile | SeedingProfileUnion;
   participantId: string;
   structureId: string;
   structure: Structure;

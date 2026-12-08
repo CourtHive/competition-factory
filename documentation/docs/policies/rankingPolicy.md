@@ -347,6 +347,12 @@ Values in `finishingPositionRanges` can be expressed in several forms:
 > won. Per-win points apply only where no award is set for the position, such as an accessor with no key or a level
 > the definition does not name.
 
+A number in a ranking policy may be written as text that reads as one (`'40'`, `'12.5'`): it is read as that number,
+in a position award and in `pointsPerWin`, `maxCountableMatches`, `perWinPoints`, `bonusPoints`, `tieWinPoints` and
+a quality-win range's `value`. Text that names no number (`'abc'`, `''`) is a mistake in the policy: the points queries
+refuse the policy with `INVALID_VALUES`, and `info` gives the `param` and `path` of the value. `attachPolicies` refuses
+such a policy the same way, before anything is written.
+
 ### Simple Value
 
 ```js
@@ -367,19 +373,28 @@ The `level` parameter passed to `getTournamentPoints` selects the value.
 
 ```js
 { 1: [
-  { threshold: 16, value: 500 },
-  { threshold: 32, value: 800 },
-  { threshold: 64, value: 1000 },
+  { drawSize: 64, threshold: true, value: 1000 },
+  { drawSize: 32, threshold: true, value: 800 },
+  { drawSize: 16, threshold: true, value: 500 },
+  { value: 300 },
 ] }
 ```
 
-The highest threshold `<= drawSize` is used.
+An entry with `threshold: true` applies to its `drawSize` and to every larger draw. An entry naming the draw size
+exactly is used first; otherwise the first threshold entry that applies, in list order, so list the largest first; and
+otherwise the entry with no `drawSize` or `drawSizes`. Here a draw of 16 or 24 earns 500, 32 or 48 earns 800, 64 or 128
+earns 1000, and a draw of 8 earns 300.
 
 ### Flight-Specific
 
 ```js
-{ 1: { flights: { 1: 1000, 2: 500 } } }
+{ 1: { flights: [1000, 500] } }
+// or within a level:
+{ 1: { level: { 1: { flights: [1000, 500] } } } }
 ```
+
+The list is read by `flightNumber` (flight 1 is the first entry). A level that names the flight wins over the
+definition's own `flights`, and a flight the list does not name falls through to the definition's `value`.
 
 ### Won/Lost Accessors
 
