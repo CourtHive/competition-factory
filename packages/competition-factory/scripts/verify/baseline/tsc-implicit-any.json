@@ -29,7 +29,6 @@
   "src/query/base": 3,
   "src/query/drawDefinition": 5,
   "src/query/hierarchical/tieFormats": 11,
-  "src/query/matchUp": 1,
   "src/query/tournaments": 6,
   "src/scoring/analysis": 1,
   "src/scoring/entry/keyValueScore": 26,

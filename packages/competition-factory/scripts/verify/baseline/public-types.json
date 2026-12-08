@@ -301,7 +301,8 @@
       "param:index": 2
     },
     "getAggregateTeamResults": {
-      "param:index": 1
+      "param:index": 1,
+      "ret:index": 1
     },
     "getAllDrawMatchUps": {
       "param:index": 4,
@@ -907,6 +908,9 @@
     },
     "matchUps.getRoundMatchUps": {
       "ret:index": 2
+    },
+    "matchUps.participantScheduledMatchUps": {
+      "ret:index": 1
     },
     "positionTargets": {
       "param:index": 1,

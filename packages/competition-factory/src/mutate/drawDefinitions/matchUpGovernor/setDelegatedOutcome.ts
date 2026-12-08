@@ -98,12 +98,14 @@ export function setDelegatedOutcome({
 }
 
 /**
- * The structureId an inContext matchUp carries: a round robin group's matchUp names its group; any other matchUp,
- * and a TEAM line (a tieMatchUp, round robin ones included), names the structure the lookup found it in.
+ * The structureId an inContext matchUp carries: a round robin group's matchUp, and a TEAM line of one (named as its
+ * dual), names its group; any other matchUp names the structure the lookup found it in.
  */
 function holdingStructureId(structure: Structure | undefined, matchUpId: string): string | undefined {
   const group = structuresOf(structure)?.find((group) =>
-    matchUpsOf(group)?.some((matchUp) => matchUp.matchUpId === matchUpId),
+    matchUpsOf(group)?.some(
+      (matchUp) => matchUp.matchUpId === matchUpId || matchUp.tieMatchUps?.some((line) => line.matchUpId === matchUpId),
+    ),
   );
   return (group ?? structure)?.structureId;
 }

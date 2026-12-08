@@ -1,4 +1,3 @@
-import { stripCheckInAttribution, strippedParticipant } from '@Query/participants/participantPrivacy';
 import { withPointsInTiebreakFields } from '@Helpers/matchUpFormatCode/setRules/tiebreakSetShape';
 import { unresolvedCollectionChoice, choiceMatchUpType } from '@Helpers/matchUpTypeOptions';
 import { isCompletedCombinedPointTie } from '@Scoring/analysis/isCompletedCombinedPointTie';
@@ -25,8 +24,14 @@ import { extractDate } from '@Tools/dateTime';
 import { competitionNow } from '@Tools/clock';
 import { unique } from '@Tools/arrays';
 import { getSide } from './getSide';
+import {
+  resolveParticipantTemplate,
+  stripCheckInAttribution,
+  strippedParticipant,
+} from '@Query/participants/participantPrivacy';
 
 // constants and types
+import type { ResolvedScheduleTiming } from '@Query/extensions/matchUpFormatTiming/getScheduleTiming';
 import type { CollectionDefinition, MatchUp, Set as SetType, HydratedMatchUpSchedule } from '@Types/tournamentTypes';
 import type { HydratedMatchUp, HydratedParticipant, HydratedSide } from '@Types/hydrated';
 import type { RoundNamingProfile } from '@Query/matchUps/getRoundContextProfile';
@@ -60,7 +65,6 @@ import {
   ParticipantMap,
   PolicyDefinitions,
   RoundProfile,
-  ScheduleTiming,
   ScheduleVisibilityFilters,
 } from '@Types/factoryTypes';
 
@@ -75,7 +79,7 @@ type AddMatchUpContextArgs = {
   appliedPolicies?: PolicyDefinitions;
   context?: { [key: string]: any };
   participantMap?: ParticipantMap;
-  scheduleTiming?: ScheduleTiming;
+  scheduleTiming?: ResolvedScheduleTiming;
   contextContent?: ContextContent;
   sourceDrawPositionRanges?: any;
   contextProfile?: ContextProfile;
@@ -283,7 +287,7 @@ export function addMatchUpContext({
 
   const collectionAssignmentDetail = collectionId
     ? getCollectionAssignment({
-        participantTemplate: appliedPolicies?.[POLICY_TYPE_PARTICIPANT]?.participant,
+        participantTemplate: resolveParticipantTemplate(appliedPolicies?.[POLICY_TYPE_PARTICIPANT]?.participant),
         tournamentParticipants,
         positionAssignments,
         collectionPosition,
@@ -678,14 +682,13 @@ function hydrateSides({
   matchUpWithContext,
   event,
 }: SideHydrationArgs & { participantMap?: ParticipantMap; matchUpWithContext: HydratedMatchUp }) {
-  const participantAttributes = appliedPolicies?.[POLICY_TYPE_PARTICIPANT];
-  const participantTemplate = participantAttributes?.participant;
+  const participantTemplate = resolveParticipantTemplate(appliedPolicies?.[POLICY_TYPE_PARTICIPANT]?.participant);
   // A privacy policy carries a SEPARATE `individualParticipants` sub-template, which may be stricter
   // than the top-level one. Judging nested individuals by the top-level template is invisible while
   // the two happen to be identical — as they are in POLICY_PRIVACY_DEFAULT — and silently wrong the
   // moment a provider tightens one of them.
-  // a template that sets `individualParticipants` to `true` or to a list names no attributes of an individual: it is
-  // passed on as it is, and each individual is then emitted with none
+  // `individualParticipants: true` has been resolved to the pair's own template, so each individual shows what the
+  // pair's template allows; a list names no attributes of an individual, so each individual is emitted with none
   const individualsTemplate = participantTemplate?.individualParticipants as AttributeFilterTemplate | undefined;
   const filterWith = (template?: AttributeFilterTemplate) => (participantId: string) => {
     const participant = participantMap?.[participantId]?.participant;
@@ -880,7 +883,7 @@ function processTieMatchUps(
       roundName: params.roundName,
     };
 
-    return addMatchUpContext({
+    const line = addMatchUpContext({
       dualTieFormat: matchUpWithContext.tieFormat,
       tieDrawPositions: params.drawPositions,
       scheduleVisibilityFilters: params.scheduleVisibilityFilters,
@@ -918,6 +921,9 @@ function processTieMatchUps(
       structure: params.structure,
       context: params.context,
     });
+    // a line is named as its dual: in a round robin, the group (its structureId and structureName) inside the container
+    const { structureId, structureName, containerStructureId } = matchUpWithContext;
+    return containerStructureId ? Object.assign(line, { structureId, structureName, containerStructureId }) : line;
   });
 }
 

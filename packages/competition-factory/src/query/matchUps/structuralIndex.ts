@@ -273,8 +273,9 @@ function indexLines({
     });
     return indexMatchUp({
       ...shared,
-      // in a round robin the line is the container's, with no container of its own, as hydration places it
-      structureId: dual.containerStructureId ?? dual.structureId,
+      // a line is named as its dual: in a round robin, the group's structureId inside the container's
+      containerStructureId: dual.containerStructureId,
+      structureId: dual.structureId,
       matchUp,
       event,
       line: {

@@ -1,17 +1,47 @@
 import { attributeFilter } from '@Tools/attributeFilter';
 import { idRecord } from '@Tools/plainRecord';
+import { isObject } from '@Tools/objects';
 
 // constants and types
 import { POLICY_TYPE_PARTICIPANT } from '@Constants/policyConstants';
 import { GroupInfo, PolicyDefinitions } from '@Types/factoryTypes';
 import type { PresenceAttestation } from '@Types/presenceTypes';
+import type { AttributeFilterTemplate } from '@Types/policyShapes';
 
 /**
  * The `participant` attribute template of a supplied participant privacy policy, or `undefined` when
  * no policy was supplied. `undefined` means "no filtering was requested" — never "filter everything".
  */
 export function getParticipantPrivacyTemplate(policyDefinitions?: PolicyDefinitions): any {
-  return policyDefinitions?.[POLICY_TYPE_PARTICIPANT]?.participant;
+  return resolveParticipantTemplate(policyDefinitions?.[POLICY_TYPE_PARTICIPANT]?.participant);
+}
+
+/**
+ * A participant template whose `individualParticipants` is `true` exposes each individual of a pair or team
+ * filtered by the template that applies to the pair itself, never unfiltered and never emptied: `true` is
+ * resolved to that template, as an object sub-template. A list names the attributes each individual shows, each
+ * filtered by the pair's template where that holds an object for it; an attribute the pair's template denies is not
+ * shown. Any other template is returned as it is.
+ */
+export function resolveParticipantTemplate(template?: AttributeFilterTemplate): AttributeFilterTemplate | undefined {
+  const individualParticipants = template?.individualParticipants;
+  if (individualParticipants === true) {
+    const individualTemplate: AttributeFilterTemplate = { ...template };
+    delete individualTemplate.individualParticipants;
+    return { ...template, individualParticipants: individualTemplate };
+  }
+  if (template && Array.isArray(individualParticipants)) {
+    const individualTemplate: AttributeFilterTemplate = {};
+    for (const attribute of individualParticipants) {
+      if (typeof attribute !== 'string') continue;
+      const pairValue = template[attribute];
+      // an individual never shows more than the pair's own template allows: its denial wins over the list
+      if (pairValue === false) continue;
+      individualTemplate[attribute] = isObject(pairValue) ? pairValue : true;
+    }
+    return { ...template, individualParticipants: individualTemplate };
+  }
+  return template;
 }
 
 /**
