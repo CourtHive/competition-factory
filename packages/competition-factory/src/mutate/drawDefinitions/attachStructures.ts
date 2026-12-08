@@ -1,6 +1,6 @@
 import { addMatchUpsNotice, modifyDrawNotice, modifyMatchUpNotice } from '@Mutate/notifications/drawNotifications';
 import { getAllStructureMatchUps } from '@Query/matchUps/getAllStructureMatchUps';
-import { structuresOf } from '@Helpers/drawTopology/structureMembers';
+import { matchUpsOf, structuresOf } from '@Helpers/drawTopology/structureMembers';
 import { decorateResult } from '@Functions/global/decorateResult';
 import { addTimeItem } from '@Mutate/timeItems/addTimeItem';
 import { addGoesTo } from '@Query/matchUps/addGoesTo';
@@ -124,7 +124,8 @@ export function attachStructures({
   const newStructures = structures?.filter(({ structureId }) => !existingStructureIds?.includes(structureId));
   if (newStructures.length) nextStructures.push(...newStructures);
 
-  const nextLinks = drawDefinition.links && (links.length ? [...drawDefinition.links, ...links] : drawDefinition.links);
+  // a draw that stores no links list is given one for the links attached (as qualifying generation gives one)
+  const nextLinks = links.length ? [...(drawDefinition.links ?? []), ...links] : drawDefinition.links;
 
   // Refuse before writing: the edges are derived on a copy of the draw as it would be, so a malformed link is an
   // error before any link, structure or edge is written (the same trial `storeGoesTo` makes).
@@ -132,7 +133,7 @@ export function attachStructures({
   const trial = addGoesTo({ drawDefinition: makeDeepCopy(candidate, false, true) });
   if (trial.error) return decorateResult({ result: trial, stack });
 
-  if (links.length) drawDefinition.links?.push(...links);
+  if (links.length) (drawDefinition.links ??= []).push(...links);
   drawDefinition.structures = nextStructures;
 
   // addGoesTo writes the stored edges (and loser finishing ranges) of the matchUps that feed the new
@@ -160,7 +161,7 @@ export function attachStructures({
   modifyDrawNotice({ drawDefinition, structureIds });
 
   if (matchUpModifications?.length) {
-    const modifiedMatchUpMap = {};
+    const modifiedMatchUpMap: Record<string, { matchUp?: Partial<MatchUp> }> = {};
     matchUpModifications.forEach((modification) => {
       const matchUpId = modification.matchUp?.matchUpId;
       if (matchUpId) {
@@ -172,10 +173,12 @@ export function attachStructures({
     // where the data store, e.g. Mongo, requires additional attributes to be present
     // for each matchUp for which there are modifications, merge matchUp in state with modifications
     // also descend into tieMatchUps, when present, with the same logic
-    const modifyStructureMatchUps = (structure) => {
-      structure.matchUps.forEach((matchUp) => {
+    const modifyStructureMatchUps = (structure: Structure) => {
+      // a structure that holds no matchUps has none to modify
+      matchUpsOf(structure)?.forEach((matchUp) => {
         if (modifiedMatchUpMap[matchUp.matchUpId]) {
-          const { tieMatchUps, ...attribs } = modifiedMatchUpMap[matchUp.matchUpId].matchUp;
+          // only a modification that names a matchUp is in the map
+          const { tieMatchUps, ...attribs } = modifiedMatchUpMap[matchUp.matchUpId].matchUp as Partial<MatchUp>;
           Object.assign(matchUp, attribs);
           if (tieMatchUps?.length) {
             const modifiedTieMatchUpsMap: Partial<Record<string, MatchUp>> = {};
@@ -191,7 +194,8 @@ export function attachStructures({
           // notice carry the origin, `drawDefinition` what lets it name the structure. The extra
           // draw notice this triggers collapses onto the one dispatched above: `modifyDrawNotice`
           // keys by `drawDefinition.drawId`.
-          modifyMatchUpNotice({ ...modifiedMatchUpMap[matchUp.matchUpId], drawDefinition, event });
+          // the modification's matchUp is, as of the line above, the stored one
+          modifyMatchUpNotice({ ...modifiedMatchUpMap[matchUp.matchUpId], drawDefinition, matchUp, event });
         }
       });
     };

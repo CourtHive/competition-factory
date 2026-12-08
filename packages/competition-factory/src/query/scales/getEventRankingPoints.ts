@@ -43,7 +43,7 @@ type GetEventRankingPointsArgs = {
  * the reader something untrue.
  */
 type GetEventRankingPointsResult =
-  | { error: ErrorType }
+  | { error: ErrorType; info?: unknown }
   | {
       success: boolean;
       eventAwards: NamedPointAward[];
