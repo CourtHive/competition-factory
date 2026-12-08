@@ -4,11 +4,14 @@ import { playTimeValue } from '@Query/matchUp/playTimeValue';
 import { END_TIME } from '@Constants/timeItemConstants';
 import type { TimeItem } from '@Types/tournamentTypes';
 
+// the first-class time is read whatever it holds: only a string, a number or a Date is a time
+type PlayTimeSource = { matchUp?: { schedule?: { endTime?: unknown }; timeItems?: TimeItem[] } };
+
 /**
  * A matchUp's end of play: a first-class `schedule.endTime`, else the latest END_TIME timeItem, the last of those with
  * the same stamp, as every other schedule attribute reads its timeItems.
  */
-export function matchUpEndTime({ matchUp }) {
+export function matchUpEndTime({ matchUp }: PlayTimeSource) {
   const firstClass = matchUp?.schedule?.endTime;
   if (firstClass !== undefined && firstClass !== null && firstClass !== '')
     return { endTime: playTimeValue(firstClass) };

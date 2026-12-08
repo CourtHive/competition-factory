@@ -130,8 +130,13 @@ export function getMatchUpScheduleDetails(params: GetMatchUpScheduleDetailsArgs)
   const { startTime } = matchUpStartTime({ matchUp });
   const { endTime } = matchUpEndTime({ matchUp });
 
+  // Hydration reads the stored matchUp, which names neither its draw nor its event: they are the draw and the event
+  // it is read with. Without them every listed event and draw was hidden, and a draw's display settings never applied.
+  const drawId = matchUp.drawId ?? params.drawDefinition?.drawId;
+  const eventId = matchUp.eventId ?? event?.eventId;
+
   const { eventIds, drawIds } = scheduleVisibilityFilters ?? {};
-  const isVisible = (!eventIds || eventIds.includes(matchUp.eventId)) && (!drawIds || drawIds.includes(matchUp.drawId));
+  const isVisible = (!eventIds || eventIds.includes(eventId)) && (!drawIds || drawIds.includes(drawId));
 
   let schedule = isVisible
     ? buildFullSchedule({
@@ -158,7 +163,7 @@ export function getMatchUpScheduleDetails(params: GetMatchUpScheduleDetailsArgs)
 
   if (usePublishState && publishStatus?.displaySettings?.draws) {
     const drawSettings = publishStatus.displaySettings.draws;
-    const scheduleDetails = (drawSettings?.[matchUp.drawId] ?? drawSettings?.default)?.scheduleDetails;
+    const scheduleDetails = ((drawId ? drawSettings?.[drawId] : undefined) ?? drawSettings?.default)?.scheduleDetails;
     if (scheduleDetails) {
       const scheduleAttributes = (
         scheduleDetails.find((details) => scheduledDate && details.dates?.includes(scheduledDate)) ??

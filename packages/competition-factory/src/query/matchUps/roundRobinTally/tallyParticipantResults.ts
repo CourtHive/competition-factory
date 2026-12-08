@@ -243,7 +243,7 @@ function expectedResultsOf(matchUps: MatchUp[], tallyPolicy?: RoundRobinTallyPol
 }
 
 export function addPressureOrder({ participantResults }: { participantResults: Record<string, TallyResult> }) {
-  const sum = (values) => values.reduce((total: number, value) => total + parseFloat(value), 0);
+  const sum = (values: number[]) => values.reduce((total, value) => total + parseFloat(String(value)), 0);
   const avg = (values: number[]) => parseFloat((sum(values) / values.length).toFixed(2));
   const pressureOrder = Object.keys(participantResults)
     .map((participantId) => {

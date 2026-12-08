@@ -2,28 +2,66 @@ import { addStructureParticipation } from '@Query/matchUps/addStructureParticipa
 import { addScheduleItem } from '@Query/matchUps/addScheduleItem';
 import { pushGlobalLog } from '@Functions/global/globalLog';
 
-import type { MappedParticipant } from '@Types/factoryTypes';
-import type { HydratedSide } from '@Types/hydrated';
+import type { MappedParticipant, ParticipantMap, ScheduleAnalysis } from '@Types/factoryTypes';
+import type { HydratedMatchUp, HydratedSide } from '@Types/hydrated';
 
 // constants
 import { PAIR, TEAM_PARTICIPANT } from '@Constants/participantConstants';
 import { DEFAULTED, WALKOVER } from '@Constants/matchUpStatusConstants';
-import { TEAM } from '@Constants/matchUpTypes';
+import { DOUBLES, SINGLES, TEAM } from '@Constants/matchUpTypes';
 
 // The participant query builds maps keyed by id before it emits the corresponding arrays.
-type IndexedParticipant = Omit<MappedParticipant, 'matchUps' | 'draws' | 'events'> & {
+type IndexedParticipant = Omit<MappedParticipant, 'matchUps' | 'draws' | 'events' | 'opponents'> & {
+  opponents: Exclude<MappedParticipant['opponents'], unknown[]>;
   matchUps: Exclude<MappedParticipant['matchUps'], unknown[]>;
   draws: Exclude<MappedParticipant['draws'], unknown[]>;
   events: Exclude<MappedParticipant['events'], unknown[]>;
 };
 type IndexedParticipants = Record<string, IndexedParticipant>;
+// the matchUp types a participant's results are counted under
+type CountedType = typeof SINGLES | typeof DOUBLES | typeof TEAM;
 
-export function processSides(params) {
+type ProcessSidesArgs = Pick<
+  HydratedMatchUp,
+  | 'finishingPositionRange'
+  | 'collectionPosition'
+  | 'finishingRound'
+  | 'matchUpStatus'
+  | 'stageSequence'
+  | 'roundPosition'
+  | 'collectionId'
+  | 'matchUpType'
+  | 'roundNumber'
+  | 'winningSide'
+  | 'matchUpId'
+  | 'schedule'
+  | 'eventId'
+  | 'drawId'
+  | 'score'
+  | 'stage'
+> & {
+  scheduleAnalysis?: ScheduleAnalysis;
+  withRankingProfile?: boolean;
+  withScheduleItems?: boolean;
+  withTeamMatchUps?: boolean;
+  participantMap: ParticipantMap;
+  withOpponents?: boolean;
+  withMatchUps?: boolean;
+  withEvents?: boolean;
+  withDraws?: boolean;
+  /** a line of a TEAM matchUp: the dual's id, winner and sides */
+  matchUpSides?: HydratedSide[];
+  tieWinningSide?: number;
+  structureId?: string;
+  matchUpTieId?: string;
+  sides: HydratedSide[];
+};
+
+export function processSides(params: ProcessSidesArgs) {
   const {
     withScheduleItems,
     scheduleAnalysis,
     withTeamMatchUps,
-    participantMap,
     withOpponents,
     withMatchUps,
     withEvents,
@@ -53,6 +91,8 @@ export function processSides(params) {
     drawId,
     sides,
   } = params;
+  // the participant query aggregates into maps keyed by id, and emits them as arrays afterwards
+  const participantMap = params.participantMap as IndexedParticipants;
   const opponents =
     withOpponents &&
     sides?.length === 2 &&
@@ -76,7 +116,7 @@ export function processSides(params) {
 
     const participantWon = winningSide === sideNumber;
 
-    const getOpponentInfo = (opponentParticipantId) => {
+    const getOpponentInfo = (opponentParticipantId?: string) => {
       // an undecided opponent (the opposite side not yet assigned) is no opponent: it has no info to report
       if (!opponentParticipantId) return [];
 
@@ -132,7 +172,8 @@ export function processSides(params) {
         };
       }
 
-      if (withRankingProfile && winningSide) {
+      // a matchUp read in context always names its structure, which participation and schedule items are filed under
+      if (withRankingProfile && winningSide && structureId) {
         addStructureParticipation({
           finishingPositionRange,
           collectionPosition,
@@ -151,7 +192,7 @@ export function processSides(params) {
         });
       }
 
-      if (scheduleAnalysis || withScheduleItems) {
+      if ((scheduleAnalysis || withScheduleItems) && structureId) {
         addScheduleItem({
           participantMap,
           participantId,
@@ -196,7 +237,7 @@ export function processSides(params) {
     };
 
     if (participantId && participantMap[participantId]) {
-      const opponentParticipantId = opponents?.[sideNumber];
+      const opponentParticipantId = sideNumber === undefined ? undefined : opponents?.[sideNumber];
 
       addMatchUp(participantId, opponentParticipantId);
 
@@ -260,6 +301,15 @@ function processTieMatchUpData({
   withDraws,
   eventId,
   drawId,
+}: Pick<
+  ProcessSidesArgs,
+  'tieWinningSide' | 'withTeamMatchUps' | 'matchUpSides' | 'withDraws' | 'eventId' | 'drawId'
+> & {
+  participantMap: IndexedParticipants;
+  individualParticipantIds: string[];
+  participantId: string;
+  matchUpTieId: string;
+  sideNumber?: number;
 }) {
   if (withTeamMatchUps) {
     const addTeamMatchUp = (id: string) =>
@@ -275,9 +325,10 @@ function processTieMatchUpData({
   }
 
   if (withDraws && !participantMap[participantId].draws[drawId]) {
-    const teamParticipantId = matchUpSides.find((s: HydratedSide) => s.sideNumber === sideNumber)?.participant
-      ?.participantId;
-    const teamEntryStatus = participantMap[teamParticipantId]?.draws?.[drawId]?.entryStatus;
+    const teamParticipantId = matchUpSides?.find((s) => s.sideNumber === sideNumber)?.participant?.participantId;
+    const teamEntryStatus = teamParticipantId
+      ? participantMap[teamParticipantId]?.draws?.[drawId]?.entryStatus
+      : undefined;
 
     const addDrawData = (id: string) =>
       (participantMap[id].draws[drawId] = {
@@ -351,6 +402,11 @@ function updateWinLossCounters({
   matchUpStatus,
   participantId,
   matchUpType,
+}: Pick<ProcessSidesArgs, 'matchUpStatus' | 'matchUpType'> & {
+  participantMap: IndexedParticipants;
+  individualParticipantIds: string[];
+  participantWon: boolean;
+  participantId: string;
 }) {
   const processParticipantId = (id: string) => {
     // an individual missing from the record has no counters to record its result on
@@ -358,7 +414,10 @@ function updateWinLossCounters({
     if (!counters) return;
     // matchUpType comes from the record: only a type the counters hold is counted, never an inherited key such as
     // "__proto__" or "constructor", whose counts would land on Object.prototype or the Object built-in
-    const typeCounters = Object.hasOwn(counters, matchUpType) ? counters[matchUpType] : undefined;
+    const typeCounters =
+      matchUpType !== undefined && Object.hasOwn(counters, matchUpType)
+        ? counters[matchUpType as CountedType]
+        : undefined;
     if (participantWon) {
       if (typeCounters) typeCounters.wins += 1;
       counters.wins += 1;
