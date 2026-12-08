@@ -983,9 +983,18 @@ export type GenerateDrawDefinitionArgs = {
   ignoreAllowedDrawTypes?: boolean;
   qualifyingPlaceholder?: boolean;
   considerEventEntries?: boolean; // defaults to true; look for entries in event.entries when drawEntries not provided
-  seedingProfile?: SeedingProfile;
+  /** the profile object, or its positioning as a bare string (`'WATERFALL'`, `'CLUSTER'`, ...) */
+  seedingProfile?: SeedingProfile | SeedingProfileUnion;
+  /** the scale the event's entries are seeded by */
+  seedingScaleName?: string;
+  /**
+   * A draw is generated from its MAIN stage, the only `stage` accepted; any other is refused with INVALID_STAGE.
+   * A qualifying-only draw is `qualifyingOnly` with `qualifyingProfiles`.
+   */
+  stage?: StageTypeUnion;
   hydrateCollections?: boolean;
-  tournamentRecord: Tournament;
+  /** absent, a draw is generated from the event alone, with no tournament participants to position by */
+  tournamentRecord?: Tournament;
   matchUpType?: EventTypeUnion;
   hydrateRoundNames?: boolean;
   /** AD_HOC: permit a roundsCount of up to (entrants - 1) * 2, replaying pairings a second time */

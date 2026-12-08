@@ -167,6 +167,7 @@ export type MockDrawProfile = Partial<
     | 'policyDefinitions'
     | 'seedingProfile'
     | 'tieFormatName'
+    | 'stage'
   >
 > &
   DrawGeneratorPassThrough &

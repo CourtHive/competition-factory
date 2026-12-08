@@ -56,7 +56,7 @@ export function generateDrawDefinition(
   const resolution = resolveDrawCompositionOverrides(params);
   if (resolution.error) return { error: resolution.error };
   return withDraftWrites(() =>
-    generateDrawDefinitionDraft({ ...params, tournamentRecord: resolution.tournamentRecord! }),
+    generateDrawDefinitionDraft({ ...params, tournamentRecord: resolution.tournamentRecord }),
   );
 }
 
@@ -77,7 +77,7 @@ function generateDrawDefinitionDraft(params: GenerateDrawDefinitionArgs): Result
 
   // a draw is generated from its MAIN stage: a `stage` other than MAIN reached the structure generators and surfaced as
   // a STRUCTURE_NOT_FOUND nobody could act on (NOC-717). A qualifying-only draw is qualifyingOnly + qualifyingProfiles
-  const stage = (params as { stage?: string }).stage;
+  const stage = params.stage;
   if (stage && stage !== MAIN) {
     return decorateResult({
       info: 'generate a qualifying-only draw with qualifyingOnly and qualifyingProfiles',
@@ -89,12 +89,15 @@ function generateDrawDefinitionDraft(params: GenerateDrawDefinitionArgs): Result
 
   // get participants both for entry validation and for automated placement
   // automated placement requires them to be "inContext" for avoidance policies to work
-  const { participants, participantMap } = getParticipants({
-    withIndividualParticipants: true,
-    convertExtensions: true,
-    internalUse: true,
-    tournamentRecord,
-  });
+  // without a tournament record there are no participants: the draw is generated from the event's entries alone
+  const { participants, participantMap } = tournamentRecord
+    ? getParticipants({
+        withIndividualParticipants: true,
+        convertExtensions: true,
+        internalUse: true,
+        tournamentRecord,
+      })
+    : {};
 
   const eventEntries = getFilteredEntries(event?.entries) ?? [];
 
@@ -287,7 +290,7 @@ function applyPlayoffsRecursive({
 }: {
   withPlayoffs: WithPlayoffsArgs;
   drawDefinition: DrawDefinition;
-  tournamentRecord: Tournament;
+  tournamentRecord?: Tournament;
   structureId: string;
   idPrefix?: string;
   isMock?: boolean;

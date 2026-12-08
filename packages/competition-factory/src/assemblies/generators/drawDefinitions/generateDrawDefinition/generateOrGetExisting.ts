@@ -34,7 +34,7 @@ type GenerateOrGetExisting = {
   policyDefinitions?: PolicyDefinitions;
   suppressDuplicateEntries?: boolean;
   appliedPolicies?: PolicyDefinitions;
-  tournamentRecord: Tournament;
+  tournamentRecord?: Tournament;
   matchUpType?: EventTypeUnion;
   participants?: Participant[];
   ignoreStageSpace?: boolean;
