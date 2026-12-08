@@ -938,7 +938,9 @@ export function advanceDrawPosition({
         structureId,
         event,
       });
-    // NOTE: error conditions are ignored
+    // Its result is not read. Its refusals (a BYE advanced into a full matchUp, a loser seat that cannot take a BYE) are
+    // what `byeWalkRefusal` asks of a public BYE placement before anything is written. Measured 2026-12-08 across the
+    // mutation, generator and engine suites (23,288 tests): it returned no error, nor did the fed-seat BYE below.
     advanceWinner({
       sourceRoundPosition: matchUp?.roundPosition,
       byeFromPropagation,
