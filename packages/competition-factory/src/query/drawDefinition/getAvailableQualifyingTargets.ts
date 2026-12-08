@@ -26,6 +26,10 @@ export type QualifyingTarget = {
   reservedQualifiers: number; // reserved by placeholder links (source round 0); a real structure consumes them
   structuralCapacity: number; // drawPositionsCount - promisedQualifiers: the rule attachQualifyingStructure enforces
   remainingCapacity: number; // unfilled - owed - unplaced direct entries: the positions a new qualifier could take today
+  // the most qualifiers a new qualifying structure may send into this round: what attachQualifyingStructure accepts.
+  // structuralCapacity, except in a round already fed by a qualifying structure whose structure has participants
+  // placed: there, the qualifier positions not yet fed (none, once they all are)
+  availableQualifiersCount: number;
 };
 
 type GetAvailableQualifyingTargetsArgs = {
@@ -40,7 +44,7 @@ type GetAvailableQualifyingTargetsArgs = {
  * aggregate, do not exceed the drawPositions that round has. Round 1 is always a
  * candidate; a feed round is a candidate unless a LOSER link already fills it.
  *
- * `structuralCapacity` is the rule `attachQualifyingStructure` enforces. `remainingCapacity` is the room a
+ * `availableQualifiersCount` is the rule `attachQualifyingStructure` enforces. `remainingCapacity` is the room a
  * new qualifying structure actually has today: a position holding a participant or a bye is not room
  * (a main whose positions are all filled has no space for qualifiers), and a qualifier
  * already placed is counted once, against the promise it fulfils, not again as an occupied position.
@@ -138,10 +142,17 @@ export function getAvailableQualifyingTargets({
       // a real structure consumes a placeholder's reservation, so the two never add
       const owedQualifiers = Math.max(0, Math.max(promisedQualifiers, reservedQualifiers) - placedQualifiersCount);
       const unplaced = roundNumber === 1 ? unplacedDirectEntriesCount : 0;
+      const structuralCapacity = Math.max(0, drawPositions.length - promisedQualifiers);
+      const qualifierPositionsCount = qualifierMarked(drawPositions);
+      // a round already fed, in a structure with participants placed, has only its qualifier positions left to share
+      const closedToStructure = promisedQualifiers > 0 && assignedParticipantIds.size > 0;
       return {
+        availableQualifiersCount: closedToStructure
+          ? Math.max(0, qualifierPositionsCount - promisedQualifiers)
+          : structuralCapacity,
         remainingCapacity: Math.max(0, unfilledPositionsCount - owedQualifiers - unplaced),
-        structuralCapacity: Math.max(0, drawPositions.length - promisedQualifiers),
-        qualifierPositionsCount: qualifierMarked(drawPositions),
+        qualifierPositionsCount,
+        structuralCapacity,
         unplacedDirectEntriesCount: unplaced,
         placedQualifiersCount,
         owedQualifiers,

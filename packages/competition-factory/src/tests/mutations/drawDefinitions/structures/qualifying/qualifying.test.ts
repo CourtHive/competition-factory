@@ -1,4 +1,4 @@
-import { matchUpsOf, positionAssignmentsOf } from '@Helpers/drawTopology/structureMembers';
+import { matchUpsOf, positionAssignmentsOf, structuresOf } from '@Helpers/drawTopology/structureMembers';
 import { getAllStructureMatchUps } from '@Query/matchUps/getAllStructureMatchUps';
 import { getPositionAssignments } from '@Query/drawDefinition/positionsGetter';
 import { getRoundMatchUps } from '@Query/matchUps/getRoundMatchUps';
@@ -11,7 +11,7 @@ import { expect, it } from 'vitest';
 // constants and fixtures
 import { DRAW, FEED_IN, MAIN, POSITION, QUALIFYING, ROUND_ROBIN } from '@Constants/drawDefinitionConstants';
 import POLICY_POSITION_ACTIONS_UNRESTRICTED from '@Fixtures/policies/POLICY_POSITION_ACTIONS_UNRESTRICTED';
-import { INVALID_VALUES, MISSING_VALUE } from '@Constants/errorConditionConstants';
+import { MISSING_VALUE } from '@Constants/errorConditionConstants';
 import { DIRECT_ACCEPTANCE } from '@Constants/entryStatusConstants';
 import { COMPLETED } from '@Constants/matchUpStatusConstants';
 import {
@@ -515,24 +515,35 @@ it('Fish Farm: supports qualifying structures with multiple roundTargets', () =>
   expect(qualifierAssingmentAction.qualifyingParticipantIds.length).toEqual(4);
 });
 
-it('qualifying structures with multiple chains may not share the same roundTarget', () => {
-  // two chains into round 1 built two structures named 'Qualifying 1-1' and placed the same participants in both
+it('qualifying profiles sharing a roundTarget are parallel structures with disjoint participants', () => {
+  // in 7.x two chains into round 1 built two structures named 'Qualifying 1-1' holding the same participants
   const drawProfiles = [
     {
       drawSize: 32,
       qualifyingProfiles: [
+        { roundTarget: 1, structureProfiles: [{ qualifyingRoundNumber: 3, stageSequence: 1, drawSize: 32 }] },
         {
           roundTarget: 1,
-          structureProfiles: [{ qualifyingRoundNumber: 3, stageSequence: 1, drawSize: 32 }],
-        },
-        {
-          roundTarget: 1,
-          structureProfiles: [{ qualifyingPositions: 4, drawType: ROUND_ROBIN, stageSequence: 2, drawSize: 16 }],
+          structureProfiles: [{ qualifyingPositions: 4, drawType: ROUND_ROBIN, stageSequence: 1, drawSize: 16 }],
         },
       ],
     },
   ];
   const result: any = mocksEngine.generateTournamentRecord({ drawProfiles });
-  expect(result.error).toEqual(INVALID_VALUES);
-  expect(result.context).toEqual(expect.objectContaining({ roundTarget: 1 }));
+  expect(result.success).toEqual(true);
+  tournamentEngine.setState(result.tournamentRecord);
+  const { drawDefinition } = tournamentEngine.getEvent({ drawId: result.drawIds[0] });
+  const qualifying = drawDefinition.structures.filter(({ stage }) => stage === QUALIFYING);
+  const names = qualifying.map(({ structureName }) => structureName);
+  expect(new Set(names).size).toEqual(names.length);
+  // a ROUND_ROBIN container holds its assignments in its groups
+  const ids = (structure) =>
+    [structure, ...(structuresOf(structure) ?? [])]
+      .flatMap((s) => positionAssignmentsOf(s) ?? [])
+      .map(({ participantId }) => participantId)
+      .filter(Boolean);
+  const [a, b] = qualifying.map(ids);
+  expect(a.filter((id) => b.includes(id))).toEqual([]);
+  expect(names).toEqual(['Qualifying 1A-1', 'Qualifying 1B-1']);
+  expect([a.length, b.length]).toEqual([32, 16]);
 });

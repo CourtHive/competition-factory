@@ -98,8 +98,16 @@ export type MockStructureProfile = {
 
 export type MockQualifyingProfile = {
   structureProfiles: MockStructureProfile[];
-  /** the MAIN round the qualifiers enter; absent means 1. Each profile's resolved roundTarget must be distinct. */
+  /**
+   * the MAIN round the qualifiers enter; absent means 1. Profiles that share a resolved roundTarget are parallel
+   * qualifying structures, which share that round's qualifying pool.
+   */
   roundTarget?: number;
+  /**
+   * parallel qualifying: the qualifying entries this profile's structures are positioned with (e.g. those registered
+   * for its site); the other profiles into the round share the rest of the pool
+   */
+  participantIds?: string[];
 };
 
 /** Keys the draw generators read after the drawProfile is spread into `generateDrawDefinition`, beyond its declared args. */
