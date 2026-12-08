@@ -1,4 +1,4 @@
-export function isFunction(obj) {
+export function isFunction(obj: unknown) {
   return typeof obj === 'function';
 }
 
@@ -10,7 +10,7 @@ export function isObject<T>(obj: T): obj is T & Record<string, unknown> {
   return obj !== null && typeof obj === 'object' && !Array.isArray(obj);
 }
 
-export function objShallowEqual(o1, o2) {
+export function objShallowEqual(o1: unknown, o2: unknown) {
   if (!isObject(o1) || !isObject(o2)) return false;
   const keys1 = Object.keys(o1);
   const keys2 = Object.keys(o2);
@@ -35,7 +35,7 @@ export function createMap<A extends readonly unknown[]>(
 // eslint-disable-next-line no-redeclare -- TypeScript overload, not a second implementation
 export function createMap(objectArray: unknown, attribute: string): { [key: string]: unknown };
 // eslint-disable-next-line no-redeclare -- overload implementation
-export function createMap(objectArray, attribute) {
+export function createMap(objectArray: unknown, attribute: string) {
   if (!Array.isArray(objectArray)) return {};
 
   return Object.assign(
@@ -79,7 +79,7 @@ export function undefinedToNull(obj: unknown, shallow?: boolean) {
   if (!isRecord(obj)) return obj;
 
   const definedKeys = Object.keys(obj);
-  const notNull = (value) => (value === undefined ? null : value);
+  const notNull = (value: unknown) => (value === undefined ? null : value);
 
   return Object.assign(
     {},
@@ -93,7 +93,7 @@ export function undefinedToNull(obj: unknown, shallow?: boolean) {
   );
 }
 
-function countKeys(o) {
+function countKeys(o: unknown): number {
   if (Array.isArray(o)) {
     return o.length + o.map(countKeys).reduce((a, b) => a + b, 0);
   } else if (isObject(o) && o !== null) {

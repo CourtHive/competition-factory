@@ -1,4 +1,5 @@
 import { getStructureRoundProfile } from '@Query/structure/getStructureRoundProfile';
+import { positionedParticipantIds } from '@Helpers/entries/qualifyingSiblings';
 import { structuresOf } from '@Helpers/drawTopology/structureMembers';
 import { getLinkQualifiersCount } from './getQualifiersCount';
 import { isValidForQualifying } from './isValidForQualifying';
@@ -26,6 +27,10 @@ export type QualifyingTarget = {
   reservedQualifiers: number; // reserved by placeholder links (source round 0); a real structure consumes them
   structuralCapacity: number; // drawPositionsCount - promisedQualifiers: the rule attachQualifyingStructure enforces
   remainingCapacity: number; // unfilled - owed - unplaced direct entries: the positions a new qualifier could take today
+  // the most qualifiers a new qualifying structure may send into this round: what attachQualifyingStructure accepts.
+  // structuralCapacity, except in a round already fed by a qualifying structure whose structure has participants
+  // placed: there, the open qualifier positions its feeding structures will not fill (none, once they all are)
+  availableQualifiersCount: number;
 };
 
 type GetAvailableQualifyingTargetsArgs = {
@@ -40,7 +45,7 @@ type GetAvailableQualifyingTargetsArgs = {
  * aggregate, do not exceed the drawPositions that round has. Round 1 is always a
  * candidate; a feed round is a candidate unless a LOSER link already fills it.
  *
- * `structuralCapacity` is the rule `attachQualifyingStructure` enforces. `remainingCapacity` is the room a
+ * `availableQualifiersCount` is the rule `attachQualifyingStructure` enforces. `remainingCapacity` is the room a
  * new qualifying structure actually has today: a position holding a participant or a bye is not room
  * (a main whose positions are all filled has no space for qualifiers), and a qualifier
  * already placed is counted once, against the promise it fulfils, not again as an occupied position.
@@ -138,10 +143,32 @@ export function getAvailableQualifyingTargets({
       // a real structure consumes a placeholder's reservation, so the two never add
       const owedQualifiers = Math.max(0, Math.max(promisedQualifiers, reservedQualifiers) - placedQualifiersCount);
       const unplaced = roundNumber === 1 ? unplacedDirectEntriesCount : 0;
+      const structuralCapacity = Math.max(0, drawPositions.length - promisedQualifiers);
+      const qualifierPositionsCount = qualifierMarked(drawPositions);
+      // a round already fed, in a structure with participants placed, has only its qualifier positions left to share:
+      // those still open, less the qualifiers its feeding structures have yet to send. A qualifier position holding a
+      // qualifier of a structure since removed is taken, and is not one the remaining structures' qualifiers fill.
+      const closedToStructure = promisedQualifiers > 0 && assignedParticipantIds.size > 0;
+      const feederParticipantIds = new Set(
+        feedingLinks
+          .filter((link) => link.source.roundNumber !== 0)
+          .flatMap((link) => {
+            const source = findStructure({ drawDefinition, structureId: link.source.structureId }).structure;
+            return source ? positionedParticipantIds(source) : [];
+          }),
+      );
+      const inRound = positionAssignments.filter((pa) => drawPositions.includes(pa.drawPosition));
+      const openQualifierPositionsCount = inRound.filter((pa) => pa.qualifier && !pa.participantId).length;
+      const placedFromFeedersCount = inRound.filter(
+        (pa) => pa.participantId && feederParticipantIds.has(pa.participantId),
+      ).length;
       return {
+        availableQualifiersCount: closedToStructure
+          ? Math.max(0, openQualifierPositionsCount - Math.max(0, promisedQualifiers - placedFromFeedersCount))
+          : structuralCapacity,
         remainingCapacity: Math.max(0, unfilledPositionsCount - owedQualifiers - unplaced),
-        structuralCapacity: Math.max(0, drawPositions.length - promisedQualifiers),
-        qualifierPositionsCount: qualifierMarked(drawPositions),
+        qualifierPositionsCount,
+        structuralCapacity,
         unplacedDirectEntriesCount: unplaced,
         placedQualifiersCount,
         owedQualifiers,

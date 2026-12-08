@@ -1,4 +1,5 @@
 import { getSeedsCountAndStageEntries, seeding, SeededParticipant } from '@Mutate/drawDefinitions/structureSeeding';
+import { chosenParticipantsRefusal, narrowEntriesToChosen } from '@Query/drawDefinition/chosenParticipantsRefusal';
 import { positionUnseededParticipants } from '@Mutate/matchUps/drawPositions/positionUnseededParticipants';
 import { positionQualifiers, getQualifiersData } from '@Mutate/matchUps/drawPositions/positionQualifiers';
 import { getSeedPattern, getValidSeedBlocks, SeedBlockInfo } from '@Query/drawDefinition/seedGetter';
@@ -52,6 +53,8 @@ type AutomatedPositioningArgs = {
   drawDefinition: DrawDefinition;
   multipleStructures?: boolean;
   applyPositioning?: boolean;
+  /** position exactly these participants: unplaced candidates of the structure, no more than its open positions */
+  participantIds?: string[];
   matchUpsMap?: MatchUpsMap;
   placementGroup?: number;
   random?: () => number;
@@ -488,8 +491,17 @@ type AutomatedPositioningResult = ResultType & {
  * stored record untouched, and only a positioning that composed is written — making the same choices
  * (`composeThenWrite`). `applyPositioning: false` is the composition alone: the copy's positioning is
  * returned and the stored draw is not written.
+ *
+ * With `participantIds`, exactly those participants are positioned: the structure's other candidates stay unplaced
+ * (the operator's share of a pool that parallel qualifying structures hold in common). A set the structure cannot
+ * take is refused before anything is composed.
  */
 export function automatedPositioning(params: AutomatedPositioningArgs): AutomatedPositioningResult {
+  if (params.participantIds !== undefined) {
+    const refusal = chosenParticipantsRefusal(params);
+    if (refusal) return refusal;
+  }
+
   // a preview, or a draw still being generated (a refusal discards it whole)
   if (params.applyPositioning === false || !isStoredDraw(params)) return positionStructure(params);
 
@@ -513,6 +525,17 @@ export function automatedPositioning(params: AutomatedPositioningArgs): Automate
  * against a copy of it with notifications held. Not atomic on its own: callers compose first.
  */
 export function positionStructure(params: AutomatedPositioningArgs): AutomatedPositioningResult {
+  if (!params.participantIds) return positionStructureEntries(params);
+  // the chosen set stands for the structure's entries while it is positioned; the draw's entries are then put back
+  const restoreEntries = narrowEntriesToChosen({ ...params, participantIds: params.participantIds });
+  try {
+    return positionStructureEntries(params);
+  } finally {
+    restoreEntries();
+  }
+}
+
+function positionStructureEntries(params: AutomatedPositioningArgs): AutomatedPositioningResult {
   let { drawDefinition } = params;
   const {
     applyPositioning = true,

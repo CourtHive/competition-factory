@@ -5,9 +5,9 @@ import { numericSort } from '@Tools/sorting';
 import { RoundProfile } from '@Types/factoryTypes';
 
 type GetOrderedDrawPositionsArgs = {
-  roundProfile: RoundProfile;
+  roundProfile?: RoundProfile;
   drawPositions: number[];
-  roundNumber: number;
+  roundNumber?: number;
 };
 /**
  * Side resolution for `matchUp.drawPositions`. The rules this file enforces are published in full at
@@ -71,7 +71,7 @@ export function getOrderedDrawPositions({ drawPositions, roundProfile, roundNumb
     };
   }
 
-  const targetRoundProfile = roundProfile?.[roundNumber];
+  const targetRoundProfile = roundNumber === undefined ? undefined : roundProfile?.[roundNumber];
   const pairedDrawPositions = targetRoundProfile?.pairedDrawPositions;
   const displayOrder = pairHolding(pairedDrawPositions, realDrawPositions) ?? unassignedDrawPositions;
 
@@ -163,7 +163,7 @@ export function getOrderedDrawPositions({ drawPositions, roundProfile, roundNumb
     const [onlyDrawPosition] = realDrawPositions;
     // An empty prior round reads as "not advanced", which lands on the historical assumption — a
     // lone position on a feed round is the fed one — and that is the right fallback.
-    const priorRoundDrawPositions = (roundProfile?.[roundNumber - 1]?.drawPositions ?? [])
+    const priorRoundDrawPositions = (roundProfile?.[Number(roundNumber) - 1]?.drawPositions ?? [])
       .filter(isDrawPosition)
       .map(ensureInt);
     const hasAdvanced = priorRoundDrawPositions.includes(ensureInt(onlyDrawPosition));

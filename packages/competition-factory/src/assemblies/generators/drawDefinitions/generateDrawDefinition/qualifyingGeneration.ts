@@ -5,10 +5,12 @@ import structureTemplate from '@Helpers/drawTopology/templates/structureTemplate
 import { decorateResult } from '@Functions/global/decorateResult';
 import { mustBeAnArray } from '@Tools/mustBeAnArray';
 import { constantToString } from '@Tools/strings';
+import { getQualifyingShares, type QualifyingShare } from './qualifyingShares';
 import { prepareStage } from './prepareStage';
 
 // constants and types
 import { QualifyingProfile, ResultType } from '@Types/factoryTypes';
+import type { Entry } from '@Types/tournamentTypes';
 import { MISSING_VALUE } from '@Constants/errorConditionConstants';
 import { QUALIFYING } from '@Constants/drawDefinitionConstants';
 
@@ -93,7 +95,21 @@ function processQualifyingProfiles({
   const qualifyingConflicts: PositioningConflict[] = [];
   const preparedStructureIds: string[] = [];
 
-  for (const roundTargetProfile of sortByRoundTarget<QualifyingProfile>(qualifyingProfiles)) {
+  // profiles sharing a roundTarget share its qualifying pool: each structure is positioned with its share only
+  const sharesResult = getQualifyingShares({
+    qualifyingGroupMethod: params.qualifyingGroupMethod,
+    tournamentRecord: params.tournamentRecord,
+    scaleAttributes: params.scaleAttributes,
+    splitMethod: params.splitMethod,
+    random: params.random,
+    qualifyingProfiles,
+    drawDefinition,
+    qualifyingOnly,
+  });
+  if (sharesResult.error) return sharesResult;
+  const { shares, profileStructureIds } = sharesResult;
+
+  for (const [profileIndex, roundTargetProfile] of sortByRoundTarget<QualifyingProfile>(qualifyingProfiles).entries()) {
     if (!Array.isArray(roundTargetProfile.structureProfiles))
       return decorateResult({
         info: mustBeAnArray('structureProfiles'),
@@ -106,19 +122,24 @@ function processQualifyingProfiles({
 
     let sequence = 1;
     for (const structureProfile of sortedStructureProfiles) {
-      const qualifyingStageResult = prepareQualifyingStage({
-        structureProfile,
-        preparedStructureIds,
-        seedingProfile,
-        appliedPolicies,
-        drawDefinition,
-        qualifyingOnly,
-        participants,
-        roundTarget,
-        sequence,
-        entries,
-        params,
-      });
+      const targetStructureId = profileStructureIds?.get(profileIndex)?.[sequence - 1];
+      const share = targetStructureId ? shares?.get(targetStructureId) : undefined;
+      const qualifyingStageResult = prepareQualifyingStage(
+        {
+          structureProfile,
+          preparedStructureIds,
+          seedingProfile,
+          appliedPolicies,
+          drawDefinition,
+          qualifyingOnly,
+          participants,
+          roundTarget,
+          sequence,
+          entries,
+          params,
+        },
+        { share, targetStructureId },
+      );
 
       if (qualifyingStageResult.error) return qualifyingStageResult;
 
@@ -141,19 +162,22 @@ function processQualifyingProfiles({
   return { qualifyingConflicts };
 }
 
-function prepareQualifyingStage({
-  structureProfile,
-  preparedStructureIds,
-  seedingProfile,
-  appliedPolicies,
-  drawDefinition,
-  qualifyingOnly,
-  participants,
-  roundTarget,
-  sequence,
-  entries,
-  params,
-}) {
+function prepareQualifyingStage(
+  {
+    structureProfile,
+    preparedStructureIds,
+    seedingProfile,
+    appliedPolicies,
+    drawDefinition,
+    qualifyingOnly,
+    participants,
+    roundTarget,
+    sequence,
+    entries,
+    params,
+  },
+  { share, targetStructureId }: { share?: QualifyingShare; targetStructureId?: string },
+) {
   const {
     qualifyingRoundNumber,
     qualifyingPositions,
@@ -165,28 +189,40 @@ function prepareQualifyingStage({
     drawSize,
   } = structureProfile;
 
-  return prepareStage({
-    ...params,
-    // params.qualifiersCount counts the MAIN positions this qualifying feeds; a qualifying
-    // structure's own qualifiers come only from links into it
-    qualifiersCount: undefined,
-    seedingProfile: structureProfile.seedingProfile ?? seedingProfile,
-    stageSequence: sequence,
-    qualifyingRoundNumber,
-    preparedStructureIds,
-    qualifyingPositions,
-    seededParticipants,
-    stage: QUALIFYING,
-    seedingScaleName,
-    appliedPolicies,
-    drawDefinition,
-    qualifyingOnly,
-    seedByRanking,
-    participants,
-    roundTarget,
-    seedsCount,
-    placeByes,
-    drawSize,
-    entries,
-  });
+  // a parallel structure sees only its share of the pool while it is positioned (the draw is a draft); OPERATOR
+  // positions nobody: the operator places from the pool
+  const outsideShare = (entry: Entry) =>
+    !(entry.entryStage === QUALIFYING && share?.excludedIds.has(entry.participantId));
+  const drawEntries = drawDefinition.entries;
+  if (share) drawDefinition.entries = drawEntries?.filter(outsideShare);
+  try {
+    return prepareStage({
+      ...params,
+      // params.qualifiersCount counts the MAIN positions this qualifying feeds; a qualifying
+      // structure's own qualifiers come only from links into it
+      qualifiersCount: undefined,
+      seedingProfile: structureProfile.seedingProfile ?? seedingProfile,
+      stageSequence: sequence,
+      qualifyingRoundNumber,
+      preparedStructureIds,
+      qualifyingPositions,
+      seededParticipants,
+      stage: QUALIFYING,
+      targetStructureId,
+      seedingScaleName,
+      appliedPolicies,
+      drawDefinition,
+      qualifyingOnly,
+      seedByRanking,
+      participants,
+      roundTarget,
+      seedsCount,
+      placeByes,
+      drawSize,
+      entries: share ? entries?.filter(outsideShare) : entries,
+      ...(share?.operator && { automated: false, seedsCount: 0 }),
+    });
+  } finally {
+    if (share) drawDefinition.entries = drawEntries;
+  }
 }

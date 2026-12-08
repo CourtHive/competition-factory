@@ -18,7 +18,7 @@ import { ErrorType, MISSING_DRAW_ID, MISSING_MATCHUPS, MISSING_MATCHUP_IDS } fro
 import { DrawDefinition, DrawLink, Structure, Tournament } from '@Types/tournamentTypes';
 import { TournamentRecords } from '@Types/factoryTypes';
 import { SUCCESS } from '@Constants/resultConstants';
-import { HydratedMatchUp } from '@Types/hydrated';
+import { GroupedMatchUp, HydratedMatchUp } from '@Types/hydrated';
 
 /** MatchUpDependencies as getMatchUpDependencies builds them: every list present */
 export type ResolvedMatchUpDependencies = {
@@ -58,7 +58,11 @@ type GetMatchUpDependenciesArgs = {
 export function getMatchUpDependencies(params: GetMatchUpDependenciesArgs): {
   /** by matchUpId, the matchUps whose participants arrive in it */
   sourceMatchUpIds?: { [matchUpId: string]: string[] };
-  matchUps?: HydratedMatchUp[];
+  /**
+   * The matchUps read: hydrated when read from the records, when given, or with `includeParticipantDependencies`;
+   * a draw given or named by `drawId` is otherwise read stored, with no parent ids and no `schedule`.
+   */
+  matchUps?: GroupedMatchUp[];
   /** by structureId, the matchUps a position-linked structure waits for */
   positionDependencies?: { [structureId: string]: string[] };
   matchUpDependencies?: ResolvedMatchUpDependencies;
@@ -99,8 +103,11 @@ export function getMatchUpDependencies(params: GetMatchUpDependenciesArgs): {
   const linkedDrawDefinitions = params.linkedStructures === false ? [] : allDrawDefinitions;
   const { containerOf, drawOf, qualifierSeats, stageOf } = indexStructures(allDrawDefinitions);
   // the structure the links and stages name: a round robin group's container. A raw matchUp names no structure
-  const structureOf = (matchUp: HydratedMatchUp): string =>
-    matchUp.containerStructureId || containerOf.get(matchUp.structureId ?? matchUp.matchUpId) || matchUp.structureId;
+  const structureOf = (matchUp: GroupedMatchUp): string =>
+    matchUp.containerStructureId ||
+    containerOf.get(matchUp.structureId ?? matchUp.matchUpId) ||
+    matchUp.structureId ||
+    '';
 
   // each link is classified with its own draw in view: a link out of a round robin traverses by finishing position,
   // labelled POSITION or WINNER (linkTraversal.ts)
@@ -119,13 +126,13 @@ export function getMatchUpDependencies(params: GetMatchUpDependenciesArgs): {
       link.source.structureId !== link.target.structureId,
   );
 
-  let matchUps: HydratedMatchUp[] | undefined = targetMatchUps;
+  let matchUps: GroupedMatchUp[] | undefined = targetMatchUps;
 
   // The given draw's own matchUps. Participant dependencies are read from the participants hydration places on each
   // matchUp (its sides, and the potential participants `nextMatchUps` adds), so they are read in context, as the
   // records' matchUps are; with the draw's record, when there is one, for the pairs' individual participants.
-  // Otherwise the stored matchUps, which `structureOf` places by matchUpId; the result declares them hydrated.
-  const readDrawMatchUps = (): HydratedMatchUp[] | undefined =>
+  // Otherwise the stored matchUps, which `structureOf` places by matchUpId.
+  const readDrawMatchUps = (): GroupedMatchUp[] | undefined =>
     includeParticipantDependencies
       ? allDrawMatchUps({
           tournamentRecord: recordHolding(allTournamentRecords, drawDefinition) ?? tournamentRecord,
@@ -133,7 +140,8 @@ export function getMatchUpDependencies(params: GetMatchUpDependenciesArgs): {
           inContext: true,
           drawDefinition,
         }).matchUps
-      : (allDrawMatchUps({ drawDefinition }).matchUps as HydratedMatchUp[] | undefined);
+      : // a stored matchUp is a grouped one with none of the keys hydration adds
+        (allDrawMatchUps({ drawDefinition }).matchUps as GroupedMatchUp[] | undefined);
 
   if (positionLinks.length) {
     // without a record, the links are the given draw's: its own matchUps are the ones the links read
@@ -155,18 +163,18 @@ export function getMatchUpDependencies(params: GetMatchUpDependenciesArgs): {
   }
 
   // a seat a qualifier fills, placed or not: read from the structure, as a matchUp without context has no sides
-  const holdsQualifierSeat = (matchUp: HydratedMatchUp): boolean =>
+  const holdsQualifierSeat = (matchUp: GroupedMatchUp): boolean =>
     !!matchUp.sides?.some((side) => side?.qualifier) ||
     !!matchUp.drawPositions?.some((drawPosition) => qualifierSeats.get(structureOf(matchUp))?.has(drawPosition));
   // who sits in each qualifier seat this matchUp holds: undefined while the seat is unfilled
-  const seatOccupants = (matchUp: HydratedMatchUp): (string | undefined)[] => {
+  const seatOccupants = (matchUp: GroupedMatchUp): (string | undefined)[] => {
     const seats = qualifierSeats.get(structureOf(matchUp));
     return (matchUp.drawPositions ?? []).filter((drawPosition) => seats?.has(drawPosition)).map((dp) => seats?.get(dp));
   };
 
   // the winner of a qualifying matchUp: read from its sides, or from the draw hydrated once for a matchUp without them
   const hydratedWinners = new Map<string, Map<string, string | undefined>>();
-  const winnerOf = (matchUp: HydratedMatchUp): string | undefined => {
+  const winnerOf = (matchUp: GroupedMatchUp): string | undefined => {
     if (!matchUp.winningSide) return undefined;
     if (matchUp.sides) return matchUp.sides.find(({ sideNumber }) => sideNumber === matchUp.winningSide)?.participantId;
     const draw = drawOf.get(structureOf(matchUp));
@@ -185,7 +193,7 @@ export function getMatchUpDependencies(params: GetMatchUpDependenciesArgs): {
    * occupant won; where none is found (a lucky loser, or a qualifier placed by hand with no win recorded) it keeps them
    * all, never none.
    */
-  const getQualifyingSourceMatchUpIds = (matchUp: HydratedMatchUp): string[] => {
+  const getQualifyingSourceMatchUpIds = (matchUp: GroupedMatchUp): string[] => {
     if (!qualifyingLinks.length || !holdsQualifierSeat(matchUp)) return [];
     const { roundNumber } = matchUp;
     const structureId = structureOf(matchUp);
@@ -253,7 +261,7 @@ export function getMatchUpDependencies(params: GetMatchUpDependenciesArgs): {
     return undefined;
   };
 
-  const processMatchUps = (matchUpsToProcess?: HydratedMatchUp[]) => {
+  const processMatchUps = (matchUpsToProcess?: GroupedMatchUp[]) => {
     const processSourceStructures = Object.keys(positionDependencies).length;
 
     for (const matchUp of matchUpsToProcess ?? []) {
@@ -324,7 +332,7 @@ export function getMatchUpDependencies(params: GetMatchUpDependenciesArgs): {
     if (!matchUps?.length) matchUps = readDrawMatchUps();
     // sources before the matchUps they feed, as the competition branch sorts them: a qualifying structure added to a
     // draw follows MAIN in its structures, and its seats then inherited none of the qualifying round's own sources
-    const stageKey = (matchUp: HydratedMatchUp) => ({ ...stageOf.get(structureOf(matchUp)), ...matchUp });
+    const stageKey = (matchUp: GroupedMatchUp) => ({ ...stageOf.get(structureOf(matchUp)), ...matchUp });
     processMatchUps((matchUps ?? []).map(stageKey).sort(matchUpSort));
   } else {
     if (!matchUps?.length) {
@@ -405,8 +413,8 @@ function buildPositionDependencies({
 }: {
   positionDependencies: { [structureId: string]: string[] };
   sourceStructureIdMap: { [structureId: string]: string[] };
-  structureOf: (matchUp: HydratedMatchUp) => string;
-  matchUps?: HydratedMatchUp[];
+  structureOf: (matchUp: GroupedMatchUp) => string;
+  matchUps?: GroupedMatchUp[];
   positionLinks: DrawLink[];
 }) {
   const sourceStructureIds = positionLinks.reduce((structureIds: string[], link) => {
@@ -447,9 +455,9 @@ function processDrawMatchUps({
   readGoesTo,
 }: {
   readGoesTo: (draw: DrawDefinition) => { error: ErrorType } | undefined;
-  processMatchUps: (matchUps?: HydratedMatchUp[]) => void;
+  processMatchUps: (matchUps?: GroupedMatchUp[]) => void;
   tournamentRecords: TournamentRecords;
-  matchUps?: HydratedMatchUp[];
+  matchUps?: GroupedMatchUp[];
   drawId: string;
 }) {
   const drawMatchUps = matchUps?.filter((matchUp) => matchUp.drawId === drawId).sort(matchUpSort);

@@ -1,5 +1,6 @@
 import { getTargetElement } from './getTargetElement';
 import { isConvertableInteger } from '@Tools/math';
+import { isObject } from '@Tools/objects';
 import type { FlightConfig } from '@Types/rankingTypes';
 
 type GetAwardPointsArgs = {
@@ -18,23 +19,34 @@ export function getAwardPoints({
   flights,
   level,
 }: GetAwardPointsArgs) {
-  const getFlightValue = (flightNumber: number | undefined, targetElement) => {
+  const getFlightValue = (flightNumber: number | undefined, targetElement: unknown): unknown => {
     if (!flightNumber) return;
     if (Array.isArray(targetElement)) {
       const arrayMember = targetElement.find((m) => m.flight === flightNumber || m.f === flightNumber);
       return arrayMember?.value ?? arrayMember?.v; // no member for this flight: no flight value
     }
-    if (typeof targetElement === 'object') {
+    // a null level names nothing: it has no flight values to read
+    if (isObject(targetElement)) {
       const flights = targetElement.flights || targetElement.f;
       if (Array.isArray(flights)) return flights[flightNumber - 1];
     }
+    return undefined;
   };
 
   // the value a definition sets, or undefined when it sets none: an explicit 0 is "no points" and is a value
-  const getValue = (obj, flightNumber: number | undefined): { value?: number } => {
-    const targetElement = getTargetElement(level, obj?.level);
-    const value = [getFlightValue(flightNumber, targetElement), targetElement, obj?.value ?? obj?.v ?? obj].find(
-      (candidate) => (typeof candidate === 'number' && Number.isFinite(candidate)) || isConvertableInteger(candidate),
+  const getValue = (obj: unknown, flightNumber: number | undefined): { value?: number } => {
+    // only an object definition holds a level or a value of its own: any other definition is the candidate itself
+    const definition = isObject(obj) ? obj : undefined;
+    const targetElement = getTargetElement(level, definition?.level);
+    const candidates = [
+      getFlightValue(flightNumber, targetElement),
+      targetElement,
+      definition?.value ?? definition?.v ?? obj,
+    ];
+    const value = candidates.find(
+      // a whole number written as a string is accepted and returned as written, as it always was
+      (candidate): candidate is number =>
+        (typeof candidate === 'number' && Number.isFinite(candidate)) || isConvertableInteger(candidate),
     );
     return { value };
   };

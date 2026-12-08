@@ -9,12 +9,20 @@ import { isFedLoserEligible } from '@Query/matchUp/isFedLoserEligible';
 import { teamLevelMatchUps } from '@Acquire/teamLevelMatchUps';
 
 // constants and types
-import { DrawDefinition, DrawLink, Event, MatchUp, Structure, Tournament } from '@Types/tournamentTypes';
 import { DRAW_POSITION_ACTIVE } from '@Constants/errorConditionConstants';
 import { FIRST_MATCHUP } from '@Constants/drawDefinitionConstants';
 import { MatchUpsMap, ResultType } from '@Types/factoryTypes';
 import { SUCCESS } from '@Constants/resultConstants';
 import { HydratedMatchUp } from '@Types/hydrated';
+import {
+  MatchUpStatusUnion,
+  DrawDefinition,
+  Tournament,
+  Structure,
+  DrawLink,
+  MatchUp,
+  Event,
+} from '@Types/tournamentTypes';
 
 type ReconcileFedLoserEligibilityArgs = {
   loserMatchUpDrawPositionIndex?: number;
@@ -22,12 +30,12 @@ type ReconcileFedLoserEligibilityArgs = {
   propagateRetirementAsExit?: boolean;
   tournamentRecord?: Tournament;
   propagateExitStatus?: boolean;
-  sourceMatchUpStatus?: string;
+  sourceMatchUpStatus?: MatchUpStatusUnion;
+  loserMatchUp?: HydratedMatchUp;
   drawDefinition: DrawDefinition;
   matchUpsMap?: MatchUpsMap;
   loserTargetLink?: DrawLink;
   sourceMatchUpId?: string;
-  loserMatchUp?: MatchUp;
   loserDrawPosition: number;
   winningSide?: number;
   structure: Structure;

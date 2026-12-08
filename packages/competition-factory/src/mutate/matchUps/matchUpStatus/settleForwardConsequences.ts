@@ -328,7 +328,8 @@ function directStandingWinner(reading: Reading, matchUp: HydratedMatchUp, drawPo
   return directWinner({
     winnerMatchUpDrawPositionIndex: targets.targetMatchUps?.winnerMatchUpDrawPositionIndex,
     winnerTargetLink: targets.targetLinks?.winnerTargetLink,
-    winnerMatchUp: targets.targetMatchUps?.winnerMatchUp,
+    // `owedWinnerAdvance` found the open next matchUp of this structure: the winner target these targets name
+    winnerMatchUp: targets.targetMatchUps.winnerMatchUp!,
     tournamentRecord: reading.tournamentRecord,
     sourceMatchUpStatus: matchUp.matchUpStatus,
     matchUpsMap: reading.matchUpsMap,

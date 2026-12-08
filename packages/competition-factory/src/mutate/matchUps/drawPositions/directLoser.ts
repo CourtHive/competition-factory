@@ -14,11 +14,21 @@ import { findStructure } from '@Acquire/findStructure';
 import { numericSort } from '@Tools/sorting';
 
 // constants and types
-import type { DrawDefinition, MatchUp, Side, Structure, Tournament } from '@Types/tournamentTypes';
 import { DEFAULTED, RETIRED, WALKOVER } from '@Constants/matchUpStatusConstants';
+import type { MatchUpsMap, ResultType } from '@Types/factoryTypes';
 import { FIRST_MATCHUP } from '@Constants/drawDefinitionConstants';
+import type { HydratedMatchUp } from '@Types/hydrated';
 import { SUCCESS } from '@Constants/resultConstants';
-import { ResultType } from '@Types/factoryTypes';
+import type {
+  MatchUpStatusUnion,
+  DrawDefinition,
+  Tournament,
+  Structure,
+  DrawLink,
+  MatchUp,
+  Event,
+  Side,
+} from '@Types/tournamentTypes';
 import {
   DRAW_POSITION_OCCUPIED,
   INVALID_DRAW_POSITION,
@@ -28,7 +38,28 @@ import {
 /*
   FIRST_MATCH_LOSER_CONSOLATION linkCondition... check whether it is a participant's first 
 */
-export function directLoser(params): ResultType {
+type DirectLoserArgs = {
+  loserMatchUpDrawPositionIndex?: number;
+  inContextDrawMatchUps?: HydratedMatchUp[];
+  sourceMatchUpStatus?: MatchUpStatusUnion;
+  propagateRetirementAsExit?: boolean;
+  projectedWinningSide?: number;
+  propagateExitStatus?: boolean;
+  loserMatchUp: HydratedMatchUp;
+  drawDefinition: DrawDefinition;
+  sharesWinnerTarget?: boolean;
+  tournamentRecord?: Tournament;
+  sourceWinningSide?: number;
+  loserDrawPosition?: number;
+  loserTargetLink: DrawLink;
+  matchUpsMap?: MatchUpsMap;
+  sourceMatchUpId?: string;
+  dualMatchUp?: MatchUp;
+  winningSide?: number;
+  event?: Event;
+};
+
+export function directLoser(params: DirectLoserArgs): ResultType {
   const {
     propagateRetirementAsExit,
     loserMatchUpDrawPositionIndex,
@@ -60,10 +91,12 @@ export function directLoser(params): ResultType {
   const fedDrawPositionFMLC = fedFMLC && Math.min(...presentTargetDrawPositions);
 
   // the target's sides, read structurally: index 0 is side 1, and a lone position's side is not its index
-  const targetSide = (sideNumber: number) =>
+  // an absent slot index names no side: the seat is then the target's first available one (`placeLoser`)
+  const targetSide = (sideNumber?: number) =>
     getSideDrawPosition({ matchUp: loserMatchUp, structureId: loserMatchUp.structureId, sideNumber, drawDefinition });
-  const targetMatchUpDrawPosition = fedDrawPositionFMLC || targetSide(loserMatchUpDrawPositionIndex + 1);
-  const loserBackdrawPosition = fedDrawPositionFMLC || targetSide(2 - loserMatchUpDrawPositionIndex);
+  const targetMatchUpDrawPosition =
+    fedDrawPositionFMLC ||
+    targetSide(loserMatchUpDrawPositionIndex === undefined ? undefined : loserMatchUpDrawPositionIndex + 1);
 
   const sourceStructureId = loserTargetLink.source.structureId;
   const { structure } = findStructure({
@@ -77,7 +110,9 @@ export function directLoser(params): ResultType {
   // FIRST_MATCHUP link alone. The structure used to be hydrated for every loser link — measured
   // 2026-10-01 (`pipelineCost.test.ts`): 755 hydrations over 2,026 `setMatchUpStatus` calls, 3% of
   // everything the pipeline spent, most of them for links with no such condition.
+  // a loser who is nobody (no drawPosition on the losing side) has no wins to count, and is not placed
   const loserDrawPositionWins = () =>
+    !!loserDrawPosition &&
     getDrawPositionWinCount({
       sourceMatchUps: teamLevelMatchUps(
         getAllStructureMatchUps({
@@ -90,7 +125,7 @@ export function directLoser(params): ResultType {
       ),
       drawPosition: loserDrawPosition,
     });
-  const validForConsolation = loserLinkCondition === FIRST_MATCHUP && loserDrawPositionWins() === 0;
+  const validForConsolation = loserLinkCondition === FIRST_MATCHUP && !loserDrawPositionWins();
 
   const { positionAssignments: sourcePositionAssignments } = structureAssignedDrawPositions({
     structureId: sourceStructureId,
@@ -132,7 +167,7 @@ export function directLoser(params): ResultType {
   // TO_BE_PLAYED in 6 of 6 loser-linked draw types; with it present under `propagateExitStatus`, the
   // consolation matchUp is written WALKOVER to the opponent before an opponent even exists.
   const propagatingExits = propagateRetirementAsExit ? [RETIRED, WALKOVER, DEFAULTED] : [WALKOVER, DEFAULTED];
-  const validExitToPropagate = propagateExitStatus && propagatingExits.includes(sourceMatchUpStatus || '');
+  const validExitToPropagate = !!propagateExitStatus && propagatingExits.includes(sourceMatchUpStatus || '');
 
   if (loserAlreadyDirected) {
     // a RELABEL (the winner unchanged): carry an exit that is now one, or withdraw one that no longer is
@@ -205,7 +240,6 @@ export function directLoser(params): ResultType {
     targetDrawPositionIsUnfilled,
     validForConsolation,
     targetMatchUpDrawPosition,
-    loserBackdrawPosition,
     targetStructureId,
     inContextDrawMatchUps,
     sourceMatchUpStatus,
@@ -246,6 +280,28 @@ export function directLoser(params): ResultType {
   return decorateResult({ result: { ...SUCCESS }, stack, context });
 }
 
+type PlaceLoserArgs = {
+  availableTargetMatchUpDrawPositions?: number[];
+  inContextDrawMatchUps?: HydratedMatchUp[];
+  sourceMatchUpStatus?: MatchUpStatusUnion;
+  isFirstRoundValidDrawPosition?: boolean;
+  targetDrawPositionIsUnfilled?: boolean;
+  targetMatchUpDrawPosition?: number;
+  fedDrawPositionFMLC: number | false;
+  validExitToPropagate?: boolean;
+  propagateExitStatus?: boolean;
+  isFeedRound?: number | boolean;
+  validForConsolation: boolean;
+  drawDefinition: DrawDefinition;
+  tournamentRecord?: Tournament;
+  loserParticipantId?: string;
+  loserDrawPosition?: number;
+  loserTargetLink: DrawLink;
+  matchUpsMap?: MatchUpsMap;
+  targetStructureId: string;
+  event?: Event;
+};
+
 function placeLoser({
   fedDrawPositionFMLC,
   isFirstRoundValidDrawPosition,
@@ -255,7 +311,6 @@ function placeLoser({
   targetDrawPositionIsUnfilled,
   validForConsolation,
   targetMatchUpDrawPosition,
-  loserBackdrawPosition,
   targetStructureId,
   inContextDrawMatchUps,
   sourceMatchUpStatus,
@@ -267,7 +322,7 @@ function placeLoser({
   drawDefinition,
   matchUpsMap,
   event,
-}) {
+}: PlaceLoserArgs) {
   // There is no loser to place, so placing one is a no-op — not a failure.
   //
   // This is the normal shape of a PENDING propagated exit: a WALKOVER or DEFAULTED recorded on a
@@ -283,9 +338,9 @@ function placeLoser({
   // state, which is what the sweep reports as ERROR_IMPLIES_NO_MUTATION.
   if (!loserParticipantId) return { ...SUCCESS };
 
-  const assignLoserToTarget = () => {
+  const assignLoserToTarget = (drawPosition: number) => {
     const result = assignDrawPosition({
-      drawPosition: targetMatchUpDrawPosition,
+      drawPosition,
       participantId: loserParticipantId,
       structureId: targetStructureId,
       arrivesWithExit: !!(validExitToPropagate && propagateExitStatus),
@@ -307,7 +362,8 @@ function placeLoser({
   if (fedDrawPositionFMLC) {
     const innerStack = 'loserLinkFedFMLC';
     if (validForConsolation) {
-      return decorateResult({ result: assignLoserToTarget(), stack: innerStack });
+      // the fed position is the target position here (`targetMatchUpDrawPosition`)
+      return decorateResult({ result: assignLoserToTarget(fedDrawPositionFMLC), stack: innerStack });
     }
     /**
      * DECLARED as propagation-produced, because it is.
@@ -325,7 +381,7 @@ function placeLoser({
      * earned. An unmarked BYE is treated as structural and is never reclaimed.
      */
     const byeResult = assignDrawPositionBye({
-      drawPosition: loserBackdrawPosition,
+      drawPosition: fedDrawPositionFMLC,
       structureId: targetStructureId,
       byeFromPropagation: true,
       tournamentRecord,
@@ -345,11 +401,13 @@ function placeLoser({
     return { earlyReturn: placed };
   }
 
-  if (isFirstRoundValidDrawPosition) {
-    return assignLoserToTarget();
+  // a valid first-round position is an unfilled target position, so there is one
+  if (isFirstRoundValidDrawPosition && targetMatchUpDrawPosition) {
+    return assignLoserToTarget(targetMatchUpDrawPosition);
   }
 
-  if (isFeedRound || availableTargetMatchUpDrawPositions?.length) {
+  // a feed round is one with available positions, so either way there are some
+  if (availableTargetMatchUpDrawPositions && (isFeedRound || availableTargetMatchUpDrawPositions.length)) {
     availableTargetMatchUpDrawPositions.sort(numericSort);
     const fedDrawPosition = availableTargetMatchUpDrawPositions[0];
     const result = assignDrawPosition({
@@ -419,6 +477,16 @@ export function propagateLoserLineUp({
   matchUpsMap,
   stack,
   event,
+}: {
+  matchUpsMap?: Pick<MatchUpsMap, 'drawMatchUps'>;
+  loserMatchUp: MatchUp & { eventId?: string };
+  projectedWinningSide?: number;
+  drawDefinition: DrawDefinition;
+  sharesWinnerTarget?: boolean;
+  tournamentRecord?: Tournament;
+  dualMatchUp?: MatchUp;
+  stack?: string;
+  event?: Event;
 }) {
   if (!dualMatchUp || !projectedWinningSide) return;
 
@@ -432,7 +500,8 @@ export function propagateLoserLineUp({
   // side 1, over the winner's (rendered, Team 3 stood on side 1 holding Team 8's line-up).
   // a first-round consolation side is reckoned from the dual's roundPosition: without one it is unknown
   if (roundNumber === 1 && !sharesWinnerTarget && typeof roundPosition !== 'number') return;
-  const consolationSide = roundNumber === 1 ? 2 - (roundPosition % 2) : 1;
+  // a first-round dual with no roundPosition got here only where the side is not reckoned from it (`sharesWinnerTarget`)
+  const consolationSide = roundNumber === 1 && typeof roundPosition === 'number' ? 2 - (roundPosition % 2) : 1;
   const targetSideNumber = sharesWinnerTarget ? 2 : consolationSide;
 
   const targetMatchUp = matchUpsMap?.drawMatchUps?.find(

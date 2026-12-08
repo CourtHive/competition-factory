@@ -1050,6 +1050,18 @@ export function propagateConsolationBye({
   loserMatchUp,
   matchUpsMap,
   event,
+}: {
+  /** truthy when the matchUp holds a BYE: the assignment itself from one caller, the fact from another */
+  isByeMatchUp?: PositionAssignment | boolean;
+  updatedDrawPositions: number[];
+  loserTargetDrawPosition?: number;
+  drawDefinition: DrawDefinition;
+  loserMatchUp?: HydratedMatchUp;
+  tournamentRecord?: Tournament;
+  loserTargetLink?: DrawLink;
+  matchUpsMap: MatchUpsMap;
+  structureId: string;
+  event?: Event;
 }) {
   if (
     loserTargetLink?.linkCondition !== FIRST_MATCHUP ||
@@ -1232,6 +1244,22 @@ function yieldSquattingPropagatedBye({
 // from directWinner.ts
 // ============================================================================
 
+type DirectWinnerArgs = {
+  winnerMatchUpDrawPositionIndex?: number;
+  inContextDrawMatchUps?: HydratedMatchUp[];
+  sourceMatchUpStatus?: MatchUpStatusUnion;
+  projectedWinningSide?: number;
+  winnerMatchUp: HydratedMatchUp;
+  drawDefinition: DrawDefinition;
+  winningDrawPosition?: number;
+  tournamentRecord?: Tournament;
+  winnerTargetLink?: DrawLink;
+  matchUpsMap?: MatchUpsMap;
+  sourceMatchUpId?: string;
+  dualMatchUp?: MatchUp;
+  event?: Event;
+};
+
 export function directWinner({
   winnerMatchUpDrawPositionIndex,
   inContextDrawMatchUps,
@@ -1246,7 +1274,7 @@ export function directWinner({
   dualMatchUp,
   matchUpsMap,
   event,
-}): ResultType {
+}: DirectWinnerArgs): ResultType {
   // a caller may supply no winnerTargetLink (the winner stays in this structure) and no winningDrawPosition:
   // the link is only followed when present, and winningDrawPosition is only compared, never dereferenced
   const stack = 'directWinner';
@@ -1270,7 +1298,9 @@ export function directWinner({
   } else {
     const result = assignMatchUpDrawPosition({
       matchUpId: winnerMatchUp.matchUpId,
-      drawPosition: winningDrawPosition,
+      // within a structure the winner goes on under their own position: a winner is only directed from a side that
+      // holds one (`processDrawPositionDirecting` directs nobody from an empty winning side)
+      drawPosition: winningDrawPosition!,
       inContextDrawMatchUps,
       sourceMatchUpStatus,
       tournamentRecord,
@@ -1323,7 +1353,7 @@ function directWinnerViaLink({
   matchUpsMap,
   event,
   stack,
-}) {
+}: Omit<DirectWinnerArgs, 'projectedWinningSide' | 'dualMatchUp'> & { winnerTargetLink: DrawLink; stack: string }) {
   const targetMatchUpDrawPositions = winnerMatchUp.drawPositions ?? [];
   const targetMatchUpDrawPosition = getSideDrawPosition({
     // an absent slot index names no side; the unfilled-seat fallback below places the winner
@@ -1464,6 +1494,15 @@ export function propagateLineUp({
   matchUpsMap,
   stack,
   event,
+}: {
+  winnerMatchUp: HydratedMatchUp;
+  projectedWinningSide: number;
+  matchUpsMap?: Pick<MatchUpsMap, 'drawMatchUps'>;
+  drawDefinition: DrawDefinition;
+  tournamentRecord?: Tournament;
+  dualMatchUp: MatchUp;
+  stack: string;
+  event?: Event;
 }) {
   const side = dualMatchUp.sides?.find((s) => s.sideNumber === projectedWinningSide);
   if (!side?.lineUp) return;

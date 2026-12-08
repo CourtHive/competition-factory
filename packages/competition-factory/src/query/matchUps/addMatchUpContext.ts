@@ -32,6 +32,7 @@ import type { HydratedMatchUp, HydratedParticipant, HydratedSide } from '@Types/
 import type { RoundNamingProfile } from '@Query/matchUps/getRoundContextProfile';
 import type { HydrationCache } from '@Query/matchUps/hydrationCache';
 import { POLICY_TYPE_PARTICIPANT } from '@Constants/policyConstants';
+import type { AttributeFilterTemplate } from '@Types/policyShapes';
 import type { FilteredAttributes } from '@Tools/attributeFilter';
 import { QUALIFYING } from '@Constants/drawDefinitionConstants';
 import type { EventPublishStatus } from '@Types/factoryTypes';
@@ -88,7 +89,8 @@ type AddMatchUpContextArgs = {
   isCollectionBye?: boolean;
   usePublishState?: boolean;
   afterRecoveryTimes?: boolean;
-  matchUp: HydratedMatchUp;
+  /** the stored matchUp to hydrate: it names neither its draw nor its event, which come with it */
+  matchUp: MatchUp;
   roundNamingProfile?: RoundNamingProfile;
   scoringActive?: boolean;
   isRoundRobin?: boolean;
@@ -260,7 +262,8 @@ export function addMatchUpContext({
     matchUpFormat,
     publishStatus,
     matchUpType,
-    matchUp,
+    // the schedule read declares a hydrated matchUp: the stored one is read with the draw and the event beside it
+    matchUp: matchUp as HydratedMatchUp,
     event,
   });
 
@@ -344,7 +347,7 @@ export function addMatchUpContext({
     stage !== QUALIFYING && isConvertableInteger(initialRoundOfPlay) && initialRoundOfPlay + (roundNumber || 0);
 
   // order is important here as Round Robin matchUps already have inContext structureId
-  const onlyDefined = (obj) => definedAttributes(obj, undefined, true);
+  const onlyDefined = (obj: object) => definedAttributes(obj, undefined, true);
 
   // CODES Phase 2 promoted `matchUp.schedule.*` to first-class. The source
   // matchUp now carries its own `schedule` object, and a naive spread of
@@ -370,7 +373,7 @@ export function addMatchUpContext({
   const mergedSchedule = mergeSourceScheduleFields(schedule, sourceSchedule);
 
   const matchUpWithContext = {
-    ...onlyDefined(context),
+    ...onlyDefined(context ?? {}),
     ...onlyDefined({
       matchUpFormat: matchUpType === TEAM ? undefined : matchUpFormat,
       tieFormat: matchUpType === TEAM ? tieFormat : undefined,
@@ -543,7 +546,7 @@ export function addMatchUpContext({
   return matchUpWithContext;
 }
 
-export function annotateScoreSets(matchUpWithContext, matchUpFormat: string) {
+export function annotateScoreSets(matchUpWithContext: Pick<MatchUp, 'score'>, matchUpFormat: string) {
   const parsedFormat = parse(matchUpFormat);
   const { bestOf, finalSetFormat, setFormat } = parsedFormat ?? {};
   if (!parsedFormat?.numberedSetFormats && !finalSetFormat?.tiebreakSet && !setFormat?.tiebreakSet && !setFormat?.timed)
@@ -553,7 +556,7 @@ export function annotateScoreSets(matchUpWithContext, matchUpFormat: string) {
   if (!Array.isArray(matchUpWithContext.score?.sets)) return;
 
   matchUpWithContext.score.sets = matchUpWithContext.score.sets
-    .sort((a, b) => a.setNumber - b.setNumber)
+    .sort((a, b) => Number(a.setNumber) - Number(b.setNumber))
     .map((set: SetType & { timed?: boolean; tiebreakSet?: boolean }, i: number) => {
       // the set's own number: a record with a gap (a decider stored as set 5 after sets 1 and 2) read the decider
       // as set 3 by position and annotated it with the ordinary format
@@ -593,6 +596,20 @@ export function buildMatchUpSides({
   roundNumber,
   onlyDefined,
   matchUp,
+}: {
+  unresolvedChoice?: boolean;
+  /** the source structure's drawPosition ranges for this round, by column position */
+  sourceDrawPositionRoundRanges?: Record<number, string | undefined>;
+  collectionAssignmentDetail?: ReturnType<typeof getCollectionAssignment>;
+  assignmentsByPosition?: Map<number, PositionAssignment>;
+  positionAssignments: PositionAssignment[];
+  seedAssignments?: SeedAssignment[];
+  drawPositions: number[];
+  roundPosition?: number;
+  roundProfile?: RoundProfile;
+  roundNumber?: number;
+  onlyDefined: (side: HydratedSide) => HydratedSide;
+  matchUp: Pick<MatchUp, 'sides'>;
 }) {
   const { orderedDrawPositions, displayOrder } = getOrderedDrawPositions({
     drawPositions,
@@ -604,7 +621,7 @@ export function buildMatchUpSides({
   // name is older than the distinction. A round can order its sides like a feed round and still
   // reserve nothing: `DOUBLE_ELIMINATION`'s Main final marked an empty side 1 `participantFed` for
   // a slot that does not exist. Read `hasFedDrawPosition`, not `feedRound`.
-  const hasFedDrawPosition = roundProfile?.[roundNumber]?.hasFedDrawPosition;
+  const hasFedDrawPosition = roundNumber === undefined ? undefined : roundProfile?.[roundNumber]?.hasFedDrawPosition;
   const reversedDisplayOrder = displayOrder[0] !== orderedDrawPositions[0];
 
   const sideDrawPositions = orderedDrawPositions.concat(undefined, undefined).slice(0, 2);
@@ -624,7 +641,7 @@ export function buildMatchUpSides({
       sideNumber,
     });
 
-    const existingSide = matchUp.sides?.find((existing: HydratedSide) => existing.sideNumber === sideNumber);
+    const existingSide = matchUp.sides?.find((existing) => existing.sideNumber === sideNumber);
     const columnPosition = roundPosition ? (roundPosition - 1) * 2 + index + 1 : undefined;
     const sourceDrawPositionRange = columnPosition ? sourceDrawPositionRoundRanges?.[columnPosition] : undefined;
 
@@ -660,22 +677,24 @@ function hydrateSides({
   contextProfile,
   matchUpWithContext,
   event,
-}) {
+}: SideHydrationArgs & { participantMap?: ParticipantMap; matchUpWithContext: HydratedMatchUp }) {
   const participantAttributes = appliedPolicies?.[POLICY_TYPE_PARTICIPANT];
   const participantTemplate = participantAttributes?.participant;
   // A privacy policy carries a SEPARATE `individualParticipants` sub-template, which may be stricter
   // than the top-level one. Judging nested individuals by the top-level template is invisible while
   // the two happen to be identical — as they are in POLICY_PRIVACY_DEFAULT — and silently wrong the
   // moment a provider tightens one of them.
-  const individualsTemplate = participantTemplate?.individualParticipants;
-  const filterWith = (template) => (participantId: string) => {
+  // a template that sets `individualParticipants` to `true` or to a list names no attributes of an individual: it is
+  // passed on as it is, and each individual is then emitted with none
+  const individualsTemplate = participantTemplate?.individualParticipants as AttributeFilterTemplate | undefined;
+  const filterWith = (template?: AttributeFilterTemplate) => (participantId: string) => {
     const participant = participantMap?.[participantId]?.participant;
     return participant && attributeFilter({ template, source: participant });
   };
   const getMappedParticipant = filterWith(participantTemplate);
   const getMappedIndividual = filterWith(individualsTemplate);
 
-  matchUpWithContext.sides.filter(Boolean).forEach((side: HydratedSide) => {
+  (matchUpWithContext.sides ?? []).filter(Boolean).forEach((side) => {
     hydrateSideParticipant({
       side,
       getMappedParticipant,
@@ -700,7 +719,7 @@ function hydrateSides({
     ) {
       const individualParticipants = side.participant.individualParticipantIds.map((participantId) => {
         const found =
-          getMappedIndividual(participantId) ||
+          getMappedIndividual(participantId) ??
           (tournamentParticipants
             ? findParticipant({
                 participantLookup: getCachedParticipantLookup({ hydrationCache, tournamentParticipants }),

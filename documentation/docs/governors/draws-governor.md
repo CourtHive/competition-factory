@@ -286,7 +286,7 @@ engine.attachQualifyingStructure({
 });
 ```
 
-Refused with `QUALIFYING_CAPACITY_EXCEEDED` when the qualifiers this structure produces, added to those every other qualifying structure already sends into the same round, exceed the drawPositions that round has. The round is `link.target.roundNumber` (default 1); `getAvailableQualifyingTargets` reports each round's `structuralCapacity`, the limit applied here.
+Refused with `QUALIFYING_CAPACITY_EXCEEDED` when the qualifiers this structure produces exceed what the round takes: while nobody is placed in the target structure, or the round is not yet fed, the drawPositions the round has less the qualifiers every other qualifying structure already sends there; once the round is fed and participants are placed, the round's qualifier positions not yet fed (none, once its qualifying structures produce them all). The round is `link.target.roundNumber` (default 1); `getAvailableQualifyingTargets` reports each round's `availableQualifiersCount`, the limit applied here. A structure attached to a round already fed is a parallel qualifying structure: it shares the round's qualifying pool, its candidates being the pool less those positioned in the other structures, and is renamed (`Qualifying B`, ...) when its name is already taken.
 
 ---
 
@@ -348,6 +348,36 @@ const { positionAssignments, seedAssignments } = engine.automatedPositioning({
 
 Positioning is random: a client computes it with `applyPositioning: false` and sends the result, seeds included, with
 [setPositionAssignments](#setpositionassignments), so the client and the server apply the same draw.
+
+### Positioning a chosen set of participants
+
+With `participantIds`, exactly those participants are positioned in the structure; its other candidates stay
+unplaced. This is how an operator distributes a qualifying pool that
+[parallel qualifying structures](./generation/generateDrawDefinition.md) share: choose who plays in each structure,
+and position each with its own set. The set is seeded as a structure's entries are (`seedsCount` and the seeding
+policy apply to the participants given), and it may be computed with `applyPositioning: false` like any other
+positioning.
+
+```js
+engine.automatedPositioning({
+  participantIds, // optional - position exactly these participants
+  placeByes: false, // optional - leave the positions the set does not fill open for a later set, not BYEs
+  structureId,
+  drawId,
+});
+```
+
+The whole set is refused, and nothing is positioned, when `participantIds`:
+
+- is not a non-empty array of participantIds: `INVALID_VALUES`;
+- names a participant twice, or one that is not an unplaced candidate of the structure (not entered in its stage, or
+  already positioned in it): `INVALID_PARTICIPANT_IDS`, with the offending ids in `context.participantIds`;
+- names a participant positioned in another qualifying structure feeding the same round:
+  `PARTICIPANT_IN_OTHER_QUALIFYING_STRUCTURE`;
+- holds more participants than the structure has open positions: `INSUFFICIENT_DRAW_POSITIONS`.
+
+Without `participantIds` every unplaced candidate is positioned, as before: a parallel qualifying structure whose
+unplaced pool is larger than its open positions is refused with `INSUFFICIENT_DRAW_POSITIONS`.
 
 ---
 
@@ -764,7 +794,7 @@ In a TEAM draw only TEAM matchUps are read: a dual's tieMatchUps share its round
 
 ## getAvailableQualifyingTargets
 
-The rounds of a structure that qualifying structures may feed, and how much room each has. Several qualifying structures may feed the same round as long as the qualifiers they produce, in aggregate, do not exceed the drawPositions that round has; `attachQualifyingStructure` enforces that rule. The rest of the numbers describe the placement state so a client can show "already fed by Qualifying (16)" and clamp its offer. Clamp on `remainingCapacity`, not `structuralCapacity`: a position holding a participant or a BYE is not room, so a main whose positions are all filled has none, and a qualifier already placed counts once, against the promise it fulfils.
+The rounds of a structure that qualifying structures may feed, and how much room each has. Several qualifying structures may feed the same round as long as the qualifiers they produce, in aggregate, do not exceed the drawPositions that round has, and, once the round is fed and participants are placed, its qualifier positions; `availableQualifiersCount` is what `attachQualifyingStructure` accepts. The rest of the numbers describe the placement state so a client can show "already fed by Qualifying (16)" and clamp its offer. Clamp on `remainingCapacity`, not `structuralCapacity`: a position holding a participant or a BYE is not room, so a main whose positions are all filled has none, and a qualifier already placed counts once, against the promise it fulfils.
 
 ```js
 const { valid, targets } = engine.getAvailableQualifyingTargets({
@@ -786,8 +816,11 @@ const { valid, targets } = engine.getAvailableQualifyingTargets({
 //     feedingStructures: [{ structureId, structureName: 'Qualifying', qualifiersCount: 16, placeholder: false }],
 //     promisedQualifiers: 16, // qualifiers already sent here by real qualifying structures
 //     reservedQualifiers: 0, // qualifiers a placeholder link reserves; a real structure consumes them
-//     structuralCapacity: 48, // drawPositionsCount - promisedQualifiers: what attach will accept
+//     structuralCapacity: 48, // drawPositionsCount - promisedQualifiers
 //     remainingCapacity: 0, // unfilled - owed - unplaced direct entries: the room a new qualifying has today
+//     availableQualifiersCount: 0, // what attach accepts: structuralCapacity, or, in a fed round with participants
+//     // placed, its open qualifier positions less the qualifiers its feeding structures have yet to send (a position
+//     // holding a qualifier of a structure since removed is not open)
 //   },
 // ]
 ```
@@ -1283,11 +1316,21 @@ AD_HOC structures only. For an elimination or round robin structure the result i
 Removes targeted `drawDefinition.structure` and all other child `structures` along with all associated `drawDefinition.links`.
 
 ```js
-const { removedMatchUpIds } = engine.removeStructure({
+const { removedMatchUpIds, removedStructureIds } = engine.removeStructure({
+  force, // optional boolean - remove a structure whose matchUps have scores (otherwise `SCORES_PRESENT`)
   structureId,
   drawId,
 });
 ```
+
+Removing a qualifying structure removes it, the qualifying structures that feed it and their links. Its entries stay
+in the draw, unplaced. The structure it fed keeps its qualifier positions, and any qualifiers already placed there
+keep their positions.
+
+One of several [parallel qualifying structures](./generation/generateDrawDefinition.md) is removed the same way: the
+others, and the qualifiers they have placed, are untouched, and the removed structure's participants return to the
+shared pool as candidates of the remaining structures. The qualifier positions it had not filled are again
+available to a new qualifying structure (`getAvailableQualifyingTargets`); those holding its qualifiers are not.
 
 ---
 

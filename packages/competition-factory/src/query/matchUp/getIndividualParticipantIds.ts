@@ -2,8 +2,10 @@ import type { HydratedMatchUp } from '@Types/hydrated';
 
 import { DOUBLES } from '@Constants/matchUpTypes';
 
-export function getIndividualParticipantIds(matchUp) {
-  const { sides, matchUpType }: Pick<HydratedMatchUp, 'sides' | 'matchUpType'> = matchUp ?? {};
+export function getIndividualParticipantIds(
+  matchUp: Pick<HydratedMatchUp, 'sides' | 'potentialParticipants'> & { matchUpType?: string },
+) {
+  const { sides, matchUpType }: typeof matchUp = matchUp ?? {};
   const potentialIndividualParticipantIds = matchUp.potentialParticipants?.length
     ? matchUp.potentialParticipants
         .flat()
@@ -12,7 +14,7 @@ export function getIndividualParticipantIds(matchUp) {
         })
         .flat()
         // a qualifier or BYE placeholder has no participantId
-        .filter(Boolean)
+        .filter((participantId): participantId is string => Boolean(participantId))
     : [];
   const enteredIndividualParticipantIds = (sides ?? [])
     .map((side) => {
