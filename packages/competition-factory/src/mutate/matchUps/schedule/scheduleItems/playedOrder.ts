@@ -138,7 +138,7 @@ export function playedOrderRefusal({
       ...placementOfId(id),
       matchUpStatus: stored?.matchUpStatus ?? hydrated?.matchUpStatus,
       roundNumber: stored?.roundNumber ?? hydrated?.roundNumber,
-      structureId: hydrated?.structureId,
+      structureId: hydrated?.structureId ?? stored?.structureId,
       matchUpId: id,
       relation,
     };

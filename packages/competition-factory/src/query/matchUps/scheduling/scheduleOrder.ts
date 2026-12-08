@@ -1,3 +1,4 @@
+import { matchUpsOf, structuresOf } from '@Helpers/drawTopology/structureMembers';
 import { scheduledMatchUpDate } from '@Query/matchUp/scheduledMatchUpDate';
 import { scheduledMatchUpTime } from '@Query/matchUp/scheduledMatchUpTime';
 import { checkScoreHasValue } from '@Scoring/analysis/checkScoreHasValue';
@@ -5,7 +6,7 @@ import { allDrawMatchUps } from '@Query/matchUps/getAllDrawMatchUps';
 import { extractDate, extractTime } from '@Tools/dateTime';
 
 // constants and types
-import { DrawDefinition, MatchUp, MatchUpStatusUnion, Score } from '@Types/tournamentTypes';
+import { DrawDefinition, MatchUp, MatchUpStatusUnion, Score, Structure } from '@Types/tournamentTypes';
 import { BYE, COMPLETED, DEFAULTED, RETIRED } from '@Constants/matchUpStatusConstants';
 import type { MatchUpDependencies as DependencyGraph } from '@Types/factoryTypes';
 import { HydratedMatchUp } from '@Types/hydrated';
@@ -70,6 +71,8 @@ export type MatchUpDependencies = DependencyGraph;
 /** what the played order reads of a STORED matchUp: where it is placed, whether it was played, and how it is named */
 export type StoredPlayedOrderFacts = Placement & {
   matchUpStatus?: MatchUpStatusUnion;
+  /** the structure that holds the matchUp, as a hydrated matchUp names it: a round robin's group, a dual's structure */
+  structureId?: string;
   roundNumber?: number;
   played: boolean;
 };
@@ -88,16 +91,32 @@ export function drawPlayedOrderFacts(
   // to find that out, on every write of a scheduler's run, was most of a direct run's cost on a large draw
   if (!batched && !storedMatchUpPlaced(drawDefinition)) return undefined;
   const rawMatchUps: MatchUp[] = allDrawMatchUps({ drawDefinition, inContext: false }).matchUps ?? [];
+  const structureIds = holdingStructureIds(drawDefinition);
   const facts: DrawPlayedOrderFacts = {};
   for (const matchUp of rawMatchUps) {
     facts[matchUp.matchUpId] = {
       ...storedPlacement(matchUp),
       matchUpStatus: matchUp.matchUpStatus,
+      structureId: structureIds.get(matchUp.matchUpId),
       roundNumber: matchUp.roundNumber,
       played: wasPlayed(matchUp),
     };
   }
   return facts;
+}
+
+/** by matchUpId, the structure that stores the matchUp, or the dual it is a line of */
+function holdingStructureIds(drawDefinition: DrawDefinition): Map<string, string> {
+  const structureIds = new Map<string, string>();
+  const place = (structure: Structure) => {
+    for (const matchUp of matchUpsOf(structure) ?? []) {
+      structureIds.set(matchUp.matchUpId, structure.structureId);
+      for (const { matchUpId } of matchUp.tieMatchUps ?? []) structureIds.set(matchUpId, structure.structureId);
+    }
+    for (const member of structuresOf(structure) ?? []) place(member);
+  };
+  for (const structure of drawDefinition.structures ?? []) place(structure);
+  return structureIds;
 }
 
 type StoredStructure = { matchUps?: MatchUp[]; structures?: StoredStructure[] };
