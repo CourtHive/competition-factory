@@ -48,6 +48,7 @@ import {
   DrawDefinition,
   SeedAssignment,
   MatchUp,
+  PositionAssignment,
 } from '@Types/tournamentTypes';
 
 /*
@@ -419,6 +420,29 @@ function hydrateMatchUpsInContext({
   params,
   event,
   matchUps,
+}: Pick<
+  GetAllStructureMatchUps,
+  | 'tournamentRecord'
+  | 'seedAssignments'
+  | 'contextContent'
+  | 'contextProfile'
+  | 'drawDefinition'
+  | 'contextFilters'
+  | 'context'
+  | 'event'
+> & {
+  roundNamingProfile?: ReturnType<typeof getRoundContextProfile>['roundNamingProfile'];
+  positionAssignments: PositionAssignment[];
+  appliedPolicies?: PolicyDefinitions;
+  params: GetAllStructureMatchUps;
+  initialRoundOfPlay?: number;
+  roundProfile?: RoundProfile;
+  scoringActive?: boolean;
+  isRoundRobin?: boolean;
+  structure: Structure;
+  matchUpsMap: MatchUpsMap;
+  structureId: string;
+  matchUps: MatchUp[];
 }) {
   const { sourceDrawPositionRanges } = getSourceDrawPositionRanges({
     drawDefinition,

@@ -1,6 +1,6 @@
 import type { FinishingPosition } from '@Query/standings/standingsTypes';
 import type { TallyReportEntry } from './tallyParticipantResults';
-import type { Side, TallyResult } from '@Types/tournamentTypes';
+import type { TallyResult } from '@Types/tournamentTypes';
 
 type ParticipantNames = Record<string, string | undefined>;
 type ReportStep = TallyReportEntry & {
@@ -58,12 +58,21 @@ function processReportStep(step: ReportStep, i: number, participants: Participan
   readable.push('----------------------');
 }
 
-export function getTallyReport({ matchUps, order, report }) {
+export function getTallyReport({
+  matchUps,
+  order,
+  report,
+}: {
+  /** in context a side carries its participant, whose name is reported */
+  matchUps: { sides?: { participantId?: string; participant?: { participantName?: string } }[] }[];
+  order?: (FinishingPosition & Pick<TallyResult, 'provisionalOrder'>)[];
+  report?: TallyReportEntry[];
+}) {
   const participants: ParticipantNames = {};
 
   matchUps.forEach(({ sides }) => {
     // a stored matchUp that has not been played may carry no sides
-    (sides ?? []).forEach((side: Side) => {
+    (sides ?? []).forEach((side) => {
       if (side.participantId && side.participant) {
         participants[side.participantId] = side.participant.participantName;
       }
@@ -74,12 +83,14 @@ export function getTallyReport({ matchUps, order, report }) {
 
   if (Array.isArray(report)) {
     report.forEach((step, i) => {
-      processReportStep(step, i, participants, readable);
+      // a step's groups and excluded directives are declared open; the ordering writes them in these shapes
+      processReportStep(step as ReportStep, i, participants, readable);
     });
   }
 
   readable.push('Final Order:');
-  order.forEach((orderEntry: FinishingPosition & Pick<TallyResult, 'provisionalOrder'>) => {
+  // the tally always supplies an order: its final one, or the provisional one of an incomplete group
+  (order ?? []).forEach((orderEntry) => {
     const { participantId, resolved } = orderEntry;
     const pOrder = orderEntry.groupOrder || orderEntry.provisionalOrder;
     readable.push(`${pOrder}: ${participants[participantId]} => resolved: ${!!resolved}`);

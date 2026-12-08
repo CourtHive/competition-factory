@@ -8,9 +8,10 @@ import { findDrawMatchUp } from '@Acquire/findDrawMatchUp';
 // constants and types
 import { INVALID_VALUES, MISSING_MATCHUP, MISSING_TIE_FORMAT } from '@Constants/errorConditionConstants';
 import { DrawDefinition, Event, MatchUp, Structure, TieFormat } from '@Types/tournamentTypes';
+import type { GroupTieValues } from '@Helpers/tieFormats/getGroupValueGroups';
 import { completedMatchUpStatuses } from '@Constants/matchUpStatusConstants';
-import { ResultType, MatchUpsMap } from '@Types/factoryTypes';
 import type { HydratedMatchUp, HydratedSide } from '@Types/hydrated';
+import { ResultType, MatchUpsMap } from '@Types/factoryTypes';
 
 /**
  * Calculates the number of wins per side and winningSide. When provided with `sideAdjustments`
@@ -121,7 +122,7 @@ function calculateSideTieValues(tieFormat: TieFormat, matchUp: MatchUp) {
   return sideTieValues;
 }
 
-function resolveGroupWinningSide(group) {
+function resolveGroupWinningSide(group: GroupTieValues) {
   const { allGroupMatchUpsCompleted, matchUpsCount, winCriteria, sideWins, values } = group;
 
   if (winCriteria?.aggregateValue) {

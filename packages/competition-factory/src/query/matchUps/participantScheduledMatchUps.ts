@@ -38,7 +38,9 @@ export function participantScheduledMatchUps<T extends MatchUp | HydratedMatchUp
   const scheduledMatchUps = matchUps
     .filter(Boolean)
     .filter(({ schedule }) => hasSchedule({ schedule, scheduleAttributes }))
-    .reduce((dateMatchUps, matchUp) => {
+    .reduce((scheduled, matchUp) => {
+      // the result is declared as a plain object; it is filled here keyed by date
+      const dateMatchUps: Record<string, T[]> = scheduled;
       const { schedule } = matchUp;
       // a matchUp selected by any one schedule attribute is returned: a date-only matchUp under its date, and a
       // time-only matchUp under the date its ISO scheduledTime carries
@@ -52,7 +54,7 @@ export function participantScheduledMatchUps<T extends MatchUp | HydratedMatchUp
       } else {
         undatedMatchUps.push(matchUp);
       }
-      return dateMatchUps;
+      return scheduled;
     }, {});
 
   // a matchUp without a time follows the timed matchUps of its date, in the order supplied
