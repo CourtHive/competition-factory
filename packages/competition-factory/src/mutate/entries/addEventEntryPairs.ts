@@ -1,9 +1,9 @@
 import { checkRequiredParameters } from '@Helpers/parameters/checkRequiredParameters';
 import { getPairedParticipant } from '@Query/participant/getPairedParticipant';
+import { addEventEntries, addEventEntriesRefusal } from './addEventEntries';
 import { addParticipants } from '@Mutate/participants/addParticipants';
 import { getParticipantId } from '@Functions/global/extractors';
 import { stringSort } from '@Functions/sorters/stringSort';
-import { addEventEntries } from './addEventEntries';
 import { intersection } from '@Tools/arrays';
 import { UUID } from '@Tools/UUID';
 
@@ -101,22 +101,52 @@ export function addEventEntryPairs(params: AddEventEntryPairsArgs): ResultType &
 
   if (invalidParticipantIdPairs.length) return { error: INVALID_PARTICIPANT_IDS, invalidParticipantIdPairs };
 
-  // create provisional participant objects
+  // create provisional participant objects; ids are taken from the end of a copy, so the caller's uuids are not consumed
+  const uuidPool = [...(uuids ?? [])];
   const provisionalParticipants: any[] = participantIdPairs.map((individualParticipantIds) => ({
-    participantId: uuids?.pop() ?? UUID(),
+    participantId: uuidPool.pop() ?? UUID(),
     participantRole: COMPETITOR,
     individualParticipantIds,
     participantType: PAIR,
   }));
 
-  // filter out existing participants unless allowDuplicateParticipantIdPairs is true
+  // filter out existing participants unless allowDuplicateParticipantIdPairs is true. A pair is the same pair whichever
+  // order its individuals are given in, so one named twice in the call (A+B and B+A) is created once.
+  const isSamePair = (a: string[], b: string[]) => intersection(a, b).length === 2;
   const newParticipants = allowDuplicateParticipantIdPairs
     ? provisionalParticipants
-    : provisionalParticipants.filter((participant) => {
-        return !existingParticipantIdPairs.some(
-          (existing) => intersection(existing, participant.individualParticipantIds).length === 2,
+    : provisionalParticipants.filter((participant, index) => {
+        const ids = participant.individualParticipantIds;
+        return (
+          !existingParticipantIdPairs.some((existing) => isSamePair(existing, ids)) &&
+          !provisionalParticipants.slice(0, index).some((earlier) => isSamePair(earlier.individualParticipantIds, ids))
         );
       });
+
+  // The entries are checked before any pair is added, against the record as it would be with the new pairs in it: a
+  // refused entry (a pair the event category does not admit, for instance) would otherwise leave the new pairs
+  // stored after the call refused.
+  const prospectiveRecord = {
+    ...tournamentRecord,
+    participants: [...(tournamentRecord.participants ?? []), ...newParticipants],
+  };
+  const prospectiveIds = participantIdPairs.map(
+    (participantIds) =>
+      newParticipants.find(
+        (participant) => intersection(participant.individualParticipantIds, participantIds).length === 2,
+      )?.participantId ?? getPairedParticipant({ tournamentRecord, participantIds }).participant?.participantId,
+  );
+  const entriesRefusal = addEventEntriesRefusal({
+    tournamentRecord: prospectiveRecord,
+    participantIds: prospectiveIds,
+    enforceCategory,
+    drawDefinition,
+    entryStatus,
+    entryStage,
+    drawId,
+    event,
+  });
+  if (entriesRefusal) return entriesRefusal;
 
   let info;
   let addedParticipants: any[] = [];

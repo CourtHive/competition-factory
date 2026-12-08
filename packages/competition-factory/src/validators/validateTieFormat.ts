@@ -6,7 +6,7 @@ import { unique } from '@Tools/arrays';
 
 // constants and types
 import { INVALID_TIE_FORMAT } from '@Constants/errorConditionConstants';
-import { Category, Event, GenderUnion } from '@Types/tournamentTypes';
+import { Category, CollectionDefinition, Event, GenderUnion } from '@Types/tournamentTypes';
 import { SUCCESS } from '@Constants/resultConstants';
 import { ResultType } from '@Types/factoryTypes';
 
@@ -45,28 +45,35 @@ export function validateTieFormat(params: ValidateTieFormatArgs): ResultType {
   if (paramsCheck?.error) return paramsCheck;
 
   let aggregateValueImperative;
-  const validCollections = tieFormat.collectionDefinitions.every((collectionDefinition) => {
-    const { setValue, scoreValue, collectionValue } = collectionDefinition;
-    if ((setValue || scoreValue) && !collectionValue) aggregateValueImperative = true;
-    const { valid, errors: collectionDefinitionErrors } = validateCollectionDefinition({
-      referenceCategory: params.category,
-      referenceGender: params.gender,
-      enforceValues: params.enforceValues,
-      allowResolvedMatchUpTypeOptions: params.allowResolvedMatchUpTypeOptions,
-      collectionDefinition,
-      checkCollectionIds,
-      checkCategory,
-      checkGender,
-      event,
-    });
+  // a collection that is not an object is reported as an error rather than read
+  const validCollections = tieFormat.collectionDefinitions.every(
+    (collectionDefinition: CollectionDefinition, index: number) => {
+      if (!isObject(collectionDefinition)) {
+        errors.push(`collectionDefinitions[${index}] must be an object: ${collectionDefinition}`);
+        return false;
+      }
+      const { setValue, scoreValue, collectionValue } = collectionDefinition;
+      if ((setValue || scoreValue) && !collectionValue) aggregateValueImperative = true;
+      const { valid, errors: collectionDefinitionErrors } = validateCollectionDefinition({
+        referenceCategory: params.category,
+        referenceGender: params.gender,
+        enforceValues: params.enforceValues,
+        allowResolvedMatchUpTypeOptions: params.allowResolvedMatchUpTypeOptions,
+        collectionDefinition,
+        checkCollectionIds,
+        checkCategory,
+        checkGender,
+        event,
+      });
 
-    if (valid) {
-      return true;
-    } else if (Array.isArray(collectionDefinitionErrors)) {
-      errors.push(...collectionDefinitionErrors);
-    }
-    return false;
-  });
+      if (valid) {
+        return true;
+      } else if (Array.isArray(collectionDefinitionErrors)) {
+        errors.push(...collectionDefinitionErrors);
+      }
+      return false;
+    },
+  );
 
   const validWinCriteria =
     (typeof tieFormat.winCriteria?.valueGoal === 'number' &&
@@ -98,8 +105,13 @@ export function validateTieFormat(params: ValidateTieFormatArgs): ResultType {
     }
   }
 
-  const collectionIds = tieFormat.collectionDefinitions.map(({ collectionId }) => collectionId);
-  const uniqueCollectionIds = !checkCollectionIds || collectionIds.length === unique(collectionIds).length;
+  const collectionIds: (string | undefined)[] = tieFormat.collectionDefinitions.map(
+    (collectionDefinition?: CollectionDefinition | null) => collectionDefinition?.collectionId,
+  );
+  // a repeated collectionId is named in errors, so the refusal says which ids collide
+  const duplicateIds = unique(collectionIds.filter((collectionId, i) => collectionIds.indexOf(collectionId) !== i));
+  const uniqueCollectionIds = !checkCollectionIds || !duplicateIds.length;
+  if (!uniqueCollectionIds) errors.push(`collectionIds must be unique: ${duplicateIds.join(', ')}`);
 
   const valid = validCollections && validWinCriteria && uniqueCollectionIds && !errors.length;
 
@@ -114,7 +126,7 @@ export function validateTieFormat(params: ValidateTieFormatArgs): ResultType {
   return result;
 }
 
-function checkParams(params) {
+function checkParams(params: ValidateTieFormatArgs & { stack: string }) {
   const { tieFormat, stack } = params;
 
   if (!params || !tieFormat || !isObject(tieFormat)) {

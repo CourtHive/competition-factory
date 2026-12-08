@@ -12,7 +12,8 @@ import { Court } from '@Types/tournamentTypes';
 
 type GetCourtsAvailableAtPeriodStartArgs = {
   averageMatchUpMinutes: number;
-  includeBookingTypes?: boolean;
+  /** the booking types whose time counts as free */
+  includeBookingTypes?: string[];
   periodStart: string;
   courts: any[];
   date: string;
@@ -23,6 +24,8 @@ export function getCourtsAvailableAtPeriodStart(params: GetCourtsAvailableAtPeri
   const paramsCheck = checkRequiredParameters(params, [
     { periodStart: true, date: true },
     { courts: true, _ofType: ARRAY },
+    // a list of booking types: anything else cannot be matched against a booking's type
+    { includeBookingTypes: false, _ofType: ARRAY },
   ]);
   if (paramsCheck.error) return paramsCheck;
 

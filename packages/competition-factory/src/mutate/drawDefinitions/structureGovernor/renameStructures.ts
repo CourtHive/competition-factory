@@ -1,9 +1,15 @@
 import { modifyDrawNotice } from '@Mutate/notifications/drawNotifications';
+import { decorateResult } from '@Functions/global/decorateResult';
 import { structuresOf } from '@Helpers/drawTopology/structureMembers';
 import { isObject } from '@Tools/objects';
 
 // constants and types
-import { INVALID_VALUES, MISSING_DRAW_DEFINITION, MISSING_VALUE } from '@Constants/errorConditionConstants';
+import {
+  INVALID_VALUES,
+  MISSING_DRAW_DEFINITION,
+  MISSING_VALUE,
+  STRUCTURE_NOT_FOUND,
+} from '@Constants/errorConditionConstants';
 import { DrawDefinition, Event, Tournament } from '@Types/tournamentTypes';
 import { SUCCESS } from '@Constants/resultConstants';
 import { ResultType } from '@Types/factoryTypes';
@@ -41,6 +47,17 @@ export function renameStructures({
   if (!Object.values(detailMap).length) {
     return { error: MISSING_VALUE };
   }
+
+  // every structureId must name a structure of the draw (a contained structure included) before any is renamed
+  const drawStructureIds = new Set(
+    (drawDefinition.structures ?? []).flatMap((structure) => [
+      structure.structureId,
+      ...(structuresOf(structure) ?? []).map((subStructure) => subStructure.structureId),
+    ]),
+  );
+  const unknownStructureIds = Object.keys(detailMap).filter((structureId) => !drawStructureIds.has(structureId));
+  if (unknownStructureIds.length)
+    return decorateResult({ result: { error: STRUCTURE_NOT_FOUND }, context: { structureIds: unknownStructureIds } });
 
   const renamedStructureIds: string[] = [];
   for (const structure of drawDefinition.structures ?? []) {

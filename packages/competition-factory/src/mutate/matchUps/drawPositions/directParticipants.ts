@@ -12,7 +12,9 @@ import { directLoser } from './directLoser';
 import { isExit } from '@Validators/isExit';
 
 // constants and types
-import { MISSING_DRAW_POSITIONS } from '@Constants/errorConditionConstants';
+import { MISSING_DRAW_POSITION, MISSING_DRAW_POSITIONS } from '@Constants/errorConditionConstants';
+import type { HydratedMatchUp, HydratedSide } from '@Types/hydrated';
+import type { MatchUp, Structure } from '@Types/tournamentTypes';
 import { COMPLETED } from '@Constants/matchUpStatusConstants';
 import { SUCCESS } from '@Constants/resultConstants';
 import { ResultType } from '@Types/factoryTypes';
@@ -40,7 +42,7 @@ export function directParticipants(params): ResultType {
     // the dual's write can fail; the line's result is then that failure, not success
     if (tieMatchUpResult?.error) return decorateResult({ result: tieMatchUpResult, stack });
     annotate = tieMatchUpResult && { tieMatchUpResult };
-    const matchUpTie = inContextDrawMatchUps.find(({ matchUpId }) => matchUpId === matchUpTieId);
+    const matchUpTie = inContextDrawMatchUps.find(({ matchUpId }: HydratedMatchUp) => matchUpId === matchUpTieId);
     drawPositions = matchUpTie?.drawPositions;
     if (!dualWinningSideChange) {
       // the tally relabels the dual's own exit a played result by the same winner: its carry is settled (class 4)
@@ -53,7 +55,12 @@ export function directParticipants(params): ResultType {
   return directScoredParticipants(params, drawPositions, annotate, stack);
 }
 
-export function directScoredParticipants(params, drawPositions, annotate, stack: string): ResultType {
+export function directScoredParticipants(
+  params,
+  drawPositions: number[] | undefined,
+  annotate: { tieMatchUpResult: ReturnType<typeof updateTieMatchUpScore> } | undefined,
+  stack: string,
+): ResultType {
   const matchUpStatusIsValid = isDirectingMatchUpStatus({
     matchUpStatus: params.matchUpStatus,
   });
@@ -171,9 +178,9 @@ function processDrawPositionDirecting({
   // There is no participant to advance, and the index-based winningDrawPosition
   // would resolve to the LOSER's position. Suppress winner advancement until the
   // real opponent arrives (advanceWinner auto-resolves and advances them then).
-  const inContextMatchUp = inContextDrawMatchUps?.find((m) => m.matchUpId === matchUpId);
+  const inContextMatchUp = inContextDrawMatchUps?.find((m: HydratedMatchUp) => m.matchUpId === matchUpId);
   const winningSideParticipantId = inContextMatchUp?.sides?.find(
-    (side) => side.sideNumber === (projectedWinningSide || winningSide),
+    (side: HydratedSide) => side.sideNumber === (projectedWinningSide || winningSide),
   )?.participantId;
   const winnerSlotEmpty = isExit(matchUpStatus) && !winningSideParticipantId;
 
@@ -238,8 +245,11 @@ function processDrawPositionDirecting({
   }
 
   if (byeMatchUp) {
-    const targetMatchUpDrawPositions = byeMatchUp.drawPositions ?? [];
-    const backdrawPosition = Math.min(...targetMatchUpDrawPositions.filter(Boolean));
+    const targetMatchUpDrawPositions: number[] = (byeMatchUp.drawPositions ?? []).filter(Boolean);
+    // a BYE target holds its positions from generation; refuse rather than place a BYE on Infinity
+    if (!targetMatchUpDrawPositions.length)
+      return decorateResult({ result: { error: MISSING_DRAW_POSITION }, stack, context: { byeMatchUp } });
+    const backdrawPosition = Math.min(...targetMatchUpDrawPositions);
     const targetStructureId = byeTargetLink.target.structureId;
     const result = assignDrawPositionBye({
       drawPosition: backdrawPosition,
@@ -253,7 +263,11 @@ function processDrawPositionDirecting({
   return decorateResult({ result: { ...SUCCESS, ...annotate }, stack, context });
 }
 
-function checkIsPreFeedRound(isLuckyDraw, matchUp, structure): boolean {
+function checkIsPreFeedRound(
+  isLuckyDraw: boolean,
+  matchUp: MatchUp,
+  structure: (Structure & { matchUps?: MatchUp[] }) | undefined,
+): boolean {
   if (!isLuckyDraw || !matchUp.roundNumber || !structure?.matchUps) return false;
   const roundMatchUpCount = structure.matchUps.filter((m) => m.roundNumber === matchUp.roundNumber).length;
   return roundMatchUpCount % 2 !== 0;

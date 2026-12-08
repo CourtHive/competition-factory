@@ -28,13 +28,16 @@ import { coercedGender } from '@Helpers/coercedGender';
 import { SUCCESS } from '@Constants/resultConstants';
 import { isGendered } from '@Validators/isGendered';
 import { isMixed } from '@Validators/isMixed';
-import {
+import type {
+  CollectionAssignment,
   DrawDefinition,
   Event,
   GenderUnion,
   MatchUp,
   Participant,
   PositionAssignment,
+  Side,
+  TieFormat,
   Tournament,
 } from '@Types/tournamentTypes';
 import {
@@ -71,9 +74,8 @@ export function assignTieMatchUpParticipantId(
   let teamParticipantId = params.teamParticipantId;
   const { tournamentRecord, drawDefinition, participantId, event } = params;
 
-  if (!participantId) {
-    return decorateResult({ result: { error: MISSING_PARTICIPANT_ID }, stack });
-  }
+  const idRefusal = participantIdsRefusal({ tournamentRecord, participantId, teamParticipantId });
+  if (idRefusal) return decorateResult({ ...idRefusal, stack });
 
   const validSideNumbers = new Set([1, 2]);
   if (params.sideNumber && !validSideNumbers.has(params.sideNumber)) {
@@ -303,7 +305,16 @@ function resolveTeamParticipantId({
   return inContextDualMatchUp?.sides?.find((side) => side.sideNumber === sideNumber)?.participantId;
 }
 
-function resolveGenderEnforced({ policyDefinitions, enforceGender, tournamentRecord, drawDefinition, event }) {
+function resolveGenderEnforced({
+  policyDefinitions,
+  enforceGender,
+  tournamentRecord,
+  drawDefinition,
+  event,
+}: Pick<
+  AssignMatchUpSideParticipantIdArgs,
+  'policyDefinitions' | 'enforceGender' | 'tournamentRecord' | 'drawDefinition' | 'event'
+>) {
   const { appliedPolicies } = getAppliedPolicies({
     tournamentRecord,
     drawDefinition,
@@ -342,7 +353,12 @@ function checkGenderEnforcement({
 
 // Mixed doubles: a pair needs one participant of each gender. Once one member of the
 // target side is placed, reject a second individual of the same sex.
-function checkMixedDoublesPairing({ targetSide, gender, participantToAssign, genderEnforced }) {
+function checkMixedDoublesPairing({
+  targetSide,
+  gender,
+  participantToAssign,
+  genderEnforced,
+}: Pick<TargetSeatRefusalArgs, 'participantToAssign' | 'gender' | 'genderEnforced'> & { targetSide?: HydratedSide }) {
   if (!genderEnforced || !isMixed(gender)) return undefined;
 
   const placedMembers = targetSide?.participant?.individualParticipants ?? [];
@@ -419,7 +435,7 @@ function resolveAssignmentParticipantIds({
   collectionId,
   lineUp,
 }) {
-  const targetAssignments = lineUp?.filter((participantAssignment) =>
+  const targetAssignments = lineUp?.filter((participantAssignment: LineUp[number]) =>
     participantAssignment.collectionAssignments?.find(
       (assignment) =>
         assignment.collectionPosition === collectionPosition &&
@@ -427,7 +443,7 @@ function resolveAssignmentParticipantIds({
         !assignment.previousParticipantId,
     ),
   );
-  const assignedParticipantIds = targetAssignments?.map((assignment) => assignment?.participantId);
+  const assignedParticipantIds = targetAssignments?.map((assignment: LineUp[number]) => assignment?.participantId);
 
   return (
     (assignedParticipantIds?.length > 1 && assignedParticipantIds) ||
@@ -463,6 +479,16 @@ function resolveSideNumber({
   return dualTeamSideNumber ?? teamSideNumber ?? paramSideNumber;
 }
 
+type LineUpAssignmentArgs = {
+  collectionPosition?: number;
+  teamParticipantId: string;
+  drawDefinition: DrawDefinition;
+  modifiedLineUp: LineUp;
+  participantId: string;
+  collectionId?: string;
+  tieFormat: TieFormat;
+};
+
 function handleDoublesAssignment({
   collectionPosition,
   teamParticipantId,
@@ -479,6 +505,15 @@ function handleDoublesAssignment({
   tieFormat,
   stack,
   event,
+}: LineUpAssignmentArgs & {
+  tournamentRecord: Tournament;
+  dualMatchUpSide?: Side;
+  participantType?: string;
+  tieMatchUpSide?: HydratedSide;
+  participantIds?: string[];
+  dualMatchUp?: MatchUp;
+  stack: string;
+  event: Event;
 }): ResultType & { deletedParticipantId?: string } {
   let deletedParticipantId;
 
@@ -513,7 +548,8 @@ function handleDoublesAssignment({
       });
     }
   } else {
-    for (const id of participantIds) {
+    // removeCollectionAssignments has already verified that participantIds is an array.
+    for (const id of participantIds!) {
       updateLineUp({
         collectionPosition,
         teamParticipantId,
@@ -587,7 +623,7 @@ function updateLineUp({
   participantId,
   collectionId,
   tieFormat,
-}) {
+}: LineUpAssignmentArgs) {
   const templateTeamLineUp = getTeamLineUp({
     participantId: teamParticipantId,
     drawDefinition,
@@ -597,7 +633,8 @@ function updateLineUp({
     (teamCompetitor) => teamCompetitor?.participantId === participantId,
   );
 
-  const newAssignment = { collectionId, collectionPosition };
+  // The preceding removeCollectionAssignments succeeded only with both collection keys present.
+  const newAssignment = { collectionId, collectionPosition } as CollectionAssignment;
 
   if (participantCompetitiorProfile) {
     participantCompetitiorProfile.collectionAssignments ??= [];
@@ -617,4 +654,23 @@ function updateLineUp({
     drawDefinition,
     tieFormat,
   });
+}
+
+/**
+ * The participant to assign must be named; a named team is looked up, and one the record does not hold is an unknown
+ * participant.
+ */
+function participantIdsRefusal({
+  tournamentRecord,
+  participantId,
+  teamParticipantId,
+}: {
+  tournamentRecord: Tournament;
+  participantId?: string;
+  teamParticipantId?: string;
+}) {
+  if (!participantId) return { result: { error: MISSING_PARTICIPANT_ID } };
+  if (teamParticipantId === undefined) return undefined;
+  const known = tournamentRecord.participants?.some((participant) => participant.participantId === teamParticipantId);
+  return known ? undefined : { result: { error: PARTICIPANT_NOT_FOUND }, context: { teamParticipantId } };
 }

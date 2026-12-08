@@ -31,6 +31,7 @@
 
 import type { DrawDefinition, Event, Extension, TimeItem, Tournament, Venue } from '@Types/tournamentTypes';
 import type { FlightProfile, MatchUpsMap, PolicyDefinitions } from '@Types/factoryTypes';
+import type { LinkedTournamentIds } from '@Query/tournaments/getLinkedTournamentIds';
 import type { HydratedMatchUp, HydratedParticipant } from '@Types/hydrated';
 
 type QueryRegistryEntry = {
@@ -132,7 +133,7 @@ export interface QueryFacade {
   tournament(args?: any): Tournament | undefined;
   tournamentInfo(args?: any): any; // composite shape; not yet a single TODS type
   tournamentTimeItem(args?: any): TimeItem | undefined;
-  linkedTournamentIds(args?: any): string[] | undefined;
+  linkedTournamentIds(args?: any): LinkedTournamentIds | undefined;
   policyDefinitions(args?: any): PolicyDefinitions | undefined;
   participants(args?: any): HydratedParticipant[];
 

@@ -5,15 +5,24 @@ import { getRoundMatchUps } from '@Query/matchUps/getRoundMatchUps';
 import { parseScoreString } from '@Scoring/parse/parseScoreString';
 import { findDrawMatchUp } from '@Acquire/findDrawMatchUp';
 import { findStructure } from '@Acquire/findStructure';
-import type { MatchUp } from '@Types/tournamentTypes';
+import type { DrawDefinition, Event, MatchUp } from '@Types/tournamentTypes';
 import { expect } from 'vitest';
 
 // constants
 import { MATCHUP_NOT_FOUND } from '@Constants/errorConditionConstants';
+import type { HydratedMatchUp } from '@Types/hydrated';
+
+type MatchLocation = {
+  drawDefinition?: DrawDefinition;
+  roundPosition: number;
+  roundNumber: number;
+  structureId: string;
+};
 
 export function completeMatchUp(params) {
   const { drawDefinition, roundPosition, matchUpStatus, roundNumber, scoreString, structureId, winningSide } = params;
-  const sets = scoreString && parseScoreString({ scoreString });
+  // an empty score string records no sets, exactly as an omitted one does
+  const sets = scoreString ? parseScoreString({ scoreString }) : undefined;
   const score = { sets };
   const { matchUp: targetMatchUp } = findMatchUpByRoundNumberAndPosition({
     drawDefinition: params.drawDefinition,
@@ -33,7 +42,7 @@ export function completeMatchUp(params) {
   return { success, error, matchUp, matchUpId };
 }
 
-export function findMatchUpByRoundNumberAndPosition(params) {
+export function findMatchUpByRoundNumberAndPosition(params: MatchLocation & { inContext?: boolean; event?: Event }) {
   const drawDefinition = params.drawDefinition;
   const { roundPosition, roundNumber, structureId, inContext, event } = params;
   const { structure } = findStructure({ drawDefinition, structureId });
@@ -50,7 +59,14 @@ export function findMatchUpByRoundNumberAndPosition(params) {
   return { matchUp };
 }
 
-export function verifyMatchUps(params) {
+export function verifyMatchUps(
+  params: Parameters<typeof findStructure>[0] & {
+    requireParticipants?: boolean;
+    expectedRoundPending?: number[];
+    expectedRoundUpcoming?: number[];
+    expectedRoundCompleted?: number[];
+  },
+) {
   const drawDefinition = params.drawDefinition;
   const { structureId, requireParticipants, expectedRoundPending, expectedRoundUpcoming, expectedRoundCompleted } =
     params;
@@ -91,7 +107,11 @@ export function verifyMatchUps(params) {
   }
 }
 
-export function verifySideNumbers({ expectedDrawPositions, drawDefinition, structureId }) {
+export function verifySideNumbers({
+  expectedDrawPositions,
+  drawDefinition,
+  structureId,
+}: Parameters<typeof findStructure>[0] & { expectedDrawPositions: Record<number, number[][][]> }) {
   const { structure } = findStructure({ drawDefinition, structureId });
   const { matchUps } = getAllStructureMatchUps({
     afterRecoveryTimes: false,
@@ -101,9 +121,10 @@ export function verifySideNumbers({ expectedDrawPositions, drawDefinition, struc
   });
   const { roundMatchUps } = getRoundMatchUps({ matchUps });
 
-  const roundNumbers = expectedDrawPositions && Object.keys(expectedDrawPositions);
+  const roundNumbers = expectedDrawPositions && (Object.keys(expectedDrawPositions) as `${number}`[]);
   roundNumbers?.forEach((roundNumber) => {
-    const profile = roundMatchUps?.[roundNumber].map((matchUp) => [
+    // a round the structure does not have has no positions to compare
+    const profile = (roundMatchUps?.[roundNumber] ?? []).map((matchUp) => [
       matchUp.drawPositions,
       matchUp.sides?.map((side) => side?.sideNumber).filter(Boolean),
     ]);
@@ -111,15 +132,28 @@ export function verifySideNumbers({ expectedDrawPositions, drawDefinition, struc
   });
 }
 
-function verifyRoundCounts({ roundMatchUps, expectedRounds }) {
+function verifyRoundCounts({
+  roundMatchUps,
+  expectedRounds,
+}: {
+  roundMatchUps?: Record<number, HydratedMatchUp[]>;
+  expectedRounds: number[];
+}) {
   expectedRounds.forEach((count, i) => {
     const roundNumber = i + 1;
-    const matchUpCount = roundMatchUps?.[roundNumber]?.length;
-    expect(count && matchUpCount).toEqual(count);
+    // an absent round has no matchUps, and an expected zero is compared like any other count
+    const matchUpCount = roundMatchUps?.[roundNumber]?.length ?? 0;
+    expect(matchUpCount).toEqual(count);
   });
 }
 
-export function getMatchUpWinnerLoserIds({ drawDefinition, matchUpId }) {
+export function getMatchUpWinnerLoserIds({
+  drawDefinition,
+  matchUpId,
+}: {
+  drawDefinition: DrawDefinition;
+  matchUpId: string;
+}) {
   const { matchUp } = findDrawMatchUp({
     inContext: true,
     drawDefinition,

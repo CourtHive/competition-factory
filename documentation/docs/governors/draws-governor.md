@@ -1387,6 +1387,10 @@ A BYE a result placed (marked `byeFromPropagation`) goes with its result: a cons
 first-round feeders of a `FIRST_MATCH_LOSER_CONSOLATION` matchUp were won, or the seat a double exit's loser feeds, is
 emptied, and replaying the results places it again.
 
+Every `VOLUNTARY_CONSOLATION` entry is removed, and the voluntary consolation returns to the empty structure the draw
+was generated with: its matchUps are deleted (announced as deleted matchUpIds), and a round robin consolation's groups
+are removed with them. The structure keeps its `structureId`, and the consolation can be entered and generated again.
+
 ```js
 engine.resetDrawDefinition({
   drawId, // required — resolved to drawDefinition by engine
@@ -1638,6 +1642,16 @@ a loser in the consolation, a seat holding results swapped with an empty one, an
 has played on through it. `context.mustClear` lists the results and placements to clear first, in order. See
 [Contradictory position swaps](/docs/migration-8.0.0#contradictory-position-swaps). `positionActions` does not offer a
 position that a swap would be refused with in this way.
+
+In a structure that links feed (any structure other than a first-stage MAIN or QUALIFYING structure), the swap disables
+both seats' links, so two more swaps are refused with `CONTRADICTORY_POSITION_ACTION` before anything is written: one
+that moves a participant who arrived at the seat from a result that still stands (`context.mustClear` names that
+result, with the reason `ARRIVED_FROM_RESULT`), and one of a seat that a matchUp not yet decided still owes its loser
+or winner (`context.reservedFor` names that matchUp, with the reason `LOSER_DUE` or `WINNER_DUE`, and
+`context.mustClear` is empty). See [Seats a pending result still owes](/docs/migration-8.0.0#seats-a-pending-result-still-owes).
+
+A participant whose seat has a result is not swapped with a BYE: the swap is refused with `ERR_ACTIVE_DRAW_POSITION`
+and writes nothing.
 
 A BYE whose opponent has a result since it is not swapped with a seat that holds no BYE: where the check above does not
 read the swap as a contradiction, it is refused with `ERR_ACTIVE_DRAW_POSITION`, writing nothing and sending no notices

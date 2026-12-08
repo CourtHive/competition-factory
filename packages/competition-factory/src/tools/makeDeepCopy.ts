@@ -21,7 +21,7 @@ export function makeDeepCopy<T>(
     sourceObject,
     iteration,
     getCopySettings(copySnapshot, convertExtensions, internalUse, removeExtensions),
-  );
+  ) as T;
 }
 
 type CopySettings = {
@@ -60,7 +60,7 @@ function getCopySettings(
   };
 }
 
-function copyValue(sourceObject, iteration: number, settings: CopySettings) {
+function copyValue(sourceObject: unknown, iteration: number, settings: CopySettings): unknown {
   if (
     typeof sourceObject !== 'object' ||
     isFunction(sourceObject) ||
@@ -70,12 +70,15 @@ function copyValue(sourceObject, iteration: number, settings: CopySettings) {
     return sourceObject;
   }
 
+  // a Date passed at the root becomes an ISO string, as a nested Date does
+  if (iteration === 0 && isDateObject(sourceObject)) return new Date(sourceObject as Date).toISOString();
+
   const { convertExtensions, removeExtensions, stringify, toJSON, modulate, keepKey } = settings;
-  const targetObject = Array.isArray(sourceObject) ? [] : {};
+  const targetObject = (Array.isArray(sourceObject) ? [] : {}) as Record<string, unknown>;
 
   for (const key of Object.keys(sourceObject)) {
     if (!keepKey(key)) continue;
-    const value = sourceObject[key];
+    const value = (sourceObject as Record<string, unknown>)[key];
     const modulated = modulate ? modulate(value) : undefined;
     if (modulated !== undefined) {
       targetObject[key] = modulated;
@@ -85,13 +88,15 @@ function copyValue(sourceObject, iteration: number, settings: CopySettings) {
     } else if (removeExtensions && key === 'extensions') {
       targetObject[key] = [];
     } else if (stringify?.includes(key)) {
-      targetObject[key] = isFunction(value?.toString) ? value.toString() : JSON.stringify(value);
-    } else if (toJSON?.includes(key) && isFunction(value?.toJSON)) {
-      targetObject[key] = value.toJSON();
+      targetObject[key] = isFunction(value?.toString)
+        ? (value as { toString(): string }).toString()
+        : JSON.stringify(value);
+    } else if (toJSON?.includes(key) && isFunction((value as { toJSON?: unknown } | null)?.toJSON)) {
+      targetObject[key] = (value as { toJSON(): unknown }).toJSON();
     } else if (value === null) {
       targetObject[key] = undefined;
     } else if (isDateObject(value)) {
-      targetObject[key] = new Date(value).toISOString();
+      targetObject[key] = new Date(value as Date).toISOString();
     } else {
       targetObject[key] = copyValue(value, iteration + 1, settings);
     }
@@ -100,11 +105,16 @@ function copyValue(sourceObject, iteration: number, settings: CopySettings) {
   return targetObject;
 }
 
-export function extensionsToAttributes(extensions) {
-  return extensions
-    ?.map((extension) => {
-      const { name, value } = extension;
-      return name && value && { [`_${name}`]: value };
-    })
-    .filter(Boolean);
+type NamedValue = { name: string; value: unknown };
+
+export function extensionsToAttributes(extensions: NamedValue[]): Record<string, unknown>[];
+// eslint-disable-next-line no-redeclare -- overload
+export function extensionsToAttributes(extensions?: NamedValue[] | null): Record<string, unknown>[] | undefined;
+// eslint-disable-next-line no-redeclare -- overload implementation
+export function extensionsToAttributes(extensions?: NamedValue[] | null): Record<string, unknown>[] | undefined {
+  // only an absent (undefined or null) value is skipped: false, 0 and '' are extension values
+  return extensions?.flatMap((extension) => {
+    const { name, value } = extension;
+    return name && value !== undefined && value !== null ? [{ [`_${name}`]: value }] : [];
+  });
 }

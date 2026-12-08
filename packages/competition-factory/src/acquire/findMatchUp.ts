@@ -2,16 +2,16 @@ import { allTournamentMatchUps } from '@Query/matchUps/getAllTournamentMatchUps'
 import { getReferencedParticipants } from '@Query/participants/getReferencedParticipants';
 import { hydrateParticipants } from '@Query/participants/hydrateParticipants';
 import { getContextContent } from '@Query/hierarchical/getContextContent';
+import { findDrawMatchUp, findMatchUpStructure } from './findDrawMatchUp';
 import { withContextExclusion } from '@Query/matchUps/contextExclusion';
 import { allDrawMatchUps } from '@Query/matchUps/getAllDrawMatchUps';
-import { findDrawMatchUp } from './findDrawMatchUp';
 import { makeDeepCopy } from '@Tools/makeDeepCopy';
 import { locateMatchUp } from './locateMatchUp';
 import { findEvent } from './findEvent';
 
 // constants and types
 import { ContextContent, ContextProfile, ParticipantsProfile } from '@Types/factoryTypes';
-import { DrawDefinition, Tournament, Event, Structure } from '@Types/tournamentTypes';
+import { DrawDefinition, Tournament, Event, MatchUp, Structure } from '@Types/tournamentTypes';
 import { HydratedMatchUp } from '@Types/hydrated';
 import {
   DRAW_DEFINITION_NOT_FOUND,
@@ -36,20 +36,38 @@ type FindMatchUpType = {
   event?: Event;
 };
 
-type FindMatchUpResult = {
+type FindMatchUpResult<M extends MatchUp = MatchUp> = {
   drawDefinition?: DrawDefinition;
-  matchUp?: HydratedMatchUp;
   structure?: Structure;
   error?: ErrorType;
+  matchUp?: M;
 };
 
-export function publicFindMatchUp(params: FindMatchUpType): FindMatchUpResult {
-  Object.assign(params, { inContext: true });
-  const { matchUp, error } = findMatchUp(params);
-  return { matchUp: makeDeepCopy(matchUp, true, true), error };
+type PublicFindMatchUpResult<M extends MatchUp = MatchUp> = { matchUp?: M; error?: ErrorType };
+
+/**
+ * A copy of the matchUp, in context unless the caller asks otherwise; the caller's params are not modified. Asked for
+ * no context, the copy is of the stored matchUp, which carries none of the parent ids.
+ */
+export function publicFindMatchUp(
+  params: FindMatchUpType & { inContext?: true },
+): PublicFindMatchUpResult<HydratedMatchUp>;
+// eslint-disable-next-line no-redeclare -- TypeScript overload, not a second implementation
+export function publicFindMatchUp(params: FindMatchUpType): PublicFindMatchUpResult;
+// eslint-disable-next-line no-redeclare -- TypeScript overload implementation
+export function publicFindMatchUp(params: FindMatchUpType): PublicFindMatchUpResult {
+  const { matchUp, error } = findMatchUp({ ...params, inContext: params.inContext ?? true });
+  if (error) return { error };
+  if (!matchUp) return { error: MATCHUP_NOT_FOUND };
+  return { matchUp: makeDeepCopy(matchUp, true, true) };
 }
 
-export function findMatchUp(params: FindMatchUpType) {
+/** In context, the hydrated matchUp; otherwise the stored one, which carries none of the hydrated parent ids. */
+export function findMatchUp(params: FindMatchUpType & { inContext: true }): FindMatchUpResult<HydratedMatchUp>;
+// eslint-disable-next-line no-redeclare -- TypeScript overload, not a second implementation
+export function findMatchUp(params: FindMatchUpType): FindMatchUpResult;
+// eslint-disable-next-line no-redeclare -- TypeScript overload implementation
+export function findMatchUp(params: FindMatchUpType): FindMatchUpResult {
   return withContextExclusion(params, findMatchUpUnredacted);
 }
 
@@ -126,12 +144,11 @@ function findMatchUpUnredacted({
         inContext,
         event,
       }).matchUps ?? [];
-    const inContextMatchUp = matchUps.find((matchUp) => matchUp.matchUpId === matchUpId);
-    if (!inContextMatchUp) return { error: MATCHUP_NOT_FOUND };
-    const structure = drawDefinition?.structures?.find(
-      (structure) => structure.structureId === inContextMatchUp.structureId,
-    );
-    return { drawDefinition, structure, matchUp: inContextMatchUp };
+    const matchUp = matchUps.find((matchUp) => matchUp.matchUpId === matchUpId);
+    if (!matchUp) return { error: MATCHUP_NOT_FOUND };
+    // the top-level structure: a round robin matchUp's own structureId names its group
+    const structure = findMatchUpStructure({ drawDefinition, matchUpId });
+    return { drawDefinition, structure, matchUp };
   } else {
     const { matchUp, structure } = findDrawMatchUp({
       context: inContext ? additionalContext : undefined,
@@ -147,6 +164,7 @@ function findMatchUpUnredacted({
       event,
     });
 
+    // asked for no context, the stored matchUp, which has no parent ids
     return { matchUp, structure, drawDefinition };
   }
 }

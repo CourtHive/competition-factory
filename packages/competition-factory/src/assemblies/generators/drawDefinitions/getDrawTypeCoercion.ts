@@ -6,10 +6,16 @@ type DrawTypeCoercionArgs = {
   appliedPolicies?: PolicyDefinitions;
   drawType?: string;
 };
-export function getDrawTypeCoercion({ policyDefinitions, appliedPolicies, drawType }: DrawTypeCoercionArgs): boolean {
+/** true or false for every draw type, or a draw type's own minimum size (a number), as the policy holds it */
+export function getDrawTypeCoercion({
+  policyDefinitions,
+  appliedPolicies,
+  drawType,
+}: DrawTypeCoercionArgs): boolean | number {
   const policyDefined = policyDefinitions?.[POLICY_TYPE_DRAWS]?.drawTypeCoercion;
   const policyApplied = appliedPolicies?.[POLICY_TYPE_DRAWS]?.drawTypeCoercion;
 
+  // a per-draw-type entry may be a number: the size below which that draw type is coerced
   return (
     (typeof policyDefined === 'boolean' ? policyDefined : undefined) ??
     (drawType && policyDefined?.[drawType]) ??

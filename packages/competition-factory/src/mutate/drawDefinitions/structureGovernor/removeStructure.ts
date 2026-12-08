@@ -12,11 +12,10 @@ import { xa } from '@Tools/extractAttributes';
 
 // constants and types
 import { CANNOT_REMOVE_MAIN_STRUCTURE, SCORES_PRESENT, STRUCTURE_NOT_FOUND } from '@Constants/errorConditionConstants';
-import { DrawDefinition, Event, Structure, Tournament } from '@Types/tournamentTypes';
+import { DrawDefinition, Event, MatchUp, Structure, Tournament } from '@Types/tournamentTypes';
 import { MAIN, QUALIFYING } from '@Constants/drawDefinitionConstants';
 import { POLICY_TYPE_SCORING } from '@Constants/policyConstants';
 import { SUCCESS } from '@Constants/resultConstants';
-import { HydratedMatchUp } from '@Types/hydrated';
 
 type RemoveStructureArgs = {
   tournamentRecord: Tournament;
@@ -103,7 +102,7 @@ export function removeStructure(params: RemoveStructureArgs) {
   // have to re-derive the whole draw to find them — and `winnerMatchUpId`/`loserMatchUpId` are
   // projected read-model columns, so a missed edge is a silently stale row, not a cosmetic gap.
   // `drawDefinition` IS passed, and the draw notice it triggers is not redundant: `modifyDrawNotice`
-  // calls `addNotice` with `key: drawDefinition.drawId`, so every draw notice for this draw collapses
+  // keys its `addNotice` by the draw (within its tournament), so every draw notice for this draw collapses
   // onto the single one dispatched above. Measured on FIRST_MATCH_LOSER_CONSOLATION — 24 matchUp
   // notices at drawSize 32 and 48 at 64, ONE draw notice either way, with and without it.
   //
@@ -136,7 +135,7 @@ function policyCheck({
 
   if (isQualifyingStructure) {
     // if structure being rmoved is qualifying structure, ensure no source structures have scored matchUps
-    const getSourceLink = (structureId) =>
+    const getSourceLink = (structureId: string) =>
       drawDefinition.links?.find((link) => link.target.structureId === structureId);
     let sourceStructureId = getSourceLink(structureId)?.source.structureId;
     while (sourceStructureId) {
@@ -173,11 +172,17 @@ function policyCheck({
 // caller can dispatch a notice per changed matchUp. Structures being removed are already
 // spliced out of `drawDefinition` by this point, so nothing here is itself being deleted —
 // no matchUp gets both a MODIFY and a DELETE.
-function removeReferencesToRemovedMatchUps({ removedMatchUpIds, drawDefinition }): {
-  modifiedMatchUps: HydratedMatchUp[];
+function removeReferencesToRemovedMatchUps({
+  removedMatchUpIds,
+  drawDefinition,
+}: {
+  removedMatchUpIds: string[];
+  drawDefinition: DrawDefinition;
+}): {
+  modifiedMatchUps: MatchUp[];
 } {
   const { matchUps } = getAllDrawMatchUps({ drawDefinition });
-  const modifiedMatchUps: HydratedMatchUp[] = [];
+  const modifiedMatchUps: MatchUp[] = [];
   matchUps?.forEach((matchUp) => {
     let modified = false;
     if (matchUp.winnerMatchUpId && removedMatchUpIds.includes(matchUp.winnerMatchUpId)) {
@@ -193,6 +198,16 @@ function removeReferencesToRemovedMatchUps({ removedMatchUpIds, drawDefinition }
   return { modifiedMatchUps };
 }
 
+type RemovalContext = {
+  qualifyingStructureIds: string[];
+  isMainStageSequence1: boolean;
+  mainStageSequence1?: Structure;
+  drawDefinition: DrawDefinition;
+  structureId: string;
+};
+
+type RelatedStructures = Map<string, string[]>;
+
 function getIdsToRemove({
   qualifyingStructureIds,
   isQualifyingStructure,
@@ -200,11 +215,11 @@ function getIdsToRemove({
   mainStageSequence1,
   drawDefinition,
   structureId,
-}) {
+}: RemovalContext & { isQualifyingStructure: boolean }) {
   const structures = drawDefinition.structures ?? [];
   const structureIds: string[] = structures.map(xa('structureId'));
 
-  const getTargetedStructureIds = (structureId) =>
+  const getTargetedStructureIds = (structureId: string) =>
     drawDefinition.links
       ?.map(
         (link) =>
@@ -214,7 +229,7 @@ function getIdsToRemove({
       )
       .filter(Boolean) ?? [];
 
-  const getQualifyingSourceStructureIds = (structureId) =>
+  const getQualifyingSourceStructureIds = (structureId: string) =>
     drawDefinition.links
       ?.map(
         (link) =>
@@ -246,12 +261,12 @@ function removeMatchUpsAndStructures({
   drawDefinition,
   structureIdsToRemove,
   structureId,
-}) {
+}: RemovalContext & { structureIdsToRemove?: string[]; relatedStructureIdsMap: RelatedStructures }) {
   const removedStructureIds: string[] = [];
   const removedMatchUpIds: string[] = [];
 
   while (structureIdsToRemove?.length) {
-    const idBeingRemoved = structureIdsToRemove.pop();
+    const idBeingRemoved = structureIdsToRemove.pop()!;
     removedMatchUpIds.push(...getRemovedMatchUpIds({ idBeingRemoved, drawDefinition }));
 
     const result = pruneLinksAndStructures({
@@ -276,7 +291,15 @@ function removeMatchUpsAndStructures({
   return { removedMatchUpIds, removedStructureIds };
 }
 
-function getTargetedStructureIds({ idBeingRemoved, relatedStructureIdsMap, mainStageSequence1, structureId }) {
+function getTargetedStructureIds({
+  idBeingRemoved,
+  relatedStructureIdsMap,
+  mainStageSequence1,
+  structureId,
+}: Pick<RemovalContext, 'mainStageSequence1' | 'structureId'> & {
+  idBeingRemoved: string;
+  relatedStructureIdsMap: RelatedStructures;
+}) {
   return (
     idBeingRemoved &&
     relatedStructureIdsMap.get(idBeingRemoved)?.filter(
@@ -293,7 +316,7 @@ function pruneLinksAndStructures({
   idBeingRemoved,
   drawDefinition,
   structureId,
-}) {
+}: Omit<RemovalContext, 'mainStageSequence1'> & { idBeingRemoved: string }) {
   const removedStructureIds: string[] = [];
 
   drawDefinition.links =
@@ -315,7 +338,13 @@ function pruneLinksAndStructures({
   return { removedStructureIds };
 }
 
-function getRemovedMatchUpIds({ idBeingRemoved, drawDefinition }) {
+function getRemovedMatchUpIds({
+  idBeingRemoved,
+  drawDefinition,
+}: {
+  idBeingRemoved: string;
+  drawDefinition: DrawDefinition;
+}) {
   const { structure } = findStructure({
     structureId: idBeingRemoved,
     drawDefinition,

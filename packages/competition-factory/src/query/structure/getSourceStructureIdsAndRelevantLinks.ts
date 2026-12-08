@@ -9,7 +9,7 @@ import { POSITION, WINNER } from '@Constants/drawDefinitionConstants';
 type GetSourceStructureDetailArgs = {
   drawDefinition: DrawDefinition;
   finishingPosition?: string;
-  targetRoundNumber: number;
+  targetRoundNumber: number | false;
   structureId: string;
   linkType: string;
 };
@@ -33,10 +33,10 @@ export function getSourceStructureIdsAndRelevantLinks({
     if (linkType === WINNER) return isRoundWinnerLink(link, drawDefinition);
     return link.linkType === linkType;
   };
-  const sourceLinks = (links?.target ?? [])
+  const sourceLinks: DrawLink[] = (links?.target ?? [])
     .filter(ofLinkType)
     // if a target roundNumber is provided, only consider structures with link target matching roundNumber
-    .filter(({ target }) => !targetRoundNumber || targetRoundNumber === target.roundNumber);
+    .filter(({ target }: DrawLink) => !targetRoundNumber || targetRoundNumber === target.roundNumber);
 
   const relevantLinks = sourceLinks
     .map((link) => {
@@ -50,7 +50,7 @@ export function getSourceStructureIdsAndRelevantLinks({
       if (finishingPosition && sourceStructure?.finishingPosition !== finishingPosition) return undefined;
       return link;
     })
-    .filter(Boolean);
+    .filter(Boolean) as DrawLink[];
 
   const sourceStructureIds = relevantLinks.map(({ source }) => source.structureId);
 

@@ -417,8 +417,9 @@ describe('groupings', () => {
       participantId: pair.participantId,
       individualParticipantIds: [pair.individualParticipantIds[0], 'nobody'],
     });
-    expect(result.error).toEqual(INVALID_PARTICIPANT_IDS);
-    expect(result.invalid).toEqual(['nobody']);
+    // an id that names no participant is not found
+    expect(result.error).toEqual(PARTICIPANT_NOT_FOUND);
+    expect(result.participantId).toEqual('nobody');
     expect(stored(pair.participantId)).toEqual(before);
   });
 

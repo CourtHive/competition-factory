@@ -1,3 +1,4 @@
+import { drawPositionAssignmentRefusal } from '@Query/drawDefinition/drawPositionAssignmentRefusal';
 import { assignDrawPosition as assignPosition } from '@Mutate/matchUps/drawPositions/positionAssignment';
 import { setFirstClassOrExtension } from '@Mutate/extensions/setFirstClassOrExtension';
 import { resolveDrawPositions } from '@Helpers/positioning/drawPositionsResolver';
@@ -9,11 +10,31 @@ import { randomSource } from '@Tools/prng';
 
 // constants and types
 import { INVALID_VALUES, MISSING_DRAW_DEFINITION, NOT_FOUND, type ErrorType } from '@Constants/errorConditionConstants';
-import { DrawDefinition, Event, Tournament } from '@Types/tournamentTypes';
 import { DRAFT_STATE } from '@Constants/extensionConstants';
 import { SUCCESS } from '@Constants/resultConstants';
 import { nowIso } from '@Tools/clock';
 import type { ResultType } from '@Types/factoryTypes';
+import type {
+  DraftState,
+  DraftTier,
+  DrawDefinition,
+  Event,
+  PositionAssignment,
+  Tournament,
+} from '@Types/tournamentTypes';
+
+type TierReport =
+  | {
+      tierIndex: number;
+      preferenceReport: ReturnType<typeof resolveDrawPositions>['report'];
+      participantsWithoutPreferences: string[];
+    }
+  | { tierIndex: number; randomAssignment: number };
+
+// Resolving a subset of tiers leaves rows for the other entrants without an assigned position.
+type DraftReportRow = Omit<NonNullable<DraftState['transparencyReport']>[number], 'assignedPosition'> & {
+  assignedPosition: number | undefined;
+};
 
 type ResolveDraftPositionsArgs = {
   tournamentRecord?: Tournament;
@@ -38,15 +59,16 @@ export function resolveDraftPositions({
 } {
   if (!drawDefinition) return { error: MISSING_DRAW_DEFINITION };
 
-  const storedDraftState = firstClassOrExtension({
+  const storedDraftState: DraftState | undefined = firstClassOrExtension({
     element: drawDefinition,
     attribute: 'draftState',
     name: DRAFT_STATE,
   });
   if (!storedDraftState) return { error: NOT_FOUND, info: 'No active draft found' };
-  // A preview resolves a COPY. The tiers are marked resolved as they are worked, and marking the
-  // stored ones would change the record and make the real resolution skip every previewed tier.
-  const draftState = applyResults ? storedDraftState : makeDeepCopy(storedDraftState, false, true);
+  // Every resolution works on a COPY. The tiers are marked resolved as they are worked: marking the stored ones would
+  // change the record before a later refusal, and a preview would make the real resolution skip every previewed tier.
+  // The copy is written back only once every placement has been made.
+  const draftState: DraftState = makeDeepCopy(storedDraftState, false, true);
   if (draftState.status === 'COMPLETED') return { error: INVALID_VALUES, info: 'Draft is already complete' };
 
   const structureId = draftState.structureId;
@@ -60,18 +82,27 @@ export function resolveDraftPositions({
   if (tierValidation?.error) return tierValidation;
 
   // deep copy so working mutations don't affect the actual draw structure
-  const workingAssignments = positionAssignments.map((a: any) => ({ ...a }));
+  const workingAssignments = positionAssignments.map((a) => ({ ...a }));
 
   // resolve tiers sequentially — earlier tiers get priority
   const allResolutions: Record<number, string> = {};
-  const tierReports: any[] = [];
+  const tierReports: TierReport[] = [];
 
   for (let tierIndex = 0; tierIndex < draftState.tiers.length; tierIndex++) {
     const tier = draftState.tiers[tierIndex];
     if (tier.resolved) continue;
     if (targetTierIndex !== undefined && tierIndex !== targetTierIndex) continue;
 
-    resolveTier({ draftState, tier, tierIndex, workingAssignments, allResolutions, tierReports, random });
+    const tierResult = resolveTier({
+      draftState,
+      tier,
+      tierIndex,
+      workingAssignments,
+      allResolutions,
+      tierReports,
+      random,
+    });
+    if (tierResult?.error) return tierResult;
     tier.resolved = true;
   }
 
@@ -79,6 +110,10 @@ export function resolveDraftPositions({
   const transparencyReport = buildTransparencyReport(draftState, allResolutions);
 
   if (applyResults) {
+    // every placement is checked against the record before the first one is written
+    const refusal = placementRefusal({ allResolutions, tournamentRecord, drawDefinition, structureId, event });
+    if (refusal) return refusal;
+
     const result = applyResolutions({
       allResolutions,
       tournamentRecord,
@@ -86,7 +121,6 @@ export function resolveDraftPositions({
       structureId,
       draftState,
       transparencyReport,
-      tierReports,
       event,
     });
     if (result) return result;
@@ -95,10 +129,17 @@ export function resolveDraftPositions({
   return { ...SUCCESS, drawPositionResolutions: allResolutions, tierReports, transparencyReport };
 }
 
-function validateTargetTier({ draftState, targetTierIndex }): { error?: ErrorType; info?: string } | undefined {
+function validateTargetTier({
+  draftState,
+  targetTierIndex,
+}: {
+  draftState: DraftState;
+  targetTierIndex?: number;
+}): { error?: ErrorType; info?: string } | undefined {
   if (targetTierIndex === undefined) return undefined;
 
-  if (targetTierIndex < 0 || targetTierIndex >= draftState.tiers.length) {
+  // a fractional index passes a bounds check but names no tier
+  if (!Number.isInteger(targetTierIndex) || targetTierIndex < 0 || targetTierIndex >= draftState.tiers.length) {
     return { error: INVALID_VALUES, info: 'Invalid tier index' };
   }
   if (draftState.tiers[targetTierIndex].resolved) {
@@ -112,11 +153,36 @@ function validateTargetTier({ draftState, targetTierIndex }): { error?: ErrorTyp
   return undefined;
 }
 
-function resolveTier({ draftState, tier, tierIndex, workingAssignments, allResolutions, tierReports, random }) {
+function resolveTier({
+  draftState,
+  tier,
+  tierIndex,
+  workingAssignments,
+  allResolutions,
+  tierReports,
+  random,
+}: {
+  draftState: DraftState;
+  tier: DraftTier;
+  tierIndex: number;
+  workingAssignments: PositionAssignment[];
+  allResolutions: Record<number, string>;
+  tierReports: TierReport[];
+  random?: () => number;
+}): { error: ErrorType; info: string } | undefined {
   // compute currently unassigned positions from working copy
   const currentlyUnassigned = new Set(
-    workingAssignments.filter((a: any) => !a.participantId && !a.bye && !a.qualifier).map((a: any) => a.drawPosition),
+    workingAssignments.filter((a) => !a.participantId && !a.bye && !a.qualifier).map((a) => a.drawPosition),
   );
+
+  // a tier is resolved only when every entrant in it is placed: one with more entrants than free positions is refused
+  // rather than marked resolved with entrants left out
+  if (tier.participantIds.length > currentlyUnassigned.size) {
+    return {
+      error: INVALID_VALUES,
+      info: `Tier ${tierIndex + 1} has ${tier.participantIds.length} entrants and ${currentlyUnassigned.size} unassigned positions`,
+    };
+  }
 
   // build participantFactors for this tier, filtering preferences to only include
   // currently unassigned positions (resolveDrawPositions doesn't do this internally)
@@ -135,16 +201,18 @@ function resolveTier({ draftState, tier, tierIndex, workingAssignments, allResol
 
   // resolve participants who submitted preferences
   if (Object.keys(participantsWithPreferences).length) {
+    // the caller's random source decides contested positions, so a preview with the same source is reproducible
     const { drawPositionResolutions, report } = resolveDrawPositions({
       positionAssignments: workingAssignments,
       participantFactors: participantsWithPreferences,
+      random,
     });
 
     if (drawPositionResolutions) {
       for (const [dp, pid] of Object.entries(drawPositionResolutions)) {
-        allResolutions[Number(dp)] = pid as string;
+        allResolutions[Number(dp)] = pid;
         const assignment = workingAssignments.find((a) => a.drawPosition === Number(dp));
-        if (assignment) assignment.participantId = pid as string;
+        if (assignment) assignment.participantId = pid;
       }
     }
 
@@ -159,7 +227,8 @@ function resolveTier({ draftState, tier, tierIndex, workingAssignments, allResol
 
     const rng = random ?? randomSource();
     const shuffled = [...unassigned].sort(() => rng() - 0.5);
-    for (let i = 0; i < participantsWithoutPreferences.length && i < shuffled.length; i++) {
+    // the entrant count was checked against the free positions above, so every entrant here is placed
+    for (let i = 0; i < participantsWithoutPreferences.length; i++) {
       const dp = shuffled[i];
       const pid = participantsWithoutPreferences[i];
       allResolutions[dp] = pid;
@@ -167,11 +236,36 @@ function resolveTier({ draftState, tier, tierIndex, workingAssignments, allResol
       if (assignment) assignment.participantId = pid;
     }
 
-    tierReports.push({
-      tierIndex,
-      randomAssignment: participantsWithoutPreferences.length,
-    });
+    tierReports.push({ tierIndex, randomAssignment: participantsWithoutPreferences.length });
   }
+  return undefined;
+}
+
+function placementRefusal({
+  allResolutions,
+  tournamentRecord,
+  drawDefinition,
+  structureId,
+  event,
+}: {
+  allResolutions: Record<number, string>;
+  tournamentRecord?: Tournament;
+  drawDefinition: DrawDefinition;
+  structureId: string;
+  event?: Event;
+}) {
+  for (const [drawPosition, participantId] of Object.entries(allResolutions)) {
+    const refusal = drawPositionAssignmentRefusal({
+      drawPosition: Number(drawPosition),
+      tournamentRecord: tournamentRecord!,
+      participantId,
+      drawDefinition,
+      structureId,
+      event,
+    });
+    if (refusal) return { ...refusal, context: { drawPosition: Number(drawPosition), participantId } };
+  }
+  return undefined;
 }
 
 function applyResolutions({
@@ -181,22 +275,28 @@ function applyResolutions({
   structureId,
   draftState,
   transparencyReport,
-  tierReports,
   event,
+}: {
+  allResolutions: Record<number, string>;
+  tournamentRecord?: Tournament;
+  drawDefinition: DrawDefinition;
+  structureId: string;
+  draftState: Omit<DraftState, 'transparencyReport'> & { transparencyReport?: DraftReportRow[] };
+  transparencyReport: DraftReportRow[];
+  event?: Event;
 }): any {
-  const errors: any[] = [];
+  // each placement was checked before this loop, so a refusal here is not expected; it is returned as the error of the
+  // whole resolution, and the draft is not recorded as resolved
   for (const [drawPosition, participantId] of Object.entries(allResolutions)) {
     const result = assignPosition({
       drawPosition: Number(drawPosition),
-      participantId: participantId as string,
+      participantId: participantId,
       tournamentRecord: tournamentRecord!,
       drawDefinition,
       structureId,
       event,
     });
-    if (result.error) {
-      errors.push({ drawPosition: Number(drawPosition), participantId, error: result.error });
-    }
+    if (result.error) return { ...result, context: { drawPosition: Number(drawPosition), participantId } };
   }
 
   // update unassigned positions to reflect placements
@@ -208,7 +308,7 @@ function applyResolutions({
   storeTierResolutions({ draftState, allResolutions });
 
   // mark COMPLETE only when all tiers are resolved
-  const allResolved = draftState.tiers.every((t: any) => t.resolved);
+  const allResolved = draftState.tiers.every((t) => t.resolved);
   if (allResolved) {
     draftState.status = 'COMPLETED';
     draftState.resolvedAt = nowIso();
@@ -222,17 +322,19 @@ function applyResolutions({
     value: draftState,
   });
 
-  if (errors.length) {
-    return { ...SUCCESS, errors, drawPositionResolutions: allResolutions, tierReports, transparencyReport };
-  }
-
   return undefined;
 }
 
-function storeTierResolutions({ draftState, allResolutions }) {
+function storeTierResolutions({
+  draftState,
+  allResolutions,
+}: {
+  draftState: Pick<DraftState, 'tiers' | 'preferences'>;
+  allResolutions: Record<number, string>;
+}) {
   const participantPositions: Record<string, number> = {};
   for (const [dp, pid] of Object.entries(allResolutions)) {
-    participantPositions[pid as string] = Number(dp);
+    participantPositions[pid] = Number(dp);
   }
   for (const tier of draftState.tiers) {
     if (!tier.resolved || tier.resolutions) continue;
@@ -257,8 +359,14 @@ function buildTransparencyReport(
 ): { participantId: string; preferences: number[]; assignedPosition: number; preferenceMatch: number | null }[] {
   const report: any[] = [];
 
-  // invert resolutions: participantId → drawPosition
+  // invert resolutions: participantId → drawPosition. Tiers resolved by an earlier call keep their positions in their
+  // stored resolutions, so the final report covers every tier, not only those resolved by this call.
   const participantPositions: Record<string, number> = {};
+  for (const tier of draftState.tiers) {
+    for (const [pid, resolution] of Object.entries<any>(tier.resolutions ?? {})) {
+      participantPositions[pid] = resolution.assignedPosition;
+    }
+  }
   for (const [dp, pid] of Object.entries(resolutions)) {
     participantPositions[pid] = Number(dp);
   }

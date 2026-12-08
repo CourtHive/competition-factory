@@ -9,7 +9,7 @@ import { decorateResult } from '@Functions/global/decorateResult';
 import { addEventEntries } from '@Mutate/entries/addEventEntries';
 
 // constants and types
-import { Participant, ParticipantRoleUnion, Tournament } from '@Types/tournamentTypes';
+import type { DrawDefinition, Event, Participant, ParticipantRoleUnion, Tournament } from '@Types/tournamentTypes';
 import { GROUP, TEAM, TEAM_PARTICIPANT } from '@Constants/participantConstants';
 import { HydratedMatchUp, HydratedParticipant } from '@Types/hydrated';
 import { UNGROUPED } from '@Constants/entryStatusConstants';
@@ -138,7 +138,7 @@ function removeParticipantIdsFromGroupingParticipant({
     }));
   }
 
-  const inContextGroupingParticipant: any = participants?.find(
+  const inContextGroupingParticipant = participants?.find(
     ({ participantId }) => participantId === groupingParticipant.participantId,
   );
 
@@ -175,7 +175,8 @@ function removeParticipantIdsFromGroupingParticipant({
     },
   );
 
-  groupingParticipant.individualParticipantIds = updatedIndividualParticipantIds;
+  // a grouping that lost no member is left exactly as stored
+  if (removed.length) groupingParticipant.individualParticipantIds = updatedIndividualParticipantIds;
 
   const result = {
     groupingParticipantId: groupingParticipant.participantId,
@@ -200,16 +201,24 @@ function participantHasScoredGroupingMatchUps({
   mappedMatchUps,
   participantId,
   participants,
+}: Pick<RemoveFromGroupingParticipantArgs, 'mappedMatchUps' | 'participants'> & {
+  participantId: string;
+  groupingParticipantEventIds?: string[];
 }) {
+  // Both callers request participant events and matchUps, together with the lookup of those same matches.
   const scoredMatchUps = participants
     ?.find((participant) => participant.participantId === participantId)
-    ?.matchUps.filter(({ eventId }) => groupingParticipantEventIds.includes(eventId))
-    .map(({ matchUpId }) => mappedMatchUps?.[matchUpId])
+    ?.matchUps!.filter(({ eventId }) => groupingParticipantEventIds!.includes(eventId!))
+    .map(({ matchUpId }) => mappedMatchUps?.[matchUpId] as HydratedMatchUp)
     .filter(({ winningSide, score }) => winningSide || checkScoreHasValue({ score }));
-  return scoredMatchUps?.length > 0;
+  return (scoredMatchUps?.length as number) > 0;
 }
 
-function purgeParticipantFromLineUps({ groupingParticipantId, tournamentRecord, participantId }) {
+function purgeParticipantFromLineUps({
+  groupingParticipantId,
+  tournamentRecord,
+  participantId,
+}: Pick<RemoveIndividualParticipantIdsArgs, 'groupingParticipantId' | 'tournamentRecord'> & { participantId: string }) {
   for (const event of tournamentRecord.events ?? []) {
     for (const drawDefinition of event.drawDefinitions ?? []) {
       purgeFromDrawLineUp({ drawDefinition, groupingParticipantId, participantId });
@@ -218,8 +227,20 @@ function purgeParticipantFromLineUps({ groupingParticipantId, tournamentRecord, 
   }
 }
 
-function purgeFromDrawLineUp({ drawDefinition, groupingParticipantId, participantId }) {
-  const lineUps = firstClassOrExtension({ element: drawDefinition, attribute: 'lineUps', name: LINEUPS });
+function purgeFromDrawLineUp({
+  drawDefinition,
+  groupingParticipantId,
+  participantId,
+}: {
+  drawDefinition: DrawDefinition;
+  groupingParticipantId: string;
+  participantId: string;
+}) {
+  const lineUps: DrawDefinition['lineUps'] = firstClassOrExtension({
+    element: drawDefinition,
+    attribute: 'lineUps',
+    name: LINEUPS,
+  });
   const lineUp = lineUps?.[groupingParticipantId];
   if (lineUps && lineUp) {
     lineUps[groupingParticipantId] = lineUp.filter((assignment) => assignment.participantId !== participantId);
@@ -228,7 +249,17 @@ function purgeFromDrawLineUp({ drawDefinition, groupingParticipantId, participan
   }
 }
 
-function purgeFromMatchUpLineUps({ drawDefinition, tournamentRecord, participantId, event }) {
+function purgeFromMatchUpLineUps({
+  drawDefinition,
+  tournamentRecord,
+  participantId,
+  event,
+}: {
+  drawDefinition: DrawDefinition;
+  tournamentRecord: Tournament;
+  participantId: string;
+  event: Event;
+}) {
   const matchUps = allDrawMatchUps({ drawDefinition, inContext: false }).matchUps ?? [];
 
   for (const matchUp of matchUps) {
@@ -287,8 +318,11 @@ export function removeParticipantIdsFromAllTeams({
         mappedMatchUps,
         participants,
       });
-      if (removed) modifications++;
-      if (removed?.length) modified.push(grouping);
+      // only a team that actually lost a member is modified; a non-member of every team is refused below
+      if (removed?.length) {
+        modifications++;
+        modified.push(grouping);
+      }
     });
 
   modifyParticipantsNotice({ tournamentId: tournamentRecord.tournamentId, participants: modified });

@@ -25,6 +25,7 @@ import { MAIN, PLAY_OFF, QUALIFYING, WIN_RATIO } from '@Constants/drawDefinition
 import type { DrawDefinition, Structure } from '@Types/tournamentTypes';
 import { DOUBLES, SINGLES, TEAM } from '@Constants/matchUpTypes';
 import { ASCENDING } from '@Constants/sortingConstants';
+import type { MatchUpsMap } from '@Types/factoryTypes';
 import type { HydratedMatchUp } from '@Types/hydrated';
 import { SUCCESS } from '@Constants/resultConstants';
 import { RANKING } from '@Constants/scaleConstants';
@@ -97,6 +98,15 @@ function completeStructureMatchUps({
   maxRoundNumber,
   leafStructureIds,
   random,
+}: CompleteDrawMatchUpsArgs & {
+  structure: Structure;
+  matchUpsMap?: MatchUpsMap;
+  drawDefinition: DrawDefinition;
+  matchUpStatus: typeof COMPLETED | false | '';
+  scoreString: string | false;
+  completedCount: { value: number };
+  maxRoundNumber?: number;
+  leafStructureIds?: string[];
 }) {
   const matchUps = getAllStructureMatchUps({
     contextFilters: { matchUpTypes: [DOUBLES, SINGLES] },
@@ -135,7 +145,7 @@ function completeStructureMatchUps({
   let roundMatchUps: HydratedMatchUp[] = [];
 
   for (const matchUpId of sortedMatchUpIds) {
-    if (!Number.isNaN(Number(completionGoal)) && completedCount.value >= completionGoal) break;
+    if (!Number.isNaN(Number(completionGoal)) && completedCount.value >= completionGoal!) break;
 
     const roundKey = roundKeyOf.get(matchUpId);
     if (roundKey === undefined || roundKey !== readRound) {
@@ -159,7 +169,8 @@ function completeStructureMatchUps({
       [DOUBLE_WALKOVER, DOUBLE_DEFAULT].includes(targetMatchUp.matchUpStatus);
 
     if (targetMatchUp?.readyToScore && !isDoubleExit) {
-      const winningSide = !randomWinningSide && 1;
+      // a random completion forces no winner: winningSide is left undefined rather than false
+      const winningSide = randomWinningSide ? undefined : 1;
       const result = smartComplete({
         matchUpStatusProfile,
         tournamentRecord,
@@ -212,7 +223,10 @@ export function completeDrawMatchUps(params): CompleteDrawMatchUpsResult {
   if (!drawDefinition) return { error: MISSING_DRAW_DEFINITION };
 
   const matchUpFormat = params.matchUpFormat || drawDefinition.matchUpFormat || event?.matchUpFormat;
-  const sortedStructures = drawDefinition.structures.slice().sort(structureSort);
+  // a draw definition without structures has nothing to complete
+  const sortedStructures: (Structure & { structures?: Structure[] })[] = (drawDefinition.structures ?? [])
+    .slice()
+    .sort(structureSort);
   const completedCount = { value: 0 };
 
   const { matchUps: firstRoundDualMatchUps } = getAllDrawMatchUps({
@@ -314,7 +328,7 @@ export function completeDrawMatchUps(params): CompleteDrawMatchUpsResult {
 
     for (const structureId of structureIds) {
       if (completedCount.value >= completionGoal) break;
-      const structure = drawDefinition.structures.find((structure) => structure.structureId === structureId);
+      const structure = drawDefinition.structures.find((structure: Structure) => structure.structureId === structureId);
 
       if (stage && structure.stage !== stage) continue;
       if (stageSequence && structure.stageSequence !== stageSequence) continue;

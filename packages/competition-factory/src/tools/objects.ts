@@ -6,7 +6,7 @@ export function isString(obj: unknown): obj is string {
   return typeof obj === 'string';
 }
 
-export function isObject(obj) {
+export function isObject<T>(obj: T): obj is T & Record<string, unknown> {
   return obj !== null && typeof obj === 'object' && !Array.isArray(obj);
 }
 

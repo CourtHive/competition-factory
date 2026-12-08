@@ -1,5 +1,5 @@
-import { feederSendsNobody } from '@Mutate/matchUps/matchUpStatus/feederSendsNobody';
 import { getPositionAssignments } from '@Query/drawDefinition/positionsGetter';
+import { feederSendsNobody } from '@Query/drawDefinition/feederSendsNobody';
 import {
   claimAssignment,
   claimEdges,

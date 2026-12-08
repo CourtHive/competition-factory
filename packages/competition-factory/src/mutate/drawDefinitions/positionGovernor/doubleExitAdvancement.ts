@@ -9,9 +9,9 @@ import { propagateUnfillableLoserBye } from '@Mutate/matchUps/drawPositions/prop
 import { clearDrawPosition, drawPositionRemovals } from '@Mutate/matchUps/drawPositions/positionClear';
 import { keyReversedWinnerPair, keyWinnerFeederReceipt } from '@Helpers/drawTopology/feederReceipts';
 import { assignMatchUpDrawPosition } from '@Mutate/matchUps/drawPositions/assignMatchUpDrawPosition';
-import { propagatesByeOnDoubleExit } from '@Mutate/matchUps/drawPositions/propagatesByeOnDoubleExit';
 import { getExitWinningSide } from '@Mutate/drawDefinitions/matchUpGovernor/getExitWinningSide';
 import { removeDirectedBye } from '@Mutate/matchUps/drawPositions/removeDirectedParticipants';
+import { propagatesByeOnDoubleExit } from '@Query/drawDefinition/propagatesByeOnDoubleExit';
 import { modifyPositionAssignmentsNotice } from '@Mutate/notifications/drawNotifications';
 import { applyWithdrawnExits } from '@Mutate/matchUps/matchUpStatus/applyWithdrawnExits';
 import { recordSettleEvent } from '@Mutate/matchUps/matchUpStatus/settleTelemetry';
@@ -73,8 +73,9 @@ import {
 } from '@Constants/errorConditionConstants';
 
 // types
+import type { PositionTargetLinks, PositionTargets } from '@Query/matchUp/positionTargets';
 import type { MatchUpsMap, PolicyDefinitions, ResultType } from '@Types/factoryTypes';
-import type { HydratedMatchUp } from '@Types/hydrated';
+import type { HydratedMatchUp, HydratedSide } from '@Types/hydrated';
 import type {
   SideExitProvenanceEntry,
   SideExitProvenance,
@@ -137,7 +138,21 @@ function reclaimSingleExitBye({
   return true;
 }
 
-function logAdvancement(method, details) {
+type LoserTargetArgs = Pick<CascadeParams, 'drawDefinition' | 'matchUpsMap'> & {
+  loserTargetDrawPosition?: number;
+  sourceMatchUp?: HydratedMatchUp;
+  loserMatchUp: HydratedMatchUp;
+  params: CascadeParams;
+  stack: string;
+};
+
+type ExitArrivalArgs = {
+  inContextDrawMatchUps: HydratedMatchUp[];
+  nextWinnerMatchUp: HydratedMatchUp;
+  sourceMatchUp: HydratedMatchUp;
+};
+
+function logAdvancement(method: string, details: Record<string, unknown>) {
   pushGlobalLog({ method, ...details });
 }
 
@@ -150,7 +165,9 @@ function logAdvancement(method, details) {
 const producesNothing = (structure: Structure, drawDefinition?: DrawDefinition): boolean =>
   structure.structureType === CONTAINER || isLuckyBasedDraw(drawDefinition?.drawType);
 
-export function doubleExitAdvancement(args) {
+export function doubleExitAdvancement<
+  T extends CascadeParams & { targetData: PositionTargets; structure: Structure; score?: MatchUp['score'] },
+>(args: T): ResultType {
   // THE CALL'S SCORE STAYS ON THE MATCHUP IT WAS ENTERED ON. Every write below spreads these params into
   // `modifyMatchUpScore` for ANOTHER matchUp (the produced exit, a convergence, a carry), so a score the double exit's
   // call carried, even an empty one, was written onto the produced exit too (a DEFAULTED kept it; a WALKOVER blanked
@@ -179,7 +196,11 @@ export function doubleExitAdvancement(args) {
     })
   ) {
     const inContextDrawMatchUps = getAllDrawMatchUps({ inContext: true, drawDefinition, matchUpsMap })?.matchUps ?? [];
-    const refreshed = positionTargets({ matchUpId: sourceMatchUp.matchUpId, inContextDrawMatchUps, drawDefinition });
+    const refreshed = positionTargets({
+      matchUpId: (sourceMatchUp as HydratedMatchUp).matchUpId,
+      inContextDrawMatchUps,
+      drawDefinition,
+    });
     if (refreshed.error) return decorateResult({ result: refreshed, stack });
     return doubleExitAdvancement({ ...params, targetData: { ...targetData, ...refreshed, matchUp: sourceMatchUp } });
   }
@@ -188,7 +209,8 @@ export function doubleExitAdvancement(args) {
   // an 'empty' exit is an exit propagated by a double walkover or double default
   const loserMatchUpIsEmptyExit =
     isExit(loserMatchUp?.matchUpStatus) &&
-    !loserMatchUp.sides?.map((side) => side.participantId ?? side.participant).filter(Boolean).length;
+    !(loserMatchUp as HydratedMatchUp).sides?.map((side) => side.participantId ?? side.participant).filter(Boolean)
+      .length;
 
   // `=== DOUBLE_WALKOVER` here meant "is this a double exit" while naming itself so, and a
   // DOUBLE_DEFAULT loserMatchUp took the false branch — measured 14 times over the 600-seed sweep
@@ -470,7 +492,12 @@ function handleLoserMatchUp({
   params,
   event,
   stack,
-}) {
+}: LoserTargetArgs &
+  Pick<CascadeParams, 'appliedPolicies' | 'tournamentRecord' | 'event'> & {
+    loserMatchUpIsEmptyExit: boolean;
+    loserMatchUpIsDoubleExit: boolean;
+    targetLinks: PositionTargetLinks;
+  }) {
   const { loserTargetLink } = targetLinks;
   const propagateBye = propagatesByeOnDoubleExit(appliedPolicies);
 
@@ -595,7 +622,7 @@ function handleLoserMatchUp({
  * job on the winner path and not a fact this write knows. An unattributed entry is worse than none.
  */
 function stampExitOnByeHeldLoserTarget(
-  { loserTargetDrawPosition, drawDefinition, sourceMatchUp, loserMatchUp, matchUpsMap, params, stack },
+  { loserTargetDrawPosition, drawDefinition, sourceMatchUp, loserMatchUp, matchUpsMap, params, stack }: LoserTargetArgs,
   loserSeat?: ReturnType<typeof directLoserSeat>,
 ): { error?: ErrorType; success?: boolean; stamped?: boolean } {
   // THE TARGET POSITION MUST BE GENUINELY VACANT. A loser target drawPosition that already holds a
@@ -688,7 +715,7 @@ function ownPendingExit(
 }
 
 function handleEmptyExitLoser(
-  { loserTargetDrawPosition, drawDefinition, sourceMatchUp, loserMatchUp, matchUpsMap, params, stack },
+  { loserTargetDrawPosition, drawDefinition, sourceMatchUp, loserMatchUp, matchUpsMap, params, stack }: LoserTargetArgs,
   loserSeat?: ReturnType<typeof directLoserSeat>,
 ) {
   // WHICH double exit this convergence becomes, from BOTH origins rather than the arriving one
@@ -830,7 +857,21 @@ function handleEmptyExitLoser(
  * The winner target is re-derived from FRESH in-context matchUps: the convergence's status changed a
  * moment ago, and `positionTargets` reads that status.
  */
-function advanceConvergedWinner({ convergedMatchUp, drawDefinition, matchUpsMap, DOUBLE_EXIT, params, stack }) {
+function advanceConvergedWinner({
+  convergedMatchUp,
+  drawDefinition,
+  matchUpsMap,
+  DOUBLE_EXIT,
+  params,
+  stack,
+}: {
+  convergedMatchUp: HydratedMatchUp;
+  drawDefinition: DrawDefinition;
+  matchUpsMap: MatchUpsMap;
+  DOUBLE_EXIT?: MatchUpStatusUnion;
+  params: CascadeParams;
+  stack: string;
+}) {
   const refreshed = getAllDrawMatchUps({ inContext: true, drawDefinition, matchUpsMap })?.matchUps ?? [];
   const convergedTargets = positionTargets({
     matchUpId: convergedMatchUp.matchUpId,
@@ -930,10 +971,12 @@ function inContextLoserMatchUp(inContextDrawMatchUps: HydratedMatchUp[], matchUp
 
 // 1. Assigns a WALKOVER or DEFAULTED status to the winnerMatchUp
 // 2. Advances any drawPosition that is already present
-function conditionallyAdvanceDrawPosition(params, loserSeat?: ReturnType<typeof directLoserSeat>) {
+function conditionallyAdvanceDrawPosition(params, loserSeat?: ReturnType<typeof directLoserSeat>): ResultType {
   const { inContextDrawMatchUps, tournamentRecord, drawDefinition, sourceMatchUp, targetMatchUp, matchUpsMap } = params;
 
-  const structure = drawDefinition.structures.find(({ structureId }) => structureId === targetMatchUp.structureId);
+  const structure = drawDefinition.structures.find(
+    ({ structureId }: Structure) => structureId === targetMatchUp.structureId,
+  );
 
   // What the double exit PRODUCES, through the single implementation rather than another inline copy
   // of the mapping — it read `=== DOUBLE_DEFAULT ? DEFAULTED : WALKOVER` at both sites, two of four
@@ -949,7 +992,7 @@ function conditionallyAdvanceDrawPosition(params, loserSeat?: ReturnType<typeof 
   const stack = 'conditionallyAdvanceDrawPosition';
 
   const noContextTargetMatchUp = matchUpsMap.drawMatchUps.find(
-    (matchUp) => matchUp.matchUpId === targetMatchUp.matchUpId,
+    (matchUp: MatchUp) => matchUp.matchUpId === targetMatchUp.matchUpId,
   );
   if (!noContextTargetMatchUp) return { error: MISSING_MATCHUP };
 
@@ -1685,10 +1728,10 @@ function advanceFromTarget({
   if (!nextWinnerMatchUp || awardsEmptySeat) return decorateResult({ result: { ...SUCCESS }, stack });
 
   // any remaining drawPosition in targetMatchUp should be advanced
-  const drawPositionToAdvance =
-    targetMatchUpDrawPositions.length === 2
-      ? targetMatchUpDrawPositions[walkoverWinningSide - 1]
-      : targetMatchUpDrawPositions[0];
+  // with both positions present only the walkover winning side names one; without it nothing advances
+  let drawPositionToAdvance: number | undefined;
+  if (targetMatchUpDrawPositions.length !== 2) drawPositionToAdvance = targetMatchUpDrawPositions[0];
+  else if (walkoverWinningSide) drawPositionToAdvance = targetMatchUpDrawPositions[walkoverWinningSide - 1];
 
   const { positionAssignments } = getPositionAssignments({ structure });
   const assignment = positionAssignments?.find((a) => a.drawPosition === drawPositionToAdvance);
@@ -1985,7 +2028,7 @@ function advanceFromStandingExit({
   params,
   stack,
 }: {
-  nextTargetData: ReturnType<typeof positionTargets>;
+  nextTargetData: PositionTargets;
   params: Parameters<typeof doubleExitAdvancement>[0];
   inContextDrawMatchUps: HydratedMatchUp[];
   matchUpStatus?: MatchUpStatusUnion;
@@ -2037,7 +2080,7 @@ function advanceFromStandingExit({
   return decorateResult({ result: { ...SUCCESS }, stack });
 }
 
-function advanceByeAdvancedDrawPosition({
+export function advanceByeAdvancedDrawPosition({
   nextWinnerMatchUpDrawPositions,
   nextWinnerMatchUpHasDrawPosition,
   noContextNextWinnerMatchUp,
@@ -2052,6 +2095,7 @@ function advanceByeAdvancedDrawPosition({
   EXIT,
 }) {
   // WO/WO advanced by BYE
+  if (!noContextNextWinnerMatchUp) return decorateResult({ result: { error: MISSING_MATCHUP }, stack });
   const nextTargetData = positionTargets({
     matchUpId: noContextNextWinnerMatchUp.matchUpId,
     inContextDrawMatchUps,
@@ -2107,7 +2151,7 @@ function advanceByeAdvancedDrawPosition({
     // A position holding a real PARTICIPANT genuinely advanced and keeps the old behaviour — that is
     // the discriminator, and it is the presence of somebody rather than the shape of the array.
     const advancingParticipantId = inContextDrawMatchUps
-      .find((candidate) => candidate.matchUpId === noContextNextWinnerMatchUp.matchUpId)
+      .find((candidate: HydratedMatchUp) => candidate.matchUpId === noContextNextWinnerMatchUp.matchUpId)
       ?.sides?.find((side) => side.drawPosition === nextDrawPositionToAdvance)?.participantId;
 
     /**
@@ -2394,7 +2438,7 @@ function advanceByeAdvancedDrawPosition({
  * Deliberately NOT derived from the target's `drawPositions` array, which rule 5 forbids reading
  * the shape of — and which is empty on this path in any case.
  */
-function getExitArrivalSideNumber({ inContextDrawMatchUps, nextWinnerMatchUp, sourceMatchUp }) {
+export function getExitArrivalSideNumber({ inContextDrawMatchUps, nextWinnerMatchUp, sourceMatchUp }) {
   if (!sourceMatchUp?.matchUpId || !nextWinnerMatchUp?.matchUpId) return undefined;
 
   if (nextWinnerMatchUp.feedRound) {
@@ -2425,20 +2469,21 @@ function getExitArrivalSideNumber({ inContextDrawMatchUps, nextWinnerMatchUp, so
   const targetPositions = (nextWinnerMatchUp.drawPositions ?? []).filter(Boolean);
   if (targetPositions.length === 2) {
     const seated = nextWinnerMatchUp.sides?.find(
-      (side) => side?.sideNumber && side.drawPosition && sourcePositions.includes(side.drawPosition),
+      (side: HydratedSide) => side?.sideNumber && side.drawPosition && sourcePositions.includes(side.drawPosition),
     );
     if (seated) return seated.sideNumber;
   }
 
-  const feeders = inContextDrawMatchUps
-    .filter(
-      ({ winnerMatchUpId, loserMatchUpId }) =>
-        winnerMatchUpId === nextWinnerMatchUp.matchUpId || loserMatchUpId === nextWinnerMatchUp.matchUpId,
-    )
-    // feeders MUST be sorted by roundPosition — the same ordering getExitWinningSide relies on
-    .sort((a, b) => a.roundPosition - b.roundPosition);
+  const feeders = inContextDrawMatchUps.filter(
+    ({ winnerMatchUpId, loserMatchUpId }: HydratedMatchUp) =>
+      winnerMatchUpId === nextWinnerMatchUp.matchUpId || loserMatchUpId === nextWinnerMatchUp.matchUpId,
+  );
+  // a feeder without a roundPosition cannot be ordered, so the arrival side is unknown
+  if (feeders.some(({ roundPosition }: HydratedMatchUp) => typeof roundPosition !== 'number')) return undefined;
+  // feeders MUST be sorted by roundPosition — the same ordering getExitWinningSide relies on
+  feeders.sort((a, b) => a.roundPosition - b.roundPosition);
 
-  const index = feeders.findIndex(({ matchUpId }) => matchUpId === sourceMatchUp.matchUpId);
+  const index = feeders.findIndex(({ matchUpId }: HydratedMatchUp) => matchUpId === sourceMatchUp.matchUpId);
   return index === -1 ? undefined : index + 1;
 }
 
@@ -2450,7 +2495,7 @@ function getExitArrivalSideNumber({ inContextDrawMatchUps, nextWinnerMatchUp, so
  * be played, one whose own feeders are undecided — is treated as live, because refusing there would
  * stop the exit travelling in the ordinary case where the opponent simply has not been played yet.
  */
-function opponentFeederCanDeliver({ inContextDrawMatchUps, nextWinnerMatchUp, sourceMatchUp }) {
+function opponentFeederCanDeliver({ inContextDrawMatchUps, nextWinnerMatchUp, sourceMatchUp }: ExitArrivalArgs) {
   const opponentFeeders = inContextDrawMatchUps.filter(
     ({ matchUpId, winnerMatchUpId, loserMatchUpId }) =>
       matchUpId !== sourceMatchUp?.matchUpId &&
@@ -3355,6 +3400,15 @@ function directExitWinnerAcrossLink({
   matchUpsMap,
   targetData,
   params,
+}: {
+  drawPositionToAdvance?: number;
+  inContextDrawMatchUps: HydratedMatchUp[];
+  sourceStructureId?: string;
+  drawDefinition: DrawDefinition;
+  sourceMatchUp: MatchUp;
+  matchUpsMap: MatchUpsMap;
+  targetData: PositionTargets;
+  params: CascadeParams;
 }) {
   const { winnerMatchUp } = targetData.targetMatchUps;
   const { winnerTargetLink } = targetData.targetLinks;
@@ -3383,7 +3437,15 @@ function directExitWinnerAcrossLink({
   });
 }
 
-function advanceByeToLoserMatchUp(params) {
+function advanceByeToLoserMatchUp(
+  params: Pick<CascadeParams, 'drawDefinition' | 'matchUpsMap' | 'tournamentRecord' | 'event'> & {
+    loserTargetLink?: DrawLink;
+    loserTargetDrawPosition?: number;
+    loserSourceMatchUp?: HydratedMatchUp;
+    sourceMatchUp?: HydratedMatchUp;
+    loserMatchUp?: HydratedMatchUp;
+  },
+) {
   const {
     loserTargetDrawPosition,
     tournamentRecord,
@@ -3433,7 +3495,7 @@ function advanceByeToLoserMatchUp(params) {
       matchUpsMap,
       structureId,
       event,
-    });
+    } as Parameters<typeof releaseAdvancedDrawPositionAcrossLinks>[0]);
   }
 
   return assignDrawPositionBye({

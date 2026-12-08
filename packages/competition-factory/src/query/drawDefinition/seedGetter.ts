@@ -13,7 +13,13 @@ import { findStructure } from '@Acquire/findStructure';
 import { ADJACENT, CLUSTER, CONTAINER, QUALIFYING, WATERFALL } from '@Constants/drawDefinitionConstants';
 import { PolicyDefinitions, ResultType, SeedBlock, SeedingProfile } from '@Types/factoryTypes';
 import { INVALID_SEED_POSITION, MISSING_STRUCTURE } from '@Constants/errorConditionConstants';
-import { SeedingProfileUnion, DrawDefinition, Structure } from '@Types/tournamentTypes';
+import type {
+  ContainerStructure,
+  DrawDefinition,
+  SeedAssignment,
+  SeedingProfileUnion,
+  Structure,
+} from '@Types/tournamentTypes';
 
 /**
  * A seedBlock is an object pairing an array of drawPositions with an array of seedNumbers { drawPositions: [], seedNumbers: []}
@@ -221,7 +227,17 @@ export function getValidSeedBlocks({
   };
 }
 
-export function getContainerBlocks({ seedingProfile, structure, nonRandom, random }) {
+export function getContainerBlocks({
+  seedingProfile,
+  structure,
+  nonRandom,
+  random,
+}: {
+  seedingProfile?: SeedingProfile | SeedingProfileUnion;
+  structure: ContainerStructure;
+  nonRandom?: boolean;
+  random?: () => number;
+}) {
   const containedStructures = structure.structures ?? [];
   const roundRobinGroupsCount = containedStructures.length;
   const positionAssignments = getPositionAssignments({
@@ -303,7 +319,14 @@ export function getSeedBlockPattern({
   return { validSeedBlocks };
 }
 
-function constructPower2Blocks(params) {
+function constructPower2Blocks(params: {
+  drawPositionOffset?: number;
+  roundRobinGroupsCount?: number;
+  seedNumberOffset?: number;
+  seedingProfile?: SeedingProfile | SeedingProfileUnion;
+  seedCountGoal: number;
+  baseDrawSize: number;
+}) {
   const {
     drawPositionOffset = 0,
     roundRobinGroupsCount,
@@ -419,7 +442,7 @@ export function getNextSeedBlock(params) {
         seedingProfile,
         structure,
       })?.validSeedBlocks);
-  const nextSeedBlock = (validSeedBlocks ?? []).find((seedBlock) => {
+  const nextSeedBlock = (validSeedBlocks ?? []).find((seedBlock: SeedBlock) => {
     const unfilledPositions = seedBlock.drawPositions.filter(
       (drawPosition) => !assignedDrawPositions?.includes(drawPosition),
     );
@@ -449,13 +472,14 @@ export function getNextSeedBlock(params) {
       : (seedsWithoutDrawPositions?.length ?? 0);
   const unfilled =
     (seedsLeftToAssign &&
-      nextSeedBlock?.drawPositions.filter((drawPosition) => !assignedDrawPositions?.includes(drawPosition))) ||
+      nextSeedBlock?.drawPositions.filter((drawPosition: number) => !assignedDrawPositions?.includes(drawPosition))) ||
     [];
   const unfilledPositions = randomize ? shuffleArray(unfilled, random) : unfilled;
   const selectedParticipantIds: string[] = [];
   const randomlySelectedUnplacedSeedValueIds = unfilledPositions
     .map(() => {
-      const assignment = randomlySelectLowestSeedValue(unplacedSeedAssignments, selectedParticipantIds);
+      // With no seed assignments seedsLeftToAssign is zero, so this map has no positions.
+      const assignment = randomlySelectLowestSeedValue(unplacedSeedAssignments!, selectedParticipantIds);
       const participantId = assignment?.participantId;
       if (participantId) selectedParticipantIds.push(participantId);
       return participantId;
@@ -469,7 +493,7 @@ export function getNextSeedBlock(params) {
 
   // unplacedSeedNumbers and unplacedSeedNumberIds will only be used
   // when policy specifies that seedNumbers/seedValues must be unique
-  const unplacedSeedNumbers = blockSeedNumbers.filter((seedNumber) => !placedSeedNumbers?.includes(seedNumber));
+  const unplacedSeedNumbers = blockSeedNumbers.filter((seedNumber: number) => !placedSeedNumbers?.includes(seedNumber));
 
   const unplacedSeedNumberIds = seedAssignments
     ?.filter((assignment) => unplacedSeedNumbers.includes(assignment.seedNumber))
@@ -490,7 +514,10 @@ export function getNextSeedBlock(params) {
     unplacedSeedAssignments,
   };
 
-  function randomlySelectLowestSeedValue(assignments, selectedParticipantIds) {
+  function randomlySelectLowestSeedValue(
+    assignments: SeedAssignment[],
+    selectedParticipantIds: (string | undefined)[],
+  ) {
     const filteredAssignments = assignments.filter(
       (assignment) => !selectedParticipantIds.includes(assignment.participantId),
     );

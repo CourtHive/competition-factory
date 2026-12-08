@@ -8,6 +8,9 @@ import { makeDeepCopy } from '@Tools/makeDeepCopy';
 import { intersection } from '@Tools/arrays';
 import { median } from '@Tools/math';
 
+import type { ParticipantMap } from '@Types/factoryTypes';
+import type { HydratedParticipant } from '@Types/hydrated';
+
 // constants and types
 import { MISSING_TOURNAMENT_RECORD } from '@Constants/errorConditionConstants';
 import { STRUCTURE_SELECTED_STATUSES } from '@Constants/entryStatusConstants';
@@ -49,19 +52,22 @@ type GetEventsArgs = {
   context?: { [key: string]: unknown };
 };
 
-function sumValues(values) {
-  return values.reduce((total, value) => total + Number.parseFloat(value), 0);
+type RatingBucket = { ratings: Record<string, number[]>; ranking: Record<string, unknown[]> };
+
+function sumValues(values: number[]) {
+  return values.reduce((total, value) => total + (Number.parseFloat as (value: string | number) => number)(value), 0);
 }
 
-function computeRatingsStats(ratings) {
-  const stats = {};
+function computeRatingsStats(ratings: Record<string, number[]>) {
+  const stats: Record<string, RankingStat> = {};
   for (const scaleName of Object.keys(ratings)) {
     const scaleRating = ratings[scaleName];
     if (!scaleRating.length) continue;
+    // A non-empty numeric scale has a median; its formatted value is a non-empty string.
     const med = median(scaleRating)?.toFixed(2);
     stats[scaleName] = {
       avg: Number.parseFloat((sumValues(scaleRating) / scaleRating.length).toFixed(2)),
-      median: med ? Number.parseFloat(med) : undefined,
+      median: (med ? Number.parseFloat(med) : undefined) as number,
       max: Math.max(...scaleRating),
       min: Math.min(...scaleRating),
     };
@@ -69,9 +75,13 @@ function computeRatingsStats(ratings) {
   return stats;
 }
 
-function accumulateRatings(participant, eventType, target) {
-  if (participant?.ratings?.[eventType]) {
-    for (const rating of participant?.ratings?.[eventType] ?? []) {
+function accumulateRatings(
+  participant: HydratedParticipant | undefined,
+  eventType: Event['eventType'],
+  target: RatingBucket,
+) {
+  if (participant?.ratings?.[eventType as EventTypeUnion]) {
+    for (const rating of participant?.ratings?.[eventType as EventTypeUnion] ?? []) {
       const scaleName = rating.scaleName;
       if (!target.ratings[scaleName]) target.ratings[scaleName] = [];
       // a plain number (ELO 1544) or an accessor object ({ wtnRating: 12 }); a rating of 0 is a rating
@@ -79,16 +89,22 @@ function accumulateRatings(participant, eventType, target) {
       if (value !== undefined) target.ratings[scaleName].push(value);
     }
   }
-  if (participant?.rankings?.[eventType]) {
-    for (const ranking of participant?.rankings?.[eventType] ?? []) {
+  if (participant?.rankings?.[eventType as EventTypeUnion]) {
+    for (const ranking of participant?.rankings?.[eventType as EventTypeUnion] ?? []) {
       const scaleName = ranking.scaleName;
       if (!target.ranking[scaleName]) target.ranking[scaleName] = [];
-      if (ranking.scaleValue) target.ranking[scaleName].push(ranking.scaleValue);
+      // a ranking of 0 is a ranking; only an absent value is left out
+      if (ranking.scaleValue != null) target.ranking[scaleName].push(ranking.scaleValue);
     }
   }
 }
 
-function processParticipantScales(participantIds, participantMap, eventType, target) {
+function processParticipantScales(
+  participantIds: string[],
+  participantMap: ParticipantMap | undefined,
+  eventType: Event['eventType'],
+  target: RatingBucket,
+) {
   for (const participantId of participantIds.filter(Boolean)) {
     const participant = participantMap?.[participantId]?.participant;
     if (participant?.participantType === INDIVIDUAL) {
@@ -102,8 +118,18 @@ function processParticipantScales(participantIds, participantMap, eventType, tar
   }
 }
 
-function buildEventScaleValues({ eventCopies, scaleEventType, tournamentRecord, drawIds }) {
-  const eventsMap = {};
+function buildEventScaleValues({
+  eventCopies,
+  scaleEventType,
+  tournamentRecord,
+  drawIds,
+}: {
+  eventCopies: Event[];
+  scaleEventType?: EventTypeUnion;
+  tournamentRecord: Tournament;
+  drawIds?: string[];
+}) {
+  const eventsMap: EventScaleValues = {};
   const participantMap = getParticipants({
     withScaleValues: true,
     tournamentRecord,
@@ -122,7 +148,7 @@ function buildEventScaleValues({ eventCopies, scaleEventType, tournamentRecord, 
       };
 
     const selectedEntries = (event.entries ?? []).filter(({ entryStatus }) =>
-      STRUCTURE_SELECTED_STATUSES.includes(entryStatus),
+      (STRUCTURE_SELECTED_STATUSES as readonly (typeof entryStatus)[]).includes(entryStatus),
     );
     const participantIds = selectedEntries.map(getParticipantId);
 
@@ -131,7 +157,9 @@ function buildEventScaleValues({ eventCopies, scaleEventType, tournamentRecord, 
     eventsMap[eventId].ratingsStats = computeRatingsStats(eventsMap[eventId].ratings);
 
     const processedDrawIds: string[] = [];
-    const ignoreDrawId = (drawId) => (drawIds?.length && drawIds.includes(drawId)) || processedDrawIds.includes(drawId);
+    // with a draw selection only the selected draws are reported; each draw is reported once
+    const ignoreDrawId = (drawId: string) =>
+      (!!drawIds?.length && !drawIds.includes(drawId)) || processedDrawIds.includes(drawId);
 
     for (const drawDefinition of event.drawDefinitions ?? []) {
       const drawId: string = drawDefinition.drawId;
@@ -192,11 +220,14 @@ export function getEvents({
       const eventDrawIds = event.drawDefinitions?.map(getDrawId);
       if (drawIds?.length && !intersection(drawIds, eventDrawIds).length) return undefined;
       const eventCopy = makeDeepCopy(event);
+      // a draw selection also narrows the event's drawDefinitions to the selected draws
+      if (drawIds?.length && eventCopy.drawDefinitions)
+        eventCopy.drawDefinitions = eventCopy.drawDefinitions.filter(({ drawId }) => drawIds.includes(drawId));
       if (inContext) Object.assign(eventCopy, { tournamentId });
       if (context) Object.assign(eventCopy, context);
       return eventCopy;
     })
-    .filter(Boolean);
+    .filter(Boolean) as Event[];
 
   const eventsMap = withScaleValues
     ? buildEventScaleValues({ eventCopies, scaleEventType, tournamentRecord, drawIds })

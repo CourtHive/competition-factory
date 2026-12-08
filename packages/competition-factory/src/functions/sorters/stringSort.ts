@@ -14,8 +14,17 @@
 // That the ordering was undetermined is visible in this function's own tests,
 // which fed it 'café'/'cafe'/'cafè' and 'ñ'/'n'/'o' and could only assert that
 // the result had three elements. They assert the order now.
-const collator = new Intl.Collator('en');
+// Intl.Collator coerces values to strings before comparing them.
+const collator: { compare(a: unknown, b: unknown): number } = new Intl.Collator('en');
 
-export function stringSort(a, b) {
-  return collator.compare(a || '', b || '');
+// The collator treats canonically equivalent spellings (a composed é and e + combining accent) as
+// equal. Callers build pair keys from sorted IDs, so distinct strings must never tie: a tie is broken by
+// code units, which makes the order total and the key independent of input order.
+export function stringSort(a: unknown, b: unknown) {
+  const first = String(a || '');
+  const second = String(b || '');
+  const collated = collator.compare(first, second);
+  if (collated) return collated;
+  if (first === second) return 0;
+  return first < second ? -1 : 1;
 }

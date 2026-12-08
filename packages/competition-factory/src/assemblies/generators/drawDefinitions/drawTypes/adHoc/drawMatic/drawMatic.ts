@@ -72,16 +72,19 @@ export function drawMatic(
   return { ...SUCCESS, matchUps, roundResults };
 }
 
-function getAdHocStructure(params): ResultType & { structure?: Structure } {
+function getAdHocStructure(params: DrawMaticArgs): ResultType & { structure?: Structure } {
   const drawDefinition = params.drawDefinition;
   // if no structureId is specified find the latest AD_HOC stage which has matchUps
   const targetStructure = drawDefinition?.structures
     ?.filter((structure) => structure.stageSequence === 1)
-    ?.reduce((targetStructure: any, structure: any) => {
-      const orderNumber = structure.stage && stageOrder[structure.stage];
+    ?.reduce<Structure | undefined>((targetStructure, structure) => {
+      const orderNumber = structure.stage ? stageOrder[structure.stage] : undefined;
       const structureIsAdHoc = isAdHoc({ structure });
 
-      return structureIsAdHoc && orderNumber > (stageOrder[targetStructure?.stage] || 1) ? structure : targetStructure;
+      if (!structureIsAdHoc || orderNumber === undefined) return targetStructure;
+      // the first ad hoc structure found qualifies whatever its stage; a later one replaces it only from a later stage
+      const targetOrder = targetStructure && stageOrder[targetStructure.stage as keyof typeof stageOrder];
+      return targetOrder === undefined || orderNumber > targetOrder ? structure : targetStructure;
     }, undefined);
 
   const structure = drawDefinition?.structures?.find(
@@ -96,12 +99,15 @@ function getAdHocStructure(params): ResultType & { structure?: Structure } {
   return { structure };
 }
 
-function checkParams(params) {
-  if (params.roundsCount && typeof params.roundsCount !== 'number') {
-    return { error: INVALID_VALUES, info: 'roundsCount must be a number' };
+function checkParams(params: DrawMaticArgs) {
+  // a count of rounds is a whole number; 0 asks for no rounds, and anything else malformed is refused
+  const { roundsCount } = params;
+  if (roundsCount != null && (!Number.isInteger(roundsCount) || roundsCount < 0)) {
+    return { error: INVALID_VALUES, info: 'roundsCount must be a whole number' };
   }
 
-  if (typeof params.drawDefinition !== 'object') {
+  // null is an object to typeof, and is no draw
+  if (!params.drawDefinition || typeof params.drawDefinition !== 'object') {
     return { error: INVALID_DRAW_DEFINITION };
   }
 

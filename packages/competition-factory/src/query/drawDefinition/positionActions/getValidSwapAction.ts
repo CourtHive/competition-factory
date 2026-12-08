@@ -1,6 +1,6 @@
-import { hasResult, swapRefusal } from '@Query/drawDefinition/positionActionRefusal';
 import { getAllStructureMatchUps } from '@Query/matchUps/getAllStructureMatchUps';
-import { swapByeBesideByeRefusal } from './byeBesideByeAcrossWinnerLink';
+import { swapPositionRefusal } from '@Query/drawDefinition/swapPositionRefusal';
+import { hasResult } from '@Query/drawDefinition/positionActionRefusal';
 import { getAllDrawMatchUps } from '@Query/matchUps/drawMatchUps';
 import { definedAttributes } from '@Tools/definedAttributes';
 import { makeDeepCopy } from '@Tools/makeDeepCopy';
@@ -17,6 +17,8 @@ type GetValidSwapActionArgs = {
   positionAssignments?: PositionAssignment[];
   possiblyDisablingAction?: boolean;
   inactiveDrawPositions?: number[];
+  /** BYE seats whose opponent has played on from them (`getStructureDrawPositionProfiles`) */
+  heldByeDrawPositions?: number[];
   onlyAssignedPositions?: boolean;
   activeDrawPositions: number[];
   /** the policy lists SWAP in `activePositionOverrides`: seats with results are offered too */
@@ -38,6 +40,7 @@ export function getValidSwapAction({
   possiblyDisablingAction,
   tournamentParticipants,
   inactiveDrawPositions,
+  heldByeDrawPositions,
   activeDrawPositions,
   positionAssignments,
   returnParticipants,
@@ -54,7 +57,7 @@ export function getValidSwapAction({
   if (isActive && !activeSwapOverride) return {};
 
   // assignmentCheck is used to filter out unassigned drawPositions
-  const assignmentCheck = (assignment) =>
+  const assignmentCheck = (assignment: PositionAssignment) =>
     !onlyAssignedPositions || assignment.participantId || assignment.qualifier || assignment.bye;
 
   // availableDrawPositions filters out selectedDrawPosition
@@ -75,9 +78,8 @@ export function getValidSwapAction({
     event,
   });
 
-  // a seat the swap would be refused with (`swapRefusal`, `swapByeBesideByeRefusal`, CONTRADICTORY_POSITION_ACTION)
-  // is not offered
-  const contradicts = contradictingSwap({ drawDefinition, drawPosition, structure, matchUps });
+  // a seat the writer would refuse the swap with (`swapPositionRefusal`) is not offered
+  const refused = refusedSwap({ heldByeDrawPositions, drawDefinition, drawPosition, structure, matchUps });
 
   // filteredAssignments are all assignements which are availble and pass assignmentCheck
   const filteredAssignments =
@@ -86,13 +88,7 @@ export function getValidSwapAction({
         assignmentCheck(assignment) &&
         availableDrawPositions?.includes(assignment.drawPosition) &&
         activeSeatSwappable(assignment) &&
-        !contradicts(assignment.drawPosition) &&
-        !swapByeBesideByeRefusal({
-          drawPositions: [drawPosition, assignment.drawPosition],
-          stack: SWAP_PARTICIPANT_METHOD,
-          drawDefinition,
-          structure,
-        }),
+        !refused(assignment.drawPosition),
     ) ?? [];
 
   // get relevant drawPositions => relevantMatchUps => sides => sourceDrawPositionRanges
@@ -176,19 +172,23 @@ function activeSeatSwap({
 }
 
 /**
- * Whether the writer would refuse a swap of `drawPosition` with a given seat because the swap contradicts the draw's
- * results: the same predicate `swapDrawPositionAssignments` asks before it writes (`swapRefusal`), so an offered swap
- * submitted unchanged is not refused with CONTRADICTORY_POSITION_ACTION. Such a refusal starts from a result in the
- * structure, or from a placement across a link out of it (a qualifier a BYE sent into the main draw), so a structure
- * with neither answers without hydrating the draw. Found by randomized testing: a BYE offered in a swap after the
- * opponent it advanced was defaulted in the next round, and a swap offered that moved a qualifier placed past a BYE.
+ * Whether the writer would refuse a swap of `drawPosition` with a given seat: the same refusals
+ * `swapDrawPositionAssignments` asks before it writes (`swapPositionRefusal`), so an offered swap submitted unchanged
+ * is not refused. A contradiction of the draw's results (`swapRefusal`) starts from a result in the structure, or from
+ * a placement across a link out of it (a qualifier a BYE sent into the main draw), so a structure with neither does not
+ * ask it; the draw is hydrated once, and only when a refusal needs it. Found by randomized testing: a BYE offered in a
+ * swap after the opponent it advanced was defaulted in the next round, and a swap offered that moved a qualifier placed
+ * past a BYE. Found by a documentation check: a consolation swap offered that moved a participant who arrived from a
+ * result that still stands, or a seat a matchUp not yet decided still owes.
  */
-function contradictingSwap({
+function refusedSwap({
+  heldByeDrawPositions,
   drawDefinition,
   drawPosition,
   structure,
   matchUps,
 }: {
+  heldByeDrawPositions?: number[];
   drawDefinition: DrawDefinition;
   matchUps: HydratedMatchUp[];
   drawPosition: number;
@@ -198,8 +198,17 @@ function contradictingSwap({
   const placesAcross = drawDefinition.links?.some(
     (link) => link?.source?.structureId === structure.structureId && link.target?.feedProfile === DRAW,
   );
-  if (!placesAcross && !matchUps.some(hasResult)) return () => false;
-  const inContextDrawMatchUps = getAllDrawMatchUps({ drawDefinition, inContext: true }).matchUps ?? [];
+  const noResultToContradict = !placesAcross && !matchUps.some(hasResult);
+  let inContextDrawMatchUps: HydratedMatchUp[] | undefined;
+  const hydrated = () =>
+    (inContextDrawMatchUps ??= getAllDrawMatchUps({ drawDefinition, inContext: true }).matchUps ?? []);
   return (target: number) =>
-    !!swapRefusal({ drawPositions: [drawPosition, target], inContextDrawMatchUps, drawDefinition, structure });
+    !!swapPositionRefusal({
+      drawPositions: [drawPosition, target],
+      inContextDrawMatchUps: hydrated,
+      heldByeDrawPositions,
+      noResultToContradict,
+      drawDefinition,
+      structure,
+    });
 }

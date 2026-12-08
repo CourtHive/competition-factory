@@ -5,6 +5,8 @@ import { SPACE_CHARACTER, SET_TIEBREAK_BRACKETS, SCORE_JOINER } from '@Constants
 
 export function keyValueSetScore({ analysis, lowSide, scoreString, value }) {
   const { setTo, tiebreakAt, tiebreakFormat, noTiebreak, winBy } = analysis?.setFormat ?? {};
+  // a set format without a numeric setTo has no games score to produce from a numeric key
+  if (typeof setTo !== 'number') return { scoreString };
   // an advantage set never opens a tiebreak and is won by two clear games (or its declared `winBy`);
   // this opened "7-6(" for a low 6 in `SET1-S:6` and completed a 4 to a 6 under `S:5WB1` (2026-10-02)
   const formatHasTiebreak = !noTiebreak && !!(tiebreakFormat || typeof tiebreakAt === 'number');

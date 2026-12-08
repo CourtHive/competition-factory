@@ -31,5 +31,6 @@ export function isAdHoc({ structure }: IsAdHocArgs): boolean {
     return structure?.finishingPosition === WIN_RATIO;
   }
 
-  return !structure?.structures && (!matchUps!.length || (!hasRoundPosition && !hasDrawPosition));
+  // a structure without matchUps (omitted, or empty) has nothing positioned
+  return !structure?.structures && (!matchUps?.length || (!hasRoundPosition && !hasDrawPosition));
 }

@@ -2,6 +2,19 @@ import { findMatchupFormatAverageTimes } from '@Acquire/findMatchUpFormatTimes';
 import { findCategoryTiming } from '@Acquire/findCategoryTiming';
 import { eventOverrideMinutes } from './eventOverrideMinutes';
 
+import type { SchedulingDefaultTimes, SchedulingPolicy } from '@Types/factoryTypes';
+import type { TournamentScheduleTiming } from '@Types/tournamentTypes';
+
+export type FormatTimingArgs = {
+  tournamentScheduling?: TournamentScheduleTiming;
+  eventScheduling?: TournamentScheduleTiming;
+  defaultTiming?: SchedulingDefaultTimes;
+  matchUpFormat?: string;
+  categoryName?: string;
+  categoryType?: string;
+  policy?: SchedulingPolicy;
+};
+
 export function getMatchUpFormatAverageTimes({
   matchUpFormat,
   categoryName,
@@ -11,13 +24,16 @@ export function getMatchUpFormatAverageTimes({
   tournamentScheduling,
   eventScheduling,
   policy,
-}) {
-  const eventAverageTimes =
+}: FormatTimingArgs) {
+  // a stored block that is not a list of category times (a bare `{ minutes }`) is read as no event timing, as
+  // `findCategoryTiming` reads every other non-list block
+  const eventBlock =
     eventScheduling?.matchUpAverageTimes &&
     findMatchupFormatAverageTimes({
       ...eventScheduling,
       matchUpFormat,
-    })?.map(eventOverrideMinutes);
+    });
+  const eventAverageTimes = Array.isArray(eventBlock) ? eventBlock.map(eventOverrideMinutes) : undefined;
 
   const tournamentAverageTimes =
     tournamentScheduling?.matchUpAverageTimes &&

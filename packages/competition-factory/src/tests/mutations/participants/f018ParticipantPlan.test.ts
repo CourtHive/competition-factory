@@ -93,9 +93,11 @@ it.each([true, false])('adds the normalized participant and announces the commit
     expect(stored.factory.timeStamp).toBe(timeStamp);
     if (!copy) {
       expect(stored.participants).toBe(participants);
-      expect(stored.participants[0]).toBe(participant);
-      expect(stored.participants[0].person).toBe(person);
+      // a copy of the caller's participant is stored and normalized; the caller's objects are left as given
+      expect(stored.participants[0]).not.toBe(participant);
+      expect(stored.participants[0].person).not.toBe(person);
     }
+    expect(person).toEqual({ standardGivenName: '  Ann ', standardFamilyName: ' Li ', sex: 'F' });
     const direct = {
       method: addParticipant,
       params: { ...params, activeTournamentId: tournamentId, tournamentRecord: stored },
@@ -117,7 +119,9 @@ it('binds the generated ID and index without editing either input during plannin
   expect(participantsIndex.ids.size).toBe(0);
   expect(participants).toEqual([]);
   for (const write of plan.writes!) write();
-  expect(participants[0]).toBe(participant);
+  // a copy is stored: committing does not write onto the caller's participant either
+  expect(participants[0]).not.toBe(participant);
+  expect(participant).toEqual({ ...team, gender: 'F' });
   const result = plan.committedResult!();
   expect(result.participant).toEqual({
     ...team,

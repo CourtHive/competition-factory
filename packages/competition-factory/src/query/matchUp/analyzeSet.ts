@@ -8,17 +8,21 @@ import {
 import { isTiebreakMarker, readTiebreakSet } from '@Helpers/matchUpFormatCode/setRules/tiebreakSetShape';
 import { finalSetGoverns, overtimePeriodGoverns } from '@Helpers/matchUpFormatCode/aggregateDecider';
 import { analyzeCombinedPointSet } from '@Helpers/matchUpFormatCode/combinedPointFormat';
+import { DEFAULT_SCORE_DOMAIN, isInScoreDomain } from '@Scoring/analysis/scoreDomain';
 import { shootoutTallyRefusal } from '@Helpers/matchUpFormatCode/shootout';
 import { getSetWinningSide } from './getSetWinningSide';
 
 // constants and types
 import type { ParsedFormat, SetFormat } from '@Helpers/matchUpFormatCode/parse';
 import type { MatchUpConfig } from '../../scoreEntryState/types';
+import type { SetFormatStructure } from '@Types/scoring/types';
 import type { Set as SetType } from '@Types/tournamentTypes';
+import type { ScoreDomain } from '@Types/policyShapes';
 import type { ResultType } from '@Types/factoryTypes';
 import {
   type ErrorType,
   INVALID_GAME_SCORES,
+  INVALID_SCORE,
   INVALID_VALUES,
   INVALID_WINNING_SIDE,
   MISSING_SET_OBJECT,
@@ -45,6 +49,8 @@ export type SetAnalysisFields = {
 };
 
 export type AnalyzeSetArgs = {
+  /** the values a game score may take; whole numbers from 0 when absent */
+  scoreDomain?: ScoreDomain;
   setObject?: SetType;
   /** a parsed matchUpFormat (`parse(matchUpFormat)`), or the score-entry engine's reading of one */
   matchUpScoringFormat?: ParsedFormat | MatchUpConfig;
@@ -63,11 +69,11 @@ export type SetAnalysis = SetAnalysisFields & {
   tiebreakSetError?: ErrorType;
 };
 
-// the declared request and result; the body reads a caller's set loosely, so it keeps its own untyped parameter
+// A score can be analyzed under a parsed format or a score-entry configuration.
 export function analyzeSet(params: AnalyzeSetArgs): ResultType & SetAnalysis;
 // eslint-disable-next-line no-redeclare -- overload implementation
-export function analyzeSet(params) {
-  const { setObject, matchUpScoringFormat } = params;
+export function analyzeSet(params: AnalyzeSetArgs) {
+  const { setObject, matchUpScoringFormat, scoreDomain } = params;
   if (!setObject) return { error: MISSING_SET_OBJECT };
 
   const { setNumber } = setObject ?? {};
@@ -79,12 +85,12 @@ export function analyzeSet(params) {
     !!(setNumber && maxSetNumber && setNumber === maxSetNumber),
   );
   // an overtime period is played to the overtime segment, not to regulation's
-  const setFormat =
+  const setFormat: AnalysisSetFormat | undefined =
     (isDecidingSet && matchUpScoringFormat?.finalSetFormat) ||
     (overtimePeriodGoverns(matchUpScoringFormat, setNumber) && matchUpScoringFormat?.overtimeFormat?.setFormat) ||
     governingSetFormat(matchUpScoringFormat, setNumber);
   if (setFormat?.combinedPointTotal) {
-    const analysis = analyzeCombinedPointSet(setObject, setFormat);
+    const analysis = analyzeCombinedPointSet(setObject, setFormat as Parameters<typeof analyzeCombinedPointSet>[1]);
     return {
       isCompletedSet: analysis.complete,
       isValidSet: analysis.valid,
@@ -122,12 +128,13 @@ export function analyzeSet(params) {
   const { tiebreakAt } = setFormat ?? {};
   const hasTiebreakCondition =
     tiebreakAt &&
-    sideGameScores.filter((gameScore) => typeof gameScore === 'number' && gameScore >= tiebreakAt).length === 2;
+    sideGameScores.filter((gameScore) => typeof gameScore === 'number' && gameScore! >= tiebreakAt).length === 2;
 
   const leadingSide = determineLeadingSide(hasTiebreakCondition, sideGameScores);
 
   const isCompletedSet = !!setObject?.winningSide;
   const { error: standardSetError, result: isValidStandardSetOutcome } = checkValidStandardSetOutcome({
+    scoreDomain,
     sideTiebreakScores,
     sideGameScores,
     setFormat,
@@ -151,7 +158,7 @@ export function analyzeSet(params) {
   const isValidSetOutcome = deriveValidSetOutcome({
     isValidOutsSetOutcome:
       (expectOutsSet && isValidOutsSetOutcome(setObject, sideGameScores)) ||
-      (expectShootoutSet && isValidShootoutSetOutcome(setObject, sideGameScores, setFormat.shootout)),
+      (expectShootoutSet && isValidShootoutSetOutcome(setObject, sideGameScores, setFormat.shootout!)),
     isValidStandardSetOutcome,
     isValidTiebreakSetOutcome,
     expectStandardSet,
@@ -207,7 +214,17 @@ export function analyzeSet(params) {
 // arrives in: the point engine and every hydrated read carry the 1-0 marker beside the points, and a
 // format-aware parse put the points in the game fields. Both were invalid sets to this analysis, and
 // `setMatchUpState`'s revert guard, which asks `analyzeMatchUp`, failed open on them (G3, 2026-10-02).
-function extractScores(setObject, setFormat) {
+type AnalysisSetFormat = SetFormatStructure & { tiebreakAt?: number };
+type GameScores = ReturnType<typeof readTiebreakSet>['sideGameScores'];
+type SetScoreCheck = {
+  scoreDomain?: ScoreDomain;
+  setObject: SetType;
+  setFormat?: AnalysisSetFormat;
+  sideGameScores: GameScores;
+  sideTiebreakScores: GameScores;
+};
+
+function extractScores(setObject: SetType, setFormat: AnalysisSetFormat | undefined) {
   const { isTiebreakSet, sideGameScores, sideTiebreakScores } = readTiebreakSet(setObject, setFormat);
   return {
     sidePointScores: [setObject?.side1PointScore, setObject?.side2PointScore],
@@ -217,10 +234,10 @@ function extractScores(setObject, setFormat) {
   };
 }
 
-function determineLeadingSide(hasTiebreakCondition, sideGameScores) {
+function determineLeadingSide(hasTiebreakCondition: boolean | 0 | undefined, sideGameScores: GameScores) {
   if (!hasTiebreakCondition) return undefined;
-  if (sideGameScores[0] > sideGameScores[1]) return 1;
-  if (sideGameScores[1] > sideGameScores[0]) return 2;
+  if (sideGameScores[0]! > sideGameScores[1]!) return 1;
+  if (sideGameScores[1]! > sideGameScores[0]!) return 2;
   return undefined;
 }
 
@@ -229,17 +246,20 @@ function determineLeadingSide(hasTiebreakCondition, sideGameScores) {
  * has no winner (the match is decided on the aggregate, never on segments won). No other rule applies:
  * the grammar bounds neither total.
  */
-function isValidOutsSetOutcome(setObject, sideGameScores): boolean {
+function isValidOutsSetOutcome(setObject: SetType, sideGameScores: GameScores): boolean {
   const [side1, side2] = sideGameScores ?? [];
-  const isTotal = (value) => Number.isInteger(value) && value >= 0;
+  const isTotal = (value: number | undefined): value is number => Number.isInteger(value) && value! >= 0;
   if (!isTotal(side1) || !isTotal(side2)) return false;
   const higherSide = (side1 > side2 && 1) || (side2 > side1 && 2) || undefined;
   return setObject?.winningSide === higherSide;
 }
 
-function isValidShootoutSetOutcome(setObject, sideGameScores, rounds: number): boolean {
+function isValidShootoutSetOutcome(setObject: SetType, sideGameScores: GameScores, rounds: number): boolean {
   const [side1, side2] = sideGameScores ?? [];
-  return !shootoutTallyRefusal(rounds, [side1, side2]) && isValidOutsSetOutcome(setObject, sideGameScores);
+  return (
+    !(shootoutTallyRefusal as (rounds: number, scores: GameScores) => string | undefined)(rounds, [side1, side2]) &&
+    isValidOutsSetOutcome(setObject, sideGameScores)
+  );
 }
 
 function deriveValidSetOutcome({
@@ -250,6 +270,14 @@ function deriveValidSetOutcome({
   expectTiebreakSet,
   validTimedOutcome,
   isTiebreakSet,
+}: {
+  isValidOutsSetOutcome: boolean;
+  isValidStandardSetOutcome: boolean;
+  isValidTiebreakSetOutcome: boolean;
+  expectStandardSet: boolean;
+  expectTiebreakSet: boolean;
+  validTimedOutcome: boolean;
+  isTiebreakSet: boolean;
 }) {
   return (
     (expectStandardSet && !isTiebreakSet && isValidStandardSetOutcome) ||
@@ -259,6 +287,13 @@ function deriveValidSetOutcome({
   );
 }
 
+// every outcome error carries a code (an INVALID_* condition) and a message naming the specific check
+type SetValidationError = { message: string; code: string };
+type WrittenSetValidation = Pick<SetAnalysis, 'isValidTiebreakSetOutcome' | 'isValidStandardSetOutcome'> & {
+  standardSetError?: SetValidationError;
+  tiebreakSetError?: SetValidationError;
+};
+
 function appendOutcomeValidation({
   isValidStandardSetOutcome,
   isValidTiebreakSetOutcome,
@@ -266,6 +301,13 @@ function appendOutcomeValidation({
   tiebreakSetError,
   isTiebreakSet,
   analysis,
+}: {
+  isValidStandardSetOutcome: boolean;
+  isValidTiebreakSetOutcome: boolean;
+  standardSetError?: SetValidationError;
+  tiebreakSetError?: SetValidationError;
+  isTiebreakSet: boolean;
+  analysis: WrittenSetValidation;
 }) {
   if (isTiebreakSet) {
     analysis.isValidTiebreakSetOutcome = isValidTiebreakSetOutcome;
@@ -280,7 +322,13 @@ function appendOutcomeValidation({
   }
 }
 
-function checkValidStandardSetOutcome({ setObject, setFormat, sideGameScores, sideTiebreakScores }) {
+function checkValidStandardSetOutcome({
+  scoreDomain = DEFAULT_SCORE_DOMAIN,
+  sideTiebreakScores,
+  sideGameScores,
+  setObject,
+  setFormat,
+}: SetScoreCheck) {
   if (!setObject) {
     return { result: false, error: MISSING_SET_OBJECT };
   }
@@ -290,27 +338,29 @@ function checkValidStandardSetOutcome({ setObject, setFormat, sideGameScores, si
     return { result: false, error: INVALID_VALUES };
   }
 
-  const validGameScores = sideGameScores?.filter((s) => typeof s === 'number' && !Number.isNaN(s)).length === 2;
+  // two game scores, each in the score domain (whole numbers from 0 unless a policy or profile declares otherwise)
+  const validGameScores =
+    sideGameScores?.filter((s) => typeof s === 'number' && isInScoreDomain(s, scoreDomain)).length === 2;
   if (!validGameScores) return { result: false, error: INVALID_GAME_SCORES };
 
   const { setTo, tiebreakAt, tiebreakFormat, winBy } = setFormat ?? {};
-  const meetsSetTo = !!(setTo && sideGameScores?.find((gameScore) => gameScore >= setTo));
+  const meetsSetTo = !!(setTo && sideGameScores?.find((gameScore) => gameScore! >= setTo));
   if (!meetsSetTo) return { result: false, error: INVALID_GAME_SCORES };
 
-  const validWinningSides = new Set([1, 2]);
+  const validWinningSides = new Set<number | undefined>([1, 2]);
   const isValidWinningSide = validWinningSides.has(setObject?.winningSide);
   if (!setObject || !isValidWinningSide) return { result: false, error: INVALID_WINNING_SIDE };
 
-  const winningSideIndex = setObject?.winningSide - 1;
+  const winningSideIndex = (setObject?.winningSide as 1 | 2) - 1;
   const losingSideIndex = 1 - winningSideIndex;
-  const winningSideGameScore = sideGameScores[winningSideIndex];
-  const losingSideGameScore = sideGameScores[losingSideIndex];
+  const winningSideGameScore = sideGameScores[winningSideIndex]!;
+  const losingSideGameScore = sideGameScores[losingSideIndex]!;
   const gamesDifference = winningSideGameScore - losingSideGameScore;
   const winningSideIsHighGameValue = winningSideGameScore > losingSideGameScore;
   if (!winningSideIsHighGameValue) {
     return {
       result: false,
-      error: { message: 'winningSide game scoreString is not high' },
+      error: { ...INVALID_WINNING_SIDE, message: 'winningSide game scoreString is not high' },
     };
   }
 
@@ -327,7 +377,8 @@ function checkValidStandardSetOutcome({ setObject, setFormat, sideGameScores, si
   });
   if (tiebreakError) return tiebreakError;
 
-  const hasTiebreakCondition = tiebreakAt && sideGameScores.filter((gameScore) => gameScore >= tiebreakAt).length === 2;
+  const hasTiebreakCondition =
+    tiebreakAt && sideGameScores.filter((gameScore) => gameScore! >= tiebreakAt).length === 2;
 
   // Two games, or the margin the format DECLARES (`WB1`). `NoAD` is a games property and read this as a
   // one-game set margin until 2026-10-01 — see `checkSetIsComplete` for the ruling.
@@ -342,14 +393,14 @@ function checkValidStandardSetOutcome({ setObject, setFormat, sideGameScores, si
   if (invalidWinningScore) {
     return {
       result: false,
-      error: { message: 'invalid winning game scoreString (3)' },
+      error: { ...INVALID_GAME_SCORES, message: 'invalid winning game scoreString (3)' },
     };
   }
 
   if (gamesDifference > minimumGamesWinMargin && winningSideGameScore > setTo) {
     return {
       result: false,
-      error: { message: 'invalid winning game scoreString (4)' },
+      error: { ...INVALID_GAME_SCORES, message: 'invalid winning game scoreString (4)' },
     };
   }
 
@@ -366,6 +417,16 @@ function validateTiebreakCondition({
   tiebreakFormat,
   tiebreakAt,
   setTo,
+}: {
+  winningSideGameScore: number;
+  sideTiebreakScores: GameScores;
+  winningSideIndex: number;
+  losingSideIndex: number;
+  sideGameScores: GameScores;
+  gamesDifference: number;
+  tiebreakFormat?: AnalysisSetFormat['tiebreakFormat'];
+  tiebreakAt?: number;
+  setTo: number;
 }) {
   const setTiebreakDefined = tiebreakAt && tiebreakFormat;
   if (!setTiebreakDefined) return undefined;
@@ -373,7 +434,8 @@ function validateTiebreakCondition({
   const validTiebreakScores = sideTiebreakScores?.filter((s) => typeof s === 'number' && !Number.isNaN(s)).length === 2;
   const winningSideTiebreakScore = sideTiebreakScores?.[winningSideIndex];
   const losingSideTiebreakScore = sideTiebreakScores?.[losingSideIndex];
-  const hasTiebreakCondition = tiebreakAt && sideGameScores.filter((gameScore) => gameScore >= tiebreakAt).length === 2;
+  const hasTiebreakCondition =
+    tiebreakAt && sideGameScores.filter((gameScore) => gameScore! >= tiebreakAt).length === 2;
 
   const { NoAD: tiebreakNoAD, tiebreakTo } = tiebreakFormat;
 
@@ -381,7 +443,7 @@ function validateTiebreakCondition({
     if (gamesDifference > 1) {
       return {
         result: false,
-        error: { message: 'invalid winning game scoreString (5)' },
+        error: { ...INVALID_GAME_SCORES, message: 'invalid winning game scoreString (5)' },
       };
     }
     // A 7-6 with NO tiebreak points recorded is a finished set (the form is so prevalent:
@@ -389,26 +451,28 @@ function validateTiebreakCondition({
     const noTiebreakPoints = sideTiebreakScores?.every((s) => s === undefined || s === null);
     if (
       noTiebreakPoints &&
-      isTiebreakGamesScore(winningSideGameScore, sideGameScores[losingSideIndex], { setTo, tiebreakAt })
+      isTiebreakGamesScore(winningSideGameScore, sideGameScores[losingSideIndex]!, { setTo, tiebreakAt })
     ) {
       return undefined;
     }
     if (!validTiebreakScores) {
       return {
         result: false,
-        error: { message: 'invalid tiebreak scores (1)' },
+        error: { ...INVALID_SCORE, message: 'invalid tiebreak scores (1)' },
       };
     }
 
     if (typeof tiebreakTo !== 'number' || Number.isNaN(tiebreakTo)) {
-      return { result: false, error: { message: 'tiebreakTo error' } };
+      return { result: false, error: { ...INVALID_SCORE, message: 'tiebreakTo error' } };
     }
 
-    const meetsTiebreakTo = !!(tiebreakTo && sideTiebreakScores?.find((tiebreakScore) => tiebreakScore >= tiebreakTo));
+    const meetsTiebreakTo = !!(
+      tiebreakTo && sideTiebreakScores?.find((tiebreakScore) => tiebreakScore! >= tiebreakTo!)
+    );
     if (!meetsTiebreakTo) {
       return {
         result: false,
-        error: { message: 'invalid tiebreak scores (2)' },
+        error: { ...INVALID_SCORE, message: 'invalid tiebreak scores (2)' },
       };
     }
 
@@ -417,7 +481,7 @@ function validateTiebreakCondition({
     if (winningSideGameScore > maxGameScore) {
       return {
         result: false,
-        error: { message: 'invalid winning game scoreString (1)' },
+        error: { ...INVALID_GAME_SCORES, message: 'invalid winning game scoreString (1)' },
       };
     }
 
@@ -432,7 +496,7 @@ function validateTiebreakCondition({
     ) {
       return {
         result: false,
-        error: { message: 'winningSide tiebreak value is not high' },
+        error: { ...INVALID_WINNING_SIDE, message: 'winningSide tiebreak value is not high' },
       };
     }
 
@@ -440,7 +504,7 @@ function validateTiebreakCondition({
     if (!isTiebreakWon(winningSideTiebreakScore, losingSideTiebreakScore, { tiebreakTo, NoAD: tiebreakNoAD })) {
       return {
         result: false,
-        error: { message: 'invalid tiebreak scores (3)' },
+        error: { ...INVALID_SCORE, message: 'invalid tiebreak scores (3)' },
       };
     }
   }
@@ -452,30 +516,34 @@ function validateTiebreakCondition({
   // is impossible, because five-all is already the tiebreak.
   // Without the tiebreak condition the games must be a set won by the margin with the loser still
   // below the tiebreak games: 7-5 under `@6`, 12-10 and 13-11 under `@12`, never 7-3 or 8-3.
-  const losingSideGameScore = sideGameScores[losingSideIndex];
+  const losingSideGameScore = sideGameScores[losingSideIndex]!;
   const hasTiebreakGameScore = winningSideGameScore > setTo;
   const wonByTheMargin = wonWithoutTiebreak(winningSideGameScore, losingSideGameScore, { setTo, tiebreakAt });
   if (hasTiebreakGameScore && !hasTiebreakCondition && !wonByTheMargin) {
     return {
       result: false,
-      error: { message: 'invalid winning game scoreString (2)' },
+      error: { ...INVALID_GAME_SCORES, message: 'invalid winning game scoreString (2)' },
     };
   }
 
   return undefined;
 }
 
-function checkValidTiebreakSetOutcome({ setObject, setFormat, sideTiebreakScores }) {
+function checkValidTiebreakSetOutcome({
+  setObject,
+  setFormat,
+  sideTiebreakScores,
+}: Omit<SetScoreCheck, 'sideGameScores'>) {
   if (!setObject) {
     return { result: false, error: MISSING_SET_OBJECT };
   }
   const expectTiebreakSet = !!setFormat?.tiebreakSet;
   const expectTimedSet = !!setFormat?.timed;
   if (!setFormat || !expectTiebreakSet || expectTimedSet) {
-    return { result: false, error: { message: 'not tiebreak set' } };
+    return { result: false, error: { ...INVALID_SCORE, message: 'not tiebreak set' } };
   }
 
-  const validWinningSides = new Set([1, 2]);
+  const validWinningSides = new Set<number | undefined>([1, 2]);
   const isValidWinningSide = validWinningSides.has(setObject?.winningSide);
   if (!setObject || !isValidWinningSide) return { result: false, error: INVALID_WINNING_SIDE };
 
@@ -487,24 +555,27 @@ function checkValidTiebreakSetOutcome({ setObject, setFormat, sideTiebreakScores
     const markerWinner = setObject.side1Score === 1 ? 1 : 2;
     return setObject.winningSide === markerWinner
       ? { result: true }
-      : { result: false, error: { message: 'tiebreak set marker contradicts the set winner' } };
+      : {
+          result: false,
+          error: { ...INVALID_WINNING_SIDE, message: 'tiebreak set marker contradicts the set winner' },
+        };
   }
 
   const validTiebreakScores = sideTiebreakScores?.filter((s) => typeof s === 'number' && !Number.isNaN(s)).length === 2;
   if (!validTiebreakScores) {
-    return { result: false, error: { message: 'invalid tiebreak scores (1)' } };
+    return { result: false, error: { ...INVALID_SCORE, message: 'invalid tiebreak scores (1)' } };
   }
 
   if (Number.isNaN(tiebreakTo)) {
-    return { result: false, error: { message: 'tiebreakTo error' } };
+    return { result: false, error: { ...INVALID_SCORE, message: 'tiebreakTo error' } };
   }
 
-  const meetsTiebreakTo = !!sideTiebreakScores?.find((tiebreakScore) => tiebreakScore >= tiebreakTo);
+  const meetsTiebreakTo = !!sideTiebreakScores?.find((tiebreakScore) => tiebreakScore! >= tiebreakTo!);
   if (!meetsTiebreakTo) {
-    return { result: false, error: { message: 'invalid tiebreak scores (2)' } };
+    return { result: false, error: { ...INVALID_SCORE, message: 'invalid tiebreak scores (2)' } };
   }
 
-  const winningSideIndex = setObject?.winningSide - 1;
+  const winningSideIndex = (setObject?.winningSide as 1 | 2) - 1;
   const losingSideIndex = 1 - winningSideIndex;
   const winningSideTiebreakScore = sideTiebreakScores[winningSideIndex];
   const losingSideTiebreakScore = sideTiebreakScores[losingSideIndex];
@@ -518,14 +589,14 @@ function checkValidTiebreakSetOutcome({ setObject, setFormat, sideTiebreakScores
   ) {
     return {
       result: false,
-      error: { message: 'winningSide tiebreak value is not high' },
+      error: { ...INVALID_WINNING_SIDE, message: 'winningSide tiebreak value is not high' },
     };
   }
 
   // Won by the margin, and never past the target by more than it — see `isTiebreakWon` (V7). The margin
   // is capped at the target, so a `TB1` decider's `1-0` is a won set here too.
   if (!isTiebreakWon(winningSideTiebreakScore, losingSideTiebreakScore, { tiebreakTo, NoAD })) {
-    return { result: false, error: { message: 'invalid tiebreak scores (3)' } };
+    return { result: false, error: { ...INVALID_SCORE, message: 'invalid tiebreak scores (3)' } };
   }
 
   return { result: true };

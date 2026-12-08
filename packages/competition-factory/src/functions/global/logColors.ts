@@ -29,8 +29,11 @@ export const rgbColors = {
   tomato: [255, 99, 71],
 };
 
-export const rgbToHex = (rgb) =>
-  rgb.reduce((accum, colorVal) => {
-    accum += colorVal.toString(16);
-    return accum;
-  }, '');
+const isChannel = (value: unknown) => Number.isInteger(value) && (value as number) >= 0 && (value as number) <= 255;
+
+// two digits per channel, so the channel boundaries survive: [1, 16, 0] is 011000 and [17, 0, 0] is 110000. A channel
+// that is not an integer from 0 to 255 has no hex digits: the result is undefined, as for an invalid team colour
+export const rgbToHex = (rgb: readonly number[]): string | undefined =>
+  Array.isArray(rgb) && rgb.every(isChannel)
+    ? rgb.reduce((accum, colorVal) => accum + colorVal.toString(16).padStart(2, '0'), '')
+    : undefined;

@@ -336,6 +336,17 @@ The keys in `finishingPositionRanges` are [accessors](/docs/concepts/finishing-p
 
 Values in `finishingPositionRanges` can be expressed in several forms:
 
+> **An explicit `0` means no points.** A `0` set for a level, a draw size, a flight or a won/lost outcome is the
+> award, and it does not fall through to another value: `{ level: [0, 40] }` at level 1 awards 0, and
+> `[{ drawSize: 16, value: 0 }, { value: 35 }]` awards 0 in a draw of 16. Only a value that is not set, such as a level
+> the definition does not name, falls through to the next definition. A level-keyed per-win value of `0` likewise
+> earns nothing per win.
+>
+> A finishing position whose award resolves to an explicit `0` also earns no [per-win points](#per-win-points): with
+> `finishingPositionRanges: { 8: 0 }` and `pointsPerWin: 10`, a quarterfinal loser earns nothing for the matches they
+> won. Per-win points apply only where no award is set for the position, such as an accessor with no key or a level
+> the definition does not name.
+
 ### Simple Value
 
 ```js
@@ -380,13 +391,22 @@ Points differ based on whether the participant won a match at that finishing pos
 
 ## Per-Win Points
 
-Per-win points are awarded for each match won, typically as an alternative to position points (when no `finishingPositionRanges` key matches the accessor).
+Per-win points are awarded for each match won, typically as an alternative to position points: they apply when no position award is set for the participation (no `finishingPositionRanges` key matches the accessor, or the matching definition sets no value for the level, draw size or flight). A position award that resolves to an explicit `0` earns no per-win points.
 
 ### Flat Value
 
 ```js
 {
   pointsPerWin: 60;
+}
+```
+
+`pointsPerWin` can also be level-keyed. The `level` passed to `getTournamentPoints` selects the value, and a level
+the profile does not name earns no per-win points:
+
+```js
+{
+  pointsPerWin: { level: { 1: 60, 2: 54, 3: 29 } }
 }
 ```
 

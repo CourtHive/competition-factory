@@ -1,8 +1,19 @@
 import { allTournamentMatchUps } from '@Query/matchUps/getAllTournamentMatchUps';
 import { processAccessors } from '@Query/drawDefinition/processAccessors';
 import { intersection } from '@Tools/arrays';
+import type { Tournament } from '@Types/tournamentTypes';
 
-export function getConflicts({ tournamentRecord, structureId, keysToTest, drawId }) {
+export function getConflicts({
+  tournamentRecord,
+  structureId,
+  keysToTest,
+  drawId,
+}: {
+  tournamentRecord: Tournament;
+  structureId: string;
+  keysToTest: { key: string }[];
+  drawId: string;
+}) {
   const matchUps = allTournamentMatchUps({
     contextFilters: { drawIds: [drawId], structureIds: [structureId] },
     matchUpFilters: { roundNumbers: [1] },

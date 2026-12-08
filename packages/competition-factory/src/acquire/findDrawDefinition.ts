@@ -38,7 +38,10 @@ export function findDrawDefinition({
   if (!tournamentRecord && tournamentRecords) {
     if (typeof tournamentId !== 'string') {
       // find tournamentId by brute force if not provided
-      tournamentId = findTournamentId({ tournamentRecords, drawId });
+      // an id held by more than one loaded tournament, none named, is refused rather than taken from the first
+      const found = findTournamentId({ tournamentRecords, drawId });
+      if (found.error) return found;
+      tournamentId = found.tournamentId;
       if (!tournamentId) return { error: MISSING_TOURNAMENT_ID };
     }
 

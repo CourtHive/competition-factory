@@ -78,10 +78,20 @@ export function generateVirtualCourts(params: GenerateVirtualCourtsArgs): Result
     }
   }
 
-  const { courtBookings, unassignedBookings } = bookings.reduce(
-    (accumulator: any, booking) => {
+  const unbookedMatchUpIds: string[] = [];
+  const knownCourtIds = new Set(courts.map(({ courtId }) => courtId));
+
+  const { courtBookings, unassignedBookings } = bookings.reduce<{
+    courtBookings: Record<string, VirtualCourtBooking[]>;
+    unassignedBookings: VirtualCourtBooking[];
+  }>(
+    (accumulator, booking) => {
       const { courtId } = booking;
-      if (courtId) {
+      // a booking naming a court that is not among the courts has nowhere to go: it is reported, not silently dropped
+      if (courtId && !knownCourtIds.has(courtId)) {
+        if (booking.matchUpId) unbookedMatchUpIds.push(booking.matchUpId);
+        pushGlobalLog({ method: 'generateVirtualCourts', unknownCourtBooking: booking });
+      } else if (courtId) {
         if (accumulator.courtBookings[courtId]) {
           accumulator.courtBookings[courtId].push(booking);
         } else {
@@ -95,7 +105,6 @@ export function generateVirtualCourts(params: GenerateVirtualCourtsArgs): Result
     { courtBookings: {}, unassignedBookings: [] },
   );
 
-  const unbookedMatchUpIds: string[] = [];
   const inProcessCourts = courts.map((court, index) => {
     const { courtId, courtName } = court;
     const bookingsThisCourt = courtBookings[courtId] ?? [];
@@ -111,7 +120,7 @@ export function generateVirtualCourts(params: GenerateVirtualCourtsArgs): Result
       allocatedTimeBooking,
       ...makeDeepCopy(existingBookings, false, true),
       ...bookingsThisCourt,
-    ].filter(Boolean);
+    ].filter(Boolean) as VirtualCourtAvailability['bookings'];
 
     return {
       courtId,

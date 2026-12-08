@@ -15,7 +15,8 @@ import {
 } from '@Constants/drawDefinitionConstants';
 
 export function structureSort(a: Structure | undefined, b: Structure | undefined, config?): number {
-  const getRoundTarget = (element) => firstClassOrExtension({ element, attribute: 'roundTarget', name: ROUND_TARGET });
+  const getRoundTarget = (element: Structure | undefined) =>
+    firstClassOrExtension({ element, attribute: 'roundTarget', name: ROUND_TARGET });
 
   const completed = config?.deprioritizeCompleted;
   const aggregate = config?.mode === AGGREGATE_EVENT_STRUCTURES && aggregateOrder;
@@ -23,7 +24,7 @@ export function structureSort(a: Structure | undefined, b: Structure | undefined
 
   const orderProtocol = finish || aggregate || stageOrder;
 
-  const isMain1 = (s) => s?.stage === MAIN && s?.stageSequence === 1;
+  const isMain1 = (s: Structure | undefined) => s?.stage === MAIN && s?.stageSequence === 1;
   const protocolSequence = (s): number => (isMain1(s) ? -1 : orderProtocol[s?.stage]);
 
   // a round robin is a CONTAINER: its matchUps and positionAssignments live on its groups
@@ -55,8 +56,10 @@ export function structureSort(a: Structure | undefined, b: Structure | undefined
 }
 
 export function getMinFinishingPositionRange(structure): number {
-  return (structure?.matchUps ?? []).reduce((rangeSum, matchUp) => {
-    const sum = (matchUp.finishingPositionRange?.winner ?? []).reduce((a, b) => a + b, 0);
-    return !rangeSum || sum < rangeSum ? sum : rangeSum;
-  }, undefined);
+  // only matchUps with a winner range count; a structure with none has a minimum of 0
+  const sums = (structure?.matchUps ?? [])
+    .map((matchUp: MatchUp) => matchUp.finishingPositionRange?.winner ?? [])
+    .filter((range: number[]) => range.length)
+    .map((range: number[]) => range.reduce((a, b) => a + b, 0));
+  return sums.length ? Math.min(...sums) : 0;
 }

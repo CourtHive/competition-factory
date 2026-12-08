@@ -43,7 +43,8 @@ export function participantScaleItem({
       if (itemSubject !== SCALE) return { error: INVALID_SCALE_ITEM };
 
       const accessorValue: any = accessor && getAccessorValue({ element: timeItem.itemValue, accessor });
-      const scaleValue = accessorValue?.value || timeItem.itemValue;
+      // an accessor value of 0 is a value; only an absent one falls back to the whole item value
+      const scaleValue = accessorValue?.value ?? timeItem.itemValue;
 
       const scaleItem = {
         rawValue: accessorValue && timeItem.itemValue,

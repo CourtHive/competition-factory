@@ -18,7 +18,8 @@ export function bulkUpdatePublishedEventIds({ tournamentRecord, outcomes }: Bulk
   if (!tournamentRecord) return { error: MISSING_TOURNAMENT_RECORD };
   if (!outcomes?.length) return { error: MISSING_VALUE, info: 'Missing outcomes' };
 
-  const eventIdsMap = outcomes.reduce((eventIdsMap, outcome) => {
+  // each eventId among the outcomes, with the drawIds the outcomes name for it
+  const eventIdsMap = outcomes.reduce<Record<string, string[]>>((eventIdsMap, outcome) => {
     const { drawId, eventId } = outcome;
     if (eventId && drawId) {
       if (!eventIdsMap[eventId]) {
@@ -31,14 +32,15 @@ export function bulkUpdatePublishedEventIds({ tournamentRecord, outcomes }: Bulk
   }, {});
 
   const relevantEventsIds = Object.keys(eventIdsMap);
-  const relevantEvents = tournamentRecord.events?.filter((event) => relevantEventsIds.includes(event.eventId));
-  const publishedEventIds = relevantEvents!
+  // a record without events has none to publish, exactly as one with an empty events array
+  const relevantEvents = (tournamentRecord.events ?? []).filter((event) => relevantEventsIds.includes(event.eventId));
+  const publishedEventIds = relevantEvents
     .filter((event) => {
       const pubStatus = getEventPublishStatus({ event });
       const { drawDetails, drawIds } = pubStatus ?? {};
 
       const { eventId } = event;
-      const publishedDrawIds = eventIdsMap[eventId].filter((drawId) => {
+      const publishedDrawIds = eventIdsMap[eventId].filter((drawId: string) => {
         const keyedDrawIds = drawDetails
           ? Object.keys(pubStatus!.drawDetails!).filter((drawId) => getDrawPublishStatus({ drawId, drawDetails }))
           : [];

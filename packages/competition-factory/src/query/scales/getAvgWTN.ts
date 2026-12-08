@@ -2,7 +2,7 @@ import { resolveScaleValueNumber, hasScaleValueNumber } from './resolveScaleValu
 import { getDetailsWTN } from './getDetailsWTN';
 
 // constants and types
-import { HydratedMatchUp } from '@Types/hydrated';
+import type { HydratedMatchUp, HydratedParticipant } from '@Types/hydrated';
 import { WTN } from '@Constants/ratingConstants';
 
 type GetAvgWTNArgs = {
@@ -12,9 +12,9 @@ type GetAvgWTNArgs = {
   drawId: string;
 };
 export function getAvgWTN({ eventType, matchUps, eventId, drawId }: GetAvgWTNArgs) {
-  const matchUpFormatCounts = {};
+  const matchUpFormatCounts: Record<string, number> = {};
 
-  const countMatchUpFormat = (params) => {
+  const countMatchUpFormat = (params: HydratedMatchUp) => {
     const matchUpFormat = params?.matchUpFormat;
     if (!matchUpFormat) return;
     if (!matchUpFormatCounts[matchUpFormat]) matchUpFormatCounts[matchUpFormat] = 0;
@@ -22,11 +22,11 @@ export function getAvgWTN({ eventType, matchUps, eventId, drawId }: GetAvgWTNArg
   };
   const mappedParticipants = matchUps
     .filter((matchUp) => (eventId ? matchUp.eventId === eventId : matchUp.drawId === drawId))
-    .reduce((participants, matchUp) => {
+    .reduce<Record<string, HydratedParticipant>>((participants, matchUp) => {
       countMatchUpFormat(matchUp);
       (matchUp.sides ?? [])
         .flatMap((side: any) => (side?.participant?.individualParticipants || [side?.participant]).filter(Boolean))
-        .forEach((participant) => (participants[participant.participantId] = participant));
+        .forEach((participant: HydratedParticipant) => (participants[participant.participantId] = participant));
       return participants;
     }, {});
   const eventParticipants = Object.values(mappedParticipants);
@@ -39,7 +39,10 @@ export function getAvgWTN({ eventType, matchUps, eventId, drawId }: GetAvgWTNArg
     .map((participant) => getDetailsWTN({ participant, eventType }))
     .filter(({ wtnRating }) => hasScaleValueNumber(wtnRating, { scaleName: WTN }));
 
-  const pctNoRating = ((eventParticipants.length - wtnRatings.length) / eventParticipants.length) * 100;
+  // a draw with no placed participants has nobody without a rating
+  const pctNoRating = eventParticipants.length
+    ? ((eventParticipants.length - wtnRatings.length) / eventParticipants.length) * 100
+    : 0;
 
   const wtnTotals = wtnRatings.reduce(
     (totals, wtnDetails) => {

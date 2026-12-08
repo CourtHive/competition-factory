@@ -24,6 +24,9 @@ type ScheduledRound = {
   drawName?: string;
 };
 
+/** the part of a scheduling profile whose finishing ranges are checked before any round is added */
+type ProfileRanges = { venues?: { rounds?: { winnerFinishingPositionRange?: unknown }[] }[] }[];
+
 export function generateScheduledRounds({ schedulingProfile, tournamentRecord }: GenerateSchedulingProfileArgs): {
   scheduledRounds?: ScheduledRound[];
   error?: ErrorType;
@@ -31,7 +34,18 @@ export function generateScheduledRounds({ schedulingProfile, tournamentRecord }:
   // an object that is not an array passed this check and threw in the loop below (M15, 2026-10-17)
   if (!Array.isArray(schedulingProfile)) return { error: INVALID_VALUES };
 
-  const containedStructures = getContainedStructures({
+  // a malformed range is refused before any round is added, rather than read as no filter at all
+  const malformedRange = (schedulingProfile as ProfileRanges).some((dateProfile) =>
+    (dateProfile?.venues ?? []).some((venue) =>
+      (venue?.rounds ?? []).some((round) => {
+        const range = round?.winnerFinishingPositionRange;
+        return range != null && !parseFinishingRange(range);
+      }),
+    ),
+  );
+  if (malformedRange) return { error: INVALID_VALUES };
+
+  const containedStructures: Record<string, string[]> = getContainedStructures({
     tournamentRecord,
   }).containedStructures;
   const matchUps = allTournamentMatchUps({ tournamentRecord }).matchUps ?? [];
@@ -49,18 +63,19 @@ export function generateScheduledRounds({ schedulingProfile, tournamentRecord }:
         const { drawId, winnerFinishingPositionRange, roundSegment } = round;
 
         const targetMatchUps = matchUps.filter((matchUp) => {
-          const targetRange =
-            winnerFinishingPositionRange?.indexOf('-') > 0 && winnerFinishingPositionRange.split('-').map((x) => +x);
+          const targetRange = winnerFinishingPositionRange != null && parseFinishingRange(winnerFinishingPositionRange);
           const range = matchUp.finishingPositionRange?.winner;
 
           return (
             matchUp.drawId === drawId &&
             (!round.roundNumber || matchUp.roundNumber === round.roundNumber) &&
-            (!range ||
-              !targetRange ||
-              intersection(range, targetRange).length === 2 ||
-              (unique(range).length === unique(targetRange).length &&
-                intersection(range, targetRange).length === unique(range).length))
+            // a finishing-range filter selects only matchUps that have a range matching it: a matchUp without one
+            // (an ad hoc round) is selected only when no range is requested
+            (!targetRange ||
+              (!!range &&
+                (intersection(range, targetRange).length === 2 ||
+                  (unique(range).length === unique(targetRange).length &&
+                    intersection(range, targetRange).length === unique(range).length))))
           );
         });
 
@@ -106,4 +121,11 @@ export function generateScheduledRounds({ schedulingProfile, tournamentRecord }:
   }
 
   return { scheduledRounds };
+}
+
+/** a winner finishing position range is written 'low-high', both whole numbers: e.g. '1-2' or '9-16' */
+function parseFinishingRange(range: unknown): number[] | undefined {
+  if (typeof range !== 'string') return undefined;
+  const match = /^(\d+)-(\d+)$/.exec(range.trim());
+  return match ? [+match[1], +match[2]] : undefined;
 }

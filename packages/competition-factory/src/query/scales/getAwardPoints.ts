@@ -18,11 +18,11 @@ export function getAwardPoints({
   flights,
   level,
 }: GetAwardPointsArgs) {
-  const getFlightValue = (flightNumber, targetElement) => {
+  const getFlightValue = (flightNumber: number | undefined, targetElement) => {
     if (!flightNumber) return;
     if (Array.isArray(targetElement)) {
       const arrayMember = targetElement.find((m) => m.flight === flightNumber || m.f === flightNumber);
-      return arrayMember?.value || arrayMember?.v; // no member for this flight: no flight value
+      return arrayMember?.value ?? arrayMember?.v; // no member for this flight: no flight value
     }
     if (typeof targetElement === 'object') {
       const flights = targetElement.flights || targetElement.f;
@@ -30,15 +30,17 @@ export function getAwardPoints({
     }
   };
 
-  const getValue = (obj, flightNumber) => {
-    const objectValue = obj?.value || obj?.v || (isConvertableInteger(obj) ? obj : 0);
+  // the value a definition sets, or undefined when it sets none: an explicit 0 is "no points" and is a value
+  const getValue = (obj, flightNumber: number | undefined): { value?: number } => {
     const targetElement = getTargetElement(level, obj?.level);
-    const flightValue = getFlightValue(flightNumber, targetElement);
-    const value = flightValue || (isConvertableInteger(targetElement) && targetElement) || objectValue;
+    const value = [getFlightValue(flightNumber, targetElement), targetElement, obj?.value ?? obj?.v ?? obj].find(
+      (candidate) => (typeof candidate === 'number' && Number.isFinite(candidate)) || isConvertableInteger(candidate),
+    );
     return { value };
   };
 
   let awardPoints = 0;
+  let awardDefined = false;
   let requireWin: boolean | undefined;
   let s, t, d;
 
@@ -65,9 +67,14 @@ export function getAwardPoints({
     s = getValue(sizeDefined, flightNumber).value;
     t = getValue(thresholdMatched, flightNumber).value;
     d = getValue(defaultDef, flightNumber).value;
-    awardPoints = s || t || d;
+    // the most specific definition that sets a value decides, even when that value is 0
+    awardPoints = s ?? t ?? d ?? 0;
+    awardDefined = [s, t, d].some((value) => value !== undefined);
 
-    requireWin = (s && sizeDefined.requireWin) || (t && thresholdMatched.requireWin) || defaultDef?.requireWin;
+    requireWin =
+      (s !== undefined && sizeDefined.requireWin) ||
+      (t !== undefined && thresholdMatched.requireWin) ||
+      defaultDef?.requireWin;
   } else if (typeof valueObj === 'object') {
     let sizeDefined = hasDrawSize ? valueObj?.drawSizes?.[drawSize] : undefined;
     let defaultDef = valueObj;
@@ -77,17 +84,20 @@ export function getAwardPoints({
     }
     s = getValue(sizeDefined, flightNumber).value;
     d = getValue(defaultDef, flightNumber).value;
-    awardPoints = s || d;
+    awardPoints = s ?? d ?? 0;
+    awardDefined = [s, d].some((value) => value !== undefined);
 
-    requireWin = s ? sizeDefined.requireWin : defaultDef?.requireWin;
+    requireWin = s === undefined ? defaultDef?.requireWin : sizeDefined.requireWin;
   } else if (isConvertableInteger(valueObj) && winAccessor === undefined) {
     // when using participantWon non-objects are not valid
     awardPoints = valueObj;
+    awardDefined = true;
   }
 
   if (flightNumber && flights?.pct?.[flightNumber]) {
     awardPoints = Math.round(awardPoints * flights.pct[flightNumber]);
   }
 
-  return { awardPoints, requireWin };
+  // awardDefined tells an explicit 0 ("no points") from no award at all
+  return { awardPoints, awardDefined, requireWin };
 }

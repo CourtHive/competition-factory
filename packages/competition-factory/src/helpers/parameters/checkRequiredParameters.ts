@@ -7,9 +7,10 @@ import { intersection } from '@Tools/arrays';
 
 // Constants and types
 import { IDENTIFIER, RESOURCE_SUB_TYPE, RESOURCE_TYPE } from '@Constants/resourceConstants';
+import type { ErrorType } from '@Constants/errorConditionConstants';
 import { DOUBLES, SINGLES, TEAM } from '@Constants/eventConstants';
 import { validStages } from '@Constants/drawDefinitionConstants';
-import { ResultType } from '@Types/factoryTypes';
+import type { ResultType } from '@Types/factoryTypes';
 import {
   EVENT_NOT_FOUND,
   INVALID_EVENT_TYPE,
@@ -94,15 +95,15 @@ type RequiredParams = {
 }[];
 
 const validators = {
-  [ONLINE_RESOURCE]: (value) =>
+  [ONLINE_RESOURCE]: (value: object) =>
     intersection(Object.keys(value), [RESOURCE_SUB_TYPE, RESOURCE_TYPE, IDENTIFIER]).length === 3,
-  [UUIDS]: (value) => !value || (Array.isArray(value) && value.every(isString)),
-  [TIE_FORMAT]: (value) => !validateTieFormat({ tieFormat: value }).error,
-  [EVENT_TYPE]: (value) => [SINGLES, DOUBLES, TEAM].includes(value),
-  [ENTRY_STAGE]: (value) => validStages.includes(value),
+  [UUIDS]: (value: unknown) => !value || (Array.isArray(value) && value.every(isString)),
+  [TIE_FORMAT]: (value: unknown) => !validateTieFormat({ tieFormat: value }).error,
+  [EVENT_TYPE]: (value: unknown) => ([SINGLES, DOUBLES, TEAM] as readonly unknown[]).includes(value),
+  [ENTRY_STAGE]: (value: unknown) => (validStages as readonly unknown[]).includes(value),
 };
 
-const errors = {
+const errors: Partial<Record<string, ErrorType>> = {
   [TOURNAMENT_RECORDS]: MISSING_TOURNAMENT_RECORDS,
   [TOURNAMENT_RECORD]: MISSING_TOURNAMENT_RECORD,
   [POLICY_DEFINITIONS]: MISSING_POLICY_DEFINITION,
@@ -133,7 +134,7 @@ const errors = {
   [STAGE]: MISSING_STAGE,
 };
 
-const paramTypes = {
+const paramTypes: Partial<Record<string, string>> = {
   [TOURNAMENT_RECORDS]: OBJECT,
   [POLICY_DEFINITIONS]: OBJECT,
   [TOURNAMENT_RECORD]: OBJECT,
@@ -168,7 +169,7 @@ export function checkRequiredParameters(
 
   if (!Array.isArray(requiredParams)) return { error: INVALID_VALUES };
 
-  const { paramError, errorParam } = findParamError(params, requiredParams);
+  const { paramError, errorParam } = findParamError(params!, requiredParams);
   if (!paramError) return { valid: true };
 
   const error =
@@ -188,27 +189,27 @@ export function checkRequiredParameters(
   });
 }
 
-function getIntersection(params, constraint) {
+function getIntersection(params: object, constraint: object) {
   const paramKeys = Object.keys(params);
   const constraintKeys = Object.keys(constraint);
   return intersection(paramKeys, constraintKeys);
 }
 
-function getOneOf(params, _oneOf) {
+function getOneOf(params: object, _oneOf?: Record<string, boolean>) {
   if (!_oneOf) return;
   const overlap = getIntersection(params, _oneOf);
   if (overlap.length !== 1) return { error: INVALID_VALUES };
-  return overlap.reduce((attr, param) => ({ ...attr, [param]: true }), {});
+  return overlap.reduce<Partial<Record<string, true>>>((attr, param) => ({ ...attr, [param]: true }), {});
 }
 
-function getAnyOf(params, _anyOf) {
+function getAnyOf(params: Record<string, unknown>, _anyOf?: Record<string, boolean>) {
   if (!_anyOf) return;
   const overlap = getIntersection(params, _anyOf).filter((param) => params[param]);
   if (overlap.length < 1) return { error: INVALID_VALUES };
-  return overlap.reduce((attr, param) => ({ ...attr, [param]: true }), {});
+  return overlap.reduce<Partial<Record<string, true>>>((attr, param) => ({ ...attr, [param]: true }), {});
 }
 
-function findParamError(params, requiredParams) {
+function findParamError(params: Record<string, unknown>, requiredParams: RequiredParams) {
   let errorParam, paramInfo;
   const paramError = requiredParams.find(({ _ofType, _oneOf, _anyOf, _validate, _info, ...attrs }) => {
     const oneOf = _oneOf && getOneOf(params, _oneOf);
@@ -244,7 +245,7 @@ function findParamError(params, requiredParams) {
   return { paramError, errorParam, paramInfo };
 }
 
-function invalidType(params, param, _ofType) {
+function invalidType(params: Record<string, unknown>, param: string, _ofType?: string) {
   _ofType = _ofType || paramTypes[param] || 'string';
   if (_ofType === 'array') {
     return !Array.isArray(params[param]);
@@ -252,7 +253,7 @@ function invalidType(params, param, _ofType) {
   return typeof params[param] !== _ofType;
 }
 
-function checkValidation(value, validate) {
-  if (isFunction(validate)) return validate(value);
+function checkValidation(value: unknown, validate: unknown) {
+  if (isFunction(validate)) return (validate as (input: unknown) => unknown)(value);
   return true;
 }

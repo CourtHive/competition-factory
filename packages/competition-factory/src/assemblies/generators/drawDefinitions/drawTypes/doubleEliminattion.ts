@@ -9,7 +9,21 @@ import { MAIN, BACKDRAW, DECIDER, CONSOLATION, PLAY_OFF } from '@Constants/drawD
 import { SUCCESS } from '@Constants/resultConstants';
 import { Structure } from '@Types/tournamentTypes';
 
-export function generateDoubleElimination({ structureName, matchUpType, idPrefix, drawSize, isMock, uuids }) {
+export function generateDoubleElimination({
+  structureName,
+  matchUpType,
+  idPrefix,
+  drawSize,
+  isMock,
+  uuids,
+}: {
+  drawSize: number;
+  structureName?: string;
+  matchUpType?: string;
+  idPrefix?: string;
+  isMock?: boolean;
+  uuids?: string[];
+}) {
   const structures: Structure[] = [];
 
   // feedIn MAIN structure needs 1st round feed and final round feed

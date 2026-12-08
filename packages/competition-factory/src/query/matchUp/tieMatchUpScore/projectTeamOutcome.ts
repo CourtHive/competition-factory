@@ -29,10 +29,15 @@ function bothTeamsAssigned({ matchUp, structure, drawDefinition }: Parameters<ty
   return (
     !!first?.participantId &&
     !!second?.participantId &&
-    !first.bye &&
-    !second.bye &&
+    !isBye(first) &&
+    !isBye(second) &&
     first.participantId !== second.participantId
   );
+}
+
+/** only a hydrated side or a position assignment can be a bye; a stored side has no such flag */
+function isBye(seat: object) {
+  return 'bye' in seat && !!seat.bye;
 }
 
 function bracketSeats({ matchUp, structure, drawDefinition }: Parameters<typeof generateTieMatchUpScore>[0]) {

@@ -103,6 +103,9 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
+// a notice for a matchUp, a draw or a structure's assignments is buffered under its tournament and the entity's id
+const heldKey = (tournamentId: string, entityId: string) => `${tournamentId}|${entityId}`;
+
 function fresh(drawProfile = {}, policyDefinitions = {}, nonRandom = 1, hasLineUps = true) {
   vi.useFakeTimers({ toFake: ['Date'] });
   vi.setSystemTime(new Date('2026-11-08T12:00:00.000Z'));
@@ -273,7 +276,11 @@ it('clearing a double exit shares the reset score with its unwound product', () 
 });
 
 it('writes a TEAM line finishing order before its scored-time schedule and interleaves its notices', () => {
-  const { drawId, matchUps } = fresh({ drawSize: 4, eventType: TEAM, tieFormat: resolveTieFormat(USTA_COLLEGE) });
+  const { drawId, matchUps, record } = fresh({
+    drawSize: 4,
+    eventType: TEAM,
+    tieFormat: resolveTieFormat(USTA_COLLEGE),
+  });
   const dual = matchUps.find((m) => m.tieMatchUps?.length && m.roundNumber === 1 && m.roundPosition === 1)!;
   const line = dual.tieMatchUps![0];
   const buffers: { topic: string; key?: string }[][] = [];
@@ -294,10 +301,10 @@ it('writes a TEAM line finishing order before its scored-time schedule and inter
   expect(keys.indexOf('orderOfFinish')).toBeGreaterThan(-1);
   expect(keys.indexOf('schedule')).toBeGreaterThan(keys.indexOf('orderOfFinish'));
   expect(buffers.at(-1)).toEqual([
-    { topic: UPDATE_INCONTEXT_MATCHUP, key: line.matchUpId },
-    { topic: MODIFY_MATCHUP, key: line.matchUpId },
-    { topic: UPDATE_INCONTEXT_MATCHUP, key: dual.matchUpId },
-    { topic: MODIFY_MATCHUP, key: dual.matchUpId },
+    { topic: UPDATE_INCONTEXT_MATCHUP, key: heldKey(record.tournamentId, line.matchUpId) },
+    { topic: MODIFY_MATCHUP, key: heldKey(record.tournamentId, line.matchUpId) },
+    { topic: UPDATE_INCONTEXT_MATCHUP, key: heldKey(record.tournamentId, dual.matchUpId) },
+    { topic: MODIFY_MATCHUP, key: heldKey(record.tournamentId, dual.matchUpId) },
   ]);
 });
 
@@ -404,11 +411,11 @@ it('a carry correction preserves raw notice interleaving and the landing reset k
   });
   writeNative('d', source.matchUpId, scenario.steps[0].outcome as object, scenario.steps[0].params);
   expect(buffers.at(-1)).toEqual([
-    { topic: UPDATE_INCONTEXT_MATCHUP, key: source.matchUpId },
-    { topic: MODIFY_MATCHUP, key: source.matchUpId },
-    { topic: MODIFY_MATCHUP, key: relay.matchUpId },
-    { topic: UPDATE_INCONTEXT_MATCHUP, key: landing.matchUpId },
-    { topic: MODIFY_MATCHUP, key: landing.matchUpId },
+    { topic: UPDATE_INCONTEXT_MATCHUP, key: heldKey(record.tournamentId, source.matchUpId) },
+    { topic: MODIFY_MATCHUP, key: heldKey(record.tournamentId, source.matchUpId) },
+    { topic: MODIFY_MATCHUP, key: heldKey(record.tournamentId, relay.matchUpId) },
+    { topic: UPDATE_INCONTEXT_MATCHUP, key: heldKey(record.tournamentId, landing.matchUpId) },
+    { topic: MODIFY_MATCHUP, key: heldKey(record.tournamentId, landing.matchUpId) },
   ]);
   expect(Object.keys(landing).indexOf('winningSide')).toBeGreaterThan(Object.keys(landing).indexOf('matchUpFormat'));
   expect(landing.score).toBe(toBePlayed.score);
@@ -710,9 +717,15 @@ it(
     expect(Object.hasOwn(dual, 'tieFormatId')).toBe(false);
     expect(observed.at(-1)?.[0]).toBe(UPDATE_INCONTEXT_MATCHUP);
     const buffer = buffers.at(-1)!;
-    const lineCallback = buffer.findIndex((n) => n.topic === UPDATE_INCONTEXT_MATCHUP && n.key === line.matchUpId);
+    const lineCallback = buffer.findIndex(
+      (n) => n.topic === UPDATE_INCONTEXT_MATCHUP && n.key === heldKey(record.tournamentId, line.matchUpId),
+    );
     const otherModifications = buffer.flatMap((n, index) =>
-      n.topic === MODIFY_MATCHUP && n.key !== line.matchUpId && n.key !== dual.matchUpId ? [index] : [],
+      n.topic === MODIFY_MATCHUP &&
+      n.key !== heldKey(record.tournamentId, line.matchUpId) &&
+      n.key !== heldKey(record.tournamentId, dual.matchUpId)
+        ? [index]
+        : [],
     );
     expect(lineCallback).toBeGreaterThanOrEqual(0);
     expect(otherModifications).toEqual([]);
@@ -787,7 +800,9 @@ it('announces a recursive BYE chain from the deepest child back to its parent', 
   setSubscriptions({ subscriptions: { [MODIFY_POSITION_ASSIGNMENTS]: () => undefined } });
   const record = Object.values(getTournamentRecords())[0] as Tournament;
   const structures = record.events![0].drawDefinitions![0].structures!;
-  const names = new Map(structures.map((structure) => [structure.structureId, structure.structureName]));
+  const names = new Map(
+    structures.map((structure) => [heldKey(record.tournamentId, structure.structureId), structure.structureName]),
+  );
   const buffers: string[][] = [];
   const provider = getProvider();
   const clear = provider.deleteNotices;
@@ -879,7 +894,9 @@ it('announces an own BYE seat placed by the recursion after its deeper child', (
   const first = matchUpsOf(east)!.find((matchUp) => matchUp.roundNumber === 1 && matchUp.roundPosition === 1)!;
   const second = matchUpsOf(east)!.find((matchUp) => matchUp.roundNumber === 1 && matchUp.roundPosition === 2)!;
   write(drawId, first.matchUpId, { matchUpStatus: DOUBLE_WALKOVER });
-  const names = new Map(structures.map((structure) => [structure.structureId, structure.structureName]));
+  const names = new Map(
+    structures.map((structure) => [heldKey(record.tournamentId, structure.structureId), structure.structureName]),
+  );
   const buffers: string[][] = [];
   const provider = getProvider();
   const clear = provider.deleteNotices;
@@ -1368,7 +1385,12 @@ it('returns the standing BYE structure assignment only for the seat actually cle
   let returns = 0;
   vi.spyOn(provider, 'addNotice').mockImplementation((notice, ...args) => {
     const { topic, key } = notice as { topic: string; key?: string };
-    if (counter.active && topic === MODIFY_POSITION_ASSIGNMENTS && key === structure.structureId) returns++;
+    if (
+      counter.active &&
+      topic === MODIFY_POSITION_ASSIGNMENTS &&
+      key === heldKey(record.tournamentId, structure.structureId)
+    )
+      returns++;
     return add(notice, ...args);
   });
   setSubscriptions({ subscriptions: { [MODIFY_POSITION_ASSIGNMENTS]: () => undefined } });
@@ -1392,8 +1414,8 @@ it('returns the carrier assignment before announcing its BYE provenance', () => 
     const { topic, key } = notice as { topic: string; key?: string };
     if (
       counter.active &&
-      ((topic === MODIFY_POSITION_ASSIGNMENTS && key === structure.structureId) ||
-        (topic === MODIFY_MATCHUP && key === relay.matchUpId))
+      ((topic === MODIFY_POSITION_ASSIGNMENTS && key === heldKey(record.tournamentId, structure.structureId)) ||
+        (topic === MODIFY_MATCHUP && key === heldKey(record.tournamentId, relay.matchUpId)))
     )
       topics.push(topic);
     return add(notice, ...args);

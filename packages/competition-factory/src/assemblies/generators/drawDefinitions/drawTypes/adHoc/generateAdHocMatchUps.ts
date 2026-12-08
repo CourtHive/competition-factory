@@ -137,10 +137,8 @@ function generateFromParams(params: GenerateAdHocMatchUpsArgs): GeneratedAdHocMa
   };
 
   const matchUps = participantIdPairings?.map((pairing, i) => {
-    const idStack = pairing?.participantIds ?? [undefined, undefined];
-    // ensure there are always 2 sides in generated matchUps
-    idStack.push(...[undefined, undefined]);
-    const participantIds = idStack.slice(0, 2);
+    // always 2 sides in generated matchUps; the caller's pairing is read, never padded
+    const participantIds = [...(pairing?.participantIds ?? []), undefined, undefined].slice(0, 2);
     const sides = participantIds.map((participantId, i) =>
       definedAttributes({
         sideNumber: i + 1,

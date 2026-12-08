@@ -54,7 +54,15 @@ export function modifyIndividualParticipantIds({ individualParticipantIds, group
     });
   }
 
-  // integrity chck to ensure only individuals can be added to groupings
+  // an id that names no participant is not found; one naming a participant that is not an individual is invalid
+  const notFound = individualParticipantIds.find(
+    (participantId) =>
+      typeof participantId === 'string' &&
+      !tournamentParticipants.some((tournamentParticipant) => tournamentParticipant.participantId === participantId),
+  );
+  if (notFound) return decorateResult({ result: { participantId: notFound, error: PARTICIPANT_NOT_FOUND }, stack });
+
+  // integrity check to ensure only individuals can be added to groupings
   const invalidParticipantIds = individualParticipantIds.filter((participantId) => {
     const participant = tournamentParticipants.find(
       (tournamentParticipant) => tournamentParticipant.participantId === participantId,

@@ -6,7 +6,7 @@ import { matchUpsOf, structuresOf } from '@Helpers/drawTopology/structureMembers
 import { findDrawMatchUp } from '@Acquire/findDrawMatchUp';
 
 // constants and types
-import type { Structure } from '@Types/tournamentTypes';
+import type { DelegatedOutcome, MatchUp, Structure } from '@Types/tournamentTypes';
 import { DELEGATED_OUTCOME } from '@Constants/extensionConstants';
 import {
   INVALID_VALUES,
@@ -94,12 +94,15 @@ function holdingStructureId(structure: Structure | undefined, matchUpId: string)
   return (group ?? structure)?.structureId;
 }
 
-function withDerivedSideStrings(outcome, matchUp) {
+function withDerivedSideStrings(outcome: DelegatedOutcome, matchUp?: MatchUp) {
   const params = {
     sets: outcome.score.sets,
     winningSide: outcome.winningSide,
     matchUpStatus: outcome.matchUpStatus,
     matchUpFormat: outcome.matchUpFormat ?? matchUp?.matchUpFormat,
+    // each side's string reads from that side's perspective, whoever won (winner-first would print the
+    // winner's score on both sides when side two wins)
+    winnerFirst: false,
   };
   const side1 = generateScoreString(params);
   const side2 = generateScoreString({ ...params, reversed: true });

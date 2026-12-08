@@ -1,8 +1,9 @@
 import { createTeamsFromParticipantAttributes } from '@Mutate/participants/createTeamsFromAttributes';
 import { getParticipantId } from '@Functions/global/extractors';
-import { generateParticipants } from './generateParticipants';
+import { generateParticipants, individualParticipantsCountOf } from './generateParticipants';
+import { countedGenders } from './generatePersons';
 import { getParticipantsCount } from './getParticipantsCount';
-import { addParticipantsRecorded } from './recordedWrites';
+import { addParticipantsRecorded, storedParticipants } from './recordedWrites';
 import { generateRange } from '@Tools/arrays';
 
 // constants and types
@@ -24,6 +25,24 @@ type AddTournamentParticipantsArgs = {
   startDate?: string;
   uuids?: string[];
 };
+/**
+ * A draw's or event's gender overrides the tournament-level sex: the shared pool then holds the persons that gender
+ * was counted for beside the persons of the tournament's sex. The tournament's sex becomes a count of every person
+ * the pool draws, exactly as it was read before, so seeded pools are unchanged; only a sex and counts given together
+ * by the caller at one level are a contradiction (refused by generatePersons).
+ */
+function overriddenSex<T extends Parameters<typeof generateParticipants>[0]>(profile: T): T {
+  const { sex, gendersCount } = profile;
+  const other = (sex === MALE && FEMALE) || (sex === FEMALE && MALE) || undefined;
+  if (!other || !gendersCount?.[other]) return profile;
+  const count = Math.max(individualParticipantsCountOf(profile), 1);
+  return {
+    ...profile,
+    sex: undefined,
+    gendersCount: { ...gendersCount, [sex as string]: gendersCount[sex as string] || count },
+  };
+}
+
 export function addTournamentParticipants({
   participantsProfile,
   tournamentRecord,
@@ -35,33 +54,34 @@ export function addTournamentParticipants({
 }: AddTournamentParticipantsArgs): ResultType & { addedCount?: number } {
   if (participantsProfile?.participantsCount === 0) return { addedCount: 0, ...SUCCESS };
 
-  const { participantsCount, participantType, largestTeamDraw, largestTeamSize, gendersCount, teamGenders } =
-    getParticipantsCount({
-      participantsProfile,
-      eventProfiles,
-      drawProfiles,
-    });
+  const counted = getParticipantsCount({ participantsProfile, eventProfiles, drawProfiles });
+  if (counted.error) return counted;
+  const { participantsCount, participantType, largestTeamDraw, largestTeamSize, gendersCount, teamGenders } = counted;
 
   const teamKey = participantsProfile?.teamKey;
   // the profile's own pool, then the call's (an undefined top-level `uuids` replaced the profile's)
   const idPool = participantsProfile?.uuids ?? uuids;
 
-  const generated = generateParticipants({
+  const generationProfile = {
     consideredDate: startDate,
     consideredEndDate: tournamentRecord?.endDate,
     ...participantsProfile,
     participantsCount,
     participantType,
     uuids: idPool,
-    gendersCount,
+    // a gender tallied at 0 was not requested; an explicit 0 would ask for none of it
+    gendersCount: gendersCount && countedGenders(gendersCount),
     random,
-  });
+  };
+  const generated = generateParticipants(overriddenSex(generationProfile));
   if (generated.error) return generated;
-  const participants = generated.participants as Participant[];
+  const generatedParticipants = generated.participants as Participant[];
 
   let addedCount = 0;
-  let result = addParticipantsRecorded({ tournamentRecord, participants });
+  let result = addParticipantsRecorded({ tournamentRecord, participants: generatedParticipants });
   if (result.error) return result;
+  // the participants as stored (addParticipants stores normalized copies): teams are dealt by their normalized sex
+  const participants = storedParticipants(tournamentRecord, generatedParticipants);
   addedCount += result.addedCount!;
 
   if (teamKey) {

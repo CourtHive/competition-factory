@@ -2,10 +2,21 @@ import { addStructureParticipation } from '@Query/matchUps/addStructureParticipa
 import { addScheduleItem } from '@Query/matchUps/addScheduleItem';
 import { pushGlobalLog } from '@Functions/global/globalLog';
 
+import type { MappedParticipant } from '@Types/factoryTypes';
+import type { HydratedSide } from '@Types/hydrated';
+
 // constants
 import { PAIR, TEAM_PARTICIPANT } from '@Constants/participantConstants';
 import { DEFAULTED, WALKOVER } from '@Constants/matchUpStatusConstants';
 import { TEAM } from '@Constants/matchUpTypes';
+
+// The participant query builds maps keyed by id before it emits the corresponding arrays.
+type IndexedParticipant = Omit<MappedParticipant, 'matchUps' | 'draws' | 'events'> & {
+  matchUps: Exclude<MappedParticipant['matchUps'], unknown[]>;
+  draws: Exclude<MappedParticipant['draws'], unknown[]>;
+  events: Exclude<MappedParticipant['events'], unknown[]>;
+};
+type IndexedParticipants = Record<string, IndexedParticipant>;
 
 export function processSides(params) {
   const {
@@ -48,7 +59,7 @@ export function processSides(params) {
     Object.assign(
       {},
       ...sides
-        .map(({ sideNumber }, i) => {
+        .map(({ sideNumber }: HydratedSide, i: number) => {
           const opponentParticipantId = sides[1 - i].participantId;
           return (
             sideNumber && {
@@ -66,6 +77,9 @@ export function processSides(params) {
     const participantWon = winningSide === sideNumber;
 
     const getOpponentInfo = (opponentParticipantId) => {
+      // an undecided opponent (the opposite side not yet assigned) is no opponent: it has no info to report
+      if (!opponentParticipantId) return [];
+
       const opponent = participantMap[opponentParticipantId]?.participant;
       const participantType = opponent?.participantType;
       const info = [
@@ -88,7 +102,7 @@ export function processSides(params) {
       return info;
     };
 
-    const addMatchUp = (participantId, opponentParticipantId) => {
+    const addMatchUp = (participantId: string, opponentParticipantId: string | undefined) => {
       if (withMatchUps) {
         participantMap[participantId].matchUps[matchUpId] = {
           participantWon,
@@ -154,8 +168,17 @@ export function processSides(params) {
       }
     };
 
-    const addPartner = ({ participant, partnerParticipantId }) => {
-      const addPartnerParticiapntId = (element, partnerParticipantId) => {
+    const addPartner = ({
+      participant,
+      partnerParticipantId,
+    }: {
+      participant: IndexedParticipant;
+      partnerParticipantId?: string;
+    }) => {
+      const addPartnerParticiapntId = (
+        element: { partnerParticipantIds?: (string | undefined)[] } | undefined,
+        partnerParticipantId: string | undefined,
+      ) => {
         if (element) {
           element.partnerParticipantIds ??= [];
           if (!element.partnerParticipantIds.includes(partnerParticipantId))
@@ -239,7 +262,7 @@ function processTieMatchUpData({
   drawId,
 }) {
   if (withTeamMatchUps) {
-    const addTeamMatchUp = (id) =>
+    const addTeamMatchUp = (id: string) =>
       (participantMap[id].matchUps[matchUpTieId] = {
         participantWon: tieWinningSide === sideNumber,
         matchUpId: matchUpTieId,
@@ -247,21 +270,23 @@ function processTieMatchUpData({
         sideNumber,
       });
     addTeamMatchUp(participantId);
-    individualParticipantIds.forEach(addTeamMatchUp);
+    // an individual missing from the record has no entry in the participant map to write to
+    individualParticipantIds.forEach((id: string) => participantMap[id] && addTeamMatchUp(id));
   }
 
   if (withDraws && !participantMap[participantId].draws[drawId]) {
-    const teamParticipantId = matchUpSides.find((s) => s.sideNumber === sideNumber)?.participant?.participantId;
+    const teamParticipantId = matchUpSides.find((s: HydratedSide) => s.sideNumber === sideNumber)?.participant
+      ?.participantId;
     const teamEntryStatus = participantMap[teamParticipantId]?.draws?.[drawId]?.entryStatus;
 
-    const addDrawData = (id) =>
+    const addDrawData = (id: string) =>
       (participantMap[id].draws[drawId] = {
         entryStatus: teamEntryStatus,
         eventId,
         drawId,
       });
     addDrawData(participantId);
-    individualParticipantIds.forEach(addDrawData);
+    individualParticipantIds.forEach((id: string) => participantMap[id] && addDrawData(id));
   }
 }
 
@@ -276,6 +301,17 @@ function processPairParticipants({
   addMatchUp,
   addPartner,
   eventId,
+}: {
+  individualParticipantIds: string[];
+  opponentParticipantId?: string;
+  participantMap: IndexedParticipants;
+  matchUpSides?: HydratedSide[];
+  participantId: string;
+  sideNumber?: number;
+  withEvents?: boolean;
+  addMatchUp: (id: string, opponentId?: string) => void;
+  addPartner: (args: { participant: IndexedParticipant; partnerParticipantId?: string }) => void;
+  eventId: string;
 }) {
   individualParticipantIds.forEach((id) => participantMap[id] && addMatchUp(id, opponentParticipantId));
 
@@ -301,9 +337,10 @@ function processPairParticipants({
   }
 
   individualParticipantIds.forEach((id, i) => {
+    // a pair with fewer than two individuals has no partner to record
     const partnerParticipantId = individualParticipantIds[1 - i];
     const participant = participantMap[id];
-    if (participant) addPartner({ participant, partnerParticipantId });
+    if (participant && partnerParticipantId) addPartner({ participant, partnerParticipantId });
   });
 }
 
@@ -315,8 +352,10 @@ function updateWinLossCounters({
   participantId,
   matchUpType,
 }) {
-  const processParticipantId = (id) => {
-    const counters = participantMap[id].counters;
+  const processParticipantId = (id: string) => {
+    // an individual missing from the record has no counters to record its result on
+    const counters = participantMap[id]?.counters;
+    if (!counters) return;
     // matchUpType comes from the record: only a type the counters hold is counted, never an inherited key such as
     // "__proto__" or "constructor", whose counts would land on Object.prototype or the Object built-in
     const typeCounters = Object.hasOwn(counters, matchUpType) ? counters[matchUpType] : undefined;

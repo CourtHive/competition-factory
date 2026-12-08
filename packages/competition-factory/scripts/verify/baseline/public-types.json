@@ -64,7 +64,7 @@
     },
     "allocateTeamMatchUpCourts": {
       "param:index": 1,
-      "ret:index": 6
+      "ret:index": 3
     },
     "allTournamentMatchUps": {
       "param:index": 4,
@@ -121,6 +121,9 @@
     },
     "bulkUpdateCourtAssignments": {
       "param:index": 1
+    },
+    "bulkUpdatePublishedEventIds": {
+      "ret:index": 1
     },
     "calculateScheduleTimes": {
       "param:index": 1
@@ -209,7 +212,7 @@
       "param:index": 1
     },
     "findMatchUp": {
-      "ret:index": 7
+      "ret:index": 6
     },
     "findMatchUpFormatTiming": {
       "param:index": 1
@@ -309,7 +312,7 @@
     },
     "getAllStructureMatchUps": {
       "param:index": 4,
-      "ret:index": 6
+      "ret:index": 9
     },
     "getAppliedPolicies": {
       "ret:index": 2
@@ -392,7 +395,8 @@
       "param:index": 1
     },
     "getLinkedTournamentIds": {
-      "param:index": 1
+      "param:index": 1,
+      "ret:index": 1
     },
     "getMatchUpCheckInState": {
       "param:index": 1
@@ -628,7 +632,7 @@
     },
     "orderCollectionDefinitions": {
       "param:index": 1,
-      "ret:index": 6
+      "ret:index": 3
     },
     "positionActions": {
       "param:index": 1,
@@ -695,7 +699,7 @@
     },
     "removeMatchUpCourtAssignment": {
       "param:index": 1,
-      "ret:index": 6
+      "ret:index": 3
     },
     "removeMatchUpScorekeeper": {
       "param:index": 1
@@ -750,7 +754,7 @@
     },
     "setDelegatedOutcome": {
       "param:index": 1,
-      "ret:index": 6
+      "ret:index": 3
     },
     "setEventDisplay": {
       "param:index": 1
@@ -903,9 +907,6 @@
     },
     "matchUps.getRoundMatchUps": {
       "ret:index": 2
-    },
-    "matchUps.participantScheduledMatchUps": {
-      "param:index": 1
     },
     "positionTargets": {
       "param:index": 1,
@@ -1064,11 +1065,14 @@
     "GetMatchUpsArgs": {
       "type:index": 4
     },
+    "GroupedMatchUp": {
+      "type:index": 6
+    },
     "GroupInfo": {
       "type:index": 1
     },
     "GroupsMatchUpsResult": {
-      "type:index": 3
+      "type:index": 2
     },
     "HydratedCourt": {
       "type:index": 1
@@ -1104,7 +1108,7 @@
       "type:index": 1
     },
     "MappedParticipant": {
-      "type:index": 10
+      "type:index": 11
     },
     "MatchUp": {
       "type:index": 3

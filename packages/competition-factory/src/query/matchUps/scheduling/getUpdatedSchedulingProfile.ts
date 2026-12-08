@@ -4,13 +4,24 @@ import { extractDate } from '@Tools/dateTime';
 // types
 import type { ScheduleProfileDate } from '@Types/tournamentTypes';
 
-export function getUpdatedSchedulingProfile({ schedulingProfile, venueIds, eventIds, drawIds }) {
+export function getUpdatedSchedulingProfile({
+  schedulingProfile,
+  venueIds,
+  eventIds,
+  drawIds,
+}: {
+  schedulingProfile: ScheduleProfileDate[];
+  venueIds?: readonly string[];
+  eventIds?: readonly (string | undefined)[];
+  drawIds?: readonly (string | undefined)[];
+}) {
   const issues: string[] = [];
   const updatedSchedulingProfile = schedulingProfile
     ?.map((dateSchedulingProfile) => {
       const date = extractDate(dateSchedulingProfile?.scheduleDate);
       if (!date) {
-        issues.push(`Invalid date: ${dateSchedulingProfile?.scheduledDate}`);
+        // the issue names the stored value that failed to read as a date
+        issues.push(`Invalid date: ${dateSchedulingProfile?.scheduleDate}`);
         return undefined;
       }
 
@@ -23,8 +34,9 @@ export function getUpdatedSchedulingProfile({ schedulingProfile, venueIds, event
             return undefined;
           }
 
-          const filteredRounds = rounds.filter((round) => {
-            const validEventIdAndDrawId = eventIds.includes(round.eventId) && drawIds.includes(round.drawId);
+          // a venue without rounds (an imported record's) profiles nothing, as an empty rounds array does
+          const filteredRounds = (rounds ?? []).filter((round) => {
+            const validEventIdAndDrawId = eventIds!.includes(round.eventId) && drawIds!.includes(round.drawId);
             if (!validEventIdAndDrawId) issues.push(`Invalid eventId: ${round.eventId} or drawId: ${round.drawId}`);
             return validEventIdAndDrawId;
           });
@@ -37,7 +49,7 @@ export function getUpdatedSchedulingProfile({ schedulingProfile, venueIds, event
 
       return venues.length && date && { ...dateSchedulingProfile, venues };
     })
-    .filter(Boolean);
+    .filter(Boolean) as ScheduleProfileDate[];
 
   const modifications = issues.length;
   return { updatedSchedulingProfile, modifications, issues };

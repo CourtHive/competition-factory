@@ -1,33 +1,54 @@
 import { parseTallyFormat } from './parseTallyFormat';
 
+// types
+import type { RoundRobinTallyPolicy } from '@Types/roundRobinTallyPolicy';
+import type { TallyLedger } from './getParticipantResults';
+
+/** the sets a side must win to take a matchUp at this format: 1 where the format names no best-of */
+export function setsToWinOf(matchUpFormat?: string) {
+  const bestOf = matchUpFormat ? parseTallyFormat(matchUpFormat)?.bestOf : undefined;
+  return (bestOf && Math.ceil(bestOf / 2)) || 1;
+}
+
 export function calculatePercentages({
   participantResults,
+  setsToWinOffsets,
   groupingTotal,
   matchUpFormat,
   tallyPolicy,
   totalGames,
   perPlayer,
   totalSets,
+}: {
+  participantResults: TallyLedger;
+  /** per participant, the sets winnable in their matchUps beyond what the group format allows (longer formats) */
+  setsToWinOffsets?: Record<string, number>;
+  groupingTotal?: string;
+  matchUpFormat?: string;
+  tallyPolicy?: RoundRobinTallyPolicy;
+  totalGames?: number;
+  perPlayer?: number;
+  totalSets?: number;
 }) {
-  const parsedGroupMatchUpFormat = (matchUpFormat && parseTallyFormat(matchUpFormat)) ?? {};
-  const bestOfGames = parsedGroupMatchUpFormat.bestOf;
-  const bracketSetsToWin = (bestOfGames && Math.ceil(bestOfGames / 2)) || 1;
-  const bracketGamesForSet = parsedGroupMatchUpFormat.setFormat?.setTo;
+  const parsedGroupMatchUpFormat = matchUpFormat ? parseTallyFormat(matchUpFormat) : undefined;
+  const bracketSetsToWin = setsToWinOf(matchUpFormat);
+  const bracketGamesForSet = parsedGroupMatchUpFormat?.setFormat?.setTo;
   // EXACT compares unrounded: IEEE division is correctly rounded, so equal fractions give equal values (spec § 5.10)
   const exact = tallyPolicy?.precision === 'EXACT';
   // `??`, not `||`: precision 0 rounds to whole numbers rather than reading as the default 3
-  const precision = exact ? 1 : Math.pow(10, tallyPolicy?.precision ?? 3);
+  const precision = exact ? 1 : Math.pow(10, Number(tallyPolicy?.precision ?? 3));
   const round = (value: number) => (exact ? value : Math.round(value * precision) / precision);
   // one zero-denominator rule per family (spec § 5.10): a share of nothing is 0
-  const percentage = (part: number, whole: number) => (whole ? round(part / whole) : 0);
+  const percentage = (part: number, whole?: number) => (whole ? round(part / whole) : 0);
 
   Object.keys(participantResults).forEach((participantId) => {
     const setsWon = participantResults[participantId].setsWon;
     const setsLost = participantResults[participantId].setsLost;
+    // the expected denominator is the sets winnable: the group format's sets to win for each expected meeting,
+    // corrected for any matchUp played at its own, different format, so a share never exceeds 1
+    const expectedSets = perPlayer ? perPlayer * bracketSetsToWin + (setsToWinOffsets?.[participantId] ?? 0) : 0;
     const setsTotal =
-      tallyPolicy?.groupTotalSetsPlayed || groupingTotal === 'setsPct'
-        ? totalSets
-        : perPlayer * (bracketSetsToWin || 0) || setsWon + setsLost;
+      tallyPolicy?.groupTotalSetsPlayed || groupingTotal === 'setsPct' ? totalSets : expectedSets || setsWon + setsLost;
     const setsPct = percentage(setsWon, setsTotal);
 
     const tieMatchUpsWon = participantResults[participantId].tieMatchUpsWon;

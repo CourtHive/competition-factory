@@ -149,7 +149,7 @@ export function generatePlayoffStructures(params: GeneratePlayoffStructuresArgs)
     ...SUCCESS,
   };
 
-  function generateChildStructures(roundNumber) {
+  function generateChildStructures(roundNumber: number) {
     const playoffDrawPositions = drawSize / Math.pow(2, roundNumber);
     if (playoffDrawPositions < 2) return;
 

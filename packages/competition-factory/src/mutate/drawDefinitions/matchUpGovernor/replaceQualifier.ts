@@ -5,29 +5,34 @@ import { getPositionAssignments } from '@Query/drawDefinition/positionsGetter';
 import { decorateResult } from '@Functions/global/decorateResult';
 import { findStructure } from '@Acquire/findStructure';
 
-// constants
+// constants and types
+import { MISSING_PARTICIPANT_ID } from '@Constants/errorConditionConstants';
 import { TO_BE_PLAYED } from '@Constants/matchUpStatusConstants';
 import { DRAW } from '@Constants/drawDefinitionConstants';
 import { SUCCESS } from '@Constants/resultConstants';
+import type { HydratedMatchUp, HydratedSide } from '@Types/hydrated';
+import type { QualifierOutcome } from './placeQualifier';
 import { ResultType } from '@Types/factoryTypes';
 
 export function replaceQualifier(params): ResultType & { qualifierReplaced?: boolean } {
   let qualifierReplaced;
-  const { inContextDrawMatchUps, inContextMatchUp, drawDefinition, winningSide } = params;
+  const { inContextDrawMatchUps, drawDefinition } = params;
 
   const winnerTargetLink = params.targetData.targetLinks?.winnerTargetLink;
 
   // a qualifying structure that does not feed the main DRAW has nothing to change there
   if (winnerTargetLink.target.feedProfile !== DRAW) return { ...SUCCESS, qualifierReplaced };
 
-  const previousWinningParticipantId = inContextMatchUp.sides.find(
-    ({ sideNumber }) => sideNumber !== winningSide,
-  ).participantId;
+  const refusal = qualifierReplacementRefusal(params);
+  if (refusal) return refusal;
+  const { previousWinningParticipantId, newWinningParticipantId } = qualifierSidesOf(params);
+
   const mainDrawTargetMatchUp = inContextDrawMatchUps.find(
-    (m) =>
+    (m: HydratedMatchUp) =>
       m.structureId === winnerTargetLink.target.structureId &&
       m.roundNumber === winnerTargetLink.target.roundNumber &&
-      m.sides.some(({ participantId }) => participantId === previousWinningParticipantId),
+      // a target without hydrated sides holds no placed qualifier
+      m.sides?.some(({ participantId }: HydratedSide) => participantId === previousWinningParticipantId),
   );
   if (mainDrawTargetMatchUp?.matchUpStatus === TO_BE_PLAYED) {
     // prevoius winningSide participant was placed in MAIN
@@ -47,9 +52,6 @@ export function replaceQualifier(params): ResultType & { qualifierReplaced?: boo
       }).positionAssignments;
       for (const positionAssignment of positionAssignments ?? []) {
         if (positionAssignment.participantId === previousWinningParticipantId) {
-          const newWinningParticipantId = inContextMatchUp.sides.find(
-            ({ sideNumber }) => sideNumber === winningSide,
-          ).participantId;
           positionAssignment.participantId = newWinningParticipantId;
 
           // update positionAssignments on structure
@@ -82,4 +84,30 @@ export function replaceQualifier(params): ResultType & { qualifierReplaced?: boo
   }
 
   return { ...SUCCESS, qualifierReplaced };
+}
+
+function qualifierSidesOf({ inContextMatchUp, winningSide }: QualifierOutcome) {
+  const sides: HydratedSide[] = inContextMatchUp?.sides ?? [];
+  const previousSide = sides.find(({ sideNumber }) => sideNumber !== winningSide);
+  const newSide = sides.find(({ sideNumber }) => sideNumber === winningSide);
+  return {
+    previousWinningParticipantId: previousSide?.participantId,
+    newWinningParticipantId: newSide?.participantId,
+  };
+}
+
+/**
+ * Replacing a placed qualifier swaps the previous winner for the new one: both must be identified participants, or the
+ * MAIN seat would be matched against, or handed to, nobody. Asked before the outcome is written, and again here.
+ */
+export function qualifierReplacementRefusal(params: QualifierOutcome): ResultType | undefined {
+  const winnerTargetLink = params.targetData?.targetLinks?.winnerTargetLink;
+  if (winnerTargetLink?.target?.feedProfile !== DRAW) return undefined;
+  const { previousWinningParticipantId, newWinningParticipantId } = qualifierSidesOf(params);
+  if (previousWinningParticipantId && newWinningParticipantId) return undefined;
+  return decorateResult({
+    info: 'replacing a qualifier needs both the previous and the new winner',
+    result: { error: MISSING_PARTICIPANT_ID },
+    stack: 'replaceQualifier',
+  });
 }

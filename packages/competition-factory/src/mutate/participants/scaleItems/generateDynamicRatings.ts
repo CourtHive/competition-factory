@@ -18,18 +18,40 @@ import { INVALID_VALUES, MISSING_MATCHUP_IDS, MISSING_VALUE } from '@Constants/e
 import { ARRAY, ERROR, OF_TYPE, TOURNAMENT_RECORD, VALIDATE } from '@Constants/attributeConstants';
 import { completedMatchUpStatuses, WALKOVER } from '@Constants/matchUpStatusConstants';
 import { POLICY_RATINGS_DEFAULT } from '@Fixtures/policies/POLICY_RATINGS_DEFAULT';
-import { Event, EventTypeUnion, Tournament } from '@Types/tournamentTypes';
+import type { DrawDefinition, Event, EventTypeUnion, Tournament } from '@Types/tournamentTypes';
 import type { ExpectationRule } from '@Helpers/ratings/ratingUpdate';
-import ratingsParameters from '@Fixtures/ratings/ratingsParameters';
+import ratingsParameters, { type RatingScaleProfiles } from '@Fixtures/ratings/ratingsParameters';
 import type { competitionFormat } from '@Types/competitionFormat';
 import { POLICY_TYPE_RATINGS } from '@Constants/policyConstants';
 import { HydratedMatchUp, HydratedSide } from '@Types/hydrated';
 import type { RatingsPolicy } from '@Types/ratingsPolicyTypes';
 import { DYNAMIC, RATING } from '@Constants/scaleConstants';
-import { ResultType, ScaleItem } from '@Types/factoryTypes';
+import type { ResultType, ScaleAttributes, ScaleItem } from '@Types/factoryTypes';
 import { PAIR } from '@Constants/participantConstants';
 import { SUCCESS } from '@Constants/resultConstants';
 import { ELO } from '@Constants/ratingConstants';
+
+type DynamicRatingsArgs = {
+  tournamentRecord: Tournament;
+  matchUpIds: string[];
+  drawDefinition?: DrawDefinition;
+  ratingsPolicy?: unknown;
+  matchesPlayed?: Record<string, number>;
+  ratingType?: string;
+  refreshDynamic?: boolean;
+  convertToELO?: boolean;
+  asDynamic?: boolean;
+  updateParticipantRatings?: boolean;
+  removePriorValues?: boolean;
+};
+type ParticipantRatingSource = {
+  participantId: string;
+  tournamentRecord: Tournament;
+  sourceAccessor?: string;
+  outputScaleName: string;
+  ratingType: string;
+  sourceDynamicScaleAttributes: ScaleAttributes;
+};
 
 /**
  * Rates `matchUps` (or those named by `matchUpIds`) in draw order — stage, structure sequence, round, position (see
@@ -59,7 +81,7 @@ export function generateDynamicRatings(
   const paramsCheck = checkRequiredParameters(params, [
     { [TOURNAMENT_RECORD]: true },
     { matchUpIds: true, [OF_TYPE]: ARRAY, [ERROR]: MISSING_MATCHUP_IDS },
-    { ratingType: false, [VALIDATE]: (value) => ratingsParameters[value] },
+    { ratingType: false, [VALIDATE]: (value: string) => (ratingsParameters as RatingScaleProfiles)[value] },
   ]);
 
   if (paramsCheck.error) return paramsCheck;
@@ -76,10 +98,10 @@ export function generateDynamicRatings(
     drawDefinition,
     matchUpIds, // matchUpIds to process for ratings when params.matchUps not provided
     asDynamic, // when true, return dynamic scaleName; otherwise return ratingType
-  } = params;
+  } = params as DynamicRatingsArgs;
 
   // a passed policy is checked before anything is computed or written: `{}` or a name is refused, not read
-  if (ratingsPolicy !== undefined && !isRatingsPolicy(ratingsPolicy)) {
+  if (ratingsPolicy !== undefined && !(isRatingsPolicy as (value: unknown) => value is RatingsPolicy)(ratingsPolicy)) {
     return {
       error: INVALID_VALUES,
       info:
@@ -89,10 +111,10 @@ export function generateDynamicRatings(
     };
   }
 
-  const sourceRatingParameter = ratingsParameters[ratingType];
+  const sourceRatingParameter = (ratingsParameters as RatingScaleProfiles)[ratingType]!;
   const isEloNative = convertToELO && ratingType !== ELO;
   const computeRatingType = isEloNative ? ELO : ratingType;
-  const computeParameter = ratingsParameters[computeRatingType];
+  const computeParameter = (ratingsParameters as RatingScaleProfiles)[computeRatingType]!;
   const sourceAccessor = sourceRatingParameter.accessor;
   const accessor = computeParameter.accessor; // undefined for ELO (plain numbers)
 
@@ -294,6 +316,16 @@ function resolveParticipantScaleItem({
   accessor,
   matchUpType,
   endDate,
+}: Omit<ParticipantRatingSource, 'sourceDynamicScaleAttributes'> & {
+  sourceDynamicScaleAttributes?: ScaleAttributes;
+  scaleAttributes: ScaleAttributes;
+  dynamicScaleAttributes: ScaleAttributes;
+  modifiedScaleValues: Record<string, ScaleItem>;
+  refreshDynamic?: boolean;
+  isEloNative?: boolean;
+  accessor?: string;
+  matchUpType: EventTypeUnion;
+  endDate?: string;
 }) {
   const existingModifiedScaleValue = modifiedScaleValues[participantId];
   const useDynamic = !refreshDynamic || existingModifiedScaleValue;
@@ -363,7 +395,7 @@ function resolveSourceDynamicItem({
   sourceAccessor,
   outputScaleName,
   ratingType,
-}) {
+}: ParticipantRatingSource) {
   const sourceItem = getParticipantScaleItem({
     scaleAttributes: sourceDynamicScaleAttributes,
     tournamentRecord,
@@ -408,7 +440,7 @@ type UpdateRatingsForMatchUpArgs = {
   outputScaleName: string;
   result: RatedResult;
   /** the scale value's accessor, absent for ELO's plain numbers */
-  accessor: string;
+  accessor?: string;
 };
 
 function updateRatingsForMatchUp({
@@ -426,11 +458,13 @@ function updateRatingsForMatchUp({
   const loserIds = sideParticipantIds[3 - winningSide] ?? [];
   if (!winnerIds.length || !loserIds.length) return false;
 
-  const { defaultInitialization, decimalsCount = 0 } = ratingsParameters[computeRatingType] ?? {};
+  const { defaultInitialization, decimalsCount = 0 }: Partial<NonNullable<RatingScaleProfiles[string]>> =
+    (ratingsParameters as RatingScaleProfiles)[computeRatingType] ?? {};
   const ratingOf = (participantId: string) => {
     const scaleValue = scaleItemMap[participantId]?.scaleValue;
-    const value = typeof scaleValue === 'object' ? scaleValue?.[accessor] : scaleValue;
-    return Number(value) || defaultInitialization;
+    const value = typeof scaleValue === 'object' ? scaleValue?.[accessor!] : scaleValue;
+    // zero is a rating; only a value that does not resolve to a number starts from the scale's default
+    return resolveScaleValueNumber(value) ?? defaultInitialization!;
   };
   const sideRating = (ids: string[]) => ids.reduce((sum, id) => sum + ratingOf(id), 0) / ids.length;
   const winnerRating = sideRating(winnerIds);

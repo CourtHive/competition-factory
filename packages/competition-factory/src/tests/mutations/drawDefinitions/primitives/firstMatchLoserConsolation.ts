@@ -57,7 +57,8 @@ export function generateFMLC(params) {
     seedsCount,
   });
 
-  generateRange(0, seedsCount).forEach((i) => {
+  // seeds beyond the number of entrants have nobody to assign and are left empty
+  generateRange(0, Math.min(seedsCount ?? 0, participants.length)).forEach((i) => {
     const seedNumber = i + 1;
     const participantId = participants[i].participantId;
     assignSeed({

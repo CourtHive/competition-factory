@@ -1,3 +1,4 @@
+import { findSharedRoundTarget, resolveRoundTarget, sortByRoundTarget } from '@Helpers/entries/qualifyingRoundTargets';
 import { generateQualifyingLink } from '@Generators/drawDefinitions/links/generateQualifyingLink';
 import { setFirstClassOrExtension } from '@Mutate/extensions/setFirstClassOrExtension';
 import { getAllStructureMatchUps } from '@Query/matchUps/getAllStructureMatchUps';
@@ -11,17 +12,18 @@ import { treeMatchUps } from './eliminationTree';
 
 // constants and types
 import { FEED_IN, POSITION, QUALIFYING, ROUND_ROBIN, WINNER } from '@Constants/drawDefinitionConstants';
+import { INVALID_VALUES, MISSING_DRAW_SIZE } from '@Constants/errorConditionConstants';
 import { generateTieMatchUps } from '@Helpers/drawTopology/templates/tieMatchUps';
-import { DrawLink, Structure, TieFormat } from '@Types/tournamentTypes';
-import { MISSING_DRAW_SIZE } from '@Constants/errorConditionConstants';
+import { DrawLink, type MatchUp, Structure, TieFormat } from '@Types/tournamentTypes';
 import { PolicyDefinitions, ResultType } from '@Types/factoryTypes';
+import type { MockQualifyingProfile } from '@Types/mocksTypes';
 import { ROUND_TARGET } from '@Constants/extensionConstants';
 import { SUCCESS } from '@Constants/resultConstants';
 
 type GenerateQualifyingStructuresArgs = {
   hasExistingDrawDefinition?: boolean;
   appliedPolicies?: PolicyDefinitions;
-  qualifyingProfiles: any[];
+  qualifyingProfiles: Partial<MockQualifyingProfile>[];
   qualifyingOnly?: boolean;
   tieFormat?: TieFormat;
   drawType?: string;
@@ -52,17 +54,25 @@ export function generateQualifyingStructures({
   const structures: Structure[] = [];
   const links: DrawLink[] = [];
 
-  const sequenceSort = (a, b) => a.stageSequence - b.stageSequence;
-  const roundTargetSort = (a, b) => a.roundTarget - b.roundTarget;
+  // an absent roundTarget is round 1; two profiles feeding the same MAIN round would build overlapping structures
+  const sharedRoundTarget = findSharedRoundTarget(qualifyingProfiles);
+  if (sharedRoundTarget !== undefined)
+    return decorateResult({
+      info: 'each qualifying profile needs a distinct roundTarget',
+      context: { roundTarget: sharedRoundTarget },
+      result: { error: INVALID_VALUES },
+      stack,
+    });
+
+  const sequenceSort = (a, b) => (a.stageSequence ?? 1) - (b.stageSequence ?? 1);
 
   let qualifyingDrawPositionsCount = 0,
     totalQualifiersCount = 0,
-    finishingPositions,
-    roundTarget: number = 1;
+    finishingPositions;
 
-  for (const roundTargetProfile of qualifyingProfiles.sort(roundTargetSort)) {
+  for (const roundTargetProfile of sortByRoundTarget(qualifyingProfiles)) {
     const structureProfiles = roundTargetProfile.structureProfiles ?? [];
-    roundTarget = roundTargetProfile.roundTarget || roundTarget;
+    const roundTarget = resolveRoundTarget(roundTargetProfile);
 
     let stageSequence = 1,
       targetRoundQualifiersCount = 0,
@@ -70,7 +80,7 @@ export function generateQualifyingStructures({
       finalQualifyingStructureId,
       linkType;
 
-    for (const structureProfile of (structureProfiles ?? []).sort(sequenceSort)) {
+    for (const structureProfile of structureProfiles.toSorted(sequenceSort)) {
       const profileResult: any = processStructureProfile({
         structureProfile,
         qualifyingProfiles,
@@ -117,8 +127,6 @@ export function generateQualifyingStructures({
       roundTarget,
       linkType,
     });
-
-    roundTarget += 1;
   }
 
   return {
@@ -200,6 +208,7 @@ function processStructureProfile({
       isMock,
       uuids,
     });
+    if (rrResult.error) return decorateResult({ result: rrResult, stack });
     targetRoundQualifiersCount = rrResult.groupCount;
     roundLimit = rrResult.maxRoundNumber;
     structure = rrResult.structures[0];
@@ -241,7 +250,7 @@ function processStructureProfile({
       });
     }
 
-    targetRoundQualifiersCount = matchUps?.filter((m) => m.roundNumber === roundLimit)?.length || 0;
+    targetRoundQualifiersCount = matchUps?.filter((m: MatchUp) => m.roundNumber === roundLimit)?.length || 0;
   }
 
   if (stageSequence > 1) {
@@ -264,7 +273,7 @@ function processStructureProfile({
 
   if (tieFormat) {
     matchUps = getAllStructureMatchUps({ structure })?.matchUps ?? [];
-    matchUps?.forEach((m) => {
+    matchUps?.forEach((m: MatchUp) => {
       const { tieMatchUps } = generateTieMatchUps({ tieFormat, matchUp: m, isMock });
       Object.assign(m, { tieMatchUps, matchUpType });
     });

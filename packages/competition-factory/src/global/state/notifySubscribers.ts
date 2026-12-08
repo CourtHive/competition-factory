@@ -44,7 +44,8 @@ export function notifySubscribers(params?: NotifySubscribersArgs) {
     if (payloads?.length) callListener({ topic, payloads });
   }
 
-  if (mutationStatus && timeStamp && topics.includes(MUTATIONS)) {
+  // a timeStamp of 0 is the epoch, a real instant: only an absent timeStamp withholds the notice
+  if (mutationStatus && timeStamp != null && topics.includes(MUTATIONS)) {
     const mutationPayloads = [{ tournamentId, directives, timeStamp }];
     callListener({
       payloads: mutationPayloads,
@@ -65,7 +66,7 @@ export async function notifySubscribersAsync(params?: NotifySubscribersArgs) {
     if (payloads?.length) await callListener({ topic, payloads });
   }
 
-  if (mutationStatus && timeStamp && topics.includes(MUTATIONS)) {
+  if (mutationStatus && timeStamp != null && topics.includes(MUTATIONS)) {
     const mutationPayloads = [{ tournamentId, directives, timeStamp }];
     await callListener({
       payloads: mutationPayloads,
@@ -74,7 +75,7 @@ export async function notifySubscribersAsync(params?: NotifySubscribersArgs) {
   }
 }
 
-const topicValues = {
+const topicValues: Partial<Record<string, number>> = {
   [UNPUBLISH_EVENT_SEEDING]: 5,
   [UNPUBLISH_EVENT]: 5,
   [UNPUBLISH_ORDER_OF_PLAY]: 5,
@@ -99,6 +100,6 @@ const topicValues = {
   [ADD_DRAW_DEFINITION]: 2,
 };
 
-export function topicSort(a, b) {
+export function topicSort(a: string, b: string) {
   return (topicValues[b] || 0) - (topicValues[a] || 0);
 }

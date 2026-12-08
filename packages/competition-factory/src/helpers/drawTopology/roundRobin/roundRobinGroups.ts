@@ -6,24 +6,25 @@ import { MISSING_DRAW_POSITIONS, MISSING_VALUE } from '@Constants/errorCondition
 
 export function getRoundRobinGroupMatchUps({ drawPositions }) {
   if (!drawPositions?.length) return { error: MISSING_DRAW_POSITIONS };
-  const positionMatchUps = (position) => {
-    return drawPositions.filter((p) => p !== position).map((o) => [position, o]);
+  const positionMatchUps = (position: number) => {
+    return drawPositions.filter((p: number) => p !== position).map((o: number) => [position, o]);
   };
-  const groupMatchUps = [].concat(...(drawPositions ?? []).map(positionMatchUps));
+  // every ordered pair of drawPositions: a three-player group has six
+  const groupMatchUps: number[][] = drawPositions.flatMap(positionMatchUps);
 
   const uniqueMatchUpGroupings = unique(groupMatchUps.map(drawPositionsHash)).map((h) => h.split('|').map((p) => +p));
 
   return { groupMatchUps, uniqueMatchUpGroupings };
 }
 
-export function drawPositionsHash(drawPositions = []) {
+export function drawPositionsHash(drawPositions: number[] = []) {
   if (!Array.isArray(drawPositions) || !drawPositions.length) return '';
   return [...drawPositions].sort(numericSort).join('|');
 }
 
 export function groupRounds({ groupSize, drawPositionOffset }) {
   if (!groupSize) return [];
-  const numArr = (count) => [...Array(count)].map((_, i) => i);
+  const numArr = (count: number) => [...Array(count)].map((_, i) => i);
   const groupPositions: number[] = numArr(2 * Math.round(groupSize / 2) + 1).slice(1);
   const rounds: any[] = numArr(groupPositions.length - 1).map(() => []);
 
@@ -47,15 +48,15 @@ export function groupRounds({ groupSize, drawPositionOffset }) {
   aRow = [aHead, bUp, ...aRow].filter(Boolean) as number[];
   bRow = [...bRow, aDown].filter(Boolean) as number[];
 
-  const sum = (x) => x[0].reduce((a, b) => a + b);
+  const sum = (x: number[][]) => x[0].reduce((a, b) => a + b);
   return [...rounds]
     .reverse()
     .sort((a, b) => sum(a) - sum(b))
     .map((round) =>
       round
-        .filter((groupPositions) => groupPositions.every((position) => position <= groupSize))
+        .filter((groupPositions: number[]) => groupPositions.every((position) => position <= groupSize))
         .map((groupPositions) => {
-          const drawPositions = groupPositions.map((groupPosition) => groupPosition + drawPositionOffset);
+          const drawPositions = groupPositions.map((groupPosition: number) => groupPosition + drawPositionOffset);
           return drawPositionsHash(drawPositions);
         }),
     );
@@ -63,7 +64,10 @@ export function groupRounds({ groupSize, drawPositionOffset }) {
 
 export function determineRoundNumber({ rounds, hash }) {
   if (!rounds?.length) return { error: MISSING_VALUE };
-  return rounds?.reduce((p, round, i) => (round.includes(hash) ? i + 1 : p), undefined);
+  return rounds?.reduce(
+    (p: number | undefined, round: string[], i: number) => (round.includes(hash) ? i + 1 : p),
+    undefined,
+  );
 }
 
 export const roundRobinGroups = {

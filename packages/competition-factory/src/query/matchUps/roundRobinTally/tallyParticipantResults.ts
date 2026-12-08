@@ -1,4 +1,4 @@
-import { buildParticipantResults, countsLines } from './getParticipantResults';
+import { buildParticipantResults, countsLines, perPlayerRefusal } from './getParticipantResults';
 import { matchUpCompletion } from '@Query/matchUp/checkMatchUpIsComplete';
 import { decorateResult } from '@Functions/global/decorateResult';
 import { pushGlobalLog } from '@Functions/global/globalLog';
@@ -102,6 +102,8 @@ export function tallyParticipantResults({
   const bracketComplete =
     relevantMatchUps.filter((matchUp) => matchUpCompletion(matchUp)).length === relevantMatchUps.length;
   const tallyPolicy = policyDefinitions?.[POLICY_TYPE_ROUND_ROBIN_TALLY];
+  // the caller's own value is checked against the tally; one derived here from the group is consistent with it
+  const callerPerPlayer = bracketComplete ? perPlayer : undefined;
   // denominator EXPECTED (K9): the expected meetings per participant come from the group itself, not only a caller
   if (tallyPolicy?.denominator === 'EXPECTED' && perPlayer === undefined && participantsCount) {
     perPlayer = (2 * relevantMatchUps.length) / participantsCount;
@@ -129,6 +131,8 @@ export function tallyParticipantResults({
   // as an empty tally.
   if (participantResultsOutcome.error) return participantResultsOutcome;
   const { participantResults } = participantResultsOutcome;
+  const refusal = perPlayerRefusal(participantResults, callerPerPlayer);
+  if (refusal) return refusal;
 
   let report, order;
 
@@ -238,20 +242,27 @@ function expectedResultsOf(matchUps: MatchUp[], tallyPolicy?: RoundRobinTallyPol
   return expected;
 }
 
-export function addPressureOrder({ participantResults }) {
-  const sum = (values) => values.reduce((total, value) => total + parseFloat(value), 0);
-  const avg = (values) => parseFloat((sum(values) / values.length).toFixed(2));
+export function addPressureOrder({ participantResults }: { participantResults: Record<string, TallyResult> }) {
+  const sum = (values) => values.reduce((total: number, value) => total + parseFloat(value), 0);
+  const avg = (values: number[]) => parseFloat((sum(values) / values.length).toFixed(2));
   const pressureOrder = Object.keys(participantResults)
     .map((participantId) => {
       const participantResult = participantResults[participantId];
       const { pressureScores } = participantResult;
-      const averagePressure = pressureScores?.length ? avg(pressureScores) : 0;
-      return { participantId, averagePressure };
+      const average = pressureScores?.length ? avg(pressureScores) : 0;
+      // an average that is not a number ranks as 0, as it always has; NaN would leave the sort undefined
+      return { participantId, averagePressure: Number.isNaN(average) ? 0 : average };
     })
-    .sort((a, b) => (b.averagePressure || 0) - (a.averagePressure || 0))
-    .map((results, i) => ({ ...results, order: i + 1 }));
+    .sort((a, b) => b.averagePressure - a.averagePressure);
 
-  for (const item of pressureOrder) {
-    participantResults[item.participantId].pressureOrder = item.order;
-  }
+  // standard competition ranking, as finishing positions are assigned: equal averages share the higher place and the
+  // next distinct average takes its place by count, so the places do not depend on the order of the ledger
+  pressureOrder.forEach((item, i) => {
+    const previous = pressureOrder[i - 1];
+    const order =
+      previous && previous.averagePressure === item.averagePressure
+        ? participantResults[previous.participantId].pressureOrder
+        : i + 1;
+    participantResults[item.participantId].pressureOrder = order;
+  });
 }

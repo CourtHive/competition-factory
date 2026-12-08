@@ -24,7 +24,7 @@ export function findVenue({ tournamentRecords, tournamentRecord, venueId }: Find
   if (paramsCheck.error) return paramsCheck;
 
   const venues = tournamentRecord!.venues ?? [];
-  const venue = venues.reduce((venue: any, venueRecord) => {
+  const venue = venues.reduce<Venue | undefined>((venue, venueRecord) => {
     return venueRecord.venueId === venueId ? venueRecord : venue;
   }, undefined);
 
@@ -32,9 +32,10 @@ export function findVenue({ tournamentRecords, tournamentRecord, venueId }: Find
     const linkedTournamentIds =
       getLinkedTournamentIds({
         tournamentRecords,
-      }).linkedTournamentIds ?? [];
+      }).linkedTournamentIds ?? {};
 
-    const relevantIds = linkedTournamentIds[tournamentRecord!.tournamentId];
+    // the links are keyed by tournamentId; a record that is not among tournamentRecords has none
+    const relevantIds = linkedTournamentIds[tournamentRecord!.tournamentId] ?? [];
 
     // if there are linked tournaments search for the venue in all linked tournaments. A QUERY: it used to add a
     // copy of what it found to tournamentRecord (with an ADD_VENUE notice); the one caller that needs the copy,

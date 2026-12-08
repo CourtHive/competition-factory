@@ -3,13 +3,20 @@ import { allCompetitionMatchUps } from '@Query/matchUps/getAllCompetitionMatchUp
 import { assignMatchUpCourt } from '@Mutate/matchUps/schedule/assignMatchUpCourt';
 import { decorateResult } from '@Functions/global/decorateResult';
 import { findDrawDefinition } from '@Acquire/findDrawDefinition';
+import { findCourt } from '@Query/venues/findCourt';
 
 // constants
-import type { TournamentRecords } from '@Types/factoryTypes';
+import type { AllocatedCourt } from '@Types/tournamentTypes';
+import type { ResultType, TournamentRecords } from '@Types/factoryTypes';
+import type { HydratedMatchUp } from '@Types/hydrated';
 import { SUCCESS } from '@Constants/resultConstants';
 import { TEAM } from '@Constants/matchUpTypes';
 import {
+  COURT_NOT_FOUND,
   ErrorType,
+  MATCHUP_NOT_FOUND,
+  MISSING_DRAW_DEFINITION,
+  MISSING_TOURNAMENT_RECORD,
   MISSING_TOURNAMENT_RECORDS,
   MISSING_VALUE,
   NO_MODIFICATIONS_APPLIED,
@@ -63,6 +70,41 @@ export function matchUpScheduleChange(params: MatchUpScheduleChangeArgs) {
   const sourceMatchUp = matchUps?.find(({ matchUpId }) => matchUpId === sourceMatchUpId);
   const targetMatchUp = matchUps?.find(({ matchUpId }) => matchUpId === targetMatchUpId);
 
+  // every matchUp named, its tournament and draw, and every court it receives are checked before the first write, so a
+  // swap is never left half done
+  const isSwap = !!(sourceCourtId && targetCourtId && sourceMatchUpId && targetMatchUpId);
+  const sides = isSwap
+    ? [
+        {
+          tournamentId: sourceTournamentId,
+          drawId: sourceDrawId,
+          matchUpId: sourceMatchUpId,
+          matchUp: sourceMatchUp,
+          courtId: targetCourtId,
+        },
+        {
+          tournamentId: targetTournamentId,
+          drawId: targetDrawId,
+          matchUpId: targetMatchUpId,
+          matchUp: targetMatchUp,
+          courtId: sourceCourtId,
+        },
+      ]
+    : [
+        {
+          tournamentId: sourceTournamentId,
+          drawId: sourceDrawId,
+          matchUpId: sourceMatchUpId,
+          matchUp: sourceMatchUp,
+          courtId: targetCourtId,
+        },
+      ];
+  for (const side of sides) {
+    if (!side.matchUpId) continue;
+    const refusal = sideRefusal(side);
+    if (refusal) return decorateResult({ result: refusal, stack });
+  }
+
   let matchUpsModified = 0;
 
   if (targetCourtId && sourceMatchUpId && !targetMatchUpId) {
@@ -110,6 +152,23 @@ export function matchUpScheduleChange(params: MatchUpScheduleChangeArgs) {
 
   return matchUpsModified ? SUCCESS : decorateResult({ result: { error: NO_MODIFICATIONS_APPLIED }, stack });
 
+  function sideRefusal({
+    tournamentId,
+    matchUpId,
+    matchUp,
+    courtId,
+    drawId,
+  }: GridMatchUpIds & { matchUp?: HydratedMatchUp; courtId?: string }): ResultType | undefined {
+    if (!matchUp) return { error: MATCHUP_NOT_FOUND, context: { matchUpId } };
+    const tournamentRecord = tournamentId ? tournamentRecords[tournamentId] : undefined;
+    if (!tournamentRecord) return { error: MISSING_TOURNAMENT_RECORD, context: { tournamentId } };
+    if (!drawId || !findDrawDefinition({ tournamentRecord, drawId }).drawDefinition)
+      return { error: MISSING_DRAW_DEFINITION, context: { drawId } };
+    if (courtId && findCourt({ tournamentRecords, tournamentRecord, courtId }).error)
+      return { error: COURT_NOT_FOUND, context: { courtId } };
+    return undefined;
+  }
+
   function assignMatchUp(params): { error?: ErrorType; success?: boolean } {
     const { tournamentRecords, tournamentId, matchUp, drawId } = params;
 
@@ -142,7 +201,10 @@ export function matchUpScheduleChange(params: MatchUpScheduleChangeArgs) {
     courtId,
   }) {
     const courtIds = [courtId].concat(
-      matchUp.schedule.allocatedCourts.map(({ courtId }) => courtId).filter((courtId) => courtId !== sourceCourtId),
+      // a team match with no courts allocated yet has none to keep
+      (matchUp.schedule?.allocatedCourts ?? [])
+        .map(({ courtId }: AllocatedCourt) => courtId)
+        .filter((courtId: string) => courtId !== sourceCourtId),
     );
     return allocateTeamMatchUpCourts({
       removePriorValues,

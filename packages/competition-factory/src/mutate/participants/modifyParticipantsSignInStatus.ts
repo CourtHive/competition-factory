@@ -65,24 +65,22 @@ export function modifyParticipantsSignInStatus({
   const invalidParticipantIds = participantIds.filter((participantId) => !allParticipantIds.has(participantId));
   if (invalidParticipantIds.length) return { error: INVALID_VALUES, context: { invalidParticipantIds } };
 
-  const modifiedParticipants: Participant[] = [];
+  const modifiedParticipants: Participant[] = participants.filter(({ participantId }) =>
+    participantIds.includes(participantId),
+  );
   // One instant for the whole batch: a bulk sign-in is a single operator action, and letting each
   // entry take its own clock reading would order them arbitrarily within the same second.
   const batchOccurredAt = occurredAt ?? nowIso();
 
-  for (const participant of participants) {
-    const { participantId } = participant;
-    if (!participantIds.includes(participantId)) continue;
+  // Signing in when already signed in is not a new fact, and recording it as one would fill the log
+  // with entries that change nothing while making "how many times did they present?" unanswerable.
+  // Preserves the pre-promotion `duplicateValues: false` semantics, which suppressed a write whose
+  // value equalled the latest. The matchUp check-in path has its own equivalent guard.
+  const changing = modifiedParticipants.filter((participant) => latestPresenceState(participant) !== signInState);
 
-    // Signing in when already signed in is not a new fact, and recording it as one would fill the log
-    // with entries that change nothing while making "how many times did they present?" unanswerable.
-    // Preserves the pre-promotion `duplicateValues: false` semantics, which suppressed a write whose
-    // value equalled the latest. The matchUp check-in path has its own equivalent guard.
-    if (latestPresenceState(participant) === signInState) {
-      modifiedParticipants.push(participant);
-      continue;
-    }
-
+  // Every attester is checked before any participant is written: the rule depends on each participant's role, so a
+  // batch refused for a later participant would otherwise keep the sign-ins already recorded for earlier ones.
+  for (const participant of changing) {
     // ⚠️ No `category` is passed, and it is not an omission. Sign-in is TOURNAMENT-wide: a participant
     // may be entered in several events with different categories, so there is no single category whose
     // allowance would apply. `byCategory` is therefore meaningful for `matchCheckIn` only, where the
@@ -97,9 +95,14 @@ export function modifyParticipantsSignInStatus({
       participant,
     });
     if (!attribution.valid && attribution.onInvalid === 'reject') {
-      return { error: INVALID_ATTRIBUTION, context: { participantId, reason: attribution.reason } };
+      return {
+        error: INVALID_ATTRIBUTION,
+        context: { participantId: participant.participantId, reason: attribution.reason },
+      };
     }
+  }
 
+  for (const { participantId } of changing) {
     const result = addParticipantPresenceAttestation({
       attestation: buildAttestation({
         occurredAt: batchOccurredAt,
@@ -113,7 +116,6 @@ export function modifyParticipantsSignInStatus({
       participantId,
     } as Parameters<typeof addParticipantPresenceAttestation>[0]);
     if (result.error) return result;
-    modifiedParticipants.push(participant);
   }
 
   // announced (and so factory-stamped) whether or not anything subscribes: gated on the subscription, the stored

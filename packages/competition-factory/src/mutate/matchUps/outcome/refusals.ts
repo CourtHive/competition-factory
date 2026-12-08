@@ -185,6 +185,7 @@ function refuseScore(request: OutcomeRequest, view: OutcomeView): Refusal | unde
 
   if (score && !view.isTeam && !flags.disableScoreValidation) {
     const result = validateScore({
+      scoreDomain: flags.scoreDomain,
       existingMatchUpStatus: view.existing.matchUpStatus,
       matchUpFormat: request.matchUpFormat ?? view.existing.matchUpFormat,
       matchUpStatus,

@@ -3,6 +3,11 @@ import { buildParticipantResults } from './getParticipantResults';
 import { fromV1 } from '@Query/standings/fromV1';
 import { getResultsArray } from './getGroups';
 
+import type { RoundRobinTallyPolicy } from '@Types/roundRobinTallyPolicy';
+import type { ParticipantTally } from '@Query/standings/standingsTypes';
+import type { GroupingInputs } from '@Query/standings/orderParticipants';
+import type { MatchUp, TallyResult } from '@Types/tournamentTypes';
+
 /*
 Round Robin group tally logic by default implements the following guidelines:
 
@@ -36,7 +41,26 @@ const GEMScoreValueMap = {
   setsPct: 12,
 };
 
-export function getGroupOrder(params) {
+type CompletionInput = {
+  participantResults: Record<string, ParticipantTally & Pick<TallyResult, keyof typeof GEMScoreValueMap>>;
+  participantsCount: number;
+  expectedResults?: Record<string, number>;
+};
+
+type GroupOrderArgs = GroupingInputs &
+  CompletionInput & {
+    tallyPolicy?: RoundRobinTallyPolicy & {
+      crossGroup?: { attribute: string; reversed?: boolean }[];
+      GEMscore?: string[];
+    };
+    externalValues?: Record<string, Record<string, number>>;
+    matchUps: (MatchUp & { structureId?: string })[];
+    subOrderMap?: Record<string, number>;
+    requireCompletion?: boolean;
+    matchUpFormat?: string;
+  };
+
+export function getGroupOrder(params: GroupOrderArgs) {
   const {
     requireCompletion = true, // no order is provided unless all opponents have completed their matchUps
     participantResults, // { participantId: { matchUpsWon, matchUpsLost, matchUpsCancelled, ... } }
@@ -87,13 +111,15 @@ export function getGroupOrder(params) {
 
   // NOTE: TallyPolicy.GEMscore could be an object instead of an array of attributes
   // which would allow for custom valueMaps... or valueMap could use index as multiplier
-  function getRatioHash(result) {
+  function getRatioHash(result: Pick<TallyResult, keyof typeof GEMScoreValueMap>) {
     const attributes = Array.isArray(tallyPolicy?.GEMscore)
-      ? Object.keys(GEMScoreValueMap).filter((attribute) => tallyPolicy.GEMscore.includes(attribute))
+      ? Object.keys(GEMScoreValueMap).filter((attribute) => (tallyPolicy.GEMscore as string[]).includes(attribute))
       : Object.keys(GEMScoreValueMap);
 
     const attributeValues = attributes.map(
-      (attribute) => (result[attribute] || 0) * Math.pow(10, GEMScoreValueMap[attribute].toFixed(3)),
+      (attribute) =>
+        (result[attribute as keyof typeof GEMScoreValueMap] || 0) *
+        Math.pow(10, GEMScoreValueMap[attribute].toFixed(3)),
     );
 
     return attributeValues.reduce((a, b) => a + b, 0);
@@ -104,12 +130,18 @@ export function getGroupOrder(params) {
  * Every participant has a result for every meeting they are expected to have (K2: `expectedResults`, one per counted
  * meeting). Without it, v1's rule: participantsCount - 1 results each, which a double round robin never meets.
  */
-function isComplete({ participantResults, participantsCount, expectedResults }) {
+function isComplete({ participantResults, participantsCount, expectedResults }: CompletionInput) {
   const resultsArray = getResultsArray({ participantResults });
   const participantsFinished = resultsArray.filter((r) => {
     const results =
       r.results.matchUpsWon + r.results.matchUpsLost + (r.results.matchUpsDrawn ?? 0) + r.results.matchUpsCancelled;
     return results === (expectedResults ? expectedResults[r.participantId] : participantsCount - 1);
   });
-  return (expectedResults ? resultsArray.length : participantsCount) === participantsFinished.length;
+  if (!expectedResults) return participantsCount === participantsFinished.length;
+  // a participant expected to have results but absent from the ledger has none yet: it is unfinished, so the group is
+  // not complete however many of the others have finished
+  const expectedAbsent = Object.keys(expectedResults).some(
+    (participantId) => expectedResults[participantId] && !participantResults[participantId],
+  );
+  return !expectedAbsent && resultsArray.length === participantsFinished.length;
 }

@@ -13,6 +13,7 @@ import { attachProfilePolicies } from './attachProfilePolicies';
 import { getParticipantId } from '@Functions/global/extractors';
 import { isValidExtension } from '@Validators/isValidExtension';
 import { withMockCollectionIds } from './mockCollectionIds';
+import { coercedGender } from '@Helpers/coercedGender';
 import { generateFlights } from './generateFlights';
 import { UUID } from '@Tools/UUID';
 
@@ -20,6 +21,11 @@ import { UUID } from '@Tools/UUID';
 import { SINGLES, DOUBLES, TEAM } from '@Constants/eventConstants';
 import { INDIVIDUAL, PAIR } from '@Constants/participantConstants';
 import { MAIN } from '@Constants/drawDefinitionConstants';
+import { INVALID_VALUES } from '@Constants/errorConditionConstants';
+import { OTHER } from '@Constants/genderConstants';
+
+// a gender outside the gender vocabulary (MALE, FEMALE, MIXED, ANY) is refused; OTHER is a sex, not a gender
+const isUnrecognisedGender = (gender?: string) => !!gender && coercedGender(gender) === OTHER;
 
 export function generateEventWithFlights(params) {
   const {
@@ -63,6 +69,7 @@ export function generateEventWithFlights(params) {
   for (const profile of [eventProfile, ...drawProfiles]) {
     const tieFormatRefusal = nonTeamTieFormatRefusal(profile, eventType);
     if (tieFormatRefusal) return tieFormatRefusal;
+    if (isUnrecognisedGender(profile.gender)) return { error: INVALID_VALUES, context: { gender: profile.gender } };
   }
 
   const eventId = eventProfile.eventId || UUID(undefined, random);

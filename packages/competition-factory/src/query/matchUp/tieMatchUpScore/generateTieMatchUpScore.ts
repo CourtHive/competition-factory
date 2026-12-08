@@ -7,10 +7,10 @@ import { findDrawMatchUp } from '@Acquire/findDrawMatchUp';
 
 // constants and types
 import { INVALID_VALUES, MISSING_MATCHUP, MISSING_TIE_FORMAT } from '@Constants/errorConditionConstants';
-import { DrawDefinition, Event, Structure, TieFormat } from '@Types/tournamentTypes';
+import { DrawDefinition, Event, MatchUp, Structure, TieFormat } from '@Types/tournamentTypes';
 import { completedMatchUpStatuses } from '@Constants/matchUpStatusConstants';
 import { ResultType, MatchUpsMap } from '@Types/factoryTypes';
-import { HydratedMatchUp } from '@Types/hydrated';
+import type { HydratedMatchUp, HydratedSide } from '@Types/hydrated';
 
 /**
  * Calculates the number of wins per side and winningSide. When provided with `sideAdjustments`
@@ -29,7 +29,8 @@ type GenerateTieMatchUpScoreArgs = {
   sideAdjustments?: [number, number];
   drawDefinition?: DrawDefinition;
   matchUpsMap?: MatchUpsMap;
-  matchUp: HydratedMatchUp;
+  // a stored or a hydrated matchUp: a tally hydrates a stored one from the draw
+  matchUp: MatchUp | HydratedMatchUp;
   structure?: Structure;
   tieFormat?: TieFormat;
   separator?: string;
@@ -93,7 +94,7 @@ export function generateTieMatchUpScore(params: GenerateTieMatchUpScoreArgs): Ti
   };
 }
 
-function calculateSideTieValues(tieFormat, matchUp) {
+function calculateSideTieValues(tieFormat: TieFormat, matchUp: MatchUp) {
   const collectionDefinitions = tieFormat?.collectionDefinitions ?? [];
   const tieMatchUps = matchUp?.tieMatchUps ?? [];
   const sideTieValues = [0, 0];
@@ -121,7 +122,7 @@ function calculateSideTieValues(tieFormat, matchUp) {
 }
 
 function resolveGroupWinningSide(group) {
-  const { allGroupMatchUpsCompleted, matchUpCount, winCriteria, sideWins, values } = group;
+  const { allGroupMatchUpsCompleted, matchUpsCount, winCriteria, sideWins, values } = group;
 
   if (winCriteria?.aggregateValue) {
     if (allGroupMatchUpsCompleted && values[0] !== values[1]) {
@@ -131,18 +132,28 @@ function resolveGroupWinningSide(group) {
   }
 
   if (winCriteria?.valueGoal) {
-    return values.reduce((winningSide, side, i) => {
+    return values.reduce((winningSide: number | undefined, side: number, i: number) => {
       return side >= winCriteria.valueGoal ? i + 1 : winningSide;
     }, undefined);
   }
 
-  const winGoal = Math.floor(matchUpCount / 2) + 1;
-  return sideWins.reduce((winningSide, side, i) => {
+  // the default is a majority of the group's matchUps, counted across its collections as matchUpsCount
+  const winGoal = Math.floor(matchUpsCount / 2) + 1;
+  return sideWins.reduce((winningSide: number | undefined, side: number, i: number) => {
     return side >= winGoal ? i + 1 : winningSide;
   }, undefined);
 }
 
-function determineWinningSide({ drawDefinition, matchUpsMap, sideScores, tieFormat, matchUp }) {
+function determineWinningSide({
+  drawDefinition,
+  matchUpsMap,
+  sideScores,
+  tieFormat,
+  matchUp,
+}: Pick<GenerateTieMatchUpScoreArgs, 'drawDefinition' | 'matchUpsMap' | 'matchUp'> & {
+  sideScores: number[];
+  tieFormat: TieFormat & { winCriteria?: { tallyDirectives?: boolean } };
+}) {
   if (!tieFormat?.winCriteria) return undefined;
 
   const { valueGoal, aggregateValue, tallyDirectives } = tieFormat.winCriteria;
@@ -167,7 +178,7 @@ function determineWinningSide({ drawDefinition, matchUpsMap, sideScores, tieForm
   return winningSide;
 }
 
-function resolveValueGoalWinner(sideScores, valueGoal) {
+function resolveValueGoalWinner(sideScores: number[], valueGoal: number) {
   const sideThatWon = sideScores
     .map((points, sideIndex) => ({
       sideNumber: sideIndex + 1,
@@ -177,7 +188,7 @@ function resolveValueGoalWinner(sideScores, valueGoal) {
   return sideThatWon?.sideNumber;
 }
 
-function resolveAggregateWinner(tieMatchUps, sideScores) {
+function resolveAggregateWinner(tieMatchUps: NonNullable<MatchUp['tieMatchUps']>, sideScores: number[]) {
   const allTieMatchUpsCompleted = tieMatchUps.every(
     (matchUp) =>
       (matchUp.matchUpStatus && completedMatchUpStatuses.includes(matchUp.matchUpStatus)) || matchUp.winningSide,
@@ -188,17 +199,24 @@ function resolveAggregateWinner(tieMatchUps, sideScores) {
   return undefined;
 }
 
-function resolveTallyWinner({ drawDefinition, matchUpsMap, matchUp }) {
+function resolveTallyWinner({
+  drawDefinition,
+  matchUpsMap,
+  matchUp,
+}: Pick<GenerateTieMatchUpScoreArgs, 'drawDefinition' | 'matchUpsMap' | 'matchUp'>) {
   const matchUpId = matchUp.matchUpId;
-  const inContextMatchUp = matchUp.hasContext
-    ? matchUp
-    : matchUpsMap?.drawMatchUps?.[matchUpId] ||
-      (drawDefinition &&
+  // a tally needs the matchUp in context (its sides' participants). matchUpsMap.drawMatchUps is an array of stored
+  // matchUps, so indexing it by matchUpId found nothing, or another matchUp for a numeric id; the draw resolves it
+  const inContextMatchUp =
+    'hasContext' in matchUp && matchUp.hasContext
+      ? matchUp
+      : drawDefinition &&
         findDrawMatchUp({
           inContext: true,
           drawDefinition,
+          matchUpsMap,
           matchUpId,
-        })?.matchUp);
+        })?.matchUp;
 
   if (!inContextMatchUp) return undefined;
 
@@ -209,5 +227,6 @@ function resolveTallyWinner({ drawDefinition, matchUpsMap, matchUp }) {
   if (!completedTieMatchUps || !order?.length) return undefined;
 
   const winningParticipantId = order[0].participantId;
-  return inContextMatchUp.sides.find(({ participantId }) => participantId === winningParticipantId)?.sideNumber;
+  return inContextMatchUp.sides?.find(({ participantId }: HydratedSide) => participantId === winningParticipantId)
+    ?.sideNumber;
 }

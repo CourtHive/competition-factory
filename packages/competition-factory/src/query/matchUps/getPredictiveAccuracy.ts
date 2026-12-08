@@ -4,7 +4,7 @@ import { resolveScaleValueNumber } from '@Query/scales/resolveScaleValue';
 import { checkScoreHasValue } from '@Scoring/analysis/checkScoreHasValue';
 import { allEventMatchUps } from '@Query/matchUps/getAllEventMatchUps';
 import { allDrawMatchUps } from '@Query/matchUps/getAllDrawMatchUps';
-import ratingsParameters from '@Fixtures/ratings/ratingsParameters';
+import ratingsParameters, { type RatingScaleProfiles } from '@Fixtures/ratings/ratingsParameters';
 import { validMatchUps } from '@Validators/validMatchUp';
 import { isConvertableInteger } from '@Tools/math';
 
@@ -14,7 +14,7 @@ import { DrawDefinition, Event, Tournament, EventTypeUnion, Score } from '@Types
 import { COMPETITIVE, DECISIVE, ROUTINE } from '@Constants/statsConstants';
 import { DOUBLES, SINGLES } from '@Constants/matchUpTypes';
 import { SUCCESS } from '@Constants/resultConstants';
-import { HydratedMatchUp } from '@Types/hydrated';
+import type { HydratedMatchUp, HydratedParticipant, HydratedSide } from '@Types/hydrated';
 import {
   ErrorType,
   INVALID_VALUES,
@@ -64,7 +64,7 @@ export function getPredictiveAccuracy(params: getPredictiveAccuracyArgs) {
 
   if (matchUps && !validMatchUps(matchUps)) return { error: INVALID_VALUES, context: { matchUps } };
 
-  const scaleProfile = ratingsParameters[scaleName];
+  const scaleProfile = (ratingsParameters as RatingScaleProfiles)[scaleName];
   const ascending = scaleProfile?.ascending ?? params.ascending ?? false;
   const valueAccessor = scaleProfile?.accessor ?? params.valueAccessor;
 
@@ -133,8 +133,10 @@ export function getPredictiveAccuracy(params: getPredictiveAccuracyArgs) {
       winningSide,
   );
 
+  // accuracy reads the same ratings as the zone: with singlesForDoubles a pair is judged by its singles ratings
   const accuracy = getGroupingAccuracy({
     matchUps: relevantMatchUps,
+    singlesForDoubles,
     excludeMargin,
     exclusionRule,
     valueAccessor,
@@ -154,7 +156,7 @@ export function getPredictiveAccuracy(params: getPredictiveAccuracyArgs) {
             scaleName,
             sides,
           });
-          const valuesGap = Math.abs(sideValues[0].value - sideValues[1].value);
+          const valuesGap = Math.abs((sideValues[0].value as number) - (sideValues[1].value as number));
 
           return {
             competitiveness: competitiveProfile?.competitiveness,
@@ -192,12 +194,20 @@ export function getPredictiveAccuracy(params: getPredictiveAccuracyArgs) {
   };
 }
 
-function getGroupingBands({ zoneData }) {
-  const bands = { [COMPETITIVE]: [], [ROUTINE]: [], [DECISIVE]: [] };
+function getGroupingBands({
+  zoneData,
+}: {
+  zoneData: { competitiveness?: string; score?: Score; valuesGap: number }[];
+}) {
+  const bands: Record<string, { score?: Score; valuesGap: number }[]> = {
+    [COMPETITIVE]: [],
+    [ROUTINE]: [],
+    [DECISIVE]: [],
+  };
   for (const data of zoneData) {
     const { competitiveness, score, valuesGap } = data;
-    if (bands[competitiveness]) {
-      bands[competitiveness].push({ score, valuesGap });
+    if (bands[competitiveness!]) {
+      bands[competitiveness!].push({ score, valuesGap });
     }
   }
 
@@ -206,11 +216,11 @@ function getGroupingBands({ zoneData }) {
 
 type GetSideValuesArgs = {
   singlesForDoubles?: boolean;
-  valueAccessor: string;
+  valueAccessor?: string;
   matchUpType?: EventTypeUnion;
-  exclusionRule?: any;
+  exclusionRule?: getPredictiveAccuracyArgs['exclusionRule'];
   scaleName: string;
-  sides: any;
+  sides?: HydratedSide[];
 };
 function getSideValues({
   singlesForDoubles,
@@ -222,14 +232,22 @@ function getSideValues({
 }: GetSideValuesArgs) {
   const sortedRange = exclusionRule?.range.slice().sort((a, b) => a - b);
 
-  const checkExcludeParticipant = (scaleValue) => {
-    const exclusionValue = scaleValue?.[exclusionRule?.valueAccessor];
-    const exclude = exclusionRule && exclusionValue >= sortedRange[0] && exclusionValue <= sortedRange[1];
+  // an exclusion value is read as a number (a numeric string such as '70' counts as 70); one that is not a number
+  // never matches the range, and is reported as a number when it does
+  const checkExcludeParticipant = (scaleValue: unknown) => {
+    const rawValue = (scaleValue as Record<string, unknown> | undefined)?.[exclusionRule?.valueAccessor as string];
+    const exclusionValue = resolveScaleValueNumber(rawValue);
+    const exclude =
+      !!exclusionRule &&
+      exclusionValue !== undefined &&
+      exclusionValue >= sortedRange![0] &&
+      exclusionValue <= sortedRange![1];
     return { exclude, exclusionValue };
   };
 
-  return sides
-    .sort((a, b) => a.sideNumber - b.sideNumber)
+  // sorted on a copy: the caller's sides keep their order
+  return [...sides!]
+    .sort((a, b) => a.sideNumber! - b.sideNumber!)
     .map(({ participant }) => {
       const exclusionValues: number[] = [];
       const individualParticipants = participant?.individualParticipants;
@@ -246,7 +264,7 @@ function getSideValues({
             scaleName,
           });
           const { exclude, exclusionValue } = checkExcludeParticipant(scaleValue);
-          if (exclude) exclusionValues.push(exclusionValue);
+          if (exclude) exclusionValues.push(exclusionValue!);
           scaleValues.push(scaleValue);
 
           // `value` started at 0 and `+=` was applied to the RAW value. With
@@ -265,7 +283,7 @@ function getSideValues({
         }
 
         return {
-          participantName: participant.participantName,
+          participantName: participant!.participantName,
           exclusionValues,
           scaleValues,
           value,
@@ -279,26 +297,35 @@ function getSideValues({
           scaleName,
         });
         const { exclude, exclusionValue } = checkExcludeParticipant(scaleValue);
-        if (exclude) exclusionValues.push(exclusionValue);
+        if (exclude) exclusionValues.push(exclusionValue!);
 
+        // a rating is compared as a number: a numeric string is converted, anything else is a missing value
         return {
           participantName: participant.participantName,
+          value: resolveScaleValueNumber(value, { accessor: valueAccessor, scaleName }),
           exclusionValues,
           scaleValue,
-          value,
         };
       } else {
-        return {};
+        // no participant: nothing to exclude by rule, and no value, so the matchUp is excluded as missing values
+        return { exclusionValues: [] };
       }
     });
 }
 
-function getSideValue({ singlesForDoubles, valueAccessor, matchUpType, participant, scaleName }) {
+function getSideValue({
+  singlesForDoubles,
+  valueAccessor,
+  matchUpType,
+  participant,
+  scaleName,
+}: Omit<GetSideValuesArgs, 'sides' | 'exclusionRule'> & { participant?: HydratedParticipant }) {
   const type = singlesForDoubles ? SINGLES : matchUpType;
-  const ranking = participant?.rankings?.[type]?.find((ranking) => ranking.scaleName === scaleName);
-  const rating = participant?.ratings?.[type]?.find((rating) => rating.scaleName === scaleName);
+  const ranking = participant?.rankings?.[type!]?.find((ranking) => ranking.scaleName === scaleName);
+  const rating = participant?.ratings?.[type!]?.find((rating) => rating.scaleName === scaleName);
+  // eslint-disable-next-line @typescript-eslint/prefer-nullish-coalescing -- preserve the existing rating fallback
   const scaleValue = (rating || ranking)?.scaleValue;
-  const value = valueAccessor ? scaleValue?.[valueAccessor] : scaleValue;
+  const value = valueAccessor ? (scaleValue as Record<string, unknown> | undefined)?.[valueAccessor] : scaleValue;
   return { scaleValue, value };
 }
 
@@ -343,19 +370,26 @@ export type PredictiveAccuracy = {
   error?: ErrorType;
 };
 
+type PredictionOptions = Pick<
+  getPredictiveAccuracyArgs,
+  'excludeMargin' | 'exclusionRule' | 'valueAccessor' | 'scaleName' | 'singlesForDoubles'
+> & { ascending: boolean };
+
 function getGroupingAccuracy({
+  singlesForDoubles,
   excludeMargin,
   exclusionRule,
   valueAccessor,
   ascending,
   scaleName,
   matchUps,
-}): PredictiveAccuracy {
+}: PredictionOptions & { matchUps: HydratedMatchUp[] }): PredictiveAccuracy {
   // percent is set once every matchUp is processed
   const accuracy = { affirmative: [], negative: [], excluded: [] } as unknown as PredictiveAccuracy;
 
   for (const matchUp of matchUps) {
     processMatchUp({
+      singlesForDoubles,
       matchUp,
       accuracy,
       excludeMargin,
@@ -374,7 +408,16 @@ function getGroupingAccuracy({
   return accuracy;
 }
 
-function processMatchUp({ matchUp, accuracy, excludeMargin, exclusionRule, valueAccessor, ascending, scaleName }) {
+function processMatchUp({
+  singlesForDoubles,
+  matchUp,
+  accuracy,
+  excludeMargin,
+  exclusionRule,
+  valueAccessor,
+  ascending,
+  scaleName,
+}: PredictionOptions & { matchUp: HydratedMatchUp; accuracy: PredictiveAccuracy }) {
   const { matchUpType, sides, score, winningSide } = matchUp;
   if (!winningSide) return;
 
@@ -386,6 +429,7 @@ function processMatchUp({ matchUp, accuracy, excludeMargin, exclusionRule, value
   const winningIndex = winningSide - 1;
 
   const sideValues = getSideValues({
+    singlesForDoubles,
     exclusionRule,
     valueAccessor,
     matchUpType,
@@ -395,6 +439,7 @@ function processMatchUp({ matchUp, accuracy, excludeMargin, exclusionRule, value
 
   if (handleExclusionRule({ exclusionRule, sideValues, accuracy, score, winningSide })) return;
 
+  // side values are numbers or undefined, so a rating that is not a number is excluded here as a missing value
   if (hasMissingValues(sideValues)) {
     accuracy.excluded.push({
       scoreString: score?.scoreStringSide1,
@@ -405,7 +450,7 @@ function processMatchUp({ matchUp, accuracy, excludeMargin, exclusionRule, value
     return;
   }
 
-  const valuesGap = sideValues[winningIndex].value - sideValues[1 - winningIndex].value;
+  const valuesGap = (sideValues[winningIndex].value as number) - (sideValues[1 - winningIndex].value as number);
 
   if (shouldExcludeGap({ excludeMargin, valuesGap })) {
     accuracy.excluded.push({
@@ -444,9 +489,20 @@ function processMatchUp({ matchUp, accuracy, excludeMargin, exclusionRule, value
   }
 }
 
-function handleExclusionRule({ exclusionRule, sideValues, accuracy, score, winningSide }) {
+function handleExclusionRule({
+  exclusionRule,
+  sideValues,
+  accuracy,
+  score,
+  winningSide,
+}: Pick<PredictionOptions, 'exclusionRule'> & {
+  sideValues: PredictionSideValue[];
+  accuracy: PredictiveAccuracy;
+  score?: Score;
+  winningSide: number;
+}) {
   if (exclusionRule) {
-    const exclusionValues = sideValues.flatMap(({ exclusionValues }) => exclusionValues);
+    const exclusionValues = sideValues.flatMap(({ exclusionValues }) => exclusionValues ?? []);
     if (exclusionValues.length) {
       accuracy.excluded.push({
         scoreString: score?.scoreStringSide1,
@@ -460,11 +516,11 @@ function handleExclusionRule({ exclusionRule, sideValues, accuracy, score, winni
   return false;
 }
 
-function hasMissingValues(sideValues) {
-  return sideValues.filter((value) => ![undefined, '', null].includes(value.value)).length < 2;
+function hasMissingValues(sideValues: PredictionSideValue[]) {
+  return sideValues.filter((value) => !([undefined, '', null] as readonly unknown[]).includes(value.value)).length < 2;
 }
 
-function shouldExcludeGap({ excludeMargin, valuesGap }) {
-  const floatMargin = Number.parseFloat(excludeMargin || 0);
+function shouldExcludeGap({ excludeMargin, valuesGap }: { excludeMargin?: number | string; valuesGap: number }) {
+  const floatMargin = (Number.parseFloat as (value: string | number) => number)(excludeMargin || 0);
   return floatMargin && Math.abs(valuesGap) < floatMargin;
 }

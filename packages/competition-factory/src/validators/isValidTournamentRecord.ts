@@ -1,4 +1,4 @@
-export function isValidTournamentRecord(tournamentRecord) {
-  const { tournamentId } = tournamentRecord ?? {};
+export function isValidTournamentRecord(tournamentRecord: unknown) {
+  const { tournamentId } = (tournamentRecord ?? {}) as { tournamentId?: unknown };
   return !!tournamentId;
 }

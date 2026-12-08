@@ -2,7 +2,7 @@ import { isMatchUpEventType } from '@Helpers/matchUpEventTypes/isMatchUpEventTyp
 import { getParticipantId } from '@Functions/global/extractors';
 import { generateParticipants } from './generateParticipants';
 import { rebuildPairsAsMixed } from './rebuildPairsAsMixed';
-import { addParticipantsRecorded } from './recordedWrites';
+import { addParticipantsRecorded, storedParticipants } from './recordedWrites';
 import { coercedGender } from '@Helpers/coercedGender';
 import { isGendered } from '@Validators/isGendered';
 
@@ -49,7 +49,9 @@ export function generateEventParticipants(params): ResultType & {
   const isMixedDoubles = eventParticipantType === PAIR && coercedGender(gender) === MIXED;
   const gendersCount = isMixedDoubles ? { [MALE]: participantsCount, [FEMALE]: participantsCount } : undefined;
 
-  const idPrefix = participantsProfile.idPrefix ? `E-${eventIndex}-${participantsProfile.idPrefix}` : undefined;
+  // the event index keeps prefixed IDs distinct between events; a caller that has none gets the bare prefix
+  const eventSegment = eventIndex == null ? '' : `${eventIndex}-`;
+  const idPrefix = participantsProfile.idPrefix ? `E-${eventSegment}${participantsProfile.idPrefix}` : undefined;
   const generated = generateParticipants({
     ...participantsProfile,
     // the most specific setting wins: the eventProfile's, then its participantsProfile's, then the call's
@@ -79,7 +81,9 @@ export function generateEventParticipants(params): ResultType & {
   });
   if (result.error) return result;
 
-  const uniqueDrawParticipants = uniqueFlightParticipants?.filter(
+  // the participants as stored (addParticipants stores normalized copies), as later generation reads and writes them
+  const storedFlightParticipants = storedParticipants(tournamentRecord, uniqueFlightParticipants ?? []);
+  const uniqueDrawParticipants = storedFlightParticipants.filter(
     ({ participantType }) => participantType === eventParticipantType,
   );
   const uniqueParticipantIds = uniqueFlightParticipants?.map(getParticipantId);

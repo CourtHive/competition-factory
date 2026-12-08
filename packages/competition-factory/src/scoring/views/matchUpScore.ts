@@ -12,18 +12,19 @@ import {
 
 // constants and types
 import type { FormatStructure, OvertimeScoreContext, SetScore } from '@Types/scoring/types';
-import type { MatchUpStatusUnion } from '@Types/tournamentTypes';
+import type { MatchUpStatusUnion, Set as ScoreSet } from '@Types/tournamentTypes';
 import { COMPLETED } from '@Constants/matchUpStatusConstants';
 
 export function matchUpScore(params) {
   const { matchUpFormat, matchUpStatus, winningSide, score, setTBlast } = params;
-  if (!score) return { sets: [] };
+  // callers read `score`, so an absent score is returned there too
+  if (!score) return { score: { sets: [] } };
 
   // The write path canonicalises a tiebreak-only set: its points live in the tiebreak fields. A set that
   // arrived with them in the game fields was stored that way, printed `[10-8]` here, and then hydrated to
   // `1-0` with the points gone (G3, 2026-10-02). The format is parsed only when there are sets to read.
   const parsedFormat = score.sets?.length && matchUpFormat ? parse(matchUpFormat) : undefined;
-  const sets = (score.sets ?? []).map((set) =>
+  const sets = (score.sets ?? []).map((set: ScoreSet) =>
     withPointsInTiebreakFields(set, formatForSet(parsedFormat, set?.setNumber)),
   );
 
@@ -99,9 +100,11 @@ function overtimeStamped({
   const layout = parsedFormat && overtimeLayout(parsedFormat as FormatStructure);
   if (!layout) return { sets };
 
-  const phased = sets.map((set) => {
-    const period = set?.setNumber ? scoringPeriod(layout, set.setNumber) : undefined;
-    return period ? { ...set, ...period } : set;
+  // setNumber is optional: an unnumbered set is the period its position names
+  const phased = sets.map((set, index) => {
+    const setNumber = set?.setNumber ?? index + 1;
+    const period = scoringPeriod(layout, setNumber);
+    return period ? { ...set, setNumber, ...period } : set;
   });
   const context = overtimeScoreContext(parsedFormat as FormatStructure, phased, matchUpStatus ?? '');
   if (!context) return { sets: phased };

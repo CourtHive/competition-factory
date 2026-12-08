@@ -1,8 +1,8 @@
 import { getPositionedParticipants } from './getPositionedParticipants';
-import { chunkArray, generateRange, randomPop } from '@Tools/arrays';
 import { getParticipantPlacement } from './getParticipantPlacement';
 import { getAvoidanceConflicts } from './getAvoidanceConflicts';
 import { pushGlobalLog } from '@Functions/global/globalLog';
+import { generateRange, randomPop } from '@Tools/arrays';
 import { makeDeepCopy } from '@Tools/makeDeepCopy';
 import { getSwapOptions } from './getSwapOptions';
 
@@ -17,11 +17,11 @@ type GeneratePositioningCandidateArgs = {
   participantIdGroups?: { [key: string]: string[] };
   initialPositionAssignments: PositionAssignment[]; // positionAssignments before any new participants placed
   policyAttributes?: { [key: string]: any }[];
-  drawPositionGroups: [number, number][]; // drawPositions paird with their initial round opponent drawPosition
+  drawPositionGroups: number[][]; // drawPositions paird with their initial round opponent drawPosition
   unseededParticipantIds: string[];
   allGroups: { [key: string]: any }; // map of values and participantIds which have those values
   unseededByePositions?: number[];
-  drawPositionChunks?: number[][]; // drawPositions grouped by round starting with the final round
+  drawPositionChunks: number[][][]; // drawPositions grouped by round starting with the final round
   participantsWithGroupings: HydratedParticipant[]; //  participants with added team/group/pair participantIds arrays
   opponentsToPlaceCount: number;
   idCollections: IdCollections;
@@ -86,7 +86,7 @@ export function generatePositioningCandidate(params: GeneratePositioningCandidat
     idCollections,
   });
 
-  let groupedParticipants = chunkArray(positionedParticipants, groupSize);
+  let groupedParticipants = groupByDrawPositions(positionedParticipants, drawPositionGroups);
   let avoidanceConflicts = getAvoidanceConflicts({
     groupedParticipants,
     isRoundRobin,
@@ -116,7 +116,7 @@ export function generatePositioningCandidate(params: GeneratePositioningCandidat
         idCollections,
       });
 
-      groupedParticipants = chunkArray(positionedParticipants, groupSize);
+      groupedParticipants = groupByDrawPositions(positionedParticipants, drawPositionGroups);
       avoidanceConflicts = getAvoidanceConflicts({
         groupedParticipants,
         isRoundRobin,
@@ -144,6 +144,22 @@ export function generatePositioningCandidate(params: GeneratePositioningCandidat
     groupedParticipants,
     errors,
   };
+}
+
+/**
+ * Groups the positioned participants by the drawPositions that actually meet: first-round pairs in an elimination
+ * structure, groups in a round robin. Chunking the positioned list by size paired the wrong seats whenever a seat
+ * was missing from it (a qualifier placeholder) or held no first-round match (a fed position), which reported
+ * conflicts between participants who never meet and repaired them with needless swaps.
+ */
+function groupByDrawPositions<T extends { drawPosition: number }>(
+  positionedParticipants: T[],
+  drawPositionGroups: number[][],
+) {
+  const byDrawPosition = new Map(positionedParticipants.map((participant) => [participant.drawPosition, participant]));
+  return (drawPositionGroups ?? []).map((drawPositions) =>
+    drawPositions.map((drawPosition) => byDrawPosition.get(drawPosition)),
+  );
 }
 
 export function swapAssignedPositions({

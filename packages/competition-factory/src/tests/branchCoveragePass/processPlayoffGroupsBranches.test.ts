@@ -15,7 +15,6 @@ import {
   OLYMPIC,
   AD_HOC,
   ROUND_OUTCOME,
-  ITEM,
 } from '@Constants/drawDefinitionConstants';
 
 // minimal elimination-style source structure (no structureType, no nested structures)
@@ -222,20 +221,15 @@ test('bestOf group followed by remainder group generates a remainder playoff', (
 
 // L693 — PAGE_PLAYOFF from a non-elimination (RR-routed) source with < 2 finishingPositions
 test('PAGE_PLAYOFF from non-elimination source with single finishing position', () => {
+  // a round robin source: only a CONTAINER of groups takes the round robin Page playoff
+  const { tournamentRecord } = mocksEngine.generateTournamentRecord({
+    drawProfiles: [{ drawSize: 16, drawType: ROUND_ROBIN, structureOptions: { groupSize: 4 } }],
+  });
+  const drawDefinition: any = defined(tournamentRecord.events?.[0].drawDefinitions, 'drawDefinitions')[0];
   let result: any = processPlayoffGroups({
     playoffGroups: [{ finishingPositions: [1], drawType: PAGE_PLAYOFF }],
-    sourceStructureId: 'source-struct-id',
-    drawDefinition: {
-      drawId: 'test-draw',
-      structures: [
-        {
-          structureId: 'source-struct-id',
-          structureType: ITEM,
-          matchUps: [],
-          positionAssignments: [{ drawPosition: 1 }, { drawPosition: 2 }, { drawPosition: 3 }, { drawPosition: 4 }],
-        },
-      ],
-    },
+    sourceStructureId: drawDefinition.structures[0].structureId,
+    drawDefinition,
     groupCount: 4,
     groupSize: 4,
     matchUpType: SINGLES_MATCHUP,

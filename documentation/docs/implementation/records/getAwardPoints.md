@@ -48,7 +48,7 @@ Resolves a position value object into numeric points. The `accessor` is derived 
 ```js
 import { tools } from 'competition-factory';
 
-const { awardPoints, requireWin } = tools.rankings.getAwardPoints({
+const { awardPoints, awardDefined, requireWin } = tools.rankings.getAwardPoints({
   valueObj: finishingPositionRanges[accessor],
   level: 3,
   drawSize: 32,
@@ -56,7 +56,7 @@ const { awardPoints, requireWin } = tools.rankings.getAwardPoints({
 });
 ```
 
-**Purpose:** Handles level-keyed values (`{ level: { 1: 1000, 2: 500 } }`), draw size thresholds (`[{ threshold: 16, value: 800 }]`), flight lookups, and `won`/`lost` accessors.
+**Purpose:** Handles level-keyed values (`{ level: { 1: 1000, 2: 500 } }`), draw size thresholds (`[{ threshold: 16, value: 800 }]`), flight lookups, and `won`/`lost` accessors. `awardDefined` tells an explicit `0` (no points) from a value object that sets no award for the level, draw size or flight.
 
 ---
 

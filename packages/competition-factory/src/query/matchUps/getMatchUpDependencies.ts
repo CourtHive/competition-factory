@@ -8,7 +8,7 @@ import { isRoundWinnerLink, traversesByFinishingPosition } from '@Helpers/drawTo
 import { getIndividualParticipantIds } from '@Query/matchUp/getIndividualParticipantIds';
 import { resolveTournamentRecords } from '@Helpers/parameters/resolveTournamentRecords';
 import { derivedGoesToOrLinkError, GoesToMap } from '@Query/matchUps/addGoesTo';
-import { matchUpSort, MatchUpSortKeys } from '@Functions/sorters/matchUpSort';
+import { matchUpSort } from '@Functions/sorters/matchUpSort';
 import { allCompetitionMatchUps } from './getAllCompetitionMatchUps';
 import { allDrawMatchUps } from './getAllDrawMatchUps';
 import { findEvent } from '@Acquire/findEvent';
@@ -77,10 +77,10 @@ export function getMatchUpDependencies(params: GetMatchUpDependenciesArgs): {
   const matchUpIds = params.matchUpIds?.length ? params.matchUpIds : targetMatchUps.map((matchUp) => matchUp.matchUpId);
   if (!Array.isArray(matchUpIds)) return { error: MISSING_MATCHUP_IDS };
 
-  const positionDependencies = {};
-  const matchUpDependencies = {};
-  const sourceStructureIdMap = {};
-  const sourceMatchUpIds = {};
+  const positionDependencies: Record<string, string[]> = {};
+  const matchUpDependencies: ResolvedMatchUpDependencies = {};
+  const sourceStructureIdMap: Record<string, string[]> = {};
+  const sourceMatchUpIds: Record<string, string[]> = {};
 
   if (tournamentRecord && !Object.keys(tournamentRecords).length)
     tournamentRecords = { [tournamentRecord.tournamentId]: tournamentRecord };
@@ -123,7 +123,9 @@ export function getMatchUpDependencies(params: GetMatchUpDependenciesArgs): {
 
   if (positionLinks.length) {
     // without a record, the links are the given draw's: its own matchUps are the ones the links read
-    const drawMatchUps = () => (matchUps?.length ? matchUps : allDrawMatchUps({ drawDefinition }).matchUps);
+    // a draw given alone is read without context: stored matchUps, which `structureOf` places by matchUpId
+    const drawMatchUps = () =>
+      matchUps?.length ? matchUps : (allDrawMatchUps({ drawDefinition }).matchUps as HydratedMatchUp[] | undefined);
     if (!params.coversAllDraws)
       matchUps =
         params.competitionMatchUps ??
@@ -191,7 +193,7 @@ export function getMatchUpDependencies(params: GetMatchUpDependenciesArgs): {
     return [...new Set(won.flat().map(({ matchUpId }) => matchUpId))];
   };
 
-  const initializeMatchUpId = (matchUpId) => {
+  const initializeMatchUpId = (matchUpId: string) => {
     if (!matchUpDependencies[matchUpId]) {
       matchUpDependencies[matchUpId] = {
         dependentMatchUpIds: [],
@@ -203,21 +205,29 @@ export function getMatchUpDependencies(params: GetMatchUpDependenciesArgs): {
     }
   };
 
-  const propagateDependencies = (matchUpId, targetMatchUpId) => {
-    const propagatedMatchUpIds = matchUpDependencies[matchUpId].matchUpIds;
+  // where winner and loser paths converge (consolation draws) the same dependency arrives twice: each list keeps it once
+  const listed = new Map<string[], Set<string>>();
+  const pushOnce = (list: string[], id: string) => {
+    let seen = listed.get(list);
+    if (!seen) listed.set(list, (seen = new Set(list)));
+    if (seen.has(id)) return;
+    seen.add(id);
+    list.push(id);
+  };
 
+  const propagateDependencies = (matchUpId: string, targetMatchUpId: string) => {
+    const target = matchUpDependencies[targetMatchUpId];
     // push all existing dependents onto target dependents
-    propagatedMatchUpIds.forEach((matchUpIdDependency) => {
-      matchUpDependencies[targetMatchUpId].matchUpIds.push(matchUpIdDependency);
-    });
-
-    matchUpDependencies[targetMatchUpId].matchUpIds.push(matchUpId);
-    matchUpDependencies[matchUpId].dependentMatchUpIds.push(targetMatchUpId);
+    for (const matchUpIdDependency of matchUpDependencies[matchUpId].matchUpIds) {
+      pushOnce(target.matchUpIds, matchUpIdDependency);
+    }
+    pushOnce(target.matchUpIds, matchUpId);
+    pushOnce(matchUpDependencies[matchUpId].dependentMatchUpIds, targetMatchUpId);
 
     if (includeParticipantDependencies) {
-      matchUpDependencies[matchUpId].participantIds.forEach((participantIdDependency) =>
-        matchUpDependencies[targetMatchUpId].participantIds.push(participantIdDependency),
-      );
+      for (const participantIdDependency of matchUpDependencies[matchUpId].participantIds) {
+        pushOnce(target.participantIds, participantIdDependency);
+      }
     }
   };
 
@@ -231,7 +241,7 @@ export function getMatchUpDependencies(params: GetMatchUpDependenciesArgs): {
     return undefined;
   };
 
-  const processMatchUps = (matchUpsToProcess) => {
+  const processMatchUps = (matchUpsToProcess?: HydratedMatchUp[]) => {
     const processSourceStructures = Object.keys(positionDependencies).length;
 
     for (const matchUp of matchUpsToProcess ?? []) {
@@ -280,12 +290,13 @@ export function getMatchUpDependencies(params: GetMatchUpDependenciesArgs): {
         sourceMatchUpIds[matchUpId].push(...qualifyingMatchUpIds);
 
         if (processSourceStructures) {
-          const sourceStructureId = sourceStructureIdMap[structureOf(matchUp)];
-          if (positionDependencies[sourceStructureId]) {
-            for (const matchUpDependency of positionDependencies[sourceStructureId]) {
+          // every structure that feeds this one by position (two group containers can feed one playoff)
+          for (const sourceStructureId of sourceStructureIdMap[structureOf(matchUp)] ?? []) {
+            for (const matchUpDependency of positionDependencies[sourceStructureId] ?? []) {
               initializeMatchUpId(matchUpDependency);
               propagateDependencies(matchUpDependency, matchUpId);
-              sourceMatchUpIds[matchUpDependency].push(matchUpId);
+              // the group's matchUp is a source of the playoff's
+              sourceMatchUpIds[matchUpId].push(matchUpDependency);
             }
           }
         }
@@ -299,7 +310,9 @@ export function getMatchUpDependencies(params: GetMatchUpDependenciesArgs): {
     const goesTo = readGoesTo(drawDefinition);
     if (goesTo?.error) return goesTo;
     if (!matchUps?.length) {
-      matchUps = allDrawMatchUps({ drawDefinition }).matchUps;
+      // Stored matchUps, read without context; the result declares them hydrated. `structureOf` places a stored
+      // matchUp by its matchUpId, as it names no structure.
+      matchUps = allDrawMatchUps({ drawDefinition }).matchUps as HydratedMatchUp[] | undefined;
     }
     // sources before the matchUps they feed, as the competition branch sorts them: a qualifying structure added to a
     // draw follows MAIN in its structures, and its seats then inherited none of the qualifying round's own sources
@@ -344,7 +357,7 @@ export function getMatchUpDependencies(params: GetMatchUpDependenciesArgs): {
  * every matchUp, as a raw matchUp names none.
  */
 function indexStructures(drawDefinitions: DrawDefinition[]) {
-  const stageOf = new Map<string, Pick<MatchUpSortKeys, 'stage' | 'stageSequence'>>();
+  const stageOf = new Map<string, Pick<Structure, 'stage' | 'stageSequence'>>();
   const qualifierSeats = new Map<string, Map<number, string | undefined>>();
   const drawOf = new Map<string, DrawDefinition>();
   const containerOf = new Map<string, string>();
@@ -375,7 +388,7 @@ function buildPositionDependencies({
   matchUps,
 }: {
   positionDependencies: { [structureId: string]: string[] };
-  sourceStructureIdMap: { [structureId: string]: string };
+  sourceStructureIdMap: { [structureId: string]: string[] };
   structureOf: (matchUp: HydratedMatchUp) => string;
   matchUps?: HydratedMatchUp[];
   positionLinks: DrawLink[];
@@ -383,7 +396,10 @@ function buildPositionDependencies({
   const sourceStructureIds = positionLinks.reduce((structureIds: string[], link) => {
     const sourceStructureId = link.source?.structureId;
     const targetStructureId = link.target?.structureId;
-    if (sourceStructureId && targetStructureId) sourceStructureIdMap[targetStructureId] = sourceStructureId;
+    if (sourceStructureId && targetStructureId) {
+      const sources = (sourceStructureIdMap[targetStructureId] ??= []);
+      if (!sources.includes(sourceStructureId)) sources.push(sourceStructureId);
+    }
     if (sourceStructureId && !structureIds.includes(sourceStructureId)) structureIds.push(sourceStructureId);
     return structureIds;
   }, []);
@@ -399,7 +415,7 @@ function buildPositionDependencies({
   }
 }
 
-function gatherAllDrawIds(allTournamentRecords) {
+function gatherAllDrawIds(allTournamentRecords: Tournament[]) {
   return allTournamentRecords?.length
     ? (allTournamentRecords
         .map(({ events = [] }) => events.map(({ drawDefinitions = [] }) => drawDefinitions.map(({ drawId }) => drawId)))
@@ -407,14 +423,27 @@ function gatherAllDrawIds(allTournamentRecords) {
     : [];
 }
 
-function processDrawMatchUps({ matchUps, drawId, tournamentRecords, processMatchUps, readGoesTo }) {
+function processDrawMatchUps({
+  matchUps,
+  drawId,
+  tournamentRecords,
+  processMatchUps,
+  readGoesTo,
+}: {
+  readGoesTo: (draw: DrawDefinition) => { error: ErrorType } | undefined;
+  processMatchUps: (matchUps?: HydratedMatchUp[]) => void;
+  tournamentRecords: TournamentRecords;
+  matchUps?: HydratedMatchUp[];
+  drawId: string;
+}) {
   const drawMatchUps = matchUps?.filter((matchUp) => matchUp.drawId === drawId).sort(matchUpSort);
 
   const isRoundRobin = drawMatchUps?.find(({ roundPosition }) => !roundPosition);
   if (!isRoundRobin) {
     const hasTournamentId = drawMatchUps?.find(({ tournamentId }) => tournamentId);
+    // An empty draw has no tournament ID; its lookup supplies no record to findEvent.
     const { drawDefinition } = findEvent({
-      tournamentRecord: tournamentRecords[hasTournamentId?.tournamentId],
+      tournamentRecord: tournamentRecords[hasTournamentId?.tournamentId as string],
       drawId,
     });
     const goesTo = drawDefinition && readGoesTo(drawDefinition);

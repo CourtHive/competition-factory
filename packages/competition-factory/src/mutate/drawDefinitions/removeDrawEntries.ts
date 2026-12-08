@@ -9,7 +9,7 @@ import { entriesKey } from '@Mutate/events/eventChangeNotice';
 import { overlap } from '@Tools/arrays';
 
 // constants
-import type { DrawDefinition, Event, StageTypeUnion, Tournament } from '@Types/tournamentTypes';
+import type { DrawDefinition, Entry, Event, StageTypeUnion, Tournament } from '@Types/tournamentTypes';
 import { SUCCESS } from '@Constants/resultConstants';
 import {
   MISSING_EVENT,
@@ -51,7 +51,7 @@ export function removeDrawEntries({
 
   if (someAssignedParticipantIds) return { error: EXISTING_PARTICIPANT_DRAW_POSITION_ASSIGNMENT };
 
-  const filterEntry = (entry) => {
+  const filterEntry = (entry: Entry) => {
     const entryId = entry.participantId;
     return !participantIds.includes(entryId);
   };

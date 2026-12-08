@@ -8,13 +8,22 @@ import { withContextExclusion } from './contextExclusion';
 // Constants and types
 import { MISSING_TOURNAMENT_RECORD } from '@Constants/errorConditionConstants';
 import { GetMatchUpsArgs, GroupsMatchUpsResult } from '@Types/factoryTypes';
+import type { MatchUp } from '@Types/tournamentTypes';
+import type { HydratedMatchUp } from '@Types/hydrated';
 import { eventMatchUps } from './getEventMatchUps';
 
-export function tournamentMatchUps(params: GetMatchUpsArgs) {
+/** In context unless `inContext: false`: every matchUp is hydrated; asked for no context, each is the stored matchUp. */
+export function tournamentMatchUps(
+  params: GetMatchUpsArgs & { inContext?: true },
+): GroupsMatchUpsResult<HydratedMatchUp>;
+// eslint-disable-next-line no-redeclare -- TypeScript overload, not a second implementation
+export function tournamentMatchUps(params: GetMatchUpsArgs): GroupsMatchUpsResult<MatchUp>;
+// eslint-disable-next-line no-redeclare -- TypeScript overload implementation
+export function tournamentMatchUps(params: GetMatchUpsArgs): GroupsMatchUpsResult<MatchUp> {
   return withContextExclusion(params, tournamentMatchUpsUnredacted);
 }
 
-function tournamentMatchUpsUnredacted(params: GetMatchUpsArgs): GroupsMatchUpsResult {
+function tournamentMatchUpsUnredacted(params: GetMatchUpsArgs): GroupsMatchUpsResult<MatchUp> {
   if (!params?.tournamentRecord) return { error: MISSING_TOURNAMENT_RECORD };
   let contextContent = params.contextContent;
   const {
@@ -52,9 +61,10 @@ function tournamentMatchUpsUnredacted(params: GetMatchUpsArgs): GroupsMatchUpsRe
   const { appliedPolicies: tournamentAppliedPolicies } = getAppliedPolicies({
     tournamentRecord,
   });
+  // a context filter naming events keeps those events; the rest are not read at all
   const filteredEventIds = contextFilters?.eventIds ?? [];
   const eventsDrawsMatchUps = events
-    .filter((event) => !filteredEventIds.includes(event.eventId))
+    .filter((event) => !filteredEventIds.length || filteredEventIds.includes(event.eventId))
     .map((event) => {
       const flightProfile = getFlightProfile({ event }).flightProfile;
       const additionalContext = {
@@ -85,14 +95,23 @@ function tournamentMatchUpsUnredacted(params: GetMatchUpsArgs): GroupsMatchUpsRe
       });
     });
 
-  const eventsDrawMatchUpsResult = eventsDrawsMatchUps.reduce(
-    (matchUps, eventMatchUps) => {
+  const eventsDrawMatchUpsResult = eventsDrawsMatchUps.reduce<{
+    [key: string]: MatchUp[] | number;
+    matchUpsCount: number;
+  }>(
+    (
+      matchUps,
+      eventMatchUps: Omit<GroupsMatchUpsResult<MatchUp>, 'participants' | 'matchUpsCount' | 'matchUpsMap'>,
+    ) => {
       const keys =
-        eventMatchUps && Object.keys(eventMatchUps).filter((key) => !['success', 'matchUpsMap'].includes(key));
+        eventMatchUps &&
+        (Object.keys(eventMatchUps) as (keyof typeof eventMatchUps)[]).filter(
+          (key) => !['success', 'matchUpsMap'].includes(key),
+        );
       keys?.forEach((key) => {
         if (Array.isArray(eventMatchUps[key])) {
           if (!matchUps[key]) matchUps[key] = [];
-          matchUps[key] = matchUps[key].concat(eventMatchUps[key]);
+          matchUps[key] = (matchUps[key] as MatchUp[]).concat(eventMatchUps[key]);
           if (matchUps.matchUpsCount !== undefined) {
             matchUps.matchUpsCount += eventMatchUps[key].length;
           } else {

@@ -9,18 +9,54 @@ import { policyRegistry } from '@Global/policyRegistry';
 import { unique } from '@Tools/arrays';
 
 // constants and types
+import type { AwardProfile, LineValues, PointAward, RankingPolicy, TieWinPoints } from '@Types/rankingTypes';
 import { MISSING_POLICY_DEFINITION, MISSING_TOURNAMENT_RECORD } from '@Constants/errorConditionConstants';
-import { ParticipantFilters, PolicyDefinitions } from '@Types/factoryTypes';
+import type { DerivedDrawInfo, DerivedEventInfo } from '@Query/participants/getParticipantEntries';
+import type { ParticipantFilters, PolicyDefinitions } from '@Types/factoryTypes';
+import type { HydratedMatchUp, HydratedParticipant } from '@Types/hydrated';
 import { PAIR, TEAM_PARTICIPANT } from '@Constants/participantConstants';
 import { POLICY_TYPE_RANKING_POINTS } from '@Constants/policyConstants';
 import { SPLIT_EVEN, TEAM_ONLY } from '@Constants/rankingConstants';
+import type { Category, Tournament } from '@Types/tournamentTypes';
 import { QUALIFYING } from '@Constants/drawDefinitionConstants';
 import { DOUBLES, TEAM_EVENT } from '@Constants/eventConstants';
-import type { AwardProfile, TieWinPoints } from '@Types/rankingTypes';
 import { SUCCESS } from '@Constants/resultConstants';
-import { Tournament } from '@Types/tournamentTypes';
 
-function calculateBonusPoints(primaryAwardProfile, bestFinishingPosition, level) {
+type AwardDates = Pick<Tournament, 'startDate' | 'endDate'>;
+type ParticipantDraw = NonNullable<HydratedParticipant['draws']>[number];
+type Participation = NonNullable<ParticipantDraw['structureParticipation']>[number] & {
+  participantGroupOrder?: number;
+};
+type RawAward = Partial<PointAward> & Pick<PointAward, 'drawId'>;
+type DrawAward = RawAward &
+  Pick<PointAward, 'points' | 'positionPoints' | 'perWinPoints' | 'bonusPoints'> & {
+    qualityWins?: ReturnType<typeof getQualityWinPoints>['qualityWins'];
+  };
+type AwardMaps = {
+  participantIndividualIdsMap: Record<string, string[]>;
+  participantPersonMap: Record<string, string>;
+  personPoints: Record<string, RawAward[]>;
+  pairPoints: Record<string, DrawAward[]>;
+  teamPoints: Record<string, DrawAward[]>;
+};
+type ParticipantIdentity = Pick<HydratedParticipant, 'person' | 'participantId' | 'participantType'>;
+type AwardContext = Pick<DerivedEventInfo[string], 'eventType' | 'gender' | 'category' | 'wheelchairClass'> &
+  Pick<RankingPolicy, 'pointsAuthority'> &
+  Pick<PointAward, 'drawId' | 'drawType' | 'startDate' | 'endDate' | 'level'>;
+type ParticipationContext = Omit<AwardContext, 'drawId' | 'pointsAuthority'> &
+  Pick<RankingPolicy, 'awardProfiles'> & {
+    drawInfo?: DerivedDrawInfo[string];
+    accum: ReturnType<typeof buildAccumulator>;
+  };
+type TeamAwardContext = Pick<AwardMaps, 'participantPersonMap' | 'participantIndividualIdsMap' | 'personPoints'> &
+  Pick<AwardContext, 'pointsAuthority' | 'eventType' | 'category' | 'gender' | 'drawId'>;
+type Distribution = AwardMaps & ParticipantIdentity & Pick<RankingPolicy, 'doublesAttribution'>;
+
+function calculateBonusPoints(
+  primaryAwardProfile: AwardProfile | undefined,
+  bestFinishingPosition: number | undefined,
+  level: number | undefined,
+) {
   let bonusPoints = 0;
   if (primaryAwardProfile?.bonusPoints && bestFinishingPosition !== undefined) {
     for (const bp of primaryAwardProfile.bonusPoints) {
@@ -66,13 +102,16 @@ function calculateBonusPoints(primaryAwardProfile, bestFinishingPosition, level)
  * what the event was. Recording it faithfully is what makes the choice
  * expressible downstream without re-deriving every award.
  */
-function resolveAwardCategory(category, gender) {
+function resolveAwardCategory(
+  category: (Category & Pick<NonNullable<PointAward['category']>, 'gender'>) | undefined,
+  gender: AwardContext['gender'],
+) {
   if (!gender) return category;
   if (category?.gender) return category;
   return { ...category, gender };
 }
 
-function resolveLineValue(levelValue, collectionPosition) {
+function resolveLineValue(levelValue: number | LineValues, collectionPosition) {
   if (typeof levelValue === 'object' && levelValue.line) {
     if (levelValue.limit && collectionPosition > levelValue.limit) return undefined;
     return levelValue.line[collectionPosition - 1];
@@ -92,7 +131,7 @@ function awardLinePointsToWinningSide({
   category,
   gender,
   drawId,
-}) {
+}: TeamAwardContext & { tieMatchUp: TieMatchUp; lineValue: number }) {
   const { collectionPosition } = tieMatchUp;
   for (const side of tieMatchUp.sides ?? []) {
     if (side.sideNumber !== tieMatchUp.winningSide) continue;
@@ -198,7 +237,14 @@ function calculateTeamLinePoints({
   category,
   gender,
   drawId,
-}) {
+}: TeamAwardContext &
+  Pick<ParticipantIdentity, 'participantType' | 'participantId'> & {
+    participant: HydratedParticipant;
+    participation: Participation;
+    mappedMatchUps: Record<string, HydratedMatchUp>;
+    awardProfile: AwardProfile;
+    levelValue?: LineValues | number;
+  }) {
   if (participantType !== TEAM_PARTICIPANT || !awardProfile || !levelValue) return;
 
   const teamStructureMatchUps = (participant.matchUps ?? []).filter(
@@ -253,7 +299,14 @@ function calculateQualityWinPoints({
   person,
   tournamentRecord,
   level,
-}): ReturnType<typeof getQualityWinPoints> | undefined {
+}: Pick<RankingPolicy, 'qualityWinProfiles'> &
+  Pick<ParticipantIdentity, 'person' | 'participantId'> & {
+    participant: HydratedParticipant;
+    drawId: string;
+    mappedMatchUps: Record<string, HydratedMatchUp>;
+    tournamentRecord: Tournament;
+    level?: number;
+  }): ReturnType<typeof getQualityWinPoints> | undefined {
   if (!qualityWinProfiles?.length || !participant.matchUps || !person?.personId) return undefined;
 
   const drawMatchUps = Object.values(participant.matchUps as Record<string, any>).filter(
@@ -282,7 +335,7 @@ function calculateQualityWinPoints({
   return qualityWinPoints > 0 ? { qualityWinPoints, qualityWins } : undefined;
 }
 
-function resolveMaxCountable(awardProfile, level, currentMax) {
+function resolveMaxCountable(awardProfile: AwardProfile, level: number | undefined, currentMax: number | undefined) {
   if (currentMax !== undefined || awardProfile.maxCountableMatches === undefined) return currentMax;
   const mcm = awardProfile.maxCountableMatches;
   if (typeof mcm === 'number') return mcm;
@@ -314,12 +367,20 @@ function resolvePositionPoints({ awardProfile, participation, level, drawSize })
   const isValidOrder = !participationOrders || participationOrders.includes(participationOrder);
 
   let awardPoints = 0;
+  let awardDefined = false;
   let winRequired;
+
+  // a definition is looked up only when the key names one; a 0 it names is an award of no points
+  const isNamed = (valueObj: unknown) => valueObj !== undefined && valueObj !== null;
 
   if (isValidOrder && finishingPositionRanges && accessor) {
     const valueObj = finishingPositionRanges[accessor];
-    if (valueObj) {
-      ({ awardPoints, requireWin: winRequired } = getAwardPoints({
+    if (isNamed(valueObj)) {
+      ({
+        awardPoints,
+        awardDefined,
+        requireWin: winRequired,
+      } = getAwardPoints({
         flightNumber,
         valueObj,
         drawSize,
@@ -334,19 +395,22 @@ function resolvePositionPoints({ awardProfile, participation, level, drawSize })
   const { participantGroupOrder, winCount } = participation;
   if (awardProfile.luckyLoserRoundRobin && participantGroupOrder > 1 && participationOrder > 1 && !winCount) {
     awardPoints = 0;
+    awardDefined = false;
   }
 
   if (!awardPoints && finishingRound && participationOrder === 1 && accessor) {
     const valueObj = finishingRound[accessor];
-    if (valueObj) {
-      ({ awardPoints, requireWin: winRequired } = getAwardPoints({
+    if (isNamed(valueObj)) {
+      const award = getAwardPoints({
         participantWon,
         flightNumber,
         valueObj,
         drawSize,
         flights,
         level,
-      }));
+      });
+      ({ awardPoints, requireWin: winRequired } = award);
+      awardDefined = awardDefined || award.awardDefined;
     }
   }
 
@@ -355,18 +419,30 @@ function resolvePositionPoints({ awardProfile, participation, level, drawSize })
   const { groupOrder } = participation;
   if (!awardPoints && groupOrderPoints && groupOrder) {
     const valueObj = groupOrderPoints[groupOrder];
-    if (valueObj) {
-      ({ awardPoints, requireWin: winRequired } = getAwardPoints({
+    if (isNamed(valueObj)) {
+      const award = getAwardPoints({
         flightNumber,
         valueObj,
         drawSize,
         flights,
         level,
-      }));
+      });
+      ({ awardPoints, requireWin: winRequired } = award);
+      awardDefined = awardDefined || award.awardDefined;
     }
   }
 
-  return { awardPoints, winRequired, accessor };
+  return { awardPoints, awardDefined, winRequired, accessor };
+}
+
+/** `pointsPerWin` is a flat number or level-keyed, like `maxCountableMatches`; a level it does not name earns nothing */
+function resolvePointsPerWin(pointsPerWin: AwardProfile['pointsPerWin'], level: number | undefined): number {
+  if (typeof pointsPerWin === 'number') return pointsPerWin;
+  if (pointsPerWin && typeof pointsPerWin === 'object') {
+    const resolved = getTargetElement(level, pointsPerWin.level ?? pointsPerWin);
+    if (typeof resolved === 'number') return resolved;
+  }
+  return 0;
 }
 
 function accumulatePerWinPoints({ awardProfile, participation, level, maxCountable, countedWins }) {
@@ -384,8 +460,9 @@ function accumulatePerWinPoints({ awardProfile, participation, level, maxCountab
   let counted = 0;
   let rangeAccessor;
 
-  if (pointsPerWin && effectiveWinCount) {
-    perWin += effectiveWinCount * pointsPerWin;
+  const flatPerWin = resolvePointsPerWin(pointsPerWin, level);
+  if (flatPerWin && effectiveWinCount) {
+    perWin += effectiveWinCount * flatPerWin;
     counted += effectiveWinCount;
     rangeAccessor = dashRange;
   }
@@ -419,7 +496,7 @@ function distributeAward({
   doublesAttribution,
   participantIndividualIdsMap,
   participantPersonMap,
-}) {
+}: Distribution & { award: DrawAward }) {
   const personId = person?.personId;
   if (personId) {
     if (!personPoints[personId]) personPoints[personId] = [];
@@ -477,7 +554,7 @@ function processParticipation({
   gender,
   level,
   accum,
-}) {
+}: ParticipationContext & { participation: Participation }) {
   const { finishingPositionRange, rankingStage, winCount } = participation;
 
   accum.totalWinsCount += winCount || 0;
@@ -516,7 +593,7 @@ function processParticipation({
 
     accum.maxCountable = resolveMaxCountable(awardProfile, level, accum.maxCountable);
 
-    const { awardPoints, winRequired, accessor } = resolvePositionPoints({
+    const { awardPoints, awardDefined, winRequired, accessor } = resolvePositionPoints({
       awardProfile,
       participation,
       drawSize,
@@ -535,12 +612,14 @@ function processParticipation({
 
     if (awardPoints > accum.positionPoints && (!accum.requireWin || winCount)) {
       accum.positionPoints = awardPoints;
-      accum.rangeAccessor = accessor;
+      // group-order points can be earned without a finishing range, and then there is no range to record
+      accum.rangeAccessor = accessor || undefined;
       accum.primaryAwardProfile = awardProfile;
       accum.rankingStage = rankingStage;
     }
 
-    if (!awardPoints) {
+    // only a participation no position award names earns per-win points: an explicit 0 award is no points at all
+    if (!awardDefined) {
       const pwResult = accumulatePerWinPoints({
         awardProfile,
         participation,
@@ -577,14 +656,25 @@ function calculateDrawPoints({
   level,
   devContext,
   tournamentRecord,
-}) {
+}: AwardMaps &
+  Partial<RankingPolicy> & {
+    participant: HydratedParticipant;
+    draw: ParticipantDraw & AwardDates;
+    eventInfo: DerivedEventInfo[string] & AwardDates;
+    drawInfo?: DerivedDrawInfo[string];
+    mappedMatchUps: Record<string, HydratedMatchUp>;
+    level?: number;
+    tournamentRecord: Tournament;
+    devContext: ReturnType<typeof getDevContext>;
+  }) {
   const { participantType, participantId, person } = participant;
   const { drawId, structureParticipation } = draw;
   const drawType = drawInfo?.drawType;
 
   const { category, eventType, gender, wheelchairClass } = eventInfo ?? {};
-  const startDate = draw.startDate || eventInfo.startDate || tournamentRecord.startDate;
-  const endDate = draw.endDate || eventInfo.endDate || tournamentRecord.endDate;
+  // an award is dated by its draw, then its event, then the tournament
+  const startDate = draw.startDate || drawInfo?.startDate || eventInfo.startDate || tournamentRecord.startDate;
+  const endDate = draw.endDate || drawInfo?.endDate || eventInfo.endDate || tournamentRecord.endDate;
 
   if (eventType === TEAM_EVENT && participantType !== TEAM_PARTICIPANT) {
     return;
@@ -681,21 +771,27 @@ function calculateDrawPoints({
   }
 }
 
-function buildAccumulator({ initialRequireWinFirstRound, requireWinForPoints }) {
+function buildAccumulator({
+  initialRequireWinFirstRound,
+  requireWinForPoints,
+}: {
+  initialRequireWinFirstRound?: boolean;
+  requireWinForPoints?: boolean;
+}) {
   return {
     requireWinFirstRound: initialRequireWinFirstRound,
     requireWin: requireWinForPoints,
     bestFinishingPosition: undefined as number | undefined,
     primaryAwardProfile: undefined as AwardProfile | undefined,
     maxCountable: undefined as number | undefined,
-    rangeAccessor: undefined as string | number | undefined,
+    rangeAccessor: undefined as RawAward['rangeAccessor'],
     profileName: undefined as string | undefined,
     // rankingStage of the participation that contributed positionPoints —
     // tracked so emitted awards can be disambiguated by stage. Without it,
     // a Q-final loser (accessor rewritten to 2) and a MAIN finalist (max
     // finishingPositionRange = 2) share rangeAccessor=2 and downstream
     // consumers can't tell them apart.
-    rankingStage: undefined as string | undefined,
+    rankingStage: undefined as Participation['rankingStage'] | undefined,
     totalWinsCount: 0,
     positionPoints: 0,
     perWinPoints: 0,
@@ -725,7 +821,13 @@ function processAllParticipations({
   personPoints,
   pointsAuthority,
   drawId,
-}) {
+}: ParticipationContext &
+  TeamAwardContext &
+  Pick<ParticipantIdentity, 'participantId' | 'participantType'> & {
+    structureParticipation: Participation[];
+    participant: HydratedParticipant;
+    mappedMatchUps: Record<string, HydratedMatchUp>;
+  }) {
   // The participant's place in their round robin group, when the draw has one: a playoff participation is read in
   // its light (AwardProfile.luckyLoserRoundRobin).
   const groupOrder = structureParticipation.find((p) => p.groupOrder)?.groupOrder;
@@ -772,7 +874,9 @@ function processAllParticipations({
 
     if (participantType === TEAM_PARTICIPANT && awardProfile) {
       const ppw = Array.isArray(awardProfile.perWinPoints)
-        ? awardProfile.perWinPoints?.find((pwp) => pwp.participationOrders?.includes(participation.participationOrder))
+        ? awardProfile.perWinPoints?.find((pwp: { participationOrders?: readonly (number | undefined)[] }) =>
+            pwp.participationOrders?.includes(participation.participationOrder),
+          )
         : awardProfile.perWinPoints;
       const levelValue = ppw && getTargetElement(level, ppw.level);
 
@@ -852,11 +956,18 @@ function buildAndDistributeAward({
   participantIndividualIdsMap,
   participantPersonMap,
   pointsAuthority,
-}) {
+}: Distribution &
+  AwardContext & {
+    accum: ReturnType<typeof buildAccumulator>;
+    qualityWin?: ReturnType<typeof calculateQualityWinPoints>;
+    bonusPoints: number;
+    points: number;
+    devContext: ReturnType<typeof getDevContext>;
+  }) {
   // Profile authority wins over policy authority; falls back to the
   // policy default (or undefined) when no profile overrides.
   const effectiveAuthority = accum.primaryAwardProfile?.pointsAuthority ?? pointsAuthority;
-  const award: Record<string, any> = {
+  const award: DrawAward = {
     winCount: accum.totalWinsCount,
     positionPoints: accum.positionPoints,
     rangeAccessor: accum.rangeAccessor,
@@ -936,7 +1047,7 @@ export function getTournamentPoints({
     withRankingProfile: true,
     participantFilters,
     tournamentRecord,
-  });
+  }) as ReturnType<typeof getParticipants> & { mappedMatchUps: Record<string, HydratedMatchUp> };
 
   const participantsWithOutcomes = participants?.filter((p) => p.draws?.length);
 

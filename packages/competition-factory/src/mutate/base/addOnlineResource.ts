@@ -2,6 +2,7 @@ import { findResourceCourt, findResourceParticipant, onlineResourceNotice } from
 import { findOnlineResourceMatchUp, onlineResourceMatchUpNotice } from './onlineResourceMatchUp';
 import { decorateResult } from '@Functions/global/decorateResult';
 import { addNotice } from '@Global/state/globalState';
+import { makeDeepCopy } from '@Tools/makeDeepCopy';
 
 // constants and types
 import { COURT_NOT_FOUND, INVALID_PARTICIPANT, NOT_FOUND, VENUE_NOT_FOUND } from '@Constants/errorConditionConstants';
@@ -41,8 +42,8 @@ export function addOnlineResource(params: AddOnlineResourceArgs): ResultType {
   } else if (matchUpId) {
     const { matchUp, error } = findOnlineResourceMatchUp({ drawDefinition: params.drawDefinition, matchUpId });
     if (!matchUp) return decorateResult({ result: { error } });
-    mergeResource({ element: matchUp, onlineResource });
-    onlineResourceMatchUpNotice({ ...params, matchUp, context: 'addOnlineResource' });
+    if (mergeResource({ element: matchUp, onlineResource }))
+      onlineResourceMatchUpNotice({ ...params, matchUp, context: 'addOnlineResource' });
   } else if (participantId && personId && participantId !== personId) {
     return decorateResult({ result: { error: INVALID_PARTICIPANT } });
   } else if (participantId || personId) {
@@ -57,8 +58,8 @@ export function addOnlineResource(params: AddOnlineResourceArgs): ResultType {
     const venue = (tournamentRecord.venues ?? []).find((v) => v.venueId === venueId);
     if (!venue) return decorateResult({ result: { error: VENUE_NOT_FOUND } });
     if (mergeResource({ element: venue, onlineResource })) onlineResourceNotice({ tournamentRecord, venue });
-  } else {
-    mergeResource({ element: tournamentRecord, onlineResource });
+  } else if (mergeResource({ element: tournamentRecord, onlineResource })) {
+    // as for every other target, a re-added resource that changes nothing is not announced
     addNotice({
       payload: {
         parentOrganisation: tournamentRecord.parentOrganisation,
@@ -73,12 +74,23 @@ export function addOnlineResource(params: AddOnlineResourceArgs): ResultType {
 }
 
 // true when the element's resources changed: re-adding a resource it already holds changes nothing
-function mergeResource({ element, onlineResource }: { element: any; onlineResource: OnlineResource }): boolean {
+function mergeResource({
+  element,
+  onlineResource,
+}: {
+  element: { onlineResources?: OnlineResource[] };
+  onlineResource: OnlineResource;
+}): boolean {
   const before = JSON.stringify(element.onlineResources ?? []);
+  // a resource replaces the one with the same name or the same identifier; an absent name or identifier matches
+  // nothing, so unnamed links with different identifiers are all kept
+  const sameAttribute = (resource: OnlineResource | undefined, attribute: typeof NAME | typeof IDENTIFIER) =>
+    onlineResource[attribute] != null && resource?.[attribute] === onlineResource[attribute];
   const onlineResources = (element.onlineResources ?? []).filter(
-    (resource) => resource?.[NAME] !== onlineResource[NAME] && resource?.[IDENTIFIER] !== onlineResource[IDENTIFIER],
+    (resource) => !sameAttribute(resource, NAME) && !sameAttribute(resource, IDENTIFIER),
   );
-  onlineResources.push(onlineResource);
+  // stored as a copy: a later edit to the caller's object does not change the record
+  onlineResources.push(makeDeepCopy(onlineResource, false, true));
 
   element.onlineResources = onlineResources;
 

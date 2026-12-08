@@ -1,5 +1,6 @@
 import { addOutcome } from './keyValueUtilities';
 
+import type { ScoreEntryState } from './keyValueScore';
 import {
   OUTCOME_DEFAULT,
   OUTCOME_RETIREMENT,
@@ -8,7 +9,7 @@ import {
   STATUS_RETIREMENT,
   STATUS_WALKOVER,
   STATUS_ABANDONED,
-  STATUS_INTERRUPTED,
+  STATUS_IN_PROGRESS,
   STATUS_SUSPENDED,
   RETIRE,
   DEFAULT,
@@ -21,7 +22,14 @@ import {
   OUTCOME_SUSPENDED,
 } from '@Constants/keyValueConstants';
 
-export function processOutcome({ lowSide, value, sets, scoreString, winningSide, matchUpStatus }) {
+export function processOutcome({
+  lowSide,
+  value,
+  sets,
+  scoreString,
+  winningSide,
+  matchUpStatus,
+}: Pick<ScoreEntryState, 'lowSide' | 'sets' | 'scoreString' | 'winningSide' | 'matchUpStatus'> & { value: unknown }) {
   let updated;
 
   if (value === RETIRE) {
@@ -84,7 +92,7 @@ export function processOutcome({ lowSide, value, sets, scoreString, winningSide,
       lowSide,
       outcome: OUTCOME_INTERRUPTED,
     });
-    matchUpStatus = STATUS_INTERRUPTED;
+    matchUpStatus = STATUS_IN_PROGRESS;
     winningSide = undefined;
   }
 

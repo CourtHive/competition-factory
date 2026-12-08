@@ -10,6 +10,7 @@ import { DIRECTOR } from '@Constants/participantRoles';
 import { SUCCESS } from '@Constants/resultConstants';
 
 // types
+import type { EventProposal } from '@Types/sanctioningTypes';
 import { TierClassification } from '@Types/tournamentTypes';
 import {
   TournamentProposal,
@@ -110,6 +111,7 @@ function validateTierConstraints({
 }) {
   validatePrizeMoney(proposal, tier, issues);
   validateCourts(proposal, tier, issues);
+  validateDiscipline(proposal, tier, issues);
 
   for (let i = 0; i < proposal.events.length; i++) {
     validateEventConstraints(proposal.events[i], i, tier, issues);
@@ -156,6 +158,15 @@ function validatePrizeMoney(proposal: TournamentProposal, tier: SanctioningTier,
   }
 }
 
+function validateDiscipline(proposal: TournamentProposal, tier: SanctioningTier, issues: ValidationIssue[]) {
+  if (proposal.discipline == null || isDisciplineAllowed(proposal.discipline, tier.allowedDisciplines)) return;
+  issues.push({
+    field: 'discipline',
+    message: `Discipline '${proposal.discipline}' not allowed for tier ${tier.tierName}`,
+    severity: 'error',
+  });
+}
+
 function validateCourts(proposal: TournamentProposal, tier: SanctioningTier, issues: ValidationIssue[]) {
   if (tier.minimumCourts === undefined) return;
   const totalCourts = proposal.venues?.reduce((sum, v) => sum + (v.numberOfCourts ?? 0), 0) ?? 0;
@@ -168,7 +179,12 @@ function validateCourts(proposal: TournamentProposal, tier: SanctioningTier, iss
   }
 }
 
-function validateEventConstraints(event, index: number, tier: SanctioningTier, issues: ValidationIssue[]) {
+function validateEventConstraints(
+  event: EventProposal & Pick<TournamentProposal, 'discipline'>,
+  index: number,
+  tier: SanctioningTier,
+  issues: ValidationIssue[],
+) {
   const prefix = `events[${index}]`;
   const tierName = tier.tierName;
 
@@ -186,7 +202,8 @@ function validateEventConstraints(event, index: number, tier: SanctioningTier, i
       severity: 'error',
     });
   }
-  if (tier.allowedDrawSizes?.length && event.drawSize && !tier.allowedDrawSizes.includes(event.drawSize)) {
+  // A draw size of zero is a declared value and is checked like any other; only an absent size is skipped.
+  if (tier.allowedDrawSizes?.length && event.drawSize != null && !tier.allowedDrawSizes.includes(event.drawSize)) {
     issues.push({
       field: `${prefix}.drawSize`,
       message: `Draw size ${event.drawSize} not allowed for tier ${tierName}; allowed: ${tier.allowedDrawSizes.join(', ')}`,
@@ -215,6 +232,8 @@ function validateEventConstraints(event, index: number, tier: SanctioningTier, i
       severity: 'error',
     });
   }
+  // An event may carry its own discipline; the proposal-level discipline is checked once in
+  // validateDiscipline.
   if (
     tier.allowedDisciplines?.length &&
     event.discipline &&
@@ -230,7 +249,13 @@ function validateEventConstraints(event, index: number, tier: SanctioningTier, i
   validateQualifyingConstraints(event, prefix, tier, issues);
 }
 
-function validateQualifyingConstraints(event, prefix: string, tier: SanctioningTier, issues: ValidationIssue[]) {
+function validateQualifyingConstraints(
+  event: EventProposal,
+  prefix: string,
+  tier: SanctioningTier,
+  issues: ValidationIssue[],
+) {
+  // No qualifying draw requested, nothing to check. A maximum of zero is a value meaning none allowed.
   if (!event.qualifyingDrawSize) return;
   if (tier.qualifyingAllowed === false) {
     issues.push({
@@ -238,7 +263,7 @@ function validateQualifyingConstraints(event, prefix: string, tier: SanctioningT
       message: `Qualifying not allowed for tier ${tier.tierName}`,
       severity: 'error',
     });
-  } else if (tier.maxQualifyingDrawSize && event.qualifyingDrawSize > tier.maxQualifyingDrawSize) {
+  } else if (tier.maxQualifyingDrawSize != null && event.qualifyingDrawSize > tier.maxQualifyingDrawSize) {
     issues.push({
       field: `${prefix}.qualifyingDrawSize`,
       message: `Qualifying draw size ${event.qualifyingDrawSize} exceeds maximum ${tier.maxQualifyingDrawSize}`,

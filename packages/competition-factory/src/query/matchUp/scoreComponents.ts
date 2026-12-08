@@ -27,14 +27,18 @@ export function getScoreComponents({ score }: { score?: Score }) {
   for (const set of sets) {
     const tiebreakOnly = !set.side1Score && !set.side2Score && (set.side1TiebreakScore || set.side2TiebreakScore);
     if (!tiebreakOnly) continue;
-    const tiebreakWinner = set.winningSide ?? ((set.side1TiebreakScore || 0) > (set.side2TiebreakScore || 0) ? 1 : 2);
-    games[tiebreakWinner - 1] += 1;
+    // with no recorded winner the leader is credited; a level tiebreak (left unfinished, as at a retirement) has none
+    const side1 = set.side1TiebreakScore || 0;
+    const side2 = set.side2TiebreakScore || 0;
+    let tiebreakWinner = set.winningSide;
+    if (!tiebreakWinner && side1 !== side2) tiebreakWinner = side1 > side2 ? 1 : 2;
+    if (tiebreakWinner) games[tiebreakWinner - 1] += 1;
   }
 
   return { sets, games, score };
 }
 
-function gamesPercent(scoreComponents): number | undefined {
+function gamesPercent(scoreComponents: Pick<ReturnType<typeof getScoreComponents>, 'games'>): number | undefined {
   const games = scoreComponents?.games;
   if (!games?.length) return undefined;
   const maxGames = Math.max(...games);
@@ -43,7 +47,7 @@ function gamesPercent(scoreComponents): number | undefined {
   return Math.round((minGames / maxGames) * 100);
 }
 
-export function pctSpread(pcts): number[] {
+export function pctSpread(pcts: Pick<ReturnType<typeof getScoreComponents>, 'games'>[]): number[] {
   return pcts
     .map(gamesPercent)
     .filter((p): p is number => p !== undefined)

@@ -2,7 +2,7 @@ import { filterParticipants } from '@Query/participants/filterParticipants';
 
 // constants
 import { MISSING_TOURNAMENT_RECORD } from '@Constants/errorConditionConstants';
-import type { Tournament } from '@Types/tournamentTypes';
+import type { Participant, Person, Tournament } from '@Types/tournamentTypes';
 import type { ParticipantFilters } from '@Types/factoryTypes';
 
 type GetTournamentPersonsArgs = {
@@ -20,12 +20,17 @@ export function getTournamentPersons({ tournamentRecord, participantFilters }: G
       tournamentRecord,
     });
 
-  const tournamentPersons = {};
+  type PersonRow = Person & { participantIds: string[] };
+  const tournamentPersons: Record<string, PersonRow> = {};
+  // A person without a personId has nothing to match on, so each such person is its own row.
+  const unidentifiedPersons: PersonRow[] = [];
 
-  const extractPerson = (participant) => {
+  const extractPerson = (participant: Participant) => {
     if (participant.person) {
       const { personId } = participant.person;
-      if (tournamentPersons[personId]) {
+      if (personId == null) {
+        unidentifiedPersons.push({ ...participant.person, participantIds: [participant.participantId] });
+      } else if (tournamentPersons[personId]) {
         // case where personId is used for multiple participants, e.g. COMPETITOR as well as OFFICIAL
         tournamentPersons[personId].participantIds.push(participant.participantId);
       } else {
@@ -41,5 +46,5 @@ export function getTournamentPersons({ tournamentRecord, participantFilters }: G
     if (participant.person) extractPerson(participant);
   });
 
-  return { tournamentPersons: Object.values(tournamentPersons) };
+  return { tournamentPersons: [...Object.values<unknown>(tournamentPersons), ...unidentifiedPersons] };
 }

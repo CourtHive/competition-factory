@@ -56,7 +56,11 @@ function inferWinningSideFromSets(neutralParsedSets: ParsedSets) {
   return undefined;
 }
 
-function inferWinningSide(winningSide, matchUpFormat, neutralParsedSets) {
+function inferWinningSide(
+  winningSide: number | undefined,
+  matchUpFormat: string | undefined,
+  neutralParsedSets: ParsedSets | '',
+) {
   if (winningSide || !matchUpFormat || !neutralParsedSets) return winningSide;
 
   const parsedFormat = parse(matchUpFormat);
@@ -66,7 +70,7 @@ function inferWinningSide(winningSide, matchUpFormat, neutralParsedSets) {
     : inferWinningSideFromSets(neutralParsedSets);
 }
 
-function generateScoreForSideOrder(scoreString, matchUpFormat, setTBlast) {
+function generateScoreForSideOrder(scoreString: string, matchUpFormat?: string, setTBlast?: boolean) {
   const sets = parseScoreString({ scoreString, matchUpFormat });
   return {
     sets,
@@ -75,7 +79,12 @@ function generateScoreForSideOrder(scoreString, matchUpFormat, setTBlast) {
   };
 }
 
-function generateScoreForWinnerOrder(neutralParsedSets, inferredWinningSide, matchUpFormat, setTBlast) {
+function generateScoreForWinnerOrder(
+  neutralParsedSets: ParsedSets | '',
+  inferredWinningSide: number | undefined,
+  matchUpFormat?: string,
+  setTBlast?: boolean,
+) {
   const winningScoreString = generateScoreString({ sets: neutralParsedSets, matchUpFormat, setTBlast });
   const losingScoreString = generateScoreString({ sets: neutralParsedSets, reversed: true, matchUpFormat, setTBlast });
 
@@ -128,6 +137,9 @@ export function generateOutcomeFromScoreString(
   params: GenerateOutcomeFromScoreStringArgs,
 ): GenerateOutcomeFromScoreStringResult {
   const { matchUpFormat, matchUpStatus, winningSide, scoreString, setTBlast, preserveSideOrder = false } = params;
+  // a supplied winningSide is 1 or 2, with or without a score; 0 is not read as "infer it"
+  if (winningSide !== undefined && winningSide !== null && ![1, 2].includes(winningSide))
+    return { error: INVALID_VALUES, winningSide } as never;
   if (!scoreString)
     return {
       outcome: {
@@ -136,7 +148,6 @@ export function generateOutcomeFromScoreString(
         matchUpStatus,
       },
     };
-  if (winningSide && ![1, 2, undefined].includes(winningSide)) return { error: INVALID_VALUES, winningSide } as never;
 
   const neutralParsedSets = scoreString && parseScoreString({ scoreString, matchUpFormat });
   // an overtime format's labelled scoreboard (`1-1 (Decider: 4-3)`) parses into NaN sets: refuse it rather than

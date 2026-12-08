@@ -21,8 +21,13 @@ import { ensureInt } from '@Tools/ensureInt';
 import { DIRECT_ENTRY_STATUSES, WITHDRAWN } from '@Constants/entryStatusConstants';
 import { INSUFFICIENT_DRAW_POSITIONS } from '@Constants/errorConditionConstants';
 import { MAIN, QUALIFYING } from '@Constants/drawDefinitionConstants';
-import { EntryNotPlaced, ResultType } from '@Types/factoryTypes';
-import { DrawDefinition } from '@Types/tournamentTypes';
+import type { EntryNotPlaced, GenerateDrawDefinitionArgs, ResultType } from '@Types/factoryTypes';
+import type { DrawDefinition, Entry } from '@Types/tournamentTypes';
+
+type AddEntriesArgs = Pick<
+  GenerateDrawDefinitionArgs,
+  'ignoreStageSpace' | 'tournamentRecord' | 'drawEntries' | 'drawType' | 'qualifyingOnly' | 'event'
+> & { entries: Entry[]; drawDefinition: DrawDefinition; suppressDuplicateEntries?: boolean };
 
 export function generateNewDrawDefinition(params): ResultType & {
   entriesNotPlaced?: EntryNotPlaced[];
@@ -34,7 +39,8 @@ export function generateNewDrawDefinition(params): ResultType & {
 } {
   const drawTypeResult = generateDrawTopologyDraft(params);
   if (drawTypeResult.error) return drawTypeResult;
-  const drawDefinition = drawTypeResult.drawDefinition;
+  // A successful topology build returns its populated draft.
+  const drawDefinition = drawTypeResult.drawDefinition!;
 
   const {
     suppressDuplicateEntries = true,
@@ -143,7 +149,7 @@ export function generateNewDrawDefinition(params): ResultType & {
   return { drawDefinition, positioningReports, conflicts, positioningConflicts, structureId, entriesNotPlaced };
 }
 
-function addEntries(params): ResultType & { entriesNotPlaced?: EntryNotPlaced[] } {
+function addEntries(params: AddEntriesArgs): ResultType & { entriesNotPlaced?: EntryNotPlaced[] } {
   const { ignoreStageSpace, tournamentRecord, drawDefinition, drawEntries, drawType, qualifyingOnly, entries, event } =
     params;
   // explicit QUALIFYING drawEntries that overfill the qualifying structures generated with the main are refused,

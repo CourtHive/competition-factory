@@ -1,7 +1,14 @@
-import { modifyCollectionDefinition, type TieFormatModification } from '@Mutate/tieFormat/modifyCollectionDefinition';
-import { removeCollectionDefinition } from '@Mutate/tieFormat/removeCollectionDefinition';
+import {
+  modifyCollectionDefinition,
+  modifyCollectionDefinitionRefusal,
+  type TieFormatModification,
+} from '@Mutate/tieFormat/modifyCollectionDefinition';
+import {
+  removeCollectionDefinition,
+  removeCollectionDefinitionRefusal,
+} from '@Mutate/tieFormat/removeCollectionDefinition';
 import { compareTieFormats } from '@Query/hierarchical/tieFormats/compareTieFormats';
-import { addCollectionDefinition } from '@Mutate/tieFormat/addCollectionDefinition';
+import { addCollectionDefinition, addCollectionDefinitionRefusal } from '@Mutate/tieFormat/addCollectionDefinition';
 import { copyTieFormat } from '@Query/hierarchical/tieFormats/copyTieFormat';
 import { getTieFormat } from '@Query/hierarchical/tieFormats/getTieFormat';
 import { NOT_IMPLEMENTED } from '@Constants/errorConditionConstants';
@@ -12,7 +19,7 @@ import { numericSortValue } from '@Tools/arrays';
 import { xa } from '@Tools/extractAttributes';
 
 // constants and types
-import { DrawDefinition, Event, TieFormat, Tournament } from '@Types/tournamentTypes';
+import { DrawDefinition, Event, MatchUp, TieFormat, Tournament } from '@Types/tournamentTypes';
 import { INVALID_TIE_FORMAT } from '@Constants/errorConditionConstants';
 import { SUCCESS } from '@Constants/resultConstants';
 
@@ -109,10 +116,26 @@ export function modifyTieFormat({
 
   const addedCollectionIds = addedCollectionDefinitions.map(xa('collectionId'));
 
-  const modifications: TieFormatModification[] = [];
-  let processedTieFormat;
-
+  // Every removal, change and addition is checked before the first of them is written: one refused (a removal when no
+  // matchUp in scope may still change, a gender the event does not admit) would otherwise follow the collections
+  // already changed or added.
   const tieFormatName = modifiedTieFormat.tieFormatName;
+  const batchRefusal = batchEditRefusal({
+    scope: { tournamentRecord, drawDefinition, structureId, matchUpId, eventId, event },
+    updateInProgressMatchUps,
+    removedCollectionIds,
+    tieFormatComparison,
+    addedCollectionIds,
+    modifiedTieFormat,
+    matchUp,
+  });
+  if (batchRefusal) return decorateResult({ result: batchRefusal, stack });
+
+  const modifications: TieFormatModification[] = [];
+  // starts as the existing tieFormat: when no collection call changes anything (an equal copy of a collection's
+  // values is not a change), there is no later tieFormat to take from a result
+  let processedTieFormat: TieFormat = tieFormat;
+
   for (const collectionDefinition of modifiedTieFormat.collectionDefinitions) {
     if (addedCollectionIds.includes(collectionDefinition.collectionId)) continue;
 
@@ -207,4 +230,70 @@ function choiceEditRefusal(existing: TieFormat | undefined, modified: TieFormat)
         info: 'Use encounter-scoped modifyCollectionDefinition to select/reset a choice; declaration edits require a separate operation',
       }
     : undefined;
+}
+
+type RemovalsRefusalArgs = Omit<ModifyTieFormatArgs, 'considerations' | 'uuids'> & {
+  updateInProgressMatchUps: boolean;
+  removedCollectionIds: string[];
+  matchUp?: MatchUp;
+};
+
+/** The first refusal any of the removals would make, asked before anything is written. */
+function removalsRefusal({ removedCollectionIds, modifiedTieFormat, ...params }: RemovalsRefusalArgs) {
+  for (const collectionId of removedCollectionIds) {
+    const refusal = removeCollectionDefinitionRefusal({
+      ...params,
+      tieFormatName: modifiedTieFormat.tieFormatName,
+      collectionId,
+    });
+    if (refusal) return refusal;
+  }
+  return undefined;
+}
+
+type BatchEditRefusalArgs = {
+  scope: Pick<
+    ModifyTieFormatArgs,
+    'tournamentRecord' | 'drawDefinition' | 'structureId' | 'matchUpId' | 'eventId' | 'event'
+  >;
+  updateInProgressMatchUps: boolean;
+  removedCollectionIds: string[];
+  tieFormatComparison?: boolean;
+  modifiedTieFormat: TieFormat;
+  addedCollectionIds: string[];
+  matchUp?: MatchUp;
+};
+
+/** The first refusal any removal, collection change or addition would make, asked before anything is written. */
+function batchEditRefusal({
+  updateInProgressMatchUps,
+  removedCollectionIds,
+  tieFormatComparison,
+  addedCollectionIds,
+  modifiedTieFormat,
+  matchUp,
+  scope,
+}: BatchEditRefusalArgs) {
+  const removal = removalsRefusal({
+    ...scope,
+    updateInProgressMatchUps,
+    removedCollectionIds,
+    tieFormatComparison,
+    modifiedTieFormat,
+    matchUp,
+  });
+  if (removal) return removal;
+  const tieFormatName = modifiedTieFormat.tieFormatName;
+  for (const collectionDefinition of modifiedTieFormat.collectionDefinitions) {
+    const refusal = addedCollectionIds.includes(collectionDefinition.collectionId)
+      ? addCollectionDefinitionRefusal({ ...scope, collectionDefinition, matchUp, tieFormatName })
+      : modifyCollectionDefinitionRefusal({
+          updateInProgressMatchUps,
+          ...collectionDefinition,
+          ...scope,
+          tieFormatName,
+        });
+    if (refusal) return refusal;
+  }
+  return undefined;
 }

@@ -14,7 +14,7 @@ import {
 import { STAMP_SCOPE_MODIFIED } from '@Constants/stampScopeConstants';
 import { Tournament } from '@Types/tournamentTypes';
 
-export function getMutationStatus({ timeStamp }): boolean {
+export function getMutationStatus({ timeStamp }: { timeStamp: number }): boolean {
   const tournamentRecords = getTournamentRecords();
   const mutationStatus = cycleMutationStatus();
   // only the records the call modified are stamped: a record that was merely loaded beside them is not (it was, with a

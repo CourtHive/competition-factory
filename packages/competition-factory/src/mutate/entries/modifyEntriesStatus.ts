@@ -26,6 +26,7 @@ import {
   MISSING_EVENT,
   EXISTING_PARTICIPANT_DRAW_POSITION_ASSIGNMENT,
   PARTICIPANT_ENTRY_NOT_FOUND,
+  PARTICIPANT_NOT_FOUND,
   MISSING_VALUE,
   INVALID_VALUES,
   INVALID_STAGE,
@@ -39,12 +40,13 @@ import {
 } from '@Constants/entryStatusConstants';
 
 // types
-import {
+import type {
   DrawDefinition,
   Entry,
   EntryStatusUnion,
   Event,
   Extension,
+  Participant,
   StageTypeUnion,
   Tournament,
 } from '@Types/tournamentTypes';
@@ -157,15 +159,18 @@ export function modifyEntriesStatus({
 
   const updateEventEntries = !!((!flight && !drawDefinition) || entryStatus === WITHDRAWN || (eventSync && singleDraw));
 
-  // Refuse before writing: with a draw scope, each participant must have an entry this call will change.
-  const notInScope = participantsNotInScope({ participantIds, updateEventEntries, drawDefinition, flight, event });
-  if (notInScope.length)
-    return decorateResult({
-      result: { error: PARTICIPANT_ENTRY_NOT_FOUND },
-      info: 'Participants not entered in the draw or flight',
-      context: { participantIds: notInScope, drawId },
-      stack,
-    });
+  // Refuse before writing: each participant must have an entry this call will change, in the draw or flight when the
+  // call has one, else in the event. One the tournament does not know at event scope is not found.
+  const scopeRefusal = entriesScopeRefusal({
+    tournamentParticipants,
+    updateEventEntries,
+    participantIds,
+    drawDefinition,
+    flight,
+    drawId,
+    event,
+  });
+  if (scopeRefusal) return scopeRefusal;
 
   // Refuse before writing: every entries list this call will touch is checked before any is modified.
   const targetEntryLists = getTargetEntryLists({
@@ -349,7 +354,7 @@ function validateModifyParams({
   return undefined;
 }
 
-function buildAssignedParticipantIds({ event, stage }) {
+function buildAssignedParticipantIds({ event, stage }: Pick<ModifyEntriesStatusArgs, 'event' | 'stage'>) {
   const assignedParticipantIds: string[] = [];
   event?.drawDefinitions?.forEach((dd) => {
     const ids =
@@ -359,7 +364,15 @@ function buildAssignedParticipantIds({ event, stage }) {
   return assignedParticipantIds;
 }
 
-function isValidEntryStatusForParticipants({ participantIds, tournamentParticipants, entryStatus, event }) {
+function isValidEntryStatusForParticipants({
+  participantIds,
+  tournamentParticipants,
+  entryStatus,
+  event,
+}: Pick<ModifyEntriesStatusArgs, 'event' | 'entryStatus'> & {
+  participantIds: string[];
+  tournamentParticipants: Participant[];
+}) {
   return participantIds.every((participantId) => {
     const participantType = findParticipant({ tournamentParticipants, participantId })?.participantType;
     return (
@@ -383,17 +396,21 @@ function buildUpdateEntryStatus({
   entryStage,
   extension,
   stage,
+}: Pick<ModifyEntriesStatusArgs, 'ignoreAssignment' | 'entryStatus' | 'entryStage' | 'extension' | 'stage'> & {
+  assignedParticipantIds: string[];
+  participantIds: string[];
 }) {
   const filterEntries = (entries?: Entry[]) =>
     (entries ?? [])
       .filter((entry: Entry) => !stage || stage === (entry.entryStage ?? MAIN))
       .filter(({ participantId }) => participantIds.includes(participantId));
 
-  const isAssigned = (entry) =>
+  const isAssigned = (entry: Entry) =>
     entryStatus &&
     assignedParticipantIds.includes(entry.participantId) &&
     !(
-      EQUIVALENT_ACCEPTANCE_STATUSES.includes(entry.entryStatus) && EQUIVALENT_ACCEPTANCE_STATUSES.includes(entryStatus)
+      (EQUIVALENT_ACCEPTANCE_STATUSES as readonly Entry['entryStatus'][]).includes(entry.entryStatus) &&
+      EQUIVALENT_ACCEPTANCE_STATUSES.includes(entryStatus)
     );
 
   // pure: true when any targeted entry in the list is assigned a draw position and may not change
@@ -410,7 +427,8 @@ function buildUpdateEntryStatus({
     targeted.forEach((entry: Entry) => {
       if (entryStatus || entryStage) moveEntryToGroup({ entries: list, entry, entryStatus, entryStage });
       if (extension) {
-        if (extension.value) {
+        // 0 and false are stored as values; only an absent value removes the extension
+        if (extension.value != null) {
           addExtension({ element: entry, extension });
         } else {
           removeExtension({ element: entry, name: extension.name });
@@ -480,20 +498,67 @@ function getTargetEntryLists({
   return lists;
 }
 
-function withdrawFromAllFlightsAndDraws({ updateEntryStatus, participantIds, flightProfile, event }) {
+function withdrawFromAllFlightsAndDraws({
+  updateEntryStatus,
+  participantIds,
+  flightProfile,
+  event,
+}: {
+  updateEntryStatus: ReturnType<typeof buildUpdateEntryStatus>['updateEntryStatus'];
+  participantIds: string[];
+  flightProfile?: GetTargetEntryListsArgs['flightProfile'];
+  event?: Event;
+}) {
   const participantIdSet = new Set(participantIds);
 
   for (const flight of flightProfile?.flights ?? []) {
-    const result: any = updateEntryStatus(flight.drawEntries);
+    const result = updateEntryStatus(flight.drawEntries);
     if (result.error) return result.error;
     flight.drawEntries = flight.drawEntries.filter(({ participantId }) => !participantIdSet.has(participantId));
   }
 
   for (const drawDef of event?.drawDefinitions ?? []) {
-    const result: any = updateEntryStatus(drawDef.entries);
+    const result = updateEntryStatus(drawDef.entries);
     if (result.error) return result.error;
     drawDef.entries = drawDef.entries?.filter(({ participantId }) => !participantIdSet.has(participantId));
   }
 
   return undefined;
+}
+
+function entriesScopeRefusal(
+  params: ParticipantsNotInScopeArgs & { tournamentParticipants: Participant[]; drawId: string },
+) {
+  const notInScope = participantsNotInScope(params);
+  if (notInScope.length)
+    return decorateResult({
+      result: { error: PARTICIPANT_ENTRY_NOT_FOUND },
+      info: 'Participants not entered in the draw or flight',
+      context: { participantIds: notInScope, drawId: params.drawId },
+      stack: 'modifyEntriesStatus',
+    });
+  return eventScopeRefusal(params);
+}
+
+// Without a draw scope, a participantId with no entry in the event's entries is refused; with one, see above.
+function eventScopeRefusal({
+  tournamentParticipants,
+  participantIds,
+  drawDefinition,
+  flight,
+  event,
+}: Omit<ParticipantsNotInScopeArgs, 'updateEventEntries'> & {
+  tournamentParticipants: Participant[];
+}) {
+  if (flight || drawDefinition || !event) return undefined;
+  const entered = new Set((event.entries ?? []).map((entry) => entry?.participantId));
+  const notEntered = participantIds.filter((participantId) => !entered.has(participantId));
+  if (!notEntered.length) return undefined;
+  const knownParticipantIds = new Set(tournamentParticipants.map((participant) => participant?.participantId));
+  const unknown = notEntered.filter((participantId) => !knownParticipantIds.has(participantId));
+  return decorateResult({
+    result: { error: unknown.length ? PARTICIPANT_NOT_FOUND : PARTICIPANT_ENTRY_NOT_FOUND },
+    context: { participantIds: unknown.length ? unknown : notEntered, eventId: event.eventId },
+    stack: 'modifyEntriesStatus',
+  });
 }

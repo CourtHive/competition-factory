@@ -7,14 +7,21 @@ import { isFemale } from '@Validators/isFemale';
 import { addDays, dateFromDay } from '@Tools/dateTime';
 import { ensureInt } from '@Tools/ensureInt';
 import { isMale } from '@Validators/isMale';
+import { isObject } from '@Tools/objects';
 
 // constants and fixtures
 import { INVALID_VALUES } from '@Constants/errorConditionConstants';
 import { MALE, FEMALE } from '@Constants/genderConstants';
 import { countries } from '@Fixtures/countryData';
 
+/** The counts a caller tallied, without the genders it counted none of: those are absent, not a request for none. */
+export function countedGenders(gendersCount: Record<string, number>) {
+  return Object.fromEntries(Object.entries(gendersCount).filter(([, count]) => count));
+}
+
 export function generatePersons(params?) {
-  let count = params?.count || 1;
+  // zero is a count (no persons); only an absent count defaults to one
+  let count = params?.count ?? 1;
   const {
     personExtensions,
     consideredEndDate,
@@ -26,14 +33,26 @@ export function generatePersons(params?) {
     category,
     sex,
   } = params ?? {};
-  if (Number.isNaN(Number(count))) return { error: INVALID_VALUES };
+  // counts are summed and compared, so a numeric string concatenated ("2" + 0 is "20"): only whole numbers are read
+  const isCount = (value: unknown) => Number.isInteger(value) && (value as number) >= 0;
+  if (!isCount(count)) return { error: INVALID_VALUES };
+  if (gendersCount !== undefined && (!isObject(gendersCount) || !Object.values(gendersCount).every(isCount)))
+    return { error: INVALID_VALUES };
+  // a requested sex and a count of persons of the other sex cannot both be met: refused, not refilled to the sex
+  const contradicted = (isMale(sex) && gendersCount?.[FEMALE] > 0) || (isFemale(sex) && gendersCount?.[MALE] > 0);
+  if (contradicted) return { error: INVALID_VALUES, info: 'sex conflicts with gendersCount', context: { sex } };
+
+  // a zero count returns no persons but draws as for one, so a seeded stream continues exactly where it did
+  const requestedCount = count;
+  if (count === 0) count = 1;
 
   // A sex outside the sex vocabulary (an event gender such as ANY or MIXED) asks for ungendered
   // persons: they are generated with no sex at all, since `addParticipants` refuses ANY or MIXED.
   const ungendered = !!sex && !coercedSex(sex);
 
-  const maleCount = gendersCount?.[MALE] || (isMale(sex) && count) || 0;
-  const femaleCount = gendersCount?.[FEMALE] || (isFemale(sex) && count) || 0;
+  // an explicit 0 is a count of none; only an absent count falls through to the requested sex
+  const maleCount = gendersCount?.[MALE] ?? ((isMale(sex) && count) || 0);
+  const femaleCount = gendersCount?.[FEMALE] ?? ((isFemale(sex) && count) || 0);
   count = Math.max(count, maleCount + femaleCount);
   const defaultCount = count - (maleCount + femaleCount);
 
@@ -162,7 +181,7 @@ export function generatePersons(params?) {
   });
 
   return {
-    persons: (persons.length && persons) || shuffledPersons[0],
+    persons: persons.slice(0, requestedCount),
     nationalityCodes,
   };
 }
@@ -172,7 +191,11 @@ export function generatePersons(params?) {
  * earliest dates allowed at its start and its end, and on or before the earlier of the latest. Eligibility
  * is checked at both ends, so a window taken from the first day alone lets a player age out by the last.
  */
-function birthDateWindow({ category, consideredDate, consideredEndDate }) {
+function birthDateWindow({
+  category,
+  consideredDate,
+  consideredEndDate,
+}: Parameters<typeof getCategoryAgeDetails>[0] & { consideredEndDate?: string }) {
   const atStart = getCategoryAgeDetails({ consideredDate, category });
   const atEnd =
     consideredEndDate && consideredEndDate !== consideredDate
@@ -195,7 +218,12 @@ const DAY_MS = 86400000;
  * on 2026-11-20). The date is folded back in by its distance from the window's start rather than
  * redrawn, so a seed draws exactly what it drew before and a date that was already eligible is unchanged.
  */
-function withinWindow(birthDate: string, yearRange, ageMinDate?: string, ageMaxDate?: string): string {
+function withinWindow(
+  birthDate: string,
+  yearRange: number[] | '' | undefined,
+  ageMinDate?: string,
+  ageMaxDate?: string,
+): string {
   if (!yearRange) return birthDate;
   const [startYear, endYear] = yearRange;
   const lower = ageMinDate || `${startYear}-01-01`;

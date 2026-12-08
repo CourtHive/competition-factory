@@ -1,10 +1,18 @@
 import { getRoundRobinGroupMatchUps } from '@Helpers/drawTopology/roundRobin/roundRobinGroups';
 import { overlap } from '@Tools/arrays';
 
+import type { PositionAssignment } from '@Types/tournamentTypes';
+
+type Positioned = PositionAssignment & { values?: string[] };
+type Group = (Positioned | undefined)[] & { conflict?: boolean };
+
 export function getAvoidanceConflicts({ isRoundRobin, groupedParticipants }) {
   const avoidanceConflicts: any[] = [];
   if (isRoundRobin) {
-    groupedParticipants.forEach((participantGroup) => {
+    groupedParticipants.forEach((group: Group) => {
+      // a seat with no positioned entry (a qualifier placeholder, or a swap candidate with no opponent) has nothing to
+      // conflict with; reading its drawPosition threw
+      const participantGroup = group.filter((participant): participant is Positioned => !!participant);
       const drawPositions = participantGroup.map((participant) => participant.drawPosition);
       const uniqueMatchUpGroupings =
         getRoundRobinGroupMatchUps({
@@ -24,12 +32,12 @@ export function getAvoidanceConflicts({ isRoundRobin, groupedParticipants }) {
 
         if (avoidanceConflict) {
           avoidanceConflicts.push(grouping);
-          participantGroup.conflict = true;
+          group.conflict = true;
         }
       });
     });
   } else {
-    groupedParticipants.forEach((matchUpPair) => {
+    groupedParticipants.forEach((matchUpPair: Group) => {
       const avoidanceConflict = overlap(matchUpPair[0]?.values ?? [], matchUpPair[1]?.values ?? []);
 
       if (avoidanceConflict) {

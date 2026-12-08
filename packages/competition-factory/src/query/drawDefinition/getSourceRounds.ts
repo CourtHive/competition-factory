@@ -9,7 +9,7 @@ import { numericSort } from '@Tools/sorting';
 
 // constants and types
 import { DRAW_DEFINITION, STRUCTURE_ID } from '@Constants/attributeConstants';
-import { ErrorType, MISSING_VALUE } from '@Constants/errorConditionConstants';
+import { ErrorType, INVALID_VALUES, MISSING_VALUE } from '@Constants/errorConditionConstants';
 import { DrawDefinition } from '@Types/tournamentTypes';
 import { RoundProfile } from '@Types/factoryTypes';
 
@@ -57,7 +57,7 @@ export function getSourceRounds({
 
   // get a map of which rounds produce which finishingPositions for positions
   // which are relevant, e.g. aren't already playedoff positions in current structure
-  const playoffPositionSourceRoundsMap: any = getFinishingPositionSourceRoundsMap({
+  const playoffPositionSourceRoundsMap: SourceRoundsMap | undefined = getFinishingPositionSourceRoundsMap({
     finishingPositions: relevantPlayoffPositions,
     drawDefinition,
     structureId,
@@ -108,10 +108,9 @@ export function getSourceRounds({
     .flat()
     .sort(numericSort);
 
-  const { playoffRoundsRanges } = getPlayoffRoundsRanges({
-    playoffSourceRounds,
-    roundProfile,
-  });
+  const rangesResult = getPlayoffRoundsRanges({ playoffSourceRounds, roundProfile });
+  if (rangesResult.error) return rangesResult;
+  const { playoffRoundsRanges } = rangesResult;
 
   const sourceRounds = [...playoffSourceRounds, ...playedOffSourceRounds];
 
@@ -125,8 +124,17 @@ export function getSourceRounds({
   };
 }
 
-export function getPlayoffRoundsRanges({ playoffSourceRounds, roundProfile }) {
-  const playoffRoundsRanges = playoffSourceRounds.map((roundNumber) => {
+export function getPlayoffRoundsRanges({ playoffSourceRounds, roundProfile }): {
+  playoffRoundsRanges?: { finishingPositionRange: string; finishingPositions: number[]; roundNumber: number }[];
+  error?: ErrorType;
+  info?: string;
+} {
+  // a round with no loser range in the profile has no positions to play off
+  const missing = playoffSourceRounds.filter(
+    (roundNumber: number) => !roundProfile?.[roundNumber]?.finishingPositionRange?.loser,
+  );
+  if (missing.length) return { error: INVALID_VALUES, info: `No loser range for rounds ${missing.join(', ')}` };
+  const playoffRoundsRanges = playoffSourceRounds.map((roundNumber: number) => {
     const rangeDefinition = roundProfile[roundNumber].finishingPositionRange.loser;
     const [min, max] = rangeDefinition;
     const finishingPositions = generateRange(min, (max || min) + 1);

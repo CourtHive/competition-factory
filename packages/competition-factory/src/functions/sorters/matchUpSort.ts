@@ -21,7 +21,7 @@ export function matchUpSort(a: MatchUpSortKeys, b: MatchUpSortKeys): number {
   return (
     stageDifference(a, b) ||
     (a?.stageSequence || 0) - (b?.stageSequence || 0) ||
-    (a?.roundNumber && b?.roundNumber && a.roundNumber - b.roundNumber) ||
+    (a?.roundNumber ?? 0) - (b?.roundNumber ?? 0) ||
     (a?.roundPosition ?? 0) - (b?.roundPosition ?? 0)
   );
 }

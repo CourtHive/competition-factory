@@ -34,21 +34,28 @@ export function extractTime(dateString: unknown): string | undefined {
   return canonicalTime(dateString);
 }
 
-export function splitTime(value) {
+export function splitTime(value: unknown) {
   value = typeof value === 'string' ? value : '00:00';
   const o: any = {},
     time: any = {};
-  ({ 0: o.time, 1: o.ampm } = value.split(' ') ?? []);
+  const words = (value as string).split(' ');
+  ({ 0: o.time, 1: o.ampm } = words);
   ({ 0: time.hours, 1: time.minutes } = o.time.split(':') ?? []);
   time.ampm = o.ampm;
 
+  // a time is at most a clock and an AM/PM marker, with whole-number hours 0-23 and minutes 0-59
   if (
-    Number.isNaN(Number.parseInt(time.hours)) ||
-    Number.isNaN(Number.parseInt(time.minutes)) ||
+    words.length > 2 ||
+    !isClockPart(time.hours, 23) ||
+    !isClockPart(time.minutes, 59) ||
     (time.ampm && !['AM', 'PM'].includes(time.ampm.toUpperCase()))
   )
     return {};
   return time;
+}
+
+function isClockPart(part: unknown, max: number): boolean {
+  return typeof part === 'string' && /^\d{1,2}$/.test(part) && Number(part) <= max;
 }
 
 /** 12-hour display string → 24-hour `HH:MM`. */
@@ -112,7 +119,12 @@ export function validTimeValue(value: unknown): boolean {
   //
   // Honoured HERE rather than in `militaryTime`, whose '12:00' fallback has callers that depend on
   // it for display; this is the function whose job is to answer yes or no.
-  if (typeof value === 'string' && value && !Object.keys(splitTime(value)).length) return false;
+  //
+  // A date-time is judged by its clock part, as `convertTime` reads it; a date with no time is not a time.
+  if (typeof value === 'string' && value) {
+    const clock = extractDate(value) ? extractTime(value) : value;
+    if (!clock || !Object.keys(splitTime(clock)).length) return false;
+  }
 
   const converted = convertTime(value, true, true);
   return !!(!value || (converted && timeValidation.test(converted)));

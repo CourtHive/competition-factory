@@ -47,9 +47,9 @@ import {
 
 // constants and types
 import { DrawDefinition, Event, MatchUp, SideExitProvenance, Structure, Tournament } from '@Types/tournamentTypes';
+import type { MatchUpsMap, PolicyDefinitions, ResultType } from '@Types/factoryTypes';
 import { BYE, TO_BE_PLAYED } from '@Constants/matchUpStatusConstants';
 import { CONTAINER } from '@Constants/drawDefinitionConstants';
-import { MatchUpsMap, ResultType } from '@Types/factoryTypes';
 import { SUCCESS } from '@Constants/resultConstants';
 import { HydratedMatchUp } from '@Types/hydrated';
 import { TEAM } from '@Constants/matchUpTypes';
@@ -626,6 +626,14 @@ function successNotice({
   drawPosition,
   structureId,
   stack,
+}: {
+  assignedParticipantId?: string;
+  isPositionAction?: boolean;
+  appliedPolicies: PolicyDefinitions;
+  drawDefinition: DrawDefinition;
+  drawPosition: number;
+  structureId: string;
+  stack: string;
 }) {
   if (isPositionAction) {
     const positionAction = {
@@ -1646,6 +1654,9 @@ function assignByeToLoserTarget({
   }
 
   const sourceStructureRoundPosition = matchUp.roundPosition;
+  // the loser seat is reckoned from the source's roundPosition: without one there is no seat to name
+  if (typeof sourceStructureRoundPosition !== 'number')
+    return decorateResult({ result: { error: MISSING_DRAW_POSITION }, stack: 'advanceByeToLoserMatchUp' });
   // loser drawPosition in target structure is determined bye even/odd
   const targetDrawPositionIndex = 1 - (sourceStructureRoundPosition % 2);
   const targetDrawPosition = getSideDrawPosition({
@@ -1711,6 +1722,18 @@ export function loserByeSeat({
   return open ?? drawPosition;
 }
 
+type ExitAdvancement = {
+  matchUp: MatchUp & { structureId?: string };
+  drawPositionToAdvance: number;
+  inContextDrawMatchUps: HydratedMatchUp[];
+  tournamentRecord?: Tournament;
+  drawDefinition: DrawDefinition;
+  winnerMatchUp: HydratedMatchUp;
+  matchUpsMap: MatchUpsMap;
+  event?: Event;
+  stack: string;
+};
+
 /**
  * An arrival through a BYE into a pending exit that records only WHICH side exited.
  *
@@ -1741,6 +1764,13 @@ function arrivalIntoProvenanceOnlyExit({
   inContextMatchUp,
   matchUp,
   ...context
+}: ExitAdvancement & {
+  existingDrawPositions?: number[];
+  pairedDrawPositionIsBye?: boolean;
+  sourceRoundPosition?: number;
+  drawPositionIsBye?: boolean;
+  holdsParticipant: boolean;
+  inContextMatchUp?: HydratedMatchUp;
 }): boolean {
   // only entries that record an EXIT: provenance also holds a BYE's claim on its seat (`BYE>BYE`), which is not an
   // exit and must not make a lone pending exit look like a convergence (census w2 9100521, COMPASS 32/29: a produced
@@ -1771,7 +1801,7 @@ function arrivalIntoProvenanceOnlyExit({
       drawPositionToAdvance,
       drawPositions: positional,
       advancingSide: side,
-    } as any);
+    });
     return true;
   }
 
@@ -1802,7 +1832,7 @@ function resolvePropagatedExitOnAdvance({
   event,
   stack,
   advancingSide = undefined as number | undefined,
-}) {
+}: ExitAdvancement & { drawPositions: (number | undefined)[]; advancingSide?: number }) {
   const advancingSideNumber =
     advancingSide ??
     getDrawPositionSideNumber({

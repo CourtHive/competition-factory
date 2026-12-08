@@ -3,18 +3,20 @@ import { copySnapshot } from './runtime';
 export function definedAttributes(obj: object, ignoreFalse?: boolean, ignoreEmptyArrays?: boolean, shallow?: boolean) {
   if (typeof obj !== 'object' || obj === null) return obj;
   if (!copySnapshot.enabled) shallow = true;
+  // an array in stays an array: its elements are treated as the elements of a nested array are
+  if (Array.isArray(obj)) return shallow ? [...obj] : obj.map(definedElement);
   return defined(obj, ignoreFalse, ignoreEmptyArrays, shallow);
 }
 
 // The result is built in one object: a one-key object per attribute, merged by Object.assign, made this a large
 // share of every getParticipants call. Nested values are filtered with the defaults, as they always were.
 // The result is typed `any`, as the merged result always was: callers read attributes of their own input from it.
-function defined(obj: object, ignoreFalse?: boolean, ignoreEmptyArrays?: boolean, shallow?: boolean): any {
+function defined(obj: unknown, ignoreFalse?: boolean, ignoreEmptyArrays?: boolean, shallow?: boolean): any {
   if (typeof obj !== 'object' || obj === null) return obj;
 
-  const result = {};
+  const result: Record<string, unknown> = {};
   for (const key of Object.keys(obj)) {
-    const value = obj[key];
+    const value = (obj as Record<string, unknown>)[key];
     if (value === '' || value === undefined || value === null || (ignoreFalse && value === false)) continue;
     if (Array.isArray(value)) {
       if (ignoreEmptyArrays && !value.length) continue;
@@ -36,5 +38,5 @@ function defined(obj: object, ignoreFalse?: boolean, ignoreEmptyArrays?: boolean
  * before rotating rounds: 0 of 49,929 production tournaments on 2026-10-11.
  */
 function definedElement(element: unknown): unknown {
-  return Array.isArray(element) ? element.map(definedElement) : defined(element as object);
+  return Array.isArray(element) ? element.map(definedElement) : defined(element);
 }

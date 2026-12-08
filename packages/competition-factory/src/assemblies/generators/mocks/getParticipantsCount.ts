@@ -1,19 +1,24 @@
 import { eventGeneratesOwnParticipants } from './eventGeneratesOwnParticipants';
 import tieFormatDefaults from '@Helpers/tieFormats/tieFormatDefaults';
 import { processTieFormat } from './processTieFormat';
+import { coercedGender } from '@Helpers/coercedGender';
 import { makeDeepCopy } from '@Tools/makeDeepCopy';
 
 // constants
 import { FEMALE, MIXED, OTHER, MALE, ANY } from '@Constants/genderConstants';
 import { INDIVIDUAL, PAIR } from '@Constants/participantConstants';
 import { QUALIFYING } from '@Constants/drawDefinitionConstants';
+import type { MockDrawProfile } from '@Types/mocksTypes';
+import { INVALID_VALUES } from '@Constants/errorConditionConstants';
 import { DOUBLES, TEAM } from '@Constants/eventConstants';
 
 export function getParticipantsCount({ participantsProfile, eventProfiles, drawProfiles }) {
   let { participantsCount, participantType = INDIVIDUAL } = participantsProfile ?? {};
   const specifiedParicipantsCount = participantsCount || 0; // capture this to ensure calculated participantsCount is not below
 
-  const gendersCount = {
+  // keyed by canonical gender; a gender outside the gender vocabulary is refused
+  let unrecognisedGender: string | undefined;
+  const gendersCount: Record<string, number> = {
     [FEMALE]: 0,
     [MIXED]: 0,
     [OTHER]: 0,
@@ -28,6 +33,13 @@ export function getParticipantsCount({ participantsProfile, eventProfiles, drawP
     largestTeamDraw = 0,
     uniqueParticipantsCount = 0;
 
+  const countGender = (gender: string | undefined, count: number) => {
+    if (!gender) return;
+    const canonical = coercedGender(gender) as string;
+    if (canonical === OTHER) unrecognisedGender ??= gender;
+    else gendersCount[canonical] += count;
+  };
+
   const processDrawProfile = ({
     alternatesCount = 0,
     uniqueParticipants,
@@ -37,7 +49,7 @@ export function getParticipantsCount({ participantsProfile, eventProfiles, drawP
     category,
     gender,
     stage,
-  }) => {
+  }: MockDrawProfile) => {
     const isDoubles = eventType === DOUBLES;
     const isTeam = eventType === TEAM;
     // `gender: ANY` is a sentinel for "no gender constraint" — treat it the
@@ -69,13 +81,13 @@ export function getParticipantsCount({ participantsProfile, eventProfiles, drawP
       if (requiresUniqueParticipants) {
         const additionalParticipantsCount = (drawSize + alternatesCount) * 2;
         uniqueParticipantsCount += additionalParticipantsCount;
-        if (gender) gendersCount[gender] += additionalParticipantsCount;
+        countGender(gender, additionalParticipantsCount);
       } else if (drawSize + alternatesCount && drawSize + alternatesCount > largestDoublesDraw) {
         largestDoublesDraw = drawSize + alternatesCount;
       }
     } else if (requiresUniqueParticipants) {
       const additionalParticipantsCount = drawSize + alternatesCount;
-      if (gender) gendersCount[gender] += additionalParticipantsCount;
+      countGender(gender, additionalParticipantsCount);
       uniqueParticipantsCount += additionalParticipantsCount;
     } else if (drawSize && drawSize > largestSinglesDraw) {
       largestSinglesDraw = drawSize + alternatesCount;
@@ -146,6 +158,8 @@ export function getParticipantsCount({ participantsProfile, eventProfiles, drawP
     participantsCount = !eventProfiles?.length && !drawProfiles?.length ? 32 : 0;
   }
   if (participantsCount < specifiedParicipantsCount) participantsCount = specifiedParicipantsCount;
+
+  if (unrecognisedGender) return { error: INVALID_VALUES, context: { gender: unrecognisedGender } };
 
   return {
     uniqueParticipantsCount,

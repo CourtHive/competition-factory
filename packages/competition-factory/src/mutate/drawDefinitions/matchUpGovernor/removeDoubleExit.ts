@@ -1,16 +1,16 @@
 import { removeDirectedBye, removeDirectedWinner } from '@Mutate/matchUps/drawPositions/removeDirectedParticipants';
 import { propagateUnfillableLoserBye } from '@Mutate/matchUps/drawPositions/propagateUnfillableLoserBye';
-import { propagatesByeOnDoubleExit } from '@Mutate/matchUps/drawPositions/propagatesByeOnDoubleExit';
 import { getSideExitProvenance, carriedExitStatus } from '@Helpers/drawTopology/sideExitProvenance';
 import { firstRoundFeedersWon } from '@Mutate/matchUps/drawPositions/drawPositionPlacement';
+import { propagatesByeOnDoubleExit } from '@Query/drawDefinition/propagatesByeOnDoubleExit';
 import { getPairedPreviousMatchUp } from '@Query/matchUps/getPairedPreviousMatchup';
 import { getWinningSideDrawPosition } from '@Query/matchUps/getDrawPositionSides';
 import { isLuckyBasedDraw } from '@Query/drawDefinition/isLuckyBasedDraw';
 import { withdrawByeSeats } from '@Mutate/matchUps/matchUpStatus/withdrawByeSeats';
 import { clearDrawPosition } from '@Mutate/matchUps/drawPositions/positionClear';
-import { byeSeatStands } from '@Mutate/matchUps/matchUpStatus/feederSendsNobody';
 import { modifyMatchUpScore } from '@Mutate/matchUps/score/modifyMatchUpScore';
 import { positionAssignmentsOf } from '@Helpers/drawTopology/structureMembers';
+import { byeSeatStands } from '@Query/drawDefinition/feederSendsNobody';
 import { seatedIn } from '@Mutate/matchUps/drawPositions/awardStands';
 import { isAnyExit, isDoubleExit, isExit } from '@Validators/isExit';
 import { decorateResult } from '@Functions/global/decorateResult';
@@ -27,6 +27,7 @@ import {
 
 // constants and types
 import type { MatchUpsMap, ResultType } from '@Types/factoryTypes';
+import { MATCHUP_NOT_FOUND } from '@Constants/errorConditionConstants';
 import { FIRST_MATCHUP } from '@Constants/drawDefinitionConstants';
 import type { HydratedMatchUp } from '@Types/hydrated';
 import { SUCCESS } from '@Constants/resultConstants';
@@ -55,7 +56,7 @@ const keyColors = {
   loser: 'brightred',
 };
 
-export function removeDoubleExit(params) {
+export function removeDoubleExit(params): ResultType {
   const { inContextDrawMatchUps, appliedPolicies, drawDefinition, matchUpsMap, targetData, matchUp } = params;
   const { matchUpId } = matchUp;
 
@@ -67,7 +68,7 @@ export function removeDoubleExit(params) {
   // A LUCKY DRAW'S DOUBLE EXIT PRODUCED NOTHING (`doubleExitAdvancement`), so there is nothing to take
   // back: visiting its targets wrote a status, codes and a score onto matchUps nobody had reached. A record whose
   // double exit did produce one, before that change, names this matchUp as the exit's source and is unwound as ever
-  const producedHere = (matchUpsMap?.drawMatchUps ?? []).some((candidate) =>
+  const producedHere = (matchUpsMap?.drawMatchUps ?? []).some((candidate: MatchUp) =>
     Object.values(getSideExitProvenance({ matchUp: candidate }) ?? {}).some(
       (entry) => entry?.sourceMatchUpId === matchUpId,
     ),
@@ -96,6 +97,19 @@ export function removeDoubleExit(params) {
     targetMatchUps: { loserMatchUp, winnerMatchUp, loserTargetDrawPosition },
     targetLinks: { loserTargetLink },
   } = targetData;
+
+  // the loser target is read from the hydrated draw below; one missing there is refused before anything is written
+  const inContextLoserMatchUp =
+    loserMatchUp &&
+    inContextDrawMatchUps?.find(({ matchUpId }: HydratedMatchUp) => matchUpId === loserMatchUp.matchUpId);
+  if (loserMatchUp && !params.winnerOnly && !inContextLoserMatchUp) {
+    return decorateResult({
+      info: 'loser target matchUp is not in the hydrated draw',
+      context: { matchUpId: loserMatchUp.matchUpId },
+      result: { error: MATCHUP_NOT_FOUND },
+      stack,
+    });
+  }
 
   // A BYE WINNER TARGET IS VISITED, and that is new. It used to be skipped outright, which was
   // sound only while the forward cascade never wrote to it. It does now: a converged double exit
@@ -172,7 +186,6 @@ export function removeDoubleExit(params) {
    * Marshall Yeats should have been left as the sole participant in a TO_BE_PLAYED matchUp."*
    */
   if (loserMatchUp && (loserMatchUp.matchUpStatus !== BYE || byePropagatedToLoserMatchUp)) {
-    const inContextLoserMatchUp = inContextDrawMatchUps.find(({ matchUpId }) => matchUpId === loserMatchUp.matchUpId);
     const { structure: loserStructure } = findStructure({
       drawDefinition,
       structureId: inContextLoserMatchUp.structureId,
@@ -278,7 +291,7 @@ export function removeDoubleExit(params) {
 }
 
 /** Does this matchUp carry an origin written by one of the results being taken back? */
-function carriesWithdrawnOrigin(matchUp, withdrawnSourceIds: Set<string>): boolean {
+function carriesWithdrawnOrigin(matchUp: MatchUp | undefined, withdrawnSourceIds: Set<string>): boolean {
   const provenance = getSideExitProvenance({ matchUp });
   if (!provenance) return false;
   return Object.values(provenance).some((entry) => {
@@ -565,7 +578,7 @@ function withdrawnAwardPosition({
   return winner && nextWinnerMatchUp.drawPositions?.includes(winner) ? winner : undefined;
 }
 
-export function conditionallyRemoveDrawPosition(params) {
+export function conditionallyRemoveDrawPosition(params): ResultType {
   const {
     withdrawnSourceIds = new Set<string>(),
     inContextDrawMatchUps,
@@ -594,7 +607,7 @@ export function conditionallyRemoveDrawPosition(params) {
   } = nextTargetData;
 
   const noContextTargetMatchUp = matchUpsMap?.drawMatchUps.find(
-    (matchUp) => matchUp.matchUpId === targetMatchUp.matchUpId,
+    (matchUp: MatchUp) => matchUp.matchUpId === targetMatchUp.matchUpId,
   );
 
   let pairedPreviousDoubleExit;
@@ -652,12 +665,12 @@ export function conditionallyRemoveDrawPosition(params) {
       let targetDrawPositions = targetMatchUp.drawPositions?.filter(Boolean);
       if (overlap(sourceDrawPositions, targetDrawPositions)) {
         targetDrawPositions = targetDrawPositions?.filter(
-          (drawPosition) => !sourceDrawPositions.includes(drawPosition),
+          (drawPosition: number) => !sourceDrawPositions.includes(drawPosition),
         );
       }
 
       const possibleBranchDrawPositions = sourceDrawPositions.concat(pairedPreviousDrawPositions);
-      drawPositionToRemove = possibleBranchDrawPositions.find((drawPosition) =>
+      drawPositionToRemove = possibleBranchDrawPositions.find((drawPosition: number) =>
         targetDrawPositions?.includes(drawPosition),
       );
     } else {
@@ -844,7 +857,15 @@ export function conditionallyRemoveDrawPosition(params) {
  * This is the same rule `advanceWinner` applies when it places a matchUp:
  * `drawPositionIsBye || pairedDrawPositionIsBye ? BYE : TO_BE_PLAYED`.
  */
-function targetDrawPositionIsBye({ drawDefinition, noContextTargetMatchUp, targetMatchUp }): boolean {
+function targetDrawPositionIsBye({
+  drawDefinition,
+  noContextTargetMatchUp,
+  targetMatchUp,
+}: {
+  drawDefinition: DrawDefinition;
+  noContextTargetMatchUp?: MatchUp;
+  targetMatchUp?: HydratedMatchUp;
+}): boolean {
   const drawPositions = noContextTargetMatchUp?.drawPositions?.filter(Boolean) ?? [];
   // structureId comes from the IN-CONTEXT matchUp: a no-context matchUp does not carry one, and
   // reading it there silently yields undefined -> no structure -> a false negative.
@@ -878,9 +899,12 @@ function removeLinkedWinner({
   drawDefinition,
   targetMatchUp,
   matchUpsMap,
-}) {
+}: Pick<
+  Parameters<typeof removeDirectedWinner>[0],
+  'inContextDrawMatchUps' | 'winnerTargetLink' | 'drawDefinition' | 'matchUpsMap'
+> & { nextWinnerMatchUp: HydratedMatchUp; targetMatchUp: HydratedMatchUp }) {
   if (!winnerTargetLink) return;
-  const participantsIn = (matchUp) => {
+  const participantsIn = (matchUp: HydratedMatchUp) => {
     const { structure } = findStructure({ drawDefinition, structureId: matchUp.structureId });
     const positions = (matchUp.drawPositions ?? []).filter(Boolean);
     return (positionAssignmentsOf(structure) ?? [])
@@ -1109,7 +1133,15 @@ function reservationStands({
  * Returns undefined both when the drawPosition carries no BYE and when the BYE carries no marker;
  * the caller treats those alike, since neither is a positive statement that this cascade placed it.
  */
-function findPropagatedBye({ drawDefinition, loserMatchUp, loserTargetDrawPosition }): boolean | undefined {
+function findPropagatedBye({
+  drawDefinition,
+  loserMatchUp,
+  loserTargetDrawPosition,
+}: {
+  drawDefinition: DrawDefinition;
+  loserMatchUp?: HydratedMatchUp;
+  loserTargetDrawPosition?: number;
+}): boolean | undefined {
   if (!loserMatchUp?.structureId || loserTargetDrawPosition === undefined) return undefined;
   const { structure } = findStructure({ drawDefinition, structureId: loserMatchUp.structureId });
   const assignment = positionAssignmentsOf(structure)?.find(

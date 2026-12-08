@@ -53,7 +53,9 @@ export function getStructureDrawPositionProfiles(params: GetStructureDrawPositio
   const { drawDefinition, findContainer, structureId, event } = params;
   let structure = params.structure;
 
-  const { containedStructures } = getContainedStructures({ drawDefinition });
+  const { containedStructures }: { containedStructures: Record<string, string[]> } = getContainedStructures({
+    drawDefinition,
+  });
   const containedStructureIds = structureId ? (containedStructures[structureId] ?? []) : [];
   const matchUpFilters = { isCollectionMatchUp: false };
 
@@ -93,7 +95,7 @@ export function getStructureDrawPositionProfiles(params: GetStructureDrawPositio
 
   const activeDependentMatchUpIdsCollection: string[] = [];
   const drawPositionsCollection: number[] = [];
-  const drawPositionInitialRounds = {};
+  const drawPositionInitialRounds: Record<number, number | undefined> = {};
   const activeMatchUps: any[] = [];
 
   for (const matchUp of inContextDrawMatchUps ?? []) {
@@ -295,7 +297,7 @@ function byeSeatsHeldByLaterResults({
 }: {
   matchUpDependencies?: ResolvedMatchUpDependencies;
   inContextStructureMatchUps: HydratedMatchUp[];
-  drawPositionInitialRounds: Record<number, number>;
+  drawPositionInitialRounds: Record<number, number | undefined>;
   inContextDrawMatchUps: HydratedMatchUp[];
   byeDrawPositions: number[];
   structure?: Structure;

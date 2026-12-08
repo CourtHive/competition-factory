@@ -1,15 +1,18 @@
 import { getStructureDrawPositionProfiles } from '@Query/structure/getStructureDrawPositionProfiles';
+import { getAllStructureMatchUps } from '@Query/matchUps/getAllStructureMatchUps';
 import { getPositionAssignments } from '@Query/drawDefinition/positionsGetter';
 import { getStructureGroups } from '@Query/structure/getStructureGroups';
 import { structuresOf } from '@Helpers/drawTopology/structureMembers';
 import { getStructureLinks } from '@Query/drawDefinition/linkGetter';
 import { getRoundMatchUps } from '@Query/matchUps/getRoundMatchUps';
+import { isAdHoc } from '@Query/drawDefinition/isAdHoc';
 import { stageOrder } from '@Constants/drawDefinitionConstants';
 import { ensureInt } from '@Tools/ensureInt';
 
 // constants
 import { DrawDefinition, Event, StageTypeUnion, Structure, Tournament } from '@Types/tournamentTypes';
 import { ErrorType, MISSING_TOURNAMENT_RECORD } from '@Constants/errorConditionConstants';
+import type { HydratedMatchUp } from '@Types/hydrated';
 import { SUCCESS } from '@Constants/resultConstants';
 
 type RoundMatchUpsResult = ReturnType<typeof getRoundMatchUps>;
@@ -74,7 +77,7 @@ export function analyzeDraws({ tournamentRecord }): AnalyzeDrawsResult {
     drawAnalysis: {},
   };
 
-  const eventsMap = {};
+  const eventsMap: Record<string, Event> = {};
 
   // `?? []` rather than `events?.flatMap(...)`: the optional chain guarded this expression and left
   // `eventDraws` undefined, which the unguarded `.forEach` on the next line then threw on. A
@@ -102,15 +105,16 @@ export function analyzeDraws({ tournamentRecord }): AnalyzeDrawsResult {
     const structuresData = structures.map((structure) => {
       const { stage, stageSequence, structureId } = structure;
       const orderNumber = stageOrder[stage];
-      const { inContextStructureMatchUps } = getStructureDrawPositionProfiles({
-        drawDefinition,
-        structureId,
-        structure,
-        event,
-      });
-      const matchUpsWithWinningSide = inContextStructureMatchUps?.filter(({ winningSide }) => winningSide);
+      // an AD_HOC structure has no draw positions, so the position profile refuses it: its matchUps are read directly
+      const inContextStructureMatchUps: HydratedMatchUp[] = isAdHoc({ structure })
+        ? getAllStructureMatchUps({ drawDefinition, structure, event, inContext: true }).matchUps
+        : getStructureDrawPositionProfiles({ drawDefinition, structureId, structure, event })
+            .inContextStructureMatchUps;
+      const matchUpsWithWinningSide = inContextStructureMatchUps.filter(
+        ({ winningSide }: HydratedMatchUp) => winningSide,
+      );
 
-      const winningSideCount = matchUpsWithWinningSide.filter(Boolean).length || 0;
+      const winningSideCount = matchUpsWithWinningSide.length;
 
       // this structure's own count: the draw's running total, subtracted here, under-counted every structure after
       // the first (a FIRST_MATCH_LOSER_CONSOLATION 8 with three round 1 results reported 6 matchUps without an
@@ -122,8 +126,8 @@ export function analyzeDraws({ tournamentRecord }): AnalyzeDrawsResult {
       const maxWinningSideFirstRoundPosition = Math.max(
         0,
         ...matchUpsWithWinningSide
-          .filter(({ roundNumber }) => roundNumber === 1)
-          .map(({ roundPosition }) => roundPosition ?? 0),
+          .filter(({ roundNumber }: HydratedMatchUp) => roundNumber === 1)
+          .map(({ roundPosition }: HydratedMatchUp) => roundPosition ?? 0),
       );
 
       const { positionAssignments } = getPositionAssignments({ structure });
@@ -138,12 +142,12 @@ export function analyzeDraws({ tournamentRecord }): AnalyzeDrawsResult {
 
       const activeRounds =
         roundProfile &&
-        Object.keys(roundProfile)
+        (Object.keys(roundProfile) as `${number}`[])
           .filter((roundNumber) => !roundProfile[roundNumber].inactiveRound)
           .map((roundNumber) => Number.parseInt(roundNumber));
       const inactiveRounds =
         roundProfile &&
-        Object.keys(roundProfile)
+        (Object.keys(roundProfile) as `${number}`[])
           .filter((roundNumber) => roundProfile[roundNumber].inactiveRound)
           .map((roundNumber) => Number.parseInt(roundNumber));
       const inactiveStructure = roundProfile && Object.values(roundProfile).every((profile) => profile.inactiveRound);
@@ -167,9 +171,13 @@ export function analyzeDraws({ tournamentRecord }): AnalyzeDrawsResult {
       };
     });
 
-    const mainStructure = structuresData.find((data) => data.orderNumber === 2 && data.stageSequence === 1);
+    const mainStructure = structuresData.find(
+      (data: StructureAnalysis) => data.orderNumber === 2 && data.stageSequence === 1,
+    );
 
-    const activeStructuresCount = structuresData.filter(({ inactiveStructure }) => !inactiveStructure).length;
+    const activeStructuresCount = structuresData.filter(
+      ({ inactiveStructure }: StructureAnalysis) => !inactiveStructure,
+    ).length;
 
     // a draw with no MAIN stageSequence 1 structure is reported without its main-structure analysis: it is neither
     // match play nor prunable
@@ -183,18 +191,23 @@ export function analyzeDraws({ tournamentRecord }): AnalyzeDrawsResult {
       mainStructure.activeRounds.length === 1 &&
       activeStructuresCount === 1;
 
-    const inactiveDraw = structuresData?.every(({ inactiveStructure }) => inactiveStructure);
+    const inactiveDraw = structuresData?.every(({ inactiveStructure }: StructureAnalysis) => inactiveStructure);
 
     // a round robin MAIN is a CONTAINER of groups: it has no draw size to reduce, so it is never prunable
     const mainIsRoundRobin = !!structuresOf(
       structures.find((structure: Structure) => structure.structureId === mainStructure?.structureId),
     );
+    // a MAIN that feeds another structure (a consolation, a playoff) is never prunable: its links are `{ source, target }`,
+    // and only the outgoing ones carry participants out of it. Inactive matchUps are read from the first round the
+    // structure records, which is not round 1 in a stored bracket that starts later.
+    const firstRoundNumber = mainStructure?.roundNumbers?.[0];
     const canBePruned =
       mainStructure &&
       !mainIsRoundRobin &&
-      !links?.length &&
-      mainStructure.activeRounds.length &&
-      (mainStructure.roundProfile[1].inactiveCount || mainStructure.inactiveRounds.length);
+      !links?.source?.length &&
+      mainStructure.activeRounds?.length &&
+      ((firstRoundNumber !== undefined && mainStructure.roundProfile?.[firstRoundNumber]?.inactiveCount) ||
+        mainStructure.inactiveRounds?.length);
 
     const drawId = drawDefinition.drawId;
 

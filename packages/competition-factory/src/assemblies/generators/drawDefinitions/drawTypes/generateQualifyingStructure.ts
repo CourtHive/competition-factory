@@ -102,7 +102,9 @@ function getStructureProfile(drawDefinition: DrawDefinition, targetStructureId: 
 
 // Helper to generate round robin structure
 function generateRoundRobinStructure(args: Parameters<typeof generateRoundRobin>[0]) {
-  const { maxRoundNumber, structures, groupCount } = generateRoundRobin(args);
+  const generated = generateRoundRobin(args);
+  if (generated.error) return { error: generated.error };
+  const { maxRoundNumber, structures, groupCount } = generated;
   return {
     qualifiersCount: groupCount,
     roundLimit: maxRoundNumber,
@@ -158,7 +160,7 @@ export function generateQualifyingStructure(params: GenerateQualifyingStructureA
   const validationError = validateQualifyingStructureParams(params, stack);
   if (validationError) return validationError;
 
-  let drawSize = params.drawSize ?? coerceEven(params.participantsCount);
+  let drawSize: number | undefined = params.drawSize ?? coerceEven(params.participantsCount);
 
   const {
     hasExistingDrawDefinition,
@@ -232,6 +234,7 @@ export function generateQualifyingStructure(params: GenerateQualifyingStructureA
       isMock,
       uuids,
     });
+    if (roundRobinResult.error) return decorateResult({ result: roundRobinResult, stack });
     qualifiersCount = roundRobinResult.qualifiersCount;
     roundLimit = roundRobinResult.roundLimit;
     structure = roundRobinResult.structure;

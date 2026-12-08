@@ -141,8 +141,9 @@ it("an age category's 'today' is the tournament's, not the host's", () => {
   tournamentEngine.setTournamentLocalTimeZone({ localTimeZone: TOKYO });
   const tokyo: any = tournamentEngine.getCategoryAgeDetails({ category });
 
-  expect(utc.ageMinDate?.slice(0, 4)).toEqual('2008');
-  expect(tokyo.ageMinDate?.slice(0, 4)).toEqual('2009');
+  // under 18 on 2026-12-31 (UTC) is born on or after 2009-01-01; on 2027-01-01 (Tokyo), on or after 2009-01-02
+  expect(utc.ageMinDate).toEqual('2009-01-01');
+  expect(tokyo.ageMinDate).toEqual('2009-01-02');
   // an explicit consideredDate still wins, whatever the zone
   expect((tournamentEngine.getCategoryAgeDetails(explicit) as any).ageMinDate).toEqual(explicitUtc.ageMinDate);
 });

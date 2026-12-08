@@ -1,7 +1,8 @@
-import { governingSetFormat } from '@Helpers/matchUpFormatCode/numberedSets';
 import { getSetComplement, getTiebreakComplement } from '@Helpers/matchUpFormatCode/setRules/setComplement';
 import { aggregateDeciderSetNumber, finalSetGoverns } from '@Helpers/matchUpFormatCode/aggregateDecider';
 import { generateOvertimeOutcome } from '@Assemblies/generators/simulation/generateOvertimeOutcome';
+import type { ParsedFormat, SetFormat } from '@Helpers/matchUpFormatCode/parse';
+import { governingSetFormat } from '@Helpers/matchUpFormatCode/numberedSets';
 import { isValidMatchUpFormat } from '@Validators/isValidMatchUpFormat';
 import { resolveFormat } from '@Helpers/matchUpFormatCode/matchRule';
 import { analyzeMatchUp } from '@Query/matchUp/analyzeMatchUp';
@@ -44,6 +45,30 @@ const incompleteStatuses = new Set([RETIRED, DEFAULTED, INCOMPLETE, SUSPENDED]);
 const doubleStatuses = new Set([DOUBLE_WALKOVER, DOUBLE_DEFAULT]);
 const statusConstantKeys = new Set(Object.keys(matchUpStatusConstants));
 
+type OutcomeOptions = GenerateOutcomeArgs & {
+  matchUpFormat: string;
+  pointsPerMinute: number;
+  sideWeight: number;
+};
+
+type AggregateArgs = {
+  sets: SetType[];
+  parsedFormat: ParsedFormat;
+  winningSide?: number;
+  adjustSet: number;
+  random?: () => number;
+};
+
+type SetGeneration = {
+  matchUpStatus: MatchUpStatusUnion;
+  random?: () => number;
+  weightedRange: number[];
+  reverseScores: number;
+  weightIndex: number;
+  incomplete?: boolean;
+  set: SetType;
+};
+
 function validateOutcomeParams({
   matchUpStatusProfile,
   winningSide,
@@ -51,7 +76,7 @@ function validateOutcomeParams({
   pointsPerMinute,
   sideWeight,
   matchUpFormat,
-}) {
+}: OutcomeOptions) {
   if (!isValidMatchUpFormat({ matchUpFormat }) && !overtimeRule(matchUpFormat))
     return { error: INVALID_MATCHUP_FORMAT };
   if (typeof matchUpStatusProfile !== 'object' || matchUpStatusProfile === null) return { error: INVALID_VALUES };
@@ -76,9 +101,16 @@ function overtimeRule(matchUpFormat: string) {
   return parse(matchUpFormat)?.overtimeFormat ? resolveFormat(matchUpFormat, { allowOvertime: true }) : undefined;
 }
 
-function resolveMatchUpStatus({ matchUpStatusProfile, random }) {
+function resolveMatchUpStatus({
+  matchUpStatusProfile,
+  random,
+}: {
+  matchUpStatusProfile: Record<string, number>;
+  random?: () => number;
+}) {
   const matchUpStatuses = Object.keys(matchUpStatusProfile).filter(
-    (matchUpStatus) => statusConstantKeys.has(matchUpStatus) && matchUpStatus !== COMPLETED,
+    (matchUpStatus): matchUpStatus is keyof typeof matchUpStatusConstants =>
+      statusConstantKeys.has(matchUpStatus) && matchUpStatus !== COMPLETED,
   );
   // the weights themselves: summed over Object.keys of the ARRAY (its indices), the total was NaN and
   // the guard never fired, so { WALKOVER: 80, RETIRED: 80 } and negative weights passed (M8, 2026-10-17)
@@ -90,7 +122,7 @@ function resolveMatchUpStatus({ matchUpStatusProfile, random }) {
     return { error: INVALID_VALUES, info: 'status weights exceed 100', matchUpStatusProfile };
 
   const matchUpStatusMap = matchUpStatuses.reduce(
-    (statusMap: { pointer: number; valueMap: any[][] }, matchUpStatus) => {
+    (statusMap: { pointer: number; valueMap: [number, MatchUpStatusUnion][] }, matchUpStatus) => {
       statusMap.pointer = statusMap.pointer + matchUpStatusProfile[matchUpStatus];
       statusMap.valueMap.push([statusMap.pointer, matchUpStatus]);
       return statusMap;
@@ -107,10 +139,42 @@ function resolveMatchUpStatus({ matchUpStatusProfile, random }) {
   return { matchUpStatus };
 }
 
-function resolveAggregateWinningSide({ parsedFormat, winningSide, adjustSet, random, sets }) {
-  let side1Total = sets.reduce((sum, s) => sum + (s.side1Score ?? 0), 0);
-  let side2Total = sets.reduce((sum, s) => sum + (s.side2Score ?? 0), 0);
+/**
+ * Whether a set is scored in its tiebreak fields: a tiebreak-only set carries its points there and no games, so an
+ * aggregate totals those (as `analyzeMatchUp` does).
+ */
+function isTiebreakOnlySet(parsedFormat: ParsedFormat | undefined, set: SetType) {
+  const { setNumber } = set;
+  const isFinalSet = finalSetGoverns(
+    parsedFormat,
+    setNumber,
+    setNumber === (parsedFormat?.exactly ?? parsedFormat?.bestOf),
+  );
+  const setFormat = governingSetFormat(parsedFormat, setNumber, isFinalSet);
+  return !!setFormat?.tiebreakSet && !setFormat?.timed;
+}
+
+/** A side's aggregate points: tiebreak points for a tiebreak-only set, games otherwise. */
+function aggregateTotal(sets: SetType[], side: 1 | 2, parsedFormat: ParsedFormat | undefined) {
+  return sets.reduce((sum, set) => sum + setPoints(set, side, parsedFormat), 0);
+}
+
+function setPoints(set: SetType, side: 1 | 2, parsedFormat: ParsedFormat | undefined) {
+  const points = isTiebreakOnlySet(parsedFormat, set) ? set[`side${side}TiebreakScore`] : set[`side${side}Score`];
+  return points ?? 0;
+}
+
+function resolveAggregateWinningSide({ parsedFormat, winningSide, adjustSet, random, sets }: AggregateArgs) {
+  const side1Total = aggregateTotal(sets, 1, parsedFormat);
+  const side2Total = aggregateTotal(sets, 2, parsedFormat);
   const maxSetScore = parsedFormat?.setFormat?.outs ? parsedFormat.setFormat.outs * 3 : undefined;
+
+  // A tiebreak-only set is valid only as a finished tiebreak, so its points are never adjusted: whole sets swap sides
+  if (sets.some((set) => isTiebreakOnlySet(parsedFormat, set))) {
+    const side = winningSide || (side1Total === side2Total ? randomInt(1, 2, random) : undefined);
+    if (side) swapAggregateToward({ sets, side, side1Total, side2Total, parsedFormat });
+    return side ?? (side1Total > side2Total ? 1 : 2);
+  }
 
   if (winningSide) {
     const needsAdjustment =
@@ -141,16 +205,49 @@ function adjustAggregateForWinningSide({ maxSetScore, side1Total, side2Total, wi
       }
     }
     // Break any remaining tie within bounds
-    const newSide1Total = sets.reduce((sum, s) => sum + (s.side1Score ?? 0), 0);
-    const newSide2Total = sets.reduce((sum, s) => sum + (s.side2Score ?? 0), 0);
+    const newSide1Total = sets.reduce((sum: number, s: SetType) => sum + (s.side1Score ?? 0), 0);
+    const newSide2Total = sets.reduce((sum: number, s: SetType) => sum + (s.side2Score ?? 0), 0);
     if (newSide1Total === newSide2Total) {
       adjustAggregateBounded(sets, winningSide, 1, maxSetScore, adjustSet);
     }
   } else {
     const diff = Math.abs(side1Total - side2Total) + randomInt(1, 3, random);
-    if (winningSide === 1) sets[adjustSet].side1Score += diff;
-    else sets[adjustSet].side2Score += diff;
+    const winKey = winningSide === 1 ? 'side1Score' : 'side2Score';
+    sets[adjustSet][winKey] = (sets[adjustSet][winKey] ?? 0) + diff;
   }
+}
+
+/**
+ * Puts `side` ahead on aggregate by swapping whole sets, which keeps every set a valid result. A trailing side takes
+ * every set's scores from its opponent and so leads; a level aggregate swaps one set its opponent won on points.
+ */
+function swapAggregateToward({
+  parsedFormat,
+  side1Total,
+  side2Total,
+  sets,
+  side,
+}: {
+  parsedFormat?: ParsedFormat;
+  side1Total: number;
+  side2Total: number;
+  sets: SetType[];
+  side: number;
+}) {
+  const sideTotal = side === 1 ? side1Total : side2Total;
+  const opponentTotal = side === 1 ? side2Total : side1Total;
+  if (sideTotal > opponentTotal) return;
+
+  if (sideTotal < opponentTotal) {
+    sets.forEach(swapSides);
+    return;
+  }
+
+  const opponent = side === 1 ? 2 : 1;
+  const opponentSet = sets.find(
+    (set) => setPoints(set, opponent, parsedFormat) > setPoints(set, side as 1 | 2, parsedFormat),
+  );
+  if (opponentSet) swapSides(opponentSet);
 }
 
 /**
@@ -171,10 +268,9 @@ export type GeneratedOutcome = {
   score: Score;
 };
 
-// the declared request and result; the body's helpers are untyped, so it keeps its own untyped parameter
 export function generateOutcome(params: GenerateOutcomeArgs): ResultType & { outcome?: GeneratedOutcome };
 // eslint-disable-next-line no-redeclare -- overload implementation
-export function generateOutcome(params) {
+export function generateOutcome(params: GenerateOutcomeArgs) {
   const { winningSide: paramWinningSide, defaultWithScorePercent: rawDefaultPercent = 2 } = params;
   const {
     matchUpStatusProfile: givenStatusProfile, // { matchUpStatusProfile: {} } will always return only { matchUpStatus: COMPLETED }
@@ -229,7 +325,17 @@ export function generateOutcome(params) {
   });
 }
 
-function resolveEarlyOutcome({ matchUpStatus, winningSide, defaultWithScorePercent, random }) {
+function resolveEarlyOutcome({
+  matchUpStatus,
+  winningSide,
+  defaultWithScorePercent,
+  random,
+}: {
+  matchUpStatus: MatchUpStatusUnion;
+  winningSide?: number;
+  defaultWithScorePercent: number;
+  random?: () => number;
+}) {
   const noScore = { sets: [], scoreStringSide1: '', scoreStringSide2: '' };
 
   if (isExit(matchUpStatus)) {
@@ -249,7 +355,14 @@ function resolveEarlyOutcome({ matchUpStatus, winningSide, defaultWithScorePerce
   return undefined;
 }
 
-function generateScoredOutcome({ pointsPerMinute, matchUpFormat, matchUpStatus, winningSide, sideWeight, random }) {
+function generateScoredOutcome({
+  pointsPerMinute,
+  matchUpFormat,
+  matchUpStatus,
+  winningSide,
+  sideWeight,
+  random,
+}: OutcomeOptions & { matchUpStatus: MatchUpStatusUnion }) {
   const parsedFormat = parse(matchUpFormat);
   const { bestOf = 1, exactly, finalSetFormat } = parsedFormat ?? {};
 
@@ -293,7 +406,7 @@ function generateScoredOutcome({ pointsPerMinute, matchUpFormat, matchUpStatus, 
       weightedRange,
       setNumber,
       random,
-    }) as any;
+    });
     sets.push(set);
 
     if (incomplete) {
@@ -308,7 +421,7 @@ function generateScoredOutcome({ pointsPerMinute, matchUpFormat, matchUpStatus, 
 
   // A level aggregate goes to the sudden-death decider, set N + 1, where the format names one
   const deciderSetNumber = aggregateDeciderSetNumber(parsedFormat);
-  if (deciderSetNumber && finalSetFormat && !weightedWinningSide && aggregateIsLevel(sets)) {
+  if (deciderSetNumber && finalSetFormat && !weightedWinningSide && aggregateIsLevel(sets, parsedFormat)) {
     const { set } = generateSet({
       weightedRange: winningSide ? [winningSide - 1] : weightedRange,
       setFormat: finalSetFormat,
@@ -354,12 +467,26 @@ function swapSides(set: SetType) {
   set.winningSide = set.winningSide === 1 ? 2 : 1;
 }
 
-function aggregateIsLevel(sets: SetType[]): boolean {
-  const total = (side: 1 | 2) => sets.reduce((sum, set) => sum + (set[`side${side}Score`] ?? 0), 0);
-  return sets.length > 0 && total(1) === total(2);
+/** whether an aggregate is level on points, so its decider is owed; exported for its regression test */
+export function aggregateIsLevel(sets: SetType[], parsedFormat: ParsedFormat | undefined): boolean {
+  return sets.length > 0 && aggregateTotal(sets, 1, parsedFormat) === aggregateTotal(sets, 2, parsedFormat);
 }
 
-function determineMatchUpWinningSide({ weightedWinningSide, matchUpFormat, parsedFormat, winningSide, random, sets }) {
+function determineMatchUpWinningSide({
+  weightedWinningSide,
+  matchUpFormat,
+  parsedFormat,
+  winningSide,
+  random,
+  sets,
+}: {
+  weightedWinningSide?: number;
+  matchUpFormat: string;
+  parsedFormat?: ParsedFormat;
+  winningSide?: number;
+  random?: () => number;
+  sets: SetType[];
+}) {
   if (weightedWinningSide) {
     return winningSide || weightedWinningSide;
   }
@@ -394,7 +521,15 @@ function generateSet({
   setFormat,
   setNumber,
   random,
-}) {
+}: {
+  weightedRange?: number[];
+  pointsPerMinute: number;
+  matchUpStatus: MatchUpStatusUnion;
+  incomplete: boolean;
+  setFormat: SetFormat;
+  setNumber: number;
+  random?: () => number;
+}): { set: SetType; incomplete?: boolean; winningSideNumber?: number } {
   const set: SetType = { setNumber };
   const { setTo, tiebreakFormat, tiebreakAt, tiebreakSet, timed, minutes, outs, combinedPointTotal } = setFormat;
 
@@ -438,7 +573,16 @@ function generateSet({
   }
 
   if (incomplete) {
-    return generateIncompleteStandardSet({ set, tiebreakAt, weightedRange, weightIndex, matchUpStatus, random });
+    return generateIncompleteStandardSet({
+      tiebreakSet,
+      weightedRange,
+      matchUpStatus,
+      weightIndex,
+      tiebreakAt,
+      random,
+      setTo,
+      set,
+    });
   }
 
   return generateStandardSet({
@@ -465,8 +609,9 @@ function generateTimedSet({
   minutes,
   random,
   set,
-}) {
-  const calcPoints = Math.round(minutes * pointsPerMinute); // T45 at 2.5 a minute scored 112.5
+}: SetGeneration & { minutes?: number; pointsPerMinute: number }) {
+  // parseTimedSet sets minutes whenever it sets timed.
+  const calcPoints = Math.round(minutes! * pointsPerMinute); // T45 at 2.5 a minute scored 112.5
   const pointsVariation = Math.round(calcPoints * 0.2);
   const totalPoints = calcPoints + randomPop([1, -1], random)! * pointsVariation;
   // the use of weightedRandom applies a bell curve distribution to the difference in side scores
@@ -518,16 +663,7 @@ function generateCombinedPointSet({
   incomplete,
   random,
   set,
-}: {
-  matchUpStatus: MatchUpStatusUnion;
-  random?: () => number;
-  combinedPointTotal: number;
-  weightedRange: number[];
-  reverseScores: number;
-  weightIndex: number;
-  incomplete?: boolean;
-  set: SetType;
-}) {
+}: SetGeneration & { combinedPointTotal: number }) {
   const winningSideNumber = weightedRange[weightIndex] + 1;
 
   if (incomplete) {
@@ -550,7 +686,16 @@ function generateCombinedPointSet({
   return { set };
 }
 
-function generateOutsSet({ reverseScores, weightedRange, matchUpStatus, weightIndex, incomplete, random, outs, set }) {
+function generateOutsSet({
+  reverseScores,
+  weightedRange,
+  matchUpStatus,
+  weightIndex,
+  incomplete,
+  random,
+  outs,
+  set,
+}: SetGeneration & { outs: number }) {
   // Outs-based scoring (e.g., wiffle ball innings with 3 outs)
   // Generates single-digit scores (0 to outs * 3)
   const maxScore = outs * 3;
@@ -577,9 +722,30 @@ function generateOutsSet({ reverseScores, weightedRange, matchUpStatus, weightIn
   return { set };
 }
 
-function generateIncompleteStandardSet({ matchUpStatus, weightedRange, tiebreakAt, weightIndex, random, set }) {
-  set.side1Score = randomInt(0, tiebreakAt, random);
-  set.side2Score = randomInt(0, tiebreakAt, random);
+function generateIncompleteStandardSet({
+  matchUpStatus,
+  weightedRange,
+  tiebreakSet,
+  tiebreakAt,
+  weightIndex,
+  random,
+  setTo,
+  set,
+}: Omit<SetGeneration, 'reverseScores'> & {
+  tiebreakAt?: number;
+  setTo?: number;
+  tiebreakSet?: SetFormat['tiebreakSet'];
+}) {
+  if (tiebreakSet?.tiebreakTo) {
+    // a tiebreak-only set carries its points in the tiebreak fields, and an unfinished one has not reached its target
+    set.side1TiebreakScore = randomInt(0, tiebreakSet.tiebreakTo - 1, random);
+    set.side2TiebreakScore = randomInt(0, tiebreakSet.tiebreakTo - 1, random);
+  } else {
+    // an advantage set has no tiebreak threshold: its games run up to the set's target
+    const gamesCeiling = tiebreakAt ?? setTo ?? 0;
+    set.side1Score = randomInt(0, gamesCeiling, random);
+    set.side2Score = randomInt(0, gamesCeiling, random);
+  }
 
   let winningSideNumber;
   if (completedMatchUpStatuses.includes(matchUpStatus)) {
@@ -654,7 +820,15 @@ function generateStandardSet({
   return { set };
 }
 
-function applyScoreOrientation({ scores, specifiedWinningSide, reverseScores }) {
+function applyScoreOrientation({
+  scores,
+  specifiedWinningSide,
+  reverseScores,
+}: {
+  scores: number[];
+  specifiedWinningSide: number | false;
+  reverseScores: number;
+}) {
   if (specifiedWinningSide) {
     const highSide = scores[0] > scores[1] ? 1 : 2;
     if (highSide !== specifiedWinningSide) scores.reverse();
@@ -706,12 +880,13 @@ function applyTiebreak({
  * Adjusts aggregate scores by `diff` favoring `side`, keeping all scores within bounds.
  * For unbounded formats (maxSetScore undefined), falls back to simple increment.
  */
-function adjustAggregateBounded(sets, side, diff, maxSetScore, adjustSet) {
+function adjustAggregateBounded(sets, side: number, diff: number, maxSetScore: number | undefined, adjustSet: number) {
   const winKey = side === 1 ? 'side1Score' : 'side2Score';
   const loseKey = side === 1 ? 'side2Score' : 'side1Score';
 
   if (!maxSetScore) {
-    sets[adjustSet][winKey] += diff;
+    // a tiebreak-only set never reaches here (its sets swap instead), so an absent score is a game score of 0
+    sets[adjustSet][winKey] = (sets[adjustSet][winKey] ?? 0) + diff;
     return;
   }
 

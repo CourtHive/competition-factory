@@ -75,6 +75,14 @@ export function bulkScheduleMatchUps(params: BulkScheduleMatchUpsArgs) {
   // one graph for the whole call, read from the stored draws (no hydration): both passes over every tournament reuse it
   const { matchUpDependencies, matchUps: inContextMatchUps } = getLeanMatchUpDependencies({ tournamentRecords });
 
+  // a context ID naming a tournament not among tournamentRecords is reported in notFoundMatchUpIds
+  const knownTournamentIds = new Set(Object.values(tournamentRecords).map(({ tournamentId }) => tournamentId));
+  matchUpContextIds?.forEach((contextIds) => {
+    if (contextIds?.matchUpId && !knownTournamentIds.has(contextIds.tournamentId)) {
+      notFoundMatchUpIds.push(contextIds.matchUpId);
+    }
+  });
+
   const tournamentBatches = Object.values(tournamentRecords)
     .map((tournamentRecord: Tournament) => {
       const { tournamentId } = tournamentRecord;
@@ -88,7 +96,11 @@ export function bulkScheduleMatchUps(params: BulkScheduleMatchUpsArgs) {
     })
     .filter(({ matchUpIds, tournamentMatchUpDetails }) => matchUpIds?.length || tournamentMatchUpDetails?.length);
 
-  const batchArgs = ({ tournamentRecord, matchUpIds, tournamentMatchUpDetails }) => ({
+  const batchArgs = ({
+    tournamentRecord,
+    matchUpIds,
+    tournamentMatchUpDetails,
+  }: (typeof tournamentBatches)[number]) => ({
     matchUpDetails: tournamentMatchUpDetails,
     scheduleCompletedMatchUps,
     overrideScheduleLock,
@@ -134,11 +146,14 @@ export function bulkScheduleMatchUps(params: BulkScheduleMatchUpsArgs) {
 }
 
 // The tournament each detail belongs to: the one it names, else the one holding its matchUpId.
-function resolveDetailTournamentIds({ tournamentRecords, matchUpDetails }): (string | undefined)[] {
+function resolveDetailTournamentIds({
+  tournamentRecords,
+  matchUpDetails,
+}: Pick<BulkScheduleMatchUpsArgs, 'tournamentRecords' | 'matchUpDetails'>): (string | undefined)[] {
   if (!Array.isArray(matchUpDetails)) return [];
   const records: Tournament[] = Object.values(tournamentRecords);
   let indexes: { tournamentId: string; locations: Map<string, unknown> }[] | undefined;
-  const holderOf = (matchUpId) => {
+  const holderOf = (matchUpId: string) => {
     indexes ??= records.map((tournamentRecord) => ({
       locations: getMatchUpLocationIndex({ tournamentRecord }).locations,
       tournamentId: tournamentRecord.tournamentId,

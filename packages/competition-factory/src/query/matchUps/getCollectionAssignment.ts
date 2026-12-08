@@ -7,6 +7,7 @@ import { attributeFilter } from '@Tools/attributeFilter';
 // constants and types
 import { DrawDefinition, Participant, PositionAssignment } from '@Types/tournamentTypes';
 import { ParticipantMap, Substitution } from '@Types/factoryTypes';
+import type { HydratedSide } from '@Types/hydrated';
 import { DOUBLES } from '@Constants/matchUpTypes';
 
 type GetDrawPositionCollectionAssignmentArgs = {
@@ -58,7 +59,7 @@ export function getCollectionAssignment({
   // `tournamentParticipants`), so without this it carried `penalties`, `timeItems` and everything else
   // the policy denies — on the same hydrated matchUps whose `sides[].participant` was filtered
   // correctly beside it.
-  const filterTeamParticipant = (teamParticipant) =>
+  const filterTeamParticipant = (teamParticipant: Partial<Participant> | false | undefined) =>
     participantTemplate && teamParticipant
       ? attributeFilter({ source: teamParticipant, template: participantTemplate })
       : teamParticipant;
@@ -118,7 +119,7 @@ export function getCollectionAssignment({
 
           return getAssignment({ attribute: sideNumber, lineUp, teamParticipant });
         })
-        .filter(Boolean) ?? {};
+        .filter(Boolean) ?? [];
     return { sideNumberCollectionAssignment: Object.assign({}, ...sideNumberCollectionAssignment) };
   }
 
@@ -129,7 +130,7 @@ export function getCollectionAssignment({
           (assignment) => assignment.drawPosition === drawPosition,
         )?.participantId;
 
-        const side = sideLineUps?.find((lineUp) => lineUp?.drawPosition === drawPosition);
+        const side = sideLineUps?.find((lineUp: HydratedSide) => lineUp?.drawPosition === drawPosition);
 
         const teamParticipant =
           side?.teamParticipant ||
@@ -144,7 +145,7 @@ export function getCollectionAssignment({
           })?.lineUp;
         return getAssignment({ attribute: drawPosition, lineUp, teamParticipant });
       })
-      .filter(Boolean) ?? {};
+      .filter(Boolean) ?? [];
 
   return { drawPositionCollectionAssignment: Object.assign({}, ...drawPositionCollectionAssignment) };
 }

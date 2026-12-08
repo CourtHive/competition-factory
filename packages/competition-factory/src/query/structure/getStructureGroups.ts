@@ -1,7 +1,7 @@
-import { generateRange, intersection, overlap, unique } from '@Tools/arrays';
+import { overlap, unique } from '@Tools/arrays';
 
 // constants and types
-import { DrawDefinition, Structure } from '@Types/tournamentTypes';
+import type { DrawDefinition, DrawLink, Structure } from '@Types/tournamentTypes';
 import { StructureProfile } from '@Types/factoryTypes';
 import {
   BOTTOM_UP,
@@ -31,7 +31,7 @@ export function getStructureGroups({ drawDefinition }: { drawDefinition: DrawDef
 
   const structureProfiles = new Map<string, StructureProfile>();
 
-  const initStructureProfile = (structureId) => {
+  const initStructureProfile = (structureId: string) => {
     const profile =
       structureProfiles.get(structureId) ??
       (structureProfiles.set(structureId, {
@@ -51,46 +51,32 @@ export function getStructureGroups({ drawDefinition }: { drawDefinition: DrawDef
     return profile;
   };
 
-  const sourceStructureIds = {};
-  const hasDrawFeedProfile = {};
-  let linkedStructureIds = processLinks({ links, initStructureProfile, sourceStructureIds, hasDrawFeedProfile });
+  const sourceStructureIds: Record<string, string[]> = {};
+  const hasDrawFeedProfile: Record<string, boolean> = {};
+  const linkedStructureIds = processLinks({ links, initStructureProfile, sourceStructureIds, hasDrawFeedProfile });
 
   enrichProfilesWithRootStageAndProgeny(structureProfiles);
 
   const maxQualifyingDepth = calculateMaxQualifyingDepth(structureProfiles);
 
-  // iterate through all groups of structureIds to flatten tree of links between structures
-  const iterations = linkedStructureIds.length;
-  generateRange(0, Math.ceil(iterations / 2)).forEach(() => {
-    linkedStructureIds = generateRange(0, iterations).map((index) => {
-      const structureIds = linkedStructureIds[index];
-      const mergedWithOverlappingIds =
-        linkedStructureIds.reduce((biggest, ids) => {
-          const hasOverlap = overlap(structureIds, ids);
-          return hasOverlap ? biggest.concat(...ids) : biggest;
-        }, []) ?? [];
-      return unique(structureIds.concat(...mergedWithOverlappingIds));
-    });
-  });
+  // merge the linked pairs into connected groups, in the order their first link appears; disconnected linked
+  // structures form separate groups rather than one group plus singletons
+  const linkedGroups: string[][] = [];
+  for (const pair of linkedStructureIds) {
+    const touching = linkedGroups.filter((group) => overlap(group, pair));
+    const merged = unique([...touching.flat(), ...pair]);
+    const firstIndex = touching.length ? linkedGroups.indexOf(touching[0]) : linkedGroups.length;
+    for (const group of touching) linkedGroups.splice(linkedGroups.indexOf(group), 1);
+    linkedGroups.splice(Math.min(firstIndex, linkedGroups.length), 0, merged);
+  }
 
-  // at this point all linkedStructureIds arrays should be equivalent
-  // use the first of these as the identity array
-  const groupedStructureIds = linkedStructureIds[0];
-
-  // utility method to recognize equivalent arrays of structureIds
-  const identityLink = (a, b) => intersection(a, b).length === a.length;
-
-  // check that all arrays of linkedStructureIds are equivalent to identity array
-  const allLinkStructuresLinked = linkedStructureIds.slice(1).reduce((allLinkStructuresLinked, ids) => {
-    return allLinkStructuresLinked && identityLink(ids, groupedStructureIds);
-  }, true);
+  const allLinkStructuresLinked = linkedGroups.length <= 1;
 
   // if a drawDefinition contains no links then no structure groups will exist
-  // filter out undefined when there are no links in a drawDefinition
-  const structureGroups = [groupedStructureIds].filter(Boolean);
+  const structureGroups = linkedGroups.map((group) => [...group]);
 
-  // this is the same as structureGroups, but excludes VOLUNTARY_CONSOLATION
-  const linkCheck: string[][] = [groupedStructureIds].filter(Boolean);
+  // the same groups; structures added below exclude VOLUNTARY_CONSOLATION
+  const linkCheck: string[][] = linkedGroups.map((group) => [...group]);
 
   // iterate through all structures to add missing structureIds
   addMissingStructures({ structures, structureGroups, linkCheck });
@@ -111,7 +97,17 @@ export function getStructureGroups({ drawDefinition }: { drawDefinition: DrawDef
   };
 }
 
-function processLinks({ links, initStructureProfile, sourceStructureIds, hasDrawFeedProfile }) {
+function processLinks({
+  links,
+  initStructureProfile,
+  sourceStructureIds,
+  hasDrawFeedProfile,
+}: {
+  links: DrawLink[];
+  initStructureProfile: (structureId: string) => StructureProfile | undefined;
+  sourceStructureIds: Record<string, string[]>;
+  hasDrawFeedProfile: Record<string, boolean>;
+}) {
   return links.map((link) => {
     const sourceId = link.source.structureId;
     const targetId = link.target.structureId;
@@ -144,10 +140,14 @@ function enrichProfilesWithRootStageAndProgeny(structureProfiles: Map<string, St
 }
 
 function resolveRootStage(profile: StructureProfile, structureProfiles: Map<string, StructureProfile>) {
-  const sourceIds = profile.targets ?? [];
+  // a copy: popping the stored list would empty the profile's targets
+  const sourceIds = [...(profile.targets ?? [])];
+  const visited = new Set<string>();
   while (sourceIds.length) {
     const sourceId = sourceIds.pop();
-    const sourceProfile = sourceId && structureProfiles[sourceId];
+    if (!sourceId || visited.has(sourceId)) continue;
+    visited.add(sourceId);
+    const sourceProfile = structureProfiles.get(sourceId);
     if (sourceProfile?.targets?.length) {
       sourceIds.push(...sourceProfile.targets);
     } else if (sourceProfile) {
@@ -159,10 +159,14 @@ function resolveRootStage(profile: StructureProfile, structureProfiles: Map<stri
 
 function resolveProgeny(profile: StructureProfile, structureProfiles: Map<string, StructureProfile>) {
   if (profile.targets?.length) return;
-  const targetIds = profile.sources ?? [];
+  // a copy: popping the stored list would empty the profile's sources
+  const targetIds = [...(profile.sources ?? [])];
+  const visited = new Set<string>();
   while (targetIds.length) {
     const targetId = targetIds.pop();
-    const targetProfile = targetId && structureProfiles[targetId];
+    if (!targetId || visited.has(targetId)) continue;
+    visited.add(targetId);
+    const targetProfile = structureProfiles.get(targetId);
     if (targetProfile?.sources?.length) {
       for (const id of targetProfile.sources) {
         if (!profile.progeny?.includes(id)) profile.progeny?.push(id);

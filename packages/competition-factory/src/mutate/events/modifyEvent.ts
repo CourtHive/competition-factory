@@ -16,6 +16,8 @@ import { isMixed } from '@Validators/isMixed';
 import { isAny } from '@Validators/isAny';
 import { unique } from '@Tools/arrays';
 
+import type { HydratedParticipant } from '@Types/hydrated';
+
 // constants and types
 import { ALTERNATE, STRUCTURE_SELECTED_STATUSES } from '@Constants/entryStatusConstants';
 import { DOUBLES, HYBRID, SINGLES, TEAM } from '@Constants/eventConstants';
@@ -107,11 +109,13 @@ export function modifyEvent(params: ModifyEventArgs): ResultType {
   const categoryResult = checkCategoryUpdates({ ...params, ...participantsProfile, enteredParticipants, stack });
   if (categoryResult.error) return categoryResult;
 
-  const dateResult = dateUpdates({ ...params, stack });
-  if (dateResult.error) return dateResult;
-
+  // the entry profile is validated before the dates are written: the date update is the first write, so every
+  // refusal must come before it
   const entryProfileResult = mergeEntryProfile({ event, entryProfile: eventUpdates.entryProfile, stack });
   if (entryProfileResult.error) return entryProfileResult;
+
+  const dateResult = dateUpdates({ ...params, stack });
+  if (dateResult.error) return dateResult;
 
   if (eventUpdates.eventType) event.eventType = eventUpdates.eventType;
   if (eventUpdates.eventName) event.eventName = eventUpdates.eventName;
@@ -176,7 +180,9 @@ function mergeEntryProfile({
   return { ...SUCCESS, entryProfile: Object.keys(merged).length ? (merged as EventEntryProfile) : null };
 }
 
-function checkCategoryUpdates(params) {
+type CategoryUpdateArgs = ModifyEventArgs & { enteredParticipants: HydratedParticipant[]; stack: string };
+
+function checkCategoryUpdates(params: CategoryUpdateArgs) {
   const category = params.eventUpdates?.category;
   if (!category) return { ...SUCCESS };
 
@@ -196,7 +202,7 @@ function checkCategoryUpdates(params) {
   return { ...SUCCESS };
 }
 
-function checkTeamCategory(params) {
+function checkTeamCategory(params: CategoryUpdateArgs) {
   const drawTieFormats = params.event?.drawDefinitions?.map((draw) => getObjectTieFormat(draw)) ?? [];
   const eventTieFormat = getObjectTieFormat(params.event);
   const eventMatchUps = allEventMatchUps(params)?.matchUps ?? [];
@@ -205,14 +211,14 @@ function checkTeamCategory(params) {
   const validCategory = tieFormats.every((tieFormat) =>
     tieFormat.collectionDefinitions.every(
       (cd) =>
-        !cd.category || categoryCanContain({ category: params.eventUpdates.category, childCategory: cd.category }),
+        !cd.category || categoryCanContain({ category: params.eventUpdates.category!, childCategory: cd.category }),
     ),
   );
   if (!validCategory) return decorateResult({ result: { error: INVALID_CATEGORY }, stack: params.stack });
   return { ...SUCCESS };
 }
 
-function checkParticipantAges(params, category) {
+function checkParticipantAges(params: CategoryUpdateArgs, category: Category) {
   const startDate = params.eventUpdates.startDate || params.event.startDate || params.tournamentRecord.startDate;
   const endDate = params.eventUpdates.endDate || params.event.endDate || params.tournamentRecord.endDate;
   const individualParticipants = params.enteredParticipants.flatMap((p) =>
@@ -261,7 +267,7 @@ function checkAgeAgainstDetails(birthTime: number, ageDetails: any, stack: strin
   return null;
 }
 
-function dateUpdates(params) {
+function dateUpdates(params: ModifyEventArgs & { stack: string }) {
   const { tournamentRecord, eventUpdates, event, stack } = params;
   if (eventUpdates.startDate || eventUpdates.endDate) {
     const result = setEventDates({
@@ -278,13 +284,13 @@ function dateUpdates(params) {
   return { ...SUCCESS };
 }
 
-function getEnteredParticipants(params) {
+function getEnteredParticipants(params: ModifyEventArgs) {
   const { tournamentRecord, event } = params;
 
   const enteredParticipantIds: string[] =
     event?.entries
       ?.filter(({ entryStatus }) => {
-        return [...STRUCTURE_SELECTED_STATUSES, ALTERNATE].includes(entryStatus);
+        return ([...STRUCTURE_SELECTED_STATUSES, ALTERNATE] as (string | undefined)[]).includes(entryStatus);
       })
       .map(({ participantId }) => participantId) ?? [];
 
@@ -297,9 +303,9 @@ function getEnteredParticipants(params) {
     : [];
 }
 
-function getParticipantsProfile({ enteredParticipants }) {
-  const genderAccumulator: string[] = [];
-  const enteredParticipantTypes = enteredParticipants.reduce((types: string[], participant) => {
+function getParticipantsProfile({ enteredParticipants }: { enteredParticipants: HydratedParticipant[] }) {
+  const genderAccumulator: (string | undefined)[] = [];
+  const enteredParticipantTypes = enteredParticipants.reduce((types: (string | undefined)[], participant) => {
     const genders = participant.person?.sex
       ? [participant.person.sex]
       : (participant.individualParticipants?.map((p) => p.person?.sex) ?? []);
@@ -307,12 +313,22 @@ function getParticipantsProfile({ enteredParticipants }) {
     return types.includes(participant.participantType) ? types : types.concat(participant.participantType);
   }, []);
 
-  const enteredParticipantGenders: string[] = unique(genderAccumulator);
+  const enteredParticipantGenders: (string | undefined)[] = unique(genderAccumulator);
 
   return { enteredParticipantTypes, enteredParticipantGenders };
 }
 
-function checkGenderUpdates({ noFlightsNoDraws, enteredParticipantGenders, eventUpdates, stack }) {
+function checkGenderUpdates({
+  noFlightsNoDraws,
+  enteredParticipantGenders,
+  eventUpdates,
+  stack,
+}: {
+  noFlightsNoDraws: boolean;
+  enteredParticipantGenders: (string | undefined)[];
+  eventUpdates: ModifyEventArgs['eventUpdates'];
+  stack: string;
+}) {
   const validGender =
     !enteredParticipantGenders.length ||
     !eventUpdates.gender ||
@@ -330,7 +346,15 @@ function checkGenderUpdates({ noFlightsNoDraws, enteredParticipantGenders, event
     : { ...SUCCESS };
 }
 
-function checkEventType({ enteredParticipantTypes, eventUpdates, stack }) {
+function checkEventType({
+  enteredParticipantTypes,
+  eventUpdates,
+  stack,
+}: {
+  enteredParticipantTypes: (string | undefined)[];
+  eventUpdates: ModifyEventArgs['eventUpdates'];
+  stack: string;
+}) {
   const hasMixedTypes = enteredParticipantTypes.includes(INDIVIDUAL) && enteredParticipantTypes.includes(PAIR);
   const validEventTypes = (hasMixedTypes && [HYBRID]) ||
     (enteredParticipantTypes.includes(TEAM) && [TEAM]) ||

@@ -59,6 +59,11 @@ export type ScheduleRound = {
   roundTiming?: { roundMinutes: number };
 };
 
+type GroupedRound = ScheduleRound &
+  Pick<HydratedMatchUp, 'drawId' | 'eventId' | 'tournamentId'> & {
+    matchUps: HydratedMatchUp[];
+  };
+
 type GetRoundsArgs = {
   tournamentRecords?: { [key: string]: Tournament };
   excludeScheduleDateProfileRounds?: string;
@@ -97,7 +102,11 @@ export function getRounds({
   /** the value given, on a refusal */
   inContextMatchUps?: HydratedMatchUp[];
 } {
-  if (inContextMatchUps && !Array.isArray(inContextMatchUps || typeof inContextMatchUps[0] !== 'object')) {
+  // an array of matchUp objects, or nothing: every entry is read as a matchUp
+  if (
+    inContextMatchUps &&
+    (!Array.isArray(inContextMatchUps) || inContextMatchUps.some((matchUp) => !matchUp || typeof matchUp !== 'object'))
+  ) {
     return { error: INVALID_VALUES, inContextMatchUps };
   }
 
@@ -176,7 +185,7 @@ export function getRounds({
   const rounds =
     (consideredMatchUps &&
       Object.values(
-        consideredMatchUps.reduce((rounds, matchUp) => {
+        consideredMatchUps.reduce<Record<string, GroupedRound>>((rounds, matchUp) => {
           const id = getRoundId(matchUp).id;
           const segmentsCount = segmentedRounds?.[id];
           const matchUps = [...(rounds[id]?.matchUps ?? []), matchUp];
@@ -219,22 +228,23 @@ export function getRounds({
           };
         }, {}),
       )
-        .flatMap((round: any) => {
+        .flatMap((round) => {
           const { minFinishingSum, winnerFinishingPositionRange } = getFinishingPositionDetails(round.matchUps);
           const segmentsCount = round.segmentsCount;
 
           if (segmentsCount) {
             const chunkSize = round.matchUps.length / segmentsCount;
             const sortedMatchUps = chunkArray(
-              round.matchUps.sort((a, b) => a.roundPosition - b.roundPosition),
+              round.matchUps.sort((a, b) => a.roundPosition! - b.roundPosition!),
               chunkSize,
             );
             return sortedMatchUps.map((matchUps, i) => {
               const { unscheduledCount, incompleteCount, matchUpsCount, isScheduled, isComplete, byeCount } =
                 getRoundProfile(matchUps);
 
+              // a segment is timed by its own matchUps, not the whole round's
               const roundTiming = getRoundTiming({
-                matchUps: round.matchUps,
+                matchUps,
                 tournamentRecords,
                 events,
                 round,

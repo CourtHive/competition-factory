@@ -1,14 +1,14 @@
-import { DOUBLES } from '@Constants/matchUpTypes';
+import type { HydratedParticipant, HydratedSide } from '@Types/hydrated';
 
-export function getIndividualParticipants(matchUp) {
-  const { sides, matchUpType } = matchUp ?? {};
-  return (sides ?? [])
-    .map((side) => {
-      return (
-        (matchUpType === DOUBLES && (side?.participant?.individualParticipants ?? [])) ||
-        (side?.participant && [side.participant]) ||
-        []
-      );
-    })
-    .flat();
+/**
+ * The people on a matchUp's sides: a side whose participant has members (a pair, or a team with its roster) gives its
+ * members, so a person's requests hold for every matchUp they can play in; any other side gives its participant.
+ */
+export function getIndividualParticipants(matchUp): HydratedParticipant[] {
+  const { sides } = matchUp ?? {};
+  return (sides ?? []).flatMap((side: HydratedSide) => {
+    const participant = side?.participant;
+    if (!participant) return [];
+    return participant.individualParticipants?.length ? participant.individualParticipants : [participant];
+  });
 }

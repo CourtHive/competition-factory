@@ -1,4 +1,5 @@
 import { getSourceStructureIdsAndRelevantLinks } from '@Query/structure/getSourceStructureIdsAndRelevantLinks';
+import { arrivedRemovalRefusal, standingByeRefusal } from '@Query/drawDefinition/positionActionRefusal';
 import { getStructureDrawPositionProfiles } from '@Query/structure/getStructureDrawPositionProfiles';
 import { isLuckyBasedDraw, luckyDrawByeLimitReached } from '@Query/drawDefinition/isLuckyBasedDraw';
 import { findParticipantSeedAssignment } from '@Query/structure/findParticipantSeedAssignment';
@@ -22,6 +23,7 @@ import { getValidQualifiersAction } from './getValidQualifiersAction';
 import { getParticipants } from '@Query/participants/getParticipants';
 import { getValidAssignmentActions } from './participantAssignments';
 import { getStageEntries } from '@Query/drawDefinition/stageGetter';
+import { getAllDrawMatchUps } from '@Query/matchUps/drawMatchUps';
 import { getValidSwapAction } from './getValidSwapAction';
 import { byeAtReservedSeat } from './byeAtReservedSeat';
 import { findStructure } from '@Acquire/findStructure';
@@ -38,13 +40,12 @@ import {
 
 // constants and types
 import { INVALID_DRAW_POSITION, MISSING_DRAW_POSITION, STRUCTURE_NOT_FOUND } from '@Constants/errorConditionConstants';
-import { DrawDefinition, Event, Participant, PositionAssignment, Tournament } from '@Types/tournamentTypes';
 import { CONSOLATION, MAIN, POSITION, QUALIFYING, WIN_RATIO } from '@Constants/drawDefinitionConstants';
 import { DIRECT_ENTRY_STATUSES, WITHDRAWN } from '@Constants/entryStatusConstants';
 import { PolicyDefinitions, MatchUpsMap, ResultType } from '@Types/factoryTypes';
+import type { HydratedMatchUp, HydratedParticipant } from '@Types/hydrated';
 import { PAIR } from '@Constants/participantConstants';
 import { SUCCESS } from '@Constants/resultConstants';
-import { HydratedMatchUp } from '@Types/hydrated';
 import {
   ADD_NICKNAME_METHOD,
   ADD_NICKNAME,
@@ -68,6 +69,30 @@ import {
   REMOVE_SEED_METHOD,
   SEED_CASCADE,
 } from '@Constants/positionActionConstants';
+import type {
+  DrawDefinition,
+  Entry,
+  Event,
+  MatchUp,
+  Participant,
+  PositionAssignment,
+  Structure,
+  Tournament,
+} from '@Types/tournamentTypes';
+
+type ActionBuilders = {
+  getValidModifyAssignedPairAction: typeof getValidModifyAssignedPairAction;
+  getValidAssignmentActions: typeof getValidAssignmentActions;
+  getValidAlternatesAction: typeof getValidAlternatesAction;
+  getValidLuckyLosersAction: typeof getValidLuckyLosersAction;
+  getValidQualifiersAction: typeof getValidQualifiersAction;
+  getValidSwapAction: typeof getValidSwapAction;
+  activePositionsCheck: typeof activePositionsCheck;
+};
+type ActionList = Pick<RemoveAssignmentActionsArgs, 'validActions' | 'policyActions'>;
+type ActionBuilderArgs<K extends keyof ActionBuilders> = ActionList &
+  Pick<ActionBuilders, K> &
+  Parameters<ActionBuilders[K]>[0];
 
 type PositionActionsArgs = {
   inContextDrawMatchUps?: HydratedMatchUp[];
@@ -88,9 +113,10 @@ type PositionActionsArgs = {
  * Calculates the valid actions for a draw position based on the provided parameters.
  */
 // Helper functions to reduce complexity
-function getUnassignedParticipantIds(stageEntries, stageAssignedParticipantIds) {
+function getUnassignedParticipantIds(stageEntries: Entry[], stageAssignedParticipantIds: (string | undefined)[]) {
+  // an entry without a participantId has no one to assign, so it is never offered
   return stageEntries
-    .filter((entry) => !stageAssignedParticipantIds.includes(entry.participantId))
+    .filter((entry) => entry.participantId && !stageAssignedParticipantIds.includes(entry.participantId))
     .map((entry) => entry.participantId);
 }
 
@@ -115,6 +141,10 @@ function addAssignmentActions({
   drawPosition,
   structureId,
   event,
+}: ActionBuilderArgs<'getValidAssignmentActions'> & {
+  isActiveDrawPosition: boolean;
+  disablePlacementActions: boolean | 0;
+  positionAssignment?: PositionAssignment;
 }) {
   if (
     isAvailableAction({ policyActions, action: ASSIGN_PARTICIPANT }) &&
@@ -157,7 +187,7 @@ function addQualifyingActions({
   drawPosition,
   structureId,
   drawId,
-}) {
+}: ActionBuilderArgs<'getValidQualifiersAction'> & { isActiveDrawPosition: boolean }) {
   if (isAvailableAction({ policyActions, action: QUALIFYING_PARTICIPANT }) && !isActiveDrawPosition) {
     const { validAssignmentActions } = getValidQualifiersAction({
       drawPositionInitialRounds,
@@ -187,8 +217,13 @@ function addQualifyingActions({
 }
 
 type RemoveAssignmentActionsArgs = {
+  inContextDrawMatchUps: () => HydratedMatchUp[];
+  tournamentRecord?: Tournament;
+  event?: Event;
   positionAssignment?: PositionAssignment;
   isLuckyDrawAdvancedPosition: boolean;
+  drawDefinition: DrawDefinition;
+  structure: Structure;
   luckyByeLimitReached: boolean;
   validActions: PositionAction[];
   policyActions: ReturnType<typeof getPolicyActions>['policyActions'];
@@ -203,8 +238,13 @@ type RemoveAssignmentActionsArgs = {
 
 function addRemoveAssignmentActions({
   isLuckyDrawAdvancedPosition,
+  inContextDrawMatchUps,
+  tournamentRecord,
+  event,
   luckyByeLimitReached,
   positionAssignment,
+  drawDefinition,
+  structure,
   validActions,
   policyActions,
   isActiveDrawPosition,
@@ -216,15 +256,39 @@ function addRemoveAssignmentActions({
   byeWithheld,
 }: RemoveAssignmentActionsArgs) {
   if (isAvailableAction({ policyActions, action: REMOVE_ASSIGNMENT }) && !isActiveDrawPosition) {
-    validActions.push({
-      type: REMOVE_ASSIGNMENT,
-      method: REMOVE_ASSIGNMENT_METHOD,
-      payload: { drawId, structureId, drawPosition },
-      willDisableLinks: possiblyDisablingAction,
+    // a participant a result that still stands sent here is neither removed nor withdrawn until it is cleared; the
+    // writer refuses both (`arrivedRemovalRefusal`), but accepts a replacement with a BYE (a declined consolation)
+    const arrived = !!arrivedRemovalRefusal({
+      stack: 'positionActions',
+      inContextDrawMatchUps,
+      drawDefinition,
+      drawPosition,
+      structure,
     });
+    // a BYE whose feeder sends nobody stands: the writer refuses its removal (`standingByeRefusal`). Found by randomized
+    // testing: FIRST_MATCH_LOSER_CONSOLATION with every round-one result, a consolation BYE offered for REMOVE
+    const standing =
+      !arrived &&
+      !!standingByeRefusal({
+        seat: positionAssignment,
+        stack: 'positionActions',
+        inContextDrawMatchUps,
+        tournamentRecord,
+        drawDefinition,
+        structureId,
+        event,
+      });
+    if (!arrived && !standing) {
+      validActions.push({
+        type: REMOVE_ASSIGNMENT,
+        method: REMOVE_ASSIGNMENT_METHOD,
+        payload: { drawId, structureId, drawPosition },
+        willDisableLinks: possiblyDisablingAction,
+      });
+    }
 
     // a withdrawal needs an entry to withdraw: a BYE is nobody's (`seatRemovalRefusal`)
-    const withdrawable = !seatRemovalRefusal({ seat: positionAssignment, entryStatus: WITHDRAWN });
+    const withdrawable = !arrived && !seatRemovalRefusal({ seat: positionAssignment, entryStatus: WITHDRAWN });
     if (withdrawable && !isLuckyDrawAdvancedPosition) {
       validActions.push({
         type: WITHDRAW_PARTICIPANT,
@@ -262,7 +326,17 @@ function addSeedActions({
   participantId,
   participant,
   drawId,
-}) {
+}: ActionList &
+  Pick<ActionBuilders, 'activePositionsCheck'> &
+  Pick<PositionActionsArgs, 'drawDefinition' | 'drawPosition' | 'structureId'> & {
+    activePositionOverrides: string[];
+    playedDrawPositions: number[];
+    structure: Structure;
+    isByePosition: boolean;
+    participantId?: string;
+    participant?: HydratedParticipant;
+    drawId: string;
+  }) {
   const validToAssignSeed =
     structure.stage === QUALIFYING || (structure.stage === MAIN && structure.stageSequence === 1);
 
@@ -342,7 +416,7 @@ function addPenaltyAndNicknameActions({
   participantId,
   participant,
   drawId,
-}) {
+}: ActionList & { isByePosition: boolean; participantId?: string; participant?: HydratedParticipant; drawId: string }) {
   if (!isByePosition && participantId) {
     if (isAvailableAction({ policyActions, action: ADD_PENALTY })) {
       const addPenaltyAction = {
@@ -382,6 +456,7 @@ function addSwapAction({
   possiblyDisablingAction,
   tournamentParticipants,
   inactiveDrawPositions,
+  heldByeDrawPositions,
   activeDrawPositions,
   positionAssignments,
   returnParticipants,
@@ -392,7 +467,7 @@ function addSwapAction({
   structureId,
   structure,
   drawId,
-}) {
+}: ActionBuilderArgs<'getValidSwapAction'> & { activePositionOverrides: string[] }) {
   if (isAvailableAction({ policyActions, action: SWAP_PARTICIPANTS })) {
     const { validSwapAction } = getValidSwapAction({
       // a policy's `activePositionOverrides` can offer SWAP at a seat with a result: the swap moves results with the seat
@@ -400,6 +475,7 @@ function addSwapAction({
       possiblyDisablingAction,
       tournamentParticipants,
       inactiveDrawPositions,
+      heldByeDrawPositions,
       activeDrawPositions,
       positionAssignments,
       returnParticipants,
@@ -419,6 +495,7 @@ function addAlternateAction({
   validActions,
   policyActions,
   getValidAlternatesAction,
+  inContextDrawMatchUps,
   possiblyDisablingAction,
   tournamentParticipants,
   positionAssignments,
@@ -432,9 +509,10 @@ function addAlternateAction({
   drawId,
   event,
   disablePlacementActions,
-}) {
+}: ActionBuilderArgs<'getValidAlternatesAction'> & { disablePlacementActions: boolean | 0 }) {
   if (isAvailableAction({ policyActions, action: ALTERNATE_PARTICIPANT }) && !disablePlacementActions) {
     const { validAlternatesAction } = getValidAlternatesAction({
+      inContextDrawMatchUps,
       possiblyDisablingAction,
       tournamentParticipants,
       positionAssignments,
@@ -470,6 +548,9 @@ function addLuckyLoserAction({
   drawId,
   disablePlacementActions,
   isActiveDrawPosition,
+}: ActionBuilderArgs<'getValidLuckyLosersAction'> & {
+  disablePlacementActions: boolean | 0;
+  isActiveDrawPosition: boolean;
 }) {
   if (
     isAvailableAction({ policyActions, action: LUCKY_PARTICIPANT }) &&
@@ -504,7 +585,15 @@ function addModifyPairAssignmentAction({
   drawPosition,
   drawId,
   event,
-}) {
+}: ActionList &
+  Pick<ActionBuilders, 'getValidModifyAssignedPairAction'> & {
+    participant?: HydratedParticipant;
+    tournamentParticipants: Participant[];
+    returnParticipants: boolean;
+    drawPosition: number;
+    drawId: string;
+    event?: Event;
+  }) {
   if (participant?.participantType === PAIR && isAvailableAction({ policyActions, action: MODIFY_PAIR_ASSIGNMENT })) {
     const { validModifyAssignedPairAction } = getValidModifyAssignedPairAction({
       tournamentParticipants,
@@ -543,7 +632,7 @@ function resolvePositionContext(params: PositionActionsArgs) {
   } = params;
 
   const tournamentParticipants =
-    params.tournamentParticipants ??
+    (params.tournamentParticipants as HydratedParticipant[] | undefined) ??
     (tournamentRecord &&
       // the position's actions offer participants from this event only (alternates, lucky losers, qualifiers, pairs)
       getParticipants({
@@ -575,7 +664,17 @@ function resolvePositionContext(params: PositionActionsArgs) {
   if (result.isAdHoc) return { earlyReturn: matchUpActions(params) };
   if (result.error) return { earlyReturn: result };
 
-  const { drawPositionInitialRounds, playedDrawPositions, exitedDrawPositions, byeDrawPositions } = result;
+  const {
+    drawPositionInitialRounds,
+    playedDrawPositions,
+    exitedDrawPositions,
+    byeDrawPositions,
+  }: {
+    drawPositionInitialRounds: Record<number, number>;
+    playedDrawPositions: number[];
+    exitedDrawPositions: number[];
+    byeDrawPositions: number[];
+  } = result;
   // a BYE whose opponent has played on from it is offered nothing, nor offered to a swap, as an active seat is
   // (`heldByeSeatRefusal`)
   const heldByeDrawPositions: number[] = result.heldByeDrawPositions ?? [];
@@ -616,7 +715,7 @@ function resolvePositionContext(params: PositionActionsArgs) {
       structureId,
     }) ?? {};
 
-  let sourceStructuresComplete;
+  let sourceStructuresComplete: boolean | undefined;
   if (positionSourceStructureIds?.length) {
     sourceStructuresComplete = positionSourceStructureIds.every((sourceStructureId) =>
       isCompletedStructure({ structureId: sourceStructureId, drawDefinition }),
@@ -637,7 +736,9 @@ function resolvePositionContext(params: PositionActionsArgs) {
   const { drawId } = drawDefinition;
 
   const { assignedPositions, positionAssignments } = structureAssignedDrawPositions({ structure });
-  const positionAssignment = assignedPositions?.find((assignment) => assignment.drawPosition === drawPosition);
+  const positionAssignment = assignedPositions?.find(
+    (assignment: PositionAssignment) => assignment.drawPosition === drawPosition,
+  );
   const hasPositionAssigned = !!positionAssignment;
 
   const drawPositions = positionAssignments?.map((assignment) => assignment.drawPosition);
@@ -645,7 +746,7 @@ function resolvePositionContext(params: PositionActionsArgs) {
   // If drawPosition has no positionAssignment entry but is a valid matchUp drawPosition,
   // treat it as an unassigned position rather than invalid
   if (!drawPositions?.includes(drawPosition)) {
-    const allMatchUpDrawPositions = structure.matchUps?.flatMap((m) => m.drawPositions ?? []) ?? [];
+    const allMatchUpDrawPositions = structure.matchUps?.flatMap((m: MatchUp) => m.drawPositions ?? []) ?? [];
     if (!allMatchUpDrawPositions.includes(drawPosition)) return { earlyReturn: { error: INVALID_DRAW_POSITION } };
   }
 
@@ -712,6 +813,7 @@ function resolvePositionContext(params: PositionActionsArgs) {
     possiblyDisablingAction,
     isWinRatioFedStructure,
     inactiveDrawPositions,
+    heldByeDrawPositions,
     isActiveDrawPosition,
     positionAssignments,
     hasPositionAssigned,
@@ -756,6 +858,7 @@ function positionActionsInternal(params: PositionActionsArgs): ResultType & {
     possiblyDisablingAction,
     isWinRatioFedStructure,
     inactiveDrawPositions,
+    heldByeDrawPositions,
     isActiveDrawPosition,
     positionAssignments,
     hasPositionAssigned,
@@ -777,6 +880,13 @@ function positionActionsInternal(params: PositionActionsArgs): ResultType & {
   } = context;
 
   const validActions: PositionAction[] = [];
+  // the draw is hydrated at most once per offer, and only when a refusal the offer asks needs it
+  let hydratedMatchUps: HydratedMatchUp[] | undefined;
+  const inContextDrawMatchUps = () =>
+    (hydratedMatchUps ??=
+      params.inContextDrawMatchUps ??
+      getAllDrawMatchUps({ inContext: true, drawDefinition, matchUpsMap: params.matchUpsMap }).matchUps ??
+      []);
   // a BYE is not offered beside a BYE across a WINNER link (`byeBesideByeAcrossWinnerLink`), nor at a seat a matchUp
   // not yet decided still owes (`byeAtReservedSeat`): the writers refuse both (`byeBesideByeRefusal`,
   // `reservedSeatRefusal`); both BYE offers need an inactive seat
@@ -838,9 +948,14 @@ function positionActionsInternal(params: PositionActionsArgs): ResultType & {
 
   if (positionAssignment) {
     addRemoveAssignmentActions({
+      tournamentRecord: params.tournamentRecord,
       isLuckyDrawAdvancedPosition,
+      inContextDrawMatchUps,
+      event,
       luckyByeLimitReached,
       positionAssignment,
+      drawDefinition,
+      structure,
       validActions,
       policyActions,
       isActiveDrawPosition,
@@ -904,6 +1019,7 @@ function positionActionsInternal(params: PositionActionsArgs): ResultType & {
       possiblyDisablingAction,
       tournamentParticipants,
       inactiveDrawPositions,
+      heldByeDrawPositions,
       activeDrawPositions,
       positionAssignments,
       returnParticipants,
@@ -921,6 +1037,7 @@ function positionActionsInternal(params: PositionActionsArgs): ResultType & {
     validActions,
     policyActions,
     getValidAlternatesAction,
+    inContextDrawMatchUps,
     possiblyDisablingAction,
     tournamentParticipants,
     positionAssignments,

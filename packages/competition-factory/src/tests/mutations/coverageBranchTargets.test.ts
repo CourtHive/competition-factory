@@ -535,7 +535,7 @@ describe('mergePersonRequests branch coverage', () => {
     expect(personRequests['p1']).toBeUndefined();
   });
 
-  it('DO_NOT_SCHEDULE with missing date still includes request', () => {
+  it('DO_NOT_SCHEDULE with missing date is refused', () => {
     const personRequests: any = {};
     const result = mergePersonRequests({
       personRequests,
@@ -547,8 +547,9 @@ describe('mergePersonRequests branch coverage', () => {
         },
       ],
     });
-    // Request still passes through (the if(date && startTime && endTime) returns the original request)
-    expect(result.mergeCount).toEqual(1);
+    // an unavailable period needs its date, start and end
+    expect(result).toEqual({ mergeCount: 0, valid: false });
+    expect(personRequests['p1']).toBeUndefined();
   });
 
   it('creates personId entry if not present', () => {

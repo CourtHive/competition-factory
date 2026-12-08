@@ -20,7 +20,7 @@ export function attributeFilter(params?: undefined): undefined;
 // eslint-disable-next-line no-redeclare -- overload
 export function attributeFilter<T>(params: AttributeFilterArgs<T>): FilteredAttributes<T>;
 // eslint-disable-next-line no-redeclare -- overload implementation
-export function attributeFilter(params?: any): any {
+export function attributeFilter(params?: AttributeFilterArgs<unknown> | null): unknown {
   if (params === null) return {};
   const { source, template } = params ?? {};
   if (!template) return source;
@@ -30,13 +30,17 @@ export function attributeFilter(params?: any): any {
 
   return target;
 
-  function attributeCopy(valuesObject, templateObject, outputObject) {
+  function attributeCopy(
+    valuesObject: unknown,
+    templateObject: AttributeFilterTemplate,
+    outputObject: Record<string, unknown>,
+  ): false | undefined {
     if (!valuesObject || !templateObject) return undefined;
     const vKeys = Object.keys(valuesObject);
     const oKeys = Object.keys(templateObject);
 
     // the orMap allows spcification of { 'a||b': boolean } so that filter templates can apply to multiple attributes
-    const orMap = Object.assign(
+    const orMap: Record<string, string> = Object.assign(
       {},
       ...oKeys
         .filter((key) => key.indexOf('||'))
@@ -50,7 +54,7 @@ export function attributeFilter(params?: any): any {
       if (allKeys.indexOf(vKey) >= 0 || wildcard) {
         const templateKey = orMap[vKey] || vKey;
         const tobj = templateObject[templateKey] || wildcard;
-        const vobj = valuesObject[vKey];
+        const vobj = (valuesObject as Record<string, unknown>)[vKey];
 
         if (typeof tobj === 'object' && typeof vobj !== 'function' && !Array.isArray(tobj)) {
           if (Array.isArray(vobj)) {
@@ -64,14 +68,21 @@ export function attributeFilter(params?: any): any {
             outputObject[vKey] = mappedElements;
           } else if (vobj) {
             outputObject[vKey] = {};
-            attributeCopy(vobj, tobj, outputObject[vKey]);
+            attributeCopy(vobj, tobj, outputObject[vKey] as Record<string, unknown>);
           }
         } else {
-          const value = valuesObject[vKey];
+          const value = (valuesObject as Record<string, unknown>)[vKey];
           const exclude = Array.isArray(tobj) && !tobj.includes(value);
-          if (exclude) return false;
+          // An excluded value excludes the whole record: fields copied before it are cleared, so the result does not
+          // depend on key order. An array member is then dropped; a root or nested object keeps no fields.
+          if (exclude) {
+            for (const copiedKey of Object.keys(outputObject)) delete outputObject[copiedKey];
+            return false;
+          }
 
-          if (templateObject[vKey] || (wildcard && templateObject[vKey] !== false)) {
+          // read the template through the OR key, so `{ 'a||b': true }` selects both `a` and `b`
+          const templateValue = templateObject[templateKey];
+          if (templateValue || (wildcard && templateValue !== false)) {
             outputObject[vKey] = value;
           }
         }

@@ -33,8 +33,8 @@ export function generateCourts(params: GenerateCourtsArgs): ResultType & Generat
   if (!params) return { error: MISSING_VALUE };
 
   const paramCheck = checkRequiredParameters(params, [
-    { dates: false, [VALIDATE]: (value) => Array.isArray(value) && value.every(isValidDateString) },
-    { uuids: false, [VALIDATE]: (value) => Array.isArray(value) && value.every(isString) },
+    { dates: false, [VALIDATE]: (value: unknown) => Array.isArray(value) && value.every(isValidDateString) },
+    { uuids: false, [VALIDATE]: (value: unknown) => Array.isArray(value) && value.every(isString) },
     { startTime: false, endTime: false, [VALIDATE]: isTimeString },
     { idPrefix: false, namePrefix: false, [VALIDATE]: isString },
     { count: true, [VALIDATE]: isNumeric },
@@ -44,10 +44,12 @@ export function generateCourts(params: GenerateCourtsArgs): ResultType & Generat
   const { startDate, endDate } = params.tournamentRecord ?? {};
   const dates = params.dates ?? (startDate && endDate ? generateDateRange(startDate, endDate) : []);
 
+  // names and IDs are positional: the caller's first belongs to the first court; the caller's arrays are only read
   const courts: Court[] = generateRange(1, params.count + 1).map((courtNumber) =>
     definedAttributes({
-      courtId: params.uuids?.pop() ?? (params.idPrefix && `${params.idPrefix}-${courtNumber}`) ?? UUID(),
-      courtName: params.courtNames?.pop() ?? (params.namePrefix && `${params.namePrefix} ${courtNumber}`),
+      // an empty idPrefix is no prefix: it would give every court the same empty ID
+      courtId: params.uuids?.[courtNumber - 1] ?? (params.idPrefix ? `${params.idPrefix}-${courtNumber}` : UUID()),
+      courtName: params.courtNames?.[courtNumber - 1] ?? (params.namePrefix && `${params.namePrefix} ${courtNumber}`),
       dateAvailability: dates.map((date) => ({
         startTime: params.startTime ?? '08:00',
         endTime: params.endTime ?? '20:00',

@@ -19,6 +19,7 @@ import {
 // constants and types
 import { RETIRED, WALKOVER } from '@Constants/matchUpStatusConstants';
 import { MISSING_MATCHUP } from '@Constants/errorConditionConstants';
+import type { HydratedMatchUp } from '@Types/hydrated';
 import { SUCCESS } from '@Constants/resultConstants';
 
 // After a participant advances through a BYE, find the matchUp they advanced
@@ -35,8 +36,13 @@ import { SUCCESS } from '@Constants/resultConstants';
  * 9304724, DOUBLE_ELIMINATION 8/6). Searching the holder's structure alone stopped the carry at the BYE, and the grand
  * final stood TO_BE_PLAYED.
  */
-function findAdvancementMatchUp(inContextMatchUps, currentMatchUp, participantId) {
-  const holds = (m) => m.sides?.some((s) => s.participantId === participantId);
+export function findAdvancementMatchUp(inContextMatchUps, currentMatchUp, participantId: string | undefined) {
+  const holds = (m: HydratedMatchUp) => m.sides?.some((s) => s.participantId === participantId);
+  const onward = currentMatchUp.winnerMatchUpId
+    ? inContextMatchUps?.find((m) => m.matchUpId === currentMatchUp.winnerMatchUpId)
+    : undefined;
+  // a holder with no roundNumber cannot order the rounds after it; its own winner edge still names where a carrier went
+  if (typeof currentMatchUp.roundNumber !== 'number') return onward && holds(onward) ? onward : undefined;
   const later = inContextMatchUps
     ?.filter(
       (m) =>
@@ -47,9 +53,6 @@ function findAdvancementMatchUp(inContextMatchUps, currentMatchUp, participantId
     )
     .sort((a, b) => a.roundNumber - b.roundNumber)[0];
   if (later) return later;
-  const onward = currentMatchUp.winnerMatchUpId
-    ? inContextMatchUps?.find((m) => m.matchUpId === currentMatchUp.winnerMatchUpId)
-    : undefined;
   return onward && onward.structureId !== currentMatchUp.structureId && holds(onward) ? onward : undefined;
 }
 

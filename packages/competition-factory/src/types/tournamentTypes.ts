@@ -284,6 +284,12 @@ export type DrawTypeUnion = keyof typeof DrawTypeEnum;
 
 export interface Category {
   ageCategoryCode?: string;
+  /**
+   * How age is reckoned against the category's limits: on the considered date (DATE, the default), by birth year (YEAR:
+   * the age reached during that calendar year, as the ITF junior rules), or on the last day of the considered date's
+   * month (MONTH, as USTA junior divisions).
+   */
+  ageReference?: 'DATE' | 'YEAR' | 'MONTH';
   ageMax?: number;
   ageMaxDate?: string;
   ageMin?: number;
@@ -2474,7 +2480,7 @@ export interface EventEntryProfile {
  * feeds MAIN; its `qualifyingPositions` are the MAIN places this path fills.
  */
 export interface EntryQualifyingProfile {
-  /** the MAIN round the qualifiers enter; absent means the first round */
+  /** the MAIN round the qualifiers enter; absent means 1. Each profile's resolved roundTarget must be distinct. */
   roundTarget?: number;
   structureProfiles: EntryQualifyingStructureProfile[];
 }

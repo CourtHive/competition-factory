@@ -87,6 +87,7 @@ function removeGroup({
   );
 
   result = collectionGroupUpdate({
+    originalTieFormat: existingTieFormat,
     updateInProgressMatchUps,
     originalValueGoal,
     wasAggregateValue,

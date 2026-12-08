@@ -141,9 +141,10 @@ export function getTournamentVenuesAndCourts({
   const courts = venues.reduce((courts, venue) => {
     const additionalCourts = (venue?.courts ?? [])
       .filter((court) => {
+        // the courts kept are those NOT disabled (on the dates given, when any)
         if (!ignoreDisabled && !dates?.length) return court;
         const disabledValue = firstClassOrExtension({ element: court, attribute: 'disabled', name: DISABLED });
-        return getDisabledStatus({ disabledValue, dates });
+        return !getDisabledStatus({ disabledValue, dates });
       })
       .filter(Boolean)
       .map((court) => {

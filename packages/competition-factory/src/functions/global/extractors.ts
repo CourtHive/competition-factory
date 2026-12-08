@@ -1,4 +1,5 @@
-const extractor = (object) => (attr) => object[attr];
+const extractor = (object) => (attr: 'participantId' | 'drawPosition' | 'entryStatus' | 'matchUpId' | 'drawId') =>
+  object[attr];
 
 export const getMatchUpIds = (o: any[] = []) => o.map(getMatchUpId).filter(Boolean);
 export const getParticipantIds = (o: any[] = []) => o.map(getParticipantId).filter(Boolean);

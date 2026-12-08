@@ -2,10 +2,12 @@ import { chunkArray, randomPop, shuffleArray } from '@Tools/arrays';
 import { stringSort } from '@Functions/sorters/stringSort';
 import { randomSource } from '@Tools/prng';
 
+type ValuedPairing = { pairing: string; value: number };
+
 type GenerateCandidateArgs = {
   // participantId -> individualParticipantIds; when absent each participant occupies only itself
   individualIdsMap?: Record<string, string[]>;
-  valueSortedPairings: { [key: string]: number }[];
+  valueSortedPairings: ValuedPairing[];
   deltaObjects: { [key: string]: number };
   valueObjects: { [key: string]: number };
   random?: () => number;
@@ -134,21 +136,22 @@ export function generateCandidate({
   };
 }
 
-function pairingsCount(candidate) {
+function pairingsCount(candidate: DrawMaticCandidate) {
   return candidate.participantIdPairings.length;
 }
 
-function candidateHash(candidate) {
-  return candidate.participantIdPairings
-    .map(({ participantIds }) => participantIds.sort().join('|'))
-    .sort()
-    .join('/');
+// a candidate's identity is its set of pairs; serialized as nested lists, so no entrant ID can blur two candidates.
+// Each pair is sorted as a copy: hashing must not reorder the candidate's own pairings.
+function candidateHash(candidate: DrawMaticCandidate) {
+  return JSON.stringify(
+    candidate.participantIdPairings.map(({ participantIds }) => JSON.stringify([...participantIds].sort())).sort(),
+  );
 }
 
 type RoundCandiateArgs = {
   individualIdsMap?: Record<string, string[]>;
   pairingValueMap: { [key: string]: number };
-  valueSortedPairings: any;
+  valueSortedPairings: ValuedPairing[];
   random?: () => number;
   actorsCount: number;
   stipulated?: string[][];
@@ -220,7 +223,7 @@ function roundCandidate({
 
   // go through the valueSortedPairings (of all possible unique pairings)
   consideredPairings.forEach((rankedPairing) => {
-    const participantIds = rankedPairing.pairing.split('|');
+    const participantIds = pairingIds(rankedPairing.pairing);
 
     if (!isOccupied(participantIds)) {
       occupy(participantIds);
@@ -252,6 +255,15 @@ function roundCandidate({
   return { value: candidateValue, participantIdPairings, maxDelta, maxDiff };
 }
 
-export function pairingHash(id1, id2) {
-  return [id1, id2].sort(stringSort).join('|');
+/**
+ * The key of an unordered pair of entrants: the sorted pair serialized as a two-element list. Any ID may contain any
+ * character, so joining IDs with a delimiter could make two different pairs share a key or split one ID into two.
+ */
+export function pairingHash(id1: string, id2: string) {
+  return JSON.stringify([id1, id2].sort(stringSort));
+}
+
+/** the two entrant IDs a `pairingHash` key was made from */
+export function pairingIds(pairing: string): [string, string] {
+  return JSON.parse(pairing);
 }

@@ -150,14 +150,17 @@ export function timeToDate(timeString: string | null | undefined, date: string |
   return offsetDate(milliseconds);
 }
 
-export function minutesDifference(date1, date2, absolute = true) {
+export function minutesDifference(date1: Date | string | number, date2: Date | string | number, absolute = true) {
   const dt1 = new Date(date1);
   const dt2 = new Date(date2);
   const diff = (dt2.getTime() - dt1.getTime()) / 1000 / 60;
-  return absolute ? Math.abs(Math.round(diff)) : Math.round(diff);
+  // round the magnitude, so swapping the dates only flips the sign (Math.round alone rounds -0.5 up to 0)
+  const minutes = Math.round(Math.abs(diff));
+  if (absolute || diff >= 0) return minutes;
+  return -minutes;
 }
 
-export function addMinutes(startDate, minutes): Date {
+export function addMinutes(startDate: Date | string | number, minutes: number): Date {
   const date = new Date(startDate);
   return new Date(date.getTime() + minutes * 60000);
 }

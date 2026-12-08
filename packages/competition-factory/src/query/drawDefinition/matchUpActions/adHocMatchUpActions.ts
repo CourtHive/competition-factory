@@ -172,11 +172,12 @@ export function adHocMatchUpActions({
       type: REMOVE_PARTICIPANT,
     });
 
-    const getMatchUpPairing = (matchUp) => matchUp.sides.map(getParticipantId);
-    const notThisMatchUp = ({ matchUpId }) => matchUpId !== matchUp.matchUpId;
+    // a stored match may omit its sides; it pairs nobody
+    const getMatchUpPairing = (matchUp: MatchUp) => (matchUp.sides ?? []).map(getParticipantId);
+    const notThisMatchUp = ({ matchUpId }: Pick<MatchUp, 'matchUpId'>) => matchUpId !== matchUp.matchUpId;
     // a swap moves a participant into the other matchUp too, so a matchUp holding a result (a walkover included,
     // which carries no score) offers nobody to swap with
-    const noResult = (matchUp) => !hasRecordedResult(matchUp);
+    const noResult = (matchUp: MatchUp) => !hasRecordedResult(matchUp);
     const opponentParticipantId = matchUp.sides?.find((side) => side.sideNumber !== sideNumber)?.participantId;
     const otherRoundMatchUps = matchUps.filter(({ roundNumber }) => roundNumber !== matchUp.roundNumber);
     const otherRoundParticipantPairings = otherRoundMatchUps.filter(notThisMatchUp).map(getMatchUpPairing);
@@ -184,7 +185,7 @@ export function adHocMatchUpActions({
       opponentParticipantId,
       ...otherRoundParticipantPairings.filter((pairing) => pairing.includes(sideParticipantId)).flat(),
     ].filter(Boolean);
-    const notPreviousOpponent = (id) => !otherOpponents.flat().includes(id);
+    const notPreviousOpponent = (id: string) => !otherOpponents.flat().includes(id);
 
     const availableSwaps = roundMatchUps
       .filter(noResult)

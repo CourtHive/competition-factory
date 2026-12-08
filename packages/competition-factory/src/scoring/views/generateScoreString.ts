@@ -6,7 +6,7 @@ import { isNumeric } from '@Tools/numeric';
 
 // constants and types
 import { ErrorType, MISSING_VALUE } from '@Constants/errorConditionConstants';
-import type { MatchUpStatusUnion } from '@Types/tournamentTypes';
+import type { MatchUpStatusUnion, Set as ScoreSet } from '@Types/tournamentTypes';
 import {
   ABANDONED,
   DEAD_RUBBER,
@@ -54,9 +54,9 @@ export function generateScoreString(
 
   const outcomeString = addOutcomeString ? getOutcomeString({ matchUpStatus }) : '';
 
+  // a sorted copy: the caller's sets keep their order
   const setScores =
-    sets
-      ?.sort(setSort)
+    inSetOrder(sets)
       .map(setString)
       .filter(Boolean) // handle situation where there are multiple empty set objects
       .join(' ') || '';
@@ -70,8 +70,10 @@ export function generateScoreString(
     const currentSet = withoutZeroZeroTiebreak(set);
     const isFinalSet = finalSetGoverns(parsedFormat, currentSet.setNumber, !!bestOf && currentSet.setNumber === bestOf);
     const format = governingSetFormat(parsedFormat, currentSet.setNumber, isFinalSet);
-    const hasGameScores = (set) => isNumeric(set?.side1Score) || isNumeric(set?.side2Score);
-    const hasTiebreakScores = (set) => isNumeric(set?.side1TiebreakScore) || isNumeric(set?.side2TiebreakScore);
+    const hasGameScores = (set: Pick<ScoreSet, 'side1Score' | 'side2Score'>) =>
+      isNumeric(set?.side1Score) || isNumeric(set?.side2Score);
+    const hasTiebreakScores = (set: Pick<ScoreSet, 'side1TiebreakScore' | 'side2TiebreakScore'>) =>
+      isNumeric(set?.side1TiebreakScore) || isNumeric(set?.side2TiebreakScore);
 
     const tbscores = hasTiebreakScores(currentSet);
     const isTiebreakSet = format?.tiebreakSet || (!hasGameScores(currentSet) && tbscores);
@@ -91,18 +93,19 @@ export function generateScoreString(
       return `[${tiebreakScore.join('-')}]`;
     }
 
-    const lowTiebreakScore = tbscores ? Math.min(t1, t2) : '';
-    const lowTiebreakSide = lowTiebreakScore === t1 ? 1 : 2;
-    const tiebreak = isNumeric(lowTiebreakScore) ? `(${lowTiebreakScore})` : '';
+    // the low tiebreak score is printed only when it is known: both sides recorded, or only the set loser's side.
+    // With only the set winner's side recorded (and no autoComplete) the low score is unknown and nothing is printed.
+    const { lowTiebreakScore, lowTiebreakSide } = lowTiebreak({ t1, t2, side1Score, side2Score });
+    const tiebreak = lowTiebreakScore === '' ? '' : `(${lowTiebreakScore})`;
 
     const s1 = side1Score || (isNumeric(side1Score) || autoComplete ? 0 : '');
     const s2 = side2Score || (isNumeric(side2Score) || autoComplete ? 0 : '');
 
-    const includeTiebreak = (sideNumber) => (!setTBlast && lowTiebreakSide === sideNumber ? tiebreak : '');
+    const includeTiebreak = (sideNumber: 1 | 2) => (!setTBlast && lowTiebreakSide === sideNumber ? tiebreak : '');
     const ss1 = `${s1}${includeTiebreak(1)}`;
     const ss2 = `${s2}${includeTiebreak(2)}`;
 
-    const tbLast = setTBlast && tbscores ? `(${lowTiebreakScore})` : '';
+    const tbLast = setTBlast && tbscores && lowTiebreakScore !== '' ? `(${lowTiebreakScore})` : '';
     let scoreString = reverseScores ? `${[ss2, ss1].join('-')}${tbLast}` : `${[ss1, ss2].join('-')}${tbLast}`;
 
     if (['-', ' '].includes(scoreString)) scoreString = '';
@@ -110,8 +113,8 @@ export function generateScoreString(
   }
 }
 
-function getOutcomeString({ matchUpStatus }) {
-  const outcomeStrings = {
+function getOutcomeString({ matchUpStatus }: { matchUpStatus?: MatchUpStatusUnion }) {
+  const outcomeStrings: Partial<Record<MatchUpStatusUnion, string>> = {
     [RETIRED]: 'RET',
     [WALKOVER]: 'WO',
     [DOUBLE_DEFAULT]: 'DF/DF',
@@ -125,6 +128,35 @@ function getOutcomeString({ matchUpStatus }) {
   return (matchUpStatus && outcomeStrings[matchUpStatus]) || '';
 }
 
-function setSort(a, b) {
-  return a.setNumber - b.setNumber;
+// sets in setNumber order; an unnumbered set is taken as the set its position names, so the comparison stays consistent
+function inSetOrder<S extends { setNumber?: number }>(sets?: S[]): S[] {
+  return (sets ?? [])
+    .map((set, index) => ({ set, key: set?.setNumber ?? index + 1, index }))
+    .sort((a, b) => a.key - b.key || a.index - b.index)
+    .map(({ set }) => set);
+}
+
+function lowTiebreak({
+  t1,
+  t2,
+  side1Score,
+  side2Score,
+}: {
+  t1: number | '';
+  t2: number | '';
+  side1Score?: number;
+  side2Score?: number;
+}): { lowTiebreakScore: number | ''; lowTiebreakSide: 1 | 2 } {
+  // '' is how an unknown side is written above; isNumeric would accept it
+  const known1 = t1 !== '' && isNumeric(t1);
+  const known2 = t2 !== '' && isNumeric(t2);
+  if (known1 && known2) {
+    const lowTiebreakScore = Math.min(Number(t1), Number(t2));
+    return { lowTiebreakScore, lowTiebreakSide: lowTiebreakScore === Number(t1) ? 1 : 2 };
+  }
+  const games1 = side1Score ?? 0;
+  const games2 = side2Score ?? 0;
+  if (known1 && games1 < games2) return { lowTiebreakScore: Number(t1), lowTiebreakSide: 1 };
+  if (known2 && games2 < games1) return { lowTiebreakScore: Number(t2), lowTiebreakSide: 2 };
+  return { lowTiebreakScore: '', lowTiebreakSide: 1 };
 }

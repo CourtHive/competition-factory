@@ -153,6 +153,8 @@ it('supports policyDefinitions in positionActions', () => {
 
   // now check the available positionActions for the consolation structure when participants are present
   // ...when an unrestricted policyDefinitions is applied
+  // ...without SWAP, REMOVE or WITHDRAW: each participant here arrived from a result that stands, and the writer
+  // refuses moving, removing or withdrawing one; replacing them with a BYE records a declined consolation
   result = tournamentEngine.positionActions({
     policyDefinitions: POLICY_POSITION_ACTIONS_UNRESTRICTED,
     structureId: consolationStructure.structureId,
@@ -160,12 +162,9 @@ it('supports policyDefinitions in positionActions', () => {
     drawId,
   });
   expect(result.validActions.map((a) => a.type)).toEqual([
-    REMOVE_ASSIGNMENT,
-    WITHDRAW_PARTICIPANT,
     ASSIGN_BYE,
     ADD_PENALTY,
     ADD_NICKNAME,
-    SWAP_PARTICIPANTS,
     ALTERNATE_PARTICIPANT,
   ]);
 });

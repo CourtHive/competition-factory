@@ -1,4 +1,4 @@
-import { canonicalDate, canonicalTime } from '@Tools/canonicalClock';
+import { canonicalDate, canonicalTime, isClearingValue } from '@Tools/canonicalClock';
 import { validTimePeriod } from './time';
 
 // constants and types
@@ -32,7 +32,8 @@ export function validDateAvailability({
   if (!Array.isArray(dateAvailability)) return { error: INVALID_DATE_AVAILABILITY };
 
   for (const availability of dateAvailability) {
-    if (typeof availability !== 'object') {
+    // null is an object to typeof, and is no availability window
+    if (typeof availability !== 'object' || availability === null) {
       return { error: INVALID_DATE_AVAILABILITY };
     }
 
@@ -84,7 +85,10 @@ function canonicalAvailability(availability: Availability): Availability {
     startTime: canonicalTime(availability.startTime),
     endTime: canonicalTime(availability.endTime),
   };
-  if (availability.date) canonical.date = canonicalDate(availability.date);
+  // an undated window has one form, with no date key, so a null or '' date is the same undated window as a missing one
+  // and a second undated window is refused however it is written
+  if (isClearingValue(availability.date)) delete canonical.date;
+  else canonical.date = canonicalDate(availability.date);
   if (Array.isArray(availability.bookings)) {
     canonical.bookings = availability.bookings.map((booking: Booking) => ({
       ...booking,
@@ -98,8 +102,10 @@ function canonicalAvailability(availability: Availability): Availability {
 const DATE_NOTE = 'Dates must be formated => YYYY-MM-DD';
 const TIME_NOTE = 'Times must be 24 hour => 00:00';
 
-function validateDate(date) {
-  if (date && !canonicalDate(date)) {
+function validateDate(date: unknown) {
+  // an absent date (undefined, null or '') is an undated window; any other value must be a calendar day, so 0 and
+  // false are refused rather than read as absent
+  if (!isClearingValue(date) && !canonicalDate(date)) {
     return {
       error: INVALID_DATE,
       dateAvailability: { date },
@@ -109,7 +115,7 @@ function validateDate(date) {
   return undefined;
 }
 
-function validateTimePair(startTime, endTime) {
+function validateTimePair(startTime: unknown, endTime: unknown) {
   if (!canonicalTime(startTime)) {
     return {
       error: INVALID_TIME,
@@ -141,13 +147,14 @@ function validateTimePair(startTime, endTime) {
   return undefined;
 }
 
-function validateBookings(bookings) {
+function validateBookings(bookings: unknown) {
   if (!Array.isArray(bookings)) {
     return { error: INVALID_BOOKINGS };
   }
 
   for (const booking of bookings) {
-    if (typeof booking !== 'object') {
+    // null is an object to typeof, and is no booking
+    if (typeof booking !== 'object' || booking === null) {
       return { error: INVALID_BOOKINGS };
     }
     const { startTime, endTime } = booking;

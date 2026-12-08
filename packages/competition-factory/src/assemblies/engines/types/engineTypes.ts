@@ -67,6 +67,32 @@ export type EngineMethod<F> = F extends (firstParam: infer P, ...rest: infer R) 
     : F
   : F;
 
+/** A contextual overload's first parameter at the engine: as `EngineMethod`'s, with `inContext` kept as declared. */
+type ContextualParams<P> = Omit<Partial<NonNullable<P>>, 'inContext'> &
+  Pick<NonNullable<P>, Extract<'inContext', keyof NonNullable<P>>> &
+  EngineHintKeys;
+
+/**
+ * A matchUp getter typed by the context it returns. Its source declares two overloads: first the call that returns
+ * hydrated matchUps, which `inContext` selects (`inContext: true`, or `true` or omitted for a getter that hydrates by
+ * default), then the general call, which returns stored matchUps. `EngineMethod` reads only the last overload, so it
+ * would type every call as the general one; this keeps both, each with the engine's relaxed params.
+ */
+export type ContextualEngineMethod<F> = F extends {
+  (...args: infer HydratedArgs): infer HydratedResult;
+  (...args: infer StoredArgs): infer StoredResult;
+}
+  ? HydratedArgs extends [{ inContext: true }, ...unknown[]]
+    ? {
+        (params: ContextualParams<HydratedArgs[0]>): HydratedResult;
+        (params?: ContextualParams<StoredArgs[0]>): StoredResult;
+      }
+    : {
+        (params?: ContextualParams<HydratedArgs[0]>): HydratedResult;
+        (params?: ContextualParams<StoredArgs[0]>): StoredResult;
+      }
+  : EngineMethod<F>;
+
 /**
  * Names of methods provided by the developer-JOY facades (`engine.q`,
  * `engine.on/once/off/waitFor`, `engine.inspect`, `engine.build`). These

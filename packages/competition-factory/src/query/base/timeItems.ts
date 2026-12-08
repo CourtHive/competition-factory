@@ -46,21 +46,23 @@ export function getTimeItem(params: TimeItemArgs): TimeItemResult & ResultType {
   if (!Array.isArray(element.timeItems)) return { error: MISSING_TIME_ITEMS };
 
   const filteredSorted = element.timeItems
-    .filter((timeItem) => timeItem?.itemType === itemType)
+    .filter((timeItem: TimeItem | null | undefined) => timeItem?.itemType === itemType)
     .filter(
-      (timeItem) => !itemSubTypes?.length || itemSubTypes.some((subType) => timeItem?.itemSubTypes?.includes(subType)),
+      (timeItem: TimeItem) =>
+        !itemSubTypes?.length || itemSubTypes.some((subType) => timeItem?.itemSubTypes?.includes(subType)),
     )
+    // chronological; an undated item ranks as the oldest, so any dated item is later than it
     .sort((a, b) => {
-      const aDate = new Date(a.createdAt || undefined).getTime();
-      const bDate = new Date(b.createdAt || undefined).getTime();
-      return aDate - bDate;
+      const [aTime, bTime] = [itemTime(a), itemTime(b)];
+      return aTime === bTime ? 0 : aTime - bTime;
     });
 
   const timeItem = makeDeepCopy(filteredSorted.pop(), false, true);
 
   if (timeItem) {
     const result = { timeItem, ...SUCCESS };
-    if (returnPreviousValues) Object.assign(result, { previousItems: filteredSorted });
+    // copies, like the current item, so editing them does not change the stored history
+    if (returnPreviousValues) Object.assign(result, { previousItems: makeDeepCopy(filteredSorted, false, true) });
     return result;
   } else {
     return { info: NOT_FOUND };
@@ -134,12 +136,14 @@ export function getTournamentTimeItem({
   if (!tournamentRecord) return { error: MISSING_TOURNAMENT_RECORD };
   if (!tournamentRecord.timeItems) return { info: NOT_FOUND };
 
-  const { timeItem, previousItems, info } = getTimeItem({
+  // the query's error (a malformed collection) is returned, not dropped
+  const { timeItem, previousItems, info, error } = getTimeItem({
     element: tournamentRecord,
     returnPreviousValues,
     itemSubTypes,
     itemType,
   });
+  if (error) return { error };
   return (timeItem && { timeItem, previousItems }) ?? { info };
 }
 
@@ -174,4 +178,9 @@ export function getParticipantTimeItem({
   });
 
   return (timeItem && { timeItem, previousItems }) ?? { info };
+}
+
+function itemTime(item: TimeItem): number {
+  const value = item?.createdAt ? new Date(item.createdAt).getTime() : Number.NaN;
+  return Number.isNaN(value) ? -Infinity : value;
 }

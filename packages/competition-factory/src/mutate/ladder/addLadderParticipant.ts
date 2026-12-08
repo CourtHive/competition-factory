@@ -1,5 +1,6 @@
 import { mirrorFailure, mirrorStandingToScale, snapshotStanding } from '@Mutate/ladder/mirrorStandingToScale';
 import { getLadderOrdering, getLadderPolicy } from '@Query/ladder/getLadderPolicy';
+import type { RatingScaleProfiles } from '@Fixtures/ratings/ratingsParameters';
 import { participantScaleItem } from '@Query/participant/participantScaleItem';
 import { positionAssignmentsOf } from '@Helpers/drawTopology/structureMembers';
 import { ladderStandingNotice } from '@Mutate/ladder/ladderNotices';
@@ -37,24 +38,27 @@ type AddArgs = {
 
 type RatingOfArgs = {
   participant?: Participant;
-  ratingType: any;
+  ratingType: string | undefined;
   dynamic?: boolean;
   eventType?: EventTypeUnion;
 };
 
-function ratingOf({ participant, ratingType, dynamic, eventType }: RatingOfArgs): number | undefined {
-  const parameters = ratingsParameters[ratingType];
-  const read = (scaleName: string) => {
+function ratingOf({ participant, ratingType, dynamic, eventType }: RatingOfArgs): unknown {
+  // Both calls follow a successful lookup of this policy’s rating profile.
+  const parameters = (ratingsParameters as RatingScaleProfiles)[ratingType!];
+  const read = (scaleName?: string) => {
     const result =
       participant &&
       participantScaleItem({
         scaleAttributes: { eventType: eventType ?? SINGLES_EVENT, scaleType: RATING_SCALE, scaleName },
         participant,
       });
-    const scaleValue = result?.scaleItem?.scaleValue as Record<string, any>;
+    const scaleValue: unknown = result?.scaleItem?.scaleValue;
     return parameters?.accessor && isObject(scaleValue) ? scaleValue[parameters.accessor] : scaleValue;
   };
-  return (dynamic ? read(`${ratingType}.${DYNAMIC}`) : undefined) ?? read(ratingType);
+  // Only a numeric dynamic value can place anyone; otherwise the published rating is the one to use.
+  const dynamicValue = dynamic ? read(`${ratingType}.${DYNAMIC}`) : undefined;
+  return typeof dynamicValue === 'number' ? dynamicValue : read(ratingType);
 }
 
 /**
@@ -102,7 +106,7 @@ export function addLadderParticipant(params: AddArgs): ResultType & { drawPositi
 
   // BY_RATING on a RANK ladder: find the first seat whose occupant this participant outranks.
   const ratingType = policy.ratingType;
-  const parameters = ratingType ? ratingsParameters[ratingType] : undefined;
+  const parameters = ratingType ? (ratingsParameters as RatingScaleProfiles)[ratingType] : undefined;
   const participants: Participant[] = params.tournamentRecord?.participants ?? [];
   const find = (id?: string) => participants.find((p) => p.participantId === id);
   const value = parameters

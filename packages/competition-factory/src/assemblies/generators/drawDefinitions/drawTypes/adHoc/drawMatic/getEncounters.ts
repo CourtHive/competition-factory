@@ -1,13 +1,16 @@
 import { getParticipantId } from '@Functions/global/extractors';
 import { pairingHash } from './generateCandidate';
 
-export function getEncounters({ matchUps }) {
+import type { MatchUp } from '@Types/tournamentTypes';
+
+export function getEncounters({ matchUps }: { matchUps: MatchUp[] }) {
   const encounters: string[] = [];
 
   for (const matchUp of matchUps) {
-    const participantIds = matchUp.sides.map(getParticipantId);
-    if (participantIds.length === 2) {
-      const [p1, p2] = participantIds;
+    // an encounter is two entrants who met: a stored match without sides, or with a side not yet assigned, is none
+    const participantIds = (matchUp.sides ?? []).map(getParticipantId);
+    const [p1, p2] = participantIds;
+    if (participantIds.length === 2 && p1 && p2) {
       const pairing = pairingHash(p1, p2);
       if (!encounters.includes(pairing)) encounters.push(pairing);
     }

@@ -1,18 +1,31 @@
 import { includesMatchUpEventType } from '@Helpers/matchUpEventTypes/includesMatchUpEventType';
 import { scheduledMatchUpDate } from './matchUp/scheduledMatchUpDate';
 import { scheduledMatchUpTime } from './matchUp/scheduledMatchUpTime';
-import { matchUpAllocatedCourts } from './matchUp/courtAllocations';
 import { matchUpAssignedCourtId } from './matchUp/courtAssignment';
 import { matchUpAssignedVenueId } from './matchUp/venueAssignment';
 import { extractDate, sameDay } from '@Tools/dateTime';
 
 // constants and types
+import type { MatchUp, StageTypeUnion } from '@Types/tournamentTypes';
 import { MatchUpFilters } from '@Types/factoryTypes';
 import { HydratedMatchUp } from '@Types/hydrated';
+
+type FilterableMatchUp = MatchUp &
+  Partial<
+    Pick<
+      HydratedMatchUp,
+      'drawId' | 'eventId' | 'readyToScore' | 'stage' | 'stageSequence' | 'structureId' | 'tournamentId'
+    >
+  >;
 
 type FilterMatchUpsArgs = MatchUpFilters & {
   matchUps: HydratedMatchUp[];
 };
+
+// A requested 0 is a value (it matches nothing stored), not an absent filter
+function isRequested(value: unknown) {
+  return value != null && value !== '';
+}
 
 export function filterMatchUps(params: FilterMatchUpsArgs) {
   if (!Array.isArray(params.matchUps)) return [];
@@ -60,11 +73,11 @@ export function filterMatchUps(params: FilterMatchUpsArgs) {
     : [];
 
   const targetStages = Array.isArray(stages) ? stages.filter(Boolean) : [];
-  const targetStageSequences = Array.isArray(stageSequences) ? stageSequences.filter(Boolean) : [];
+  const targetStageSequences = Array.isArray(stageSequences) ? stageSequences.filter(isRequested) : [];
   const targetCollectionIds = Array.isArray(collectionIds) ? collectionIds.filter(Boolean) : [];
   const targetRoundNames = Array.isArray(roundNames) ? roundNames.filter(Boolean) : [];
-  const targetRoundNumbers = Array.isArray(roundNumbers) ? roundNumbers.filter(Boolean) : [];
-  const targetRoundPositions = Array.isArray(roundPositions) ? roundPositions.filter(Boolean) : [];
+  const targetRoundNumbers = Array.isArray(roundNumbers) ? roundNumbers.filter(isRequested) : [];
+  const targetRoundPositions = Array.isArray(roundPositions) ? roundPositions.filter(isRequested) : [];
 
   // Large pure-membership ID lists → Sets for O(1) per-matchUp lookups.
   const targetMatchUpIds = new Set(Array.isArray(matchUpIds) && filterMatchUpIds ? matchUpIds.filter(Boolean) : []);
@@ -142,9 +155,17 @@ export function filterMatchUps(params: FilterMatchUpsArgs) {
   });
 }
 
-function passesBasicFilters({ matchUp, readyToScore, hasWinningSide, isMatchUpTie, isCollectionMatchUp }) {
+function passesBasicFilters({
+  matchUp,
+  readyToScore,
+  hasWinningSide,
+  isMatchUpTie,
+  isCollectionMatchUp,
+}: Pick<MatchUpFilters, 'readyToScore' | 'hasWinningSide' | 'isMatchUpTie' | 'isCollectionMatchUp'> & {
+  matchUp: FilterableMatchUp;
+}) {
   if (readyToScore && !matchUp.readyToScore) return false;
-  if (hasWinningSide === true && ![1, 2].includes(matchUp.winningSide)) return false;
+  if (hasWinningSide === true && !([1, 2] as MatchUp['winningSide'][]).includes(matchUp.winningSide)) return false;
   if (hasWinningSide === false && matchUp.winningSide) return false;
   if (isMatchUpTie !== undefined) {
     if (isMatchUpTie && !matchUp.tieMatchUps) return false;
@@ -170,9 +191,28 @@ function passesMatchUpPropertyFilters({
   targetMatchUpIds,
   targetMatchUpTypes,
   targetMatchUpFormats,
+}: {
+  matchUp: FilterableMatchUp;
+  targetStages: readonly (StageTypeUnion | undefined)[];
+  targetStageSequences: readonly (string | number | undefined)[];
+  targetCollectionIds: string[];
+  targetRoundNames: string[];
+  targetRoundNumbers: number[];
+  targetRoundPositions: number[];
+  targetMatchUpStatuses: NonNullable<MatchUpFilters['matchUpStatuses']>;
+  excludeTargetMatchUpStatuses: string[];
+  targetMatchUpIds: ReadonlySet<string>;
+  targetMatchUpTypes: string[];
+  targetMatchUpFormats: string[];
 }) {
   if (targetStages.length && !targetStages.includes(matchUp.stage)) return false;
-  if (targetStageSequences.length && !targetStageSequences.includes(matchUp.stageSequence)) return false;
+  // stored sequences are numbers while requested sequences may be strings: compare numerically
+  if (
+    targetStageSequences.length &&
+    !targetStageSequences.some((sequence) => sequence != null && Number(sequence) === matchUp.stageSequence)
+  ) {
+    return false;
+  }
   if (targetCollectionIds.length && (!matchUp.collectionId || !targetCollectionIds.includes(matchUp.collectionId))) {
     return false;
   }
@@ -215,7 +255,17 @@ function passesMatchUpPropertyFilters({
   return true;
 }
 
-function passesScheduleAndCourtFilters({ matchUp, targetScheduledDates, targetCourtIds, targetVenueIds }) {
+function passesScheduleAndCourtFilters({
+  matchUp,
+  targetScheduledDates,
+  targetCourtIds,
+  targetVenueIds,
+}: {
+  matchUp: MatchUp;
+  targetScheduledDates: string[];
+  targetCourtIds: string[];
+  targetVenueIds: string[];
+}) {
   if (targetScheduledDates?.length) {
     const { scheduledTime } = scheduledMatchUpTime({ matchUp });
     const { scheduledDate: matchUpDate } = scheduledMatchUpDate({ matchUp });
@@ -227,16 +277,14 @@ function passesScheduleAndCourtFilters({ matchUp, targetScheduledDates, targetCo
 
   if (targetCourtIds.length) {
     const { courtId } = matchUpAssignedCourtId({ matchUp });
-    const { allocatedCourts } = matchUpAllocatedCourts({ matchUp });
-    const allocatedCourtIds = allocatedCourts?.map(({ courtId }) => courtId);
-    if (!targetCourtIds.filter(Boolean).includes(courtId as string) || allocatedCourtIds?.includes(courtId as string)) {
-      return false;
-    }
+    // a match is on its assigned court; also listing that court in allocatedCourts does not take it off
+    if (!targetCourtIds.filter(Boolean).includes(courtId as string)) return false;
   }
 
   if (targetVenueIds.length) {
     const { venueId } = matchUpAssignedVenueId({ matchUp });
-    if (!targetVenueIds.filter(Boolean).includes(venueId)) return false;
+    // A legacy time item can carry any value. Only equality with a requested venue id can match.
+    if (!(targetVenueIds.filter(Boolean) as readonly unknown[]).includes(venueId)) return false;
   }
 
   return true;
@@ -250,6 +298,14 @@ function passesContextFilters({
   targetStructureIds,
   targetParticipantIds,
   hasParticipantsCount,
+}: {
+  matchUp: FilterableMatchUp;
+  targetTournamentIds: ReadonlySet<string | undefined>;
+  targetEventIds: ReadonlySet<string | undefined>;
+  targetDrawIds: ReadonlySet<string | undefined>;
+  targetStructureIds: ReadonlySet<string | undefined>;
+  targetParticipantIds: string[];
+  hasParticipantsCount?: number;
 }) {
   if (targetTournamentIds.size && !targetTournamentIds.has(matchUp.tournamentId)) return false;
   if (targetEventIds.size && !targetEventIds.has(matchUp.eventId)) return false;
@@ -268,7 +324,7 @@ function passesContextFilters({
   return true;
 }
 
-function sideParticipantIds(matchUp: HydratedMatchUp): string[] {
+function sideParticipantIds(matchUp: Pick<MatchUp, 'sides'>): string[] {
   return (
     matchUp.sides
       ?.map(({ participantId }) => participantId)

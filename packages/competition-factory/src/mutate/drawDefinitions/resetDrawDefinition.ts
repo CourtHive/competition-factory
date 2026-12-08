@@ -1,7 +1,7 @@
-import { modifyDrawNotice, modifyMatchUpNotice } from '@Mutate/notifications/drawNotifications';
+import { deleteMatchUpsNotice, modifyDrawNotice, modifyMatchUpNotice } from '@Mutate/notifications/drawNotifications';
+import { matchUpsOf, positionAssignmentsOf, structuresOf } from '@Helpers/drawTopology/structureMembers';
 import { normalizeDrawPositions } from '@Mutate/matchUps/drawPositions/normalizeDrawPositions';
 import { clearSideExitProvenance } from '@Mutate/matchUps/matchUpStatus/sideExitProvenance';
-import { matchUpsOf, positionAssignmentsOf } from '@Helpers/drawTopology/structureMembers';
 import { modifyDrawEntriesNotice } from '@Mutate/notifications/entriesNotifications';
 import { getAllStructureMatchUps } from '@Query/matchUps/getAllStructureMatchUps';
 import { getDeclinedSeats } from '@Query/drawDefinition/positionActionRefusal';
@@ -10,13 +10,26 @@ import { removeExtension } from '@Mutate/extensions/removeExtension';
 import { getMatchUpsMap } from '@Query/matchUps/getMatchUpsMap';
 
 // constants and types
-import { MAIN, QUALIFYING, VOLUNTARY_CONSOLATION } from '@Constants/drawDefinitionConstants';
+import { MAIN, QUALIFYING, ROUND_OUTCOME, VOLUNTARY_CONSOLATION } from '@Constants/drawDefinitionConstants';
 import { DISABLE_LINKS, DRAFT_STATE, POSITION_ACTIONS } from '@Constants/extensionConstants';
 import { MISSING_DRAW_DEFINITION } from '@Constants/errorConditionConstants';
-import { DrawDefinition, MatchUp, TimeItem } from '@Types/tournamentTypes';
 import { BYE, TO_BE_PLAYED } from '@Constants/matchUpStatusConstants';
 import { toBePlayed } from '@Fixtures/scoring/outcomes/toBePlayed';
+import type { MatchUpsMap } from '@Types/factoryTypes';
 import { SUCCESS } from '@Constants/resultConstants';
+import type {
+  ContainerStructure,
+  DrawDefinition,
+  Entry,
+  Event,
+  Extension,
+  ItemStructure,
+  MatchUp,
+  PositionAssignment,
+  Structure,
+  TimeItem,
+  Tournament,
+} from '@Types/tournamentTypes';
 import {
   ASSIGN_COURT,
   ASSIGN_VENUE,
@@ -27,6 +40,8 @@ import {
   ALLOCATE_COURTS,
   COURT_ORDER,
 } from '@Constants/timeItemConstants';
+
+type ResetStructure = Structure & Pick<ItemStructure, 'positionAssignments'>;
 
 export function resetDrawDefinition({ tournamentRecord, removeScheduling, removeAssignments, drawDefinition, event }) {
   if (!drawDefinition) return { error: MISSING_DRAW_DEFINITION };
@@ -41,13 +56,23 @@ export function resetDrawDefinition({ tournamentRecord, removeScheduling, remove
   removeProducedByes(drawDefinition);
   const matchUpsMap = getMatchUpsMap({ drawDefinition });
 
-  const getRawMatchUp = (matchUpId) => matchUpsMap?.drawMatchUps?.find((matchUp) => matchUp.matchUpId === matchUpId);
+  const getRawMatchUp = (matchUpId: string) =>
+    matchUpsMap?.drawMatchUps?.find((matchUp) => matchUp.matchUpId === matchUpId);
 
   for (const structure of drawDefinition.structures ?? []) {
     const { stage } = structure;
 
     if (stage === VOLUNTARY_CONSOLATION) {
-      resetVoluntaryConsolationStructure(structure);
+      const matchUpIds = resetVoluntaryConsolationStructure(structure);
+      if (matchUpIds.length) {
+        deleteMatchUpsNotice({
+          tournamentId: tournamentRecord?.tournamentId,
+          eventId: event?.eventId,
+          action: 'resetDrawDefinition',
+          drawDefinition,
+          matchUpIds,
+        });
+      }
       continue;
     }
 
@@ -69,15 +94,18 @@ export function resetDrawDefinition({ tournamentRecord, removeScheduling, remove
   // Remove all VOLUNTARY_CONSOLATION entries, and announce the draw's entries when there were any
   if (drawDefinition.entries?.length) {
     const count = drawDefinition.entries.length;
-    drawDefinition.entries = drawDefinition.entries.filter((entry) => entry.entryStage !== VOLUNTARY_CONSOLATION);
+    drawDefinition.entries = drawDefinition.entries.filter(
+      (entry: Entry) => entry.entryStage !== VOLUNTARY_CONSOLATION,
+    );
     if (drawDefinition.entries.length !== count) {
       const tournamentId = tournamentRecord?.tournamentId;
       modifyDrawEntriesNotice({ tournamentId, eventId: event?.eventId, drawDefinition });
     }
   }
 
-  drawDefinition.extensions = drawDefinition.extensions.filter(
-    (extension) => extension.name !== POSITION_ACTIONS && extension.name !== DRAFT_STATE,
+  // `extensions` is optional: an imported record may omit it
+  drawDefinition.extensions = (drawDefinition.extensions ?? []).filter(
+    (extension: Extension) => extension.name !== POSITION_ACTIONS && extension.name !== DRAFT_STATE,
   );
   // CODES: also wipe the first-class draftState if present
   delete drawDefinition.draftState;
@@ -94,7 +122,7 @@ export function resetDrawDefinition({ tournamentRecord, removeScheduling, remove
   // reset. A single pass is easier to prove complete than three.
   for (const structure of drawDefinition.structures ?? []) clearDisableLinks(structure);
 
-  const structureIds = (drawDefinition.structures ?? []).map(({ structureId }) => structureId);
+  const structureIds = (drawDefinition.structures ?? []).map(({ structureId }: Structure) => structureId);
 
   modifyDrawNotice({ drawDefinition, structureIds });
 
@@ -158,7 +186,7 @@ export function removeProducedByes(drawDefinition: DrawDefinition, seats?: DrawS
   return { structureIds, matchUpIds };
 }
 
-export function clearDisableLinks(structure) {
+export function clearDisableLinks(structure: ResetStructure) {
   for (const assignment of structure.positionAssignments ?? []) {
     // A BYE placed by hand (a removal replaced with a BYE, a swap with a BYE) survives the reset, and its marker is
     // part of the same decision: without it the BYE would sit unmarked on a seat a link feeds, and the first loser sent
@@ -171,20 +199,46 @@ export function clearDisableLinks(structure) {
   }
 }
 
-function resetVoluntaryConsolationStructure(structure) {
-  structure.matchUps = [];
-  if (structure.positionAssignments) {
-    structure.positionAssignments = structure.positionAssignments.map((a) => {
+/**
+ * Return a voluntary consolation to the empty structure the draw was generated with. The reset removes every
+ * VOLUNTARY_CONSOLATION entry, so nothing the consolation generated survives: its matchUps go, and a round robin
+ * consolation's groups go with them, leaving a structure that can be generated again. Returns the removed matchUpIds.
+ */
+function resetVoluntaryConsolationStructure(structure: Structure): string[] {
+  const removedMatchUpIds = getAllStructureMatchUps({ structure }).matchUps.map(({ matchUpId }) => matchUpId);
+
+  if (structuresOf(structure)) {
+    const emptied = structure as unknown as ItemStructure & Partial<Pick<ContainerStructure, 'structures'>>;
+    delete emptied.structures;
+    delete emptied.structureType;
+    emptied.finishingPosition = ROUND_OUTCOME;
+    emptied.positionAssignments = [];
+  }
+
+  const item = structure as ItemStructure;
+  item.matchUps = [];
+  if (item.positionAssignments) {
+    item.positionAssignments = item.positionAssignments.map((a) => {
       delete a.participantId;
       return a;
     });
   }
-  structure.seedAssignments = [];
+  item.seedAssignments = [];
+
+  return removedMatchUpIds;
 }
 
-function resetStructureAssignments({ structure, isLuckyDraw, removeAssignments }) {
+function resetStructureAssignments({
+  structure,
+  isLuckyDraw,
+  removeAssignments,
+}: {
+  structure: ResetStructure;
+  isLuckyDraw: boolean;
+  removeAssignments?: boolean;
+}) {
   const { positionAssignments, stage, stageSequence } = structure;
-  const isMainOrQualifyingFirst = stageSequence === 1 && [QUALIFYING, MAIN].includes(stage);
+  const isMainOrQualifyingFirst = stageSequence === 1 && ([QUALIFYING, MAIN] as Structure['stage'][]).includes(stage);
 
   if (isLuckyDraw && positionAssignments) {
     resetLuckyDrawAssignments({ structure, positionAssignments, isMainOrQualifyingFirst, removeAssignments });
@@ -197,7 +251,17 @@ function resetStructureAssignments({ structure, isLuckyDraw, removeAssignments }
   }
 }
 
-function resetLuckyDrawAssignments({ structure, positionAssignments, isMainOrQualifyingFirst, removeAssignments }) {
+function resetLuckyDrawAssignments({
+  structure,
+  positionAssignments,
+  isMainOrQualifyingFirst,
+  removeAssignments,
+}: {
+  structure: ResetStructure;
+  positionAssignments: PositionAssignment[];
+  isMainOrQualifyingFirst: boolean;
+  removeAssignments?: boolean;
+}) {
   const initialDrawPositions = new Set(
     (matchUpsOf(structure) ?? [])
       .filter((m) => m.roundNumber === 1)
@@ -251,7 +315,10 @@ function resetLuckyDrawAssignments({ structure, positionAssignments, isMainOrQua
  * BYE advancement in every elimination draw, so it removed all of them. See
  * `src/tests/mutations/drawDefinitions/resetPreservesByeAdvancements.test.ts`.
  */
-function getPlayedPositionsByTargetMatchUp(structure, inContextMatchUps): Map<string, Set<number>> {
+function getPlayedPositionsByTargetMatchUp(
+  structure: ResetStructure,
+  inContextMatchUps: MatchUp[],
+): Map<string, Set<number>> {
   const playedPositions = new Map<string, Set<number>>();
 
   const byeDrawPositions = new Set(
@@ -293,6 +360,16 @@ export function resetStructureMatchUps({
   matchUpsMap,
   structure,
   event,
+}: {
+  getRawMatchUp: (matchUpId: string) => MatchUp | undefined;
+  removeAssignments?: boolean;
+  tournamentRecord?: Tournament;
+  drawDefinition: DrawDefinition;
+  removeScheduling?: boolean;
+  matchUpsMap: MatchUpsMap;
+  isLuckyDraw: boolean;
+  structure: Structure;
+  event?: Event;
 }) {
   const { matchUps: inContextMatchUps, isRoundRobin } = getAllStructureMatchUps({
     afterRecoveryTimes: false,
@@ -344,11 +421,25 @@ export function resetStructureMatchUps({
  * Not gated on the schema write mode, and both representations go: the mode decides whether an
  * attribute is WRITTEN, never whether stale state is removed.
  */
-function clearExitResidue(matchUp) {
+function clearExitResidue(matchUp: MatchUp) {
   clearSideExitProvenance(matchUp);
 }
 
-function resetMatchUpScore({ matchUp, isLuckyDraw, removeAssignments, roundNumber, isRoundRobin, playedPositions }) {
+function resetMatchUpScore({
+  matchUp,
+  isLuckyDraw,
+  removeAssignments,
+  roundNumber,
+  isRoundRobin,
+  playedPositions,
+}: {
+  matchUp: MatchUp;
+  isLuckyDraw: boolean;
+  removeAssignments?: boolean;
+  roundNumber?: number;
+  isRoundRobin?: boolean;
+  playedPositions: Map<string, Set<number>>;
+}) {
   clearExitResidue(matchUp);
 
   if (isLuckyDraw) {
@@ -397,9 +488,9 @@ const SCHEDULE_FIRST_CLASS_ATTRS = [
   'scheduledTime',
   'courtOrder',
   'calledAt',
-];
+] as const;
 
-function resetMatchUpScheduling({ matchUp, removeScheduling }) {
+function resetMatchUpScheduling({ matchUp, removeScheduling }: { matchUp: MatchUp; removeScheduling?: boolean }) {
   if (removeScheduling) {
     delete matchUp.timeItems;
   } else if (matchUp.timeItems?.length) {

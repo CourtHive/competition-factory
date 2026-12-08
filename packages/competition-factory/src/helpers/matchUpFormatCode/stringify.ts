@@ -5,7 +5,7 @@ import { stringifyOvertimeFormat } from './overtimeFormat';
 import { isObject } from '@Tools/objects';
 
 // types
-import type { ParsedFormat } from './parse';
+import type { ParsedFormat, SetFormat } from './parse';
 
 /** The matchUpFormat code of a parsed format; undefined for anything else. */
 export function stringify(matchUpFormatObject: ParsedFormat, preserveRedundant?: boolean): string | undefined;
@@ -20,12 +20,19 @@ export function stringify(matchUpFormatObject, preserveRedundant?: boolean) {
   return undefined;
 }
 
-function getNumber(formatstring) {
+function getNumber(formatstring: unknown) {
   return !Number.isNaN(Number(formatstring)) && Number(formatstring);
 }
 
-function timedSetFormat(matchUpFormatObject) {
-  let value = `T${matchUpFormatObject.minutes}`;
+/** A count or a duration `parse` reads back: a positive whole number (numeric strings as `getNumber` reads them). */
+function isPositiveCount(value: unknown) {
+  return value !== null && value !== '' && Number.isSafeInteger(Number(value)) && Number(value) > 0;
+}
+
+function timedSetFormat(matchUpFormatObject: SetFormat) {
+  // a timed set is written with its minutes; without them there is no code `parse` reads (`T` needs digits)
+  if (!isPositiveCount(matchUpFormatObject.minutes)) return undefined;
+  let value = `T${Number(matchUpFormatObject.minutes)}`;
 
   // Add scoring method suffix (P only, omit G since it's default)
   if (matchUpFormatObject.based === 'P') {
@@ -47,11 +54,12 @@ function timedSetFormat(matchUpFormatObject) {
   return value;
 }
 
-export function stringifyGameFormat(gameFormat) {
+export function stringifyGameFormat(gameFormat: ParsedFormat['gameFormat']) {
   const deuceSuffix = gameFormat?.deuceAfter ? `${gameFormat.deuceAfter}D` : '';
 
   if (gameFormat?.type === TRADITIONAL) return `TN${deuceSuffix}`;
-  if (gameFormat?.type === CONSECUTIVE && Number.isInteger(gameFormat.count))
+  // a consecutive game is won by at least one point in a row: `0C` is not a code
+  if (gameFormat?.type === CONSECUTIVE && Number.isInteger(gameFormat.count) && gameFormat.count > 0)
     return `${gameFormat.count}C${deuceSuffix}`;
 
   return undefined;
@@ -92,8 +100,27 @@ function stringifyNumberedSets(format: ParsedFormat, setCountValue: string | und
   return { numbered, finalSetCountValue };
 }
 
+/**
+ * A set count is a positive whole number whatever a score may hold: a stated `bestOf` or `exactly` that is not one
+ * (0 included) is refused rather than dropped or written as a code `parse` rejects. A whole-match time limit is
+ * written with its minutes, as a timed set is. A final set stated as null is no set format, and is refused too, as is
+ * a combined-point final set.
+ */
+function hasWritableCounts(matchUpFormatObject: {
+  bestOf?: unknown;
+  exactly?: unknown;
+  finalSetFormat?: { combinedPointTotal?: unknown } | null;
+  matchUpConstraint?: { timed?: boolean; minutes?: unknown };
+}): boolean {
+  const { bestOf, exactly, finalSetFormat, matchUpConstraint } = matchUpFormatObject;
+  if (bestOf != null && !isPositiveCount(bestOf)) return false;
+  if (exactly != null && !isPositiveCount(exactly)) return false;
+  if (matchUpConstraint?.timed && !isPositiveCount(matchUpConstraint.minutes)) return false;
+  return finalSetFormat !== null && !finalSetFormat?.combinedPointTotal;
+}
+
 function getSetFormat(matchUpFormatObject, preserveRedundant?: boolean) {
-  if (matchUpFormatObject.finalSetFormat?.combinedPointTotal) return undefined;
+  if (!hasWritableCounts(matchUpFormatObject)) return undefined;
   if (
     matchUpFormatObject.setFormat?.combinedPointTotal &&
     (matchUpFormatObject.bestOf !== 1 ||
@@ -155,9 +182,8 @@ function getSetFormat(matchUpFormatObject, preserveRedundant?: boolean) {
   // the default traditional game is not written: `-G:TN` is an equivalent spelling of no `-G:`
   const gameCode = gameFormatValue && gameFormatValue !== 'TN' ? `G:${gameFormatValue}` : '';
 
-  const matchUpConstraintCode = matchUpFormatObject.matchUpConstraint?.timed
-    ? `M:T${matchUpFormatObject.matchUpConstraint.minutes}`
-    : '';
+  const matchUpConstraint = matchUpFormatObject.matchUpConstraint;
+  const matchUpConstraintCode = matchUpConstraint?.timed ? `M:T${Number(matchUpConstraint.minutes)}` : '';
 
   if (setLimitCode) {
     return [
@@ -175,8 +201,9 @@ function getSetFormat(matchUpFormatObject, preserveRedundant?: boolean) {
   return undefined;
 }
 
-export function stringifySet(setObject, preserveRedundant?: boolean) {
-  if (typeof setObject === 'object' && Object.keys(setObject).length) {
+export function stringifySet(setObject: SetFormat | undefined, preserveRedundant?: boolean) {
+  // null is an object to `typeof`: it is no set format, and is not handed to `Object.keys`
+  if (setObject && typeof setObject === 'object' && Object.keys(setObject).length) {
     if (setObject.combinedPointTotal) return stringifyCombinedPointFormat(setObject);
     if (setObject.timed) return timedSetFormat(setObject);
     if (setObject.outs) return `O${setObject.outs}`;
@@ -208,7 +235,7 @@ export function stringifySet(setObject, preserveRedundant?: boolean) {
   return undefined;
 }
 
-function tiebreakFormat(tieobject) {
+function tiebreakFormat(tieobject: SetFormat['tiebreakFormat']) {
   if (tieobject) {
     if (typeof tieobject === 'object' && !tieobject.tiebreakTo) {
       return '';

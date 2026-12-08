@@ -36,7 +36,7 @@ export function addStructureParticipation({
   drawId: string;
 }) {
   const participantAggregator = participantMap[participantId];
-  const diff = (range) => Math.abs(range[0] - range[1]);
+  const diff = (range: number[]) => Math.abs(range[0] - range[1]);
 
   if (!participantAggregator.structureParticipation[structureId]) {
     participantAggregator.structureParticipation[structureId] = {
@@ -53,7 +53,9 @@ export function addStructureParticipation({
   const structureParticipation = participantAggregator.structureParticipation[structureId];
 
   const { winner, loser } = matchUpFinishingPositionRanges;
-  const finishingPositionRange = participantWon ? winner : loser;
+  // an empty range carries no position: it is not recorded, so it cannot block a later range
+  const range = participantWon ? winner : loser;
+  const finishingPositionRange = range?.length ? range : undefined;
   if (participantWon) {
     structureParticipation.winCount += 1;
     if (matchUpStatus === WALKOVER) {

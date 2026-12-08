@@ -9,15 +9,14 @@ import { UUID } from '@Tools/UUID';
 
 // constants and types
 import { internalExtensions, LINKED_TOURNAMENTS, MUTATION_LOCKS } from '@Constants/extensionConstants';
-import type { Extension, MatchUp, Tournament, Venue } from '@Types/tournamentTypes';
+import type { Extension, MatchUp, Organisation, Participant, Tournament, Venue } from '@Types/tournamentTypes';
 import { GROUP, INDIVIDUAL, PAIR, TEAM } from '@Constants/participantConstants';
 import { MISSING_TOURNAMENT_RECORD } from '@Constants/errorConditionConstants';
 import type { AnonymizeTournamentRecordArgs } from '@Types/mocksTypes';
 import { FEMALE, MALE, OTHER } from '@Constants/genderConstants';
 import type { PresenceAttestation } from '@Types/presenceTypes';
-import { coercedGender } from '@Helpers/coercedGender';
 import { SUCCESS } from '@Constants/resultConstants';
-import { isGendered } from '@Validators/isGendered';
+import { coercedSex } from '@Helpers/coercedSex';
 
 /** a record element read and rewritten generically */
 type Loose = Record<string, any>;
@@ -29,6 +28,10 @@ type Context = {
   newId: () => string;
   idMap: IdMap;
 };
+
+type RecordContext = { record: Tournament; context: Context };
+type HeaderOptions = Pick<AnonymizeTournamentRecordArgs, 'parentOrganisation' | 'tournamentName'>;
+type TournamentHeader = Omit<Tournament, 'parentOrganisation'> & Pick<HeaderOptions, 'parentOrganisation'>;
 
 /**
  * Removed wherever they occur in the record, at any depth: free text, contact details, web addresses and
@@ -108,7 +111,7 @@ export function anonymizeTournamentRecord(params?: AnonymizeTournamentRecordArgs
     random,
   };
 
-  const record: Loose = tournamentRecord;
+  const record = tournamentRecord;
   const newPersonIds = mapDefinedIds({ record, context, tournamentId, personIds });
 
   anonymizeTournamentHeader({ record, context, parentOrganisation, tournamentName });
@@ -129,7 +132,12 @@ export function anonymizeTournamentRecord(params?: AnonymizeTournamentRecordArgs
  * final reference walk see one complete map. Returns each INDIVIDUAL participant's new personId, keyed by its
  * (original) participantId.
  */
-function mapDefinedIds({ record, context, tournamentId, personIds }) {
+function mapDefinedIds({
+  record,
+  context,
+  tournamentId,
+  personIds,
+}: RecordContext & { tournamentId?: string; personIds: string[] }) {
   const { idMap, newId } = context;
   const add = (id: unknown, replacement?: string) => {
     if (typeof id !== 'string' || !id || idMap.has(id)) return idMap.get(id as string);
@@ -260,7 +268,12 @@ function filterRecordExtensions(element: { extensions?: Extension[] }, context: 
   else delete element.extensions;
 }
 
-function anonymizeTournamentHeader({ record, context, parentOrganisation, tournamentName }) {
+function anonymizeTournamentHeader({
+  record,
+  context,
+  parentOrganisation,
+  tournamentName,
+}: HeaderOptions & { record: TournamentHeader; context: Context }) {
   filterRecordExtensions(record, context);
   omit(record, CLEARED_TOURNAMENT_ATTRIBUTES);
 
@@ -275,10 +288,31 @@ function anonymizeTournamentHeader({ record, context, parentOrganisation, tourna
   // the caller side and pass the consistent mock per real provider. Absent any
   // mock, drop the field entirely — the real org would leak otherwise.
   if (parentOrganisation) {
-    record.parentOrganisation = parentOrganisation;
+    record.parentOrganisation = completedOrganisation(parentOrganisation, context);
   } else {
     delete record.parentOrganisation;
   }
+}
+
+const ANONYMIZED_ORGANISATION_NAME = 'Anonymized Organisation';
+
+/**
+ * A Tournament's parentOrganisation requires an id, a name and an abbreviation. A replacement that omits any of them
+ * is completed with generated values: the original organisation's are never used, since they identify the real
+ * provider. The abbreviation is the initials of the name. The caller's object is copied, not changed.
+ */
+function completedOrganisation(organisation: Partial<Organisation>, context: Context): Organisation {
+  const organisationName = organisation.organisationName || ANONYMIZED_ORGANISATION_NAME;
+  const initials = organisationName
+    .split(/\s+/)
+    .map((word) => word.charAt(0).toUpperCase())
+    .join('');
+  return {
+    ...organisation,
+    organisationAbbreviation: organisation.organisationAbbreviation || initials,
+    organisationId: organisation.organisationId || context.newId(),
+    organisationName,
+  };
 }
 
 /**
@@ -302,7 +336,11 @@ function anonymizePresenceLog(entries?: PresenceAttestation[]): PresenceAttestat
   });
 }
 
-function anonymizeParticipants({ record, context, anonymizeParticipantNames }) {
+function anonymizeParticipants({
+  record,
+  context,
+  anonymizeParticipantNames,
+}: RecordContext & { anonymizeParticipantNames: boolean }) {
   for (const participant of record.participants ?? []) {
     filterRecordExtensions(participant, context);
     if (anonymizeParticipantNames) delete participant.participantOtherName;
@@ -337,7 +375,7 @@ function anonymizeStructure(structure: Loose, context: Context) {
   for (const child of structure.structures ?? []) anonymizeStructure(child, context);
 }
 
-function anonymizeEvents({ record, context }) {
+function anonymizeEvents({ record, context }: RecordContext) {
   (record.events ?? []).forEach((event, eventIndex) => {
     filterRecordExtensions(event, context);
     omit(event, CLEARED_EVENT_ATTRIBUTES);
@@ -367,7 +405,12 @@ function anonymizeMatchUp(matchUp: MatchUp) {
   }
 }
 
-function anonymizeIndividualPersons({ record, context, anonymizeParticipantNames, newPersonIds }) {
+function anonymizeIndividualPersons({
+  record,
+  context,
+  anonymizeParticipantNames,
+  newPersonIds,
+}: RecordContext & { anonymizeParticipantNames: boolean; newPersonIds: IdMap }) {
   const consideredDate = record.startDate || formatDate(now());
   const { random } = context;
 
@@ -377,13 +420,7 @@ function anonymizeIndividualPersons({ record, context, anonymizeParticipantNames
 
   const gendersCount = individualParticipants.reduce(
     (counts, participant) => {
-      const gender = participant.person?.sex;
-      const coerced = coercedGender(gender);
-      if (coerced && isGendered(gender)) {
-        counts[coerced] += 1;
-      } else {
-        counts[OTHER] += 1;
-      }
+      counts[personPoolOf(participant.person?.sex)] += 1;
       return counts;
     },
     { [MALE]: 0, [FEMALE]: 0, [OTHER]: 0 },
@@ -422,7 +459,7 @@ function anonymizeIndividualPersons({ record, context, anonymizeParticipantNames
   });
 }
 
-function buildAddressValues(individualParticipants, random?: () => number) {
+function buildAddressValues(individualParticipants: Participant[], random?: () => number) {
   const participantsCount = individualParticipants.length;
   const cities = new Set();
   const states = new Set();
@@ -442,6 +479,15 @@ function buildAddressValues(individualParticipants, random?: () => number) {
   };
 }
 
+/**
+ * The pool a replacement person is drawn from. Pools are keyed by the long sex names, so the short codes F, M and O
+ * are read as FEMALE, MALE and OTHER; an absent or unrecognised sex draws from OTHER. Counting and drawing both use
+ * this, so every pool holds exactly the persons drawn from it.
+ */
+function personPoolOf(sex: unknown): string {
+  return coercedSex(sex) ?? OTHER;
+}
+
 function anonymizeIndividualPerson({
   anonymizeParticipantNames,
   individualParticipant,
@@ -453,7 +499,7 @@ function anonymizeIndividualPerson({
   context,
 }) {
   const person = individualParticipant?.person;
-  const gender = person?.sex || OTHER;
+  const gender = personPoolOf(person?.sex);
   const birthYear = extractDate(person?.birthDate)?.split('-')[0];
 
   const genderedIndex = genderedIndices[gender];
@@ -490,7 +536,7 @@ function anonymizeIndividualPerson({
   if (individualParticipant.personId) individualParticipant.personId = newPersonId;
 }
 
-function anonymizeGroupedParticipants({ record, random }) {
+function anonymizeGroupedParticipants({ record, random }: { record: Tournament; random?: () => number }) {
   const participants = record.participants ?? [];
   const individualsById = new Map(
     participants
@@ -503,7 +549,7 @@ function anonymizeGroupedParticipants({ record, random }) {
     // only the members, so that naming every pair is linear rather than pairs × individuals
     const members = (individualParticipantIds ?? []).map((id) => individualsById.get(id)).filter(Boolean);
     pairParticipant.participantName = generatePairParticipantName({
-      individualParticipants: members,
+      individualParticipants: members as Participant[],
       individualParticipantIds,
     });
   }
@@ -547,21 +593,21 @@ function remapReferences(node: unknown, idMap: IdMap) {
 
   for (const key of Object.keys(node)) {
     if (CLEARED_EVERYWHERE.has(key) || isOtherIdsKey(key)) {
-      delete node[key];
+      delete (node as Record<string, unknown>)[key];
       continue;
     }
-    const value = node[key];
+    const value = (node as Record<string, unknown>)[key];
     let target = key;
     const mappedKey = idMap.get(key);
     if (mappedKey) {
-      delete node[key];
+      delete (node as Record<string, unknown>)[key];
       target = mappedKey;
     }
     if (typeof value === 'string') {
-      node[target] = idMap.get(value) ?? value;
+      (node as Record<string, unknown>)[target] = idMap.get(value) ?? value;
     } else {
       if (value && typeof value === 'object') remapReferences(value, idMap);
-      if (mappedKey) node[target] = value;
+      if (mappedKey) (node as Record<string, unknown>)[target] = value;
     }
   }
 }

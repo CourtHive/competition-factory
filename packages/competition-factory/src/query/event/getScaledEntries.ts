@@ -54,7 +54,8 @@ export function getScaledEntries({
     })
     .filter((scaledEntry) => {
       const scaleValue = scaledEntry.scaleValue;
-      if (scaleSortMethod) return scaleValue;
+      // a custom comparator receives every entry with a scale value; zero is a rating, not an absent value
+      if (scaleSortMethod) return scaleValue != null;
       // Was: `Number.isNaN(scaleValue) || !Number.parseFloat(scaleValue)`.
       // Two defects. `!Number.parseFloat(v)` is a TRUTHINESS test, so a
       // legitimate 0 was dropped — and PSA / SQUASH_LEVELS / ITTF / BWF all
@@ -77,15 +78,15 @@ export function getScaledEntries({
 
   return { scaledEntries };
 
-  function defaultScaleValueSortAscending(a, b) {
+  function defaultScaleValueSortAscending(a: ScaledEntry, b: ScaledEntry) {
     return scaleItemValue(a) - scaleItemValue(b);
   }
 
-  function defaultScaleValueSortDescending(a, b) {
+  function defaultScaleValueSortDescending(a: ScaledEntry, b: ScaledEntry) {
     return scaleItemValue(b) - scaleItemValue(a);
   }
 
-  function scaleItemValue(scaleItem) {
+  function scaleItemValue(scaleItem: ScaledEntry) {
     // `scaleItem.scaleValue || fallback` would map a legitimate 0 to the
     // fallback and sort that player to the wrong end; resolve first, then
     // apply the fallback only when there is genuinely no value.

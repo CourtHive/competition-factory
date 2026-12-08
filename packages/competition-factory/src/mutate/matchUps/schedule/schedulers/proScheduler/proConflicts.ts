@@ -1,12 +1,20 @@
-import { buildConflictsView, checkConflicts, ConflictsResult } from '@Mutate/matchUps/schedule/pipeline/gridConflicts';
+import type { ConflictIssue, ConflictsResult } from '@Mutate/matchUps/schedule/pipeline/gridConflicts';
+import { buildConflictsView, checkConflicts } from '@Mutate/matchUps/schedule/pipeline/gridConflicts';
 import { validMatchUps } from '@Validators/validMatchUp';
 import { ensureInt } from '@Tools/ensureInt';
 
 // constants and types
 import { ErrorType, MISSING_CONTEXT, MISSING_MATCHUPS } from '@Constants/errorConditionConstants';
 import { SCHEDULE_ISSUE_IDS, SCHEDULE_STATE } from '@Constants/scheduleConstants';
-import { Tournament } from '@Types/tournamentTypes';
+import type { HydratedMatchUpSchedule, Tournament } from '@Types/tournamentTypes';
 import { HydratedMatchUp } from '@Types/hydrated';
+
+type GridMatchUp = HydratedMatchUp & {
+  schedule?: HydratedMatchUpSchedule & {
+    [SCHEDULE_STATE]?: ConflictIssue['issue'];
+    [SCHEDULE_ISSUE_IDS]?: ConflictIssue['issueIds'];
+  };
+};
 
 // NOTE: matchUps are assumed to be { inContext: true, nextMatchUps: true }
 type ProConflictsArgs = {
@@ -37,11 +45,16 @@ export function proConflicts({
   const maxCourtOrder = Math.max(
     ...matchUps.map(({ schedule }) => schedule?.courtOrder || 1).map((order) => ensureInt(order)),
   );
-  const onTheGrid = matchUps.filter((m) => {
+  const onTheGrid: GridMatchUp[] = matchUps.filter((m) => {
     const order = ensureInt(m.schedule?.courtOrder);
     return order >= 1 && order <= maxCourtOrder;
   });
-  for (const { schedule } of onTheGrid) if (schedule) delete schedule[SCHEDULE_STATE];
+  // a recheck starts clean: the issue and the matchUps it named are both removed, so an issue-free row keeps neither
+  for (const { schedule } of onTheGrid) {
+    if (!schedule) continue;
+    delete schedule[SCHEDULE_STATE];
+    delete schedule[SCHEDULE_ISSUE_IDS];
+  }
 
   const result = checkConflicts(buildConflictsView({ tournamentRecords, useDeepDependencies, matchUps }));
 

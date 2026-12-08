@@ -19,6 +19,10 @@ import {
 } from '@Validators/validatePlayoffGroups';
 
 // constants and types
+import type { PlayoffGroupConfig } from '@Validators/validatePlayoffGroups';
+import type { DrawDefinition } from '@Types/tournamentTypes';
+import type { PlayoffAttributes } from '@Types/factoryTypes';
+import type { FeedInPolicy } from '@Types/policyShapes';
 import { INVALID_CONFIGURATION, INVALID_VALUES } from '@Constants/errorConditionConstants';
 import { DrawLink, PositionDrawLink, Structure } from '@Types/tournamentTypes';
 import { POLICY_TYPE_FEED_IN } from '@Constants/policyConstants';
@@ -29,6 +33,7 @@ import {
   AD_HOC,
   COMPASS,
   COMPASS_ATTRIBUTES,
+  CONTAINER,
   CURTIS_CONSOLATION,
   DRAW,
   FEED_IN_CHAMPIONSHIP_TO_QF,
@@ -48,6 +53,35 @@ import {
   TOP_DOWN,
   WINNER,
 } from '@Constants/drawDefinitionConstants';
+
+type PlayoffTargets = {
+  finishingPositionTargets: { structureId: string; finishingPositions: number[] }[];
+  structures: Structure[];
+  links: DrawLink[];
+};
+
+type PlayoffStructures = { playoffStructures: Structure[]; playoffLinks: DrawLink[] };
+
+type PlayoffGroupDraw = PlayoffTargets & {
+  playoffGroup: PlayoffGroupConfig;
+  sourceStructureId: string;
+  finishingPositions: number[];
+  finishingPositionOffset: number;
+  stageSequence?: number;
+  matchUpType?: string;
+  drawSize: number;
+  idPrefix?: string;
+  bestOf?: number;
+  rankBy?: string;
+  isMock?: boolean;
+  uuids?: string[];
+};
+
+type PagePlayoffArgs = PlayoffTargets & {
+  playoffGroup: PlayoffGroupConfig;
+  sourceStructureId: string;
+  params: Parameters<typeof generatePagePlayoff>[0];
+};
 
 export function processPlayoffGroups({
   requireSequential = true,
@@ -83,19 +117,10 @@ export function processPlayoffGroups({
   const structures: Structure[] = [];
   const links: DrawLink[] = [];
 
-  const hasBestOfOrRemainder = playoffGroups?.some((pg) => pg.bestOf !== undefined || pg.remainder);
-  if (hasBestOfOrRemainder && groupSize) {
-    const validation = validatePlayoffGroups({ playoffGroups, groupCount, groupSize });
-    if (!validation.valid) {
-      return decorateResult({
-        result: { error: validation.error ?? INVALID_CONFIGURATION },
-        context: { info: validation.info },
-        stack,
-      });
-    }
-  }
+  const playoffGroupsRefusal = refusePlayoffGroups({ playoffGroups, groupCount, groupSize, stack });
+  if (playoffGroupsRefusal) return playoffGroupsRefusal;
 
-  const nonRemainderGroups = playoffGroups?.filter((pg) => !pg.remainder);
+  const nonRemainderGroups = playoffGroups?.filter((pg: PlayoffGroupConfig) => !pg.remainder);
 
   const { error, positionRangeMap } = getPositionRangeMap({
     structureId: sourceStructureId,
@@ -107,14 +132,12 @@ export function processPlayoffGroups({
 
   const validFinishingPositions =
     !positionRangeMap ||
-    nonRemainderGroups?.every((profile) => {
+    nonRemainderGroups?.every((profile: PlayoffGroupConfig) => {
       const { finishingPositions = [] } = profile;
       if (!finishingPositions.length) return false;
 
-      const sequential = [...finishingPositions]
-        .sort(numericSort)
-        .map((pos, i) => (finishingPositions[i + 1] || pos) - pos)
-        .every((val) => val < 2);
+      const sortedPositions = [...finishingPositions].sort(numericSort);
+      const sequential = sortedPositions.map((pos, i) => (sortedPositions[i + 1] || pos) - pos).every((val) => val < 2);
 
       return (!requireSequential || sequential) && finishingPositions.every((position) => positionRangeMap[position]);
     });
@@ -196,7 +219,7 @@ export function processPlayoffGroups({
       uuids,
     };
 
-    const updateStructureAndLinks = ({ playoffStructures, playoffLinks }) => {
+    const updateStructureAndLinks = ({ playoffStructures, playoffLinks }: PlayoffStructures) => {
       const [playoffStructure] = playoffStructures;
       const playoffLink = generatePlayoffLink({
         playoffStructureId: playoffStructure.structureId,
@@ -280,10 +303,12 @@ export function processPlayoffGroups({
       });
       finishingPositionOffset += participantsInDraw;
     } else if (playoffDrawType === ROUND_ROBIN) {
-      const { structures: playoffStructures, links: playoffLinks } = generateRoundRobin({
+      const playoffResult = generateRoundRobin({
         ...params,
         structureOptions: playoffGroup.structureOptions || { groupSize: 4 },
       });
+      if (playoffResult.error) return decorateResult({ result: playoffResult, stack });
+      const { structures: playoffStructures, links: playoffLinks } = playoffResult;
       updateStructureAndLinks({ playoffStructures, playoffLinks });
     } else if (playoffDrawType === FIRST_ROUND_LOSER_CONSOLATION) {
       const { structures: playoffStructures, links: playoffLinks } = firstRoundLoserConsolation(params);
@@ -319,6 +344,39 @@ export function processPlayoffGroups({
   }
 
   return { finishingPositionTargets, positionRangeMap, structures, links };
+}
+
+function refusePlayoffGroups({
+  playoffGroups,
+  groupCount,
+  groupSize,
+  stack,
+}: {
+  playoffGroups: PlayoffGroupConfig[];
+  groupCount: number;
+  groupSize?: number;
+  stack: string;
+}) {
+  // a remainder is what is left of round robin groups; without a group size there is nothing to count it from
+  if (!groupSize && playoffGroups?.some((pg: PlayoffGroupConfig) => pg.remainder)) {
+    return decorateResult({
+      result: { error: INVALID_CONFIGURATION },
+      context: { info: 'A remainder playoff group requires a round robin source' },
+      stack,
+    });
+  }
+
+  const hasBestOfOrRemainder = playoffGroups?.some((pg: PlayoffGroupConfig) => pg.bestOf !== undefined || pg.remainder);
+  if (!hasBestOfOrRemainder || !groupSize) return undefined;
+
+  const validation = validatePlayoffGroups({ playoffGroups, groupCount, groupSize });
+  if (validation.valid) return undefined;
+
+  return decorateResult({
+    result: { error: validation.error ?? INVALID_CONFIGURATION },
+    context: { info: validation.info },
+    stack,
+  });
 }
 
 function processRemainderGroup({
@@ -397,7 +455,7 @@ function processSingleEliminationPlayoff({
   finishingPositionTargets,
   structures,
   links,
-}) {
+}: PlayoffGroupDraw & { playoffMatchUpFormat?: string; participantsInDraw: number; structureName?: string }) {
   const { matchUps } = treeMatchUps({
     finishingPositionLimit: finishingPositionOffset + participantsInDraw,
     idPrefix: idPrefix && `${idPrefix}-po`,
@@ -450,7 +508,7 @@ function processCompassOlympicPlayoff({
   finishingPositionTargets,
   structures,
   links,
-}) {
+}: PlayoffGroupDraw & { playoffAttributes?: PlayoffAttributes; playoffDrawType: string }) {
   const params: any = {
     playoffAttributes: playoffGroup.playoffAttributes ?? playoffAttributes,
     playoffStructureNameBase: playoffGroup.playoffStructureNameBase,
@@ -522,7 +580,7 @@ function processFeedInPlayoff({
   finishingPositionTargets,
   structures,
   links,
-}) {
+}: PlayoffGroupDraw & { playoffDrawType: string; structureName?: string; feedPolicy?: FeedInPolicy }) {
   const uuidsFMLC = [uuids?.pop(), uuids?.pop()];
   const params: any = {
     playoffStructureNameBase: playoffGroup.playoffStructureNameBase,
@@ -539,7 +597,7 @@ function processFeedInPlayoff({
     isMock,
   };
 
-  const additionalAttributes = {
+  const additionalAttributes: Record<string, { fmlc?: boolean; feedRounds?: number; feedsFromFinal?: number }> = {
     [FIRST_MATCH_LOSER_CONSOLATION]: { fmlc: true, feedRounds: 1 },
     [MODIFIED_FEED_IN_CHAMPIONSHIP]: { feedRounds: 1 },
     [FEED_IN_CHAMPIONSHIP_TO_R16]: { feedsFromFinal: 3 },
@@ -578,6 +636,11 @@ function processPagePlayoff({
   params,
   links,
   stack,
+}: PagePlayoffArgs & {
+  drawDefinition?: DrawDefinition;
+  participantsInDraw: number;
+  finishingPositions: number[];
+  stack: string;
 }) {
   if (participantsInDraw !== 4) {
     return decorateResult({
@@ -587,8 +650,12 @@ function processPagePlayoff({
     });
   }
 
-  const sourceStructure = drawDefinition?.structures?.find((s) => s.structureId === sourceStructureId);
-  const isEliminationSource = sourceStructure && !sourceStructure.structures && !sourceStructure.structureType;
+  const sourceStructure: (Structure & { structures?: Structure[] }) | undefined = drawDefinition?.structures?.find(
+    (s) => s.structureId === sourceStructureId,
+  );
+  // only a round robin is a CONTAINER of groups; an elimination structure may carry no structureType or ITEM
+  const isEliminationSource =
+    sourceStructure && !sourceStructure.structures && sourceStructure.structureType !== CONTAINER;
 
   if (isEliminationSource) {
     return processPagePlayoffFromElimination({
@@ -683,9 +750,13 @@ function processPagePlayoffFromElimination({
 
   structures.push(elimStructure, q2Structure, finalStructure);
 
-  const sourceStructure = drawDefinition?.structures?.find((s) => s.structureId === sourceStructureId);
+  const sourceStructure = drawDefinition?.structures?.find((s: Structure) => s.structureId === sourceStructureId);
   const sourceMatchUps = sourceStructure?.matchUps || [];
-  const finalRoundNumber = sourceMatchUps.length ? Math.max(...sourceMatchUps.map((m) => m.roundNumber)) : 1;
+  // a matchUp without a roundNumber cannot name the final round
+  const roundNumbers = sourceMatchUps
+    .map((m: { roundNumber?: number }) => m.roundNumber)
+    .filter((roundNumber): roundNumber is number => typeof roundNumber === 'number');
+  const finalRoundNumber = roundNumbers.length ? Math.max(...roundNumbers) : 1;
 
   const semifinalRoundNumber = finalRoundNumber - 1;
 
@@ -730,7 +801,7 @@ function processPagePlayoffFromRR({
   params,
   links,
   stack,
-}) {
+}: PagePlayoffArgs & { finishingPositions: number[]; stack: string }) {
   const pagePlayoffResult = generatePagePlayoff({ ...params, structureName: playoffGroup.structureName });
   if (pagePlayoffResult.error) return decorateResult({ result: pagePlayoffResult, stack });
 
@@ -781,6 +852,14 @@ function processAdHocPlayoff({
   groupSize,
   uuids,
   updateStructureAndLinks,
+}: {
+  playoffGroup: PlayoffGroupConfig;
+  finishingPositions: number[];
+  stageSequence?: number;
+  structureName?: string;
+  groupSize?: number;
+  uuids?: string[];
+  updateStructureAndLinks: (args: PlayoffStructures) => void;
 }) {
   if (!finishingPositions.length && groupSize) {
     finishingPositions.push(...Array.from({ length: groupSize }, (_, i) => i + 1));
@@ -799,7 +878,13 @@ function processAdHocPlayoff({
   });
 }
 
-function resolveStructureName({ positionsPlayedOff, playoffGroup }) {
+function resolveStructureName({
+  positionsPlayedOff,
+  playoffGroup,
+}: {
+  positionsPlayedOff?: number[];
+  playoffGroup: PlayoffGroupConfig;
+}) {
   const finishingPositionRange =
     positionsPlayedOff && `${Math.min(...positionsPlayedOff)}-${Math.max(...positionsPlayedOff)}`;
   return (

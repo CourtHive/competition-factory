@@ -21,7 +21,7 @@ import type { RotatingPartnerTallyPolicy } from './rotatingPartnerTally';
 import { SignedInStatusUnion } from '@Constants/participantConstants';
 import type { RoundRobinTallyPolicy } from './roundRobinTallyPolicy';
 import type { HydrationCache } from './hydrationCacheTypes';
-import { HydratedMatchUp, HydratedParticipant } from './hydrated';
+import { GroupedMatchUp, HydratedMatchUp, HydratedParticipant } from './hydrated';
 import { ErrorType } from '@Constants/errorConditionConstants';
 import type { RatingsPolicy } from './ratingsPolicyTypes';
 import type { Attribution } from './presenceTypes';
@@ -395,7 +395,8 @@ export type PolicyDefinitions = {
 
 /** A directive `getExtensionUpdate` returns, to replay an extension on another engine through `executionQueue`. */
 export type QueueMethod =
-  | { method: 'addExtension'; params: { extension: Extension; discover: boolean } }
+  // `tournamentId` names the one tournament the extension is replayed to; without it every tournament receives it
+  | { method: 'addExtension'; params: { extension: Extension; discover: boolean; tournamentId?: string } }
   | { method: 'addEventExtension'; params: { eventId: string; extension: Extension } };
 
 export type RoundProfile = {
@@ -590,12 +591,10 @@ type ParticipantDraw = NonNullable<HydratedParticipant['draws']>[number];
 
 export type MappedParticipant = {
   structureParticipation: { [key: string]: StructureParticipation } | StructureParticipation[];
+  /** keyed by matchUpId for the aggregation step, and returned as an array */
   potentialMatchUps: {
-    tournamentId: string;
-    matchUpId: string;
-    eventId: string;
-    drawId: string;
-  }[];
+    [matchUpId: string]: { tournamentId?: string; matchUpId: string; eventId?: string; drawId?: string };
+  };
   scheduleConflicts: { [key: string]: ScheduleConflict };
   scheduleItems: NonNullable<HydratedParticipant['scheduleItems']>;
   /** the participant, with its groupings always present */
@@ -699,8 +698,9 @@ export type MatchUpScheduleDetail = {
 };
 
 /**
- * One round target's qualifying structures, as the draw generators read it: `roundTarget` names the main-draw round the
- * qualifiers enter, and each structure profile one qualifying stage (the mocks' `drawProfiles[].qualifyingProfiles`).
+ * One round target's qualifying structures, as the draw generators read it: `roundTarget` is the MAIN round the
+ * qualifiers enter; absent means 1. Each profile's resolved roundTarget must be distinct. Each structure profile is
+ * one qualifying stage (the mocks' `drawProfiles[].qualifyingProfiles`).
  */
 export type QualifyingProfile = MockQualifyingProfile;
 
@@ -751,17 +751,18 @@ export type GetMatchUpsArgs = {
 export type GroupInfo = {
   [participantId: string]: {
     participantName?: string;
-    participantId: string;
+    /** absent when the participant privacy policy does not permit it; the entry's key is the participantId */
+    participantId?: string;
   };
 };
 
-export type GroupsMatchUpsResult = {
-  abandonedMatchUps?: HydratedMatchUp[];
-  completedMatchUps?: HydratedMatchUp[];
-  upcomingMatchUps?: HydratedMatchUp[];
+export type GroupsMatchUpsResult<M extends MatchUp = GroupedMatchUp> = {
+  abandonedMatchUps?: M[];
+  completedMatchUps?: M[];
+  upcomingMatchUps?: M[];
   participants?: HydratedParticipant[];
-  pendingMatchUps?: HydratedMatchUp[];
-  byeMatchUps?: HydratedMatchUp[];
+  pendingMatchUps?: M[];
+  byeMatchUps?: M[];
   matchUpsMap?: MatchUpsMap;
   matchUpsCount?: number;
   groupInfo?: GroupInfo;
@@ -921,7 +922,7 @@ export type MatchUpFilters = {
   // only applies to inContext matchUps and only when processContext boolean is true
   processContext?: boolean;
 
-  stageSequences?: string[];
+  stageSequences?: (string | number)[];
   scheduledDates?: string[];
   participantIds?: string[];
   stages?: StageTypeUnion[];
@@ -991,7 +992,8 @@ export type GenerateDrawDefinitionArgs = {
   enableDoubleRobin?: boolean;
   /** AD_HOC: apply a pairing shape to round generation (see {@link PairingProfile}) */
   pairingProfile?: PairingProfile;
-  drawTypeCoercion?: boolean;
+  /** true or false for every draw type, or the size below which this draw type is coerced */
+  drawTypeCoercion?: boolean | number;
   /** ADAPTIVE: how many levels of child structures are generated (default 3); other draw types ignore it */
   roundOffsetLimit?: number;
   ignoreStageSpace?: boolean;
@@ -1045,6 +1047,8 @@ export type DrawMaticArgs = {
   dynamicRatings?: boolean;
   convertToELO?: boolean;
   refreshDynamic?: boolean;
+  /** pair each round by the candidate whose largest rating gap is smallest, rather than by overall pairing value */
+  minimizeDelta?: boolean;
   encounterValue?: number;
   sameTeamValue?: number; // only required if not present in ratingsParameters.ts
   scaleAccessor?: string;

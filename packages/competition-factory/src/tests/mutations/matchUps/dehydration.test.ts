@@ -9,6 +9,7 @@ import { expect, it } from 'vitest';
 
 // constants
 import { ROUND_ROBIN } from '@Constants/drawDefinitionConstants';
+import type { GroupedMatchUp } from '@Types/hydrated';
 
 it('can dehydrate matchUps in tournamentRecords', () => {
   const { tournamentRecord } = mocksEngine.generateTournamentRecord({
@@ -22,7 +23,7 @@ it('can dehydrate matchUps in tournamentRecords', () => {
   const unhydratedMatchUps = allTournamentMatchUps({
     tournamentRecord,
     inContext: false,
-  }).matchUps;
+  }).matchUps as GroupedMatchUp[] | undefined;
 
   const allUnhydrated = unhydratedMatchUps?.every(
     (matchUp) => matchUp.matchUpFormat && !matchUp.eventName && !matchUp.sides && matchUp.score,
@@ -51,10 +52,11 @@ it('can dehydrate matchUps in tournamentRecords', () => {
     }
   }
 
+  // the stored matchUps, which the record now holds hydrated
   const hydratedMatchUps = allTournamentMatchUps({
     tournamentRecord,
     inContext: false,
-  }).matchUps;
+  }).matchUps as GroupedMatchUp[] | undefined;
 
   const allHydrated = hydratedMatchUps?.every(
     (matchUp) => matchUp.matchUpFormat && matchUp.eventName && matchUp.sides && matchUp.score,

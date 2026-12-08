@@ -44,7 +44,8 @@ export function getGenerators(params): { generators?: any; error?: ErrorType } {
   };
   const structureId = params.structureId || getPrefixedStructureId() || uuids?.pop();
 
-  const appliedPolicies = params.appliedPolicies ?? getAppliedPolicies(params);
+  // the lookup returns its policies under `appliedPolicies`, the same shape the caller passes
+  const appliedPolicies = params.appliedPolicies ?? getAppliedPolicies(params).appliedPolicies;
   const feedPolicy = params.policyDefinitions?.[POLICY_TYPE_FEED_IN] || appliedPolicies?.[POLICY_TYPE_FEED_IN];
 
   // disable feeding from MAIN final unless policy specifies
@@ -53,7 +54,8 @@ export function getGenerators(params): { generators?: any; error?: ErrorType } {
   const structureName = params.structureName ?? playoffAttributes?.['0']?.name ?? constantToString(MAIN);
 
   const singleElimination = () => {
-    const { matchUps } = treeMatchUps(params);
+    const { matchUps, error, info } = treeMatchUps(params);
+    if (error) return { error, info };
     const structure = structureTemplate({
       stageSequence,
       structureName,
@@ -147,7 +149,9 @@ export function getGenerators(params): { generators?: any; error?: ErrorType } {
         return { structures: [structure], links: [], ...SUCCESS };
       }
 
-      const { matchUps } = luckyDraw(params);
+      const lucky = luckyDraw(params);
+      if ('error' in lucky && lucky.error) return { error: lucky.error, info: lucky.info };
+      const { matchUps } = lucky;
       const structure = structureTemplate({
         stageSequence,
         structureName,

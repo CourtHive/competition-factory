@@ -13,7 +13,7 @@ import { addScheduleItem } from '@Query/matchUps/addScheduleItem';
 import { lineScheduleOf } from '@Query/participants/lineSchedule';
 import { structureSort } from '@Functions/sorters/structureSort';
 import { getFlightProfile } from '@Query/event/getFlightProfile';
-import { timeSort, timeStringMinutes } from '@Tools/dateTime';
+import { timeStringMinutes } from '@Tools/dateTime';
 import { definedAttributes } from '@Tools/definedAttributes';
 import { extensionsToAttributes } from '@Tools/makeDeepCopy';
 import { processSides } from '@Query/matchUps/processSides';
@@ -24,18 +24,26 @@ import { isObject } from '@Tools/objects';
 
 // constants and types
 import { CONTAINER, MAIN, PLAY_OFF, QUALIFYING } from '@Constants/drawDefinitionConstants';
-import type { PolicyDefinitions, ScheduleConflict } from '@Types/factoryTypes';
 import { POLICY_TYPE_ROUND_ROBIN_TALLY } from '@Constants/policyConstants';
 import { UNGROUPED, UNPAIRED } from '@Constants/entryStatusConstants';
-import type { DrawPublishingDetails } from '@Types/publishingTypes';
+import type { EventPublishStateEntry } from '@Types/viewTypes';
 import { DOUBLES, SINGLES } from '@Constants/matchUpTypes';
+import type { getParticipants } from './getParticipants';
 import { WIN_RATIO } from '@Constants/statsConstants';
 import { HydratedMatchUp } from '@Types/hydrated';
 import { unique } from '@Tools/arrays';
 import type {
+  Flight,
+  MappedParticipant,
+  ParticipantMap,
+  PolicyDefinitions,
+  ScheduleConflict,
+} from '@Types/factoryTypes';
+import type {
   Category,
   DrawDefinition,
   DrawTypeUnion,
+  Entry,
   Event,
   EventTypeUnion,
   GenderUnion,
@@ -57,6 +65,8 @@ export type DerivedEventInfo = {
     category?: Category;
     gender?: GenderUnion;
     wheelchairClass?: WheelchairClassUnion;
+    startDate?: string;
+    endDate?: string;
     [extension: `_${string}`]: unknown;
   };
 };
@@ -83,19 +93,14 @@ export type DerivedDrawInfo = {
     drawSize: number;
     drawId: string;
     stages: StageTypeUnion[];
+    startDate?: string;
+    endDate?: string;
   };
 };
 
 /** an event's publish state as `getPublishState({ event })` answers it, keyed by eventId */
 export type EventsPublishStatuses = {
-  [eventId: string]: {
-    status: {
-      published: boolean;
-      publishedDrawIds?: string[];
-      publishedSeeding?: { published?: boolean; seedingScaleNames?: unknown; drawIds?: string[] };
-      drawDetails?: { [drawId: string]: DrawPublishingDetails };
-    };
-  };
+  [eventId: string]: EventPublishStateEntry;
 };
 
 type RRContainerInfo = {
@@ -103,7 +108,40 @@ type RRContainerInfo = {
 };
 type RRGroupPlace = { structureId: string; groupOrder: number; groupSize: number };
 
-export function getParticipantEntries(params) {
+type ParticipantEntryArgs = Parameters<typeof getParticipants>[0] & { participantMap: ParticipantMap };
+type ParticipantEventEntry = NonNullable<MappedParticipant['participant']['events']>[number];
+type ParticipantDrawEntry = NonNullable<MappedParticipant['participant']['draws']>[number];
+type RankingParticipant = Pick<MappedParticipant, 'participant'> & {
+  draws: Record<string, ParticipantDrawEntry>;
+  structureParticipation: Record<
+    string,
+    NonNullable<ParticipantDrawEntry['structureParticipation']>[number] & Pick<HydratedMatchUp, 'stage'>
+  >;
+};
+type RankingLookup = (args: {
+  eventType: EventTypeUnion | undefined;
+  scaleNames: (string | undefined)[];
+  participantId: string;
+}) => ParticipantEventEntry['ranking'];
+type RelevantParticipantIds = (participantId: string) => string[];
+type RoundRobinResults = ReturnType<typeof computeRRFinishingPositions>;
+type ParticipantEntryOptions = Pick<
+  ParticipantEntryArgs,
+  | 'withPotentialMatchUps'
+  | 'withRankingProfile'
+  | 'withScheduleItems'
+  | 'withTeamMatchUps'
+  | 'withStatistics'
+  | 'withMatchUps'
+  | 'withOpponents'
+  | 'withSeeding'
+  | 'withEvents'
+  | 'withDraws'
+  | 'scheduleAnalysis'
+  | 'participantMap'
+>;
+
+export function getParticipantEntries(params: ParticipantEntryArgs) {
   const {
     participantFilters,
     convertExtensions,
@@ -129,7 +167,7 @@ export function getParticipantEntries(params) {
   } = params;
 
   const targetParticipantIds = participantFilters?.participantIds;
-  const getRelevantParticipantIds = (participantId) => {
+  const getRelevantParticipantIds: RelevantParticipantIds = (participantId) => {
     const relevantParticipantIds = [participantId];
     participantMap[participantId]?.participant.individualParticipantIds?.forEach((individualParticiapntId) =>
       relevantParticipantIds.push(individualParticiapntId),
@@ -168,7 +206,9 @@ export function getParticipantEntries(params) {
 
   // an event type is a record value: "constructor" or "toString" must read as no rankings, not as a built-in
   const getRanking = ({ eventType, scaleNames, participantId }) => {
-    const rankings = participantMap[participantId]?.participant?.rankings;
+    const rankings:
+      Record<string, NonNullable<MappedParticipant['participant']['rankings']>[EventTypeUnion]> | undefined =
+      participantMap[participantId]?.participant?.rankings;
     if (!rankings || !Object.hasOwn(rankings, eventType)) return undefined;
     return rankings[eventType]?.find((ranking) => scaleNames.includes(ranking.scaleName))?.scaleValue;
   };
@@ -273,6 +313,18 @@ function processEvent({
   withEvents,
   withDraws,
   matchUps,
+}: ParticipantEntryArgs & {
+  eventsPublishStatuses: EventsPublishStatuses;
+  derivedEventInfo: DerivedEventInfo;
+  derivedDrawInfo: DerivedDrawInfo;
+  getRanking: RankingLookup;
+  withOpts: ParticipantEntryOptions;
+  event: Event;
+  getRelevantParticipantIds: RelevantParticipantIds;
+  rrContainerInfo: RRContainerInfo;
+  rrGroupMatchUps: Record<string, HydratedMatchUp[]>;
+  mappedMatchUps: Record<string, HydratedMatchUp>;
+  matchUps: HydratedMatchUp[];
 }) {
   const {
     drawDefinitions: storedDrawDefinitions = [],
@@ -282,6 +334,8 @@ function processEvent({
     eventName,
     category,
     entries = [],
+    startDate,
+    endDate,
     eventId,
     gender,
   } = event;
@@ -303,7 +357,9 @@ function processEvent({
       wheelchairClass,
       eventName,
       eventType,
+      startDate,
       category,
+      endDate,
       eventId,
       gender,
     };
@@ -316,7 +372,7 @@ function processEvent({
 
       const ranking = getRanking({ eventType, scaleNames, participantId });
 
-      let seedAssignments, seedValue;
+      let seedAssignments: ParticipantEventEntry['seedAssignments'], seedValue: ParticipantEventEntry['seedValue'];
       if (withSeeding) {
         const participant = participantMap[participantId].participant;
         ({ seedAssignments, seedValue } = getEventSeedAssignments({
@@ -329,7 +385,7 @@ function processEvent({
       }
 
       const addEventEntry = (id: string) => {
-        if (participantMap[id]?.events?.[eventId]) return;
+        if ((participantMap[id]?.events as Record<string, ParticipantEventEntry> | undefined)?.[eventId]) return;
         const participant = participantMap[id];
         processEventEntry({
           convertExtensions,
@@ -348,7 +404,7 @@ function processEvent({
       individualParticipantIds.forEach(addEventEntry);
     }
   }
-  const eventPublishedSeeding = eventsPublishStatuses?.[eventId]?.publishedSeeding;
+  const eventPublishedSeeding = eventsPublishStatuses?.[eventId]?.status?.publishedSeeding;
 
   // Draw entries are read with each draw's structures in `structureSort` order, and everything after them reads that
   // order too. It was the STORED array, sorted in place: a query that reordered the record. Sorted here on a
@@ -444,13 +500,16 @@ function processEvent({
   }
 }
 
-function getSeedingMap(assignments): SeedingMap | undefined {
+function getSeedingMap(assignments?: SeedAssignment[]): SeedingMap | undefined {
+  // a seed not yet assigned to a participant has nobody to map
   return assignments
     ? Object.assign(
         {},
-        ...assignments.map(({ participantId, seedValue, seedNumber }) => ({
-          [participantId]: { seedValue, seedNumber },
-        })),
+        ...assignments
+          .filter(({ participantId }) => participantId)
+          .map(({ participantId, seedValue, seedNumber }) => ({
+            [participantId as string]: { seedValue, seedNumber },
+          })),
       )
     : undefined;
 }
@@ -469,21 +528,22 @@ function addParticipantDrawEntrySeedings({
 }) {
   const includeSeeding = withSeeding && seedingPublished;
 
-  const seedAssignments = includeSeeding ? {} : undefined;
+  const seedAssignments: ParticipantEventEntry['seedAssignments'] = includeSeeding ? {} : undefined;
+  // a seed value of 0 is a value: only an absent seed value falls back to the seed number
   const mainSeeding = includeSeeding
-    ? mainSeedingMap?.[participantId]?.seedValue || mainSeedingMap?.[participantId]?.seedNumber
+    ? (mainSeedingMap?.[participantId]?.seedValue ?? mainSeedingMap?.[participantId]?.seedNumber)
     : undefined;
-  const mainSeedingAssignments = mainSeeding ? mainSeedingMap?.[participantId] : undefined;
+  const mainSeedingAssignments = mainSeeding != null ? mainSeedingMap?.[participantId] : undefined;
   const qualifyingSeeding = includeSeeding
-    ? qualifyingSeedingMap?.[participantId]?.seedValue || qualifyingSeedingMap?.[participantId]?.seedNumber
+    ? (qualifyingSeedingMap?.[participantId]?.seedValue ?? qualifyingSeedingMap?.[participantId]?.seedNumber)
     : undefined;
-  const qualifyingSeedingAssignments = qualifyingSeeding ? qualifyingSeedingMap?.[participantId] : undefined;
+  const qualifyingSeedingAssignments = qualifyingSeeding != null ? qualifyingSeedingMap?.[participantId] : undefined;
 
-  if (seedAssignments && mainSeeding) seedAssignments[MAIN] = mainSeedingAssignments;
-  if (seedAssignments && qualifyingSeeding) seedAssignments[QUALIFYING] = qualifyingSeedingAssignments;
+  if (seedAssignments && mainSeeding != null) seedAssignments[MAIN] = mainSeedingAssignments;
+  if (seedAssignments && qualifyingSeeding != null) seedAssignments[QUALIFYING] = qualifyingSeedingAssignments;
 
-  const seedValue = mainSeeding || qualifyingSeeding;
-  if (seedValue) {
+  const seedValue = mainSeeding ?? qualifyingSeeding;
+  if (seedValue != null) {
     // seedings is returned as built, so an event type is an own key of a plain object rather than an idRecord key
     const eventSeedings = ownArray(participantMap[id].participant.seedings, eventType);
 
@@ -528,16 +588,16 @@ function processDrawEntries({
   drawId,
   getRanking,
 }) {
-  const drawDefinition = drawDefinitions.find((drawDefinition) => drawDefinition.drawId === drawId);
+  const drawDefinition = drawDefinitions.find((drawDefinition: DrawDefinition) => drawDefinition.drawId === drawId);
   const scaleNames = [category?.categoryName, category?.ageCategoryCode].filter(Boolean);
-  const { structures = [], drawOrder, drawName, drawType } = drawDefinition ?? {};
-  const flight = flights?.find((flight) => flight.drawId === drawId);
+  const { structures = [], drawOrder, drawName, drawType, startDate, endDate } = drawDefinition ?? {};
+  const flight = flights?.find((flight: Flight) => flight.drawId === drawId);
   const entries = drawDefinition?.entries || flight?.drawEntries || [];
   const flightNumber = flight?.flightNumber;
 
   // already in structureSort order: processEvent reads a sorted view of the draw
   const orderedStructureIds = (drawDefinition?.structures ?? [])
-    .map(({ structureId, structures }) => {
+    .map(({ structureId, structures }: Structure & { structures?: Structure[] }) => {
       return [structureId, ...(structures ?? []).map(({ structureId }) => structureId)];
     })
     .flat(Infinity);
@@ -550,8 +610,8 @@ function processDrawEntries({
 
   const assignedParticipantIds = new Set(
     structures
-      .filter(({ stage, stageSequence }) => (stage === MAIN && stageSequence === 1) || stage === QUALIFYING)
-      .flatMap((structure) => {
+      .filter(({ stage, stageSequence }: Structure) => (stage === MAIN && stageSequence === 1) || stage === QUALIFYING)
+      .flatMap((structure: Structure) => {
         const { positionAssignments } = getPositionAssignments({ structure });
         const { seedAssignments, stageSequence, stage } = structure;
 
@@ -565,7 +625,7 @@ function processDrawEntries({
         }
         return positionAssignments;
       })
-      .map(({ participantId }) => participantId)
+      .map(({ participantId }: PositionAssignment) => participantId)
       .filter(Boolean),
   );
 
@@ -573,7 +633,7 @@ function processDrawEntries({
   const qualifyingSeedingMap = getSeedingMap(qualifyingSeedAssignments);
 
   const relevantEntries = drawDefinition
-    ? entries.filter(({ participantId }) => assignedParticipantIds.has(participantId))
+    ? entries.filter(({ participantId }: Entry) => assignedParticipantIds.has(participantId))
     : entries;
 
   const seedingPublished =
@@ -591,7 +651,7 @@ function processDrawEntries({
       eventType,
     });
 
-    const addParticipantDrawEntry = (id) => {
+    const addParticipantDrawEntry = (id: string) => {
       if (!participantMap[id] || participantMap[id].draws?.[drawId]) return;
 
       const { seedAssignments, seedValue } = addParticipantDrawEntrySeedings({
@@ -626,7 +686,7 @@ function processDrawEntries({
       }
     };
 
-    if (![UNGROUPED, UNPAIRED].includes(entryStatus)) {
+    if (!([UNGROUPED, UNPAIRED] as Entry['entryStatus'][]).includes(entryStatus)) {
       addParticipantDrawEntry(participantId);
 
       const individualParticipantIds = participantMap[participantId].participant.individualParticipantIds ?? [];
@@ -634,8 +694,9 @@ function processDrawEntries({
     }
   }
 
-  const stages = (drawDefinition?.structures ?? []).reduce((stages, structure) => {
-    if (!stages.includes(structure.stage)) stages.push(structure.stage);
+  // `stage` is required, but an imported structure may omit it: there is then no stage to list
+  const stages = (drawDefinition?.structures ?? []).reduce((stages: Structure['stage'][], structure: Structure) => {
+    if (structure.stage && !stages.includes(structure.stage)) stages.push(structure.stage);
     return stages;
   }, []);
 
@@ -654,7 +715,9 @@ function processDrawEntries({
     drawOrder,
     drawName,
     drawType,
+    startDate,
     drawSize,
+    endDate,
     drawId,
     stages,
   };
@@ -701,6 +764,12 @@ function processEventMatchUp({
   nextMatchUps,
   withOpts,
   matchUp,
+}: Pick<ParticipantEntryArgs, 'withScheduleItems' | 'tournamentRecord' | 'scheduleAnalysis' | 'participantMap'> & {
+  getRelevantParticipantIds: RelevantParticipantIds;
+  drawDefinitions: DrawDefinition[];
+  nextMatchUps?: boolean;
+  withOpts: ParticipantEntryOptions;
+  matchUp: HydratedMatchUp;
 }) {
   const {
     finishingPositionRange,
@@ -824,10 +893,26 @@ function processPotentialParticipants({
   eventId,
   drawId,
   score,
-}) {
-  const potentialParticipantIds = potentialParticipants.flat().map(getParticipantId).filter(Boolean);
+}: Pick<
+  HydratedMatchUp,
+  | 'matchUpStatus'
+  | 'roundPosition'
+  | 'structureId'
+  | 'matchUpType'
+  | 'roundNumber'
+  | 'matchUpId'
+  | 'schedule'
+  | 'eventId'
+  | 'drawId'
+  | 'score'
+> &
+  Pick<ParticipantEntryArgs, 'withScheduleItems' | 'tournamentRecord' | 'scheduleAnalysis' | 'participantMap'> & {
+    getRelevantParticipantIds: RelevantParticipantIds;
+    potentialParticipants: NonNullable<HydratedMatchUp['potentialParticipants']>;
+  }) {
+  const potentialParticipantIds: string[] = potentialParticipants.flat().map(getParticipantId).filter(Boolean);
   potentialParticipantIds?.forEach((participantId) => {
-    const relevantParticipantIds = getRelevantParticipantIds(participantId);
+    const relevantParticipantIds: string[] = getRelevantParticipantIds(participantId);
 
     relevantParticipantIds?.forEach((relevantParticipantId) => {
       if (!participantMap[relevantParticipantId]) {
@@ -1023,6 +1108,20 @@ function computeRRFinishingPositions({
 const isUnplayedExit = (scheduleItem: { matchUpStatus?: MatchUpStatusUnion; checkScoreHasValue?: boolean }) =>
   isExit(scheduleItem.matchUpStatus) && !scheduleItem.checkScoreHasValue;
 
+/**
+ * Orders schedule items by scheduled date, then by the minutes of their scheduled time. The items are objects, so they
+ * are compared on their fields: a comparator for time strings would read every item as midnight and leave them unsorted.
+ */
+export function scheduleItemSort(
+  a: { scheduledDate?: string; scheduledTime?: string },
+  b: { scheduledDate?: string; scheduledTime?: string },
+): number {
+  const dateA = a.scheduledDate ?? '';
+  const dateB = b.scheduledDate ?? '';
+  if (dateA !== dateB) return dateA < dateB ? -1 : 1;
+  return timeStringMinutes(a.scheduledTime) - timeStringMinutes(b.scheduledTime);
+}
+
 function detectScheduleConflicts({ scheduleItems, potentialMatchUps, scheduleAnalysis }) {
   const scheduledMinutesDifference = isObject(scheduleAnalysis) ? scheduleAnalysis.scheduledMinutesDifference : 0;
   const scheduleConflicts: { [key: string]: ScheduleConflict } = {};
@@ -1035,7 +1134,7 @@ function detectScheduleConflicts({ scheduleItems, potentialMatchUps, scheduleAna
     return dateItems;
   }, idRecord());
 
-  Object.values(dateItems).forEach((items: any) => items.sort(timeSort));
+  Object.values(dateItems).forEach((items: any) => items.sort(scheduleItemSort));
 
   for (const scheduleItem of scheduleItems) {
     const { typeChangeTimeAfterRecovery, timeAfterRecovery, scheduledDate, scheduledTime } = scheduleItem;
@@ -1088,7 +1187,10 @@ function computeStatisticsAndRankingProfile({
   withStatistics,
   derivedDrawInfo,
   participantMap,
-}) {
+}: RoundRobinResults &
+  Pick<ParticipantEntryArgs, 'withRankingProfile' | 'scheduleAnalysis' | 'withStatistics' | 'participantMap'> & {
+    derivedDrawInfo: DerivedDrawInfo;
+  }) {
   const participantIdsWithConflicts: string[] = [];
   const aggregators: any[] = Object.values(participantMap);
 
@@ -1100,7 +1202,7 @@ function computeStatisticsAndRankingProfile({
       [DOUBLES]: { wins: doublesWins, losses: doublesLosses },
     } = participantAggregator.counters;
 
-    const addStatValue = (statCode, wins, losses) => {
+    const addStatValue = (statCode: string, wins: number, losses: number) => {
       const denominator = wins + losses;
       const numerator = wins;
 
@@ -1147,8 +1249,8 @@ function computeRankingProfileForParticipant({
   derivedDrawInfo,
   rrFinishingPositions,
   rrGroupPlaces,
-}) {
-  const diff = (range = []) => Math.abs(range[0] - range[1]);
+}: RoundRobinResults & { participantAggregator: RankingParticipant; derivedDrawInfo: DerivedDrawInfo }) {
+  const diff = (range: number[] = []) => Math.abs(range[0] - range[1]);
   const participantId = participantAggregator.participant.participantId;
 
   for (const drawId of Object.keys(participantAggregator.draws)) {
@@ -1201,6 +1303,9 @@ function computeScheduleConflictsForParticipant({
   scheduleAnalysis,
   participantMap,
   participantIdsWithConflicts,
+}: Pick<ParticipantEntryArgs, 'scheduleAnalysis' | 'participantMap'> & {
+  participantAggregator: MappedParticipant;
+  participantIdsWithConflicts: string[];
 }) {
   const scheduleItems = participantAggregator.scheduleItems ?? [];
   const potentialMatchUps = participantAggregator.potentialMatchUps ?? {};

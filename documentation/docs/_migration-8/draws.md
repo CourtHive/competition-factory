@@ -30,6 +30,7 @@
 
 - Remove `generateDrawStructuresAndLinks` calls from both `generationGovernor` and `drawsGovernor`. [#6768](https://github.com/CourtHive/competition-factory/pull/6768)
 - Expect `generateDrawDefinition` without a `matchUpFormat`, for an event without one, to use the scoring policy's `defaultMatchUpFormat` before `SET3-S:6/TB7`; pass `matchUpFormat` to keep the standard. [#6890](https://github.com/CourtHive/competition-factory/pull/6890)
+- An omitted `qualifyingProfiles[].roundTarget` now means round 1, not one more than the previous profile's. Two profiles that resolve to the same `roundTarget` are refused with INVALID_VALUES. Give `roundTarget` on each profile when you pass several. [#6943](https://github.com/CourtHive/competition-factory/pull/6943)
 
 ##### Generated topology and line-ups
 
@@ -44,16 +45,16 @@
 
 ### Contradictory position swaps
 
-- On `CONTRADICTORY_POSITION_ACTION`, confirm the results and placements in `context.mustClear` with the operator, clear them in the listed order, then retry the swap. [#6678](https://github.com/CourtHive/competition-factory/pull/6678)
+- On `CONTRADICTORY_POSITION_ACTION`, confirm the results and placements in `context.mustClear` with the operator, clear them in the listed order, then retry the swap. The refusal comes before anything is written; 7.x accepted such a swap and then refused a later result on either seat, for example with `ERR_EXISTING_PARTICIPANT_DRAW_POSITION_ASSIGNMENT`. [#6678](https://github.com/CourtHive/competition-factory/pull/6678)
 
 <!-- part: pending -->
 
 ### Seats a pending result still owes
 
-- Delay hand placement on a reserved seat until the feeders in `context.reservedFor` are decided or their links are disabled. [#6678](https://github.com/CourtHive/competition-factory/pull/6678)
+- Delay hand placement on a reserved seat until the feeders in `context.reservedFor` are decided or their links are disabled. A BYE on a `FIRST_MATCH_LOSER_CONSOLATION` round-two seat is unchanged: the arriving loser replaces it. [#6678](https://github.com/CourtHive/competition-factory/pull/6678)
 - Expect `setPositionAssignments` to refuse, as the direct path does, a BYE or a participant on a seat that a matchUp not yet decided still owes its loser or winner (such as a `DOUBLE_ELIMINATION` Backdraw final's seat for the Main final's loser), and a participant still playing in a linked structure, with `CONTRADICTORY_POSITION_ACTION`, writing nothing and sending no notices; `context.reservedFor` names the matchUps that owe the seat (`LOSER_DUE`, `WINNER_DUE`) or that the participant is still due in (`PARTICIPANT_DUE`). 7.x accepted them, and the result owed to the seat, or the participant's next result, could then not be entered. A fresh draw's positioning computed apart places nothing on such a seat and is accepted. With `provisionalPositioning`, `setPositionAssignments` and `assignDrawPosition` alike skip only the participant-still-due question, so a provisional playoff positioning of round robin finishers whose group is still playing is accepted; pass `provisionalPositioning: true` to `assignDrawPosition` for such a placement. [#6899](https://github.com/CourtHive/competition-factory/pull/6899)
-- Clear the feeding result before moving an arrived participant, or record a declined consolation with `removeDrawPositionAssignment({ replaceWithBye: true, ...params })`. [#6678](https://github.com/CourtHive/competition-factory/pull/6678)
-- Recheck the declined seat after a reversal, clear or reset because undoing its source result reopens the seat. [#6678](https://github.com/CourtHive/competition-factory/pull/6678)
+- Clear the feeding result before moving an arrived participant, or record a declined consolation with `removeDrawPositionAssignment({ replaceWithBye: true, ...params })`. 7.x accepted the move and later refused the reversal with `ERR_OCCUPIED_DRAW_POSITION`. [#6678](https://github.com/CourtHive/competition-factory/pull/6678)
+- Recheck the declined seat after a reversal, clear or reset because undoing its source result reopens the seat. The decline's BYE carries `declinedParticipantId` and `declinedMatchUpId`; clearing or reversing that result (`setMatchUpStatus`, bulk or queued), `resetDrawDefinition`, or `resetStructure` of the structure holding the result removes it and re-enables the seat's links in the same call, so the new or replayed loser arrives, and a refusal anywhere in the call writes nothing. A pre-8.0.0 record's decline is inferred from the draw where unambiguous; any other hand-placed BYE stays closed through a reset. [#6678](https://github.com/CourtHive/competition-factory/pull/6678)
 
 <!-- part: bye-seats -->
 

@@ -1,16 +1,29 @@
 import { hydrateParticipants } from '@Query/participants/hydrateParticipants';
 import { getContextContent } from '@Query/hierarchical/getContextContent';
 import { withContextExclusion } from './contextExclusion';
-import { getAllDrawMatchUps } from './drawMatchUps';
+import { AllDrawMatchUpsResult, getAllDrawMatchUps } from './drawMatchUps';
 
 // types
 import { GetMatchUpsArgs, GroupInfo } from '@Types/factoryTypes';
+import type { MatchUp } from '@Types/tournamentTypes';
+import type { HydratedMatchUp } from '@Types/hydrated';
 
-export function allDrawMatchUps(params: GetMatchUpsArgs) {
+type AllDrawMatchUpsWithGroupsResult<M extends MatchUp = MatchUp> = AllDrawMatchUpsResult<M> & {
+  groupInfo?: GroupInfo;
+};
+
+/** In context, every matchUp is hydrated; read without context, each is the stored matchUp, with no parent ids. */
+export function allDrawMatchUps(
+  params: GetMatchUpsArgs & { inContext: true },
+): AllDrawMatchUpsWithGroupsResult<HydratedMatchUp>;
+// eslint-disable-next-line no-redeclare -- TypeScript overload, not a second implementation
+export function allDrawMatchUps(params: GetMatchUpsArgs): AllDrawMatchUpsWithGroupsResult;
+// eslint-disable-next-line no-redeclare -- TypeScript overload implementation
+export function allDrawMatchUps(params: GetMatchUpsArgs): AllDrawMatchUpsWithGroupsResult {
   return withContextExclusion(params, allDrawMatchUpsUnredacted);
 }
 
-function allDrawMatchUpsUnredacted(params: GetMatchUpsArgs) {
+function allDrawMatchUpsUnredacted(params: GetMatchUpsArgs): AllDrawMatchUpsWithGroupsResult {
   let { participants: tournamentParticipants, participantMap, contextContent } = params;
 
   const {

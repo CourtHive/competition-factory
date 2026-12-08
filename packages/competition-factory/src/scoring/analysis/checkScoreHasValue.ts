@@ -12,6 +12,8 @@ export function checkScoreHasValue(params) {
   const matchUp = params?.matchUp;
   const score = params?.score || matchUp?.score;
 
+  // live points can be recorded on the score itself before any set carries them
+  if (score?.side1PointScore || score?.side2PointScore) return true;
   const firstSet = score?.sets?.[0];
   const { side1Score, side2Score, side1TiebreakScore, side2TiebreakScore, side1PointScore, side2PointScore } =
     firstSet ?? {};

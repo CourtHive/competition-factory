@@ -14,7 +14,6 @@ import { ResultType } from '@Types/factoryTypes';
 import { generateRange } from '@Tools/arrays';
 
 // constants and types
-import { DrawDefinition, Event, PositionAssignment, Structure, Tournament } from '@Types/tournamentTypes';
 import { DRAW_DEFINITION, EVENT, TOURNAMENT_RECORD } from '@Constants/attributeConstants';
 import { MAIN, POSITION, QUALIFYING, WINNER } from '@Constants/drawDefinitionConstants';
 import { POLICY_TYPE_POSITION_ACTIONS } from '@Constants/policyConstants';
@@ -27,6 +26,14 @@ import {
   NO_DRAW_POSITIONS_AVAILABLE_FOR_QUALIFIERS,
   STRUCTURE_NOT_FOUND,
 } from '@Constants/errorConditionConstants';
+import type {
+  DrawDefinition,
+  DrawLink,
+  Event,
+  PositionAssignment,
+  Structure,
+  Tournament,
+} from '@Types/tournamentTypes';
 
 interface QualifierProgressionArgs {
   drawDefinition: DrawDefinition;
@@ -182,6 +189,12 @@ function collectEliminationQualifiers({
   assignedParticipantIds,
   qualifyingParticipantIds,
   drawDefinition,
+}: {
+  eliminationSourceLinks: DrawLink[];
+  requireCompletedStructures?: boolean;
+  assignedParticipantIds: (string | undefined)[];
+  qualifyingParticipantIds: string[];
+  drawDefinition: DrawDefinition;
 }) {
   for (const sourceLink of eliminationSourceLinks) {
     const structure = drawDefinition.structures?.find(
@@ -192,7 +205,8 @@ function collectEliminationQualifiers({
     const structureCompleted = isCompletedStructure({ structureId: sourceLink.source.structureId, drawDefinition });
     if (requireCompletedStructures && !structureCompleted) continue;
 
-    const qualifyingRoundNumber = structure.qualifyingRoundNumber;
+    // a structure that does not state its qualifying round qualifies the winners of the round its link names
+    const qualifyingRoundNumber = structure.qualifyingRoundNumber ?? sourceLink.source.roundNumber;
     const { matchUps } = getAllStructureMatchUps({
       matchUpFilters: {
         ...(qualifyingRoundNumber && { roundNumbers: [qualifyingRoundNumber] }),
@@ -229,6 +243,11 @@ function collectRoundRobinQualifiers({
   assignedParticipantIds,
   qualifyingParticipantIds,
   drawDefinition,
+}: {
+  roundRobinSourceLinks: (DrawLink & { source: { finishingPositions?: number[] } })[];
+  assignedParticipantIds: (string | undefined)[];
+  qualifyingParticipantIds: (string | undefined)[];
+  drawDefinition: DrawDefinition;
 }) {
   for (const sourceLink of roundRobinSourceLinks) {
     const structure = drawDefinition?.structures?.find(
@@ -257,6 +276,7 @@ function collectRoundRobinQualifiers({
         })
         .filter(
           ({ groupOrder, participantId }) =>
+            !!participantId &&
             finishingPositions.includes(groupOrder) &&
             !assignedParticipantIds.includes(participantId) &&
             !qualifyingParticipantIds.includes(participantId),

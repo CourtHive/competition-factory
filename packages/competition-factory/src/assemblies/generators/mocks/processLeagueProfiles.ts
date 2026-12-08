@@ -1,5 +1,6 @@
 import { generateDrawDefinition } from '@Generators/drawDefinitions/generateDrawDefinition/generateDrawDefinition';
 import { generateVenues } from '@Mutate/venues/generateVenues';
+import { countedGenders } from './generatePersons';
 import { generateParticipants } from './generateParticipants';
 import { withMockCollectionIds } from './mockCollectionIds';
 import { mockLeagueTieFormat } from './mockLeagueTieFormat';
@@ -38,8 +39,11 @@ function singleRobinRounds(drawSize: number): number {
   return drawSize % 2 ? drawSize : drawSize - 1;
 }
 
-function deriveLeagueRoundsCount({ roundsCount, drawSize }): number {
-  if (isNumeric(roundsCount)) return roundsCount;
+function deriveLeagueRoundsCount({
+  roundsCount,
+  drawSize,
+}: Pick<MockLeagueProfile, 'roundsCount'> & { drawSize: number }): number | string {
+  if (isNumeric(roundsCount)) return roundsCount!;
   if (roundsCount === DOUBLE_ROUND_ROBIN) return singleRobinRounds(drawSize) * 2;
   return singleRobinRounds(drawSize);
 }
@@ -79,7 +83,7 @@ export function processLeagueProfiles(params): ResultType | void {
     const { genders, teamSize } = processTieFormat({ tieFormat, drawSize, random });
 
     const gendersCount = { [FEMALE]: 0, [MIXED]: 0, [OTHER]: 0, [MALE]: 0, [ANY]: 0 };
-    Object.keys(genders).forEach((key) => (gendersCount[key] += genders[key]));
+    (Object.keys(genders) as (keyof typeof genders)[]).forEach((key) => (gendersCount[key] += genders[key]));
 
     for (const index of teamsRange) {
       const teamName = teamProfiles?.[index]?.teamName ?? `Team ${index + 1}`;
@@ -98,21 +102,25 @@ export function processLeagueProfiles(params): ResultType | void {
       const consideredDate = leagueProfile.startDate ?? params.startDate;
       // a team-only league enumerates no individuals: the competition is between TEAMs and the
       // federation never publishes who played. Generating placeholder persons would invent data.
-      const participants =
-        leagueProfile.individualParticipants === false
-          ? []
-          : (generateParticipants({
-              ...leagueProfile?.participantsProfile,
-              participantsCount: teamSize,
-              consideredDate,
-              gendersCount,
-              category,
-              // persons have a sex, and only a MALE or FEMALE league names one: `gender` was passed under its
-              // own name, which generateParticipants never reads (M14, 2026-10-17)
-              sex: isGendered(gender) ? gender : undefined,
-              random,
-              uuids,
-            }).participants as Participant[]);
+      // a refused participants profile refuses the league
+      let participants: Participant[] = [];
+      if (leagueProfile.individualParticipants !== false) {
+        const generated = generateParticipants({
+          ...leagueProfile?.participantsProfile,
+          participantsCount: teamSize,
+          consideredDate,
+          // a gender tallied at 0 was not requested; an explicit 0 would ask for none of it
+          gendersCount: countedGenders(gendersCount),
+          category,
+          // persons have a sex, and only a MALE or FEMALE league names one: `gender` was passed under its
+          // own name, which generateParticipants never reads (M14, 2026-10-17)
+          sex: isGendered(gender) ? gender : undefined,
+          random,
+          uuids,
+        });
+        if (generated.error) return generated;
+        participants = generated.participants as Participant[];
+      }
 
       const individualParticipantIds = participants.map((participant) => participant.participantId);
 
@@ -128,7 +136,7 @@ export function processLeagueProfiles(params): ResultType | void {
         homeVenueIds,
       };
 
-      homeVenueIds.forEach((venueId) => !venueIds.includes(venueId) && venueIds.push(venueId));
+      homeVenueIds.forEach((venueId: string) => !venueIds.includes(venueId) && venueIds.push(venueId));
       allUniqueParticipantIds.push(...individualParticipantIds, teamParticipantId);
       const result = addParticipantsRecorded({
         participants: [teamParticipant, ...participants],
@@ -151,7 +159,7 @@ export function processLeagueProfiles(params): ResultType | void {
   }
 
   // add venues - can get more sophisticated with this and generate number of courts
-  const venueProfiles = venueIds.map((venueId) => ({ venueId }));
+  const venueProfiles = venueIds.map((venueId: string) => ({ venueId }));
   const venuesResult = generateVenues({ tournamentRecord, ignoreExistingVenues: true, venueProfiles, uuids });
   if (!Array.isArray(venuesResult)) return venuesResult;
 }

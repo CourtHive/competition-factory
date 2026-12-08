@@ -16,6 +16,8 @@ import {
   placementStructureId,
 } from '@Query/drawDefinition/drawPositionAssignmentRefusal';
 
+import type { PolicyDefinitions } from '@Types/factoryTypes';
+
 // constants
 import { MISSING_DRAW_DEFINITION, MISSING_PARTICIPANT_ID } from '@Constants/errorConditionConstants';
 import { SUCCESS } from '@Constants/resultConstants';
@@ -184,7 +186,13 @@ export function positionParticipantAction(params) {
 
   return successNotice({ appliedPolicies, removedParticipantId });
 
-  function successNotice({ appliedPolicies, removedParticipantId }) {
+  function successNotice({
+    appliedPolicies,
+    removedParticipantId,
+  }: {
+    appliedPolicies: PolicyDefinitions;
+    removedParticipantId?: string;
+  }) {
     const { structure } = findStructure({ drawDefinition, structureId });
     conditionallyDisableLinkPositioning({
       drawPositions: [drawPosition],

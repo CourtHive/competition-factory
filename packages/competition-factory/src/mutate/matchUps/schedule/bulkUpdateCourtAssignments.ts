@@ -1,12 +1,16 @@
 import { checkRequiredParameters } from '@Helpers/parameters/checkRequiredParameters';
+import { findDrawMatchUp } from '@Acquire/findDrawMatchUp';
 import { assignMatchUpCourt } from './assignMatchUpCourt';
+import { findCourt } from '@Query/venues/findCourt';
 import { findEvent } from '@Acquire/findEvent';
 
 // constants and types
 import { ARRAY, INVALID, OF_TYPE, TOURNAMENT_RECORDS } from '@Constants/attributeConstants';
+import type { DrawDefinition, Tournament } from '@Types/tournamentTypes';
 import { TournamentRecords, ResultType } from '@Types/factoryTypes';
 import { SUCCESS } from '@Constants/resultConstants';
 import {
+  MATCHUP_NOT_FOUND,
   MISSING_DRAW_DEFINITION,
   MISSING_TOURNAMENT_RECORD,
   MISSING_VALUE,
@@ -27,55 +31,29 @@ export function bulkUpdateCourtAssignments(params: BulkUpdateCourtAssignmentsPar
   ]);
   if (paramsCheck.error) return paramsCheck;
 
-  const tournamentMap = params.courtAssignments.reduce((tournamentMap, assignment) => {
-    const { tournamentId } = assignment;
-    if (!tournamentMap[tournamentId]) tournamentMap[tournamentId] = [];
-    tournamentMap[tournamentId].push(assignment);
-    return tournamentMap;
-  }, {});
-
-  let error;
-  const tournamentIds = Object.keys(tournamentMap);
-  tournamentIds.every((tournamentId) => {
+  // every assignment is resolved and checked before any court is written, so a refusal changes nothing
+  const resolved: {
+    tournamentRecord: Tournament;
+    drawDefinition: DrawDefinition;
+    matchUpId: string;
+    courtId?: string;
+  }[] = [];
+  for (const { tournamentId, drawId, matchUpId, courtId } of params.courtAssignments) {
     const tournamentRecord = params[TOURNAMENT_RECORDS][tournamentId];
-    if (!tournamentRecord) {
-      error = { error: MISSING_TOURNAMENT_RECORD };
-      return false;
-    }
-    const drawMap = tournamentMap[tournamentId].reduce((drawMap, assignment) => {
-      const { drawId } = assignment;
-      if (!drawMap[drawId]) drawMap[drawId] = [];
-      drawMap[drawId].push(assignment);
-      return drawMap;
-    }, {});
-    const drawIds = Object.keys(drawMap);
-    drawIds.every((drawId) => {
-      const { drawDefinition } = findEvent({ tournamentRecord, drawId });
-      if (!drawDefinition) {
-        error = { error: MISSING_DRAW_DEFINITION };
-        return false;
-      }
-      drawMap[drawId].every((assignment) => {
-        const { matchUpId, courtId } = assignment;
-        const result = assignMatchUpCourt({
-          tournamentRecord,
-          drawDefinition,
-          courtDayDate,
-          matchUpId,
-          courtId,
-        });
-        if (result.success) {
-          return result?.success;
-        } else {
-          error = { error: UNABLE_TO_ASSIGN_COURT };
-        }
-        return undefined;
-      });
+    if (!tournamentRecord) return { error: MISSING_TOURNAMENT_RECORD, context: { tournamentId } };
+    const { drawDefinition } = findEvent({ tournamentRecord, drawId });
+    if (!drawDefinition) return { error: MISSING_DRAW_DEFINITION, context: { drawId } };
+    if (!findDrawMatchUp({ drawDefinition, matchUpId }).matchUp)
+      return { error: MATCHUP_NOT_FOUND, context: { matchUpId } };
+    if (courtId && findCourt({ tournamentRecord, courtId }).error)
+      return { error: UNABLE_TO_ASSIGN_COURT, context: { courtId } };
+    resolved.push({ tournamentRecord, drawDefinition, matchUpId, courtId });
+  }
 
-      return true;
-    });
-    return undefined;
-  });
+  for (const { tournamentRecord, drawDefinition, matchUpId, courtId } of resolved) {
+    const result = assignMatchUpCourt({ tournamentRecord, drawDefinition, courtDayDate, matchUpId, courtId });
+    if (result.error) return { error: UNABLE_TO_ASSIGN_COURT, context: { matchUpId } };
+  }
 
-  return error || SUCCESS;
+  return { ...SUCCESS };
 }

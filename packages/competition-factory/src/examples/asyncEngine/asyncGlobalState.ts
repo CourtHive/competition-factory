@@ -1,3 +1,6 @@
+import type { DeleteNoticeArgs } from '@Global/state/globalState';
+import type { TournamentRecords } from '@Types/factoryTypes';
+import type { Tournament } from '@Types/tournamentTypes';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import {
   modifiedTournamentId,
@@ -15,7 +18,12 @@ import {
 } from '@Global/state/globalState';
 
 // constants
-import { INVALID_VALUES, MISSING_TOURNAMENT_RECORD, NOT_FOUND } from '@Constants/errorConditionConstants';
+import {
+  INVALID_TOURNAMENT_RECORD,
+  INVALID_VALUES,
+  MISSING_TOURNAMENT_RECORD,
+  NOT_FOUND,
+} from '@Constants/errorConditionConstants';
 import { SUCCESS } from '@Constants/resultConstants';
 
 /**
@@ -206,7 +214,7 @@ export function getTournamentId() {
   return instanceState.tournamentId;
 }
 
-export function getTournamentRecord(tournamentId) {
+export function getTournamentRecord(tournamentId: string) {
   const instanceState = getInstanceState();
   return instanceState.tournamentRecords[tournamentId];
 }
@@ -216,14 +224,16 @@ export function getTournamentRecords() {
   return instanceState.tournamentRecords;
 }
 
-export function setTournamentRecord(tournamentRecord) {
+export function setTournamentRecord(tournamentRecord: Tournament) {
   const tournamentId = tournamentRecord?.tournamentId;
+  // refused like the sync provider: without an ID the record would be stored under the key "undefined"
+  if (!tournamentId) return { error: INVALID_TOURNAMENT_RECORD };
   const instanceState = getInstanceState();
   instanceState.tournamentRecords[tournamentId] = tournamentRecord;
   return { ...SUCCESS };
 }
 
-export function setTournamentId(tournamentId) {
+export function setTournamentId(tournamentId?: string) {
   const instanceState = getInstanceState();
   if (!tournamentId) {
     instanceState.tournamentId = undefined;
@@ -237,13 +247,13 @@ export function setTournamentId(tournamentId) {
   }
 }
 
-export function setTournamentRecords(tournamentRecords) {
+export function setTournamentRecords(tournamentRecords: TournamentRecords) {
   const instanceState = getInstanceState();
   instanceState.tournamentRecords = tournamentRecords;
   instanceState.tournamentId = activeTournamentId(instanceState.tournamentId, tournamentRecords);
 }
 
-export function removeTournamentRecord(tournamentId) {
+export function removeTournamentRecord(tournamentId: unknown) {
   const instanceState = getInstanceState();
   if (typeof tournamentId !== 'string') return { error: INVALID_VALUES };
   if (!instanceState.tournamentRecords[tournamentId]) return { error: NOT_FOUND };
@@ -253,14 +263,19 @@ export function removeTournamentRecord(tournamentId) {
   return { ...SUCCESS };
 }
 
-function setSubscriptions(params) {
-  if (typeof params?.subscriptions !== 'object') return { error: INVALID_VALUES };
-
+// as the sync provider: an empty (or null) subscription map clears every listener
+function setSubscriptions(params: { subscriptions: Record<string, unknown> | null }) {
   const instanceState = getInstanceState();
+  if (params?.subscriptions === null || (params?.subscriptions && !Object.keys(params.subscriptions).length)) {
+    instanceState.subscriptions = {};
+    return { ...SUCCESS };
+  }
+  const subscriptions = params?.subscriptions;
+  if (typeof subscriptions !== 'object' || !subscriptions) return { error: INVALID_VALUES };
 
-  Object.keys(params.subscriptions).forEach((subscription) => {
-    if (typeof params.subscriptions[subscription] === 'function') {
-      instanceState.subscriptions[subscription] = params.subscriptions[subscription];
+  Object.keys(subscriptions).forEach((subscription) => {
+    if (typeof subscriptions[subscription] === 'function') {
+      instanceState.subscriptions[subscription] = subscriptions[subscription];
     } else {
       delete instanceState.subscriptions[subscription];
     }
@@ -268,7 +283,7 @@ function setSubscriptions(params) {
   return { ...SUCCESS };
 }
 
-function setMethods(params) {
+function setMethods(params: Record<string, unknown>) {
   if (typeof params !== 'object') return { error: INVALID_VALUES };
   const instanceState = getInstanceState();
 
@@ -375,7 +390,7 @@ function setNoticeBuffer(notices: Notice[]) {
   getInstanceState().notices = [...notices];
 }
 
-function deleteNotice({ key, topic }) {
+function deleteNotice({ key, topic }: DeleteNoticeArgs) {
   const instanceState = getInstanceState();
   // Delete only notices matching the key AND (when a topic is supplied) that
   // topic. The prior form `(!topic || topic===) && key!==` deleted every notice

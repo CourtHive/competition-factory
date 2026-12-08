@@ -16,14 +16,17 @@ export function isConvertableInteger(n: unknown): boolean {
 }
 
 export function isNumeric(value: unknown): boolean {
-  return !Number.isNaN(Number.parseFloat(value as string));
+  if (typeof value === 'number') return !Number.isNaN(value);
+  // the whole text must read as a number: a label with a leading number, such as "12th", is not numeric
+  const text = String(value).trim();
+  return text.length > 0 && !Number.isNaN(Number(text));
 }
 
 // return an object whose attributes are values and whose values are counts for values
 // e.g. values=[1,2,2,3,4,4,5] produces { 1: 1, 2: 2, 3: 1, 4: 2, 5: 1}
 export function instanceCount(values: unknown): { [key: number | string]: number };
 // eslint-disable-next-line no-redeclare -- overload implementation
-export function instanceCount(values): { [key: number | string]: number } {
+export function instanceCount(values: unknown): { [key: number | string]: number } {
   if (!Array.isArray(values)) return {};
   return values.reduce((a, c) => {
     if (!a[c]) a[c] = 0;

@@ -60,7 +60,7 @@ describe('syncGlobalState', () => {
       const record = { tournamentId: 't1', tournamentName: 'Test' };
       setTournamentRecord(record);
       const retrieved = getTournamentRecord('t1');
-      expect(retrieved.tournamentId).toBe('t1');
+      expect(retrieved?.tournamentId).toBe('t1');
     });
 
     it('returns undefined for non-existent tournament', () => {

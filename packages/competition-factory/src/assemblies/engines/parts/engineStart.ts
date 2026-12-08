@@ -33,16 +33,18 @@ import {
 
 // constants and types
 import { INVALID_VALUES, MISSING_TOURNAMENT_RECORD } from '@Constants/errorConditionConstants';
+import type { FactoryEngine, TournamentRecords } from '@Types/factoryTypes';
+import type { Directives } from '@Assemblies/engines/types/engineTypes';
 import type { LoadedFootprint } from '@Global/state/loadedFootprint';
 import type { StampScope } from '@Constants/stampScopeConstants';
+import type { Tournament } from '@Types/tournamentTypes';
 import { SUCCESS } from '@Constants/resultConstants';
-import { FactoryEngine } from '@Types/factoryTypes';
 
 export function engineStart(engine: FactoryEngine, engineInvoke: any): void {
-  engine.importMethods = (methods, collections, depth, global) =>
+  engine.importMethods = (methods: unknown, collections?: boolean | string[], depth?: number, global?: boolean) =>
     methodImporter(engine, engineInvoke, methods, collections, depth, global);
-  engine.getTournament = (params?) => getTournament(params);
-  engine.getState = (params?) =>
+  engine.getTournament = (params?: Parameters<typeof getTournament>[0]) => getTournament(params);
+  engine.getState = (params?: Parameters<typeof getState>[0]) =>
     getState({
       convertExtensions: params?.convertExtensions,
       removeExtensions: params?.removeExtensions,
@@ -52,11 +54,11 @@ export function engineStart(engine: FactoryEngine, engineInvoke: any): void {
     setTournamentRecords({});
     return processResult(engine);
   };
-  engine.devContext = (contextCriteria) => {
+  engine.devContext = (contextCriteria?: Parameters<typeof setDevContext>[0]) => {
     setDevContext(contextCriteria);
     return processResult(engine);
   };
-  engine.getDevContext = (contextCriteria) => getDevContext(contextCriteria);
+  engine.getDevContext = (contextCriteria?: Parameters<typeof getDevContext>[0]) => getDevContext(contextCriteria);
   for (const method of BASE_REMOVED_METHODS) {
     engine[method] = () => {
       const result = removedMethodResult(method);
@@ -80,23 +82,23 @@ export function engineStart(engine: FactoryEngine, engineInvoke: any): void {
   };
   engine.getLoadedFootprint = (tournamentId?: string) =>
     getLoadedFootprint(getTournamentRecord(tournamentId ?? getTournamentId()));
-  engine.saveDrawDeletions = (flag) => {
+  engine.saveDrawDeletions = (flag?: boolean) => {
     const result = setSaveDrawDeletions(flag);
     return processResult(engine, result);
   };
   engine.getSaveDrawDeletions = () => getSaveDrawDeletions();
-  engine.auditAuthorityServer = (flag) => {
+  engine.auditAuthorityServer = (flag?: boolean) => {
     const result = setAuditAuthorityServer(flag);
     return processResult(engine, result);
   };
   engine.getAuditAuthorityServer = () => getAuditAuthorityServer();
   // Determinism hooks (golden corpus C1b). Process-wide: a run configuration, not
   // request state. No argument restores the default.
-  engine.setRandomSource = (source) => {
+  engine.setRandomSource = (source?: Parameters<typeof setRandomSource>[0]) => {
     const result = setRandomSource(source);
     return processResult(engine, result);
   };
-  engine.setClock = (clock) => {
+  engine.setClock = (clock?: Parameters<typeof setClock>[0]) => {
     const result = setClock(clock);
     return processResult(engine, result);
   };
@@ -112,19 +114,23 @@ export function engineStart(engine: FactoryEngine, engineInvoke: any): void {
     setTournamentId(tournamentId);
     return { ...SUCCESS, tournamentId };
   };
-  engine.setState = (records, deepCopyOption, deepCopyAttributes) => {
+  engine.setState = (
+    records: Tournament | Tournament[] | TournamentRecords | undefined,
+    deepCopyOption,
+    deepCopyAttributes,
+  ) => {
     setDeepCopy(deepCopyOption, deepCopyAttributes);
     const result = setState(records, deepCopyOption);
     return processResult(engine, result);
   };
-  engine.setTournamentId = (tournamentId) => setTournamentId(tournamentId);
+  engine.setTournamentId = (tournamentId?: string) => setTournamentId(tournamentId);
   engine.getTournamentId = () => getTournamentId();
-  engine.setTournamentRecord = (tournamentRecord, deepCopyOption, deepCopyAttributes) => {
+  engine.setTournamentRecord = (tournamentRecord: Tournament | undefined, deepCopyOption, deepCopyAttributes) => {
     setDeepCopy(deepCopyOption, deepCopyAttributes);
     const result = setTournamentRecord(tournamentRecord, deepCopyOption);
     return processResult(engine, result);
   };
-  engine.removeTournamentRecord = (tournamentId) => {
+  engine.removeTournamentRecord = (tournamentId: string) => {
     const result = removeTournamentRecord(tournamentId);
     return processResult(engine, result);
   };
@@ -138,8 +144,8 @@ export function engineStart(engine: FactoryEngine, engineInvoke: any): void {
   engine.q = buildQueryFacade(engine);
   engine.inspect = () => inspect();
   // Preview and preflight dispatch in a private child scope.
-  engine.dryRun = (directives) => dryRun(engine, directives);
-  engine.explain = (method, params) => explain(engine, method, params);
+  engine.dryRun = (directives: Directives<string>) => dryRun(engine, directives);
+  engine.explain = (method: string, params?: Record<string, unknown>) => explain(engine, method, params);
   const bus = createEventBus();
   engine.on = bus.on;
   engine.once = bus.once;

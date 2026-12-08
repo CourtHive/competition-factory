@@ -97,16 +97,25 @@ function writeTimeItem(params: AddTimeItemArgs) {
     timeItem.createdAt ??= nowIso();
   }
 
-  if (removePriorValues) element.timeItems = element.timeItems.filter(({ itemType }) => timeItem.itemType !== itemType);
+  if (removePriorValues)
+    element.timeItems = element.timeItems.filter(({ itemType }: TimeItem) => timeItem.itemType !== itemType);
 
-  // if priorValues are being remvoed and there is no new itemValue, do not add by pushing
-  const doNotAdd = removePriorValues && !timeItem.itemValue;
+  // removing prior values with no new value clears the item; false and 0 are values and are stored
+  const doNotAdd = removePriorValues && (timeItem.itemValue === undefined || timeItem.itemValue === null);
   if (!doNotAdd) element.timeItems.push(timeItem);
 
   return { ...SUCCESS };
 }
 
-function hasEquivalentTimeItem({ element, duplicateValues, timeItem }) {
+function hasEquivalentTimeItem({
+  element,
+  duplicateValues,
+  timeItem,
+}: {
+  element: { timeItems?: TimeItem[] };
+  duplicateValues: boolean;
+  timeItem: TimeItem;
+}) {
   // check if timeItem with equivalent value already exists
   const { itemType, itemSubTypes, itemValue } = timeItem;
   const existingTimeItem =
@@ -118,7 +127,8 @@ function hasEquivalentTimeItem({ element, duplicateValues, timeItem }) {
     })?.timeItem;
 
   return (
-    existingTimeItem && JSON.stringify(existingTimeItem?.itemValue) === JSON.stringify(itemValue) && !duplicateValues
+    // compared with object keys in a fixed order, so the same fields in another order are the same value
+    existingTimeItem && canonical(existingTimeItem?.itemValue) === canonical(itemValue) && !duplicateValues
   );
 }
 
@@ -252,7 +262,7 @@ export function addEventTimeItem(params: AddTimeItemArgs & { disableNotice?: boo
   return tournamentRecord && !disableNotice ? withEventChangeNotice({ tournamentRecord, event }, write) : write();
 }
 
-export function resetTimeItems({ element }) {
+export function resetTimeItems({ element }: { element?: { timeItems?: TimeItem[] } | null }) {
   if (!element) return { error: MISSING_VALUE };
   element.timeItems = [];
   return { ...SUCCESS };
@@ -321,4 +331,16 @@ export function appendFirstClassOrTimeItem(params?: AppendFirstClassOrTimeItemAr
   }
 
   return { ...SUCCESS, attestation };
+}
+
+function canonical(value: unknown): string {
+  return JSON.stringify(value, (_key, inner) =>
+    inner && typeof inner === 'object' && !Array.isArray(inner)
+      ? Object.fromEntries(
+          Object.keys(inner)
+            .sort()
+            .map((key) => [key, inner[key]]),
+        )
+      : inner,
+  );
 }

@@ -48,7 +48,12 @@ type AddParticipantType = {
   participantsIndex?: ParticipantsIndex;
 };
 
-function validateBaseParticipant(participant, participantId, tournamentRecord, participantsIndex?: ParticipantsIndex) {
+function validateBaseParticipant(
+  participant: AddParticipantType['participant'],
+  participantId: string,
+  tournamentRecord: Tournament,
+  participantsIndex?: ParticipantsIndex,
+) {
   if (!participant) return { error: MISSING_PARTICIPANT };
   const idExists = participantsIndex
     ? participantsIndex.ids.has(participantId)
@@ -70,7 +75,13 @@ function validateBaseParticipant(participant, participantId, tournamentRecord, p
   return undefined;
 }
 
-function validateTeamGroupParticipant({ participant, tournamentIndividualParticipantIds }) {
+function validateTeamGroupParticipant({
+  participant,
+  tournamentIndividualParticipantIds,
+}: {
+  participant: AddParticipantType['participant'];
+  tournamentIndividualParticipantIds: Set<string>;
+}) {
   const stack = 'addParticipant';
 
   if (participant.individualParticipantIds?.length) {
@@ -127,7 +138,10 @@ export function addParticipant(params: AddParticipantType): AddParticipantResult
 export function planAddParticipant(params: AddParticipantType): ParticipantPlan {
   const stack = 'addParticipant';
 
-  const { participantsIndex, returnParticipant, disableNotice, participant } = params;
+  const { participantsIndex, returnParticipant, disableNotice } = params;
+  // the caller's participant is never written to: a copy takes the minted id and normalizations and is stored, and a
+  // further copy is what returnParticipant reports
+  const participant = params.participant && makeDeepCopy(params.participant, false, true);
 
   const tournamentRecord = params.tournamentId
     ? params.tournamentRecords?.[params.tournamentId]
@@ -188,13 +202,19 @@ export function planAddParticipant(params: AddParticipantType): ParticipantPlan 
   };
 }
 
-function planIndividual({ participant, name, writes }) {
+type IndividualPlanArgs = {
+  participant: AddParticipantType['participant'];
+  name?: string;
+  writes: (() => void)[];
+};
+
+function planIndividual({ participant, name, writes }: IndividualPlanArgs) {
   const { person } = participant;
   if (isUnrecognizedSex(person?.sex)) {
     return decorateResult({
       result: { error: INVALID_VALUES },
       info: UNRECOGNIZED_SEX_INFO,
-      context: { sex: person.sex },
+      context: { sex: person!.sex },
       stack: 'addParticipant',
     });
   }
@@ -236,10 +256,14 @@ function planParticipantDetails({ params, tournamentParticipants, participant, n
     if (pair && 'existing' in pair) {
       const existing = pair.existing;
       const result = { ...SUCCESS, existingParticipant: true, participant: existing };
+      // as for a new participant, the existing pair is returned only when asked for
       return {
         writes,
         result,
-        committedResult: () => ({ ...result, participant: returnParticipant && makeDeepCopy(existing) }),
+        committedResult: () =>
+          returnParticipant
+            ? { ...result, participant: makeDeepCopy(existing) }
+            : { ...SUCCESS, existingParticipant: true },
       };
     }
     if (pair && 'error' in pair) return { result: pair };

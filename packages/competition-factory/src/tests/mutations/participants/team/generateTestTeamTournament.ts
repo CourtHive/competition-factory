@@ -19,7 +19,8 @@ export function generateTeamTournament(params?) {
     singlesCount = 2,
     drawSize = 8,
   } = params || {};
-  const valueGoal = Math.ceil((doublesCount + singlesCount) / 2);
+  // a caller's valueGoal is stored as given; without one, a majority of the rubbers is computed
+  const valueGoal = params?.valueGoal ?? Math.ceil((doublesCount + singlesCount) / 2);
   const tieFormat = {
     winCriteria: { valueGoal },
     collectionDefinitions: [

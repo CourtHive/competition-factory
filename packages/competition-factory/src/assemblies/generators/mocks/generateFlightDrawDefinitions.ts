@@ -15,8 +15,14 @@ import {
 } from './recordedWrites';
 
 // constants
-import { DRAW_DEFINITION_NOT_FOUND, ErrorType, STRUCTURE_NOT_FOUND } from '@Constants/errorConditionConstants';
+import {
+  DRAW_DEFINITION_NOT_FOUND,
+  ErrorType,
+  INVALID_VALUES,
+  STRUCTURE_NOT_FOUND,
+} from '@Constants/errorConditionConstants';
 import { MAIN, ROUND_ROBIN_WITH_PLAYOFF } from '@Constants/drawDefinitionConstants';
+import type { MockCompletionOptions, MockDrawProfile } from '@Types/mocksTypes';
 import { DrawDefinition, Event, Tournament } from '@Types/tournamentTypes';
 import { PARTICIPANT_ID } from '@Constants/attributeConstants';
 import { SUCCESS } from '@Constants/resultConstants';
@@ -36,11 +42,11 @@ export function generateFlightDrawDefinitions({
   /** results to apply once the tournament is scheduled (see generateEventWithDraw), instead of now */
   deferredOutcomes?: (() => { error?: ErrorType } | undefined)[];
   random?: () => number;
-  matchUpStatusProfile?: any;
+  matchUpStatusProfile?: MockCompletionOptions['matchUpStatusProfile'];
   completeAllMatchUps?: boolean | string;
   randomWinningSide?: boolean;
   tournamentRecord: Tournament;
-  drawProfiles: any[];
+  drawProfiles: MockDrawProfile[];
   isMock?: boolean;
   event: Event;
 }): {
@@ -71,9 +77,11 @@ export function generateFlightDrawDefinitions({
 
     if (!generate) continue;
 
-    const seedingScaleName = categoryName || eventName;
+    // an event with neither category nor name (one added without them, then modified) is still seeded: its id names
+    // the scale, which the seeding scale items and the draw's seedingScaleName then share
+    const seedingScaleName = categoryName || eventName || event.eventId;
 
-    applySeeding({
+    const seedingResult = applySeeding({
       drawParticipantIds: drawEntries.filter(xa(PARTICIPANT_ID)).map(xa(PARTICIPANT_ID)),
       seedingScaleName,
       tournamentRecord,
@@ -81,6 +89,7 @@ export function generateFlightDrawDefinitions({
       startDate,
       eventType,
     });
+    if (seedingResult?.error) return { error: seedingResult.error, drawIds: [] };
 
     const genResult = generateAndAddDraw({
       drawProfile: drawProfiles[index],
@@ -141,11 +150,21 @@ export function generateFlightDrawDefinitions({
   return { ...SUCCESS, drawIds };
 }
 
-function applySeeding({ drawParticipantIds, seedingScaleName, tournamentRecord, seedsCount, startDate, eventType }) {
-  if (!tournamentRecord || !seedsCount || seedsCount > drawParticipantIds.length) return;
+function applySeeding({
+  drawParticipantIds,
+  seedingScaleName,
+  tournamentRecord,
+  seedsCount,
+  startDate,
+  eventType,
+}): { error?: ErrorType } | undefined {
+  if (!tournamentRecord || seedsCount == null) return undefined;
+  // a count that is not a whole number is refused rather than read as no seeds
+  if (!Number.isInteger(seedsCount) || seedsCount < 0) return { error: INVALID_VALUES };
+  // more seeds than the flight has participants seeds every participant, as the draw caps its seed limit at its entries
+  const seededCount = Math.min(seedsCount, drawParticipantIds.length);
 
-  const scaleValues = generateRange(1, seedsCount + 1);
-  scaleValues.forEach((scaleValue, index) => {
+  for (const [index, scaleValue] of generateRange(1, seededCount + 1).entries()) {
     const scaleItem = {
       scaleValue,
       scaleName: seedingScaleName,
@@ -154,13 +173,14 @@ function applySeeding({ drawParticipantIds, seedingScaleName, tournamentRecord, 
       scaleDate: startDate,
     };
 
-    const participantId = drawParticipantIds[index];
-    setParticipantScaleItemRecorded({
+    const result = setParticipantScaleItemRecorded({
+      participantId: drawParticipantIds[index],
       tournamentRecord,
-      participantId,
       scaleItem,
     });
-  });
+    if (result.error) return { error: result.error };
+  }
+  return undefined;
 }
 
 function generateAndAddDraw({
@@ -211,11 +231,19 @@ function generateAndAddDraw({
   return { drawDefinition };
 }
 
+type FlightCompletion = Pick<
+  Parameters<typeof generateFlightDrawDefinitions>[0],
+  'matchUpStatusProfile' | 'completeAllMatchUps' | 'randomWinningSide' | 'tournamentRecord' | 'random' | 'event'
+> &
+  Pick<MockDrawProfile, 'completionGoal' | 'outcomes' | 'drawType' | 'matchUpFormat'> & {
+    drawDefinition: DrawDefinition;
+  };
+
 /**
  * A flight's draw is completed as a drawProfiles draw is: its completionGoal first, then its defined outcomes, then
  * every matchUp left when completeAllMatchUps is set and no goal is (a goal wins: exactly that many are completed).
  */
-function completeFlightMatchUps(params) {
+function completeFlightMatchUps(params: FlightCompletion) {
   const { completionGoal, completeAllMatchUps, outcomes, tournamentRecord, drawDefinition, event } = params;
   if (completionGoal) {
     const goalResult = completeFlightPass({ ...params, completeAllMatchUps: false });
@@ -243,7 +271,7 @@ function completeFlightPass({
   drawType,
   random,
   event,
-}) {
+}: FlightCompletion) {
   const result = completeDrawMatchUps({
     completeAllMatchUps: !completionGoal && completeAllMatchUps,
     matchUpStatusProfile,

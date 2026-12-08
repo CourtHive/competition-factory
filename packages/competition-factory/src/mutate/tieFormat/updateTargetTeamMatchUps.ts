@@ -4,6 +4,7 @@ import { copyTieFormat } from '@Query/hierarchical/tieFormats/copyTieFormat';
 import { getAppliedPolicies } from '@Query/extensions/getAppliedPolicies';
 
 // constants
+import type { DrawDefinition, Event, MatchUp, TieFormat, Tournament } from '@Types/tournamentTypes';
 import { SUCCESS } from '@Constants/resultConstants';
 
 export function updateTargetTeamMatchUps({
@@ -13,6 +14,13 @@ export function updateTargetTeamMatchUps({
   targetMatchUps,
   tieFormat,
   event,
+}: {
+  updateInProgressMatchUps?: boolean;
+  tournamentRecord?: Tournament;
+  drawDefinition: DrawDefinition;
+  targetMatchUps: MatchUp[];
+  tieFormat: TieFormat;
+  event?: Event;
 }) {
   for (const targetMatchUp of targetMatchUps) {
     const hasTieFormat = !!targetMatchUp.tieFormat;

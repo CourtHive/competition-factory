@@ -8,7 +8,7 @@ import { writeAdHocRoster } from './adHocRoster';
 import { overlap } from '@Tools/arrays';
 
 // constants and types
-import type { DrawDefinition, Event, MatchUp, Tournament } from '@Types/tournamentTypes';
+import type { DrawDefinition, Event, MatchUp, Structure, Tournament } from '@Types/tournamentTypes';
 import { ROUND_OUTCOME } from '@Constants/drawDefinitionConstants';
 import { SUCCESS } from '@Constants/resultConstants';
 import { ResultType } from '@Types/factoryTypes';
@@ -47,11 +47,12 @@ export function addAdHocMatchUps(params: AddAdHocMatchUpsParams): ResultType {
 
   if (!validMatchUps(matchUps)) return { error: INVALID_VALUES, info: mustBeAnArray('matchUps') };
 
-  const structure = drawDefinition.structures?.find((structure) => structure.structureId === structureId);
+  const structure = drawDefinition.structures?.find((structure: Structure) => structure.structureId === structureId);
   if (!structure) return { error: STRUCTURE_NOT_FOUND };
 
-  const existingMatchUps = structure?.matchUps;
-  const structureHasRoundPositions = existingMatchUps.find((matchUp) => !!matchUp.roundPosition);
+  // a stored structure may omit matchUps; it holds none
+  const existingMatchUps: MatchUp[] = structure.matchUps ?? [];
+  const structureHasRoundPositions = existingMatchUps.find((matchUp: MatchUp) => !!matchUp.roundPosition);
 
   if (structure.structures || structureHasRoundPositions || structure.finishingPosition === ROUND_OUTCOME) {
     return { error: INVALID_STRUCTURE };
@@ -77,6 +78,7 @@ export function addAdHocMatchUps(params: AddAdHocMatchUpsParams): ResultType {
     };
   }
 
+  structure.matchUps = existingMatchUps;
   structure.matchUps.push(...matchUps);
   // a participant the new matchUps put on a side joins the roster (`writeAdHocRoster`)
   writeAdHocRoster({ tournamentRecord, drawDefinition, structure, event });

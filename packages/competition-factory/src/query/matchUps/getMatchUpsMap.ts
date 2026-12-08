@@ -75,12 +75,13 @@ export function getMappedStructureMatchUps({
   inContext,
 }: GetMappedStructureMatchUpsArgs) {
   mappedMatchUps = matchUpsMap?.mappedMatchUps ?? mappedMatchUps;
-  const structureMatchUpsMap = mappedMatchUps[structureId];
+  // with neither map there are no matchUps to return
+  const structureMatchUpsMap = mappedMatchUps?.[structureId];
   const itemStructureMatchUps = (structureMatchUpsMap?.itemStructureIds ?? [])
-    .map((itemStructureId) => {
+    .map((itemStructureId: string) => {
       const { matchUps, structureName } = mappedMatchUps[itemStructureId];
       if (inContext) {
-        return matchUps.map((matchUp) => {
+        return matchUps.map((matchUp: MatchUp) => {
           return Object.assign(makeDeepCopy(matchUp, true, true), {
             containerStructureId: structureId,
             structureId: itemStructureId,

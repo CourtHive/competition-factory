@@ -4,7 +4,9 @@ import { analyzeMatchUp } from '@Query/matchUp/analyzeMatchUp';
 // Fixtures
 import { FORMAT_STANDARD } from '@Fixtures/scoring/matchUpFormats';
 
-function generateSetScores(setValues) {
+type SetValues = readonly (readonly (number | undefined)[])[];
+
+function generateSetScores(setValues: SetValues) {
   return setValues.map(([side1Score, side2Score, side1TiebreakScore, side2TiebreakScore], index) => {
     return {
       side1Score,
@@ -18,7 +20,7 @@ function generateSetScores(setValues) {
 
 type GenerateMatchUpOutcomeArgs = {
   matchUpFormat?: string;
-  setValues: any[];
+  setValues: SetValues;
 };
 
 export function generateMatchUpOutcome({
@@ -41,24 +43,16 @@ export function generateMatchUpOutcome({
     matchUp: { score: { sets }, matchUpFormat },
   });
   const { calculatedWinningSide: winningSide } = analysis;
-  let scoreStringSide1;
-  let scoreStringSide2;
   const outcome = {
     matchUpFormat,
     sets,
   };
-  const winnerPerspective = generateScoreString(outcome);
-  const loserPerspective = generateScoreString({
+  // without a winningSide the sets are written in side order, so each string already reads from its own side
+  const scoreStringSide1 = generateScoreString(outcome);
+  const scoreStringSide2 = generateScoreString({
     ...outcome,
     reversed: true,
   });
-  if (winningSide) {
-    scoreStringSide1 = winningSide === 1 ? winnerPerspective : loserPerspective;
-    scoreStringSide2 = winningSide === 1 ? loserPerspective : winnerPerspective;
-  } else {
-    scoreStringSide1 = winnerPerspective;
-    scoreStringSide2 = loserPerspective;
-  }
   const score = {
     sets,
     scoreStringSide1,

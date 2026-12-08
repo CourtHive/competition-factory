@@ -6,6 +6,7 @@ import { findEvent } from '@Acquire/findEvent';
 import { MISSING_POLICY_DEFINITION, MISSING_TOURNAMENT_RECORD } from '@Constants/errorConditionConstants';
 import { POLICY_TYPE_RANKING_POINTS } from '@Constants/policyConstants';
 import { QUALIFYING, MAIN } from '@Constants/drawDefinitionConstants';
+import type { AwardProfile } from '@Types/rankingTypes';
 import { PolicyDefinitions } from '@Types/factoryTypes';
 import { SUCCESS } from '@Constants/resultConstants';
 import { Tournament } from '@Types/tournamentTypes';
@@ -61,7 +62,7 @@ export function getApplicableAwardProfileLevels({
   return { levels, ...SUCCESS };
 }
 
-function collectCandidateLevels(awardProfiles): number[] {
+function collectCandidateLevels(awardProfiles: AwardProfile[]): number[] {
   const levels = new Set<number>();
 
   for (const profile of awardProfiles) {
@@ -72,7 +73,7 @@ function collectCandidateLevels(awardProfiles): number[] {
 
   // For profiles with maxLevel but no explicit levels array,
   // ensure we test levels 1..maxLevel
-  const maxLevelValues = awardProfiles.filter((p) => p.maxLevel !== undefined).map((p) => p.maxLevel);
+  const maxLevelValues = awardProfiles.filter((p) => p.maxLevel !== undefined).map((p) => p.maxLevel!);
   if (maxLevelValues.length) {
     const upperBound = Math.max(...maxLevelValues);
     for (let i = 1; i <= upperBound; i++) levels.add(i);
@@ -81,7 +82,11 @@ function collectCandidateLevels(awardProfiles): number[] {
   return [...levels].sort((a, b) => a - b);
 }
 
-function resolveScope({ tournamentRecord, eventId, drawId }) {
+function resolveScope({
+  tournamentRecord,
+  eventId,
+  drawId,
+}: Pick<GetApplicableAwardProfileLevelsArgs, 'tournamentRecord' | 'eventId' | 'drawId'>) {
   const found = findEvent({ tournamentRecord, eventId, drawId });
   const event = found.event;
   const drawDefinition = found.drawDefinition;
@@ -94,7 +99,11 @@ function resolveScope({ tournamentRecord, eventId, drawId }) {
   };
 }
 
-function filterLevelsByScope(candidateLevels: number[], awardProfiles, scope): number[] {
+function filterLevelsByScope(
+  candidateLevels: number[],
+  awardProfiles: AwardProfile[],
+  scope: ReturnType<typeof resolveScope>,
+): number[] {
   const { eventType, drawType, category, gender } = scope;
 
   return candidateLevels.filter((level) =>

@@ -4,7 +4,7 @@ import { validMatchUps } from '@Validators/validMatchUp';
 import { generateRange } from '@Tools/arrays';
 
 // constants and types
-import { MISSING_MATCHUPS } from '@Constants/errorConditionConstants';
+import { INVALID_VALUES, MISSING_MATCHUPS } from '@Constants/errorConditionConstants';
 import { ResultType } from '@Types/factoryTypes';
 import { MatchUp } from '@Types/tournamentTypes';
 
@@ -60,8 +60,11 @@ export function addFinishingRounds({
 
   const roundMatchUpsCountArray = Object.values(roundProfile ?? {}).map(finishingRoundRuntime.matchUpsCount);
 
+  // set when finishingPositionLimit is below a round's lowest position
+  let belowRange = false;
+
   // returns a range for array of possible finishing drawPositions
-  const finishingRange = (positionRange, winner?) => {
+  const finishingRange = (positionRange: number[], winner?: boolean) => {
     let minFinishingPosition = Math.min(...positionRange);
 
     // only modify for qualifying when the minFinishingPosition is 1
@@ -70,8 +73,11 @@ export function addFinishingRounds({
       minFinishingPosition = minQualifyingPosition;
     }
     let maxFinishingPosition = Math.max(...positionRange);
-    if (finishingPositionLimit && maxFinishingPosition > finishingPositionLimit)
+    // a limit caps the range; one below the range's lowest position cannot (see the refusal below)
+    if (finishingPositionLimit && maxFinishingPosition > finishingPositionLimit) {
+      if (minFinishingPosition > finishingPositionLimit) belowRange = true;
       maxFinishingPosition = finishingPositionLimit;
+    }
     return [minFinishingPosition, maxFinishingPosition];
   };
 
@@ -110,6 +116,10 @@ export function addFinishingRounds({
         return { [roundNumber]: finishingData };
       }),
     );
+
+  // a finishing limit below a round's lowest position would give that round an inverted range, e.g. [3, 2]:
+  // refused before any matchUp is stamped
+  if (belowRange) return { error: INVALID_VALUES, info: 'finishingPositionLimit is below a round lowest position' };
 
   const logMissingRound = finishingRoundRuntime.logger?.();
   matchUps.filter(Boolean).forEach((matchUp) => {

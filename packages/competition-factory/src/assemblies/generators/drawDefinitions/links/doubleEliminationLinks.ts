@@ -1,19 +1,33 @@
 import { BOTTOM_UP, TOP_DOWN, LOSER, WINNER } from '@Constants/drawDefinitionConstants';
 
-export function doubleEliminationLinks({ mainStructure, consolationStructure, deciderStructure }) {
+import type { MatchUp, Structure } from '@Types/tournamentTypes';
+
+type EliminationRounds = Pick<Structure, 'structureId'> & {
+  matchUps: (MatchUp & { roundNumber: number })[];
+};
+
+export function doubleEliminationLinks({
+  mainStructure,
+  consolationStructure,
+  deciderStructure,
+}: {
+  mainStructure: EliminationRounds;
+  consolationStructure: EliminationRounds;
+  deciderStructure: Pick<EliminationRounds, 'structureId'>;
+}) {
   const consolationMatchUps = consolationStructure.matchUps;
 
   // roundsFed are those rounds which are generated with drawPositions (not undefined or undefined)
-  const roundsFed = consolationMatchUps.reduce((rf, matchUp) => {
+  const roundsFed = consolationMatchUps.reduce<number[]>((rf, matchUp) => {
     const drawPositions = (matchUp.drawPositions ?? []).filter(Boolean);
     return drawPositions.length && !rf.includes(matchUp.roundNumber) ? rf.concat(matchUp.roundNumber) : rf;
   }, []);
 
-  const mainFinalRound = mainStructure.matchUps.reduce((finalRound, matchUp) => {
+  const mainFinalRound = mainStructure.matchUps.reduce<number | undefined>((finalRound, matchUp) => {
     return !finalRound || matchUp.roundNumber > finalRound ? matchUp.roundNumber : finalRound;
   }, undefined);
 
-  const consolationFinalRound = consolationStructure.matchUps.reduce((finalRound, matchUp) => {
+  const consolationFinalRound = consolationStructure.matchUps.reduce<number | undefined>((finalRound, matchUp) => {
     return !finalRound || matchUp.roundNumber > finalRound ? matchUp.roundNumber : finalRound;
   }, undefined);
 

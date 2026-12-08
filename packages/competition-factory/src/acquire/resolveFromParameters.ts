@@ -2,8 +2,9 @@ import { isObject, isString } from '@Tools/objects';
 import { findMatchUp } from '@Acquire/findMatchUp';
 
 // constants
-import { ErrorType, INVALID_VALUES, NOT_FOUND } from '@Constants/errorConditionConstants';
+import { ErrorType, INVALID_VALUES, NOT_FOUND, STRUCTURE_NOT_FOUND } from '@Constants/errorConditionConstants';
 import { MATCHUP, STRUCTURE } from '@Constants/attributeConstants';
+import type { Structure } from '@Types/tournamentTypes';
 
 type Params = { [key: string]: any };
 type ParamsToResolve = {
@@ -31,9 +32,10 @@ export function resolveFromParameters(params: Params, paramsToResolve: ParamsToR
 function findResolution({ params, param, attr, error }) {
   if (param === STRUCTURE && isObject(params.drawDefinition) && isString(params.structureId)) {
     const result = (params.drawDefinition.structures ?? []).find(
-      ({ structureId }) => structureId === params.structureId,
+      ({ structureId }: Pick<Structure, 'structureId'>) => structureId === params.structureId,
     );
-    return !result.length && error ? { error } : { structure: result };
+    // the structure when the draw holds it; otherwise the caller's error, or STRUCTURE_NOT_FOUND when none is supplied
+    return result ? { structure: result } : { error: error ?? STRUCTURE_NOT_FOUND };
   }
 
   if (param === MATCHUP) {

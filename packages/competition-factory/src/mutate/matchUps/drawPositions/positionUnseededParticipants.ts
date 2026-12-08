@@ -11,13 +11,36 @@ import { pushGlobalLog } from '@Functions/global/globalLog';
 import { findStructure } from '@Acquire/findStructure';
 import { shuffleArray } from '@Tools/arrays';
 
+import type { DrawDefinition, Event, Structure, Tournament } from '@Types/tournamentTypes';
+import type { HydratedMatchUp, HydratedParticipant } from '@Types/hydrated';
+import type { SeedBlockInfo } from '@Query/drawDefinition/seedGetter';
+import type { MatchUpsMap } from '@Types/factoryTypes';
+
 // constants
-import { INSUFFICIENT_DRAW_POSITIONS } from '@Constants/errorConditionConstants';
+import { INSUFFICIENT_DRAW_POSITIONS, STRUCTURE_NOT_FOUND } from '@Constants/errorConditionConstants';
 import { PLAY_OFF, QUALIFYING } from '@Constants/drawDefinitionConstants';
 import { DIRECT_ENTRY_STATUSES } from '@Constants/entryStatusConstants';
 import { POLICY_TYPE_AVOIDANCE } from '@Constants/policyConstants';
 import { ROUND_TARGET } from '@Constants/extensionConstants';
 import { SUCCESS } from '@Constants/resultConstants';
+
+type UnseededPositionArgs = {
+  provisionalPositioning?: boolean;
+  inContextDrawMatchUps?: HydratedMatchUp[];
+  unseededByePositions?: number[];
+  multipleStructures?: boolean;
+  tournamentRecord?: Tournament;
+  drawDefinition: DrawDefinition;
+  seedBlockInfo?: SeedBlockInfo;
+  participants?: HydratedParticipant[];
+  matchUpsMap?: MatchUpsMap;
+  structureId?: string;
+  structure?: Structure;
+  randomizePositions?: boolean;
+  drawSize?: number;
+  event?: Event;
+  random?: () => number;
+};
 
 export function positionUnseededParticipants({
   provisionalPositioning,
@@ -35,11 +58,12 @@ export function positionUnseededParticipants({
   drawSize,
   event,
   random,
-}) {
+}: UnseededPositionArgs) {
   const stack = 'positionUnseededParticipants';
 
-  if (!structure) ({ structure } = findStructure({ drawDefinition, structureId }));
-  if (!structureId) ({ structureId } = structure);
+  structure ??= findStructure({ drawDefinition, structureId }).structure;
+  if (!structure) return decorateResult({ result: { error: STRUCTURE_NOT_FOUND }, stack });
+  if (!structureId) structureId = structure.structureId;
 
   const { positionAssignments } = structureAssignedDrawPositions({ structure });
   // Callers may omit drawSize (TMX positions a structure without it; so do playoff and voluntary consolation
@@ -130,7 +154,7 @@ export function positionUnseededParticipants({
       drawSize: effectiveDrawSize,
       entries,
       random,
-    });
+    } as Parameters<typeof randomUnseededSeparation>[0]);
   } else {
     return randomUnseededDistribution({
       provisionalPositioning,
@@ -166,6 +190,11 @@ function randomUnseededDistribution({
   drawSize,
   event,
   random,
+}: UnseededPositionArgs & {
+  unseededParticipantIds: string[];
+  unfilledDrawPositions: number[];
+  structureId: string;
+  drawSize: number;
 }) {
   // Preserve the two-entrant ordering except when anonymous qualifier placeholders follow this pass.
   const shuffledDrawPositions =
@@ -196,7 +225,7 @@ function randomUnseededDistribution({
         matchUpsMap,
         structureId,
         event,
-      });
+      } as Parameters<typeof assignDrawPosition>[0]);
       if (result?.error) pushGlobalLog({ method: 'positionUnseededParticipants', result });
       if (result?.error) return decorateResult({ result, stack: 'randomUnseededDistribution' });
     }

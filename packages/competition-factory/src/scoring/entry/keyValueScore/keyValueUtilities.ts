@@ -3,16 +3,23 @@ import { tiebreakMargin } from '@Helpers/matchUpFormatCode/formatUtilities';
 import { parse } from '@Helpers/matchUpFormatCode/parse';
 import { arrayIndices } from '@Tools/arrays';
 
+import type { KeyedSet, ScoreEntryState } from './keyValueScore';
+
 import {
   SET_TIEBREAK_BRACKETS,
   MATCH_TIEBREAK_BRACKETS,
   OUTCOMES,
   MATCH_TIEBREAK_JOINER,
   SPACE_CHARACTER,
+  SCORE_JOINER,
   WINNING_STATUSES,
 } from '@Constants/keyValueConstants';
 
-export function addOutcome({ scoreString, lowSide, outcome }) {
+export function addOutcome({
+  scoreString,
+  lowSide,
+  outcome,
+}: Pick<ScoreEntryState, 'scoreString' | 'lowSide'> & { outcome: string }) {
   ({ scoreString } = removeOutcome({ scoreString }));
 
   if (lowSide === 2) {
@@ -24,7 +31,7 @@ export function addOutcome({ scoreString, lowSide, outcome }) {
   }
 }
 
-function removeOutcome({ scoreString }) {
+function removeOutcome({ scoreString }: Pick<ScoreEntryState, 'scoreString'>) {
   if (!scoreString) return { scoreString: '' };
 
   let removed = false;
@@ -43,65 +50,71 @@ function removeOutcome({ scoreString }) {
 
   return { scoreString, removed };
 }
+// a digit string as a number, or undefined when nothing numeric remains; 0 is a score
+function parseScore(value?: string) {
+  const parsed = Number.parseInt(value ?? '');
+  return Number.isNaN(parsed) ? undefined : parsed;
+}
+
 type RemoveFromScoreArgs = {
-  scoreString: string;
+  scoreString?: string;
   lowSide?: number;
-  analysis: any;
-  sets: any[];
+  analysis: Pick<ScoreEntryState['analysis'], 'setFormat'> &
+    Partial<Pick<ScoreEntryState['analysis'], 'isTimedSet' | 'isIncompleteSetScore' | 'isTiebreakEntry'>>;
+  sets: KeyedSet[];
 };
 function processMatchTiebreakRemoval({
   newScore,
   scoreString,
   lastMatchTiebreakOpenBracketIndex,
   lastSet,
-  lowSide,
   NoAD,
   tiebreakTo,
 }) {
-  const matchTiebreakScoreString = newScore.slice(lastMatchTiebreakOpenBracketIndex + 1);
-  const splitScoreString = matchTiebreakScoreString.split(MATCH_TIEBREAK_JOINER);
-  const side1TiebreakScore =
-    (splitScoreString?.length > 0 &&
-      splitScoreString[0] !== undefined &&
-      !Number.isNaN(Number.parseInt(splitScoreString[0])) &&
-      Number.parseInt(splitScoreString[0])) ||
-    undefined;
-  const side2TiebreakScore =
-    (splitScoreString?.length > 1 &&
-      splitScoreString[1] !== undefined &&
-      !Number.isNaN(Number.parseInt(splitScoreString[1])) &&
-      Number.parseInt(splitScoreString[1])) ||
-    undefined;
-  const matchTiebreakScores = [side1TiebreakScore, side2TiebreakScore];
+  const opening = scoreString.slice(0, lastMatchTiebreakOpenBracketIndex + 1);
+  const [priorSide1, priorSide2] = scoreString
+    .slice(lastMatchTiebreakOpenBracketIndex + 1)
+    .split(MATCH_TIEBREAK_JOINER)
+    .map(parseScore);
+  const [side1TiebreakScore, side2TiebreakScore] = newScore
+    .slice(lastMatchTiebreakOpenBracketIndex + 1)
+    .split(MATCH_TIEBREAK_JOINER)
+    .map(parseScore);
+  let matchTiebreakScores = [side1TiebreakScore, side2TiebreakScore];
   let isIncompleteScore = false;
 
-  if (side2TiebreakScore) {
-    const highIndex = lowSide === 1 ? 1 : 0;
-
-    matchTiebreakScores[highIndex] = (matchTiebreakScores?.[1 - highIndex] || 0) + tiebreakMargin(tiebreakTo, NoAD);
-    if ((matchTiebreakScores[highIndex] || 0) < tiebreakTo) matchTiebreakScores[highIndex] = tiebreakTo;
-
-    newScore = scoreString.slice(0, lastMatchTiebreakOpenBracketIndex + 1);
-    newScore += matchTiebreakScores.join(MATCH_TIEBREAK_JOINER);
+  if (priorSide1 !== undefined && priorSide2 !== undefined && priorSide2 > priorSide1) {
+    // side 2 holds the derived high score, so the entered low score for side 1 is what remains
+    matchTiebreakScores = [priorSide1, undefined];
+    newScore = opening + priorSide1;
+  } else if (side2TiebreakScore !== undefined) {
+    // side 1 holds the derived high score: it is derived again from what remains of the low score.
+    // Without a match tiebreak target in the format there is nothing to derive it from, so the
+    // remaining digits are kept as they stand
+    if (Number.isFinite(tiebreakTo)) {
+      const highScore = side2TiebreakScore + tiebreakMargin(tiebreakTo, NoAD);
+      matchTiebreakScores[0] = Math.max(highScore, tiebreakTo);
+    }
+    newScore = opening + matchTiebreakScores.join(MATCH_TIEBREAK_JOINER);
   } else if (side1TiebreakScore === undefined) {
     newScore = scoreString.slice(0, lastMatchTiebreakOpenBracketIndex);
     isIncompleteScore = true;
   } else {
-    newScore = scoreString.slice(0, lastMatchTiebreakOpenBracketIndex + 1);
-    newScore += side1TiebreakScore;
+    newScore = opening + side1TiebreakScore;
   }
 
-  lastSet.side1TiebreakScore = matchTiebreakScores[0] || 0;
-  lastSet.side2TiebreakScore = matchTiebreakScores[1] || 0;
+  lastSet.side1TiebreakScore = matchTiebreakScores[0] ?? 0;
+  lastSet.side2TiebreakScore = matchTiebreakScores[1] ?? 0;
 
   return { newScore, isIncompleteScore };
 }
 
-function buildSetsForIncompleteScore({ lastSet, sets, analysis }) {
+type ScoreRemovalState = Pick<RemoveFromScoreArgs, 'sets' | 'analysis'> & { lastSet: KeyedSet };
+
+function buildSetsForIncompleteScore({ lastSet, sets, analysis }: ScoreRemovalState) {
   const side1Score = lastSet.side1Score?.toString();
   if (side1Score) {
-    const newSide1Score = side1Score?.slice(0, -1);
-    lastSet.side1Score = (Number.parseInt(newSide1Score) && !Number.isNaN(Number.parseInt(newSide1Score))) || undefined;
+    lastSet.side1Score = parseScore(side1Score.slice(0, -1));
     if (lastSet.side1Score === undefined) lastSet.side2Score = undefined;
   }
   let newSets;
@@ -114,16 +127,14 @@ function buildSetsForIncompleteScore({ lastSet, sets, analysis }) {
   return newSets;
 }
 
-function buildSetsForRemainingNumbers({ lastSet, sets, analysis }) {
+function buildSetsForRemainingNumbers({ lastSet, sets, analysis }: ScoreRemovalState) {
   const side2Score = lastSet.side2Score?.toString();
   const side1Score = lastSet.side1Score?.toString();
-  if (!analysis.isTiebreakEntry && !analysis.isMatchTiebreak) {
+  if (!analysis.isTiebreakEntry) {
     if (lastSet.side2Score) {
-      const newSide2Score = side2Score?.slice(0, -1);
-      lastSet.side2Score = (!isNaN(newSide2Score) && parseInt(newSide2Score)) || undefined;
+      lastSet.side2Score = parseScore(side2Score?.slice(0, -1));
     } else {
-      const newSide1Score = side1Score?.slice(0, -1);
-      lastSet.side1Score = (!isNaN(newSide1Score) && parseInt(newSide1Score)) || undefined;
+      lastSet.side1Score = parseScore(side1Score?.slice(0, -1));
     }
   }
   let newSets;
@@ -145,10 +156,10 @@ function buildSetsForRemainingNumbers({ lastSet, sets, analysis }) {
   return newSets;
 }
 
-export function removeFromScore({ analysis, scoreString, sets, lowSide }: RemoveFromScoreArgs): {
+export function removeFromScore({ analysis, scoreString, sets }: RemoveFromScoreArgs): {
   outcomeRemoved?: boolean;
   scoreString?: string;
-  sets?: any[];
+  sets: KeyedSet[];
 } {
   let newScore, newSets;
   if (!scoreString) return { scoreString, sets };
@@ -159,7 +170,14 @@ export function removeFromScore({ analysis, scoreString, sets, lowSide }: Remove
   scoreString = outcomeRemoved;
   if (removed) return { scoreString, sets, outcomeRemoved: true };
 
-  let lastSet = sets.at(-1) ?? {};
+  // a timed score's joiner is a key of its own: removing it leaves side 1's score as it was
+  if (analysis.isTimedSet && scoreString.endsWith(SCORE_JOINER)) {
+    const lastSet = sets.at(-1);
+    if (lastSet) lastSet.side2Score = undefined;
+    return { scoreString: scoreString.slice(0, -1), sets };
+  }
+
+  let lastSet: KeyedSet = sets.at(-1) ?? {};
   // Looking for the last set which has some values defined
   // setValues Count determines if there are any values other than setNumber
   const setValuesCount = Object.values(lastSet).filter((f) => f !== undefined).length;
@@ -197,7 +215,6 @@ export function removeFromScore({ analysis, scoreString, sets, lowSide }: Remove
         scoreString,
         lastMatchTiebreakOpenBracketIndex,
         lastSet,
-        lowSide,
         NoAD,
         tiebreakTo,
       }));
@@ -234,7 +251,13 @@ export function removeFromScore({ analysis, scoreString, sets, lowSide }: Remove
   return { scoreString, sets };
 }
 
-export function testTiebreakEntry({ brackets = SET_TIEBREAK_BRACKETS, scoreString }) {
+export function testTiebreakEntry({
+  brackets = SET_TIEBREAK_BRACKETS,
+  scoreString,
+}: {
+  brackets?: string;
+  scoreString?: string;
+}) {
   if (!scoreString) return {};
   const [open, close] = brackets.split('');
   const splitScore = scoreString.split('');
@@ -259,7 +282,7 @@ export function checkValidMatchTiebreak({ scoreString }) {
 
 export function lastNumericIndex(str) {
   const arr = str.split('');
-  const arrayIndices = arr.reduce((a, e, i) => {
+  const arrayIndices = arr.reduce((a: number[], e: string, i: number) => {
     if (e.match(/\d+/g)) a.push(i);
     return a;
   }, []);
@@ -287,7 +310,7 @@ export function getMatchUpWinner({ matchUpFormat, matchUpStatus, winningSide, se
   } else {
     const scoreGoal = Math.ceil(bestOf / 2);
     const sideScores = sets?.reduce(
-      (scores, set) => {
+      (scores: number[], set: KeyedSet) => {
         const { winningSide } = set;
         if (winningSide) scores[winningSide - 1]++;
         return scores;
@@ -301,8 +324,6 @@ export function getMatchUpWinner({ matchUpFormat, matchUpStatus, winningSide, se
   }
   return { matchUpWinningSide };
 }
-
-type KeyedSet = { side1Score?: number; side2Score?: number; winningSide?: number; segmentComplete?: boolean };
 
 function aggregateWinner(sets: KeyedSet[] | undefined, exactly: number): number | undefined {
   const closed = (sets ?? []).filter((set) => set.winningSide || set.segmentComplete);

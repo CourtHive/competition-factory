@@ -1,3 +1,5 @@
+import type { PositionAssignment } from '@Types/tournamentTypes';
+
 /**
  *
  * @param {object[]} matchUps
@@ -6,7 +8,13 @@
  * Returns an array of drawPositions which have not been filled
  */
 
-export function getUnfilledPositions({ drawPositionGroups, positionAssignments }) {
+export function getUnfilledPositions({
+  drawPositionGroups,
+  positionAssignments,
+}: {
+  drawPositionGroups: number[][];
+  positionAssignments: PositionAssignment[];
+}) {
   const assignmentMap = Object.assign(
     {},
     ...positionAssignments.map((assignment) => ({

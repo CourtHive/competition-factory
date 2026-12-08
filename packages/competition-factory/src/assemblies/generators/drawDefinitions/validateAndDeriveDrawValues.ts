@@ -12,10 +12,15 @@ import { nextPowerOf2 } from '@Tools/math';
 // constants and types
 import { POLICY_TYPE_MATCHUP_ACTIONS, POLICY_TYPE_SEEDING } from '@Constants/policyConstants';
 import { INVALID_DRAW_TYPE, MISSING_DRAW_SIZE } from '@Constants/errorConditionConstants';
-import { QUALIFIER, STRUCTURE_SELECTED_STATUSES } from '@Constants/entryStatusConstants';
+import { DIRECT_ACCEPTANCE, QUALIFIER, STRUCTURE_SELECTED_STATUSES } from '@Constants/entryStatusConstants';
 import POLICY_SEEDING_DEFAULT from '@Fixtures/policies/POLICY_SEEDING_DEFAULT';
-import { PolicyDefinitions, ResultType } from '@Types/factoryTypes';
-import { DrawTypeUnion, Entry } from '@Types/tournamentTypes';
+import type {
+  GenerateDrawDefinitionArgs,
+  PolicyDefinitions,
+  PolicySeedingProfile,
+  ResultType,
+} from '@Types/factoryTypes';
+import type { DrawTypeUnion, Entry, SeedingProfileUnion } from '@Types/tournamentTypes';
 import { SUCCESS } from '@Constants/resultConstants';
 import {
   AD_HOC,
@@ -27,12 +32,16 @@ import {
   SWISS,
 } from '@Constants/drawDefinitionConstants';
 
-export function validateAndDeriveDrawValues(params): ResultType & {
+type DrawValidationArgs = GenerateDrawDefinitionArgs &
+  Pick<Parameters<typeof checkValidEntries>[0], 'participants' | 'participantMap'> & { eventEntries: Entry[] };
+
+export function validateAndDeriveDrawValues(params: DrawValidationArgs): ResultType & {
   policyDefinitions?: PolicyDefinitions;
   appliedPolicies?: PolicyDefinitions;
   drawType?: DrawTypeUnion;
   enforceGender?: boolean;
-  seedingProfile?: string;
+  // an explicit or policy profile is an object; the legacy form is a bare positioning string
+  seedingProfile?: PolicySeedingProfile | SeedingProfileUnion;
   drawSize?: number;
 } {
   const stack = 'validateAndDeriveDrawValues';
@@ -50,7 +59,11 @@ export function validateAndDeriveDrawValues(params): ResultType & {
   // a draw coerced to SINGLE_ELIMINATION has its drawSize rounded up to a power of 2
   const drawSize = drawTypeResult.drawSize ?? derivedDrawSize;
 
-  if (Number.isNaN(drawSize) && !isAdHocType(drawType)) {
+  // with neither a size nor entries to derive one from, only an ad hoc draw or a draw whose MAIN waits on its
+  // qualifying can be generated
+  const awaitsQualifying = !!params.qualifyingOnly || !!params.qualifyingProfiles?.length;
+  const sizeMissing = drawSize === undefined ? !awaitsQualifying : Number.isNaN(drawSize);
+  if (sizeMissing && !isAdHocType(drawType)) {
     return decorateResult({
       result: { error: MISSING_DRAW_SIZE },
       stack,
@@ -79,7 +92,12 @@ export function validateAndDeriveDrawValues(params): ResultType & {
   return { drawSize, drawType, enforceGender, seedingProfile, appliedPolicies, policyDefinitions };
 }
 
-function getDrawType(params): ResultType & { drawType?: DrawTypeUnion; drawSize?: number } {
+function getDrawType(
+  params: Pick<
+    GenerateDrawDefinitionArgs,
+    'policyDefinitions' | 'appliedPolicies' | 'drawType' | 'drawTypeCoercion' | 'enforceMinimumDrawSize'
+  > & { drawSize?: number },
+): ResultType & { drawType?: DrawTypeUnion; drawSize?: number } {
   const { policyDefinitions, appliedPolicies, enforceMinimumDrawSize = true, drawSize } = params;
   const drawTypeCoercion =
     params.drawTypeCoercion ??
@@ -100,13 +118,20 @@ function getDrawType(params): ResultType & { drawType?: DrawTypeUnion; drawSize?
 }
 
 export function getFilteredEntries(entries?: Entry[]) {
-  return entries?.filter(
-    (entry) => entry.entryStatus && [...STRUCTURE_SELECTED_STATUSES, QUALIFIER].includes(entry.entryStatus),
+  // an entry with no status is a direct acceptance, as it is everywhere else entries are read
+  return entries?.filter((entry) =>
+    [...STRUCTURE_SELECTED_STATUSES, QUALIFIER].includes(entry.entryStatus ?? DIRECT_ACCEPTANCE),
   );
 }
-function getConsideredEntries({ considerEventEntries = true, drawEntries, eventEntries, qualifyingOnly }) {
+function getConsideredEntries({
+  considerEventEntries = true,
+  drawEntries,
+  eventEntries,
+  qualifyingOnly,
+}: Pick<DrawValidationArgs, 'considerEventEntries' | 'drawEntries' | 'eventEntries' | 'qualifyingOnly'>) {
   return (
     (qualifyingOnly && []) ||
+    // eslint-disable-next-line @typescript-eslint/prefer-nullish-coalescing -- the qualifying-only test can be false, in which case selection continues
     getFilteredEntries(drawEntries) ||
     (considerEventEntries ? eventEntries : [])
   ).filter(({ entryStage }) => !entryStage || entryStage === MAIN);
@@ -126,7 +151,11 @@ function getPolicies(params) {
   return { appliedPolicies, policyDefinitions };
 }
 
-function getEnforceGender({ enforceGender, policyDefinitions, appliedPolicies }) {
+function getEnforceGender({
+  enforceGender,
+  policyDefinitions,
+  appliedPolicies,
+}: Pick<DrawValidationArgs, 'enforceGender' | 'policyDefinitions' | 'appliedPolicies'>) {
   return (
     enforceGender ??
     policyDefinitions?.[POLICY_TYPE_MATCHUP_ACTIONS]?.participants?.enforceGender ??
@@ -134,7 +163,7 @@ function getEnforceGender({ enforceGender, policyDefinitions, appliedPolicies })
   );
 }
 
-function checkEntriesAreValid(params) {
+function checkEntriesAreValid(params: Parameters<typeof checkValidEntries>[0]) {
   const { consideredEntries, appliedPolicies, policyDefinitions, enforceGender, participantMap, participants, event } =
     params;
   // entries participantTypes must correspond with eventType
@@ -154,7 +183,7 @@ function checkEntriesAreValid(params) {
   );
 }
 
-function getDerivedDrawSize(params) {
+function getDerivedDrawSize(params): number | undefined {
   const derivedDrawSize =
     !params.drawSize &&
     params.consideredEntries.length &&
@@ -163,8 +192,9 @@ function getDerivedDrawSize(params) {
     ) &&
     nextPowerOf2(params.consideredEntries.length);
 
-  // coersion of drawSize and seedsCount to integers
-  return derivedDrawSize || (params.drawSize && ensureInt(params.drawSize)) || false; // required for isNaN check
+  // an explicit drawSize is coerced to an integer; with neither a size nor entries the size is undefined
+  if (derivedDrawSize) return derivedDrawSize;
+  return params.drawSize == null ? undefined : ensureInt(params.drawSize);
 }
 
 function checkDrawTypeIsAllowed(params) {
@@ -177,7 +207,9 @@ function checkDrawTypeIsAllowed(params) {
       categoryType: event?.category?.categoryType,
       categoryName: event?.category?.categoryName,
     });
-  if (allowedDrawTypes?.length && !allowedDrawTypes.includes(drawType)) {
+  // each allowed entry is a rule naming its drawType for the categories it selects
+  const allowedTypes = Array.isArray(allowedDrawTypes) ? allowedDrawTypes.map((rule) => rule?.drawType) : [];
+  if (allowedTypes.length && !allowedTypes.includes(drawType)) {
     return { error: INVALID_DRAW_TYPE };
   }
 

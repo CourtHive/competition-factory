@@ -14,7 +14,7 @@ import { MALE } from '@Constants/genderConstants';
 
 test('lastName uniqueness', () => {
   const counts = Object.assign({}, ...Object.keys(namesData).map((key) => ({ [key]: namesData[key].length })));
-  const { persons } = generatePersons({ count: counts.lastNames, sex: MALE });
+  const { persons }: any = generatePersons({ count: counts.lastNames, sex: MALE });
   const lastNameMap = instanceCount(persons.map((p) => p.lastName));
   const lastNameCounts: number[] = Object.values(lastNameMap);
   const lastNames = Math.max(...lastNameCounts);
@@ -22,7 +22,7 @@ test('lastName uniqueness', () => {
 });
 
 test('basic person generation', () => {
-  let result = generatePersons();
+  let result: any = generatePersons();
   expect(result.persons.length).toEqual(1);
 
   result = generatePersons({ count: 'A' });

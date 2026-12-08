@@ -14,19 +14,19 @@ import { findStructure } from '@Acquire/findStructure';
 import { numericSort } from '@Tools/sorting';
 
 // constants and types
-import { DrawDefinition, Entry, Event, Tournament } from '@Types/tournamentTypes';
+import type { DrawDefinition, Entry, Event, MatchUp, PositionAssignment, Tournament } from '@Types/tournamentTypes';
 import { HydratedMatchUp, HydratedParticipant } from '@Types/hydrated';
 import { GROUP, PAIR, TEAM } from '@Constants/participantConstants';
 import { IdCollections, MatchUpsMap } from '@Types/factoryTypes';
 import { SeedBlockInfo } from '@Query/drawDefinition/seedGetter';
 import { CONTAINER } from '@Constants/drawDefinitionConstants';
+import type { AvoidancePolicy } from '@Types/policyShapes';
 import { SUCCESS } from '@Constants/resultConstants';
 import {
   INSUFFICIENT_DRAW_POSITIONS,
   MISSING_AVOIDANCE_POLICY,
   NO_CANDIDATES,
 } from '@Constants/errorConditionConstants';
-import type { AvoidancePolicy } from '@Types/policyShapes';
 
 export type { AvoidancePolicy, PolicyAttribute } from '@Types/policyShapes';
 
@@ -260,19 +260,22 @@ function roundRobinParticipantGroups(params) {
   const {
     structure: { structures },
   } = params;
-  const drawPositionGroups = structures.map((structure) =>
-    structure.positionAssignments.map((assignment) => assignment.drawPosition),
+  const drawPositionGroups = structures.map(
+    (structure) =>
+      structure.positionAssignments?.map((assignment: PositionAssignment) => assignment.drawPosition) ?? [],
   );
   return { drawPositionGroups, drawPositionChunks: [drawPositionGroups] };
 }
 
 function eliminationParticipantGroups({ allDrawPositions, roundsToSeparate, matchUps }) {
   const drawPositionPairs = matchUps
-    .filter((matchUp) => matchUp.roundNumber === 1)
-    .map((matchUp) => matchUp.drawPositions);
+    .filter((matchUp: MatchUp) => matchUp.roundNumber === 1)
+    .map((matchUp: MatchUp) => matchUp.drawPositions);
   const firstRoundMatchUpDrawPositions = drawPositionPairs.flat().sort(numericSort);
   const greatestFirstRoundDrawPosition = Math.max(...firstRoundMatchUpDrawPositions);
-  const fedDrawPositions = allDrawPositions.filter((drawPositon) => drawPositon > greatestFirstRoundDrawPosition);
+  const fedDrawPositions = allDrawPositions.filter(
+    (drawPositon: number) => drawPositon > greatestFirstRoundDrawPosition,
+  );
 
   const structureSize = firstRoundMatchUpDrawPositions.length;
   const rangeStart = structureSize === 2 ? 1 : 2;

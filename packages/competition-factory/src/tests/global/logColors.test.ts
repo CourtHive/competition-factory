@@ -22,7 +22,7 @@ describe('logColors', () => {
 
 describe('rgbToHex', () => {
   it('joins RGB channel hex codes for known colors', () => {
-    expect(rgbToHex(rgbColors.lime)).toBe('0' + 'ff' + '0');
+    expect(rgbToHex(rgbColors.lime)).toBe('00ff00');
     expect(rgbToHex([255, 255, 255])).toBe('ffffff');
   });
 

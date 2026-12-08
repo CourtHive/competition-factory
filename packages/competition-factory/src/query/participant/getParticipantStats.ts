@@ -15,7 +15,7 @@ import { BYE } from '@Constants/matchUpStatusConstants';
 import { ResultType, Tally } from '@Types/factoryTypes';
 import { TEAM_MATCHUP } from '@Constants/matchUpTypes';
 import { SUCCESS } from '@Constants/resultConstants';
-import { HydratedMatchUp } from '@Types/hydrated';
+import type { HydratedMatchUp, HydratedSide } from '@Types/hydrated';
 import {
   INVALID_MATCHUP,
   INVALID_PARTICIPANT_IDS,
@@ -66,6 +66,23 @@ type GetTeamStatistics = {
   tallyPolicy?: RoundRobinTallyPolicy;
 };
 
+type ParticipantDetails = Map<string, { participantName: string; ratings?: ScalesType }>;
+type TeamSides = Pick<GetTeamStatistics, 'withIndividualStats' | 'teamParticipantId' | 'opponentParticipantId'> & {
+  participantStats: Map<string, StatCounters>;
+  teamMap: Map<string, string[]>;
+  sides: HydratedSide[];
+};
+// A failed membership test returns false, and an empty pair returns zero. Neither value has a length.
+type NoCompetitors = (false | 0) & { readonly length?: never };
+type SideParticipantIds = [string[], string[]];
+type StatTallies = {
+  setsTally: Tally;
+  gamesTally: number[];
+  pointsTally: Tally;
+  tiebreaksTally: Tally;
+};
+type Competitiveness = string | false | 0 | undefined;
+
 type TeamStatsResults = {
   allParticipantStats?: StatCounters[];
   relevantMatchUps: HydratedMatchUp[];
@@ -108,12 +125,12 @@ export function getParticipantStats({
 
   if (!teamParticipantIds.length) teamParticipantIds.push(...teamParticipants.map(getParticipantId));
 
-  const participantDetails = new Map<string, { participantName: string; ratings?: ScalesType }>();
+  const participantDetails: ParticipantDetails = new Map();
   const participantStats = new Map<string, StatCounters>();
   const participating = new Map<string, boolean>();
   const teamMap = new Map<string, string[]>();
 
-  const initStats = (participantId, participantName = '') =>
+  const initStats = (participantId: string, participantName = '') =>
     participantStats.get(participantId) ??
     (participantStats.set(participantId, {
       participantName,
@@ -167,7 +184,8 @@ export function getParticipantStats({
       teamParticipantId,
       opponentParticipantId,
     });
-    if (!sideParticipantIds.filter(Boolean).length) continue;
+    // both sides start as empty arrays, which are truthy: a matchUp is relevant when either side was assigned an id
+    if (!sideParticipantIds.some((ids) => ids.length)) continue;
 
     const competitiveness =
       withCompetitiveProfiles &&
@@ -216,14 +234,21 @@ export function getParticipantStats({
     result.teamStats = participantStats.get(teamParticipantId);
     if (opponentParticipantId) result.opponentStats = participantStats.get(opponentParticipantId);
   } else {
-    result.participatingTeamsCount = participating.size;
+    // individual statistics also mark players as participating: only teams are counted
+    result.participatingTeamsCount = [...participating.keys()].filter((id) => teamMap.has(id)).length;
   }
   result.allParticipantStats = [...participantStats.values()];
 
   return result;
 }
 
-function getCompetitorIds({ side, individualParticipantIds }) {
+function getCompetitorIds({
+  side,
+  individualParticipantIds,
+}: {
+  side: HydratedSide;
+  individualParticipantIds?: string[];
+}): string[] | NoCompetitors | undefined {
   return (
     (side.participantId &&
       (!individualParticipantIds?.length || individualParticipantIds.includes(side.participantId)) && [
@@ -245,8 +270,8 @@ function getSideParticipantIds({
   withIndividualStats,
   teamParticipantId,
   opponentParticipantId,
-}) {
-  const sideParticipantIds: [string[], string[]] = [[], []];
+}: TeamSides & { participantDetails: ParticipantDetails }) {
+  const sideParticipantIds: SideParticipantIds = [[], []];
 
   for (const side of sides) {
     const participant = side.participant;
@@ -276,7 +301,10 @@ function getSideParticipantIds({
       const competitorIds = getCompetitorIds({ individualParticipantIds: [], side });
       const sideNumber = side.sideNumber;
       if (!sideNumber) continue;
-      sideParticipantIds[sideNumber - 1] = competitorIds;
+      // an individual side with no side-level participantId is identified by its nested participant
+      sideParticipantIds[sideNumber - 1] = competitorIds?.length
+        ? competitorIds
+        : [side.participant.participantId].filter(Boolean);
     }
   }
 
@@ -291,8 +319,8 @@ function populateTeamSides({
   withIndividualStats,
   teamParticipantId,
   opponentParticipantId,
-}) {
-  const processSides = (thisTeamId, individualParticipantIds) => {
+}: TeamSides & { sideParticipantIds: SideParticipantIds }) {
+  const processSides = (thisTeamId: string, individualParticipantIds: string[] | undefined) => {
     for (const side of sides) {
       if (!side.participant) continue;
       const competitorIds = getCompetitorIds({ individualParticipantIds, side });
@@ -324,6 +352,8 @@ function populateTeamSides({
 
     if (processForTeam) {
       processSides(teamParticipantId, teamMap.get(teamParticipantId));
+      // the opponent's side is tallied too, or its record stays at 0-0
+      if (opponentParticipantId) processSides(opponentParticipantId, teamMap.get(opponentParticipantId));
     }
   } else {
     for (const [thisTeamId, individualParticipantIds] of teamMap) {
@@ -332,8 +362,8 @@ function populateTeamSides({
   }
 }
 
-const STATS_ATTRIBUTES = ['tiebreaks', 'matchUps', 'points', 'games', 'sets'];
-const COMPETITIVENESS_ATTRIBUTES = ['competitive', 'routine', 'decisive'];
+const STATS_ATTRIBUTES = ['tiebreaks', 'matchUps', 'points', 'games', 'sets'] as const;
+const COMPETITIVENESS_ATTRIBUTES = ['competitive', 'routine', 'decisive'] as const;
 
 function accumulateTallies({
   tallies,
@@ -343,6 +373,14 @@ function accumulateTallies({
   matchUpStatus,
   winningSide,
   initStats,
+}: {
+  tallies: StatTallies;
+  sideParticipantIds: SideParticipantIds;
+  participantDetails: ParticipantDetails;
+  competitiveness: Competitiveness;
+  matchUpStatus?: HydratedMatchUp['matchUpStatus'];
+  winningSide?: number;
+  initStats: (participantId: string, participantName?: string) => StatCounters | undefined;
 }) {
   sideParticipantIds.forEach((ids, index) => {
     for (const id of ids) {
@@ -358,23 +396,48 @@ function accumulateTallies({
   });
 }
 
-function accumulateStatTallies({ stats, tallies, index }) {
+function accumulateStatTallies({
+  stats,
+  tallies,
+  index,
+}: {
+  stats: StatCounters;
+  tallies: StatTallies;
+  index: number;
+}) {
   const { setsTally, gamesTally, pointsTally, tiebreaksTally } = tallies;
-  const teamSumTally = (stat: string, tally: number[]) => tally.forEach((t, i) => (stats[stat][i] += t));
+  const teamSumTally = (stat: (typeof STATS_ATTRIBUTES)[number], tally: number[]) =>
+    tally.forEach((t, i) => (stats[stat][i] += t));
   teamSumTally('tiebreaks', index ? [...tiebreaksTally].reverse() : tiebreaksTally);
   teamSumTally('points', index ? [...pointsTally].reverse() : pointsTally);
   teamSumTally('games', index ? [...gamesTally].reverse() : gamesTally);
   teamSumTally('sets', index ? [...setsTally].reverse() : setsTally);
 }
 
-function accumulateMatchUpWin({ stats, winningSide, index }) {
+function accumulateMatchUpWin({
+  stats,
+  winningSide,
+  index,
+}: {
+  stats: StatCounters;
+  winningSide?: number;
+  index: number;
+}) {
   if (winningSide) {
     const tallyIndex = winningSide - 1 === index ? 0 : 1;
     stats.matchUps[tallyIndex] += 1;
   }
 }
 
-function accumulateCompetitiveness({ stats, competitiveness, index }) {
+function accumulateCompetitiveness({
+  stats,
+  competitiveness,
+  index,
+}: {
+  stats: StatCounters;
+  competitiveness: Competitiveness;
+  index: number;
+}) {
   if (competitiveness) {
     const attr = competitiveness.toLowerCase();
     if (!stats.competitiveness[attr]) stats.competitiveness[attr] = [0, 0];
@@ -382,7 +445,13 @@ function accumulateCompetitiveness({ stats, competitiveness, index }) {
   }
 }
 
-function accumulateMatchUpStatus({ stats, matchUpStatus }) {
+function accumulateMatchUpStatus({
+  stats,
+  matchUpStatus,
+}: {
+  stats: StatCounters;
+  matchUpStatus?: HydratedMatchUp['matchUpStatus'];
+}) {
   if (matchUpStatus) {
     const attr = matchUpStatus.toLowerCase();
     if (!stats.matchUpStatuses[attr]) stats.matchUpStatuses[attr] = 0;
@@ -392,14 +461,14 @@ function accumulateMatchUpStatus({ stats, matchUpStatus }) {
 
 function computeRatios(participantStats: Map<string, StatCounters>, participating: Map<string, boolean>) {
   const ratio = new Map<string, number[]>();
-  const add = (a, b) => (a ?? 0) + (b ?? 0);
+  const add = (a: number, b: number) => (a ?? 0) + (b ?? 0);
 
   for (const [participantId, stats] of participantStats.entries()) {
     for (const attr of STATS_ATTRIBUTES) {
       const total = stats[attr].reduce(add);
       if (total) {
         const value = stats[attr][0] / total;
-        const accessor = `${attr}Ratio`;
+        const accessor = `${attr}Ratio` as const;
         const fixedValue = parseFloat(value.toFixed(2));
         stats[accessor] = fixedValue;
         participating.set(participantId, true);
@@ -411,7 +480,7 @@ function computeRatios(participantStats: Map<string, StatCounters>, participatin
       const total = stats.competitiveness?.[attr]?.reduce(add);
       if (total) {
         const value = stats.competitiveness[attr][0] / total;
-        const accessor = `${attr}Ratio`;
+        const accessor = `${attr}Ratio` as const;
         const fixedValue = parseFloat(value.toFixed(2));
         stats[accessor] = fixedValue;
       }
@@ -422,14 +491,14 @@ function computeRatios(participantStats: Map<string, StatCounters>, participatin
 }
 
 function computeRanks(participantStats: Map<string, StatCounters>, ratio: Map<string, number[]>) {
-  const highLowSort = (a, b) => b - a;
+  const highLowSort = (a: number, b: number) => b - a;
   for (const stats of participantStats.values()) {
     for (const attr of STATS_ATTRIBUTES) {
-      const accessor = `${attr}Ratio`;
+      const accessor = `${attr}Ratio` as const;
       if (typeof stats[accessor] === 'number') {
         const index = ratio.get(accessor)?.toSorted(highLowSort).indexOf(stats[accessor]);
         if (typeof index === 'number' && index >= 0) {
-          const rankAccessor = `${attr}Rank`;
+          const rankAccessor = `${attr}Rank` as const;
           stats[rankAccessor] = index + 1;
         }
       }

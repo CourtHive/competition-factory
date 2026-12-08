@@ -31,19 +31,24 @@ import {
   MISSING_TIE_FORMAT,
 } from '@Constants/errorConditionConstants';
 
-// used to determine that all collections have the same collectionIds
+// used to determine that all collections have the same collectionIds.
+// A collection present only in `to` is a change from zero lines, so its lines are generated rather than the
+// format being stored without them; a collection with no lines in `to` is not a change.
 function checkStructureMatchUpCounts({ from, to }) {
   const referenceKeys = Object.keys(from);
   const sameKeys = intersection(referenceKeys, Object.keys(to)).length === referenceKeys.length;
+  const addedKeys = Object.keys(to).filter((collectionId) => !(collectionId in from) && to[collectionId] > 0);
 
   const differentMatchUpsCount = referenceKeys.filter((collectionId) => from[collectionId] !== to[collectionId]);
-  const matchUpsCountChanges = differentMatchUpsCount.map((collectionId) => ({
-    countChange: to[collectionId] - from[collectionId],
-    collectionId,
-  }));
+  const matchUpsCountChanges = differentMatchUpsCount
+    .map((collectionId) => ({
+      countChange: to[collectionId] - from[collectionId],
+      collectionId,
+    }))
+    .concat(addedKeys.map((collectionId) => ({ countChange: to[collectionId], collectionId })));
 
   const sameMatchUpsCount = referenceKeys.every((key) => from[key] === to[key]);
-  const equivalent = sameKeys && sameMatchUpsCount;
+  const equivalent = sameKeys && sameMatchUpsCount && !addedKeys.length;
   return { equivalent, matchUpsCountChanges };
 }
 
@@ -86,17 +91,24 @@ export function updateTieFormat({
   let addedMatchUpsCount = 0;
   let modifiedCount = 0;
 
-  const collectionMap = tieFormat?.collectionDefinitions.reduce((instanceMap, def) => {
-    instanceMap[def.collectionId] = (instanceMap[def.collectionId] || 0) + def.matchUpCount;
-    return instanceMap;
-  }, {});
-
-  const matchingCollections = ({ tieFormat }: Pick<MatchUp, 'tieFormat'>) => {
-    const cMap = tieFormat?.collectionDefinitions.reduce((instanceMap, def) => {
-      instanceMap[def.collectionId] = (instanceMap[def.collectionId] || 0) + def.matchUpCount;
+  const countCollectionMatchUps = (format?: TieFormat): Record<string, number> =>
+    (format?.collectionDefinitions ?? []).reduce<Record<string, number>>((instanceMap, def) => {
+      instanceMap[def.collectionId] = (instanceMap[def.collectionId] || 0) + (def.matchUpCount ?? 0);
       return instanceMap;
     }, {});
-    return checkStructureMatchUpCounts({ from: cMap, to: collectionMap }).equivalent;
+
+  const collectionMap = countCollectionMatchUps(tieFormat);
+
+  // a matchUp may carry an inline tieFormat or, after aggregateTieFormats, only a reference into event.tieFormats
+  const resolveMatchUpTieFormat = (matchUp: MatchUp) =>
+    matchUp.tieFormat ??
+    (matchUp.tieFormatId ? event?.tieFormats?.find((tf) => tf.tieFormatId === matchUp.tieFormatId) : undefined);
+
+  const matchingCollections = (matchUp: MatchUp) => {
+    const matchUpTieFormat = resolveMatchUpTieFormat(matchUp);
+    if (!matchUpTieFormat) return false;
+    return checkStructureMatchUpCounts({ from: countCollectionMatchUps(matchUpTieFormat), to: collectionMap })
+      .equivalent;
   };
 
   const drawDefaultTieFormat = getTieFormat({ drawDefinition })?.tieFormat;
@@ -223,7 +235,11 @@ export function updateTieFormat({
     return undefined;
   }
 
-  function processDrawDefinition({ drawDefinition }): ResultType & { modifiedStructureIds?: string[] } {
+  function processDrawDefinition({
+    drawDefinition,
+  }: {
+    drawDefinition: DrawDefinition;
+  }): ResultType & { modifiedStructureIds?: string[] } {
     const structures = drawDefinition.structures ?? [];
     const modifiedStructureIds: string[] = [];
 
@@ -257,7 +273,13 @@ export function updateTieFormat({
     return { ...SUCCESS, modifiedStructureIds };
   }
 
-  function processStructure({ inheritedTieFormat, structure }): ResultType & {
+  function processStructure({
+    inheritedTieFormat,
+    structure,
+  }: {
+    inheritedTieFormat?: TieFormat;
+    structure: Structure;
+  }): ResultType & {
     modifiedMatchUpsCount?: number;
   } {
     let modifiedMatchUpsCount = 0;
@@ -294,9 +316,7 @@ export function updateTieFormat({
             event,
           });
         } else if (inheritedTieFormat) {
-          const matchUpTieFormat =
-            matchUp.tieFormat ??
-            (matchUp.tieFormatId ? event?.tieFormats?.find((tf) => tf.tieFormatId === matchUp.tieFormatId) : undefined);
+          const matchUpTieFormat = resolveMatchUpTieFormat(matchUp);
           const different =
             !matchUpTieFormat ||
             compareTieFormats({
@@ -335,22 +355,35 @@ export function updateTieFormat({
     return { modifiedMatchUpsCount };
   }
 
-  function makeChanges({ uuids, matchUp, tieFormat, changes }) {
+  function makeChanges({
+    uuids,
+    matchUp,
+    tieFormat,
+    changes,
+  }: {
+    uuids?: string[];
+    matchUp: MatchUp;
+    tieFormat: TieFormat;
+    changes: CollectionCountChange[];
+  }) {
     writeTieFormat({ target: matchUp, tieFormat: copyTieFormat(tieFormat), event });
     const matchUpIdsRemoved: string[] = [];
     const matchUpsAdded: MatchUp[] = [];
 
+    // Each change names a collection of this match-up's tieMatchUps or of the target format; a collection new to
+    // the match-up starts its lines at position 1.
     changes.forEach((change) => {
       if (change.countChange > 0) {
         const collectionPositionOffset = Math.max(
           0,
-          ...matchUp.tieMatchUps
-            .filter((tieMatchUp) => tieMatchUp.collectionId === change.collectionId)
+          ...matchUp
+            .tieMatchUps!.filter((tieMatchUp) => tieMatchUp.collectionId === change.collectionId)
             .map(xa('collectionPosition')),
         );
+        // A positive difference has a count in this target format.
         const collectionDefinition = tieFormat.collectionDefinitions.find(
           (def) => def.collectionId === change.collectionId,
-        );
+        )!;
         const newMatchUps: MatchUp[] = generateCollectionMatchUps({
           matchUpsLimit: change.countChange,
           collectionPositionOffset,
@@ -360,11 +393,13 @@ export function updateTieFormat({
         });
         matchUpsAdded.push(...makeDeepCopy(newMatchUps, false, true));
         addedMatchUpsCount += matchUpsAdded.length;
-        matchUp.tieMatchUps.push(...newMatchUps);
+        matchUp.tieMatchUps!.push(...newMatchUps);
       } else {
         const tieMatchUpIdsToRemove = change.toBePlayedTieMatchUpIds.slice(0, Math.abs(change.countChange));
         matchUpIdsRemoved.push(...tieMatchUpIdsToRemove);
-        matchUp.tieMatchUps = matchUp.tieMatchUps.filter(({ matchUpId }) => !tieMatchUpIdsToRemove.includes(matchUpId));
+        matchUp.tieMatchUps = matchUp.tieMatchUps!.filter(
+          ({ matchUpId }) => !tieMatchUpIdsToRemove.includes(matchUpId),
+        );
       }
     });
 
@@ -389,13 +424,27 @@ export function updateTieFormat({
   }
 }
 
-function getMatchUpChangesArePossible({ check, matchUp }) {
+type CollectionCountChange = {
+  toBePlayedTieMatchUpIds: string[];
+  collectionId: string;
+  countChange: number;
+};
+
+function getMatchUpChangesArePossible({
+  check,
+  matchUp,
+}: {
+  check: ReturnType<typeof checkStructureMatchUpCounts>;
+  matchUp: MatchUp;
+}) {
   let cannotChangeReaon = '';
-  const changes: any[] = [];
+  const changes: CollectionCountChange[] = [];
 
   const changesArePossible = check.matchUpsCountChanges.every(({ collectionId, countChange }) => {
-    const toBePlayedTieMatchUpIds = matchUp.tieMatchUps
-      .filter((tieMatchUp) => tieMatchUp.collectionId === collectionId && tieMatchUp.matchUpStatus === TO_BE_PLAYED)
+    const toBePlayedTieMatchUpIds = matchUp
+      .tieMatchUps!.filter(
+        (tieMatchUp) => tieMatchUp.collectionId === collectionId && tieMatchUp.matchUpStatus === TO_BE_PLAYED,
+      )
       .map(xa('matchUpId'));
 
     const possibleToChange = toBePlayedTieMatchUpIds.length + countChange >= 0 || countChange > 0;

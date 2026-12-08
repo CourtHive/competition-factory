@@ -13,12 +13,12 @@ import { nameMocks } from './nameMocks';
 import { UUID } from '@Tools/UUID';
 
 // constants and fixtures
+import type { Participant, ParticipantRoleUnion, TimeItem } from '@Types/tournamentTypes';
 import { ErrorType, INVALID_VALUES } from '@Constants/errorConditionConstants';
 import defaultRatingsParameters from '@Fixtures/ratings/ratingsParameters';
 import { DOUBLES_EVENT, SINGLES_EVENT } from '@Constants/eventConstants';
 import { INDIVIDUAL, PAIR, TEAM } from '@Constants/participantConstants';
 import { RANKING, RATING, SCALE } from '@Constants/scaleConstants';
-import type { ParticipantRoleUnion } from '@Types/tournamentTypes';
 import type { GenerateParticipantsArgs } from '@Types/mocksTypes';
 import { DOUBLES_MATCHUP } from '@Constants/matchUpTypes';
 import { COMPETITOR } from '@Constants/participantRoles';
@@ -27,6 +27,31 @@ import { SUCCESS } from '@Constants/resultConstants';
 
 /** Extra 2,000-draw rounds for a narrow rating band before drawing within the band itself. */
 const MAX_TOP_UP_ROUNDS = 25;
+
+/** the persons each participant needs: one, two for a PAIR, a team's size for a TEAM, none for teams only */
+function sideParticipantsCountOf({
+  individualParticipants,
+  teamSize,
+  doubles,
+  team,
+}: {
+  individualParticipants?: boolean;
+  teamSize?: number;
+  doubles: boolean;
+  team: boolean;
+}) {
+  // a team-only competition enumerates no individuals at all, so no persons are generated for them
+  const teamsOnly = !!team && individualParticipants === false;
+  return teamsOnly ? 0 : (doubles && 2) || (team && (teamSize ?? 8)) || 1;
+}
+
+/** the persons a generation with these params draws */
+export function individualParticipantsCountOf(params: GenerateParticipantsArgs): number {
+  const { individualParticipants, participantsCount = 32, participantType, matchUpType, teamSize = 8 } = params;
+  const doubles = participantType === PAIR || matchUpType === DOUBLES_MATCHUP;
+  const team = participantType === TEAM || matchUpType === TEAM;
+  return participantsCount * sideParticipantsCountOf({ individualParticipants, teamSize, doubles, team });
+}
 
 export function generateParticipants(params: GenerateParticipantsArgs): {
   participants?: HydratedParticipant[];
@@ -102,9 +127,12 @@ export function generateParticipants(params: GenerateParticipantsArgs): {
   // every reuse of the same profile: [1,2] -> [1,3] -> [1,4])
   rankingRange = rankingRange ? [rankingRange[0], rankingRange[1] + 1] : [1, rankingUpperBound + 1]; // upper bound exclusive below
 
-  // a team-only competition enumerates no individuals at all, so no persons are generated for them
-  const teamsOnly = !!team && enumerateIndividuals === false;
-  const sideParticipantsCount = teamsOnly ? 0 : (doubles && 2) || (team && (teamSize ?? 8)) || 1;
+  const sideParticipantsCount = sideParticipantsCountOf({
+    individualParticipants: enumerateIndividuals,
+    teamSize,
+    doubles,
+    team,
+  });
   const individualParticipantsCount = participantsCount * sideParticipantsCount;
 
   const result = generatePersons({
@@ -123,43 +151,30 @@ export function generateParticipants(params: GenerateParticipantsArgs): {
   const { nationalityCodes: personNationalityCodes, persons: mockedPersons } = result;
 
   // generated arrays of rankings and ratings to be attached as scaleItems
-  const doublesRankings = {},
-    singlesRankings = {},
-    singlesRatings = {},
-    doublesRatings = {};
+  const doublesRankings: Record<string, number[]> = {},
+    singlesRankings: Record<string, number[]> = {},
+    singlesRatings: Record<string, unknown[]> = {},
+    doublesRatings: Record<string, unknown[]> = {};
 
-  const assignResult = (result) => {
-    Object.assign(doublesRankings, result.doublesRankings);
-    Object.assign(singlesRankings, result.singlesRankings);
-    Object.assign(doublesRatings, result.doublesRatings);
-    Object.assign(singlesRatings, result.singlesRatings);
-  };
-
-  if (isObject(category)) {
+  const ratingCategories = [
+    ...(isObject(category) ? [category] : []),
+    ...(Array.isArray(categories) ? categories : []),
+  ];
+  for (const ratingCategory of ratingCategories) {
     const result = genRatings({
+      category: ratingCategory,
       scaledParticipantsCount,
       ratingsParameters,
       participantType,
       ratingsValues,
       rankingRange,
-      category,
       random,
     });
-    assignResult(result);
-  }
-  if (Array.isArray(categories)) {
-    categories.forEach((category) => {
-      const result = genRatings({
-        scaledParticipantsCount,
-        ratingsParameters,
-        participantType,
-        ratingsValues,
-        rankingRange,
-        category,
-        random,
-      });
-      assignResult(result);
-    });
+    if (result.error) return result;
+    Object.assign(doublesRankings, result.doublesRankings);
+    Object.assign(singlesRankings, result.singlesRankings);
+    Object.assign(doublesRatings, result.doublesRatings);
+    Object.assign(singlesRatings, result.singlesRatings);
   }
 
   const countryCodes = countries.filter((country) =>
@@ -176,7 +191,7 @@ export function generateParticipants(params: GenerateParticipantsArgs): {
   const { postalCodesProfile, postalCodesCount, statesProfile, citiesProfile, citiesCount, statesCount } =
     addressProps ?? {};
   // a weight is how many participants take the value: a whole number of them, never negative
-  const validWeights = (profile) =>
+  const validWeights = (profile: unknown) =>
     !profile ||
     (typeof profile === 'object' &&
       Object.values(profile).every((count) => Number.isInteger(count) && (count as number) >= 0));
@@ -186,7 +201,7 @@ export function generateParticipants(params: GenerateParticipantsArgs): {
 
   // each profile's own weights: every lookup read statesProfile, so a citiesProfile alone threw and a
   // citiesProfile beside a statesProfile produced addresses with no city (M6, 2026-10-17)
-  const valuesFromProfile = (profile) =>
+  const valuesFromProfile = (profile: Record<string, number>) =>
     Object.keys(profile).flatMap((key) => generateRange(0, profile[key]).map(() => key));
 
   const cities =
@@ -267,7 +282,7 @@ export function generateParticipants(params: GenerateParticipantsArgs): {
 
   return { participants, ...SUCCESS };
 
-  function generateIndividualParticipant(participantIndex) {
+  function generateIndividualParticipant(participantIndex: number) {
     const person = mockedPersons[participantIndex];
     const {
       nationalityCode: personNationalityCode,
@@ -383,7 +398,19 @@ export function generateParticipants(params: GenerateParticipantsArgs): {
   }
 }
 
-function addScaleItem({ scaleValue: itemValue, participant, eventType, scaleType, category }) {
+function addScaleItem({
+  scaleValue: itemValue,
+  participant,
+  eventType,
+  scaleType,
+  category,
+}: {
+  scaleValue: TimeItem['itemValue'];
+  participant: Participant;
+  eventType: string;
+  scaleType: string;
+  category: NonNullable<GenerateParticipantsArgs['category']>;
+}) {
   // a rating is read, by eligibility and by DrawMatic, under its ratingType; a ranking or seeding belongs to
   // the category. Filed under a rating category's own name it was a rating nothing found: "Missing DUPR rating"
   const scaleName =
@@ -393,19 +420,29 @@ function addScaleItem({ scaleValue: itemValue, participant, eventType, scaleType
     category.ageCategoryCode;
   const itemType = [SCALE, scaleType, eventType, scaleName].join('.');
   const timeItem = { itemValue, itemType };
-  if (scaleName && itemValue) {
+  // zero is a rating; only a participant past the end of the generated values has none
+  if (scaleName && itemValue != null) {
     participant.timeItems ??= [];
     participant.timeItems.push(timeItem);
   }
 }
 
-function genRatings(params) {
+type GeneratedScales = {
+  singlesRankings?: Record<string, number[]>;
+  doublesRankings?: Record<string, number[]>;
+  singlesRatings?: Record<string, unknown[]>;
+  doublesRatings?: Record<string, unknown[]>;
+  error?: ErrorType;
+  info?: string;
+};
+
+function genRatings(params): GeneratedScales {
   const { category, scaledParticipantsCount, ratingsParameters, participantType, random, ratingsValues = [] } = params;
   const rankingRange = category.rankingRange || params.rankingRange || [1, 1000];
-  const doublesRankings = {},
-    singlesRankings = {},
-    singlesRatings = {},
-    doublesRatings = {};
+  const doublesRankings: Record<string, number[]> = {},
+    singlesRankings: Record<string, number[]> = {},
+    singlesRatings: Record<string, unknown[]> = {},
+    doublesRatings: Record<string, unknown[]> = {};
 
   const { categoryName, ageCategoryCode, ratingType } = category;
   const scaleName = category.categoryName || category.ratingType || category.ageCategoryCode;
@@ -414,14 +451,14 @@ function genRatings(params) {
     const [start, end] = rankingRange ?? [];
     singlesRankings[scaleName] = shuffleArray(generateRange(start, end), random).slice(
       0,
-      scaledParticipantsCount || randomInt(20, 30, random),
+      scaledParticipantsCount ?? randomInt(20, 30, random),
     );
 
     if ([PAIR, TEAM].includes(participantType)) {
       const [start, end] = rankingRange ?? [];
       doublesRankings[scaleName] = shuffleArray(generateRange(start, end), random).slice(
         0,
-        scaledParticipantsCount || randomInt(20, 30, random),
+        scaledParticipantsCount ?? randomInt(20, 30, random),
       );
     }
   }
@@ -438,15 +475,16 @@ function genRatings(params) {
     const { attributes = {}, decimalsCount, accessors, range, step } = ratingParameters;
 
     const getAttributes = (attributes) => {
-      const generatedAttributes = {};
+      const generatedAttributes: Record<string, unknown> = {};
 
       const attributeKeys = Object.keys(attributes ?? {});
       for (const attribute of attributeKeys) {
         const attributeValue = attributes[attribute];
 
-        if (typeof attributeValue === 'object' && attributeValue.generator) {
+        // a null attribute is a value like any other; only a generator object is drawn from its range
+        if (isObject(attributeValue) && attributeValue.generator) {
           const { range } = attributeValue;
-          const [min, max] = range.slice().sort((a, b) => a - b);
+          const [min, max] = range.slice().sort((a: number, b: number) => a - b);
 
           generatedAttributes[attribute] = randomInt(min, max, random);
         } else {
@@ -457,10 +495,22 @@ function genRatings(params) {
       return generatedAttributes;
     };
 
+    // a definition is drawn from its range, as is each generated attribute: one without a numeric range is refused.
+    // Bounds must be numbers: a numeric string compares as text ('10' < '9') and concatenates in the draw
+    const isBound = (value: unknown) => typeof value === 'number' && Number.isFinite(value);
+    const isRange = (value: unknown) => Array.isArray(value) && value.length === 2 && value.every(isBound);
+    const generatedAttributes = Object.values(attributes ?? {}).filter(
+      (value) => isObject(value) && (value as { generator?: unknown }).generator,
+    );
+    if (!isRange(range) || !generatedAttributes.every((value) => isRange((value as { range?: unknown }).range)))
+      return { error: INVALID_VALUES, info: `rating ${ratingType} needs a numeric [min, max] range` };
+
     const inverted = range[0] > range[1];
     const skew = inverted ? 2 : 0.7;
-    const [min, max] = range.slice().sort((a, b) => a - b);
-    const inBand = (rating) => (!ratingMax || rating <= ratingMax) && (!ratingMin || rating >= ratingMin);
+    const [min, max] = range.slice().sort((a: number, b: number) => a - b);
+    // a bound of zero is a bound
+    const inBand = (rating: number) =>
+      (ratingMax == null || rating <= ratingMax) && (ratingMin == null || rating >= ratingMin);
     // overgenerate because filter and restricted range will impact final count
     const drawInBand = () =>
       generateRange(0, 2000)
@@ -468,7 +518,8 @@ function genRatings(params) {
         .filter(inBand);
     const generateRatings = () => {
       const ratingsBucket = drawInBand();
-      const count = scaledParticipantsCount || randomInt(20, 30, random);
+      // zero scaled participants rates none; only an absent count draws a default
+      const count = scaledParticipantsCount ?? randomInt(20, 30, random);
       // A band in the scale's thin tail can keep fewer than `count` of the 2,000 draws, and the participants past the
       // last kept value got no rating at all. Draw more until there are enough; a call that already had enough draws
       // exactly what it drew before.
@@ -486,7 +537,11 @@ function genRatings(params) {
       return ratingsBucket.slice(0, count).map((scaleValue) => {
         return !accessors
           ? scaleValue
-          : Object.assign({}, ...accessors.map((accessor) => ({ [accessor]: scaleValue })), getAttributes(attributes));
+          : Object.assign(
+              {},
+              ...accessors.map((accessor: string) => ({ [accessor]: scaleValue })),
+              getAttributes(attributes),
+            );
       });
     };
 

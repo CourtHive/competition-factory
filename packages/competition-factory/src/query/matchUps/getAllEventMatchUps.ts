@@ -8,14 +8,25 @@ import { getAllDrawMatchUps } from './drawMatchUps';
 
 // constants and types
 import { MISSING_EVENT } from '@Constants/errorConditionConstants';
-import { GetMatchUpsArgs, GroupInfo } from '@Types/factoryTypes';
+import { GetMatchUpsArgs, GroupInfo, ResultType } from '@Types/factoryTypes';
+import type { MatchUp } from '@Types/tournamentTypes';
 import { HydratedMatchUp } from '@Types/hydrated';
 
-export function allEventMatchUps(params: GetMatchUpsArgs) {
+/** every matchUp of an event's draws: hydrated in context, otherwise the stored matchUps, which carry no parent ids */
+type AllEventMatchUpsResult<M extends MatchUp = MatchUp> = ResultType & { matchUps?: M[]; groupInfo?: GroupInfo };
+
+/** In context, every matchUp is hydrated; read without context, each is the stored matchUp, with no parent ids. */
+export function allEventMatchUps(
+  params: GetMatchUpsArgs & { inContext: true },
+): AllEventMatchUpsResult<HydratedMatchUp>;
+// eslint-disable-next-line no-redeclare -- TypeScript overload, not a second implementation
+export function allEventMatchUps(params: GetMatchUpsArgs): AllEventMatchUpsResult;
+// eslint-disable-next-line no-redeclare -- TypeScript overload implementation
+export function allEventMatchUps(params: GetMatchUpsArgs): AllEventMatchUpsResult {
   return withContextExclusion(params, allEventMatchUpsUnredacted);
 }
 
-function allEventMatchUpsUnredacted(params: GetMatchUpsArgs) {
+function allEventMatchUpsUnredacted(params: GetMatchUpsArgs): AllEventMatchUpsResult {
   let { participants = [], contextContent, participantMap } = params;
   const {
     scheduleVisibilityFilters,
@@ -86,7 +97,7 @@ function allEventMatchUpsUnredacted(params: GetMatchUpsArgs) {
     event,
   }).scheduleTiming;
 
-  const matchUps: HydratedMatchUp[] = drawDefinitions.flatMap((drawDefinition) => {
+  const matchUps: MatchUp[] = drawDefinitions.flatMap((drawDefinition) => {
     const { matchUps } = getAllDrawMatchUps({
       tournamentParticipants: participants,
       tournamentAppliedPolicies,

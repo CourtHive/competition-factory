@@ -11,10 +11,10 @@ import { PositionAssignment } from '@Types/tournamentTypes';
 type GetParticipantPlacementArgs = {
   candidatePositionAssignments: PositionAssignment[];
   participantIdGroups?: { [key: string]: string[] };
-  drawPositionGroups: [number, number][]; // drawPositions paird with their initial round opponent drawPosition
-  allGroups: { [key: string]: any }; // map of values and participantIds which have those values
+  drawPositionGroups: number[][]; // drawPositions paird with their initial round opponent drawPosition
+  allGroups: Record<string, string[]>; // map of values and participantIds which have those values
   unseededParticipantIds: string[];
-  drawPositionChunks?: number[][]; // drawPositions grouped by round starting with the final round
+  drawPositionChunks: number[][][]; // drawPositions grouped by round starting with the final round
   pairedPriority?: boolean; // flag whether to prioritize positions which already have one opponent placed
   groupKey: string;
   random?: () => number;
@@ -61,6 +61,9 @@ export function getParticipantPlacement({
 
   const drawPositionOptions = organizeDrawPositionOptions({
     positionAssignments: candidatePositionAssignments,
+    // Elimination draws (two-position groups) take the whole-section analysis named for round robins: a section is
+    // open to a group only when no member of the group is already in it, which is the "divide the draw into sections"
+    // separation the avoidance policy documents. The pairwise (first-round opponent) analysis separates far less.
     isRoundRobin: useSpecifiedGroupKey,
     selectedParticipantGroups,
     participantIdGroups,

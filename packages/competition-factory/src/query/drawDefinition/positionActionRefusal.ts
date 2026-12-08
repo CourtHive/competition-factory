@@ -1,4 +1,6 @@
 import { matchUpsOf, positionAssignmentsOf, structuresOf } from '@Helpers/drawTopology/structureMembers';
+import { getAppliedPolicies } from '@Query/extensions/getAppliedPolicies';
+import { byeSeatStands } from '@Query/drawDefinition/feederSendsNobody';
 import { isFedLoserEligible } from '@Query/matchUp/isFedLoserEligible';
 import { positionTargets } from '@Query/matchUp/positionTargets';
 import { decorateResult } from '@Functions/global/decorateResult';
@@ -6,8 +8,8 @@ import { findStructure } from '@Acquire/findStructure';
 
 // constants and types
 import { CONTRADICTORY_POSITION_ACTION } from '@Constants/errorConditionConstants';
-import { DrawDefinition, DrawLink, MatchUp, Structure } from '@Types/tournamentTypes';
-import { FIRST_MATCHUP, LOSER, QUALIFYING, WINNER } from '@Constants/drawDefinitionConstants';
+import { DrawDefinition, DrawLink, Event, MatchUp, Structure, Tournament } from '@Types/tournamentTypes';
+import { FIRST_MATCHUP, LOSER, MAIN, QUALIFYING, WINNER } from '@Constants/drawDefinitionConstants';
 import { HydratedMatchUp } from '@Types/hydrated';
 import { MatchUpsMap, ResultType } from '@Types/factoryTypes';
 import {
@@ -507,20 +509,21 @@ export function swapOfReservedSeatRefusal({
   drawPositions,
   structure,
 }: {
-  inContextDrawMatchUps: HydratedMatchUp[];
+  inContextDrawMatchUps: () => HydratedMatchUp[];
   drawDefinition: DrawDefinition;
   drawPositions: number[];
   structure: Structure;
 }): ResultType | undefined {
   const links = feedingLinks(drawDefinition, structure.structureId);
   if (!links.length) return undefined;
+  const matchUps = inContextDrawMatchUps();
   const reservedFor: MustClearItem[] = [];
   const asked = new Set<string>();
   for (const drawPosition of drawPositions) {
-    const target = seatMatchUp(inContextDrawMatchUps, structure.structureId, drawPosition);
+    const target = seatMatchUp(matchUps, structure.structureId, drawPosition);
     if (!target || asked.has(target.matchUpId)) continue;
     asked.add(target.matchUpId);
-    for (const feeder of pendingFeeders({ inContextDrawMatchUps, drawDefinition, target, links }))
+    for (const feeder of pendingFeeders({ inContextDrawMatchUps: matchUps, drawDefinition, target, links }))
       if (feeder.seat !== undefined && drawPositions.includes(feeder.seat)) reservedFor.push(reservation(feeder));
   }
   if (!reservedFor.length) return undefined;
@@ -619,6 +622,84 @@ export function arrivedParticipantRefusal({
   }
   if (!reasons.size) return undefined;
   return refusal({ mustClear: clearingOrder({ inContextDrawMatchUps: matchUps, drawDefinition, reasons }) }, stack);
+}
+
+/**
+ * Whether removing the participant at `drawPosition` of `structure`, or withdrawing them, is refused because a result
+ * that still stands sent them there (`arrivedParticipantRefusal`). Asked by `removeDrawPositionAssignment` (and so by
+ * `withdrawParticipantAtDrawPosition`) before it writes, and by `positionActions` before it offers REMOVE or WITHDRAW,
+ * so that an offered removal submitted unchanged is not refused. A first-stage MAIN or QUALIFYING structure has no
+ * arrivals to ask about. Replaced with a BYE (`replaceWithBye`), the removal records that the participant declined
+ * the consolation, and is accepted.
+ */
+export function arrivedRemovalRefusal({
+  inContextDrawMatchUps,
+  replaceWithBye,
+  drawDefinition,
+  drawPosition,
+  structure,
+  stack,
+}: {
+  inContextDrawMatchUps: () => HydratedMatchUp[];
+  drawDefinition: DrawDefinition;
+  replaceWithBye?: boolean;
+  drawPosition: number;
+  structure: Structure;
+  stack: string;
+}): ResultType | undefined {
+  if (replaceWithBye) return undefined;
+  if ([MAIN, QUALIFYING].includes(structure.stage as string) && structure.stageSequence === 1) return undefined;
+  return arrivedParticipantRefusal({
+    drawPositions: [drawPosition],
+    inContextDrawMatchUps,
+    drawDefinition,
+    structure,
+    stack,
+  });
+}
+
+/**
+ * A LOSER SEAT'S BYE STANDS WHILE ITS FEEDER SENDS NOBODY. The matchUp feeding the seat across a link holds a BYE, is a
+ * double exit, or was won against nobody (`byeSeatStands`), so nobody will ever arrive there: removed, the BYE would
+ * leave an empty seat its opponent waited on for good (STALLED_POSITION). Asked by `removeDrawPositionAssignment`
+ * before it writes, and by `positionActions` before it offers REMOVE at a BYE, so that an offered removal submitted
+ * unchanged is not refused. The refusal is CONTRADICTORY_POSITION_ACTION, and `context.standingBye` names the seat. A
+ * seat holding anything but a BYE is not asked. The policies are read from the record, as the writer reads them, not
+ * from any `policyDefinitions` handed to the offer.
+ */
+export function standingByeRefusal({
+  inContextDrawMatchUps,
+  tournamentRecord,
+  drawDefinition,
+  structureId,
+  event,
+  stack,
+  seat,
+}: {
+  inContextDrawMatchUps?: () => HydratedMatchUp[];
+  seat?: { drawPosition: number; bye?: boolean };
+  tournamentRecord?: Tournament;
+  drawDefinition: DrawDefinition;
+  structureId: string;
+  event?: Event;
+  stack: string;
+}): ResultType | undefined {
+  if (!seat?.bye) return undefined;
+  const { appliedPolicies } = getAppliedPolicies({ tournamentRecord, event, drawDefinition });
+  const stands = byeSeatStands({
+    getInContextDrawMatchUps: inContextDrawMatchUps,
+    drawPosition: seat.drawPosition,
+    appliedPolicies,
+    drawDefinition,
+    structureId,
+  });
+  if (!stands) return undefined;
+  return decorateResult({
+    result: { error: CONTRADICTORY_POSITION_ACTION },
+    info: 'the matchUp feeding this seat sends nobody: its BYE stands',
+    context: { standingBye: { structureId, drawPosition: seat.drawPosition } },
+    stack,
+  });
 }
 
 /** the decided source matchUp whose result sent `participantId` across one of `links` (into the links' target) */

@@ -1,4 +1,6 @@
-export function processResult(engine, result?) {
+import type { FactoryEngine, ResultType } from '@Types/factoryTypes';
+
+export function processResult(engine: FactoryEngine, result?: ResultType | void) {
   if (result?.error) {
     engine.error = result.error;
     engine.success = false;

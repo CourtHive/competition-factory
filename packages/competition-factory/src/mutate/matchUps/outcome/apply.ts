@@ -7,6 +7,7 @@ import { addNotice, getTopics, markModified } from '@Global/state/globalState';
 import { getPositionAssignments } from '@Query/drawDefinition/positionsGetter';
 import { deferResult, noticeEvent, resultValue } from './resultNotices';
 import { unmigratedProvenanceRefusal } from './provenanceWrite';
+import { heldNoticeKey } from '@Mutate/notifications/noticeOwner';
 import { findStructure } from '@Acquire/findStructure';
 import {
   liveNoticeEffects,
@@ -357,7 +358,7 @@ function announceRecorded(ops: OutcomeOp[], args: BuildViewArgs, stored: Map<str
         drawId: drawDefinition.drawId,
         structureId,
       };
-      addNotice({ topic, key, payload });
+      addNotice({ topic, key: heldNoticeKey(key, payload.tournamentId), payload });
     }
   }
 }

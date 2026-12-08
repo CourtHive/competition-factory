@@ -3,6 +3,7 @@ import { definedAttributes } from '@Tools/definedAttributes';
 // constants
 import { MODIFY_PAIR_ASSIGNMENT, MODIFY_PAIR_ASSIGNMENT_METHOD } from '@Constants/positionActionConstants';
 import { UNGROUPED, UNPAIRED } from '@Constants/entryStatusConstants';
+import type { Entry, Participant } from '@Types/tournamentTypes';
 
 export function getValidModifyAssignedPairAction({
   tournamentParticipants,
@@ -15,18 +16,23 @@ export function getValidModifyAssignedPairAction({
   // only ungrouped individuals who are event.entries are valid
   const availableIndividualParticipantIds =
     event?.entries
-      ?.filter(({ entryStatus }) => [UNGROUPED, UNPAIRED].includes(entryStatus))
-      .map(({ participantId }) => participantId) ?? [];
+      ?.filter(({ entryStatus }: Entry) => ([UNGROUPED, UNPAIRED] as Entry['entryStatus'][]).includes(entryStatus))
+      .map(({ participantId }: Entry) => participantId) ?? [];
 
-  if (availableIndividualParticipantIds.length) {
-    const existingIndividualParticipantIds = participant.individualParticipantIds;
+  // a pair with no individuals has no member to replace, so there is nothing to offer
+  const existingIndividualParticipantIds = participant.individualParticipantIds;
 
+  if (availableIndividualParticipantIds.length && existingIndividualParticipantIds?.length) {
     const availableIndividualParticipants = returnParticipants
-      ? tournamentParticipants.filter(({ participantId }) => availableIndividualParticipantIds.includes(participantId))
+      ? tournamentParticipants.filter(({ participantId }: Pick<Participant, 'participantId'>) =>
+          availableIndividualParticipantIds.includes(participantId),
+        )
       : undefined;
 
     const existingIndividualParticipants = returnParticipants
-      ? tournamentParticipants.filter(({ participantId }) => existingIndividualParticipantIds.includes(participantId))
+      ? tournamentParticipants.filter(({ participantId }: Pick<Participant, 'participantId'>) =>
+          existingIndividualParticipantIds.includes(participantId),
+        )
       : undefined;
 
     const validModifyAssignedPairAction = definedAttributes(

@@ -108,13 +108,22 @@ function allocatedCourtIds(value: MatchUpScheduleItems['allocatedCourts']): stri
   return value.map((entry) => (typeof entry === 'string' ? entry : entry?.courtId)).filter(Boolean);
 }
 
-function timeDate(value, scheduledDate) {
-  const time = validTimeString.test(value) ? value : extractTime(value);
+function timeDate(value: unknown, scheduledDate: string | undefined) {
+  const time = (validTimeString.test as (input: unknown) => boolean)(value) ? value : extractTime(value);
   const date = extractDate(value) || extractDate(scheduledDate) || formatDate(competitionNow());
 
   // doesn't matter if this is invalid due to undefined time because this is used for sorting only
   return new Date(`${date}T${time}`).getTime();
 }
+
+type ScheduleWrite = Pick<
+  AddMatchUpScheduleItemsArgs,
+  'tournamentRecord' | 'drawDefinition' | 'matchUpId' | 'removePriorValues' | 'event'
+> & {
+  workingMatchUp: MatchUp;
+  matchUp: MatchUp;
+  stack: string;
+};
 
 function applyScheduleTiming({
   workingMatchUp,
@@ -132,7 +141,11 @@ function applyScheduleTiming({
   matchUp,
   event,
   stack,
-}) {
+}: ScheduleWrite &
+  Pick<
+    MatchUpScheduleRequest,
+    'scheduledDate' | 'scheduledTime' | 'startTime' | 'stopTime' | 'resumeTime' | 'endTime'
+  > & { calledAt?: string | null }) {
   // `calledAt` is an actual-play attribute and belongs with the four below it,
   // not with placement: the schedule lock deliberately does not guard any of
   // them, so a pinned matchUp can still be called, started, suspended and
@@ -263,7 +276,18 @@ function applyScheduleAssignments({
   matchUpId,
   matchUp,
   stack,
-}) {
+}: ScheduleWrite &
+  Pick<AddMatchUpScheduleItemsArgs, 'tournamentRecords'> & { proConflictDetection: boolean } & Pick<
+    MatchUpScheduleRequest,
+    | 'homeParticipantId'
+    | 'timeModifiers'
+    | 'courtAnnotation'
+    | 'scheduledDate'
+    | 'courtOrder'
+    | 'courtIds'
+    | 'courtId'
+    | 'venueId'
+  > & { deferVenueCopy: (commit: () => void) => void }) {
   if (courtIds !== undefined) {
     const result = allocateTeamMatchUpCourts({
       disableNotice: true,
@@ -324,7 +348,12 @@ function applyScheduleAssignments({
   }
 
   if (courtOrder !== undefined) {
-    const result = addMatchUpCourtOrder({
+    // The schedule request also accepts a numeric string. The writer validates and converts it with ensureInt.
+    const result = (
+      addMatchUpCourtOrder as (
+        args: AddScheduleAttributeArgs & Pick<MatchUpScheduleRequest, 'courtOrder'>,
+      ) => ReturnType<typeof addMatchUpCourtOrder>
+    )({
       disableNotice: true,
       removePriorValues,
       tournamentRecord,
@@ -503,7 +532,7 @@ const DERIVED_SCHEDULE_ATTRIBUTES = new Set([
  * about hygiene would be the wrong trade; `errorOnUnknownAttributes` escalates
  * per call, mirroring how `errorOnAnachronism` escalates ANACHRONISM.
  */
-function unwritableScheduleAttributes(schedule: MatchUpScheduleItems): string[] {
+function unwritableScheduleAttributes(schedule: Record<string, unknown>): string[] {
   return Object.keys(schedule ?? {}).filter(
     (key) =>
       schedule[key] !== undefined && !WRITABLE_SCHEDULE_ATTRIBUTES.has(key) && !DERIVED_SCHEDULE_ATTRIBUTES.has(key),
@@ -511,7 +540,7 @@ function unwritableScheduleAttributes(schedule: MatchUpScheduleItems): string[] 
 }
 
 /** The unwritable attributes, plus the error to return if this caller asked to be stopped by them. */
-function checkUnwritableAttributes(schedule: MatchUpScheduleItems, errorOnUnknownAttributes: boolean, stack: string) {
+function checkUnwritableAttributes(schedule: MatchUpScheduleRequest, errorOnUnknownAttributes: boolean, stack: string) {
   const unwritable = unwritableScheduleAttributes(schedule);
   if (!unwritable.length || !errorOnUnknownAttributes) return { unwritable };
   return {
@@ -555,7 +584,7 @@ function scheduleItemsResult(given: (ErrorType | EventDateWarning | undefined)[]
 
 type AddMatchUpScheduleItemsArgs = {
   inContextMatchUps?: HydratedMatchUp[];
-  drawMatchUps?: HydratedMatchUp[];
+  drawMatchUps?: MatchUp[];
   overrideScheduleLock?: boolean;
   proConflictDetection?: boolean;
   drawDefinition: DrawDefinition;
@@ -902,7 +931,7 @@ function installTimeItems(stored: MatchUp, timeItems: NonNullable<MatchUp['timeI
  * `clearGridPositionOnDateChange`). The lock check sees those clears as the writes they are, so a lock that pins only
  * the court refuses a date change that would remove it.
  */
-function withGridPositionCleared({ matchUp, schedule }: { matchUp?: MatchUp; schedule?: MatchUpScheduleItems }) {
+function withGridPositionCleared({ matchUp, schedule }: { matchUp?: MatchUp; schedule?: MatchUpScheduleRequest }) {
   const { scheduledDate, courtOrder, courtId, venueId } = schedule ?? {};
   const priorScheduledDate = matchUp && scheduledMatchUpDate({ matchUp })?.scheduledDate;
   const dateChange =
@@ -922,7 +951,7 @@ function recordedTimesRefusal({
   schedule,
 }: {
   drawDefinition: DrawDefinition;
-  schedule: MatchUpScheduleItems;
+  schedule: MatchUpScheduleRequest;
   matchUpId: string;
 }): ResultType | undefined {
   const stated = (value: unknown) => (isString(value) && value ? convertTime(value, true, true) : undefined);
@@ -952,7 +981,13 @@ function checkScheduleRefusals({
   schedule,
   matchUp,
   stack,
-}): { error?: ResultType; unwritable: string[] } {
+}: Pick<
+  AddMatchUpScheduleItemsArgs,
+  'overrideScheduleLock' | 'tournamentRecord' | 'drawDefinition' | 'event' | 'schedule'
+> & { matchUp: MatchUp; stack: string; errorOnUnknownAttributes: boolean }): {
+  error?: ResultType;
+  unwritable: string[];
+} {
   const choice = collectionChoiceScheduleRefusal({ drawDefinition, event, matchUp, schedule });
   if (choice) return { error: choice, unwritable: [] };
   // A director's schedule lock pins PLACEMENT. Actual-play attributes
@@ -1009,7 +1044,7 @@ export function checkScheduleValues({
   schedule,
 }: {
   tournamentRecord?: Tournament;
-  schedule: MatchUpScheduleItems;
+  schedule: MatchUpScheduleRequest;
 }): { error?: ErrorType; info?: string } | undefined {
   const { calledAt, courtOrder, endTime, resumeTime, scheduledDate, scheduledTime, startTime, stopTime } = schedule;
 
@@ -1073,7 +1108,7 @@ function checkScheduleConflicts({
   proConflictDetection: boolean;
   tournamentRecord: Tournament;
   scheduledDate?: string;
-  courtOrder?: number;
+  courtOrder?: MatchUpScheduleRequest['courtOrder'];
   matchUpId: string;
   courtId?: string;
   stack: string;

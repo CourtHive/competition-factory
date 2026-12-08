@@ -58,17 +58,18 @@ export function replacementTest(params) {
   const shuffledDrawPositions = shuffleArray(participantDrawPositions);
 
   // if no byeLimit or positionsToReplaceWithBye array is provided, replace all positions with BYEs
-  byeLimit = byeLimit || positionsToReplaceWithBye?.length;
-  const replacementCount = byeLimit || shuffledDrawPositions.length;
+  // and then reassign a random number of them; a byeLimit of zero replaces none
+  byeLimit = byeLimit ?? positionsToReplaceWithBye?.length;
+  const replacementCount = byeLimit ?? shuffledDrawPositions.length;
 
   positionsToReplaceWithBye = positionsToReplaceWithBye || shuffledDrawPositions.slice(0, replacementCount);
 
   // replace subset of randomized drawPositions with BYEs
-  positionsToReplaceWithBye.forEach((drawPosition) => {
+  positionsToReplaceWithBye.forEach((drawPosition: number) => {
     replaceWithBye({ drawId, structureId, drawPosition });
   });
 
-  if (!byeLimit) {
+  if (byeLimit === undefined) {
     // get the updated positionAssignments
     const { positionAssignments: updatedPositionAssignments } = drawPositionAssignments({ drawId });
 
@@ -111,7 +112,7 @@ export function replacementTest(params) {
   return { ...SUCCESS };
 }
 
-function drawPositionAssignments({ drawId }) {
+function drawPositionAssignments({ drawId }: { drawId: string }) {
   const { drawDefinition } = tournamentEngine.getEvent({ drawId });
   const {
     structures: [{ structureId }],

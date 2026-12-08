@@ -68,7 +68,7 @@ export const mocksEngine: MocksEngine = (() => {
       setDeepCopy(deepCopyOption, deepCopyAttributes);
       return engine;
     },
-    devContext: (isDev) => {
+    devContext: (isDev?: Parameters<typeof setDevContext>[0]) => {
       setDevContext(isDev);
       devContextSet = true;
       return engine;
@@ -103,7 +103,7 @@ export const mocksEngine: MocksEngine = (() => {
     }
   }
 
-  function importGovernors(governors) {
+  function importGovernors(governors: (typeof simulationGovernor | typeof mocksGovernor)[]) {
     governors.forEach((governor) => {
       Object.keys(governor).forEach((method) => {
         engine[method] = createEngineMethod(governor, method);
@@ -111,7 +111,7 @@ export const mocksEngine: MocksEngine = (() => {
     });
   }
 
-  function createEngineMethod(governor, method) {
+  function createEngineMethod(governor, method: string) {
     return (params) => {
       // derived BEFORE seedRandomParam consumes the seed: what nonRandom reaches through `random` is
       // unchanged, and every draw it did not reach now comes from this stream instead of the process's

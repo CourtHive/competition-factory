@@ -1,17 +1,25 @@
 import { modifyDrawEntriesNotice, modifyEventEntriesNotice } from '@Mutate/notifications/entriesNotifications';
+import { deleteParticipants, resolveParticipantRemoval } from '@Mutate/participants/deleteParticipants';
 import { positionAssignmentsOf, structuresOf } from '@Helpers/drawTopology/structureMembers';
 import { modifyPositionAssignmentsNotice } from '@Mutate/notifications/drawNotifications';
 import { checkRequiredParameters } from '@Helpers/parameters/checkRequiredParameters';
 import { getPairedParticipant } from '@Query/participant/getPairedParticipant';
 import { modifyEventNotice } from '@Mutate/notifications/eventNotifications';
-import { deleteParticipants } from '@Mutate/participants/deleteParticipants';
 import { addParticipant } from '@Mutate/participants/addParticipant';
 import { getFlightProfile } from '@Query/event/getFlightProfile';
 import { entriesKey } from '@Mutate/events/eventChangeNotice';
 import { isString } from '@Tools/objects';
 
 // constants and types
-import { DrawDefinition, Event, PositionAssignment, Structure, Participant, Tournament } from '@Types/tournamentTypes';
+import {
+  DrawDefinition,
+  type Entry,
+  Event,
+  PositionAssignment,
+  Structure,
+  Participant,
+  Tournament,
+} from '@Types/tournamentTypes';
 import { ERROR, EVENT, TOURNAMENT_RECORD, UUIDS, VALIDATE } from '@Constants/attributeConstants';
 import { UNGROUPED, UNPAIRED } from '@Constants/entryStatusConstants';
 import { COMPETITOR } from '@Constants/participantRoles';
@@ -52,7 +60,7 @@ export function modifyPairAssignment(params): ModifyPairAssignmentResult {
     { [EVENT]: true, [TOURNAMENT_RECORD]: true, [UUIDS]: false },
     {
       replacementIndividualParticipantId: true,
-      [VALIDATE]: (value) => isString(value),
+      [VALIDATE]: (value: unknown) => isString(value),
       existingIndividualParticipantId: true,
       [ERROR]: MISSING_PARTICIPANT_ID,
       participantId: true,
@@ -74,25 +82,51 @@ export function modifyPairAssignment(params): ModifyPairAssignmentResult {
   // ensure that replacementIndividualPartiicpant is UNPAIRED
   const availableIndividualParticipantIds =
     event?.entries
-      ?.filter(({ entryStatus }) => [UNGROUPED, UNPAIRED].includes(entryStatus))
-      .map(({ participantId }) => participantId) ?? [];
+      ?.filter(({ entryStatus }: Entry) => ([UNGROUPED, UNPAIRED] as Entry['entryStatus'][]).includes(entryStatus))
+      .map(({ participantId }: Entry) => participantId) ?? [];
   if (!availableIndividualParticipantIds.includes(replacementIndividualParticipantId)) {
     return { error: INVALID_PARTICIPANT_ID };
   }
 
   const participant = (tournamentRecord.participants ?? []).find(
-    (participant) => participant.participantId === participantId,
+    (participant: Participant) => participant.participantId === participantId,
   );
 
-  if (participant?.participantType !== PAIR) return { error: INVALID_PARTICIPANT, participant };
-
+  // a stored PAIR without its member list is refused here, before the replacement pair is added
+  if (participant?.participantType !== PAIR || !Array.isArray(participant.individualParticipantIds)) {
+    return { error: INVALID_PARTICIPANT, participant };
+  }
   const existingIndividualParticipantIds = participant.individualParticipantIds;
   const individualParticipantIds: string[] = [
     replacementIndividualParticipantId,
     ...existingIndividualParticipantIds.filter(
-      (individualParticipantId) => individualParticipantId !== existingIndividualParticipantId,
+      (individualParticipantId: string) => individualParticipantId !== existingIndividualParticipantId,
     ),
   ];
+
+  // if participant has no other entries then the pair can be destroyed
+  const participantOtherEntries = (tournamentRecord.events ?? []).some(
+    ({ entries, eventId, drawDefinitions }: Event) => {
+      if (event.eventId === eventId) {
+        return (drawDefinitions ?? []).some(({ drawId, entries }: DrawDefinition) =>
+          drawId === drawDefinition?.drawId ? false : entries?.find((entry) => entry.participantId === participantId),
+        );
+      } else {
+        return entries?.find((entry) => entry.participantId === participantId);
+      }
+    },
+  );
+
+  // The pair being replaced is deleted at the end when nothing else enters it. Whether that deletion would be refused
+  // (the pair is still placed in a team lineup, for instance) is decided here, before the replacement pair is added,
+  // against the record as it will be: this draw's positions no longer hold the pair once it is replaced.
+  if (!participantOtherEntries) {
+    const removal = resolveParticipantRemoval({
+      tournamentRecord: withoutDraw({ tournamentRecord, eventId: event.eventId, drawId: drawDefinition?.drawId }),
+      participantIds: [participantId],
+    });
+    if ('error' in removal) return removal;
+  }
 
   const { participant: existingPairParticipant } = getPairedParticipant({
     participantIds: individualParticipantIds,
@@ -125,19 +159,22 @@ export function modifyPairAssignment(params): ModifyPairAssignmentResult {
     const flight = flightProfile?.flights?.find(({ drawId }) => drawId === drawDefinition.drawId);
     if (flight) {
       const before = entriesKey(flight.drawEntries);
-      flight.drawEntries = flight.drawEntries.map((entry) =>
+      flight.drawEntries = flight.drawEntries.map((entry: Entry) =>
         entry.participantId === participantId ? { ...entry, participantId: newPairParticipantId } : entry,
       );
       // a flight's drawEntries live in the event's flight profile: changing them modifies the event
       if (entriesKey(flight.drawEntries) !== before) modifyEventNotice({ tournamentId, event });
     }
 
-    const drawEntriesBefore = entriesKey(drawDefinition.entries);
-    drawDefinition.entries = drawDefinition.entries.map((entry) =>
-      entry.participantId === participantId ? { ...entry, participantId: newPairParticipantId } : entry,
-    );
-    if (entriesKey(drawDefinition.entries) !== drawEntriesBefore) {
-      modifyDrawEntriesNotice({ eventId: event.eventId, drawDefinition, tournamentId });
+    // a draw without an entries list has no draw entries to rewrite: it no longer throws after the pair was added
+    if (Array.isArray(drawDefinition.entries)) {
+      const drawEntriesBefore = entriesKey(drawDefinition.entries);
+      drawDefinition.entries = drawDefinition.entries.map((entry: Entry) =>
+        entry.participantId === participantId ? { ...entry, participantId: newPairParticipantId } : entry,
+      );
+      if (entriesKey(drawDefinition.entries) !== drawEntriesBefore) {
+        modifyDrawEntriesNotice({ eventId: event.eventId, drawDefinition, tournamentId });
+      }
     }
 
     reassignPositionAssignments({ drawDefinition, participantId, newPairParticipantId, tournamentId, event });
@@ -145,7 +182,7 @@ export function modifyPairAssignment(params): ModifyPairAssignmentResult {
 
   const eventEntriesBefore = entriesKey(event.entries);
   event.entries = event.entries.map(
-    (entry) =>
+    (entry: Entry) =>
       // replace previous pair participantId with newPairParticipantid
       // remove replacmentIndividualParticipantId from event.entries
       (entry.participantId === participantId && {
@@ -160,17 +197,6 @@ export function modifyPairAssignment(params): ModifyPairAssignmentResult {
       entry,
   );
   if (entriesKey(event.entries) !== eventEntriesBefore) modifyEventEntriesNotice({ tournamentId, event });
-
-  // if participant has no other entries then the pair can be destroyed
-  const participantOtherEntries = (tournamentRecord.events ?? []).some(({ entries, eventId, drawDefinitions }) => {
-    if (event.eventId === eventId) {
-      return (drawDefinitions ?? []).some(({ drawId, entries }) =>
-        drawId === drawDefinition?.drawId ? false : entries?.find((entry) => entry.participantId === participantId),
-      );
-    } else {
-      return entries?.find((entry) => entry.participantId === participantId);
-    }
-  });
 
   if (!participantOtherEntries) {
     const result = deleteParticipants({
@@ -230,4 +256,26 @@ function reassignPositionAssignments({
       modifyPositionAssignmentsNotice({ drawDefinition, tournamentId, structure, event });
     }
   }
+}
+
+// the record as a deletion check sees it once this draw no longer positions the replaced pair
+function withoutDraw({
+  tournamentRecord,
+  eventId,
+  drawId,
+}: {
+  tournamentRecord: Tournament;
+  eventId: string;
+  drawId?: string;
+}): Tournament {
+  if (!drawId) return tournamentRecord;
+  const events = (tournamentRecord.events ?? []).map((event) =>
+    event.eventId === eventId
+      ? {
+          ...event,
+          drawDefinitions: event.drawDefinitions?.filter((drawDefinition) => drawDefinition.drawId !== drawId),
+        }
+      : event,
+  );
+  return { ...tournamentRecord, events };
 }

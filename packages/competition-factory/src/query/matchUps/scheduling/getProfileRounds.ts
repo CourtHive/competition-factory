@@ -22,14 +22,8 @@ type GetProfileRoundsArgs = {
   tournamentRecord?: Tournament;
   /** validated when given; otherwise the stored profile */
   schedulingProfile?: ScheduleProfileDate[];
-  withRoundId?: boolean;
 };
-export function getProfileRounds({
-  tournamentRecords,
-  schedulingProfile,
-  tournamentRecord,
-  withRoundId,
-}: GetProfileRoundsArgs): {
+export function getProfileRounds({ tournamentRecords, schedulingProfile, tournamentRecord }: GetProfileRoundsArgs): {
   /** by round id, the segment count of a segmented round */
   segmentedRounds?: { [roundId: string]: number };
   profileRounds?: ProfileRoundReference[];
@@ -63,19 +57,17 @@ export function getProfileRounds({
   const segmentedRounds: { [key: string]: number } = {};
 
   const profileRounds = schedulingProfile
-    // a validated profile (and a stored one, validated when set) has venues, and rounds on each
+    // a stored profile can arrive on an imported record without validation: a date without venues, or a venue
+    // without rounds, profiles nothing
     .map(({ venues, scheduleDate }) =>
-      venues!.map(({ rounds }) =>
-        rounds!.map((round) => {
+      (venues ?? []).map(({ rounds }) =>
+        (rounds ?? []).map((round) => {
           const roundRef = getRoundId(round);
           if (roundRef.roundSegment?.segmentsCount) {
             segmentedRounds[roundRef.id] = roundRef.roundSegment.segmentsCount;
           }
-          return definedAttributes({
-            id: withRoundId ? roundRef.id : undefined,
-            scheduleDate,
-            ...roundRef,
-          });
+          // every profile round carries its round id: segment counts and date exclusion are keyed by it
+          return definedAttributes({ scheduleDate, ...roundRef });
         }),
       ),
     )

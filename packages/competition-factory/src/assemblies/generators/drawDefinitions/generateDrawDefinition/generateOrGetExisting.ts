@@ -10,7 +10,13 @@ import { QUALIFYING } from '@Constants/drawDefinitionConstants';
 import { WITHDRAWN } from '@Constants/entryStatusConstants';
 
 // types
-import { DrawMaticArgs, EntryNotPlaced, PolicyDefinitions, ResultType } from '@Types/factoryTypes';
+import {
+  DrawMaticArgs,
+  EntryNotPlaced,
+  PolicyDefinitions,
+  PolicySeedingProfile,
+  ResultType,
+} from '@Types/factoryTypes';
 import {
   DrawDefinition,
   DrawTypeUnion,
@@ -18,6 +24,7 @@ import {
   Event,
   EventTypeUnion,
   Participant,
+  SeedingProfileUnion,
   TieFormat,
   Tournament,
 } from '@Types/tournamentTypes';
@@ -37,7 +44,7 @@ type GenerateOrGetExisting = {
   drawType?: DrawTypeUnion;
   processCodes?: string[];
   random?: () => number;
-  seedingProfile?: string;
+  seedingProfile?: PolicySeedingProfile | SeedingProfileUnion;
   matchUpFormat?: string;
   eventEntries?: Entry[];
   drawEntries?: Entry[];

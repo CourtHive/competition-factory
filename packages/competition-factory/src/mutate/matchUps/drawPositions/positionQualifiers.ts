@@ -7,16 +7,31 @@ import { generateRange, randomPop } from '@Tools/arrays';
 import { findStructure } from '@Acquire/findStructure';
 import { ensureInt } from '@Tools/ensureInt';
 
+import type { DrawDefinition, Structure } from '@Types/tournamentTypes';
+
 // constants
-import { INVALID_STAGE, NO_DRAW_POSITIONS_AVAILABLE_FOR_QUALIFIERS } from '@Constants/errorConditionConstants';
+import {
+  INVALID_STAGE,
+  NO_DRAW_POSITIONS_AVAILABLE_FOR_QUALIFIERS,
+  STRUCTURE_NOT_FOUND,
+} from '@Constants/errorConditionConstants';
 import { CONSOLATION } from '@Constants/drawDefinitionConstants';
 import { SUCCESS } from '@Constants/resultConstants';
 
-export function positionQualifiers(params) {
-  const { random } = params;
-  const structure = params.structure ?? findStructure(params).structure;
+type QualifierPositionArgs = {
+  qualifiersCount?: number;
+  random?: () => number;
+} & (
+  | { drawDefinition: DrawDefinition; structure: Structure; structureId?: string }
+  | { drawDefinition: DrawDefinition; structure?: undefined; structureId: string }
+  | { drawDefinition: Partial<DrawDefinition>; structure: { stage: typeof CONSOLATION } }
+);
 
+export function positionQualifiers<T extends QualifierPositionArgs>(params: T) {
+  const { random } = params;
   const stack = 'positionQualifiers';
+  const structure = params.structure ?? findStructure(params as Parameters<typeof findStructure>[0]).structure;
+  if (!structure) return decorateResult({ result: { error: STRUCTURE_NOT_FOUND }, stack });
   const qualifierDrawPositions: number[] = [];
 
   if (structure.stage === CONSOLATION) {
@@ -89,7 +104,7 @@ export function getQualifiersData({
   const qualifiersCount = derivedQualifiersCount || overrideQualifiersCount || 0;
   // When qualifier count comes from override (no links yet), assign all to round 1
   // eslint-disable-next-line no-nested-ternary
-  const roundQualifiersCounts = Object.keys(derivedRoundCounts ?? {}).length
+  const roundQualifiersCounts: Record<string, number> | undefined = Object.keys(derivedRoundCounts ?? {}).length
     ? derivedRoundCounts
     : qualifiersCount
       ? { 1: qualifiersCount }

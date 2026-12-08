@@ -85,6 +85,10 @@ export function checkValidEntries({
   );
 
   const enteredParticipantIds = Object.keys(entryStatusMap);
+  // an entry whose participant is not in the tournament cannot be valid
+  const unknownParticipantIds = enteredParticipantIds.filter((id) => !known.has(id));
+  if (unknownParticipantIds.length) return { error: INVALID_ENTRIES, invalidParticipantIds: unknownParticipantIds };
+
   const enteredParticipants = participants.filter((participant) =>
     enteredParticipantIds.includes(participant.participantId),
   );
@@ -114,9 +118,23 @@ export function checkValidEntries({
   return { ...SUCCESS, valid: true };
 }
 
-function getMisMatch({ participant, participantType, eventType, entryStatusMap }) {
+function getMisMatch({
+  participant,
+  participantType,
+  eventType,
+  entryStatusMap,
+}: {
+  participant: Participant;
+  participantType: string;
+  eventType?: Event['eventType'];
+  entryStatusMap: Record<string, Entry['entryStatus']>;
+}) {
   // HYBRID events accept both INDIVIDUAL and PAIR participants
-  if (eventType === HYBRID_EVENT && [INDIVIDUAL, PAIR].includes(participant.participantType)) return false;
+  if (
+    eventType === HYBRID_EVENT &&
+    ([INDIVIDUAL, PAIR] as readonly Participant['participantType'][]).includes(participant.participantType)
+  )
+    return false;
 
   const entryStatus = entryStatusMap[participant.participantId];
   const ungroupedParticipant =
@@ -127,9 +145,16 @@ function getMisMatch({ participant, participantType, eventType, entryStatusMap }
   return participant.participantType !== participantType && !ungroupedParticipant;
 }
 
-function getValidGender(params) {
+function getValidGender(params: {
+  participant: Participant;
+  participantMap?: ParticipantMap;
+  eventGender?: Event['gender'];
+  mismatch: boolean;
+  isDoubles: boolean;
+  genderEnforced: boolean;
+}) {
   const { participant, participantMap, eventGender, mismatch, isDoubles, genderEnforced } = params;
-  const pairGender: string[] =
+  const pairGender: (string | undefined)[] =
     (!mismatch &&
       isDoubles &&
       unique(

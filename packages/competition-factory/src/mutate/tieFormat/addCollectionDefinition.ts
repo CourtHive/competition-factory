@@ -13,7 +13,9 @@ import { decorateResult } from '@Functions/global/decorateResult';
 import { writeTieFormat } from '@Mutate/tieFormat/writeTieFormat';
 import { validateTieFormat } from '@Validators/validateTieFormat';
 import { definedAttributes } from '@Tools/definedAttributes';
+import { makeDeepCopy } from '@Tools/makeDeepCopy';
 import { validUpdate } from '@Validators/validUpdate';
+import { isObject } from '@Tools/objects';
 import { takeUUID } from '@Tools/UUID';
 
 // constants and types
@@ -27,13 +29,14 @@ import {
   INSUFFICIENT_UUIDS,
   MISSING_DRAW_DEFINITION,
 } from '@Constants/errorConditionConstants';
-import {
+import type {
   Category,
   CollectionDefinition,
   DrawDefinition,
   Event,
   GenderUnion,
   MatchUp,
+  Structure,
   TieFormat,
   Tournament,
 } from '@Types/tournamentTypes';
@@ -83,7 +86,12 @@ export function addCollectionDefinition(params: AddCollectionDefinitionArgs) {
   const targetRefusal = nonTeamTieFormatTargetRefusal(params);
   if (targetRefusal)
     return { ...targetRefusal, stack: ['addCollectionDefinition'] } as ReturnType<typeof addDefinition>;
-  return withEventChangeNotice(params, () => addDefinition(params));
+  // the definition is worked on as a copy: its minted collectionId and its collectionOrder are written to the copy
+  // that is stored, never to the caller's object (or, through modifyTieFormat, the caller's modifiedTieFormat)
+  const collectionDefinition = isObject(params.collectionDefinition)
+    ? makeDeepCopy(params.collectionDefinition, false, true)
+    : params.collectionDefinition;
+  return withEventChangeNotice(params, () => addDefinition({ ...params, collectionDefinition }));
 }
 
 function addDefinition({
@@ -112,36 +120,20 @@ function addDefinition({
   addedMatchUps?: MatchUp[];
 } {
   const stack = 'addCollectionDefinition';
-  const appliedPolicies =
-    getAppliedPolicies({
-      tournamentRecord,
-      drawDefinition,
-      event,
-    }).appliedPolicies ?? {};
-
-  const { checkCategory, checkGender } = resolveEnforcementFlags({
-    policyDefinitions,
-    appliedPolicies,
-    enforceCategory,
-    enforceGender,
-    referenceCategory,
-    referenceGender,
-    event,
-  });
-
-  const validationResult = validateCollectionDefinition({
-    referenceCategory: referenceCategory ?? event?.category,
+  const { appliedPolicies, refusal } = checkDefinition({
     collectionDefinition,
+    referenceCategory,
+    tournamentRecord,
+    policyDefinitions,
+    enforceCategory,
     referenceGender,
-    checkCategory,
-    checkGender,
-    newUse: true,
-    allowResolvedMatchUpTypeOptions: !!matchUpId && !eventId,
+    drawDefinition,
+    enforceGender,
+    matchUpId,
+    eventId,
     event,
   });
-  if (validationResult.error) {
-    return decorateResult({ result: validationResult, stack });
-  }
+  if (refusal) return refusal;
 
   let result = matchUp?.tieFormat
     ? undefined
@@ -236,11 +228,8 @@ function addDefinition({
     tieFormatUuids,
     stack,
   });
-  // `as any`: the union now includes writeTieFormat's `{ error }` shape alongside
-  // `{ targetMatchUps }`, which has no `error` member to narrow against. Mirrors
-  // the existing cast on the next line.
-  if ((scopeResult as any)?.error) return scopeResult;
-  targetMatchUps = (scopeResult as any)?.targetMatchUps ?? targetMatchUps;
+  if (scopeResult?.error) return scopeResult;
+  targetMatchUps = scopeResult?.targetMatchUps ?? targetMatchUps;
 
   const auditData = definedAttributes({
     drawId: drawDefinition?.drawId,
@@ -268,7 +257,10 @@ function resolveEnforcementFlags({
   referenceCategory,
   referenceGender,
   event,
-}) {
+}: Pick<
+  AddCollectionDefinitionArgs,
+  'policyDefinitions' | 'enforceGender' | 'enforceCategory' | 'referenceCategory' | 'referenceGender' | 'event'
+> & { appliedPolicies: PolicyDefinitions }) {
   const matchUpActionsPolicy =
     policyDefinitions?.[POLICY_TYPE_MATCHUP_ACTIONS] ?? appliedPolicies?.[POLICY_TYPE_MATCHUP_ACTIONS];
 
@@ -280,6 +272,16 @@ function resolveEnforcementFlags({
 
   return { checkCategory, checkGender };
 }
+
+type AddCollectionScopeArgs = AddCollectionDefinitionArgs & {
+  updateInProgressMatchUps: boolean;
+  modifiedStructureIds: string[];
+  prunedTieFormat: TieFormat;
+  targetMatchUps: MatchUp[];
+  addedMatchUps: MatchUp[];
+  structure?: Structure;
+  stack: string;
+};
 
 /**
  * Apply the new collectionDefinition to every structure that INHERITS the event's
@@ -298,7 +300,15 @@ function applyToInheritingStructures({
   addedMatchUps,
   event,
   uuids,
-}) {
+}: Pick<
+  AddCollectionScopeArgs,
+  | 'updateInProgressMatchUps'
+  | 'modifiedStructureIds'
+  | 'collectionDefinition'
+  | 'targetMatchUps'
+  | 'addedMatchUps'
+  | 'uuids'
+> & { event: Event }) {
   for (const dd of event.drawDefinitions ?? []) {
     if (dd.tieFormat || dd.tieFormatId) continue;
     for (const s of dd.structures ?? []) {
@@ -334,7 +344,7 @@ function applyTieFormatToScope({
   uuids,
   tieFormatUuids,
   stack,
-}) {
+}: AddCollectionScopeArgs): ResultType & { targetMatchUps?: MatchUp[] } {
   if (eventId && event) {
     const writeResult = writeTieFormat({ target: event, tieFormat: prunedTieFormat, event, uuids: tieFormatUuids });
     if (writeResult?.error) return writeResult;
@@ -452,7 +462,14 @@ function applyTieFormatToScope({
   return { error: MISSING_DRAW_DEFINITION };
 }
 
-function updateStructureMatchUps({ updateInProgressMatchUps, collectionDefinition, structure, uuids }) {
+function updateStructureMatchUps({
+  updateInProgressMatchUps,
+  collectionDefinition,
+  structure,
+  uuids,
+}: Pick<AddCollectionScopeArgs, 'updateInProgressMatchUps' | 'collectionDefinition' | 'uuids'> & {
+  structure: Structure;
+}) {
   const newMatchUps: MatchUp[] = [];
   const matchUps = getAllStructureMatchUps({
     matchUpFilters: { matchUpTypes: [TEAM] },
@@ -520,4 +537,58 @@ function queueNoficiations({
     drawDefinition,
     eventId,
   });
+}
+
+/**
+ * The refusal `addCollectionDefinition` makes of the definition itself (its shape, gender and category against the
+ * event), made without writing. A batch of collection edits (`modifyTieFormat`) asks it before changing any.
+ */
+export function addCollectionDefinitionRefusal(params: AddCollectionDefinitionArgs): ResultType | undefined {
+  return checkDefinition(params).refusal;
+}
+
+function checkDefinition({
+  collectionDefinition,
+  referenceCategory,
+  tournamentRecord,
+  policyDefinitions,
+  enforceCategory,
+  referenceGender,
+  drawDefinition,
+  enforceGender,
+  matchUpId,
+  eventId,
+  event,
+}: AddCollectionDefinitionArgs) {
+  const appliedPolicies =
+    getAppliedPolicies({
+      tournamentRecord,
+      drawDefinition,
+      event,
+    }).appliedPolicies ?? {};
+
+  const { checkCategory, checkGender } = resolveEnforcementFlags({
+    policyDefinitions,
+    appliedPolicies,
+    enforceCategory,
+    enforceGender,
+    referenceCategory,
+    referenceGender,
+    event,
+  });
+
+  const validationResult = validateCollectionDefinition({
+    referenceCategory: referenceCategory ?? event?.category,
+    collectionDefinition,
+    referenceGender,
+    checkCategory,
+    checkGender,
+    newUse: true,
+    allowResolvedMatchUpTypeOptions: !!matchUpId && !eventId,
+    event,
+  });
+  const refusal: ResultType | undefined = validationResult.error
+    ? decorateResult({ result: validationResult, stack: 'addCollectionDefinition' })
+    : undefined;
+  return { appliedPolicies, refusal };
 }

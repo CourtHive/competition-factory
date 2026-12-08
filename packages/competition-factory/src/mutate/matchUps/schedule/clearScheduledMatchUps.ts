@@ -4,7 +4,9 @@ import { modifyMatchUpNotice } from '@Mutate/notifications/drawNotifications';
 import { matchUpScheduleLocked } from '@Query/matchUp/isScheduleLocked';
 import { allDrawMatchUps } from '@Query/matchUps/getAllDrawMatchUps';
 import { hasSchedule } from '@Query/matchUp/hasSchedule';
+import { decorateResult } from '@Functions/global/decorateResult';
 import { findEvent } from '@Acquire/findEvent';
+import { isValidDateString } from '@Tools/dateTime';
 import { isObject } from '@Tools/objects';
 
 // constants and types
@@ -14,6 +16,7 @@ import { TournamentRecords, ResultType } from '@Types/factoryTypes';
 import { SUCCESS } from '@Constants/resultConstants';
 import {
   ErrorType,
+  INVALID_DATE,
   INVALID_VALUES,
   MISSING_TOURNAMENT_RECORD,
   MISSING_TOURNAMENT_RECORDS,
@@ -52,7 +55,7 @@ const SCHEDULE_FIRST_CLASS_ATTRIBUTES = [
   // unschedule must drop it too — otherwise an unscheduled matchUp keeps a stale
   // "called" marker with no placement behind it.
   'calledAt',
-];
+] as const;
 
 type ClearScheduledMatchUpsArgs = {
   ignoreMatchUpStatuses?: MatchUpStatusUnion[];
@@ -74,6 +77,13 @@ export function clearScheduledMatchUps(params: ClearScheduledMatchUpsArgs): Resu
     scheduledDates,
     venueIds,
   } = params;
+
+  // a date filter that is not a list of dates would match nothing and report success; refused instead
+  if (scheduledDates != null) {
+    if (!Array.isArray(scheduledDates)) return { error: INVALID_VALUES, info: 'scheduledDates must be an array' };
+    const invalidDates = scheduledDates.filter((date) => !isValidDateString(date));
+    if (invalidDates.length) return decorateResult({ result: { error: INVALID_DATE }, context: { invalidDates } });
+  }
 
   const tournamentRecords = resolveTournamentRecords(params);
 
@@ -124,7 +134,8 @@ function clearSchedules({
   if (!Array.isArray(ignoreMatchUpStatuses) || !Array.isArray(venueIds)) {
     return { error: INVALID_VALUES };
   }
-  if (venueIds.length) scheduleAttributes.push('venueId');
+  // a venue filter also selects matchUps holding only a venue; the caller's array is copied, never extended
+  const selectingAttributes = venueIds.length ? [...scheduleAttributes, 'venueId'] : scheduleAttributes;
 
   const inContextMatchUps =
     allTournamentMatchUps({
@@ -132,12 +143,12 @@ function clearSchedules({
       tournamentRecord,
     }).matchUps ?? [];
 
-  const drawMatchUpIds = {};
+  const drawMatchUpIds: Record<string, string[]> = {};
 
   inContextMatchUps.forEach(({ matchUpStatus, schedule, drawId, matchUpId }) => {
     if (
       (!matchUpStatus || !ignoreMatchUpStatuses.includes(matchUpStatus)) &&
-      hasSchedule({ schedule, scheduleAttributes }) &&
+      hasSchedule({ schedule, scheduleAttributes: selectingAttributes }) &&
       (!venueIds?.length || venueIds.includes(schedule?.venueId ?? ''))
     ) {
       if (!drawMatchUpIds[drawId]) drawMatchUpIds[drawId] = [];

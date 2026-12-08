@@ -1,6 +1,7 @@
 import { ExpectationRule, LOGISTIC_400, ratingUpdate } from './ratingUpdate';
 import ratingsParameters from '@Fixtures/ratings/ratingsParameters';
 import { marginMultiplier } from './ratingsPolicyRules';
+import { reflectInRange } from './eloConversions';
 import { convertRange } from '@Tools/math';
 
 // constants
@@ -62,16 +63,18 @@ export function calculateNewRatings(params: CalculateNewRatings) {
   if (!ratingParameters) return { error: MISSING_VALUE };
 
   const ratingRange = ratingParameters.range || params.ratingRange;
-  winnerRating = winnerRating || ratingParameters.defaultInitialization;
-  loserRating = loserRating || ratingParameters.defaultInitialization;
+  // zero is a rating; only an absent rating starts from the scale's default
+  winnerRating = winnerRating ?? ratingParameters.defaultInitialization;
+  loserRating = loserRating ?? ratingParameters.defaultInitialization;
 
   const invertedScale = ratingRange[0] > ratingRange[1];
 
   const decimalPlaces = ratingParameters.decimalsCount || 0;
   const consideredRange = invertedScale ? ratingRange.slice().reverse() : ratingRange;
 
-  const inRange = (range, value) =>
-    Number.parseFloat(value) >= Math.min(...range) && Number.parseFloat(value) <= Math.max(...range);
+  const inRange = (range: number[], value: number) =>
+    (Number.parseFloat as (input: number | string) => number)(value) >= Math.min(...range) &&
+    (Number.parseFloat as (input: number | string) => number)(value) <= Math.max(...range);
   if (!inRange(ratingRange, winnerRating) || !inRange(ratingRange, loserRating)) {
     if (!inRange(ratingRange, winnerRating)) winnerRating = ratingParameters.defaultInitialization;
     if (!inRange(ratingRange, loserRating)) loserRating = ratingParameters.defaultInitialization;
@@ -84,12 +87,12 @@ export function calculateNewRatings(params: CalculateNewRatings) {
   const convertedWinnerRating = convertRange({
     targetRange: eloRange,
     sourceRange: consideredRange,
-    value: invertedScale ? ratingRange[0] - winnerRating : winnerRating,
+    value: invertedScale ? reflectInRange(winnerRating, ratingRange) : winnerRating,
   });
   const convertedLoserRating = convertRange({
     targetRange: eloRange,
     sourceRange: consideredRange,
-    value: invertedScale ? ratingRange[0] - loserRating : loserRating,
+    value: invertedScale ? reflectInRange(loserRating, ratingRange) : loserRating,
   });
 
   const kMultiplier = marginMultiplier({ ...margin, winnerEloDiff: convertedWinnerRating - convertedLoserRating });
@@ -120,18 +123,21 @@ export function calculateNewRatings(params: CalculateNewRatings) {
     targetRange: consideredRange,
   });
 
+  // an inverted scale is reflected about its midpoint both ways, so its ends map to the ends of the ELO scale
   const updatedWinnerRating = invertedScale
-    ? ratingRange[0] - convertedUpdatedWinnerRating
+    ? reflectInRange(convertedUpdatedWinnerRating, ratingRange)
     : convertedUpdatedWinnerRating;
-  let newWinnerRating = Number.parseFloat(updatedWinnerRating.toFixed(decimalPlaces));
-  const updatedLoserRating = invertedScale ? ratingRange[0] - convertedUpdatedLoserRating : convertedUpdatedLoserRating;
-  let newLoserRating = Number.parseFloat(updatedLoserRating.toFixed(decimalPlaces));
+  const updatedLoserRating = invertedScale
+    ? reflectInRange(convertedUpdatedLoserRating, ratingRange)
+    : convertedUpdatedLoserRating;
 
-  // a rating that would leave the scale's range is not written
-  if (newWinnerRating < 0 || newLoserRating < 0) {
-    newWinnerRating = winnerRating;
-    newLoserRating = loserRating;
-  }
+  // a rating that would leave the scale's range is clamped to it, and never below 0: the update is kept, bounded
+  const floor = Math.max(0, Math.min(...ratingRange));
+  const ceiling = Math.max(...ratingRange);
+  const bounded = (rating: number) =>
+    Number.parseFloat(Math.min(ceiling, Math.max(floor, rating)).toFixed(decimalPlaces));
+  const newWinnerRating = bounded(updatedWinnerRating);
+  const newLoserRating = bounded(updatedLoserRating);
 
   return { newWinnerRating, newLoserRating };
 }

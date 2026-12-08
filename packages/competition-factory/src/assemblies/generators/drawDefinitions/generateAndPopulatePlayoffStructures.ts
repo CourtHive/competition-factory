@@ -26,12 +26,18 @@ import { makeDeepCopy } from '@Tools/makeDeepCopy';
 import { ensureInt } from '@Tools/ensureInt';
 
 // constants and types
-import { INVALID_VALUES, MISSING_DRAW_DEFINITION, STRUCTURE_NOT_FOUND } from '@Constants/errorConditionConstants';
-import { DrawDefinition, DrawLink, Event, Structure, Tournament } from '@Types/tournamentTypes';
+import type { DrawDefinition, DrawLink, Event, ItemStructure, Structure, Tournament } from '@Types/tournamentTypes';
+import {
+  ErrorType,
+  INVALID_VALUES,
+  MISSING_DRAW_DEFINITION,
+  STRUCTURE_NOT_FOUND,
+} from '@Constants/errorConditionConstants';
 import { CONTAINER, LOSER, PLAY_OFF, TOP_DOWN } from '@Constants/drawDefinitionConstants';
 import type { PlayoffGroupConfig } from '@Validators/validatePlayoffGroups';
-import { ResultType } from '@Types/factoryTypes';
+import type { MatchUpsMap, ResultType } from '@Types/factoryTypes';
 import { BYE } from '@Constants/matchUpStatusConstants';
+import type { HydratedMatchUp } from '@Types/hydrated';
 import { SUCCESS } from '@Constants/resultConstants';
 import { TEAM } from '@Constants/matchUpTypes';
 
@@ -139,44 +145,21 @@ function generateAndPopulatePlayoffStructuresDraft(params: GenerateAndPopulateAr
   const roundProfile = roundProfiles?.length && Object.assign({}, ...roundProfiles);
 
   const targetRoundNumbers =
-    roundNumbers || (typeof roundProfiles === 'object' && roundProfiles.flatMap((p) => Object.keys(p)));
+    roundNumbers ||
+    (typeof roundProfiles === 'object' &&
+      roundProfiles.flatMap((p: NonNullable<GenerateAndPopulateArgs['roundProfiles']>[number]) => Object.keys(p)));
 
   const validRoundNumbers =
     Array.isArray(targetRoundNumbers) &&
-    targetRoundNumbers.map((p) => !Number.isNaN(Number(p)) && ensureInt(p)).filter(Boolean);
+    (targetRoundNumbers.map((p) => !Number.isNaN(Number(p)) && ensureInt(p)).filter(Boolean) as number[]);
 
-  if (validRoundNumbers) {
-    if (!Array.isArray(validRoundNumbers))
-      return decorateResult({
-        result: { error: INVALID_VALUES },
-        context: { validRoundNumbers },
-        stack,
-      });
-
-    validRoundNumbers.forEach((roundNumber) => {
-      if (!availablePlayoffRounds?.includes(roundNumber)) {
-        return decorateResult({
-          result: { error: INVALID_VALUES },
-          context: { roundNumber },
-          stack,
-        });
-      }
-      return undefined;
-    });
-  }
-
-  if (playoffPositions) {
-    playoffPositions.forEach((playoffPosition) => {
-      if (!playoffPositionsReturned?.includes(playoffPosition)) {
-        return decorateResult({
-          result: { error: INVALID_VALUES },
-          context: { playoffPosition },
-          stack,
-        });
-      }
-      return undefined;
-    });
-  }
+  const requestRefusal = playoffRequestRefusal({
+    playoffPositionsReturned,
+    availablePlayoffRounds,
+    validRoundNumbers,
+    playoffPositions,
+  });
+  if (requestRefusal) return decorateResult({ ...requestRefusal, stack });
 
   const sourceRounds = validRoundNumbers || playoffSourceRounds;
   const roundsRanges = validRoundNumbers ? availablePlayoffRoundsRanges : playoffRoundsRanges;
@@ -187,7 +170,9 @@ function generateAndPopulatePlayoffStructuresDraft(params: GenerateAndPopulateAr
   const isLuckyDraw = isLuckyBasedDraw(drawDefinition.drawType);
 
   for (const roundNumber of sourceRounds ?? []) {
-    const roundInfo = roundsRanges?.find((roundInfo) => roundInfo.roundNumber === roundNumber);
+    const roundInfo = roundsRanges?.find(
+      (roundInfo: NonNullable<typeof playoffRoundsRanges>[number]) => roundInfo.roundNumber === roundNumber,
+    );
     if (!roundInfo)
       return decorateResult({
         result: { error: INVALID_VALUES },
@@ -260,7 +245,8 @@ function generateAndPopulatePlayoffStructuresDraft(params: GenerateAndPopulateAr
     });
 
   drawDefinition.structures.push(...newStructures);
-  drawDefinition.links.push(...newLinks);
+  // a draw stored without links (none needed yet) gets the array with its first playoff link
+  (drawDefinition.links ??= []).push(...newLinks);
 
   const { matchUps: inContextDrawMatchUps, matchUpsMap } = getAllDrawMatchUps({
     inContext: true,
@@ -431,6 +417,15 @@ function resolvePlayoffParams(params: GenerateAndPopulateArgs, stack: string): a
   };
 }
 
+type PlayoffContext = {
+  sourceStructureId: string;
+  drawDefinition: DrawDefinition;
+  tournamentRecord?: Tournament;
+  event?: Event;
+};
+
+type PlayoffMatchUps = PlayoffContext & { inContextDrawMatchUps?: HydratedMatchUp[] };
+
 function generatePositionBasedPlayoffs({
   sourceStructureId,
   tournamentRecord,
@@ -442,7 +437,12 @@ function generatePositionBasedPlayoffs({
   event,
   uuids,
   stack,
-}) {
+}: PlayoffContext &
+  Pick<GenerateAndPopulateArgs, 'uuids' | 'isMock' | 'idPrefix'> & {
+    playoffGroups: PlayoffGroupConfig[];
+    structure: Structure;
+    stack: string;
+  }) {
   const result = processPlayoffGroups({
     requireSequential: false,
     matchUpType: event?.eventType,
@@ -465,8 +465,8 @@ function generatePositionBasedPlayoffs({
     });
   }
 
-  drawDefinition.structures.push(...playoffStructures);
-  if (playoffLinks?.length) drawDefinition.links.push(...playoffLinks);
+  drawDefinition.structures!.push(...playoffStructures);
+  if (playoffLinks?.length) drawDefinition.links!.push(...playoffLinks);
 
   const { matchUps: inContextDrawMatchUps, matchUpsMap } = getAllDrawMatchUps({
     inContext: true,
@@ -502,7 +502,17 @@ function generatePositionBasedPlayoffs({
   };
 }
 
-function computePlayoffDrawSize({ finishingPositionsCount, isLuckyDraw, roundNumber, structure }) {
+function computePlayoffDrawSize({
+  finishingPositionsCount,
+  isLuckyDraw,
+  roundNumber,
+  structure,
+}: {
+  finishingPositionsCount: number;
+  isLuckyDraw: boolean;
+  roundNumber: number;
+  structure: ItemStructure;
+}) {
   let drawSize = finishingPositionsCount;
 
   if (isLuckyDraw && structure) {
@@ -516,7 +526,7 @@ function computePlayoffDrawSize({ finishingPositionsCount, isLuckyDraw, roundNum
       while (p < adjusted) p *= 2;
       drawSize = p;
     } else {
-      drawSize = nextPowerOf2(drawSize);
+      drawSize = nextPowerOf2(drawSize) as number;
     }
   }
 
@@ -531,7 +541,7 @@ function advanceCompletedMatchUps({
   matchUpsMap,
   structure,
   event,
-}) {
+}: PlayoffMatchUps & { matchUpsMap?: MatchUpsMap; structure: Structure }) {
   const completedMatchUps = inContextDrawMatchUps?.filter(
     (matchUp) => matchUpCompletion(matchUp) && matchUp.structureId === sourceStructureId,
   );
@@ -569,7 +579,7 @@ export function advanceByeMatchUps({
   tournamentRecord,
   drawDefinition,
   event,
-}) {
+}: PlayoffMatchUps) {
   const byeMatchUps = inContextDrawMatchUps?.filter(
     (matchUp) => matchUp.matchUpStatus === BYE && matchUp.structureId === sourceStructureId,
   );
@@ -620,7 +630,7 @@ function buildMatchUpModifications({
   matchUpsMap,
   params,
   stack,
-}) {
+}: Omit<PlayoffMatchUps, 'event'> & { matchUpsMap?: MatchUpsMap; params: GenerateAndPopulateArgs; stack: string }) {
   const matchUpModifications: PlayoffMatchUpModification[] = [];
   const goesTo = addGoesTo({
     inContextDrawMatchUps,
@@ -660,4 +670,39 @@ function buildMatchUpModifications({
   });
 
   return matchUpModifications;
+}
+
+/**
+ * Refuses a playoff request before anything is built: any requested round that cannot be played off or is repeated (a
+ * repeated round built a second playoff for the same losers), and any finishing position that cannot be played off.
+ */
+function playoffRequestRefusal({
+  playoffPositionsReturned,
+  availablePlayoffRounds,
+  validRoundNumbers,
+  playoffPositions,
+}: {
+  playoffPositionsReturned?: number[];
+  availablePlayoffRounds?: number[];
+  validRoundNumbers: number[] | false;
+  playoffPositions?: number[];
+}): { result: { error: ErrorType }; context: Record<string, unknown>; info?: string } | undefined {
+  if (validRoundNumbers) {
+    const unavailableRound = validRoundNumbers.find((roundNumber) => !availablePlayoffRounds?.includes(roundNumber));
+    if (unavailableRound !== undefined)
+      return { result: { error: INVALID_VALUES }, context: { roundNumber: unavailableRound } };
+    const repeatedRound = validRoundNumbers.find(
+      (roundNumber, index) => validRoundNumbers.indexOf(roundNumber) !== index,
+    );
+    if (repeatedRound !== undefined)
+      return {
+        result: { error: INVALID_VALUES },
+        info: 'a source round may be played off once',
+        context: { roundNumber: repeatedRound },
+      };
+  }
+  const unavailablePosition = playoffPositions?.find((position) => !playoffPositionsReturned?.includes(position));
+  if (unavailablePosition !== undefined)
+    return { result: { error: INVALID_VALUES }, context: { finishingPosition: unavailablePosition } };
+  return undefined;
 }

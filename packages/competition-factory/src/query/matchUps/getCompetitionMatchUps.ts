@@ -4,9 +4,11 @@ import { withContextExclusion } from './contextExclusion';
 // constants and types
 import { MISSING_TOURNAMENT_RECORDS } from '@Constants/errorConditionConstants';
 import { HydratedMatchUp, HydratedParticipant } from '@Types/hydrated';
+import type { MatchUp } from '@Types/tournamentTypes';
 import {
   ContextProfile,
   GroupInfo,
+  type GroupsMatchUpsResult,
   MatchUpFilters,
   ParticipantsProfile,
   PolicyDefinitions,
@@ -31,16 +33,23 @@ type CompetitionMatchUpsArgs = {
   inContext?: boolean;
 };
 
-type CompetitionMatchUpsResult = ResultType & {
+type CompetitionMatchUpsResult<M extends MatchUp = MatchUp> = ResultType & {
   mappedParticipants?: { [key: string]: HydratedParticipant };
-  abandonedMatchUps?: HydratedMatchUp[];
-  completedMatchUps?: HydratedMatchUp[];
-  upcomingMatchUps?: HydratedMatchUp[];
-  pendingMatchUps?: HydratedMatchUp[];
-  byeMatchUps?: HydratedMatchUp[];
+  abandonedMatchUps?: M[];
+  completedMatchUps?: M[];
+  upcomingMatchUps?: M[];
+  pendingMatchUps?: M[];
+  byeMatchUps?: M[];
   groupInfo?: GroupInfo;
 };
 
+/** In context unless `inContext: false`: every matchUp is hydrated; asked for no context, each is the stored matchUp. */
+export function getCompetitionMatchUps(
+  params: CompetitionMatchUpsArgs & { inContext?: true },
+): CompetitionMatchUpsResult<HydratedMatchUp>;
+// eslint-disable-next-line no-redeclare -- TypeScript overload, not a second implementation
+export function getCompetitionMatchUps(params: CompetitionMatchUpsArgs): CompetitionMatchUpsResult;
+// eslint-disable-next-line no-redeclare -- TypeScript overload implementation
 export function getCompetitionMatchUps(params: CompetitionMatchUpsArgs): CompetitionMatchUpsResult {
   return withContextExclusion(params, competitionMatchUpsUnredacted);
 }
@@ -60,7 +69,8 @@ function competitionMatchUpsUnredacted({
   nextMatchUps,
   inContext,
 }: CompetitionMatchUpsArgs): CompetitionMatchUpsResult {
-  if (typeof tournamentRecords !== 'object' || !Object.keys(tournamentRecords).length)
+  // null is typeof 'object': it is refused like an absent collection
+  if (!tournamentRecords || typeof tournamentRecords !== 'object' || !Object.keys(tournamentRecords).length)
     return { error: MISSING_TOURNAMENT_RECORDS };
 
   const tournamentIds = Object.keys(tournamentRecords);
@@ -83,26 +93,29 @@ function competitionMatchUpsUnredacted({
     });
   });
 
-  const mappedParticipants = {};
-  const groupInfo = {};
+  const mappedParticipants: Record<string, HydratedParticipant> = {};
+  const groupInfo: GroupInfo = {};
 
-  const competitionMatchUpsResult = tournamentsMatchUps.reduce((groupings, matchUpGroupings) => {
-    const keys = Object.keys(matchUpGroupings);
-    keys.forEach((key) => {
-      if (key === 'groupInfo') {
-        Object.assign(groupInfo, matchUpGroupings[key]);
-      } else if (key === 'participants') {
-        for (const participant of matchUpGroupings[key] ?? []) {
-          mappedParticipants[participant.participantId] = participant;
+  const competitionMatchUpsResult = tournamentsMatchUps.reduce<Record<string, MatchUp[]>>(
+    (groupings, matchUpGroupings) => {
+      const keys = Object.keys(matchUpGroupings) as (keyof GroupsMatchUpsResult)[];
+      keys.forEach((key) => {
+        if (key === 'groupInfo') {
+          Object.assign(groupInfo, matchUpGroupings[key]);
+        } else if (key === 'participants') {
+          for (const participant of matchUpGroupings[key] ?? []) {
+            mappedParticipants[participant.participantId] = participant;
+          }
+        } else if (Array.isArray(matchUpGroupings[key])) {
+          if (!groupings[key]) groupings[key] = [];
+          groupings[key] = groupings[key].concat(matchUpGroupings[key]);
         }
-      } else if (Array.isArray(matchUpGroupings[key])) {
-        if (!groupings[key]) groupings[key] = [];
-        groupings[key] = groupings[key].concat(matchUpGroupings[key]);
-      }
-    });
+      });
 
-    return groupings;
-  }, {});
+      return groupings;
+    },
+    {},
+  );
 
   return { ...competitionMatchUpsResult, groupInfo, mappedParticipants };
 }

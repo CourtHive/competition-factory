@@ -1,7 +1,6 @@
 import { conditionallyDisableLinkPositioning } from '@Mutate/drawDefinitions/positionGovernor/conditionallyDisableLinkPositioning';
 import { crossByeAdvancementsAcrossLinks } from '@Mutate/drawDefinitions/positionGovernor/doubleExitAdvancement';
 import { addPositionActionTelemetry } from '@Mutate/drawDefinitions/positionGovernor/addPositionActionTelemetry';
-import { swapByeBesideByeRefusal } from '@Query/drawDefinition/positionActions/byeBesideByeAcrossWinnerLink';
 import { modifyDrawNotice, modifyPositionAssignmentsNotice } from '@Mutate/notifications/drawNotifications';
 import { matchUpsOf, positionAssignmentsOf, structuresOf } from '@Helpers/drawTopology/structureMembers';
 import { assignDrawPositionQualifier } from '@Mutate/matchUps/drawPositions/assignDrawPositionQualifier';
@@ -14,8 +13,8 @@ import { assignDrawPosition } from '@Mutate/matchUps/drawPositions/positionAssig
 import { withRoundRobinTallies } from '@Mutate/structures/refreshRoundRobinTallies';
 import { isStructureDrawPosition } from '@Query/structure/isStructureDrawPosition';
 import { getAllStructureMatchUps } from '@Query/matchUps/getAllStructureMatchUps';
+import { swapPositionRefusal } from '@Query/drawDefinition/swapPositionRefusal';
 import { composeDrawMutation } from '@Mutate/drawDefinitions/composeThenWrite';
-import { heldByeSeatRefusal } from '@Query/drawDefinition/heldByeSeatRefusal';
 import { updateSideLineUp } from '@Mutate/matchUps/lineUps/updateSideLineUp';
 import { getAppliedPolicies } from '@Query/extensions/getAppliedPolicies';
 import { resetLineUps } from '@Mutate/matchUps/lineUps/resetLineUps';
@@ -24,15 +23,9 @@ import { decorateResult } from '@Functions/global/decorateResult';
 import { getMatchUpsMap } from '@Query/matchUps/getMatchUpsMap';
 import { findStructure } from '@Acquire/findStructure';
 import { makeDeepCopy } from '@Tools/makeDeepCopy';
-import {
-  arrivedParticipantRefusal,
-  swapOfReservedSeatRefusal,
-  swapRefusal,
-} from '@Query/drawDefinition/positionActionRefusal';
 
 // constants
-import type { DrawDefinition, Event, PositionAssignment, Structure, Tournament } from '@Types/tournamentTypes';
-import { CONTAINER, MAIN, QUALIFYING } from '@Constants/drawDefinitionConstants';
+import { CONTAINER } from '@Constants/drawDefinitionConstants';
 import { SWAP_PARTICIPANT_METHOD } from '@Constants/positionActionConstants';
 import { MatchUpsMap, ResultType } from '@Types/factoryTypes';
 import { TEAM_EVENT } from '@Constants/eventConstants';
@@ -48,6 +41,15 @@ import {
   MISSING_STRUCTURE_ID,
   STRUCTURE_NOT_FOUND,
 } from '@Constants/errorConditionConstants';
+import type {
+  ContainerStructure,
+  DrawDefinition,
+  Event,
+  ItemStructure,
+  PositionAssignment,
+  Structure,
+  Tournament,
+} from '@Types/tournamentTypes';
 
 /**
  * A seat reserved for a qualifier that no qualifier has filled yet. `qualifier: true` stays on a seat when a
@@ -122,55 +124,14 @@ function swapAssignments({
   const { structureId } = structure;
   addMissingSeats({ structure, drawPositions });
 
-  // asked before any write: a swap that would relabel a result reaching outside the structure, or leave one on an empty seat, is refused
-  const contradiction = swapRefusal({
-    inContextDrawMatchUps: inContextDrawMatchUps ?? [],
+  // every refusal the swap meets, asked before any write: `positionActions` asks the same of each swap it offers
+  const refused = swapPositionRefusal({
+    inContextDrawMatchUps: () => inContextDrawMatchUps ?? [],
     drawDefinition,
     drawPositions,
     structure,
   });
-  if (contradiction) return contradiction;
-  // a BYE whose opponent has played on from it is not moved to a seat that holds no BYE (`heldByeSeatRefusal`): asked
-  // after `swapRefusal`, whose refusal names the results to clear first where it reads the swap as a contradiction
-  const seats = (positionAssignmentsOf(structure) ?? []).filter((seat) => drawPositions.includes(seat.drawPosition));
-  const held =
-    seats.filter((seat) => seat.bye).length === 1 &&
-    heldByeSeatRefusal({
-      drawPositions: seats.filter((seat) => seat.bye).map((seat) => seat.drawPosition),
-      stack: 'swapDrawPositionAssignments',
-      drawDefinition,
-      structureId,
-    });
-  if (held) return held;
-  // a BYE moved beside a BYE whose matchUp's winner crosses a WINNER link sends nobody across it
-  const besideBye = swapByeBesideByeRefusal({
-    stack: 'swapDrawPositionAssignments',
-    drawDefinition,
-    drawPositions,
-    structure,
-  });
-  if (besideBye) return besideBye;
-  // outside a first-stage MAIN or QUALIFYING structure the swap disables both seats' links: a seat still owed is refused
-  const disablesLinks = !([MAIN, QUALIFYING].includes(structure.stage as string) && structure.stageSequence === 1);
-  const arrived =
-    disablesLinks &&
-    arrivedParticipantRefusal({
-      inContextDrawMatchUps: () => inContextDrawMatchUps ?? [],
-      stack: 'swapDrawPositionAssignments',
-      drawDefinition,
-      drawPositions,
-      structure,
-    });
-  if (arrived) return arrived;
-  const reserved =
-    disablesLinks &&
-    swapOfReservedSeatRefusal({
-      inContextDrawMatchUps: inContextDrawMatchUps ?? [],
-      drawDefinition,
-      drawPositions,
-      structure,
-    });
-  if (reserved) return reserved;
+  if (refused) return refused;
 
   const appliedPolicies =
     getAppliedPolicies({
@@ -269,6 +230,11 @@ function swapAssignments({
   return { ...SUCCESS };
 }
 
+type DrawPositionSwap<S extends Structure> = Omit<SeatSwapArgs, 'assignments' | 'structure'> & {
+  drawPositions: number[];
+  structure: S;
+};
+
 function eliminationSwap({
   inContextDrawMatchUps,
   tournamentRecord,
@@ -277,19 +243,12 @@ function eliminationSwap({
   matchUpsMap,
   structure,
   event,
-}) {
+}: DrawPositionSwap<ItemStructure>) {
   // if not a CONTAINER then swap occurs within elimination structure
-  const assignments = structure?.positionAssignments.filter((assignment) =>
+  // a structure without a positionAssignments array is read as one with none (addMissingSeats has seated both)
+  const assignments = (structure?.positionAssignments ?? []).filter((assignment) =>
     drawPositions?.includes(assignment.drawPosition),
   );
-
-  if (!assignments) {
-    return {
-      error: INVALID_VALUES,
-      structure,
-      info: 'Missing positionAssignments',
-    };
-  }
 
   // if both positions are BYE no need to do anything
   if (assignments.filter(({ bye }) => bye).length === 2) return { ...SUCCESS };
@@ -377,6 +336,10 @@ function addMissingSeats({ structure, drawPositions }: { structure: Structure; d
     const holder = holders.find((item) =>
       matchUpsOf(item)?.some((matchUp) => matchUp.drawPositions?.includes(drawPosition)),
     );
+    // a seat holder without a positionAssignments array is treated as one with an empty array
+    if (holder && !positionAssignmentsOf(holder)) {
+      (holder as ItemStructure).positionAssignments = [];
+    }
     positionAssignmentsOf(holder)?.push({ drawPosition });
   }
 }
@@ -389,12 +352,13 @@ function swapParticipantIdWithBYE({
   matchUpsMap,
   structure,
   event,
-}) {
+}: SeatSwapArgs) {
   // remove the assignment that has a participantId
-  const originalByeAssignment = assignments.find(({ bye }) => bye);
-  const originalParticipantIdAssignment = assignments.find(({ participantId }) => participantId);
+  const originalByeAssignment = assignments.find(({ bye }) => bye)!;
+  const originalParticipantIdAssignment = assignments.find(({ participantId }) => participantId)!;
   const originalByeDrawPosition = originalByeAssignment.drawPosition;
-  const { participantId, drawPosition: originalParticipantIdDrawPosition } = originalParticipantIdAssignment;
+  const { participantId, drawPosition: originalParticipantIdDrawPosition } =
+    originalParticipantIdAssignment as PositionAssignment & { participantId: string };
   // clearing a position removes its `qualifier` flag; a placed qualifier takes it to the seat it moves to
   const { qualifier } = originalParticipantIdAssignment;
   const { structureId } = structure;
@@ -516,7 +480,7 @@ function eliminationPosiitonSwap({
   matchUpsMap,
   structure,
   event,
-}) {
+}: SeatSwapArgs & { structure: ItemStructure }) {
   // preserves order of drawPositions in original positionAssignments array
   // while insuring that all attributes are faithfully copied over and only drawPosition is swapped
   const newAssignments = Object.assign(
@@ -528,7 +492,7 @@ function eliminationPosiitonSwap({
     }),
   );
 
-  structure.positionAssignments = structure.positionAssignments.map(
+  structure.positionAssignments = structure.positionAssignments!.map(
     (assignment) => newAssignments[assignment.drawPosition] || assignment,
   );
 
@@ -553,12 +517,13 @@ function roundRobinSwap({
   matchUpsMap,
   structure,
   event,
-}) {
-  const assignments = structure.structures?.reduce((assignments, structure) => {
-    const structureAssignments = structure?.positionAssignments.filter((assignment) =>
+}: DrawPositionSwap<ContainerStructure>) {
+  const assignments = structure.structures?.reduce<PositionAssignment[]>((assignments, structure) => {
+    // a group without a positionAssignments array is read as one with none
+    const structureAssignments = ((structure as ItemStructure)?.positionAssignments ?? []).filter((assignment) =>
       drawPositions?.includes(assignment.drawPosition),
     );
-    if (structureAssignments) assignments.push(...structureAssignments);
+    assignments.push(...structureAssignments);
     return assignments;
   }, []);
 
@@ -620,7 +585,13 @@ function roundRobinSwap({
  * (`assignDrawPosition`'s refusals — a seed outside its block, chiefly). Asked before the first write.
  * The BYE's own seat is never refused for being active: `clearDrawPosition` exempts a BYE.
  */
-function byeSwapRefusal({ tournamentRecord, drawDefinition, assignments, structure, event }): ResultType | undefined {
+function byeSwapRefusal({
+  tournamentRecord,
+  drawDefinition,
+  assignments,
+  structure,
+  event,
+}: Omit<SeatSwapArgs, 'inContextDrawMatchUps' | 'matchUpsMap'>): ResultType | undefined {
   const byeAssignment = assignments.find(({ bye }) => bye);
   const participantAssignment = assignments.find(({ participantId }) => participantId);
   if (!byeAssignment || !participantAssignment) return undefined;

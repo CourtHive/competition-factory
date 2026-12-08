@@ -2,12 +2,13 @@ import { getCollectionPositionAssignments } from '@Query/hierarchical/tieFormats
 import { unique } from '@Tools/arrays';
 
 // types
-import { LineUp } from '@Types/factoryTypes';
+import type { CollectionAssignment } from '@Types/tournamentTypes';
+import type { LineUp } from '@Types/factoryTypes';
 
 export function removeLineUpSubstitutions({ lineUp }: { lineUp: LineUp }) {
   if (!Array.isArray(lineUp)) return;
 
-  const participantAssignments = {};
+  const participantAssignments: Record<string, CollectionAssignment[]> = {};
 
   const permutations = unique(
     lineUp

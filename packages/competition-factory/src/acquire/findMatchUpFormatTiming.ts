@@ -58,10 +58,11 @@ export function findMatchUpFormatTiming({
     return timing?.averageMinutes || timing?.recoveryMinutes;
   });
 
+  // a timing of 0 minutes is a value the policy states, not an absent one: only absent minutes take the defaults
   return {
-    recoveryMinutes: timing?.recoveryMinutes || defaultRecoveryMinutes,
-    averageMinutes: timing?.averageMinutes || defaultAverageMinutes,
-    typeChangeRecoveryMinutes: timing?.typeChangeRecoveryMinutes || timing?.recoveryMinutes || defaultRecoveryMinutes,
+    recoveryMinutes: timing?.recoveryMinutes ?? defaultRecoveryMinutes,
+    averageMinutes: timing?.averageMinutes ?? defaultAverageMinutes,
+    typeChangeRecoveryMinutes: timing?.typeChangeRecoveryMinutes ?? timing?.recoveryMinutes ?? defaultRecoveryMinutes,
     // minimum rest across a day boundary (category-dependent; undefined when no policy configures it: no rule)
     overnightMinutes: timing?.overnightMinutes,
   };

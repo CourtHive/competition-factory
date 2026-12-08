@@ -254,15 +254,17 @@ function getAllStructureMatchUpsUnredacted(params: GetAllStructureMatchUps): All
   // must make a pass before hydration and addition of tieMatchUps
   // preserve matchUps with tieMatchUps so their children can be extracted and filtered independently
   if (matchUpFilters) {
-    const tieMatchUpIds = new Set(matchUps.filter((m) => Array.isArray(m.tieMatchUps)).map((m) => m.matchUpId));
+    const tieMatchUpIds = new Set(
+      matchUps.filter((m: MatchUp) => Array.isArray(m.tieMatchUps)).map((m: MatchUp) => m.matchUpId),
+    );
     matchUps = filterMatchUps({
-      matchUps: tieMatchUpIds.size ? matchUps.filter((m) => !tieMatchUpIds.has(m.matchUpId)) : matchUps,
+      matchUps: tieMatchUpIds.size ? matchUps.filter((m: MatchUp) => !tieMatchUpIds.has(m.matchUpId)) : matchUps,
       ...matchUpFilters,
       // Readiness is derived by addMatchUpContext and applied in the post-hydration pass.
       readyToScore: false,
       filterMatchUpTypes: false,
       filterMatchUpIds: false,
-    }).concat(tieMatchUpIds.size ? matchUps.filter((m) => tieMatchUpIds.has(m.matchUpId)) : []);
+    }).concat(tieMatchUpIds.size ? matchUps.filter((m: MatchUp) => tieMatchUpIds.has(m.matchUpId)) : []);
   }
 
   if (inContext) {
@@ -377,6 +379,9 @@ function enrichMatchUpsWithCompetitiveProfile({
   structure,
   matchUps,
   event,
+}: GetAllStructureMatchUps & {
+  matchUps: (MatchUp & Pick<HydratedMatchUp, 'competitiveProfile'>)[];
+  structure: Structure;
 }) {
   const profileBands = resolveCompetitiveBands({
     policyDefinitions,

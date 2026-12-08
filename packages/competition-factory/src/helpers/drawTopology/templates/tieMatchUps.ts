@@ -49,7 +49,7 @@ export function generateCollectionMatchUps({
 
   const numberToGenerate = matchUpsLimit ?? matchUpCount ?? 0;
 
-  const getMatchUpId = (index) => {
+  const getMatchUpId = (index: number) => {
     if (!isMock && !matchUp?.isMock) return uuids?.pop() ?? UUID();
     const collectionId = collectionDefinition?.collectionId;
     // numbered by collection position, so lines added to a collection do not reuse the ids of those already there
@@ -64,7 +64,8 @@ export function generateCollectionMatchUps({
       matchUpStatus: TO_BE_PLAYED,
       collectionPosition,
       collectionId,
-      processCodes,
+      // each line owns its list, so changing one line's codes leaves the collection and its siblings alone
+      processCodes: processCodes ? [...processCodes] : processCodes,
       matchUpType,
       isMock,
     };

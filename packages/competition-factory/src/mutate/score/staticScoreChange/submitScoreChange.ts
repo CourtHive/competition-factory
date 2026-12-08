@@ -1,9 +1,11 @@
+import type { AnalyzeMatchUpArgs } from '@Query/matchUp/analyzeMatchUp';
 import { analyzeMatchUp } from '@Query/matchUp/analyzeMatchUp';
 import { pushGlobalLog } from '@Functions/global/globalLog';
 import { parse } from '@Helpers/matchUpFormatCode/parse';
 import { analyzeSet } from '@Query/matchUp/analyzeSet';
 
-// constants
+// constants and types
+import type { Set as ScoreSet } from '@Types/tournamentTypes';
 import {
   MISSING_MATCHUP,
   MISSING_SET_NUMBER,
@@ -16,7 +18,7 @@ import {
 /**
  * Work in progress: utility for scoring dialogs to submit score change
  */
-export function submitScoreChange(params?) {
+export function submitScoreChange(params?: AnalyzeMatchUpArgs & { value?: number | string; isGameValue?: boolean }) {
   const { matchUp, sideNumber, setNumber, value } = params ?? {};
 
   if (!matchUp) {
@@ -28,7 +30,8 @@ export function submitScoreChange(params?) {
   if (!setNumber) {
     return { result: false, error: MISSING_SET_NUMBER };
   }
-  if (!value) {
+  // 0 is a score: only an absent (or empty) value is missing
+  if (value === undefined || value === null || value === '') {
     return { result: false, error: MISSING_VALUE };
   }
 
@@ -56,8 +59,10 @@ function getModifiedSet(params) {
   let { matchUpFormat } = params ?? {};
   const analysis = analyzeMatchUp(params);
 
-  const setObject = matchUp?.score?.sets.find((set) => set.setNumber === setNumber);
-  const modifiedSet = setObject ?? { setNumber };
+  // sets are optional on a score record
+  const setObject = matchUp?.score?.sets?.find((set: ScoreSet) => set.setNumber === setNumber);
+  // the change is made to a copy: the supplied set is left as it was, whether the change is accepted or refused
+  const modifiedSet = setObject ? { ...setObject } : { setNumber };
 
   if (isTiebreakValue) {
     if (!analysis.expectTimedSet) {

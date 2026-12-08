@@ -1,5 +1,3 @@
-import { governingSetFormat } from '@Helpers/matchUpFormatCode/numberedSets';
-import { projectExitReceiptSides } from '@Query/matchUps/exitReceiptSides';
 import { stripCheckInAttribution, strippedParticipant } from '@Query/participants/participantPrivacy';
 import { withPointsInTiebreakFields } from '@Helpers/matchUpFormatCode/setRules/tiebreakSetShape';
 import { unresolvedCollectionChoice, choiceMatchUpType } from '@Helpers/matchUpTypeOptions';
@@ -10,7 +8,9 @@ import { getMatchUpScheduleDetails } from '@Query/matchUp/getMatchUpScheduleDeta
 import { isMatchUpEventType } from '@Helpers/matchUpEventTypes/isMatchUpEventType';
 import { resolveTieFormat } from '@Query/hierarchical/tieFormats/resolveTieFormat';
 import { finalSetGoverns } from '@Helpers/matchUpFormatCode/aggregateDecider';
+import { governingSetFormat } from '@Helpers/matchUpFormatCode/numberedSets';
 import { getCachedParticipantLookup } from '@Query/matchUps/hydrationCache';
+import { projectExitReceiptSides } from '@Query/matchUps/exitReceiptSides';
 import { getCollectionAssignment } from './getCollectionAssignment';
 import { getOrderedDrawPositions } from './getOrderedDrawPositions';
 import { normalizeTeamPresentation } from '@Validators/teamColors';
@@ -27,15 +27,18 @@ import { unique } from '@Tools/arrays';
 import { getSide } from './getSide';
 
 // constants and types
+import type { CollectionDefinition, MatchUp, Set as SetType, HydratedMatchUpSchedule } from '@Types/tournamentTypes';
+import type { HydratedMatchUp, HydratedParticipant, HydratedSide } from '@Types/hydrated';
 import type { RoundNamingProfile } from '@Query/matchUps/getRoundContextProfile';
 import type { HydrationCache } from '@Query/matchUps/hydrationCache';
 import { POLICY_TYPE_PARTICIPANT } from '@Constants/policyConstants';
+import type { FilteredAttributes } from '@Tools/attributeFilter';
 import { QUALIFYING } from '@Constants/drawDefinitionConstants';
+import type { EventPublishStatus } from '@Types/factoryTypes';
 import { isEmbargoed } from '@Query/publishing/isEmbargoed';
 import { DISPLAY } from '@Constants/extensionConstants';
 import { BYE } from '@Constants/matchUpStatusConstants';
 import { SINGLES } from '@Constants/matchUpTypes';
-import { HydratedMatchUp } from '@Types/hydrated';
 
 type DisplayValue = { teamPresentation?: unknown } | undefined;
 import { TEAM } from '@Constants/eventConstants';
@@ -97,7 +100,19 @@ type AddMatchUpContextArgs = {
   event?: Event;
 };
 
-function applyEmbargoFilter({ publishStatus, drawDefinition, structure, matchUp, schedule }) {
+function applyEmbargoFilter({
+  publishStatus,
+  drawDefinition,
+  structure,
+  matchUp,
+  schedule,
+}: {
+  publishStatus?: EventPublishStatus;
+  drawDefinition?: DrawDefinition;
+  structure: Structure;
+  matchUp: MatchUp;
+  schedule?: HydratedMatchUpSchedule;
+}) {
   if (!publishStatus || !drawDefinition?.drawId || !structure?.structureId) return schedule;
 
   const structDetail = publishStatus?.drawDetails?.[drawDefinition.drawId]?.structureDetails?.[structure.structureId];
@@ -125,16 +140,30 @@ function applyEmbargoFilter({ publishStatus, drawDefinition, structure, matchUp,
 // fields the hydrator doesn't produce (calledAt / scoredTime). A blind `{ ...sourceSchedule,
 // ...schedule }` spread leaked redacted placement fields in NATIVE, where `sourceSchedule` is the
 // full first-class schedule (in LEGACY it's undefined, so it never did).
-function mergeSourceScheduleFields(schedule, sourceSchedule) {
+function mergeSourceScheduleFields(schedule: HydratedMatchUpSchedule | undefined, sourceSchedule: MatchUp['schedule']) {
   if (!schedule) return schedule;
   const merged = { ...schedule };
-  for (const key of ['calledAt', 'scoredTime']) {
+  for (const key of ['calledAt', 'scoredTime'] as const) {
     if (sourceSchedule?.[key] !== undefined && merged[key] === undefined) merged[key] = sourceSchedule[key];
   }
   return merged;
 }
 
-function resolveProcessCodes({ matchUp, collectionDefinition, structure, drawDefinition, event, tournamentRecord }) {
+function resolveProcessCodes({
+  matchUp,
+  collectionDefinition,
+  structure,
+  drawDefinition,
+  event,
+  tournamentRecord,
+}: {
+  matchUp: MatchUp;
+  collectionDefinition?: CollectionDefinition;
+  structure: Structure;
+  drawDefinition?: DrawDefinition;
+  event?: Event;
+  tournamentRecord?: Tournament;
+}) {
   return (
     (matchUp.processCodes?.length && matchUp.processCodes) ||
     (collectionDefinition?.processCodes?.length && collectionDefinition?.processCodes) ||
@@ -199,7 +228,7 @@ export function addMatchUpContext({
   const collectionDefinitions = tieFormat?.collectionDefinitions;
   const collectionDefinition =
     matchUp.collectionId &&
-    collectionDefinitions?.find((definition) => definition.collectionId === matchUp.collectionId);
+    collectionDefinitions?.find((definition: CollectionDefinition) => definition.collectionId === matchUp.collectionId);
 
   // a line without a collection format falls back along the same chain as any matchUp: structure, draw, event
   const matchUpFormat = matchUp.collectionId
@@ -461,7 +490,7 @@ export function addMatchUpContext({
     });
   }
 
-  const hasParticipants = matchUpWithContext.sides?.filter((side) => side?.participantId).length === 2;
+  const hasParticipants = matchUpWithContext.sides?.filter((side: HydratedSide) => side?.participantId).length === 2;
   const hasNoWinner = !matchUpWithContext.winningSide;
   // A combined-point total that allows a tie can end COMPLETED with no winner (16–16 of SET1-S:P32): finished,
   // not waiting for a score. The same predicate the round-robin tally counts as a drawn result.
@@ -499,7 +528,7 @@ export function addMatchUpContext({
   );
   if (presentation) {
     const ids = new Set<string>(
-      (matchUpWithContext.sides ?? []).flatMap((side) => {
+      (matchUpWithContext.sides ?? []).flatMap((side: HydratedSide) => {
         const team =
           side.teamParticipant ?? (side.participant?.participantType === TEAM ? side.participant : undefined);
         return team?.participantId ? [team.participantId] : [];
@@ -514,15 +543,18 @@ export function addMatchUpContext({
   return matchUpWithContext;
 }
 
-export function annotateScoreSets(matchUpWithContext, matchUpFormat) {
+export function annotateScoreSets(matchUpWithContext, matchUpFormat: string) {
   const parsedFormat = parse(matchUpFormat);
   const { bestOf, finalSetFormat, setFormat } = parsedFormat ?? {};
   if (!parsedFormat?.numberedSetFormats && !finalSetFormat?.tiebreakSet && !setFormat?.tiebreakSet && !setFormat?.timed)
     return;
 
+  // a score can carry only its strings (an imported timed or tiebreak result): there are no sets to annotate
+  if (!Array.isArray(matchUpWithContext.score?.sets)) return;
+
   matchUpWithContext.score.sets = matchUpWithContext.score.sets
     .sort((a, b) => a.setNumber - b.setNumber)
-    .map((set, i) => {
+    .map((set: SetType & { timed?: boolean; tiebreakSet?: boolean }, i: number) => {
       // the set's own number: a record with a gap (a decider stored as set 5 after sets 1 and 2) read the decider
       // as set 3 by position and annotated it with the ordinary format
       const setNumber = set.setNumber ?? i + 1;
@@ -536,7 +568,7 @@ export function annotateScoreSets(matchUpWithContext, matchUpFormat) {
         // they move first — measured 2026-10-02: a `[10-8]` read back as `1-0` with no points anywhere
         set = withPointsInTiebreakFields(set, currentSetFormat);
         set.tiebreakSet = true;
-        if ([1, 2].includes(set.winningSide)) {
+        if (([1, 2] as (number | undefined)[]).includes(set.winningSide)) {
           set.side1Score = set.winningSide === 1 ? 1 : 0;
           set.side2Score = set.winningSide === 2 ? 1 : 0;
         }
@@ -592,7 +624,7 @@ export function buildMatchUpSides({
       sideNumber,
     });
 
-    const existingSide = matchUp.sides?.find((existing) => existing.sideNumber === sideNumber);
+    const existingSide = matchUp.sides?.find((existing: HydratedSide) => existing.sideNumber === sideNumber);
     const columnPosition = roundPosition ? (roundPosition - 1) * 2 + index + 1 : undefined;
     const sourceDrawPositionRange = columnPosition ? sourceDrawPositionRoundRanges?.[columnPosition] : undefined;
 
@@ -605,6 +637,17 @@ export function buildMatchUpSides({
     return onlyDefined(resolvedSide);
   });
 }
+
+type SideHydrationArgs = Pick<
+  AddMatchUpContextArgs,
+  | 'hydrateParticipants'
+  | 'hydrationCache'
+  | 'positionAssignments'
+  | 'appliedPolicies'
+  | 'drawDefinition'
+  | 'contextProfile'
+  | 'event'
+> & { tournamentParticipants: Participant[] };
 
 function hydrateSides({
   tournamentParticipants,
@@ -625,14 +668,14 @@ function hydrateSides({
   // the two happen to be identical — as they are in POLICY_PRIVACY_DEFAULT — and silently wrong the
   // moment a provider tightens one of them.
   const individualsTemplate = participantTemplate?.individualParticipants;
-  const filterWith = (template) => (participantId) => {
+  const filterWith = (template) => (participantId: string) => {
     const participant = participantMap?.[participantId]?.participant;
     return participant && attributeFilter({ template, source: participant });
   };
   const getMappedParticipant = filterWith(participantTemplate);
   const getMappedIndividual = filterWith(individualsTemplate);
 
-  matchUpWithContext.sides.filter(Boolean).forEach((side) => {
+  matchUpWithContext.sides.filter(Boolean).forEach((side: HydratedSide) => {
     hydrateSideParticipant({
       side,
       getMappedParticipant,
@@ -689,6 +732,9 @@ function hydrateSideParticipant({
   drawDefinition,
   contextProfile,
   event,
+}: SideHydrationArgs & {
+  side: HydratedSide;
+  getMappedParticipant: (id: string) => FilteredAttributes<HydratedParticipant> | undefined;
 }) {
   if (!side.participantId) return;
 
@@ -741,7 +787,13 @@ function hydrateSideParticipant({
   }
 }
 
-function inferMatchUpGender({ contextProfile, matchUpWithContext }) {
+function inferMatchUpGender({
+  contextProfile,
+  matchUpWithContext,
+}: {
+  contextProfile?: ContextProfile;
+  matchUpWithContext: HydratedMatchUp;
+}) {
   const inferGender =
     contextProfile?.inferGender &&
     (!matchUpWithContext.gender || isMixed(matchUpWithContext.gender)) &&
@@ -750,7 +802,7 @@ function inferMatchUpGender({ contextProfile, matchUpWithContext }) {
 
   if (!inferGender) return;
 
-  const sideGenders = matchUpWithContext.sides.map((side) => {
+  const sideGenders = matchUpWithContext.sides!.map((side) => {
     if (isMatchUpEventType(SINGLES)(matchUpWithContext.matchUpType)) return side.participant?.person?.sex;
 
     if (side.participant?.individualParticipants?.length === 2) {
@@ -767,7 +819,15 @@ function inferMatchUpGender({ contextProfile, matchUpWithContext }) {
   }
 }
 
-function processTieMatchUps(params) {
+function processTieMatchUps(
+  params: Omit<AddMatchUpContextArgs, 'matchUp'> & {
+    matchUpWithContext: HydratedMatchUp & { tieMatchUps: HydratedMatchUp[] };
+    abbreviatedRoundName?: string;
+    roundName?: string;
+    roundNumber?: number;
+    drawPositions?: number[];
+  },
+) {
   const { matchUpWithContext } = params;
   const isCollectionBye = matchUpWithContext.matchUpStatus === BYE;
   const lineUps = matchUpWithContext.sides?.map(({ participant, drawPosition, sideNumber, lineUp }) => {

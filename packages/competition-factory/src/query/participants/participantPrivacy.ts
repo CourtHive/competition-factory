@@ -47,8 +47,8 @@ export function applyParticipantPrivacyToGroupInfo(params: {
   const { groupInfo, template } = params;
   if (!template || !groupInfo) return groupInfo;
 
-  const filtered = {};
-  for (const [participantId, group] of Object.entries<any>(groupInfo)) {
+  const filtered: Record<string, Partial<GroupInfo[string]>> = {};
+  for (const [participantId, group] of Object.entries(groupInfo)) {
     filtered[participantId] = attributeFilter({ source: group, template });
   }
   // each group keeps the attributes the privacy template allows

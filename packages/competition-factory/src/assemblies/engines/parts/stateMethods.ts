@@ -11,7 +11,7 @@ import {
 
 // constants and types
 import { INVALID_OBJECT, INVALID_RECORDS, INVALID_VALUES } from '@Constants/errorConditionConstants';
-import { ResultType } from '@Types/factoryTypes';
+import type { ResultType } from '@Types/factoryTypes';
 
 type GetStateArgs = {
   convertExtensions?: boolean;
@@ -78,6 +78,9 @@ export function setState(records, deepCopyOption = true) {
 
     if (!validRecordsArray) return { error: INVALID_RECORDS };
 
+    // one tournament listed twice would keep only its last record: the array is refused
+    if (new Set(records.map((record) => record.tournamentId)).size !== records.length)
+      return { error: INVALID_RECORDS };
     records = Object.assign({}, ...records.map((record) => ({ [record.tournamentId]: record })));
   } else if (records?.tournamentId) {
     records = { [records.tournamentId]: records };

@@ -8,13 +8,20 @@ import { withContextExclusion } from './contextExclusion';
 // constants and types
 import { GetMatchUpsArgs, GroupInfo, GroupsMatchUpsResult } from '@Types/factoryTypes';
 import { MISSING_EVENT } from '@Constants/errorConditionConstants';
+import type { MatchUp } from '@Types/tournamentTypes';
 import { SUCCESS } from '@Constants/resultConstants';
+import type { HydratedMatchUp } from '@Types/hydrated';
 
-export function eventMatchUps(params: GetMatchUpsArgs) {
+/** In context, every matchUp is hydrated; read without context, each is the stored matchUp, with no parent ids. */
+export function eventMatchUps(params: GetMatchUpsArgs & { inContext: true }): GroupsMatchUpsResult<HydratedMatchUp>;
+// eslint-disable-next-line no-redeclare -- TypeScript overload, not a second implementation
+export function eventMatchUps(params: GetMatchUpsArgs): GroupsMatchUpsResult<MatchUp>;
+// eslint-disable-next-line no-redeclare -- TypeScript overload implementation
+export function eventMatchUps(params: GetMatchUpsArgs): GroupsMatchUpsResult<MatchUp> {
   return withContextExclusion(params, eventMatchUpsUnredacted);
 }
 
-function eventMatchUpsUnredacted(params: GetMatchUpsArgs): GroupsMatchUpsResult {
+function eventMatchUpsUnredacted(params: GetMatchUpsArgs): GroupsMatchUpsResult<MatchUp> {
   let { participants: tournamentParticipants, contextContent, participantMap } = params;
 
   const {
@@ -80,8 +87,8 @@ function eventMatchUpsUnredacted(params: GetMatchUpsArgs): GroupsMatchUpsResult 
 
   const publishStatus = getEventPublishStatus({ event });
   const drawDefinitions = event.drawDefinitions ?? [];
-  const eventResult = drawDefinitions.reduce((results, drawDefinition) => {
-    const drawMatchUpsResult = getDrawMatchUps({
+  const eventResult = drawDefinitions.reduce<Record<string, MatchUp[]>>((results, drawDefinition) => {
+    const drawMatchUpsResult: Omit<GroupsMatchUpsResult, 'participants'> = getDrawMatchUps({
       hydrateParticipants: params.hydrateParticipants,
       context: additionalContext,
       tournamentAppliedPolicies,
@@ -104,7 +111,7 @@ function eventMatchUpsUnredacted(params: GetMatchUpsArgs): GroupsMatchUpsResult 
       event,
     });
 
-    const keys = Object.keys(drawMatchUpsResult);
+    const keys = Object.keys(drawMatchUpsResult) as (keyof typeof drawMatchUpsResult)[];
     keys?.forEach((key) => {
       if (Array.isArray(drawMatchUpsResult[key])) {
         if (!results[key]) results[key] = [];

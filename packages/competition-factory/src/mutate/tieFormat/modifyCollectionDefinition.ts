@@ -18,7 +18,6 @@ import { definedAttributes } from '@Tools/definedAttributes';
 import { CollectionDefinition, TieScoreSourceEnum } from '@Types/tournamentTypes';
 import { tieFormatTelemetry } from './tieFormatTelemetry';
 import { isConvertableInteger } from '@Tools/math';
-import { intersection } from '@Tools/arrays';
 
 // constants and types
 import { INVALID_VALUES, MISSING_VALUE, NOT_FOUND } from '@Constants/errorConditionConstants';
@@ -27,11 +26,13 @@ import { genderConstants } from '@Constants/genderConstants';
 import { SUCCESS } from '@Constants/resultConstants';
 import { ResultType } from '@Types/factoryTypes';
 import { TEAM } from '@Constants/matchUpTypes';
-import {
+import type {
   Category,
   CollectionValueProfile,
   DrawDefinition,
   Event,
+  MatchUp,
+  Structure,
   TieFormat,
   Tournament,
   EventTypeUnion,
@@ -123,7 +124,6 @@ function modifyDefinition({
   modifications?: TieFormatModification[];
 } {
   const stack = 'modifyCollectionDefinition';
-
   const valueAssignments = {
     collectionValueProfiles,
     collectionValue,
@@ -132,88 +132,37 @@ function modifyDefinition({
     setValue,
   };
 
-  const inputValidation = validateModificationInputs({
+  const checked = checkModification({
     resetMatchUpTypeChoice,
-    collectionName,
-    matchUpFormat,
-    matchUpCount,
-    matchUpType,
-    collectionOrder,
-    valueAssignments,
-    category,
-    gender,
-    stack,
-  });
-  if (inputValidation) return inputValidation;
-
-  let result = getTieFormat({
-    drawDefinition,
-    structureId,
-    matchUpId,
-    eventId,
-    event,
-  });
-  if (result.error) {
-    return decorateResult({ result, stack });
-  }
-
-  const { matchUp, structure, tieFormat: existingTieFormat } = result;
-  const tieFormat = copyTieFormat(existingTieFormat)!;
-
-  const sourceCollectionDefinition = existingTieFormat?.collectionDefinitions.find(
-    (collectionDefinition) => collectionDefinition.collectionId === collectionId,
-  );
-  const targetCollectionDefinition = tieFormat?.collectionDefinitions.find(
-    (collectionDefinition) => collectionDefinition.collectionId === collectionId,
-  ) as CollectionDefinition;
-
-  if (!sourceCollectionDefinition)
-    return decorateResult({
-      info: 'source collectionDefinition',
-      result: { error: NOT_FOUND },
-      context: { collectionId },
-      stack,
-    });
-
-  const typeChange = planCollectionTypeChange({
-    source: sourceCollectionDefinition,
-    valueAssignments,
-    resetMatchUpTypeChoice,
-    reportedScoreSource: existingTieFormat?.scoreSource === TieScoreSourceEnum.REPORTED,
-    matchUpType,
-    matchUpCount,
-    matchUp,
-    drawDefinition,
-    event,
     clearCollectionAssignments,
     tieFormatUuids,
-  });
-  if (typeChange.error) return decorateResult({ result: typeChange, stack });
-
-  const genderRefusal = changedGenderRefusal({
-    source: sourceCollectionDefinition,
     tournamentRecord,
-    referenceGender,
+    collectionOrder,
+    collectionName,
     drawDefinition,
-    enforceGender,
+    matchUpFormat,
+    matchUpCount,
+    collectionId,
     matchUpType,
+    structureId,
+    matchUpId,
+    referenceGender,
+    enforceGender,
+    category,
+    eventId,
     gender,
     event,
-    stack,
-  });
-  if (genderRefusal) return genderRefusal;
-
-  const valueValidation = validateValueAssignment({
     collectionValueProfiles,
-    sourceCollectionDefinition,
     collectionValue,
     matchUpValue,
-    matchUpCount,
     scoreValue,
     setValue,
-    stack,
   });
-  if (valueValidation?.error) return valueValidation;
+  if (checked.refusal) return checked.refusal;
+  const { matchUp, structure, existingTieFormat, tieFormat, sourceCollectionDefinition, targetCollectionDefinition } =
+    checked;
+  const { typeChange } = checked;
+  let result: ResultType;
 
   const modifications: TieFormatModification[] = [];
   const valueModified = isValueModified({
@@ -410,6 +359,22 @@ function changedGenderRefusal({
   return result.error ? decorateResult({ result, context: { referenceGender: reference, gender }, stack }) : undefined;
 }
 
+type CollectionValues = Pick<
+  ModifyCollectionDefinitionArgs,
+  'collectionValueProfiles' | 'collectionValue' | 'matchUpValue' | 'scoreValue' | 'setValue'
+>;
+type ModifiedCollectionFields = Pick<
+  ModifyCollectionDefinitionArgs,
+  | 'resetMatchUpTypeChoice'
+  | 'collectionOrder'
+  | 'collectionName'
+  | 'matchUpFormat'
+  | 'matchUpCount'
+  | 'matchUpType'
+  | 'category'
+  | 'gender'
+>;
+
 function validateModificationInputs({
   resetMatchUpTypeChoice,
   collectionName,
@@ -421,7 +386,7 @@ function validateModificationInputs({
   category,
   gender,
   stack,
-}) {
+}: ModifiedCollectionFields & { valueAssignments: CollectionValues; stack: string }) {
   if (matchUpFormat && !isValidMatchUpFormat({ matchUpFormat })) {
     return decorateResult({
       result: { error: INVALID_VALUES },
@@ -484,7 +449,7 @@ function validateValueAssignment({
   scoreValue,
   setValue,
   stack,
-}) {
+}: CollectionValues & { sourceCollectionDefinition: CollectionDefinition; matchUpCount?: number; stack: string }) {
   const value = collectionValue ?? matchUpValue ?? scoreValue ?? setValue;
   if (collectionValueProfiles?.length) {
     const result = validateCollectionValueProfiles({
@@ -517,10 +482,18 @@ function isValueModified({
   matchUpValue,
   scoreValue,
   setValue,
-}) {
-  const equivalentValueProfiles = (a, b) =>
-    intersection(Object.keys(a), Object.keys(b)).length === Object.keys(a).length &&
-    intersection(Object.values(a), Object.values(b)).length === Object.values(a).length;
+}: CollectionValues & { sourceCollectionDefinition: CollectionDefinition }) {
+  // Profiles are compared by value: one matchUpValue per collectionPosition, in any order. Comparing the profile
+  // objects themselves treated an equal copy as a change.
+  const profileValues = (profiles: CollectionValueProfile[]) =>
+    profiles
+      .map(({ collectionPosition, matchUpValue }) => `${collectionPosition}:${matchUpValue}`)
+      .sort((a, b) => a.localeCompare(b));
+  const equivalentValueProfiles = (a: CollectionValueProfile[], b: CollectionValueProfile[]) => {
+    const aValues = profileValues(a);
+    const bValues = profileValues(b);
+    return aValues.length === bValues.length && aValues.every((value, index) => value === bValues[index]);
+  };
 
   const valueProfileModified =
     collectionValueProfiles &&
@@ -549,6 +522,11 @@ function applyFieldModifications({
   modifications,
   category,
   gender,
+}: ModifiedCollectionFields & {
+  targetCollectionDefinition: CollectionDefinition;
+  sourceCollectionDefinition: CollectionDefinition;
+  collectionId: string;
+  modifications: TieFormatModification[];
 }) {
   if (isConvertableInteger(collectionOrder) && sourceCollectionDefinition.collectionOrder !== collectionOrder) {
     targetCollectionDefinition.collectionOrder = collectionOrder;
@@ -586,7 +564,15 @@ function applyFieldModifications({
   return undefined;
 }
 
-function getAffectedMatchUps({ matchUp, structure, drawDefinition }) {
+function getAffectedMatchUps({
+  matchUp,
+  structure,
+  drawDefinition,
+}: {
+  matchUp?: MatchUp;
+  structure?: Structure;
+  drawDefinition?: DrawDefinition;
+}) {
   if (matchUp) return [matchUp];
 
   if (structure) {
@@ -599,7 +585,7 @@ function getAffectedMatchUps({ matchUp, structure, drawDefinition }) {
   }
 
   if (drawDefinition) {
-    const allMatchUps: any[] = [];
+    const allMatchUps: MatchUp[] = [];
     for (const struct of drawDefinition.structures ?? []) {
       const structMatchUps =
         getAllStructureMatchUps({
@@ -614,7 +600,7 @@ function getAffectedMatchUps({ matchUp, structure, drawDefinition }) {
   return [];
 }
 
-function removeCollectionAssignmentsForCollection(matchUp, collectionId: string) {
+function removeCollectionAssignmentsForCollection(matchUp: MatchUp, collectionId: string) {
   for (const side of matchUp?.sides ?? []) {
     side.lineUp = (side.lineUp ?? []).map((assignment) => ({
       participantId: assignment.participantId,
@@ -623,4 +609,154 @@ function removeCollectionAssignmentsForCollection(matchUp, collectionId: string)
       ),
     }));
   }
+}
+
+type CheckedModification =
+  | { refusal: ResultType; [key: string]: unknown }
+  | {
+      refusal?: undefined;
+      sourceCollectionDefinition: CollectionDefinition;
+      targetCollectionDefinition: CollectionDefinition;
+      existingTieFormat?: TieFormat;
+      typeChange: ReturnType<typeof planCollectionTypeChange>;
+      structure?: Structure;
+      tieFormat: TieFormat;
+      matchUp?: MatchUp;
+    };
+
+/**
+ * Every refusal `modifyCollectionDefinition` can make before its write, made without writing. A batch of collection
+ * edits (`modifyTieFormat`) asks it of each collection before changing any.
+ */
+export function modifyCollectionDefinitionRefusal(params: ModifyCollectionDefinitionArgs): ResultType | undefined {
+  return checkModification(params).refusal;
+}
+
+function checkModification({
+  resetMatchUpTypeChoice,
+  clearCollectionAssignments,
+  tieFormatUuids,
+  tournamentRecord,
+  collectionOrder,
+  collectionName,
+  drawDefinition,
+  matchUpFormat,
+  matchUpCount,
+  collectionId,
+  matchUpType,
+  structureId,
+  matchUpId,
+  referenceGender,
+  enforceGender,
+  category,
+  eventId,
+  gender,
+  event,
+  collectionValueProfiles,
+  collectionValue,
+  matchUpValue,
+  scoreValue,
+  setValue,
+}: ModifyCollectionDefinitionArgs): CheckedModification {
+  const stack = 'modifyCollectionDefinition';
+  const valueAssignments = {
+    collectionValueProfiles,
+    collectionValue,
+    matchUpValue,
+    scoreValue,
+    setValue,
+  };
+
+  const inputValidation = validateModificationInputs({
+    resetMatchUpTypeChoice,
+    collectionName,
+    matchUpFormat,
+    matchUpCount,
+    matchUpType,
+    collectionOrder,
+    valueAssignments,
+    category,
+    gender,
+    stack,
+  });
+  if (inputValidation) return { refusal: inputValidation };
+
+  const result = getTieFormat({
+    drawDefinition,
+    structureId,
+    matchUpId,
+    eventId,
+    event,
+  });
+  if (result.error) return { refusal: decorateResult({ result, stack }) };
+
+  const { matchUp, structure, tieFormat: existingTieFormat } = result;
+  const tieFormat = copyTieFormat(existingTieFormat)!;
+
+  const sourceCollectionDefinition = existingTieFormat?.collectionDefinitions.find(
+    (collectionDefinition) => collectionDefinition.collectionId === collectionId,
+  );
+  const targetCollectionDefinition = tieFormat?.collectionDefinitions.find(
+    (collectionDefinition) => collectionDefinition.collectionId === collectionId,
+  ) as CollectionDefinition;
+
+  if (!sourceCollectionDefinition)
+    return {
+      refusal: decorateResult({
+        info: 'source collectionDefinition',
+        result: { error: NOT_FOUND },
+        context: { collectionId },
+        stack,
+      }),
+    };
+
+  const typeChange = planCollectionTypeChange({
+    source: sourceCollectionDefinition,
+    valueAssignments,
+    resetMatchUpTypeChoice,
+    reportedScoreSource: existingTieFormat?.scoreSource === TieScoreSourceEnum.REPORTED,
+    matchUpType,
+    matchUpCount,
+    matchUp,
+    drawDefinition,
+    event,
+    clearCollectionAssignments,
+    tieFormatUuids,
+  });
+  if (typeChange.error) return { refusal: decorateResult({ result: typeChange, stack }) };
+
+  const genderRefusal = changedGenderRefusal({
+    source: sourceCollectionDefinition,
+    tournamentRecord,
+    referenceGender,
+    drawDefinition,
+    enforceGender,
+    matchUpType,
+    gender,
+    event,
+    stack,
+  });
+  if (genderRefusal) return { refusal: genderRefusal };
+
+  const valueValidation = validateValueAssignment({
+    collectionValueProfiles,
+    sourceCollectionDefinition,
+    collectionValue,
+    matchUpValue,
+    matchUpCount,
+    scoreValue,
+    setValue,
+    stack,
+  });
+  if (valueValidation?.error) return { refusal: valueValidation as ResultType };
+
+  return {
+    sourceCollectionDefinition,
+    targetCollectionDefinition,
+    existingTieFormat,
+    tieFormat,
+    typeChange,
+    structure,
+    matchUp,
+  };
 }

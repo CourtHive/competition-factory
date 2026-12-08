@@ -31,7 +31,7 @@ it.each([
   {
     matchUpFormat: FORMAT_STANDARD,
     categoryType: WHEELCHAIR,
-    averageMinutes: 90,
+    averageMinutes: 120,
   },
 ])(
   'can retrieve matchUpAverageTimes for for matchUpFormats',

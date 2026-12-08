@@ -18,19 +18,24 @@ import { ResultType } from '@Types/factoryTypes';
  * (`positionClear`).
  */
 export function heldByeSeatRefusal({
+  heldByeDrawPositions,
   drawDefinition,
   drawPositions,
   structureId,
   stack,
 }: {
+  /** the structure's `heldByeDrawPositions`, when the caller already holds them */
+  heldByeDrawPositions?: number[];
   drawDefinition?: DrawDefinition;
   drawPositions: (number | undefined)[];
   structureId?: string;
   stack: string;
 }): ResultType | undefined {
   if (!drawDefinition || !structureId || !drawPositions.some(Boolean)) return undefined;
-  const profiles = getStructureDrawPositionProfiles({ drawDefinition, structureId });
-  const held: number[] = profiles.heldByeDrawPositions ?? [];
+  const held: number[] =
+    heldByeDrawPositions ??
+    getStructureDrawPositionProfiles({ drawDefinition, structureId }).heldByeDrawPositions ??
+    [];
   const drawPosition = drawPositions.find((position) => position && held.includes(position));
   if (!drawPosition) return undefined;
   return decorateResult({

@@ -9,12 +9,15 @@ import { instanceCount } from '@Tools/numeric';
 import { DEFAULTED, RETIRED, WALKOVER } from '@Constants/matchUpStatusConstants';
 import { MatchUp, Score, Set as SetType } from '@Types/tournamentTypes';
 import { MISSING_MATCHUP } from '@Constants/errorConditionConstants';
+import type { ScoreDomain } from '@Types/policyShapes';
 import { ResultType } from '@Types/factoryTypes';
 
 export type AnalyzeMatchUpArgs = {
   /** a stored or in-context matchUp, or as much of one as is being scored; its sets are only read */
   matchUp?: Partial<Omit<MatchUp, 'score'>> & { score?: Omit<Score, 'sets'> & { sets?: readonly SetType[] } };
   matchUpFormat?: string;
+  /** the values a game score may take; whole numbers from 0 when absent */
+  scoreDomain?: ScoreDomain;
   sideNumber?: number;
   setNumber?: number;
   isTiebreakValue?: boolean;
@@ -41,7 +44,7 @@ export type AnalyzeMatchUpResult = ResultType &
     expectTimedSet?: boolean;
     isCompletedSet?: boolean;
     isExistingSet?: boolean;
-    existingValue?: number;
+    existingValue?: number | string;
     isActiveSet?: boolean;
     winningSide?: number;
   };
@@ -50,7 +53,7 @@ export type AnalyzeMatchUpResult = ResultType &
 export function analyzeMatchUp(params?: AnalyzeMatchUpArgs): AnalyzeMatchUpResult;
 // eslint-disable-next-line no-redeclare -- overload implementation
 export function analyzeMatchUp(params?): AnalyzeMatchUpResult {
-  const { matchUp, sideNumber, setNumber, isTiebreakValue, isPointValue } = params ?? {};
+  const { matchUp, sideNumber, setNumber, isTiebreakValue, isPointValue, scoreDomain } = params ?? {};
   let { matchUpFormat } = params ?? {};
   if (!matchUp) return { error: MISSING_MATCHUP };
 
@@ -79,15 +82,17 @@ export function analyzeMatchUp(params?): AnalyzeMatchUpResult {
   const sets = matchUp.score?.sets;
   const setsCount = sets?.length;
   const setIndex = setNumber && setNumber - 1;
-  const isExistingSet = !!sets?.find((set, index) => set.setNumber === setNumber && index === setIndex);
-  const completedSets = sets?.filter((set) => set?.winningSide) ?? [];
+  const isExistingSet = !!sets?.find(
+    (set: SetType, index: number) => set.setNumber === setNumber && index === setIndex,
+  );
+  const completedSets = sets?.filter((set: SetType) => set?.winningSide) ?? [];
   const completedSetsCount = completedSets?.length || 0;
   const setsFollowingCurrent = (setNumber && sets?.slice(setNumber)) ?? [];
   const isLastSetWithValues = !!(
     setsCount &&
     setNumber &&
     // EVERY: is this a candidate for .every?
-    setsFollowingCurrent?.reduce((noValues, set) => {
+    setsFollowingCurrent?.reduce((noValues: boolean, set: SetType) => {
       return (
         (!set ||
           (!set.side1Score &&
@@ -101,15 +106,10 @@ export function analyzeMatchUp(params?): AnalyzeMatchUpResult {
     }, true)
   );
 
-  const setObject = setNumber <= setsCount && sets.find((set) => set.setNumber === setNumber);
-  const specifiedSetAnalysis = setObject && analyzeSet({ setObject, matchUpScoringFormat });
+  const setObject = setNumber <= setsCount && sets.find((set: SetType) => set.setNumber === setNumber);
+  const specifiedSetAnalysis = setObject && analyzeSet({ setObject, matchUpScoringFormat, scoreDomain });
 
-  const {
-    isCompletedSet,
-    sideGameScores,
-    // sidePointScores,
-    sideTiebreakScores,
-  } = specifiedSetAnalysis ?? {};
+  const { isCompletedSet, sideGameScores, sidePointScores, sideTiebreakScores } = specifiedSetAnalysis ?? {};
   const isActiveSet = !!(
     (setObject && !isCompletedSet && isLastSetWithValues) ||
     (setNumber && setNumber === setsCount + 1 && !isCompletedMatchUp)
@@ -118,21 +118,21 @@ export function analyzeMatchUp(params?): AnalyzeMatchUpResult {
   const isValidSideNumber = [1, 2].includes(sideNumber);
   const sideIndex = isValidSideNumber ? sideNumber - 1 : 0;
 
-  const existingValue =
-    setObject &&
-    isValidSideNumber &&
-    ((!isTiebreakValue && !isPointValue && sideGameScores[sideIndex] !== undefined && sideGameScores[sideIndex]) ||
-      (isTiebreakValue && sideTiebreakScores[sideIndex] !== undefined && sideTiebreakScores[sideIndex]));
-  const hasExistingValue = !!existingValue;
+  // the value of the kind asked for (points, tiebreak or games); a recorded 0 is a value, as Q2 has it for awards
+  let sideScores = sideGameScores;
+  if (isPointValue) sideScores = sidePointScores;
+  else if (isTiebreakValue) sideScores = sideTiebreakScores;
+  const existingValue = setObject && isValidSideNumber ? sideScores?.[sideIndex] : undefined;
+  const hasExistingValue = existingValue !== undefined;
 
   const completedSetsHaveValidOutcomes = completedSets
-    ?.map((setObject) => analyzeSet({ setObject, matchUpScoringFormat }).isValidSetOutcome)
-    .reduce((valid, validOutcome) => valid && validOutcome, true);
+    ?.map((setObject: SetType) => analyzeSet({ setObject, matchUpScoringFormat, scoreDomain }).isValidSetOutcome)
+    .reduce((valid: boolean | undefined, validOutcome: boolean | undefined) => valid && validOutcome, true);
 
   const setsWinCounts = completedSets.reduce(
-    (counts, set) => {
+    (counts: number[], set: SetType) => {
       const { winningSide } = set;
-      const winningSideIndex = winningSide - 1;
+      const winningSideIndex = winningSide! - 1;
       counts[winningSideIndex]++;
       return counts;
     },
@@ -196,7 +196,7 @@ export function analyzeMatchUp(params?): AnalyzeMatchUpResult {
   const isDecider = (set: SetType, index: number) => (set?.setNumber ?? index + 1) === deciderSetNumber;
   const aggregateScores = aggregate
     ? aggregateSideScores(
-        sets?.filter((set, index) => !isDecider(set, index)),
+        sets?.filter((set: SetType, index: number) => !isDecider(set, index)),
         matchUpScoringFormat,
       )
     : undefined;

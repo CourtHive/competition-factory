@@ -134,12 +134,13 @@ type ValidationResult = {
   info?: string;
 };
 
-function validateRoundProfile(roundProfile, drawSize): ValidationResult {
+function validateRoundProfile(roundProfile: unknown, drawSize: number): ValidationResult {
   if (!Array.isArray(roundProfile) || !roundProfile.length) {
     return { error: INVALID_VALUES, info: 'roundProfile must be a non-empty array' };
   }
 
-  const profile = roundProfile.map((n) => ensureInt(n));
+  // integer strings are accepted; a fractional count is refused below, never truncated
+  const profile = roundProfile.map((n) => (typeof n === 'string' && n.trim() !== '' ? Number(n) : n));
 
   if (profile.some((n) => !Number.isInteger(n) || n < 1)) {
     return { error: INVALID_VALUES, info: 'roundProfile entries must be positive integers' };

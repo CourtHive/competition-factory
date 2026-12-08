@@ -4,7 +4,12 @@ import { isValidExtension } from '@Validators/isValidExtension';
 import { nowIso } from '@Tools/clock';
 
 // constants
-import { ErrorType, INVALID_VALUES, MISSING_VALUE } from '@Constants/errorConditionConstants';
+import {
+  ErrorType,
+  INVALID_VALUES,
+  MISSING_TOURNAMENT_RECORD,
+  MISSING_VALUE,
+} from '@Constants/errorConditionConstants';
 import { SUCCESS } from '@Constants/resultConstants';
 
 // types
@@ -38,8 +43,14 @@ export function addExtension(params?: AddExtensionArgs): {
     });
 
   if (!params.element) {
-    if (params.discover && !params.tournamentId && params.tournamentRecords) {
-      for (const tournamentRecord of Object.values(params.tournamentRecords)) {
+    if (params.discover && params.tournamentRecords) {
+      // a named tournament receives the extension alone; without one every loaded tournament receives it
+      const tournamentRecords = params.tournamentId
+        ? [params.tournamentRecords[params.tournamentId]]
+        : Object.values(params.tournamentRecords);
+      if (tournamentRecords.some((tournamentRecord) => !tournamentRecord))
+        return decorateResult({ result: { error: MISSING_TOURNAMENT_RECORD }, stack });
+      for (const tournamentRecord of tournamentRecords) {
         const before = rootExtensionsFingerprint(tournamentRecord);
         const result = addExtension({
           extension: params.extension,

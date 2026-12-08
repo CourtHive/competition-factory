@@ -154,9 +154,10 @@ function generateVoluntaryConsolationDraft(params: GenerateVoluntaryConsolationA
   if (existingMatchUps.length) return { error: EXISTING_STRUCTURE };
   const structureId = stageStructures?.[0]?.structureId;
 
-  Object.assign(
-    params,
-    definedAttributes({
+  // the generators read the derived values from a copy: the caller's options are never written to
+  const generatorParams = {
+    ...params,
+    ...definedAttributes({
       structureName: params.structureName ?? constantToString(VOLUNTARY_CONSOLATION),
       structureId,
       matchUpType,
@@ -164,9 +165,9 @@ function generateVoluntaryConsolationDraft(params: GenerateVoluntaryConsolationA
       drawSize,
       stage,
     }),
-  );
+  };
 
-  const result = getGenerators(params);
+  const result = getGenerators(generatorParams);
   if (result.error) return result;
 
   const generator = result.generators[drawType];
@@ -175,7 +176,7 @@ function generateVoluntaryConsolationDraft(params: GenerateVoluntaryConsolationA
   const generatorResult = generator?.();
   if (generatorResult.error) return generatorResult;
 
-  const { structures, links } = generatorResult;
+  const { structures, links }: { structures: Structure[]; links: DrawLink[] } = generatorResult;
 
   const matchUps = structures.flatMap((structure) => getAllStructureMatchUps({ structure }).matchUps);
 
@@ -200,7 +201,7 @@ function generateVoluntaryConsolationDraft(params: GenerateVoluntaryConsolationA
   // this is done because it is possible that a consolation structure exists without matchUps
   workingDD.structures = workingDD.structures.map((structure) => {
     return generatedStructureIds.has(structure.structureId)
-      ? structures.find(({ structureId }) => structureId === structure.structureId)
+      ? structures.find(({ structureId }) => structureId === structure.structureId)!
       : structure;
   });
 
@@ -209,7 +210,8 @@ function generateVoluntaryConsolationDraft(params: GenerateVoluntaryConsolationA
 
   if (automated && applyPositioning) {
     const primaryStructure = structures[0];
-    const multipleStructures = (primaryStructure?.structures?.length || 0) > 1;
+    const multipleStructures =
+      ((primaryStructure as Structure & { structures?: Structure[] })?.structures?.length || 0) > 1;
 
     automatedPositioning({
       structureId: structureId || primaryStructure?.structureId,

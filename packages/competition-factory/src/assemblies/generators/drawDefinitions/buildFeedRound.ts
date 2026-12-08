@@ -13,7 +13,7 @@ type BuildFeedRoundArgs = {
   matchUps: MatchUp[];
   idPrefix?: string;
   isMock?: boolean;
-  uuids?: string[];
+  uuids?: (string | undefined)[];
   fed: number;
   nodes: any;
 };

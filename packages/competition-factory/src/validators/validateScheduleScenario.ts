@@ -31,7 +31,7 @@ export function validateScheduleScenario({ tournamentRecords, scenario }: Valida
 
   if (
     scenario.scheduledDates !== undefined &&
-    (!Array.isArray(scenario.scheduledDates) || !scenario.scheduledDates.every((d) => isValidDateString(d)))
+    (!Array.isArray(scenario.scheduledDates) || !scenario.scheduledDates.every((d: unknown) => isValidDateString(d)))
   )
     return invalid('scheduledDates must be an array of valid date strings');
 
@@ -45,7 +45,9 @@ export function validateScheduleScenario({ tournamentRecords, scenario }: Valida
       return invalid('placement.matchUpId is required');
     if (typeof placement.tournamentId !== 'string' || !placement.tournamentId)
       return invalid('placement.tournamentId is required');
-    if (!placement.schedule || typeof placement.schedule !== 'object') return invalid('placement.schedule is required');
+    // a schedule is an object of schedule attributes: an array is not one
+    if (!placement.schedule || typeof placement.schedule !== 'object' || Array.isArray(placement.schedule))
+      return invalid('placement.schedule is required');
     if (tournamentIds && !tournamentIds.includes(placement.tournamentId))
       return invalid('placement.tournamentId not present in tournamentRecords');
   }

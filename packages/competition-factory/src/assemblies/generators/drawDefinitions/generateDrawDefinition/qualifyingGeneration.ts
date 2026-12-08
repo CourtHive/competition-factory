@@ -1,4 +1,5 @@
 import { pendingQualifyingLink } from '@Generators/drawDefinitions/links/generateQualifyingLink';
+import { resolveRoundTarget, sortByRoundTarget } from '@Helpers/entries/qualifyingRoundTargets';
 import type { PositioningConflict } from '@Mutate/drawDefinitions/automatedPositioning';
 import structureTemplate from '@Helpers/drawTopology/templates/structureTemplate';
 import { decorateResult } from '@Functions/global/decorateResult';
@@ -7,9 +8,9 @@ import { constantToString } from '@Tools/strings';
 import { prepareStage } from './prepareStage';
 
 // constants and types
+import { QualifyingProfile, ResultType } from '@Types/factoryTypes';
 import { MISSING_VALUE } from '@Constants/errorConditionConstants';
 import { QUALIFYING } from '@Constants/drawDefinitionConstants';
-import { ResultType } from '@Types/factoryTypes';
 
 // only does stage perparation unless no qualifyingProfiles are provided and a qualifyingPlaceholder is necessary
 export function qualifyingGeneration(params): ResultType & { qualifyingConflicts?: PositioningConflict[] } {
@@ -87,16 +88,12 @@ function processQualifyingProfiles({
   params,
   stack,
 }): ResultType & { qualifyingConflicts?: PositioningConflict[] } {
-  const sequenceSort = (a, b) => a.stageSequence - b.stageSequence;
-  const roundTargetSort = (a, b) => a.roundTarget - b.roundTarget;
+  const sequenceSort = (a, b) => (a.stageSequence ?? 1) - (b.stageSequence ?? 1);
 
   const qualifyingConflicts: PositioningConflict[] = [];
   const preparedStructureIds: string[] = [];
-  let roundTarget = 1;
 
-  qualifyingProfiles.sort(roundTargetSort);
-
-  for (const roundTargetProfile of qualifyingProfiles) {
+  for (const roundTargetProfile of sortByRoundTarget<QualifyingProfile>(qualifyingProfiles)) {
     if (!Array.isArray(roundTargetProfile.structureProfiles))
       return decorateResult({
         info: mustBeAnArray('structureProfiles'),
@@ -104,7 +101,7 @@ function processQualifyingProfiles({
         stack,
       });
 
-    roundTarget = roundTargetProfile.roundTarget || roundTarget;
+    const roundTarget = resolveRoundTarget(roundTargetProfile);
     const sortedStructureProfiles = roundTargetProfile.structureProfiles?.toSorted(sequenceSort) ?? [];
 
     let sequence = 1;
@@ -139,8 +136,6 @@ function processQualifyingProfiles({
           [QUALIFYING]: qualifyingStageResult.positioningReport,
         });
     }
-
-    roundTarget += 1;
   }
 
   return { qualifyingConflicts };

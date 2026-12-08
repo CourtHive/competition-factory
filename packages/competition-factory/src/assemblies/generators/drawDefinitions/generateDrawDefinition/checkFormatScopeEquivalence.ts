@@ -3,6 +3,8 @@ import { matchUpFormatRefusal } from '@Validators/isValidMatchUpFormat';
 import { checkTieFormat } from '@Mutate/tieFormat/checkTieFormat';
 import { makeDeepCopy } from '@Tools/makeDeepCopy';
 
+import type { DrawDefinition, Event, EventTypeUnion, Structure, TieFormat, Tournament } from '@Types/tournamentTypes';
+
 export function checkFormatScopeEquivalence({
   existingQualifyingStructures,
   tournamentRecord,
@@ -11,6 +13,14 @@ export function checkFormatScopeEquivalence({
   matchUpType,
   tieFormat,
   event,
+}: {
+  existingQualifyingStructures?: Structure[];
+  tournamentRecord: Tournament;
+  drawDefinition: DrawDefinition;
+  matchUpFormat?: string;
+  matchUpType?: EventTypeUnion;
+  tieFormat?: TieFormat;
+  event?: Event;
 }) {
   // if there is a defined matchUpFormat/tieFormat only attach to drawDefinition...
   // ...when there is not an equivalent definition on the parent event
@@ -60,5 +70,20 @@ export function checkFormatScopeEquivalence({
     }
   }
 
+  attachOwnMatchUpType({ drawDefinition, matchUpType, event });
+
   return { error: undefined };
+}
+
+// a matchUpType other than the event's is the draw's own, whether or not its format is the event's
+function attachOwnMatchUpType({
+  drawDefinition,
+  matchUpType,
+  event,
+}: {
+  drawDefinition: DrawDefinition;
+  matchUpType?: EventTypeUnion;
+  event?: Event;
+}) {
+  if (matchUpType && matchUpType !== event?.eventType) drawDefinition.matchUpType = matchUpType;
 }

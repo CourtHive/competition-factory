@@ -30,13 +30,22 @@ import {
 } from '@Query/drawDefinition/positionActions/actionPolicyUtils';
 
 // constants, fixtures and types
-import { DrawDefinition, Event, MatchUpStatusUnion, Participant, Tournament } from '@Types/tournamentTypes';
 import { POLICY_TYPE_MATCHUP_ACTIONS, POLICY_TYPE_POSITION_ACTIONS } from '@Constants/policyConstants';
 import { MatchUpsMap, PolicyDefinitions, TournamentRecords, ResultType } from '@Types/factoryTypes';
 import POLICY_MATCHUP_ACTIONS_DEFAULT from '@Fixtures/policies/POLICY_MATCHUP_ACTIONS_DEFAULT';
 import { ADD_PENALTY, ADD_PENALTY_METHOD } from '@Constants/positionActionConstants';
 import { SUCCESS } from '@Constants/resultConstants';
-import { HydratedMatchUp } from '@Types/hydrated';
+import type { HydratedMatchUp, HydratedSide } from '@Types/hydrated';
+import type {
+  DrawDefinition,
+  Event,
+  MatchUp,
+  MatchUpStatusUnion,
+  Participant,
+  PositionAssignment,
+  Structure,
+  Tournament,
+} from '@Types/tournamentTypes';
 import {
   BYE,
   DEFAULTED,
@@ -100,7 +109,8 @@ export function matchUpActions(params?: MatchUpActionsArgs): ResultType & {
 
   if (!matchUpId || !isString(matchUpId)) return { error: MISSING_MATCHUP_ID };
 
-  if (sideNumber && ![1, 2].includes(sideNumber))
+  // only an absent side number asks for the whole match; any other value, 0 included, must be 1 or 2
+  if (sideNumber != null && ![1, 2].includes(sideNumber))
     return decorateResult({
       result: { error: INVALID_VALUES },
       context: { sideNumber },
@@ -251,7 +261,7 @@ export function matchUpActions(params?: MatchUpActionsArgs): ResultType & {
   return { structureIsComplete, validActions, isDoubleExit, ...SUCCESS };
 }
 
-function resolveDrawDefinition({ tournamentRecord, matchUpId }) {
+function resolveDrawDefinition({ tournamentRecord, matchUpId }: { tournamentRecord: Tournament; matchUpId: string }) {
   // where the matchUp lives is read from the stored structures; only an answer they cannot give hydrates them all
   const { location, exact } = locateMatchUp({ tournamentRecord, matchUpId });
   const matchUp = exact
@@ -262,7 +272,19 @@ function resolveDrawDefinition({ tournamentRecord, matchUpId }) {
   return { drawDefinition, event };
 }
 
-function resolvePolicies({ specifiedPolicyDefinitions, tournamentRecord, drawDefinition, structure, event }) {
+function resolvePolicies({
+  specifiedPolicyDefinitions,
+  tournamentRecord,
+  drawDefinition,
+  structure,
+  event,
+}: {
+  specifiedPolicyDefinitions?: PolicyDefinitions;
+  tournamentRecord: Tournament;
+  drawDefinition: DrawDefinition;
+  structure?: Structure;
+  event?: Event;
+}) {
   const appliedPolicies =
     getAppliedPolicies({ tournamentRecord, drawDefinition, structure, event }).appliedPolicies ?? {};
   Object.assign(appliedPolicies, specifiedPolicyDefinitions ?? {});
@@ -283,7 +305,15 @@ function resolvePolicies({ specifiedPolicyDefinitions, tournamentRecord, drawDef
   return { appliedPolicies, policyActions, matchUpActionsPolicy, otherFlightEntries };
 }
 
-function checkIsByeMatchUp({ matchUp, isCollectionMatchUp, assignedPositions }) {
+function checkIsByeMatchUp({
+  matchUp,
+  isCollectionMatchUp,
+  assignedPositions,
+}: {
+  matchUp: MatchUp;
+  isCollectionMatchUp: boolean;
+  assignedPositions?: PositionAssignment[];
+}) {
   const byeAssignedDrawPositions = assignedPositions
     ?.filter((assignment) => assignment.bye)
     .map((assignment) => assignment.drawPosition);
@@ -336,7 +366,7 @@ function addStandardActions({
   const isInComplete = !isDirectingMatchUpStatus({ matchUpStatus: matchUp.matchUpStatus });
 
   const scoringActive = isScoringActive({ appliedPolicies, allPositionsAssigned, structure });
-  const hasParticipants = matchUp.sides?.filter((s) => s?.participantId).length === 2;
+  const hasParticipants = matchUp.sides?.filter((s: HydratedSide) => s?.participantId).length === 2;
 
   // a malformed round link is an error: the matchUp's actions are not offered over it
   const targets = getTargetsDownstream({ inContextDrawMatchUps, drawDefinition, matchUpId });
@@ -344,14 +374,14 @@ function addStandardActions({
   const { targetData, activeDownstream } = targets;
 
   const participantAssignedDrawPositions = assignedPositions
-    ?.filter((assignment) => assignment.participantId)
-    .map((assignment) => assignment.drawPosition);
+    ?.filter((assignment: PositionAssignment) => assignment.participantId)
+    .map((assignment: PositionAssignment) => assignment.drawPosition);
 
   const matchUpDrawPositionsAreAssigned =
     inContextMatchUp?.drawPositions?.length === 2 &&
-    inContextMatchUp.drawPositions.every((dp) => participantAssignedDrawPositions?.includes(dp)) &&
+    inContextMatchUp.drawPositions.every((dp: number) => participantAssignedDrawPositions?.includes(dp)) &&
     inContextMatchUp?.sides?.length === 2 &&
-    inContextMatchUp.sides.every(({ participantId: pid }) => pid);
+    inContextMatchUp.sides.every(({ participantId: pid }: HydratedSide) => pid);
 
   const readyToScore = (matchUpDrawPositionsAreAssigned || hasParticipants) && !(isDoubleExit && activeDownstream);
 
@@ -500,6 +530,8 @@ function exitBeforeTheOpponentArrives({
   const present = inContextMatchUp?.sides?.filter((side: any) => side?.participantId);
   if (present?.length !== 1) return undefined;
   const exitingSideNumber = present[0].sideNumber;
+  // without a valid side number the winning side cannot be named, so no exit is offered
+  if (![1, 2].includes(exitingSideNumber)) return undefined;
   const winningSide = 3 - exitingSideNumber;
   const { positionAssignments } = getPositionAssignments({ drawDefinition, structureId: structure?.structureId });
   if (!exitAwardable({ positionAssignments, inContextMatchUp, winningSide })) return undefined;

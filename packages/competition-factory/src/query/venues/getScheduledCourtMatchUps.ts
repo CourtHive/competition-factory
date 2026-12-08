@@ -26,7 +26,8 @@ export function getScheduledCourtMatchUps(
 
   const { scheduleVisibilityFilters, tournamentRecord, matchUpFilters, venueMatchUps, courtId } = params;
 
-  const { schedulingProfile } = getSchedulingProfile({ tournamentRecord });
+  // the stored profile orders matchUps that share a time
+  const { schedulingProfile } = storedSchedulingProfile(tournamentRecord);
 
   if (Array.isArray(venueMatchUps)) return { matchUps: getCourtMatchUps({ matchUps: venueMatchUps, courtId }) };
 
@@ -35,11 +36,11 @@ export function getScheduledCourtMatchUps(
     tournamentRecord,
     matchUpFilters,
   });
-  const matchUps = getCourtMatchUps({ matchUps: tournamentMatchUps, courtId });
+  const matchUps = getCourtMatchUps({ matchUps: tournamentMatchUps!, courtId });
 
   return { matchUps };
 
-  function getCourtMatchUps({ matchUps, courtId }) {
+  function getCourtMatchUps({ matchUps, courtId }: { matchUps: HydratedMatchUp[]; courtId: string }) {
     const courtMatchUps = matchUps.filter((matchUp) => {
       // allocatedCourtIds only applies to TEAM matchUps
       const allocatedCourtIds = matchUp.schedule?.allocatedCourts?.map(({ courtId }) => courtId);
@@ -67,18 +68,19 @@ export function getScheduledVenueMatchUps({
   const paramsCheck = requireParams({ tournamentRecord, venueId }, [TOURNAMENT_RECORD, VENUE_ID]);
   if (paramsCheck.error) return paramsCheck;
 
-  const { schedulingProfile } = getSchedulingProfile({ tournamentRecord });
+  // the stored profile orders matchUps that share a time
+  const { schedulingProfile } = storedSchedulingProfile(tournamentRecord);
 
   const { matchUps: tournamentMatchUps } = allTournamentMatchUps({
     scheduleVisibilityFilters,
     tournamentRecord,
     matchUpFilters,
   });
-  const matchUps = getVenueMatchUps({ matchUps: tournamentMatchUps, venueId });
+  const matchUps = getVenueMatchUps({ matchUps: tournamentMatchUps!, venueId });
 
   return { matchUps };
 
-  function getVenueMatchUps({ matchUps, venueId }) {
+  function getVenueMatchUps({ matchUps, venueId }: { matchUps: HydratedMatchUp[]; venueId: string }) {
     const venueMatchUps = matchUps.filter((matchUp) => {
       // allocatedCourtIds only applies to TEAM matchUps
       const allocatedVenueIds = matchUp.schedule?.allocatedCourts?.map(({ venueId }) => venueId);
@@ -89,4 +91,13 @@ export function getScheduledVenueMatchUps({
       schedulingProfile,
     });
   }
+}
+
+// the profile reader takes the records by tournamentId; without a record there is no stored profile
+function storedSchedulingProfile(tournamentRecord?: Tournament) {
+  if (!tournamentRecord) return {};
+  return getSchedulingProfile({
+    tournamentRecords: { [tournamentRecord.tournamentId]: tournamentRecord },
+    tournamentRecord,
+  });
 }

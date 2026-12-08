@@ -52,6 +52,7 @@ import {
   MISSING_TOURNAMENT_RECORDS,
   MISSING_VALUE,
   PARTICIPANT_NOT_FOUND,
+  VENUE_NOT_FOUND,
 } from '@Constants/errorConditionConstants';
 
 // ----------------------------------------------------------------
@@ -65,7 +66,7 @@ describe('findTournamentId branch coverage', () => {
       },
       eventId: 'nonexistent',
     });
-    expect(result).toBeUndefined();
+    expect(result).toEqual({ tournamentId: undefined });
   });
 
   it('returns undefined when called with empty tournamentRecords', () => {
@@ -73,7 +74,7 @@ describe('findTournamentId branch coverage', () => {
       tournamentRecords: {},
       drawId: 'd1',
     });
-    expect(result).toBeUndefined();
+    expect(result).toEqual({ tournamentId: undefined });
   });
 });
 
@@ -609,14 +610,14 @@ describe('disableVenues branch coverage', () => {
     expect(result.error).toBeUndefined();
   });
 
-  it('handles venues with no matching venueId', () => {
+  it('refuses a venueId that matches no venue', () => {
     const result = disableVenues({
       tournamentRecords: {
         t1: { tournamentId: 't1', venues: [{ venueId: 'v2' }] },
       } as any,
       venueIds: ['v1'],
     });
-    expect(result.error).toBeUndefined();
+    expect(result.error).toEqual(VENUE_NOT_FOUND);
   });
 });
 

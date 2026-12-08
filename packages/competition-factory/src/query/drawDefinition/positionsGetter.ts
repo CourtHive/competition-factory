@@ -1,8 +1,14 @@
+import { decorateResult } from '@Functions/global/decorateResult';
 import { getParticipantId } from '@Functions/global/extractors';
 import { findStructure } from '@Acquire/findStructure';
 
 // constants and types
-import { ErrorType, MISSING_DRAW_DEFINITION, MISSING_POSITION_ASSIGNMENTS } from '@Constants/errorConditionConstants';
+import {
+  ErrorType,
+  MISSING_DRAW_DEFINITION,
+  MISSING_POSITION_ASSIGNMENTS,
+  MISSING_STAGE,
+} from '@Constants/errorConditionConstants';
 import { DrawDefinition, PositionAssignment, Structure } from '@Types/tournamentTypes';
 import { ResultType } from '@Types/factoryTypes';
 
@@ -11,18 +17,37 @@ export function getAllPositionedParticipantIds({ drawDefinition }): ResultType &
   stagePositionedParticipantIds?: { [key: string]: string[] };
 } {
   if (!drawDefinition) return { error: MISSING_DRAW_DEFINITION };
-  const stagePositionedParticipantIds = {};
+  const stagePositionedParticipantIds: Record<string, string[]> = {};
+  const stagelessStructureIds: string[] = [];
 
   const allPositionedParticipantIds = (drawDefinition.structures ?? [])
     .map((structure) => {
       const stage = structure.stage;
-      if (!stagePositionedParticipantIds[stage]) stagePositionedParticipantIds[stage] = [];
       const { positionAssignments } = getPositionAssignments({ structure });
-      const particiapntIds = positionAssignments?.map(getParticipantId).filter(Boolean) ?? [];
-      stagePositionedParticipantIds[stage].push(...particiapntIds);
-      return particiapntIds;
+      const participantIds = positionAssignments?.map(getParticipantId).filter(Boolean) ?? [];
+      if (stage) {
+        stagePositionedParticipantIds[stage] ??= [];
+        stagePositionedParticipantIds[stage].push(...participantIds);
+      } else {
+        stagelessStructureIds.push(structure.structureId);
+      }
+      return participantIds;
     })
     .flat();
+
+  // a structure without a stage cannot be grouped by stage; its participants are still positioned, so the full list
+  // is returned with the error and callers needing only positioned participants are not misled
+  if (stagelessStructureIds.length) {
+    return {
+      ...decorateResult({
+        result: { error: MISSING_STAGE },
+        context: { structureIds: stagelessStructureIds },
+        stack: 'getAllPositionedParticipantIds',
+      }),
+      allPositionedParticipantIds,
+      stagePositionedParticipantIds,
+    };
+  }
   return { allPositionedParticipantIds, stagePositionedParticipantIds };
 }
 
@@ -48,7 +73,7 @@ export function getPositionAssignments({ drawDefinition, structureId, structure 
 
   if (structure.structures) {
     positionAssignments = [].concat(
-      ...structure.structures.map((structure) => {
+      ...structure.structures.map((structure: Structure) => {
         return getPositionAssignments({ structure }).positionAssignments;
       }),
     );
@@ -73,21 +98,22 @@ export function structureAssignedDrawPositions({
 }: StructureAssignedDrawPositionsArgs): {
   positionAssignments: PositionAssignment[];
   allPositionsAssigned?: boolean;
-  unassignedPositions;
+  unassignedPositions: PositionAssignment[];
   assignedPositions;
-  qualifierPositions;
-  byePositions;
+  qualifierPositions: (PositionAssignment & { qualifier: true })[];
+  byePositions: PositionAssignment[];
+  error?: ErrorType;
 } {
-  const positionAssignments =
-    getPositionAssignments({
-      drawDefinition,
-      structureId,
-      structure,
-    })?.positionAssignments ?? [];
+  const result = getPositionAssignments({ drawDefinition, structureId, structure });
+  const positionAssignments = result?.positionAssignments ?? [];
+  // a structure that cannot be found has no positions to call assigned; one found without positionAssignments keeps
+  // its empty list and no error
+  const error = result?.error && result.error !== MISSING_POSITION_ASSIGNMENTS ? result.error : undefined;
+  // the exact complement of unassignedPositions below: a participant, a bye or a qualifier marks a position assigned
   const assignedPositions = positionAssignments?.filter((assignment) => {
-    return assignment.participantId ?? assignment.bye ?? assignment.qualifier;
+    return !!(assignment.participantId || assignment.bye || assignment.qualifier);
   });
-  const allPositionsAssigned = positionAssignments && positionAssignments?.length === assignedPositions?.length;
+  const allPositionsAssigned = !error && positionAssignments.length === assignedPositions.length;
   const unassignedPositions = positionAssignments?.filter((assignment) => {
     return !assignment.participantId && !assignment.bye && !assignment.qualifier;
   });
@@ -96,9 +122,10 @@ export function structureAssignedDrawPositions({
   });
   const qualifierPositions = positionAssignments?.filter((assignment) => {
     return !assignment.participantId && assignment.qualifier;
-  });
+  }) as (PositionAssignment & { qualifier: true })[];
 
   return {
+    ...(error ? { error } : {}),
     allPositionsAssigned,
     positionAssignments,
     unassignedPositions,

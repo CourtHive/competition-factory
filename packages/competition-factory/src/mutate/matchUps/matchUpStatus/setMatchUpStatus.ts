@@ -17,6 +17,7 @@ import { unstampedResults } from '@Mutate/matchUps/matchUpStatus/reconcileScored
 import { checkRequiredParameters } from '@Helpers/parameters/checkRequiredParameters';
 import { forceProvenanceWrite } from '@Mutate/matchUps/outcome/forceProvenanceWrite';
 import { getDeciderSnapshot } from '@Mutate/matchUps/matchUpStatus/reconcileDecider';
+import { missingRoundNumberRefusal } from '@Mutate/matchUps/matchUpStatus/missingRoundNumberRefusal';
 import { settleAfterWrite } from '@Mutate/matchUps/matchUpStatus/settleAfterWrite';
 import { matchUpWillNeverBePlayed } from '@Helpers/scheduling/schedulePredicates';
 import { withAssignmentWrites } from '@Mutate/matchUps/outcome/assignmentNotices';
@@ -58,7 +59,13 @@ import {
 } from '@Global/state/globalState';
 
 // constants and types
-import { INVALID_VALUES, INVALID_WINNING_SIDE, SETTLE_BOUND_REACHED } from '@Constants/errorConditionConstants';
+import { resolveScoreDomain, scoreDomainViolation } from '@Scoring/analysis/scoreDomain';
+import {
+  INVALID_SCORE,
+  INVALID_VALUES,
+  INVALID_WINNING_SIDE,
+  SETTLE_BOUND_REACHED,
+} from '@Constants/errorConditionConstants';
 import { DrawDefinition, Event, MatchUp, Set as SetType, Tournament } from '@Types/tournamentTypes';
 import { POLICY_TYPE_SCORING, POLICY_TYPE_ROUND_ROBIN_TALLY } from '@Constants/policyConstants';
 import type { CopyFinish, RecordCopy } from '@Mutate/matchUps/outcome/types';
@@ -160,6 +167,39 @@ export function setMatchUpStatus(params: SetMatchUpStatusArgs) {
   return setResolvedMatchUpStatus(params, tournamentRecords);
 }
 
+/** the score domain a call's scores are checked against: the draw's competitionProfile, else the scoring policy */
+function callScoreDomain({
+  policyDefinitions,
+  tournamentRecord,
+  drawDefinition,
+  event,
+}: Pick<SetMatchUpStatusArgs, 'policyDefinitions' | 'tournamentRecord' | 'drawDefinition' | 'event'>) {
+  const { appliedPolicies } = getAppliedPolicies({ tournamentRecord, drawDefinition, event });
+  return resolveScoreDomain({
+    appliedPolicies: { ...appliedPolicies, ...policyDefinitions },
+    competitionProfile: drawDefinition?.competitionProfile,
+  });
+}
+
+function scoreDomainRefusal({
+  policyDefinitions,
+  tournamentRecord,
+  drawDefinition,
+  outcome,
+  event,
+}: Pick<SetMatchUpStatusArgs, 'policyDefinitions' | 'tournamentRecord' | 'drawDefinition' | 'outcome' | 'event'>) {
+  const sets = outcome?.score?.sets;
+  if (!sets?.length) return undefined;
+  const scoreDomain = callScoreDomain({ policyDefinitions, tournamentRecord, drawDefinition, event });
+  const violation = scoreDomainViolation(sets, scoreDomain);
+  if (!violation) return undefined;
+  return {
+    result: { error: INVALID_SCORE },
+    info: 'a score lies outside the score domain',
+    context: { scoreDomain, ...violation },
+  };
+}
+
 function setResolvedMatchUpStatus(params: SetMatchUpStatusArgs, tournamentRecords: TournamentRecords): ResultType {
   const stack = 'setMatchUpStatus';
   const {
@@ -186,6 +226,9 @@ function setResolvedMatchUpStatus(params: SetMatchUpStatusArgs, tournamentRecord
     const refusal = unmigratedProvenanceRefusal(callMatchUp);
     if (refusal) return decorateResult({ result: { error: refusal.error }, info: refusal.info, stack });
   }
+  // the cascade's targets need every round-outcome matchUp's roundNumber; a record without one is refused unwritten
+  const roundNumberRefusal = missingRoundNumberRefusal(drawDefinition);
+  if (roundNumberRefusal) return roundNumberRefusal;
   // a result whose loser declined the consolation (their seat replaced with a BYE) lapses that decline when it is
   // cleared or its winner changes: the BYE is removed and the seat's links re-enabled, then the result is entered in
   // the same pass; a refusal restores the draw from a copy taken first, so it writes nothing (every pipeline alike)
@@ -225,6 +268,11 @@ function setResolvedMatchUpStatus(params: SetMatchUpStatusArgs, tournamentRecord
   if (outcome?.winningSide != null && ![1, 2].includes(outcome.winningSide)) {
     return { error: INVALID_WINNING_SIDE };
   }
+
+  // SCORES LIE IN THE SCORE DOMAIN, checked before the first write: whole numbers from 0 unless the scoring policy, or
+  // the draw's competitionProfile (which takes precedence), declares otherwise
+  const domainRefusal = scoreDomainRefusal({ ...params, outcome });
+  if (domainRefusal) return decorateResult({ ...domainRefusal, stack });
 
   // REASONS ARE READ ONCE, HERE, keyed as they are stored: `sideStatusCodes`, `matchUpStatusCode`, and the explicit
   // `clearStatusCodes`. Refused before the first write, as an invalid winner is.
@@ -324,6 +372,8 @@ function setResolvedMatchUpStatus(params: SetMatchUpStatusArgs, tournamentRecord
   const instants = replayedInstants();
   let rehearsed = false;
   let rehearsalRefusal: ReturnType<typeof changedProvenanceRefusal>;
+  // what this call's v1 run on a copy refused, if it did: the live run is handed the same draws and readings
+  let copyRunRefusal: ResultType | undefined;
   const v2 = decideOutcomeV2({
     force: params.force,
     request: {
@@ -339,6 +389,7 @@ function setResolvedMatchUpStatus(params: SetMatchUpStatusArgs, tournamentRecord
         propagateExitStatus,
         propagateRetirementAsExit,
         disableScoreValidation,
+        scoreDomain: callScoreDomain(params),
         disableAutoCalc,
         enableAutoCalc,
       },
@@ -380,9 +431,10 @@ function setResolvedMatchUpStatus(params: SetMatchUpStatusArgs, tournamentRecord
   return withOutcomeWriterNotices(params, matchUpId, () => draws.replay(() => instants.replay(() => runV1(stored))));
 
   /** A fallback has no public op list. Reuse the first scoring rehearsal and its clock readings.
-   * A route that made no recording still needs one check before its first live write. */
+   * A route that made no recording still needs one check before its first live write. The copy run's own refusal
+   * (any refusal, a settle pass's among them) is the call's: the live run would refuse the same way after writing. */
   function fallbackProvenanceRefusal() {
-    if (params.force === true || rehearsed) return rehearsalRefusal;
+    if (params.force === true || rehearsed) return rehearsalRefusal ?? copyRunRefusal;
     const { copy } = cloneState({ tournamentRecord, drawDefinition, event, tournamentRecords });
     const before = readBefore(copy.drawDefinition);
     try {
@@ -396,7 +448,7 @@ function setResolvedMatchUpStatus(params: SetMatchUpStatusArgs, tournamentRecord
     } catch {
       // A scoring exception belongs to the live call, with the writes and readings up to its throw.
     }
-    return rehearsalRefusal;
+    return rehearsalRefusal ?? copyRunRefusal;
   }
 
   /**
@@ -423,6 +475,7 @@ function setResolvedMatchUpStatus(params: SetMatchUpStatusArgs, tournamentRecord
     copies.set(copy.drawDefinition, target);
     rehearsed = true;
     const ran = runV1(target);
+    if (ran.error) copyRunRefusal = ran;
     if (ran.success && changed && params.force !== true) {
       const originals = new Map(matchUpsMap.drawMatchUps.map((m) => [m.matchUpId, m]));
       rehearsalRefusal = changedProvenanceRefusal(changed(), originals, () => originals.values());
@@ -506,6 +559,7 @@ function setResolvedMatchUpStatus(params: SetMatchUpStatusArgs, tournamentRecord
       winningSide: outcome?.winningSide,
       allowChangePropagation,
       disableScoreValidation,
+      scoreDomain: callScoreDomain(params),
       score: outcome?.score,
       propagateExitStatus,
       propagateRetirementAsExit,

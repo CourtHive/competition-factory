@@ -108,10 +108,10 @@ export function compareTieFormats({ considerations = {}, descendant, ancestor }:
   descendantDifferences.collectionsValue = getCollectionsValue(descendantCollectionDefinitions);
   ancestorDifferences.collectionsValue = getCollectionsValue(ancestorCollectionDefinitions);
 
-  descendantDifferences.groupsCount =
-    ancestor?.collectionGroups?.length ?? (0 - (descendant?.collectionGroups?.length ?? 0) || 0);
-
-  ancestorDifferences.groupsCount = descendantDifferences.groupsCount ? -1 * descendantDifferences.groupsCount : 0;
+  // how many more groups each side has than the other: zero for both when the counts match
+  const groupsDelta = (descendant?.collectionGroups?.length ?? 0) - (ancestor?.collectionGroups?.length ?? 0);
+  descendantDifferences.groupsCount = groupsDelta;
+  ancestorDifferences.groupsCount = groupsDelta ? -groupsDelta : 0;
 
   const valueDifference =
     descendantDifferences.collectionsValue.totalValue - ancestorDifferences.collectionsValue.totalValue;
@@ -127,15 +127,13 @@ export function compareTieFormats({ considerations = {}, descendant, ancestor }:
     if (!comparisonAssignment) return true;
 
     if (assignment.valueKey !== comparisonAssignment.valueKey) return true;
-    if (assignment.value !== comparisonAssignment.value) return true;
-    if (Array.isArray(assignment.value)) {
-      return assignment.value.every((value, i) => comparisonAssignment.value[i] === value);
-    }
-
-    return false;
+    // arrays (position profiles) are compared by content, so equivalent copies are not a difference
+    return !sameAssignmentValue(assignment.value, comparisonAssignment.value);
   });
 
+  // a group added to or removed from one side is a difference even when every collection is unchanged
   const different =
+    groupsDelta !== 0 ||
     nameDifference ||
     orderDifference ||
     ancestorDesc !== descendantDesc ||
@@ -165,6 +163,18 @@ export function compareTieFormats({ considerations = {}, descendant, ancestor }:
   };
 }
 
+function sameAssignmentValue(value: unknown, other: unknown): boolean {
+  if (!Array.isArray(value) || !Array.isArray(other)) return value === other;
+  if (value.length !== other.length) return false;
+  return value.every((item, i) => {
+    const otherItem = other[i];
+    if (item && typeof item === 'object' && otherItem && typeof otherItem === 'object') {
+      return item.collectionPosition === otherItem.collectionPosition && item.matchUpValue === otherItem.matchUpValue;
+    }
+    return item === otherItem;
+  });
+}
+
 /**
  * Keys each collectionDefinition by its collectionId. A definition without one is keyed by its position,
  * `collectionDefinitions[index]`, so distinct id-less collections are compared individually rather than merged.
@@ -180,7 +190,7 @@ function keyCollectionDefinitions(collectionDefinitions?: ComparableTieFormat['c
 
 function getCollectionsValue(definitions): CollectionsValue {
   const invalidValues: { collectionId: string }[] = [];
-  const assignmentValues: { valueKey: string; value: number | number[] }[] = [];
+  const assignmentValues: CollectionsValue['assignmentValues'] = [];
   let totalMatchUps = 0;
 
   const collectionIds = Object.keys(definitions).sort(stringSort);
@@ -197,7 +207,7 @@ function getCollectionsValue(definitions): CollectionsValue {
       setValue,
     };
 
-    const valueKeys = Object.keys(valueAssignments).filter(
+    const valueKeys = (Object.keys(valueAssignments) as (keyof typeof valueAssignments)[]).filter(
       (key) =>
         ![undefined, null].includes(valueAssignments[key]) &&
         (!Array.isArray(valueAssignments[key]) || valueAssignments[key].length > 0),
@@ -211,10 +221,18 @@ function getCollectionsValue(definitions): CollectionsValue {
       assignmentValues.push({ valueKey, value });
     }
 
-    totalMatchUps += matchUpCount;
+    // a comparable collection may omit its count: it then contributes no matchUps
+    totalMatchUps += matchUpCount ?? 0;
 
+    // each position profile carries its value as matchUpValue
     if (collectionValueProfiles?.length)
-      return total + collectionValueProfiles.reduce((total, profile) => total + profile.value, 0);
+      return (
+        total +
+        collectionValueProfiles.reduce(
+          (total: number, profile: CollectionValueProfile) => total + (profile.matchUpValue ?? 0),
+          0,
+        )
+      );
 
     if (matchUpCount) {
       if (isConvertableInteger(matchUpValue)) return total + matchUpValue * matchUpCount;

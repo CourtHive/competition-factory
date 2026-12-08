@@ -1,13 +1,13 @@
 import { eventAttributesKey, modifyEventNoticeIfChanged } from '@Mutate/events/eventChangeNotice';
 import { modifyDrawNotice, modifyMatchUpNotice } from '@Mutate/notifications/drawNotifications';
 import { compareTieFormats } from '@Query/hierarchical/tieFormats/compareTieFormats';
-import { allEventMatchUps } from '@Query/matchUps/getAllEventMatchUps';
+import { allDrawMatchUps } from '@Query/matchUps/getAllDrawMatchUps';
 import { makeDeepCopy } from '@Tools/makeDeepCopy';
 import { UUID } from '@Tools/UUID';
 
 // constants and types
 import { MISSING_TOURNAMENT_RECORD } from '@Constants/errorConditionConstants';
-import { DrawDefinition, Structure, Tournament } from '@Types/tournamentTypes';
+import { DrawDefinition, MatchUp, Structure, Tournament } from '@Types/tournamentTypes';
 import { TEAM_MATCHUP } from '@Constants/matchUpTypes';
 import { SUCCESS } from '@Constants/resultConstants';
 import { ResultType } from '@Types/factoryTypes';
@@ -29,7 +29,7 @@ export function aggregateTieFormats({
     const tieFormats = event.tieFormats ?? [];
 
     // returns whether obj's inline tieFormat was replaced by a tieFormatId
-    const checkTieFormat = (obj): boolean => {
+    const checkTieFormat = (obj: Pick<DrawDefinition, 'tieFormat' | 'tieFormatId'>): boolean => {
       if (!obj.tieFormat) return false;
 
       let identifiedTieFormatId;
@@ -63,59 +63,53 @@ export function aggregateTieFormats({
       aggregateDrawTieFormats({ checkTieFormat, drawDefinition, tournamentId, eventId: event.eventId });
     }
 
-    // `modifyMatchUpNotice` resolves the notice's `structureId` from the drawDefinition, so it needs
-    // the draw this matchUp belongs to. The matchUps come from `allEventMatchUps` over this same
-    // event, so every `drawId` resolves; a miss would mean a matchUp that is not from these draws.
-    const drawDefinitionsByDrawId = new Map((event.drawDefinitions ?? []).map((dd) => [dd.drawId, dd]));
-
-    const setTieFormatId = (matchUpId, tieFormatId) => {
-      const matchUp = eventMatchUpResult.matchUps?.find((matchUp) => matchUp.matchUpId === matchUpId);
-      // Resolved for the NOTICE only. It must never gate the assignment below: doing so made a
-      // missing draw skip the tieFormatId write itself, which broke 10 tieFormat tests.
-      const drawDefinition = matchUp?.drawId ? drawDefinitionsByDrawId.get(matchUp.drawId) : undefined;
-      if (matchUp) {
-        matchUp.tieFormatId = tieFormatId;
-        delete matchUp.tieFormat;
-        modifyMatchUpNotice({
-          tournamentId,
-          eventId: event.eventId,
-          drawDefinition,
-          matchUp,
-          event,
-        });
-      }
+    const setTieFormatId = (matchUp: MatchUp, drawDefinition: DrawDefinition, tieFormatId: string) => {
+      matchUp.tieFormatId = tieFormatId;
+      delete matchUp.tieFormat;
+      modifyMatchUpNotice({
+        tournamentId,
+        eventId: event.eventId,
+        drawDefinition,
+        matchUp,
+        event,
+      });
     };
-    const addNewTieFormat = (inContextMatchUp) => {
-      const newTieFormat = makeDeepCopy(inContextMatchUp.tieFormat, undefined, true);
+    const addNewTieFormat = (matchUp: MatchUp, drawDefinition: DrawDefinition) => {
+      // a TEAM matchUp in a record with no tieFormat anywhere (an import) has no format to register
+      if (!matchUp.tieFormat) return;
+      const newTieFormat = makeDeepCopy(matchUp.tieFormat, undefined, true);
       newTieFormat.tieFormatId ??= UUID();
       tieFormats.push(newTieFormat);
       addedCount += 1;
 
-      setTieFormatId(inContextMatchUp.matchUpId, newTieFormat.tieFormatId);
+      setTieFormatId(matchUp, drawDefinition, newTieFormat.tieFormatId);
     };
 
-    const eventMatchUpResult = allEventMatchUps({
-      matchUpFilters: { matchUpTypes: [TEAM_MATCHUP] },
-      event,
-    });
+    // The stored TEAM matchUps, read draw by draw: a stored matchUp carries no drawId, and `modifyMatchUpNotice`
+    // needs the draw that holds it to name the draw and the structure.
+    for (const drawDefinition of event.drawDefinitions ?? []) {
+      const { matchUps = [] } = allDrawMatchUps({
+        matchUpFilters: { matchUpTypes: [TEAM_MATCHUP] },
+        drawDefinition,
+        event,
+      });
 
-    const inContextMatchUps = eventMatchUpResult.matchUps ?? [];
-
-    for (const inContextMatchUp of inContextMatchUps) {
-      let identifiedTieFormatId;
-      for (const tieFormat of tieFormats) {
-        const different =
-          inContextMatchUp.tieFormat &&
-          compareTieFormats({
-            descendant: inContextMatchUp.tieFormat,
-            ancestor: tieFormat,
-          }).different;
-        if (!different) identifiedTieFormatId = tieFormat.tieFormatId;
-      }
-      if (identifiedTieFormatId) {
-        setTieFormatId(inContextMatchUp.matchUpId, identifiedTieFormatId);
-      } else {
-        addNewTieFormat(inContextMatchUp);
+      for (const matchUp of matchUps) {
+        let identifiedTieFormatId;
+        for (const tieFormat of tieFormats) {
+          const different =
+            matchUp.tieFormat &&
+            compareTieFormats({
+              descendant: matchUp.tieFormat,
+              ancestor: tieFormat,
+            }).different;
+          if (!different) identifiedTieFormatId = tieFormat.tieFormatId;
+        }
+        if (identifiedTieFormatId) {
+          setTieFormatId(matchUp, drawDefinition, identifiedTieFormatId);
+        } else {
+          addNewTieFormat(matchUp, drawDefinition);
+        }
       }
     }
     if (tieFormats.length) event.tieFormats = tieFormats;

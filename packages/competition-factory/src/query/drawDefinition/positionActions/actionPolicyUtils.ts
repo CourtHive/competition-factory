@@ -3,6 +3,7 @@ import { DrawDefinition, MatchUpStatusUnion, PositionAssignment, Structure } fro
 import { POLICY_TYPE_POSITION_ACTIONS, POLICY_TYPE_MATCHUP_ACTIONS } from '@Constants/policyConstants';
 import { POLICY_POSITION_ACTIONS_DEFAULT } from '@Fixtures/policies/POLICY_POSITION_ACTIONS_DEFAULT';
 import { POLICY_MATCHUP_ACTIONS_DEFAULT } from '@Fixtures/policies/POLICY_MATCHUP_ACTIONS_DEFAULT';
+import type { ActionsStructurePolicy, PositionActionsPolicy } from '@Types/policyShapes';
 import { PolicyDefinitions } from '@Types/factoryTypes';
 import { HydratedParticipant } from '@Types/hydrated';
 
@@ -66,6 +67,13 @@ export type MatchUpAction = ValidActionBase & {
   existingParticipantIds?: string[];
 };
 
+type StructureCriteria = {
+  stages?: (string | undefined)[];
+  stageSequences?: (number | undefined)[];
+  structureTypes?: (string | undefined)[];
+  feedProfiles?: string[];
+};
+
 type GetEnabledStructuresArgs = {
   appliedPolicies?: PolicyDefinitions;
   drawDefinition: DrawDefinition;
@@ -89,11 +97,11 @@ export function getEnabledStructures({
   const actionsPolicy = policyType && (appliedPolicies?.[policyType] ?? defaultPolicy?.[policyType]);
 
   const relevantLinks = drawDefinition.links?.filter((link) => link?.target?.structureId === structure?.structureId);
-  const targetFeedProfiles = relevantLinks?.map(({ target }) => target.feedProfile) ?? [];
+  const targetFeedProfiles: (string | undefined)[] = relevantLinks?.map(({ target }) => target.feedProfile) ?? [];
 
   const { enabledStructures, disabledStructures } = actionsPolicy ?? {};
-  const actionsDisabled = disabledStructures?.find((structurePolicy) => {
-    const { stages, stageSequences, structureTypes, feedProfiles } = structurePolicy;
+  const actionsDisabled = disabledStructures?.find((structurePolicy: ActionsStructurePolicy) => {
+    const { stages, stageSequences, structureTypes, feedProfiles }: StructureCriteria = structurePolicy;
     return (
       (!feedProfiles?.length ||
         (Array.isArray(feedProfiles) &&
@@ -113,12 +121,24 @@ export function getEnabledStructures({
  * Play is read from `playedDrawPositions`, not `activeDrawPositions`: an exit recorded against one participant makes
  * their seat active, and does not start play everywhere else (`getStructureDrawPositionProfiles`).
  */
-export function activePositionsCheck({ activePositionOverrides, playedDrawPositions, action }) {
+export function activePositionsCheck({
+  activePositionOverrides,
+  playedDrawPositions,
+  action,
+}: {
+  activePositionOverrides: string[];
+  playedDrawPositions: number[];
+  action: string;
+}) {
   if (action && activePositionOverrides.includes(action)) return true;
   return !playedDrawPositions.length;
 }
 
-export function getPolicyActions({ enabledStructures, drawDefinition, structure }) {
+export function getPolicyActions({
+  enabledStructures,
+  drawDefinition,
+  structure,
+}: Pick<GetEnabledStructuresArgs, 'drawDefinition' | 'structure'> & Pick<PositionActionsPolicy, 'enabledStructures'>) {
   if (enabledStructures === false) return {};
 
   if (!enabledStructures?.length) return { policyActions: { enabledActions: [], disabledActions: [] } };
@@ -126,10 +146,10 @@ export function getPolicyActions({ enabledStructures, drawDefinition, structure 
   const { stage, stageSequence, structureType } = structure ?? {};
 
   const relevantLinks = drawDefinition.links?.filter((link) => link?.target?.structureId === structure?.structureId);
-  const targetFeedProfiles = relevantLinks?.map(({ target }) => target.feedProfile) ?? [];
+  const targetFeedProfiles: (string | undefined)[] = relevantLinks?.map(({ target }) => target.feedProfile) ?? [];
 
   const policyActions = enabledStructures.find((structurePolicy) => {
-    const { stages, stageSequences, structureTypes, feedProfiles } = structurePolicy ?? {};
+    const { stages, stageSequences, structureTypes, feedProfiles }: StructureCriteria = structurePolicy ?? {};
 
     const matchesStage = !stages?.length || (Array.isArray(stages) && stages.includes(stage));
     const matchesStageSequence =
@@ -145,13 +165,22 @@ export function getPolicyActions({ enabledStructures, drawDefinition, structure 
   return { policyActions };
 }
 
-export function isAvailableAction({ action, policyActions }) {
+export function isAvailableAction({
+  action,
+  policyActions,
+}: {
+  action: string;
+  policyActions?: ActionsStructurePolicy;
+}) {
   const disabled =
     !policyActions?.enabledActions ||
     (policyActions?.disabledActions?.length && policyActions.disabledActions.includes(action));
   if (disabled) return false;
 
-  const enabled = policyActions?.enabledActions.length === 0 || policyActions?.enabledActions.includes(action);
+  type EnabledPolicy = { enabledActions: string[] };
+  const enabled =
+    (policyActions as EnabledPolicy)?.enabledActions.length === 0 ||
+    (policyActions as EnabledPolicy)?.enabledActions.includes(action);
 
   return enabled && !disabled;
 }

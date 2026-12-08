@@ -3,7 +3,7 @@ import { groupRounds } from '@Helpers/drawTopology/roundRobin/roundRobinGroups';
 import { generateRange } from '@Tools/arrays';
 
 // constants and types
-import { INVALID_VALUES, SHARED_INDIVIDUAL_PARTICIPANT } from '@Constants/errorConditionConstants';
+import { DUPLICATE_VALUE, INVALID_VALUES, SHARED_INDIVIDUAL_PARTICIPANT } from '@Constants/errorConditionConstants';
 import { ResultType } from '@Types/factoryTypes';
 
 type GenerateRoundRobinPairingsArgs = {
@@ -43,6 +43,16 @@ export function generateRoundRobinPairings(
     return { error: INVALID_VALUES, info: 'encounters must be a positive integer' };
   }
 
+  // an entrant named twice would meet itself or play twice in one round, so the request is refused
+  const duplicateParticipantIds = participantIds.filter((id, i) => participantIds.indexOf(id) !== i);
+  if (duplicateParticipantIds.length) {
+    return {
+      error: DUPLICATE_VALUE,
+      info: 'each entrant may be named once',
+      context: { duplicateParticipantIds: [...new Set(duplicateParticipantIds)] },
+    };
+  }
+
   // A round robin is every-entrant-meets-every-other. Two entrants sharing an individual can never
   // meet, so the shape is not partially unsatisfiable -- it is impossible -- and the request is
   // refused rather than silently reduced to the meetings that happen to be legal.
@@ -57,7 +67,7 @@ export function generateRoundRobinPairings(
     };
   }
 
-  const positionRounds = groupRounds({ groupSize: participantIds.length, drawPositionOffset: 0 });
+  const positionRounds: string[][] = groupRounds({ groupSize: participantIds.length, drawPositionOffset: 0 });
   // n - 1 rounds for an even count, n for an odd count (each entrant sits out one round)
   const roundsPerEncounter = positionRounds.length;
   const availableRounds = roundsPerEncounter * encounters;

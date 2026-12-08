@@ -377,7 +377,13 @@ function resolveDiscardedLoserTargets({
 }
 
 // pure: an error when any next-round matchUp already has a participant assigned to one of its drawPositions
-function checkNextRoundUnassigned({ nextRoundMatchUps, positionAssignments }): ResultType | undefined {
+function checkNextRoundUnassigned({
+  nextRoundMatchUps,
+  positionAssignments,
+}: {
+  nextRoundMatchUps: MatchUp[];
+  positionAssignments: PositionAssignment[];
+}): ResultType | undefined {
   const alreadyAssigned = nextRoundMatchUps.some((matchUp) =>
     (matchUp.drawPositions ?? []).some(
       (dp) => dp && positionAssignments.some((a) => a.drawPosition === dp && a.participantId),
@@ -391,7 +397,7 @@ function checkNextRoundUnassigned({ nextRoundMatchUps, positionAssignments }): R
   return undefined;
 }
 
-function prepareNextRoundMatchUps({ nextRoundMatchUps }) {
+function prepareNextRoundMatchUps({ nextRoundMatchUps }: { nextRoundMatchUps: MatchUp[] }) {
   for (const matchUp of nextRoundMatchUps) {
     const dps = matchUp.drawPositions;
     if (!dps?.length) continue;
@@ -620,6 +626,18 @@ function assignNextRoundPositions({
   structureId,
   structure,
   event,
+}: {
+  advancingParticipantIds: string[];
+  positionAssignments: PositionAssignment[];
+  nextRoundMatchUps: MatchUp[];
+  drawDefinition: DrawDefinition;
+  roundNumber: number;
+  roundStatus: LuckyRoundInfo;
+  luckyLoserIds: string[];
+  tournamentId?: string;
+  structureId: string;
+  structure: ItemStructure;
+  event?: Event;
 }) {
   const allAssignedPositions = new Set(positionAssignments.map((a) => a.drawPosition));
   const allMatchUpPositions = (structure.matchUps ?? []).flatMap((m) => m.drawPositions ?? []).filter(Boolean);
@@ -671,6 +689,12 @@ function createVirtualMatchUps({
   targetRoundNumber,
   participantIds,
   unfilledPositions,
+}: {
+  targetStructure: ItemStructure;
+  targetStructureId: string;
+  targetRoundNumber: number;
+  participantIds: string[];
+  unfilledPositions: number[];
 }) {
   const matchUpCount = Math.ceil(participantIds.length / 2);
   let nextPosition = 1;
@@ -685,12 +709,22 @@ function createVirtualMatchUps({
       drawPositions: [pos1, pos2],
       matchUpStatus: TO_BE_PLAYED,
     };
-    targetStructure.matchUps.push(matchUp);
+    targetStructure.matchUps!.push(matchUp);
     unfilledPositions.push(pos1, pos2);
   }
 }
 
-function findUnfilledPositions({ targetMatchUps, targetPositionAssignments, targetStructure, unfilledPositions }) {
+function findUnfilledPositions({
+  targetMatchUps,
+  targetPositionAssignments,
+  targetStructure,
+  unfilledPositions,
+}: {
+  targetMatchUps: MatchUp[];
+  targetPositionAssignments: PositionAssignment[];
+  targetStructure: ItemStructure;
+  unfilledPositions: number[];
+}) {
   for (const matchUp of targetMatchUps) {
     for (const dp of matchUp.drawPositions ?? []) {
       if (!dp) continue;

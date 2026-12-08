@@ -1,3 +1,4 @@
+import type { ScoreDomain } from '@Types/policyShapes';
 import type { MatchUpScheduleRequest, MatchUpsMap, PolicyDefinitions, ResultType } from '@Types/factoryTypes';
 import type { CallStatusReasons } from '@Mutate/matchUps/matchUpStatus/sideStatusCodes';
 import type { ErrorType } from '@Constants/errorConditionConstants';
@@ -30,6 +31,8 @@ export type OutcomeFlags = {
   propagateExitStatus?: boolean;
   propagateRetirementAsExit: boolean;
   disableScoreValidation?: boolean;
+  /** the values a score may take, resolved from the draw's competitionProfile or the scoring policy */
+  scoreDomain?: ScoreDomain;
   disableAutoCalc?: boolean;
   enableAutoCalc?: boolean;
   /** set only by the exit propagation cascade; the loser of a produced exit is scored by it */

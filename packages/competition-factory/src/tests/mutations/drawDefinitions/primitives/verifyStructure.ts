@@ -4,14 +4,24 @@ import { structureAssignedDrawPositions } from '@Query/drawDefinition/positionsG
 import { getPairedDrawPosition } from '@Query/drawDefinition/getPairedDrawPosition';
 import { getAllStructureMatchUps } from '@Query/matchUps/getAllStructureMatchUps';
 import { getNumericSeedValue } from '@Query/drawDefinition/getNumericSeedValue';
-import { chunkArray, generateRange } from '@Tools/arrays';
+import { chunkArray } from '@Tools/arrays';
 import { findStructure } from '@Acquire/findStructure';
 import { expect } from 'vitest';
 
 // constants
 import { STRUCTURE_NOT_FOUND } from '@Constants/errorConditionConstants';
 
-export function verifyStructure(params) {
+export function verifyStructure(
+  params: Parameters<typeof findStructure>[0] & {
+    expectedPositionsAssignedCount?: number;
+    expectedQualifierAssignments?: number;
+    expectedRoundMatchUpsCounts?: number[];
+    expectedSeedValuesWithBye?: number[];
+    expectedByeAssignments?: number;
+    expectedSeedsWithByes?: number;
+    expectedSeeds?: number;
+  },
+) {
   const {
     expectedPositionsAssignedCount,
     expectedQualifierAssignments,
@@ -51,7 +61,9 @@ export function verifyStructure(params) {
     expect(byeAssignedDrawPositions?.length).toEqual(expectedByeAssignments);
   }
 
-  expect(expectedQualifierAssignments && qualifierAssignedDrawPositions?.length).toEqual(expectedQualifierAssignments);
+  if (expectedQualifierAssignments !== undefined) {
+    expect(qualifierAssignedDrawPositions?.length).toEqual(expectedQualifierAssignments);
+  }
 
   const seededParticipantIds = seedAssignments?.map((assignment) => assignment.participantId).filter(Boolean);
   const seedAssignedDrawPositions = positionAssignments
@@ -71,10 +83,6 @@ export function verifyStructure(params) {
       expect(roundMatchUpsCount).toEqual(expectation);
     });
   }
-
-  const pairedDrawPositions = matchUps
-    .filter((matchUp) => matchUp.roundNumber === 1)
-    .map((matchUp) => matchUp.drawPositions);
 
   const seedPairedDrawPositions = seedAssignedDrawPositions
     ?.map((drawPosition) => {
@@ -97,7 +105,7 @@ export function verifyStructure(params) {
   const positionedSeeds = getStructurePositionedSeeds({
     drawDefinition,
     structure,
-  });
+  } as Parameters<typeof getStructurePositionedSeeds>[0]);
   const seedDrawPositionsWithBye = seedPairedDrawPositionsWithBye?.map((drawPosition: any) => {
     const { pairedDrawPosition } = getPairedDrawPosition({
       roundNumber: 1,
@@ -116,18 +124,30 @@ export function verifyStructure(params) {
     expect(expectedSeedValuesWithBye).toMatchObject(seedValuesOfSeedsWithBye);
   }
 
-  const drawSize = pairedDrawPositions.length;
+  // the bye distribution is measured over every first-round seat (two per matchUp); positions fed into later
+  // rounds of a feed or consolation structure are not part of it
+  const firstRoundDrawPositions = matchUps
+    .filter((matchUp) => matchUp.roundNumber === 1)
+    .flatMap((matchUp) => matchUp.drawPositions ?? [])
+    .filter((drawPosition): drawPosition is number => typeof drawPosition === 'number')
+    .sort((a, b) => a - b);
   const { filteredQuarters } = verifyByeDistribution({
-    drawSize,
+    firstRoundDrawPositions,
     byeAssignedDrawPositions,
   });
 
   return { byeAssignedDrawPositions, filteredQuarters };
 }
 
-function verifyByeDistribution({ drawSize, byeAssignedDrawPositions }) {
-  const quarterSize = Math.ceil(drawSize / 4);
-  const quarters = chunkArray(generateRange(1, drawSize + 1), quarterSize);
+function verifyByeDistribution({
+  firstRoundDrawPositions,
+  byeAssignedDrawPositions,
+}: {
+  firstRoundDrawPositions: number[];
+  byeAssignedDrawPositions: number[];
+}) {
+  const quarterSize = Math.ceil(firstRoundDrawPositions.length / 4);
+  const quarters = chunkArray(firstRoundDrawPositions, quarterSize);
   const filteredQuarters = quarters.map((quarter) =>
     quarter.filter((drawPosition) => byeAssignedDrawPositions.includes(drawPosition)),
   );

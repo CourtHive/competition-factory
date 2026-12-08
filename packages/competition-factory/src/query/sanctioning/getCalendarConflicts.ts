@@ -1,11 +1,20 @@
+import { extractDate } from '@Tools/plainDate';
+
 // Constants
 import { MISSING_SANCTIONING_RECORD } from '@Constants/sanctioningConstants';
 import { INVALID_VALUES } from '@Constants/errorConditionConstants';
 import { SUCCESS } from '@Constants/resultConstants';
 
 // types
-import type { SanctioningRecord, CalendarContext, CalendarEvent, Coordinates } from '@Types/sanctioningTypes';
 import type { TierClassification } from '@Types/tournamentTypes';
+import type {
+  TournamentProposal,
+  SanctioningRecord,
+  CalendarContext,
+  CalendarEvent,
+  CalendarRules,
+  Coordinates,
+} from '@Types/sanctioningTypes';
 
 function eventLabel(event: CalendarEvent): string {
   return event.tournamentName ?? event.sanctioningId ?? 'existing event';
@@ -56,7 +65,7 @@ export function getCalendarConflicts({ sanctioningRecord, calendarContext }: Get
     checkGeographicProximity(calendarRules, proposal, proposedStart, proposedEnd, existing, conflicts);
   }
 
-  checkMaxEventsPerWeek(calendarRules, existingEvents, proposedStart, conflicts);
+  checkMaxEventsPerWeek(calendarRules, existingEvents, proposal.proposedStartDate, conflicts);
 
   const errors = conflicts.filter((c) => c.severity === 'error');
   const warnings = conflicts.filter((c) => c.severity === 'warning');
@@ -64,7 +73,12 @@ export function getCalendarConflicts({ sanctioningRecord, calendarContext }: Get
   return { ...SUCCESS, conflicts, errors, warnings, hasConflicts: conflicts.length > 0 };
 }
 
-function checkBlackoutDates(calendarRules, proposedStart: Date, proposedEnd: Date, conflicts: CalendarConflict[]) {
+function checkBlackoutDates(
+  calendarRules: CalendarRules,
+  proposedStart: Date,
+  proposedEnd: Date,
+  conflicts: CalendarConflict[],
+) {
   if (!calendarRules.blackoutDates?.length) return;
 
   for (const blackout of calendarRules.blackoutDates) {
@@ -93,9 +107,9 @@ function computeGap(proposedStart: Date, proposedEnd: Date, existStart: Date, ex
 }
 
 function checkTemporalProximity(
-  calendarRules,
-  proposal,
-  sanctioningRecord,
+  calendarRules: CalendarRules,
+  proposal: TournamentProposal,
+  sanctioningRecord: SanctioningRecord,
   proposedStart: Date,
   proposedEnd: Date,
   existing: CalendarEvent,
@@ -134,8 +148,8 @@ function checkTemporalProximity(
 }
 
 function checkGeographicProximity(
-  calendarRules,
-  proposal,
+  calendarRules: CalendarRules,
+  proposal: TournamentProposal,
   proposedStart: Date,
   proposedEnd: Date,
   existing: CalendarEvent,
@@ -143,12 +157,17 @@ function checkGeographicProximity(
 ) {
   if (!calendarRules.proximityRadiusKm || !proposal.venues?.length || !existing.coordinates) return;
 
-  const proposedCoords = proposal.venues.find((v) => v.coordinates)?.coordinates;
-  if (!proposedCoords) return;
+  // Every proposed venue with coordinates is measured; the nearest one decides, so the order in
+  // which venues are listed never hides a conflict.
+  const existingCoords = existing.coordinates;
+  const distances = proposal.venues
+    .filter((v) => v.coordinates)
+    .map((v) => haversineKm(v.coordinates as Coordinates, existingCoords));
+  if (!distances.length) return;
 
   const existStart = new Date(existing.startDate);
   const existEnd = new Date(existing.endDate);
-  const distance = haversineKm(proposedCoords, existing.coordinates);
+  const distance = Math.min(...distances);
   if (distance >= calendarRules.proximityRadiusKm) return;
 
   const isOverlapping = proposedStart <= existEnd && proposedEnd >= existStart;
@@ -163,17 +182,17 @@ function checkGeographicProximity(
 }
 
 function checkMaxEventsPerWeek(
-  calendarRules,
+  calendarRules: CalendarRules,
   existingEvents: CalendarEvent[],
-  proposedStart: Date,
+  proposedStartDate: string,
   conflicts: CalendarConflict[],
 ) {
   if (!calendarRules.maxEventsPerWeek) return;
 
-  const proposedWeekStart = getWeekStart(proposedStart);
+  const proposedWeekStart = getWeekStart(proposedStartDate);
   const overlapping = existingEvents.filter((e) => {
-    const eStart = getWeekStart(new Date(e.startDate));
-    return eStart.getTime() === proposedWeekStart.getTime();
+    const eWeekStart = getWeekStart(e.startDate);
+    return eWeekStart !== undefined && eWeekStart === proposedWeekStart;
   });
   if (overlapping.length >= calendarRules.maxEventsPerWeek) {
     conflicts.push({
@@ -198,10 +217,17 @@ function toRad(deg: number): number {
   return (deg * Math.PI) / 180;
 }
 
-function getWeekStart(date: Date): Date {
-  const d = new Date(date);
-  const day = d.getDay();
-  d.setDate(d.getDate() - day);
-  d.setHours(0, 0, 0, 0);
-  return d;
+/**
+ * The Sunday that starts the week containing the calendar day written in `dateString`, as epoch
+ * milliseconds of that Sunday at UTC midnight. Event dates are calendar days, so the day is read
+ * as written and the arithmetic is done in UTC; the result never depends on the process time zone.
+ * Undefined for a value that is not a calendar date, which therefore shares no week with anything.
+ */
+function getWeekStart(dateString: string): number | undefined {
+  const day = extractDate(dateString);
+  if (!day) return undefined;
+  const [year, month, date] = day.split('-').map(Number);
+  const d = new Date(Date.UTC(year, month - 1, date));
+  d.setUTCDate(d.getUTCDate() - d.getUTCDay());
+  return d.getTime();
 }

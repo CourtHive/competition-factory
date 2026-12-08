@@ -15,15 +15,24 @@ import { FlightProfile, ResultType } from '@Types/factoryTypes';
 import { ADD_SCALE_ITEMS } from '@Constants/topicConstants';
 import { HydratedParticipant } from '@Types/hydrated';
 import { SEEDING } from '@Constants/scaleConstants';
-import {
+import type {
   DrawTypeUnion,
   EventTypeUnion,
+  Extension,
   Participant,
   Side,
   StageTypeUnion,
+  TimeItem,
   Tournament,
   UnifiedPersonID,
 } from '@Types/tournamentTypes';
+
+type ReportedPositionAction = {
+  drawPositions?: number[];
+  drawPosition?: number;
+  structureId: string;
+  name: string;
+};
 
 type GetStructureReportsArgs = {
   firstStageSequenceOnly?: boolean;
@@ -103,11 +112,12 @@ export function getStructureReports(params: GetStructureReportsArgs): ResultType
   if (!tournamentRecord) return { error: MISSING_TOURNAMENT_RECORD };
 
   const mainStructures: any[] = [];
-  const structureManipulations = {};
+  const structureManipulations: Record<string, string[]> = {};
   const eventStructureReports: { [eventId: string]: EventStructureReport } = {};
   const flightReports: FlightReport[] = [];
 
-  const filteStructreManipulations = (structureId) => (action) => action.structureId === structureId;
+  const filteStructreManipulations = (structureId: string) => (action: ReportedPositionAction) =>
+    action.structureId === structureId;
 
   const extensionValues = Object.assign(
     {},
@@ -131,7 +141,7 @@ export function getStructureReports(params: GetStructureReportsArgs): ResultType
       tournamentRecord,
     }).matchUps ?? [];
 
-  const getSeedingBasis = (timeItems) => {
+  const getSeedingBasis = (timeItems: TimeItem[] | undefined) => {
     const timeItem = getTimeItem({
       itemType: ADD_SCALE_ITEMS,
       itemSubTypes: [SEEDING],
@@ -140,7 +150,11 @@ export function getStructureReports(params: GetStructureReportsArgs): ResultType
     return (timeItem?.itemValue as { scaleBasis?: unknown } | undefined)?.scaleBasis;
   };
 
-  const updateStructureManipulations = ({ positionManipulations }) => {
+  const updateStructureManipulations = ({
+    positionManipulations,
+  }: {
+    positionManipulations?: ReportedPositionAction[];
+  }) => {
     positionManipulations?.forEach((action) => {
       const { structureId, name } = action;
       const drawPositions = action.drawPositions ?? [action.drawPosition];
@@ -334,8 +348,12 @@ export function getStructureReports(params: GetStructureReportsArgs): ResultType
   };
 }
 
-function getPositionManipulations({ extensions }) {
-  return extensions?.find(({ name }) => name === POSITION_ACTIONS)?.value?.slice(1);
+function getPositionManipulations({ extensions }: { extensions?: Extension[] }) {
+  // the first entry is a snapshot of the initial MAIN assignments only when the draw had a MAIN structure: it is
+  // dropped by name, so a draw without one keeps its first action
+  return (extensions?.find(({ name }) => name === POSITION_ACTIONS)?.value as { name?: string }[] | undefined)?.filter(
+    (action) => action?.name !== 'initialMainAssignments',
+  ) as ReportedPositionAction[] | undefined;
 }
 
 function findFinalMatchUp(matchUps: any[], structureId: string) {

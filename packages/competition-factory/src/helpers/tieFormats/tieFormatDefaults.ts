@@ -29,7 +29,7 @@ export const tieFormatDefaults = (params?: TieFormatDefaultArgs) => {
   const { category, gender } = params?.event ?? {};
   const template = STANDARD;
 
-  const getCollectionId = (index) => {
+  const getCollectionId = (index: number) => {
     if ((!params?.isMock && !params?.event?.isMock) || !params.event) return uuids?.pop() ?? UUID();
     const eventId = params?.event?.eventId;
     return uuids.pop() ?? `${eventId}-COL-${index + 1}`;

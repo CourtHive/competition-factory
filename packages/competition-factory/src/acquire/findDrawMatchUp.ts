@@ -13,14 +13,30 @@ import { ErrorType, MATCHUP_NOT_FOUND } from '@Constants/errorConditionConstants
 import { DRAW_DEFINITION, MATCHUP_ID } from '@Constants/attributeConstants';
 import { HydratedMatchUp } from '@Types/hydrated';
 
-/*
-  public version of findMatchUp
-*/
-export function publicFindDrawMatchUp(params) {
-  Object.assign(params, { inContext: true });
-  return {
-    matchUp: makeDeepCopy(findDrawMatchUp(params).matchUp, false, true),
-  };
+/**
+ * Public version of findDrawMatchUp: a copy of the matchUp, in context unless the caller asks otherwise, or the lookup's
+ * error. The caller's params are not modified. Asked for no context, the copy is of the stored matchUp.
+ */
+export function publicFindDrawMatchUp(params: FindDrawMatchUpArgs & { inContext: false }): {
+  matchUp?: MatchUp;
+  error?: ErrorType;
+};
+// eslint-disable-next-line no-redeclare -- TypeScript overload, not a second implementation
+export function publicFindDrawMatchUp(params: FindDrawMatchUpArgs): {
+  matchUp?: HydratedMatchUp;
+  error?: ErrorType;
+};
+// eslint-disable-next-line no-redeclare -- TypeScript overload implementation
+export function publicFindDrawMatchUp(params: FindDrawMatchUpArgs): {
+  matchUp?: MatchUp;
+  error?: ErrorType;
+} {
+  const result =
+    params.inContext === false
+      ? findDrawMatchUp({ ...params, inContext: false })
+      : findDrawMatchUp({ ...params, inContext: true });
+  if (result.error) return { error: result.error };
+  return { matchUp: makeDeepCopy(result.matchUp, false, true) };
 }
 
 type FindDrawMatchUpArgs = {
@@ -38,11 +54,20 @@ type FindDrawMatchUpArgs = {
   event?: Event;
 };
 
-export function findDrawMatchUp(params: FindDrawMatchUpArgs): {
-  matchUp?: HydratedMatchUp;
+type FindDrawMatchUpResult<M extends MatchUp> = {
+  matchUp?: M;
   structure?: Structure;
   error?: ErrorType;
-} {
+};
+
+/** In context, the hydrated matchUp; otherwise the stored one, which carries none of the hydrated parent ids. */
+export function findDrawMatchUp(
+  params: FindDrawMatchUpArgs & { inContext: true },
+): FindDrawMatchUpResult<HydratedMatchUp>;
+// eslint-disable-next-line no-redeclare -- TypeScript overload, not a second implementation
+export function findDrawMatchUp(params: FindDrawMatchUpArgs): FindDrawMatchUpResult<MatchUp>;
+// eslint-disable-next-line no-redeclare -- TypeScript overload implementation
+export function findDrawMatchUp(params: FindDrawMatchUpArgs): FindDrawMatchUpResult<MatchUp> {
   const paramsCheck = checkRequiredParameters(params, [{ [DRAW_DEFINITION]: true, [MATCHUP_ID]: true }]);
   if (paramsCheck.error) return paramsCheck;
 
@@ -92,6 +117,7 @@ export function findDrawMatchUp(params: FindDrawMatchUpArgs): {
     if (!inContext && !contextProfile) {
       const stored = getMappedStructureMatchUps({ matchUpsMap, structureId: structure.structureId });
       const { matchUp } = getMatchUp({ matchUps: withTieMatchUps(stored), matchUpId });
+      // the stored matchUp, without the parent ids a hydrated one carries
       if (matchUp) return { matchUp, structure };
       continue;
     }
@@ -123,6 +149,25 @@ export function findDrawMatchUp(params: FindDrawMatchUpArgs): {
   }
 
   return { error: MATCHUP_NOT_FOUND };
+}
+
+/**
+ * The draw's top-level structure that holds the matchUp, or the dual it is a line of: a round robin's container, not
+ * the group, which a matchUp's own `structureId` names. Read from the stored structures, so a matchUp with no context
+ * is placed as well as a hydrated one.
+ */
+export function findMatchUpStructure({
+  drawDefinition,
+  matchUpId,
+  matchUpsMap = getMatchUpsMap({ drawDefinition }),
+}: {
+  drawDefinition: DrawDefinition;
+  matchUpsMap?: MatchUpsMap;
+  matchUpId: string;
+}): Structure | undefined {
+  return getDrawStructures({ drawDefinition }).structures?.find((structure) =>
+    structureHoldsMatchUp({ structureId: structure.structureId, matchUpsMap, matchUpId }),
+  );
 }
 
 /** The matchUp itself, or the dual it is a line of, among the structure's own and its groups' matchUps. */

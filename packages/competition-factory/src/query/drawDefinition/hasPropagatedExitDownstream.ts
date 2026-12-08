@@ -1,5 +1,10 @@
 import { exitCarriedFrom } from '@Helpers/drawTopology/sideExitProvenance';
+import { decorateResult } from '@Functions/global/decorateResult';
 import { isDoubleExit, isExit } from '@Validators/isExit';
+import type { HydratedMatchUp } from '@Types/hydrated';
+
+// constants
+import { MISSING_TARGET_LINK } from '@Constants/errorConditionConstants';
 
 /**
  * Whether a propagated exit downstream must BLOCK the clear of this matchUp.
@@ -55,9 +60,16 @@ export function hasPropagatedExitDownstream(params) {
   // relevantLink is passed in iterative calls (see below)
   const { targetData, matchUpsMap } = params;
 
-  const {
-    targetMatchUps: { loserMatchUp },
-  } = targetData;
+  // without the targets nothing can be said about the matchUp downstream; the error is truthy, so a caller asking
+  // whether a clear would be refused is answered conservatively
+  if (!targetData?.targetMatchUps) {
+    return decorateResult({
+      result: { error: MISSING_TARGET_LINK },
+      stack: 'hasPropagatedExitDownstream',
+      info: 'position targets are required',
+    });
+  }
+  const { loserMatchUp } = targetData.targetMatchUps;
 
   // An exit this matchUp produced is unwound BY the clear, so it is not a reason to refuse it. In a
   // CONVERGENCE the other origin's exit stands alone afterwards, and `settleRederivedDoubleExits` puts
@@ -66,7 +78,7 @@ export function hasPropagatedExitDownstream(params) {
 
   const isLoserMatchUpWO = isExit(loserMatchUp?.matchUpStatus);
   const hasLoserMatchUpUpstreamWOMatches = !!matchUpsMap?.drawMatchUps.find(
-    (m) => m.loserMatchUpId === loserMatchUp?.matchUpId && isExit(m.matchUpStatus),
+    (m: HydratedMatchUp) => m.loserMatchUpId === loserMatchUp?.matchUpId && isExit(m.matchUpStatus),
   );
 
   //if there is a downstream match with two propagated exits we mark it as active

@@ -1,5 +1,6 @@
 import { entityIdMismatch, EntityParams } from '@Helpers/parameters/entityIdMismatch';
 import { resolveOperatorMatchContext } from './resolveOperatorMatchContext';
+import { matchUpFiltersRefusal } from '@Validators/matchUpFilters';
 import { getTournamentId } from '@Global/state/globalState';
 import { findEvent } from '@Acquire/findEvent';
 import { isObject } from '@Tools/objects';
@@ -36,6 +37,11 @@ export function paramsMiddleware(
     return resolveOperatorMatchContext(tournamentRecords, params);
   if (params._middleware === false) return params;
 
+  // a filter value a filter cannot read would match nothing, silently: refused at the public boundary
+  const filtersRefusal =
+    matchUpFiltersRefusal(params.matchUpFilters) ?? matchUpFiltersRefusal(params.contextFilters, 'contextFilters');
+  if (filtersRefusal) return filtersRefusal;
+
   const payload = methodName ? PAYLOADS[methodName] : undefined;
   const refusal =
     entityIdMismatch(payloadAside(params, payload)) ??
@@ -58,7 +64,13 @@ export function paramsMiddleware(
 }
 
 type Params = EntityParams;
-type Refusal = { error: ErrorType } | undefined;
+type Refusal = { error: ErrorType; info?: unknown; context?: unknown } | undefined;
+
+// a lookup refused for a reason other than the id being absent (an id held by more than one tournament, none named)
+function lookupRefusal(found: ReturnType<typeof findEvent> | undefined, absent: ErrorType): Refusal {
+  if (!found?.error || found.error === absent) return undefined;
+  return { error: found.error, info: found.info, context: found.context };
+}
 
 // a tournament record passed is resolved by its tournamentId; a tournamentId must name a loaded record
 function resolveRecord(tournamentRecords: TournamentRecords, params: Params): Refusal {
@@ -80,7 +92,11 @@ function resolveDrawAndEvent(tournamentRecords: TournamentRecords, params: Param
   }
 
   const drawId = params.drawId || params.matchUp?.drawId;
-  const found = drawId ? findEvent({ tournamentRecords, drawId }) : undefined;
+  // an eventId given beside the drawId must name the draw's own event
+  const { eventId, tournamentId } = params;
+  const found = drawId ? findEvent({ tournamentRecords, tournamentId, eventId, drawId }) : undefined;
+  const refused = lookupRefusal(found, DRAW_DEFINITION_NOT_FOUND);
+  if (refused) return refused;
   if (drawPassed && !found?.drawDefinition) return { error: DRAW_DEFINITION_NOT_FOUND };
   // what a drawId finds is taken: its draw, and its event and record, which a flight can name after its draw is gone; a
   // drawId found nowhere, given alone, resolves nothing and the method decides
@@ -102,7 +118,10 @@ function resolveEvent(tournamentRecords: TournamentRecords, params: Params): Ref
     if (!params.eventId) return { error: EVENT_NOT_FOUND };
   }
   if (!params.eventId) return undefined;
-  const { event, tournamentId } = findEvent({ eventId: params.eventId, tournamentRecords });
+  const found = findEvent({ eventId: params.eventId, tournamentId: params.tournamentId, tournamentRecords });
+  const refused = lookupRefusal(found, EVENT_NOT_FOUND);
+  if (refused) return refused;
+  const { event, tournamentId } = found;
   if (!event) return { error: EVENT_NOT_FOUND };
   params.tournamentId = tournamentId;
   params.event = event;

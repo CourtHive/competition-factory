@@ -112,7 +112,7 @@ export function modifyParticipant(params: ModifyParticipantArgs): ResultType & {
 
   Object.assign(existingParticipant, definedAttributes(participantValues));
   // After the assign, so a cleared key cannot be reinstated by it.
-  for (const key of clearedKeys) delete existingParticipant[key];
+  for (const key of clearedKeys) delete existingParticipant[key as keyof Participant];
 
   if (groupingParticipantId) {
     // its refusals were checked by checkGrouping before any write
@@ -258,7 +258,7 @@ const arrayOf =
 // contacts and onlineResources replace the stored list; participantRoleResponsibilities likewise.
 // onlineResources is checked against the CODES OnlineResource, as person.onlineResources is.
 function setListAttributes({ existingParticipant, participant, participantValues }: FieldArgs) {
-  const lists: [string, (value: unknown, field: string) => ResultType | undefined][] = [
+  const lists: [keyof Participant, (value: unknown, field: string) => ResultType | undefined][] = [
     ['contacts', arrayOf(isObject, 'an array of contacts')],
     ['onlineResources', checkOnlineResources],
     ['participantRoleResponsibilities', arrayOf(isString, 'an array of strings')],
@@ -346,6 +346,10 @@ function setIndividualParticipantIds({
   const individualIds = new Set(individualParticipants.map(({ participantId }) => participantId));
   const heldIds = existingParticipant.individualParticipantIds ?? [];
   const unknown = individualParticipantIds.filter((id) => !individualIds.has(id) && !heldIds.includes(id));
+  // an id that names no participant at all is not found; one naming a participant that is not an individual is invalid
+  const participantIds = new Set((tournamentRecord.participants ?? []).map(({ participantId }) => participantId));
+  const notFound = unknown.find((id) => !participantIds.has(id));
+  if (notFound) return { error: PARTICIPANT_NOT_FOUND, participantId: notFound };
   if (unknown.length)
     return { error: INVALID_PARTICIPANT_IDS, info: 'not individual participants of this tournament', invalid: unknown };
 
@@ -379,7 +383,7 @@ function setParticipantAttributes({
   participant,
   clearedKeys,
   participantValues,
-}) {
+}: FieldArgs & { tournamentRecord: Tournament }) {
   const { homeVenueIds, participantStatus, representing, useOtherName } = participant;
 
   if (homeVenueIds !== undefined) {

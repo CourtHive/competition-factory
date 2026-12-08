@@ -31,15 +31,24 @@ import {
 } from '@Mutate/notifications/drawNotifications';
 
 // types, constants and fixtures
-import { DrawDefinition, Event, MatchUp, MatchUpStatusUnion, Structure, Tournament } from '@Types/tournamentTypes';
 import { MATCHUP_NOT_FOUND } from '@Constants/errorConditionConstants';
 import { UPDATE_INCONTEXT_MATCHUP } from '@Constants/topicConstants';
 import { PolicyDefinitions, ResultType } from '@Types/factoryTypes';
 import { toBePlayed } from '@Fixtures/scoring/outcomes/toBePlayed';
 import { POLICY_TYPE_SCORING } from '@Constants/policyConstants';
 import { CONTAINER } from '@Constants/drawDefinitionConstants';
+import type { HydratedMatchUp } from '@Types/hydrated';
 import { SUCCESS } from '@Constants/resultConstants';
 import { TEAM } from '@Constants/matchUpTypes';
+import type {
+  DrawDefinition,
+  Event,
+  ItemStructure,
+  MatchUp,
+  MatchUpStatusUnion,
+  Structure,
+  Tournament,
+} from '@Types/tournamentTypes';
 import {
   AWAITING_RESULT,
   completedMatchUpStatuses,
@@ -248,7 +257,15 @@ function applyFinishingOrder({ drawDefinition, previousLine }: ApplyFinishingOrd
   return changed;
 }
 
-function resolveAppliedPolicies({ appliedPolicies, tournamentRecord, drawDefinition, structure, event }) {
+function resolveAppliedPolicies({
+  appliedPolicies,
+  tournamentRecord,
+  drawDefinition,
+  structure,
+  event,
+}: Pick<ModifyMatchUpScoreArgs, 'tournamentRecord' | 'drawDefinition' | 'appliedPolicies' | 'event'> & {
+  structure?: Structure;
+}) {
   const hasPolicies = appliedPolicies && Object.keys(appliedPolicies).length;
   if (hasPolicies) return appliedPolicies;
 
@@ -261,7 +278,13 @@ function resolveAppliedPolicies({ appliedPolicies, tournamentRecord, drawDefinit
   })?.appliedPolicies;
 }
 
-function resolveDualMatchUpTarget({ isDualMatchUp, drawDefinition, matchUpId, matchUp, event }) {
+function resolveDualMatchUpTarget({
+  isDualMatchUp,
+  drawDefinition,
+  matchUpId,
+  matchUp,
+  event,
+}: Pick<ModifyMatchUpScoreArgs, 'drawDefinition' | 'matchUp' | 'matchUpId' | 'event'> & { isDualMatchUp: boolean }) {
   if (isDualMatchUp && drawDefinition) {
     if (matchUpId && matchUp.matchUpId !== matchUpId) {
       const findResult = findDrawMatchUp({
@@ -290,7 +313,16 @@ function applyScoreAndStatus({
   winningSide,
   matchUp,
   score,
-}) {
+}: Pick<
+  ModifyMatchUpScoreArgs,
+  | 'matchUp'
+  | 'matchUpStatus'
+  | 'matchUpFormat'
+  | 'removeScore'
+  | 'winningSide'
+  | 'keepsFinishingOrder'
+  | 'clearsStatusReasons'
+> & { own?: CallStatusReasons; retained?: RetainedStatusCodes; removeWinningSide: boolean; score?: MatchUp['score'] }) {
   const walkoverStatuses = new Set([WALKOVER, DOUBLE_WALKOVER]);
   if ((matchUpStatus && walkoverStatuses.has(matchUpStatus)) || removeScore) {
     // `toBePlayed` is the UNWOUND-matchUp fixture, so it blanks `sideExitProvenance` along with the
@@ -339,7 +371,11 @@ function applyScoreAndStatus({
   if (matchUpStatus) matchUp.matchUpStatus = matchUpStatus;
   // a matchUp that is no longer complete has no place in its cohort's order of finish (`setOrderOfFinish`); v2 clears
   // it in the same writes (outcome/ops.ts)
-  if (!keepsFinishingOrder && !completedMatchUpStatuses.includes(matchUp.matchUpStatus)) delete matchUp.orderOfFinish;
+  if (
+    !keepsFinishingOrder &&
+    !(completedMatchUpStatuses as readonly (typeof matchUp.matchUpStatus)[]).includes(matchUp.matchUpStatus)
+  )
+    delete matchUp.orderOfFinish;
   if (matchUpFormat) matchUp.matchUpFormat = matchUpFormat;
   /**
    * THE REASONS A WRITE KEEPS. A call's own reasons are written on its matchUp once the winner is
@@ -370,7 +406,7 @@ function applyScoreAndStatus({
   if (own) writeStatusReasons(matchUp, own);
 }
 
-function applyInProgressStatus({ matchUpStatus, matchUp }) {
+function applyInProgressStatus({ matchUpStatus, matchUp }: Pick<ModifyMatchUpScoreArgs, 'matchUpStatus' | 'matchUp'>) {
   const nonProgressStatuses = new Set([AWAITING_RESULT, SUSPENDED, INCOMPLETE]);
   if (
     matchUpStatus &&
@@ -416,7 +452,26 @@ export function retallyDual({
   return { ...SUCCESS };
 }
 
+/**
+ * The refusal a dual's tally would return, asked before anything is written: a dual's score is written first and its
+ * round robin or ad hoc tally after it, and a tally that refuses (a stored group holding no positionAssignments, a
+ * matchUp hydration cannot validate) refused after the dual had changed. Reads only; undefined when the tally would
+ * succeed or there is none.
+ */
+export function dualTallyRefusal(args: RetallyDualArgs): ResultType | undefined {
+  const { matchUp } = args;
+  const result = updateTallyIfNeeded({
+    ...args,
+    matchUpId: matchUp.matchUpId,
+    matchUpFormat: undefined,
+    isDualMatchUp: true,
+    validateOnly: true,
+  });
+  return result && 'error' in result && result.error ? { error: result.error } : undefined;
+}
+
 function updateTallyIfNeeded({
+  validateOnly,
   isDualMatchUp,
   tournamentRecord,
   drawDefinition,
@@ -425,7 +480,10 @@ function updateTallyIfNeeded({
   structure,
   matchUp,
   event,
-}) {
+}: Pick<
+  ModifyMatchUpScoreArgs,
+  'tournamentRecord' | 'drawDefinition' | 'matchUp' | 'matchUpId' | 'matchUpFormat' | 'event'
+> & { isDualMatchUp: boolean; structure?: Structure; validateOnly?: boolean }) {
   if (matchUp.collectionId) return undefined;
   // A LADDER's positionAssignments are its standing, not an AD_HOC roster: a score never rewrites or tallies them,
   // and the standing moves only through `applyLadderMovement`
@@ -445,11 +503,14 @@ function updateTallyIfNeeded({
       event?.matchUpFormat);
 
   const matchUpFilters = isDualMatchUp ? { matchUpTypes: [TEAM] } : undefined;
-  const tallyStructure = isRoundRobin
-    ? structure.structures.find((itemStructure) => {
-        return itemStructure?.matchUps.find((m) => m.matchUpId === matchUpId);
-      }) || structure
-    : structure;
+  const tallyStructure = (
+    isRoundRobin
+      ? structure.structures.find((itemStructure) => {
+          // a group's matchUps array is optional
+          return (itemStructure as ItemStructure)?.matchUps?.find((m) => m.matchUpId === matchUpId);
+        }) || structure // eslint-disable-line @typescript-eslint/prefer-nullish-coalescing -- preserve the stored group fallback
+      : structure
+  ) as Structure & Pick<ItemStructure, 'positionAssignments'>;
 
   // A GROUP INHERITS ITS CONTAINER'S FORMAT. Hydrated out of its container, a group matchUp storing no format of its
   // own fell past the container to the draw's, so where the two differ (record soak 2026-11-18, class D8) its sets were
@@ -472,8 +533,13 @@ function updateTallyIfNeeded({
 
   // A ROSTER STORED BEFORE 8.0.0 is brought into shape by its first score or clear: the roster write, which tallies it
   if (isAdHocStructure && rosterNeedsShaping({ drawDefinition, structure: tallyStructure })) {
-    writeAdHocRoster({ tournamentRecord, drawDefinition, structure: tallyStructure, event });
-    modifyDrawNotice({ drawDefinition, structureIds: [tallyStructure.structureId] });
+    if (validateOnly) return { matchUpFormat: resolvedFormat };
+    writeAdHocRoster({ tournamentRecord, drawDefinition, structure: tallyStructure, event } as Parameters<
+      typeof writeAdHocRoster
+    >[0]);
+    modifyDrawNotice({ drawDefinition, structureIds: [tallyStructure.structureId] } as Parameters<
+      typeof modifyDrawNotice
+    >[0]);
     return { matchUpFormat: resolvedFormat };
   }
 
@@ -484,17 +550,22 @@ function updateTallyIfNeeded({
     tallyEveryEntrant: isAdHocStructure,
     positionAssignments: tallyStructure.positionAssignments,
     matchUpFormat: resolvedFormat,
+    validateOnly,
     tournamentRecord,
     drawDefinition,
     matchUps,
     event,
-  });
+  } as Parameters<typeof updateAssignmentParticipantResults>[0]);
 
   if (result.error) return result;
   return { matchUpFormat: resolvedFormat };
 }
 
-export function getInContextMatchUp({ tournamentRecord, drawDefinition, matchUpId }) {
+export function getInContextMatchUp({
+  tournamentRecord,
+  drawDefinition,
+  matchUpId,
+}: Pick<ModifyMatchUpScoreArgs, 'tournamentRecord' | 'drawDefinition' | 'matchUpId'>) {
   const matchUpsMap = getMatchUpsMap({ drawDefinition });
   if (!matchUpsMap) return undefined;
 
@@ -508,7 +579,15 @@ export function getInContextMatchUp({ tournamentRecord, drawDefinition, matchUpI
   }).matchUps?.[0];
 }
 
-function applyDefaultedProcessCodes({ defaultedProcessCodes, inContextMatchUp, matchUpStatus, matchUp }) {
+function applyDefaultedProcessCodes({
+  defaultedProcessCodes,
+  inContextMatchUp,
+  matchUpStatus,
+  matchUp,
+}: Pick<ModifyMatchUpScoreArgs, 'matchUp' | 'matchUpStatus'> & {
+  defaultedProcessCodes?: string[];
+  inContextMatchUp?: HydratedMatchUp;
+}) {
   if (!Array.isArray(defaultedProcessCodes) || !inContextMatchUp) return;
   if (inContextMatchUp.sides?.every(({ participantId }) => participantId)) return;
 
@@ -516,8 +595,9 @@ function applyDefaultedProcessCodes({ defaultedProcessCodes, inContextMatchUp, m
     matchUp.processCodes = unique([...(matchUp.processCodes ?? []), ...defaultedProcessCodes]);
   } else {
     for (const processCode of defaultedProcessCodes ?? []) {
-      const codeIndex = processCode && matchUp?.processCodes?.lastIndexOf(processCode);
-      matchUp?.processCodes?.splice(codeIndex, 1);
+      // an imported default may lack the code: never splice(-1), which removes an unrelated last code
+      const codeIndex = processCode ? (matchUp?.processCodes?.lastIndexOf(processCode) ?? -1) : -1;
+      if (codeIndex >= 0) matchUp?.processCodes?.splice(codeIndex, 1);
     }
   }
 }

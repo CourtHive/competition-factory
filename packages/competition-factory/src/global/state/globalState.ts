@@ -721,8 +721,9 @@ export function handleCaughtError({ engineName, methodName, params, err }: Handl
     (isFunction(_globalStateProvider.handleCaughtError) && _globalStateProvider.handleCaughtError) ||
     syncGlobalState.handleCaughtError;
 
-  // do not return tournamentRecord in error log if it was passed in params
-  const { tournamentRecord, ...rest } = params;
+  // do not return tournamentRecord in error log if it was passed in params; a method called without params (or with
+  // a non-object) still reports the error it threw, rather than failing here and masking it
+  const { tournamentRecord, ...rest } = isObject(params) ? params : {};
   !!tournamentRecord;
 
   return caughtErrorHandler({

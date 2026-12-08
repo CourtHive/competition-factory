@@ -8,9 +8,17 @@ import { makeDeepCopy } from '@Tools/makeDeepCopy';
 import { xa } from '@Tools/extractAttributes';
 
 // constants and types
-import { DrawDefinition, DrawLink, Event, MatchUp, Structure, Tournament } from '@Types/tournamentTypes';
 import { SUCCESS } from '@Constants/resultConstants';
 import { ResultType } from '@Types/factoryTypes';
+import type {
+  DrawDefinition,
+  DrawLink,
+  DrawLinkSource,
+  Event,
+  MatchUp,
+  Structure,
+  Tournament,
+} from '@Types/tournamentTypes';
 import {
   EXISTING_STRUCTURE,
   INVALID_STRUCTURE,
@@ -59,7 +67,7 @@ export function attachStructures({
   if (!Array.isArray(structures) || !Array.isArray(links))
     return decorateResult({ result: { error: INVALID_VALUES }, stack });
 
-  const linkHash = (link) =>
+  const linkHash = (link: { source: DrawLinkSource; target: DrawLink['target'] }) =>
     [
       link.source.structureId,
       link.source.roundNumber || link.source.finishingPositions?.join('|'),
@@ -170,11 +178,12 @@ export function attachStructures({
           const { tieMatchUps, ...attribs } = modifiedMatchUpMap[matchUp.matchUpId].matchUp;
           Object.assign(matchUp, attribs);
           if (tieMatchUps?.length) {
-            const modifiedTieMatchUpsMap = {};
+            const modifiedTieMatchUpsMap: Partial<Record<string, MatchUp>> = {};
             tieMatchUps.forEach(
-              (modifiedTieMatchUp) => (modifiedMatchUpMap[modifiedTieMatchUp.matchUpId] = modifiedTieMatchUp),
+              (modifiedTieMatchUp: MatchUp) =>
+                (modifiedTieMatchUpsMap[modifiedTieMatchUp.matchUpId] = modifiedTieMatchUp),
             );
-            matchUp.tieMatchUps.forEach((tm) => Object.assign(tm, modifiedTieMatchUpsMap[tm.matchUpId]));
+            matchUp.tieMatchUps?.forEach((tm: MatchUp) => Object.assign(tm, modifiedTieMatchUpsMap[tm.matchUpId]));
           }
           modifiedMatchUpMap[matchUp.matchUpId].matchUp = matchUp;
           // The payload is pre-built from `matchUpModifications`, so `event` and `drawDefinition`

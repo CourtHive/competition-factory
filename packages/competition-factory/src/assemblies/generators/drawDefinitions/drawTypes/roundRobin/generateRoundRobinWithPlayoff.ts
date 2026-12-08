@@ -7,12 +7,15 @@ import { decorateResult } from '@Functions/global/decorateResult';
 import { generateRoundRobin } from './roundRobin';
 import { constantToString } from '@Tools/strings';
 
-// constants
+// constants and types
+import type { DrawDefinition } from '@Types/tournamentTypes';
 import { INVALID_CONFIGURATION } from '@Constants/errorConditionConstants';
 import { MAIN, PLAY_OFF } from '@Constants/drawDefinitionConstants';
 import { SUCCESS } from '@Constants/resultConstants';
 
-export function generateRoundRobinWithPlayOff(params) {
+export function generateRoundRobinWithPlayOff(
+  params: Parameters<typeof generateRoundRobin>[0] & { drawDefinition?: DrawDefinition; requireSequential?: boolean },
+) {
   const { drawDefinition, structureOptions, requireSequential } = params;
 
   const mainDrawProperties = {
@@ -20,11 +23,12 @@ export function generateRoundRobinWithPlayOff(params) {
     ...params,
     stage: MAIN,
   }; // default structureName
-  const { structures, groupCount, groupSize } = generateRoundRobin(mainDrawProperties);
-
-  if (groupCount < 1) {
+  const mainResult = generateRoundRobin(mainDrawProperties);
+  // a main structure with no group (too few players) cannot feed a playoff
+  if (mainResult.error || mainResult.groupCount < 1) {
     return { error: INVALID_CONFIGURATION };
   }
+  const { structures, groupCount, groupSize } = mainResult;
 
   // define a default playoff group if none specified
   const playoffGroups = structureOptions?.playoffGroups || [

@@ -10,9 +10,9 @@ import { numericSort } from '@Tools/sorting';
 
 // constants and types
 import { INVALID_STRUCTURE, MISSING_VALUE, NOT_IMPLEMENTED } from '@Constants/errorConditionConstants';
+import type { DrawDefinition, Tournament, MatchUp, Event } from '@Types/tournamentTypes';
 import { TOURNAMENT_RECORD, DRAW_DEFINITION } from '@Constants/attributeConstants';
 import { completedMatchUpStatuses } from '@Constants/matchUpStatusConstants';
-import { DrawDefinition, Event, Tournament } from '@Types/tournamentTypes';
 import { SUCCESS } from '@Constants/resultConstants';
 import { ResultType } from '@Types/factoryTypes';
 
@@ -50,7 +50,9 @@ export function removeRoundMatchUps({
   // cannot be a round robin structure
   if (structuresOf(structure)) return { error: INVALID_STRUCTURE };
 
-  const isAdHocStructure = isAdHoc({ structure });
+  // a stored item structure can omit its match list: it has no rounds, and is probed as an empty list
+  const storedMatchUps = (structure as { matchUps?: MatchUp[] } | undefined)?.matchUps ?? [];
+  const isAdHocStructure = isAdHoc({ structure: structure && { ...structure, matchUps: storedMatchUps } });
 
   if (isAdHocStructure) {
     return removeAdHocRound({
@@ -89,17 +91,18 @@ function removeAdHocRound({
   let roundRemoved = false;
 
   const roundNumbers: number[] = matchUps
-    .reduce((nums: number[], matchUp) => {
+    .reduce((nums: number[], matchUp: MatchUp) => {
       const roundNumber = matchUp?.roundNumber;
       if (!roundNumber) return nums;
       return nums.includes(roundNumber) ? nums : nums.concat(roundNumber);
     }, [])
     .sort(numericSort);
   if (roundNumbers.includes(roundNumber)) {
-    const updatedMatchUps = matchUps.filter((matchUp) => {
+    const updatedMatchUps = matchUps.filter((matchUp: MatchUp) => {
       const target =
         matchUp.roundNumber === roundNumber &&
-        (!completedMatchUpStatuses.includes(matchUp.matchUpStatus) || removeCompletedMatchUps);
+        (!(completedMatchUpStatuses as readonly MatchUp['matchUpStatus'][]).includes(matchUp.matchUpStatus) ||
+          removeCompletedMatchUps);
       if (target) {
         deletedMatchUpIds.push(matchUp.matchUpId);
         if (matchUp.tieMatchUps) {
@@ -118,12 +121,16 @@ function removeAdHocRound({
         eventId,
       });
 
-      const stillContainsRoundNumber = updatedMatchUps.some((matchUp) => matchUp.roundNumber === roundNumber);
+      const stillContainsRoundNumber = updatedMatchUps.some((matchUp: MatchUp) => matchUp.roundNumber === roundNumber);
 
       if (!stillContainsRoundNumber) {
         updatedMatchUps.forEach((matchUp) => {
           if (matchUp.roundNumber > roundNumber) {
             matchUp.roundNumber -= 1;
+            // a stored rubber that carries its round moves with its dual, so the two never disagree
+            for (const tieMatchUp of matchUp.tieMatchUps ?? []) {
+              if (tieMatchUp.roundNumber !== undefined) tieMatchUp.roundNumber = matchUp.roundNumber;
+            }
 
             modifyMatchUpNotice({
               drawDefinition,

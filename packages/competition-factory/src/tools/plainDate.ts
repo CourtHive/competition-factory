@@ -43,7 +43,8 @@ export function extractDate(dateString: unknown): string {
 }
 
 export function formatDate(date?: string | number | Date | null, separator = '-', format = 'YMD'): string {
-  if (!date) return '';
+  // only an absent value is empty: epoch 0 is an instant and formats like new Date(0)
+  if (date == null || date === '') return '';
   if (typeof date === 'string' && !date.includes('T')) date = date + 'T00:00';
 
   const d = new Date(date);
@@ -62,7 +63,7 @@ export function formatDate(date?: string | number | Date | null, separator = '-'
   return [year, month, day].join(separator);
 }
 
-function isValidDateRange(minDate, maxDate) {
+function isValidDateRange(minDate: Date, maxDate: Date) {
   return minDate <= maxDate;
 }
 
@@ -142,10 +143,13 @@ export function weekdays(date: Date | number, firstDayOfWeek = 0): string[] {
   const dates = [0, 1, 2, 3, 4, 5, 6].map((i) => dayOfWeek(date, i + firstDayOfWeek));
   return dates;
 
-  function dayOfWeek(date, index) {
+  function dayOfWeek(date: Date | number, index: number) {
     const d = new Date(date);
     const day = d.getDay();
-    const diff = index - day;
+    // days since the week's first day, so a day before `firstDayOfWeek` in the Sunday-based numbering
+    // (a Sunday in a Monday-first week) stays in the week that contains it
+    const sinceWeekStart = (((day - firstDayOfWeek) % 7) + 7) % 7;
+    const diff = index - firstDayOfWeek - sinceWeekStart;
 
     const nextDate = new Date(d.setDate(d.getDate() + diff));
     return formatDate(nextDate);
@@ -165,6 +169,8 @@ export function sameDay(date1, date2) {
     const day = canonicalDate(date1);
     return day !== undefined && day === canonicalDate(date2);
   }
+  // a value that is not a date (null, a boolean) is the same day as nothing, rather than epoch 0
+  if (!isDate(date1) || !isDate(date2)) return false;
   const d1 = new Date(date1);
   const d2 = new Date(date2);
   return d1.getFullYear() === d2.getFullYear() && d1.getMonth() === d2.getMonth() && d1.getDate() === d2.getDate();
@@ -181,15 +187,20 @@ export function localizeDate(
   locale?: Intl.LocalesArgument,
 ): string | undefined;
 // eslint-disable-next-line no-redeclare -- overload implementation
-export function localizeDate(submittedDate, dateLocalization, locale): string | undefined {
+export function localizeDate(
+  submittedDate: string | number | Date,
+  dateLocalization?: Intl.DateTimeFormatOptions,
+  locale?: Intl.LocalesArgument,
+): string | undefined {
   const date = new Date(submittedDate);
   if (!isDate(date)) return undefined;
-  const defaultLocalization = {
+  const defaultLocalization: Intl.DateTimeFormatOptions = {
     weekday: 'long',
     year: 'numeric',
     month: 'long',
     day: 'numeric',
   };
+  // eslint-disable-next-line @typescript-eslint/prefer-nullish-coalescing -- retain the default for falsy localization options
   return date.toLocaleDateString(locale, dateLocalization || defaultLocalization);
 }
 

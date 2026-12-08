@@ -49,7 +49,7 @@ export type HydratedVenue = {
  * they are the caller's own and are not declared here, so read them through a type of your own. A stored extension is
  * copied as an attribute named `_` + its name, holding its value.
  */
-export interface HydratedMatchUp extends MatchUp {
+export interface HydratedMatchUp extends GroupedMatchUp {
   // Hydration adds parent-context pointers — strictly typed as `string`
   // (required) on hydrated matchUps so consumers don't have to thread
   // optional-chain guards. Raw `MatchUp` doesn't declare these because the
@@ -58,13 +58,25 @@ export interface HydratedMatchUp extends MatchUp {
   drawId: string;
   eventId: string;
   tournamentId: string;
+  tieMatchUps?: HydratedMatchUp[];
+}
+
+/**
+ * A matchUp a grouped query (`drawMatchUps`, `eventMatchUps`, `tournamentMatchUps`) returns: a {@link HydratedMatchUp}
+ * in context; read without context, the stored matchUp, which carries none of the parent ids.
+ */
+export interface GroupedMatchUp extends MatchUp {
+  structureId?: string;
+  drawId?: string;
+  eventId?: string;
+  tournamentId?: string;
   // Set on a tieMatchUp only: the matchUpId of its TEAM matchUp. A tieMatchUp also carries `collectionId` (stored)
   // and its TEAM matchUp's structureId, roundNumber and drawPositions, and the tie-inclusive getters return it beside
   // that TEAM matchUp. Read such a list through `teamLevelMatchUps` before counting or ranging it.
   matchUpTieId?: string;
   sides?: HydratedSide[];
   schedule?: HydratedMatchUpSchedule;
-  tieMatchUps?: HydratedMatchUp[];
+  tieMatchUps?: GroupedMatchUp[];
 
   /** the round's abbreviated name, from the round naming policy */
   abbreviatedRoundName?: string;
@@ -348,7 +360,7 @@ type HydratedParticipantMatchUp = {
   drawId?: string;
   stage?: StageTypeUnion;
   collectionId?: string;
-  /** `withOpponents`: the opponent and, for a PAIR, its individuals */
+  /** `withOpponents`: the opponent and, for a PAIR, its individuals; empty while the opponent is undecided */
   opponentParticipantInfo?: { participantId: string; participantType?: Participant['participantType'] }[];
   partnerParticipantIds?: string[];
 };

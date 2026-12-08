@@ -1,10 +1,18 @@
-import { addNotice, deleteNotice, DEFERRED_PAYLOAD, getCapturedStamps, markModified } from '@Global/state/globalState';
+import {
+  addNotice,
+  deleteNotice,
+  DEFERRED_PAYLOAD,
+  getCapturedStamps,
+  getPayloads,
+  markModified,
+} from '@Global/state/globalState';
 import { dropStaleStatusReasons } from '@Mutate/matchUps/matchUpStatus/sideStatusCodes';
 import { matchUpsOf, structuresOf } from '@Helpers/drawTopology/structureMembers';
 import { dropLegacyStatusCodes } from '@Helpers/drawTopology/legacyStatusCodes';
 import { getPositionAssignments } from '@Query/drawDefinition/positionsGetter';
 import { getDrawPositionSides } from '@Query/matchUps/getDrawPositionSides';
 import { drawOrigin, eventOrigin } from '@Query/readModel/readModelRows';
+import { heldNoticeKey, noticeOwner } from '@Mutate/notifications/noticeOwner';
 import { originalNoticeValue } from '@Global/state/noticePayloadAudit';
 import { requireParams } from '@Helpers/parameters/requireParams';
 import { pushGlobalLog } from '@Functions/global/globalLog';
@@ -149,6 +157,7 @@ export function deleteMatchUpsNotice({
   action,
 }: DeleteMatchUpsNoticeArga) {
   if (drawDefinition) drawUpdatedAt(drawDefinition);
+  const owner = noticeOwner({ tournamentId, eventId, drawDefinition }).tournamentId;
   addNotice({
     topic: DELETED_MATCHUP_IDS,
     payload: {
@@ -160,7 +169,17 @@ export function deleteMatchUpsNotice({
   });
   for (const matchUpId of matchUpIds) {
     deleteNotice({ key: matchUpId });
+    // an in-context notice is keyed by its tournament as well
+    if (tournamentId) deleteNotice({ key: heldNoticeKey(matchUpId, tournamentId), topic: UPDATE_INCONTEXT_MATCHUP });
   }
+  // matchUp notices are keyed by tournament: purge this tournament's (every tournament's, when none is known)
+  const deleted = new Set(matchUpIds);
+  purgeQueued(
+    MODIFY_MATCHUP,
+    (payload) =>
+      !!payload?.matchUp && deleted.has(payload.matchUp.matchUpId) && (!owner || payload.tournamentId === owner),
+    (payload) => heldNoticeKey(payload.matchUp?.matchUpId ?? '', payload.tournamentId),
+  );
 
   return { ...SUCCESS };
 }
@@ -212,7 +231,7 @@ type ModifyMatchUpNoticeArgs = {
    * read-model columns.
    *
    * It stayed optional deliberately. Passing it was believed to emit a redundant draw notice per
-   * matchUp; it does not — `modifyDrawNotice` calls `addNotice` with `key: drawDefinition.drawId`,
+   * matchUp; it does not — `modifyDrawNotice` keys its `addNotice` by the draw (within its tournament),
    * so they collapse onto one (measured: 24 and 48 matchUp notices against 1 draw notice either
    * way). But requiring it in the TYPE cascades into five more files, two of which legitimately
    * hold a `drawId` and let the callee resolve the draw, and the guards that cascade forces are the
@@ -301,9 +320,16 @@ export function modifyMatchUpNotice(
   // MODIFY_MATCHUP that could be attributed and a MODIFY_DRAW_DEFINITION that could not — from the
   // same call. One unattributable notice is enough to cost a consumer the whole batch's granularity.
   const owner = outcomeWriterIdentity(drawDefinition);
-  tournamentId ??= owner?.tournamentId;
   event ??= owner?.event;
-  const resolvedEventId = eventId ?? event?.eventId;
+  // every notice for this matchUp names its owning tournament, so they coalesce on one key
+  const resolved = noticeOwner({
+    tournamentId: tournamentId ?? owner?.tournamentId,
+    drawId: (matchUp as { drawId?: string }).drawId,
+    eventId: eventId ?? event?.eventId,
+    drawDefinition,
+  });
+  tournamentId = resolved.tournamentId;
+  const resolvedEventId = resolved.eventId;
 
   const resolvedStructureId = structureId ?? resolveStructureId(drawDefinition, matchUp.matchUpId);
   if (drawDefinition) {
@@ -363,7 +389,7 @@ export function modifyMatchUpNotice(
       originDrawId: (origin as any)?.drawId,
       context,
     },
-    key: matchUp.matchUpId,
+    key: heldNoticeKey(matchUp.matchUpId, tournamentId),
   });
 
   return { ...SUCCESS };
@@ -401,7 +427,7 @@ type InContextNoticeArgs = {
   drawId?: string;
 };
 
-/** Hydrate only when delivered. The buffer coalesces repeated writes by matchUp id. */
+/** Hydrate only when delivered. The buffer coalesces repeated writes by matchUp, per tournament. */
 export function deferInContextMatchUp(
   { matchUpId, inContextMatchUp, ...identity }: InContextNoticeArgs & { matchUpId: string },
   effects = liveNoticeEffects,
@@ -413,19 +439,25 @@ export function deferInContextMatchUp(
       matchUpId,
     },
     topic: UPDATE_INCONTEXT_MATCHUP,
-    key: matchUpId,
+    key: heldNoticeKey(matchUpId, identity.tournamentId),
   });
   return { ...SUCCESS };
 }
 
-export function updateInContextMatchUp({ tournamentId, inContextMatchUp }) {
+export function updateInContextMatchUp({
+  tournamentId,
+  inContextMatchUp,
+}: {
+  tournamentId?: string;
+  inContextMatchUp?: Partial<HydratedMatchUp> | null;
+}) {
   if (!inContextMatchUp) {
     return { error: MISSING_MATCHUP };
   }
   addNotice({
     payload: { inContextMatchUp, tournamentId },
     topic: UPDATE_INCONTEXT_MATCHUP,
-    key: inContextMatchUp.matchUpId,
+    key: inContextMatchUp.matchUpId ? heldNoticeKey(inContextMatchUp.matchUpId, tournamentId) : undefined,
   });
 
   return { ...SUCCESS };
@@ -473,12 +505,34 @@ export function deleteDrawNotice({ tournamentId, eventId, drawId }: DeleteDrawNo
     topic: DELETED_DRAW_IDS,
   });
   deleteNotice({ key: drawId });
+  // notices for the draw, its structures and its matchUps are keyed by tournament: purge those this tournament's
+  // draw queued (every tournament's, when the deleting call names none)
+  const queuedFor = (payload: QueuedPayload) =>
+    payload?.drawId === drawId && (!tournamentId || payload.tournamentId === tournamentId);
+  purgeQueued(MODIFY_DRAW_DEFINITION, queuedFor, (payload) => heldNoticeKey(drawId, payload.tournamentId));
+  purgeQueued(MODIFY_SEED_ASSIGNMENTS, queuedFor, (payload) =>
+    heldNoticeKey(seedNoticeKey(drawId, payload.structureId ?? ''), payload.tournamentId),
+  );
+  purgeQueued(MODIFY_POSITION_ASSIGNMENTS, queuedFor, (payload) =>
+    heldNoticeKey(payload.structureId ?? '', payload.tournamentId),
+  );
 
   return { ...SUCCESS };
 }
 
+type QueuedPayload = { tournamentId?: string; drawId?: string; structureId?: string; matchUp?: { matchUpId: string } };
+
+/** Delete the queued notices of a topic whose payload matches, each by the key it was buffered under. */
+function purgeQueued(
+  topic: string,
+  queued: (payload: QueuedPayload) => boolean,
+  keyOf: (payload: QueuedPayload) => string,
+) {
+  for (const payload of getPayloads({ topic }) ?? []) if (queued(payload)) deleteNotice({ key: keyOf(payload), topic });
+}
+
 type ModifyDrawNoticeArgs = {
-  drawDefinition: DrawDefinition;
+  drawDefinition?: DrawDefinition;
   structureIds?: string[];
   structureId?: string;
   tournamentId?: string;
@@ -492,31 +546,52 @@ export function modifyDrawNotice(
     return { error: MISSING_DRAW_DEFINITION };
   }
   const owner = outcomeWriterIdentity(drawDefinition);
-  tournamentId ??= owner?.tournamentId;
-  eventId ??= owner?.event?.eventId;
+  ({ tournamentId, eventId } = noticeOwner({
+    tournamentId: tournamentId ?? owner?.tournamentId,
+    eventId: eventId ?? owner?.event?.eventId,
+    drawDefinition,
+  }));
   structureId ??= structureIds?.length === 1 ? structureIds[0] : owner?.structureId;
   drawUpdatedAt(drawDefinition, structureIds, effects);
   effects.addNotice({
     payload: { tournamentId, eventId, drawDefinition, drawId: drawDefinition.drawId, structureId },
     topic: MODIFY_DRAW_DEFINITION,
-    key: drawDefinition.drawId,
+    key: heldNoticeKey(drawDefinition.drawId, tournamentId),
   });
 
   return { ...SUCCESS };
 }
 
-export function modifySeedAssignmentsNotice({ drawDefinition, tournamentId, structure, eventId }) {
+type AssignmentNoticeArgs = {
+  drawDefinition?: DrawDefinition;
+  structure?: Structure;
+  tournamentId?: string;
+};
+
+/** Each structure owns its seeds (a round robin group among them), so its seed notice is keyed by structure. */
+function seedNoticeKey(drawId: string, structureId: string) {
+  return `${drawId}|${structureId}`;
+}
+
+export function modifySeedAssignmentsNotice({
+  drawDefinition,
+  tournamentId,
+  structure,
+  eventId,
+}: AssignmentNoticeArgs & { eventId?: string }) {
   const paramsCheck = requireParams({ drawDefinition, structure }, [DRAW_DEFINITION, STRUCTURE]);
   if (paramsCheck.error) return paramsCheck;
 
-  const seedAssignments = structure.seedAssignments;
-  const structureId = structure.structureId;
-  const drawId = drawDefinition.drawId;
+  // requireParams checked both objects before any notice reads them.
+  const seedAssignments = structure!.seedAssignments;
+  const structureId = structure!.structureId;
+  const drawId = drawDefinition!.drawId;
+  ({ tournamentId, eventId } = noticeOwner({ tournamentId, eventId, drawDefinition }));
 
   addNotice({
     payload: { tournamentId, eventId, drawId, structureId, seedAssignments },
     topic: MODIFY_SEED_ASSIGNMENTS,
-    key: drawDefinition.drawId,
+    key: heldNoticeKey(seedNoticeKey(drawId, structureId), tournamentId),
   });
   modifyDrawNotice({
     structureIds: [structureId],
@@ -535,20 +610,25 @@ export function modifyPositionAssignmentsNotice({
   structure,
   event,
   stampOwner = false,
-}) {
+}: AssignmentNoticeArgs & { event?: Pick<Event, 'eventId'>; stampOwner?: boolean }) {
   const paramsCheck = requireParams({ drawDefinition, structure }, [DRAW_DEFINITION, STRUCTURE]);
   if (paramsCheck.error) return paramsCheck;
 
   // the getter returns `{ positionAssignments }`: the notice carries the array, which every consumer iterates
   const { positionAssignments } = getPositionAssignments({ structure });
-  const structureId = structure.structureId;
-  const drawId = drawDefinition.drawId;
+  const structureId = structure!.structureId;
+  const drawId = drawDefinition!.drawId;
   const owner = outcomeWriterIdentity(drawDefinition);
-  const observed = recordAssignmentNotice(drawDefinition, structureId);
+  const observed = recordAssignmentNotice(drawDefinition!, structureId);
   // A group owns its assignments. modifyDrawNotice stamps the draw and its top-level structures.
-  if ((stampOwner || observed) && !drawDefinition.structures?.includes(structure)) stampUpdatedAt(structure);
-  tournamentId ??= owner?.tournamentId;
-  const eventId = event?.eventId ?? owner?.event?.eventId;
+  if ((stampOwner || observed) && !drawDefinition!.structures?.includes(structure!)) stampUpdatedAt(structure);
+  const resolved = noticeOwner({
+    tournamentId: tournamentId ?? owner?.tournamentId,
+    eventId: event?.eventId ?? owner?.event?.eventId,
+    drawDefinition,
+  });
+  tournamentId = resolved.tournamentId;
+  const eventId = resolved.eventId;
 
   addNotice({
     topic: MODIFY_POSITION_ASSIGNMENTS,
@@ -559,7 +639,7 @@ export function modifyPositionAssignmentsNotice({
       eventId,
       drawId,
     },
-    key: structureId,
+    key: heldNoticeKey(structureId, tournamentId),
   });
 
   modifyDrawNotice({

@@ -34,13 +34,19 @@ export function addParticipants({
 
   const existingParticipantIds = new Set(tournamentParticipants.map((p) => p.participantId));
 
-  participants.forEach((participant) => {
-    participant.participantId ??= UUID();
+  // the caller's participants are never written to: each is stored (and normalized) as a copy carrying its minted id,
+  // which is reported through the copies returned
+  const participantCopies: Participant[] = participants.map((participant) => {
+    const copy = makeDeepCopy(participant, false, true);
+    copy.participantId ??= UUID();
+    return copy;
   });
 
-  const newParticipants = participants.filter((participant) => !existingParticipantIds.has(participant.participantId));
+  const newParticipants = participantCopies.filter(
+    (participant) => !existingParticipantIds.has(participant.participantId),
+  );
 
-  const notAdded = participants.filter((participant) => existingParticipantIds.has(participant.participantId));
+  const notAdded = participantCopies.filter((participant) => existingParticipantIds.has(participant.participantId));
 
   const individualParticipants = newParticipants.filter((participant) => participant.participantType === INDIVIDUAL);
 
@@ -88,7 +94,8 @@ export function addParticipants({
     }
 
     const result = {
-      participants: returnParticipants && makeDeepCopy(addedParticipants),
+      // the added participants are returned only when asked for
+      ...(returnParticipants ? { participants: makeDeepCopy(addedParticipants) } : {}),
       addedCount: addedParticipants.length,
       ...SUCCESS,
     };

@@ -5,12 +5,13 @@ import { findEvent } from '@Acquire/findEvent';
 
 // constants
 import { ABANDONED, completedMatchUpStatuses } from '@Constants/matchUpStatusConstants';
-import { MISSING_TOURNAMENT_RECORD } from '@Constants/errorConditionConstants';
+import { INVALID_VALUES, MISSING_TOURNAMENT_RECORD } from '@Constants/errorConditionConstants';
 import { SUCCESS } from '@Constants/resultConstants';
 import { TEAM } from '@Constants/matchUpTypes';
 
 // types
-import type { Tournament } from '@Types/tournamentTypes';
+import type { HydratedMatchUp } from '@Types/hydrated';
+import type { Event, Tournament } from '@Types/tournamentTypes';
 
 /**
  * Predicate: is this in-context matchUp one we should abandon?
@@ -22,12 +23,23 @@ import type { Tournament } from '@Types/tournamentTypes';
  * scope for v1. When `requireNoScore` is true (the default) matchUps that
  * already carry a partial score are left untouched.
  */
-function isAbandonable({ matchUp, eventIdSet, drawIdSet, requireNoScore }) {
+function isAbandonable({
+  matchUp,
+  eventIdSet,
+  drawIdSet,
+  requireNoScore,
+}: {
+  matchUp: HydratedMatchUp;
+  eventIdSet?: ReadonlySet<string>;
+  drawIdSet?: ReadonlySet<string>;
+  requireNoScore: boolean;
+}) {
   if (!matchUp.readyToScore) return false;
   // readyToScore stays true for an ABANDONED matchUp (no winner, still has
   // participants), so exclude already-terminal statuses to stay idempotent and
   // to never re-touch CANCELLED/ABANDONED/etc.
-  if (completedMatchUpStatuses.includes(matchUp.matchUpStatus)) return false;
+  if ((completedMatchUpStatuses as readonly HydratedMatchUp['matchUpStatus'][]).includes(matchUp.matchUpStatus))
+    return false;
   if (matchUp.matchUpType === TEAM || matchUp.collectionId) return false;
   if (eventIdSet && !eventIdSet.has(matchUp.eventId)) return false;
   if (drawIdSet && !drawIdSet.has(matchUp.drawId)) return false;
@@ -69,15 +81,18 @@ export function abandonTournamentMatchUps(params?: AbandonTournamentMatchUpsArgs
   const { tournamentRecord, eventIds, drawIds, requireNoScore = true } = params ?? {};
   if (!tournamentRecord) return { error: MISSING_TOURNAMENT_RECORD };
 
-  const eventIdSet = Array.isArray(eventIds) && eventIds.length ? new Set(eventIds) : undefined;
-  const drawIdSet = Array.isArray(drawIds) && drawIds.length ? new Set(drawIds) : undefined;
+  // an empty selection names nothing: it is refused, rather than read as "every match in the tournament"
+  if ((Array.isArray(eventIds) && !eventIds.length) || (Array.isArray(drawIds) && !drawIds.length))
+    return { error: INVALID_VALUES, info: 'eventIds and drawIds, when given, must name at least one' };
+  const eventIdSet = Array.isArray(eventIds) ? new Set(eventIds) : undefined;
+  const drawIdSet = Array.isArray(drawIds) ? new Set(drawIds) : undefined;
 
   const { matchUps = [], error } = allTournamentMatchUps({ tournamentRecord });
   if (error) return { error };
 
   const candidates = matchUps.filter((matchUp) => isAbandonable({ matchUp, eventIdSet, drawIdSet, requireNoScore }));
 
-  const eventCache = {};
+  const eventCache: Record<string, Event | undefined> = {};
   const matchUpIds: string[] = [];
 
   for (const candidate of candidates) {

@@ -1,12 +1,15 @@
 import { setFirstClassOrExtension } from '@Mutate/extensions/setFirstClassOrExtension';
 import { checkRequiredParameters } from '@Helpers/parameters/checkRequiredParameters';
+import { decorateResult } from '@Functions/global/decorateResult';
 import { modifiedVenueNotices, venueSnapshot } from './venueNotices';
 
 // constants
 import { TOURNAMENT_RECORDS, VENUE_IDS } from '@Constants/attributeConstants';
+import { VENUE_NOT_FOUND } from '@Constants/errorConditionConstants';
 import { DISABLED } from '@Constants/extensionConstants';
 import { SUCCESS } from '@Constants/resultConstants';
 import type { TournamentRecords } from '@Types/factoryTypes';
+import type { Tournament } from '@Types/tournamentTypes';
 
 type DisableVenuesArgs = {
   tournamentRecords: TournamentRecords;
@@ -22,6 +25,14 @@ export function disableVenues(params: DisableVenuesArgs) {
 
   const tournamentIds = Object.keys(tournamentRecords).filter((id) => !tournamentId || id === tournamentId);
 
+  // every venueId must name a venue of a targeted record before any venue is disabled; an unknown id is refused
+  const knownVenueIds = new Set(
+    tournamentIds.flatMap((id) => (tournamentRecords[id]?.venues ?? []).map((venue) => venue?.venueId)),
+  );
+  const unknownVenueIds = venueIds.filter((venueId) => !knownVenueIds.has(venueId));
+  if (unknownVenueIds.length)
+    return decorateResult({ result: { error: VENUE_NOT_FOUND }, context: { venueIds: unknownVenueIds } });
+
   for (const tournamentId of tournamentIds) {
     const tournamentRecord = tournamentRecords[tournamentId];
     const snapshot = venueSnapshot(tournamentRecord);
@@ -32,7 +43,10 @@ export function disableVenues(params: DisableVenuesArgs) {
   return { ...SUCCESS };
 }
 
-function venuesDisable({ tournamentRecord, venueIds }) {
+function venuesDisable({
+  tournamentRecord,
+  venueIds,
+}: Pick<DisableVenuesArgs, 'venueIds'> & { tournamentRecord: Tournament }) {
   for (const venue of tournamentRecord.venues ?? []) {
     if (venueIds?.includes(venue.venueId)) {
       const result = setFirstClassOrExtension({
