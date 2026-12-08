@@ -1,27 +1,39 @@
+import { categoryTypeRefusal } from './categoryTypeRefusal';
+
 // constants and types
-import { CategoryEnum, SurfaceCategoryEnum, TournamentLevelEnum } from '@Types/tournamentTypes';
-import type { CategoryUnion, SurfaceCategoryUnion, TournamentLevelUnion } from '@Types/tournamentTypes';
+import type { SurfaceCategoryUnion, TournamentLevelUnion } from '@Types/tournamentTypes';
 import { INVALID_VALUES, type ErrorType } from '@Constants/errorConditionConstants';
 
-const CATEGORY_TYPES: readonly string[] = Object.values(CategoryEnum);
-const SURFACE_CATEGORIES: readonly string[] = Object.values(SurfaceCategoryEnum);
-const TOURNAMENT_LEVELS: readonly string[] = Object.values(TournamentLevelEnum);
+// each vocabulary keyed by its union, so the compiler holds it complete; the enums are not imported at run time, which
+// would bring the whole types module into every bundle that validates an event
+const SURFACE_CATEGORY_KEYS: Record<SurfaceCategoryUnion, true> = {
+  ARTIFICIAL: true,
+  CARPET: true,
+  CLAY: true,
+  GRASS: true,
+  HARD: true,
+};
+const TOURNAMENT_LEVEL_KEYS: Record<TournamentLevelUnion, true> = {
+  CLUB: true,
+  DISTRICT: true,
+  INTERNATIONAL: true,
+  LOCAL: true,
+  NATIONAL: true,
+  RECREATIONAL: true,
+  REGIONAL: true,
+  ZONAL: true,
+};
+const SURFACE_CATEGORIES: readonly string[] = Object.keys(SURFACE_CATEGORY_KEYS);
+const TOURNAMENT_LEVELS: readonly string[] = Object.keys(TOURNAMENT_LEVEL_KEYS);
 
-export const isCategoryType = (value: unknown): value is CategoryUnion =>
-  typeof value === 'string' && CATEGORY_TYPES.includes(value);
 export const isSurfaceCategory = (value: unknown): value is SurfaceCategoryUnion =>
   typeof value === 'string' && SURFACE_CATEGORIES.includes(value);
 export const isTournamentLevel = (value: unknown): value is TournamentLevelUnion =>
   typeof value === 'string' && TOURNAMENT_LEVELS.includes(value);
 
-export type EventVocabularyRefusal = { error: ErrorType; context: Record<string, unknown> };
+export { categoryTypeRefusal, isCategoryType } from './categoryTypeRefusal';
 
-/** A category's `type`, when given, is a CategoryEnum member: anything else was stored as given. */
-export function categoryTypeRefusal(category: unknown): EventVocabularyRefusal | undefined {
-  const type = typeof category === 'object' && category !== null && 'type' in category ? category.type : undefined;
-  if (type === undefined || isCategoryType(type)) return undefined;
-  return { error: INVALID_VALUES, context: { categoryType: type, validCategoryTypes: [...CATEGORY_TYPES] } };
-}
+export type EventVocabularyRefusal = { error: ErrorType; context: Record<string, unknown> };
 
 /**
  * An event's closed vocabularies, each when given: its category's type, its surfaceCategory and its eventLevel. A value

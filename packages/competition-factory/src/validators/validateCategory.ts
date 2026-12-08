@@ -1,6 +1,6 @@
 import { parseCategoryAgeDetails, type CategoryAgeDetails } from '@Helpers/categories/parseCategoryAgeDetails';
 import { decorateResult } from '@Functions/global/decorateResult';
-import { categoryTypeRefusal } from './eventVocabularyRefusal';
+import { categoryTypeRefusal } from './categoryTypeRefusal';
 import { competitionUtcDate } from '@Tools/clock';
 import { isObject } from '@Tools/objects';
 import { isNumeric } from '@Tools/math';
