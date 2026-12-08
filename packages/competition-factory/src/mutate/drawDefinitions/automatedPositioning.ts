@@ -56,6 +56,11 @@ type AutomatedPositioningArgs = {
   applyPositioning?: boolean;
   /** position exactly these participants: unplaced candidates of the structure, no more than its open positions */
   participantIds?: string[];
+  /**
+   * qualifier positions to place when the structure's own qualifying links record none (a MAIN whose qualifying is
+   * a placeholder, or none at all): the qualifiers counted from links take precedence
+   */
+  qualifiersCount?: number;
   matchUpsMap?: MatchUpsMap;
   placementGroup?: number;
   random?: () => number;
@@ -102,8 +107,7 @@ function handleSuccessCondition(result: typeof SUCCESS, applyPositioning: boolea
 }
 
 function getInitialData(
-  // draw generation passes its qualifiersCount along, for a MAIN whose qualifying is a placeholder
-  params: AutomatedPositioningArgs & { qualifiersCount?: number },
+  params: AutomatedPositioningArgs,
   drawDefinition: DrawDefinition,
   structureId: string,
   event: Event | undefined,
