@@ -62,6 +62,5 @@
   "src/tests/queries/scales": 4,
   "src/tests/queries/scales/policyEncoding": 1,
   "src/tests/standings/v1Reference": 166,
-  "src/tools": 4,
   "src/validators": 5
 }

@@ -64,10 +64,12 @@ export function JSON2CSV(arrayOfJSON?: unknown, config?: JSON2CSVConfig & CSVTex
 // eslint-disable-next-line no-redeclare -- TypeScript overload, not a second implementation
 export function JSON2CSV(arrayOfJSON?: unknown, config?: unknown): string | string[][] | CSVRow[] | CSVError;
 // eslint-disable-next-line no-redeclare -- overload implementation
-export function JSON2CSV(arrayOfJSON?: unknown, config?): string | string[][] | CSVRow[] | CSVError {
+export function JSON2CSV(arrayOfJSON?: unknown, config?: unknown): string | string[][] | CSVRow[] | CSVError {
   if (config && typeof config !== 'object') return { error: INVALID_VALUES };
 
-  let { columnTransform = {} } = config ?? {};
+  // an object or nothing from here on; each option is checked below before it is used
+  const options: JSON2CSVConfig = (typeof config === 'object' && config) || {};
+  const { columnTransform = {} } = options;
 
   const {
     includeTransformAccessors,
@@ -87,7 +89,7 @@ export function JSON2CSV(arrayOfJSON?: unknown, config?): string | string[][] | 
     columnJoiner = ',',
     rowJoiner = '\r\n',
     keyJoiner = '.',
-  } = config ?? {};
+  } = options;
 
   if (
     !Array.isArray(arrayOfJSON) ||
@@ -106,7 +108,7 @@ export function JSON2CSV(arrayOfJSON?: unknown, config?): string | string[][] | 
     return { error: INVALID_VALUES };
 
   // ensure all column transformers are arrays
-  columnTransform = Object.assign(
+  const transforms: Record<string, string[]> = Object.assign(
     {},
     ...Object.keys(columnTransform)
       .reverse() // reverse so that exported CSV columns are in the order as defined
@@ -123,7 +125,7 @@ export function JSON2CSV(arrayOfJSON?: unknown, config?): string | string[][] | 
   // a member that is not an object has no columns: it writes no row, as a missing member writes none
   const flattened = arrayOfJSON.map((obj) => flattenJSON(obj, keyJoiner)).filter((row) => row !== false);
 
-  const transformColumns = Object.values(columnTransform).flat();
+  const transformColumns = Object.values(transforms).flat();
   // a local list: the caller's options are reused across exports and must not grow
   const accessors: string[] = includeTransformAccessors ? [...columnAccessors, ...transformColumns] : columnAccessors;
 
@@ -139,9 +141,9 @@ export function JSON2CSV(arrayOfJSON?: unknown, config?): string | string[][] | 
 
   const accessorMap = Object.assign(
     {},
-    ...Object.keys(columnTransform)
+    ...Object.keys(transforms)
       .reverse() // so that original order is preserved when later pushed
-      .map((transform) => (columnTransform[transform] as string[]).map((value) => ({ [value]: transform })).flat())
+      .map((transform) => transforms[transform].map((value) => ({ [value]: transform })).flat())
       .flat(),
   );
 
@@ -172,7 +174,7 @@ export function JSON2CSV(arrayOfJSON?: unknown, config?): string | string[][] | 
     (columnName) => !tranformedHeaderRow.includes(columnName) && tranformedHeaderRow.unshift(columnName),
   );
 
-  Object.keys(columnTransform).forEach(
+  Object.keys(transforms).forEach(
     (columnName) => !tranformedHeaderRow.includes(columnName) && tranformedHeaderRow.unshift(columnName),
   );
 
@@ -202,18 +204,19 @@ export function JSON2CSV(arrayOfJSON?: unknown, config?): string | string[][] | 
   const hasValue = (value: unknown) => value !== undefined && value !== null && value !== '';
 
   const columnValueCounts: number[] = [];
-  const processRow = (row) => {
+  const processRow = (row: Record<string, unknown>) => {
     return Object.values(
       tranformedHeaderRow.reduce<Record<string, string>>((columnsMap, columnName, columnIndex) => {
-        const accessors = columnTransform[columnName];
+        const accessors = transforms[columnName];
         // 0 and false are values: only a missing (or empty) cell falls through to the next accessor or context
         // without an accessor that has a value there is no cell to read: the row is not read at the key "undefined"
-        const valued = accessors?.find((accessor: string) => hasValue(row[accessor]));
+        const valued = accessors?.find((accessor) => hasValue(row[accessor]));
         const cell = accessors?.length ? valued : columnName;
         const own = cell === undefined ? undefined : row[cell];
         const value = hasValue(own) ? own : (context?.[columnName] ?? '');
 
-        const mappedValue = valuesMap[columnName]?.[value] ?? value;
+        // a values map is keyed by the text of the value it maps
+        const mappedValue = valuesMap[columnName]?.[String(value)] ?? value;
         const fxValue = isFunction(functionMap[columnName]) ? functionMap[columnName](mappedValue) : mappedValue;
         columnsMap[columnName] = withDelimiter(fxValue ?? '');
         if (hasValue(fxValue)) {
