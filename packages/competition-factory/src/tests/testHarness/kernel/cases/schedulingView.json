@@ -4322,6 +4322,7 @@
               "scheduledDate": "2026-03-03",
               "scheduledTime": "10:00",
               "matchUpStatus": "COMPLETED",
+              "structureId": "e4b6f994-a2e7-4435-ad49-f374c8d9c541-s-0",
               "roundNumber": 1,
               "played": true
             },
@@ -4329,11 +4330,13 @@
               "scheduledDate": "2026-03-03",
               "scheduledTime": "10:00",
               "matchUpStatus": "COMPLETED",
+              "structureId": "e4b6f994-a2e7-4435-ad49-f374c8d9c541-s-0",
               "roundNumber": 1,
               "played": true
             },
             "d47031ed-7798-4443-aeb4-21a6e4082bc5": {
               "matchUpStatus": "TO_BE_PLAYED",
+              "structureId": "e4b6f994-a2e7-4435-ad49-f374c8d9c541-s-0",
               "roundNumber": 2,
               "played": false
             }
@@ -5293,6 +5296,7 @@
               "scheduledDate": "2026-03-02",
               "scheduledTime": "10:00",
               "matchUpStatus": "TO_BE_PLAYED",
+              "structureId": "089919a7-da51-4248-b63a-0158e35b7f7e-s-0",
               "roundNumber": 1,
               "played": false
             }
@@ -6273,6 +6277,7 @@
               "scheduledDate": "2026-03-02",
               "scheduledTime": "10:00",
               "matchUpStatus": "TO_BE_PLAYED",
+              "structureId": "089919a7-da51-4248-b63a-0158e35b7f7e-s-0",
               "roundNumber": 1,
               "played": false
             }
@@ -7252,6 +7257,7 @@
               "scheduledDate": "2026-03-02",
               "scheduledTime": "10:00",
               "matchUpStatus": "TO_BE_PLAYED",
+              "structureId": "089919a7-da51-4248-b63a-0158e35b7f7e-s-0",
               "roundNumber": 1,
               "played": false
             }
@@ -8257,6 +8263,7 @@
               "scheduledDate": "2026-03-02",
               "scheduledTime": "10:00",
               "matchUpStatus": "TO_BE_PLAYED",
+              "structureId": "f6a4efb6-35b4-4190-99b7-f3b081ef0fa1-s-0",
               "roundNumber": 1,
               "played": false
             }
@@ -9258,6 +9265,7 @@
               "scheduledDate": "2026-03-02",
               "scheduledTime": "10:00",
               "matchUpStatus": "TO_BE_PLAYED",
+              "structureId": "089919a7-da51-4248-b63a-0158e35b7f7e-s-0",
               "roundNumber": 1,
               "played": false
             }
@@ -10059,11 +10067,13 @@
               "scheduledDate": "2026-03-02",
               "scheduledTime": "10:00",
               "matchUpStatus": "COMPLETED",
+              "structureId": "e4b6f994-a2e7-4435-ad49-f374c8d9c541-s-0",
               "roundNumber": 1,
               "played": true
             },
             "d47031ed-7798-4443-aeb4-21a6e4082bc5": {
               "matchUpStatus": "TO_BE_PLAYED",
+              "structureId": "e4b6f994-a2e7-4435-ad49-f374c8d9c541-s-0",
               "roundNumber": 2,
               "played": false
             },
@@ -10071,6 +10081,7 @@
               "scheduledDate": "2026-03-03",
               "scheduledTime": "10:00",
               "matchUpStatus": "BYE",
+              "structureId": "e4b6f994-a2e7-4435-ad49-f374c8d9c541-s-0",
               "roundNumber": 1,
               "played": false
             }
@@ -11077,6 +11088,7 @@
               "scheduledDate": "2026-03-02",
               "scheduledTime": "10:00",
               "matchUpStatus": "TO_BE_PLAYED",
+              "structureId": "4e0a510e-0922-4c44-8cc8-eeaad3b42d2a-s-0",
               "roundNumber": 1,
               "played": false
             },
@@ -11084,11 +11096,13 @@
               "scheduledDate": "2026-03-02",
               "scheduledTime": "10:00",
               "matchUpStatus": "TO_BE_PLAYED",
+              "structureId": "4e0a510e-0922-4c44-8cc8-eeaad3b42d2a-s-0",
               "roundNumber": 1,
               "played": false
             },
             "8d735325-3474-4ab1-bc55-cccaad5ad3dc": {
               "matchUpStatus": "TO_BE_PLAYED",
+              "structureId": "4e0a510e-0922-4c44-8cc8-eeaad3b42d2a-s-0",
               "roundNumber": 2,
               "played": false
             }
@@ -14140,16 +14154,19 @@
               "scheduledDate": "2026-03-02",
               "scheduledTime": "18:00",
               "matchUpStatus": "TO_BE_PLAYED",
+              "structureId": "e4b6f994-a2e7-4435-ad49-f374c8d9c541-s-0",
               "roundNumber": 1,
               "played": false
             },
             "0cfb0d77-e887-4c4e-b16b-a16f6276194f": {
               "matchUpStatus": "TO_BE_PLAYED",
+              "structureId": "e4b6f994-a2e7-4435-ad49-f374c8d9c541-s-0",
               "roundNumber": 1,
               "played": false
             },
             "d47031ed-7798-4443-aeb4-21a6e4082bc5": {
               "matchUpStatus": "TO_BE_PLAYED",
+              "structureId": "e4b6f994-a2e7-4435-ad49-f374c8d9c541-s-0",
               "roundNumber": 2,
               "played": false
             }
@@ -19340,6 +19357,7 @@
               "scheduledDate": "2026-03-02",
               "scheduledTime": "19:00",
               "matchUpStatus": "TO_BE_PLAYED",
+              "structureId": "089919a7-da51-4248-b63a-0158e35b7f7e-s-0",
               "roundNumber": 1,
               "played": false
             }
@@ -20127,6 +20145,7 @@
               "scheduledDate": "2026-03-02",
               "scheduledTime": "10:00",
               "matchUpStatus": "TO_BE_PLAYED",
+              "structureId": "e4b6f994-a2e7-4435-ad49-f374c8d9c541-s-0",
               "roundNumber": 1,
               "played": false
             },
@@ -20134,11 +20153,13 @@
               "scheduledDate": "2026-03-02",
               "scheduledTime": "10:00",
               "matchUpStatus": "TO_BE_PLAYED",
+              "structureId": "e4b6f994-a2e7-4435-ad49-f374c8d9c541-s-0",
               "roundNumber": 1,
               "played": false
             },
             "d47031ed-7798-4443-aeb4-21a6e4082bc5": {
               "matchUpStatus": "TO_BE_PLAYED",
+              "structureId": "e4b6f994-a2e7-4435-ad49-f374c8d9c541-s-0",
               "roundNumber": 2,
               "played": false
             }
@@ -20913,6 +20934,7 @@
               "scheduledDate": "2026-03-02",
               "scheduledTime": "10:00",
               "matchUpStatus": "TO_BE_PLAYED",
+              "structureId": "e4b6f994-a2e7-4435-ad49-f374c8d9c541-s-0",
               "roundNumber": 1,
               "played": false
             },
@@ -20920,11 +20942,13 @@
               "scheduledDate": "2026-03-02",
               "scheduledTime": "10:00",
               "matchUpStatus": "TO_BE_PLAYED",
+              "structureId": "e4b6f994-a2e7-4435-ad49-f374c8d9c541-s-0",
               "roundNumber": 1,
               "played": false
             },
             "d47031ed-7798-4443-aeb4-21a6e4082bc5": {
               "matchUpStatus": "TO_BE_PLAYED",
+              "structureId": "e4b6f994-a2e7-4435-ad49-f374c8d9c541-s-0",
               "roundNumber": 2,
               "played": false
             }
@@ -21699,6 +21723,7 @@
               "scheduledDate": "2026-03-02",
               "scheduledTime": "10:00",
               "matchUpStatus": "TO_BE_PLAYED",
+              "structureId": "e4b6f994-a2e7-4435-ad49-f374c8d9c541-s-0",
               "roundNumber": 1,
               "played": false
             },
@@ -21706,11 +21731,13 @@
               "scheduledDate": "2026-03-02",
               "scheduledTime": "10:00",
               "matchUpStatus": "TO_BE_PLAYED",
+              "structureId": "e4b6f994-a2e7-4435-ad49-f374c8d9c541-s-0",
               "roundNumber": 1,
               "played": false
             },
             "d47031ed-7798-4443-aeb4-21a6e4082bc5": {
               "matchUpStatus": "TO_BE_PLAYED",
+              "structureId": "e4b6f994-a2e7-4435-ad49-f374c8d9c541-s-0",
               "roundNumber": 2,
               "played": false
             }
@@ -22485,6 +22512,7 @@
               "scheduledDate": "2026-03-02",
               "scheduledTime": "10:00",
               "matchUpStatus": "TO_BE_PLAYED",
+              "structureId": "e4b6f994-a2e7-4435-ad49-f374c8d9c541-s-0",
               "roundNumber": 1,
               "played": false
             },
@@ -22492,11 +22520,13 @@
               "scheduledDate": "2026-03-02",
               "scheduledTime": "10:00",
               "matchUpStatus": "TO_BE_PLAYED",
+              "structureId": "e4b6f994-a2e7-4435-ad49-f374c8d9c541-s-0",
               "roundNumber": 1,
               "played": false
             },
             "d47031ed-7798-4443-aeb4-21a6e4082bc5": {
               "matchUpStatus": "TO_BE_PLAYED",
+              "structureId": "e4b6f994-a2e7-4435-ad49-f374c8d9c541-s-0",
               "roundNumber": 2,
               "played": false
             }
@@ -23271,6 +23301,7 @@
               "scheduledDate": "2026-03-02",
               "scheduledTime": "10:00",
               "matchUpStatus": "TO_BE_PLAYED",
+              "structureId": "e4b6f994-a2e7-4435-ad49-f374c8d9c541-s-0",
               "roundNumber": 1,
               "played": false
             },
@@ -23278,11 +23309,13 @@
               "scheduledDate": "2026-03-02",
               "scheduledTime": "10:00",
               "matchUpStatus": "TO_BE_PLAYED",
+              "structureId": "e4b6f994-a2e7-4435-ad49-f374c8d9c541-s-0",
               "roundNumber": 1,
               "played": false
             },
             "d47031ed-7798-4443-aeb4-21a6e4082bc5": {
               "matchUpStatus": "TO_BE_PLAYED",
+              "structureId": "e4b6f994-a2e7-4435-ad49-f374c8d9c541-s-0",
               "roundNumber": 2,
               "played": false
             }
@@ -24381,6 +24414,7 @@
               "scheduledDate": "2026-03-02",
               "scheduledTime": "10:00",
               "matchUpStatus": "TO_BE_PLAYED",
+              "structureId": "e4b6f994-a2e7-4435-ad49-f374c8d9c541-s-0",
               "roundNumber": 1,
               "played": false
             },
@@ -24388,11 +24422,13 @@
               "scheduledDate": "2026-03-02",
               "scheduledTime": "10:00",
               "matchUpStatus": "TO_BE_PLAYED",
+              "structureId": "e4b6f994-a2e7-4435-ad49-f374c8d9c541-s-0",
               "roundNumber": 1,
               "played": false
             },
             "d47031ed-7798-4443-aeb4-21a6e4082bc5": {
               "matchUpStatus": "TO_BE_PLAYED",
+              "structureId": "e4b6f994-a2e7-4435-ad49-f374c8d9c541-s-0",
               "roundNumber": 2,
               "played": false
             }
@@ -27636,6 +27672,7 @@
               "scheduledDate": "2026-03-02",
               "scheduledTime": "23:00",
               "matchUpStatus": "TO_BE_PLAYED",
+              "structureId": "089919a7-da51-4248-b63a-0158e35b7f7e-s-0",
               "roundNumber": 1,
               "played": false
             }
@@ -28691,6 +28728,7 @@
               "scheduledDate": "2026-03-02",
               "scheduledTime": "21:00",
               "matchUpStatus": "TO_BE_PLAYED",
+              "structureId": "e9573498-bfc1-4ae9-a629-bc7563403de0-s-0",
               "roundNumber": 1,
               "played": false
             },
@@ -28698,11 +28736,13 @@
               "scheduledDate": "2026-03-02",
               "scheduledTime": "21:00",
               "matchUpStatus": "TO_BE_PLAYED",
+              "structureId": "e9573498-bfc1-4ae9-a629-bc7563403de0-s-0",
               "roundNumber": 1,
               "played": false
             },
             "ef00137f-e2e9-4396-ae64-cd125a6f280c": {
               "matchUpStatus": "TO_BE_PLAYED",
+              "structureId": "e9573498-bfc1-4ae9-a629-bc7563403de0-s-0",
               "roundNumber": 2,
               "played": false
             }
