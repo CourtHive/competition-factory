@@ -1,6 +1,7 @@
 import { storedNonTeamTieFormatRefusal } from '@Validators/nonTeamTieFormat';
 import { attachConsolationStructures } from '@Mutate/drawDefinitions/attachStructures';
 import { getGenerators } from '@Generators/drawDefinitions/getGenerators';
+import { matchUpFormatRefusal } from '@Validators/isValidMatchUpFormat';
 import { matchUpsOf } from '@Helpers/drawTopology/structureMembers';
 import { decorateResult } from '@Functions/global/decorateResult';
 import { findStructure } from '@Acquire/findStructure';
@@ -49,12 +50,15 @@ export function generateConsolationStructure({
   matchUpFormat,
   matchUpType,
 }: GenerateConsolationArgs): ResultType & { structures?: Structure[] } {
+  // a matchUpFormat is new use: refused when it is not valid, never generated past
+  const formatRefusal = matchUpFormat ? matchUpFormatRefusal({ matchUpFormat }) : undefined;
+  if (formatRefusal) return formatRefusal;
+
   const generatorParams = {
     stage: CONSOLATION,
     stageSequence: 1,
     structureName: structureName || constantToString(CONSOLATION),
     drawSize,
-    matchUpFormat,
     matchUpType,
   };
 
@@ -67,7 +71,11 @@ export function generateConsolationStructure({
   const generatorResult = generator();
   if (generatorResult.error) return generatorResult;
 
-  return { ...SUCCESS, structures: generatorResult.structures };
+  // the generators build structures without a matchUpFormat: the consolation's is written on each
+  const structures: Structure[] | undefined = generatorResult.structures;
+  if (matchUpFormat) structures?.forEach((structure) => Object.assign(structure, { matchUpFormat }));
+
+  return { ...SUCCESS, structures };
 }
 
 /**

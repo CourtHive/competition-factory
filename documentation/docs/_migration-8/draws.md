@@ -10,6 +10,7 @@
 
 #### drawsGovernor
 
+- Expect `generateConsolationStructure` and `addLinkedConsolationStructure` to write a given `matchUpFormat` on the consolation structure (7.x ignored it), and to refuse one that is not valid with `UNRECOGNIZED_MATCHUP_FORMAT`. #B68
 - Call `tools.draws.isAdHocType` and `tools.draws.isLadder` with the draw type or `{ drawType }`. [#6781](https://github.com/CourtHive/competition-factory/pull/6781)
 - Move `getDrawTypeCoercion` and `validatePlayoffGroups` to `tools.draws`. [#6768](https://github.com/CourtHive/competition-factory/pull/6768)
 - Remove calls to `getDrawCompleteness`, `getDrawDefinitionTimeItem`, `getDrawStructures`, `getPositionsPlayedOff`, `hasLuckyRounds`, `predictDrawCompetitiveBands` and `updateTeamLineUp`. [#6768](https://github.com/CourtHive/competition-factory/pull/6768)
