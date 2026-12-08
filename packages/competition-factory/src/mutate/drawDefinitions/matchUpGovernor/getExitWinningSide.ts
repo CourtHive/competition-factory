@@ -1,6 +1,12 @@
 import type { HydratedMatchUp, HydratedSide } from '@Types/hydrated';
 
-export function getExitWinningSide({ inContextDrawMatchUps, drawPosition, matchUpId }) {
+type ExitWinningSideArgs = {
+  inContextDrawMatchUps: HydratedMatchUp[];
+  drawPosition?: number;
+  matchUpId: string;
+};
+
+export function getExitWinningSide({ inContextDrawMatchUps, drawPosition, matchUpId }: ExitWinningSideArgs) {
   // determine which sideNumber { drawPosition } will be and assign winningSide
   // NOTE: at present this is dependent on presence of .winnerMatchUpId and .loserMatchUpId
 
@@ -45,7 +51,8 @@ export function getExitWinningSide({ inContextDrawMatchUps, drawPosition, matchU
   return sourceMatchUps.reduce((sideNumber: number | undefined, sourceMatchUp: HydratedMatchUp, index: number) => {
     const fedFromHere =
       sourceMatchUp.structureId === matchUp.structureId
-        ? sourceMatchUp.drawPositions?.includes(drawPosition)
+        ? // a matchUp's drawPositions can hold a slot nobody has reached, and an absent drawPosition is compared with it
+          (sourceMatchUp.drawPositions as (number | undefined)[] | undefined)?.includes(drawPosition)
         : !!participantId && sourceMatchUp.sides?.some((side) => side.participantId === participantId);
     return fedFromHere ? index + 1 : sideNumber;
   }, undefined);

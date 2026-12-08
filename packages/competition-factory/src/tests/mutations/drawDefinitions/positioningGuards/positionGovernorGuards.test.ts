@@ -14,6 +14,7 @@ import {
 // constants
 import { MISSING_MATCHUP, MISSING_QUALIFIED_PARTICIPANTS } from '@Constants/errorConditionConstants';
 import { QUALIFYING, ROUND_ROBIN } from '@Constants/drawDefinitionConstants';
+import type { HydratedMatchUp } from '@Types/hydrated';
 import { TEAM_EVENT } from '@Constants/eventConstants';
 
 /**
@@ -97,7 +98,7 @@ it('keeps every unseeded BYE position for a qualifying structure without a round
     isLuckyStructure: false,
     appliedPolicies: undefined,
     structure: qualifying,
-    isFeedIn: false,
+    isFeedIn: false as const,
     random: undefined,
     seedLimit: 0,
     drawDefinition,
@@ -117,7 +118,8 @@ it('ignores a structure that could not be found when disabling link positioning'
 });
 
 it('refuses a BYE-advanced double exit whose next stored matchUp is missing', () => {
-  const result: any = advanceByeAdvancedDrawPosition({
+  // an empty cascade: the refusal reads only the missing stored matchUp
+  const emptyCascade = {
     nextWinnerMatchUpDrawPositions: [],
     nextWinnerMatchUpHasDrawPosition: false,
     noContextNextWinnerMatchUp: undefined,
@@ -130,15 +132,23 @@ it('refuses a BYE-advanced double exit whose next stored matchUp is missing', ()
     params: {},
     stack: 'test',
     EXIT: undefined,
-  });
+  } as unknown as Parameters<typeof advanceByeAdvancedDrawPosition>[0];
+  const result: any = advanceByeAdvancedDrawPosition(emptyCascade);
 
   expect(result.error).toEqual(MISSING_MATCHUP);
 });
 
 it('names no arrival side when a feeder of the target has no roundPosition', () => {
-  const nextWinnerMatchUp = { matchUpId: 'target', drawPositions: [] };
-  const sourceMatchUp = { matchUpId: 'source', drawPositions: [], roundPosition: 1, winnerMatchUpId: 'target' };
-  const unordered = { matchUpId: 'unordered', drawPositions: [], winnerMatchUpId: 'target' };
+  // only what the arrival side reads of a matchUp in context
+  const drawPositions: number[] = [];
+  const nextWinnerMatchUp = { matchUpId: 'target', drawPositions } as HydratedMatchUp;
+  const sourceMatchUp = {
+    winnerMatchUpId: 'target',
+    matchUpId: 'source',
+    roundPosition: 1,
+    drawPositions,
+  } as HydratedMatchUp;
+  const unordered = { matchUpId: 'unordered', winnerMatchUpId: 'target', drawPositions } as HydratedMatchUp;
 
   const side = getExitArrivalSideNumber({
     inContextDrawMatchUps: [unordered, sourceMatchUp],

@@ -14,9 +14,9 @@ type SetDelegatedOutcomeArgs = {
   event?: Event;
 };
 
-// the declared request; the implementation reads its keys as the caller passes them, so it keeps its own untyped parameter
+// the declared request; the implementation passes its keys on as the caller gave them
 export function setDelegatedOutcome(params: SetDelegatedOutcomeArgs): ReturnType<typeof setDelegated>;
 // eslint-disable-next-line no-redeclare -- overload implementation
-export function setDelegatedOutcome(params) {
+export function setDelegatedOutcome(params: SetDelegatedOutcomeArgs) {
   return setDelegated(params);
 }

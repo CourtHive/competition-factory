@@ -971,12 +971,31 @@ function inContextLoserMatchUp(inContextDrawMatchUps: HydratedMatchUp[], matchUp
 
 // 1. Assigns a WALKOVER or DEFAULTED status to the winnerMatchUp
 // 2. Advances any drawPosition that is already present
-function conditionallyAdvanceDrawPosition(params, loserSeat?: ReturnType<typeof directLoserSeat>): ResultType {
+/** a cascade's parameters, for the matchUp a double exit produces an exit into */
+type TargetAdvanceParams = CascadeParams & {
+  /** the side a produced exit awards, when the caller derived it for this target */
+  walkoverWinningSide?: number;
+  sourceMatchUp?: HydratedMatchUp;
+  targetMatchUp: HydratedMatchUp;
+  matchUpId: string;
+};
+
+/**
+ * A cascade's parameters as a recursion hands them on. Every cascade names a structure (the double exit's own, or the
+ * one a convergence was found in), though the lookups that supply it declare it optional.
+ */
+type RecursionParams = TargetAdvanceParams & { structure: Structure };
+
+function conditionallyAdvanceDrawPosition(
+  params: TargetAdvanceParams,
+  loserSeat?: ReturnType<typeof directLoserSeat>,
+): ResultType {
   const { inContextDrawMatchUps, tournamentRecord, drawDefinition, sourceMatchUp, targetMatchUp, matchUpsMap } = params;
 
-  const structure = drawDefinition.structures.find(
+  // the target is a matchUp in context: it names one of this draw's structures
+  const structure = drawDefinition.structures?.find(
     ({ structureId }: Structure) => structureId === targetMatchUp.structureId,
-  );
+  ) as Structure;
 
   // What the double exit PRODUCES, through the single implementation rather than another inline copy
   // of the mapping — it read `=== DOUBLE_DEFAULT ? DEFAULTED : WALKOVER` at both sites, two of four
@@ -987,7 +1006,8 @@ function conditionallyAdvanceDrawPosition(params, loserSeat?: ReturnType<typeof 
   // choosing DOUBLE_WALKOVER for the convergence, not here. (An earlier revision of this comment
   // said either flavour produces a WALKOVER; that over-read the ruling and the code was reverted
   // while the comment was not.)
-  const EXIT = producedExitStatus(params.matchUpStatus) as string;
+  // a cascade carries the double exit's status, so an exit is produced
+  const EXIT = producedExitStatus(params.matchUpStatus) as MatchUpStatusUnion;
 
   const stack = 'conditionallyAdvanceDrawPosition';
 
@@ -1051,7 +1071,8 @@ function conditionallyAdvanceDrawPosition(params, loserSeat?: ReturnType<typeof 
     if (isDoubleExit(params.matchUpStatus))
       withdrawOwnAdvancement({
         clearDrawPosition,
-        fromRoundNumber: targetMatchUp.roundNumber,
+        // a matchUp a double exit's winner advances into has a round
+        fromRoundNumber: targetMatchUp.roundNumber as number,
         structureId: targetMatchUp.structureId,
         targetMatchUpDrawPositions,
         withdrawingExit: true,
@@ -1476,6 +1497,8 @@ function conditionallyAdvanceDrawPosition(params, loserSeat?: ReturnType<typeof 
   }
 
   return advanceFromTarget({
+    // every cascade names a structure (see RecursionParams)
+    params: params as RecursionParams,
     awardsEmptySeat: !noWinner && !!walkoverWinningSide && !winnerSeated,
     pairedPreviousMatchUpIsDoubleExit,
     targetMatchUpDrawPositions,
@@ -1500,7 +1523,6 @@ function conditionallyAdvanceDrawPosition(params, loserSeat?: ReturnType<typeof 
     targetData,
     DOUBLE_EXIT,
     structure,
-    params,
     stack,
     EXIT,
   });
@@ -1558,6 +1580,13 @@ function inferSourceSideNumber({
   sourceMatchUp,
   targetMatchUp,
   stack,
+}: {
+  inContextPairedPreviousMatchUp?: HydratedMatchUp;
+  pairedPreviousMatchUp?: MatchUp;
+  sourceMatchUp?: HydratedMatchUp;
+  targetMatchUp: HydratedMatchUp;
+  walkoverWinningSide?: number;
+  stack: string;
 }) {
   if (!sourceMatchUp) return undefined;
 
@@ -1588,7 +1617,8 @@ function inferSourceSideNumber({
     sourceSideNumber = sourceMatchUp.structureId === targetMatchUp.structureId ? 2 : 1;
   } else if (sourceMatchUp?.structureId === inContextPairedPreviousMatchUp?.structureId) {
     // if structureIds are equivalent then sideNumber is inferred from roundPositions
-    sourceSideNumber = sourceMatchUp.roundPosition < pairedPreviousMatchUp?.roundPosition ? 1 : 2;
+    // compared as `<` compares them: an absent roundPosition is NaN, which is before nothing
+    sourceSideNumber = Number(sourceMatchUp.roundPosition) < Number(pairedPreviousMatchUp?.roundPosition) ? 1 : 2;
   } else if (walkoverWinningSide) {
     sourceSideNumber = 3 - walkoverWinningSide;
   }
@@ -1678,6 +1708,26 @@ function advanceFromTarget({
   params,
   stack,
   EXIT,
+}: {
+  pairedPreviousMatchUpIsDoubleExit: boolean;
+  inContextDrawMatchUps: HydratedMatchUp[];
+  nextWinnerMatchUp?: HydratedMatchUp;
+  targetMatchUpDrawPositions: number[];
+  noContextTargetMatchUp: MatchUp;
+  matchUpStatus: MatchUpStatusUnion;
+  DOUBLE_EXIT: MatchUpStatusUnion;
+  targetMatchUp: HydratedMatchUp;
+  drawDefinition: DrawDefinition;
+  walkoverWinningSide?: number;
+  convergedAfterMerge: boolean;
+  targetData: PositionTargets;
+  params: RecursionParams;
+  matchUpsMap: MatchUpsMap;
+  awardsEmptySeat?: boolean;
+  existingExit: boolean;
+  structure?: Structure;
+  EXIT: MatchUpStatusUnion;
+  stack: string;
 }) {
   // when there is an existing 'Double Exit", the created "Exit" is replaced
   // with a "Double Exit" and move on to advancing from this position
@@ -1919,12 +1969,14 @@ function convergeWithStandingExit({
   inContextDrawMatchUps: HydratedMatchUp[];
   nextWinnerMatchUp: HydratedMatchUp;
   drawDefinition: DrawDefinition;
-  arrivalSideNumber: number;
+  arrivalSideNumber?: number;
   storedMatchUp: MatchUp;
   matchUpsMap: MatchUpsMap;
   pending: boolean;
   stack: string;
 }): ResultType | undefined {
+  // an exit with no arrival side converges with nothing
+  if (arrivalSideNumber === undefined) return undefined;
   // the stored matchUp says what stands there now; the hydrated view can be one write behind
   const standing = {
     ...storedMatchUp,
@@ -2029,7 +2081,7 @@ function advanceFromStandingExit({
   stack,
 }: {
   nextTargetData: PositionTargets;
-  params: Parameters<typeof doubleExitAdvancement>[0];
+  params: RecursionParams;
   inContextDrawMatchUps: HydratedMatchUp[];
   matchUpStatus?: MatchUpStatusUnion;
   nextWinnerMatchUp: HydratedMatchUp;
@@ -2080,6 +2132,12 @@ function advanceFromStandingExit({
   return decorateResult({ result: { ...SUCCESS }, stack });
 }
 
+/** a participant stands on the side opposite the exit's; with no exit side there is no opposite side to look on */
+function opponentOpposite(matchUp: HydratedMatchUp, exitSideNumber?: number): boolean {
+  if (exitSideNumber === undefined) return false;
+  return !!matchUp.sides?.some((side) => side?.sideNumber === 3 - exitSideNumber && side?.participantId && !side?.bye);
+}
+
 export function advanceByeAdvancedDrawPosition({
   nextWinnerMatchUpDrawPositions,
   nextWinnerMatchUpHasDrawPosition,
@@ -2093,6 +2151,19 @@ export function advanceByeAdvancedDrawPosition({
   params,
   stack,
   EXIT,
+}: {
+  nextWinnerMatchUpHasDrawPosition: boolean;
+  inContextDrawMatchUps: HydratedMatchUp[];
+  nextWinnerMatchUpDrawPositions: number[];
+  noContextNextWinnerMatchUp?: MatchUp;
+  nextWinnerMatchUp: HydratedMatchUp;
+  matchUpStatus: MatchUpStatusUnion;
+  drawDefinition: DrawDefinition;
+  targetMatchUp: HydratedMatchUp;
+  EXIT: MatchUpStatusUnion;
+  matchUpsMap: MatchUpsMap;
+  params: RecursionParams;
+  stack: string;
 }) {
   // WO/WO advanced by BYE
   if (!noContextNextWinnerMatchUp) return decorateResult({ result: { error: MISSING_MATCHUP }, stack });
@@ -2112,7 +2183,8 @@ export function advanceByeAdvancedDrawPosition({
   });
 
   if (nextWinnerMatchUpHasDrawPosition && !ownPositionOnward) {
-    const nextDrawPositionToAdvance = nextWinnerMatchUpDrawPositions.find(Boolean);
+    // one drawPosition is held (nextWinnerMatchUpHasDrawPosition)
+    const nextDrawPositionToAdvance = nextWinnerMatchUpDrawPositions.find(Boolean) as number;
 
     // WHICH SIDE THE ADVANCING POSITION OCCUPIES — not which side wins.
     //
@@ -2215,9 +2287,7 @@ export function advanceByeAdvancedDrawPosition({
      * is still side 1 — the slot the participant arrives into.
      */
     const exitSideNumber = arrivalSideNumber ?? occupiedSide;
-    const opponentPresent = !!nextWinnerMatchUp.sides?.some(
-      (side) => side?.sideNumber === 3 - exitSideNumber && side?.participantId && !side?.bye,
-    );
+    const opponentPresent = opponentOpposite(nextWinnerMatchUp, exitSideNumber);
 
     /**
      * A PRODUCED EXIT LANDS PENDING UNTIL ITS OPPONENT ARRIVES, past a BYE as anywhere else.
@@ -2262,7 +2332,8 @@ export function advanceByeAdvancedDrawPosition({
 
     let winningSide: number | undefined;
     if (advancingParticipantId || !occupiedSide) winningSide = occupiedSide;
-    else if (!pending) winningSide = 3 - exitSideNumber;
+    // an occupied side is an exit side: there is one here
+    else if (!pending && exitSideNumber !== undefined) winningSide = 3 - exitSideNumber;
 
     /**
      * THE ORIGIN TRAVELS WITH THE EXIT, and until now it did not.
@@ -2438,7 +2509,15 @@ export function advanceByeAdvancedDrawPosition({
  * Deliberately NOT derived from the target's `drawPositions` array, which rule 5 forbids reading
  * the shape of — and which is empty on this path in any case.
  */
-export function getExitArrivalSideNumber({ inContextDrawMatchUps, nextWinnerMatchUp, sourceMatchUp }) {
+export function getExitArrivalSideNumber({
+  inContextDrawMatchUps,
+  nextWinnerMatchUp,
+  sourceMatchUp,
+}: {
+  inContextDrawMatchUps: HydratedMatchUp[];
+  nextWinnerMatchUp?: HydratedMatchUp;
+  sourceMatchUp?: HydratedMatchUp;
+}) {
   if (!sourceMatchUp?.matchUpId || !nextWinnerMatchUp?.matchUpId) return undefined;
 
   if (nextWinnerMatchUp.feedRound) {
@@ -2481,7 +2560,7 @@ export function getExitArrivalSideNumber({ inContextDrawMatchUps, nextWinnerMatc
   // a feeder without a roundPosition cannot be ordered, so the arrival side is unknown
   if (feeders.some(({ roundPosition }: HydratedMatchUp) => typeof roundPosition !== 'number')) return undefined;
   // feeders MUST be sorted by roundPosition — the same ordering getExitWinningSide relies on
-  feeders.sort((a, b) => a.roundPosition - b.roundPosition);
+  feeders.sort((a, b) => (a.roundPosition ?? 0) - (b.roundPosition ?? 0));
 
   const index = feeders.findIndex(({ matchUpId }: HydratedMatchUp) => matchUpId === sourceMatchUp.matchUpId);
   return index === -1 ? undefined : index + 1;

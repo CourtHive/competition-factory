@@ -101,14 +101,20 @@ function handleSuccessCondition(result: typeof SUCCESS, applyPositioning: boolea
   return result;
 }
 
-function getInitialData(params, drawDefinition: DrawDefinition, structureId: string, event: Event | undefined) {
+function getInitialData(
+  // draw generation passes its qualifiersCount along, for a MAIN whose qualifying is a placeholder
+  params: AutomatedPositioningArgs & { qualifiersCount?: number },
+  drawDefinition: DrawDefinition,
+  structureId: string,
+  event: Event | undefined,
+) {
   const result = findStructure({ drawDefinition, structureId });
   if (result.error) return { error: result.error };
   const structure = result.structure;
   if (!structure) return { error: STRUCTURE_NOT_FOUND };
 
   const appliedPolicies: PolicyDefinitions | undefined =
-    params.appliedPolicies ||
+    params.appliedPolicies ??
     getAppliedPolicies({
       drawDefinition,
       structure,
