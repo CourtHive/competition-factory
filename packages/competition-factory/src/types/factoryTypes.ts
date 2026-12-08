@@ -779,6 +779,10 @@ type MinutesMapping = {
   minutes: SchedulingMinutes;
 };
 
+/**
+ * @deprecated No engine method reads or returns this shape. The schedule timing the matchUp getters take is
+ * `ResolvedScheduleTiming`: what `getScheduleTiming` resolves, `ReturnType<typeof getScheduleTiming>['scheduleTiming']`.
+ */
 export type ScheduleTiming = {
   matchUpRecoveryTimes: {
     [key: string]: {
