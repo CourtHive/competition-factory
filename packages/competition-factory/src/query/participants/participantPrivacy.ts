@@ -5,13 +5,26 @@ import { idRecord } from '@Tools/plainRecord';
 import { POLICY_TYPE_PARTICIPANT } from '@Constants/policyConstants';
 import { GroupInfo, PolicyDefinitions } from '@Types/factoryTypes';
 import type { PresenceAttestation } from '@Types/presenceTypes';
+import type { AttributeFilterTemplate } from '@Types/policyShapes';
 
 /**
  * The `participant` attribute template of a supplied participant privacy policy, or `undefined` when
  * no policy was supplied. `undefined` means "no filtering was requested" — never "filter everything".
  */
 export function getParticipantPrivacyTemplate(policyDefinitions?: PolicyDefinitions): any {
-  return policyDefinitions?.[POLICY_TYPE_PARTICIPANT]?.participant;
+  return resolveParticipantTemplate(policyDefinitions?.[POLICY_TYPE_PARTICIPANT]?.participant);
+}
+
+/**
+ * A participant template whose `individualParticipants` is `true` exposes each individual of a pair or team
+ * filtered by the template that applies to the pair itself, never unfiltered and never emptied: `true` is
+ * resolved to that template, as an object sub-template. Any other template is returned as it is.
+ */
+export function resolveParticipantTemplate(template?: AttributeFilterTemplate): AttributeFilterTemplate | undefined {
+  if (template?.individualParticipants !== true) return template;
+  const individualTemplate: AttributeFilterTemplate = { ...template };
+  delete individualTemplate.individualParticipants;
+  return { ...template, individualParticipants: individualTemplate };
 }
 
 /**
