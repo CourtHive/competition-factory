@@ -2,6 +2,7 @@
  * `individualParticipants: true` in a participant privacy template: each individual of a pair is emitted
  * filtered by the template that applies to the pair itself. It exposes no more than the pair's template
  * allows (contacts and addresses stay hidden), and no less (names are emitted, not `{}`).
+ * A list names the attributes each individual shows, each filtered by the pair's template where it holds one.
  * An object sub-template keeps governing the individuals on its own.
  */
 
@@ -48,7 +49,7 @@ const doublesSides = (policyDefinitions: any) => {
   return matchUps.flatMap((matchUp: any) => matchUp.sides ?? []).filter((side: any) => side.participant);
 };
 
-describe('privacy: individualParticipants: true', () => {
+describe('privacy: individualParticipants as true or a list', () => {
   it('the fixture holds the hidden attributes, so their absence is not vacuous', () => {
     generatePrivacyFixture();
     const { participants } = tournamentEngine.getParticipants({ participantFilters: { participantTypes: [PAIR] } });
@@ -84,6 +85,41 @@ describe('privacy: individualParticipants: true', () => {
     for (const pair of participants) {
       expect(pair.individualParticipants).toHaveLength(2);
       pair.individualParticipants.forEach(expectAllowedOnly);
+    }
+  });
+
+  it('a list names the attributes of each individual, each filtered by the pair template', () => {
+    generatePrivacyFixture();
+    const policy = policyWith(['participantId', 'participantName', 'person']);
+    const expectListed = (individual: any) => {
+      expect(Object.keys(individual).sort((a, b) => a.localeCompare(b, 'en'))).toEqual([
+        'participantId',
+        'participantName',
+        'person',
+      ]);
+      expect(individual.participantName).toBeTruthy();
+      expect(Object.keys(individual.person).sort((a, b) => a.localeCompare(b, 'en'))).toEqual([
+        'standardFamilyName',
+        'standardGivenName',
+      ]);
+    };
+
+    const sides = doublesSides(policy);
+    expect(sides.length).toBeGreaterThan(0);
+    for (const side of sides) {
+      expect(side.participant.individualParticipants).toHaveLength(2);
+      side.participant.individualParticipants.forEach(expectListed);
+    }
+
+    const { participants } = tournamentEngine.getParticipants({
+      participantFilters: { participantTypes: [PAIR] },
+      policyDefinitions: policy,
+      withIndividualParticipants: true,
+    });
+    expect(participants.length).toBeGreaterThan(0);
+    for (const pair of participants) {
+      expect(pair.individualParticipants).toHaveLength(2);
+      pair.individualParticipants.forEach(expectListed);
     }
   });
 

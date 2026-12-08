@@ -1,5 +1,6 @@
 import { attributeFilter } from '@Tools/attributeFilter';
 import { idRecord } from '@Tools/plainRecord';
+import { isObject } from '@Tools/objects';
 
 // constants and types
 import { POLICY_TYPE_PARTICIPANT } from '@Constants/policyConstants';
@@ -18,13 +19,26 @@ export function getParticipantPrivacyTemplate(policyDefinitions?: PolicyDefiniti
 /**
  * A participant template whose `individualParticipants` is `true` exposes each individual of a pair or team
  * filtered by the template that applies to the pair itself, never unfiltered and never emptied: `true` is
- * resolved to that template, as an object sub-template. Any other template is returned as it is.
+ * resolved to that template, as an object sub-template. A list names the attributes each individual shows, each
+ * filtered by the pair's template where that holds an object for it. Any other template is returned as it is.
  */
 export function resolveParticipantTemplate(template?: AttributeFilterTemplate): AttributeFilterTemplate | undefined {
-  if (template?.individualParticipants !== true) return template;
-  const individualTemplate: AttributeFilterTemplate = { ...template };
-  delete individualTemplate.individualParticipants;
-  return { ...template, individualParticipants: individualTemplate };
+  const individualParticipants = template?.individualParticipants;
+  if (individualParticipants === true) {
+    const individualTemplate: AttributeFilterTemplate = { ...template };
+    delete individualTemplate.individualParticipants;
+    return { ...template, individualParticipants: individualTemplate };
+  }
+  if (template && Array.isArray(individualParticipants)) {
+    const individualTemplate: AttributeFilterTemplate = {};
+    for (const attribute of individualParticipants) {
+      if (typeof attribute !== 'string') continue;
+      const pairValue = template[attribute];
+      individualTemplate[attribute] = isObject(pairValue) ? pairValue : true;
+    }
+    return { ...template, individualParticipants: individualTemplate };
+  }
+  return template;
 }
 
 /**
