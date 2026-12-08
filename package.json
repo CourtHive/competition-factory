@@ -23,6 +23,7 @@
   },
   "lint-staged": {
     "packages/competition-factory/**/*.{js,ts}": "pnpm --dir packages/competition-factory exec eslint --cache --fix",
+    "documentation/**/*.{js,jsx,mjs,cjs,ts,tsx}": "pnpm --dir documentation exec eslint --fix --max-warnings 0",
     "*": "prettier --ignore-unknown --write"
   },
   "devDependencies": {

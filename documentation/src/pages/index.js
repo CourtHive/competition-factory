@@ -3,7 +3,6 @@ import useBaseUrl from '@docusaurus/useBaseUrl';
 import styles from './styles.module.css';
 import Link from '@docusaurus/Link';
 import Layout from '@theme/Layout';
-import React from 'react';
 
 const features = [
   {
