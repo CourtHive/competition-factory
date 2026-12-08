@@ -124,7 +124,8 @@ export function attachStructures({
   const newStructures = structures?.filter(({ structureId }) => !existingStructureIds?.includes(structureId));
   if (newStructures.length) nextStructures.push(...newStructures);
 
-  const nextLinks = drawDefinition.links && (links.length ? [...drawDefinition.links, ...links] : drawDefinition.links);
+  // a draw that stores no links list is given one for the links attached (as qualifying generation gives one)
+  const nextLinks = links.length ? [...(drawDefinition.links ?? []), ...links] : drawDefinition.links;
 
   // Refuse before writing: the edges are derived on a copy of the draw as it would be, so a malformed link is an
   // error before any link, structure or edge is written (the same trial `storeGoesTo` makes).
@@ -132,7 +133,7 @@ export function attachStructures({
   const trial = addGoesTo({ drawDefinition: makeDeepCopy(candidate, false, true) });
   if (trial.error) return decorateResult({ result: trial, stack });
 
-  if (links.length) drawDefinition.links?.push(...links);
+  if (links.length) (drawDefinition.links ??= []).push(...links);
   drawDefinition.structures = nextStructures;
 
   // addGoesTo writes the stored edges (and loser finishing ranges) of the matchUps that feed the new
