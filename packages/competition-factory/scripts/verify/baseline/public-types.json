@@ -212,7 +212,7 @@
       "param:index": 1
     },
     "findMatchUp": {
-      "ret:index": 7
+      "ret:index": 6
     },
     "findMatchUpFormatTiming": {
       "param:index": 1
@@ -312,7 +312,7 @@
     },
     "getAllStructureMatchUps": {
       "param:index": 4,
-      "ret:index": 6
+      "ret:index": 9
     },
     "getAppliedPolicies": {
       "ret:index": 2

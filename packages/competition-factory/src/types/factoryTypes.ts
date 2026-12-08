@@ -756,7 +756,7 @@ export type GroupInfo = {
   };
 };
 
-export type GroupsMatchUpsResult<M extends GroupedMatchUp = GroupedMatchUp> = {
+export type GroupsMatchUpsResult<M extends MatchUp = GroupedMatchUp> = {
   abandonedMatchUps?: M[];
   completedMatchUps?: M[];
   upcomingMatchUps?: M[];

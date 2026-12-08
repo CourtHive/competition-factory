@@ -12,16 +12,24 @@ import { makeDeepCopy } from '@Tools/makeDeepCopy';
 // constants and types
 import { GetMatchUpsArgs, MatchUpFilters, ResultType } from '@Types/factoryTypes';
 import { MISSING_TOURNAMENT_RECORD } from '@Constants/errorConditionConstants';
-import { Tournament } from '@Types/tournamentTypes';
+import { MatchUp, Tournament } from '@Types/tournamentTypes';
 import { HydratedMatchUp } from '@Types/hydrated';
 
-export function allTournamentMatchUps(params?: GetMatchUpsArgs) {
+/** every matchUp of a tournament: hydrated in context, otherwise the stored matchUps, which carry no parent ids */
+export type AllTournamentMatchUpsResult<M extends MatchUp = MatchUp> = ResultType & { matchUps?: M[] };
+
+/** In context unless `inContext: false`: every matchUp is hydrated; asked for no context, each is the stored matchUp. */
+export function allTournamentMatchUps(
+  params?: GetMatchUpsArgs & { inContext?: true },
+): AllTournamentMatchUpsResult<HydratedMatchUp>;
+// eslint-disable-next-line no-redeclare -- TypeScript overload, not a second implementation
+export function allTournamentMatchUps(params?: GetMatchUpsArgs): AllTournamentMatchUpsResult;
+// eslint-disable-next-line no-redeclare -- TypeScript overload implementation
+export function allTournamentMatchUps(params?: GetMatchUpsArgs): AllTournamentMatchUpsResult {
   return withContextExclusion(params, allTournamentMatchUpsUnredacted);
 }
 
-function allTournamentMatchUpsUnredacted(params?: GetMatchUpsArgs): ResultType & {
-  matchUps?: HydratedMatchUp[];
-} {
+function allTournamentMatchUpsUnredacted(params?: GetMatchUpsArgs): AllTournamentMatchUpsResult {
   const paramsCheck = checkRequiredParameters(params, [{ tournamentRecord: true }]);
   if (paramsCheck.error) return paramsCheck;
 

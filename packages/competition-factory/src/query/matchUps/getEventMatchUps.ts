@@ -10,12 +10,18 @@ import { GetMatchUpsArgs, GroupInfo, GroupsMatchUpsResult } from '@Types/factory
 import { MISSING_EVENT } from '@Constants/errorConditionConstants';
 import type { MatchUp } from '@Types/tournamentTypes';
 import { SUCCESS } from '@Constants/resultConstants';
+import type { HydratedMatchUp } from '@Types/hydrated';
 
-export function eventMatchUps(params: GetMatchUpsArgs) {
+/** In context, every matchUp is hydrated; read without context, each is the stored matchUp, with no parent ids. */
+export function eventMatchUps(params: GetMatchUpsArgs & { inContext: true }): GroupsMatchUpsResult<HydratedMatchUp>;
+// eslint-disable-next-line no-redeclare -- TypeScript overload, not a second implementation
+export function eventMatchUps(params: GetMatchUpsArgs): GroupsMatchUpsResult<MatchUp>;
+// eslint-disable-next-line no-redeclare -- TypeScript overload implementation
+export function eventMatchUps(params: GetMatchUpsArgs): GroupsMatchUpsResult<MatchUp> {
   return withContextExclusion(params, eventMatchUpsUnredacted);
 }
 
-function eventMatchUpsUnredacted(params: GetMatchUpsArgs): GroupsMatchUpsResult {
+function eventMatchUpsUnredacted(params: GetMatchUpsArgs): GroupsMatchUpsResult<MatchUp> {
   let { participants: tournamentParticipants, contextContent, participantMap } = params;
 
   const {

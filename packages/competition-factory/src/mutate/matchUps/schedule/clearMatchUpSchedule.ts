@@ -3,7 +3,7 @@ import { modifyMatchUpNotice } from '@Mutate/notifications/drawNotifications';
 import { matchUpScheduleLocked } from '@Query/matchUp/isScheduleLocked';
 import { allDrawMatchUps } from '@Query/matchUps/getAllDrawMatchUps';
 
-import type { HydratedMatchUpSchedule } from '@Types/tournamentTypes';
+import type { MatchUpSchedule } from '@Types/tournamentTypes';
 
 // constants
 import { MATCHUP_NOT_FOUND, SCHEDULE_LOCKED } from '@Constants/errorConditionConstants';
@@ -39,7 +39,7 @@ const PLACEMENT_ITEM_TYPES = new Set([ASSIGN_COURT, SCHEDULED_DATE, SCHEDULED_TI
 // Map of legacy itemType → first-class MatchUpSchedule attribute for the
 // CODES promotion. clearMatchUpSchedule must wipe BOTH surfaces so that
 // records written in any schemaWriteMode are cleanly reset.
-const ITEM_TYPE_TO_SCHEDULE_ATTR: Record<string, keyof HydratedMatchUpSchedule> = {
+const ITEM_TYPE_TO_SCHEDULE_ATTR: Record<string, keyof MatchUpSchedule> = {
   [ALLOCATE_COURTS]: 'allocatedCourts',
   [ASSIGN_COURT]: 'courtId',
   [ASSIGN_OFFICIAL]: 'official',

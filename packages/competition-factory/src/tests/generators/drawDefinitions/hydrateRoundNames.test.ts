@@ -5,6 +5,7 @@ import { expect, it } from 'vitest';
 
 // Fixtures
 import { POLICY_ROUND_NAMING_DEFAULT } from '@Fixtures/policies/POLICY_ROUND_NAMING_DEFAULT';
+import type { GroupedMatchUp } from '@Types/hydrated';
 
 it('can hydrate roundNames when generating drawDefinitions', () => {
   const participantsCount = 16;
@@ -24,7 +25,8 @@ it('can hydrate roundNames when generating drawDefinitions', () => {
   });
   expect(result.success).toEqual(true);
 
-  const matchUps = getAllDrawMatchUps({ drawDefinition: result.drawDefinition }).matchUps ?? [];
+  // stored matchUps: `hydrateRoundNames` writes the round names onto them
+  const matchUps = (getAllDrawMatchUps({ drawDefinition: result.drawDefinition }).matchUps ?? []) as GroupedMatchUp[];
   const roundNames = matchUps
     .filter((m) => m.roundNumber && m.roundName)
     .map((m) => ({ roundNumber: m.roundNumber, roundName: m.roundName, abbreviatedRoundName: m.abbreviatedRoundName }));

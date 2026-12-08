@@ -19,7 +19,7 @@ import { MISSING_DRAW_DEFINITION, STRUCTURE_NOT_FOUND } from '@Constants/errorCo
 import { POLICY_TYPE_SCHEDULING } from '@Constants/policyConstants';
 import { HydratedParticipant } from '@Types/hydrated';
 import { SUCCESS } from '@Constants/resultConstants';
-import { Participant } from '@Types/tournamentTypes';
+import { MatchUp, Participant } from '@Types/tournamentTypes';
 import { GroupedMatchUp, HydratedMatchUp } from '@Types/hydrated';
 
 /*
@@ -34,14 +34,24 @@ export type GetAllDrawMatchUpsArgs = GetMatchUpsArgs & {
   matchUpsMap?: MatchUpsMap;
 };
 
-export function getAllDrawMatchUps(params: GetAllDrawMatchUpsArgs) {
+/** every matchUp of a draw: hydrated in context, otherwise the stored matchUps, which carry no parent ids */
+export type AllDrawMatchUpsResult<M extends MatchUp = MatchUp> = ResultType & {
+  matchUps?: M[];
+  matchUpsMap?: MatchUpsMap;
+};
+
+/** In context, every matchUp is hydrated; read without context, each is the stored matchUp, with no parent ids. */
+export function getAllDrawMatchUps(
+  params: GetAllDrawMatchUpsArgs & { inContext: true },
+): AllDrawMatchUpsResult<HydratedMatchUp>;
+// eslint-disable-next-line no-redeclare -- TypeScript overload, not a second implementation
+export function getAllDrawMatchUps(params: GetAllDrawMatchUpsArgs): AllDrawMatchUpsResult;
+// eslint-disable-next-line no-redeclare -- TypeScript overload implementation
+export function getAllDrawMatchUps(params: GetAllDrawMatchUpsArgs): AllDrawMatchUpsResult {
   return withContextExclusion(params, getAllDrawMatchUpsUnredacted);
 }
 
-function getAllDrawMatchUpsUnredacted(params: GetAllDrawMatchUpsArgs): ResultType & {
-  matchUps?: HydratedMatchUp[];
-  matchUpsMap?: MatchUpsMap;
-} {
+function getAllDrawMatchUpsUnredacted(params: GetAllDrawMatchUpsArgs): AllDrawMatchUpsResult {
   const stack = 'getAllDrawMatchUps';
   // a copy, so the caller's request is not changed
   const result = getDrawMatchUps({ ...params, requireParticipants: false });
@@ -50,13 +60,13 @@ function getAllDrawMatchUpsUnredacted(params: GetAllDrawMatchUpsArgs): ResultTyp
 
   const { abandonedMatchUps, completedMatchUps, upcomingMatchUps, pendingMatchUps, byeMatchUps, matchUpsMap } = result;
 
-  // Declared hydrated for its callers; read without context, these are the stored matchUps, with no parent ids
-  const matchUps = (abandonedMatchUps ?? []).concat(
+  // read without context, these are the stored matchUps, with no parent ids
+  const matchUps: MatchUp[] = (abandonedMatchUps ?? []).concat(
     ...(completedMatchUps ?? []),
     ...(upcomingMatchUps ?? []),
     ...(pendingMatchUps ?? []),
     ...(byeMatchUps ?? []),
-  ) as HydratedMatchUp[];
+  );
 
   return { matchUps, matchUpsMap };
 }

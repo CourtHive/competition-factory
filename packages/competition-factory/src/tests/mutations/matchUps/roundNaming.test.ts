@@ -215,10 +215,15 @@ it('can return matchUps with roundNames from a OLYMPIC structure', () => {
   });
   expect(result.success).toEqual(true);
 
+  // in context: the structure's name is hydrated, and every assertion below is keyed on it
   const { matchUps } = getAllDrawMatchUps({
     requireParticipants: false,
+    inContext: true,
     drawDefinition,
   });
+  expect(new Set(matchUps?.map(({ structureName }) => structureName))).toEqual(
+    new Set(['East', 'West', 'North', 'South']),
+  );
   matchUps?.forEach((matchUp) => {
     const { abbreviatedRoundName, finishingRound, roundNumber, roundName, structureName } = matchUp;
     if (roundNumber === 1 && structureName === 'East') {
@@ -232,14 +237,15 @@ it('can return matchUps with roundNames from a OLYMPIC structure', () => {
       expect(finishingRound).toEqual(1);
     }
 
-    if (roundNumber === 1 && structureName === 'West') expect(abbreviatedRoundName).toEqual('W-QF');
-    if (roundNumber === 2 && structureName === 'West') expect(abbreviatedRoundName).toEqual('W-SF');
-    if (roundNumber === 3 && structureName === 'West') expect(abbreviatedRoundName).toEqual('W-F');
+    // the playoff structures carry the PLAY_OFF stage's 'P' prefix
+    if (roundNumber === 1 && structureName === 'West') expect(abbreviatedRoundName).toEqual('P-W-QF');
+    if (roundNumber === 2 && structureName === 'West') expect(abbreviatedRoundName).toEqual('P-W-SF');
+    if (roundNumber === 3 && structureName === 'West') expect(abbreviatedRoundName).toEqual('P-W-F');
 
-    if (roundNumber === 1 && structureName === 'North') expect(abbreviatedRoundName).toEqual('N-SF');
-    if (roundNumber === 2 && structureName === 'North') expect(abbreviatedRoundName).toEqual('N-F');
+    if (roundNumber === 1 && structureName === 'North') expect(abbreviatedRoundName).toEqual('P-N-SF');
+    if (roundNumber === 2 && structureName === 'North') expect(abbreviatedRoundName).toEqual('P-N-F');
 
-    if (roundNumber === 1 && structureName === 'South') expect(abbreviatedRoundName).toEqual('S-SF');
-    if (roundNumber === 2 && structureName === 'South') expect(abbreviatedRoundName).toEqual('S-F');
+    if (roundNumber === 1 && structureName === 'South') expect(abbreviatedRoundName).toEqual('P-S-SF');
+    if (roundNumber === 2 && structureName === 'South') expect(abbreviatedRoundName).toEqual('P-S-F');
   });
 });

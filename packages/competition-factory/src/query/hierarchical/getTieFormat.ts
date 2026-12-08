@@ -1,8 +1,9 @@
 import { decorateResult } from '@Functions/global/decorateResult';
 import { resolveTieFormat } from './tieFormats/resolveTieFormat';
 import { copyTieFormat } from './tieFormats/copyTieFormat';
-import { publicFindMatchUp } from '@Acquire/findMatchUp';
 import { findStructure } from '@Acquire/findStructure';
+import { findMatchUp } from '@Acquire/findMatchUp';
+import { makeDeepCopy } from '@Tools/makeDeepCopy';
 
 // constants and types
 import { DrawDefinition, Event, MatchUp, Structure, TieFormat, Tournament } from '@Types/tournamentTypes';
@@ -56,7 +57,9 @@ export function getTieFormat({
     event = tournamentRecord.events?.find((event) => event.eventId === eventId);
   }
 
-  const matchUpResult = publicFindMatchUp({
+  // in context, with the draw and the structure that hold the matchUp
+  const matchUpResult = findMatchUp({
+    inContext: true,
     tournamentRecord,
     drawDefinition,
     matchUpId,
@@ -65,7 +68,7 @@ export function getTieFormat({
   });
 
   if (matchUpId && matchUpResult?.error) {
-    return matchUpResult;
+    return { error: matchUpResult.error };
   } else if (!drawDefinition && matchUpResult?.drawDefinition) {
     drawDefinition = matchUpResult?.drawDefinition;
   }
@@ -98,7 +101,7 @@ export function getTieFormat({
 
   return {
     ...SUCCESS,
-    matchUp: matchUpResult?.matchUp,
+    matchUp: matchUpResult?.matchUp && makeDeepCopy(matchUpResult.matchUp, true, true),
     structureDefaultTieFormat: copyTieFormat(structureDefaultTieFormat),
     eventDefaultTieFormat: copyTieFormat(eventDefaultTieFormat),
     drawDefaultTieFormat: copyTieFormat(drawDefaultTieFormat),
