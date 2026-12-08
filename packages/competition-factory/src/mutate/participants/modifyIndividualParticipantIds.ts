@@ -26,8 +26,11 @@ type ModifyIndividualParticipantIdsArgs = {
  * @param {string[]} individualParticipantIds - new value for individualParticipantIds array
  *
  */
-// prettier-ignore
-export function modifyIndividualParticipantIds({ individualParticipantIds, groupingParticipantId, tournamentRecord }: ModifyIndividualParticipantIdsArgs) {
+export function modifyIndividualParticipantIds({
+  individualParticipantIds,
+  groupingParticipantId,
+  tournamentRecord,
+}: ModifyIndividualParticipantIdsArgs) {
   const stack = 'modifyIndividualParticipantIds';
   if (!tournamentRecord)
     return decorateResult({
