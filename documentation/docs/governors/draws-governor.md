@@ -819,7 +819,8 @@ const { valid, targets } = engine.getAvailableQualifyingTargets({
 //     structuralCapacity: 48, // drawPositionsCount - promisedQualifiers
 //     remainingCapacity: 0, // unfilled - owed - unplaced direct entries: the room a new qualifying has today
 //     availableQualifiersCount: 0, // what attach accepts: structuralCapacity, or, in a fed round with participants
-//     // placed, its qualifier positions not yet fed
+//     // placed, its open qualifier positions less the qualifiers its feeding structures have yet to send (a position
+//     // holding a qualifier of a structure since removed is not open)
 //   },
 // ]
 ```
@@ -1315,11 +1316,21 @@ AD_HOC structures only. For an elimination or round robin structure the result i
 Removes targeted `drawDefinition.structure` and all other child `structures` along with all associated `drawDefinition.links`.
 
 ```js
-const { removedMatchUpIds } = engine.removeStructure({
+const { removedMatchUpIds, removedStructureIds } = engine.removeStructure({
+  force, // optional boolean - remove a structure whose matchUps have scores (otherwise `SCORES_PRESENT`)
   structureId,
   drawId,
 });
 ```
+
+Removing a qualifying structure removes it, the qualifying structures that feed it and their links. Its entries stay
+in the draw, unplaced. The structure it fed keeps its qualifier positions, and any qualifiers already placed there
+keep their positions.
+
+One of several [parallel qualifying structures](./generation/generateDrawDefinition.md) is removed the same way: the
+others, and the qualifiers they have placed, are untouched, and the removed structure's participants return to the
+shared pool as candidates of the remaining structures. The qualifier positions it had not filled are again
+available to a new qualifying structure (`getAvailableQualifyingTargets`); those holding its qualifiers are not.
 
 ---
 
