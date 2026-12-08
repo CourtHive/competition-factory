@@ -883,7 +883,7 @@ function processTieMatchUps(
       roundName: params.roundName,
     };
 
-    return addMatchUpContext({
+    const line = addMatchUpContext({
       dualTieFormat: matchUpWithContext.tieFormat,
       tieDrawPositions: params.drawPositions,
       scheduleVisibilityFilters: params.scheduleVisibilityFilters,
@@ -921,6 +921,9 @@ function processTieMatchUps(
       structure: params.structure,
       context: params.context,
     });
+    // a line is named as its dual: in a round robin, the group (its structureId and structureName) inside the container
+    const { structureId, structureName, containerStructureId } = matchUpWithContext;
+    return containerStructureId ? Object.assign(line, { structureId, structureName, containerStructureId }) : line;
   });
 }
 
