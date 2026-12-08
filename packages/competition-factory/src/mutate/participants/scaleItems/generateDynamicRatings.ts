@@ -46,8 +46,8 @@ type DynamicRatingsArgs = {
   updateParticipantRatings?: boolean;
   removePriorValues?: boolean;
 };
-/** The call's parameters as given: the required ones are checked when the method runs, so no value is assumed here. */
-type DynamicRatingsParams = { [K in keyof DynamicRatingsArgs]?: unknown };
+/** The call's parameters: a caller may hold no record, and the method refuses the call when it runs. */
+type DynamicRatingsParams = Omit<DynamicRatingsArgs, 'tournamentRecord'> & { tournamentRecord?: Tournament };
 type ParticipantRatingSource = {
   participantId: string;
   tournamentRecord: Tournament;
@@ -103,7 +103,7 @@ export function generateDynamicRatings(
     matchUpIds, // matchUpIds to process for ratings when params.matchUps not provided
     asDynamic, // when true, return dynamic scaleName; otherwise return ratingType
     matchUps: suppliedMatchUps, // the matchUps to rate, in place of those named by matchUpIds
-    // the required parameters are checked above; the others are read as the types above describe them
+    // the tournamentRecord is checked above
   } = params as DynamicRatingsArgs;
 
   // a passed policy is checked before anything is computed or written: `{}` or a name is refused, not read
