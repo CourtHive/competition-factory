@@ -12,11 +12,10 @@ import { xa } from '@Tools/extractAttributes';
 
 // constants and types
 import { CANNOT_REMOVE_MAIN_STRUCTURE, SCORES_PRESENT, STRUCTURE_NOT_FOUND } from '@Constants/errorConditionConstants';
-import { DrawDefinition, Event, Structure, Tournament } from '@Types/tournamentTypes';
+import { DrawDefinition, Event, MatchUp, Structure, Tournament } from '@Types/tournamentTypes';
 import { MAIN, QUALIFYING } from '@Constants/drawDefinitionConstants';
 import { POLICY_TYPE_SCORING } from '@Constants/policyConstants';
 import { SUCCESS } from '@Constants/resultConstants';
-import { HydratedMatchUp } from '@Types/hydrated';
 
 type RemoveStructureArgs = {
   tournamentRecord: Tournament;
@@ -180,10 +179,10 @@ function removeReferencesToRemovedMatchUps({
   removedMatchUpIds: string[];
   drawDefinition: DrawDefinition;
 }): {
-  modifiedMatchUps: HydratedMatchUp[];
+  modifiedMatchUps: MatchUp[];
 } {
   const { matchUps } = getAllDrawMatchUps({ drawDefinition });
-  const modifiedMatchUps: HydratedMatchUp[] = [];
+  const modifiedMatchUps: MatchUp[] = [];
   matchUps?.forEach((matchUp) => {
     let modified = false;
     if (matchUp.winnerMatchUpId && removedMatchUpIds.includes(matchUp.winnerMatchUpId)) {

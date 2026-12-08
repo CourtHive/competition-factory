@@ -5,9 +5,16 @@ import { withContextExclusion } from './contextExclusion';
 import { getDrawMatchUps } from './drawMatchUps';
 
 // types
-import { GetMatchUpsArgs, GroupInfo } from '@Types/factoryTypes';
+import { GetMatchUpsArgs, GroupInfo, GroupsMatchUpsResult } from '@Types/factoryTypes';
+import type { MatchUp } from '@Types/tournamentTypes';
+import type { HydratedMatchUp } from '@Types/hydrated';
 
-export function drawMatchUps(params: GetMatchUpsArgs) {
+/** In context, every matchUp is hydrated; read without context, each is the stored matchUp, with no parent ids. */
+export function drawMatchUps(params: GetMatchUpsArgs & { inContext: true }): GroupsMatchUpsResult<HydratedMatchUp>;
+// eslint-disable-next-line no-redeclare -- TypeScript overload, not a second implementation
+export function drawMatchUps(params: GetMatchUpsArgs): GroupsMatchUpsResult<MatchUp>;
+// eslint-disable-next-line no-redeclare -- TypeScript overload implementation
+export function drawMatchUps(params: GetMatchUpsArgs): GroupsMatchUpsResult<MatchUp> {
   return withContextExclusion(params, drawMatchUpsUnredacted);
 }
 
@@ -33,7 +40,7 @@ function drawMatchUpsUnredacted({
   inContext,
   context,
   event,
-}: GetMatchUpsArgs) {
+}: GetMatchUpsArgs): GroupsMatchUpsResult<MatchUp> {
   const { eventId, eventName, endDate, eventType, category, gender } = event ?? {};
 
   const additionalContext = {

@@ -312,7 +312,7 @@
     },
     "getAllStructureMatchUps": {
       "param:index": 4,
-      "ret:index": 6
+      "ret:index": 9
     },
     "getAppliedPolicies": {
       "ret:index": 2

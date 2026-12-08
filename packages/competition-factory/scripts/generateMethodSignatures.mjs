@@ -16,6 +16,21 @@ const { descriptors, directNames } = readDescriptors(ROOT, outputDir);
 // message here for in-repo editors; `postbuild.mjs` injects the same tags into the built declarations, which lose
 // every comment (`removeComments`).
 const { names: deprecated } = loadDeprecations({ REPO_ROOT, PACKAGE_ROOT: ROOT });
+// The matchUp getters typed by the context they return: each source declares a hydrated overload, selected by
+// `inContext`, before the general one, which returns stored matchUps. `EngineMethod` reads only the last overload.
+const CONTEXTUAL = new Set([
+  'allCompetitionMatchUps',
+  'allDrawMatchUps',
+  'allEventMatchUps',
+  'allTournamentMatchUps',
+  'drawMatchUps',
+  'eventMatchUps',
+  'findMatchUp',
+  'getAllDrawMatchUps',
+  'getAllStructureMatchUps',
+  'getCompetitionMatchUps',
+  'tournamentMatchUps',
+]);
 const resolved = descriptors
   .filter((entry) => entry.source)
   .map(({ publicName, source }) => ({ publicName, ...source }));
@@ -49,14 +64,16 @@ lines.push(' * transformed into the engine-call shape — auto-resolved keys (ev
 lines.push(' * drawDefinition, tournamentRecord, etc.) become optional, hint keys');
 lines.push(' * (drawId, eventId, ...) are admitted, and 0-arg calls are allowed on');
 lines.push(' * methods that need nothing beyond engine state. See `EngineMethod`');
-lines.push(' * doc in `engineTypes.ts` for the rationale.');
+lines.push(' * doc in `engineTypes.ts` for the rationale. The matchUp getters typed by');
+lines.push(' * the context they return use `ContextualEngineMethod`, which keeps both');
+lines.push(' * of their overloads.');
 lines.push(' *');
 lines.push(' * Methods not in this map fall through to the `(...args: any[]) => any`');
 lines.push(' * fallback on `FactoryEngineTyped`; that set shrinks as the parser');
 lines.push(' * resolves more of the public surface over time.');
 lines.push(' */');
 lines.push('');
-lines.push("import type { EngineMethod } from './engineTypes';");
+lines.push("import type { ContextualEngineMethod, EngineMethod } from './engineTypes';");
 lines.push('');
 
 const importChunks = [];
@@ -100,9 +117,20 @@ const byPublic = resolved.slice().sort((a, b) => a.publicName.localeCompare(b.pu
 for (const e of byPublic) {
   const deprecation = deprecated.get(e.publicName);
   if (deprecation && deprecation.engine !== false) lines.push(`  /** @deprecated ${deprecation.message} */`);
-  lines.push(`  ${e.publicName}: EngineMethod<typeof ${e.sourceName}>;`);
+  const wrapper = CONTEXTUAL.has(e.publicName) ? 'ContextualEngineMethod' : 'EngineMethod';
+  lines.push(`  ${e.publicName}: ${wrapper}<typeof ${e.sourceName}>;`);
 }
 lines.push('}');
+lines.push('');
+const contextual = byPublic.filter((e) => CONTEXTUAL.has(e.publicName)).map((e) => e.publicName);
+const missing = [...CONTEXTUAL].filter((name) => !contextual.includes(name));
+if (missing.length) {
+  console.error(`[engine-methods] contextual methods not on the engine: ${missing.join(', ')}`);
+  process.exit(1);
+}
+lines.push('/** The matchUp getters typed by the context they return (`ContextualEngineMethod`). */');
+lines.push('export type ContextualMethodName =');
+contextual.forEach((name, index) => lines.push(`  | '${name}'${index === contextual.length - 1 ? ';' : ''}`));
 lines.push('');
 
 const content = lines.join('\n');

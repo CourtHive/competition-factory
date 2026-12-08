@@ -11,7 +11,7 @@ import { findEvent } from './findEvent';
 
 // constants and types
 import { ContextContent, ContextProfile, ParticipantsProfile } from '@Types/factoryTypes';
-import { DrawDefinition, Tournament, Event, Structure } from '@Types/tournamentTypes';
+import { DrawDefinition, Tournament, Event, MatchUp, Structure } from '@Types/tournamentTypes';
 import { HydratedMatchUp } from '@Types/hydrated';
 import {
   DRAW_DEFINITION_NOT_FOUND,
@@ -36,22 +36,38 @@ type FindMatchUpType = {
   event?: Event;
 };
 
-type FindMatchUpResult = {
+type FindMatchUpResult<M extends MatchUp = MatchUp> = {
   drawDefinition?: DrawDefinition;
-  matchUp?: HydratedMatchUp;
   structure?: Structure;
   error?: ErrorType;
+  matchUp?: M;
 };
 
-// a copy of the matchUp, in context unless the caller asks otherwise; the caller's params are not modified
-export function publicFindMatchUp(params: FindMatchUpType): FindMatchUpResult {
+type PublicFindMatchUpResult<M extends MatchUp = MatchUp> = { matchUp?: M; error?: ErrorType };
+
+/**
+ * A copy of the matchUp, in context unless the caller asks otherwise; the caller's params are not modified. Asked for
+ * no context, the copy is of the stored matchUp, which carries none of the parent ids.
+ */
+export function publicFindMatchUp(
+  params: FindMatchUpType & { inContext?: true },
+): PublicFindMatchUpResult<HydratedMatchUp>;
+// eslint-disable-next-line no-redeclare -- TypeScript overload, not a second implementation
+export function publicFindMatchUp(params: FindMatchUpType): PublicFindMatchUpResult;
+// eslint-disable-next-line no-redeclare -- TypeScript overload implementation
+export function publicFindMatchUp(params: FindMatchUpType): PublicFindMatchUpResult {
   const { matchUp, error } = findMatchUp({ ...params, inContext: params.inContext ?? true });
   if (error) return { error };
   if (!matchUp) return { error: MATCHUP_NOT_FOUND };
   return { matchUp: makeDeepCopy(matchUp, true, true) };
 }
 
-export function findMatchUp(params: FindMatchUpType) {
+/** In context, the hydrated matchUp; otherwise the stored one, which carries none of the hydrated parent ids. */
+export function findMatchUp(params: FindMatchUpType & { inContext: true }): FindMatchUpResult<HydratedMatchUp>;
+// eslint-disable-next-line no-redeclare -- TypeScript overload, not a second implementation
+export function findMatchUp(params: FindMatchUpType): FindMatchUpResult;
+// eslint-disable-next-line no-redeclare -- TypeScript overload implementation
+export function findMatchUp(params: FindMatchUpType): FindMatchUpResult {
   return withContextExclusion(params, findMatchUpUnredacted);
 }
 
@@ -148,9 +164,8 @@ function findMatchUpUnredacted({
       event,
     });
 
-    // The published result declares the hydrated shape; asked for no context, this is the stored matchUp, which has
-    // no parent ids
-    return { matchUp: matchUp as HydratedMatchUp | undefined, structure, drawDefinition };
+    // asked for no context, the stored matchUp, which has no parent ids
+    return { matchUp, structure, drawDefinition };
   }
 }
 

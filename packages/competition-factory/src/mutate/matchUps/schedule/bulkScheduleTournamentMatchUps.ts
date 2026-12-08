@@ -8,7 +8,7 @@ import { bulkItem } from '@Mutate/bulkItem';
 
 // constants and types
 import { BYE, completedMatchUpStatuses } from '@Constants/matchUpStatusConstants';
-import { DrawDefinition, Tournament } from '@Types/tournamentTypes';
+import { DrawDefinition, MatchUp, Tournament } from '@Types/tournamentTypes';
 import { PARTIAL_COMMIT, SUCCESS } from '@Constants/resultConstants';
 import { HydratedMatchUp } from '@Types/hydrated';
 import {
@@ -268,7 +268,7 @@ function playedOrderGate({
 type DrawSchedulesArgs = Omit<BulkScheduleMachUpsArgs, 'matchUpIds' | 'matchUpDetails' | 'schedule'> & {
   scheduleOf: (matchUpId: string) => BatchPlacement['schedule'];
   drawDefinition: DrawDefinition;
-  drawMatchUps?: HydratedMatchUp[];
+  drawMatchUps?: MatchUp[];
   lockedMatchUpIds: string[];
   commits: (() => void)[];
   results: BulkScheduleItem[];

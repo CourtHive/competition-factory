@@ -123,7 +123,9 @@ export function getMatchUpDependencies(params: GetMatchUpDependenciesArgs): {
 
   if (positionLinks.length) {
     // without a record, the links are the given draw's: its own matchUps are the ones the links read
-    const drawMatchUps = () => (matchUps?.length ? matchUps : allDrawMatchUps({ drawDefinition }).matchUps);
+    // a draw given alone is read without context: stored matchUps, which `structureOf` places by matchUpId
+    const drawMatchUps = () =>
+      matchUps?.length ? matchUps : (allDrawMatchUps({ drawDefinition }).matchUps as HydratedMatchUp[] | undefined);
     if (!params.coversAllDraws)
       matchUps =
         params.competitionMatchUps ??
@@ -308,7 +310,9 @@ export function getMatchUpDependencies(params: GetMatchUpDependenciesArgs): {
     const goesTo = readGoesTo(drawDefinition);
     if (goesTo?.error) return goesTo;
     if (!matchUps?.length) {
-      matchUps = allDrawMatchUps({ drawDefinition }).matchUps;
+      // Stored matchUps, read without context; the result declares them hydrated. `structureOf` places a stored
+      // matchUp by its matchUpId, as it names no structure.
+      matchUps = allDrawMatchUps({ drawDefinition }).matchUps as HydratedMatchUp[] | undefined;
     }
     // sources before the matchUps they feed, as the competition branch sorts them: a qualifying structure added to a
     // draw follows MAIN in its structures, and its seats then inherited none of the qualifying round's own sources

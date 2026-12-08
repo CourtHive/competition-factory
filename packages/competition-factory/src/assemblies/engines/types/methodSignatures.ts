@@ -11,14 +11,16 @@
  * drawDefinition, tournamentRecord, etc.) become optional, hint keys
  * (drawId, eventId, ...) are admitted, and 0-arg calls are allowed on
  * methods that need nothing beyond engine state. See `EngineMethod`
- * doc in `engineTypes.ts` for the rationale.
+ * doc in `engineTypes.ts` for the rationale. The matchUp getters typed by
+ * the context they return use `ContextualEngineMethod`, which keeps both
+ * of their overloads.
  *
  * Methods not in this map fall through to the `(...args: any[]) => any`
  * fallback on `FactoryEngineTyped`; that set shrinks as the parser
  * resolves more of the public surface over time.
  */
 
-import type { EngineMethod } from './engineTypes';
+import type { ContextualEngineMethod, EngineMethod } from './engineTypes';
 
 import type { getRotatingPartnerRoundPreview } from '@Generators/drawDefinitions/drawTypes/adHoc/rotatingPartners/getRotatingPartnerRoundPreview';
 import type { generateRotatingPartnerRound } from '@Generators/drawDefinitions/drawTypes/adHoc/rotatingPartners/generateRotatingPartnerRound';
@@ -720,12 +722,12 @@ export interface MethodSignatures {
   addVoluntaryConsolationStructure: EngineMethod<typeof addVoluntaryConsolationStructure>;
   adHocPositionSwap: EngineMethod<typeof adHocPositionSwap>;
   aggregateTieFormats: EngineMethod<typeof aggregateTieFormats>;
-  allCompetitionMatchUps: EngineMethod<typeof allCompetitionMatchUps>;
-  allDrawMatchUps: EngineMethod<typeof allDrawMatchUps>;
-  allEventMatchUps: EngineMethod<typeof allEventMatchUps>;
+  allCompetitionMatchUps: ContextualEngineMethod<typeof allCompetitionMatchUps>;
+  allDrawMatchUps: ContextualEngineMethod<typeof allDrawMatchUps>;
+  allEventMatchUps: ContextualEngineMethod<typeof allEventMatchUps>;
   allocateTeamMatchUpCourts: EngineMethod<typeof allocateTeamMatchUpCourts>;
   allPlayoffPositionsFilled: EngineMethod<typeof allPlayoffPositionsFilled>;
-  allTournamentMatchUps: EngineMethod<typeof allTournamentMatchUps>;
+  allTournamentMatchUps: ContextualEngineMethod<typeof allTournamentMatchUps>;
   alternateDrawPositionAssignment: EngineMethod<typeof alternateDrawPositionAssignment>;
   analyzeDraws: EngineMethod<typeof analyzeDraws>;
   analyzeMatchUp: EngineMethod<typeof analyzeMatchUp>;
@@ -814,18 +816,18 @@ export interface MethodSignatures {
   disableTieAutoCalc: EngineMethod<typeof disableTieAutoCalc>;
   disableVenues: EngineMethod<typeof disableVenues>;
   disputeResult: EngineMethod<typeof disputeResult>;
-  drawMatchUps: EngineMethod<typeof drawMatchUps>;
+  drawMatchUps: ContextualEngineMethod<typeof drawMatchUps>;
   drawMatic: EngineMethod<typeof drawMatic>;
   enableCourts: EngineMethod<typeof enableCourts>;
   enableTieAutoCalc: EngineMethod<typeof enableTieAutoCalc>;
   enableVenues: EngineMethod<typeof enableVenues>;
   endorseApplication: EngineMethod<typeof endorseApplication>;
-  eventMatchUps: EngineMethod<typeof eventMatchUps>;
+  eventMatchUps: ContextualEngineMethod<typeof eventMatchUps>;
   filterMatchUps: EngineMethod<typeof filterMatchUps>;
   filterParticipants: EngineMethod<typeof filterParticipants>;
   findDrawDefinition: EngineMethod<typeof publicFindDrawDefinition>;
   findExtension: EngineMethod<typeof findExtension>;
-  findMatchUp: EngineMethod<typeof publicFindMatchUp>;
+  findMatchUp: ContextualEngineMethod<typeof publicFindMatchUp>;
   findMatchUpFormatTiming: EngineMethod<typeof findMatchUpFormatTiming>;
   findParticipant: EngineMethod<typeof publicFindParticipant>;
   findPolicy: EngineMethod<typeof findPolicy>;
@@ -864,10 +866,10 @@ export interface MethodSignatures {
   generateVoluntaryConsolation: EngineMethod<typeof generateVoluntaryConsolation>;
   getAdditionalSeedsAllowance: EngineMethod<typeof getAdditionalSeedsAllowance>;
   getAggregateTeamResults: EngineMethod<typeof getAggregateTeamResults>;
-  getAllDrawMatchUps: EngineMethod<typeof getAllDrawMatchUps>;
+  getAllDrawMatchUps: ContextualEngineMethod<typeof getAllDrawMatchUps>;
   getAllEventData: EngineMethod<typeof getAllEventData>;
   getAllowedMatchUpFormats: EngineMethod<typeof getAllowedMatchUpFormats>;
-  getAllStructureMatchUps: EngineMethod<typeof getAllStructureMatchUps>;
+  getAllStructureMatchUps: ContextualEngineMethod<typeof getAllStructureMatchUps>;
   getApplicableAwardProfileLevels: EngineMethod<typeof getApplicableAwardProfileLevels>;
   getAppliedPolicies: EngineMethod<typeof getAppliedPolicies>;
   getAssignedParticipantIds: EngineMethod<typeof getAssignedParticipantIds>;
@@ -884,7 +886,7 @@ export interface MethodSignatures {
   getCompetitionDateRange: EngineMethod<typeof getCompetitionDateRange>;
   getCompetitionFormat: EngineMethod<typeof getCompetitionFormat>;
   getCompetitionLeaderboard: EngineMethod<typeof getCompetitionLeaderboard>;
-  getCompetitionMatchUps: EngineMethod<typeof getCompetitionMatchUps>;
+  getCompetitionMatchUps: ContextualEngineMethod<typeof getCompetitionMatchUps>;
   getCompetitionParticipants: EngineMethod<typeof getCompetitionParticipants>;
   getCompetitionParticipantState: EngineMethod<typeof getCompetitionParticipantState>;
   getCompetitionPenalties: EngineMethod<typeof getCompetitionPenalties>;
@@ -1254,7 +1256,7 @@ export interface MethodSignatures {
   tallyParticipantResults: EngineMethod<typeof tallyParticipantResults>;
   tieFormatGenderValidityCheck: EngineMethod<typeof tieFormatGenderValidityCheck>;
   toggleParticipantCheckInState: EngineMethod<typeof toggleParticipantCheckInState>;
-  tournamentMatchUps: EngineMethod<typeof tournamentMatchUps>;
+  tournamentMatchUps: ContextualEngineMethod<typeof tournamentMatchUps>;
   transitionAssignmentStatus: EngineMethod<typeof transitionAssignmentStatus>;
   transitionCertificationStatus: EngineMethod<typeof transitionCertificationStatus>;
   transitionEvaluationStatus: EngineMethod<typeof transitionEvaluationStatus>;
@@ -1285,3 +1287,17 @@ export interface MethodSignatures {
   withdrawApplication: EngineMethod<typeof withdrawApplication>;
   withdrawParticipantAtDrawPosition: EngineMethod<typeof withdrawParticipantAtDrawPosition>;
 }
+
+/** The matchUp getters typed by the context they return (`ContextualEngineMethod`). */
+export type ContextualMethodName =
+  | 'allCompetitionMatchUps'
+  | 'allDrawMatchUps'
+  | 'allEventMatchUps'
+  | 'allTournamentMatchUps'
+  | 'drawMatchUps'
+  | 'eventMatchUps'
+  | 'findMatchUp'
+  | 'getAllDrawMatchUps'
+  | 'getAllStructureMatchUps'
+  | 'getCompetitionMatchUps'
+  | 'tournamentMatchUps';

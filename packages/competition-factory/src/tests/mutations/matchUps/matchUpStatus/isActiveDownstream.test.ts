@@ -230,7 +230,7 @@ it('Does mark a downstream as active if we are trying to reset the score for one
   expect(result.error).toEqual(PROPAGATED_EXITS_DOWNSTREAM);
 
   //and make sure that the existing matches have not been changed
-  matchUps = defined(tournamentEngine.allDrawMatchUps({ drawId }).matchUps, 'matchUps');
+  matchUps = defined(tournamentEngine.allDrawMatchUps({ drawId, inContext: true }).matchUps, 'matchUps');
   matchUp = matchUps.find((matchUp) => matchUp.matchUpId === matchUpId);
   expect(matchUp?.matchUpStatus).toEqual(COMPLETED);
   westLoserMatchUp = matchUps.find((mU) => mU.matchUpId === matchUp?.loserMatchUpId);
