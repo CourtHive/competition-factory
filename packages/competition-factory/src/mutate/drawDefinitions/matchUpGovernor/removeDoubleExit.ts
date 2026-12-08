@@ -78,6 +78,12 @@ export type RemoveDoubleExitArgs = {
   event?: Event;
 };
 
+/** one level down the unwind: the record and event are named, whatever the first level was given */
+type UnwindLevelArgs = RemoveDoubleExitArgs & {
+  tournamentRecord: Tournament | undefined;
+  event: Event | undefined;
+};
+
 type ConditionallyRemoveDrawPositionArgs = Omit<RemoveDoubleExitArgs, 'targetData' | 'matchUp'> & {
   targetMatchUp: HydratedMatchUp;
   sourceMatchUp?: MatchUp;
@@ -819,19 +825,23 @@ export function conditionallyRemoveDrawPosition(params: ConditionallyRemoveDrawP
     });
     return { ...SUCCESS };
   }
-  let result = removeDoubleExit({
+  // the record and event go down every level: the writes below read them at any depth, as at the first
+  const next: UnwindLevelArgs = {
     structure: targetStructure ?? structure,
+    tournamentRecord: params.tournamentRecord,
     targetData: nextTargetData,
     // its exit stands and only the winner it sent on is taken back: the walk follows that winner, not its loser
     winnerOnly: ownResultStands,
     matchUp: targetMatchUp,
     inContextDrawMatchUps,
+    event: params.event,
     withdrawnSourceIds,
     appliedPolicies,
     drawDefinition,
     matchUpsMap,
     iteration,
-  });
+  };
+  let result = removeDoubleExit(next);
   if (result.error) return decorateResult({ result, stack });
 
   /**
