@@ -203,7 +203,10 @@ export function getDrawMatchUps(params: GetAllDrawMatchUpsArgs): GroupsMatchUpsR
     // the filter reads a stored matchUp's own attributes, and the parent ids only of one read in context
     let matchUps = grouped as HydratedMatchUp[];
     if (matchUpFilters) {
-      matchUps = filterMatchUps({ matchUps, ...matchUpFilters });
+      // each structure's read answered the stage filters with the structure, which the stored matchUps gathered here
+      // no longer name; with nextMatchUps the read applied no filter, and its matchUps are in context and state both
+      const { stages, stageSequences, ...structureApplied } = matchUpFilters;
+      matchUps = filterMatchUps({ matchUps, ...(nextMatchUps ? matchUpFilters : structureApplied) });
     }
     if (contextFilters) {
       matchUps = filterMatchUps({
