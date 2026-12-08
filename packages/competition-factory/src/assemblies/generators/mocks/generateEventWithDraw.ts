@@ -19,6 +19,7 @@ import { countedGenders } from './generatePersons';
 import { definedAttributes } from '@Tools/definedAttributes';
 import { rebuildPairsAsMixed } from './rebuildPairsAsMixed';
 import { withMockCollectionIds } from './mockCollectionIds';
+import { participantIdPrefix } from './participantIdPrefix';
 import { coercedGender } from '@Helpers/coercedGender';
 import { processTieFormat } from './processTieFormat';
 import { drawProfileArgs } from './drawProfileArgs';
@@ -224,7 +225,12 @@ function generateEventParticipants({
     individualParticipantCount = teamShape.individualParticipantCount;
   }
 
-  const idPrefix = participantsProfile?.idPrefix ? `D-${drawIndex}-${participantsProfile?.idPrefix}` : undefined;
+  const idPrefix = participantIdPrefix({
+    idPrefix: participantsProfile?.idPrefix,
+    index: drawIndex,
+    tournamentRecord,
+    kind: 'D',
+  });
 
   const result = generateParticipants({
     ...participantsProfile,

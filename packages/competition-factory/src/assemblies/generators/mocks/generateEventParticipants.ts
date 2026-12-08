@@ -2,6 +2,7 @@ import { isMatchUpEventType } from '@Helpers/matchUpEventTypes/isMatchUpEventTyp
 import { getParticipantId } from '@Functions/global/extractors';
 import { generateParticipants } from './generateParticipants';
 import { rebuildPairsAsMixed } from './rebuildPairsAsMixed';
+import { participantIdPrefix } from './participantIdPrefix';
 import { addParticipantsRecorded, storedParticipants } from './recordedWrites';
 import { coercedGender } from '@Helpers/coercedGender';
 import { isGendered } from '@Validators/isGendered';
@@ -62,9 +63,13 @@ export function generateEventParticipants(params: GenerateEventParticipantsArgs)
   const isMixedDoubles = eventParticipantType === PAIR && coercedGender(gender) === MIXED;
   const gendersCount = isMixedDoubles ? { [MALE]: participantsCount, [FEMALE]: participantsCount } : undefined;
 
-  // the event index keeps prefixed IDs distinct between events; a caller that has none gets the bare prefix
-  const eventSegment = eventIndex == null ? '' : `${eventIndex}-`;
-  const idPrefix = participantsProfile.idPrefix ? `E-${eventSegment}${participantsProfile.idPrefix}` : undefined;
+  // the event index keeps prefixed IDs distinct between events
+  const idPrefix = participantIdPrefix({
+    idPrefix: participantsProfile.idPrefix,
+    index: eventIndex,
+    tournamentRecord,
+    kind: 'E',
+  });
   const generated = generateParticipants({
     ...participantsProfile,
     // the most specific setting wins: the eventProfile's, then its participantsProfile's, then the call's
