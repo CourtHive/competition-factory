@@ -59,6 +59,7 @@
 
 - Expect category age limits to resolve on the right day of the right year: on December 31 (and, for a minimum age, January 1) the boundary was a year off (U18 on 2026-12-31 admitted everyone born in 2008). Read `14O` as at least 14 and `O14` as at least 15, a birthday on the considered date counting (7.x required 15 for `14O` and admitted 14 for `O14`); a stated `ageMin` is at least `ageMin`. [#6967](https://github.com/CourtHive/competition-factory/pull/6967)
 - Expect `generateEventsFromTieFormat` with `addEntriesFromTeams` to enrol the team members of sex OTHER in a generated OTHER event (7.x gave it no members). [#6967](https://github.com/CourtHive/competition-factory/pull/6967)
+- Expect published and hydrated schedules to honour per-draw and per-event settings they ignored: an event's display settings for one draw (`displaySettings.draws[drawId]`) now apply to that draw's matchUps (only `draws.default` did, so schedule attributes a draw hides were shown), and `scheduleVisibilityFilters` with `eventIds` or `drawIds` now shows the schedules of the listed events and draws (every schedule was hidden). [#6975](https://github.com/CourtHive/competition-factory/pull/6975)
 
 <!-- part: options -->
 

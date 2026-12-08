@@ -20,12 +20,13 @@ export function getSourceDrawPositionRanges({
   structureId,
   matchUpsMap,
 }: {
-  drawDefinition: DrawDefinition;
-  matchUpsMap: MatchUpsMap;
+  drawDefinition?: DrawDefinition;
+  matchUpsMap?: MatchUpsMap;
   structureId: string;
 }): any {
   const paramsCheck = requireParams({ drawDefinition, structureId }, [DRAW_DEFINITION, STRUCTURE_ID]);
-  if (paramsCheck.error) return paramsCheck;
+  // a missing drawDefinition is the check's refusal
+  if (paramsCheck.error || !drawDefinition) return paramsCheck;
 
   const { structure } = findStructure({ drawDefinition, structureId });
   if (structure?.stage !== CONSOLATION) return { error: INVALID_STAGE, info: 'Structure is not CONSOLATION stage' };

@@ -487,7 +487,6 @@ function processEvent({
         getRelevantParticipantIds,
         withScheduleItems,
         tournamentRecord,
-        drawDefinitions,
         scheduleAnalysis,
         participantMap,
         nextMatchUps,
@@ -758,7 +757,6 @@ function processEventMatchUp({
   getRelevantParticipantIds,
   withScheduleItems,
   tournamentRecord,
-  drawDefinitions,
   scheduleAnalysis,
   participantMap,
   nextMatchUps,
@@ -766,7 +764,6 @@ function processEventMatchUp({
   matchUp,
 }: Pick<ParticipantEntryArgs, 'withScheduleItems' | 'tournamentRecord' | 'scheduleAnalysis' | 'participantMap'> & {
   getRelevantParticipantIds: RelevantParticipantIds;
-  drawDefinitions: DrawDefinition[];
   nextMatchUps?: boolean;
   withOpts: ParticipantEntryOptions;
   matchUp: HydratedMatchUp;
@@ -811,8 +808,6 @@ function processEventMatchUp({
   };
 
   processSides({
-    tournamentRecord,
-    drawDefinitions,
     ...baseAttrs,
     ...withOpts,
     matchUpStatus,

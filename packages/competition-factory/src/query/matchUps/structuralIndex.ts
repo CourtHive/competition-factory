@@ -393,7 +393,9 @@ function indexMatchUp({
     roundNumber,
     matchUp,
   }).map((side) =>
-    participantIds.has(side.participantId) ? { ...side, participant: { participantId: side.participantId } } : side,
+    side.participantId !== undefined && participantIds.has(side.participantId)
+      ? { ...side, participant: { participantId: side.participantId } }
+      : side,
   );
 
   const entry = {

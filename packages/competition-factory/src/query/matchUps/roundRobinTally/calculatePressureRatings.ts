@@ -22,15 +22,27 @@ function eloRating(ratings: HydratedParticipant['ratings']): number | undefined 
   return typeof rating === 'number' && Number.isFinite(rating) ? rating : undefined;
 }
 
-export function calculatePressureRatings({ participantResults, sides, score }) {
+export function calculatePressureRatings({
+  participantResults,
+  sides,
+  score,
+}: {
+  /** the ledger entries the pressure scores and rating variations are recorded on */
+  participantResults: Record<string, { pressureScores: number[]; ratingVariation: number[] }>;
+  /** in context a side's participant carries its ratings; a stored side's participant has none, and gives no pressure */
+  sides?: (Pick<Side, 'sideNumber' | 'participantId'> & {
+    participant?: Partial<Pick<HydratedParticipant, 'participantId' | 'ratings'>>;
+  })[];
+  score?: Score;
+}) {
   // calculate gamesWon times opponent rating
-  const side1 = sides?.find(({ sideNumber }: Side) => sideNumber === 1);
-  const side2 = sides?.find(({ sideNumber }: Side) => sideNumber === 2);
+  const side1 = sides?.find(({ sideNumber }) => sideNumber === 1);
+  const side2 = sides?.find(({ sideNumber }) => sideNumber === 2);
   const side1ratings = side1?.participant?.ratings;
   const side2ratings = side2?.participant?.ratings;
   // a side's results are recorded on its participant's ledger entry: a side without one has nowhere to record them
-  const side1Results = participantResults[side1?.participantId];
-  const side2Results = participantResults[side2?.participantId];
+  const side1Results = side1?.participantId ? participantResults[side1.participantId] : undefined;
+  const side2Results = side2?.participantId ? participantResults[side2.participantId] : undefined;
   if (side1ratings?.[SINGLES] && side2ratings?.[SINGLES] && side1Results && side2Results) {
     const side1ConvertedRating = eloRating(side1ratings);
     const side2ConvertedRating = eloRating(side2ratings);
