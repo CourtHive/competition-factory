@@ -15,6 +15,7 @@ import { isValidExtension } from '@Validators/isValidExtension';
 import { withMockCollectionIds } from './mockCollectionIds';
 import { coercedGender } from '@Helpers/coercedGender';
 import { generateFlights } from './generateFlights';
+import { profileEvent } from './profileEvent';
 import { UUID } from '@Tools/UUID';
 
 // constants
@@ -24,10 +25,57 @@ import { MAIN } from '@Constants/drawDefinitionConstants';
 import { INVALID_VALUES } from '@Constants/errorConditionConstants';
 import { OTHER } from '@Constants/genderConstants';
 
+// types
+import type { MockCompletionOptions, MockEventProfile, MockParticipantsProfile } from '@Types/mocksTypes';
+import type { GenerateEventWithDrawArgs } from './generateEventWithDraw';
+import type { Tournament } from '@Types/tournamentTypes';
+
+type GenerateEventWithFlightsArgs = MockCompletionOptions & {
+  deferredOutcomes?: GenerateEventWithDrawArgs['deferredOutcomes'];
+  participantsProfile?: MockParticipantsProfile;
+  ratingsParameters?: Record<string, unknown>;
+  useExistingParticipants?: boolean;
+  allUniqueParticipantIds: string[];
+  autoEntryPositions?: boolean;
+  hydrateCollections?: boolean;
+  eventProfile: MockEventProfile;
+  tournamentRecord: Tournament;
+  random?: () => number;
+  /** the position of the eventProfile in the call, which names it in a refusal; the eventIndex when absent */
+  profileIndex?: number;
+  eventIndex?: number;
+  startDate?: string;
+  publish?: boolean;
+  isMock?: boolean;
+  uuids?: string[];
+};
+
+type BuildEventObjectArgs = Pick<
+  MockEventProfile,
+  | 'policyDefinitions'
+  | 'eventExtensions'
+  | 'surfaceCategory'
+  | 'processCodes'
+  | 'discipline'
+  | 'eventLevel'
+  | 'timeItems'
+  | 'tieFormat'
+  | 'ballType'
+  | 'category'
+  | 'gender'
+> & {
+  eventType: NonNullable<MockEventProfile['eventType']>;
+  categoryName?: string;
+  eventProfile: MockEventProfile;
+  profileIndex?: number;
+  eventName: string;
+  eventId: string;
+};
+
 // a gender outside the gender vocabulary (MALE, FEMALE, MIXED, ANY) is refused; OTHER is a sex, not a gender
 const isUnrecognisedGender = (gender?: string) => !!gender && coercedGender(gender) === OTHER;
 
-export function generateEventWithFlights(params) {
+export function generateEventWithFlights(params: GenerateEventWithFlightsArgs) {
   const {
     allUniqueParticipantIds,
     useExistingParticipants,
@@ -74,10 +122,11 @@ export function generateEventWithFlights(params) {
 
   const eventId = eventProfile.eventId || UUID(undefined, random);
   const tieFormat =
+    // eslint-disable-next-line @typescript-eslint/prefer-nullish-coalescing -- a falsy value falls through, as before
     (eventProfile.tieFormat && withMockCollectionIds(eventProfile.tieFormat, { eventId, isMock })) ||
     (eventType === TEAM
       ? tieFormatDefaults({
-          event: { eventId, category, gender },
+          event: profileEvent({ eventId, category, gender }),
           hydrateCollections,
           isMock,
         })
@@ -250,11 +299,11 @@ function buildEventObject({
   eventId,
   gender,
   categoryName,
-}) {
+}: BuildEventObjectArgs) {
   let { eventAttributes } = eventProfile;
   if (typeof eventAttributes !== 'object') eventAttributes = {};
 
-  const newEvent = {
+  const newEvent = profileEvent({
     ...eventAttributes,
     surfaceCategory,
     processCodes,
@@ -267,7 +316,7 @@ function buildEventObject({
     category,
     eventId,
     gender,
-  };
+  });
 
   if (eventExtensions?.length && Array.isArray(eventExtensions)) {
     const extensions = eventExtensions.filter((extension) => isValidExtension({ extension }));
@@ -279,7 +328,7 @@ function buildEventObject({
   }
 
   const option = `eventProfiles[${profileIndex}].policyDefinitions`;
-  const policyRefusal = attachProfilePolicies({ policyDefinitions, event: newEvent as any, option });
+  const policyRefusal = attachProfilePolicies({ policyDefinitions, event: newEvent, option });
   if (policyRefusal) return policyRefusal;
 
   if (newEvent.category) newEvent.category.categoryName = categoryName;
