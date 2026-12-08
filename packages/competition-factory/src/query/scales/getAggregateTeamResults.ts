@@ -154,7 +154,11 @@ function tallySide({
   const participantId = side.participant?.participantId;
   const teamName = teamParticipant?.participantName;
   const sideNumber = side.sideNumber;
-  const individualParticipantIds = side.participant?.individualParticipantIds ?? (participantId ? [participantId] : []);
+  // An absent participantId reads as no individuals. An empty one is kept as the falsy value it is, which has no
+  // forEach, exactly as before: the cast states only what every participantId that reaches here is.
+  // eslint-disable-next-line @typescript-eslint/prefer-nullish-coalescing -- a falsy value falls through, as before
+  const individualParticipantIds = (side.participant?.individualParticipantIds ||
+    ((participantId && [participantId]) ?? [])) as string[];
 
   individualParticipantIds.forEach((individualParticipantId: string) => {
     if (individualParticipantId && !individualResults[individualParticipantId]) {

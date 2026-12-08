@@ -621,7 +621,8 @@ function processDrawEntries({
   const scaleNames = [category?.categoryName, category?.ageCategoryCode].filter(Boolean);
   const { structures = [], drawOrder, drawName, drawType, startDate, endDate } = drawDefinition ?? {};
   const flight = flights?.find((flight: Flight) => flight.drawId === drawId);
-  const entries = drawDefinition?.entries ?? flight?.drawEntries ?? [];
+  // eslint-disable-next-line @typescript-eslint/prefer-nullish-coalescing -- a falsy value falls through, as before
+  const entries = drawDefinition?.entries || flight?.drawEntries || [];
   const flightNumber = flight?.flightNumber;
 
   // already in structureSort order: processEvent reads a sorted view of the draw
@@ -1317,7 +1318,8 @@ function computeRankingProfileForParticipant({
         const participation = participantAggregator.structureParticipation[structureId];
         if (!participation) return undefined;
 
-        finishingPositionRange ??= participation?.finishingPositionRange;
+        // eslint-disable-next-line @typescript-eslint/prefer-nullish-coalescing -- a falsy value is replaced, as before
+        if (!finishingPositionRange) finishingPositionRange = participation?.finishingPositionRange;
         if (diff(finishingPositionRange) > diff(participation?.finishingPositionRange))
           finishingPositionRange = participation?.finishingPositionRange;
 
