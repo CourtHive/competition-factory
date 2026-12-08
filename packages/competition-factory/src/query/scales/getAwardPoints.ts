@@ -1,7 +1,12 @@
+import { awardNumber, unreadableAward } from './awardValue';
 import { getTargetElement } from './getTargetElement';
-import { awardNumber } from './awardValue';
 import { isObject } from '@Tools/objects';
+
+// constants and types
+import { INVALID_VALUES } from '@Constants/errorConditionConstants';
+import type { ErrorType } from '@Constants/errorConditionConstants';
 import type { FlightConfig } from '@Types/rankingTypes';
+import type { UnreadableAward } from './awardValue';
 
 type GetAwardPointsArgs = {
   participantWon?: boolean;
@@ -11,6 +16,14 @@ type GetAwardPointsArgs = {
   flights?: FlightConfig;
   level?: number;
 };
+type AwardPointsResult = {
+  awardPoints: number;
+  awardDefined: boolean;
+  requireWin: boolean | undefined;
+  /** `INVALID_VALUES` when the definition holds an award written as text that names no number; `info` says where */
+  error?: ErrorType;
+  info?: UnreadableAward & { param: string };
+};
 export function getAwardPoints({
   participantWon,
   flightNumber,
@@ -18,7 +31,14 @@ export function getAwardPoints({
   drawSize,
   flights,
   level,
-}: GetAwardPointsArgs) {
+}: GetAwardPointsArgs): AwardPointsResult {
+  // refused before anything is resolved: an award that cannot be read is not a position left without points
+  const unreadable = unreadableAward(valueObj, 'valueObj');
+  if (unreadable) {
+    const info = { param: 'valueObj', ...unreadable };
+    return { error: INVALID_VALUES, info, awardPoints: 0, awardDefined: false, requireWin: undefined };
+  }
+
   const getFlightValue = (flightNumber: number | undefined, targetElement: unknown): unknown => {
     if (!flightNumber) return;
     if (Array.isArray(targetElement)) {
