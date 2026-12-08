@@ -8,7 +8,6 @@ import type { PositioningConflict, StagePositioningReport } from '@Mutate/drawDe
 import { hydrateRoundNames } from '@Mutate/drawDefinitions/hydrateRoundNames';
 import { getDrawFormat } from '@Generators/drawDefinitions/getDrawFormat';
 import { nonTeamTieFormatRefusal, storedNonTeamTieFormatRefusal } from '@Validators/nonTeamTieFormat';
-import { findSharedRoundTarget } from '@Helpers/entries/qualifyingRoundTargets';
 import { getParticipants } from '@Query/participants/getParticipants';
 import { decorateResult } from '@Functions/global/decorateResult';
 import { withDraftWrites } from '@Global/state/withDraftWrites';
@@ -84,17 +83,6 @@ function generateDrawDefinitionDraft(params: GenerateDrawDefinitionArgs): Result
       info: 'generate a qualifying-only draw with qualifyingOnly and qualifyingProfiles',
       result: { error: INVALID_STAGE },
       context: { stage },
-      stack,
-    });
-  }
-
-  // an absent roundTarget is round 1: two qualifying profiles feeding the same MAIN round are refused
-  const sharedRoundTarget = findSharedRoundTarget(params.qualifyingProfiles);
-  if (sharedRoundTarget !== undefined) {
-    return decorateResult({
-      info: 'each qualifying profile needs a distinct roundTarget',
-      context: { roundTarget: sharedRoundTarget },
-      result: { error: INVALID_VALUES },
       stack,
     });
   }

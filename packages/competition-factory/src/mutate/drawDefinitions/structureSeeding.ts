@@ -1,5 +1,6 @@
 import { initializeStructureSeedAssignments } from '@Mutate/drawDefinitions/positionGovernor/initializeSeedAssignments';
 import { assignSeed } from '@Mutate/drawDefinitions/entryGovernor/seedAssignment';
+import { getSiblingPositionedIds } from '@Helpers/entries/qualifyingSiblings';
 import { resolveScaleValueNumber } from '@Query/scales/resolveScaleValue';
 import { getValidSeedBlocks } from '@Query/drawDefinition/seedGetter';
 import { findExtension } from '@Helpers/extensions/findExtension';
@@ -43,7 +44,16 @@ export type StructureSeedingArgs = {
 };
 type EnteredSeedingArgs = StructureSeedingArgs & { enteredParticipantIds: string[] };
 
-function getStageEntries({ entries, stage, stageSequence, roundTarget }: StructureSeedingArgs) {
+function getStageEntries({
+  drawDefinition,
+  stageSequence,
+  structureId,
+  roundTarget,
+  entries,
+  stage,
+}: StructureSeedingArgs) {
+  // parallel qualifying structures share one pool: a structure seeds none positioned in its siblings
+  const siblingPositionedIds = getSiblingPositionedIds({ drawDefinition, structureId });
   return entries.filter((entry) => {
     const entryRoundTarget = findExtension({
       name: ROUND_TARGET,
@@ -55,7 +65,8 @@ function getStageEntries({ entries, stage, stageSequence, roundTarget }: Structu
       (!stageSequence || !entry.entryStageSequence || entry.entryStageSequence === stageSequence) &&
       (!roundTarget || !entryRoundTarget || entryRoundTarget === roundTarget) &&
       !!entry.entryStatus &&
-      DIRECT_ENTRY_STATUSES.includes(entry.entryStatus)
+      DIRECT_ENTRY_STATUSES.includes(entry.entryStatus) &&
+      !siblingPositionedIds.has(entry.participantId)
     );
   });
 }

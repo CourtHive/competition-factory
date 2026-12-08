@@ -10,14 +10,24 @@ export function sortByRoundTarget<T extends RoundTargeted>(profiles: T[]): T[] {
   return profiles.toSorted((a, b) => resolveRoundTarget(a) - resolveRoundTarget(b));
 }
 
-/** The first resolved `roundTarget` that two profiles share, or undefined when each profile's is distinct. */
-export function findSharedRoundTarget(profiles?: RoundTargeted[]): number | undefined {
-  if (!Array.isArray(profiles)) return undefined;
-  const seen = new Set<number>();
+/**
+ * Profiles that share a resolved `roundTarget` are parallel qualifying structures into the same MAIN round. Returns, for
+ * each profile (by its index in the caller's array), its 1-based ordinal among the profiles feeding its round, or
+ * undefined when it is the only one.
+ */
+export function getParallelOrdinals(profiles?: RoundTargeted[]): (number | undefined)[] {
+  if (!Array.isArray(profiles)) return [];
+  const counts = new Map<number, number>();
   for (const profile of profiles) {
     const roundTarget = resolveRoundTarget(profile);
-    if (seen.has(roundTarget)) return roundTarget;
-    seen.add(roundTarget);
+    counts.set(roundTarget, (counts.get(roundTarget) ?? 0) + 1);
   }
-  return undefined;
+  const ordinals = new Map<number, number>();
+  return profiles.map((profile) => {
+    const roundTarget = resolveRoundTarget(profile);
+    if ((counts.get(roundTarget) ?? 0) < 2) return undefined;
+    const ordinal = (ordinals.get(roundTarget) ?? 0) + 1;
+    ordinals.set(roundTarget, ordinal);
+    return ordinal;
+  });
 }

@@ -998,6 +998,16 @@ export type GenerateDrawDefinitionArgs = {
   roundOffsetLimit?: number;
   ignoreStageSpace?: boolean;
   qualifyingProfiles?: QualifyingProfile[];
+  /**
+   * How qualifying profiles sharing a roundTarget share the qualifying pool: SEEDED (split by `scaleAttributes` with
+   * `splitMethod`), RANDOM (shuffled with `random`; seeds kept apart) or OPERATOR (nobody positioned). Profiles naming
+   * `participantIds` take those. Default: SEEDED when `scaleAttributes` are given, otherwise RANDOM.
+   */
+  qualifyingGroupMethod?: string;
+  /** SEEDED qualifying groups: SPLIT_SHUTTLE (default), SPLIT_WATERFALL or SPLIT_LEVEL_BASED, as flights are split */
+  splitMethod?: string;
+  /** SEEDED qualifying groups: the scale the pool is ordered by; with RANDOM, the scale that keeps seeds apart */
+  scaleAttributes?: ScaleAttributes;
   drawMatic?: DrawMaticArgs;
   qualifyingOnly?: boolean;
   drawType?: DrawTypeUnion;
