@@ -1,6 +1,5 @@
 import { parseCategoryAgeDetails, type CategoryAgeDetails } from '@Helpers/categories/parseCategoryAgeDetails';
 import { decorateResult } from '@Functions/global/decorateResult';
-import { categoryTypeRefusal } from './categoryTypeRefusal';
 import { competitionUtcDate } from '@Tools/clock';
 import { isObject } from '@Tools/objects';
 import { isNumeric } from '@Tools/math';
@@ -15,8 +14,6 @@ function isCategoryObject(value: unknown): value is Record<string, unknown> {
 
 export function validateCategory({ category }: { category?: unknown }): ResultType & CategoryAgeDetails {
   if (!isCategoryObject(category)) return { error: INVALID_VALUES };
-  const typeRefusal = categoryTypeRefusal(category);
-  if (typeRefusal) return decorateResult({ result: { error: typeRefusal.error }, context: typeRefusal.context });
 
   // no tournament here, so the competition's UTC date, as the engine method resolves it without one
   const categoryDetails = parseCategoryAgeDetails({ category, today: () => ({ date: competitionUtcDate() }) });
