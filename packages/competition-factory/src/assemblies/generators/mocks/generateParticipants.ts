@@ -45,6 +45,15 @@ function sideParticipantsCountOf({
   return teamsOnly ? 0 : (doubles && 2) || (team && (teamSize ?? 8)) || 1;
 }
 
+/** a [first, last] pair of ranking positions, as numbers: a numeric string concatenates when its bound is extended */
+function isRankingRange(rankingRange: unknown): rankingRange is readonly [number, number] {
+  return (
+    Array.isArray(rankingRange) &&
+    rankingRange.length === 2 &&
+    rankingRange.every((r) => typeof r === 'number' && Number.isFinite(r))
+  );
+}
+
 /** the persons a generation with these params draws */
 export function individualParticipantsCountOf(params: GenerateParticipantsArgs): number {
   const { individualParticipants, participantsCount = 32, participantType, matchUpType, teamSize = 8 } = params;
@@ -464,8 +473,13 @@ type GenRatingsArgs = {
 
 function genRatings(params: GenRatingsArgs): GeneratedScales {
   const { category, scaledParticipantsCount, ratingsParameters, participantType, random, ratingsValues = [] } = params;
-  // eslint-disable-next-line @typescript-eslint/prefer-nullish-coalescing -- a falsy value falls through, as before
-  const rankingRange = category.rankingRange || params.rankingRange || [1, 1000];
+  // a category's own range is read as the top-level one is, both bounds included (the upper is exclusive below); one
+  // that is not a [first, last] pair is refused rather than generating no rankings or the wrong ones
+  if (category.rankingRange && !isRankingRange(category.rankingRange))
+    return { error: INVALID_VALUES, info: 'a category rankingRange is a [first, last] pair of numbers' };
+  const rankingRange = category.rankingRange
+    ? [category.rankingRange[0], category.rankingRange[1] + 1]
+    : params.rankingRange;
   const doublesRankings: Record<string, number[]> = {},
     singlesRankings: Record<string, number[]> = {},
     singlesRatings: Record<string, unknown[]> = {},
