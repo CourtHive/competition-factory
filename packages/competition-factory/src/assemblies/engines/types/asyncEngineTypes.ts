@@ -2,11 +2,22 @@ import type { AsyncEngineDirectMethod } from './asyncEngineDirectMethods';
 import type { FactoryEngineMethod, ResultType } from '@Types/factoryTypes';
 import type { MethodRemovedResult } from '@Global/state/methodRemoved';
 import type { EngineSetup, FactoryEngineTyped, QueueDirectives } from './engineTypes';
-import type { MethodSignatures } from './methodSignatures';
+import type { ContextualMethodName, MethodSignatures } from './methodSignatures';
 
 /** Always a Promise, even when a source signature currently returns any. */
 export type AsyncEngineMethod<F> = F extends (...args: infer Args) => infer Result
   ? (...args: Args) => Promise<AsyncEngineResult<Awaited<Result>>>
+  : never;
+
+/** A contextual getter's two call forms (`ContextualEngineMethod`), each returning a Promise. */
+export type AsyncContextualEngineMethod<F> = F extends {
+  (...args: infer HydratedArgs): infer HydratedResult;
+  (...args: infer StoredArgs): infer StoredResult;
+}
+  ? {
+      (...args: HydratedArgs): Promise<AsyncEngineResult<Awaited<HydratedResult>>>;
+      (...args: StoredArgs): Promise<AsyncEngineResult<Awaited<StoredResult>>>;
+    }
   : never;
 
 // Some source annotations omit shared envelope fields (for example addEvent's
@@ -239,7 +250,9 @@ type TypedGovernorNames = Extract<GovernorNames, keyof MethodSignatures>;
  * bare-any fallback can hide a missing await. Unresolved results are unknown.
  */
 export type AsyncFactoryEngine = AsyncEngineSetup & {
-  [Name in TypedGovernorNames]: AsyncEngineMethod<MethodSignatures[Name]>;
+  [Name in TypedGovernorNames]: Name extends ContextualMethodName
+    ? AsyncContextualEngineMethod<MethodSignatures[Name]>
+    : AsyncEngineMethod<MethodSignatures[Name]>;
 } & {
   [Name in Exclude<GovernorNames, keyof MethodSignatures>]: (...args: unknown[]) => Promise<unknown>;
 } & {

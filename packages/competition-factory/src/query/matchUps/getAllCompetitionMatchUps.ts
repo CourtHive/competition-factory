@@ -3,6 +3,7 @@ import { withContextExclusion } from './contextExclusion';
 
 // constants and types
 import { ErrorType, MISSING_TOURNAMENT_RECORDS } from '@Constants/errorConditionConstants';
+import type { MatchUp } from '@Types/tournamentTypes';
 import { SUCCESS } from '@Constants/resultConstants';
 import { HydratedMatchUp } from '@Types/hydrated';
 import {
@@ -28,11 +29,18 @@ type CompetitionMatchUpsArgs = {
   inContext?: boolean;
 };
 
-type CompetitionMatchUpsResult = {
-  matchUps?: HydratedMatchUp[];
+type CompetitionMatchUpsResult<M extends MatchUp = MatchUp> = {
+  matchUps?: M[];
   error?: ErrorType;
 };
 
+/** In context unless `inContext: false`: every matchUp is hydrated; asked for no context, each is the stored matchUp. */
+export function allCompetitionMatchUps(
+  params: CompetitionMatchUpsArgs & { inContext?: true },
+): CompetitionMatchUpsResult<HydratedMatchUp>;
+// eslint-disable-next-line no-redeclare -- TypeScript overload, not a second implementation
+export function allCompetitionMatchUps(params: CompetitionMatchUpsArgs): CompetitionMatchUpsResult;
+// eslint-disable-next-line no-redeclare -- TypeScript overload implementation
 export function allCompetitionMatchUps(params: CompetitionMatchUpsArgs): CompetitionMatchUpsResult {
   return withContextExclusion(params, allCompetitionMatchUpsUnredacted);
 }
@@ -54,7 +62,7 @@ function allCompetitionMatchUpsUnredacted({
     return { error: MISSING_TOURNAMENT_RECORDS };
 
   const tournamentIds = Object.keys(tournamentRecords);
-  const competitionMatchUps: HydratedMatchUp[] = tournamentIds
+  const competitionMatchUps: MatchUp[] = tournamentIds
     .map((tournamentId) => {
       const tournamentRecord = tournamentRecords[tournamentId];
       return (

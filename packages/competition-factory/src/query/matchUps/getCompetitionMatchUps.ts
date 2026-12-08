@@ -33,16 +33,23 @@ type CompetitionMatchUpsArgs = {
   inContext?: boolean;
 };
 
-type CompetitionMatchUpsResult = ResultType & {
+type CompetitionMatchUpsResult<M extends MatchUp = MatchUp> = ResultType & {
   mappedParticipants?: { [key: string]: HydratedParticipant };
-  abandonedMatchUps?: HydratedMatchUp[];
-  completedMatchUps?: HydratedMatchUp[];
-  upcomingMatchUps?: HydratedMatchUp[];
-  pendingMatchUps?: HydratedMatchUp[];
-  byeMatchUps?: HydratedMatchUp[];
+  abandonedMatchUps?: M[];
+  completedMatchUps?: M[];
+  upcomingMatchUps?: M[];
+  pendingMatchUps?: M[];
+  byeMatchUps?: M[];
   groupInfo?: GroupInfo;
 };
 
+/** In context unless `inContext: false`: every matchUp is hydrated; asked for no context, each is the stored matchUp. */
+export function getCompetitionMatchUps(
+  params: CompetitionMatchUpsArgs & { inContext?: true },
+): CompetitionMatchUpsResult<HydratedMatchUp>;
+// eslint-disable-next-line no-redeclare -- TypeScript overload, not a second implementation
+export function getCompetitionMatchUps(params: CompetitionMatchUpsArgs): CompetitionMatchUpsResult;
+// eslint-disable-next-line no-redeclare -- TypeScript overload implementation
 export function getCompetitionMatchUps(params: CompetitionMatchUpsArgs): CompetitionMatchUpsResult {
   return withContextExclusion(params, competitionMatchUpsUnredacted);
 }

@@ -9,13 +9,21 @@ import { withContextExclusion } from './contextExclusion';
 import { MISSING_TOURNAMENT_RECORD } from '@Constants/errorConditionConstants';
 import { GetMatchUpsArgs, GroupsMatchUpsResult } from '@Types/factoryTypes';
 import type { MatchUp } from '@Types/tournamentTypes';
+import type { HydratedMatchUp } from '@Types/hydrated';
 import { eventMatchUps } from './getEventMatchUps';
 
-export function tournamentMatchUps(params: GetMatchUpsArgs) {
+/** In context unless `inContext: false`: every matchUp is hydrated; asked for no context, each is the stored matchUp. */
+export function tournamentMatchUps(
+  params: GetMatchUpsArgs & { inContext?: true },
+): GroupsMatchUpsResult<HydratedMatchUp>;
+// eslint-disable-next-line no-redeclare -- TypeScript overload, not a second implementation
+export function tournamentMatchUps(params: GetMatchUpsArgs): GroupsMatchUpsResult<MatchUp>;
+// eslint-disable-next-line no-redeclare -- TypeScript overload implementation
+export function tournamentMatchUps(params: GetMatchUpsArgs): GroupsMatchUpsResult<MatchUp> {
   return withContextExclusion(params, tournamentMatchUpsUnredacted);
 }
 
-function tournamentMatchUpsUnredacted(params: GetMatchUpsArgs): GroupsMatchUpsResult {
+function tournamentMatchUpsUnredacted(params: GetMatchUpsArgs): GroupsMatchUpsResult<MatchUp> {
   if (!params?.tournamentRecord) return { error: MISSING_TOURNAMENT_RECORD };
   let contextContent = params.contextContent;
   const {
@@ -91,7 +99,10 @@ function tournamentMatchUpsUnredacted(params: GetMatchUpsArgs): GroupsMatchUpsRe
     [key: string]: MatchUp[] | number;
     matchUpsCount: number;
   }>(
-    (matchUps, eventMatchUps: Omit<GroupsMatchUpsResult, 'participants' | 'matchUpsCount' | 'matchUpsMap'>) => {
+    (
+      matchUps,
+      eventMatchUps: Omit<GroupsMatchUpsResult<MatchUp>, 'participants' | 'matchUpsCount' | 'matchUpsMap'>,
+    ) => {
       const keys =
         eventMatchUps &&
         (Object.keys(eventMatchUps) as (keyof typeof eventMatchUps)[]).filter(

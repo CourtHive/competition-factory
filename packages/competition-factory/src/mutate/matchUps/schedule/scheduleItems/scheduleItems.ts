@@ -584,7 +584,7 @@ function scheduleItemsResult(given: (ErrorType | EventDateWarning | undefined)[]
 
 type AddMatchUpScheduleItemsArgs = {
   inContextMatchUps?: HydratedMatchUp[];
-  drawMatchUps?: HydratedMatchUp[];
+  drawMatchUps?: MatchUp[];
   overrideScheduleLock?: boolean;
   proConflictDetection?: boolean;
   drawDefinition: DrawDefinition;
