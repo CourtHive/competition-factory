@@ -12,7 +12,7 @@ import { getSideDrawPosition } from '@Query/matchUps/getDrawPositionSides';
 import { cloneData, cloneState, restoreState } from '@Tools/cloneState';
 import { finishingOrderUpdates } from '@Query/matchUp/finishingOrder';
 import { getAllDrawMatchUps } from '@Query/matchUps/drawMatchUps';
-import { positionTargets } from '@Query/matchUp/positionTargets';
+import { positionTargets, type PositionTargets } from '@Query/matchUp/positionTargets';
 import { getMatchUpsMap } from '@Query/matchUps/getMatchUpsMap';
 import { withDraftWrites } from '@Global/state/withDraftWrites';
 import { returnedOnStored } from './recordedCall';
@@ -297,8 +297,7 @@ function playPhases(
       removeWinningSide: false,
       context: 'updateTieMatchUpScore',
     });
-    // a winner to place means the dual's targets were read, and a malformed link was refused before the plan
-    if (tallied.error || !targetData || targetData.error) return;
+    if (tallied.error) return;
     const placed = directScoredParticipants(
       {
         ...common,
@@ -307,7 +306,9 @@ function playPhases(
         matchUpsMap,
         dualMatchUp: dual,
         inContextDrawMatchUps,
-        targetData,
+        // a winner to place means the dual's targets were read above, and a malformed round link, the only error
+        // they can be, was refused before the plan (the view's row 21)
+        targetData: targetData as PositionTargets,
         structure: main,
         projectedWinningSide: winningSide,
         winningSide,
