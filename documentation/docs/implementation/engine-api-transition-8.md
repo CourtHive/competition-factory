@@ -6,7 +6,7 @@ title: Engine API transition at 8.0.0
 
 The 125 methods below come from the 2026-10-15 engine-reach catalog: none of their names appeared in its 21-repository product consumer sweep. External integrators reviewed the list on 2026-10-28: 6 are in use and are **retained**. The list was closed on 2026-11-22. On 2026-11-25, two more were retained because they back shipped TMX features, `generateStatCrew` and `getEventInconsistencies`, so 8 are **retained** and the other **117 are removed or scheduled for removal** from the production governors and engines at 8.0.0. The 191 methods not driven through an engine by tests are a different, larger set; standalone engine reach is not grounds for removal. On 2026-11-26, ten more routes joined the manifest: removals and renames the [8.0.0 migration guide](/docs/migration-8.0.0) already recorded (the matchUpFormat governor's validators, the score governor's `isValidMatchUpFormat`, `applyDerivedRankings`, `addFinishingRounds`, `setMatchUpState`, the `query` placement of `cleanExpiredMutationLocks` and the three mocks-governor simulation aliases), so they carry `@deprecated` tags too. Five of them leave a governor while the name, and so the engine method, stays on another (`retainedOn` in the manifest); 135 entries in all. The table below records each route’s current status. On 2026-11-27 `setMatchUpState` was removed ahead of the others: it could refuse after writing, and a call through an engine returns `METHOD_REMOVED`. In 8.0.0 the entry and event queries `getEffectiveRegistrationProfile`, `getEventEntryFees` and `getEligibleEvents` keep their engine routes, so 11 are **retained** and 114 are removed. `getEffectiveRegistrationProfile`, `getEventEntryFees`, `getMatchUpContextIds` and `getMatchUpsToSchedule` are also supported tools under `tools.entries` and `tools.matchUps`: each reads only what the caller passes and leaves it unchanged. `getEligibleEvents` stays an engine route only, because it would double the size of the `tools.entries` subpath. `cleanExpiredMutationLocks` writes, so it leaves `queryGovernor` as well as `tournamentGovernor.query` and stays a `tournamentGovernor` mutation.
 
-**No runtime exports change in 7.x.** Every 7.x route below still works. The scheduled routes are removed at 8.0.0; the per-method standalone package-export decision is separate. Test-only conformance-harness access is independent of product exposure.
+**8.0.0 removes 124 of these routes and retains 11.** Every route below still works in 7.x, so an application on 7.51.0 can move off each one before it upgrades; through an 8.x engine a removed name returns `METHOD_REMOVED`, except the five that only change governor (`retainedOn` in the manifest), whose engine method stays. The per-method standalone package-export decision is separate. Test-only conformance-harness access is independent of product exposure.
 
 See the [8.0.0 migration guide](/docs/migration-8.0.0) in the existing migration series.
 
@@ -14,7 +14,7 @@ The refreshed scan records all 21 source directories, including an unversioned t
 
 ## Three separate decisions
 
-1. Production engine/governor route: scheduled for removal at 8.0.0, or retained.
+1. Production engine/governor route: removed at 8.0.0, or retained.
 2. Supported standalone package import: review each method independently.
 3. Internal implementation and test-only contract: may remain without any public engine route.
 
