@@ -1,4 +1,4 @@
-import { dateStringDaysChange, isValidDateString, zeroPad } from '@Tools/dateTime';
+import { dateStringDaysChange, isValidDateString } from '@Tools/dateTime';
 import { definedAttributes } from '@Tools/definedAttributes';
 import { isNumeric } from '@Tools/math';
 
@@ -16,30 +16,17 @@ type ParseCategoryAgeDetailsArgs = {
   /** "today", read only when no `consideredDate` is given: the caller decides whose calendar day it is */
   today: () => { date?: string; error?: ErrorType };
 };
-const AGE_REFERENCES = new Set(['DATE', 'YEAR', 'MONTH']);
-const isLeapYear = (y: number) => (y % 4 === 0 && y % 100 !== 0) || y % 400 === 0;
+const AGE_REFERENCES = ['DATE', 'YEAR', 'MONTH'];
 
-/**
- * The same calendar day `years` earlier. A February 29 the earlier year lacks is the nearest real day on the side the
- * boundary allows: March 1 for an earliest birthdate (`after`), February 28 for a latest one (`before`).
- */
-function yearsEarlier(date: string, years: number, side: 'after' | 'before') {
-  const [y, m, d] = date
-    .split('-')
-    .slice(0, 3)
-    .map((n) => Number.parseInt(n));
-  const year = y - years;
-  if (m === 2 && d === 29 && !isLeapYear(year)) return side === 'after' ? `${year}-03-01` : `${year}-02-28`;
-  return `${year}-${zeroPad(m)}-${zeroPad(d)}`;
+// The same calendar day `years` earlier; a February 29 the earlier year lacks is February 28
+function yearsEarlier(date: string, years: number) {
+  const year = Number(date.slice(0, 4)) - years;
+  const monthDay = date.slice(5, 10);
+  return `${year}-${monthDay === '02-29' && new Date(Date.UTC(year, 1, 29)).getUTCDate() !== 29 ? '02-28' : monthDay}`;
 }
 
-function lastDayOfMonth(date: string) {
-  const [y, m] = date
-    .split('-')
-    .slice(0, 2)
-    .map((n) => Number.parseInt(n));
-  return `${y}-${zeroPad(m)}-${zeroPad(new Date(Date.UTC(y, m, 0)).getUTCDate())}`;
-}
+const lastDayOfMonth = (date: string) =>
+  new Date(Date.UTC(Number(date.slice(0, 4)), Number(date.slice(5, 7)), 0)).toISOString().slice(0, 10);
 
 /**
  * A category's age range as dates on `consideredDate`. Validates the category first, then resolves "today" through the
@@ -67,7 +54,7 @@ export function parseCategoryAgeDetails(params: ParseCategoryAgeDetailsArgs) {
   // considered date's calendar year, as the ITF junior rules), or on the last day of its month (MONTH, as USTA juniors)
   const ageReference = category.ageReference ?? 'DATE';
   const isValidCategory =
-    AGE_REFERENCES.has(ageReference) &&
+    AGE_REFERENCES.includes(ageReference) &&
     typeMatch([ageCategoryCode, ageMaxDate, ageMinDate, categoryName], 'string') &&
     allNumeric([ageMax, ageMin]) &&
     [ageMaxDate, ageMinDate].filter(Boolean).every(isValidDateString);
@@ -84,16 +71,16 @@ export function parseCategoryAgeDetails(params: ParseCategoryAgeDetailsArgs) {
     .slice(0, 1)
     .map((n) => Number.parseInt(n));
   const referenceDate = ageReference === 'MONTH' ? lastDayOfMonth(consideredDate) : consideredDate;
-  const dayAfter = dateStringDaysChange(referenceDate, 1);
-  if (!dayAfter) return { error: INVALID_DATE };
 
   // The earliest birthdate of someone younger than `years`, and the latest birthdate of someone at least `years` old,
   // on the reference date (a birthday on that date counts) or, by birth year, during its calendar year. Each boundary
   // takes its year from the day it is measured from, so one on December 31 or January 1 lands in the right year.
   const minBirthDate = (years: number) =>
-    ageReference === 'YEAR' ? `${consideredYear - years + 1}-01-01` : yearsEarlier(dayAfter, years, 'after');
+    ageReference === 'YEAR'
+      ? `${consideredYear - years + 1}-01-01`
+      : dateStringDaysChange(yearsEarlier(referenceDate, years), 1);
   const maxBirthDate = (years: number) =>
-    ageReference === 'YEAR' ? `${consideredYear - years}-12-31` : yearsEarlier(referenceDate, years, 'before');
+    ageReference === 'YEAR' ? `${consideredYear - years}-12-31` : yearsEarlier(referenceDate, years);
 
   let calculatedAgeMaxDate = ageMin && dateStringDaysChange(consideredDate, -1 * 365 * ageMin);
   let calculatedAgeMinDate = ageMax && dateStringDaysChange(consideredDate, -1 * 365 * ageMax);
