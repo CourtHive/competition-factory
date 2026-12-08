@@ -8,13 +8,8 @@ import type { ParticipantMap } from '@Types/factoryTypes';
 type DrawParticipation = NonNullable<
   NonNullable<HydratedParticipant['draws']>[number]['structureParticipation']
 >[number];
-// While the participant query aggregates, participation is keyed by structureId (it is returned as a list), and an
-// entry holds the stage and stageSequence its matchUps carry, which a matchUp may be without.
-type ParticipationLedger = Record<
-  string,
-  Omit<DrawParticipation, 'rankingStage' | 'stageSequence'> &
-    Partial<Pick<DrawParticipation, 'rankingStage' | 'stageSequence'>>
->;
+// While the participant query aggregates, participation is keyed by structureId (it is returned as a list)
+type ParticipationLedger = Record<string, DrawParticipation>;
 
 export function addStructureParticipation({
   finishingPositionRange: matchUpFinishingPositionRanges = { winner: [], loser: [] },

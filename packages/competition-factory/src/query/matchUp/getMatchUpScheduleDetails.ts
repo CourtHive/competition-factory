@@ -13,8 +13,9 @@ import { addDaysToDate } from '@Tools/civilDateTime';
 import { findEvent } from '@Acquire/findEvent';
 
 // constants and types
+import type { ResolvedScheduleTiming } from '@Query/extensions/matchUpFormatTiming/getScheduleTiming';
 import { Event, Tournament, EventTypeUnion, DrawDefinition, HydratedMatchUpSchedule } from '@Types/tournamentTypes';
-import { ScheduleTiming, ScheduleVisibilityFilters, EventPublishStatus } from '@Types/factoryTypes';
+import { ScheduleVisibilityFilters, EventPublishStatus } from '@Types/factoryTypes';
 import { ErrorType, MISSING_MATCHUP } from '@Constants/errorConditionConstants';
 import { HydratedMatchUp } from '@Types/hydrated';
 import { TEAM } from '@Constants/eventConstants';
@@ -36,7 +37,7 @@ import {
 
 type GetMatchUpScheduleDetailsArgs = {
   scheduleVisibilityFilters?: ScheduleVisibilityFilters;
-  scheduleTiming?: ScheduleTiming;
+  scheduleTiming?: ResolvedScheduleTiming;
   tournamentRecord?: Tournament;
   drawDefinition?: DrawDefinition;
   matchUpType?: EventTypeUnion;
@@ -389,7 +390,7 @@ export function recoveryWindows({
 }
 
 type ComputeRecoveryTimesArgs = {
-  scheduleTiming?: unknown;
+  scheduleTiming?: ResolvedScheduleTiming;
   afterRecoveryTimes?: boolean;
   matchUpFormat?: string;
   scheduledDate?: string;
@@ -414,14 +415,10 @@ function computeRecoveryTimes({
   const eventType = matchUp.matchUpType ?? matchUpType;
   if (scheduleTiming && scheduledTime && afterRecoveryTimes && eventType) {
     // the fallbacks the scheduler reads too (C3): the default policy when none is attached, a timed format's own minutes
-    // `scheduleTiming` is what `getScheduleTiming` returns, whatever the parameter's declared type says
-    const resolvedScheduleTiming = scheduleTiming as unknown as Parameters<
-      typeof resolveTimingDetails
-    >[0]['scheduleTiming'];
     const timingDetails = resolveTimingDetails({
       matchUpFormat: matchUp.matchUpFormat ?? matchUpFormat,
-      categoryType: resolvedScheduleTiming?.categoryType,
-      scheduleTiming: resolvedScheduleTiming,
+      categoryType: scheduleTiming.categoryType,
+      scheduleTiming,
     });
     ({
       averageMinutes = 0,

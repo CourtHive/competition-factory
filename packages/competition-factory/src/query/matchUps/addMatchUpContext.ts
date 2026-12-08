@@ -31,6 +31,7 @@ import {
 } from '@Query/participants/participantPrivacy';
 
 // constants and types
+import type { ResolvedScheduleTiming } from '@Query/extensions/matchUpFormatTiming/getScheduleTiming';
 import type { CollectionDefinition, MatchUp, Set as SetType, HydratedMatchUpSchedule } from '@Types/tournamentTypes';
 import type { HydratedMatchUp, HydratedParticipant, HydratedSide } from '@Types/hydrated';
 import type { RoundNamingProfile } from '@Query/matchUps/getRoundContextProfile';
@@ -64,7 +65,6 @@ import {
   ParticipantMap,
   PolicyDefinitions,
   RoundProfile,
-  ScheduleTiming,
   ScheduleVisibilityFilters,
 } from '@Types/factoryTypes';
 
@@ -79,7 +79,7 @@ type AddMatchUpContextArgs = {
   appliedPolicies?: PolicyDefinitions;
   context?: { [key: string]: any };
   participantMap?: ParticipantMap;
-  scheduleTiming?: ScheduleTiming;
+  scheduleTiming?: ResolvedScheduleTiming;
   contextContent?: ContextContent;
   sourceDrawPositionRanges?: any;
   contextProfile?: ContextProfile;

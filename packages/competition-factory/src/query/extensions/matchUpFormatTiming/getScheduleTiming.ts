@@ -75,3 +75,6 @@ export function getScheduleTiming({
 
   return { scheduleTiming };
 }
+
+/** The schedule timing a record states for a draw or event, as `getScheduleTiming` resolves it. */
+export type ResolvedScheduleTiming = ReturnType<typeof getScheduleTiming>['scheduleTiming'];

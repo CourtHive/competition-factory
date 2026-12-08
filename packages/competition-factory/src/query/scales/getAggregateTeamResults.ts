@@ -106,12 +106,12 @@ export function getAggregateTeamResults(params: GetAggregateTeamResultsArgs) {
 }
 
 function tallyMatchUpResults({ getTeamParticipant, initializeResults, increment, matchUps }: TallyInputs) {
-  const individualResults = {};
-  const teamResults = {};
+  const individualResults: Record<string, TeamResult> = {};
+  const teamResults: Record<string, TeamResult> = {};
 
   for (const matchUp of matchUps ?? []) {
     const { sides, matchUpFormat } = matchUp;
-    const parsedMatchUpFormat: any = matchUpFormat && parse(matchUpFormat);
+    const parsedMatchUpFormat = matchUpFormat ? parse(matchUpFormat) : undefined;
 
     if (
       sides?.length === 2 &&

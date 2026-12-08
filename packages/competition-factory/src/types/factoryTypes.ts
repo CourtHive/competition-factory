@@ -570,10 +570,12 @@ export type LineParticipation = {
 
 export type StructureParticipation = {
   lineParticipation?: LineParticipation[];
-  rankingStage: StageTypeUnion;
+  /** the stage of the participant's matchUps in the structure; a matchUp may be without one */
+  rankingStage?: StageTypeUnion;
   walkoverWinCount: number;
   defaultWinCount: number;
-  stageSequence: number;
+  /** the stageSequence of the participant's matchUps in the structure; a matchUp may be without one */
+  stageSequence?: number;
   structureId: string;
   winCount: number;
   drawId: string;

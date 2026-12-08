@@ -5,6 +5,7 @@ import type { HydrationCache } from '@Query/matchUps/hydrationCache';
 import { findStructure } from '@Acquire/findStructure';
 
 // constants and types
+import type { ResolvedScheduleTiming } from '@Query/extensions/matchUpFormatTiming/getScheduleTiming';
 import { ABANDONED, upcomingMatchUpStatuses } from '@Constants/matchUpStatusConstants';
 import { HydratedMatchUp } from '@Types/hydrated';
 import { TEAM } from '@Constants/matchUpTypes';
@@ -17,7 +18,6 @@ import {
   ParticipantMap,
   PolicyDefinitions,
   ResultType,
-  ScheduleTiming,
   ScheduleVisibilityFilters,
 } from '@Types/factoryTypes';
 import type {
@@ -58,7 +58,7 @@ type GetStructureMatchUpsArgs = {
   contextFilters?: MatchUpFilters;
   contextContent?: ContextContent;
   participantMap?: ParticipantMap;
-  scheduleTiming?: ScheduleTiming;
+  scheduleTiming?: ResolvedScheduleTiming;
   hydrateParticipants?: boolean;
   requireParticipants?: boolean;
   tournamentRecord?: Tournament;
