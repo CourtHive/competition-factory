@@ -17,7 +17,7 @@ import {
 // constants and types
 import { DrawDefinition, MatchUpStatusUnion, Tournament } from '@Types/tournamentTypes';
 import { ANACHRONISM } from '@Constants/errorConditionConstants';
-import { HydratedMatchUp } from '@Types/hydrated';
+import { GroupedMatchUp } from '@Types/hydrated';
 import { ResultType } from '@Types/factoryTypes';
 
 // what the order reads lives in @Query (read-only); re-exported for the scheduling modules that already import it here
@@ -64,14 +64,14 @@ type BlockingMatchUp = {
   matchUpId: string;
 } & Placement;
 
-type PlayedOrderGraph = { matchUpDependencies?: MatchUpDependencies; inContextMatchUps?: HydratedMatchUp[] };
+type PlayedOrderGraph = { matchUpDependencies?: MatchUpDependencies; inContextMatchUps?: GroupedMatchUp[] };
 
 type PlayedOrderArgs = {
   /** false: only a played matchUp orders, as before plans ordered too (default true: plans order too) */
   plannedOrder?: boolean;
   pendingPlacements?: PendingPlacements;
   matchUpDependencies?: MatchUpDependencies;
-  inContextMatchUps?: HydratedMatchUp[];
+  inContextMatchUps?: GroupedMatchUp[];
   drawDefinition: DrawDefinition;
   schedule: Placement;
   matchUpId: string;
@@ -191,7 +191,7 @@ export function checkBatchPlayedOrder({
   /** false: only a played matchUp orders, as before plans ordered too (default true: plans order too) */
   plannedOrder?: boolean;
   matchUpDependencies?: MatchUpDependencies;
-  inContextMatchUps?: HydratedMatchUp[];
+  inContextMatchUps?: GroupedMatchUp[];
   placements: BatchPlacement[];
   tournamentRecord: Tournament;
   allRefusals?: boolean;

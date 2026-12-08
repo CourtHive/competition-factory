@@ -9,7 +9,7 @@ import { extractDate, extractTime } from '@Tools/dateTime';
 import { DrawDefinition, MatchUp, MatchUpStatusUnion, Score, Structure } from '@Types/tournamentTypes';
 import { BYE, COMPLETED, DEFAULTED, RETIRED } from '@Constants/matchUpStatusConstants';
 import type { MatchUpDependencies as DependencyGraph } from '@Types/factoryTypes';
-import { HydratedMatchUp } from '@Types/hydrated';
+import { GroupedMatchUp } from '@Types/hydrated';
 
 /**
  * What the schedule order reads (widened 2026-10-30): read-only, so the order's refusals
@@ -141,7 +141,7 @@ export const placementOf = ({ scheduledDate, scheduledTime }: Placement): Placem
 });
 
 type OrderingNeighboursArgs = {
-  inContext: Map<string, HydratedMatchUp>;
+  inContext: Map<string, GroupedMatchUp>;
   matchUpDependencies?: MatchUpDependencies;
   facts: DrawPlayedOrderFacts;
   plannedOrder: boolean;
@@ -172,7 +172,7 @@ function transitiveDependents(matchUpDependencies: MatchUpDependencies, matchUpI
 
 /** whether a matchUp was played, read from the stored facts or else from its hydrated matchUp */
 export const playedOf =
-  (facts: DrawPlayedOrderFacts, inContext: Map<string, HydratedMatchUp>) =>
+  (facts: DrawPlayedOrderFacts, inContext: Map<string, GroupedMatchUp>) =>
   (id: string): boolean =>
     facts[id] ? facts[id].played : wasPlayed(inContext.get(id));
 
