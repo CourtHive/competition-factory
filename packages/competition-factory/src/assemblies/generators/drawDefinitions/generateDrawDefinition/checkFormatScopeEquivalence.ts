@@ -15,7 +15,7 @@ export function checkFormatScopeEquivalence({
   event,
 }: {
   existingQualifyingStructures?: Structure[];
-  tournamentRecord: Tournament;
+  tournamentRecord?: Tournament;
   drawDefinition: DrawDefinition;
   matchUpFormat?: string;
   matchUpType?: EventTypeUnion;

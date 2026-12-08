@@ -5,6 +5,7 @@ import { nonTeamTieFormatRefusal } from '@Validators/nonTeamTieFormat';
 import { allEventMatchUps } from '@Query/matchUps/getAllEventMatchUps';
 import { requireParams } from '@Helpers/parameters/requireParams';
 import { checkTieFormat } from '@Mutate/tieFormat/checkTieFormat';
+import { eventVocabularyRefusal } from '@Validators/eventVocabularyRefusal';
 import { eventTypeRefusal } from '@Validators/eventTypeRefusal';
 import { normalizeDiscipline } from '@Tools/coercedDiscipline';
 import { definedAttributes } from '@Tools/definedAttributes';
@@ -58,6 +59,10 @@ function prepareEvent({ tournamentRecord, internalUse, uuids, event }: AddEventA
   // absent takes the SINGLES default; anything supplied must be an EventTypeEnum member
   const typeRefusal = eventTypeRefusal(event.eventType);
   if (typeRefusal) return typeRefusal;
+
+  // a category type, surfaceCategory or eventLevel outside its vocabulary is refused, not stored as given
+  const vocabularyRefusal = eventVocabularyRefusal(event);
+  if (vocabularyRefusal) return vocabularyRefusal;
 
   // adding an event is new use of its matchUpFormat: a refused format stored here reached every draw that
   // inherits it, unvalidated (checkFormatScopeEquivalence skips a draw format equal to the event's)

@@ -15,7 +15,9 @@ import { treeMatchUps } from './drawTypes/eliminationTree';
 import { luckyDraw } from './drawTypes/luckyDraw';
 import { constantToString } from '@Tools/strings';
 
-// constants
+// constants and types
+import type { PlayoffAttributes, PolicyDefinitions, ResultType } from '@Types/factoryTypes';
+import type { DrawLink, StageTypeUnion, Structure } from '@Types/tournamentTypes';
 import { ErrorType, INVALID_VALUES } from '@Constants/errorConditionConstants';
 import { POLICY_TYPE_FEED_IN } from '@Constants/policyConstants';
 import { SUCCESS } from '@Constants/resultConstants';
@@ -34,19 +36,60 @@ import {
   LUCKY_DRAW,
 } from '@Constants/drawDefinitionConstants';
 
-export function getGenerators(params): { generators?: any; error?: ErrorType } {
+/**
+ * One params object is passed to every draw type's generator, so it is each of their args at once; with what
+ * getGenerators reads itself. The playoff generators take their stage, childStage, roundOffsetLimit and
+ * playoffAttributes from getGenerators, which defaults the stage to MAIN.
+ */
+type GeneratorArgs = Parameters<typeof generateRoundRobinWithPlayOff>[0] &
+  Parameters<typeof firstRoundLoserConsolation>[0] &
+  Parameters<typeof generateDoubleElimination>[0] &
+  Parameters<typeof generateCurtisConsolation>[0] &
+  Parameters<typeof feedInChampionship>[0] &
+  Parameters<typeof generateRoundRobin>[0] &
+  Parameters<typeof generatePagePlayoff>[0] &
+  Parameters<typeof customLuckyDraw>[0] &
+  Parameters<typeof treeMatchUps>[0] &
+  Parameters<typeof luckyDraw>[0] &
+  Omit<
+    Parameters<typeof generateAdaptiveStructures>[0],
+    'stage' | 'childStage' | 'roundOffsetLimit' | 'playoffAttributes'
+  > &
+  Omit<
+    Parameters<typeof generatePlayoffStructures>[0],
+    'stage' | 'childStage' | 'roundOffsetLimit' | 'playoffAttributes'
+  >;
+
+export type GetGeneratorsArgs = GeneratorArgs &
+  Parameters<typeof getAppliedPolicies>[0] & {
+    structureOptions?: { feedRoundsProfile?: number[] };
+    playoffAttributes?: PlayoffAttributes;
+    policyDefinitions?: PolicyDefinitions;
+    roundOffsetLimit?: number;
+    roundProfile?: unknown;
+    skipRounds?: number;
+    stage?: StageTypeUnion;
+  };
+
+type GeneratorResult = ResultType & { structures?: Structure[]; links?: DrawLink[] };
+
+export function getGenerators(params: GetGeneratorsArgs): {
+  generators?: Record<string, () => GeneratorResult>;
+  error?: ErrorType;
+} {
   const { playoffAttributes, stageSequence = 1, stage = MAIN, tieFormat, matchUpType, drawSize, uuids } = params;
 
   const getPrefixedStructureId = () => {
     if (!params.isMock && !params.idPrefix) return undefined;
-    const drawId = params.drawDefinition.drawId;
-    return `${drawId}-s-0`;
+    // without a draw there is no drawId to prefix the structureId with
+    const drawId = params.drawDefinition?.drawId;
+    return drawId ? `${drawId}-s-0` : undefined;
   };
   const structureId = params.structureId || getPrefixedStructureId() || uuids?.pop();
 
   // the lookup returns its policies under `appliedPolicies`, the same shape the caller passes
   const appliedPolicies = params.appliedPolicies ?? getAppliedPolicies(params).appliedPolicies;
-  const feedPolicy = params.policyDefinitions?.[POLICY_TYPE_FEED_IN] || appliedPolicies?.[POLICY_TYPE_FEED_IN];
+  const feedPolicy = params.policyDefinitions?.[POLICY_TYPE_FEED_IN] ?? appliedPolicies?.[POLICY_TYPE_FEED_IN];
 
   // disable feeding from MAIN final unless policy specifies
   params.skipRounds = params.skipRounds || (drawSize <= 4 && (feedPolicy?.feedFromMainFinal ? 0 : 1)) || 0;

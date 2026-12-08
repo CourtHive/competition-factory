@@ -168,7 +168,7 @@ function generateVoluntaryConsolationDraft(params: GenerateVoluntaryConsolationA
   };
 
   const result = getGenerators(generatorParams);
-  if (result.error) return result;
+  if (result.error ?? !result.generators) return result;
 
   const generator = result.generators[drawType];
   if (!generator) return { error: UNRECOGNIZED_DRAW_TYPE };
@@ -176,7 +176,8 @@ function generateVoluntaryConsolationDraft(params: GenerateVoluntaryConsolationA
   const generatorResult = generator?.();
   if (generatorResult.error) return generatorResult;
 
-  const { structures, links }: { structures: Structure[]; links: DrawLink[] } = generatorResult;
+  // a generator that succeeds returns its structures and links
+  const { structures = [], links = [] } = generatorResult;
 
   const matchUps = structures.flatMap((structure) => getAllStructureMatchUps({ structure }).matchUps);
 

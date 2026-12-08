@@ -1,4 +1,5 @@
 import { nonTeamTieFormatRefusal } from '@Validators/nonTeamTieFormat';
+import { categoryTypeRefusal } from '@Validators/categoryTypeRefusal';
 import { eventTypeRefusal } from '@Validators/eventTypeRefusal';
 import { nowIso } from '@Tools/clock';
 import { UUID } from '@Tools/UUID';
@@ -50,6 +51,8 @@ export function createSanctioningRecord({
   for (const eventProposal of proposal.events) {
     const typeRefusal = eventTypeRefusal(eventProposal.eventType);
     if (typeRefusal) return typeRefusal;
+    const categoryRefusal = categoryTypeRefusal(eventProposal.category);
+    if (categoryRefusal) return categoryRefusal;
     const tieFormatRefusal = nonTeamTieFormatRefusal(eventProposal, eventProposal.eventType);
     if (tieFormatRefusal) return tieFormatRefusal as any;
   }
