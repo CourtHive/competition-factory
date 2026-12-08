@@ -13,10 +13,11 @@ import { treeMatchUps } from './eliminationTree';
 // constants and types
 import { FEED_IN, POSITION, QUALIFYING, ROUND_ROBIN, WINNER } from '@Constants/drawDefinitionConstants';
 import { INVALID_VALUES, MISSING_DRAW_SIZE } from '@Constants/errorConditionConstants';
+import type { MockQualifyingProfile, MockStructureProfile } from '@Types/mocksTypes';
 import { generateTieMatchUps } from '@Helpers/drawTopology/templates/tieMatchUps';
 import { DrawLink, type MatchUp, Structure, TieFormat } from '@Types/tournamentTypes';
+import type { EventTypeUnion, LinkTypeUnion } from '@Types/tournamentTypes';
 import { PolicyDefinitions, ResultType } from '@Types/factoryTypes';
-import type { MockQualifyingProfile } from '@Types/mocksTypes';
 import { ROUND_TARGET } from '@Constants/extensionConstants';
 import { SUCCESS } from '@Constants/resultConstants';
 
@@ -64,7 +65,8 @@ export function generateQualifyingStructures({
       stack,
     });
 
-  const sequenceSort = (a, b) => (a.stageSequence ?? 1) - (b.stageSequence ?? 1);
+  const sequenceSort = (a: MockStructureProfile, b: MockStructureProfile) =>
+    (a.stageSequence ?? 1) - (b.stageSequence ?? 1);
 
   let qualifyingDrawPositionsCount = 0,
     totalQualifiersCount = 0,
@@ -139,6 +141,40 @@ export function generateQualifyingStructures({
   };
 }
 
+/** what each qualifying profile's final structure feeds into the MAIN structure */
+export type QualifyingDetail = {
+  finalQualifyingStructureId?: string;
+  finalQualifyingRoundNumber?: number;
+  finishingPositions?: number[];
+  linkType?: LinkTypeUnion;
+  qualifiersCount: number;
+  roundTarget: number;
+};
+
+type ProcessStructureProfileArgs = {
+  structureProfile: MockStructureProfile;
+  qualifyingProfiles: Partial<MockQualifyingProfile>[];
+  structureProfiles: MockStructureProfile[];
+  hasExistingDrawDefinition?: boolean;
+  appliedPolicies?: PolicyDefinitions;
+  qualifyingOnly?: boolean;
+  stageSequence: number;
+  roundTarget: number;
+  tieFormat?: TieFormat;
+  idPrefix?: string;
+  isMock?: boolean;
+  uuids?: string[];
+  stack: string;
+  finalQualifyingStructureId?: string;
+  finalQualifyingRoundNumber?: number;
+  qualifyingDrawPositionsCount: number;
+  targetRoundQualifiersCount: number;
+  finishingPositions?: number[];
+  linkType?: LinkTypeUnion;
+  links: DrawLink[];
+  structures: Structure[];
+};
+
 function processStructureProfile({
   structureProfile,
   qualifyingProfiles,
@@ -161,7 +197,7 @@ function processStructureProfile({
   linkType,
   links,
   structures,
-}) {
+}: ProcessStructureProfileArgs) {
   const { qualifyingRoundNumber, structureOptions, matchUpFormat, structureName, structureId, drawType } =
     structureProfile;
   const isFeedIn = drawType === FEED_IN;
@@ -173,7 +209,7 @@ function processStructureProfile({
   // a FEED_IN derives its qualifiers from qualifyingRoundNumber itself: its rounds do not all halve
   const qualifyingPositions =
     structureProfile.qualifyingPositions ||
-    (!isFeedIn && deriveQualifyingPositions({ drawSize, qualifyingRoundNumber })) ||
+    (!isFeedIn && deriveQualifyingPositions({ drawSize: drawSize!, qualifyingRoundNumber })) ||
     undefined;
 
   if (!isConvertableInteger(drawSize)) {
@@ -188,7 +224,7 @@ function processStructureProfile({
       ? `${constantToString(QUALIFYING)} ${roundTargetName}${stageSequenceName}`
       : constantToString(QUALIFYING));
 
-  let roundLimit, structure, matchUps;
+  let roundLimit: number | undefined, structure, matchUps;
 
   if (drawType === ROUND_ROBIN) {
     const rrResult = generateRoundRobin({
@@ -200,10 +236,10 @@ function processStructureProfile({
       appliedPolicies,
       qualifyingOnly,
       stageSequence,
-      matchUpType,
+      matchUpType: matchUpType as EventTypeUnion | undefined,
       roundTarget,
       tieFormat,
-      drawSize,
+      drawSize: drawSize!,
       idPrefix,
       isMock,
       uuids,
@@ -218,7 +254,7 @@ function processStructureProfile({
       qualifyingRoundNumber,
       qualifyingPositions,
       matchUpType,
-      drawSize,
+      drawSize: drawSize!,
       idPrefix,
       isMock,
       uuids,
@@ -293,11 +329,17 @@ function processStructureProfile({
   };
 }
 
-function deriveQualifyingPositions({ drawSize, qualifyingRoundNumber }) {
+function deriveQualifyingPositions({
+  drawSize,
+  qualifyingRoundNumber,
+}: {
+  drawSize: number;
+  qualifyingRoundNumber?: number;
+}) {
   let qualifyingPositions = drawSize;
   let divisionsCount = 0;
 
-  while (divisionsCount < qualifyingRoundNumber) {
+  while (divisionsCount < (qualifyingRoundNumber ?? 0)) {
     qualifyingPositions = Math.floor(qualifyingPositions / 2);
     divisionsCount += 1;
   }

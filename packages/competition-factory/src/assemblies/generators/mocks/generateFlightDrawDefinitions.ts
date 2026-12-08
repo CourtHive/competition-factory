@@ -5,6 +5,7 @@ import { getFlightProfile } from '@Query/event/getFlightProfile';
 import { isValidExtension } from '@Validators/isValidExtension';
 import { applyDefinedOutcomes } from './generateEventWithDraw';
 import { addExtension } from '@Mutate/extensions/addExtension';
+import { drawProfileArgs } from './drawProfileArgs';
 import { findEvent } from '@Acquire/findEvent';
 import { generateRange } from '@Tools/arrays';
 import { xa } from '@Tools/extractAttributes';
@@ -21,9 +22,10 @@ import {
   INVALID_VALUES,
   STRUCTURE_NOT_FOUND,
 } from '@Constants/errorConditionConstants';
+import type { DrawDefinition, Event, EventTypeUnion, Tournament } from '@Types/tournamentTypes';
 import { MAIN, ROUND_ROBIN_WITH_PLAYOFF } from '@Constants/drawDefinitionConstants';
 import type { MockCompletionOptions, MockDrawProfile } from '@Types/mocksTypes';
-import { DrawDefinition, Event, Tournament } from '@Types/tournamentTypes';
+import type { Flight, GenerateDrawDefinitionArgs } from '@Types/factoryTypes';
 import { PARTICIPANT_ID } from '@Constants/attributeConstants';
 import { SUCCESS } from '@Constants/resultConstants';
 import { SEEDING } from '@Constants/scaleConstants';
@@ -157,6 +159,13 @@ function applySeeding({
   seedsCount,
   startDate,
   eventType,
+}: {
+  drawParticipantIds: string[];
+  tournamentRecord: Tournament;
+  eventType?: EventTypeUnion;
+  seedingScaleName: string;
+  seedsCount?: number;
+  startDate?: string;
 }): { error?: ErrorType } | undefined {
   if (!tournamentRecord || seedsCount == null) return undefined;
   // a count that is not a whole number is refused rather than read as no seeds
@@ -195,9 +204,19 @@ function generateAndAddDraw({
   random,
   event,
   stage,
+}: Pick<Flight, 'drawEntries' | 'drawName' | 'drawId' | 'stage'> & {
+  drawProfile?: MockDrawProfile;
+  tournamentRecord: Tournament;
+  eventType?: EventTypeUnion;
+  random?: () => number;
+  seedingScaleName: string;
+  isMock?: boolean;
+  event: Event;
 }) {
-  let result = generateDrawDefinition({
-    ...drawProfile,
+  // `seedingScaleName` and `stage` are not declared arguments, but are read: the stage is refused when not MAIN, and the
+  // scale name is read by the structure seeding the params are passed through to
+  const drawArgs: GenerateDrawDefinitionArgs & Pick<Flight, 'stage'> & { seedingScaleName: string } = {
+    ...drawProfileArgs(drawProfile),
     matchUpType: eventType,
     seedingScaleName,
     tournamentRecord,
@@ -208,7 +227,8 @@ function generateAndAddDraw({
     random,
     event,
     stage,
-  });
+  };
+  let result = generateDrawDefinition(drawArgs);
   if (result.error) return { error: result.error };
   const { drawDefinition } = result;
   if (!drawDefinition) return { error: DRAW_DEFINITION_NOT_FOUND };

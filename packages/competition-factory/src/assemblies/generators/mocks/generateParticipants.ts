@@ -181,7 +181,9 @@ export function generateParticipants(params: GenerateParticipantsArgs): {
     nationalityCodeType === 'IOC' ? country.ioc || country.iso : country.iso,
   );
 
-  function getMin(count) {
+  function getMin(count?: number) {
+    // an absent count is returned as it is (its division was NaN, which no limit exceeds)
+    if (count === undefined) return count;
     const instances = Math.ceil(individualParticipantsCount / count);
     if (valuesInstanceLimit && instances > valuesInstanceLimit)
       return Math.ceil(individualParticipantsCount / valuesInstanceLimit);
@@ -349,8 +351,10 @@ export function generateParticipants(params: GenerateParticipantsArgs): {
       if (country?.label) participant.person.countryName = country.label;
     }
 
-    const processCategory = (category) => {
+    const processCategory = (category: RatingCategory) => {
       const scaleName = category.categoryName || category.ratingType || category.ageCategoryCode;
+      // a category with no name, ratingType or code has no scales generated under it
+      if (!scaleName) return;
       const singlesRanking = singlesRankings[scaleName]?.[participantIndex];
       const doublesRanking = doublesRankings[scaleName]?.[participantIndex];
 
@@ -436,8 +440,34 @@ type GeneratedScales = {
   info?: string;
 };
 
-function genRatings(params): GeneratedScales {
+/** A category the mocks rate or rank by; beyond the Category, a range of rankings and overrides of the rating's parameters. */
+type RatingCategory = NonNullable<GenerateParticipantsArgs['category']> & {
+  ratingAttributes?: RatingParameters;
+  rankingRange?: number[];
+};
+
+/** A rating's generation parameters (`ratingsParameters` fixture); the range is checked before it is drawn from. */
+type RatingParameters = {
+  attributes?: Record<string, unknown>;
+  decimalsCount?: number;
+  accessors?: string[];
+  range?: unknown;
+  step?: number;
+};
+
+type GenRatingsArgs = {
+  ratingsParameters: Record<string, unknown>;
+  scaledParticipantsCount?: number;
+  rankingRange: readonly number[];
+  participantType?: string;
+  category: RatingCategory;
+  ratingsValues: unknown[];
+  random?: () => number;
+};
+
+function genRatings(params: GenRatingsArgs): GeneratedScales {
   const { category, scaledParticipantsCount, ratingsParameters, participantType, random, ratingsValues = [] } = params;
+  // eslint-disable-next-line @typescript-eslint/prefer-nullish-coalescing -- a falsy value falls through, as before
   const rankingRange = category.rankingRange || params.rankingRange || [1, 1000];
   const doublesRankings: Record<string, number[]> = {},
     singlesRankings: Record<string, number[]> = {},
@@ -446,6 +476,9 @@ function genRatings(params): GeneratedScales {
 
   const { categoryName, ageCategoryCode, ratingType } = category;
   const scaleName = category.categoryName || category.ratingType || category.ageCategoryCode;
+  const generatesDoubles = participantType === PAIR || participantType === TEAM;
+  // a category with no name, ratingType or code has nothing to generate under
+  if (!scaleName) return { singlesRankings, doublesRankings, singlesRatings, doublesRatings };
 
   if ((categoryName || ageCategoryCode) && !ratingType) {
     const [start, end] = rankingRange ?? [];
@@ -454,7 +487,7 @@ function genRatings(params): GeneratedScales {
       scaledParticipantsCount ?? randomInt(20, 30, random),
     );
 
-    if ([PAIR, TEAM].includes(participantType)) {
+    if (generatesDoubles) {
       const [start, end] = rankingRange ?? [];
       doublesRankings[scaleName] = shuffleArray(generateRange(start, end), random).slice(
         0,
@@ -467,24 +500,25 @@ function genRatings(params): GeneratedScales {
     // ratingAttributes allows selected attributes of ratingParameters to be overridden
     const { ratingMax, ratingMin, ratingAttributes } = category;
 
-    const ratingParameters = {
-      ...ratingsParameters[ratingType],
+    // a definition is checked below: one without a numeric range is refused
+    const ratingParameters: RatingParameters = {
+      ...(ratingsParameters[ratingType] as RatingParameters),
       ...ratingAttributes,
     };
 
     const { attributes = {}, decimalsCount, accessors, range, step } = ratingParameters;
 
-    const getAttributes = (attributes) => {
+    const getAttributes = (attributes: Record<string, unknown>) => {
       const generatedAttributes: Record<string, unknown> = {};
 
       const attributeKeys = Object.keys(attributes ?? {});
       for (const attribute of attributeKeys) {
         const attributeValue = attributes[attribute];
 
-        // a null attribute is a value like any other; only a generator object is drawn from its range
-        if (isObject(attributeValue) && attributeValue.generator) {
-          const { range } = attributeValue;
-          const [min, max] = range.slice().sort((a: number, b: number) => a - b);
+        // a null attribute is a value like any other; only a generator object is drawn from its range, which every
+        // generator's is by the time attributes are generated (one without a numeric range is refused below)
+        if (isObject(attributeValue) && attributeValue.generator && isRange(attributeValue.range)) {
+          const [min, max] = attributeValue.range.slice().sort((a: number, b: number) => a - b);
 
           generatedAttributes[attribute] = randomInt(min, max, random);
         } else {
@@ -498,7 +532,8 @@ function genRatings(params): GeneratedScales {
     // a definition is drawn from its range, as is each generated attribute: one without a numeric range is refused.
     // Bounds must be numbers: a numeric string compares as text ('10' < '9') and concatenates in the draw
     const isBound = (value: unknown) => typeof value === 'number' && Number.isFinite(value);
-    const isRange = (value: unknown) => Array.isArray(value) && value.length === 2 && value.every(isBound);
+    const isRange = (value: unknown): value is [number, number] =>
+      Array.isArray(value) && value.length === 2 && value.every(isBound);
     const generatedAttributes = Object.values(attributes ?? {}).filter(
       (value) => isObject(value) && (value as { generator?: unknown }).generator,
     );
@@ -547,7 +582,7 @@ function genRatings(params): GeneratedScales {
 
     const generatedRatings = generateRatings();
     singlesRatings[scaleName] = [...ratingsValues, ...generatedRatings];
-    if ([PAIR, TEAM].includes(participantType)) {
+    if (generatesDoubles) {
       doublesRatings[scaleName] = [...ratingsValues, ...generatedRatings];
     }
   }

@@ -5,14 +5,20 @@ import { coercedGender } from '@Helpers/coercedGender';
 import { makeDeepCopy } from '@Tools/makeDeepCopy';
 
 // constants
+import type { MockDrawProfile, MockEventProfile, MockParticipantsProfile } from '@Types/mocksTypes';
 import { FEMALE, MIXED, OTHER, MALE, ANY } from '@Constants/genderConstants';
 import { INDIVIDUAL, PAIR } from '@Constants/participantConstants';
 import { QUALIFYING } from '@Constants/drawDefinitionConstants';
-import type { MockDrawProfile } from '@Types/mocksTypes';
 import { INVALID_VALUES } from '@Constants/errorConditionConstants';
 import { DOUBLES, TEAM } from '@Constants/eventConstants';
 
-export function getParticipantsCount({ participantsProfile, eventProfiles, drawProfiles }) {
+type GetParticipantsCountArgs = {
+  participantsProfile?: MockParticipantsProfile;
+  eventProfiles?: MockEventProfile[];
+  drawProfiles?: MockDrawProfile[];
+};
+
+export function getParticipantsCount({ participantsProfile, eventProfiles, drawProfiles }: GetParticipantsCountArgs) {
   let { participantsCount, participantType = INDIVIDUAL } = participantsProfile ?? {};
   const specifiedParicipantsCount = participantsCount || 0; // capture this to ensure calculated participantsCount is not below
 
@@ -106,6 +112,7 @@ export function getParticipantsCount({ participantsProfile, eventProfiles, drawP
         processDrawProfile({
           ...drawProfile,
           uniqueParticipants: drawProfile.uniqueParticipants || eventUniqueParticipants,
+          // eslint-disable-next-line @typescript-eslint/prefer-nullish-coalescing -- a falsy value falls through, as before
           tieFormat: tieFormat || eventTieFormat,
           eventType,
           category,
@@ -154,6 +161,7 @@ export function getParticipantsCount({ participantsProfile, eventProfiles, drawP
     }
   }
 
+  // eslint-disable-next-line @typescript-eslint/prefer-nullish-coalescing -- only an absent count is replaced, as before
   if (participantsCount === undefined) {
     participantsCount = !eventProfiles?.length && !drawProfiles?.length ? 32 : 0;
   }

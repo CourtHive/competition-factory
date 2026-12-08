@@ -21,6 +21,7 @@ import { rebuildPairsAsMixed } from './rebuildPairsAsMixed';
 import { withMockCollectionIds } from './mockCollectionIds';
 import { coercedGender } from '@Helpers/coercedGender';
 import { processTieFormat } from './processTieFormat';
+import { drawProfileArgs } from './drawProfileArgs';
 import { isGendered } from '@Validators/isGendered';
 import { makeDeepCopy } from '@Tools/makeDeepCopy';
 import { isFemale } from '@Validators/isFemale';
@@ -43,14 +44,15 @@ import {
 
 // constants and types
 import { MAIN, QUALIFYING, ROUND_ROBIN_WITH_PLAYOFF, SINGLE_ELIMINATION } from '@Constants/drawDefinitionConstants';
-import type { Participant, DrawDefinition, Event, Tournament, Extension, TieFormat } from '@Types/tournamentTypes';
 import {
   DRAW_DEFINITION_NOT_FOUND,
   ErrorType,
+  EVENT_NOT_FOUND,
   INVALID_VALUES,
   STRUCTURE_NOT_FOUND,
 } from '@Constants/errorConditionConstants';
-import type { PolicyDefinitions, ResultType } from '@Types/factoryTypes';
+import type { GenerateDrawDefinitionArgs, PolicyDefinitions, ResultType } from '@Types/factoryTypes';
+import type { ApplyOutcomesArgs, DrawOutcome } from '@Mutate/simulation/applyOutcomes';
 import { INDIVIDUAL, PAIR, TEAM } from '@Constants/participantConstants';
 import { ANY, FEMALE, MALE, MIXED } from '@Constants/genderConstants';
 import { SINGLES, DOUBLES, HYBRID } from '@Constants/eventConstants';
@@ -62,10 +64,22 @@ import { COMPETITOR } from '@Constants/participantRoles';
 import { OBJECT } from '@Constants/attributeConstants';
 import { SEEDING } from '@Constants/timeItemConstants';
 import { SUCCESS } from '@Constants/resultConstants';
+import { profileEvent } from './profileEvent';
 import { nameMocks } from './nameMocks';
+import type {
+  DrawDefinition,
+  Event,
+  EventTypeUnion,
+  Extension,
+  Participant,
+  StageTypeUnion,
+  TieFormat,
+  Tournament,
+} from '@Types/tournamentTypes';
 import type {
   MockCompletionOptions,
   MockDrawProfile,
+  MockOutcome,
   MockParticipantsProfile,
   MockQualifyingProfile,
 } from '@Types/mocksTypes';
@@ -79,6 +93,7 @@ type CompletionContext = MockCompletionOptions & {
   event?: Event;
 };
 type CompleteOptions = Pick<CompletionContext, 'completionGoal' | 'completeAllMatchUps'>;
+type GoComplete = (p: CompleteOptions) => ResultType | undefined;
 
 /** A TEAM draw's team size, and the individuals it needs, by gender (written into `gendersCount`). */
 function teamParticipantsShape({
@@ -96,7 +111,7 @@ function teamParticipantsShape({
   gendersCount: Record<string, number>;
   qualifyingParticipantsCount: number;
   random?: () => number;
-  drawSize: number;
+  drawSize?: number;
 }) {
   let {
     teamSize,
@@ -105,7 +120,8 @@ function teamParticipantsShape({
     processTieFormat({
       tieFormat: drawProfileCopy.tieFormat,
       alternatesCount: drawProfileCopy.alternatesCount || 0,
-      drawSize,
+      // the draw sizes it also returns are not read here
+      drawSize: drawSize ?? 0,
       random,
     });
 
@@ -135,6 +151,25 @@ function teamParticipantsShape({
   };
 }
 
+type DrawProfileValues = Pick<MockDrawProfile, 'category' | 'gender'>;
+
+type EventParticipantsArgs = Pick<
+  GenerateEventWithDrawArgs,
+  'ratingsParameters' | 'tournamentRecord' | 'drawProfile' | 'drawIndex' | 'random' | 'uuids'
+> &
+  DrawProfileValues & {
+    participantsProfile: MockParticipantsProfile;
+    qualifyingParticipantsCount: number;
+    drawParticipantsCount: number;
+    drawProfileCopy: MockDrawProfile;
+    participantType: string;
+    categoryName?: string;
+    buildTeams?: boolean;
+    eventType: string;
+    drawSize?: number;
+    isHybrid: boolean;
+  };
+
 function generateEventParticipants({
   qualifyingParticipantsCount,
   participantsProfile,
@@ -154,10 +189,11 @@ function generateEventParticipants({
   gender,
   random,
   uuids,
-}): ResultType & { uniqueParticipantIds?: string[]; targetParticipants?: Participant[] } {
+}: EventParticipantsArgs): ResultType & { uniqueParticipantIds?: string[]; targetParticipants?: Participant[] } {
   let individualParticipantCount = drawParticipantsCount;
   const gendersCount = { [MALE]: 0, [FEMALE]: 0 };
-  let teamSize, genders;
+  // a TEAM draw's shape; nothing else has one
+  let teamShape: ReturnType<typeof teamParticipantsShape> | undefined;
 
   // MIXED DOUBLES: every PAIR must contain one MALE and one FEMALE member.
   // Without this, generatePersons hands generateParticipants a random mix
@@ -178,13 +214,14 @@ function generateEventParticipants({
   }
 
   if (eventType === TEAM) {
-    ({ teamSize, genders, individualParticipantCount } = teamParticipantsShape({
+    teamShape = teamParticipantsShape({
       qualifyingParticipantsCount,
       drawProfileCopy,
       gendersCount,
       drawSize,
       random,
-    }));
+    });
+    individualParticipantCount = teamShape.individualParticipantCount;
   }
 
   const idPrefix = participantsProfile?.idPrefix ? `D-${drawIndex}-${participantsProfile?.idPrefix}` : undefined;
@@ -201,6 +238,7 @@ function generateEventParticipants({
     sex: isGendered(gender) ? gender : participantsProfile?.sex,
     // the most specific setting wins: the drawProfile's, then its participantsProfile's, then the call's
     rankingRange: drawProfile.rankingRange ?? participantsProfile?.rankingRange,
+    // eslint-disable-next-line @typescript-eslint/prefer-nullish-coalescing -- a falsy value falls through, as before
     uuids: drawProfile.uuids || participantsProfile?.uuids || uuids,
     ratingsParameters,
     participantType,
@@ -236,14 +274,14 @@ function generateEventParticipants({
   unique.forEach(({ participantId }) => uniqueParticipantIds.push(participantId));
   let targetParticipants: Participant[] = unique;
 
-  if (eventType === TEAM) {
+  if (teamShape) {
     const teamResult = buildTeamParticipants({
+      genders: teamShape.genders,
+      teamSize: teamShape.teamSize,
       drawParticipantsCount,
       tournamentRecord,
       drawProfileCopy,
       buildTeams,
-      genders,
-      teamSize,
       unique,
       random,
     });
@@ -274,7 +312,13 @@ function buildTeamParticipants({
   teamSize,
   unique,
   random,
-}): ResultType & { teamParticipants?: Participant[] } {
+}: Pick<
+  EventParticipantsArgs,
+  'drawParticipantsCount' | 'tournamentRecord' | 'drawProfileCopy' | 'buildTeams' | 'random'
+> &
+  Pick<ReturnType<typeof teamParticipantsShape>, 'genders' | 'teamSize'> & {
+    unique: Participant[];
+  }): ResultType & { teamParticipants?: Participant[] } {
   const maleIndividualParticipantIds = genders[MALE]
     ? unique
         .filter(({ participantType: pt, person }: Participant) => pt === INDIVIDUAL && person?.sex === MALE)
@@ -318,7 +362,9 @@ function buildTeamParticipants({
       for (const pid of individualParticipantIds) {
         const member = unique.find((p: Participant) => p.participantId === pid);
         if (member?.person) {
+          // eslint-disable-next-line @typescript-eslint/prefer-nullish-coalescing -- a falsy value is replaced, as before
           if (!member.person.biographicalInformation) member.person.biographicalInformation = {};
+          // eslint-disable-next-line @typescript-eslint/prefer-nullish-coalescing -- a falsy value is replaced, as before
           if (!member.person.biographicalInformation.teamAttributes) {
             member.person.biographicalInformation.teamAttributes = [];
           }
@@ -437,8 +483,11 @@ function processOutcomes({
   drawType,
   random,
   event,
-}: CompletionContext & { drawProfile: MockDrawProfile; drawType: NonNullable<MockDrawProfile['drawType']> }) {
-  const goComplete = (p: CompleteOptions) => {
+}: CompletionContext & {
+  drawType: NonNullable<MockDrawProfile['drawType']>;
+  drawProfile: MockDrawProfile;
+}): ResultType & { goComplete?: GoComplete } {
+  const goComplete: GoComplete = (p) => {
     const result = completeDrawMatchUps({
       completeAllMatchUps: p.completeAllMatchUps,
       completionGoal: p.completionGoal,
@@ -542,8 +591,14 @@ function completeRoundRobinPlayoff({
 
 // outcomes by draw coordinates are the public `applyOutcomes`; a profile's outcome that matches
 // nothing (or a BYE) is skipped as it always was
-export function applyDefinedOutcomes({ tournamentRecord, drawDefinition, outcomes, event }) {
-  const result = applyOutcomes({ tournamentRecord, drawDefinition, outcomes, event });
+export function applyDefinedOutcomes({
+  tournamentRecord,
+  drawDefinition,
+  outcomes,
+  event,
+}: Omit<ApplyOutcomesArgs, 'outcomes'> & { outcomes: MockOutcome[] }) {
+  // each outcome's status and stage are checked where it is applied, by setMatchUpStatus
+  const result = applyOutcomes({ tournamentRecord, drawDefinition, outcomes: outcomes as DrawOutcome[], event });
   return result.error ? result : undefined;
 }
 
@@ -556,15 +611,25 @@ function processIterativeAdHoc({
   category,
   isMock,
   event,
-}) {
-  const totalRounds = drawProfileCopy.roundsCount;
-  const scaleName = drawProfile.drawMatic?.scaleName ?? drawProfile.scaleName ?? category?.ratingType;
+}: Pick<GenerateEventWithDrawArgs, 'tournamentRecord' | 'isMock'> &
+  Pick<DrawProfileValues, 'category'> & {
+    goComplete: GoComplete;
+    drawProfileCopy: MockDrawProfile;
+    drawDefinition: DrawDefinition;
+    drawProfile: MockDrawProfile;
+    event: Event;
+  }) {
+  const totalRounds = drawProfileCopy.roundsCount ?? 0;
+  // as generateDrawDefinition reads them, which validates them
+  const { drawMatic: drawMaticOptions, matchUpType } = drawProfileArgs(drawProfile);
+  const scaleName = drawMaticOptions?.scaleName ?? drawProfile.scaleName ?? category?.ratingType;
 
   for (let i = 2; i <= totalRounds; i++) {
     // Generate next round using drawMatic with dynamic ratings
     const drawMaticResult = drawMatic({
-      eventType: drawProfile.drawMatic?.eventType ?? drawProfile.matchUpType,
-      dynamicRatings: !!scaleName,
+      eventType: drawMaticOptions?.eventType ?? matchUpType,
+      // dynamic ratings are read from and stored on the record's participants: without a record none are asked for
+      dynamicRatings: !!scaleName && !!tournamentRecord,
       generateMatchUps: true,
       tournamentRecord,
       drawDefinition,
@@ -575,7 +640,8 @@ function processIterativeAdHoc({
     });
     if (drawMaticResult.error) return drawMaticResult;
     for (const { ratingChanges } of drawMaticResult.roundResults ?? []) {
-      if (!ratingChanges) continue;
+      // without a tournamentRecord there are no participants to store the ratings on; later rounds pair unrated
+      if (!ratingChanges || !tournamentRecord) continue;
       const applied = addDynamicRatings({
         tournamentRecord,
         modifiedScaleValues: ratingChanges,
@@ -620,11 +686,25 @@ function addMockEntries({
   isMock,
   event,
   stage,
-}) {
+}: Pick<GenerateEventWithDrawArgs, 'tournamentRecord' | 'autoEntryPositions' | 'isMock'> &
+  Pick<MockDrawProfile, 'qualifyingProfiles' | 'stage'> & {
+    isEventGender: ReturnType<typeof filterConsideredParticipants>['isEventGender'];
+    isEventParticipantType: (participant: Participant) => boolean;
+    consideredParticipants: Participant[];
+    excessParticipantAlternates: boolean;
+    qualifyingParticipantsCount: number;
+    tournamentAlternates: number;
+    participantsCount: number;
+    alternatesCount: number;
+    participantIds: string[];
+    drawSize?: number;
+    event: Event;
+  }) {
   if (isMock && participantIds?.length) {
     const result = addEventEntriesRecorded({
       autoEntryPositions,
-      entryStage: stage,
+      // a profile's stage as addEventEntries takes it
+      entryStage: stage as StageTypeUnion | undefined,
       tournamentRecord,
       participantIds,
       event,
@@ -636,9 +716,10 @@ function addMockEntries({
     ? consideredParticipants
         .slice(participantsCount, participantsCount + qualifyingParticipantsCount)
         .map((p: Participant) => p.participantId)
-    : 0;
+    : [];
 
-  if (isMock && qualifyingParticipantIds?.length) {
+  // qualifying participants are counted from the qualifyingProfiles
+  if (isMock && qualifyingProfiles && qualifyingParticipantIds.length) {
     const qResult = addQualifyingEntries({
       qualifyingParticipantIds,
       autoEntryPositions,
@@ -650,14 +731,15 @@ function addMockEntries({
   }
 
   const participantIdSet = new Set(participantIds);
-  const alternatesParticipantIds =
-    excessParticipantAlternates &&
-    tournamentRecord?.participants
-      ?.filter(({ participantId }: Participant) => !participantIdSet.has(participantId))
-      .filter(isEventParticipantType)
-      .filter(isEventGender)
-      .slice(0, alternatesCount || drawSize - participantsCount || tournamentAlternates)
-      .map((p: Participant) => p.participantId);
+  const alternatesParticipantIds = excessParticipantAlternates
+    ? tournamentRecord?.participants
+        ?.filter(({ participantId }: Participant) => !participantIdSet.has(participantId))
+        .filter(isEventParticipantType)
+        .filter(isEventGender)
+        // without a drawSize there are no places left over: the tournament's alternates are taken
+        .slice(0, alternatesCount || (drawSize !== undefined && drawSize - participantsCount) || tournamentAlternates)
+        .map((p: Participant) => p.participantId)
+    : undefined;
 
   if (isMock && alternatesParticipantIds?.length) {
     const result = addEventEntriesRecorded({
@@ -680,7 +762,11 @@ function applySeedingScales({
   seedsCount,
   startDate,
   eventType,
-}): { error?: ErrorType } | undefined {
+}: Pick<GenerateEventWithDrawArgs, 'tournamentRecord' | 'startDate'> &
+  Pick<MockDrawProfile, 'seedsCount' | 'eventType'> & {
+    participantIds: string[];
+    seedingScaleName: string;
+  }): { error?: ErrorType } | undefined {
   if (!tournamentRecord || seedsCount == null) return undefined;
   // a count that is not a whole number is refused rather than read as no seeds
   if (!Number.isInteger(seedsCount) || seedsCount < 0) return { error: INVALID_VALUES };
@@ -693,7 +779,8 @@ function applySeedingScales({
       scaleDate: startDate,
       scaleType: SEEDING,
       scaleValue,
-      eventType,
+      // the profile's eventType, as the scale item takes it
+      eventType: eventType as EventTypeUnion | undefined,
     };
     const participantId = participantIds[index];
     const result = setParticipantScaleItemRecorded({ tournamentRecord, participantId, scaleItem });
@@ -726,23 +813,42 @@ function generateAndAttachDraw({
   event,
   qualifyingPositions,
   stage,
-}) {
+}: MockCompletionOptions &
+  Pick<GenerateEventWithDrawArgs, 'deferredOutcomes' | 'tournamentRecord' | 'random' | 'isMock'> &
+  Pick<
+    MockDrawProfile,
+    'drawExtensions' | 'completionGoal' | 'drawName' | 'publish' | 'qualifyingPositions' | 'stage' | 'category'
+  > & {
+    drawType: NonNullable<MockDrawProfile['drawType']>;
+    drawProfileCopy: MockDrawProfile;
+    drawProfile: MockDrawProfile;
+    seedingScaleName: string;
+    iterativeAdHoc: boolean;
+    matchUpFormat: string;
+    generate: boolean;
+    eventId: string;
+    event: Event;
+  }): ResultType & { drawDefinition?: DrawDefinition; drawId?: string } {
   // the iterative AD_HOC path runs unless `automated` is false, so round 1 is paired the same way the later rounds
   // are: generateDrawDefinition pairs an AD_HOC round only when `automated` is set
   const drawProfileForGeneration = iterativeAdHoc
     ? { ...makeDeepCopy(drawProfile, false, true), roundsCount: 1, automated: drawProfile.automated ?? true }
     : makeDeepCopy(drawProfile, false, true);
 
-  const result = generateDrawDefinition({
-    ...drawProfileForGeneration,
-    tournamentRecord,
+  // `seedingScaleName` is not a declared argument, but is read by the structure seeding the params are passed through
+  // to; `eventId` is passed as it always was
+  const drawArgs: GenerateDrawDefinitionArgs & { seedingScaleName: string; eventId: string } = {
+    ...drawProfileArgs(drawProfileForGeneration),
+    // declared required, but a standalone generateEventWithDraw generates its draw without a record
+    tournamentRecord: tournamentRecord as Tournament,
     seedingScaleName,
     matchUpFormat,
     eventId,
     isMock,
     random,
     event,
-  });
+  };
+  const result = generateDrawDefinition(drawArgs);
 
   if (result.error) return result;
   if (!result.drawDefinition) return { error: DRAW_DEFINITION_NOT_FOUND };
@@ -786,7 +892,7 @@ function generateAndAttachDraw({
         });
       });
     } else if (isMock && !manual) {
-      const outcomesResult: any = processOutcomes({
+      const outcomesResult = processOutcomes({
         matchUpStatusProfile,
         completeAllMatchUps,
         randomWinningSide,
@@ -801,7 +907,7 @@ function generateAndAttachDraw({
       });
       if (outcomesResult?.error) return outcomesResult;
 
-      if (iterativeAdHoc) {
+      if (iterativeAdHoc && outcomesResult.goComplete) {
         const adHocResult = processIterativeAdHoc({
           goComplete: outcomesResult.goComplete,
           tournamentRecord,
@@ -816,7 +922,8 @@ function generateAndAttachDraw({
       }
     }
 
-    if (publish) {
+    // off the record there is nothing to publish to
+    if (publish && tournamentRecord) {
       publishEventRecorded({ tournamentRecord, event });
     }
   } else {
@@ -981,6 +1088,8 @@ export function generateEventWithDraw(params: GenerateEventWithDrawArgs): Genera
   const event = added
     ? tournamentRecord!.events!.find((stored: { eventId: string }) => stored.eventId === eventId)
     : mockEvent;
+  // the event just added is stored under its eventId
+  if (!event) return { error: EVENT_NOT_FOUND } as GenerateEventWithDrawResult;
 
   const uniqueParticipantIds: string[] = [];
   // `useExistingParticipants` (set by `generateTournamentRecord` when the caller
@@ -1042,7 +1151,7 @@ export function generateEventWithDraw(params: GenerateEventWithDrawArgs): Genera
       isHybrid,
     });
 
-  const entriesResult: any = addMockEntries({
+  const entriesResult = addMockEntries({
     qualifyingParticipantsCount,
     consideredParticipants,
     isEventParticipantType,
@@ -1060,7 +1169,7 @@ export function generateEventWithDraw(params: GenerateEventWithDrawArgs): Genera
     event,
     stage,
   });
-  if (entriesResult?.error) return entriesResult;
+  if (entriesResult?.error) return entriesResult as GenerateEventWithDrawResult;
 
   const seedingScaleName = categoryName || eventName;
   const seedingResult = applySeedingScales({
@@ -1073,11 +1182,12 @@ export function generateEventWithDraw(params: GenerateEventWithDrawArgs): Genera
   });
   if (seedingResult?.error) return seedingResult as GenerateEventWithDrawResult;
 
-  const iterativeAdHoc =
+  const iterativeAdHoc = Boolean(
     isAdHocType(drawType) &&
     completeAllMatchUps &&
     drawProfile.automated !== false &&
-    (drawProfileCopy.roundsCount ?? 1) > 1;
+    (drawProfileCopy.roundsCount ?? 1) > 1,
+  );
 
   // the draw takes the event's copy of a profile's tieFormat, whose mock collection ids its matchUps then carry
   const drawProfileForDraw = isObject(drawProfile.tieFormat) ? { ...drawProfile, tieFormat } : drawProfile;
@@ -1106,7 +1216,7 @@ export function generateEventWithDraw(params: GenerateEventWithDrawArgs): Genera
     qualifyingPositions,
     stage,
   });
-  if (genResult.error) return genResult;
+  if (genResult.error) return genResult as GenerateEventWithDrawResult;
 
   return {
     ...SUCCESS,
@@ -1119,7 +1229,10 @@ export function generateEventWithDraw(params: GenerateEventWithDrawArgs): Genera
   };
 }
 
-function calcQualifyingParticipantsCount({ qualifyingProfiles, participantType }) {
+function calcQualifyingParticipantsCount({
+  qualifyingProfiles,
+  participantType,
+}: Pick<MockDrawProfile, 'qualifyingProfiles'> & { participantType: string }) {
   // a structure profile without a drawSize counts its participantsCount, or nothing
   const rawCount =
     qualifyingProfiles
@@ -1144,12 +1257,18 @@ function buildMockEvent({
   timeItems,
   drawProfile,
   eventExtensions,
+}: Pick<MockDrawProfile, 'eventExtensions' | 'timeItems' | 'category' | 'gender'> & {
+  tieFormat: ReturnType<typeof resolveTieFormat>;
+  eventType: NonNullable<MockDrawProfile['eventType']>;
+  drawProfile: MockDrawProfile;
+  eventName: string;
+  eventId: string;
 }) {
   // the event's own category, named as the profile's will be once its participants are generated: the event is
   // added before that, and a client names the category it adds
   const categoryName = category?.categoryName || category?.ageCategoryCode || category?.ratingType;
   const eventCategory = category && { ...category, categoryName };
-  const event = { eventName, eventType, tieFormat, category: eventCategory, eventId, gender };
+  const event = profileEvent({ eventName, eventType, tieFormat, category: eventCategory, eventId, gender });
 
   if (Array.isArray(timeItems)) {
     timeItems.forEach((timeItem) => addEventTimeItem({ event, timeItem }));
@@ -1176,7 +1295,12 @@ function resolveTieFormat({
   gender,
   hydrateCollections,
   isMock,
-}) {
+}: Pick<GenerateEventWithDrawArgs, 'tournamentRecord' | 'hydrateCollections' | 'isMock'> &
+  Pick<MockDrawProfile, 'category' | 'gender'> & {
+    eventType: NonNullable<MockDrawProfile['eventType']>;
+    drawProfile: MockDrawProfile;
+    eventId: string;
+  }) {
   if (isObject(drawProfile.tieFormat)) return withMockCollectionIds(drawProfile.tieFormat, { eventId, isMock });
 
   if (drawProfile.tieFormatId) {
@@ -1188,7 +1312,7 @@ function resolveTieFormat({
 
   if (eventType === TEAM) {
     return tieFormatDefaults({
-      event: { eventId, category, gender },
+      event: profileEvent({ eventId, category, gender }),
       hydrateCollections,
       isMock,
     });

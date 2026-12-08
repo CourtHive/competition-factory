@@ -10,12 +10,13 @@ import { SINGLES_EVENT } from '@Constants/eventConstants';
 import type { DrawMaticArgs, ScaleAttributes } from '@Types/factoryTypes';
 import { ELO } from '@Constants/ratingConstants';
 
-export function getAdHocRatings(params: Partial<DrawMaticArgs> & Pick<DrawMaticArgs, 'tournamentRecord'>) {
+export function getAdHocRatings(params: Partial<DrawMaticArgs>) {
   const { tournamentRecord, participantIds, scaleName, eventType, convertToELO, adHocRatings = {} } = params;
 
   const scaleAccessor = params.scaleAccessor ?? (ratingsParameters as RatingScaleProfiles)[scaleName!]?.accessor;
 
-  const tournamentParticipants = tournamentRecord.participants ?? [];
+  // without a tournamentRecord there are no participants to read ratings from
+  const tournamentParticipants = tournamentRecord?.participants ?? [];
   for (const participantId of participantIds ?? []) {
     const participant = tournamentParticipants?.find((participant) => participant.participantId === participantId);
 

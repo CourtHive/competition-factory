@@ -9,7 +9,6 @@ import { UUID } from '@Tools/UUID';
 
 // constants and types
 import { internalExtensions, LINKED_TOURNAMENTS, MUTATION_LOCKS } from '@Constants/extensionConstants';
-import type { Extension, MatchUp, Organisation, Participant, Tournament, Venue } from '@Types/tournamentTypes';
 import { GROUP, INDIVIDUAL, PAIR, TEAM } from '@Constants/participantConstants';
 import { MISSING_TOURNAMENT_RECORD } from '@Constants/errorConditionConstants';
 import type { AnonymizeTournamentRecordArgs } from '@Types/mocksTypes';
@@ -17,6 +16,16 @@ import { FEMALE, MALE, OTHER } from '@Constants/genderConstants';
 import type { PresenceAttestation } from '@Types/presenceTypes';
 import { SUCCESS } from '@Constants/resultConstants';
 import { coercedSex } from '@Helpers/coercedSex';
+import type {
+  Address,
+  Extension,
+  MatchUp,
+  Organisation,
+  Participant,
+  Person,
+  Tournament,
+  Venue,
+} from '@Types/tournamentTypes';
 
 /** a record element read and rewritten generically */
 type Loose = Record<string, any>;
@@ -30,6 +39,8 @@ type Context = {
 };
 
 type RecordContext = { record: Tournament; context: Context };
+// a generated mock person carries its names as firstName and lastName until they are moved to the standard fields
+type GeneratedPerson = Person & { firstName?: string; lastName?: string };
 type HeaderOptions = Pick<AnonymizeTournamentRecordArgs, 'parentOrganisation' | 'tournamentName'>;
 type TournamentHeader = Omit<Tournament, 'parentOrganisation'> & Pick<HeaderOptions, 'parentOrganisation'>;
 
@@ -418,7 +429,7 @@ function anonymizeIndividualPersons({
     ({ participantType }) => participantType === INDIVIDUAL,
   );
 
-  const gendersCount = individualParticipants.reduce(
+  const gendersCount = individualParticipants.reduce<Record<string, number>>(
     (counts, participant) => {
       counts[personPoolOf(participant.person?.sex)] += 1;
       return counts;
@@ -497,6 +508,15 @@ function anonymizeIndividualPerson({
   addressValues,
   newPersonId,
   context,
+}: {
+  anonymizeParticipantNames: boolean;
+  individualParticipant: Participant;
+  participantIndex: number;
+  genderedPersons: Record<string, GeneratedPerson[]>;
+  genderedIndices: Record<string, number>;
+  addressValues: ReturnType<typeof buildAddressValues>;
+  newPersonId: string;
+  context: Context;
 }) {
   const person = individualParticipant?.person;
   const gender = personPoolOf(person?.sex);
@@ -512,8 +532,13 @@ function anonymizeIndividualPerson({
   }
 
   if (person?.addresses) {
+    // its countryCode is the generated person's own nationalityCode
     generatedPerson.addresses = [
-      generateAddress({ ...addressValues, participantIndex, nationalityCode: generatedPerson.nationalityCode }),
+      generateAddress({
+        ...addressValues,
+        participantIndex,
+        nationalityCode: generatedPerson.nationalityCode,
+      }) as Address,
     ];
   }
 
