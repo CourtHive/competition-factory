@@ -17,7 +17,7 @@ const config = {
   columnMap, // optional - simple mapping from generated columnName to custom columnName, e.g. { 'columnName': 'newColumnName' }
   functionMap, // optional - transform values, e.g. { 'columnName': (value) => value }
   valuesMap, // optional - map values for specified columns, e.g. { 'columnName': { 'value': 'mappedValue '}}
-  sortOrder // optional - e.g. ['columnName1', 'columnName2'] // determine order of csv columns
+  sortOrder // optional - e.g. ['columnName1', 'columnName2'] // these columns lead, in this order; the others keep the order they were found in
   context, // optional - object defining values which should be added to all rows, e.g. { 'columnName': 'columnValue '}
   delimiter, // optional - defaults to '"'
   columnJoiner, // optional - defines how CSV columns are joined; defaults to ','

@@ -81,6 +81,7 @@ export function JSON2CSV(arrayOfJSON?: unknown, config?): string | string[][] | 
     columnMap = {},
     valuesMap = {},
     context = {},
+    sortOrder,
 
     delimiter = '"',
     columnJoiner = ',',
@@ -91,6 +92,7 @@ export function JSON2CSV(arrayOfJSON?: unknown, config?): string | string[][] | 
   if (
     !Array.isArray(arrayOfJSON) ||
     !Array.isArray(columnAccessors) ||
+    (sortOrder !== undefined && sortOrder !== null && !Array.isArray(sortOrder)) ||
     typeof context !== 'object' ||
     typeof columnMap !== 'object' ||
     typeof columnTransform !== 'object' ||
@@ -118,7 +120,8 @@ export function JSON2CSV(arrayOfJSON?: unknown, config?): string | string[][] | 
       })),
   );
 
-  const flattened = arrayOfJSON.filter(Boolean).map((obj) => flattenJSON(obj, keyJoiner));
+  // a member that is not an object has no columns: it writes no row, as a missing member writes none
+  const flattened = arrayOfJSON.map((obj) => flattenJSON(obj, keyJoiner)).filter((row) => row !== false);
 
   const transformColumns = Object.values(columnTransform).flat();
   // a local list: the caller's options are reused across exports and must not grow
@@ -142,13 +145,16 @@ export function JSON2CSV(arrayOfJSON?: unknown, config?): string | string[][] | 
       .flat(),
   );
 
-  const sortColumns = (a: string, b: string) =>
-    !config?.sortOrder
-      ? 0
-      : (config.sortOrder.includes(a) &&
-          config.sortOrder.includes(b) &&
-          config.sortOrder.indexOf(a) - config.sortOrder.indexOf(b)) ||
-        (!config.sortOrder.includes(b) && -1);
+  // named columns lead, in the order named; the others follow in the order they were found (the sort is stable)
+  const sortRank = (column: string) => {
+    const rank = sortOrder ? sortOrder.indexOf(column) : -1;
+    return rank < 0 ? Infinity : rank;
+  };
+  const sortColumns = (a: string, b: string) => {
+    const [rankA, rankB] = [sortRank(a), sortRank(b)];
+    if (rankA === rankB) return 0;
+    return rankA < rankB ? -1 : 1;
+  };
 
   const tranformedHeaderRow = headerRow
     .reduce((def: string[], key) => {
@@ -201,9 +207,10 @@ export function JSON2CSV(arrayOfJSON?: unknown, config?): string | string[][] | 
       tranformedHeaderRow.reduce<Record<string, string>>((columnsMap, columnName, columnIndex) => {
         const accessors = columnTransform[columnName];
         // 0 and false are values: only a missing (or empty) cell falls through to the next accessor or context
-        const own = accessors?.length
-          ? row[accessors.find((accessor: string) => hasValue(row[accessor]))]
-          : row[columnName];
+        // without an accessor that has a value there is no cell to read: the row is not read at the key "undefined"
+        const valued = accessors?.find((accessor: string) => hasValue(row[accessor]));
+        const cell = accessors?.length ? valued : columnName;
+        const own = cell === undefined ? undefined : row[cell];
         const value = hasValue(own) ? own : (context?.[columnName] ?? '');
 
         const mappedValue = valuesMap[columnName]?.[value] ?? value;
