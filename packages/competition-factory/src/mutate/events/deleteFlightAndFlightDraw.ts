@@ -17,8 +17,14 @@ type DeleteFlightAndFlightDrawArgs = {
   event: Event;
   force?: boolean;
 };
-// prettier-ignore
-export function deleteFlightAndFlightDraw({ autoPublish = true, tournamentRecord, auditData, drawId, event, force }: DeleteFlightAndFlightDrawArgs) {
+export function deleteFlightAndFlightDraw({
+  autoPublish = true,
+  tournamentRecord,
+  auditData,
+  drawId,
+  event,
+  force,
+}: DeleteFlightAndFlightDrawArgs) {
   const paramsCheck = requireParams({ tournamentRecord, drawId, event }, [TOURNAMENT_RECORD, DRAW_ID, EVENT]);
   if (paramsCheck.error) return paramsCheck;
 

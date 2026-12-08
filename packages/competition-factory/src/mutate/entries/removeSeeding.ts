@@ -15,8 +15,15 @@ type RemoveSeedingArgs = {
   event?: Event;
   stage?: StageTypeUnion;
 };
-// prettier-ignore
-export function removeSeeding({ tournamentRecord, drawDefinition, entryStatuses, scaleName, drawId, event, stage }: RemoveSeedingArgs) {
+export function removeSeeding({
+  tournamentRecord,
+  drawDefinition,
+  entryStatuses,
+  scaleName,
+  drawId,
+  event,
+  stage,
+}: RemoveSeedingArgs) {
   const paramsCheck = requireParams({ tournamentRecord, event }, [TOURNAMENT_RECORD, EVENT]);
   if (paramsCheck.error) return paramsCheck;
 
