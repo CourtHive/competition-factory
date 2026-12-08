@@ -27,8 +27,9 @@ import { OTHER } from '@Constants/genderConstants';
 
 // types
 import type { MockCompletionOptions, MockEventProfile, MockParticipantsProfile } from '@Types/mocksTypes';
+import type { BallTypeUnion, Tournament } from '@Types/tournamentTypes';
 import type { GenerateEventWithDrawArgs } from './generateEventWithDraw';
-import type { Tournament } from '@Types/tournamentTypes';
+import { BallTypeEnum } from '@Types/tournamentTypes';
 
 type GenerateEventWithFlightsArgs = MockCompletionOptions & {
   deferredOutcomes?: GenerateEventWithDrawArgs['deferredOutcomes'];
@@ -71,6 +72,9 @@ type BuildEventObjectArgs = Pick<
   eventName: string;
   eventId: string;
 };
+
+const BALL_TYPES: string[] = Object.values(BallTypeEnum);
+const isBallType = (ballType: string): ballType is BallTypeUnion => BALL_TYPES.includes(ballType);
 
 // a gender outside the gender vocabulary (MALE, FEMALE, MIXED, ANY) is refused; OTHER is a sex, not a gender
 const isUnrecognisedGender = (gender?: string) => !!gender && coercedGender(gender) === OTHER;
@@ -303,8 +307,19 @@ function buildEventObject({
   let { eventAttributes } = eventProfile;
   if (typeof eventAttributes !== 'object') eventAttributes = {};
 
+  // an event's ball type is kept on its category; a profile's ballType is refused when it is not a ball type or when
+  // the profile's category names a different one
+  let eventCategory = category;
+  if (ballType) {
+    const conflicting = !!category?.ballType && category.ballType !== ballType;
+    if (!isBallType(ballType) || conflicting)
+      return { error: INVALID_VALUES, context: { ballType, categoryBallType: category?.ballType } };
+    eventCategory = { ...category, ballType };
+  }
+
   const newEvent = profileEvent({
     ...eventAttributes,
+    category: eventCategory,
     surfaceCategory,
     processCodes,
     discipline,
@@ -312,8 +327,6 @@ function buildEventObject({
     eventName,
     eventType,
     tieFormat,
-    ballType,
-    category,
     eventId,
     gender,
   });
