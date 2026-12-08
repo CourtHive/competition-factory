@@ -16,13 +16,30 @@ import {
   placementStructureId,
 } from '@Query/drawDefinition/drawPositionAssignmentRefusal';
 
-import type { PolicyDefinitions } from '@Types/factoryTypes';
+import type { DrawDefinition, Event, Tournament } from '@Types/tournamentTypes';
+import type { MatchUpsMap, PolicyDefinitions } from '@Types/factoryTypes';
+import type { HydratedMatchUp } from '@Types/hydrated';
 
 // constants
 import { MISSING_DRAW_DEFINITION, MISSING_PARTICIPANT_ID } from '@Constants/errorConditionConstants';
 import { SUCCESS } from '@Constants/resultConstants';
 
-export function positionParticipantAction(params) {
+type PositionParticipantActionArgs = {
+  /** the attribute naming the placed participant in the position action telemetry */
+  participantIdAttributeName?: string;
+  inContextDrawMatchUps?: HydratedMatchUp[];
+  drawDefinition?: DrawDefinition;
+  isQualifierPosition?: boolean;
+  tournamentRecord?: Tournament;
+  positionActionName: string;
+  matchUpsMap?: MatchUpsMap;
+  participantId?: string;
+  drawPosition: number;
+  structureId: string;
+  event?: Event;
+};
+
+export function positionParticipantAction(params: PositionParticipantActionArgs) {
   const {
     participantIdAttributeName = 'participantId',
     isQualifierPosition,
@@ -91,7 +108,8 @@ export function positionParticipantAction(params) {
       disablesSeat: !(
         ['MAIN', 'QUALIFYING'].includes(placedStructure?.stage as string) && placedStructure?.stageSequence === 1
       ),
-      inContextDrawMatchUps: () => inContextDrawMatchUps,
+      // read in context from a draw definition that is present, so the draw's matchUps are listed
+      inContextDrawMatchUps: () => inContextDrawMatchUps ?? [],
       placing: 'PARTICIPANT',
       drawDefinition,
       drawPosition,
@@ -102,7 +120,8 @@ export function positionParticipantAction(params) {
   const due =
     !isQualifierPosition &&
     dueParticipantRefusal({
-      inContextDrawMatchUps: () => inContextDrawMatchUps,
+      // read in context from a draw definition that is present, so the draw's matchUps are listed
+      inContextDrawMatchUps: () => inContextDrawMatchUps ?? [],
       drawDefinition,
       participantId,
       structureId,
@@ -125,7 +144,7 @@ export function positionParticipantAction(params) {
     if (!result.success) {
       return decorateResult({ result, stack });
     }
-    return successNotice({ appliedPolicies, removedParticipantId });
+    return successNotice({ appliedPolicies, drawDefinition, removedParticipantId });
   }
 
   /**
@@ -184,13 +203,15 @@ export function positionParticipantAction(params) {
   });
   if (!assignResult.success) return decorateResult({ result: assignResult, stack });
 
-  return successNotice({ appliedPolicies, removedParticipantId });
+  return successNotice({ appliedPolicies, drawDefinition, removedParticipantId });
 
   function successNotice({
     appliedPolicies,
+    drawDefinition,
     removedParticipantId,
   }: {
     appliedPolicies: PolicyDefinitions;
+    drawDefinition: DrawDefinition;
     removedParticipantId?: string;
   }) {
     const { structure } = findStructure({ drawDefinition, structureId });

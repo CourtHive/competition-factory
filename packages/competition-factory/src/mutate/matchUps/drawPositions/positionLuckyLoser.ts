@@ -5,8 +5,8 @@ type LuckyLoserDrawPositionAssignmentArgs = {
   luckyLoserParticipantId?: string;
   drawDefinition?: DrawDefinition;
   tournamentRecord?: Tournament;
-  drawPosition?: number;
-  structureId?: string;
+  drawPosition: number;
+  structureId: string;
   event?: Event;
 };
 export function luckyLoserDrawPositionAssignment({
