@@ -11,7 +11,7 @@ import { findStructure } from '@Acquire/findStructure';
 // constants and types
 import { DRAW_DEFINITION, OBJECT, OF_TYPE, STRUCTURE, TOURNAMENT_RECORD } from '@Constants/attributeConstants';
 import { MISSING_TARGET_LINK, QUALIFYING_CAPACITY_EXCEEDED } from '@Constants/errorConditionConstants';
-import { DrawDefinition, DrawLink, Structure, Tournament } from '@Types/tournamentTypes';
+import { DrawDefinition, DrawLink, Event, Structure, Tournament } from '@Types/tournamentTypes';
 
 // constants
 import { ERROR, SUCCESS } from '@Constants/resultConstants';
@@ -21,16 +21,19 @@ type AttachQualifyingStructureArgs = {
   drawDefinition: DrawDefinition;
   structure: Structure;
   link: DrawLink;
+  event?: Event;
 };
 
 export function attachQualifyingStructure(params: AttachQualifyingStructureArgs) {
   const paramsCheck = checkRequiredParameters(params, [{ [TOURNAMENT_RECORD]: true, [DRAW_DEFINITION]: true }]);
   if (paramsCheck.error) return paramsCheck;
-  const { tournamentRecord, drawDefinition, structure, link } = params;
+  const { tournamentRecord, drawDefinition, structure, event, link } = params;
 
   return attachQualifying({
     tournamentId: tournamentRecord.tournamentId,
+    eventId: event?.eventId,
     drawDefinition,
+    event,
     structure,
     link,
   });
@@ -42,6 +45,7 @@ type AttachQualifyingArgs = {
   structure: Structure;
   eventId?: string;
   link: DrawLink;
+  event?: Event;
 };
 export function attachQualifying(params: AttachQualifyingArgs) {
   const paramsCheck = checkRequiredParameters(params, [
@@ -50,7 +54,7 @@ export function attachQualifying(params: AttachQualifyingArgs) {
   ]);
   if (paramsCheck.error) return paramsCheck;
 
-  const { drawDefinition, tournamentId, structure, eventId, link } = params;
+  const { drawDefinition, tournamentId, structure, eventId, event, link } = params;
 
   const targetStructureId = link.target.structureId;
   const result = findStructure({
@@ -102,7 +106,7 @@ export function attachQualifying(params: AttachQualifyingArgs) {
   drawDefinition.structures.push(structure);
   drawDefinition.links.push(link);
 
-  resequenceStructures({ drawDefinition, structureId: structure.structureId });
+  resequenceStructures({ drawDefinition, tournamentId, event, structureId: structure.structureId });
 
   // an ad hoc qualifying structure lists the qualifying stage's entrants (`writeAdHocRoster`)
   writeAdHocRoster({ drawDefinition, structure });
