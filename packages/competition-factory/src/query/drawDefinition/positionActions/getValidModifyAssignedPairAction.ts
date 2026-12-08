@@ -2,8 +2,9 @@ import { definedAttributes } from '@Tools/definedAttributes';
 
 // constants
 import { MODIFY_PAIR_ASSIGNMENT, MODIFY_PAIR_ASSIGNMENT_METHOD } from '@Constants/positionActionConstants';
+import type { Entry, Event, Participant } from '@Types/tournamentTypes';
 import { UNGROUPED, UNPAIRED } from '@Constants/entryStatusConstants';
-import type { Entry, Participant } from '@Types/tournamentTypes';
+import type { HydratedParticipant } from '@Types/hydrated';
 
 export function getValidModifyAssignedPairAction({
   tournamentParticipants,
@@ -12,6 +13,13 @@ export function getValidModifyAssignedPairAction({
   participant,
   drawId,
   event,
+}: {
+  tournamentParticipants: Participant[];
+  participant: HydratedParticipant;
+  returnParticipants?: boolean;
+  drawPosition: number;
+  drawId: string;
+  event?: Pick<Event, 'entries'>;
 }) {
   // only ungrouped individuals who are event.entries are valid
   const availableIndividualParticipantIds =

@@ -71,7 +71,7 @@ export function getSwapOptions({
   avoidanceConflicts,
   isRoundRobin,
 }: {
-  positionedParticipants: (PositionAssignment & { values?: string[] })[];
+  positionedParticipants: (PositionAssignment & { values?: (string | number)[] })[];
   potentialDrawPositions: number[];
   drawPositionGroups: number[][];
   avoidanceConflicts: (number | PositionAssignment | undefined)[][];
