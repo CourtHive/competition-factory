@@ -1,10 +1,11 @@
 import { getMatchUpDependencies } from '@Query/matchUps/getMatchUpDependencies';
 import mocksEngine from '@Assemblies/engines/mock';
 import tournamentEngine from '@Engines/syncEngine';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, expectTypeOf, it } from 'vitest';
 
-// constants
+// constants and types
 import { DOUBLES, SINGLES } from '@Constants/eventConstants';
+import type { GroupedMatchUp } from '@Types/hydrated';
 
 type Dependencies = ReturnType<typeof getMatchUpDependencies>['matchUpDependencies'];
 
@@ -39,6 +40,8 @@ describe('getMatchUpDependencies gives the same participant dependencies however
       expect(participantIdsOf(byDrawId.matchUpDependencies)).toEqual(expected);
 
       const withRecord = getMatchUpDependencies({ includeParticipantDependencies, drawDefinition, tournamentRecord });
+      // hydrated when read from the records or for participants; a draw read otherwise gives stored matchUps
+      expectTypeOf(withRecord.matchUps).toEqualTypeOf<GroupedMatchUp[] | undefined>();
       expect(participantIdsOf(withRecord.matchUpDependencies)).toEqual(expected);
     });
   }

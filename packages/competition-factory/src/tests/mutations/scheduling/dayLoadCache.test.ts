@@ -12,6 +12,7 @@ import {
 // constants and types
 import { FEED_IN_CHAMPIONSHIP } from '@Constants/drawDefinitionConstants';
 import { TOTAL } from '@Constants/scheduleConstants';
+import type { HydratedMatchUp } from '@Types/hydrated';
 
 // The day-load cache (SCHEDULING_PIPELINE_VNEXT.md § 7.0) must give exactly the loads getDayLoad gives for the same
 // matchUps: for every participant, with and without every candidate matchUp, as the day is built up and taken down.
@@ -41,7 +42,8 @@ it('the cached day loads equal getDayLoad, as matchUps are added and removed', (
   const tournamentRecords = { [tournamentRecord.tournamentId]: tournamentRecord };
   const dependencies = getMatchUpDependencies({ includeParticipantDependencies: true, tournamentRecords });
   const { matchUpDependencies } = dependencies;
-  const matchUps = dependencies.matchUps ?? [];
+  // read from the records: hydrated
+  const matchUps = (dependencies.matchUps ?? []) as HydratedMatchUp[];
   const reachability = getParticipantReachability({ matchUpDependencies, matchUps });
   const profiles: any = {};
   const dayMatchUp = (matchUp: any) => ({
@@ -106,7 +108,7 @@ it('counters are computed when read, and a returned profile still carries them',
   const { tournamentRecord } = tournamentEngine.getTournament();
   const tournamentRecords = { [tournamentRecord.tournamentId]: tournamentRecord };
   const dependencies = getMatchUpDependencies({ includeParticipantDependencies: true, tournamentRecords });
-  const matchUps = dependencies.matchUps ?? [];
+  const matchUps = (dependencies.matchUps ?? []) as HydratedMatchUp[];
   const reachability = getParticipantReachability({ matchUpDependencies: dependencies.matchUpDependencies, matchUps });
   const profiles: any = {};
   const [first] = matchUps.filter((matchUp: any) => matchUp.roundNumber === 1);

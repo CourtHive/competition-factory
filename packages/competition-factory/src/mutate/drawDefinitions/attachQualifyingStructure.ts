@@ -64,16 +64,20 @@ export function attachQualifying(params: AttachQualifyingArgs) {
       result,
     });
 
-  // several qualifying structures may feed one round, but never more qualifiers than it has drawPositions
+  // several qualifying structures may feed one round, sharing its positions: never more qualifiers than it has
+  // drawPositions and, once the round is fed and participants are placed, than its qualifier positions not yet fed
   const targetRoundNumber = link.target.roundNumber ?? 1;
   const targetsResult = getAvailableQualifyingTargets({ drawDefinition, structureId: targetStructureId });
   if (targetsResult.error) return decorateResult({ result: targetsResult, stack: 'attachQualifyingStructure' });
   const target = targetsResult.targets?.find((t) => t.roundNumber === targetRoundNumber);
   const qualifiersCount = getLinkQualifiersCount({ drawDefinition, sourceStructure: structure, link });
-  if (!target || qualifiersCount > target.structuralCapacity) {
+  if (!target || qualifiersCount > target.availableQualifiersCount) {
     return decorateResult({
+      info: target?.availableQualifiersCount === 0 ? 'the round has no qualifier positions left to feed' : undefined,
       result: { error: QUALIFYING_CAPACITY_EXCEEDED },
       context: {
+        availableQualifiersCount: target?.availableQualifiersCount ?? 0,
+        qualifierPositionsCount: target?.qualifierPositionsCount,
         structuralCapacity: target?.structuralCapacity ?? 0,
         promisedQualifiers: target?.promisedQualifiers,
         roundNumber: targetRoundNumber,
@@ -82,6 +86,15 @@ export function attachQualifying(params: AttachQualifyingArgs) {
       },
       stack: 'attachQualifyingStructure',
     });
+  }
+
+  // parallel qualifying structures share a pool and are told apart by name
+  const names = new Set((drawDefinition.structures ?? []).map(({ structureName }) => structureName));
+  if (structure.structureName && names.has(structure.structureName)) {
+    const base = structure.structureName.replace(/-$/, '').trim();
+    let ordinal = 2;
+    while (names.has(`${base} ${String.fromCodePoint(64 + ordinal)}`)) ordinal += 1;
+    structure.structureName = `${base} ${String.fromCodePoint(64 + ordinal)}`;
   }
 
   drawDefinition.structures ??= [];

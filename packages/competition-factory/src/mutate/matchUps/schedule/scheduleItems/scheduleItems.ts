@@ -63,7 +63,7 @@ import type { OfficialRecord } from '@Types/officiatingTypes';
 import { INDIVIDUAL } from '@Constants/participantConstants';
 import { OFFICIAL } from '@Constants/participantRoles';
 import { SUCCESS } from '@Constants/resultConstants';
-import { HydratedMatchUp } from '@Types/hydrated';
+import { GroupedMatchUp } from '@Types/hydrated';
 import {
   SCHEDULE_CONFLICT_DOUBLE_BOOKING,
   SCHEDULE_LOCKED,
@@ -583,7 +583,7 @@ function scheduleItemsResult(given: (ErrorType | EventDateWarning | undefined)[]
 }
 
 type AddMatchUpScheduleItemsArgs = {
-  inContextMatchUps?: HydratedMatchUp[];
+  inContextMatchUps?: GroupedMatchUp[];
   drawMatchUps?: MatchUp[];
   overrideScheduleLock?: boolean;
   proConflictDetection?: boolean;
