@@ -111,8 +111,10 @@ function resolveAwardCategory(
   return { ...category, gender };
 }
 
-function resolveLineValue(levelValue: number | LineValues, collectionPosition) {
+function resolveLineValue(levelValue: number | LineValues, collectionPosition: number | undefined) {
   if (typeof levelValue === 'object' && levelValue.line) {
+    // a line value is read by collection position: without one there is none
+    if (collectionPosition === undefined) return undefined;
     if (levelValue.limit && collectionPosition > levelValue.limit) return undefined;
     return levelValue.line[collectionPosition - 1];
   }
@@ -346,7 +348,17 @@ function resolveMaxCountable(awardProfile: AwardProfile, level: number | undefin
   return currentMax;
 }
 
-function resolvePositionPoints({ awardProfile, participation, level, drawSize }) {
+function resolvePositionPoints({
+  awardProfile,
+  participation,
+  level,
+  drawSize,
+}: {
+  awardProfile: AwardProfile;
+  participation: Participation;
+  level: number | undefined;
+  drawSize: number | undefined;
+}) {
   const { finishingPositionRange, participationOrder, participantWon, flightNumber, rankingStage } = participation;
 
   let accessor = Array.isArray(finishingPositionRange) && Math.max(...finishingPositionRange);
@@ -355,16 +367,11 @@ function resolvePositionPoints({ awardProfile, participation, level, drawSize })
     accessor = participantWon ? 1 : Math.pow(2, participation.finishingRound);
   }
 
-  const {
-    finishingPositionPoints = {},
-    finishingPositionRanges,
-    groupOrderPoints,
-    finishingRound,
-    flights,
-  } = awardProfile;
+  const { finishingPositionPoints, finishingPositionRanges, groupOrderPoints, finishingRound, flights } = awardProfile;
 
-  const participationOrders = finishingPositionPoints.participationOrders;
-  const isValidOrder = !participationOrders || participationOrders.includes(participationOrder);
+  const participationOrders = finishingPositionPoints?.participationOrders;
+  const isValidOrder =
+    !participationOrders || (participationOrder !== undefined && participationOrders.includes(participationOrder));
 
   let awardPoints = 0;
   let awardDefined = false;
@@ -393,7 +400,13 @@ function resolvePositionPoints({ awardProfile, participation, level, drawSize })
   // A Lucky Loser Round Robin: placed into the playoff without winning their group, they earn playoff points only by
   // winning a playoff match. Otherwise their group place scores (groupOrderPoints, read from the group participation).
   const { participantGroupOrder, winCount } = participation;
-  if (awardProfile.luckyLoserRoundRobin && participantGroupOrder > 1 && participationOrder > 1 && !winCount) {
+  const beyondFirst = (order: number | undefined) => order !== undefined && order > 1;
+  if (
+    awardProfile.luckyLoserRoundRobin &&
+    beyondFirst(participantGroupOrder) &&
+    beyondFirst(participationOrder) &&
+    !winCount
+  ) {
     awardPoints = 0;
     awardDefined = false;
   }
@@ -445,7 +458,19 @@ function resolvePointsPerWin(pointsPerWin: AwardProfile['pointsPerWin'], level: 
   return 0;
 }
 
-function accumulatePerWinPoints({ awardProfile, participation, level, maxCountable, countedWins }) {
+function accumulatePerWinPoints({
+  awardProfile,
+  participation,
+  level,
+  maxCountable,
+  countedWins,
+}: {
+  awardProfile: AwardProfile;
+  participation: Participation;
+  level: number | undefined;
+  maxCountable: number | undefined;
+  countedWins: number;
+}) {
   const { participationOrder, winCount } = participation;
   const { pointsPerWin } = awardProfile;
 
@@ -468,7 +493,9 @@ function accumulatePerWinPoints({ awardProfile, participation, level, maxCountab
   }
 
   const ppwProfile = Array.isArray(awardProfile.perWinPoints)
-    ? awardProfile.perWinPoints?.find((pwp) => pwp.participationOrders?.includes(participationOrder))
+    ? awardProfile.perWinPoints?.find(
+        (pwp) => participationOrder !== undefined && pwp.participationOrders?.includes(participationOrder),
+      )
     : awardProfile.perWinPoints;
 
   if (winCount && ppwProfile) {
