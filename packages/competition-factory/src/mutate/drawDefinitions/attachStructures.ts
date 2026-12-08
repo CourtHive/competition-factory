@@ -1,6 +1,6 @@
 import { addMatchUpsNotice, modifyDrawNotice, modifyMatchUpNotice } from '@Mutate/notifications/drawNotifications';
 import { getAllStructureMatchUps } from '@Query/matchUps/getAllStructureMatchUps';
-import { structuresOf } from '@Helpers/drawTopology/structureMembers';
+import { matchUpsOf, structuresOf } from '@Helpers/drawTopology/structureMembers';
 import { decorateResult } from '@Functions/global/decorateResult';
 import { addTimeItem } from '@Mutate/timeItems/addTimeItem';
 import { addGoesTo } from '@Query/matchUps/addGoesTo';
@@ -160,7 +160,7 @@ export function attachStructures({
   modifyDrawNotice({ drawDefinition, structureIds });
 
   if (matchUpModifications?.length) {
-    const modifiedMatchUpMap = {};
+    const modifiedMatchUpMap: Record<string, { matchUp?: Partial<MatchUp> }> = {};
     matchUpModifications.forEach((modification) => {
       const matchUpId = modification.matchUp?.matchUpId;
       if (matchUpId) {
@@ -172,10 +172,12 @@ export function attachStructures({
     // where the data store, e.g. Mongo, requires additional attributes to be present
     // for each matchUp for which there are modifications, merge matchUp in state with modifications
     // also descend into tieMatchUps, when present, with the same logic
-    const modifyStructureMatchUps = (structure) => {
-      structure.matchUps.forEach((matchUp) => {
+    const modifyStructureMatchUps = (structure: Structure) => {
+      // a structure that holds no matchUps has none to modify
+      matchUpsOf(structure)?.forEach((matchUp) => {
         if (modifiedMatchUpMap[matchUp.matchUpId]) {
-          const { tieMatchUps, ...attribs } = modifiedMatchUpMap[matchUp.matchUpId].matchUp;
+          // only a modification that names a matchUp is in the map
+          const { tieMatchUps, ...attribs } = modifiedMatchUpMap[matchUp.matchUpId].matchUp as Partial<MatchUp>;
           Object.assign(matchUp, attribs);
           if (tieMatchUps?.length) {
             const modifiedTieMatchUpsMap: Partial<Record<string, MatchUp>> = {};
@@ -191,7 +193,8 @@ export function attachStructures({
           // notice carry the origin, `drawDefinition` what lets it name the structure. The extra
           // draw notice this triggers collapses onto the one dispatched above: `modifyDrawNotice`
           // keys by `drawDefinition.drawId`.
-          modifyMatchUpNotice({ ...modifiedMatchUpMap[matchUp.matchUpId], drawDefinition, event });
+          // the modification's matchUp is, as of the line above, the stored one
+          modifyMatchUpNotice({ ...modifiedMatchUpMap[matchUp.matchUpId], drawDefinition, matchUp, event });
         }
       });
     };
