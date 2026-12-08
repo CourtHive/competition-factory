@@ -440,11 +440,8 @@ type GeneratedScales = {
   info?: string;
 };
 
-/** A category the mocks rate or rank by; beyond the Category, a range of rankings and overrides of the rating's parameters. */
-type RatingCategory = NonNullable<GenerateParticipantsArgs['category']> & {
-  ratingAttributes?: RatingParameters;
-  rankingRange?: number[];
-};
+/** A category the mocks rate or rank by. */
+type RatingCategory = NonNullable<GenerateParticipantsArgs['category']>;
 
 /** A rating's generation parameters (`ratingsParameters` fixture); the range is checked before it is drawn from. */
 type RatingParameters = {

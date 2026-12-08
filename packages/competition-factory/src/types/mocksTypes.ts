@@ -35,8 +35,27 @@ import type {
  */
 type Loose<T extends string> = T | (string & Record<never, never>);
 
-/** A category with its `type` as a plain string, as profiles built in variables carry it. */
-type MockCategory = Omit<Category, 'type'> & { type?: string };
+/**
+ * Overrides of a rating's generation parameters (its `ratingsParameters` entry), merged over that entry before
+ * ratings are drawn; the merged range and each generated attribute's range are checked to be numeric.
+ */
+type MockRatingAttributes = {
+  attributes?: Record<string, unknown>;
+  range?: [number, number];
+  decimalsCount?: number;
+  accessors?: string[];
+  step?: number;
+};
+
+/**
+ * A category with its `type` as a plain string, as profiles built in variables carry it, and what the mocks read
+ * beyond the Category: the ranking positions generated under it, and overrides of its rating's parameters.
+ */
+type MockCategory = Omit<Category, 'type'> & {
+  ratingAttributes?: MockRatingAttributes;
+  rankingRange?: readonly number[];
+  type?: string;
+};
 
 /** Policies as tests and catalogs write them; each is validated where it is applied. */
 type MockPolicyDefinitions = PolicyDefinitions | { [policyType: string]: unknown };
