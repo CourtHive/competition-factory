@@ -980,12 +980,6 @@ type TargetAdvanceParams = CascadeParams & {
   matchUpId: string;
 };
 
-/**
- * A cascade's parameters as a recursion hands them on. Every cascade names a structure (the double exit's own, or the
- * one a convergence was found in), though the lookups that supply it declare it optional.
- */
-type RecursionParams = TargetAdvanceParams & { structure: Structure };
-
 function conditionallyAdvanceDrawPosition(
   params: TargetAdvanceParams,
   loserSeat?: ReturnType<typeof directLoserSeat>,
@@ -1497,8 +1491,7 @@ function conditionallyAdvanceDrawPosition(
   }
 
   return advanceFromTarget({
-    // every cascade names a structure (see RecursionParams)
-    params: params as RecursionParams,
+    params,
     awardsEmptySeat: !noWinner && !!walkoverWinningSide && !winnerSeated,
     pairedPreviousMatchUpIsDoubleExit,
     targetMatchUpDrawPositions,
@@ -1720,12 +1713,13 @@ function advanceFromTarget({
   drawDefinition: DrawDefinition;
   walkoverWinningSide?: number;
   convergedAfterMerge: boolean;
+  params: TargetAdvanceParams;
   targetData: PositionTargets;
-  params: RecursionParams;
   matchUpsMap: MatchUpsMap;
   awardsEmptySeat?: boolean;
   existingExit: boolean;
-  structure?: Structure;
+  /** the target's structure: a recursion advances from the target, in its structure */
+  structure: Structure;
   EXIT: MatchUpStatusUnion;
   stack: string;
 }) {
@@ -1765,6 +1759,7 @@ function advanceFromTarget({
       ...params,
       inContextDrawMatchUps: refreshed,
       targetData: refreshedTargetData,
+      structure,
       // derived for the matchUp the exit ARRIVED in; it names a different seat in the next one (as for
       // advanceConvergedWinner). Carried into the recursion it awarded the onward produced exit to its own exiting side:
       // census 20349817 (COMPASS 16/11, `doubleExitPropagateBye: false`), `North|2|1` WALKOVER won by side 2, the side
@@ -1869,6 +1864,7 @@ function advanceFromTarget({
         matchUpId: targetMatchUp.matchUpId,
         matchUpStatus: nextMatchUpStatus,
         targetData,
+        structure,
       });
       if (advancementResult.error) return advancementResult;
     }
@@ -2081,7 +2077,7 @@ function advanceFromStandingExit({
   stack,
 }: {
   nextTargetData: PositionTargets;
-  params: RecursionParams;
+  params: TargetAdvanceParams;
   inContextDrawMatchUps: HydratedMatchUp[];
   matchUpStatus?: MatchUpStatusUnion;
   nextWinnerMatchUp: HydratedMatchUp;
@@ -2121,12 +2117,16 @@ function advanceFromStandingExit({
     if (converged) return converged;
   }
 
-  // the exit standing on the next targetMatchUp is on the OTHER side: the arriving exit meets it
+  // the exit standing on the next targetMatchUp is on the OTHER side: the arriving exit meets it, in its own structure
+  const { drawDefinition } = params;
+  const { structure } = findStructure({ drawDefinition, structureId: nextWinnerMatchUp.structureId });
+  if (!structure) return decorateResult({ result: { error: MISSING_STRUCTURE }, stack });
   const result = doubleExitAdvancement({
     ...params,
     matchUpId: noContextNextWinnerMatchUp.matchUpId,
-    matchUpStatus,
     targetData: nextTargetData,
+    matchUpStatus,
+    structure,
   });
   if (result.error) return decorateResult({ result, stack });
   return decorateResult({ result: { ...SUCCESS }, stack });
@@ -2162,7 +2162,7 @@ export function advanceByeAdvancedDrawPosition({
   targetMatchUp: HydratedMatchUp;
   EXIT: MatchUpStatusUnion;
   matchUpsMap: MatchUpsMap;
-  params: RecursionParams;
+  params: TargetAdvanceParams;
   stack: string;
 }) {
   // WO/WO advanced by BYE
