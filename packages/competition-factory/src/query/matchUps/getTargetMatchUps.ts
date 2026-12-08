@@ -21,7 +21,7 @@ export function getTargetMatchUps({
   structure,
 }: GetTargetMatchUpsArgs) {
   // to support ROUND_ROBIN contained structures
-  const containedStructures = getContainedStructures({
+  const containedStructures: Record<string, string[]> | undefined = getContainedStructures({
     drawDefinition,
   })?.containedStructures;
 

@@ -14,7 +14,7 @@ import { filterMatchUps } from '@Query/filterMatchUps';
 import { getMatchUpsMap } from './getMatchUpsMap';
 
 // constants and types
-import { GetMatchUpsArgs, GroupsMatchUpsResult, MatchUpsMap, ResultType } from '@Types/factoryTypes';
+import { GetMatchUpsArgs, GroupsMatchUpsResult, MatchUpsMap, ResultType, ScheduleTiming } from '@Types/factoryTypes';
 import { MISSING_DRAW_DEFINITION, STRUCTURE_NOT_FOUND } from '@Constants/errorConditionConstants';
 import { POLICY_TYPE_SCHEDULING } from '@Constants/policyConstants';
 import { HydratedParticipant } from '@Types/hydrated';
@@ -78,7 +78,7 @@ export function getDrawMatchUps(
 // eslint-disable-next-line no-redeclare -- TypeScript overload, not a second implementation
 export function getDrawMatchUps(params: GetAllDrawMatchUpsArgs): GroupsMatchUpsResult;
 // eslint-disable-next-line no-redeclare -- TypeScript overload implementation
-export function getDrawMatchUps(params): GroupsMatchUpsResult {
+export function getDrawMatchUps(params: GetAllDrawMatchUpsArgs): GroupsMatchUpsResult {
   if (!params?.drawDefinition) return { error: MISSING_DRAW_DEFINITION };
   let { tournamentParticipants, contextContent, matchUpsMap, scheduleTiming, publishStatus } = params;
   const {
@@ -148,14 +148,13 @@ export function getDrawMatchUps(params): GroupsMatchUpsResult {
   const { structures } = getDrawStructures({ drawDefinition });
   if (!structures) return { error: STRUCTURE_NOT_FOUND };
 
-  if (!matchUpsMap) {
-    matchUpsMap = getMatchUpsMap({ drawDefinition });
-  }
+  matchUpsMap ??= getMatchUpsMap({ drawDefinition });
 
   const exitProfiles = drawDefinition && getExitProfiles({ drawDefinition }).exitProfiles;
   const hydrationCache = params.hydrationCache ?? createHydrationCache();
 
   structures.forEach((structure) => {
+    // hydrated when read in context, otherwise the stored matchUps: a grouped matchUp either way
     const {
       byeMatchUps = [],
       pendingMatchUps = [],
@@ -166,7 +165,7 @@ export function getDrawMatchUps(params): GroupsMatchUpsResult {
       // if nextMatchUps then the filters can't be applied at this level
       matchUpFilters: !nextMatchUps ? matchUpFilters : undefined,
       contextFilters: !nextMatchUps ? contextFilters : undefined,
-      inContext: inContext || nextMatchUps || contextFilters,
+      inContext: !!(inContext || nextMatchUps || contextFilters),
       hydrateParticipants: params.hydrateParticipants,
       tournamentAppliedPolicies,
       hydrationCache,
@@ -179,7 +178,8 @@ export function getDrawMatchUps(params): GroupsMatchUpsResult {
       usePublishState,
       contextContent,
       participantMap,
-      scheduleTiming,
+      // `scheduleTiming` is what `getScheduleTiming` returns, whatever the structure read's parameter declares
+      scheduleTiming: scheduleTiming as unknown as ScheduleTiming | undefined,
       publishStatus,
       contextProfile,
       drawDefinition,
@@ -188,7 +188,7 @@ export function getDrawMatchUps(params): GroupsMatchUpsResult {
       structure,
       context,
       event,
-    });
+    }) as GroupsMatchUpsResult;
 
     allAbandonedMatchUps = allAbandonedMatchUps.concat(...abandonedMatchUps);
     allCompletedMatchUps = allCompletedMatchUps.concat(...completedMatchUps);
@@ -198,8 +198,10 @@ export function getDrawMatchUps(params): GroupsMatchUpsResult {
   });
 
   // only apply this filter if filters haven't already been applied
-  const applyFilter = (matchUps) => {
-    if (!matchUpFilters && !nextMatchUps && !contextFilters) return matchUps;
+  const applyFilter = (grouped: GroupedMatchUp[]): GroupedMatchUp[] => {
+    if (!matchUpFilters && !nextMatchUps && !contextFilters) return grouped;
+    // the filter reads a stored matchUp's own attributes, and the parent ids only of one read in context
+    let matchUps = grouped as HydratedMatchUp[];
     if (matchUpFilters) {
       matchUps = filterMatchUps({ matchUps, ...matchUpFilters });
     }
