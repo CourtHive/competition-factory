@@ -6,7 +6,6 @@
 
 interface JsonViewerOptions {
   expanded?: number; // Number of levels to expand by default
-  theme?: 'light' | 'dark';
 }
 
 export class JsonViewer {
@@ -17,7 +16,6 @@ export class JsonViewer {
     this.container = container;
     this.options = {
       expanded: options.expanded ?? 1,
-      theme: options.theme ?? 'light',
     };
 
     this.render(data);
@@ -44,7 +42,9 @@ export class JsonViewer {
     style.id = styleId;
     style.textContent = `
       .json-viewer-container {
-        background: #f8f8f8;
+        background: var(--ifm-code-background);
+        color: var(--ifm-font-color-base);
+        border: 1px solid var(--ifm-color-emphasis-200);
         padding: 12px;
         border-radius: 4px;
         overflow: auto;
@@ -62,46 +62,46 @@ export class JsonViewer {
         user-select: none;
         width: 16px;
         flex-shrink: 0;
-        color: #666;
+        color: var(--ifm-color-emphasis-600);
         font-weight: bold;
       }
       
       .json-viewer-toggle:hover {
-        color: #1976d2;
+        color: var(--ifm-color-primary);
       }
       
       .json-viewer-key {
-        color: #881391;
+        color: var(--docs-json-key);
         font-weight: 500;
         margin-right: 6px;
       }
       
       .json-viewer-string {
-        color: #c41a16;
+        color: var(--docs-json-string);
       }
       
       .json-viewer-number {
-        color: #1c00cf;
+        color: var(--docs-json-number);
       }
       
       .json-viewer-boolean {
-        color: #0d22aa;
+        color: var(--docs-json-boolean);
         font-weight: bold;
       }
       
       .json-viewer-null {
-        color: #808080;
+        color: var(--docs-json-null);
         font-style: italic;
       }
       
       .json-viewer-bracket {
-        color: #000;
+        color: var(--ifm-font-color-base);
         font-weight: bold;
       }
       
       .json-viewer-children {
         margin-left: 20px;
-        border-left: 1px solid #ddd;
+        border-left: 1px solid var(--ifm-color-emphasis-300);
         padding-left: 8px;
       }
       
@@ -110,13 +110,13 @@ export class JsonViewer {
       }
       
       .json-viewer-summary {
-        color: #999;
+        color: var(--ifm-color-emphasis-600);
         font-style: italic;
         margin-left: 6px;
       }
       
       .json-viewer-comma {
-        color: #000;
+        color: var(--ifm-font-color-base);
       }
     `;
     document.head.appendChild(style);
