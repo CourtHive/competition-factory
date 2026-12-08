@@ -63,7 +63,7 @@ type GenerateDrawMaticRoundArgs = {
   restrictEntryStatus?: boolean;
   iterationMatchUps?: MatchUp[];
   drawDefinition: DrawDefinition;
-  tournamentRecord: Tournament;
+  tournamentRecord?: Tournament;
   generateMatchUps?: boolean;
   eventType?: EventTypeUnion;
   salted?: number | boolean;
@@ -284,6 +284,9 @@ function priorRoundRatings(
   structure: Structure,
   priorRatings?: Readonly<Record<string, ScaleItem>>,
 ) {
+  // without a tournamentRecord there are no participants to read or rate: the round is paired without ratings
+  if (!params.tournamentRecord) return undefined;
+  const tournamentRecord = params.tournamentRecord;
   const matchUps = matchUpsOf(structure) ?? [];
   const lastRoundNumber = Math.max(...(unique(matchUps.map(({ roundNumber }) => roundNumber)) as number[]), 0);
   if (!lastRoundNumber) return;
@@ -293,7 +296,7 @@ function priorRoundRatings(
   return generateDynamicRatings(
     {
       ratingType: params.scaleName ?? params.event?.category?.ratingType,
-      tournamentRecord: params.tournamentRecord,
+      tournamentRecord,
       drawDefinition: params.drawDefinition,
       convertToELO: params.convertToELO,
       refreshDynamic: params.refreshDynamic,
