@@ -19,6 +19,8 @@ import { ResultType } from '@Types/factoryTypes';
 type StagePreparationArgs = Omit<StructureSeedingArgs, 'structureId'> &
   Omit<Parameters<typeof automatedPositioning>[0], 'structureId'> & {
     automated?: boolean | { seedsOnly: boolean };
+    /** the structure to prepare, when several match the stage, stageSequence and roundTarget */
+    targetStructureId?: string;
     preparedStructureIds?: string[];
     qualifyingOnly?: boolean;
     qualifiersCount?: number;
@@ -45,7 +47,9 @@ export function prepareStage(params: StagePreparationArgs): ResultType & {
   });
 
   const preparedStructureIds: string[] = params.preparedStructureIds ?? [];
-  const structure = structures?.find(({ structureId }) => !preparedStructureIds.includes(structureId));
+  const structure = params.targetStructureId
+    ? structures?.find(({ structureId }) => structureId === params.targetStructureId)
+    : structures?.find(({ structureId }) => !preparedStructureIds.includes(structureId));
   if (!structure) return decorateResult({ result: { error: STRUCTURE_NOT_FOUND }, stack });
   const structureId = structure?.structureId;
 

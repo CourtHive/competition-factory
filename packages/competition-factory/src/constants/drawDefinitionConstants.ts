@@ -51,6 +51,12 @@ export const RANDOM = 'RANDOM';
 export const TOP_DOWN = 'TOP_DOWN';
 export const BOTTOM_UP = 'BOTTOM_UP';
 
+// qualifyingGroupMethod: how the qualifying pool is shared by qualifying structures feeding the same MAIN round
+export const QUALIFYING_GROUP_SEEDED = 'SEEDED'; // split by scale value, as flights are split
+export const QUALIFYING_GROUP_RANDOM = 'RANDOM'; // shuffled; seeds are kept apart
+export const QUALIFYING_GROUP_OPERATOR = 'OPERATOR'; // nobody is positioned: the operator places from the pool
+export const qualifyingGroupMethods = [QUALIFYING_GROUP_SEEDED, QUALIFYING_GROUP_RANDOM, QUALIFYING_GROUP_OPERATOR];
+
 // Match and Link types
 export const POSITION = 'POSITION'; // participant advances based on their finishing position
 export const WINNER = 'WINNER'; // participant advances based on winning a matchUp
@@ -240,6 +246,11 @@ export const drawDefinitionConstants = {
   ADJACENT,
   SEPARATE,
   WATERFALL,
+
+  QUALIFYING_GROUP_SEEDED,
+  QUALIFYING_GROUP_RANDOM,
+  QUALIFYING_GROUP_OPERATOR,
+  qualifyingGroupMethods,
 
   WIN_RATIO,
   ROUND_OUTCOME,

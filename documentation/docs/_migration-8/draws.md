@@ -30,7 +30,8 @@
 
 - Remove `generateDrawStructuresAndLinks` calls from both `generationGovernor` and `drawsGovernor`. [#6768](https://github.com/CourtHive/competition-factory/pull/6768)
 - Expect `generateDrawDefinition` without a `matchUpFormat`, for an event without one, to use the scoring policy's `defaultMatchUpFormat` before `SET3-S:6/TB7`; pass `matchUpFormat` to keep the standard. [#6890](https://github.com/CourtHive/competition-factory/pull/6890)
-- An omitted `qualifyingProfiles[].roundTarget` now means round 1, not one more than the previous profile's. Two profiles that resolve to the same `roundTarget` are refused with INVALID_VALUES. Give `roundTarget` on each profile when you pass several. [#6943](https://github.com/CourtHive/competition-factory/pull/6943)
+- An omitted `qualifyingProfiles[].roundTarget` now means round 1, not one more than the previous profile's. Give `roundTarget` on each profile that feeds a later round: profiles that resolve to the same `roundTarget` are parallel qualifying structures into that round. [#6943](https://github.com/CourtHive/competition-factory/pull/6943)
+- Expect qualifying profiles that share a `roundTarget` to generate parallel qualifying structures with distinct names (`Qualifying 1A-1`, `Qualifying 1B-1`) that share the round's qualifying pool, each positioned with its own share (`qualifyingGroupMethod`: `SEEDED`, `RANDOM` or `OPERATOR`; a profile's `participantIds`), where 7.x built same-named structures holding the same participants. A participant positioned in one is refused in the others with `PARTICIPANT_IN_OTHER_QUALIFYING_STRUCTURE`. [#QGROUPS](https://github.com/CourtHive/competition-factory/pull/QGROUPS)
 
 ##### Generated topology and line-ups
 

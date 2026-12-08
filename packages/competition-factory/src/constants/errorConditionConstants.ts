@@ -741,6 +741,10 @@ export const PARTICIPANT_ENTRY_NOT_FOUND = {
   message: 'Participant Entry Not Found',
   code: 'ERR_NOT_FOUND_PARTICIPANT_ENTRY' as const,
 } satisfies ErrorType;
+export const PARTICIPANT_IN_OTHER_QUALIFYING_STRUCTURE = {
+  message: 'Participant is positioned in another qualifying structure feeding the same round',
+  code: 'ERR_PARTICIPANT_IN_OTHER_QUALIFYING_STRUCTURE' as const,
+} satisfies ErrorType;
 export const PARTICIPANT_NOT_ENTERED_IN_STAGE = {
   message: 'Participant not entered in stage',
   code: 'ERR_UNCHANGED_PARTICIPANT_NOT_ENTERED' as const,
@@ -1328,6 +1332,7 @@ export const errorConditionConstants = {
   SHARED_INDIVIDUAL_PARTICIPANT,
   INVALID_ENTRY_STATUS,
   PARTICIPANT_ENTRY_NOT_FOUND,
+  PARTICIPANT_IN_OTHER_QUALIFYING_STRUCTURE,
   PARTICIPANT_NOT_ENTERED_IN_STAGE,
   PARTICIPANT_NOT_FOUND_IN_STAGE,
   SCHEDULE_SCENARIO_NOT_FOUND,
