@@ -20,15 +20,22 @@ const automatedPlayoffPositioningRecorded = recorded('automatedPlayoffPositionin
 const attachLineUpsRecorded = recorded('attachGeneratedLineUps', attachGeneratedLineUps);
 
 // constants and types
-import { ErrorType, INVALID_VALUES, MISSING_DRAW_DEFINITION } from '@Constants/errorConditionConstants';
+import type { DrawDefinition, Event, Structure, Tournament } from '@Types/tournamentTypes';
 import { MAIN, PLAY_OFF, QUALIFYING, WIN_RATIO } from '@Constants/drawDefinitionConstants';
-import type { DrawDefinition, Structure } from '@Types/tournamentTypes';
 import { DOUBLES, SINGLES, TEAM } from '@Constants/matchUpTypes';
+import { TEAM_EVENT } from '@Constants/eventConstants';
 import { ASCENDING } from '@Constants/sortingConstants';
 import type { MatchUpsMap } from '@Types/factoryTypes';
 import type { HydratedMatchUp } from '@Types/hydrated';
 import { SUCCESS } from '@Constants/resultConstants';
 import { RANKING } from '@Constants/scaleConstants';
+import {
+  ErrorType,
+  INVALID_VALUES,
+  INVALID_EVENT_TYPE,
+  MISSING_DRAW_DEFINITION,
+  MISSING_TOURNAMENT_RECORD,
+} from '@Constants/errorConditionConstants';
 import {
   ABANDONED,
   BYE,
@@ -48,8 +55,19 @@ import {
  * Before, a draw without a category assigned players per first-round tieMatchUp instead (through
  * the public method; the record changes shape, part of the one regeneration of seeded records).
  */
-function assignDrawLineUps({ event, tournamentRecord, drawDefinition }) {
-  const categoryName = event?.category?.ageCategoryCode || event?.category?.categoryName;
+function assignDrawLineUps({
+  tournamentRecord,
+  drawDefinition,
+  event,
+}: {
+  tournamentRecord?: Tournament;
+  drawDefinition: DrawDefinition;
+  event?: Event;
+}) {
+  // generateLineUps refuses a draw whose event is not TEAM, then one without a record, before it generates anything
+  if (event?.eventType !== TEAM_EVENT) return { error: INVALID_EVENT_TYPE };
+  if (!tournamentRecord) return { error: MISSING_TOURNAMENT_RECORD };
+  const categoryName = event.category?.ageCategoryCode || event.category?.categoryName;
   const scaleAccessor = categoryName ? { scaleName: categoryName, sortOrder: ASCENDING, scaleType: RANKING } : {};
   const generated = generateLineUps({
     exclusiveSingles: true,
@@ -102,8 +120,8 @@ function completeStructureMatchUps({
   structure: Structure;
   matchUpsMap?: MatchUpsMap;
   drawDefinition: DrawDefinition;
-  matchUpStatus: typeof COMPLETED | false | '';
-  scoreString: string | false;
+  matchUpStatus?: typeof COMPLETED;
+  scoreString?: string;
   completedCount: { value: number };
   maxRoundNumber?: number;
   leafStructureIds?: string[];
@@ -201,10 +219,7 @@ type CompleteDrawMatchUpsResult = {
   error?: ErrorType;
 };
 
-// the declared request; the body reads the draw's structures unguarded, so it keeps its own untyped parameter
-export function completeDrawMatchUps(params: CompleteDrawMatchUpsArgs): CompleteDrawMatchUpsResult;
-// eslint-disable-next-line no-redeclare -- overload implementation
-export function completeDrawMatchUps(params): CompleteDrawMatchUpsResult {
+export function completeDrawMatchUps(params: CompleteDrawMatchUpsArgs): CompleteDrawMatchUpsResult {
   const {
     matchUpStatusProfile,
     completeAllMatchUps,
@@ -241,8 +256,9 @@ export function completeDrawMatchUps(params): CompleteDrawMatchUpsResult {
     if (result?.error) return result;
   }
 
-  const scoreString = typeof completeAllMatchUps === 'string' && completeAllMatchUps;
-  const matchUpStatus = scoreString && COMPLETED;
+  // a score string completes every matchUp with that score; anything else (true, or an empty string) generates them
+  const scoreString = typeof completeAllMatchUps === 'string' && completeAllMatchUps ? completeAllMatchUps : undefined;
+  const matchUpStatus = scoreString ? COMPLETED : undefined;
 
   const isRoundRobinWithPlayoff = roundRobinWithPlayoff(sortedStructures);
 
@@ -327,11 +343,10 @@ export function completeDrawMatchUps(params): CompleteDrawMatchUpsResult {
     });
 
     for (const structureId of structureIds) {
-      if (completedCount.value >= completionGoal) break;
-      const structure = drawDefinition.structures.find((structure: Structure) => structure.structureId === structureId);
-
-      if (stage && structure.stage !== stage) continue;
-      if (stageSequence && structure.stageSequence !== stageSequence) continue;
+      if (completionGoal !== undefined && completedCount.value >= completionGoal) break;
+      // structureIds are read from the draw's own structures, so each is found
+      const structure = sortedStructures.find((structure) => structure.structureId === structureId);
+      if (!structure || !inStageScope(structure, stage, stageSequence)) continue;
 
       const result = completeStructureMatchUps({
         structure,
@@ -373,6 +388,11 @@ export function completeDrawMatchUps(params): CompleteDrawMatchUpsResult {
 }
 
 type LuckySelection = { structureId: string; roundNumber: number };
+
+/** a structure in the requested stage and stageSequence, where either is requested */
+function inStageScope(structure: Structure, stage?: string, stageSequence?: number): boolean {
+  return (!stage || structure.stage === stage) && (!stageSequence || structure.stageSequence === stageSequence);
+}
 
 function roundRobinWithPlayoff(sortedStructures: Structure[]): boolean {
   return (
