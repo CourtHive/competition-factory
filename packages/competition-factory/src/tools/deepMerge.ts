@@ -4,7 +4,8 @@ import { unique } from './arrays';
 export function deepMerge(existing, incoming, arrayMerge?: boolean | string[]) {
   if (!existing && incoming) return incoming;
   if (existing && !incoming) return existing;
-  if (typeof existing !== 'object' || typeof incoming !== 'object') return existing;
+  // two nulls reach here (each is an object to typeof): there is nothing to merge, and nothing to read keys from
+  if (typeof existing !== 'object' || typeof incoming !== 'object' || existing === null) return existing;
 
   const keys = unique(Object.keys(existing).concat(Object.keys(incoming)));
 
