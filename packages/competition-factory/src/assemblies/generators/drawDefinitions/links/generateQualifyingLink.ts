@@ -8,9 +8,10 @@ import { DRAW, POSITION, WINNER } from '@Constants/drawDefinitionConstants';
 type GenerateQualifyingLinkArgs = {
   qualifyingPositions?: number;
   targetEntryRound?: number;
-  sourceRoundNumber: number;
+  // a qualifying structure that was not generated has no source: refused below as MISSING_STRUCTURE_ID
+  sourceRoundNumber?: number;
   finishingPositions?: number[];
-  sourceStructureId: string;
+  sourceStructureId?: string;
   targetStructureId: string;
   linkType?: LinkTypeUnion;
 };
