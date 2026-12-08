@@ -16,8 +16,29 @@ type ParseCategoryAgeDetailsArgs = {
   /** "today", read only when no `consideredDate` is given: the caller decides whose calendar day it is */
   today: () => { date?: string; error?: ErrorType };
 };
-function constructedDate(y: number, df: string) {
-  return `${y}-${df}`;
+const AGE_REFERENCES = new Set(['DATE', 'YEAR', 'MONTH']);
+const isLeapYear = (y: number) => (y % 4 === 0 && y % 100 !== 0) || y % 400 === 0;
+
+/**
+ * The same calendar day `years` earlier. A February 29 the earlier year lacks is the nearest real day on the side the
+ * boundary allows: March 1 for an earliest birthdate (`after`), February 28 for a latest one (`before`).
+ */
+function yearsEarlier(date: string, years: number, side: 'after' | 'before') {
+  const [y, m, d] = date
+    .split('-')
+    .slice(0, 3)
+    .map((n) => Number.parseInt(n));
+  const year = y - years;
+  if (m === 2 && d === 29 && !isLeapYear(year)) return side === 'after' ? `${year}-03-01` : `${year}-02-28`;
+  return `${year}-${zeroPad(m)}-${zeroPad(d)}`;
+}
+
+function lastDayOfMonth(date: string) {
+  const [y, m] = date
+    .split('-')
+    .slice(0, 2)
+    .map((n) => Number.parseInt(n));
+  return `${y}-${zeroPad(m)}-${zeroPad(new Date(Date.UTC(y, m, 0)).getUTCDate())}`;
 }
 
 /**
@@ -42,7 +63,11 @@ export function parseCategoryAgeDetails(params: ParseCategoryAgeDetailsArgs) {
   const categoryName = category.categoryName;
   let combinedAge;
 
+  // how age is reckoned: on the considered date (DATE, the default), by birth year (YEAR: the age reached during the
+  // considered date's calendar year, as the ITF junior rules), or on the last day of its month (MONTH, as USTA juniors)
+  const ageReference = category.ageReference ?? 'DATE';
   const isValidCategory =
+    AGE_REFERENCES.has(ageReference) &&
     typeMatch([ageCategoryCode, ageMaxDate, ageMinDate, categoryName], 'string') &&
     allNumeric([ageMax, ageMin]) &&
     [ageMaxDate, ageMinDate].filter(Boolean).every(isValidDateString);
@@ -56,23 +81,19 @@ export function parseCategoryAgeDetails(params: ParseCategoryAgeDetailsArgs) {
 
   const [consideredYear] = consideredDate
     .split('-')
-    .slice(0, 3)
+    .slice(0, 1)
     .map((n) => Number.parseInt(n));
-  const previousDayDate = dateStringDaysChange(consideredDate, -1);
-  if (!previousDayDate) return { error: INVALID_DATE };
-  const [previousDayMonth, previousDay] = previousDayDate
-    .split('-')
-    .slice(1, 3)
-    .map((n) => Number.parseInt(n));
-  const previousMonthDay = `${zeroPad(previousDayMonth)}-${zeroPad(previousDay)}`;
+  const referenceDate = ageReference === 'MONTH' ? lastDayOfMonth(consideredDate) : consideredDate;
+  const dayAfter = dateStringDaysChange(referenceDate, 1);
+  if (!dayAfter) return { error: INVALID_DATE };
 
-  const nextDayDate = dateStringDaysChange(consideredDate, 1);
-  if (!nextDayDate) return { error: INVALID_DATE };
-  const [nextDayMonth, nextDay] = nextDayDate
-    .split('-')
-    .slice(1, 3)
-    .map((n) => Number.parseInt(n));
-  const nextMonthDay = `${zeroPad(nextDayMonth)}-${zeroPad(nextDay)}`;
+  // The earliest birthdate of someone younger than `years`, and the latest birthdate of someone at least `years` old,
+  // on the reference date (a birthday on that date counts) or, by birth year, during its calendar year. Each boundary
+  // takes its year from the day it is measured from, so one on December 31 or January 1 lands in the right year.
+  const minBirthDate = (years: number) =>
+    ageReference === 'YEAR' ? `${consideredYear - years + 1}-01-01` : yearsEarlier(dayAfter, years, 'after');
+  const maxBirthDate = (years: number) =>
+    ageReference === 'YEAR' ? `${consideredYear - years}-12-31` : yearsEarlier(referenceDate, years, 'before');
 
   let calculatedAgeMaxDate = ageMin && dateStringDaysChange(consideredDate, -1 * 365 * ageMin);
   let calculatedAgeMinDate = ageMax && dateStringDaysChange(consideredDate, -1 * 365 * ageMax);
@@ -91,10 +112,8 @@ export function parseCategoryAgeDetails(params: ParseCategoryAgeDetailsArgs) {
 
   // Helper functions extracted for clarity and reduced complexity
 
-  // TODO(B10): The U18 minimum birthdate advances a year and a day between December 31 and January 1.
   function handleUPre(ageInt: number) {
-    const ageMinYear = consideredYear - ageInt;
-    const newMinDate = constructedDate(ageMinYear, nextMonthDay);
+    const newMinDate = minBirthDate(ageInt);
 
     if (category!.ageMinDate && category!.ageMinDate !== newMinDate)
       addError(`Invalid submitted ageMinDate: ${ageMinDate}`);
@@ -111,8 +130,7 @@ export function parseCategoryAgeDetails(params: ParseCategoryAgeDetailsArgs) {
   }
 
   function handleUPost(ageInt: number) {
-    const ageMinYear = consideredYear - ageInt - 1;
-    const newMinDate = constructedDate(ageMinYear, nextMonthDay);
+    const newMinDate = minBirthDate(ageInt + 1);
 
     if (category!.ageMin && category!.ageMin > ageInt) {
       addError(`Invalid submitted ageMin: ${ageMin}`);
@@ -137,8 +155,8 @@ export function parseCategoryAgeDetails(params: ParseCategoryAgeDetailsArgs) {
   }
 
   function handleOPre(ageInt: number) {
-    const ageMaxYear = consideredYear - ageInt;
-    const newMaxDate = constructedDate(ageMaxYear, previousMonthDay);
+    // over N: at least N + 1
+    const newMaxDate = maxBirthDate(ageInt + 1);
 
     if (category!.ageMaxDate && category!.ageMaxDate !== newMaxDate)
       addError(`Invalid submitted ageMaxDate: ${ageMaxDate}`);
@@ -155,8 +173,8 @@ export function parseCategoryAgeDetails(params: ParseCategoryAgeDetailsArgs) {
   }
 
   function handleOPost(ageInt: number) {
-    const ageMaxYear = consideredYear - ageInt - 1;
-    const newMaxDate = constructedDate(ageMaxYear, previousMonthDay);
+    // N and over: at least N
+    const newMaxDate = maxBirthDate(ageInt);
 
     if (category!.ageMaxDate && category!.ageMaxDate !== newMaxDate)
       addError(`Invalid submitted ageMaxDate: ${ageMaxDate}`);
@@ -204,14 +222,8 @@ export function parseCategoryAgeDetails(params: ParseCategoryAgeDetailsArgs) {
     ageMax = undefined;
     ageMin = undefined;
 
-    if (category!.ageMin) {
-      const ageMaxYear = consideredYear - category!.ageMin;
-      ageMaxDate = constructedDate(ageMaxYear, previousMonthDay);
-    }
-    if (category!.ageMax) {
-      const ageMinYear = consideredYear - category!.ageMax - 1;
-      ageMinDate = constructedDate(ageMinYear, nextMonthDay);
-    }
+    if (category!.ageMin) ageMaxDate = maxBirthDate(category!.ageMin);
+    if (category!.ageMax) ageMinDate = minBirthDate(category!.ageMax + 1);
 
     const [lowAge, highAge] = (ageCategoryCode?.match(extractCombined) ?? []).slice(1).map((n) => Number.parseInt(n));
     if (lowAge <= highAge) {
@@ -224,7 +236,8 @@ export function parseCategoryAgeDetails(params: ParseCategoryAgeDetailsArgs) {
   }
 
   function handleDefault() {
-    if (ageMin) handleOPre(ageMin);
+    // a stated ageMin is "at least ageMin": N and over
+    if (ageMin) handleOPost(ageMin);
     if (ageMax) handleUPost(ageMax);
   }
 
