@@ -5,6 +5,7 @@ import { getMatchUpDependencies } from '@Query/matchUps/getMatchUpDependencies';
 import { INVALID_OBJECT, MISSING_TOURNAMENT_RECORD } from '@Constants/errorConditionConstants';
 import { PolicyDefinitions, ParticipantFilters } from '@Types/factoryTypes';
 import { HydratedMatchUp, HydratedParticipant } from '@Types/hydrated';
+import { BYE } from '@Constants/matchUpStatusConstants';
 import { SUCCESS } from '@Constants/resultConstants';
 import { Tournament } from '@Types/tournamentTypes';
 
@@ -58,7 +59,8 @@ export function getParticipantSchedules({
       awaitsParticipant && sourceMatchUpIds[matchUp.matchUpId]
         ? (sourceMatchUpIds[matchUp.matchUpId] ?? [])
             .map((matchUpId) => matchUpsMap[matchUpId])
-            .filter(({ winningSide, bye }) => !winningSide && !bye)
+            // a BYE has no winningSide and is decided: its participant is already in this matchUp
+            .filter(({ winningSide, matchUpStatus }) => !winningSide && matchUpStatus !== BYE)
         : undefined;
 
     const participants =
