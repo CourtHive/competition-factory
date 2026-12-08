@@ -26,6 +26,7 @@ import {
 import { GenerateDrawDefinitionArgs, ResultType, WithPlayoffsArgs } from '@Types/factoryTypes';
 import { DIRECT_ACCEPTANCE, DIRECT_ENTRY_STATUSES } from '@Constants/entryStatusConstants';
 import { DrawDefinition, Event, Tournament } from '@Types/tournamentTypes';
+import type { DrawTypeUnion, Participant } from '@Types/tournamentTypes';
 import { POLICY_TYPE_ROUND_NAMING } from '@Constants/policyConstants';
 import { LOSER, MAIN } from '@Constants/drawDefinitionConstants';
 import { SUCCESS } from '@Constants/resultConstants';
@@ -303,7 +304,7 @@ function applyPlayoffsRecursive({
   idPrefix?: string;
   isMock?: boolean;
   event?: Event;
-}) {
+}): ReturnType<typeof addPlayoffStructures> {
   const { roundPlayoffs, ...playoffParams } = withPlayoffs;
 
   // Track which LOSER links exist BEFORE this call so we can diff after
@@ -355,7 +356,15 @@ function applyPlayoffsRecursive({
  * point -- one person may partner several others over an evening. Generation there pairs only legal
  * opponents instead.
  */
-function getEntrantSharedIndividualConflicts({ participantIds, participants, drawType }): string[][] {
+function getEntrantSharedIndividualConflicts({
+  participantIds,
+  participants,
+  drawType,
+}: {
+  participantIds: string[];
+  participants?: Participant[];
+  drawType?: DrawTypeUnion;
+}): string[][] {
   if (isAdHocType(drawType)) return [];
   return getSharedIndividualConflicts({
     individualIdsMap: buildIndividualIdsMap(participants),

@@ -195,7 +195,20 @@ function resolveAggregateWinningSide({ parsedFormat, winningSide, adjustSet, ran
   return side1Total > side2Total ? 1 : 2;
 }
 
-function adjustAggregateForWinningSide({ maxSetScore, side1Total, side2Total, winningSide, adjustSet, random, sets }) {
+function adjustAggregateForWinningSide({
+  maxSetScore,
+  side1Total,
+  side2Total,
+  winningSide,
+  adjustSet,
+  random,
+  sets,
+}: Omit<AggregateArgs, 'parsedFormat'> & {
+  maxSetScore?: number;
+  side1Total: number;
+  side2Total: number;
+  winningSide: number;
+}) {
   if (maxSetScore) {
     // Bounded format: swap scores if wrong side leads (preserves bounds)
     if (side1Total !== side2Total) {

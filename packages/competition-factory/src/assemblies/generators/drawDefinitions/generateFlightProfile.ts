@@ -174,9 +174,9 @@ export function generateFlightProfile(params: GenerateFlightProfileArgs): {
   // A flight's entries, ordered by scale value. No `seedNumber` is written onto them: they are the event's own entry
   // objects, `Entry` has no such field (the CODES schema refuses it), nothing reads it, and seeding is the draw's
   // `seedAssignments`.
-  function getDrawEntries(entriesChunk) {
+  function getDrawEntries(entriesChunk?: { participantId: string; scaleValue?: unknown }[]) {
     return (entriesChunk ?? [])
-      .map(({ participantId, scaleValue }: { participantId: string; scaleValue }) => {
+      .map(({ participantId, scaleValue }: { participantId: string; scaleValue?: unknown }) => {
         // every split participant has an event entry (a stale scaled participant is refused above)
         const entry = eventEntries.find((entry: Entry) => entry.participantId === participantId);
         // the current rating replaces whatever the entry held, 0 included; the entry field is numeric, so a structured
@@ -186,7 +186,7 @@ export function generateFlightProfile(params: GenerateFlightProfileArgs): {
           scaleName: scaleAttributes?.scaleName,
         });
         if (entry && value !== undefined) entry.scaleValue = value;
-        return entry;
+        return entry!;
       })
       .sort(byScaleValue);
   }

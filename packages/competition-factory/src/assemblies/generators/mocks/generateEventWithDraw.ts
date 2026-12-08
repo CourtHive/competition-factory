@@ -49,7 +49,6 @@ import {
   ErrorType,
   EVENT_NOT_FOUND,
   INVALID_VALUES,
-  MISSING_TOURNAMENT_RECORD,
   STRUCTURE_NOT_FOUND,
 } from '@Constants/errorConditionConstants';
 import type { GenerateDrawDefinitionArgs, PolicyDefinitions, ResultType } from '@Types/factoryTypes';
@@ -620,8 +619,6 @@ function processIterativeAdHoc({
     drawProfile: MockDrawProfile;
     event: Event;
   }) {
-  // never reached without one: round 1 is generated (and paired) from the record's participants
-  if (!tournamentRecord) return { error: MISSING_TOURNAMENT_RECORD };
   const totalRounds = drawProfileCopy.roundsCount ?? 0;
   // as generateDrawDefinition reads them, which validates them
   const { drawMatic: drawMaticOptions, matchUpType } = drawProfileArgs(drawProfile);
@@ -631,7 +628,8 @@ function processIterativeAdHoc({
     // Generate next round using drawMatic with dynamic ratings
     const drawMaticResult = drawMatic({
       eventType: drawMaticOptions?.eventType ?? matchUpType,
-      dynamicRatings: !!scaleName,
+      // dynamic ratings are read from and stored on the record's participants: without a record none are asked for
+      dynamicRatings: !!scaleName && !!tournamentRecord,
       generateMatchUps: true,
       tournamentRecord,
       drawDefinition,
@@ -642,7 +640,8 @@ function processIterativeAdHoc({
     });
     if (drawMaticResult.error) return drawMaticResult;
     for (const { ratingChanges } of drawMaticResult.roundResults ?? []) {
-      if (!ratingChanges) continue;
+      // without a tournamentRecord there are no participants to store the ratings on; later rounds pair unrated
+      if (!ratingChanges || !tournamentRecord) continue;
       const applied = addDynamicRatings({
         tournamentRecord,
         modifiedScaleValues: ratingChanges,
