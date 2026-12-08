@@ -23,6 +23,17 @@ describe('automated AD_HOC draw without a tournamentRecord', () => {
     expect(roundNumbers).toEqual([1, 2]);
   });
 
+  it('generates every round with a scaleName, rating none', () => {
+    const drawSize = 8;
+    const roundsCount = 2;
+    const result: any = mocksEngine.generateEventWithDraw({
+      drawProfile: { drawType: AD_HOC, automated: true, roundsCount, drawSize, scaleName: 'WTN' },
+      completeAllMatchUps: true,
+    });
+    expect(result.error).toBeUndefined();
+    expect(result.drawDefinition.structures[0].matchUps.length).toEqual((drawSize / 2) * roundsCount);
+  });
+
   it('generates the same rounds when the draw is generated within a tournamentRecord', () => {
     const drawSize = 8;
     const roundsCount = 2;

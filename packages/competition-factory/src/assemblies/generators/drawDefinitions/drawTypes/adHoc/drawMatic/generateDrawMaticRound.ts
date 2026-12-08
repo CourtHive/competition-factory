@@ -7,6 +7,7 @@ import { buildIndividualIdsMap } from '@Query/participants/individualParticipant
 // Generators
 import { generateAdHocMatchUps } from '@Generators/drawDefinitions/drawTypes/adHoc/generateAdHocMatchUps';
 import { generateDynamicRatings } from '@Mutate/participants/scaleItems/generateDynamicRatings';
+import { checkRequiredParameters } from '@Helpers/parameters/checkRequiredParameters';
 import { formRatingsPolicy } from '@Helpers/ratings/competition/formRatingsPolicy';
 
 // Acquire
@@ -21,6 +22,7 @@ import { isObject } from '@Tools/objects';
 import { unique } from '@Tools/arrays';
 
 // constants
+import { TOURNAMENT_RECORD } from '@Constants/attributeConstants';
 import { TEAM } from '@Constants/participantConstants';
 import { SUCCESS } from '@Constants/resultConstants';
 import {
@@ -283,13 +285,14 @@ function priorRoundRatings(
   params: GenerateDrawMaticRoundArgs,
   structure: Structure,
   priorRatings?: Readonly<Record<string, ScaleItem>>,
-) {
-  // without a tournamentRecord there are no participants to read or rate: the round is paired without ratings
-  if (!params.tournamentRecord) return undefined;
-  const tournamentRecord = params.tournamentRecord;
+): ReturnType<typeof generateDynamicRatings> | undefined {
   const matchUps = matchUpsOf(structure) ?? [];
   const lastRoundNumber = Math.max(...(unique(matchUps.map(({ roundNumber }) => roundNumber)) as number[]), 0);
   if (!lastRoundNumber) return;
+  // dynamic ratings are rated from the record's participants: asked for without a record, they are refused rather
+  // than the round being paired unrated
+  const tournamentRecord = params.tournamentRecord;
+  if (!tournamentRecord) return checkRequiredParameters(params, [{ [TOURNAMENT_RECORD]: true }]);
   const matchUpIds = matchUps
     .filter(({ roundNumber }) => roundNumber === lastRoundNumber)
     .map(({ matchUpId }) => matchUpId);

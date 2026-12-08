@@ -3,10 +3,11 @@ import mocksEngine from '@Assemblies/engines/mock';
 import { describe, expect, it } from 'vitest';
 
 // constants
+import { MISSING_TOURNAMENT_RECORD } from '@Constants/errorConditionConstants';
 import { AD_HOC } from '@Constants/drawDefinitionConstants';
 
-// drawMatic declared a tournamentRecord as required although it pairs a round from the draw's entries; with dynamic
-// ratings and no record it was refused while reading the prior round's ratings
+// drawMatic declared a tournamentRecord as required although it pairs a round from the draw's entries. Dynamic ratings
+// are read from the record, so asked for without one they are refused
 function standaloneFirstRound() {
   const result: any = mocksEngine.generateEventWithDraw({
     drawProfile: { drawType: AD_HOC, automated: true, roundsCount: 1, drawSize: 8 },
@@ -25,7 +26,7 @@ describe('drawMatic without a tournamentRecord', () => {
     expect(result.matchUps.every((matchUp) => matchUp.roundNumber === 2)).toEqual(true);
   });
 
-  it('generates a second round with dynamic ratings, reading no ratings', () => {
+  it('refuses dynamic ratings, which are read from the record, and adds no round', () => {
     const { drawDefinition, event } = standaloneFirstRound();
     const result: any = governors.drawsGovernor.drawMatic({
       generateMatchUps: true,
@@ -34,8 +35,9 @@ describe('drawMatic without a tournamentRecord', () => {
       drawDefinition,
       event,
     });
-    expect(result.error).toBeUndefined();
-    expect(result.matchUps.length).toEqual(4);
-    expect(result.matchUps.every((matchUp) => matchUp.roundNumber === 2)).toEqual(true);
+    expect(result.error).toEqual(MISSING_TOURNAMENT_RECORD);
+    expect(result.matchUps).toBeUndefined();
+    const roundNumbers = drawDefinition.structures[0].matchUps.map((matchUp) => matchUp.roundNumber);
+    expect(roundNumbers.every((roundNumber) => roundNumber === 1)).toEqual(true);
   });
 });

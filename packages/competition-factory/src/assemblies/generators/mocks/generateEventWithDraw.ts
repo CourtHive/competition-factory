@@ -628,7 +628,8 @@ function processIterativeAdHoc({
     // Generate next round using drawMatic with dynamic ratings
     const drawMaticResult = drawMatic({
       eventType: drawMaticOptions?.eventType ?? matchUpType,
-      dynamicRatings: !!scaleName,
+      // dynamic ratings are read from and stored on the record's participants: without a record none are asked for
+      dynamicRatings: !!scaleName && !!tournamentRecord,
       generateMatchUps: true,
       tournamentRecord,
       drawDefinition,
