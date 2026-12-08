@@ -33,6 +33,7 @@ import {
   Event,
   PositionAssignment,
   SeedAssignment,
+  SeedingProfileUnion,
   StageTypeUnion,
   Structure,
   Tournament,
@@ -48,13 +49,18 @@ type AutomatedPositioningArgs = {
   participants?: HydratedParticipant[];
   appliedPolicies?: PolicyDefinitions;
   provisionalPositioning?: boolean;
-  seedingProfile?: SeedingProfile;
+  seedingProfile?: SeedingProfile | SeedingProfileUnion;
   tournamentRecord?: Tournament;
   drawDefinition: DrawDefinition;
   multipleStructures?: boolean;
   applyPositioning?: boolean;
   /** position exactly these participants: unplaced candidates of the structure, no more than its open positions */
   participantIds?: string[];
+  /**
+   * qualifier positions to place when the structure's own qualifying links record none (a MAIN whose qualifying is
+   * a placeholder, or none at all): the qualifiers counted from links take precedence
+   */
+  qualifiersCount?: number;
   matchUpsMap?: MatchUpsMap;
   placementGroup?: number;
   random?: () => number;
@@ -73,7 +79,7 @@ type ByeAndSeedPositioningArgs = {
   participants?: HydratedParticipant[];
   appliedPolicies?: PolicyDefinitions;
   provisionalPositioning?: boolean;
-  seedingProfile?: SeedingProfile;
+  seedingProfile?: SeedingProfile | SeedingProfileUnion;
   validSeedBlocks?: SeedBlock[];
   tournamentRecord?: Tournament;
   drawDefinition: DrawDefinition;
@@ -100,14 +106,19 @@ function handleSuccessCondition(result: typeof SUCCESS, applyPositioning: boolea
   return result;
 }
 
-function getInitialData(params, drawDefinition: DrawDefinition, structureId: string, event: Event | undefined) {
+function getInitialData(
+  params: AutomatedPositioningArgs,
+  drawDefinition: DrawDefinition,
+  structureId: string,
+  event: Event | undefined,
+) {
   const result = findStructure({ drawDefinition, structureId });
   if (result.error) return { error: result.error };
   const structure = result.structure;
   if (!structure) return { error: STRUCTURE_NOT_FOUND };
 
   const appliedPolicies: PolicyDefinitions | undefined =
-    params.appliedPolicies ||
+    params.appliedPolicies ??
     getAppliedPolicies({
       drawDefinition,
       structure,

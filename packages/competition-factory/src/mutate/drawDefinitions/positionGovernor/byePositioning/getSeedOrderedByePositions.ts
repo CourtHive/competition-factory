@@ -4,10 +4,32 @@ import { getNumericSeedValue } from '@Query/drawDefinition/getNumericSeedValue';
 import { getValidSeedBlocks } from '@Query/drawDefinition/seedGetter';
 import { unique } from '@Tools/arrays';
 
-import type { MatchUp, PositionAssignment, SeedAssignment } from '@Types/tournamentTypes';
-import type { SeedBlock } from '@Types/factoryTypes';
+// types
+import type { PolicyDefinitions, SeedBlock, SeedingProfile } from '@Types/factoryTypes';
+import type { SeedBlockInfo } from '@Query/drawDefinition/seedGetter';
+import type {
+  DrawDefinition,
+  MatchUp,
+  PositionAssignment,
+  SeedAssignment,
+  SeedingProfileUnion,
+  Structure,
+} from '@Types/tournamentTypes';
 
 type PositionedSeed = PositionAssignment & Pick<SeedAssignment, 'seedValue'>;
+
+type SeedOrderByePositionsArgs = {
+  seedingProfile?: SeedingProfile | SeedingProfileUnion;
+  appliedPolicies?: PolicyDefinitions;
+  provisionalPositioning?: boolean;
+  drawDefinition: DrawDefinition;
+  seedBlockInfo?: SeedBlockInfo;
+  relevantMatchUps: MatchUp[];
+  byesToPlace: number;
+  structure: Structure;
+};
+
+type OrderedByePositionsArgs = { orderedSeedDrawPositions: number[]; relevantMatchUps: MatchUp[] };
 
 export function getSeedOrderByePositions({
   provisionalPositioning,
@@ -18,16 +40,14 @@ export function getSeedOrderByePositions({
   seedBlockInfo,
   byesToPlace,
   structure,
-}) {
-  if (!seedBlockInfo) {
-    seedBlockInfo = getValidSeedBlocks({
-      provisionalPositioning,
-      appliedPolicies,
-      drawDefinition,
-      seedingProfile,
-      structure,
-    });
-  }
+}: SeedOrderByePositionsArgs) {
+  seedBlockInfo ??= getValidSeedBlocks({
+    provisionalPositioning,
+    appliedPolicies,
+    drawDefinition,
+    seedingProfile,
+    structure,
+  });
 
   const { isFeedIn, isLuckyStructure, isContainer } = seedBlockInfo;
   // a hand-supplied seedBlockInfo can omit the blocks: none are then valid
@@ -42,9 +62,7 @@ export function getSeedOrderByePositions({
       structure,
     }) ?? [];
 
-  const relevantDrawPositions = unique<number[]>(
-    [].concat(...relevantMatchUps.map((matchUp: MatchUp) => matchUp.drawPositions)),
-  );
+  const relevantDrawPositions = unique(relevantMatchUps.flatMap((matchUp) => matchUp.drawPositions ?? []));
   const relevantPositionedSeeds = positionedSeeds.filter((positionedSeed) => {
     return relevantDrawPositions.includes(positionedSeed.drawPosition);
   });
@@ -98,7 +116,7 @@ export function getSeedOrderByePositions({
   };
 }
 
-function getOrderedByePositions({ orderedSeedDrawPositions, relevantMatchUps }) {
+function getOrderedByePositions({ orderedSeedDrawPositions, relevantMatchUps }: OrderedByePositionsArgs) {
   // if relevantMatchUps excludes FEED_IN rounds...
   // matchUpDrawPositions will equal firstRoundDrawPositions
   // In CONTAINER/ROUND_ROBIN structures drawPositions are duplicated
@@ -107,7 +125,7 @@ function getOrderedByePositions({ orderedSeedDrawPositions, relevantMatchUps }) 
   const matchUpDrawPositionPairs = relevantMatchUps.map((matchUp: MatchUp) => matchUp.drawPositions);
   const consideredDrawPositionPairs = matchUpDrawPositionPairs
     .map((pair) => pair?.sort((a, b) => a - b))
-    .filter((pair) => pair?.[0] + 1 === pair?.[1]);
+    .filter((pair): pair is number[] => !!pair && pair[0] + 1 === pair[1]);
 
   // sort seededMatchUps so that pairedPositions represent seed order
   const seedOrderSortedDrawPositionPairs = orderedSeedDrawPositions
@@ -123,5 +141,5 @@ function getOrderedByePositions({ orderedSeedDrawPositions, relevantMatchUps }) 
         return included ? byePosition : drawPosition;
       }, undefined);
     })
-    .filter(Boolean);
+    .filter((byePosition): byePosition is number => !!byePosition);
 }

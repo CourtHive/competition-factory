@@ -15,6 +15,7 @@ import tournamentEngine from '@Engines/syncEngine';
 // constants
 import { POLICY_TYPE_PROGRESSION, POLICY_TYPE_SCORING } from '@Constants/policyConstants';
 import { COMPLETED, IN_PROGRESS, TO_BE_PLAYED } from '@Constants/matchUpStatusConstants';
+import type { HydratedMatchUp } from '@Types/hydrated';
 import {
   DUPLICATE_VALUE,
   MATCHUP_NOT_FOUND,
@@ -310,6 +311,7 @@ describe('order of finish', () => {
 });
 
 describe('exit winning side', () => {
+  // only what the side derivation reads of a matchUp in context
   const target = {
     matchUpId: 'target',
     structureId: 's',
@@ -317,9 +319,19 @@ describe('exit winning side', () => {
       { sideNumber: 1, drawPosition: 1 },
       { sideNumber: 2, drawPosition: 3 },
     ],
-  };
-  const feederA = { matchUpId: 'a', structureId: 's', winnerMatchUpId: 'target', drawPositions: [1, 2] };
-  const feederB = { matchUpId: 'b', structureId: 's', winnerMatchUpId: 'target', drawPositions: [3, 4] };
+  } as HydratedMatchUp;
+  const feederA = {
+    matchUpId: 'a',
+    structureId: 's',
+    winnerMatchUpId: 'target',
+    drawPositions: [1, 2],
+  } as HydratedMatchUp;
+  const feederB = {
+    matchUpId: 'b',
+    structureId: 's',
+    winnerMatchUpId: 'target',
+    drawPositions: [3, 4],
+  } as HydratedMatchUp;
 
   it('does not depend on the order of feeders that carry no roundPosition', () => {
     const forward = getExitWinningSide({

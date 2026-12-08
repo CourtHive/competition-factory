@@ -2,11 +2,26 @@ import { structureAssignedDrawPositions } from '@Query/drawDefinition/positionsG
 import { getSeedPattern, getValidSeedBlocks } from '@Query/drawDefinition/seedGetter';
 import { getAllStructureMatchUps } from '@Query/matchUps/getAllStructureMatchUps';
 import { getSeedBlocks } from '@Query/drawDefinition/getSeedBlocks';
+import { structuresOf } from '@Helpers/drawTopology/structureMembers';
 import { chunkArray, shuffleArray, unique } from '@Tools/arrays';
 import { numericSort } from '@Tools/sorting';
 
-// constants
+// constants and types
 import { ADJACENT, CLUSTER, CONTAINER, QUALIFYING } from '@Constants/drawDefinitionConstants';
+import type { DrawDefinition, Structure } from '@Types/tournamentTypes';
+import type { PolicyDefinitions } from '@Types/factoryTypes';
+
+type UnseededByePositionsArgs = {
+  appliedPolicies?: PolicyDefinitions;
+  provisionalPositioning?: boolean;
+  seedOrderByePositions: number[];
+  drawDefinition: DrawDefinition;
+  isLuckyStructure?: boolean;
+  isFeedIn?: number | false;
+  random?: () => number;
+  structure: Structure;
+  seedLimit?: number;
+};
 
 export function getUnseededByePositions({
   provisionalPositioning,
@@ -18,7 +33,7 @@ export function getUnseededByePositions({
   structure,
   isFeedIn,
   random,
-}) {
+}: UnseededByePositionsArgs) {
   const seedingProfile = appliedPolicies?.seeding?.seedingProfile;
   const isQualifying = structure.stage === QUALIFYING;
 
@@ -68,7 +83,8 @@ export function getUnseededByePositions({
     const newlyFilteredChunks = [...lesserHalf, ...lesserQuarter, diminishedQuarter];
     return { newlyFilteredChunks, drawPosition };
   };
-  const notSeedByePosition = (drawPosition: number | undefined) => !seedOrderByePositions.includes(drawPosition);
+  const notSeedByePosition = (drawPosition: number | undefined) =>
+    drawPosition === undefined || !seedOrderByePositions.includes(drawPosition);
   const unfilledDrawPosition = (drawPosition: number | undefined) =>
     !filledRelevantDrawPositions?.includes(drawPosition);
   const quarterSeparateBlock = (block: number[]) => {
@@ -87,7 +103,8 @@ export function getUnseededByePositions({
   // The goal here is to get an order for assigning bye positions which is well distributed
   // setting allPositions: true returns seedBlocks for all positions
   // overriding the default which returns only seedBlocks for seedsCount
-  const { validSeedBlocks } = getValidSeedBlocks({
+  // only a missing structure leaves the blocks undefined, and the structure was read above
+  const { validSeedBlocks = [] } = getValidSeedBlocks({
     provisionalPositioning,
     allPositions: true,
     appliedPolicies,
@@ -95,11 +112,11 @@ export function getUnseededByePositions({
     structure,
   });
 
-  const validBlockDrawPositions = validSeedBlocks?.map((block) =>
-    block.drawPositions?.map((drawPosition) => drawPosition + drawPositionOffset),
+  const validBlockDrawPositions = validSeedBlocks.map((block) =>
+    block.drawPositions.map((drawPosition) => drawPosition + drawPositionOffset),
   );
 
-  let unfilledSeedBlocks;
+  let unfilledSeedBlocks: (number | undefined)[][];
 
   if (isFeedIn) {
     // FEED_IN structures calculate seedDrawPositions uniquely
@@ -109,18 +126,19 @@ export function getUnseededByePositions({
       cluster: [CLUSTER, ADJACENT].includes(getSeedPattern(seedingProfile)),
       participantsCount: baseDrawSize,
     });
-    const blockDrawPositions = seedBlocks.map((seedBlock) =>
+    // every seed block is a list of drawPositions (getSeedBlocks declares none)
+    const blockDrawPositions: number[][] = seedBlocks.map((seedBlock: number[]) =>
       seedBlock.map((drawPosition) => drawPosition + drawPositionOffset),
     );
 
     unfilledSeedBlocks = blockDrawPositions.map(quarterSeparateBlock).filter((block) => block.length);
   } else if (isQualifying) {
-    unfilledSeedBlocks = validBlockDrawPositions?.map((block) => block.filter(unfilledDrawPosition));
+    unfilledSeedBlocks = validBlockDrawPositions.map((block) => block.filter(unfilledDrawPosition));
   } else {
     if (isLuckyStructure) {
       //
     }
-    unfilledSeedBlocks = validBlockDrawPositions?.map(quarterSeparateBlock).filter((block) => block.length);
+    unfilledSeedBlocks = validBlockDrawPositions.map(quarterSeparateBlock).filter((block) => block.length);
   }
 
   // for Round Robins pairs need to be reduced to pairs in drawPosition order
@@ -129,7 +147,9 @@ export function getUnseededByePositions({
     .map((pair) => pair?.sort((a, b) => a - b))
     .filter((pair): pair is number[] => !!pair && pair[0] + 1 === pair[1]);
 
-  const findDrawPositionPair = (drawPosition: number) => {
+  const findDrawPositionPair = (drawPosition: number | undefined) => {
+    // no pair holds a position that is not there
+    if (drawPosition === undefined) return undefined;
     return matchUpPairedDrawPositions.reduce<number | undefined>((pair, candidate) => {
       return candidate.includes(drawPosition)
         ? candidate.reduce<number | undefined>((p, c) => (c === drawPosition ? p : c), undefined)
@@ -137,20 +157,20 @@ export function getUnseededByePositions({
     }, undefined);
   };
 
-  let unseededByePositions = unfilledSeedBlocks
-    .map((block) => block.map(findDrawPositionPair))
-    .flat(Infinity)
+  // each block maps to a list of positions: one level to flatten
+  let unseededByePositions: number[] = unfilledSeedBlocks
+    .flatMap((block) => block.map(findDrawPositionPair))
     .filter(unfilledDrawPosition)
     .filter(notSeedByePosition)
-    .filter(Boolean);
+    .filter((drawPosition): drawPosition is number => !!drawPosition);
 
-  if (isQualifying && !structure.structures) {
+  if (isQualifying && !structuresOf(structure)) {
     // need to know how many qualifying blocks so that unseededByePositions can be shuffled
     // (after removing blocks.length time blocks which had seeds placed)
     // console.log(validBlockDrawPositions.length, unseededByePositions.length);
     const seedingOverhang = (seedLimit ?? 0) % 4;
     const overhangDrawPositions = unseededByePositions.slice(0, seedingOverhang);
-    const qualifierBlocksCount = roundMatchUps?.[structure.roundLimit]?.length;
+    const qualifierBlocksCount = structure.roundLimit ? roundMatchUps?.[structure.roundLimit]?.length : undefined;
     // without a roundLimit there are no qualifier blocks to shuffle within, and a chunk size of undefined would drop
     // every BYE position, so the order stands as it is
     if (qualifierBlocksCount) {
