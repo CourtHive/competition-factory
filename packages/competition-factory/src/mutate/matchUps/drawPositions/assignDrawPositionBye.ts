@@ -151,7 +151,7 @@ export function assignDrawPositionBye({
   structure,
   event,
   ...params
-}: AssignDrawPositionByeArgs) {
+}: AssignDrawPositionByeArgs): ResultType {
   const refused = entryRefusal(drawDefinition, drawPosition);
   if (refused) return refused;
   if (!structure) ({ structure } = findStructure({ drawDefinition, structureId }));
@@ -884,7 +884,7 @@ export function advanceDrawPosition({
   matchUpsMap,
   matchUpId,
   event,
-}: AdvanceDrawPositionType) {
+}: AdvanceDrawPositionType): ResultType {
   const stack = 'advanceDrawPosition';
   pushGlobalLog({ method: stack, color: 'cyan', drawPositionToAdvance });
 
@@ -1614,6 +1614,7 @@ function advanceWinner({
       if (result?.error) return result;
     }
   }
+  return undefined;
 }
 
 /**
@@ -1647,7 +1648,7 @@ function assignByeToLoserTarget({
   matchUpsMap: MatchUpsMap;
   matchUp: MatchUp;
   event?: Event;
-}) {
+}): ResultType | undefined {
   const targetData = positionTargets({
     matchUpId: matchUp.matchUpId,
     inContextDrawMatchUps,
@@ -1928,7 +1929,7 @@ export function assignFedDrawPositionBye({
   loserMatchUp,
   matchUpsMap,
   event,
-}: AssignFedDrawPositionByeType) {
+}: AssignFedDrawPositionByeType): ResultType | undefined {
   const { roundNumber } = loserMatchUp;
 
   const stack = 'assignFedDrawPositionBye';
@@ -1952,6 +1953,7 @@ export function assignFedDrawPositionBye({
     });
     if (result.error) return result;
   }
+  return undefined;
 }
 
 /**
