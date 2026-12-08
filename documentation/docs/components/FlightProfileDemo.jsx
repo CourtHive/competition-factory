@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { createJsonViewer } from '../helpers/jsonViewer';
 
 /**
@@ -8,7 +8,6 @@ import { createJsonViewer } from '../helpers/jsonViewer';
 export default function FlightProfileDemo() {
   const containerRef = useRef(null);
   const resultsRef = useRef(null);
-  const [result, setResult] = useState(null);
   const [error, setError] = useState(null);
 
   useEffect(() => {
@@ -51,7 +50,6 @@ export default function FlightProfileDemo() {
                   },
                 };
 
-                setResult(flightProfile);
                 setError(null);
 
                 // Display results with JSON viewer

@@ -1,17 +1,31 @@
 import { tournamentEngine, mocksEngine, tools, factoryConstants } from 'competition-factory';
-import React, { useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 
 const { AD_HOC } = factoryConstants.drawDefinitionConstants;
 
 const DrawType = ({ drawType, drawSize = 8 }) => {
   const [courthiveComponents, setCourthiveComponents] = useState(null);
+  const [error, setError] = useState(null);
 
   useEffect(() => {
     // Dynamically import courthive-components only on client-side
-    import('courthive-components').then((module) => {
-      setCourthiveComponents(module);
-    });
+    let unmounted = false;
+    import('courthive-components')
+      .then((module) => {
+        if (!unmounted) setCourthiveComponents(module);
+      })
+      .catch((err) => {
+        console.error('Failed to load courthive-components:', err);
+        if (!unmounted) setError('Failed to load draw');
+      });
+    return () => {
+      unmounted = true;
+    };
   }, []);
+
+  if (error) {
+    return <div style={{ color: 'red', padding: '1em', backgroundColor: '#fee' }}>{error}</div>;
+  }
 
   if (!courthiveComponents) {
     return <div>Loading...</div>;
@@ -63,7 +77,7 @@ const DrawType = ({ drawType, drawSize = 8 }) => {
           while (nodeElement?.firstChild) {
             nodeElement.removeChild(nodeElement.firstChild);
           }
-          nodeElement && nodeElement.appendChild(newNode);
+          nodeElement?.appendChild(newNode);
         }}
       />
     </div>

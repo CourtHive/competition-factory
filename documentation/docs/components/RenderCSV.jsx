@@ -1,5 +1,3 @@
-import React from 'react';
-
 export const RenderCSV = ({ data, rowJoiner, tableHeight = '300px' }) => {
   const rows = data.split(rowJoiner);
   return (
