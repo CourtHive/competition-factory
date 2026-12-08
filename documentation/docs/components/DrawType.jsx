@@ -24,7 +24,11 @@ const DrawType = ({ drawType, drawSize = 8 }) => {
   }, []);
 
   if (error) {
-    return <div style={{ color: 'red', padding: '1em', backgroundColor: '#fee' }}>{error}</div>;
+    return (
+      <div className="alert alert--danger" role="alert">
+        {error}
+      </div>
+    );
   }
 
   if (!courthiveComponents) {

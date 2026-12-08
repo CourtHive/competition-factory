@@ -53,7 +53,11 @@ const TopologyViewer = ({ initialState, height = 400 }) => {
   return (
     <div>
       {!loaded && !error && <div>Loading topology...</div>}
-      {error && <div style={{ color: 'red', padding: '1em', backgroundColor: '#fee' }}>{error}</div>}
+      {error && (
+        <div className="alert alert--danger" role="alert">
+          {error}
+        </div>
+      )}
       <div ref={containerRef} style={{ height: `${height}px` }} />
     </div>
   );

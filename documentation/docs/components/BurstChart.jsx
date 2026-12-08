@@ -59,7 +59,11 @@ const BurstChart = ({ drawSize = 32, seedsCount = 8 }) => {
   }, [courthiveComponents, drawSize, seedsCount]);
 
   if (error) {
-    return <div style={{ color: 'red', padding: '1em', backgroundColor: '#fee' }}>{error}</div>;
+    return (
+      <div className="alert alert--danger" role="alert">
+        {error}
+      </div>
+    );
   }
 
   if (!courthiveComponents) {

@@ -32,7 +32,11 @@ const TopologyBuilderDemo = () => {
   return (
     <div>
       {!loaded && !error && <div>Loading Topology Builder...</div>}
-      {error && <div style={{ color: 'red', padding: '1em', backgroundColor: '#fee' }}>{error}</div>}
+      {error && (
+        <div className="alert alert--danger" role="alert">
+          {error}
+        </div>
+      )}
       <style>{`.tb-layout .button.is-success { display: none; }`}</style>
       <div ref={containerRef} style={{ height: '800px' }} />
     </div>

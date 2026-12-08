@@ -86,7 +86,11 @@ export default function MatchUpFormatDemo() {
   return (
     <div style={{ marginBottom: '2em' }}>
       <div ref={containerRef} />
-      {error && <div style={{ color: 'red', padding: '1em', backgroundColor: '#fee' }}>{error}</div>}
+      {error && (
+        <div className="alert alert--danger" role="alert">
+          {error}
+        </div>
+      )}
       <div ref={resultsRef} />
     </div>
   );
