@@ -5,7 +5,6 @@ import { matchUpsOf, structuresOf } from '@Helpers/drawTopology/structureMembers
 import { getAppliedPolicies } from '@Query/extensions/getAppliedPolicies';
 import { checkScoreHasValue } from '@Scoring/analysis/checkScoreHasValue';
 import { getAllDrawMatchUps } from '@Query/matchUps/drawMatchUps';
-import { resequenceStructures } from './resequenceStructures';
 import { getMatchUpIds } from '@Functions/global/extractors';
 import { findStructure } from '@Acquire/findStructure';
 import { xa } from '@Tools/extractAttributes';
@@ -85,7 +84,7 @@ export function removeStructure(params: RemoveStructureArgs) {
     }
   }
 
-  if (isQualifyingStructure) resequenceStructures({ drawDefinition });
+  // the structures that remain keep their stageSequence: it names the pool of entries each draws on
 
   deleteMatchUpsNotice({
     tournamentId: tournamentRecord?.tournamentId,
