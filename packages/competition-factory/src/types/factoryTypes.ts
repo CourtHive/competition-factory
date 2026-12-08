@@ -1037,7 +1037,8 @@ export type DrawMaticArgs = {
   adHocRatings?: { [key: string]: number };
   restrictRoundsCount?: boolean;
   restrictEntryStatus?: boolean;
-  tournamentRecord: Tournament;
+  /** where the round's participants (and their ratings) are read from; without one no ratings are read */
+  tournamentRecord?: Tournament;
   drawDefinition: DrawDefinition;
   enableDoubleRobin?: boolean;
   generateMatchUps?: boolean;

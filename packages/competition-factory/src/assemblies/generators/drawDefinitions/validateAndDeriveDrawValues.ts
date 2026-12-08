@@ -71,18 +71,20 @@ export function validateAndDeriveDrawValues(params: DrawValidationArgs): ResultT
   }
 
   const seedingPolicy = policyDefinitions?.[POLICY_TYPE_SEEDING] ?? appliedPolicies?.[POLICY_TYPE_SEEDING];
+  // a policy profile is an object or a bare positioning string, which holds no per-drawType profiles
+  const policySeedingProfile = seedingPolicy?.seedingProfile;
   const seedingProfile =
     params.seedingProfile ??
-    seedingPolicy?.seedingProfile?.drawTypes?.[drawType ?? ''] ??
-    seedingPolicy?.seedingProfile;
+    (policySeedingProfile && typeof policySeedingProfile === 'object'
+      ? policySeedingProfile.drawTypes?.[(drawType ?? '') as DrawTypeUnion]
+      : undefined) ??
+    policySeedingProfile;
 
   // extend policyDefinitions only if a seedingProfile was specified in params
   if (params.seedingProfile) {
-    if (!policyDefinitions[POLICY_TYPE_SEEDING]) {
-      policyDefinitions[POLICY_TYPE_SEEDING] = {
-        ...POLICY_SEEDING_DEFAULT[POLICY_TYPE_SEEDING],
-      };
-    }
+    policyDefinitions[POLICY_TYPE_SEEDING] ??= {
+      ...POLICY_SEEDING_DEFAULT[POLICY_TYPE_SEEDING],
+    };
     policyDefinitions[POLICY_TYPE_SEEDING].seedingProfile = seedingProfile;
   }
 
@@ -137,7 +139,9 @@ function getConsideredEntries({
   ).filter(({ entryStage }) => !entryStage || entryStage === MAIN);
 }
 
-function getPolicies(params) {
+function getPolicies(
+  params: Pick<DrawValidationArgs, 'tournamentRecord' | 'event' | 'appliedPolicies' | 'policyDefinitions'>,
+) {
   const { tournamentRecord, event } = params;
   const appliedPolicies = {
     ...params?.appliedPolicies,
@@ -183,7 +187,9 @@ function checkEntriesAreValid(params: Parameters<typeof checkValidEntries>[0]) {
   );
 }
 
-function getDerivedDrawSize(params): number | undefined {
+function getDerivedDrawSize(
+  params: Pick<DrawValidationArgs, 'drawSize' | 'drawType'> & { consideredEntries: Entry[] },
+): number | undefined {
   const derivedDrawSize =
     !params.drawSize &&
     params.consideredEntries.length &&
@@ -197,7 +203,11 @@ function getDerivedDrawSize(params): number | undefined {
   return params.drawSize == null ? undefined : ensureInt(params.drawSize);
 }
 
-function checkDrawTypeIsAllowed(params) {
+function checkDrawTypeIsAllowed(
+  params: Pick<DrawValidationArgs, 'tournamentRecord' | 'event' | 'ignoreAllowedDrawTypes'> & {
+    drawType?: DrawTypeUnion;
+  },
+) {
   const { tournamentRecord, event, ignoreAllowedDrawTypes, drawType } = params;
   const allowedDrawTypes =
     !ignoreAllowedDrawTypes &&
