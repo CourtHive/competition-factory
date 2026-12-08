@@ -1,11 +1,25 @@
 import { POLICY_TYPE_DRAWS } from '@Constants/policyConstants';
 import { PolicyDefinitions } from '@Types/factoryTypes';
 
+// types
+import type { DrawTypeUnion } from '@Types/tournamentTypes';
+import { DrawTypeEnum } from '@Types/tournamentTypes';
+
 type DrawTypeCoercionArgs = {
   policyDefinitions?: PolicyDefinitions;
   appliedPolicies?: PolicyDefinitions;
   drawType?: string;
 };
+
+type PolicyCoercion = boolean | Partial<Record<DrawTypeUnion, boolean | number>> | undefined;
+
+const isDrawType = (drawType: string): drawType is DrawTypeUnion => Object.hasOwn(DrawTypeEnum, drawType);
+
+/** a policy's entry for one draw type; a policy that is one boolean for every draw type has none, nor does no type */
+function drawTypeEntry(coercion: PolicyCoercion, drawType?: string) {
+  return drawType && typeof coercion === 'object' && isDrawType(drawType) ? coercion[drawType] : undefined;
+}
+
 /** true or false for every draw type, or a draw type's own minimum size (a number), as the policy holds it */
 export function getDrawTypeCoercion({
   policyDefinitions,
@@ -18,9 +32,9 @@ export function getDrawTypeCoercion({
   // a per-draw-type entry may be a number: the size below which that draw type is coerced
   return (
     (typeof policyDefined === 'boolean' ? policyDefined : undefined) ??
-    (drawType && policyDefined?.[drawType]) ??
+    drawTypeEntry(policyDefined, drawType) ??
     (typeof policyApplied === 'boolean' ? policyApplied : undefined) ??
-    (drawType && policyApplied?.[drawType]) ??
+    drawTypeEntry(policyApplied, drawType) ??
     true
   );
 }

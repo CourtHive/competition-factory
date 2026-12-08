@@ -13,6 +13,7 @@ import { WITHDRAWN } from '@Constants/entryStatusConstants';
 import {
   DrawMaticArgs,
   EntryNotPlaced,
+  PairingProfile,
   PolicyDefinitions,
   PolicySeedingProfile,
   ResultType,
@@ -31,7 +32,11 @@ import {
 
 type GenerateOrGetExisting = {
   automated?: boolean | { seedsOnly: boolean };
+  /** a new draw's qualifying placeholder, for `qualifiersCount` qualifiers, when no qualifyingProfiles are given */
+  qualifyingPlaceholder?: boolean;
+  pairingProfile?: PairingProfile;
   policyDefinitions?: PolicyDefinitions;
+  qualifiersCount?: number;
   suppressDuplicateEntries?: boolean;
   appliedPolicies?: PolicyDefinitions;
   tournamentRecord?: Tournament;
