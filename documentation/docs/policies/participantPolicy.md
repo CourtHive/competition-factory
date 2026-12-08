@@ -5,7 +5,7 @@ title: Participant Policy
 A **Participant Policy** specifies which participant attributes will be present on participants returned via factory methods.
 
 :::note
-The filters for Array elements are specified as Objects. In the example policy below, `individualParticipants` filters the attributes of all members of the array in the source data. `individualParticipants: true` filters each member with the template that applies to the pair or team itself. A list, such as `individualParticipants: ['participantId', 'participantName', 'person']`, names the attributes each member shows, each filtered by the pair's template where it holds an object for that attribute.
+The filters for Array elements are specified as Objects. In the example policy below, `individualParticipants` filters the attributes of all members of the array in the source data. `individualParticipants: true` filters each member with the template that applies to the pair or team itself. A list, such as `individualParticipants: ['participantId', 'participantName', 'person']`, names the attributes each member shows, each filtered by the pair's template where it holds an object for that attribute; an attribute the pair's template denies is never shown.
 :::
 
 ```js

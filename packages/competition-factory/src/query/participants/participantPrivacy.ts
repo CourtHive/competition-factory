@@ -20,7 +20,8 @@ export function getParticipantPrivacyTemplate(policyDefinitions?: PolicyDefiniti
  * A participant template whose `individualParticipants` is `true` exposes each individual of a pair or team
  * filtered by the template that applies to the pair itself, never unfiltered and never emptied: `true` is
  * resolved to that template, as an object sub-template. A list names the attributes each individual shows, each
- * filtered by the pair's template where that holds an object for it. Any other template is returned as it is.
+ * filtered by the pair's template where that holds an object for it; an attribute the pair's template denies is not
+ * shown. Any other template is returned as it is.
  */
 export function resolveParticipantTemplate(template?: AttributeFilterTemplate): AttributeFilterTemplate | undefined {
   const individualParticipants = template?.individualParticipants;
@@ -34,6 +35,8 @@ export function resolveParticipantTemplate(template?: AttributeFilterTemplate): 
     for (const attribute of individualParticipants) {
       if (typeof attribute !== 'string') continue;
       const pairValue = template[attribute];
+      // an individual never shows more than the pair's own template allows: its denial wins over the list
+      if (pairValue === false) continue;
       individualTemplate[attribute] = isObject(pairValue) ? pairValue : true;
     }
     return { ...template, individualParticipants: individualTemplate };

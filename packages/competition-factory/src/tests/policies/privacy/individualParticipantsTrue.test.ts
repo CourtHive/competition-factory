@@ -123,6 +123,19 @@ describe('privacy: individualParticipants as true or a list', () => {
     }
   });
 
+  it('a listed attribute the pair template denies is not emitted', () => {
+    generatePrivacyFixture();
+    const policy = policyWith(['participantId', 'contacts']);
+    const sides = doublesSides(policy);
+    expect(sides.length).toBeGreaterThan(0);
+    for (const side of sides) {
+      expect(side.participant.individualParticipants).toHaveLength(2);
+      for (const individual of side.participant.individualParticipants) {
+        expect(Object.keys(individual)).toEqual(['participantId']);
+      }
+    }
+  });
+
   it('an object sub-template is unchanged: it alone governs the individuals', () => {
     generatePrivacyFixture();
     const sides = doublesSides(policyWith({ participantId: true }));
