@@ -320,16 +320,22 @@ type KeyValueScoreResult = {
   info?: string;
 };
 
-// TODO(B10): A refused key can return an undefined updated flag and preserve an empty status.
-type StoredKeyValueScoreResult = Omit<KeyValueScoreResult, 'matchUpStatus' | 'updated'> & { updated?: boolean } & Pick<
+/** what the branches return: a declined key may leave `updated` unset, and a caller's empty status passes through */
+type BranchKeyValueScoreResult = Omit<KeyValueScoreResult, 'matchUpStatus' | 'updated'> & { updated?: boolean } & Pick<
     KeyValueScoreArgs,
     'matchUpStatus'
   >;
 
-/* shiftFirst indicates that SHIFT key refers to first opponent, rather than second */
-export function keyValueScore(params: KeyValueScoreArgs): KeyValueScoreResult;
-// eslint-disable-next-line no-redeclare -- overload implementation
-export function keyValueScore(params: KeyValueScoreArgs): StoredKeyValueScoreResult {
+/**
+ * shiftFirst indicates that SHIFT key refers to first opponent, rather than second. Every result says whether the key
+ * changed the score, and carries a matchUp status only when there is one: a caller's empty status is no status.
+ */
+export function keyValueScore(params: KeyValueScoreArgs): KeyValueScoreResult {
+  const { updated, matchUpStatus, ...result } = enterKey(params);
+  return { ...result, updated: !!updated, ...(matchUpStatus && { matchUpStatus }) };
+}
+
+function enterKey(params: KeyValueScoreArgs): BranchKeyValueScoreResult {
   let { lowSide = 1, value } = params;
   let { scoreString, sets = [], winningSide, matchUpStatus } = params;
   const { matchUpFormat, shiftFirst, auto = true } = params;
