@@ -1,12 +1,20 @@
 import { extractAttributeValues } from '@Query/participants/getAttributeGrouping';
 
+import type { PositionAssignment } from '@Types/tournamentTypes';
 import type { HydratedParticipant } from '@Types/hydrated';
+import type { PolicyAttribute } from '@Types/policyShapes';
+import type { IdCollections } from '@Types/factoryTypes';
 
 export function getPositionedParticipants({
   candidatePositionAssignments,
   participantsWithGroupings,
   policyAttributes,
   idCollections,
+}: {
+  candidatePositionAssignments: PositionAssignment[];
+  participantsWithGroupings: HydratedParticipant[];
+  policyAttributes?: PolicyAttribute[];
+  idCollections?: Partial<IdCollections>;
 }) {
   const mappedParticipants = Object.assign(
     {},
@@ -22,7 +30,8 @@ export function getPositionedParticipants({
     const { values } = extractAttributeValues({
       participants: participantsWithGroupings,
       policyAttributes,
-      idCollections,
+      // each collection is read as optional (`idCollections?.[directive] ?? []`): a partial map is a whole one to it
+      idCollections: idCollections as IdCollections | undefined,
       participant,
     });
     return { ...assignment, values };

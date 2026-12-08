@@ -1,4 +1,5 @@
 import { getPositionAssignments as positionAssignments } from '@Query/drawDefinition/positionsGetter';
+import { makeDeepCopy } from '@Tools/makeDeepCopy';
 
 // constants and types
 import { DrawDefinition, Structure, Tournament } from '@Types/tournamentTypes';
@@ -39,8 +40,9 @@ export function getPositionAssignments({
     structureId,
     structure,
   });
+  // copies: the structure's own assignments are what the position writers change, and a result is the caller's
   return {
-    positionAssignments: assignments ?? [],
+    positionAssignments: makeDeepCopy(assignments ?? [], false, true),
     structureId: structure?.structureId,
     error,
   };

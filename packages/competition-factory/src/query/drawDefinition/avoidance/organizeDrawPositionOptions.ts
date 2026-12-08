@@ -1,5 +1,7 @@
 import { analyzeEliminationDrawPositions, analyzeRoundRobinDrawPositions } from './analyzeDrawPositions';
 
+import type { PositionAssignment } from '@Types/tournamentTypes';
+
 type AnalyzedChunk = ReturnType<typeof analyzeEliminationDrawPositions>;
 
 /**
@@ -28,6 +30,13 @@ export function organizeDrawPositionOptions({
   drawPositionChunks,
   unfilledPositions,
   isRoundRobin,
+}: {
+  participantIdGroups?: Record<string, string[]>;
+  positionAssignments: PositionAssignment[];
+  selectedParticipantGroups: string[];
+  drawPositionChunks: number[][][];
+  unfilledPositions: number[];
+  isRoundRobin?: boolean;
 }) {
   const vettedChunks = drawPositionChunks.map((chunkedDrawPositions: number[][]) => {
     if (isRoundRobin) {
