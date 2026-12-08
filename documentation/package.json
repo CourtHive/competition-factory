@@ -7,6 +7,8 @@
     "docusaurus": "docusaurus",
     "start": "docusaurus start --port 3030",
     "build": "docusaurus build && node ../packages/competition-factory/scripts/verify/engineApiTransition.mjs --rendered",
+    "lint": "eslint . --max-warnings 0",
+    "lint:fix": "eslint . --fix --max-warnings 0",
     "swizzle": "docusaurus swizzle",
     "docpub": "docusaurus clear && docusaurus deploy && node ../packages/competition-factory/scripts/squashGhPages.mjs",
     "clear": "docusaurus clear",
@@ -52,5 +54,13 @@
       "rollup",
       "unrs-resolver"
     ]
+  },
+  "devDependencies": {
+    "@eslint/js": "10.0.1",
+    "eslint": "10.16.0",
+    "eslint-plugin-react-hooks": "7.1.1",
+    "globals": "17.15.0",
+    "typescript": "6.0.3",
+    "typescript-eslint": "8.74.0"
   }
 }

@@ -1,5 +1,3 @@
-import React from 'react';
-
 const colors = {
   docusaurusGreen: '#24c2a0',
 };
