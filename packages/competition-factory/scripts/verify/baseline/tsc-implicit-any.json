@@ -6,7 +6,6 @@
   "src/assemblies/generators/drawDefinitions": 3,
   "src/assemblies/generators/drawDefinitions/drawTypes": 1,
   "src/assemblies/generators/drawDefinitions/generateDrawDefinition": 25,
-  "src/assemblies/generators/mocks": 160,
   "src/assemblies/generators/simulation": 25,
   "src/assemblies/generators/tournamentRecords": 25,
   "src/functions/global": 1,
