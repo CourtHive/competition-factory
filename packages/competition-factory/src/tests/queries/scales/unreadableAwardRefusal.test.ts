@@ -6,6 +6,7 @@ import * as tools from '@Assemblies/tools';
 // constants and types
 import { POLICY_TYPE_RANKING_POINTS } from '@Constants/policyConstants';
 import { INVALID_VALUES } from '@Constants/errorConditionConstants';
+import { APPLIED_POLICIES } from '@Constants/extensionConstants';
 import type { PolicyDefinitions } from '@Types/factoryTypes';
 
 // An award written as text that names no number ('abc', '', '40 points') was read as no award at all: the position
@@ -78,9 +79,12 @@ describe('an award value written as text that names no number', () => {
       expect(tournamentEngine.getTournamentPointAwards(policyWith(awardProfile)).error).toEqual(INVALID_VALUES);
     }
 
-    // attached: the read refuses it, and nothing is awarded on a policy that cannot be read
+    // attaching it is refused; a record that already holds it (attached before 8.0) is refused when read
     const [awardProfile, path] = profiles[0];
-    expect(tournamentEngine.attachPolicies(policyWith(awardProfile)).success).toEqual(true);
+    expect(tournamentEngine.attachPolicies(policyWith(awardProfile)).error).toEqual(INVALID_VALUES);
+    const { tournamentRecord } = tournamentEngine.getTournament();
+    tournamentRecord.extensions = [{ name: APPLIED_POLICIES, value: policyWith(awardProfile).policyDefinitions }];
+    expect(tournamentEngine.setState(tournamentRecord).success).toEqual(true);
     const attached = tournamentEngine.getTournamentPoints();
     expect(attached.error).toEqual(INVALID_VALUES);
     expect(attached.info).toEqual({ param: 'awardProfiles', path, value: 'abc' });
