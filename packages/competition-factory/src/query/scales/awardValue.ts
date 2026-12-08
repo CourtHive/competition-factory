@@ -12,64 +12,137 @@ export function awardNumber(candidate: unknown): number | undefined {
   return Number.isFinite(value) ? value : undefined;
 }
 
-/** An award written as text that names no number, and where in the definition it is. */
+/** A number written as text that names no number, and where in the definition it is. */
 export type UnreadableAward = { path: string; value: string };
 
-type Member = [path: string, member: unknown];
+/** The first unreadable number met while reading, if any: reading goes on, so the result is always whole. */
+type Reading = { unreadable?: UnreadableAward };
 
-// the members of a position value that hold an award, or a definition of one
-const AWARD_MEMBERS = ['value', 'v', 'won', 'lost'];
+/** Reads one member of a policy: numbers written as text become numbers; any other value is returned as it is. */
+type Reader = (value: unknown, path: string, reading: Reading) => unknown;
 
-const firstUnreadable = (members: Member[]): UnreadableAward | undefined => {
-  for (const [path, member] of members) {
-    const unreadable = unreadableAward(member, path);
-    if (unreadable) return unreadable;
-  }
-  return undefined;
+const number: Reader = (value, path, reading) => {
+  if (typeof value !== 'string') return value;
+  const read = awardNumber(value);
+  if (read === undefined) reading.unreadable ??= { path, value };
+  return read ?? value;
 };
 
-// the entries of a member keyed by level or by draw size: each is an award, or a definition of one
-const keyed = (member: unknown, path: string): Member[] =>
-  isObject(member) ? Object.entries(member).map(([key, entry]) => [`${path}.${key}`, entry]) : [];
+const listOf =
+  (member: Reader): Reader =>
+  (value, path, reading) =>
+    Array.isArray(value) ? value.map((entry, index) => member(entry, `${path}[${index}]`, reading)) : value;
+
+const keyedBy =
+  (member: Reader): Reader =>
+  (value, path, reading) =>
+    isObject(value)
+      ? Object.fromEntries(Object.entries(value).map(([key, entry]) => [key, member(entry, `${path}.${key}`, reading)]))
+      : value;
+
+/** A list read by position or a record read by key, as getTargetElement reads a level-keyed element. */
+const byLevel = (member: Reader): Reader => {
+  const asList = listOf(member);
+  const asRecord = keyedBy(member);
+  return (value, path, reading) => (Array.isArray(value) ? asList : asRecord)(value, path, reading);
+};
+
+/** An object whose named members are read by their own readers; its other members are kept as they are. */
+const fields =
+  (readers: Record<string, Reader>): Reader =>
+  (value, path, reading) => {
+    if (!isObject(value)) return value;
+    const read: Record<string, unknown> = { ...value };
+    for (const [key, reader] of Object.entries(readers)) {
+      if (key in value) read[key] = reader(value[key], `${path}.${key}`, reading);
+    }
+    return read;
+  };
+
+/** A number, or one keyed by level: `{ level: … }`, or the list or record itself (`x.level ?? x` where it is read). */
+const levelKeyed = (leaf: Reader): Reader => {
+  const levels = byLevel(leaf);
+  const wrapped = fields({ level: levels });
+  return (value, path, reading) => {
+    if (Array.isArray(value)) return levels(value, path, reading);
+    if (!isObject(value)) return leaf(value, path, reading);
+    return ('level' in value ? wrapped : levels)(value, path, reading);
+  };
+};
 
 /**
- * The first award in a position value that is text naming no number (`'abc'`, `''`, `'40 points'`), or undefined when
- * every award can be read. Such an award is a mistake in the policy, not a position left without points: read as "no
- * award" it would score the position on per-win points, or on nothing, and say nothing.
- *
- * Only what holds an award is read: a flight number, a draw size of the list form, `threshold` and `requireWin` are
- * not awards. A level or flight that names nothing (`null`, or absent) is unnamed, which is a definition's to leave.
+ * A position value (an award). Only what holds an award is read: a flight number, a draw size of the list form,
+ * `threshold` and `requireWin` are not awards. A list of flights is a list of awards; a flight entry's `f` is its flight
+ * number and the list form's `drawSizes` are sizes, so neither is read unless it is the collection it can also be.
  */
-export function unreadableAward(definition: unknown, path: string): UnreadableAward | undefined {
-  if (typeof definition === 'string') {
-    return awardNumber(definition) === undefined ? { path, value: definition } : undefined;
-  }
-  if (Array.isArray(definition))
-    return firstUnreadable(definition.map((member, index) => [`${path}[${index}]`, member]));
-  if (!isObject(definition)) return undefined;
+const positionValue: Reader = (value, path, reading) => {
+  if (Array.isArray(value)) return listOf(positionValue)(value, path, reading);
+  if (!isObject(value)) return number(value, path, reading);
+  const awards = listOf(positionValue);
+  return fields({
+    value: positionValue,
+    v: positionValue,
+    won: positionValue,
+    lost: positionValue,
+    level: byLevel(positionValue),
+    flights: awards,
+    f: awards,
+    drawSizes: keyedBy(positionValue),
+  })(value, path, reading);
+};
 
-  const { level, flights, f, drawSizes } = definition;
-  // a list is read as a list of awards; a flight entry's `f` is its flight number and the list form's `drawSizes` are
-  // sizes, so neither is read unless it is the collection of awards it can also be
-  const listed = (member: unknown) => (Array.isArray(member) ? member : undefined);
-  return firstUnreadable([
-    ...AWARD_MEMBERS.map((key): Member => [`${path}.${key}`, definition[key]]),
-    [`${path}.level`, listed(level)],
-    ...keyed(level, `${path}.level`),
-    [`${path}.flights`, listed(flights)],
-    [`${path}.f`, listed(f)],
-    ...keyed(drawSizes, `${path}.drawSizes`),
-  ]);
+const lineValues = fields({ line: listOf(number), limit: number, f: listOf(number) });
+const lineOrNumber: Reader = (value, path, reading) => (isObject(value) ? lineValues : number)(value, path, reading);
+const perWinDefinition = fields({
+  level: byLevel(lineOrNumber),
+  line: listOf(number),
+  limit: number,
+  value: number,
+});
+
+const awardProfile = fields({
+  finishingPositionRanges: keyedBy(positionValue),
+  groupOrderPoints: keyedBy(positionValue),
+  finishingRound: keyedBy(positionValue),
+  pointsPerWin: levelKeyed(number),
+  maxCountableMatches: levelKeyed(number),
+  perWinPoints: (value, path, reading) =>
+    (Array.isArray(value) ? listOf(perWinDefinition) : perWinDefinition)(value, path, reading),
+  bonusPoints: listOf(fields({ value: levelKeyed(number) })),
+  tieWinPoints: fields({ rounds: keyedBy(fields({ singles: listOf(number), doubles: listOf(number) })) }),
+});
+
+const POLICY_MEMBERS: Record<string, Reader> = {
+  awardProfiles: listOf(awardProfile),
+  qualityWinProfiles: listOf(fields({ rankingRanges: listOf(fields({ value: levelKeyed(number) })) })),
+};
+
+/** The first award in a position value that is text naming no number (`'abc'`, `''`, `'40 points'`), if any. */
+export function unreadableAward(definition: unknown, path: string): UnreadableAward | undefined {
+  const reading: Reading = {};
+  positionValue(definition, path, reading);
+  return reading.unreadable;
 }
 
-/** The first unreadable award of a ranking policy's award profiles, by the path a policy author would follow. */
-export function unreadablePolicyAward(awardProfiles: unknown): UnreadableAward | undefined {
-  if (!Array.isArray(awardProfiles)) return undefined;
-  const members = awardProfiles.flatMap((awardProfile, index) =>
-    // each is a record of position values, keyed by finishing position, round or group order
-    ['finishingPositionRanges', 'finishingRound', 'groupOrderPoints'].flatMap((attribute) =>
-      keyed(isObject(awardProfile) ? awardProfile[attribute] : undefined, `awardProfiles[${index}].${attribute}`),
-    ),
-  );
-  return firstUnreadable(members);
+/**
+ * A ranking policy with every number it awards read as a number: awards, per-win, capped, bonus, line, tie-win and
+ * quality-win values written as text (`'40'`) become the numbers they name. A value written as text that names no
+ * number is a mistake in the policy, not a value left unset: read as "no points" it would score on nothing, and say
+ * nothing. The first is returned as `unreadable`, with `param` the policy member its path starts in.
+ *
+ * Members that select what a value applies to (levels, draw sizes, finishing positions, rank ranges) are not read.
+ */
+export function readRankingPolicyNumbers<P>(policy: P): {
+  policy: P;
+  unreadable?: UnreadableAward & { param: string };
+} {
+  if (!isObject(policy)) return { policy };
+  const reading: Reading = {};
+  const read: Record<string, unknown> = { ...policy };
+  for (const [param, reader] of Object.entries(POLICY_MEMBERS)) {
+    if (param in policy) read[param] = reader(policy[param], param, reading);
+    if (reading.unreadable) return { policy, unreadable: { param, ...reading.unreadable } };
+  }
+  // the same members, holding numbers where the policy held the text of them: the shape the policy type declares
+  return { policy: read as P };
 }

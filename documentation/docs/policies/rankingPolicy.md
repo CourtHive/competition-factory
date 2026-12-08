@@ -347,6 +347,11 @@ Values in `finishingPositionRanges` can be expressed in several forms:
 > won. Per-win points apply only where no award is set for the position, such as an accessor with no key or a level
 > the definition does not name.
 
+A number in a ranking policy may be written as text that reads as one (`'40'`, `'12.5'`): it is read as that number,
+in a position award and in `pointsPerWin`, `maxCountableMatches`, `perWinPoints`, `bonusPoints`, `tieWinPoints` and
+a quality-win range's `value`. Text that names no number (`'abc'`, `''`) is a mistake in the policy: the points queries
+refuse the policy with `INVALID_VALUES`, and `info` gives the `param` and `path` of the value.
+
 ### Simple Value
 
 ```js

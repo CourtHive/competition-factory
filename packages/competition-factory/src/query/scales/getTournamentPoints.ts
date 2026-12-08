@@ -2,7 +2,7 @@ import { getPolicyDefinitions } from '@Query/extensions/getAppliedPolicies';
 import { getQualityWinPoints } from '@Query/scales/getQualityWinPoints';
 import { getParticipants } from '@Query/participants/getParticipants';
 import { getTargetElement } from '@Query/scales/getTargetElement';
-import { unreadablePolicyAward } from '@Query/scales/awardValue';
+import { readRankingPolicyNumbers } from '@Query/scales/awardValue';
 import { getAwardProfile } from '@Query/scales/getAwardProfile';
 import { getAwardPoints } from '@Query/scales/getAwardPoints';
 import { getDevContext } from '@Global/state/globalState';
@@ -1063,16 +1063,17 @@ export function getTournamentPoints({
 
   const explicitOrAttached =
     policyDefinitions?.[POLICY_TYPE_RANKING_POINTS] ?? attachedPolicies?.[POLICY_TYPE_RANKING_POINTS];
-  const pointsPolicy =
+  const resolvedPolicy =
     explicitOrAttached ??
     (policyName ? policyRegistry.lookup({ policyType: POLICY_TYPE_RANKING_POINTS, name: policyName }) : undefined);
-  if (!pointsPolicy) return { error: MISSING_POLICY_DEFINITION };
+  if (!resolvedPolicy) return { error: MISSING_POLICY_DEFINITION };
+
+  // a policy is refused whole, before any points are worked out: a number written as text that names no number would
+  // otherwise score as a value the policy leaves unset. Numbers written as text are read as the numbers they name.
+  const { policy: pointsPolicy, unreadable } = readRankingPolicyNumbers(resolvedPolicy);
+  if (unreadable) return { error: INVALID_VALUES, info: unreadable };
 
   const awardProfiles = pointsPolicy.awardProfiles;
-  // a policy is refused whole, before any points are worked out: an award that cannot be read (text naming no number)
-  // would otherwise score its position as one the policy leaves without points
-  const unreadable = unreadablePolicyAward(awardProfiles);
-  if (unreadable) return { error: INVALID_VALUES, info: { param: 'awardProfiles', ...unreadable } };
   let requireWinFirstRound = pointsPolicy.requireWinFirstRound;
   const requireWinForPoints = pointsPolicy.requireWinForPoints;
   const doublesAttribution = pointsPolicy.doublesAttribution;
