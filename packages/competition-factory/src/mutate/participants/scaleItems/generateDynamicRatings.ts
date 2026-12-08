@@ -34,6 +34,8 @@ import { ELO } from '@Constants/ratingConstants';
 type DynamicRatingsArgs = {
   tournamentRecord: Tournament;
   matchUpIds: string[];
+  /** the matchUps to rate, in context; without them those named by `matchUpIds` are read from the record */
+  matchUps?: HydratedMatchUp[];
   drawDefinition?: DrawDefinition;
   ratingsPolicy?: unknown;
   matchesPlayed?: Record<string, number>;
@@ -44,6 +46,8 @@ type DynamicRatingsArgs = {
   updateParticipantRatings?: boolean;
   removePriorValues?: boolean;
 };
+/** The call's parameters as given: the required ones are checked when the method runs, so no value is assumed here. */
+type DynamicRatingsParams = { [K in keyof DynamicRatingsArgs]?: unknown };
 type ParticipantRatingSource = {
   participantId: string;
   tournamentRecord: Tournament;
@@ -66,7 +70,7 @@ type ParticipantRatingSource = {
  *   matchUp adds to a player's career count for a MATCHES_PLAYED K
  */
 export function generateDynamicRatings(
-  params,
+  params: DynamicRatingsParams,
   priorRatings?: Readonly<Record<string, ScaleItem>>,
 ): ResultType & {
   /** each rated participant's new scale item, by participantId */
@@ -98,6 +102,8 @@ export function generateDynamicRatings(
     drawDefinition,
     matchUpIds, // matchUpIds to process for ratings when params.matchUps not provided
     asDynamic, // when true, return dynamic scaleName; otherwise return ratingType
+    matchUps: suppliedMatchUps, // the matchUps to rate, in place of those named by matchUpIds
+    // the required parameters are checked above; the others are read as the types above describe them
   } = params as DynamicRatingsArgs;
 
   // a passed policy is checked before anything is computed or written: `{}` or a name is refused, not read
@@ -123,7 +129,8 @@ export function generateDynamicRatings(
 
   // a copy: the run sorts into draw order, and the caller's array is theirs
   const matchUps: HydratedMatchUp[] = [
-    ...((params.matchUps ||
+    // eslint-disable-next-line @typescript-eslint/prefer-nullish-coalescing -- a falsy value falls through, as before
+    ...((suppliedMatchUps ||
       (refreshDynamic && // when { refreshDynamic: true } use allDrawMatchUps
         allDrawMatchUps({
           drawDefinition,

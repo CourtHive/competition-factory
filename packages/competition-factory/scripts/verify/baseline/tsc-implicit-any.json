@@ -28,8 +28,6 @@
   "src/mutate/matchUps/schedule/scheduleMatchUps": 7,
   "src/mutate/matchUps/schedule/scheduleMatchUps/personRequests": 3,
   "src/mutate/matchUps/schedule/schedulers": 4,
-  "src/mutate/participants": 6,
-  "src/mutate/participants/scaleItems": 1,
   "src/mutate/publishing": 1,
   "src/mutate/score/staticScoreChange": 1,
   "src/mutate/structures": 8,
@@ -45,9 +43,6 @@
   "src/query/matchUp/tieMatchUpScore": 1,
   "src/query/matchUps": 81,
   "src/query/matchUps/roundRobinTally": 13,
-  "src/query/participant": 3,
-  "src/query/participants": 46,
-  "src/query/scales": 26,
   "src/query/structure": 6,
   "src/query/tournaments": 6,
   "src/scoring/analysis": 1,
@@ -70,6 +65,6 @@
   "src/tests/queries/scales": 4,
   "src/tests/queries/scales/policyEncoding": 1,
   "src/tests/standings/v1Reference": 166,
-  "src/tools": 27,
+  "src/tools": 4,
   "src/validators": 5
 }

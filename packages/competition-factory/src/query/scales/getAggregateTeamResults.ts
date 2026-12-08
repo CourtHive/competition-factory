@@ -5,7 +5,7 @@ import { parse } from '@Helpers/matchUpFormatCode/parse';
 
 // constants and types
 import { INDIVIDUAL, TEAM_PARTICIPANT } from '@Constants/participantConstants';
-import type { HydratedMatchUp, HydratedParticipant } from '@Types/hydrated';
+import type { HydratedMatchUp, HydratedParticipant, HydratedSide } from '@Types/hydrated';
 import { TOURNAMENT_RECORD } from '@Constants/attributeConstants';
 import { SUCCESS } from '@Constants/resultConstants';
 import { Tournament } from '@Types/tournamentTypes';
@@ -42,9 +42,9 @@ export function getAggregateTeamResults(params: GetAggregateTeamResultsArgs) {
   const bonusPoints = params.finishingPositionRangeBonusPoints ?? {};
   const teamBonusPointHashes: Record<string, number> = {};
 
-  const getTeamParticipant = (participant) => {
-    const individualTeams = participant?.individualParticipants?.map(
-      (i: HydratedParticipant) => i.teams?.length === 1 && i.teams[0],
+  const getTeamParticipant: TallyInputs['getTeamParticipant'] = (participant) => {
+    const individualTeams = participant?.individualParticipants?.map((i) =>
+      i.teams?.length === 1 ? i.teams[0] : undefined,
     );
     // a grouping with fewer than two individuals compares a missing entry, which matches nothing
     return (
@@ -95,8 +95,8 @@ export function getAggregateTeamResults(params: GetAggregateTeamResultsArgs) {
     win: 0,
   });
 
-  const increment = (results, key: ResultField, value: number) => {
-    if (results[key] === undefined) results[key] = 0;
+  const increment = (results: TeamResult, key: ResultField, value: number) => {
+    results[key] ??= 0;
     results[key] += value;
   };
 
@@ -143,14 +143,18 @@ function tallySide({
   increment,
   individualResults,
   teamResults,
+}: Omit<TallyInputs, 'matchUps'> & {
+  side: HydratedSide;
+  matchUp: HydratedMatchUp;
+  individualResults: Record<string, TeamResult>;
+  teamResults: Record<string, TeamResult>;
 }) {
-  const teamParticipant = getTeamParticipant(side.participant);
+  const teamParticipant = getTeamParticipant(side.participant) || undefined;
   const teamParticipantId = teamParticipant?.participantId;
   const participantId = side.participant?.participantId;
   const teamName = teamParticipant?.participantName;
   const sideNumber = side.sideNumber;
-  const individualParticipantIds =
-    side.participant?.individualParticipantIds || ((participantId && [participantId]) ?? []);
+  const individualParticipantIds = side.participant?.individualParticipantIds ?? (participantId ? [participantId] : []);
 
   individualParticipantIds.forEach((individualParticipantId: string) => {
     if (individualParticipantId && !individualResults[individualParticipantId]) {
@@ -176,8 +180,8 @@ function tallySide({
 
     const sets = matchUp.score?.sets ?? [];
     for (const set of sets) {
-      const opponentPoints = set?.[`side${3 - sideNumber}Score`] || 0;
-      const points = set?.[`side${sideNumber}Score`] || 0;
+      const opponentPoints = sideScore(set, 3 - sideNumber) || 0;
+      const points = sideScore(set, sideNumber) || 0;
       const diff = points - opponentPoints;
 
       resultObjects.forEach((resultObject) => increment(resultObject, 'pointsPlayed', points + opponentPoints));
@@ -185,6 +189,13 @@ function tallySide({
       resultObjects.forEach((resultObject) => increment(resultObject, 'diff', diff));
     }
   }
+}
+
+/** a set's score for side 1 or side 2; no other side has one */
+function sideScore(set: { side1Score?: number; side2Score?: number } | undefined, sideNumber: number) {
+  if (sideNumber === 1) return set?.side1Score;
+  if (sideNumber === 2) return set?.side2Score;
+  return undefined;
 }
 
 function applyBonusPoints({

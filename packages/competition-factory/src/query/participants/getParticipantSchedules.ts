@@ -52,20 +52,20 @@ export function getParticipantSchedules({
   const participantAggregator: { [participantId: string]: ParticipantSchedule } = {};
   for (const matchUp of scheduledMatchUps) {
     const { sides } = matchUp;
-    let relevantSourceMatchUps;
+    // a side still awaiting its participant is fed by the matchUp's undecided source matchUps
+    const awaitsParticipant = sides?.some((side) => !side.participant);
+    const relevantSourceMatchUps: HydratedMatchUp[] | undefined =
+      awaitsParticipant && sourceMatchUpIds[matchUp.matchUpId]
+        ? (sourceMatchUpIds[matchUp.matchUpId] ?? [])
+            .map((matchUpId) => matchUpsMap[matchUpId])
+            .filter(({ winningSide, bye }) => !winningSide && !bye)
+        : undefined;
 
     const participants =
       sides
-        ?.map((side) => {
-          if (side.participant) {
-            return [side.participant].concat(...(side.participant.individualParticipants ?? []));
-          } else if (sourceMatchUpIds[matchUp.matchUpId] && !relevantSourceMatchUps) {
-            relevantSourceMatchUps = (sourceMatchUpIds[matchUp.matchUpId] ?? [])
-              .map((matchUpId) => matchUpsMap[matchUpId])
-              .filter(({ winningSide, bye }) => !winningSide && !bye);
-          }
-          return undefined;
-        })
+        ?.map((side) =>
+          side.participant ? [side.participant].concat(...(side.participant.individualParticipants ?? [])) : undefined,
+        )
         .filter((participants): participants is HydratedParticipant[] => !!participants)
         .flat() ?? [];
 
@@ -84,10 +84,10 @@ export function getParticipantSchedules({
 
     const potentialParticipants =
       relevantSourceMatchUps
-        ?.map(({ sides }) => sides)
-        .flat()
+        // a source matchUp has drawPositions, so hydration gives it sides
+        ?.flatMap(({ sides }) => sides ?? [])
         .map(({ participant }) => participant && [participant].concat(...(participant.individualParticipants ?? [])))
-        .filter(Boolean)
+        .filter((participants): participants is HydratedParticipant[] => !!participants)
         .flat() ?? [];
 
     for (const participant of potentialParticipants) {
