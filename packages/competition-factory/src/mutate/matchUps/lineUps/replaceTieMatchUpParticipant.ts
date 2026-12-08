@@ -304,7 +304,16 @@ function buildModifiedLineUp({
   substitution,
   collectionId,
   teamLineUp,
+}: {
+  existingParticipantId: string;
+  collectionPosition?: number;
+  newParticipantId: string;
+  substitution?: boolean;
+  collectionId?: string;
+  teamLineUp?: LineUp;
 }) {
+  // a line always carries its collection keys; the tie context types them as optional
+  const collectionKeys = { collectionId, collectionPosition } as CollectionAssignment;
   const newParticipantIdInLineUp = teamLineUp?.find(
     ({ participantId }: TeamCompetitor) => newParticipantId === participantId,
   );
@@ -348,7 +357,7 @@ function buildModifiedLineUp({
       }
 
       if (modifiedCompetitor.participantId === newParticipantId) {
-        const assignment: CollectionAssignment = { collectionId, collectionPosition };
+        const assignment = { ...collectionKeys };
         if (substitution) {
           assignment.previousParticipantId = existingParticipantId;
           assignment.substitutionOrder = (substitutionOrder ?? 0) + 1;
@@ -360,7 +369,7 @@ function buildModifiedLineUp({
     }) ?? [];
 
   if (!newParticipantIdInLineUp) {
-    const collectionAssignment: CollectionAssignment = { collectionId, collectionPosition };
+    const collectionAssignment = { ...collectionKeys };
     if (substitution) {
       collectionAssignment.substitutionOrder = (substitutionOrder ?? 0) + 1;
       collectionAssignment.previousParticipantId = existingParticipantId;

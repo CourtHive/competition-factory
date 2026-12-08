@@ -434,6 +434,13 @@ function resolveAssignmentParticipantIds({
   participantId,
   collectionId,
   lineUp,
+}: {
+  participantToAssign: HydratedParticipant;
+  collectionPosition?: number;
+  participantType?: string;
+  participantId: string;
+  collectionId?: string;
+  lineUp?: LineUp;
 }) {
   const targetAssignments = lineUp?.filter((participantAssignment: LineUp[number]) =>
     participantAssignment.collectionAssignments?.find(
@@ -446,7 +453,7 @@ function resolveAssignmentParticipantIds({
   const assignedParticipantIds = targetAssignments?.map((assignment: LineUp[number]) => assignment?.participantId);
 
   return (
-    (assignedParticipantIds?.length > 1 && assignedParticipantIds) ||
+    ((assignedParticipantIds?.length ?? 0) > 1 && assignedParticipantIds) ||
     (participantType === PAIR ? participantToAssign.individualParticipantIds : [participantId])
   );
 }
@@ -530,7 +537,8 @@ function handleDoublesAssignment({
     if (result?.error) return decorateResult({ result, stack });
 
     result = addParticipantId2Pair({
-      side: tieMatchUpSide,
+      // the team found for the participant stands in this dual, so the line has its side
+      side: tieMatchUpSide!,
       tournamentRecord,
       participantId,
     });
@@ -565,7 +573,15 @@ function handleDoublesAssignment({
   return { ...SUCCESS, deletedParticipantId };
 }
 
-function addParticipantId2Pair({ side, tournamentRecord, participantId }) {
+function addParticipantId2Pair({
+  side,
+  tournamentRecord,
+  participantId,
+}: {
+  tournamentRecord: Tournament;
+  participantId: string;
+  side: HydratedSide;
+}) {
   let deletedParticipantId;
 
   if (!side.participant) {
