@@ -29,10 +29,6 @@
     "resetDrawDefinition.event": "unguarded",
     "resetDrawDefinition.removeAssignments": "unguarded",
     "resetDrawDefinition.removeScheduling": "unguarded",
-    "resetDrawDefinition.tournamentRecord": "unguarded",
-    "resetVoluntaryConsolationStructure.drawDefinition": "unguarded",
-    "resetVoluntaryConsolationStructure.event": "unguarded",
-    "resetVoluntaryConsolationStructure.resetEntries": "unguarded",
-    "resetVoluntaryConsolationStructure.tournamentRecord": "unguarded"
+    "resetDrawDefinition.tournamentRecord": "unguarded"
   }
 }
