@@ -1,9 +1,9 @@
 import { getValidSeedBlocks, isValidSeedPosition, SeedBlockInfo } from '@Query/drawDefinition/seedGetter';
 import { getStructureSeedAssignments } from '@Query/structure/getStructureSeedAssignments';
 import { structureAssignedDrawPositions } from '@Query/drawDefinition/positionsGetter';
-import { getSiblingPositionedIds } from '@Helpers/drawTopology/qualifyingSiblings';
 import { isStructureDrawPosition } from '@Query/structure/isStructureDrawPosition';
 import { findTournamentParticipant } from '@Acquire/findTournamentParticipant';
+import { getSiblingPositionedIds } from '@Helpers/entries/qualifyingSiblings';
 import { getAppliedPolicies } from '@Query/extensions/getAppliedPolicies';
 import { decorateResult } from '@Functions/global/decorateResult';
 import { isAdHoc } from '@Query/drawDefinition/isAdHoc';

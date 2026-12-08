@@ -1,6 +1,6 @@
 import { finishingPositionsOf, traversesByFinishingPosition } from '@Helpers/drawTopology/linkTraversal';
-import { getSiblingPositionedIds } from '@Helpers/drawTopology/qualifyingSiblings';
 import { positionAssignmentsOf } from '@Helpers/drawTopology/structureMembers';
+import { getSiblingPositionedIds } from '@Helpers/entries/qualifyingSiblings';
 import { pushGlobalLog } from '@Functions/global/globalLog';
 
 // Query

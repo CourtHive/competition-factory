@@ -1,8 +1,8 @@
 import { getAvailableQualifyingTargets } from '@Query/drawDefinition/getAvailableQualifyingTargets';
 import { resolveRoundTarget, sortByRoundTarget } from '@Helpers/entries/qualifyingRoundTargets';
 import { positionAssignmentsOf, structuresOf } from '@Helpers/drawTopology/structureMembers';
-import { structureRoundTarget } from '@Helpers/drawTopology/qualifyingSiblings';
 import { getQualifiersCount } from '@Query/drawDefinition/getQualifiersCount';
+import { structureRoundTarget } from '@Helpers/entries/qualifyingSiblings';
 import { getStageEntries } from '@Query/drawDefinition/stageGetter';
 import { decorateResult } from '@Functions/global/decorateResult';
 import { getScaledEntries } from '@Query/event/getScaledEntries';

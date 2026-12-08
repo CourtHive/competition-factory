@@ -1,6 +1,6 @@
 import { initializeStructureSeedAssignments } from '@Mutate/drawDefinitions/positionGovernor/initializeSeedAssignments';
-import { getSiblingPositionedIds } from '@Helpers/drawTopology/qualifyingSiblings';
 import { assignSeed } from '@Mutate/drawDefinitions/entryGovernor/seedAssignment';
+import { getSiblingPositionedIds } from '@Helpers/entries/qualifyingSiblings';
 import { resolveScaleValueNumber } from '@Query/scales/resolveScaleValue';
 import { getValidSeedBlocks } from '@Query/drawDefinition/seedGetter';
 import { findExtension } from '@Helpers/extensions/findExtension';
