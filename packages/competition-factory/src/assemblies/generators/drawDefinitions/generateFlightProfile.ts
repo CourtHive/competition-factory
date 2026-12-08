@@ -1,10 +1,11 @@
-import { chunkArray, chunkByNth, generateRange, shuffleArray } from '@Tools/arrays';
+import { splitEntries as splitEntriesByMethod } from '@Helpers/entries/splitEntries';
 import { resolveScaleValueNumber } from '@Query/scales/resolveScaleValue';
 import { getEveryDrawFlight } from '@Query/event/getEveryDrawFlight';
 import { decorateResult } from '@Functions/global/decorateResult';
 import { getFlightProfile } from '@Query/event/getFlightProfile';
 import { getScaledEntries } from '@Query/event/getScaledEntries';
 import { getParticipantId } from '@Functions/global/extractors';
+import { generateRange, shuffleArray } from '@Tools/arrays';
 import { getDevContext } from '@Global/state/globalState';
 import { cloneData } from '@Tools/cloneState';
 import { ensureInt } from '@Tools/ensureInt';
@@ -19,7 +20,7 @@ import {
   MISSING_EVENT,
 } from '@Constants/errorConditionConstants';
 import { Flight, FlightProfile, ScaleAttributes, ScaleSortMethod, ScaledEntry } from '@Types/factoryTypes';
-import { ENTRIES_SCOPE_UNFLIGHTED, SPLIT_SHUTTLE, SPLIT_WATERFALL } from '@Constants/flightConstants';
+import { ENTRIES_SCOPE_UNFLIGHTED } from '@Constants/flightConstants';
 import { Entry, Event, StageTypeUnion, Tournament } from '@Types/tournamentTypes';
 import { DIRECT_ENTRY_STATUSES } from '@Constants/entryStatusConstants';
 import { SUCCESS } from '@Constants/resultConstants';
@@ -142,7 +143,6 @@ export function generateFlightProfile(params: GenerateFlightProfileArgs): {
   );
 
   const flightEntries = scaledEntries.concat(...unscaledEntries);
-  const entriesCount = flightEntries.length;
 
   if (
     appendFlights &&
@@ -158,18 +158,8 @@ export function generateFlightProfile(params: GenerateFlightProfileArgs): {
     ? Math.max(0, ...existingFlights.map(({ flightNumber }) => ensureInt(flightNumber) || 0))
     : 0;
 
-  // default is SPLIT_LEVEL_BASED - Evenly chunk sorted entries. Chunks are filled in order, so six entrants across four
-  // flights are 2, 2, 2 and 0: balancing would leave a flight of one entrant, which cannot be played.
-  const chunkSize = Math.ceil(entriesCount / flightsCount);
-  let splitEntries = chunkArray(flightEntries, chunkSize);
-
-  if (splitMethod === SPLIT_WATERFALL) {
-    // e.g. 1,2,3,4,1,2,3,4,1,2,3,4,1,2,3,4
-    splitEntries = chunkByNth(flightEntries, flightsCount);
-  } else if (splitMethod === SPLIT_SHUTTLE) {
-    // e.g. 1,2,3,4,4,3,2,1,1,2,3,4,4,3,2,1
-    splitEntries = chunkByNth(flightEntries, flightsCount, true);
-  }
+  // SPLIT_LEVEL_BASED (the default), SPLIT_WATERFALL or SPLIT_SHUTTLE, as `splitEntries` describes them
+  const splitEntries = splitEntriesByMethod({ entries: flightEntries, groupsCount: flightsCount, splitMethod }).groups;
 
   // A flight's entries, ordered by scale value. No `seedNumber` is written onto them: they are the event's own entry
   // objects, `Entry` has no such field (the CODES schema refuses it), nothing reads it, and seeding is the draw's
