@@ -14,7 +14,6 @@
   "src/helpers/scheduling": 1,
   "src/helpers/seeding": 1,
   "src/mutate/events": 2,
-  "src/mutate/matchUps/drawPositions": 1,
   "src/mutate/matchUps/schedule": 14,
   "src/mutate/matchUps/schedule/scheduleMatchUps": 7,
   "src/mutate/matchUps/schedule/scheduleMatchUps/personRequests": 3,
