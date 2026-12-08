@@ -546,7 +546,8 @@ describe('replaceQualifier branches', () => {
           },
         },
       },
-    });
+      // a partial context with an unknown feedProfile: only the branch that returns early is read
+    } as unknown as Parameters<typeof replaceQualifier>[0]);
     expect(result.qualifierReplaced).toBeUndefined();
   });
 });

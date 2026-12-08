@@ -26,8 +26,9 @@ import {
 } from '@Mutate/matchUps/matchUpStatus/sideExitProvenance';
 
 // constants and types
-import type { MatchUpsMap, ResultType } from '@Types/factoryTypes';
-import { MATCHUP_NOT_FOUND } from '@Constants/errorConditionConstants';
+import type { MatchUpsMap, PolicyDefinitions, ResultType } from '@Types/factoryTypes';
+import type { PositionTargets } from '@Query/matchUp/positionTargets';
+import { MATCHUP_NOT_FOUND, STRUCTURE_NOT_FOUND } from '@Constants/errorConditionConstants';
 import { FIRST_MATCHUP } from '@Constants/drawDefinitionConstants';
 import type { HydratedMatchUp } from '@Types/hydrated';
 import { SUCCESS } from '@Constants/resultConstants';
@@ -36,8 +37,11 @@ import type {
   MatchUpStatusUnion,
   SideExitProvenance,
   DrawDefinition,
+  Tournament,
+  Structure,
   DrawLink,
   MatchUp,
+  Event,
 } from '@Types/tournamentTypes';
 import {
   BYE,
@@ -56,7 +60,30 @@ const keyColors = {
   loser: 'brightred',
 };
 
-export function removeDoubleExit(params): ResultType {
+/** what the unwind reads: the double exit being left, its targets, and the draw they are read from */
+export type RemoveDoubleExitArgs = {
+  inContextDrawMatchUps: HydratedMatchUp[];
+  appliedPolicies?: PolicyDefinitions;
+  tournamentRecord?: Tournament;
+  drawDefinition: DrawDefinition;
+  matchUpsMap: MatchUpsMap;
+  targetData: PositionTargets;
+  /** the results this unwind takes back, accumulated down its recursion */
+  withdrawnSourceIds?: Set<string>;
+  structure: Structure;
+  /** the matchUp's own exit stands: only the winner it sent on is taken back */
+  winnerOnly?: boolean;
+  iteration?: number;
+  matchUp: MatchUp;
+  event?: Event;
+};
+
+type ConditionallyRemoveDrawPositionArgs = Omit<RemoveDoubleExitArgs, 'targetData' | 'matchUp'> & {
+  targetMatchUp: HydratedMatchUp;
+  sourceMatchUp?: MatchUp;
+};
+
+export function removeDoubleExit(params: RemoveDoubleExitArgs): ResultType {
   const { inContextDrawMatchUps, appliedPolicies, drawDefinition, matchUpsMap, targetData, matchUp } = params;
   const { matchUpId } = matchUp;
 
@@ -110,6 +137,10 @@ export function removeDoubleExit(params): ResultType {
       stack,
     });
   }
+  // and its structure, found from the hydrated draw it was read in, before anything is written
+  const loser = loserStructureOf({ drawDefinition, inContextLoserMatchUp, winnerOnly: params.winnerOnly, stack });
+  if (loser.error) return loser;
+  const { loserStructure } = loser;
 
   // A BYE WINNER TARGET IS VISITED, and that is new. It used to be skipped outright, which was
   // sound only while the forward cascade never wrote to it. It does now: a converged double exit
@@ -185,11 +216,13 @@ export function removeDoubleExit(params): ResultType {
    * CONSOLATION|2|1 should have been withdrawn as well as its advance to the consolation final and
    * Marshall Yeats should have been left as the sole participant in a TO_BE_PLAYED matchUp."*
    */
-  if (loserMatchUp && (loserMatchUp.matchUpStatus !== BYE || byePropagatedToLoserMatchUp)) {
-    const { structure: loserStructure } = findStructure({
-      drawDefinition,
-      structureId: inContextLoserMatchUp.structureId,
-    });
+  // the hydrated loser target and its structure are in hand: their absence was refused above
+  if (
+    loserMatchUp &&
+    inContextLoserMatchUp &&
+    loserStructure &&
+    (loserMatchUp.matchUpStatus !== BYE || byePropagatedToLoserMatchUp)
+  ) {
     const { stage, roundNumber, roundPosition, feedRound, structureName } = loserMatchUp;
     pushGlobalLog({
       loser: 'loser',
@@ -237,13 +270,16 @@ export function removeDoubleExit(params): ResultType {
     }
 
     if (propagatesByeOnDoubleExit(appliedPolicies) || byePropagatedToLoserMatchUp) {
-      removeDirectedBye({
-        drawPosition: loserTargetDrawPosition,
-        targetLink: loserTargetLink,
-        inContextDrawMatchUps,
-        drawDefinition,
-        matchUpsMap,
-      });
+      // a loser target is reached over a loser link; a seat it does not name is not cleared (`clearDrawPosition`
+      // refuses a missing drawPosition before it writes)
+      if (loserTargetLink && loserTargetDrawPosition !== undefined)
+        removeDirectedBye({
+          drawPosition: loserTargetDrawPosition,
+          targetLink: loserTargetLink,
+          inContextDrawMatchUps,
+          drawDefinition,
+          matchUpsMap,
+        });
     } else {
       const result = conditionallyRemoveDrawPosition({
         ...params,
@@ -288,6 +324,30 @@ export function removeDoubleExit(params): ResultType {
   }
 
   return decorateResult({ result: { ...SUCCESS }, stack });
+}
+
+/** the loser target's structure; one the draw does not hold is refused unless only the winner is taken back */
+function loserStructureOf({
+  inContextLoserMatchUp,
+  drawDefinition,
+  winnerOnly,
+  stack,
+}: {
+  inContextLoserMatchUp?: HydratedMatchUp;
+  drawDefinition: DrawDefinition;
+  winnerOnly?: boolean;
+  stack: string;
+}): ResultType & { loserStructure?: Structure } {
+  if (!inContextLoserMatchUp) return {};
+  const { structureId } = inContextLoserMatchUp;
+  const loserStructure = findStructure({ drawDefinition, structureId }).structure;
+  if (loserStructure || winnerOnly) return { loserStructure };
+  return decorateResult({
+    info: 'loser target structure is not in the draw',
+    result: { error: STRUCTURE_NOT_FOUND },
+    context: { structureId },
+    stack,
+  });
 }
 
 /** Does this matchUp carry an origin written by one of the results being taken back? */
@@ -578,7 +638,7 @@ function withdrawnAwardPosition({
   return winner && nextWinnerMatchUp.drawPositions?.includes(winner) ? winner : undefined;
 }
 
-export function conditionallyRemoveDrawPosition(params): ResultType {
+export function conditionallyRemoveDrawPosition(params: ConditionallyRemoveDrawPositionArgs): ResultType {
   const {
     withdrawnSourceIds = new Set<string>(),
     inContextDrawMatchUps,
@@ -606,9 +666,17 @@ export function conditionallyRemoveDrawPosition(params): ResultType {
     targetMatchUps: { winnerMatchUp: nextWinnerMatchUp },
   } = nextTargetData;
 
-  const noContextTargetMatchUp = matchUpsMap?.drawMatchUps.find(
+  const noContextTargetMatchUp = matchUpsMap.drawMatchUps.find(
     (matchUp: MatchUp) => matchUp.matchUpId === targetMatchUp.matchUpId,
   );
+  // the target was read from the hydrated draw, so it is stored there too; refused before this visit writes
+  if (!noContextTargetMatchUp)
+    return decorateResult({
+      info: 'target matchUp is not in the draw',
+      context: { matchUpId: targetMatchUp.matchUpId },
+      result: { error: MATCHUP_NOT_FOUND },
+      stack,
+    });
 
   let pairedPreviousDoubleExit;
   let pairedPreviousMatchUp;

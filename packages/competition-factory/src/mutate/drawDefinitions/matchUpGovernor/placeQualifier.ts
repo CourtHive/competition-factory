@@ -6,6 +6,7 @@ import { findStructure } from '@Acquire/findStructure';
 import { randomMember } from '@Tools/arrays';
 
 // constants and types
+import type { OutcomeContext } from '@Mutate/matchUps/matchUpStatus/setMatchUpState';
 import type { DrawDefinition, Event, PositionAssignment, Structure, Tournament } from '@Types/tournamentTypes';
 import { MISSING_PARTICIPANT_ID, STRUCTURE_NOT_FOUND } from '@Constants/errorConditionConstants';
 import type { HydratedMatchUp, HydratedSide } from '@Types/hydrated';
@@ -14,11 +15,12 @@ import { DRAW } from '@Constants/drawDefinitionConstants';
 import { SUCCESS } from '@Constants/resultConstants';
 import { ResultType } from '@Types/factoryTypes';
 
-export function placeQualifier(params): ResultType & { qualifierPlaced?: boolean } {
-  const { inContextDrawMatchUps, drawDefinition, random } = params;
+export function placeQualifier(params: OutcomeContext): ResultType & { qualifierPlaced?: boolean } {
+  const { inContextDrawMatchUps, drawDefinition } = params;
   const winnerTargetLink = params.targetData.targetLinks?.winnerTargetLink;
 
-  if (winnerTargetLink.target.feedProfile !== DRAW) {
+  // a qualifying structure that links to no DRAW-fed MAIN seat has nowhere to place its winner
+  if (winnerTargetLink?.target.feedProfile !== DRAW) {
     return { ...SUCCESS, qualifierPlaced: undefined };
   }
 
@@ -30,7 +32,7 @@ export function placeQualifier(params): ResultType & { qualifierPlaced?: boolean
   // land on a started match and leave an open seat elsewhere unfilled
   const candidates = openQualifierMatchUps({ inContextDrawMatchUps, winnerTargetLink, drawDefinition });
   if (candidates.error) return decorateResult({ result: candidates, stack: 'placeQualifier' });
-  const mainDrawTargetMatchUp = randomMember(candidates.matchUps, random);
+  const mainDrawTargetMatchUp = randomMember(candidates.matchUps);
   if (!mainDrawTargetMatchUp) return { ...SUCCESS, qualifierPlaced: undefined };
 
   return assignQualifierToPosition({

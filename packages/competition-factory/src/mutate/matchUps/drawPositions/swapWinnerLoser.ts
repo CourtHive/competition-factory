@@ -23,7 +23,9 @@ import {
 } from '@Mutate/matchUps/drawPositions/relabelledPathFeeds';
 
 // constants and types
+import type { OutcomeContext } from '@Mutate/matchUps/matchUpStatus/setMatchUpState';
 import type { DrawDefinition, DrawLink, Event, MatchUp, Score, Structure, Tournament } from '@Types/tournamentTypes';
+import { INVALID_MATCHUP } from '@Constants/errorConditionConstants';
 import { LOSER } from '@Constants/drawDefinitionConstants';
 import type { HydratedSide } from '@Types/hydrated';
 
@@ -72,21 +74,32 @@ import type { HydratedSide } from '@Types/hydrated';
  * `allowChangePropagation: true` on its internal call. **"Flag-OFF" and "this branch is unreachable"
  * are therefore NOT the same claim** — a change here is a change to the cascade either way.
  */
-export function swapWinnerLoser(params) {
+export function swapWinnerLoser(params: OutcomeContext) {
   const { tournamentRecord, inContextMatchUp, structure, drawDefinition, matchUp, event } = params;
   const matchUpRoundNumber = inContextMatchUp.roundNumber;
 
-  const existingWinnerSide = inContextMatchUp.sides.find(
+  const existingWinnerSide = inContextMatchUp.sides?.find(
     (side: HydratedSide) => side.sideNumber === inContextMatchUp.winningSide,
   );
-  const existingLoserSide = inContextMatchUp.sides.find(
+  const existingLoserSide = inContextMatchUp.sides?.find(
     (side: HydratedSide) => side.sideNumber !== inContextMatchUp.winningSide,
   );
 
-  const { drawPosition: existingWinnerDrawPosition, participantId: existingWinnerParticipantId } = existingWinnerSide;
-  const { drawPosition: existingLoserDrawPosition, participantId: existingLoserParticipantId } = existingLoserSide;
-
   const stack = 'swapWinnerLoser';
+
+  const { drawPosition: existingWinnerDrawPosition, participantId: existingWinnerParticipantId } =
+    existingWinnerSide ?? {};
+  const { drawPosition: existingLoserDrawPosition, participantId: existingLoserParticipantId } =
+    existingLoserSide ?? {};
+
+  // a decided bracket matchUp is hydrated with both its sides, its winner seated: one read otherwise has no winner to
+  // swap, and is refused before anything is written
+  if (!existingLoserSide || existingWinnerDrawPosition === undefined)
+    return decorateResult({
+      result: { error: INVALID_MATCHUP },
+      info: 'the decided matchUp has no seated winner',
+      stack,
+    });
 
   /**
    * Asked BEFORE anything is written, and it is the only thing that can refuse a swap.
@@ -147,6 +160,7 @@ export function swapWinnerLoser(params) {
   const existingWinnerSubsequentMatchUps = matchUps.filter(
     ({ drawPositions, roundNumber }) =>
       roundNumber !== undefined &&
+      matchUpRoundNumber !== undefined &&
       roundNumber > matchUpRoundNumber &&
       (drawPositions?.includes(existingWinnerDrawPosition) ||
         (existingLoserDrawPosition && drawPositions?.includes(existingLoserDrawPosition))),
@@ -227,7 +241,9 @@ export function swapWinnerLoser(params) {
   );
 
   for (const originStructureId of originStructureIds) {
-    const origin = drawDefinition.structures.find(({ structureId }: Structure) => structureId === originStructureId);
+    const origin = (drawDefinition.structures ?? []).find(
+      ({ structureId }: Structure) => structureId === originStructureId,
+    );
     const { positionAssignments: originAssignments } = getPositionAssignments({ structure: origin });
     const originPosition = (participantId?: string) =>
       participantId
@@ -258,7 +274,7 @@ export function swapWinnerLoser(params) {
     });
   }
 
-  const subsequentStructures = drawDefinition.structures.filter(
+  const subsequentStructures = (drawDefinition.structures ?? []).filter(
     ({ structureId }: Structure) =>
       subsequentStructureIds.includes(structureId) && !originStructureIds.has(structureId),
   );
