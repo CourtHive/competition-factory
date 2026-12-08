@@ -3,7 +3,6 @@
   "src/assemblies/engines/matchUp": 15,
   "src/assemblies/engines/mock": 6,
   "src/assemblies/engines/parts": 13,
-  "src/assemblies/generators/drawDefinitions/generateDrawDefinition": 1,
   "src/assemblies/generators/simulation": 2,
   "src/functions/global": 1,
   "src/functions/sorters": 10,
