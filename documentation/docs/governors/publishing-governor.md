@@ -92,12 +92,12 @@ publishState.embargoes?.forEach(({ type, id, embargo, embargoActive }) => {
 
 Each entry in the `embargoes` array:
 
-| Field           | Type    | Description                                                                                    |
-| --------------- | ------- | ---------------------------------------------------------------------------------------------- |
-| `type`          | string  | `'draw'`, `'stage'`, `'structure'`, `'scheduledRound'`, `'orderOfPlay'`, or `'participants'`   |
-| `id`            | string? | Identifier for the element. Absent for tournament-level types (`orderOfPlay`, `participants`). |
-| `embargo`       | string  | ISO 8601 timestamp                                                                             |
-| `embargoActive` | boolean | `true` if the embargo is still in the future                                                   |
+| Field           | Type    | Description                                                                                                                                                                                                                 |
+| --------------- | ------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `type`          | string  | `'draw'`, `'stage'`, `'structure'`, `'scheduledRound'`, `'information'`, `'orderOfPlay'`, `'orderOfPlayDate'`, or `'participants'`                                                                                          |
+| `id`            | string? | `drawId` (`draw`), `drawId:stage` (`stage`), `structureId` (`structure`), `structureId:round<roundNumber>` (`scheduledRound`), or the date (`orderOfPlayDate`). Absent for `information`, `orderOfPlay` and `participants`. |
+| `embargo`       | string  | ISO 8601 timestamp                                                                                                                                                                                                          |
+| `embargoActive` | boolean | `true` if the embargo is still in the future                                                                                                                                                                                |
 
 :::note
 `getPublishState` intentionally **ignores** embargo timestamps when determining publish status. This is for admin/reporting use — embargoed elements appear as "published" so admin UIs can display their configuration correctly. See [Embargo: Admin vs Public Behavior](../concepts/publishing/publishing-embargo.md#admin-vs-public-behavior) for details.
@@ -117,12 +117,12 @@ Each entry in the `embargoes` array:
 
 ## bulkUpdatePublishedEventIds
 
-Updates which events are marked as published across multiple events simultaneously. Used for bulk publish state management.
+A query, despite its name: it changes nothing. Given outcomes that name an `eventId` and a `drawId`, returns which of those events have at least one of the named draws published.
 
 ```js
-const result = engine.bulkUpdatePublishedEventIds({
+const { publishedEventIds, eventIdPublishedDrawIdsMap } = engine.bulkUpdatePublishedEventIds({
   tournamentRecord, // required
-  publishedEventIds, // array of eventIds to mark as published
+  outcomes, // required - array of { eventId, drawId }; outcomes missing either are ignored
 });
 ```
 
@@ -130,12 +130,12 @@ const result = engine.bulkUpdatePublishedEventIds({
 
 ```ts
 {
-  success: boolean;
-  updatedCount?: number;
+  publishedEventIds: string[]; // events with at least one named draw published
+  eventIdPublishedDrawIdsMap: { [eventId: string]: string[] }; // every drawId the outcomes name, per eventId
 }
 ```
 
-**Purpose:** Efficiently update publish status for multiple events at once, typically during tournament-wide publish operations.
+**Purpose:** Determine which of the events a batch of outcomes touches are published for those outcomes' draws.
 
 ---
 
@@ -144,15 +144,16 @@ const result = engine.bulkUpdatePublishedEventIds({
 Returns comprehensive data for all events in a tournament, formatted for public display.
 
 ```js
-const { eventsData, tournamentInfo, venuesData } = engine.getAllEventData({
+const { allEventData } = engine.getAllEventData({
   tournamentRecord, // required
   policyDefinitions, // optional - privacy policies to apply
 });
+const { eventsData, tournamentInfo, venuesData } = allEventData;
 
-// eventsData structure
+// eventsData structure: each entry is the event's eventInfo, with drawsData and publish added
 eventsData.forEach((event) => {
-  console.log(event.eventInfo); // Event details
-  console.log(event.scheduleTiming); // Timing information
+  console.log(event.eventName); // Event details
+  console.log(event.publish); // Event publish status
   event.drawsData.forEach((draw) => {
     console.log(draw.drawInfo);
     console.log(draw.matchUps); // Categorized matchUps
@@ -164,21 +165,24 @@ eventsData.forEach((event) => {
 
 ```ts
 {
-  eventsData: Array<{
-    eventInfo: EventInfo;
-    scheduleTiming: any;
-    drawsData: Array<{
-      drawInfo: DrawInfo;
-      matchUps: {
-        abandonedMatchUps: MatchUp[];
-        completedMatchUps: MatchUp[];
-        upcomingMatchUps: MatchUp[];
-        pendingMatchUps: MatchUp[];
-      };
-    }>;
-  }>;
-  tournamentInfo: TournamentInfo;
-  venuesData: Venue[];
+  allEventData: {
+    eventsData: Array<
+      EventInfo & {
+        drawsData: Array<{
+          drawInfo: { drawId; drawName; matchUpFormat; updatedAt };
+          matchUps: {
+            abandonedMatchUps: MatchUp[];
+            completedMatchUps: MatchUp[];
+            upcomingMatchUps: MatchUp[];
+            pendingMatchUps: MatchUp[];
+          };
+        }>;
+        publish?: EventPublishStatus;
+      }
+    >;
+    tournamentInfo: TournamentInfo;
+    venuesData: Venue[];
+  };
 }
 ```
 
@@ -188,7 +192,7 @@ eventsData.forEach((event) => {
 
 ## getCourtInfo
 
-Returns detailed information about a specific court, including availability and bookings.
+Returns the public attributes of a specific court. Availability and bookings are never included.
 
 ```js
 const { courtInfo } = engine.getCourtInfo({
@@ -197,7 +201,7 @@ const { courtInfo } = engine.getCourtInfo({
 });
 
 console.log(courtInfo.courtName);
-console.log(courtInfo.dateAvailability);
+console.log(courtInfo.surfaceCategory);
 ```
 
 **Returns:**
@@ -206,10 +210,16 @@ console.log(courtInfo.dateAvailability);
 {
   courtInfo: {
     courtId: string;
-    courtName: string;
-    venueId: string;
-    dateAvailability?: DateAvailability[];
-    // ... other court properties
+    courtName?: string;
+    altitude?: number;
+    courtDimensions?: string;
+    latitude?: string;
+    longitude?: string;
+    surfaceCategory?: SurfaceCategoryUnion;
+    surfaceType?: string;
+    surfacedDate?: Date | string;
+    pace?: string;
+    notes?: string;
   };
 }
 ```
@@ -534,7 +544,8 @@ published one without an embargo. It never throws. In 7.x it fell back to the co
 ## isVisiblyPublished
 
 Use `tools.publishing.isVisiblyPublished(detail, asOf)` with an explicit read instant. `asOf` is required: when it is
-missing or unreadable the check withholds and returns `false` (nothing visible); it never throws. See
+missing or unreadable the check withholds where an embargo exists, returning `false` for an embargoed detail and `true`
+for a published one without an embargo; it never throws. See
 [the migration reference](/docs/implementation/records/isVisiblyPublished).
 
 ## getVenueData
@@ -548,8 +559,7 @@ const { venueData } = engine.getVenueData({
 });
 
 console.log(venueData.venueName);
-console.log(venueData.courts); // Array of court objects
-console.log(venueData.venueAddress);
+console.log(venueData.courtsInfo); // Array of courtInfo objects (see getCourtInfo)
 ```
 
 **Returns:**
@@ -558,11 +568,9 @@ console.log(venueData.venueAddress);
 {
   venueData: {
     venueId: string;
-    venueName: string;
+    venueName?: string;
     venueAbbreviation?: string;
-    courts: Court[];
-    venueAddress?: Address;
-    // ... other venue properties
+    courtsInfo: CourtInfo[]; // as returned by getCourtInfo
   };
 }
 ```

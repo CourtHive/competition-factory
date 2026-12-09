@@ -265,6 +265,17 @@ if (!different) {
 ```ts
 {
   different: boolean; // true if tieFormats differ, false if equivalent
+  matchUpFormatDifferences: string[]; // matchUpFormats found in only one of the two
+  matchUpCountDifference: number; // descendant total matchUps minus ancestor total
+  valueDifference: number; // descendant total value minus ancestor total
+  nameDifference: boolean; // only when considerations.collectionName
+  orderDifference: boolean; // only when considerations.collectionOrder
+  descendantDifferences: { collectionIds; collectionsValue; groupsCount };
+  ancestorDifferences: { collectionIds; collectionsValue; groupsCount };
+  descendantDesc?: string;
+  ancestorDesc?: string;
+  invalid: 0 | { collectionId: string }[]; // collections without exactly one value assignment
+  success: boolean;
 }
 ```
 
@@ -279,7 +290,7 @@ if (!different) {
 **Notes:**
 
 - Used internally by `aggregateTieFormats()` to identify duplicates
-- Ignores tieFormatName unless specified in considerations
+- Ignores `tieFormatName`; ignores collection names unless specified in considerations
 - Ignores collection order unless specified in considerations
 - Compares collection definitions, matchUp formats, scoring values, and gender constraints
 
@@ -358,9 +369,9 @@ engine.modifyCollectionDefinition({
 
 A changed `gender` is checked against the event's gender, as `addCollectionDefinition` checks an added collection: a `FEMALE` collection in a `MALE` event, or `MIXED` singles in a `MIXED` event, is refused with `INVALID_GENDER`. The check is skipped when `enforceGender` is false or the `matchUpActions` policy sets `participants.enforceGender: false`. A collection whose gender does not change is not checked again. `modifyTieFormat` changes each existing collection this way, so the same check applies to it.
 
-### Encounter-specific type conversion and Captain's Choice (unreleased)
+### Encounter-specific type conversion and Captain's Choice
 
-Implemented locally on `feat/noc-u4-captains-choice-runtime`, not yet released. The
+The
 [Captain's Choice specification](../concepts/collectionMatchUpTypeChoice.mdx) describes `matchUpTypeOptions`,
 unresolved placeholders, selection and `resetMatchUpTypeChoice: true`. Fixed SINGLES/DOUBLES collections
 can also use the existing concrete-type conversion, without becoming choice collections.
@@ -397,9 +408,8 @@ ID pool so independent executions create the same fork. Missing/colliding IDs ar
 
 Current boundaries: draw/event/structure-wide type conversion remains NOT_IMPLEMENTED; changing type
 and count together is refused. Independent per-position choices, choice eligibility/deadlines, agreement
-between captains, UI integration and migration of NOC extensions are not implemented. The existing
-multi-collection `modifyTieFormat` workflow still needs an atomic preflight audit before this conversion
-is offered through a general format editor. This branch does not modify the outcome pipeline.
+between captains, UI integration and migration of NOC extensions are not implemented. `modifyTieFormat`
+checks every removal, collection change and addition before it writes the first of them.
 
 ---
 

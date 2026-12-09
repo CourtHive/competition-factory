@@ -77,7 +77,7 @@ engine.addParticipants({ participants });
 Add a penaltyItem to one or more participants.
 
 ```js
-const createdAt = new Date().toISOString();
+const occurredAt = new Date().toISOString();
 const penaltyData = {
   refereeParticipantId, // optional
   participantIds: ['participantId'],
@@ -85,7 +85,7 @@ const penaltyData = {
   penaltyType: BALL_ABUSE,
   matchUpId,
   issuedAt, // optional ISO timeStamp for time issued to participant
-  createdAt,
+  occurredAt, // optional ISO timeStamp for when the penalty was recorded at its origin; defaults to issuedAt, then now
   notes: 'Hit ball into sea',
 };
 let result = engine.addPenalty(penaltyData);
@@ -224,7 +224,7 @@ const { participantsAdded } = engine.createTeamsFromParticipantAttributes({
 Creates a GROUP participant from individual participants.
 
 ```js
-const { participant, participantId } = engine.createGroupParticipant({
+const { participant } = engine.createGroupParticipant({
   individualParticipantIds, // required - array of participant IDs
   groupName, // required - name for the group
   participantRole, // optional - defaults to OTHER
@@ -309,16 +309,16 @@ const { participants } = engine.getCompetitionParticipants({
 
 ## getPairedParticipant
 
-Returns the paired participant (doubles partner) for an individual participant.
+Returns the PAIR participant whose `individualParticipantIds` are exactly the given `participantIds`, and any further
+PAIR participants with the same individuals.
 
 ```js
-const { participant } = engine.getPairedParticipant({
-  participantId, // required - individual participant ID
-  tournamentRecord, // required
+const { participant, duplicatedPairParticipants } = engine.getPairedParticipant({
+  participantIds, // required - the individual participantIds of the pair (at most two)
 });
 ```
 
-**Purpose:** Find doubles partner in PAIR participants.
+**Purpose:** Find the PAIR participant for two individuals.
 
 ---
 
@@ -339,10 +339,11 @@ const { eventDetails } = engine.getParticipantEventDetails({
 
 ## getParticipantMembership
 
-Returns team/group membership information for a participant.
+Returns the grouping participants (PAIR, TEAM, GROUP) that include an individual participant, keyed by
+`participantType`.
 
 ```js
-const { membership } = engine.getParticipantMembership({
+const { PAIR, TEAM, GROUP } = engine.getParticipantMembership({
   participantId, // required
   tournamentRecord, // required
 });
@@ -370,12 +371,12 @@ const { scaleItem } = engine.getParticipantScaleItem({
 
 ## getParticipantSchedules
 
-Returns all scheduled matchUps for a participant.
+Returns, for each participant, the scheduled matchUps they are in (`matchUps`) and those they may yet reach from an
+undecided source matchUp (`potentialMatchUps`).
 
 ```js
-const { schedules } = engine.getParticipantSchedules({
-  participantId, // required
-  tournamentRecord, // required
+const { participantSchedules } = engine.getParticipantSchedules({
+  participantFilters, // optional - { participantIds, participantTypes, eventIds }
 });
 ```
 
@@ -744,7 +745,7 @@ Updates the alternate/other name (nickname) of a participant. Also available as 
 ```js
 engine.modifyParticipantOtherName({
   participantId, // required
-  participantOtherName, // new nickname; pass undefined to clear
+  participantOtherName, // new nickname; pass '' to clear (undefined leaves it unchanged)
 });
 ```
 
@@ -935,7 +936,7 @@ Modifying team assignments has "global" effect, meaning that if a team appears i
 
 ```js
 const scaleAttributes = {
-  sortOrder: ASCENDING, // defaults to ASCENDING; use case for DESCENDING is unclear!
+  // sortOrder, // optional - absent: lowest scale value first; ANY value (even ASCENDING): highest scale value first
   scaleType: RANKING,
   eventType: SINGLES,
   scaleName: 'U18',
@@ -947,7 +948,7 @@ engine.scaledTeamAssignment({
   teamParticipantIds, // optional, IF teamsCount is provided then teams will be created
   initialTeamIndex, // optional - allows assignment to begin at a specified array index; useful for sequential assignment of groups of scaledParticipants
   scaleAttributes, // ignored if scaledParticipants are provided; { scaleName, scaleType, sortOrder, eventType }
-  teamNameBase, // optional - defaults to '[categoryName] TEAM #', where categoryName is derived from eventId (if supplied)
+  teamNameBase, // optional - name base for teams created to reach teamsCount: '[teamNameBase] #'; defaults to 'Team'
   teamsCount, // optional - derived from teamParticipantIds (if provided) - create # of teams if teamParticipantIds provided are insufficient
   eventId, // optional - source team participants from DIRECT_ACCEPTANCE entries for specified event
 });
@@ -1069,6 +1070,8 @@ See also: [modifyIndividualParticipantIds](#modifyindividualparticipantids), [ad
 ---
 
 ## addParticipantTimeItem
+
+On [tournamentGovernor](./tournament-governor.md); the engine route is the same.
 
 Adds a timeItem to a specific participant. TimeItems store time-based metadata such as rankings, ratings, and sign-in status.
 

@@ -286,8 +286,10 @@ const drawTypes = engine.getAllowedMatchUpFormats();
 
 ## getAvailableMatchUpsCount
 
+For **AD_HOC** structures only; any other structure returns `INVALID_STRUCTURE`.
+
 ```js
-const { availableMatchUpsCount } = engine.getAvailableMatchUpsCount({
+const { availableMatchUpsCount, roundMatchUpsCount, lastRoundNumber } = engine.getAvailableMatchUpsCount({
   structureId, // required if there is more than one structure in the drawDefinition
   roundNumber, // optional; will default to last roundNumber
   drawId,
@@ -380,8 +382,15 @@ const { startDate, endDate } = engine.getCompetitionDateRange();
 ## getCompetitionMatchUps
 
 ```js
-const { abandonedMatchUps, completedMatchUps, upcomingMatchUps, pendingMatchUps, byeMatchUps, groupInfo, participants } =
- = tournamentEngine.getCompetitionMatchUps();
+const {
+  abandonedMatchUps,
+  completedMatchUps,
+  upcomingMatchUps,
+  pendingMatchUps,
+  byeMatchUps,
+  groupInfo,
+  mappedParticipants, // { [participantId]: participant }
+} = tournamentEngine.getCompetitionMatchUps();
 ```
 
 ---
@@ -428,17 +437,19 @@ const { venues, venueIds } = engine.getCompetitionVenues();
 
 ```js
 const {
-  altitude,
-  courtId,
-  courtName,
-  courtDimensions,
-  latitude,
-  longitude,
-  surfaceCategory,
-  surfaceType,
-  surfacedDate,
-  pace,
-  notes,
+  courtInfo: {
+    altitude,
+    courtId,
+    courtName,
+    courtDimensions,
+    latitude,
+    longitude,
+    surfaceCategory,
+    surfaceType,
+    surfacedDate,
+    pace,
+    notes,
+  },
 } = engine.getCourtInfo({ courtId });
 ```
 
@@ -558,6 +569,8 @@ const { error, entries, seedsCount, stageEntries } = engine.getEntriesAndSeedsCo
 ---
 
 ## getEntryStatusReports
+
+On [reportGovernor](./report-governor.md); the engine route is the same.
 
 ```js
 const {
@@ -1607,13 +1620,13 @@ const { averageMinutes, recoveryMinutes, typeChangeRecoveryMinutes, overnightMin
 
 **Returns:**
 
-| Field                       | Meaning                                                                                     |
-| --------------------------- | ------------------------------------------------------------------------------------------- |
-| `averageMinutes`            | Expected duration for the format                                                            |
-| `recoveryMinutes`           | Rest required after a matchUp of this format                                                |
-| `typeChangeRecoveryMinutes` | Rest required when the participant crosses singles ↔ doubles                                |
-| `overnightMinutes`          | Minimum rest across a day boundary; `undefined` when no rule is configured                  |
-| `recoveryFromPlayedMinutes` | `true` when `recoveryMinutes` came from a `byPlayedMinutes` band rather than the flat table |
+| Field                       | Meaning                                                                                                                                  |
+| --------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| `averageMinutes`            | Expected duration for the format                                                                                                         |
+| `recoveryMinutes`           | Rest required after a matchUp of this format                                                                                             |
+| `typeChangeRecoveryMinutes` | Rest required when the participant crosses singles ↔ doubles                                                                             |
+| `overnightMinutes`          | Minimum rest across a day boundary; `undefined` when no rule is configured (the default policy configures `0` outside JUNIOR categories) |
+| `recoveryFromPlayedMinutes` | `true` when `recoveryMinutes` came from a `byPlayedMinutes` band rather than the flat table                                              |
 
 **Category key.** When `categoryName` is not supplied it is resolved from the event: `category.categoryName`, else
 `category.ageCategoryCode`, else the event's `eventId`. This is the key `modifyEventMatchUpFormatTiming` writes an
@@ -1628,7 +1641,7 @@ stored under `TEAM` on that event still supplies its default for the format.
 `playedMinutes` selects a [`byPlayedMinutes`](/docs/policies/scheduling#duration-banded-recovery) band. It is opt-in on **both** sides — the policy must author bands and the caller must supply a duration it actually **measured**. Applied to an estimated duration the banding would be circular, since the estimate is `averageMinutes` drawn from the very policy being consulted. No scheduler call site supplies it, so scheduling behaviour is unchanged by construction.
 
 :::caution `overnightMinutes` absent means "no rule"
-`undefined` is not zero. Adult play carries no equivalent to the junior twelve-hour overnight rule, so an absent value must be reported as _unconstrained_ rather than substituted with a figure of the caller's own. This matches the contract `getMatchUpDailyLimits` already has.
+`undefined` is not zero. Adult play carries no equivalent to the junior twelve-hour overnight rule, so an absent value must be reported as _unconstrained_ rather than substituted with a figure of the caller's own. This matches the contract `getMatchUpDailyLimits` already has. Under the default scheduling policy the value is not absent: JUNIOR categories resolve to `720` and every other category to `0`; `undefined` appears only when the governing policy configures no `overnightTimes`.
 :::
 
 ---
@@ -1948,7 +1961,7 @@ const { participantSchedules } = engine.getParticipantSchedules({
 
 ## getParticipantSignInStatus
 
-Participant signInStatus can be either 'SIGNED_IN' or 'SIGNED_OUT' (or undefined). See [modifyParticipantsSignInStatus](/docs/governors/participant-governor#modifyparticipantssigninstatus).
+Returns `'SIGNED_IN'` when the latest recorded state is signed in, `false` when the latest recorded state is a sign-out, and `undefined` when no sign-in state was ever recorded. See [modifyParticipantsSignInStatus](/docs/governors/participant-governor#modifyparticipantssigninstatus).
 
 ```js
 const signInStatus = engine.getParticipantSignInStatus({
@@ -1960,6 +1973,8 @@ const signInStatus = engine.getParticipantSignInStatus({
 
 ## getParticipantStats
 
+On [reportGovernor](./report-governor.md); the engine route is the same.
+
 ```js
 const result = engine.getParticipantStats({
   withCompetitiveProfiles, // optional boolean
@@ -1967,11 +1982,11 @@ const result = engine.getParticipantStats({
   withIndividualStats, // optional boolean
   teamParticipantId, // optional - when not provided all teams are processed
   tallyPolicy, // optional
-  matchUps, // optional - specifiy or allow engine to get all
+  matchUps, // optional - specify or allow engine to get all
 });
 
 const {
-  participatingTeamsCount, // only if no teamPartiicpantId has been specified
+  participatingTeamsCount, // only if no teamParticipantId has been specified
   allParticipantStats, // only if no teamParticipantId has been specified
   relevantMatchUps, // matchUps which were relevant to the calculations
   opponentStats, // only if opponentParticipantId has been provided
@@ -2093,9 +2108,10 @@ const { scaledEntries } = engine.getScaledEntries({
 
   // Filters
   stage, // optional - 'MAIN', 'QUALIFYING', 'CONSOLATION' - filter entries by stage
+  stageSequence, // optional - filter entries by entryStageSequence
 
   // Scale Configuration
-  scaleAttributes, // required - { scaleType, scaleName, eventType, accessor? }
+  scaleAttributes, // required - { scaleType, scaleName, eventType, accessor?, ascending? }
 
   // Sorting Options
   scaleSortMethod, // optional - function(a, b) {} - custom sort comparator
@@ -2120,8 +2136,12 @@ const { scaledEntries } = engine.getScaledEntries({
 **stage** - _string_ (optional)
 
 - Filter entries by stage: `'MAIN'`, `'QUALIFYING'`, `'CONSOLATION'`
-- Only applies when using `eventId`
-- Returns only entries matching the specified stage
+- Applies to `entries` as well as to the entries of `eventId`
+- Returns only entries matching the specified stage; entries with no `entryStage` are kept
+
+**stageSequence** - _number_ (optional)
+
+- Filter entries by `entryStageSequence`; entries with no `entryStageSequence` are kept
 
 **scaleAttributes** - _object_ (required)
 
@@ -2130,11 +2150,12 @@ const { scaledEntries } = engine.getScaledEntries({
 - **scaleName**: Identifier (e.g., `'WTN'`, `'UTR'`, `'ATP'`)
 - **eventType**: `'SINGLES'`, `'DOUBLES'`, or `'TEAM'`
 - **accessor** (optional): Path to nested value if `scaleValue` is an object
+- **ascending** (optional): `false` sorts descending, as `sortDescending: true` does
 
 **scaleSortMethod** - _function_ (optional)
 
 - Custom comparator function: `(a, b) => number`
-- Receives two scale values for comparison
+- Receives two scaled entries (entry attributes plus `scaleValue`, `scaleName`, etc.) for comparison
 - Return negative/zero/positive like standard sort
 - Useful when `scaleValue` is an object or custom logic needed
 
@@ -2158,6 +2179,8 @@ const { scaledEntries } = engine.getScaledEntries({
 - Original entry attributes
 - Participant scale information
 - Sorted by scale value according to parameters
+
+Only entries with a selected `entryStatus` (`STRUCTURE_SELECTED_STATUSES`, e.g. `DIRECT_ACCEPTANCE`, `WILDCARD`, `QUALIFIER`) and a matching scale value are returned.
 
 ### Examples
 
@@ -2189,10 +2212,10 @@ const { scaledEntries } = tournamentEngine.getScaledEntries({
     scaleName: 'ATP',
     eventType: 'SINGLES',
   },
-  sortDescending: true, // highest ranking first
+  sortDescending: true, // largest value first
 });
 
-// scaledEntries[0] has best (lowest number) ATP ranking
+// scaledEntries[0] has the largest ranking number (the lowest-ranked player)
 ```
 
 #### Filter by Stage
@@ -2261,10 +2284,11 @@ const { scaledEntries } = tournamentEngine.getScaledEntries({
     eventType: 'SINGLES',
   },
   scaleSortMethod: (a, b) => {
+    // a and b are scaled entries; the rating is in scaleValue
     // Custom logic: prioritize by confidence, then by rating
-    const confidenceDiff = (b.confidence || 0) - (a.confidence || 0);
+    const confidenceDiff = (b.scaleValue?.confidence || 0) - (a.scaleValue?.confidence || 0);
     if (confidenceDiff !== 0) return confidenceDiff;
-    return a.rating - b.rating; // Ascending rating
+    return a.scaleValue?.wtnRating - b.scaleValue?.wtnRating; // Ascending rating
   },
 });
 ```
@@ -2317,7 +2341,8 @@ scaleItemsWithParticipantIds.forEach(({ participantId, scaleItems }) => {
 #### Validating Rating Coverage
 
 ```js
-// Check how many entries have ratings
+// Check how many entries have ratings; unrated entries are not returned, so compare with the event's entries
+const { event } = tournamentEngine.getEvent({ eventId: 'singles-main' });
 const { scaledEntries } = tournamentEngine.getScaledEntries({
   eventId: 'singles-main',
   scaleAttributes: {
@@ -2327,8 +2352,8 @@ const { scaledEntries } = tournamentEngine.getScaledEntries({
   },
 });
 
-const totalEntries = scaledEntries.length;
-const ratedEntries = scaledEntries.filter((entry) => entry.scaleValue).length;
+const totalEntries = event.entries.length;
+const ratedEntries = scaledEntries.length;
 const ratingCoverage = (ratedEntries / totalEntries) * 100;
 
 console.log(`${ratingCoverage.toFixed(1)}% of entries have WTN ratings`);
@@ -2338,9 +2363,8 @@ console.log(`${ratingCoverage.toFixed(1)}% of entries have WTN ratings`);
 
 **Missing Scale Values:**
 
-- Entries without matching scale items are included but placed at the end
-- Their order among unrated entries is undefined
-- Consider filtering these out before generating seeding
+- Entries without a matching scale value are excluded from `scaledEntries`
+- With `scaleSortMethod`, every entry with a non-null `scaleValue` is passed to the comparator
 
 **Performance:**
 
@@ -2391,7 +2415,7 @@ Regardless of issues reported, `engine.scheduleProfileRounds()` will attempt to 
 const {
   profileIssues: {
     // object includes matchUpIds which are out of order
-    matchUpIdsShouldBeAfter: {
+    matchUpIdShouldBeAfter: {
       [matchUpId]: {
         earlierRoundIndices: [index], // indices of scheduled rounds which must be scheduled before matchUpId
         shouldBeAfter: [matchUpId], // array of matchUpIds which must be scheduled before matchUpId
@@ -2404,8 +2428,10 @@ const {
       [index]: [indexOfEarlierRound], // maps the index of the round within a date's scheduled rounds to those rounds which should be scheduled first
     },
   },
+  issuesCount, // number of out-of-order matchUps
+  eventDateIssues, // { [date]: [{ roundKey, eventId, reason }] } - profiled rounds whose event does not play on that date
 } = engine.getSchedulingProfileIssues({
-  dates, // optional array of target dates
+  scheduleDates, // optional array of target dates
 });
 ```
 
@@ -2460,6 +2486,8 @@ const { seedAssignments } = engine.getStructureSeedAssignments({
 ---
 
 ## getStructureReports
+
+On [reportGovernor](./report-governor.md); the engine route is the same.
 
 Returns details of all structures within a tournamentRecord, as well as aggregated details per event.
 
@@ -2720,9 +2748,12 @@ Returns restricted venue attributes along with information for all associated co
 
 ```js
 const {
-  venueName,
-  venueAbbreviation,
-  courtsInfo, // array of courts and associated attributes
+  venueData: {
+    venueId,
+    venueName,
+    venueAbbreviation,
+    courtsInfo, // array of courts and associated attributes
+  },
 } = engine.getVenueData({ venueId });
 ```
 
@@ -2730,7 +2761,9 @@ const {
 
 ## generateBookings
 
-This methods is used internally for creating a "virtual" view of court availability.
+On [scheduleGovernor](./schedule-governor.md); the engine route is the same.
+
+This method is used internally for creating a "virtual" view of court availability.
 
 ```js
 const { bookings, relevantMatchUps } = engine.generateBookings({
@@ -2747,7 +2780,9 @@ const { bookings, relevantMatchUps } = engine.generateBookings({
 
 ## getVenuesReport
 
-Returns a `venueReports` array which provides details for each targt `venue` for targt date(s).
+On [reportGovernor](./report-governor.md); the engine route is the same.
+
+Returns a `venuesReport` array which provides details for each target `venue` for target date(s).
 
 ```js
 const { venuesReport } = engine.getVenuesReport({
@@ -2774,6 +2809,7 @@ Returns boolean whether all matchUps in a given structure have been completed
 ```js
 const structureIsComplete = engine.isCompletedStructure({
   structureId,
+  drawId, // required
 });
 ```
 
@@ -2869,7 +2905,7 @@ const {
   isActiveDrawPosition, // boolean
   isByePosition, // boolean
   isDrawPosition, // boolean
-  hasPositionAssiged, // boolean
+  hasPositionAssigned, // boolean
   validActions,
 } = positionActions;
 
@@ -3082,7 +3118,7 @@ if (extension) {
 ```ts
 {
   extension?: Extension;
-  info?: string;  // NOT_FOUND if extension doesn't exist
+  info?: string;  // NOT_FOUND if extension doesn't exist; 'no extensions' if element has no extensions array
   error?: ErrorType;  // MISSING_VALUE if name or element missing
 }
 ```

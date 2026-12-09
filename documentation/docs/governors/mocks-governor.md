@@ -199,7 +199,7 @@ Without a `tournamentRecord` the call is standalone: the participants it generat
 Generates mock participants with realistic data. See [mocksEngine documentation](../testing/mocks-engine-participants.md) for comprehensive details.
 
 ```js
-const participants = mocksGovernor.generateParticipants({
+const { participants } = mocksGovernor.generateParticipants({
   participantsCount: 32,
   participantType: 'INDIVIDUAL', // or 'PAIR', 'TEAM'
   nationalityCodesCount: 5, // optional
@@ -284,6 +284,22 @@ event does not hold yet is attached either way.
 
 ---
 
+## generateSeason
+
+A season of team leagues for tests and demos: one tournamentRecord per period, one TEAM event per tier, and the
+`Season` document that references them. See [Seasons](../concepts/season.md#mocksenginegenerateseason).
+
+```js
+const { season, tournamentRecords } = mocksGovernor.generateSeason({
+  seasonProfile: {
+    tiers: [{ tierId: 'A1', tierValue: 'A-1', teamsCount: 4 }],
+    periods: [{}, { includeInStandings: false }],
+  },
+});
+```
+
+---
+
 ## modifyTournamentRecord
 
 Add events and draws to an existing tournament record. This is useful for:
@@ -297,7 +313,7 @@ Add events and draws to an existing tournament record. This is useful for:
 
 Unlike `generateTournamentRecord()` which creates a complete tournament from scratch, `modifyTournamentRecord()` adds to an existing tournament while:
 
-- Reusing existing participants (no duplication)
+- Generating new participants for the added draws (existing participants are not reused)
 - Maintaining tournament context (dates, venues, etc.)
 - Preserving existing events and draws
 - Updating tournament structure incrementally
@@ -427,7 +443,7 @@ eventProfiles: [
 ];
 ```
 
-### Example: Add Qualifying Draw
+### Example: Add a Draw with Qualifying
 
 ```js
 import { mocksEngine, mocksGovernor } from 'competition-factory';
@@ -442,7 +458,7 @@ const { tournamentRecord, eventIds } = mocksEngine.generateTournamentRecord({
   ],
 });
 
-// Add qualifying draw to same event
+// Add a second draw, with a qualifying structure, to the same event
 mocksGovernor.modifyTournamentRecord({
   tournamentRecord,
   eventProfiles: [
@@ -450,16 +466,16 @@ mocksGovernor.modifyTournamentRecord({
       eventId: eventIds[0], // Target existing event
       drawProfiles: [
         {
-          drawSize: 16,
-          drawName: 'Qualifying',
-          stage: 'QUALIFYING',
+          drawSize: 32,
+          drawName: 'Main Draw with Qualifying',
+          qualifyingProfiles: [{ structureProfiles: [{ drawSize: 16, qualifyingPositions: 4 }] }],
         },
       ],
     },
   ],
 });
 
-// Tournament now has Main Draw and Qualifying in same event
+// The event now has two draws; the new one holds a QUALIFYING structure feeding its MAIN structure
 ```
 
 ### Example: Add Doubles to Singles Tournament
@@ -513,9 +529,8 @@ mocksGovernor.modifyTournamentRecord({
 ### Modification Notes
 
 - **In-place modification:** The supplied `tournamentRecord` is directly modified (not copied)
-- **Participant reuse:** Existing participants are used when possible
+- **New participants:** Each added draw is filled with newly generated participants; existing participants are not reused
 - **Event creation:** `drawProfiles` creates new events; `eventProfiles` can target existing events
-- **No duplication:** Won't create duplicate participants if they already exist
 - **Schema compliance:** Modified tournament maintains CODES schema validity
 
 ---

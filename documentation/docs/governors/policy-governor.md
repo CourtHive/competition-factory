@@ -188,7 +188,7 @@ console.log(result.error); // INVALID_VALUES
 
 **Notes:**
 
-- Policies are stored in APPLIED_POLICIES extension
+- Policies are stored in the first-class `appliedPolicies` attribute (any legacy APPLIED_POLICIES extension is removed on write)
 - Lower-level policies override higher-level (draw > event > tournament)
 - `allowReplacement: true` required to update existing policy of same type
 - Policy definitions must include at least one attribute beyond `policyName`
@@ -234,7 +234,8 @@ Finds and returns a specific policy type from the hierarchical policy structure 
 ```ts
 {
   policy?: PolicyDefinition;              // Found policy object
-  error?: ErrorType;                      // POLICY_NOT_FOUND if not found
+  info?: string;                          // 'Policy not found' if not found (no error)
+  error?: ErrorType;                      // MISSING_TOURNAMENT_RECORD
 }
 ```
 
@@ -275,10 +276,10 @@ const { policy } = tournamentEngine.findPolicy({
 });
 
 // Policy not found
-const { policy, error } = tournamentEngine.findPolicy({
+const { policy, info } = tournamentEngine.findPolicy({
   policyType: 'NONEXISTENT_POLICY',
 });
-console.log(error); // POLICY_NOT_FOUND
+console.log(info); // 'Policy not found' (no error)
 
 // Check for policy existence before using
 const { policy: scoringPolicy } = tournamentEngine.findPolicy({
@@ -327,7 +328,7 @@ console.log(tournamentPolicy.policyName); // "Tournament Default"
 
 - Returns the most specific policy (draw overrides event, event overrides tournament)
 - Searches upward in hierarchy: structure → draw → event → tournament
-- Returns POLICY_NOT_FOUND error if policy type not found at any level
+- Returns `info: 'Policy not found'` (not an error) if policy type not found at any level
 - Use `getAppliedPolicies()` to retrieve all policies at a specific level
 - Policy object is deep-copied to prevent external modifications
 - Useful for pre-flight checks before operations that depend on policies
@@ -337,12 +338,12 @@ console.log(tournamentPolicy.policyName); // "Tournament Default"
 
 ## removePolicy
 
-Removes a specific policy type from tournaments, events, or draws. If removing the last policy from an element, the entire APPLIED_POLICIES extension is removed.
+Removes a specific policy type from tournaments, events, or draws. If removing the last policy from an element, the element's `appliedPolicies` attribute is removed.
 
 Only the element's **own** applied policies are read and rewritten: a policy the element inherits from its event or
 tournament is not found on it (`POLICY_NOT_FOUND`), and removing one policy no longer copies the inherited ones onto
 the element. The change is announced on the element's topic: `MODIFY_DRAW_DEFINITION`, `MODIFY_EVENT`, or
-`MODIFY_TOURNAMENT_DETAIL` with the record's `extensions`. A refused call sends nothing.
+`MODIFY_TOURNAMENT_DETAIL` with the record's `extensions` and `appliedPolicies`. A refused call sends nothing.
 
 **Purpose:** Remove policy definitions to restore default behavior or remove outdated policies. Allows selective policy removal while preserving other policies.
 
@@ -366,7 +367,7 @@ the element. The change is announced on the element's topic: `MODIFY_DRAW_DEFINI
   eventId?: string;                       // Event ID (alternative)
   drawDefinition?: DrawDefinition;        // Remove from specific draw
   drawId?: string;                        // Draw ID (alternative)
-  tournamentId?: string;                  // Tournament ID for context
+  tournamentId?: string;                  // Limits removal to that tournament's record
 }
 ```
 
@@ -474,24 +475,25 @@ policyTypes.forEach((policyType) => {
 **Notes:**
 
 - Removes policy only from specified level (does not cascade)
-- If last policy removed, entire APPLIED_POLICIES extension is deleted
+- If last policy removed, the element's `appliedPolicies` attribute is deleted
 - Returns POLICY_NOT_FOUND if policy type doesn't exist at specified level
 - Does not affect policies at other levels (e.g., removing from event doesn't affect tournament policy)
 - Removing event policy causes fallback to tournament policy (if exists)
 - Removing draw policy causes fallback to event/tournament policy
 - Use `attachPolicies` with `allowReplacement: true` to replace rather than remove+add
 - No undo functionality - policies must be re-attached if removed in error
-- Tournament ID parameter used for context but doesn't limit scope
+- With `tournamentId`, removal is limited to that tournament's record; across multiple `tournamentRecords` it is all-or-nothing (POLICY_NOT_FOUND, and nothing removed, if any record lacks the policy)
 - Safe to call on non-existent policies in cleanup code (check return value)
 
 ---
 
 ## getPolicyDefinitions
 
-Returns all policy definitions from the APPLIED_POLICIES extension, providing both the tournament-level policies and those applied at event or draw level.
+Returns the requested `policyTypes` from the applied policies (`appliedPolicies` attribute), drawing on both the tournament-level policies and those applied at event or draw level.
 
 ```js
 const { policyDefinitions } = engine.getPolicyDefinitions({
+  policyTypes: [SEEDING_POLICY, SCORING_POLICY, DRAWS_POLICY], // required - only these types are returned
   drawId, // optional - include draw-level policies
   eventId, // optional - include event-level policies
 });
@@ -511,6 +513,7 @@ console.log(policyDefinitions);
   policyDefinitions?: {
     [policyType: string]: PolicyDefinition;
   };
+  info?: string; // 'Policy not found' when none of the policyTypes is applied (or none given)
 }
 ```
 
@@ -518,14 +521,14 @@ console.log(policyDefinitions);
 
 - Returns hierarchical merge: tournament < event < draw
 - Draw-level policies override event-level, which override tournament-level
-- Only returns policies that exist in APPLIED_POLICIES extension
-- Use `getAppliedPolicies` for runtime-applied policies including defaults
+- Only returns policies of the given `policyTypes` that are attached (`appliedPolicies`)
+- Without `policyTypes`, returns no definitions, only `info`
 
 ---
 
 ## getAppliedPolicies
 
-Returns all policies that are actively applied, including both attached policies (from APPLIED_POLICIES extension) and default policies.
+Returns all policies attached (`appliedPolicies` attribute) to the tournament, event, draw and structure in scope. Default policies the engine falls back to are not included.
 
 ```js
 const { appliedPolicies } = engine.getAppliedPolicies({
@@ -551,10 +554,9 @@ if (appliedPolicies?.[SEEDING_POLICY]) {
 
 **Difference from getPolicyDefinitions:**
 
-- `getAppliedPolicies` includes DEFAULT policies (e.g., default scoring rules)
-- `getPolicyDefinitions` returns ONLY explicitly attached policies
-- Use `getAppliedPolicies` to understand actual runtime behavior
-- Use `getPolicyDefinitions` to see what was explicitly configured
+- Both return ONLY explicitly attached policies; neither includes default policies
+- `getAppliedPolicies` returns every attached policy type
+- `getPolicyDefinitions` returns only the requested `policyTypes`
 
 ---
 

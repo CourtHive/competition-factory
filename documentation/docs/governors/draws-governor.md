@@ -155,12 +155,12 @@ Refused with `QUALIFYING_CAPACITY_EXCEEDED` when the qualifiers this structure p
 
 ## addVoluntaryConsolationStructure
 
-Generates a new structure within a `drawDefinition` if any draw entries are present for `{ entryStage: VOLUNTARY_CONSOLATION }`.
+Adds an empty `VOLUNTARY_CONSOLATION` structure (no matchUps) to a `drawDefinition`, whether or not any draw entries are present for `{ entryStage: VOLUNTARY_CONSOLATION }`.
 
 ```js
 engine.addVoluntaryConsolationStructure({
   structureAbbreviation, // optional
-  structureName, // optional - defaults to 'VOLUNTARY_CONSOLATION'
+  structureName, // optional - defaults to 'Voluntary Consolation'
   drawId,
 });
 ```
@@ -467,12 +467,15 @@ const { matchUps, roundNumber, matchUpsCount } = engine.generateAdHocMatchUps({
 
 ## generateAdHocRounds
 
-Generates multiple rounds of adhoc matchUps.
+Generates multiple rounds of adhoc matchUps. The generated matchUps are returned, not added; add them with
+[addAdHocMatchUps](#addadhocmatchups). See
+[generateAdHocRounds](/docs/governors/generation-governor#generateadhocrounds) for all parameters.
 
 ```js
-const { rounds } = engine.generateAdHocRounds({
-  participants, // required
-  roundsCount, // required - number of rounds
+const { matchUps } = engine.generateAdHocRounds({
+  drawId, // required
+  roundsCount, // optional - defaults to 1
+  pairingProfile, // optional - pairing shape, e.g. { shape: ROUND_ROBIN }; supplies its own number of rounds
 });
 ```
 
@@ -540,8 +543,8 @@ Generates positioning for a specific round using the [drawMatic](/docs/concepts/
 engine.generateDrawMaticRound({
   drawId, // required
   structureId, // required
-  roundNumber, // required
-  policyDefinitions, // optional
+  participantIds, // required
+  roundNumber, // optional
 });
 ```
 
@@ -574,9 +577,11 @@ Applying to a stored draw announces the new, changed or removed match-ups and th
 Generates a qualifying structure for a main draw.
 
 ```js
-const { structure } = engine.generateQualifyingStructure({
+const { structure, link } = engine.generateQualifyingStructure({
+  drawId, // required - draw within which target structure appears
+  targetStructureId, // required - structure for which participants will qualify
   drawSize, // required
-  qualifyingPositions, // required
+  qualifyingPositions, // optional
   structureName, // optional
 });
 ```
@@ -590,10 +595,9 @@ const { structure } = engine.generateQualifyingStructure({
 Generates a voluntary consolation draw structure.
 
 ```js
-const { structure } = engine.generateVoluntaryConsolation({
+const { structures, links } = engine.generateVoluntaryConsolation({
   drawId, // required
-  drawSize, // required
-  structureName, // optional
+  structureName, // optional - defaults to 'Voluntary Consolation'
 });
 ```
 
@@ -752,9 +756,9 @@ carry authority to the server. Base limits and override ceilings remain unchange
 Returns all participant IDs assigned to positions in a draw.
 
 ```js
-const { participantIds } = engine.getAssignedParticipantIds({
+const { assignedParticipantIds } = engine.getAssignedParticipantIds({
   drawId, // required
-  structureId, // optional - specific structure
+  stages, // optional - e.g. [MAIN]
 });
 ```
 
@@ -764,11 +768,13 @@ const { participantIds } = engine.getAssignedParticipantIds({
 
 ## getAvailableMatchUpsCount
 
-Returns count of available matchUps that can be scheduled.
+Returns the number of matchUps that can still be added to a round of an AD_HOC structure.
 
 ```js
-const { count } = engine.getAvailableMatchUpsCount({
+const { availableMatchUpsCount, roundMatchUpsCount, lastRoundNumber } = engine.getAvailableMatchUpsCount({
   drawId, // required
+  structureId, // optional if there is only one structure in drawDefinition
+  roundNumber, // optional
 });
 ```
 
@@ -860,7 +866,7 @@ const { representativeParticipantIds } = engine.getDrawParticipantRepresentative
 Returns participants eligible for voluntary consolation.
 
 ```js
-const { participants } = engine.getEligibleVoluntaryConsolationParticipants({
+const { eligibleParticipants, losingParticipantIds } = engine.getEligibleVoluntaryConsolationParticipants({
   drawId, // required
 });
 ```
@@ -887,10 +893,10 @@ const { qualifyingPositions } = engine.getFeedInQualifyingPositions({
 
 ## getMatchUpsMap
 
-Returns a map of matchUps indexed by matchUpId.
+Returns the draw's matchUps, `mappedMatchUps` keyed by structureId and `drawMatchUps` as a list.
 
 ```js
-const { matchUpsMap } = engine.getMatchUpsMap({
+const { mappedMatchUps, drawMatchUps } = engine.getMatchUpsMap({
   drawId, // required
 });
 ```
@@ -901,10 +907,10 @@ const { matchUpsMap } = engine.getMatchUpsMap({
 
 ## getParticipantIdFinishingPositions
 
-Returns finishing positions for all participants in draw.
+Returns finishing positions for all participants in draw, keyed by participantId.
 
 ```js
-const { participantResults } = engine.getParticipantIdFinishingPositions({
+const finishingPositions = engine.getParticipantIdFinishingPositions({
   drawId, // required
 });
 ```
@@ -957,8 +963,10 @@ Returns the number of seeds for a draw.
 
 ```js
 const { seedsCount } = engine.getSeedsCount({
-  drawId, // required
-  policyDefinitions, // optional
+  participantsCount, // required
+  drawSize, // optional - derived from participantsCount when absent
+  drawId, // optional - the draw whose attached seeding policy is used
+  policyDefinitions, // optional - a seeding policy; otherwise the attached one is used
 });
 ```
 
@@ -1198,7 +1206,7 @@ A round robin draw is never listed as prunable by `analyzeDraws` and is returned
 Finds a draw definition by `drawId` within the current tournament record.
 
 ```js
-const { drawDefinition, event } = engine.findDrawDefinition({
+const { drawDefinition } = engine.findDrawDefinition({
   drawId, // required — the drawId to find
 });
 ```
@@ -1269,7 +1277,7 @@ The same holds for `assignDrawPositionBye`, `assignDrawPosition` and `alternateD
 
 ```js
 engine.removeDrawPositionAssignment({
-  drawDefinition,
+  drawId,
   structureId,
   drawPosition,
   replaceWithBye, // optional
@@ -1282,16 +1290,18 @@ engine.removeDrawPositionAssignment({
 
 ## removeDrawEntries
 
+On [entriesGovernor](./entries-governor.md); the engine route is the same.
+
 Removes participantIds from `drawDefinition.entries` (if generated) as well as any relevent `flightProfile.flights`.
 
 ```js
 engine.removeDrawEntries({
   autoEntryPositions, // optional - keeps entries ordered by entryStage/entryStatus and auto-increments
-  participantIds
+  participantIds,
   eventId,
   stages, // optional array of stages to consider, e.g. [VOLUNTARY_CONSOLATION]
   drawId,
-  });
+});
 ```
 
 ---
@@ -1730,7 +1740,7 @@ A withdrawal needs an entry to withdraw: at a drawPosition holding a BYE or noth
 engine.withdrawParticipantAtDrawPosition({
   entryStatus = WITHDRAWN,
   replaceWithBye, // optional
-  drawDefinition,
+  drawId,
   drawPosition,
   structureId,
   destroyPair, // optional - decompose PAIR participant into UNPAIRED participants
@@ -1780,6 +1790,8 @@ const { rounds, consolidationLinks } = engine.getLuckyDrawRoundStatus({
 ---
 
 ## addDrawDefinitionExtension
+
+On [tournamentGovernor](./tournament-governor.md); the engine route is the same.
 
 Adds an extension (custom metadata) to a drawDefinition.
 

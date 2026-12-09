@@ -76,43 +76,42 @@ Generates one or more rounds of pairings for an existing AD_HOC draw.
 
 #### Parameters
 
-| Parameter        | Type             | Required | Default        | Description                                                          |
-| ---------------- | ---------------- | -------- | -------------- | -------------------------------------------------------------------- |
-| `drawId`         | `string`         | Yes      | —              | Draw to generate pairings for                                        |
-| `roundsCount`    | `number`         | Yes      | —              | Number of rounds to generate (max: participants - 1)                 |
-| `participantIds` | `string[]`       | No       | all entries    | Restrict which participants appear in generated rounds               |
-| `structureId`    | `string`         | No       | auto-detected  | Target structure (defaults to latest AD_HOC structure with matchUps) |
-| `matchUpIds`     | `string[]`       | No       | auto-generated | Pre-assigned UUIDs for generated matchUps                            |
-| `eventType`      | `EventTypeUnion` | No       | from event     | Override event type (e.g., force SINGLES ratings in DOUBLES events)  |
+| Parameter        | Type             | Required | Default        | Description                                                             |
+| ---------------- | ---------------- | -------- | -------------- | ----------------------------------------------------------------------- |
+| `drawId`         | `string`         | Yes      | —              | Draw to generate pairings for                                           |
+| `roundsCount`    | `number`         | No       | `1`            | Number of rounds to generate (max: participants - 1)                    |
+| `participantIds` | `string[]`       | No       | all entries    | Restrict which participants appear in generated rounds                  |
+| `structureId`    | `string`         | No       | auto-detected  | Target structure (defaults to the AD_HOC structure of the latest stage) |
+| `matchUpIds`     | `string[]`       | No       | auto-generated | Pre-assigned UUIDs for generated matchUps                               |
+| `eventType`      | `EventTypeUnion` | No       | from event     | Override event type (e.g., force SINGLES ratings in DOUBLES events)     |
 
 #### Rating Configuration
 
-| Parameter                  | Type                     | Default | Description                                                                     |
-| -------------------------- | ------------------------ | ------- | ------------------------------------------------------------------------------- |
-| `scaleName`                | `string`                 | —       | Rating system to use: `'WTN'`, `'UTR'`, `'ELO'`, or any custom scale            |
-| `scaleAccessor`            | `string`                 | —       | Property path to extract numeric value from scale objects (e.g., `'wtnRating'`) |
-| `dynamicRatings`           | `boolean`                | `false` | Calculate updated ratings from prior round results                              |
-| `refreshDynamic`           | `boolean`                | `false` | Recalculate dynamic ratings from scratch instead of incrementally               |
-| `adHocRatings`             | `Record<string, number>` | —       | Seed ratings by participantId (overrides scale values)                          |
-| `updateParticipantRatings` | `boolean`                | `false` | Persist `modifiedScaleValues` to participant records                            |
+| Parameter        | Type                     | Default | Description                                                                     |
+| ---------------- | ------------------------ | ------- | ------------------------------------------------------------------------------- |
+| `scaleName`      | `string`                 | —       | Rating system to use: `'WTN'`, `'UTR'`, `'ELO'`, or any custom scale            |
+| `scaleAccessor`  | `string`                 | —       | Property path to extract numeric value from scale objects (e.g., `'wtnRating'`) |
+| `dynamicRatings` | `boolean`                | `false` | Calculate updated ratings from prior round results                              |
+| `refreshDynamic` | `boolean`                | `false` | Recalculate dynamic ratings from scratch instead of incrementally               |
+| `adHocRatings`   | `Record<string, number>` | —       | Seed ratings by participantId (overrides scale values)                          |
 
 #### Pairing Controls
 
-| Parameter             | Type                | Default | Description                                                      |
-| --------------------- | ------------------- | ------- | ---------------------------------------------------------------- |
-| `encounterValue`      | `number`            | `100`   | Cost penalty for repeat matchUps (higher = stronger avoidance)   |
-| `sameTeamValue`       | `number`            | `100`   | Cost penalty for same-team pairings                              |
-| `salted`              | `number \| boolean` | `0.5`   | Randomization factor for candidate selection (0 = deterministic) |
-| `minimizeDelta`       | `boolean`           | `false` | Force minimum rating gap in pairings (good for first rounds)     |
-| `restrictEntryStatus` | `boolean`           | `false` | Only pair participants with `STRUCTURE_SELECTED` entry status    |
-| `restrictRoundsCount` | `boolean`           | `true`  | Enforce maximum rounds limit                                     |
-| `enableDoubleRobin`   | `boolean`           | `false` | Allow rounds up to `(participants - 1) * 2`                      |
+| Parameter             | Type                | Default  | Description                                                         |
+| --------------------- | ------------------- | -------- | ------------------------------------------------------------------- |
+| `encounterValue`      | `number`            | `100`    | Cost penalty for repeat matchUps (higher = stronger avoidance)      |
+| `sameTeamValue`       | `number`            | `100`    | Cost penalty for same-team pairings                                 |
+| `salted`              | `number \| boolean` | unsalted | Randomization factor for candidate selection; `true` salts by `0.5` |
+| `minimizeDelta`       | `boolean`           | `false`  | Force minimum rating gap in pairings (good for first rounds)        |
+| `restrictEntryStatus` | `boolean`           | `false`  | Only pair participants with `STRUCTURE_SELECTED` entry status       |
+| `restrictRoundsCount` | `boolean`           | `true`   | Enforce maximum rounds limit                                        |
+| `enableDoubleRobin`   | `boolean`           | `false`  | Allow rounds up to `(participants - 1) * 2`                         |
 
 #### Algorithm Tuning
 
 | Parameter          | Type      | Default | Description                                                                         |
 | ------------------ | --------- | ------- | ----------------------------------------------------------------------------------- |
-| `maxIterations`    | `number`  | `5000`  | Maximum candidate solutions to evaluate                                             |
+| `maxIterations`    | `number`  | `4000`  | Maximum candidate solutions to evaluate                                             |
 | `generateMatchUps` | `boolean` | `true`  | When `false`, returns only `participantIdPairings` without creating matchUp objects |
 
 #### Return Value
@@ -121,8 +120,9 @@ Generates one or more rounds of pairings for an existing AD_HOC draw.
 {
   matchUps: MatchUp[];              // Generated matchUps ready for addAdHocMatchUps
   roundResults: [{
-    modifiedScaleValues: Record<string, number>;  // Updated ratings (if dynamicRatings)
-    participantIdPairings: string[][];            // The generated pairings
+    ratingChanges?: Record<string, ScaleItem>;    // Persistable dynamic ratings (if dynamicRatings)
+    modifiedScaleValues: Record<string, number | ScaleItem>;  // Ratings the round paired by
+    participantIdPairings: { participantIds: string[]; value: number }[]; // The generated pairings
     roundNumber: number;
     matchUpsCount: number;
     iterations: number;             // Algorithm iterations used
@@ -151,10 +151,10 @@ engine.addAdHocMatchUps({ drawId, matchUps: r1.matchUps });
 
 // Persist dynamic ratings
 for (const rr of r1.roundResults ?? []) {
-  if (rr.modifiedScaleValues) {
+  if (rr.ratingChanges) {
     engine.addDynamicRatings({
-      modifiedScaleValues: rr.modifiedScaleValues,
-      replacePriorValues: true,
+      modifiedScaleValues: rr.ratingChanges,
+      removePriorValues: true,
     });
   }
 }

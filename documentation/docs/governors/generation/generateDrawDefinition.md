@@ -61,7 +61,7 @@ larger than the entrants can pair) are returned to the caller rather than leavin
 | Parameter              | Type                       | Default     | Description                                                                              |
 | ---------------------- | -------------------------- | ----------- | ---------------------------------------------------------------------------------------- |
 | `drawEntries`          | `Entry[]`                  | from event  | Entries for the draw; defaults to `event.entries`                                        |
-| `automated`            | `boolean \| { seedsOnly }` | `false`     | Auto-place participants. `{ seedsOnly: true }` places only seeds and adjacent byes.      |
+| `automated`            | `boolean \| { seedsOnly }` | `true`      | Auto-place participants. `{ seedsOnly: true }` places only seeds and adjacent byes.      |
 | `seedsCount`           | `number`                   | from policy | Number of seeds to generate                                                              |
 | `seedingProfile`       | `SeedingProfile`           | —           | `{ positioning: CLUSTER \| SEPARATE \| WATERFALL }` and optional `groupSeedingThreshold` |
 | `considerEventEntries` | `boolean`                  | `true`      | Use `event.entries` when `drawEntries` not provided                                      |
@@ -107,7 +107,7 @@ The structures' qualifiers together must fit the positions entering the MAIN rou
 
 | Parameter          | Type                | Description                                                                                                                                                                          |
 | ------------------ | ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `idPrefix`         | `string`            | Deterministic ID generation: all IDs become `{prefix}-{context}` instead of random UUIDs                                                                                             |
+| `idPrefix`         | `string`            | Deterministic matchUpIds: `{prefix}-{roundNumber}-{roundPosition}` instead of random UUIDs; other IDs do not take the prefix                                                         |
 | `uuids`            | `string[]`          | Pool of pre-generated UUIDs consumed via `pop()` for matchUpIds, structureIds, and other entities. **Order-dependent and shared** — see [ID Assignment](#id-assignment) for details. |
 | `targetMatchUpIds` | `TargetMatchUpId[]` | Post-generation remap of specific matchUpIds by location fingerprint. See [Targeted MatchUp ID Assignment](#targeted-matchup-id-assignment) below.                                   |
 
@@ -196,9 +196,9 @@ const { drawDefinition } = engine.generateDrawDefinition({
   drawSize: 16,
   eventId,
   withPlayoffs: {
-    roundProfiles: [{ 4: 1 }], // losers from semifinal (round 4) → 1-round playoff
+    roundProfiles: [{ 3: 1 }], // losers from semifinal (round 3 of 16) → 1-round playoff
     playoffAttributes: {
-      '0-4': { name: 'Bronze Medal Match', abbreviation: 'BM' },
+      '0-3': { name: 'Bronze Medal Match', abbreviation: 'BM' },
     },
   },
 });
@@ -264,10 +264,8 @@ Because consumption order depends on draw type and structure count, `uuids` is n
 
 ### idPrefix (Deterministic)
 
-With `idPrefix`, all IDs are generated deterministically:
-
-- MatchUps: `{prefix}-{roundNumber}-{roundPosition}`
-- Structures: `{prefix}-{structureName}-{suffix}`
+With `idPrefix`, matchUpIds are generated deterministically as `{prefix}-{roundNumber}-{roundPosition}`. Only
+matchUpIds take the prefix; structureIds, drawIds and other IDs are generated as without it.
 
 Useful for testing and reproducibility, but IDs are synthetic — not suitable for preserving external IDs.
 
@@ -309,9 +307,10 @@ Each target is assigned to the first matchUp, in structure order, that it matche
 
 ## Replacing an existing draw (recovery)
 
-Calling `generateDrawDefinition` (or `addDrawDefinition`) again with an **existing `drawId`**
-and `allowReplacement: true` overwrites the current draw with the newly generated one — this
-is how a regenerate/reset flow reshapes a draw in place.
+Calling `addDrawDefinition` with an **existing `drawId`** and `allowReplacement: true`
+overwrites the current draw with a newly generated one — this is how a regenerate/reset flow
+reshapes a draw in place. `generateDrawDefinition` does not replace: given the `drawId` of a
+draw whose MAIN stage already exists, it is refused with `EXISTING_STAGE`.
 
 If the **outgoing** draw has matchUps, the replace now emits a recoverable **`AUDIT`
 snapshot** of that draw before it is discarded, using the same `DELETE_DRAW_DEFINITIONS`

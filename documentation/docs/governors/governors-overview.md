@@ -217,7 +217,7 @@ export (the availability governor is retired in 8.0.0)
 **[Report Governor](./report-governor.md)** - Reporting and analytics
 
 - Unified report API: `getAvailableReports`, `generateReport`, `buildReportContext`
-- 13 registered reports across 6 categories (Entries, Draws, MatchUps, Participants, Scheduling, Audit)
+- 16 registered reports across 6 categories (Entries, Draws, MatchUps, Participants, Scheduling, Audit)
 - Consistent `{ reportId, columns, rows, summary }` output shape for all reports
 - Entry status, draw structure, venue utilization, match results, competitiveness, participant results, seeding performance, team statistics
 
@@ -529,19 +529,19 @@ syncEngine.scheduleMatchUps({/* ... */});
 
 ### Competition Management
 
-| Governor                                          | Purpose                            | Key Methods                                                          |
-| ------------------------------------------------- | ---------------------------------- | -------------------------------------------------------------------- |
-| [Tournament Governor](./tournament-governor.md)   | Tournament creation and management | `newTournamentRecord`, `setTournamentName`, `addTournamentExtension` |
-| [Competition Governor](./competition-governor.md) | Multi-tournament operations        | `getCompetitionParticipants`, `getCompetitionMatchUps`               |
-| [Event Governor](./event-governor.md)             | Event lifecycle                    | `addEvent`, `deleteDrawDefinitions`, `setEventDisplay`               |
-| [Entries Governor](./entries-governor.md)         | Entry management                   | `addEventEntries`, `removeEventEntries`, `setEntryStatus`            |
+| Governor                                          | Purpose                            | Key Methods                                                             |
+| ------------------------------------------------- | ---------------------------------- | ----------------------------------------------------------------------- |
+| [Tournament Governor](./tournament-governor.md)   | Tournament creation and management | `createTournamentRecord`, `setTournamentName`, `addTournamentExtension` |
+| [Competition Governor](./competition-governor.md) | Multi-tournament operations        | `linkTournaments`, `getLinkedTournamentIds`                             |
+| [Event Governor](./event-governor.md)             | Event lifecycle                    | `addEvent`, `deleteDrawDefinitions`, `setEventDisplay`                  |
+| [Entries Governor](./entries-governor.md)         | Entry management                   | `addEventEntries`, `removeEventEntries`, `modifyEntriesStatus`          |
 
 ### Draw Operations
 
-| Governor                                        | Purpose           | Key Methods                                                                               |
-| ----------------------------------------------- | ----------------- | ----------------------------------------------------------------------------------------- |
-| [Generation Governor](./generation-governor.md) | Draw generation   | `generateDrawDefinition`, `generateQualifyingDrawDefinition`, `generatePlayoffStructures` |
-| [Draws Governor](./draws-governor.md)           | Draw modification | `modifyDrawDefinition`, `addDrawDefinitionExtension`, `swapDrawPositions`                 |
+| Governor                                        | Purpose           | Key Methods                                                                                     |
+| ----------------------------------------------- | ----------------- | ----------------------------------------------------------------------------------------------- |
+| [Generation Governor](./generation-governor.md) | Draw generation   | `generateDrawDefinition`, `generateQualifyingStructure`, `generateAndPopulatePlayoffStructures` |
+| [Draws Governor](./draws-governor.md)           | Draw modification | `modifyDrawDefinition`, `assignDrawPosition`, `swapDrawPositionAssignments`                     |
 
 ### Participant Management
 
@@ -553,7 +553,7 @@ syncEngine.scheduleMatchUps({/* ... */});
 
 | Governor                                       | Purpose                | Key Methods                                                         |
 | ---------------------------------------------- | ---------------------- | ------------------------------------------------------------------- |
-| [MatchUp Governor](./matchup-governor.md)      | MatchUp management     | `setMatchUpStatus`, `setMatchUpScore`, `advanceParticipants`        |
+| [MatchUp Governor](./matchup-governor.md)      | MatchUp management     | `setMatchUpStatus`, `bulkMatchUpStatusUpdate`, `findMatchUp`        |
 | [Score Governor](./score-governor.md)          | Score handling         | `parseScoreString`, `generateScoreString`, `checkSetIsComplete`     |
 | [tieFormat Governor](./tie-format-governor.md) | Team format management | `modifyTieFormat`, `aggregateTieFormats`, `addCollectionDefinition` |
 
@@ -570,13 +570,13 @@ syncEngine.scheduleMatchUps({/* ... */});
 | ----------------------------------------------- | -------------- | ---------------------------------------------------------------------- |
 | [Publishing Governor](./publishing-governor.md) | Publish state  | `publishEvent`, `publishOrderOfPlay`, `publishEventSeeding`            |
 | [Query Governor](./query-governor.md)           | Data retrieval | `getEventData`, `competitionScheduleMatchUps`, `allTournamentMatchUps` |
-| [Report Governor](./report-governor.md)         | Reporting      | `participationReport`, `drawReport`, `scheduleReport`                  |
+| [Report Governor](./report-governor.md)         | Reporting      | `getAvailableReports`, `generateReport`, `buildReportContext`          |
 
 ### Configuration Reference
 
-| Governor                                | Purpose           | Key Methods                                          |
-| --------------------------------------- | ----------------- | ---------------------------------------------------- |
-| [Policy Governor](./policy-governor.md) | Policy management | `attachPolicy`, `removePolicy`, `getAppliedPolicies` |
+| Governor                                | Purpose           | Key Methods                                            |
+| --------------------------------------- | ----------------- | ------------------------------------------------------ |
+| [Policy Governor](./policy-governor.md) | Policy management | `attachPolicies`, `removePolicy`, `getAppliedPolicies` |
 
 ### Testing
 

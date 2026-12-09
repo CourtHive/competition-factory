@@ -132,7 +132,7 @@ engine.addOnlineResource({
 Analyzes all draws in a tournament to provide structural insights.
 
 ```js
-const { analysis } = engine.analyzeDraws();
+const { drawsAnalysis } = engine.analyzeDraws();
 ```
 
 **Returns:** Analysis of draw structures, including sizes, stages, and completeness. A round robin draw is
@@ -198,11 +198,16 @@ The same codes are reported by `getTournamentInconsistencies` as `MATCHUP_FORMAT
 
 ## copyTournamentRecord
 
-Creates a deep copy of a tournament record.
+Creates a deep copy of a tournament record, with a new `tournamentId`.
 
 ```js
 const { tournamentRecord } = engine.copyTournamentRecord({
-  tournamentId, // optional - specific tournament
+  tournamentName, // required - name of the copy
+  startDate, // required - 'YYYY-MM-DD'
+  endDate, // optional - defaults to startDate plus the original's length
+  copyParticipants, // optional - boolean; participants are not copied otherwise
+  extensionList, // optional - names of extensions to keep
+  itemTypeList, // optional - itemTypes of timeItems to keep
 });
 ```
 
@@ -285,7 +290,7 @@ const matchUpFormats = engine.getAllowedMatchUpFormats({
 Returns all policies currently applied to the tournament.
 
 ```js
-const { policies } = engine.getAppliedPolicies();
+const { appliedPolicies } = engine.getAppliedPolicies();
 ```
 
 **Purpose:** Query active tournament policies.
@@ -298,7 +303,7 @@ Returns the date range spanning all tournaments in a competition.
 
 ```js
 const { startDate, endDate } = engine.getCompetitionDateRange({
-  tournamentRecords, // required - array of tournament records
+  tournamentRecords, // required - tournament records keyed by tournamentId
 });
 ```
 
@@ -312,7 +317,7 @@ Returns all penalties across multiple tournaments in a competition. `penaltyType
 
 ```js
 const { penalties } = engine.getCompetitionPenalties({
-  tournamentRecords, // required - array of tournament records
+  tournamentRecords, // required - tournament records keyed by tournamentId
 });
 ```
 
@@ -378,10 +383,12 @@ const { mutationLocks } = engine.getMutationLocks({
 
 ## getPolicyDefinitions
 
-Returns attached policy definitions.
+Returns the attached policy definitions of the requested `policyTypes`; with none of them attached (or no `policyTypes`), returns only `info`.
 
 ```js
-const { policyDefinitions } = engine.getPolicyDefinitions();
+const { policyDefinitions } = engine.getPolicyDefinitions({
+  policyTypes, // required - policy types to return
+});
 ```
 
 **Purpose:** Get tournament policy configurations.
@@ -452,13 +459,16 @@ const { tournamentPersons } = engine.getTournamentPersons({
 
 ## getTournamentPoints
 
-Returns points/prize money configuration for tournament.
+Returns the ranking points earned by participants, according to a ranking points policy. Without one (passed, attached, or named) it returns `MISSING_POLICY_DEFINITION`.
 
 ```js
-const { points } = engine.getTournamentPoints();
+const { personPoints, pairPoints, teamPoints } = engine.getTournamentPoints({
+  policyDefinitions, // optional - ranking points policy; otherwise the attached one is used
+  policyName, // optional - name of a registered ranking points policy, when none is passed or attached
+});
 ```
 
-**Purpose:** Get tournament points structure.
+**Purpose:** Get ranking points earned in the tournament.
 
 ---
 
@@ -500,6 +510,8 @@ engine.hydrateTournamentRecord({
 
 ## orderCollectionDefinitions
 
+On [tieFormatGovernor](./tie-format-governor.md); the engine route is the same.
+
 Modify the array order of `tieFormat.collectionDefinitions` for an `event`, a `drawDefinition`, `structure`, or `matchUp`.
 
 ```js
@@ -516,17 +528,14 @@ engine.orderCollectionDefinitions({
 
 ## removeExtension
 
-Removes an extension from a specified element in the tournament record.
+Removes an extension from an element you hold. It does not resolve ids: called without `element` (and without
+`discover`) it returns `MISSING_VALUE` and removes nothing.
 
 ```js
 engine.removeExtension({
   name, // required - extension name
-  tournamentId, // optional - target tournament
-  participantId, // optional - target participant
-  eventId, // optional - target event
-  drawId, // optional - target draw
-  structureId, // optional - target structure
-  matchUpId, // optional - target matchUp
+  element, // the object to remove the extension from (e.g. a record or structure you hold)
+  discover, // optional - with no element, remove from every tournament record in state
 });
 ```
 

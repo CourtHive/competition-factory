@@ -19,7 +19,7 @@ The **competitionGovernor** provides functions for managing multi-tournament com
 
 ## linkTournaments
 
-Links all tournaments currently loaded in competitionEngine state by adding a LINKED_TOURNAMENTS extension to each tournament record. Linked tournaments can share venues, schedule cross-tournament matchUps, and be managed as a unified competition. See examples: [Linked Tournaments & Shared Venues](../concepts/venues-courts.md#linked-tournaments-shared-venues).
+Links all tournaments currently loaded in competitionEngine state (or a given subset of them) by setting the first-class `linkedTournamentIds` attribute on each linked tournament record. Linked tournaments can share venues, schedule cross-tournament matchUps, and be managed as a unified competition. See examples: [Linked Tournaments & Shared Venues](../concepts/venues-courts.md#linked-tournaments-shared-venues).
 
 **Purpose:** Establish relationships between multiple tournaments to enable competition-wide operations like shared venue management, cross-tournament scheduling, and unified participant tracking.
 
@@ -36,6 +36,7 @@ Links all tournaments currently loaded in competitionEngine state by adding a LI
 ```ts
 {
   tournamentRecords?: TournamentRecords;  // Optional - from engine state if not provided
+  tournamentIds?: string[];               // Optional - link exactly this subset of loaded tournaments
 }
 ```
 
@@ -44,15 +45,16 @@ Links all tournaments currently loaded in competitionEngine state by adding a LI
 ```ts
 {
   success: boolean;
-  error?: ErrorType;                      // MISSING_TOURNAMENT_RECORDS if no tournaments in state
+  error?: ErrorType;                      // MISSING_TOURNAMENT_RECORDS if no tournaments in state; MISSING_TOURNAMENT_ID if a given tournamentId is not loaded
 }
 ```
 
 **Link Mechanism:**
 
-- Adds LINKED_TOURNAMENTS extension to each tournament
-- Extension contains array of all linked tournament IDs
+- Sets `linkedTournamentIds` on each linked tournament record; any legacy `linkedTournamentsIds` extension is removed on write
+- `linkedTournamentIds` contains all linked tournament IDs (including the record's own)
 - Each tournament knows about all other linked tournaments
+- With `tournamentIds`, only the selected records are linked (to precisely the selected group); records outside the subset are left untouched
 - Minimum of 2 tournaments required for linking
 
 **Examples:**
@@ -76,13 +78,15 @@ console.log(linkedTournamentIds);
 //   'doubles-only-id': ['qualifying-id', 'main-draw-id']
 // }
 
-// Check extension on individual tournament
+// Check the attribute on an individual tournament
 const { tournamentRecord } = competitionEngine.getTournament({
   tournamentId: 'qualifying-id',
 });
-const linkedExtension = tournamentRecord.extensions.find((ext) => ext.name === 'linkedTournaments');
-console.log(linkedExtension.value);
-// { tournamentIds: ['qualifying-id', 'main-draw-id', 'doubles-only-id'] }
+console.log(tournamentRecord.linkedTournamentIds);
+// ['qualifying-id', 'main-draw-id', 'doubles-only-id']
+
+// Link only a subset of the loaded tournaments
+await competitionEngine.linkTournaments({ tournamentIds: ['qualifying-id', 'main-draw-id'] });
 
 // Add another tournament and re-link
 competitionEngine.setTournamentRecord(teamEventTournament);
@@ -96,13 +100,13 @@ console.log(Object.keys(linkedTournamentIds).length); // 4
 competitionEngine.reset();
 competitionEngine.setState(singleTournament);
 const result = await competitionEngine.linkTournaments();
-console.log(result.success); // true (but no extension added)
+console.log(result.success); // true (but no links written)
 ```
 
 **Notes:**
 
 - Requires at least 2 tournaments loaded in state
-- Overwrites any existing LINKED_TOURNAMENTS extension
+- Overwrites any existing `linkedTournamentIds` of the linked records
 - Links are bidirectional - each tournament links to all others
 - Safe to call multiple times (idempotent with current state)
 - New tournament added after initial linking requires relinking
@@ -116,7 +120,7 @@ console.log(result.success); // true (but no extension added)
 
 ## unlinkTournament
 
-Unlinks a specific tournament from other tournaments loaded in state by removing it from LINKED_TOURNAMENTS extensions across all linked tournaments.
+Unlinks a specific tournament from other tournaments loaded in state by removing it from the `linkedTournamentIds` of all linked tournaments.
 
 **Purpose:** Remove a tournament from a linked competition while preserving links between remaining tournaments. Useful for removing qualifying tournaments after completion or isolating a tournament for independent management.
 
@@ -148,9 +152,9 @@ Unlinks a specific tournament from other tournaments loaded in state by removing
 
 **Unlinking Logic:**
 
-- Removes tournamentId from LINKED_TOURNAMENTS extensions in other tournaments
-- Removes LINKED_TOURNAMENTS extension from unlinked tournament
-- If remaining linked tournaments = 1, removes their extension too (no point linking to self)
+- Removes tournamentId from `linkedTournamentIds` in other tournaments
+- Removes `linkedTournamentIds` from the unlinked tournament (and any legacy extension)
+- If only 1 linked tournament remains, it is no longer linked to any other (`getLinkedTournamentIds` reports `[]` for it)
 - Preserves links between remaining tournaments (if 2+)
 
 **Examples:**
@@ -172,34 +176,31 @@ console.log(result.success); // true
 const { linkedTournamentIds } = await competitionEngine.getLinkedTournamentIds();
 console.log(linkedTournamentIds);
 // {
+//   'qualifying-id': [],
 //   'main-draw-id': ['doubles-only-id'],
 //   'doubles-only-id': ['main-draw-id']
 // }
-// Note: qualifying-id no longer appears
+// Note: qualifying-id is no longer linked to anything
 
 // Verify qualifying tournament has no links
 const { tournamentRecord } = competitionEngine.getTournament({
   tournamentId: 'qualifying-id',
 });
-const linkedExtension = tournamentRecord.extensions?.find((ext) => ext.name === 'linkedTournaments');
-console.log(linkedExtension); // undefined
+console.log(tournamentRecord.linkedTournamentIds); // undefined
 
-// Unlink down to single tournament - removes extension entirely
+// Unlink down to single tournament - no links to other tournaments remain
 await competitionEngine.unlinkTournament({
   tournamentId: 'doubles-only-id',
 });
 
-const { tournamentRecord: mainRecord } = competitionEngine.getTournament({
-  tournamentId: 'main-draw-id',
-});
-const stillLinked = mainRecord.extensions?.find((ext) => ext.name === 'linkedTournaments');
-console.log(stillLinked); // undefined (can't be linked to only yourself)
+const { linkedTournamentIds: remaining } = await competitionEngine.getLinkedTournamentIds();
+console.log(remaining['main-draw-id']); // [] (can't be linked to only yourself)
 
 // Error handling
 result = await competitionEngine.unlinkTournament({
   tournamentId: 'nonexistent-id',
 });
-console.log(result.error); // MISSING_TOURNAMENT_ID
+console.log(result.error); // MISSING_TOURNAMENT_RECORD (the engine rejects an unknown tournamentId)
 
 // Unlinking already unlinked tournament succeeds
 result = await competitionEngine.unlinkTournament({
@@ -227,10 +228,10 @@ await competitionEngine.unlinkTournament({
 **Notes:**
 
 - Tournament must exist in state
-- Modifies LINKED_TOURNAMENTS extension across all affected tournaments
+- Modifies `linkedTournamentIds` across all affected tournaments
 - When 2 tournaments remain after unlinking, they stay linked to each other
-- When 1 tournament remains after unlinking, its extension is removed (can't self-link)
-- Unlinked tournament's extension is always removed
+- When 1 tournament remains after unlinking, it is no longer linked to any other (can't self-link)
+- Unlinked tournament's `linkedTournamentIds` is always removed
 - Does not remove tournament from state - only removes links
 - Safe to call on already unlinked tournaments (idempotent)
 - Does not affect venues, participants, or schedule
@@ -241,7 +242,7 @@ await competitionEngine.unlinkTournament({
 
 ## unlinkTournaments
 
-Removes LINKED_TOURNAMENTS extension from all tournaments currently loaded in state. Effectively dissolves the competition into independent tournaments.
+Removes `linkedTournamentIds` (and any legacy linked-tournaments extension) from all tournaments currently loaded in state. Effectively dissolves the competition into independent tournaments.
 
 **Purpose:** Break all links between tournaments in a competition, returning each tournament to independent management. Useful for competition teardown or converting linked competitions back to standalone tournaments.
 
@@ -258,7 +259,6 @@ Removes LINKED_TOURNAMENTS extension from all tournaments currently loaded in st
 ```ts
 {
   tournamentRecords?: TournamentRecords;  // Optional - from engine state if not provided
-  discover?: boolean;                     // Traverse extensions to find nested links
 }
 ```
 
@@ -295,14 +295,14 @@ console.log(result.success); // true
 
 // Verify all links removed
 ({ linkedTournamentIds } = await competitionEngine.getLinkedTournamentIds());
-console.log(linkedTournamentIds); // {} (empty object)
+console.log(linkedTournamentIds);
+// { 'qualifying-id': [], 'main-draw-id': [], 'doubles-only-id': [], 'team-event-id': [] }
 
 // Check individual tournament
 const { tournamentRecord } = competitionEngine.getTournament({
   tournamentId: 'main-draw-id',
 });
-const linkedExtension = tournamentRecord.extensions?.find((ext) => ext.name === 'linkedTournaments');
-console.log(linkedExtension); // undefined
+console.log(tournamentRecord.linkedTournamentIds); // undefined
 
 // Competition teardown workflow
 // 1. Competition complete
@@ -329,14 +329,13 @@ console.log(result2.success); // true
 
 **Notes:**
 
-- Removes LINKED_TOURNAMENTS extension from all tournaments in state
+- Removes `linkedTournamentIds` from all tournaments in state
 - Does not remove tournaments from state - only removes links
 - Equivalent to calling `unlinkTournament()` for each tournament
 - More efficient than unlinking individually
 - Idempotent - safe to call when no links exist
 - Does not affect venues, participants, schedules, or other extensions
 - Required before creating new link structure with different tournaments
-- Use `removeExtension({ name: 'linkedTournaments' })` for same effect — see [removeExtension](/docs/governors/tournament-governor#removeextension) in tournament governor
 
 ---
 
@@ -368,7 +367,7 @@ console.log(tournamentIds); // ['tournament-1-id', 'tournament-2-id']
 
 ## getLinkedTournamentIds
 
-Returns a mapping object where each tournament ID maps to an array of other tournament IDs it is linked to via the LINKED_TOURNAMENTS extension.
+Returns a mapping object where each loaded tournament ID maps to an array of other tournament IDs it is linked to via its `linkedTournamentIds` attribute.
 
 ```js
 const { linkedTournamentIds } = competitionEngine.getLinkedTournamentIds();
@@ -401,20 +400,20 @@ if (qualifyingLinks?.includes('main-draw-id')) {
 
 - Each tournament ID maps to an array of OTHER tournament IDs (excludes itself)
 - Empty array means tournament has no links
-- Only returns tournaments that have LINKED_TOURNAMENTS extension
+- Every loaded tournament appears in the mapping (`[]` when it has no links)
 - Use after `linkTournaments()` to verify links were created
 
 ---
 
 ## Competition Policy Methods
 
-The following methods manage per-draw competition state for policy-driven rating systems (dynamic form ratings, pressure ratings, leaderboards). Competition state is stored as a `COMPETITION_STATE` extension on a `drawDefinition` and is governed by a `POLICY_TYPE_COMPETITION` applied policy.
+The following methods manage per-draw competition state for policy-driven rating systems (dynamic form ratings, pressure ratings, leaderboards). Competition state is stored as the first-class `competitionState` attribute of a `drawDefinition` (any legacy extension is removed on write) and is governed by a `POLICY_TYPE_COMPETITION` applied policy.
 
 ---
 
 ### initializeCompetitionState
 
-Initializes competition state for a draw by computing baseline ratings for all participants and storing the initial state as a `COMPETITION_STATE` extension on the draw definition.
+Initializes competition state for a draw by computing baseline ratings for all participants and storing the initial state as the `competitionState` attribute of the draw definition.
 
 **Parameters:**
 
@@ -433,7 +432,7 @@ Initializes competition state for a draw by computing baseline ratings for all p
 {
   success?: boolean;
   competitionState?: CompetitionState; // The initialized state (participantStates + roundStates)
-  error?: ErrorType;                   // MISSING_DRAW_DEFINITION, MISSING_VALUE
+  error?: ErrorType;                   // MISSING_DRAW_DEFINITION, MISSING_VALUE; INVALID_VALUES if the form rating names an unknown ratingsPolicy
 }
 ```
 
@@ -466,13 +465,13 @@ console.log(competitionState.participantStates['p1']);
 - Requires a `POLICY_TYPE_COMPETITION` policy to be applied; returns success with no state if policy is absent
 - Baseline ratings are resolved via the policy's `ratingPolicy.baselineRating.scaleName` using the same infrastructure as DrawMatic
 - For DOUBLES events, individual participant ratings are aggregated using the policy's `ratingAggregation` method (AVERAGE, MIN, MAX, SUM)
-- State is persisted as a `COMPETITION_STATE` extension on the drawDefinition
+- State is persisted as the `competitionState` attribute of the drawDefinition
 
 ---
 
 ### processCompetitionMatchUp
 
-Processes a single completed matchUp, updating both participants' dynamic form ratings, pressure ratings, win/loss records, and rating histories based on the competition policy.
+Brings the stored competition state up to date after a result: dynamic form ratings, pressure ratings, win/loss records, and rating histories are re-derived from every result of the draw, based on the competition policy.
 
 **Parameters:**
 
@@ -507,18 +506,19 @@ const result = engine.processCompetitionMatchUp({
 
 **Notes:**
 
-- Both sides must have participantIds and existing participant states; silently succeeds if not
+- Re-derives from all of the draw's results, so entering, re-entering or correcting a result is idempotent; the `matchUp` param must be present but does not select what is counted
+- Silently succeeds if no competition policy or no stored state is present; a result whose sides lack participantIds or participant states is not counted
 - Uses Elo-style expected score calculations with the policy's `logisticScale` and `kFactor`
 - Dynamic form rating updates use dynamic-vs-dynamic expectations
 - Pressure rating deltas use actual-vs-baseline expectations
 - Point counts are derived from the matchUp score via `deriveCountables`
-- Updated state is persisted back to the `COMPETITION_STATE` extension
+- Updated state is persisted back to the `competitionState` attribute
 
 ---
 
 ### processCompetitionRound
 
-Processes all completed matchUps in a given round number, updating competition state for each, and marks the round as processed to prevent double-processing.
+Marks a round as processed and re-derives the stored competition state from the draw's results; a round already processed is left as it is.
 
 **Parameters:**
 
@@ -527,7 +527,7 @@ Processes all completed matchUps in a given round number, updating competition s
   tournamentRecord?: Tournament;   // Optional - for policy resolution
   drawDefinition: DrawDefinition;  // Required - draw containing competition state
   roundNumber: number;             // Required - the round to process
-  matchUps: MatchUp[];            // Required - all matchUps in the draw (filtered internally)
+  matchUps: MatchUp[];            // Accepted but ignored - results are read from the drawDefinition
   event?: Event;                   // Optional - for policy resolution
 }
 ```
@@ -555,16 +555,16 @@ const result = engine.processCompetitionRound({
 
 **Notes:**
 
-- Filters matchUps to the specified `roundNumber` and only those with a `winningSide` or a completed matchUpStatus
-- Delegates to `processCompetitionMatchUp` for each qualifying matchUp
-- Marks the round as `processed: true` in `competitionState.roundStates` to prevent re-processing
+- Results are read from the drawDefinition's structures, not from the `matchUps` param
+- Marks the round as `processed: true` in `competitionState.roundStates`; with `PER_ROUND` processing, a processed round counts every result with a `winningSide` or a completed matchUpStatus
+- The whole state is re-derived from the draw's results (as `processCompetitionMatchUp` does), not just the given round
 - Idempotent: silently succeeds if the round was already processed
 
 ---
 
 ### resetCompetitionState
 
-Removes the `COMPETITION_STATE` extension from a draw definition, clearing all accumulated competition data.
+Removes the `competitionState` attribute (and any legacy extension) from a draw definition, clearing all accumulated competition data.
 
 **Parameters:**
 
@@ -592,7 +592,7 @@ const result = engine.resetCompetitionState({ drawDefinition });
 
 **Notes:**
 
-- Sets the `COMPETITION_STATE` extension value to `undefined`
+- Deletes the `competitionState` attribute
 - Does not remove the competition policy; only clears accumulated state
 - Useful before re-initializing state after draw modifications
 
@@ -600,13 +600,16 @@ const result = engine.resetCompetitionState({ drawDefinition });
 
 ### getCompetitionState
 
-Retrieves the current `CompetitionState` stored on a draw definition, including all participant states and round processing records.
+Retrieves the draw's `CompetitionState`, including all participant states and round processing records. When a competition policy resolves, the state is derived from the draw's results (the stored copy supplies only baselines and processed rounds); otherwise the stored copy is returned as it is.
 
 **Parameters:**
 
 ```ts
 {
-  drawDefinition: DrawDefinition; // Required - draw to read state from
+  drawDefinition: DrawDefinition;          // Required - draw to read state from
+  tournamentRecord?: Tournament;           // Optional - for policy resolution
+  event?: Event;                           // Optional - for policy resolution
+  competitionPolicy?: CompetitionPolicy;   // Optional - looked up when not provided
 }
 ```
 
@@ -710,7 +713,8 @@ Returns a sorted leaderboard of all participants in the competition, ranked acco
   leaderboard?: CompetitionLeaderboardRow[];
   // Each row contains:
   //   participantId: string
-  //   rank: number
+  //   rank: number          // tied participants share a rank
+  //   ties?: number         // how many share this rank, when more than one
   //   baselineRating: number
   //   dynamicFormRating: number
   //   pressureRating: number
@@ -739,7 +743,8 @@ for (const row of leaderboard) {
 **Notes:**
 
 - Primary ranking options: `PRESSURE_RATING`, `DYNAMIC_FORM_RATING`, `WINS`, `POINTS`
-- Tiebreak methods (applied in policy-defined order): `POINT_DIFFERENTIAL`, `DYNAMIC_FORM_RATING`, `PRESSURE_RATING`, `HEAD_TO_HEAD`, `HEAD_TO_HEAD_PRESSURE`, `STRENGTH_OF_OPPOSITION`
+- Tiebreak methods (applied in policy-defined order): `POINT_DIFFERENTIAL`, `DYNAMIC_FORM_RATING`, `PRESSURE_RATING`, `HEAD_TO_HEAD`, `HEAD_TO_HEAD_PRESSURE`, `STRENGTH_OF_OPPOSITION`, `BUCHHOLZ`, `SONNEBORN_BERGER`
+- Participants level on the primary ranking and every tiebreak share a rank
 - Returns an empty array if competition state or policy is not present
 
 ---

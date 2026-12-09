@@ -89,20 +89,22 @@ const {
 
 ## analyzeScore
 
-Analyzes a complete score object to extract detailed scoring information across all sets.
+Checks that a score is consistent with a stated outcome: each set is legal under the format, and the
+`winningSide` agrees with the sets won. Returns `{ valid }`.
 
 ```js
-const analysis = scoreGovernor.analyzeScore({
-  matchUpFormat, // required - match format
+const { valid } = scoreGovernor.analyzeScore({
   score, // required - score object with sets
+  matchUpFormat, // optional - sets are checked against the format when provided
+  winningSide, // optional - 1 or 2; the side the outcome declares the winner
+  matchUpStatus, // optional - e.g. RETIRED, DEFAULTED, WALKOVER accept a winner without a decided score
+  existingMatchUpStatus, // optional - used when matchUpStatus is not provided
 });
-
-console.log(analysis.sets); // Array of analyzed set objects
-console.log(analysis.winningSide); // 1, 2, or undefined
-console.log(analysis.isComplete); // boolean
 ```
 
-**Purpose:** Comprehensive score analysis for validation and display.
+`valid` is `false` when a decided score is given without a `winningSide`, or with the wrong one: the
+sets `6-3 6-4` (side 1 winning both) under `SET3-S:6/TB7` are valid with `winningSide: 1` and invalid
+with `winningSide: 2` or none.
 
 ---
 
@@ -156,7 +158,7 @@ per point and exposes the result as `episode.needed` — see
 
 ## inferServeSide
 
-**Removed in 8.0.0.** A call through an engine returns `METHOD_REMOVED`. The full reference has moved to [`inferServeSide`](/docs/implementation/scoring/inferServeSide).
+**Removed in 8.0.0.** A call through an engine returns `METHOD_REMOVED`; use `tools.scoring.inferServeSide`. The full reference has moved to [`inferServeSide`](/docs/implementation/scoring/inferServeSide).
 
 ## getEpisodes and EpisodeNeeded
 
@@ -196,15 +198,12 @@ const hasValue = scoreGovernor.checkScoreHasValue({
 ## checkSetIsComplete
 
 ```js
-const hasWinningSide = scoreGovernor.checkSetIsComplete({
-  set: {
-    side1Score,
-    side2Score,
-    ignoreTiebreak,
-    matchUpFormat,
-    isDecidingSet,
-    isTiebreakSet,
-  },
+const isComplete = scoreGovernor.checkSetIsComplete({
+  set: { side1Score, side2Score, side1TiebreakScore, side2TiebreakScore }, // required
+  matchUpFormat, // or matchUpScoringFormat - the parsed format
+  ignoreTiebreak, // optional - boolean
+  isDecidingSet, // optional - boolean
+  isTiebreakSet, // optional - boolean
 });
 ```
 
@@ -302,7 +301,7 @@ const [side1Score, side2Score] = scoreGovernor.getSetComplement({
 Returns complementary sideScore given a `lowValue`, `tieBreakNoAd` and `tiebreakTo` details.
 
 ```js
-const [side1Score, side2Score] = scoreGovernor.getSetComplement({
+const [side1Score, side2Score] = scoreGovernor.getTiebreakComplement({
   tiebreakNoAd, // boolean whether tiebreak is "no advantage"
   tiebreakTo,
   lowValue,
@@ -484,9 +483,11 @@ It does not decide whether to warn, ask or proceed; that is the caller's.
 Reverses the perspective of a score (swaps side1 and side2).
 
 ```js
-const reversedScore = scoreGovernor.reverseScore({
+const { reversedScore } = scoreGovernor.reverseScore({
   score, // required - score object to reverse
+  setTBlast, // optional - passed to the generated score strings
 });
+// reversedScore: { sets, scoreStringSide1, scoreStringSide2 }
 ```
 
 **Purpose:** Display score from opponent's perspective.
@@ -640,12 +641,7 @@ const engine = new ScoringEngine({ matchUpFormat });
 
 Instance methods include:
 
-- `addGame({ sideNumber })` — add a completed game to score history
-- `addSet({ setObject })` — add a completed set to score history
-- `addShot({ shotDetails })` — add shot detail for advanced analytics
-- `calculateHistoryScore({ matchUpFormat, history })` — reconstruct score from event history
-- `clearHistory()` — reset history tracking while preserving current score
-- `setServingSide({ sideNumber })` — set which side is currently serving
-- `undo()` — undo the last scoring action
-- `redo()` — redo the last undone scoring action
-- `umo({ count })` — undo multiple operations at once
+- `addGame({ winner })` — add a completed game to score history; `winner` is `0` (side 1) or `1` (side 2)
+- `addSet({ side1Score, side2Score, side1TiebreakScore, side2TiebreakScore, winningSide })` — add a completed set to score history
+- `undo(count)` — undo the last scoring action, or the last `count` actions
+- `redo(count)` — redo the last undone scoring action, or the last `count`

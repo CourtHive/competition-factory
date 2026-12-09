@@ -11,7 +11,7 @@ import { parse, stringify, isValidMatchUpFormat } from 'competition-factory/tool
 :::info 8.0.0
 
 `matchUpFormatGovernor` and its root alias `matchUpFormatCode` are retired in 8.0.0. `tools.formats` is the single
-format surface, including the format validators: replace `tools.formats.` and `matchUpFormatCode.` with
+format surface, including the format validators: replace `matchUpFormatGovernor.` and `matchUpFormatCode.` with
 `tools.formats.`. `isValidMatchUpFormat` is also an engine method, carried by `matchUpGovernor` and `queryGovernor`. See
 the [migration guide](/docs/migration-8.0.0#by-governor).
 

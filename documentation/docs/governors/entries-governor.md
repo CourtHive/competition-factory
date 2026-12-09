@@ -166,6 +166,8 @@ engine.addEventEntryPairs({
 
 ## checkValidEntries
 
+On [drawsGovernor](./draws-governor.md); the engine route is the same.
+
 Validates entry participant types and event gender constraints. By default, `eventId` validates the event's
 entries; supplying `drawId` validates that draw's entries instead. `consideredEntries` overrides either
 source, including when it is an empty array. A supplied draw also determines which format-specific

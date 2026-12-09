@@ -251,8 +251,8 @@ const { courts } = engine.generateCourts({
   count: 10, // required - number of courts to generate
   namePrefix: 'Court', // optional - names courts 'Court 1', 'Court 2', ...
   idPrefix, // optional - courtIds `${idPrefix}-1`, `${idPrefix}-2`, ...
-  courtNames, // optional - array of custom court names (consumed from the end)
-  uuids, // optional - array of courtIds to use (consumed from the end)
+  courtNames, // optional - array of custom court names (by index, from the start)
+  uuids, // optional - array of courtIds to use (by index, from the start)
   dates, // optional - availability dates; defaults to the tournament's startDate..endDate
   startTime: '08:00', // optional - court availability start (default '08:00')
   endTime: '20:00', // optional - court availability end (default '20:00')
@@ -282,11 +282,9 @@ const { courts } = engine.generateCourts({
 Returns all venues from all tournaments in competition engine state, with optional filtering.
 
 ```js
-const { venues, courts } = competitionEngine.getCompetitionVenues({
-  venueIds, // optional - filter to specific venue IDs
-  dates, // optional - filter courts by availability dates
-  ignoreDisabled, // optional - exclude disabled venues/courts
-  convertExtensions, // optional - convert extension objects to arrays
+const { venues, venueIds } = competitionEngine.getCompetitionVenues({
+  requireCourts, // optional - only include venues that have courts
+  dates, // optional
 });
 ```
 
@@ -294,8 +292,9 @@ const { venues, courts } = competitionEngine.getCompetitionVenues({
 
 ```ts
 {
-  venues: HydratedVenue[];  // Array of venues from all tournaments
-  courts: HydratedCourt[];  // Array of courts from all venues
+  venues: Venue[];      // Array of venues from all tournaments
+  venueIds: string[];   // venueIds of the returned venues
+  error?: ErrorType;    // MISSING_TOURNAMENT_RECORDS
 }
 ```
 
@@ -310,7 +309,7 @@ const { venues, courts } = competitionEngine.getCompetitionVenues({
 
 - Aggregates venues from all tournament records in competition state
 - Removes duplicate venues (same venueId across tournaments)
-- Returns hydrated venues with computed properties
+- Returns copies of the venues
 - Use `getVenuesAndCourts()` for single-tournament queries
 
 ---

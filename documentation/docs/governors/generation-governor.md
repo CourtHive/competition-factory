@@ -37,8 +37,8 @@ const { matchUps, roundResults } = engine.drawMatic({
   generateMatchUps, // optional - defaults to true; when false only returns { participantIdPairings }
   minimizeDelta, // boolean - force minimum delta in ratings; good for first round
   participantIds, // optional array of [participantId] to restrict enteredParticipantIds which appear in generated round
-  maxIterations, // optional - defaults to 5000; can be used to set a limit on processing overhead
-  structureId, // optional; if no structureId is specified find the latest AD_HOC stage which has matchUps
+  maxIterations, // optional - defaults to 4000; can be used to set a limit on processing overhead
+  structureId, // optional; if no structureId is specified find the AD_HOC structure of the latest stage
   matchUpIds, // optional array of uuids to be used when generating matchUps
   eventType, // optional - override eventType of event within which draw appears; e.g. to force use of SINGLES ratings in DOUBLES events
 
@@ -47,7 +47,7 @@ const { matchUps, roundResults } = engine.drawMatic({
   scaleAccessor, // optional - string to access value within scaleValue, e.g. 'wtnRating'
   scaleName, // optional - custom rating name to seed dynamic ratings
 
-  roundsCount, // REQUIRED - number of rounds to generate; limited to (1 - drawSize) unless { enableDoubleRobin: true }
+  roundsCount, // optional - defaults to 1; number of rounds to generate; limited to (drawSize - 1) unless { enableDoubleRobin: true }
   drawId, // REQUIRED - drawId for which matchUps will be generated
 });
 for (const { ratingChanges } of roundResults ?? []) {
@@ -96,6 +96,8 @@ const { matchUps } = engine.generateAdHocRounds({
 ---
 
 ## generateConsolationStructure
+
+On [drawsGovernor](./draws-governor.md); the engine route is the same.
 
 Generates a consolation structure with matchUps using the factory's standard generator pipeline, without modifying any draw definition. The resulting structure can then be attached to a draw via `attachConsolationStructures`.
 
@@ -179,7 +181,7 @@ const drawDefinitionValues = {
   eventId, // optional - used to find any avoidance policies to be applied
   drawSize, // number of drawPositions in the first draw structure
   drawType, // optional - defaults to SINGLE_ELIMINATION
-  drawName, // cutom name for generated draw structure(s)
+  drawName, // custom name for the generated draw; name the main structure with structureName
   drawEntries, // array of entries, equal to or a subset of event.entries
   automated, // optional - whether or not to automatically place participants in structures; true/false or 'truthy' { seedsOnly: true }
   matchUpType, // optional - SINGLES, DOUBLES, or TEAM
@@ -353,9 +355,9 @@ type WithPlayoffsArgs = {
 const { drawDefinition } = engine.generateDrawDefinition({
   drawSize: 16,
   withPlayoffs: {
-    roundProfiles: [{ 4: 1 }],
+    roundProfiles: [{ 3: 1 }], // the semifinal is round 3 of a 16 draw
     playoffAttributes: {
-      '0-4': { name: 'Bronze Medal Match', abbreviation: 'BM' },
+      '0-3': { name: 'Bronze Medal Match', abbreviation: 'BM' },
     },
   },
 });
@@ -464,7 +466,7 @@ const {
   matchUps,
   success,
 } = generateDrawMaticRound({
-  maxIterations,// optional - defaults to 5000
+  maxIterations,// optional - defaults to 4000
   generateMatchUps = true, // optional - defaults to true; when false only returns { participantIdPairings }
   participantIds, // required
   adHocRatings, // optional { ['participantId']: numericRating }
@@ -704,15 +706,17 @@ engine.attachConsolationStructures({ drawId, structures, links });
 
 ## roundRobinGroups
 
-Utility function for generating round robin matchUp pairings within a group.
+Namespace of round robin group utilities: `getRoundRobinGroupMatchUps`, `drawPositionsHash`, `groupRounds` and
+`determineRoundNumber`. `getRoundRobinGroupMatchUps` generates the matchUp pairings within a group.
 
 ```js
-const { groupMatchUps, uniqueMatchUpGroupings } = roundRobinGroups({
+const { groupMatchUps, uniqueMatchUpGroupings } = roundRobinGroups.getRoundRobinGroupMatchUps({
   drawPositions, // array of draw positions in group (e.g., [1, 2, 3, 4])
 });
 
 // Example for 4-person group:
-// groupMatchUps: [[1,2], [1,3], [1,4], [2,3], [2,4], [3,4]]
+// groupMatchUps: 12 ordered pairs [[1,2], [1,3], [1,4], [2,1], [2,3], ...]
+// uniqueMatchUpGroupings: [[1,2], [1,3], [2,3], [1,4], [2,4], [3,4]]
 ```
 
 **Returns:**

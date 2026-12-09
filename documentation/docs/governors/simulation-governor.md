@@ -128,20 +128,23 @@ mocksEngine.completeDrawMatchUps({
 
 ### Complete Options
 
-| Parameter              | Type              | Description                                                                         |
-| ---------------------- | ----------------- | ----------------------------------------------------------------------------------- |
-| `tournamentRecord`     | object            | **Required** — tournament record                                                    |
-| `drawDefinition`       | object            | **Required** — draw definition (direct reference from tournamentRecord, not a copy) |
-| `event`                | object            | Event containing the draw                                                           |
-| `completeAllMatchUps`  | boolean \| string | `true` for random scores, or a score string like `'6-3 6-4'`                        |
-| `completionGoal`       | number            | Stop after completing this many matchUps                                            |
-| `stage`                | string            | Filter: only complete matchUps in this stage                                        |
-| `stageSequence`        | number            | Filter: for multi-sequence qualifying                                               |
-| `roundNumber`          | number            | Filter: only complete matchUps in this round                                        |
-| `structureIds`         | string[]          | Filter: only these structures; a round-robin group id selects that group only       |
-| `roundsToComplete`     | number            | Per structure, at most this many rounds, from its first round still to play         |
-| `randomWinningSide`    | boolean           | Randomize winning side                                                              |
-| `matchUpStatusProfile` | object            | Status distribution (see [Outcome Generation](../testing/mocks-engine-outcomes.md)) |
+| Parameter                    | Type              | Description                                                                            |
+| ---------------------------- | ----------------- | -------------------------------------------------------------------------------------- |
+| `tournamentRecord`           | object            | **Required** — tournament record                                                       |
+| `drawDefinition`             | object            | **Required** — draw definition (direct reference from tournamentRecord, not a copy)    |
+| `event`                      | object            | Event containing the draw                                                              |
+| `completeAllMatchUps`        | boolean \| string | `true` for random scores, or a score string like `'6-3 6-4'`                           |
+| `completionGoal`             | number            | Stop after completing this many matchUps                                               |
+| `stage`                      | string            | Filter: only complete matchUps in this stage                                           |
+| `stageSequence`              | number            | Filter: for multi-sequence qualifying                                                  |
+| `roundNumber`                | number            | Filter: only complete matchUps in this round                                           |
+| `structureIds`               | string[]          | Filter: only these structures; a round-robin group id selects that group only          |
+| `roundsToComplete`           | number            | Per structure, at most this many rounds, from its first round still to play            |
+| `randomWinningSide`          | boolean           | Randomize winning side                                                                 |
+| `matchUpStatusProfile`       | object            | Status distribution (see [Outcome Generation](../testing/mocks-engine-outcomes.md))    |
+| `matchUpFormat`              | string            | Format for generated scores; defaults to the draw's, then the event's                  |
+| `completeRoundRobinPlayoffs` | boolean           | Round robin with playoff: position the playoff structures once the groups are complete |
+| `random`                     | function          | Random number source (`() => number`) for reproducible scores                          |
 
 ### Lucky Draws
 
@@ -227,7 +230,7 @@ const { outcome } = simulationGovernor.generateOutcome({
 Generates an outcome object from a score string. See [mocksEngine documentation](../testing/mocks-engine-outcomes.md#generateOutcomeFromScoreString) for comprehensive details.
 
 ```js
-const outcome = simulationGovernor.generateOutcomeFromScoreString({
+const { outcome } = simulationGovernor.generateOutcomeFromScoreString({
   scoreString: '6-4 6-3',
   matchUpStatus: 'COMPLETED',
   winningSide: 1,

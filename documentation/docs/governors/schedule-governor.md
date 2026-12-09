@@ -31,12 +31,13 @@ See **[Scheduling Overview](../concepts/scheduling-overview.mdx)**, **[Automated
 Adds a booking to the court grid for pro scheduling.
 
 ```js
-engine.addCourtGridBooking({
+const { booking } = engine.addCourtGridBooking({
   courtId, // required
-  startTime, // required - time string (HH:mm)
-  endTime, // required - time string (HH:mm)
-  bookingType, // required - type of booking
-  date, // required - date string (YYYY-MM-DD)
+  scheduledDate, // required - date string (YYYY-MM-DD)
+  courtOrder, // required - positive integer: the grid row the booking starts on
+  bookingType, // required - type of booking (e.g. 'PRACTICE', 'MAINTENANCE', 'BLOCKED')
+  rowCount, // optional - positive integer, number of consecutive rows blocked (default: 1)
+  notes, // optional
 });
 ```
 
@@ -461,9 +462,9 @@ The filter constrains capacity; `scheduleProfileRounds` assigns no court (court 
 ```js
 {
   (scheduledDates, // array - dates where matchUps were scheduled
-    scheduledMatchUpIds, // array - matchUpIds that were scheduled
-    noTimeMatchUpIds, // array - matchUps that couldn't fit, or whose date was refused (outside the tournament)
-    overLimitMatchUpIds, // array - matchUps exceeding participant limits
+    scheduledMatchUpIds, // by date - { [date]: matchUpIds } that were scheduled
+    noTimeMatchUpIds, // by date - { [date]: matchUpIds } that couldn't fit, or whose date was refused (outside the tournament)
+    overLimitMatchUpIds, // by date - { [date]: matchUpIds } exceeding participant limits
     requestConflicts); // by date - { [date]: [{ request, scheduleTimes, matchUpIds }] }, one per request broken
 }
 ```
@@ -478,7 +479,7 @@ const result = engine.scheduleProfileRounds({
 });
 
 console.log('Scheduled dates:', result.scheduledDates);
-console.log('No time for:', result.noTimeMatchUpIds.length, 'matchUps');
+console.log('No time for:', Object.values(result.noTimeMatchUpIds).flat().length, 'matchUps');
 ```
 
 **Schedule Specific Dates**:
@@ -521,7 +522,7 @@ const result = engine.scheduleProfileRounds({
   dryRun: true,
 });
 
-console.log('Would schedule:', result.scheduledMatchUpIds.length, 'matchUps');
+console.log('Would schedule:', Object.values(result.scheduledMatchUpIds).flat().length, 'matchUps');
 console.log('Request conflicts:', result.requestConflicts);
 ```
 
@@ -806,12 +807,17 @@ console.log('Would fail:', result.notRescheduled.length);
 
 ### bulkUpdatePublishedEventIds
 
-Returns filtered array of publishedEventIds from all eventIds included in a bulk matchUp status update. Useful for determining which events need re-publishing after bulk scoring.
+On [publishingGovernor](./publishing-governor.md); the engine route is the same.
+
+A read-only query: returns the eventIds, among those the outcomes of a bulk matchUp status update name, whose event
+has at least one of the named draws published. It writes nothing. Useful for determining which events need
+re-publishing after bulk scoring.
 
 ```js
-const { publishedEventIds } = engine.bulkUpdatePublishedEventIds({
-  outcomes, // array of matchUp outcomes
+const { publishedEventIds, eventIdPublishedDrawIdsMap } = engine.bulkUpdatePublishedEventIds({
+  outcomes, // required - array of matchUp outcomes; each { eventId, drawId } is read
 });
+// eventIdPublishedDrawIdsMap: { [eventId]: drawIds } - every drawId the outcomes name, per eventId
 
 // Re-publish affected events
 publishedEventIds.forEach((eventId) => {
@@ -829,7 +835,8 @@ Updates court assignments for multiple matchUps at once.
 
 ```js
 engine.bulkUpdateCourtAssignments({
-  courtAssignments, // required - array of {matchUpId, courtId}
+  courtAssignments, // required - array of { tournamentId, drawId, matchUpId, courtId? }; no courtId removes the court
+  courtDayDate, // date string of the court assignment
 });
 ```
 
@@ -845,9 +852,15 @@ Clears schedule information from a specific matchUp.
 engine.clearMatchUpSchedule({
   matchUpId, // required
   drawId, // optional - optimizes lookup, triggers draw modification notice
-  scheduleAttributes, // optional - timeItem types to clear (timeItemConstants); default: every schedule item
+  scheduleAttributes, // optional - timeItem types to clear (timeItemConstants); default below
+  overrideScheduleLock, // optional boolean - clear a locked matchUp; otherwise it is refused with SCHEDULE_LOCKED
 });
 ```
+
+The default `scheduleAttributes` are `ALLOCATE_COURTS`, `ASSIGN_COURT`, `ASSIGN_VENUE`, `SCHEDULED_DATE`,
+`SCHEDULED_TIME`, `START_TIME`, `END_TIME`, `RESUME_TIME` and `STOP_TIME`. Anything not listed survives, including
+`courtOrder`, `courtAnnotation`, `timeModifiers`, `homeParticipantId` and assigned officials, scorekeepers and
+timekeepers; pass those item types to clear them. Clearing the court, date or time also clears `calledAt`.
 
 #### clearMatchUpSchedule Examples
 
@@ -884,14 +897,17 @@ engine.clearScheduledMatchUps({
   scheduledDates, // optional - array of dates to clear
   venueIds, // optional - array of venueIds to clear
   scheduleAttributes, // optional - which matchUps qualify (see below); default ['scheduledDate', 'scheduledTime', 'courtOrder']
-  ignoreMatchUpStatuses, // optional - matchUp statuses to skip
+  ignoreMatchUpStatuses, // optional - matchUp statuses to skip; default: completed statuses (completedMatchUpStatuses)
+  overrideScheduleLock, // optional boolean - also clear locked matchUps
 });
+// → { success, clearedScheduleCount, lockedMatchUpIds? } - lockedMatchUpIds: locked matchUps left as they were
 ```
 
 `scheduleAttributes` selects matchUps, it does not limit what is cleared: a matchUp qualifies when its schedule has
-any of the listed attributes (schedule field names such as `'scheduledTime'`), and **every** schedule attribute of a
-qualifying matchUp is cleared, its date included. To clear only some attributes, use `clearMatchUpSchedule` per
-matchUp.
+any of the listed attributes (schedule field names such as `'scheduledTime'`), and its whole placement is cleared:
+`allocatedCourts`, `courtId`, `venueId`, `courtAnnotation`, `courtOrder`, `scheduledDate`, `scheduledTime` and
+`calledAt`. Officials, `timeModifiers` and other schedule items are kept. To clear only some attributes, use
+`clearMatchUpSchedule` per matchUp.
 
 #### clearScheduledMatchUps Examples
 
@@ -920,7 +936,7 @@ engine.clearScheduledMatchUps({
 });
 ```
 
-**Skip Completed MatchUps**:
+**Skip Only Some Statuses** (a list replaces the default, which skips every completed status):
 
 ```js
 import { matchUpStatusConstants } from 'competition-factory';
@@ -942,9 +958,8 @@ engine.clearScheduledMatchUps({
 Calculates scheduling times based on match duration and court availability.
 
 ```js
-const { times } = engine.calculateScheduleTimes({
+const { venueId, scheduleTimes, dateScheduledMatchUpIds, dateTimedMatchUpIds } = engine.calculateScheduleTimes({
   scheduleDate, // required
-  matchUpIds, // required
   venueIds, // optional
   periodLength, // optional - minutes per period; else the smallest defaultPeriodLength the tournaments' scheduling policies state, else 30 or the average plus recovery when shorter
 });
@@ -1000,9 +1015,17 @@ const { rows, courtPrefix } = engine.courtGridRows({
 Finds format timing for a specific matchUp format.
 
 ```js
-const { timing } = engine.findMatchUpFormatTiming({
+const { averageMinutes, recoveryMinutes, typeChangeRecoveryMinutes } = engine.findMatchUpFormatTiming({
   matchUpFormat, // required
+  eventId, // optional - the event whose scheduling policy applies
+  drawId, // optional - the draw whose scheduling policy applies (wins over the event's and the tournament's)
+  eventType, // optional
+  categoryName, // optional
+  categoryType, // optional
+  defaultAverageMinutes, // optional - used when no policy states averageMinutes
+  defaultRecoveryMinutes, // optional - used when no policy states recoveryMinutes (default: 0)
 });
+// also overnightMinutes: minimum rest across a day boundary, undefined when no policy configures it
 ```
 
 ---
@@ -1024,8 +1047,10 @@ const { venue } = engine.findVenue({
 Generates booking objects for scheduled matchUps.
 
 ```js
-const { bookings } = engine.generateBookings({
-  scheduleDate, // required
+const { bookings, relevantMatchUps, dateScheduledMatchUps } = engine.generateBookings({
+  matchUps, // required unless dateScheduledMatchUps is given - in-context matchUps
+  dateScheduledMatchUps, // optional - matchUps already filtered to the date; else derived from matchUps
+  scheduleDate, // optional - only matchUps scheduled on this date are booked
   periodLength, // optional - carried on each booking; else the tournaments' scheduling policy defaultPeriodLength, else derived
 });
 ```
@@ -1062,9 +1087,10 @@ const { matchUpsToSchedule } = engine.getMatchUpsToSchedule({ matchUps, orderedM
 Returns scheduling requests for persons (officials, participants).
 
 ```js
-const { requests } = engine.getPersonRequests({
-  personId, // optional - filter by person
+const { personRequests } = engine.getPersonRequests({
+  requestType, // optional - only requests of this type
 });
+// personRequests: { [personId]: requests }
 ```
 
 ---
@@ -1074,8 +1100,8 @@ const { requests } = engine.getPersonRequests({
 Returns rounds from a scheduling profile.
 
 ```js
-const { rounds } = engine.getProfileRounds({
-  scheduleDate, // optional - filter by date
+const { profileRounds, segmentedRounds } = engine.getProfileRounds({
+  schedulingProfile, // optional - defaults to the tournament's stored scheduling profile
 });
 ```
 
@@ -1086,13 +1112,17 @@ const { rounds } = engine.getProfileRounds({
 Returns detailed information about scheduled rounds.
 
 ```js
-const { details } = engine.getScheduledRoundsDetails();
+const { scheduledRoundsDetails, greatestAverageMinutes, orderedMatchUpIds, minutesMap } =
+  engine.getScheduledRoundsDetails({
+    rounds, // required - array of profile rounds
+    periodLength, // optional (default: 30)
+  });
 ```
-
----
 
 A round that cannot be detailed is listed in an additive `roundErrors` array and its position
 in the rounds holds `undefined`, so the other rounds still schedule.
+
+---
 
 ### getSchedulingProfile
 
@@ -1296,8 +1326,10 @@ const { court, venue } = engine.publicFindCourt({
 Removes a booking from the court grid.
 
 ```js
-engine.removeCourtGridBooking({
-  bookingId, // required
+const { booking } = engine.removeCourtGridBooking({
+  courtId, // required
+  scheduledDate, // required - date string (YYYY-MM-DD)
+  courtOrder, // required - the grid row the booking starts on
 });
 ```
 
@@ -1358,9 +1390,10 @@ Removes court assignment from a matchUp while preserving other schedule details.
 ```js
 engine.removeMatchUpCourtAssignment({
   tournamentId, // optional - for multi-tournament scenarios
-  courtDayDate, // required - date string
+  courtDayDate, // optional - date string
   matchUpId, // required
   drawId, // required
+  courtId, // optional - TEAM matchUp: the court to take out of its allocation; absent, all of them
 });
 ```
 
@@ -1636,7 +1669,7 @@ Designates a home participant for a matchUp (for home/away displays).
 engine.setMatchUpHomeParticipantId({
   matchUpId, // required
   drawId, // required
-  participantId, // required
+  homeParticipantId, // required - must be the participantId of one of the matchUp's sides, else INVALID_PARTICIPANT_ID
 });
 ```
 
@@ -1649,6 +1682,8 @@ Toggles participant check-in status for scheduling.
 ```js
 engine.toggleParticipantCheckInState({
   participantId, // required
+  matchUpId, // required
+  drawId, // required
 });
 ```
 
@@ -1659,7 +1694,7 @@ engine.toggleParticipantCheckInState({
 Validates a scheduling profile for errors or conflicts.
 
 ```js
-const { valid, errors } = engine.validateSchedulingProfile({
+const { valid, error, info } = engine.validateSchedulingProfile({
   schedulingProfile, // required
 });
 ```
@@ -2128,7 +2163,8 @@ const { readiness } = tournamentEngine.getMatchUpReadiness({ matchUpId });
 | `matchUps`  | HydratedMatchUp[] | optional; supply hydrated matchUps to avoid a second resolution |
 
 Returns `{ readiness }`, either `{ evaluated: false, reason }` — `unknownMatchUp`, `bye`,
-`completed`, `notScheduled`, `noTime` — or `{ evaluated: true, findings }`. Each finding carries a
+`completed`, `notScheduled`, `noTime`, `timeNotPromised` (a recorded time the schedule does not commit to) — or
+`{ evaluated: true, findings }`. Each finding carries a
 `kind` of `overlap`, `dependency`, `recovery` or `undetermined`, a `severity`, the participants and
 matchUps involved, and a `notBefore` clock when the blocker can be projected. Findings are ordered
 strongest-first.
@@ -2163,8 +2199,8 @@ const { rest } = tournamentEngine.getParticipantRest({ matchUpId, asOf: new Date
 | `utcOffsetMinutes` | number            | fixed-offset fallback when no zone is available                            |
 | `matchUps`         | HydratedMatchUp[] | optional; as above                                                         |
 
-Returns `{ rest }`, either `{ evaluated: false, reason }` — adding `noAsOf` and `noDay` to the list
-above — or `{ evaluated: true, asOf, scheduledDate, rows }`, one row per individual, ordered
+Returns `{ rest }`, either `{ evaluated: false, reason }` — `unknownMatchUp`, `bye`, `completed`,
+`noParticipants`, `noAsOf` or `noDay` — or `{ evaluated: true, asOf, scheduledDate, rows }`, one row per individual, ordered
 worst-first. Every row names the ladder rung its anchor came from, so an inferred figure never reads
 as a measured one.
 

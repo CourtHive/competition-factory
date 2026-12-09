@@ -22,7 +22,7 @@ This eventGovernor query reads no tournament state, so it is also on `tools`, th
 
 Adds a drawDefinition to an event in a tournamentRecord. Called after [generateDrawDefinition](/docs/governors/generation-governor#generatedrawdefinition). See examples: [Complete Example](../concepts/events/entries.mdx#complete-example), [Creating Draws from Flight Profiles](../concepts/events/flights.mdx#creating-draws-from-flight-profiles), [Complete Example](../concepts/events/flights.mdx#complete-example).
 
-A draw whose entries exceed a matched sanction's `maxWildcards` (`WILDCARD` entries) or `maxAlternates` (`ALTERNATE` entries) is refused before anything is stored, with `{ error: NO_STAGE_SPACE_AVAILABLE_FOR_ENTRY_STATUS, context: { entryStatus, stage, limit, count, participantIds } }`, where `participantIds` are the entries beyond the limit. `AD_HOC` draws, unsanctioned events and events the constraints do not match are unaffected.
+A draw whose entries exceed a matched sanction's `maxWildcards` (`WILDCARD` entries) or `maxAlternates` (`ALTERNATE` entries) is refused before anything is stored, with `{ error: NO_STAGE_SPACE_AVAILABLE_FOR_ENTRY_STATUS, context: { entryStatus, stage, limit, count, participantIds } }`, where `participantIds` are the entries beyond the limit. Unsanctioned events and events the constraints do not match are unaffected; `AD_HOC` draws are not exempt.
 
 When more than one of the constraints' events matches the event, the first in their list applies. The limits are checked `WILDCARD` first, then `ALTERNATE`, and for each status stage by stage in the order the draw's entries first name the stage (`MAIN` when an entry states none); the refusal names the first limit exceeded, with `info` `'<entryStatus> entries exceed the sanctioned limit'`. A participant entered twice in one stage with the same status counts once. The check comes after the entries are validated against the flight and before the existing-`drawId` check (`DRAW_ID_EXISTS`).
 
@@ -35,10 +35,13 @@ if (!error) {
     modifyEventEntries, // event.entries[{entryStatus}] are modified to match draw.entries[{entryStatus}]
     existingDrawCount, // number of draws that exist in the event, used to check that two clients don't attempt to add simultaneously
     allowReplacement, // optional - defaults to false
-    checkEntryStatus, // optional - defualts to false
+    checkEntryStatus, // optional - defaults to false
     drawDefinition,
     eventId,
     flight, // optional - pass flight definition object for integrity check
+    force, // optional - permit replacing a draw that has scores present; otherwise refused with SCORES_PRESENT
+    constraintOverrides, // optional - override the sanctioned draw composition constraints
+    suppressNotifications, // optional boolean
   });
 }
 ```
@@ -135,13 +138,13 @@ engine.attachFlightProfile({ flightProfile, eventId });
 
 ## deleteDrawDefinitions
 
-Remove `drawDefinitions` from an `event`. An audit timeItem is added to the tournamentRecord whenever this method is called. If `autoPublish: true` (default behavior) then if a deleted draw was published then the `event` to which it belongs will be re-published. See examples: [Resolving Events from Draw IDs](../engines/engine-middleware.md#resolving-events-from-draw-ids).
+Remove `drawDefinitions` from an `event`. The deletion is announced as an `AUDIT` notice to subscribers of that topic; nothing is written to the tournamentRecord. It is recorded on the `event` only when `engine.saveDrawDeletions(true)` has been called (off by default) and no audit authority server is set: as a `drawDeletions` timeItem when `AUDIT` is subscribed, otherwise in the `drawDeletions` extension with `auditData`. If `autoPublish: true` (default behavior) then if a deleted draw was published then the `event` to which it belongs will be re-published. See examples: [Resolving Events from Draw IDs](../engines/engine-middleware.md#resolving-events-from-draw-ids).
 
 ```js
 engine.deleteDrawDefinitions({
   autoPublish, // optional - defaults to true.
   eventDataParams, // optional - params to pass to `getEventData` for regeneration of remaining draws
-  auditData, // object with attributes to be added to drawDeletions extension
+  auditData, // object with attributes to be added to drawDeletions extension (only when saveDrawDeletions is on)
   drawIds: [drawId],
   eventId,
   force, // boolean - override error when scores present
@@ -165,7 +168,7 @@ Removes flight from `event` flightProfile as well as associated `drawDefinition`
 ```js
 engine.deleteFlightAndFlightDraw({
   autoPublish, // optional - defaults to true.
-  auditData, // object with attributes to be added to drawDeletions extension
+  auditData, // object with attributes to be added to drawDeletions extension (only when saveDrawDeletions is on)
   eventId,
   drawId,
   force, // boolean - override error when scores present
@@ -180,7 +183,7 @@ Removes flightProfiles and all associated drawDefinitions from a specified event
 
 ```js
 engine.deleteFlightProfileAndFlightDraws({
-  auditData, // object with attributes to be added to drawDeletions extension
+  auditData, // object with attributes to be added to drawDeletions extension (only when saveDrawDeletions is on)
   eventId,
   force, // boolean - override error when scores present
 });
@@ -368,15 +371,17 @@ const { scaledEntries } = engine.getScaledEntries({
 ## modifyEvent
 
 ```js
-event.modifyEvent({
+engine.modifyEvent({
   eventUpdates: {
-    eventGender, // optional - must validate against current event entries, if any
+    gender, // optional - must validate against current event entries, if any
     eventType, // optional - must validate against current event entries, if any
     eventName, // optional
     startDate, // optional - must fall within tournament dates
     category, // optional - must validate against current event entries, if any
     endDate, // optional - must fall within tournament dates
     entryProfile, // optional - merged into event.entryProfile; null clears it (see below)
+    competitionFormat, // optional - sport rules for the event; null clears it
+    eventOtherIds, // optional - replaces the event's identities in other systems; null clears them
   },
   eventId,
 });
@@ -437,9 +442,10 @@ event's own `eventId` when it has no category. Every reader resolves the same ke
 `getEventMatchUpFormatTiming` and the auto-schedulers), so an event with no category is scheduled by its override and
 other events stay on the policy.
 
-The minutes are stored under the event's type (`minutes: { [eventType]: n }`). For a TEAM event that is `TEAM`; its
-SINGLES and DOUBLES lines read the `TEAM` minutes when they state none for their own type, so the override times every
-line of the event that plays the format.
+The minutes are stored under the event's type (`minutes: { [eventType]: n }`). For a TEAM event they are stored under
+`default`; its SINGLES and DOUBLES lines read the `default` minutes when they state none for their own type, so the
+override times every line of the event that plays the format. An override stored under `TEAM` by an earlier release is
+read as `default`.
 
 ---
 
@@ -462,6 +468,8 @@ engine.modifyPairAssignment({
 
 ## modifyTieFormat
 
+On [tieFormatGovernor](./tie-format-governor.md); the engine route is the same.
+
 Both modifies the `tieFormat` on the target `event`, `drawDefinition`, `structure` or `matchUp` and adds/deletes `tieMatchUps` as necessary.
 
 ```js
@@ -478,6 +486,8 @@ engine.modifyTieFormat({
 ---
 
 ## promoteAlternates
+
+On [entriesGovernor](./entries-governor.md); the engine route is the same.
 
 Promotes alternates to direct acceptance in the order given, each placed after the accepted entries. See
 [entries governor: promoteAlternates](/docs/governors/entries-governor#promotealternates) for positions, draws and flights.
@@ -506,6 +516,8 @@ engine.refreshEventDrawOrder({ eventId });
 ---
 
 ## removeEventEntries
+
+On [entriesGovernor](./entries-governor.md); the engine route is the same.
 
 Removes `event.entries` with integrity checks.
 
@@ -666,6 +678,8 @@ engine.updateDrawIdsOrder({
 
 ## getEventData
 
+On [publishingGovernor](./publishing-governor.md); the engine route is the same.
+
 Returns comprehensive event data including all draws, participants, and matchUps, formatted for public display. This method is documented in full on the Publishing Governor page.
 
 See [Publishing Governor](/docs/governors/publishing-governor#geteventdata) for full documentation.
@@ -680,6 +694,8 @@ const { eventData, participants } = engine.getEventData({
 ---
 
 ## addEventExtension
+
+On [tournamentGovernor](./tournament-governor.md); the engine route is the same.
 
 Adds an extension to an event. Extensions are custom metadata objects attached to tournament elements.
 
