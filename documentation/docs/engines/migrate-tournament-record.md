@@ -92,6 +92,7 @@ For lifecycle timeItems (`START_TIME` / `STOP_TIME` / `RESUME_TIME` / `END_TIME`
 type MigrateTournamentRecordArgs = {
   tournamentRecord: Tournament;
   clearLegacy?: boolean; // default: true
+  scope?: 'drawShape'; // apply only the lossless structure/link normalization for the strict draw schema
 };
 ```
 
@@ -117,6 +118,7 @@ type MigrationResult = {
     matchUpScheduleTimeItems: number;
     matchUpCheckIns: number;
     drawPositions: number;
+    drawShapeFields: number; // legacy draw-shape fields removed (only when clearLegacy)
     goesTo: number; // draws given their progression edges or finishing rounds
     participantPresence: number;
     penaltyLabels: number;
@@ -124,8 +126,15 @@ type MigrationResult = {
     courts: number;
   };
   totalPromoted: number; // sum across all categories
-  // present only when a draw was left without its edges because of a malformed link
-  warnings?: { code: 'GOES_TO_NOT_STORED'; drawId: string; eventId?: string; error?: ErrorType; info?: unknown }[];
+  // present only when a draw was left without its edges because of a malformed link (GOES_TO_NOT_STORED), or a
+  // draw's legacy shape is ambiguous and was left for an operator to inspect (DRAW_SHAPE_CONFLICT)
+  warnings?: {
+    code: 'GOES_TO_NOT_STORED' | 'DRAW_SHAPE_CONFLICT';
+    drawId: string;
+    eventId?: string;
+    error?: ErrorType;
+    info?: unknown;
+  }[];
   success: true;
   // ResultType base — error?: ErrorType if input was invalid
 };

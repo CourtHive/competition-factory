@@ -38,8 +38,8 @@ Paths follow RFC 6901 JSON Pointer:
 
 - Root is the empty string `""`.
 - Segments are joined by `/`.
-- `~` in a key is escaped to `~0`.
-- `/` in a key is escaped to `~1` (this comes first in escape order so `~` doesn't get double-escaped).
+- `~` in a key is escaped to `~0` (this comes first in escape order, so the `~` of a `~1` is not escaped again).
+- `/` in a key is escaped to `~1`.
 
 ```ts
 // "events" key → "/events"
@@ -83,5 +83,5 @@ Single tree walk, O(n) over the combined node count of `before` and `after`. The
 ## Limitations
 
 - **Forward-only.** No `applyPatch` is shipped today — patches are produced for display / shipping to a patcher that already exists in the consumer.
-- **Reference equality on objects.** Two distinct objects with identical contents diff as `replace` at the parent, not no-op. This matches the dryRun caller — both inputs come from a fresh `makeDeepCopy`, so the comparison is content-driven once you've walked into the leaves.
+- **Structural comparison.** Objects and arrays are compared by content, recursively: two distinct objects with identical contents produce no ops (`[]`).
 - **`NaN === NaN` treated as equal.** Leaf comparison normalizes `NaN` so spurious `replace` ops don't appear when both before and after carry it.

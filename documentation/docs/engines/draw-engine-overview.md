@@ -2,14 +2,14 @@
 title: Draw Engine
 ---
 
-The **_drawEngine_** generates drawDefinitions and matchUp results, managing participant movement within and between structures. Participants, however, are not necessary for the operations performed by the **_drawEngine_**, and reference to `participantIds` only occurs in two places:
+There is no separate `drawEngine` in 8.0.0: draws are generated and scored through `tournamentEngine` (the draws, generation and matchUp governors). This page describes how that draw logic generates drawDefinitions and matchUp results, managing participant movement within and between structures. Participants, however, are not necessary for the draw logic, and reference to `participantIds` only occurs in two places:
 
 1. `drawDefinition.entries`
 2. `drawDefinition.structures[#].positionAssignments`
 
 ## Participant "agnostic"
 
-The **_drawEngine_** is "participant agnostic", and doesn't know or care whether the participants moving through the `structures` of a draw are `participantType` INDIVIDUAL, PAIR or TEAM.
+The draw logic is "participant agnostic", and doesn't know or care whether the participants moving through the `structures` of a draw are `participantType` INDIVIDUAL, PAIR or TEAM.
 
 The logic governing participant movements between `matchUps` within `structures` requires only `drawPositions`; `positionAssignments` are used when requesting `matchUps` with "context" to add `sides` which include `participants`.
 
@@ -17,27 +17,34 @@ The logic governing participant movements between `matchUps` within `structures`
 
 Changing the `matchUpStatus` of a `matchUp` may affect other `matchUps` across the structures that make up a draw.
 
-Any attempt to change from a **_directing_** to a **_non-directing_** `matchUpStatus`, or vice-versa, causes the **_drawEngine_** to check the validity of the change and, if valid, to modify all affected `matchUps`.
+Any attempt to change from a **_directing_** to a **_non-directing_** `matchUpStatus`, or vice-versa, causes the engine to check the validity of the change and, if valid, to modify all affected `matchUps`.
 
 ## matchUpStatus effects
 
+The columns are the exported groupings `completedMatchUpStatuses`, `directingMatchUpStatuses`,
+`activeMatchUpStatuses` and `upcomingMatchUpStatuses` (see [Constants](../constants.mdx)).
+
 | `matchUpStatus` | Completed | Directing | Active | Upcoming |
 | --------------- | :-------: | :-------: | :----: | :------: |
-| BYE             |     x     |     x     |        |          |
-| RETIRED         |     x     |     x     |        |          |
-| DEFAULTED       |     x     |     x     |        |          |
-| COMPLETED       |     x     |     x     |        |          |
-| WALKOVER        |     x     |     x     |        |          |
-| DOUBLE_DEFAULT  |     x     |     -     |        |          |
-| DOUBLE_WALKOVER |     x     |     -     |        |          |
-| INCOMPLETE      |           |           |   x    |          |
-| IN_PROGRESS     |           |           |   x    |          |
-| SUSPENDED       |           |           |   x    |          |
+| BYE             |           |     x     |        |          |
+| RETIRED         |     x     |     x     |   x    |          |
+| DEFAULTED       |     x     |     x     |   x    |          |
+| COMPLETED       |     x     |     x     |   x    |          |
+| WALKOVER        |     x     |     x     |   x    |          |
+| DOUBLE_DEFAULT  |     x     |     x     |   x    |          |
+| DOUBLE_WALKOVER |     x     |     x     |   x    |          |
+| IN_PROGRESS     |           |           |   x    |    x     |
+| INCOMPLETE      |           |           |        |    x     |
+| SUSPENDED       |           |           |        |    x     |
+| CHALLENGED      |           |           |        |    x     |
 | TO_BE_PLAYED    |           |           |        |    x     |
-| NOT_PLAYED      |           |           |        |    x     |
-| CANCELLED       |           |           |        |          |
-| ABANDONED       |           |           |        |          |
-| DEAD_RUBBER     |           |           |        |          |
+| NOT_PLAYED      |           |           |        |          |
+| AWAITING_RESULT |           |           |        |          |
+| ABANDONED       |     x     |           |   x    |          |
+| CANCELLED       |     x     |           |        |          |
+| DEAD_RUBBER     |     x     |           |        |          |
+
+`DOUBLE_WALKOVER` and `DOUBLE_DEFAULT` are directing because of the `WALKOVER` they produce in the next round.
 
 ## Single structure effects
 

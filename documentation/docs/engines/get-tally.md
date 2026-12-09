@@ -36,10 +36,10 @@ Under the hood the helper is a thin wrapper around `firstClassOrExtension({ elem
 type GetTallyArgs = { positionAssignment?: any };
 ```
 
-| `error.code`                   | When                                                                        |
-| ------------------------------ | --------------------------------------------------------------------------- |
-| `MISSING_POSITION_ASSIGNMENTS` | `positionAssignment` argument was missing                                   |
-| `NOT_FOUND`                    | Neither `positionAssignment.tally` nor the legacy extension carried a value |
+| `error.code`                       | When                                                                        |
+| ---------------------------------- | --------------------------------------------------------------------------- |
+| `ERR_MISSING_POSITION_ASSIGNMENTS` | `positionAssignment` argument was missing                                   |
+| `ERR_NOT_FOUND`                    | Neither `positionAssignment.tally` nor the legacy extension carried a value |
 
 Errors come back as the legacy `{ error: { code } }` envelope; wrap with [`unwrap()`](./unwrap.md) if you want them as typed exceptions.
 

@@ -2,7 +2,7 @@
 title: Officiating Engine
 ---
 
-```js
+```ts
 import { officiatingEngine } from 'competition-factory';
 ```
 
@@ -88,13 +88,13 @@ stateDiagram-v2
 
 Clears all official records from engine state.
 
-```js
+```ts
 officiatingEngine.reset();
 ```
 
 ### getState / setState
 
-```js
+```ts
 // Get all records (deep copy)
 const { officialRecords } = officiatingEngine.getState();
 
@@ -106,14 +106,19 @@ officiatingEngine.setState(officialRecords);
 
 When multiple records are loaded, set the active record for method calls that don't specify an `officialRecordId`.
 
-```js
+```ts
 officiatingEngine.setActiveOfficialRecordId('rec-001');
 const activeId = officiatingEngine.getActiveOfficialRecordId();
 ```
 
 ### setOfficialRecord / removeOfficialRecord
 
-```js
+```ts
+const { officialRecord } = officiatingEngine.createOfficialRecord({
+  personId: 'person-001',
+  officialRecordId: 'rec-001',
+});
+
 // Upsert a single record
 officiatingEngine.setOfficialRecord(officialRecord);
 
@@ -131,7 +136,7 @@ All mutations accept either `officialRecordId` (resolved from engine state) or `
 
 Creates a new `OfficialRecord`, sets it in state, and makes it the active record.
 
-```js
+```ts
 const { officialRecord } = officiatingEngine.createOfficialRecord({
   personId: 'person-001', // required
   organisationId: 'ITF', // optional
@@ -145,7 +150,7 @@ const { officialRecord } = officiatingEngine.createOfficialRecord({
 
 #### addCertification
 
-```js
+```ts
 const { certification } = officiatingEngine.addCertification({
   organisationId: 'ITF', // required
   certificationFamily: 'UMPIRE', // required
@@ -160,7 +165,7 @@ const { certification } = officiatingEngine.addCertification({
 
 #### modifyCertification
 
-```js
+```ts
 officiatingEngine.modifyCertification({
   certificationId: 'cert-001',
   updates: { validUntil: '2029-12-31', notes: 'Renewed' },
@@ -169,7 +174,7 @@ officiatingEngine.modifyCertification({
 
 #### removeCertification
 
-```js
+```ts
 officiatingEngine.removeCertification({ certificationId: 'cert-001' });
 ```
 
@@ -177,7 +182,7 @@ officiatingEngine.removeCertification({ certificationId: 'cert-001' });
 
 Validates the transition against `VALID_CERTIFICATION_TRANSITIONS` before applying. Records a `statusHistory` entry with timestamp.
 
-```js
+```ts
 officiatingEngine.transitionCertificationStatus({
   certificationId: 'cert-001',
   toStatus: 'SUSPENDED',
@@ -192,7 +197,7 @@ officiatingEngine.transitionCertificationStatus({
 
 #### addEvaluation
 
-```js
+```ts
 const { evaluation } = officiatingEngine.addEvaluation({
   evaluatorPersonId: 'person-002', // required — who is evaluating
   overallRating: 4.2, // required
@@ -213,7 +218,7 @@ const { evaluation } = officiatingEngine.addEvaluation({
 
 Only editable in `DRAFT` or `REJECTED` status.
 
-```js
+```ts
 officiatingEngine.modifyEvaluation({
   evaluationId: 'eval-001',
   updates: { overallRating: 4.5, comments: 'Updated assessment' },
@@ -222,7 +227,7 @@ officiatingEngine.modifyEvaluation({
 
 #### removeEvaluation
 
-```js
+```ts
 officiatingEngine.removeEvaluation({ evaluationId: 'eval-001' });
 ```
 
@@ -230,7 +235,7 @@ officiatingEngine.removeEvaluation({ evaluationId: 'eval-001' });
 
 When transitioning to `SUBMITTED`, validates that all required criteria scores are present (if an evaluation policy is attached).
 
-```js
+```ts
 officiatingEngine.transitionEvaluationStatus({
   evaluationId: 'eval-001',
   toStatus: 'SUBMITTED',
@@ -245,7 +250,7 @@ officiatingEngine.transitionEvaluationStatus({
 
 #### assignOfficial
 
-```js
+```ts
 const { assignment } = officiatingEngine.assignOfficial({
   tournamentId: 'tourn-001', // required
   roleSubtype: 'CHAIR_UMPIRE', // required
@@ -259,13 +264,13 @@ const { assignment } = officiatingEngine.assignOfficial({
 
 #### removeOfficialAssignment
 
-```js
+```ts
 officiatingEngine.removeOfficialAssignment({ assignmentId: 'assign-001' });
 ```
 
 #### transitionAssignmentStatus
 
-```js
+```ts
 officiatingEngine.transitionAssignmentStatus({
   assignmentId: 'assign-001',
   toStatus: 'CONFIRMED',
@@ -280,7 +285,7 @@ officiatingEngine.transitionAssignmentStatus({
 
 #### addSuspension
 
-```js
+```ts
 const { suspension } = officiatingEngine.addSuspension({
   organisationId: 'ITF', // optional
   suspensionType: 'MISCONDUCT', // optional
@@ -292,7 +297,7 @@ const { suspension } = officiatingEngine.addSuspension({
 
 #### removeSuspension
 
-```js
+```ts
 officiatingEngine.removeSuspension({ suspensionId: 'susp-001' });
 ```
 
@@ -304,7 +309,7 @@ officiatingEngine.removeSuspension({ suspensionId: 'susp-001' });
 
 Defines organisational prerequisites for a certification level. Used by `getOfficialEligibility` to check readiness.
 
-```js
+```ts
 officiatingEngine.addCertificationRequirement({
   certificationFamily: 'UMPIRE',
   certificationLevel: 'GOLD_BADGE',
@@ -327,15 +332,18 @@ federations administer this — the factory cannot infer that an official coache
 
 #### addConflictDeclaration / removeConflictDeclaration
 
-```js
+```ts
+const officialRecordId = officiatingEngine.createOfficialRecord({ personId: 'person-001' }).officialRecord
+  .officialRecordId;
+
 // At least one of personId / participantId / organisationId is REQUIRED — a declaration that
 // identifies nobody can never match a participant.
-officiatingEngine.addConflictDeclaration({
+const { declarationId } = officiatingEngine.addConflictDeclaration({
   officialRecordId,
   personId: 'person-042',
   relationship: 'COACH',
 });
-// → { success: true, declaration }
+// → { success: true, declaration, declarationId }
 
 officiatingEngine.removeConflictDeclaration({ officialRecordId, declarationId });
 ```
@@ -344,11 +352,15 @@ officiatingEngine.removeConflictDeclaration({ officialRecordId, declarationId })
 
 Evaluates the official against a supplied participant list.
 
-```js
+```ts
+const officialRecordId = officiatingEngine.createOfficialRecord({ personId: 'person-001' }).officialRecord
+  .officialRecordId;
+const policyDefinitions = fixtures.policies.POLICY_OFFICIATING_CONFLICT_OF_INTEREST;
+
 officiatingEngine.getOfficialConflicts({
   officialRecordId,
   participants, // the participants to check against
-  nationalityCode, // optional — required for the NATIONALITY rule
+  nationalityCode: 'FRA', // optional — required for the NATIONALITY rule
   policyDefinitions, // POLICY_OFFICIATING_CONFLICT_OF_INTEREST or a variant
 });
 // → { success: true, conflicts, blocked }
@@ -362,12 +374,14 @@ The per-matchUp variant needs a `tournamentRecord` + `drawDefinition`, which off
 does not hold — this engine is an `OfficialRecord` aggregate. It is exposed on **`tournamentEngine`**,
 which resolves both from its own state:
 
-```js
+```ts
+const { officialRecord } = officiatingEngine.createOfficialRecord({ personId: 'person-001' });
+
 tournamentEngine.getMatchUpOfficialConflicts({
   drawId, // tournamentRecord + drawDefinition resolved from engine state
   matchUpId,
   officialRecord, // optional registry record
-  policyDefinitions,
+  policyDefinitions: fixtures.policies.POLICY_OFFICIATING_CONFLICT_OF_INTEREST,
 });
 // → { success, conflicts, blocked, checkedParticipants }
 ```
@@ -382,7 +396,7 @@ on `tournamentEngine`.
 
 Attaches a structured evaluation template to the official record. Two evaluation policies are published by the catalogue package (`@courthive/competition-catalogue`): `TEMPLATE_OFFICIATING_EVALUATION_CHAIR_UMPIRE` and `TEMPLATE_OFFICIATING_EVALUATION_REFEREE`.
 
-```js
+```ts
 import { TEMPLATE_OFFICIATING_EVALUATION_CHAIR_UMPIRE } from '@courthive/competition-catalogue';
 import { fixtures } from 'competition-factory';
 
@@ -426,10 +440,10 @@ Policy structure:
 
 Returns the full `OfficialRecord` structure.
 
-```js
+```ts
 const { officialRecord } = officiatingEngine.getOfficialRecord();
 // or with explicit ID
-const { officialRecord } = officiatingEngine.getOfficialRecord({ officialRecordId: 'rec-001' });
+const { officialRecord: byId } = officiatingEngine.getOfficialRecord({ officialRecordId: 'rec-001' });
 ```
 
 ---
@@ -438,7 +452,7 @@ const { officialRecord } = officiatingEngine.getOfficialRecord({ officialRecordI
 
 Returns certifications with optional filtering.
 
-```js
+```ts
 const { certifications } = officiatingEngine.getOfficialCertifications({
   certificationFamily: 'UMPIRE', // optional
   certificationLevel: 'GOLD_BADGE', // optional
@@ -453,7 +467,7 @@ const { certifications } = officiatingEngine.getOfficialCertifications({
 
 Checks whether a specific certification is currently valid (status, date range).
 
-```js
+```ts
 const { valid, reasons, certification } = officiatingEngine.validateCertification({
   certificationId: 'cert-001',
   asOfDate: '2026-06-15', // optional — defaults to today
@@ -468,7 +482,7 @@ const { valid, reasons, certification } = officiatingEngine.validateCertificatio
 
 Returns all evaluations, optionally filtered.
 
-```js
+```ts
 const { evaluations } = officiatingEngine.getEvaluations();
 ```
 
@@ -478,11 +492,11 @@ const { evaluations } = officiatingEngine.getEvaluations();
 
 Computes aggregate statistics from `APPROVED` evaluations.
 
-```js
+```ts
 const { summary } = officiatingEngine.getEvaluationSummary({
   policyName: 'ITF_CHAIR_UMPIRE_EVALUATION', // optional — filter by policy
 });
-// summary: { evaluationCount: number, averageRating: number }
+// summary: { evaluationCount: number, averageRating: number, latestRating?: number, latestDate?: string }
 ```
 
 ---
@@ -491,7 +505,7 @@ const { summary } = officiatingEngine.getEvaluationSummary({
 
 Converts an evaluation policy into a flat array of form fields for UI rendering.
 
-```js
+```ts
 const { fields, evaluationPolicy } = officiatingEngine.getEvaluationTemplate({
   policyName: 'ITF_CHAIR_UMPIRE_EVALUATION', // resolves from record's policies
 });
@@ -506,7 +520,7 @@ Can also accept `evaluationPolicy` directly (without an official record).
 
 Checks whether an official meets all requirements for a given certification.
 
-```js
+```ts
 const { eligible, reasons } = officiatingEngine.getOfficialEligibility({
   certificationFamily: 'UMPIRE',
   certificationLevel: 'GOLD_BADGE', // optional
@@ -523,7 +537,7 @@ const { eligible, reasons } = officiatingEngine.getOfficialEligibility({
 
 Returns assignments with optional filtering.
 
-```js
+```ts
 const { assignments } = officiatingEngine.getOfficialAssignments({
   tournamentId: 'tourn-001', // optional
   roleSubtype: 'CHAIR_UMPIRE', // optional
@@ -537,7 +551,7 @@ const { assignments } = officiatingEngine.getOfficialAssignments({
 
 Batch-execute multiple directives with optional rollback on error and result piping between steps.
 
-```js
+```ts
 const result = officiatingEngine.executionQueue(
   [
     {
@@ -572,7 +586,7 @@ const result = officiatingEngine.executionQueue(
 
 All officiating constants are available via the aggregate export:
 
-```js
+```ts
 import { officiatingConstants } from 'competition-factory';
 
 const {

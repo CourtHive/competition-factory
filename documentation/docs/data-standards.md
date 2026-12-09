@@ -51,7 +51,7 @@ Nothing in the factory's API changes because of this, deliberately:
 |                                                                                     |                                                                                                                                                                                                         |
 | ----------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `TEMPLATE_SEEDING_ITF`, `TEMPLATE_SANCTIONING_ITF`, `TEMPLATE_RANKING_POINTS_ITF_*` | **ITF kept** — a template is named for what it models. 8.0.0 changed only the prefix, `POLICY_` to `TEMPLATE_`, so that a catalogue template is not mistaken for an engine default                      |
-| `ITF_JUNIOR`, `ITF_WHEELCHAIR`, `ITF_CHAIR` and peers                               | **unchanged** — enum values                                                                                                                                                                             |
+| `ITF_JUNIOR`, `ITF_WHEELCHAIR` and peers                                            | **unchanged** — enum values                                                                                                                                                                             |
 | `policyName: 'ITF SEEDING'`                                                         | **unchanged** — it is _data_. It is written into `appliedPolicies` on tournament records and consumers match attached policies on it, so changing the string would orphan every policy already attached |
 | `governingBodyId: 'itf'`                                                            | **unchanged** — persisted on `SanctioningRecord`                                                                                                                                                        |
 | `ITF W15`, `ITF M25`, `ITF J500`                                                    | **unchanged** — tournament level codes in active use                                                                                                                                                    |
@@ -173,18 +173,20 @@ All factory operations preserve CODES compliance, ensuring that tournament recor
 
 Because it is a third declaration it can drift from the other two, and drift here is consequential in both directions: a closed definition turns a CODES field added to the types but not mirrored in the schema into a loud validation failure, while an open one hides it.
 
-**Strictness is a stated convention, not an accident.** Of the 68 object definitions, **64 declare `additionalProperties: false`**. Four are deliberately open:
+**Strictness is a stated convention, not an accident.** Of the 136 object definitions, **130 declare `additionalProperties: false`**. Six do not:
 
-| definition     | why it is open                                                    |
-| -------------- | ----------------------------------------------------------------- |
-| `Extension`    | extensions carry caller-defined payloads by design                |
-| `Tournament`   | permissive pending the undeclared fields real records still carry |
-| `Venue`        | as above                                                          |
-| `Organisation` | as above                                                          |
+| definition              | why it is open                                                                                           |
+| ----------------------- | -------------------------------------------------------------------------------------------------------- |
+| `Extension`             | extensions carry caller-defined payloads by design                                                       |
+| `Tournament`            | permissive pending the undeclared fields real records still carry                                        |
+| `Venue`                 | as above                                                                                                 |
+| `Organisation`          | as above                                                                                                 |
+| `RoundRobinTallyPolicy` | deliberately extensible: the tally readers take members the stored policies do not show (its `$comment`) |
+| `SideExitProvenance`    | a map keyed by feeder or side number; its values are typed through `additionalProperties`                |
 
 Closing the three record-shaped definitions is **blocked rather than declined**: measured against the TODS fixtures, making them strict fails most of them and exposes undeclared fields carried by real records — `venueIds`, `deleted`, `Venue.parentOrganisation`, `Organisation.createdAt` / `updatedAt`, and others. Each needs a decision about whether it belongs in CODES before the definition can be closed around it.
 
-A producer writing CODES records should treat `additionalProperties: false` as the expected case and not rely on the four open definitions staying open.
+A producer writing CODES records should treat `additionalProperties: false` as the expected case and not rely on the open definitions staying open.
 
 **A closed definition is only loud if something validates the record that carries the field.** Until October 2026 the schema tests validated only records that held no exits, so `MatchUp.sideExitProvenance` and `PositionAssignment.byeFromPropagation`, which the engine writes on the first double exit, were missing from the schema without a failure. Twelve closed definitions lacked typed fields. Three tests now hold the declarations together:
 
