@@ -20,6 +20,15 @@ export type DrawIdPools = {
 };
 
 type PoolName = keyof DrawIdPools;
+type ContextName = PoolName | 'tieFormatUuids';
+type PoolShortfall = { supplied: number; required: number; shortfall: number };
+
+/** a refusal of the pools: `context` is keyed by the pool refused, never an open record */
+export type DrawIdPoolsRefusal = {
+  context?: { [name in ContextName]?: unknown };
+  error: ErrorType;
+  info: string;
+};
 type IdKind = 'structure' | 'matchUp';
 
 type Pool = {
@@ -89,7 +98,7 @@ export function drawIdPoolsRefusal(params: {
   matchUpUuids?: unknown;
   tieFormatUuids?: unknown;
   uuids?: unknown;
-}): { error: ErrorType; info: string; context?: Record<string, unknown> } | undefined {
+}): DrawIdPoolsRefusal | undefined {
   if (params?.uuids !== undefined)
     return {
       error: INVALID_VALUES,
@@ -102,18 +111,20 @@ export function drawIdPoolsRefusal(params: {
     const pool = params?.[name];
     if (pool === undefined) continue;
     if (!Array.isArray(pool) || pool.some((id) => typeof id !== 'string' || !id))
-      return {
-        error: INVALID_VALUES,
-        info: `${name} must be an array of non-empty strings`,
-        context: { [name]: pool },
-      };
+      return poolRefusal(name, pool, `${name} must be an array of non-empty strings`);
     for (const id of pool) {
-      if (seen.has(id)) return { error: INVALID_VALUES, info: `${name} repeats an id`, context: { [name]: id } };
+      if (seen.has(id)) return poolRefusal(name, id, `${name} repeats an id`);
       seen.add(id);
     }
   }
 
   return undefined;
+}
+
+function poolRefusal(name: ContextName, value: unknown, info: string): DrawIdPoolsRefusal {
+  const context: DrawIdPoolsRefusal['context'] = {};
+  context[name] = value;
+  return { error: INVALID_VALUES, info, context };
 }
 
 /**
@@ -125,7 +136,7 @@ export function drawIdPoolsRefusal(params: {
 export function withDrawIdPools<T extends { error?: ErrorType }>(
   pools: DrawIdPools,
   generate: () => T,
-): T | { error: ErrorType; info: string; context: Record<string, unknown> } {
+): T | DrawIdPoolsRefusal {
   const opened: Scope = {};
   for (const kind of ['structure', 'matchUp'] as const) {
     const ids = pools?.[POOL_NAMES[kind]];
@@ -155,9 +166,9 @@ export function withDrawIdPools<T extends { error?: ErrorType }>(
   const short = Object.values(opened).filter((pool) => pool.shortfall);
   if (!short.length) return result;
 
-  const context = Object.fromEntries(
-    short.map(({ name, supplied, shortfall }) => [name, { supplied, required: supplied + shortfall, shortfall }]),
-  );
+  const context: { [name in PoolName]?: PoolShortfall } = {};
+  for (const { name, supplied, shortfall } of short)
+    context[name] = { supplied, required: supplied + shortfall, shortfall };
   return {
     error: INSUFFICIENT_UUIDS,
     info: `${short.map(({ name }) => name).join(' and ')} too short for the draw generated`,

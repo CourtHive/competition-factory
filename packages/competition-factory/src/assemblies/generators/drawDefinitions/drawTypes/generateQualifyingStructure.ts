@@ -21,7 +21,7 @@ import { POLICY_TYPE_ROUND_NAMING } from '@Constants/policyConstants';
 import { ROUND_TARGET } from '@Constants/extensionConstants';
 import { GenerateDrawDefinitionArgs, PolicyDefinitions } from '@Types/factoryTypes';
 import { SUCCESS } from '@Constants/resultConstants';
-import type { DrawIdPools } from '@Tools/drawIdPools';
+import type { DrawIdPools, DrawIdPoolsRefusal } from '@Tools/drawIdPools';
 import {
   ErrorType,
   INVALID_VALUES,
@@ -149,19 +149,19 @@ function generateEliminationStructure(args: any) {
 
 type QualifyingStructureResult = {
   qualifyingDrawPositionsCount?: number;
-  context?: Record<string, unknown>;
   qualifiersCount?: number;
   structure?: Structure;
   error?: ErrorType;
   success?: boolean;
   link?: DrawLink;
-  info?: unknown;
 };
 
-export function generateQualifyingStructure(params: GenerateQualifyingStructureArgs): QualifyingStructureResult {
+export function generateQualifyingStructure(
+  params: GenerateQualifyingStructureArgs,
+): QualifyingStructureResult | DrawIdPoolsRefusal {
   // structure and matchUp ids come from their own pools, sized for what is generated: a short pool refuses
   const poolsRefusal = drawIdPoolsRefusal(params);
-  if (poolsRefusal) return decorateResult({ result: poolsRefusal, stack: 'generateQualifyingStructure' });
+  if (poolsRefusal) return poolsRefusal;
   return withDrawIdPools(params, () => buildQualifyingStructure(params));
 }
 

@@ -54,7 +54,8 @@ export function addQualifying(params: AddQualifyingArgs) {
   if (!params.drawDefinition) return { error: MISSING_DRAW_DEFINITION };
   if (!params.targetStructureId) return { error: MISSING_STRUCTURE_ID };
   const result = generateQualifyingStructure(params);
-  if (result.error) return result;
+  // a refusal of the id pools carries no structure
+  if (result.error || !('link' in result)) return result;
   const { structure, link } = result;
   if (!structure || !link) return { error: INVALID_VALUES };
 
