@@ -5,6 +5,7 @@ import { expect, test } from 'vitest';
 // constants
 import { INDIVIDUAL, TEAM_PARTICIPANT } from '@Constants/participantConstants';
 import { TEAM_EVENT, SINGLES_EVENT } from '@Constants/eventConstants';
+import { DESCENDING } from '@Constants/sortingConstants';
 import { RANKING } from '@Constants/scaleConstants';
 import { WTN } from '@Constants/ratingConstants';
 import {
@@ -224,11 +225,13 @@ test('scaledTeamAssignment with scaleAttributes sortOrder', () => {
   const individualParticipantIds = individuals.slice(0, 8).map((p) => p.participantId);
 
   const result = tournamentEngine.scaledTeamAssignment({
-    scaleAttributes: { scaleName: WTN, scaleType: RANKING, eventType: SINGLES_EVENT, sortOrder: 1 },
+    scaleAttributes: { scaleName: WTN, scaleType: RANKING, eventType: SINGLES_EVENT, sortOrder: DESCENDING },
     individualParticipantIds,
     teamsCount: 4,
   });
   expect(result.success).toBe(true);
+  // the order is read from the value: DESCENDING sorts highest scale value first (scaledTeamAssignmentSortOrder.test.ts covers
+  // ASCENDING, the default and refused values)
 });
 
 test('scaledTeamAssignment with no relevant teams returns error', () => {
