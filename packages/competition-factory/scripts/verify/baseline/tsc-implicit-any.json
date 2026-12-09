@@ -2,7 +2,6 @@
   "src/assemblies/generators/simulation": 2,
   "src/functions/global": 1,
   "src/helpers/drawTopology/roundRobin": 2,
-  "src/helpers/scheduling": 1,
   "src/mutate/publishing": 1,
   "src/query/hierarchical/tieFormats": 1,
   "src/server": 1,

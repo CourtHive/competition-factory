@@ -14,10 +14,29 @@ import { ScheduleTimesResult, ResultType } from '@Types/factoryTypes';
 import { INVALID_VALUES } from '@Constants/errorConditionConstants';
 import { ARRAY } from '@Constants/attributeConstants';
 
+import type { VirtualCourtBooking, VirtualCourtInput } from '@Helpers/scheduling/generateVirtualCourts';
+
 const ROUNDING_EPSILON = 1e-9;
 const DEFAULT_AVERAGE_MATCHUP_MINUTES = 90;
 
-export function getScheduleTimes(params): ResultType & {
+type GetScheduleTimesArgs = {
+  /** the day scheduled; today (UTC) when not given */
+  date?: string;
+  startTime?: string;
+  endTime?: string;
+  periodLength?: number;
+  courts?: VirtualCourtInput[];
+  /** without `courts`: that many courts, open for the whole window */
+  courtsCount?: number;
+  calculateStartTimeFromCourts?: boolean;
+  /** per court, by index: the end time of time already allocated from the court's start */
+  remainingScheduleTimes?: string[];
+  clearScheduleDates?: boolean | string[];
+  bookings?: VirtualCourtBooking[];
+  averageMatchUpMinutes?: number;
+};
+
+export function getScheduleTimes(params: GetScheduleTimesArgs): ResultType & {
   /** timed matchUps at a venue with no court that no court could hold (§ 3.9 rule 4) */
   unbookedMatchUpIds?: string[];
   scheduleTimes?: ScheduleTimesResult[];
@@ -36,6 +55,8 @@ export function getScheduleTimes(params): ResultType & {
 
   const paramsCheck = checkRequiredParameters({ ...params, courts }, [{ courts: true, _ofType: ARRAY }]);
   if (paramsCheck.error) return paramsCheck;
+  // the check above refuses courts that are not a list; this names that for the type
+  if (!Array.isArray(courts)) return { error: INVALID_VALUES, info: 'courts must be a list of courts' };
 
   // the day runs from the courts' earliest opening to their latest closing on the date, unless the caller bounds it
   startTime = startTime ?? getDateTimeBoundary({ courts, scheduleDate: extractDate(date), startTime: true });
