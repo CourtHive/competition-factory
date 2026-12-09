@@ -10,7 +10,7 @@ import type { Applicant, TournamentProposal, SanctioningPolicy } from '@Types/sa
 // constants
 import { SINGLE_ELIMINATION, FEED_IN_CHAMPIONSHIP } from '@Constants/drawDefinitionConstants';
 import { SINGLES_EVENT, AGE, DOUBLES_EVENT } from '@Constants/eventConstants';
-import { INVALID_VALUES } from '@Constants/errorConditionConstants';
+import { INVALID_VALUES, MISSING_VALUE } from '@Constants/errorConditionConstants';
 import { MALE, FEMALE } from '@Constants/genderConstants';
 import { OUTDOOR } from '@Constants/venueConstants';
 import { HARD } from '@Constants/surfaceConstants';
@@ -427,5 +427,41 @@ describe('Activation — event sanctioning origin (eventOtherIds)', () => {
     expect(event.eventOtherIds).toHaveLength(2);
     expect(event.eventOtherIds.filter((o: any) => o.isOrigin)).toHaveLength(1);
     expect(event.eventOtherIds).toContainEqual(copyBack); // the USTA entry survives untouched
+  });
+
+  // the same rule modifyEvent and addEvent enforce: refused before the record is built or the status moves
+  it.each([
+    {
+      eventOtherIds: [
+        { organisationId: 'A', isOrigin: true },
+        { organisationId: 'B', isOrigin: true },
+      ],
+      error: INVALID_VALUES,
+    },
+    { eventOtherIds: [{ tournamentId: 'x' }], error: MISSING_VALUE },
+  ])('refuses a malformed proposal eventOtherIds and writes nothing ($error.code)', ({ eventOtherIds, error }) => {
+    const proposal: TournamentProposal = {
+      ...testProposal,
+      events: [{ ...testProposal.events[0], eventOtherIds: eventOtherIds as any }],
+    };
+
+    sanctioningEngine.executionQueue([
+      {
+        method: 'createSanctioningRecord',
+        params: { governingBodyId: 'gov-001', applicant: testApplicant, proposal },
+      },
+      { method: 'submitApplication', params: { sanctioningPolicy: testPolicy } },
+      { method: 'reviewApplication', params: {} },
+      { method: 'approveApplication', params: {} },
+    ]);
+
+    const result: any = sanctioningEngine.activateFromSanctioning({ sanctioningPolicy: testPolicy });
+    expect(result.error).toEqual(error);
+    expect(result.tournamentRecord).toBeUndefined();
+
+    const { sanctioningRecord }: any = sanctioningEngine.getSanctioningRecord();
+    expect(sanctioningRecord.status).toEqual('APPROVED');
+    expect(sanctioningRecord.compliance).toBeUndefined();
+    expect(sanctioningRecord.proposal.events[0].eventOtherIds).toEqual(eventOtherIds);
   });
 });
