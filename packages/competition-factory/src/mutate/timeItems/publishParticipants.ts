@@ -1,21 +1,17 @@
 import { resolveTournamentRecords } from '@Helpers/parameters/resolveTournamentRecords';
+import { embargoRefusal } from '@Validators/embargoRefusal';
 import { addNotice } from '@Global/state/globalState';
 import { getTimeItem } from '@Query/base/timeItems';
 import { addTimeItem } from './addTimeItem';
 
 // constants
+import { MISSING_TOURNAMENT_RECORD, MISSING_TOURNAMENT_RECORDS } from '@Constants/errorConditionConstants';
 import { PUBLIC, PUBLISH, STATUS } from '@Constants/timeItemConstants';
 import { PUBLISH_PARTICIPANTS } from '@Constants/topicConstants';
 import type { TournamentPublishState } from '@Types/viewTypes';
 import type { TournamentRecords } from '@Types/factoryTypes';
 import type { Tournament } from '@Types/tournamentTypes';
 import { SUCCESS } from '@Constants/resultConstants';
-import { isValidEmbargoDate } from '@Tools/dateTime';
-import {
-  INVALID_EMBARGO,
-  MISSING_TOURNAMENT_RECORD,
-  MISSING_TOURNAMENT_RECORDS,
-} from '@Constants/errorConditionConstants';
 
 type PublishParticipantsArgs = {
   tournamentRecords?: TournamentRecords;
@@ -58,7 +54,8 @@ function publish({
   const { timeItem } = getTimeItem({ element: tournamentRecord, itemType });
   const itemValue = (timeItem?.itemValue as Record<string, TournamentPublishState>) || { [status]: {} };
   const participants: any = { published: true };
-  if (embargo && !isValidEmbargoDate(embargo)) return { error: INVALID_EMBARGO };
+  const refusal = embargoRefusal(embargo);
+  if (refusal) return refusal;
   if (embargo) participants.embargo = embargo;
   if (columns) participants.columns = columns;
   // a record already published under another status holds no entry for this one yet

@@ -6,7 +6,7 @@ import tournamentEngine from '@Engines/syncEngine';
 import { describe, expect, it } from 'vitest';
 
 // constants
-import { INVALID_VALUES } from '@Constants/errorConditionConstants';
+import { INVALID_EMBARGO } from '@Constants/errorConditionConstants';
 
 /**
  * The read-time information EMBARGO.
@@ -65,9 +65,30 @@ describe('information embargo — storage and validation', () => {
   it('REFUSES a malformed embargo rather than publishing immediately', () => {
     seedDrawless();
     const result: any = tournamentEngine.publishTournamentInfo({ embargo: 'next tuesday' });
-    expect(result.error).toEqual(INVALID_VALUES);
+    expect(result.error).toEqual(INVALID_EMBARGO);
     // Nothing was published: silently dropping the embargo would expose what was meant to be withheld.
     expect(isTournamentPublished(record())).toEqual(false);
+  });
+
+  it('REFUSES an embargo without a timezone indicator, as every other publish method does', () => {
+    seedDrawless();
+    // A bare local datetime names a different instant on every reader's clock.
+    const embargo = '2099-06-20T12:00:00';
+    const result: any = tournamentEngine.publishTournamentInfo({ embargo });
+    expect(result.error).toEqual(INVALID_EMBARGO);
+    expect(result.context).toEqual({ embargo });
+    expect(isTournamentPublished(record())).toEqual(false);
+
+    // the same value is refused the same way by the order of play
+    expect(tournamentEngine.publishOrderOfPlay({ embargo }).error).toEqual(INVALID_EMBARGO);
+  });
+
+  it('accepts an embargo with an explicit offset', () => {
+    seedDrawless();
+    const embargo = '2099-06-20T12:00:00+05:30';
+    expect(tournamentEngine.publishTournamentInfo({ embargo }).success).toEqual(true);
+    const status: any = tournamentEngine.getTournamentPublishStatus({ tournamentRecord: record() });
+    expect(status.info).toMatchObject({ published: true, embargo });
   });
 
   it('omits the embargo entirely when none is given', () => {
