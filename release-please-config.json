@@ -20,6 +20,7 @@
     { "type": "ci", "section": "CI", "hidden": true }
   ],
   "separate-pull-requests": true,
+  "commit-search-depth": 2000,
   "packages": {
     "packages/competition-factory": {
       "package-name": "competition-factory"
