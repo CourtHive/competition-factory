@@ -5,12 +5,20 @@ import { getRoundMatchUps } from '@Query/matchUps/getRoundMatchUps';
 import { parseScoreString } from '@Scoring/parse/parseScoreString';
 import { findDrawMatchUp } from '@Acquire/findDrawMatchUp';
 import { findStructure } from '@Acquire/findStructure';
-import type { DrawDefinition, Event, MatchUp } from '@Types/tournamentTypes';
+import type { DrawDefinition, Event, MatchUp, MatchUpStatusUnion } from '@Types/tournamentTypes';
 import { expect } from 'vitest';
 
 // constants
 import { MATCHUP_NOT_FOUND } from '@Constants/errorConditionConstants';
 import type { HydratedMatchUp } from '@Types/hydrated';
+
+/** a completion row in the draw tests: the matchUp's coordinates, its winner, and whether completing it succeeds */
+export type CompletionValue = [
+  roundNumber: number,
+  roundPosition: number,
+  winningSide: number | undefined,
+  success: boolean | undefined,
+];
 
 type MatchLocation = {
   drawDefinition?: DrawDefinition;
@@ -19,7 +27,14 @@ type MatchLocation = {
   structureId: string;
 };
 
-export function completeMatchUp(params) {
+export function completeMatchUp(
+  params: MatchLocation & {
+    drawDefinition: DrawDefinition;
+    matchUpStatus?: MatchUpStatusUnion;
+    scoreString?: string;
+    winningSide?: number;
+  },
+) {
   const { drawDefinition, roundPosition, matchUpStatus, roundNumber, scoreString, structureId, winningSide } = params;
   // an empty score string records no sets, exactly as an omitted one does
   const sets = scoreString ? parseScoreString({ scoreString }) : undefined;

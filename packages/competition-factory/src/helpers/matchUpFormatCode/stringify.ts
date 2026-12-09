@@ -12,10 +12,11 @@ export function stringify(matchUpFormatObject: ParsedFormat, preserveRedundant?:
 // eslint-disable-next-line no-redeclare -- TypeScript overload, not a second implementation
 export function stringify(matchUpFormatObject: unknown, preserveRedundant?: boolean): string | undefined;
 // eslint-disable-next-line no-redeclare -- overload implementation
-export function stringify(matchUpFormatObject, preserveRedundant?: boolean) {
+export function stringify(matchUpFormatObject: unknown, preserveRedundant?: boolean) {
   if (!isObject(matchUpFormatObject)) return undefined;
   if ((matchUpFormatObject?.bestOf || matchUpFormatObject?.exactly) && matchUpFormatObject?.setFormat) {
-    return getSetFormat(matchUpFormatObject, preserveRedundant);
+    // any object is accepted: getSetFormat reads each ParsedFormat field defensively and refuses a value it cannot write
+    return getSetFormat(matchUpFormatObject as ParsedFormat, preserveRedundant);
   }
   return undefined;
 }
@@ -119,7 +120,7 @@ function hasWritableCounts(matchUpFormatObject: {
   return finalSetFormat !== null && !finalSetFormat?.combinedPointTotal;
 }
 
-function getSetFormat(matchUpFormatObject, preserveRedundant?: boolean) {
+function getSetFormat(matchUpFormatObject: ParsedFormat, preserveRedundant?: boolean) {
   if (!hasWritableCounts(matchUpFormatObject)) return undefined;
   if (
     matchUpFormatObject.setFormat?.combinedPointTotal &&
@@ -172,6 +173,7 @@ function getSetFormat(matchUpFormatObject, preserveRedundant?: boolean) {
     (setLimit &&
       (setLimit > 1 || overtime) &&
       finalSetCountValue &&
+      // eslint-disable-next-line @typescript-eslint/prefer-nullish-coalescing -- any falsy overtime compares, as before
       (overtime || setCountValue !== finalSetCountValue) && // don't include final set code if equivalent to other sets
       `F:${finalSetCountValue}`) ||
     '';

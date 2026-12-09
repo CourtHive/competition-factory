@@ -96,7 +96,7 @@ export function roundRobinWithPlayoffsTest(params: {
   expect(playoffStructures.length).toEqual(playoffGroups.length);
 
   // check that each group has the expected number of possition asignments
-  playoffStructures.forEach((structure, index: number) => {
+  playoffStructures.forEach((structure: Structure, index: number) => {
     // a round-robin playoff holds its seats in its groups; getPositionAssignments reads either shape
     expect(getPositionAssignments({ structure }).positionAssignments.length).toEqual(
       playoffGroups[index].positionAssignmentsCount,
@@ -188,7 +188,7 @@ export function roundRobinWithPlayoffsTest(params: {
     [],
   );
 
-  updatedPlayoffStructures.forEach((structure, index: number) => {
+  updatedPlayoffStructures.forEach((structure: Structure, index: number) => {
     const { positionAssignments } = getPositionAssignments({ structure });
     const participantIds = positionAssignments
       .map((assignment: PositionAssignment) => assignment.participantId)

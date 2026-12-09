@@ -40,14 +40,17 @@ export function stageExists({ stage, drawDefinition }: { stage: string; drawDefi
   return hasStructure || validStages.includes(stage);
 }
 
-export function stageStructures({ stage, drawDefinition, stageSequence }) {
-  return (
-    drawDefinition &&
-    stage &&
-    drawDefinition.structures?.filter((structure: Structure) => {
-      return structure.stage === stage && structure.stageSequence === stageSequence;
-    })
-  );
+type StageStructuresArgs = {
+  drawDefinition?: DrawDefinition;
+  stageSequence?: number;
+  stage?: string;
+};
+
+export function stageStructures({ stage, drawDefinition, stageSequence }: StageStructuresArgs) {
+  if (!drawDefinition || !stage) return undefined;
+  return drawDefinition.structures?.filter((structure: Structure) => {
+    return structure.stage === stage && structure.stageSequence === stageSequence;
+  });
 }
 
 export function stageAlternatesCount({ tournamentRecord }: { tournamentRecord?: Tournament }) {
