@@ -1,3 +1,4 @@
+import { isMutationLockExpired } from '@Helpers/mutationLocks/isMutationLockExpired';
 import { findExtension } from '@Helpers/extensions/findExtension';
 import { addExtension } from '@Mutate/extensions/addExtension';
 import { nowIso } from '@Tools/clock';
@@ -31,7 +32,7 @@ export function cleanExpiredMutationLocks(params: CleanExpiredArgs): {
 
     const locksValue: MutationLocksValue = extension.value;
     const before = locksValue.locks.length;
-    locksValue.locks = locksValue.locks.filter((lock) => lock.expiresAt === null || lock.expiresAt > now);
+    locksValue.locks = locksValue.locks.filter((lock) => !isMutationLockExpired(lock, now));
     const removed = before - locksValue.locks.length;
 
     if (removed > 0) {

@@ -1,3 +1,4 @@
+import { isMutationLockExpired } from '@Helpers/mutationLocks/isMutationLockExpired';
 import { findExtension } from '@Helpers/extensions/findExtension';
 import { methodScopeMap } from '@Constants/mutationLockScopeMap';
 import { addExtension } from '@Mutate/extensions/addExtension';
@@ -86,7 +87,7 @@ function checkElementLocks({
     if (lock.methods && !lock.methods.includes(methodName)) continue;
 
     // Check expiry
-    if (lock.expiresAt !== null && lock.expiresAt <= now) {
+    if (isMutationLockExpired(lock, now)) {
       // Expired — remove lazily
       locksValue.locks.splice(i, 1);
       needsWrite = true;
