@@ -19,7 +19,7 @@ export default function CategoryEditorDemo() {
           // Create description
           const description = document.createElement('div');
           description.style.marginBottom = '1em';
-          description.style.color = '#666';
+          description.style.color = 'var(--ifm-color-emphasis-700)';
           description.innerHTML =
             'The Category editor allows you to define complete category information including age categories, ' +
             'ratings, and ball types. Click different buttons to see examples of each category type.';
@@ -100,20 +100,11 @@ export default function CategoryEditorDemo() {
   }, []);
 
   return (
-    <div style={{ margin: '1em 0', padding: '1em', background: '#f6f8fa', borderRadius: '8px' }}>
+    <div style={{ margin: '1em 0', padding: '1em', background: 'var(--ifm-color-emphasis-100)', borderRadius: '8px' }}>
       <div ref={containerRef}></div>
 
       {error && (
-        <div
-          style={{
-            padding: '1em',
-            background: '#fee',
-            border: '1px solid #fcc',
-            borderRadius: '4px',
-            color: '#c00',
-            marginTop: '1em',
-          }}
-        >
+        <div className="alert alert--danger margin-top--md" role="alert">
           {error}
         </div>
       )}
@@ -123,8 +114,8 @@ export default function CategoryEditorDemo() {
           style={{
             marginTop: '1em',
             padding: '1em',
-            background: '#fff',
-            border: '1px solid #ddd',
+            background: 'var(--ifm-background-color)',
+            border: '1px solid var(--ifm-color-emphasis-300)',
             borderRadius: '4px',
           }}
         >
@@ -133,7 +124,7 @@ export default function CategoryEditorDemo() {
             style={{
               marginTop: '0.5em',
               padding: '1em',
-              background: '#f5f5f5',
+              background: 'var(--ifm-code-background)',
               borderRadius: '4px',
               overflow: 'auto',
               fontSize: '0.85em',
@@ -142,16 +133,8 @@ export default function CategoryEditorDemo() {
             {JSON.stringify(result, null, 2)}
           </pre>
           {result.ageCategoryCode && (
-            <div
-              style={{
-                marginTop: '1em',
-                padding: '1em',
-                background: '#e8f5e9',
-                border: '1px solid #c8e6c9',
-                borderRadius: '4px',
-              }}
-            >
-              <strong style={{ color: '#2e7d32' }}>Age Category Details:</strong>
+            <div className="alert alert--success margin-top--md">
+              <strong>Age Category Details:</strong>
               <br />
               <div style={{ marginTop: '0.5em', fontSize: '0.9em' }}>
                 <strong>Code:</strong> {result.ageCategoryCode}
@@ -183,7 +166,14 @@ export default function CategoryEditorDemo() {
               </div>
             </div>
           )}
-          <div style={{ marginTop: '0.5em', fontSize: '0.9em', color: '#666', fontStyle: 'italic' }}>
+          <div
+            style={{
+              marginTop: '0.5em',
+              fontSize: '0.9em',
+              color: 'var(--ifm-color-emphasis-700)',
+              fontStyle: 'italic',
+            }}
+          >
             Click any button again to modify the category
           </div>
         </div>
