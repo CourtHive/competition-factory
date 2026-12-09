@@ -205,7 +205,9 @@ describe('an exit recorded before the opponent arrives sends the exiting partici
           .rounds.find((candidate) => candidate.roundNumber === 2);
         expect(round.needsLuckySelection).toEqual(true);
         const eligible = round.eligibleLosers.map(({ participantId }) => participantId);
-        expect(eligible).toContain(side.participantId);
+        // a loser by walkover or default is not a lucky-loser candidate, but is still sent on to North
+        expect(eligible).not.toContain(side.participantId);
+        expect(round.excludedLosers.map(({ participantId }) => participantId)).toContain(side.participantId);
         const luckyLoser = eligible.find((participantId) => participantId !== side.participantId);
         const advanced = tournamentEngine.luckyDrawAdvancement({
           drawId,

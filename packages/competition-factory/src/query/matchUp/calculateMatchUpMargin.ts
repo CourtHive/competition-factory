@@ -25,6 +25,11 @@ type CalculateMatchUpMarginResult = {
 // MatchUp statuses where no meaningful margin can be calculated
 const NO_MARGIN_STATUSES = new Set([WALKOVER, DEFAULTED, DOUBLE_WALKOVER, DOUBLE_DEFAULT]);
 
+/** True when a matchUp ended without a meaningful score (walkover, default), so no margin of defeat exists. */
+export function isNoMarginMatchUpStatus(matchUpStatus?: string): boolean {
+  return !!matchUpStatus && NO_MARGIN_STATUSES.has(matchUpStatus);
+}
+
 /**
  * Calculate the margin of defeat for a completed matchUp.
  *
@@ -48,7 +53,7 @@ export function calculateMatchUpMargin({ matchUp }: CalculateMatchUpMarginArgs):
   if (!winningSide || !score) return { error: INVALID_VALUES };
 
   // No meaningful margin for walkovers, defaults, etc.
-  if (matchUpStatus && NO_MARGIN_STATUSES.has(matchUpStatus)) {
+  if (isNoMarginMatchUpStatus(matchUpStatus)) {
     return {
       ...SUCCESS,
       margin: Number.NaN,

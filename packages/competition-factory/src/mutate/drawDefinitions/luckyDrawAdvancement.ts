@@ -345,7 +345,8 @@ function resolveDiscardedLoserTargets({
   if (!roundStatus.isPreFeedRound || !luckyLoserIds.length) return none;
 
   const advancedSet = new Set<string>(luckyLoserIds);
-  const participantIds = (roundStatus.eligibleLosers ?? [])
+  // every loser not advanced: the ranked eligible losers and those excluded from ranking (walkover, default)
+  const participantIds = [...(roundStatus.eligibleLosers ?? []), ...(roundStatus.excludedLosers ?? [])]
     .filter((l) => !advancedSet.has(l.participantId))
     .map((l) => l.participantId);
   if (!participantIds.length) return none;
