@@ -805,30 +805,6 @@ console.log('Would fail:', result.notRescheduled.length);
 
 ---
 
-### bulkUpdatePublishedEventIds
-
-On [publishingGovernor](./publishing-governor.md); the engine route is the same.
-
-A read-only query: returns the eventIds, among those the outcomes of a bulk matchUp status update name, whose event
-has at least one of the named draws published. It writes nothing. Useful for determining which events need
-re-publishing after bulk scoring.
-
-```js
-const { publishedEventIds, eventIdPublishedDrawIdsMap } = engine.bulkUpdatePublishedEventIds({
-  outcomes, // required - array of matchUp outcomes; each { eventId, drawId } is read
-});
-// eventIdPublishedDrawIdsMap: { [eventId]: drawIds } - every drawId the outcomes name, per eventId
-
-// Re-publish affected events
-publishedEventIds.forEach((eventId) => {
-  engine.publishEvent({ eventId });
-});
-```
-
-**Use Case**: After bulk scoring at end of day, identify and republish only the affected published events rather than all events.
-
----
-
 ### bulkUpdateCourtAssignments
 
 Updates court assignments for multiple matchUps at once.
@@ -1032,7 +1008,7 @@ const { averageMinutes, recoveryMinutes, typeChangeRecoveryMinutes } = engine.fi
 
 ### findVenue
 
-Finds a venue by ID with full details.
+Finds a venue by ID with full details. Primarily used internally.
 
 ```js
 const { venue } = engine.findVenue({
@@ -1040,17 +1016,29 @@ const { venue } = engine.findVenue({
 });
 ```
 
+**Returns:**
+
+```ts
+{
+  venue?: Venue;
+  error?: ErrorType;
+}
+```
+
 ---
 
 ### generateBookings
 
-Generates booking objects for scheduled matchUps.
+Generates booking objects for scheduled matchUps. Used internally for creating a "virtual" view of court availability.
 
 ```js
 const { bookings, relevantMatchUps, dateScheduledMatchUps } = engine.generateBookings({
   matchUps, // required unless dateScheduledMatchUps is given - in-context matchUps
   dateScheduledMatchUps, // optional - matchUps already filtered to the date; else derived from matchUps
   scheduleDate, // optional - only matchUps scheduled on this date are booked
+  venueIds, // optional - only matchUps at these venue(s) are booked
+  defaultRecoveryMinutes, // optional - defaults to 0
+  averageMatchUpMinutes, // optional - defaults to 90
   periodLength, // optional - carried on each booking; else the tournaments' scheduling policy defaultPeriodLength, else derived
 });
 ```

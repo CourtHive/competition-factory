@@ -164,26 +164,6 @@ engine.addEventEntryPairs({
 
 ---
 
-## checkValidEntries
-
-On [drawsGovernor](./draws-governor.md); the engine route is the same.
-
-Validates entry participant types and event gender constraints. By default, `eventId` validates the event's
-entries; supplying `drawId` validates that draw's entries instead. `consideredEntries` overrides either
-source, including when it is an empty array. A supplied draw also determines which format-specific
-admission rules apply: accepted individuals are eligible only in a configured rotating-partner draw.
-
-```js
-const { valid, error, invalidParticipantIds } = engine.checkValidEntries({
-  eventId, // required unless drawId identifies the event
-  drawId, // optional - use this draw's entries and admission rules
-  consideredEntries, // optional - explicit entries to validate instead
-  enforceGender, // optional - override the applicable gender-enforcement policy
-});
-```
-
----
-
 ## destroyPairEntries
 
 Bulk version of `destroyPairEntry`. Removes multiple PAIR participants from an event and converts them back to individual entries.
@@ -550,8 +530,8 @@ const result = engine.promoteAlternates({
   participantIds, // required - participant IDs to promote, in order of acceptance
   stage, // optional - defaults to MAIN
   stageSequence, // optional - for qualifying stages
-  eventId, // required
-  drawId, // optional - also promote in draw
+  eventId, // optional if drawId provided - either eventId or drawId is required
+  drawId, // optional if eventId provided - also promote in draw
 });
 ```
 
@@ -574,7 +554,8 @@ const result = engine.promoteAlternates({
 
 ## removeDrawEntries
 
-Removes participant entries from a drawDefinition (but not from the event).
+Removes participant entries from a drawDefinition, and from the `drawEntries` of the draw's flight in the event's
+`flightProfile` (but not from the event's entries).
 
 ```js
 const result = engine.removeDrawEntries({
@@ -597,7 +578,7 @@ Removes participant entries from an event, and from every flight and draw of tha
 
 ```js
 const { participantIdsRemoved } = engine.removeEventEntries({
-  participantIds, // array of participant IDs to remove
+  participantIds, // optional - array of participant IDs to remove
   entryStatuses, // optional - only entries with one of these entryStatuses (or, without participantIds, all of them)
   stage, // optional - only entries with this entryStage (or, without participantIds, all of them)
   autoEntryPositions, // optional - renumber the remaining entries' entryPosition

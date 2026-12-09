@@ -222,25 +222,6 @@ engine.enableVenues({ venueIds, enableAll });
 
 ---
 
-## findVenue
-
-Returns a complete venue object. Primarily used internally.
-
-```js
-const { venue } = engine.findVenue({ venueId });
-```
-
-**Returns:**
-
-```ts
-{
-  venue?: Venue;
-  error?: ErrorType;
-}
-```
-
----
-
 ## generateCourts
 
 Generates court objects. Convenience method for quickly creating courts during testing or initial setup. The courts

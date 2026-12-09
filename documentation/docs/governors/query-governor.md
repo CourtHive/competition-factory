@@ -568,33 +568,6 @@ const { error, entries, seedsCount, stageEntries } = engine.getEntriesAndSeedsCo
 
 ---
 
-## getEntryStatusReports
-
-On [reportGovernor](./report-governor.md); the engine route is the same.
-
-```js
-const {
-  tournamentEntryReport: {
-    nonParticipatingEntriesCount,
-    individualParticipantsCount,
-    drawDefinitionsCount,
-    eventsCount,
-  },
-  entryStatusReports, // count and pct of total for all entryStatuses for each event
-  participantEntryReports, // person entryStatus, ranking, seeding, WTN and confidence for each event
-  eventReports, // primarily internal use - entries for each event with main/qualifying seeding
-} = engine.getEntryStatusReports();
-```
-
-To export reports as CSV:
-
-```js
-const entryStatusCSV = tools.JSON2CSV(entryStatusReports);
-const personEntryCSV = tools.JSON2CSV(participantEntryReports);
-```
-
----
-
 ## getEvent
 
 Get an event by either its `eventId` or by a `drawId` which it contains. Also returns `drawDefinition` if a `drawId` is specified. See examples in [Use Cases](../concepts/events/entries.mdx#use-cases), [Resolving Events from Draw IDs](../engines/engine-middleware.md#resolving-events-from-draw-ids).
@@ -1971,33 +1944,6 @@ const signInStatus = engine.getParticipantSignInStatus({
 
 ---
 
-## getParticipantStats
-
-On [reportGovernor](./report-governor.md); the engine route is the same.
-
-```js
-const result = engine.getParticipantStats({
-  withCompetitiveProfiles, // optional boolean
-  opponentParticipantId, // optional team opponent participantId, otherwise stats vs. all opponents
-  withIndividualStats, // optional boolean
-  teamParticipantId, // optional - when not provided all teams are processed
-  tallyPolicy, // optional
-  matchUps, // optional - specify or allow engine to get all
-});
-
-const {
-  participatingTeamsCount, // only if no teamParticipantId has been specified
-  allParticipantStats, // only if no teamParticipantId has been specified
-  relevantMatchUps, // matchUps which were relevant to the calculations
-  opponentStats, // only if opponentParticipantId has been provided
-  teamStats, // only if teamParticipantId has been provided
-  success, // when no error
-  error, // if error
-} = result;
-```
-
----
-
 ## getPersonRequests
 
 Returns an object with array of requests for each relevant `personId`. Request objects are returned with a `requestId` which can be used to call [modifyPersonRequests](/docs/governors/participant-governor#modifypersonrequests).
@@ -2485,44 +2431,6 @@ const { seedAssignments } = engine.getStructureSeedAssignments({
 
 ---
 
-## getStructureReports
-
-On [reportGovernor](./report-governor.md); the engine route is the same.
-
-Returns details of all structures within a tournamentRecord, as well as aggregated details per event.
-
-`tournamentId, eventId, structureId, drawId, eventType, category: subType, categoryName, ageCategoryCode, flightNumber, drawType, stage, winningPersonId, winningPersonWTNrating, winningPersonWTNconfidence, winningPerson2Id, winningPerson2WTNrating, winningPerson2WTNconfidence, positionManipulations, pctNoRating, matchUpFormat, pctInitialMatchUpFormat, matchUpsCount, tieFormatDesc, tieFormatName, avgConfidence, avgWTN`
-
-```js
-const {
-  structureReports,
-  eventStructureReports: {
-    totalPositionManipulations,
-    maxPositionManipulations,
-    generatedDrawsCount,
-    drawDeletionsCount,
-  },
-} = engine.getStructureReports({
-  firstStageSequenceOnly, // boolean - defaults to true - only return first stageSequence
-  firstFlightOnly, // boolean - defaults to true - only return first flight when multiple drawDefinitions per event
-  extensionProfiles: [
-    {
-      name, // extension name
-      label, // label for generated attribute
-      accessor, // dot-notation accessor for extension value, e.g. 'attribute.attribute'
-    },
-  ],
-});
-```
-
-To export report as CSV:
-
-```js
-const csv = tools.JSON2CSV(structureReports);
-```
-
----
-
 ## getTeamLineUp
 
 ```js
@@ -2568,16 +2476,6 @@ const {
   descendant, // required — the modified tieFormat object
   considerations, // optional — { collectionName, collectionOrder } booleans: also compare names / order
 });
-```
-
----
-
-## getTournament
-
-Returns the current tournament record from the engine state. This is a convenience alias — equivalent to accessing the tournament record via `getState()`.
-
-```js
-const { tournamentRecord } = engine.getTournament();
 ```
 
 ---
@@ -2755,49 +2653,6 @@ const {
     courtsInfo, // array of courts and associated attributes
   },
 } = engine.getVenueData({ venueId });
-```
-
----
-
-## generateBookings
-
-On [scheduleGovernor](./schedule-governor.md); the engine route is the same.
-
-This method is used internally for creating a "virtual" view of court availability.
-
-```js
-const { bookings, relevantMatchUps } = engine.generateBookings({
-  defaultRecoveryMinutes, // optional
-  averageMatchUpMinutes, // optional
-  periodLength, // optional - scheduling period in minutes; else the tournaments' scheduling policy defaultPeriodLength
-  scheduleDate, // optional - only consider matchUps scheduled on scheduleDate
-  venueIds, // optional - only consider matchUps at specific venue(s)
-  matchUps,
-});
-```
-
----
-
-## getVenuesReport
-
-On [reportGovernor](./report-governor.md); the engine route is the same.
-
-Returns a `venuesReport` array which provides details for each target `venue` for target date(s).
-
-```js
-const { venuesReport } = engine.getVenuesReport({
-  dates, // optional array of target dates
-  venueIds, // optional array of target venueIds
-  ignoreDisabled, // optional boolean, defaults to true - ignore disabled venues/courts
-});
-
-const {
-  availableCourts, // how many courts are available for date
-  availableMinutes, // total courts minutes available for date
-  scheduledMinutes, // minutes of court time that are scheduled for matchUps
-  scheduledMatchUpsCount, // number of scheduled matchUps
-  percentUtilization, // percent of available minutes utilized by scheduled matchUps
-} = venuesReport[0].venueReport[date];
 ```
 
 ---

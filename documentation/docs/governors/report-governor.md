@@ -529,9 +529,9 @@ Generates comprehensive statistics for team participants, including match outcom
 {
   success: boolean;
   relevantMatchUps: HydratedMatchUp[];   // MatchUps analyzed
-  participatingTeamsCount?: number;      // Total teams in analysis
-  teamStats?: StatCounters;              // Stats for specified team
-  opponentStats?: StatCounters;          // Stats for specified opponent
+  participatingTeamsCount?: number;      // Total teams in analysis - only when no teamParticipantId is given
+  teamStats?: StatCounters;              // Stats for specified team - only when teamParticipantId is given
+  opponentStats?: StatCounters;          // Stats for specified opponent - only with teamParticipantId and opponentParticipantId
   allParticipantStats?: StatCounters[];  // Stats for all participants
 }
 
@@ -774,6 +774,13 @@ console.log(`Wildcards in event: ${statusReport?.WILDCARD_count || 0}`);
 console.log(`Total withdrawals across tournament: ${reports.withDrawnParticipantIds.length}`);
 ```
 
+To export reports as CSV:
+
+```js
+const entryStatusCSV = tools.JSON2CSV(entryStatusReports);
+const personEntryCSV = tools.JSON2CSV(participantEntryReports);
+```
+
 **Notes:**
 
 - Only includes participants who were actually placed in draws (non-team events)
@@ -951,6 +958,12 @@ const reports = tournamentEngine.getStructureReports({
 reports.flightReports.forEach((flight) => {
   console.log(`${flight.eventName} - ${flight.drawName}: ${flight.actions.join(', ')}`);
 });
+```
+
+To export report as CSV:
+
+```js
+const csv = tools.JSON2CSV(structureReports);
 ```
 
 **Notes:**

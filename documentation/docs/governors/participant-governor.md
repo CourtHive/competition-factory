@@ -1069,23 +1069,6 @@ See also: [modifyIndividualParticipantIds](#modifyindividualparticipantids), [ad
 
 ---
 
-## addParticipantTimeItem
-
-On [tournamentGovernor](./tournament-governor.md); the engine route is the same.
-
-Adds a timeItem to a specific participant. TimeItems store time-based metadata such as rankings, ratings, and sign-in status.
-
-```js
-engine.addParticipantTimeItem({
-  participantId, // required
-  timeItem, // required — { itemType, itemValue, ... } time item object
-  removePriorValues, // optional boolean — remove prior timeItems of the same itemType
-  duplicateValues, // optional boolean — allow duplicate values
-});
-```
-
----
-
 ## getIndividualParticipantMergePreview
 
 Preview consolidation of two existing INDIVIDUAL participants in one tournament. This query is read-only and returns

@@ -466,43 +466,6 @@ engine.modifyPairAssignment({
 
 ---
 
-## modifyTieFormat
-
-On [tieFormatGovernor](./tie-format-governor.md); the engine route is the same.
-
-Both modifies the `tieFormat` on the target `event`, `drawDefinition`, `structure` or `matchUp` and adds/deletes `tieMatchUps` as necessary.
-
-```js
-engine.modifyTieFormat({
-  considerations, // optional { collectionName?: boolean; collectionOrder?: boolean };
-  modifiedTieFormat, // will be compared to existing tieFormat that is targeted and differences calculated
-  structureId, // required if modifying tieFormat for a structure
-  matchUpId, // required if modifying tieFormat for a matchUp
-  eventId, // required if modifying tieFormat for a event
-  drawId, // required if modifying tieFormat for a drawDefinition or a structure
-});
-```
-
----
-
-## promoteAlternates
-
-On [entriesGovernor](./entries-governor.md); the engine route is the same.
-
-Promotes alternates to direct acceptance in the order given, each placed after the accepted entries. See
-[entries governor: promoteAlternates](/docs/governors/entries-governor#promotealternates) for positions, draws and flights.
-
-```js
-engine.promoteAlternates({
-  participantIds, // in order of acceptance
-  // either drawId or eventId are REQUIRED
-  eventId, // optional if drawId provided
-  drawId, // optional if eventId provided
-});
-```
-
----
-
 ## refreshEventDrawOrder
 
 Renumbers the event's display order (`drawOrder`) to 1..n without gaps, for example after a draw or a flight has been
@@ -511,26 +474,6 @@ draws that have no flight follow, by `drawOrder`. A flight's `flightNumber` is n
 
 ```js
 engine.refreshEventDrawOrder({ eventId });
-```
-
----
-
-## removeEventEntries
-
-On [entriesGovernor](./entries-governor.md); the engine route is the same.
-
-Removes `event.entries` with integrity checks.
-
-Filters `participantIds` by specified `entryStatuses` and/or `stage`. If no `participantIds` are provided, removes all `entries` that match both `entryStatuses` and `stage`.
-
-```js
-engine.removeEventEntries({
-  autoEntryPositions, // optional - keeps entries ordered by entryStage/entryStatus and auto-increments
-  participantIds, // optional array of participantIds to remove
-  entryStatuses, // optional array of entryStatuses to remove
-  stage, // optional - remove entries for specified stage
-  eventId,
-});
 ```
 
 ---
@@ -675,34 +618,3 @@ engine.updateDrawIdsOrder({
 ## validateCategory
 
 **Removed in 8.0.0.** A call through an engine returns `METHOD_REMOVED`. The full reference has moved to [`validateCategory`](/docs/implementation/validation/validateCategory).
-
-## getEventData
-
-On [publishingGovernor](./publishing-governor.md); the engine route is the same.
-
-Returns comprehensive event data including all draws, participants, and matchUps, formatted for public display. This method is documented in full on the Publishing Governor page.
-
-See [Publishing Governor](/docs/governors/publishing-governor#geteventdata) for full documentation.
-
-```js
-const { eventData, participants } = engine.getEventData({
-  eventId, // required
-  usePublishState, // optional boolean
-});
-```
-
----
-
-## addEventExtension
-
-On [tournamentGovernor](./tournament-governor.md); the engine route is the same.
-
-Adds an extension to an event. Extensions are custom metadata objects attached to tournament elements.
-
-```js
-engine.addEventExtension({
-  extension, // required — { name, value } extension object
-  eventId, // resolved via engine context
-  creationTime, // optional boolean — stamp creation time on extension
-});
-```

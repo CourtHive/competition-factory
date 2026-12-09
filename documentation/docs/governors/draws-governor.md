@@ -500,6 +500,51 @@ engine.generateAndPopulatePlayoffStructures({
 
 ---
 
+## generateConsolationStructure
+
+Generates a consolation structure with matchUps using the factory's standard generator pipeline, without modifying any draw definition. The resulting structure can then be attached to a draw via `attachConsolationStructures`.
+
+This separation is important for client/server architectures where the structure must be generated locally (pure computation) and attached via the execution queue (server-first mutation).
+
+```js
+const { structures } = engine.generateConsolationStructure({
+  structureType, // optional - defaults to AD_HOC; any valid draw type
+  structureName, // optional - defaults to 'Consolation'
+  drawSize, // optional - defaults to 2
+  matchUpFormat, // optional - scoring format
+  matchUpType, // optional - SINGLES, DOUBLES, TEAM
+});
+
+// The returned structure has stage: CONSOLATION and a generated structureId.
+// For AD_HOC, matchUps is empty (added dynamically).
+// For elimination types, matchUps contains the full bracket.
+
+// Attach to a draw with LOSER links:
+engine.attachConsolationStructures({
+  drawId,
+  structures,
+  links: [
+    {
+      linkType: 'LOSER',
+      source: { roundNumber: 1, structureId: mainStructureId },
+      target: { roundNumber: 1, feedProfile: 'TOP_DOWN', structureId: structures[0].structureId },
+    },
+  ],
+});
+```
+
+**Returns:**
+
+```ts
+{
+  structures?: Structure[];  // Generated consolation structure(s)
+  success?: boolean;
+  error?: ErrorType;
+}
+```
+
+---
+
 ## generateDrawDefinition
 
 Generates a complete draw definition from parameters.
@@ -1288,24 +1333,6 @@ engine.removeDrawPositionAssignment({
 
 ---
 
-## removeDrawEntries
-
-On [entriesGovernor](./entries-governor.md); the engine route is the same.
-
-Removes participantIds from `drawDefinition.entries` (if generated) as well as any relevent `flightProfile.flights`.
-
-```js
-engine.removeDrawEntries({
-  autoEntryPositions, // optional - keeps entries ordered by entryStage/entryStatus and auto-increments
-  participantIds,
-  eventId,
-  stages, // optional array of stages to consider, e.g. [VOLUNTARY_CONSOLATION]
-  drawId,
-});
-```
-
----
-
 ## removeRoundMatchUps
 
 ```js
@@ -1786,22 +1813,6 @@ const { rounds, consolidationLinks } = engine.getLuckyDrawRoundStatus({
 ```
 
 **Returns:** `rounds` is an array of round info objects containing `roundNumber`, `isComplete`, `isPreFeedRound`, `needsLuckySelection`, `advancingWinners`, and `eligibleLosers` (with margin/ratio data for ranking losers). `consolidationLinks` describes any LOSER links from the structure.
-
----
-
-## addDrawDefinitionExtension
-
-On [tournamentGovernor](./tournament-governor.md); the engine route is the same.
-
-Adds an extension (custom metadata) to a drawDefinition.
-
-```js
-engine.addDrawDefinitionExtension({
-  extension, // required — { name, value } extension object
-  drawId, // resolved via engine context
-  creationTime, // optional boolean — stamp creation time on extension
-});
-```
 
 ---
 

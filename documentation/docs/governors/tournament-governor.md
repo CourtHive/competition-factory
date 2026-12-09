@@ -18,6 +18,34 @@ This tournamentGovernor query reads no tournament state, so it is also on `tools
 
 :::
 
+## addDrawDefinitionExtension
+
+Adds an extension (custom metadata) to a drawDefinition.
+
+```js
+engine.addDrawDefinitionExtension({
+  extension, // required — { name, value } extension object
+  drawId, // resolved via engine context
+  creationTime, // optional boolean — stamp creation time on extension
+});
+```
+
+---
+
+## addEventExtension
+
+Adds an extension to an event. Extensions are custom metadata objects attached to tournament elements.
+
+```js
+engine.addEventExtension({
+  extension, // required — { name, value } extension object
+  eventId, // resolved via engine context
+  creationTime, // optional boolean — stamp creation time on extension
+});
+```
+
+---
+
 ## addExtension
 
 Adds an extension to an element you hold, or to the tournament record. It does not resolve ids: called with only
@@ -122,6 +150,21 @@ engine.addOnlineResource({
   },
   matchUpId,
   drawId,
+});
+```
+
+---
+
+## addParticipantTimeItem
+
+Adds a timeItem to a specific participant. TimeItems store time-based metadata such as rankings, ratings, and sign-in status.
+
+```js
+engine.addParticipantTimeItem({
+  participantId, // required
+  timeItem, // required — { itemType, itemValue, ... } time item object
+  removePriorValues, // optional boolean — remove prior timeItems of the same itemType
+  duplicateValues, // optional boolean — allow duplicate values
 });
 ```
 
@@ -503,24 +546,6 @@ engine.hydrateTournamentRecord({
       eventId: 'eventId',
     },
   ],
-});
-```
-
----
-
-## orderCollectionDefinitions
-
-On [tieFormatGovernor](./tie-format-governor.md); the engine route is the same.
-
-Modify the array order of `tieFormat.collectionDefinitions` for an `event`, a `drawDefinition`, `structure`, or `matchUp`.
-
-```js
-engine.orderCollectionDefinitions({
-  orderMap: { collectionId1: 1, collectionId2: 2 },
-  structureId, // required if modifying tieFormat for a structure
-  matchUpId, // required if modifying tieFormat for a matchUp
-  eventId, // required if modifying tieFormat for a event
-  drawId, // required if modifying tieFormat for a drawDefinition or a structure
 });
 ```
 

@@ -137,6 +137,14 @@ const { publishedEventIds, eventIdPublishedDrawIdsMap } = engine.bulkUpdatePubli
 
 **Purpose:** Determine which of the events a batch of outcomes touches are published for those outcomes' draws.
 
+**Use Case:** After bulk scoring at end of day, identify and republish only the affected published events rather than all events.
+
+```js
+publishedEventIds.forEach((eventId) => {
+  engine.publishEvent({ eventId });
+});
+```
+
 ---
 
 ## getAllEventData
