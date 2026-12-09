@@ -14,7 +14,7 @@ import { matchUpGovernor } from 'competition-factory';
 
 :::info Also on tools
 
-These matchUpGovernor queries read no tournament state, so each is also on `tools`, the same function, called with the same params object: `tools.matchUps.analyzeMatchUp`, `tools.matchUps.calculateMatchUpMargin`, `tools.matchUps.filterMatchUps`, `tools.matchUps.getCheckedInParticipantIds`, `tools.matchUps.getDualIssues`, `tools.matchUps.getHomeParticipantId`, `tools.matchUps.getMatchUpCheckInState`, `tools.matchUps.getMatchUpType`, `tools.matchUps.getMatchUpUpset`, `tools.matchUps.getRoundMatchUps`, `tools.matchUps.participantScheduledMatchUps`, `tools.formats.calculateWinCriteria`. Their engine routes are unchanged in 7.x; see [tools by domain](/docs/tools/tools-overview#domains-stateless-functions-by-subject).
+These matchUpGovernor queries read no tournament state, so each is also on `tools`, the same function, called with the same params object: `tools.matchUps.analyzeMatchUp`, `tools.matchUps.filterMatchUps`, `tools.matchUps.getCheckedInParticipantIds`, `tools.matchUps.getDualIssues`, `tools.matchUps.getHomeParticipantId`, `tools.matchUps.getMatchUpCheckInState`, `tools.matchUps.getMatchUpUpset`, `tools.matchUps.getRoundMatchUps`, `tools.formats.calculateWinCriteria`. The former matchUpGovernor queries `tools.matchUps.calculateMatchUpMargin`, `tools.matchUps.getMatchUpType` and `tools.matchUps.participantScheduledMatchUps` were removed in 8.0.0 and are on `tools` only; an engine call returns `METHOD_REMOVED`. See [tools by domain](/docs/tools/tools-overview#domains-stateless-functions-by-subject).
 
 :::
 
@@ -714,7 +714,7 @@ const { schedule } = engine.getMatchUpScheduleDetails({
 
 ## getMatchUpType
 
-**8.0.0 engine-removal candidate.** This 7.x route remains available pending review. The full reference has moved to [`getMatchUpType`](/docs/implementation/records/getMatchUpType). Package-export status is a separate decision.
+**Removed in 8.0.0.** A call through an engine returns `METHOD_REMOVED`. The full reference has moved to [`getMatchUpType`](/docs/implementation/records/getMatchUpType).
 
 ## getMatchUpUpset
 
@@ -877,7 +877,7 @@ const {
 
 ## participantScheduledMatchUps
 
-**8.0.0 engine-removal candidate.** This 7.x route remains available pending review. The full reference has moved to [`participantScheduledMatchUps`](/docs/implementation/records/participantScheduledMatchUps). Package-export status is a separate decision.
+**Removed in 8.0.0.** A call through an engine returns `METHOD_REMOVED`. The full reference has moved to [`participantScheduledMatchUps`](/docs/implementation/records/participantScheduledMatchUps).
 
 ## removeMatchUpSideParticipant
 
@@ -1479,8 +1479,8 @@ const { abandonedMatchUps, completedMatchUps, upcomingMatchUps, pendingMatchUps,
 
 ## validMatchUp
 
-**8.0.0 engine-removal candidate.** This 7.x route remains available pending review. The full reference has moved to [`validMatchUp`](/docs/implementation/validation/validMatchUp). Package-export status is a separate decision.
+**Removed in 8.0.0.** A call through an engine returns `METHOD_REMOVED`. The full reference has moved to [`validMatchUp`](/docs/implementation/validation/validMatchUp).
 
 ## validMatchUps
 
-**8.0.0 engine-removal candidate.** This 7.x route remains available pending review. The full reference has moved to [`validMatchUps`](/docs/implementation/validation/validMatchUps). Package-export status is a separate decision.
+**Removed in 8.0.0.** A call through an engine returns `METHOD_REMOVED`. The full reference has moved to [`validMatchUps`](/docs/implementation/validation/validMatchUps).

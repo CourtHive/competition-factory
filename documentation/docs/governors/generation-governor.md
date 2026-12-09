@@ -479,7 +479,7 @@ const {
 
 ## generateDrawStructuresAndLinks
 
-**8.0.0 engine-removal candidate.** This 7.x route remains available pending review. The full reference has moved to [`generateDrawStructuresAndLinks`](/docs/implementation/draws/generateDrawStructuresAndLinks). Package-export status is a separate decision.
+**Removed in 8.0.0.** A call through an engine returns `METHOD_REMOVED`. The full reference has moved to [`generateDrawStructuresAndLinks`](/docs/implementation/draws/generateDrawStructuresAndLinks).
 
 ## generateDrawTypeAndModifyDrawDefinition
 
@@ -640,7 +640,7 @@ const { scaleItemsWithParticipantIds } = engine.generateSeedingScaleItems({
 
 ## generateStatCrew
 
-**8.0.0 engine-removal candidate.** This 7.x route remains available pending review. The full reference has moved to [`generateStatCrew`](/docs/implementation/records/generateStatCrew). Package-export status is a separate decision.
+**Kept in 8.0.0.** This route stays on the governor and the engine. The full reference has moved to [`generateStatCrew`](/docs/implementation/records/generateStatCrew).
 
 ## generateVoluntaryConsolation
 

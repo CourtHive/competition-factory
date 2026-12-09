@@ -14,7 +14,7 @@ import { eventGovernor } from 'competition-factory';
 
 :::info Also on tools
 
-This eventGovernor query reads no tournament state, so it is also on `tools`, the same function, called with the same params object: `tools.entries.categoryCanContain`. Its engine route is unchanged in 7.x; see [tools by domain](/docs/tools/tools-overview#domains-stateless-functions-by-subject).
+This eventGovernor query reads no tournament state, so it is also on `tools`, the same function, called with the same params object: `tools.entries.categoryCanContain`. See [tools by domain](/docs/tools/tools-overview#domains-stateless-functions-by-subject).
 
 :::
 
@@ -131,7 +131,7 @@ engine.attachFlightProfile({ flightProfile, eventId });
 
 ## categoryCanContain
 
-**8.0.0 engine-removal candidate.** This 7.x route remains available pending review. The full reference has moved to [`categoryCanContain`](/docs/implementation/records/categoryCanContain). Package-export status is a separate decision.
+**Kept in 8.0.0.** This route stays on the governor and the engine. The full reference has moved to [`categoryCanContain`](/docs/implementation/records/categoryCanContain).
 
 ## deleteDrawDefinitions
 
@@ -535,7 +535,7 @@ engine.removeEventMatchUpFormatTiming({ eventId });
 
 ## removeScaleValues
 
-**8.0.0 engine-removal candidate.** This 7.x route remains available pending review. The full reference has moved to [`removeScaleValues`](/docs/implementation/records/removeScaleValues). Package-export status is a separate decision.
+**Removed in 8.0.0.** A call through an engine returns `METHOD_REMOVED`. The full reference has moved to [`removeScaleValues`](/docs/implementation/records/removeScaleValues).
 
 ## removeSeeding
 
@@ -662,7 +662,7 @@ engine.updateDrawIdsOrder({
 
 ## validateCategory
 
-**8.0.0 engine-removal candidate.** This 7.x route remains available pending review. The full reference has moved to [`validateCategory`](/docs/implementation/validation/validateCategory). Package-export status is a separate decision.
+**Removed in 8.0.0.** A call through an engine returns `METHOD_REMOVED`. The full reference has moved to [`validateCategory`](/docs/implementation/validation/validateCategory).
 
 ## getEventData
 

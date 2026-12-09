@@ -8,7 +8,7 @@ import { seasonGovernor } from 'competition-factory';
 
 :::info Also on tools
 
-These seasonGovernor queries read no tournament state, so each is also on `tools`, the same function, called with the same params object: `tools.seasons.getSeasonAdvancement`, `tools.seasons.getSeasonMovement`, `tools.seasons.getSeasonStandings`, `tools.seasons.planNextPeriod`, `tools.seasons.validateSeason`. Their engine routes are unchanged in 7.x; see [tools by domain](/docs/tools/tools-overview#domains-stateless-functions-by-subject).
+These seasonGovernor queries read no tournament state, so each is also on `tools`, the same function, called with the same params object: `tools.seasons.getSeasonAdvancement`, `tools.seasons.getSeasonMovement`, `tools.seasons.getSeasonStandings`, `tools.seasons.planNextPeriod`, `tools.seasons.validateSeason`. See [tools by domain](/docs/tools/tools-overview#domains-stateless-functions-by-subject).
 
 :::
 

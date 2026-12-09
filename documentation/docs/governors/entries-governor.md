@@ -14,7 +14,7 @@ import { entriesGovernor } from 'competition-factory';
 
 :::info Also on tools
 
-These entriesGovernor queries read no tournament state, so each is also on `tools`, the same function, called with the same params object: `tools.entries.getEntryStatusOrdinals`, `tools.entries.getMaxEntryPosition`. Their engine routes are unchanged in 7.x; see [tools by domain](/docs/tools/tools-overview#domains-stateless-functions-by-subject).
+These entriesGovernor queries read no tournament state, so each is also on `tools`, the same function, called with the same params object: `tools.entries.getEntryStatusOrdinals`, `tools.entries.getMaxEntryPosition`. See [tools by domain](/docs/tools/tools-overview#domains-stateless-functions-by-subject).
 
 :::
 
@@ -341,7 +341,7 @@ console.log(`${stageEntries.length} entries, ${seedsCount} seeds allowed`);
 
 ## getEntryFeeRange
 
-**8.0.0 engine-removal candidate.** This 7.x route remains available pending review. The full reference has moved to [`getEntryFeeRange`](/docs/implementation/records/getEntryFeeRange). Package-export status is a separate decision.
+**Removed in 8.0.0.** A call through an engine returns `METHOD_REMOVED`. The full reference has moved to [`getEntryFeeRange`](/docs/implementation/records/getEntryFeeRange).
 
 ## getEventEntryFees
 
@@ -610,7 +610,7 @@ A participant already placed in a draw cannot be removed: the call is refused wi
 
 ## resolveEntryFee
 
-**8.0.0 engine-removal candidate.** This 7.x route remains available pending review. The full reference has moved to [`resolveEntryFee`](/docs/implementation/records/resolveEntryFee). Package-export status is a separate decision.
+**Removed in 8.0.0.** A call through an engine returns `METHOD_REMOVED`. The full reference has moved to [`resolveEntryFee`](/docs/implementation/records/resolveEntryFee).
 
 ## setEntryPosition
 

@@ -14,7 +14,7 @@ import { tournamentGovernor } from 'competition-factory';
 
 :::info Also on tools
 
-This tournamentGovernor query reads no tournament state, so it is also on `tools`, the same function, called with the same params object: `tools.seasons.getTierMovement`. Its engine route is unchanged in 7.x; see [tools by domain](/docs/tools/tools-overview#domains-stateless-functions-by-subject).
+This tournamentGovernor query reads no tournament state, so it is also on `tools`, the same function, called with the same params object: `tools.seasons.getTierMovement`. See [tools by domain](/docs/tools/tools-overview#domains-stateless-functions-by-subject).
 
 :::
 

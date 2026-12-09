@@ -77,7 +77,7 @@ const { matchUps } = engine.allEventMatchUps({
 
 ## allPlayoffPositionsFilled
 
-**8.0.0 engine-removal candidate.** This 7.x route remains available pending review. The full reference has moved to [`allPlayoffPositionsFilled`](/docs/implementation/draws/allPlayoffPositionsFilled). Package-export status is a separate decision.
+**Kept in 8.0.0.** This route stays on the governor and the engine. The full reference has moved to [`allPlayoffPositionsFilled`](/docs/implementation/draws/allPlayoffPositionsFilled).
 
 ## allTournamentMatchUps
 
@@ -1084,15 +1084,15 @@ removed and reported, by [`repairMalformedLinks`](/docs/governors/draws-governor
 
 ## getDrawCompleteness
 
-**8.0.0 engine-removal candidate.** This 7.x route remains available pending review. The full reference has moved to [`getDrawCompleteness`](/docs/implementation/draws/getDrawCompleteness). Package-export status is a separate decision.
+**Removed in 8.0.0.** A call through an engine returns `METHOD_REMOVED`. The full reference has moved to [`getDrawCompleteness`](/docs/implementation/draws/getDrawCompleteness).
 
 ## getEventInconsistencies
 
-**8.0.0 engine-removal candidate.** This 7.x route remains available pending review. The full reference has moved to [`getEventInconsistencies`](/docs/implementation/records/getEventInconsistencies). Package-export status is a separate decision.
+**Kept in 8.0.0.** This route stays on the governor and the engine. The full reference has moved to [`getEventInconsistencies`](/docs/implementation/records/getEventInconsistencies).
 
 ## getEventCompleteness
 
-**8.0.0 engine-removal candidate.** This 7.x route remains available pending review. The full reference has moved to [`getEventCompleteness`](/docs/implementation/records/getEventCompleteness). Package-export status is a separate decision.
+**Removed in 8.0.0.** A call through an engine returns `METHOD_REMOVED`. The full reference has moved to [`getEventCompleteness`](/docs/implementation/records/getEventCompleteness).
 
 ## getTournamentInconsistencies
 
@@ -1857,7 +1857,7 @@ const { linkedTournamentIds } = engine.getLinkedTournamentIds();
 
 ## getPositionsPlayedOff
 
-**8.0.0 engine-removal candidate.** This 7.x route remains available pending review. The full reference has moved to [`getPositionsPlayedOff`](/docs/implementation/draws/getPositionsPlayedOff). Package-export status is a separate decision.
+**Removed in 8.0.0.** A call through an engine returns `METHOD_REMOVED`. The full reference has moved to [`getPositionsPlayedOff`](/docs/implementation/draws/getPositionsPlayedOff).
 
 ## getRounds
 
@@ -2432,7 +2432,7 @@ const { seedsCount, error } = engine.getSeedsCount({
 
 ## getSeedingThresholds
 
-**8.0.0 engine-removal candidate.** This 7.x route remains available pending review. The full reference has moved to [`getSeedingThresholds`](/docs/implementation/draws/getSeedingThresholds). Package-export status is a separate decision.
+**Kept in 8.0.0.** This route stays on the governor and the engine. The full reference has moved to [`getSeedingThresholds`](/docs/implementation/draws/getSeedingThresholds).
 
 ## getStructureSeedAssignments
 

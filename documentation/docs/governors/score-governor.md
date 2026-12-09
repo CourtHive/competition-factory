@@ -156,7 +156,7 @@ per point and exposes the result as `episode.needed` — see
 
 ## inferServeSide
 
-**8.0.0 engine-removal candidate.** This 7.x route remains available pending review. The full reference has moved to [`inferServeSide`](/docs/implementation/scoring/inferServeSide). Package-export status is a separate decision.
+**Removed in 8.0.0.** A call through an engine returns `METHOD_REMOVED`. The full reference has moved to [`inferServeSide`](/docs/implementation/scoring/inferServeSide).
 
 ## getEpisodes and EpisodeNeeded
 

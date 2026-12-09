@@ -14,7 +14,7 @@ import { tieFormatGovernor } from 'competition-factory';
 
 :::info Also on tools
 
-These tieFormatGovernor queries read no tournament state, so each is also on `tools`, the same function, called with the same params object: `tools.formats.compareTieFormats`, `tools.formats.tieFormatGenderValidityCheck`. Their engine routes are unchanged in 7.x; see [tools by domain](/docs/tools/tools-overview#domains-stateless-functions-by-subject).
+These tieFormatGovernor queries read no tournament state, so each is also on `tools`, the same function, called with the same params object: `tools.formats.compareTieFormats`, `tools.formats.tieFormatGenderValidityCheck`. See [tools by domain](/docs/tools/tools-overview#domains-stateless-functions-by-subject).
 
 :::
 
@@ -492,7 +492,7 @@ engine.removeCollectionGroup({
 
 ## tieFormatGenderValidityCheck
 
-**8.0.0 engine-removal candidate.** This 7.x route remains available pending review. The full reference has moved to [`tieFormatGenderValidityCheck`](/docs/implementation/validation/tieFormatGenderValidityCheck). Package-export status is a separate decision.
+**Kept in 8.0.0.** This route stays on the governor and the engine. The full reference has moved to [`tieFormatGenderValidityCheck`](/docs/implementation/validation/tieFormatGenderValidityCheck).
 
 ## validateCollectionDefinition
 

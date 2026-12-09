@@ -16,7 +16,7 @@ import { scheduleGovernor } from 'competition-factory';
 
 :::info Also on tools
 
-These scheduleGovernor queries read no tournament state, so each is also on `tools`, the same function, called with the same params object: `tools.matchUps.courtGridRows`, `tools.matchUps.matchUpScheduleLocked`. Their engine routes are unchanged in 7.x; see [tools by domain](/docs/tools/tools-overview#domains-stateless-functions-by-subject).
+These scheduleGovernor queries read no tournament state, so each is also on `tools`, the same function, called with the same params object: `tools.matchUps.courtGridRows`, `tools.matchUps.matchUpScheduleLocked`. See [tools by domain](/docs/tools/tools-overview#domains-stateless-functions-by-subject).
 
 :::
 

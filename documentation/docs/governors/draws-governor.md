@@ -14,7 +14,7 @@ import { drawsGovernor } from 'competition-factory';
 
 :::info Also on tools
 
-These drawsGovernor queries read no tournament state, so each is also on `tools`, the same function, called with the same params object: `tools.draws.getDrawTypeCoercion`, `tools.draws.getFeedInQualifyingPositions`, `tools.draws.getSeedingThresholds`, `tools.draws.getTally`, `tools.draws.getValidGroupSizes`, `tools.draws.validatePlayoffGroups`. Their engine routes are unchanged in 7.x; see [tools by domain](/docs/tools/tools-overview#domains-stateless-functions-by-subject).
+These drawsGovernor queries read no tournament state, so each is also on `tools`, the same function, called with the same params object: `tools.draws.getFeedInQualifyingPositions`, `tools.draws.getSeedingThresholds`, `tools.draws.getTally`, `tools.draws.getValidGroupSizes`. The former drawsGovernor queries `tools.draws.getDrawTypeCoercion` and `tools.draws.validatePlayoffGroups` were removed in 8.0.0 and are on `tools` only; an engine call returns `METHOD_REMOVED`. See [tools by domain](/docs/tools/tools-overview#domains-stateless-functions-by-subject).
 
 :::
 
@@ -56,7 +56,7 @@ Use [`addFinishingRounds` from `competition-factory/finishing-rounds`](/docs/imp
 
 ## addGoesTo
 
-**8.0.0 engine-removal candidate.** This 7.x route remains available pending review. The full reference has moved to [`addGoesTo`](/docs/implementation/records/addGoesTo). Package-export status is a separate decision. Use `migrateTournamentRecord` for stored edges, `addDrawDefinition` for new draws, or `getDrawData` for read-only projection; see the full migration guidance.
+**Removed in 8.0.0.** A call through an engine returns `METHOD_REMOVED`. The full reference has moved to [`addGoesTo`](/docs/implementation/records/addGoesTo). Use `migrateTournamentRecord` for stored edges, `addDrawDefinition` for new draws, or `getDrawData` for read-only projection; see the full migration guidance.
 
 ## adHocPositionSwap
 
@@ -169,7 +169,7 @@ engine.addVoluntaryConsolationStructure({
 
 ## allPlayoffPositionsFilled
 
-**8.0.0 engine-removal candidate.** This 7.x route remains available pending review. The full reference has moved to [`allPlayoffPositionsFilled`](/docs/implementation/draws/allPlayoffPositionsFilled). Package-export status is a separate decision.
+**Kept in 8.0.0.** This route stays on the governor and the engine. The full reference has moved to [`allPlayoffPositionsFilled`](/docs/implementation/draws/allPlayoffPositionsFilled).
 
 ## alternateDrawPositionAssignment
 
@@ -551,7 +551,7 @@ engine.generateDrawMaticRound({
 
 ## generateDrawStructuresAndLinks
 
-**8.0.0 engine-removal candidate.** This 7.x route remains available pending review. The full reference has moved to [`generateDrawStructuresAndLinks`](/docs/implementation/draws/generateDrawStructuresAndLinks). Package-export status is a separate decision.
+**Removed in 8.0.0.** A call through an engine returns `METHOD_REMOVED`. The full reference has moved to [`generateDrawStructuresAndLinks`](/docs/implementation/draws/generateDrawStructuresAndLinks).
 
 ## generateDrawTypeAndModifyDrawDefinition
 
@@ -831,7 +831,7 @@ const { valid, targets } = engine.getAvailableQualifyingTargets({
 
 ## getDrawDefinitionTimeItem
 
-**8.0.0 engine-removal candidate.** This 7.x route remains available pending review. The full reference has moved to [`getDrawDefinitionTimeItem`](/docs/implementation/scheduling/getDrawDefinitionTimeItem). Package-export status is a separate decision.
+**Removed in 8.0.0.** A call through an engine returns `METHOD_REMOVED`. The full reference has moved to [`getDrawDefinitionTimeItem`](/docs/implementation/scheduling/getDrawDefinitionTimeItem).
 
 ## getDrawParticipantRepresentativeIds
 
@@ -849,11 +849,11 @@ const { representativeParticipantIds } = engine.getDrawParticipantRepresentative
 
 ## getDrawStructures
 
-**8.0.0 engine-removal candidate.** This 7.x route remains available pending review. The full reference has moved to [`getDrawStructures`](/docs/implementation/records/getDrawStructures). Package-export status is a separate decision.
+**Removed in 8.0.0.** A call through an engine returns `METHOD_REMOVED`. The full reference has moved to [`getDrawStructures`](/docs/implementation/records/getDrawStructures).
 
 ## getDrawTypeCoercion
 
-**8.0.0 engine-removal candidate.** This 7.x route remains available pending review. The full reference has moved to [`getDrawTypeCoercion`](/docs/implementation/draws/getDrawTypeCoercion). Package-export status is a separate decision.
+**Removed in 8.0.0.** A call through an engine returns `METHOD_REMOVED`. The full reference has moved to [`getDrawTypeCoercion`](/docs/implementation/draws/getDrawTypeCoercion).
 
 ## getEligibleVoluntaryConsolationParticipants
 
@@ -930,7 +930,7 @@ const { positionAssignments } = engine.getPositionAssignments({
 
 ## getPositionsPlayedOff
 
-**8.0.0 engine-removal candidate.** This 7.x route remains available pending review. The full reference has moved to [`getPositionsPlayedOff`](/docs/implementation/draws/getPositionsPlayedOff). Package-export status is a separate decision.
+**Removed in 8.0.0.** A call through an engine returns `METHOD_REMOVED`. The full reference has moved to [`getPositionsPlayedOff`](/docs/implementation/draws/getPositionsPlayedOff).
 
 ## getRandomQualifierList
 
@@ -949,7 +949,7 @@ const qualifierIndices = engine.getRandomQualifierList({
 
 ## getSeedingThresholds
 
-**8.0.0 engine-removal candidate.** This 7.x route remains available pending review. The full reference has moved to [`getSeedingThresholds`](/docs/implementation/draws/getSeedingThresholds). Package-export status is a separate decision.
+**Kept in 8.0.0.** This route stays on the governor and the engine. The full reference has moved to [`getSeedingThresholds`](/docs/implementation/draws/getSeedingThresholds).
 
 ## getSeedsCount
 
@@ -1717,7 +1717,7 @@ swap. Once the result is cleared, the swap is offered and accepted again.
 
 ## updateTeamLineUp
 
-**8.0.0 engine-removal candidate.** This 7.x route remains available pending review. The full reference has moved to [`updateTeamLineUp`](/docs/implementation/draws/updateTeamLineUp). Package-export status is a separate decision.
+**Removed in 8.0.0.** A call through an engine returns `METHOD_REMOVED`. The full reference has moved to [`updateTeamLineUp`](/docs/implementation/draws/updateTeamLineUp).
 
 ## withdrawParticipantAtDrawPosition
 
@@ -1762,7 +1762,7 @@ engine.luckyDrawAdvancement({
 
 ## hasLuckyRounds
 
-**8.0.0 engine-removal candidate.** This 7.x route remains available pending review. The full reference has moved to [`hasLuckyRounds`](/docs/implementation/draws/hasLuckyRounds). Package-export status is a separate decision.
+**Removed in 8.0.0.** A call through an engine returns `METHOD_REMOVED`. The full reference has moved to [`hasLuckyRounds`](/docs/implementation/draws/hasLuckyRounds).
 
 ## getLuckyDrawRoundStatus
 

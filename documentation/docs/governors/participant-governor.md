@@ -14,7 +14,7 @@ import { participantGovernor } from 'competition-factory';
 
 :::info Also on tools
 
-These participantGovernor queries read no tournament state, so each is also on `tools`, the same function, called with the same params object: `tools.rankings.getScaleValues`, `tools.rankings.participantScaleItem`. Their engine routes are unchanged in 7.x; see [tools by domain](/docs/tools/tools-overview#domains-stateless-functions-by-subject).
+This participantGovernor query reads no tournament state, so it is also on `tools`, the same function, called with the same params object: `tools.rankings.participantScaleItem`. The former participantGovernor query `tools.rankings.getScaleValues` was removed in 8.0.0 and is on `tools` only; an engine call returns `METHOD_REMOVED`. See [tools by domain](/docs/tools/tools-overview#domains-stateless-functions-by-subject).
 
 :::
 
@@ -416,7 +416,7 @@ const signInStatus = engine.getParticipantSignInStatus({
 
 ## getParticipantTimeItem
 
-**8.0.0 engine-removal candidate.** This 7.x route remains available pending review. The full reference has moved to [`getParticipantTimeItem`](/docs/implementation/scheduling/getParticipantTimeItem). Package-export status is a separate decision.
+**Removed in 8.0.0.** A call through an engine returns `METHOD_REMOVED`. The full reference has moved to [`getParticipantTimeItem`](/docs/implementation/scheduling/getParticipantTimeItem).
 
 ## getParticipants
 
@@ -537,7 +537,7 @@ Pure: reads only the record. Storage keys, timestamps and server-specific projec
 
 ## getScaleValues
 
-**8.0.0 engine-removal candidate.** This 7.x route remains available pending review. The full reference has moved to [`getScaleValues`](/docs/implementation/records/getScaleValues). Package-export status is a separate decision.
+**Removed in 8.0.0.** A call through an engine returns `METHOD_REMOVED`. The full reference has moved to [`getScaleValues`](/docs/implementation/records/getScaleValues).
 
 ## mergeParticipants
 
@@ -1049,7 +1049,7 @@ engine.setParticipantScaleItems({
 
 ## validateLineUp
 
-**8.0.0 engine-removal candidate.** This 7.x route remains available pending review. The full reference has moved to [`validateLineUp`](/docs/implementation/validation/validateLineUp). Package-export status is a separate decision.
+**Removed in 8.0.0.** A call through an engine returns `METHOD_REMOVED`. The full reference has moved to [`validateLineUp`](/docs/implementation/validation/validateLineUp).
 
 ## removeIndividualParticipantIds
 
