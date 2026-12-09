@@ -464,10 +464,8 @@ function buildParsedFormat({
   // is a format on every root and every kind of set; it required a timed set on SET only.
   if (!bestOf && !exactly) return undefined;
 
-  const validFinalSet = !finalSetFormat || finalSetFormat;
-  const validSetsFormat = setFormat;
-
-  if (!validSetsFormat || !validFinalSet) return undefined;
+  // a final set section that does not parse is refused by the canonical round-trip in `parse`, not here
+  if (!setFormat) return undefined;
 
   // Built without `definedAttributes`, which reads the engine's deep-copy setting from global state: a format is
   // parsed by score entry with no engine at all (`competition-factory/score-entry-state`). The two agree: a
