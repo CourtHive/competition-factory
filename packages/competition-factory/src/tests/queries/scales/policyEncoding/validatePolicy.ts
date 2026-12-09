@@ -1,6 +1,6 @@
 import { POLICY_TYPE_RANKING_POINTS } from '@Constants/policyConstants';
+import { readFileSync } from 'node:fs';
 import addFormats from 'ajv-formats';
-import fs from 'fs-extra';
 import Ajv from 'ajv';
 
 const ajv = new Ajv({ allowUnionTypes: true, verbose: true, allErrors: true });
@@ -20,7 +20,7 @@ export function dateTimeFormat(dateTime: any): boolean {
 ajv.addFormat('date-time', dateTimeFormat);
 addFormats(ajv);
 
-const schema = JSON.parse(fs.readFileSync('./src/global/schema/rankingPolicy.schema.json', { encoding: 'utf8' }));
+const schema = JSON.parse(readFileSync('./src/global/schema/rankingPolicy.schema.json', { encoding: 'utf8' }));
 
 const compiledValidator = ajv.compile(schema);
 
