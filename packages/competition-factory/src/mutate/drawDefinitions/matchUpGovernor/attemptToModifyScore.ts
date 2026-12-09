@@ -36,7 +36,10 @@ export function attemptToModifyScore(
 
   const removeScore = ([WALKOVER] as MatchUp['matchUpStatus'][]).includes(matchUpStatus);
 
-  const updatedMatchUpStatus = matchUpStatusIsValid ? matchUpStatus : (params.winningSide && COMPLETED) || INCOMPLETE;
+  // A matchUp written with a winner and no status is COMPLETED, as on every other route: a line under a hand-scored dual
+  // (`autoCalcDisabled`) keeps a status the call names, and otherwise was stored TO_BE_PLAYED holding a winner
+  const decided = params.winningSide ? COMPLETED : undefined;
+  const updatedMatchUpStatus = matchUpStatusIsValid ? (matchUpStatus ?? decided) : decided || INCOMPLETE;
   const result = modifyMatchUpScore({
     ...params,
     winningSide: params.winningSide,
