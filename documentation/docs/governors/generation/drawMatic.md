@@ -22,7 +22,7 @@ DrawMatic operates on `AD_HOC` draw types. There are two creation paths:
 
 ### Automated (DrawMatic generates pairings during draw creation)
 
-```js
+```ts
 const { drawDefinition } = engine.generateDrawDefinition({
   drawType: 'AD_HOC',
   automated: true,
@@ -40,7 +40,7 @@ This generates a draw with 3 pre-paired rounds in one call. Useful when all part
 
 ### Manual (empty rounds, pair later)
 
-```js
+```ts
 // 1. Generate an empty AD_HOC draw
 const { drawDefinition } = engine.generateDrawDefinition({
   drawType: 'AD_HOC',
@@ -137,7 +137,9 @@ Generates one or more rounds of pairings for an existing AD_HOC draw.
 
 The typical interactive workflow:
 
-```js
+```ts
+const drawId = 'docs-adhoc-draw'; // an AD_HOC draw
+
 // Round 1: generate pairings
 const r1 = engine.drawMatic({
   drawId,
@@ -195,12 +197,18 @@ The `participantIds` parameter controls which participants appear in each round.
 - **Early departures** — exclude participants who have left
 - **Partial rounds** — generate pairings for a subset of participants
 
-```js
-// Round 1: full roster
-engine.drawMatic({ drawId, roundsCount: 1, participantIds: allParticipants });
+```ts
+const drawId = 'docs-adhoc-draw'; // an AD_HOC draw
+const allParticipants = engine.getEvent({ drawId }).event.entries.map(({ participantId }) => participantId);
 
-// Round 2: two players departed, one arrived
-engine.drawMatic({ drawId, roundsCount: 1, participantIds: updatedRoster });
+// Round 1: full roster
+const r1 = engine.drawMatic({ drawId, roundsCount: 1, participantIds: allParticipants });
+engine.addAdHocMatchUps({ drawId, matchUps: r1.matchUps });
+
+// Round 2: two players departed
+const updatedRoster = allParticipants.slice(2);
+const r2 = engine.drawMatic({ drawId, roundsCount: 1, participantIds: updatedRoster });
+engine.addAdHocMatchUps({ drawId, matchUps: r2.matchUps });
 ```
 
 ### Odd Numbers

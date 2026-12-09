@@ -8,7 +8,7 @@ See the [8.0.0 transition index](/docs/implementation/engine-api-transition-8) f
 
 :::
 
-```js
+```ts
 import { sanctioningGovernor } from 'competition-factory';
 ```
 

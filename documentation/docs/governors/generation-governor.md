@@ -8,7 +8,7 @@ Removed from this governor in 8.0.0: [`generateDrawStructuresAndLinks`](/docs/im
 
 :::
 
-```js
+```ts
 import { generationGovernor } from 'competition-factory';
 ```
 
@@ -29,26 +29,26 @@ The number of participants is determined by the number of **entries** or the num
 Inspired by the work of the Constantine who runs spectacular D3 College Tennis events using this format for flexible round generation when teams arrive and depart on different days.
 :::
 
-```js
+```ts
 const { matchUps, roundResults } = engine.drawMatic({
-  restrictRoundsCount, // optional boolean defaults to true; set to false for unlimited roundsCount
-  restrictEntryStatus, // optional - only allow STRUCTURE_SELECTED_STATUSES
-  enableDoubleRobin, // optional - allows roundsCount <= (drawSize - 1) * 2
-  generateMatchUps, // optional - defaults to true; when false only returns { participantIdPairings }
-  minimizeDelta, // boolean - force minimum delta in ratings; good for first round
-  participantIds, // optional array of [participantId] to restrict enteredParticipantIds which appear in generated round
-  maxIterations, // optional - defaults to 4000; can be used to set a limit on processing overhead
-  structureId, // optional; if no structureId is specified find the AD_HOC structure of the latest stage
-  matchUpIds, // optional array of uuids to be used when generating matchUps
-  eventType, // optional - override eventType of event within which draw appears; e.g. to force use of SINGLES ratings in DOUBLES events
+  restrictRoundsCount: true, // optional boolean defaults to true; set to false for unlimited roundsCount
+  restrictEntryStatus: false, // optional - only allow STRUCTURE_SELECTED_STATUSES
+  enableDoubleRobin: false, // optional - allows roundsCount <= (drawSize - 1) * 2
+  generateMatchUps: true, // optional - defaults to true; when false only returns { participantIdPairings }
+  minimizeDelta: false, // boolean - force minimum delta in ratings; good for first round
+  maxIterations: 4000, // optional - defaults to 4000; can be used to set a limit on processing overhead
+  // participantIds, // optional array of [participantId] to restrict enteredParticipantIds which appear in generated round
+  // structureId, // optional; if no structureId is specified find the AD_HOC structure of the latest stage
+  // matchUpIds, // optional array of uuids to be used when generating matchUps
+  // eventType, // optional - override eventType of event within which draw appears; e.g. to force use of SINGLES ratings in DOUBLES events
 
-  dynamicRatings, // optional boolean - generate dynamic ratings from previous round results
-  refreshDynamic, // optional boolean - ignore previously generated dynamic values
-  scaleAccessor, // optional - string to access value within scaleValue, e.g. 'wtnRating'
-  scaleName, // optional - custom rating name to seed dynamic ratings
+  dynamicRatings: false, // optional boolean - generate dynamic ratings from previous round results
+  refreshDynamic: false, // optional boolean - ignore previously generated dynamic values
+  // scaleAccessor: 'wtnRating', // optional - string to access value within scaleValue
+  // scaleName: 'WTN', // optional - custom rating name to seed dynamic ratings
 
-  roundsCount, // optional - defaults to 1; number of rounds to generate; limited to (drawSize - 1) unless { enableDoubleRobin: true }
-  drawId, // REQUIRED - drawId for which matchUps will be generated
+  roundsCount: 1, // optional - defaults to 1; number of rounds to generate; limited to (drawSize - 1) unless { enableDoubleRobin: true }
+  drawId: 'docs-adhoc-draw', // REQUIRED - the AD_HOC draw for which matchUps will be generated
 });
 for (const { ratingChanges } of roundResults ?? []) {
   if (ratingChanges) engine.addDynamicRatings({ modifiedScaleValues: ratingChanges, removePriorValues: true });
@@ -61,16 +61,16 @@ for (const { ratingChanges } of roundResults ?? []) {
 
 Draws with `{ drawType: AD_HOC }` allow `matchUps` to be dynamically added. In this type of draw there is no automatic participant progression between rounds. Participant assignment to `matchUps` is done manually, or via **[drawMatic](/docs/concepts/draw-types/drawmatic)**. A playable round should use each individual at most once. `drawMatic` enforces this when choosing pairings. For compatibility, `generateAdHocMatchUps` treats caller-supplied `participantIdPairings` as explicit output: it uses their actual count, bypasses entry-count capacity estimates, and does not enforce cross-match participant uniqueness. Callers supplying ordinary AD_HOC pairings must enforce that themselves. Rotating-partner round application validates individual uniqueness before inserting matchUps. The default output cap remains 32; a conflicting explicit `matchUpsCount` is refused.
 
-```js
+```ts
 const { matchUps } = engine.generateAdHocMatchUps({
-  restrictMatchUpsCount, // optional boolean defaults to true; set to false for unlimited matchUpsCount
-  participantIdPairings, // optional - array of array of pairings [['id1', 'id2'], ['id3', 'id4']]
-  matchUpsCount, // optional - number of matchUps to generate; defaults to calc from entries
-  roundNumber, // optional - specify round for which matchUps will be generated
-  structureId, // required only if there is more than one structure
-  matchUpIds, // optional - if matchUpIds are not specified UUIDs are generated
-  newRound, // optional - boolean defaults to false - whether to auto-increment to next roundNumber
-  drawId, // required - drawId of drawDefinition in which target structure is found
+  restrictMatchUpsCount: true, // optional boolean defaults to true; set to false for unlimited matchUpsCount
+  // participantIdPairings, // optional - array of array of pairings [['id1', 'id2'], ['id3', 'id4']]
+  matchUpsCount: 8, // optional - number of matchUps to generate; defaults to calc from entries
+  roundNumber: 1, // optional - specify round for which matchUps will be generated
+  // structureId, // required only if there is more than one structure
+  // matchUpIds, // optional - if matchUpIds are not specified UUIDs are generated
+  newRound: false, // optional - boolean defaults to false - whether to auto-increment to next roundNumber
+  drawId: 'docs-adhoc-draw', // required - drawId of drawDefinition in which target structure is found
 });
 ```
 
@@ -78,18 +78,18 @@ const { matchUps } = engine.generateAdHocMatchUps({
 
 ## generateAdHocRounds
 
-```js
+```ts
 const { matchUps } = engine.generateAdHocRounds({
-  restrictMatchUpsCount, // optional boolean defaults to true; set to false for unlimited matchUpsCount
-  restrictRoundsCount, // optional boolean defaults to true; set to false for unlimited roundsCount
-  enableDoubleRobin, // optional - allows roundsCount <= (drawSize - 1) * 2
-  matchUpsCount, // optional - number of matchUps to generate per round; defaults to calc from entries
-  roundNumber, // optional - specify round for which matchUps will be generated
-  structureId, // required only if there is more than one structure
-  roundsCount, // defaults to 1
-  matchUpIds, // optional - if matchUpIds are not specified UUIDs are generated
-  newRound, // optional - boolean defaults to false - whether to auto-increment to next roundNumber
-  drawId, // required - drawId of drawDefinition in which target structure is found
+  restrictMatchUpsCount: true, // optional boolean defaults to true; set to false for unlimited matchUpsCount
+  restrictRoundsCount: true, // optional boolean defaults to true; set to false for unlimited roundsCount
+  enableDoubleRobin: false, // optional - allows roundsCount <= (drawSize - 1) * 2
+  matchUpsCount: 8, // optional - number of matchUps to generate per round; defaults to calc from entries
+  roundNumber: 1, // optional - specify round for which matchUps will be generated
+  // structureId, // required only if there is more than one structure
+  roundsCount: 2, // defaults to 1
+  // matchUpIds, // optional - if matchUpIds are not specified UUIDs are generated
+  newRound: false, // optional - boolean defaults to false - whether to auto-increment to next roundNumber
+  drawId: 'docs-adhoc-draw', // required - drawId of drawDefinition in which target structure is found
 });
 ```
 
@@ -99,19 +99,19 @@ const { matchUps } = engine.generateAdHocRounds({
 
 Generates values but does not attach them to the `drawDefinition`. Used in conjunction with `attachPlayoffStructures`.
 
-```js
+```ts
 const { structures, links, matchUpModifications } = engine.generateAndPopulatePlayoffStructures({
-  requireSequential, // boolean defaults to true; only applies to Round Robin; require finishingPositions to be sequential
+  requireSequential: true, // boolean defaults to true; only applies to Round Robin; require finishingPositions to be sequential
   roundNumbers: [3], // optional if playoffPositions not provided; roundNumbers of structure to be played off.
-  roundProfiles, // optional - source roundNumbers as Object.keys with depth as Object.values, e.g. [{ 1: 2}, {2: 1}]
-  playoffPositions: [3, 4], // optional if roundNumbers not provided; finishing positions to be played off.
-  playoffStructureNameBase, // optional - Root word for default playoff naming, e.g. 'Playoff' for 'Playoff 3-4'
-  exitProfileLimit, // limit playoff rounds generated by the attributes present in playoffAttributes
-  playoffAttributes, // optional - mapping of either exitProfile or finishingPositionRange to structure names (see Finishing Positions concept)
-  playoffGroups, // optional - only applies to Playoffs from ROUND_ROBIN: { structureNameMap: {}, finishingPositions: [], drawType }; a drawType a playoff group cannot be built as is refused (UNRECOGNIZED_DRAW_TYPE)
+  // roundProfiles, // optional - source roundNumbers as Object.keys with depth as Object.values, e.g. [{ 1: 2}, {2: 1}]
+  // playoffPositions: [3, 4], // optional if roundNumbers not provided; finishing positions to be played off.
+  playoffStructureNameBase: 'Playoff', // optional - Root word for default playoff naming, e.g. 'Playoff' for 'Playoff 3-4'
+  // exitProfileLimit, // limit playoff rounds generated by the attributes present in playoffAttributes
+  // playoffAttributes, // optional - mapping of either exitProfile or finishingPositionRange to structure names (see Finishing Positions concept)
+  // playoffGroups, // optional - only applies to Playoffs from ROUND_ROBIN: { structureNameMap: {}, finishingPositions: [], drawType }; a drawType a playoff group cannot be built as is refused (UNRECOGNIZED_DRAW_TYPE)
   roundLimit: 2, // optional - cap the rounds of each generated structure; recorded as structure.roundLimit
   roundLimits: { 1: 1 }, // optional - per SOURCE roundNumber cap; overrides roundLimit for that structure
-  structureId,
+  structureId, // the structure whose rounds are played off
   drawId,
 });
 ```
@@ -129,79 +129,86 @@ A draw is generated from its MAIN stage. A `stage` other than `MAIN` is refused 
 `INVALID_STAGE`. Generate a qualifying-only draw with `qualifyingOnly: true` and `qualifyingProfiles`:
 see [Qualifying first](../concepts/draws-overview.mdx#qualifying-first).
 
-```js
-const drawDefinitionValues = {
-  eventId, // optional - used to find any avoidance policies to be applied
-  drawSize, // number of drawPositions in the first draw structure
-  drawType, // optional - defaults to SINGLE_ELIMINATION
-  drawName, // custom name for the generated draw; name the main structure with structureName
-  drawEntries, // array of entries, equal to or a subset of event.entries
-  automated, // optional - whether or not to automatically place participants in structures; true/false or 'truthy' { seedsOnly: true }
-  matchUpType, // optional - SINGLES, DOUBLES, or TEAM
-  matchUpFormat, // optional - default matchUpFormatCode for all contained matchUps; absent, the event's, else the scoring policy's defaultMatchUpFormat, else SET3-S:6/TB7
-  playoffMatchUpFormat, // optional - relevant for ROUND_ROBIN_WITH_PLAYOFF
-  hydrateCollections, // optional - propagate { category, gender } for event to collectionDefinitions in tieFormats
-  tieFormat, // optional - { collectionDefinitions, winCriteria } for 'dual' or 'tie' matchUps
-  seedsCount, // optional - number of seeds to generate if no seededParticipants provided
-  seededParticipants, // optional - { participantId: 'id', seedNumber: 1, seedValue, '1' }
-  seedingScaleName, // optional - custom scale for determining seeded participants
+The parameters:
 
-  // { positioing: WATERFALL } seeding for ROUND_ROBIN structures
+```ts
+{
+  eventId?: string; // used to find the event, and any avoidance policies to be applied
+  drawId?: string; // an existing draw, to which qualifying is added
+  drawSize?: number; // number of drawPositions in the first draw structure
+  drawType?: DrawTypeUnion; // defaults to SINGLE_ELIMINATION
+  drawName?: string; // custom name for the generated draw; name the main structure with structureName
+  structureName?: string;
+  drawEntries?: Entry[]; // array of entries, equal to or a subset of event.entries
+  automated?: boolean | { seedsOnly: boolean }; // whether or not to automatically place participants in structures
+  matchUpType?: EventTypeUnion; // SINGLES, DOUBLES, or TEAM
+  matchUpFormat?: string; // default matchUpFormatCode for all contained matchUps; absent, the event's, else the scoring policy's defaultMatchUpFormat, else SET3-S:6/TB7
+  playoffMatchUpFormat?: string; // relevant for ROUND_ROBIN_WITH_PLAYOFF
+  hydrateCollections?: boolean; // propagate { category, gender } for event to collectionDefinitions in tieFormats
+  tieFormat?: TieFormat; // { collectionDefinitions, winCriteria } for 'dual' or 'tie' matchUps
+  seedsCount?: number; // number of seeds to generate if no seededParticipants provided
+  seededParticipants?: { participantId: string; seedNumber: number; seedValue?: string }[];
+  seedingScaleName?: string; // custom scale for determining seeded participants
+
+  // { positioning: WATERFALL } seeding for ROUND_ROBIN structures
   // { positioning: CLUSTER } or { positioning: SEPARATE } seeding for elimination structures
   // { groupSeedingThreshold: 5 } will set seedValue to lowest value within all groups where seedNumber is > 5
-  seedingProfile, // optional { positioning, groupSeedingThreshold }
+  seedingProfile?: { positioning?: string; groupSeedingThreshold?: number } | string;
 
-  qualifyingPlaceholder, // optional boolean - generate a placeholder qualifying structure if qualifiersCount and no qualifyingProfiles
-  qualifiersCount, // optional - how many positionsAssignments will have { qualifier: true }; with qualifying or a placeholder, a MAIN with no entries places them when it is positioned
-  qualifyingOnly, // optional boolean - generate only qualifying structures with MAIN placeholder; drawEntries with entryStage: QUALIFYING are included
-  qualifyingProfiles, // optional array [{ roundTarget, structureProfiles: [{ drawSize, seedsCount, seedingScaleName, qualifyingPositions }]}]; roundTarget optional, defaults to 1, unique per profile
+  qualifyingPlaceholder?: boolean; // generate a placeholder qualifying structure if qualifiersCount and no qualifyingProfiles
+  qualifiersCount?: number; // how many positionsAssignments will have { qualifier: true }; with qualifying or a placeholder, a MAIN with no entries places them when it is positioned
+  qualifyingOnly?: boolean; // generate only qualifying structures with MAIN placeholder; drawEntries with entryStage: QUALIFYING are included
+  // [{ roundTarget, structureProfiles: [{ drawSize, seedsCount, seedingScaleName, qualifyingPositions }]}]; roundTarget optional, defaults to 1, unique per profile
+  qualifyingProfiles?: QualifyingProfile[];
 
-  pairingProfile: {
-    // optional - for AD_HOC - applies a pairing SHAPE to round generation
-    shape: ROUND_ROBIN, // every entrant meets every other entrant
-    encounters: 2, // optional - 2 = double round robin, 3 = triple; defaults to 1
-    mirrored: true, // optional - alternating encounters swap side order (home-and-home); defaults to true
-  },
-  enableDoubleRobin, // optional boolean - for AD_HOC/DrawMatic - allow roundsCount up to (entrants - 1) * 2
+  // for AD_HOC - applies a pairing SHAPE to round generation:
+  // { shape: ROUND_ROBIN, encounters: 2, mirrored: true } - every entrant meets every other entrant; encounters
+  // 2 = double round robin, 3 = triple (defaults to 1); mirrored: alternating encounters swap side order (home-and-home), defaults to true
+  pairingProfile?: PairingProfile;
+  enableDoubleRobin?: boolean; // for AD_HOC/DrawMatic - allow roundsCount up to (entrants - 1) * 2
 
-  structureOptions: {
-    // optional - for ROUND_ROBIN - { groupSize, playoffGroups }
-    groupSize, // e.g. 4 participants per group; an explicit groupSize raises groupSizeLimit to match
-    groupSizeLimit: 8, // optional - explicit limit wins over the groupSize-implied one
-    playoffGroups: [
-      { finishingPositions: [1], structureName: 'Gold Flight', drawType }, // drawType defaults to SINGLE_ELIMINATION
-      { finishingPositions: [2], structureName: 'Silver Flight', drawType }, // drawType can also be COMPASS or FIRST_MATCH_LOSER_CONSOLATION
-    ],
-    // a playoff group's drawType must be one the factory can build as a playoff; any other value refuses the whole
-    // draw with UNRECOGNIZED_DRAW_TYPE, naming the group in context.playoffGroupIndex. The accepted drawTypes are listed
-    // in /docs/concepts/draw-types/round-robin-with-playoff#playoff-group-draw-types
+  structureOptions?: {
+    // for ROUND_ROBIN
+    groupSize?: number; // e.g. 4 participants per group; an explicit groupSize raises groupSizeLimit to match
+    groupSizeLimit?: number; // e.g. 8; an explicit limit wins over the groupSize-implied one
 
-    // optional - for FEED_IN - the size of each fed round, when not the default. A FEED_IN draw is a base draw (the
-    // largest power of 2 within drawSize) plus fed positions; by default they enter as early as their count allows
-    // (a 48 enters 16 at R2). [8, 8] enters 8 at R3 and 8 at R4: seeds take the latest round, so qualifiers routed to
-    // R3 (roundTarget: 3) keep the round before it. Each size must be one of the base draw's round sizes and they must
+    // for ROUND_ROBIN_WITH_PLAYOFF, e.g. [{ finishingPositions: [1], structureName: 'Gold Flight', drawType }]; drawType
+    // defaults to SINGLE_ELIMINATION and can also be COMPASS or FIRST_MATCH_LOSER_CONSOLATION. A playoff group's
+    // drawType must be one the factory can build as a playoff; any other value refuses the whole draw with
+    // UNRECOGNIZED_DRAW_TYPE, naming the group in context.playoffGroupIndex. The accepted drawTypes are listed in
+    // /docs/concepts/draw-types/round-robin-with-playoff#playoff-group-draw-types
+    playoffGroups?: { finishingPositions: number[]; structureName?: string; drawType?: DrawTypeUnion }[];
+
+    // for FEED_IN - the size of each fed round, when not the default. A FEED_IN draw is a base draw (the largest
+    // power of 2 within drawSize) plus fed positions; by default they enter as early as their count allows (a 48
+    // enters 16 at R2). [8, 8] enters 8 at R3 and 8 at R4: seeds take the latest round, so qualifiers routed to R3
+    // (roundTarget: 3) keep the round before it. Each size must be one of the base draw's round sizes and they must
     // add up to drawSize minus the base, or the draw is refused with INVALID_VALUES.
-    feedRoundsProfile: [8, 8],
-  },
+    feedRoundsProfile?: number[];
+  };
 
-  withPlayoffs, // optional - add playoff structures from the MAIN structure; supports recursive nesting (see below)
+  withPlayoffs?: WithPlayoffsArgs; // add playoff structures from the MAIN structure; supports recursive nesting (see below)
 
-  staggeredEntry, // optional - accepts non-base-2 drawSizes and generates feed arms for "extra" drawPositions
-  policyDefinitions, // optional - seeding or avoidance policies to be used when placing participants; a scoring policy's defaultMatchUpFormat outranks attached ones
-  qualifyingPositions, // optional - number of positions in draw structure to be filled by qualifiers
-  playoffAttributes, // optional - map of { [finishingPositionRange || exitProfile]: { name: 'customName', abbreviation: 'A' } }
-  enforcePolicyLimits, // optional boolean - defaults to true - constrains seedsCount to policyDefinition limits
-  voluntaryConsolation, // optional { structureName, structureAbbreviation } - causes voluntary consolation structure to be added
-  enforceMinimumDrawSize, // optional boolean - defaults to true - false will allow generation of multi-structure drawTypes with only 2 participants
-  drawTypeCoercion, // optional boolean - overrides the draws policy; true generates drawSize 2, and multi-structure drawTypes below drawSize 4, as SINGLE_ELIMINATION (drawSize rounded up to a power of 2)
-  roundOffsetLimit, // optional number - ADAPTIVE only: how many levels of child structures are generated; defaults to 3
-  ignoreStageSpace, // optional boolean - ignore wildcards count & etc.
+  staggeredEntry?: boolean; // accepts non-base-2 drawSizes and generates feed arms for "extra" drawPositions
+  policyDefinitions?: PolicyDefinitions; // seeding or avoidance policies to be used when placing participants; a scoring policy's defaultMatchUpFormat outranks attached ones
+  playoffAttributes?: PlayoffAttributes; // map of { [finishingPositionRange || exitProfile]: { name: 'customName', abbreviation: 'A' } }
+  enforcePolicyLimits?: boolean; // defaults to true - constrains seedsCount to policyDefinition limits
+  voluntaryConsolation?: { structureName?: string; structureAbbreviation?: string }; // causes voluntary consolation structure to be added
+  enforceMinimumDrawSize?: boolean; // defaults to true - false will allow generation of multi-structure drawTypes with only 2 participants
+  drawTypeCoercion?: boolean | number; // overrides the draws policy; true generates drawSize 2, and multi-structure drawTypes below drawSize 4, as SINGLE_ELIMINATION (drawSize rounded up to a power of 2)
+  roundOffsetLimit?: number; // ADAPTIVE only: how many levels of child structures are generated; defaults to 3
+  ignoreStageSpace?: boolean; // ignore wildcards count & etc.
+}
+```
 
-  compassAttributes, // optional - provide translations for name mappings
-  olympicAttributes, // optional - provide translations for name mappings
-};
-
-const { drawDefinition } = engine.generateDrawDefinition(drawDefinitionValues);
+```ts
+const { drawDefinition } = engine.generateDrawDefinition({
+  eventId,
+  drawSize: 16,
+  drawType: SINGLE_ELIMINATION,
+  seedsCount: 4,
+  automated: true,
+});
 ```
 
 **Sanctioning limits.** When the tournament's sanctioned event constraints (`sanction.constraints`, else the legacy
@@ -210,7 +217,7 @@ refuses, before anything is built, entries that would take a draw stage past its
 entries) or `maxAlternates` (`ALTERNATE` entries), counting the entries an existing draw (`drawId`) already holds.
 The refusal names the excess:
 
-```js
+```ts
 const result = engine.generateDrawDefinition({ eventId, drawSize: 8 });
 // result.error: NO_STAGE_SPACE_AVAILABLE_FOR_ENTRY_STATUS
 // result.context: { entryStatus: 'WILDCARD', stage: 'MAIN', limit: 2, count: 3, participantIds: ['...'] }
@@ -242,19 +249,30 @@ refused with `INSUFFICIENT_DRAW_POSITIONS` when it is unset, and with `NO_STAGE_
 it is `false`. `QUALIFYING` `drawEntries` that overfill the qualifying structures, on a new draw or one qualifying is
 added to, name the counts:
 
-```js
+```ts
+// 12 participants entered for the event's QUALIFYING stage
+const { participants: qualifiers } = mocksEngine.generateParticipants({ participantsCount: 12, idPrefix: 'Q' });
+engine.addParticipants({ participants: qualifiers });
+const qualifierIds = qualifiers.map(({ participantId }) => participantId);
+engine.addEventEntries({ eventId, participantIds: qualifierIds, entryStage: QUALIFYING });
+const drawEntries = qualifierIds.map((participantId) => ({
+  entryStatus: DIRECT_ACCEPTANCE,
+  entryStage: QUALIFYING,
+  participantId,
+}));
+
 const result = engine.generateDrawDefinition({
+  qualifyingProfiles: [{ structureProfiles: [{ drawSize: 8, qualifyingPositions: 4 }] }], // 8 positions
   ignoreStageSpace: true,
-  qualifyingProfiles,
   drawEntries, // 12 QUALIFYING entries
   eventId,
-  drawId, // an existing draw; its qualifying structure has 8 positions
+  drawId, // an existing draw, to which qualifying is added
 });
-// result.error: INSUFFICIENT_DRAW_POSITIONS
-// result.context: { stage: 'QUALIFYING', entriesCount: 12, drawPositionsCount: 8 }
+// result.error -> INSUFFICIENT_DRAW_POSITIONS
+expect(result.context).toEqual({ stage: 'QUALIFYING', entriesCount: 12, drawPositionsCount: 8 });
 ```
 
-```js
+```ts
 const result = engine.generateDrawDefinition({ eventId, drawSize: 16 });
 // result.success: true
 // result.warnings: [{
@@ -304,7 +322,7 @@ type WithPlayoffsArgs = {
 
 **Simple example** — 3rd/4th place playoff from semifinal losers:
 
-```js
+```ts
 const { drawDefinition } = engine.generateDrawDefinition({
   drawSize: 16,
   withPlayoffs: {
@@ -318,11 +336,11 @@ const { drawDefinition } = engine.generateDrawDefinition({
 
 **Recursive example** — full COMPASS topology (8 structures, 7 LOSER links) in one call:
 
-```js
+```ts
 const { drawDefinition } = engine.generateDrawDefinition({
   drawSize: 32,
   drawType: 'SINGLE_ELIMINATION',
-  drawName: 'East',
+  structureName: 'East', // the MAIN structure's name
   withPlayoffs: {
     roundProfiles: [{ 1: 1 }, { 2: 1 }, { 3: 1 }],
     playoffAttributes: {
@@ -362,6 +380,9 @@ const { drawDefinition } = engine.generateDrawDefinition({
 // Result: 8 structures (East, West, North, South, NE, NW, SE, SW)
 //         7 LOSER links connecting them
 //         72 total matchUps for a 32-draw COMPASS
+expect(drawDefinition.structures.length).toEqual(8);
+expect(drawDefinition.links.length).toEqual(7);
+expect(drawDefinition.structures.flatMap(({ matchUps }) => matchUps).length).toEqual(72);
 ```
 
 **How it works internally:**
@@ -378,25 +399,29 @@ This approach works because `addPlayoffStructures()` mutates `drawDefinition.lin
 Custom topologies are also supported — you don't need to build a full COMPASS. For example,
 a 6-structure partial COMPASS (no Southwest or Southeast) is simply a tree without those branches:
 
-```js
-withPlayoffs: {
-  roundProfiles: [{ 1: 1 }, { 2: 1 }, { 3: 1 }],
-  playoffAttributes: {
-    '0-1': { name: 'West', abbreviation: 'W' },
-    '0-2': { name: 'North', abbreviation: 'N' },
-    '0-3': { name: 'Northeast', abbreviation: 'NE' },
-  },
-  roundPlayoffs: {
-    1: {
-      roundProfiles: [{ 1: 1 }],
-      playoffAttributes: { '0-1': { name: 'South', abbreviation: 'S' } },
+```ts
+const { drawDefinition } = engine.generateDrawDefinition({
+  drawSize: 32,
+  structureName: 'East', // the MAIN structure's name
+  withPlayoffs: {
+    roundProfiles: [{ 1: 1 }, { 2: 1 }, { 3: 1 }],
+    playoffAttributes: {
+      '0-1': { name: 'West', abbreviation: 'W' },
+      '0-2': { name: 'North', abbreviation: 'N' },
+      '0-3': { name: 'Northeast', abbreviation: 'NE' },
     },
-    2: {
-      roundProfiles: [{ 1: 1 }],
-      playoffAttributes: { '0-1': { name: 'Northwest', abbreviation: 'NW' } },
+    roundPlayoffs: {
+      1: {
+        roundProfiles: [{ 1: 1 }],
+        playoffAttributes: { '0-1': { name: 'South', abbreviation: 'S' } },
+      },
+      2: {
+        roundProfiles: [{ 1: 1 }],
+        playoffAttributes: { '0-1': { name: 'Northwest', abbreviation: 'NW' } },
+      },
     },
   },
-}
+});
 ```
 
 See also: [Custom Playoff Topologies](../concepts/draw-links.mdx#custom-playoff-topologies), [addPlayoffStructures](/docs/governors/draws-governor#addplayoffstructures)
@@ -411,22 +436,18 @@ With the `drawId` of a draw already in the event (adding qualifying to a generat
 
 Typically not called directly. [`engine.drawMatic`](/docs/concepts/draw-types/drawmatic) is a higher level wrapper which automates derivation of `adHocRatings`.
 
-```js
-const {
-  participantIdPairings,
-  candidatesCount,
-  iterations,
-  matchUps,
-  success,
-} = generateDrawMaticRound({
-  maxIterations,// optional - defaults to 4000
-  generateMatchUps = true, // optional - defaults to true; when false only returns { participantIdPairings }
-  participantIds, // required
-  adHocRatings, // optional { ['participantId']: numericRating }
-  structureId, // required
-  matchUpIds, // optional array of uuids to be used when generating matchUps
-  eventType, // optional - override eventType of event within which draw appears; e.g. to force use of SINGLES ratings in DOUBLES events
-  drawId, // required
+```ts
+const { drawDefinition: adHocDraw, event: adHocEvent } = engine.getEvent({ drawId: 'docs-adhoc-draw' });
+
+const { participantIdPairings, candidatesCount, iterations, matchUps, success } = engine.generateDrawMaticRound({
+  maxIterations: 4000, // optional - defaults to 4000
+  generateMatchUps: true, // optional - defaults to true; when false only returns { participantIdPairings }
+  participantIds: adHocEvent.entries.map(({ participantId }) => participantId), // required
+  // adHocRatings, // optional { ['participantId']: numericRating }
+  structureId: adHocDraw.structures[0].structureId, // required
+  // matchUpIds, // optional array of uuids to be used when generating matchUps
+  // eventType, // optional - override eventType of event within which draw appears; e.g. to force use of SINGLES ratings in DOUBLES events
+  drawId: adHocDraw.drawId, // required
 });
 ```
 
@@ -440,8 +461,22 @@ const {
 
 Generates structures and links on a copy of the draw, including tie match-ups for TEAM events. Use the returned draw for follow-up queries or store its topology explicitly.
 
-```js
-const preview = engine.generateDrawTypeAndModifyDrawDefinition({ drawId, drawType, drawSize, structureOptions });
+```ts
+// a qualifying-only draw: its MAIN is generated later
+const { drawDefinition } = engine.generateDrawDefinition({
+  qualifyingProfiles: [{ structureProfiles: [{ drawSize: 16, qualifyingPositions: 4 }] }],
+  qualifyingOnly: true,
+  eventId,
+});
+engine.addDrawDefinition({ eventId, drawDefinition });
+const { drawId } = drawDefinition;
+
+const preview = engine.generateDrawTypeAndModifyDrawDefinition({
+  structureOptions: { groupSize: 4 },
+  drawType: ROUND_ROBIN,
+  drawSize: 16,
+  drawId,
+});
 if (!preview.error) {
   const { structures, links, baseTopology } = preview;
   const applied = engine.applyGeneratedDrawTopology({ drawId, structures, links, baseTopology });
@@ -464,29 +499,29 @@ The preview returns `flightProfile`, and `newFlights` when appending. In dev con
 
 For an explanation of `scaleAttributes` see [Scale Items](../concepts/scaleItems.md).
 
-```js
+```ts
 const scaleAttributes = {
   scaleType: RATING,
   eventType: SINGLES,
   scaleName: 'WTN',
-  accessor, // optional - string determining how to access attribute if scaleValue is an object
+  // accessor: 'wtnRating', // optional - string determining how to access attribute if scaleValue is an object
 };
 
 const { flightProfile, splitEntries, newFlights } = engine.generateFlightProfile({
   eventId, // event for which entries will be split
-  scaledEntries, // optional - overrides the use of scaleAttributes, scaleSortMethod, and sortDescending
+  // scaledEntries, // optional - overrides the use of scaleAttributes, scaleSortMethod, and sortDescending
   scaleAttributes, // defines participant sort method prior to split
-  scaleSortMethod, // optional - function(a, b) {} sort method, useful when scaleValue is an object or further proessing is required
-  sortDescending, // optional - default sorting is ASCENDING; only applies to default sorting method.
+  // scaleSortMethod, // optional - function(a, b) {} sort method, useful when scaleValue is an object or further proessing is required
+  sortDescending: false, // optional - default sorting is ASCENDING; only applies to default sorting method.
   flightsCount: 3, // number of draws to be created
   splitMethod: SPLIT_WATERFALL, // optional - defaults to SPLIT_LEVEL_BASED
   drawNames: ['Green Flight', 'Blue Flight'], // optional
   drawNameRoot: 'Flight', // optional - used to generate drawNames, e.g. 'Flight 1', 'Flight 2'
-  entriesScope, // optional - ENTRIES_SCOPE_ALL (default) or ENTRIES_SCOPE_UNFLIGHTED (flightConstants)
-  participantIds, // optional - split only these participants' entries
-  excludeParticipantIds, // optional
-  appendFlights, // optional - also return the new flights as a batch
-  scaleRange, // optional - { min, max }: split only entries rated within the band; unrated entries are left out
+  entriesScope: ENTRIES_SCOPE_ALL, // optional - ENTRIES_SCOPE_ALL (default) or ENTRIES_SCOPE_UNFLIGHTED (flightConstants)
+  // participantIds, // optional - split only these participants' entries
+  // excludeParticipantIds, // optional
+  appendFlights: false, // optional - also return the new flights as a batch
+  // scaleRange: { min, max }, // optional - split only entries rated within the band; unrated entries are left out
 });
 
 const {
@@ -504,8 +539,12 @@ const {
   flights: [flight],
 } = flightProfile;
 
-Object.assign(drawDefinitionValues, flight);
-const { drawDefinition } = engine.generateDrawDefinition(drawDefinitionValues);
+const { drawDefinition } = engine.generateDrawDefinition({
+  drawId: flight.drawId,
+  drawName: flight.drawName,
+  drawEntries: flight.drawEntries,
+  eventId,
+});
 ```
 
 ---
@@ -514,20 +553,29 @@ const { drawDefinition } = engine.generateDrawDefinition(drawDefinitionValues);
 
 Generates lineUps for TEAM events which have selected teams with ranked or rated individualParticipants. Individual TEAM participants are assigned line positions based on the scale specified.
 
-```js
+```ts
+// a TEAM event in the U18 category, with a draw of 4 teams
+mocksEngine.modifyTournamentRecord({
+  eventProfiles: [
+    { eventType: TEAM, category: { categoryName: 'U18' }, drawProfiles: [{ drawId: 'team-draw', drawSize: 4 }] },
+  ],
+  tournamentRecord,
+});
+engine.setState(tournamentRecord);
+
 const scaleAccessor = {
-  scaleName: categoryName,
+  scaleName: 'U18', // the event's categoryName
   scaleType: RANKING,
-  sortOrder, // optional - ASCENDING or DESCENDING - defaults to ASCENDING
+  sortOrder: ASCENDING, // optional - ASCENDING or DESCENDING - defaults to ASCENDING
 };
 const { lineUps, participantsToAdd } = engine.generateLineUps({
-  useDefaultEventRanking, // optional boolen; when true scaleAccessor is not required
+  useDefaultEventRanking: false, // optional boolean; when true scaleAccessor is not required
   scaleAccessor, // see above
-  singlesOnly, // optional boolean - when true SINGLES rankings will be used for DOUBLES position assignment
-  exclusiveSingles, // optional boolean - a player fills at most one SINGLES position: two SINGLES collections get two players
-  drawId,
+  singlesOnly: false, // optional boolean - when true SINGLES rankings will be used for DOUBLES position assignment
+  exclusiveSingles: false, // optional boolean - a player fills at most one SINGLES position: two SINGLES collections get two players
+  drawId: 'team-draw',
 });
-engine.attachGeneratedLineUps({ drawId, lineUps, participantsToAdd });
+engine.attachGeneratedLineUps({ drawId: 'team-draw', lineUps, participantsToAdd });
 ```
 
 Players are chosen from each team's own roster, by the collection's gender where it has one. A player who also belongs to another team of the event (on its roster, or in its lineUp in any of the event's draws) is placed in neither: one player, one team, per event. Without `exclusiveSingles` a player may fill a position in each of two SINGLES collections; across DOUBLES collections (men's and mixed, say) a player may always play in each.
@@ -536,16 +584,16 @@ Players are chosen from each team's own roster, by the collection's gender where
 
 ## generateQualifyingStructure
 
-```js
+```ts
 let { structure, link } = engine.generateQualifyingStructure({
-  targetStructureId, // required: structure for which participants will qualify
-  qualifyingPositions, // optional: specify the # of qualifyingPositions
-  qualifyingRoundNumber, // optional: determine qualifyingPositions by # of matchUps in specified round; does not apply to ROUND_ROBIN
-  structureOptions, // optional: specific to ROUND_ROBIN generation
-  structureName, // optional
-  roundTarget, // optional: round of the target structure the qualifiers enter; defaults to 1; carried on link.target.roundNumber
-  drawSize,
-  drawType, // optional: SINGLE_ELIMINATION (default), ROUND_ROBIN or FEED_IN
+  targetStructureId: structureId, // required: structure for which participants will qualify
+  qualifyingPositions: 4, // optional: specify the # of qualifyingPositions
+  // qualifyingRoundNumber, // optional: determine qualifyingPositions by # of matchUps in specified round; does not apply to ROUND_ROBIN
+  // structureOptions, // optional: specific to ROUND_ROBIN generation
+  structureName: 'Qualifying', // optional
+  roundTarget: 1, // optional: round of the target structure the qualifiers enter; defaults to 1; carried on link.target.roundNumber
+  drawSize: 16,
+  drawType: SINGLE_ELIMINATION, // optional: SINGLE_ELIMINATION (default), ROUND_ROBIN or FEED_IN
   drawId, // required: draw within which target structure appears
 });
 ```
@@ -564,13 +612,16 @@ latest fed round, and the remaining seeds are spread across round 1. See
 
 Used in conjunction with `getEntriesAndSeedsCount` when it is necessary to make use of a custom function for generating `scaledEntries`. See examples: [Client-Implemented Seeding](../concepts/scaleItems.md#client-implemented-seeding), [Using Factory getScaledEntries()](../concepts/scaleItems.md#using-factory-getscaledentries).
 
-```js
+```ts
+const scaleAttributes = { scaleType: RATING, eventType: SINGLES, scaleName: 'WTN' };
+const { scaledEntries } = engine.getScaledEntries({ eventId, scaleAttributes });
+
 const { scaleItemsWithParticipantIds } = engine.generateSeedingScaleItems({
+  stageEntries: event.entries, // the entries that receive a SEEDING scale item
+  scaledEntries, // ordered; the first seedsCount are seeded
   scaleAttributes,
-  scaledEntries,
-  stageEntries,
-  seedsCount,
-  scaleName,
+  seedsCount: 4,
+  scaleName: 'WTN', // optional - defaults to scaleAttributes.scaleName
 });
 ```
 
@@ -580,7 +631,14 @@ const { scaleItemsWithParticipantIds } = engine.generateSeedingScaleItems({
 {
   scaleItemsWithParticipantIds: Array<{
     participantId: string;
-    scaleItem: ScaleItem;
+    // one SEEDING scale item; scaleValue is the seed number, absent for an unseeded entry
+    scaleItems: {
+      scaleType: 'SEEDING';
+      scaleName: string;
+      scaleValue?: number;
+      scaleDate: string;
+      eventType?: string;
+    }[];
   }>;
 }
 ```
@@ -603,21 +661,21 @@ Generates a voluntary consolation structure for a draw without modifying the dra
 `attachConsolationStructures`. Voluntary consolations allow first-round losers to opt into a secondary draw. The
 structure is sized from the draw's VOLUNTARY_CONSOLATION stage entries.
 
-```js
+```ts
 const { structures, links } = engine.generateVoluntaryConsolation({
   drawId, // required - draw for which the consolation is generated
-  drawType, // optional - defaults to SINGLE_ELIMINATION
-  structureName, // optional - custom name (default: 'Voluntary Consolation')
-  automated, // optional boolean - auto-position participants
-  applyPositioning, // optional boolean - apply positioning policies
-  placeByes, // optional boolean - place byes automatically
-  matchUpType, // optional - SINGLES, DOUBLES, TEAM
-  matchUpFormat, // optional
-  tieFormat, // optional - for TEAM matchUps
-  seedingProfile, // optional - seeding strategy for consolation
-  playoffAttributes, // optional - playoff structure naming
-  staggeredEntry, // optional boolean - allow non-power-of-2 sizes
-  isMock, // optional boolean - for testing
+  drawType: SINGLE_ELIMINATION, // optional - defaults to SINGLE_ELIMINATION
+  structureName: 'Voluntary Consolation', // optional - custom name (default: 'Voluntary Consolation')
+  automated: false, // optional boolean - auto-position participants
+  applyPositioning: false, // optional boolean - apply positioning policies
+  placeByes: false, // optional boolean - place byes automatically
+  matchUpType: SINGLES, // optional - SINGLES, DOUBLES, TEAM
+  matchUpFormat: 'SET3-S:6/TB7', // optional
+  // tieFormat, // optional - for TEAM matchUps
+  // seedingProfile, // optional - seeding strategy for consolation
+  // playoffAttributes, // optional - playoff structure naming
+  staggeredEntry: false, // optional boolean - allow non-power-of-2 sizes
+  // isMock, // optional boolean - for testing
 });
 ```
 
@@ -633,7 +691,8 @@ const { structures, links } = engine.generateVoluntaryConsolation({
 
 The draw is not modified. Attach what was generated:
 
-```js
+```ts
+const { structures, links } = engine.generateVoluntaryConsolation({ drawId });
 engine.attachConsolationStructures({ drawId, structures, links });
 ```
 
@@ -662,14 +721,22 @@ engine.attachConsolationStructures({ drawId, structures, links });
 Namespace of round robin group utilities: `getRoundRobinGroupMatchUps`, `drawPositionsHash`, `groupRounds` and
 `determineRoundNumber`. `getRoundRobinGroupMatchUps` generates the matchUp pairings within a group.
 
-```js
+```ts
+const { roundRobinGroups } = generationGovernor;
 const { groupMatchUps, uniqueMatchUpGroupings } = roundRobinGroups.getRoundRobinGroupMatchUps({
-  drawPositions, // array of draw positions in group (e.g., [1, 2, 3, 4])
+  drawPositions: [1, 2, 3, 4], // array of draw positions in group
 });
 
-// Example for 4-person group:
-// groupMatchUps: 12 ordered pairs [[1,2], [1,3], [1,4], [2,1], [2,3], ...]
-// uniqueMatchUpGroupings: [[1,2], [1,3], [2,3], [1,4], [2,4], [3,4]]
+// a 4-person group: 12 ordered pairs, [[1,2], [1,3], [1,4], [2,1], [2,3], ...]
+expect(groupMatchUps.length).toEqual(12);
+expect(uniqueMatchUpGroupings).toEqual([
+  [1, 2],
+  [1, 3],
+  [2, 3],
+  [1, 4],
+  [2, 4],
+  [3, 4],
+]);
 ```
 
 **Returns:**

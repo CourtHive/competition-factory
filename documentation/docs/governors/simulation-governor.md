@@ -2,7 +2,7 @@
 title: Simulation Governor
 ---
 
-```js
+```ts
 import { simulationGovernor } from 'competition-factory';
 ```
 
@@ -23,7 +23,7 @@ Complete matchUps within a draw, with optional filters for targeting specific st
 
 Through an engine, pass `drawId` and the engine resolves the draw and its event:
 
-```js
+```ts
 tournamentEngine.completeDrawMatchUps({ drawId, structureIds: [structureId], completeAllMatchUps: true });
 ```
 
@@ -31,7 +31,7 @@ Called directly (as `mocksEngine` does during generation), pass the record and t
 
 ### Complete All MatchUps
 
-```js
+```ts
 const {
   drawIds: [drawId],
   tournamentRecord,
@@ -57,7 +57,7 @@ console.log(result.remainingCount); // 0: nothing left to play (BYEs and double 
 
 Complete only matchUps within a specific stage (`MAIN`, `CONSOLATION`, `QUALIFYING`):
 
-```js
+```ts
 mocksEngine.completeDrawMatchUps({
   tournamentRecord,
   drawDefinition,
@@ -71,7 +71,7 @@ mocksEngine.completeDrawMatchUps({
 
 Complete only matchUps in a specific round:
 
-```js
+```ts
 mocksEngine.completeDrawMatchUps({
   tournamentRecord,
   drawDefinition,
@@ -85,12 +85,12 @@ mocksEngine.completeDrawMatchUps({
 
 Complete only the matchUps of named structures. Omitted, every structure is completed.
 
-```js
+```ts
 mocksEngine.completeDrawMatchUps({
   tournamentRecord,
   drawDefinition,
   event,
-  structureIds: [eastStructureId],
+  structureIds: [structureId], // e.g. only the EAST structure of a compass draw
   completeAllMatchUps: true,
 });
 ```
@@ -105,7 +105,7 @@ Complete a number of rounds of a structure: counted per structure from its first
 call starts (for a round robin, that round in every group). Rounds that become playable during the call are
 completed up to that bound; a structure with nothing left to play completes nothing.
 
-```js
+```ts
 // the next round of the structure on screen
 tournamentEngine.completeDrawMatchUps({ drawId, structureIds: [structureId], roundsToComplete: 1 });
 ```
@@ -114,7 +114,7 @@ tournamentEngine.completeDrawMatchUps({ drawId, structureIds: [structureId], rou
 
 Filters can be combined for precise targeting:
 
-```js
+```ts
 // Complete only round 1 of the MAIN stage
 mocksEngine.completeDrawMatchUps({
   tournamentRecord,
@@ -151,7 +151,7 @@ mocksEngine.completeDrawMatchUps({
 Completion never makes a lucky loser choice. A round fed by a lucky loser keeps an open position until one is
 placed, so completion stops before it, and the result names the round whose losers the choice is made from:
 
-```js
+```ts
 const { awaitingLuckySelection } = tournamentEngine.completeDrawMatchUps({ drawId, completeAllMatchUps: true });
 // [{ structureId, roundNumber: 2 }]: choose with getLuckyDrawRoundStatus, then complete again
 ```
@@ -165,7 +165,7 @@ const { awaitingLuckySelection } = tournamentEngine.completeDrawMatchUps({ drawI
 Records outcomes on a draw's matchUps located by **draw coordinates** rather than by `matchUpId`, each through
 `setMatchUpStatus`, in the order given, so a later outcome can name a matchUp an earlier one filled.
 
-```js
+```ts
 const result = tournamentEngine.applyOutcomes({
   drawId,
   outcomes: [
@@ -208,7 +208,7 @@ The `outcomes` of a `drawProfile` (`mocksEngine.generateTournamentRecord`) are a
 
 Generates a complete outcome object for a matchUp. See [mocksEngine documentation](../testing/mocks-engine-outcomes.md) for comprehensive details.
 
-```js
+```ts
 const { outcome } = simulationGovernor.generateOutcome({
   matchUpFormat: 'SET3-S:6/TB7',
   winningSide: 1,
@@ -229,7 +229,7 @@ const { outcome } = simulationGovernor.generateOutcome({
 
 Generates an outcome object from a score string. See [mocksEngine documentation](../testing/mocks-engine-outcomes.md#generateOutcomeFromScoreString) for comprehensive details.
 
-```js
+```ts
 const { outcome } = simulationGovernor.generateOutcomeFromScoreString({
   scoreString: '6-4 6-3',
   matchUpStatus: 'COMPLETED',

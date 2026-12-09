@@ -8,7 +8,7 @@ Removed from this governor in 8.0.0: [`inferServeSide`](/docs/implementation/sco
 
 :::
 
-```js
+```ts
 import { scoreGovernor, tools } from 'competition-factory';
 ```
 
@@ -42,11 +42,14 @@ The scoreGovernor also re-exports the `ScoringEngine` class for point-by-point s
 Adds a single point to a scoring matchUp. Part of the live scoring history tracking system. On `tools.scoring` in
 8.0.0 (positional arguments; the score governor and the engines no longer carry it).
 
-```js
-const matchUp = tools.scoring.addPoint(
-  matchUp, // scoring matchUp; not changed (8.0.0): a new matchUp is returned
+```ts
+// a scoring matchUp, e.g. a ScoringEngine's state
+const scoringMatchUp = new scoreGovernor.ScoringEngine({ matchUpFormat: 'SET3-S:6/TB7' }).getState();
+
+const updatedMatchUp = tools.scoring.addPoint(
+  scoringMatchUp, // scoring matchUp; not changed (8.0.0): a new matchUp is returned
   { winningSide: 1 }, // AddPointOptions: `winner` (0 | 1) or `winningSide` (1 | 2), plus optional server and metadata
-  config, // optional - { pointMultipliers }
+  { pointMultipliers: [] }, // optional config - { pointMultipliers }
 );
 ```
 
@@ -60,7 +63,7 @@ for the full `AddPointOptions`.
 
 ## analyzeSet
 
-```js
+```ts
 const {
   expectTiebreakSet,
   expectTimedSet,
@@ -80,8 +83,8 @@ const {
   sideTiebreakScoresCount,
   winningSide,
 } = scoreGovernor.analyzeSet({
-  matchUpScoringFormat,
-  setObject,
+  matchUpScoringFormat: tools.formats.parse('SET3-S:6/TB7'), // the parsed matchUpFormat
+  setObject: { setNumber: 1, side1Score: 6, side2Score: 4, winningSide: 1 },
 });
 ```
 
@@ -92,13 +95,19 @@ const {
 Checks that a score is consistent with a stated outcome: each set is legal under the format, and the
 `winningSide` agrees with the sets won. Returns `{ valid }`.
 
-```js
+```ts
 const { valid } = scoreGovernor.analyzeScore({
-  score, // required - score object with sets
-  matchUpFormat, // optional - sets are checked against the format when provided
-  winningSide, // optional - 1 or 2; the side the outcome declares the winner
-  matchUpStatus, // optional - e.g. RETIRED, DEFAULTED, WALKOVER accept a winner without a decided score
-  existingMatchUpStatus, // optional - used when matchUpStatus is not provided
+  // required - score object with sets
+  score: {
+    sets: [
+      { setNumber: 1, side1Score: 6, side2Score: 3, winningSide: 1 },
+      { setNumber: 2, side1Score: 6, side2Score: 4, winningSide: 1 },
+    ],
+  },
+  matchUpFormat: 'SET3-S:6/TB7', // optional - sets are checked against the format when provided
+  winningSide: 1, // optional - 1 or 2; the side the outcome declares the winner
+  matchUpStatus: COMPLETED, // optional - e.g. RETIRED, DEFAULTED, WALKOVER accept a winner without a decided score
+  // existingMatchUpStatus — optional - used when matchUpStatus is not provided
 });
 ```
 
@@ -116,13 +125,15 @@ How many points each side still needs, at the current score.
 `tools.scoring` alone: the score governor no longer exports it, and an engine call (`engine.calculatePointsTo({…})`)
 returns `ERR_METHOD_REMOVED`.
 
-```js
+```ts
 import { tools } from 'competition-factory';
 
 const formatStructure = tools.formats.parse('SET3-S:6/TB7');
+const scoring = new scoreGovernor.ScoringEngine({ matchUpFormat: 'SET3-S:6/TB7' });
+scoring.addPoint({ winner: 0 });
 
 const needed = tools.scoring.calculatePointsTo(
-  matchUp, // ScoringEngine.getState() — reads `matchUp.score.sets`
+  scoring.getState(), // ScoringEngine.getState() — reads `matchUp.score.sets`
   formatStructure,
   'standard', // 'standard' | 'tiebreakOnly' | 'matchTiebreak' | 'timed'
   formatStructure.setFormat,
@@ -165,7 +176,7 @@ per point and exposes the result as `episode.needed` — see
 `ScoringEngine.getEpisodes()` returns one `Episode` per point, enriched with game, set and match
 context. **`episode.needed` is `calculatePointsTo`'s output**, computed per point:
 
-```js
+```ts
 const engine = new scoreGovernor.ScoringEngine({ matchUpFormat: 'SET3-S:6/TB7' });
 engine.addPoint({ winner: 0 });
 
@@ -183,9 +194,9 @@ is plotting `episode.needed.pointsToSet`.
 
 Checks if a score object contains any actual scoring data.
 
-```js
+```ts
 const hasValue = scoreGovernor.checkScoreHasValue({
-  score, // required - score object to check
+  score: { sets: [{ setNumber: 1, side1Score: 2, side2Score: 1 }] }, // required - score object to check
 });
 ```
 
@@ -197,13 +208,13 @@ const hasValue = scoreGovernor.checkScoreHasValue({
 
 ## checkSetIsComplete
 
-```js
+```ts
 const isComplete = scoreGovernor.checkSetIsComplete({
-  set: { side1Score, side2Score, side1TiebreakScore, side2TiebreakScore }, // required
-  matchUpFormat, // or matchUpScoringFormat - the parsed format
-  ignoreTiebreak, // optional - boolean
-  isDecidingSet, // optional - boolean
-  isTiebreakSet, // optional - boolean
+  set: { side1Score: 7, side2Score: 6, side1TiebreakScore: 7, side2TiebreakScore: 4 }, // required
+  matchUpFormat: 'SET3-S:6/TB7', // or matchUpScoringFormat - the parsed format
+  ignoreTiebreak: false, // optional - boolean
+  isDecidingSet: false, // optional - boolean
+  isTiebreakSet: false, // optional - boolean
 });
 ```
 
@@ -217,7 +228,7 @@ set winner did not win, leave the set incomplete.
 
 ## generateScoreString
 
-```js
+```ts
 const sets = [
   {
     side1Score: 6,
@@ -235,15 +246,15 @@ const sets = [
   },
   { side1Score: 3 },
 ];
-let result = scoreGovernor.generateScoreString({
-    sets, // CODES sets object
-    winningSide, // optional - 1 or 2
-    reversed, // optional - reverse the score
-    winnerFirst = true, // optional - boolean - tranform sets so that winningSide is first (on left)
-    matchUpStatus, // optional - used to annotate scoreString
-    addOutcomeString, // optional - tranform matchUpStatus into outcomeString appended to scoreString
-    autoComplete: true, // optional - complete missing set score
-  });
+const scoreString = scoreGovernor.generateScoreString({
+  sets, // CODES sets object
+  winningSide: 2, // optional - 1 or 2
+  reversed: false, // optional - reverse the score
+  winnerFirst: true, // optional - boolean - tranform sets so that winningSide is first (on left)
+  matchUpStatus: RETIRED, // optional - used to annotate scoreString
+  addOutcomeString: true, // optional - tranform matchUpStatus into outcomeString appended to scoreString
+  autoComplete: true, // optional - complete missing set score
+});
 ```
 
 ---
@@ -254,14 +265,14 @@ Returns the largest games score a side can legally reach under a set format, or 
 the format has no ceiling. Written for score-entry interfaces, which need to refuse a value that
 cannot become a legal score as it is typed.
 
-```js
+```ts
 const maxScore = scoreGovernor.getMaxSetScore({
-  opponentScore, // optional - tightens the ceiling where the format has a tiebreak
-  tiebreakAt, // optional - games at which a tiebreak is played
-  tiebreakTo, // optional - target of a tiebreak-only set
-  setTo, // games required to win the set
-  winBy, // optional - game margin where there is no tiebreak; defaults to 2
-  timed, // optional - boolean; a timed set
+  opponentScore: 3, // optional - tightens the ceiling where the format has a tiebreak
+  tiebreakAt: 6, // optional - games at which a tiebreak is played
+  // tiebreakTo — optional - target of a tiebreak-only set
+  setTo: 6, // games required to win the set
+  // winBy — optional - game margin where there is no tiebreak; defaults to 2
+  timed: false, // optional - boolean; a timed set
 });
 ```
 
@@ -285,13 +296,14 @@ can each run past any number, so an interface that assumes a maximum will refuse
 
 Returns complementary sideScore given a `lowValue`, `tieBreakAt` and `setTo` details.
 
-```js
+```ts
 const [side1Score, side2Score] = scoreGovernor.getSetComplement({
-  tiebreakAt,
-  lowValue,
-  isSide1,
-  setTo,
+  tiebreakAt: 6,
+  lowValue: 3,
+  isSide1: true,
+  setTo: 6,
 });
+// [3, 6]
 ```
 
 ---
@@ -300,13 +312,14 @@ const [side1Score, side2Score] = scoreGovernor.getSetComplement({
 
 Returns complementary sideScore given a `lowValue`, `tieBreakNoAd` and `tiebreakTo` details.
 
-```js
+```ts
 const [side1Score, side2Score] = scoreGovernor.getTiebreakComplement({
-  tiebreakNoAd, // boolean whether tiebreak is "no advantage"
-  tiebreakTo,
-  lowValue,
-  isSide1,
+  tiebreakNoAd: false, // boolean whether tiebreak is "no advantage"
+  tiebreakTo: 7,
+  lowValue: 5,
+  isSide1: true,
 });
+// [5, 7]
 ```
 
 ---
@@ -315,10 +328,19 @@ const [side1Score, side2Score] = scoreGovernor.getTiebreakComplement({
 
 Returns string representation of current tieMatchUp score.
 
-```js
+```ts
+// a TEAM matchUp, from a TEAM event added to the loaded tournament
+const { tournamentRecord: record } = tournamentEngine.getTournament();
+mocksEngine.modifyTournamentRecord({
+  tournamentRecord: record,
+  eventProfiles: [{ eventType: TEAM, drawProfiles: [{ drawSize: 2 }] }],
+});
+tournamentEngine.setState(record);
+const [teamMatchUp] = tournamentEngine.allTournamentMatchUps({ matchUpFilters: { matchUpTypes: [TEAM] } }).matchUps;
+
 const { scoreStringSide1, scoreStringSide2, set, winningSide } = scoreGovernor.generateTieMatchUpScore({
-  matchUp, // must have { matchUpType: 'TEAM' }
-  separator, // optional - defaults to '-'
+  matchUp: teamMatchUp, // must have { matchUpType: 'TEAM' }
+  separator: '-', // optional - defaults to '-'
 });
 ```
 
@@ -331,8 +353,8 @@ Returns boolean indicating whether matchUpFormat code is valid. Factory 8.0 reti
 and `queryGovernor`, and the standalone `matchUpEngine` keeps it. See the
 [reference](/docs/implementation/validation/isValidMatchUpFormat).
 
-```js
-const valid = tools.formats.isValidMatchUpFormat({ matchUpFormat });
+```ts
+const valid = tools.formats.isValidMatchUpFormat({ matchUpFormat: 'SET3-S:6/TB7' });
 ```
 
 ---
@@ -360,7 +382,7 @@ The outcome keys (`OUTCOMEKEYS` in `keyValueConstants`) set the returned `matchU
 
 Produces CODES sets objects.
 
-```js
+```ts
 const sets = scoreGovernor.parseScoreString({ scoreString: '1-6 1-6' });
 
 /*
@@ -393,7 +415,7 @@ console.log(sets)
 Removed from the score governor in 8.0.0. Use `tools.formats.parse`, the same function: it takes the code as a
 positional argument and returns `undefined` for an invalid code.
 
-```js
+```ts
 const format = tools.formats.parse('SET3-S:6/TB7'); // required - format code string
 ```
 
@@ -404,11 +426,18 @@ const format = tools.formats.parse('SET3-S:6/TB7'); // required - format code st
 The **ingestion** fallback for a score a results feed recorded impossibly. Never use it for a live
 entry: a person entering a score is held to it.
 
-```js
+```ts
 const { score, warnings } = scoreGovernor.repairScore({
-  matchUpFormat, // required - the format the score is played to
-  score, // required - { sets }
+  matchUpFormat: 'SET3-S:6/TB7', // required - the format the score is played to
+  // required - { sets }; here a 7-6(10-7) no tiebreak to seven can end on
+  score: {
+    sets: [
+      { setNumber: 1, side1Score: 7, side2Score: 6, side1TiebreakScore: 10, side2TiebreakScore: 7, winningSide: 1 },
+      { setNumber: 2, side1Score: 6, side2Score: 3, winningSide: 1 },
+    ],
+  },
 });
+// score.sets[0] keeps 7-6 without the points; warnings: [{ code: 'INVALID_TIEBREAK_POINTS_DROPPED', setNumbers: [1] }]
 ```
 
 It makes one repair. A set whose games are a tiebreak result (`7-6` under `@6`) but whose tiebreak
@@ -428,11 +457,11 @@ Returns which of the sets already entered survive a change of `matchUpFormat`, a
 It lets a scoring interface keep the work a format change did not touch instead of clearing the
 whole score.
 
-```js
+```ts
 const { sets, discarded, reason, unchanged } = scoreGovernor.retainScoreForFormat({
-  previousMatchUpFormat, // optional - the format being moved FROM; pass it whenever it is known
-  matchUpFormat, // the format being moved TO
-  sets, // the sets entered so far, in set order
+  previousMatchUpFormat: 'SET3-S:6/TB7', // optional - the format being moved FROM; pass it whenever it is known
+  matchUpFormat: 'SET3-S:4/TB7', // the format being moved TO
+  sets: [{ setNumber: 1, side1Score: 2, side2Score: 1 }], // the sets entered so far, in set order
 });
 ```
 
@@ -452,7 +481,7 @@ The rule is applied to each set in order:
 Everything after the first discarded set is discarded with it. A set is kept or dropped whole, and
 nothing is ever rescaled: a 10-8 match tiebreak that becomes a `TB7` is discarded, not rewritten.
 
-```js
+```ts
 const sets = [
   { setNumber: 1, side1Score: 6, side2Score: 3 },
   { setNumber: 2, side1Score: 4, side2Score: 6 },
@@ -482,10 +511,10 @@ It does not decide whether to warn, ask or proceed; that is the caller's.
 
 Reverses the perspective of a score (swaps side1 and side2).
 
-```js
+```ts
 const { reversedScore } = scoreGovernor.reverseScore({
-  score, // required - score object to reverse
-  setTBlast, // optional - passed to the generated score strings
+  score: { sets: [{ setNumber: 1, side1Score: 6, side2Score: 3, winningSide: 1 }] }, // required - score object to reverse
+  setTBlast: false, // optional - passed to the generated score strings
 });
 // reversedScore: { sets, scoreStringSide1, scoreStringSide2 }
 ```
@@ -499,7 +528,8 @@ const { reversedScore } = scoreGovernor.reverseScore({
 Removed from the score governor in 8.0.0. Use `tools.formats.stringify`, the same function: it takes the object as a
 positional argument and returns `undefined` when it is not an object.
 
-```js
+```ts
+const format = tools.formats.parse('SET3-S:6/TB7');
 const code = tools.formats.stringify(format); // required - parsed format object
 ```
 
@@ -509,13 +539,20 @@ const code = tools.formats.stringify(format); // required - parsed format object
 
 Validates a complete score object against a matchUpFormat.
 
-```js
+```ts
 const { valid, warnings, error, info } = scoreGovernor.validateScore({
-  score, // required - score object to validate
-  matchUpFormat, // format to validate against; required whenever any set holds a value
-  matchUpStatus, // optional - the status the score is recorded with (e.g. COMPLETED, RETIRED)
-  winningSide, // optional - 1 or 2; must agree with the winner the score calculates
+  // required - score object to validate
+  score: {
+    sets: [
+      { setNumber: 1, side1Score: 7, side2Score: 6, winningSide: 1 },
+      { setNumber: 2, side1Score: 6, side2Score: 4, winningSide: 1 },
+    ],
+  },
+  matchUpFormat: 'SET3-S:6/TB7', // format to validate against; required whenever any set holds a value
+  matchUpStatus: COMPLETED, // optional - the status the score is recorded with (e.g. COMPLETED, RETIRED)
+  winningSide: 1, // optional - 1 or 2; must agree with the winner the score calculates
 });
+// valid: true, warnings: [{ code: 'TIEBREAK_POINTS_NOT_RECORDED', setNumbers: [1] }]
 ```
 
 **Purpose:** Comprehensive score validation for data integrity.
@@ -552,7 +589,7 @@ Supports all matchUpFormat variations including:
 - Short sets (SET3-S:4/TB7)
 - NOAD formats (SET3-S:6NOAD/TB7NOAD)
 
-```js
+```ts
 const set = {
   side1Score: 7,
   side2Score: 6,
@@ -570,7 +607,7 @@ const { isValid, error } = tools.scoring.validateSetScore(
 
 **Tiebreak-only set example:**
 
-```js
+```ts
 const set = { side1Score: 11, side2Score: 13 };
 const { isValid } = tools.scoring.validateSetScore(set, 'SET1-S:TB10');
 // isValid: true - TB10 set with valid win-by-2 score
@@ -594,7 +631,7 @@ Automatically handles:
 - Final set format variations
 - Irregular endings (RETIRED, WALKOVER, DEFAULTED)
 
-```js
+```ts
 const sets = [
   { side1Score: 6, side2Score: 4 },
   { side1Score: 3, side2Score: 6 },
@@ -612,7 +649,7 @@ An unknown `matchUpStatus` returns `{ isValid: false, error }`.
 
 **Best-of-3 TB10 example:**
 
-```js
+```ts
 const sets = [
   { side1Score: 11, side2Score: 13 },
   { side1Score: 12, side2Score: 10 },
@@ -632,11 +669,11 @@ Use [`tools.formats.validateTieFormat`](/docs/implementation/validation/validate
 
 The following methods are available on `ScoringEngine` instances, not as standalone `scoreGovernor` exports. The `ScoringEngine` class is re-exported from the scoreGovernor for convenience.
 
-```js
+```ts
 import { scoreGovernor } from 'competition-factory';
 const { ScoringEngine } = scoreGovernor;
 
-const engine = new ScoringEngine({ matchUpFormat });
+const engine = new ScoringEngine({ matchUpFormat: 'SET3-S:6/TB7' });
 ```
 
 Instance methods include:

@@ -8,7 +8,7 @@ Removed from this governor in 8.0.0: [`removeScaleValues`](/docs/implementation/
 
 :::
 
-```js
+```ts
 import { eventGovernor } from 'competition-factory';
 ```
 
@@ -28,20 +28,20 @@ When more than one of the constraints' events matches the event, the first in th
 
 A `drawDefinition` built outside the factory may not carry the progression links between its matchUps (`winnerMatchUpId`, `loserMatchUpId`). They are derived from its structures and links and stored with the draw, as `generateDrawDefinition` would have stored them. A draw with a malformed round link is stored as it was.
 
-```js
-const { drawDefinition, error } = engine.generateDrawDefinition(drawDefinitionValues);
+```ts
+const { drawDefinition, error } = engine.generateDrawDefinition({ eventId, drawSize: 16, drawName: 'Second draw' });
 if (!error) {
   const result = engine.addDrawDefinition({
-    modifyEventEntries, // event.entries[{entryStatus}] are modified to match draw.entries[{entryStatus}]
-    existingDrawCount, // number of draws that exist in the event, used to check that two clients don't attempt to add simultaneously
-    allowReplacement, // optional - defaults to false
-    checkEntryStatus, // optional - defaults to false
     drawDefinition,
     eventId,
-    flight, // optional - pass flight definition object for integrity check
-    force, // optional - permit replacing a draw that has scores present; otherwise refused with SCORES_PRESENT
-    constraintOverrides, // optional - override the sanctioned draw composition constraints
-    suppressNotifications, // optional boolean
+    modifyEventEntries: false, // optional - event.entries[{entryStatus}] are modified to match draw.entries[{entryStatus}]
+    existingDrawCount: 1, // optional - number of draws that exist in the event, used to check that two clients don't attempt to add simultaneously; a mismatch is refused with INVALID_VALUES
+    allowReplacement: false, // optional - defaults to false
+    checkEntryStatus: false, // optional - defaults to false
+    // flight: { flightNumber }, // optional - the flight the draw is generated from, for an integrity check
+    force: false, // optional - permit replacing a draw that has scores present; otherwise refused with SCORES_PRESENT
+    // constraintOverrides, // optional - override the sanctioned draw composition constraints
+    suppressNotifications: false, // optional boolean
   });
 }
 ```
@@ -52,10 +52,10 @@ if (!error) {
 
 Add an event object to a tournamentRecord. See examples in [Creating Events](../concepts/events/events-overview.mdx#creating-events), [Age Validation Examples](../concepts/events/entries.mdx#age-validation-examples), [Complete Example](../concepts/events/flights.mdx#complete-example), [Using Categories in Events](../concepts/events/categories.mdx#using-categories-in-events), [newTournamentRecord](../engines/engine-methods.md#newtournamentrecord), and 1 more.
 
-```js
+```ts
 engine.addEvent({
-  event, // required — event object (eventId auto-generated if absent)
-  suppressNotifications, // optional boolean — suppress event/matchUp notices
+  event: { eventName: 'Boys 16 Singles', eventType: SINGLES_EVENT }, // required — event object (eventId auto-generated if absent)
+  suppressNotifications: false, // optional boolean — suppress event/matchUp notices
 });
 ```
 
@@ -87,14 +87,14 @@ A participant who is already in another flight, or in a draw (every draw counts 
 returns `EXISTING_FLIGHT` with `context.participantIds` and writes nothing. With `force: true` the flight is added and
 the result carries a warning: `{ code: PARTICIPANT_IN_OTHER_FLIGHT, info: { participantIds } }` (`flightConstants`).
 
-```js
+```ts
 engine.addFlight({
-  drawEntries, // optional
-  drawName,
+  drawEntries: [], // optional - entries of the flight; each must be entered in the event
+  drawName: 'Flight 2', // required
   eventId,
-  drawId, // optional -- if scenario involves client and server side tournamentEngines, provide { drawId: UUID() }
-  force, // optional -- add even when a participant is already in another flight or draw
-  stage,
+  drawId: 'flight-2-draw', // optional -- if scenario involves client and server side tournamentEngines, provide { drawId: UUID() }
+  force: false, // optional -- add even when a participant is already in another flight or draw
+  stage: MAIN, // optional
 });
 ```
 
@@ -109,14 +109,18 @@ Assign **seedNumbers** to **participantIds** within a target draw structure.
 
 **seedNumber** is unique while **seedValue** can be any string representation, e.g `"5-8"`
 
-```js
-engine.assignSeedPositions({
-  assignments, // [{ seedNumber: 1, seedValue: '1', participantId: 'pid' }];
-  structureId,
-  eventId,
-  drawId,
+```ts
+// a draw generated without positioning, then its first seed assigned
+const { drawDefinition } = engine.generateDrawDefinition({ eventId, drawSize: 16, automated: false, seedsCount: 4 });
+engine.addDrawDefinition({ drawDefinition, eventId });
 
-  useExistingSeedLimit, // optional; restrict ability to assign seedNumbers beyond established limit
+engine.assignSeedPositions({
+  assignments: [{ seedNumber: 1, seedValue: '1', participantId }],
+  structureId: drawDefinition.structures[0].structureId,
+  drawId: drawDefinition.drawId,
+  eventId,
+
+  useExistingSeedLimit: false, // optional; restrict ability to assign seedNumbers beyond established limit
 });
 ```
 
@@ -126,8 +130,13 @@ engine.assignSeedPositions({
 
 Attaches a `flightProfile` to the `event` specified by `eventId`. A `flightProfile` is first generated with `generateFlightProfile()`.
 
-```js
-engine.attachFlightProfile({ flightProfile, eventId });
+```ts
+// a new event with entries and no draws yet
+const { event: newEvent } = engine.addEvent({ event: { eventName: 'Flighted Singles' } });
+engine.addEventEntries({ eventId: newEvent.eventId, participantIds });
+
+const { flightProfile } = engine.generateFlightProfile({ eventId: newEvent.eventId, flightsCount: 2 });
+engine.attachFlightProfile({ flightProfile, eventId: newEvent.eventId });
 ```
 
 ---
@@ -140,14 +149,14 @@ engine.attachFlightProfile({ flightProfile, eventId });
 
 Remove `drawDefinitions` from an `event`. The deletion is announced as an `AUDIT` notice to subscribers of that topic; nothing is written to the tournamentRecord. It is recorded on the `event` only when `engine.saveDrawDeletions(true)` has been called (off by default) and no audit authority server is set: as a `drawDeletions` timeItem when `AUDIT` is subscribed, otherwise in the `drawDeletions` extension with `auditData`. If `autoPublish: true` (default behavior) then if a deleted draw was published then the `event` to which it belongs will be re-published. See examples: [Resolving Events from Draw IDs](../engines/engine-middleware.md#resolving-events-from-draw-ids).
 
-```js
+```ts
 engine.deleteDrawDefinitions({
-  autoPublish, // optional - defaults to true.
-  eventDataParams, // optional - params to pass to `getEventData` for regeneration of remaining draws
-  auditData, // object with attributes to be added to drawDeletions extension (only when saveDrawDeletions is on)
+  autoPublish: true, // optional - defaults to true.
+  eventDataParams: {}, // optional - params to pass to `getEventData` for regeneration of remaining draws
+  auditData: { reason: 'drawn in error' }, // object with attributes to be added to drawDeletions extension (only when saveDrawDeletions is on)
   drawIds: [drawId],
   eventId,
-  force, // boolean - override error when scores present
+  force: true, // boolean - override error when scores present
 });
 ```
 
@@ -155,8 +164,8 @@ engine.deleteDrawDefinitions({
 
 ## deleteEvents
 
-```js
-engine.deleteEvents({ eventIds });
+```ts
+engine.deleteEvents({ eventIds: [eventId] });
 ```
 
 ---
@@ -165,13 +174,13 @@ engine.deleteEvents({ eventIds });
 
 Removes flight from `event` flightProfile as well as associated `drawDefinition` (if generated). See examples: [Delete Individual Flight](../concepts/events/flights.mdx#delete-individual-flight).
 
-```js
+```ts
 engine.deleteFlightAndFlightDraw({
-  autoPublish, // optional - defaults to true.
-  auditData, // object with attributes to be added to drawDeletions extension (only when saveDrawDeletions is on)
+  autoPublish: true, // optional - defaults to true.
+  auditData: { reason: 'drawn in error' }, // object with attributes to be added to drawDeletions extension (only when saveDrawDeletions is on)
   eventId,
   drawId,
-  force, // boolean - override error when scores present
+  force: true, // boolean - override error when scores present
 });
 ```
 
@@ -181,11 +190,11 @@ engine.deleteFlightAndFlightDraw({
 
 Removes flightProfiles and all associated drawDefinitions from a specified event. See examples: [Delete Entire Flight Profile](../concepts/events/flights.mdx#delete-entire-flight-profile).
 
-```js
+```ts
 engine.deleteFlightProfileAndFlightDraws({
-  auditData, // object with attributes to be added to drawDeletions extension (only when saveDrawDeletions is on)
+  auditData: { reason: 'drawn in error' }, // object with attributes to be added to drawDeletions extension (only when saveDrawDeletions is on)
   eventId,
-  force, // boolean - override error when scores present
+  force: true, // boolean - override error when scores present
 });
 ```
 
@@ -196,7 +205,7 @@ engine.deleteFlightProfileAndFlightDraws({
 Parses `ageCategoryCode` to determine min/max eligible birthdates and min/max age. Category age/birthdate boundaries can be specified using other attributes.
 If attributes are combined will sanity check correspondence and return an array of any encountered errors.
 
-```js
+```ts
 const {
   consideredDate, // returns either supplied value or date when invoked
   combinedAge, // boolean indicating that ageMax and ageMin are combined values
@@ -206,14 +215,14 @@ const {
   ageMin,
   errors,
 } = engine.getCategoryAgeDetails({
-  consideredDate, // optional - date string 'YYYY-MM-DD'; defaults to current date
+  consideredDate: '2026-06-01', // optional - date string 'YYYY-MM-DD'; defaults to current date
   category: {
-    ageCategoryCode, // CODES code, e.g. 'U18', '18U', '18O', 'O18', '8O-U18', 'C50-70'
-    categoryName, // when no ageCategoryCode is provided, an attempt is made to find in categoryName
-    ageMaxDate, // latest/most recent date acceptable for eligibilty
-    ageMinDate, // earliest date acceptable for eligibility
-    ageMax, // maximum age acceptable for eligibility
-    ageMin, // minimum age acceptable for eligibility
+    ageCategoryCode: 'U18', // CODES code, e.g. 'U18', '18U', '18O', 'O18', '8O-U18', 'C50-70'
+    categoryName: 'Boys 18 and under', // when no ageCategoryCode is provided, an attempt is made to find in categoryName
+    // ageMaxDate, // latest/most recent date acceptable for eligibilty
+    // ageMinDate, // earliest date acceptable for eligibility
+    // ageMax, // maximum age acceptable for eligibility
+    // ageMin, // minimum age acceptable for eligibility
   },
 });
 ```
@@ -224,12 +233,23 @@ const {
 
 Generates multiple events from a tieFormat definition, typically for team competitions.
 
-```js
+```ts
+const tieFormat = {
+  winCriteria: { valueGoal: 4 },
+  collectionDefinitions: [
+    { collectionId: 'doubles', collectionName: 'Doubles', matchUpType: DOUBLES, matchUpCount: 3, matchUpValue: 1 },
+    { collectionId: 'singles', collectionName: 'Singles', matchUpType: SINGLES, matchUpCount: 4, matchUpValue: 1 },
+  ],
+};
+
 const { events } = engine.generateEventsFromTieFormat({
-  tieFormat, // required
-  category, // optional
-  gender, // optional
+  tieFormat, // required - each collectionDefinition must carry its collectionId
+  addEntriesFromTeams: false, // optional - enter the members of the tournament's TEAM participants in each event, by gender
+  entryStatus: DIRECT_ACCEPTANCE, // optional - the entryStatus of those entries (DOUBLES events take UNGROUPED); defaults to DIRECT_ACCEPTANCE
+  // uuids, // optional - ids for the generated events
 });
+// one event per collectionDefinition; the events are returned, not stored
+engine.addGeneratedEvents({ events });
 ```
 
 **Purpose:** Automatically create event structure for team competitions from tieFormat.
@@ -243,7 +263,8 @@ not an input. Earlier releases built a named format from it.
 
 Which of a set of events a participant may enter: the bulk form of [`getParticipantEligibility`](#getparticipanteligibility). Events that cannot be evaluated are returned as `indeterminate`, never dropped. Full reference: [`getEligibleEvents`](/docs/implementation/records/getEligibleEvents).
 
-```js
+```ts
+const participant = participants[0];
 const { events } = engine.getEvents();
 const { eventEligibility } = engine.getEligibleEvents({ participant, events });
 // eventEligibility: [{ eventId, eligible, indeterminate, rejectionReasons }]
@@ -253,11 +274,11 @@ const { eventEligibility } = engine.getEligibleEvents({ participant, events });
 
 Returns a single event object with optional context and drawDefinition.
 
-```js
+```ts
 const { event, drawDefinition } = engine.getEvent({
   eventId, // required
   drawId, // optional - also return specific drawDefinition
-  context, // optional - additional properties to add
+  context: { season: '2026' }, // optional - additional properties to add
 });
 ```
 
@@ -271,7 +292,7 @@ Returns the scale values (seed, ranking, rating) of each participant entered in 
 participant has one. Scale values are read for the event's eventType and its category's categoryName (or
 ageCategoryCode).
 
-```js
+```ts
 const { entryScaleAttributes, hasSeededParticipants, hasRankedParticipants, hasRatedParticipants } =
   engine.getEventProperties({
     eventId, // required
@@ -285,7 +306,7 @@ const { entryScaleAttributes, hasSeededParticipants, hasRankedParticipants, hasR
 
 Returns all structures across all draws in an event.
 
-```js
+```ts
 const { structures } = engine.getEventStructures({ eventId });
 ```
 
@@ -295,10 +316,10 @@ const { structures } = engine.getEventStructures({ eventId });
 
 Returns time items attached to an event.
 
-```js
+```ts
 const { timeItem } = engine.getEventTimeItem({
   eventId, // required
-  itemType, // required - time item type
+  itemType: 'RETRIEVAL.STATUS', // required - time item type
 });
 ```
 
@@ -308,8 +329,8 @@ const { timeItem } = engine.getEventTimeItem({
 
 Returns all events from the tournament.
 
-```js
-const { events } = engine.getEvents({ context });
+```ts
+const { events } = engine.getEvents({ context: { season: '2026' } });
 ```
 
 ---
@@ -318,7 +339,7 @@ const { events } = engine.getEvents({ context });
 
 Returns the event's flight profile (`event.flightProfile`, or the legacy extension), as a copy whose flights carry any draw already generated from them. See [getFlightProfile](/docs/governors/query-governor#getflightprofile) for the shape.
 
-```js
+```ts
 const { flightProfile } = engine.getFlightProfile({ eventId });
 ```
 
@@ -330,7 +351,8 @@ const { flightProfile } = engine.getFlightProfile({ eventId });
 
 Whether a participant may enter an event — **asked, rather than attempted**.
 
-```js
+```ts
+const participant = participants[0];
 const { eligible, indeterminate, rejectionReasons, undeterminedRestrictions } = engine.getParticipantEligibility({
   participant,
   event,
@@ -358,11 +380,11 @@ This does **not** change who gets entered. `addEventEntries` keeps its behaviour
 
 Returns event entries with their scale values (rankings, ratings).
 
-```js
+```ts
 const { scaledEntries } = engine.getScaledEntries({
   eventId, // required
-  scaleAttributes, // optional
-  stage, // optional
+  scaleAttributes: { scaleType: RANKING, eventType: SINGLES_EVENT, scaleName: 'U18' }, // optional
+  stage: MAIN, // optional
 });
 ```
 
@@ -370,18 +392,18 @@ const { scaledEntries } = engine.getScaledEntries({
 
 ## modifyEvent
 
-```js
+```ts
 engine.modifyEvent({
   eventUpdates: {
-    gender, // optional - must validate against current event entries, if any
-    eventType, // optional - must validate against current event entries, if any
-    eventName, // optional
-    startDate, // optional - must fall within tournament dates
-    category, // optional - must validate against current event entries, if any
-    endDate, // optional - must fall within tournament dates
-    entryProfile, // optional - merged into event.entryProfile; null clears it (see below)
-    competitionFormat, // optional - sport rules for the event; null clears it
-    eventOtherIds, // optional - replaces the event's identities in other systems; null clears them
+    // gender, // optional - must validate against current event entries, if any
+    // eventType, // optional - must validate against current event entries, if any
+    eventName: 'Open Singles', // optional
+    startDate: '2026-06-02', // optional - must fall within tournament dates
+    // category, // optional - must validate against current event entries, if any
+    endDate: '2026-06-06', // optional - must fall within tournament dates
+    // entryProfile, // optional - merged into event.entryProfile; null clears it (see below)
+    // competitionFormat, // optional - sport rules for the event; null clears it
+    // eventOtherIds, // optional - replaces the event's identities in other systems; null clears them
   },
   eventId,
 });
@@ -394,20 +416,20 @@ profile, so an edit that names only the sizes keeps what it does not show (`sele
 does removing its last key. The merged profile is validated as stored, and an invalid one is refused
 with `INVALID_VALUES`, leaving the event unchanged.
 
-```js
+```ts
 engine.modifyEvent({
   eventId,
   eventUpdates: {
     entryProfile: {
-      entriesLimit, // optional - how many entries the event accepts
-      targetDrawSize, // optional - intended MAIN draw size before a draw exists
-      qualifyingDrawSize, // optional - the simple case: one qualifying draw of this size
-      qualifiersCount, // optional - how many qualifiers enter MAIN; must be fewer than qualifyingDrawSize
-      qualifyingProfiles, // optional - [{ roundTarget, structureProfiles: [{ stageSequence, drawSize, qualifyingPositions }] }]
-      wildcardCount, // optional - MAIN places held for wildcards
-      selectionProcess, // optional - SelectionProcessEnum value
-      selectionScaleName, // optional - which scale orders acceptance
-      waitlistEnabled, // optional boolean
+      entriesLimit: 48, // optional - how many entries the event accepts
+      targetDrawSize: 32, // optional - intended MAIN draw size before a draw exists
+      qualifyingDrawSize: 16, // optional - the simple case: one qualifying draw of this size
+      qualifiersCount: 4, // optional - how many qualifiers enter MAIN; must be fewer than qualifyingDrawSize
+      // qualifyingProfiles, // optional - [{ roundTarget, structureProfiles: [{ stageSequence, drawSize, qualifyingPositions }] }]
+      wildcardCount: 2, // optional - MAIN places held for wildcards
+      // selectionProcess, // optional - SelectionProcessEnum value
+      selectionScaleName: 'U18', // optional - which scale orders acceptance
+      waitlistEnabled: true, // optional boolean
     },
   },
 });
@@ -428,11 +450,11 @@ engine.modifyEvent({
 Overrides the average and/or recovery minutes of a `matchUpFormat` for one event, stored in the event's
 `SCHEDULE_TIMING` extension.
 
-```js
+```ts
 engine.modifyEventMatchUpFormatTiming({
-  recoveryMinutes,
-  averageMinutes,
-  matchUpFormat,
+  recoveryMinutes: 30,
+  averageMinutes: 90,
+  matchUpFormat: 'SET3-S:6/TB7',
   eventId,
 });
 ```
@@ -453,14 +475,35 @@ read as `default`.
 
 Modifies an individualParticipantId within a PAIR particiapnt entered into an event or draw. Will clean up (delete) any PAIR participants that are not entered into any other draws or events.
 
-```js
+```ts
+// a PAIR entered in the doubles event, and a new individual to replace one of its members
+const doublesEventId = 'docs-doubles';
+const { participants: pairs } = engine.getParticipants({ participantFilters: { participantTypes: [PAIR] } });
+const pair = pairs.find(({ participantId }) =>
+  engine.getEvent({ eventId: doublesEventId }).event.entries.some((entry) => entry.participantId === participantId),
+);
+const { participant: replacement } = engine.addParticipant({
+  participant: {
+    participantType: INDIVIDUAL,
+    participantRole: participantRoles.COMPETITOR,
+    person: { standardGivenName: 'Ada', standardFamilyName: 'Reyes' },
+  },
+  returnParticipant: true,
+});
+// the replacement must be entered in the event as UNGROUPED or UNPAIRED; otherwise INVALID_PARTICIPANT_ID
+engine.addEventEntries({
+  participantIds: [replacement.participantId],
+  entryStatus: UNGROUPED,
+  eventId: doublesEventId,
+});
+
 engine.modifyPairAssignment({
-  replacementIndividualParticipantId,
-  existingIndividualParticipantId,
-  participantId,
-  eventId, // optional if drawId is provided
-  drawId, // optional if eventId is provided; scopes change to specified draw
-  uuids, // optional array of uuids for use when generating new participant
+  replacementIndividualParticipantId: replacement.participantId,
+  existingIndividualParticipantId: pair.individualParticipantIds[0],
+  participantId: pair.participantId,
+  eventId: doublesEventId, // optional if drawId is provided
+  // drawId, // optional if eventId is provided; scopes change to specified draw
+  // uuids, // optional array of uuids for use when generating new participant
 });
 ```
 
@@ -472,7 +515,7 @@ Renumbers the event's display order (`drawOrder`) to 1..n without gaps, for exam
 deleted. Flights come first, each placed by its draw's `drawOrder`, else its own `drawOrder`, else its `flightNumber`;
 draws that have no flight follow, by `drawOrder`. A flight's `flightNumber` is never changed.
 
-```js
+```ts
 engine.refreshEventDrawOrder({ eventId });
 ```
 
@@ -482,7 +525,7 @@ engine.refreshEventDrawOrder({ eventId });
 
 Removes the event's timing overrides (its `SCHEDULE_TIMING` extension), returning the event to the scheduling policy.
 
-```js
+```ts
 engine.removeEventMatchUpFormatTiming({ eventId });
 ```
 
@@ -494,12 +537,12 @@ engine.removeEventMatchUpFormatTiming({ eventId });
 
 ## removeSeeding
 
-```js
+```ts
 engine.removeSeeding({
-  entryStatuses, // optional array of entryStatues to consider
-  scaleName, // optional - override default scaleName, event.category.categoryName || event.category.ageCategoryCode
+  entryStatuses: [DIRECT_ACCEPTANCE], // optional array of entryStatues to consider
+  scaleName: 'U18', // optional - override default scaleName, event.category.categoryName || event.category.ageCategoryCode
   drawId, // optional - to scope participants to entries in a specific draw
-  stage, // optinal - scope participants to entries in a specific stage of draw
+  stage: MAIN, // optinal - scope participants to entries in a specific stage of draw
   eventId,
 });
 ```
@@ -510,12 +553,12 @@ engine.removeSeeding({
 
 Where startDate and/or endDate are strings 'YYYY-MM-DD'. Can be used to set `startDate` and `endDate` independently.
 
-```js
+```ts
 engine.setEventDates({
-  activeDates, // optional array of dates from startDate to endDate
-  weekdays, // optional array of [MON, TUE, ...] // use { weekDayConstants }
-  startDate, // optional
-  endDate, // optional
+  activeDates: ['2026-06-02', '2026-06-03', '2026-06-06'], // optional array of dates from startDate to endDate
+  // weekdays, // optional array of [MON, TUE, ...] // use { weekDayConstants }
+  startDate: '2026-06-02', // optional
+  endDate: '2026-06-06', // optional
   eventId, // required
 });
 ```
@@ -539,10 +582,10 @@ warnings when its `eventUpdates` change the event's dates.
 
 Sets only the end date for an event. Part of the setEventDates family of methods.
 
-```js
+```ts
 engine.setEventEndDate({
   eventId, // required
-  endDate, // required - 'YYYY-MM-DD'
+  endDate: '2026-06-06', // required - 'YYYY-MM-DD'
 });
 ```
 
@@ -554,10 +597,10 @@ engine.setEventEndDate({
 
 Sets only the start date for an event. Part of the setEventDates family of methods.
 
-```js
+```ts
 engine.setEventStartDate({
   eventId, // required
-  startDate, // required - 'YYYY-MM-DD'
+  startDate: '2026-06-02', // required - 'YYYY-MM-DD'
 });
 ```
 
@@ -569,11 +612,11 @@ engine.setEventStartDate({
 
 Defines publish status for attributes of `participants` and `matchUp` schedules which are returned by [getEventData](/docs/governors/query-governor#geteventdata) and [competitionScheduleMatchUps](/docs/governors/query-governor#competitionschedulematchups).
 
-```js
+```ts
 const displaySettings = {
   draws: {
     default: {
-      participantAttributes: { [key]: boolean },
+      participantAttributes: { participantName: true }, // { [attribute]: boolean }
       // an array of attribute settings to be applied to specified dates
       scheduleDetails: [
         {
@@ -603,12 +646,16 @@ A flight's `flightNumber` is not changed. It is the flight's level, fixed when t
 are awarded by it (the `flights` values of an award profile), so reordering draws for display never changes the
 points a flight earns.
 
-```js
+```ts
+// a second draw in the event, then the two in reverse order
+const { drawDefinition } = engine.generateDrawDefinition({ eventId, drawSize: 16, drawName: 'Second draw' });
+engine.addDrawDefinition({ drawDefinition, eventId });
+
 engine.updateDrawIdsOrder({
   eventId,
   orderedDrawIdsMap: {
-    'id-Of-draw-1': 1,
-    'id-of-draw-2': 2,
+    [drawDefinition.drawId]: 1,
+    [drawId]: 2,
   },
 });
 ```

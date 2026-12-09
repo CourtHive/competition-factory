@@ -2,7 +2,7 @@
 title: Competition Governor
 ---
 
-```js
+```ts
 import { competitionGovernor } from 'competition-factory';
 ```
 
@@ -59,7 +59,23 @@ Links all tournaments currently loaded in competitionEngine state (or a given su
 
 **Examples:**
 
-```js
+The examples on this page load these tournament records:
+
+<!-- docs-fences:setup -->
+
+```ts
+import { tournamentGovernor } from 'competition-factory';
+
+const [qualifyingTournament, mainDrawTournament, doublesOnlyTournament, teamEventTournament, singleTournament] = [
+  'qualifying-id',
+  'main-draw-id',
+  'doubles-only-id',
+  'team-event-id',
+  'single-id',
+].map((tournamentId) => tournamentGovernor.createTournamentRecord({ tournamentId, tournamentName: tournamentId }));
+```
+
+```ts
 import { competitionEngine } from 'competition-factory';
 
 // Load multiple tournaments into competition state
@@ -93,14 +109,14 @@ competitionEngine.setTournamentRecord(teamEventTournament);
 await competitionEngine.linkTournaments();
 
 // All four tournaments now linked together
-const { linkedTournamentIds } = await competitionEngine.getLinkedTournamentIds();
-console.log(Object.keys(linkedTournamentIds).length); // 4
+const { linkedTournamentIds: allLinked } = await competitionEngine.getLinkedTournamentIds();
+console.log(Object.keys(allLinked).length); // 4
 
 // Single tournament in state - success but no links created
 competitionEngine.reset();
 competitionEngine.setState(singleTournament);
-const result = await competitionEngine.linkTournaments();
-console.log(result.success); // true (but no links written)
+const single = await competitionEngine.linkTournaments();
+console.log(single.success); // true (but no links written)
 ```
 
 **Notes:**
@@ -159,7 +175,7 @@ Unlinks a specific tournament from other tournaments loaded in state by removing
 
 **Examples:**
 
-```js
+```ts
 import { competitionEngine } from 'competition-factory';
 
 // Setup: Link three tournaments
@@ -167,7 +183,7 @@ await competitionEngine.setState([qualifyingTournament, mainDrawTournament, doub
 await competitionEngine.linkTournaments();
 
 // Unlink the qualifying tournament (now complete)
-const result = await competitionEngine.unlinkTournament({
+let result = await competitionEngine.unlinkTournament({
   tournamentId: 'qualifying-id',
 });
 console.log(result.success); // true
@@ -200,7 +216,7 @@ console.log(remaining['main-draw-id']); // [] (can't be linked to only yourself)
 result = await competitionEngine.unlinkTournament({
   tournamentId: 'nonexistent-id',
 });
-console.log(result.error); // MISSING_TOURNAMENT_RECORD (the engine rejects an unknown tournamentId)
+console.log(result.error); // MISSING_TOURNAMENT (the engine rejects an unknown tournamentId)
 
 // Unlinking already unlinked tournament succeeds
 result = await competitionEngine.unlinkTournament({
@@ -273,7 +289,7 @@ Removes `linkedTournamentIds` (and any legacy linked-tournaments extension) from
 
 **Examples:**
 
-```js
+```ts
 import { competitionEngine } from 'competition-factory';
 
 // Setup: Linked competition
@@ -310,8 +326,9 @@ console.log(tournamentRecord.linkedTournamentIds); // undefined
 await competitionEngine.unlinkTournaments();
 
 // 3. Export individual tournaments
-const tournaments = await competitionEngine.getState();
-for (const [tournamentId, tournamentRecord] of Object.entries(tournaments)) {
+declare function exportTournament(tournamentRecord: any): Promise<void>;
+const { tournamentRecords } = await competitionEngine.getState();
+for (const tournamentRecord of Object.values(tournamentRecords)) {
   await exportTournament(tournamentRecord); // Independent exports
 }
 
@@ -343,7 +360,7 @@ console.log(result2.success); // true
 
 Returns an array of all tournament IDs currently loaded in the competition engine state.
 
-```js
+```ts
 const { tournamentIds } = competitionEngine.getTournamentIds();
 console.log(tournamentIds); // ['tournament-1-id', 'tournament-2-id']
 ```
@@ -369,7 +386,7 @@ console.log(tournamentIds); // ['tournament-1-id', 'tournament-2-id']
 
 Returns a mapping object where each loaded tournament ID maps to an array of other tournament IDs it is linked to via its `linkedTournamentIds` attribute.
 
-```js
+```ts
 const { linkedTournamentIds } = competitionEngine.getLinkedTournamentIds();
 console.log(linkedTournamentIds);
 // {
@@ -438,20 +455,23 @@ Initializes competition state for a draw by computing baseline ratings for all p
 
 **Example:**
 
-```js
+```ts
+// without an applied POLICY_TYPE_COMPETITION policy, nothing is stored and only `success` is returned
+engine.attachPolicies({ policyDefinitions: POLICY_COMPETITION_STANDARD });
+
 const result = engine.initializeCompetitionState({
   tournamentRecord,
   drawDefinition,
-  participantIds: ['p1', 'p2', 'p3', 'p4'],
+  participantIds,
   event,
 });
 
 const { competitionState } = result;
-console.log(competitionState.participantStates['p1']);
+console.log(competitionState.participantStates[participantId]);
 // {
-//   participantId: 'p1',
-//   baselineRating: 1500,
-//   dynamicFormRating: 1500,
+//   participantId,
+//   baselineRating: 0, // the participant's rating on the policy's scale; 0 when it has none
+//   dynamicFormRating: 0,
 //   pressureRating: 0,
 //   roundsPlayed: 0,
 //   wins: 0, losses: 0, draws: 0,
@@ -495,7 +515,8 @@ Brings the stored competition state up to date after a result: dynamic form rati
 
 **Example:**
 
-```js
+```ts
+const completedMatchUp = matchUps.find((m) => m.drawId === drawId && m.winningSide);
 const result = engine.processCompetitionMatchUp({
   tournamentRecord,
   drawDefinition,
@@ -543,12 +564,12 @@ Marks a round as processed and re-derives the stored competition state from the 
 
 **Example:**
 
-```js
+```ts
 const result = engine.processCompetitionRound({
   tournamentRecord,
   drawDefinition,
   roundNumber: 1,
-  matchUps: allDrawMatchUps,
+  matchUps: [], // accepted but ignored - results are read from the drawDefinition
   event,
 });
 ```
@@ -585,7 +606,7 @@ Removes the `competitionState` attribute (and any legacy extension) from a draw 
 
 **Example:**
 
-```js
+```ts
 const result = engine.resetCompetitionState({ drawDefinition });
 // Competition state is now cleared; call initializeCompetitionState to start fresh
 ```
@@ -626,7 +647,7 @@ Retrieves the draw's `CompetitionState`, including all participant states and ro
 
 **Example:**
 
-```js
+```ts
 const { competitionState } = engine.getCompetitionState({ drawDefinition });
 
 if (competitionState) {
@@ -672,7 +693,7 @@ Retrieves the `POLICY_TYPE_COMPETITION` policy applied to a draw, event, or tour
 
 **Example:**
 
-```js
+```ts
 const { competitionPolicy } = engine.getCompetitionPolicy({
   tournamentRecord,
   drawDefinition,
@@ -728,7 +749,7 @@ Returns a sorted leaderboard of all participants in the competition, ranked acco
 
 **Example:**
 
-```js
+```ts
 const { leaderboard } = engine.getCompetitionLeaderboard({
   tournamentRecord,
   drawDefinition,
@@ -784,7 +805,7 @@ Retrieves the competition state for a single participant, including ratings, win
 
 **Example:**
 
-```js
+```ts
 const { participantState } = engine.getCompetitionParticipantState({
   drawDefinition,
   participantId: 'p1',

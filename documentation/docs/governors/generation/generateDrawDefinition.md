@@ -8,11 +8,10 @@ title: generateDrawDefinition
 
 ## Basic Usage
 
-```js
+```ts
+// tournamentRecord is provided by engine state, and event is resolved from eventId
 const { drawDefinition, success } = engine.generateDrawDefinition({
-  tournamentRecord, // implicitly provided by engine state
-  event, // implicitly provided when using eventId
-  eventId: 'event-uuid',
+  eventId,
   drawSize: 32,
   drawType: SINGLE_ELIMINATION,
   automated: true, // place participants automatically
@@ -191,7 +190,7 @@ The `withPlayoffs` parameter enables building complex multi-structure topologies
 
 ### Simple Example — 3rd/4th Place Match
 
-```js
+```ts
 const { drawDefinition } = engine.generateDrawDefinition({
   drawSize: 16,
   eventId,
@@ -207,7 +206,7 @@ const { drawDefinition } = engine.generateDrawDefinition({
 
 ### Full COMPASS Example — 8 Structures
 
-```js
+```ts
 const { drawDefinition } = engine.generateDrawDefinition({
   drawSize: 32,
   drawType: SINGLE_ELIMINATION,
@@ -289,7 +288,7 @@ This is the recommended approach for **preserving external matchUp IDs** when im
 
 **Example:**
 
-```js
+```ts
 const { drawDefinition } = engine.generateDrawDefinition({
   drawSize: 8,
   eventId,

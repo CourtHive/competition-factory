@@ -2,7 +2,7 @@
 title: Report Governor
 ---
 
-```js
+```ts
 import { reportGovernor } from 'competition-factory';
 ```
 
@@ -51,7 +51,7 @@ Returns a list of all registered reports with metadata indicating whether each i
 
 **Examples:**
 
-```js
+```ts
 const { availableReports } = tournamentEngine.getAvailableReports();
 
 // Show only computable reports
@@ -120,7 +120,7 @@ A context reflects the record **as it was when it was built**. Build a new one a
 
 **Examples:**
 
-```js
+```ts
 const context = tournamentEngine.buildReportContext();
 
 // every report the tab shows, generated from one context
@@ -130,6 +130,7 @@ const reports = availableReports
   .map(({ reportId }) => tournamentEngine.generateReport({ reportId, context }));
 
 // after a mutation the context is stale: build a new one before the next batch
+const { outcome } = mocksEngine.generateOutcomeFromScoreString({ scoreString: '6-3 6-4', winningSide: 1 });
 tournamentEngine.setMatchUpStatus({ matchUpId, drawId, outcome });
 const freshContext = tournamentEngine.buildReportContext();
 ```
@@ -187,7 +188,7 @@ Generates a report by ID, returning a unified shape with columns and rows suitab
 
 **Examples:**
 
-```js
+```ts
 // Generate a specific report
 const result = tournamentEngine.generateReport({
   reportId: 'entries.entryStatus',
@@ -263,18 +264,19 @@ Where no value can be determined — an undecided structure winner, a side with 
 
 **Error handling:**
 
-```js
+```ts
 // Unknown report ID
-const result = tournamentEngine.generateReport({ reportId: 'nonexistent' });
+const unknown = tournamentEngine.generateReport({ reportId: 'nonexistent' });
 // { error: INVALID_VALUES, context: { reportId: 'nonexistent' } }
 
 // Server-sourced report (audit.*)
-const result = tournamentEngine.generateReport({ reportId: 'audit.mutationLog' });
+const serverSourced = tournamentEngine.generateReport({ reportId: 'audit.mutationLog' });
 // { error: INVALID_VALUES, context: { reportId: 'audit.mutationLog' } }
 // Server-sourced reports must be fetched from the audit worker, not from generateReport
 
 // A context built from another tournament
-const result = tournamentEngine.generateReport({ reportId: 'matchUp.results', context: otherContext });
+const otherContext = { ...tournamentEngine.buildReportContext(), tournamentRecord: { tournamentId: 'other-id' } };
+const mismatched = tournamentEngine.generateReport({ reportId: 'matchUp.results', context: otherContext });
 // { error: INVALID_VALUES, context: { tournamentId: 'current-id', contextTournamentId: 'other-id' } }
 ```
 
@@ -321,7 +323,7 @@ Rows are sorted most-recent day first (`scheduledDate` descending), then most-re
 
 **Example:**
 
-```js
+```ts
 const result = tournamentEngine.generateReport({
   reportId: 'scheduling.callTimingVariance',
   parameters: { utcOffsetMinutes: -300 }, // US Eastern Standard Time
@@ -413,7 +415,18 @@ Rows are sorted worst experience first — largest deficit, then longest wait �
 
 **Example:**
 
-```js
+```ts
+// the report reads played matchUps with times: here the played round 1 matchUp is given its times
+// (with none, result.error is the string 'No played matchUps with resolvable times')
+const [played] = tournamentEngine.allTournamentMatchUps({
+  matchUpFilters: { drawIds: [drawId], matchUpStatuses: [COMPLETED] },
+}).matchUps;
+tournamentEngine.addMatchUpScheduleItems({
+  drawId,
+  matchUpId: played.matchUpId,
+  schedule: { scheduledDate: '2026-06-01', scheduledTime: '09:00', startTime: '09:00', endTime: '10:30' },
+});
+
 const result = tournamentEngine.generateReport({
   reportId: 'participant.recoveryTime',
   parameters: { timeZone: 'America/New_York' },
@@ -475,7 +488,18 @@ There is no weighted "experience index". One would invent an authority the data 
 
 **Example:**
 
-```js
+```ts
+// the report reads played matchUps with times: here the played round 1 matchUp is given its times
+// (with none, result.error is the string 'No played matchUps with resolvable times')
+const [played] = tournamentEngine.allTournamentMatchUps({
+  matchUpFilters: { drawIds: [drawId], matchUpStatuses: [COMPLETED] },
+}).matchUps;
+tournamentEngine.addMatchUpScheduleItems({
+  drawId,
+  matchUpId: played.matchUpId,
+  schedule: { scheduledDate: '2026-06-01', scheduledTime: '09:00', startTime: '09:00', endTime: '10:30' },
+});
+
 const result = tournamentEngine.generateReport({
   reportId: 'participant.experience',
   parameters: { timeZone: 'America/New_York' },
@@ -581,10 +605,18 @@ type Tally = [number, number];           // [won, lost]
 
 **Examples:**
 
-```js
-import { tournamentEngine } from 'competition-factory';
+```ts
+import { mocksEngine, tournamentEngine } from 'competition-factory';
 
+// a TEAM event of 8 teams, every matchUp completed
+const { tournamentRecord } = mocksEngine.generateTournamentRecord({
+  drawProfiles: [{ drawSize: 8, eventType: TEAM }],
+  completeAllMatchUps: true,
+});
 tournamentEngine.setState(tournamentRecord);
+const [team1, team2] = tournamentEngine
+  .getParticipants({ participantFilters: { participantTypes: [TEAM] } })
+  .participants.map(({ participantId }) => participantId);
 
 // Get statistics for all teams
 const result = tournamentEngine.getParticipantStats({
@@ -601,14 +633,14 @@ result.allParticipantStats.forEach((stats) => {
 });
 
 // Get statistics for specific team
-const result = tournamentEngine.getParticipantStats({
-  teamParticipantId: 'team-1',
+const teamResult = tournamentEngine.getParticipantStats({
+  teamParticipantId: team1,
   withIndividualStats: true,
 });
 
-console.log(result.teamStats.participantName);
-console.log(result.teamStats.matchUps); // [5, 2]
-console.log(result.teamStats.competitiveness);
+console.log(teamResult.teamStats.participantName);
+console.log(teamResult.teamStats.matchUps); // [won, lost], e.g. [5, 2]
+console.log(teamResult.teamStats.competitiveness);
 // {
 //   decisive: [2, 1],
 //   routine: [2, 1],
@@ -616,22 +648,22 @@ console.log(result.teamStats.competitiveness);
 // }
 
 // Head-to-head comparison
-const result = tournamentEngine.getParticipantStats({
-  teamParticipantId: 'team-1',
-  opponentParticipantId: 'team-2',
+const headToHead = tournamentEngine.getParticipantStats({
+  teamParticipantId: team1,
+  opponentParticipantId: team2,
 });
 
-console.log(result.allParticipantStats.length); // 2
-console.log(result.teamStats); // Stats for team-1
-console.log(result.opponentStats); // Stats for team-2
-console.log(result.relevantMatchUps); // Only matchUps between these teams
+console.log(headToHead.allParticipantStats.length); // 2
+console.log(headToHead.teamStats); // Stats for team1
+console.log(headToHead.opponentStats); // Stats for team2
+console.log(headToHead.relevantMatchUps); // Only matchUps between these teams
 
 // Filter to specific matchUps (TEAM matchUps are skipped; pass their SINGLES/DOUBLES tieMatchUps)
 const tieMatchUps = tournamentEngine.allTournamentMatchUps({
   matchUpFilters: { matchUpTypes: ['SINGLES', 'DOUBLES'] },
 }).matchUps;
 
-const result = tournamentEngine.getParticipantStats({
+const filtered = tournamentEngine.getParticipantStats({
   matchUps: tieMatchUps.slice(0, 5), // First 5 tieMatchUps only
 });
 ```
@@ -735,7 +767,7 @@ Generates detailed reports about participant entry statuses across all events an
 
 **Examples:**
 
-```js
+```ts
 import { tournamentEngine } from 'competition-factory';
 
 tournamentEngine.setState(tournamentRecord);
@@ -754,7 +786,6 @@ reports.eventReports.forEach((eventReport) => {
 });
 
 // Participant-level detail
-const participantId = 'participant-1';
 const participantEntries = reports.participantEntryReports.filter((entry) => entry.participantId === participantId);
 
 participantEntries.forEach((entry) => {
@@ -766,7 +797,6 @@ participantEntries.forEach((entry) => {
 });
 
 // Entry status counts by event
-const eventId = 'event-1';
 const statusReport = reports.entryStatusReports.find((report) => report.eventId === eventId);
 console.log(`Wildcards in event: ${statusReport?.WILDCARD_count || 0}`);
 
@@ -776,7 +806,8 @@ console.log(`Total withdrawals across tournament: ${reports.withDrawnParticipant
 
 To export reports as CSV:
 
-```js
+```ts
+const { entryStatusReports, participantEntryReports } = tournamentEngine.getEntryStatusReports();
 const entryStatusCSV = tools.JSON2CSV(entryStatusReports);
 const personEntryCSV = tools.JSON2CSV(participantEntryReports);
 ```
@@ -901,7 +932,7 @@ Generates comprehensive reports about draw structures including size, format, pa
 
 **Examples:**
 
-```js
+```ts
 import { tournamentEngine } from 'competition-factory';
 
 tournamentEngine.setState(tournamentRecord);
@@ -928,41 +959,42 @@ reports.structureReports.forEach((structure) => {
 });
 
 // With custom extension extraction (tournament extensions, added as columns on every row)
-const reports = tournamentEngine.getStructureReports({
+const withExtensions = tournamentEngine.getStructureReports({
   extensionProfiles: [
     { name: 'customMetadata', label: 'metadata', accessor: 'some.nested.path' },
     { name: 'drawProfile', label: 'profile' },
   ],
 });
 
-reports.structureReports.forEach((structure) => {
+withExtensions.structureReports.forEach((structure) => {
   console.log(structure.metadata); // Custom extension data
   console.log(structure.profile); // Another extension
 });
 
 // stageSequence 1 structures only
-const reports = tournamentEngine.getStructureReports({
+const firstStageOnly = tournamentEngine.getStructureReports({
   firstStageSequenceOnly: true, // default behavior
 });
 
 // Include later stage sequences too
-const reports = tournamentEngine.getStructureReports({
+const allStages = tournamentEngine.getStructureReports({
   firstStageSequenceOnly: false,
 });
 
 // Multi-flight event reporting
-const reports = tournamentEngine.getStructureReports({
+const firstFlights = tournamentEngine.getStructureReports({
   firstFlightOnly: true,
 });
 
-reports.flightReports.forEach((flight) => {
+firstFlights.flightReports.forEach((flight) => {
   console.log(`${flight.eventName} - ${flight.drawName}: ${flight.actions.join(', ')}`);
 });
 ```
 
 To export report as CSV:
 
-```js
+```ts
+const { structureReports } = tournamentEngine.getStructureReports();
 const csv = tools.JSON2CSV(structureReports);
 ```
 
@@ -983,7 +1015,7 @@ const csv = tools.JSON2CSV(structureReports);
 
 The wrapped `structure.drawReport` row therefore also carries `winningParticipantId`, resolved from whichever of the two is present, and it is what a consumer should use to open a participant card:
 
-```js
+```ts
 const result = tournamentEngine.generateReport({ reportId: 'structure.drawReport' });
 
 const row = result.rows[0];
@@ -1048,15 +1080,13 @@ Generates utilization reports for venues showing court availability, scheduled m
 
 **Examples:**
 
-```js
+```ts
 import { competitionEngine } from 'competition-factory';
 
-competitionEngine.setState(tournamentRecords);
+competitionEngine.setState(tournamentRecord);
 
-// Report for all venues across all dates
-const result = competitionEngine.getVenuesReport({
-  tournamentRecords,
-});
+// Report for all venues across all dates (tournamentRecords: the engine passes the records in its state)
+const result = competitionEngine.getVenuesReport();
 
 result.venuesReport.forEach((venue) => {
   console.log(`${venue.venueName}:`);
@@ -1084,26 +1114,22 @@ result.venuesReport.forEach((venue) => {
 //     Utilization: 93.75%
 
 // Filter to specific venue
-const result = competitionEngine.getVenuesReport({
-  tournamentRecords,
-  venueIds: ['venue-1', 'venue-2'],
+const byVenue = competitionEngine.getVenuesReport({
+  venueIds: [venueId],
 });
 
 // Filter to specific dates
-const result = competitionEngine.getVenuesReport({
-  tournamentRecords,
-  dates: ['2026-06-15', '2026-06-16'],
+const byDate = competitionEngine.getVenuesReport({
+  dates: ['2026-06-01', '2026-06-02'],
 });
 
 // Filter to specific tournament
-const result = competitionEngine.getVenuesReport({
-  tournamentRecords,
-  tournamentId: 'tournament-1',
+const byTournament = competitionEngine.getVenuesReport({
+  tournamentId,
 });
 
 // Include disabled courts
-const result = competitionEngine.getVenuesReport({
-  tournamentRecords,
+const withDisabled = competitionEngine.getVenuesReport({
   ignoreDisabled: false,
 });
 

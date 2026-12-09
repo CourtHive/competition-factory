@@ -8,7 +8,7 @@ Removed from this governor in 8.0.0: [`getAwardPoints`](/docs/implementation/rec
 
 :::
 
-```js
+```ts
 import { rankingGovernor } from 'competition-factory';
 ```
 
@@ -32,7 +32,8 @@ Most applications use the **[Scale Engine](/docs/scale-engine/scale-engine-overv
 
 Computes ranking points for all participants in a tournament based on a [ranking policy](/docs/policies/rankingPolicy).
 
-```js
+```ts
+const rankingPolicy = POLICY_RANKING_POINTS_BASIC; // a ranking points policy
 const result = rankingGovernor.getTournamentPoints({
   tournamentRecord,
   policyDefinitions: rankingPolicy,
@@ -54,11 +55,11 @@ See [Ranking Points Pipeline](/docs/scale-engine/ranking-points-pipeline) for de
 
 Returns ranking points scoped to a single event as a flat array of participant awards, sorted by points descending.
 
-```js
+```ts
 const result = rankingGovernor.getEventRankingPoints({
   tournamentRecord,
-  policyDefinitions: rankingPolicy,
-  eventId: 'event-abc',
+  policyDefinitions: POLICY_RANKING_POINTS_BASIC,
+  eventId,
   level: 3,
 });
 
@@ -94,7 +95,10 @@ Also available on `tournamentEngine` and `scaleEngine`.
 
 Returns the tournament levels from a ranking policy that can produce points for a given draw/event context. Useful for populating level selectors in UI — levels whose profiles cannot match the current draw type, event type, or category are excluded.
 
-```js
+```ts
+import { TEMPLATE_RANKING_POINTS_ATP as atpPolicy } from '@courthive/competition-catalogue';
+
+scaleEngine.setState(tournamentRecord);
 const { levels } = scaleEngine.getApplicableAwardProfileLevels({
   policyDefinitions: atpPolicy, // or use attached policy
   eventId,
@@ -123,10 +127,11 @@ Also available on `tournamentEngine` and `scaleEngine`.
 
 Selects the best-matching award profile for a participation using specificity scoring.
 
-```js
+```ts
+const { awardProfiles } = POLICY_RANKING_POINTS_BASIC.rankingPoints;
 const { awardProfile } = rankingGovernor.getAwardProfile({
   awardProfiles,
-  participation,
+  participation: { participationOrder: 1, rankingStage: 'MAIN' },
   eventType: 'SINGLES',
   drawType: 'SINGLE_ELIMINATION',
   drawSize: 32,
@@ -154,7 +159,17 @@ Use [`tools.rankings.getQualityWinPoints`](/docs/implementation/records/getQuali
 
 Aggregates point awards from multiple tournaments into a sorted ranking list.
 
-```js
+```ts
+// every award, carrying the personId it was earned by (here from one tournament; a list usually spans many)
+const { personPoints } = rankingGovernor.getTournamentPoints({
+  tournamentRecord,
+  policyDefinitions: POLICY_RANKING_POINTS_BASIC,
+  level: 3,
+});
+const allAwards = Object.entries(personPoints).flatMap(([personId, awards]) =>
+  awards.map((award) => ({ ...award, personId })),
+);
+
 const rankingList = rankingGovernor.generateRankingList({
   pointAwards: allAwards,
   aggregationRules: {
@@ -169,7 +184,7 @@ const rankingList = rankingGovernor.generateRankingList({
     rollingPeriodDays: 365,
     tiebreakCriteria: ['highestSingleResult'],
   },
-  asOfDate: '2025-12-31',
+  asOfDate: '2026-12-31', // with rollingPeriodDays, only awards from the 365 days before it count
 });
 
 // rankingList[0] = { personId, totalPoints, rank: 1, ... }
@@ -191,10 +206,10 @@ Use [`tools.rankings.getParticipantPoints`](/docs/implementation/records/getPart
 
 Computes ranking points and persists them as [scale items](/docs/concepts/scaleItems) on participant records.
 
-```js
+```ts
 const result = rankingGovernor.applyTournamentRankingPoints({
   tournamentRecord,
-  policyDefinitions: rankingPolicy,
+  policyDefinitions: POLICY_RANKING_POINTS_BASIC,
   scaleName: 'NATIONAL_RANKING',
   level: 2,
   removePriorValues: true,
@@ -225,13 +240,15 @@ ScaleEngine = rankingGovernor + ratingsGovernor
 
 All rankingGovernor methods are available as engine methods:
 
-```js
+```ts
+const policyDefinitions = POLICY_RANKING_POINTS_BASIC;
+
 // Governor approach (stateless)
-rankingGovernor.getTournamentPoints({ tournamentRecord, ... });
+rankingGovernor.getTournamentPoints({ tournamentRecord, policyDefinitions, level: 3 });
 
 // Engine approach (stateful)
 scaleEngine.setState(tournamentRecord);
-scaleEngine.getTournamentPoints({ ... });
+scaleEngine.getTournamentPoints({ policyDefinitions, level: 3 });
 ```
 
 ---

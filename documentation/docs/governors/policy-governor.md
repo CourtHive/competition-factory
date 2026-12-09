@@ -2,7 +2,7 @@
 title: Policy Governor
 ---
 
-```js
+```ts
 import { policyGovernor } from 'competition-factory';
 ```
 
@@ -88,7 +88,7 @@ record is kept: it records the defaults the record first relied on.
 
 **Examples:**
 
-```js
+```ts
 import { tournamentEngine } from 'competition-factory';
 import { policyConstants } from 'competition-factory';
 const { POLICY_TYPE_SCORING, POLICY_TYPE_SEEDING } = policyConstants;
@@ -119,7 +119,7 @@ const scoringPolicy = {
 
 result = tournamentEngine.attachPolicies({
   policyDefinitions: scoringPolicy,
-  eventId: 'event-1',
+  eventId,
 });
 
 // Attach draw-specific policy (overrides event/tournament policies)
@@ -137,7 +137,7 @@ const avoidancePolicy = {
 
 result = tournamentEngine.attachPolicies({
   policyDefinitions: avoidancePolicy,
-  drawId: 'draw-1',
+  drawId,
 });
 
 // Replace existing policy
@@ -146,7 +146,7 @@ result = tournamentEngine.attachPolicies({
   allowReplacement: true, // Allows updating existing policy
 });
 
-// Attach multiple policies at once
+// Attach multiple policies at once: a type already attached is skipped unless allowReplacement is true
 const multiplePolicies = {
   [POLICY_TYPE_SEEDING]: {
     policyName: 'Custom Seeding',
@@ -161,14 +161,13 @@ const multiplePolicies = {
 result = tournamentEngine.attachPolicies({
   policyDefinitions: multiplePolicies,
 });
-console.log(result.applied); // ['seeding', 'scoring']
+console.log(result.applied); // ['scoring'] - seeding is already attached at tournament level
 
-// Apply to all tournaments in competition
+// Apply to all tournaments in competition (every record in the engine's state)
 import { competitionEngine } from 'competition-factory';
 
-competitionEngine.setState(tournamentRecords);
+competitionEngine.setState(tournamentRecord);
 result = competitionEngine.attachPolicies({
-  tournamentRecords,
   policyDefinitions: seedingPolicy,
 });
 
@@ -182,6 +181,7 @@ result = tournamentEngine.attachPolicies({
   policyDefinitions: {
     [POLICY_TYPE_SEEDING]: { policyName: 'Invalid' }, // Missing required attributes
   },
+  allowReplacement: true,
 });
 console.log(result.error); // INVALID_VALUES
 ```
@@ -244,12 +244,15 @@ The method searches in order: structure → draw → event → tournament, retur
 
 **Examples:**
 
-```js
+```ts
 import { tournamentEngine } from 'competition-factory';
 import { policyConstants } from 'competition-factory';
 const { POLICY_TYPE_SEEDING } = policyConstants;
 
 tournamentEngine.setState(tournamentRecord);
+tournamentEngine.attachPolicies({
+  policyDefinitions: { [POLICY_TYPE_SEEDING]: { policyName: 'ITF Seeding', seedingProfile: 'ITF' } },
+});
 
 // Find tournament-level policy
 const { policy } = tournamentEngine.findPolicy({
@@ -263,20 +266,20 @@ console.log(policy);
 // }
 
 // Find event-specific policy (may override tournament policy)
-const { policy } = tournamentEngine.findPolicy({
+const { policy: eventPolicy } = tournamentEngine.findPolicy({
   policyType: POLICY_TYPE_SCORING,
-  eventId: 'event-1',
+  eventId,
 });
 
 // Find draw-specific policy (highest priority)
-const { policy } = tournamentEngine.findPolicy({
+const { policy: drawPolicy } = tournamentEngine.findPolicy({
   policyType: POLICY_TYPE_AVOIDANCE,
-  eventId: 'event-1',
-  drawId: 'draw-1',
+  eventId,
+  drawId,
 });
 
 // Policy not found
-const { policy, info } = tournamentEngine.findPolicy({
+const { policy: missing, info } = tournamentEngine.findPolicy({
   policyType: 'NONEXISTENT_POLICY',
 });
 console.log(info); // 'Policy not found' (no error)
@@ -284,7 +287,7 @@ console.log(info); // 'Policy not found' (no error)
 // Check for policy existence before using
 const { policy: scoringPolicy } = tournamentEngine.findPolicy({
   policyType: POLICY_TYPE_SCORING,
-  drawId: 'draw-1',
+  drawId,
 });
 
 if (scoringPolicy) {
@@ -300,6 +303,7 @@ tournamentEngine.attachPolicies({
   policyDefinitions: {
     [POLICY_TYPE_SEEDING]: { policyName: 'Tournament Default', seedingProfile: 'WATERFALL' },
   },
+  allowReplacement: true,
 });
 
 // Event has seeding policy B
@@ -307,15 +311,15 @@ tournamentEngine.attachPolicies({
   policyDefinitions: {
     [POLICY_TYPE_SEEDING]: { policyName: 'Event Override', seedingProfile: 'ITF' },
   },
-  eventId: 'event-1',
+  eventId,
 });
 
 // Find policy at event level returns event policy (not tournament)
-const { policy } = tournamentEngine.findPolicy({
+const { policy: eventSeeding } = tournamentEngine.findPolicy({
   policyType: POLICY_TYPE_SEEDING,
-  eventId: 'event-1',
+  eventId,
 });
-console.log(policy.policyName); // "Event Override"
+console.log(eventSeeding.policyName); // "Event Override"
 
 // Find policy at tournament level returns tournament policy
 const { policy: tournamentPolicy } = tournamentEngine.findPolicy({
@@ -382,12 +386,13 @@ the element. The change is announced on the element's topic: `MODIFY_DRAW_DEFINI
 
 **Examples:**
 
-```js
+```ts
 import { tournamentEngine } from 'competition-factory';
 import { policyConstants } from 'competition-factory';
 const { POLICY_TYPE_SCORING, POLICY_TYPE_SEEDING } = policyConstants;
 
 tournamentEngine.setState(tournamentRecord);
+tournamentEngine.attachPolicies({ policyDefinitions: POLICY_SEEDING_DEFAULT });
 
 // Remove policy from tournament
 let result = tournamentEngine.removePolicy({
@@ -398,27 +403,26 @@ console.log(result.success); // true
 // Remove policy from event
 result = tournamentEngine.removePolicy({
   policyType: POLICY_TYPE_SCORING,
-  eventId: 'event-1',
+  eventId,
 });
 
 // Remove policy from draw
 result = tournamentEngine.removePolicy({
   policyType: POLICY_TYPE_AVOIDANCE,
-  drawId: 'draw-1',
+  drawId,
 });
 
 // Error when policy doesn't exist
 result = tournamentEngine.removePolicy({
   policyType: 'NONEXISTENT_POLICY',
 });
-console.log(result.error); // POLICY_NOT_FOUND
+console.log(result.error); // POLICY_NOT_FOUND (code ERR_NOT_FOUND_POLICY)
 
-// Remove from all tournaments in competition
+// Remove from all tournaments in competition (every record in the engine's state)
 import { competitionEngine } from 'competition-factory';
 
-competitionEngine.setState(tournamentRecords);
+competitionEngine.setState(tournamentRecord);
 result = competitionEngine.removePolicy({
-  tournamentRecords,
   policyType: POLICY_TYPE_SEEDING,
 });
 
@@ -435,19 +439,19 @@ tournamentEngine.attachPolicies({
   policyDefinitions: {
     [POLICY_TYPE_SEEDING]: { policyName: 'Event Override', seedingProfile: 'ITF' },
   },
-  eventId: 'event-1',
+  eventId,
 });
 
 // 3. Remove event override - tournament policy now applies to event
 tournamentEngine.removePolicy({
   policyType: POLICY_TYPE_SEEDING,
-  eventId: 'event-1',
+  eventId,
 });
 
 // Now findPolicy returns tournament-level policy
 const { policy } = tournamentEngine.findPolicy({
   policyType: POLICY_TYPE_SEEDING,
-  eventId: 'event-1',
+  eventId,
 });
 console.log(policy.policyName); // "Tournament Default"
 
@@ -464,8 +468,8 @@ const policyTypes = [POLICY_TYPE_SEEDING, POLICY_TYPE_SCORING, POLICY_TYPE_AVOID
 policyTypes.forEach((policyType) => {
   const result = tournamentEngine.removePolicy({
     policyType,
-    eventId: 'event-1',
-  });
+    eventId,
+  }); // a type the event does not hold: POLICY_NOT_FOUND (code ERR_NOT_FOUND_POLICY)
   if (result.success) {
     console.log(`Removed ${policyType}`);
   }
@@ -491,18 +495,18 @@ policyTypes.forEach((policyType) => {
 
 Returns the requested `policyTypes` from the applied policies (`appliedPolicies` attribute), drawing on both the tournament-level policies and those applied at event or draw level.
 
-```js
+```ts
 const { policyDefinitions } = engine.getPolicyDefinitions({
-  policyTypes: [SEEDING_POLICY, SCORING_POLICY, DRAWS_POLICY], // required - only these types are returned
+  policyTypes: [POLICY_TYPE_SEEDING, POLICY_TYPE_SCORING, POLICY_TYPE_DRAWS], // required - only these types are returned
   drawId, // optional - include draw-level policies
   eventId, // optional - include event-level policies
 });
 
 console.log(policyDefinitions);
 // {
-//   [SEEDING_POLICY]: { ... },
-//   [SCORING_POLICY]: { ... },
-//   [DRAWS_POLICY]: { ... }
+//   [POLICY_TYPE_SEEDING]: { ... },
+//   [POLICY_TYPE_SCORING]: { ... },
+//   [POLICY_TYPE_DRAWS]: { ... }
 // }
 ```
 
@@ -530,14 +534,14 @@ console.log(policyDefinitions);
 
 Returns all policies attached (`appliedPolicies` attribute) to the tournament, event, draw and structure in scope. Default policies the engine falls back to are not included.
 
-```js
+```ts
 const { appliedPolicies } = engine.getAppliedPolicies({
   drawId, // optional - include draw-specific policies
   eventId, // optional - include event-specific policies
 });
 
 // Check specific policy
-if (appliedPolicies?.[SEEDING_POLICY]) {
+if (appliedPolicies?.[POLICY_TYPE_SEEDING]) {
   console.log('Seeding policy is active');
 }
 ```
@@ -616,7 +620,7 @@ uses its current defaults.
 (`tools.canonicalJson`) of its default definition; for `ratings`, which has two defaults, of the definitions keyed by
 fixture name. `defaultsHash` is the same hash over the canonical JSON of `defaultsHashes`. Both are exported:
 
-```js
+```ts
 import { defaultsHash, defaultsHashes } from 'competition-factory';
 ```
 
@@ -626,15 +630,21 @@ engine itself falls back to: competitive bands, ladder, matchUp actions, positio
 
 **Examples:**
 
-```js
+```ts
 import { tournamentEngine } from 'competition-factory';
 
 tournamentEngine.newTournamentRecord({ tournamentName: 'Stamped' });
 let result = tournamentEngine.getDefaultsDrift();
 console.log(result.defaultsDrift); // [] — the record was stamped with these defaults
 
-// a record stored by an earlier factory whose scheduling default has since changed
+// a record stamped by a build whose default set this build does not know
+const { tournamentRecord: stamped } = tournamentEngine.getTournament();
+const storedTournamentRecord = { ...stamped, factory: { ...stamped.factory, defaultsHash: '0123456789abcdef' } };
 tournamentEngine.setState(storedTournamentRecord);
 result = tournamentEngine.getDefaultsDrift();
-console.log(result.defaultsDrift); // ['scheduling']
+console.log(result.stampKnown); // false
+console.log(result.defaultsDrift); // every policy type the tournament does not pin: ['competitiveBands', 'ladder', ...]
+expect(result.defaultsDrift).toContain('scheduling');
+
+// a stamp this build knows reports only the types whose default has changed since it was stamped
 ```

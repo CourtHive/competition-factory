@@ -2,7 +2,7 @@
 title: Season Governor
 ---
 
-```js
+```ts
 import { seasonGovernor } from 'competition-factory';
 ```
 

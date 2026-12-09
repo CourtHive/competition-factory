@@ -8,7 +8,7 @@ Removed from this governor in 8.0.0: [`getAllowedDrawTypes`](/docs/implementatio
 
 :::
 
-```js
+```ts
 import { queryGovernor } from 'competition-factory';
 ```
 
@@ -36,17 +36,17 @@ See [performance](../concepts/performance.md) for invocation-scoped reuse and pa
 
 Returns all matchUps from all structures within a draw. See examples in [Draw-Specific](../concepts/matchup-overview.md#draw-specific), [Next MatchUps (Winner/Loser Progression)](../concepts/matchup-overview.md#next-matchups-winnerloser-progression), [Next MatchUps (Progression)](../concepts/matchup-context.mdx#next-matchups-progression), [Build Draw Bracket](../concepts/matchup-context.mdx#build-draw-bracket).
 
-```js
+```ts
 const { matchUps } = engine.allDrawMatchUps({
-  participantsProfile, // optional - ability to specify additions to context (see parameters of getParticipants())
-  contextFilters, // filters based on context attributes
-  matchUpFilters, // attribute filters
-  nextMatchUps, // optioanl - boolean - to include winnerTo and loserTo
-  inContext, // boolean - add context { drawId, structureId, participant, individualParticipants ... }
-  context, // optional context to be added into matchUps
-  usePublishState, // optional - boolean - the published view: embargoed rounds withhold their schedule details
-  publishStatus, // optional - overrides the event's own publish status when usePublishState is set
-  afterRecoveryTimes, // optional - boolean - add recovery times from the scheduling policy to each schedule
+  participantsProfile: { withISO2: true }, // optional - ability to specify additions to context (see parameters of getParticipants())
+  contextFilters: { stages: [MAIN] }, // filters based on context attributes
+  matchUpFilters: { roundNumbers: [1] }, // attribute filters
+  nextMatchUps: true, // optional - boolean - to include winnerTo and loserTo
+  inContext: true, // boolean - add context { drawId, structureId, participant, individualParticipants ... }
+  context: { source: 'docs' }, // optional context to be added into matchUps
+  usePublishState: true, // optional - boolean - the published view: embargoed rounds withhold their schedule details
+  publishStatus: { drawIds: [drawId] }, // optional - overrides the event's own publish status when usePublishState is set
+  afterRecoveryTimes: true, // optional - boolean - add recovery times from the scheduling policy to each schedule
   drawId,
 });
 ```
@@ -59,16 +59,16 @@ const { matchUps } = engine.allDrawMatchUps({
 
 Returns all matchUps for an event. See examples: [Event-Specific](../concepts/matchup-overview.md#event-specific).
 
-```js
+```ts
 const { matchUps } = engine.allEventMatchUps({
-  scheduleVisibilityFilters, // { visibilityThreshold: dateString, eventIds, drawIds }
-  participantsProfile, // optional - ability to specify additions to context (see parameters of getParticipants())
-  matchUpFilters, // optional; [ scheduledDates: [], courtIds: [], stages: [], roundNumbers: [], matchUpStatuses: [], matchUpFormats: []]
-  contextFilters, // filters based on context attributes
+  scheduleVisibilityFilters: { visibilityThreshold: '2026-06-03', eventIds: [eventId] }, // { visibilityThreshold: dateString, eventIds, drawIds }
+  participantsProfile: { withISO2: true }, // optional - ability to specify additions to context (see parameters of getParticipants())
+  matchUpFilters: { roundNumbers: [1] }, // optional; { scheduledDates, courtIds, stages, roundNumbers, matchUpStatuses, matchUpFormats }
+  contextFilters: { stages: [MAIN] }, // filters based on context attributes
   nextMatchUps: true, // include winner/loser target matchUp details
   inContext: true, // include contextual details
-  usePublishState, // optional - boolean - the published view: embargoed rounds withhold their schedule details
-  afterRecoveryTimes, // optional - boolean - add recovery times from the scheduling policy to each schedule
+  usePublishState: false, // optional - boolean - the published view: embargoed rounds withhold their schedule details
+  afterRecoveryTimes: true, // optional - boolean - add recovery times from the scheduling policy to each schedule
   eventId,
 });
 ```
@@ -83,14 +83,14 @@ const { matchUps } = engine.allEventMatchUps({
 
 Return an array of all matchUps contained within a tournament. These matchUps default to **inContext**; `inContext: false` returns stored references. See examples in [Extension Hydration](../concepts/extensions.md#extension-hydration), [Clear Separation](../concepts/publishing/publishing-workflows.md#clear-separation), [Clear Separation](../concepts/publishing/publishing-workflows.md#clear-separation), [MatchUp Time Items](../concepts/timeItems.md#matchup-time-items), [Example Usage](../concepts/matchup-overview.md#example-usage), and 2 more.
 
-```js
+```ts
 const { matchUps, groupInfo } = engine.allTournamentMatchUps({
-  scheduleVisibilityFilters, // { visibilityThreshold: dateString, eventIds, drawIds }
-  participantsProfile, // optional - ability to specify additions to context (see parameters of getParticipants())
-  matchUpFilters, // optional; [ scheduledDates: [], courtIds: [], stages: [], roundNumbers: [], matchUpStatuses: [], matchUpFormats: []]
-  contextFilters, // filters based on context attributes
-  nextMatchUps, // include winnerTo and loserTo matchUps
-  contextProfile, // optional: { inferGender: true, withCompetitiveness: true, withScaleValues: true, exclude: ['attribute', 'to', 'exclude']}
+  scheduleVisibilityFilters: { visibilityThreshold: '2026-06-03', eventIds: [eventId] }, // { visibilityThreshold: dateString, eventIds, drawIds }
+  participantsProfile: { withISO2: true }, // optional - ability to specify additions to context (see parameters of getParticipants())
+  matchUpFilters: { roundNumbers: [1] }, // optional; { scheduledDates, courtIds, stages, roundNumbers, matchUpStatuses, matchUpFormats }
+  contextFilters: { eventIds: [eventId] }, // filters based on context attributes
+  nextMatchUps: true, // include winnerTo and loserTo matchUps
+  contextProfile: { withCompetitiveness: true, exclude: ['venueName'] }, // optional: { inferGender, withCompetitiveness, withScaleValues, exclude: ['attribute', 'to', 'exclude'] }
 });
 ```
 
@@ -127,7 +127,7 @@ TIE rows carry `score_source`, so a consumer can tell **"no line detail exists"*
 
 These are the only faithful representation of a non-standard topology: the standard-bracket derivation (round _r_ position _p_ → round _r+1_ position ⌈_p_/2⌉) does not hold once consolation feeds, playoff attachment or qualifying → main are involved. Rewiring is carried incrementally too — `removeStructure` strips the loser edge from the matchUps that fed a removed structure and dispatches `MODIFY_MATCHUP` for each, so `matchUpResultRow` carries the edges as well as the result columns.
 
-```js
+```ts
 const { rows } = engine.cast();
 // rows: {
 //   tournaments,            // one row: id, name, provider_id, dates, city, published (the tournament roll-up)
@@ -170,7 +170,7 @@ Callable on the engine (injects the loaded `tournamentRecord`) or via `queryGove
 
 `cast()` is a full-tournament rebuild. The lower-level primitives it composes are also exported as a namespace so an incremental producer (e.g. the CFS server projecting a single draw on mutation) can emit **byte-identical** rows without re-casting the whole record. Both paths must stay identical, so they share this one toolkit — the single source of the read-model shape.
 
-```js
+```ts
 import { readModel } from 'competition-factory';
 ```
 
@@ -208,14 +208,15 @@ Returns scheduled matchUps for a competition, with optional publish-state and em
 
 Returns categorized matchUps from all structures within a draw.
 
-```js
+```ts
 const { upcomingMatchUps, pendingMatchUps, completedMatchUps, abandonedMatchUps, byeMatchUps } = engine.drawMatchUps({
-  tournamentAppliedPolicies, // any policies, such as privacy, to be applied to matchUps
-  contextFilters, // filters based on context attributes
-  matchUpFilters, // attribute filters
-  nextMatchUps, // optioanl - boolean - to include winnerTo and loserTo
-  inContext, // boolean - add context { drawId, structureId, participant, individualParticipants ... }
-  context, // optional context to be added into matchUps
+  tournamentAppliedPolicies: {}, // any policies, such as privacy, to be applied to matchUps
+  contextFilters: { stages: [MAIN] }, // filters based on context attributes
+  matchUpFilters: { roundNumbers: [1] }, // attribute filters
+  nextMatchUps: true, // optional - boolean - to include winnerTo and loserTo
+  inContext: true, // boolean - add context { drawId, structureId, participant, individualParticipants ... }
+  context: { source: 'docs' }, // optional context to be added into matchUps
+  drawId,
 });
 ```
 
@@ -225,14 +226,14 @@ const { upcomingMatchUps, pendingMatchUps, completedMatchUps, abandonedMatchUps,
 
 Returns matchUps for an event grouped by status.
 
-```js
+```ts
 const { abandonedMatchUps, byeMatchUps, completedMatchUps, pendingMatchUps, upcomingMatchUps } = engine.eventMatchUps({
-  scheduleVisibilityFilters, // { visibilityThreshold: dateString, eventIds, drawIds }
-  tournamentAppliedPolicies,
-  contextFilters, // optiona; filter by attributes that are only present after matchUpContext has been added (hydration)
-  matchUpFilters, // optional; [ scheduledDates: [], courtIds: [], stages: [], roundNumbers: [], matchUpStatuses: [], matchUpFormats: []]
-  nextMatchUps, // optional boolean; include winner/loser target matchUp details
-  inContext, // optional - adds context details to all matchUps
+  scheduleVisibilityFilters: { visibilityThreshold: '2026-06-03', eventIds: [eventId] }, // { visibilityThreshold: dateString, eventIds, drawIds }
+  tournamentAppliedPolicies: {},
+  contextFilters: { stages: [MAIN] }, // optional; filter by attributes that are only present after matchUpContext has been added (hydration)
+  matchUpFilters: { roundNumbers: [1] }, // optional; { scheduledDates, courtIds, stages, roundNumbers, matchUpStatuses, matchUpFormats }
+  nextMatchUps: true, // optional boolean; include winner/loser target matchUp details
+  inContext: true, // optional - adds context details to all matchUps
   eventId,
 });
 ```
@@ -243,9 +244,9 @@ const { abandonedMatchUps, byeMatchUps, completedMatchUps, pendingMatchUps, upco
 
 Returns all `matchUps` for all draws in all events along with `tournamentInfo`, `eventInfo`, and `drawInfo`.
 
-```js
+```ts
 const { allEventData } = engine.getAllEventData({
-  policyDefinitions, // optional - allows participant data to be filtered via a privacy policy
+  policyDefinitions: POLICY_PRIVACY_DEFAULT, // optional - allows participant data to be filtered via a privacy policy
 });
 
 const { tournamentInfo, eventsData, venuesData } = allEventData;
@@ -259,12 +260,12 @@ Returns the matchUps of one structure (with those of its child structures), plus
 `collectionPositionMatchUps`. The structure is found in the draw by `structureId`; an unknown `structureId` returns
 `STRUCTURE_NOT_FOUND`.
 
-```js
+```ts
 const { matchUps, roundMatchUps } = engine.getAllStructureMatchUps({
   drawId, // required
   structureId, // required
-  inContext, // optional boolean - hydrate the matchUps
-  matchUpFilters, // optional - see matchUp filtering
+  inContext: true, // optional boolean - hydrate the matchUps
+  matchUpFilters: { roundNumbers: [1] }, // optional - see matchUp filtering
 });
 ```
 
@@ -278,7 +279,7 @@ const { matchUps, roundMatchUps } = engine.getAllStructureMatchUps({
 
 Returns an array of CODES matchUpFormat codes for allowed scoring formats, if any applicable policies have been applied to the tournamentRecord.
 
-```js
+```ts
 const drawTypes = engine.getAllowedMatchUpFormats();
 ```
 
@@ -288,11 +289,12 @@ const drawTypes = engine.getAllowedMatchUpFormats();
 
 For **AD_HOC** structures only; any other structure returns `INVALID_STRUCTURE`.
 
-```js
+```ts
+const adHocDrawId = 'docs-adhoc-draw'; // an AD_HOC draw with a single structure
 const { availableMatchUpsCount, roundMatchUpsCount, lastRoundNumber } = engine.getAvailableMatchUpsCount({
-  structureId, // required if there is more than one structure in the drawDefinition
-  roundNumber, // optional; will default to last roundNumber
-  drawId,
+  // structureId is required if there is more than one structure in the drawDefinition
+  roundNumber: 1, // optional; will default to last roundNumber
+  drawId: adHocDrawId,
 });
 ```
 
@@ -302,7 +304,7 @@ const { availableMatchUpsCount, roundMatchUpsCount, lastRoundNumber } = engine.g
 
 If provided a `structureId`, returns rounds of the selected structure which are available for adding playoff structures. See [Finishing Positions](/docs/concepts/finishing-positions#playofffinishingpositionranges) for how these ranges map to overall draw positions.
 
-```js
+```ts
 const { playoffRounds, playoffRoundsRanges, positionsPlayedOff } = engine.getAvailablePlayoffProfiles({
   structureId,
   drawId,
@@ -311,7 +313,7 @@ const { playoffRounds, playoffRoundsRanges, positionsPlayedOff } = engine.getAva
 
 ...for a SINGLE_ELIMINATION struture with `{ drawSize: 16 }` this would return:
 
-```js
+```ts
 {
   playoffRounds: [ 1, 2, 3 ],
   playoffRoundsRanges: [
@@ -324,7 +326,7 @@ const { playoffRounds, playoffRoundsRanges, positionsPlayedOff } = engine.getAva
 
 ...for a ROUND_ROBIN struture with `{ drawSize: 16 }` and `{ groupSize: 4 }` this would return:
 
-```js
+```ts
 {
     "finishingPositionsAvailable": [ 1, 2, 3, 4 ],
     "playoffFinishingPositionRanges": [
@@ -354,7 +356,7 @@ const { playoffRounds, playoffRoundsRanges, positionsPlayedOff } = engine.getAva
 
 When no `structureId` is provided, returns an array of `availablePlayoffProfiles` with entries for each structure in a specified `drawDefinition`.
 
-```js
+```ts
 const { availablePlayoffProfiles, positionsPlayedOff } = engine.getAvailablePlayoffProfiles({ drawId });
 ```
 
@@ -362,7 +364,7 @@ const { availablePlayoffProfiles, positionsPlayedOff } = engine.getAvailablePlay
 
 ## getCheckedInParticipantIds
 
-```js
+```ts
 const {
   allParticipantsCheckedIn, // boolean
   checkedInParticipantIds, // array of participantIds
@@ -373,7 +375,7 @@ const {
 
 ## getCompetitionDateRange
 
-```js
+```ts
 const { startDate, endDate } = engine.getCompetitionDateRange();
 ```
 
@@ -381,7 +383,7 @@ const { startDate, endDate } = engine.getCompetitionDateRange();
 
 ## getCompetitionMatchUps
 
-```js
+```ts
 const {
   abandonedMatchUps,
   completedMatchUps,
@@ -399,7 +401,7 @@ const {
 
 Returns an array of all penalties issued for all tournaments loaded into engine. `penaltyType` is returned as its code: an older record may still hold a display label (`'Ball Abuse'`) until it is run through [migrateTournamentRecord](/docs/engines/migrate-tournament-record) or the penalty is modified, and the query returns that label's code without changing the record. A value outside the legacy labels is returned as stored.
 
-```js
+```ts
 const { penalties } = engine.getCompetitionPenalties();
 ```
 
@@ -409,7 +411,7 @@ const { penalties } = engine.getCompetitionPenalties();
 
 Resolves the `competitionFormat` through the hierarchy: structure → draw → event. Returns the first defined value along with each level's individual setting. Accepts any combination of `structureId`, `matchUpId`, `drawId`, or `eventId` to identify the scope.
 
-```js
+```ts
 const {
   structureDefaultCompetitionFormat, // competitionFormat defined on the structure (if any)
   drawDefaultCompetitionFormat, // competitionFormat defined on the drawDefinition (if any)
@@ -427,7 +429,7 @@ const {
 
 ## getCompetitionVenues
 
-```js
+```ts
 const { venues, venueIds } = engine.getCompetitionVenues();
 ```
 
@@ -435,22 +437,20 @@ const { venues, venueIds } = engine.getCompetitionVenues();
 
 ## getCourtInfo
 
-```js
+```ts
+const { courtInfo } = engine.getCourtInfo({ courtId });
 const {
-  courtInfo: {
-    altitude,
-    courtId,
-    courtName,
-    courtDimensions,
-    latitude,
-    longitude,
-    surfaceCategory,
-    surfaceType,
-    surfacedDate,
-    pace,
-    notes,
-  },
-} = engine.getCourtInfo({ courtId });
+  altitude,
+  courtName,
+  courtDimensions,
+  latitude,
+  longitude,
+  surfaceCategory,
+  surfaceType,
+  surfacedDate,
+  pace,
+  notes,
+} = courtInfo; // courtInfo.courtId is the courtId requested
 ```
 
 ---
@@ -459,10 +459,10 @@ const {
 
 Returns courts associated with a tournaments; optionally filter by venue(s).
 
-```js
+```ts
 const { courts } = engine.getCourts({
   venueId, // optional - return courts for a specific venue
-  venueIds, // optional - return courts for specified venues
+  venueIds: [venueId], // optional - return courts for specified venues
 });
 ```
 
@@ -474,7 +474,7 @@ Primarily used by `getEventData` for publishing purposes.
 
 Every `matchUp` carries its progression links (`winnerMatchUpId`, and `loserMatchUpId` where a loser link leaves its structure), including in a draw that does not store them: they are derived onto a copy of the draw, and the record is not changed.
 
-```js
+```ts
 const {
   drawInfo: {
     drawActive, // boolean - draw has active matchUps
@@ -484,10 +484,10 @@ const {
   },
   structures,
 } = engine.getDrawData({
-  refreshResults, // optional boolean; recalculate eligible structures rather than using stored results
-  allParticipantResults, // optional boolean; allow missing participant results to be calculated for tally-bearing structures
-  contextProfile, // optional: { inferGender: true, withCompetitiveness: true, withScaleValues: true, exclude: ['attribute', 'to', 'exclude']}
-  structuresProfile, // optional: 'FULL' (default) | 'STUBS' — how much of each structure to return
+  refreshResults: true, // optional boolean; recalculate eligible structures rather than using stored results
+  allParticipantResults: true, // optional boolean; allow missing participant results to be calculated for tally-bearing structures
+  contextProfile: { withCompetitiveness: true }, // optional: { inferGender, withCompetitiveness, withScaleValues, exclude: ['attribute', 'to', 'exclude'] }
+  structuresProfile: 'FULL', // optional: 'FULL' (default) | 'STUBS' — how much of each structure to return
   drawId,
 });
 ```
@@ -512,7 +512,7 @@ lines from the ranking input. A structure's `report` belongs to that structure's
 carried into a subsequent qualifying/playoff/elimination structure. Refresh operates on the query
 projection; it is not a mutation that stores replacement tallies.
 
-```js
+```ts
 // For a draw containing RR groups plus qualifying/playoff structures:
 const { structures, error } = engine.getDrawData({ drawId, refreshResults: true });
 if (error) throw new Error(error.message);
@@ -526,7 +526,7 @@ if (error) throw new Error(error.message);
 
 Get the participantIds of participants in the draw who are representing players by observing the creation of the draw.
 
-```js
+```ts
 const { representativeParticipantIds } = engine.getDrawParticipantRepresentativeIds({
   drawId,
 });
@@ -536,18 +536,18 @@ const { representativeParticipantIds } = engine.getDrawParticipantRepresentative
 
 ## getEligibleVoluntaryConsolationParticipants
 
-```js
+```ts
 const { eligibleParticipants } = engine.getEligibleVoluntaryConsolationParticipants({
-  excludedMatchUpStatuses, // optional - array of matchUpStatuses which are excluded from matchUpsLimit
-  includeQualifyingStage, // optional - allow losers in qualifying
-  finishingRoundLimit, // optional number - limits considered matchUps by finishingRound, e.g. 3 doesn't consider past QF
-  roundNumberLimit, // optional number - considers only rounds 1..roundNumberLimit
-  matchUpsLimit, // optional number - limits the number of considered matchUps; works in tandem with excludedMatchUpStatuses
-  winsLimit, // optional number - most wins an eligible participant may have; 0 = no wins, unset = no limit
-  requireLoss, // optional boolean - defaults to true; if false then all participants who have played and appear in MAIN draw are considered
-  requirePlay, // optional boolean - defaults to true: only participants who have played at least one considered matchUp (a WALKOVER or DOUBLE_WALKOVER is not play); if false then both participants of a DOUBLE_WALKOVER count as losers, and with requireLoss: false and allEntries: true all entries are considered
-  allEntries, // optional boolean - consider all entries, regardless of whether placed in draw
-  includeEventParticipants, // optional boolean - consider event entries rather than draw entries (if event is present)
+  excludedMatchUpStatuses: [DOUBLE_WALKOVER], // optional - array of matchUpStatuses which are excluded from matchUpsLimit
+  includeQualifyingStage: false, // optional - allow losers in qualifying
+  finishingRoundLimit: 3, // optional number - limits considered matchUps by finishingRound, e.g. 3 doesn't consider past QF
+  roundNumberLimit: 2, // optional number - considers only rounds 1..roundNumberLimit
+  matchUpsLimit: 1, // optional number - limits the number of considered matchUps; works in tandem with excludedMatchUpStatuses
+  winsLimit: 0, // optional number - most wins an eligible participant may have; 0 = no wins, unset = no limit
+  requireLoss: true, // optional boolean - defaults to true; if false then all participants who have played and appear in MAIN draw are considered
+  requirePlay: true, // optional boolean - defaults to true: only participants who have played at least one considered matchUp (a WALKOVER or DOUBLE_WALKOVER is not play); if false then both participants of a DOUBLE_WALKOVER count as losers, and with requireLoss: false and allEntries: true all entries are considered
+  allEntries: false, // optional boolean - consider all entries, regardless of whether placed in draw
+  includeEventParticipants: false, // optional boolean - consider event entries rather than draw entries (if event is present)
   drawId,
 });
 ```
@@ -556,14 +556,16 @@ const { eligibleParticipants } = engine.getEligibleVoluntaryConsolationParticipa
 
 ## getEntriesAndSeedsCount
 
-```js
+See examples: [Client-Implemented Seeding](../concepts/scaleItems.md#client-implemented-seeding), [Using Factory getScaledEntries()](../concepts/scaleItems.md#using-factory-getscaledentries).
+
+```ts
 const { error, entries, seedsCount, stageEntries } = engine.getEntriesAndSeedsCount({
-  policyDefinitions, // seeding policy which determines # of seeds for # of participants/drawSize
+  policyDefinitions: POLICY_SEEDING_DEFAULT, // seeding policy which determines # of seeds for # of participants/drawSize
   eventId,
-  drawSize, // optional - overrides number calculaed from entries in either event or draw
+  drawSize: 32, // optional - overrides number calculated from entries in either event or draw
   drawId, // optional - scopes entries to a specific flight/drawDefinition
-  stage, // optional - scopes entries to a specific stage
-});. See examples: [Client-Implemented Seeding](../concepts/scaleItems.md#client-implemented-seeding), [Using Factory getScaledEntries()](../concepts/scaleItems.md#using-factory-getscaledentries).
+  stage: MAIN, // optional - scopes entries to a specific stage
+});
 ```
 
 ---
@@ -572,7 +574,7 @@ const { error, entries, seedsCount, stageEntries } = engine.getEntriesAndSeedsCo
 
 Get an event by either its `eventId` or by a `drawId` which it contains. Also returns `drawDefinition` if a `drawId` is specified. See examples in [Use Cases](../concepts/events/entries.mdx#use-cases), [Resolving Events from Draw IDs](../engines/engine-middleware.md#resolving-events-from-draw-ids).
 
-```js
+```ts
 const {
   event,
   drawDefinition, // only returned if drawId is specified
@@ -590,14 +592,14 @@ While deep copy is enabled (the default) `event` and `drawDefinition` are deep c
 
 Return **deepCopies** of all events in a tournament record. See examples: [Programmatic Generation](../concepts/scheduling-profile.mdx#programmatic-generation), [Setting Active Tournament](../engines/engine-middleware.md#setting-active-tournament), [Single Tournament (No ID Required)](../engines/engine-middleware.md#single-tournament-no-id-required).
 
-```js
+```ts
 const { events } = engine.getEvents({
-  withScaleValues, // optional boolean
-  scaleEventType, // override event.eventType for accessing scales, e.g. SINGLES override for DOUBLES events
-  inContext, // optional boolean hydrates with tournamentId
-  eventIds, // optional array
-  drawIds, // optional array
-  context, // optional object to spread into all targeted events
+  withScaleValues: true, // optional boolean
+  scaleEventType: SINGLES, // override event.eventType for accessing scales, e.g. SINGLES override for DOUBLES events
+  inContext: true, // optional boolean hydrates with tournamentId
+  eventIds: [eventId], // optional array
+  drawIds: [drawId], // optional array
+  context: { source: 'docs' }, // optional object to spread into all targeted events
 });
 ```
 
@@ -610,7 +612,7 @@ The structure-grain counterpart of [`drawsProfile`](#drawsprofile). `STUBS` skip
 
 A structure stub carries:
 
-```js
+```ts
 {
   structureId, structureName, structureType, stage, stageSequence,
   finishingPosition, matchUpFormat, display,
@@ -640,7 +642,7 @@ render.
 
 As with [`getDrawData`](#getdrawdata), a draw that does not store its progression links is read from a copy that carries them.
 
-```js
+```ts
 const { structure, drawInfo } = engine.getStructureData({
   drawId,
   structureId,
@@ -670,17 +672,17 @@ Every `matchUp` carries its progression links (`winnerMatchUpId`, and `loserMatc
 
 See [Policies](../concepts/policies.md) for more details on `policyDefinitions`.
 
-```js
+```ts
 const { eventData } = engine.getEventData({
-  refreshResults, // optional boolean; recalculate eligible structures rather than using stored results
-  allParticipantResults, // optional boolean; allow missing participant results to be calculated for tally-bearing structures
-  participantsProfile, // optional - ability to specify additions to context (see parameters of getParticipants())
-  policyDefinitions, // optional
-  usePublishState, // optional - filter out draws which are not published; enforces embargo timestamps
-  contextProfile, // optional: { inferGender: true, withCompetitiveness: true, withScaleValues: true, exclude: ['attribute', 'to', 'exclude']}
-  drawsProfile, // optional: 'FULL' (default) | 'STUBS' — how much of each draw to return
-  withParticipantsVersion, // optional boolean; return a participantsVersion stamp
-  participantsVersion, // optional string; a stamp previously received, to be checked
+  refreshResults: true, // optional boolean; recalculate eligible structures rather than using stored results
+  allParticipantResults: true, // optional boolean; allow missing participant results to be calculated for tally-bearing structures
+  participantsProfile: { withISO2: true }, // optional - ability to specify additions to context (see parameters of getParticipants())
+  policyDefinitions: POLICY_PRIVACY_DEFAULT, // optional
+  usePublishState: false, // optional - filter out draws which are not published; enforces embargo timestamps
+  contextProfile: { withCompetitiveness: true }, // optional: { inferGender, withCompetitiveness, withScaleValues, exclude: ['attribute', 'to', 'exclude'] }
+  drawsProfile: 'FULL', // optional: 'FULL' (default) | 'STUBS' — how much of each draw to return
+  withParticipantsVersion: true, // optional boolean; return a participantsVersion stamp
+  participantsVersion: 'a3f9', // optional string; a stamp previously received, to be checked
   eventId,
 });
 const { drawsData, venuesData, eventInfo, tournamentInfo } = eventData;
@@ -701,7 +703,7 @@ Selects how much of each draw is assembled. The axis is monotone containment —
 
 A stub carries:
 
-```js
+```ts
 {
   drawId, drawName, drawType, matchUpFormat, updatedAt, display,
   drawGenerated,  // boolean - draw has matchUps
@@ -720,7 +722,7 @@ A stub carries:
 
 A conditional-fetch handshake for the `participants` array, in the spirit of an HTTP `ETag`. A client that already holds the current participant set can be told so instead of being sent it again.
 
-```js
+```ts
 // first call — ask for a stamp
 const first = engine.getEventData({ eventId, withParticipantsVersion: true });
 // first.participants        → the full array
@@ -798,7 +800,7 @@ Seven states are not reported, because nobody in them is waiting for an opponent
 
 :::
 
-```js
+```ts
 const { valid, inconsistencies } = engine.getStructureInconsistencies({
   drawId, // required — resolved to drawDefinition by the engine
   structureId, // optional — restrict the scan to a single structure
@@ -842,7 +844,7 @@ Main drawPosition, beside the semifinal they lost, which is a legitimate rematch
 You can also call it directly against a `drawDefinition` object, without loading a
 tournament into the engine — useful when validating records built outside the factory:
 
-```js
+```ts
 import { drawsGovernor } from 'competition-factory';
 
 const { valid, inconsistencies } = drawsGovernor.getStructureInconsistencies({ drawDefinition });
@@ -928,7 +930,7 @@ drawPosition or an unplayed matchUp is a valid in-progress state, **not** a defe
 deliberately reported separately from the inconsistency checks (which stay silent for
 in-progress draws).
 
-```js
+```ts
 const { complete, completeness } = engine.getStructureCompleteness({
   drawId, // required — resolved to drawDefinition by the engine
   structureId, // optional — restrict the scan to a single structure
@@ -948,7 +950,7 @@ has a `winningSide`, is a `BYE`, or carries a completed status that resolves wit
 inconsistency checker it reads stored structure state, so it also runs directly against a
 hand-built `drawDefinition`:
 
-```js
+```ts
 import { drawsGovernor } from 'competition-factory';
 
 const { complete, completeness } = drawsGovernor.getStructureCompleteness({ drawDefinition });
@@ -978,7 +980,7 @@ preserving the per-draw / per-event breakdown.
 
 Every inconsistency returned anywhere in the hierarchy carries a common shape:
 
-```js
+```ts
 // {
 //   issueType,     // the specific check that fired
 //   message,       // human-readable description
@@ -1003,10 +1005,15 @@ alerting, or storage.
 The **draw** layer. Fans out to `getStructureInconsistencies` for every structure of the draw and
 adds the checks that require the whole draw in view — the integrity of the cross-structure `links`:
 
-```js
+```ts
 const { valid, inconsistencies } = engine.getDrawInconsistencies({ drawId });
-// or, directly against a record built outside the factory:
+```
+
+Or, directly against a record built outside the factory:
+
+```ts
 import { drawsGovernor } from 'competition-factory';
+
 const { valid, inconsistencies } = drawsGovernor.getDrawInconsistencies({ drawDefinition });
 ```
 
@@ -1085,7 +1092,7 @@ removed and reported, by [`repairMalformedLinks`](/docs/governors/draws-governor
 The **top** layer. Fans out to `getEventInconsistencies` for every event (resolving the participant
 map once for reuse, stamping `tournamentId`) and adds the checks only visible tournament-wide:
 
-```js
+```ts
 const { valid, inconsistencies } = engine.getTournamentInconsistencies();
 ```
 
@@ -1104,17 +1111,17 @@ const { valid, inconsistencies } = engine.getTournamentInconsistencies();
   record (see [getParticipants](./participant-governor.md#getparticipants)). One entry per tournament, so the default
   being applied is visible rather than silent. (info — never makes `valid` false)
 
-  ```js
-  {
-    issueType: 'PARTICIPANT_ROLE_MISSING',
-    message: '172 participant(s) have no participantRole and are treated as COMPETITOR',
-    severity: 'info',
-    scope: 'TOURNAMENT',
-    participantsCount: 172,
-    participantIds: ['...'],
-    assumedRole: 'COMPETITOR',
-  }
-  ```
+```ts
+const finding = {
+  issueType: 'PARTICIPANT_ROLE_MISSING',
+  message: '172 participant(s) have no participantRole and are treated as COMPETITOR',
+  severity: 'info',
+  scope: 'TOURNAMENT',
+  participantsCount: 172,
+  participantIds: ['...'],
+  assumedRole: 'COMPETITOR',
+};
+```
 
 - `PARTICIPANT_ROLE_INVALID` — participants whose `participantRole` is not a `ParticipantRoleEnum` value (e.g.
   `"PLAYER"`). These are **not** defaulted to `COMPETITOR` (a misspelt staff role would then count as a player), so a
@@ -1122,17 +1129,19 @@ const { valid, inconsistencies } = engine.getTournamentInconsistencies();
   and a `suggestedRole` only where the intent is evident (a case variant of a real role, or `PLAYER`/`ATHLETE`/
   `ENTRANT`/`CONTESTANT` → `COMPETITOR`). (warning — never makes `valid` false)
 
-  ```js
-  {
-    issueType: 'PARTICIPANT_ROLE_INVALID',
-    message: 'PLAYER is not a participant role (172 participant(s)); use COMPETITOR',
-    severity: 'warning',
-    scope: 'TOURNAMENT',
-    participantsCount: 172,
-    participantIds: ['...'],
-    invalidRoles: [{ participantRole: 'PLAYER', participantsCount: 172, participantIds: ['...'], suggestedRole: 'COMPETITOR' }],
-  }
-  ```
+```ts
+const finding = {
+  issueType: 'PARTICIPANT_ROLE_INVALID',
+  message: 'PLAYER is not a participant role (172 participant(s)); use COMPETITOR',
+  severity: 'warning',
+  scope: 'TOURNAMENT',
+  participantsCount: 172,
+  participantIds: ['...'],
+  invalidRoles: [
+    { participantRole: 'PLAYER', participantsCount: 172, participantIds: ['...'], suggestedRole: 'COMPETITOR' },
+  ],
+};
+```
 
 - `MATCHUP_FORMAT_MALFORMED` — a stored `matchUpFormat` code that cannot be parsed, or a value that is not a
   string, anywhere in the record: an event, draw, structure or matchUp, a tieFormat's collection definitions,
@@ -1141,18 +1150,18 @@ const { valid, inconsistencies } = engine.getTournamentInconsistencies();
   listing every malformed code it holds. `scope` and ids are those of the most specific element the code is stored
   under. (error)
 
-  ```js
-  {
-    issueType: 'MATCHUP_FORMAT_MALFORMED',
-    message: 'matchUpFormat malformed: NOT-A-FORMAT (tournamentRecord.events[0].matchUpFormat)',
-    severity: 'error',
-    scope: 'EVENT',
-    eventId: '...',
-    matchUpFormats: [
-      { location: 'EVENT', path: 'tournamentRecord.events[0].matchUpFormat', matchUpFormat: 'NOT-A-FORMAT' },
-    ],
-  }
-  ```
+```ts
+const finding = {
+  issueType: 'MATCHUP_FORMAT_MALFORMED',
+  message: 'matchUpFormat malformed: NOT-A-FORMAT (tournamentRecord.events[0].matchUpFormat)',
+  severity: 'error',
+  scope: 'EVENT',
+  eventId: '...',
+  matchUpFormats: [
+    { location: 'EVENT', path: 'tournamentRecord.events[0].matchUpFormat', matchUpFormat: 'NOT-A-FORMAT' },
+  ],
+};
+```
 
 - `MATCHUP_FORMAT_REFUSED_FOR_NEW_USE` — a stored code that parses, but would be refused if it were being set now
   (for example an implicit best-of with an even count). It is still read and scored as stored, and records written
@@ -1164,19 +1173,22 @@ const { valid, inconsistencies } = engine.getTournamentInconsistencies();
   or the score predates the rule that now refuses it. Not reported for a TEAM matchUp (its score is the dual's
   tally), nor for a score with no resolvable format. One finding per matchUp. (warning — never makes `valid` false)
 
-  ```js
-  {
-    issueType: 'MATCHUP_SCORE_INVALID_FOR_FORMAT',
-    severity: 'warning',
-    scope: 'STRUCTURE',
-    eventId, drawId, structureId, matchUpId,
-    message: 'score 3-7 6-4 6-4 is invalid for SET3-S:6/TB7: Set 1: …',
-    matchUpFormat: 'SET3-S:6/TB7',
-    matchUpStatus: 'COMPLETED',
-    code: 'ERR_INVALID_SCORE',
-    info: 'Set 1: …',
-  }
-  ```
+```ts
+const finding = {
+  issueType: 'MATCHUP_SCORE_INVALID_FOR_FORMAT',
+  severity: 'warning',
+  scope: 'STRUCTURE',
+  eventId,
+  drawId,
+  structureId,
+  matchUpId,
+  message: 'score 3-7 6-4 6-4 is invalid for SET3-S:6/TB7: Set 1: …',
+  matchUpFormat: 'SET3-S:6/TB7',
+  matchUpStatus: 'COMPLETED',
+  code: 'ERR_INVALID_SCORE',
+  info: 'Set 1: …',
+};
+```
 
 > Scheduling collisions are deferred — they require the scheduling model and are a later sub-phase.
 
@@ -1185,7 +1197,7 @@ const { valid, inconsistencies } = engine.getTournamentInconsistencies();
 The **top** layer of the completeness roll-up: aggregates `getEventCompleteness` across the
 tournament's events, preserving the per-event breakdown.
 
-```js
+```ts
 const { complete, completeness } = engine.getTournamentCompleteness();
 // completeness: { tournamentId, unassignedPositionCount, unplayedMatchUpCount, byEvent: [...] }
 ```
@@ -1205,7 +1217,7 @@ looser than the strict `getTournamentCompleteness` roll-up. Every non-BYE matchU
 `effectivelyComplete` is true when there are **no actionable matchUps**. This surfaces the case where
 every ready-to-score matchUp was abandoned as complete, which strict completeness would not.
 
-```js
+```ts
 const { effectivelyComplete, allDecided, counts, actionableMatchUpIds } = engine.getTournamentActionableMatchUps();
 // counts: { total, decided, actionable, pending }
 // effectivelyComplete === (counts.actionable === 0)
@@ -1227,7 +1239,7 @@ separates them:
   CONSOLATION plays a match tiebreak). Expected and deliberate; reported informationally, never
   flagged as within-structure variance.
 
-```js
+```ts
 const { hasVariance, variance } = engine.getMatchUpFormatVariance({
   drawId, // required — resolved to drawDefinition by the engine
   structureId, // optional — restrict the scan to a single structure
@@ -1259,7 +1271,7 @@ default) cannot manufacture false variance against rounds that carry stamped for
 Like the integrity queries it reads stored structure state, so it also runs directly against a
 hand-built `drawDefinition`:
 
-```js
+```ts
 import { drawsGovernor } from 'competition-factory';
 
 const { hasVariance, variance } = drawsGovernor.getMatchUpFormatVariance({ drawDefinition });
@@ -1267,27 +1279,31 @@ const { hasVariance, variance } = drawsGovernor.getMatchUpFormatVariance({ drawD
 
 ## getTimeItem
 
-```js
-const { timeItem } = engine.getTimeItem({
-  itemType: ADD_SCALE_ITEMS,
-  itemSubTypes: [SEEDING], // optional
-  participantId, // optional
+Returns the latest `timeItem` of `itemType` on one element: the participant when `participantId` is given, else the draw
+(`drawId`), else the event (`eventId`), else the tournament. `info: NOT_FOUND` when the element holds no matching item;
+`error: MISSING_TIME_ITEMS` when it holds no `timeItems` at all. See examples: [Retrieving Time Items](../concepts/timeItems.md#retrieving-time-items), [External Ranking Integration](../concepts/timeItems.md#external-ranking-integration).
+
+```ts
+const { timeItem, info, error } = engine.getTimeItem({
+  itemType: 'RETRIEVAL.RANKING.SINGLES.ATP',
+  itemSubTypes: ['U18'], // optional - the item must carry one of these subTypes
   eventId, // optional
-  drawId, // optional
-});. See examples: [Retrieving Time Items](../concepts/timeItems.md#retrieving-time-items), [External Ranking Integration](../concepts/timeItems.md#external-ranking-integration).
+});
+// an event holding no timeItems at all: error -> MISSING_TIME_ITEMS
 ```
 
 Or call without engine:
 
-```js
-getTimeItem({
-  tournamentRecord, // optional
-  drawDefinition, // optional
-  itemSubTypes, // optional
-  itemType, // required
-  element, // optional - arbitrary element, e.g. participant
-  event, // optional
+```ts
+import { queryGovernor } from 'competition-factory';
+
+const { timeItem, info, error } = queryGovernor.getTimeItem({
+  itemSubTypes: ['U18'], // optional
+  itemType: 'RETRIEVAL.RANKING.SINGLES.ATP', // required
+  element: drawDefinition, // optional - arbitrary element, e.g. participant
+  // or, in place of element: drawDefinition, event or tournamentRecord (with participantId, the participant it holds)
 });
+// an element holding no timeItems at all: error -> MISSING_TIME_ITEMS
 ```
 
 ---
@@ -1296,7 +1312,7 @@ getTimeItem({
 
 Gather attributes of events which come from other tournament elements, e.g. participants which have rankings/ratings/seedings for a given event.
 
-```js
+```ts
 const { entryScaleAttributes, hasSeededParticipants, hasRankedParticipants, hasRatedParticipants } =
   engine.getEventProperties({ eventId });
 ```
@@ -1311,10 +1327,10 @@ Method is used internally in advanced scheduling to determine averageMatchUp tim
 
 Requires an array of `matchUpFormats` either be defined in scoring policy that is attached to the tournamentRecord or an event, or passed in as parameter. `matchUpFormats` can be passed either as an array of strings, or an array of `[{ matchUpFormat }]`.
 
-```js
+```ts
 const { eventMatchUpFormatTiming } = engine.getEventMatchUpFormatTiming({
-  matchUpFormats, // optional - can be retrieved from policy
-  categoryType, // optional - falls back to the event's category when not supplied
+  matchUpFormats: ['SET3-S:6/TB7'], // optional - can be retrieved from policy
+  categoryType: 'ADULT', // optional - falls back to the event's category when not supplied
   eventId,
 });
 ```
@@ -1330,13 +1346,13 @@ This matters because timing figures are category-dependent: `POLICY_SCHEDULING_D
 
 ## getEventStructures
 
-```js
+```ts
 const { structures, stageStructures } = engine.getEventStructures({
   withStageGrouping: true, // optional return structures grouped by stages
-  stageSequences, // optional - specify stageSequences to include
-  stageSequence, // optional - filter by stageSequence
-  stages, // optional - specify stageSequences to include
-  stage, // optional - filter by stage
+  stageSequences: [1], // optional - specify stageSequences to include
+  stageSequence: 1, // optional - filter by stageSequence
+  stages: [MAIN], // optional - specify stages to include
+  stage: MAIN, // optional - filter by stage
   eventId, // REQUIRED
 });
 ```
@@ -1349,7 +1365,7 @@ A `flightProfile` lives on the **event** — `event.flightProfile`, or the `flig
 
 Called through an engine, `getFlightProfile` returns a **copy** in which each flight that has already been used to generate a draw carries that `drawDefinition` (`HydratedFlightProfile`). The stored profile never holds draws.
 
-```js
+```ts
 const { flightProfile } = engine.getFlightProfile({ eventId });
 ```
 
@@ -1379,14 +1395,15 @@ type Flight = {
 
 ## getMatchUpCompetitiveProfile
 
-Returns a categorization of a matchUp as "Competitive", "Routine" or "Decisive"
+Returns a categorization of a completed matchUp as "Competitive", "Routine" or "Decisive". A matchUp with no `winningSide` returns `INVALID_VALUES`.
 
-```js
+```ts
+const matchUp = matchUps.find(({ winningSide }) => winningSide); // a decided matchUp
 const {
   competitiveness, // [COMPETITIVE, DECISIVE, ROUTINE]
   pctSpread, // 0-100 - rounded loser's percent of games required to win
 } = engine.getMatchUpCompetitiveProfile({
-  profileBands, // optional { [DECISIVE]: 20, [ROUTINE]: 50 } // can be attached to tournamentRecord as a policy
+  profileBands: { DECISIVE: 20, ROUTINE: 50 }, // optional - can be attached to tournamentRecord as a policy
   matchUp,
 });
 ```
@@ -1405,15 +1422,15 @@ This is the factory's authoritative source for scheduling constraint data and is
 
 ### Parameters
 
-```js
+```ts
 const result = engine.getMatchUpDependencies({
-  includeParticipantDependencies, // optional boolean (default false) — when true, accumulates
+  includeParticipantDependencies: true, // optional boolean (default false) — when true, accumulates
   // all potential participantIds for each matchUp transitively
   drawDefinition, // optional — scope to a single draw definition
   matchUps, // optional — pre-fetched matchUps (must be inContext); avoids re-fetching
-  matchUpIds, // optional — restrict dependency checking to specific matchUpIds
-  drawIds, // optional — restrict to specific drawIds
-  linkedStructures, // optional boolean (default true) — false: follow only winner and loser edges, not the
+  matchUpIds: [matchUpId], // optional — restrict dependency checking to specific matchUpIds
+  drawIds: [drawId], // optional — restrict to specific drawIds
+  linkedStructures: true, // optional boolean (default true) — false: follow only winner and loser edges, not the
   // qualifying and POSITION links between structures
 });
 ```
@@ -1422,7 +1439,8 @@ When called via a competition engine, `tournamentRecords` is supplied automatica
 
 ### Return Value
 
-```js
+```ts
+const result = engine.getMatchUpDependencies();
 const {
   matchUpDependencies, // Record<matchUpId, DependencyEntry>
   sourceMatchUpIds, // Record<matchUpId, string[]> — direct feeder matchUpIds (non-transitive)
@@ -1436,16 +1454,16 @@ const {
 
 Each entry in `matchUpDependencies` has the following shape:
 
-```js
-matchUpDependencies[matchUpId] = {
-  matchUpIds: string[],           // transitive closure of ALL upstream matchUpIds
-  dependentMatchUpIds: string[],  // direct downstream matchUpIds (matchUps that depend on this one)
-  participantIds: string[],       // the participantIds of this matchUp and of every upstream matchUp
-                                  //   (when includeParticipantDependencies is true)
-  sources: string[][],            // upstream matchUpIds grouped by round distance:
-                                  //   sources[0] = direct feeders (1 round back)
-                                  //   sources[1] = 2 rounds back
-                                  //   sources[2] = 3 rounds back, etc.
+```ts
+type DependencyEntry = {
+  matchUpIds: string[]; // transitive closure of ALL upstream matchUpIds
+  dependentMatchUpIds: string[]; // direct downstream matchUpIds (matchUps that depend on this one)
+  participantIds: string[]; // the participantIds of this matchUp and of every upstream matchUp
+  //   (when includeParticipantDependencies is true)
+  sources: string[][]; // upstream matchUpIds grouped by round distance:
+  //   sources[0] = direct feeders (1 round back)
+  //   sources[1] = 2 rounds back
+  //   sources[2] = 3 rounds back, etc.
 };
 ```
 
@@ -1458,10 +1476,9 @@ matchUpDependencies[matchUpId] = {
 
 For draws that use **POSITION links** (e.g., Round Robin → Playoff, Swiss → Playoff), `positionDependencies` maps a source `structureId` to all `matchUpIds` within that structure. This captures the constraint that _every_ matchUp in the source structure must complete before _any_ matchUp in the linked target structure can begin.
 
-```js
-positionDependencies = {
-  [sourceStructureId]: [matchUpId1, matchUpId2, ...], // all matchUpIds in the source structure
-};
+```ts
+// { [sourceStructureId]: [matchUpId1, matchUpId2, ...] } — all matchUpIds in the source structure
+type PositionDependencies = Record<string, string[]>;
 ```
 
 ### Cross-Structure Awareness
@@ -1484,10 +1501,11 @@ in the draw is never booked or counted against a later round.
 
 ### Usage Example
 
-```js
+```ts
 const { matchUpDependencies, sourceMatchUpIds, positionDependencies } = engine.getMatchUpDependencies({
   includeParticipantDependencies: true,
 });
+const targetMatchUpId = matchUpId; // any matchUpId in the analysed draws
 
 // Check what must complete before a specific matchUp
 const deps = matchUpDependencies[targetMatchUpId];
@@ -1560,7 +1578,7 @@ Returns `matchUpFormat` codes for specified context(s). Refer to `getMatchUpForm
 
 `matchUpFormat` for each matchUp is determined by traversing the hierarchy: `matchUp => stucture => drawDefinition => event`
 
-```js
+```ts
 const { matchUpFormat, structureDefaultMatchUpFormat, drawDefaultMatchUpFormat, eventDefaultMatchUpFormat } =
   engine.getMatchUpFormat({
     eventId,
@@ -1576,18 +1594,18 @@ const { matchUpFormat, structureDefaultMatchUpFormat, drawDefaultMatchUpFormat, 
 
 Searches for policy definitions or extensions to determine the `averageMinutes` and `recoveryMinutes` for a given `matchUpFormat`. Extensions are considered to be overrides of policy definitions.
 
-```js
+```ts
 const { averageMinutes, recoveryMinutes, typeChangeRecoveryMinutes, overnightMinutes, recoveryFromPlayedMinutes } =
   engine.getMatchUpFormatTiming({
-    defaultAverageMinutes, // optional setting if no matching definition found
-    defaultRecoveryMinutes, // optional setting if no matching definition found
-    matchUpFormat,
-    categoryName, // optional
-    categoryType, // optional
-    eventType, // optional - defaults to the event's type, else SINGLES; SINGLES, DOUBLES, TEAM
+    defaultAverageMinutes: 90, // optional setting if no matching definition found
+    defaultRecoveryMinutes: 60, // optional setting if no matching definition found
+    matchUpFormat: 'SET3-S:6/TB7',
+    categoryName: 'U18', // optional
+    categoryType: 'JUNIOR', // optional
+    eventType: SINGLES, // optional - defaults to the event's type, else SINGLES; SINGLES, DOUBLES, TEAM
     eventId, // optional - prioritizes policy definition attached to event before tournament record
-    policyDefinitions, // optional - evaluate against a policy not attached to the record
-    playedMinutes, // optional - measured duration of the previous matchUp; keys byPlayedMinutes bands
+    policyDefinitions: POLICY_SCHEDULING_DEFAULT, // optional - evaluate against a policy not attached to the record
+    playedMinutes: 95, // optional - measured duration of the previous matchUp; keys byPlayedMinutes bands
   });
 ```
 
@@ -1623,7 +1641,7 @@ stored under `TEAM` on that event still supplies its default for the format.
 
 Returns an array of methods/params necessary for updating a remote instance of a tournamentRecord to match a local instance. This method enables multiple "provisional" updates to be made on a local document without contacting a server; support deployments where a server is considered "master".
 
-```js
+```ts
 const { methods } = engine.getMatchUpFormatTimingUpdate();
 ```
 
@@ -1633,7 +1651,7 @@ const { methods } = engine.getMatchUpFormatTimingUpdate();
 
 Returns the latest values for all `matchUp.timeItems`, along with calculated values, that relate to the scheduling of a `matchUp`.
 
-```js
+```ts
 const {
   schedule: {
     time,
@@ -1644,10 +1662,10 @@ const {
     milliseconds,
     scheduledDate,
     scheduledTime,
-    allocatedCourts: [{ venueId, courtid }], // applies only to TEAM matchUps
+    allocatedCourts, // [{ venueId, courtId }] - applies only to TEAM matchUps
   },
 } = engine.getMatchUpScheduleDetails({
-  scheduleVisibilityFilters, // { visibilityThreshold: dateString, eventIds, drawIds }
+  scheduleVisibilityFilters: { visibilityThreshold: '2026-06-03', eventIds: [eventId] }, // { visibilityThreshold: dateString, eventIds, drawIds }
   matchUp,
 });
 ```
@@ -1658,9 +1676,9 @@ const {
 
 Returns percentages of matchUps which fall into `cmpetitiveBands` defined as "Competitive", "Routine", and "Decisive".
 
-```js
+```ts
 const { competitiveBands } = engine.getMatchUpsStats({
-  profileBands, // optional { [DECISIVE]: 20, [ROUTINE]: 50 } // can also be set in policyDefinitions
+  profileBands: { DECISIVE: 20, ROUTINE: 50 }, // optional - can also be set in policyDefinitions
   matchUps,
 });
 ```
@@ -1671,7 +1689,7 @@ const { competitiveBands } = engine.getMatchUpsStats({
 
 Returns the tournament-wide daily match limits for singles/doubles/total matches.
 
-```js
+```ts
 const { matchUpDailyLimits } = engine.getMatchUpDailyLimits({
   tournamentId, // optional - select one tournament in a multi-tournament context
 });
@@ -1695,9 +1713,9 @@ under a rule the tournament never adopted. Rationale and the full asymmetry in
 
 Returns `averageTimes` and `recoveryTimes` configuration objects for specified `matchUpFormat`. Useful before calling `modifyMatchUpFormatTiming` to preserve existing modifications.
 
-```js
+```ts
 const { matchUpFormat, averageTimes, recoveryTimes } = engine.getModifiedMatchUpFormatTiming({
-  matchUpFormat, // CODES matchUpFormat code
+  matchUpFormat: 'SET3-S:6/TB7', // CODES matchUpFormat code
   event, // optional - include event in scope for search
 });
 ```
@@ -1708,7 +1726,10 @@ const { matchUpFormat, averageTimes, recoveryTimes } = engine.getModifiedMatchUp
 
 Returns the `{ participantType: PAIR }`, if any, which contains the specified `individualParticipantIds`.
 
-```js
+```ts
+const { participants: pairs } = engine.getParticipants({ participantFilters: { participantTypes: [PAIR] } });
+const { individualParticipantIds } = pairs[0];
+
 const { participant } = engine.getPairedParticipant({
   participantIds: individualParticipantIds,
 });
@@ -1720,7 +1741,7 @@ const { participant } = engine.getPairedParticipant({
 
 Returns an array of eventDetails in which a specified `participantId` appears. For details on draw entry within events use `engine.getParticipants({ inContext: true })`.
 
-```js
+```ts
 const { eventDetails } = engine.getParticipantEventDetails({
   participantId,
 });
@@ -1734,13 +1755,13 @@ const [{ eventName, eventId }] = eventDetails;
 
 Returns the Range of finishing positions possible for all participantIds within a draw
 
-```js
+```ts
 const idMap = engine.getParticipantIdFinishingPositions({
-  byeAdvancements, // optional boolean - whether or not to consider byeAdvancements
+  byeAdvancements: true, // optional boolean - whether or not to consider byeAdvancements
   drawId,
 });
 
-const { relevantMatchUps, finishingPositionRanges, finishingPositionRange } = idMap['participantId'];
+const { relevantMatchUps, finishingPositionRanges, finishingPositionRange } = idMap[participantId];
 ```
 
 ---
@@ -1749,7 +1770,7 @@ const { relevantMatchUps, finishingPositionRanges, finishingPositionRange } = id
 
 Returns all grouping participants which include `participantId` in `{ individualParticipantIds }`. See examples: [Participant Membership](../concepts/participants.md#participant-membership).
 
-```js
+```ts
 const {
   [PAIR]: doublesParticipantIds,
   [GROUP]: groupParticipantIds,
@@ -1763,10 +1784,10 @@ const {
 
 ## getParticipantResults
 
-```js
+```ts
 const { participantResults } = engine.getParticipantResults({
   participantIds, // optional array to filter results; used in ROUND_ROBIN for groups
-  tallyPolicy, // policyDefinition for tallying results
+  tallyPolicy: POLICY_ROUND_ROBIN_TALLY_DEFAULT.roundRobinTally, // the round robin tally policy
   matchUps, // must be inContext matchUps
 });
 ```
@@ -1777,18 +1798,21 @@ const { participantResults } = engine.getParticipantResults({
 
 Returns **deepCopies** of competition participants filtered by participantFilters which are arrays of desired participant attribute values. This method is an optimization of `getCompetitionParticipants` and will replace it going forward. See examples in [Basic Retrieval](../concepts/participants.md#basic-retrieval), [Participants](../concepts/publishing/publishing-participants.md), [withMatchUps](../concepts/participant-context.md#withmatchups), [Participant Filtering](../concepts/accessors.mdx#participant-filtering), [Basic Conflict Detection](../concepts/scheduling-conflicts.mdx#basic-conflict-detection), and 1 more.
 
-```js
+```ts
+import { participantRoles } from 'competition-factory';
+const { COMPETITOR } = participantRoles;
+
 const participantFilters = {
-  accessorValues: [{ accessor, value }], // optional - see Accessors in Concepts
-  eventEntryStatuses, // boolean
+  accessorValues: [{ accessor: 'person.sex', value: 'MALE' }], // optional - see Accessors in Concepts
+  eventEntryStatuses: [DIRECT_ACCEPTANCE], // participants entered in an event with one of these entryStatuses
   participantTypes: [INDIVIDUAL],
   participantRoles: [COMPETITOR], // a participant with no participantRole counts as COMPETITOR
-  signInStatus, // specific signIn status
-  eventIds, // events in which participants appear
+  signInStatus: SIGNED_IN, // specific signIn status
+  eventIds: [eventId], // events in which participants appear
 };
 const {
   participantIdsWithConflicts, // returns array of participantIds which have scheduling conflicts
-  competitionParticipants,
+  missingParticipantIds, // individualParticipantIds of PAIR/TEAM/GROUP participants that name no participant in the record
   eventsPublishStatuses,
   derivedEventInfo,
   derivedDrawInfo,
@@ -1797,28 +1821,28 @@ const {
   participants, // array of hydrated participants
   matchUps, // array of all matchUps; when { withMatchUps: true }
 } = engine.getParticipants({
-  convertExtensions, // optional - BOOLEAN - convert extensions so _extensionName attributes
+  convertExtensions: true, // optional - BOOLEAN - convert extensions so _extensionName attributes
   participantFilters, // optional - filters
-  policyDefinitions, // optional - can accept a privacy policy to filter participant attributes
-  usePublishState, // optional - BOOLEAN - don't add seeding information when not published
+  policyDefinitions: POLICY_PRIVACY_DEFAULT, // optional - can accept a privacy policy to filter participant attributes
+  usePublishState: false, // optional - BOOLEAN - don't add seeding information when not published
   scheduleAnalysis: {
-    scheduledMinutesDifference, // optional - scheduling conflicts determined by scheduledTime difference between matchUps
+    scheduledMinutesDifference: 60, // optional - scheduling conflicts determined by scheduledTime difference between matchUps
   },
-  withDraws, // optional - defaults to true if any other context options are specified
-  withEvents, // optional - defaults to true if any other context options are specified
-  withIndividualParticipants, // optional - boolean or attributeFilter template - include hydrated individualParticiapnts for TEAM/PAIR participants
-  withIOC, // optional - will add IOC country code and countryName to participant persons
-  withISO2, // optional - will add ISO2 country code and countryName to participant persons
-  withMatchUps, // optional - include all matchUps in which the participant appears, as well as potentialMatchUps
-  withOpponents, // optional - include opponent participantIds
-  withPotentialMatchUps, // optional boolean
-  withRankingProfile, // optional boolean - include details necessary for point awards
-  withScaleValues, // optional - include { ratings, rankings } attributes extracted from timeItems
-  withSeeding, // optional - add event seeding
-  withScheduleItems, // optional boolean - include array of scheduled matchUp details
-  withSignInStatus, // optional boolean
-  withStatistics, // optional - adds events, matchUps and statistics, e.g. 'winRatio'
-  withTeamMatchUps, // optional boolean
+  withDraws: true, // optional - defaults to true if any other context options are specified
+  withEvents: true, // optional - defaults to true if any other context options are specified
+  withIndividualParticipants: true, // optional - boolean or attributeFilter template - include hydrated individualParticipants for TEAM/PAIR participants
+  withIOC: true, // optional - will add IOC country code and countryName to participant persons
+  withISO2: true, // optional - will add ISO2 country code and countryName to participant persons
+  withMatchUps: true, // optional - include all matchUps in which the participant appears, as well as potentialMatchUps
+  withOpponents: true, // optional - include opponent participantIds
+  withPotentialMatchUps: true, // optional boolean
+  withRankingProfile: true, // optional boolean - include details necessary for point awards
+  withScaleValues: true, // optional - include { ratings, rankings } attributes extracted from timeItems
+  withSeeding: true, // optional - add event seeding
+  withScheduleItems: true, // optional boolean - include array of scheduled matchUp details
+  withSignInStatus: true, // optional boolean
+  withStatistics: true, // optional - adds events, matchUps and statistics, e.g. 'winRatio'
+  withTeamMatchUps: true, // optional boolean
 });
 ```
 
@@ -1828,7 +1852,7 @@ Returns `linkedTournamentIds` for each tournamentRecord loaded in `compeitionEng
 
 Caters for the possibility that, for instance, two "linked" tournaments and one "unlinked" tournament could be loaded.
 
-```js
+```ts
 const { linkedTournamentIds } = engine.getLinkedTournamentIds();
 /*
 {
@@ -1849,51 +1873,54 @@ const { linkedTournamentIds } = engine.getLinkedTournamentIds();
 
 Returns all rounds of all `structures` in all `tournamentRecords`.
 
-```js
+```ts
 const { rounds, excludedRounds } = engine.getRounds({
-  excludeScheduleDateProfileRounds, // optional date string - exclude rounds which appear in schedulingProfile on given date
-  excludeCompletedRounds, // optional boolean - exclude rounds where all matchUps are completed
-  excludeScheduledRounds, // optional boolean - exclude rounds where all matchUps are scheduled
-  inContextMatchUps, // optional - if not provided will be read from tournamentRecords
-  schedulingProfile, // optional - if not provided will be read from tournamentRecords (where applicable)
-  withSplitRounds, // optional boolean - read schedulingProfile and split rounds where defined
-  matchUpFilters, // optional - filter competition matchUps before deriving rounds
-  withRoundId, // optional boolean - return a unique id for each derived round
-  scheduleDate, // optional - filters out events which do not play on specified date (see getEventPlayingDates)
+  excludeScheduleDateProfileRounds: '2026-06-02', // optional date string - exclude rounds which appear in schedulingProfile on given date
+  excludeCompletedRounds: true, // optional boolean - exclude rounds where all matchUps are completed
+  excludeScheduledRounds: true, // optional boolean - exclude rounds where all matchUps are scheduled
+  inContextMatchUps: matchUps, // optional - if not provided will be read from tournamentRecords
+  schedulingProfile: [], // optional - if not provided will be read from tournamentRecords (where applicable)
+  withSplitRounds: true, // optional boolean - read schedulingProfile and split rounds where defined
+  matchUpFilters: { roundNumbers: [1] }, // optional - filter competition matchUps before deriving rounds
+  withRoundId: true, // optional boolean - return a unique id for each derived round
+  scheduleDate: '2026-06-02', // optional - filters out events which do not play on specified date (see getEventPlayingDates)
   venueId, // optional - filters out events which are not valid for specified venue
-  context, // optional - object to be spread into derived rounds
+  context: { source: 'docs' }, // optional - object to be spread into derived rounds
 });
 ```
 
 Returns the following detail for each round:
 
-```js
-  {
-    roundSegment: { segmentsCount, segmentNumber }, // if the round has been split in schedulingProfile
-    winnerFinishingPositionRange,
-    unscheduledCount,
-    incompleteCount,
-    minFinishingSum,
-    matchUpsCount,
-    stageSequence,
-    segmentsCount, // when { withSplitRounds: true } and a round split is defined in schedulingProfile
-    structureName,
-    tournamentId,
-    isScheduled, // whether every matchUp in the round has been scheduled (does not consider matchUpStatus: BYE)
-    isComplete, // whether every matchUp in the round has been COMPLETED or ABANDONED/CANCELLED
-    matchUpType,
-    roundNumber,
-    structureId,
-    eventName,
-    roundName,
-    drawName,
-    matchUps,
-    playingDates, // the event's playing days, only when its own dates narrow the tournament's
-    byeCount
-    eventId,
-    drawId,
-    id, // unique id provided when { withRoundId: true }
-  } = round;
+```ts
+const {
+  rounds: [round],
+} = engine.getRounds({ withRoundId: true });
+const {
+  roundSegment, // { segmentsCount, segmentNumber } if the round has been split in schedulingProfile
+  winnerFinishingPositionRange,
+  unscheduledCount,
+  incompleteCount,
+  minFinishingSum,
+  matchUpsCount,
+  stageSequence,
+  segmentsCount, // when { withSplitRounds: true } and a round split is defined in schedulingProfile
+  structureName,
+  tournamentId,
+  isScheduled, // whether every matchUp in the round has been scheduled (does not consider matchUpStatus: BYE)
+  isComplete, // whether every matchUp in the round has been COMPLETED or ABANDONED/CANCELLED
+  matchUpType,
+  roundNumber,
+  structureId,
+  eventName,
+  roundName,
+  drawName,
+  matchUps,
+  playingDates, // the event's playing days, only when its own dates narrow the tournament's
+  byeCount,
+  eventId,
+  drawId,
+  id, // unique id provided when { withRoundId: true }
+} = round;
 ```
 
 ---
@@ -1904,29 +1931,27 @@ Return a ranking or rating or seeding value for a participant, referenced by par
 
 See [Scale Items](../concepts/scaleItems.md).
 
-```js
+```ts
 const scaleAttributes = {
   scaleType: RATING,
   eventType: SINGLES,
   scaleName: 'WTN',
-  accessor, // optional - string determining how to access attribute if scaleValue is an object
+  accessor: 'wtnRating', // optional - string determining how to access attribute if scaleValue is an object
 };
-const {
-  scaleItem: { scaleValue },
-  tournamentId,
-} = engine.getParticipantScaleItem({
+const { scaleItem, tournamentId } = engine.getParticipantScaleItem({
   scaleAttributes,
   participantId,
 });
+const scaleValue = scaleItem?.scaleValue; // scaleItem is undefined when the participant holds no matching item
 ```
 
 ---
 
 ## getParticipantSchedules
 
-```js
+```ts
 const { participantSchedules } = engine.getParticipantSchedules({
-  participantFilters: { participantIds, participantTypes, eventIds },
+  participantFilters: { participantIds, participantTypes: [INDIVIDUAL], eventIds: [eventId] },
 });
 ```
 
@@ -1936,7 +1961,7 @@ const { participantSchedules } = engine.getParticipantSchedules({
 
 Returns `'SIGNED_IN'` when the latest recorded state is signed in, `false` when the latest recorded state is a sign-out, and `undefined` when no sign-in state was ever recorded. See [modifyParticipantsSignInStatus](/docs/governors/participant-governor#modifyparticipantssigninstatus).
 
-```js
+```ts
 const signInStatus = engine.getParticipantSignInStatus({
   participantId,
 });
@@ -1950,9 +1975,9 @@ Returns an object with array of requests for each relevant `personId`. Request o
 
 See [addPersonRequests](/docs/governors/participant-governor#addpersonrequests) for request object structure.
 
-```js
+```ts
 const { personRequests } = engine.getPersonRequests({
-  requestType, // optional filter
+  requestType: 'DO_NOT_SCHEDULE', // optional filter
 });
 ```
 
@@ -1967,7 +1992,7 @@ The constructed `policyDefinitions` object contains targeted policies from all l
 
 See [Policies](../concepts/policies.md).
 
-```js
+```ts
 const { policyDefinitions } = engine.getPolicyDefinitions({
   policyTypes: [POLICY_TYPE_SEEDING],
   eventId, // optional
@@ -1981,7 +2006,7 @@ const { policyDefinitions } = engine.getPolicyDefinitions({
 
 Returns an array of `positionAssignments` for a structure. Combines `positionAssginments` for child structures in the case of ROUND_ROBIN where `{ structureType: CONTAINER }`.
 
-```js
+```ts
 let { positionAssignments } = engine.getPositionAssignments({
   structureId, // optional if { structure } is provided
   structure, // optional if { drawId, structureId } are provided
@@ -1995,7 +2020,7 @@ const [{ drawPosition, participantId, qualifier, bye }] = positionAssignments;
 
 ## getPredictiveAccuracy
 
-```js
+```ts
 const { accuracy, zoneDistribution } = engine.getPredictiveAccuracy({
   exclusionRule: { valueAccessor: 'confidence', range: [0, 70] }, // exclude low confidence values
 
@@ -2020,7 +2045,7 @@ const { accuracy, zoneDistribution } = engine.getPredictiveAccuracy({
 
 Organizes matchUps by roundNumber. **roundMatchUps** contains matchUp objects; **roundProfile** provides an overview of drawPositions which have advanced to each round, a matchUpsCount, finishingPositionRange for winners and losers, and finishingRound.
 
-```js
+```ts
 const { roundMatchUps, roundProfile } = engine.getRoundMatchUps({
   matchUps,
 });
@@ -2046,22 +2071,22 @@ Retrieves event entries sorted by their scale values (ratings, rankings, etc.). 
 
 See [Scale Items](../concepts/scaleItems.md) and [Generating Seeding Scale Items](../concepts/scaleItems.md#generating-seeding-scale-items).
 
-```js
+```ts
 const { scaledEntries } = engine.getScaledEntries({
   // Entry Source (choose one)
   eventId, // optional - uses event.entries filtered by stage
-  entries, // optional - provide custom array of entries (overrides eventId)
+  entries: event.entries, // optional - provide custom array of entries (overrides eventId)
 
   // Filters
-  stage, // optional - 'MAIN', 'QUALIFYING', 'CONSOLATION' - filter entries by stage
-  stageSequence, // optional - filter entries by entryStageSequence
+  stage: MAIN, // optional - 'MAIN', 'QUALIFYING', 'CONSOLATION' - filter entries by stage
+  stageSequence: 1, // optional - filter entries by entryStageSequence
 
   // Scale Configuration
-  scaleAttributes, // required - { scaleType, scaleName, eventType, accessor?, ascending? }
+  scaleAttributes: { scaleType: RATING, scaleName: 'WTN', eventType: SINGLES }, // required - { scaleType, scaleName, eventType, accessor?, ascending? }
 
   // Sorting Options
-  scaleSortMethod, // optional - function(a, b) {} - custom sort comparator
-  sortDescending, // optional - boolean - default is ASCENDING
+  scaleSortMethod: (a, b) => a.scaleValue - b.scaleValue, // optional - function(a, b) {} - custom sort comparator
+  sortDescending: false, // optional - boolean - default is ASCENDING
 });
 ```
 
@@ -2114,7 +2139,7 @@ const { scaledEntries } = engine.getScaledEntries({
 
 ### getScaledEntries Return Value
 
-```js
+```ts
 {
   scaledEntries; // array of entries sorted by scale values
 }
@@ -2132,10 +2157,10 @@ Only entries with a selected `entryStatus` (`STRUCTURE_SELECTED_STATUSES`, e.g. 
 
 #### Basic Usage - Sort by Rating
 
-```js
+```ts
 // Get entries sorted by WTN rating (ascending)
 const { scaledEntries } = tournamentEngine.getScaledEntries({
-  eventId: 'singles-main',
+  eventId, // the singles event
   scaleAttributes: {
     scaleType: 'RATING',
     scaleName: 'WTN',
@@ -2149,10 +2174,10 @@ const { scaledEntries } = tournamentEngine.getScaledEntries({
 
 #### Sort by Ranking (Descending)
 
-```js
+```ts
 // Get entries sorted by ATP ranking (highest rank first)
 const { scaledEntries } = tournamentEngine.getScaledEntries({
-  eventId: 'singles-main',
+  eventId, // the singles event
   scaleAttributes: {
     scaleType: 'RANKING',
     scaleName: 'ATP',
@@ -2166,10 +2191,10 @@ const { scaledEntries } = tournamentEngine.getScaledEntries({
 
 #### Filter by Stage
 
-```js
+```ts
 // Get only qualifying entries sorted by rating
 const { scaledEntries } = tournamentEngine.getScaledEntries({
-  eventId: 'singles-event',
+  eventId, // the singles event
   stage: 'QUALIFYING',
   scaleAttributes: {
     scaleType: 'RATING',
@@ -2181,7 +2206,7 @@ const { scaledEntries } = tournamentEngine.getScaledEntries({
 
 #### Custom Entries Array
 
-```js
+```ts
 // Sort custom set of participants
 const myEntries = [
   { participantId: 'p1', entryStage: 'MAIN', entryStatus: 'DIRECT_ACCEPTANCE' },
@@ -2201,10 +2226,10 @@ const { scaledEntries } = tournamentEngine.getScaledEntries({
 
 #### Complex Scale Values with Accessor
 
-```js
+```ts
 // When scaleValue is an object, use accessor to specify comparison value
 const { scaledEntries } = tournamentEngine.getScaledEntries({
-  eventId: 'singles-main',
+  eventId, // the singles event
   scaleAttributes: {
     scaleType: 'RATING',
     scaleName: 'NTRP',
@@ -2220,10 +2245,10 @@ const { scaledEntries } = tournamentEngine.getScaledEntries({
 
 #### Custom Sort Method
 
-```js
+```ts
 // Custom sorting logic for complex cases
 const { scaledEntries } = tournamentEngine.getScaledEntries({
-  eventId: 'singles-main',
+  eventId, // the singles event
   scaleAttributes: {
     scaleType: 'RATING',
     scaleName: 'WTN',
@@ -2243,10 +2268,10 @@ const { scaledEntries } = tournamentEngine.getScaledEntries({
 
 #### Generating Seeding from Scaled Entries
 
-```js
+```ts
 // Step 1: Get scaled entries
 const { scaledEntries } = tournamentEngine.getScaledEntries({
-  eventId: 'singles-main',
+  eventId, // the singles event
   stage: 'MAIN',
   scaleAttributes: {
     scaleType: 'RATING',
@@ -2256,10 +2281,10 @@ const { scaledEntries } = tournamentEngine.getScaledEntries({
   sortDescending: true, // Highest rating first
 });
 
-// Step 2: Get seeds count
-const { seedsCount } = tournamentEngine.getEntriesAndSeedsCount({
-  policyDefinitions: POLICY_SEEDING,
-  eventId: 'singles-main',
+// Step 2: Get seeds count, and the entries of the stage
+const { seedsCount, stageEntries } = tournamentEngine.getEntriesAndSeedsCount({
+  policyDefinitions: POLICY_SEEDING_DEFAULT,
+  eventId, // the singles event
   stage: 'MAIN',
 });
 
@@ -2274,23 +2299,22 @@ const { scaleItemsWithParticipantIds } = tournamentEngine.generateSeedingScaleIt
     eventType: 'SINGLES',
   },
   scaledEntries: topEntries,
+  stageEntries, // every entry of the stage gets an item; those beyond seedsCount have no scaleValue
   seedsCount,
   scaleName: 'singles-main',
 });
 
 // Step 5: Save to participants
-scaleItemsWithParticipantIds.forEach(({ participantId, scaleItems }) => {
-  tournamentEngine.setParticipantScaleItems({ participantId, scaleItems });
-});
+tournamentEngine.setParticipantScaleItems({ scaleItemsWithParticipantIds });
 ```
 
 #### Validating Rating Coverage
 
-```js
+```ts
 // Check how many entries have ratings; unrated entries are not returned, so compare with the event's entries
-const { event } = tournamentEngine.getEvent({ eventId: 'singles-main' });
+const { event } = tournamentEngine.getEvent({ eventId });
 const { scaledEntries } = tournamentEngine.getScaledEntries({
-  eventId: 'singles-main',
+  eventId, // the singles event
   scaleAttributes: {
     scaleType: 'RATING',
     scaleName: 'WTN',
@@ -2338,7 +2362,7 @@ console.log(`${ratingCoverage.toFixed(1)}% of entries have WTN ratings`);
 
 Returns a `schedulingProfile` (if present). Checks the integrity of the profile to account for any `venues` or `drawDefinitions` which have been deleted.
 
-```js
+```ts
 const { schedulingProfile } = engine.getSchedulingProfile();
 ```
 
@@ -2357,28 +2381,23 @@ In some cases it is valid to schedule a second round, for instance, before a fir
 Regardless of issues reported, `engine.scheduleProfileRounds()` will attempt to follow the desired order, but will not schedule `matchUps` before dependencies.
 :::
 
-```js
+```ts
 const {
-  profileIssues: {
-    // object includes matchUpIds which are out of order
-    matchUpIdShouldBeAfter: {
-      [matchUpId]: {
-        earlierRoundIndices: [index], // indices of scheduled rounds which must be scheduled before matchUpId
-        shouldBeAfter: [matchUpId], // array of matchUpIds which must be scheduled before matchUpId
-      },
-    },
-  },
-  // roundIndex is the index of the round to be scheduled within the schedulingProfile for a givn date
-  roundIndexShouldBeAfter: {
-    [scheduleDate]: {
-      [index]: [indexOfEarlierRound], // maps the index of the round within a date's scheduled rounds to those rounds which should be scheduled first
-    },
-  },
+  // object includes matchUpIds which are out of order:
+  // { matchUpIdShouldBeAfter: { [matchUpId]: { earlierRoundIndices: [index], shouldBeAfter: [matchUpId] } } }
+  // earlierRoundIndices: indices of scheduled rounds which must be scheduled before matchUpId
+  // shouldBeAfter: array of matchUpIds which must be scheduled before matchUpId
+  profileIssues,
+  // roundIndex is the index of the round to be scheduled within the schedulingProfile for a given date:
+  // { [scheduleDate]: { [index]: [indexOfEarlierRound] } } maps the index of the round within a date's scheduled rounds
+  // to those rounds which should be scheduled first
+  roundIndexShouldBeAfter,
   issuesCount, // number of out-of-order matchUps
   eventDateIssues, // { [date]: [{ roundKey, eventId, reason }] } - profiled rounds whose event does not play on that date
 } = engine.getSchedulingProfileIssues({
-  scheduleDates, // optional array of target dates
+  scheduleDates: ['2026-06-02'], // optional array of target dates
 });
+const { matchUpIdShouldBeAfter } = profileIssues;
 ```
 
 ---
@@ -2391,10 +2410,10 @@ Takes a policyDefinition, drawSize and participantsCount and returrns the number
 `drawSizeProgression` will be overridden by a `{ drawSizeProgression }` value in a policyDefinition.
 :::
 
-```js
+```ts
 const { seedsCount, error } = engine.getSeedsCount({
-  drawSizeProgression, // optional - fits the seedsCount to the participantsCount rather than the drawSize
-  policyDefinitions: SEEDING_USTA,
+  drawSizeProgression: true, // optional - fits the seedsCount to the participantsCount rather than the drawSize
+  policyDefinitions: POLICY_SEEDING_DEFAULT,
   participantsCount: 15,
   drawSize: 128,
 });
@@ -2422,7 +2441,7 @@ The structure of an **_assignment object_** is as follows:
 
 The most basic usage is to retrieve seed assignments for a draw which has a single main stage structure
 
-```js
+```ts
 const { seedAssignments } = engine.getStructureSeedAssignments({
   structureId,
   drawId,
@@ -2433,7 +2452,7 @@ const { seedAssignments } = engine.getStructureSeedAssignments({
 
 ## getTeamLineUp
 
-```js
+```ts
 const { lineUp } = engine.getTeamLineUp({ drawId, participantId });
 ```
 
@@ -2445,7 +2464,7 @@ Returns `tieFormat` definition objects for specified context(s).
 
 `tieFormat` for each matchUp is determined by traversing the hierarchy: `matchUp => stucture => drawDefinition => event`
 
-```js
+```ts
 const { tieFormat, structureDefaultTieFormat, drawDefaultTieFormat, eventDefaultTieFormat } = engine.getTieFormat({
   structureId,
   matchUpId,
@@ -2460,7 +2479,12 @@ const { tieFormat, structureDefaultTieFormat, drawDefaultTieFormat, eventDefault
 
 Compares two tie format definitions and returns details about their differences, including added/removed/modified collections and value changes.
 
-```js
+```ts
+import { tieFormats } from '@courthive/competition-catalogue';
+
+const ancestor = tieFormats.COLLEGE_DEFAULT;
+const descendant = tieFormats.COLLEGE_D3;
+
 const {
   different, // boolean — whether the formats differ
   invalid, // falsy, or the array of collections whose values could not be totalled
@@ -2474,7 +2498,7 @@ const {
 } = queryGovernor.compareTieFormats({
   ancestor, // required — the original tieFormat object
   descendant, // required — the modified tieFormat object
-  considerations, // optional — { collectionName, collectionOrder } booleans: also compare names / order
+  considerations: { collectionName: true, collectionOrder: true }, // optional — booleans: also compare names / order
 });
 ```
 
@@ -2486,7 +2510,7 @@ Derives the lightweight **calendar-list entry** for a tournament — the shape a
 
 Intended as the single source of truth for every calendar surface — a server persists it as a provider-calendar side-effect and a client can derive the identical entry from a local record, so remote and offline lists match. Pure: server-specific projections (e.g. an ownership stamp) are added by the caller.
 
-```js
+```ts
 const { searchText, tournamentId, providerId, tournament } = engine.getTournamentCalendarEntry({ tournamentRecord });
 // tournament: { ...getTournamentInfo projection, startDate, endDate, tournamentName, tournamentImageURL }
 ```
@@ -2501,8 +2525,8 @@ Returns tournament attributes. Used to attach details to publishing payload by `
 
 `parentOrganisation` (the owning provider — `organisationId` / `organisationName` / `organisationAbbreviation`) is included when present. It is public information and lets off-server consumers scope provider-keyed reads/writes (e.g. courthive-public registration against the declarations service) without a mutation-server round-trip. Absent when the tournament has no owning organisation.
 
-```js
-const { tournamentInfo } = getTournamentInfo({ tournamentRecord });
+```ts
+const { tournamentInfo } = engine.getTournamentInfo();
 const {
   tournamentId,
   tournamentLevel, // organisational SCOPE (CLUB … INTERNATIONAL); undefined when unstated — never defaulted
@@ -2530,9 +2554,9 @@ const {
 
 The tournament's publishable personnel: participants holding a staff role, carrying the contact details they consented to publish.
 
-```js
+```ts
 const { tournamentInfo } = engine.getTournamentInfo({
-  policyDefinitions, // optional — override the bundled POLICY_PRIVACY_STAFF
+  policyDefinitions: POLICY_PRIVACY_STAFF, // optional — override the bundled POLICY_PRIVACY_STAFF
 });
 
 tournamentInfo.tournamentContacts;
@@ -2549,7 +2573,8 @@ With `withMatchUpStats: true`, `individualParticipantCount` counts **competitors
 `tournamentInfo.eventInfo` carries one projection per event (filtered to published events when
 `usePublishState` is set). Alongside the event's own attributes it includes two format fields:
 
-```js
+```ts
+const { tournamentInfo } = engine.getTournamentInfo();
 const [event] = tournamentInfo.eventInfo;
 
 event.matchUpFormat; // the event's OWN declared code, or undefined
@@ -2581,7 +2606,10 @@ reported no format at all.
 
 Returns **deepCopies** of persons extracted from tournament participants. Each person includes an array of `participantIds` from which person data was retrieved.
 
-```js
+```ts
+import { participantRoles } from 'competition-factory';
+const { COMPETITOR } = participantRoles;
+
 const { tournamentPersons } = engine.getTournamentPersons({
   participantFilters: { participantRoles: [COMPETITOR] }, // optional - filters
 });
@@ -2593,7 +2621,7 @@ const { tournamentPersons } = engine.getTournamentPersons({
 
 Returns an array of all penalties issued during a tournament. `penaltyType` is returned as its code: an older record may still hold a display label (`'Ball Abuse'`) until it is run through [migrateTournamentRecord](/docs/engines/migrate-tournament-record) or the penalty is modified, and the query returns that label's code without changing the record. A value outside the legacy labels is returned as stored.
 
-```js
+```ts
 const { penalties } = engine.getTournamentPenalties();
 ```
 
@@ -2601,13 +2629,13 @@ const { penalties } = engine.getTournamentPenalties();
 
 ## getTournamentStructures
 
-```js
+```ts
 const { structures, stageStructures } = engine.getTournamentStructures({
   withStageGrouping: true, // optional return structures grouped by stages
-  stageSequences, // optional - specify stageSequences to include
-  stageSequence, // optional - filter by stageSequence
-  stages, // optional - specify stageSequences to include
-  stage, // optional - filter by stage
+  stageSequences: [1], // optional - specify stageSequences to include
+  stageSequence: 1, // optional - filter by stageSequence
+  stages: [MAIN], // optional - specify stages to include
+  stage: MAIN, // optional - filter by stage
 });
 ```
 
@@ -2617,10 +2645,10 @@ const { structures, stageStructures } = engine.getTournamentStructures({
 
 Returns valid Round Robin group sizes for specified `drawSize`.
 
-```js
+```ts
 const { validGroupSizes } = engine.getValidGroupSizes({
-  groupSizeLimit, // optional - defaults to 10
-  drawSize,
+  groupSizeLimit: 8, // optional - defaults to 10
+  drawSize: 16,
 });
 ```
 
@@ -2630,11 +2658,11 @@ const { validGroupSizes } = engine.getValidGroupSizes({
 
 Returns an array of all Venues which are part of a tournamentRecord and an aggregation of courts across all venues.
 
-```js
+```ts
 const { venues, courts } = engine.getVenuesAndCourts({
-  convertExtensions, // optional boolean
-  ignoreDisabled, // optional boolean
-  dates, // optional - used with ignoreDisabled - applies to courts
+  convertExtensions: true, // optional boolean
+  ignoreDisabled: true, // optional boolean
+  dates: ['2026-06-02'], // optional - used with ignoreDisabled - applies to courts
 });
 ```
 
@@ -2644,15 +2672,13 @@ const { venues, courts } = engine.getVenuesAndCourts({
 
 Returns restricted venue attributes along with information for all associated courts. Used primarily by `getEventData` to return a subset of venue/courts information for publishing purposes.
 
-```js
+```ts
+const { venueData } = engine.getVenueData({ venueId });
 const {
-  venueData: {
-    venueId,
-    venueName,
-    venueAbbreviation,
-    courtsInfo, // array of courts and associated attributes
-  },
-} = engine.getVenueData({ venueId });
+  venueName,
+  venueAbbreviation,
+  courtsInfo, // array of courts and associated attributes
+} = venueData; // venueData.venueId is the venueId requested
 ```
 
 ---
@@ -2661,7 +2687,7 @@ const {
 
 Returns boolean whether all matchUps in a given structure have been completed
 
-```js
+```ts
 const structureIsComplete = engine.isCompletedStructure({
   structureId,
   drawId, // required
@@ -2674,7 +2700,7 @@ const structureIsComplete = engine.isCompletedStructure({
 
 Provides determination of whether qualifying structure(s) may be added to the structure specified by `structureId`.
 
-```js
+```ts
 const { valid } = engine.isValidForQualifying({
   structureId,
   drawId,
@@ -2687,8 +2713,8 @@ const { valid } = engine.isValidForQualifying({
 
 Returns boolean indicating whether matchUpFormat code is valid.
 
-```js
-const valid = engine.isValidMatchUpFormat({ matchUpFormat });
+```ts
+const valid = engine.isValidMatchUpFormat({ matchUpFormat: 'SET3-S:6/TB7' });
 ```
 
 ---
@@ -2697,17 +2723,18 @@ const valid = engine.isValidMatchUpFormat({ matchUpFormat });
 
 Return an array of all validActions for a specific matchUp. See examples: [Usage](../concepts/actions.mdx#usage), [MatchUp Actions](../concepts/matchup-overview.md#matchup-actions).
 
-```js
+```ts
 const {
   isByeMatchUp, // boolean; true if matchUp includes a BYE
   structureIsComplete, // boolean; true if structure is ready for positioning
   validActions, // array of possible actions given current matchUpStatus
 } = engine.matchUpActions({
-  sideNumber, // optional - select side to which action should apply; applies to AD_HOC position assignments
+  sideNumber: 1, // optional - select side to which action should apply; applies to AD_HOC position assignments
   matchUpId, // required - reference to targeted matchUp
   drawId, // optional - not strictly required; method will find matchUp by brute force without it
 });
 
+const [validAction] = validActions;
 const {
   type, // 'REFEREE', 'SCHEDULE', 'PENALTY', 'STATUS', 'SCORE', 'START', 'END', 'SUBSTITUTION'.
   method, // engine method relating to action type
@@ -2726,19 +2753,19 @@ Similar to [getParticipantScaleItem](#getparticipantscaleitem) but takes a `part
 
 See [Scale Items](../concepts/scaleItems.md).
 
-```js
+```ts
 const scaleAttributes = {
   scaleType: RATING,
   eventType: SINGLES,
   scaleName: 'WTN',
-  accessor, // optional - string determining how to access attribute if scaleValue is an object
+  accessor: 'wtnRating', // optional - string determining how to access attribute if scaleValue is an object
 };
-const {
-  scaleItem: { scaleValue },
-} = engine.participantScaleItem({
+const participant = participants[0];
+const { scaleItem } = engine.participantScaleItem({
   scaleAttributes,
   participant,
 });
+const scaleValue = scaleItem?.scaleValue; // scaleItem is undefined when the participant holds no matching item
 ```
 
 ---
@@ -2747,11 +2774,11 @@ const {
 
 Returns valid actions for a given `drawPosition`. If params includes `matchUpId` will pass through to [matchUpActions](#matchupactions) when called for **AD_HOC** structures. See examples: [Usage](../concepts/actions.mdx#usage).
 
-```js
+```ts
 const positionActions = engine.positionActions({
-  policyDefinitions: positionActionsPolicy, // optional - policy defining what actions are allowed in client context
-  returnParticipants, // optional boolean; defaults to true; performance optimization when false requires client to provide participants.
-  drawPosition,
+  policyDefinitions: POLICY_POSITION_ACTIONS_DEFAULT, // optional - policy defining what actions are allowed in client context
+  returnParticipants: true, // optional boolean; defaults to true; performance optimization when false requires client to provide participants.
+  drawPosition: 1,
   structureId,
   drawId,
 });
@@ -2764,6 +2791,7 @@ const {
   validActions,
 } = positionActions;
 
+const [validAction] = validActions;
 const {
   type, // 'ASSIGN', 'LUCKY', 'SWAP', 'BYE', 'REMOVE'
   method, // engine method relating to action type
@@ -2792,7 +2820,7 @@ explicit `homeParticipantId` written by `setMatchUpHomeParticipantId` stays the 
 
 Who is viewing is not a signal. `getHomeParticipantId` is unchanged and still returns only the stored value.
 
-```js
+```ts
 const { homeParticipantId, basis } = engine.resolveHomeParticipantId({
   matchUpId, // required unless matchUp is given
   drawId, // optional; resolved from matchUpId when absent
@@ -2809,14 +2837,23 @@ Generates participant results and groupOrder for round robin structures. Calcula
 
 ### Basic Usage
 
-```js
-const { participantResults, order, bracketComplete, report, readableReport } = tallyParticipantResults({
-  policyDefinitions, // Optional - policy with roundRobinTally configuration
-  matchUps, // Required - array of round robin matchUps
-  matchUpFormat, // Optional - default format for the structure
-  perPlayer, // Optional - expected matchUps per participant
-  subOrderMap, // Optional - sub-order mapping for playoff placement
-  pressureRating, // Optional - calculate pressure ratings
+```ts
+import { mocksEngine, queryGovernor, tournamentEngine } from 'competition-factory';
+
+mocksEngine.generateTournamentRecord({
+  drawProfiles: [{ drawType: 'ROUND_ROBIN', drawSize: 4 }],
+  completeAllMatchUps: true,
+  setState: true,
+});
+const { matchUps } = tournamentEngine.allTournamentMatchUps(); // one round robin group
+
+const { participantResults, order, bracketComplete, report, readableReport } = queryGovernor.tallyParticipantResults({
+  policyDefinitions: POLICY_ROUND_ROBIN_TALLY_DEFAULT, // Optional - policy with roundRobinTally configuration
+  matchUps, // Required - array of round robin matchUps (one structure)
+  matchUpFormat: 'SET3-S:6/TB7', // Optional - default format for the structure
+  perPlayer: 3, // Optional - expected matchUps per participant
+  subOrderMap: {}, // Optional - sub-order mapping for playoff placement
+  pressureRating: false, // Optional - calculate pressure ratings
   generateReport: false, // Optional - generate detailed tiebreaking report
 });
 ```
@@ -2877,8 +2914,17 @@ Final Order:
 
 **Example usage:**
 
-```js
-const { participantResults, order, report, readableReport } = tallyParticipantResults({
+```ts
+import { mocksEngine, queryGovernor, tournamentEngine } from 'competition-factory';
+
+mocksEngine.generateTournamentRecord({
+  drawProfiles: [{ drawType: 'ROUND_ROBIN', drawSize: 4 }],
+  completeAllMatchUps: true,
+  setState: true,
+});
+const { matchUps: roundRobinMatchUps } = tournamentEngine.allTournamentMatchUps();
+
+const { participantResults, order, report, readableReport } = queryGovernor.tallyParticipantResults({
   matchUps: roundRobinMatchUps,
   policyDefinitions: {
     roundRobinTally: {
@@ -2896,11 +2942,15 @@ const { participantResults, order, report, readableReport } = tallyParticipantRe
 // Display human-readable report
 console.log(readableReport);
 
-// Analyze programmatically
+// Analyze programmatically: a step either groups participants by a directive's values,
+// or records the directives skipped (maxParticipants) for the participants still tied
 report.forEach((step) => {
-  console.log(`${step.attribute}: ${step.participantIds.length} still tied`);
+  if (step.excludedDirectives) {
+    console.log(`${step.participantIds.length} tied: some directives skipped (maxParticipants)`);
+    return;
+  }
+  console.log(`${step.attribute}: ${Object.keys(step.groups).length} distinct values`);
   if (step.idsFilter) console.log('  → Head-to-head calculation');
-  if (step.excludedDirectives) console.log('  → Some directives skipped (maxParticipants)');
 });
 ```
 
@@ -2923,7 +2973,7 @@ In browser consoles of client applications use: `dev.context({ tally: true })` w
 
 Returns tournament matchUps grouped by matchUpStatus. These matchUps are returned with _context_.
 
-```js
+```ts
 const {
   abandonedMatchUps,
   completedMatchUps,
@@ -2933,9 +2983,9 @@ const {
   groupInfo,
   participants,
 } = engine.tournamentMatchUps({
-  scheduleVisibilityFilters, // { visibilityThreshold: dateString, eventIds, drawIds }
-  policyDefinitions, // optional - seeding or avoidance policies to be used when placing participants
-  matchUpFilters, // optional; [ scheduledDates: [], courtIds: [], stages: [], roundNumbers: [], matchUpStatuses: [], matchUpFormats: []]
+  scheduleVisibilityFilters: { visibilityThreshold: '2026-06-03', eventIds: [eventId] }, // { visibilityThreshold: dateString, eventIds, drawIds }
+  policyDefinitions: POLICY_PRIVACY_DEFAULT, // optional - a privacy policy filtering the participants on the matchUps
+  matchUpFilters: { roundNumbers: [1] }, // optional; { scheduledDates, courtIds, stages, roundNumbers, matchUpStatuses, matchUpFormats }
 });
 ```
 
@@ -2945,7 +2995,7 @@ const {
 
 Finds and returns a specific extension by name from a tournament element (tournament, event, draw, participant, matchUp, etc.). See examples: [Retrieving Scheduling Profile](../concepts/scheduling-profile.mdx#retrieving-scheduling-profile).
 
-```js
+```ts
 const { extension, info } = engine.findExtension({
   name: 'privateNote', // extension name to find
   element: tournamentRecord, // object containing extensions array
@@ -2991,7 +3041,7 @@ if (extension) {
 
 Returns an acknowledgments string recognizing contributors to the CourtHive/CODES project.
 
-```js
+```ts
 const acknowledgments = engine.credits();
 console.log(acknowledgments);
 ```

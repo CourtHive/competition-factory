@@ -8,7 +8,7 @@ Removed from this governor in 8.0.0: [`removeOrphanedTieFormats`](/docs/implemen
 
 :::
 
-```js
+```ts
 import { tieFormatGovernor } from 'competition-factory';
 ```
 
@@ -31,7 +31,7 @@ In team competitions a single "tie" (or "dual match") consists of multiple indiv
 
 ### Structure
 
-```js
+```ts
 const tieFormat = {
   tieFormatId: 'uuid', // optional — present when centrally stored
   tieFormatName: 'My Format', // optional — human-readable label
@@ -124,7 +124,7 @@ that used it the same collection identities.
 The factory therefore **mints collectionIds when a tieFormat is attached** — on a copy, so the object you
 passed (often the shared fixture itself) is never stamped. Consuming a fixture directly is safe:
 
-```js
+```ts
 import { resolveTieFormat } from '@courthive/competition-catalogue';
 const { event } = engine.addEvent({
   event: { eventName: 'Dual', eventType: TEAM, tieFormat: resolveTieFormat('USTA_COLLEGE') },
@@ -167,20 +167,50 @@ See the [tieFormat concepts page](../concepts/tieFormat.mdx) for detailed exampl
 
 ---
 
+## Examples on this page
+
+The examples below that change a tieFormat work on a TEAM event added to the loaded tournament here: a draw of four
+teams, each playing three DOUBLES and six SINGLES lines.
+
+<!-- docs-fences:setup — the TEAM event the examples below change -->
+
+```ts
+const { tournamentRecord: record } = tournamentEngine.getTournament();
+mocksEngine.modifyTournamentRecord({
+  tournamentRecord: record,
+  eventProfiles: [{ eventType: TEAM, eventId: 'team-event', drawProfiles: [{ drawId: 'team-draw', drawSize: 4 }] }],
+});
+tournamentEngine.setState(record);
+
+const teamEventId = 'team-event';
+const { tieFormat: eventTieFormat } = tournamentEngine.getTieFormat({ eventId: teamEventId });
+const doublesId = eventTieFormat.collectionDefinitions.find((c) => c.matchUpType === DOUBLES).collectionId;
+const singlesId = eventTieFormat.collectionDefinitions.find((c) => c.matchUpType === SINGLES).collectionId;
+```
+
+---
+
 ## addCollectionDefinition
 
 Adds a `collectionDefinition` to the specified target, either `matchUp`, `structure`, `drawDefinition` or `event`.
 
-```js
-engine.addCollectionDefinition({
-  updateInProgressMatchUps, // defaults to true; in progress matchUps have matchUpStatus: IN_PROGRESS
-  collectionDefinition, // will be validated
-  tieFormatName, // if not provided, existing tieFormatName will be deleted
-  structureId, // optional - if provided only tieFormat on structure will be modified
-  matchUpId, // optional - if provided only tieFormat on matchUp will be modified
-  eventId, // optional - if provided only tieFormat on event will be modified
-  drawId, // required if structureId is specified; if provided without structureId only tieFormat on drawDefinition will be modified
-  uuids, // optional - array of UUIDs to use for newly created matchUps
+```ts
+const result = engine.addCollectionDefinition({
+  updateInProgressMatchUps: true, // defaults to true; in progress matchUps have matchUpStatus: IN_PROGRESS
+  // will be validated
+  collectionDefinition: {
+    collectionName: 'Mixed Doubles',
+    matchUpType: DOUBLES,
+    matchUpCount: 1,
+    matchUpValue: 1,
+    matchUpFormat: 'SET1-S:8/TB7',
+  },
+  tieFormatName: 'With mixed', // if not provided, existing tieFormatName will be deleted
+  // structureId — optional - if provided only tieFormat on structure will be modified
+  // matchUpId — optional - if provided only tieFormat on matchUp will be modified
+  eventId: teamEventId, // optional - if provided only tieFormat on event will be modified
+  // drawId — required if structureId is specified; if provided without structureId only tieFormat on drawDefinition will be modified
+  // uuids — optional - array of UUIDs to use for newly created matchUps
 });
 ```
 
@@ -193,15 +223,15 @@ engine.addCollectionDefinition({
 
 ## addCollectionGroup
 
-```js
+```ts
 engine.addCollectionGroup({
-  collectionIds: result.modifiedCollectionIds,
+  collectionIds: [doublesId, singlesId],
   tieFormatName: 'Swelled',
-  groupDefinition,
-  structureId, // optional - if provided only tieFormat on structure will be modified
-  matchUpId, // optional - if provided only tieFormat on matchUp will be modified
-  eventId, // optional - if provided only tieFormat on event will be modified
-  drawId, // required if structureId is specified; if provided without structureId only tieFormat on drawDefinition will be modified
+  groupDefinition: { groupName: 'Day 1', groupValue: 5 },
+  // structureId — optional - if provided only tieFormat on structure will be modified
+  // matchUpId — optional - if provided only tieFormat on matchUp will be modified
+  eventId: teamEventId, // optional - if provided only tieFormat on event will be modified
+  // drawId — required if structureId is specified; if provided without structureId only tieFormat on drawDefinition will be modified
 });
 ```
 
@@ -211,7 +241,7 @@ engine.addCollectionGroup({
 
 Deduplicates all tieFormats within a tournament by consolidating identical inline tieFormats into the `event.tieFormats[]` array and replacing them with `tieFormatId` references.
 
-```js
+```ts
 const { addedCount } = engine.aggregateTieFormats();
 ```
 
@@ -248,11 +278,15 @@ const { addedCount } = engine.aggregateTieFormats();
 
 Compares two tieFormat objects to determine if they are functionally equivalent.
 
-```js
+```ts
+const renamed = {
+  ...eventTieFormat,
+  collectionDefinitions: eventTieFormat.collectionDefinitions.map((c) => ({ ...c, collectionName: 'Renamed' })),
+};
 const { different } = engine.compareTieFormats({
-  considerations, // optional { collectionName?: boolean; collectionOrder?: boolean };
-  ancestor: tieFormat1,
-  descendant: tieFormat2,
+  considerations: { collectionName: false }, // optional { collectionName?: boolean; collectionOrder?: boolean };
+  ancestor: eventTieFormat,
+  descendant: renamed,
 });
 
 if (!different) {
@@ -300,7 +334,7 @@ if (!different) {
 
 Retrieves the tieFormat for a specific matchUp, structure, draw, or event, following the hierarchical resolution order.
 
-```js
+```ts
 const {
   tieFormat, // resolved tieFormat for the matchUp
   matchUp, // the matchUp object
@@ -345,25 +379,25 @@ At each level, both inline `tieFormat` and `tieFormatId` references (resolved ag
 
 Modifies the `collectionName` and/or `matchUpFormat` for targeted `collectionId` within the `tieFormat` specified by `eventId`, `drawId`, `structureId` or `matchUpId`.
 
-```js
+```ts
 engine.modifyCollectionDefinition({
-  collectionName, // optional
-  matchUpFormat, // optional
-  collectionId, // required
-  structureId, // required if modifying tieFormat for a structure
-  matchUpId, // required if modifying tieFormat for a matchUp
-  eventId, // required if modifying tieFormat for a event
-  drawId, // required if modifying tieFormat for a drawDefinition or a structure
-  gender, // optional
-  referenceGender, // optional - checked against in place of the event's gender
-  enforceGender, // optional - false skips the gender check
+  collectionName: 'Doubles', // optional
+  matchUpFormat: 'SET1-S:8/TB7', // optional
+  collectionId: doublesId, // required
+  // structureId — required if modifying tieFormat for a structure
+  // matchUpId — required if modifying tieFormat for a matchUp
+  eventId: teamEventId, // required if modifying tieFormat for a event
+  // drawId — required if modifying tieFormat for a drawDefinition or a structure
+  // gender — optional
+  // referenceGender — optional - checked against in place of the event's gender
+  enforceGender: true, // optional - false skips the gender check
 
   // value assignment, only one is allowed to have a value
-  collectionValueProfiles, // optional - [{ collectionPosition: 1, value: 2 }] - there must be a value provided for all matchUp positions
-  collectionValue, // optional - value awarded for winning more than half of the matchUps in the collection
-  matchUpValue, // optional - value awarded for each matchUp won
-  scoreValue, // optional - value awarded for each game or point won (points for tiebreak sets)
-  setValue, // optional - value awarded for each set won
+  // collectionValueProfiles — optional - [{ collectionPosition: 1, value: 2 }] - there must be a value provided for all matchUp positions
+  collectionValue: 1, // optional - value awarded for winning more than half of the matchUps in the collection
+  // matchUpValue — optional - value awarded for each matchUp won
+  // scoreValue — optional - value awarded for each game or point won (points for tiebreak sets)
+  // setValue — optional - value awarded for each set won
 });
 ```
 
@@ -378,11 +412,15 @@ can also use the existing concrete-type conversion, without becoming choice coll
 A captain's choice is resolved to one concrete `SINGLES` or `DOUBLES` type for both sides of the collection
 in one TEAM encounter. Different encounters can resolve the same event collection differently.
 
-```js
+```ts
+const encounter = engine
+  .allDrawMatchUps({ drawId: 'team-draw', matchUpFilters: { matchUpTypes: [TEAM] } })
+  .matchUps.find((m) => m.roundNumber === 1);
+
 engine.modifyCollectionDefinition({
-  drawId,
-  matchUpId, // the parent TEAM encounter, not a child rubber
-  collectionId,
+  drawId: 'team-draw',
+  matchUpId: encounter.matchUpId, // the parent TEAM encounter, not a child rubber
+  collectionId: doublesId,
   matchUpType: 'SINGLES',
   clearCollectionAssignments: true, // explicit: remove existing assignments in this collection only
   // tieFormatUuids: ['caller-supplied-new-id'], // required if a shared centralized format must fork
@@ -417,15 +455,22 @@ checks every removal, collection change and addition before it writes the first 
 
 Both modifies the `tieFormat` on the target `event`, `drawDefinition`, `structure` or `matchUp` and adds/deletes `tieMatchUps` as necessary.
 
-```js
+```ts
+// the event's tieFormat with one SINGLES line fewer
+const modifiedTieFormat = {
+  ...eventTieFormat,
+  collectionDefinitions: eventTieFormat.collectionDefinitions.map((c) =>
+    c.collectionId === singlesId ? { ...c, matchUpCount: 5 } : c,
+  ),
+};
 engine.modifyTieFormat({
-  considerations, // optional { collectionName?: boolean; collectionOrder?: boolean };
+  considerations: { collectionName: true }, // optional { collectionName?: boolean; collectionOrder?: boolean };
   modifiedTieFormat, // will be compared to existing tieFormat that is targeted and differences calculated
   tournamentId, // required
-  structureId, // required if modifying tieFormat for a structure
-  matchUpId, // required if modifying tieFormat for a matchUp
-  eventId, // required if modifying tieFormat for a event
-  drawId, // required if modifying tieFormat for a drawDefinition or a structure
+  // structureId — required if modifying tieFormat for a structure
+  // matchUpId — required if modifying tieFormat for a matchUp
+  eventId: teamEventId, // required if modifying tieFormat for a event
+  // drawId — required if modifying tieFormat for a drawDefinition or a structure
 });
 ```
 
@@ -435,14 +480,14 @@ engine.modifyTieFormat({
 
 Modify the array order of `tieFormat.collectionDefinitions` for an `event`, a `drawDefinition`, `structure`, or `matchUp`.
 
-```js
+```ts
 engine.orderCollectionDefinitions({
-  orderMap: { collectionId1: 1, collectionId2: 2 },
+  orderMap: { [singlesId]: 1, [doublesId]: 2 }, // collectionId: position
   tournamentId, // required
-  structureId, // required if modifying tieFormat for a structure
-  matchUpId, // required if modifying tieFormat for a matchUp
-  eventId, // required if modifying tieFormat for a event
-  drawId, // required if modifying tieFormat for a drawDefinition or a structure
+  // structureId — required if modifying tieFormat for a structure
+  // matchUpId — required if modifying tieFormat for a matchUp
+  eventId: teamEventId, // required if modifying tieFormat for a event
+  // drawId — required if modifying tieFormat for a drawDefinition or a structure
 });
 ```
 
@@ -454,17 +499,17 @@ engine.orderCollectionDefinitions({
 
 ## removeCollectionDefinition
 
-```js
+```ts
 engine.removeCollectionDefinition({
-  updateInProgressMatchUps, // optional; defaults to true
-  tieFormatComparison, // optional; defaults to false; when true will not delete unique collections on unscored matchUps
-  tieFormatName, // any time a collectionDefinition is modified a new name must be provided
+  updateInProgressMatchUps: true, // optional; defaults to true
+  tieFormatComparison: false, // optional; defaults to false; when true will not delete unique collections on unscored matchUps
+  tieFormatName: 'Singles only', // any time a collectionDefinition is modified a new name must be provided
   tournamentId, // required
-  collectionId, // required - id of collectionDefinition to be removed
-  structureId, // optional - if removing from tieFormat associated with a specific structure
-  matchUpId, // optional - if removing from tieFormat associated with a specific matchUp
-  eventId, // optional - if removing from tieFormat associated with an event
-  drawId, // required if structureId is specified or if tieFormat associated with drawDefinition is to be modified
+  collectionId: doublesId, // required - id of collectionDefinition to be removed
+  // structureId — optional - if removing from tieFormat associated with a specific structure
+  // matchUpId — optional - if removing from tieFormat associated with a specific matchUp
+  eventId: teamEventId, // optional - if removing from tieFormat associated with an event
+  // drawId — required if structureId is specified or if tieFormat associated with drawDefinition is to be modified
 });
 ```
 
@@ -481,16 +526,23 @@ engine.removeCollectionDefinition({
 
 Removes a `collectionGroup` from the `tieFormat` found for the `event`, `drawDefinition`, `structure` or `matchUp`; recalculates `winCriteria`.
 
-```js
+```ts
+// a group to remove
+engine.addCollectionGroup({
+  collectionIds: [doublesId, singlesId],
+  groupDefinition: { groupName: 'Day 1', groupValue: 5 },
+  eventId: teamEventId,
+});
+
 engine.removeCollectionGroup({
-  updateInProgressMatchUps, // optional - defaults to true
+  updateInProgressMatchUps: true, // optional - defaults to true
   tieFormatName: 'New tieFormat', // if no name is provided then there will be no name
   collectionGroupNumber: 1,
   tournamentId, // required
-  structureId, // optional
-  matchUpId, // optional
-  eventId, // optional
-  drawId, // optional; required if structureId is targeted
+  // structureId — optional
+  // matchUpId — optional
+  eventId: teamEventId, // optional
+  // drawId — optional; required if structureId is targeted
 });
 ```
 
