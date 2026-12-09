@@ -468,8 +468,12 @@ function nextCall(random: () => number): Call {
   return { matchUpId: dual.matchUpId, outcome, params: { ...carried, ...flags } };
 }
 
+// A walk is 160 engine calls, each played twice: about 4s alone, and 16-31s under CI's coverage instrumentation, where
+// the default 30s limit timed one out with nothing wrong. The walk's length is what it tests; its limit is set to fit.
+const WALK_TIMEOUT = 120_000;
+
 describe("along a seeded walk of a TEAM draw, a call a recording is asked for leaves what v1's write leaves", () => {
-  it.each(WALKS)('%s', (_label, drawProfile, seed) => {
+  it.each(WALKS)('%s', { timeout: WALK_TIMEOUT }, (_label, drawProfile, seed) => {
     generate(drawProfile, { nonRandom: seed });
     const random = createSeededRandom(seed);
     let record = stored();
