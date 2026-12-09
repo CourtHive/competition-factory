@@ -37,9 +37,9 @@ type Pool = {
   supplied: number;
   shortfall: number;
   // the pool's ids taken and not released, and the placeholders answered for want of one
-  taken: Set<string>;
+  takenIds: Set<string>;
   placeholders: Set<string>;
-  issued: number;
+  placeholderCount: number;
 };
 type Scope = Partial<Record<IdKind, Pool>>;
 
@@ -61,12 +61,12 @@ export function takePooledId(kind: IdKind): string | undefined {
   if (!pool) return undefined;
   const id = pool.ids.pop();
   if (id !== undefined) {
-    pool.taken.add(id);
+    pool.takenIds.add(id);
     return id;
   }
   pool.shortfall += 1;
-  pool.issued += 1;
-  const placeholder = `${pool.name}-exhausted-${pool.issued}`;
+  pool.placeholderCount += 1;
+  const placeholder = `${pool.name}-exhausted-${pool.placeholderCount}`;
   pool.placeholders.add(placeholder);
   return placeholder;
 }
@@ -81,7 +81,7 @@ export function releasePooledIds(kind: IdKind, ids: string[]) {
   const pool = scope?.[kind];
   if (!pool) return;
   for (const id of [...ids].reverse()) {
-    if (pool.taken.delete(id)) {
+    if (pool.takenIds.delete(id)) {
       pool.ids.push(id);
     } else if (pool.placeholders.delete(id)) {
       pool.shortfall -= 1;
@@ -145,10 +145,10 @@ export function withDrawIdPools<T extends { error?: ErrorType }>(
         name: POOL_NAMES[kind],
         placeholders: new Set(),
         supplied: ids.length,
-        taken: new Set(),
+        takenIds: new Set(),
         ids: [...ids],
         shortfall: 0,
-        issued: 0,
+        placeholderCount: 0,
       };
   }
   if (!opened.structure && !opened.matchUp) return generate();
