@@ -40,6 +40,9 @@ export type LadderPolicy = {
    * The known rating supplies each participant's STARTING position and the factory moves it from
    * there on results — the same `<scaleName>.DYNAMIC` pattern DrawMatic uses, so a club can run a
    * rating-ordered ladder without every member holding a current published rating.
+   *
+   * Defaults to `true` (Dynamic). `false` is the External mode: ratings come from a provider and a
+   * result never changes them.
    */
   dynamicRating?: boolean;
 
