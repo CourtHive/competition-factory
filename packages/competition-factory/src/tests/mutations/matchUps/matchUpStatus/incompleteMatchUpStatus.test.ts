@@ -115,7 +115,7 @@ it('removes advanced participant when completed score changes to incomplete resu
     roundNumber: 1,
     matchUps,
   }));
-  expect(matchUp.score.scoreStringSide1).toEqual('6-1');
+  expect(matchUp.score?.scoreStringSide1).toEqual('6-1');
 });
 
 it('removes advanced participant in FINAL when completed score changes to incomplete result', () => {
@@ -162,7 +162,7 @@ it('removes advanced participant in FINAL when completed score changes to incomp
     roundNumber: 1,
     matchUps,
   }));
-  expect(matchUp.score.scoreStringSide1).toEqual('6-1');
+  expect(matchUp.score?.scoreStringSide1).toEqual('6-1');
   expect(matchUp.matchUpStatus).toEqual(INCOMPLETE);
   expect(matchUp.winningSide).toBeUndefined();
 });

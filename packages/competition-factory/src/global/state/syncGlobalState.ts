@@ -107,9 +107,9 @@ export function getTournamentId(): string | undefined {
   return syncGlobalState.tournamentId;
 }
 
-// a tournamentId that is not loaded finds no record
-export function getTournamentRecord(tournamentId): Tournament | undefined {
-  return syncGlobalState.tournamentRecords[tournamentId];
+// a tournamentId that is not loaded finds no record; an absent one is read as a key the way it always was
+export function getTournamentRecord(tournamentId?: string): Tournament | undefined {
+  return syncGlobalState.tournamentRecords[String(tournamentId)];
 }
 
 export function getTournamentRecords() {

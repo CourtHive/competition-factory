@@ -17,9 +17,9 @@ test('stageStructures returns structures for a given stage and stageSequence', (
 
   const { drawDefinition } = tournamentEngine.getEvent({ drawId });
   const structures = stageStructures({ stage: MAIN, drawDefinition, stageSequence: 1 });
-  expect(structures.length).toBeGreaterThan(0);
-  expect(structures[0].stage).toEqual(MAIN);
-  expect(structures[0].stageSequence).toEqual(1);
+  expect(structures?.length).toBeGreaterThan(0);
+  expect(structures?.[0].stage).toEqual(MAIN);
+  expect(structures?.[0].stageSequence).toEqual(1);
 
   // falsy stage returns falsy
   const noStage = stageStructures({ stage: undefined, drawDefinition, stageSequence: 1 });
