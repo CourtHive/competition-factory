@@ -1,6 +1,6 @@
 import { createTeamsFromParticipantAttributes } from '@Mutate/participants/createTeamsFromAttributes';
 import { getParticipantId } from '@Functions/global/extractors';
-import { generateParticipants, individualParticipantsCountOf } from './generateParticipants';
+import { generatePooledParticipants, individualParticipantsCountOf } from './generateParticipants';
 import { countedGenders } from './generatePersons';
 import { getParticipantsCount } from './getParticipantsCount';
 import { addParticipantsRecorded, storedParticipants } from './recordedWrites';
@@ -26,20 +26,25 @@ type AddTournamentParticipantsArgs = {
   uuids?: string[];
 };
 /**
- * A draw's or event's gender overrides the tournament-level sex: the shared pool then holds the persons that gender
- * was counted for beside the persons of the tournament's sex. The tournament's sex becomes a count of every person
- * the pool draws, exactly as it was read before, so seeded pools are unchanged; only a sex and counts given together
- * by the caller at one level are a contradiction (refused by generatePersons).
+ * A draw's or event's gender overrides the tournament-level sex. The persons that gender was counted for are generated
+ * by the gendered draw or event itself, never drawn from the shared pool, so the pool holds only the tournament's sex,
+ * beside the persons of the other sex that pooled TEAM draws are dealt (`pooledGenders`). The counts sum to the pool's
+ * size: summed past it, the persons were shuffled and cut back to size, dropping persons of either sex at random. Only
+ * a sex and counts given together by the caller at one level are a contradiction (refused by generatePersons).
  */
-function overriddenSex<T extends Parameters<typeof generateParticipants>[0]>(profile: T): T {
+function overriddenSex<T extends Parameters<typeof generatePooledParticipants>[0]>(
+  profile: T,
+  pooledGenders: Record<string, number>,
+): T {
   const { sex, gendersCount } = profile;
   const other = (sex === MALE && FEMALE) || (sex === FEMALE && MALE) || undefined;
   if (!other || !gendersCount?.[other]) return profile;
   const count = Math.max(individualParticipantsCountOf(profile), 1);
+  const pooledOther = Math.min(pooledGenders[other] ?? 0, count);
   return {
     ...profile,
     sex: undefined,
-    gendersCount: { ...gendersCount, [sex as string]: gendersCount[sex as string] || count },
+    gendersCount: countedGenders({ [other]: pooledOther, [sex as string]: count - pooledOther }),
   };
 }
 
@@ -73,7 +78,12 @@ export function addTournamentParticipants({
     gendersCount: gendersCount && countedGenders(gendersCount),
     random,
   };
-  const generated = generateParticipants(overriddenSex(generationProfile));
+  // the persons of each sex the pooled TEAM draws are dealt: every team its gendered minimum
+  const pooledGenders = {
+    [MALE]: teamGenders[MALE] * largestTeamDraw,
+    [FEMALE]: teamGenders[FEMALE] * largestTeamDraw,
+  };
+  const generated = generatePooledParticipants(overriddenSex(generationProfile, pooledGenders));
   if (generated.error) return generated;
   const generatedParticipants = generated.participants as Participant[];
 
