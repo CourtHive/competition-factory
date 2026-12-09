@@ -6,6 +6,7 @@ import { getUnearnedLinkAdvancements } from '@Query/drawDefinition/getUnearnedLi
 import { hasStaleExitOrigins } from '@Mutate/matchUps/matchUpStatus/reconcileStaleExitOrigins';
 import { findOwedByeAdvance } from '@Mutate/matchUps/matchUpStatus/reconcileByeAdvancements';
 import { hasForwardWork } from '@Mutate/matchUps/matchUpStatus/settleForwardConsequences';
+import { byeDualsHoldingLineResults } from '@Mutate/matchUps/score/clearDualLineResults';
 import { findOwedCarry } from '@Mutate/matchUps/matchUpStatus/reconcileCarriesPastByes';
 import { findReservationWork } from '@Query/drawDefinition/consolationReservations';
 import { carriedExitStatus } from '@Helpers/drawTopology/sideExitProvenance';
@@ -51,6 +52,7 @@ export type SettleSite =
   | 'reconcileDeciders'
   | 'settleForwardConsequences'
   | 'reconcileLinkAdvancements'
+  | 'reconcileByeDualLines'
   | 'reconcileScoredTimes';
 
 /** the marker a call's predictions are recorded under, so a call that predicts no work is still seen */
@@ -162,6 +164,8 @@ export function predictSettleWork(args: SettleWorkArgs): SettleSite[] {
     reconcileLinkAdvancements: () =>
       !!draw.links?.length &&
       !!getUnearnedLinkAdvancements({ inContextDrawMatchUps: view, drawDefinition: draw }).length,
+    // EXACT: the pass's own detector (`byeDualsHoldingLineResults`)
+    reconcileByeDualLines: () => !!byeDualsHoldingLineResults(map.drawMatchUps).length,
     reconcileScoredTimes: () =>
       map.drawMatchUps.some((matchUp) => hasStaleScoredTime(matchUp) || hasStaleDualScoredTime(matchUp)),
   };

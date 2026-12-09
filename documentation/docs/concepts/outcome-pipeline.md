@@ -273,7 +273,11 @@ a BYE side never occurs**. Until then the clear was accepted and wrote
 `TO_BE_PLAYED` against nobody, as randomized exit-propagation tests found. v1 and v2 ask the one
 predicate (`clearsABye`); the harness invariant `TO_BE_PLAYED_BESIDE_BYE` checks the shape at every
 step (`aClearedByeStaysABye.test.ts`). The lines of a BYE dual are not that shape: the dual is the
-BYE, and its lines stay TO_BE_PLAYED, as they are generated. A clear of one of those lines is the clear
+BYE, and its lines stay TO_BE_PLAYED, as they are generated. A dual that an outcome's cascade makes a BYE (a feeding
+double exit leaves its seat a BYE) takes its lines' results with it, once the call has settled
+(`reconcileByeDualLines`, § 5): a BYE dual's lines carry no result, and read as the BYE through their dual. Until 8.0
+a line that held a result kept its `winningSide` and status under the BYE (`aByeDualsLinesHoldNoResult.test.ts`). A
+BYE placed by hand on the seat of a dual whose lines hold a result is refused (`ERR_ACTIVE_DRAW_POSITION`), as before. A clear of one of those lines is the clear
 of the BYE: the line has no result to clear either, so the call succeeds, the dual and its lines stay as
 they are, and its schedule is still applied (`clearingALineOfAByeDual.test.ts`).
 
@@ -453,6 +457,11 @@ After the write, and only on success:
    decider never triggers it, so a decider played anyway keeps its result; in a TEAM draw a line of the
    decider's dual is a mutation of the decider. See
    [Double Elimination](./draw-types/double-elimination.mdx#the-decider).
+   **A BYE dual's lines lose their results** (`reconcileByeDualLines`): each TEAM dual the settled draw holds as a
+   BYE has every line holding a result written as a line's own clear writes it, and announced. Asked of the settled
+   draw, not where a writer makes the dual a BYE: a BYE a call places at a loser seat and replaces before it returns
+   (a loser seat held while a dual's exit waits for its opponent) never stood, and the lines beneath it keep what they
+   hold. Before the stamps, which it takes with the results.
    **Final settlement stamps newly produced results and clears stale scored times** (`reconcileScoredTimes`). It is
    asked after every settle step, because they can take a result away: `settleHeldExits` turns an exit
    holder into a BYE, and the forward settle and the link passes release what was placed. Until
@@ -496,6 +505,7 @@ what must hold for the pass to write nothing, and what a write of it would inval
 | `reconcileDeciders`                | exact for the trigger: a final's winner changes, or a decider moves                        |                                                                                                                        |                                                     |
 | `settleForwardConsequences`        | exact: `hasForwardWork`                                                                    |                                                                                                                        |                                                     |
 | `reconcileLinkAdvancements`        | exact: `getUnearnedLinkAdvancements`                                                       |                                                                                                                        |                                                     |
+| `reconcileByeDualLines`            | exact: `byeDualsHoldingLineResults`                                                        |                                                                                                                        |                                                     |
 | `reconcileScoredTimes`             | exact: a `scoredTime` on a matchUp holding no result                                       |                                                                                                                        |                                                     |
 
 A double exit or an exit carried across a loser link that the plan does not hold as ops puts every pass in reach.
@@ -517,6 +527,8 @@ A double exit or an exit carried across a loser link that the plan does not hold
   - `reconcileLinkAdvancements` cannot fail by construction. `releaseLinkedWinnerAdvancement` returns
     nothing or `releaseAdvancedDrawPosition`'s success and declares no `error`; the pass holds its
     result in a type that admits none, so a release that one day declares an error does not compile.
+  - `reconcileByeDualLines` cannot fail by construction. It writes lines through `modifyMatchUpScore`, whose errors
+    are a dual's own (a dual it cannot find, a group tally) or notes', and a line given no notes has neither.
   - `reconcileScoredTimes` cannot fail by construction. Its notice's only error is a missing matchUp,
     which the pass's guard keeps from reaching it (`settlePassesCannotFail.test.ts`).
   - `reconcileMissedLinkAdvancements` **returns** the error of the direction it makes, and the call is
