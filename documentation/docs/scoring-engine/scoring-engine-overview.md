@@ -28,7 +28,7 @@ The **ScoringEngine** is a stateful engine for point-by-point match scoring: a p
 
 ## Basic Usage
 
-```js
+```ts
 import { scoreGovernor } from 'competition-factory';
 const { ScoringEngine } = scoreGovernor;
 

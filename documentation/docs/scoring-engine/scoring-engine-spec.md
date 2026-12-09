@@ -1125,7 +1125,7 @@ and a fresh v1 must name the next server a fresh v2 names when each loads v2's r
 
 A replay uses the recorded timestamps. An action without one is stamped by the clock, as is `endTime`
 on completion, so a reproducible stream sets the clock (the corpus does). Otherwise only the creation of a
-matchUp reads them: its `createdAt`, and the pure `createMatchUp`'s minted `matchUpId` (§ 12.9).
+matchUp reads them: its `createdAt`, and the internal `createMatchUp`'s minted `matchUpId` (§ 12.9).
 
 ### 12.8 Legacy shapes: refusals apply at the action boundary
 
@@ -1154,7 +1154,8 @@ score.
 
 ### 12.9 The pure `createMatchUp` and `addPoint`
 
-Below the engine sit two published functions on a bare scoring matchUp (the pure `addPoint` retires at 8.0.0, § 14).
+Below the engine sit two functions on a bare scoring matchUp. `addPoint` is published as `tools.scoring.addPoint`;
+`createMatchUp` is internal from 8.0.0 (no longer exported).
 
 **`createMatchUp({ matchUpFormat, matchUpId, participants, isDoubles, matchUpType, occurredAt })`** returns
 `{ matchUpId, matchUpFormat, matchUpStatus: TO_BE_PLAYED, matchUpType, sides, score: { sets: [] }, createdAt }`:
@@ -1166,12 +1167,12 @@ Below the engine sit two published functions on a bare scoring matchUp (the pure
 - `createdAt` is `occurredAt`, else the clock.
 
 **`addPoint(matchUp, { winner | winningSide, server | serverSideNumber, timestamp, ... })`** applies a `point` action
-(§ 2.1) to the matchUp **in place** and returns it. An input § 2.1 refuses (a side out of range, two spellings
-that disagree) throws. It keeps `history.points` (§ 11.1) and **no timeline**: no
-`history.entries` is written, so nothing it records can be undone (§ 12.3). A point without a decidable winner, a point
-after completion (§ 9.6) and a point after the last set of an `exactly` format are ignored: the matchUp is returned
-unchanged. The score, the status, `winningSide`, the score strings and `endTime` are those the engine's point action
-writes.
+(§ 2.1) to a copy of the matchUp and returns the copy: the matchUp given is not changed (from 8.0.0; through 7.x the
+point was written in place, § 14). An input § 2.1 refuses (a side out of range, two spellings that disagree) throws.
+It keeps `history.points` (§ 11.1) and **no timeline**: no `history.entries` is written, so nothing it records can be
+undone (§ 12.3). A point without a decidable winner, a point after completion (§ 9.6) and a point after the last set
+of an `exactly` format are ignored: the copy is returned unchanged. The score, the status, `winningSide`, the score
+strings and `endTime` are those the engine's point action writes.
 
 The corpus's scoring source (`scoring/<format>/<stream>-seed-<n>`, § 15) plays these two: after each call a step
 records the matchUp's `sets`, `scoreStringSide1`/`scoreStringSide2` and `winningSide` when present, and `complete`

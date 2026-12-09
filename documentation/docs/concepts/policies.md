@@ -44,23 +44,26 @@ Policies divide into two delivery models depending on what they affect:
 
 ### Attached-to-record (mutation-time)
 
-Any policy whose values shape the **output of a mutation** must be embedded in the `tournamentRecord` (or `event` / `drawDefinition` / `structure`) as an `APPLIED_POLICIES` extension. The standard mutation flow runs each method twice — once on the server, once on the client after server ack — and both runs must consult the same policy bytes. Reading from any other source (process registry, environment, etc.) risks split-brain state.
+Any policy whose values shape the **output of a mutation** must be attached to the `tournamentRecord` (or `event` / `drawDefinition` / `structure`), where it is stored as the element's first-class `appliedPolicies` (an older record's `appliedPolicies` extension is still read, and is removed when the policies are next written). The standard mutation flow runs each method twice — once on the server, once on the client after server ack — and both runs must consult the same policy bytes. Reading from any other source (process registry, environment, etc.) risks split-brain state.
 
-Mutation-time policies: `MATCHUP_ACTIONS`, `POSITION_ACTIONS`, `AVOIDANCE`, `SEEDING`, `DRAWS`, `FEED_IN`, `COMPETITION`, `PROGRESSION`, `SCHEDULING`, `ROUND_ROBIN_TALLY`, `SANCTIONING`, `SCORING`, `AUDIT`, `VOLUNTARY_CONSOLATION`, `COMPETITIVE_BANDS`, `PARTICIPANT`.
+Mutation-time policies: `MATCHUP_ACTIONS`, `POSITION_ACTIONS`, `AVOIDANCE`, `SEEDING`, `DRAWS`, `FEED_IN`, `COMPETITION`, `PROGRESSION`, `SCHEDULING`, `ROUND_ROBIN_TALLY`, `SANCTIONING`, `SCORING`, `AUDIT`, `VOLUNTARY_CONSOLATION`, `COMPETITIVE_BANDS`.
 
 ### Registry-served (query-time)
 
-`RANKING_POINTS` and other display-only policies (`ROUND_NAMING`, `DISPLAY`, `PRIVACY`, `PRINT`) are read at query time and don't drive mutations. They can be served via the in-process `policyRegistry`:
+`RANKING_POINTS` and other display-only policies (`ROUND_NAMING`, `PARTICIPANT`, `PRINT`) are read at query time and don't drive mutations. (`POLICY_TYPE_PRIVACY` is another name for `POLICY_TYPE_PARTICIPANT`: both are `'participant'`, the privacy template applied when participants are returned.) They can be served via the in-process `policyRegistry`:
 
-```js
-import { policyRegistry, scaleEngine } from 'competition-factory';
+```ts
+import { fixtures, policyRegistry, scaleEngine } from 'competition-factory';
+
+// the policy body, as a consumer would fetch it from CFS
+const fetchedDefinition = fixtures.policies.POLICY_RANKING_POINTS_BASIC.rankingPoints;
 
 // Consumer registers — usually at boot from a GET /policies/catalog response
 policyRegistry.register({
   policyType: 'rankingPoints',
   name: 'USTA_JUNIOR_2026',
   version: '2026.01',
-  definition: /* fetched from CFS */,
+  definition: fetchedDefinition,
 });
 
 // Engines resolve by name when policyDefinitions isn't passed:

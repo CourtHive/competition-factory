@@ -90,7 +90,26 @@ A recorded exit that is still waiting for its opponent does not count as play. I
 
 Consumers should display the returned `SEED_CASCADE` action separately from `REMOVE_SEED` and dispatch its supplied `method` and `payload`. If no lower block has replacements, the cascade action is omitted; the mutation itself can still withdraw a seed from the lowest populated block and return their vacated position without moving other seeds.
 
-```javascript
+The examples below use a seeded draw with no matchUp played, and the draw position of its first seed:
+
+<!-- docs-fences:setup -->
+
+```ts
+const {
+  drawIds: [drawId],
+} = mocksEngine.generateTournamentRecord({
+  drawProfiles: [{ drawSize: 16, seedsCount: 4 }],
+  participantsProfile: { scaledParticipantsCount: 16 },
+  setState: true,
+});
+
+const { drawDefinition } = tournamentEngine.getEvent({ drawId });
+const { structureId, seedAssignments, positionAssignments } = drawDefinition.structures[0];
+const firstSeedId = seedAssignments.find(({ seedNumber }) => seedNumber === 1).participantId;
+const seedDrawPosition = positionAssignments.find(({ participantId }) => participantId === firstSeedId).drawPosition;
+```
+
+```ts
 const { validActions } = tournamentEngine.positionActions({
   drawId,
   structureId,
@@ -98,6 +117,7 @@ const { validActions } = tournamentEngine.positionActions({
 });
 
 const cascadeAction = validActions.find((a) => a.type === 'SEED_CASCADE');
+expect(cascadeAction.method).toBe('seedWithdrawalCascade');
 // cascadeAction = {
 //   type: 'SEED_CASCADE',
 //   method: 'seedWithdrawalCascade',
@@ -107,17 +127,18 @@ const cascadeAction = validActions.find((a) => a.type === 'SEED_CASCADE');
 
 ### Direct Mutation
 
-```javascript
+```ts
 const result = tournamentEngine.seedWithdrawalCascade({
   drawId,
   structureId,
-  drawPosition: withdrawnSeedDrawPosition,
+  drawPosition: seedDrawPosition, // the withdrawing seed's position
 });
 
 // result = {
 //   success: true,
-//   vacatedDrawPosition: 13  // where the TD needs to fill
+//   vacatedDrawPosition: 5  // e.g.: the position the TD needs to fill
 // }
+expect(result.success).toBe(true);
 ```
 
 The mutation emits `MODIFY_POSITION_ASSIGNMENTS` and `MODIFY_SEED_ASSIGNMENTS`, with the associated draw notice. If the participant's draw entry changes to `WITHDRAWN`, it also emits `MODIFY_DRAW_ENTRIES`. The participant record and withdrawn entry are retained; withdrawing does not delete them from the tournament.

@@ -13,7 +13,7 @@ Participant publishing controls visibility of the participant list.
 
 ## Publishing Participants
 
-```js
+```ts
 engine.publishParticipants();
 
 // Clear previous publications and republish
@@ -21,7 +21,8 @@ engine.publishParticipants({
   removePriorValues: true,
 });
 
-// Publish with embargo — participant list hidden until embargo time passes
+// Publish with embargo — recorded and reported by getPublishState; no factory query withholds the list by it,
+// so the client serving the list holds it back until the embargo passes
 engine.publishParticipants({
   embargo: '2024-06-10T09:00:00Z',
 });
@@ -33,7 +34,7 @@ See [Embargo and Scheduled Rounds](./publishing-embargo.md) for details on how e
 
 ## Unpublishing Participants
 
-```js
+```ts
 engine.unPublishParticipants({
   removePriorValues: true,
 });
@@ -43,21 +44,26 @@ engine.unPublishParticipants({
 
 ## Privacy Policies
 
-Publishing integrates with **privacy policies** to control which participant attributes are visible:
+Publishing integrates with **privacy policies** to control which participant attributes are visible. A privacy
+template is an **allow-list**: an attribute is kept only when the template sets it to `true`, so a template that only
+names attributes as `false` keeps nothing. `'*': true` keeps every attribute the template does not set to `false` (see
+[Privacy and Data Protection](../participants.md#privacy-and-data-protection)):
 
 ### Participant Privacy Policy
 
-```js
+```ts
 import { policyConstants } from 'competition-factory';
 
 const privacyPolicy = {
   participant: {
+    '*': true, // keep every attribute not set to false
     contacts: false, // Hide contact information
-    addresses: false, // Hide addresses
+    person: { '*': true, addresses: false, contacts: false }, // Hide addresses
     individualParticipants: {
       // For pairs/teams
+      '*': true,
       contacts: false,
-      addresses: false,
+      person: { '*': true, addresses: false, contacts: false },
     },
   },
 };
@@ -65,6 +71,7 @@ const privacyPolicy = {
 // Apply privacy policy during publishing
 const { eventData } = engine.publishEvent({
   eventId,
+  returnEventData: true,
   policyDefinitions: { [policyConstants.POLICY_TYPE_PARTICIPANT]: privacyPolicy },
 });
 
@@ -76,19 +83,24 @@ const { eventData } = engine.publishEvent({
 
 ### Display Settings
 
-Control visibility of specific matchUp and schedule attributes:
+Control visibility of specific schedule attributes. Display settings are keyed by draw (`default` for every draw
+without its own entry); each draw's `scheduleDetails` lists the schedule attributes to show (`true`) or remove
+(`false`), for the `dates` given (an empty `dates` applies to any date):
 
-```js
+```ts
 const displaySettings = {
-  matchUps: {
-    scheduleDate: true,
-    scheduledTime: false, // Hide specific times
-    courtName: true,
-    courtOrder: false,
-  },
-  participants: {
-    addresses: false,
-    contacts: false,
+  draws: {
+    default: {
+      scheduleDetails: [
+        {
+          attributes: {
+            scheduledTime: false, // Hide specific times
+            courtOrder: false,
+          },
+          dates: [],
+        },
+      ],
+    },
   },
 };
 
@@ -97,7 +109,7 @@ engine.setEventDisplay({
   displaySettings,
 });
 
-// Settings applied when usePublishState: true in queries
+// scheduleDetails are applied to matchUp schedules when usePublishState: true in queries
 ```
 
 **API Reference:** [setEventDisplay](/docs/governors/publishing-governor#seteventdisplay)
@@ -106,14 +118,16 @@ engine.setEventDisplay({
 
 Apply privacy policies consistently:
 
-```js
+```ts
 const defaultPrivacyPolicy = {
   participant: {
+    '*': true,
     contacts: false,
-    addresses: false,
+    person: { '*': true, addresses: false, contacts: false },
     individualParticipants: {
+      '*': true,
       contacts: false,
-      addresses: false,
+      person: { '*': true, addresses: false, contacts: false },
     },
   },
 };
@@ -125,3 +139,6 @@ engine.attachPolicies({
   },
 });
 ```
+
+An attached privacy policy is applied to the event data that publishing builds. `getParticipants` applies only the
+policy passed in its own `policyDefinitions`.

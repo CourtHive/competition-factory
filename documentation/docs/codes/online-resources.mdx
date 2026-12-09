@@ -31,7 +31,7 @@ three subtypes are the CODES convention (adopted 2026-10-25):
 | `STREAM`          | a live stream of the matchUp, while it is being played            |
 | `STATS`           | a page of statistics for the matchUp (shot charts, point summary) |
 
-```js
+```ts
 matchUp.onlineResources = [
   {
     resourceType: 'URL',
@@ -71,7 +71,7 @@ passing the `matchUpId` and the `drawId` that contains it (tieMatchUps included)
 [`removeOnlineResource`](/docs/governors/tournament-governor#removeonlineresource). Each emits a `modifyMatchUp`
 notice, so subscribers refresh the matchUp.
 
-```js
+```ts
 engine.addOnlineResource({
   onlineResource: {
     resourceType: 'URL',

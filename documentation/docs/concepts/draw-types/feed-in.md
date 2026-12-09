@@ -21,7 +21,9 @@ Round 1:  P3 vs P4  -->  Winner                                    vs  P7 (fed i
 
 Key characteristics:
 
-- Each round after the first introduces new participants.
+- Rounds after the first introduce new participants only where the draw size needs them: a power-of-2 `drawSize`
+  generates a plain elimination with no fed positions, and a non-power-of-2 `drawSize` feeds participants into the
+  round(s) needed to reach a power of 2.
 - Fed-in participants face winners from previous rounds.
 - The number of participants fed into each round is configurable.
 
@@ -33,9 +35,9 @@ Key characteristics:
 
 ## Generation
 
-```js
+```ts
 const { drawDefinition } = engine.generateDrawDefinition({
-  drawSize: 16,
+  drawSize: 12, // 8 participants start in Round 1, 4 are fed into Round 2
   drawType: 'FEED_IN',
 });
 ```

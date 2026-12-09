@@ -34,23 +34,27 @@ Feed-in policies are used in draw types like:
 
 **Type:** `boolean` (optional)  
 **Default:** `false`  
-**Purpose:** Controls whether losers from the main draw final feed into the consolation
+**Purpose:** Controls whether the loser of the main draw final feeds into the consolation of a draw of 4 positions or
+fewer
 
-When `true`:
+It is read only when the drawSize is 4 or less. In larger draws it has no effect: whether the main final feeds is
+decided by the draw type (a `FEED_IN_CHAMPIONSHIP` of 8 or more links its final to the consolation; a
+`FIRST_MATCH_LOSER_CONSOLATION` links rounds 1 and 2 only).
+
+When `true` (drawSize 4 or less):
 
 - Loser of main draw final feeds into consolation structure
-- Used for FIRST_MATCH_LOSER_CONSOLATION (FMLC) draws
-- Creates link from final round of main to consolation
+- Creates link from final round of main to consolation (for FIRST_MATCH_LOSER_CONSOLATION, with the `FIRST_MATCHUP`
+  condition)
 
-When `false` (default):
+When `false` (default, drawSize 4 or less):
 
 - Main draw final loser does NOT feed to consolation
-- Standard feed-in championship behavior
-- Only pre-final round losers feed to consolation
+- Only round 1 losers feed to consolation
 
 **Examples:**
 
-```javascript
+```ts
 import { policyConstants } from 'competition-factory';
 const { POLICY_TYPE_FEED_IN } = policyConstants;
 
@@ -65,13 +69,13 @@ const standardFeedIn = {
 **Visual Comparison:**
 
 ```text
-FEED_IN_CHAMPIONSHIP:
+FEED_IN_CHAMPIONSHIP (32):
 Main Draw                    Consolation Draw
 Round 1 losers ───────────→  Consolation Round 1
 Round 2 losers ───────────→  Consolation Round 2
-Round 3 losers ───────────→  Consolation Round 3
-Semifinal losers ─────────→  Consolation Round 4
-Final loser      (2nd place, no consolation)
+Round 3 losers ───────────→  Consolation Round 4
+Semifinal losers ─────────→  Consolation Round 6
+Final loser ──────────────→  Consolation Round 8
 
 FIRST_MATCH_LOSER_CONSOLATION (FMLC):
 Main Draw                    Consolation Draw
@@ -103,20 +107,21 @@ Round 2: BYE holders play their FIRST MATCH
 Round 2: R1 winners play their SECOND MATCH
          → If they lose: eliminated (NOT first match loser)
 
-4-Player Draw with feedFromMainFinal: false (skipRounds = 1):
-Players A, B, C, D
-├─ MAIN: Only final (A vs B)
-└─ CONSOLATION: C and D (didn't play round 1)
-
-4-Player Draw with feedFromMainFinal: true (skipRounds = 0):
+4-Player FEED_IN_CHAMPIONSHIP with feedFromMainFinal: false (skipRounds = 1):
 Players A, B, C, D
 ├─ MAIN:
 │   ├─ Semi 1: A vs B (winner to final)
 │   ├─ Semi 2: C vs D (winner to final)
 │   └─ Final: Winner of Semi1 vs Winner of Semi2
-└─ CONSOLATION:
+└─ CONSOLATION (1 matchUp):
     └─ Loser of Semi1 vs Loser of Semi2
-    (Both losers are first match losers)
+
+4-Player FEED_IN_CHAMPIONSHIP with feedFromMainFinal: true (skipRounds = 0):
+Players A, B, C, D
+├─ MAIN: the same two semifinals and final
+└─ CONSOLATION (2 matchUps):
+    ├─ Round 1: Loser of Semi1 vs Loser of Semi2
+    └─ Round 2: Consolation round 1 winner vs the main final's loser (fed)
 ```
 
 **Notes:**
@@ -125,7 +130,8 @@ Players A, B, C, D
 - Round 2 links with FIRST_MATCHUP condition only feed players who had a BYE in round 1
 - This ensures only FIRST match losers feed, not second match losers
 - FRLC is simpler - only feeds from round 1, no special conditions
-- For 4-player draws, FMLC needs `feedFromMainFinal: true` to ensure first round happens
+- For 4-player draws, `feedFromMainFinal: true` adds a link from the main final (for FMLC, with the `FIRST_MATCHUP`
+  condition); without it only round 1 losers feed
 
 ---
 
@@ -160,7 +166,7 @@ The numbers represent which "segment" of losers feed into which part of the cons
 
 **Examples:**
 
-```javascript
+```ts
 // Simple 32-draw feed-in
 const simpleFeedPolicy = {
   roundGroupedOrder: [
@@ -186,7 +192,7 @@ const complexFeedPolicy = {
 
 **How Grouping Works:**
 
-```javascript
+```ts
 // Example: Round 3 with [1, 2]
 // Main draw round 3 has 4 matchUps (8 players, 4 losers)
 // Losers: L1, L2, L3, L4
@@ -210,7 +216,7 @@ const complexFeedPolicy = {
 
 In a MAIN structure with 64 participants in the first round, 32 participants will be fed into the CONSOLATION structure.
 
-```javascript
+```ts
 // Round 1: roundGroupedOrder: [1]
 // Specifies that all 32 participants should be treated as one group
 
@@ -228,14 +234,14 @@ In a MAIN structure with 64 participants in the first round, 32 participants wil
 // 8 players being fed
 // Start with 3rd division: [5, 6]
 // BOTTOM_UP reverses to: [6, 5]
-// Full order: [6, 5, 8, 7, 2, 1, 3, 4]
+// Full order: [6, 5, 8, 7, 2, 1, 4, 3]
 ```
 
 **128-Draw Example (From Original Documentation):**
 
 This example is sufficient to cover MAIN draw sizes up to 128. This is because the fifth element of the roundGroupedOrder array corresponds to the eighth round of a CONSOLATION structure. With a 128 MAIN structure, fed rounds contain 64, 32, 16, 8, 4 and 2 participants.
 
-```javascript
+```ts
 import { drawDefinitionConstants, policyConstants } from 'competition-factory';
 const { BOTTOM_UP, TOP_DOWN } = drawDefinitionConstants;
 const { POLICY_TYPE_FEED_IN } = policyConstants;
@@ -258,7 +264,7 @@ const feedPolicy = {
 
 **256-Draw Example (Professional Tournament):**
 
-```javascript
+```ts
 import { drawDefinitionConstants, policyConstants } from 'competition-factory';
 const { BOTTOM_UP, TOP_DOWN } = drawDefinitionConstants;
 const { POLICY_TYPE_FEED_IN } = policyConstants;
@@ -293,7 +299,7 @@ const pro256FeedPolicy = {
 - Order affects competitive balance in consolation
 - Wrong grouping can create unfair matchups
 - Testing recommended when customizing
-- Empty array `[]` means no feeding from that round
+- An empty array `[]` is the same as no entry: the round still feeds, in its feed profile's order
 - **Internal optimization:** The factory uses an internal method `reduceGroupOrder` to ensure the number of array elements is never greater than the number of participants being fed (handles varying draw sizes automatically)
 
 ---
@@ -317,7 +323,7 @@ Each element corresponds to a round in the main draw and specifies how losers fr
 
 **Default Behavior (no policy specified):**
 
-```javascript
+```text
 // Automatic alternation
 Round 1: TOP_DOWN    (odd)
 Round 2: BOTTOM_UP   (even)
@@ -328,7 +334,7 @@ Round 4: BOTTOM_UP   (even)
 
 **Examples:**
 
-```javascript
+```ts
 import { drawDefinitionConstants, policyConstants } from 'competition-factory';
 const { BOTTOM_UP, TOP_DOWN } = drawDefinitionConstants;
 const { POLICY_TYPE_FEED_IN } = policyConstants;
@@ -388,7 +394,7 @@ Loser D → Position 5
 
 **Practical Example:**
 
-```javascript
+```ts
 // 32-draw FEED_IN_CHAMPIONSHIP
 
 // Main Draw Round 1: 16 matchUps → 16 losers
@@ -408,7 +414,7 @@ Loser D → Position 5
 
 **Advanced Usage with groupedOrder:**
 
-```javascript
+```ts
 const advancedFeedPolicy = {
   [POLICY_TYPE_FEED_IN]: {
     roundGroupedOrder: [
@@ -445,7 +451,7 @@ const advancedFeedPolicy = {
 
 When no feed-in policy is provided, the engine uses automatic defaults:
 
-```javascript
+```ts
 // Automatic behavior
 const automaticDefaults = {
   feedFromMainFinal: false,
@@ -459,11 +465,12 @@ const automaticDefaults = {
 
 **Default Feed Profile Calculation:**
 
-```javascript
+```ts
 // From source code: feedInLinks.ts
-const feedProfile = roundFeedProfiles?.[roundNumber - 1]
-  ? roundFeedProfiles[roundNumber - 1]
-  : (roundNumber % 2 && TOP_DOWN) || BOTTOM_UP;
+const feedProfileOf = (roundNumber: number, roundFeedProfiles?: string[]) =>
+  roundFeedProfiles?.[roundNumber - 1]
+    ? roundFeedProfiles[roundNumber - 1]
+    : (roundNumber % 2 && TOP_DOWN) || BOTTOM_UP;
 
 // Meaning:
 // Round 1 (odd): TOP_DOWN
@@ -494,7 +501,7 @@ Use defaults when:
 
 ### Basic Usage - Standard Feed-In Championship
 
-```javascript
+```ts
 import { tournamentEngine } from 'competition-factory';
 import { drawDefinitionConstants, policyConstants } from 'competition-factory';
 const { BOTTOM_UP, FEED_IN_CHAMPIONSHIP, TOP_DOWN } = drawDefinitionConstants;
@@ -513,19 +520,18 @@ tournamentEngine.generateDrawDefinition({
   drawType: FEED_IN_CHAMPIONSHIP,
   policyDefinitions: feedPolicy,
   drawSize: 32,
-  participants: myParticipants,
-  // ...
+  eventId, // the draw is generated from the event's entries
 });
 ```
 
 ### FMLC (First Match Loser Consolation)
 
-```javascript
+```ts
 import { drawDefinitionConstants, policyConstants } from 'competition-factory';
 const { FIRST_MATCH_LOSER_CONSOLATION } = drawDefinitionConstants;
 const { POLICY_TYPE_FEED_IN } = policyConstants;
 
-// FMLC policy - feed from main final
+// FMLC policy (feedFromMainFinal is read only when drawSize <= 4)
 const fmlcPolicy = {
   [POLICY_TYPE_FEED_IN]: {
     feedFromMainFinal: true,
@@ -541,14 +547,14 @@ tournamentEngine.generateDrawDefinition({
 });
 
 // Result:
-// - Main structure: 16 players
-// - Consolation structure: All losers including final
-// - Special link condition for final loser
+// - Main structure: 16 positions
+// - Consolation structure: round 1 losers, and round 2 losers who had a round 1 BYE (FIRST_MATCHUP condition)
+// - feedFromMainFinal has no effect at drawSize 16: the main final does not feed
 ```
 
 ### 64-Draw with Custom Grouping
 
-```javascript
+```ts
 import { drawDefinitionConstants, policyConstants } from 'competition-factory';
 const { BOTTOM_UP, FEED_IN_CHAMPIONSHIP, TOP_DOWN } = drawDefinitionConstants;
 const { POLICY_TYPE_FEED_IN } = policyConstants;
@@ -583,7 +589,7 @@ tournamentEngine.generateDrawDefinition({
 
 ### 128-Draw Professional Tournament
 
-```javascript
+```ts
 import { drawDefinitionConstants, policyConstants } from 'competition-factory';
 const { BOTTOM_UP, FEED_IN_CHAMPIONSHIP, TOP_DOWN } = drawDefinitionConstants;
 const { POLICY_TYPE_FEED_IN } = policyConstants;
@@ -613,7 +619,7 @@ tournamentEngine.generateDrawDefinition({
 
 ### 256-Draw with Complex Grouping
 
-```javascript
+```ts
 import { drawDefinitionConstants, policyConstants } from 'competition-factory';
 const { BOTTOM_UP, FEED_IN_CHAMPIONSHIP, TOP_DOWN } = drawDefinitionConstants;
 const { POLICY_TYPE_FEED_IN } = policyConstants;
@@ -643,7 +649,7 @@ tournamentEngine.generateDrawDefinition({
 
 ### Feed-In to Specific Round
 
-```javascript
+```ts
 import { drawDefinitionConstants, policyConstants } from 'competition-factory';
 const { BOTTOM_UP, FEED_IN_CHAMPIONSHIP_TO_SF, TOP_DOWN } = drawDefinitionConstants;
 const { POLICY_TYPE_FEED_IN } = policyConstants;
@@ -655,7 +661,7 @@ const feedToSFPolicy = {
       TOP_DOWN,
       BOTTOM_UP,
       BOTTOM_UP,
-      // Only 3 rounds feed (up to SF)
+      // round 4 (the semifinal) is not listed: it takes the default, BOTTOM_UP
     ],
   },
 };
@@ -668,14 +674,14 @@ tournamentEngine.generateDrawDefinition({
 });
 
 // Result:
-// - Rounds 1-3 losers feed to consolation
-// - Semifinal and final losers do NOT feed
+// - Rounds 1-4 losers feed to consolation, the semifinal losers included
+// - The final's loser does NOT feed
 // - Consolation ends at specific round
 ```
 
 ### Using with Other Policies
 
-```javascript
+```ts
 import { TEMPLATE_SEEDING_ITF } from '@courthive/competition-catalogue';
 import { drawDefinitionConstants, fixtures, policyConstants } from 'competition-factory';
 const { BOTTOM_UP, FEED_IN_CHAMPIONSHIP, TOP_DOWN } = drawDefinitionConstants;
@@ -705,14 +711,19 @@ tournamentEngine.generateDrawDefinition({
 
 ### Scenario 1: Professional 64-Draw Feed-In Championship
 
-```javascript
+```ts
 import { tournamentEngine } from 'competition-factory';
 import { drawDefinitionConstants, policyConstants } from 'competition-factory';
 const { BOTTOM_UP, FEED_IN_CHAMPIONSHIP, SEPARATE, TOP_DOWN } = drawDefinitionConstants;
 const { POLICY_TYPE_FEED_IN, POLICY_TYPE_SEEDING } = policyConstants;
 
 // Setup: Professional tournament with 64 players
-const players = [...]; // 64 professional players
+// (16 of them ranked in the OPEN category)
+const { participants: players } = mocksEngine.generateParticipants({
+  category: { categoryName: 'OPEN' },
+  scaledParticipantsCount: 16,
+  participantsCount: 64,
+});
 
 // Create comprehensive policy
 const proTournamentPolicy = {
@@ -721,57 +732,59 @@ const proTournamentPolicy = {
     validSeedPositions: { ignore: true },
     duplicateSeedNumbers: false, // Pro tournament - unique seeds
     drawSizeProgression: true,
-    seedsCountThresholds: [
-      { drawSize: 64, minimumParticipantCount: 48, seedsCount: 16 }
-    ]
+    seedsCountThresholds: [{ drawSize: 64, minimumParticipantCount: 48, seedsCount: 16 }],
   },
   [POLICY_TYPE_FEED_IN]: {
     roundGroupedOrder: [
-      [1],         // R1: 32 losers, all together
-      [1],         // R2: 16 losers, all together
-      [1, 2],      // R3: 8 losers, split into halves
+      [1], // R1: 32 losers, all together
+      [1], // R2: 16 losers, all together
+      [1, 2], // R3: 8 losers, split into halves
       [1, 2, 3, 4], // R4: 4 losers, split into quarters
-      [1, 2]       // R5: 2 losers, split into halves
+      [1, 2], // R5: 2 losers, split into halves
     ],
     roundFeedProfiles: [
-      TOP_DOWN,    // R1 feeds from top
-      BOTTOM_UP,   // R2 feeds from bottom
-      BOTTOM_UP,   // R3 feeds from bottom
-      BOTTOM_UP,   // R4 feeds from bottom
-      BOTTOM_UP    // R5 feeds from bottom
-    ]
-  }
+      TOP_DOWN, // R1 feeds from top
+      BOTTOM_UP, // R2 feeds from bottom
+      BOTTOM_UP, // R3 feeds from bottom
+      BOTTOM_UP, // R4 feeds from bottom
+      BOTTOM_UP, // R5 feeds from bottom
+    ],
+  },
 };
 
 // Create tournament
 tournamentEngine.newTournamentRecord({
-  tournamentName: 'Professional Open'
+  tournamentName: 'Professional Open',
 });
+tournamentEngine.addParticipants({ participants: players });
 
-const eventId = tournamentEngine.addEvent({
-  eventName: 'Men Singles'
-}).eventId;
+const { event } = tournamentEngine.addEvent({
+  event: { eventName: 'Men Singles', category: { categoryName: 'OPEN' } },
+});
+const { eventId } = event;
 
 // Add entries
 tournamentEngine.addEventEntries({
   eventId,
-  participantIds: players.map(p => p.participantId)
+  participantIds: players.map((p) => p.participantId),
 });
 
-// Generate draw
-const { drawId } = tournamentEngine.generateDrawDefinition({
+// Generate draw, and add it to the event
+const { drawDefinition } = tournamentEngine.generateDrawDefinition({
   eventId,
   drawType: FEED_IN_CHAMPIONSHIP,
   policyDefinitions: proTournamentPolicy,
+  seedByRanking: true, // seeded by the OPEN ranking
   drawSize: 64,
-  seedsCount: 16
+  seedsCount: 16,
 });
+tournamentEngine.addDrawDefinition({ eventId, drawDefinition });
 
 // Result:
 // - Main structure: 64 players, 16 seeds (SEPARATE positioning)
-// - Consolation structure: All losers except finalist and champion
+// - Consolation structure: every loser, the losing finalist included (all six MAIN rounds feed)
 // - Round 1: 32 losers feed TOP_DOWN
-// - Round 2-5: Losers feed BOTTOM_UP with grouping
+// - Rounds 2-6: Losers feed BOTTOM_UP (round 6 by default) with grouping
 // - Consolation champion determined (3rd place equivalent)
 ```
 
@@ -779,13 +792,18 @@ const { drawId } = tournamentEngine.generateDrawDefinition({
 
 ### Scenario 2: Club Tournament FMLC (First MATCH Losers Get Second Chance)
 
-```javascript
+```ts
 import { drawDefinitionConstants, policyConstants } from 'competition-factory';
 const { CLUSTER, FIRST_MATCH_LOSER_CONSOLATION } = drawDefinitionConstants;
 const { POLICY_TYPE_SEEDING } = policyConstants;
 
 // 14 club players (16 draw with 2 BYEs)
-const clubPlayers = [...]; // 14 players
+// (4 of them ranked in the OPEN category)
+const { participants: clubPlayers } = mocksEngine.generateParticipants({
+  category: { categoryName: 'OPEN' },
+  scaledParticipantsCount: 4,
+  participantsCount: 14,
+});
 
 // Club FMLC policy
 const clubFMLCPolicy = {
@@ -794,34 +812,36 @@ const clubFMLCPolicy = {
     validSeedPositions: { ignore: true },
     duplicateSeedNumbers: false,
     drawSizeProgression: true,
-    seedsCountThresholds: [
-      { drawSize: 16, minimumParticipantCount: 12, seedsCount: 4 }
-    ]
-  }
+    seedsCountThresholds: [{ drawSize: 16, minimumParticipantCount: 12, seedsCount: 4 }],
+  },
 };
 
 // Create tournament
 tournamentEngine.newTournamentRecord({
-  tournamentName: 'Club Championships'
+  tournamentName: 'Club Championships',
 });
+tournamentEngine.addParticipants({ participants: clubPlayers });
 
-const eventId = tournamentEngine.addEvent({
-  eventName: 'Singles'
-}).eventId;
+const { event } = tournamentEngine.addEvent({
+  event: { eventName: 'Singles', category: { categoryName: 'OPEN' } },
+});
+const { eventId } = event;
 
 tournamentEngine.addEventEntries({
   eventId,
-  participantIds: clubPlayers.map(p => p.participantId)
+  participantIds: clubPlayers.map((p) => p.participantId),
 });
 
-// Generate FMLC draw
-const { drawId } = tournamentEngine.generateDrawDefinition({
+// Generate FMLC draw, and add it to the event
+const { drawDefinition } = tournamentEngine.generateDrawDefinition({
   eventId,
   drawType: FIRST_MATCH_LOSER_CONSOLATION,
   policyDefinitions: clubFMLCPolicy,
+  seedByRanking: true,
   drawSize: 16,
-  seedsCount: 4
+  seedsCount: 4,
 });
+tournamentEngine.addDrawDefinition({ eventId, drawDefinition });
 
 // Result:
 // - Main structure: 16 positions, 14 players, 2 BYEs
@@ -849,13 +869,13 @@ const { drawId } = tournamentEngine.generateDrawDefinition({
 
 ### Scenario 3: College Conference Championship (128 Draw)
 
-```javascript
+```ts
 import { drawDefinitionConstants, policyConstants } from 'competition-factory';
 const { BOTTOM_UP, FEED_IN_CHAMPIONSHIP, SEPARATE, TOP_DOWN } = drawDefinitionConstants;
 const { POLICY_TYPE_FEED_IN, POLICY_TYPE_SEEDING } = policyConstants;
 
 // 128 college players from conference
-const collegePlayers = [...]; // 128 players
+const { participants: collegePlayers } = mocksEngine.generateParticipants({ participantsCount: 128 });
 
 // College conference policy
 const collegePolicy = {
@@ -864,49 +884,47 @@ const collegePolicy = {
     validSeedPositions: { ignore: true },
     duplicateSeedNumbers: true,
     drawSizeProgression: true,
-    seedsCountThresholds: [
-      { drawSize: 128, minimumParticipantCount: 96, seedsCount: 32 }
-    ]
+    seedsCountThresholds: [{ drawSize: 128, minimumParticipantCount: 96, seedsCount: 32 }],
   },
   [POLICY_TYPE_FEED_IN]: {
     roundGroupedOrder: [
-      [1],                      // R1: 64 losers
-      [1],                      // R2: 32 losers
-      [1, 2],                   // R3: 16 losers, halves
-      [3, 4, 1, 2],             // R4: 8 losers, quarters reordered
+      [1], // R1: 64 losers
+      [1], // R2: 32 losers
+      [1, 2], // R3: 16 losers, halves
+      [3, 4, 1, 2], // R4: 8 losers, quarters reordered
       [2, 1, 4, 3, 6, 5, 8, 7], // R5: 4 losers, eighths alternating
-      [1]                       // R6: 2 losers
+      [1], // R6: 2 losers
     ],
-    roundFeedProfiles: [
-      TOP_DOWN,
-      BOTTOM_UP,
-      BOTTOM_UP,
-      BOTTOM_UP,
-      BOTTOM_UP,
-      BOTTOM_UP,
-      BOTTOM_UP
-    ]
-  }
+    roundFeedProfiles: [TOP_DOWN, BOTTOM_UP, BOTTOM_UP, BOTTOM_UP, BOTTOM_UP, BOTTOM_UP, BOTTOM_UP],
+  },
 };
 
 // Create tournament
 tournamentEngine.newTournamentRecord({
-  tournamentName: 'Conference Championships'
+  tournamentName: 'Conference Championships',
+});
+tournamentEngine.addParticipants({ participants: collegePlayers });
+
+const { event } = tournamentEngine.addEvent({
+  event: { eventName: 'Men Singles' },
+});
+const { eventId } = event;
+
+// The draw is generated from the event's entries
+tournamentEngine.addEventEntries({
+  eventId,
+  participantIds: collegePlayers.map((p) => p.participantId),
 });
 
-const eventId = tournamentEngine.addEvent({
-  eventName: 'Men Singles'
-}).eventId;
-
-// Generate draw
-const { drawId } = tournamentEngine.generateDrawDefinition({
+// Generate draw, and add it to the event
+const { drawDefinition } = tournamentEngine.generateDrawDefinition({
   eventId,
   drawType: FEED_IN_CHAMPIONSHIP,
   policyDefinitions: collegePolicy,
-  participants: collegePlayers,
   drawSize: 128,
-  seedsCount: 32
+  seedsCount: 32,
 });
+tournamentEngine.addDrawDefinition({ eventId, drawDefinition });
 
 // Result:
 // - Main: 128 players, 32 seeds
@@ -919,15 +937,18 @@ const { drawId } = tournamentEngine.generateDrawDefinition({
 
 ### Scenario 4: Club Tournament Feed-In (32 Draw)
 
-```javascript
+```ts
 import { drawDefinitionConstants, policyConstants } from 'competition-factory';
 const { BOTTOM_UP, CLUSTER, FEED_IN_CHAMPIONSHIP, TOP_DOWN } = drawDefinitionConstants;
 const { POLICY_TYPE_FEED_IN, POLICY_TYPE_SEEDING } = policyConstants;
 
 // 28 club members
-const clubMembers = [
-  // 28 players with club rankings
-];
+// (8 of them ranked in the OPEN category)
+const { participants: clubMembers } = mocksEngine.generateParticipants({
+  category: { categoryName: 'OPEN' },
+  scaledParticipantsCount: 8,
+  participantsCount: 28,
+});
 
 // Simple club policy
 const clubPolicy = {
@@ -948,31 +969,35 @@ const clubPolicy = {
 tournamentEngine.newTournamentRecord({
   tournamentName: 'Club Championships',
 });
+tournamentEngine.addParticipants({ participants: clubMembers });
 
-const eventId = tournamentEngine.addEvent({
-  eventName: 'Open Singles',
-}).eventId;
+const { event } = tournamentEngine.addEvent({
+  event: { eventName: 'Open Singles', category: { categoryName: 'OPEN' } },
+});
+const { eventId } = event;
 
 tournamentEngine.addEventEntries({
   eventId,
   participantIds: clubMembers.map((p) => p.participantId),
 });
 
-// Generate draw
-const { drawId } = tournamentEngine.generateDrawDefinition({
+// Generate draw, and add it to the event
+const { drawDefinition } = tournamentEngine.generateDrawDefinition({
   eventId,
   drawType: FEED_IN_CHAMPIONSHIP,
   policyDefinitions: clubPolicy,
+  seedByRanking: true,
   drawSize: 32,
   seedsCount: 8,
   // 28 participants → 4 BYEs
 });
+tournamentEngine.addDrawDefinition({ eventId, drawDefinition });
 
 // Result:
 // - Main: 32 positions, 28 players, 8 seeds, 4 BYEs
-// - Consolation: All losers except finalists
+// - Consolation: every loser, the losing finalist included
 // - Simple feed pattern appropriate for club level
-// - Everyone except top 2 finishers plays in consolation
+// - Everyone except the champion plays in consolation
 ```
 
 ---
@@ -1012,7 +1037,7 @@ Effect on competitive balance and bracket aesthetics
 
 **Simple vs Complex:**
 
-```javascript
+```ts
 // Simple (small draws ≤32)
 roundGroupedOrder: [[1], [1], [1, 2]];
 
@@ -1035,8 +1060,8 @@ Feed-in draws create **DrawLink** objects:
   },
   target: {
     structureId: 'consolation-structure-id',
-    roundNumber: 2,
-    feedProfile: 'BOTTOM_UP',
+    roundNumber: 4, // a 32 FEED_IN_CHAMPIONSHIP: main round 3 feeds consolation round 4
+    feedProfile: 'TOP_DOWN',
     groupedOrder: [1, 2]
   },
   linkCondition: 'FIRST_MATCHUP' // Optional, for FMLC
@@ -1056,13 +1081,13 @@ Feed-in draws create **DrawLink** objects:
 
 **How rounds map from main to consolation:**
 
-```javascript
-// 32-draw example:
-Main Round 1 (16 matchUps) → Consolation Round 1 (16 positions)
-Main Round 2 (8 matchUps)  → Consolation Round 1 (fills remaining)
-Main Round 3 (4 matchUps)  → Consolation Round 2
-Main Round 4 (2 matchUps)  → Consolation Round 3
-Main Round 5 (1 matchUp)   → Does not feed (final)
+```text
+// 32-draw FEED_IN_CHAMPIONSHIP example:
+Main Round 1 (16 matchUps) → Consolation Round 1
+Main Round 2 (8 matchUps)  → Consolation Round 2
+Main Round 3 (4 matchUps)  → Consolation Round 4
+Main Round 4 (2 matchUps)  → Consolation Round 6
+Main Round 5 (1 matchUp)   → Consolation Round 8 (the final's loser)
 
 // Formula after first two rounds:
 targetRound = roundNumber <= 2
@@ -1090,24 +1115,13 @@ targetRound = roundNumber <= 2
 
 ### Validation Rules
 
-The engine validates:
+The engine does not validate the feed-in policy: its values are read as given when the links are generated, with no
+check and no warning.
 
-1. **roundFeedProfiles:**
-   - Length should match feeding rounds count
-   - Each value must be TOP_DOWN or BOTTOM_UP
-
-2. **roundGroupedOrder:**
-   - Each array should have valid group numbers
-   - Group numbers should be sequential or follow pattern
-   - Empty arrays allowed (no feeding from that round)
-
-3. **feedFromMainFinal:**
-   - Must be boolean
-   - Affects final round link creation
-
-4. **Draw Type Compatibility:**
-   - Policy only applies to feed-in draw types
-   - Warning if used with non-applicable draw type
+1. **roundFeedProfiles:** a round with no entry takes the default (TOP_DOWN for odd rounds, BOTTOM_UP for even)
+2. **roundGroupedOrder:** a round with no entry, or an empty array, feeds in its feed profile's order
+3. **feedFromMainFinal:** read only when the drawSize is 4 or less
+4. **Draw Type Compatibility:** the policy is read only by feed-in draw types; any other draw type ignores it
 
 ---
 
@@ -1115,7 +1129,7 @@ The engine validates:
 
 **1. Wrong Feed Direction:**
 
-```javascript
+```ts
 // ❌ All TOP_DOWN (not recommended)
 roundFeedProfiles: [TOP_DOWN, TOP_DOWN, TOP_DOWN];
 
@@ -1125,19 +1139,23 @@ roundFeedProfiles: [TOP_DOWN, BOTTOM_UP, BOTTOM_UP];
 
 **2. Mismatched Array Lengths:**
 
-```javascript
+```ts
 // ❌ Mismatch
-roundGroupedOrder: [[1], [1], [1, 2]],  // 3 rounds
-roundFeedProfiles: [TOP_DOWN, BOTTOM_UP] // 2 rounds - Missing!
+const mismatched = {
+  roundGroupedOrder: [[1], [1], [1, 2]], // 3 rounds
+  roundFeedProfiles: [TOP_DOWN, BOTTOM_UP], // 2 rounds: round 3 falls back to the default, TOP_DOWN
+};
 
 // ✅ Matched
-roundGroupedOrder: [[1], [1], [1, 2]],
-roundFeedProfiles: [TOP_DOWN, BOTTOM_UP, BOTTOM_UP]
+const matched = {
+  roundGroupedOrder: [[1], [1], [1, 2]],
+  roundFeedProfiles: [TOP_DOWN, BOTTOM_UP, BOTTOM_UP],
+};
 ```
 
 **3. Complex Grouping without Testing:**
 
-```javascript
+```ts
 // ❌ Complex pattern without validation
 roundGroupedOrder: [[2, 1, 4, 3, 6, 5, 8, 7]],
 
@@ -1147,17 +1165,21 @@ roundGroupedOrder: [[2, 1, 4, 3, 6, 5, 8, 7]],
 
 **4. Using with Wrong Draw Type:**
 
-```javascript
+```ts
+const feedPolicy = { [POLICY_TYPE_FEED_IN]: { roundFeedProfiles: [TOP_DOWN, BOTTOM_UP, BOTTOM_UP] } };
+
 // ❌ Feed policy with elimination
 tournamentEngine.generateDrawDefinition({
   drawType: 'SINGLE_ELIMINATION', // No consolation!
   policyDefinitions: feedPolicy, // Policy ignored
+  drawSize: 16,
 });
 
 // ✅ Feed policy with feed-in draw
 tournamentEngine.generateDrawDefinition({
   drawType: FEED_IN_CHAMPIONSHIP,
   policyDefinitions: feedPolicy,
+  drawSize: 16,
 });
 ```
 
@@ -1175,7 +1197,7 @@ Feed-in policy works with:
 
 **Example Integration:**
 
-```javascript
+```ts
 import { TEMPLATE_SEEDING_ITF } from '@courthive/competition-catalogue';
 import { drawDefinitionConstants, fixtures, policyConstants } from 'competition-factory';
 const { BOTTOM_UP, FEED_IN_CHAMPIONSHIP, TOP_DOWN } = drawDefinitionConstants;
@@ -1210,7 +1232,9 @@ inside the factory, but exported neither as a root name nor through any governor
 consumer cannot call it. Described here because it explains how feed arms connect; if you need it
 from a consumer, that is a request to export it.
 
-```javascript
+<!-- docs-fences:partial — getStructureLinks is internal: the package does not export it -->
+
+```ts
 // Shape only — not importable from the package.
 const { links } = getStructureLinks({
   drawDefinition,
@@ -1224,9 +1248,18 @@ const { links } = getStructureLinks({
 
 Gets all matchUps from a structure (main or consolation).
 
-```javascript
+```ts
+// a feed-in draw, added to an event
+const { drawDefinition } = tournamentEngine.generateDrawDefinition({
+  drawType: FEED_IN_CHAMPIONSHIP,
+  drawSize: 16,
+  eventId,
+});
+tournamentEngine.addDrawDefinition({ eventId, drawDefinition });
+const consolationStructureId = drawDefinition.structures.find(({ stage }) => stage === CONSOLATION).structureId;
+
 tournamentEngine.getAllStructureMatchUps({
-  drawId,
+  drawId: drawDefinition.drawId,
   structureId: consolationStructureId,
 });
 ```
@@ -1239,7 +1272,9 @@ tournamentEngine.getAllStructureMatchUps({
 
 Primary method for creating feed-in draws.
 
-```javascript
+```ts
+const feedPolicy = { roundFeedProfiles: [TOP_DOWN, BOTTOM_UP, BOTTOM_UP] };
+
 tournamentEngine.generateDrawDefinition({
   drawType: FEED_IN_CHAMPIONSHIP,
   policyDefinitions: { [POLICY_TYPE_FEED_IN]: feedPolicy },
@@ -1266,7 +1301,7 @@ The **Feed-In Policy** controls how losers transition from main to consolation s
 
 **Three Key Attributes:**
 
-1. **`feedFromMainFinal`** - Whether final loser feeds to consolation
+1. **`feedFromMainFinal`** - Whether the final loser feeds to consolation, in a draw of 4 positions or fewer
 2. **`roundGroupedOrder`** - How losers from same round are grouped and ordered
 3. **`roundFeedProfiles`** - Direction (TOP_DOWN/BOTTOM_UP) for each round
 
@@ -1280,7 +1315,8 @@ The **Feed-In Policy** controls how losers transition from main to consolation s
 
 - Alternates TOP_DOWN (odd rounds) and BOTTOM_UP (even rounds)
 - Sequential grouping (no complex reordering)
-- Final loser does NOT feed
+- In a draw of 4 positions or fewer the final loser does NOT feed; above that the draw type decides (a
+  `FEED_IN_CHAMPIONSHIP` of 8 or more feeds it)
 
 **Best Practices:**
 
@@ -1290,4 +1326,4 @@ The **Feed-In Policy** controls how losers transition from main to consolation s
 - Match array lengths (groupedOrder and feedProfiles)
 - Coordinate with seeding policy
 
-The policy ensures fair consolation structures where all players (except top 2) have opportunity to compete for consolation title, maintaining competitive balance and player satisfaction throughout the tournament.
+The policy ensures fair consolation structures where eliminated players have the opportunity to compete for the consolation title, maintaining competitive balance and player satisfaction throughout the tournament.

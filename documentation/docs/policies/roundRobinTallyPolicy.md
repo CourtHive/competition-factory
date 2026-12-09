@@ -59,9 +59,8 @@ The tiebreaking algorithm works as follows:
 
 **When 3+ participants are tied:**
 
-- Calculate statistics among only the tied participants
-- Look for clear separation
-- If circular tie (A>B>C>A): move to next directive
+- The default head-to-head reads a pair only, so it is passed over (unreported)
+- The `tallyDirectives` decide; a directive with `idsFilter: true` calculates among only the tied participants
 
 **Head-to-head is applied BEFORE tallyDirectives** unless explicitly disabled via `headToHead: { disabled: true }`.
 
@@ -135,14 +134,18 @@ it excludes any other walkover.
 
 **Global scope (idsFilter: false):**
 
-```javascript
+<!-- docs-fences:partial — the formula the directive computes, not runnable code -->
+
+```ts
 // Calculate from ALL group matches
 matchUpsPct = matchUpsWon / (matchUpsWon + matchUpsLost);
 ```
 
 **Filtered scope (idsFilter: true):**
 
-```javascript
+<!-- docs-fences:partial — the formula the directive computes, not runnable code -->
+
+```ts
 // Calculate from ONLY matches among tied participants
 // Example: If A, B, C are tied, only count A-B, A-C, B-C matches
 matchUpsPct = matchUpsWon_amongTied / (matchUpsWon_amongTied + matchUpsLost_amongTied);
@@ -152,7 +155,9 @@ matchUpsPct = matchUpsWon_amongTied / (matchUpsWon_amongTied + matchUpsLost_amon
 
 **Participant-based (groupTotals: false - default):**
 
-```javascript
+<!-- docs-fences:partial — the formula the tally computes, not runnable code -->
+
+```ts
 gamesPct = gamesWon / (gamesWon + gamesLost);
 // Each participant's denominator is their own games
 // Sum of all gamesPct can exceed 1.0
@@ -160,7 +165,9 @@ gamesPct = gamesWon / (gamesWon + gamesLost);
 
 **Group-based (groupTotals: true):**
 
-```javascript
+<!-- docs-fences:partial — the formula the tally computes, not runnable code -->
+
+```ts
 totalGroupGames = sum of all gamesWon by all participants
 gamesPct = gamesWon / totalGroupGames
 // Sum of all gamesPct = 1.0
@@ -170,7 +177,9 @@ gamesPct = gamesWon / totalGroupGames
 
 Directives are applied sequentially:
 
-```javascript
+<!-- docs-fences:partial — pseudo-code of the standings engine's directive loop -->
+
+```ts
 for (const directive of tallyDirectives) {
   // 1. Check maxParticipants threshold
   if (directive.maxParticipants && tiedCount > directive.maxParticipants) {
@@ -203,8 +212,10 @@ for (const directive of tallyDirectives) {
 
 Percentages are calculated with configurable precision:
 
-```javascript
-const precision = Math.pow(10, tallyPolicy?.precision || 3);
+<!-- docs-fences:partial — a sketch of the rounding the standings engine applies -->
+
+```ts
+const precision = Math.pow(10, tallyPolicy?.precision ?? 3); // 'EXACT' is not rounded
 // precision: 3 → 1000 → 0.667
 // precision: 5 → 100000 → 0.66667
 
@@ -282,7 +293,7 @@ type RoundRobinTallyPolicy = {
 
 **Standard tiebreaking procedure:**
 
-```javascript
+```ts
 import { fixtures } from 'competition-factory';
 const { POLICY_ROUND_ROBIN_TALLY_DEFAULT } = fixtures.policies;
 
@@ -328,7 +339,7 @@ const policy = POLICY_ROUND_ROBIN_TALLY_DEFAULT[POLICY_TYPE_ROUND_ROBIN_TALLY];
 
 **Junior Team Tennis format:**
 
-```javascript
+```ts
 import { TEMPLATE_ROUND_ROBIN_TALLY_JTT } from '@courthive/competition-catalogue';
 import { fixtures } from 'competition-factory';
 
@@ -357,7 +368,7 @@ import { fixtures } from 'competition-factory';
 
 **Tournament of Champions format:**
 
-```javascript
+```ts
 import { TEMPLATE_ROUND_ROBIN_TALLY_TOC } from '@courthive/competition-catalogue';
 import { fixtures } from 'competition-factory';
 
@@ -475,7 +486,7 @@ The regulations name no step after the World Ranking.
 
 **Example:**
 
-```javascript
+```ts
 const policy = {
   [POLICY_TYPE_ROUND_ROBIN_TALLY]: {
     groupOrderKey: 'gamesWon', // Group by total games won
@@ -492,7 +503,7 @@ const policy = {
 
 **Structure:**
 
-```javascript
+```ts
 {
   attribute: string;        // Statistic to compare
   idsFilter?: boolean;      // Scope to tied participants only
@@ -545,7 +556,7 @@ const policy = {
 
 **Example:**
 
-```javascript
+```ts
 tallyDirectives: [
   // Stage 1: Overall group performance
   { attribute: 'gamesPct', idsFilter: false },
@@ -570,7 +581,7 @@ tallyDirectives: [
 
 **Example:**
 
-```javascript
+```ts
 tallyDirectives: [
   { attribute: 'gamesWon', reversed: false }, // Most games won
   { attribute: 'gamesLost', reversed: true }, // Fewest games lost
@@ -585,7 +596,7 @@ tallyDirectives: [
 
 **Common usage:**
 
-```javascript
+```ts
 {
   attribute: 'matchUpsPct',
   idsFilter: true,
@@ -623,7 +634,7 @@ gamesPct = gamesWon / (total games played by all participants)
 
 **Example:**
 
-```javascript
+```ts
 tallyDirectives: [
   {
     attribute: 'gamesPct',
@@ -635,7 +646,7 @@ tallyDirectives: [
 
 **Or set at top level:**
 
-```javascript
+```ts
 {
   groupTotalGamesPlayed: true,  // All gamesPct calculations
   groupTotalSetsPlayed: true,   // All setsPct calculations
@@ -651,11 +662,11 @@ tallyDirectives: [
 **Default behavior:**
 
 - When 2 participants tied: Compare their head-to-head record
-- When 3+ participants tied: Try to separate with head-to-head among all tied
+- When 3+ participants tied: head-to-head is passed over (it reads a pair only) and the `tallyDirectives` decide
 
 **Disable completely:**
 
-```javascript
+```ts
 {
   headToHead: { disabled: true },
   tallyDirectives: [
@@ -722,7 +733,7 @@ What happens to a set no directive splits.
 - `'LOT'`: a draw seeded by the structure (a group) or the season and tier (a season table). The same seed always
   draws the same order, and the report records the seed.
 
-```js
+```ts
 {
   onSplit: 'CONTINUE',
   terminal: 'LOT',
@@ -746,7 +757,7 @@ What happens to a set no directive splits.
 
 **Example:**
 
-```javascript
+```ts
 {
   precision: 5,  // Results: 0.66667 instead of 0.667
 }
@@ -807,7 +818,7 @@ being sorted, the common opponents are the participants every member of the set 
 its win percentage over every meeting with them, a draw counting `drawCredit` (default 0.5). No member of the set is a
 common opponent of the others, so the meetings among the tied are not counted; head-to-head is a separate directive.
 
-```js
+```ts
 { attribute: 'commonOpponents', minSample: 4 }
 ```
 
@@ -825,16 +836,24 @@ season derives them instead: `getSeasonStandings({ combine: true })` orders a pa
 matchUps with the grouping `tier` (see [Seasons](../concepts/season.md#getseasonstandings)). Elsewhere they are passed to
 `tallyParticipantResults` (and the ordering core) by name:
 
-```js
-tallyParticipantResults({
+```ts
+const { tournamentRecord } = mocksEngine.generateTournamentRecord({
+  drawProfiles: [{ drawType: 'ROUND_ROBIN', drawSize: 4 }],
+  completeAllMatchUps: true,
+});
+tournamentEngine.setState(tournamentRecord);
+const { matchUps } = tournamentEngine.allTournamentMatchUps();
+const [A, B, C, D] = [...new Set(matchUps.flatMap((matchUp) => matchUp.sides.map((side) => side.participantId)))];
+
+tournamentEngine.tallyParticipantResults({
   matchUps,
-  policyDefinitions,
+  policyDefinitions: POLICY_ROUND_ROBIN_TALLY_DEFAULT,
   // named groupings: participantId → group key
-  groupings: { division: { A: 'EAST', B: 'EAST', C: 'WEST' } },
+  groupings: { division: { [A]: 'EAST', [B]: 'EAST', [C]: 'WEST', [D]: 'WEST' } },
   // each participant's place in its own group's table, decided by that group's own policy (1 leads it)
-  groupRanks: { division: { B: 1, A: 2, C: 1 } },
+  groupRanks: { division: { [B]: 1, [A]: 2, [C]: 1, [D]: 2 } },
   // sets that records are read against
-  participantSets: { eligible: ['A', 'C'] },
+  participantSets: { eligible: [A, C] },
 });
 ```
 
@@ -846,7 +865,7 @@ other divisions' leaders either. When the top candidates stay tied, they keep th
 participant with no group, or with no rank, is not reduced. The report records each step as
 `{ attribute: 'preReduce', groupBy, candidates, placed }`.
 
-```js
+```ts
 { preReduce: { groupBy: 'division' }, onSplit: 'EXTRACT_ONE', tallyDirectives: [ /* the wild-card steps */ ] }
 ```
 
@@ -874,7 +893,7 @@ Classification points by result, for sports whose tables award points per result
 for a win, 1 for a played or defaulted loss and 0 for a forfeit, or volleyball's 3 for a 3-0 or 3-1 win and 2 and 1 for
 a 3-2. The rules are matched in order, and the first that matches decides.
 
-```js
+```ts
 {
   groupOrderKey: 'classificationPoints',
   resultPoints: {
@@ -900,7 +919,7 @@ a 3-2. The rules are matched in order, and the first that matches decides.
   contributions. Rugby's losing bonus (the PREM league table regulations, read 2026-11-04: 4 for a win, 2 for a draw,
   1 to a team that loses a match by 7 points or less):
 
-```js
+```ts
 {
   groupOrderKey: 'classificationPoints',
   resultPoints: {
@@ -921,7 +940,7 @@ Rugby's four-try bonus needs the tries, which a score does not record; it is not
   3-2-1-0 over a format that declares its overtime and shootout (`PER3XA-S:T20P-O:1SD/T5P-F:SO5`), which records
   `decidedIn` on every result:
 
-```js
+```ts
 {
   groupOrderKey: 'classificationPoints',
   resultPoints: {
@@ -971,12 +990,14 @@ only ever received `provisionalOrder`.
 - Participant B: 10 games won, 8 games lost
 - Participant C: 8 games won, 10 games lost
 - Participant D: 6 games won, 12 games lost
-Total: 36 games won, 36 games lost (72 games total)
+Total: 36 games won, 36 games lost (36 games played)
 ```
 
 **Without groupTotalGamesPlayed:**
 
-```javascript
+<!-- docs-fences:partial — worked arithmetic, not code -->
+
+```ts
 A: 12/18 = 66.7%
 B: 10/18 = 55.6%
 C: 8/18 = 44.4%
@@ -986,12 +1007,14 @@ Total: 200%
 
 **With groupTotalGamesPlayed:**
 
-```javascript
-A: 12/72 = 16.7%
-B: 10/72 = 13.9%
-C: 8/72 = 11.1%
-D: 6/72 = 8.3%
-Total: 50% (games won / total games)
+<!-- docs-fences:partial — worked arithmetic, not code -->
+
+```ts
+A: 12/36 = 33.3%
+B: 10/36 = 27.8%
+C: 8/36 = 22.2%
+D: 6/36 = 16.7%
+Total: 100% (games won / games played in the group)
 ```
 
 ---
@@ -1006,7 +1029,9 @@ Total: 50% (games won / total games)
 
 **Example:**
 
-```javascript
+<!-- docs-fences:partial — worked counts for one retirement, not code -->
+
+```ts
 // Best of 3 (2 sets to win)
 // Match: A vs B, score 6-3, B retires
 
@@ -1019,7 +1044,7 @@ A: 2 sets won (awarded setsToWin)
 
 **Policy:**
 
-```javascript
+```ts
 {
   setsCreditForRetirements: true,
   setsCreditForDefaults: true,
@@ -1037,7 +1062,9 @@ A: 2 sets won (awarded setsToWin)
 
 **Example:**
 
-```javascript
+<!-- docs-fences:partial — worked counts for one retirement, not code -->
+
+```ts
 // Best of 3, standard scoring (6 games per set)
 // Match: A vs B, score 6-3, B retires
 
@@ -1058,7 +1085,9 @@ A: 12 games won (estimated from setsToWin * 6)
 
 **Example:**
 
-```javascript
+<!-- docs-fences:partial — worked game counts, not code -->
+
+```ts
 // Match: A vs B, score 6-3 3-6 [10-5]
 
 // With gamesCreditForTiebreakSets: true
@@ -1072,7 +1101,7 @@ B: 3 + 6 = 9 games won
 
 **Policy:**
 
-```javascript
+```ts
 {
   gamesCreditForTiebreakSets: false,  // Don't count [10-x] as game
 }
@@ -1095,7 +1124,9 @@ so a participant who conceded a walkover was ordered by their record like anyone
 
 **Example:**
 
-```javascript
+<!-- docs-fences:partial — a worked finishing order, not code -->
+
+```ts
 // 4 participants:
 // A: 2-1
 // B: 2-1
@@ -1111,7 +1142,7 @@ Order: A, B, C/D tied (use tiebreakers)
 
 **Policy:**
 
-```javascript
+```ts
 {
   disqualifyDefaults: true,
   disqualifyWalkovers: true,
@@ -1134,7 +1165,7 @@ Order: A, B, C/D tied (use tiebreakers)
 
 **Example:**
 
-```javascript
+```ts
 {
   excludeMatchUpStatuses: ['ABANDONED', 'INCOMPLETE'],
 }
@@ -1166,7 +1197,7 @@ Order: A, B, C/D tied (use tiebreakers)
 
 **Result:**
 
-```javascript
+```ts
 participantResults: {
   participantId123: {
     matchUpsWon: 2,
@@ -1195,7 +1226,7 @@ When a playoff takes the best finishers of a position across several groups (the
 the candidates are compared by `crossGroup`: an ordered list of stored measures, higher first, a `reversed` one lower
 first. The first measure that differs decides. Head-to-head cannot apply across groups.
 
-```js
+```ts
 {
   crossGroup: [{ attribute: 'matchUpsPct' }, { attribute: 'gamesDiff' }, { attribute: 'gamesLost', reversed: true }],
 }
@@ -1211,7 +1242,7 @@ are computed only when ordering and are never stored.
 
 ### Example 1: Standard Tournament
 
-```javascript
+```ts
 import { fixtures, policyConstants } from 'competition-factory';
 const { POLICY_TYPE_ROUND_ROBIN_TALLY } = policyConstants;
 const { POLICY_ROUND_ROBIN_TALLY_DEFAULT } = fixtures.policies;
@@ -1232,7 +1263,7 @@ tournamentEngine.generateDrawDefinition({
 
 ### Example 2: Custom Tiebreaking
 
-```javascript
+```ts
 const customPolicy = {
   [POLICY_TYPE_ROUND_ROBIN_TALLY]: {
     policyName: 'Custom Tournament 2024',
@@ -1282,7 +1313,7 @@ const customPolicy = {
 
 ### Example 3: Team Tennis (TEAM Events)
 
-```javascript
+```ts
 const teamPolicy = {
   [POLICY_TYPE_ROUND_ROBIN_TALLY]: {
     policyName: 'Team Championship',
@@ -1328,7 +1359,7 @@ const teamPolicy = {
 
 ### Example 4: Games-Based Ranking
 
-```javascript
+```ts
 const gamesPolicy = {
   [POLICY_TYPE_ROUND_ROBIN_TALLY]: {
     policyName: 'Games Primary',
@@ -1373,7 +1404,7 @@ const gamesPolicy = {
 
 ### Example 5: Hockey-Style with Penalty Minutes
 
-```javascript
+```ts
 const hockeyPolicy = {
   [POLICY_TYPE_ROUND_ROBIN_TALLY]: {
     policyName: 'Hockey Tournament',
@@ -1415,7 +1446,7 @@ const hockeyPolicy = {
 
 ### 1. Always Provide Fallback Directives
 
-```javascript
+```ts
 // ✓ GOOD: Multiple tiebreakers
 tallyDirectives: [
   { attribute: 'matchUpsPct', idsFilter: true, maxParticipants: 2 },
@@ -1432,26 +1463,26 @@ tallyDirectives: [{ attribute: 'matchUpsPct', idsFilter: true, maxParticipants: 
 
 ### 2. Use maxParticipants for Head-to-Head
 
-```javascript
+```ts
 // ✓ GOOD: Only apply head-to-head when it makes sense
-{
+const pairOnly = {
   attribute: 'matchUpsPct',
   idsFilter: true,
-  maxParticipants: 2  // Skip if 3+ teams (circular ties possible)
-}
+  maxParticipants: 2, // Skip if 3+ teams (circular ties possible)
+};
 
 // ✗ RISKY: Head-to-head with 3+ teams can be indeterminate
-{
+const anySize = {
   attribute: 'matchUpsPct',
-  idsFilter: true  // May not separate circular ties
-}
+  idsFilter: true, // May not separate circular ties
+};
 ```
 
 ---
 
 ### 3. Order Directives Logically
 
-```javascript
+```ts
 // ✓ GOOD: Broad criteria first, narrow criteria later
 tallyDirectives: [
   { attribute: 'matchUpsPct', idsFilter: false }, // Overall record
@@ -1471,7 +1502,7 @@ tallyDirectives: [
 
 ### 4. Document Tournament-Specific Rules
 
-```javascript
+```ts
 const tournamentPolicy = {
   [POLICY_TYPE_ROUND_ROBIN_TALLY]: {
     policyName: 'Spring Championship 2024',
@@ -1506,14 +1537,21 @@ const tournamentPolicy = {
 
 Calculate participant results and group order based on the round robin tally policy.
 
-```javascript
-import { competitionEngine } from 'competition-factory';
-const { tallyParticipantResults } = competitionEngine;
+```ts
+import { competitionEngine, fixtures, mocksEngine } from 'competition-factory';
 
-const { participantResults, order, report, readableReport } = tallyParticipantResults({
-  matchUps, // Array of matchUps
+const { tournamentRecord } = mocksEngine.generateTournamentRecord({
+  drawProfiles: [{ drawType: 'ROUND_ROBIN', drawSize: 4 }],
+  completeAllMatchUps: true,
+});
+competitionEngine.setState(tournamentRecord);
+const { matchUps } = competitionEngine.allCompetitionMatchUps();
+const policyDefinitions = fixtures.policies.POLICY_ROUND_ROBIN_TALLY_DEFAULT;
+
+const { participantResults, order, report, readableReport } = competitionEngine.tallyParticipantResults({
+  matchUps, // the matchUps of one round robin group
   policyDefinitions, // Policy definitions object
-  matchUpFormat, // Optional default format
+  matchUpFormat: 'SET3-S:6/TB7', // Optional default format
   generateReport: true, // Optional: generate detailed tiebreaking report
 });
 
@@ -1567,7 +1605,9 @@ See **[Query Governor - tallyParticipantResults](../governors/query-governor.md#
 
 Group order is ONLY assigned when all required matchUps are complete:
 
-```javascript
+<!-- docs-fences:partial — an excerpt of the tally's own completion check -->
+
+```ts
 const bracketComplete = relevantMatchUps.filter((matchUp) => isComplete(matchUp)).length === relevantMatchUps.length;
 
 if (bracketComplete && groupOrder) {

@@ -10,9 +10,9 @@ Automated scheduling uses the Garman formula to efficiently assign match start t
 
 Once the `schedulingProfile`, `matchUpFormatTiming` and `dailyLimits` have been defined, automated assignment of **scheduleTimes** to `matchUps` is straightforward.
 
-```js
+```ts
 engine.scheduleProfileRounds({
-  scheduleDates, // optional array of dates to be scheduled
+  scheduleDates: [startDate], // optional array of dates to be scheduled
   periodLength: 30, // optional - scheduling block size in minutes (default: 30)
 });
 ```
@@ -69,10 +69,12 @@ stated, the defaults are as before.
 
 ### Examples
 
-```js
+```ts
+const matchUpIds = matchUps.filter((m) => m.drawId === drawId && m.roundNumber === 1).map((m) => m.matchUpId);
+
 // Fast4 tournament - use 15-minute blocks for short matches
 engine.scheduleMatchUps({
-  scheduleDate: '2024-06-15',
+  scheduleDate: startDate,
   matchUpIds,
   periodLength: 15, // Finer granularity for 30-40 minute matches
   averageMatchUpMinutes: 35,
@@ -85,7 +87,7 @@ engine.scheduleProfileRounds({
 
 // Championship event - use 60-minute blocks
 engine.scheduleMatchUps({
-  scheduleDate: '2024-06-15',
+  scheduleDate: startDate,
   matchUpIds,
   periodLength: 60, // Coarser blocks for 2-3 hour matches
   averageMatchUpMinutes: 150,

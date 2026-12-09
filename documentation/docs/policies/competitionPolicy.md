@@ -311,7 +311,7 @@ in structure order within a round) from each participant's baseline rating. A co
 corrected, and a removed result does not count. Under `PER_MATCHUP` every decided result counts. Under `PER_ROUND`, the
 completed results of the rounds marked processed (`processCompetitionRound`) count.
 
-The copy stored on the draw definition (an extension under the key `COMPETITION_STATE`) is a cache: it supplies only the
+The copy stored on the draw definition (its `competitionState` attribute) is a cache: it supplies only the
 inputs (baseline ratings and the processed rounds), and `processCompetitionMatchUp` / `processCompetitionRound` rewrite it
 from the results. Before the standings engine the stored copy was the state itself: each result was added to it as it
 arrived, so re-entering a result counted it twice and removing one reversed nothing.
@@ -352,6 +352,7 @@ The leaderboard provides a ranked view of all participants:
 {
   participantId: string;
   rank: number;
+  ties?: number; // how many share this rank, when more than one
   baselineRating: number;
   dynamicFormRating: number;
   pressureRating: number;
@@ -383,17 +384,22 @@ tournamentEngine.attachPolicies({
 After scoring a matchUp, call `processCompetitionMatchUp` to update participant states. The function:
 
 1. Retrieves the competition policy from the draw/event/tournament
-2. Retrieves the competition state extension from the draw definition
+2. Retrieves the stored competition state (`drawDefinition.competitionState`)
 3. Derives point counts from the matchUp score
 4. Computes actual output for both participants
 5. Computes expected output from baseline ratings (for pressure) and dynamic ratings (for form)
 6. Updates dynamic form ratings, pressure ratings, win/loss/draw tallies, and point totals
 7. Appends history entries for both participants
-8. Persists the updated state as an extension on the draw definition
+8. Persists the updated state on the draw definition's `competitionState` attribute
 
 ### Get Leaderboard
 
-The competition state includes an optional `leaderboard` array sorted according to the victory policy. Query it from the draw definition's competition state extension.
+The stored competition state carries no leaderboard. Query it with `getCompetitionLeaderboard`, which derives the state
+from the draw's results and returns the rows sorted according to the victory policy:
+
+```ts
+const { leaderboard } = tournamentEngine.getCompetitionLeaderboard({ drawId });
+```
 
 ---
 

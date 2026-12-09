@@ -37,7 +37,7 @@ This approach is particularly effective for tournament scheduling where courts s
 
 **Default `typePrecedence`:**
 
-```js
+```ts
 [
   'HARD_BLOCK',
   'LOCKED',
@@ -112,7 +112,8 @@ produce courts, blocks, or capacity.
 
 `disabled` may be a blanket boolean or date-scoped:
 
-```js
+```ts
+const court = venue.courts[0];
 court.disabled = true; // disabled outright
 court.disabled = { dates: ['2026-08-11'] }; // disabled on those days only
 ```
@@ -140,7 +141,7 @@ flowchart TD
     B --> C[Build sorted edges]
     C --> D[Sweep line scan]
     D --> E[Resolve status by precedence]
-    E --> F[Merge adjacent same-status segments]
+    E --> F[Merge adjacent segments with the same status and blocks]
     F --> G[CourtRail with non-overlapping segments]
 ```
 
@@ -154,7 +155,7 @@ flowchart TD
 
 4. **Resolve** — At each transition point, the effective status is determined by finding the highest-precedence block type among active blocks, using the `typePrecedence` array.
 
-5. **Merge** — Adjacent segments with the same status are merged into a single segment, reducing the total segment count.
+5. **Merge** — Adjacent segments with the same status **and** the same contributing blocks are merged into a single segment, reducing the total segment count.
 
 ### Rail Derivation Interfaces
 
@@ -190,11 +191,11 @@ Derived Rail Segments:
   [08:00–09:00] PRACTICE      (only A active)
   [09:00–10:00] MAINTENANCE   (A+B active, MAINTENANCE wins by precedence)
   [10:00–11:00] MAINTENANCE   (A+B+C active, MAINTENANCE still wins)
-  [11:00–12:00] RESERVED      (B+C active, but B ends at 11:00 → only C)
-  [12:00–13:00] RESERVED      (only C active)
+  [11:00–13:00] RESERVED      (A and B end at 11:00 → only C)
 ```
 
-After merge: segments at `[09:00–10:00]` and `[10:00–11:00]` both have status `MAINTENANCE`, so they merge into `[09:00–11:00] MAINTENANCE`.
+The segments at `[09:00–10:00]` and `[10:00–11:00]` both have status `MAINTENANCE` but are **not** merged: their
+contributing blocks differ (A+B and A+B+C). A merge needs the same status and the same contributing blocks.
 
 ### Rail Derivation Functions
 
@@ -247,27 +248,27 @@ interface CapacityStats {
 
 ### Usage
 
-```js
-const curve = engine.getCapacityCurve('2026-06-15');
+```ts
+import { availability } from 'competition-factory';
+const { calculateCapacityStats, filterCapacityCurve, compareCapacityCurves } = availability;
+
+const curve = engine.getCapacityCurve('2026-06-01');
 
 // Compute statistics
-import { availability } from 'competition-factory';
-const { calculateCapacityStats } = availability;
 const stats = calculateCapacityStats(curve);
 console.log(`Peak: ${stats.peakAvailable} courts at ${stats.peakTime}`);
 console.log(`Utilization: ${stats.utilizationPercent}%`);
 
 // Filter to a time window
-import { availability } from 'competition-factory';
-const { filterCapacityCurve } = availability;
 const morning = filterCapacityCurve(curve, {
-  start: '2026-06-15T08:00:00',
-  end: '2026-06-15T12:00:00',
+  start: '2026-06-01T08:00:00',
+  end: '2026-06-01T12:00:00',
 });
 
 // Compare before/after
-import { availability } from 'competition-factory';
-const { compareCapacityCurves } = availability;
+const baselineCurve = curve;
+// ... blocks are added, moved or removed ...
+const modifiedCurve = engine.getCapacityCurve('2026-06-01');
 const diffs = compareCapacityCurves(baselineCurve, modifiedCurve);
 ```
 
@@ -297,7 +298,7 @@ timeInsideBlock(time: number, block: Block): boolean
 // Find all blocks containing a specific time point
 findBlocksContainingTime(time: number, blocks: Block[]): Block[]
 
-// Clamp a drag gesture to avoid collisions with existing blocks
+// Clamp a drag gesture to avoid collisions with existing blocks; times are epoch milliseconds
 clampDragToCollisions(
   anchorTime: number,
   cursorTime: number,
@@ -313,16 +314,23 @@ clampDragToCollisions(
 
 ### clampDragToCollisions
 
-This is the primary function used during interactive block creation (paint mode). Given an anchor point (where the drag started) and a cursor position (where the drag currently is), it computes the largest valid time range that doesn't overlap any existing blocks:
+This is the primary function used during interactive block creation (paint mode). Given an anchor point (where the drag started) and a cursor position (where the drag currently is), it computes the largest valid time range that doesn't overlap any existing blocks. Both times are epoch milliseconds, compared with block times read as UTC (a block's zoneless `start` and `end` are given a `Z`):
 
-```js
+```ts
 import { availability } from 'competition-factory';
 const { clampDragToCollisions } = availability;
 
+const ms = (iso: string) => new Date(`${iso}Z`).getTime();
+const court = { tournamentId, venueId, courtId };
+// There's a block from 10:00-10:30
+const existingBlocks = [
+  { id: 'b1', court, type: 'MAINTENANCE', start: '2026-06-15T10:00:00', end: '2026-06-15T10:30:00' },
+];
+
 // User started dragging at 09:00, cursor is now at 11:00
-// But there's a block from 10:00-10:30
-const result = clampDragToCollisions(540, 660, existingBlocks);
-// result: { start: 540, end: 600, clamped: true, direction: 'forward' }
+const result = clampDragToCollisions(ms('2026-06-15T09:00:00'), ms('2026-06-15T11:00:00'), existingBlocks);
+// result: { start: ms('2026-06-15T09:00:00'), end: ms('2026-06-15T10:00:00'), clamped: true,
+//           clampedBy: existingBlocks[0], direction: 'forward' }
 // The drag is clamped to 09:00–10:00 (stops at the block boundary)
 ```
 
@@ -343,15 +351,16 @@ minutesToHhmm(minutes: number): string
 
 // Snap a minute value to the nearest granularity boundary
 snapToGranularity(minutes: number, granularity: number, mode?: 'floor' | 'ceil' | 'round'): number
-// snapToGranularity(37, 15) → 30   (floor, default)
+// snapToGranularity(38, 15) → 45   (round, default)
+// snapToGranularity(38, 15, 'floor') → 30
 // snapToGranularity(37, 15, 'ceil') → 45
 
 // Snap an ISO datetime string to granularity
 snapIsoToGranularity(iso: string, granularity: number, mode?: 'floor' | 'ceil' | 'round'): string
 
-// Iterate time ticks at granularity intervals
+// Iterate time ticks at granularity intervals (the end is exclusive)
 iterateDayTicks(startHhmm: string, endHhmm: string, granularity: number): Generator<string>
-// [...iterateDayTicks('08:00', '10:00', 30)] → ['08:00', '08:30', '09:00', '09:30', '10:00']
+// [...iterateDayTicks('08:00', '10:00', 30)] → ['08:00', '08:30', '09:00', '09:30']
 ```
 
 ## CODES Bridge
@@ -368,7 +377,7 @@ railsToDateAvailability(
 ): VenueDateAvailability[]
 
 // Write engine availability back into a tournament record
-applyTemporalAvailabilityToTournamentRecord(params: {
+applyAvailabilityToTournamentRecord(params: {
   tournamentRecord: any;
   timelines: VenueDayTimeline[];
   config?: BridgeConfig;

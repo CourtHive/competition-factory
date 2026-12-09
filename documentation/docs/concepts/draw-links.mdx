@@ -36,7 +36,7 @@ type Link = {
 
 **LOSER Links** - Direct losing participants:
 
-```js
+```ts
 {
   linkType: 'LOSER',
   source: {
@@ -53,7 +53,7 @@ type Link = {
 
 **WINNER Links** - Direct winning participants. Out of an elimination structure, the winners of a round:
 
-```js
+```ts
 {
   linkType: 'WINNER',
   source: {
@@ -70,7 +70,7 @@ type Link = {
 
 Out of a round robin, the group finishers named by `finishingPositions` (see [Rounds and finishing positions](#rounds-and-finishing-positions-how-a-link-traverses)):
 
-```js
+```ts
 {
   linkType: 'WINNER',
   source: {
@@ -86,7 +86,7 @@ Out of a round robin, the group finishers named by `finishingPositions` (see [Ro
 
 **POSITION Links** - Feed based on finishing position:
 
-```js
+```ts
 {
   linkType: 'POSITION',
   source: {
@@ -117,7 +117,7 @@ A link says WHO CROSSES it from its source structure in one of two ways, and the
 
 **Placeholder Qualifying Links** - Reserve qualifier positions before qualifying structures are generated:
 
-```js
+```ts
 {
   linkType: 'POSITION',
   source: {
@@ -140,41 +140,30 @@ When `roundNumber: 0` and `qualifyingPositions` is set, the MAIN structure reser
 **DRAW** - Position assignments determined by draw/seeding
 **TOP_DOWN** - Fill positions sequentially from top
 **BOTTOM_UP** - Fill positions sequentially from bottom
-**WATERFALL** - Distribute across available positions
+
+`WATERFALL` and `RANDOM` are also values of the feed profile enum, but link traversal does not implement them: there
+is no `WATERFALL` branch, and `RANDOM` only logs `NOT_IMPLEMENTED`.
 
 ### Example: Compass Draw Links
 
-A Compass draw (8 structures) uses multiple links:
+A Compass draw (8 structures) uses seven LOSER links. The MAIN structure is East; every link feeds round 1 of its
+target, `TOP_DOWN`:
 
-```js
-drawDefinition.links = [
-  // Main draw losers to compass points
-  {
-    linkType: 'LOSER',
-    source: { structureId: 'main', roundNumber: 1 },
-    target: { structureId: 'east', roundNumber: 1 },
-  },
-  {
-    linkType: 'LOSER',
-    source: { structureId: 'main', roundNumber: 2 },
-    target: { structureId: 'west', roundNumber: 1 },
-  },
+```ts
+const loserLink = (source: string, roundNumber: number, target: string) => ({
+  linkType: 'LOSER',
+  source: { structureId: source, roundNumber },
+  target: { structureId: target, roundNumber: 1, feedProfile: 'TOP_DOWN' },
+});
 
-  // East losers to southeast
-  {
-    linkType: 'LOSER',
-    source: { structureId: 'east', roundNumber: 1 },
-    target: { structureId: 'southeast', roundNumber: 1 },
-  },
-
-  // West losers to southwest
-  {
-    linkType: 'LOSER',
-    source: { structureId: 'west', roundNumber: 1 },
-    target: { structureId: 'southwest', roundNumber: 1 },
-  },
-
-  // ... more links for all 8 structures
+const compassLinks = [
+  loserLink('east', 1, 'west'),
+  loserLink('east', 2, 'north'),
+  loserLink('east', 3, 'northeast'),
+  loserLink('west', 1, 'south'),
+  loserLink('west', 2, 'southwest'),
+  loserLink('north', 1, 'northwest'),
+  loserLink('south', 1, 'southeast'),
 ];
 ```
 
@@ -184,7 +173,7 @@ Generate the main draw first, attach it to the event, then add a linked consolat
 mutation generates the consolation and its LOSER links together; it does not require assembling UUIDs
 or calling a separate engine structure generator.
 
-```js
+```ts
 const { drawDefinition } = tournamentEngine.generateDrawDefinition({
   eventId,
   drawSize: 16,
@@ -253,7 +242,7 @@ Every refusal writes nothing and sends no notices.
 
 ### Real-World Example: ITF Tournament
 
-```js
+```ts
 // 64-player main draw with 16 qualifiers
 const { drawDefinition } = tournamentEngine.generateDrawDefinition({
   drawSize: 64,
@@ -282,7 +271,7 @@ Some tournaments use progressive qualifying where different levels feed into dif
 
 **API Reference:** [generateDrawDefinition](/docs/governors/generation-governor#generatedrawdefinition)
 
-```js
+```ts
 const { drawDefinition } = tournamentEngine.generateDrawDefinition({
   drawSize: 128,
   qualifyingProfiles: [
@@ -306,6 +295,10 @@ const { drawDefinition } = tournamentEngine.generateDrawDefinition({
 // - 32-player lucky loser qualifying for 4 spots in Main Round 2
 ```
 
+Each Round 2 qualifier takes a Round 1 position with a BYE beside it, so it uses two Round 1 positions: with 16 Round 1
+qualifiers and 4 Round 2 qualifiers, the 128 main draw holds at most 104 direct acceptances. More are refused with
+`UNCHANGED_NO_DRAW_POSITIONS_FOR_QUALIFIERS`.
+
 ## Custom Playoff Topologies with `withPlayoffs` {#custom-playoff-topologies}
 
 The `withPlayoffs` parameter on [`generateDrawDefinition`](/docs/governors/generation-governor#generatedrawdefinition) supports recursive nesting via its `roundPlayoffs` field. This enables building arbitrary COMPASS-like topologies — or any custom tree of playoff structures — in a single call, without manually chaining `addPlayoffStructures`.
@@ -317,7 +310,7 @@ Each level of `withPlayoffs` creates PLAY_OFF structures from the specified sour
 ```text
 withPlayoffs tree:                        Resulting structures:
 
-East (MAIN)                               East (MAIN, drawSize 32)
+Main (MAIN)                               Main (MAIN, drawSize 32)
 ├── R1 losers → West                      ├── West (PLAY_OFF, 16)
 │   ├── R1 losers → South                 │   ├── South (PLAY_OFF, 8)
 │   │   └── R1 losers → Southeast         │   │   └── Southeast (PLAY_OFF, 4)
@@ -329,7 +322,7 @@ East (MAIN)                               East (MAIN, drawSize 32)
 
 ### Full COMPASS Example
 
-```js
+```ts
 const { drawDefinition } = engine.generateDrawDefinition({
   drawSize: 32,
   drawName: 'East',
@@ -367,13 +360,15 @@ const { drawDefinition } = engine.generateDrawDefinition({
 });
 ```
 
-This produces the same 8-structure, 7-link, 72-matchUp topology as the built-in `COMPASS` draw type, but with full control over structure naming, depth, and which branches exist.
+This produces the same 8-structure, 7-link, 72-matchUp topology as the built-in `COMPASS` draw type, but with full control over structure naming, depth, and which branches exist. Two things differ from the built-in draw: the MAIN
+structure is named `Main` (`drawName` names the draw, not the structure; the built-in draw names it `East`), and every
+playoff structure has `stageSequence: 2`, where the built-in draw numbers them 2, 3 and 4 by depth.
 
 ### Partial Topologies
 
 You can omit branches to create partial COMPASS draws. For example, a 6-structure variant (no Southwest or Southeast) simply omits those `roundPlayoffs` entries:
 
-```js
+```ts
 withPlayoffs: {
   roundProfiles: [{ 1: 1 }, { 2: 1 }, { 3: 1 }],
   roundPlayoffs: {
@@ -387,32 +382,23 @@ withPlayoffs: {
 
 Recursive `withPlayoffs` works directly in `drawProfiles` for both `mocksEngine.generateTournamentRecord()` patterns:
 
-{/* doc-mock-examples:ignore — two alternatives, with placeholder playoff trees */}
+{/* doc-mock-examples:ignore — two alternative calls side by side; docs-fences runs them */}
 
-```js
+```ts
+// a nested roundPlayoffs tree: R1 losers → a playoff, whose R1 losers → a playoff of their own
+const withPlayoffs = {
+  roundProfiles: [{ 1: 1 }],
+  roundPlayoffs: { 1: { roundProfiles: [{ 1: 1 }] } },
+};
+
 // Via top-level drawProfiles
-const { tournamentRecord } = mocksEngine.generateTournamentRecord({
-  drawProfiles: [
-    {
-      drawSize: 32,
-      drawName: 'East',
-      withPlayoffs: {/* nested roundPlayoffs tree */},
-    },
-  ],
+const { tournamentRecord: fromDrawProfiles } = mocksEngine.generateTournamentRecord({
+  drawProfiles: [{ drawSize: 32, drawName: 'East', withPlayoffs }],
 });
 
 // Via eventProfiles
-const { tournamentRecord } = mocksEngine.generateTournamentRecord({
-  eventProfiles: [
-    {
-      drawProfiles: [
-        {
-          drawSize: 32,
-          withPlayoffs: {/* nested roundPlayoffs tree */},
-        },
-      ],
-    },
-  ],
+const { tournamentRecord: fromEventProfiles } = mocksEngine.generateTournamentRecord({
+  eventProfiles: [{ drawProfiles: [{ drawSize: 32, withPlayoffs }] }],
 });
 ```
 

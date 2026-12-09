@@ -84,9 +84,9 @@ Playoff (Silver): Group 2nd place --> Consolation bracket
 
 ## Playoff Configuration
 
-The `playoffAttributes` parameter controls how many playoff structures are generated and which finishing positions feed into each:
+The `structureOptions.playoffGroups` parameter controls how many playoff structures are generated and which finishing positions feed into each (`playoffAttributes` only names structures, by exit profile):
 
-```js
+```ts
 const { drawDefinition } = engine.generateDrawDefinition({
   drawSize: 16,
   drawType: 'ROUND_ROBIN_WITH_PLAYOFF',
@@ -126,7 +126,7 @@ When you need to advance a number of participants that isn't evenly divisible by
 
 This follows the same pattern used by major tournaments such as the FIFA World Cup (best third-placed teams), UEFA Euro (best third-place), and the NBA Cup (wild cards).
 
-```js
+```ts
 const { drawDefinition } = engine.generateDrawDefinition({
   drawSize: 12,
   drawType: 'ROUND_ROBIN_WITH_PLAYOFF',
@@ -158,7 +158,7 @@ The `bestOf` value must be:
 
 `bestOf` playoff groups can coexist with standard playoff groups:
 
-```js
+```ts
 playoffGroups: [
   { finishingPositions: [1], bestOf: 4, rankBy: 'GEMscore', structureName: 'Championship' },
   { finishingPositions: [3, 4], structureName: 'Consolation' },
@@ -171,8 +171,15 @@ The system tracks participant consumption across groups: if `bestOf` consumes so
 
 Use `validatePlayoffGroups()` to check a configuration before generating:
 
-```js
+```ts
 import { tools } from 'competition-factory';
+
+const playoffGroups = [
+  { finishingPositions: [1], bestOf: 4, rankBy: 'GEMscore', structureName: 'Championship' },
+  { finishingPositions: [3, 4], structureName: 'Consolation' },
+];
+const groupCount = 3;
+const groupSize = 4;
 
 const { valid, info } = tools.draws.validatePlayoffGroups({
   playoffGroups,
@@ -192,16 +199,16 @@ This validates:
 
 When `bestOf` is specified, the generated `POSITION` link includes the additional fields on `source`:
 
-```js
+```ts
 {
-  linkType: 'POSITION',
+  linkType: 'POSITION';
   source: {
-    structureId: '...',
-    finishingPositions: [1],
-    bestOf: 4,
-    rankBy: 'GEMscore',
-  },
-  target: { ... }
+    structureId: string;
+    finishingPositions: number[]; // e.g. [1]
+    bestOf: number; // e.g. 4
+    rankBy: string; // e.g. 'GEMscore'
+  };
+  target: { structureId: string; roundNumber: number; feedProfile: string };
 }
 ```
 

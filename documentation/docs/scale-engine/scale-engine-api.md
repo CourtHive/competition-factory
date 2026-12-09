@@ -8,6 +8,17 @@ Complete method reference for the `ScaleEngine`. The ScaleEngine exposes all met
 The ScaleEngine shares the `syncEngine` singleton. Call `scaleEngine.setState(tournamentRecord)` before invoking methods, or pass `policyDefinitions` explicitly when tournament policies aren't attached.
 :::
 
+The examples on this page use these names:
+
+<!-- docs-fences:setup -->
+
+```ts
+import { scaleEngine, fixtures } from 'competition-factory';
+
+const rankingPolicy = fixtures.policies.POLICY_RANKING_POINTS_BASIC; // or your organisation's ranking policy
+const allAwards = []; // PointAward[] collected from getTournamentPoints calls, see Multi-Tournament Aggregation
+```
+
 ## Ranking Points Methods
 
 ### getTournamentPoints
@@ -29,7 +40,7 @@ getTournamentPoints(params?: {
 
 Computes ranking points for all participants in the loaded tournament. This is the core computation method.
 
-```js
+```ts
 scaleEngine.setState(tournamentRecord);
 const result = scaleEngine.getTournamentPoints({
   policyDefinitions: rankingPolicy,
@@ -81,11 +92,11 @@ getEventRankingPoints(params: {
 
 Returns ranking points scoped to a single event as a flat, sorted array of participant awards. This is a convenience method that wraps `getTournamentPoints` for event-level display.
 
-```js
+```ts
 scaleEngine.setState(tournamentRecord);
 const result = scaleEngine.getEventRankingPoints({
   policyDefinitions: rankingPolicy,
-  eventId: 'event-abc',
+  eventId,
   level: 3,
 });
 
@@ -133,9 +144,9 @@ applyTournamentRankingPoints(params: {
 }
 ```
 
-Computes ranking points and persists them as [scale items](/docs/concepts/scaleItems) on participant records. This enables multi-tournament workflows where one tournament's points are available for quality win lookups in subsequent tournaments.
+Computes ranking points and persists them as [scale items](/docs/concepts/scaleItems) on participant records. This enables multi-tournament workflows where one tournament's points stay with its participants for later aggregation. The stored value is `{ points, awards }`, a points total rather than a rank, so quality win lookups (which read a numeric rank) do not use it.
 
-```js
+```ts
 scaleEngine.setState(tournamentRecord);
 
 const result = scaleEngine.applyTournamentRankingPoints({
@@ -147,7 +158,7 @@ const result = scaleEngine.applyTournamentRankingPoints({
 
 // Points are now persisted and retrievable
 const { scaleItem } = scaleEngine.getParticipantScaleItem({
-  participantId: 'player-123',
+  participantId,
   scaleAttributes: {
     scaleType: 'RANKING',
     scaleName: 'USTA_JUNIOR',
@@ -231,7 +242,7 @@ generateRankingList(params: {
 
 Aggregates point awards from multiple tournaments into a sorted ranking list. This is a pure computation function — it does not access tournament state.
 
-```js
+```ts
 import { scaleEngine } from 'competition-factory';
 const { generateRankingList } = scaleEngine;
 
@@ -284,7 +295,7 @@ getParticipantPoints(params: {
 
 Returns a per-participant breakdown showing which results count and which are dropped, organized by bucket.
 
-```js
+```ts
 import { tools } from 'competition-factory';
 const { getParticipantPoints } = tools.rankings;
 
@@ -346,7 +357,11 @@ See [Quality Win Points](/docs/scale-engine/quality-win-points) for detailed doc
 
 Generates dynamic ELO-style ratings from completed matchUp results. Processes specified matchUps and calculates new rating values for all participants involved. How a rating moves is set by the [Ratings Policy](/docs/policies/ratingsPolicy); without one attached, `POLICY_RATINGS_DEFAULT` (Huang 2014: K = 25 for both players, the actual result by sets played). `considerGames` no longer has an effect.
 
-```js
+```ts
+const matchUpIds = tournamentEngine
+  .allTournamentMatchUps({ matchUpFilters: { matchUpStatuses: ['COMPLETED'] } })
+  .matchUps.map(({ matchUpId }) => matchUpId);
+
 const {
   modifiedScaleValues, // { [participantId]: scaleItem } - the new scale item; its scaleValue is the new rating
   processedMatchUpIds, // matchUpIds that were processed
@@ -355,14 +370,14 @@ const {
   ratingType, // the rating type used (e.g. 'ELO')
 } = scaleEngine.generateDynamicRatings({
   matchUpIds, // required — array of matchUpIds to process
-  ratingType, // optional — defaults to 'ELO'; must be a key in ratingsParameters
-  updateParticipantRatings, // optional boolean — modify tournament participants with new scaleItems
-  removePriorValues, // optional boolean — defaults to true; remove prior scaleItems for same scaleName
-  refreshDynamic, // optional boolean — ignore previously calculated dynamic values
-  ratingsPolicy, // optional — a ratings policy, ahead of one attached to the event or tournament; see Ratings Policy
-  matchesPlayed, // optional — { [participantId]: career matches played }, required by a MATCHES_PLAYED K
-  asDynamic, // optional boolean — use DYNAMIC scaleName prefix
-  drawDefinition, // optional — scope to a specific draw (used with refreshDynamic)
+  ratingType: 'ELO', // optional — defaults to 'ELO'; must be a key in ratingsParameters
+  updateParticipantRatings: true, // optional boolean — modify tournament participants with new scaleItems
+  removePriorValues: true, // optional boolean — defaults to true; remove prior scaleItems for same scaleName
+  // refreshDynamic, // optional boolean — ignore previously calculated dynamic values
+  // ratingsPolicy, // optional — a ratings policy, ahead of one attached to the event or tournament; see Ratings Policy
+  // matchesPlayed, // optional — { [participantId]: career matches played }, required by a MATCHES_PLAYED K
+  // asDynamic, // optional boolean — use DYNAMIC scaleName prefix
+  // drawDefinition, // optional — scope to a specific draw (used with refreshDynamic)
 });
 ```
 
@@ -370,18 +385,18 @@ const {
 
 Calculates updated ratings for two participants based on a match outcome: each moves by `K × (actual − expected)`.
 
-```js
+```ts
 const { newWinnerRating, newLoserRating } = scaleEngine.calculateNewRatings({
-  winnerRating, // required
-  loserRating, // required
-  ratingType, // optional — defaults to 'ELO'
-  winnerKFactor, // optional — defaults to 25
-  loserKFactor, // optional — defaults to winnerKFactor
-  winnerActual, // optional — the winner's actual result, defaults to 1
-  loserActual, // optional — the loser's, defaults to 1 − winnerActual (FIFA scores a shootout loser 0.5)
-  margin, // optional — { rule, marginOfVictory, winnerGameShare }: the K multiplier of a ratings policy's margin rule
-  protectLosses, // optional boolean — a side that falls short of its expectation keeps its rating
-  expectation, // optional — { rule: 'LOGISTIC', base: 10, spread: 400 }
+  winnerRating: 1600, // optional — an absent rating starts from the scale's defaultInitialization
+  loserRating: 1500, // optional — likewise
+  ratingType: 'ELO', // optional — defaults to 'ELO'
+  winnerKFactor: 25, // optional — defaults to 25
+  // loserKFactor, // optional — defaults to winnerKFactor
+  // winnerActual, // optional — the winner's actual result, defaults to 1
+  // loserActual, // optional — the loser's, defaults to 1 − winnerActual (FIFA scores a shootout loser 0.5)
+  // margin, // optional — { rule, marginOfVictory, winnerGameShare }: the K multiplier of a ratings policy's margin rule
+  // protectLosses, // optional boolean — a side that falls short of its expectation keeps its rating
+  // expectation, // optional — { rule: 'LOGISTIC', base: 10, spread: 400 }
 });
 ```
 

@@ -5,7 +5,7 @@ title: Actions
 ## Overview
 
 The engines of the Competition Factory preserve the integrity of tournament records,
-which means that errors are thrown when **invalid** actions are attempted, such as removing an outcome for a matchUp
+which means that an **invalid** action is refused (the method returns an `error`; it does not throw), such as removing an outcome for a matchUp
 when participants have already progressed and completed subsequent matchUps in an elimination structure.
 
 In developing a User Interface for interaction with draw structures it is useful to know in advance which actions are **valid**.
@@ -64,10 +64,10 @@ Actions which are relevant to assigned positions within a draw structure. These 
 
 ### Usage
 
-```js
+```ts
 const { validActions, isByePosition } = tournamentEngine.positionActions({
-  drawId: 'draw-123',
-  structureId: 'structure-456',
+  drawId,
+  structureId,
   drawPosition: 1,
 });
 
@@ -78,7 +78,8 @@ validActions.forEach((action) => {
   // - type: action name
   // - method: engine method to call
   // - payload: pre-populated parameters
-  // - availableOptions: valid values for user selection
+  // - the values a user selects from, which depend on the action type: e.g. availableParticipantIds,
+  //   availableAlternatesParticipantIds, availableLuckyLoserParticipantIds, availableAssignments
 });
 ```
 
@@ -88,7 +89,7 @@ Position actions can be restricted using the Position Actions Policy:
 
 **API Reference:** [positionActions](/docs/governors/query-governor#positionactions)
 
-```js
+```ts
 tournamentEngine.attachPolicies({
   policyDefinitions: {
     positionActions: {
@@ -153,10 +154,10 @@ Actions which are relevant to a specific `matchUp` within a draw structure. Thes
 
 ### Usage
 
-```js
+```ts
 const { validActions, isByeMatchUp } = tournamentEngine.matchUpActions({
-  matchUpId: 'matchup-789',
-  drawId: 'draw-123',
+  matchUpId,
+  drawId,
 });
 
 // validActions is an array of available action objects
@@ -166,19 +167,16 @@ validActions.forEach((action) => {
   // - type: action name
   // - method: engine method to call
   // - payload: pre-populated parameters
-  // - options: valid values for user selection
+  // - further values for user selection, depending on the action type
 });
 
 // Example: Set score action
 const scoreAction = validActions.find((a) => a.type === 'SCORE');
 if (scoreAction) {
-  // scoreAction.payload includes matchUpId, drawId
-  // scoreAction.options includes valid matchUpStatus values
-  tournamentEngine[scoreAction.method]({
-    ...scoreAction.payload,
-    score: { sets: [{ side1Score: 6, side2Score: 4 }] },
-    winningSide: 1,
-  });
+  // scoreAction.payload includes drawId, matchUpId, matchUpFormat and an empty outcome
+  // scoreAction.disabledMatchUpStatuses lists the matchUpStatus values that are NOT allowed
+  const { outcome } = mocksEngine.generateOutcomeFromScoreString({ scoreString: '6-4 6-3', winningSide: 1 });
+  tournamentEngine[scoreAction.method]({ ...scoreAction.payload, outcome });
 }
 ```
 
@@ -190,7 +188,7 @@ MatchUp actions can be restricted using the MatchUp Actions Policy. `SCHEDULE`, 
 
 **API Reference:** [matchUpActions](/docs/governors/query-governor#matchupactions)
 
-```js
+```ts
 tournamentEngine.attachPolicies({
   policyDefinitions: {
     matchUpActions: {

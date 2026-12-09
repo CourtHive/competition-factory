@@ -147,7 +147,7 @@ played with its provenance cleared while the double exit stood (2026-11-19, walk
 | #   | code                                       | condition                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               | where                                                                                                                                                                                                                                                              |
 | --- | ------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | 1   | `ERR_MISSING_MATCHUP_ID`                   | no `matchUpId`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          | `setMatchUpStatus`                                                                                                                                                                                                                                                 |
-| 2   | `ERR_MISSING_DRAWDEF`                      | no draw could be resolved from `drawId` / `drawDefinition`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              | `setMatchUpStatus`                                                                                                                                                                                                                                                 |
+| 2   | `ERR_MISSING_DRAWDEF`                      | no `drawId` and no `drawDefinition` given. A `drawId` that resolves to no draw is refused before `setMatchUpStatus` runs, by the engine's parameter resolution: `ERR_NOT_FOUND_DRAWDEF`, context `{ drawId }`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           | `setMatchUpStatus`                                                                                                                                                                                                                                                 |
 | 30  | `ERR_UNDECIDED_LEVEL_RESULT`               | COMPLETED with no `winningSide`, in a structure that advances a winner, on a level score of a format that can end level: a level result there names its winner and records how it was decided (`score.overtime.decidedIn: 'EXTERNAL'`). The same check refuses any other winnerless COMPLETED there with `ERR_INVALID_SCORE` (`completed elimination results require a winningSide`). Asked between rows 2 and 3, before anything else is read                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          | `resolveRotatingPartnerOutcome`                                                                                                                                                                                                                                    |
 | 3   | `ERR_INVALID_WINNING_SIDE`                 | `winningSide` present and not 1 or 2; **0 is refused** (there is never a `winningSide: 0`); a set's own `winningSide` likewise                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          | `setMatchUpStatus`                                                                                                                                                                                                                                                 |
 | 23  | `ERR_INVALID_VALUES`                       | `notes` present and not a string. Checked here, between rows 3 and 4: notes are written last, onto the matchUp, after the score, so `addNotes` refusing them there was an error over a written result (2026-10-22). Numbered 23 so the existing rows keep their numbers                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 | `setMatchUpStatus`; every other, where the notes are data, is read off v1's whole write (`recordedWhole`)                                                                                                                                                          |
@@ -363,13 +363,14 @@ blank fixture still carries `matchUpFormat: undefined`, because it is the unwoun
 a call that brings a new format still writes the new one. Pinned by
 `clearKeepsMatchUpFormat.test.ts`.
 
-**A double exit entered over a completed result.** A `DOUBLE_DEFAULT` keeps the score
-the matchUp had, finished or not, unless the call brings one: both players can be defaulted after
+**A double exit entered over a completed result.** A `DOUBLE_DEFAULT` entered over a COMPLETED result keeps
+the score the matchUp had, unless the call brings one: both players can be defaulted after
 the last ball (post-match misconduct at the net, for example), and the score is the record of what
 was played. The reason belongs in a penalty, `addPenalty` with each player's `participantId` and the
 `matchUpId`. A `DOUBLE_WALKOVER` says the match was not played, so it blanks the score; one entered
 over a completed result is taken at its word, and correcting a mistaken one is the director's re-entry.
-Neither has a winner. Pinned by `authored/outcome-pipeline/double-exit-over-a-completed-result`.
+Neither has a winner. Pinned by `authored/outcome-pipeline/double-exit-over-a-completed-result`. A `DOUBLE_DEFAULT`
+entered during play (over an IN_PROGRESS score) stores an empty score (`{}`), as the overview above says.
 
 ## 5. The side effects, in order
 
@@ -572,11 +573,11 @@ A double exit or an exit carried across a loser link that the plan does not hold
   `oweDissolvedConvergencesTheirByes`, `reconcileConsolationReservations`, `reconcileCarriesPastByes`
   (both calls), `settleHeldExits`, `reconcileByeAdvancements`, `reconcileDeciders` and
   `settleForwardConsequences`. They still return their error; none is relied on to be rolled back.
-  Every one of them reaches `v2.compare` before `setMatchUpStatus` returns it, so under `differential` a refusal v2 did not plan is a divergence (§ 7.1:
-  the comparison writes back what it captured before v1 ran; v2 itself plans every refusal before its
-  first op, so it has nothing to undo). Until 2026-10-24 the refusals out of `settleDraw`,
-  `settleForwardConsequences` and the carry asked after it returned without the comparison
-  (`aLateRefusalIsCompared.test.ts`).
+  In 7.x every one of them reached `v2.compare` before `setMatchUpStatus` returned it, so under `differential` a
+  refusal v2 did not plan was a divergence (§ 7.1: the comparison wrote back what it captured before v1 ran; v2 itself
+  plans every refusal before its first op, so it has nothing to undo). Until 2026-10-24 the refusals out of
+  `settleDraw`, `settleForwardConsequences` and the carry asked after it returned without the comparison
+  (`aLateRefusalIsCompared.test.ts`). 8.0.0 removes `differential` and the comparison with it, and that test.
 
 - **A refused call stores none of a draw's missing edges**, in v1 as in v2. A draw stored without
   `winnerMatchUpId` / `loserMatchUpId` (an older record, a file the factory did not produce) is given
@@ -1409,25 +1410,25 @@ not read a second time. An entry left beside a BYE whose carrier's seat has sinc
 made the carrier's origin a double exit, is not a held exit, and the settle step does not send it on; only that double
 exit's produced exit travels from there.
 
-**What a divergence leaves behind: nothing.** An error changes nothing (2026-10-18; a refused call
-stores none of a draw's missing edges either, § 6), and a divergence is an error raised after v1 has
-written: v2 plans and never writes, v1 runs and writes, and only then does the comparison throw. So
-before v1 runs, differential mode captures what the call can touch (the tournament record, the draw
-and the event), the notice buffer and the mutation flag, and before the divergence leaves
-`setMatchUpStatus` it writes them back into the same objects. The record is then exactly as it was
+**What a divergence left behind (7.x `differential`, removed in 8.0.0): nothing.** An error changes nothing
+(2026-10-18; a refused call stores none of a draw's missing edges either, § 6), and a divergence was an error raised
+after v1 had written: v2 planned and never wrote, v1 ran and wrote, and only then did the comparison throw. So
+before v1 ran, differential mode captured what the call could touch (the tournament record, the draw
+and the event), the notice buffer and the mutation flag, and before the divergence left
+`setMatchUpStatus` it wrote them back into the same objects. The record was then exactly as it was
 before the call, on every path:
 
 - with or without `rollbackOnError`, directly or inside `executionQueue`, and on the async engine;
-- the result is `{ error }` carrying the divergence message, and nothing is notified;
-- the record is not stamped as modified (a state provider without the optional
-  `setMutationStatus` has its flag cleared instead, as a rollback clears it);
-- under `devContext` the divergence is rethrown, over the same unchanged record.
+- the result was `{ error }` carrying the divergence message, and nothing was notified;
+- the record was not stamped as modified (a state provider without the optional
+  `setMutationStatus` had its flag cleared instead, as a rollback clears it);
+- under `devContext` the divergence was rethrown, over the same unchanged record.
 
-Pinned by `divergenceLeavesBehind.test.ts`. The capture is taken only in `differential` mode;
-`v1` and `v2` take none. A divergence is still a failing signal, not a result to build on: the
-suite's rethrowing provider fails the test, and the randomized exit-propagation tests record it as
+This was pinned by `divergenceLeavesBehind.test.ts`, removed with the mode. The capture was taken only in
+`differential` mode; `v1` and `v2` took none. A divergence was a failing signal, not a result to build on: the
+suite's rethrowing provider failed the test, and the randomized exit-propagation tests recorded it as
 `NO_EXCEPTION_ESCAPES`. Inside a `bulkMatchUpStatusUpdate`, the outcomes applied before the one
-that diverged stay written unless the call asked for `rollbackOnError`, the same as for any refusal
+that diverged stayed written unless the call asked for `rollbackOnError`, the same as for any refusal
 a later outcome meets (§ 8).
 
 **A TEAM line** is owned in two shapes: a line's result that leaves its dual undecided, and one that decides it.
@@ -1808,8 +1809,8 @@ nothing and stamp nothing outside it (`withDraftWrites`). Apply leaves the copy'
 settle is exhausted, anything outside the draw changes, or a notice is buffered that apply could not raise again. Not
 recorded: a matchUp that already holds a result or an exit (v1 removes it first), a round robin group, a TEAM dual or
 line, and a call with no captured clock (the cascade recorder; the whole-call recorder takes one, below). The module and the passes stay v1's code, used as a library until v3.
-Under `differential` the same reads are therefore made twice, on the copy and by v1 on the stored draw;
-`verify:hydrations` keeps the copy's out of its ceiling there and reports them apart. Under `v2` a recorded call builds the map of its working copy besides the call's own, and the gate allows its worst call that one build more than v1's; the arm's total is held to v1's.
+Under 7.x's `differential` the same reads were therefore made twice, on the copy and by v1 on the stored draw, and
+`verify:hydrations` kept the copy's out of its ceiling there. Under `v2` a recorded call builds the map of its working copy besides the call's own, and the gate allows its worst call that one build more than v1's; the arm's total is held to v1's.
 
 **Recorded calls: exits, cascades and loser seats.** A call the planners abstain from for an exit, a cascade or a loser seat (`exit`,
 `cascade`, `loser`) is not handed to v1 either, where it can be read whole. `planOutcome` (`outcome/plan.ts`
@@ -1831,14 +1832,14 @@ whose PLANNED ops leave settle work (`settle`) is recorded too (below, "Recorded
 duals"). The recording is not made, and the call stays v1's, for a call with no captured clock. A call that names more than one tournament record (the engine hands a call every record it
 holds) is run on a copy of each, and whatever v1 writes outside the draw, in any of them, discards the recording, as it
 does for the call's own record. Nor is it asked for where the call is
-refused: a refused call has no route, its refusal is its answer, and `differential` plans it only to set v1's refusal
-against v2's. Where v1's run on the copy returns an error, that error is the call's refusal and nothing is recorded:
+refused: a refused call has no route and its refusal is its answer (7.x's `differential` planned it only to set v1's
+refusal against v2's). Where v1's run on the copy returns an error, that error is the call's refusal and nothing is recorded:
 v1 on the stored record, handed the same parameters, draws and instants, would refuse the call the same way, but only
 after writing what came before the refusal (a loser seat downstream found occupied once the result and the winner's
 advance are written). Under `v2` the copy's refusal is returned as v1 returned it, each object of the copy it holds
 replaced by the stored object it was copied from, and the stored record is not touched
-(`aRefusalFoundOnTheCopyWritesNothing.test.ts`). Under `differential` v1 still runs on the stored record, and its
-refusal is compared with v2's. The recording is discarded where v1's run on the copy throws, or stops its forward
+(`aRefusalFoundOnTheCopyWritesNothing.test.ts`). Under 7.x's `differential` v1 still ran on the stored record, and
+its refusal was compared with v2's. The recording is discarded where v1's run on the copy throws, or stops its forward
 settle at the bound (now recorded, below); writes anything outside the draw; adds or moves a matchUp or a structure; writes a round robin group's own fields
 (now carried, below); leaves a scored time on a matchUp with no score (the plan's own cleanup
 would clear it); changes the call's own parameters (which are put back); buffers a notice apply could not raise again;
@@ -1846,9 +1847,9 @@ or returns a result that holds an object of the copy (now returned as the stored
 call whose recording was discarded is then run by v1 on the stored record, so v1 runs twice for it.
 
 v1's writers stay library code until v3: a recorded call is v2's because v2 decides it, applies it and announces it,
-and v1 is not asked to write the stored record, but the write it applies is the one v1's code computed. Under
-`differential` v1 therefore runs twice for a recorded call, on the copy and on the stored record; under `v2` it runs
-once, on the copy, and the call pays for the copy and the diff besides.
+and v1 is not asked to write the stored record, but the write it applies is the one v1's code computed. v1's code
+runs once for a recorded call, on the copy, and the call pays for the copy and the diff besides (7.x's
+`differential` ran it twice, on the copy and on the stored record).
 
 **A recorded call draws once.** v1 draws at random inside some calls: a qualifying final given a winner seats its
 qualifier in a main draw qualifier seat picked at random (`placeQualifier`), and an id v1 mints is drawn too (`UUID`).
@@ -1856,12 +1857,12 @@ Every such draw is ambient (`randomSource()`: a seeded call's stream, the config
 `setMatchUpStatus` hands v1 no `random` of the call's own, so there is no other stream to keep. One reader per call
 (`tools/replayedDraws.ts`, made in `setMatchUpStatus`) stands between v1 and that source for every run v1 makes for the
 call: the whole call on a copy (`writeOnCopy`), the recorded cascade's module and settle on a copy (`recordDraws`), and
-v1 on the stored record where one follows (`differential`, or a recording refused, dropped or discarded). Each run reads
+v1 on the stored record where one follows (a recording refused, dropped or discarded; in 7.x also `differential`). Each run reads
 the call's draws from the first: those an earlier run took are handed back in order, a source that threw throws the
 same error again, and the source itself is read only past their end. So v1 on the stored record makes the choices v1
 made on the copy, the source is read exactly as often as v1 alone reads it, and what is drawn after the call is what
-v1 alone leaves to be drawn, in `v1`, `v2` and `differential` alike. Under `v2` with the recording applied nothing more
-is read. Under `v1` no copy is made, nothing is kept, and v1 reads the source itself.
+v1 alone leaves to be drawn (as it was in 7.x's `v1` and `differential` modes too). With the recording applied
+nothing more is read. (Under 7.x's `v1` no copy was made, nothing was kept, and v1 read the source itself.)
 
 The reader is scoped as the call's stream and as the configured source both (`withAmbientRandomSource`), so it stands
 whatever the state provider: one without the call-stream hooks reads the configured source, which is process-wide and
@@ -1970,10 +1971,11 @@ The op's own copy of the matchUp, which the working view and the shadow fold, is
 (`tools/cloneState.ts` `cloneData`: `structuredClone`, and only where that throws, every plain object and array copied
 and whatever else is held kept by reference). The same copy is taken at three more places where v2 copies a stored
 matchUp or a folded view that may hold such a field (the working view's copy on write, the recorded fold,
-`differential`'s kept view): before, a later call on a record holding such notes threw there under `v2` and
-`differential` (`DataCloneError`), and the two measured (a result on the matchUp that holds them, a double exit beside
-it) now leave what v1 leaves. Other routes over such a record are not measured. `differential` compares the shadow with v1's record as text, which does not show a function; that
-the stored object is v1's, object for object and function for function, is held by `recordedNotesCall.test.ts`.
+and, in 7.x, `differential`'s kept view): before, a later call on a record holding such notes threw there under `v2`
+and `differential` (`DataCloneError`), and the two measured (a result on the matchUp that holds them, a double exit
+beside it) now leave what v1 leaves. Other routes over such a record are not measured. 7.x's `differential` compared
+the shadow with v1's record as text, which does not show a function; that the stored object is v1's, object for
+object and function for function, is held by `recordedNotesCall.test.ts`.
 
 **Recorded calls: a forward settle stopped at its bound.** v1's forward settle acts on one owed
 answer per pass and stops after its pass limit (§ 6: `settleForwardConsequences`, 64 passes). A call that stops there
@@ -2067,22 +2069,23 @@ shared references; it never fabricates a record or substitutes a same-ID draw fr
 exact shadow draw with the supplied context. Notice expectations preserve absent event context and event identity
 retained from an earlier buffered notice. Every other shape guard still applies.
 
-**In `differential`**, a complete plan is folded into the captured draw as it stood before v1 ran and compared with
-v1's writes across the draw and every supplied context root, every `updatedAt` by value: within an existing capture,
-v1 stamps each touched entity once per call, as v2 does (§ 5 step 6). Uncaptured callers still abstain on
+**In 7.x's `differential`** (removed in 8.0.0), a complete plan was folded into the captured draw as it stood before
+v1 ran and compared with v1's writes across the draw and every supplied context root, every `updatedAt` by value:
+within an existing capture, v1 stamps each touched entity once per call, as v2 does (§ 5 step 6). Uncaptured callers still abstain on
 `clock`; wrapping them in a new capture would change their direct-read and throw-prefix contract. Their ordered
 temporal path remains v2 work before v1 can be retired.
 
-**The direction check is the planners'**. After the shadow, `differential` holds a call to the
-direction the planners state for it (§ 5 rule 1: the winner in the matchUp they name, the loser where its link says,
-what an exit produces or carries). That check is asked of a call the planners write. A call recorded whole is not asked
-it: its ops are v1's own write read off a copy, the shadow has compared the whole record with them, and the direction
+**The direction check was the planners'** (7.x `differential`, removed in 8.0.0). After the shadow, `differential`
+held a call to the direction the planners state for it (§ 5 rule 1: the winner in the matchUp they name, the loser where its link says,
+what an exit produces or carries). That check was asked of a call the planners write. A call recorded whole was not asked
+it: its ops are v1's own write read off a copy, the shadow had compared the whole record with them, and the direction
 stated beside it is one the planners abstained from writing, which need not describe what v1 does (a double exit asked
-of a BYE, a result relabelled a carrying exit past a holder). Its direction tallies are counted `deferred`
-(`directionCheckOnOwnedCalls.test.ts`: the check throws on a planner-owned call whose stated direction is wrong, and is
-not asked of a recorded one). The same holds for the dual a line's result makes its call: on a line recorded whole neither the dual's winner the planners project (`checkDual`) nor the dual's direction
-is asked, and both tallies (`<route>:dual`, `<route>:dual-direction`) count it `deferred`; a line the planners write
-keeps both (found by walk seed 37: a line deciding a consolation dual that stands a carried walkover, whose winner v1
+of a BYE, a result relabelled a carrying exit past a holder). Its direction tallies were counted `deferred`
+(`directionCheckOnOwnedCalls.test.ts`, removed with the mode: the check threw on a planner-owned call whose stated
+direction was wrong, and was not asked of a recorded one). The same held for the dual a line's result makes its call:
+on a line recorded whole neither the dual's winner the planners project (`checkDual`) nor the dual's direction
+was asked, and both tallies (`<route>:dual`, `<route>:dual-direction`) counted it `deferred`; a line the planners write
+kept both (found by walk seed 37: a line deciding a consolation dual that stands a carried walkover, whose winner v1
 keeps, recorded exactly by v2, threw on the dual's projected winner).
 
 **Recorded with no captured instant: the replay.** A call made
@@ -2093,13 +2096,13 @@ program, and each abstention a recording answers (`clock` among them: a group's 
 whole (`recordedWhole`): v1 runs on a copy of the record and reads the source as it does on the stored record, the
 recorded ops hold the instants it was given as data, and apply reads no clock. A reader (`tools/replayedInstants.ts`,
 made in `setMatchUpStatus` beside `replayedDraws`) stands between v1 and the source for every run v1 makes for the
-call: the copy's readings are kept and handed, in order, to v1's run on the stored record (`differential`, or a
-recording refused, dropped or thrown out of), a reading the source refused is refused again at the same read, and only
-past their end is the source read. So in every mode the source is read exactly as often, and in the same order, as v1
+call: the copy's readings are kept and handed, in order, to v1's run on the stored record (a recording refused,
+dropped or thrown out of; in 7.x also `differential`), a reading the source refused is refused again at the same read,
+and only past their end is the source read. So the source is read exactly as often, and in the same order, as v1
 alone reads it; a failing source leaves v1's own partial write and v1's error, since the copy's run fails first, no
 recording is made, and v1 replays the same readings on the stored record. Nothing is captured: no instant is fixed for
-the call, no ledger is opened, and the caller's clock is not replaced. `differential` compares the shadow as for any
-recorded call, every `updatedAt` by value, and diverges where v1's run on the stored record read the clock another
+the call, no ledger is opened, and the caller's clock is not replaced. 7.x's `differential` compared the shadow as for
+any recorded call, every `updatedAt` by value, and diverged where v1's run on the stored record read the clock another
 number of times than its run on the copy.
 
 ONE DEPARTURE from the clock-phases standard (zero planning reads; each read made at the live writer's own phase),
@@ -2121,15 +2124,15 @@ a TEAM draw included. An assignment can affect a dual without writing its stored
 its tie lines are derived again too, since their sides read the dual's assignments. Each replaces
 its entry in v2's copy of the view's draw.
 
-**The view oracle** checks it in `differential`: after every complete plan, the working view, folded before v1 wrote,
-is compared field by field (sides, status, winner, score, drawPositions, `finishingPositionRange`, `feedRound` and
+**The view oracle** checked it in 7.x's `differential` (removed in 8.0.0): after every complete plan, the working
+view, folded before v1 wrote, was compared field by field (sides, status, winner, score, drawPositions, `finishingPositionRange`, `feedRound` and
 `hasFedDrawPosition`, the edges and the exit records: what v2 reads) with one hydration of the shadow-applied record.
 Until the view moved onto the index it also compared `schedule`, `drawPositionsRange`, `preFeedRound`, `roundFactor`
-and `readyToScore`, which nothing in v2 reads; `schedule.scoredTime` is read from the stored matchUps. A difference is a
-divergence keyed `view:<field>`. Measured 2026-10-24 over the exitPropagation and matchUps suites: 9,184 views
+and `readyToScore`, which nothing in v2 reads; `schedule.scoredTime` is read from the stored matchUps. A difference was
+a divergence keyed `view:<field>`. Measured 2026-10-24 over the exitPropagation and matchUps suites: 9,184 views
 compared, none different; with re-derivation removed, 103 exitPropagation files fail. The oracle's own reads (the
 shadow's hydration, a hydrated working view's projection, and the index oracle's hydration below) are test
-instrumentation: `verify:hydrations` keeps them out of `differential`'s ceiling and reports them apart (2,184 over its
+instrumentation: `verify:hydrations` kept them out of `differential`'s ceiling and reported them apart (2,184 over its
 randomized arms, when TEAM working views were still projected). Under `v2`, a hydrated working view's projection is the
 pipeline's own work and counts; a TEAM view is indexed, not hydrated.
 
@@ -2157,12 +2160,13 @@ predicates read it, a TEAM draw included. So under `v2` a call costs v1's hydrat
 (`verify:hydrations`, every arm, TEAM included), and a call v2 refuses takes none. An index entry shares nested objects
 (`score`, `sideExitProvenance`) with the stored matchUp, so the view is read before the call writes, never after.
 
-**The index oracle** holds it to the hydration in `differential`: before v1 writes, the view's index of the draw as the
-call found it is compared, field by field, with one hydration of the same draw taken for the purpose, after the view's
-own step on a draw stored without its edges. A difference is a divergence keyed `index:<field>`. Measured 2026-10-24 over the
+**The index oracle** held it to the hydration in 7.x's `differential` (removed in 8.0.0): before v1 wrote, the view's
+index of the draw as the call found it was compared, field by field, with one hydration of the same draw taken for the
+purpose, after the view's own step on a draw stored without its edges. A difference was a divergence keyed
+`index:<field>`. Measured 2026-10-24 over the
 mutations suite: 66,154 calls, 1,873,656 entries compared, none different; 15,940 calls on TEAM draws were then tallied
 as deferred. A TEAM draw is now compared too, `collectionPosition` and each dual's nested lines (`tieMatchUps.<field>`)
-included: `verify:team-arms` under `differential`, 1,528 tests, none different. Measured against a full in-context hydration (median of 15): SINGLE_ELIMINATION 32 to 256 at 11–13%,
+included: `verify:team-arms` under `differential` (7.x), 1,528 tests, none different. Measured against a full in-context hydration (median of 15): SINGLE_ELIMINATION 32 to 256 at 11–13%,
 FEED_IN_CHAMPIONSHIP 64, ROUND_ROBIN 32, DOUBLE_ELIMINATION 64 and COMPASS 64 at 11–13%, linear in the draw.
 
 **v1's settle passes ask the index first** (`matchUpStatus/indexPrecheck.ts`). Most
@@ -2170,9 +2174,9 @@ of v1's settle passes hydrate the whole draw on every call only to run a detecto
 pass whose detector finds nothing writes nothing. So a pass first asks its own detector of the structural index, built
 with what the pass hydrates with (the draw alone), and returns without hydrating when it finds no work; a TEAM draw
 is indexed too (`team: true`). Measured on `verify:hydrations`' TEAM arm under `v1`: 1,767 hydrations over
-228 calls before, 234 after (worst call 10 to 3). In `differential` the detector is asked of a hydration too, and a
-disagreement is a divergence keyed `precheck:<pass>`, raised when the call is compared and the call restored: the index
-oracle sees the draw as the call found it, this one each state a settle pass meets after the call's writes. Passes
+228 calls before, 234 after (worst call 10 to 3). In 7.x's `differential` the detector was asked of a hydration too,
+and a disagreement was a divergence keyed `precheck:<pass>`, raised when the call was compared and the call restored:
+the index oracle saw the draw as the call found it, this one each state a settle pass meets after the call's writes. Passes
 move one at a time, each with its `verify:hydrations` v1 ceiling lowered. `reconcileByeAdvancements` first: about one
 hydration a call fewer on every randomized arm (matrix BYE: DOUBLE_WALKOVER 1,735 → 1,536); over the mutations suite under
 `differential`, no disagreement. `settleHeldExits` second, asking `hasHeldExitWork` (the predicate v2's has-work check

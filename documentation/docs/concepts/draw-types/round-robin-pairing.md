@@ -21,7 +21,7 @@ possibly only partway through the season.
 
 ## Applying a shape
 
-```js
+```ts
 const { drawDefinition } = engine.generateDrawDefinition({
   drawType: 'AD_HOC',
   drawSize: 8,
@@ -67,7 +67,7 @@ cycle swaps side order, so a pair that met with `[A, B]` in round 1 meets as `[B
 Not every league division completes its schedule — entrants withdraw, or a flight is too large for the
 season. Supplying `roundsCount` alongside a `pairingProfile` materializes only the first N rounds:
 
-```js
+```ts
 engine.generateDrawDefinition({
   drawType: 'AD_HOC',
   drawSize: 12,

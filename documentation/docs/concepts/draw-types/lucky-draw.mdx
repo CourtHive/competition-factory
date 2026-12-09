@@ -72,7 +72,7 @@ The schematic below shows a 25-participant lucky draw structure. Pre-feed rounds
 
 By default, a lucky draw's per-round matchUp counts follow a deterministic ceil-halving cascade (e.g., drawSize 40 → `[20, 10, 5, 3, 2, 1]`). Pass an optional `roundProfile` to `generateDrawDefinition` to specify the cascade explicitly — useful when you want a tighter compression than ceil-halving, or when scheduling and broadcast constraints prefer fixed per-round sizes.
 
-```js
+```ts
 engine.generateDrawDefinition({
   roundProfile: [20, 12, 8, 4, 2, 1],
   drawType: 'LUCKY_DRAW',
@@ -115,7 +115,12 @@ This is best-effort: in tight brackets with high LL counts the algorithm may not
 
 ## Pre-Feed Rounds and Lucky Loser Selection
 
-A **pre-feed round** is a round with an odd number of matchUps (and thus an odd number of winners). After a pre-feed round completes, the next round needs one additional participant to fill its draw positions. That participant is selected from the losers of the pre-feed round.
+A **pre-feed round** is a round whose winners do not fill the next round, so it must send lucky losers on
+(`requiredLuckyLoserCount > 0`). In the default ceil-halving cascade that is a round, other than the final, with an odd
+number of matchUps (and thus an odd number of winners): the next round needs one additional participant. With an
+explicit `roundProfile`, any round whose winners fall short of the next round's positions is a pre-feed round, even
+with an even number of matchUps (a profile of 20 then 12 matchUps needs 2 × 12 − 20 = 4 lucky losers). The extra
+participants are selected from the losers of the pre-feed round.
 
 ### Selection Criteria
 
@@ -139,7 +144,7 @@ The `getLuckyDrawRoundStatus` method accepts a `cumulativeMargin` boolean parame
 
 ### Generating a Lucky Draw
 
-```js
+```ts
 const { drawDefinition } = engine.generateDrawDefinition({
   drawType: 'LUCKY_DRAW',
   drawSize: 11,
@@ -148,29 +153,30 @@ const { drawDefinition } = engine.generateDrawDefinition({
 
 ### Detecting Lucky Rounds
 
-Use `hasLuckyRounds` to determine whether a structure contains lucky rounds — rounds where the matchUp count transitions from odd to even, meaning one participant advances without playing. This is the definitive structural test for a lucky-style draw, independent of `drawType`.
-
-```js
-const { hasLuckyRounds } = engine;
-
-// Works on any structure, regardless of stage (MAIN, QUALIFYING, etc.)
-const isLucky = hasLuckyRounds({ structure });
-
-// Or pass matchUps directly
-const isLucky = hasLuckyRounds({ matchUps });
-```
-
-A "lucky round" is identified when round _N_ has an **odd** number of matchUps and round _N+1_ has an **even** number. This transition means one extra winner from round _N_ must be accommodated by selecting a loser to advance (the lucky loser).
-
-:::tip
-`hasLuckyRounds` correctly handles qualifying structures that happen to have non-power-of-2 draw sizes — these are **not** lucky draws because their round transitions don't follow the odd→even pattern.
-:::
+`hasLuckyRounds` is not an engine method in 8.0.0: calling it returns `METHOD_REMOVED`, and it has no public
+replacement. To find the rounds of a lucky draw that feed lucky losers, read `isPreFeedRound` and
+`requiredLuckyLoserCount` from `getLuckyDrawRoundStatus` (below).
 
 ### Checking Round Status
 
-Use `getLuckyDrawRoundStatus` to determine which rounds need a lucky loser selection and to get the ranked list of eligible losers:
+Use `getLuckyDrawRoundStatus` to determine which rounds need a lucky loser selection and to get the ranked list of eligible losers. The examples below use a lucky draw of 11 whose first two rounds are played:
 
-```js
+<!-- doc-mock-examples:ignore — the draw the examples below use. docs-fences:setup — the draw the examples below use -->
+
+```ts
+const {
+  drawIds: [drawId],
+  eventIds: [eventId],
+} = mocksEngine.generateTournamentRecord({
+  drawProfiles: [{ drawType: 'LUCKY_DRAW', drawSize: 11 }],
+  completeAllMatchUps: true, // plays until Round 2, the pre-feed round, needs a lucky selection
+  setState: true,
+});
+```
+
+<!-- docs-fences:setup — the round status the examples below use -->
+
+```ts
 const { rounds } = engine.getLuckyDrawRoundStatus({ drawId });
 const preFeedRound = rounds.find((r) => r.needsLuckySelection);
 // preFeedRound.eligibleLosers is sorted by margin (narrowest loss first)
@@ -184,7 +190,7 @@ The returned `rounds` array contains objects with the following properties:
 | `matchUpsCount`            | `number`  | Total matchUps in this round                                                                                                                                |
 | `completedCount`           | `number`  | Number of completed matchUps                                                                                                                                |
 | `isComplete`               | `boolean` | Whether all matchUps in the round are complete                                                                                                              |
-| `isPreFeedRound`           | `boolean` | Whether this round has an odd number of matchUps (not final round)                                                                                          |
+| `isPreFeedRound`           | `boolean` | Whether this round sends lucky losers into the next round (`requiredLuckyLoserCount > 0`)                                                                   |
 | `needsLuckySelection`      | `boolean` | Whether this round is complete, is a pre-feed round, and the next round has an open position                                                                |
 | `nextRoundHasOpenPosition` | `boolean` | Whether the subsequent round has an unfilled draw position                                                                                                  |
 | `requiredLuckyLoserCount`  | `number`  | Number of lucky losers this round contributes to the next round (1 for default cascade; 0+ derived from the explicit `roundProfile` extension when present) |
@@ -206,7 +212,7 @@ Each entry in `eligibleLosers` contains:
 
 After reviewing the eligible losers, advance the selected participant. For single-LL transitions (the default ceil-halving cascade), pass a scalar `participantId`:
 
-```js
+```ts
 engine.luckyDrawAdvancement({
   participantId: preFeedRound.eligibleLosers[0].participantId,
   roundNumber: preFeedRound.roundNumber,
@@ -216,7 +222,7 @@ engine.luckyDrawAdvancement({
 
 For multi-LL transitions (when an explicit `roundProfile` requires more than one LL into the next round), pass `participantIds` — the length must equal `round.requiredLuckyLoserCount`:
 
-```js
+```ts
 engine.luckyDrawAdvancement({
   participantIds: preFeedRound.eligibleLosers
     .slice(0, preFeedRound.requiredLuckyLoserCount)
@@ -229,18 +235,21 @@ engine.luckyDrawAdvancement({
 The `luckyDrawAdvancement` method:
 
 - Validates that the draw is a lucky draw.
-- Verifies the specified round is a pre-feed round that needs selection.
-- Confirms each provided participant is an eligible loser from that round, with no duplicates, and that the count matches `requiredLuckyLoserCount`.
+- Verifies the specified round is complete. A round that does not need a lucky selection is not refused: its winners
+  are advanced with no lucky loser.
+- When the round needs a lucky selection, confirms each provided participant is an eligible loser from that round, with no duplicates, and that the count matches `requiredLuckyLoserCount`.
 - Places each participant into an open draw position in the next round using the half/quarter-avoidance placement algorithm described above.
-
-An optional `selectionBasis` parameter (`'MARGIN'`, `'RANDOM'`, or `'MANUAL'`) can be provided for telemetry purposes.
 
 ### Calculating Match Margin
 
 `tools.matchUps.calculateMatchUpMargin` reads the winning side and score from a matchUp. If you have its ID, retrieve the matchUp from the loaded draw first.
 
-```js
+```ts
 import { tools } from 'competition-factory';
+
+// a played Round 1 matchUp of the draw above
+const roundOne = engine.allDrawMatchUps({ drawId, matchUpFilters: { roundNumbers: [1] } }).matchUps;
+const matchUpId = roundOne[0].matchUpId;
 
 const { matchUp } = engine.findMatchUp({ matchUpId });
 const {
@@ -256,16 +265,18 @@ const {
 
 ## Complete Workflow Example
 
-```js
-// 1. Generate a lucky draw for 11 participants
-engine.generateDrawDefinition({
+```ts
+// 1. Generate a lucky draw for 11 participants and add it to the event
+const { drawDefinition } = engine.generateDrawDefinition({
   drawType: 'LUCKY_DRAW',
   drawName: 'Main Draw',
   drawSize: 11,
   eventId,
 });
+engine.addDrawDefinition({ eventId, drawDefinition });
+const { drawId } = drawDefinition;
 
-// 2. After Round 1 completes (6 matchUps, odd count = pre-feed round),
+// 2. After Round 2 completes (3 matchUps, odd count = pre-feed round; Round 1 has 6),
 //    check which round needs a lucky selection
 const { rounds } = engine.getLuckyDrawRoundStatus({ drawId });
 const preFeedRound = rounds.find((r) => r.needsLuckySelection);

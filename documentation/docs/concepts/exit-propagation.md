@@ -43,7 +43,7 @@ For example, in a `FIRST_MATCH_LOSER_CONSOLATION` draw of 8, set `Main|1|1` to
 `Main|1|1` carries the walkover into `Consolation|1|1`, whose other feeder, `Main|1|2`, has not been
 played:
 
-```js
+```ts
 // Consolation|1|1: a carried exit, opponent not yet arrived
 {
   matchUpStatus: 'WALKOVER',
@@ -53,7 +53,7 @@ played:
     { sideNumber: 2 },                       // empty: the loser of Main|1|2 has not arrived
   ],
   sideExitProvenance: {
-    1: { matchUpStatus: 'WALKOVER', sourceMatchUpId: '...' }, // Main|1|1
+    1: { matchUpStatus: 'WALKOVER', previousMatchUpStatus: 'WALKOVER', sourceMatchUpId: '...' }, // Main|1|1
   },
   schedule: { scoredTime: '...' },
 }
@@ -71,7 +71,7 @@ advanced past a BYE is still a produced exit, so it lands pending, as it would w
 seat that a feed link has reserved for a participant who has not arrived yet is not an opponent in
 place, even though it already holds a drawPosition.
 
-```js
+```ts
 // A produced exit, opponent not yet arrived
 {
   matchUpStatus: 'WALKOVER',
@@ -120,7 +120,7 @@ Unwinding that double exit later has to remove the BYEs the cascade placed — a
 
 `PositionAssignment.byeFromPropagation` records which BYEs those are.
 
-```js
+```ts
 {
   drawPosition: 1,
   bye: true,
@@ -146,7 +146,7 @@ When propagation produces an exit in a downstream matchUp, each side of that mat
 reason — one side because an upstream double exit delivered nobody, the other because of whatever
 happened in its own feeder. `matchUp.sideExitProvenance` records those reasons, keyed by side.
 
-```js
+```ts
 {
   1: { matchUpStatus: 'WALKOVER',  previousMatchUpStatus: 'DOUBLE_WALKOVER', sourceMatchUpId: '…' },
   2: { matchUpStatus: 'DEFAULTED', previousMatchUpStatus: 'DOUBLE_DEFAULT',  sourceMatchUpId: '…' },

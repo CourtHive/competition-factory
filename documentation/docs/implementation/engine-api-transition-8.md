@@ -164,6 +164,6 @@ External confirmation is complete for every entry. 81 methods in the removal inv
 
 ## Migration procedure
 
-During 7.x, keep old governor anchors as migration stubs and preserve full explanations here. Confirmed removals are marked scheduled, with a real replacement named where one exists (done 2026-11-22; 117 after the 2026-11-25 retentions, 127 after the 2026-11-26 additions). At the 8.x code change, verify each built engine and package namespace, update generated method signatures, and change notices to removed. Runtime export removal is a separate breaking change.
+During 7.x, old governor anchors were kept as migration stubs and full explanations were preserved here. Confirmed removals were marked scheduled, with a real replacement named where one exists (done 2026-11-22; 117 after the 2026-11-25 retentions, 127 after the 2026-11-26 additions). The 8.0.0 change has landed: every name the table marks Removed returns `ERR_METHOD_REMOVED` through the engines, and every named replacement is exported.
 
 Historical engine examples are labeled 7.x. They must not be presented as current 8.x examples. Do not globally disable example checks for this area. Source files own concise contracts; Markdown retains workflows and rationale.

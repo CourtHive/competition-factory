@@ -51,7 +51,7 @@ Both clocks are configured on the engine (or on `tools`) and are **process-wide*
 
 With no competition provider installed, competition time **is** record time: `competitionNow()` returns exactly what `now()` returns. Installing a provider moves only the competition reads.
 
-```js
+```ts
 // a fixture: deterministic stamps, and the tournament "at" a chosen instant
 engine.setClock('2026-05-17T08:00:00.000Z');
 engine.setCompetitionClock({ nowMs: () => Date.parse('2026-05-17T14:30:00Z') });
@@ -106,12 +106,15 @@ A matchUp's duration is reported as `schedule.time` (`HH:MM:SS`) and `schedule.m
 
 Time items often carry a bare wall-clock value such as `10:00` with no date, so the factory anchors them to a reference day. The reference day and the "now" it subtracts from come from **one** competition-clock read. A record clock on a different date therefore cannot add whole days to a live match's duration.
 
-```js
+```ts
 engine.setClock('2026-05-10T12:00:00Z'); // record clock a week earlier
 engine.setCompetitionClock({ nowMs: () => Date.parse('2026-05-17T12:00:00Z') });
 
 // a matchUp whose only time item is { itemType: START_TIME, itemValue: '10:00' }
-const { schedule } = engine.getMatchUpScheduleDetails({ matchUpId, drawId });
+engine.addMatchUpStartTime({ drawId, matchUpId, startTime: '10:00' });
+const { matchUp } = engine.findMatchUp({ drawId, matchUpId }); // a hydrated matchUp
+
+const { schedule } = engine.getMatchUpScheduleDetails({ matchUp });
 // schedule.time === '02:00:00': 10:00 to 12:00 on 2026-05-17, not seven days and two hours
 ```
 

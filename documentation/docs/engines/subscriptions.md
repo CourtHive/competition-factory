@@ -22,7 +22,9 @@ pnpm build:notice-diagnostics
 
 The build writes two standalone Node entry points in `.diagnostics/notice-payloads/`. You can copy the matching file into your integration test project. Its write check is on from the moment it loads. Use the provider and engine from the same imported instance throughout the audit. For ESM:
 
-```js
+<!-- docs-fences:partial — the audit build is a local file built from a source checkout, not the package -->
+
+```ts
 import { globalState, syncEngine } from './.diagnostics/notice-payloads/index.mjs';
 
 // Install your provider on globalState, or register your subscriber, then exercise syncEngine.
@@ -30,7 +32,9 @@ import { globalState, syncEngine } from './.diagnostics/notice-payloads/index.mj
 
 For CommonJS:
 
-```js
+<!-- docs-fences:partial — the audit build is a local file built from a source checkout, not the package -->
+
+```ts
 const { globalState, syncEngine } = require('./.diagnostics/notice-payloads/index.cjs');
 ```
 
@@ -49,7 +53,9 @@ and sends none. One payload is delivered per matchUp the method wrote, showing t
 under `delayNotify`, as it stands when the notices are delivered.
 :::
 
-```js
+<!-- docs-fences:setup -->
+
+```ts
 const subscriptions = {
   [topicConstants.AUDIT]: (payload) => {},
 
@@ -114,7 +120,7 @@ const subscriptions = {
 
 Subscriptions are defined once for all engines.
 
-```js
+```ts
 import { globalState } from 'competition-factory';
 const { setSubscriptions } = globalState;
 
@@ -184,11 +190,13 @@ the container. Stamping the matchUp also removes legacy positional codes and sta
 
 `tournamentId`, `eventId`, `drawId` and `structureId` ride the notice **envelope**, alongside the `matchUp` itself:
 
-```js
-[topicConstants.MODIFY_MATCHUP]: (payload) => {
-  payload.forEach(({ matchUp, tournamentId, eventId, drawId, structureId }) => {
-    // route or evict without resolving the matchUp first
-  });
+```ts
+const routing = {
+  [topicConstants.MODIFY_MATCHUP]: (payload) => {
+    payload.forEach(({ matchUp, tournamentId, eventId, drawId, structureId }) => {
+      // route or evict without resolving the matchUp first
+    });
+  },
 };
 ```
 

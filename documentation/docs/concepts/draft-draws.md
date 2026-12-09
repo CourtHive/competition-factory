@@ -18,7 +18,11 @@ Draft positioning uses the factory's `seedsOnly` automation mode, which places o
 
 Unseeded participants are divided into **tiers** that determine preference priority. Tier 1 participants have their preferences resolved first, then Tier 2, and so on. This mirrors ranking priority — higher-ranked participants get better odds of receiving their preferred position.
 
-- **Configurable count**: The tournament director sets the number of tiers (default: 3)
+- **Configurable count**: The tournament director sets the number of tiers. Without `tierCount` the default depends on
+  the draw: 1 tier when fewer than 4 participants are unseeded, 3 when the draw has seeds and at least 24 unseeded
+  participants, otherwise 2
+- **Tier order**: Unseeded participants are ordered by `tierMethod` before they are split: entry order (the default),
+  or by ranking or rating, participants without a scale value going last
 - **Even distribution**: Participants are distributed as evenly as possible across tiers, with earlier tiers receiving extra participants when the count doesn't divide evenly
 - **Sequential resolution**: Each tier is fully resolved before the next tier begins, so later tiers only see positions that remain unassigned
 
@@ -46,7 +50,7 @@ Every resolution produces a transparency report that records, for each participa
 - Their assigned draw position
 - Which preference they received (1st, 2nd, 3rd choice, or `null` for random placement)
 
-When `applyResults` is `true`, the transparency report is also stored on the draft state extension for permanent audit.
+When `applyResults` is `true`, the transparency report is also stored on `drawDefinition.draftState` for permanent audit.
 
 ### Status Lifecycle
 
@@ -60,13 +64,17 @@ The draft progresses through these statuses:
 
 ## Data Storage
 
-Draft state is stored as an extension on the draw definition with the name `draftState`. The extension value contains:
+Draft state is stored first-class on the draw definition as `drawDefinition.draftState` (a legacy `draftState`
+extension on an older record is removed when the state is written). It contains:
 
 ```typescript
 {
   status: 'SEEDS_PLACED' | 'COLLECTING_PREFERENCES' | 'COMPLETED';
   structureId: string;
   preferencesCount: number;           // max preferences per participant
+  tierMethod: 'ENTRY_ORDER' | 'RANKING' | 'RATING';
+  scaleAttributes?: ScaleAttributes;  // the scale tiers were ordered by (RANKING / RATING)
+  ascending: boolean;                 // true: lower scale values in tier 1
   tiers: Array<{
     participantIds: string[];
     resolved: boolean;
@@ -89,7 +97,9 @@ Draft state is stored as an extension on the draw definition with the name `draf
 
 Draft positioning requires a draw generated with `automated: { seedsOnly: true }`, which places seeds and seed-related byes but leaves all other positions open:
 
-```js
+<!-- docs-fences:setup — the seeds-only draw the examples below use -->
+
+```ts
 const { drawDefinition } = engine.generateDrawDefinition({
   drawType: SINGLE_ELIMINATION,
   automated: { seedsOnly: true },
@@ -97,28 +107,34 @@ const { drawDefinition } = engine.generateDrawDefinition({
   eventId,
 });
 engine.addDrawDefinition({ eventId, drawDefinition });
+const drawId = drawDefinition.drawId;
 ```
 
 ### Initializing a Draft
 
 After the draw is added, initialize the draft to set up tiers and prepare for preference collection:
 
-```js
+<!-- docs-fences:setup — the draft the examples below use -->
+
+```ts
 const result = engine.initializeDraft({
   drawId,
-  tierCount: 3, // optional, default: 3
+  tierCount: 3, // optional, default: 1, 2 or 3 (see Tiers)
   preferencesCount: 3, // optional, default: 3
 });
 // result: { success, draftState, unassignedDrawPositions, tiers }
 ```
 
-| Parameter          | Type      | Default | Description                                               |
-| ------------------ | --------- | ------- | --------------------------------------------------------- |
-| `drawId`           | `string`  | —       | Target draw definition                                    |
-| `structureId`      | `string`  | auto    | Target structure (auto-resolved if single MAIN structure) |
-| `tierCount`        | `number`  | `3`     | Number of priority tiers                                  |
-| `preferencesCount` | `number`  | `3`     | Maximum preferences per participant                       |
-| `force`            | `boolean` | `false` | Allow re-initialization of an active draft                |
+| Parameter          | Type      | Default                            | Description                                                                                                             |
+| ------------------ | --------- | ---------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| `drawId`           | `string`  | —                                  | Target draw definition                                                                                                  |
+| `structureId`      | `string`  | auto                               | Target structure (auto-resolved if single MAIN structure)                                                               |
+| `tierCount`        | `number`  | 1, 2 or 3                          | Number of priority tiers (see [Tiers](#tiers))                                                                          |
+| `preferencesCount` | `number`  | `3`                                | Maximum preferences per participant                                                                                     |
+| `tierMethod`       | `string`  | `ENTRY_ORDER`                      | How unseeded participants are ordered into tiers: `ENTRY_ORDER`, `RANKING` or `RATING`                                  |
+| `scaleAttributes`  | `object`  | derived                            | Scale to order by; derived as `{ scaleType: RANKING }` for `RANKING`, or the event category's `ratingType` for `RATING` |
+| `ascending`        | `boolean` | `true` for `RANKING`, else `false` | Whether lower scale values go in tier 1                                                                                 |
+| `force`            | `boolean` | `false`                            | Allow re-initialization of an active draft                                                                              |
 
 Re-initialization with `force: true` replaces the existing draft state. This is useful when the tournament director wants to adjust tier count or preferences count after initial setup. Previously submitted preferences are discarded.
 
@@ -126,10 +142,10 @@ Re-initialization with `force: true` replaces the existing draft state. This is 
 
 Record a participant's ranked draw position preferences:
 
-```js
+```ts
 engine.setDrawPositionPreferences({
   drawId,
-  participantId: 'participant-uuid',
+  participantId, // an unseeded participant in one of the tiers
   preferences: [5, 12, 3], // ordered: 1st choice = position 5, etc.
 });
 ```
@@ -151,7 +167,7 @@ Validation rules:
 
 Retrieve the current draft state with computed summary statistics:
 
-```js
+```ts
 const { draftState, summary } = engine.getDraftState({ drawId });
 ```
 
@@ -172,7 +188,7 @@ The `summary` object contains:
 
 Resolve all tiers and optionally apply the results to the draw:
 
-```js
+```ts
 // Preview mode — compute resolutions without modifying the draw
 const preview = engine.resolveDraftPositions({
   drawId,
@@ -198,20 +214,21 @@ The return value includes:
 | `tierReports`             | `array`                  | Per-tier resolution details                                                   |
 | `transparencyReport`      | `array`                  | Per-participant audit trail (see [Transparency Report](#transparency-report)) |
 
-When `applyResults` is `true`, each resolution calls `assignDrawPosition` to place the participant, the draft status is set to `COMPLETED`, and the transparency report is persisted on the extension.
+When `applyResults` is `true`, each resolution calls `assignDrawPosition` to place the participant, the draft status is set to `COMPLETED`, and the transparency report is persisted on `draftState`.
 
 ### Resetting a Draw with a Draft
 
-`resetDrawDefinition` automatically removes the `draftState` extension along with position actions. This means resetting a draw effectively cancels any in-progress draft:
+`resetDrawDefinition` automatically removes `draftState` (and any legacy `draftState` extension) along with position
+actions. This means resetting a draw effectively cancels any in-progress draft:
 
-```js
+```ts
 engine.resetDrawDefinition({ drawId });
-// Draft extension is removed; draw returns to initial state
+// draftState is removed; draw returns to initial state
 ```
 
 ## Complete Workflow Example
 
-```js
+```ts
 import { tournamentEngine, drawDefinitionConstants } from 'competition-factory';
 
 const { SINGLE_ELIMINATION } = drawDefinitionConstants;
@@ -289,9 +306,10 @@ The existing `resolveDrawPositions` function works correctly for single-invocati
 
 The `applyResults: false` parameter enables tournament directors to review resolution outcomes before making them permanent. Since the resolution involves randomness (for contested positions and no-preference participants), the preview shows one possible outcome. The actual resolution when `applyResults: true` may differ due to re-randomization.
 
-### Extension Storage
+### First-Class Storage
 
-Draft state is stored as an extension rather than as a first-class property on the draw definition. This follows the factory's established pattern for feature-specific state (e.g., position actions, flight profiles) and avoids schema changes to the core data model.
+Draft state is a first-class `draftState` property of the draw definition in CODES. It was once stored as an
+extension; writing the state removes such a legacy extension, so a record carries one or the other, never both.
 
 ## Related
 

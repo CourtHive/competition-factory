@@ -49,7 +49,7 @@ Resolution: `event.eventTier ?? tournament.tournamentTier`
 
 ## Setting Tournament Tier
 
-```javascript
+```ts
 tournamentEngine.setTournamentTier({
   tournamentTier: {
     system: 'ITF_JUNIOR',
@@ -70,7 +70,9 @@ The mutation validates that both `system` and `value` are present and trims whit
 
 Ranking policies can include a `tierToLevel` mapping that translates tier classifications to the numeric levels used in point tables:
 
-```javascript
+<!-- docs-fences:setup -->
+
+```ts
 const policy = {
   [POLICY_TYPE_RANKING_POINTS]: {
     policyName: 'ITF Junior Points',
@@ -104,11 +106,11 @@ When calling `getEventRankingPoints()` without an explicit `level` parameter, th
 2. `tournament.tournamentTier` — fallback
 3. Policy's `tierToLevel[tier.system][tier.value]` — mapping
 
-```javascript
+```ts
 // Before: caller had to know the numeric level
-const result = tournamentEngine.getEventRankingPoints({
+const explicitResult = tournamentEngine.getEventRankingPoints({
   policyDefinitions: policy,
-  eventId: 'evt-1',
+  eventId,
   level: 4, // caller must know ITF J500 = level 4
 });
 
@@ -116,9 +118,9 @@ const result = tournamentEngine.getEventRankingPoints({
 tournamentEngine.setTournamentTier({
   tournamentTier: { system: 'ITF_JUNIOR', value: 'J500' },
 });
-const result = tournamentEngine.getEventRankingPoints({
+const resolvedResult = tournamentEngine.getEventRankingPoints({
   policyDefinitions: policy,
-  eventId: 'evt-1',
+  eventId,
   // level auto-resolved: ITF_JUNIOR.J500 → 4
 });
 ```
@@ -131,13 +133,19 @@ A league's competitive structure is a lattice of tiers (flights, divisions) that
 from one season to the next. `getTierMovement` derives that movement by comparing two
 `TierClassification`s:
 
-```js
+```ts
+// a ranking policy whose tierToLevel orders the league's flights
+const policyDefinitions = {
+  [POLICY_TYPE_RANKING_POINTS]: { tierToLevel: { ALTA: { AAA: 1, AA: 2, A1: 3 } } },
+};
+
 const { movement, fromLevel, toLevel } = engine.getTierMovement({
   fromTier: { system: 'ALTA', value: 'A1' }, // the earlier season
   toTier: { system: 'ALTA', value: 'AA' }, // the later season
   policyDefinitions, // supplies tierToLevel
 });
 // movement: 'PROMOTED', fromLevel: 3, toLevel: 2
+expect([movement, fromLevel, toLevel]).toEqual(['PROMOTED', 3, 2]);
 ```
 
 | Movement    | Meaning                                                  |

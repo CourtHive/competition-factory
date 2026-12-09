@@ -37,7 +37,7 @@ Time    | Court 1        | Court 2        | Court 3
 
 Grid scheduling uses fixed intervals rather than continuous scheduling:
 
-```js
+```ts
 // Define time grid for a venue
 const timeGrid = {
   startTime: '10:00',
@@ -115,30 +115,35 @@ follow-by court is a `courtOrder` per matchUp plus **time modifiers** on its sch
 `FOLLOWED_BY` for a match that follows the one before it, and `NOT_BEFORE` with a `scheduledTime` for a
 "not before" start.
 
-```js
+```ts
 import { timeItemConstants } from 'competition-factory';
 const { FOLLOWED_BY, NOT_BEFORE } = timeItemConstants;
 
-const centreCourt = { venueId, courtId, scheduledDate: '2024-06-15' };
+// three first-round matchUps of the draw still to be played
+const [match1, match2, match3] = matchUps
+  .filter((m) => m.drawId === drawId && m.roundNumber === 1 && m.matchUpStatus === 'TO_BE_PLAYED')
+  .map(({ matchUpId }) => matchUpId);
+
+const centreCourt = { venueId, courtId, scheduledDate: startDate };
 
 // 11:00 start
 tournamentEngine.addMatchUpScheduleItems({
   drawId,
-  matchUpId: 'match-1',
+  matchUpId: match1,
   schedule: { ...centreCourt, courtOrder: 1, scheduledTime: '11:00' },
 });
 
-// follows match-1
+// follows match1
 tournamentEngine.addMatchUpScheduleItems({
   drawId,
-  matchUpId: 'match-2',
+  matchUpId: match2,
   schedule: { ...centreCourt, courtOrder: 2, timeModifiers: [FOLLOWED_BY] },
 });
 
-// follows match-2, but not before 4 PM
+// follows match2, but not before 4 PM
 tournamentEngine.addMatchUpScheduleItems({
   drawId,
-  matchUpId: 'match-3',
+  matchUpId: match3,
   schedule: { ...centreCourt, courtOrder: 3, scheduledTime: '16:00', timeModifiers: [NOT_BEFORE] },
 });
 ```
@@ -169,41 +174,50 @@ This ensures:
 
 ### Basic Grid Scheduling
 
-```js
+```ts
 import { tournamentEngine } from 'competition-factory';
 
 // Define grid parameters
 const gridConfig = {
-  venueId: 'main-venue-id',
-  date: '2024-03-20',
+  venueId,
+  date: startDate,
   timeSlots: ['10:00', '12:00', '14:00', '16:00', '18:00'],
-  courts: ['court-1', 'court-2', 'court-3', 'court-4'],
+  courts: venue.courts.map((court) => court.courtId),
 };
+const [court1, court2] = gridConfig.courts;
+
+// first-round matchUps of the draw still to be played
+const [match1, match2, match3, match4, match5] = matchUps
+  .filter((m) => m.drawId === drawId && m.roundNumber === 1 && m.matchUpStatus === 'TO_BE_PLAYED')
+  .map(({ matchUpId }) => matchUpId);
 
 // Assign matches to grid
 const matchAssignments = [
   // Court 1
-  { matchUpId: 'match-1', courtId: 'court-1', scheduledTime: '10:00' },
-  { matchUpId: 'match-2', courtId: 'court-1', scheduledTime: '12:00' },
-  { matchUpId: 'match-3', courtId: 'court-1', scheduledTime: '14:00' },
+  { matchUpId: match1, courtId: court1, scheduledTime: '10:00' },
+  { matchUpId: match2, courtId: court1, scheduledTime: '12:00' },
+  { matchUpId: match3, courtId: court1, scheduledTime: '14:00' },
 
   // Court 2
-  { matchUpId: 'match-4', courtId: 'court-2', scheduledTime: '10:00' },
-  { matchUpId: 'match-5', courtId: 'court-2', scheduledTime: '12:00' },
+  { matchUpId: match4, courtId: court2, scheduledTime: '10:00' },
+  { matchUpId: match5, courtId: court2, scheduledTime: '12:00' },
 
   // etc...
 ];
 
-// Apply grid schedule
+// Apply grid schedule: venue, court, date and time in one call per matchUp (the matchUp's drawId is required)
 matchAssignments.forEach(({ matchUpId, courtId, scheduledTime }) => {
-  tournamentEngine.assignMatchUpCourt({ matchUpId, courtId });
-  tournamentEngine.addMatchUpScheduledTime({
+  tournamentEngine.addMatchUpScheduleItems({
+    drawId,
     matchUpId,
-    scheduledTime,
-    scheduledDate: gridConfig.date,
+    schedule: { venueId: gridConfig.venueId, courtId, scheduledDate: gridConfig.date, scheduledTime },
   });
 });
 ```
+
+The single-attribute methods take the same `drawId`: `assignMatchUpCourt({ drawId, matchUpId, courtId, courtDayDate })`
+and `addMatchUpScheduledTime({ drawId, matchUpId, scheduledTime })`, which sets the time only (the date is set by
+`addMatchUpScheduledDate`).
 
 ### Follow By Implementation
 
@@ -212,29 +226,33 @@ date. A matchUp with a `courtOrder` and no `scheduledTime` follows the one befor
 
 **API Reference:** [addMatchUpScheduleItems](/docs/governors/schedule-governor#addmatchupscheduleitems)
 
-```js
+```ts
+// the semifinals and the final of the draw (rounds 3 and 4 of 16)
+const [sfMatch1, sfMatch2] = matchUps.filter((m) => m.drawId === drawId && m.roundNumber === 3);
+const finalMatch = matchUps.find((m) => m.drawId === drawId && m.roundNumber === 4);
+
 // Stadium court with follow-by scheduling
 const stadiumSchedule = [
   {
-    matchUpId: 'sf-match-1',
-    drawId: 'draw-123',
-    courtId: 'centre-court',
-    scheduledDate: '2024-03-23',
+    matchUpId: sfMatch1.matchUpId,
+    drawId,
+    courtId, // the centre court
+    scheduledDate: startDate,
     scheduledTime: '13:00',
     courtOrder: 1,
   },
   {
-    matchUpId: 'sf-match-2',
-    drawId: 'draw-123',
-    courtId: 'centre-court',
-    scheduledDate: '2024-03-23',
-    courtOrder: 2, // No scheduledTime - follows sf-match-1
+    matchUpId: sfMatch2.matchUpId,
+    drawId,
+    courtId,
+    scheduledDate: startDate,
+    courtOrder: 2, // No scheduledTime - follows sfMatch1
   },
   {
-    matchUpId: 'final-match',
-    drawId: 'draw-123',
-    courtId: 'centre-court',
-    scheduledDate: '2024-03-24',
+    matchUpId: finalMatch.matchUpId,
+    drawId,
+    courtId,
+    scheduledDate: endDate,
     scheduledTime: '15:00', // Not Before 3 PM
     courtOrder: 1,
   },
@@ -254,7 +272,7 @@ stadiumSchedule.forEach(({ matchUpId, drawId, ...schedule }) => {
 
 Fixed 2-hour slots for predictability:
 
-```js
+```ts
 {
   slots: ['10:00', '12:00', '14:00', '16:00', '18:00', '20:00'],
   slotDuration: 120  // 2 hours per slot
@@ -265,7 +283,7 @@ Fixed 2-hour slots for predictability:
 
 Tighter slots for high-volume days (qualifying, early rounds):
 
-```js
+```ts
 {
   slots: ['09:00', '10:30', '12:00', '13:30', '15:00', '16:30', '18:00'],
   slotDuration: 90  // 1.5 hours per slot
@@ -276,7 +294,7 @@ Tighter slots for high-volume days (qualifying, early rounds):
 
 Optimized for evening viewing:
 
-```js
+```ts
 {
   slots: ['11:00', '14:00', '17:00', '19:00'],
   slotDuration: 180,  // 3 hours for featured matches
@@ -288,7 +306,7 @@ Optimized for evening viewing:
 
 Different slots for different court types:
 
-```js
+```ts
 {
   outlierCourts: {
     slots: ['10:00', '12:00', '14:00', '16:00'],
@@ -310,7 +328,9 @@ Different slots for different court types:
 
 Categorize courts by importance and usage:
 
-```js
+<!-- docs-fences:setup -->
+
+```ts
 const courtTiers = {
   premium: ['centre-court', 'court-1'], // TV courts, follow-by
   feature: ['court-2', 'court-3', 'court-4'], // Regular grid slots
@@ -322,7 +342,9 @@ const courtTiers = {
 
 Define slots for each tier:
 
-```js
+<!-- docs-fences:setup -->
+
+```ts
 const timeGrids = {
   premium: {
     slots: ['11:00', '14:00', '18:00'],
@@ -348,7 +370,13 @@ Prioritize match assignments:
 2. **Seeded player matches** → Feature courts
 3. **Remaining matches** → Outlier courts
 
-```js
+```ts
+// the matchUps to place, in priority order: your own selection (here, first-round matchUps of one draw)
+const roundOne = matchUps.filter((m) => m.drawId === drawId && m.roundNumber === 1).map(({ matchUpId }) => matchUpId);
+const featuredMatches = roundOne.slice(0, 2);
+const seededMatches = roundOne.slice(2, 5);
+const remainingMatches = roundOne.slice(5);
+
 // Priority assignment
 const assignments = [];
 
@@ -392,7 +420,9 @@ remainingMatches.forEach((matchUpId, index) => {
 
 Check for conflicts and constraints:
 
-```js
+<!-- docs-fences:partial — validateProSchedule and resolveScheduleConflicts are the application's own functions, sketched -->
+
+```ts
 // Validate schedule: validateProSchedule and resolveScheduleConflicts are your application's own functions, not
 // factory methods (for the factory's own conflict checks, see Scheduling Conflicts)
 const validation = validateProSchedule(assignments, {
@@ -466,25 +496,31 @@ When manually scheduling matchUps to specific court slots, the system can automa
 
 #### How It Works
 
-When calling `addMatchUpScheduleItems()` with `proConflictDetection: true` (default), the system:
+Detection is off unless asked for: when calling `addMatchUpScheduleItems()` with `proConflictDetection: true`, the
+system:
 
 1. Checks all existing matchUps in the tournament
 2. Identifies any matchUp already scheduled to the target court slot
 3. Returns an error if a conflict is detected
 4. Allows the operation if the slot is available
 
-```js
-// Attempt to schedule a matchUp
+```ts
+const [booked, other] = matchUps
+  .filter((m) => m.drawId === drawId && m.matchUpStatus === 'TO_BE_PLAYED')
+  .map(({ matchUpId }) => matchUpId);
+const slot = { courtId, courtOrder: 2, scheduledDate: startDate };
+
+// the slot is taken
+engine.addMatchUpScheduleItems({ matchUpId: booked, drawId, schedule: slot });
+
+// Attempt to schedule another matchUp to the same slot
 const result = engine.addMatchUpScheduleItems({
-  matchUpId: 'match-123',
-  drawId: 'draw-456',
-  schedule: {
-    courtId: 'court-1',
-    courtOrder: '2',
-    scheduledDate: '2024-03-20',
-  },
-  proConflictDetection: true, // Default - validate no conflicts
+  matchUpId: other,
+  drawId,
+  schedule: slot,
+  proConflictDetection: true, // validate no conflicts (off by default)
 });
+// result.error -> SCHEDULE_CONFLICT_DOUBLE_BOOKING
 
 // Handle double booking error
 if (result.error?.code === 'ERR_SCHEDULE_CONFLICT_DOUBLE_BOOKING') {
@@ -495,29 +531,37 @@ if (result.error?.code === 'ERR_SCHEDULE_CONFLICT_DOUBLE_BOOKING') {
 
 #### Performance Considerations
 
-For large tournaments (1000+ matchUps), conflict detection adds processing overhead by querying all tournament matchUps. Consider disabling when:
+For large tournaments (1000+ matchUps), conflict detection adds processing overhead by querying all tournament matchUps. It is off by default; leave it off when:
 
 - **Client-side validation exists**: UI already prevents conflicts before submission
 - **Bulk operations**: Scheduling hundreds of matchUps at once
 - **Multi-user environments**: Optimistic UI updates with server-side rollback
 - **Automated scheduling**: Using algorithms that guarantee no conflicts
 
-```js
+```ts
+// your assignments: one court order per matchUp, each to its own slot
+const matchAssignments = matchUps
+  .filter((m) => m.drawId === drawId && m.roundNumber === 1)
+  .map(({ matchUpId }, index) => ({
+    matchUpId,
+    schedule: { courtId, courtOrder: index + 1, scheduledDate: startDate },
+  }));
+
 // High-performance bulk scheduling
 matchAssignments.forEach(({ matchUpId, schedule }) => {
   engine.addMatchUpScheduleItems({
     matchUpId,
-    drawId: 'draw-456',
+    drawId,
     schedule,
-    proConflictDetection: false, // Skip validation for speed
+    proConflictDetection: false, // the default: no validation, for speed
     disableNotice: true, // Batch notifications
   });
 });
 ```
 
-#### When to Keep Detection Enabled
+#### When to Enable Detection
 
-Keep `proConflictDetection: true` (default) when:
+Pass `proConflictDetection: true` when:
 
 - **Interactive scheduling**: Tournament directors manually dragging/dropping matches
 - **Single-user applications**: No concurrent scheduling conflicts possible
@@ -534,19 +578,17 @@ The `proConflicts()` method provides comprehensive conflict analysis across all 
 - **Match order conflicts**: Dependent matches scheduled in wrong order
 - **Recovery time violations**: Insufficient rest between consecutive matches
 
-```js
+```ts
 // Get all scheduled matchUps
 const { matchUps } = engine.allCompetitionMatchUps({
-  matchUpFilters: { scheduledDate: '2024-03-20' },
-  withCourtGridRows: true,
+  matchUpFilters: { scheduledDate: startDate },
   nextMatchUps: true,
   inContext: true,
 });
 
-// Analyze for conflicts
+// Analyze for conflicts (the engine supplies its tournament records)
 const { courtIssues, rowIssues } = engine.proConflicts({
   matchUps,
-  tournamentRecords, // Optional for multi-tournament analysis
 });
 
 // Check for double bookings
@@ -601,12 +643,32 @@ venue's wall clock in the tournament's zone, and the called and scored instants 
 
 **API Reference:** [allCompetitionMatchUps](/docs/governors/matchup-governor#allcompetitionmatchups)
 
-```js
-// 1. Schedule matches
-scheduleMatchesToGrid(matchAssignments);
+```ts
+// your application's own resolution steps
+declare function resolveDoubleBooking(matchUpIds: string[]): void;
+declare function rescheduleConflictingMatches(matchUpId: string, issueIds: string[]): void;
+declare function adjustMatchOrder(matchUpId: string, issueIds: string[]): void;
+
+// the grid's matchUps, as proConflicts reads them
+const getGridMatchUps = () =>
+  engine.allCompetitionMatchUps({
+    matchUpFilters: { scheduledDate: startDate },
+    nextMatchUps: true,
+    inContext: true,
+  }).matchUps;
+
+// 1. Schedule matches (here, two to one court, in order)
+const [first, second] = matchUps.filter((m) => m.drawId === drawId && m.roundNumber === 1);
+[first, second].forEach(({ matchUpId }, index) => {
+  engine.addMatchUpScheduleItems({
+    matchUpId,
+    drawId,
+    schedule: { courtId, courtOrder: index + 1, scheduledDate: startDate },
+  });
+});
 
 // 2. Analyze for conflicts
-const { courtIssues, rowIssues } = engine.proConflicts({ matchUps });
+const { rowIssues } = engine.proConflicts({ matchUps: getGridMatchUps() });
 
 // 3. Identify conflicts requiring resolution
 const criticalConflicts = Object.values(rowIssues)
@@ -629,7 +691,7 @@ criticalConflicts.forEach((conflict) => {
 });
 
 // 5. Re-analyze to confirm resolution
-const recheck = engine.proConflicts({ matchUps: getUpdatedMatchUps() });
+const recheck = engine.proConflicts({ matchUps: getGridMatchUps() });
 if (Object.values(recheck.rowIssues).flat().length === 0) {
   console.log('All conflicts resolved');
 }
@@ -641,7 +703,7 @@ Where the workflow above resolves conflicts by hand, `proColumnResolve()` resolv
 
 It folds both `participantConflict` and `potentialParticipantConflict` (winner-advancement collisions) into each matchUp's deep dependency participant set, anchors completed matchUps at the top of each column (in play order), keeps in-progress beneath them, orders the to-be-played tail by `scheduledTime`, and preserves progression (every source in a strictly earlier row than the match it feeds).
 
-```js
+```ts
 const { matchUps } = engine.allCompetitionMatchUps({
   matchUpFilters: { scheduledDate: '2024-03-20' },
   nextMatchUps: true,
@@ -665,7 +727,9 @@ Because every normally-placed row is conflict-free by construction, re-running `
 
 #### Strategy 1: Pre-validate Before Assignment
 
-```js
+```ts
+const [{ matchUpId: candidateId }] = matchUps.filter((m) => m.drawId === drawId && m.matchUpStatus === 'TO_BE_PLAYED');
+
 function canScheduleToSlot(courtId, courtOrder, scheduledDate, matchUpId) {
   const { matchUps } = engine.allCompetitionMatchUps({
     matchUpFilters: { scheduledDate },
@@ -683,10 +747,11 @@ function canScheduleToSlot(courtId, courtOrder, scheduledDate, matchUpId) {
 }
 
 // Use before scheduling
-if (canScheduleToSlot('court-1', 2, '2024-03-20', 'match-123')) {
+if (canScheduleToSlot(courtId, 2, startDate, candidateId)) {
   engine.addMatchUpScheduleItems({
-    matchUpId: 'match-123',
-    schedule: { courtId: 'court-1', courtOrder: '2', scheduledDate: '2024-03-20' },
+    matchUpId: candidateId,
+    drawId,
+    schedule: { courtId, courtOrder: 2, scheduledDate: startDate },
   });
 }
 ```
@@ -695,7 +760,7 @@ if (canScheduleToSlot('court-1', 2, '2024-03-20', 'match-123')) {
 
 **API Reference:** [allCompetitionMatchUps](/docs/governors/matchup-governor#allcompetitionmatchups)
 
-```js
+```ts
 function findAvailableSlot(courtIds, courtOrder, scheduledDate) {
   const { matchUps } = engine.allCompetitionMatchUps({
     matchUpFilters: { scheduledDate },
@@ -709,12 +774,14 @@ function findAvailableSlot(courtIds, courtOrder, scheduledDate) {
 }
 
 // Use to avoid conflicts
-const availableCourtId = findAvailableSlot(['court-1', 'court-2', 'court-3'], 2, '2024-03-20');
+const courtIds = venue.courts.map((court) => court.courtId);
+const availableCourtId = findAvailableSlot(courtIds, 2, startDate);
 
 if (availableCourtId) {
   engine.addMatchUpScheduleItems({
-    matchUpId: 'match-123',
-    schedule: { courtId: availableCourtId, courtOrder: '2', scheduledDate: '2024-03-20' },
+    matchUpId,
+    drawId,
+    schedule: { courtId: availableCourtId, courtOrder: 2, scheduledDate: startDate },
   });
 }
 ```
@@ -723,7 +790,7 @@ if (availableCourtId) {
 
 **API Reference:** [allCompetitionMatchUps](/docs/governors/matchup-governor#allcompetitionmatchups)
 
-```js
+```ts
 // Use proAutoSchedule for conflict-free initial schedule
 const { matchUps } = engine.allCompetitionMatchUps({
   nextMatchUps: true,

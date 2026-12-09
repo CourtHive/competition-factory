@@ -10,7 +10,9 @@ The `generateTournamentRecord` method is the primary tool for creating complete 
 
 <!-- doc-mock-examples:ignore — the call shape; `options` is every option below -->
 
-```js
+```ts
+const options = { drawProfiles: [{ drawSize: 32 }] }; // any of the options below
+
 const {
   tournamentRecord, // The complete tournament object
   eventIds, // Array of generated event IDs
@@ -87,7 +89,7 @@ Use `participantsProfile.sex` to generate participants with specific person sex 
 
 ### Basic Properties
 
-```js
+```ts
 const { tournamentRecord } = mocksEngine.generateTournamentRecord({
   startDate: '2024-06-01',
   endDate: '2024-06-07',
@@ -111,7 +113,7 @@ before anything is generated, naming both
 (`context: { option: 'tournamentAttributes.startDate', conflictsWith: 'startDate' }`); the same
 value in both places is accepted. With `setState: true`, nothing is installed on that refusal.
 
-```js
+```ts
 // tournamentAttributes dates are the tournament's dates, whatever today is
 const { tournamentRecord } = mocksEngine.generateTournamentRecord({
   tournamentAttributes: { startDate: '2025-06-01', endDate: '2025-06-30' },
@@ -127,7 +129,7 @@ const result = mocksEngine.generateTournamentRecord({
 
 ### Custom Tournament ID
 
-```js
+```ts
 const tournamentId = 'my-custom-id';
 const { tournamentRecord } = mocksEngine.generateTournamentRecord({
   tournamentAttributes: { tournamentId }, // a top-level tournamentId is not read
@@ -141,7 +143,7 @@ console.log(tournamentRecord.tournamentId); // 'my-custom-id'
 
 For convenience, automatically load the generated tournament into the engine:
 
-```js
+```ts
 const { tournamentRecord } = mocksEngine.generateTournamentRecord({
   drawProfiles: [{ drawSize: 16 }],
   setState: true, // Automatically calls tournamentEngine.setState(tournamentRecord)
@@ -153,7 +155,7 @@ const { matchUps } = tournamentEngine.allTournamentMatchUps();
 
 This is especially useful in test setup where you want to immediately work with the tournament:
 
-```js
+```ts
 beforeEach(() => {
   mocksEngine.generateTournamentRecord({
     drawProfiles: [{ drawSize: 32 }],
@@ -171,7 +173,7 @@ test('can schedule matches', () => {
 
 ### Tournament Extensions
 
-```js
+```ts
 const { tournamentRecord } = mocksEngine.generateTournamentRecord({
   tournamentExtensions: [
     {
@@ -188,7 +190,7 @@ With `recordMethods: true` the result also carries `methods`: the engine calls a
 record, in the order it would make them. Replayed through any engine they rebuild the record; only the times each write
 stamps (`createdAt`, `updatedAt`, a result's `scoredTime`) differ.
 
-```js
+```ts
 const { tournamentRecord, methods } = mocksEngine.generateTournamentRecord({
   drawProfiles: [{ drawSize: 8 }],
   completeAllMatchUps: true,
@@ -210,7 +212,8 @@ off unless asked for.
 the caller passed, and replayed onto that record it makes the same modifications. A refused modification wrote nothing
 (it is all or nothing), so it returns no list; with `keepPartial` the list holds what was kept.
 
-```js
+```ts
+const originalRecord = structuredClone(tournamentRecord); // the record as it was before the modification
 const { methods } = mocksEngine.modifyTournamentRecord({
   drawProfiles: [{ drawSize: 8 }],
   recordMethods: true,
@@ -228,7 +231,7 @@ directly via the top-level `participants` field. Factory uses your pool as
 the entry source instead of synthesizing mocks via `addTournamentParticipants`
 / `generateEventParticipants`:
 
-```js
+```ts
 const participants = [
   // ...Participant[] — INDIVIDUAL and/or PAIR objects with stable provider IDs
 ];
@@ -281,7 +284,7 @@ Each `drawProfile` generates participants for its own event from the tournament-
 
 ### Basic Draw
 
-```js
+```ts
 const { tournamentRecord } = mocksEngine.generateTournamentRecord({
   drawProfiles: [
     { drawSize: 32 }, // Creates 32-draw single elimination singles event
@@ -291,7 +294,7 @@ const { tournamentRecord } = mocksEngine.generateTournamentRecord({
 
 ### Multiple Draws
 
-```js
+```ts
 const { tournamentRecord, drawIds, eventIds } = mocksEngine.generateTournamentRecord({
   drawProfiles: [
     { drawSize: 32, eventType: 'SINGLES' },
@@ -306,7 +309,7 @@ console.log(drawIds.length); // 3 draws
 
 ### Draw Types
 
-```js
+```ts
 const { tournamentRecord } = mocksEngine.generateTournamentRecord({
   drawProfiles: [
     { drawSize: 16, drawType: 'SINGLE_ELIMINATION' }, // Default
@@ -321,7 +324,7 @@ const { tournamentRecord } = mocksEngine.generateTournamentRecord({
 
 ### Event Types
 
-```js
+```ts
 const { tournamentRecord } = mocksEngine.generateTournamentRecord({
   drawProfiles: [
     { drawSize: 32, eventType: 'SINGLES' }, // Default
@@ -333,7 +336,7 @@ const { tournamentRecord } = mocksEngine.generateTournamentRecord({
 
 ### Seeding
 
-```js
+```ts
 const { tournamentRecord } = mocksEngine.generateTournamentRecord({
   drawProfiles: [
     {
@@ -348,7 +351,7 @@ const { tournamentRecord } = mocksEngine.generateTournamentRecord({
 
 Create draws with fewer participants than positions:
 
-```js
+```ts
 const { tournamentRecord } = mocksEngine.generateTournamentRecord({
   drawProfiles: [
     {
@@ -361,7 +364,7 @@ const { tournamentRecord } = mocksEngine.generateTournamentRecord({
 
 ### MatchUp Format
 
-```js
+```ts
 const { tournamentRecord } = mocksEngine.generateTournamentRecord({
   drawProfiles: [
     {
@@ -376,7 +379,7 @@ const { tournamentRecord } = mocksEngine.generateTournamentRecord({
 
 Force generation of unique participants for each draw:
 
-```js
+```ts
 const { tournamentRecord } = mocksEngine.generateTournamentRecord({
   drawProfiles: [
     { drawSize: 16, uniqueParticipants: true },
@@ -390,7 +393,7 @@ const { tournamentRecord } = mocksEngine.generateTournamentRecord({
 
 Each `drawProfile` specializes the tournament-level `participantsProfile` with its own `gender` and `category`:
 
-```js
+```ts
 const { tournamentRecord } = mocksEngine.generateTournamentRecord({
   // Tournament-level (applies to every draw's generated participants)
   participantsProfile: {
@@ -419,7 +422,7 @@ const { tournamentRecord } = mocksEngine.generateTournamentRecord({
 This creates two separate participant pools - one for each event. A drawProfile's `gender` overrides the
 tournament-level `sex`:
 
-```js
+```ts
 const { tournamentRecord } = mocksEngine.generateTournamentRecord({
   // Tournament-level (applies to all draws by default)
   participantsProfile: {
@@ -443,7 +446,7 @@ const { tournamentRecord } = mocksEngine.generateTournamentRecord({
 
 Create events without generating the draw structure:
 
-```js
+```ts
 const { tournamentRecord } = mocksEngine.generateTournamentRecord({
   drawProfiles: [
     {
@@ -469,7 +472,7 @@ Like `drawProfile`, each `eventProfile` specializes the tournament-level `partic
 
 ### Basic Event Profile
 
-```js
+```ts
 const { tournamentRecord } = mocksEngine.generateTournamentRecord({
   eventProfiles: [
     {
@@ -494,7 +497,7 @@ Use `qualifyingProfiles` to create qualifying structures within a single draw, i
 `eventProfile`'s `drawProfiles`. The MAIN places held for qualifiers are the final-stage `qualifyingPositions`, and
 the QUALIFYING entries are generated for the event (or drawn from the `participants` supplied, when there are):
 
-```js
+```ts
 const { tournamentRecord } = mocksEngine.generateTournamentRecord({
   drawProfiles: [
     {
@@ -522,7 +525,7 @@ const { tournamentRecord } = mocksEngine.generateTournamentRecord({
 
 For truly separate competitions (not qualifying):
 
-```js
+```ts
 const { tournamentRecord } = mocksEngine.generateTournamentRecord({
   eventProfiles: [
     {
@@ -539,7 +542,7 @@ const { tournamentRecord } = mocksEngine.generateTournamentRecord({
 
 ### Event Properties
 
-```js
+```ts
 const { tournamentRecord } = mocksEngine.generateTournamentRecord({
   eventProfiles: [
     {
@@ -565,7 +568,7 @@ Extensions carry data CODES has no first-class home for. This example used to de
 `PrizeMoney[]` field, and a monetary amount states its unit (see
 [Sanctioning](../codes/sanctioning.mdx#the-rest-of-the-record)):
 
-```js
+```ts
 const { tournamentRecord } = mocksEngine.generateTournamentRecord({
   eventProfiles: [
     {
@@ -593,7 +596,7 @@ whether the number was dollars or cents.
 
 An `eventProfile`'s `gender` and `category` apply to the participants generated for all draws within that event:
 
-```js
+```ts
 const { tournamentRecord } = mocksEngine.generateTournamentRecord({
   participantsProfile: { scaleAllParticipants: true },
   eventProfiles: [
@@ -622,7 +625,7 @@ winning:
    takes none)
 3. **Tournament-level** `participantsProfile` (lowest priority)
 
-```js
+```ts
 const { tournamentRecord } = mocksEngine.generateTournamentRecord({
   // Tournament-level (default for all)
   participantsProfile: {
@@ -647,7 +650,7 @@ const { tournamentRecord } = mocksEngine.generateTournamentRecord({
 
 ### Event with Playoff Structures
 
-```js
+```ts
 const { tournamentRecord } = mocksEngine.generateTournamentRecord({
   drawProfiles: [
     {
@@ -669,7 +672,7 @@ const { tournamentRecord } = mocksEngine.generateTournamentRecord({
 
 ### Complete All Matches
 
-```js
+```ts
 const { tournamentRecord } = mocksEngine.generateTournamentRecord({
   drawProfiles: [{ drawSize: 16 }],
   completeAllMatchUps: true,
@@ -685,7 +688,7 @@ draw profile — in `drawProfiles`, in an `eventProfile`'s `drawProfiles`, and i
 generation-wide value; a draw profile that leaves an option undefined inherits the generation-wide
 value (for an existing event in `modifyTournamentRecord`, the `eventProfile` value).
 
-```js
+```ts
 const { tournamentRecord } = mocksEngine.generateTournamentRecord({
   drawProfiles: [
     { drawSize: 16, completeAllMatchUps: true, randomWinningSide: true }, // completed
@@ -705,7 +708,7 @@ mocksEngine.generateTournamentRecord({
 
 Using `outcomes` in draw profiles:
 
-```js
+```ts
 const { tournamentRecord } = mocksEngine.generateTournamentRecord({
   drawProfiles: [
     {
@@ -731,7 +734,7 @@ const { tournamentRecord } = mocksEngine.generateTournamentRecord({
 
 ### Complete by Draw Positions
 
-```js
+```ts
 const { tournamentRecord } = mocksEngine.generateTournamentRecord({
   drawProfiles: [
     {
@@ -750,7 +753,7 @@ const { tournamentRecord } = mocksEngine.generateTournamentRecord({
 
 ### Match Status Variations
 
-```js
+```ts
 const { tournamentRecord } = mocksEngine.generateTournamentRecord({
   drawProfiles: [
     {
@@ -770,7 +773,7 @@ const { tournamentRecord } = mocksEngine.generateTournamentRecord({
 
 Complete a specific number of matches:
 
-```js
+```ts
 const { tournamentRecord } = mocksEngine.generateTournamentRecord({
   drawProfiles: [
     {
@@ -785,7 +788,7 @@ const { tournamentRecord } = mocksEngine.generateTournamentRecord({
 
 Control the distribution of match statuses across completed matches:
 
-```js
+```ts
 const { tournamentRecord } = mocksEngine.generateTournamentRecord({
   drawProfiles: [{ drawSize: 16 }],
   completeAllMatchUps: true,
@@ -804,7 +807,7 @@ const { tournamentRecord } = mocksEngine.generateTournamentRecord({
 
 Create readable matchUp IDs for easier debugging:
 
-```js
+```ts
 const { tournamentRecord } = mocksEngine.generateTournamentRecord({
   drawProfiles: [
     {
@@ -821,7 +824,7 @@ const { tournamentRecord } = mocksEngine.generateTournamentRecord({
 
 ### Participant ID Prefixes
 
-```js
+```ts
 const { tournamentRecord } = mocksEngine.generateTournamentRecord({
   participantsProfile: {
     participantsCount: 32,
@@ -851,7 +854,7 @@ This allows you to specify different policies for different events or draws with
 
 Policies applied at the tournament level affect all events and draws:
 
-```js
+```ts
 import { fixtures } from 'competition-factory';
 
 const { POLICY_SCHEDULING_DEFAULT } = fixtures.policies;
@@ -866,7 +869,7 @@ const { tournamentRecord } = mocksEngine.generateTournamentRecord({
 
 Policies applied to an event affect all draws within that event:
 
-```js
+```ts
 const { tournamentRecord } = mocksEngine.generateTournamentRecord({
   eventProfiles: [
     {
@@ -885,7 +888,7 @@ const { tournamentRecord } = mocksEngine.generateTournamentRecord({
 
 Policies applied to a specific draw override event and tournament-level policies:
 
-```js
+```ts
 import { TEMPLATE_SEEDING_ITF } from '@courthive/competition-catalogue';
 import { fixtures } from 'competition-factory';
 const { POLICY_SEEDING_DEFAULT } = fixtures.policies;
@@ -914,7 +917,7 @@ const { tournamentRecord } = mocksEngine.generateTournamentRecord({
 
 ### Multi-Event Tournament with Qualifying
 
-```js
+```ts
 const { tournamentRecord, eventIds } = mocksEngine.generateTournamentRecord({
   startDate: '2024-06-01',
   endDate: '2024-06-14',
@@ -964,7 +967,7 @@ const { tournamentRecord, eventIds } = mocksEngine.generateTournamentRecord({
 
 ### Round Robin with Playoffs
 
-```js
+```ts
 const { tournamentRecord } = mocksEngine.generateTournamentRecord({
   drawProfiles: [
     {
@@ -979,7 +982,7 @@ const { tournamentRecord } = mocksEngine.generateTournamentRecord({
 
 ### Team Event with Tie Format
 
-```js
+```ts
 const { tournamentRecord } = mocksEngine.generateTournamentRecord({
   drawProfiles: [
     {
@@ -1013,7 +1016,7 @@ const { tournamentRecord } = mocksEngine.generateTournamentRecord({
 
 By default, `processTieFormat` computes per-team gender counts from the maximum gendered collection requirements. When a tieFormat requires more gendered players than the MAX-per-collection heuristic produces (e.g. collections needing 3 men and 3 women total, but the MAX only detects 2 of each), use `teamGenders` as a floor override:
 
-```js
+```ts
 import { resolveTieFormat } from '@courthive/competition-catalogue';
 import { fixtures, mocksEngine } from 'competition-factory';
 
@@ -1041,7 +1044,7 @@ What a seed promises: given the same `nonRandom`, the same profile, the same clo
 
 ### Same Seed = Same Results
 
-```js
+```ts
 const result1 = mocksEngine.generateTournamentRecord({
   nonRandom: 42,
   drawProfiles: [{ drawSize: 16, seedsCount: 4 }],
@@ -1060,7 +1063,7 @@ expect(result1.tournamentRecord.participants.map((p) => p.participantName)).toEq
 
 ### Different Seeds = Different Results
 
-```js
+```ts
 const result1 = mocksEngine.generateTournamentRecord({
   nonRandom: 42,
   drawProfiles: [{ drawSize: 16 }],
@@ -1081,7 +1084,7 @@ expect(result1.tournamentRecord.participants[0].participantName).not.toEqual(
 
 When combined with `completeAllMatchUps`, scores are also deterministic:
 
-```js
+```ts
 const result1 = mocksEngine.generateTournamentRecord({
   nonRandom: 42,
   drawProfiles: [{ drawSize: 8 }],
@@ -1136,7 +1139,7 @@ recovery countdowns — then has nothing live to act on.
 
 `scenarioProfile` shifts the generated schedule so it straddles a chosen moment.
 
-```js
+```ts
 const today = '2026-09-23'; // in an app: the current local date
 const { tournamentRecord, scenarioResult } = mocksEngine.generateTournamentRecord({
   startDate: today,

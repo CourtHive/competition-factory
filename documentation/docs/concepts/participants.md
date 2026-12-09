@@ -50,7 +50,7 @@ type IndividualParticipant = {
 
 **Examples:**
 
-```js
+```ts
 // Standard participant with full person name
 const player = {
   participantId: 'player-123',
@@ -93,7 +93,7 @@ type PairParticipant = {
 
 **Example:**
 
-```js
+```ts
 const doublesPair = {
   participantId: 'pair-789',
   participantType: 'PAIR',
@@ -123,7 +123,7 @@ type TeamParticipant = {
 
 **Example:**
 
-```js
+```ts
 const team = {
   participantId: 'team-abc',
   participantType: 'TEAM',
@@ -182,7 +182,7 @@ Participants can have different roles within a tournament:
 
 Use `participantRoleResponsibilities` (a string array on `Participant`) to further specify sub-roles within a category — for example, an `OFFICIAL` with responsibilities `['REFEREE']` or `['CHAIR_UMPIRE']`.
 
-```js
+```ts
 // Adding a tournament director
 tournamentEngine.addParticipant({
   participant: {
@@ -219,9 +219,9 @@ A fundamental design principle of CODES: **draw logic is participant-agnostic**.
 
 **API Reference:** [addParticipant](/docs/governors/participant-governor#addparticipant)
 
-```js
+```ts
 // Same structure works for any participant type
-positionAssignment = {
+const positionAssignment = {
   drawPosition: 1,
   participantId: 'any-participant-id', // Could be INDIVIDUAL, PAIR, or TEAM
   bye: false,
@@ -248,31 +248,39 @@ This works whether participants are:
 3. **Simplicity**: Developers learn one system that works everywhere
 4. **Maintainability**: Changes to draw logic automatically apply to all participant types
 
-### Example: Multi-Type Event
+### Example: One Draw Machinery, Three Participant Types
 
-```js
-const event = {
-  eventId: 'mixed-event',
-  eventType: 'MIXED', // Can include different participant types
-  drawDefinitions: [
-    {
-      drawId: 'singles-draw',
-      entries: individualParticipantEntries, // INDIVIDUAL participants
-    },
-    {
-      drawId: 'doubles-draw',
-      entries: pairParticipantEntries, // PAIR participants
-    },
+An event has one `eventType`, and so one participant type for its entries: INDIVIDUAL participants in a SINGLES event,
+PAIRs in a DOUBLES event, TEAMs in a TEAM event. The draws of all three are built and placed in the same way:
+
+```ts
+const { tournamentRecord: record } = mocksEngine.generateTournamentRecord({
+  drawProfiles: [
+    { drawSize: 8, eventType: 'SINGLES' },
+    { drawSize: 8, eventType: 'DOUBLES' },
+    { drawSize: 4, eventType: 'TEAM' },
   ],
-};
+});
+
+const { participants: allParticipants } = tournamentEngine.setState(record).getParticipants();
+const typeOf = Object.fromEntries(allParticipants.map((p) => [p.participantId, p.participantType]));
+
+// the same positionAssignments place INDIVIDUAL, PAIR and TEAM participants
+const placedTypes = record.events.map(({ drawDefinitions }) => {
+  const [{ positionAssignments }] = drawDefinitions[0].structures;
+  return typeOf[positionAssignments[0].participantId];
+});
+
+expect(placedTypes).toEqual(['INDIVIDUAL', 'PAIR', 'TEAM']);
 ```
 
 ## Participant Creation
 
 ### Adding Individual Participants
 
-```js
+```ts
 const { participant } = tournamentEngine.addParticipant({
+  returnParticipant: true,
   participant: {
     participantType: 'INDIVIDUAL',
     participantRole: 'COMPETITOR',
@@ -291,9 +299,10 @@ const { participant } = tournamentEngine.addParticipant({
 
 When importing from external sources (e.g., ITF official draws), structured person name fields may not be available. In these cases, provide `participantOtherName` or `participantName` instead:
 
-```js
+```ts
 // Using participantOtherName as display name
 const { participant } = tournamentEngine.addParticipant({
+  returnParticipant: true,
   participant: {
     participantType: 'INDIVIDUAL',
     participantRole: 'COMPETITOR',
@@ -304,6 +313,7 @@ const { participant } = tournamentEngine.addParticipant({
 
 // Using participantName directly
 const { participant: p2 } = tournamentEngine.addParticipant({
+  returnParticipant: true,
   participant: {
     participantType: 'INDIVIDUAL',
     participantRole: 'COMPETITOR',
@@ -319,28 +329,59 @@ When person name fields are incomplete, `participantName` is automatically set f
 
 The Competition Factory can automatically create PAIR participants from individuals:
 
-**API Reference:** [addParticipant](/docs/governors/participant-governor#addparticipant)
+**API Reference:** [assignTieMatchUpParticipantId](/docs/governors/matchup-governor#assigntiematchupparticipantid)
 
-```js
-// When assigning individuals to a DOUBLES matchUp, pairs are created automatically
-tournamentEngine.assignTieMatchUpParticipantId({
-  participantId: 'player-1', // Individual
-  tieMatchUpId: 'doubles-matchup-id',
-  drawId: 'team-draw',
+```ts
+const {
+  drawIds: [teamDrawId],
+} = mocksEngine.generateTournamentRecord({
+  drawProfiles: [{ drawSize: 4, eventType: 'TEAM' }],
+  setState: true,
 });
-// System automatically creates a PAIR participant if needed
+
+// a DOUBLES tieMatchUp of the first round, and the TEAM on the first side of its TEAM matchUp
+const {
+  matchUps: [tieMatchUp],
+} = tournamentEngine.allTournamentMatchUps({
+  matchUpFilters: { matchUpTypes: ['DOUBLES'], roundNumbers: [1] },
+});
+const {
+  matchUps: [teamMatchUp],
+} = tournamentEngine.allTournamentMatchUps({
+  matchUpFilters: { matchUpIds: [tieMatchUp.matchUpTieId] },
+});
+const team = teamMatchUp.sides.find(({ sideNumber }) => sideNumber === 1).participant;
+
+// When assigning individuals to a DOUBLES tieMatchUp, the PAIR is found or created automatically
+const [firstId, secondId] = team.individualParticipantIds;
+for (const individualId of [firstId, secondId]) {
+  tournamentEngine.assignTieMatchUpParticipantId({
+    participantId: individualId, // Individual
+    tieMatchUpId: tieMatchUp.matchUpId,
+    drawId: teamDrawId,
+  });
+}
+
+const {
+  matchUps: [assigned],
+} = tournamentEngine.allTournamentMatchUps({ matchUpFilters: { matchUpIds: [tieMatchUp.matchUpId] } });
+const side = assigned.sides.find(({ sideNumber }) => sideNumber === 1);
+expect(side.participant.participantType).toBe('PAIR');
+expect(side.participant.individualParticipantIds).toEqual([firstId, secondId]);
 ```
 
 ### Adding Teams
 
-**API Reference:** [assignTieMatchUpParticipantId](/docs/governors/matchup-governor#assigntiematchupparticipantid)
+**API Reference:** [addParticipant](/docs/governors/participant-governor#addparticipant)
 
-```js
+```ts
 const { participant } = tournamentEngine.addParticipant({
+  returnParticipant: true,
   participant: {
     participantType: 'TEAM',
+    participantRole: 'COMPETITOR',
     participantName: 'Spain',
-    individualParticipantIds: ['nadal-id', 'alcaraz-id', 'bautista-id', 'lopez-id'],
+    individualParticipantIds: participantIds.slice(0, 4), // the team members' participantIds
   },
 });
 ```
@@ -349,9 +390,9 @@ const { participant } = tournamentEngine.addParticipant({
 
 ### Basic Retrieval
 
-**API Reference:** [addParticipant](/docs/governors/participant-governor#addparticipant)
+**API Reference:** [getParticipants](/docs/governors/query-governor#getparticipants)
 
-```js
+```ts
 const { participants } = tournamentEngine.getParticipants({
   participantFilters: {
     participantTypes: ['INDIVIDUAL'],
@@ -366,40 +407,42 @@ Add contextual information like events, matchUps, and statistics:
 
 **API Reference:** [getParticipants](/docs/governors/query-governor#getparticipants)
 
-```js
+```ts
 const { participants } = tournamentEngine.getParticipants({
-  withMatchUps: true,           // Include matchUps for each participant
-  withStatistics: true,         // Add win/loss statistics
-  withOpponents: true,          // Include opponent information
-  withIndividualParticipants: true,  // For PAIR/TEAM, include individual details
-  withScaleValues: true,        // Include ratings/rankings
-  convertExtensions: true       // Convert extensions to _extensionName attributes
+  withMatchUps: true, // Include matchUps for each participant
+  withStatistics: true, // Add win/loss statistics
+  withOpponents: true, // Include opponent information
+  withIndividualParticipants: true, // For PAIR/TEAM, include individual details
+  withScaleValues: true, // Include ratings/rankings
+  convertExtensions: true, // Convert extensions to _extensionName attributes
 });
 
 // Result for a PAIR participant:
-{
-  participantId: 'pair-123',
-  participantType: 'PAIR',
-  participantName: 'Smith/Jones',
-  individualParticipantIds: ['player-1', 'player-2'],
-  individualParticipants: [     // Added by withIndividualParticipants
-    { participantId: 'player-1', person: { ... } },
-    { participantId: 'player-2', person: { ... } }
-  ],
-  matchUps: [...],               // Added by withMatchUps
-  statistics: [                  // Added by withStatistics
-    { statCode: 'winRatio', numerator: 5, denominator: 7, statValue: 0.714 },
-    { statCode: 'winRatio.SINGLES', numerator: 0, denominator: 0, statValue: 0 },
-    { statCode: 'winRatio.DOUBLES', numerator: 5, denominator: 7, statValue: 0.714 }
-  ]
-}
+// {
+//   participantId: 'pair-123',
+//   participantType: 'PAIR',
+//   participantName: 'Smith/Jones',
+//   individualParticipantIds: ['player-1', 'player-2'],
+//   individualParticipants: [                    // Added by withIndividualParticipants
+//     { participantId: 'player-1', person: { ... } },
+//     { participantId: 'player-2', person: { ... } },
+//   ],
+//   matchUps: [...],                             // Added by withMatchUps
+//   statistics: [                                // Added by withStatistics
+//     { statCode: 'winRatio', numerator: 5, denominator: 7, statValue: 0.714 },
+//     { statCode: 'winRatio.SINGLES', numerator: 0, denominator: 0, statValue: 0 },
+//     { statCode: 'winRatio.DOUBLES', numerator: 5, denominator: 7, statValue: 0.714 },
+//   ],
+// }
+const pair = participants.find(({ participantType }) => participantType === 'PAIR');
+expect(pair.individualParticipants).toHaveLength(2);
 ```
 
 ### Filtering Participants
 
 **API Reference:** [getParticipants](/docs/governors/query-governor#getparticipants)
 
-```js
+```ts
 const participantFilters = {
   // Filter by type
   participantTypes: ['INDIVIDUAL', 'PAIR'],
@@ -411,7 +454,7 @@ const participantFilters = {
   eventIds: ['event-1', 'event-2'],
 
   // Filter by entry status
-  eventEntryStatuses: ['ACCEPTED', 'ALTERNATE'],
+  eventEntryStatuses: ['DIRECT_ACCEPTANCE', 'ALTERNATE'],
 
   // Filter by sign-in status
   signInStatus: 'SIGNED_IN',
@@ -431,7 +474,7 @@ When retrieving PAIR, TEAM, or GROUP participants, use `withIndividualParticipan
 
 **API Reference:** [getParticipants](/docs/governors/query-governor#getparticipants)
 
-```js
+```ts
 const { participants } = tournamentEngine.getParticipants({
   participantFilters: { participantTypes: ['PAIR'] },
   withIndividualParticipants: true,
@@ -455,13 +498,13 @@ Find all grouping participants (PAIR, TEAM, GROUP) that include a specific indiv
 The result is keyed by participantType, each key holding the grouping participants themselves (not ids); a type
 the individual belongs to none of is absent, so default each key:
 
-```js
+```ts
 const {
   PAIR: pairParticipants = [],
   GROUP: groupParticipants = [],
   TEAM: teamParticipants = [],
 } = tournamentEngine.getParticipantMembership({
-  participantId: 'player-123',
+  participantId,
 });
 
 console.log(`Player appears in ${pairParticipants.length} pairs`);
@@ -474,26 +517,29 @@ Track participant availability for matches:
 
 **API Reference:** [checkInParticipant](/docs/governors/matchup-governor#checkinparticipant)
 
-```js
+```ts
+// a participant placed in the matchUp
+const playerId = matchUp.sides[0].participantId;
+
 // Check in a participant
 tournamentEngine.checkInParticipant({
-  participantId: 'player-123',
-  matchUpId: 'matchup-456',
-  drawId: 'draw-789',
+  participantId: playerId,
+  matchUpId,
+  drawId,
 });
 
 // Check out a participant
 tournamentEngine.checkOutParticipant({
-  participantId: 'player-123',
-  matchUpId: 'matchup-456',
-  drawId: 'draw-789',
+  participantId: playerId,
+  matchUpId,
+  drawId,
 });
 
 // Toggle sign-in state
 tournamentEngine.toggleParticipantCheckInState({
-  participantId: 'player-123',
-  matchUpId: 'matchup-456',
-  drawId: 'draw-789',
+  participantId: playerId,
+  matchUpId,
+  drawId,
 });
 ```
 
@@ -506,10 +552,10 @@ deletes the others; omitting `contacts` entirely leaves them untouched, and `[]`
 
 **API Reference:** [modifyParticipant](/docs/governors/participant-governor#modifyparticipant)
 
-```js
+```ts
 tournamentEngine.modifyParticipant({
   participant: {
-    participantId: 'player-123',
+    participantId,
     person: {
       contacts: [
         { name: 'Ana Rivas', mobileTelephone: '+33 6 00 00 00 00', relationship: 'GUARDIAN' },
@@ -553,11 +599,21 @@ a promise about any particular surface. `getTournamentInfo` publishes only conta
 GROUP — "who do I call about this group". It is a **pointer** to members, not details copied onto the
 grouping: a copy is a snapshot that goes stale on a rename or a number change.
 
-```js
+```ts
+const { participant: group } = tournamentEngine.addParticipant({
+  returnParticipant: true,
+  participant: {
+    participantType: 'GROUP',
+    participantRole: 'COMPETITOR',
+    participantName: 'Club squad',
+    individualParticipantIds: participantIds.slice(0, 3),
+  },
+});
+
 tournamentEngine.modifyParticipant({
   participant: {
-    participantId: 'group-123',
-    contactParticipantIds: ['player-123'],
+    participantId: group.participantId,
+    contactParticipantIds: [participantIds[0]], // a member of the GROUP
   },
 });
 ```
@@ -582,7 +638,7 @@ an **attribute template** under `policyDefinitions.participant.participant`, and
 The built-in `POLICY_PRIVACY_DEFAULT` keeps names, nationality, rankings and ratings, and drops contacts, addresses,
 birth dates, sex and person identifiers:
 
-```js
+```ts
 import { fixtures, tournamentEngine } from 'competition-factory';
 
 const { participants } = tournamentEngine.getParticipants({
@@ -592,7 +648,7 @@ const { participants } = tournamentEngine.getParticipants({
 
 To deny specific attributes and keep everything else, use the wildcard:
 
-```js
+```ts
 const { participants } = tournamentEngine.getParticipants({
   policyDefinitions: {
     participant: {

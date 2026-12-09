@@ -40,7 +40,7 @@ These engine examples apply to 7.x, not a promised 8.x replacement.
 
 Checks the existing playoff structures and their position assignments. Returns a boolean for valid draws; a missing draw definition returns an error result. It does not return an `allFilled` property.
 
-```js
+```ts
 const allFilled = engine.allPlayoffPositionsFilled({ drawId, structureId });
 ```
 

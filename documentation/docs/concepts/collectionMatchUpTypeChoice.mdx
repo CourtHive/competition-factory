@@ -67,8 +67,33 @@ edit a shared template in place. A centralized fork uses an origin-supplied ID p
 
 ## Selecting and resetting a choice
 
-```js
-engine.modifyCollectionDefinition({
+```ts
+// a TEAM draw whose tieFormat has an unresolved choice collection
+const captainsChoice = {
+  collectionId: 'captains-choice',
+  collectionName: "Captain's Choice",
+  matchUpTypeOptions: ['SINGLES', 'DOUBLES'],
+  matchUpCount: 1,
+  matchUpFormat: 'SET3-S:6/TB7-F:TB10',
+  matchUpValue: 1,
+};
+const singles = { collectionId: 'singles', matchUpType: 'SINGLES', matchUpCount: 2, matchUpValue: 1 };
+const {
+  drawIds: [drawId],
+} = mocksEngine.generateTournamentRecord({
+  drawProfiles: [
+    {
+      drawSize: 2,
+      eventType: 'TEAM',
+      tieFormat: { winCriteria: { valueGoal: 2 }, collectionDefinitions: [singles, captainsChoice] },
+    },
+  ],
+  setState: true,
+});
+const matchUpId = tournamentEngine.allTournamentMatchUps({ matchUpFilters: { matchUpTypes: ['TEAM'] } }).matchUps[0]
+  .matchUpId;
+
+tournamentEngine.modifyCollectionDefinition({
   drawId,
   matchUpId, // parent TEAM encounter
   collectionId: 'captains-choice',
@@ -77,7 +102,7 @@ engine.modifyCollectionDefinition({
   // tieFormatUuids: ['origin-supplied-fork-id'], // required when a shared format must fork
 });
 
-engine.modifyCollectionDefinition({
+tournamentEngine.modifyCollectionDefinition({
   drawId,
   matchUpId,
   collectionId: 'captains-choice',

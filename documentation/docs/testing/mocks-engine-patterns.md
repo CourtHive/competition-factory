@@ -12,7 +12,7 @@ This guide covers common testing patterns, best practices, and advanced techniqu
 
 Create reusable tournament setups:
 
-```js
+```ts
 import { mocksEngine } from 'competition-factory';
 import { describe, beforeEach, it, expect } from 'vitest';
 
@@ -51,9 +51,9 @@ describe('Tournament Scheduling', () => {
 
 Create factory functions for common scenarios:
 
-<!-- doc-mock-examples:ignore — two files: a helper module and the test that imports it -->
+<!-- doc-mock-examples:ignore — two files: a helper module and the test that imports it; docs-fences:partial — two files: a helper module and a test that imports it by relative path -->
 
-```js
+```ts
 // test/helpers/tournamentFactory.js
 export function createTournamentWithScheduling(options = {}) {
   const defaults = {
@@ -95,7 +95,7 @@ test('scheduling test', () => {
 
 Test a complete draw with qualifying structure. Note that qualifying is a stage within the draw, not a separate draw:
 
-```js
+```ts
 test('generates complete championship draw with qualifying', () => {
   const { tournamentRecord, drawIds } = mocksEngine.generateTournamentRecord({
     participantsProfile: {
@@ -141,7 +141,7 @@ test('generates complete championship draw with qualifying', () => {
 
 ### Testing Playoff Structures
 
-```js
+```ts
 test('generates playoffs for positions', () => {
   const { tournamentRecord, drawIds } = mocksEngine.generateTournamentRecord({
     drawProfiles: [
@@ -170,7 +170,7 @@ test('generates playoffs for positions', () => {
 
 The `withPlayoffs` parameter supports recursive nesting via `roundPlayoffs`. This enables building multi-level playoff trees — such as a full COMPASS draw — in a single `generateTournamentRecord` call:
 
-```js
+```ts
 test('generates full COMPASS topology via recursive withPlayoffs', () => {
   const { tournamentRecord, drawIds } = mocksEngine.generateTournamentRecord({
     drawProfiles: [
@@ -233,7 +233,7 @@ The `roundPlayoffs` field maps a source round number to a child `WithPlayoffsArg
 
 ### Auto-Scheduling with Conflict Detection
 
-```js
+```ts
 test('detects participant conflicts in scheduling', () => {
   const { tournamentRecord } = mocksEngine.generateTournamentRecord({
     participantsProfile: { participantsCount: 32 },
@@ -279,7 +279,7 @@ test('detects participant conflicts in scheduling', () => {
 
 ### Time-based Scheduling
 
-```js
+```ts
 test('schedules matches with time slots', () => {
   const { tournamentRecord, venueIds } = mocksEngine.generateTournamentRecord({
     drawProfiles: [{ drawSize: 16 }],
@@ -325,7 +325,7 @@ test('schedules matches with time slots', () => {
 
 Use `completeDrawMatchUps` with `stage` and `roundNumber` filters to declaratively complete specific portions of a draw:
 
-```js
+```ts
 test('completes FMLC draw stage by stage', () => {
   const {
     drawIds: [drawId],
@@ -376,7 +376,7 @@ test('completes FMLC draw stage by stage', () => {
 
 Use `removeMatchUpOutcome` to test score removal paths, consolation cleanup, and participant redirection:
 
-```js
+```ts
 test('removes outcomes and tests cleanup paths', () => {
   const {
     drawIds: [drawId],
@@ -407,7 +407,7 @@ test('removes outcomes and tests cleanup paths', () => {
 
 Test draw advancement through rounds with manual outcome application:
 
-```js
+```ts
 test('advances draw through rounds', () => {
   const { tournamentRecord } = mocksEngine.generateTournamentRecord({
     drawProfiles: [{ drawSize: 8, idPrefix: 'match' }],
@@ -444,7 +444,7 @@ test('advances draw through rounds', () => {
 
 Test various outcome scenarios:
 
-```js
+```ts
 test('handles various match outcomes', () => {
   const { tournamentRecord } = mocksEngine.generateTournamentRecord({
     drawProfiles: [
@@ -477,7 +477,7 @@ test('handles various match outcomes', () => {
 
 ### Entry Status Testing
 
-```js
+```ts
 test('manages alternates and direct acceptances', () => {
   const { tournamentRecord, drawIds } = mocksEngine.generateTournamentRecord({
     participantsProfile: { participantsCount: 50 },
@@ -505,7 +505,7 @@ test('manages alternates and direct acceptances', () => {
 
 ### Seeding Tests
 
-```js
+```ts
 test('seeds participants by rating', () => {
   const { tournamentRecord, drawIds } = mocksEngine.generateTournamentRecord({
     participantsProfile: {
@@ -541,7 +541,7 @@ test('seeds participants by rating', () => {
 
 ### Team Creation from Attributes
 
-```js
+```ts
 test('creates teams from participant attributes', () => {
   const { tournamentRecord } = mocksEngine.generateTournamentRecord({
     participantsProfile: {
@@ -574,33 +574,39 @@ test('creates teams from participant attributes', () => {
 ## Understanding inContext: Hydrated vs Basic MatchUps
 
 A critical concept when working with matchUps is the difference between basic and fully hydrated matchUps.
+`allTournamentMatchUps` and `allCompetitionMatchUps` hydrate by default (`inContext` defaults to `true`); only
+`inContext: false` returns the matchUps as they are stored.
 
-### Basic MatchUps (inContext: false or omitted)
+### Basic MatchUps (inContext: false)
 
-```js
-const { matchUps } = tournamentEngine.allTournamentMatchUps();
+```ts
+const { matchUps } = tournamentEngine.allTournamentMatchUps({ inContext: false });
+```
 
-// Basic matchUp contains:
+A basic matchUp contains:
+
+```ts
 {
   matchUpId: 'abc-123',
   roundNumber: 1,
   roundPosition: 1,
-  sides: [
-    { participantId: 'player-1' },  // Only ID, not full participant
-    { participantId: 'player-2' }
-  ],
-  // Missing: event details, participant details, venue info, etc.
+  drawPositions: [1, 2], // positions, not participants
+  winnerMatchUpId: 'def-456',
+  // Missing: sides, event details, participant details, venue info, etc.
 }
 ```
 
-### Fully Hydrated MatchUps (inContext: true)
+### Fully Hydrated MatchUps (inContext: true, the default)
 
-```js
+```ts
 const { matchUps } = tournamentEngine.allTournamentMatchUps({
-  inContext: true,  // Fully hydrate with contextual data
+  inContext: true, // Fully hydrate with contextual data (the default)
 });
+```
 
-// Hydrated matchUp contains everything from basic, PLUS:
+A hydrated matchUp contains everything from basic, PLUS:
+
+```ts
 {
   // ... basic fields ...
 
@@ -646,10 +652,10 @@ const { matchUps } = tournamentEngine.allTournamentMatchUps({
     scheduledTime: '10:00',
   },
 
-  // Potential participants for future rounds
-  potentialParticipants: [[...], [...]],
-
-  // Dependency information
+  // Only with nextMatchUps: true —
+  // potential participants for future rounds
+  potentialParticipants: [[/* side 1 candidates */], [/* side 2 candidates */]],
+  // dependency information
   winnerTo: { /* next matchUp info */ },
   loserTo: { /* consolation matchUp info */ },
 }
@@ -657,29 +663,30 @@ const { matchUps } = tournamentEngine.allTournamentMatchUps({
 
 ### When inContext is REQUIRED
 
-Certain operations require `inContext: true`:
+Certain operations require hydrated matchUps. The default call provides them; stored matchUps
+(`inContext: false`) are refused:
 
 #### 1. Scheduling Operations
 
-```js
-// ❌ WRONG: Will fail or produce incorrect results
-const { matchUps } = tournamentEngine.allCompetitionMatchUps();
-tournamentEngine.proAutoSchedule({ matchUps, scheduledDate: '2024-06-01' });
+```ts
+// ❌ WRONG: stored matchUps are refused
+const { matchUps: storedMatchUps } = tournamentEngine.allCompetitionMatchUps({ inContext: false });
+tournamentEngine.proAutoSchedule({ matchUps: storedMatchUps, scheduledDate: '2024-06-01' }); // result.error -> MISSING_CONTEXT
 
 // ✅ CORRECT: Scheduling needs participant context
 const { matchUps } = tournamentEngine.allCompetitionMatchUps({
   inContext: true,
-  nextMatchUps: true, // Also needed for dependency info
+  nextMatchUps: true, // Also adds dependency info
 });
 tournamentEngine.proAutoSchedule({ matchUps, scheduledDate: '2024-06-01' });
 ```
 
 #### 2. Conflict Detection
 
-```js
-// ❌ WRONG: Can't detect participant conflicts without context
-const { matchUps } = tournamentEngine.allCompetitionMatchUps();
-const { rowIssues } = tournamentEngine.proConflicts({ matchUps });
+```ts
+// ❌ WRONG: stored matchUps are refused
+const { matchUps: storedMatchUps } = tournamentEngine.allCompetitionMatchUps({ inContext: false });
+tournamentEngine.proConflicts({ matchUps: storedMatchUps }); // result.error -> MISSING_CONTEXT
 
 // ✅ CORRECT: Needs participant details to detect conflicts
 const { matchUps } = tournamentEngine.allCompetitionMatchUps({
@@ -691,10 +698,10 @@ const { rowIssues } = tournamentEngine.proConflicts({ matchUps });
 
 #### 3. Display/Reporting
 
-```js
-// ❌ WRONG: Can't display names, only IDs
-const { matchUps } = tournamentEngine.allTournamentMatchUps();
-console.log(matchUps[0].sides[0].participantId); // Just an ID
+```ts
+// ❌ WRONG: stored matchUps have no sides, only drawPositions
+const { matchUps: storedMatchUps } = tournamentEngine.allTournamentMatchUps({ inContext: false });
+console.log(storedMatchUps[0].drawPositions); // e.g. [1, 2]
 
 // ✅ CORRECT: Has full names and details for display
 const { matchUps } = tournamentEngine.allTournamentMatchUps({
@@ -705,19 +712,19 @@ console.log(matchUps[0].sides[0].participant.participantName); // "Jane Doe"
 
 ### Performance Considerations
 
-```js
+```ts
 // For large datasets, consider performance tradeoff
 test('performance-critical operation', () => {
-  // ❌ SLOW: Hydrating 1000+ matchUps is expensive
+  // ❌ SLOW: Hydrating 1000+ matchUps is expensive (inContext defaults to true)
   const { matchUps } = tournamentEngine.allTournamentMatchUps({
     inContext: true,
   });
 
   // Just checking IDs
-  const matchUpIds = matchUps.map((m) => m.matchUpId);
+  const hydratedIds = matchUps.map((m) => m.matchUpId);
 
   // ✅ FASTER: Only get what you need
-  const { matchUps: basicMatchUps } = tournamentEngine.allTournamentMatchUps();
+  const { matchUps: basicMatchUps } = tournamentEngine.allTournamentMatchUps({ inContext: false });
   const matchUpIds = basicMatchUps.map((m) => m.matchUpId);
 
   // ✅ BEST: Get full context only when needed
@@ -731,7 +738,7 @@ test('performance-critical operation', () => {
 
 ### Best Practice Pattern
 
-```js
+```ts
 test('efficient matchUp operations', () => {
   mocksEngine.generateTournamentRecord({
     drawProfiles: [{ drawSize: 32 }],
@@ -739,7 +746,7 @@ test('efficient matchUp operations', () => {
   });
 
   // Phase 1: Find what you need (fast, no hydration)
-  const { matchUps } = tournamentEngine.allTournamentMatchUps();
+  const { matchUps } = tournamentEngine.allTournamentMatchUps({ inContext: false });
   const firstRoundMatches = matchUps.filter((m) => m.roundNumber === 1);
 
   // Phase 2: Get full details only for what you're using
@@ -763,7 +770,7 @@ test('efficient matchUp operations', () => {
 
 Make debugging easier with meaningful prefixes:
 
-```js
+```ts
 test('debug with prefixes', () => {
   const { tournamentRecord } = mocksEngine.generateTournamentRecord({
     participantsProfile: {
@@ -790,7 +797,7 @@ test('debug with prefixes', () => {
 
 ### DevContext for Detailed Errors
 
-```js
+```ts
 test('with devContext for debugging', () => {
   mocksEngine.devContext(true);
 
@@ -815,7 +822,7 @@ test('with devContext for debugging', () => {
 
 ### Full Tournament Lifecycle
 
-```js
+```ts
 test('complete tournament lifecycle', () => {
   // 1. Generate tournament
   const { tournamentRecord, eventIds, venueIds } = mocksEngine.generateTournamentRecord({
@@ -873,9 +880,9 @@ The `nonRandom` parameter enables fully reproducible tournament generation, whic
 
 Generate the same tournament every time to detect unintended changes:
 
-<!-- doc-mock-examples:ignore — a snapshot needs a vitest test context -->
+<!-- doc-mock-examples:ignore — a snapshot needs a vitest test context; docs-fences:partial — toMatchSnapshot needs a vitest test context and its snapshot file -->
 
-```js
+```ts
 test('tournament structure matches snapshot', () => {
   const { tournamentRecord } = mocksEngine.generateTournamentRecord({
     nonRandom: 42,
@@ -900,7 +907,7 @@ test('tournament structure matches snapshot', () => {
 
 When a test fails intermittently, pin the seed to reproduce the exact state:
 
-```js
+```ts
 test('reproduce specific draw configuration', () => {
   // Seed discovered from failing CI run
   const { tournamentRecord } = mocksEngine.generateTournamentRecord({
@@ -919,7 +926,7 @@ test('reproduce specific draw configuration', () => {
 
 Use the same seed to compare output before and after a code change:
 
-```js
+```ts
 import { TEMPLATE_SEEDING_ITF } from '@courthive/competition-catalogue';
 import { fixtures } from 'competition-factory';
 const { POLICY_SEEDING_DEFAULT } = fixtures.policies;

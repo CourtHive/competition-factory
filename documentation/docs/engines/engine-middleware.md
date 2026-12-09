@@ -20,21 +20,19 @@ Middleware resolves complex objects from simple identifiers:
 
 ### Resolving Events from Draw IDs
 
-```js
+```ts
 import { tournamentEngine } from 'competition-factory';
 
 tournamentEngine.setState(tournamentRecord);
 
-// Without middleware (manual resolution)
-const { drawDefinition } = tournamentEngine.getEvent({ drawId });
-const { event } = tournamentEngine.getEvent({ drawId: drawDefinition.drawId });
-tournamentEngine.deleteDrawDefinitions({ event, drawIds: [drawId] });
+// The drawId alone is enough: middleware finds the draw, its event and its tournament record
+const { event, drawDefinition } = tournamentEngine.getEvent({ drawId });
 
-// With middleware (automatic resolution)
-tournamentEngine.getEvent({ drawId }); // ✅ Event automatically resolved
+// A mutation needs no event or drawDefinition either
+tournamentEngine.addDrawDefinitionExtension({ drawId, extension: { name: 'note', value: 'reviewed' } });
 ```
 
-### Resolving Everything from Match ID
+### Finding a MatchUp by its ID
 
 **API Reference:** [getEvent](/docs/governors/query-governor#getevent)
 
@@ -42,11 +40,16 @@ tournamentEngine.getEvent({ drawId }); // ✅ Event automatically resolved
 
 **API Reference:** [getEvent](/docs/governors/query-governor#getevent)
 
-```js
-// Single ID resolves entire hierarchy
-const { matchUp, event, drawDefinition, structure } = tournamentEngine.findMatchUp({ matchUpId });
-// All related objects automatically included
+```ts
+// findMatchUp searches the loaded tournament for the matchUpId; it returns the matchUp alone
+const { matchUp } = tournamentEngine.findMatchUp({ matchUpId });
+
+// With inContext, the matchUp carries its own tournamentId, eventId, drawId and structureId
+const { matchUp: contextMatchUp } = tournamentEngine.findMatchUp({ matchUpId, inContext: true });
 ```
+
+`findMatchUp` does this search itself. The middleware does not resolve a `matchUpId` (see
+[Resolution Chain](#resolution-chain)).
 
 ---
 
@@ -56,11 +59,15 @@ When multiple tournaments are loaded, middleware requires tournament identificat
 
 ### Explicit Tournament ID
 
-```js
+```ts
 import { competitionEngine } from 'competition-factory';
 
+const tournament1 = { tournamentId: 'tournament-1', tournamentName: 'One' };
+const tournament2 = { tournamentId: 'tournament-2', tournamentName: 'Two' };
+const tournament3 = { tournamentId: 'tournament-3', tournamentName: 'Three' };
+
 // Load multiple tournaments
-await competitionEngine.setState([tournament1, tournament2, tournament3]);
+competitionEngine.setState([tournament1, tournament2, tournament3]);
 
 // Specify which tournament for the operation
 const { participants } = competitionEngine.getParticipants({
@@ -74,18 +81,18 @@ Avoid repeating `tournamentId` by setting an active tournament:
 
 **API Reference:** [getParticipants](/docs/governors/query-governor#getparticipants)
 
-```js
+```ts
 import { tournamentEngine, globalState } from 'competition-factory';
 
 // Method 1: Via globalState
-globalState.setTournamentId('tournament-1');
+globalState.setTournamentId(tournamentId);
 
 // Method 2: Via engine
-tournamentEngine.setTournamentId('tournament-1');
+tournamentEngine.setTournamentId(tournamentId);
 
 // Now all operations use this tournament
-const { participants } = tournamentEngine.getParticipants(); // Uses 'tournament-1'
-const { events } = tournamentEngine.getEvents(); // Uses 'tournament-1'
+const { participants } = tournamentEngine.getParticipants(); // Uses tournamentId
+const { events } = tournamentEngine.getEvents(); // Uses tournamentId
 ```
 
 ### Single Tournament (No ID Required)
@@ -96,11 +103,11 @@ When only one tournament is in state, middleware automatically uses it:
 
 **API Reference:** [getEvents](/docs/governors/query-governor#getevents)
 
-```js
+```ts
 import { tournamentEngine } from 'competition-factory';
 
 // Load single tournament
-tournamentEngine.setState(singleTournament);
+tournamentEngine.setState(tournamentRecord);
 
 // No tournamentId needed
 const { participants } = tournamentEngine.getParticipants();
@@ -117,10 +124,10 @@ const { events } = tournamentEngine.getEvents();
 
 **API Reference:** [getEvents](/docs/governors/query-governor#getevents)
 
-```js
+```ts
 // Operation with eventId - middleware resolves event object
 tournamentEngine.addEventExtension({
-  eventId: 'event-1',
+  eventId,
   extension: { name: 'metadata', value: { key: 'value' } },
 });
 
@@ -132,40 +139,37 @@ tournamentEngine.addEventExtension({
 
 ### Draw Operations
 
-```js
+```ts
 // Operation with drawId - middleware resolves drawDefinition
 tournamentEngine.automatedPositioning({
-  drawId: 'draw-1',
-  structureId: 'structure-1', // required - the structure to position
+  drawId,
+  structureId, // required - the structure to position
   seedingScaleName: 'WTN', // optional - scale name used to seed
 });
 
 // Middleware handles:
 // 1. Find drawDefinition from drawId
 // 2. Find event containing this draw
-// 3. Perform automated positioning
-// 4. Trigger draw modification notices
+// Then the method performs automated positioning and the engine notifies subscribers
 ```
 
 ### MatchUp Operations
 
 **API Reference:** [automatedPositioning](/docs/governors/draws-governor#automatedpositioning)
 
-```js
-// Operation with matchUpId - middleware resolves everything
-tournamentEngine.setMatchUpStatus({
-  matchUpId: 'match-1',
-  outcome: { winningSide: 1 },
-});
+```ts
+// A matchUp operation names its draw: middleware resolves the draw, event and record from drawId
+const { outcome } = mocksEngine.generateOutcomeFromScoreString({ scoreString: '6-2 6-2', winningSide: 1 });
+tournamentEngine.setMatchUpStatus({ drawId, matchUpId, outcome });
 
 // Middleware handles:
-// 1. Find structure containing matchUp
-// 2. Find drawDefinition containing structure
-// 3. Find event containing draw
-// 4. Update matchUp status
-// 5. Propagate changes through draw
-// 6. Trigger notifications
+// 1. Find drawDefinition from drawId
+// 2. Find event containing draw
+// The method then finds the matchUp in the draw, updates it and propagates the result
 ```
+
+Without `drawId`, `setMatchUpStatus({ matchUpId, outcome })` is refused with `MISSING_DRAW_DEFINITION`: the
+middleware does not search for a `matchUpId`.
 
 ---
 
@@ -173,32 +177,33 @@ tournamentEngine.setMatchUpStatus({
 
 ### Resolution Priority
 
-When multiple identifiers are provided, middleware uses the most specific:
+When both `drawId` and `eventId` are provided, the draw is found by `drawId` and the `eventId` must name that draw's
+own event:
 
 **API Reference:** [setMatchUpStatus](/docs/governors/matchup-governor#setmatchupstatus)
 
-```js
-// Both drawId and eventId provided - drawId takes precedence
-tournamentEngine.getEvent({
-  drawId: 'draw-1', // More specific
-  eventId: 'event-1', // Ignored
+```ts
+// Both drawId and eventId provided - they must agree
+const { event: drawEvent } = tournamentEngine.getEvent({
+  drawId,
+  eventId, // the draw's own event
 });
-// Returns event containing draw-1 (may not be event-1)
 ```
 
 ### Resolution Chain
 
-Middleware traverses up the tournament hierarchy:
+Middleware resolves from three identifiers, each to its parents:
 
 **API Reference:** [getEvent](/docs/governors/query-governor#getevent)
 
 ```text
-matchUpId → structure → drawDefinition → event → tournamentRecord
-           ↓           ↓                 ↓       ↓
-      structureId    drawId           eventId  tournamentId
+drawId       → drawDefinition → event → tournamentRecord
+eventId      → event → tournamentRecord
+tournamentId → tournamentRecord
 ```
 
-Any identifier resolves all parent structures.
+A `drawId` is also read from a passed `matchUp` object (`matchUp.drawId`). A `matchUpId` or `structureId` resolves
+nothing by itself: methods that take one also take the `drawId`.
 
 ---
 
@@ -208,13 +213,13 @@ For debugging or special cases, middleware can be disabled:
 
 ### Per-Call Disable
 
-```js
+```ts
 // Bypass middleware for this call only
-tournamentEngine.getEvent({
-  drawId: 'draw-1',
+const result = tournamentEngine.getEvent({
+  drawId,
   _middleware: false, // Middleware disabled
 });
-// Error: event not provided (middleware didn't resolve it)
+// result.error -> MISSING_EVENT (code ERR_MISSING_EVENT_ID): the middleware didn't resolve the event
 ```
 
 ### When to Disable
@@ -229,19 +234,19 @@ tournamentEngine.getEvent({
 
 **API Reference:** [getEvent](/docs/governors/query-governor#getevent)
 
-<!-- doc-methods:ignore — `someMethod` is an illustrative placeholder -->
-
-```js
+```ts
 // Manually provide resolved objects
-const { event } = tournamentEngine.getEvent({ drawId });
-const { drawDefinition } = tournamentEngine.getDrawDefinition({ drawId });
+const { event, drawDefinition } = tournamentEngine.getEvent({ drawId });
 
-tournamentEngine.someOperation({
+const result = tournamentEngine.getEvent({
   event,
   drawDefinition,
   _middleware: false,
 });
 ```
+
+With `_middleware: false` the method works on exactly the objects passed. While deep copy is enabled (the default),
+`getEvent` returns copies, so a mutation handed them changes the copies, not the records in state.
 
 ---
 
@@ -251,35 +256,36 @@ Middleware provides clear error messages for resolution failures:
 
 ### Invalid IDs
 
-```js
-tournamentEngine.getEvent({ drawId: 'nonexistent-draw' });
-// Error: DRAW_DEFINITION_NOT_FOUND
+```ts
+const result = tournamentEngine.getEvent({ drawId: 'nonexistent-draw' });
+// result.error -> MISSING_EVENT (code ERR_MISSING_EVENT_ID): a drawId found nowhere, given alone, resolves nothing
 ```
 
 ### Missing Tournament
 
 **API Reference:** [getEvent](/docs/governors/query-governor#getevent)
 
-```js
+```ts
+const tournament1 = { tournamentId: 'tournament-1', tournamentName: 'One' };
+const tournament2 = { tournamentId: 'tournament-2', tournamentName: 'Two' };
 competitionEngine.setState([tournament1, tournament2]);
 
 // No tournamentId specified with multiple tournaments
-competitionEngine.getParticipants();
-// Error: MISSING_TOURNAMENT_ID (ambiguous which tournament to use)
+const result = competitionEngine.getParticipants();
+// result.error -> MISSING_TOURNAMENT_RECORD (code ERR_MISSING_TOURNAMENT): ambiguous which tournament to use
 ```
 
 ### Conflicting IDs
 
 **API Reference:** [getParticipants](/docs/governors/query-governor#getparticipants)
 
-```js
-// Providing conflicting identifiers
-tournamentEngine.getEvent({
-  drawId: 'draw-from-event-1',
-  eventId: 'event-2', // Different event
+```ts
+// Providing conflicting identifiers: another event's eventId beside the drawId
+const result = tournamentEngine.getEvent({
+  drawId,
+  eventId: tournamentRecord.events[1].eventId, // Different event
 });
-// Uses drawId, ignores eventId
-// Returns event containing draw-1 (not event-2)
+// result.error -> INVALID_VALUES: the eventId does not name the draw's own event
 ```
 
 ---
@@ -292,16 +298,16 @@ Middleware adds minimal overhead (~1ms per call):
 
 **API Reference:** [getEvent](/docs/governors/query-governor#getevent)
 
-```js
+```ts
 // Without middleware (direct object access)
 const time1 = performance.now();
-someOperation({ event, drawDefinition });
+tournamentEngine.getEvent({ event, drawDefinition, _middleware: false });
 const time2 = performance.now();
 // ~0.1ms
 
 // With middleware (ID resolution)
 const time3 = performance.now();
-someOperation({ eventId, drawId });
+tournamentEngine.getEvent({ drawId });
 const time4 = performance.now();
 // ~1.1ms (includes resolution time)
 ```
@@ -310,9 +316,9 @@ const time4 = performance.now();
 
 **Use specific IDs when available:**
 
-```js
+```ts
 // ❌ Less efficient - more resolution steps
-tournamentEngine.findMatchUp({ matchUpId }); // Resolves full hierarchy
+tournamentEngine.findMatchUp({ matchUpId }); // Searches every draw
 
 // ✅ More efficient - direct access
 tournamentEngine.findMatchUp({

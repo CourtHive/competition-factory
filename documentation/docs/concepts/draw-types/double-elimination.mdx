@@ -7,7 +7,7 @@ import TopologyViewer from '../../components/TopologyViewer';
 
 ## Overview
 
-A **Double Elimination** draw gives every participant a second chance. It consists of two linked structures: a main draw and a consolation (losers) bracket. Participants who lose in the main draw feed into the consolation bracket. The consolation bracket winner then plays the main draw winner to determine the overall champion.
+A **Double Elimination** draw gives every participant a second chance. It consists of three linked structures: a main draw, a consolation (losers) bracket and a decider. Participants who lose in the main draw feed into the consolation bracket. The consolation bracket winner then plays the main draw winner to determine the overall champion.
 
 In the factory, this draw type is represented by the constant `DOUBLE_ELIMINATION`.
 
@@ -23,7 +23,9 @@ Generated structures are named `Main`, `Backdraw` (stage `CONSOLATION`) and `Dec
 ```text
 Main Draw (MAIN stage)
   Round 1 losers --> Consolation Round 1
-  Round 2 losers --> Consolation Round 3
+  Round 2 losers --> Consolation Round 2
+  Round 3 losers --> Consolation Round 4
+  Round 4 losers --> Consolation Round 6
   ...
 
 Consolation bracket plays out, then:
@@ -131,7 +133,7 @@ In a TEAM event the Decider is a dual, played through its lines. A line of the D
 
 ## Generation
 
-```js
+```ts
 const { drawDefinition } = engine.generateDrawDefinition({
   drawSize: 16,
   drawType: 'DOUBLE_ELIMINATION',

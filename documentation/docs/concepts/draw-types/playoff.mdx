@@ -22,27 +22,33 @@ These are distinct concepts. A `ROUND_ROBIN_WITH_PLAYOFF` draw, for example, con
 
 In a standard single elimination bracket, only the winner and runner-up have definitively determined finishing positions. The two semifinal losers share 3rd-4th place, the four quarterfinal losers share 5th-8th place, and so on.
 
-A `PLAYOFF` draw adds additional structures to resolve every tied finishing position:
+A `PLAYOFF` draw adds additional structures to resolve every tied finishing position. Structures are named by the
+finishing positions they decide; for drawSize 16 there are eight:
 
 ```text
-Main Draw (determines 1st and 2nd)
-  SF losers --> 3rd-4th Playoff (determines 3rd and 4th)
-  QF losers --> 5th-8th Playoff (determines 5th, 6th, 7th, 8th)
-  R1 losers --> 9th-16th Playoff (determines 9th through 16th)
+1-16 (MAIN: determines 1st and 2nd)
+  SF (R3) losers --> 3-4 (determines 3rd and 4th)
+  QF (R2) losers --> 5-8 (determines 5th and 6th)
+    R1 losers --> 7-8
+  R1 losers --> 9-16 (determines 9th and 10th)
+    R1 losers --> 13-16 (determines 13th and 14th)
+      R1 losers --> 15-16
+    R2 losers --> 11-12
 ```
 
-Each playoff structure is a mini-elimination bracket that resolves the finishing positions of its participants.
+Each playoff structure is a mini-elimination bracket whose losers are played off in turn, until every finishing
+position is decided.
 
 <BrowserOnly>
   {() => (
     <TopologyViewer
-      height={450}
+      height={600}
       initialState={{
         drawName: 'Playoff',
         nodes: [
           {
             id: 'main',
-            structureName: 'Main Draw',
+            structureName: '1-16',
             stage: 'MAIN',
             structureType: 'SINGLE_ELIMINATION',
             drawSize: 16,
@@ -50,7 +56,7 @@ Each playoff structure is a mini-elimination bracket that resolves the finishing
           },
           {
             id: 'po34',
-            structureName: '3-4 Playoff',
+            structureName: '3-4',
             stage: 'PLAY_OFF',
             structureType: 'SINGLE_ELIMINATION',
             drawSize: 2,
@@ -58,7 +64,7 @@ Each playoff structure is a mini-elimination bracket that resolves the finishing
           },
           {
             id: 'po58',
-            structureName: '5-8 Playoff',
+            structureName: '5-8',
             stage: 'PLAY_OFF',
             structureType: 'SINGLE_ELIMINATION',
             drawSize: 4,
@@ -66,11 +72,43 @@ Each playoff structure is a mini-elimination bracket that resolves the finishing
           },
           {
             id: 'po916',
-            structureName: '9-16 Playoff',
+            structureName: '9-16',
             stage: 'PLAY_OFF',
             structureType: 'SINGLE_ELIMINATION',
             drawSize: 8,
             position: { x: 400, y: 320 },
+          },
+          {
+            id: 'po78',
+            structureName: '7-8',
+            stage: 'PLAY_OFF',
+            structureType: 'SINGLE_ELIMINATION',
+            drawSize: 2,
+            position: { x: 720, y: 180 },
+          },
+          {
+            id: 'po1316',
+            structureName: '13-16',
+            stage: 'PLAY_OFF',
+            structureType: 'SINGLE_ELIMINATION',
+            drawSize: 4,
+            position: { x: 720, y: 320 },
+          },
+          {
+            id: 'po1112',
+            structureName: '11-12',
+            stage: 'PLAY_OFF',
+            structureType: 'SINGLE_ELIMINATION',
+            drawSize: 2,
+            position: { x: 720, y: 460 },
+          },
+          {
+            id: 'po1516',
+            structureName: '15-16',
+            stage: 'PLAY_OFF',
+            structureType: 'SINGLE_ELIMINATION',
+            drawSize: 2,
+            position: { x: 1040, y: 320 },
           },
         ],
         edges: [
@@ -79,7 +117,7 @@ Each playoff structure is a mini-elimination bracket that resolves the finishing
             sourceNodeId: 'main',
             targetNodeId: 'po34',
             linkType: 'LOSER',
-            sourceRoundNumber: 4,
+            sourceRoundNumber: 3,
             targetRoundNumber: 1,
             label: 'SF losers → R1',
           },
@@ -88,7 +126,7 @@ Each playoff structure is a mini-elimination bracket that resolves the finishing
             sourceNodeId: 'main',
             targetNodeId: 'po58',
             linkType: 'LOSER',
-            sourceRoundNumber: 3,
+            sourceRoundNumber: 2,
             targetRoundNumber: 1,
             label: 'QF losers → R1',
           },
@@ -97,9 +135,45 @@ Each playoff structure is a mini-elimination bracket that resolves the finishing
             sourceNodeId: 'main',
             targetNodeId: 'po916',
             linkType: 'LOSER',
+            sourceRoundNumber: 1,
+            targetRoundNumber: 1,
+            label: 'R1 losers → R1',
+          },
+          {
+            id: 'e4',
+            sourceNodeId: 'po58',
+            targetNodeId: 'po78',
+            linkType: 'LOSER',
+            sourceRoundNumber: 1,
+            targetRoundNumber: 1,
+            label: 'R1 losers → R1',
+          },
+          {
+            id: 'e5',
+            sourceNodeId: 'po916',
+            targetNodeId: 'po1316',
+            linkType: 'LOSER',
+            sourceRoundNumber: 1,
+            targetRoundNumber: 1,
+            label: 'R1 losers → R1',
+          },
+          {
+            id: 'e6',
+            sourceNodeId: 'po916',
+            targetNodeId: 'po1112',
+            linkType: 'LOSER',
             sourceRoundNumber: 2,
             targetRoundNumber: 1,
             label: 'R2 losers → R1',
+          },
+          {
+            id: 'e7',
+            sourceNodeId: 'po1316',
+            targetNodeId: 'po1516',
+            linkType: 'LOSER',
+            sourceRoundNumber: 1,
+            targetRoundNumber: 1,
+            label: 'R1 losers → R1',
           },
         ],
       }}
@@ -116,7 +190,7 @@ Each playoff structure is a mini-elimination bracket that resolves the finishing
 
 ## Generation
 
-```js
+```ts
 const { drawDefinition } = engine.generateDrawDefinition({
   drawSize: 8,
   drawType: 'PLAYOFF',

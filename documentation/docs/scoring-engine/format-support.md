@@ -18,21 +18,21 @@ See the [matchUpFormat Codes](/docs/codes/matchup-format) page for the full gram
 
 ### Best of 3 Sets with Tiebreak at 6-6
 
-```js
+```ts
 const engine = new ScoringEngine({ matchUpFormat: 'SET3-S:6/TB7' });
 // 3 sets, games to 6, tiebreak at 6-6 to 7 points
 ```
 
 ### Best of 5 Sets with Match Tiebreak in Final Set
 
-```js
+```ts
 const engine = new ScoringEngine({ matchUpFormat: 'SET5-S:6/TB7-F:TB10' });
 // 5 sets, tiebreak at 6-6, final set is a match tiebreak to 10
 ```
 
 ### Best of 3 Sets, No-AD Scoring
 
-```js
+```ts
 const engine = new ScoringEngine({ matchUpFormat: 'SET3-S:6NOAD/TB7' });
 // No-advantage scoring: deciding point at deuce (receiver chooses side)
 engine.isNoAd(); // true
@@ -40,7 +40,7 @@ engine.isNoAd(); // true
 
 ### Best of 3 Sets, No Final Set Tiebreak (Advantage Set)
 
-```js
+```ts
 const engine = new ScoringEngine({ matchUpFormat: 'SET3-S:6/TB7-F:6' });
 // Regular tiebreak in sets 1-2, advantage set (no tiebreak) in set 3
 engine.hasFinalSetTiebreak(); // false
@@ -52,7 +52,7 @@ For sports like pickleball, badminton, squash, and table tennis where each "set"
 
 ### Pickleball (Best of 3, Games to 11)
 
-```js
+```ts
 const engine = new ScoringEngine({ matchUpFormat: 'SET3-S:TB11' });
 // 3 games to 11 points, win by 2
 engine.getTiebreakAt(); // null (entire set is a tiebreak)
@@ -60,27 +60,27 @@ engine.getTiebreakAt(); // null (entire set is a tiebreak)
 
 ### Badminton (Best of 3, Games to 21)
 
-```js
+```ts
 const engine = new ScoringEngine({ matchUpFormat: 'SET3-S:TB21' });
 ```
 
 ### Squash (Best of 5, Games to 11)
 
-```js
+```ts
 const engine = new ScoringEngine({ matchUpFormat: 'SET5-S:TB11' });
 engine.getSetsToWin(); // 3
 ```
 
 ### Table Tennis (Best of 7, Games to 11)
 
-```js
+```ts
 const engine = new ScoringEngine({ matchUpFormat: 'SET7-S:TB11' });
 engine.getSetsToWin(); // 4
 ```
 
 ### No-AD Tiebreak (Deciding Point)
 
-```js
+```ts
 const engine = new ScoringEngine({ matchUpFormat: 'SET3-S:TB11NOAD' });
 // At 10-10, next point wins (no requirement to win by 2)
 ```
@@ -91,7 +91,7 @@ For sports with timed segments (periods, halves, quarters).
 
 ### Timed Periods with Points
 
-```js
+```ts
 const engine = new ScoringEngine({ matchUpFormat: 'SET7XA-S:T10P' });
 // 7 timed segments of 10 minutes each, points scored during segments
 // XA = exactly all 7 segments played, A = aggregate scoring
@@ -99,7 +99,9 @@ const engine = new ScoringEngine({ matchUpFormat: 'SET7XA-S:T10P' });
 
 After a timed segment ends:
 
-```js
+```ts
+const engine = new ScoringEngine({ matchUpFormat: 'SET7XA-S:T10P' });
+
 // Points are added during play
 engine.addPoint({ winner: 0 });
 engine.addPoint({ winner: 1 });
@@ -141,7 +143,7 @@ in games, whatever the count before it.
 The `-G:NC` game modifier makes a game a run of N consecutive points: the first side to win N points
 in a row wins the game. It is used by formats like TYPTI.
 
-```js
+```ts
 const engine = new ScoringEngine({ matchUpFormat: 'SET5-S:5-G:3C' });
 // A game goes to the first side to win 3 points in a row; first to 5 games wins the set
 ```
@@ -150,7 +152,7 @@ const engine = new ScoringEngine({ matchUpFormat: 'SET5-S:5-G:3C' });
 
 The `-A` modifier switches from "first to win N sets" to "play all sets, aggregate total."
 
-```js
+```ts
 const engine = new ScoringEngine({ matchUpFormat: 'SET7XA-S:TB11' });
 // Play all 7 sets, winner determined by aggregate point total across all sets
 ```
@@ -164,7 +166,7 @@ match is completed without a winner, `getScore().situation.decisionRequired` is 
 
 The `X` modifier means exactly N sets are played (no early termination).
 
-```js
+```ts
 const engine = new ScoringEngine({ matchUpFormat: 'SET7XA-S:T10P' });
 // Exactly 7 segments, all played regardless of score
 ```
@@ -210,7 +212,7 @@ host's to enforce, as it is for timed segments.
 
 The ScoringEngine provides methods to query format properties without parsing format strings manually:
 
-```js
+```ts
 const engine = new ScoringEngine({ matchUpFormat: 'SET3-S:6NOAD/TB7-F:TB10' });
 
 engine.isNoAd(); // true — No-AD scoring
@@ -225,7 +227,7 @@ engine.getSetInPlayFormat(); // The set format in play: -F:TB10 once the match r
 
 The ScoringEngine supports mixing input levels within the same match. This is useful when a tracker joins mid-match and needs to enter set scores for completed sets, then switch to point-by-point tracking.
 
-```js
+```ts
 const engine = new ScoringEngine({ matchUpFormat: 'SET3-S:6/TB7' });
 
 // Enter completed sets

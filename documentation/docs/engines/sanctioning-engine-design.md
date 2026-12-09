@@ -267,6 +267,12 @@ interface EventProposal {
     POST_EVENT → ISSUES_FLAGGED (compliance issues found)
 ```
 
+:::note As built
+The shipped state machine (`VALID_STATUS_TRANSITIONS`) differs from this sketch: `CONDITIONALLY_APPROVED` moves to
+`APPROVED`, `REJECTED` or `WITHDRAWN` (not to `MODIFICATION_REQUESTED`), and `MODIFICATION_REQUESTED` moves to
+`SUBMITTED` or `WITHDRAWN` (not straight to `UNDER_REVIEW`). See [Sanctioning Engine](./sanctioning-engine.md#state-machine).
+:::
+
 ```typescript
 type SanctioningStatus =
   | 'DRAFT'
@@ -474,6 +480,9 @@ src/
       POLICY_SANCTIONING_GENERIC.ts       // NEW — generic/minimal policy
 ```
 
+As built, `POLICY_SANCTIONING_GENERIC` is the only sanctioning policy in the factory's fixtures; the ITF and USTA
+templates are published by `@courthive/competition-catalogue`, and there is no LTA policy.
+
 ### 3.7 Sanctioning → TournamentRecord Bridge
 
 When a sanctioning application is approved and activated, the engine generates a `tournamentRecord` with constraints baked in:
@@ -506,6 +515,9 @@ The attached policy ensures TMX (or any client using the factory) **cannot** dev
 - `allowedDrawTypes` on each event prevents unauthorized draw structures
 - A scoring policy restricts `matchUpFormat` to approved formats
 - Category constraints prevent adding unsanctioned age groups
+
+As built, activation writes `processCodes: ['SANCTIONED']` (the `sanctioningId` is on the first-class `sanction`
+attribute and an extension, not in `processCodes`) and returns `{ success, tournamentRecord, unresolvedTransits? }`.
 
 ---
 
@@ -712,7 +724,7 @@ Real-world dual/multi-sanctioning takes three distinct forms:
 
 **Recommendation: Yes — multiple sanctioning records per tournament, linked via extension.**
 
-The factory already has the `LINKED_TOURNAMENTS` extension pattern (`mutate/tournaments/tournamentLinks.ts`) for cross-document references, and `tournamentOtherIds` for external identifiers. Apply the same pattern:
+The factory already links tournaments with the first-class `tournamentRecord.linkedTournamentIds` attribute (`mutate/tournaments/tournamentLinks.ts`, which replaced the `LINKED_TOURNAMENTS` extension) for cross-document references, and `tournamentOtherIds` for external identifiers. Apply the same pattern:
 
 <!-- docs-fences:partial — a design sketch, not the shipped API -->
 
@@ -1104,6 +1116,9 @@ interface WorkflowOverrides {
 
 **Current:** `submitApplication()` has a hardcoded endorsement check. No other transition has precondition validation beyond the state machine itself.
 
+**Status: implemented.** `SanctioningPolicy.transitionGuards` are evaluated by `transitionStatus` (`ENDORSEMENT_REQUIRED`,
+`PROPOSAL_VALID`, ...); a failed guard refuses the transition with `INVALID_STATUS_TRANSITION`.
+
 **Problem:** Policies can't define "what must be true before this transition is allowed." For example:
 
 - ITF W75+: require minimum 8 courts before approval (currently only checked by `validateProposal`, not enforced at transition time)
@@ -1136,6 +1151,9 @@ interface TransitionGuard {
 ### Gap 3: Single Endorsement Only
 
 **Current:** `SanctioningRecord.endorsement` is a single `Endorsement` object. Only one endorser can sign off.
+
+**Status: implemented.** `endorsements[]` carries `endorsementLevel` / `prerequisiteEndorserId`; `endorseApplication`
+and `declineEndorsement` take an `endorserId`; `submitApplication` checks the policy's `requiredEndorsementCount`.
 
 **Problem:** USTA Level 1 events may need both sectional AND national endorsement. ITF events sanctioned through Tennis Europe need the national federation + Tennis Europe endorsement. The current model can't represent multi-level endorsement chains.
 
@@ -1170,6 +1188,9 @@ interface Endorsement {
 
 **Current:** `validateProposal()` checks that a person EXISTS for required roles (Tournament Director, Referee, Chair Umpire) but does NOT validate their `certificationLevel` against the tier's `officialCertificationLevel` requirement.
 
+**Status: implemented.** `validateProposal` checks a role's `certificationRequired` against a default certification
+hierarchy and reports `personnel.<role>.certification` issues.
+
 **Problem:** A policy tier requiring 'Bronze Badge' officials passes validation even if the referee has no certification or a lower level.
 
 **Proposed Solution:** Extend `findPersonnelForRole()` to check certification:
@@ -1200,6 +1221,9 @@ function findPersonnelForRole(proposal: TournamentProposal, role: PersonnelRole)
 
 **Current:** `getCalendarConflicts()` requires the caller to inject `calendarContext` including `calendarRules`. The policy's `calendarRules` are not automatically used.
 
+**Status: implemented.** Without `calendarContext.calendarRules`, `getCalendarConflicts` falls back to the record's
+`policySnapshot.calendarRules`.
+
 **Problem:** The server endpoint manually constructs `calendarRules: { proximityWeeks: 2, maxEventsPerWeek: 5 }` as hardcoded values instead of reading from the sanctioning record's policy snapshot.
 
 **Proposed Solution:** `getCalendarConflicts()` should fall back to the record's `policySnapshot.calendarRules` when `calendarContext.calendarRules` is not provided:
@@ -1219,7 +1243,10 @@ export function getCalendarConflicts({ sanctioningRecord, calendarContext }) {
 
 ### Gap 6: No Prior-Compliance Gate on Submission
 
-**Current:** The plan (section 7.4) specifies that unresolved compliance from prior sanctioning records should block new submissions (USATF model). This is NOT implemented.
+**Current:** The plan (section 7.4) specifies that unresolved compliance from prior sanctioning records should block new submissions (USATF model).
+
+**Status: implemented.** `submitApplication({ priorSanctioningRecords })` refuses with `OUTSTANDING_COMPLIANCE` when a
+prior record has `ISSUES_FLAGGED` compliance or a required item `OVERDUE`.
 
 **Problem:** An applicant with overdue compliance items from a previous event can submit new applications without restriction.
 
@@ -1248,6 +1275,9 @@ export function submitApplication({ sanctioningRecord, sanctioningPolicy, priorR
 ### Gap 7: Compliance OVERDUE Status Never Set Automatically
 
 **Current:** Compliance items have an `OVERDUE` status in the enum, and `deadline` dates are set when the checklist is generated. But nothing automatically transitions items from `PENDING` to `OVERDUE` when the deadline passes.
+
+**Status: implemented.** `sanctioningEngine.checkComplianceDeadlines({ asOfDate? })` marks `PENDING` items past their
+deadline `OVERDUE` and returns `overdueCount`.
 
 **Problem:** The engine is passive — it doesn't know what time it is unless asked. Overdue detection only happens if someone calls `updateComplianceStatus()`, which only runs when an item is submitted/verified/waived.
 
@@ -1297,16 +1327,16 @@ export function resubmitUnderCurrentPolicy({ sanctioningRecord, sanctioningPolic
 
 ### Summary: Priority Order
 
-| Gap                           | Severity | Complexity | Recommendation                                     |
-| ----------------------------- | -------- | ---------- | -------------------------------------------------- |
-| 5. Calendar rules from policy | Low      | Trivial    | Fix immediately                                    |
-| 4. Personnel certification    | Medium   | Low        | Fix next                                           |
-| 7. Auto-OVERDUE detection     | Medium   | Low        | Fix next                                           |
-| 6. Prior-compliance gate      | Medium   | Low        | Implement with server integration                  |
-| 3. Multi-endorsement          | Medium   | Low-Medium | Implement when ITF/USTA policies are actively used |
-| 2. Transition guards          | High     | Medium     | Implement to unlock policy-driven workflows        |
-| 1. Workflow overrides         | High     | Medium     | Implement after transition guards                  |
-| 8. Resubmit under new policy  | Low      | Low        | Implement on demand                                |
+| Gap                           | Severity | Complexity | Recommendation                                     | Status      |
+| ----------------------------- | -------- | ---------- | -------------------------------------------------- | ----------- |
+| 5. Calendar rules from policy | Low      | Trivial    | Fix immediately                                    | Implemented |
+| 4. Personnel certification    | Medium   | Low        | Fix next                                           | Implemented |
+| 7. Auto-OVERDUE detection     | Medium   | Low        | Fix next                                           | Implemented |
+| 6. Prior-compliance gate      | Medium   | Low        | Implement with server integration                  | Implemented |
+| 3. Multi-endorsement          | Medium   | Low-Medium | Implement when ITF/USTA policies are actively used | Implemented |
+| 2. Transition guards          | High     | Medium     | Implement to unlock policy-driven workflows        | Implemented |
+| 1. Workflow overrides         | High     | Medium     | Implement after transition guards                  | Open        |
+| 8. Resubmit under new policy  | Low      | Low        | Implement on demand                                | Open        |
 
 ---
 

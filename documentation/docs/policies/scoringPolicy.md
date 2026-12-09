@@ -35,7 +35,7 @@ The **Scoring Policy** (`POLICY_TYPE_SCORING`) controls scoring requirements, fo
     };
 
     // Scoring requirements
-    requireParticipantsForScoring?: boolean;           // Both participants must be present (default: false)
+    requireParticipantsForScoring?: boolean;           // Both participants must be present (absent: required; only false lifts it)
     requireAllPositionsAssigned?: boolean;             // Every structure fully positioned before scoring (default: not required)
 
     // The values a game or tiebreak score may take (default: { min: 0, integer: true })
@@ -88,7 +88,7 @@ The **Scoring Policy** (`POLICY_TYPE_SCORING`) controls scoring requirements, fo
 
 ## Default Scoring Policy
 
-```js
+```ts
 import { fixtures } from 'competition-factory';
 const { POLICY_SCORING_DEFAULT } = fixtures.policies;
 
@@ -153,7 +153,7 @@ policy is attached later. A malformed `defaultMatchUpFormat` is refused at draw 
 `defaultMatchUpFormat` does not apply to it. Mock draws generated from `drawProfiles` or `eventProfiles` follow the same
 precedence.
 
-```js
+```ts
 import { policyConstants } from 'competition-factory';
 const { POLICY_TYPE_SCORING } = policyConstants;
 
@@ -179,13 +179,13 @@ const shortFormatPolicy = {
 
 tournamentEngine.attachPolicies({
   policyDefinitions: shortFormatPolicy,
-  eventId: 'junior-event-id',
+  eventId, // the junior event
 });
 ```
 
 ### Require Participants for Scoring
 
-```js
+```ts
 // Both participants must be present before scoring
 const participantRequirementPolicy = {
   [POLICY_TYPE_SCORING]: {
@@ -198,20 +198,26 @@ tournamentEngine.attachPolicies({
   policyDefinitions: participantRequirementPolicy,
 });
 
-// Attempting to score without participants will fail
+// Attempting to score a matchUp whose participants are not both known will fail
+const secondRound = tournamentEngine
+  .allTournamentMatchUps({ matchUpFilters: { drawIds: [drawId], roundNumbers: [2] } })
+  .matchUps.find(({ sides }) => !sides?.every((side) => side.participantId));
+
 const result = tournamentEngine.setMatchUpStatus({
-  matchUpId: 'match-1',
+  matchUpId: secondRound.matchUpId,
   outcome: { winningSide: 1 },
+  drawId,
 });
 
-if (result.error === 'MISSING_PARTICIPANTS') {
+// result.error -> INVALID_MATCHUP_STATUS
+if (result.error?.code === 'ERR_INVALID_MATCHUP_STATUS') {
   console.error('Both participants must be assigned before scoring');
 }
 ```
 
 ### Allow Early Scoring (Consolation)
 
-```js
+```ts
 // Allow scoring in consolation before all positions filled
 const flexibleScoringPolicy = {
   [POLICY_TYPE_SCORING]: {
@@ -222,11 +228,11 @@ const flexibleScoringPolicy = {
 
 tournamentEngine.attachPolicies({
   policyDefinitions: flexibleScoringPolicy,
-  eventId: 'event-id',
+  eventId,
 });
 
-// Main draw still requires all positions (via stage-specific rule)
-// Consolation/playoff draws can score immediately
+// No structure in the event requires all positions now: the policy has no stage-specific rule, and
+// POLICY_SCORING_DEFAULT does not require it for MAIN either (TEMPLATE_SCORING_USTA does, for MAIN stage sequence 1)
 ```
 
 ---
@@ -241,7 +247,7 @@ its own domain, and a draw's `competitionProfile.scoreDomain` takes precedence o
 anything, and its `context` names the set, the field and the value. Set analysis (`analyzeMatchUp`) reports a completed
 set whose game scores are outside the domain as an invalid outcome.
 
-```js
+```ts
 engine.attachPolicies({
   policyDefinitions: { [POLICY_TYPE_SCORING]: { scoreDomain: { min: 0, integer: false } } }, // allow fractional scores
 });
@@ -251,7 +257,7 @@ engine.attachPolicies({
 
 ### Prevent Draw Deletion with Scores
 
-```js
+```ts
 const deletionProtectionPolicy = {
   [POLICY_TYPE_SCORING]: {
     policyName: 'Deletion Protection',
@@ -268,25 +274,26 @@ tournamentEngine.attachPolicies({
 
 // Attempt to delete draw with scores
 const result = tournamentEngine.deleteDrawDefinitions({
-  eventId: 'event-1',
-  drawIds: ['draw-1'],
+  drawIds: [drawId],
+  eventId,
 });
 
-if (result.error === 'SCORES_PRESENT') {
+// result.error -> SCORES_PRESENT
+if (result.error?.code === 'ERR_SCORES_PRESENT') {
   console.error('Cannot delete draw - scores have been entered');
 }
 
 // Force deletion (override policy)
 const forceResult = tournamentEngine.deleteDrawDefinitions({
-  eventId: 'event-1',
-  drawIds: ['draw-1'],
+  drawIds: [drawId],
+  eventId,
   force: true, // Bypasses policy check
 });
 ```
 
 ### Allow Deletion (Testing/Development)
 
-```js
+```ts
 // Allow deletion even with scores (for development/testing)
 const flexibleDeletionPolicy = {
   [POLICY_TYPE_SCORING]: {
@@ -307,7 +314,7 @@ const flexibleDeletionPolicy = {
 
 ### Limit Available Formats (USTA Example)
 
-```js
+```ts
 import { TEMPLATE_SCORING_USTA } from '@courthive/competition-catalogue';
 import { fixtures } from 'competition-factory';
 
@@ -369,7 +376,7 @@ console.log(policy.matchUpFormats);
 
 ### Category-Specific Formats
 
-```js
+```ts
 const categoryFormatsPolicy = {
   [POLICY_TYPE_SCORING]: {
     matchUpFormats: [
@@ -404,7 +411,7 @@ const categoryFormatsPolicy = {
 
 ### Main Draw vs. Consolation
 
-```js
+```ts
 const stageSpecificPolicy = {
   [POLICY_TYPE_SCORING]: {
     policyName: 'Stage-Specific Scoring',
@@ -433,7 +440,7 @@ const stageSpecificPolicy = {
 
 ### USTA Status Codes (Comprehensive)
 
-```js
+```ts
 import { TEMPLATE_SCORING_USTA } from '@courthive/competition-catalogue';
 import { fixtures } from 'competition-factory';
 
@@ -580,7 +587,7 @@ policy.matchUpStatusCodes.WALKOVER.forEach((code) => {
 
 ### Automatic Propagation (Use Cautiously)
 
-```js
+```ts
 const propagationPolicy = {
   [POLICY_TYPE_SCORING]: {
     policyName: 'Auto Propagation',
@@ -606,7 +613,7 @@ const propagationPolicy = {
 matchUp is propagated into the consolation — placing the exiting participant into their
 consolation matchUp with the carried exit status rather than as an ordinary loser.
 
-```js
+```ts
 const propagationPolicy = {
   [POLICY_TYPE_SCORING]: {
     policyName: 'Propagate Exits',
@@ -630,7 +637,7 @@ const propagationPolicy = {
 
 ### USTA Tournament
 
-```js
+```ts
 import { TEMPLATE_SCORING_USTA } from '@courthive/competition-catalogue';
 import { fixtures } from 'competition-factory';
 
@@ -653,7 +660,7 @@ walkover rather than a BYE in the connected structure. See
 
 ### ITF Junior Event
 
-```js
+```ts
 const itfJuniorPolicy = {
   [POLICY_TYPE_SCORING]: {
     policyName: 'ITF Junior Scoring',
@@ -690,7 +697,7 @@ const itfJuniorPolicy = {
 
 ### Club Tournament (Flexible)
 
-```js
+```ts
 const clubPolicy = {
   [POLICY_TYPE_SCORING]: {
     policyName: 'Club Scoring',
@@ -717,7 +724,7 @@ const clubPolicy = {
 
 ### Incomplete Assignments on Default
 
-```js
+```ts
 const processCodePolicy = {
   [POLICY_TYPE_SCORING]: {
     processCodes: {
@@ -736,12 +743,12 @@ const processCodePolicy = {
 
 ## Notes
 
-- **requireAllPositionsAssigned**: not required unless a policy sets it `true`, at the top of the policy (every structure) or under `stage[stage].stageSequence[n]` (that stage sequence). A structure is fully positioned when every drawPosition holds a participant, a BYE or a qualifier. Either setting `true` requires it; a stage-level `false` does not lift a top-level `true`. The default does not require it; `POLICY_SCORING_USTA` requires it for MAIN stage sequence 1
+- **requireAllPositionsAssigned**: not required unless a policy sets it `true`, at the top of the policy (every structure) or under `stage[stage].stageSequence[n]` (that stage sequence). A structure is fully positioned when every drawPosition holds a participant, a BYE or a qualifier. Either setting `true` requires it; a stage-level `false` does not lift a top-level `true`. The default does not require it; `TEMPLATE_SCORING_USTA` (from `@courthive/competition-catalogue`) requires it for MAIN stage sequence 1
 - **Format restrictions**: Empty array = no restrictions (all formats allowed)
 - **Status codes**: Used for detailed match outcome tracking
 - **Deletion protection**: Prevents accidental data loss
 - **Change propagation**: Disabled by default for safety
-- **USTA policy**: Most comprehensive example (19 formats, 30+ status codes)
+- **USTA policy**: Most comprehensive example (19 formats, 29 status codes)
 - Format restrictions enforced in UI, not in engine (validation only)
 - Status codes stored with matchUp for reporting
 - Process codes affect ranking calculations

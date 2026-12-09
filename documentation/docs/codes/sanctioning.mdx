@@ -27,7 +27,7 @@ The separation is what makes real data expressible. A USTA tournament is routine
 `sanctionStatus: "APPROVED"` **and** `level: "Unsanctioned"` — approved to run by its district,
 conferring no ranking status. Under one axis that reads as a contradiction. Under three it is:
 
-```js
+```ts
 {
   decision: 'APPROVED',          // the district approved the application
   recognition: 'UNSANCTIONED',   // but asserts no competitive standing
@@ -69,7 +69,7 @@ A [`TierClassification`](../types/typedefs.mdx) — `{ system, value, numericRan
 
 ## The rest of the record
 
-```js
+```ts
 tournamentRecord.sanction = {
   decision: 'APPROVED',
   recognition: 'SANCTIONED',

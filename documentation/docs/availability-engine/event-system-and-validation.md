@@ -14,7 +14,7 @@ subscribe(listener: (event: EngineEvent) => void): () => void
 
 Register a listener for engine events. Returns an unsubscribe function.
 
-```js
+```ts
 const unsubscribe = engine.subscribe((event) => {
   switch (event.type) {
     case 'STATE_CHANGED':
@@ -47,13 +47,13 @@ interface EngineEvent {
 
 ### Event Types
 
-| Event Type             | Payload                           | Emitted When                                                                     |
-| ---------------------- | --------------------------------- | -------------------------------------------------------------------------------- |
-| `STATE_CHANGED`        | `{ reason: string }`              | Any state change — init, block mutations, plan changes, tournament record update |
-| `BLOCKS_CHANGED`       | `{ mutations: BlockMutation[] }`  | Blocks added, updated, or removed                                                |
-| `CONFLICTS_CHANGED`    | `{ conflicts: EngineConflict[] }` | Conflicts detected after a mutation                                              |
-| `AVAILABILITY_CHANGED` | `{}`                              | Court or venue availability window changed                                       |
-| `PLAN_CHANGED`         | `{}`                              | Plan items added, removed, updated, or moved                                     |
+| Event Type             | Payload                                                                   | Emitted When                                                                     |
+| ---------------------- | ------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
+| `STATE_CHANGED`        | `{ reason: string }`                                                      | Any state change — init, block mutations, plan changes, tournament record update |
+| `BLOCKS_CHANGED`       | `{ mutations: BlockMutation[] }`                                          | Blocks added, updated, or removed                                                |
+| `CONFLICTS_CHANGED`    | `{ conflicts: EngineConflict[] }`                                         | Conflicts detected after a mutation                                              |
+| `AVAILABILITY_CHANGED` | `{ court?, day?, tournamentId?, venueId?, scope?, avail? }`               | Court or venue availability window changed                                       |
+| `PLAN_CHANGED`         | `{ action: 'ADD' \| 'REMOVE' \| 'UPDATE' \| 'MOVE', planItem, fromDay? }` | Plan items added, removed, updated, or moved (`fromDay` on a move)               |
 
 **`STATE_CHANGED` reasons:**
 
@@ -107,21 +107,21 @@ interface EngineConflict {
 
 ### Built-in Evaluators
 
-| Evaluator                    | ID                   | Description                                                           |
-| ---------------------------- | -------------------- | --------------------------------------------------------------------- |
-| `courtOverlapEvaluator`      | `COURT_OVERLAP`      | Detects when blocks overlap on the same court                         |
-| `dayBoundaryEvaluator`       | `DAY_BOUNDARY`       | Detects blocks that extend beyond the day's availability window       |
-| `blockDurationEvaluator`     | `BLOCK_DURATION`     | Validates block duration against minimum/maximum thresholds           |
-| `matchWindowEvaluator`       | `MATCH_WINDOW`       | Checks that scheduled match blocks fit within available windows       |
-| `adjacentBlockEvaluator`     | `ADJACENT_BLOCK`     | Warns about blocks with no gap between them (back-to-back scheduling) |
-| `lightingEvaluator`          | `LIGHTING`           | Warns when blocks extend past sunset on courts without lights         |
-| `maintenanceWindowEvaluator` | `MAINTENANCE_WINDOW` | Validates maintenance blocks against venue maintenance policies       |
+| Evaluator                    | ID                   | Description                                                                                           |
+| ---------------------------- | -------------------- | ----------------------------------------------------------------------------------------------------- |
+| `courtOverlapEvaluator`      | `COURT_OVERLAP`      | Detects when blocks overlap on the same court                                                         |
+| `dayBoundaryEvaluator`       | `DAY_BOUNDARY`       | Rejects (ERROR, `SPANS_MULTIPLE_DAYS`) a block that spans more than one day                           |
+| `blockDurationEvaluator`     | `BLOCK_DURATION`     | Validates block duration against minimum/maximum thresholds                                           |
+| `matchWindowEvaluator`       | `MATCH_WINDOW`       | Warns (`MATCH_WINDOW_TOO_SMALL`) when a gap between unavailable blocks is under 60 minutes            |
+| `adjacentBlockEvaluator`     | `ADJACENT_BLOCK`     | Warns about blocks with no gap between them (back-to-back scheduling)                                 |
+| `lightingEvaluator`          | `LIGHTING`           | Warns when an AVAILABLE or RESERVED block ends after a fixed 19:00 sunset; court lighting is not read |
+| `maintenanceWindowEvaluator` | `MAINTENANCE_WINDOW` | Notes (INFO) maintenance blocks during peak hours (09:00–17:00) or shorter than 30 minutes            |
 
 ### Registering Evaluators
 
 Pass evaluators during initialization:
 
-```js
+```ts
 import { AvailabilityEngine, availability } from 'competition-factory';
 const { defaultEvaluators } = availability;
 
@@ -133,7 +133,7 @@ engine.init(tournamentRecord, {
 
 Or pick specific evaluators:
 
-```js
+```ts
 import { availability } from 'competition-factory';
 const { blockDurationEvaluator, courtOverlapEvaluator, dayBoundaryEvaluator } = availability;
 
@@ -144,7 +144,7 @@ engine.init(tournamentRecord, {
 
 ### Custom Evaluator Example
 
-```js
+```ts
 const noWeekendMatchesEvaluator = {
   id: 'NO_WEEKEND_MATCHES',
   description: 'Prevents scheduling matches on weekends',
@@ -190,7 +190,7 @@ formatConflicts(conflicts: EngineConflict[]): string[]
 
 ## Validation Pipeline
 
-The validation pipeline validates **plan state** (round assignments to days/venues) — not block mutations (those use conflict evaluators). It runs a series of rule checks across four phases, stopping on errors.
+The validation pipeline validates **plan state** (round assignments to days/venues) — not block mutations (those use conflict evaluators). It runs a series of rule checks across four phases, stopping only on a `PRECHECK` error.
 
 :::note
 The validation pipeline operates on plan state created via `addPlanItem()`, `updatePlanItem()`, and `movePlanItem()`. It does **not** validate block CRUD operations — that is the job of [conflict evaluators](#conflict-evaluators).
@@ -198,12 +198,12 @@ The validation pipeline operates on plan state created via `addPlanItem()`, `upd
 
 ### Phases
 
-| Phase       | Purpose                                                                                | Error Behavior                 |
-| ----------- | -------------------------------------------------------------------------------------- | ------------------------------ |
-| `PRECHECK`  | Validates preconditions — are all referenced entities (events, draws, venues) present? | Stops pipeline if errors found |
-| `INTEGRITY` | Checks structural correctness — duplicate assignments, missing required fields         | Stops pipeline if errors found |
-| `ORDERING`  | Validates round ordering constraints — earlier rounds before later rounds              | Continues to next phase        |
-| `CAPACITY`  | Checks whether day capacity can accommodate planned rounds                             | Always runs (final phase)      |
+| Phase       | Purpose                                                                                                | Error Behavior                 |
+| ----------- | ------------------------------------------------------------------------------------------------------ | ------------------------------ |
+| `PRECHECK`  | Validates preconditions — day within the tournament, known venue, `notBeforeTime` format, round number | Stops pipeline if errors found |
+| `INTEGRITY` | Checks for duplicate plan items                                                                        | Continues to next phase        |
+| `ORDERING`  | Validates round ordering constraints — earlier rounds before later rounds                              | Continues to next phase        |
+| `CAPACITY`  | Checks whether day capacity can accommodate planned rounds                                             | Always runs (final phase)      |
 
 ### Running the Pipeline
 
@@ -263,27 +263,28 @@ Some rule results include a `fixAction` that describes a corrective action:
 
 ```ts
 interface FixAction {
-  type: string; // e.g., 'JUMP_TO_ITEM', 'MOVE_ITEM_AFTER', 'OPEN_TEMPORAL_GRID'
+  type: string; // the built-in rules emit 'MOVE_PLAN_ITEM'
   description: string;
   payload?: any;
 }
 ```
 
-**Common fix action types:**
+**Built-in fix action types:**
 
-| Type                 | Description                                             |
-| -------------------- | ------------------------------------------------------- |
-| `JUMP_TO_ITEM`       | Navigate to the offending plan item                     |
-| `MOVE_ITEM_AFTER`    | Reorder a plan item to fix a precedence violation       |
-| `MOVE_ITEM_BEFORE`   | Reorder a plan item to fix a precedence violation       |
-| `OPEN_TEMPORAL_GRID` | Open the temporal grid to resolve an availability issue |
+| Type             | Payload                        | Description                                                    |
+| ---------------- | ------------------------------ | -------------------------------------------------------------- |
+| `MOVE_PLAN_ITEM` | `{ planItemId, suggestedDay }` | Move a later round to the day of the round before it, or later |
 
-```js
+```ts
+import { availability } from 'competition-factory';
+const { runValidationPipeline } = availability;
+
 // Example: applying a fix action
+const pipelineResult = runValidationPipeline({ engine });
 for (const result of pipelineResult.results) {
-  if (result.fixAction?.type === 'MOVE_ITEM_AFTER') {
-    const { planItemId, targetPlanItemId } = result.fixAction.payload;
-    // Reorder items in the profile to fix ordering constraint
+  if (result.fixAction?.type === 'MOVE_PLAN_ITEM') {
+    const { planItemId, suggestedDay } = result.fixAction.payload;
+    engine.movePlanItem(planItemId, suggestedDay);
   }
 }
 ```
