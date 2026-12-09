@@ -19,6 +19,8 @@ const PAYLOADS: { [methodName: string]: string } = {
   addDrawDefinition: 'drawDefinition',
   addEvent: 'event',
 };
+// the methods that create a tournament record: a tournamentId they are given is the new record's, not one in state
+const RECORD_CREATORS = new Set(['createTournamentRecord']);
 
 /**
  * An engine call works only on the records the engine holds (a write never silently goes nowhere). Before
@@ -26,7 +28,7 @@ const PAYLOADS: { [methodName: string]: string } = {
  * they are named by id or passed as objects (an object is resolved by its own id); a caller's own copy is never the
  * one written to or read. One that is not held refuses the call, and an object whose own id is not the id it is given
  * beside it refuses the call (entityIdMismatch). A method's creation payload (`addEvent`'s event, `addDrawDefinition`'s
- * drawDefinition) is not resolved. building-a-tournament.md §1.3.
+ * drawDefinition) is not resolved, nor is the tournamentId of a record being created. building-a-tournament.md §1.3.
  */
 export function paramsMiddleware(
   tournamentRecords: TournamentRecords,
@@ -36,6 +38,7 @@ export function paramsMiddleware(
   if (methodName === 'matchUpActions' && params.operatorAudience !== undefined)
     return resolveOperatorMatchContext(tournamentRecords, params);
   if (params._middleware === false) return params;
+  if (methodName && RECORD_CREATORS.has(methodName)) return params;
 
   // a filter value a filter cannot read would match nothing, silently: refused at the public boundary
   const filtersRefusal =

@@ -41,7 +41,7 @@ The refreshed source-name scan found no name mentions in the scanned product sou
 
 Import `tools` from `competition-factory` and pass the participant's matchUps.
 
-```js
+```ts
 const scheduledResult = tools.matchUps.participantScheduledMatchUps({
   matchUps,
   scheduleAttributes: ['scheduledDate', 'scheduledTime'],
@@ -52,7 +52,7 @@ const scheduledResult = tools.matchUps.participantScheduledMatchUps({
 
 The following example uses the 7.x engine.
 
-Groups the supplied matchUps by scheduled date and sorts each group by scheduled time. The caller supplies the relevant participant's matchUps; this helper does not resolve a `participantId` or filter by `scheduleDate`. The result key is `scheduledMatchUps`.
+Groups the supplied matchUps by scheduled date and sorts each group by scheduled time. The caller supplies the relevant participant's matchUps; this helper does not resolve a `participantId` or filter by `scheduleDate`. A matchUp is selected when it carries any one of the `scheduleAttributes`, and within a date untimed matchUps follow the timed ones. The result is `{ success, scheduledMatchUps, undatedMatchUps }`: `scheduledMatchUps` is keyed by date, and a matchUp with no `scheduledDate` whose `scheduledTime` is a bare `HH:MM` has no date to be filed under, so it is returned, sorted by time, in `undatedMatchUps`. Read both, or those matchUps are lost.
 
 ```text
 const scheduledResult = engine.participantScheduledMatchUps({

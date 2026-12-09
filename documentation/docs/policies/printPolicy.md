@@ -2,8 +2,8 @@
 title: Print Policy
 ---
 
-The **Print Policy** (`POLICY_TYPE_PRINT`) is an extension slot
-attached to the tournament record, used to carry composition
+The **Print Policy** (`POLICY_TYPE_PRINT`) is a policy slot
+attached to the tournament record (in its `appliedPolicies`), used to carry composition
 configuration for printed artifacts (draw sheets, order-of-play sheets,
 player lists, court cards, sign-in sheets, match cards). The factory
 treats the policy contents as opaque JSON — it stores the policy on

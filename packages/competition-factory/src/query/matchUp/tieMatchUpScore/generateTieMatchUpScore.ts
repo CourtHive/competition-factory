@@ -58,7 +58,7 @@ export function generateTieMatchUpScore(params: GenerateTieMatchUpScoreArgs): Ti
   }
 
   if (!matchUp) return { error: MISSING_MATCHUP };
-  const tieFormat = resolveTieFormat({ matchUp, drawDefinition, structure, event })?.tieFormat || params?.tieFormat;
+  const tieFormat = resolveTieFormat({ matchUp, drawDefinition, structure, event })?.tieFormat ?? params?.tieFormat;
 
   if (!tieFormat) return { error: MISSING_TIE_FORMAT };
 

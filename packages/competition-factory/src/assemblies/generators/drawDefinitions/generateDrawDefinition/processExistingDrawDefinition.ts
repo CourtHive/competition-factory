@@ -24,7 +24,6 @@ type ExistingDrawArgs = Pick<
   | 'idPrefix'
   | 'isMock'
   | 'qualifyingProfiles'
-  | 'uuids'
 > &
   Pick<
     ReturnType<typeof setUpDrawGeneration>,
@@ -56,7 +55,6 @@ export function processExistingDrawDefinition(params: ExistingDrawArgs): ResultT
   const qualifyingResult = qualifyingProfiles?.length
     ? generateQualifyingStructures({
         hasExistingDrawDefinition: true,
-        uuids: params.uuids,
         qualifyingProfiles,
         appliedPolicies,
         qualifyingOnly,

@@ -39,7 +39,9 @@ The **Voluntary Consolation Policy** (`POLICY_TYPE_VOLUNTARY_CONSOLATION`) contr
 
 - **winsLimit**: the most main-draw wins an eligible participant may have; `0` admits only participants with no wins.
   Unset is no limit.
-- **matchUpsLimit**: the most main-draw matchUps an eligible participant may have played.
+- **matchUpsLimit**: the most matchUps an eligible participant may have in the MAIN and PLAY_OFF stages. A walkover
+  counts; a matchUp whose status is in `excludedMatchUpStatuses` does not. `0` is a limit (no participant is
+  eligible); unset is no limit.
 - **requireLoss** / **requirePlay**: both default to `true`, so a participant still in the draw, or one who has not
   played, is not eligible. Under `requirePlay` a participant must have played at least one considered matchUp: a
   `WALKOVER` or `DOUBLE_WALKOVER` is not play, nor is a matchUp whose status is in `excludedMatchUpStatuses`. A
@@ -51,7 +53,8 @@ The **Voluntary Consolation Policy** (`POLICY_TYPE_VOLUNTARY_CONSOLATION`) contr
   opposite ends. `finishingRound` counts back from the final (final = 1, semifinal = 2, quarterfinal = 3), so
   `finishingRoundLimit: 3` considers the quarterfinals and earlier: a semifinal or final loser has no considered loss
   and is not eligible. `roundNumberLimit: 2` considers rounds 1 and 2 only. In a completed 32 draw,
-  `finishingRoundLimit: 3` admits 28 (16 + 8 + 4) and `roundNumberLimit: 2` admits 24.
+  `finishingRoundLimit: 3` admits 28 (16 + 8 + 4) and `roundNumberLimit: 2` admits 24. Like `matchUpsLimit`, a limit
+  of `0` is read as a limit, not as no limit: omit it for no limit.
 
 ---
 
@@ -59,7 +62,7 @@ The **Voluntary Consolation Policy** (`POLICY_TYPE_VOLUNTARY_CONSOLATION`) contr
 
 ### Limit to First-Round Losers
 
-```js
+```ts
 import { policyConstants } from 'competition-factory';
 const { POLICY_TYPE_VOLUNTARY_CONSOLATION } = policyConstants;
 
@@ -74,13 +77,13 @@ const firstRoundOnlyPolicy = {
 // attach to the MAIN draw: eligibility is read from the draw being lost in
 tournamentEngine.attachPolicies({
   policyDefinitions: firstRoundOnlyPolicy,
-  drawId: 'main-draw-id',
+  drawId,
 });
 ```
 
 ### Limit to Early-Round Losers
 
-```js
+```ts
 // Losers with at most one win: lost in round 1 or round 2
 const earlyLosersPolicy = {
   [POLICY_TYPE_VOLUNTARY_CONSOLATION]: {
@@ -94,19 +97,20 @@ const earlyLosersPolicy = {
 
 ## Retrieving Eligible Participants
 
-```js
+```ts
 // Get list of participants eligible for voluntary consolation
 const { eligibleParticipants } = tournamentEngine.getEligibleVoluntaryConsolationParticipants({
-  drawId: 'main-draw-id',
+  drawId,
 });
 
 eligibleParticipants.forEach((participant) => {
   console.log(participant.participantName);
 });
 
-// Parameters passed directly override the attached policy
+// A parameter passed directly overrides the attached policy's value for that attribute;
+// the attached policy's other limits still apply
 const { eligibleParticipants: earlyLosers } = tournamentEngine.getEligibleVoluntaryConsolationParticipants({
-  drawId: 'main-draw-id',
+  drawId,
   winsLimit: 1,
 });
 ```
@@ -117,7 +121,7 @@ const { eligibleParticipants: earlyLosers } = tournamentEngine.getEligibleVolunt
 
 ### 32-Draw With 16-Player Consolation
 
-```js
+```ts
 // Attach the policy to the main draw
 tournamentEngine.attachPolicies({
   policyDefinitions: {
@@ -125,12 +129,12 @@ tournamentEngine.attachPolicies({
       matchUpsLimit: 1, // first-round losers only
     },
   },
-  drawId: 'main-draw-id',
+  drawId,
 });
 
 // After the first round completes
 const { eligibleParticipants } = tournamentEngine.getEligibleVoluntaryConsolationParticipants({
-  drawId: 'main-draw-id',
+  drawId,
 });
 
 console.log(eligibleParticipants.length); // 16: the first-round losers
@@ -138,18 +142,21 @@ console.log(eligibleParticipants.length); // 16: the first-round losers
 
 ### Different Pools From One Main Draw
 
-The policy is read from the main draw, so two pools from the same draw are two calls with different parameters:
+The policy is read from the main draw, so two pools from the same draw are two calls with different parameters. A
+passed limit is added to the attached policy's other limits rather than replacing the policy, so the counts below
+hold on a draw whose attached policy sets neither limit (with `matchUpsLimit: 1` attached, the second call also
+returns 16):
 
-```js
+```ts
 // First-round losers (16 in a completed 32 draw)
 const { eligibleParticipants: firstRound } = tournamentEngine.getEligibleVoluntaryConsolationParticipants({
-  drawId: 'main-draw-id',
+  drawId,
   matchUpsLimit: 1,
 });
 
 // Losers with at most one win: rounds 1 and 2 (24 once round 2 is complete)
 const { eligibleParticipants: firstTwoRounds } = tournamentEngine.getEligibleVoluntaryConsolationParticipants({
-  drawId: 'main-draw-id',
+  drawId,
   winsLimit: 1,
 });
 ```
@@ -160,24 +167,27 @@ const { eligibleParticipants: firstTwoRounds } = tournamentEngine.getEligibleVol
 
 ### Drawing From Eligible Pool
 
-```js
+```ts
 // Get eligible participants
 const { eligibleParticipants } = tournamentEngine.getEligibleVoluntaryConsolationParticipants({
-  drawId: 'main-draw-id',
+  drawId,
 });
 
-// Generate consolation draw with eligible participants
+// Enter them in the draw's VOLUNTARY_CONSOLATION stage
 const participantIds = eligibleParticipants.map((p) => p.participantId);
-
-const { drawDefinition: consolationDraw } = tournamentEngine.generateDrawDefinition({
-  drawSize: participantIds.length,
-  drawType: SINGLE_ELIMINATION,
-  eventId: 'consolation-event-id',
-  seedingProfile: WATERFALL,
-  automated: true,
-  participants: eligibleParticipants,
+tournamentEngine.addDrawEntries({
+  entryStage: VOLUNTARY_CONSOLATION,
+  entryStatus: DIRECT_ACCEPTANCE,
+  participantIds,
+  drawId,
 });
+
+// Generate the consolation structure from those entries and attach it to the draw
+const { structures, links } = tournamentEngine.generateVoluntaryConsolation({ automated: true, drawId });
+tournamentEngine.attachConsolationStructures({ structures, links, drawId });
 ```
+
+`generateDrawDefinition` takes no list of participants: a draw is generated from its event's entries.
 
 ---
 
@@ -185,20 +195,20 @@ const { drawDefinition: consolationDraw } = tournamentEngine.generateDrawDefinit
 
 - Policy is checked when calling `getEligibleVoluntaryConsolationParticipants`
 - **winsLimit**: Counts only completed wins in main draw; `0` means no wins
-- **matchUpsLimit**: Counts main-draw matchUps played
+- **matchUpsLimit**: Counts MAIN and PLAY_OFF matchUps, walkovers included
 - Participants not yet eliminated are excluded (still active in main draw)
 - Participants already in consolation draw are excluded
 - Walkover matches count as wins for the winner
 - Retired matches count as wins for the winner
 - Every limit is optional - omit for no restriction
-- Policy can be overridden by passing parameters directly to eligibility method
+- A parameter passed directly to the eligibility method overrides the policy's value for that attribute only
 - Typically attached at draw level (main draw)
-- Used during consolation draw generation to determine eligible pool
 
 ---
 
 ## Related Methods
 
 - `getEligibleVoluntaryConsolationParticipants` - Query eligible participants
-- `generateDrawDefinition` - Create consolation draws with eligibility filters
+- `addDrawEntries` (`entryStage: VOLUNTARY_CONSOLATION`), `generateVoluntaryConsolation` and
+  `attachConsolationStructures` - Build the consolation structure from the eligible pool
 - See [Draw Types](/docs/concepts/draw-types#pre-defined-draw-types) for consolation draw generation

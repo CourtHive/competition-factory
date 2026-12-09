@@ -4,9 +4,47 @@
 
 ## Configure a rotating-partner draw
 
-Create an AD_HOC doubles draw with no matchUps, then set its profile:
+Create an AD_HOC doubles draw with no matchUps. In the examples on this page, `drawId` names such a draw: four
+individual entrants, entered `UNGROUPED` in a DOUBLES event and `DIRECT_ACCEPTANCE` in the draw:
 
-```js
+<!-- docs-fences:setup — the rotating-partner draw the examples below use -->
+
+```ts
+const playerIds = ['a', 'b', 'c', 'd'];
+tournamentEngine.setState({
+  tournamentId: 'rotating-example',
+  participants: playerIds.map((participantId) => ({
+    participantId,
+    participantType: 'INDIVIDUAL' as const,
+    participantRole: 'COMPETITOR' as const,
+  })),
+  events: [
+    {
+      eventId: 'rotating-event',
+      eventType: 'DOUBLES',
+      entries: playerIds.map((participantId) => ({ participantId, entryStatus: 'UNGROUPED' as const })),
+      drawDefinitions: [
+        {
+          drawId: 'rotating-draw',
+          drawType: 'AD_HOC',
+          matchUpType: 'DOUBLES',
+          entries: playerIds.map((participantId) => ({ participantId, entryStatus: 'DIRECT_ACCEPTANCE' as const })),
+          structures: [{ structureId: 'rotating-court', matchUps: [] }],
+        },
+      ],
+    },
+  ],
+});
+const drawId = 'rotating-draw';
+const structureId = 'rotating-court';
+const baseSeed = 20260601; // Mexicano's base seed: store it to replay the pairings
+```
+
+Then set its profile:
+
+<!-- docs-fences:setup — the profile the examples below use -->
+
+```ts
 const result = tournamentEngine.setCompetitionProfile({
   drawId,
   competitionProfile: {
@@ -33,9 +71,10 @@ The governing scoring policy permits variants; the selected variant is saved in 
 
 ## Read, change and remove
 
-```js
+```ts
 const { competitionProfile } = tournamentEngine.getCompetitionProfile({ drawId });
 const result = tournamentEngine.removeCompetitionProfile({ drawId });
+// result.error -> INVALID_VALUES while the draw still holds its individual entries: remove them first
 ```
 
 Queries and writes copy profile data, so changing caller objects does not change the record. An absent profile returns success with an undefined profile. Mutations emit the ordinary draw modification notice and the containing tournament record can be saved by its consumer. The attribute is first-class in every schema write mode; no extension migration is involved.
@@ -55,8 +94,6 @@ Rank standings are stored in structure position assignments; rating standings ar
 `rotatingPartners.AMERICANO` or `rotatingPartners.MEXICANO` section. Policy precedence is
 structure → draw → event → tournament; a nearer scoring policy replaces the whole scoring policy,
 rather than merging nested fields. Missing format rules use the engine default; malformed rules fail.
-
-<!-- docs-fences:partial — drawId is a rotating-partner draw configured as above; the complete example below runs -->
 
 ```typescript
 const policyDefinitions = {
@@ -242,7 +279,9 @@ people across different rounds is permitted. These insertion guards also apply t
 
 ## Preview and apply a round
 
-```js
+```ts
+tournamentEngine.setRotatingPartnerScoring({ drawId }); // save the scoring choice first (see below)
+
 const preview = tournamentEngine.getRotatingPartnerRoundPreview({
   drawId,
   structureId, // optional when the draw has exactly one structure
@@ -253,7 +292,7 @@ if (!preview.error) {
     drawId,
     structureId: preview.structureId,
     roundNumber: 1,
-    requestId, // unique application identifier; retain for retries
+    requestId: 'mexicano-round-1', // unique application identifier; retain for retries
     expectedPairings: preview.round,
     expectedScoringContract: preview.scoringContract,
   });

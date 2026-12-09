@@ -4,14 +4,14 @@ title: Ranking Policy
 
 A **Ranking Policy** defines how points are awarded to participants for their tournament performance. It is attached to a tournament or event using the standard [policy system](/docs/concepts/policies) under the key `POLICY_TYPE_RANKING_POINTS`.
 
-```js
+```ts
 import { policyConstants } from 'competition-factory';
 const { POLICY_TYPE_RANKING_POINTS } = policyConstants;
 
 const policyDefinitions = {
   [POLICY_TYPE_RANKING_POINTS]: {
-    awardProfiles: [...],
-    qualityWinProfiles: [...],
+    awardProfiles: [{ finishingPositionRanges: { 1: 100, 2: 60 } }], // see Award Profiles
+    qualityWinProfiles: [], // see Quality Win Profiles
     doublesAttribution: 'fullToEach',
     requireWinForPoints: false,
     requireWinFirstRound: true,
@@ -22,7 +22,7 @@ const policyDefinitions = {
 tournamentEngine.attachPolicies({ policyDefinitions });
 
 // Or pass directly
-scaleEngine.getTournamentPoints({ policyDefinitions, level: 3 });
+tournamentEngine.getTournamentPoints({ policyDefinitions, level: 3 });
 ```
 
 ## Policy Structure
@@ -188,7 +188,7 @@ Each `awardProfile` defines point values for a specific scope (draw type, level,
 
 ### Minimal Profile
 
-```js
+```ts
 awardProfiles: [
   {
     finishingPositionRanges: {
@@ -203,7 +203,7 @@ awardProfiles: [
 
 ### Full Profile
 
-```js
+```ts
 {
   // Identity
   profileName: 'Elimination L1-3',     // For debugging/audit (shown in devContext)
@@ -217,7 +217,7 @@ awardProfiles: [
   levels: [1, 2, 3],                   // tournament levels
   maxLevel: 5,                         // or a maximum
   stages: ['MAIN'],                    // MAIN, QUALIFYING, CONSOLATION
-  flights: [1],                        // flight numbers
+  flights: { flightNumbers: [1] },     // flight numbers (a FlightConfig)
   maxFlightNumber: 2,                  // or a maximum
   dateRanges: [{ startDate: '2025-01-01', endDate: '2025-12-31' }],
   participationOrder: 1,               // 1 = first structure entry
@@ -288,7 +288,7 @@ of its own. `groupOrderPoints` is keyed by the place within the group (1 = group
 robin participation, whatever `finishingPositionPoints.participationOrders` says. A value may require a match won.
 The 2026 ITF Junior J60/J30 format:
 
-```js
+```ts
 {
   drawTypes: [ROUND_ROBIN_WITH_PLAYOFF],
   finishingPositionPoints: { participationOrders: [2] }, // the playoff, from the quarterfinals
@@ -315,7 +315,7 @@ the team won the tie. A round is keyed by the team draw positions the tie's lose
 classification tie for 5th–8th (`'7-8'`) is not a quarterfinal (`'5-8'`). `singles` and `doubles` are indexed by the
 line's `collectionPosition`. The awards carry `linePoints`. The ITF Junior International Team Competitions:
 
-```js
+```ts
 {
   levels: [3],
   eventTypes: [TEAM_EVENT],
@@ -355,15 +355,15 @@ such a policy the same way, before anything is written.
 
 ### Simple Value
 
-```js
-{ 1: { value: 1000 } }
+```ts
+const finishingPositionRanges = { 1: { value: 1000 } };
 // or just a number:
-{ 1: 1000 }
+const shorthand = { 1: 1000 };
 ```
 
 ### Position Level-Keyed
 
-```js
+```ts
 { 1: { level: { 1: 3000, 2: 1650, 3: 990 } } }
 ```
 
@@ -371,7 +371,7 @@ The `level` parameter passed to `getTournamentPoints` selects the value.
 
 ### Draw Size Threshold
 
-```js
+```ts
 { 1: [
   { drawSize: 64, threshold: true, value: 1000 },
   { drawSize: 32, threshold: true, value: 800 },
@@ -387,10 +387,10 @@ earns 1000, and a draw of 8 earns 300.
 
 ### Flight-Specific
 
-```js
-{ 1: { flights: [1000, 500] } }
+```ts
+const byFlight = { 1: { flights: [1000, 500] } };
 // or within a level:
-{ 1: { level: { 1: { flights: [1000, 500] } } } }
+const byLevelAndFlight = { 1: { level: { 1: { flights: [1000, 500] } } } };
 ```
 
 The list is read by `flightNumber` (flight 1 is the first entry). A level that names the flight wins over the
@@ -398,7 +398,7 @@ definition's own `flights`, and a flight the list does not name falls through to
 
 ### Won/Lost Accessors
 
-```js
+```ts
 { 4: { won: 400, lost: 200 } }
 ```
 
@@ -410,7 +410,7 @@ Per-win points are awarded for each match won, typically as an alternative to po
 
 ### Flat Value
 
-```js
+```ts
 {
   pointsPerWin: 60;
 }
@@ -419,7 +419,7 @@ Per-win points are awarded for each match won, typically as an alternative to po
 `pointsPerWin` can also be level-keyed. The `level` passed to `getTournamentPoints` selects the value, and a level
 the profile does not name earns no per-win points:
 
-```js
+```ts
 {
   pointsPerWin: { level: { 1: 60, 2: 54, 3: 29 } }
 }
@@ -427,7 +427,7 @@ the profile does not name earns no per-win points:
 
 ### Per-Win Level-Keyed
 
-```js
+```ts
 {
   perWinPoints: {
     level: { 1: 300, 2: 225, 3: 150 }
@@ -437,7 +437,7 @@ the profile does not name earns no per-win points:
 
 ### With Participation Order
 
-```js
+```ts
 {
   perWinPoints: [
     { participationOrders: [1], level: { 1: 300, 2: 225 } }, // main draw
@@ -450,7 +450,7 @@ the profile does not name earns no per-win points:
 
 For team events, per-win values can vary by line position:
 
-```js
+```ts
 {
   perWinPoints: {
     level: {
@@ -466,7 +466,7 @@ The `line` array is indexed by `collectionPosition - 1`. The `limit` property me
 
 Quality win profiles define bonus points for defeating ranked opponents:
 
-```js
+```ts
 qualityWinProfiles: [
   {
     rankingScaleName: 'NATIONAL_RANKING',
@@ -492,7 +492,7 @@ participant owns the award (and individual rankings ignore the doubles
 result), or each individual owns the award (and the pair is bookkeeping
 for who played together).
 
-```js
+```ts
 {
   doublesAttribution: 'fullToEach';
 } // each individual gets the full team value (ATP/WTA convention)
@@ -536,7 +536,7 @@ team ladders, etc.).
 
 When multiple profiles match a participation, the one with the most populated scope fields wins. For example:
 
-```js
+```ts
 awardProfiles: [
   // Score 0: no scope constraints (catch-all)
   { finishingPositionRanges: { 1: { value: 100 } } },
@@ -550,8 +550,8 @@ The Round Robin profile (score 3) wins over the catch-all (score 0) for RR draws
 
 To force a specific profile regardless of scoring, use `priority`:
 
-```js
-{ priority: 10, drawTypes: ['ROUND_ROBIN'], ... }
+```ts
+const forcedProfile = { priority: 10, drawTypes: ['ROUND_ROBIN'] /* ...the profile's other fields */ };
 ```
 
 See [Profile Selection](/docs/scale-engine/ranking-points-pipeline#profile-selection) for the complete scoring rules.
@@ -560,7 +560,7 @@ See [Profile Selection](/docs/scale-engine/ranking-points-pipeline#profile-selec
 
 ### Simple Club Ranking
 
-```js
+```ts
 const clubPolicy = {
   [POLICY_TYPE_RANKING_POINTS]: {
     awardProfiles: [
@@ -580,7 +580,7 @@ const clubPolicy = {
 
 ### USTA-Style Multi-Profile
 
-```js
+```ts
 const ustaPolicy = {
   [POLICY_TYPE_RANKING_POINTS]: {
     requireWinFirstRound: true,
@@ -630,7 +630,7 @@ const ustaPolicy = {
 
 Feed-in consolation draws produce distinct accessor values. Map all possible positions:
 
-```js
+```ts
 {
   drawTypes: ['FEED_IN_CHAMPIONSHIP'],
   finishingPositionRanges: {
@@ -656,7 +656,7 @@ For a 32-draw FIC, the possible accessor values are `1, 2, 3, 4, 6, 8, 12, 16, 2
 
 When using [generateRankingList](/docs/scale-engine/aggregation) across multiple tournaments, define aggregation behavior:
 
-```js
+```ts
 aggregationRules: {
   countingBuckets: [
     { bucketName: 'Singles', eventTypes: ['SINGLES'],
@@ -683,7 +683,7 @@ Qualifying stages use a normalized position convention that differs from main dr
 
 When writing qualifying profiles, use the `stages: ['QUALIFYING']` scope and define `finishingPositionRanges` with normalized keys:
 
-```js
+```ts
 {
   profileName: 'Qualifying Singles',
   stages: ['QUALIFYING'],
@@ -706,21 +706,21 @@ The `level` parameter is a numeric tier (1, 2, 3, ...) that selects point values
 
 Level is **not** the same as `tournamentLevel` in the tournament schema (which describes geographic scope: CLUB, NATIONAL, INTERNATIONAL, etc.). The ranking policy `level` is a tier within a specific ranking system:
 
-| System      | Level examples                                            |
-| ----------- | --------------------------------------------------------- |
-| ATP         | 1 = Grand Slam, 2 = ATP Finals, 8 = ATP 250, 15 = ITF M15 |
-| WTA         | 1 = Grand Slam, 2 = WTA Finals, 5 = WTA 250, 11 = ITF W15 |
-| ITF WTT     | 1 = $25K+H, 2 = $25K, 3 = $15K+H, 4 = $15K                |
-| ITF Junior  | 1 = Grand Slam, 2 = J500, 5 = J100, 9 = J30               |
-| USTA Junior | 1 = National Championships, 7 = Intermediate              |
+| System      | Level examples                                                     |
+| ----------- | ------------------------------------------------------------------ |
+| ATP         | 1 = Grand Slam, 2 = ATP Finals, 8 = ATP 250, 15 = ITF M15          |
+| WTA         | 1 = Grand Slam, 2 = WTA Finals, 5 = WTA 250, 11 = ITF W15          |
+| ITF WTT     | 1 = $25K+H, 2 = $25K, 3 = $15K+H, 4 = $15K                         |
+| ITF Junior  | 1 = Grand Slam, 2 = ITF Junior Finals, 4 = J500, 7 = J100, 9 = J30 |
+| USTA Junior | 1 = National Championships, 7 = Intermediate                       |
 
 Policies that require a level will produce **no awards** when called without one (all profiles specify `levels` or `maxLevel`, so no profile matches). The Basic policy has no level-keyed values and produces points regardless of whether a level is passed.
 
 ## Built-in Policy Fixtures
 
-The factory ships with five ranking policy fixtures covering major professional, junior, and basic systems. Import them from `fixtures.policies`:
+The factory ships one ranking policy fixture, `POLICY_RANKING_POINTS_BASIC`, in `fixtures.policies`. The professional and junior templates come from `@courthive/competition-catalogue`:
 
-```js
+```ts
 import {
   TEMPLATE_RANKING_POINTS_ATP,
   TEMPLATE_RANKING_POINTS_ITF_JUNIOR,
@@ -745,21 +745,23 @@ const atp = scaleEngine.getEventRankingPoints({
 });
 ```
 
-| Fixture                              | Levels                    | Period   | Best-of                  | Notes                                                   |
-| ------------------------------------ | ------------------------- | -------- | ------------------------ | ------------------------------------------------------- |
-| `POLICY_RANKING_POINTS_BASIC`        | None (level-independent)  | —        | —                        | Simple position-based points, no level required         |
-| `TEMPLATE_RANKING_POINTS_ATP`        | 15 (Grand Slam → ITF M15) | 52 weeks | Singles: 19, Doubles: 18 | Mandatory counting rules, qualifying points             |
-| `TEMPLATE_RANKING_POINTS_WTA`        | 11 (Grand Slam → ITF W15) | 52 weeks | Singles: 18, Doubles: 12 | Draw size threshold arrays                              |
-| `TEMPLATE_RANKING_POINTS_ITF_WTT`    | 4 ($25K+H → $15K)         | 52 weeks | 14                       | Qualifying-only system (post-2020, no main draw points) |
-| `TEMPLATE_RANKING_POINTS_ITF_JUNIOR` | 9 (Grand Slam → J30)      | —        | —                        | ITF Junior Circuit with qualifying and consolation      |
+| Fixture                                   | Levels                    | Period   | Best-of                                | Notes                                                     |
+| ----------------------------------------- | ------------------------- | -------- | -------------------------------------- | --------------------------------------------------------- |
+| `POLICY_RANKING_POINTS_BASIC`             | None (level-independent)  | —        | —                                      | Simple position-based points, no level required           |
+| `TEMPLATE_RANKING_POINTS_ATP`             | 15 (Grand Slam → ITF M15) | 52 weeks | Singles: 19, Doubles: 18               | Mandatory counting rules, qualifying points               |
+| `TEMPLATE_RANKING_POINTS_WTA`             | 11 (Grand Slam → ITF W15) | 52 weeks | Singles: 19, Doubles: 12               | Draw size threshold arrays                                |
+| `TEMPLATE_RANKING_POINTS_ITF_WTT`         | 4 ($25K+H → $15K)         | 52 weeks | 14                                     | Qualifying-only system (post-2020, no main draw points)   |
+| `TEMPLATE_RANKING_POINTS_ITF_JUNIOR`      | 9 (Grand Slam → J30)      | 52 weeks | Singles: 6, Doubles: 6 (weighted 0.25) | ITF Junior Circuit with qualifying and consolation        |
+| `TEMPLATE_RANKING_POINTS_ITF_JUNIOR_2025` | 9 (Grand Slam → J30)      | 52 weeks | Singles: 6, Doubles: 6 (weighted 0.25) | The 2025 tables; differ only in the ITF Junior Finals row |
 
 These fixtures can be used as-is for preview/backoffice ranking point calculations, or as starting points for custom policies.
 
 ### Federation policies served via CFS
 
-As of factory 4.0.0, federation-specific ranking policies (USTA Junior 2025/2026, Tennis Europe, LTA, Tennis Canada, Tennis Australia, ČTS) are no longer bundled. They live in CFS-served storage and reach the embedded factory engine via the [`policyRegistry`](/docs/concepts/policies#registry-served-query-time) at runtime:
+As of factory 4.0.0, federation-specific ranking policies (USTA Junior 2025/2026, Tennis Europe, LTA, Tennis Canada, Tennis Australia, ČTS) are no longer bundled with the factory. `@courthive/competition-catalogue` publishes them (`TEMPLATE_RANKING_POINTS_USTA_JUNIOR_2025`, `_USTA_JUNIOR_2026`, `_TENNIS_EUROPE`, `_LTA`, `_TENNIS_CANADA`, `_TENNIS_AUSTRALIA`, `_CTS`), and a consumer may also serve them from its own storage, reaching the embedded factory engine via the [`policyRegistry`](/docs/concepts/policies#registry-served-query-time) at runtime:
 
-```js
+```ts
+import { TEMPLATE_RANKING_POINTS_USTA_JUNIOR_2026 } from '@courthive/competition-catalogue';
 import { policyRegistry, scaleEngine } from 'competition-factory';
 
 // Consumer (CFS, courthive-rankings, etc.) registers at boot, usually
@@ -768,7 +770,8 @@ policyRegistry.register({
   policyType: 'rankingPoints',
   name: 'USTA_JUNIOR_2026',
   version: '2026.01',
-  definition: /* fetched from CFS */,
+  // the ranking policy itself, here from the catalogue; a consumer may fetch it from CFS instead
+  definition: TEMPLATE_RANKING_POINTS_USTA_JUNIOR_2026.rankingPoints,
 });
 
 // Engine resolves by name when policyDefinitions isn't passed:

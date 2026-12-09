@@ -1,5 +1,5 @@
 import { buildRecoveryTimeline, MS_PER_MINUTE, TimelineAppearance } from '@Query/reports/recoveryTimeline';
-import { ErrorType, INVALID_TIME_ZONE } from '@Constants/errorConditionConstants';
+import { ErrorType, INVALID_TIME_ZONE, MISSING_MATCHUPS } from '@Constants/errorConditionConstants';
 import { isValidIANATimeZone } from '@Tools/timeZone';
 import { nowIso } from '@Tools/clock';
 
@@ -81,7 +81,7 @@ export function wrapParticipantExperienceReport({
   tournamentRecord,
   parameters,
   context,
-}: WrapArgs): ReportResult | { error: ErrorType | string } {
+}: WrapArgs): ReportResult | { error: ErrorType; info?: string } {
   const utcOffsetMinutes = parameters?.utcOffsetMinutes ?? 0;
   const timeZone = parameters?.timeZone;
   // A zone the system cannot honour is a config error, not a reason to
@@ -98,7 +98,7 @@ export function wrapParticipantExperienceReport({
     timeZone,
   });
 
-  if (!totalCount) return { error: 'No played matchUps with resolvable times' };
+  if (!totalCount) return { error: MISSING_MATCHUPS, info: 'No played matchUps with resolvable times' };
 
   const columns = [
     { key: 'participantName', title: 'Participant', type: 'string' as const },

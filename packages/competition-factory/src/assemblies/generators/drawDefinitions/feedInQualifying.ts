@@ -48,7 +48,6 @@ type FeedInQualifyingMatchUpsArgs = {
   drawSize?: number;
   idPrefix?: string;
   isMock?: boolean;
-  uuids?: string[];
 };
 
 /**
@@ -64,7 +63,7 @@ export function feedInQualifyingMatchUps(params: FeedInQualifyingMatchUpsArgs): 
   error?: ErrorType;
 } {
   const stack = 'feedInQualifyingMatchUps';
-  const { qualifyingRoundNumber, matchUpType, idPrefix, isMock, uuids } = params;
+  const { qualifyingRoundNumber, matchUpType, idPrefix, isMock } = params;
   if (!isConvertableInteger(params.drawSize)) return decorateResult({ result: { error: MISSING_DRAW_SIZE }, stack });
   const drawSize = Number(params.drawSize);
 
@@ -95,7 +94,6 @@ export function feedInQualifyingMatchUps(params: FeedInQualifyingMatchUpsArgs): 
     drawSize,
     idPrefix,
     isMock,
-    uuids,
   });
   const roundLimit = getRoundsCount({ drawSize, qualifyingPositions });
 

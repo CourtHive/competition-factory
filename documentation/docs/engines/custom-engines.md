@@ -56,20 +56,12 @@ or `competitionEngine`.
 Create an engine with just query methods. Import the governor by **name** from the package root —
 see [Bundle Size](#bundle-size) for why `governors.queryGovernor` costs far more:
 
-```js
-// queryEngine.ts
+```ts
 import { syncEngine, queryGovernor } from 'competition-factory';
 
 // Import only query methods
 syncEngine.importMethods(queryGovernor);
-
-export { syncEngine as queryEngine };
-```
-
-**Usage:**
-
-```js
-import { queryEngine } from './queryEngine';
+const queryEngine = syncEngine; // export it from the application's own engine module
 
 queryEngine.setState(tournamentRecord);
 
@@ -87,28 +79,21 @@ queryEngine.addEvent; // undefined
 
 Create an engine for specific operations. Import the method from its named governor:
 
-```js
-// scoringEngine.ts
-import { syncEngine, matchUpGovernor } from 'competition-factory';
+```ts
+import { syncEngine, matchUpGovernor, mocksEngine } from 'competition-factory';
 
 // Import only scoring-related mutation methods
 syncEngine.importMethods({
   setMatchUpStatus: matchUpGovernor.setMatchUpStatus,
 });
-
-export { syncEngine as scoringEngine };
-```
-
-**Usage:**
-
-```js
-import { scoringEngine } from './scoringEngine';
+const scoringEngine = syncEngine; // export it from the application's own engine module
 
 scoringEngine.setState(tournamentRecord);
 
 const result = scoringEngine.setMatchUpStatus({
-  matchUpId: 'match-1',
-  outcome: { score: { sets: [{ side1Score: 6, side2Score: 4 }] } },
+  drawId,
+  matchUpId,
+  outcome: mocksEngine.generateOutcomeFromScoreString({ scoreString: '6-4 6-4', winningSide: 1 }).outcome,
 });
 if (result.error) {
   // errors are returned, not thrown
@@ -124,14 +109,14 @@ notify subscribers and honour `rollbackOnError`.
 
 The `importMethods` function can traverse nested objects to import all methods:
 
-```js
+```ts
 import { governors, syncEngine } from 'competition-factory';
 
 // Import all methods from all governors (full engine — every governor is bundled)
 syncEngine.importMethods(governors, true, 1);
 // Parameters: (object, traverse=true, maxDepth=1)
 
-export { syncEngine as fullEngine };
+const fullEngine = syncEngine; // export it from the application's own engine module
 ```
 
 **Traversal Parameters:**
@@ -149,7 +134,7 @@ export { syncEngine as fullEngine };
 Minimize bundle for browser-based live scoring. `setState` and `getState` are core engine
 methods — every engine has them without importing anything:
 
-```js
+```ts
 // src/engines/clientEngine.ts
 import { syncEngine, queryGovernor, matchUpGovernor } from 'competition-factory';
 
@@ -163,7 +148,7 @@ syncEngine.importMethods({
   setMatchUpStatus: matchUpGovernor.setMatchUpStatus,
 });
 
-export { syncEngine as clientEngine };
+const clientEngine = syncEngine; // export it from the application's own engine module
 ```
 
 Score validation needs no engine: `validateSetScore` and `validateMatchUpScore` take positional arguments, so call them
@@ -176,7 +161,7 @@ engine methods in 8.0.0.
 
 Full-featured engine for administrative operations:
 
-```js
+```ts
 // src/engines/adminEngine.ts
 import { governors, syncEngine } from 'competition-factory';
 
@@ -195,7 +180,7 @@ syncEngine.getAdminStats = function () {
   };
 };
 
-export { syncEngine as adminEngine };
+const adminEngine = syncEngine; // export it from the application's own engine module
 ```
 
 ---
@@ -204,7 +189,7 @@ export { syncEngine as adminEngine };
 
 Create engines tailored to specific microservices:
 
-```js
+```ts
 // scheduling-service/engine.ts - Only scheduling methods
 import { syncEngine, queryGovernor, scheduleGovernor } from 'competition-factory';
 
@@ -219,10 +204,10 @@ syncEngine.importMethods({
   clearScheduledMatchUps: scheduleGovernor.clearScheduledMatchUps,
 });
 
-export { syncEngine as schedulingEngine };
+const schedulingEngine = syncEngine; // export it from the application's own engine module
 ```
 
-```js
+```ts
 // draw-generation-service/engine.ts - Only draw generation
 // Use syncEngine singleton configured once at startup
 import { syncEngine, eventGovernor, generationGovernor, drawsGovernor } from 'competition-factory';
@@ -233,7 +218,7 @@ syncEngine.importMethods({
   automatedPositioning: drawsGovernor.automatedPositioning,
 });
 
-export { syncEngine as drawEngine };
+const drawEngine = syncEngine; // export it from the application's own engine module
 ```
 
 ---
@@ -244,7 +229,7 @@ export { syncEngine as drawEngine };
 
 Explicitly list needed methods for maximum control:
 
-```js
+```ts
 import { syncEngine, queryGovernor, eventGovernor } from 'competition-factory';
 
 syncEngine.importMethods({
@@ -268,7 +253,7 @@ syncEngine.importMethods({
 
 Import entire governor for related functionality:
 
-```js
+```ts
 import { syncEngine, queryGovernor, eventGovernor } from 'competition-factory';
 
 // Import all query methods
@@ -291,7 +276,7 @@ syncEngine.importMethods(eventGovernor);
 
 Import everything for maximum flexibility:
 
-```js
+```ts
 syncEngine.importMethods(governors, true, 1);
 ```
 
@@ -369,7 +354,7 @@ by name into an object with a getter for every member, so any use of `governors`
 nothing in the package can change that. rolldown keeps a destructured namespace whole. Import each
 governor by name from the package root, which shakes in all three:
 
-```js
+```ts
 import { syncEngine, queryGovernor } from 'competition-factory'; // retains queryGovernor only
 ```
 
@@ -377,7 +362,7 @@ If you prefer to reach governors through a namespace, import the `governors` sub
 `import * as`. That is a direct namespace import of the governors module, which all three bundlers
 see through, so only the governors you read are kept. Read members off it; do not destructure it:
 
-```js
+```ts
 import { syncEngine } from 'competition-factory';
 import * as governors from 'competition-factory/governors';
 
@@ -395,19 +380,18 @@ The subpath carries the same 24 governors as the package root, in ESM and Common
 
 If migrating from Competition Factory v1.x:
 
-```js
-// v1.x - Pre-built engine
-import { tournamentEngine } from 'competition-factory';
+```ts
+// v1.x - Pre-built engine: import { tournamentEngine } from 'competition-factory';
 
 // v2.x - Custom engine (same functionality)
 import { governors, syncEngine } from 'competition-factory';
 syncEngine.importMethods(governors, true, 1);
-export const tournamentEngine = syncEngine;
+const fullEngine = syncEngine; // export it as the application's tournamentEngine
 ```
 
 Or continue using the pre-built exports:
 
-```js
+```ts
 // Still works in v2.x for backward compatibility
 import { tournamentEngine } from 'competition-factory';
 ```

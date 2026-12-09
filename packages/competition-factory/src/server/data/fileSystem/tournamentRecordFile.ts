@@ -1,5 +1,5 @@
 import { resolve, sep } from 'path';
-import * as fs from 'fs-extra';
+import * as fs from 'fs';
 
 export const STORAGE_DIR = './src/data/fileSystem/storage';
 const STORAGE_ROOT = resolve(STORAGE_DIR);

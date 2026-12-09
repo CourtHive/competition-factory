@@ -31,14 +31,14 @@ The refreshed source-name scan found no name mentions in the scanned product sou
 ## Availability and ownership
 
 - **Production governor declarations:** `eventGovernor`, `queryGovernor`.
-- **Standalone package API after 8.0.0:** decision pending; this page does not establish a supported import.
+- **Standalone package API after 8.0.0:** supported as `eventGovernor.getEventInconsistencies` (also on `queryGovernor`); the engine route is retained.
 - **Implementation:** [`src/query/event/getEventInconsistencies.ts` — `getEventInconsistencies`](https://github.com/CourtHive/competition-factory/blob/8c2aaca6801734223ef1e0a8127872344373fbd5/src/query/event/getEventInconsistencies.ts). Source paths and aliases are not package import paths.
 - **Replacement workflow:** not yet established; no supported replacement is promised.
 - **Test-only adapters:** may exercise this implementation independently of production engine exports; this is not evidence of product use.
 
 ## Preserved 7.x reference
 
-The passages below preserve the existing governor documentation. **Engine examples describe 7.x availability, not an 8.x replacement.** Source contracts take precedence where an explicitly noted correction applies.
+The passages below preserve the existing governor documentation. The engine route is retained in 8.0, so the engine examples are current usage. Source contracts take precedence where an explicitly noted correction applies.
 
 ### From governors/query-governor.md
 
@@ -46,7 +46,7 @@ The **event** layer. Fans out to `getDrawInconsistencies` for every `drawDefinit
 `eventId`) and adds the check only visible at the event level: whether the participantTypes actually
 assigned in the event's draws are consistent with the event's `eventType`.
 
-```js
+```ts
 const { valid, inconsistencies } = engine.getEventInconsistencies({ eventId });
 ```
 

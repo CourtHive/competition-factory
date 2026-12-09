@@ -19,14 +19,14 @@ export function resolveTieFormat({ drawDefinition, structure, matchUp, event }: 
         drawDefinition,
         structure,
         event,
-      }) ||
+      }) ??
       getItemTieFormat({
         item: structure,
         drawDefinition,
         structure,
         event,
-      }) ||
-      getObjectTieFormat(drawDefinition) ||
+      }) ??
+      getObjectTieFormat(drawDefinition, event) ??
       getObjectTieFormat(event),
   };
 }

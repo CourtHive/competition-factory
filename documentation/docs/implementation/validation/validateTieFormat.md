@@ -31,22 +31,37 @@ The TMX migration test uses tools.formats. An external integrator named the vali
 - **Former governor:** `scoreGovernor`.
 - **Standalone package API after 8.0.0:** supported as `tools.formats.validateTieFormat`.
 - **Implementation:** [`src/validators/validateTieFormat.ts` — `validateTieFormat`](https://github.com/CourtHive/competition-factory/blob/8c2aaca6801734223ef1e0a8127872344373fbd5/src/validators/validateTieFormat.ts). Source paths and aliases are not package import paths.
-- **Replacement workflow:** use `tools.formats.validateTieFormat`, the same function (available from 7.49).
+- **Replacement workflow:** use `tools.formats.validateTieFormat`, the same function (available from 7.50).
 - **Test-only adapters:** may exercise this implementation independently of production engine exports; this is not evidence of product use.
 
 ## Using the public tool
 
 Provides validation for `tieFormat` objects. See [tieFormats](/docs/concepts/tieFormat).
 
-```js
+```ts
 import { tools } from 'competition-factory';
 
+const tieFormat = {
+  winCriteria: { valueGoal: 2 },
+  collectionDefinitions: [
+    {
+      collectionId: 'singles',
+      collectionName: 'Singles',
+      matchUpType: 'SINGLES',
+      matchUpFormat: 'SET3-S:6/TB7',
+      matchUpCount: 3,
+      matchUpValue: 1,
+      gender: 'MALE',
+    },
+  ],
+};
+
 const { valid, error } = tools.formats.validateTieFormat({
-  checkCollectionIds, // ensure collectionId is present on all collections
-  enforceValues, // optional - refuse negative values and an unreachable valueGoal (save-time rules)
-  enforceGender,
+  checkCollectionIds: true, // ensure collectionId is present on all collections
+  enforceValues: true, // optional - refuse negative values and an unreachable valueGoal (save-time rules)
+  enforceGender: true,
   tieFormat,
-  gender,
+  gender: 'MALE',
 });
 ```
 

@@ -41,6 +41,7 @@ function eventMatchUpsUnredacted(params: GetMatchUpsArgs): GroupsMatchUpsResult<
     tournamentId,
     inContext,
     context,
+    status,
     event,
   } = params;
 
@@ -86,7 +87,7 @@ function eventMatchUpsUnredacted(params: GetMatchUpsArgs): GroupsMatchUpsResult<
       event,
     });
 
-  const publishStatus = getEventPublishStatus({ event });
+  const publishStatus = getEventPublishStatus({ event, status });
   const drawDefinitions = event.drawDefinitions ?? [];
   const eventResult = drawDefinitions.reduce<Record<string, MatchUp[]>>((results, drawDefinition) => {
     const drawMatchUpsResult: Omit<GroupsMatchUpsResult, 'participants'> = getDrawMatchUps({

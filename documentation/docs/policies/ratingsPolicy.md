@@ -39,7 +39,7 @@ A policy without `expectation`, `k` and `actual` refuses the run with `INVALID_V
 
 A record that 7.x stored with a preset's full policy (and the name beside it as `ratingsPolicyName`, a label) rates as it did. A record stored with only a name is read unchanged; to rate it, attach the policy object (`modifyEvent` with the `competitionFormat`) or pass `ratingsPolicy` to `generateDynamicRatings` (see [Migration to 8.0.0](../migration-8.0.0.md#named-catalogue-inputs)).
 
-```js
+```ts
 import { ratingsPresets } from '@courthive/competition-catalogue';
 tournamentEngine.modifyEvent({
   eventId,
@@ -49,23 +49,30 @@ tournamentEngine.modifyEvent({
 
 ## Rules
 
-| Part             | Rule                                                                           | Method                                                                                                                                                                                     |
-| ---------------- | ------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `expectation`    | `{ rule: 'LOGISTIC', base, spread }`                                           |                                                                                                                                                                                            |
-| `k`              | `{ rule: 'CONSTANT', value }`                                                  | one K for both players                                                                                                                                                                     |
-| `k`              | `{ rule: 'MATCHES_PLAYED', numerator, offset, shape }`                         | FiveThirtyEight's tennis K, `250 / (m + 5)^0.4`, m the player's career matches played                                                                                                      |
-| `actual`         | `{ rule: 'WIN_LOSS' }`                                                         | 1 / 0                                                                                                                                                                                      |
-| `actual`         | `{ rule: 'SETS_PLAYED_SHARE' }`                                                | Huang 2014: a best-of-3 win in 2 sets is 1 and in 3 is 2/3; a best-of-5 win in 3, 4 and 5 sets is 1, 0.8 and 0.6; the loser takes the complement. Any other format is rated as a plain win |
-| `actual`         | `{ rule: 'SCORE_SHARE' }`                                                      | the share of the points (else games, else sets) won, as UTR rates on the share of games won; a draw can be other than 0.5                                                                  |
-| `walkovers`      | `'RATE_AS_WIN'` (default) or `'EXCLUDE'`                                       | Huang 2014 rates a walkover as a straight-sets win                                                                                                                                         |
-| `draws`          | `'RATE_AS_HALF'` (default) or `'EXCLUDE'`                                      | a COMPLETED result with no winner: 0.5 each, as every published Elo-family method scores it                                                                                                |
-| `kByTier`        | `{ 'system:value': K }`                                                        | K by the event's tier, then the tournament's (`TierClassification`); otherwise `k`                                                                                                         |
-| `margin`         | `{ rule: 'GOAL_DIFFERENCE_STEPS' }`                                            | World Football Elo: K × 1 for a draw or a one-goal win, × 1.5 for two, × 1.75 for three, × (11 + N) / 8 for N ≥ 4                                                                          |
-| `margin`         | `{ rule: 'LOG_MOV_AUTOCORRECTED', scale, offset, intercept, autocorrelation }` | FiveThirtyEight's NHL and NFL Elo: K × (scale · ln(margin + offset) + intercept) × autocorrelation / (winnerEloDiff × 0.001 + autocorrelation)                                             |
-| `margin`         | `{ rule: 'WINNER_GAME_SHARE' }`                                                | Weighted Elo (Angelini et al. 2022): both updates × the winner's share of the games                                                                                                        |
-| `overtimeResult` | `{ rule: 'FULL_RESULT', margin? }`                                             | a win in overtime, rated as a full win (FiveThirtyEight NHL: by one goal)                                                                                                                  |
-| `shootoutResult` | `{ rule: 'FULL_RESULT', margin? }` or `{ rule: 'PARTIAL', winner, loser }`     | a win in a shootout: a full win (FiveThirtyEight NHL), or FIFA's 0.75 and 0.5                                                                                                              |
-| `protections`    | `['KNOCKOUT_LOSS_PROTECTION']`                                                 | FIFA: in the knock-out rounds of a final competition a side that falls short of its expectation keeps its rating; read as a MAIN-stage elimination structure                               |
+| Part                | Rule                                                                                            | Method                                                                                                                                                                                                       |
+| ------------------- | ----------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `expectation`       | `{ rule: 'LOGISTIC', base, spread }`                                                            |                                                                                                                                                                                                              |
+| `expectation`       | `{ rule: 'LINEAR', slope, cap }`                                                                | World Rugby: 0.5 + the rating gap × slope, the gap clamped to ±cap                                                                                                                                           |
+| `expectation`       | `{ rule: 'ORDERED_PROBIT', scale, cutPoints, resultValues }`                                    | FIVB: the expected result value Σ P(i) × resultValues(i), the probabilities from the standard normal at the cut-points shifted by scale × the rating gap                                                     |
+| `k`                 | `{ rule: 'CONSTANT', value }`                                                                   | one K for both players                                                                                                                                                                                       |
+| `k`                 | `{ rule: 'MATCHES_PLAYED', numerator, offset, shape }`                                          | FiveThirtyEight's tennis K, `250 / (m + 5)^0.4`, m the player's career matches played                                                                                                                        |
+| `actual`            | `{ rule: 'WIN_LOSS' }`                                                                          | 1 / 0                                                                                                                                                                                                        |
+| `actual`            | `{ rule: 'SETS_PLAYED_SHARE' }`                                                                 | Huang 2014: a best-of-3 win in 2 sets is 1 and in 3 is 2/3; a best-of-5 win in 3, 4 and 5 sets is 1, 0.8 and 0.6; the loser takes the complement. Any other format is rated as a plain win                   |
+| `actual`            | `{ rule: 'SCORE_SHARE' }`                                                                       | the share of the points (else games, else sets) won, as UTR rates on the share of games won; a draw can be other than 0.5                                                                                    |
+| `actual`            | `{ rule: 'SET_SCORE_VALUE', values }`                                                           | FIVB: the value of the result in sets, keyed by sets won and lost (`'3-0': 2` … `'0-3': -2`), against the `ORDERED_PROBIT` expectation; a result with no value is not rated                                  |
+| `actual`            | `{ rule: 'GOAL_TABLE', table }`                                                                 | FIFA's women's ranking: the non-winner's result from a table, rows by its goals, columns by the goal difference; the winner takes 1 − it. Read in an aggregate format; any other is rated win or loss        |
+| `walkovers`         | `'RATE_AS_WIN'` (default) or `'EXCLUDE'`                                                        | Huang 2014 rates a walkover as a straight-sets win                                                                                                                                                           |
+| `draws`             | `'RATE_AS_HALF'` (default) or `'EXCLUDE'`                                                       | a COMPLETED result with no winner: 0.5 each, as every published Elo-family method scores it                                                                                                                  |
+| `kByTier`           | `{ 'system:value': K }`                                                                         | K by the event's tier, then the tournament's (`TierClassification`); otherwise `k`                                                                                                                           |
+| `margin`            | `{ rule: 'GOAL_DIFFERENCE_STEPS' }`                                                             | World Football Elo: K × 1 for a draw or a one-goal win, × 1.5 for two, × 1.75 for three, × (11 + N) / 8 for N ≥ 4                                                                                            |
+| `margin`            | `{ rule: 'LOG_MOV_AUTOCORRECTED', scale, offset, intercept, autocorrelation, drawMultiplier? }` | FiveThirtyEight's NHL and NFL Elo: K × (scale · ln(margin + offset) + intercept) × autocorrelation / (winnerEloDiff × 0.001 + autocorrelation); a level result takes `drawMultiplier` (NFL: 1.525), else × 1 |
+| `margin`            | `{ rule: 'POWER_MOV_AUTOCORRECTED', offset, power, intercept, slope }`                          | FiveThirtyEight's NBA Elo: K × (margin + offset)^power / (intercept + slope × winnerEloDiff)                                                                                                                 |
+| `margin`            | `{ rule: 'WINNER_GAME_SHARE' }`                                                                 | Weighted Elo (Angelini et al. 2022): both updates × the winner's share of the games                                                                                                                          |
+| `margin`            | `{ rule: 'THRESHOLD', above, multiplier }`                                                      | World Rugby: K × multiplier when the margin is above `above` points (× 1.5 above 15)                                                                                                                         |
+| `overtimeResult`    | `{ rule: 'FULL_RESULT', margin? }`                                                              | a win in overtime, rated as a full win (FiveThirtyEight NHL: by one goal)                                                                                                                                    |
+| `shootoutResult`    | `{ rule: 'FULL_RESULT', margin? }` or `{ rule: 'PARTIAL', winner, loser }`                      | a win in a shootout: a full win (FiveThirtyEight NHL), or FIFA's 0.75 and 0.5                                                                                                                                |
+| `protections`       | `['KNOCKOUT_LOSS_PROTECTION']`                                                                  | FIFA: in the knock-out rounds of a final competition a side that falls short of its expectation keeps its rating; read as a MAIN-stage elimination structure                                                 |
+| `winnerMinimumGain` | a number                                                                                        | FIVB: a winner who would lose points gains this instead, and the loser loses it (0.01)                                                                                                                       |
 
 **What the margin reads.** In an aggregate format (goals or points summed across its periods), the margin is the difference between the totals, without a decider's point or a shootout's goals. A rule that rates an overtime or shootout win by a set margin uses that margin instead. Other formats have no margin, and a margin rule leaves K as it is.
 
@@ -93,10 +100,17 @@ For basketball, American football, ice hockey, football, rugby union and volleyb
 
 A matchUp has no home or away side, so no preset encodes home advantage.
 
-```js
+```ts
 import { scaleEngine, tournamentEngine } from 'competition-factory';
 import { TEMPLATE_RATINGS_ELO_538_TENNIS } from '@courthive/competition-catalogue';
 
 tournamentEngine.attachPolicies({ policyDefinitions: TEMPLATE_RATINGS_ELO_538_TENNIS });
-scaleEngine.generateDynamicRatings({ matchUpIds, matchesPlayed: { [participantId]: 42 } });
+
+const { matchUps } = tournamentEngine.allTournamentMatchUps({ matchUpFilters: { matchUpStatuses: ['COMPLETED'] } });
+const matchUpIds = matchUps.map((matchUp) => matchUp.matchUpId);
+// each player's career matches played before the run
+const matchesPlayed = Object.fromEntries(
+  matchUps.flatMap((matchUp) => matchUp.sides.map((side) => [side.participantId, 42])),
+);
+scaleEngine.generateDynamicRatings({ matchUpIds, matchesPlayed });
 ```

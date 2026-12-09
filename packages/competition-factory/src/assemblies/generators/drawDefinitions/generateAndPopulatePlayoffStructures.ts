@@ -18,6 +18,7 @@ import { getAllDrawMatchUps } from '@Query/matchUps/drawMatchUps';
 import { positionTargets } from '@Query/matchUp/positionTargets';
 import { isConvertableInteger, nextPowerOf2 } from '@Tools/math';
 import { withDraftWrites } from '@Global/state/withDraftWrites';
+import { drawIdPoolsRefusal, withDrawIdPools } from '@Tools/drawIdPools';
 import { getMatchUpId } from '@Functions/global/extractors';
 import { pushGlobalLog } from '@Functions/global/globalLog';
 import { findStructure } from '@Acquire/findStructure';
@@ -38,6 +39,7 @@ import type { PlayoffGroupConfig } from '@Validators/validatePlayoffGroups';
 import type { MatchUpsMap, ResultType } from '@Types/factoryTypes';
 import { BYE } from '@Constants/matchUpStatusConstants';
 import type { HydratedMatchUp } from '@Types/hydrated';
+import type { DrawIdPools } from '@Tools/drawIdPools';
 import { SUCCESS } from '@Constants/resultConstants';
 import { TEAM } from '@Constants/matchUpTypes';
 
@@ -75,9 +77,8 @@ export type GenerateAndPopulateArgs = {
   structureId: string;
   idPrefix?: string;
   isMock?: boolean;
-  uuids?: string[];
   event?: Event;
-};
+} & DrawIdPools;
 
 /**
  * Builds on a draft (the caller attaches the result later), so whatever the mutate helpers it builds with announce
@@ -90,7 +91,10 @@ export function generateAndPopulatePlayoffStructures(
   // a tieFormat a 7.x record stored on a non-TEAM event or draw is refused, never used or silently ignored
   const storedRefusal = storedNonTeamTieFormatRefusal(params);
   if (storedRefusal) return storedRefusal;
-  return withDraftWrites(() => generateAndPopulatePlayoffStructuresDraft(params));
+  // structure and matchUp ids come from their own pools, sized for what is generated: a short pool refuses
+  const poolsRefusal = drawIdPoolsRefusal(params);
+  if (poolsRefusal) return decorateResult({ result: poolsRefusal, stack: 'genPlayoffStructure' });
+  return withDrawIdPools(params, () => withDraftWrites(() => generateAndPopulatePlayoffStructuresDraft(params)));
 }
 
 function generateAndPopulatePlayoffStructuresDraft(params: GenerateAndPopulateArgs): ResultType & {
@@ -125,7 +129,6 @@ function generateAndPopulatePlayoffStructuresDraft(params: GenerateAndPopulateAr
     idPrefix,
     isMock,
     event,
-    uuids,
   } = resolved;
 
   const { playoffRoundsRanges: availablePlayoffRoundsRanges, playoffRounds: availablePlayoffRounds } =
@@ -206,8 +209,6 @@ function generateAndPopulatePlayoffStructuresDraft(params: GenerateAndPopulateAr
       drawSize,
       idPrefix,
       isMock,
-      uuids,
-
       finishingPositionNaming,
       finishingPositionLimit,
       roundOffsetLimit,
@@ -340,7 +341,6 @@ function resolvePlayoffParams(params: GenerateAndPopulateArgs, stack: string): a
     idPrefix,
     isMock,
     event,
-    uuids,
   } = params;
 
   const limits = [roundLimit, ...Object.values(roundLimits ?? {})].filter((limit) => limit !== undefined);
@@ -386,7 +386,6 @@ function resolvePlayoffParams(params: GenerateAndPopulateArgs, stack: string): a
         idPrefix,
         isMock,
         event,
-        uuids,
         stack,
       }),
     };
@@ -413,7 +412,6 @@ function resolvePlayoffParams(params: GenerateAndPopulateArgs, stack: string): a
     idPrefix,
     isMock,
     event,
-    uuids,
   };
 }
 
@@ -435,10 +433,9 @@ function generatePositionBasedPlayoffs({
   idPrefix,
   isMock,
   event,
-  uuids,
   stack,
 }: PlayoffContext &
-  Pick<GenerateAndPopulateArgs, 'uuids' | 'isMock' | 'idPrefix'> & {
+  Pick<GenerateAndPopulateArgs, 'isMock' | 'idPrefix'> & {
     playoffGroups: PlayoffGroupConfig[];
     structure: Structure;
     stack: string;
@@ -452,7 +449,6 @@ function generatePositionBasedPlayoffs({
     groupCount: 1,
     idPrefix,
     isMock,
-    uuids,
   });
   if (result.error) return decorateResult({ result, stack });
   const { structures: playoffStructures, links: playoffLinks } = result;

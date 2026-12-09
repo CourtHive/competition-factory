@@ -314,7 +314,7 @@ New `POLICY_TYPE_COMPETITION` enabling multi-round competition evaluation with t
 
 ### `getCompetitionFormat` hierarchical query
 
-```js
+```ts
 const {
   structureDefaultCompetitionFormat,
   drawDefaultCompetitionFormat,

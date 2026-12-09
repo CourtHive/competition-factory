@@ -24,7 +24,7 @@ When generating participants, use the `sex` parameter to specify the sex of the 
 
 Generate participants independently of tournaments:
 
-```js
+```ts
 const { participants } = mocksEngine.generateParticipants({
   participantsCount: 64,
   participantType: 'INDIVIDUAL',
@@ -35,7 +35,7 @@ const { participants } = mocksEngine.generateParticipants({
 
 ### Individual Participants
 
-```js
+```ts
 const { participants } = mocksEngine.generateParticipants({
   participantsCount: 32,
   participantType: 'INDIVIDUAL', // Default
@@ -51,9 +51,9 @@ Each participant includes:
 
 ### Pair Participants (Doubles)
 
-```js
+```ts
 const { participants } = mocksEngine.generateParticipants({
-  participantsCount: 16, // Creates 16 pairs
+  participantsCount: 16, // Creates 16 pairs, returned with their 32 individuals
   participantType: 'PAIR',
   matchUpType: 'DOUBLES', // Forces PAIR generation
 });
@@ -61,7 +61,7 @@ const { participants } = mocksEngine.generateParticipants({
 
 Or let matchUpType determine type:
 
-```js
+```ts
 const { participants } = mocksEngine.generateParticipants({
   participantsCount: 16,
   matchUpType: 'DOUBLES', // Automatically creates PAIRs
@@ -70,9 +70,9 @@ const { participants } = mocksEngine.generateParticipants({
 
 ### Team Participants
 
-```js
+```ts
 const { participants } = mocksEngine.generateParticipants({
-  participantsCount: 8,
+  participantsCount: 8, // Creates 8 teams, returned with their individual members
   participantType: 'TEAM',
 });
 ```
@@ -81,7 +81,7 @@ const { participants } = mocksEngine.generateParticipants({
 
 Expand pair and team participants to include full individual participant objects:
 
-```js
+```ts
 const { participants } = mocksEngine.generateParticipants({
   participantsCount: 16,
   participantType: 'PAIR',
@@ -99,7 +99,7 @@ participants[0].individualParticipants; // [{ full participant object }, { full 
 
 Generate participants with a specific sex. The `sex` parameter sets the `person.sex` property for individual participants:
 
-```js
+```ts
 const { participants } = mocksEngine.generateParticipants({
   participantsCount: 32,
   sex: 'FEMALE', // Sets person.sex = 'FEMALE' for all participants
@@ -111,7 +111,7 @@ participants[0].person.sex; // 'FEMALE'
 
 Mixed sex (default):
 
-```js
+```ts
 const { participants } = mocksEngine.generateParticipants({
   participantsCount: 100,
   // sex not specified - generates mixed MALE/FEMALE participants
@@ -120,7 +120,7 @@ const { participants } = mocksEngine.generateParticipants({
 
 Note: For pairs (doubles), all individuals within a pair will have the same sex:
 
-```js
+```ts
 const { participants } = mocksEngine.generateParticipants({
   participantsCount: 16,
   participantType: 'PAIR',
@@ -130,7 +130,7 @@ const { participants } = mocksEngine.generateParticipants({
 
 For PAIR participants:
 
-```js
+```ts
 const { participants } = mocksEngine.generateParticipants({
   participantsCount: 16,
   participantType: 'PAIR',
@@ -146,7 +146,7 @@ Participants are generated with realistic first and last names from a built-in d
 
 Provide custom person data:
 
-```js
+```ts
 const { participants } = mocksEngine.generateParticipants({
   participantsCount: 10,
   personData: [
@@ -163,7 +163,7 @@ Participants will use provided names first, then generate additional names as ne
 
 #### Random Nationalities
 
-```js
+```ts
 const { participants } = mocksEngine.generateParticipants({
   participantsCount: 64,
   nationalityCodesCount: 20, // Randomly select 20 different countries
@@ -173,7 +173,7 @@ const { participants } = mocksEngine.generateParticipants({
 
 #### Specific Nationalities
 
-```js
+```ts
 const { participants } = mocksEngine.generateParticipants({
   participantsCount: 32,
   nationalityCodes: ['USA', 'CAN', 'MEX', 'GBR', 'FRA'],
@@ -184,7 +184,7 @@ const { participants } = mocksEngine.generateParticipants({
 
 All participants are generated with addresses (city, state, postalCode) by default using random mock data. Use `addressProps` to control the distribution:
 
-```js
+```ts
 // Control count of unique address values
 const { participants } = mocksEngine.generateParticipants({
   participantsCount: 64,
@@ -206,7 +206,7 @@ const { participants: defaultAddresses } = mocksEngine.generateParticipants({
 
 Control specific address distributions:
 
-```js
+```ts
 const { participants } = mocksEngine.generateParticipants({
   participantsCount: 100,
   addressProps: {
@@ -233,7 +233,7 @@ const { participants } = mocksEngine.generateParticipants({
 
 ### Single Category with Rankings
 
-```js
+```ts
 const { participants } = mocksEngine.generateParticipants({
   participantsCount: 64,
   category: {
@@ -249,7 +249,7 @@ const { participants } = mocksEngine.generateParticipants({
 
 Assign multiple rankings/ratings per participant:
 
-```js
+```ts
 const { participants } = mocksEngine.generateParticipants({
   participantsCount: 64,
   categories: [
@@ -271,7 +271,7 @@ const { participants } = mocksEngine.generateParticipants({
 
 Generate participants with specific rating types:
 
-```js
+```ts
 const { participants } = mocksEngine.generateParticipants({
   participantsCount: 64,
   category: {
@@ -282,11 +282,11 @@ const { participants } = mocksEngine.generateParticipants({
 });
 ```
 
-Default behavior assigns ratings to ~25% of participants unless `scaleAllParticipants` is true.
+Without `scaleAllParticipants` (or `scaledParticipantsCount`), a random 20 to 30 participants are rated, whatever `participantsCount` is.
 
 #### Control Scaled Participant Count
 
-```js
+```ts
 const { participants } = mocksEngine.generateParticipants({
   participantsCount: 100,
   category: { categoryName: 'Open' },
@@ -298,7 +298,7 @@ const { participants } = mocksEngine.generateParticipants({
 
 ### Custom Participant IDs
 
-```js
+```ts
 const { participants } = mocksEngine.generateParticipants({
   participantsCount: 32,
   idPrefix: 'player',
@@ -312,10 +312,10 @@ const { participants } = mocksEngine.generateParticipants({
 
 Use specific UUIDs for participants:
 
-```js
-import { UUIDS } from '@Tools/UUID';
+```ts
+import { tools } from 'competition-factory';
 
-const participantIds = UUIDS(10); // Generate array of 10 UUIDs
+const participantIds = tools.UUIDS(10); // Generate array of 10 UUIDs
 
 const { participants } = mocksEngine.generateParticipants({
   participantsCount: 10,
@@ -323,12 +323,14 @@ const { participants } = mocksEngine.generateParticipants({
 });
 ```
 
+The ids are used in order, one per generated participant. For `PAIR` and `TEAM` participants, each group's members take their ids before the group itself: two pairs from `['a', 'b', 'c', 'd', 'e', 'f']` are `c` (members `a`, `b`) and `f` (members `d`, `e`). The caller's array is not modified, and participants beyond the end of the list get generated ids.
+
 ### Pre-defined Person IDs
 
-```js
-import { UUID } from '@Tools/UUID';
+```ts
+import { tools } from 'competition-factory';
 
-const personIds = [UUID(), UUID(), UUID()];
+const personIds = [tools.UUID(), tools.UUID(), tools.UUID()];
 
 const { participants } = mocksEngine.generateParticipants({
   participantsCount: 10,
@@ -338,9 +340,10 @@ const { participants } = mocksEngine.generateParticipants({
 
 ## Extensions
 
-Add custom extensions to all generated participants:
+Add custom extensions to every generated person (they are stored on `person.extensions`, in place of the default
+`regionCode` person extension):
 
-```js
+```ts
 const { participants } = mocksEngine.generateParticipants({
   participantsCount: 32,
   personExtensions: [
@@ -358,18 +361,20 @@ const { participants } = mocksEngine.generateParticipants({
 
 Control uniqueness of generated values:
 
-```js
+```ts
 const { participants } = mocksEngine.generateParticipants({
   participantsCount: 100,
   valuesInstanceLimit: 5, // Max 5 participants can share any value
 });
 ```
 
+The limit takes precedence over `nationalityCodesCount`: with `participantsCount: 100`, `valuesInstanceLimit: 5` and `nationalityCodesCount: 2`, the participants are spread across 20 nationality codes (`participantsCount / valuesInstanceLimit`, rounded up), so no code is shared by more than 5.
+
 ## Integration with Tournaments
 
 ### Within Tournament Generation
 
-```js
+```ts
 const { tournamentRecord } = mocksEngine.generateTournamentRecord({
   participantsProfile: {
     participantsCount: 128,
@@ -389,7 +394,7 @@ const { tournamentRecord } = mocksEngine.generateTournamentRecord({
 
 ### Adding to Existing Tournament
 
-```js
+```ts
 import { tournamentEngine } from 'competition-factory';
 
 // Generate participants separately
@@ -409,7 +414,7 @@ tournamentEngine.addParticipants({ participants });
 
 Create team participants based on attributes of individuals:
 
-```js
+```ts
 const { participants } = mocksEngine.generateParticipants({
   participantsCount: 64,
   participantType: 'INDIVIDUAL',
@@ -432,12 +437,12 @@ tournamentEngine.createTeamsFromParticipantAttributes({
 
 Or specify `teamKey` in `participantsProfile`:
 
-```js
+```ts
 const { tournamentRecord } = mocksEngine.generateTournamentRecord({
   participantsProfile: {
     participantsCount: 64,
     teamKey: { accessor: 'person.addresses.state' }, // Create teams by state
-    // Note: addresses are generated by default, no need to specify addressProps
+    // Note: default addresses give nearly every individual its own state; addressProps groups them
   },
   drawProfiles: [
     {
@@ -449,14 +454,14 @@ const { tournamentRecord } = mocksEngine.generateTournamentRecord({
 ```
 
 :::tip Default Address Generation
-Participants are automatically generated with addresses (city, state, postalCode) by default. You only need to specify `addressProps` if you want to control the distribution of addresses or use specific values. This makes `teamKey: { accessor: 'person.addresses.state' }` work out of the box.
+Participants are automatically generated with addresses (city, state, postalCode) by default, but each individual draws its own state, so the default states are nearly all different and `teamKey: { accessor: 'person.addresses.state' }` makes many teams of one to a few players. Specify `addressProps` (`statesCount`, `statesProfile`) to put participants in fewer states and so into larger teams.
 :::
 
 ## Common Patterns
 
 ### Testing with Specific Demographics
 
-```js
+```ts
 // All female participants from specific countries
 const { participants } = mocksEngine.generateParticipants({
   participantsCount: 64,
@@ -470,7 +475,7 @@ const { participants } = mocksEngine.generateParticipants({
 
 ### Testing Seeding with Rankings
 
-```js
+```ts
 const { tournamentRecord } = mocksEngine.generateTournamentRecord({
   participantsProfile: {
     participantsCount: 64,
@@ -489,24 +494,23 @@ const { tournamentRecord } = mocksEngine.generateTournamentRecord({
 });
 ```
 
-### Mixed Doubles from Singles Participants
+### Singles and Doubles Draws Together
 
-```js
+```ts
 const { tournamentRecord, eventIds } = mocksEngine.generateTournamentRecord({
   participantsProfile: {
-    participantsCount: 64,
-    // Mixed sex for mixed doubles
+    participantsCount: 64, // with a DOUBLES draw: 64 pairs and their 128 individuals
   },
   drawProfiles: [
     { drawSize: 32, eventType: 'SINGLES' },
-    { drawSize: 16, eventType: 'DOUBLES' }, // Creates pairs from individuals
+    { drawSize: 16, eventType: 'DOUBLES' }, // a DOUBLES event; its pairs are not balanced by sex
   ],
 });
 ```
 
 ### Testing with Debuggable IDs
 
-```js
+```ts
 const { participants } = mocksEngine.generateParticipants({
   participantsCount: 16,
   idPrefix: 'TEST',
@@ -521,7 +525,7 @@ const { participants } = mocksEngine.generateParticipants({
 
 ### Individual Participant
 
-```js
+```ts
 {
   participantId: 'abc-123',
   participantRole: 'COMPETITOR',
@@ -531,8 +535,6 @@ const { participants } = mocksEngine.generateParticipants({
     personId: 'xyz-789',
     standardGivenName: 'John',
     standardFamilyName: 'Doe',
-    firstName: 'John',  // May include middle name
-    lastName: 'Doe',
     sex: 'MALE',
     nationalityCode: 'USA',
     addresses: [{
@@ -554,7 +556,7 @@ const { participants } = mocksEngine.generateParticipants({
 
 ### Pair Participant
 
-```js
+```ts
 {
   participantId: 'pair-123',
   participantType: 'PAIR',
@@ -584,7 +586,7 @@ For pure test fixtures with arbitrary mock data, use `participantsProfile` as be
 
 ### Minimal example
 
-```js
+```ts
 const participants = [
   {
     participantId: 'CZE1045200',
@@ -633,9 +635,9 @@ When `participants` is a non-empty array:
 
 The full pattern — generate canonical shape, then infill positions and outcomes from parsed source data:
 
-<!-- doc-mock-examples:ignore — buildParticipantsFromUpstream is the reader's own parser -->
+<!-- doc-mock-examples:ignore — buildParticipantsFromUpstream is the reader's own parser; docs-fences:partial — buildParticipantsFromUpstream and parsedData are the reader's own parser and parsed data -->
 
-```js
+```ts
 import { mocksEngine, tournamentEngine } from 'competition-factory';
 
 // 1. Build pool from parsed source. Include PAIR participants for DOUBLES.
@@ -719,7 +721,11 @@ const finalRecord = tournamentEngine.getState().tournamentRecords[tournamentReco
 
 mocksEngine doesn't accept `stage: 'QUALIFYING'` on a standalone drawProfile — that flow expects qualifying via `qualifyingProfiles` nested in a MAIN drawProfile (which auto-creates a WINNER link). For ingest pipelines that want QUALIFYING as its own drawDefinition (no auto-link), use a separate drawProfile (factory defaults its `structure.stage` to `MAIN`) and **post-stamp** the stage after generation:
 
-```js
+```ts
+const { tournamentRecord } = mocksEngine.generateTournamentRecord({
+  eventProfiles: [{ drawProfiles: [{ drawSize: 32 }, { drawSize: 16 }] }], // MAIN, then the qualifying draw
+});
+
 // After generation, before serialization:
 const qualDrawDef = tournamentRecord.events[0].drawDefinitions[1]; // 2nd drawProfile
 qualDrawDef.structures[0].stage = 'QUALIFYING';

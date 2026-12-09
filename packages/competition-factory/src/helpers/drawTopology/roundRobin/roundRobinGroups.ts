@@ -2,9 +2,9 @@ import { numericSort } from '@Tools/sorting';
 import { unique } from '@Tools/arrays';
 
 // constants
-import { MISSING_DRAW_POSITIONS, MISSING_VALUE } from '@Constants/errorConditionConstants';
+import { MISSING_DRAW_POSITIONS, MISSING_VALUE, type ErrorType } from '@Constants/errorConditionConstants';
 
-export function getRoundRobinGroupMatchUps({ drawPositions }) {
+export function getRoundRobinGroupMatchUps({ drawPositions }: { drawPositions?: number[] }) {
   if (!drawPositions?.length) return { error: MISSING_DRAW_POSITIONS };
   const positionMatchUps = (position: number) => {
     return drawPositions.filter((p: number) => p !== position).map((o: number) => [position, o]);
@@ -22,11 +22,11 @@ export function drawPositionsHash(drawPositions: number[] = []) {
   return [...drawPositions].sort(numericSort).join('|');
 }
 
-export function groupRounds({ groupSize, drawPositionOffset }) {
+export function groupRounds({ groupSize, drawPositionOffset }: { groupSize: number; drawPositionOffset: number }) {
   if (!groupSize) return [];
   const numArr = (count: number) => [...Array(count)].map((_, i) => i);
   const groupPositions: number[] = numArr(2 * Math.round(groupSize / 2) + 1).slice(1);
-  const rounds: any[] = numArr(groupPositions.length - 1).map(() => []);
+  const rounds: number[][][] = numArr(groupPositions.length - 1).map(() => []);
 
   let aRow = groupPositions.slice(0, groupPositions.length / 2);
   let bRow = groupPositions.slice(groupPositions.length / 2);
@@ -62,12 +62,14 @@ export function groupRounds({ groupSize, drawPositionOffset }) {
     );
 }
 
-export function determineRoundNumber({ rounds, hash }) {
+/** the round, counted from 1, whose pairings hold `hash`: none when no round does; refused without rounds */
+export function determineRoundNumber({ rounds, hash }: { rounds?: string[][]; hash: string }): {
+  roundNumber?: number;
+  error?: ErrorType;
+} {
   if (!rounds?.length) return { error: MISSING_VALUE };
-  return rounds?.reduce(
-    (p: number | undefined, round: string[], i: number) => (round.includes(hash) ? i + 1 : p),
-    undefined,
-  );
+  const index = rounds.findLastIndex((round) => round.includes(hash));
+  return index >= 0 ? { roundNumber: index + 1 } : {};
 }
 
 export const roundRobinGroups = {

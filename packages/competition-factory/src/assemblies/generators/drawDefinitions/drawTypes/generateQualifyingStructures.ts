@@ -30,7 +30,6 @@ type GenerateQualifyingStructuresArgs = {
   drawType?: string;
   idPrefix?: string;
   isMock?: boolean;
-  uuids?: string[];
 };
 
 export function generateQualifyingStructures({
@@ -41,7 +40,6 @@ export function generateQualifyingStructures({
   tieFormat,
   idPrefix,
   isMock,
-  uuids,
 }: GenerateQualifyingStructuresArgs): ResultType & {
   qualifyingDrawPositionsCount?: number;
   structures?: Structure[];
@@ -94,7 +92,6 @@ export function generateQualifyingStructures({
         tieFormat,
         idPrefix,
         isMock,
-        uuids,
         stack,
         finalQualifyingStructureId,
         finalQualifyingRoundNumber,
@@ -163,7 +160,6 @@ type ProcessStructureProfileArgs = {
   tieFormat?: TieFormat;
   idPrefix?: string;
   isMock?: boolean;
-  uuids?: string[];
   stack: string;
   finalQualifyingStructureId?: string;
   finalQualifyingRoundNumber?: number;
@@ -188,7 +184,6 @@ function processStructureProfile({
   tieFormat,
   idPrefix,
   isMock,
-  uuids,
   stack,
   finalQualifyingStructureId,
   finalQualifyingRoundNumber,
@@ -231,7 +226,7 @@ function processStructureProfile({
   if (drawType === ROUND_ROBIN) {
     const rrResult = generateRoundRobin({
       structureName: structureProfile.structureName || qualifyingStructureName,
-      structureId: structureId || uuids?.pop(),
+      structureId,
       hasExistingDrawDefinition,
       stage: QUALIFYING,
       structureOptions,
@@ -244,7 +239,6 @@ function processStructureProfile({
       drawSize: drawSize!,
       idPrefix,
       isMock,
-      uuids,
     });
     if (rrResult.error) return decorateResult({ result: rrResult, stack });
     targetRoundQualifiersCount = rrResult.groupCount;
@@ -259,14 +253,13 @@ function processStructureProfile({
       drawSize: drawSize!,
       idPrefix,
       isMock,
-      uuids,
     });
     if ('error' in generated && generated.error) return decorateResult({ result: generated, stack });
     ({ drawSize, matchUps, roundLimit } = generated);
 
     structure = structureTemplate({
       structureName: structureProfile.structureName || qualifyingStructureName,
-      structureId: structureId || uuids?.pop(),
+      structureId,
       qualifyingRoundNumber: roundLimit,
       hasExistingDrawDefinition,
       stage: QUALIFYING,

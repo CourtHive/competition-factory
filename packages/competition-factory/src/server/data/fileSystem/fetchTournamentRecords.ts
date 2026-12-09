@@ -1,5 +1,8 @@
 import { findTournamentRecord } from './findTournamentRecord';
 
+// types
+import type { TournamentRecords } from '@Types/factoryTypes';
+
 // constants
 import { errorConditionConstants } from '@Constants/index';
 import { SUCCESS } from '@Constants/resultConstants';
@@ -9,9 +12,10 @@ export async function fetchTournamentRecords(params?: { tournamentIds?: string[]
   if (!params) return { error: { message: 'No params provided' } };
 
   const tournamentIds =
-    (params?.tournamentIds?.length && params.tournamentIds) || [params?.tournamentId].filter(Boolean);
+    (params?.tournamentIds?.length && params.tournamentIds) ||
+    [params?.tournamentId].filter((tournamentId): tournamentId is string => !!tournamentId);
 
-  const tournamentRecords = {};
+  const tournamentRecords: TournamentRecords = {};
   let fetched = 0,
     notFound = 0;
   for (const tournamentId of tournamentIds) {

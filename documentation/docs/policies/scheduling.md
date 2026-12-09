@@ -136,7 +136,7 @@ category type: a stated `category.categoryType` (or `subType`) wins; otherwise a
 
 ### Attach Default Scheduling Policy
 
-```js
+```ts
 import { tournamentEngine } from 'competition-factory';
 import { fixtures } from 'competition-factory';
 const { POLICY_SCHEDULING_DEFAULT } = fixtures.policies;
@@ -157,7 +157,7 @@ const result = tournamentEngine.attachPolicies({
 
 ### Custom Scheduling Policy
 
-```js
+```ts
 import { policyConstants } from 'competition-factory';
 const { POLICY_TYPE_SCHEDULING } = policyConstants;
 
@@ -203,7 +203,7 @@ tournamentEngine.attachPolicies({
 
 ### Event-Specific Scheduling Override
 
-```js
+```ts
 // Tournament-wide policy
 tournamentEngine.attachPolicies({
   policyDefinitions: {
@@ -232,7 +232,7 @@ tournamentEngine.attachPolicies({
       ],
     },
   },
-  eventId: 'championship-event-id',
+  eventId, // the championship event
 });
 ```
 
@@ -242,7 +242,7 @@ tournamentEngine.attachPolicies({
 
 ### Define Custom Format Times
 
-```js
+```ts
 const schedulingPolicy = {
   [POLICY_TYPE_SCHEDULING]: {
     policyName: 'Custom Format Timing',
@@ -305,7 +305,7 @@ const schedulingPolicy = {
 
 ### Wheelchair Event Scheduling
 
-```js
+```ts
 const wheelchairSchedulingPolicy = {
   [POLICY_TYPE_SCHEDULING]: {
     policyName: 'Wheelchair Scheduling',
@@ -341,7 +341,7 @@ const wheelchairSchedulingPolicy = {
 
 ### Age Group Variations
 
-```js
+```ts
 const ageGroupSchedulingPolicy = {
   [POLICY_TYPE_SCHEDULING]: {
     policyName: 'Age Group Scheduling',
@@ -393,7 +393,7 @@ A matchUp is not scheduled when adding it would take any participant who can pla
 
 ### Tournament-Wide Daily Limits
 
-```js
+```ts
 const dailyLimitsPolicy = {
   [POLICY_TYPE_SCHEDULING]: {
     defaultDailyLimits: {
@@ -411,7 +411,7 @@ tournamentEngine.attachPolicies({
 
 ### Participant-Specific Daily Limits
 
-```js
+```ts
 const participantLimitsPolicy = {
   [POLICY_TYPE_SCHEDULING]: {
     defaultDailyLimits: {
@@ -440,7 +440,7 @@ const participantLimitsPolicy = {
 
 ### Retrieving Daily Limits
 
-```js
+```ts
 const { matchUpDailyLimits, dailyLimitOverrides } = tournamentEngine.getMatchUpDailyLimits();
 
 console.log(matchUpDailyLimits);
@@ -492,7 +492,7 @@ The same contract governs [`overnightMinutes`](#overnight-recovery).
 
 ### Get Format-Specific Timing
 
-```js
+```ts
 // Get timing for standard format
 const { averageMinutes, recoveryMinutes } = tournamentEngine.getMatchUpFormatTiming({
   matchUpFormat: 'SET3-S:6/TB7',
@@ -516,7 +516,7 @@ console.log(timing.recoveryMinutes); // 30 (doubles recovery shorter)
 
 ### Get Timing with Fallbacks
 
-```js
+```ts
 // If no specific timing found, falls back to default
 const timing = tournamentEngine.getMatchUpFormatTiming({
   matchUpFormat: 'SET5-S:6/TB7', // Format not in policy
@@ -531,7 +531,14 @@ console.log(timing.recoveryMinutes); // 60 (from defaultTimes)
 
 `policyDefinitions` substitutes a scheduling policy for whatever is attached to the tournamentRecord, so a caller can ask "what would this tournament look like under a different policy" without mutating it. A supplied policy wins; omitted, resolution is exactly as before.
 
-```js
+```ts
+// a scheduling policy of your own
+const strictJuniorSchedulingPolicy = {
+  [POLICY_TYPE_SCHEDULING]: {
+    defaultTimes: { averageTimes: [{ minutes: { default: 90 } }], recoveryTimes: [{ minutes: { default: 90 } }] },
+  },
+};
+
 const timing = tournamentEngine.getMatchUpFormatTiming({
   matchUpFormat: 'SET3-S:6/TB7',
   eventType: 'DOUBLES',
@@ -561,7 +568,7 @@ A stated period is used as stated: unlike the derived one, it is not shortened t
 period longer than a matchUp gives several matchUps the same start time on one court; that is Garman's projection,
 whose start times are not-before times.
 
-```js
+```ts
 import { tournamentEngine, fixtures, factoryConstants } from 'competition-factory';
 const { POLICY_SCHEDULING_DEFAULT } = fixtures.policies;
 const { POLICY_TYPE_SCHEDULING } = factoryConstants.policyConstants;
@@ -574,9 +581,8 @@ tournamentEngine.attachPolicies({
 });
 ```
 
-The default policy leaves it unset, so attaching it changes no schedule. Policies are stored in the record's applied
-policies (an extension), so CODES carries the setting as part of that extension's value; the schema does not type
-policy contents.
+The default policy leaves it unset, so attaching it changes no schedule. Policies are stored in the record's
+first-class `appliedPolicies`, and the schema's `SchedulingPolicy` types `defaultPeriodLength` as a number greater than 0.
 
 ## Overnight Recovery
 
@@ -591,7 +597,7 @@ transit. The default scheduling policy states 30.
 1. **It is not per-format.** An overnight rule is a property of the day boundary, not of what was played — the USTA _Friend at Court_ states it as a flat 12 hours for junior divisions regardless of format. So there is no `matchUpFormat` axis.
 2. **It is category-dependent.** The 12-hour figure is a _junior_ rule; adult play carries no equivalent constraint. That is why the default policy pairs a JUNIOR entry with an unconstrained catch-all rather than stating one flat figure.
 
-```js
+```ts
 defaultTimes: {
   overnightTimes: [
     { categoryTypes: ['JUNIOR'], minutes: { default: 720 } }, // 12 hours
@@ -603,14 +609,14 @@ defaultTimes: {
 Precedence mirrors recovery: event scheduling extension → tournament scheduling → the attached or supplied policy → the caller's default.
 
 :::caution Absent means "no rule", not zero
-Where nothing is configured, `getMatchUpFormatTiming` returns `overnightMinutes: undefined`. A consumer must report that as _unconstrained_ rather than substituting a figure of its own — the same contract `getMatchUpDailyLimits` already has. Reports built on it flag nothing for a category with no rule, which is the correct outcome, not a gap.
+Where an attached or supplied scheduling policy states no `overnightTimes`, `getMatchUpFormatTiming` returns `overnightMinutes: undefined`. A consumer must report that as _unconstrained_ rather than substituting a figure of its own. Reports built on it flag nothing for a category with no rule, which is the correct outcome, not a gap. With no scheduling policy attached at all, `getMatchUpFormatTiming` resolves against `POLICY_SCHEDULING_DEFAULT`, so it returns `0` (or `720` for a JUNIOR category).
 :::
 
 ## Duration-Banded Recovery
 
 Some sanctioning bodies scale rest by how long the previous matchUp **actually ran** rather than by its format. The long-standing USTA table gives 30 minutes after a match under an hour, an hour after one to one-and-a-half, and ninety minutes beyond that. Expressed as an ordered band list on a recovery-times entry:
 
-```js
+```ts
 recoveryTimes: [
   {
     categoryTypes: ['JUNIOR'],
@@ -640,12 +646,12 @@ No scheduler call site supplies `playedMinutes`, and none can — recovery is re
 
 Prevent accidental venue/court changes when matches are already scheduled:
 
-```js
+```ts
 const protectedSchedulingPolicy = {
   [POLICY_TYPE_SCHEDULING]: {
     allowModificationWhenMatchUpsScheduled: {
-      courts: false, // Cannot change court assignments
-      venues: false, // Cannot change venue assignments
+      courts: false, // a court's availability may not strand matchUps scheduled on it
+      venues: false, // modifyVenue may not remove courts that have matchUps scheduled
     },
   },
 };
@@ -654,16 +660,15 @@ tournamentEngine.attachPolicies({
   policyDefinitions: protectedSchedulingPolicy,
 });
 
-// Attempt to modify court after scheduling
-const result = tournamentEngine.modifyCourt({
-  courtId: 'court-1',
+// Renaming a court succeeds whatever is scheduled on it
+tournamentEngine.modifyCourt({
+  courtId,
   modifications: { courtName: 'Center Court' },
 });
 
-// Will fail if matchUps are scheduled on this court
-if (result.error) {
-  console.error('Cannot modify court - matchUps scheduled');
-}
+// A change to the court's dateAvailability that would leave scheduled matchUps outside it is refused
+// (SCHEDULE_CONFLICT_COURT_UNAVAILABLE) unless `courts` is true or the call passes `force`; `venues` does the same
+// for a modifyVenue that removes courts with scheduled matchUps
 ```
 
 ---
@@ -672,7 +677,7 @@ if (result.error) {
 
 ### Multi-Format Tournament
 
-```js
+```ts
 const multiFormatPolicy = {
   [POLICY_TYPE_SCHEDULING]: {
     policyName: 'Multi-Format Scheduling',
@@ -721,11 +726,11 @@ const multiFormatPolicy = {
 
 ### Tournament Director Override
 
-Tournament directors can override policy defaults dynamically. These functions add extensions to the tournament record that persist and are read by all scheduling functions:
+Tournament directors can override policy defaults dynamically. These functions write the tournament record's first-class `scheduling` attribute (`scheduling.timing` and `scheduling.dailyLimits`), which persists and is read by all scheduling functions:
 
-```js
+```ts
 // Set custom timing for specific format at runtime
-// Adds tournament-level extension that affects all subsequent scheduling
+// Writes tournamentRecord.scheduling.timing, which affects all subsequent scheduling
 tournamentEngine.modifyMatchUpFormatTiming({
   matchUpFormat: 'SET3-S:6/TB7',
   averageTimes: [
@@ -743,16 +748,16 @@ tournamentEngine.modifyMatchUpFormatTiming({
 });
 
 // Set custom daily limits at runtime
-// Adds tournament-level extension enforced during all scheduling operations
+// Writes tournamentRecord.scheduling.dailyLimits, enforced during all scheduling operations
 tournamentEngine.setMatchUpDailyLimits({
   dailyLimits: { SINGLES: 1, DOUBLES: 1, total: 2 },
 });
 ```
 
-:::tip How Extensions Work
+:::tip How the Overrides Work
 
-- `modifyMatchUpFormatTiming()` adds an extension that overrides policy timing for specific formats
-- `setMatchUpDailyLimits()` adds an extension that enforces daily limits per participant
+- `modifyMatchUpFormatTiming()` writes `scheduling.timing`, which overrides policy timing for specific formats
+- `setMatchUpDailyLimits()` writes `scheduling.dailyLimits`, which enforces daily limits per participant
 - Both persist at tournament level until explicitly modified
 - Multiple calls to `modifyMatchUpFormatTiming()` merge/override values for the same format
 - Multiple calls to `setMatchUpDailyLimits()` completely replace previous limits
@@ -766,7 +771,7 @@ tournamentEngine.setMatchUpDailyLimits({
 
 The factory provides `POLICY_SCHEDULING_DEFAULT` with reasonable defaults:
 
-```js
+```ts
 import { fixtures } from 'competition-factory';
 const { POLICY_SCHEDULING_DEFAULT } = fixtures.policies;
 
@@ -774,11 +779,11 @@ const { POLICY_SCHEDULING_DEFAULT } = fixtures.policies;
 // - 90 minutes average for standard matches
 // - 60 minutes recovery for singles adults
 // - 30 minutes recovery for doubles adults
-// - 60 minutes recovery for all juniors
+// - 60 minutes recovery for juniors in best-of-three formats (30, or 15 for SET1-S:TB10, in shorter ones)
 // - 120 minutes for wheelchair matches
 // - 12 hours overnight recovery for juniors; no overnight rule for adults
 // - 2 singles + 2 doubles per day, max 3 total
-// - Specific times for 20+ common formats
+// - Specific times for 19 common formats
 ```
 
 **Format Times Included:**
@@ -802,11 +807,12 @@ Scheduling policies follow standard policy hierarchy:
 1. **Draw-level policy** (most specific)
 2. **Event-level policy**
 3. **Tournament-level policy**
-4. **Default policy** (if no custom policy attached)
+4. **Default policy** (`POLICY_SCHEDULING_DEFAULT`, for format timing when no scheduling policy is attached; daily
+   limits have no such fallback)
 
 **Example:**
 
-```js
+```ts
 // Tournament default: 3 matches per day
 tournamentEngine.attachPolicies({
   policyDefinitions: {
@@ -823,7 +829,7 @@ tournamentEngine.attachPolicies({
       defaultDailyLimits: { total: 1 },
     },
   },
-  eventId: 'championship-event-id',
+  eventId, // the championship event
 });
 
 // Main draw in championship: uses event policy (1 match per day)

@@ -39,18 +39,28 @@ The aggregation layer combines point awards from multiple tournaments into ranki
 
 ## Typical Pipeline
 
-```js
-import { scaleEngine } from 'competition-factory';
+The examples on this page build on this one: `allAwards`, `pointAwards`, `aggregationRules` and `generateRankingList`
+are the names it declares.
+
+<!-- docs-fences:setup -->
+
+```ts
+import { scaleEngine, fixtures } from 'competition-factory';
 const { generateRankingList } = scaleEngine;
+
+const rankingPolicy = fixtures.policies.POLICY_RANKING_POINTS_BASIC; // or your organisation's ranking policy
+const aggregationRules = { bestOfCount: 10, rollingPeriodDays: 365 };
+// the season's tournament records, each with its level in the policy's award profiles
+const seasonTournaments = [{ tournamentRecord, level: 3 }];
 
 // Step 1: Collect awards from multiple tournaments
 const allAwards = [];
 
-for (const tournamentRecord of seasonTournaments) {
+for (const { tournamentRecord, level } of seasonTournaments) {
   scaleEngine.setState(tournamentRecord);
   const { personPoints } = scaleEngine.getTournamentPoints({
     policyDefinitions: rankingPolicy,
-    level: tournamentRecord.level,
+    level,
   });
 
   for (const [personId, awards] of Object.entries(personPoints)) {
@@ -64,6 +74,7 @@ const rankingList = generateRankingList({
   aggregationRules,
   asOfDate: '2025-12-31',
 });
+const pointAwards = allAwards;
 ```
 
 ## Counting Buckets
@@ -79,7 +90,7 @@ each with no `points`, so the default counts each once and totals what `applyTou
 writes. Do not mix `'points'` with the granular components in one bucket, though: there it would
 count the same award's total twice.
 
-```js
+```ts
 aggregationRules: {
   countingBuckets: [
     {
@@ -127,7 +138,7 @@ The `pointComponents` array specifies which fields on each award to sum for the 
 A multiplier on the bucket's total, applied after its counting results are selected (default `1`). The ITF Junior
 combined ranking counts the six best singles results plus one quarter of the six best doubles results:
 
-```js
+```ts
 { bucketName: 'Doubles', eventTypes: [DOUBLES], bestOfCount: 6, weight: 0.25 }
 ```
 
@@ -140,7 +151,7 @@ Counts only the best result from each tournament series within the window. A ser
 editions: CODES `Tournament.tournamentSeriesId`, stamped on each award by `getTournamentPointAwards`. The ITF Junior
 rule (Reg. 10) is the best result from up to two editions of the same J100 or higher graded tournament:
 
-```js
+```ts
 { bucketName: 'Singles', eventTypes: [SINGLES], bestOfCount: 6, bestPerSeries: { levels: [1, 4, 5, 6, 7] } }
 ```
 
@@ -151,7 +162,7 @@ rule (Reg. 10) is the best result from up to two editions of the same J100 or hi
 
 Limits how many results from a specific tournament level count toward the bucket:
 
-```js
+```ts
 maxResultsPerLevel: { 7: 2, 6: 3 }
 // At most 2 level-7 results and 3 level-6 results count
 ```
@@ -162,7 +173,7 @@ Results exceeding the level cap are moved to `droppedResults`.
 
 Real-world ranking systems (ATP, WTA) require that results from certain tournament levels always count toward a player's ranking, even if those results are worse than results from lower-tier events. The `mandatoryRules` array on a counting bucket enforces this:
 
-```js
+```ts
 {
   bucketName: 'Singles',
   eventTypes: ['SINGLES'],
@@ -200,9 +211,9 @@ The difference becomes clear when there are more results than slots — the mand
 
 ## Without Counting Buckets
 
-When no `countingBuckets` are defined, all awards are treated as a single group. The value for each award is `points + qualityWinPoints`. Global `bestOfCount` and `maxResultsPerLevel` from `aggregationRules` apply:
+When no `countingBuckets` are defined, all awards are treated as a single group. The value for each award is `points + qualityWinPoints + linePoints`. Global `bestOfCount` and `maxResultsPerLevel` from `aggregationRules` apply:
 
-```js
+```ts
 aggregationRules: {
   bestOfCount: 10,              // best 10 results overall
   maxResultsPerLevel: { 7: 3 }, // max 3 level-7 results
@@ -213,7 +224,7 @@ aggregationRules: {
 
 Filter awards by date to implement rolling ranking windows:
 
-```js
+```ts
 aggregationRules: {
   rollingPeriodDays: 365, // only awards from the last 365 days
 }
@@ -229,7 +240,7 @@ Awards are filtered by their `endDate`, as calendar days, inclusive at both ends
   list at a known date.
 - **An award without an `endDate` is outside every window**, because it cannot be placed in time.
 
-```js
+```ts
 generateRankingList({
   pointAwards: allAwards,
   aggregationRules: { rollingPeriodDays: 365 },
@@ -240,11 +251,11 @@ generateRankingList({
 The window is exported as a tool, so a service that pre-filters its own store before calling `generateRankingList`
 uses the same definition:
 
-```js
+```ts
 import { tools } from 'competition-factory';
 
 const { from, to } = tools.rankings.computeAwardWindow('2025-12-31', 365); // { from: '2024-12-31', to: '2025-12-31' }
-const days = tools.rankings.rollingPeriodDaysFrom(policy.aggregationRules); // the declared period, or 365
+const days = tools.rankings.rollingPeriodDaysFrom(aggregationRules); // the declared period, or 365
 ```
 
 ## Authority filter and weights
@@ -253,7 +264,7 @@ A rank list can admit only some issuing authorities, and weight the points of ea
 `pointsAuthority` (stamped by its award profile or policy). These are properties of the consuming rank list, not of the
 policy, so they are arguments to `generateRankingList`:
 
-```js
+```ts
 generateRankingList({
   pointAwards: allAwards,
   asOfDate: '2025-12-31',
@@ -272,7 +283,7 @@ generateRankingList({
 
 A policy can make older results count for less than recent ones. Decay is applied after the rolling-period filter, to native and carried awards alike, using each award's age: the days from its `endDate` to `asOfDate`.
 
-```js
+```ts
 aggregationRules: {
   rollingPeriodDays: 365,
   decayFunction: 'stepped', // 'none' | 'linear' | 'stepped'
@@ -297,7 +308,7 @@ The constants `NO_DECAY`, `LINEAR_DECAY` and `STEPPED_DECAY` are exported from `
 
 Filter awards before aggregation by category, gender, or event type:
 
-```js
+```ts
 generateRankingList({
   pointAwards: allAwards,
   categoryFilter: {
@@ -312,7 +323,7 @@ generateRankingList({
 
 Flag entries that don't have enough results to be considered for official ranking:
 
-```js
+```ts
 aggregationRules: {
   minCountableResults: 3,
 }
@@ -328,7 +339,7 @@ Entries below the threshold have `meetsMinimum: false` but are still included in
 
 Limits which age groups a rule may carry from, counted in **age groups**, not years:
 
-```js
+```ts
 categoryAggregation: [
   {
     ruleName: '12U Combined Ranking pool',
@@ -347,7 +358,7 @@ A window that cannot be evaluated is never applied silently. If the target categ
 
 When a player ages up, results they earned in their previous (younger) age group can stay eligible on their new group's list for a limited time:
 
-```js
+```ts
 {
   source: { ageCategoryCodes: ['12U', '14U'] },
   target: { ageCategoryCodes: ['14U'] },
@@ -359,7 +370,10 @@ A carried result from an age group **younger** than the target stays eligible un
 
 The birth date comes from the caller:
 
-```js
+```ts
+const birthDates = { 'player-abc': '2012-03-01' }; // personId -> birth date, from the caller's own records
+const onWarning = (warning) => console.warn(warning.message);
+
 generateRankingList({
   pointAwards,
   aggregationRules,
@@ -374,13 +388,13 @@ Without `participantContext.birthDate` (or without `asOfDate`) the rule cannot b
 
 ### Warnings
 
-```js
+```ts
 const warnings = [];
 const list = generateRankingList({
   pointAwards,
   aggregationRules,
-  categoryFilter,
-  asOfDate,
+  categoryFilter: { ageCategoryCodes: ['14U'] },
+  asOfDate: '2026-06-01',
   onWarning: (w) => warnings.push(w),
 });
 // warnings: [{ code: 'UNORDERABLE_AGE_CATEGORY', ruleName, ageCategoryCode, message }]
@@ -392,7 +406,7 @@ const list = generateRankingList({
 
 When two entries have the same `totalPoints`, tiebreak criteria are applied in order:
 
-```js
+```ts
 aggregationRules: {
   tiebreakCriteria: ['highestSingleResult', 'mostCountingResults', 'mostWins'],
 }
@@ -415,7 +429,7 @@ A criterion object compares the tied entries' counting results level by level, i
 earned more points there. `eventTypes` narrows which results count. The ITF Junior countback (Reg. 11) is Grand Slam
 singles, then singles at each grade from J500 down, then the same for doubles:
 
-```js
+```ts
 tiebreakCriteria: [
   { levelPoints: [1, 4, 5, 6, 7, 8, 9], eventTypes: [SINGLES] },
   { levelPoints: [1, 4, 5, 6, 7, 8, 9], eventTypes: [DOUBLES] },
@@ -426,7 +440,7 @@ tiebreakCriteria: [
 
 Awards carry no opponents, so the head-to-head record comes from the caller:
 
-```js
+```ts
 generateRankingList({
   pointAwards,
   aggregationRules: { tiebreakCriteria: ['headToHead', 'highestSingleResult'] },
@@ -469,7 +483,7 @@ A `categoryAggregation` rule carrying `subjectToBucketLimits: false` contributes
 of** the bucket's `bestOfCount` cap rather than competing for a slot. Such an award always
 counts, is never dropped, and its value is added to the bucket total:
 
-```js
+```ts
 // 500 + 400 + 50(exempt), bestOfCount: 1  ->  totalPoints 550
 //   the 500 wins the single slot, the 400 is dropped, the exempt 50 is added on top
 ```
@@ -481,10 +495,12 @@ agree — `getParticipantPoints` ignored the flag and under-reported, which is f
 ## Per-Participant Breakdown
 
 Use `getParticipantPoints` to inspect a single participant's counting/dropped breakdown.
-It is the per-participant view of exactly the computation `generateRankingList` performs,
-so the two agree on totals for the same awards and rules:
+It shares the bucket processing of `generateRankingList` (`countingBuckets`, `bestOfCount`, `maxResultsPerLevel`,
+mandatory rules, bucket weights and `bestPerSeries`), but nothing before it: it takes no `asOfDate`, so there is no
+rolling window and no point decay, and it applies no authority filter or weights, no category filter and no
+`categoryAggregation` rules. Its total matches the list's only for awards that none of those would change:
 
-```js
+```ts
 import { tools } from 'competition-factory';
 const { getParticipantPoints } = tools.rankings;
 
@@ -497,7 +513,7 @@ const { buckets, totalPoints } = getParticipantPoints({
 
 ## Ranking Policy Examples
 
-The factory ships with complete ranking policies that demonstrate real-world aggregation configurations. These are located in `src/fixtures/policies/`:
+The factory ships with complete ranking policies that demonstrate real-world aggregation configurations. These are published by `@courthive/competition-catalogue` (source in `packages/competition-catalogue/src/policies/`):
 
 ### ATP (`TEMPLATE_RANKING_POINTS_ATP.ts`)
 
@@ -508,7 +524,7 @@ The ATP policy demonstrates:
 - **Rolling 52-week period** — `rollingPeriodDays: 364`
 - **No gender/category separation** — ATP is a single-gender tour
 
-```js
+```ts
 // from TEMPLATE_RANKING_POINTS_ATP.ts
 countingBuckets: [
   {
@@ -538,7 +554,7 @@ The WTA policy demonstrates:
 - **Minimum countable results** — `minCountableResults: 3`
 - **Tiebreakers** — `highestSingleResult` then `mostCountingResults`
 
-```js
+```ts
 // from TEMPLATE_RANKING_POINTS_WTA.ts
 countingBuckets: [
   {

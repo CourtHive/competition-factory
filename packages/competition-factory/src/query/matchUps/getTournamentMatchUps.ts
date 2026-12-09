@@ -40,6 +40,7 @@ function tournamentMatchUpsUnredacted(params: GetMatchUpsArgs): GroupsMatchUpsRe
     contextProfile,
     nextMatchUps,
     context,
+    status,
   } = params;
   const tournamentId = params.tournamentId ?? tournamentRecord.tournamentId;
   const events = tournamentRecord?.events ?? [];
@@ -92,6 +93,7 @@ function tournamentMatchUpsUnredacted(params: GetMatchUpsArgs): GroupsMatchUpsRe
         tournamentId,
         nextMatchUps,
         inContext,
+        status,
         event,
       });
     });

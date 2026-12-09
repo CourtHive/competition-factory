@@ -6,9 +6,11 @@ title: Workflows and Best Practices
 
 ### Progressive Draw Publication
 
-Gradually release draw information as tournament progresses:
+Gradually release draw information as tournament progresses. `roundLimit` withholds later bracket rounds only in an
+AD_HOC structure; elsewhere it limits the published schedule (see
+[roundLimit Behavior](./publishing-embargo.md#roundlimit-behavior)):
 
-```js
+```ts
 // Day 1: Publish first round only
 engine.publishEvent({
   eventId,
@@ -33,13 +35,22 @@ engine.publishEvent({
   },
 });
 
-// Day 3: Publish entire draw
+// Day 3: Publish entire draw — restate structureDetails without the roundLimit: omitted structureDetails would keep
+// the previous entry, and its roundLimit with it
 engine.publishEvent({
   eventId,
   drawDetails: {
-    [drawId]: { publishingDetail: { published: true } },
+    [drawId]: {
+      publishingDetail: { published: true },
+      structureDetails: {
+        [structureId]: { published: true },
+      },
+    },
   },
 });
+
+const { drawDetail } = engine.getPublishState({ drawId }).publishState.status;
+expect(drawDetail.structureDetails[structureId].roundLimit).toBeUndefined();
 ```
 
 **API Reference:** [publishEvent](/docs/governors/publishing-governor#publishevent)
@@ -48,7 +59,7 @@ engine.publishEvent({
 
 Publish qualifying first, main draw later:
 
-```js
+```ts
 import { drawDefinitionConstants } from 'competition-factory';
 
 // Publish qualifying only
@@ -56,7 +67,7 @@ engine.publishEvent({
   eventId,
   drawDetails: {
     [drawId]: {
-      stagesToAdd: [stageConstants.QUALIFYING],
+      stagesToAdd: [drawDefinitionConstants.QUALIFYING],
     },
   },
 });
@@ -66,7 +77,7 @@ engine.publishEvent({
   eventId,
   drawDetails: {
     [drawId]: {
-      stagesToAdd: [stageConstants.MAIN],
+      stagesToAdd: [drawDefinitionConstants.MAIN],
     },
   },
 });
@@ -76,15 +87,19 @@ engine.publishEvent({
 
 ### Daily Order of Play
 
-Publish each day's schedule separately:
+Publish each day's schedule as it is ready. Each call replaces the published `scheduledDates`, so to keep the previous
+days published, restate them with the new day (`removePriorValues` affects only the stored history, not which dates
+are published):
 
-```js
-// Each morning, publish that day's schedule
-const today = new Date().toISOString().split('T')[0];
+```ts
+// Each morning, publish that day's schedule along with the days already published
+const today = startDate; // the day being released
+
+const { publishState } = engine.getPublishState();
+const publishedDates = publishState.tournament.orderOfPlay?.scheduledDates ?? [];
 
 engine.publishOrderOfPlay({
-  scheduledDates: [today],
-  removePriorValues: false, // Keep previous days published
+  scheduledDates: [...publishedDates, today],
 });
 ```
 
@@ -94,7 +109,7 @@ engine.publishOrderOfPlay({
 
 Separate seeding announcement from draw publication:
 
-```js
+```ts
 // Step 1: Announce seeded players
 engine.publishEventSeeding({ eventId });
 // Subscription notification sent
@@ -114,7 +129,7 @@ Methods that respect publish state when `usePublishState: true`:
 
 ### Event Data
 
-```js
+```ts
 const { eventData } = engine.getEventData({
   eventId,
   usePublishState: true, // Filter to published draws/structures only
@@ -125,7 +140,7 @@ const { eventData } = engine.getEventData({
 
 ### Competition Schedule
 
-```js
+```ts
 const { dateMatchUps } = engine.competitionScheduleMatchUps({
   usePublishState: true, // Only published dates and events
 });
@@ -135,10 +150,10 @@ const { dateMatchUps } = engine.competitionScheduleMatchUps({
 
 ### Participants
 
-```js
+```ts
 const { participants } = engine.getParticipants({
-  usePublishState: true, // Respect privacy policies
-  policyDefinitions: privacyPolicy,
+  // a privacy policy is applied from policyDefinitions.participant.participant, whatever usePublishState is
+  policyDefinitions: POLICY_PRIVACY_DEFAULT,
 });
 ```
 
@@ -150,23 +165,26 @@ const { participants } = engine.getParticipants({
 
 Maintain clear separation between internal and public-facing queries:
 
-```js
+```ts
 // Internal operations - full data access
 const { matchUps } = engine.allTournamentMatchUps();
 
-// Public displays - filtered data
-const { matchUps: publicMatchUps } = engine.allTournamentMatchUps({
-  usePublishState: true,
-});
+// Public displays - filtered data, from the queries that filter by publish state
+const { eventData: publicEventData } = engine.getEventData({ eventId, usePublishState: true });
+const { dateMatchUps: publicSchedule } = engine.competitionScheduleMatchUps({ usePublishState: true });
 ```
 
-**API Reference:** [allTournamentMatchUps](/docs/governors/query-governor#alltournamentmatchups)
+`allTournamentMatchUps` does not filter by publish state: with `usePublishState: true` it still returns every matchUp
+(the flag shapes only schedule and seeding context), so a public display reads `getEventData` and
+`competitionScheduleMatchUps`.
+
+**API Reference:** [allTournamentMatchUps](/docs/governors/query-governor#alltournamentmatchups), [getEventData](/docs/governors/query-governor#geteventdata), [competitionScheduleMatchUps](/docs/governors/query-governor#competitionschedulematchups)
 
 ### Test Publish State
 
 Verify filtering works before going live:
 
-```js
+```ts
 // Publish event
 engine.publishEvent({ eventId });
 
@@ -177,7 +195,8 @@ const { eventData } = engine.getEventData({
 });
 
 // Verify expected structures/rounds visible
-assert(eventData.drawsData.length === expectedCount);
+const expectedCount = event.drawDefinitions.length; // every draw of the event was published
+expect(eventData.drawsData.length).toBe(expectedCount);
 ```
 
 **API Reference:** [publishEvent](/docs/governors/publishing-governor#publishevent), [getEventData](/docs/governors/query-governor#geteventdata)
@@ -186,7 +205,9 @@ assert(eventData.drawsData.length === expectedCount);
 
 Use `removePriorValues: true` for clean state transitions:
 
-```js
+```ts
+const newDates = [startDate, endDate];
+
 // Replace previous publication completely
 engine.publishOrderOfPlay({
   scheduledDates: newDates,

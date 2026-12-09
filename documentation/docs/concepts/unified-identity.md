@@ -37,7 +37,7 @@ validates a foreign id. The obligation is identity, not replication — see
 question for an ingested record, where every event, draw and participant arrived together
 from one source.
 
-```js
+```ts
 tournamentRecord.tournamentOtherIds = [
   { organisationId: 'UTR', tournamentId: '306618', uniqueOrganisationName: 'Universal Tennis', isOrigin: true },
 ];
@@ -52,7 +52,7 @@ still carry events sanctioned by others, so neither flag can be inferred from th
 
 ### Writing — tournament grain
 
-```js
+```ts
 // upsert — the copy-back case, where an id is acquired after the record exists
 engine.addTournamentOtherId({
   organisationId: 'UTR',
@@ -73,8 +73,9 @@ reason `addParticipantOtherId` names `otherParticipantId` that way: both are tou
 ids, and silently transposing them would stamp a record with its own id and still look
 like it worked.
 
-Both dispatch `MODIFY_TOURNAMENT_DETAIL`. An idempotent re-apply is a no-op and emits
-nothing.
+Both dispatch `MODIFY_TOURNAMENT_DETAIL`. Re-applying an `addTournamentOtherId` that is
+already held is a no-op and emits nothing; `setTournamentOtherIds` given the same array again
+still emits the notice (only clearing with `null` when nothing is held is a no-op).
 
 ## Draw grain
 
@@ -86,7 +87,7 @@ own `drawSize`, and its own UTR-band bounds, and it maps 1:1 to a CODES `drawDef
 But UTR has **no event-grain object at all** — the CODES event above it is a synthetic
 gender × matchUpType grouping with no counterpart to record.
 
-```js
+```ts
 drawDefinition.drawOtherIds = [
   {
     organisationId: 'UTR',
@@ -104,7 +105,7 @@ too.
 
 ### Writing — draw grain
 
-```js
+```ts
 engine.addDrawOtherId({
   drawId, // OURS — the engine resolves the drawDefinition
   organisationId: 'UTR',
@@ -113,19 +114,23 @@ engine.addDrawOtherId({
   isOrigin: true,
 });
 
-engine.setDrawOtherIds({ drawId, drawOtherIds: [...] });
+engine.setDrawOtherIds({
+  drawId,
+  drawOtherIds: [{ organisationId: 'UTR', tournamentId: '306618', drawId: '77f3990b-83c8-4d2b-8bd9-8ca3c646d879' }],
+});
 engine.setDrawOtherIds({ drawId, drawOtherIds: null }); // clear
 ```
 
 Requires at least one of `otherDrawId` / `otherEventId` / `otherTournamentId`. Both
-dispatch `MODIFY_DRAW_DEFINITION`.
+dispatch `MODIFY_DRAW_DEFINITION`; as at tournament grain, `setDrawOtherIds` re-emits the notice
+when given the same array again.
 
 ## The single-origin invariant
 
 Setting `isOrigin` through an **upsert** is refused when a different organisation already
 holds it:
 
-```js
+```ts
 engine.addTournamentOtherId({ organisationId: 'UTR', otherTournamentId: '306618', isOrigin: true });
 engine.addTournamentOtherId({ organisationId: 'ITA', otherTournamentId: 'ita-4471', isOrigin: true });
 // → { error: INVALID_VALUES, info: "isOrigin is already held by organisationId 'UTR'; …" }
@@ -148,7 +153,7 @@ strictness differs.
 
 ## Reading
 
-```js
+```ts
 import { readModel } from 'competition-factory';
 
 readModel.tournamentOrigin(tournamentRecord); // the isOrigin entry, or undefined

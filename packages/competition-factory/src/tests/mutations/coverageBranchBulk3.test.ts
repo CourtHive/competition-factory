@@ -64,7 +64,6 @@ describe('generateDoubleElimination branch coverage', () => {
       idPrefix: undefined,
       drawSize: 8,
       isMock: true,
-      uuids: undefined,
     });
     expect(result.success).toBe(true);
     expect(result.structures).toHaveLength(3);
@@ -79,7 +78,6 @@ describe('generateDoubleElimination branch coverage', () => {
       idPrefix: 'test',
       drawSize: 4,
       isMock: true,
-      uuids: ['u1', 'u2', 'u3', 'u4', 'u5', 'u6'],
     });
     expect(result.success).toBe(true);
     expect(result.structures[0].structureName).toBe('Custom Main');

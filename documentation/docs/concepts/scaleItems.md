@@ -25,7 +25,7 @@ The [Scale Engine](/docs/scale-engine/scale-engine-overview) can automatically c
 
 Ordinal position in a competitive hierarchy (lower numbers = better):
 
-```js
+```ts
 const rankingItem = {
   scaleType: 'RANKING',
   scaleValue: 42, // 42nd in the ranking
@@ -35,7 +35,7 @@ const rankingItem = {
 };
 
 tournamentEngine.setParticipantScaleItem({
-  participantId: 'player-123',
+  participantId,
   scaleItem: rankingItem,
 });
 ```
@@ -53,7 +53,7 @@ Numerical assessment of playing ability (can be any numeric range):
 
 **API Reference:** [setParticipantScaleItem](/docs/governors/participant-governor#setparticipantscaleitem)
 
-```js
+```ts
 const ratingItem = {
   scaleType: 'RATING',
   scaleValue: 8.3, // WTN rating (1.0-16.0 scale)
@@ -63,7 +63,7 @@ const ratingItem = {
 };
 
 tournamentEngine.setParticipantScaleItem({
-  participantId: 'player-123',
+  participantId,
   scaleItem: ratingItem,
 });
 ```
@@ -81,7 +81,7 @@ Tournament-specific competitive ordering:
 
 **API Reference:** [setParticipantScaleItem](/docs/governors/participant-governor#setparticipantscaleitem)
 
-```js
+```ts
 const seedingItem = {
   scaleType: 'SEEDING',
   scaleValue: 1, // Seed number (1 = top seed)
@@ -91,7 +91,7 @@ const seedingItem = {
 };
 
 tournamentEngine.setParticipantScaleItem({
-  participantId: 'player-123',
+  participantId,
   scaleItem: seedingItem,
 });
 ```
@@ -124,31 +124,31 @@ type ScaleItem = {
 
 Most scale items use simple numeric values:
 
-```js
+```ts
 // ATP Ranking
-{
+const atpRanking = {
   scaleType: 'RANKING',
   scaleValue: 7,
   scaleName: 'ATP',
   eventType: 'SINGLES',
-  scaleDate: '2024-06-15'
-}
+  scaleDate: '2024-06-15',
+};
 
 // UTR Rating
-{
+const utrRating = {
   scaleType: 'RATING',
   scaleValue: 12.5,
   scaleName: 'UTR',
   eventType: 'SINGLES',
-  scaleDate: '2024-06-15'
-}
+  scaleDate: '2024-06-15',
+};
 ```
 
 ### Complex Object Values
 
 Scale values can be objects with multiple attributes:
 
-```js
+```ts
 // NTRP with additional metadata
 const complexScaleItem = {
   scaleType: 'RATING',
@@ -180,9 +180,11 @@ const scaleAttributes = {
 
 Set one scale item for a participant:
 
-```js
+<!-- docs-fences:setup -->
+
+```ts
 tournamentEngine.setParticipantScaleItem({
-  participantId: 'player-123',
+  participantId,
   scaleItem: {
     scaleType: 'RATING',
     scaleValue: 8.3,
@@ -200,11 +202,11 @@ Set multiple scale items at once. `setParticipantScaleItems` takes `scaleItemsWi
 
 **API Reference:** [setParticipantScaleItems](/docs/governors/participant-governor#setparticipantscaleitems)
 
-```js
+```ts
 tournamentEngine.setParticipantScaleItems({
   scaleItemsWithParticipantIds: [
     {
-      participantId: 'player-123',
+      participantId,
       scaleItems: [
         {
           scaleType: 'RATING',
@@ -239,16 +241,16 @@ Set scale items for many participants efficiently:
 
 **API Reference:** [setParticipantScaleItems](/docs/governors/participant-governor#setparticipantscaleitems)
 
-```js
+```ts
 const participantScaleItems = [
   {
-    participantId: 'player-1',
+    participantId: participantIds[0],
     scaleItems: [
       { scaleType: 'RATING', scaleValue: 10.2, scaleName: 'WTN', eventType: 'SINGLES', scaleDate: '2024-06-15' },
     ],
   },
   {
-    participantId: 'player-2',
+    participantId: participantIds[1],
     scaleItems: [
       { scaleType: 'RATING', scaleValue: 9.8, scaleName: 'WTN', eventType: 'SINGLES', scaleDate: '2024-06-15' },
     ],
@@ -267,9 +269,9 @@ Retrieve the most recent scale item matching specific criteria:
 
 **API Reference:** [getParticipantScaleItem](/docs/governors/query-governor#getparticipantscaleitem)
 
-```js
+```ts
 const { scaleItem } = tournamentEngine.getParticipantScaleItem({
-  participantId: 'player-123',
+  participantId,
   scaleAttributes: {
     scaleType: 'RATING',
     scaleName: 'WTN',
@@ -292,11 +294,11 @@ Retrieve all scale items for a participant:
 
 **API Reference:** [getParticipants](/docs/governors/query-governor#getparticipants)
 
-```js
+```ts
 const {
   participants: [participant],
 } = tournamentEngine.getParticipants({
-  participantFilters: { participantIds: ['player-123'] },
+  participantFilters: { participantIds: [participantId] },
 });
 
 // Scale items are stored as time items whose itemType is 'SCALE.{scaleType}.{eventType}.{scaleName}'
@@ -311,11 +313,11 @@ participant.timeItems?.forEach((timeItem) => {
 
 Get all ratings, rankings, or seedings:
 
-```js
+```ts
 const {
   participants: [participant],
 } = tournamentEngine.getParticipants({
-  participantFilters: { participantIds: ['player-123'] },
+  participantFilters: { participantIds: [participantId] },
 });
 
 const ratings = participant.timeItems?.filter((item) => item.itemType.startsWith('SCALE.RATING.'));
@@ -327,24 +329,24 @@ const rankings = participant.timeItems?.filter((item) => item.itemType.startsWit
 
 Scale items are stored as [Time Items](./timeItems.md), providing temporal validity:
 
-```js
+```ts
 // Scale item as time item: itemType is 'SCALE.{scaleType}.{eventType}.{scaleName}'
-{
+const storedTimeItem = {
   itemType: 'SCALE.RATING.SINGLES.WTN',
   itemValue: 8.3,
   itemDate: '2024-06-15',
-  createdAt: '2024-06-15T10:30:00Z'
-}
+  createdAt: '2024-06-15T10:30:00Z',
+};
 ```
 
 ### Historical Values
 
 Maintain history of participant ratings/rankings:
 
-```js
+```ts
 // Set the January rating first
 tournamentEngine.setParticipantScaleItem({
-  participantId: 'player-123',
+  participantId,
   scaleItem: {
     scaleType: 'RATING',
     scaleValue: 7.8,
@@ -356,7 +358,7 @@ tournamentEngine.setParticipantScaleItem({
 
 // Then set the updated June rating
 tournamentEngine.setParticipantScaleItem({
-  participantId: 'player-123',
+  participantId,
   scaleItem: {
     scaleType: 'RATING',
     scaleValue: 8.3,
@@ -369,7 +371,7 @@ tournamentEngine.setParticipantScaleItem({
 // getParticipantScaleItem returns the June value because it was set last
 // (setting January after June would return the January value: scaleDate does not decide)
 const { scaleItem } = tournamentEngine.getParticipantScaleItem({
-  participantId: 'player-123',
+  participantId,
   scaleAttributes: {
     scaleType: 'RATING',
     scaleName: 'WTN',
@@ -408,29 +410,38 @@ Organizations often have proprietary methods for determining seed order, especia
 
 **API Reference:** [getParticipantScaleItem](/docs/governors/query-governor#getparticipantscaleitem)
 
-```js
+```ts
+import { fixtures, tournamentEngine } from 'competition-factory';
+
 // Step 1: Get entries and seeds count
 const { seedsCount, stageEntries } = tournamentEngine.getEntriesAndSeedsCount({
-  policyDefinitions: POLICY_SEEDING,
+  policyDefinitions: fixtures.policies.POLICY_SEEDING_DEFAULT,
   eventId,
-  stage,
+  stage: 'MAIN',
 });
+
+// each entered participant's WTN singles rating: { wtnRating, confidence }
+const { participants: entered } = tournamentEngine.getParticipants({
+  participantFilters: { participantIds: stageEntries.map((entry) => entry.participantId) },
+  withScaleValues: true,
+});
+const wtnOf = (participant) => participant.ratings?.SINGLES?.find(({ scaleName }) => scaleName === 'WTN')?.scaleValue;
 
 // Step 2: Implement custom sorting logic
 // Group participants by rating confidence bands (high, medium, low)
+const getConfidenceBand = (confidence) => (confidence >= 80 ? 'high' : confidence >= 50 ? 'medium' : 'low');
 const bandedParticipants = { high: [], medium: [], low: [] };
-for (const participant of entries) {
-  const rating = participant.ratings?.wtn;
-  const confidence = rating?.confidence ?? 100;
-  const band = getConfidenceBand(confidence); // 'high', 'medium', or 'low'
-  bandedParticipants[band].push(participant);
+for (const participant of entered) {
+  const confidence = wtnOf(participant)?.confidence ?? 0;
+  bandedParticipants[getConfidenceBand(confidence)].push(participant);
 }
 
-// Sort within each confidence band, then concatenate
+// Sort within each confidence band (a lower WTN is stronger), then concatenate
+const byRating = (a, b) => (wtnOf(a)?.wtnRating ?? 99) - (wtnOf(b)?.wtnRating ?? 99);
 const scaledEntries = [
-  ...bandedParticipants.high.sort((a, b) => a.ratings.wtn.rating - b.ratings.wtn.rating),
-  ...bandedParticipants.medium.sort((a, b) => a.ratings.wtn.rating - b.ratings.wtn.rating),
-  ...bandedParticipants.low.sort((a, b) => a.ratings.wtn.rating - b.ratings.wtn.rating),
+  ...bandedParticipants.high.sort(byRating),
+  ...bandedParticipants.medium.sort(byRating),
+  ...bandedParticipants.low.sort(byRating),
 ].slice(0, seedsCount);
 
 // Step 3: Generate seeding scale items
@@ -466,8 +477,9 @@ For simpler cases where standard sorting by a scale value is sufficient, use `ge
 
 **API Reference:** [setParticipantScaleItems](/docs/governors/participant-governor#setparticipantscaleitems)
 
-```js
+```ts
 // Step 1: Get scaled entries sorted by scale value
+const stage = 'MAIN';
 const { scaledEntries } = tournamentEngine.getScaledEntries({
   eventId,
   stage,
@@ -480,9 +492,9 @@ const { scaledEntries } = tournamentEngine.getScaledEntries({
   sortDescending: true, // highest rating first
 });
 
-// Step 2: Get seeds count
-const { seedsCount } = tournamentEngine.getEntriesAndSeedsCount({
-  policyDefinitions: POLICY_SEEDING,
+// Step 2: Get seeds count, and the stage's entries (every entry receives a SEEDING item: unseeded ones none)
+const { seedsCount, stageEntries } = tournamentEngine.getEntriesAndSeedsCount({
+  policyDefinitions: POLICY_SEEDING_DEFAULT,
   eventId,
   stage,
 });
@@ -497,6 +509,7 @@ const { scaleItemsWithParticipantIds } = tournamentEngine.generateSeedingScaleIt
     eventType: 'SINGLES',
   },
   scaledEntries: topEntries,
+  stageEntries, // required: the entries that receive a SEEDING item
   seedsCount,
   scaleName: eventId,
 });
@@ -520,12 +533,12 @@ nothing; save it with `setParticipantScaleItems`. A seeding policy and a draw si
 
 **API Reference:** [setParticipantScaleItems](/docs/governors/participant-governor#setparticipantscaleitems)
 
-```js
+```ts
 import { fixtures, tournamentEngine } from 'competition-factory';
 
 // Generate seeding from WTN ratings
 const { scaleItemsWithParticipantIds, error } = tournamentEngine.autoSeeding({
-  eventId: 'singles-main',
+  eventId,
   drawSize: 32,
   scaleAttributes: {
     scaleType: 'RATING',
@@ -541,8 +554,10 @@ if (!error) tournamentEngine.setParticipantScaleItems({ scaleItemsWithParticipan
 
 **Limitations:**
 
-- Uses default sorting (ascending/descending based on scaleType)
-- No support for custom sorting logic (confidence bands, multiple scales, etc.)
+- Sorts ascending by default, whatever the scaleType (lowest value seeded first); pass `sortDescending: true` (or
+  `scaleAttributes.ascending: false`) to seed the highest value first
+- A custom comparator can be passed as `scaleSortMethod`; logic that combines several scales or bands (confidence
+  bands, multiple scales, etc.) is better done client-side, as above
 - Best for simple single-scale seeding scenarios
 
 **See:** [Auto Seeding](/docs/governors/draws-governor#autoseeding) for complete documentation.
@@ -559,13 +574,12 @@ type ScaleAttributes = {
   scaleName: string;
   eventType: 'SINGLES' | 'DOUBLES' | 'TEAM';
   accessor?: string; // For complex scaleValue objects
-  scaleDate?: string; // Optional date constraint
 };
 ```
 
 ### Basic Matching
 
-```js
+```ts
 const scaleAttributes = {
   scaleType: 'RATING',
   scaleName: 'WTN',
@@ -574,7 +588,7 @@ const scaleAttributes = {
 
 // Finds the most recent WTN singles rating
 const { scaleItem } = tournamentEngine.getParticipantScaleItem({
-  participantId: 'player-123',
+  participantId,
   scaleAttributes,
 });
 ```
@@ -585,7 +599,7 @@ When scale values are objects, use accessor to specify the value location:
 
 **API Reference:** [getParticipantScaleItem](/docs/governors/query-governor#getparticipantscaleitem)
 
-```js
+```ts
 const scaleAttributes = {
   scaleType: 'RATING',
   scaleName: 'NTRP',
@@ -593,13 +607,25 @@ const scaleAttributes = {
   accessor: 'ntrpRating', // Extract this property from scaleValue object
 };
 
+tournamentEngine.setParticipantScaleItem({
+  participantId,
+  scaleItem: {
+    scaleType: 'RATING',
+    scaleValue: { ntrpRating: 4.5, ratingYear: '2024' },
+    scaleName: 'NTRP',
+    eventType: 'DOUBLES',
+    scaleDate: '2024-01-01',
+  },
+});
+
 const { scaleItem } = tournamentEngine.getParticipantScaleItem({
-  participantId: 'player-123',
+  participantId,
   scaleAttributes,
 });
 
-// scaleItem.scaleValue = { ntrpRating: 4.5, ratingYear: '2024', ... }
-// Accessor 'ntrpRating' extracts 4.5 as the comparison value
+// With the accessor, scaleValue is the extracted value and rawValue the stored object
+expect(scaleItem.scaleValue).toBe(4.5);
+expect(scaleItem.rawValue).toEqual({ ntrpRating: 4.5, ratingYear: '2024' });
 ```
 
 **See:** [Accessors](./accessors.mdx) for comprehensive accessor documentation.
@@ -610,11 +636,13 @@ const { scaleItem } = tournamentEngine.getParticipantScaleItem({
 
 **API Reference:** [getParticipantScaleItem](/docs/governors/query-governor#getparticipantscaleitem)
 
-```js
+```ts
 // Add participants with ratings
 const participants = [
   {
     participantId: 'player-1',
+    participantType: 'INDIVIDUAL',
+    participantRole: 'COMPETITOR',
     person: {
       standardGivenName: 'Roger',
       standardFamilyName: 'Federer',
@@ -622,6 +650,8 @@ const participants = [
   },
   {
     participantId: 'player-2',
+    participantType: 'INDIVIDUAL',
+    participantRole: 'COMPETITOR',
     person: {
       standardGivenName: 'Rafael',
       standardFamilyName: 'Nadal',
@@ -661,13 +691,13 @@ tournamentEngine.setParticipantScaleItem({
 
 **API Reference:** [setParticipantScaleItem](/docs/governors/participant-governor#setparticipantscaleitem)
 
-```js
+```ts
 // Set ATP rankings
 const rankings = [
-  { participantId: 'player-1', ranking: 1 },
-  { participantId: 'player-2', ranking: 2 },
-  { participantId: 'player-3', ranking: 5 },
-  { participantId: 'player-4', ranking: 8 },
+  { participantId: participantIds[0], ranking: 1 },
+  { participantId: participantIds[1], ranking: 2 },
+  { participantId: participantIds[2], ranking: 5 },
+  { participantId: participantIds[3], ranking: 8 },
 ];
 
 rankings.forEach(({ participantId, ranking }) => {
@@ -685,7 +715,7 @@ rankings.forEach(({ participantId, ranking }) => {
 
 // Seed from rankings, then save the seeding
 const { scaleItemsWithParticipantIds } = tournamentEngine.autoSeeding({
-  eventId: 'singles-main',
+  eventId,
   drawSize: 32,
   scaleAttributes: { scaleType: 'RANKING', scaleName: 'ATP', eventType: 'SINGLES' },
   policyDefinitions: fixtures.policies.POLICY_SEEDING_DEFAULT,
@@ -701,7 +731,7 @@ Maintain ratings in different systems:
 
 **API Reference:** [autoSeeding](/docs/governors/draws-governor#autoseeding)
 
-```js
+```ts
 const multipleRatings = [
   {
     scaleType: 'RATING',
@@ -727,12 +757,12 @@ const multipleRatings = [
 ];
 
 tournamentEngine.setParticipantScaleItems({
-  scaleItemsWithParticipantIds: [{ participantId: 'player-123', scaleItems: multipleRatings }],
+  scaleItemsWithParticipantIds: [{ participantId, scaleItems: multipleRatings }],
 });
 
 // Retrieve specific rating
 const { scaleItem: wtn } = tournamentEngine.getParticipantScaleItem({
-  participantId: 'player-123',
+  participantId,
   scaleAttributes: {
     scaleType: 'RATING',
     scaleName: 'WTN',
@@ -741,7 +771,7 @@ const { scaleItem: wtn } = tournamentEngine.getParticipantScaleItem({
 });
 
 const { scaleItem: utr } = tournamentEngine.getParticipantScaleItem({
-  participantId: 'player-123',
+  participantId,
   scaleAttributes: {
     scaleType: 'RATING',
     scaleName: 'UTR',
@@ -758,23 +788,27 @@ Participants can have different ratings for each event type:
 
 **API Reference:** [getParticipantScaleItem](/docs/governors/query-governor#getparticipantscaleitem)
 
-```js
+```ts
 tournamentEngine.setParticipantScaleItems({
-  participantId: 'player-123',
-  scaleItems: [
+  scaleItemsWithParticipantIds: [
     {
-      scaleType: 'RATING',
-      scaleValue: 9.2,
-      scaleName: 'WTN',
-      eventType: 'SINGLES',
-      scaleDate: '2024-06-15',
-    },
-    {
-      scaleType: 'RATING',
-      scaleValue: 8.7, // Different rating for doubles
-      scaleName: 'WTN',
-      eventType: 'DOUBLES',
-      scaleDate: '2024-06-15',
+      participantId,
+      scaleItems: [
+        {
+          scaleType: 'RATING',
+          scaleValue: 9.2,
+          scaleName: 'WTN',
+          eventType: 'SINGLES',
+          scaleDate: '2024-06-15',
+        },
+        {
+          scaleType: 'RATING',
+          scaleValue: 8.7, // Different rating for doubles
+          scaleName: 'WTN',
+          eventType: 'DOUBLES',
+          scaleDate: '2024-06-15',
+        },
+      ],
     },
   ],
 });
@@ -788,7 +822,7 @@ tournamentEngine.setParticipantScaleItems({
 
 **API Reference:** [setParticipantScaleItems](/docs/governors/participant-governor#setparticipantscaleitems)
 
-```js
+```ts
 // ✓ CORRECT - ISO 8601 format (YYYY-MM-DD)
 const scaleDate = '2024-06-15';
 
@@ -811,7 +845,7 @@ const badDate4 = '2024.06.15'; // Dot format - not supported
 
 Use consistent scale names across your tournament:
 
-```js
+```ts
 // Define constants for scale names
 const SCALE_NAMES = {
   WTN: 'WTN',
@@ -835,10 +869,10 @@ const scaleItem = {
 
 Ensure scale items match the event they're used for:
 
-```js
+```ts
 // For singles event, use singles ratings
 tournamentEngine.autoSeeding({
-  eventId: 'singles-event',
+  eventId,
   drawSize: 32,
   scaleAttributes: {
     scaleType: 'RATING',
@@ -851,11 +885,14 @@ tournamentEngine.autoSeeding({
 
 ### Complex Values with Accessors
 
-When using object scale values, always provide accessor for operations:
+When using object scale values, always provide accessor for operations. An object value is read only at its
+accessor — the one the call passes (`accessor`, or `scaleAttributes.accessor`), else the scale's declared `accessor`
+in `ratingsParameters` (`wtnRating` for WTN). No other property is read in its place, so a custom scale whose values
+are objects, with no declared accessor, needs one passed: without it every value is unrated.
 
 **API Reference:** [autoSeeding](/docs/governors/draws-governor#autoseeding)
 
-```js
+```ts
 // Complex scale value
 const scaleItem = {
   scaleType: 'RATING',
@@ -884,12 +921,15 @@ Scale values are not consistently numeric across data sources, and getting the
 coercion wrong is silent rather than loud. Use the exported helper rather than
 writing the extraction by hand:
 
-```js
+```ts
 import { resolveScaleValueNumber, hasScaleValueNumber } from 'competition-factory';
 
 resolveScaleValueNumber({ utrRating: '12.48' }, { scaleName: 'UTR' }); // 12.48
 resolveScaleValueNumber({ utrRating: '' }, { scaleName: 'UTR' }); // undefined
 resolveScaleValueNumber(0); // 0
+resolveScaleValueNumber({ confidence: 80 }, { scaleName: 'WTN' }); // undefined: WTN is read at wtnRating only
+resolveScaleValueNumber({ rating: 4.5 }, { accessor: 'rating' }); // 4.5
+resolveScaleValueNumber({ rating: 4.5 }); // undefined: no accessor to read it at
 ```
 
 Three properties matter, and each corresponds to a defect this helper exists to

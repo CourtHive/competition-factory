@@ -8,7 +8,7 @@ League profiles enable generation of round-robin team league structures through 
 
 ## Basic Usage
 
-```js
+```ts
 const { tournamentRecord, eventIds, drawIds, venueIds } = mocksEngine.generateTournamentRecord({
   startDate: '2024-01-01',
   endDate: '2024-06-30',
@@ -91,7 +91,7 @@ By default a league is paired by **DrawMatic**, which avoids repeat opponents pr
 guarantee that every team meets every other team. Supply a `pairingProfile` to generate a true round robin
 schedule instead — determined in full before play, which is what a published league fixture list requires:
 
-```js
+```ts
 mocksEngine.generateTournamentRecord({
   leagueProfiles: [
     {
@@ -109,7 +109,7 @@ mocksEngine.generateTournamentRecord({
 With a `pairingProfile`, `roundsCount` becomes an optional **truncation** to a partial round robin rather
 than the number of rounds to generate:
 
-```js
+```ts
 {
   teamsCount: 12,
   pairingProfile: { shape: ROUND_ROBIN },
@@ -127,7 +127,7 @@ public data, and inventing placeholder persons would fabricate what the source d
 competition is a **legitimate shape**, not a degraded record: TEAM participants that enumerate no
 individuals at all.
 
-```js
+```ts
 mocksEngine.generateTournamentRecord({
   leagueProfiles: [
     {
@@ -177,7 +177,7 @@ When `teamProfiles` include `venueIds`, those venue IDs are collected and venues
 
 A single tournament can contain multiple leagues. Each league profile generates its own event, draw, and set of team participants:
 
-```js
+```ts
 mocksEngine.generateTournamentRecord({
   startDate: '2024-01-01',
   endDate: '2024-06-30',
@@ -203,7 +203,7 @@ mocksEngine.generateTournamentRecord({
 
 ## Complete Example
 
-```js
+```ts
 import { participantConstants, tournamentEngine, genderConstants, mocksEngine } from 'competition-factory';
 import { resolveTieFormat } from '@courthive/competition-catalogue';
 

@@ -124,43 +124,37 @@ The **NICKNAME** action sets `participantOtherName` on the participant. When pre
 
 ## Default Policy
 
-```js
+```ts
 import { fixtures } from 'competition-factory';
 const { POLICY_POSITION_ACTIONS_DEFAULT } = fixtures.policies;
 
 // Default policy:
 // - All actions enabled for QUALIFYING and MAIN stage 1
 // - Limited actions (NICKNAME, PENALTY, QUALIFIER, ASSIGN_QUALIFIER, SEED_VALUE) for other stages
-{
+expect(POLICY_POSITION_ACTIONS_DEFAULT).toEqual({
   positionActions: {
     policyName: 'positionActionsDefault',
 
     enabledStructures: [
       {
-        stages: ['QUALIFYING', 'MAIN'],      // First stage of QUALIFYING and MAIN
+        stages: ['QUALIFYING', 'MAIN'], // First stage of QUALIFYING and MAIN
         stageSequences: [1],
-        enabledActions: [],                   // All actions enabled
-        disabledActions: []
+        enabledActions: [], // All actions enabled
+        disabledActions: [],
       },
       {
-        stages: [],                           // All other stages
-        stageSequences: [],                   // All sequences
-        enabledActions: [
-          'NICKNAME',
-          'PENALTY',
-          'QUALIFIER',
-          'ASSIGN_QUALIFIER',
-          'SEED_VALUE'
-        ],
-        disabledActions: []
-      }
+        stages: [], // All other stages
+        stageSequences: [], // All sequences
+        enabledActions: ['NICKNAME', 'PENALTY', 'QUALIFIER', 'ASSIGN_QUALIFIER', 'SEED_VALUE'],
+        disabledActions: [],
+      },
     ],
 
     disabledStructures: [],
     otherFlightEntries: false,
-    activePositionOverrides: []
-  }
-}
+    activePositionOverrides: [],
+  },
+});
 ```
 
 ---
@@ -169,7 +163,7 @@ const { POLICY_POSITION_ACTIONS_DEFAULT } = fixtures.policies;
 
 ### 1. Default Policy
 
-```js
+```ts
 import { fixtures } from 'competition-factory';
 const { POLICY_POSITION_ACTIONS_DEFAULT } = fixtures.policies;
 
@@ -181,61 +175,60 @@ tournamentEngine.attachPolicies({
 
 ### 2. No Movement Policy
 
-```js
+```ts
 import { fixtures } from 'competition-factory';
 const { POLICY_POSITION_ACTIONS_NO_MOVEMENT } = fixtures.policies;
 
 // Only allow seeding and metadata changes - no participant movement
 // Useful for: Locked draws, seeding-only phases
-{
+expect(POLICY_POSITION_ACTIONS_NO_MOVEMENT).toEqual({
   positionActions: {
     policyName: 'positionActionsNoMovement',
-    enabledStructures: [{
-      stages: [],
-      stageSequences: [],
-      enabledActions: ['SEED_VALUE', 'NICKNAME', 'PENALTY'],
-      disabledActions: []
-    }]
-  }
-}
+    enabledStructures: [
+      {
+        stages: [],
+        stageSequences: [],
+        enabledActions: ['SEED_VALUE', 'NICKNAME', 'PENALTY'],
+        disabledActions: [],
+      },
+    ],
+  },
+});
 ```
 
 ### 3. Disabled Policy
 
-```js
+```ts
 import { fixtures } from 'competition-factory';
 const { POLICY_POSITION_ACTIONS_DISABLED } = fixtures.policies;
 
 // Completely disable all position actions
 // Useful for: Published draws, live tournaments
-{
+expect(POLICY_POSITION_ACTIONS_DISABLED).toEqual({
   positionActions: {
     policyName: 'positionActionsDisabled',
-    enabledStructures: false  // Disables all actions
-  }
-}
+    enabledStructures: false, // Disables all actions
+  },
+});
 ```
 
 ### 4. Unrestricted Policy
 
-```js
+```ts
 import { fixtures } from 'competition-factory';
 const { POLICY_POSITION_ACTIONS_UNRESTRICTED } = fixtures.policies;
 
 // Allow all actions everywhere, even when positions are active
 // Useful for: Testing, emergency modifications, flexible club tournaments
-{
+expect(POLICY_POSITION_ACTIONS_UNRESTRICTED).toEqual({
   positionActions: {
     policyName: 'positionActionsUnrestricted',
-    enabledStructures: [],                  // Empty = all structures
-    otherFlightEntries: true,               // Allow cross-flight alternates
-    disableRoundRestrictions: true,         // Qualifiers can go anywhere
-    activePositionOverrides: [
-      'SEED_VALUE',
-      'REMOVE_SEED'
-    ]
-  }
-}
+    enabledStructures: [], // Empty = all structures
+    otherFlightEntries: true, // Allow cross-flight alternates
+    disableRoundRestrictions: true, // Qualifiers can go anywhere
+    activePositionOverrides: ['SEED_VALUE', 'REMOVE_SEED'],
+  },
+});
 ```
 
 ---
@@ -244,7 +237,7 @@ const { POLICY_POSITION_ACTIONS_UNRESTRICTED } = fixtures.policies;
 
 ### Disable All Position Actions
 
-```js
+```ts
 import { policyConstants } from 'competition-factory';
 const { POLICY_TYPE_POSITION_ACTIONS } = policyConstants;
 
@@ -271,7 +264,7 @@ const { validActions } = tournamentEngine.positionActions({
 
 ### Enable Only Seeding Operations
 
-```js
+```ts
 // Allow only seeding - useful when finalizing seeds before publishing
 const seedingOnlyPolicy = {
   [POLICY_TYPE_POSITION_ACTIONS]: {
@@ -289,7 +282,7 @@ const seedingOnlyPolicy = {
 
 ### Enable Actions for Specific Stage
 
-```js
+```ts
 // Enable all actions only in consolation structures
 const consolationPolicy = {
   [POLICY_TYPE_POSITION_ACTIONS]: {
@@ -311,7 +304,7 @@ const consolationPolicy = {
 
 ### Stage-Specific Action Control
 
-```js
+```ts
 // Different action sets for different stages
 const stageSpecificPolicy = {
   [POLICY_TYPE_POSITION_ACTIONS]: {
@@ -342,7 +335,7 @@ const stageSpecificPolicy = {
 
 ### Disable Specific Actions
 
-```js
+```ts
 // Enable most actions but specifically disable swapping
 const noSwapPolicy = {
   [POLICY_TYPE_POSITION_ACTIONS]: {
@@ -364,19 +357,21 @@ const noSwapPolicy = {
 
 ### Active Position Overrides
 
-```js
+```ts
 // Allow seeding even after matches have been played
-const liveSeeding Policy = {
+const liveSeedingPolicy = {
   [POLICY_TYPE_POSITION_ACTIONS]: {
     policyName: 'Live Seeding',
-    enabledStructures: [{
-      stages: ['MAIN'],
-      stageSequences: [1],
-      enabledActions: ['SEED_VALUE', 'REMOVE_SEED']
-    }],
+    enabledStructures: [
+      {
+        stages: ['MAIN'],
+        stageSequences: [1],
+        enabledActions: ['SEED_VALUE', 'REMOVE_SEED'],
+      },
+    ],
     // These actions work even when drawPositions are active (have completed matches)
-    activePositionOverrides: ['SEED_VALUE', 'REMOVE_SEED']
-  }
+    activePositionOverrides: ['SEED_VALUE', 'REMOVE_SEED'],
+  },
 };
 
 // Now seeding can be modified after first round completes
@@ -384,7 +379,7 @@ const liveSeeding Policy = {
 
 ### Multiple Stage Sequences
 
-```js
+```ts
 // Different policies for qualification rounds vs main qualifying
 const multiQualifyingPolicy = {
   [POLICY_TYPE_POSITION_ACTIONS]: {
@@ -415,7 +410,7 @@ const multiQualifyingPolicy = {
 
 ### Professional Tournament (Strict Control)
 
-```js
+```ts
 // Professional tournament with published draws - very restrictive
 const proTournamentPolicy = {
   [POLICY_TYPE_POSITION_ACTIONS]: {
@@ -447,7 +442,7 @@ const proTournamentPolicy = {
 
 ### Club Tournament (Flexible)
 
-```js
+```ts
 // Flexible club tournament - allow modifications as needed
 const clubPolicy = {
   [POLICY_TYPE_POSITION_ACTIONS]: {
@@ -466,7 +461,7 @@ const clubPolicy = {
 
 ### Draw Construction Phase
 
-```js
+```ts
 // Maximum flexibility during draw construction
 const constructionPolicy = {
   [POLICY_TYPE_POSITION_ACTIONS]: {
@@ -486,7 +481,7 @@ const constructionPolicy = {
 
 ### Live Tournament (Locked)
 
-```js
+```ts
 // Tournament in progress - lock down all positions
 const livePolicy = {
   [POLICY_TYPE_POSITION_ACTIONS]: {
@@ -541,7 +536,7 @@ types as `positionActionConstants` defines them, and three are read:
   over the results recorded at their new seat, including a `WALKOVER` or `DEFAULTED` recorded there. An active seat
   is not offered for a swap with a BYE, an empty seat or a seat waiting for a qualifier.
 
-```js
+```ts
 // Enable seeding after play has begun in the structure, and swaps at active seats
 activePositionOverrides: [SEED_VALUE, REMOVE_SEED, SWAP_PARTICIPANTS];
 ```
@@ -574,7 +569,7 @@ placement or giving it back is the operator's decision, so the engine does not g
 
 The **BYE** offered at such an empty seat says so: its payload carries `preserveScheduling` with no value.
 
-```js
+```ts
 {
   type: 'BYE',
   method: 'assignDrawPositionBye',
@@ -626,7 +621,10 @@ qualifier.
 
 ## Using positionActions
 
-```js
+```ts
+import { fixtures } from 'competition-factory';
+const { POLICY_POSITION_ACTIONS_DEFAULT } = fixtures.policies;
+
 // Get available actions for a specific draw position
 const {
   validActions, // Array of available actions
@@ -635,7 +633,7 @@ const {
   isDrawPosition, // Boolean - is valid draw position?
   isByePosition, // Boolean - is position a BYE?
 } = tournamentEngine.positionActions({
-  policyDefinitions, // Optional - override default policy
+  policyDefinitions: POLICY_POSITION_ACTIONS_DEFAULT, // Optional - override attached policy
   drawPosition: 3, // Required - position to query
   structureId, // Required - structure identifier
   drawId, // Required - draw identifier
@@ -647,16 +645,17 @@ const {
   method, // Engine method name to execute action
   payload, // Parameters for method
   participant, // Current participant (if any)
-  availableParticipants, // Participants available for this action
   willDisableLinks, // Boolean - will this affect linked structures?
-} = validAction;
+} = validActions[0];
+// plus, by action type, what it can be completed with: availableAssignments (SWAP), availableAlternates (ALTERNATE),
+// availableLuckyLosers (LUCKY_LOSER), qualifyingParticipants (QUALIFIER), participantsAvailable (ASSIGN), ...
 ```
 
 ---
 
 ## Executing Position Actions
 
-```js
+```ts
 // 1. Get available actions
 const { validActions } = tournamentEngine.positionActions({
   drawPosition: 5,
@@ -702,45 +701,77 @@ Position actions policy evaluation follows this precedence:
 
 ### Scenario 1: Tournament Not Started
 
-```js
-// No matches played - all policy actions available
-positionActions({ drawPosition: 1, structureId, drawId });
-// → Returns all enabled actions (seeding, swap, assign, etc.)
+```ts
+// The participant at this position has not played - all policy actions available
+const { validActions } = tournamentEngine.positionActions({ drawPosition: 5, structureId, drawId });
+expect(validActions.map((action) => action.type)).toEqual(
+  expect.arrayContaining(['REMOVE', 'WITHDRAW', 'BYE', 'SWAP']),
+);
+// → Returns all enabled actions that apply (remove, withdraw, BYE, swap, etc.)
 ```
 
 ### Scenario 2: First Round Complete
 
-```js
-// First round finished - active positions restricted
-positionActions({ drawPosition: 1, structureId, drawId });
-// → Returns: ['NICKNAME', 'PENALTY']
+```ts
+// A first-round matchUp finished - its positions are active and restricted
+const active = tournamentEngine.positionActions({ drawPosition: 1, structureId, drawId });
+expect(active.validActions.map((action) => action.type)).toEqual(['PENALTY', 'NICKNAME']);
 // (position 1 participant has played - is active)
 
-positionActions({ drawPosition: 17, structureId, drawId });
+const inactive = tournamentEngine.positionActions({ drawPosition: 9, structureId, drawId });
+expect(inactive.validActions.map((action) => action.type)).toContain('SWAP');
 // → Returns all enabled actions
-// (position 17 hasn't played yet - is inactive)
+// (position 9 hasn't played yet - is inactive)
 ```
 
 ### Scenario 3: Consolation Structure
 
-```js
-// Consolation structures typically have limited actions (default policy)
-positionActions({
-  drawPosition: 1,
-  structureId: consolationStructureId,
+```ts
+import { mocksEngine, tournamentEngine } from 'competition-factory';
+
+// Consolation structures have limited actions (default policy)
+const {
+  drawIds: [drawId],
+} = mocksEngine.generateTournamentRecord({
+  drawProfiles: [
+    {
+      drawSize: 8,
+      drawType: 'FIRST_MATCH_LOSER_CONSOLATION',
+      outcomes: [{ roundNumber: 1, roundPosition: 1, scoreString: '6-1 6-1', winningSide: 1 }],
+    },
+  ],
+  setState: true,
+});
+const { drawDefinition } = tournamentEngine.getEvent({ drawId });
+const consolation = drawDefinition.structures.find((structure) => structure.stage === 'CONSOLATION');
+// the seat the first-round loser was fed into
+const { drawPosition } = consolation.positionAssignments.find((assignment) => assignment.participantId);
+
+const { validActions } = tournamentEngine.positionActions({
+  structureId: consolation.structureId,
+  drawPosition,
   drawId,
 });
-// → Returns: ['NICKNAME', 'PENALTY', 'QUALIFIER']
+expect(validActions.map((action) => action.type)).toEqual(['PENALTY', 'NICKNAME']);
+// QUALIFIER, ASSIGN_QUALIFIER and SEED_VALUE are also enabled, but offered only where they apply
 ```
 
 ### Scenario 4: BYE Position
 
-```js
+```ts
+import { mocksEngine, tournamentEngine } from 'competition-factory';
+
+// 30 participants in a 32 draw: the top two seats' opponents are BYEs
+const {
+  drawIds: [drawId],
+} = mocksEngine.generateTournamentRecord({ drawProfiles: [{ drawSize: 32, participantsCount: 30 }], setState: true });
+const { structureId } = tournamentEngine.getEvent({ drawId }).drawDefinition.structures[0];
+
 // BYE positions can't be withdrawn, but can be replaced
-positionActions({ drawPosition: 2, structureId, drawId });
-// isByePosition: true
-// validActions: excludes 'WITHDRAW'
-// includes: 'REMOVE', 'ASSIGN'
+const { isByePosition, validActions } = tournamentEngine.positionActions({ drawPosition: 2, structureId, drawId });
+expect(isByePosition).toEqual(true);
+expect(validActions.map((action) => action.type)).toEqual(['REMOVE', 'SWAP', 'ALTERNATE']);
+// excludes 'WITHDRAW'; 'ASSIGN' is offered only while unplaced entries remain
 ```
 
 ---
@@ -749,7 +780,7 @@ positionActions({ drawPosition: 2, structureId, drawId });
 
 ### Test 1: Verify Default Policy Behavior
 
-```js
+```ts
 import { expect, it } from 'vitest';
 import { mocksEngine, tournamentEngine } from 'competition-factory';
 
@@ -783,7 +814,7 @@ it('default policy allows all actions in main draw stage 1', () => {
 
 ### Test 2: Verify Active Position Restrictions
 
-```js
+```ts
 it('restricts actions for active draw positions', () => {
   const { drawIds, tournamentRecord } = mocksEngine.generateTournamentRecord({
     drawProfiles: [
@@ -829,7 +860,7 @@ it('restricts actions for active draw positions', () => {
 
 ### Test 3: Verify Custom Policy
 
-```js
+```ts
 import { policyConstants } from 'competition-factory';
 const { POLICY_TYPE_POSITION_ACTIONS } = policyConstants;
 
@@ -875,7 +906,7 @@ it('respects custom policy definitions', () => {
 
 ### Test 4: Verify Disabled Policy
 
-```js
+```ts
 import { fixtures } from 'competition-factory';
 const { POLICY_POSITION_ACTIONS_DISABLED } = fixtures.policies;
 

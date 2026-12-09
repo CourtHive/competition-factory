@@ -1,5 +1,6 @@
 import { nonTeamTieFormatRefusal } from '@Validators/nonTeamTieFormat';
 import { categoryTypeRefusal } from '@Validators/categoryTypeRefusal';
+import { checkSuppliedUnifiedIds } from '@Mutate/base/unifiedIds';
 import { eventTypeRefusal } from '@Validators/eventTypeRefusal';
 import { nowIso } from '@Tools/clock';
 import { UUID } from '@Tools/UUID';
@@ -33,7 +34,12 @@ export function createSanctioningRecord({
   sanctioningTier,
   sanctioningPolicy,
   extensions,
-}: CreateSanctioningRecordArgs): { error?: ErrorType; sanctioningRecord?: SanctioningRecord; success?: boolean } {
+}: CreateSanctioningRecordArgs): {
+  sanctioningRecord?: SanctioningRecord;
+  success?: boolean;
+  error?: ErrorType;
+  info?: string;
+} {
   if (!governingBodyId) return { error: INVALID_VALUES, context: { message: 'Missing governingBodyId' } } as any;
   if (!applicant) return { error: INVALID_VALUES, context: { message: 'Missing applicant' } } as any;
   if (!proposal) return { error: INVALID_VALUES, context: { message: 'Missing proposal' } } as any;
@@ -46,8 +52,9 @@ export function createSanctioningRecord({
   if (!Array.isArray(proposal.events) || proposal.events.length === 0)
     return { error: INVALID_VALUES, context: { message: 'Proposal must include at least one event' } } as any;
 
-  // each proposal becomes an event on activation, so its eventType must be an EventTypeEnum member; and a tieFormat
-  // describes a TEAM tie, so an event proposal of another type that carries one is refused
+  // each proposal becomes an event on activation, so its eventType must be an EventTypeEnum member; a tieFormat
+  // describes a TEAM tie, so an event proposal of another type that carries one is refused; and its eventOtherIds
+  // become the event's, so they are held to the Unified*ID rule (each names its organisationId, at most one isOrigin)
   for (const eventProposal of proposal.events) {
     const typeRefusal = eventTypeRefusal(eventProposal.eventType);
     if (typeRefusal) return typeRefusal;
@@ -55,6 +62,8 @@ export function createSanctioningRecord({
     if (categoryRefusal) return categoryRefusal;
     const tieFormatRefusal = nonTeamTieFormatRefusal(eventProposal, eventProposal.eventType);
     if (tieFormatRefusal) return tieFormatRefusal as any;
+    const otherIdsCheck = checkSuppliedUnifiedIds(eventProposal.eventOtherIds);
+    if (otherIdsCheck?.error) return otherIdsCheck;
   }
 
   const now = nowIso();

@@ -18,6 +18,7 @@ type TakeUUIDArgs = {
    */
   uuids?: string[];
   prefix?: string;
+  random?: () => number; // the source a minted id is drawn from
 };
 
 /**
@@ -34,8 +35,11 @@ type TakeUUIDArgs = {
  * So: pool absent → mint. Pool present with entries → draw. Pool present and
  * empty → `INSUFFICIENT_UUIDS`.
  */
-export function takeUUID({ uuids, prefix }: TakeUUIDArgs): { uuid?: string; error?: typeof INSUFFICIENT_UUIDS } {
-  if (uuids === undefined) return { uuid: UUID(prefix) };
+export function takeUUID({ uuids, prefix, random }: TakeUUIDArgs): {
+  uuid?: string;
+  error?: typeof INSUFFICIENT_UUIDS;
+} {
+  if (uuids === undefined) return { uuid: UUID(prefix, random) };
 
   const uuid = uuids.pop();
   if (uuid === undefined) return { error: INSUFFICIENT_UUIDS };

@@ -34,7 +34,7 @@ The factory is **agnostic to user identity**. It stores locks as [extensions](./
 
 Mutation locks are opt-in. The feature activates automatically when `addMutationLock` is called — there is no separate setup step.
 
-```js
+```ts
 // This single call enables the feature and creates the lock
 engine.addMutationLock({
   scope: 'SCHEDULING',
@@ -63,40 +63,42 @@ tournamentRecord        ← tournament-level lock blocks everything
 
 ### Example: Draw-Scoped Scoring Lock
 
-```js
+```ts
 // Lock scoring on a specific draw
 engine.addMutationLock({
   scope: 'SCORING',
   lockToken: 'scorer-abc',
-  drawId: 'draw-123',
+  drawId,
 });
 
 // This call is BLOCKED (no lockToken)
-engine.setMatchUpStatus({
-  matchUpId: 'match-1',
-  drawId: 'draw-123',
+const blocked = engine.setMatchUpStatus({
+  matchUpId,
+  drawId,
   outcome: { matchUpStatus: 'COMPLETED', winningSide: 1 },
 });
 // → { error: MUTATION_LOCKED }
 
 // This call PASSES (correct lockToken)
-engine.setMatchUpStatus({
-  matchUpId: 'match-1',
-  drawId: 'draw-123',
+const passed = engine.setMatchUpStatus({
+  matchUpId,
+  drawId,
   outcome: { matchUpStatus: 'COMPLETED', winningSide: 1 },
   lockToken: 'scorer-abc',
 });
 // → { success: true }
+expect(blocked.error).toEqual(MUTATION_LOCKED);
+expect(passed.success).toBe(true);
 ```
 
 ### Example: Event-Level Lock
 
-```js
+```ts
 // Lock scoring for all draws in an event
 engine.addMutationLock({
   scope: 'SCORING',
   lockToken: 'event-admin-token',
-  eventId: 'event-456',
+  eventId,
 });
 
 // Scoring any matchUp in any draw within this event requires the token
@@ -104,7 +106,7 @@ engine.addMutationLock({
 
 ### Example: Tournament-Level Lock
 
-```js
+```ts
 // Lock all scheduling across the tournament
 engine.addMutationLock({
   scope: 'SCHEDULING',
@@ -145,7 +147,7 @@ Methods not in the scope map (queries, lock management methods) are **never bloc
 
 For fine-grained control, a lock can specify a `methods` array to restrict only specific methods within a scope:
 
-```js
+```ts
 // Block only draw deletion, not other event mutations
 engine.addMutationLock({
   scope: 'EVENTS',
@@ -158,11 +160,11 @@ engine.addEvent({ event: { eventName: 'New Event', eventType: 'SINGLES' } });
 // → { success: true }
 
 // deleteEvents is blocked
-engine.deleteEvents({ eventIds: ['event-1'] });
+engine.deleteEvents({ eventIds: [eventId] });
 // → { error: MUTATION_LOCKED }
 
 // deleteEvents with correct token passes
-engine.deleteEvents({ eventIds: ['event-1'], lockToken: 'admin-token' });
+engine.deleteEvents({ eventIds: [eventId], lockToken: 'admin-token' });
 // → passes lock check
 ```
 
@@ -172,7 +174,7 @@ engine.deleteEvents({ eventIds: ['event-1'], lockToken: 'admin-token' });
 
 Locks can be permanent or time-limited:
 
-```js
+```ts
 // Permanent lock (never expires)
 engine.addMutationLock({
   scope: 'SCHEDULING',
@@ -188,7 +190,7 @@ engine.addMutationLock({
 });
 ```
 
-Expired locks are cleaned up lazily (removed when encountered during a lock check) and can also be proactively removed with `cleanExpiredMutationLocks`.
+Only an ISO `expiresAt` at or before the current time expires a lock: a lock whose `expiresAt` is `null` or absent is permanent, so a permanent lock stays permanent after the record is reloaded (a `setState` deep copy drops the `null`). Expired locks are cleaned up lazily (removed when encountered during a lock check) and can also be proactively removed with `cleanExpiredMutationLocks`.
 
 ---
 
@@ -196,14 +198,22 @@ Expired locks are cleaned up lazily (removed when encountered during a lock chec
 
 Callers include `lockToken` as a parameter on any mutation call:
 
-```js
+```ts
+engine.addMutationLock({ scope: 'SCHEDULING', lockToken: 'user-token' });
+
 // Direct engine call
-engine.scheduleMatchUps({ lockToken: 'user-token', ...otherParams });
+engine.addMatchUpScheduleItems({ lockToken: 'user-token', drawId, matchUpId, schedule: { scheduledTime: '14:00' } });
 
 // Via executionQueue
 engine.executionQueue([
-  { method: 'scheduleMatchUps', params: { lockToken: 'user-token', ... } },
-  { method: 'assignMatchUpCourt', params: { lockToken: 'user-token', ... } },
+  {
+    method: 'addMatchUpScheduleItems',
+    params: { lockToken: 'user-token', drawId, matchUpId, schedule: { scheduledDate: '2026-06-02' } },
+  },
+  {
+    method: 'assignMatchUpCourt',
+    params: { lockToken: 'user-token', drawId, matchUpId, courtId, courtDayDate: '2026-06-02' },
+  },
 ]);
 ```
 
@@ -215,20 +225,21 @@ engine.executionQueue([
 
 Acquires a mutation lock on a tournament element. Automatically enables the mutation locks feature gate.
 
-```js
-const { success, lockId } = engine.addMutationLock({
-  scope, // required - MutationLockScope (e.g. 'SCHEDULING', 'SCORING')
-  lockToken, // required - opaque string token
-  expiresAt, // optional - ISO 8601 UTC string or null for permanent (default: null)
-  methods, // optional - string[] to restrict lock to specific methods within scope
-  drawId, // optional - lock on specific draw
-  eventId, // optional - lock on specific event
-  venueId, // optional - lock on specific venue
+```ts
+// engine.addMutationLock(params) returns { success, lockId }
+type AddMutationLockParams = {
+  scope: string; // required - MutationLockScope (e.g. 'SCHEDULING', 'SCORING')
+  lockToken: string; // required - opaque string token
+  expiresAt?: string | null; // optional - ISO 8601 UTC string or null for permanent (default: null)
+  methods?: string[]; // optional - restrict lock to specific methods within scope
+  drawId?: string; // optional - lock on specific draw
+  eventId?: string; // optional - lock on specific event
+  venueId?: string; // optional - lock on specific venue
   // no drawId/eventId/venueId = tournament-level lock
-});
+};
 ```
 
-**Upsert behavior**: If a lock already exists on the same scope with the **same token**, the lock is updated (expiresAt, methods). If the token is **different**, `MUTATION_LOCK_EXISTS` is returned.
+**Upsert behavior**: If a lock already exists on the same scope with the **same token**, the lock is updated (expiresAt, methods). If the token is **different**, `MUTATION_LOCK_EXISTS` is returned and nothing is written (expired locks are pruned from the record only when the call succeeds).
 
 ---
 
@@ -236,16 +247,17 @@ const { success, lockId } = engine.addMutationLock({
 
 Releases a mutation lock. Requires the matching `lockToken` unless `forceRelease: true`.
 
-```js
-const { success } = engine.removeMutationLock({
-  lockId, // optional - identify lock by ID
-  scope, // optional - identify lock by scope (alternative to lockId)
-  lockToken, // required unless forceRelease
-  forceRelease, // optional - bypass token check (for admin override)
-  drawId, // optional - target element
-  eventId, // optional - target element
-  venueId, // optional - target element
-});
+```ts
+// engine.removeMutationLock(params) returns { success }
+type RemoveMutationLockParams = {
+  lockId?: string; // optional - identify lock by ID
+  scope?: string; // optional - identify lock by scope (alternative to lockId)
+  lockToken?: string; // required unless forceRelease
+  forceRelease?: boolean; // optional - bypass token check (for admin override)
+  drawId?: string; // optional - target element
+  eventId?: string; // optional - target element
+  venueId?: string; // optional - target element
+};
 ```
 
 **Errors**: `MUTATION_LOCK_NOT_FOUND` if no matching lock exists. `UNAUTHORIZED_LOCK_OPERATION` if token doesn't match.
@@ -256,7 +268,7 @@ const { success } = engine.removeMutationLock({
 
 Returns all active (non-expired) locks across the entire tournament, with element context.
 
-```js
+```ts
 const { mutationLocks } = engine.getMutationLocks({
   scope, // optional - filter by scope
 });
@@ -273,7 +285,7 @@ Tournament-level locks have no `drawId`/`eventId`/`venueId`. Event-level locks i
 
 Proactively removes expired locks from all elements in the tournament.
 
-```js
+```ts
 const { success, removedCount } = engine.cleanExpiredMutationLocks();
 ```
 
@@ -285,7 +297,7 @@ Mutation locks are stored as a `mutationLocks` extension on the scoped element. 
 
 **Tournament-level** (feature gate + tournament locks):
 
-```js
+```ts
 {
   name: 'mutationLocks',
   value: {
@@ -305,7 +317,7 @@ Mutation locks are stored as a `mutationLocks` extension on the scoped element. 
 
 **Element-level** (draw, event, or venue):
 
-```js
+```ts
 {
   name: 'mutationLocks',
   value: {
@@ -366,47 +378,57 @@ The check follows this logic:
 
 The factory doesn't know about users. The server issues tokens and maps them to users:
 
-```js
+```ts
+// the server's own session store: userId → lockToken (in practice a shared cache with the lock's expiry)
+const userTokens = new Map<string, string>();
+const userId = 'user-1';
+
 // Server creates a lock and gives the token to the user
-const lockToken = generateSecureToken();
+const lockToken = crypto.randomUUID();
 await engine.addMutationLock({
   scope: 'SCHEDULING',
   lockToken,
-  expiresAt: addHours(new Date(), 2).toISOString(),
+  expiresAt: new Date(Date.now() + 2 * 60 * 60 * 1000).toISOString(), // two hours
 });
 
 // Store mapping: userId → lockToken
-await redis.set(`lock:${userId}`, lockToken, 'EX', 7200);
+userTokens.set(userId, lockToken);
 
 // When user makes a mutation, server injects the token
-const userToken = await redis.get(`lock:${userId}`);
-await engine.scheduleMatchUps({ ...params, lockToken: userToken });
+const userToken = userTokens.get(userId);
+await engine.addMatchUpScheduleItems({ drawId, matchUpId, schedule: { scheduledTime: '14:00' }, lockToken: userToken });
 ```
 
 ### ExecutionQueue with Locks
 
 When using `executionQueue` for batch operations, include `lockToken` in each directive's params:
 
-```js
+```ts
+engine.addMutationLock({ scope: 'SCHEDULING', lockToken: 'scheduler-token' });
+
 engine.executionQueue([
   {
-    method: 'scheduleMatchUps',
-    params: { lockToken: 'scheduler-token', drawId, matchUpIds, schedule },
+    method: 'addMatchUpScheduleItems',
+    params: { lockToken: 'scheduler-token', drawId, matchUpId, schedule: { scheduledDate: '2026-06-02' } },
   },
   {
     method: 'assignMatchUpCourt',
-    params: { lockToken: 'scheduler-token', matchUpId, courtId, drawId },
+    params: { lockToken: 'scheduler-token', matchUpId, courtId, drawId, courtDayDate: '2026-06-02' },
   },
 ]);
 ```
 
-If any directive fails the lock check, the entire queue is rolled back.
+If a directive fails the lock check, the queue stops there and returns `MUTATION_LOCKED`. Directives before it stay
+committed (the result carries `rolledBack: false` and their `results`) unless the queue is run with
+`rollbackOnError`, which restores the whole call (`rolledBack: true`).
 
 ### Admin Force Release
 
 For emergency scenarios, administrators can force-release any lock:
 
-```js
+```ts
+engine.addMutationLock({ scope: 'SCORING', lockToken: 'scorer-token' });
+
 // Get all active locks
 const { mutationLocks } = engine.getMutationLocks();
 

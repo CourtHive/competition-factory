@@ -6,25 +6,28 @@ Converts an array of **JSON** objects into **CSV**.
 Provides custom mapping of column names and merging of column values (resolves to first found in priority order), as well as custom delimiter and column/row/key joiners.
 Context attributes can be added to all rows and column-specific value replacements may be defined.
 
-```js
+```ts
 import { tools } from 'competition-factory';
 
 const config = {
-  includeTransformAccessors, // optional boolean - transform accessors are included with columnAccessors
-  removeEmptyColumns, // optional boolean - remove columns which contain no values
-  columnAccessors, // optional - array of column accessors to include [ 'includeThis', 'andThis' ]
-  columnTransform, // optional - multiple generated column names can resolve to a single custom column, e.g. { 'newColumnName': ['oldColumn1', 'oldColumn2' ]}
-  columnMap, // optional - simple mapping from generated columnName to custom columnName, e.g. { 'columnName': 'newColumnName' }
-  functionMap, // optional - transform values, e.g. { 'columnName': (value) => value }
-  valuesMap, // optional - map values for specified columns, e.g. { 'columnName': { 'value': 'mappedValue '}}
-  sortOrder // optional - e.g. ['columnName1', 'columnName2'] // these columns lead, in this order; the others keep the order they were found in
-  context, // optional - object defining values which should be added to all rows, e.g. { 'columnName': 'columnValue '}
-  delimiter, // optional - defaults to '"'
-  columnJoiner, // optional - defines how CSV columns are joined; defaults to ','
-  rowJoiner, // optional - defines how CSV lines are joined; defaults to '\r\n'
-  keyJoiner, // optional - defines how flattened column names are constructed; defaults to '.'
+  includeTransformAccessors: true, // optional boolean - transform accessors are included with columnAccessors
+  removeEmptyColumns: true, // optional boolean - remove columns which contain no values
+  columnAccessors: ['a', 'b'], // optional - array of column accessors to include
+  columnTransform: { total: ['c', 'd'] }, // optional - multiple generated column names can resolve to a single custom column
+  columnMap: { a: 'first' }, // optional - simple mapping from generated columnName to custom columnName
+  functionMap: { b: (value) => value * 10 }, // optional - transform values
+  valuesMap: { a: { 1: 'one' } }, // optional - map values for specified columns
+  sortOrder: ['b'], // optional - these columns lead, in this order; the others keep the order they were found in
+  context: { source: 'export' }, // optional - object defining values which should be added to all rows
+  delimiter: '"', // optional - defaults to '"'
+  columnJoiner: ',', // optional - defines how CSV columns are joined; defaults to ','
+  rowJoiner: '\r\n', // optional - defines how CSV lines are joined; defaults to '\r\n'
+  keyJoiner: '.', // optional - defines how flattened column names are constructed; defaults to '.'
 };
-const arrayOfJSON = [{ a: 1 }, { b: 2 }];
+const arrayOfJSON = [
+  { a: 1, b: 2, d: 5 },
+  { a: 3, b: 4, c: 6 },
+];
 const csv = tools.JSON2CSV(arrayOfJSON, config);
 ```
 
@@ -42,7 +45,7 @@ The following example demonstrates converting tournament matchUps to CSV format.
 
 Generate tournament data with **SINGLES** and **DOUBLES** draws, complete all matches, and extract matchUps:
 
-```js
+```ts
 import { mocksEngine, tournamentEngine, tools } from 'competition-factory';
 
 // Generate tournament with completed matches
@@ -62,16 +65,32 @@ const { matchUps } = tournamentEngine.setState(tournamentRecord).allTournamentMa
 
 ### Configuration
 
-The config object extracts specific columns and transforms nested participant data. The `columnTransform` uses priority-based resolution, falling back to `participantName` when `individualParticipants` (for doubles) are not present:
+The config object extracts specific columns and transforms nested participant data. The `columnTransform` uses priority-based resolution, falling back to `participantName` when `individualParticipants` (for doubles) are not present. `sortOrder` sets the column order; without it the columns come out in the order they are found:
 
-```js
+<!-- docs-fences:setup — the config the examples below convert with -->
+
+```ts
 const config = {
-  rowJoiner: '|',
+  columnJoiner: '|',
+  rowJoiner: '\n',
   delimiter: '',
   includeTransformAccessors: true,
 
   // Basic matchUp properties to include
   columnAccessors: ['matchUpType', 'matchUpFormat', 'endDate', 'roundName'],
+
+  // The column order
+  sortOrder: [
+    'matchUpType',
+    'matchUpFormat',
+    'endDate',
+    'roundName',
+    'scoreString',
+    'side1Participant1',
+    'side1Participant2',
+    'side2Participant1',
+    'side2Participant2',
+  ],
 
   // Transform nested participant data into flat columns
   // Arrays resolve to first found value (priority order)
@@ -101,7 +120,7 @@ const config = {
 
 ### Convert to CSV
 
-```js
+```ts
 const csv = tools.JSON2CSV(matchUps, config);
 ```
 
@@ -109,17 +128,17 @@ const csv = tools.JSON2CSV(matchUps, config);
 
 The resulting CSV will have columns in this order:
 
-```
+```text
 matchUpType|matchUpFormat|endDate|roundName|scoreString|side1Participant1|side1Participant2|side2Participant1|side2Participant2
-SINGLES|SET3-S:4/TB7-F:TB10|2024-01-15|Round 1|7-5 6-4|John Smith||Jane Doe|
-DOUBLES|SET3-S:4/TB7-F:TB10|2024-01-15|Round 1|6-3 7-6(5)|Alice Brown|Bob White|Carol Green|Dan Black
+DOUBLES|SET3-S:4/TB7-F:TB10|2024-01-15|Quarterfinal|4-2 4-1|Alice Brown|Bob White|Carol Green|Dan Black
+SINGLES|SET3-S:6/TB7|2024-01-15|Round 1|7-5 6-4|John Smith||Jane Doe|
 ```
 
 **Key Features:**
 
 - Singles matches leave participant2 columns empty
 - Doubles matches populate all four participant columns
-- The `|` delimiter is used for easy visual parsing
+- The `|` column joiner is used for easy visual parsing, and each row is on its own line
 - Nested JSON paths are flattened into column names
 - Priority-based resolution handles both singles and doubles with a single config
 
@@ -127,7 +146,7 @@ DOUBLES|SET3-S:4/TB7-F:TB10|2024-01-15|Round 1|6-3 7-6(5)|Alice Brown|Bob White|
 
 **Export for spreadsheets:**
 
-```js
+```ts
 const config = {
   columnJoiner: ',',
   delimiter: '"',
@@ -138,7 +157,7 @@ const config = {
 
 **Custom column ordering:**
 
-```js
+```ts
 const config = {
   sortOrder: ['roundName', 'side1Participant1', 'side2Participant1', 'scoreString'],
   // ... other configuration
@@ -147,7 +166,7 @@ const config = {
 
 **Add context to all rows:**
 
-```js
+```ts
 const config = {
   context: {
     tournamentName: 'US Open 2024',

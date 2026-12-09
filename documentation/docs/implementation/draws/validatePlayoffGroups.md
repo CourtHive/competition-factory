@@ -41,6 +41,11 @@ export function validatePlayoffGroups({
 };
 ```
 
+The current source adds a sixth rule: each playoffGroup's `drawType`, when present, must be one a playoff group can be
+built as. Any other `drawType` is refused with `UNRECOGNIZED_DRAW_TYPE` and `valid: false`; `context.validDrawTypes`
+lists the accepted types and `context.playoffGroupIndex` names the group. An empty or non-array `playoffGroups` is
+refused with `INVALID_VALUES`.
+
 ## Engine effects
 
 The retired engine call returns a removal error before writing tournament state or emitting notices.

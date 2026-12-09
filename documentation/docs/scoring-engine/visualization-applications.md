@@ -8,7 +8,7 @@ The ScoringEngine serves as the data backbone for match visualization applicatio
 
 The `getEpisodes()` method transforms match state into a per-point timeline enriched with game/set/match context. Each episode represents a single point with its surrounding scoring context.
 
-```js
+```ts
 const engine = new ScoringEngine({ matchUpFormat: 'SET3-S:6/TB7' });
 
 // ... score points ...
@@ -33,7 +33,7 @@ The ScoringEngine enables several categories of match visualization:
 `getEpisodes()` already carries, per point, how many points each side needs to win the current game,
 set and match. A chart plotting "points to win the set" is plotting `episode.needed.pointsToSet`.
 
-```js
+```ts
 const episodes = engine.getEpisodes();
 const pointsToSet = episodes.map((episode) => episode.needed.pointsToSet); // [number, number][]
 ```
@@ -52,7 +52,7 @@ import type { Episode, EpisodeNeeded } from 'competition-factory';
 
 Visualize the flow of a match as a tree or Sankey diagram showing probability at each branching point. Each node represents a score state, and branches show outcomes.
 
-```js
+```ts
 const episodes = engine.getEpisodes();
 
 // Build a tree structure from episodes
@@ -66,7 +66,7 @@ const tree = episodes.reduce((nodes, episode) => {
 
 Plot point-by-point score differential to show momentum swings.
 
-```js
+```ts
 const episodes = engine.getEpisodes();
 let cumulativeDiff = 0;
 
@@ -80,7 +80,7 @@ const momentumData = episodes.map((ep, i) => {
 
 Arrange points in a grid layout where cell size represents rally length and color represents the winner.
 
-```js
+```ts
 const episodes = engine.getEpisodes();
 
 const points = engine.getState().history?.points ?? [];
@@ -96,7 +96,11 @@ const grid = episodes.map((ep) => ({
 
 Combine `getStatistics()` with `getEpisodes()` to build multi-panel dashboards.
 
-```js
+```ts
+declare function renderAceCount(stats: any): void;
+declare function renderBreakPointConversion(stats: any): void;
+declare function renderFirstServePercentage(stats: any): void;
+
 const stats = engine.getStatistics();
 const set1Stats = engine.getStatistics({ setFilter: 0 });
 
@@ -110,7 +114,7 @@ renderFirstServePercentage(stats);
 
 Use event handlers to update visualizations in real-time as points are scored.
 
-```js
+```ts
 const engine = new ScoringEngine({
   matchUpFormat: 'SET3-S:6/TB7',
   eventHandlers: {
@@ -164,7 +168,7 @@ Episodes project recorded points; `addGame` and `addSet` do not invent point rec
 where later points belong. A game entered after a partial point game supersedes that partial game;
 the last tracked point is not credited with winning it.
 
-```js
+```ts
 const mixed = new ScoringEngine({ matchUpFormat: 'SET3-S:6/TB7' });
 mixed.addPoint({ winner: 0, rallyLength: 9 });
 mixed.addGame({ winner: 1 }); // interrupts the partial game

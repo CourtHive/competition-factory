@@ -10,7 +10,7 @@ it was written. It was reachable only through `addEventEntries`, so the only way
 someone could enter was to try to enter them — which a discovery surface evaluating one person
 against thousands of events cannot do.
 
-```js
+```ts
 import { eventGovernor } from 'competition-factory';
 ```
 
@@ -31,7 +31,8 @@ interface ParticipantEligibility {
 }
 ```
 
-```js
+```ts
+const { participant } = engine.findParticipant({ participantId });
 const { eligible, indeterminate, rejectionReasons, undeterminedRestrictions } = engine.getParticipantEligibility({
   participant,
   event,
@@ -57,8 +58,9 @@ breach established on other grounds.
 
 :::note
 
-`addEventEntries` keeps its own behaviour exactly: a participant whose `birthDate` is unknown is
-still filtered out of the entry list there, while here the same participant reports `indeterminate`.
+`addEventEntries` keeps its own behaviour exactly: with `enforceCategory`, a participant whose `birthDate` is unknown
+is refused there, and since entry is all-or-nothing the whole call is refused (`INVALID_PARTICIPANT_IDS`, nothing
+written), while here the same participant reports `indeterminate`.
 
 That divergence is deliberate. Both call sites share the predicate and apply different policy to its
 output, because "we cannot tell" is correctly a **refusal** when writing an entry and correctly
@@ -74,7 +76,8 @@ undecidable, so restrictions are collected before that path is taken.
 
 `getEligibleEvents` asks the same question across many events — "which of these can I enter". The bulk form exists because asking per event means re-resolving the participant and the tournament for each one. It is an `eventGovernor` query.
 
-```js
+```ts
+const { participant } = engine.findParticipant({ participantId });
 const { events } = engine.getEvents();
 const { eventEligibility } = engine.getEligibleEvents({ participant, events });
 
@@ -130,8 +133,13 @@ CODES holds no section rosters and no membership registers, so most restrictions
 resolved from a record. A restriction with no explicit `evaluable: true` is therefore treated as
 undecidable and surfaced in `undeterminedRestrictions` rather than swallowed:
 
-```js
-const { eligible, undeterminedRestrictions } = engine.getParticipantEligibility({ participant, event });
+```ts
+const { participant } = engine.findParticipant({ participantId });
+const { event: closedEvent } = engine.addEvent({
+  event: { eventName: 'Southern Closed', entryRestrictions: [{ type: 'RESIDENCY', organisationId: 'USTA-SOUTHERN' }] },
+});
+
+const { eligible, undeterminedRestrictions } = engine.getParticipantEligibility({ participant, event: closedEvent });
 
 // eligible: false, indeterminate: true
 // undeterminedRestrictions: [{ type: 'RESIDENCY', organisationId: 'USTA-SOUTHERN' }]

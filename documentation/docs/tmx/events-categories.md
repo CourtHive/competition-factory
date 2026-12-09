@@ -32,7 +32,7 @@ Event management in TMX includes:
 
 _The **Add event** drawer: event name, format (Singles, Doubles or Team), gender, category, sport rules, and the event dates within the tournament._
 
-```js
+```ts
 // Create single event
 tournamentEngine.addEvent({
   event: {
@@ -56,14 +56,14 @@ tournamentEngine.addEvent({
 
 ### Managing Event Details
 
-```js
+```ts
 // Update event
 tournamentEngine.modifyEvent({
   eventId,
-  event: {
+  eventUpdates: {
     eventName: "Men's Open Singles",
-    startDate: '2024-06-15',
-    endDate: '2024-06-16',
+    startDate: '2026-06-01',
+    endDate: '2026-06-02',
   },
 });
 
@@ -79,10 +79,15 @@ tournamentEngine.deleteEvents({
 
 _An event's **Entries** tab: accepted entries with their seeding number, rating, draw position and the draw they are placed in. **Add entries**, **Seeding**, **Add flights** and **Add draw** act on this list._
 
-```js
+```ts
+// A new event, and three individuals to enter in it
+const newEventId = 'new-singles';
+tournamentEngine.addEvent({ event: { eventId: newEventId, eventName: 'New Singles', eventType: 'SINGLES' } });
+const [id1, id2, id3] = participantIds;
+
 // Add entries to event
 tournamentEngine.addEventEntries({
-  eventId,
+  eventId: newEventId,
   participantIds: [id1, id2, id3],
   entryStatus: 'DIRECT_ACCEPTANCE',
   entryStage: 'MAIN',
@@ -90,7 +95,7 @@ tournamentEngine.addEventEntries({
 
 // Remove entries
 tournamentEngine.removeEventEntries({
-  eventId,
+  eventId: newEventId,
   participantIds: [id1],
 });
 ```
@@ -109,7 +114,7 @@ The **Add event** drawer offers the factory's three event types:
 
 #### Age Categories
 
-```js
+```ts
 {
   category: {
     categoryName: 'Under 18',
@@ -123,7 +128,7 @@ The **Add event** drawer offers the factory's three event types:
 
 #### Rating Categories
 
-```js
+```ts
 {
   category: {
     categoryName: 'Open',
@@ -143,7 +148,7 @@ The **Add event** drawer offers the factory's three event types:
 
 #### Combined Categories
 
-```js
+```ts
 {
   category: {
     categoryName: 'Women\'s U16',
@@ -160,10 +165,14 @@ TMX uses [Flight Profiles](../concepts/events/flights.mdx). Attach a profile bef
 definitions. A profile lives on the event; replacing one requires `deleteExisting: true` and is
 refused if the event already has draws.
 
-```js
+```ts
+// A new event: it has no draws yet
+const flightEventId = 'flighted-singles';
+tournamentEngine.addEvent({ event: { eventId: flightEventId, eventName: 'Flighted Singles', eventType: 'SINGLES' } });
+
 const result = tournamentEngine.attachFlightProfile({
-  eventId,
-  flightProfile: { flights: [{ flightNumber: 1, drawId: flightDrawId, drawName: 'Gold Flight', drawEntries: [] }] },
+  eventId: flightEventId,
+  flightProfile: { flights: [{ flightNumber: 1, drawId: 'gold-flight', drawName: 'Gold Flight', drawEntries: [] }] },
 });
 if (result.error) throw new Error(result.error.message);
 ```
@@ -173,7 +182,7 @@ For rating-based splitting, use `generateFlightProfile` with a scale, a split me
 
 ### Draw Definition Configuration
 
-```js
+```ts
 const { drawDefinition, error } = tournamentEngine.generateDrawDefinition({
   eventId,
   drawSize: 32,
@@ -200,7 +209,7 @@ TMX builds this tab from these [courthive-components](https://courthive.github.i
 
 ### Creating a Standard Event
 
-```js
+```ts
 // 1. Define event
 const event = {
   eventName: "Men's Open",
@@ -244,7 +253,7 @@ tournamentEngine.addDrawDefinition({ eventId, drawDefinition });
 
 ### Creating Multiple Age Group Events
 
-```js
+```ts
 const ageCategories = [
   { code: 'U10', max: 10 },
   { code: 'U12', max: 12 },
@@ -281,18 +290,23 @@ events.forEach((event) => tournamentEngine.addEvent({ event }));
 
 ### Auto-Assignment by Category
 
-```js
-// Get all participants
-const { participants } = tournamentEngine.getParticipants();
+```ts
+declare function calculateAge(birthDate: string): number; // your application's age calculation
+
+// Get all individual participants
+const { participants } = tournamentEngine.getParticipants({
+  participantFilters: { participantTypes: ['INDIVIDUAL'] },
+});
 
 // Get all events
 const { events } = tournamentEngine.getEvents();
 
-// Auto-assign to matching categories
+// Auto-assign individuals to the matching SINGLES categories
 events.forEach((event) => {
+  if (event.eventType !== 'SINGLES') return;
   const matchingParticipants = participants.filter((p) => {
     // Match gender
-    if (event.gender !== 'ANY' && p.person.sex !== event.gender) {
+    if (event.gender && event.gender !== 'ANY' && p.person?.sex !== event.gender) {
       return false;
     }
 
@@ -319,7 +333,7 @@ events.forEach((event) => {
 
 TMX handles various entry statuses:
 
-```js
+```ts
 // Direct acceptance (main draw)
 tournamentEngine.addEventEntries({
   eventId,
@@ -347,7 +361,7 @@ tournamentEngine.addEventEntries({
 
 ## Publishing Configuration
 
-```js
+```ts
 // Publish the event's draws under the PUBLIC status key.
 tournamentEngine.publishEvent({ eventId, status: 'PUBLIC' });
 

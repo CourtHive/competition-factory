@@ -61,7 +61,7 @@ export type GenerateOrGetExisting = {
   drawSize?: number;
   idPrefix?: string;
   isMock?: boolean;
-  uuids?: string[];
+  tieFormatUuids?: string[];
   drawId?: string;
   event: Event;
 };

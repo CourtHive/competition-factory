@@ -2,6 +2,13 @@
 title: drawEngine API
 ---
 
+:::warning Not part of 8.0
+There is no `drawEngine` in 8.0, and the methods on this page are not on `tournamentEngine`, a governor or `tools`,
+except `getMatchUpParticipantIds` (a `tournamentEngine` method) and `addFinishingRounds` (the `finishing-rounds`
+subpath). The page is kept as a reference for 7.x code being migrated; see the
+[migration guide](/docs/migration-8.0.0#by-governor).
+:::
+
 ## addFinishingRounds
 
 See [`addFinishingRounds` from `competition-factory/finishing-rounds`](/docs/implementation/draws/addFinishingRounds) for the supported 8.0 draw tool.
@@ -14,7 +21,9 @@ See [`addFinishingRounds` from `competition-factory/finishing-rounds`](/docs/imp
 
 Returns all matchUps from a single structure within a draw.
 
-```js
+<!-- docs-fences:partial — drawEngine was removed in 8.0; a 7.x reference for migration -->
+
+```ts
 const { matchUps } = drawEngine.allStructureMatchUps({
   structureId,
   context, // optional context to be added into matchUps
@@ -34,7 +43,9 @@ const { matchUps } = drawEngine.allStructureMatchUps({
 
 ## assignSeed
 
-```js
+<!-- docs-fences:partial — drawEngine was removed in 8.0; a 7.x reference for migration -->
+
+```ts
 result = drawEngine.assignSeed({
   structureId,
   seedNumber,
@@ -51,7 +62,9 @@ result = drawEngine.assignSeed({
 
 Removes a `participantId` or `bye` from a specified `drawPosition` within a `structure` or, optionally, removes a specified `participantId` from a `structure`.
 
-```js
+<!-- docs-fences:partial — drawEngine was removed in 8.0; a 7.x reference for migration -->
+
+```ts
 drawEngine.clearDrawPosition({
   structureId,
   drawPosition, // optional if participantId is provided
@@ -67,7 +80,9 @@ drawEngine.clearDrawPosition({
 
 Generates and adds a `link` to `drawDefinition.links`.
 
-```js
+<!-- docs-fences:partial — drawEngine was removed in 8.0; a 7.x reference for migration -->
+
+```ts
 drawEngine.generateQualifyingLink({
   qualifyingStructureId,
   mainStructureId,
@@ -86,20 +101,25 @@ The engine route retired in 8.0.0. See the [migration guide](/docs/migration-8.0
 
 ## getEliminationDrawSize
 
-```js
+<!-- docs-fences:partial — drawEngine was removed in 8.0; a 7.x reference for migration -->
+
+```ts
 const { drawSize } = drawEngine.getEliminationDrawSize({ participantsCount });
 ```
 
 ---
 
-// NOTEXPORTED: should it be?
-
 ## getMatchUpParticipantIds
 
-Convenience function; requires inContext matchUp.
+Convenience function; requires inContext matchUp. In 8.0 it is a `tournamentEngine` method (also on `matchUpGovernor`).
 
-```js
-const { sideParticipantIds, individualParticipantIds } = drawEngine.getMatchUpParticipantIds({ matchUp });
+```ts
+const {
+  sideParticipantIds, // the participantId of each side
+  individualParticipantIds, // individual sides, and the members of pair or team sides
+  nestedIndividualParticipantIds, // the members of each pair or team side, one list per side
+  allRelevantParticipantIds, // side and individual participantIds together, de-duplicated
+} = tournamentEngine.getMatchUpParticipantIds({ matchUp });
 ```
 
 ---
@@ -110,7 +130,9 @@ const { sideParticipantIds, individualParticipantIds } = drawEngine.getMatchUpPa
 
 Returns the next block of drawPositions which are to be assigned seeded participants.
 
-```js
+<!-- docs-fences:partial — drawEngine was removed in 8.0; a 7.x reference for migration -->
+
+```ts
 const { nextSeedBlock, unplacedSeedParticipantIds, unplacedSeedNumbers, unfilledPositions, unplacedSeedAssignments } =
   drawEngine.getNextSeedBlock({
     structureId,
@@ -125,7 +147,9 @@ const { nextSeedBlock, unplacedSeedParticipantIds, unplacedSeedNumbers, unfilled
 
 Returns the next valid block of unfilled drawPositions. Useful for UI to give visual indication of drawPostions valid to assign.
 
-```js
+<!-- docs-fences:partial — drawEngine was removed in 8.0; a 7.x reference for migration -->
+
+```ts
 const { nextUnfilledDrawPositions } = drawEngine.getNextUnfilledDrawPositions({
   structureId,
 });
@@ -139,7 +163,9 @@ const { nextUnfilledDrawPositions } = drawEngine.getNextUnfilledDrawPositions({
 
 Returns the round numbers for desired playoff positions.
 
-```js
+<!-- docs-fences:partial — drawEngine was removed in 8.0; a 7.x reference for migration -->
+
+```ts
 const {
   sourceRounds, // all source rounds for playedOff positions and specified playoffPositions
   playoffSourceRounds,
@@ -159,7 +185,9 @@ const {
 
 Creates the `seedAssignments` attribute for the specified structure.
 
-```js
+<!-- docs-fences:partial — drawEngine was removed in 8.0; a 7.x reference for migration -->
+
+```ts
 drawEngine.initializeStructureSeedAssignments({
   structureId,
   seedsCount,
@@ -174,7 +202,9 @@ drawEngine.initializeStructureSeedAssignments({
 
 Calculates matchUp duration from START, STOP, RESUME, END timeItems.
 
-```js
+<!-- docs-fences:partial — drawEngine was removed in 8.0; a 7.x reference for migration -->
+
+```ts
 const {
   milliseconds,
   time, // string representation of elapsed time, e.g. "01:10:00" for an hour and 10 seconds
@@ -192,7 +222,9 @@ const {
 
 Creates a new drawDefinition within drawEngine state.
 
-```js
+<!-- docs-fences:partial — drawEngine was removed in 8.0; a 7.x reference for migration -->
+
+```ts
 const { drawId } = drawEngine.newDrawDefinition();
 const { drawDefinition } = drawEngine.getState();
 ```
@@ -205,7 +237,9 @@ const { drawDefinition } = drawEngine.getState();
 
 Removes all timeItems from a specified matchUp.
 
-```js
+<!-- docs-fences:partial — drawEngine was removed in 8.0; a 7.x reference for migration -->
+
+```ts
 drawEngine.resetMatchUpTimeItems({ matchUpId });
 ```
 
@@ -215,7 +249,9 @@ drawEngine.resetMatchUpTimeItems({ matchUpId });
 
 ## setDrawDescription
 
-```js
+<!-- docs-fences:partial — drawEngine was removed in 8.0; a 7.x reference for migration -->
+
+```ts
 const drawDescription = 'Draw Description';
 drawEngine.setDrawDescription({ description: drawDescription });
 ```
@@ -230,7 +266,9 @@ Sets an (optional) limit to the number of accepted alternates.
 
 Modifies the 'entryProfile' of a drawDefinition before the structures have been generated.
 
-```js
+<!-- docs-fences:partial — drawEngine was removed in 8.0; a 7.x reference for migration -->
+
+```ts
 drawEngine.setStageAlternatesCount({ alternatesCount: 8 });
 ```
 
@@ -242,7 +280,9 @@ drawEngine.setStageAlternatesCount({ alternatesCount: 8 });
 
 Modifies the 'entryProfile' of a drawDefinition before the structures have been generated.
 
-```js
+<!-- docs-fences:partial — drawEngine was removed in 8.0; a 7.x reference for migration -->
+
+```ts
 drawEngine.setStageDrawSize({ stage: QUALIFYING, stageSequence, drawSize: 8 });
 drawEngine.setStageDrawSize({ stage: MAIN, drawSize: 16 });
 ```
@@ -253,7 +293,9 @@ drawEngine.setStageDrawSize({ stage: MAIN, drawSize: 16 });
 
 ## setStageQualifiersCount
 
-```js
+<!-- docs-fences:partial — drawEngine was removed in 8.0; a 7.x reference for migration -->
+
+```ts
 drawEngine.setStageQualifiersCount({
   qualifiersCount: 4,
   stageSequence,
@@ -267,7 +309,9 @@ drawEngine.setStageQualifiersCount({
 
 ## setStageWildcardsCount
 
-```js
+<!-- docs-fences:partial — drawEngine was removed in 8.0; a 7.x reference for migration -->
+
+```ts
 drawEngine.setStageWildcardsCount({ stage, stageSequence, wildcardsCount: 2 });
 ```
 
@@ -279,7 +323,9 @@ drawEngine.setStageWildcardsCount({ stage, stageSequence, wildcardsCount: 2 });
 
 Returns categorized matchUps from a single structure.
 
-```js
+<!-- docs-fences:partial — drawEngine was removed in 8.0; a 7.x reference for migration -->
+
+```ts
 const { upcomingMatchUps, pendingMatchUps, completedMatchUps, abandonedMatchUps, byeMatchUps } =
   drawEngine.getStructureMatchUps({
     tournamentAppliedPolicies, // any policies, such as privacy, to be applied to matchUps
@@ -303,7 +349,9 @@ const { upcomingMatchUps, pendingMatchUps, completedMatchUps, abandonedMatchUps,
 
 Returns boolean indicating whether all matchUps have valid draw positions
 
-```js
+<!-- docs-fences:partial — drawEngine was removed in 8.0; a 7.x reference for migration -->
+
+```ts
 drawEngine.validDrawPositions({ matchUps });
 ```
 

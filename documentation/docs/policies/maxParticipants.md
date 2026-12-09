@@ -10,7 +10,7 @@ The `maxParticipants` attribute in round robin tally directives implements a uni
 
 **Common usage:**
 
-```javascript
+```ts
 {
   attribute: 'matchUpsPct',
   idsFilter: true,
@@ -98,12 +98,12 @@ This pattern appears universally across sports, with explicit threshold-based ru
 
 **Implementation as policy:**
 
-```javascript
+```ts
 {
   tallyDirectives: [
     { attribute: 'matchUpsPct', idsFilter: true, maxParticipants: 2 },
     { attribute: 'pointsLost', idsFilter: false, reversed: true },
-    { attribute: 'pointsDifferential', idsFilter: false },
+    { attribute: 'pointsDiff', idsFilter: false },
   ];
 }
 ```
@@ -224,7 +224,7 @@ This pattern appears universally across sports, with explicit threshold-based ru
 
 ### Example 1: Tournament of Champions (TOC) Policy
 
-```javascript
+```ts
 export const TEMPLATE_ROUND_ROBIN_TALLY_TOC = {
   [POLICY_TYPE_ROUND_ROBIN_TALLY]: {
     policyName: 'TOC Round Robin Tally',
@@ -256,7 +256,7 @@ export const TEMPLATE_ROUND_ROBIN_TALLY_TOC = {
 
 ### Example 2: Custom Hockey Tournament Policy
 
-```javascript
+```ts
 const hockeyTournamentPolicy = {
   [POLICY_TYPE_ROUND_ROBIN_TALLY]: {
     policyName: 'Hockey Tournament',
@@ -268,32 +268,32 @@ const hockeyTournamentPolicy = {
         idsFilter: true,
         maxParticipants: 2,
       },
-      // Three+ teams tied: goal average among tied teams
+      // Three+ teams tied: goal average (goals for / goals against) among tied teams
       {
-        attribute: 'goalAverage', // Custom attribute
+        attribute: 'pointsRatio', // goals are recorded as points
         idsFilter: true, // Among tied teams only
       },
       // Still tied: overall goal average
       {
-        attribute: 'goalAverage',
+        attribute: 'pointsRatio',
         idsFilter: false,
-      },
-      // Still tied: fewest penalty minutes
-      {
-        attribute: 'penaltyMinutes',
-        idsFilter: false,
-        reversed: true,
       },
     ],
   },
 };
+
+tournamentEngine.attachPolicies({ policyDefinitions: hockeyTournamentPolicy });
 ```
+
+A directive's `attribute` must be one of the tally measures; the policy is refused (`INVALID_VALUES`, "unknown
+attribute") for anything else, so a tiebreaker the tally does not record (penalty minutes, for example) cannot be
+expressed as a directive.
 
 ---
 
 ### Example 3: Baseball Tournament Policy
 
-```javascript
+```ts
 const baseballTournamentPolicy = {
   [POLICY_TYPE_ROUND_ROBIN_TALLY]: {
     policyName: 'Baseball Tournament',
@@ -311,9 +311,9 @@ const baseballTournamentPolicy = {
         idsFilter: true,
         reversed: true,
       },
-      // Run differential (capped) among tied teams
+      // Run differential among tied teams
       {
-        attribute: 'pointsDifferential',
+        attribute: 'pointsDiff',
         idsFilter: true,
       },
       // Overall runs allowed
@@ -325,6 +325,8 @@ const baseballTournamentPolicy = {
     ],
   },
 };
+
+tournamentEngine.attachPolicies({ policyDefinitions: baseballTournamentPolicy });
 ```
 
 ---
@@ -335,7 +337,7 @@ const baseballTournamentPolicy = {
 
 **1. Head-to-head rules (idsFilter: true)**
 
-```javascript
+```ts
 {
   attribute: 'matchUpsPct',
   idsFilter: true,     // Compare only tied teams
@@ -347,7 +349,7 @@ const baseballTournamentPolicy = {
 
 **2. Direct comparison attributes**
 
-```javascript
+```ts
 {
   attribute: 'matchUpsWon',
   idsFilter: true,
@@ -363,7 +365,7 @@ const baseballTournamentPolicy = {
 
 **1. Percentage-based rules**
 
-```javascript
+```ts
 {
   attribute: 'gamesPct',
   idsFilter: false
@@ -375,7 +377,7 @@ const baseballTournamentPolicy = {
 
 **2. Absolute count rules**
 
-```javascript
+```ts
 {
   attribute: 'gamesWon',
   idsFilter: false
@@ -387,7 +389,7 @@ const baseballTournamentPolicy = {
 
 **3. Reversed (fewest) rules**
 
-```javascript
+```ts
 {
   attribute: 'gamesLost',
   idsFilter: false,
@@ -419,7 +421,7 @@ Standings:
 
 **Without maxParticipants:**
 
-```javascript
+```ts
 tallyDirectives: [{ attribute: 'matchUpsPct', idsFilter: true }];
 
 // All teams: 50% head-to-head (1-1)
@@ -428,7 +430,7 @@ tallyDirectives: [{ attribute: 'matchUpsPct', idsFilter: true }];
 
 **With maxParticipants:**
 
-```javascript
+```ts
 tallyDirectives: [
   { attribute: 'matchUpsPct', idsFilter: true, maxParticipants: 2 },
   { attribute: 'gamesPct', idsFilter: false },
@@ -465,14 +467,14 @@ Head-to-head among tied teams:
 
 **With maxParticipants: 2**
 
-```javascript
+```ts
 // 3 teams tied → skip head-to-head
 // Proceed to games percentage among B, C, D
 ```
 
 **Without maxParticipants:**
 
-```javascript
+```ts
 // Would try head-to-head: B, C, D all 1-1
 // Stuck in circular tie
 ```
@@ -483,7 +485,7 @@ Head-to-head among tied teams:
 
 ### Test 1: Verify 2-team behavior
 
-```javascript
+```ts
 it('maxParticipants: 2 applies head-to-head when exactly 2 teams tied', () => {
   // Create scenario where exactly 2 teams are tied
   // Verify head-to-head determines order
@@ -492,7 +494,7 @@ it('maxParticipants: 2 applies head-to-head when exactly 2 teams tied', () => {
 
 ### Test 2: Verify 3+-team skipping
 
-```javascript
+```ts
 it('maxParticipants: 2 skips head-to-head when 3+ teams tied', () => {
   // Create circular tie scenario (A>B>C>A)
   // Verify head-to-head is skipped
@@ -502,7 +504,7 @@ it('maxParticipants: 2 skips head-to-head when 3+ teams tied', () => {
 
 ### Test 3: Compare outcomes
 
-```javascript
+```ts
 it('maxParticipants changes outcomes in circular ties', () => {
   // With maxParticipants: should break tie using games
   // Without maxParticipants: should be stuck at head-to-head
@@ -515,17 +517,25 @@ it('maxParticipants changes outcomes in circular ties', () => {
 
 ### Source Code
 
-**From `getGroupOrder.ts`:**
+`getGroupOrder` delegates to the standings engine; the gate that decides whether a directive is in play is
+`gate()` in `query/standings/orderParticipants.ts`:
 
-```javascript
-// Line 286-287
-const keepDirective = !(isNumeric(directive.maxParticipants) && participantIds?.length > directive.maxParticipants);
+```ts
+declare const directive: { maxParticipants?: number; minParticipants?: number };
+declare const size: number; // the number of tied participants
+declare function isNumeric(value: unknown): boolean;
+
+function gate() {
+  if (isNumeric(directive.maxParticipants) && size > (directive.maxParticipants ?? 0)) return 'EXCLUDE';
+  if (isNumeric(directive.minParticipants) && size < (directive.minParticipants ?? 0)) return 'EXCLUDE';
+  return 'APPLY';
+}
 ```
 
 **Behavior:**
 
-- `keepDirective = true`: Apply this directive
-- `keepDirective = false`: Skip this directive, try next one
+- `APPLY`: Apply this directive
+- `EXCLUDE`: Skip this directive, try next one (the skip is recorded as `excludedDirectives` in the tally `report`)
 
 **When does it skip?**
 
@@ -538,7 +548,7 @@ const keepDirective = !(isNumeric(directive.maxParticipants) && participantIds?.
 
 ### Pattern 1: Two-Stage Head-to-Head
 
-```javascript
+```ts
 {
   tallyDirectives: [
     // Stage 1: Direct head-to-head (2 teams only)
@@ -569,7 +579,7 @@ const keepDirective = !(isNumeric(directive.maxParticipants) && participantIds?.
 
 ### Pattern 2: Skip Head-to-Head for Large Ties
 
-```javascript
+```ts
 {
   tallyDirectives: [
     // Only use head-to-head if 2-3 teams
@@ -594,7 +604,7 @@ const keepDirective = !(isNumeric(directive.maxParticipants) && participantIds?.
 
 ### Pattern 3: Threshold-Based Escalation
 
-```javascript
+```ts
 {
   tallyDirectives: [
     // 2 teams: simple head-to-head
@@ -628,7 +638,7 @@ const keepDirective = !(isNumeric(directive.maxParticipants) && participantIds?.
 
 ### 1. Always Provide Fallback
 
-```javascript
+```ts
 // ✓ GOOD: Has fallback when maxParticipants filters out rule
 {
   tallyDirectives: [
@@ -650,7 +660,7 @@ const keepDirective = !(isNumeric(directive.maxParticipants) && participantIds?.
 
 ### 2. Document Tournament-Specific Rules
 
-```javascript
+```ts
 const myTournamentPolicy = {
   [POLICY_TYPE_ROUND_ROBIN_TALLY]: {
     policyName: 'Spring Championship 2024',

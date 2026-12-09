@@ -5,16 +5,15 @@ title: Factory Errors
 `FactoryError` is the base class of a rich error hierarchy that replaces the legacy `{ message, code, info? }` POJO envelope. Errors are first-class typed exceptions that carry the `code`, a native ES2022 `.cause` chain, the engine method that surfaced them, an optional JSON-path locator, structured `context`, and lazily-resolved actionable `suggestions`.
 
 ```ts
-import { FactoryError, EventNotFoundError } from 'competition-factory';
+import { FactoryError, EventNotFoundError, unwrap } from 'competition-factory';
 
 try {
-  const { event } = unwrap(tournamentEngine.getEvent({ eventId: 'missing' }));
+  const { event } = unwrap(tournamentEngine.getEvent({ eventId: 'missing' }), { methodName: 'getEvent' });
 } catch (e) {
   if (e instanceof EventNotFoundError) {
     console.log(e.code); // 'ERR_NOT_FOUND_EVENT'
-    console.log(e.message); // 'event not found: missing'
-    console.log(e.methodName); // 'getEvent'
-    console.log(e.context); // { eventId: 'missing' }
+    console.log(e.message); // 'Event not found'
+    console.log(e.methodName); // 'getEvent' (as passed to unwrap)
     console.log(e.suggestions); // ['Pass a valid `eventId` from …', …]
     console.log(e.cause); // underlying error if wrapped
   }
@@ -25,7 +24,7 @@ try {
 
 A successful outcome or a refused outcome can return a top-level `result.stack` array. Its entries
 trace the internal calls that produced the result. Their names, order and number can change between
-factory releases or outcome pipeline modes. Where v1 supplies an array, v2 supplies an array as well.
+factory releases.
 Use the other returned fields, including `result.error.code`, warnings and context, for application
 logic. The trace on the returned object is separate from a thrown JavaScript exception’s `Error.stack`.
 
@@ -67,7 +66,7 @@ Codes that don't have a dedicated subclass surface as `FactoryError` with the ri
 ```ts
 class FactoryError extends Error {
   readonly code: string; // 'ERR_MISSING_TOURNAMENT'
-  readonly methodName?: string; // 'addEvent' — set by invoke layer
+  readonly methodName?: string; // 'addEvent' — set only when given: unwrap(result, { methodName })
   readonly path?: string; // 'events[2].drawDefinitions[0]'
   readonly context?: Record<string, any>; // call-site payload
   readonly info?: string; // legacy human-readable detail
@@ -123,9 +122,9 @@ Suggestions are lazy by design: production paths that never read `.suggestions` 
 `toJSON()` returns the legacy shape:
 
 ```ts
-const err = new EventNotFoundError({ eventId: 'x' });
+const err = new EventNotFoundError({ context: { eventId: 'x' } });
 JSON.stringify(err);
-// '{"message":"event not found: x","code":"ERR_NOT_FOUND_EVENT"}'
+// '{"message":"Event not found","code":"ERR_NOT_FOUND_EVENT"}'
 ```
 
 This means any existing consumer reading `result.error.code` or `JSON.stringify(result)` keeps working whether the engine returned a POJO or a `FactoryError`. The rich fields (`cause`, `methodName`, `path`, `context`, `suggestions`) are deliberately omitted from the JSON projection — consumers that want them work with the instance directly.

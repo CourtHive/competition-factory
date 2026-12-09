@@ -22,7 +22,7 @@ export function addNotes(params?);
 
 The retired engine call returns its removal error before writing state or emitting notices.
 
-```js
+```ts
 const element = { notes: 'Original note' };
 const result = tournamentEngine.execute({ method: 'addNotes', params: { element, notes: 'Revised note' } });
 // result.error.code is 'ERR_METHOD_REMOVED'. element.notes is still 'Original note'.

@@ -8,7 +8,7 @@
 - Inspect `buildFromSources` reports for `inferredLinks` marked `incomplete: true` and review their issues for omitted links. [#6800](https://github.com/CourtHive/competition-factory/pull/6800)
 - Normalize historical records with `migrateTournamentRecord({ tournamentRecord, scope: 'drawShape' })` and resolve `DRAW_SHAPE_CONFLICT` warnings before saving. [#6808](https://github.com/CourtHive/competition-factory/pull/6808)
 - Store children in container `structures`, matches on their children, positive source rounds on round links and at least one place on finishing-position feeds. [#6808](https://github.com/CourtHive/competition-factory/pull/6808)
-- Narrow `Structure` on `structureType` or use `matchUpsOf`, `structuresOf` and `positionAssignmentsOf` before accessing variant fields. [#6803](https://github.com/CourtHive/competition-factory/pull/6803)
+- Narrow `Structure` on `structureType` before accessing variant fields. [#6803](https://github.com/CourtHive/competition-factory/pull/6803)
 - Check for `finishingPositions` on a `DrawLink` source before reading it, including on round-robin `WINNER` links. [#6803](https://github.com/CourtHive/competition-factory/pull/6803)
 - Read `conflictsCount` and `conflictType` from `generateDrawDefinition`’s `conflicts` and `qualifyingConflicts` entries. [#6788](https://github.com/CourtHive/competition-factory/pull/6788)
 - Read `TallyResultType.report` as `TallyReportEntry[]` and `automatedPositioning` conflicts as counts by kind. [#6780](https://github.com/CourtHive/competition-factory/pull/6780)

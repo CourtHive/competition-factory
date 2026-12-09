@@ -8,12 +8,24 @@ Participants must be entered into an event before being placed in draws. Event e
 
 ## Adding Entries
 
-```js
+The examples on this page enter players added to the tournament for them:
+
+{/* docs-fences:setup — the players the examples below enter */}
+
+```ts
+const { participants: newPlayers } = mocksEngine.generateParticipants({ participantsCount: 16 });
+tournamentEngine.addParticipants({ participants: newPlayers });
+const [player1Id, player2Id, player3Id, ...otherPlayerIds] = newPlayers.map((player) => player.participantId);
+```
+
+{/* docs-fences:setup — the entries the examples below modify */}
+
+```ts
 // Add multiple participants to event
 tournamentEngine.addEventEntries({
   eventId,
-  participantIds: ['player1-id', 'player2-id', 'player3-id'],
-  entryStage: 'MAIN', // MAIN, QUALIFYING, DIRECT_ACCEPTANCE
+  participantIds: [player1Id, player2Id, player3Id],
+  entryStage: 'MAIN', // MAIN, QUALIFYING, CONSOLATION, PLAY_OFF or VOLUNTARY_CONSOLATION
   entryStatus: 'DIRECT_ACCEPTANCE', // Status in entry priority
 });
 ```
@@ -42,10 +54,10 @@ When adding entries to events with category constraints (age ranges, rating requ
 
 **API Reference:** [addEventEntries](/docs/governors/entries-governor#addevententries)
 
-```js
+```ts
 const result = tournamentEngine.addEventEntries({
   eventId,
-  participantIds: ['player1-id', 'player2-id', 'player3-id'],
+  participantIds: [player1Id, player2Id, player3Id],
   enforceCategory: true, // Enable validation (default: false)
   entryStatus: 'DIRECT_ACCEPTANCE',
 });
@@ -71,32 +83,43 @@ if (result.error) {
 - Participant must have a rating matching `category.ratingType`
 - Rating value must fall within `ratingMin`/`ratingMax` range
 - Uses the most recent rating from participant's scale items
+- An object rating (`{ wtnRating: 8 }`) is read through the rating type's accessor (`wtnRating` for WTN) and judged as
+  that number; one from which no number can be read is refused
+- A rating of `0` is a rating, not a missing one
 - Event type (SINGLES/DOUBLES/TEAM) is matched for rating context
 
 ### Age Validation Examples
 
 **API Reference:** [addEventEntries](/docs/governors/entries-governor#addevententries)
 
-```js
+```ts
 // U18 Event: Participant must be 17 or under throughout entire event
 const u18Event = {
   eventName: 'U18 Singles',
   eventType: 'SINGLES',
-  startDate: '2024-08-01',
-  endDate: '2024-08-15',
+  startDate: '2026-06-01',
+  endDate: '2026-06-07',
   category: {
     categoryName: 'Under 18',
     ageMax: 17, // Must be 17 or under throughout event
   },
 };
 
-tournamentEngine.addEvent({ event: u18Event });
+const { event: u18 } = tournamentEngine.addEvent({ event: u18Event });
 
-// This participant turns 18 on August 10 (during event) - REJECTED
+// This participant turns 18 on June 4 (during event) - REJECTED
+tournamentEngine.addParticipant({
+  participant: {
+    participantId: 'participant-who-turns-18',
+    participantType: 'INDIVIDUAL',
+    participantRole: 'COMPETITOR',
+    person: { standardGivenName: 'John', standardFamilyName: 'Doe', birthDate: '2008-06-04' },
+  },
+});
 const result = tournamentEngine.addEventEntries({
   participantIds: ['participant-who-turns-18'],
   enforceCategory: true,
-  eventId: u18Event.eventId,
+  eventId: u18.eventId,
 });
 
 // Result will contain rejection details:
@@ -108,9 +131,9 @@ const result = tournamentEngine.addEventEntries({
 //       participantName: 'John Doe',
 //       rejectionReasons: [{
 //         type: 'age',
-//         reason: 'Age 18 at event end (2024-08-15) outside range [max: 17]',
+//         reason: 'Age 18 at event end (2026-06-07) outside range [max: 17]',
 //         details: {
-//           birthDate: '2006-08-10',
+//           birthDate: '2008-06-04',
 //           ageAtStart: 17,
 //           ageAtEnd: 18,
 //           requiredMax: 17
@@ -125,7 +148,7 @@ const result = tournamentEngine.addEventEntries({
 
 **API Reference:** [addEventEntries](/docs/governors/entries-governor#addevententries)
 
-```js
+```ts
 // Rating-restricted event
 const intermediateEvent = {
   eventName: 'Intermediate Singles',
@@ -138,13 +161,25 @@ const intermediateEvent = {
   },
 };
 
-tournamentEngine.addEvent({ event: intermediateEvent });
+const { event: intermediate } = tournamentEngine.addEvent({ event: intermediateEvent });
 
 // Participant needs WTN rating between 9.0 and 12.0
+tournamentEngine.addParticipant({
+  participant: {
+    participantId: 'player-with-low-rating',
+    participantType: 'INDIVIDUAL',
+    participantRole: 'COMPETITOR',
+    person: { standardGivenName: 'Jane', standardFamilyName: 'Smith' },
+  },
+});
+tournamentEngine.setParticipantScaleItem({
+  participantId: 'player-with-low-rating',
+  scaleItem: { scaleType: 'RATING', eventType: 'SINGLES', scaleName: 'WTN', scaleValue: 8.0 },
+});
 const result = tournamentEngine.addEventEntries({
-  participantIds: ['player-with-low-rating'], // Has WTN 8.0
+  participantIds: ['player-with-low-rating'],
   enforceCategory: true,
-  eventId: intermediateEvent.eventId,
+  eventId: intermediate.eventId,
 });
 
 // Result will contain rejection:
@@ -156,12 +191,12 @@ const result = tournamentEngine.addEventEntries({
 //       participantName: 'Jane Smith',
 //       rejectionReasons: [{
 //         type: 'rating',
-//         reason: 'WTN rating 8.0 below minimum 9.0',
+//         reason: 'WTN rating 8 below minimum 9',
 //         details: {
 //           ratingType: 'WTN',
-//           ratingValue: 8.0,
-//           requiredMin: 9.0,
-//           requiredMax: 12.0
+//           ratingValue: 8,
+//           requiredMin: 9,
+//           requiredMax: 12
 //         }
 //       }]
 //     }]
@@ -173,7 +208,7 @@ const result = tournamentEngine.addEventEntries({
 
 **API Reference:** [addEventEntries](/docs/governors/entries-governor#addevententries)
 
-```js
+```ts
 // Event with both age and rating requirements
 const juniorAdvancedEvent = {
   eventName: 'Junior Advanced',
@@ -188,17 +223,30 @@ const juniorAdvancedEvent = {
   },
 };
 
-tournamentEngine.addEvent({ event: juniorAdvancedEvent });
+const { event: juniorAdvanced } = tournamentEngine.addEvent({ event: juniorAdvancedEvent });
 
-// Participant can fail both age and rating checks
+// Participant can fail both age and rating checks: age 8, WTN 7.0
+tournamentEngine.addParticipant({
+  participant: {
+    participantId: 'young-beginner',
+    participantType: 'INDIVIDUAL',
+    participantRole: 'COMPETITOR',
+    person: { standardGivenName: 'Kid', standardFamilyName: 'Player', birthDate: '2018-03-01' },
+  },
+});
+tournamentEngine.setParticipantScaleItem({
+  participantId: 'young-beginner',
+  scaleItem: { scaleType: 'RATING', eventType: 'SINGLES', scaleName: 'WTN', scaleValue: 7.0 },
+});
 const result = tournamentEngine.addEventEntries({
-  participantIds: ['young-beginner'], // Age 8, WTN 7.0
+  participantIds: ['young-beginner'],
   enforceCategory: true,
-  eventId: juniorAdvancedEvent.eventId,
+  eventId: juniorAdvanced.eventId,
 });
 
 // Result will contain both rejection reasons:
 // {
+//   error: INVALID_PARTICIPANT_IDS,
 //   context: {
 //     categoryRejections: [{
 //       participantId: 'young-beginner',
@@ -206,12 +254,12 @@ const result = tournamentEngine.addEventEntries({
 //       rejectionReasons: [
 //         {
 //           type: 'age',
-//           reason: 'Age 8 at event start (2024-08-01) outside range [min: 12, max: 18]',
+//           reason: 'Age 8 at event start (2026-06-01) outside range [min: 12, max: 18]',
 //           details: { ... }
 //         },
 //         {
 //           type: 'rating',
-//           reason: 'WTN rating 7.0 below minimum 9.0',
+//           reason: 'WTN rating 7 below minimum 9',
 //           details: { ... }
 //         }
 //       ]
@@ -288,27 +336,44 @@ When `enforceCategory: true` and participants don't meet criteria, the error res
 - Handles complex `scaleValue` objects with accessors
 - Rating must exist if `ratingMin` or `ratingMax` is specified
 
-### Successful Entries with Warnings
+### Valid and Invalid Participants in One Call
 
-Even when all participants are accepted, category rejections may be included if some were filtered:
+Entry is all-or-nothing (see [Role Eligibility](#role-eligibility)): when any participant in a call fails validation,
+the call is refused and no one is entered, the participants who passed included.
 
-```js
+```ts
+const intermediateEvent = {
+  eventName: 'Intermediate Singles',
+  eventType: 'SINGLES',
+  category: { categoryName: 'Intermediate', ratingType: 'WTN', ratingMin: 9.0, ratingMax: 12.0 },
+};
+const { event: intermediate } = tournamentEngine.addEvent({ event: intermediateEvent });
+
+const rate = (participantId: string, wtn: number) => {
+  tournamentEngine.addParticipant({
+    participant: {
+      participantId,
+      participantType: 'INDIVIDUAL',
+      participantRole: 'COMPETITOR',
+      person: { standardGivenName: participantId, standardFamilyName: 'Player' },
+    },
+  });
+  tournamentEngine.setParticipantScaleItem({
+    participantId,
+    scaleItem: { scaleType: 'RATING', eventType: 'SINGLES', scaleName: 'WTN', scaleValue: wtn },
+  });
+};
+rate('valid-player', 10.0);
+rate('invalid-player', 8.0);
+
 const result = tournamentEngine.addEventEntries({
-  participantIds: ['valid-player', 'invalid-player', 'another-valid'],
+  participantIds: ['valid-player', 'invalid-player'],
   enforceCategory: true,
-  eventId,
+  eventId: intermediate.eventId,
 });
 
-// Result shows partial success:
-// {
-//   success: true,
-//   addedEntriesCount: 2,  // Only valid players added
-//   context: {
-//     categoryRejections: [
-//       { participantId: 'invalid-player', ... }
-//     ]
-//   }
-// }
+// result.error -> INVALID_PARTICIPANT_IDS, and context.categoryRejections names 'invalid-player'.
+// No entry is written: 'valid-player' is not entered either. Enter the participants who passed in a second call.
 ```
 
 ### Use Cases
@@ -317,7 +382,7 @@ const result = tournamentEngine.addEventEntries({
 
 **API Reference:** [addEventEntries](/docs/governors/entries-governor#addevententries)
 
-```js
+```ts
 // Automatically validate all entries when event registration closes
 const { event } = tournamentEngine.getEvent({ eventId });
 const participantIds = event.entries.map((e) => e.participantId);
@@ -325,7 +390,7 @@ const participantIds = event.entries.map((e) => e.participantId);
 const result = tournamentEngine.addEventEntries({
   participantIds,
   enforceCategory: true,
-  eventId: verifiedEventId,
+  eventId,
 });
 
 // Display rejected participants to tournament director
@@ -345,7 +410,11 @@ if (result.context?.categoryRejections) {
 
 **API Reference:** [addEventEntries](/docs/governors/entries-governor#addevententries)
 
-```js
+```ts
+declare function displayRejectionDialog(categoryRejections: unknown[]): void;
+declare function showSuccessMessage(message: string): void;
+const selectedPlayers = [player1Id, player2Id];
+
 // Provide user feedback when adding entries
 const result = tournamentEngine.addEventEntries({
   participantIds: selectedPlayers,
@@ -353,7 +422,7 @@ const result = tournamentEngine.addEventEntries({
   eventId,
 });
 
-if (result.error && result.context.categoryRejections) {
+if (result.error && result.context?.categoryRejections) {
   // Show detailed error messages to users
   displayRejectionDialog(result.context.categoryRejections);
 } else {
@@ -364,7 +433,7 @@ if (result.error && result.context.categoryRejections) {
 ## Entry Status Values
 
 - **DIRECT_ACCEPTANCE** - Automatically accepted into the event
-- **UNGROUPED** - Entered but not yet assigned to a draw
+- **UNGROUPED** - An individual in a DOUBLES or TEAM event who is not yet paired or grouped (refused for a SINGLES entry)
 - **ALTERNATE** - On waitlist, may be moved to direct acceptance
 - **WITHDRAWN** - Withdrawn from the event
 
@@ -374,14 +443,17 @@ When generating a draw, you can specify which entries to include. If you don't p
 
 ### Default Behavior
 
-- When an event has **only one draw**, all event entries are automatically included
-- For **multiple draws**, you must specify which entries go into each draw
+- When `drawEntries` is not provided, the draw takes the event's accepted entries (for a qualifying draw, those of the
+  qualifying stage)
+- Nothing assigns entries between draws: a second draw generated without `drawEntries` takes the same accepted
+  entries again. To split an event's entries across draws, pass `drawEntries` for each draw, or use
+  [flight profiles](./flights.mdx)
 
 ### Manual Entry Selection
 
 **API Reference:** [addEventEntries](/docs/governors/entries-governor#addevententries)
 
-```js
+```ts
 const { drawDefinition } = tournamentEngine.generateDrawDefinition({
   eventId,
   drawSize: 32,
@@ -402,10 +474,10 @@ If you need to separate participants by skill level, use [flight profiles](./fli
 
 **API Reference:** [modifyEntriesStatus](/docs/governors/entries-governor#modifyentriesstatus)
 
-```js
+```ts
 tournamentEngine.modifyEntriesStatus({
   eventId,
-  participantIds: ['player-id'],
+  participantIds: [player1Id],
   entryStatus: 'WITHDRAWN', // refused for a participant already placed in a draw
 });
 ```
@@ -414,11 +486,11 @@ tournamentEngine.modifyEntriesStatus({
 
 **API Reference:** [removeEventEntries](/docs/governors/entries-governor#removeevententries)
 
-```js
+```ts
 // also removes the entries from the event's flights and draws
 tournamentEngine.removeEventEntries({
   eventId,
-  participantIds: ['player-id'],
+  participantIds: [player2Id],
 });
 ```
 
@@ -431,9 +503,13 @@ Entries can be designated for different stages of competition:
 
 - **MAIN** - Main draw entries
 - **QUALIFYING** - Qualifying round entries
-- **DIRECT_ACCEPTANCE** - Directly accepted participants
+- **CONSOLATION**, **PLAY_OFF** and **VOLUNTARY_CONSOLATION** - Entries for those stages
 
-```js
+`DIRECT_ACCEPTANCE` is an entry **status**, not a stage: as an `entryStage` it is refused with `INVALID_STAGE`.
+
+```ts
+const qualifyingPlayerIds = otherPlayerIds.slice(0, 4);
+
 // Add participants to qualifying stage
 tournamentEngine.addEventEntries({
   eventId,
@@ -447,7 +523,7 @@ tournamentEngine.addEventEntries({
 
 **API Reference:** [addEventEntries](/docs/governors/entries-governor#addevententries)
 
-```js
+```ts
 import { tournamentEngine } from 'competition-factory';
 
 // 1. Create event
@@ -465,6 +541,8 @@ const {
 } = tournamentEngine.addEvent({ event });
 
 // 2. Add accepted participants
+const acceptedPlayerIds = otherPlayerIds.slice(0, 8);
+const alternatePlayerIds = otherPlayerIds.slice(8, 10);
 tournamentEngine.addEventEntries({
   eventId,
   participantIds: acceptedPlayerIds,

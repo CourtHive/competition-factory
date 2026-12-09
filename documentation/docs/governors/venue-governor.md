@@ -6,21 +6,21 @@ title: Venue Governor
 
 Add a court to a Venue. See **court** under **venue** in [Type Defs](/docs/types/typedefs#venue).
 
-```js
+```ts
 const court = {
-  altitude, // optional
-  courtDimensions, // optional
-  courtId, // generated automatically if not provided
-  courtName,
-  dateAvailability, // optional - see below
-  latitude, // optional
-  longitude, // optional
-  onlineResources,  // optional
-  pace, // optional - string; ITF enums
-  surfaceCategory, // optional - surface constant, e.g. CLAY, HARD, GRASS, CARPET, or ARTIFICIAL
-  surfaceType, // string; see: https://www.itftennis.com/en/about-us/tennis-tech/recognised-courts/
-  surfacedDate?: Date;
-}
+  altitude: 120, // optional
+  courtDimensions: '23.77m x 10.97m', // optional
+  courtId: 'centre-court', // generated automatically if not provided
+  courtName: 'Centre Court',
+  dateAvailability: [{ startTime: '08:00', endTime: '20:00' }], // optional - see below
+  latitude: '51.4341', // optional
+  longitude: '-0.2141', // optional
+  onlineResources: [], // optional
+  pace: 'MEDIUM', // optional - string; ITF enums
+  surfaceCategory: CLAY, // optional - surface constant, e.g. CLAY, HARD, GRASS, CARPET, or ARTIFICIAL
+  surfaceType: 'Red clay', // string; see: https://www.itftennis.com/en/about-us/tennis-tech/recognised-courts/
+  surfacedDate: '2026-01-15', // optional
+};
 
 engine.addCourt({ venueId, court });
 ```
@@ -31,7 +31,7 @@ engine.addCourt({ venueId, court });
 
 Convenience function to bulk add courts to a Venue. Only adds **dateAvailability** and **courtName**. See [Scheduling](/docs/concepts/venues-courts). A `dateAvailability` holds at most one window per date and one undated window; a second is refused with `INVALID_VALUES` (see [One Window Per Date](../concepts/venues-courts.md#one-window-per-date)). See examples in [Creating Courts](../concepts/venues-courts.md#creating-courts).
 
-```js
+```ts
 const dateAvailability = [
   {
     date: '2020-01-01T00:00', // if no date is provided then this profile will be used as default
@@ -45,9 +45,9 @@ const dateAvailability = [
   },
 ];
 engine.addCourts({
-  venueAbbreviationRoot, // optional boolean; whether to use venue.venueAbbreviation in court naming
+  venueAbbreviationRoot: false, // optional boolean; whether to use venue.venueAbbreviation in court naming
   dateAvailability, // optional -- see definition in Tournament Engine API
-  courtNameRoot, // optional; defaults to 'Court'
+  courtNameRoot: 'Court', // optional; defaults to 'Court'
   courtNames: ['Court 1', 'Court 2', 'Court 3'], // optional
   courtsCount: 3, // optional, can be added/modified later; also can be derived from courtNames.length
   venueId,
@@ -60,16 +60,16 @@ engine.addCourts({
 
 Adds **venueId** if not provided. See examples in [Creating Venues](../concepts/venues-courts.md#creating-venues).
 
-```js
+```ts
 engine.addVenue({
   venue: {
-    venueName,
-    defaultStartTime, // optional - HH:MM format, paired with defaultEndTime
-    defaultEndTime, // optional - HH:MM format, paired with defaultStartTime
-    dateAvailability, // optional - venue-level date availability (same structure as court dateAvailability)
-    isPrimary, // optional boolean - designates this as the tournament's primary venue
+    venueName: 'Riverside Club',
+    defaultStartTime: '08:00', // optional - HH:MM format, paired with defaultEndTime
+    defaultEndTime: '21:00', // optional - HH:MM format, paired with defaultStartTime
+    dateAvailability: [{ startTime: '08:00', endTime: '21:00' }], // optional - venue-level date availability (same structure as court dateAvailability)
+    isPrimary: true, // optional boolean - designates this as the tournament's primary venue
   },
-  context, // optional - adds detail in CONTEXT extension
+  context: { source: 'registration' }, // optional - adds detail in CONTEXT extension
 });
 ```
 
@@ -86,12 +86,12 @@ engine.addVenue({
 
 Upserts a `UnifiedVenueID` entry into a venue's `venueOtherIds[]` array — the CODES mechanism for recording that the same physical venue is known by a different id at another organisation (a federation, a canonical facility registry, an upstream league site). The venue analog of [addPersonOtherId](./participant-governor.md#addpersonotherid).
 
-```js
+```ts
 engine.addVenueOtherId({
   venueId, // required — locates the venue WITHIN this tournamentRecord
-  organisationId, // required — the issuing organisation (string)
-  otherVenueId, // required — the venue's id in THAT organisation's namespace
-  uniqueOrganisationName, // optional — human-readable name for the organisation
+  organisationId: 'facility-registry', // required — the issuing organisation (string)
+  otherVenueId: 'FAC-01234', // required — the venue's id in THAT organisation's namespace
+  uniqueOrganisationName: 'Facility Registry', // optional — human-readable name for the organisation
 });
 ```
 
@@ -116,10 +116,10 @@ engine.addVenueOtherId({
 
 ## deleteCourt
 
-```js
+```ts
 engine.deleteCourt({
   courtId,
-  force, // override warnings about matchUps scheduled on specified court
+  force: true, // override warnings about matchUps scheduled on specified court
 });
 ```
 
@@ -135,10 +135,10 @@ Each court is its own item, deleted in order. A refused court leaves the record 
 
 This item-by-item behaviour applies **within this one call**. Inside an `executionQueue`, a refused directive stops the queue instead: see [A call, a bulk call's items, and a queue](/docs/engines/mutation-engines#a-call-a-bulk-calls-items-and-a-queue).
 
-```js
+```ts
 const { success, error, committed, results } = engine.deleteCourts({
-  courtIds: ['court-uuid-1', 'court-uuid-2'],
-  force, // override warnings about matchUps scheduled on specified courts
+  courtIds: venue.courts.slice(0, 2).map((court) => court.courtId),
+  force: true, // override warnings about matchUps scheduled on specified courts
 });
 ```
 
@@ -154,8 +154,8 @@ Deleting a primary venue does **not** auto-promote another venue — the caller 
 
 Deleting a venue also removes every transit pair that names it (see [setVenueTransit](#setvenuetransit)), in the record where it is deleted.
 
-```js
-engine.deleteVenue({ venueId, force });
+```ts
+engine.deleteVenue({ venueId, force: true });
 ```
 
 ---
@@ -164,18 +164,18 @@ engine.deleteVenue({ venueId, force });
 
 If a venue has scheduled matchUps then it will not be deleted unless `{ force: true }` in which case all relevant matchUps will be unscheduled. See examples: [Modifying Venues](../concepts/venues-courts.md#modifying-venues).
 
-```js
-engine.deleteVenues({ venueIds, force });
+```ts
+engine.deleteVenues({ venueIds: [venueId], force: true });
 ```
 
 ---
 
 ## disableCourts
 
-```js
+```ts
 engine.disableCourts({
-  courtIds,
-  dates, // optional - if not provided, courts will be disabled for all dates
+  courtIds: [courtId],
+  dates: ['2026-06-02'], // optional - if not provided, courts will be disabled for all dates
 });
 ```
 
@@ -196,19 +196,19 @@ they changed, and none for a venue already in the requested state.
 
 ## disableVenues
 
-```js
-engine.disableVenues({ venueIds });
+```ts
+engine.disableVenues({ venueIds: [venueId] });
 ```
 
 ---
 
 ## enableCourts
 
-```js
+```ts
 engine.enableCourts({
-  enableAll, // optional boolean
-  courtIds,
-  dates, // optional - array of dates to enable (if they have been disabled)
+  enableAll: false, // optional boolean; when true, courtIds is not required
+  courtIds: [courtId],
+  dates: ['2026-06-02'], // optional - array of dates to enable (if they have been disabled)
 });
 ```
 
@@ -216,27 +216,8 @@ engine.enableCourts({
 
 ## enableVenues
 
-```js
-engine.enableVenues({ venueIds, enableAll });
-```
-
----
-
-## findVenue
-
-Returns a complete venue object. Primarily used internally.
-
-```js
-const { venue } = engine.findVenue({ venueId });
-```
-
-**Returns:**
-
 ```ts
-{
-  venue?: Venue;
-  error?: ErrorType;
-}
+engine.enableVenues({ venueIds: [venueId], enableAll: false }); // enableAll: true needs no venueIds
 ```
 
 ---
@@ -246,14 +227,14 @@ const { venue } = engine.findVenue({ venueId });
 Generates court objects. Convenience method for quickly creating courts during testing or initial setup. The courts
 are returned, not added to any venue; add them with `addCourt` or `modifyVenue`.
 
-```js
+```ts
 const { courts } = engine.generateCourts({
   count: 10, // required - number of courts to generate
   namePrefix: 'Court', // optional - names courts 'Court 1', 'Court 2', ...
-  idPrefix, // optional - courtIds `${idPrefix}-1`, `${idPrefix}-2`, ...
-  courtNames, // optional - array of custom court names (consumed from the end)
-  uuids, // optional - array of courtIds to use (consumed from the end)
-  dates, // optional - availability dates; defaults to the tournament's startDate..endDate
+  idPrefix: 'court', // optional - courtIds `${idPrefix}-1`, `${idPrefix}-2`, ...
+  courtNames: ['Centre Court'], // optional - array of custom court names (by index, from the start)
+  uuids: ['centre-court'], // optional - array of courtIds to use (by index, from the start)
+  dates: ['2026-06-01', '2026-06-02'], // optional - availability dates; defaults to the tournament's startDate..endDate
   startTime: '08:00', // optional - court availability start (default '08:00')
   endTime: '20:00', // optional - court availability end (default '20:00')
 });
@@ -281,12 +262,10 @@ const { courts } = engine.generateCourts({
 
 Returns all venues from all tournaments in competition engine state, with optional filtering.
 
-```js
-const { venues, courts } = competitionEngine.getCompetitionVenues({
-  venueIds, // optional - filter to specific venue IDs
-  dates, // optional - filter courts by availability dates
-  ignoreDisabled, // optional - exclude disabled venues/courts
-  convertExtensions, // optional - convert extension objects to arrays
+```ts
+const { venues, venueIds } = competitionEngine.getCompetitionVenues({
+  requireCourts: true, // optional - only include venues that have courts
+  dates: ['2026-06-01'], // optional
 });
 ```
 
@@ -294,8 +273,9 @@ const { venues, courts } = competitionEngine.getCompetitionVenues({
 
 ```ts
 {
-  venues: HydratedVenue[];  // Array of venues from all tournaments
-  courts: HydratedCourt[];  // Array of courts from all venues
+  venues: Venue[];      // Array of venues from all tournaments
+  venueIds: string[];   // venueIds of the returned venues
+  error?: ErrorType;    // MISSING_TOURNAMENT_RECORDS
 }
 ```
 
@@ -310,7 +290,7 @@ const { venues, courts } = competitionEngine.getCompetitionVenues({
 
 - Aggregates venues from all tournament records in competition state
 - Removes duplicate venues (same venueId across tournaments)
-- Returns hydrated venues with computed properties
+- Returns copies of the venues
 - Use `getVenuesAndCourts()` for single-tournament queries
 
 ---
@@ -319,10 +299,10 @@ const { venues, courts } = competitionEngine.getCompetitionVenues({
 
 Returns copies of the courts of the tournament's venues, each with its `venueId` added. See examples: [Retrieving Venue Information](../concepts/venues-courts.md#retrieving-venue-information).
 
-```js
+```ts
 const { courts } = engine.getCourts({
   venueId, // optional - specific venue
-  venueIds, // optional - specific venues (omit both for all venues)
+  venueIds: [venueId], // optional - specific venues (omit both for all venues)
 });
 ```
 
@@ -357,7 +337,7 @@ direction (`transitPairs`: a symmetric pair both ways, a one-way pair one way; w
 differently, the greater), and the attached scheduling policy's default (`defaultMinutes`, absent when no policy states
 one). See [the scheduling pipeline](../concepts/scheduling-pipeline.md), § 3.4.
 
-```js
+```ts
 const { venueTransits, transitPairs, defaultMinutes } = engine.getVenueTransits();
 ```
 
@@ -367,12 +347,12 @@ const { venueTransits, transitPairs, defaultMinutes } = engine.getVenueTransits(
 
 Returns venues and courts from a tournament record or competition, with optional filtering and hydration.
 
-```js
+```ts
 const { venues, courts } = engine.getVenuesAndCourts({
-  venueIds, // optional - filter to specific venues
-  dates, // optional - filter by date
-  ignoreDisabled, // optional - exclude disabled items
-  convertExtensions, // optional - convert extension format
+  venueIds: [venueId], // optional - filter to specific venues
+  dates: ['2026-06-01'], // optional - filter by date
+  ignoreDisabled: true, // optional - exclude disabled items
+  convertExtensions: true, // optional - convert extension format
 });
 ```
 
@@ -394,23 +374,23 @@ const { venues, courts } = engine.getVenuesAndCourts({
 
 **Examples:**
 
-```js
+```ts
 // Get all venues and courts
 const { venues, courts } = engine.getVenuesAndCourts();
 
 // Get specific venues only
-const { venues } = engine.getVenuesAndCourts({
-  venueIds: ['venue-1', 'venue-2'],
+const { venues: selectedVenues } = engine.getVenuesAndCourts({
+  venueIds: [venueId],
 });
 
 // Get courts available on specific dates
-const { courts } = engine.getVenuesAndCourts({
-  dates: ['2024-03-20', '2024-03-21'],
+const { courts: availableCourts } = engine.getVenuesAndCourts({
+  dates: ['2026-06-01', '2026-06-02'],
   ignoreDisabled: true,
 });
 
 // For competition engine (multi-tournament)
-const { venues, courts } = competitionEngine.getVenuesAndCourts();
+const { venues: competitionVenues, courts: competitionCourts } = competitionEngine.getVenuesAndCourts();
 ```
 
 **Use Cases:**
@@ -431,26 +411,22 @@ const { venues, courts } = competitionEngine.getVenuesAndCourts();
 
 ## modifyCourt
 
-```js
+```ts
 engine.modifyCourt({
   courtId,
-  force, // applies only to dateAvailability, will remove scheduling information from matchUps where court is no longer available
+  force: true, // applies only to dateAvailability, will remove scheduling information from matchUps where court is no longer available
   modifications: {
-    courtName,
-    dateAvailability,
-    courtDimensions,
-    onlineResources,
-    surfaceCategory,
-    surfacedDate,
-    surfaceType,
-    altitude,
-    latitude,
-    longitude,
-    notes,
-    pace,
+    // any of: courtName, dateAvailability, courtDimensions, onlineResources, surfaceCategory, surfacedDate,
+    // surfaceType, altitude, latitude, longitude, notes, pace
+    courtName: 'Centre Court',
+    dateAvailability: [{ startTime: '09:00', endTime: '18:00' }],
+    surfaceCategory: HARD,
+    notes: 'Resurfaced in 2026',
   },
-});. See examples: [Modifying Courts](../concepts/venues-courts.md#modifying-courts), [Modifying Courts](../concepts/venues-courts.md#modifying-courts).
+});
 ```
+
+See examples: [Modifying Courts](../concepts/venues-courts.md#modifying-courts).
 
 ---
 
@@ -460,11 +436,11 @@ Modifies the `dateAvailability` attribute of a specified court. See [Scheduling]
 
 The new availability is refused with `SCHEDULE_CONFLICT_COURT_UNAVAILABLE` (and the conflicting `matchUpIds`) when it leaves a matchUp scheduled on the court, and not yet completed, outside its windows. A matchUp is inside a window when its `scheduledTime` is at or after the window's `startTime` and at or before its `endTime`. The windows for a matchUp's `scheduledDate` are checked; when the new availability has none for that date, its undated (default) windows are checked. A refused call leaves the court unchanged. When `force` is not given, `allowModificationWhenMatchUpsScheduled.courts` in the applied [scheduling policy](../policies/scheduling.md) decides whether such a change is allowed.
 
-```js
+```ts
 const result = engine.modifyCourtAvailability({
-  dateAvailability,
+  dateAvailability: [{ startTime: '09:00', endTime: '18:00' }],
   courtId,
-  force, // optional - store the availability even when scheduled matchUps fall outside it
+  force: true, // optional - store the availability even when scheduled matchUps fall outside it
 });
 ```
 
@@ -476,18 +452,18 @@ Courts present on venue will replaced with courts specified in parameters. If co
 
 See [Scheduling](/docs/concepts/venues-courts) for more detail on court `dateAvailability` and [Venue-Level Scheduling Constraints](../concepts/venues-courts.md#venue-level-scheduling-constraints) for venue-level defaults.
 
-```js
+```ts
 const modifications = {
-  venueAbbreviation,
-  onlineResources,
-  venueName,
-  defaultStartTime, // optional - HH:MM format; validated with existing or modified defaultEndTime
-  defaultEndTime, // optional - HH:MM format; validated with existing or modified defaultStartTime
-  dateAvailability, // optional - venue-level date availability
-  isPrimary, // optional boolean - set or clear this venue as the tournament's primary venue
+  venueAbbreviation: 'RSC',
+  onlineResources: [],
+  venueName: 'Riverside Club',
+  defaultStartTime: '08:00', // optional - HH:MM format; validated with existing or modified defaultEndTime
+  defaultEndTime: '21:00', // optional - HH:MM format; validated with existing or modified defaultStartTime
+  dateAvailability: [{ startTime: '08:00', endTime: '21:00' }], // optional - venue-level date availability
+  isPrimary: true, // optional boolean - set or clear this venue as the tournament's primary venue
   courts: [
     {
-      courtId: 'b9df6177-e430-4a70-ba47-9b9ff60258cb',
+      courtId, // an existing court is modified; a new courtId adds a court
       courtName: 'Custom Court 1',
       dateAvailability: [
         {
@@ -517,8 +493,12 @@ A modification that removes a court with scheduled matchUps is refused unless `f
 Removes the transit stated for a pair of venues, which then takes the scheduling policy's default. A pair with a
 sanctioned value cannot be removed.
 
-```js
-engine.removeVenueTransit({ venueIds: [venueIdA, venueIdB], oneWay });
+```ts
+const venueIdA = venueId;
+const venueIdB = engine.addVenue({ venue: { venueName: 'Annex' } }).venue.venueId;
+engine.setVenueTransit({ venueIds: [venueIdA, venueIdB], minutes: 45 });
+
+engine.removeVenueTransit({ venueIds: [venueIdA, venueIdB], oneWay: false }); // oneWay: the direction of a one-way pair
 ```
 
 ---
@@ -533,7 +513,9 @@ below it. Venues sharing a `facilityId` need no transit; a pair with no stated m
 `defaultTimes.transitMinutes` (30 in the default scheduling policy). See
 [the scheduling pipeline](../concepts/scheduling-pipeline.md), § 3.4.
 
-```js
+```ts
+const venueIdA = venueId;
+const venueIdB = engine.addVenue({ venue: { venueName: 'Annex' } }).venue.venueId;
 engine.setVenueTransit({ venueIds: [venueIdA, venueIdB], minutes: 45 });
 engine.setVenueTransit({ venueIds: [venueIdB, venueIdA], minutes: 60, oneWay: true });
 ```
@@ -546,7 +528,10 @@ Sets many pairs at once, as a sanctioning import or a venues page would: each en
 `{ venueIds, minutes, oneWay?, sanctioned? }`, validated as in `setVenueTransit`. A sanctioned value is kept beside the
 minutes in effect and is a floor for them. With `replace: true`, pairs not given are removed, except sanctioned ones.
 
-```js
+```ts
+const venueIdA = venueId;
+const venueIdB = engine.addVenue({ venue: { venueName: 'Annex' } }).venue.venueId;
+const sanctioningId = 'sanction-1'; // the sanctioning record that fixed the value
 engine.setVenueTransits({
   venueTransits: [{ venueIds: [venueIdA, venueIdB], minutes: 45, sanctioned: { minutes: 40, sanctioningId } }],
   replace: false,

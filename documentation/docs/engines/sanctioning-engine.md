@@ -2,7 +2,7 @@
 title: Sanctioning Engine
 ---
 
-```js
+```ts
 import { sanctioningEngine } from 'competition-factory';
 ```
 
@@ -54,13 +54,13 @@ stateDiagram-v2
 
 Clears all sanctioning records from engine state.
 
-```js
+```ts
 sanctioningEngine.reset();
 ```
 
 ### getState / setState
 
-```js
+```ts
 // Get all records (deep copy)
 const { sanctioningRecords } = sanctioningEngine.getState();
 
@@ -72,7 +72,7 @@ sanctioningEngine.setState(sanctioningRecords);
 
 When multiple records are loaded, set the active record for method calls that don't specify a `sanctioningId`.
 
-```js
+```ts
 sanctioningEngine.setActiveSanctioningId('sanc-001');
 const activeId = sanctioningEngine.getActiveSanctioningId();
 ```
@@ -96,9 +96,13 @@ Creates a new sanctioning record in `DRAFT` status. Automatically assigns UUIDs 
 }
 ```
 
-**Returns:** `{ success, sanctioningRecord }`
+**Returns:** `{ success, sanctioningRecord, sanctioningId }`
 
-```js
+The examples below continue from this record.
+
+<!-- docs-fences:setup -->
+
+```ts
 const result = sanctioningEngine.createSanctioningRecord({
   governingBodyId: 'usta',
   applicant: {
@@ -129,7 +133,7 @@ Proposals can only be edited when the record is in `DRAFT` or `MODIFICATION_REQU
 
 Updates top-level proposal fields. Does not modify the events array (use event proposal methods for that).
 
-```js
+```ts
 sanctioningEngine.updateProposal({
   updates: { tournamentName: 'Cary Open Championship', surfaceCategory: 'HARD' },
 });
@@ -137,7 +141,7 @@ sanctioningEngine.updateProposal({
 
 ### addEventProposal / removeEventProposal / updateEventProposal
 
-```js
+```ts
 // Add
 const { eventProposalId } = sanctioningEngine.addEventProposal({
   eventProposal: { eventName: 'Mixed Doubles', eventType: 'DOUBLES', gender: 'MIXED' },
@@ -163,7 +167,7 @@ Any other value is refused with `INVALID_EVENT_TYPE`, and the record is left unc
 
 Some governing bodies require a national federation endorsement before submission. The endorsement is an inline sub-workflow on the sanctioning record.
 
-```js
+```ts
 // Request endorsement from national federation
 sanctioningEngine.requestEndorsement({
   endorserId: 'usta-section-5',
@@ -192,7 +196,7 @@ Transitions from `DRAFT` to `SUBMITTED`. If a `sanctioningPolicy` is provided wi
 
 The policy is snapshot'd onto the record at submission time — all subsequent validation uses the snapshot.
 
-```js
+```ts
 sanctioningEngine.submitApplication({
   sanctioningPolicy: TEMPLATE_SANCTIONING_USTA,
   submittedBy: 'jane@carytennis.com',
@@ -201,7 +205,7 @@ sanctioningEngine.submitApplication({
 
 ### reviewApplication / approveApplication / rejectApplication
 
-```js
+```ts
 // Begin review
 sanctioningEngine.reviewApplication({
   reviewer: { reviewerId: 'rev-001', reviewerName: 'John Reviewer' },
@@ -219,7 +223,11 @@ sanctioningEngine.rejectApplication({
 
 ### conditionallyApprove / meetCondition
 
-```js
+```ts
+// the record is under review
+sanctioningEngine.submitApplication({ submittedBy: 'jane@carytennis.com' });
+sanctioningEngine.reviewApplication({ reviewer: { reviewerId: 'rev-001', reviewerName: 'John Reviewer' } });
+
 sanctioningEngine.conditionallyApprove({
   conditions: [{ description: 'Submit insurance certificate' }, { description: 'Confirm medical plan' }],
 });
@@ -238,14 +246,18 @@ for (const condition of record.conditions) {
 
 ### requestModification / withdrawApplication
 
-```js
+```ts
+const sanctioningPolicy = fixtures.policies.POLICY_SANCTIONING_GENERIC;
+
 sanctioningEngine.requestModification({
   requestedBy: 'Reviewer',
-  note: 'Please increase draw size to 64',
+  note: 'Please add a doubles event',
 });
 
 // Applicant modifies and resubmits
-sanctioningEngine.updateProposal({ updates: { ... } });
+sanctioningEngine.addEventProposal({
+  eventProposal: { eventName: "Men's Doubles", eventType: 'DOUBLES', gender: 'MALE', drawSize: 16 },
+});
 sanctioningEngine.submitApplication({ sanctioningPolicy });
 ```
 
@@ -261,7 +273,7 @@ It assigns a `tournamentId` to the proposal (minting one if none is supplied), g
 
 Registration can be (re)opened from any non-terminal status; only `REJECTED`, `WITHDRAWN`, and `CLOSED` are rejected. Stricter workflow gating (e.g. requiring approval first) is left to the consuming service.
 
-```js
+```ts
 const { tournamentId, registrationProfile } = sanctioningEngine.openProposalRegistration({
   registrationProfile: { entriesOpen: '2026-05-01' },
 });
@@ -280,8 +292,12 @@ The generated tournament carries:
 - `processCodes: ['SANCTIONED']`
 - `parentOrganisationId` from the governing body
 - `tournamentTier` — the record's `sanctioningTier`, assigned natively (both are a `TierClassification`)
-- Sanctioning ID stored as an extension
-- A compliance checklist generated from the policy's `postEventRequirements`
+- `sanction` — the first-class `TournamentSanction` (decision, recognition, classification, authority, approval
+  chain, ruleset), whose `sanctioningId` links back to the application
+- Sanctioning ID also stored as an extension
+
+Activation also writes a compliance checklist, generated from the policy's `postEventRequirements`, onto the
+**sanctioning record** (`sanctioningRecord.compliance`), not the tournament record.
 
 Because the tier lands on the native `tournamentTier` field, ranking policies resolve a level for a
 sanctioned tournament through the usual `tierToLevel[system][value]` path, with no translation step.
@@ -292,7 +308,12 @@ written alongside `tournamentTier` for one release (6.24.0) and was removed in 6
 `tournamentTier`.
 :::
 
-```js
+```ts
+// the record has been approved
+sanctioningEngine.submitApplication({ submittedBy: 'jane@carytennis.com' });
+sanctioningEngine.reviewApplication({ reviewer: { reviewerId: 'rev-001', reviewerName: 'John Reviewer' } });
+sanctioningEngine.approveApplication({ approvedBy: 'John Reviewer' });
+
 const { tournamentRecord } = sanctioningEngine.activateFromSanctioning({
   sanctioningPolicy: TEMPLATE_SANCTIONING_ITF,
 });
@@ -307,7 +328,9 @@ tournamentEngine.setState(tournamentRecord);
 
 After approval, modifications follow an amendment sub-workflow rather than full re-submission.
 
-```js
+```ts
+const sanctioningPolicy = fixtures.policies.POLICY_SANCTIONING_GENERIC;
+
 // Propose an amendment
 const { severity, autoApproved } = sanctioningEngine.proposeAmendment({
   changes: [{ field: 'tournamentName', previousValue: 'Old Name', proposedValue: 'New Name', changeType: 'MODIFIED' }],
@@ -331,7 +354,7 @@ sanctioningEngine.reviewAmendment({
 
 After a tournament completes, the sanctioning record tracks compliance items.
 
-```js
+```ts
 // Transition to post-event
 sanctioningEngine.transitionToPostEvent({});
 
@@ -370,7 +393,8 @@ Returns the full status transition history.
 
 Returns a completeness score (0-100%) with missing fields. Optionally accepts a `sanctioningPolicy` to include policy-driven field requirements.
 
-```js
+```ts
+const sanctioningPolicy = fixtures.policies.POLICY_SANCTIONING_GENERIC;
 const { completeness } = sanctioningEngine.getCompleteness({ sanctioningPolicy });
 // { score: 85, totalFields: 14, completedFields: 12, missingFields: [...] }
 ```
@@ -379,7 +403,7 @@ const { completeness } = sanctioningEngine.getCompleteness({ sanctioningPolicy }
 
 Returns which policy tiers the current proposal is eligible for, with reasons for ineligibility.
 
-```js
+```ts
 const { eligibleTiers, tierEligibilities } = sanctioningEngine.getEligibleTiers({
   sanctioningPolicy: TEMPLATE_SANCTIONING_USTA,
 });
@@ -389,7 +413,8 @@ const { eligibleTiers, tierEligibilities } = sanctioningEngine.getEligibleTiers(
 
 Validates the proposal against a sanctioning policy and optional tier. Returns structured issues with severity (`error` or `warning`).
 
-```js
+```ts
+const sanctioningPolicy = fixtures.policies.POLICY_SANCTIONING_GENERIC;
 const { valid, errors, warnings, issues } = sanctioningEngine.validateProposal({
   sanctioningPolicy,
   sanctioningTier: { system: 'USTA', value: 'Level 3' }, // optional — defaults from the record
@@ -400,10 +425,10 @@ const { valid, errors, warnings, issues } = sanctioningEngine.validateProposal({
 
 Detects scheduling conflicts with existing sanctioned events. Requires injected `calendarContext` (the engine doesn't fetch data).
 
-```js
+```ts
 const { conflicts, hasConflicts } = sanctioningEngine.getCalendarConflicts({
   calendarContext: {
-    existingEvents: [...],  // provided by server
+    existingEvents: [], // provided by server
     calendarRules: { proximityWeeks: 2, maxEventsPerWeek: 5 },
   },
 });
@@ -415,14 +440,27 @@ const { conflicts, hasConflicts } = sanctioningEngine.getCalendarConflicts({
 
 Batch execution with piping and rollback, identical to the tournament engine pattern.
 
-```js
-const result = sanctioningEngine.executionQueue([
-  { method: 'createSanctioningRecord', params: { ... } },
-  { method: 'submitApplication', params: { sanctioningPolicy } },
-  { method: 'reviewApplication', params: {} },
-  { method: 'approveApplication', params: {} },
-  { method: 'activateFromSanctioning', params: { sanctioningPolicy } },
-], true); // rollbackOnError
+```ts
+const sanctioningPolicy = fixtures.policies.POLICY_SANCTIONING_GENERIC;
+const applicant = { organisationName: 'Cary Tennis Center', contactName: 'Jane Doe' };
+const proposal = {
+  tournamentName: 'Cary Fall Classic 2027',
+  proposedStartDate: '2027-10-01',
+  proposedEndDate: '2027-10-03',
+  events: [{ eventName: "Women's Singles", eventType: 'SINGLES', gender: 'FEMALE', drawSize: 32 }],
+};
+const reviewer = { reviewerId: 'rev-001', reviewerName: 'John Reviewer' };
+
+const result = sanctioningEngine.executionQueue(
+  [
+    { method: 'createSanctioningRecord', params: { governingBodyId: 'usta', applicant, proposal } },
+    { method: 'submitApplication', params: { sanctioningPolicy } },
+    { method: 'reviewApplication', params: { reviewer } },
+    { method: 'approveApplication', params: {} },
+    { method: 'activateFromSanctioning', params: { sanctioningPolicy } },
+  ],
+  true, // rollbackOnError
+);
 ```
 
 `createSanctioningRecord` returns `sanctioningId` at the top level, so a later directive can name the new record with `pipe: { sanctioningId: true }` (the pipe reads only the previous result's top-level keys).
@@ -442,6 +480,6 @@ other two by the catalogue package (`@courthive/competition-catalogue`):
 
 Each policy defines: tier constraints (draw types, sizes, formats, prize money, courts, officials), personnel rules, calendar rules, amendment rules, and post-event compliance requirements.
 
-```js
+```ts
 import { TEMPLATE_SANCTIONING_ITF } from '@courthive/competition-catalogue';
 ```

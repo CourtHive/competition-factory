@@ -36,7 +36,7 @@ The refreshed source-name scan found no name mentions in the scanned product sou
 - **Former governor declaration:** `scoreGovernor`.
 - **Standalone package API after 8.0.0:** supported as `tools.scoring.pbpValidator`.
 - **Implementation:** `src/scoring/replay/pbpValidator.ts` — `pbpValidator` ([as of `8c2aaca`, at its earlier path](https://github.com/CourtHive/competition-factory/blob/8c2aaca6801734223ef1e0a8127872344373fbd5/src/validators/scoring/pbpValidator.ts)). Source paths and aliases are not package import paths.
-- **Replacement workflow:** use `tools.scoring.pbpValidator`, the same function (available from 7.49).
+- **Replacement workflow:** use `tools.scoring.pbpValidator`, the same function (available from 7.50).
 - **Test-only adapters:** may exercise this implementation independently of production engine exports; this is not evidence of product use.
 
 ## Implementation contract

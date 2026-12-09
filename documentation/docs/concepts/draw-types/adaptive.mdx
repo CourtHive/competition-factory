@@ -42,7 +42,7 @@ Like Compass, Adaptive generates up to eight structures named after compass dire
 | South     | S            | West Round 1 losers            |
 | Northeast | NE           | East Round 3 losers            |
 | Northwest | NW           | North Round 1 losers           |
-| Southwest | SW           | West Round 1 losers            |
+| Southwest | SW           | West Round 2 losers            |
 | Southeast | SE           | South Round 1 losers           |
 
 ### Child Size Computation
@@ -57,12 +57,13 @@ For a non-power-of-2 draw size, child sizes depend on the round profile:
 
 The lucky draw round profiles for 11 participants produce rounds with 6, 3, 2, 1 matchUps:
 
-- Round 1 (6 matchUps, pre-feed): child drawSize = 5 -> West
+- Round 1 (6 matchUps): child drawSize = 6 -> West
 - Round 2 (3 matchUps, pre-feed): child drawSize = 2 -> North
 - Round 3 (2 matchUps): child drawSize = 2 -> Northeast
 - Round 4 (final): no child
 
-West (drawSize 5) recursively generates its own children (South, etc.).
+West (drawSize 6, rounds of 3, 2 and 1 matchUps) recursively generates its own children: South (drawSize 2, from its
+pre-feed Round 1) and Southwest (drawSize 2, from its Round 2). The draw has 6 structures, 5 links and 22 matchUps.
 
 <BrowserOnly>
   {() => (
@@ -84,7 +85,7 @@ West (drawSize 5) recursively generates its own children (South, etc.).
             structureName: 'West',
             stage: 'PLAY_OFF',
             structureType: 'LUCKY_DRAW',
-            drawSize: 5,
+            drawSize: 6,
             position: { x: 400, y: 40 },
           },
           {
@@ -111,6 +112,14 @@ West (drawSize 5) recursively generates its own children (South, etc.).
             drawSize: 2,
             position: { x: 680, y: 40 },
           },
+          {
+            id: 'sw',
+            structureName: 'Southwest',
+            stage: 'PLAY_OFF',
+            structureType: 'LUCKY_DRAW',
+            drawSize: 2,
+            position: { x: 680, y: 210 },
+          },
         ],
         edges: [
           {
@@ -120,7 +129,7 @@ West (drawSize 5) recursively generates its own children (South, etc.).
             linkType: 'LOSER',
             sourceRoundNumber: 1,
             targetRoundNumber: 1,
-            label: 'R1 losers (5) → R1',
+            label: 'R1 losers (6) → R1',
           },
           {
             id: 'e2',
@@ -149,6 +158,15 @@ West (drawSize 5) recursively generates its own children (South, etc.).
             targetRoundNumber: 1,
             label: 'R1 losers (2) → R1',
           },
+          {
+            id: 'e5',
+            sourceNodeId: 'west',
+            targetNodeId: 'sw',
+            linkType: 'LOSER',
+            sourceRoundNumber: 2,
+            targetRoundNumber: 1,
+            label: 'R2 losers (2) → R1',
+          },
         ],
       }}
     />
@@ -169,7 +187,7 @@ The `roundOffsetLimit` parameter controls how many levels of child structures ar
 
 The factory defines adaptive structure attributes in the `ADAPTIVE_ATTRIBUTES` constant, identical to `COMPASS_ATTRIBUTES`:
 
-```js
+```ts
 ADAPTIVE_ATTRIBUTES = {
   0: { name: 'East', abbreviation: 'E' },
   '0-1': { name: 'West', abbreviation: 'W' },
@@ -195,14 +213,14 @@ Custom naming can be provided via `playoffAttributes`.
 
 ## Generation
 
-```js
+```ts
 const { drawDefinition } = engine.generateDrawDefinition({
   drawType: 'ADAPTIVE',
   drawSize: 11,
 });
 
 // With custom depth (OLYMPIC-like, 4 structures max)
-const { drawDefinition } = engine.generateDrawDefinition({
+const { drawDefinition: olympicLike } = engine.generateDrawDefinition({
   drawType: 'ADAPTIVE',
   roundOffsetLimit: 2,
   drawSize: 11,

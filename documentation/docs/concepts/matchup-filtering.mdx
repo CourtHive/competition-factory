@@ -3,11 +3,11 @@ title: matchUp filtering
 ---
 
 Every public factory method which returns `matchUps` supports the `matchUpFilters` and `contextFilters` parameters.
-The underlying `filterMatchUps` method is also exposed for direct use via the `matchUpsGovernor`.
+The underlying `filterMatchUps` method is also exposed for direct use via the `matchUpGovernor`.
 
 ## matchUpFilters
 
-```js
+```ts
 const matchUpFilters = {
   matchUpFormat: 'SET3-S:6/TB7-F:TB10',
   isCollectionMatchUp: false,
@@ -23,8 +23,8 @@ const matchUpFilters = {
   matchUpIds: [],
   roundNames: [],
 
-  filterMatchUpTypes = true,
-  filterMatchUpIds = true,
+  filterMatchUpTypes: true, // default true
+  filterMatchUpIds: true, // default true
 };
 ```
 
@@ -42,7 +42,7 @@ hydrated `sides`, so the matchUps are hydrated to apply it even when `inContext:
 
 Only function on `matchUps` which are `inContext`.
 
-```js
+```ts
 const contextFilters = {
   scheduledDate: '2024-04-01',
   processContext: true,
@@ -65,8 +65,15 @@ const contextFilters = {
 
 The `matchUpFilters` options listed above are direct attributes of `filterMatchUps`.
 
-```js
-import { matchUpGovernor } from 'competition-factory';
-matchUpGovernor.filterMatchUps({ matchUps, ...matchUpFilters });
-matchUpGovernor.filterMatchUps({ matchUps, ...contextFilters, processContext: true });
+```ts
+import { matchUpGovernor, tournamentEngine } from 'competition-factory';
+
+const { matchUps } = tournamentEngine.allTournamentMatchUps(); // hydrated (inContext) by default
+const completed = matchUpGovernor.filterMatchUps({ matchUps, hasWinningSide: true });
+const firstRound = matchUpGovernor.filterMatchUps({
+  matchUps,
+  drawIds: [drawId],
+  processContext: true,
+  roundNumbers: [1],
+});
 ```

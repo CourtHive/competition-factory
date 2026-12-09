@@ -23,7 +23,6 @@ type GenerateAdaptiveStructuresArgs = {
   drawSize: number;
   idPrefix?: string;
   isMock?: boolean;
-  uuids?: string[];
   stage?: string;
 };
 
@@ -47,7 +46,6 @@ export function generateAdaptiveStructures(params: GenerateAdaptiveStructuresArg
     drawSize,
     idPrefix,
     isMock,
-    uuids,
   } = params;
 
   const generateStructure = !playoffAttributes || playoffAttributes[exitProfile];
@@ -63,7 +61,7 @@ export function generateAdaptiveStructures(params: GenerateAdaptiveStructuresArg
     `${finishingPositionOffset + 1}-${finishingPositionOffset + drawSize}`;
 
   const structureAbbreviation = attributeProfile?.abbreviation;
-  const resolvedStructureId = structureId ?? attributeProfile?.structureId ?? uuids?.pop();
+  const resolvedStructureId = structureId ?? attributeProfile?.structureId;
 
   // Generate matchUps for this structure using luckyDraw (handles both power-of-2 and non-power-of-2)
   const { matchUps } = luckyDraw({
@@ -72,7 +70,6 @@ export function generateAdaptiveStructures(params: GenerateAdaptiveStructuresArg
     drawSize,
     idPrefix: idPrefix && `${idPrefix}-${structureName}-RP`,
     isMock,
-    uuids,
   });
 
   const structure = structureTemplate({
@@ -114,7 +111,6 @@ export function generateAdaptiveStructures(params: GenerateAdaptiveStructuresArg
       matchUpType,
       idPrefix,
       isMock,
-      uuids,
     });
 
     if (childResult.structureId && structure.structureId) {

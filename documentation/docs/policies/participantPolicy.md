@@ -8,7 +8,7 @@ A **Participant Policy** specifies which participant attributes will be present 
 The filters for Array elements are specified as Objects. In the example policy below, `individualParticipants` filters the attributes of all members of the array in the source data. `individualParticipants: true` filters each member with the template that applies to the pair or team itself. A list, such as `individualParticipants: ['participantId', 'participantName', 'person']`, names the attributes each member shows, each filtered by the pair's template where it holds an object for that attribute; an attribute the pair's template denies is never shown.
 :::
 
-```js
+```ts
 const privacyPolicy = {
   policyName: 'Participant Privacy Policy',
   participant: {
@@ -77,7 +77,7 @@ responsibilities stay stripped. `groups` is not named, so it is withheld.
 
 `tournamentContacts` on [getTournamentInfo](../governors/query-governor.md#gettournamentinfo) is the one participant population the caller's policy does **not** govern. It is filtered with the bundled `POLICY_PRIVACY_STAFF` instead, because a contact stripped of `participantRoleResponsibilities` is not a contact — a caller supplying a strict competitor policy would otherwise receive a contact list it could not use.
 
-```js
+```ts
 import { fixtures } from 'competition-factory';
 
 const { POLICY_PRIVACY_STAFF } = fixtures.policies;
@@ -85,7 +85,13 @@ const { POLICY_PRIVACY_STAFF } = fixtures.policies;
 // the bundled staff policy is used by default
 const { tournamentInfo } = engine.getTournamentInfo();
 
-// a provider may supply its own, shaping which ATTRIBUTES are published
+// a provider may supply its own, shaping which ATTRIBUTES are published (here: names and roles, no contacts)
+const myStaffPolicy = {
+  participant: {
+    policyName: 'Names Only Staff Policy',
+    participant: { participantName: true, participantRole: true, participantRoleResponsibilities: true },
+  },
+};
 const custom = engine.getTournamentInfo({ policyDefinitions: myStaffPolicy });
 ```
 
@@ -102,7 +108,7 @@ A provider supplying `policyDefinitions` shapes which **attributes** are publish
 - Attributes which are strings may be used to filter the array objects in which they appear; e.g. `scaleName: ['WTN']` will cause other `scaleItems` to be filtered out.
 - A wildcard may be used to default all object attributes to `true`, except those explicitly defined as `false`.
 
-```js
+```ts
 const privacyPolicy = {
   /* ... */
   ratings: {

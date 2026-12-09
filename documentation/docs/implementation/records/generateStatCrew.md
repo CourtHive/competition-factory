@@ -6,7 +6,7 @@ title: generateStatCrew
 
 :::warning 8.0.0 engine API transition
 
-This method is **retained on its production governors and engine exports at 8.0.0**: since 2026-11-25 it is kept, because TMX's shipped StatCrew export calls it. It reads the tournament record, so it stays an engine method; its 8.0.0 governor family is open, and the `generationGovernor` route stays through 7.x. See the [transition index](/docs/implementation/engine-api-transition-8).
+This method is **retained on its production governors and engine exports at 8.0.0**: since 2026-11-25 it is kept, because TMX's shipped StatCrew export calls it. It reads the tournament record, so it stays an engine method, and `generationGovernor.generateStatCrew` remains in 8.0. See the [transition index](/docs/implementation/engine-api-transition-8).
 
 :::
 
@@ -29,28 +29,30 @@ The refreshed source-name scan found no name mentions in the scanned product sou
 ## Availability and ownership
 
 - **Production governor declarations:** `generationGovernor`.
-- **Standalone package API after 8.0.0:** decision pending; this page does not establish a supported import.
+- **Standalone package API after 8.0.0:** supported as `generationGovernor.generateStatCrew`; the engine route is retained.
 - **Implementation:** [`src/assemblies/generators/tournamentRecords/generateStatCrew.ts` — `generateStatCrew`](https://github.com/CourtHive/competition-factory/blob/8c2aaca6801734223ef1e0a8127872344373fbd5/src/assemblies/generators/tournamentRecords/generateStatCrew.ts). Source paths and aliases are not package import paths.
 - **Replacement workflow:** not yet established; no supported replacement is promised.
 - **Test-only adapters:** may exercise this implementation independently of production engine exports; this is not evidence of product use.
 
 ## Preserved 7.x reference
 
-The passages below preserve the existing governor documentation. **Engine examples describe 7.x availability, not an 8.x replacement.** Source contracts take precedence where an explicitly noted correction applies.
+The passages below preserve the existing governor documentation. The engine route is retained in 8.0, so the engine examples are current usage. Source contracts take precedence where an explicitly noted correction applies.
 
 ### From governors/generation-governor.md
 
 Generates XML output in StatCrew format for college tennis scoring systems.
 
-```js
+```ts
+declare function saveFile(fileName: string, content: string): void; // your application's file writer
+
+// the engine supplies the loaded tournamentRecord (required when calling the function directly)
 const { xml, json, games } = engine.generateStatCrew({
-  tournamentRecord, // required - tournament to export
-  matchUpId, // optional - export only this TEAM matchUp (dual)
   drawId, // optional - export only the TEAM matchUps of this draw
+  // matchUpId, // optional - export only this TEAM matchUp (dual)
 });
 
 // one <tngame> per team matchUp: save each for StatCrew import, named by the dual it reports
-games.forEach(({ matchUpId, xml }) => fs.writeFileSync(`statcrew-${matchUpId}.xml`, xml));
+games.forEach(({ matchUpId, xml }) => saveFile(`statcrew-${matchUpId}.xml`, xml));
 ```
 
 **Returns:**

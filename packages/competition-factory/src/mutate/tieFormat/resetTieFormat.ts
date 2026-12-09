@@ -79,12 +79,14 @@ export function resetTieFormat(params: ResetTieFormatArgs): ResultType & {
 
   for (const collectionDefinition of tieFormat.collectionDefinitions) {
     // delete any matchUp.tieMatchUps that are not found in the ancestor tieFormat collectionDefinitions
-    const { matchUpCount, collectionId } = collectionDefinition;
+    const { collectionId } = collectionDefinition;
     collectionIds.push(collectionId);
 
     const existingCollectionMatchUps = (matchUp.tieMatchUps ?? []).filter(
       (matchUp) => matchUp.collectionId === collectionId,
     );
+    // a collection that gives no count keeps the lines it has
+    const matchUpCount = collectionDefinition.matchUpCount ?? existingCollectionMatchUps.length;
 
     if (existingCollectionMatchUps.length > matchUpCount) {
       // sort by matchUpStatus to prioritize active or completed matchUpsA

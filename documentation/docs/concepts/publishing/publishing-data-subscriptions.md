@@ -8,9 +8,10 @@ Publishing methods prepare optimized data payloads for public display.
 
 ### Event Data Payload
 
-```js
+```ts
 const { eventData } = engine.publishEvent({
   eventId,
+  returnEventData: true, // without it (and with no PUBLISH_EVENT subscriber) eventData is not built
   eventDataParams: {
     allParticipantResults: true, // Calculate results for tallied structures that store none
     refreshResults: true, // Recalculate those results for this projection
@@ -22,12 +23,15 @@ const { eventData } = engine.publishEvent({
 });
 
 // eventData structure optimized for visualization:
-// - drawsData: Array of draws with structures
-// - matchUps: Organized by rounds for each structure
-// - participants: Hydrated participant information
+// - eventInfo: Event metadata
+// - drawsData: Array of draws with structures, each structure's matchUps organized by round (roundMatchUps)
 // - venuesData: Venue and court information
 // - tournamentInfo: Tournament metadata
+expect(Object.keys(eventData).sort()).toEqual(['drawsData', 'eventInfo', 'tournamentInfo', 'venuesData']);
 ```
+
+`eventData` is built only when it is asked for (`returnEventData: true`) or when a `PUBLISH_EVENT` subscriber will
+receive it; otherwise `publishEvent` returns no `eventData`.
 
 **API Reference:** [publishEvent](/docs/governors/publishing-governor#publishevent)
 
@@ -38,15 +42,15 @@ The `eventDataParams` passed to `publishEvent()` are used to generate the `event
 
 **Client applications must pass their own query parameters:**
 
-```js
+```ts
 // Server-side publishing (generates payload for subscriptions)
 engine.publishEvent({
   eventId,
   eventDataParams: { participantsProfile: { withISO2: true } },
 });
 
-// Client application querying published data
-const { eventData } = engine.getEventData({
+// Client application querying published data (participants are returned beside eventData)
+const { eventData, participants } = engine.getEventData({
   eventId,
   usePublishState: true, // Respects what's published
   participantsProfile: { withISO2: true }, // Must specify params again
@@ -67,22 +71,20 @@ The publish state timeItem controls **filtering** (which draws, structures, roun
       eventId: string;
       eventName: string;
       // ... event metadata
-    },
-    drawsData: [{
+    };
+    drawsData: {
       drawId: string;
       drawName: string;
-      structures: [{
+      structures: {
         structureId: string;
         structureName: string;
-        roundMatchUps: {
-          [roundNumber]: matchUp[]
-        }
-      }]
-    }],
-    participants: Participant[],
-    venuesData: Venue[],
-    tournamentInfo: TournamentInfo
-  }
+        roundMatchUps: { [roundNumber: number]: HydratedMatchUp[] };
+      }[];
+    }[];
+    venuesData: Venue[];
+    tournamentInfo: TournamentInfo;
+  };
+  participants?: HydratedParticipant[]; // getEventData only, beside eventData
 }
 ```
 
@@ -92,94 +94,136 @@ Publishing actions trigger **subscription notifications** enabling real-time upd
 
 ### Publishing Topics
 
-```js
-import { topicConstants } from 'competition-factory';
+A subscriber receives an **array** of payloads: every notice of its topic raised by the mutation.
+
+```ts
+import { globalState, topicConstants } from 'competition-factory';
+
+// your application's own display updates
+declare function updatePublicSite(eventData: object): void;
+declare function removeFromPublicSite(eventId: string): void;
+declare function updateSeedingDisplay(eventId: string, drawIds: string[]): void;
+declare function removeSeedingDisplay(eventId: string): void;
+declare function updateScheduleDisplay(scheduledDates: string[]): void;
+declare function removeScheduleDisplay(): void;
 
 const subscriptions = {
-  [topicConstants.PUBLISH_EVENT]: (payload) => {
+  [topicConstants.PUBLISH_EVENT]: (payloads) => {
     // Event published - update public website
-    const { eventData, eventId } = payload;
-    updatePublicSite(eventData);
+    payloads.forEach(({ eventData, eventId }) => updatePublicSite(eventData));
   },
 
-  [topicConstants.UNPUBLISH_EVENT]: (payload) => {
+  [topicConstants.UNPUBLISH_EVENT]: (payloads) => {
     // Event unpublished - remove from public website
-    const { eventId } = payload;
-    removeFromPublicSite(eventId);
+    payloads.forEach(({ eventId }) => removeFromPublicSite(eventId));
   },
 
-  [topicConstants.PUBLISH_EVENT_SEEDING]: (payload) => {
-    // Seeding published - update seeding displays
-    const { eventId, seedingData } = payload;
-    updateSeedingDisplay(seedingData);
+  [topicConstants.PUBLISH_EVENT_SEEDING]: (payloads) => {
+    // Seeding published - { tournamentId, eventId, drawIds }: read the seeding with usePublishState
+    payloads.forEach(({ eventId, drawIds }) => updateSeedingDisplay(eventId, drawIds));
   },
 
-  [topicConstants.UNPUBLISH_EVENT_SEEDING]: (payload) => {
+  [topicConstants.UNPUBLISH_EVENT_SEEDING]: (payloads) => {
     // Seeding unpublished - remove seeding information
-    const { eventId } = payload;
-    removeSeedingDisplay(eventId);
+    payloads.forEach(({ eventId }) => removeSeedingDisplay(eventId));
   },
 
-  [topicConstants.PUBLISH_ORDER_OF_PLAY]: (payload) => {
-    // Order of Play published - update schedule displays
-    const { dateMatchUps } = payload;
-    updateScheduleDisplay(dateMatchUps);
+  [topicConstants.PUBLISH_ORDER_OF_PLAY]: (payloads) => {
+    // Order of Play published - { tournamentId, scheduledDates, dateEmbargoes, eventIds }
+    payloads.forEach(({ scheduledDates }) => updateScheduleDisplay(scheduledDates));
   },
 
-  [topicConstants.UNPUBLISH_ORDER_OF_PLAY]: (payload) => {
+  [topicConstants.UNPUBLISH_ORDER_OF_PLAY]: () => {
     // Order of Play unpublished - remove schedules
     removeScheduleDisplay();
   },
 };
 
-engine.devContext({ subscriptions });
+globalState.setSubscriptions({ subscriptions });
+
+engine.publishEvent({ eventId }); // PUBLISH_EVENT: its payload carries eventData
 ```
+
+The order-of-play payload names the published dates, not the matchUps: a subscriber reads the schedule with
+`competitionScheduleMatchUps({ usePublishState: true })`.
 
 ### Integration Patterns
 
 **Push to Public Website**:
 
-```js
-[topicConstants.PUBLISH_EVENT]: async (payload) => {
-  const { eventData } = payload;
-  await fetch('https://public-site.com/api/events', {
-    method: 'POST',
-    body: JSON.stringify(eventData)
-  });
-}
+```ts
+import { globalState, topicConstants } from 'competition-factory';
+
+globalState.setSubscriptions({
+  subscriptions: {
+    [topicConstants.PUBLISH_EVENT]: async (payloads) => {
+      for (const { eventData } of payloads) {
+        await fetch('https://public-site.com/api/events', {
+          method: 'POST',
+          body: JSON.stringify(eventData),
+        });
+      }
+    },
+  },
+});
 ```
 
 **Database Synchronization**:
 
-```js
-[topicConstants.PUBLISH_ORDER_OF_PLAY]: async (payload) => {
-  const { dateMatchUps } = payload;
-  await database.updatePublishedSchedule(dateMatchUps);
-}
+```ts
+import { globalState, topicConstants } from 'competition-factory';
+
+declare const database: { updatePublishedSchedule(scheduledDates: string[]): Promise<void> };
+
+globalState.setSubscriptions({
+  subscriptions: {
+    [topicConstants.PUBLISH_ORDER_OF_PLAY]: async (payloads) => {
+      for (const { scheduledDates } of payloads) await database.updatePublishedSchedule(scheduledDates);
+    },
+  },
+});
 ```
 
 **Cache Invalidation**:
 
-```js
-[topicConstants.UNPUBLISH_EVENT]: (payload) => {
-  const { eventId } = payload;
-  cache.invalidate(`event:${eventId}`);
-}
+```ts
+import { globalState, topicConstants } from 'competition-factory';
+
+declare const cache: { invalidate(key: string): void };
+
+globalState.setSubscriptions({
+  subscriptions: {
+    [topicConstants.UNPUBLISH_EVENT]: (payloads) => {
+      payloads.forEach(({ eventId }) => cache.invalidate(`event:${eventId}`));
+    },
+  },
+});
 ```
 
 ### Subscription Error Handling
 
 Handle subscription failures gracefully:
 
-```js
-[topicConstants.PUBLISH_EVENT]: async (payload) => {
-  try {
-    await updatePublicSite(payload.eventData);
-  } catch (error) {
-    logger.error('Failed to update public site', error);
-    // Queue for retry or alert administrators
-  }
-}
+```ts
+import { globalState, topicConstants } from 'competition-factory';
+
+declare function updatePublicSite(eventData: object): Promise<void>;
+declare const logger: { error(message: string, error: unknown): void };
+
+globalState.setSubscriptions({
+  subscriptions: {
+    [topicConstants.PUBLISH_EVENT]: async (payloads) => {
+      for (const { eventData } of payloads) {
+        try {
+          await updatePublicSite(eventData);
+        } catch (error) {
+          logger.error('Failed to update public site', error);
+          // Queue for retry or alert administrators
+        }
+      }
+    },
+  },
+});
 ```
 
 Participant-result flags do not calculate elimination standings. Round-robin results refresh group

@@ -1,6 +1,6 @@
 import { isMatchUpEventType } from '@Helpers/matchUpEventTypes/isMatchUpEventType';
 import { getParticipantId } from '@Functions/global/extractors';
-import { generateParticipants } from './generateParticipants';
+import { generatePooledParticipants } from './generateParticipants';
 import { rebuildPairsAsMixed } from './rebuildPairsAsMixed';
 import { participantIdPrefix } from './participantIdPrefix';
 import { addParticipantsRecorded, storedParticipants } from './recordedWrites';
@@ -70,7 +70,7 @@ export function generateEventParticipants(params: GenerateEventParticipantsArgs)
     tournamentRecord,
     kind: 'E',
   });
-  const generated = generateParticipants({
+  const generated = generatePooledParticipants({
     ...participantsProfile,
     // the most specific setting wins: the eventProfile's, then its participantsProfile's, then the call's
     scaledParticipantsCount: eventProfile.scaledParticipantsCount ?? participantsProfile.scaledParticipantsCount,

@@ -302,7 +302,7 @@ it('does not allow leading zero in tiebreak scores', () => {
     lowSide: 1,
     matchUp,
   });
-  expect(scoredMatchUp.scoreString.trim()).toEqual('5-4(0');
+  expect(scoredMatchUp.scoreString?.trim()).toEqual('5-4(0');
   expect(info).toEqual('tiebreak begins with zero');
 });
 
@@ -325,6 +325,6 @@ it('does not allow more than two digits for set tiebreaks', () => {
     lowSide: 1,
     matchUp,
   });
-  expect(scoredMatchUp.scoreString.trim()).toEqual('5-4(11');
+  expect(scoredMatchUp.scoreString?.trim()).toEqual('5-4(11');
   expect(info).toEqual('tiebreak digit limit');
 });

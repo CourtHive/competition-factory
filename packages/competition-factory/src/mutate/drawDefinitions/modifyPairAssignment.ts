@@ -9,6 +9,7 @@ import { addParticipant } from '@Mutate/participants/addParticipant';
 import { getFlightProfile } from '@Query/event/getFlightProfile';
 import { entriesKey } from '@Mutate/events/eventChangeNotice';
 import { isString } from '@Tools/objects';
+import { takeUUID } from '@Tools/UUID';
 
 // constants and types
 import {
@@ -136,8 +137,11 @@ export function modifyPairAssignment(params: ModifyPairAssignmentArgs): ModifyPa
   // if no existing pair participant, add new pair participant
   let newPairParticipantId;
   if (!existingPairParticipant) {
+    // a supplied pool is strict (see takeUUID): an exhausted one is refused before the pair is added
+    const { uuid, error } = takeUUID({ uuids });
+    if (error) return { error };
     const newPairParticipant: Parameters<typeof addParticipant>[0]['participant'] = {
-      participantId: uuids?.pop(),
+      participantId: uuid,
       participantRole: COMPETITOR,
       individualParticipantIds,
       participantType: PAIR,

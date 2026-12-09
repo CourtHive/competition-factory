@@ -26,10 +26,10 @@ origin, and travel in `params`.**
 
 Mutations that record when something happened accept an optional `occurredAt`:
 
-```js
+```ts
 engine.modifyParticipantsSignInStatus({
   participantIds,
-  signInState,
+  signInState: 'SIGNED_IN',
   occurredAt: '2026-08-15T14:30:00.000Z', // when it happened on site
 });
 ```
@@ -37,8 +37,9 @@ engine.modifyParticipantsSignInStatus({
 Present on `modifyParticipantsSignInStatus`, `modifyParticipantsPaymentStatus`,
 `addPenalty` (defaulting to `issuedAt`), `addTimeItem` (via `createdAt`),
 `addParticipantScaleItem` (via `scaleItem.createdAt`), the practice-registration
-mutations, `addCourtGridBooking`, `addPersonOtherId`, `addVenueOtherId`, `createMatchUp`,
-`addDrawDefinitionTimeItem` and `addExtension`.
+mutations, `addCourtGridBooking`, `addPersonOtherId`, `addVenueOtherId` and `createMatchUp`.
+`addDrawDefinitionTimeItem` and `addExtension` take no `occurredAt`, but keep a `createdAt` already on the time item
+or extension rather than stamping over it.
 
 **Every one defaults to now**, so a caller that omits it sees no change in behaviour.
 
@@ -62,7 +63,7 @@ records are not part of the tournamentRecord and sit behind separate engines.
 Where a mutation creates an entity the caller never named, it accepts a **pool** to draw
 from rather than a single id:
 
-```js
+```ts
 engine.generateFlightProfile({ eventId, flightsCount: 3, uuids: ['f-1', 'f-2', 'f-3'] });
 ```
 
@@ -76,8 +77,15 @@ unconditional; only the _value_ of its id comes from the pool.
 unrelated id streams and make a shortfall unattributable — you could not tell which stream
 ran short:
 
-```js
-engine.removeCollectionDefinition({
+```ts
+// a TEAM draw whose tieFormat has a collection to remove
+const {
+  drawIds: [drawId],
+  eventIds: [eventId],
+} = mocksEngine.generateTournamentRecord({ drawProfiles: [{ drawSize: 4, eventType: 'TEAM' }], setState: true });
+const { collectionId } = tournamentEngine.getTieFormat({ drawId }).tieFormat.collectionDefinitions[0];
+
+tournamentEngine.removeCollectionDefinition({
   drawId,
   eventId,
   collectionId,
@@ -102,6 +110,44 @@ An exhausted pool is a **divergence signal**, not a licence to mint.
 Because of that, **a caller that supplies a pool must check the returned error**. A
 mutation that ignores it turns an exhausted pool into a silent no-op write — strictly
 worse than minting.
+
+The rule holds wherever a mutation creates entities from a pool, and the shortfall is
+found before anything is written:
+
+- `generateFlightProfile` takes one id per flight: a pool shorter than `flightsCount`, an
+  empty one included, returns `INSUFFICIENT_UUIDS`.
+- `addEventEntryPairs` (one per pair), `createTeamsFromParticipantAttributes` (one per new
+  team) and `modifyPairAssignment` (one for the new pair) take one id per participant they
+  create: a short pool returns `INSUFFICIENT_UUIDS` and writes nothing.
+- Draw generation takes a pool per kind of id (below).
+
+### Draw generation: one pool per kind of id
+
+A draw mints three kinds of id, each from its own pool: **`structureUuids`** (one per
+structure), **`matchUpUuids`** (one per matchUp, a TEAM draw's tieMatchUps included) and
+**`tieFormatUuids`** (one per collection the `tieFormat` gives no `collectionId`).
+`generateDrawDefinition`, `generateDrawTypeAndModifyDrawDefinition`,
+`addPlayoffStructures` / `generateAndPopulatePlayoffStructures` and
+`addQualifyingStructure` / `generateQualifyingStructure` accept them:
+
+```js
+engine.generateDrawDefinition({
+  eventId,
+  drawSize: 16,
+  structureUuids: ['s-1'],
+  matchUpUuids: ['m-1', 'm-2' /* … 15 in all */],
+});
+```
+
+A pool covers only the ids the generation would otherwise mint: a structureId or matchUpId
+derived from `idPrefix` (or `isMock`) takes none. Ids are taken from the end of each pool,
+and the caller's arrays are copied, not consumed. Each pool is checked once the draw is
+built, before anything is written: one too short returns `INSUFFICIENT_UUIDS`, whose
+`context` names the pool with the ids `supplied` and `required`. An absent pool mints.
+
+The single **`uuids`** pool these methods once took fed structure, matchUp and collection
+ids alike, so its size could not say how many of each a draw needed, and generation minted
+when it ran dry. It is refused with `INVALID_VALUES`.
 
 ## What this does not cover
 

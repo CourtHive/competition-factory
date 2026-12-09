@@ -5,7 +5,7 @@ title: Tournament Discovery
 One read-model row per tournament, denormalised for **faceted discovery** — _"what can I play, near
 me, that I am eligible for"_.
 
-```js
+```ts
 import { readModel } from 'competition-factory';
 
 const row = readModel.tournamentDiscoveryRow(tournamentRecord);

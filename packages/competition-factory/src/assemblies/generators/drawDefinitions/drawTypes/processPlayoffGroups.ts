@@ -74,7 +74,6 @@ type PlayoffGroupDraw = PlayoffTargets & {
   bestOf?: number;
   rankBy?: string;
   isMock?: boolean;
-  uuids?: string[];
 };
 
 type PagePlayoffArgs = PlayoffTargets & {
@@ -98,7 +97,6 @@ export function processPlayoffGroups({
   groupSize,
   idPrefix,
   isMock,
-  uuids,
 }: any = {}): ResultType & {
   finishingPositionTargets?: any;
   structures?: Structure[];
@@ -168,7 +166,6 @@ export function processPlayoffGroups({
         groupSize,
         idPrefix,
         isMock,
-        uuids,
       });
       structures.push(remainderResult.structure);
       links.push(remainderResult.link);
@@ -199,7 +196,7 @@ export function processPlayoffGroups({
       playoffStructureNameBase: playoffGroup.playoffStructureNameBase,
       finishingPositionNaming: playoffGroup.finishingPositionNaming,
       finishingPositionLimit: playoffGroup.finishingPositionLimit,
-      structureId: playoffGroup.structureId ?? uuids?.pop(),
+      structureId: playoffGroup.structureId,
       playoffAttributes: playoffGroup.playoffAttributes,
       structureNameMap: playoffGroup.structureNameMap,
       sequenceLimit: playoffGroup.sequenceLimit,
@@ -216,7 +213,6 @@ export function processPlayoffGroups({
       matchUpType,
       drawSize,
       isMock,
-      uuids,
     };
 
     const updateStructureAndLinks = ({ playoffStructures, playoffLinks }: PlayoffStructures) => {
@@ -254,7 +250,6 @@ export function processPlayoffGroups({
         bestOf,
         rankBy,
         isMock,
-        uuids,
         finishingPositionTargets,
         structures,
         links,
@@ -274,7 +269,6 @@ export function processPlayoffGroups({
         bestOf,
         rankBy,
         isMock,
-        uuids,
         finishingPositionTargets,
         structures,
         links,
@@ -295,7 +289,6 @@ export function processPlayoffGroups({
         bestOf,
         rankBy,
         isMock,
-        uuids,
         feedPolicy: resolvedFeedPolicy,
         finishingPositionTargets,
         structures,
@@ -337,7 +330,6 @@ export function processPlayoffGroups({
         structureName,
         playoffGroup,
         groupSize,
-        uuids,
         updateStructureAndLinks,
       });
     }
@@ -391,7 +383,6 @@ function processRemainderGroup({
   groupSize,
   idPrefix,
   isMock,
-  uuids,
 }: {
   finishingPositionOffset: number;
   playoffMatchUpFormat?: string;
@@ -404,7 +395,6 @@ function processRemainderGroup({
   groupSize: number;
   idPrefix?: string;
   isMock?: boolean;
-  uuids?: string[];
 }) {
   const totalParticipants = groupCount * groupSize;
   const remainderCount = totalParticipants - totalClaimed;
@@ -419,11 +409,10 @@ function processRemainderGroup({
     matchUpType,
     drawSize,
     isMock,
-    uuids,
   });
 
   const playoffStructure = structureTemplate({
-    structureId: playoffGroup.structureId ?? uuids?.pop(),
+    structureId: playoffGroup.structureId,
     matchUpFormat: playoffMatchUpFormat,
     stage: PLAY_OFF,
     structureName,
@@ -464,7 +453,6 @@ function processSingleEliminationPlayoff({
   bestOf,
   rankBy,
   isMock,
-  uuids,
   finishingPositionTargets,
   structures,
   links,
@@ -476,11 +464,10 @@ function processSingleEliminationPlayoff({
     matchUpType,
     drawSize,
     isMock,
-    uuids,
   });
 
   const playoffStructure = structureTemplate({
-    structureId: playoffGroup.structureId ?? uuids?.pop(),
+    structureId: playoffGroup.structureId,
     matchUpFormat: playoffMatchUpFormat,
     stage: PLAY_OFF,
     structureName,
@@ -517,7 +504,6 @@ function processCompassOlympicPlayoff({
   bestOf,
   rankBy,
   isMock,
-  uuids,
   finishingPositionTargets,
   structures,
   links,
@@ -525,7 +511,7 @@ function processCompassOlympicPlayoff({
   const params: any = {
     playoffAttributes: playoffGroup.playoffAttributes ?? playoffAttributes,
     playoffStructureNameBase: playoffGroup.playoffStructureNameBase,
-    structureId: playoffGroup.structureId ?? uuids?.pop(),
+    structureId: playoffGroup.structureId,
     structureName: playoffGroup.structureName,
     idPrefix: idPrefix && `${idPrefix}-po`,
     addNameBaseToAttributeName: true,
@@ -535,7 +521,6 @@ function processCompassOlympicPlayoff({
     stageSequence,
     drawSize,
     isMock,
-    uuids,
   };
 
   if (playoffDrawType === COMPASS) {
@@ -589,19 +574,16 @@ function processFeedInPlayoff({
   bestOf,
   rankBy,
   isMock,
-  uuids,
   finishingPositionTargets,
   structures,
   links,
 }: PlayoffGroupDraw & { playoffDrawType: string; structureName?: string; feedPolicy?: FeedInPolicy }) {
-  const uuidsFMLC = [uuids?.pop(), uuids?.pop()];
   const params: any = {
     playoffStructureNameBase: playoffGroup.playoffStructureNameBase,
-    structureId: playoffGroup.structureId ?? uuids?.pop(),
+    structureId: playoffGroup.structureId,
     playoffAttributes: playoffGroup.playoffAttributes,
     idPrefix: idPrefix && `${idPrefix}-po`,
     finishingPositionOffset,
-    uuids: uuidsFMLC,
     stage: PLAY_OFF,
     structureName,
     matchUpType,
@@ -704,7 +686,7 @@ function processPagePlayoffFromElimination({
   links,
 }: PagePlayoffArgs & { drawDefinition?: DrawDefinition }) {
   const structureName = playoffGroup.structureName;
-  const { matchUpType, isMock, uuids, idPrefix, finishingPositionOffset = 0 } = params;
+  const { matchUpType, isMock, idPrefix, finishingPositionOffset = 0 } = params;
   const stage = PLAY_OFF;
 
   const { matchUps: elimMatchUps } = treeMatchUps({
@@ -713,12 +695,10 @@ function processPagePlayoffFromElimination({
     drawSize: 2,
     matchUpType,
     isMock,
-    uuids,
   });
   const elimStructure = structureTemplate({
     structureName: structureName ? `${structureName} 3-4 Playoff` : '3-4 Playoff',
     structureAbbreviation: 'EL',
-    structureId: uuids?.pop(),
     matchUps: elimMatchUps,
     stageSequence: 1,
     matchUpType,
@@ -731,12 +711,10 @@ function processPagePlayoffFromElimination({
     drawSize: 2,
     matchUpType,
     isMock,
-    uuids,
   });
   const q2Structure = structureTemplate({
     structureName: structureName ? `${structureName} Playoff Qualifier` : 'Playoff Qualifier',
     structureAbbreviation: 'Q2',
-    structureId: uuids?.pop(),
     matchUps: q2MatchUps,
     stageSequence: 2,
     matchUpType,
@@ -749,12 +727,10 @@ function processPagePlayoffFromElimination({
     drawSize: 2,
     matchUpType,
     isMock,
-    uuids,
   });
   const finalStructure = structureTemplate({
     structureName: structureName ? `${structureName} Final` : 'Playoff Final',
     structureAbbreviation: 'F',
-    structureId: uuids?.pop(),
     matchUps: finalMatchUps,
     stageSequence: 3,
     matchUpType,
@@ -864,7 +840,6 @@ function processAdHocPlayoff({
   structureName,
   playoffGroup,
   groupSize,
-  uuids,
   updateStructureAndLinks,
 }: {
   playoffGroup: PlayoffGroupConfig;
@@ -872,14 +847,13 @@ function processAdHocPlayoff({
   stageSequence?: number;
   structureName?: string;
   groupSize?: number;
-  uuids?: string[];
   updateStructureAndLinks: (args: PlayoffStructures) => void;
 }) {
   if (!finishingPositions.length && groupSize) {
     finishingPositions.push(...Array.from({ length: groupSize }, (_, i) => i + 1));
   }
   const structure = structureTemplate({
-    structureId: playoffGroup.structureId ?? uuids?.pop(),
+    structureId: playoffGroup.structureId,
     structureName: playoffGroup.structureName || structureName || 'Playoff',
     finishingPosition: WIN_RATIO,
     stage: PLAY_OFF,

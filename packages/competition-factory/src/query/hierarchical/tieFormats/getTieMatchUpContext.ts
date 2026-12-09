@@ -2,7 +2,7 @@ import { includesMatchUpEventType } from '@Helpers/matchUpEventTypes/includesMat
 import { getPositionAssignments } from '@Query/drawDefinition/positionsGetter';
 import { collectionChoiceRefusal } from '@Query/matchUp/collectionChoice';
 import { getParticipants } from '@Query/participants/getParticipants';
-import { getParticipantId } from '@Functions/global/extractors';
+import { getParticipantId, isPresent } from '@Functions/global/extractors';
 import { getMatchUpsMap } from '@Query/matchUps/getMatchUpsMap';
 import { findDrawMatchUp } from '@Acquire/findDrawMatchUp';
 import { resolveTieFormat } from './resolveTieFormat';
@@ -105,7 +105,8 @@ export function getTieMatchUpContext({
 
   const assignedParticipantIds = relevantAssignments?.map(getParticipantId) ?? [];
 
-  const participantIds = [...sideParticipantIds, ...assignedParticipantIds];
+  // a side or assignment without a participant names nobody to look up
+  const participantIds = [...sideParticipantIds, ...assignedParticipantIds].filter(isPresent);
 
   const { participants: teamParticipants } = getParticipants({
     tournamentRecord,

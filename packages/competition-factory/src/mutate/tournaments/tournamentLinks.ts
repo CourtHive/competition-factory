@@ -97,7 +97,9 @@ export function unlinkTournaments({ tournamentRecords }: UnlinkTournamentsArgs):
     discover: true,
   });
 
-  return decorateResult({ result, stack: 'unlinkTournaments' });
+  // the stack is a refusal's trail; a successful unlink returns success alone, as unlinkTournament does
+  if (result.error) return decorateResult({ result, stack: 'unlinkTournaments' });
+  return { ...SUCCESS };
 }
 
 type UnlinkTournamentArgs = {
@@ -133,7 +135,9 @@ export function unlinkTournament({ tournamentRecords, tournamentId }: UnlinkTour
     }
 
     const remaining = linkedTournamentIds.filter((linkedTournamentId) => linkedTournamentId !== tournamentId);
-    writeRecordLinkedTournamentIds(tournamentRecord, remaining);
+    // a record whose only remaining link is itself is linked to nothing: clear it rather than keep [ownId]
+    const linksToOthers = remaining.some((linkedTournamentId) => linkedTournamentId !== currentTournamentId);
+    writeRecordLinkedTournamentIds(tournamentRecord, linksToOthers ? remaining : []);
   }
 
   return { ...SUCCESS };

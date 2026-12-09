@@ -29,7 +29,7 @@ Round 1 (4 matchUps)  -->  Round 2 (2 matchUps)  -->  Final (1 matchUp)
 
 ## Generation
 
-```js
+```ts
 const { drawDefinition } = engine.generateDrawDefinition({
   drawSize: 16,
   drawType: 'SINGLE_ELIMINATION',

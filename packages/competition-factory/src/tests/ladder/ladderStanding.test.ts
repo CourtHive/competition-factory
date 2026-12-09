@@ -122,9 +122,10 @@ describe('dynamic ratings — the DrawMatic pattern', () => {
     expect(order(getLadderStanding(params))).toEqual(['climber', 'static']);
   });
 
-  test('without dynamicRating the published value is used even when a DYNAMIC one exists', () => {
+  test('with dynamicRating: false the published value is used even when a DYNAMIC one exists', () => {
+    // Dynamic is the default; External must be asked for.
     const participants = [ratedBoth('climber', 1500, 1900), rated('static', ELO, 1700)];
-    const params = setup({ policy: { ordering: RATING, ratingType: ELO }, participants });
+    const params = setup({ policy: { ordering: RATING, ratingType: ELO, dynamicRating: false }, participants });
     expect(order(getLadderStanding(params))).toEqual(['static', 'climber']);
   });
 

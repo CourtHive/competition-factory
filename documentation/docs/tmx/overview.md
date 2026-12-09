@@ -97,7 +97,7 @@ TMX doesn't send full tournament records over the network. Instead:
 
 Example execution queue entry:
 
-```js
+```ts
 {
   method: 'addEvent',
   params: {

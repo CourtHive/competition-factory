@@ -35,7 +35,7 @@ The refreshed source-name scan found no name mentions in the scanned product sou
 ## Availability and ownership
 
 - **Production governor declarations:** `drawsGovernor`, `queryGovernor`.
-- **Standalone package API after 8.0.0:** decision pending; this page does not establish a supported import.
+- **Standalone package API after 8.0.0:** supported as `tools.draws.getSeedingThresholds`.
 - **Implementation:** [`src/query/drawDefinition/getSeedBlocks.ts` — `getSeedingThresholds`](https://github.com/CourtHive/competition-factory/blob/8c2aaca6801734223ef1e0a8127872344373fbd5/src/query/drawDefinition/getSeedBlocks.ts). Source paths and aliases are not package import paths.
 - **Replacement workflow:** none needed; the engine route is retained. The same function is also `tools.draws.getSeedingThresholds` (from 7.49).
 - **Test-only adapters:** may exercise this implementation independently of production engine exports; this is not evidence of product use.
@@ -46,10 +46,10 @@ These engine examples apply to 7.x, not a promised 8.x replacement.
 
 Calculates seeding thresholds from `participantsCount` and optional `roundRobinGroupsCount`. Returns `{ success, seedingThresholds }` on success; an incompatible round-robin group count returns `INVALID_VALUES`. The old `drawSize` / `policyDefinitions` arguments and `thresholds` result name were incorrect.
 
-```js
+```ts
 const { seedingThresholds, error } = engine.getSeedingThresholds({
-  participantsCount,
-  roundRobinGroupsCount,
+  participantsCount: 32,
+  roundRobinGroupsCount: 8, // optional
 });
 ```
 

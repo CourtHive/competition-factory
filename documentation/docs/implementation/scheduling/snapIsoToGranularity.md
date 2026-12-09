@@ -40,7 +40,7 @@ The refreshed source-name scan found no name mentions in the scanned product sou
 
 ## Availability and ownership
 
-- **Production governor declarations:** `availabilityGovernor`.
+- **Former governor declarations:** `availabilityGovernor` (8.0 exports no `availabilityGovernor`; these functions ship as `availability.*`).
 - **Standalone package API after 8.0.0:** supported through `availability.snapIsoToGranularity`.
 - **Implementation:** [`src/assemblies/governors/availabilityGovernor/timeGranularity.ts` — `snapIsoToGranularity`](https://github.com/CourtHive/competition-factory/blob/8c2aaca6801734223ef1e0a8127872344373fbd5/src/assemblies/governors/availabilityGovernor/timeGranularity.ts). Source paths and aliases are not package import paths.
 - **Replacement workflow:** use `availability.snapIsoToGranularity` (available since 7.33).

@@ -120,7 +120,7 @@ interface DocumentLink {
 
 `setRegistrationProfile` **merges** the provided fields with any existing profile. To clear the entire profile, pass a falsy value.
 
-```javascript
+```ts
 // set initial entry deadlines
 tournamentEngine.setRegistrationProfile({
   registrationProfile: {
@@ -158,7 +158,7 @@ tournamentEngine.setRegistrationProfile({ registrationProfile: null });
 
 Returns a deep copy — mutations to the returned object do not affect engine state.
 
-```javascript
+```ts
 const { registrationProfile } = tournamentEngine.getRegistrationProfile();
 
 if (registrationProfile?.accommodation?.options?.length) {
@@ -186,7 +186,7 @@ Those six fields are the only overridable ones — the tournament's logistics, s
 
 **Resolve them with `getEffectiveRegistrationProfile`, never by reaching for the fallback directly.** The cascade is field by field: an event that sets only `entriesClose` inherits the tournament's `entryUrl`, `entryFees` and the remaining fields. An event value of `undefined` inherits the tournament value. An explicit `null` overrides it, so a producer can indicate that one event has no entry URL.
 
-```javascript
+```ts
 // WRONG — an event overriding only entriesClose silently loses the tournament's
 // entryUrl, entryFees and every other field
 const profile = event.registrationProfile ?? tournamentRecord.registrationProfile;
@@ -208,14 +208,15 @@ Records written before `unit` existed may omit it. Pass the fee object to `tools
 
 A tournament fee list can carry entries for several events, so "the fees on this record" is not the question "the fees for this event". [`getEventEntryFees`](/docs/implementation/records/getEventEntryFees) (`engine.getEventEntryFees({ eventId })`, or `tools.entries.getEventEntryFees({ event, tournamentRecord })`) checks these selectors in order of specificity.
 
-| selector    | scope                                                      |
-| ----------- | ---------------------------------------------------------- |
-| `eventId`   | this exact event                                           |
-| `category`  | events of that category name or `ageCategoryCode`          |
-| `eventType` | SINGLES / DOUBLES / TEAM / HYBRID                          |
-| _(none)_    | every event — how a single tournament-wide price is stated |
+| selector    | scope                                                                              |
+| ----------- | ---------------------------------------------------------------------------------- |
+| `eventId`   | this exact event                                                                   |
+| `category`  | events whose `categoryName` (or, when it has none, `ageCategoryCode`) is the value |
+| `eventType` | SINGLES / DOUBLES / TEAM / HYBRID                                                  |
+| _(none)_    | every event — how a single tournament-wide price is stated                         |
 
-Only the most specific tier that matched is returned. A fee keyed to this exact `eventId` supersedes a blanket "all doubles" price, and returning both would leave the caller to re-derive precedence and get it wrong.
+An event's category is matched by its `categoryName` first: an event with a `categoryName` does not match a fee keyed
+to its `ageCategoryCode`. Only the most specific tier that matched is returned. A fee keyed to this exact `eventId` supersedes a blanket "all doubles" price, and returning both would leave the caller to re-derive precedence and get it wrong.
 
 `appliesFrom` / `appliesTo` bound the window in which a price is the one charged. Without them, an early rate and a late rate are two records with no stated relationship, and a consumer computing "what does this cost" has no way to exclude the one that has expired. Both ends are optional — an early-bird rate with no `appliesFrom` has simply always been available.
 
@@ -226,10 +227,13 @@ How an event accepts entries, and how many. Separate from `registrationProfile` 
 ```typescript
 interface EventEntryProfile {
   entriesLimit?: number; // how many entries the event will accept
-  targetDrawSize?: number; // intended draw size before a drawDefinition exists to carry one
+  targetDrawSize?: number; // intended MAIN draw size before a drawDefinition exists to carry one
+  qualifyingDrawSize?: number; // one qualifying draw of this size (not with qualifyingProfiles)
+  qualifiersCount?: number; // MAIN positions held for qualifiers (not with qualifyingProfiles)
+  qualifyingProfiles?: EntryQualifyingProfile[]; // several qualifying structures, each feeding MAIN
   selectionProcess?: SelectionProcessUnion;
   selectionScaleName?: string;
-  wildcardCount?: number;
+  wildcardCount?: number; // MAIN places held for wildcards
   waitlistEnabled?: boolean;
   extensions?: Extension[];
 }

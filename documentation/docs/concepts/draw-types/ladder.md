@@ -43,10 +43,30 @@ A challenge is the only fixture in the factory that a **participant** creates. E
 arrives from a draw, which is why eligibility is enforced when the challenge is issued rather than
 when a draw is generated — nothing upstream decided these two would meet.
 
-```js
+The examples on this page run on a ladder of five, `p1` at the top, with `p6` not yet on it:
+
+<!-- doc-mock-examples:ignore — the ladder the examples below use. docs-fences:setup — the ladder the examples below use -->
+
+```ts
+const {
+  tournamentRecord: ladderRecord,
+  drawIds: [drawId],
+} = mocksEngine.generateTournamentRecord({
+  drawProfiles: [{ drawType: 'LADDER', drawSize: 6 }],
+  setState: true,
+});
+const [p1, p2, p3, p4, p5, p6] = ladderRecord.participants.map((participant) => participant.participantId);
+for (const participantId of [p1, p2, p3, p4, p5]) {
+  tournamentEngine.addLadderParticipant({ participantId, addedAt: '2026-03-01T09:00:00.000Z', drawId });
+}
+```
+
+<!-- docs-fences:setup — the challenge the examples below use -->
+
+```ts
 const { matchUpId } = tournamentEngine.issueChallenge({
-  challengerParticipantId: 'p9',
-  defenderParticipantId: 'p7',
+  challengerParticipantId: p4,
+  defenderParticipantId: p2,
   issuedAt: '2026-03-01T10:00:00.000Z',
   drawId,
 });
@@ -70,8 +90,14 @@ exactly as it always has.
 `PENDING` and `EXPIRED` are the **same stored matchUp**. Nothing runs at the moment a challenge
 expires to flip a flag, so the state is computed at an instant the caller supplies:
 
-```js
-const { state, expiresAt } = getChallengeState({ matchUp, policy, asOf: '2026-03-07T10:00:00.000Z' });
+```ts
+// or pass the matchUp and the ladder policy themselves: getChallengeState({ matchUp, policy, asOf })
+const { state, expiresAt } = tournamentEngine.getChallengeState({
+  matchUpId,
+  drawId,
+  asOf: '2026-03-07T10:00:00.000Z',
+});
+// state: 'EXPIRED', expiresAt: '2026-03-06T10:00:00.000Z' (the default policy allows 5 days to accept)
 ```
 
 `asOf` is required. That keeps the function pure and testable without freezing time, and it means
@@ -84,10 +110,21 @@ On a published ladder, members report their own scores. A reported score and an 
 different facts, and conflating them would let one participant reorder the ladder by self-reporting
 a win nobody contradicted.
 
-```js
-tournamentEngine.submitResult({ participantId: 'p9', outcome: { winningSide: 1 }, submittedAt, matchUpId, drawId });
+<!-- docs-fences:setup — the confirmed result the examples below use -->
+
+```ts
+// the defender accepts the challenge: a CHALLENGED matchUp takes no result
+tournamentEngine.acceptChallenge({ participantId: p2, respondedAt: '2026-03-01T12:00:00.000Z', matchUpId, drawId });
+
+tournamentEngine.submitResult({
+  participantId: p4,
+  outcome: { winningSide: 1 },
+  submittedAt: '2026-03-02T10:00:00.000Z',
+  matchUpId,
+  drawId,
+});
 // score is recorded; matchUpStatus becomes AWAITING_RESULT
-tournamentEngine.confirmResult({ participantId: 'p7', confirmedAt, matchUpId, drawId });
+tournamentEngine.confirmResult({ participantId: p2, confirmedAt: '2026-03-02T11:00:00.000Z', matchUpId, drawId });
 // matchUpStatus becomes COMPLETED — and only now can the standing move
 ```
 
@@ -110,8 +147,8 @@ writes cannot diverge between paths.
 
 It takes a **trigger** rather than an outcome, and derives the rest:
 
-```js
-tournamentEngine.applyLadderMovement({ trigger: 'RESULT', matchUpId, appliedAt, drawId });
+```ts
+tournamentEngine.applyLadderMovement({ trigger: 'RESULT', matchUpId, appliedAt: '2026-03-02T12:00:00.000Z', drawId });
 ```
 
 | trigger   | requires                                                                                                                                      |
@@ -152,7 +189,7 @@ Under `RATING`, `positionAssignments` becomes a projection rather than the sourc
 `getLadderOrdering` rather than the policy field, and read the standing through `getLadderStanding`
 rather than assuming `positionAssignments`.
 
-```js
+```ts
 const standing = tournamentEngine.getLadderStanding({ drawId });
 // [{ position: 1, participantId: 'p3', ratingValue: 12.5 }, …]
 ```
@@ -162,7 +199,7 @@ the top: `WTN`, `BWF` and `USAR` are lower-is-better, while `UTR`, `ELO`, `DUPR`
 squash ratings are higher-is-better. Hardcoding "higher wins" would invert an entire WTN ladder and
 raise no error.
 
-With `dynamicRating`, a factory-maintained `<ratingType>.DYNAMIC` value is preferred and the
+With `dynamicRating` (the ladder policy default; `dynamicRating: false` turns it off), a factory-maintained `<ratingType>.DYNAMIC` value is preferred and the
 published rating is the **starting position** — the same pattern DrawMatic uses, so a club can run a
 rating-ordered ladder without every member holding a current published rating.
 
@@ -189,8 +226,12 @@ evaluated **when a challenge resolves**, never by a background sweep — which h
 worth knowing: _inactivity_ here means unresponsive to challenges, never "has not played". A
 participant nobody challenges never lapses.
 
-```js
-const { count, exceeded, consequence } = tournamentEngine.getLapses({ participantId, asOf, drawId });
+```ts
+const { count, exceeded, consequence } = tournamentEngine.getLapses({
+  participantId: p2,
+  asOf: '2026-03-10T00:00:00.000Z',
+  drawId,
+});
 ```
 
 Windows: `SEASON` counts everything, `ROLLING` forgets beyond `windowDays`, and `CONSECUTIVE` is
@@ -208,8 +249,13 @@ Consequences: `FORFEIT_POSITION` hands the position to the challenger of the res
 Because a participant nobody challenges never lapses, there is no automatic route for the member who
 has left the club, is injured for the season, or has died. `removeLadderParticipant` is that route:
 
-```js
-tournamentEngine.removeLadderParticipant({ participantId, reason: 'left the club', removedAt, drawId });
+```ts
+tournamentEngine.removeLadderParticipant({
+  participantId: p5,
+  reason: 'left the club',
+  removedAt: '2026-03-10T00:00:00.000Z',
+  drawId,
+});
 ```
 
 It closes the ladder up beneath them — a ladder with a hole in it is not a ranking — and records the
@@ -217,7 +263,7 @@ reason. A manual override without one is indistinguishable from a mistake.
 
 ## Policy
 
-```js
+```ts
 {
   ladder: {
     ordering: 'RANK',              // or RATING
@@ -255,8 +301,8 @@ positions were earned by challenge. An unrated participant under `BY_RATING` goe
 because absent is not "best". Direction is honoured here as everywhere: on a WTN ladder a lower
 number seats higher.
 
-```js
-tournamentEngine.addLadderParticipant({ participantId, addedAt, drawId });
+```ts
+tournamentEngine.addLadderParticipant({ participantId: p6, addedAt: '2026-03-12T00:00:00.000Z', drawId });
 ```
 
 Under `RATING` ordering placement is moot — the participant is appended and `getLadderStanding`
@@ -270,12 +316,12 @@ in a competition engine.
 
 That leaves two modes, and the default is the first:
 
-**Dynamic (the default).** The factory computes the rating from ladder results, seeding from each
+**Dynamic (the default; the ladder policy's `dynamicRating` unset or `true`).** The factory computes the rating from ladder results, seeding from each
 participant's published rating as a starting position. A validated result updates the
 `<ratingType>.DYNAMIC` scale via the same `generateDynamicRatings` machinery DrawMatic uses, and the
 standing re-derives.
 
-**External.** A provider supplies the ratings. Between updates, the standing keeps its previous
+**External** (`dynamicRating: false` in the ladder policy). A provider supplies the ratings and results never change them. Between updates, the standing keeps its previous
 order and participants can still challenge one another. Factory 8.0 removes the engine's bulk
 refresh route without a public replacement. See the [refreshLadderRatings migration reference](/docs/implementation/records/refreshLadderRatings).
 

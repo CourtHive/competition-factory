@@ -62,11 +62,27 @@ export function individualParticipantsCountOf(params: GenerateParticipantsArgs):
   return participantsCount * sideParticipantsCountOf({ individualParticipants, teamSize, doubles, team });
 }
 
-export function generateParticipants(params: GenerateParticipantsArgs): {
+type GeneratedParticipants = {
   participants?: HydratedParticipant[];
   error?: ErrorType;
   info?: string;
-} {
+};
+
+/**
+ * Participants generated with the caller's `uuids` used in order, one per participant generated, and the caller's
+ * array left as it was. The pool the generation consumes is a copy, reversed: ids are taken from its end.
+ */
+export function generateParticipants(params: GenerateParticipantsArgs): GeneratedParticipants {
+  return Array.isArray(params.uuids)
+    ? generatePooledParticipants({ ...params, uuids: [...params.uuids].reverse() })
+    : generatePooledParticipants(params);
+}
+
+/**
+ * Participants whose ids are taken from the end of `uuids`, which is consumed: the tournament generators share one
+ * pool across everything they generate, and each takes the next id from it.
+ */
+export function generatePooledParticipants(params: GenerateParticipantsArgs): GeneratedParticipants {
   let {
     scaledParticipantsCount, // number of participants to assign rankings/ratings
     rankingRange, // range of ranking positions to generate
@@ -245,9 +261,11 @@ export function generateParticipants(params: GenerateParticipantsArgs): {
 
   const addressValues = { cities, states, postalCodes };
 
+  // valuesInstanceLimit caps how many participants share a code, so it raises nationalityCodesCount when the two
+  // conflict: sliced to the count asked for, the codes ran out and most participants fell back to a random nationality
   const isoMin = getMin(nationalityCodesCount);
   const isoList = isoMin
-    ? shuffleArray(countryCodes, random).slice(0, nationalityCodesCount)
+    ? shuffleArray(countryCodes, random).slice(0, isoMin)
     : // eslint-disable-next-line @typescript-eslint/prefer-nullish-coalescing -- a falsy value falls through, as before
       (nationalityCodes && countryCodes.filter((isoCountry) => nationalityCodes.includes(isoCountry.iso))) ||
       countryCodes;
@@ -272,6 +290,13 @@ export function generateParticipants(params: GenerateParticipantsArgs): {
     const pairName = individualParticipants.map((i) => i.person.standardFamilyName).join('/');
 
     const participantType = doubles ? PAIR : TEAM;
+    if (!doubles && !team) {
+      // INDIVIDUAL participants have no group participant, so no id is taken from the pool for one; with no pool
+      // left an id is still drawn, so a seeded stream continues exactly where it did
+      if (!uuids?.length) genParticipantId({ participantType, index: i, idPrefix, random });
+      return individualParticipants;
+    }
+
     const groupParticipant: HydratedParticipant = {
       participantId: genParticipantId({
         participantType,
@@ -288,7 +313,7 @@ export function generateParticipants(params: GenerateParticipantsArgs): {
 
     if (inContext) groupParticipant.individualParticipants = individualParticipants;
 
-    return doubles || team ? [groupParticipant, ...individualParticipants] : individualParticipants;
+    return [groupParticipant, ...individualParticipants];
   });
 
   return { participants, ...SUCCESS };

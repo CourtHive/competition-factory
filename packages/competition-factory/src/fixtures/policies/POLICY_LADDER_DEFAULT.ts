@@ -7,6 +7,10 @@
  * `ordering: RANK` is the traditional ladder and the only one the movement machinery serves. Under
  * `RATING` the standing is derived from the rating scale and what moves is the rating — see
  * `getLadderOrdering` and `getLadderStanding`.
+ *
+ * `dynamicRating: true` makes Dynamic the default rating mode: on a `RATING` ladder a validated
+ * result updates `<ratingType>.DYNAMIC`, seeded from the published rating. A policy that sets
+ * `dynamicRating: false` runs External — results never touch ratings.
  */
 import { EITHER, RANK, SWAP } from '@Constants/ladderConstants';
 import { POLICY_TYPE_LADDER } from '@Constants/policyConstants';
@@ -19,6 +23,7 @@ export const POLICY_LADDER_DEFAULT = {
 
     ordering: RANK,
     movement: SWAP,
+    dynamicRating: true,
     challengeRange: 3,
 
     resultValidation: EITHER,

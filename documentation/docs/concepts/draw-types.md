@@ -25,7 +25,7 @@ Traditional tournament software often treats draws as monolithic entities. CODES
 Main Draw (Structure 1)
   ├─ Round 1 losers → Consolation Round 1 (Structure 2)
   ├─ Round 2 losers → Consolation Round 2 (Structure 2)
-  └─ Round 3 losers → Consolation Round 3 (Structure 2)
+  └─ Round 3 losers → Consolation Round 4 (Structure 2)
 ```
 
 ### Complex Example: Multi-Stage Qualifying
@@ -33,11 +33,11 @@ Main Draw (Structure 1)
 ```text
 Qualifying Stage:
   ├─ Qualifying Structure A (16 players → 4 qualifiers)
-  │   └─ Feeds into Main Draw Round 1, positions 1-4
+  │   └─ Feeds into Main Draw Round 1
   ├─ Qualifying Structure B (16 players → 4 qualifiers)
-  │   └─ Feeds into Main Draw Round 1, positions 5-8
+  │   └─ Feeds into Main Draw Round 1
   └─ Qualifying Structure C (8 players → 2 qualifiers)
-      └─ Feeds into Main Draw Round 2, positions 1-2
+      └─ Feeds into Main Draw Round 2
 
 Main Stage:
   └─ Main Draw (32 positions)
@@ -54,8 +54,9 @@ Consolation Stage:
 The convenience method `engine.generateDrawDefinition()` generates the following draw types:
 
 - **[AD_HOC](./draw-types/ad-hoc.md)** - An arbitrary number of matchUps may be added to an arbitrary number of rounds. Supports automated pairing via [DrawMatic](./draw-types/drawmatic.md) and rotating-partner rounds ([Americano and Mexicano](./draw-types/rotating-partner-pairing.md)).
+- **[ADAPTIVE](./draw-types/adaptive.mdx)** - A Compass-style direction cascade for any participant count (not just power-of-2).
 - **[COMPASS](./draw-types/compass.mdx)** - Includes up to 8 structures; ensures participants a minimum of 3 matchUps.
-- **CURTIS** - Includes 2 consolation structures, each fed by 2 main structure rounds, and a 3-4 playoff.
+- **[CURTIS_CONSOLATION](./draw-types/consolation-draws.mdx)** (constant `CURTIS`) - Includes 2 consolation structures, each fed by 2 main structure rounds, and a 3-4 playoff (except at drawSize 32, where every round feeds the two consolation structures).
 - **[DOUBLE_ELIMINATION](./draw-types/double-elimination.mdx)** - Main structure losers feed into consolation; consolation winner plays main structure winner.
 - **[FEED_IN_CHAMPIONSHIP_TO_QF](./draw-types/consolation-draws.mdx)** - Main structure losers feed into consolation through the Quarterfinals.
 - **[FEED_IN_CHAMPIONSHIP_TO_R16](./draw-types/consolation-draws.mdx)** - Main structure losers feed into consolation through the Round of 16.
@@ -73,6 +74,7 @@ The convenience method `engine.generateDrawDefinition()` generates the following
 - **[ROUND_ROBIN](./draw-types/round-robin.md)** - Participants divided into specified group sizes.
 - **[ROUND_ROBIN_WITH_PLAYOFF](./draw-types/round-robin-with-playoff.mdx)** - Includes automated generation of specified playoff structures.
 - **[SINGLE_ELIMINATION](./draw-types/single-elimination.md)** - Standard knockout draw structure.
+- **[SWISS](./draw-types/swiss.md)** - Rounds paired on demand by current standings (score groups), with repeat-avoidance and tiebreaks.
 
 ## Stages: Organizing Structures
 
@@ -106,35 +108,33 @@ In CODES, **qualifying is conceptualized as a STAGE of a draw**, not a separate 
 
 ### Multi-Structure Qualifying
 
-A draw can have multiple qualifying structures in the QUALIFYING stage, each feeding into different parts of the main draw:
+A draw can have multiple qualifying structures in the QUALIFYING stage, each feeding into different parts of the main draw. Each qualifying profile names the main-draw round its qualifiers enter (`roundTarget`); two profiles with the same `roundTarget` give two parallel structures feeding that round:
 
-```js
+```ts
 const { drawDefinition } = tournamentEngine.generateDrawDefinition({
+  eventId,
   drawSize: 32,
   drawType: 'SINGLE_ELIMINATION',
   qualifyingProfiles: [
-    {
-      roundTarget: 1, // Feed into Round 1
-      structureProfiles: [
-        { drawSize: 16, qualifyingPositions: 4 }, // Qualifying Structure A → 4 qualifiers
-        { drawSize: 8, qualifyingPositions: 2 }, // Qualifying Structure B → 2 qualifiers
-      ],
-    },
-    {
-      roundTarget: 2, // Feed into Round 2
-      structureProfiles: [
-        { drawSize: 8, qualifyingPositions: 2 }, // Qualifying Structure C → 2 qualifiers
-      ],
-    },
+    { roundTarget: 1, structureProfiles: [{ drawSize: 16, qualifyingPositions: 4 }] }, // Qualifying A → 4 qualifiers
+    { roundTarget: 1, structureProfiles: [{ drawSize: 8, qualifyingPositions: 2 }] }, // Qualifying B → 2 qualifiers
+    { roundTarget: 2, structureProfiles: [{ drawSize: 8, qualifyingPositions: 2 }] }, // Qualifying C → 2 qualifiers
   ],
 });
 
 // Result:
-// - Qualifying Structure A: 16 players compete, top 4 qualify for Main Round 1
-// - Qualifying Structure B: 8 players compete, top 2 qualify for Main Round 1
-// - Qualifying Structure C: 8 players compete, top 2 qualify for Main Round 2
-// - Main Draw: 32 positions with 6 qualifier spots in Round 1 and 2 in Round 2
+// - Qualifying A: 16 players compete, 4 qualify for Main Round 1
+// - Qualifying B: 8 players compete, 2 qualify for Main Round 1
+// - Qualifying C: 8 players compete, 2 qualify for Main Round 2
+// - Main Draw: 32 positions with 6 qualifier spots entering in Round 1 and 2 in Round 2
 ```
+
+Several `structureProfiles` within one qualifying profile are not parallel: they are successive qualifying stages
+(`stageSequence` 1, 2, …), the qualifiers of each feeding the next, and only the last feeds the main draw.
+
+A round-2 qualifier in an elimination main draw takes a round-1 position with a BYE beside it, so it uses two round-1
+positions. When direct acceptances and round-1 qualifiers leave too few, generation is refused with
+`UNCHANGED_NO_DRAW_POSITIONS_FOR_QUALIFIERS`.
 
 ### Mixed Entry Points
 
@@ -144,14 +144,14 @@ The same main draw structure can receive qualifiers at different rounds, with ea
 
 ```text
 Main Draw Structure (32 positions):
-  Round 1 (16 positions):
-    ├─ Positions 1-4: Qualifiers from Qualifying A
-    ├─ Positions 5-6: Qualifiers from Qualifying B
-    └─ Positions 7-16: Direct acceptances
+  Round 1 (32 positions, 16 matchUps):
+    ├─ 4 positions: Qualifiers from Qualifying A
+    ├─ 2 positions: Qualifiers from Qualifying B
+    └─ Remaining positions: Direct acceptances (and byes)
 
-  Round 2 (8 positions):
-    ├─ 6 positions: Winners from Round 1
-    └─ Positions 7-8: Qualifiers from Qualifying C (late entry)
+  Round 2:
+    ├─ Winners from Round 1
+    └─ 2 Qualifiers from Qualifying C (late entry)
 ```
 
 ## Anonymous qualifier placement

@@ -68,14 +68,14 @@ The registration facts that apply to an event, merging the event's `registration
 
 Through an engine, the loaded tournament is supplied and the event is resolved from `eventId`:
 
-```js
+```ts
 const { entriesOpen, entriesClose, withdrawalDeadline, entryFees, entryUrl, eligibilityNotes } =
   engine.getEffectiveRegistrationProfile({ eventId });
 ```
 
 On an event and tournament record the caller holds:
 
-```js
+```ts
 import { tools } from 'competition-factory';
 
 const profile = tools.entries.getEffectiveRegistrationProfile({ event, tournamentRecord });

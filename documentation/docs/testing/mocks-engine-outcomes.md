@@ -10,7 +10,7 @@ The mocksEngine provides powerful tools for generating match outcomes with reali
 
 Generate complete match outcomes with scores:
 
-```js
+```ts
 const { outcome } = mocksEngine.generateOutcome({
   matchUpFormat: 'SET3-S:6/TB7',
   winningSide: 1,
@@ -32,10 +32,13 @@ every outcome that has one.
 
 ### Simple Outcome
 
-```js
+```ts
 const { outcome } = mocksEngine.generateOutcome();
+```
 
-// Returns:
+Returns an outcome such as:
+
+```ts
 {
   score: {
     sets: [
@@ -52,7 +55,7 @@ const { outcome } = mocksEngine.generateOutcome();
 
 ### Specify Winner
 
-```js
+```ts
 const { outcome } = mocksEngine.generateOutcome({
   winningSide: 2, // Side 2 wins
 });
@@ -62,7 +65,7 @@ const { outcome } = mocksEngine.generateOutcome({
 
 Generate scores that comply with a specific format:
 
-```js
+```ts
 const { outcome } = mocksEngine.generateOutcome({
   matchUpFormat: 'SET3-S:6/TB7', // Best of 3 sets, games to 6, tiebreak at 7
   winningSide: 1,
@@ -83,7 +86,7 @@ Control the distribution of match statuses:
 
 ### All Completed
 
-```js
+```ts
 const { outcome } = mocksEngine.generateOutcome({
   matchUpStatusProfile: { COMPLETED: 100 },
 });
@@ -91,7 +94,7 @@ const { outcome } = mocksEngine.generateOutcome({
 
 ### Mixed Statuses
 
-```js
+```ts
 const { outcome } = mocksEngine.generateOutcome({
   matchUpStatusProfile: {
     COMPLETED: 70, // 70% completed normally
@@ -104,21 +107,21 @@ const { outcome } = mocksEngine.generateOutcome({
 
 ### Specific Status
 
-```js
+```ts
 // Retirement
-const { outcome } = mocksEngine.generateOutcome({
+const { outcome: retired } = mocksEngine.generateOutcome({
   matchUpStatusProfile: { RETIRED: 100 },
   winningSide: 1,
 });
 
 // Walkover
-const { outcome } = mocksEngine.generateOutcome({
+const { outcome: walkover } = mocksEngine.generateOutcome({
   matchUpStatusProfile: { WALKOVER: 100 },
   winningSide: 1,
 });
 
 // Default
-const { outcome } = mocksEngine.generateOutcome({
+const { outcome: defaulted } = mocksEngine.generateOutcome({
   matchUpStatusProfile: { DEFAULTED: 100 },
   winningSide: 2,
 });
@@ -126,9 +129,9 @@ const { outcome } = mocksEngine.generateOutcome({
 
 ### Default with Score
 
-By default, DEFAULTED outcomes have no score. To include scores:
+By default, about 2% of DEFAULTED outcomes carry a partial score (`defaultWithScorePercent` defaults to 2); the rest have none. To include scores:
 
-```js
+```ts
 const { outcome } = mocksEngine.generateOutcome({
   matchUpStatusProfile: { DEFAULTED: 100 },
   defaultWithScorePercent: 100, // Always include score with defaults
@@ -138,7 +141,7 @@ const { outcome } = mocksEngine.generateOutcome({
 
 ### Double Walkover
 
-```js
+```ts
 const { outcome } = mocksEngine.generateOutcome({
   matchUpStatusProfile: { DOUBLE_WALKOVER: 100 },
 });
@@ -150,7 +153,7 @@ console.log(outcome.matchUpStatus); // 'DOUBLE_WALKOVER'
 
 ### Suspended/Incomplete
 
-```js
+```ts
 const { outcome } = mocksEngine.generateOutcome({
   matchUpStatusProfile: { SUSPENDED: 100 },
 });
@@ -165,7 +168,7 @@ console.log(outcome.winningSide); // undefined
 
 Control how often "deciding sets" are generated:
 
-```js
+```ts
 const { outcome } = mocksEngine.generateOutcome({
   matchUpFormat: 'SET3-S:6/TB7',
   sideWeight: 4, // Default - controls score variation
@@ -179,7 +182,7 @@ Higher `sideWeight` = more straight-set wins
 
 Generate outcomes for timed sets:
 
-```js
+```ts
 const { outcome } = mocksEngine.generateOutcome({
   matchUpFormat: 'SET1-S:T20', // 20-minute timed set
   pointsPerMinute: 1.5, // Points scored per minute
@@ -190,7 +193,7 @@ const { outcome } = mocksEngine.generateOutcome({
 
 For formats where the winner is determined by total points across all sets (not by winning individual sets), use the aggregate modifier `A` in the format code:
 
-```js
+```ts
 // 2 timed sets, aggregate scoring — winner has most total points
 const { outcome } = mocksEngine.generateOutcome({
   matchUpFormat: 'SET2XA-S:T10', // 2 sets × 10 minutes, aggregate
@@ -228,7 +231,7 @@ outcome is one `analyzeMatchUp` accepts as a validated winning score.
 | family                       | example                         | generated                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
 | ---------------------------- | ------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | standard sets                | `SET3-S:6/TB7`                  | games to `setTo`, tiebreak at `tiebreakAt`; the losing score is drawn from 1 upward, so 6-0 and 7-6(0) are never generated (author them with a score string)                                                                                                                                                                                                                                                                                                                                                         |
-| one-game margin, no tiebreak | `SET1-S:5WB1`                   | ends when a side reaches `setTo`: 5-0 to 5-4                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| one-game margin, no tiebreak | `SET1-S:5WB1`                   | ends when a side reaches `setTo`: 5-1 to 5-4                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
 | tiebreak-only sets           | `SET3-S:TB10`                   | tiebreak points                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
 | timed sets                   | `SET1-S:T20`                    | point totals from `pointsPerMinute`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
 | aggregate timed              | `SET2XA-S:T10`                  | point totals, every set played, the higher total wins; a level total goes to the decider                                                                                                                                                                                                                                                                                                                                                                                                                             |
@@ -248,7 +251,7 @@ result.
 
 Create outcomes from score strings:
 
-```js
+```ts
 const { outcome } = mocksEngine.generateOutcomeFromScoreString({
   scoreString: '6-1 6-2',
   winningSide: 1,
@@ -259,23 +262,23 @@ const { outcome } = mocksEngine.generateOutcomeFromScoreString({
 
 Scores are always from the winner's perspective:
 
-```js
+```ts
 // Side 1 wins
 const { outcome } = mocksEngine.generateOutcomeFromScoreString({
   scoreString: '6-4 3-6 7-5',
   winningSide: 1,
 });
 
-// Side 2 wins the same match (flipped perspective)
-const { outcome2 } = mocksEngine.generateOutcomeFromScoreString({
-  scoreString: '4-6 6-3 5-7', // Same match, side 2 perspective
+// Side 2 wins the same match: the string is still the winner's view
+const { outcome: outcome2 } = mocksEngine.generateOutcomeFromScoreString({
+  scoreString: '6-4 3-6 7-5', // side 2's games first
   winningSide: 2,
 });
 ```
 
 ### With Tiebreaks
 
-```js
+```ts
 const { outcome } = mocksEngine.generateOutcomeFromScoreString({
   scoreString: '7-6(3) 6-4',
   winningSide: 1,
@@ -288,7 +291,7 @@ outcome.score.sets[0].side2TiebreakScore; // 3
 
 ### With Match Status
 
-```js
+```ts
 const { outcome } = mocksEngine.generateOutcomeFromScoreString({
   scoreString: '6-3 4-2',
   matchUpStatus: 'RETIRED',
@@ -298,11 +301,13 @@ const { outcome } = mocksEngine.generateOutcomeFromScoreString({
 
 ### No Winner Specified
 
-When winningSide is omitted, it's inferred from the score:
+When winningSide is omitted, it's inferred from the score, provided a `matchUpFormat` is given (without one,
+`winningSide` is left undefined):
 
-```js
+```ts
 const { outcome } = mocksEngine.generateOutcomeFromScoreString({
   scoreString: '6-4 6-3',
+  matchUpFormat: 'SET3-S:6/TB7',
   // winningSide inferred as 1
 });
 ```
@@ -311,7 +316,7 @@ const { outcome } = mocksEngine.generateOutcomeFromScoreString({
 
 ### Direct Application
 
-```js
+```ts
 import { tournamentEngine } from 'competition-factory';
 
 const { outcome } = mocksEngine.generateOutcome({
@@ -320,15 +325,15 @@ const { outcome } = mocksEngine.generateOutcome({
 });
 
 tournamentEngine.devContext(true).setMatchUpStatus({
-  matchUpId: 'match-123',
-  drawId: 'draw-456',
+  matchUpId, // a matchUp ready to score
+  drawId,
   outcome,
 });
 ```
 
 ### During Tournament Generation
 
-```js
+```ts
 const { tournamentRecord } = mocksEngine.generateTournamentRecord({
   drawProfiles: [
     {
@@ -348,7 +353,7 @@ const { tournamentRecord } = mocksEngine.generateTournamentRecord({
 
 ### Batch Completion
 
-```js
+```ts
 const { tournamentRecord } = mocksEngine.generateTournamentRecord({
   drawProfiles: [{ drawSize: 32 }],
   completeAllMatchUps: true,
@@ -365,7 +370,7 @@ const { tournamentRecord } = mocksEngine.generateTournamentRecord({
 
 Complete matchUps in a specific stage and/or round using `completeDrawMatchUps`:
 
-```js
+```ts
 const {
   drawIds: [drawId],
   tournamentRecord,
@@ -404,7 +409,7 @@ See [completeDrawMatchUps](../governors/simulation-governor.md#completedrawmatch
 
 Reset a matchUp to `TO_BE_PLAYED` using `removeMatchUpOutcome`:
 
-```js
+```ts
 // Remove a completed matchUp's outcome
 const result = mocksEngine.removeMatchUpOutcome({
   tournamentRecord,
@@ -423,7 +428,7 @@ See [removeMatchUpOutcome](../governors/mocks-governor.md#removematchupoutcome) 
 
 ### Testing Score Parsing
 
-```js
+```ts
 test('parses various score formats', () => {
   const testCases = ['6-4 6-3', '7-6(5) 3-6 6-4', '6-0 6-0', '4-6 6-4 7-6(3)'];
 
@@ -441,7 +446,7 @@ test('parses various score formats', () => {
 
 ### Testing Match Completion
 
-```js
+```ts
 test('completes match with retirement', () => {
   const { tournamentRecord, drawIds } = mocksEngine.generateTournamentRecord({
     drawProfiles: [{ drawSize: 8 }],
@@ -472,7 +477,7 @@ test('completes match with retirement', () => {
 
 ### Testing Score Progression
 
-```js
+```ts
 test('generates progressive match completion', () => {
   const { tournamentRecord } = mocksEngine.generateTournamentRecord({
     drawProfiles: [
@@ -503,7 +508,7 @@ test('generates progressive match completion', () => {
 
 ### Testing Edge Cases
 
-```js
+```ts
 test('handles special match statuses', () => {
   const statuses = ['WALKOVER', 'DEFAULTED', 'DOUBLE_WALKOVER', 'RETIRED', 'SUSPENDED'];
 
@@ -526,7 +531,7 @@ test('handles special match statuses', () => {
 
 ### Generating Match Scenarios
 
-```js
+```ts
 test('creates specific match scenario', () => {
   // Close 3-setter with multiple tiebreaks
   const { outcome } = mocksEngine.generateOutcomeFromScoreString({
@@ -545,7 +550,7 @@ test('creates specific match scenario', () => {
 
 ### Completed Match
 
-```js
+```ts
 {
   matchUpStatus: 'COMPLETED',
   winningSide: 1,
@@ -572,7 +577,7 @@ test('creates specific match scenario', () => {
 
 ### With Tiebreak
 
-```js
+```ts
 {
   matchUpStatus: 'COMPLETED',
   winningSide: 1,
@@ -596,12 +601,12 @@ test('creates specific match scenario', () => {
 
 ### Retired
 
-```js
+```ts
 {
   matchUpStatus: 'RETIRED',
   winningSide: 1,
   score: {
-    sets: [],  // May be empty or partial
+    sets: [],  // generateOutcome gives no score; generateOutcomeFromScoreString keeps a partial one
     scoreStringSide1: '',
     scoreStringSide2: '',
   },
@@ -624,7 +629,8 @@ The generated outcomes are automatically validated against:
 3. **Use generateOutcomeFromScoreString** when you need specific scores
 4. **Test edge cases** like DOUBLE_WALKOVER and SUSPENDED
 5. **Leverage outcomes in drawProfiles** for complete scenario setup
-6. **Remember winningSide** is required except for no-winner statuses
+6. **Pass winningSide** to fix the winner; omitted, `generateOutcome` picks one at random and
+   `generateOutcomeFromScoreString` infers it (given a `matchUpFormat`)
 7. **Score strings** are always from winner's perspective
 
 ## Next Steps

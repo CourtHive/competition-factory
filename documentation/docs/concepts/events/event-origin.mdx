@@ -27,7 +27,7 @@ family, and for the tournament and draw grains in particular — the tournament 
 answers "where did this whole record come from?", which is the natural question for an
 ingested record, and is independent of the per-event sanctioning origin described here.
 
-```js
+```ts
 event.eventOtherIds = [
   { organisationId: 'ITA', tournamentId: 'ita-4471', eventId: 'ita-ev-9', isOrigin: true },
   { organisationId: 'USTA', tournamentId: 'usta-88', eventId: 'usta-ev-2' },
@@ -72,7 +72,7 @@ never a write-time constraint.
 
 ## Reading the origin
 
-```js
+```ts
 import { readModel } from 'competition-factory';
 
 const origin = readModel.eventOrigin(event); // the isOrigin entry, or undefined
@@ -83,7 +83,7 @@ const origin = readModel.eventOrigin(event); // the isOrigin entry, or undefined
 Through the standard mutation. The array is replaced wholesale — the natural grain, since
 a caller reconciling against a sanctioning body holds the full list. Pass `null` to clear.
 
-```js
+```ts
 engine.modifyEvent({
   eventUpdates: {
     eventOtherIds: [{ organisationId: 'ITA', tournamentId: 'ita-4471', isOrigin: true }],
@@ -94,6 +94,14 @@ engine.modifyEvent({
 
 This dispatches `MODIFY_EVENT`, so any subscriber maintaining a projection of events sees
 the change.
+
+The shape rules above are enforced wherever the array is written: `addEvent`
+(`event.eventOtherIds`), `modifyEvent` (`eventUpdates.eventOtherIds`), and a sanctioning
+`EventProposal` (`createSanctioningRecord`, `addEventProposal`, `updateEventProposal`). A
+value that is not an array, or a second entry carrying `isOrigin`, is refused with
+`INVALID_VALUES`; an entry with no `organisationId` is refused with `MISSING_VALUE`. Nothing
+is written. `activateFromSanctioning` applies the same check to a proposal stored before the
+rule existed, and refuses it without building the record.
 
 ## In the read model
 
@@ -132,14 +140,15 @@ therefore had nowhere to record the id the sanctioning body knows it by.
 `Participant.participantOtherIds[]` (`UnifiedParticipantID`) sits on the **participant**,
 so it works uniformly for INDIVIDUAL, PAIR and TEAM:
 
-```js
+```ts
+const { participant } = engine.findParticipant({ participantId });
 participant.participantOtherIds = [{ organisationId: 'ITA', participantId: 'ita-entry-771' }];
 ```
 
 Append or update one with `addParticipantOtherId` — the participant-grain sibling of
 `addPersonOtherId`, keyed on `organisationId` and idempotent:
 
-```js
+```ts
 engine.addParticipantOtherId({
   participantId, // ours
   organisationId: 'ITA',

@@ -288,7 +288,7 @@ record holding the venue:
 1. **Availability**: `dateAvailability` (default `[]`) shared by every court, unless `courtTimings[i]` is given; then
    `dates.map((date) => ({ date, startTime, endTime, ...courtTimings[i] }))`, with `{ startTime, endTime }` appended
    when both are given.
-2. **Name**: `courtNames[i]`, else `` `${venue.venueAbbreviation} ${i + 1}` `` when `venueAbbreviationRoot` is given and
+2. **Name**: `courtNames[i]`, else `` `${venue.venueAbbreviation} ${i + 1}` `` when `venueAbbreviationRoot` is `true` and
    the venue has an abbreviation, else `` `${courtNameRoot} ${i + 1}` ``.
 3. **Id**: the next of `courtIds` (taken from the front), else `` `${idPrefix}-${i + 1}` ``, else minted.
 4. `courts` is created on the venue if absent, and the court is appended:

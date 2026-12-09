@@ -21,7 +21,7 @@ import JsonViewer from '../components/JsonViewer';
 
 Access top-level properties:
 
-```js
+```ts
 // Participant object
 const participant = {
   participantId: 'player-123',
@@ -47,7 +47,7 @@ const accessor2 = 'person.nationalityCode';
 
 Traverse multiple levels:
 
-```js
+```ts
 const participant = {
   participantId: 'player-123',
   person: {
@@ -75,7 +75,7 @@ const accessor = 'person.addresses.country';
 
 Accessors automatically handle arrays:
 
-```js
+```ts
 // PAIR participant with individual participants
 const participant = {
   participantType: 'PAIR',
@@ -97,7 +97,7 @@ const participant = {
 
 // Accessor extracts from all array elements
 const accessor = 'individualParticipants.person.nationalityCode';
-// Returns: ['USA', 'USA']
+// Returns: ['USA'] (repeated values are kept once)
 ```
 
 ## Common Use Cases
@@ -106,7 +106,7 @@ const accessor = 'individualParticipants.person.nationalityCode';
 
 Filter participants using accessor-based criteria:
 
-```js
+```ts
 // Get all female participants
 const { participants } = tournamentEngine.getParticipants({
   participantFilters: {
@@ -148,7 +148,7 @@ Extract numeric values from complex scale items:
 
 **API Reference:** [getParticipants](/docs/governors/query-governor#getparticipants)
 
-```js
+```ts
 // Complex NTRP scale item
 const scaleItem = {
   scaleType: 'RATING',
@@ -171,8 +171,10 @@ const scaleAttributes = {
   accessor: 'ntrpRating', // Points to scaleValue.ntrpRating
 };
 
+tournamentEngine.setParticipantScaleItem({ participantId, scaleItem });
+
 const { scaleItem: retrieved } = tournamentEngine.getParticipantScaleItem({
-  participantId: 'player-123',
+  participantId,
   scaleAttributes,
 });
 // The accessor extracts 4.5 from scaleValue for comparisons
@@ -186,13 +188,13 @@ Define matchUp avoidance based on participant attributes:
 
 **API Reference:** [getParticipantScaleItem](/docs/governors/query-governor#getparticipantscaleitem)
 
-```js
+```ts
 // Avoid matching participants from same country
 const policyDefinitions = {
   avoidance: {
     policyName: 'Nationality Avoidance',
     roundsToSeparate: 2, // Keep apart for 2 rounds
-    accessor: 'person.nationalityCode',
+    policyAttributes: [{ key: 'person.nationalityCode' }], // accessors to the values to avoid
   },
 };
 
@@ -201,7 +203,7 @@ tournamentEngine.attachPolicies({ policyDefinitions });
 // When generating draw, participants with matching nationalityCode
 // will be placed to avoid early-round matchups
 tournamentEngine.generateDrawDefinition({
-  eventId: 'singles-main',
+  eventId,
   policyDefinitions,
 });
 ```
@@ -216,7 +218,7 @@ Access properties of individual participants within teams or pairs:
 
 **API Reference:** [generateDrawDefinition](/docs/governors/generation-governor#generatedrawdefinition)
 
-```js
+```ts
 // Get all pairs containing at least one USA player
 const { participants } = tournamentEngine.getParticipants({
   participantFilters: {
@@ -256,13 +258,13 @@ Combine multiple accessor-based filters:
 
 **API Reference:** [getParticipants](/docs/governors/query-governor#getparticipants)
 
-```js
+```ts
 const { participants } = tournamentEngine.getParticipants({
   participantFilters: {
     accessorValues: [
       { accessor: 'person.sex', value: 'FEMALE' },
       { accessor: 'person.nationalityCode', value: 'GBR' },
-      { accessor: 'person.birthDate', value: '2005' }, // Birth year matching
+      { accessor: 'person.birthDate', value: '2005-03-01' }, // the whole value must match
     ],
   },
 });
@@ -270,20 +272,20 @@ const { participants } = tournamentEngine.getParticipants({
 // All conditions must match (AND logic)
 ```
 
-### Partial String Matching
+### Exact Matching
 
-Some filter contexts support partial matching:
+An accessor value matches only when it equals a value the accessor reaches; there is no partial matching:
 
 **API Reference:** [getParticipants](/docs/governors/query-governor#getparticipants)
 
-```js
-// Filter by birth year from full date
+```ts
+// Matches a birthDate of exactly '2005-03-01'; a value of '2005' would match no one
 const { participants } = tournamentEngine.getParticipants({
   participantFilters: {
     accessorValues: [
       {
         accessor: 'person.birthDate',
-        value: '2005', // Matches any birthDate containing '2005'
+        value: '2005-03-01',
       },
     ],
   },
@@ -296,7 +298,7 @@ When accessor path includes arrays, values are extracted from all elements:
 
 **API Reference:** [getParticipants](/docs/governors/query-governor#getparticipants)
 
-```js
+```ts
 // PAIR participant
 const pair = {
   participantType: 'PAIR',
@@ -321,7 +323,7 @@ const accessor = 'individualParticipants.person.nationalityCode';
 
 ### Valid Accessor Paths
 
-```js
+```ts
 // ✓ Simple property
 'participantType';
 
@@ -340,7 +342,7 @@ const accessor = 'individualParticipants.person.nationalityCode';
 
 ### Invalid Accessor Paths
 
-```js
+```ts
 // ✗ Empty string
 '';
 
@@ -363,7 +365,7 @@ const accessor = 'individualParticipants.person.nationalityCode';
 
 Accessors are evaluated for each participant/item, so keep paths as short as necessary:
 
-```js
+```ts
 // ✓ Efficient - direct path
 accessor: 'person.nationalityCode';
 
@@ -378,7 +380,7 @@ accessor: 'person.details.info.data.nationality'; // If flatter structure possib
 
 When filtering large participant sets repeatedly:
 
-```js
+```ts
 // ✓ Good - filter once, reuse results
 const { participants: females } = tournamentEngine.getParticipants({
   participantFilters: {
@@ -400,20 +402,18 @@ Filter participants for event entry:
 
 **API Reference:** [getParticipants](/docs/governors/query-governor#getparticipants)
 
-```js
-// Get all junior female players
+```ts
+// Get all female players (accessor values match exactly, so an age range belongs in the event's category)
 const { participants } = tournamentEngine.getParticipants({
   participantFilters: {
-    accessorValues: [
-      { accessor: 'person.sex', value: 'FEMALE' },
-      { accessor: 'person.birthDate', value: '2006' }, // U18 players
-    ],
+    accessorValues: [{ accessor: 'person.sex', value: 'FEMALE' }],
   },
 });
 
-// Add them to junior girls event
+// Add them to a girls event
+tournamentEngine.addEvent({ event: { eventId: 'girls-singles', eventName: 'Girls Singles', gender: 'FEMALE' } });
 tournamentEngine.addEventEntries({
-  eventId: 'girls-u18',
+  eventId: 'girls-singles',
   participantIds: participants.map((p) => p.participantId),
 });
 ```
@@ -426,21 +426,21 @@ Create draws avoiding same-nation matchups:
 
 **API Reference:** [addEventEntries](/docs/governors/entries-governor#addevententries)
 
-```js
+```ts
 // Set nationality avoidance policy
 const policyDefinitions = {
   avoidance: {
     policyName: 'National Federation Avoidance',
     roundsToSeparate: 3,
-    accessor: 'person.nationalityCode',
+    policyAttributes: [{ key: 'person.nationalityCode' }],
   },
 };
 
 // Generate draw with avoidance
 tournamentEngine.generateDrawDefinition({
-  eventId: 'singles-main',
-  drawSize: 32,
-  seedsCount: 8,
+  eventId,
+  drawSize: 16,
+  seedsCount: 4,
   policyDefinitions,
 });
 
@@ -453,10 +453,10 @@ Work with multi-attribute scale values:
 
 **API Reference:** [generateDrawDefinition](/docs/governors/generation-governor#generatedrawdefinition)
 
-```js
+```ts
 // Set complex scale item
 tournamentEngine.setParticipantScaleItem({
-  participantId: 'player-123',
+  participantId,
   scaleItem: {
     scaleType: 'RATING',
     scaleValue: {
@@ -473,7 +473,7 @@ tournamentEngine.setParticipantScaleItem({
 
 // Retrieve using accessor to combined rating
 const { scaleItem } = tournamentEngine.getParticipantScaleItem({
-  participantId: 'player-123',
+  participantId,
   scaleAttributes: {
     scaleType: 'RATING',
     scaleName: 'CustomRating',
@@ -493,7 +493,7 @@ Filter team participants by individual member attributes:
 
 **API Reference:** [getParticipantScaleItem](/docs/governors/query-governor#getparticipantscaleitem)
 
-```js
+```ts
 // Get teams with at least one member of a nationality
 const { participants: nationalTeams } = tournamentEngine.getParticipants({
   participantFilters: {

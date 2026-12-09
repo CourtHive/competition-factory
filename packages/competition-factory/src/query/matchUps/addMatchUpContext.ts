@@ -232,9 +232,11 @@ export function addMatchUpContext({
   const { roundOffset, structureId, structureName, stage, stageSequence } = structure;
   const { drawId, drawName, drawType } = drawDefinition ?? {};
   const collectionDefinitions = tieFormat?.collectionDefinitions;
-  const collectionDefinition =
-    matchUp.collectionId &&
-    collectionDefinitions?.find((definition: CollectionDefinition) => definition.collectionId === matchUp.collectionId);
+  const collectionDefinition = matchUp.collectionId
+    ? collectionDefinitions?.find(
+        (definition: CollectionDefinition) => definition.collectionId === matchUp.collectionId,
+      )
+    : undefined;
 
   // a line without a collection format falls back along the same chain as any matchUp: structure, draw, event
   const matchUpFormat = matchUp.collectionId
@@ -251,7 +253,7 @@ export function addMatchUpContext({
       collectionDefinition?.matchUpType ||
       structure?.matchUpType ||
       drawDefinition?.matchUpType ||
-      (!isMatchUpEventType(TEAM)(event?.eventType) && event?.eventType),
+      (isMatchUpEventType(TEAM)(event?.eventType) ? undefined : event?.eventType),
   );
 
   const matchUpStatus = isCollectionBye ? BYE : matchUp.matchUpStatus;

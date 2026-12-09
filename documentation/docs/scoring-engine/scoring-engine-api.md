@@ -62,7 +62,7 @@ not affect scoring. A server
 correction (`setServer`) flips the side due to serve from that point on. An individual doubles
 rotation, receiver identity and rule-based corrections (ITF Rule 27) are not modelled.
 
-```js
+```ts
 // 0-based convention
 engine.addPoint({ winner: 0 }); // Side 1 wins the point
 engine.addPoint({ winner: 1, server: 0 }); // Side 2 wins, side 1 served
@@ -79,8 +79,9 @@ engine.addPoint({ winner: 0, timestamp: new Date().toISOString() });
 // Doubles with specific server
 engine.addPoint({ winningSide: 1, serverSideNumber: 1, serverParticipantId: 'player-A' });
 
-// Override point value (e.g., power points in timed formats)
-engine.addPoint({ winningSide: 1, scoreValue: 2 }); // Worth 2 points instead of 1
+// Override point value (e.g., power points in a points-based timed format; refused where points build games)
+const timed = new ScoringEngine({ matchUpFormat: 'SET2XA-S:T10P' });
+timed.addPoint({ winningSide: 1, scoreValue: 2 }); // Worth 2 points instead of 1
 ```
 
 The `AddPointOptions` interface:
@@ -150,7 +151,7 @@ segment ended level) opens the next set, as a point does. In a tiebreak-only set
 a match tiebreak in lieu of the final set) a game is the set won 1-0, its `tiebreakScore` the points,
 which must win the race to the set's target for `winner` (11-9 in `SET3-S:TB11`; 11-10 is refused).
 
-```js
+```ts
 engine.addGame({ winner: 0 }); // Side 1 wins a game
 engine.addGame({ winner: 1, tiebreakScore: [7, 5] }); // Side 2 wins tiebreak 7-5
 ```
@@ -177,7 +178,7 @@ the rule of the set it is entered for:
 A total entered while a set is in play (points or games already recorded in it) closes that set with
 the declared total; its points stay on the history and scoring continues in the next set.
 
-```js
+```ts
 engine.addSet({ side1Score: 6, side2Score: 4 }); // 6-4
 engine.addSet({ side1Score: 7, side2Score: 6, side1TiebreakScore: 7, side2TiebreakScore: 3 }); // 7-6(3)
 engine.addSet({ side1Score: 3, side2Score: 6 }); // 3-6, won by side 2
@@ -199,10 +200,12 @@ with an explicit `winningSide`; a match-level stop is a `matchUpStatus` set outs
 the tiebreak a level segment plays at time it is ignored. `reason` is a free host string, recorded and
 never interpreted.
 
-```js
-engine.endSegment(); // End current segment
-engine.endSegment({ setNumber: 2 }); // End specific segment
-engine.endSegment({ reason: 'bolt_expired' });
+```ts
+const timed = new ScoringEngine({ matchUpFormat: 'SET4XA-S:T10P' });
+timed.addPoint({ winner: 0 });
+timed.endSegment(); // End current segment
+timed.addPoint({ winner: 1 }); // the first point of segment 2
+timed.endSegment({ setNumber: 2, reason: 'bolt_expired' }); // End a specific segment, with a host reason
 ```
 
 ---
@@ -215,7 +218,7 @@ setInitialScore(options: InitialScoreOptions): void
 
 Set the score before beginning point-by-point tracking. Used when a tracker arrives mid-match.
 
-```js
+```ts
 engine.setInitialScore({
   sets: [
     { side1Score: 6, side2Score: 3 },
@@ -254,8 +257,9 @@ and `setPointMultipliers` copy their arguments the same way, and `getPointMultip
 The initial lineups a rebuild starts from are the matchUp's lineups with its substitutions undone
 (since 7.7.0); `loadSupplementaryState` replaces them with the saved snapshot.
 
-```js
-const savedMatchUp = JSON.parse(localStorage.getItem('matchUp'));
+```ts
+const saved = JSON.stringify(engine.getState()); // e.g. what an app kept with localStorage.setItem
+const savedMatchUp = JSON.parse(saved);
 engine.setState(savedMatchUp);
 ```
 
@@ -270,9 +274,9 @@ getState(): MatchUp
 Get current matchUp state as a CODES MatchUp object. Returns a deep copy: changing it does not change
 the engine.
 
-```js
+```ts
 const matchUp = engine.getState();
-localStorage.setItem('matchUp', JSON.stringify(matchUp));
+const saved = JSON.stringify(matchUp); // e.g. localStorage.setItem('matchUp', saved)
 ```
 
 ---
@@ -285,7 +289,7 @@ reset(): void
 
 Reset match to initial state. Clears all points, entries, undo/redo stacks, and lineups.
 
-```js
+```ts
 engine.reset();
 engine.getPointCount(); // 0
 engine.isComplete(); // false
@@ -303,7 +307,7 @@ undo(count?: number): boolean
 
 Undo the last N actions. Works across all input types (points, games, sets, segments). Returns `true` if undo succeeded; `false` when there is nothing to undo or `count` is below 1.
 
-```js
+```ts
 engine.undo(); // Undo last action
 engine.undo(3); // Undo last 3 actions
 ```
@@ -318,7 +322,7 @@ redo(count?: number): boolean
 
 Redo the last N undone actions. Returns `true` if redo succeeded; `false` when there is nothing to redo or `count` is below 1.
 
-```js
+```ts
 engine.redo(); // Redo last undone action
 engine.redo(2); // Redo last 2 undone actions
 ```
@@ -376,7 +380,7 @@ getScore(): ScoreResult
 Get the current score as a structured object with sets, current game score, and set scores. Returns a
 copy: changing it does not change the engine.
 
-```js
+```ts
 const score = engine.getScore();
 // { sets: [{ side1Score: 6, side2Score: 4, winningSide: 1 }, ...], ... }
 ```
@@ -398,7 +402,7 @@ Get the score as a display string. The game in play is read by the format govern
 tennis points in a game, numeric points in a tiebreak-only set, a match tiebreak, a set tiebreak, the
 tiebreak a level timed segment plays at time, and a consecutive-points game.
 
-```js
+```ts
 engine.getScoreboard(); // '6-4, 3-6, 2-1 (30-15)'
 // SET3-S:TB11 at 5-3 in the first game
 engine.getScoreboard(); // '0-0 (5-3)'
@@ -445,7 +449,7 @@ getFormat(): string
 
 Get the matchUpFormat code string.
 
-```js
+```ts
 engine.getFormat(); // 'SET3-S:6/TB7'
 ```
 
@@ -471,7 +475,7 @@ getSetsToWin(): number
 
 Number of sets needed to win the match.
 
-```js
+```ts
 const engine = new ScoringEngine({ matchUpFormat: 'SET5-S:6/TB7' });
 engine.getSetsToWin(); // 3
 ```
@@ -522,7 +526,7 @@ when both sides are one set from winning), exactly formats (set N) and aggregate
 (set N + 1). Returns `undefined` if the format string is invalid. Once the match is complete it is the format a
 further set would take; the engine records no further input.
 
-```js
+```ts
 const engine = new ScoringEngine({ matchUpFormat: 'SET3-S:6/TB7-F:TB10' });
 engine.getSetInPlayFormat(); // { setTo: 6, tiebreakAt: 6, tiebreakFormat: { tiebreakTo: 7 } }
 engine.addSet({ side1Score: 6, side2Score: 3 });
@@ -542,7 +546,7 @@ The inputs the set in play can be scored with: points, games, or set totals (`ad
 `addGame` refuse an input this reports as unavailable, and throw before recording anything. A segment
 of outs takes set totals only (see [Input Levels](./format-support#input-levels)).
 
-```js
+```ts
 const engine = new ScoringEngine({ matchUpFormat: 'INN4XA-S:O3' });
 engine.getInputLevels(); // { point: false, game: false, set: true }
 engine.addSet({ side1Score: 2, side2Score: 1 }); // an inning's runs
@@ -560,7 +564,7 @@ Get the input mode based on what types of scoring inputs have been recorded: poi
 totals. Baselines, segment ends, server corrections, substitutions, challenges and annotations are not
 inputs.
 
-```js
+```ts
 engine.setServer(1);
 engine.getInputMode(); // 'none'
 
@@ -583,7 +587,7 @@ getStatistics(options?: StatisticsOptions): MatchStatistics
 
 Get match statistics calculated from point history. Returns counters, calculated stats, and summary.
 
-```js
+```ts
 const stats = engine.getStatistics();
 const set1Stats = engine.getStatistics({ setFilter: 0 });
 ```
@@ -598,7 +602,7 @@ getEpisodes(): Episode[]
 
 Get the point history enriched with game/set/match context. Each episode contains point data plus game boundaries, set boundaries, and next server information. Suitable for timeline visualization and detailed analysis.
 
-```js
+```ts
 const episodes = engine.getEpisodes();
 // [{ action, point, game, set, needed, nextService, result, complete }, ...]
 // point: { index, number, winner, server, score, result }
@@ -640,7 +644,7 @@ match, which has no next point). The score
 situation carries the same answer as `serverDerived`; where it is `false`, no game point or break
 point is reported and no server-based statistic is produced.
 
-```js
+```ts
 const engine = new ScoringEngine({ matchUpFormat: 'SET5-S:TB11' });
 engine.isServerDerived(); // false
 ```
@@ -660,7 +664,7 @@ match is `COMPLETED`: a `penaltyType` or an annotation is a correction to the re
 played. The metadata is kept through every later rebuild of the score (`undo`, `redo`,
 `editPoint`, `removePoint`).
 
-```js
+```ts
 engine.decoratePoint(0, { courtPosition: 'deuce', shotType: 'forehand' });
 engine.decoratePoint(12, { penaltyType: 'BALL_ABUSE', annotation: 'racquet thrown' });
 ```
@@ -684,7 +688,7 @@ decorations on other points), `penaltyType` can be set, and a winner given as `w
 effect as one given as `winner` does. With `recalculate: false` the score is left as it was; the
 next rebuild applies the edit.
 
-```js
+```ts
 // Record a penalty against a point after the match
 engine.editPoint(5, { penaltyType: 'COACHING' });
 
@@ -707,7 +711,7 @@ Remove a point from history at any position — not just the most recent (which 
 
 By default, the score is rebuilt from history after removal and the redo stack is cleared. Pass `{ recalculate: false }` to splice the point out without re-deriving state — useful when you'll immediately follow with another mutation that triggers its own rebuild.
 
-```js
+```ts
 // Remove a wrongly-recorded point in the middle of a game
 engine.removePoint(5);
 
@@ -732,13 +736,13 @@ restore the engine. The envelope carries a `version` (1), the redo stack, the in
 snapshots, and the scoring configuration the history was scored under: the `competitionFormat` and
 the `pointMultipliers`.
 
-```js
+```ts
 const matchUp = engine.getState();
 const supplementary = engine.getSupplementaryState();
 
-// Save both
-localStorage.setItem('matchUp', JSON.stringify(matchUp));
-localStorage.setItem('supplementary', JSON.stringify(supplementary));
+// Save both (e.g. with localStorage.setItem)
+const savedMatchUp = JSON.stringify(matchUp);
+const savedSupplementary = JSON.stringify(supplementary);
 ```
 
 ---
@@ -770,15 +774,17 @@ A saved `competitionFormat` and `pointMultipliers` replace the ones the engine w
 with: they are what the history was scored under, so a rebuild scores it the same way. An envelope
 saved before the version field carries neither, and the engine keeps its own.
 
-```js
-const matchUp = JSON.parse(localStorage.getItem('matchUp'));
-const supplementary = JSON.parse(localStorage.getItem('supplementary'));
+```ts
+// saved earlier with getState() and getSupplementaryState() (e.g. in localStorage)
+const savedMatchUp = JSON.stringify(engine.getState());
+const savedSupplementary = JSON.stringify(engine.getSupplementaryState());
 
-engine.setState(matchUp);
-engine.loadSupplementaryState(supplementary);
+const restored = new ScoringEngine({ matchUpFormat: 'SET3-S:6/TB7' });
+restored.setState(JSON.parse(savedMatchUp));
+restored.loadSupplementaryState(JSON.parse(savedSupplementary));
 
 // Redo stack, lineups and scoring configuration are now restored
-engine.canRedo(); // true (if there were undone actions)
+restored.canRedo(); // true (if there were undone actions)
 ```
 
 ---

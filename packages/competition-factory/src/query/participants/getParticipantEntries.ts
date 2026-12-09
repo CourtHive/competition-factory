@@ -1,7 +1,7 @@
 import { tallyParticipantResults } from '@Query/matchUps/roundRobinTally/tallyParticipantResults';
 import { positionAssignmentsOf, structuresOf } from '@Helpers/drawTopology/structureMembers';
 import { finishingPositionsOf } from '@Helpers/drawTopology/linkTraversal';
-import { getDrawId, getMatchUpId, getParticipantId } from '@Functions/global/extractors';
+import { getDrawId, getMatchUpId, getParticipantIds } from '@Functions/global/extractors';
 import { getPositionAssignments } from '@Query/drawDefinition/positionsGetter';
 import { getEventSeedAssignments } from '@Query/event/getEventSeedAssignments';
 import { getPolicyDefinitions } from '@Query/extensions/getAppliedPolicies';
@@ -936,7 +936,7 @@ function processPotentialParticipants({
     getRelevantParticipantIds: RelevantParticipantIds;
     potentialParticipants: NonNullable<HydratedMatchUp['potentialParticipants']>;
   }) {
-  const potentialParticipantIds: string[] = potentialParticipants.flat().map(getParticipantId).filter(Boolean);
+  const potentialParticipantIds: string[] = getParticipantIds(potentialParticipants.flat());
   potentialParticipantIds?.forEach((participantId) => {
     const relevantParticipantIds: string[] = getRelevantParticipantIds(participantId);
 

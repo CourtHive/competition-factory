@@ -13,7 +13,7 @@ Seeding publication is separate from draw publication, allowing flexible control
 
 ## Publishing Seeding
 
-```js
+```ts
 engine.publishEventSeeding({
   eventId,
   seedingScaleNames: ['U18'], // Optional - specify which scales; a list or a map, e.g. { MAIN: 'U18' }
@@ -38,7 +38,7 @@ published, and only for the draws named in `drawIds` when it was published for s
 
 ## Unpublishing Seeding
 
-```js
+```ts
 engine.unPublishEventSeeding({
   eventId,
   stages: ['MAIN', 'QUALIFYING'], // Optional - specific stages only

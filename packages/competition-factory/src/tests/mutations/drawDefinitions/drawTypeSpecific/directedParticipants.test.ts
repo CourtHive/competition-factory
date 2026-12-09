@@ -208,7 +208,7 @@ it('advances paired drawPositions when BYE is assigned first', () => {
     roundPosition: 2,
     roundNumber: 1,
     winningSide: 1,
-    drawDefinition,
+    drawDefinition: defined(drawDefinition, 'drawDefinition'),
     structureId,
   }));
   ({ matchUp } = findMatchUpByRoundNumberAndPosition({

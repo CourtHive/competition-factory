@@ -23,20 +23,29 @@ engine.getEent({ tournamentRecord });
 
 ## How it's composed
 
-<!-- docs-fences:partial — the type abridged: the bus members are elided -->
+<!-- docs-fences:partial — the type abridged: the bus members and the removed routes are elided -->
 
 ```ts
 type FactoryEngineTyped =
   // 1. methods with real param + return types
   MethodSignatures &
-  // 2. fallback for every remaining FactoryEngineMethod
-  Record<Exclude<FactoryEngineMethod, keyof MethodSignatures>, (...args: any[]) => any> &
-  // 3. the ergonomic facades
+  // 2. the engine's own setup methods (setState, getState, importMethods, ...)
+  SyncEngineSetup &
+  // 3. fallback for every remaining FactoryEngineMethod (not the facades, setup or removed routes)
+  Record<
+    Exclude<FactoryEngineMethod, keyof MethodSignatures | FacadeMethodNames | SyncEngineSetupName | RemovedEngineMethodNames>,
+    (...args: any[]) => any
+  > &
+  // 4. the routes removed in 8.0.0, typed explicitly: each is `@deprecated` and returns MethodRemovedResult
+  { outcomePipeline(...removed: unknown[]): MethodRemovedResult; ... } &
+  // 5. the ergonomic facades
   { q: QueryFacade; on: ...; once: ...; off: ...; waitFor: ...; build: BuildFacade };
 ```
 
 - **`MethodSignatures`** carries the highest-traffic methods. Each entry is a `typeof <source-fn>`, so the type reflects exactly what the implementation accepts and returns — no drift.
-- The fallback `Record` keeps every other registered method nameable on the typed engine. As more methods migrate into `MethodSignatures`, the fallback set shrinks. Adding a method is purely additive — it never breaks existing callers.
+- The fallback `Record` keeps every other registered method nameable on the typed engine. A route removed in 8.0.0 is
+  left out of it and typed instead as a `@deprecated` signature returning `MethodRemovedResult`, so an editor flags a
+  call to it. As more methods migrate into `MethodSignatures`, the fallback set shrinks. Adding a method is purely additive — it never breaks existing callers.
 - The facades — `q`, `on/once/off/waitFor`, `build` — live alongside the methods so consumers reach them with the same `engine.` prefix.
 
 ## What's typed today

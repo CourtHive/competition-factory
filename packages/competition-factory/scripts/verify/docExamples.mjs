@@ -145,8 +145,8 @@ if (found?.person?.contacts?.[0]?.mobileTelephone !== '+1-555-0123') throw new E
   {
     page: 'implementation/draws/getDrawTypeCoercion.md',
     contains: 'const drawTypeCoercion = tools.draws.getDrawTypeCoercion',
-    setup: `const policyDefinitions = { draws: { drawTypeCoercion: false } }; const appliedPolicies = {}; const drawType = 'SINGLE_ELIMINATION';`,
-    check: `if (drawTypeCoercion !== false) throw new Error('coercion policy must return boolean false');`,
+    // the page passes its own values: a per-draw-type policy definition outranks an applied policy
+    check: `if (drawTypeCoercion !== 6) throw new Error('a per-draw-type policy definition must win: 6');`,
   },
   {
     page: 'implementation/records/participantScheduledMatchUps.md',
@@ -188,10 +188,9 @@ if (refusal?.error?.code !== 'ERR_METHOD_REMOVED' || refusal?.context?.method !=
   {
     page: 'implementation/records/categoryCanContain.md',
     contains: '  childCategory,\n  withDetails: true,',
-    setup:
-      factorySetup +
-      `\nconst engine = tournamentEngine; const category = { ageMax: 16 }; const childCategory = { ageMax: 18 };`,
-    check: `if (result.valid || !result.invalidAgeMax || !result.categoryDetails || !result.childCategoryDetails || 'details' in result) throw new Error('flat category flags and source details');`,
+    // the page declares its own categories (U16 within U18), so the setup supplies only the engine
+    setup: factorySetup + `\nconst engine = tournamentEngine;`,
+    check: `if (result.valid !== true || !result.categoryDetails || !result.childCategoryDetails || 'details' in result) throw new Error('flat result with source details');`,
   },
 ];
 // Keep the advertised complete index synchronized with public class methods. The class is the reducer's shell

@@ -4,11 +4,12 @@ import { getEventPublishStatus } from '@Query/event/getEventPublishStatus';
 import { getAppliedPolicies } from '@Query/extensions/getAppliedPolicies';
 import { decorateResult } from '@Functions/global/decorateResult';
 import { addNotice, getTopics } from '@Global/state/globalState';
+import { embargoRefusal } from '@Validators/embargoRefusal';
 import { getEventData } from '@Query/event/getEventData';
 import type { GetEventDataArgs } from '@Query/event/getEventData';
 
 // constants and types
-import { DRAW_DEFINITION_NOT_FOUND, INVALID_EMBARGO, STRUCTURE_NOT_FOUND } from '@Constants/errorConditionConstants';
+import { DRAW_DEFINITION_NOT_FOUND, STRUCTURE_NOT_FOUND } from '@Constants/errorConditionConstants';
 import { EVENT, OBJECT, OF_TYPE, TOURNAMENT_RECORD } from '@Constants/attributeConstants';
 import type { DrawPublishingDetails, PublishingDetail, ScheduledRoundDetail } from '@Types/publishingTypes';
 import { type EventPublishStatus, PolicyDefinitions, ResultType } from '@Types/factoryTypes';
@@ -16,7 +17,6 @@ import { Event, Tournament } from '@Types/tournamentTypes';
 import { PUBLISH_EVENT } from '@Constants/topicConstants';
 import { PUBLIC } from '@Constants/timeItemConstants';
 import { SUCCESS } from '@Constants/resultConstants';
-import { isValidEmbargoDate } from '@Tools/dateTime';
 import type { EventData } from '@Types/viewTypes';
 
 export type PublishEventArgs = {
@@ -150,18 +150,13 @@ function validateDrawIds({ drawIdsToValidate, eventDrawIds }: { drawIdsToValidat
   return undefined;
 }
 
-function hasInvalidEmbargo(embargo?: string): boolean {
-  return !!embargo && !isValidEmbargoDate(embargo);
-}
-
 function validateEmbargoValues(drawDetailsParam: PublishEventArgs['drawDetails']) {
   if (!drawDetailsParam) return undefined;
 
   for (const drawId of Object.keys(drawDetailsParam)) {
     const detail = drawDetailsParam[drawId];
-    if (hasInvalidEmbargo(detail.publishingDetail?.embargo)) {
-      return { error: INVALID_EMBARGO };
-    }
+    const refusal = embargoRefusal(detail.publishingDetail?.embargo);
+    if (refusal) return refusal;
 
     const stageError = validateDetailEmbargoes(detail.stageDetails);
     if (stageError) return stageError;
@@ -175,9 +170,8 @@ function validateEmbargoValues(drawDetailsParam: PublishEventArgs['drawDetails']
 function validateDetailEmbargoes(details?: Record<string, ScheduledRoundDetail>) {
   if (!details) return undefined;
   for (const key of Object.keys(details)) {
-    if (hasInvalidEmbargo(details[key].embargo)) {
-      return { error: INVALID_EMBARGO };
-    }
+    const refusal = embargoRefusal(details[key].embargo);
+    if (refusal) return refusal;
   }
   return undefined;
 }
@@ -186,9 +180,8 @@ function validateStructureDetailEmbargoes(structureDetails: DrawPublishingDetail
   if (!structureDetails) return undefined;
   for (const id of Object.keys(structureDetails)) {
     const sd = structureDetails[id];
-    if (hasInvalidEmbargo(sd.embargo)) {
-      return { error: INVALID_EMBARGO };
-    }
+    const refusal = embargoRefusal(sd.embargo);
+    if (refusal) return refusal;
     if (sd.scheduledRounds) {
       const roundError = validateDetailEmbargoes(sd.scheduledRounds);
       if (roundError) return roundError;
@@ -322,9 +315,10 @@ function mergeDrawDetail({
     if (result?.error) return result;
   }
 
+  // a stored structure may omit its stage: it has no stage to publish, and must not write an "undefined" stage key
   const drawStages = (
     event?.drawDefinitions?.find((drawDefinition) => drawDefinition.drawId === drawId)?.structures ?? []
-  ).map(({ stage }) => stage);
+  ).flatMap(({ stage }) => (stage ? [stage] : []));
 
   applyStageChanges({ stageDetails, stagesToAdd, stagesToRemove, drawStages });
 
@@ -384,8 +378,7 @@ function applyStageChanges({
   stageDetails: NonNullable<DrawPublishingDetails['stageDetails']>;
   stagesToAdd: string[];
   stagesToRemove: string[];
-  // A stored structure may omit its stage. The two property lookups below use it as a key.
-  drawStages;
+  drawStages: string[];
 }) {
   if (stagesToAdd.length) {
     for (const stage of stagesToAdd) {

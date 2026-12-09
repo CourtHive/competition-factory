@@ -44,7 +44,7 @@ User action (TMX)
 
 A mutation is an ordered list of factory methods:
 
-```js
+```ts
 {
   methods: [
     { method: 'addEvent', params: { event: { eventId, eventName: "Men's Singles" } } },

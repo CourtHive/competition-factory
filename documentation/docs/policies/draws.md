@@ -37,8 +37,9 @@ draw type is generated as a `SINGLE_ELIMINATION` draw instead.
   - `false`: never. A multi-structure draw type below drawSize 4 is then refused with `INVALID_DRAW_SIZE`, unless
     `enforceMinimumDrawSize: false` is passed to `generateDrawDefinition`
   - a number N: every drawSize up to and including N
-  - an object keyed by draw type, each value one of the above. A draw type the object does not name uses the default
-    (`true`)
+  - an object keyed by draw type, each value one of the above. A draw type the object does not name falls through to
+    the next source in the precedence below (a passed policy to the attached one), and to the default (`true`) only
+    when no source names it
 
 `AD_HOC` draws are never coerced.
 
@@ -52,7 +53,7 @@ participants becomes a `SINGLE_ELIMINATION` draw of 4 positions with one BYE.
 
 ## Default Policy
 
-```js
+```ts
 import { fixtures } from 'competition-factory';
 const { POLICY_DRAWS_DEFAULT } = fixtures.policies;
 
@@ -66,7 +67,7 @@ const { POLICY_DRAWS_DEFAULT } = fixtures.policies;
 
 ### Disable Coercion
 
-```js
+```ts
 import { policyConstants } from 'competition-factory';
 const { POLICY_TYPE_DRAWS } = policyConstants;
 
@@ -80,7 +81,7 @@ tournamentEngine.attachPolicies({
 
 ### Coerce Up to a Draw Size
 
-```js
+```ts
 import { policyConstants, drawDefinitionConstants } from 'competition-factory';
 const { POLICY_TYPE_DRAWS } = policyConstants;
 const { ROUND_ROBIN_WITH_PLAYOFF } = drawDefinitionConstants;
@@ -95,7 +96,7 @@ tournamentEngine.attachPolicies({
 
 ### Per Draw Type
 
-```js
+```ts
 import { policyConstants, drawDefinitionConstants } from 'competition-factory';
 const { POLICY_TYPE_DRAWS } = policyConstants;
 const { COMPASS, ROUND_ROBIN } = drawDefinitionConstants;

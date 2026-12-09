@@ -1,4 +1,5 @@
 import mocksEngine from '@Assemblies/engines/mock';
+import tournamentEngine from '@Engines/syncEngine';
 import { defined } from '@Tests/helpers/defined';
 import { describe, expect, it } from 'vitest';
 import {
@@ -8,6 +9,7 @@ import {
   MISSING_PARTICIPANT_ID,
   MISSING_TIME_ITEMS,
   MISSING_TOURNAMENT_RECORD,
+  MISSING_VALUE,
   NOT_FOUND,
   PARTICIPANT_NOT_FOUND,
 } from '@Constants/errorConditionConstants';
@@ -41,14 +43,34 @@ describe('getTimeItem', () => {
     expect(result.context).toMatchObject({ itemSubTypes: 'not-an-array' });
   });
 
-  it('returns error when element has no timeItems array', () => {
+  it('returns NOT_FOUND info, not an error, when element has no timeItems', () => {
     const element = { id: 'test' };
     const result = getTimeItem({
       element,
       itemType: 'TEST',
     });
 
+    expect(result.error).toBeUndefined();
+    expect(result.info).toEqual(NOT_FOUND);
+  });
+
+  it('reports a tournament with no timeItems through the engine as NOT_FOUND, not an error', () => {
+    const { tournamentRecord } = mocksEngine.generateTournamentRecord({ setState: true });
+    expect(tournamentRecord.timeItems).toBeUndefined();
+    const result: any = tournamentEngine.getTimeItem({ itemType: 'TEST' });
+    expect(result.error).toBeUndefined();
+    expect(result.info).toEqual(NOT_FOUND);
+  });
+
+  it('returns an error for a timeItems that is not a list, or a missing itemType', () => {
+    let result: any = getTimeItem({ element: { timeItems: 'not a list' } as any, itemType: 'TEST' });
     expect(result.error).toEqual(MISSING_TIME_ITEMS);
+
+    result = getTimeItem({ element: { timeItems: [] }, itemType: undefined as any });
+    expect(result.error).toEqual(MISSING_VALUE);
+
+    result = getTimeItem({ itemType: 'TEST' });
+    expect(result.error).toEqual(MISSING_VALUE);
   });
 
   it('returns NOT_FOUND info when no matching timeItem', () => {

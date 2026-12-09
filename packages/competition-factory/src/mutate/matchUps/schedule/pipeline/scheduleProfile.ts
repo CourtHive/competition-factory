@@ -57,10 +57,10 @@ export function scheduleProfileVNext(params: ScheduleProfileVNextArgs) {
 
   const { tournamentRecords, clearScheduleDates, dryRun } = params;
   // the profile is validated once, by the first view (one that needs repair is refused); an empty profile schedules
-  // nothing
+  // nothing, writes nothing, and reports so in the shape of any other run
   const firstView = buildSchedulingView(params);
   if ('error' in firstView) return firstView;
-  if (!firstView.schedulingProfile.length) return { ...SUCCESS };
+  if (!firstView.schedulingProfile.length) return emptyProfileResult(firstView);
 
   // a date to clear is planned on a working copy cleared first (notifications held), so the plan sees the date empty
   // and a refusal leaves the stored records untouched; a dry run plans the same way, so it previews what a run does
@@ -149,6 +149,34 @@ export function scheduleProfileVNext(params: ScheduleProfileVNextArgs) {
     ...(warnings.length ? { warnings } : {}),
     // a dry run returns where it would place each matchUp, by date and venue: what a caller stores as a plan
     ...(dryRun ? { placements: plan.placements } : {}),
+  };
+}
+
+// a profile with no rounds plans no dates: the empty plan's maps, in a run's result shape (callers read them unguarded)
+function emptyProfileResult(view: SchedulingView) {
+  const plan = planSchedule({ view });
+  const overnightRestWarnings: ReturnType<typeof overnightRestWarningsFor> = {};
+  return {
+    ...SUCCESS,
+    schedulingProfileModifications: view.schedulingProfileModifications,
+    recoveryTimeDeferredMatchUpIds: plan.recoveryTimeDeferredMatchUpIds,
+    dependencyDeferredMatchUpIds: plan.dependencyDeferredMatchUpIds,
+    schedulingProfileIssues: view.schedulingProfileIssues,
+    dateSchedulingProfiles: view.dateSchedulingProfiles,
+    overLimitMatchUpDetails: plan.overLimitMatchUpDetails,
+    scheduleTimesRemaining: plan.scheduleTimesRemaining,
+    matchUpScheduleTimes: plan.matchUpScheduleTimes,
+    skippedScheduleTimes: plan.skippedScheduleTimes,
+    overLimitMatchUpIds: plan.overLimitMatchUpIds,
+    requestConflicts: plan.requestConflicts,
+    scheduledMatchUpIds: plan.scheduledMatchUpIds,
+    playedOrderDeferredMatchUpIds: plan.playedOrderDeferredMatchUpIds,
+    notBeforeDeferredMatchUpIds: plan.notBeforeDeferredMatchUpIds,
+    noFormatMatchUpIds: plan.noFormatMatchUpIds,
+    noTimeMatchUpIds: plan.noTimeMatchUpIds,
+    scheduledDates: view.dates.map(({ scheduleDate }) => scheduleDate),
+    overnightRestWarnings,
+    proConflicts: {},
   };
 }
 

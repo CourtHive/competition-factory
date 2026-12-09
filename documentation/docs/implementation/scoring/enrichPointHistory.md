@@ -41,6 +41,9 @@ The declaration below is copied from the pinned source revision; referenced type
 export function enrichPointHistory(rawPoints: any[]): PointWithMetadata[];
 ````
 
+The copied comment's `@param matchUp` and its two-argument example are stale: the function takes one parameter,
+`rawPoints`, and a second argument is ignored.
+
 ## Engine effects
 
 The retired engine call returns a removal error before writing tournament state or emitting notices.

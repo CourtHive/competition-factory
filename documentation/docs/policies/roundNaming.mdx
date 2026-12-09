@@ -7,19 +7,18 @@ If no policy has been attached at any level of the tournament record hierarchy, 
 
 **Round Naming** policies can be attached to a tournament record, an event, or a drawDefinition:
 
-```js
-engine.attachPolicies({ policyDefinitions: { [policyType]: {} } });
-engine.attachPolicies({
-  policyDefinitions: { [policyType]: {} },
-  eventId,
-});
-engine.generateDrawDefinition({ ...params, policyDefinitions });
+```ts
+const policyDefinitions = {
+  [POLICY_TYPE_ROUND_NAMING]: { policyName: 'Short names', roundNamingMap: { 1: 'Final', 2: 'Semis' } },
+};
+
+engine.attachPolicies({ policyDefinitions }); // the tournament
+engine.attachPolicies({ policyDefinitions, eventId }); // an event
+engine.generateDrawDefinition({ eventId, drawSize: 16, policyDefinitions }); // a new drawDefinition
 engine.modifyDrawDefinition({
-  drawUpdates: { policyDefinitions },
+  drawUpdates: { policyDefinitions }, // an existing drawDefinition
   drawId,
 });
-
-engine.attachPolicies({ policyDefinitions: { [policyType]: {} } });
 ```
 
 :::info CODES schema
@@ -28,12 +27,17 @@ This policy's shape is the `RoundNamingPolicy` definition in `tournament.schema.
 
 ## Default Round Naming policy
 
-```js
+```ts
 {
   [POLICY_TYPE_ROUND_NAMING]: {
     policyName: 'Round Naming Default',
     namingConventions: {
       round: 'Round', // used for Ad Hoc or non-power-of-2 rounds
+      pre: 'Pre', // prefixes a pre-qualifying structure's name
+    },
+    // qualifying rounds only: key is the round's finishingRound (1 is the qualifying structure's last round)
+    qualifyingFinishMap: {
+      1: 'Final',
     },
     // key is matchUpsCount for the round
     abbreviatedRoundNamingMap: {
@@ -50,6 +54,7 @@ This policy's shape is the `RoundNamingPolicy` definition in `tournament.schema.
     affixes: {
       roundNumber: 'R',
       preFeedRound: 'Q',
+      preQualifying: 'P',
     },
     stageConstants: {
       [MAIN]: '',

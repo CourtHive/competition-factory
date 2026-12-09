@@ -63,29 +63,36 @@ Without a 3rd-place playoff, both semifinal losers get `finishingPositionRange: 
 
 ### Feed-In Championship (FIC)
 
-FIC draws have a main structure and a consolation structure. The consolation structure receives `finishingPositionOffset = baseDrawSize` so its positions don't overlap with the main draw:
+FIC draws have a main structure and a consolation structure. The consolation structure is generated with `finishingPositionOffset = drawSize / 2`, and main-draw losers of later rounds feed into it, so its ranges combine the fed positions:
 
 ```text
-32-draw FIC (16-player base main):
-  Main draw positions:        1–16
-  Consolation positions:      17–32 (offset by 16)
+32-draw FIC:
+  Main R1 losers:          [17, 32]  →  accessor 32  (into consolation R1)
+  Main R2 losers:          [9, 24]   →  accessor 24  (fed into consolation)
+  Main R3 losers:          [5, 12]   →  accessor 12
+  Main R4 (SF) losers:     [3, 6]    →  accessor 6
+  Main finalist:           [2, 3]    →  accessor 3
+  Main champion:           [1, 1]    →  accessor 1
 
-Consolation accessors:
-  Consolation R1 losers: accessor 32
-  Consolation R2 losers: accessor 24
-  Consolation SF losers: accessor 20 (or similar, depending on feeds)
-  Consolation finalist:  accessor 18
-  Consolation champion:  accessor 17
+  Consolation R1 losers:   [25, 32]  →  accessor 32
+  Consolation R2 losers:   [17, 24]  →  accessor 24
+  Consolation R3 losers:   [13, 16]  →  accessor 16
+  Consolation R4 losers:   [9, 12]   →  accessor 12
+  Consolation R5 losers:   [7, 8]    →  accessor 8
+  Consolation R6 losers:   [5, 6]    →  accessor 6
+  Consolation R7 losers:   [4, 4]    →  accessor 4
+  Consolation finalist:    [3, 3]    →  accessor 3
+  Consolation champion:    [2, 2]    →  accessor 2
 ```
 
-Because each consolation tier receives a distinct `finishingPositionOffset`, all accessors across the entire draw are unique. This means ranking policies can assign different point values to every finishing tier without ambiguity.
+Main and consolation ranges overlap, and the same accessor can be reached in either structure (accessor `3` is both the main finalist's and the consolation finalist's, accessor `12` both a main R3 loser's and a consolation R4 loser's). A ranking policy keyed by accessor therefore awards the same points for either path; a participant who plays both structures is credited with the better of them (see [Multi-Structure Draws](#multi-structure-draws)).
 
 ### Round Robin
 
-In Round Robin structures, `finishingPositionRange` is less meaningful because all participants in a group play each other. Both `winner` and `loser` have identical ranges spanning the full group:
+In Round Robin structures, `finishingPositionRange` is less meaningful because all participants in a group play each other. Both `winner` and `loser` have identical ranges spanning the whole structure, not the group:
 
 ```text
-4-player group: winner=[1,4], loser=[1,4]
+16-player round robin, groups of 4: winner=[1,16], loser=[1,16]
 ```
 
 Final standings in Round Robin are determined by [tally results](/docs/policies/roundRobinTallyPolicy) rather than `finishingPositionRange`. `getParticipants({ withRankingProfile: true })` orders each group with the round robin tally policy in force (one passed in `policyDefinitions`, else the one attached to the draw, event or tournament), so a participant's place in a group matches the group order the draw stores. When Round Robin groups feed into playoff structures via [POSITION links](./draw-links.mdx), the playoff structure computes its own `finishingPositionRange` independently.
@@ -101,20 +108,21 @@ Compass draws can be generated as a pre-defined `COMPASS` draw type or built as 
 Qualifying structures use `finishingPositionRange` with special handling:
 
 - Qualifying winners don't receive position `1` (reserved for the main draw champion)
-- Instead, their minimum position is set to the qualifying round count
+- Instead, their minimum position is set to the number of matchUps in the qualifying final round (the number of qualifiers): a 16-draw qualifying 4 gives R1 winners `[4, 8]` and final-round winners `[4, 4]`
 - This prevents qualifying match wins from mapping to main draw finishing positions
 
 ## The Accessor: Mapping to Policy Keys {#accessor}
 
 The **accessor** is the critical bridge between `finishingPositionRange` and ranking point policies. It is computed as:
 
-```js
+```ts
+const finishingPositionRange = [5, 8]; // a resolved range: a quarterfinal loser
 const accessor = Math.max(...finishingPositionRange);
 ```
 
 This value becomes the key used to look up points in a ranking policy's `finishingPositionRanges` object:
 
-```js
+```ts
 // Ranking policy
 finishingPositionRanges: {
   1:  { level: { 1: 3000, 2: 1650, 3: 990 } },  // Champion
@@ -161,7 +169,7 @@ The `finishingPositionRange` stored in `structureParticipation` is the **resolve
 
 The `getAvailablePlayoffProfiles` method (available on the [Query Governor](/docs/governors/query-governor#getavailableplayoffprofiles)) returns the available finishing positions for Round Robin playoff structures:
 
-```js
+```ts
 const { playoffFinishingPositionRanges } = engine.getAvailablePlayoffProfiles({
   structureId,
   drawId,
@@ -180,20 +188,20 @@ These ranges define how group finishers map to overall draw finishing positions 
 
 Draw structures are connected via **links** that control participant flow. Out of a round robin, the `finishingPositions` field on the link's source determines which participants advance, by tally, whether the link is labelled `POSITION` (as the factory writes it) or `WINNER`. See [Rounds and finishing positions](./draw-links.mdx#rounds-and-finishing-positions-how-a-link-traverses).
 
-```js
+```ts
 // Group winners advance to Gold bracket
-{
+const goldLink = {
   linkType: 'POSITION',
   source: { structureId: 'rr-group', finishingPositions: [1] },
-  target: { structureId: 'gold-bracket', roundNumber: 1 }
-}
+  target: { structureId: 'gold-bracket', roundNumber: 1 },
+};
 
 // Group runners-up advance to Silver bracket
-{
+const silverLink = {
   linkType: 'POSITION',
   source: { structureId: 'rr-group', finishingPositions: [2] },
-  target: { structureId: 'silver-bracket', roundNumber: 1 }
-}
+  target: { structureId: 'silver-bracket', roundNumber: 1 },
+};
 ```
 
 See [How Links Work](./draw-links.mdx) for full details on link types (WINNER, LOSER, POSITION).

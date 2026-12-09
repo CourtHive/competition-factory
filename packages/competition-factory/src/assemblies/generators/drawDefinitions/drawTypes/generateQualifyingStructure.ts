@@ -6,6 +6,7 @@ import { generateTieMatchUps } from '@Helpers/drawTopology/templates/tieMatchUps
 import { getStructureGroups } from '@Query/structure/getStructureGroups';
 import { nonTeamTieFormatRefusal, storedNonTeamTieFormatRefusal } from '@Validators/nonTeamTieFormat';
 import { decorateResult } from '@Functions/global/decorateResult';
+import { drawIdPoolsRefusal, withDrawIdPools } from '@Tools/drawIdPools';
 import { coerceEven, isConvertableInteger } from '@Tools/math';
 import { feedInQualifyingMatchUps } from '../feedInQualifying';
 import { generateRoundRobin } from './roundRobin/roundRobin';
@@ -20,6 +21,7 @@ import { POLICY_TYPE_ROUND_NAMING } from '@Constants/policyConstants';
 import { ROUND_TARGET } from '@Constants/extensionConstants';
 import { GenerateDrawDefinitionArgs, PolicyDefinitions } from '@Types/factoryTypes';
 import { SUCCESS } from '@Constants/resultConstants';
+import type { DrawIdPools, DrawIdPoolsRefusal } from '@Tools/drawIdPools';
 import {
   ErrorType,
   INVALID_VALUES,
@@ -47,9 +49,8 @@ type GenerateQualifyingStructureArgs = {
   drawSize?: number;
   idPrefix?: string;
   isMock?: boolean;
-  uuids?: string[];
   event?: Event;
-};
+} & DrawIdPools;
 
 // for use when adding a qualifying structure to an existing drawDefinition
 // not for use when generating structures from qualifyingProfiles
@@ -146,14 +147,26 @@ function generateEliminationStructure(args: any) {
   return { drawSize, structure, matchUps, roundLimit, qualifiersCount };
 }
 
-export function generateQualifyingStructure(params: GenerateQualifyingStructureArgs): {
+type QualifyingStructureBuild = {
   qualifyingDrawPositionsCount?: number;
   qualifiersCount?: number;
   structure?: Structure;
   error?: ErrorType;
   success?: boolean;
   link?: DrawLink;
-} {
+};
+
+// one shape, as other generators' results are: a caller narrows on `error`, the id-pool refusal included
+type QualifyingStructureResult = QualifyingStructureBuild & Partial<Pick<DrawIdPoolsRefusal, 'context' | 'info'>>;
+
+export function generateQualifyingStructure(params: GenerateQualifyingStructureArgs): QualifyingStructureResult {
+  // structure and matchUp ids come from their own pools, sized for what is generated: a short pool refuses
+  const poolsRefusal = drawIdPoolsRefusal(params);
+  if (poolsRefusal) return poolsRefusal;
+  return withDrawIdPools(params, () => buildQualifyingStructure(params));
+}
+
+function buildQualifyingStructure(params: GenerateQualifyingStructureArgs): QualifyingStructureBuild {
   const stack = 'generateQualifyingStructure';
 
   // Validate params
@@ -179,7 +192,6 @@ export function generateQualifyingStructure(params: GenerateQualifyingStructureA
     drawType,
     idPrefix,
     isMock,
-    uuids,
   } = params;
 
   // Get structure profile
@@ -219,7 +231,7 @@ export function generateQualifyingStructure(params: GenerateQualifyingStructureA
   if (drawType === ROUND_ROBIN) {
     const roundRobinResult = generateRoundRobinStructure({
       structureName: structureName ?? qualifyingStructureName,
-      structureId: structureId ?? uuids?.pop(),
+      structureId,
       hasExistingDrawDefinition,
       stage: QUALIFYING,
       structureOptions,
@@ -232,7 +244,6 @@ export function generateQualifyingStructure(params: GenerateQualifyingStructureA
       idPrefix,
       drawSize,
       isMock,
-      uuids,
     });
     if (roundRobinResult.error) return decorateResult({ result: roundRobinResult, stack });
     qualifiersCount = roundRobinResult.qualifiersCount;
@@ -248,9 +259,8 @@ export function generateQualifyingStructure(params: GenerateQualifyingStructureA
       idPrefix,
       drawSize,
       isMock,
-      uuids,
       structureName: structureName ?? qualifyingStructureName,
-      structureId: structureId ?? uuids?.pop(),
+      structureId,
       matchUpFormat,
       stageSequence,
       roundTarget,

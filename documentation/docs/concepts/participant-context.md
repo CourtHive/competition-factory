@@ -20,7 +20,7 @@ By default, a participant in the tournament record contains only essential data.
 
 ### Core Participant (In Tournament Record)
 
-```js
+```ts
 {
   participantId: 'player-123',
   participantType: 'INDIVIDUAL',
@@ -35,8 +35,8 @@ By default, a participant in the tournament record contains only essential data.
 
 ### Fully Hydrated Participant
 
-```js
-{
+```ts
+const hydratedParticipant = {
   // Core attributes
   participantId: 'player-123',
   participantType: 'INDIVIDUAL',
@@ -45,36 +45,37 @@ By default, a participant in the tournament record contains only essential data.
     personId: 'person-456',
     standardFamilyName: 'Nadal',
     standardGivenName: 'Rafael',
-    nationalityCode: 'ESP'
+    nationalityCode: 'ESP',
   },
 
   // Added by hydration
-  events: [                      // Added by withEvents
-    { eventId: 'event-singles', eventName: 'Men\'s Singles' }
+  events: [
+    // Added by withEvents: the participant's entry in each event
+    { eventId: 'event-singles', entryStatus: 'DIRECT_ACCEPTANCE', entryStage: 'MAIN', entryPosition: 1 },
   ],
-  draws: [                       // Added by withDraws
-    { drawId: 'draw-123', drawName: 'Main Draw' }
+  draws: [
+    // Added by withDraws: the participant's entry in each draw (with withOpponents, its opponents there)
+    { eventId: 'event-singles', drawId: 'draw-123', entryStatus: 'DIRECT_ACCEPTANCE', entryStage: 'MAIN' },
   ],
-  matchUps: [                    // Added by withMatchUps
-    {
-      matchUpId: 'match-1',
-      matchUpStatus: 'COMPLETED',
-      winningSide: 1,
-      score: { ... }
-    }
+  matchUps: [
+    // Added by withMatchUps: references; status and score are read from the matchUp itself
+    { matchUpId: 'match-1', eventId: 'event-singles', drawId: 'draw-123', sideNumber: 1, participantWon: true },
   ],
-  statistics: [                  // Added by withStatistics
+  statistics: [
+    // Added by withStatistics
     { statCode: 'winRatio', numerator: 4, denominator: 5, statValue: 0.8 },
     { statCode: 'winRatio.SINGLES', numerator: 4, denominator: 5, statValue: 0.8 },
-    { statCode: 'winRatio.DOUBLES', numerator: 0, denominator: 0, statValue: 0 }
+    { statCode: 'winRatio.DOUBLES', numerator: 0, denominator: 0, statValue: 0 },
   ],
-  opponents: [                   // Added by withOpponents
-    { participantId: 'player-456', participantName: 'Djokovic' }
+  opponents: [
+    // Added by withOpponents: an opponent's participantId and the matchUp where they met
+    { participantId: 'player-456', matchUpId: 'match-1', eventId: 'event-singles', drawId: 'draw-123' },
   ],
-  rankings: {                    // Added by withScaleValues
-    SINGLES: [{ scaleName: 'ATP', scaleValue: 2, scaleDate: '2024-01-15' }]
-  }
-}
+  rankings: {
+    // Added by withScaleValues
+    SINGLES: [{ scaleName: 'ATP', scaleValue: 2, scaleDate: '2024-01-15' }],
+  },
+};
 ```
 
 ## Hydration Options
@@ -83,7 +84,7 @@ By default, a participant in the tournament record contains only essential data.
 
 Add a reference to every matchUp the participant is placed in:
 
-```js
+```ts
 mocksEngine.generateTournamentRecord({
   drawProfiles: [{ drawSize: 4 }],
   completeAllMatchUps: true,
@@ -125,7 +126,7 @@ Add calculated win/loss statistics:
 
 **API Reference:** [getParticipants](/docs/governors/query-governor#getparticipants)
 
-```js
+```ts
 const { participants } = tournamentEngine.getParticipants({
   withStatistics: true,
 });
@@ -135,7 +136,7 @@ participants.forEach((p) => {
   if (!winRatio) return;
   const { numerator: won, denominator: played, statValue } = winRatio;
   const winPct = (statValue * 100).toFixed(1);
-  console.log(`${p.person.standardFamilyName}: ${winPct}% (${won}-${played - won})`);
+  console.log(`${p.participantName}: ${winPct}% (${won}-${played - won})`);
 });
 ```
 
@@ -152,19 +153,25 @@ Include information about all opponents faced:
 
 **API Reference:** [getParticipants](/docs/governors/query-governor#getparticipants)
 
-```js
+```ts
 const { participants } = tournamentEngine.getParticipants({
   withOpponents: true,
   withMatchUps: true, // Often used together
 });
 
+// an opponent entry names the opponent by participantId: the name is read from that participant
+const nameOf = Object.fromEntries(participants.map((p) => [p.participantId, p.participantName]));
+
 participants.forEach((p) => {
-  console.log(`${p.person.standardFamilyName} opponents:`);
-  p.opponents.forEach((opponent) => {
-    console.log(`  - ${opponent.participantName || opponent.person.standardFamilyName}`);
+  console.log(`${p.participantName} opponents:`);
+  p.opponents.forEach(({ participantId, matchUpId }) => {
+    console.log(`  - ${nameOf[participantId]} (matchUp ${matchUpId})`);
   });
 });
 ```
+
+Each opponent entry is `{ participantId, matchUpId, eventId, drawId }`: one per matchUp in which the two met. With
+`withDraws`, each draw entry also carries the opponents met in that draw.
 
 ### withIndividualParticipants
 
@@ -172,36 +179,22 @@ For PAIR, TEAM, or GROUP participants, expand to include full individual partici
 
 **API Reference:** [getParticipants](/docs/governors/query-governor#getparticipants)
 
-```js
+```ts
 const { participants } = tournamentEngine.getParticipants({
   participantFilters: { participantTypes: ['PAIR'] },
-  withIndividualParticipants: true
+  withIndividualParticipants: true,
 });
 
-// Before hydration:
-{
-  participantId: 'pair-123',
-  participantType: 'PAIR',
-  individualParticipantIds: ['player-1', 'player-2']
-}
+// A PAIR in the record carries only its individualParticipantIds:
+//   { participantId: 'pair-123', participantType: 'PAIR', individualParticipantIds: ['player-1', 'player-2'] }
+// Hydration adds each individual participant in full:
+//   individualParticipants: [{ participantId: 'player-1', person: { ... } }, { participantId: 'player-2', person: { ... } }]
+participants.forEach((pair) => {
+  const names = pair.individualParticipants.map(({ person }) => person.standardFamilyName);
+  console.log(`${pair.participantName}: ${names.join(' & ')}`);
+});
 
-// After hydration:
-{
-  participantId: 'pair-123',
-  participantType: 'PAIR',
-  participantName: 'Bryan/Bryan',
-  individualParticipantIds: ['player-1', 'player-2'],
-  individualParticipants: [      // ← Added
-    {
-      participantId: 'player-1',
-      person: { standardFamilyName: 'Bryan', standardGivenName: 'Bob' }
-    },
-    {
-      participantId: 'player-2',
-      person: { standardFamilyName: 'Bryan', standardGivenName: 'Mike' }
-    }
-  ]
-}
+expect(participants.every((pair) => pair.individualParticipants.length === 2)).toBe(true);
 ```
 
 **Critical for:**
@@ -216,7 +209,7 @@ Convert timeItems (rankings/ratings) into accessible scale values:
 
 **API Reference:** [getParticipants](/docs/governors/query-governor#getparticipants)
 
-```js
+```ts
 const { participants } = tournamentEngine.getParticipants({
   withScaleValues: true,
 });
@@ -251,7 +244,7 @@ participants.forEach((p) => {
 
 **API Reference:** [getParticipants](/docs/governors/query-governor#getparticipants)
 
-```js
+```ts
 // From:
 timeItems: [
   {
@@ -271,29 +264,18 @@ rankings: {
 
 Convert extensions to underscore-prefixed attributes for easy access:
 
-```js
+```ts
+// an extension in the tournament record: { name: 'membershipLevel', value: 'GOLD' }
+tournamentEngine.addParticipantExtension({ participantId, extension: { name: 'membershipLevel', value: 'GOLD' } });
+
 const { participants } = tournamentEngine.getParticipants({
-  convertExtensions: true
+  convertExtensions: true,
 });
 
-// Extension in tournament record:
-{
-  extensions: [{
-    name: 'membershipLevel',
-    value: 'GOLD'
-  }]
-}
+// after conversion the participant keeps its extensions and gains `_membershipLevel: 'GOLD'`
+const goldMembers = participants.filter((participant) => participant._membershipLevel === 'GOLD');
 
-// After conversion:
-{
-  extensions: [...],
-  _membershipLevel: 'GOLD'  // ← Easily accessible
-}
-
-// Usage:
-if (participant._membershipLevel === 'GOLD') {
-  // Provide benefits
-}
+expect(goldMembers.map((participant) => participant.participantId)).toEqual([participantId]);
 ```
 
 ### withEvents and withDraws
@@ -302,22 +284,25 @@ Add event and draw information:
 
 **API Reference:** [getParticipants](/docs/governors/query-governor#getparticipants)
 
-```js
+```ts
 const { participants } = tournamentEngine.getParticipants({
   withEvents: true,
   withDraws: true,
 });
 
 participants.forEach((p) => {
-  console.log(`${p.person.standardFamilyName}:`);
-  p.events?.forEach((event) => {
-    console.log(`  Event: ${event.eventName}`);
+  console.log(`${p.participantName}:`);
+  p.events?.forEach(({ eventId, entryStatus }) => {
+    console.log(`  Event: ${eventId} (${entryStatus})`);
   });
-  p.draws?.forEach((draw) => {
-    console.log(`  Draw: ${draw.drawName}`);
+  p.draws?.forEach(({ drawId, entryStatus }) => {
+    console.log(`  Draw: ${drawId} (${entryStatus})`);
   });
 });
 ```
+
+Each entry is the participant's entry, not the event or draw: `{ eventId, entryStatus, entryStage, entryPosition }`, and
+for a draw also its `drawId`. The event's and the draw's names are read from the event and the draw.
 
 ## Schedule Analysis
 
@@ -325,7 +310,7 @@ Detect participants with scheduling conflicts:
 
 **API Reference:** [getParticipants](/docs/governors/query-governor#getparticipants)
 
-```js
+```ts
 const { participants, participantIdsWithConflicts } = tournamentEngine.getParticipants({
   withMatchUps: true,
   scheduleAnalysis: {
@@ -355,12 +340,14 @@ Retrieve fully enriched participant data for display:
 
 **API Reference:** [getParticipants](/docs/governors/query-governor#getparticipants)
 
-```js
+```ts
+declare function renderPlayerCard(card: object): void;
+
 const { participants } = tournamentEngine.getParticipants({
   participantFilters: {
     participantTypes: ['INDIVIDUAL'],
     participantRoles: ['COMPETITOR'],
-    eventIds: ['singles-main'],
+    eventIds: [eventId],
   },
   // Hydration options
   withMatchUps: true,
@@ -374,8 +361,6 @@ const { participants } = tournamentEngine.getParticipants({
   scheduleAnalysis: {
     scheduledMinutesDifference: 90,
   },
-  // Privacy
-  policyDefinitions: { participant: participantPolicy },
 });
 
 // Result: Fully hydrated participants ready for display
@@ -398,6 +383,10 @@ participants.forEach((participant) => {
 });
 ```
 
+A privacy policy (`policyDefinitions: POLICY_PRIVACY_DEFAULT`) keeps only the attributes its template names, hydrated
+ones included: the default privacy template names none of `matchUps`, `statistics`, `opponents`, `events` or `draws`,
+so with it those come back removed. See [Participant Policy](/docs/policies/participantPolicy).
+
 ## Performance Considerations
 
 ### What to Hydrate
@@ -414,9 +403,9 @@ participants.forEach((participant) => {
 
 ### Selective Hydration
 
-```js
+```ts
 // Bad: Hydrate everything
-const { participants } = tournamentEngine.getParticipants({
+const { participants: everything } = tournamentEngine.getParticipants({
   withMatchUps: true,
   withStatistics: true,
   withOpponents: true,
@@ -426,7 +415,7 @@ const { participants } = tournamentEngine.getParticipants({
 });
 
 // Good: Only what's needed
-const { participants } = tournamentEngine.getParticipants({
+const { participants: leaderboard } = tournamentEngine.getParticipants({
   withStatistics: true, // Only need stats for leaderboard
   withScaleValues: true, // And rankings
   // ... participant list loads in 200ms
@@ -439,7 +428,7 @@ For fast lookups without full hydration:
 
 **API Reference:** [getParticipants](/docs/governors/query-governor#getparticipants)
 
-```js
+```ts
 const {
   participantMap, // Object: { [participantId]: participant }
 } = tournamentEngine.getParticipants({
@@ -447,31 +436,10 @@ const {
 });
 
 // Fast lookup
-const participant = participantMap['player-123'];
+const participant = participantMap[participantId];
 ```
 
 **Note:** `participantMap` participants are NOT fully hydrated. Use for quick ID→participant lookups only.
-
-## Custom Context
-
-Pass additional context to be added to all participants:
-
-**API Reference:** [getParticipants](/docs/governors/query-governor#getparticipants)
-
-```js
-const { participants } = tournamentEngine.getParticipants({
-  context: {
-    tournamentName: 'US Open 2024',
-    surfaceType: 'HARD',
-    customAttribute: 'value',
-  },
-});
-
-// All participants now have context attributes:
-participants.forEach((p) => {
-  console.log(`${p.person.standardFamilyName} at ${p.context.tournamentName}`);
-});
-```
 
 ## Hydration for Different Participant Types
 
@@ -479,7 +447,7 @@ participants.forEach((p) => {
 
 **API Reference:** [getParticipants](/docs/governors/query-governor#getparticipants)
 
-```js
+```ts
 const { participants } = tournamentEngine.getParticipants({
   participantFilters: { participantTypes: ['INDIVIDUAL'] },
   withMatchUps: true,
@@ -493,7 +461,7 @@ const { participants } = tournamentEngine.getParticipants({
 
 **API Reference:** [getParticipants](/docs/governors/query-governor#getparticipants)
 
-```js
+```ts
 const { participants } = tournamentEngine.getParticipants({
   participantFilters: { participantTypes: ['PAIR'] },
   withIndividualParticipants: true, // Critical for pairs
@@ -511,7 +479,7 @@ const { participants } = tournamentEngine.getParticipants({
 
 **API Reference:** [getParticipants](/docs/governors/query-governor#getparticipants)
 
-```js
+```ts
 const { participants } = tournamentEngine.getParticipants({
   participantFilters: { participantTypes: ['TEAM'] },
   withIndividualParticipants: true, // Shows full roster
