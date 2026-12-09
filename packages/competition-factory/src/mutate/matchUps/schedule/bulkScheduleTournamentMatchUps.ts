@@ -227,7 +227,7 @@ function detailScheduleOf({ matchUpDetails, schedule, matchUpId }) {
  * several tournaments (`playedOrderOnly`) stops here either way, writing nothing
  */
 type PlayedOrderGateArgs = {
-  scheduleOf: (matchUpId: string) => BatchPlacement['schedule'];
+  scheduleOf: (matchUpId: string) => BatchPlacement['schedule'] | undefined;
   matchUpDependencies?: BulkScheduleMachUpsArgs['matchUpDependencies'];
   drawIdMap: { [drawId: string]: string[] };
   isRequested: (matchUpId: string) => boolean;
@@ -250,10 +250,13 @@ function playedOrderGate({
   scheduleOf,
 }: PlayedOrderGateArgs) {
   if (!playedOrderChecked) {
+    // a matchUp with no schedule (a detail without one, and none for the batch) writes nothing and orders nothing:
+    // its own plan refuses it
     const placements = Object.keys(drawIdMap).flatMap((drawId) =>
-      drawIdMap[drawId]
-        .filter(isRequested)
-        .map((matchUpId) => ({ drawId, matchUpId, schedule: scheduleOf(matchUpId) })),
+      drawIdMap[drawId].filter(isRequested).flatMap((matchUpId) => {
+        const schedule = scheduleOf(matchUpId);
+        return schedule ? [{ drawId, matchUpId, schedule }] : [];
+      }),
     );
     const refusal = checkBatchPlayedOrder({
       matchUpDependencies,
