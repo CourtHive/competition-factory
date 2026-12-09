@@ -70,6 +70,7 @@
 - Expect `compareTieFormats` to count a collection given no value (one it reports in `invalid`) as worth nothing. 7.x added `undefined` to the total, so `valueDifference` was `NaN` and two identical such tieFormats compared as `different`. [#7001](https://github.com/CourtHive/competition-factory/pull/7001)
 - Expect automated positioning under a seeding policy with `duplicateSeedNumbers: false` to skip a seed number that no participant holds. The next seed block read an undefined participant for it, and `automatedPositioning` failed with `MISSING_PARTICIPANT_ID`. [#7002](https://github.com/CourtHive/competition-factory/pull/7002)
 - Expect `bulkScheduleTournamentMatchUps` to refuse a `matchUpDetails` entry that gives no schedule (when the call gives none either) with `INVALID_VALUES` beside other details of the same draw, as it did when that entry was alone. 7.x threw `Cannot read properties of undefined (reading 'scheduledTime')`. [#7002](https://github.com/CourtHive/competition-factory/pull/7002)
+- Expect `mocksEngine.modifyTournamentRecord` to refuse `drawProfiles` for an existing event that has no valid `eventType` with `INVALID_EVENT_TYPE` and a `context` naming the eventType, before anything is written. 7.x chose no participants for such an event and reported success, leaving a draw with no entries and no participants placed. Give the event its `eventType` first. [#R2]
 
 <!-- part: options -->
 
