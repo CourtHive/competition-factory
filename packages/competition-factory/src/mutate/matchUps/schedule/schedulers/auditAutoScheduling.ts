@@ -3,13 +3,34 @@ import { addNotice, hasTopic } from '@Global/state/globalState';
 
 // constants and types
 import { AUTO_SCHEDULING_AUDIT } from '@Constants/auditConstants';
-import { Tournament } from '@Types/tournamentTypes';
+import type { TournamentRecords } from '@Types/factoryTypes';
 import { AUDIT } from '@Constants/topicConstants';
 
-export function auditAutoScheduling({ autoSchedulingAudit, tournamentRecords }) {
+/** members counted by date: each date's entry counts its length */
+type CountedByDate = Record<string, { length?: number } | null | undefined> | null;
+
+type AutoSchedulingAudit = {
+  /** venues and rounds are optional in a profile */
+  schedulingProfile?: { scheduleDate?: string; venues?: { venueId?: string; rounds?: unknown[] }[] }[];
+  scheduledDates?: string[];
+  noTimeMatchUpIds?: CountedByDate;
+  scheduledMatchUpIds?: CountedByDate;
+  overLimitMatchUpIds?: CountedByDate;
+  requestConflicts?: CountedByDate;
+  eventDateSkippedMatchUpIds?: CountedByDate;
+  timeStamp?: number;
+};
+
+type AuditAutoSchedulingArgs = {
+  /** announced as it is given; its counts are kept as a time item */
+  autoSchedulingAudit: AutoSchedulingAudit;
+  tournamentRecords: TournamentRecords;
+};
+
+export function auditAutoScheduling({ autoSchedulingAudit, tournamentRecords }: AuditAutoSchedulingArgs) {
   addNotice({ topic: AUDIT, payload: autoSchedulingAudit });
 
-  const getCount = (obj?: Record<string, { length?: number } | null | undefined> | null) => {
+  const getCount = (obj?: CountedByDate) => {
     if (!obj) return 0;
     const values = Object.values(obj);
     return values.reduce((count, value) => count + (value?.length || 0), 0);
@@ -40,14 +61,14 @@ export function auditAutoScheduling({ autoSchedulingAudit, tournamentRecords }) 
   };
 
   for (const tournamentRecord of Object.values(tournamentRecords)) {
-    const tournamentId: string = (tournamentRecord as Tournament).tournamentId;
+    const tournamentId: string = tournamentRecord.tournamentId;
     if (hasTopic(AUDIT)) {
       addNotice({
         payload: { type: AUTO_SCHEDULING_AUDIT, tournamentId, detail: itemValue },
         topic: AUDIT,
       });
     } else {
-      addTournamentTimeItem({ tournamentRecord: tournamentRecord as Tournament, timeItem });
+      addTournamentTimeItem({ tournamentRecord, timeItem });
     }
   }
 }

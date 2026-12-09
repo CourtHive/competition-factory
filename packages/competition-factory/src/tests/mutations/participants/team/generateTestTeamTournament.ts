@@ -10,7 +10,18 @@ import { TEAM_EVENT } from '@Constants/eventConstants';
 
 const policyDefinitions = { [POLICY_TYPE_SCORING]: { requireParticipantsForScoring: false } };
 
-export function generateTeamTournament(params?) {
+type GenerateTeamTournamentArgs = {
+  /** a mocksEngine draw profile's drawType */
+  drawType?: string;
+  attachScoringPolicy?: boolean;
+  drawProfilesCount?: number;
+  doublesCount?: number;
+  singlesCount?: number;
+  drawSize?: number;
+  valueGoal?: number;
+};
+
+export function generateTeamTournament(params?: GenerateTeamTournamentArgs) {
   const {
     drawType = SINGLE_ELIMINATION,
     attachScoringPolicy = true,
@@ -18,7 +29,7 @@ export function generateTeamTournament(params?) {
     doublesCount = 1,
     singlesCount = 2,
     drawSize = 8,
-  } = params || {};
+  } = params ?? {};
   // a caller's valueGoal is stored as given; without one, a majority of the rubbers is computed
   const valueGoal = params?.valueGoal ?? Math.ceil((doublesCount + singlesCount) / 2);
   const tieFormat = {

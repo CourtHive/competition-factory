@@ -25,7 +25,10 @@ type GenerateBlockPatternArgs = {
   size: number;
 };
 
-export function getSubBlock({ blockPattern, index }: { blockPattern; index: number }) {
+type GetSubBlockArgs = { blockPattern: number[][]; index: number };
+
+// the sub-block holding the index-th position of the pattern; an index past the pattern has none
+export function getSubBlock({ blockPattern, index }: GetSubBlockArgs): number[] | undefined {
   let i = 0;
   for (const subBlock of blockPattern) {
     if (i === index) return subBlock;
@@ -36,6 +39,7 @@ export function getSubBlock({ blockPattern, index }: { blockPattern; index: numb
       j++;
     }
   }
+  return undefined;
 }
 
 export function generateBlockPattern({ positioning, size }: GenerateBlockPatternArgs): {
