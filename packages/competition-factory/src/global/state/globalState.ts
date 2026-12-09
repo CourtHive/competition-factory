@@ -9,8 +9,9 @@ import type { NoticeState } from './noticeIdentity';
 // constants and types
 import { schemaWriteModeRemoved } from './schemaWriteModeRemoved';
 import { STAMP_SCOPE_MODIFIED, StampScope, stampScopes } from '@Constants/stampScopeConstants';
-import { TournamentRecords, ResultType } from '@Types/factoryTypes';
+import { TournamentRecords } from '@Types/factoryTypes';
 import type { RequiredStateProviderMembers, StateProvider } from '@Types/stateProviderTypes';
+import type { Tournament } from '@Types/tournamentTypes';
 import { SUCCESS } from '@Constants/resultConstants';
 import {
   ErrorType,
@@ -435,7 +436,7 @@ export type DeepCopyAttributes = {
   toJSON?: string[];
 };
 
-export function setDeepCopy(value: boolean, attributes: DeepCopyAttributes) {
+export function setDeepCopy(value?: boolean, attributes?: DeepCopyAttributes) {
   if (typeof value === 'boolean') globalState.deepCopy = value;
   if (typeof attributes === 'object') {
     if (Array.isArray(attributes.ignore)) globalState.deepCopyAttributes.ignore = attributes.ignore;
@@ -676,7 +677,7 @@ export function getTournamentId() {
   return _globalStateProvider.getTournamentId();
 }
 
-export function getTournamentRecord(tournamentId: string) {
+export function getTournamentRecord(tournamentId?: string) {
   return _globalStateProvider.getTournamentRecord(tournamentId);
 }
 
@@ -684,7 +685,7 @@ export function getTournamentRecords() {
   return _globalStateProvider.getTournamentRecords();
 }
 
-export function setTournamentRecord(tournamentRecord: ResultType) {
+export function setTournamentRecord(tournamentRecord: Tournament) {
   return _globalStateProvider.setTournamentRecord(tournamentRecord);
 }
 

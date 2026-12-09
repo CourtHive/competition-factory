@@ -35,6 +35,7 @@ import {
 import { INVALID_VALUES, MISSING_TOURNAMENT_RECORD } from '@Constants/errorConditionConstants';
 import type { FactoryEngine, TournamentRecords } from '@Types/factoryTypes';
 import type { Directives } from '@Assemblies/engines/types/engineTypes';
+import type { DeepCopyAttributes } from '@Global/state/globalState';
 import type { LoadedFootprint } from '@Global/state/loadedFootprint';
 import type { StampScope } from '@Constants/stampScopeConstants';
 import type { Tournament } from '@Types/tournamentTypes';
@@ -116,8 +117,8 @@ export function engineStart(engine: FactoryEngine, engineInvoke: any): void {
   };
   engine.setState = (
     records: Tournament | Tournament[] | TournamentRecords | undefined,
-    deepCopyOption,
-    deepCopyAttributes,
+    deepCopyOption?: boolean,
+    deepCopyAttributes?: DeepCopyAttributes,
   ) => {
     setDeepCopy(deepCopyOption, deepCopyAttributes);
     const result = setState(records, deepCopyOption);
@@ -125,7 +126,11 @@ export function engineStart(engine: FactoryEngine, engineInvoke: any): void {
   };
   engine.setTournamentId = (tournamentId?: string) => setTournamentId(tournamentId);
   engine.getTournamentId = () => getTournamentId();
-  engine.setTournamentRecord = (tournamentRecord: Tournament | undefined, deepCopyOption, deepCopyAttributes) => {
+  engine.setTournamentRecord = (
+    tournamentRecord: Tournament | undefined,
+    deepCopyOption?: boolean,
+    deepCopyAttributes?: DeepCopyAttributes,
+  ) => {
     setDeepCopy(deepCopyOption, deepCopyAttributes);
     const result = setTournamentRecord(tournamentRecord, deepCopyOption);
     return processResult(engine, result);

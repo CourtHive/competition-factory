@@ -17,6 +17,7 @@ import {
 import type { ModifyTournamentRecordResult } from '@Generators/mocks/modifyTournamentRecord';
 import type { generateOutcomeFromScoreString } from '@Scoring/parse/outcomeFromScoreString';
 import type { generateEventWithDraw } from '@Generators/mocks/generateEventWithDraw';
+import type { DeepCopyAttributes } from '@Global/state/globalState';
 import type { HydratedParticipant } from '@Types/hydrated';
 import type { Tournament } from '@Types/tournamentTypes';
 import type { ResultType } from '@Types/factoryTypes';
@@ -69,7 +70,7 @@ export type MocksEngine = FactoryEngine & {
 export const mocksEngine: MocksEngine = (() => {
   const engine: FactoryEngine = {
     version: () => factoryVersion(),
-    setDeepCopy: (deepCopyOption, deepCopyAttributes) => {
+    setDeepCopy: (deepCopyOption?: boolean, deepCopyAttributes?: DeepCopyAttributes) => {
       setDeepCopy(deepCopyOption, deepCopyAttributes);
       return engine;
     },
