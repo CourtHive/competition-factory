@@ -7,13 +7,15 @@ import { MATCHUP, STRUCTURE } from '@Constants/attributeConstants';
 import type { Structure } from '@Types/tournamentTypes';
 
 type Params = { [key: string]: any };
-type ParamsToResolve = {
+type ParamToResolve = {
   attr?: { [key: string]: any }; // passed into resolution function
   error?: ErrorType;
   validate?: any;
   param: string;
   type?: string;
-}[];
+};
+type ParamsToResolve = ParamToResolve[];
+type FindResolutionArgs = Pick<ParamToResolve, 'attr' | 'error' | 'param'> & { params: Params };
 
 export function resolveFromParameters(params: Params, paramsToResolve: ParamsToResolve) {
   if (!isObject(params)) return { error: INVALID_VALUES };
@@ -29,7 +31,7 @@ export function resolveFromParameters(params: Params, paramsToResolve: ParamsToR
   return resolutions;
 }
 
-function findResolution({ params, param, attr, error }) {
+function findResolution({ params, param, attr, error }: FindResolutionArgs) {
   if (param === STRUCTURE && isObject(params.drawDefinition) && isString(params.structureId)) {
     const result = (params.drawDefinition.structures ?? []).find(
       ({ structureId }: Pick<Structure, 'structureId'>) => structureId === params.structureId,
@@ -39,10 +41,11 @@ function findResolution({ params, param, attr, error }) {
   }
 
   if (param === MATCHUP) {
+    // a caller's parameters, unchecked here: findMatchUp refuses a missing tournamentRecord or matchUpId itself
     const result = findMatchUp({
       ...params,
       ...attr,
-    });
+    } as Parameters<typeof findMatchUp>[0]);
     return result.error && error ? { ...result, error } : result;
   }
 

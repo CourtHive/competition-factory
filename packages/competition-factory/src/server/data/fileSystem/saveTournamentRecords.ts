@@ -22,9 +22,7 @@ export async function saveTournamentRecords(params?: {
     const legacyFile = legacyRecordFile(tournamentId);
     if (!codesFile || !legacyFile) continue; // an id that would leave the storage directory is never written
     const content = JSON.stringify(tournamentRecords[tournamentId], null, 2);
-    fs.writeFileSync(codesFile, content, UTF8, (err) => {
-      if (err) console.log(`error: ${err}`);
-    });
+    fs.writeFileSync(codesFile, content, UTF8);
     // the codes file now shadows any legacy copy; drop it so the two can never disagree
     fs.removeSync(legacyFile);
   }
