@@ -11,8 +11,10 @@
 //     draw with a round played, a doubles draw, an AD_HOC draw with no rounds, a venue with courts) is loaded into
 //     tournamentEngine and competitionEngine, and the ids and objects an example usually assumes are already named
 //     (setupNames below). A fence that declares one of those names shadows it. It fails when it uses a name it neither
-//     declares nor finds in the setup, throws, fails an expect(), or when an engine call in it returns an `error` (or
-//     a preview foresees a refusal) that the fence's text does not name (`// result.error -> INVALID_VALUES`).
+//     declares nor finds in the setup, throws, fails an expect(), or when an engine call, a governor call
+//     (`eventGovernor.addEvent(...)`, `governors.eventGovernor...`) or a tools call (`tools.formats.validateTieFormat`)
+//     in it returns an `error` (or a preview foresees a refusal) that the fence's text does not name
+//     (`// result.error -> INVALID_VALUES`).
 //   - a shape (`{ drawId: string; ... }`, a parameter or result object described by its types) must parse as the type
 //     it describes, and a list of signatures (`init(record: any): void`) as an interface body.
 //   - anything else does not parse, and fails.
@@ -182,6 +184,58 @@ function recordingEngine(engine, results) {
   return recording;
 }
 
+// The package's namespaces of plain functions a fence calls directly: each governor, `governors` (every governor under
+// one name) and `tools`. Their calls are recorded as engine calls are, so an `error` a governor or a tool returns and
+// the fence ignores is seen too.
+const RECORDED_NAMESPACES = (factory) =>
+  Object.keys(factory).filter(
+    (name) => (/Governor$/.test(name) || name === 'governors' || name === 'tools') && isNamespace(factory[name]),
+  );
+
+const isNamespace = (value) =>
+  !!value &&
+  typeof value === 'object' &&
+  !Array.isArray(value) &&
+  [Object.prototype, null].includes(Object.getPrototypeOf(value));
+
+// A namespace whose functions record what they return, nested namespaces (`tools.formats`, `governors.eventGovernor`)
+// included. A function is wrapped in a proxy rather than a closure, so a class it exports (`scoreGovernor.ScoringEngine`)
+// is still constructed with `new`, and each property gives the same wrapper every time it is read.
+function recordingNamespace(namespace, results, name) {
+  const wrappers = new Map();
+  const source = name.startsWith('tools') ? 'tools' : 'governor';
+  const recordingFunction = (fn, method) =>
+    new Proxy(fn, {
+      apply(target, thisArg, args) {
+        const result = Reflect.apply(target, thisArg === proxy ? namespace : thisArg, args);
+        const settle = (settled) => {
+          results.push({ method, result: settled, source });
+          return settled;
+        };
+        return typeof result?.then === 'function' ? result.then(settle) : settle(result);
+      },
+    });
+  const proxy = new Proxy(namespace, {
+    get(target, key) {
+      const value = Reflect.get(target, key, target);
+      if (typeof key !== 'string') return value;
+      const descriptor = Reflect.getOwnPropertyDescriptor(target, key);
+      // a proxy must give a fixed property its own value
+      if (descriptor && !descriptor.configurable && !descriptor.writable) return value;
+      if (typeof value !== 'function' && !isNamespace(value)) return value;
+      if (!wrappers.has(key)) {
+        const path = `${name}.${key}`;
+        wrappers.set(
+          key,
+          typeof value === 'function' ? recordingFunction(value, path) : recordingNamespace(value, results, path),
+        );
+      }
+      return wrappers.get(key);
+    },
+  });
+  return proxy;
+}
+
 // A fence that awaits what never settles fails rather than ending the run; the timer is what keeps the process alive.
 async function settled(promise) {
   let timer;
@@ -227,13 +281,17 @@ async function run(code, page = '', setup = []) {
   factory.competitionEngine.setState(structuredClone(SETUP_RECORD));
   const results = [];
   const engines = Object.fromEntries(ENGINES.map((name) => [name, recordingEngine(factory[name], results)]));
+  const namespaces = Object.fromEntries(
+    RECORDED_NAMESPACES(factory).map((name) => [name, recordingNamespace(factory[name], results, name)]),
+  );
   const pending = [];
-  const pkg = { ...factory, ...engines };
+  const pkg = { ...factory, ...namespaces, ...engines };
   const scope = {
     ...implicitScope(factory, catalogue),
     ...setupNames(factory, page),
     ...readerFunctions([...setup, code].join('\n')),
     ...testHarness(pending, expect),
+    ...namespaces,
     ...engines,
     ScoringEngine: factory.scoreGovernor.ScoringEngine,
     engine: PAGE_ENGINES.find(([prefix]) => page.includes(prefix))?.[1](factory) ?? engines.tournamentEngine,
@@ -258,9 +316,9 @@ async function run(code, page = '', setup = []) {
   const refusalOf = (result) => result.error ?? (result.wouldSucceed === false ? result.reason : undefined);
   const unexpected = results
     .filter(({ result }) => result && typeof result === 'object' && refusalOf(result))
-    .map(({ method, result }) => ({ method, error: nameOf(refusalOf(result)) }))
+    .map(({ method, result, source = 'engine' }) => ({ method, source, error: nameOf(refusalOf(result)) }))
     .find(({ error }) => !error || !text.includes(error));
-  if (unexpected) return `engine error: ${unexpected.error} from ${String(unexpected.method)}`;
+  if (unexpected) return `${unexpected.source} error: ${unexpected.error} from ${String(unexpected.method)}`;
   return undefined;
 }
 
@@ -270,6 +328,17 @@ async function selfTest() {
     ['a throw', "throw new Error('broken');"],
     ['a failed expect', 'expect(1).toBe(2);'],
     ['an undocumented engine error', "tournamentEngine.getEvent({ drawId: 'no-such-draw' });"],
+    [
+      'an undocumented governor error',
+      "eventGovernor.addEvent({ tournamentRecord, event: { eventType: 'NOT_AN_EVENT_TYPE' } });",
+    ],
+    ['an undocumented governor error under governors', 'governors.queryGovernor.getEvent({ tournamentRecord });'],
+    [
+      'an undocumented governor error, imported',
+      "import { eventGovernor as eg } from 'competition-factory';\neg.addEvent({ tournamentRecord, event: { eventType: 'X' } });",
+    ],
+    ['an undocumented tools error', 'tools.formats.validateTieFormat({ tieFormat: {} });'],
+    ['an undocumented nested tools error', 'tools.matchUps.getMatchUpType({});'],
     ['an import from outside', "import { x } from '@Fixtures/x';\nx();"],
     ['a fragment', 'tournamentEngine.addEvent({ ... });'],
     ['a shape that is not a type either', '{\n  drawId: string,\n  participantIds: [...],\n}'],
@@ -278,6 +347,9 @@ async function selfTest() {
     'const { drawDefinition: d } = tournamentEngine.getEvent({ drawId });\nexpect(d.drawId).toBe(drawId);',
     "import { tournamentEngine as te } from 'competition-factory';\nte.getParticipants({ participantFilters: { participantIds: [participantId] } });",
     "const result = tournamentEngine.getEvent({ drawId: 'no-such-draw' });\n// result.error -> MISSING_EVENT_ID",
+    'const result = tools.formats.validateTieFormat({ tieFormat: {} });\n// result.error -> INVALID_TIE_FORMAT',
+    'const { participants: ps } = governors.queryGovernor.getParticipants({ tournamentRecord });\nexpect(ps.length).toBeGreaterThan(0);',
+    "const scoring = new scoreGovernor.ScoringEngine({ matchUpFormat: 'SET3-S:6/TB7' });\nexpect(scoring).toBeInstanceOf(scoreGovernor.ScoringEngine);",
     '{\n  drawId: string;\n  roundsCount?: number; // a shape, read as a type\n}',
     'declare function render(drawDefinition: unknown): void;\nrender(tournamentEngine.getEvent({ drawId }).drawDefinition);',
     'init(tournamentRecord: any, config?: Partial<EngineConfig>): void',
