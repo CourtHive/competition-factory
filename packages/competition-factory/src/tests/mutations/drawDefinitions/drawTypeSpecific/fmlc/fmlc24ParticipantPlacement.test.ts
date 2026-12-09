@@ -4,6 +4,7 @@ import { TEMPLATE_SEEDING_ITF as SEEDING_ITF } from '@courthive/competition-cata
 import { positionAssignmentsOf } from '@Helpers/drawTopology/structureMembers';
 import { expect, it } from 'vitest';
 
+import type { CompletionValue } from '@Tests/mutations/drawDefinitions/primitives/verifyMatchUps';
 import SEEDING_USTA from '@Fixtures/policies/POLICY_SEEDING_DEFAULT';
 import { CONSOLATION } from '@Constants/drawDefinitionConstants';
 import { getDrawStructures } from '@Acquire/findStructure';
@@ -20,7 +21,7 @@ it('can support ITF Consolation participant placement', () => {
     drawSize,
   });
 
-  const completionValues = [
+  const completionValues: CompletionValue[] = [
     [1, 2, 2, true],
     [1, 3, 1, true],
     [2, 1, 2, true], // side 1 had 1st round BYE, loses matchUp
@@ -69,7 +70,7 @@ it('can support USTA Consolation participant placement', () => {
     drawSize,
   });
 
-  const completionValues = [
+  const completionValues: CompletionValue[] = [
     [1, 2, 2, true],
     [1, 4, 1, true],
     [2, 1, 2, true], // side 1 had 1st round BYE, loses matchUp

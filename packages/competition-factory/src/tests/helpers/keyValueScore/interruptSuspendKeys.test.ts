@@ -30,7 +30,7 @@ describe('keyed entry status keys', () => {
     [2, '6-3 INT'],
   ])('i produces IN_PROGRESS (lowSide %i)', (lowSide, scoreString) => {
     const matchUp = keyedScore('i', lowSide);
-    expect(matchUp.scoreString.trim()).toEqual(scoreString);
+    expect(matchUp.scoreString?.trim()).toEqual(scoreString);
     expect(matchUp.matchUpStatus).toEqual(IN_PROGRESS);
     expect(matchUp.winningSide).toBeUndefined();
   });
@@ -40,7 +40,7 @@ describe('keyed entry status keys', () => {
     [2, '6-3 SUS'],
   ])('s produces SUSPENDED (lowSide %i)', (lowSide, scoreString) => {
     const matchUp = keyedScore('s', lowSide);
-    expect(matchUp.scoreString.trim()).toEqual(scoreString);
+    expect(matchUp.scoreString?.trim()).toEqual(scoreString);
     expect(matchUp.matchUpStatus).toEqual(SUSPENDED);
     expect(matchUp.winningSide).toBeUndefined();
   });
@@ -48,7 +48,7 @@ describe('keyed entry status keys', () => {
   it('a backspace removes the interrupt marker and its status', () => {
     let matchUp = keyedScore('i', 2);
     ({ matchUp } = enterValues({ values: [{ value: 'backspace' }], matchUp }));
-    expect(matchUp.scoreString.trim()).toEqual('6-3');
+    expect(matchUp.scoreString?.trim()).toEqual('6-3');
     expect(matchUp.matchUpStatus).toBeUndefined();
   });
 

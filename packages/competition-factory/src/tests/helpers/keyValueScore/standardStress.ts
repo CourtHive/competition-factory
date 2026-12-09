@@ -13,7 +13,9 @@ import {
   STATUS_IN_PROGRESS,
 } from '@Constants/keyValueConstants';
 
-export function stressTests({ matchUpFormat, setTo, games2Win = 2 }) {
+type StressTestArgs = { matchUpFormat: string; setTo: number; games2Win?: number };
+
+export function stressTests({ matchUpFormat, setTo, games2Win = 2 }: StressTestArgs) {
   singleSetStressTests({ matchUpFormat, setTo });
 
   // NOTE: matchUp object used in these tests has { scoreString, sets } instead of using new { score } object
@@ -78,7 +80,7 @@ export function stressTests({ matchUpFormat, setTo, games2Win = 2 }) {
       matchUp,
     });
     expect(updated).toEqual(true);
-    expect(scoredMatchUp?.scoreString.trim()).toEqual(OUTCOME_ABANDONED);
+    expect(scoredMatchUp?.scoreString?.trim()).toEqual(OUTCOME_ABANDONED);
     expect(scoredMatchUp?.winningSide).toEqual(undefined);
     expect(scoredMatchUp?.matchUpStatus).toEqual(STATUS_ABANDONED);
 
@@ -88,7 +90,7 @@ export function stressTests({ matchUpFormat, setTo, games2Win = 2 }) {
       values,
       matchUp: scoredMatchUp,
     });
-    expect(matchUpWithValues?.scoreString.trim()).toEqual(`${setTo}-1 ABN`);
+    expect(matchUpWithValues?.scoreString?.trim()).toEqual(`${setTo}-1 ABN`);
     expect(matchUpWithValues?.matchUpStatus).toEqual(STATUS_ABANDONED);
     expect(matchUpWithValues?.winningSide).toEqual(undefined);
   });
@@ -178,7 +180,7 @@ export function stressTests({ matchUpFormat, setTo, games2Win = 2 }) {
   });
 }
 
-export function singleSetStressTests({ matchUpFormat, setTo }) {
+export function singleSetStressTests({ matchUpFormat, setTo }: Omit<StressTestArgs, 'games2Win'>) {
   it('entering - multiple times does nothing after first action', () => {
     let matchUp: any = { scoreString: undefined, sets: [], matchUpFormat };
 

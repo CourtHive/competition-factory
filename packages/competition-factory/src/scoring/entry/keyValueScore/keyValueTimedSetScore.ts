@@ -135,12 +135,19 @@ function handleBackspace({
   };
 }
 
-function handleSpaceKey({ sets, scoreString, winningSide, analysis }) {
+function handleSpaceKey({
+  sets,
+  scoreString,
+  winningSide,
+  analysis,
+}: Pick<ScoreEntryState, 'sets' | 'scoreString' | 'winningSide' | 'analysis'>) {
   let updated;
   let updatedScoreString = scoreString;
   const lastSet = sets.at(-1) ?? {};
   const { side1Score, side2Score } = lastSet;
-  const setWinningSide = (side1Score > side2Score && 1) || (side2Score > side1Score && 2) || undefined;
+  const bothScored = side1Score !== undefined && side2Score !== undefined;
+  const setWinningSide =
+    (bothScored && side1Score > side2Score && 1) || (bothScored && side2Score > side1Score && 2) || undefined;
 
   // an aggregate format's period may end level, even 0-0: it closes on both scores, and counts toward the total
   const format = analysis.matchUpScoringFormat;
@@ -148,7 +155,8 @@ function handleSpaceKey({ sets, scoreString, winningSide, analysis }) {
   const levelClose = aggregate && side1Score !== undefined && side2Score !== undefined;
 
   if ((setWinningSide || levelClose) && !winningSide && !analysis.isIncompleteSetScore) {
-    const closed = sets.at(-1);
+    // the branch is reached only with a scored last set, which lastSet is
+    const closed = lastSet;
     if (setWinningSide) closed.winningSide = setWinningSide;
     if (aggregate) closed.segmentComplete = true;
     // the N periods are all there are: a level total's decider is entered in the dialog, not keyed
