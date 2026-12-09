@@ -10,6 +10,10 @@ import { checkRecoveryTime } from '@Mutate/matchUps/schedule/scheduleMatchUps/ch
 import { timeStringMinutes } from '@Tools/dateTime';
 
 // constants and types
+import type {
+  PlacementConflict,
+  RequestConflict,
+} from '@Mutate/matchUps/schedule/scheduleMatchUps/checkRequestConflicts';
 import type { ParticipantReachability } from '@Mutate/matchUps/schedule/scheduleMatchUps/getParticipantReachability';
 import { PersonRequests, ScheduleTimesResult } from '@Types/factoryTypes';
 import { TOTAL } from '@Constants/scheduleConstants';
@@ -36,7 +40,6 @@ export type DependencyDeferral = { scheduleTime: string; remainingDependencies: 
 export type PlayedOrderDeferral = { scheduleTime: string; blockingMatchUps: unknown[] };
 /** the first slot a matchUp was refused for its profile round's `notBeforeTime`, and that time (G5) */
 export type NotBeforeDeferral = { scheduleTime: string; notBeforeTime: string };
-type RequestConflict = NonNullable<ReturnType<typeof checkRequestConflicts>['conflicts']>[number];
 
 /** a venue's slots and the matchUps still to place on them, on one date */
 export type VenueRoundDetails = {
@@ -64,7 +67,7 @@ export type PlaceVenueRoundsArgs = {
   venueScheduledRoundDetails: { [venueId: string]: VenueRoundDetails };
   overLimitMatchUpDetails: ByDate<OverLimitMatchUpDetail[]>;
   individualParticipantProfiles: IndividualParticipantProfiles;
-  scheduleDateRequestConflicts: ByDate<RequestConflict[]>;
+  scheduleDateRequestConflicts: ByDate<PlacementConflict[]>;
   matchUpDependencies: { [matchUpId: string]: { matchUpIds: string[] } };
   matchUpScheduleTimes: { [matchUpId: string]: string };
   matchUpDailyLimits?: { [counterName: string]: number };
