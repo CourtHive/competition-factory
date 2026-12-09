@@ -46,23 +46,31 @@ describe('an empty-string embargo is refused by every publish method, with nothi
     expectRefusedUnwritten(() => tournamentEngine.publishParticipants({ embargo: '' }));
   });
 
-  it('publishEvent — publishingDetail, stageDetails, structureDetails and scheduledRounds', () => {
-    const { eventId, drawId, structureId } = seed();
-    const drawDetailsList = [
-      { [drawId]: { publishingDetail: { published: true, embargo: '' } } },
-      { [drawId]: { stageDetails: { MAIN: { published: true, embargo: '' } } } },
-      { [drawId]: { structureDetails: { [structureId]: { published: true, embargo: '' } } } },
-      {
+  const EVENT_DETAILS: [string, (drawId: string, structureId: string) => any][] = [
+    ['publishingDetail', (drawId) => ({ [drawId]: { publishingDetail: { published: true, embargo: '' } } })],
+    ['stageDetails', (drawId) => ({ [drawId]: { stageDetails: { MAIN: { published: true, embargo: '' } } } })],
+    [
+      'structureDetails',
+      (drawId, structureId) => ({
+        [drawId]: { structureDetails: { [structureId]: { published: true, embargo: '' } } },
+      }),
+    ],
+    [
+      'scheduledRounds',
+      (drawId, structureId) => ({
         [drawId]: {
           structureDetails: {
             [structureId]: { published: true, scheduledRounds: { 1: { published: true, embargo: '' } } },
           },
         },
-      },
-    ];
-    for (const drawDetails of drawDetailsList) {
-      expectRefusedUnwritten(() => tournamentEngine.publishEvent({ eventId, drawDetails }));
-    }
+      }),
+    ],
+  ];
+
+  it.each(EVENT_DETAILS)('publishEvent — %s', (_, buildDrawDetails) => {
+    const { eventId, drawId, structureId } = seed();
+    const drawDetails = buildDrawDetails(drawId, structureId);
+    expectRefusedUnwritten(() => tournamentEngine.publishEvent({ eventId, drawDetails }));
   });
 
   it('still treats an absent embargo as none', () => {
