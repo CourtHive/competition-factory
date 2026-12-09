@@ -17,7 +17,8 @@ import { INDIVIDUAL, PAIR, TEAM } from '@Constants/participantConstants';
 import { MAIN, QUALIFYING } from '@Constants/drawDefinitionConstants';
 import { DIRECT_ACCEPTANCE } from '@Constants/entryStatusConstants';
 import { COMPETITOR, COACH } from '@Constants/participantRoles';
-import { FEMALE } from '@Constants/genderConstants';
+import { FEMALE, MALE } from '@Constants/genderConstants';
+import { SEEDING } from '@Constants/scaleConstants';
 
 describe('EventBuilder', () => {
   beforeEach(() => {
@@ -87,12 +88,13 @@ describe('EventBuilder', () => {
     expect(b.drawIds).toHaveLength(1);
   });
 
-  it('draw() appends generateDrawDefinition + addDrawDefinition with pipe semantics', () => {
+  it('draw() appends generateDrawDefinition (event resolved by eventId) + addDrawDefinition (piped drawDefinition)', () => {
     const directives = tournamentEngine.build.event().singles().draw(16, { drawName: 'Main' }).toDirectives();
     expect(directives.map((d: any) => d.method)).toEqual(['addEvent', 'generateDrawDefinition', 'addDrawDefinition']);
     expect(directives[1].params.drawSize).toBe(16);
     expect(directives[1].params.drawName).toBe('Main');
-    expect(directives[1].pipe).toEqual({ event: true });
+    expect(directives[1].params.eventId).toBe(directives[0].params.event.eventId);
+    expect(directives[1].pipe).toBeUndefined();
     expect(directives[2].pipe).toEqual({ drawDefinition: true });
   });
 
@@ -260,5 +262,95 @@ describe('engine.build (BuildFacade)', () => {
   it('seed argument to engine.build.event() flows through to toDirectives()', () => {
     const directives = tournamentEngine.build.event({ eventName: 'From Seed' }).singles().toDirectives();
     expect(directives[0].params.event.eventName).toBe('From Seed');
+  });
+});
+
+describe('EventBuilder: entries land before the draw is generated', () => {
+  const category = { categoryName: 'U16' };
+  let participantIds: string[] = [];
+
+  beforeEach(() => {
+    mocksEngine.generateTournamentRecord({ participantsProfile: { participantsCount: 32 }, setState: true });
+    participantIds = tournamentEngine
+      .getParticipants({ participantFilters: { participantTypes: [INDIVIDUAL] } })
+      .participants.map((p: any) => p.participantId);
+    // U16 seedings for the first 8, so a draw for a U16 event has seeds to place
+    const result = tournamentEngine.setParticipantScaleItems({
+      scaleItemsWithParticipantIds: participantIds.slice(0, 8).map((participantId, index) => ({
+        participantId,
+        scaleItems: [
+          { scaleType: SEEDING, eventType: SINGLES, scaleName: category.categoryName, scaleValue: index + 1 },
+        ],
+      })),
+    });
+    expect(result.success).toBe(true);
+  });
+
+  function drawOf(result: { eventId: string; drawIds: string[] }) {
+    const { drawDefinition } = tournamentEngine.getEvent({ eventId: result.eventId, drawId: result.drawIds[0] });
+    const structure = drawDefinition?.structures?.[0];
+    return {
+      drawEntryIds: (drawDefinition?.entries ?? []).map((e: any) => e.participantId).sort(),
+      placedIds: (structure?.positionAssignments ?? [])
+        .filter((a: any) => a.participantId)
+        .map((a: any) => a.participantId)
+        .sort(),
+      seededIds: (structure?.seedAssignments ?? [])
+        .filter((s: any) => s.participantId)
+        .map((s: any) => s.participantId),
+    };
+  }
+
+  it('entries enforceGender reaches the draw step too, so a gendered draw accepts what the entries accepted', () => {
+    const plain: any[] = tournamentEngine.build.event().singles().draw(32).entries(participantIds).toDirectives();
+    expect('enforceGender' in plain[2].params).toBe(false);
+
+    const builder = tournamentEngine.build
+      .event({ eventName: 'Mixed pool' })
+      .singles()
+      .gender(MALE)
+      .entries(participantIds, { enforceGender: false })
+      .draw(32);
+    expect(builder.toDirectives()[2].params.enforceGender).toBe(false);
+
+    const result = builder.create();
+    expect(result.success).toBe(true);
+    expect(drawOf(result).placedIds).toEqual([...participantIds].sort());
+  });
+
+  const ENTRIES_THEN_DRAW = ['addEvent', 'addEventEntries', 'generateDrawDefinition', 'addDrawDefinition'];
+
+  it('the documented chain .draw(32, { seedsCount: 8 }).entries(ids) builds a draw positioned with the entrants', () => {
+    const builder = tournamentEngine.build
+      .event({ eventName: 'U16 Singles' })
+      .singles()
+      .draw(32, { seedsCount: 8 })
+      .entries(participantIds);
+    expect(builder.toDirectives().map((d: any) => d.method)).toEqual(ENTRIES_THEN_DRAW);
+
+    const result = builder.create();
+    expect(result.success).toBe(true);
+    const { drawEntryIds, placedIds } = drawOf(result);
+    expect(drawEntryIds).toEqual([...participantIds].sort());
+    expect(placedIds).toEqual([...participantIds].sort());
+  });
+
+  it.each([
+    ['draw() then entries()', (b: EventBuilder, ids: string[]) => b.draw(32, { seedsCount: 8 }).entries(ids)],
+    ['entries() then draw()', (b: EventBuilder, ids: string[]) => b.entries(ids).draw(32, { seedsCount: 8 })],
+  ])('%s: same directive order, every entrant positioned, 8 seeds placed', (_, chain) => {
+    const builder = chain(
+      tournamentEngine.build.event({ eventName: 'U16 Singles', category }).singles(),
+      participantIds,
+    );
+    expect(builder.toDirectives().map((d: any) => d.method)).toEqual(ENTRIES_THEN_DRAW);
+
+    const result = builder.create();
+    expect(result.success).toBe(true);
+    const { drawEntryIds, placedIds, seededIds } = drawOf(result);
+    expect(drawEntryIds).toEqual([...participantIds].sort());
+    expect(placedIds).toEqual([...participantIds].sort());
+    expect(seededIds).toHaveLength(8);
+    expect(seededIds.sort()).toEqual(participantIds.slice(0, 8).sort());
   });
 });
