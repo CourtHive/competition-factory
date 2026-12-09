@@ -100,12 +100,18 @@ type Reading = {
  * still owed is never silent: it is logged and `exhausted` names the matchUp, which `setMatchUpStatus` returns as a
  * `FORWARD_SETTLE_EXHAUSTED` warning.
  *
- * Not asked: a TEAM dual, whose lineUps a direction carries (a line is directed by its dual); a round robin, which has
- * no winner or loser links. A lucky-based draw (LUCKY_DRAW, ADAPTIVE) is asked question 2 only, and not of a pre-feed
- * round, which defers advancement to the director (`directParticipants`' `shouldAdvance`): its winners are advanced by
- * its own rules. Without question 2, an ADAPTIVE round-2 exit recorded before the opponent arrived never sent the
- * participant who exited to their loser structure, where an exit recorded after the arrival does (found by randomized
- * testing).
+ * A TEAM dual is asked question 2 only, and a line never: a line is directed by its dual. The dual's loser is directed
+ * as a dual decided by its own call directs it. Without question 2, a dual's exit recorded before the opponent arrived
+ * left the exiting team's loser seat holding the BYE `propagateUnfillableLoserBye` places there for this pass to
+ * replace, where a singles exit sends its participant on, and so does the same dual exit recorded after the arrival
+ * (CURTIS_CONSOLATION's Play Off, DOUBLE_ELIMINATION's Backdraw; found by randomized testing of TEAM draws). Questions
+ * 1, 3 and 4 are not asked of a dual: a team's lineUp goes on with its advancement, which is its direction's own.
+ *
+ * Not asked: a round robin, which has no winner or loser links. A lucky-based draw (LUCKY_DRAW, ADAPTIVE) is asked
+ * question 2 only, and not of a pre-feed round, which defers advancement to the director (`directParticipants`'
+ * `shouldAdvance`): its winners are advanced by its own rules. Without question 2, an ADAPTIVE round-2 exit recorded
+ * before the opponent arrived never sent the participant who exited to their loser structure, where an exit recorded
+ * after the arrival does (found by randomized testing).
  */
 export function settleForwardConsequences(
   params: SettleArgs,
@@ -173,7 +179,7 @@ export function directAwardedLosers(params: SettleArgs & { matchUpIds: Set<strin
         (matchUp) =>
           matchUpIds.has(matchUp.matchUpId) &&
           matchUp.sides &&
-          matchUp.matchUpType !== TEAM &&
+          !matchUp.collectionId &&
           !defersToDirector(reading, matchUp),
       )
       .map((matchUp) => owedLoser(reading, matchUp))
@@ -216,9 +222,10 @@ function findOwed(
 ): Owed | undefined {
   const reading = readingOf(params);
   for (const matchUp of reading.inContextDrawMatchUps) {
-    if (matchUp.collectionId || matchUp.matchUpType === TEAM || !matchUp.sides) continue;
-    if (reading.luckyBased) {
-      // a lucky-based draw advances its own winners (`luckyDrawAdvancement`); only its losers are asked here
+    if (matchUp.collectionId || !matchUp.sides) continue;
+    if (reading.luckyBased || matchUp.matchUpType === TEAM) {
+      // a lucky-based draw advances its own winners (`luckyDrawAdvancement`), and a dual's advancement carries its
+      // team's lineUp: only their losers are asked here
       const owed = defersToDirector(reading, matchUp) ? undefined : owedLoser(reading, matchUp);
       if (owed) return owed;
       continue;

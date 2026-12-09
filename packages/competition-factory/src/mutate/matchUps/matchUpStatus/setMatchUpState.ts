@@ -1081,6 +1081,7 @@ function resolveAndApplyOutcome({
   // A BYE has no result to clear: the call leaves it the BYE it is, and still applies its schedule (`clearsABye`)
   if (
     clearsABye({
+      dualMatchUpStatus: dualStatus(params),
       storedMatchUpStatus: matchUp?.matchUpStatus,
       matchUpStatus: params.matchUpStatus,
       score: params.score,
@@ -1143,12 +1144,27 @@ function outcomeScheduleRefusal(params: OutcomeContext, stack: string) {
   return check?.error ? check : undefined;
 }
 
+/** a line's call: the status its dual holds (a line of a BYE dual is cleared as the BYE is, `clearsABye`) */
+function dualStatus({ matchUpTieId, matchUpsMap }: OutcomeContext) {
+  if (!matchUpTieId) return undefined;
+  return matchUpsMap?.drawMatchUps.find((candidate) => candidate.matchUpId === matchUpTieId)?.matchUpStatus;
+}
+
 /** the dispatch below takes the call to `noDownstreamDependencies`, whose status route refuses it (`refusesStatusRoute`) */
 function refusedAtTheStatusRoute(params: OutcomeContext, activeDownstream: boolean): boolean {
   const { matchUp, matchUpStatus, winningSide, score } = params;
   // a TEAM dual's exit beside an unreached seat lands pending, as a singles matchUp's does (`recordedPendingExit`)
   if (params.recordsPendingExit) return false;
-  if (clearsABye({ storedMatchUpStatus: matchUp?.matchUpStatus, matchUpStatus, score, winningSide })) return false;
+  if (
+    clearsABye({
+      dualMatchUpStatus: dualStatus(params),
+      storedMatchUpStatus: matchUp?.matchUpStatus,
+      matchUpStatus,
+      score,
+      winningSide,
+    })
+  )
+    return false;
   if (isUndirectedDrawnOutcome(params, activeDownstream)) return false;
   const hasPropagated = !!matchUp.winningSide || isDoubleExit(matchUp.matchUpStatus);
   // a double exit asked to become a single one is unwound first (`removeDoubleExit`): not asked here
@@ -1163,7 +1179,16 @@ function refusedAtTheStatusRoute(params: OutcomeContext, activeDownstream: boole
  */
 function downstreamRefusal(params: OutcomeContext, activeDownstream: boolean) {
   const { matchUp, matchUpStatus, winningSide, score } = params;
-  if (clearsABye({ storedMatchUpStatus: matchUp?.matchUpStatus, matchUpStatus, score, winningSide })) return undefined;
+  if (
+    clearsABye({
+      dualMatchUpStatus: dualStatus(params),
+      storedMatchUpStatus: matchUp?.matchUpStatus,
+      matchUpStatus,
+      score,
+      winningSide,
+    })
+  )
+    return undefined;
   if (isUndirectedDrawnOutcome(params, activeDownstream)) return undefined;
   const hasPropagated = !!matchUp.winningSide || isDoubleExit(matchUp.matchUpStatus);
   if (!activeDownstream || !hasPropagated) return undefined;
