@@ -56,16 +56,22 @@ export function modifyMatchUpFormatTiming(params: ModifyMatchUpFormatTimingArgs)
   if (tournamentId && !tournamentIds.includes(tournamentId)) return { error: INVALID_VALUES };
 
   // checked before any record is written: an entry naming no category was dropped while the rest were written
-  for (const [attribute, times] of [
-    ['averageTimes', averageTimes],
-    ['recoveryTimes', recoveryTimes],
-  ] as const) {
-    if (times && !Array.isArray(times)) return { error: INVALID_VALUES, context: { [attribute]: times } };
-    const entry = times?.find((item) => !namesCategory(item));
-    if (entry !== undefined) {
-      const info = 'each entry names categoryNames or categoryTypes';
-      return { error: INVALID_VALUES, info, context: { [attribute]: entry } };
-    }
+  // named context keys, not computed ones: a computed key widens the public result to an index signature
+  const averageTimesProblem = unnamedCategoryEntry(averageTimes);
+  if (averageTimesProblem) {
+    return {
+      error: INVALID_VALUES,
+      info: averageTimesProblem.info,
+      context: { averageTimes: averageTimesProblem.value },
+    };
+  }
+  const recoveryTimesProblem = unnamedCategoryEntry(recoveryTimes);
+  if (recoveryTimesProblem) {
+    return {
+      error: INVALID_VALUES,
+      info: recoveryTimesProblem.info,
+      context: { recoveryTimes: recoveryTimesProblem.value },
+    };
   }
 
   // With an `eventId` only the records that hold the event are written, and the event is found before anything is.
@@ -149,6 +155,14 @@ function modifyTiming({
 }
 
 // an averageTimes / recoveryTimes entry this method writes names the categories it applies to
+// an entry of averageTimes / recoveryTimes that names no category (or a value that is not a list), refused before any write
+function unnamedCategoryEntry(times: unknown): { value: unknown; info?: string } | undefined {
+  if (times === undefined || times === null) return undefined;
+  if (!Array.isArray(times)) return { value: times };
+  const entry = (times as SchedulingCategoryTimes[]).find((item) => !namesCategory(item));
+  return entry === undefined ? undefined : { value: entry, info: 'each entry names categoryNames or categoryTypes' };
+}
+
 function namesCategory(entry?: SchedulingCategoryTimes | null) {
   return !!(entry?.categoryNames?.length || entry?.categoryTypes?.length);
 }
