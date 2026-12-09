@@ -249,10 +249,10 @@ export function activateFromSanctioning({
   const { proposal } = sanctioningRecord;
 
   // each proposal becomes an event, so one whose eventType is not an EventTypeEnum member is refused; a tieFormat
-  // describes a TEAM tie, so a proposal of another type that carries one (an amendment can set it) is refused; and
-  // supplied eventOtherIds are held to the Unified*ID rule (each names its organisationId, at most one isOrigin) that
-  // addEvent and modifyEvent enforce (the proposal writers refuse them too; this catches a proposal stored before they
-  // did). All before the record is built or the sanctioning record moves to ACTIVE
+  // describes a TEAM tie, so a proposal of another type that carries one is refused; and supplied eventOtherIds are
+  // held to the Unified*ID rule (each names its organisationId, at most one isOrigin) that addEvent and modifyEvent
+  // enforce. Every proposal writer, amendments included, refuses these (`eventProposalRefusal`); this catches a
+  // proposal stored before they did. All before the record is built or the sanctioning record moves to ACTIVE
   for (const eventProposal of proposal.events ?? []) {
     const typeRefusal = eventTypeRefusal(eventProposal.eventType);
     if (typeRefusal) return typeRefusal;
