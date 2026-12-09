@@ -6,6 +6,10 @@
 
 - Move `getEntryFeeRange(fees)`, `isIndeterminateFee(resolvedFee)` and `resolveEntryFee(fee)` to `tools.entries` with their positional arguments. [#6775](https://github.com/CourtHive/competition-factory/pull/6775)
 
+#### Category rating enforcement
+
+- Expect `addEventEntries({ enforceCategory: true })` to judge an object rating (`{ wtnRating: 8 }`) as it judges the same number, read through the rating type's accessor (`wtnRating` for WTN): a participant whose object rating is outside the category's `ratingMin`/`ratingMax`, or from which no number can be read, is refused with `INVALID_PARTICIPANT_IDS`, where 7.x admitted them. A rating of `0` is read as a rating, no longer as a missing one. [#7012](https://github.com/CourtHive/competition-factory/pull/7012)
+
 <!-- part: eventGovernor -->
 
 <!-- end generated governor table -->

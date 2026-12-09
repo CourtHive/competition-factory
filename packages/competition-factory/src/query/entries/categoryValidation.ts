@@ -1,7 +1,7 @@
 import { getParticipantScaleItem } from '@Query/participant/getParticipantScaleItem';
+import { resolveScaleValueNumber } from '@Query/scales/resolveScaleValue';
 import { getCategoryAgeDetails } from '@Query/event/getCategoryAgeDetails';
 import { extractDate, isValidDateString } from '@Tools/dateTime';
-import { getAccessorValue } from '@Tools/getAccessorValue';
 
 // constants and types
 import { INVALID_DATE, MISSING_DATE_RANGE, ErrorType } from '@Constants/errorConditionConstants';
@@ -276,7 +276,7 @@ export function validateParticipantRating(
     scaleAttributes,
   });
 
-  if (!scaleItem?.scaleValue) {
+  if (scaleItem?.scaleValue === undefined || scaleItem.scaleValue === null) {
     return {
       valid: false,
       indeterminate: true,
@@ -289,28 +289,24 @@ export function validateParticipantRating(
     };
   }
 
-  // Handle complex scaleValue objects
-  let ratingValue: number;
-  if (typeof scaleItem.scaleValue === 'object') {
-    const extractedValue = getAccessorValue({
-      element: scaleItem.scaleValue,
-      accessor: (scaleItem.scaleValue as { accessor?: string } | null)?.accessor,
-    });
-    if (extractedValue === undefined) {
-      return {
-        valid: false,
-        indeterminate: true,
-        reason: `Cannot extract rating value from ${category.ratingType} scale item`,
-        details: {
-          ratingType: category.ratingType,
-          requiredMin: category.ratingMin,
-          requiredMax: category.ratingMax,
-        },
-      };
-    }
-    ratingValue = extractedValue;
-  } else {
-    ratingValue = scaleItem.scaleValue as number;
+  // A rating is read as a number: an object scale value through its own accessor, else the rating type's (`wtnRating`
+  // for WTN), so `{ wtnRating: 8 }` is judged as `8` is. A rating of 0 is a rating; a value no number can be read from
+  // is none, and a bounded category cannot admit it.
+  const ratingValue = resolveScaleValueNumber(scaleItem.scaleValue, {
+    accessor: (scaleItem.scaleValue as { accessor?: string } | null)?.accessor,
+    scaleName: category.ratingType,
+  });
+  if (ratingValue === undefined) {
+    return {
+      valid: false,
+      indeterminate: true,
+      reason: `Cannot extract rating value from ${category.ratingType} scale item`,
+      details: {
+        ratingType: category.ratingType,
+        requiredMin: category.ratingMin,
+        requiredMax: category.ratingMax,
+      },
+    };
   }
 
   // Check rating range
