@@ -12,6 +12,7 @@ import { settleHeldExits } from '@Mutate/drawDefinitions/positionGovernor/double
 import { reconcileScoredTimes } from '@Mutate/matchUps/matchUpStatus/reconcileScoredTimes';
 import type { DeciderSnapshot } from '@Mutate/matchUps/matchUpStatus/reconcileDecider';
 import { reconcileDeciders } from '@Mutate/matchUps/matchUpStatus/reconcileDecider';
+import { reconcileByeDualLines } from '@Mutate/matchUps/score/clearDualLineResults';
 import { observePass } from '@Mutate/matchUps/matchUpStatus/settleTelemetry';
 import { getAppliedPolicies } from '@Query/extensions/getAppliedPolicies';
 
@@ -246,6 +247,16 @@ export function settleAfterWrite({
     }),
   );
   if (released?.error) return released;
+  // a TEAM dual the call left a BYE holds no line's result: its lines read as the BYE. Once everything else has settled,
+  // so a BYE placed and replaced within the call takes nothing; before the stamps, which it takes with the results
+  observePass('reconcileByeDualLines', params.drawDefinition, () =>
+    reconcileByeDualLines({
+      matchUps: matchUpsMap.drawMatchUps,
+      drawDefinition: params.drawDefinition,
+      tournamentRecord: params.tournamentRecord,
+      event: params.event,
+    }),
+  );
   // and once everything has settled, no matchUp left without a result keeps the `scoredTime` it was stamped with. Last,
   // because the passes above can take a result away: `settleHeldExits` turns an exit holder into a BYE, and the
   // forward settle and the link passes release what was placed. Asked before them, the stamp outlived the result

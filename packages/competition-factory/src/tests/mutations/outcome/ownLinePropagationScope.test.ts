@@ -185,22 +185,22 @@ it('exempts only the positively identified own line and still evaluates every in
       ],
     });
   expect(predict()).toEqual([]);
-  expect(predict(prepared.dualId)).toHaveLength(12);
-  expect(predict('absent')).toHaveLength(12);
-  expect(predict(prepared.matchUpId, true)).toHaveLength(12);
+  expect(predict(prepared.dualId)).toHaveLength(13);
+  expect(predict('absent')).toHaveLength(13);
+  expect(predict(prepared.matchUpId, true)).toHaveLength(13);
   const own = inContextDrawMatchUps.find((m) => m.matchUpId === prepared.matchUpId)!;
   const parent = own.matchUpTieId;
   delete own.matchUpTieId;
-  expect(predict()).toHaveLength(12);
+  expect(predict()).toHaveLength(13);
   own.matchUpTieId = parent;
   const collectionId = own.collectionId;
   delete own.collectionId;
-  expect(predict()).toHaveLength(12);
+  expect(predict()).toHaveLength(13);
   own.collectionId = collectionId;
   const dual = inContextDrawMatchUps.find((m) => m.matchUpId === parent)!;
   const lines = dual.tieMatchUps;
   dual.tieMatchUps = lines?.filter((line) => line.matchUpId !== own.matchUpId);
-  expect(predict()).toHaveLength(12);
+  expect(predict()).toHaveLength(13);
   dual.tieMatchUps = lines;
   const later = working.matchUpsMap.drawMatchUps.find((m) => m.matchUpId !== prepared.dualId)!;
   later.matchUpStatus = TO_BE_PLAYED;

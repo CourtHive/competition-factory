@@ -67,6 +67,10 @@ Clearing a score and resuming automatic calculation are distinct actions. In par
 on clearing the parent score through `setMatchUpStatus` to remove manual mode. Read back the result
 and handle errors before updating the UI.
 
+Clearing the parent itself (`setMatchUpStatus` with `matchUpStatus: TO_BE_PLAYED`, no winner and no score) clears its
+lines too, as it does under automatic scoring: every line's score, winner and result status goes with the parent's
+result, in the same write. The parent stays in manual mode.
+
 ## Diagnostics and consumers
 
 `getDualIssues` returns `MANUAL_SCORE` while automatic scoring is disabled. It can also return
