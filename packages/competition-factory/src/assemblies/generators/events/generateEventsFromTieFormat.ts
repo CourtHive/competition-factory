@@ -8,7 +8,8 @@ import { isOther } from '@Validators/isOther';
 import { cloneData } from '@Tools/cloneState';
 import { isMixed } from '@Validators/isMixed';
 import { isAny } from '@Validators/isAny';
-import { takeUUID } from '@Tools/UUID';
+import { takeUUID, UUID } from '@Tools/UUID';
+import type { UnmintedTieFormat } from '@Mutate/tieFormat/checkTieFormat';
 
 // Constants
 import type { CollectionDefinition, EntryStatusUnion, Event, TieFormat, Tournament } from '@Types/tournamentTypes';
@@ -25,7 +26,7 @@ type GenerateEventsFromTieFormatArgs = {
   entryStatus?: EntryStatusUnion; // default to DIRECT_ACCEPTANCE
   addEntriesFromTeams?: boolean; // add team participants as entryStage entries to appropriate gender events
   tournamentRecord: Tournament;
-  tieFormat: TieFormat;
+  tieFormat: TieFormat | UnmintedTieFormat; // collections without a collectionId are accepted
   uuids?: string[];
 };
 
@@ -35,14 +36,16 @@ export function generateEventsFromTieFormat(
   if (params && Object.hasOwn(params, 'addEvents')) {
     return { error: INVALID_VALUES, info: 'addEvents was retired; store the generated events with addGeneratedEvents' };
   }
-  const paramsCheck = checkRequiredParameters(params, [
+  // a catalogue tie format carries no collectionIds, and validation requires them: mint the missing ones on a copy.
+  // The events built here do not carry collectionIds, so these ids are never stored and draw on no caller pool
+  const tieFormat = withCollectionIds(params?.tieFormat);
+  const paramsCheck = checkRequiredParameters(tieFormat === params?.tieFormat ? params : { ...params, tieFormat }, [
     // a missing tieFormat is refused with INVALID_VALUES, as it was when a tieFormatName could stand in for one
     { [ONE_OF]: { [TIE_FORMAT]: true } },
     { [TOURNAMENT_RECORD]: true },
   ]);
-  if (paramsCheck.error) return paramsCheck;
+  if (paramsCheck.error || !tieFormat) return paramsCheck;
 
-  const tieFormat = params.tieFormat;
   // an unrecognised collection gender is refused, never copied onto the generated event
   const unrecognised = tieFormat.collectionDefinitions?.find(({ gender }) => !isCollectionGender(gender));
   if (unrecognised) return { error: INVALID_GENDER, context: { gender: unrecognised.gender } };
@@ -83,6 +86,18 @@ export function generateEventsFromTieFormat(
   }
 
   return { ...SUCCESS, events };
+}
+
+function withCollectionIds(tieFormat?: TieFormat | UnmintedTieFormat) {
+  const collectionDefinitions = tieFormat?.collectionDefinitions;
+  if (!Array.isArray(collectionDefinitions) || collectionDefinitions.every((definition) => definition?.collectionId))
+    return tieFormat;
+  return {
+    ...tieFormat,
+    collectionDefinitions: collectionDefinitions.map((definition) =>
+      definition && !definition.collectionId ? { ...definition, collectionId: UUID() } : definition,
+    ),
+  };
 }
 
 function buildGenderedParticipants(tournamentRecord: Tournament) {
