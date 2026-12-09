@@ -4,13 +4,13 @@ import { saveTournamentRecords } from './saveTournamentRecords';
 import { findTournamentRecord } from './findTournamentRecord';
 import { afterEach, describe, expect, it } from 'vitest';
 import * as path from 'path';
-import * as fs from 'fs-extra';
+import * as fs from 'fs';
 
 // Unique ID to avoid file-level races with the other fileSystem specs
 const TEST_ID = 'test-tournamentRecordFile';
 
 const writeLegacy = (record: any) => {
-  fs.ensureDirSync(STORAGE_DIR);
+  fs.mkdirSync(STORAGE_DIR, { recursive: true });
   fs.writeFileSync(legacyRecordFile(TEST_ID)!, JSON.stringify(record));
 };
 
@@ -79,7 +79,7 @@ describe('a tournamentId never reaches outside the storage directory (path injec
       expect(removed.removed).toEqual(0);
       expect(fs.existsSync(outside)).toEqual(true);
     } finally {
-      fs.removeSync(outside);
+      fs.rmSync(outside, { force: true });
     }
   });
 });

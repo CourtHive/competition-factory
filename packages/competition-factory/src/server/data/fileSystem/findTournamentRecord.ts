@@ -1,9 +1,9 @@
 import { STORAGE_DIR, existingRecordFile } from './tournamentRecordFile';
 import { UTF8 } from '@Server/common/constants/app';
-import * as fs from 'fs-extra';
+import * as fs from 'fs';
 
 export async function findTournamentRecord({ tournamentId }: { tournamentId: string }) {
-  fs.ensureDirSync(STORAGE_DIR);
+  fs.mkdirSync(STORAGE_DIR, { recursive: true });
 
   const tournamentFile = existingRecordFile(tournamentId);
   if (tournamentFile) {
