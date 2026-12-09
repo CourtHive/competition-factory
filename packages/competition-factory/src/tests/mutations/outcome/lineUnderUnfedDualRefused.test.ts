@@ -9,7 +9,7 @@ import mocksEngine from '@Assemblies/engines/mock';
 
 // constants and types
 import { DEFAULTED, DOUBLE_DEFAULT, TO_BE_PLAYED, WALKOVER } from '@Constants/matchUpStatusConstants';
-import { INVALID_MATCHUP_STATUS, MISSING_ASSIGNMENTS } from '@Constants/errorConditionConstants';
+import { INVALID_MATCHUP_STATUS } from '@Constants/errorConditionConstants';
 import { DOUBLES, SINGLES, TEAM } from '@Constants/matchUpTypes';
 
 /**
@@ -28,8 +28,8 @@ import { DOUBLES, SINGLES, TEAM } from '@Constants/matchUpTypes';
  *
  * Each line named players there only through the lineUps the departed teams had left on the dual's sides. A team taken
  * back out now takes its lineUp with it (`aDepartingTeamTakesItsLineUp`), so the line names nobody and is refused as a
- * result for nobody (`INVALID_MATCHUP_STATUS`), before any write. A record written by 7.x still holds those lineUps,
- * and the line's winner names a side of the dual holding no team: refused before any write (§ 2 row 33).
+ * result for nobody (`INVALID_MATCHUP_STATUS`), before any write. A record written by 7.x still holds those lineUps;
+ * a side holding no team shows none (`aSideWithNoTeamShowsNoLineUp`), so it is refused the same way.
  */
 
 const won = (winningSide: number) => generateOutcomeFromScoreString({ scoreString: '6-1 6-1', winningSide }).outcome;
@@ -159,9 +159,14 @@ describe('a line given a winner under a dual holding no drawPositions is refused
       plantSides(kept);
       const before = structuredClone(tournamentEngine.getTournament().tournamentRecord);
 
+      // a side holding no team shows no lineUp (`aSideWithNoTeamShowsNoLineUp`): the line names nobody, as without them
+      const line = tournamentEngine
+        .allDrawMatchUps({ drawId: 'd', inContext: true })
+        .matchUps.find((m) => m.matchUpId === matchUpId);
+      expect(line?.sides?.filter((side) => side.participantId)).toEqual([]);
+
       let result: any = tournamentEngine.setMatchUpStatus({ drawId: 'd', matchUpId, outcome });
-      // the line's winner names a side of the dual holding no team (§ 2 row 33), asked before row 24
-      expect(result.error?.code).toEqual(MISSING_ASSIGNMENTS.code);
+      expect(result.error?.code).toEqual(INVALID_MATCHUP_STATUS.code);
       expect(tournamentEngine.getTournament().tournamentRecord).toEqual(before);
     });
   }

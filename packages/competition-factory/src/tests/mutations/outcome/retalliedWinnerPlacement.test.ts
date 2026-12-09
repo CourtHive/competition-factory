@@ -80,7 +80,9 @@ for (const prior of [
           : engine.executionQueue([{ method: 'setMatchUpStatus', params }], route === 'queueOn');
       if (prior === 'occupied destination' || prior === 'missing source positions') {
         expect(result.error?.code).toBe(
-          prior === 'occupied destination' ? 'ERR_EXISTING_POSITION_ASSIGNMENT' : 'ERR_MISSING_DRAW_POSITIONS',
+          // a dual stored without drawPositions holds no team: its sides show no lineUp, so the line names nobody and
+          // is refused as a result for nobody (`aSideWithNoTeamShowsNoLineUp`)
+          prior === 'occupied destination' ? 'ERR_EXISTING_POSITION_ASSIGNMENT' : 'ERR_INVALID_MATCHUP_STATUS',
         );
         expect(JSON.stringify(getTournamentRecords())).toBe(before);
         continue;
