@@ -1,7 +1,7 @@
 import { resolveTournamentRecords } from '@Helpers/parameters/resolveTournamentRecords';
+import { embargoRefusal } from '@Validators/embargoRefusal';
 import { addNotice } from '@Global/state/globalState';
 import { getTimeItem } from '@Query/base/timeItems';
-import { isValidEmbargoDate } from '@Tools/dateTime';
 import { addTimeItem } from './addTimeItem';
 import { isString } from '@Tools/objects';
 
@@ -11,7 +11,6 @@ import { PUBLISH_TOURNAMENT_INFO } from '@Constants/topicConstants';
 import { SUCCESS } from '@Constants/resultConstants';
 import {
   EVENT_NOT_FOUND,
-  INVALID_EMBARGO,
   INVALID_VALUES,
   MISSING_TOURNAMENT_RECORD,
   MISSING_TOURNAMENT_RECORDS,
@@ -95,9 +94,8 @@ export function setTournamentInfoPublishState({
   // IMMEDIATELY something the director asked to withhold until a date. A bare local datetime is
   // malformed too — it names a different instant on every reader's clock — so the rule is the one
   // every other publish method applies.
-  if (embargo !== undefined && !isValidEmbargoDate(embargo)) {
-    return { error: INVALID_EMBARGO, context: { embargo } };
-  }
+  const refusal = embargoRefusal(embargo);
+  if (refusal) return refusal;
 
   if (eventIds !== undefined) {
     if (!Array.isArray(eventIds) || !eventIds.every(isString)) {
