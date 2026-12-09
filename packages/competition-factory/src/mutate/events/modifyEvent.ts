@@ -1,11 +1,9 @@
-import { getObjectTieFormat } from '@Query/hierarchical/tieFormats/getObjectTieFormat';
 import { checkRequiredParameters } from '@Helpers/parameters/checkRequiredParameters';
 import { modifyEventNotice } from '@Mutate/notifications/eventNotifications';
 import { categoryCanContain } from '@Helpers/categories/categoryCanContain';
 import { getCategoryAgeDetails } from '@Query/event/getCategoryAgeDetails';
 import { eventTypeChangeTieFormatRefusal } from '@Validators/nonTeamTieFormat';
 import { validateEntryProfile } from '@Validators/validateEntryProfile';
-import { allEventMatchUps } from '@Query/matchUps/getAllEventMatchUps';
 import { getParticipants } from '@Query/participants/getParticipants';
 import { categoryTypeRefusal } from '@Validators/categoryTypeRefusal';
 import { decorateResult } from '@Functions/global/decorateResult';
@@ -34,6 +32,7 @@ import {
   INVALID_EVENT_TYPE,
   INVALID_GENDER,
   MISSING_BIRTH_DATE,
+  MISSING_TIE_FORMAT,
 } from '@Constants/errorConditionConstants';
 import {
   Category,
@@ -42,6 +41,8 @@ import {
   EventEntryProfile,
   EventTypeUnion,
   GenderUnion,
+  MatchUp,
+  Structure,
   TieFormat,
   UnifiedEventID,
 } from '@Types/tournamentTypes';
@@ -214,19 +215,48 @@ function checkCategoryUpdates(params: CategoryUpdateArgs) {
 }
 
 function checkTeamCategory(params: CategoryUpdateArgs) {
-  const drawTieFormats = params.event?.drawDefinitions?.map((draw) => getObjectTieFormat(draw)) ?? [];
-  const eventTieFormat = getObjectTieFormat(params.event);
-  const eventMatchUps = allEventMatchUps(params)?.matchUps ?? [];
-  const matchUpTieFormats = eventMatchUps.map((matchUp) => getObjectTieFormat(matchUp)) ?? [];
-  const tieFormats: TieFormat[] = [eventTieFormat, ...drawTieFormats, ...matchUpTieFormats].filter(Boolean);
+  const { tieFormats, unresolved } = eventTeamTieFormats(params.event);
+  // a reference to a format the event does not hold cannot be checked: refuse rather than pass it
+  if (unresolved)
+    return decorateResult({
+      result: { error: MISSING_TIE_FORMAT },
+      context: { tieFormatId: unresolved },
+      stack: params.stack,
+    });
+
+  const category = params.eventUpdates.category!;
   const validCategory = tieFormats.every((tieFormat) =>
-    tieFormat.collectionDefinitions.every(
-      (cd) =>
-        !cd.category || categoryCanContain({ category: params.eventUpdates.category!, childCategory: cd.category }),
+    (tieFormat.collectionDefinitions ?? []).every(
+      (cd) => !cd.category || categoryCanContain({ category, childCategory: cd.category }).valid,
     ),
   );
   if (!validCategory) return decorateResult({ result: { error: INVALID_CATEGORY }, stack: params.stack });
   return { ...SUCCESS };
+}
+
+type TieFormatHolder = { tieFormat?: TieFormat; tieFormatId?: string; structures?: Structure[]; matchUps?: MatchUp[] };
+
+// every format the event's matchUps can be scored by: inline on the event, a draw, a structure or a matchUp, and every
+// format the event registers (aggregation exchanges inline formats for references into `event.tieFormats`)
+function eventTeamTieFormats(event: Event): { tieFormats: TieFormat[]; unresolved?: string } {
+  const registered = event.tieFormats ?? [];
+  const tieFormats: TieFormat[] = [...registered];
+  let unresolved: string | undefined;
+
+  const collect = (holder: TieFormatHolder) => {
+    if (holder.tieFormat) {
+      tieFormats.push(holder.tieFormat);
+    } else if (holder.tieFormatId && !registered.some(({ tieFormatId }) => tieFormatId === holder.tieFormatId)) {
+      unresolved ??= holder.tieFormatId;
+    }
+    for (const structure of holder.structures ?? []) collect(structure);
+    for (const matchUp of holder.matchUps ?? []) collect(matchUp);
+  };
+
+  collect(event);
+  for (const drawDefinition of event.drawDefinitions ?? []) collect(drawDefinition);
+
+  return { tieFormats, unresolved };
 }
 
 function checkParticipantAges(params: CategoryUpdateArgs, category: Category) {

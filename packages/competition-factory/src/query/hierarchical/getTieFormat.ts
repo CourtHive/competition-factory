@@ -82,14 +82,13 @@ export function getTieFormat({
   }
 
   const structureDefaultTieFormat =
-    (structure?.tieFormat ?? structure?.tieFormatId) &&
-    resolveTieFormat({ structure, drawDefinition, event })?.tieFormat;
+    (structure?.tieFormat ?? structure?.tieFormatId)
+      ? resolveTieFormat({ structure, drawDefinition, event })?.tieFormat
+      : undefined;
   const drawDefaultTieFormat =
-    (drawDefinition?.tieFormat ?? drawDefinition?.tieFormatId) &&
-    resolveTieFormat({
-      drawDefinition,
-      event,
-    })?.tieFormat;
+    (drawDefinition?.tieFormat ?? drawDefinition?.tieFormatId)
+      ? resolveTieFormat({ drawDefinition, event })?.tieFormat
+      : undefined;
   const eventDefaultTieFormat = resolveTieFormat({ event })?.tieFormat;
 
   const tieFormat = resolveTieFormat({

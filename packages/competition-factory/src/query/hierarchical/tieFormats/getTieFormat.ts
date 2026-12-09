@@ -101,7 +101,7 @@ export function getTieFormat({
       getObjectTieFormat(drawDefinition, event) ??
       getObjectTieFormat(event);
   } else {
-    tieFormat = getObjectTieFormat(drawDefinition, event) || getObjectTieFormat(event);
+    tieFormat = getObjectTieFormat(drawDefinition, event) ?? getObjectTieFormat(event);
   }
 
   if (!tieFormat) return decorateResult({ result: { error: MISSING_TIE_FORMAT }, stack });

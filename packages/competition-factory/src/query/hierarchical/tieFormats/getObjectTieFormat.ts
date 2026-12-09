@@ -5,7 +5,10 @@ import type { TieFormat } from '@Types/tournamentTypes';
  * object's own `tieFormats`, then in the `registry`'s: `aggregateTieFormats` registers every format of an event,
  * including a draw's own, on the event, so a draw's reference is resolved with its event as the registry.
  */
-export function getObjectTieFormat(obj, registry?: { tieFormats?: TieFormat[] }) {
+export function getObjectTieFormat(
+  obj?: { tieFormat?: TieFormat; tieFormatId?: string; tieFormats?: TieFormat[] },
+  registry?: { tieFormats?: TieFormat[] },
+): TieFormat | undefined {
   if (!obj) return;
   const { tieFormatId, tieFormats } = obj;
   if (obj.tieFormat) {
@@ -15,4 +18,5 @@ export function getObjectTieFormat(obj, registry?: { tieFormats?: TieFormat[] })
       Array.isArray(list) ? list.find((tf) => tf.tieFormatId === tieFormatId) : undefined;
     return find(tieFormats) ?? find(registry?.tieFormats);
   }
+  return undefined;
 }
