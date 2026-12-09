@@ -19,7 +19,8 @@ import { DOUBLES, SINGLES, TEAM } from '@Constants/matchUpTypes';
  *  - a line that DECIDES the dual (TEAM SINGLE_ELIMINATION 4, DOMINANT_DUO): v1 tallied the dual COMPLETED 2-0 and then
  *    returned `ERR_MISSING_DRAW_POSITIONS` from `directParticipants` over that write;
  *  - a CORRECTED line (TEAM SINGLE_ELIMINATION 8, USTA_COLLEGE: a line won before both teams were taken back out, given
- *    a WALKOVER to the other side): v1 refused from `removeDirectedParticipants`, before writing.
+ *    a WALKOVER to the other side): v1 refused from `removeDirectedParticipants`, before writing. A clear of its dual
+ *    now clears the line too (`clearingADualClearsItsLines`), so the won line is a record 7.x wrote, planted here.
  *
  * v2 planned neither refusal, so `differential` raised "v1 ERR_MISSING_DRAW_POSITIONS, v2 ok". Both now ask
  * `lineDirectsUnfedDual` before anything is written, and the record is left as it was.
@@ -52,14 +53,28 @@ const storedSides = (matchUpId: string) =>
       ?.sides,
   );
 
+/** the stored matchUps of a copy of the record, lines included */
+const recordMatchUps = (record: any) =>
+  (record.events ?? [])
+    .flatMap((event: any) => event.drawDefinitions ?? [])
+    .flatMap((drawDefinition: any) => drawDefinition.structures ?? [])
+    .flatMap((structure: any) => structure.matchUps ?? [])
+    .flatMap((matchUp: any) => [matchUp, ...(matchUp.tieMatchUps ?? [])]);
+
 /** a record as 7.x wrote it: the dual's sides keep the lineUps of the teams taken back out */
 function plantSides({ matchUpId, sides }: { matchUpId: string; sides: any }) {
   const record = structuredClone(tournamentEngine.getTournament().tournamentRecord);
-  const matchUps = (record.events ?? [])
-    .flatMap((event: any) => event.drawDefinitions ?? [])
-    .flatMap((drawDefinition: any) => drawDefinition.structures ?? [])
-    .flatMap((structure: any) => structure.matchUps ?? []);
-  matchUps.find((matchUp: any) => matchUp.matchUpId === matchUpId).sides = sides;
+  recordMatchUps(record).find((matchUp: any) => matchUp.matchUpId === matchUpId).sides = sides;
+  tournamentEngine.setState(record);
+}
+
+/** a record as 7.x wrote it: a line keeps the result it held when its dual was cleared */
+function plantLine(stored: any) {
+  const record = structuredClone(tournamentEngine.getTournament().tournamentRecord);
+  Object.assign(
+    recordMatchUps(record).find((matchUp: any) => matchUp.matchUpId === stored.matchUpId),
+    stored,
+  );
   tournamentEngine.setState(record);
 }
 
@@ -91,10 +106,22 @@ function correctedLineOfAnEmptiedSemifinal() {
   const singles = dual(2, 2).tieMatchUps.filter((line) => line.matchUpType === SINGLES)[0];
   set(singles.matchUpId, won(1));
   const kept = { matchUpId: dual(2, 2).matchUpId, sides: storedSides(dual(2, 2).matchUpId) };
+  const wonLine = structuredClone(
+    tournamentEngine
+      .allDrawMatchUps({ drawId: 'd', inContext: false })
+      .matchUps.find((m) => m.matchUpId === singles.matchUpId),
+  );
+  // the dual's own clear clears its lines; 7.x left the line's result, as the record below keeps it
   set(dual(2, 2).matchUpId, { matchUpStatus: TO_BE_PLAYED });
   set(dual(1, 4).matchUpId, { matchUpStatus: TO_BE_PLAYED });
   set(dual(1, 3).matchUpId, { matchUpStatus: DOUBLE_DEFAULT });
   expect(dual(2, 2).drawPositions?.filter(Boolean) ?? []).toEqual([]);
+  plantLine({
+    matchUpId: wonLine.matchUpId,
+    matchUpStatus: wonLine.matchUpStatus,
+    winningSide: wonLine.winningSide,
+    score: wonLine.score,
+  });
   return { matchUpId: singles.matchUpId, outcome: { matchUpStatus: WALKOVER, winningSide: 2 }, kept };
 }
 

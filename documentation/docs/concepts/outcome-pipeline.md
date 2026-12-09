@@ -121,6 +121,17 @@ stands before the write (`dualKeepsOwnDecision`):
   by hand is exempt: it is not tallied, so its lines change nothing there. Such a line is not accepted by turning the dual into a manually declared
   winner that keeps the advanced winner.
 
+**A clear of a TEAM dual clears its lines.** The dual's own call naming `TO_BE_PLAYED` with no winner and no score
+with value (`clearsTheDual`; not a call that turns auto-calc on, which resumes the tally) removes every line's result
+with the dual's, in the same write and before it: each line that holds one is written as a line's own clear writes it
+(`TO_BE_PLAYED`, no winner, no score, no status reasons, no exit data, no finishing order, no `scoredTime`) and
+announced (`clearDualLineResults`). It holds for a dual scored by hand (`disableAutoCalc`) too, which stays scored by
+hand. The rest of the clear is unchanged: refused where it was, and where accepted, the dual's winner is taken back
+out of the next dual and its loser out of the loser seat. A dual whose lines hold no result clears as before, its lines
+not written. v1 writes it and v2 records v1's whole write (`team`), so every route agrees. Until 8.0 the lines kept
+their results under a dual that read as never played: its source duals could then be reset, both teams left, and the
+decided lines stayed with nobody on them (`clearingADualClearsItsLines.test.ts`).
+
 These are stated of the record, for any implementation (`teamRecordBehaviours.test.ts`, which names no pipeline): a
 refused call leaves the stored record exactly as it was, every value and stamp, a TEAM dual's included; a TEAM line's
 double exit sends nobody on and writes nothing outside the line and its dual, entered or left (cleared, given a

@@ -56,8 +56,9 @@ export function reconcileByeDualLines({
 }
 
 /**
- * THE LINES OF A DUAL LOSE THEIR RESULTS WITH IT. A dual that becomes a BYE takes its lines' results with it
- * (`reconcileByeDualLines`). Each line that holds a result is written as a line's own clear
+ * THE LINES OF A DUAL LOSE THEIR RESULTS WITH IT. Two writes take a TEAM dual's result away from under its lines: the
+ * dual becoming a BYE (`reconcileByeDualLines`), and a clear of the dual itself (`TO_BE_PLAYED`, no winner, no score,
+ * `setMatchUpState`). Each line that holds a result is written as a line's own clear
  * writes it (`modifyMatchUpScore`): `TO_BE_PLAYED`, no winner, no score, no status reasons, no exit data, no place in
  * its collection's finishing order, and no `scoredTime`; and announced. The line's schedule, format and participants
  * are not a result and are kept.

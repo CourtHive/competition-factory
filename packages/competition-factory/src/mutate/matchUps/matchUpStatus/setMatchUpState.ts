@@ -26,6 +26,7 @@ import { ensureGoesTo, holdGoesTo, type GoesToHold } from '@Query/matchUps/addGo
 import { updateTieMatchUpScore } from '@Mutate/matchUps/score/updateTieMatchUpScore';
 import { isMatchUpEventType } from '@Helpers/matchUpEventTypes/isMatchUpEventType';
 import { resolveTieFormat } from '@Query/hierarchical/tieFormats/resolveTieFormat';
+import { clearDualLineResults } from '@Mutate/matchUps/score/clearDualLineResults';
 import { assignedSeatsHeld, exitAwardable } from '@Helpers/outcome/exitAwardable';
 import { collectionChoiceOutcomeRefusal } from '@Query/matchUp/collectionChoice';
 import { swapWinnerLoser } from '@Mutate/matchUps/drawPositions/swapWinnerLoser';
@@ -392,6 +393,9 @@ function writeMatchUpState(params: SetMatchUpStateArgs) {
     return { error: PROPAGATED_EXITS_DOWNSTREAM };
   }
 
+  // read before the dual's auto-calc rewrites the call's winner and score (`handleTeamAutoCalc`)
+  const dualClear = clearsTheDual({ ...params, isTeam, matchUpTieId });
+
   let dualWinningSideChange;
   let teamPlan: TeamPlan | undefined;
   let unprojectedExit = false;
@@ -550,6 +554,7 @@ function writeMatchUpState(params: SetMatchUpStateArgs) {
 
   const applied = resolveAndApplyOutcome({
     dualWinningSideChange,
+    dualClear,
     activeDownstream,
     teamPlan,
     unprojectedExit,
@@ -947,6 +952,7 @@ function checkDownstreamCompatibility({
 function resolveAndApplyOutcome({
   dualWinningSideChange,
   activeDownstream,
+  dualClear,
   teamPlan,
   unprojectedExit,
   params,
@@ -958,6 +964,8 @@ function resolveAndApplyOutcome({
   dualWinningSideChange?: boolean;
   teamPlan?: TeamPlan;
   activeDownstream?: boolean;
+  /** a clear of a TEAM dual itself: its lines lose their results with it (`clearsTheDual`) */
+  dualClear?: boolean;
   isTeam: boolean;
   stack: string;
   /** the call's parameters as the writers below take them (`swapWinnerLoser`, `noDownstreamDependencies`) */
@@ -1038,6 +1046,12 @@ function resolveAndApplyOutcome({
 
   // the TEAM dual's auto-calc and lineUps, now that nothing before the outcome's own writes can refuse
   teamPlan?.apply();
+
+  // A CLEAR OF A DUAL CLEARS ITS LINES, in the same write and before the dual's own: a dual cleared beside decided
+  // lines read as never played, so its source duals could be reset and its teams taken out, leaving those lines
+  // decided with nobody on them. A BYE dual has no result to clear (`clearsABye`), and its lines hold none.
+  if (dualClear && matchUp.matchUpStatus !== BYE)
+    clearDualLineResults({ context: stack, tournamentRecord, drawDefinition, dual: matchUp, event: params.event });
 
   if (
     allowChangePropagation &&
@@ -1196,6 +1210,32 @@ function downstreamRefusal(params: OutcomeContext, activeDownstream: boolean) {
   if (matchUpWinner) return changedWinnerRefusal(params);
   if (isDirectingMatchUpStatus({ matchUpStatus }) || params.autoCalcDisabled) return undefined;
   return { error: NO_VALID_ACTIONS };
+}
+
+/**
+ * A CLEAR OF A TEAM DUAL ITSELF: the dual's own call (not a line's), naming `TO_BE_PLAYED` with no winner and no score
+ * with value, and not turning auto-calc on (that call resumes the tally from the lines, `enableAutoCalc`). Its lines
+ * lose their results with the dual's (`clearDualLineResults`), whether the dual is tallied from them or scored by hand.
+ */
+function clearsTheDual({
+  enableAutoCalc,
+  matchUpStatus,
+  matchUpTieId,
+  winningSide,
+  isTeam,
+  score,
+}: Pick<SetMatchUpStateArgs, 'enableAutoCalc' | 'matchUpStatus' | 'winningSide' | 'score'> & {
+  matchUpTieId?: string;
+  isTeam: boolean;
+}): boolean {
+  return (
+    isTeam &&
+    !matchUpTieId &&
+    !enableAutoCalc &&
+    matchUpStatus === TO_BE_PLAYED &&
+    !winningSide &&
+    !checkScoreHasValue({ score })
+  );
 }
 
 /**
