@@ -41,9 +41,13 @@ The temporal grid is an interactive calendar-style editor that uses [vis-timelin
 
 ### Initialization Pattern
 
-```js
+```ts
 import { AvailabilityEngine, availability } from 'competition-factory';
 const { defaultEvaluators } = availability;
+
+// the application's own rendering
+declare function renderTimeline(): void;
+declare function updateTimelineWindow(): void;
 
 // 1. Create and initialize the engine
 const engine = new AvailabilityEngine();
@@ -76,7 +80,7 @@ renderTimeline();
 
 View projections are pure functions that transform engine data into vis-timeline items and groups:
 
-```js
+```ts
 function renderTimeline() {
   const day = getCurrentDay();
   const timelines = engine.getDayTimeline(day);
@@ -107,7 +111,8 @@ function renderTimeline() {
 
 In paint mode, the user drags across empty space on a court to create a new block:
 
-```js
+```ts
+// anchorTime and cursorTime are epoch milliseconds, as clampDragToCollisions expects
 function handlePaintDrag(courtRef, anchorTime, cursorTime) {
   // 1. Get existing blocks on this court
   const existingBlocks = engine.getDayBlocks(day).filter((b) => courtRefEquals(b.court, courtRef));
@@ -115,10 +120,12 @@ function handlePaintDrag(courtRef, anchorTime, cursorTime) {
   // 2. Clamp drag to avoid overlapping existing blocks
   const clamped = clampDragToCollisions(anchorTime, cursorTime, existingBlocks);
 
-  // 3. Snap to granularity
+  // 3. Snap to granularity: snapToGranularity takes minutes of the day, so convert from epoch ms
+  // (block times without a zone are read as UTC)
   const granularity = engine.getResolvedGranularityMinutes();
-  const start = snapToGranularity(clamped.start, granularity);
-  const end = snapToGranularity(clamped.end, granularity, 'ceil');
+  const minutesOfDay = (ms) => new Date(ms).getUTCHours() * 60 + new Date(ms).getUTCMinutes();
+  const start = snapToGranularity(minutesOfDay(clamped.start), granularity);
+  const end = snapToGranularity(minutesOfDay(clamped.end), granularity, 'ceil');
 
   // 4. Apply the block
   const result = engine.applyBlock({
@@ -138,7 +145,7 @@ function handlePaintDrag(courtRef, anchorTime, cursorTime) {
 
 When the user drags or resizes an existing block, the controller validates the move:
 
-```js
+```ts
 function handleBlockMove(blockId, newTimeRange, newCourt) {
   const result = engine.moveBlock({ blockId, newTimeRange, newCourt });
 
@@ -155,7 +162,7 @@ function handleBlockMove(blockId, newTimeRange, newCourt) {
 
 The capacity curve drives a stacked area chart showing court utilization:
 
-```js
+```ts
 const curve = engine.getCapacityCurve('2026-06-15');
 
 // Transform for chart library
@@ -177,12 +184,12 @@ const stats = calculateCapacityStats(curve);
 
 After editing, write engine state back to the tournament record:
 
-```js
+```ts
 import { availability } from 'competition-factory';
 
 const { applyAvailabilityToTournamentRecord } = availability;
 
-const timelines = engine.getDayTimeline(day);
+const timelines = engine.getDayTimeline(startDate);
 const updatedRecord = applyAvailabilityToTournamentRecord({
   tournamentRecord,
   timelines,
@@ -211,7 +218,7 @@ interface TemporalAdapter {
 
 Create a `TemporalAdapter` from an engine instance:
 
-```js
+```ts
 function createTemporalAdapter(engine) {
   return {
     isDateAvailable: (date) => {
@@ -236,7 +243,9 @@ function createTemporalAdapter(engine) {
 
 The scheduling profile translates drag-and-drop actions into engine plan state mutations:
 
-```js
+```ts
+declare function renderRoundCard(item: any): void;
+
 // User drops a round onto a day/venue lane
 function handleRoundDrop(round, targetDay, targetVenueId) {
   engine.addPlanItem({
@@ -260,9 +269,9 @@ function handleSetNotBefore(planItemId, time) {
   engine.updatePlanItem(planItemId, { notBeforeTime: time });
 }
 
-// Read plan state for rendering
-const dayPlan = engine.getDayPlan('2026-06-15');
-for (const item of dayPlan.items) {
+// Read plan state for rendering; a day with no plan items has no plan (null)
+const dayPlan = engine.getDayPlan(startDate);
+for (const item of dayPlan?.items ?? []) {
   renderRoundCard(item);
 }
 ```
@@ -271,7 +280,7 @@ for (const item of dayPlan.items) {
 
 When the user is done building the plan, convert it to a factory scheduling profile:
 
-```js
+```ts
 import { availability } from 'competition-factory';
 const { buildSchedulingProfileFromUISelections, validateSchedulingProfileFormat } = availability;
 
@@ -308,7 +317,16 @@ if (valid) {
 
 Preview mutations before committing using `simulateBlocks()`:
 
-```js
+```ts
+import { availability } from 'competition-factory';
+const { compareCapacityCurves } = availability;
+
+declare function renderPreviewOverlay(rails: any): void;
+declare function renderCapacityDiff(diffs: any): void;
+declare function showConflictWarning(conflicts: any): void;
+
+const courtRef = { tournamentId, venueId, courtId };
+
 // User hovers over a potential block placement
 const preview = engine.simulateBlocks(
   [
@@ -331,8 +349,6 @@ renderPreviewOverlay(preview.previewRails);
 
 // Show capacity impact
 if (preview.capacityImpact) {
-  import { availability } from 'competition-factory';
-  const { compareCapacityCurves } = availability;
   const currentCurve = engine.getCapacityCurve('2026-06-15');
   const diffs = compareCapacityCurves(currentCurve, preview.capacityImpact);
   renderCapacityDiff(diffs);
@@ -352,9 +368,9 @@ The simulation creates a disposable snapshot of the engine — the real state is
 
 After running the factory's automated scheduling (via `scheduleGovernor`), import the results as visual blocks:
 
-```js
-// 1. Run automated scheduling
-competitionEngine.scheduleMatchUps({ schedulingProfile });
+```ts
+// 1. Run automated scheduling from the stored scheduling profile (set with setSchedulingProfile, above)
+competitionEngine.scheduleProfileRounds();
 
 // 2. Get scheduled matchUps
 const { matchUps } = competitionEngine.allCompetitionMatchUps();

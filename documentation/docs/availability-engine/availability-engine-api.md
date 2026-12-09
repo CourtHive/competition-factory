@@ -8,6 +8,18 @@ Complete method reference for the `AvailabilityEngine` class.
 The AvailabilityEngine uses **ISO 8601 datetime strings** (e.g., `'2026-06-15T08:00:00'`) for block time ranges, **`YYYY-MM-DD`** strings for day IDs, and **`HH:MM`** strings for time-of-day values (availability windows, plan times).
 :::
 
+The examples on this page share these names (a tournament record with one venue and its courts):
+
+<!-- docs-fences:setup -->
+
+```ts
+import { availability } from 'competition-factory';
+const { defaultEvaluators } = availability;
+
+const [court1Ref, court2Ref, court3Ref] = venue.courts.map(({ courtId }) => ({ tournamentId, venueId, courtId }));
+const courtRef = court1Ref;
+```
+
 ## Lifecycle
 
 ### init
@@ -18,7 +30,7 @@ init(tournamentRecord: any, config?: Partial<EngineConfig>): void
 
 Initialize the engine with a tournament record and optional configuration. Merges config with defaults, loads blocks from the tournament record's venue/court structures, and emits `STATE_CHANGED`.
 
-```js
+```ts
 const engine = new AvailabilityEngine();
 engine.init(tournamentRecord, {
   dayStartTime: '08:00',
@@ -36,8 +48,9 @@ updateTournamentRecord(tournamentRecord: any): void
 
 Replace the tournament record and reload all blocks from it. Clears existing block state and re-imports from the new record. Emits `STATE_CHANGED` with reason `'TOURNAMENT_RECORD_UPDATED'`.
 
-```js
+```ts
 // After external changes to the tournament
+const { tournamentRecord: updatedRecord } = tournamentEngine.getTournament();
 engine.updateTournamentRecord(updatedRecord);
 ```
 
@@ -69,7 +82,7 @@ applyBlock(opts: ApplyBlockOptions): MutationResult
 
 Create blocks on one or more courts for a time range. Blocks are clamped to each court's availability window. Unique block IDs are generated automatically.
 
-```js
+```ts
 const result = engine.applyBlock({
   courts: [court1Ref, court2Ref],
   timeRange: { start: '2026-06-15T09:00:00', end: '2026-06-15T10:30:00' },
@@ -105,7 +118,7 @@ moveBlock(opts: MoveBlockOptions): MutationResult
 
 Move an existing block to a new time range and optionally a new court. The block is clamped to the target court's availability window.
 
-```js
+```ts
 const result = engine.moveBlock({
   blockId: 'block-42',
   newTimeRange: { start: '2026-06-15T14:00:00', end: '2026-06-15T15:30:00' },
@@ -131,7 +144,7 @@ resizeBlock(opts: ResizeBlockOptions): MutationResult
 
 Resize an existing block's time range. Clamped to the court's availability window.
 
-```js
+```ts
 engine.resizeBlock({
   blockId: 'block-42',
   newTimeRange: { start: '2026-06-15T14:00:00', end: '2026-06-15T16:00:00' },
@@ -155,7 +168,7 @@ removeBlock(blockId: BlockId): MutationResult
 
 Remove a block by ID.
 
-```js
+```ts
 engine.removeBlock('block-42');
 ```
 
@@ -165,7 +178,9 @@ engine.removeBlock('block-42');
 applyTemplate(opts: ApplyTemplateOptions): MutationResult
 ```
 
-Apply a registered template to create blocks across a scope of venues, courts, and days.
+Intended to apply a registered template to create blocks across a scope of venues, courts, and days. **Not yet
+implemented:** nothing registers templates (`getTemplates()` and `getRules()` are always empty), so it creates no
+blocks and returns an empty `MutationResult` with a `TEMPLATE_NOT_FOUND` warning.
 
 **`ApplyTemplateOptions`:**
 
@@ -195,10 +210,10 @@ importScheduledMatchUps(matchUps: Array<{
 
 Import factory-scheduled matchUps as visual `SCHEDULED` blocks. First removes all existing `SCHEDULED` + `SYSTEM` blocks (bypassing conflict checks), then creates new blocks through the normal mutation pipeline.
 
-```js
+```ts
 // After running automated scheduling
 const scheduled = matchUps
-  .filter((m) => m.schedule)
+  .filter((m) => m.schedule?.courtId && m.schedule?.scheduledTime)
   .map((m) => ({
     matchUpId: m.matchUpId,
     courtId: m.schedule.courtId,
@@ -240,7 +255,7 @@ court + day  →  court DEFAULT  →  (intersect with)  venue + day  →  venue 
 
 When both court-level and venue-level availability exist, the engine returns their **intersection** (the tighter window).
 
-```js
+```ts
 const avail = engine.getCourtAvailability(courtRef, '2026-06-15');
 // { startTime: '08:00', endTime: '20:00' }
 ```
@@ -253,7 +268,7 @@ setCourtAvailability(court: CourtRef, day: DayId, avail: CourtDayAvailability): 
 
 Set availability for a specific court on a specific day. Emits `AVAILABILITY_CHANGED`.
 
-```js
+```ts
 engine.setCourtAvailability(courtRef, '2026-06-15', {
   startTime: '10:00',
   endTime: '18:00',
@@ -338,7 +353,7 @@ Returns an array of `'YYYY-MM-DD'` strings from the tournament's `startDate` to 
 This method handles Daylight Saving Time boundaries correctly. Dates are parsed as local midnight and formatted using local date components, avoiding the UTC-vs-local mismatch that can produce duplicate or missing days when clocks spring forward or fall back.
 :::
 
-```js
+```ts
 const days = engine.getTournamentDays();
 // ['2026-06-15', '2026-06-16', '2026-06-17', ...]
 ```
@@ -351,7 +366,7 @@ getDayTimeline(day: DayId): VenueDayTimeline[]
 
 Returns the complete timeline for a day — all venues, all courts. Groups courts by venue, then derives a `CourtRail` for each court.
 
-```js
+```ts
 const timelines = engine.getDayTimeline('2026-06-15');
 for (const venue of timelines) {
   for (const rail of venue.rails) {
@@ -376,7 +391,7 @@ getCourtRail(day: DayId, court: CourtRef): CourtRail | null
 
 Returns the derived rail (non-overlapping `RailSegment[]`) for a specific court on a day.
 
-```js
+```ts
 const rail = engine.getCourtRail('2026-06-15', courtRef);
 for (const seg of rail.segments) {
   console.log(`${seg.start} – ${seg.end}: ${seg.status}`);
@@ -391,7 +406,7 @@ getCapacityCurve(day: DayId): CapacityCurve
 
 Returns the capacity curve — a time-series of available/blocked court counts for a day.
 
-```js
+```ts
 const curve = engine.getCapacityCurve('2026-06-15');
 for (const pt of curve.points) {
   console.log(`${pt.time}: ${pt.courtsAvailable} available`);
@@ -417,7 +432,7 @@ getCourtSchedulingSummary(court: CourtRef): CourtSchedulingSummary
 
 Returns a scheduling summary for a court across all tournament days. Iterates every rail segment in the court's availability window and classifies time into three buckets: scheduled, available, or blocked.
 
-```js
+```ts
 const summary = engine.getCourtSchedulingSummary(courtRef);
 console.log(`Scheduled: ${summary.scheduledMinutes} min`);
 console.log(`Available: ${summary.availableMinutes} min`);
@@ -447,7 +462,7 @@ interface CourtSchedulingSummary {
 without reclassifying segments itself. Its values add up to the three bucket totals, and types with no time on the
 court are absent.
 
-```js
+```ts
 const { minutesByType } = engine.getCourtSchedulingSummary(courtRef);
 const practiceMinutes = minutesByType.PRACTICE ?? 0;
 ```
@@ -482,7 +497,7 @@ addPlanItem(item: Omit<PlanItem, 'planItemId'>): PlanItem
 
 Add a plan item to a day's plan. The `planItemId` is computed automatically. If an item with the same computed ID already exists, it is replaced. Emits `PLAN_CHANGED` and `STATE_CHANGED`.
 
-```js
+```ts
 const item = engine.addPlanItem({
   day: '2026-06-15',
   venueId: 'venue-1',
@@ -515,7 +530,7 @@ updatePlanItem(
 
 Update mutable fields on an existing plan item. Key fields (`day`, `venueId`, `eventId`, `drawId`, `roundNumber`) cannot be changed — use `movePlanItem` to change the day. Returns the updated item or `null`.
 
-```js
+```ts
 engine.updatePlanItem('2026-06-15|venue-1|event-ms|draw-1|R1', {
   notBeforeTime: '10:00',
   estimatedDurationMinutes: 120,
@@ -621,7 +636,7 @@ simulateBlocks(mutations: BlockMutation[], day?: DayId): SimulationResult
 
 Simulate mutations without applying them. Creates a disposable snapshot of the engine, applies mutations to it, and returns preview data. The real engine state is untouched — subscribers are not notified.
 
-```js
+```ts
 const preview = engine.simulateBlocks(
   [
     {
@@ -665,7 +680,7 @@ listCourtMeta(): CourtMeta[]
 
 Returns metadata for all courts in the tournament record.
 
-```js
+```ts
 const courts = engine.listCourtMeta();
 for (const court of courts) {
   console.log(`${court.name}: ${court.surface}, lights=${court.hasLights}`);
@@ -701,7 +716,7 @@ subscribe(listener: (event: EngineEvent) => void): () => void
 
 Subscribe to engine events. Returns an unsubscribe function.
 
-```js
+```ts
 const unsubscribe = engine.subscribe((event) => {
   if (event.type === 'BLOCKS_CHANGED') {
     renderTimeline();

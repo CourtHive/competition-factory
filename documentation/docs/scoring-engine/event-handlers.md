@@ -32,7 +32,7 @@ All handlers receive a `ScoringEventContext` containing the current matchUp stat
 
 Handlers can be set at construction time or updated at runtime:
 
-```js
+```ts
 // At construction
 const engine = new ScoringEngine({
   matchUpFormat: 'SET3-S:6/TB7',
@@ -101,7 +101,7 @@ scorer.addPoint({ winner: 1 }); // completed-match no-op
 
 ### Example: Live Scoreboard
 
-```js
+```ts
 const engine = new ScoringEngine({
   matchUpFormat: 'SET3-S:6/TB7',
   eventHandlers: {
@@ -137,7 +137,7 @@ See [Formats: what, how and scoring](../concepts/formats.md) for how `competitio
 
 ### Passing a competitionFormat
 
-```js
+```ts
 const engine = new ScoringEngine({
   competitionFormat: {
     competitionFormatName: 'INTENNSE Doubles',
@@ -174,7 +174,7 @@ const engine = new ScoringEngine({
       maxPerMatchUp: 3,
       timing: 'BETWEEN_GAMES',
     },
-    pointMultipliers: [{ condition: { result: 'Ace' }, multiplier: 2 }],
+    pointMultipliers: [{ condition: { results: ['Ace'] }, value: 2 }],
     serverRule: 'ALTERNATE_GAMES',
   },
 });
@@ -188,7 +188,7 @@ When a `competitionFormat` is provided, the engine automatically extracts the `m
 
 Access individual profiles from the competition format:
 
-```js
+```ts
 // Penalty types and escalation rules
 const penalties = engine.getPenaltyProfile();
 // { sport: 'INTENNSE', penaltyTypes: [...], escalation: [...] }
@@ -224,21 +224,21 @@ Point multipliers allow conditional scaling of point values. This is useful for 
 
 ### Setting Multipliers
 
-```js
+```ts
 // Via constructor
 const engine = new ScoringEngine({
   matchUpFormat: 'SET2XA-S:T10P',
-  pointMultipliers: [{ condition: { result: 'Ace' }, multiplier: 2 }],
+  pointMultipliers: [{ condition: { results: ['Ace'] }, value: 2 }],
 });
 
 // Or at runtime
-engine.setPointMultipliers([{ condition: { result: 'Ace' }, multiplier: 2 }]);
+engine.setPointMultipliers([{ condition: { results: ['Ace'] }, value: 2 }]);
 
 // Query current multipliers
 const multipliers = engine.getPointMultipliers();
 ```
 
-When `addPoint()` is called with a matching `result`, the multiplier is applied to the point value during score calculation.
+A multiplier is `{ condition: { results?, strokes? }, value }`. When `addPoint()` is called with a `result` (or `stroke`) the condition lists, the point is worth that multiplier's `value` instead of 1. Multipliers apply only where a point is a unit of the score, as in a points-based timed set (`T10P`); in a set whose points build games they are not consulted.
 
 ---
 
@@ -250,7 +250,7 @@ The ScoringEngine tracks team lineups and substitutions for doubles or team form
 
 Register the players a side has on court before processing points. This enables substitution tracking and per-point active player snapshots. The lineUp is the players on court, not the team's roster: a reserve comes on by substitution.
 
-```js
+```ts
 engine.setLineUp(1, [
   { participantId: 'player-A', participantName: 'Alice' },
   { participantId: 'player-B', participantName: 'Bob' },
@@ -266,7 +266,7 @@ The initial lineup is saved internally so the engine can reconstruct state durin
 
 ### Making Substitutions
 
-```js
+```ts
 const result = engine.substitute({
   sideNumber: 1,
   outParticipantId: 'player-B',
@@ -295,7 +295,7 @@ The competition format's `substitutionRules` do not refuse a substitution: a req
 out of time, a penalty removal) is the host's to allow. `evaluateSubstitution()` reports the rules a
 substitution made now would break, and the host decides:
 
-```js
+```ts
 engine.evaluateSubstitution();
 // { violations: ['MAX_PER_SEGMENT'] }
 ```
@@ -313,7 +313,7 @@ and has no state within a point.
 
 ### Querying Active Players
 
-```js
+```ts
 const active = engine.getActivePlayers();
 // { side1: ['player-A', 'player-E'], side2: ['player-C', 'player-D'] }
 // a side with no lineup set returns []
@@ -347,7 +347,7 @@ substitutions undone.
 
 In doubles, the `serverParticipantId` field on `addPoint()` tracks which specific participant within the serving side is serving. This goes beyond `server`/`serverSideNumber` (which only identifies the side) to record the individual player.
 
-```js
+```ts
 engine.addPoint({
   winningSide: 1,
   serverSideNumber: 1,
@@ -367,9 +367,11 @@ The `serverParticipantId` is stored on the `Point` record in match history, enab
 
 ## Score Value Override
 
-The `scoreValue` field on `addPoint()` overrides the default point increment (normally 1). This is useful for formats where certain points are worth more than others — for example, timed formats with power points or bonus scoring rules.
+The `scoreValue` field on `addPoint()` overrides the default point increment (normally 1) where a point is a unit of the score. This is useful for formats where certain points are worth more than others — for example, points-based timed formats with power points or bonus scoring rules. Where points build games (a standard set, a tennis-family timed set, its tiebreak) or in a combined total, a `scoreValue` other than 1 is refused with an error.
 
-```js
+```ts
+const engine = new ScoringEngine({ matchUpFormat: 'SET2XA-S:T10P' }); // points-based timed sets
+
 // Normal point — worth 1
 engine.addPoint({ winningSide: 1 });
 

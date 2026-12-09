@@ -82,7 +82,7 @@ not. Prefer `stages` until this is settled, and do not rely on `stageSequences` 
 
 The `category` field on an `awardProfile` uses `CategoryScope` to match against the event's competitive context:
 
-```js
+```ts
 category: {
   ageCategoryCodes: ['U18'],        // event.category.ageCategoryCode
   genders: ['MALE'],                // event.gender
@@ -105,7 +105,9 @@ Position points are determined by the participant's [`finishingPositionRange`](/
 
 For **main draw** and **consolation** stages:
 
-```js
+<!-- docs-fences:partial — the pipeline's internal accessor rule, shown for illustration; not a call a reader makes -->
+
+```ts
 const accessor = Math.max(...finishingPositionRange);
 ```
 
@@ -137,7 +139,9 @@ For **QUALIFYING** stages, the raw `finishingPositionRange` from the factory is 
 
 The pipeline automatically normalizes qualifying accessors using the participant's `finishingRound`:
 
-```js
+<!-- docs-fences:partial — the pipeline's internal normalization, shown for illustration; not a call a reader makes -->
+
+```ts
 if (rankingStage === QUALIFYING) {
   if (participantWon) {
     accessor = 1; // Qualifier
@@ -180,7 +184,7 @@ Per-win points are awarded when a participation has no position points (the acce
 
 ### Simple Per-Win
 
-```js
+```ts
 awardProfile: {
   pointsPerWin: 60, // flat value per match won
 }
@@ -188,7 +192,7 @@ awardProfile: {
 
 ### Level-Keyed Per-Win
 
-```js
+```ts
 awardProfile: {
   perWinPoints: {
     level: { 1: 300, 2: 225, 3: 150 }
@@ -200,7 +204,7 @@ awardProfile: {
 
 Caps the number of wins counted for per-win points per participant per draw:
 
-```js
+```ts
 awardProfile: {
   maxCountableMatches: 5,
   // or level-keyed:
@@ -214,7 +218,7 @@ When a participant has wins across multiple structures (e.g., qualifying + main 
 
 Champion and finalist bonuses based on the participant's best finishing position across all structures in a draw:
 
-```js
+```ts
 awardProfile: {
   bonusPoints: [
     { finishingPositions: [1], value: { level: { 6: 50, 7: 25 } } },
@@ -234,7 +238,7 @@ the doubles result). The output maps `personPoints` and `pairPoints`
 are mutually exclusive for any given doubles draw: exactly one of them
 holds the award.
 
-```js
+```ts
 rankingPolicy: {
   doublesAttribution: 'fullToEach', // 'splitEven' | 'teamOnly'
 }

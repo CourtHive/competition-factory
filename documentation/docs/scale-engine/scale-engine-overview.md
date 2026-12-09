@@ -32,8 +32,11 @@ The **ScaleEngine** is a stateful engine for computing, persisting, and aggregat
 
 ## Basic Usage
 
-```js
-import { scaleEngine } from 'competition-factory';
+```ts
+import { scaleEngine, fixtures } from 'competition-factory';
+const { generateRankingList } = scaleEngine;
+
+const rankingPolicy = fixtures.policies.POLICY_RANKING_POINTS_BASIC; // or your organisation's ranking policy
 
 // Load a tournament with completed matchUps
 scaleEngine.setState(tournamentRecord);
@@ -52,8 +55,9 @@ const result = scaleEngine.applyTournamentRankingPoints({
 });
 
 // Aggregate across multiple tournaments
-import { scaleEngine } from 'competition-factory';
-const { generateRankingList } = scaleEngine;
+const allTournamentAwards = Object.entries(personPoints).flatMap(([personId, awards]) =>
+  awards.map((award) => ({ ...award, personId })),
+); // and the same from the season's other tournaments
 
 const rankingList = generateRankingList({
   pointAwards: allTournamentAwards, // collected from multiple tournaments

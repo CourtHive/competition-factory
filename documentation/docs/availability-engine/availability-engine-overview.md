@@ -35,7 +35,7 @@ The **AvailabilityEngine** is a pure JavaScript state machine that models court 
 
 ## Basic Usage
 
-```js
+```ts
 import { AvailabilityEngine } from 'competition-factory';
 
 // Create and initialize
@@ -45,6 +45,9 @@ engine.init(tournamentRecord, {
   dayEndTime: '20:00',
   slotMinutes: 15,
 });
+
+// A CourtRef names a court by tournament, venue and court
+const [court1Ref, court2Ref] = venue.courts.map(({ courtId }) => ({ tournamentId, venueId, courtId }));
 
 // Paint a maintenance block on two courts
 const result = engine.applyBlock({

@@ -7,7 +7,7 @@ state**: what an operator has typed and chosen for one matchUp, before anything 
 courthive-components' score-entry dialog, published on its own entry point so a host with no DOM and no tournament
 engine (a mobile app, a worker, a server) can hold the same score state under the same rules.
 
-```js
+```ts
 import * as scoreEntry from 'competition-factory/score-entry-state';
 ```
 
@@ -28,8 +28,12 @@ as a `setMatchUpStatus` call.
 
 ## A score state, start to finish
 
-```js
+<!-- docs-fences:setup -->
+
+```ts
 import * as scoreEntry from 'competition-factory/score-entry-state';
+
+const disabledMatchUpStatuses = []; // the statuses the host's own SCORE action refuses
 
 // open a score state, empty or from a recorded matchUp
 let model = scoreEntry.createScoreEntryModel({
@@ -78,7 +82,7 @@ returns the **same** object, so a caller can tell a refusal from a change by ide
 
 The state engine reports what is wrong as data, and a host words it:
 
-```js
+```ts
 scoreEntry.scoreEntryIssue(model);
 // { code: 'TIEBREAK_CONTRADICTION', setIndex: 0, gamesWinner: 1 }
 // { code: 'INVALID_SET', setIndex: 1, message: '...' }   // the factory's own words
@@ -99,7 +103,7 @@ scoreEntry.endingRefusal('RETIRED', view); // 'ENDING_NEEDS_SCORE'
 - a clear is `{ score: { sets: [] }, clearStatusCodes: true }`, which removes the score and the reasons;
 - a format changed in the score state rides along as `matchUpFormat`.
 
-`setMatchUpStatus` writes the derived score strings into the outcome it is given, so pass a copy if you reuse it.
+`setMatchUpStatus` copies the outcome before it adds the derived score strings, so the outcome you pass is left as it was.
 
 ## Format editors (unreleased)
 
