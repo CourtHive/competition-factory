@@ -13,6 +13,7 @@ import {
   INVALID_SIDE_NUMBER,
   MISSING_VALUE,
   INVALID_SET_NUMBER,
+  INVALID_VALUES,
 } from '@Constants/errorConditionConstants';
 
 /**
@@ -33,6 +34,10 @@ export function submitScoreChange(params?: AnalyzeMatchUpArgs & { value?: number
   // 0 is a score: only an absent (or empty) value is missing
   if (value === undefined || value === null || value === '') {
     return { result: false, error: MISSING_VALUE };
+  }
+  // a set's game and tiebreak scores are numbers; only a game's point score may be a string ('30', 'A')
+  if (!params?.isGameValue && typeof value !== 'number') {
+    return { result: false, error: INVALID_VALUES };
   }
 
   const analysis = analyzeMatchUp(params);
