@@ -340,7 +340,7 @@ function constructPower2Blocks(params: {
   const blocks: SeedBlock[] = [];
 
   const { seedBlocks } = getSeedBlocks({
-    cluster: [CLUSTER, ADJACENT].includes(getSeedPattern(seedingProfile)),
+    cluster: isClusteredSeedPattern(seedingProfile),
     participantsCount: baseDrawSize,
     roundRobinGroupsCount,
   });
@@ -536,7 +536,14 @@ export function getNextSeedBlock(params) {
   }
 }
 
-export function getSeedPattern(seedingProfile) {
+export function getSeedPattern(seedingProfile?: SeedingProfile | SeedingProfileUnion) {
   if (typeof seedingProfile === 'string') return seedingProfile;
   if (typeof seedingProfile === 'object') return seedingProfile.positioning;
+  return undefined;
+}
+
+/** CLUSTER and its synonym ADJACENT keep each seed block's positions together */
+export function isClusteredSeedPattern(seedingProfile?: SeedingProfile | SeedingProfileUnion) {
+  const pattern = getSeedPattern(seedingProfile);
+  return pattern === CLUSTER || pattern === ADJACENT;
 }
