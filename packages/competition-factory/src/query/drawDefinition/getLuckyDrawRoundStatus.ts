@@ -1,5 +1,5 @@
 import { matchUpsOf, positionAssignmentsOf } from '@Helpers/drawTopology/structureMembers';
-import { calculateMatchUpMargin } from '@Query/matchUp/calculateMatchUpMargin';
+import { calculateMatchUpMargin, isNoMarginMatchUpStatus } from '@Query/matchUp/calculateMatchUpMargin';
 import { getSideDrawPosition } from '@Query/matchUps/getDrawPositionSides';
 import { isLuckyBasedDraw } from '@Query/drawDefinition/isLuckyBasedDraw';
 import { getRoundMatchUps } from '@Query/matchUps/getRoundMatchUps';
@@ -45,6 +45,8 @@ export type LuckyRoundInfo = {
   requiredLuckyLoserCount: number;
   advancingWinners?: LuckyParticipantInfo[];
   eligibleLosers?: LuckyParticipantInfo[];
+  /** losers by walkover or default: never ranked or selectable as lucky losers, but still sent on by LOSER links */
+  excludedLosers?: LuckyParticipantInfo[];
   consolidationLinks?: ConsolidationLinkInfo[];
 };
 
@@ -61,6 +63,16 @@ type GetLuckyDrawRoundStatusResult = {
   success?: boolean;
   error?: ErrorType;
 };
+
+const finiteOrUndefined = (value?: number) => (Number.isFinite(value) ? value : undefined);
+
+// narrowest defeat first; a margin that is not a finite number ranks below every real margin
+function byNarrowestMargin(a: LuckyParticipantInfo, b: LuckyParticipantInfo): number {
+  const marginA = Number.isFinite(a.margin) ? (a.margin as number) : -1;
+  const marginB = Number.isFinite(b.margin) ? (b.margin as number) : -1;
+  if (marginB !== marginA) return marginB - marginA;
+  return (b.setsWonByLoser ?? 0) - (a.setsWonByLoser ?? 0);
+}
 
 /**
  * Returns the status of each round in a lucky draw, identifying which rounds
@@ -232,10 +244,10 @@ export function getLuckyDrawRoundStatus({
         participantName,
         matchUpId: m.matchUpId,
         scoreString: m.score?.scoreStringSide1,
-        margin: result.margin ?? 0,
-        gameRatio: Number.isFinite(result.gameRatio) ? result.gameRatio : undefined,
-        pointRatio: Number.isFinite(result.pointRatio) ? result.pointRatio : undefined,
-        setRatio: Number.isFinite(result.setRatio) ? result.setRatio : undefined,
+        margin: finiteOrUndefined(result.margin),
+        gameRatio: finiteOrUndefined(result.gameRatio),
+        pointRatio: finiteOrUndefined(result.pointRatio),
+        setRatio: finiteOrUndefined(result.setRatio),
         gameDifferential: result.gameDifferential ?? 0,
         setsWonByLoser: result.setsWonByLoser ?? 0,
       };
@@ -277,11 +289,18 @@ export function getLuckyDrawRoundStatus({
     roundInfo.advancingWinners = advancingWinners;
 
     if (isPreFeedRound) {
-      // Eligible losers sorted by narrowest margin (only scored matchUps have losers)
+      // Eligible losers sorted by narrowest margin. Only scored matchUps have eligible losers: a participant who
+      // lost by walkover or default has no margin of defeat and is excluded from the ranked list.
+      const getLoserInfo = (m: MatchUp) => getParticipantInfo(m, m.winningSide === 1 ? 2 : 1);
+      const excludedLosers = completedMatchUps
+        .filter((m) => isNoMarginMatchUpStatus(m.matchUpStatus))
+        .map(getLoserInfo)
+        .filter((l): l is LuckyParticipantInfo => !!l);
+
       const losers = completedMatchUps
+        .filter((m) => !isNoMarginMatchUpStatus(m.matchUpStatus))
         .map((m) => {
-          const losingSideNumber = m.winningSide === 1 ? 2 : 1;
-          const info = getParticipantInfo(m, losingSideNumber);
+          const info = getLoserInfo(m);
           if (!info || !cumulativeMargin) return info;
 
           // Cumulative: average margin across all prior matchUps for this participant
@@ -310,12 +329,10 @@ export function getLuckyDrawRoundStatus({
           return info;
         })
         .filter((l): l is LuckyParticipantInfo => !!l)
-        .sort((a, b) => {
-          if ((b.margin ?? 0) !== (a.margin ?? 0)) return (b.margin ?? 0) - (a.margin ?? 0);
-          return (b.setsWonByLoser ?? 0) - (a.setsWonByLoser ?? 0);
-        });
+        .sort(byNarrowestMargin);
 
       roundInfo.eligibleLosers = losers;
+      roundInfo.excludedLosers = excludedLosers;
     }
 
     return roundInfo;
