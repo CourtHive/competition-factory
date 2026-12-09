@@ -20,7 +20,7 @@ const automatedPlayoffPositioningRecorded = recorded('automatedPlayoffPositionin
 const attachLineUpsRecorded = recorded('attachGeneratedLineUps', attachGeneratedLineUps);
 
 // constants and types
-import type { DrawDefinition, Event, Structure, Tournament } from '@Types/tournamentTypes';
+import type { DrawDefinition, Event, MatchUp, Structure, Tournament } from '@Types/tournamentTypes';
 import { MAIN, PLAY_OFF, QUALIFYING, WIN_RATIO } from '@Constants/drawDefinitionConstants';
 import { DOUBLES, SINGLES, TEAM } from '@Constants/matchUpTypes';
 import { TEAM_EVENT } from '@Constants/eventConstants';
@@ -461,7 +461,28 @@ function luckySelections(
   return awaitingLuckySelection.length ? { awaitingLuckySelection } : {};
 }
 
-export function completeDrawMatchUp(params) {
+type GenerateOutcomeArgs = Parameters<typeof generateOutcome>[0];
+type ScoreStringArgs = Parameters<typeof generateOutcomeFromScoreString>[0];
+type SetMatchUpStatusArgs = Parameters<typeof setMatchUpStatus>[0];
+
+/** one matchUp's completion; without a `tournamentRecord` (a mocksEngine draw) only the draw is written */
+type DrawMatchUpCompletion = {
+  matchUpStatusCode?: MatchUp['matchUpStatusCode'];
+  sideStatusCodes?: MatchUp['sideStatusCodes'];
+  matchUpStatusProfile?: GenerateOutcomeArgs['matchUpStatusProfile'];
+  policyDefinitions?: SetMatchUpStatusArgs['policyDefinitions'];
+  matchUpStatus?: ScoreStringArgs['matchUpStatus'];
+  winningSide?: ScoreStringArgs['winningSide'];
+  scoreString?: ScoreStringArgs['scoreString'];
+  random?: GenerateOutcomeArgs['random'];
+  targetMatchUp: HydratedMatchUp;
+  tournamentRecord?: Tournament;
+  drawDefinition: DrawDefinition;
+  matchUpFormat?: string;
+  event?: Event;
+};
+
+export function completeDrawMatchUp(params: DrawMatchUpCompletion) {
   const {
     matchUpStatusCode,
     sideStatusCodes,
@@ -503,7 +524,7 @@ export function completeDrawMatchUp(params) {
 }
 
 // NOTE: matchUpFormat must come from collectionDefinition in TEAM events
-function smartComplete(params) {
+function smartComplete(params: DrawMatchUpCompletion) {
   const {
     matchUpStatusProfile = {},
     tournamentRecord,

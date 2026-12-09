@@ -97,7 +97,7 @@ type SetMatchUpStatusArgs = {
   allowChangePropagation?: boolean;
   propagateExitStatus?: boolean;
   propagateRetirementAsExit?: boolean;
-  tournamentRecord: Tournament;
+  tournamentRecord?: Tournament;
   drawDefinition: DrawDefinition;
   disableAutoCalc?: boolean;
   enableAutoCalc?: boolean;
@@ -124,7 +124,8 @@ function resolveDrawDefinition(params: SetMatchUpStatusArgs, tournamentRecords: 
   // with nothing to find it BY there is nothing to look for, and the caller is told what is missing
   if (params.drawDefinition || (!params.drawId && !params.eventId)) return undefined;
 
-  const tournamentRecord = params.tournamentRecord ?? (params.tournamentId && tournamentRecords[params.tournamentId]);
+  const tournamentRecord =
+    params.tournamentRecord ?? (params.tournamentId ? tournamentRecords[params.tournamentId] : undefined);
   params.tournamentRecord ??= tournamentRecord;
 
   const result = findEvent({
@@ -780,7 +781,10 @@ function requestedMatchUpFormat(params: SetMatchUpStatusArgs) {
 }
 
 function resolveScoreFormat(params: SetMatchUpStatusArgs) {
-  return params.matchUpFormat ?? getMatchUpFormat(params)?.matchUpFormat;
+  if (params.matchUpFormat != null) return params.matchUpFormat;
+  // the hierarchy is read through the record; without one (a mocksEngine draw) only a passed format is known
+  const { tournamentRecord } = params;
+  return tournamentRecord ? getMatchUpFormat({ ...params, tournamentRecord })?.matchUpFormat : undefined;
 }
 
 /** A tally failure must be discovered before the score or stored position tallies are changed. */

@@ -1,19 +1,15 @@
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import { ConfigService } from '@nestjs/config';
 import { NestFactory } from '@nestjs/core';
+import { configureApp } from './configureApp';
 import { AppModule } from './app.module';
 import { Logger } from '@nestjs/common';
-import { json } from 'body-parser';
+
+import type { NestExpressApplication } from '@nestjs/platform-express';
 
 async function bootstrap() {
-  const app = await NestFactory.create(AppModule);
-  app.enableCors({
-    methods: ['GET', 'POST'],
-    allowedHeaders: '*',
-    origin: '*',
-  });
-
-  app.use(json({ limit: '8mb' }));
+  const app = await NestFactory.create<NestExpressApplication>(AppModule);
+  configureApp(app);
 
   const swaggerConfig = new DocumentBuilder()
     .setTitle('Competition Factory Server API')
