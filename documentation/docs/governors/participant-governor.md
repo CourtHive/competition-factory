@@ -793,7 +793,7 @@ const modifications = { notes };
 engine.modifyPenalty({ penaltyId, modifications });
 ```
 
-A `penaltyType` modification with a legacy label or misspelling (see [addPenalty](#addpenalty)) is rewritten to its code before it is stored, until 8.0.0.
+A `penaltyType` modification with a legacy label or misspelling is refused with `INVALID_VALUES`, as [addPenalty](#addpenalty) refuses one; `context.code` names the code to store.
 
 ---
 
