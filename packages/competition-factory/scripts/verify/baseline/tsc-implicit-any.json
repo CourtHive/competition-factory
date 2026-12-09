@@ -3,7 +3,6 @@
   "src/functions/global": 1,
   "src/helpers/drawTopology/roundRobin": 2,
   "src/mutate/publishing": 1,
-  "src/query/hierarchical/tieFormats": 1,
   "src/server": 1,
   "src/server/data/fileSystem": 4,
   "src/tests/standings/v1Reference": 166

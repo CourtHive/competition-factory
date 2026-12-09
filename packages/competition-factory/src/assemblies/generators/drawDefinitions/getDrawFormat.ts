@@ -57,17 +57,18 @@ export function getDrawFormat(params: DrawFormatArgs): ResultType & { tieFormat?
     const existingMainTieFormat = existingDrawDefinition?.structures?.find(({ stage }) => stage === MAIN)?.tieFormat;
 
     // look up tieFormatId in event.tieFormats[] if provided
-    const referencedTieFormat = tieFormatId && event?.tieFormats?.find((tf) => tf.tieFormatId === tieFormatId);
+    const referencedTieFormat = tieFormatId
+      ? event?.tieFormats?.find((tf) => tf.tieFormatId === tieFormatId)
+      : undefined;
 
     // resolve event tieFormat (handles both inline and tieFormatId reference)
     const eventTieFormat = getObjectTieFormat(event);
 
     // a tieFormatName selects, by its label, one of the tieFormats the event holds: event.tieFormats[], then event.tieFormat
-    const eventNamedTieFormat =
-      tieFormatName &&
-      // eslint-disable-next-line @typescript-eslint/prefer-nullish-coalescing -- a missing named format falls through to the inline event format
-      (event?.tieFormats?.find((tf) => tf.tieFormatName === tieFormatName) ||
-        (eventTieFormat?.tieFormatName === tieFormatName && eventTieFormat));
+    const eventNamedTieFormat = tieFormatName
+      ? (event?.tieFormats?.find((tf) => tf.tieFormatName === tieFormatName) ??
+        (eventTieFormat?.tieFormatName === tieFormatName ? eventTieFormat : undefined))
+      : undefined;
 
     // eslint-disable-next-line @typescript-eslint/prefer-nullish-coalescing -- an empty referenced format ID falls through to the other format sources
     tieFormat = tieFormat || referencedTieFormat || existingMainTieFormat || eventNamedTieFormat;
