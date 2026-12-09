@@ -495,9 +495,11 @@ export function getNextSeedBlock(params) {
   // when policy specifies that seedNumbers/seedValues must be unique
   const unplacedSeedNumbers = blockSeedNumbers.filter((seedNumber: number) => !placedSeedNumbers?.includes(seedNumber));
 
+  // a seed number with no participant assigned has no one to place
   const unplacedSeedNumberIds = seedAssignments
     ?.filter((assignment) => unplacedSeedNumbers.includes(assignment.seedNumber))
-    .map((assignment) => assignment.participantId);
+    .map((assignment) => assignment.participantId)
+    .filter((participantId): participantId is string => !!participantId);
 
   const duplicateSeedNumbers = appliedPolicies?.seeding?.duplicateSeedNumbers;
   const allowsDuplicateSeedNumbers = typeof duplicateSeedNumbers === 'boolean' ? duplicateSeedNumbers : true;
