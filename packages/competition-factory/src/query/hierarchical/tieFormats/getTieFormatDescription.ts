@@ -1,6 +1,7 @@
 import { DOUBLES_MATCHUP } from '@Constants/matchUpTypes';
+import type { ComparableTieFormat } from './compareTieFormats';
 
-export function getTieFormatDesc(tieFormat): {
+export function getTieFormatDesc(tieFormat?: ComparableTieFormat): {
   tieFormatName?: string;
   matchUpFormats?: string[];
   /** one descriptor per collection, `|`-joined; undefined for a tieFormat with no collectionDefinitions */

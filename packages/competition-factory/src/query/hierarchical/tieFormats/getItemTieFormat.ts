@@ -1,6 +1,23 @@
 import type { TieFormat } from '@Types/tournamentTypes';
 
-export function getItemTieFormat({ item, drawDefinition, structure, event }) {
+/** a matchUp or structure: its own tieFormat, or a reference to one its draw or event registers */
+type TieFormatItem = { tieFormat?: TieFormat; tieFormatId?: string; matchUpId?: string; structureId?: string };
+/** a draw or event: its own tieFormat and the formats it registers */
+type TieFormatHolder = { tieFormat?: TieFormat; tieFormatId?: string; tieFormats?: TieFormat[] };
+
+type GetItemTieFormatArgs = {
+  item?: TieFormatItem | null;
+  drawDefinition?: TieFormatHolder;
+  structure?: TieFormatItem;
+  event?: TieFormatHolder;
+};
+
+export function getItemTieFormat({
+  item,
+  drawDefinition,
+  structure,
+  event,
+}: GetItemTieFormatArgs): TieFormat | undefined {
   if (!item) return;
   if (item.tieFormat) return item.tieFormat;
 
@@ -30,4 +47,5 @@ export function getItemTieFormat({ item, drawDefinition, structure, event }) {
       ) ?? event?.tieFormats?.find((tf: Pick<TieFormat, 'tieFormatId'>) => structure.tieFormatId === tf.tieFormatId);
     if (structureTieFormat) return structureTieFormat;
   }
+  return undefined;
 }

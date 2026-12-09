@@ -70,6 +70,13 @@ function processMatchTiebreakRemoval({
   lastSet,
   NoAD,
   tiebreakTo,
+}: {
+  newScore: string;
+  scoreString: string;
+  lastMatchTiebreakOpenBracketIndex: number;
+  lastSet: KeyedSet;
+  NoAD?: boolean;
+  tiebreakTo?: number;
 }) {
   const opening = scoreString.slice(0, lastMatchTiebreakOpenBracketIndex + 1);
   const [priorSide1, priorSide2] = scoreString
@@ -91,7 +98,7 @@ function processMatchTiebreakRemoval({
     // side 1 holds the derived high score: it is derived again from what remains of the low score.
     // Without a match tiebreak target in the format there is nothing to derive it from, so the
     // remaining digits are kept as they stand
-    if (Number.isFinite(tiebreakTo)) {
+    if (typeof tiebreakTo === 'number' && Number.isFinite(tiebreakTo)) {
       const highScore = side2TiebreakScore + tiebreakMargin(tiebreakTo, NoAD);
       matchTiebreakScores[0] = Math.max(highScore, tiebreakTo);
     }
@@ -193,7 +200,7 @@ export function removeFromScore({ analysis, scoreString, sets }: RemoveFromScore
     scoreString,
   });
 
-  const index = lastNumericIndex(scoreString);
+  const index = lastDigitIndex(scoreString);
   if (index >= 0) {
     newScore = scoreString.slice(0, index);
     const { isTiebreakEntry: openSetTiebreak } = testTiebreakEntry({
@@ -206,7 +213,7 @@ export function removeFromScore({ analysis, scoreString, sets }: RemoveFromScore
         scoreString: newScore,
       });
     const lastNewScoreChar = newScore?.length ? newScore[newScore.length - 1].trim() : undefined;
-    const remainingNumbers = newScore && !isNaN(lastNewScoreChar);
+    const remainingNumbers = newScore && !isNaN(Number(lastNewScoreChar));
     let isIncompleteScore = analysis.isIncompleteSetScore;
 
     if (isMatchTiebreak && openMatchTiebreak) {
@@ -267,10 +274,10 @@ export function testTiebreakEntry({
   return { isTiebreakEntry, lastOpenBracketIndex };
 }
 
-export function checkValidMatchTiebreak({ scoreString }) {
+export function checkValidMatchTiebreak({ scoreString }: { scoreString?: string }) {
   if (!scoreString) return false;
   const lastScoreChar = scoreString?.[scoreString.length - 1].trim();
-  const isNumericEnding = scoreString && !isNaN(lastScoreChar);
+  const isNumericEnding = scoreString && !isNaN(Number(lastScoreChar));
 
   const [open, close] = MATCH_TIEBREAK_BRACKETS.split('');
   const splitScore = scoreString.split('');
@@ -280,7 +287,12 @@ export function checkValidMatchTiebreak({ scoreString }) {
   return isNumericEnding && lastOpenBracketIndex > lastCloseBracketIndex && lastJoinerIndex > lastOpenBracketIndex;
 }
 
-export function lastNumericIndex(str) {
+// -1 when there is no digit
+function lastDigitIndex(str: string): number {
+  return lastNumericIndex(str) ?? -1;
+}
+
+export function lastNumericIndex(str: string) {
   const arr = str.split('');
   const arrayIndices = arr.reduce((a: number[], e: string, i: number) => {
     if (e.match(/\d+/g)) a.push(i);
@@ -289,17 +301,23 @@ export function lastNumericIndex(str) {
   return arrayIndices.pop();
 }
 
-export function getHighTiebreakValue(params?) {
+type HighTiebreakValueArgs = { lowValue?: number; NoAD?: boolean; tiebreakTo?: number };
+export function getHighTiebreakValue(params?: HighTiebreakValueArgs) {
   const { lowValue = 0, NoAD = false, tiebreakTo } = params ?? {};
-  const winBy = tiebreakMargin(parseInt(tiebreakTo), NoAD);
-  if (lowValue + 1 >= tiebreakTo) {
+  // parseInt reads its argument as a string: an absent target is NaN
+  const target = Number.parseInt(String(tiebreakTo));
+  const winBy = tiebreakMargin(target, NoAD);
+  if (lowValue + 1 >= target) {
     return lowValue + winBy;
   }
-  return parseInt(tiebreakTo);
+  return target;
 }
 
-export function getMatchUpWinner({ matchUpFormat, matchUpStatus, winningSide, sets }) {
-  const matchUpScoringFormat: any = parse(matchUpFormat);
+type MatchUpWinnerArgs = Pick<ScoreEntryState, 'matchUpFormat' | 'matchUpStatus' | 'winningSide'> & {
+  sets?: KeyedSet[];
+};
+export function getMatchUpWinner({ matchUpFormat, matchUpStatus, winningSide, sets }: MatchUpWinnerArgs) {
+  const matchUpScoringFormat: any = matchUpFormat ? parse(matchUpFormat) : undefined;
   const { bestOf } = matchUpScoringFormat ?? {};
 
   let matchUpWinningSide;
@@ -317,9 +335,9 @@ export function getMatchUpWinner({ matchUpFormat, matchUpStatus, winningSide, se
       },
       [0, 0],
     );
-    matchUpWinningSide = sideScores?.indexOf(scoreGoal) + 1 || undefined;
+    matchUpWinningSide = sideScores ? sideScores.indexOf(scoreGoal) + 1 || undefined : undefined;
   }
-  if (WINNING_STATUSES.includes(matchUpStatus) && winningSide) {
+  if (!!matchUpStatus && WINNING_STATUSES.includes(matchUpStatus) && winningSide) {
     matchUpWinningSide = winningSide;
   }
   return { matchUpWinningSide };

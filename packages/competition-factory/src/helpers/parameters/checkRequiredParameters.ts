@@ -94,9 +94,11 @@ type RequiredParams = {
   resolve?: any;
 }[];
 
-const validators = {
-  [ONLINE_RESOURCE]: (value: object) =>
-    intersection(Object.keys(value), [RESOURCE_SUB_TYPE, RESOURCE_TYPE, IDENTIFIER]).length === 3,
+// looked up by any parameter name: a name without a validator reads undefined
+const validators: Partial<Record<string, (value: unknown) => boolean>> = {
+  // reached only for a present object (the OBJECT type check runs first); an array names none of these keys
+  [ONLINE_RESOURCE]: (value: unknown) =>
+    isObject(value) && intersection(Object.keys(value), [RESOURCE_SUB_TYPE, RESOURCE_TYPE, IDENTIFIER]).length === 3,
   [UUIDS]: (value: unknown) => !value || (Array.isArray(value) && value.every(isString)),
   [TIE_FORMAT]: (value: unknown) => !validateTieFormat({ tieFormat: value }).error,
   [EVENT_TYPE]: (value: unknown) => ([SINGLES, DOUBLES, TEAM] as readonly unknown[]).includes(value),

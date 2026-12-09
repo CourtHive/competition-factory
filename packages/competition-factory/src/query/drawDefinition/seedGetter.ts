@@ -16,6 +16,7 @@ import { INVALID_SEED_POSITION, MISSING_STRUCTURE } from '@Constants/errorCondit
 import type {
   ContainerStructure,
   DrawDefinition,
+  Event,
   SeedAssignment,
   SeedingProfileUnion,
   Structure,
@@ -293,6 +294,8 @@ export function getSeedBlockPattern({
       blockPattern: divisionGroupings,
       index: i,
     });
+    // the pattern holds each of 1..size once, so every seed group index has a sub-block; a missing one is a fault
+    if (!relativePositions) throw new Error(`seed block pattern has no sub-block for seed group ${i}`);
     seedGroup.forEach((seedNumber: number, j) => {
       const blockIndex = i % 2 ? drawPositionBlocks.length - j - 1 : j;
       const block = drawPositionBlocks[blockIndex].slice();
@@ -340,7 +343,7 @@ function constructPower2Blocks(params: {
   const blocks: SeedBlock[] = [];
 
   const { seedBlocks } = getSeedBlocks({
-    cluster: [CLUSTER, ADJACENT].includes(getSeedPattern(seedingProfile)),
+    cluster: isClusteredSeedPattern(seedingProfile),
     participantsCount: baseDrawSize,
     roundRobinGroupsCount,
   });
@@ -413,12 +416,26 @@ export function isValidSeedPosition({
   return validSeedPositions.includes(drawPosition);
 }
 
-export function getNextSeedBlock(params) {
+type GetNextSeedBlockArgs = {
+  seedingProfile?: SeedingProfile | SeedingProfileUnion;
+  provisionalPositioning?: boolean;
+  seedBlockInfo?: SeedBlockInfo;
+  drawDefinition?: DrawDefinition;
+  returnAllProxies?: boolean;
+  random?: () => number;
+  randomize?: boolean;
+  structureId?: string;
+  // passed by the positioning callers; the next seed block does not depend on it
+  event?: Event;
+};
+
+export function getNextSeedBlock(params: GetNextSeedBlockArgs) {
   const { provisionalPositioning, drawDefinition, seedingProfile, seedBlockInfo, structureId, randomize, random } =
     params;
 
   const { structure } = findStructure({ drawDefinition, structureId });
-  const { seedAssignments } = getStructureSeedAssignments({
+  // every return of getStructureSeedAssignments carries an array (empty on a refusal), so the default never applies
+  const { seedAssignments = [] } = getStructureSeedAssignments({
     returnAllProxies: params.returnAllProxies,
     provisionalPositioning,
     drawDefinition,
@@ -432,7 +449,7 @@ export function getNextSeedBlock(params) {
 
   const { appliedPolicies } = getAppliedPolicies({ drawDefinition });
   const validSeedBlocks =
-    seedBlockInfo?.validSeedBlocks ||
+    seedBlockInfo?.validSeedBlocks ??
     (structure &&
       getValidSeedBlocks({
         returnAllProxies: params.returnAllProxies,
@@ -484,7 +501,7 @@ export function getNextSeedBlock(params) {
       if (participantId) selectedParticipantIds.push(participantId);
       return participantId;
     })
-    .filter(Boolean);
+    .filter((participantId): participantId is string => !!participantId);
 
   const placedSeedNumbers = seedAssignments
     ?.filter((assignment) => placedSeedParticipantIds?.includes(assignment.participantId))
@@ -495,9 +512,11 @@ export function getNextSeedBlock(params) {
   // when policy specifies that seedNumbers/seedValues must be unique
   const unplacedSeedNumbers = blockSeedNumbers.filter((seedNumber: number) => !placedSeedNumbers?.includes(seedNumber));
 
+  // a seed number with no participant assigned has no one to place
   const unplacedSeedNumberIds = seedAssignments
     ?.filter((assignment) => unplacedSeedNumbers.includes(assignment.seedNumber))
-    .map((assignment) => assignment.participantId);
+    .map((assignment) => assignment.participantId)
+    .filter((participantId): participantId is string => !!participantId);
 
   const duplicateSeedNumbers = appliedPolicies?.seeding?.duplicateSeedNumbers;
   const allowsDuplicateSeedNumbers = typeof duplicateSeedNumbers === 'boolean' ? duplicateSeedNumbers : true;
@@ -534,7 +553,14 @@ export function getNextSeedBlock(params) {
   }
 }
 
-export function getSeedPattern(seedingProfile) {
+export function getSeedPattern(seedingProfile?: SeedingProfile | SeedingProfileUnion) {
   if (typeof seedingProfile === 'string') return seedingProfile;
   if (typeof seedingProfile === 'object') return seedingProfile.positioning;
+  return undefined;
+}
+
+/** CLUSTER and its synonym ADJACENT keep each seed block's positions together */
+export function isClusteredSeedPattern(seedingProfile?: SeedingProfile | SeedingProfileUnion) {
+  const pattern = getSeedPattern(seedingProfile);
+  return pattern === CLUSTER || pattern === ADJACENT;
 }

@@ -4,6 +4,7 @@ import { firstClassOrExtension } from '@Helpers/extensions/firstClassOrExtension
 // constants and types
 import { BYE, completedMatchUpStatuses } from '@Constants/matchUpStatusConstants';
 import { ROUND_TARGET } from '@Constants/extensionConstants';
+import type { StructureSortConfig } from '@Types/factoryTypes';
 import { MatchUp, Structure } from '@Types/tournamentTypes';
 import {
   aggregateOrder,
@@ -14,7 +15,11 @@ import {
   MAIN,
 } from '@Constants/drawDefinitionConstants';
 
-export function structureSort(a: Structure | undefined, b: Structure | undefined, config?): number {
+export function structureSort(
+  a: Structure | undefined,
+  b: Structure | undefined,
+  config?: StructureSortConfig,
+): number {
   const getRoundTarget = (element: Structure | undefined) =>
     firstClassOrExtension({ element, attribute: 'roundTarget', name: ROUND_TARGET });
 
@@ -25,7 +30,11 @@ export function structureSort(a: Structure | undefined, b: Structure | undefined
   const orderProtocol = finish || aggregate || stageOrder;
 
   const isMain1 = (s: Structure | undefined) => s?.stage === MAIN && s?.stageSequence === 1;
-  const protocolSequence = (s): number => (isMain1(s) ? -1 : orderProtocol[s?.stage]);
+  const protocolSequence = (s: Structure | undefined): number => {
+    if (isMain1(s)) return -1;
+    // a structure without a stage has no place in the protocol: NaN, as reading an absent key gave
+    return s?.stage ? orderProtocol[s.stage] : NaN;
+  };
 
   // a round robin is a CONTAINER: its matchUps and positionAssignments live on its groups
   const structureMatchUps = (s?: Structure): MatchUp[] => {
@@ -55,10 +64,15 @@ export function structureSort(a: Structure | undefined, b: Structure | undefined
   );
 }
 
-export function getMinFinishingPositionRange(structure): number {
+/** the fields read: a structure's matchUps, of which a round robin container has none of its own */
+type FinishingRangeStructure = { matchUps?: Pick<MatchUp, 'finishingPositionRange'>[] };
+
+export function getMinFinishingPositionRange(structure?: Structure | FinishingRangeStructure): number {
+  const matchUps: FinishingRangeStructure['matchUps'] =
+    structure && 'matchUps' in structure ? structure.matchUps : undefined;
   // only matchUps with a winner range count; a structure with none has a minimum of 0
-  const sums = (structure?.matchUps ?? [])
-    .map((matchUp: MatchUp) => matchUp.finishingPositionRange?.winner ?? [])
+  const sums = (matchUps ?? [])
+    .map((matchUp) => matchUp.finishingPositionRange?.winner ?? [])
     .filter((range: number[]) => range.length)
     .map((range: number[]) => range.reduce((a, b) => a + b, 0));
   return sums.length ? Math.min(...sums) : 0;

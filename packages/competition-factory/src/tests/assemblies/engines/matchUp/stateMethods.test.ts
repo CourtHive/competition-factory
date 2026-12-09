@@ -37,9 +37,9 @@ describe('stateMethods', () => {
       setState(matchUp);
 
       const retrieved = getMatchUp();
-      expect(retrieved.matchUpId).toBe('m1');
-      expect(retrieved.sides).toHaveLength(2);
-      expect(retrieved.score.sets).toHaveLength(1);
+      expect(retrieved?.matchUpId).toBe('m1');
+      expect(retrieved?.sides).toHaveLength(2);
+      expect(retrieved?.score?.sets).toHaveLength(1);
     });
 
     // Array handling
@@ -69,7 +69,7 @@ describe('stateMethods', () => {
       setState(matchUps as any);
 
       // a list selects its first matchUp, as an ID map does
-      expect(getMatchUp().matchUpId).toBe('m1');
+      expect(getMatchUp()?.matchUpId).toBe('m1');
     });
 
     it('handles array with matchUps missing matchUpId', () => {
@@ -153,7 +153,7 @@ describe('stateMethods', () => {
 
       // Retrieved should not be affected
       const retrieved = getMatchUp();
-      expect(retrieved.sides[0].sideNumber).toBe(1);
+      expect(retrieved?.sides?.[0].sideNumber).toBe(1);
     });
 
     it('does not deep copy when deepCopyOption is false', () => {
@@ -169,7 +169,7 @@ describe('stateMethods', () => {
 
       // Retrieved SHOULD be affected (no deep copy)
       const retrieved = getMatchUp();
-      expect(retrieved.sides[0].sideNumber).toBe(999);
+      expect(retrieved?.sides?.[0].sideNumber).toBe(999);
     });
 
     it('deep copies array elements when deepCopyOption is true', () => {
@@ -236,7 +236,7 @@ describe('stateMethods', () => {
       setState({ matchUpId: 'm1', roundNumber: 1 });
       setState({ matchUpId: 'm1', roundNumber: 2 });
 
-      expect(getMatchUp().roundNumber).toBe(2);
+      expect(getMatchUp()?.roundNumber).toBe(2);
       expect(getMatchUps()).toHaveLength(1);
     });
 
@@ -246,7 +246,7 @@ describe('stateMethods', () => {
       setState({ matchUpId: 'm3', roundNumber: 3 });
 
       expect(getMatchUps()).toHaveLength(3);
-      expect(getMatchUp().matchUpId).toBe('m3'); // Last one set
+      expect(getMatchUp()?.matchUpId).toBe('m3'); // Last one set
     });
 
     it('preserves all matchUps when adding new ones', () => {
@@ -269,8 +269,8 @@ describe('stateMethods', () => {
       setState({ matchUpId: 'm1', roundNumber: 1 });
 
       const matchUp = getMatchUp();
-      expect(matchUp.matchUpId).toBe('m1');
-      expect(matchUp.roundNumber).toBe(1);
+      expect(matchUp?.matchUpId).toBe('m1');
+      expect(matchUp?.roundNumber).toBe(1);
     });
 
     it('returns the first matchUp set from an array', () => {
@@ -280,17 +280,18 @@ describe('stateMethods', () => {
       ] as any);
 
       // a list selects its first matchUp
-      expect(getMatchUp().matchUpId).toBe('m1');
+      expect(getMatchUp()?.matchUpId).toBe('m1');
     });
 
     it('returns reference to matchUp (not deep copy)', () => {
       setState({ matchUpId: 'm1', sides: [{ sideNumber: 1 }] });
 
-      const retrieved = getMatchUp();
-      retrieved.sides[0].sideNumber = 999;
+      const side = getMatchUp()?.sides?.[0];
+      if (!side) throw new Error('the stored matchUp has no side');
+      side.sideNumber = 999;
 
       // getMatchUp returns reference, so it IS affected
-      expect(getMatchUp().sides[0].sideNumber).toBe(999);
+      expect(getMatchUp()?.sides?.[0].sideNumber).toBe(999);
     });
   });
 
@@ -343,7 +344,7 @@ describe('stateMethods', () => {
       reset();
       setState({ matchUpId: 'm2', roundNumber: 2 });
 
-      expect(getMatchUp().matchUpId).toBe('m2');
+      expect(getMatchUp()?.matchUpId).toBe('m2');
       expect(getMatchUps()).toHaveLength(1);
     });
 
@@ -368,18 +369,19 @@ describe('stateMethods', () => {
       setState({ matchUpId: 'm1', roundNumber: 1, sides: [] });
 
       const state = getState();
-      expect(state.matchUpId).toBe('m1');
-      expect(state.roundNumber).toBe(1);
+      expect(state?.matchUpId).toBe('m1');
+      expect(state?.roundNumber).toBe(1);
     });
 
     it('returns deep copy of state', () => {
       setState({ matchUpId: 'm1', sides: [{ sideNumber: 1 }] });
 
-      const state = getState();
-      state.sides[0].sideNumber = 999;
+      const side = getState()?.sides?.[0];
+      if (!side) throw new Error('the copied matchUp has no side');
+      side.sideNumber = 999;
 
       // Original should not be affected
-      expect(getMatchUp().sides[0].sideNumber).toBe(1);
+      expect(getMatchUp()?.sides?.[0].sideNumber).toBe(1);
     });
 
     it('returns undefined when no state set', () => {
@@ -424,21 +426,21 @@ describe('stateMethods', () => {
       setState({ matchUpId: 'm1', roundNumber: 1 });
 
       const state = getState({});
-      expect(state.matchUpId).toBe('m1');
+      expect(state?.matchUpId).toBe('m1');
     });
 
     it('handles undefined params', () => {
       setState({ matchUpId: 'm1', roundNumber: 1 });
 
       const state = getState();
-      expect(state.matchUpId).toBe('m1');
+      expect(state?.matchUpId).toBe('m1');
     });
 
     it('handles null params', () => {
       setState({ matchUpId: 'm1', roundNumber: 1 });
 
       const state = getState(null);
-      expect(state.matchUpId).toBe('m1');
+      expect(state?.matchUpId).toBe('m1');
     });
   });
 
@@ -446,7 +448,7 @@ describe('stateMethods', () => {
     it('handles complete workflow', () => {
       // Set initial state
       setState({ matchUpId: 'm1', roundNumber: 1 });
-      expect(getMatchUp().matchUpId).toBe('m1');
+      expect(getMatchUp()?.matchUpId).toBe('m1');
 
       // a list replaces the stored matchUps and selects its first
       setState([
@@ -456,7 +458,7 @@ describe('stateMethods', () => {
       expect(getMatchUps()).toHaveLength(2);
 
       const state = getState();
-      expect(state.matchUpId).toBe('m2');
+      expect(state?.matchUpId).toBe('m2');
 
       // Reset
       reset();
@@ -472,8 +474,8 @@ describe('stateMethods', () => {
 
       // Both should still exist in state
       expect(getMatchUps()).toHaveLength(2);
-      expect(first.matchUpId).toBe('m1');
-      expect(second.matchUpId).toBe('m2');
+      expect(first?.matchUpId).toBe('m1');
+      expect(second?.matchUpId).toBe('m2');
     });
 
     it('handles complex nested structures', () => {
@@ -507,8 +509,8 @@ describe('stateMethods', () => {
       setState(complexMatchUp);
 
       const retrieved = getMatchUp();
-      expect(retrieved.sides[0].participant.person.standardName).toBe('John Doe');
-      expect(retrieved.score.sets[0].games).toHaveLength(1);
+      expect(retrieved?.sides?.[0]).toMatchObject({ participant: { person: { standardName: 'John Doe' } } });
+      expect(retrieved?.score?.sets?.[0].games).toHaveLength(1);
     });
   });
 });
