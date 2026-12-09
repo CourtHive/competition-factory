@@ -1,5 +1,6 @@
 import { setTournamentInfoPublishState } from '@Mutate/timeItems/publishTournamentInfo';
 import { nonTeamTieFormatRefusal } from '@Validators/nonTeamTieFormat';
+import { checkSuppliedUnifiedIds } from '@Mutate/base/unifiedIds';
 import { stampCreation } from '@Mutate/extensions/stampDefaults';
 import { eventTypeRefusal } from '@Validators/eventTypeRefusal';
 import { transitionStatus } from './transitionStatus';
@@ -247,14 +248,18 @@ export function activateFromSanctioning({
 
   const { proposal } = sanctioningRecord;
 
-  // each proposal becomes an event, so one whose eventType is not an EventTypeEnum member is refused; and a tieFormat
-  // describes a TEAM tie, so a proposal of another type that carries one (an amendment can set it) is refused; both
-  // before the record is built or the sanctioning record moves to ACTIVE
+  // each proposal becomes an event, so one whose eventType is not an EventTypeEnum member is refused; a tieFormat
+  // describes a TEAM tie, so a proposal of another type that carries one (an amendment can set it) is refused; and
+  // supplied eventOtherIds are held to the Unified*ID rule (each names its organisationId, at most one isOrigin) that
+  // addEvent and modifyEvent enforce (the proposal writers refuse them too; this catches a proposal stored before they
+  // did). All before the record is built or the sanctioning record moves to ACTIVE
   for (const eventProposal of proposal.events ?? []) {
     const typeRefusal = eventTypeRefusal(eventProposal.eventType);
     if (typeRefusal) return typeRefusal;
     const tieFormatRefusal = nonTeamTieFormatRefusal(eventProposal, eventProposal.eventType);
     if (tieFormatRefusal) return tieFormatRefusal;
+    const otherIdsCheck = checkSuppliedUnifiedIds(eventProposal.eventOtherIds);
+    if (otherIdsCheck?.error) return otherIdsCheck;
   }
 
   // --- Generate tournamentRecord ---

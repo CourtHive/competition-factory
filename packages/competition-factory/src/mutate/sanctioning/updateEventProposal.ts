@@ -1,5 +1,6 @@
 import { nonTeamTieFormatRefusal } from '@Validators/nonTeamTieFormat';
 import { categoryTypeRefusal } from '@Validators/categoryTypeRefusal';
+import { checkSuppliedUnifiedIds } from '@Mutate/base/unifiedIds';
 import { eventTypeRefusal } from '@Validators/eventTypeRefusal';
 import { nowIso } from '@Tools/clock';
 
@@ -45,6 +46,9 @@ export function updateEventProposal({ sanctioningRecord, eventProposalId, update
   const updated = { ...event, ...safeUpdates };
   const tieFormatRefusal = nonTeamTieFormatRefusal(updated, updated.eventType);
   if (tieFormatRefusal) return tieFormatRefusal;
+  // its eventOtherIds become the event's: each names its organisationId, and at most one carries isOrigin
+  const otherIdsCheck = checkSuppliedUnifiedIds(safeUpdates.eventOtherIds);
+  if (otherIdsCheck?.error) return otherIdsCheck;
   Object.assign(event, safeUpdates);
 
   sanctioningRecord.updatedAt = nowIso();
