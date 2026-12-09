@@ -50,12 +50,17 @@ function primitiveToNumber(value: unknown): number | undefined {
   return Number.isFinite(parsed) ? parsed : undefined;
 }
 
-type RatingAccessors = Partial<Record<string, { accessor?: string; accessors?: string[] }>>;
+type RatingAccessors = Partial<Record<string, { accessor?: string }>>;
 
-function accessorsFor({ accessor, scaleName }: ResolveScaleValueParams): string[] {
-  const params = scaleName ? (ratingsParameters as RatingAccessors)[scaleName] : undefined;
-  const candidates = [accessor, params?.accessor, ...(params?.accessors ?? [])];
-  return candidates.filter((candidate): candidate is string => typeof candidate === 'string' && !!candidate);
+/**
+ * The one property an object scale value is read from: the explicit accessor, else the scale's declared `accessor`.
+ * A scale's `accessors` list names every property its values carry (WTN's `confidence`, DUPR's `reliabilityScore`),
+ * not alternative ratings, so it is never read.
+ */
+function accessorFor({ accessor, scaleName }: ResolveScaleValueParams): string | undefined {
+  if (accessor) return accessor;
+  const declared = scaleName ? (ratingsParameters as RatingAccessors)[scaleName]?.accessor : undefined;
+  return declared || undefined;
 }
 
 /**
@@ -63,32 +68,20 @@ function accessorsFor({ accessor, scaleName }: ResolveScaleValueParams): string[
  *
  * Accepts a primitive (`12.48`, `'12.48'`) or an accessor-keyed object
  * (`{ utrRating: '12.48' }`, `{ duprRating: 4.5, reliabilityScore: 80 }`).
- * For objects the accessor is resolved in order: the explicit `accessor`
- * argument, then the scale's declared `accessor`/`accessors` from
- * `ratingsParameters`, and only then the first property that yields a number.
- * That last fallback is a convenience for unknown scales; prefer passing
- * `scaleName` so a multi-property scale (WTN carries both `wtnRating` and
- * `confidence`) cannot resolve to the wrong field.
+ * An object is read ONLY at its accessor: the explicit `accessor` argument,
+ * else the scale's declared `accessor` from `ratingsParameters`. When there is
+ * no accessor, or the value has nothing numeric at it, the rating is
+ * indeterminate (`undefined`) — a sibling attribute is never read in its place
+ * (WTN `{ confidence: 80 }` is not a rating of 80).
  */
 export function resolveScaleValueNumber(scaleValue: unknown, params: ResolveScaleValueParams = {}): number | undefined {
   const primitive = primitiveToNumber(scaleValue);
   if (primitive !== undefined) return primitive;
   if (!scaleValue || typeof scaleValue !== 'object') return undefined;
 
-  const source = scaleValue as Record<string, unknown>;
-  for (const accessor of accessorsFor(params)) {
-    const resolved = primitiveToNumber(source[accessor]);
-    if (resolved !== undefined) return resolved;
-  }
-
-  // Unknown scale shape: take the first property that resolves. Arrays are not
-  // a scale value shape and are excluded so an index never reads as a rating.
-  if (Array.isArray(scaleValue)) return undefined;
-  for (const value of Object.values(source)) {
-    const resolved = primitiveToNumber(value);
-    if (resolved !== undefined) return resolved;
-  }
-  return undefined;
+  const accessor = accessorFor(params);
+  if (!accessor || Array.isArray(scaleValue)) return undefined;
+  return primitiveToNumber((scaleValue as Record<string, unknown>)[accessor]);
 }
 
 /**
