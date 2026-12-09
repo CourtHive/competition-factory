@@ -76,14 +76,14 @@ export function getTieFormat({
         drawDefinition,
         structure,
         event,
-      }) ||
+      }) ??
       getItemTieFormat({
         item: structure,
         drawDefinition,
         structure,
         event,
-      }) ||
-      getObjectTieFormat(drawDefinition, event) ||
+      }) ??
+      getObjectTieFormat(drawDefinition, event) ??
       getObjectTieFormat(event);
   } else if (drawDefinition && structureId) {
     if (!structure) {
@@ -97,8 +97,8 @@ export function getTieFormat({
         drawDefinition,
         structure,
         event,
-      }) ||
-      getObjectTieFormat(drawDefinition, event) ||
+      }) ??
+      getObjectTieFormat(drawDefinition, event) ??
       getObjectTieFormat(event);
   } else {
     tieFormat = getObjectTieFormat(drawDefinition, event) || getObjectTieFormat(event);

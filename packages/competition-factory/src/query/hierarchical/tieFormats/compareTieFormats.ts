@@ -188,7 +188,7 @@ function keyCollectionDefinitions(collectionDefinitions?: ComparableTieFormat['c
   );
 }
 
-function getCollectionsValue(definitions): CollectionsValue {
+function getCollectionsValue(definitions: ReturnType<typeof keyCollectionDefinitions>): CollectionsValue {
   const invalidValues: { collectionId: string }[] = [];
   const assignmentValues: CollectionsValue['assignmentValues'] = [];
   let totalMatchUps = 0;
@@ -209,16 +209,18 @@ function getCollectionsValue(definitions): CollectionsValue {
 
     const valueKeys = (Object.keys(valueAssignments) as (keyof typeof valueAssignments)[]).filter(
       (key) =>
-        ![undefined, null].includes(valueAssignments[key]) &&
-        (!Array.isArray(valueAssignments[key]) || valueAssignments[key].length > 0),
+        valueAssignments[key] != null && (!Array.isArray(valueAssignments[key]) || valueAssignments[key].length > 0),
     );
     if (valueKeys.length !== 1) invalidValues.push({ collectionId });
 
     const valueKey = valueKeys[0];
     if (valueKey) {
+      // valueKeys holds only the keys whose value is given, so the value is never null here
       const value =
-        valueKey === 'collectionValueProfiles' ? Object.values(collectionValueProfiles) : valueAssignments[valueKey];
-      assignmentValues.push({ valueKey, value });
+        valueKey === 'collectionValueProfiles'
+          ? Object.values(collectionValueProfiles ?? [])
+          : valueAssignments[valueKey];
+      if (value != null) assignmentValues.push({ valueKey, value });
     }
 
     // a comparable collection may omit its count: it then contributes no matchUps
@@ -235,9 +237,10 @@ function getCollectionsValue(definitions): CollectionsValue {
       );
 
     if (matchUpCount) {
-      if (isConvertableInteger(matchUpValue)) return total + matchUpValue * matchUpCount;
-      if (isConvertableInteger(scoreValue)) return total + scoreValue * matchUpCount;
-      if (isConvertableInteger(setValue)) return total + setValue * matchUpCount;
+      // isConvertableInteger also admits an integer string, which multiplication coerces to its number
+      if (isConvertableInteger(matchUpValue)) return total + Number(matchUpValue) * matchUpCount;
+      if (isConvertableInteger(scoreValue)) return total + Number(scoreValue) * matchUpCount;
+      if (isConvertableInteger(setValue)) return total + Number(setValue) * matchUpCount;
       // a collection given no value (reported in invalidValues) is worth nothing, as it is when scored
       return total + (collectionValue ?? 0);
     }
