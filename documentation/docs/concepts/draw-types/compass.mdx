@@ -23,8 +23,8 @@ The draw operates as a cascading series of consolation structures:
 | South     | S            | West Round 1 losers            |
 | Northeast | NE           | East Round 3 losers            |
 | Northwest | NW           | North Round 1 losers           |
-| Southwest | SW           | South Round 1 losers           |
-| Southeast | SE           | West Round 2 losers            |
+| Southwest | SW           | West Round 2 losers            |
+| Southeast | SE           | South Round 1 losers           |
 
 ```text
 East (Main)
@@ -34,13 +34,13 @@ East (Main)
 
 West
   R1 losers --> South
-  R2 losers --> Southeast
+  R2 losers --> Southwest
 
 North
   R1 losers --> Northwest
 
 South
-  R1 losers --> Southwest
+  R1 losers --> Southeast
 ```
 
 <BrowserOnly>
@@ -61,7 +61,7 @@ South
           {
             id: 'west',
             structureName: 'West',
-            stage: 'CONSOLATION',
+            stage: 'PLAY_OFF',
             structureType: 'SINGLE_ELIMINATION',
             drawSize: 16,
             position: { x: 400, y: 40 },
@@ -69,7 +69,7 @@ South
           {
             id: 'north',
             structureName: 'North',
-            stage: 'CONSOLATION',
+            stage: 'PLAY_OFF',
             structureType: 'SINGLE_ELIMINATION',
             drawSize: 8,
             position: { x: 400, y: 210 },
@@ -77,7 +77,7 @@ South
           {
             id: 'ne',
             structureName: 'Northeast',
-            stage: 'CONSOLATION',
+            stage: 'PLAY_OFF',
             structureType: 'SINGLE_ELIMINATION',
             drawSize: 4,
             position: { x: 400, y: 380 },
@@ -85,7 +85,7 @@ South
           {
             id: 'south',
             structureName: 'South',
-            stage: 'CONSOLATION',
+            stage: 'PLAY_OFF',
             structureType: 'SINGLE_ELIMINATION',
             drawSize: 8,
             position: { x: 680, y: 40 },
@@ -93,7 +93,7 @@ South
           {
             id: 'sw',
             structureName: 'Southwest',
-            stage: 'CONSOLATION',
+            stage: 'PLAY_OFF',
             structureType: 'SINGLE_ELIMINATION',
             drawSize: 4,
             position: { x: 680, y: 210 },
@@ -101,7 +101,7 @@ South
           {
             id: 'nw',
             structureName: 'Northwest',
-            stage: 'CONSOLATION',
+            stage: 'PLAY_OFF',
             structureType: 'SINGLE_ELIMINATION',
             drawSize: 4,
             position: { x: 680, y: 380 },
@@ -109,7 +109,7 @@ South
           {
             id: 'se',
             structureName: 'Southeast',
-            stage: 'CONSOLATION',
+            stage: 'PLAY_OFF',
             structureType: 'SINGLE_ELIMINATION',
             drawSize: 4,
             position: { x: 960, y: 40 },
@@ -155,7 +155,7 @@ South
           {
             id: 'e5',
             sourceNodeId: 'west',
-            targetNodeId: 'se',
+            targetNodeId: 'sw',
             linkType: 'LOSER',
             sourceRoundNumber: 2,
             targetRoundNumber: 1,
@@ -173,7 +173,7 @@ South
           {
             id: 'e7',
             sourceNodeId: 'south',
-            targetNodeId: 'sw',
+            targetNodeId: 'se',
             linkType: 'LOSER',
             sourceRoundNumber: 1,
             targetRoundNumber: 1,
@@ -191,7 +191,7 @@ The number of structures generated depends on the draw size. Smaller draws may p
 
 The factory defines compass structure attributes in the `COMPASS_ATTRIBUTES` constant, which maps link paths to structure names and abbreviations:
 
-```js
+```ts
 COMPASS_ATTRIBUTES = {
   0: { name: 'East', abbreviation: 'E' },
   '0-1': { name: 'West', abbreviation: 'W' },
@@ -212,7 +212,7 @@ COMPASS_ATTRIBUTES = {
 
 ## Generation
 
-```js
+```ts
 const { drawDefinition } = engine.generateDrawDefinition({
   drawSize: 16,
   drawType: 'COMPASS',

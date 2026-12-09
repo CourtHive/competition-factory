@@ -1,5 +1,6 @@
 import { addFinishingRounds } from '@Query/structure/addFinishingRounds';
 import { buildRound } from '@Generators/drawDefinitions/buildRound';
+import { discardedIds, releasePooledIds } from '@Tools/drawIdPools';
 import { generateRange } from '@Tools/arrays';
 import { isPowerOf2 } from '@Tools/math';
 
@@ -17,7 +18,6 @@ type TreeMatchUpsArgs = {
   idPrefix?: string;
   drawSize: number;
   isMock?: boolean;
-  uuids?: (string | undefined)[];
 };
 
 type TreeMatchUpsReturn = {
@@ -39,7 +39,6 @@ export function treeMatchUps({
   idPrefix,
   drawSize,
   isMock,
-  uuids,
 }: TreeMatchUpsArgs): TreeMatchUpsReturn {
   if (isNaN(drawSize) || drawSize < 2 || (qualifyingPositions && drawSize <= qualifyingPositions)) {
     return { matchUps: [], roundsCount: 0 };
@@ -79,7 +78,6 @@ export function treeMatchUps({
     matchUps,
     isMock,
     nodes,
-    uuids,
   }));
   roundNumber++;
 
@@ -97,7 +95,6 @@ export function treeMatchUps({
       idPrefix,
       matchUps,
       isMock,
-      uuids,
     }));
     roundNumber++;
   }
@@ -121,7 +118,10 @@ export function treeMatchUps({
     // subtract one to account for the last ++
     roundLimit = roundNumber - 1;
   } else {
-    matchUps = matchUps.filter((matchUp) => roundLimit && (matchUp.roundNumber ?? 0) <= roundLimit);
+    const kept = matchUps.filter((matchUp) => roundLimit && (matchUp.roundNumber ?? 0) <= roundLimit);
+    // the rounds beyond the limit are not played: their ids go back to a supplied pool
+    if (kept.length < matchUps.length) releasePooledIds('matchUp', discardedIds(matchUps, kept));
+    matchUps = kept;
   }
 
   return { drawSize, matchUps, roundsCount, roundLimit };

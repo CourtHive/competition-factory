@@ -98,8 +98,9 @@ All losers from every round of the main draw feed into the consolation structure
 ```text
 Main Draw:
   Round 1 losers --> Consolation Round 1
-  Round 2 losers --> Consolation Round 3
-  Round 3 losers --> Consolation Round 5
+  Round 2 losers --> Consolation Round 2
+  Round 3 losers --> Consolation Round 4
+  Round 4 losers --> Consolation Round 6
   ...
 ```
 
@@ -195,15 +196,17 @@ Main draw losers feed into the consolation structure through the Round of 16.
 
 ### CURTIS_CONSOLATION (CURTIS)
 
-A Curtis consolation draw includes two consolation structures. Each consolation structure is fed by two rounds from the main draw, plus a 3-4 playoff:
+A Curtis consolation draw includes two consolation structures, `Consolation 1` and `Consolation 2`. Each consolation
+structure is fed by two rounds from the main draw. A 3-4 playoff structure (`Play Off`, fed by the semifinal losers) is
+added for draw sizes 4 to 16 and above 32; at drawSize 32 every fed round goes to the two consolation structures and
+there is no playoff. For drawSize 32:
 
 ```text
-Main Draw:
-  Round 1 losers --> Consolation A, Round 1
-  Round 2 losers --> Consolation A, Round 2
-  Round 3 losers --> Consolation B, Round 1
-  Round 4 losers --> Consolation B, Round 2
-  + 3-4 Playoff
+Main:
+  Round 1 losers --> Consolation 1, Round 1
+  Round 2 losers --> Consolation 1, Round 2
+  Round 3 losers --> Consolation 2, Round 1
+  Round 4 losers --> Consolation 2, Round 2
 ```
 
 <BrowserOnly>
@@ -215,7 +218,7 @@ Main Draw:
         nodes: [
           {
             id: 'main',
-            structureName: 'Main Draw',
+            structureName: 'Main',
             stage: 'MAIN',
             structureType: 'SINGLE_ELIMINATION',
             drawSize: 32,
@@ -223,7 +226,7 @@ Main Draw:
           },
           {
             id: 'cons-a',
-            structureName: 'Consolation A',
+            structureName: 'Consolation 1',
             stage: 'CONSOLATION',
             structureType: 'FEED_IN',
             drawSize: 24,
@@ -231,19 +234,11 @@ Main Draw:
           },
           {
             id: 'cons-b',
-            structureName: 'Consolation B',
+            structureName: 'Consolation 2',
             stage: 'CONSOLATION',
             structureType: 'FEED_IN',
             drawSize: 6,
             position: { x: 400, y: 220 },
-          },
-          {
-            id: 'playoff',
-            structureName: '3-4 Playoff',
-            stage: 'PLAY_OFF',
-            structureType: 'SINGLE_ELIMINATION',
-            drawSize: 2,
-            position: { x: 720, y: 130 },
           },
         ],
         edges: [
@@ -303,7 +298,7 @@ The factory provides shorthand aliases for commonly used consolation types:
 
 ## Generation
 
-```js
+```ts
 import { drawDefinitionConstants } from 'competition-factory';
 const { FIRST_MATCH_LOSER_CONSOLATION } = drawDefinitionConstants;
 

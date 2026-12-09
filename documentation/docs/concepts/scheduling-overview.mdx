@@ -8,14 +8,15 @@ Scheduling is the process of assigning **dates**, **venues**, **courts**, and **
 
 ## Core Concepts
 
-### TimeItems Architecture
+### Schedule on the MatchUp
 
-In [CODES](/docs/data-standards#codes), scheduling information is attached to matchUps as `timeItems` rather than stored in a centralized schedule object. This decentralized approach provides several advantages:
+In [CODES](/docs/data-standards#codes), scheduling information is attached to each matchUp, as its first-class `schedule` (`scheduledDate`, `scheduledTime`, `venueId`, `courtId`, `courtOrder`, …), rather than stored in a centralized schedule object. Each write replaces the attribute's previous value: no history of earlier placements is kept. (Records written before 8.0 kept placement in `matchUp.timeItems`; those are still read.) This decentralized approach provides several advantages:
 
 - **No orphaned schedules**: When draws or structures are deleted, their scheduling information is automatically removed
-- **Granular control**: Each matchUp independently tracks its scheduling history
-- **Audit trail**: TimeItems preserve the complete scheduling history including modifications
-- **Flexible querying**: Schedules are derived on-demand by interrogating matchUp timeItems
+- **Granular control**: Each matchUp independently carries its own placement
+- **Flexible querying**: Schedules are derived on-demand by reading each matchUp's schedule
+
+The start and end of play (`SCHEDULE.TIME.START`, `SCHEDULE.TIME.END`, with stops and resumes) remain [time items](./timeItems.md) on the matchUp.
 
 ### Scheduling Methods
 
@@ -139,15 +140,15 @@ This approach allows matches of different durations to be efficiently scheduled 
 
 MatchUps progress through several scheduling states:
 
-| State              | Description                                     | TimeItem Type             |
-| ------------------ | ----------------------------------------------- | ------------------------- |
-| **Unscheduled**    | No scheduling information                       | None                      |
-| **Date Assigned**  | Has `scheduledDate` but no time                 | `SCHEDULE.DATE`           |
-| **Time Assigned**  | Has `scheduledDate` and `scheduledTime`         | `SCHEDULE.TIME`           |
-| **Venue Assigned** | Assigned to a venue (may or may not have court) | `SCHEDULE.VENUE`          |
-| **Court Assigned** | Assigned to a specific court                    | `SCHEDULE.COURT`          |
-| **In Progress**    | Match has started                               | `STATUS.${matchUpStatus}` |
-| **Completed**      | Match has finished                              | `STATUS.COMPLETE`         |
+| State              | Description                                     | Recorded as                                                                         |
+| ------------------ | ----------------------------------------------- | ----------------------------------------------------------------------------------- |
+| **Unscheduled**    | No scheduling information                       | None                                                                                |
+| **Date Assigned**  | Has `scheduledDate` but no time                 | `schedule.scheduledDate`                                                            |
+| **Time Assigned**  | Has `scheduledDate` and `scheduledTime`         | `schedule.scheduledTime`                                                            |
+| **Venue Assigned** | Assigned to a venue (may or may not have court) | `schedule.venueId`                                                                  |
+| **Court Assigned** | Assigned to a specific court                    | `schedule.courtId` (and `schedule.courtOrder`)                                      |
+| **In Progress**    | Match has started                               | `matchUpStatus: IN_PROGRESS`; a recorded start is a `SCHEDULE.TIME.START` time item |
+| **Completed**      | Match has finished                              | a completed `matchUpStatus` (`COMPLETED`, `RETIRED`, `WALKOVER`, …)                 |
 
 :::note Scheduling Flexibility
 A matchUp can have a date/time without a venue/court (for preliminary schedules), or a venue/court without a specific time (for on-site day-of scheduling).
@@ -160,7 +161,7 @@ The system enforces multiple types of constraints:
 ### Hard Constraints (Must Be Satisfied)
 
 - **Court availability**: Matches can only be scheduled when courts are available
-- **Match dependencies**: Later rounds can't be scheduled before earlier rounds complete
+- **Match dependencies**: A later-round match is placed after the matches that feed it are placed, plus their recovery time (the feeding matches need not be completed)
 - **Venue capacity**: Can't schedule more simultaneous matches than available courts
 - **Time feasibility**: Match must fit within court availability window
 

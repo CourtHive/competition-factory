@@ -9,6 +9,7 @@ import { categoryTypeRefusal } from '@Validators/categoryTypeRefusal';
 import { decorateResult } from '@Functions/global/decorateResult';
 import { getFlightProfile } from '@Query/event/getFlightProfile';
 import { validateCategory } from '@Validators/validateCategory';
+import { checkUnifiedIds } from '@Mutate/base/unifiedIds';
 import { normalizeGender } from '@Helpers/coercedGender';
 import { setEventDates } from './setEventDates';
 import { isMixed } from '@Validators/isMixed';
@@ -115,6 +116,12 @@ export function modifyEvent(params: ModifyEventArgs): ResultType {
   // refusal must come before it
   const entryProfileResult = mergeEntryProfile({ event, entryProfile: eventUpdates.entryProfile, stack });
   if (entryProfileResult.error) return entryProfileResult;
+
+  // the same rule every Unified*ID grain enforces: each entry names its organisationId, at most one carries isOrigin
+  if (eventUpdates.eventOtherIds !== undefined && eventUpdates.eventOtherIds !== null) {
+    const otherIdsCheck = checkUnifiedIds(eventUpdates.eventOtherIds);
+    if (otherIdsCheck?.error) return decorateResult({ result: otherIdsCheck, stack });
+  }
 
   const dateResult = dateUpdates({ ...params, stack });
   if (dateResult.error) return dateResult;

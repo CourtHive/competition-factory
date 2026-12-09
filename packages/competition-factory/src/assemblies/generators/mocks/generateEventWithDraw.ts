@@ -14,7 +14,7 @@ import { applyOutcomes } from '@Mutate/simulation/applyOutcomes';
 import { getParticipantId } from '@Functions/global/extractors';
 import { isValidExtension } from '@Validators/isValidExtension';
 import { addExtension } from '@Mutate/extensions/addExtension';
-import { generateParticipants } from './generateParticipants';
+import { generatePooledParticipants } from './generateParticipants';
 import { countedGenders } from './generatePersons';
 import { definedAttributes } from '@Tools/definedAttributes';
 import { rebuildPairsAsMixed } from './rebuildPairsAsMixed';
@@ -197,7 +197,7 @@ function generateEventParticipants({
   let teamShape: ReturnType<typeof teamParticipantsShape> | undefined;
 
   // MIXED DOUBLES: every PAIR must contain one MALE and one FEMALE member.
-  // Without this, generatePersons hands generateParticipants a random mix
+  // Without this, generatePersons hands generatePooledParticipants a random mix
   // and the sequential pair-builder produces same-sex pairs that then fail
   // checkValidEntries → ERR_INVALID_ENTRIES. Request balanced counts here
   // and re-pair the generated individuals at the bottom of this function.
@@ -232,7 +232,7 @@ function generateEventParticipants({
     kind: 'D',
   });
 
-  const result = generateParticipants({
+  const result = generatePooledParticipants({
     ...participantsProfile,
     // the draw's own count wins, zero included
     scaledParticipantsCount: drawProfile.scaledParticipantsCount ?? participantsProfile.scaledParticipantsCount,

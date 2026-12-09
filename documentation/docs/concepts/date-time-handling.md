@@ -65,34 +65,34 @@ implementation of each helper — but new code should reach for the module that 
 
 The `dateTime` object on `tools` provides functions for working with dates and times:
 
-```js
+```ts
 import { tools } from 'competition-factory';
 ```
 
 ### Core Functions
 
-| Function                                         | Description                                      |
-| ------------------------------------------------ | ------------------------------------------------ |
-| `dateTime.formatDate(date, separator?, order?)`  | Format a Date object to string                   |
-| `dateTime.extractDate(dateTimeString)`           | Extract `YYYY-MM-DD` from a datetime string      |
-| `dateTime.extractTime(dateTimeString)`           | Extract `HH:MM` from a datetime string           |
-| `dateTime.addDays(date, days)`                   | Add days to a date                               |
-| `dateTime.addWeek(date)`                         | Add 7 days to a date                             |
-| `dateTime.addMinutesToTimeString(time, minutes)` | Add minutes to an `HH:MM` string                 |
-| `dateTime.sameDay(date1, date2)`                 | Check if two dates are the same calendar day     |
-| `dateTime.isISODateString(value)`                | Validate ISO 8601 date/datetime string           |
-| `dateTime.isValidEmbargoDate(value)`             | Validate ISO 8601 datetime **with timezone**     |
-| `dateTime.isDate(value)`                         | Check if value is a Date object                  |
-| `dateTime.isTimeString(value)`                   | Validate `HH:MM` format                          |
-| `dateTime.timeStringMinutes(time)`               | Convert `HH:MM` to total minutes                 |
-| `dateTime.offsetDate(dateString)`                | Create a Date from an ISO date string (required) |
-| `dateTime.offsetTime(isoString)`                 | Get timezone offset in milliseconds (required)   |
-| `dateTime.getUTCdateString(dateOrString)`        | Get `YYYY-MM-DD` in UTC (required)               |
-| `dateTime.timeUTC(dateOrString)`                 | Get UTC timestamp in milliseconds (required)     |
+| Function                                         | Description                                        |
+| ------------------------------------------------ | -------------------------------------------------- |
+| `dateTime.formatDate(date, separator?, order?)`  | Format a Date object to string                     |
+| `dateTime.extractDate(dateTimeString)`           | Extract `YYYY-MM-DD` from a datetime string        |
+| `dateTime.extractTime(dateTimeString)`           | Extract `HH:MM` from a datetime string             |
+| `dateTime.addDays(date, days)`                   | Add days to a date                                 |
+| `dateTime.addWeek(date)`                         | Add 7 days to a date                               |
+| `dateTime.addMinutesToTimeString(time, minutes)` | Add minutes to an `HH:MM` string                   |
+| `dateTime.sameDay(date1, date2)`                 | Check if two dates are the same calendar day       |
+| `dateTime.isISODateString(value)`                | Validate ISO 8601 date/datetime string             |
+| `dateTime.isValidEmbargoDate(value)`             | Validate ISO 8601 datetime **with timezone**       |
+| `dateTime.isDate(value)`                         | Check if value is a Date object                    |
+| `dateTime.isTimeString(value)`                   | Validate `HH:MM` format                            |
+| `dateTime.timeStringMinutes(time)`               | Convert `HH:MM` to total minutes                   |
+| `dateTime.offsetDate(dateString)`                | Date shifted by the host's local offset (required) |
+| `dateTime.offsetTime(isoString)`                 | Epoch ms of that shifted Date (required)           |
+| `dateTime.getUTCdateString(dateOrString)`        | Get `YYYY-MM-DD` in UTC (required)                 |
+| `dateTime.timeUTC(dateOrString)`                 | Get UTC timestamp in milliseconds (required)       |
 
 ### Date Range Generation
 
-```js
+```ts
 import { tools } from 'competition-factory';
 
 const dates = tools.generateDateRange('2024-06-10', '2024-06-15');
@@ -103,7 +103,7 @@ const dates = tools.generateDateRange('2024-06-10', '2024-06-15');
 
 `isValidEmbargoDate` ensures a value is a valid ISO 8601 datetime string that includes timezone context. This is enforced automatically by all publishing methods, but is also available for pre-validation:
 
-```js
+```ts
 tools.dateTime.isValidEmbargoDate('2024-06-15T10:00:00Z'); // true — UTC
 tools.dateTime.isValidEmbargoDate('2024-06-15T10:00:00+05:30'); // true — offset
 tools.dateTime.isValidEmbargoDate('2024-06-15T10:00:00'); // false — no timezone
@@ -117,7 +117,7 @@ See [Embargo and Scheduled Rounds](/docs/concepts/publishing/publishing-embargo)
 
 The `timeZone` object on `tools` provides timezone-aware operations using `Intl.DateTimeFormat`. These functions handle DST transitions correctly and work in all modern JavaScript runtimes.
 
-```js
+```ts
 import { tools } from 'competition-factory';
 ```
 
@@ -125,7 +125,7 @@ import { tools } from 'competition-factory';
 
 Tournament records can specify a `localTimeZone` (IANA timezone identifier). The factory validates this value on creation using `isValidIANATimeZone`:
 
-```js
+```ts
 tools.timeZone.isValidIANATimeZone('America/New_York'); // true
 tools.timeZone.isValidIANATimeZone('Europe/London'); // true
 tools.timeZone.isValidIANATimeZone('UTC'); // true
@@ -135,7 +135,7 @@ tools.timeZone.isValidIANATimeZone('Not/A/Zone'); // false
 
 When creating a tournament record with an invalid `localTimeZone`, the factory returns an `INVALID_TIME_ZONE` error:
 
-```js
+```ts
 const result = engine.createTournamentRecord({
   tournamentName: 'Example Open',
   localTimeZone: 'Invalid/Zone',
@@ -147,7 +147,7 @@ const result = engine.createTournamentRecord({
 
 `getTimeZoneOffsetMinutes` returns the UTC offset in minutes for a timezone at a specific instant, correctly accounting for DST:
 
-```js
+```ts
 // Winter: EST is UTC-5 (-300 minutes)
 tools.timeZone.getTimeZoneOffsetMinutes('America/New_York', new Date('2024-01-15T12:00:00Z'));
 // -300
@@ -173,7 +173,7 @@ These functions convert between "local time at a venue" and absolute UTC timesta
 
 **Wall-clock to UTC:**
 
-```js
+```ts
 // "3:00 AM in New York on June 20" → UTC
 tools.timeZone.wallClockToUTC('2024-06-20', '03:00', 'America/New_York');
 // '2024-06-20T07:00:00.000Z' (EDT = UTC-4)
@@ -185,7 +185,7 @@ tools.timeZone.wallClockToUTC('2024-01-15', '03:00', 'America/New_York');
 
 **UTC to wall-clock:**
 
-```js
+```ts
 // UTC → "what time is it in New York?"
 tools.timeZone.utcToWallClock('2024-06-20T07:00:00.000Z', 'America/New_York');
 // { date: '2024-06-20', time: '03:00' }
@@ -199,7 +199,7 @@ tools.timeZone.utcToWallClock('2024-06-21T03:00:00.000Z', 'America/New_York');
 
 `toEmbargoUTC` is a convenience function that converts wall-clock time to a validated UTC embargo string, ready to pass to any publishing method:
 
-```js
+```ts
 const embargo = tools.timeZone.toEmbargoUTC('2024-06-15', '08:00', 'America/New_York');
 // '2024-06-15T12:00:00.000Z'
 
@@ -217,11 +217,10 @@ engine.publishOrderOfPlay({
 
 Combine `localTimeZone` from the tournament record with `toEmbargoUTC` for a complete workflow:
 
-```js
+```ts
 // Get the tournament's timezone
 const { tournamentInfo } = engine.getTournamentInfo();
-const { localTimeZone } = tournamentInfo;
-// e.g. 'America/New_York'
+const localTimeZone = tournamentInfo.localTimeZone ?? 'UTC'; // e.g. 'America/New_York'
 
 // Admin says "make the draw visible at 9 AM local time on June 15"
 const embargo = tools.timeZone.toEmbargoUTC('2024-06-15', '09:00', localTimeZone);
@@ -247,9 +246,9 @@ console.log(`Embargo lifts at ${time} on ${date} (${localTimeZone})`);
 
 Tournament records track dates as `YYYY-MM-DD` strings. Validation is applied on creation and when modifying dates:
 
-```js
+```ts
 // startDate, endDate, and activeDates are validated as ISO date strings
-engine.createTournamentRecord({
+engine.newTournamentRecord({
   tournamentName: 'Summer Open',
   startDate: '2024-06-10',
   endDate: '2024-06-16',
@@ -277,9 +276,9 @@ engine.setTournamentDates({
 
 `activeDates` can be set at creation time via `createTournamentRecord` or later via `setTournamentDates`. Events also support `activeDates` via `setEventDates`.
 
-```js
+```ts
 // Set activeDates at creation — startDate/endDate provided explicitly
-engine.createTournamentRecord({
+engine.newTournamentRecord({
   startDate: '2024-06-10',
   endDate: '2024-06-16',
   activeDates: ['2024-06-10', '2024-06-12', '2024-06-14', '2024-06-16'],
@@ -287,7 +286,7 @@ engine.createTournamentRecord({
 
 // Set activeDates at creation — startDate/endDate derived automatically
 // startDate becomes '2024-06-10', endDate becomes '2024-06-16'
-engine.createTournamentRecord({
+engine.newTournamentRecord({
   activeDates: ['2024-06-10', '2024-06-12', '2024-06-14', '2024-06-16'],
 });
 
@@ -296,40 +295,44 @@ engine.setTournamentDates({
   activeDates: ['2024-06-10', '2024-06-11', '2024-06-14', '2024-06-16'],
 });
 
-// Set event-level activeDates
+// Set event-level activeDates (an event takes the tournament's dates when it is added)
+const { event } = engine.addEvent({ event: { eventName: 'Singles' } });
 engine.setEventDates({
-  eventId,
+  eventId: event.eventId,
   activeDates: ['2024-06-10', '2024-06-14'],
 });
 ```
 
 ### Scheduling
 
-Match scheduling uses `YYYY-MM-DD` for dates and `HH:MM` for times. The scheduling system stores these as [Time Items](/docs/concepts/timeItems) with full timestamps:
+Match scheduling uses `YYYY-MM-DD` for dates and `HH:MM` for times. `scheduledDate` and `scheduledTime` are stored
+first-class on `matchUp.schedule` as given (`{ scheduledDate: '2026-06-03', scheduledTime: '14:30' }`), with no time
+zone and no Time Item:
 
-```js
+```ts
 engine.addMatchUpScheduleItems({
   matchUpId,
   drawId,
   schedule: {
-    scheduledDate: '2024-06-15',
+    scheduledDate: '2026-06-03', // within the tournament's dates
     scheduledTime: '14:30',
-    courtId: 'court-5',
+    courtId,
   },
 });
 ```
 
 ### Time Items
 
-All temporal records use ISO 8601 format. `createdAt` is auto-generated with timezone context:
+`createdAt` is auto-generated as an ISO 8601 UTC timestamp. A start or end time is stored in `itemValue` as it was
+given: `schedule: { startTime: '2024-06-15T14:05:00Z' }` stores the timestamp with its zone, `startTime: '14:05'`
+stores `'14:05'` with no zone. No `itemDate` is set:
 
-```js
-{
+```ts
+const startTimeItem = {
   itemType: 'SCHEDULE.TIME.START',
-  itemValue: '2024-06-15T14:05:00Z',      // Always includes timezone
-  itemDate: '2024-06-15',                   // YYYY-MM-DD
-  createdAt: '2024-06-15T14:05:00.000Z',   // Auto-generated
-}
+  itemValue: '2024-06-15T14:05:00Z', // as given: an HH:MM start time is stored as '14:05'
+  createdAt: '2024-06-15T14:05:00.000Z', // auto-generated
+};
 ```
 
 See [Time Items](/docs/concepts/timeItems) for the complete temporal data reference.

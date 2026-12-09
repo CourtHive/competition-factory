@@ -179,10 +179,12 @@ export function getMatchUpScheduleDetails(params: GetMatchUpScheduleDetailsArgs)
           // overwrite with publishStatus attributes
           scheduleAttributes,
         );
-        schedule = attributeFilter({
-          source: schedule,
-          template,
-        });
+        schedule = withholdDerivedTimes(
+          attributeFilter({
+            source: schedule,
+            template,
+          }),
+        );
       }
     }
   }
@@ -195,6 +197,32 @@ export function getMatchUpScheduleDetails(params: GetMatchUpScheduleDetailsArgs)
     undefined;
 
   return { schedule, endDate };
+}
+
+/**
+ * Fields figured from the scheduled date and time follow what the display settings leave of them: a published
+ * schedule that hides the time carries no `isoDateString` with the time in it, and no time after recovery reckoned
+ * from it. An `isoDateString` is refigured from the date and time left visible (the date alone when the time is
+ * hidden; nothing when both are). A recovery window reckoned from a recorded end of play stays while that end is shown.
+ */
+function withholdDerivedTimes(schedule: HydratedMatchUpSchedule): HydratedMatchUpSchedule {
+  const { scheduledDate, scheduledTime, endTime } = schedule;
+  if ('isoDateString' in schedule) {
+    const isoDateString = getIsoDateString({ scheduledDate, scheduledTime });
+    if (isoDateString) schedule.isoDateString = isoDateString;
+    else delete schedule.isoDateString;
+  }
+  if (!endTime) {
+    if (!scheduledTime) {
+      delete schedule.timeAfterRecovery;
+      delete schedule.typeChangeTimeAfterRecovery;
+    }
+    if (!scheduledDate && !scheduledTime) {
+      delete schedule.dateAfterRecovery;
+      delete schedule.typeChangeDateAfterRecovery;
+    }
+  }
+  return schedule;
 }
 
 function buildFullSchedule({

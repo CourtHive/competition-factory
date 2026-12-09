@@ -92,8 +92,9 @@ The `-S:` section describes how each segment is scored:
 | `O{outs}`                   | Outs-based segment (baseball/wiffle ball)      | `-S:O3` (3 outs per team per inning)              |
 
 **`@RALLY`** identifies rally scoring: `SET3-S:TB11@RALLY` is best of three games to 11, win by two,
-and `SET3-S:TB11NOAD@RALLY` the same won by one. In point scoring it suppresses automatic server
-derivation for the modified set. Omitting it does not enforce side-out scoring: the engine accepts
+and `SET3-S:TB11NOAD@RALLY` the same won by one. In point scoring it turns on server derivation for the
+modified set: the rally winner serves next. A tiebreak-only set without it derives no server (a point records a
+server only when the caller supplies one). Omitting it does not enforce side-out scoring: the engine accepts
 and counts a receiving-side winner under either format. A side-out host supplies only scoring points
 and tracks non-scoring rallies/service changes itself. See [format support](../scoring-engine/format-support.md). `NOAD` is written **before** the modifier; a modifier cannot contain `NOAD`, so
 `TB11@RALLYNOAD` is refused rather than read as a modifier named `RALLYNOAD`. A modifier is upper-case
@@ -158,12 +159,12 @@ stored code can be read. They differ on well-formed codes that are refused for n
 specification § 16; [the grammar § 6](./matchup-format-grammar.md#6-valid-for-new-use)): a standard set whose
 tiebreak comes below S − 1 (a tiebreak at four all in a set to six), an aggregate of standard sets (aggregation is
 defined over timed, tiebreak-only and outs segments), an even implicit best-of count (`SET2-S:6/TB7`; use `SET2X`
-for exactly two, or `SET3-S:6/TB7-F:TB10` for two sets plus a match tiebreak), and a declared overtime until its
-activation. A record that already holds one still parses and
+for exactly two, or `SET3-S:6/TB7-F:TB10` for two sets plus a match tiebreak), and an overtime (`-O:`) the scoring
+engine does not score, such as one with a match clock or an untimed period. A record that already holds one still parses and
 scores as it always did; setting one as a matchUp, structure, draw or collection format is refused
 (`UNRECOGNIZED_MATCHUP_FORMAT`).
 
-```js
+```ts
 import { tools } from 'competition-factory';
 
 const matchUpFormat = 'SET3-S:6/TB7';
@@ -179,19 +180,10 @@ const {
   aggregate, // true when match-level A modifier is present
   gameFormat, // { type: 'TRADITIONAL', deuceAfter: 3 } or { type: 'CONSECUTIVE', count: 3 }
   matchUpConstraint, // { timed: true, minutes: 50 } for -M:T50
-  setFormat: {
-    setTo,
-    tiebreakAt,
-    tiebreakFormat: { tiebreakTo },
-    tiebreakSet: { tiebreakTo },
-    outs, // number of outs per team per inning (for -S:O3)
-  },
-  finalSetFormat: {
-    setTo,
-    tiebreakAt,
-    tiebreakFormat: { tiebreakTo },
-    tiebreakSet: { tiebreakTo },
-  },
+  // { setTo, tiebreakAt, tiebreakFormat: { tiebreakTo }, tiebreakSet: { tiebreakTo }, outs }
+  // outs: number of outs per team per inning (for -S:O3)
+  setFormat,
+  finalSetFormat, // same shape as setFormat; present only when the final set differs
 } = tools.formats.parse(matchUpFormat);
 
 // stringify object representation
@@ -207,13 +199,13 @@ const result = tools.formats.stringify({
 
 In CODES, a **drawDefinition** is a collection of **structures**. For example, a MAIN **structure** and a CONSOLATION **structure** are considered to be part of the same **drawDefinition** because they have a logical relationship whereby participants move from one **structure** to another.
 
-```js
+```text
  tournament.events[].drawDefinitions[].structures[].matchUps[]
 ```
 
 An application using the Competition Factory can request the **matchUpFormat** for a given **matchUp** and the factory **engine** will traverse the hierarchy from bottom up looking to see at what level a **matchUpFormat** has been defined. This method will also return any **matchUpFormat** codes encountered in the hierarchy within which a **matchUp** is found:
 
-```js
+```ts
 const { matchUpFormat } = engine.getMatchUpFormat({
   matchUpId,
   drawId,
@@ -222,9 +214,9 @@ const { matchUpFormat } = engine.getMatchUpFormat({
 
 To set the **matchUpFormat** at each level:
 
-```js
+```ts
 engine.setMatchUpFormat({
-  matchUpFormat,
+  matchUpFormat: 'SET3-S:6/TB7',
   structureId, // optional
   eventId, // optional
   drawId, // optional
@@ -233,9 +225,11 @@ engine.setMatchUpFormat({
 
 The **matchUpFormat** for a **matchUp** is set at the time of score entry:
 
-```js
+```ts
+const { outcome } = mocksEngine.generateOutcomeFromScoreString({ scoreString: '6-3 6-4', winningSide: 1 });
+
 engine.setMatchUpStatus({
-  matchUpFormat,
+  matchUpFormat: 'SET3-S:6/TB7',
   matchUpId,
   outcome,
   drawId,
@@ -294,9 +288,10 @@ engine.setMatchUpStatus({
 A pickleball game is a **tiebreak set** — a race to a target with no games beneath it. Two tokens carry
 the rules that differ between pickleball variants:
 
-- **`@RALLY`** — rally scoring: every rally scores a point regardless of who served. It is
-  scoring-significant, not cosmetic: the scoring engine skips server derivation under it. Absent the
-  modifier the format is traditional **side-out** scoring, where only the serving side can score.
+- **`@RALLY`** — rally scoring: every rally scores a point regardless of who served. Under it the scoring
+  engine derives the server (the rally winner serves next). Absent the modifier the format names traditional
+  **side-out** scoring, but the engine does not enforce it: it derives no server and counts a receiving-side
+  winner too, so a side-out host supplies only scoring points.
 - **`NOAD`** — sudden death at the target (win by 1). Absent it, a game continues past the target until a
   side leads by two.
 
@@ -489,10 +484,10 @@ This expresses: best of 5 sets, sets to 5 games (first to 5 wins, e.g. `1–5`, 
 that tie until a two-point margin. An unequal result at the base total is complete
 under every variant. Plain `P32` permits a completed 16–16 without a winner.
 
-Even totals with the tie-allowed rule are refused in elimination structures that
-advance a match winner, both during draw generation and format changes. Odd totals,
-`DP` and `WB` cannot end tied. A winnerless `COMPLETED` result is also refused in
-winner-advancing structures. Ordinary round-robin tie tally semantics remain
+Even totals with the tie-allowed rule are accepted as an elimination structure's
+format, at draw generation and by format changes; odd totals, `DP` and `WB` cannot end
+tied. What is refused in winner-advancing structures is a winnerless `COMPLETED`
+result. Ordinary round-robin tie tally semantics remain
 a separate policy decision.
 
 The `P` segment is restricted to `SET1`, without final-set, game, aggregate or timed

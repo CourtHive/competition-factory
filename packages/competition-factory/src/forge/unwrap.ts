@@ -79,11 +79,17 @@ export function unwrap<T>(result: T, opts?: { methodName?: string }): Unwrap<T> 
     // Legacy POJO. Upgrade to the matching subclass from the registry; fall
     // back to base `FactoryError` for unregistered codes. `info` is
     // preserved on the new instance so consumers reading `e.info` see the
-    // same string they would have seen on the POJO.
+    // same string they would have seen on the POJO — the error's own `info`
+    // first, else the envelope's top-level `info`. The envelope's top-level
+    // `context` becomes `e.context`, which the suggestions registry reads.
+    const envelope = result as { context?: Record<string, any>; info?: unknown };
+    const errorInfo = (err as { info?: string }).info;
+    const envelopeInfo = typeof envelope.info === 'string' ? envelope.info : undefined;
     const code = (err as { code?: string }).code ?? 'UNKNOWN_ERROR';
     const message = (err as { message?: string }).message ?? 'Unknown error returned by engine';
     throw constructFactoryError(code, message, {
-      info: (err as { info?: string }).info,
+      info: errorInfo ?? envelopeInfo,
+      context: envelope.context,
       methodName: opts?.methodName,
     });
   }

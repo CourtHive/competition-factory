@@ -43,7 +43,7 @@ Round 3: (score-group pairing with floating)
 
 Create a Swiss draw using `generateDrawDefinition` with `drawType: SWISS`:
 
-```js
+```ts
 const { drawDefinition } = engine.generateDrawDefinition({
   drawType: 'SWISS',
   drawSize: 16,
@@ -52,12 +52,11 @@ const { drawDefinition } = engine.generateDrawDefinition({
 
 A `SwissPolicy` can be attached to the draw definition as an extension or passed directly to round-generation methods:
 
-```js
+```ts
 const swissPolicy = {
   totalRounds: 5,
   allowDraws: true,
-  tiebreakMethods: ['BUCHHOLZ', 'SONNEBORN_BERGER'],
-  pairingMethod: 'SCORE_GROUP',
+  byePoints: 1,
 };
 ```
 
@@ -66,11 +65,11 @@ const swissPolicy = {
 Generation lists every participant entered in the stage, in entry order, with no `drawPosition`. When the main
 stage is fed by qualifying, one seat is reserved per qualifier still to come: an entry with no participant.
 
-```js
+```ts
 // a SWISS main stage with two entrants and two qualifiers to come
-structure.positionAssignments = [
-  { participantId: 'P1', tally },
-  { participantId: 'P2', tally },
+const positionAssignments = [
+  { participantId: 'P1', tally: {} }, // tally: the entrant's running results
+  { participantId: 'P2', tally: {} },
   { qualifier: true },
   { qualifier: true },
 ];
@@ -86,15 +85,15 @@ score or clear, or any other roster write (a round, a draw entry, a side assignm
 
 ### SwissPolicy Options
 
-| Property           | Type                              | Default                            | Description                                    |
-| ------------------ | --------------------------------- | ---------------------------------- | ---------------------------------------------- |
-| `totalRounds`      | `number`                          | --                                 | Planned number of rounds                       |
-| `allowDraws`       | `boolean`                         | `false`                            | Whether drawn (tied) matchUps award 0.5 points |
-| `tiebreakMethods`  | `string[]`                        | `['BUCHHOLZ', 'SONNEBORN_BERGER']` | Ordered list of tiebreaker methods             |
-| `pairingMethod`    | `'SCORE_GROUP' \| 'RATING_BASED'` | `'SCORE_GROUP'`                    | Pairing strategy                               |
-| `colorAlternation` | `boolean`                         | `false`                            | Reserved for side-alternation balancing        |
-| `hardNoRepeat`     | `boolean`                         | `false`                            | Strictly forbid repeat pairings                |
-| `byePoints`        | `1 \| 0.5 \| 0`                   | `1`                                | What the pairing-allocated bye scores          |
+| Property           | Type                              | Default | Description                                                                                                          |
+| ------------------ | --------------------------------- | ------- | -------------------------------------------------------------------------------------------------------------------- |
+| `totalRounds`      | `number`                          | --      | Planned number of rounds                                                                                             |
+| `allowDraws`       | `boolean`                         | `false` | Whether drawn (tied) matchUps award 0.5 points                                                                       |
+| `tiebreakMethods`  | `string[]`                        | --      | Not read from the policy: pass `tiebreakMethods` to `getSwissStandings` (default `['BUCHHOLZ', 'SONNEBORN_BERGER']`) |
+| `pairingMethod`    | `'SCORE_GROUP' \| 'RATING_BASED'` | --      | Reserved: not read; pairing is always by score group                                                                 |
+| `colorAlternation` | `boolean`                         | `false` | Reserved for side-alternation balancing                                                                              |
+| `hardNoRepeat`     | `boolean`                         | --      | Reserved: not read by pairing                                                                                        |
+| `byePoints`        | `1 \| 0.5 \| 0`                   | `1`     | What the pairing-allocated bye scores                                                                                |
 
 A `byePoints` other than 1, 0.5 or 0 is refused with `INVALID_VALUES` by `generateSwissRound`, `getSwissStandings` and
 `getSwissChart`, before any round is paired.
@@ -103,7 +102,7 @@ A `byePoints` other than 1, 0.5 or 0 is refused with `INVALID_VALUES` by `genera
 
 Rounds are generated one at a time using `generateSwissRound`:
 
-```js
+```ts
 const result = engine.generateSwissRound({
   drawId,
   scaleName: 'WTN', // rating scale for initial seeding
@@ -156,7 +155,7 @@ After round 1, pairing shifts to **score-group pairing**:
 
 Use `getSwissStandings` to retrieve ranked standings at any point during the tournament:
 
-```js
+```ts
 const { standings, scoreGroups, roundsPlayed } = engine.getSwissStandings({
   drawId,
   tiebreakMethods: ['BUCHHOLZ', 'MEDIAN_BUCHHOLZ', 'SONNEBORN_BERGER', 'PROGRESSIVE_SCORE'],
@@ -177,7 +176,7 @@ Standings and the chart read the draw's `swissPolicy` for `allowDraws`, `byePoin
 
 Tiebreaker constants are exported from `swissConstants`:
 
-```js
+```ts
 import { factoryConstants } from 'competition-factory';
 const { BUCHHOLZ, MEDIAN_BUCHHOLZ, PROGRESSIVE_SCORE, SONNEBORN_BERGER } = factoryConstants.swissConstants;
 ```
@@ -230,7 +229,7 @@ same way whatever order they were read in. Only `rank` says who finished ahead.
 
 The **Swiss chart** is a round-by-round visualization of how participants move through score groups as the tournament progresses. Use `getSwissChart` to retrieve the data:
 
-```js
+```ts
 const { rounds, totalRounds } = engine.getSwissChart({ drawId });
 ```
 

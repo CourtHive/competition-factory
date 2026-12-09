@@ -2,7 +2,7 @@
 title: buildFromSources
 ---
 
-```js
+```ts
 import { tools } from 'competition-factory';
 ```
 
@@ -35,17 +35,21 @@ interface BuildFromSourcesResult {
 type SourceKind = 'event-data' | 'matchups' | 'participants' | 'unknown';
 ```
 
-```js
-const { record, classification, unknownCount, inferredLinks, unplacedMatchUps } = tools.buildFromSources([
-  eventDataResponse, // { data: { tournamentPublicEventData: { ... } } }
-  scheduleResponse, // { tournamentMatchUps: [ ... ] }
-  participantsResponse, // { tournamentParticipants: [ ... ] }
-]);
+<!-- docs-fences:setup -->
+
+```ts
+// three responses as a public API returns them; here they are read from the tournament an engine holds
+const eventDataResponse = { data: { tournamentPublicEventData: tournamentEngine.getEventData({ eventId }).eventData } };
+const scheduleResponse = { tournamentMatchUps: tournamentEngine.allTournamentMatchUps().matchUps };
+const participantsResponse = { tournamentParticipants: tournamentEngine.getParticipants().participants };
+const sources = [eventDataResponse, scheduleResponse, participantsResponse];
+
+const { record, classification, unknownCount, inferredLinks, unplacedMatchUps } = tools.buildFromSources(sources);
 
 // classification: [{ index: 0, kind: 'event-data' }, { index: 1, kind: 'matchups' }, ...]
 ```
 
-**Nothing is dropped silently.** Five of the seven returned keys exist only so the caller can see
+**Nothing is dropped silently.** Six of the seven returned keys exist only so the caller can see
 what the assembler could not do, or how it decided:
 
 | key                 | reports                                                                   |
@@ -84,7 +88,7 @@ matches. When no structure matches, the matchUp cannot be placed.
 It is reported rather than dropped, because a shorter draw with no complaint is the hardest kind of
 loss to notice:
 
-```js
+```ts
 const { unplacedMatchUps } = tools.buildFromSources(sources);
 
 // [{ matchUpId, eventId, drawId, structureId }]
@@ -107,7 +111,7 @@ Until this was fixed only the first structure was read, and the rest were droppe
 
 A structure that cannot be built (no `structureId`, or one already built) is reported, not dropped:
 
-```js
+```ts
 const { unbuiltStructures } = tools.buildFromSources(sources);
 // [{ drawId, structureId, structureName, reason }]
 ```
@@ -134,7 +138,7 @@ Each link is then checked against the source wherever the source can speak to it
 lands outside the link's target, a source pointer no link covers, and a decided loser missing from an added
 playoff are each reported in `issues`, never resolved silently:
 
-```js
+```ts
 const { derivedLinks } = tools.buildFromSources(sources);
 // [{ drawId, derived: [{ linkType, sourceStructureId, targetStructureId, basis }], issues: [] }]
 ```
@@ -197,7 +201,12 @@ function buildTournamentRecord(args?: {
 }): Record<string, any>;
 ```
 
-```js
+```ts
+// the same sources, already separated by kind
+const eventDataDocs = [eventDataResponse.data.tournamentPublicEventData];
+const matchUpDocs = [scheduleResponse.tournamentMatchUps];
+const participantDocs = [participantsResponse.tournamentParticipants];
+
 const record = tools.buildTournamentRecord({ eventDataDocs, matchUpDocs, participantDocs });
 ```
 
@@ -267,7 +276,7 @@ given — see [Links from the drawType](#links-from-the-drawtype) — and repair
 Applies `inferDrawLinks` across every `drawDefinition` in a record, mutating it in place and
 returning the report.
 
-```js
+```ts
 const inferredLinks = tools.repairDrawLinks(record);
 // [{ drawId, inferred: [{ linkType, basis, confidence, ... }], issues: [] }]
 ```

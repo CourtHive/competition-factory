@@ -8,7 +8,7 @@ The **tools** module provides utility functions for working with tournament data
 
 Import a tools domain from its own subpath, so your bundle loads that domain and nothing else:
 
-```js
+```ts
 import { validateMatchUpScore, getScore } from 'competition-factory/tools/scoring';
 import { parse, stringify } from 'competition-factory/tools/formats';
 import { generateRankingList } from 'competition-factory/tools/rankings';
@@ -23,7 +23,7 @@ domain from the main bundle, so global state such as the competition clock is sh
 The aggregate `tools` export remains in 8.0.0. It holds every domain and the general utilities below, and importing it
 loads every domain:
 
-```js
+```ts
 import { tools } from 'competition-factory';
 ```
 
@@ -100,9 +100,10 @@ and officiating are planned as separate packages. Two confirmed queries keep ano
 The score governor's `parseScoreString({ scoreString })` has no params-object counterpart:
 `tools.scoring.parseScoreString(scoreString, options)` is the positional reader, whose default answers alike.
 
-```js
+```ts
 import { tools } from 'competition-factory';
 
+const sets = tools.scoring.parseScoreString('6-4 6-3');
 const { isValid } = tools.scoring.validateMatchUpScore(sets, 'SET3-S:6/TB7');
 const format = tools.formats.parse('SET3-S:6/TB7-F:TB10');
 const valid = tools.formats.isValidMatchUpFormat({ matchUpFormat: 'SET3-S:6/TB7-F:TB10' });
@@ -159,7 +160,7 @@ the positional ones leave the governors and the engines: import them from `tools
 
 - **UUID** - Generate unique identifiers
 - **UUIDS** - Generate multiple unique identifiers at once
-- **generateHashCode** - Generate hash codes from strings
+- **generateHashCode** - Generate hash codes from objects
 - **generateTimeCode** - Generate time-based codes
 
 ### Date & Time
@@ -167,7 +168,6 @@ the positional ones leave the governors and the engines: import them from `tools
 - **dateTime** - Date and time manipulation utilities (formatting, parsing, validation)
 - **dateTime.isValidEmbargoDate** - Validate that an embargo string includes timezone context
 - **generateDateRange** - Create arrays of dates within a range
-- **getTimeItem** - Extract time items from [CODES](/docs/data-standards#codes) objects
 - **generateRange** - Generate numeric ranges
 
 ### Timezone
@@ -182,9 +182,8 @@ See [Date and Time Handling](/docs/concepts/date-time-handling) for usage patter
 
 ### Scoring & Match Data
 
-- **generateScoreString** - Create formatted score strings
-- **parseScoreString** - Parse score strings into structured data
-- **checkScoreHasValue** - Verify scores contain values
+- **scoring.parseScoreString** - Parse score strings into structured data
+- **scoring.checkScoreHasValue** - Verify scores contain values
 - **matchUpSort** - Sort matchUps by various criteria
 - **matchUpChronologicalSort** - Sort matchUps by `(scheduledDate, scheduledTime)`, no-op when either side lacks the field
 - **dehydrateMatchUps** - Return a record's matchUps (TEAM ties and their collections included) to their stored shape
@@ -192,17 +191,15 @@ See [Date and Time Handling](/docs/concepts/date-time-handling) for usage patter
 
 ### Extensions & Metadata
 
-- **addExtension** - Add extensions to CODES objects with validation
-- **findExtension** - Locate extensions by name
-- **getScaleValues** - Extract scale values (rankings, ratings) from participants
+- **rankings.getScaleValues** - Extract scale values (rankings, ratings) from participants
+- **firstClassOrExtension** - Read an attribute promoted from an extension, whichever shape the record was stored in
+
+Extensions are found with `queryGovernor.findExtension`; there is no extension tool.
 
 ### Tournament Utilities
 
-- **calculateWinCriteria** - Determine win requirements for structures
-- **roundRobinGroups** - Generate round robin group configurations
+- **formats.calculateWinCriteria** - Determine win requirements for structures
 - **createMap** - Create lookup maps from object arrays
-- **isAdHoc** - Check if matchUp is ad-hoc (not in main draw)
-- **firstClassOrExtension** - Read an attribute promoted from an extension, whichever shape the record was stored in
 
 ## Complete API Reference
 
@@ -212,7 +209,7 @@ For a comprehensive list of all available tools with signatures, see the **[Tool
 
 ### Simple Utilities
 
-```js
+```ts
 import { tools } from 'competition-factory';
 
 // Generate unique ID
@@ -222,12 +219,13 @@ const id = tools.UUID();
 const uniqueRoundNumbers = tools.unique(matchUps.map((m) => m.roundNumber));
 
 // Check power of 2
+const drawSize = 16;
 const valid = tools.isPowerOf2(drawSize); // true for 8, 16, 32, etc.
 ```
 
 ### Data Conversion
 
-```js
+```ts
 // Convert matchUps to CSV
 const matchUpsCSV = tools.JSON2CSV(matchUps, {
   columnAccessors: ['matchUpId', 'roundNumber', 'winningSide'],
@@ -235,12 +233,12 @@ const matchUpsCSV = tools.JSON2CSV(matchUps, {
 });
 
 // Deep copy with extension flattening
-const copy = tools.makeDeepCopy(participant, true); // convertExtensions = true
+const copy = tools.makeDeepCopy(participants[0], true); // convertExtensions = true
 ```
 
 ## Key Features
 
-- **No Side Effects**: Tools are pure functions that don't modify inputs
+- **No Side Effects, with named exceptions**: Tools do not modify their inputs, except those documented as working in place (`randomPop`, `dehydrateMatchUps`, `repairDrawLinks`); `setClock`, `setCompetitionClock` and `setRandomSource` set process-wide state
 - **CODES Compliance**: Built for CODES data structures but usable with any JSON
 - **Flexible Configuration**: Most tools accept optional configuration objects
 - **Type Safety**: Written in TypeScript with full type definitions
@@ -262,6 +260,6 @@ const copy = tools.makeDeepCopy(participant, true); // convertExtensions = true
 - Querying tournament records (use query governor methods)
 - Mutating tournaments (use mutation engines)
 
-Tools are **read-only utilities** for data manipulation and validation. For state changes, use the appropriate engine methods.
+Tools are **utilities** for data manipulation and validation: they never change engine state. For state changes, use the appropriate engine methods.
 
 ---

@@ -13,7 +13,8 @@ type GetEntriesAndSeedsCountArgs = {
   policyDefinitions?: PolicyDefinitions;
   tournamentRecord?: Tournament;
   drawDefinition: DrawDefinition;
-  stage: StageTypeUnion;
+  // optional: without it every stage's entries are counted
+  stage?: StageTypeUnion;
   drawSize?: number;
   drawId?: string;
   event: Event;

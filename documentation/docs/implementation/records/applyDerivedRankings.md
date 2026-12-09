@@ -18,6 +18,10 @@ The declaration below is copied from the source revision `c27dd7649e`; reference
 export function applyDerivedRankings(params?: Partial<ApplyDerivedRankingsArgs>): RankingListEntry[] | ResultType;
 ```
 
+That is the implementation signature. The public overload is
+`applyDerivedRankings(params: ApplyDerivedRankingsArgs): RankingListEntry[]`; without an `entries` array or a
+`filter` object the call refuses with `MISSING_VALUE` or `INVALID_VALUES` rather than throwing.
+
 ## Engine effects
 
 The retired engine call returns a removal error without writing tournament state or emitting notices.

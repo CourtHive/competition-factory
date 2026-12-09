@@ -30,7 +30,6 @@ type FeedInChampionshipArgs = {
   idPrefix?: string;
   drawSize: number;
   isMock?: boolean;
-  uuids?: (string | undefined)[];
   stage?: string;
   fmlc?: boolean;
 };
@@ -51,7 +50,6 @@ export function feedInChampionship(params: FeedInChampionshipArgs) {
     idPrefix,
     drawSize,
     isMock,
-    uuids,
     fmlc,
   } = params;
 
@@ -69,13 +67,12 @@ export function feedInChampionship(params: FeedInChampionshipArgs) {
     drawSize,
     idPrefix,
     isMock,
-    uuids,
   };
   const { matchUps } = staggeredEntry ? feedInMatchUps(mainParams) : treeMatchUps(mainParams);
 
   const mainStructure = structureTemplate({
     structureName: structureName || playoffAttributes?.['0']?.name || constantToString(MAIN),
-    structureId: structureId || uuids?.pop(),
+    structureId,
     stageSequence,
     matchUpType,
     matchUps,
@@ -96,7 +93,6 @@ export function feedInChampionship(params: FeedInChampionshipArgs) {
     feedRounds,
     skipRounds,
     isMock,
-    uuids,
     fmlc,
   });
 
@@ -106,7 +102,6 @@ export function feedInChampionship(params: FeedInChampionshipArgs) {
 
     const consolationStructure = structureTemplate({
       matchUps: consolationMatchUps,
-      structureId: uuids?.pop(),
       stage: CONSOLATION,
       stageSequence: 1,
       structureName,

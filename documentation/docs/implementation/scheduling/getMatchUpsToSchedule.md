@@ -38,12 +38,14 @@ The refreshed source-name scan found no name mentions in the scanned product sou
 
 ## Reference
 
-Selects, in the order of `orderedMatchUpIds`, the matchUps from the supplied in-context `matchUps` that are still to be scheduled. A matchUp is left out when it is complete or has a winner, has a BYE side, is already timed in `matchUpScheduleTimes`, or is timed on the day in `dateScheduledMatchUpIds` (unless `clearDate` is set). Event and draw ids alone do not supply the ordered candidate list.
+Selects, in the order of `orderedMatchUpIds`, the matchUps from the supplied in-context `matchUps` that are still to be scheduled. A matchUp is left out when it is complete or has a winner, has a BYE side, is already timed in `matchUpScheduleTimes`, or is timed on the day in `dateScheduledMatchUpIds`. With `clearDate` set, neither of the last two leaves a matchUp out. Event and draw ids alone do not supply the ordered candidate list.
 
 The result is `matchUpsToSchedule`. When `matchUpNotBeforeTimes` is passed, `matchUpMap` groups the selection by `tournamentId` and `drawId`; otherwise it is empty.
 
-```js
+```ts
 import { tools } from 'competition-factory';
+
+const orderedMatchUpIds = matchUps.map((matchUp) => matchUp.matchUpId); // your scheduling order
 
 const { matchUpsToSchedule, matchUpMap, error } = tools.matchUps.getMatchUpsToSchedule({
   orderedMatchUpIds,
@@ -53,7 +55,8 @@ const { matchUpsToSchedule, matchUpMap, error } = tools.matchUps.getMatchUpsToSc
 
 The engine route takes the same params object:
 
-```js
+```ts
+const orderedMatchUpIds = matchUps.map((matchUp) => matchUp.matchUpId); // your scheduling order
 const { matchUpsToSchedule } = engine.getMatchUpsToSchedule({ matchUps, orderedMatchUpIds });
 ```
 

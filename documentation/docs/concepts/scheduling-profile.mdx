@@ -12,7 +12,7 @@ A **Scheduling Profile** is a declarative configuration that defines which round
 - **Venue-Specific Planning**: Assign different events/rounds to different venues
 - **Day-by-Day Control**: Define exactly what gets scheduled each day
 - **Automated Execution**: Use `scheduleProfileRounds()` to automatically schedule all configured rounds
-- **Persistent Configuration**: Stored as tournament extension, survives save/load cycles
+- **Persistent Configuration**: Stored on the tournament record (`scheduling.profile`), survives save/load cycles
 
 ## Data Structure
 
@@ -68,31 +68,36 @@ The definitions are closed: a round attribute not listed above does not validate
 
 Build the profile structure manually for complete control:
 
-```js
+<!-- docs-fences:setup — the profile the examples below use -->
+
+```ts
 import { tournamentEngine } from 'competition-factory';
 
-// Define profile for 3-day tournament
+// the doubles draw's ids, read from one of its matchUps
+const doubles = matchUps.find((m) => m.matchUpType === 'DOUBLES');
+
+// Define profile for 3-day tournament (a 16 draw: R16, QF, SF, Final)
 const schedulingProfile = [
   // Day 1: First rounds of multiple events
   {
-    scheduleDate: '2024-06-15',
+    scheduleDate: '2026-06-01',
     venues: [
       {
-        venueId: 'venue-main-courts',
+        venueId,
         rounds: [
           {
-            tournamentId: 'tournament-123',
-            eventId: 'event-singles-u18',
-            drawId: 'draw-singles-u18',
-            structureId: 'structure-main',
-            roundNumber: 1,
+            tournamentId,
+            eventId,
+            drawId,
+            structureId,
+            roundNumber: 1, // R16
             notBeforeTime: '09:00',
           },
           {
-            tournamentId: 'tournament-123',
-            eventId: 'event-doubles-u18',
-            drawId: 'draw-doubles-u18',
-            structureId: 'structure-main',
+            tournamentId,
+            eventId: doubles.eventId,
+            drawId: doubles.drawId,
+            structureId: doubles.structureId,
             roundNumber: 1,
             notBeforeTime: '11:00',
           },
@@ -102,52 +107,25 @@ const schedulingProfile = [
   },
   // Day 2: Later rounds
   {
-    scheduleDate: '2024-06-16',
+    scheduleDate: '2026-06-02',
     venues: [
       {
-        venueId: 'venue-main-courts',
+        venueId,
         rounds: [
-          {
-            tournamentId: 'tournament-123',
-            eventId: 'event-singles-u18',
-            drawId: 'draw-singles-u18',
-            structureId: 'structure-main',
-            roundNumber: 2, // R16
-          },
-          {
-            tournamentId: 'tournament-123',
-            eventId: 'event-singles-u18',
-            drawId: 'draw-singles-u18',
-            structureId: 'structure-main',
-            roundNumber: 3, // QF
-          },
+          { tournamentId, eventId, drawId, structureId, roundNumber: 2 }, // QF
+          { tournamentId, eventId, drawId, structureId, roundNumber: 3 }, // SF
         ],
       },
     ],
   },
-  // Day 3: Finals
+  // Day 3: Final
   {
-    scheduleDate: '2024-06-17',
+    scheduleDate: '2026-06-03',
     venues: [
       {
-        venueId: 'venue-center-court',
+        venueId,
         rounds: [
-          {
-            tournamentId: 'tournament-123',
-            eventId: 'event-singles-u18',
-            drawId: 'draw-singles-u18',
-            structureId: 'structure-main',
-            roundNumber: 4, // SF
-            notBeforeTime: '10:00',
-          },
-          {
-            tournamentId: 'tournament-123',
-            eventId: 'event-singles-u18',
-            drawId: 'draw-singles-u18',
-            structureId: 'structure-main',
-            roundNumber: 5, // Final
-            notBeforeTime: '14:00',
-          },
+          { tournamentId, eventId, drawId, structureId, roundNumber: 4, notBeforeTime: '14:00' }, // Final
         ],
       },
     ],
@@ -167,13 +145,12 @@ if (result.success) {
 
 Build profiles dynamically based on tournament structure:
 
-```js
+```ts
 // Get all events and their draw structures
 const { events } = tournamentEngine.getEvents();
 
 const schedulingProfile = [];
-const scheduleDates = ['2024-06-15', '2024-06-16', '2024-06-17'];
-const venueId = 'venue-main';
+const scheduleDates = ['2026-06-01', '2026-06-02', '2026-06-03'];
 
 // Assign rounds to dates
 scheduleDates.forEach((scheduleDate, dayIndex) => {
@@ -185,10 +162,10 @@ scheduleDates.forEach((scheduleDate, dayIndex) => {
         const maxRound = structure.matchUps?.reduce((max, mu) => Math.max(max, mu.roundNumber), 0);
 
         // Schedule specific rounds on specific days
-        if (dayIndex === 0 && [1].includes(structure.roundNumber)) {
+        if (dayIndex === 0 && maxRound >= 1) {
           // Day 1: Round 1
           rounds.push({
-            tournamentId: event.tournamentId,
+            tournamentId,
             eventId: event.eventId,
             drawId: draw.drawId,
             structureId: structure.structureId,
@@ -198,7 +175,7 @@ scheduleDates.forEach((scheduleDate, dayIndex) => {
         } else if (dayIndex === 1 && maxRound >= 2) {
           // Day 2: Round 2
           rounds.push({
-            tournamentId: event.tournamentId,
+            tournamentId,
             eventId: event.eventId,
             drawId: draw.drawId,
             structureId: structure.structureId,
@@ -228,7 +205,7 @@ tournamentEngine.setSchedulingProfile({ schedulingProfile });
 
 Once a profile is configured, use `scheduleProfileRounds()` to automatically schedule all defined rounds:
 
-```js
+```ts
 // Schedule all rounds defined in the profile
 const result = tournamentEngine.scheduleProfileRounds({
   periodLength: 30, // Scheduling block size in minutes (see note below)
@@ -236,18 +213,20 @@ const result = tournamentEngine.scheduleProfileRounds({
 });
 
 // Handle results
+// the four matchUpId lists are keyed by scheduleDate: { [date]: matchUpId[] }
 const {
   scheduledDates, // Array of dates where matches were scheduled
-  scheduledMatchUpIds, // All successfully scheduled matchUpIds
-  noTimeMatchUpIds, // MatchUps that couldn't be fit into available time
-  noFormatMatchUpIds, // MatchUps of profiled rounds with no matchUpFormat: not placed
-  overLimitMatchUpIds, // MatchUps blocked by daily limits
+  scheduledMatchUpIds, // successfully scheduled matchUpIds, by date
+  noTimeMatchUpIds, // MatchUps that couldn't be fit into available time, by date
+  noFormatMatchUpIds, // MatchUps of profiled rounds with no matchUpFormat: not placed, by date
+  overLimitMatchUpIds, // MatchUps blocked by daily limits, by date
   requestConflicts, // by date: { [date]: [{ request, scheduleTimes, matchUpIds }] }, the person requests placements broke
 } = result;
 
-console.log(`Scheduled ${scheduledMatchUpIds.length} matches`);
-console.log(`${noTimeMatchUpIds.length} matches need more court time`);
-console.log(`${overLimitMatchUpIds.length} matches blocked by daily limits`);
+const count = (byDate) => Object.values(byDate ?? {}).flat().length;
+console.log(`Scheduled ${count(scheduledMatchUpIds)} matches`);
+console.log(`${count(noTimeMatchUpIds)} matches need more court time`);
+console.log(`${count(overLimitMatchUpIds)} matches blocked by daily limits`);
 ```
 
 :::tip What is periodLength?
@@ -274,10 +253,10 @@ See [Period Length documentation](/docs/concepts/automated-scheduling#period-len
 
 Schedule specific dates from the profile:
 
-```js
+```ts
 // Schedule only specific dates
 const result = tournamentEngine.scheduleProfileRounds({
-  scheduleDates: ['2024-06-15', '2024-06-16'], // Only these dates
+  scheduleDates: ['2026-06-01', '2026-06-02'], // Only these dates
   periodLength: 30,
 });
 ```
@@ -286,16 +265,16 @@ const result = tournamentEngine.scheduleProfileRounds({
 
 Clear existing schedules before applying profile:
 
-```js
+```ts
 // Clear specific dates: only matchUps scheduled on these dates are cleared
-const result = tournamentEngine.scheduleProfileRounds({
-  clearScheduleDates: ['2024-06-15'], // Clear these dates first
-  scheduleDates: ['2024-06-15'], // Then reschedule
+const dateResult = tournamentEngine.scheduleProfileRounds({
+  clearScheduleDates: ['2026-06-01'], // Clear these dates first
+  scheduleDates: ['2026-06-01'], // Then reschedule
   periodLength: 30,
 });
 
 // Clear EVERYTHING: every scheduled matchUp in the tournament records
-const result = tournamentEngine.scheduleProfileRounds({
+const everythingResult = tournamentEngine.scheduleProfileRounds({
   clearScheduleDates: true,
   periodLength: 30,
 });
@@ -312,13 +291,14 @@ dates and times, note that clearing there removes those dates and times as well 
 
 Preview scheduling without making changes:
 
-```js
+```ts
 const result = tournamentEngine.scheduleProfileRounds({
   dryRun: true, // Don't actually schedule, just report what would happen
   periodLength: 30,
 });
 
-console.log('Would schedule:', result.scheduledMatchUpIds.length);
+// scheduledMatchUpIds is keyed by scheduleDate
+console.log('Would schedule:', Object.values(result.scheduledMatchUpIds).flat().length);
 console.log('Would have conflicts:', Object.values(result.requestConflicts).flat().length);
 ```
 
@@ -326,7 +306,7 @@ console.log('Would have conflicts:', Object.values(result.requestConflicts).flat
 
 Validate a profile before applying it:
 
-```js
+```ts
 const { valid, error } = tournamentEngine.validateSchedulingProfile({
   schedulingProfile,
 });
@@ -345,13 +325,15 @@ if (!valid) {
 - Valid date formats
 - Referenced IDs exist in tournament
 - Round numbers valid for their structures
-- No duplicate round assignments on same date
+- A `roundSegment` has a power-of-2 `segmentsCount` and a `segmentNumber` from 1 to `segmentsCount`
+
+The same round listed twice under one date is not refused.
 
 ## Round Segmentation
 
 For large rounds, split scheduling across multiple sessions:
 
-```js
+```ts
 {
   scheduleDate: '2024-06-15',
   venues: [{
@@ -390,7 +372,7 @@ For large rounds, split scheduling across multiple sessions:
 
 Assign different events to different venues on the same day:
 
-```js
+```ts
 {
   scheduleDate: '2024-06-15',
   venues: [
@@ -435,7 +417,7 @@ Assign different events to different venues on the same day:
 
 Order rounds logically within each day:
 
-```js
+```ts
 // Good: Logical progression
 rounds: [
   { roundNumber: 1, eventName: 'U18 Singles' },
@@ -455,7 +437,7 @@ rounds: [
 
 Prevent early rounds from delaying featured matches:
 
-```js
+```ts
 {
   scheduleDate: '2024-06-17',
   venues: [{
@@ -478,7 +460,7 @@ Prevent early rounds from delaying featured matches:
 
 Distribute matches across available venues:
 
-```js
+```ts
 // Check court availability before assigning
 const { venues } = tournamentEngine.getVenuesAndCourts();
 
@@ -496,27 +478,33 @@ venues.forEach((venue) => {
 
 Schedule rounds in order that respects match dependencies. The factory's [`getMatchUpDependencies`](../governors/query-governor.md#getmatchupdependencies) method builds a full dependency graph that crosses structure boundaries (e.g., consolation draws, Round Robin → Playoff links) and can be used to validate profile ordering programmatically:
 
-```js
-// Day 1: Round 1 must complete before Round 2 can start
-{
-  scheduleDate: '2024-06-15',
-  venues: [{
-    venueId: 'venue-main',
-    rounds: [
-      { roundNumber: 1 }  // R32
-    ]
-  }]
-},
-// Day 2: Round 2 only after Round 1 winners determined
-{
-  scheduleDate: '2024-06-16',
-  venues: [{
-    venueId: 'venue-main',
-    rounds: [
-      { roundNumber: 2 }  // R16 - depends on R32 completion
-    ]
-  }]
-}
+```ts
+const roundOrder = [
+  // Day 1: Round 1 is placed before Round 2
+  {
+    scheduleDate: '2024-06-15',
+    venues: [
+      {
+        venueId: 'venue-main',
+        rounds: [
+          { roundNumber: 1 }, // R32
+        ],
+      },
+    ],
+  },
+  // Day 2: Round 2, after Round 1 winners are determined
+  {
+    scheduleDate: '2024-06-16',
+    venues: [
+      {
+        venueId: 'venue-main',
+        rounds: [
+          { roundNumber: 2 }, // R16 - depends on R32
+        ],
+      },
+    ],
+  },
+];
 ```
 
 ## Common Scenarios
@@ -525,7 +513,7 @@ Schedule rounds in order that respects match dependencies. The factory's [`getMa
 
 Two-day local tournament:
 
-```js
+```ts
 const schedulingProfile = [
   {
     scheduleDate: '2024-06-15', // Saturday
@@ -561,7 +549,13 @@ const schedulingProfile = [
 
 Multi-venue, multi-event championship:
 
-```js
+```ts
+// your RoundProfile lists ({ tournamentId, eventId, drawId, structureId, roundNumber })
+const qualifyingRounds = [];
+const earlyMainDrawRounds = [];
+const laterRounds = [];
+const finalsRounds = [];
+
 const schedulingProfile = [
   // Days 1-3: Qualifying and early rounds
   ...['2024-07-01', '2024-07-02', '2024-07-03'].map((date) => ({
@@ -604,13 +598,15 @@ const schedulingProfile = [
 
 Age-group tournament with staggered schedules:
 
-```js
+```ts
+import { tools } from 'competition-factory';
+
 const ageGroups = ['U12', 'U14', 'U16', 'U18'];
 const schedulingProfile = [];
 
 // Spread age groups across 4 days
 ageGroups.forEach((ageGroup, dayIndex) => {
-  const date = addDays('2024-08-01', dayIndex);
+  const date = tools.dateTime.addDays('2024-08-01', dayIndex);
 
   schedulingProfile.push({
     scheduleDate: date,
@@ -643,15 +639,13 @@ ageGroups.forEach((ageGroup, dayIndex) => {
 
 Get the current profile from tournament record:
 
-```js
-// Get as extension
-const { extension } = tournamentEngine.findExtension({
-  name: 'schedulingProfile',
-});
+**API Reference:** [getSchedulingProfile](/docs/governors/schedule-governor#getschedulingprofile)
 
-const schedulingProfile = extension?.value;
+```ts
+// stored on the tournament record as scheduling.profile
+const { schedulingProfile } = tournamentEngine.getSchedulingProfile();
 
-// Or query specific information
+// Query specific information
 schedulingProfile.forEach(({ scheduleDate, venues }) => {
   console.log(`Date: ${scheduleDate}`);
   venues.forEach(({ venueId, rounds }) => {
@@ -667,9 +661,9 @@ schedulingProfile.forEach(({ scheduleDate, venues }) => {
 
 Profiles work alongside scheduling policies:
 
-**API Reference:** [findExtension](/docs/governors/query-governor#findextension)
+**API Reference:** [attachPolicies](/docs/governors/policy-governor#attachpolicies)
 
-```js
+```ts
 // Set policy for recovery times and daily limits
 tournamentEngine.attachPolicies({
   policyDefinitions: POLICY_SCHEDULING_DEFAULT,

@@ -26,6 +26,9 @@ export function validateCollectionDefinition({
 }: ValidateCollectionDefinitionArgs);
 ```
 
+The current source also takes `enforceValues` (the tieFormat is being saved: refuse negative values), `newUse` (the
+collection is being added, so its `matchUpFormat` must be valid for new use) and `allowResolvedMatchUpTypeOptions`.
+
 ## Engine effects
 
 The retired engine call returns the removal error before writing to the tournament record.
@@ -33,7 +36,7 @@ The retired engine call returns the removal error before writing to the tourname
 ## Availability and ownership
 
 - **Former governor exports:** `queryGovernor` and `tieFormatGovernor`.
-- **Standalone package API after 8.0.0:** decision pending. The package has no standalone export for this function.
+- **Standalone package API after 8.0.0:** internal to Factory; there is no supported import. `addCollectionDefinition` runs this validation.
 - **Implementation:** [`src/validators/validateCollectionDefinition.ts` — `validateCollectionDefinition`](https://github.com/CourtHive/competition-factory/blob/8c2aaca6801734223ef1e0a8127872344373fbd5/src/validators/validateCollectionDefinition.ts). Source paths and aliases are not package import paths.
 - `addCollectionDefinition` and tie-format validation still check the collection definition as part of their normal operation.
 

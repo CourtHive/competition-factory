@@ -47,7 +47,7 @@ line's own score, not the dual's.
 
 ### Basic Conflict Detection
 
-```js
+```ts
 import { tournamentEngine } from 'competition-factory';
 
 const {
@@ -80,7 +80,7 @@ Override policy defaults with a specific minute difference:
 
 **API Reference:** [getParticipants](/docs/governors/query-governor#getparticipants)
 
-```js
+```ts
 const { participants, participantIdsWithConflicts } = tournamentEngine.getParticipants({
   scheduleAnalysis: {
     scheduledMinutesDifference: 60, // Flag any matches within 60 minutes
@@ -92,7 +92,7 @@ const { participants, participantIdsWithConflicts } = tournamentEngine.getPartic
 This approach:
 
 - **Ignores** policy-defined recovery times
-- **Flags** any matches scheduled less than 60 minutes apart
+- **Flags** any matches scheduled 60 minutes apart or less (a difference of exactly 60 is flagged)
 - **Useful for** quick validation or stricter requirements
 
 ## Conflict Data Structure
@@ -123,7 +123,7 @@ match's start and the end of its recovery.
 
 **1. Confirmed Conflicts** - Both matches have scheduled times:
 
-```js
+```ts
 {
   priorScheduledMatchUpId: 'match-123', // First match
   matchUpIdWithConflict: 'match-456', // Second match, starting before the first one's recovery ends
@@ -132,7 +132,7 @@ match's start and the end of its recovery.
 
 **2. Potential Conflicts** - Involves future/conditional matches:
 
-```js
+```ts
 {
   priorScheduledMatchUpId: 'match-123', // Current match
   matchUpIdWithConflict: 'match-789', // Potential future match (if player wins)
@@ -156,7 +156,9 @@ Example scenario:
 
 ### 1. Identify All Conflicts
 
-```js
+<!-- docs-fences:setup — the conflicts the examples below resolve -->
+
+```ts
 const { participants, participantIdsWithConflicts } = tournamentEngine.getParticipants({
   scheduleAnalysis: true,
   withScheduleItems: true,
@@ -202,7 +204,7 @@ console.log(`Minor conflicts: ${minorConflicts.length}`);
 
 **API Reference:** [getParticipants](/docs/governors/query-governor#getparticipants)
 
-```js
+```ts
 // Move the later match of each conflict to the end of the earlier one's recovery
 criticalConflicts.forEach(({ later, notBefore }) => {
   tournamentEngine.addMatchUpScheduledTime({
@@ -222,23 +224,24 @@ console.log(`Remaining conflicts: ${remainingConflicts.length}`);
 
 ### 3. Adjust Scheduling Policy
 
-If conflicts are systematic, adjust the policy. These functions add extensions to the tournament record that are read by scheduling functions:
+If conflicts are systematic, adjust the policy. These functions write the tournament record's first-class `scheduling` (`scheduling.timing`, `scheduling.dailyLimits`), which scheduling functions read:
 
 **API Reference:** [getParticipants](/docs/governors/query-governor#getparticipants)
 
-```js
-// Increase recovery times (adds tournament-level extension)
+```ts
+// Increase recovery times (writes tournamentRecord.scheduling.timing)
+// an entry must name a category (categoryNames or categoryTypes): one naming none is refused (INVALID_VALUES) and nothing is written
 tournamentEngine.modifyMatchUpFormatTiming({
   matchUpFormat: 'SET3-S:6/TB7',
   recoveryTimes: [
     {
-      categoryNames: [],
+      categoryNames: ['U18'],
       minutes: { default: 90 }, // Increased from 60
     },
   ],
 });
 
-// Reduce daily limits (adds tournament-level extension)
+// Reduce daily limits (writes tournamentRecord.scheduling.dailyLimits)
 tournamentEngine.setMatchUpDailyLimits({
   dailyLimits: { SINGLES: 1, DOUBLES: 1, total: 2 }, // More restrictive
 });
@@ -252,15 +255,15 @@ These modifications persist at the tournament level and affect all subsequent sc
 
 For unavoidable conflicts (e.g., late-night match followed by early match next day):
 
-```js
+```ts
 // Document the exception on the draw, keyed by matchUpId
 // (no engine method attaches an extension to a single matchUp)
 tournamentEngine.addDrawDefinitionExtension({
-  drawId: 'draw-123',
+  drawId,
   extension: {
     name: 'scheduleException',
     value: {
-      'match-456': {
+      [matchUpId]: {
         reason: 'Tournament director approved - player consent obtained',
         approvedBy: 'TD Name',
         timestamp: new Date().toISOString(),
@@ -276,7 +279,7 @@ tournamentEngine.addDrawDefinitionExtension({
 
 1. **Run conflict analysis before finalizing schedules**
 
-   ```js
+   ```ts
    // Before publishing order of play
    const { participantIdsWithConflicts } = tournamentEngine.getParticipants({
      scheduleAnalysis: true,
@@ -326,7 +329,7 @@ Players in both singles and doubles often face conflicts:
 
 **API Reference:** [getParticipants](/docs/governors/query-governor#getparticipants)
 
-```js
+```ts
 mocksEngine.generateTournamentRecord({
   participantsProfile: { participantsCount: 8 },
   drawProfiles: [
@@ -367,7 +370,7 @@ expect(multiEventPlayers.length).toBeGreaterThan(0);
 
 Players scheduled on two courts at the same time:
 
-```js
+```ts
 mocksEngine.generateTournamentRecord({
   participantsProfile: { participantsCount: 8 },
   drawProfiles: [
@@ -406,7 +409,7 @@ expect(simultaneousMatches.length).toBeGreaterThan(0);
 Semifinals too close to finals. A participant's `potentialMatchUps` are the matchUps they reach by winning (or
 losing) the one they are in; their round names come from the matchUps themselves:
 
-```js
+```ts
 mocksEngine.generateTournamentRecord({
   participantsProfile: { participantsCount: 8 },
   drawProfiles: [
@@ -446,7 +449,7 @@ expect(finalists.length).toBeGreaterThan(0);
 
 Complete validation before publishing schedules:
 
-```js
+```ts
 mocksEngine.generateTournamentRecord({
   participantsProfile: { participantsCount: 8 },
   drawProfiles: [
@@ -549,7 +552,7 @@ day. Two queries answer the narrower question a director asks with one match in 
 Anchored on the matchUp's own `scheduledTime`, and skipped entirely when it has none. Findings are
 ordered strongest-first, so the head is the headline:
 
-```js
+```ts
 const { readiness } = tournamentEngine.getMatchUpReadiness({ matchUpId });
 
 if (readiness.evaluated) {
@@ -558,7 +561,7 @@ if (readiness.evaluated) {
     console.log(finding.kind, finding.participantNames, finding.notBefore);
   }
 } else {
-  // 'unknownMatchUp' | 'bye' | 'completed' | 'notScheduled' | 'noTime'
+  // 'unknownMatchUp' | 'bye' | 'completed' | 'notScheduled' | 'noTime' | 'timeNotPromised'
   console.log('not evaluated:', readiness.reason);
 }
 ```
@@ -586,15 +589,20 @@ its own participantId, as it does for rest.
 Anchored on **`asOf`**, an ISO instant the caller supplies. The factory holds no clock, so this is
 required; it is the same caller-supplied wall-clock idiom as `calledAt`.
 
-```js
+```ts
 const { rest } = tournamentEngine.getParticipantRest({
   asOf: new Date().toISOString(),
   matchUpId,
 });
 
-for (const row of rest.rows) {
-  // status: 'onCourt' | 'resting' | 'rested' | 'none'
-  console.log(row.participantName, row.status, row.restMinutes, row.source);
+if (rest.evaluated) {
+  for (const row of rest.rows) {
+    // status: 'onCourt' | 'resting' | 'rested' | 'none'
+    console.log(row.participantName, row.status, row.restMinutes, row.source);
+  }
+} else {
+  // e.g. 'noAsOf', 'unknownMatchUp', 'completed', 'noDay' (the matchUp has no scheduledDate and none was named)
+  console.log('not evaluated:', rest.reason);
 }
 ```
 

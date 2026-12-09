@@ -1,4 +1,5 @@
 import { rootExtensionsFingerprint, rootExtensionsNotice } from '@Mutate/tournaments/tournamentDetailNotice';
+import { isMutationLockExpired } from '@Helpers/mutationLocks/isMutationLockExpired';
 import { findExtension } from '@Helpers/extensions/findExtension';
 import { addExtension } from '@Mutate/extensions/addExtension';
 import { mutationLockNotice } from './mutationLockNotice';
@@ -72,14 +73,14 @@ export function addMutationLock(params: AddMutationLockArgs): {
     if (JSON.stringify(after) !== before) mutationLockNotice({ tournamentRecord, drawDefinition, event, venue });
     rootExtensionsNotice({ tournamentRecord, before: rootBefore });
   };
-  const locksValue: MutationLocksValue = extension?.value ?? { locks: [] };
   const now = nowIso();
 
-  // Filter out expired locks
-  locksValue.locks = locksValue.locks.filter((lock) => lock.expiresAt === null || lock.expiresAt > now);
+  // Decide against the non-expired locks without touching the stored record: a refusal writes nothing.
+  // Expired locks are pruned only when this call writes.
+  const activeLocks = (extension?.value?.locks ?? []).filter((lock) => !isMutationLockExpired(lock, now));
 
   // Check for existing lock on same scope with overlapping methods
-  const conflicting = locksValue.locks.find((lock) => {
+  const conflicting = activeLocks.find((lock) => {
     if (lock.scope !== scope) return false;
     // If either lock has no methods array, they fully overlap on scope
     if (!lock.methods || !methods) return true;
@@ -87,27 +88,28 @@ export function addMutationLock(params: AddMutationLockArgs): {
     return lock.methods.some((m) => methods.includes(m));
   });
 
+  // A different token's lock refuses before any write; the same token upserts
+  if (conflicting && conflicting.lockToken !== lockToken) return { error: MUTATION_LOCK_EXISTS };
+
+  const locksValue: MutationLocksValue = { ...extension?.value, locks: activeLocks };
+
   if (conflicting) {
-    if (conflicting.lockToken === lockToken) {
-      // Same token → upsert: update existing lock
-      conflicting.expiresAt = expiresAt;
-      if (methods) {
-        conflicting.methods = methods;
-      } else {
-        delete conflicting.methods;
-      }
-
-      addExtension({
-        element,
-        extension: { name: MUTATION_LOCKS, value: locksValue },
-        creationTime: false,
-      });
-      notice();
-
-      return { ...SUCCESS, lockId: conflicting.lockId };
+    // Same token → upsert: update existing lock
+    conflicting.expiresAt = expiresAt;
+    if (methods) {
+      conflicting.methods = methods;
+    } else {
+      delete conflicting.methods;
     }
 
-    return { error: MUTATION_LOCK_EXISTS };
+    addExtension({
+      element,
+      extension: { name: MUTATION_LOCKS, value: locksValue },
+      creationTime: false,
+    });
+    notice();
+
+    return { ...SUCCESS, lockId: conflicting.lockId };
   }
 
   // DELIBERATELY unconditional, unlike the caller-supplied-id convention applied

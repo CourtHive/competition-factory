@@ -29,7 +29,7 @@ The refreshed source-name scan found no name mentions in the scanned product sou
 ## Availability and ownership
 
 - **Production governor declarations:** `drawsGovernor`, `queryGovernor`.
-- **Standalone package API after 8.0.0:** decision pending; this page does not establish a supported import.
+- **Standalone package API after 8.0.0:** supported as `drawsGovernor.allPlayoffPositionsFilled` (also on `queryGovernor`); the engine route is retained.
 - **Implementation:** [`src/query/drawDefinition/structureActions.ts` — `allPlayoffPositionsFilled`](https://github.com/CourtHive/competition-factory/blob/8c2aaca6801734223ef1e0a8127872344373fbd5/src/query/drawDefinition/structureActions.ts). Source paths and aliases are not package import paths.
 - **Replacement workflow:** not yet established; no supported replacement is promised.
 - **Test-only adapters:** may exercise this implementation independently of production engine exports; this is not evidence of product use.
@@ -40,7 +40,7 @@ These engine examples apply to 7.x, not a promised 8.x replacement.
 
 Checks the existing playoff structures and their position assignments. Returns a boolean for valid draws; a missing draw definition returns an error result. It does not return an `allFilled` property.
 
-```js
+```ts
 const allFilled = engine.allPlayoffPositionsFilled({ drawId, structureId });
 ```
 

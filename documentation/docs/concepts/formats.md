@@ -84,9 +84,10 @@ For a TEAM line matchUp, hydration and the scoring write path take the format fr
 The [ScoringEngine](../scoring-engine/event-handlers.md#competitionformat-integration) prefers an explicit
 `matchUpFormat` option, then `competitionFormat.matchUpFormat`, then its default format.
 
-No tournament query or mutation reads `competitionFormat.matchUpFormat`: hierarchical resolution, hydration and
-score validation use only the hierarchical `matchUpFormat`, and there is no rule for which applies when the two
-disagree.
+Hierarchical resolution, hydration and score validation do not read `competitionFormat.matchUpFormat`: they use
+only the hierarchical `matchUpFormat`, and there is no rule for which applies when the two disagree. The one
+tournament query that reads it is `getMatchUpFormatReport`, which lists it (location `COMPETITION_FORMAT`) with the
+other stored codes and reports whether each is valid.
 
 ## Not to be confused with competitionProfile
 

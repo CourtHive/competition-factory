@@ -99,6 +99,7 @@ export function getDrawMatchUps(params: GetAllDrawMatchUpsArgs): GroupsMatchUpsR
     nextMatchUps,
     inContext,
     context,
+    status,
     event,
   } = params;
 
@@ -118,7 +119,7 @@ export function getDrawMatchUps(params: GetAllDrawMatchUpsArgs): GroupsMatchUpsR
     scheduleTiming = getScheduleTiming({ policyDefinitions, tournamentRecord, drawDefinition, event }).scheduleTiming;
   }
   if (usePublishState && !publishStatus && event) {
-    publishStatus = getEventPublishStatus({ event });
+    publishStatus = getEventPublishStatus({ event, status });
   }
 
   if (contextProfile && !contextContent) {

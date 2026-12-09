@@ -21,6 +21,9 @@ export function getParticipantPoints({ pointAwards, personId, aggregationRules =
 };
 ```
 
+The current source declares this as overloads. Without `pointAwards` as an array the call does not throw: it
+refuses with `MISSING_VALUE` (absent) or `INVALID_VALUES` (not an array), with `info.param` `'pointAwards'`.
+
 ## Engine effects
 
 The retired engine call returns a removal error without writing tournament state or emitting notices.
@@ -41,8 +44,14 @@ An external integrator reported the ranking governor call in 7.x. Its supported 
 
 Returns a per-participant breakdown of counting and dropped results.
 
-```js
+```ts
 import { tools } from 'competition-factory';
+
+const allAwards = [
+  { participantId: 'p-abc', personId: 'player-abc', drawId: 'draw-1', eventType: 'SINGLES', points: 300 },
+  { participantId: 'p-abc', personId: 'player-abc', drawId: 'draw-2', eventType: 'SINGLES', points: 120 },
+];
+const aggregationRules = { bestOfCount: 6 };
 
 const { buckets, totalPoints } = tools.rankings.getParticipantPoints({
   pointAwards: allAwards,

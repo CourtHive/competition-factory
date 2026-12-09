@@ -24,7 +24,6 @@ type FeedInMatchUpsArgs = {
   idPrefix?: string;
   drawSize?: number;
   isMock?: boolean;
-  uuids?: (string | undefined)[];
   fmlc?: boolean;
 };
 
@@ -53,7 +52,6 @@ export function feedInMatchUps(params: FeedInMatchUpsArgs) {
     matchUpType,
     idPrefix,
     isMock,
-    uuids,
     fmlc,
   } = params;
   // calculate the number of rounds and the number of matchUps in each round
@@ -143,7 +141,6 @@ export function feedInMatchUps(params: FeedInMatchUpsArgs) {
       matchUps,
       isMock,
       nodes,
-      uuids,
     }));
     roundNumber++;
     if (feedRoundsProfile.includes(baseDrawRound)) {
@@ -165,7 +162,6 @@ export function feedInMatchUps(params: FeedInMatchUpsArgs) {
           idPrefix,
           matchUps,
           isMock,
-          uuids,
           fed,
         }));
         roundNumber++;

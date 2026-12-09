@@ -89,6 +89,20 @@ Withdrawal risk is exposed separately via `withdrawalRiskFactor` (0–1) — rou
 
 ## Output
 
+`suggestFormatPlans` returns the ranked plans, the rating distribution they were built from, and the strategies that
+produced no plan:
+
+```ts
+type SuggestFormatPlansResult = {
+  plans: RankedPlan[]; // sorted by score, rank 1 first
+  distribution: RatingDistributionStats; // histogram, gaps, mean, median, stddev, iqr, min, max, count
+  rejected?: Array<{ strategy: string; reason: 'NO_ELIGIBLE_STRUCTURE' }>; // only when a strategy had no plan
+  error?: ErrorType; // INVALID_VALUES (with empty plans) for fewer than 2 participants or no numeric courts/days
+};
+```
+
+Each plan:
+
 ```ts
 type RankedPlan = {
   rank: number; // 1 = best
@@ -127,7 +141,7 @@ type RankedPlan = {
 
 ## Example
 
-```js
+```ts
 import { tournamentEngine } from 'competition-factory';
 
 const participants = [

@@ -50,7 +50,8 @@ The refreshed source-name scan found no name mentions in the scanned product sou
 
 Which of a set of events a participant may enter: the bulk form of `getParticipantEligibility`, so a caller does not re-resolve the participant and the tournament for each event.
 
-```js
+```ts
+const { participant } = engine.findParticipant({ participantId });
 const { events } = engine.getEvents();
 const { eventEligibility } = engine.getEligibleEvents({ participant, events });
 // eventEligibility: [{ eventId, eligible, indeterminate, rejectionReasons }]

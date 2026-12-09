@@ -6,7 +6,7 @@ title: Round Robin
 
 A **Round Robin** draw divides participants into groups where every participant plays every other participant within their group. Results are determined by tallying wins, losses, and other tie-breaking criteria rather than by single-match elimination.
 
-In the factory, this draw type is represented by the constant `ROUND_ROBIN`. There is also a `DOUBLE_ROUND_ROBIN` variant where each participant plays every other participant twice.
+In the factory, this draw type is represented by the constant `ROUND_ROBIN`. `DOUBLE_ROUND_ROBIN` is not a draw type (`drawType: 'DOUBLE_ROUND_ROBIN'` is refused with `UNRECOGNIZED_DRAW_TYPE`): for a round robin where each participant plays every other participant twice, use an [AD_HOC](./ad-hoc.md) draw with `pairingProfile: { shape: 'ROUND_ROBIN', encounters: 2 }` (see [Round Robin Pairing](./round-robin-pairing.md)).
 
 ## Structure
 
@@ -62,7 +62,7 @@ counts as **drawn**, with configurable draw credit and optional standings points
 
 ## Generation
 
-```js
+```ts
 const { drawDefinition } = engine.generateDrawDefinition({
   drawSize: 16,
   drawType: 'ROUND_ROBIN',
@@ -77,7 +77,7 @@ const { drawDefinition } = engine.generateDrawDefinition({
 `structureOptions.groupSizeLimit` bounds the group sizes considered valid for a draw size, and defaults to 8. An explicitly requested `groupSize` **raises that default to accommodate it**, so a single full round
 robin over every entrant is expressed by asking for it:
 
-```js
+```ts
 const { drawDefinition } = engine.generateDrawDefinition({
   drawSize: 12,
   drawType: 'ROUND_ROBIN',

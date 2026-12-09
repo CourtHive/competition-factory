@@ -1,3 +1,4 @@
+import { isMutationLockExpired } from '@Helpers/mutationLocks/isMutationLockExpired';
 import { findExtension } from '@Helpers/extensions/findExtension';
 import { nowIso } from '@Tools/clock';
 
@@ -41,7 +42,7 @@ export function getMutationLocks(params: GetMutationLocksArgs): {
 
     for (const lock of locksValue.locks) {
       // Skip expired
-      if (lock.expiresAt !== null && lock.expiresAt <= now) continue;
+      if (isMutationLockExpired(lock, now)) continue;
       // Filter by scope if specified
       if (scope && lock.scope !== scope) continue;
       result.push({ ...lock, ...context });

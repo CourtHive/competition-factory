@@ -76,7 +76,10 @@ Malformed input returns `{ error: INVALID_DATE }` or `{ error: INVALID_TIME }`. 
 - `getTimeZoneOffsetMinutes` returns `number | undefined`. Branch on `undefined` for an unrecognised or
   absent zone.
 
-```js
+```ts
+const { wallClockToUTC } = tools.timeZone;
+const [date, time, timeZone] = ['2026-07-15', '09:00', 'America/New_York'];
+
 const utc = wallClockToUTC(date, time, timeZone);
 if (typeof utc !== 'string') return utc; // { error: INVALID_TIME_ZONE | INVALID_DATE | INVALID_TIME }
 ```
@@ -89,11 +92,11 @@ See [tools.zonedDateTime](./tools/tools-api.md#toolszoneddatetime).
 matchUps. Neither takes an id. Called without them, they return `ERR_MISSING_MATCHUP` and
 `ERR_MISSING_MATCHUPS`. Resolve the objects first:
 
-```js
+```ts
 const { matchUp } = tournamentEngine.findMatchUp({ matchUpId, drawId });
 const complete = tournamentEngine.checkMatchUpIsComplete({ matchUp });
 
-const { matchUps } = tournamentEngine.allDrawMatchUps({ drawId });
+const { matchUps } = tournamentEngine.allDrawMatchUps({ drawId, inContext: true });
 const { participantResults } = tournamentEngine.getParticipantResults({ matchUps });
 ```
 
@@ -125,7 +128,9 @@ mint the ids before validating.
 To mint ids yourself, use `mintCollectionIds` (removed in 8.0.0; see [Migration to 8.0.0](./migration-8.0.0.md)). Supply `uuids` whenever the same mutation runs in more than one
 place, such as on a client and on a server, so both mint the same ids:
 
-```js
+<!-- docs-fences:partial — 7.x API, release history: mintCollectionIds is removed in 8.0.0 -->
+
+```ts
 const uuids = tools.UUIDS(tieFormat.collectionDefinitions.length);
 tournamentEngine.mintCollectionIds({ tieFormat, uuids });
 ```
@@ -166,7 +171,7 @@ player's consolation matchUp. The scoring-policy setting `propagateRetirementAsE
 `false`. `POLICY_SCORING_USTA` sets it to `true`. To keep the old behaviour, set it in your policy or pass it
 per call:
 
-```js
+```ts
 policyDefinitions: {
   [POLICY_TYPE_SCORING]: { propagateExitStatus: true, propagateRetirementAsExit: true },
 }
@@ -378,7 +383,11 @@ exit reached a matchUp, read `!!matchUp.sideExitProvenance`, not the status.
 An exit produced into the next round carries no `winningSide` until an opponent arrives. A naive
 `if (matchUp.winningSide)` renders nothing for it. Test the pending state and read which side exited:
 
-```js
+```ts
+// any exit, single or double (the factory's own predicate is internal)
+const isAnyExit = (status) =>
+  ['WALKOVER', 'DEFAULTED', 'RETIRED', 'DOUBLE_WALKOVER', 'DOUBLE_DEFAULT'].includes(status);
+
 const exitPending = isAnyExit(matchUp.matchUpStatus) && !matchUp.winningSide;
 const whichSideExited = matchUp.sideExitProvenance; // keyed by sideNumber
 ```
@@ -422,7 +431,7 @@ which side did something.
 A matchUp holding one position stores it as `[5]`, never `[undefined, 5]`. Treat the stored array as a set and
 read sides from a hydrated matchUp:
 
-```js
+```ts
 const side2 = matchUp.sides.find((side) => side.sideNumber === 2);
 side2.drawPosition; // 5, whatever the stored array looks like
 ```
@@ -436,7 +445,7 @@ Older records may still hold holes. The engine reads them, any write compacts th
 subtype), matched by equality. `minimumCount` is enforced, and `certificationRequired` applies to every person
 counted. A display-string role matches nothing and reports as unfilled.
 
-```js
+```ts
 { roleName: 'CHAIR_UMPIRE', required: true, minimumCount: 2 }
 officials: [{ role: 'CHAIR_UMPIRE', personName: 'Carol' }]
 ```

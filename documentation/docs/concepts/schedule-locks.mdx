@@ -33,7 +33,9 @@ The **presence** of the object is the lock. `{}` pins the entire placement; `{ a
 
 ## Setting and clearing
 
-```js
+```ts
+const userId = 'director-1'; // the operator setting the lock
+
 // pin the whole placement
 engine.setMatchUpScheduleLock({
   lock: { reason: 'featured', lockedBy: userId, lockedAt: new Date().toISOString() },
@@ -50,7 +52,7 @@ engine.setMatchUpScheduleLock({ lock: null, matchUpId, drawId });
 
 ## Asking whether a matchUp is locked
 
-```js
+```ts
 // ids — drawId resolves to drawDefinition through the engine
 engine.isScheduleLocked({ matchUpId, drawId });
 // → { success: true, scheduleLocked: true, lock: { reason: 'featured', … } }
@@ -100,8 +102,14 @@ A write that changes nothing is also permitted: re-writing the same values does 
 
 A lock is **inert** — not deleted — once the matchUp reaches a status in `completedMatchUpStatuses`:
 
-```js
-isScheduleLocked({ matchUp }); // false once matchUpStatus is COMPLETED / RETIRED / WALKOVER / …
+```ts
+const completed = matchUps.find((m) => m.drawId === drawId && m.matchUpStatus === 'COMPLETED');
+engine.setMatchUpScheduleLock({ lock: { reason: 'featured' }, matchUpId: completed.matchUpId, drawId });
+
+// false once matchUpStatus is COMPLETED / RETIRED / WALKOVER / …
+const { scheduleLocked, lock } = engine.isScheduleLocked({ matchUpId: completed.matchUpId, drawId });
+expect(scheduleLocked).toBe(false);
+expect(lock).toEqual({ reason: 'featured' }); // the lock is kept, only inert
 ```
 
 This is deliberate. Completed matchUps are already skipped by every bulk scheduling path unless `scheduleCompletedMatchUps` is passed, so a lock has nothing left to guard; releasing it lazily keeps schedule writes off the scoring path entirely and leaves nothing to undo if a score is later removed.

@@ -34,7 +34,7 @@ Creating this data manually for each test is time-consuming and error-prone. The
 
 Generate complete tournament records with events, draws, participants, and venues:
 
-```js
+```ts
 const { tournamentRecord } = mocksEngine.generateTournamentRecord({
   drawProfiles: [{ drawSize: 32 }],
   venueProfiles: [{ courtsCount: 8 }],
@@ -45,7 +45,7 @@ const { tournamentRecord } = mocksEngine.generateTournamentRecord({
 
 Create participants with sex, rankings, and pairings:
 
-```js
+```ts
 const { participants } = mocksEngine.generateParticipants({
   participantsCount: 64,
   participantType: 'INDIVIDUAL',
@@ -57,7 +57,7 @@ const { participants } = mocksEngine.generateParticipants({
 
 Generate match outcomes with realistic scores:
 
-```js
+```ts
 const { outcome } = mocksEngine.generateOutcome({
   matchUpFormat: 'SET3-S:6/TB7',
   winningSide: 1,
@@ -68,7 +68,7 @@ const { outcome } = mocksEngine.generateOutcome({
 
 Complete specific matches or entire draws with outcomes:
 
-```js
+```ts
 const { tournamentRecord } = mocksEngine.generateTournamentRecord({
   drawProfiles: [
     {
@@ -83,7 +83,7 @@ const { tournamentRecord } = mocksEngine.generateTournamentRecord({
 
 The mocksEngine works seamlessly with other factory engines:
 
-```js
+```ts
 import { mocksEngine } from 'competition-factory';
 import { tournamentEngine } from 'competition-factory';
 
@@ -101,7 +101,7 @@ const { matchUps } = tournamentEngine.allTournamentMatchUps();
 
 **Auto-loading with `setState: true`:**
 
-```js
+```ts
 // Automatically load into engine
 mocksEngine.generateTournamentRecord({
   drawProfiles: [{ drawSize: 16 }],
@@ -119,7 +119,7 @@ record is returned. With `setState: true`, nothing is installed on a refusal and
 was selected stays selected. If a generator throws, the call returns `{ error }` (under `devContext`
 it rethrows, and an invocation-scoped `devContext` is switched off again either way).
 
-```js
+```ts
 const result = mocksEngine.generateTournamentRecord({
   tournamentAttributes: { localTimeZone: 'NOT_A_ZONE' },
   setState: true,
@@ -129,7 +129,7 @@ const result = mocksEngine.generateTournamentRecord({
 
 **Fully hydrated matchUps with `inContext: true`:**
 
-```js
+```ts
 // Get matchUps with full participant details, event context, and more
 const { matchUps } = tournamentEngine.allTournamentMatchUps({
   inContext: true, // Returns fully hydrated matchUps
@@ -155,7 +155,7 @@ The mocksEngine is extensively used across the factory's test suite, covering:
 
 Here's a complete test scenario demonstrating mocksEngine power:
 
-```js
+```ts
 import { mocksEngine } from 'competition-factory';
 import { tournamentEngine } from 'competition-factory';
 import { expect, test } from 'vitest';

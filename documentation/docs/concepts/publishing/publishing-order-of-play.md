@@ -13,7 +13,7 @@ Order of Play publishing controls visibility of scheduled matchUps - which match
 
 ## Publishing Scheduled MatchUps
 
-```js
+```ts
 // Publish all scheduled dates and events
 engine.publishOrderOfPlay();
 
@@ -55,7 +55,7 @@ See [Embargo and Scheduled Rounds](./publishing-embargo.md) for details on how e
 
 ## Unpublishing Order of Play
 
-```js
+```ts
 engine.unPublishOrderOfPlay({
   removePriorValues: true, // Remove timeItems (default)
 });
@@ -65,7 +65,7 @@ engine.unPublishOrderOfPlay({
 
 ## Querying Published Schedules
 
-```js
+```ts
 const { dateMatchUps } = engine.competitionScheduleMatchUps({
   usePublishState: true, // Only return published matchUps
 });

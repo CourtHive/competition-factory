@@ -20,27 +20,27 @@ Try the Age Category Code editor to build and visualize age category codes:
 Age category codes follow [CODES](/docs/data-standards#codes) standards and support several formats:
 
 - **Open**: `OPEN` - No age restrictions
-- **Under (U)**: `18U` or `U18` - 18 and under
-- **Over (O)**: `35O` or `O35` - 35 and over
-- **Range**: `10O-18U` or `U18-10O` - Ages 10-18
+- **Under (U)**: `18U` - 18 and under; `U18` - under 18 (17 and under)
+- **Over (O)**: `35O` - 35 and over; `O35` - over 35 (36 and over)
+- **Range**: `10O-18U` - ages 10 to 18; `U18-10O` - ages 10 to 17
 - **Combined (C)**: `C50-70` - Combined ages 50-70 (sum of team member ages)
 
 ## Calculating Age Details
 
-A `consideredDate` is required for calculating `ageMaxDate` and `ageMinDate`, values which can be used to validate a `participant` entry into an event.
+`ageMaxDate` and `ageMinDate` are calculated relative to a `consideredDate` (today when none is given); they can be used to validate a `participant` entry into an event.
 
-```js
+```ts
 import { eventGovernor } from 'competition-factory';
 
 const { ageMax, ageMin, ageMaxDate, ageMinDate } = eventGovernor.getCategoryAgeDetails({
-  category: { ageCategoryCode },
-  consideredDate, // required - typically the startDate or endDate of a tournament
+  category: { ageCategoryCode: '18U' },
+  consideredDate: endDate, // optional - defaults to today; typically the startDate or endDate of a tournament
 });
 ```
 
 ### Example Usage
 
-```js
+```ts
 // For an U18 event with tournament end date of 2024-12-31
 const result = eventGovernor.getCategoryAgeDetails({
   category: { ageCategoryCode: '18U' },
@@ -49,9 +49,9 @@ const result = eventGovernor.getCategoryAgeDetails({
 
 console.log(result);
 // {
-//   ageMax: 18,
-//   ageMinDate: '2006-01-01',  // Youngest eligible birth date
-//   ageCategoryCode: '18U'
+//   consideredDate: '2024-12-31',
+//   ageMinDate: '2006-01-01',  // earliest eligible birth date
+//   ageMax: 18
 // }
 ```
 
@@ -59,7 +59,7 @@ console.log(result);
 
 Age category codes are typically specified when creating events or categories:
 
-```js
+```ts
 import { tournamentEngine } from 'competition-factory';
 
 // Add event with age category

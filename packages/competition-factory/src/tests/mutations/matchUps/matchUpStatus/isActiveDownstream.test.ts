@@ -132,9 +132,15 @@ it('Does mark a downstream as active if we are trying to reset the score for one
   mocksEngine.generateTournamentRecord({
     policyDefinitions: PRODUCED_EXIT_POLICY,
     drawProfiles: [
-      // uuids are popped and therefore assigned in reverse order
-      // in this instance the uuids are assigned to structureIds in the order they are generated
-      { drawId, drawSize: 32, drawType: COMPASS, idPrefix, uuids: ['a8', 'a7', 'a6', 'a5', 'a4', 'a3', 'a2', 'a1'] },
+      // structureUuids are popped and therefore assigned in reverse order
+      // in this instance the structureUuids are assigned to structureIds in the order they are generated
+      {
+        drawId,
+        drawSize: 32,
+        drawType: COMPASS,
+        idPrefix,
+        structureUuids: ['a8', 'a7', 'a6', 'a5', 'a4', 'a3', 'a2', 'a1'],
+      },
     ],
     setState: true,
   });
@@ -262,8 +268,8 @@ it('clearing the source of a PENDING propagated exit succeeds and withdraws the 
   mocksEngine.generateTournamentRecord({
     policyDefinitions: PRODUCED_EXIT_POLICY,
     drawProfiles: [
-      // uuids are popped and therefore assigned in reverse order
-      // in this instance the uuids are assigned to structureIds in the order they are generated
+      // structureUuids are popped and therefore assigned in reverse order
+      // in this instance the structureUuids are assigned to structureIds in the order they are generated
       { drawId, drawSize: 32, drawType: FIRST_MATCH_LOSER_CONSOLATION, idPrefix },
     ],
     setState: true,
@@ -330,9 +336,15 @@ it('clearing the source of a PENDING propagated exit withdraws it before the cha
   mocksEngine.generateTournamentRecord({
     policyDefinitions: PRODUCED_EXIT_POLICY,
     drawProfiles: [
-      // uuids are popped and therefore assigned in reverse order
-      // in this instance the uuids are assigned to structureIds in the order they are generated
-      { drawId, drawSize: 32, drawType: COMPASS, idPrefix, uuids: ['a8', 'a7', 'a6', 'a5', 'a4', 'a3', 'a2', 'a1'] },
+      // structureUuids are popped and therefore assigned in reverse order
+      // in this instance the structureUuids are assigned to structureIds in the order they are generated
+      {
+        drawId,
+        drawSize: 32,
+        drawType: COMPASS,
+        idPrefix,
+        structureUuids: ['a8', 'a7', 'a6', 'a5', 'a4', 'a3', 'a2', 'a1'],
+      },
     ],
     setState: true,
   });
@@ -399,9 +411,15 @@ it('Does NOT mark downstream as active if the consolation match has the result o
   mocksEngine.generateTournamentRecord({
     policyDefinitions: PRODUCED_EXIT_POLICY,
     drawProfiles: [
-      // uuids are popped and therefore assigned in reverse order
-      // in this instance the uuids are assigned to structureIds in the order they are generated
-      { drawId, drawSize: 32, drawType: COMPASS, idPrefix, uuids: ['a8', 'a7', 'a6', 'a5', 'a4', 'a3', 'a2', 'a1'] },
+      // structureUuids are popped and therefore assigned in reverse order
+      // in this instance the structureUuids are assigned to structureIds in the order they are generated
+      {
+        drawId,
+        drawSize: 32,
+        drawType: COMPASS,
+        idPrefix,
+        structureUuids: ['a8', 'a7', 'a6', 'a5', 'a4', 'a3', 'a2', 'a1'],
+      },
     ],
     setState: true,
   });

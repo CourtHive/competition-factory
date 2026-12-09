@@ -55,7 +55,7 @@ anyone editing entries. A refused score writes nothing, so the list stays as sto
 
 ## Generation
 
-```js
+```ts
 const { drawDefinition } = engine.generateDrawDefinition({
   drawSize: 12,
   drawType: 'AD_HOC',
@@ -73,7 +73,7 @@ For events where participants should be paired by skill level with dynamic ratin
 Where the full schedule is known before play begins — a league in which everyone plays everyone, possibly
 home-and-home — a **[round robin pairing shape](./round-robin-pairing.md)** generates it in one call:
 
-```js
+```ts
 const { drawDefinition } = engine.generateDrawDefinition({
   drawType: 'AD_HOC',
   drawSize: 8,

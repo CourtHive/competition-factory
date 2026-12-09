@@ -33,14 +33,12 @@ A **venue** represents a physical location that contains one or more courts. Ven
     postalCode?: string;
     countryCode?: string;
     timeZone?: string;          // IANA timezone (e.g., 'America/New_York')
+    latitude?: string | number; // GPS coordinates live on the address, not the venue
+    longitude?: string | number;
   }[];
-
-  latitude?: number;            // GPS coordinates
-  longitude?: number;
 
   // Venue details
   courts?: Court[];             // Array of court objects
-  timeZone?: string;            // IANA timezone (e.g., 'America/New_York')
 
   // Default operating hours (applied to all courts)
   defaultStartTime?: string;    // HH:MM format (e.g., '09:00')
@@ -55,15 +53,17 @@ A **venue** represents a physical location that contains one or more courts. Ven
   // Optional metadata
   notes?: string;
   onlineResources?: Array<{
-    type: string;               // 'WEBSITE', 'DIRECTIONS', etc.
-    url: string;
+    resourceType?: string;      // 'EMAIL', 'OTHER', 'SOCIAL_MEDIA', 'URL'
+    resourceSubType?: string;
+    identifier?: string;        // e.g. the URL
+    name?: string;
   }>;
 }
 ```
 
 ### Creating Venues
 
-```js
+```ts
 import { tournamentEngine } from 'competition-factory';
 
 // Create a venue
@@ -92,10 +92,10 @@ console.log(venue.venueId); // Generated UUID
 
 **API Reference:** [addVenue](/docs/governors/venue-governor#addvenue)
 
-```js
+```ts
 // Update venue properties
 tournamentEngine.modifyVenue({
-  venueId: 'venue-uuid',
+  venueId: venueId,
   modifications: {
     venueName: 'Central Tennis & Pickleball Club',
     notes: 'Indoor courts available',
@@ -104,7 +104,7 @@ tournamentEngine.modifyVenue({
 
 // Delete a venue (removes all courts)
 tournamentEngine.deleteVenues({
-  venueIds: ['venue-uuid'],
+  venueIds: [venueId],
 });
 ```
 
@@ -142,9 +142,11 @@ A **court** represents an individual playing surface within a venue. Courts have
 
   // Optional metadata
   notes?: string;
+  latitude?: string;            // GPS coordinates
+  longitude?: string;
   onlineResources?: Array<{
-    type: string;
-    url: string;
+    resourceType?: string;      // 'EMAIL', 'OTHER', 'SOCIAL_MEDIA', 'URL'
+    identifier?: string;
   }>;
 }
 ```
@@ -153,11 +155,11 @@ A **court** represents an individual playing surface within a venue. Courts have
 
 `court.discipline` says what sport a court **is** for. CODES is sport-agnostic, and a venue can hold a mix — three padel courts beside eight tennis courts, or a beach-volleyball pit.
 
-```js
+```ts
 tournamentEngine.modifyVenue({
-  venueId: 'venue-uuid',
+  venueId: venueId,
   modifications: {
-    courts: [{ courtId: 'court-uuid', courtName: 'Padel 1', discipline: 'PADEL' }],
+    courts: [{ courtId: courtId, courtName: 'Padel 1', discipline: 'PADEL' }],
   },
 });
 ```
@@ -176,10 +178,10 @@ Two things it deliberately does not do:
 `addCourts` creates several courts from a count (`courtsCount`) or from names (`courtNames`); a call with neither
 returns `ERR_MISSING_COURTS_INFO`. It returns the new `courtIds`:
 
-```js
+```ts
 // Add courts to a venue
 const result = tournamentEngine.addCourts({
-  venueId: 'venue-uuid',
+  venueId: venueId,
   courtNames: ['Court 1', 'Court 2'],
 });
 
@@ -188,7 +190,7 @@ console.log(courtIds); // Generated UUIDs
 
 // Add one court with its attributes
 const { court } = tournamentEngine.addCourt({
-  venueId: 'venue-uuid',
+  venueId: venueId,
   court: {
     courtName: 'Stadium Court',
     surfaceCategory: 'HARD',
@@ -204,10 +206,10 @@ console.log(court.courtId); // Generated UUID
 
 **API Reference:** [addCourts](/docs/governors/venue-governor#addcourts)
 
-```js
+```ts
 // Update court properties
 tournamentEngine.modifyCourt({
-  courtId: 'court-uuid',
+  courtId: courtId,
   modifications: {
     courtName: 'Centre Court',
     floodlit: true,
@@ -220,7 +222,7 @@ tournamentEngine.modifyCourt({
 
 // Delete courts
 tournamentEngine.deleteCourts({
-  courtIds: ['court-uuid-1', 'court-uuid-2'],
+  courtIds: [courtId],
 });
 ```
 
@@ -275,10 +277,10 @@ preserves the original string on `Block.reason`. See
 
 When `date` is **not specified**, the availability applies to **all tournament dates**:
 
-```js
+```ts
 // Courts available 9 AM to 9 PM every day
 tournamentEngine.addCourts({
-  venueId: 'venue-uuid',
+  venueId: venueId,
   courtNames: ['Court 1'],
   dateAvailability: [
     {
@@ -295,7 +297,7 @@ When `date` **is specified**, the availability applies only to that date:
 
 **API Reference:** [addCourts](/docs/governors/venue-governor#addcourts)
 
-```js
+```ts
 // Different hours on different days
 const dateAvailability = [
   // Default availability (all days)
@@ -324,7 +326,7 @@ A court (or venue) has at most one availability window per date, and at most one
 
 A gap in a day, such as a lunch closure, is a booking inside the one window:
 
-```js
+```ts
 // Morning and evening sessions (closed for lunch)
 dateAvailability: [
   {
@@ -339,7 +341,7 @@ dateAvailability: [
 
 Block out times when courts are reserved for non-match purposes:
 
-```js
+```ts
 dateAvailability: [
   {
     date: '2024-03-20',
@@ -367,10 +369,10 @@ The scheduling engine will **not schedule matches** during booked times.
 
 ### Updating Court Availability
 
-```js
+```ts
 // Add or modify date availability
 tournamentEngine.modifyCourtAvailability({
-  courtId: 'court-uuid',
+  courtId: courtId,
   dateAvailability: [
     {
       date: '2024-03-21',
@@ -401,7 +403,7 @@ Venues can define default operating hours and date-specific availability that au
 
 Use `defaultStartTime` and `defaultEndTime` to set the venue's standard operating hours. These are inherited by all courts that belong to the venue.
 
-```js
+```ts
 const result = tournamentEngine.addVenue({
   venue: {
     venueName: 'Central Tennis Club',
@@ -429,7 +431,7 @@ tournamentEngine.addCourts({
 
 For more granular control, venues support a `dateAvailability` array — the same structure used on courts. This lets you define date-specific hours and bookings at the venue level.
 
-```js
+```ts
 tournamentEngine.addVenue({
   venue: {
     venueName: 'Central Tennis Club',
@@ -479,7 +481,7 @@ The engine intersects court and venue availability:
 
 This means a court can never operate outside its venue's hours, but it can have a narrower window.
 
-```js
+```ts
 // Venue: 09:00 - 17:00
 // Court has: 07:00 - 19:00
 // Effective: 09:00 - 17:00  (venue constrains the court)
@@ -497,7 +499,7 @@ When determining which venue constraint applies to a given date, the engine uses
 2. **Dateless default entry** in the venue's `dateAvailability` (applies to all dates)
 3. **`defaultStartTime` / `defaultEndTime`** on the venue
 
-```js
+```ts
 // Example: venue with both defaults and a date-specific override
 const venue = {
   venueName: 'Tennis Complex',
@@ -514,9 +516,9 @@ const venue = {
 
 You can set or update venue scheduling attributes via `modifyVenue`:
 
-```js
+```ts
 tournamentEngine.modifyVenue({
-  venueId: 'venue-uuid',
+  venueId: venueId,
   modifications: {
     defaultStartTime: '09:00',
     defaultEndTime: '17:00',
@@ -525,7 +527,7 @@ tournamentEngine.modifyVenue({
 
 // Add venue-level date availability
 tournamentEngine.modifyVenue({
-  venueId: 'venue-uuid',
+  venueId: venueId,
   modifications: {
     dateAvailability: [{ date: '2024-03-20', startTime: '10:00', endTime: '14:00' }],
   },
@@ -544,7 +546,7 @@ A tournament can designate one venue as its **primary venue**. This is useful fo
 
 Set `isPrimary: true` when adding or modifying a venue:
 
-```js
+```ts
 // When adding a new venue
 engine.addVenue({
   venue: {
@@ -563,7 +565,7 @@ engine.addVenue({
 
 // When modifying an existing venue
 engine.modifyVenue({
-  venueId: 'venue-uuid',
+  venueId: venueId,
   modifications: { isPrimary: true },
 });
 ```
@@ -576,9 +578,9 @@ At most one venue can be primary per tournament. Setting `isPrimary: true` on a 
 
 Setting `isPrimary: false` (or any falsy value) via `modifyVenue` removes the property entirely, keeping serialization clean:
 
-```js
+```ts
 engine.modifyVenue({
-  venueId: 'venue-uuid',
+  venueId: venueId,
   modifications: { isPrimary: false },
 });
 ```
@@ -591,7 +593,7 @@ Deleting a primary venue does **not** auto-promote another venue. The caller mus
 
 `getTournamentInfo()` automatically derives `tournamentAddress` from the primary venue's first address:
 
-```js
+```ts
 const { tournamentInfo } = engine.getTournamentInfo();
 console.log(tournamentInfo.tournamentAddress);
 // { addressLine1: '123 Tennis Drive', city: 'Austin', state: 'TX', postalCode: '78701' }
@@ -603,7 +605,7 @@ If there is no primary venue or it has no addresses, `tournamentAddress` is omit
 
 `venueProfiles` passed to `generateTournamentRecord` or `modifyTournamentRecord` also support `isPrimary`:
 
-```js
+```ts
 const { tournamentRecord } = mocksEngine.generateTournamentRecord({
   venueProfiles: [
     { courtsCount: 4, venueName: 'Main Venue', isPrimary: true },
@@ -636,19 +638,19 @@ When you call `scheduleMatchUps()` or `scheduleProfileRounds()`, the engine:
 
 Matches can be assigned to venues without specific courts:
 
-```js
+```ts
 // Assign venue only (court TBD)
 tournamentEngine.assignMatchUpVenue({
-  matchUpId: 'match-uuid',
-  drawId: 'draw-uuid',
-  venueId: 'venue-uuid',
+  matchUpId: matchUpId,
+  drawId: drawId,
+  venueId: venueId,
 });
 
 // Assign specific court
 tournamentEngine.assignMatchUpCourt({
-  matchUpId: 'match-uuid',
-  drawId: 'draw-uuid',
-  courtId: 'court-uuid',
+  matchUpId: matchUpId,
+  drawId: drawId,
+  courtId: courtId,
   courtDayDate: '2024-03-18',
 });
 ```
@@ -665,7 +667,7 @@ This flexibility supports workflows where:
 
 Professional tournaments often use multiple venues. Use `isPrimary` to designate the main venue — its address will be surfaced as `tournamentAddress` in `getTournamentInfo()`:
 
-```js
+```ts
 // Main tournament venue (primary — address used as tournament address)
 const mainVenue = tournamentEngine.addVenue({
   venue: {
@@ -696,29 +698,30 @@ tournamentEngine.addCourts({
   courtNames: ['Practice Court 1', 'Practice Court 2', 'Practice Court 3', 'Practice Court 4'],
   dateAvailability: [{ startTime: '09:00', endTime: '21:00' }],
 });
-```
 
-### Scheduling Across Venues
+// Scheduling across venues: early rounds at the practice venue, the final at the main stadium
+const { matchUps: drawMatchUps } = tournamentEngine.allTournamentMatchUps({ matchUpFilters: { drawIds: [drawId] } });
+const earlyRoundMatchUpIds = drawMatchUps
+  .filter((m) => m.roundNumber === 1 && m.matchUpStatus === 'TO_BE_PLAYED')
+  .map((m) => m.matchUpId);
+const finalsMatchUpIds = drawMatchUps.filter((m) => m.finishingRound === 1).map((m) => m.matchUpId);
 
-**API Reference:** [addVenue](/docs/governors/venue-governor#addvenue)
-
-**API Reference:** [addCourts](/docs/governors/venue-governor#addcourts)
-
-```js
-// Schedule early rounds at practice venue
 tournamentEngine.scheduleMatchUps({
   venueIds: [practiceVenue.venue.venueId],
-  scheduleDate: '2024-03-18',
+  scheduleDate: startDate,
   matchUpIds: earlyRoundMatchUpIds,
 });
 
-// Schedule finals at main stadium
 tournamentEngine.scheduleMatchUps({
   venueIds: [mainVenue.venue.venueId],
-  scheduleDate: '2024-03-24',
+  scheduleDate: endDate,
   matchUpIds: finalsMatchUpIds,
 });
 ```
+
+**API Reference:** [addVenue](/docs/governors/venue-governor#addvenue),
+[addCourts](/docs/governors/venue-governor#addcourts),
+[scheduleMatchUps](/docs/governors/schedule-governor#schedulematchups)
 
 ---
 
@@ -726,27 +729,24 @@ tournamentEngine.scheduleMatchUps({
 
 Multiple tournaments can share venues (common for professional circuits):
 
-```js
-// Tournament A
-const tournamentA = { tournamentId: 'tournament-a-uuid', ... };
-
-// Tournament B
-const tournamentB = { tournamentId: 'tournament-b-uuid', ... };
-
-// Link tournaments to share venues
-competitionEngine.linkTournaments({
-  tournamentRecords: [tournamentA, tournamentB]
+```ts
+const { tournamentRecord: tournamentA } = mocksEngine.generateTournamentRecord({
+  tournamentAttributes: { tournamentId: 'tournament-a' },
+});
+const { tournamentRecord: tournamentB } = mocksEngine.generateTournamentRecord({
+  tournamentAttributes: { tournamentId: 'tournament-b' },
 });
 
-// Add shared venue (available to both tournaments)
-const sharedVenue = tournamentEngine.addVenue({
-  venue: {
-    venueName: 'Shared Tennis Complex'
-  },
-  tournamentRecord: tournamentA
+// Load both records, then link them: each record's linkedTournamentIds names both
+competitionEngine.setState([tournamentA, tournamentB]);
+competitionEngine.linkTournaments();
+
+// competitionEngine adds the venue to every loaded tournament record
+const { venue: sharedVenue } = competitionEngine.addVenue({
+  venue: { venueName: 'Shared Tennis Complex' },
 });
 
-// The venue and its courts are now accessible from both tournaments
+// The venue and its courts are now in both tournaments
 // Scheduling engine prevents double-booking across tournaments
 ```
 
@@ -766,21 +766,23 @@ This ensures efficient use of shared facilities without conflicts.
 
 ### Surface Types
 
-Common surface types:
+Surface categories:
 
 - `HARD` - Hard court (acrylic, concrete)
 - `CLAY` - Clay court (red/green clay)
 - `GRASS` - Grass court
 - `CARPET` - Indoor carpet
-- `ARTIFICIAL_GRASS` - Synthetic grass
-- `ARTIFICIAL_CLAY` - Synthetic clay
+- `ARTIFICIAL` - Synthetic surface
 
-### Surface Categories
+These are the `surfaceCategory` values; `surfaceType` is free text for the product or finish.
+
+### Indoor and Outdoor
+
+`indoorOutdoor` takes:
 
 - `INDOOR` - Fully enclosed
 - `OUTDOOR` - Open air
-- `COVERED` - Outdoor with roof coverage
-- `RETRACTABLE` - Retractable roof
+- `MIXED` - Both
 
 ### Lighting
 
@@ -788,7 +790,7 @@ Floodlit courts can host evening matches:
 
 **API Reference:** [addVenue](/docs/governors/venue-governor#addvenue)
 
-```js
+```ts
 {
   courtName: 'Court 1',
   floodlit: true,
@@ -806,25 +808,20 @@ Floodlit courts can host evening matches:
 
 Link to court/venue information:
 
-```js
-{
-  venueName: 'National Tennis Center',
-  onlineResources: [
-    {
-      type: 'WEBSITE',
-      url: 'https://example.com/venue'
-    },
-    {
-      type: 'DIRECTIONS',
-      url: 'https://maps.google.com/...'
-    },
-    {
-      type: 'PARKING',
-      url: 'https://example.com/parking'
-    }
-  ]
-}
+```ts
+tournamentEngine.addVenue({
+  venue: {
+    venueName: 'National Tennis Center',
+    onlineResources: [
+      { resourceType: 'URL', resourceSubType: 'WEBSITE', identifier: 'https://example.com/venue' },
+      { resourceType: 'URL', resourceSubType: 'DIRECTIONS', identifier: 'https://maps.example.com/venue' },
+      { resourceType: 'URL', resourceSubType: 'PARKING', identifier: 'https://example.com/parking' },
+    ],
+  },
+});
 ```
+
+`resourceType` is one of `EMAIL`, `OTHER`, `SOCIAL_MEDIA`, `URL`; `resourceSubType` is free text.
 
 ---
 
@@ -863,116 +860,85 @@ Link to court/venue information:
 
 ### Weekend Tournament
 
-```js
-// Friday evening setup (after work)
-{
-  date: '2024-03-22',
-  startTime: '18:00',
-  endTime: '23:00'
-}
-
-// Saturday (all day)
-{
-  date: '2024-03-23',
-  startTime: '08:00',
-  endTime: '22:00'
-}
-
-// Sunday (morning/afternoon)
-{
-  date: '2024-03-24',
-  startTime: '09:00',
-  endTime: '18:00'
-}
+```ts
+const dateAvailability = [
+  // Friday evening setup (after work)
+  { date: '2024-03-22', startTime: '18:00', endTime: '23:00' },
+  // Saturday (all day)
+  { date: '2024-03-23', startTime: '08:00', endTime: '22:00' },
+  // Sunday (morning/afternoon)
+  { date: '2024-03-24', startTime: '09:00', endTime: '18:00' },
+];
 ```
 
 ### Indoor/Outdoor Flexibility
 
-```js
+```ts
 // Outdoor courts (weather dependent)
-{
-  courtName: 'Court 1',
-  indoorOutdoor: 'OUTDOOR',
-  dateAvailability: [
-    {
-      startTime: '09:00',
-      endTime: '20:00'
-    }
-  ]
-}
+tournamentEngine.addCourt({
+  venueId,
+  court: {
+    courtName: 'Court 1',
+    indoorOutdoor: 'OUTDOOR',
+    dateAvailability: [{ startTime: '09:00', endTime: '20:00' }],
+  },
+});
 
 // Indoor courts (backup for weather)
-{
-  courtName: 'Indoor Court A',
-  indoorOutdoor: 'INDOOR',
-  dateAvailability: [
-    {
-      startTime: '08:00',
-      endTime: '23:00'  // Extended hours
-    }
-  ]
-}
+tournamentEngine.addCourt({
+  venueId,
+  court: {
+    courtName: 'Indoor Court A',
+    indoorOutdoor: 'INDOOR',
+    dateAvailability: [{ startTime: '08:00', endTime: '23:00' }], // Extended hours
+  },
+});
 ```
 
 ### Championship Week
 
-```js
-// Qualifying (multiple courts, normal hours)
-{
-  date: '2024-03-18',
-  startTime: '10:00',
-  endTime: '20:00'
-}
-
-// Main draw (longer days)
-{
-  date: '2024-03-20',
-  startTime: '09:00',
-  endTime: '22:00'
-}
-
-// Finals day (prime time)
-{
-  date: '2024-03-24',
-  startTime: '12:00',
-  endTime: '21:00',
-  bookings: [
-    {
-      startTime: '17:00',
-      endTime: '17:30',
-      bookingType: 'BLOCKED',
-      notes: 'Opening ceremony for finals'
-    }
-  ]
-}
+```ts
+const dateAvailability = [
+  // Qualifying (multiple courts, normal hours)
+  { date: '2024-03-18', startTime: '10:00', endTime: '20:00' },
+  // Main draw (longer days)
+  { date: '2024-03-20', startTime: '09:00', endTime: '22:00' },
+  // Finals day (prime time)
+  {
+    date: '2024-03-24',
+    startTime: '12:00',
+    endTime: '21:00',
+    bookings: [{ startTime: '17:00', endTime: '17:30', bookingType: 'BLOCKED', notes: 'Opening ceremony for finals' }],
+  },
+];
 ```
 
 ---
 
 ## Retrieving Venue Information
 
-```js
+```ts
 // Get all venues
 const { venues } = tournamentEngine.getVenuesAndCourts();
 
 // Get specific venue with courts
 const { venue } = tournamentEngine.findVenue({
-  venueId: 'venue-uuid',
+  venueId: venueId,
 });
 
 // Get courts for a venue
 const { courts } = tournamentEngine.getCourts({
-  venueId: 'venue-uuid',
+  venueId: venueId,
 });
 
 // Get specific court
 const { court } = tournamentEngine.publicFindCourt({
-  courtId: 'court-uuid',
+  courtId: courtId,
 });
 
 // Get matchUps scheduled on a court
 const { matchUps } = tournamentEngine.allTournamentMatchUps({
-  matchUpFilters: { courtIds: ['court-uuid'], scheduledDate: '2024-03-20' },
+  matchUpFilters: { courtIds: [courtId], scheduledDate: '2024-03-20' },
 });
 ```
 

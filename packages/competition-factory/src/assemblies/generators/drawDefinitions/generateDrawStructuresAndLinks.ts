@@ -62,7 +62,6 @@ type GenerateDrawStructuresAndLinksArgs = {
   drawSize?: number;
   idPrefix?: string;
   isMock?: boolean;
-  uuids?: string[];
 };
 export function generateDrawStructuresAndLinks(params: GenerateDrawStructuresAndLinksArgs): ResultType & {
   qualifyingResult?: { qualifyingDrawPositionsCount?: number; qualifiersCount: number };
@@ -78,7 +77,6 @@ export function generateDrawStructuresAndLinks(params: GenerateDrawStructuresAnd
     drawDefinition,
     tieFormat,
     isMock,
-    uuids,
   } = params ?? {};
 
   const typeRefusal = nonTeamTieFormatRefusal(
@@ -137,7 +135,6 @@ export function generateDrawStructuresAndLinks(params: GenerateDrawStructuresAnd
       qualifyingOnly,
       tieFormat,
       isMock,
-      uuids,
     });
 
   if (qualifyingResult?.error) {

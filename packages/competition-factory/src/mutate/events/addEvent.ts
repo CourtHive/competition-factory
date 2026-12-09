@@ -9,6 +9,7 @@ import { eventVocabularyRefusal } from '@Validators/eventVocabularyRefusal';
 import { eventTypeRefusal } from '@Validators/eventTypeRefusal';
 import { normalizeDiscipline } from '@Tools/coercedDiscipline';
 import { definedAttributes } from '@Tools/definedAttributes';
+import { checkUnifiedIds } from '@Mutate/base/unifiedIds';
 import { normalizeGender } from '@Helpers/coercedGender';
 import { makeDeepCopy } from '@Tools/makeDeepCopy';
 import { cloneData } from '@Tools/cloneState';
@@ -69,6 +70,13 @@ function prepareEvent({ tournamentRecord, internalUse, uuids, event }: AddEventA
   if (event.matchUpFormat !== undefined) {
     const refusal = matchUpFormatRefusal({ matchUpFormat: event.matchUpFormat });
     if (refusal) return refusal;
+  }
+
+  // eventOtherIds is held to the rule every Unified*ID grain enforces: each entry names its organisationId, at
+  // most one carries isOrigin
+  if (event.eventOtherIds !== undefined) {
+    const otherIdsCheck = checkUnifiedIds(event.eventOtherIds);
+    if (otherIdsCheck?.error) return otherIdsCheck;
   }
 
   // set default startDate, endDate based on tournamentRecord

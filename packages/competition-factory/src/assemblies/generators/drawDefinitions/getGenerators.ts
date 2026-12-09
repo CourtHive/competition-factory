@@ -77,7 +77,7 @@ export function getGenerators(params: GetGeneratorsArgs): {
   generators?: Record<string, () => GeneratorResult>;
   error?: ErrorType;
 } {
-  const { playoffAttributes, stageSequence = 1, stage = MAIN, tieFormat, matchUpType, drawSize, uuids } = params;
+  const { playoffAttributes, stageSequence = 1, stage = MAIN, tieFormat, matchUpType, drawSize } = params;
 
   const getPrefixedStructureId = () => {
     if (!params.isMock && !params.idPrefix) return undefined;
@@ -85,7 +85,7 @@ export function getGenerators(params: GetGeneratorsArgs): {
     const drawId = params.drawDefinition?.drawId;
     return drawId ? `${drawId}-s-0` : undefined;
   };
-  const structureId = params.structureId || getPrefixedStructureId() || uuids?.pop();
+  const structureId = params.structureId || getPrefixedStructureId();
 
   // the lookup returns its policies under `appliedPolicies`, the same shape the caller passes
   const appliedPolicies = params.appliedPolicies ?? getAppliedPolicies(params).appliedPolicies;
@@ -240,7 +240,7 @@ export function getGenerators(params: GetGeneratorsArgs): {
       const feedRoundsProfile = params.structureOptions?.feedRoundsProfile;
       if (feedRoundsProfile && !isValidFeedRoundsProfile({ drawSize, feedRoundsProfile }))
         return { error: INVALID_VALUES, info: 'feedRoundsProfile does not describe a FEED_IN draw of drawSize' };
-      const { matchUps } = feedInMatchUps({ drawSize, feedRoundsProfile, uuids, matchUpType });
+      const { matchUps } = feedInMatchUps({ drawSize, feedRoundsProfile, matchUpType });
 
       const structure = structureTemplate({
         stageSequence,

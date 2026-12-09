@@ -33,15 +33,15 @@ MatchUp management in TMX includes:
 
 ### Retrieving MatchUps
 
-```js
+```ts
 // Get all matchUps for an event
-const { matchUps } = tournamentEngine.allEventMatchUps({ eventId });
+const { matchUps: eventMatchUps } = tournamentEngine.allEventMatchUps({ eventId });
 
 // Get matchUps for a draw
-const { matchUps } = tournamentEngine.allDrawMatchUps({ drawId });
+const { matchUps: drawMatchUps } = tournamentEngine.allDrawMatchUps({ drawId });
 
 // Get matchUps for a round (getRoundMatchUps groups matchUps you pass it; it does not fetch them)
-const { matchUps } = tournamentEngine.allTournamentMatchUps({
+const { matchUps: roundMatchUps } = tournamentEngine.allTournamentMatchUps({
   matchUpFilters: { drawIds: [drawId], structureIds: [structureId], roundNumbers: [1] },
 });
 
@@ -65,7 +65,7 @@ is that same component, running live in this page. On submit, the dialog reports
 
 _The same dialog in TMX, opened by clicking **[Score]** on a matchUp in a draw. The header carries the round, court and matchUpFormat; the band above the buttons states the result that **Submit** will record._
 
-```js
+```ts
 // Set match outcome with score
 tournamentEngine.setMatchUpStatus({
   eventId,
@@ -73,9 +73,10 @@ tournamentEngine.setMatchUpStatus({
   matchUpId,
   outcome: {
     score: {
+      // each completed set names its winner
       sets: [
-        { side1Score: 6, side2Score: 4 },
-        { side1Score: 6, side2Score: 3 },
+        { setNumber: 1, side1Score: 6, side2Score: 4, winningSide: 1 },
+        { setNumber: 2, side1Score: 6, side2Score: 3, winningSide: 1 },
       ],
     },
     winningSide: 1,
@@ -90,7 +91,7 @@ tournamentEngine.setMatchUpStatus({ drawId, matchUpId, outcome });
 
 ### Match Status Management
 
-```js
+```ts
 // Update match status: the status goes in the outcome (a top-level matchUpStatus is ignored)
 tournamentEngine.setMatchUpStatus({
   drawId,
@@ -117,8 +118,8 @@ tournamentEngine.setMatchUpStatus({
     winningSide: 1,
     score: {
       sets: [
-        { side1Score: 6, side2Score: 2 },
-        { side1Score: 3, side2Score: 5 },
+        { setNumber: 1, side1Score: 6, side2Score: 2, winningSide: 1 },
+        { setNumber: 2, side1Score: 3, side2Score: 5 }, // unfinished when play stopped
       ],
     },
   },
@@ -127,7 +128,7 @@ tournamentEngine.setMatchUpStatus({
 
 ### Match Formats
 
-```js
+```ts
 // Set default format for event
 tournamentEngine.setMatchUpFormat({
   eventId,
@@ -156,7 +157,7 @@ TMX supports flexible match format codes:
 
 ### Standard Formats
 
-```js
+```ts
 'SET3-S:6/TB7'; // Best of 3 sets to 6 games, tiebreak to 7 at 6-6
 'SET3-S:6/TB7@5'; // Best of 3, tiebreak played at 5-5 (@ sets where the tiebreak starts; the default is the set's games)
 'SET3-S:6/TB7-F:TB10'; // Best of 3, final set a match tiebreak to 10
@@ -166,21 +167,21 @@ TMX supports flexible match format codes:
 
 ### Timed Formats
 
-```js
+```ts
 'T20'; // a 20 minute timed match (short form)
 'SET1-S:T25'; // a 25 minute timed set, long form
 ```
 
 ### Pro Set
 
-```js
+```ts
 'SET1-S:8/TB7'; // Pro set to 8
 'SET1-S:10/TB7'; // Pro set to 10
 ```
 
 ### No-Ad Scoring
 
-```js
+```ts
 'SET3-S:6NOAD/TB7'; // Best of 3, no-ad games (NOAD qualifies the set, before the tiebreak)
 ```
 
@@ -188,26 +189,31 @@ TMX supports flexible match format codes:
 
 ### Score Entry
 
-```js
-// Progressive score entry
+```ts
+// Progressive score entry: each completed set names its winner
 const score = {
-  sets: [],
+  sets: [] as any[],
 };
 
 // First set
-score.sets.push({ side1Score: 6, side2Score: 4 });
+score.sets.push({ setNumber: 1, side1Score: 6, side2Score: 4, winningSide: 1 });
 
 // Second set with tiebreak
 score.sets.push({
+  setNumber: 2,
   side1Score: 7,
   side2Score: 6,
   side1TiebreakScore: 7,
   side2TiebreakScore: 5,
+  winningSide: 1,
 });
+
+const setsWon1 = score.sets.filter((set) => set.winningSide === 1).length;
+const setsWon2 = score.sets.filter((set) => set.winningSide === 2).length;
 
 // Third set (if needed)
 if (setsWon1 === 1 && setsWon2 === 1) {
-  score.sets.push({ side1Score: 6, side2Score: 3 });
+  score.sets.push({ setNumber: 3, side1Score: 6, side2Score: 3, winningSide: 1 });
 }
 
 // Submit score
@@ -216,14 +222,14 @@ tournamentEngine.setMatchUpStatus({
   matchUpId,
   outcome: {
     score,
-    winningSide: determinWinner(score),
+    winningSide: setsWon1 > setsWon2 ? 1 : 2,
   },
 });
 ```
 
 ### Score Validation
 
-```js
+```ts
 // Validate score matches format
 const { valid, errors } = tournamentEngine.validateScore({
   matchUpFormat: 'SET3-S:6/TB7',
@@ -242,7 +248,7 @@ if (!valid) {
 
 ### Match Progression
 
-```js
+```ts
 // Setting a score automatically:
 // 1. Updates winner/loser
 // 2. Advances winner to next round
@@ -279,7 +285,7 @@ for an ending that belongs to the match); 7.x reported it as the positional `out
 policy attached to the tournament or event; without one, the dialog draws no reason control. Try it in the
 [live demo above](#setting-scores), which uses the factory's `TEMPLATE_SCORING_USTA` fixture.
 
-```js
+```ts
 // Walkover
 tournamentEngine.setMatchUpStatus({
   drawId,
@@ -342,7 +348,7 @@ The matchUps table itself is a [Tabulator](https://tabulator.info/) grid in TMX'
 
 ### Basic Score Entry
 
-```js
+```ts
 // 1. Get matchUp
 const { matchUp } = tournamentEngine.findMatchUp({
   eventId,
@@ -351,20 +357,19 @@ const { matchUp } = tournamentEngine.findMatchUp({
 
 // 2. Validate participants present
 if (!matchUp.sides[0].participantId || !matchUp.sides[1].participantId) {
-  console.error('MatchUp not ready for scoring');
-  return;
+  throw new Error('MatchUp not ready for scoring');
 }
 
-// 3. Enter score
+// 3. Enter score: each completed set names its winner
 const score = {
   sets: [
-    { side1Score: 6, side2Score: 4 },
-    { side1Score: 6, side2Score: 3 },
+    { setNumber: 1, side1Score: 6, side2Score: 4, winningSide: 1 },
+    { setNumber: 2, side1Score: 6, side2Score: 3, winningSide: 1 },
   ],
 };
 
 // 4. Determine winner
-const winningSide = score.sets.filter((s) => s.side1Score > s.side2Score).length > 1 ? 1 : 2;
+const winningSide = score.sets.filter((s) => s.winningSide === 1).length > 1 ? 1 : 2;
 
 // 5. Submit
 const result = tournamentEngine.setMatchUpStatus({
@@ -374,6 +379,7 @@ const result = tournamentEngine.setMatchUpStatus({
 });
 
 // 6. Update UI
+declare function refreshMatchUpDisplay(): void; // your application's redraw
 if (result.success) {
   refreshMatchUpDisplay();
 }
@@ -381,12 +387,13 @@ if (result.success) {
 
 ### Live Score Updates
 
-```js
+```ts
 // Update score during match
-let currentScore = { sets: [] };
+let currentScore = { sets: [] as any[] };
 
-function updateSet(setNumber, side1Score, side2Score) {
-  currentScore.sets[setNumber - 1] = { side1Score, side2Score };
+// winningSide: the set's winner once the set is complete
+function updateSet(setNumber: number, side1Score: number, side2Score: number, winningSide?: number) {
+  currentScore.sets[setNumber - 1] = { setNumber, side1Score, side2Score, winningSide };
 
   // Save intermediate state: a score with no winner leaves the matchUp IN_PROGRESS
   tournamentEngine.setMatchUpStatus({
@@ -399,7 +406,7 @@ function updateSet(setNumber, side1Score, side2Score) {
   });
 }
 
-function completeMatch(winningSide) {
+function completeMatch(winningSide: number) {
   tournamentEngine.setMatchUpStatus({
     drawId,
     matchUpId,
@@ -414,12 +421,13 @@ function completeMatch(winningSide) {
 
 ### Bulk Score Import
 
-```js
-// Import scores from external source
+```ts
+// Import scores from external source (here, for three matchUps of the draw awaiting a score)
+const [match1, match2, match3] = matchUps.filter((m) => m.drawId === drawId && m.readyToScore).map((m) => m.matchUpId);
 const scores = [
-  { drawId, matchUpId: 'match1', scoreString: '6-4 6-3', winningSide: 1 },
-  { drawId, matchUpId: 'match2', scoreString: '7-6(5) 4-6 6-3', winningSide: 1 },
-  { drawId, matchUpId: 'match3', scoreString: 'WO', winningSide: 1, status: 'WALKOVER' },
+  { drawId, matchUpId: match1, scoreString: '6-4 6-3', winningSide: 1 },
+  { drawId, matchUpId: match2, scoreString: '7-6(5) 4-6 6-3', winningSide: 1 },
+  { drawId, matchUpId: match3, scoreString: 'WO', winningSide: 1, status: 'WALKOVER' },
 ];
 
 scores.forEach((s) => {
@@ -441,7 +449,16 @@ scores.forEach((s) => {
 
 ### Score Correction
 
-```js
+```ts
+// The corrected score
+const correctScore = {
+  sets: [
+    { setNumber: 1, side1Score: 6, side2Score: 3, winningSide: 1 },
+    { setNumber: 2, side1Score: 6, side2Score: 2, winningSide: 1 },
+  ],
+};
+const correctWinner = 1;
+
 // Re-enter the correct score: a new outcome replaces the old one. Changing the winner is refused once the winner has
 // played on; a corrected score with the same winner is not
 tournamentEngine.setMatchUpStatus({
@@ -467,9 +484,9 @@ tournamentEngine.setMatchUpStatus({
 
 ## Filtering and Querying
 
-```js
+```ts
 // Get completed matches
-const { completedMatchUps } = tournamentEngine.allEventMatchUps({
+const { matchUps: completedMatchUps } = tournamentEngine.allEventMatchUps({
   eventId,
   matchUpFilters: {
     matchUpStatuses: ['COMPLETED'],
@@ -477,7 +494,7 @@ const { completedMatchUps } = tournamentEngine.allEventMatchUps({
 });
 
 // Get matches ready to play
-const { readyMatchUps } = tournamentEngine.allEventMatchUps({
+const { matchUps: readyMatchUps } = tournamentEngine.allEventMatchUps({
   eventId,
   matchUpFilters: {
     matchUpStatuses: ['TO_BE_PLAYED'],
@@ -487,7 +504,7 @@ const { readyMatchUps } = tournamentEngine.allEventMatchUps({
 });
 
 // Get matches by round
-const { matchUps } = tournamentEngine.allEventMatchUps({
+const { matchUps: roundMatchUps } = tournamentEngine.allEventMatchUps({
   eventId,
   matchUpFilters: {
     roundNumbers: [1, 2],
@@ -495,7 +512,7 @@ const { matchUps } = tournamentEngine.allEventMatchUps({
 });
 
 // Get matches for specific participant
-const { matchUps } = tournamentEngine.allEventMatchUps({
+const { matchUps: participantMatchUps } = tournamentEngine.allEventMatchUps({
   eventId,
   inContext: true,
   contextFilters: { participantIds: [participantId] }, // participantIds is a context filter
@@ -504,9 +521,10 @@ const { matchUps } = tournamentEngine.allEventMatchUps({
 
 ## Statistics and Analysis
 
-```js
-// Get match statistics
-const { matchUpFormat, score } = matchUp;
+```ts
+// Get match statistics for a completed matchUp
+const completed = matchUps.find((m) => m.matchUpStatus === 'COMPLETED');
+const { matchUpFormat, score } = completed;
 
 // Calculate total games
 const totalGames = score.sets.reduce((sum, set) => sum + set.side1Score + set.side2Score, 0);
@@ -516,8 +534,8 @@ const tiebreaks = score.sets.filter((set) => set.side1TiebreakScore !== undefine
 
 // Match duration
 const duration =
-  matchUp.schedule?.endTime && matchUp.schedule?.startTime
-    ? new Date(matchUp.schedule.endTime) - new Date(matchUp.schedule.startTime)
+  completed.schedule?.endTime && completed.schedule?.startTime
+    ? new Date(completed.schedule.endTime).getTime() - new Date(completed.schedule.startTime).getTime()
     : null;
 ```
 

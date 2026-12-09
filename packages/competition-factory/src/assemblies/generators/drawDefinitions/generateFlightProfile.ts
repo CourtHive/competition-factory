@@ -9,11 +9,12 @@ import { generateRange, shuffleArray } from '@Tools/arrays';
 import { getDevContext } from '@Global/state/globalState';
 import { cloneData } from '@Tools/cloneState';
 import { ensureInt } from '@Tools/ensureInt';
-import { UUID } from '@Tools/UUID';
+import { takeUUID } from '@Tools/UUID';
 
 // constants and types
 import {
   EXISTING_FLIGHT,
+  INSUFFICIENT_UUIDS,
   INVALID_PARTICIPANT_IDS,
   INVALID_VALUES,
   ErrorType,
@@ -72,7 +73,7 @@ export function generateFlightProfile(params: GenerateFlightProfileArgs): {
     drawNames = [],
     flightsCount,
     splitMethod,
-    uuids = [],
+    uuids,
     random,
     event,
     stage,
@@ -82,7 +83,6 @@ export function generateFlightProfile(params: GenerateFlightProfileArgs): {
     if (Object.hasOwn(params, option))
       return { error: INVALID_VALUES, info: `${option} moved to the attachFlightProfile mutation` };
   }
-  const uuidPool = uuids.slice();
   if (!event) return { error: MISSING_EVENT };
   const eventEntries = cloneData(event.entries ?? []);
 
@@ -161,6 +161,18 @@ export function generateFlightProfile(params: GenerateFlightProfileArgs): {
   // SPLIT_LEVEL_BASED (the default), SPLIT_WATERFALL or SPLIT_SHUTTLE, as `splitEntries` describes them
   const splitEntries = splitEntriesByMethod({ entries: flightEntries, groupsCount: flightsCount, splitMethod }).groups;
 
+  // one drawId per flight, from the caller's pool when one is supplied (a copy: the caller's list is not consumed). A
+  // supplied pool that runs short is refused rather than topped up with minted ids: a replay must reproduce every id.
+  const uuidPool = uuids?.slice();
+  const drawIds: string[] = [];
+  while (drawIds.length < flightsCount) {
+    const { uuid, error } = takeUUID({ uuids: uuidPool, random });
+    if (error || !uuid) {
+      return decorateResult({ result: { error: error ?? INSUFFICIENT_UUIDS }, context: { flightsCount }, stack });
+    }
+    drawIds.push(uuid);
+  }
+
   // A flight's entries, ordered by scale value. No `seedNumber` is written onto them: they are the event's own entry
   // objects, `Entry` has no such field (the CODES schema refuses it), nothing reads it, and seeding is the draw's
   // `seedAssignments`.
@@ -185,7 +197,7 @@ export function generateFlightProfile(params: GenerateFlightProfileArgs): {
     const flightNumber = flightNumberOffset + index + 1;
     return {
       flightNumber,
-      drawId: uuidPool.pop() ?? UUID(undefined, random),
+      drawId: drawIds[index],
       drawEntries: getDrawEntries(splitEntries[index]),
       drawName: (drawNames?.length && drawNames[index]) || `${drawNameRoot} ${flightNumber}`,
     };

@@ -8,10 +8,12 @@ Setting a truthy devContext (`true` or an object) bypasses the **try {} catch (e
 invocation, so an exception thrown inside a method propagates to the caller; an object value also configures logging.
 `setDevContext` sets the value; `getDevContext` only reads it.
 
-```js
-setDevContext(true);
-getDevContext(); // true
-getDevContext({ errors: true }); // the devContext object if every given key matches, otherwise false
+```ts
+import { globalState } from 'competition-factory';
+
+globalState.setDevContext(true);
+globalState.getDevContext(); // true
+globalState.getDevContext({ errors: true }); // the devContext object if every given key matches, otherwise false
 ```
 
 ---
@@ -22,10 +24,10 @@ Returns a deep copy of `tournamentRecords` which have been loaded, along with cu
 With deep copy disabled (`setDeepCopy(false)`, or `setState(records, false)`), `tournamentRecords` holds the live loaded
 objects rather than copies.
 
-```js
-const { tournamentId, tournamentRecords } = getState({
-  convertExtensions, // optional - convert extensions to '_' prefixed attributes
-  removeExtensions, // optional - strip all extensions out of tournamentRecord
+```ts
+const { tournamentId, tournamentRecords } = tournamentEngine.getState({
+  convertExtensions: false, // optional - convert extensions to '_' prefixed attributes
+  removeExtensions: false, // optional - strip all extensions out of tournamentRecord
 });
 ```
 
@@ -35,8 +37,8 @@ const { tournamentId, tournamentRecords } = getState({
 
 Removes a tournamentRecord from shared state.
 
-```js
-removeTournamentRecord(tournamentId);
+```ts
+globalState.removeTournamentRecord(tournamentId);
 ```
 
 The active tournament id always names a loaded record. When one record remains it becomes active. When two or more
@@ -49,11 +51,11 @@ clears the active id, and a single loaded record becomes active.
 
 Loads tournament records into [Global State](/docs/engines/global-state); supports both an array of tournamentRecords and an object with tournamentId keys.
 
-```js
+```ts
 const tournamentRecords = [tournamentRecord];
 // or const tournamentRecords = { [tournamentId]: tournamentRecord }
 
-setState(tournamentRecords, deepCopy, deepCopyConfig);
+tournamentEngine.setState(tournamentRecords, true, { threshold: 10 }); // (tournamentRecords, deepCopy, deepCopyConfig)
 ```
 
 :::info
@@ -78,13 +80,13 @@ supported, and is what a server that loads, mutates and saves records without co
 `deepCopyConfig` is an optional configuration for `makeDeepCopy`, installed process-wide through `setDeepCopy`. These are
 the only attributes it accepts:
 
-```js
-const deepCopyConfig = {
-  threshold, // optional - depth beyond which the original (uncopied) references are kept
-  ignore, // optional - an array of attribute names to leave out of the engine's internal copies
-  toJSON, // optional - an array of attribute names whose values are replaced by value.toJSON(), when present
-  stringify, // optional - an array of attribute names whose values are converted to strings
-};
+```ts
+{
+  threshold?: number; // depth beyond which the original (uncopied) references are kept
+  ignore?: string[]; // attribute names to leave out of the engine's internal copies
+  toJSON?: string[]; // attribute names whose values are replaced by value.toJSON(), when present
+  stringify?: string[]; // attribute names whose values are converted to strings
+}
 ```
 
 `ignore` applies to the engine's internal copies (copied query results), not to the copy `setState` makes, to the copies
@@ -122,20 +124,21 @@ The snapshot is checked **before** the first method runs. When it could not be r
 `ROLLBACK_UNAVAILABLE` and nothing is written: for example, a record whose root is a class instance (a mapping-library
 document) that the factory can neither copy nor restore.
 
-A state provider can take over both halves:
+A state provider can take over both halves, with two optional members:
 
-```js
-const provider = {
-  ...stateProviderMethods,
+```ts
+{
   // called with { purpose: 'snapshot' } for a snapshot; any other call is an outward copy
-  makeDeepCopy: (source, convertExtensions, internalUse, removeExtensions, options) => {
-    /* ... */
-  },
+  makeDeepCopy?: (
+    source: any,
+    convertExtensions?: boolean,
+    internalUse?: boolean,
+    removeExtensions?: boolean,
+    options?: { purpose: 'snapshot' },
+  ) => any;
   // writes a snapshot back into records the engine does not own (deep copy disabled)
-  restoreSnapshot: (liveRecords, snapshot) => {
-    /* ... */
-  },
-};
+  restoreSnapshot?: (liveRecords: any, snapshot: any) => any;
+}
 ```
 
 A snapshot must be a set of plain records keyed by `tournamentId`, distinct from the live records. With deep copy disabled,
@@ -147,9 +150,9 @@ Previews use a separate provider scope and private records. See [dryRun and expl
 
 Two more optional provider methods let a restore put back what is not in the records. `getNoticeBuffer()` /
 `setNoticeBuffer(notices)` read and replace the buffered notices; without them a restore deletes every buffered notice.
-`setMutationStatus(status)` sets the mutation flag back to a value `cycleMutationStatus` returned; the outcome pipeline's
-`differential` mode uses it so that a divergence does not stamp an unchanged record as modified, and without it the flag
-is cleared instead.
+`setMutationStatus(status)` sets the mutation flag back to a value `cycleMutationStatus` returned; draft writes that are
+put back afterwards (`withDraftWrites`) use it so that they do not stamp an unchanged record as modified, and without it
+the flag is cleared instead.
 
 ---
 
@@ -159,7 +162,9 @@ Installs the state provider the engines read and write through. The built-in syn
 default; a server installs one that gives each request its own state (see
 [Asynchronous State Provider](./mutation-engines.md#asynchronous-state-provider)).
 
-```js
+<!-- docs-fences:partial — `provider` is the application's own state provider, not constructed here -->
+
+```ts
 globalState.setStateProvider(provider); // { success: true }
 ```
 
@@ -181,8 +186,8 @@ since the last `deleteNotices`. Through 7.x this member was named `getNotices`. 
 
 Adds a tournamentRecord to shared engine state, or overwrite/replace an existing `tournamentRecord` with the same `tournamentId`.
 
-```js
-setTournamentRecord(tournamentRecord);
+```ts
+globalState.setTournamentRecord(tournamentRecord);
 ```
 
 ---
@@ -191,8 +196,8 @@ setTournamentRecord(tournamentRecord);
 
 Sets a tournamentRecord in shared state as the 'default' tournament for invoked functions.
 
-```js
-setTournamentId(tournamentId);
+```ts
+globalState.setTournamentId(tournamentId);
 ```
 
 ---
@@ -204,7 +209,7 @@ returns an error result, `METHOD_REMOVED`, naming the function and linking the
 [migration guide](/docs/migration-8.0.0#the-outcome-pipeline-selector-is-removed). Neither selects nor reads anything,
 and neither throws. Remove the calls.
 
-```js
+```ts
 import { globalState } from 'competition-factory';
 
 globalState.setOutcomePipeline('v2').error; // METHOD_REMOVED
@@ -216,7 +221,7 @@ globalState.setOutcomePipeline('v2').error; // METHOD_REMOVED
 
 Registers a process-wide observer of every engine method execution. It is called with `phase: 'before'` and the caller's `params`, then with `phase: 'after'` and the `result`, along with `methodName` and `engineType`. Nothing in production sets it: it exists for the golden corpus recorder, which uses it to harvest the test suite into scenarios. An observer that calls engine queries from its `after` phase must guard its own re-entrancy, because those calls are observed too. No argument removes the observer; a non-function is refused with `INVALID_VALUES`.
 
-```js
+```ts
 import { globalState } from 'competition-factory';
 
 globalState.setInvokeObserver(({ phase, methodName }) => console.log(phase, methodName));

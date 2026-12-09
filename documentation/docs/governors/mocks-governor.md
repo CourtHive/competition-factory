@@ -18,28 +18,28 @@ Replaces the personal and identifying data in a tournament record with generated
 
 ### Anonymization Basic Usage
 
-```js
+```ts
 const { tournamentRecord: anonymized } = mocksGovernor.anonymizeTournamentRecord({
-  tournamentRecord: structuredClone(original), // the copy is rewritten; `original` is untouched
+  tournamentRecord: structuredClone(tournamentRecord), // the copy is rewritten; `tournamentRecord` is untouched
 });
 ```
 
 ### Anonymization Complete Options
 
-```js
+```ts
 const result = mocksGovernor.anonymizeTournamentRecord({
-  tournamentRecord, // required: rewritten in place and returned as result.tournamentRecord
+  tournamentRecord: structuredClone(tournamentRecord), // required: rewritten in place and returned as result.tournamentRecord
 
-  tournamentId, // optional: the new tournamentId (default: generated)
-  tournamentName, // optional: the new name (default: 'Anonymized: <date>')
-  parentOrganisation, // optional: a mock organisation to attach (default: parentOrganisation is removed)
+  tournamentId: 'anonymized-1', // optional: the new tournamentId (default: generated)
+  tournamentName: 'Anonymized Open', // optional: the new name (default: 'Anonymized: <date>')
+  parentOrganisation: { organisationName: 'Mock Federation' }, // optional: a mock organisation to attach (default: parentOrganisation is removed)
 
   personIds: [], // optional: used in order for the replacement persons of INDIVIDUAL participants
 
   keepExtensions: [], // optional: extension names to keep beside the internal ones; true keeps every extension
   anonymizeParticipantNames: true, // optional: false keeps participant and person names
 
-  random, // optional: the source for every generated id, name and address
+  random: Math.random, // optional: the source for every generated id, name and address
 });
 ```
 
@@ -101,8 +101,8 @@ An id is remapped only where it is the whole string. An id inside a longer strin
 
 ### Example: Anonymize a Record for Support
 
-```js
-tournamentEngine.setState(productionTournament);
+```ts
+tournamentEngine.setState(tournamentRecord); // the record the support case is about
 const { tournamentRecord: live } = tournamentEngine.getTournament();
 
 const { tournamentRecord: anonymized } = mocksGovernor.anonymizeTournamentRecord({
@@ -115,7 +115,7 @@ console.log(anonymized.participants[0].person.standardFamilyName); // a generate
 
 ### Example: Preserve Specific Extensions
 
-```js
+```ts
 const { tournamentRecord } = mocksEngine.generateTournamentRecord({
   drawProfiles: [{ drawSize: 16 }],
 });
@@ -135,7 +135,7 @@ mocksGovernor.anonymizeTournamentRecord({
 
 ### Example: Preserve Names but Replace Ids
 
-```js
+```ts
 const { tournamentRecord } = mocksEngine.generateTournamentRecord({
   drawProfiles: [{ drawSize: 8 }],
 });
@@ -159,7 +159,7 @@ mocksGovernor.anonymizeTournamentRecord({
 
 Generates a complete event with participants and a populated draw. See [mocksEngine documentation](../testing/mocks-engine-getting-started.md) for comprehensive details.
 
-```js
+```ts
 const { event, drawDefinition, targetParticipants } = mocksGovernor.generateEventWithDraw({
   drawProfile: {
     drawSize: 32,
@@ -198,8 +198,8 @@ Without a `tournamentRecord` the call is standalone: the participants it generat
 
 Generates mock participants with realistic data. See [mocksEngine documentation](../testing/mocks-engine-participants.md) for comprehensive details.
 
-```js
-const participants = mocksGovernor.generateParticipants({
+```ts
+const { participants } = mocksGovernor.generateParticipants({
   participantsCount: 32,
   participantType: 'INDIVIDUAL', // or 'PAIR', 'TEAM'
   nationalityCodesCount: 5, // optional
@@ -220,7 +220,7 @@ const participants = mocksGovernor.generateParticipants({
 
 Generates a complete mock tournament with events, draws, and participants. See [mocksEngine documentation](../testing/mocks-engine-tournament-generation.md) for comprehensive details.
 
-```js
+```ts
 const { tournamentRecord } = mocksGovernor.generateTournamentRecord({
   drawProfiles: [
     { drawSize: 32, eventType: 'SINGLES' },
@@ -252,7 +252,7 @@ inside `participantsProfile`, `scenarioProfile`, `leagueProfiles`, `venueProfile
 `drawProfiles` entry (an event's own `drawProfiles` included). A misspelled or misplaced option used to be ignored
 silently; refused, it names itself, and nothing is generated or written:
 
-```js
+```ts
 const result = mocksGovernor.generateTournamentRecord({
   drawProfiles: [{ drawSize: 8 }, { drawSize: 8, mathcUpType: 'DOUBLES' }],
 });
@@ -269,7 +269,7 @@ generation in the same way; it used to be dropped while generation succeeded. A 
 `undefined` is absent. Pass a policy under its policy type: a bare policy body such as `TEMPLATE_SANCTIONING_USTA` is
 refused as `policyDefinitions`, and attaches as `{ sanctioning: TEMPLATE_SANCTIONING_USTA }`:
 
-```js
+```ts
 const result = mocksGovernor.generateTournamentRecord({ policyDefinitions: { draws: {} } });
 // result.error -> INVALID_VALUES (a policy with no values)
 // result.context.option -> 'policyDefinitions.draws'
@@ -281,6 +281,22 @@ nothing has happened under it: once any of the event's matchUps has a result (a 
 status such as a walkover, or play in progress), replacing it would lose the record of the policy those results were
 produced under, so the call is refused with `EXISTING_POLICY_TYPE` and the record is left unchanged. A policy type the
 event does not hold yet is attached either way.
+
+---
+
+## generateSeason
+
+A season of team leagues for tests and demos: one tournamentRecord per period, one TEAM event per tier, and the
+`Season` document that references them. See [Seasons](../concepts/season.md#mocksenginegenerateseason).
+
+```ts
+const { season, tournamentRecords } = mocksGovernor.generateSeason({
+  seasonProfile: {
+    tiers: [{ tierId: 'A1', tierValue: 'A-1', teamsCount: 4 }],
+    periods: [{}, { includeInStandings: false }],
+  },
+});
+```
 
 ---
 
@@ -297,14 +313,14 @@ Add events and draws to an existing tournament record. This is useful for:
 
 Unlike `generateTournamentRecord()` which creates a complete tournament from scratch, `modifyTournamentRecord()` adds to an existing tournament while:
 
-- Reusing existing participants (no duplication)
+- Generating new participants for the added draws (existing participants are not reused)
 - Maintaining tournament context (dates, venues, etc.)
 - Preserving existing events and draws
 - Updating tournament structure incrementally
 
 ### Modification Basic Usage
 
-```js
+```ts
 // Start with existing tournament
 const { tournamentRecord } = mocksEngine.generateTournamentRecord({
   drawProfiles: [{ drawSize: 32, eventType: 'SINGLES' }],
@@ -328,7 +344,7 @@ again on the same record.
 To keep what was written before a refusal instead, pass `keepPartial: true`. The error result then
 reports what the record gained as `retained`:
 
-```js
+```ts
 const result = mocksGovernor.modifyTournamentRecord({
   tournamentRecord,
   drawProfiles: [{ drawSize: 4 }, { drawSize: 4, drawType: 'NOT_A_DRAW_TYPE' }],
@@ -340,7 +356,7 @@ const result = mocksGovernor.modifyTournamentRecord({
 
 ### Modification Complete Options
 
-```js
+```ts
 mocksGovernor.modifyTournamentRecord({
   tournamentRecord, // Required - tournament to modify (modified in place)
 
@@ -401,7 +417,7 @@ mocksGovernor.modifyTournamentRecord({
 
 **Three ways to identify events for modification:**
 
-```js
+```ts
 // 1. By eventId
 eventProfiles: [
   {
@@ -427,9 +443,9 @@ eventProfiles: [
 ];
 ```
 
-### Example: Add Qualifying Draw
+### Example: Add a Draw with Qualifying
 
-```js
+```ts
 import { mocksEngine, mocksGovernor } from 'competition-factory';
 
 // Generate main tournament
@@ -442,7 +458,7 @@ const { tournamentRecord, eventIds } = mocksEngine.generateTournamentRecord({
   ],
 });
 
-// Add qualifying draw to same event
+// Add a second draw, with a qualifying structure, to the same event
 mocksGovernor.modifyTournamentRecord({
   tournamentRecord,
   eventProfiles: [
@@ -450,21 +466,21 @@ mocksGovernor.modifyTournamentRecord({
       eventId: eventIds[0], // Target existing event
       drawProfiles: [
         {
-          drawSize: 16,
-          drawName: 'Qualifying',
-          stage: 'QUALIFYING',
+          drawSize: 32,
+          drawName: 'Main Draw with Qualifying',
+          qualifyingProfiles: [{ structureProfiles: [{ drawSize: 16, qualifyingPositions: 4 }] }],
         },
       ],
     },
   ],
 });
 
-// Tournament now has Main Draw and Qualifying in same event
+// The event now has two draws; the new one holds a QUALIFYING structure feeding its MAIN structure
 ```
 
 ### Example: Add Doubles to Singles Tournament
 
-```js
+```ts
 // Start with singles-only tournament
 const { tournamentRecord } = mocksEngine.generateTournamentRecord({
   drawProfiles: [{ drawSize: 32, eventType: 'SINGLES' }],
@@ -486,7 +502,7 @@ console.log(tournamentRecord.events.length); // 2 events
 
 ### Example: Progressive Tournament Building
 
-```js
+```ts
 // Build tournament incrementally
 const { tournamentRecord } = mocksEngine.generateTournamentRecord({
   tournamentName: 'Weekend Tournament',
@@ -513,9 +529,8 @@ mocksGovernor.modifyTournamentRecord({
 ### Modification Notes
 
 - **In-place modification:** The supplied `tournamentRecord` is directly modified (not copied)
-- **Participant reuse:** Existing participants are used when possible
+- **New participants:** Each added draw is filled with newly generated participants; existing participants are not reused
 - **Event creation:** `drawProfiles` creates new events; `eventProfiles` can target existing events
-- **No duplication:** Won't create duplicate participants if they already exist
 - **Schema compliance:** Modified tournament maintains CODES schema validity
 
 ---
@@ -532,7 +547,7 @@ Remove a matchUp outcome, resetting it to `TO_BE_PLAYED`. This is a convenience 
 
 ### Remove Basic Usage
 
-```js
+```ts
 const result = mocksEngine.removeMatchUpOutcome({
   tournamentRecord,
   drawId,
@@ -544,7 +559,7 @@ expect(result.success).toBe(true);
 
 ### Remove Complete Options
 
-```js
+```ts
 mocksEngine.removeMatchUpOutcome({
   tournamentRecord, // Required — tournament record
   drawId, // Required (unless drawDefinition provided) — resolves drawDefinition
@@ -562,7 +577,7 @@ mocksEngine.removeMatchUpOutcome({
 
 ### Example: Partial Reset
 
-```js
+```ts
 const {
   drawIds: [drawId],
   tournamentRecord,

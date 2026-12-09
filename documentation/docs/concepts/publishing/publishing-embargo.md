@@ -50,7 +50,7 @@ Embargoes can be applied at every level of the publish hierarchy:
 
 Hides an entire draw from public queries until the embargo passes.
 
-```js
+```ts
 engine.publishEvent({
   eventId,
   drawDetails: {
@@ -70,7 +70,7 @@ engine.publishEvent({
 
 Hides a specific stage (e.g. QUALIFYING, MAIN) while other stages remain visible.
 
-```js
+```ts
 engine.publishEvent({
   eventId,
   drawDetails: {
@@ -91,7 +91,7 @@ engine.publishEvent({
 
 Hides a specific structure within a draw.
 
-```js
+```ts
 engine.publishEvent({
   eventId,
   drawDetails: {
@@ -111,7 +111,7 @@ engine.publishEvent({
 
 Hides the published schedule until the embargo passes.
 
-```js
+```ts
 engine.publishOrderOfPlay({
   scheduledDates: ['2024-06-15'],
   embargo: '2024-06-14T18:00:00Z', // schedule visible after 6pm the day before
@@ -124,7 +124,7 @@ When embargoed, `competitionScheduleMatchUps({ usePublishState: true })` returns
 
 Releases each scheduled date on its own clock, while the dates already released stay visible.
 
-```js
+```ts
 engine.publishOrderOfPlay({
   dateEmbargoes: { '2024-06-16': '2024-06-15T18:00:00Z' }, // day 2 visible after 6pm on day 1
 });
@@ -136,9 +136,11 @@ Until a date's embargo passes, `competitionScheduleMatchUps({ usePublishState: t
 
 #### Participants Embargo
 
-Hides the participant list until the embargo passes.
+Records when the participant list may be shown. The factory stores it and reports it (`getPublishState` lists it as a
+`'participants'` embargo, with `embargoActive`), but no factory query withholds participants by it: a client that
+serves the published participant list reads the embargo and holds the list back until it passes.
 
-```js
+```ts
 engine.publishParticipants({
   embargo: '2024-06-10T09:00:00Z',
 });
@@ -169,7 +171,7 @@ This is essential for admin UIs — an organizer who sets a future embargo needs
 
 `getPublishState()` returns an `embargoes` array when any embargoes exist:
 
-```js
+```ts
 const { publishState } = engine.getPublishState();
 
 // publishState.embargoes is an array when embargoes are present
@@ -186,6 +188,7 @@ publishState.embargoes?.forEach(({ type, id, embargo, embargoActive }) => {
 //   { type: 'orderOfPlay', embargo: '2024-06-14T18:00:00Z', embargoActive: true },
 //   { type: 'orderOfPlayDate', id: '2024-06-16', embargo: '2024-06-15T18:00:00Z', embargoActive: true },
 //   { type: 'participants', embargo: '2024-06-10T09:00:00Z', embargoActive: false },
+//   { type: 'information', embargo: '2024-06-01T09:00:00Z', embargoActive: false },
 // ]
 ```
 
@@ -195,7 +198,7 @@ Each entry contains:
 
 | Field           | Type    | Description                                                                                                                                   |
 | --------------- | ------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
-| `type`          | string  | `'draw'`, `'stage'`, `'structure'`, `'scheduledRound'`, `'orderOfPlay'`, `'orderOfPlayDate'`, or `'participants'`                             |
+| `type`          | string  | `'draw'`, `'stage'`, `'structure'`, `'scheduledRound'`, `'orderOfPlay'`, `'orderOfPlayDate'`, `'participants'`, or `'information'`            |
 | `id`            | string? | Identifier (drawId, `drawId:stage`, structureId, `structureId:roundN`, or the date for `orderOfPlayDate`). Absent for tournament-level types. |
 | `embargo`       | string  | ISO 8601 timestamp                                                                                                                            |
 | `embargoActive` | boolean | `true` if the embargo is still in the future                                                                                                  |
@@ -207,10 +210,13 @@ The factory **enforces** that all embargo values include a timezone indicator �
 This validation is applied in all publishing methods that accept embargo values:
 
 - `publishEvent` — validates embargo in `publishingDetail`, `stageDetails`, `structureDetails`, and `scheduledRounds`
-- `publishOrderOfPlay` — validates the top-level `embargo` parameter
+- `publishOrderOfPlay` — validates the top-level `embargo` parameter and each date's `dateEmbargoes` value
 - `publishParticipants` — validates the top-level `embargo` parameter
+- `publishTournamentInfo` — validates the top-level `embargo` parameter
 
-```js
+An embargo that is absent (`undefined` or `null`) means no embargo. Any other value that is not a valid timestamp — an empty string included — is refused with `INVALID_EMBARGO` and nothing is published: ignoring it would publish immediately what the caller asked to withhold.
+
+```ts
 // ✓ Valid embargo values
 '2024-06-15T10:00:00Z'; // UTC (Z suffix)
 '2024-06-15T10:00:00+05:30'; // Explicit positive offset
@@ -220,6 +226,7 @@ This validation is applied in all publishing methods that accept embargo values:
 '2024-06-15T10:00:00'; // No timezone indicator
 '2024-06-15'; // Date only
 'June 15, 2024'; // Non-ISO format
+''; // Empty string — omit embargo (or pass null) for none
 ```
 
 **Why this matters:** A bare `'2024-06-15T10:00:00'` is interpreted differently depending on the runtime's local timezone. A client in EST setting an embargo would have that embargo interpreted 5 hours earlier by a server running in UTC. Requiring timezone context makes embargo behavior identical regardless of where the code executes.
@@ -228,7 +235,7 @@ This validation is applied in all publishing methods that accept embargo values:
 
 The `isValidEmbargoDate` utility function is available for pre-validating embargo strings before passing them to publishing methods:
 
-```js
+```ts
 import { tools } from 'competition-factory';
 
 tools.dateTime.isValidEmbargoDate('2024-06-15T10:00:00Z'); // true
@@ -239,7 +246,7 @@ tools.dateTime.isValidEmbargoDate('2024-06-15T10:00:00'); // false
 
 When a tournament operates in a specific timezone (set via `localTimeZone` on the tournament record), use `toEmbargoUTC` to convert a local wall-clock time to a valid UTC embargo string:
 
-```js
+```ts
 import { tools } from 'competition-factory';
 
 // Convert "8:00 AM Eastern" on June 15 to a UTC embargo string
@@ -271,7 +278,7 @@ Embargoes are evaluated at query time — there is no background process. When c
 
 A typical tournament workflow using embargoes:
 
-```js
+```ts
 import { drawDefinitionConstants } from 'competition-factory';
 
 // 1. Monday: Publish qualifying draw immediately, embargo main draw until Wednesday 9am
@@ -281,8 +288,8 @@ engine.publishEvent({
     [drawId]: {
       publishingDetail: { published: true },
       stageDetails: {
-        [stageConstants.QUALIFYING]: { published: true },
-        [stageConstants.MAIN]: { published: true, embargo: '2024-06-12T09:00:00Z' },
+        [drawDefinitionConstants.QUALIFYING]: { published: true },
+        [drawDefinitionConstants.MAIN]: { published: true, embargo: '2024-06-12T09:00:00Z' },
       },
     },
   },
@@ -316,7 +323,7 @@ const { publishState } = engine.getPublishState();
 
 Use `scheduledRounds` within `structureDetails` for granular overrides. `scheduledRounds` is an **override map** — rounds **not listed** pass through normally; only rounds with an explicit entry are affected:
 
-```js
+```ts
 engine.publishEvent({
   eventId,
   drawDetails: {
@@ -355,7 +362,7 @@ When a round is embargoed via `scheduledRounds`, the matchUps for that round are
 
 ### Scheduled Rounds Workflow
 
-```js
+```ts
 // Step 1: Create 3 AD_HOC rounds, schedule all matchUps
 // Step 2: Publish bracket with roundLimit 2, round 2 explicitly hidden for now
 engine.publishEvent({

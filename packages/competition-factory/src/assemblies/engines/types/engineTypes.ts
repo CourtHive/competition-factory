@@ -689,9 +689,10 @@ export type FactoryEngineTyped = MethodSignatures &
     /**
      * Developer-JOY fluent builders — see `src/forge/builders/`.
      *
-     * Chainable composition of addEvent → generateDrawDefinition →
-     * addDrawDefinition → addEventEntries (and addParticipant) into a single
-     * executionQueue dispatch. Pre-assigns `eventId`/`drawId`/`participantId`
+     * Chainable composition of addEvent → addEventEntries →
+     * generateDrawDefinition → addDrawDefinition (and addParticipant) into a
+     * single executionQueue dispatch; entries always precede the draw, whatever
+     * order `.entries()` and `.draw()` are chained in. Pre-assigns `eventId`/`drawId`/`participantId`
      * so callers can reference them before terminal verbs resolve.
      *
      *   const { eventId, drawIds } = engine.build.event({ eventName: 'U16 Singles' })

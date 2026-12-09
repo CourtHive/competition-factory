@@ -42,7 +42,7 @@ When using `tournamentEngine` and `competitionEngine` exports for backwards comp
 
 All other utilities should now be imported as `tools`.
 
-```js
+```ts
 import { tools } from 'competition-factory';
 ```
 

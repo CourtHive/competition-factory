@@ -46,8 +46,18 @@ An external integrator reported the ranking governor call in 7.x. Its supported 
 
 Computes quality win bonus points for a participant's won matchUps.
 
-```js
+```ts
 import { tools } from 'competition-factory';
+
+// a bonus for beating an opponent ranked 1-10 on the 'WTN' ranking
+const qualityWinProfiles = [{ rankingScaleName: 'WTN', rankingRanges: [{ rankRange: [1, 10], value: 100 }] }];
+
+// the participant's won matchUps (in-context), and the side they played on in each
+const wonMatchUp = matchUps.find((m) => m.winningSide);
+const wonMatchUpIds = [wonMatchUp.matchUpId];
+const mappedMatchUps = { [wonMatchUp.matchUpId]: wonMatchUp };
+const participantSideMap = { [wonMatchUp.matchUpId]: wonMatchUp.winningSide };
+const tournamentParticipants = participants; // carry the opponents' ranking timeItems
 
 const { qualityWinPoints, qualityWins } = tools.rankings.getQualityWinPoints({
   qualityWinProfiles,

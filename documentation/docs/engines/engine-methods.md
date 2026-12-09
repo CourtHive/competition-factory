@@ -73,13 +73,10 @@ Imports custom methods into the engine, making them available through the engine
 
 ```ts
 methods: {
-  [key: string]: Function | {  // Method name as key
-    method: Function;           // The actual method
-    [key: string]: any;         // Additional metadata
-  };
+  [key: string]: Function | object;  // Method name as key; an object is a collection, imported only when traversed
 };
 traverse?: boolean | string[];  // Traverse nested objects (true/false or array of keys)
-maxDepth?: number;              // Maximum traversal depth (default: 3)
+maxDepth?: number;              // Maximum traversal depth (default: unlimited)
 global?: boolean;               // Make methods globally available across all engines
 ```
 
@@ -88,7 +85,7 @@ global?: boolean;               // Make methods globally available across all en
 ```ts
 {
   success: true;
-  methods?: string[];  // List of all available methods including imported ones
+  [engineMember: string]: any; // the engine's own members, spread into the result
 }
 ```
 
@@ -96,49 +93,50 @@ global?: boolean;               // Make methods globally available across all en
 
 <!-- doc-methods:ignore — a method the reader imported with importMethods -->
 
-```js
+```ts
 // Import simple methods
 engine.importMethods({
   customValidation: (params) => {
     // Custom validation logic
-    return { success: true, isValid: true };
+    return { success: true, isValid: params.data !== undefined };
   },
   customCalculation: (params) => {
     return { result: params.a + params.b };
-  }
+  },
 });
 
 // Use imported methods like any engine method
-const result = engine.customValidation({ data: {...} });
+const result = engine.customValidation({ data: { value: 1 } });
 
 // Import nested method collections
-engine.importMethods({
-  reporting: {
-    generateReport: (params) => { /* ... */ },
-    exportData: (params) => { /* ... */ }
-  }
-}, true);  // traverse: true to import nested methods
-
-// Import with metadata
-engine.importMethods({
-  specialMethod: {
-    method: (params) => { /* ... */ },
-    description: 'Special custom logic',
-    version: '1.0.0'
-  }
-});
+engine.importMethods(
+  {
+    reporting: {
+      generateReport: (params) => ({ success: true }),
+      exportData: (params) => ({ success: true }),
+    },
+  },
+  true, // traverse: true to import nested methods
+);
 
 // Import globally (available to all engine instances)
-engine.importMethods({
-  sharedUtility: (params) => { /* ... */ }
-}, false, 3, true);  // global: true
+engine.importMethods(
+  {
+    sharedUtility: (params) => ({ success: true }),
+  },
+  false,
+  undefined,
+  true, // global: true
+);
 ```
 
 **Notes:**
 
 - Imported methods have access to engine middleware and subscriptions
 - Methods can return standard `{ success, error, ...data }` result objects
-- Traverse option allows importing nested method collections
+- Traverse option allows importing nested method collections. Every method is imported under its own key: a
+  non-function value is never a method (there is no `{ method, description }` metadata form), only a collection to
+  traverse
 - Global methods are shared across all engine instances (sync and async)
 - Imported methods appear in engine method lists
 - See [Custom Engines](/docs/engines/custom-engines) for building specialized engines
@@ -146,26 +144,31 @@ engine.importMethods({
 
 **Advanced Usage:**
 
-```js
-// Create a custom engine with domain-specific methods
-const customEngine = syncEngine();
+<!-- doc-methods:ignore — a method the reader imported with importMethods -->
 
-customEngine.importMethods({
-  tennis: {
-    calculateUTR: (params) => { /* ... */ },
-    validateScore: (params) => { /* ... */ },
-    computeRankingPoints: (params) => { /* ... */ }
-  }
-}, true);
+```ts
+import { syncEngine } from 'competition-factory';
+
+// Add domain-specific methods to an engine
+syncEngine.importMethods(
+  {
+    tennis: {
+      calculateUTR: (params) => ({ success: true, utr: 0 }),
+      validateScore: (params) => ({ success: true }),
+      computeRankingPoints: (params) => ({ success: true }),
+    },
+  },
+  true,
+);
 
 // Enable logging for custom methods
-customEngine.devContext({
+syncEngine.devContext({
   params: ['calculateUTR'],
-  result: ['calculateUTR']
+  result: ['calculateUTR'],
 });
 
 // Use custom methods
-const utr = customEngine.calculateUTR({ matchHistory: [...] });
+const { utr } = syncEngine.calculateUTR({ matchHistory: [] });
 ```
 
 ---
@@ -202,17 +205,17 @@ Returns a deep copy of a specific tournament record from engine state (while dee
 
 **Example:**
 
-```js
+```ts
 // Get the currently active tournament
-const { tournamentRecord } = engine.getTournament();
+const { tournamentRecord: active } = engine.getTournament();
 
 // Get a specific tournament by ID
-const { tournamentRecord } = engine.getTournament({
-  tournamentId: 'tournament-123',
+const { tournamentRecord: byId } = engine.getTournament({
+  tournamentId: active.tournamentId,
 });
 
 // Get tournament without extensions (useful for storage/transmission)
-const { tournamentRecord } = engine.getTournament({
+const { tournamentRecord: withoutExtensions } = engine.getTournament({
   removeExtensions: true,
 });
 ```
@@ -260,19 +263,23 @@ Returns all tournament records currently loaded in engine state along with the a
 
 **Example:**
 
-```js
+```ts
+const tournament1 = { tournamentId: 'id1', tournamentName: 'One' };
+const tournament2 = { tournamentId: 'id2', tournamentName: 'Two' };
+const tournament3 = { tournamentId: 'id3', tournamentName: 'Three' };
+
 // Load multiple tournaments
 engine.setState([tournament1, tournament2, tournament3]);
 
 // Get complete state
 const { tournamentId, tournamentRecords } = engine.getState();
 
-console.log(tournamentId); // Active tournament ID
+console.log(tournamentId); // undefined: with several records loaded, none is active until setTournamentId
 console.log(Object.keys(tournamentRecords)); // ['id1', 'id2', 'id3']
 
 // Get state without extensions for serialization
 const state = engine.getState({ removeExtensions: true });
-localStorage.setItem('engineState', JSON.stringify(state));
+const serialized = JSON.stringify(state); // e.g. for localStorage.setItem('engineState', serialized)
 ```
 
 **Notes:**
@@ -302,14 +309,15 @@ Clears all tournament records from engine state and resets the active tournament
 
 ```ts
 {
-  success: true;
-  methods?: string[];  // Available engine methods
+  success: boolean;            // set on the engine object, which is what is returned
+  error?: ErrorType;
+  [engineMember: string]: any; // the engine itself (so calls chain)
 }
 ```
 
 **Example:**
 
-```js
+```ts
 // Load a tournament
 engine.setState(tournamentRecord);
 
@@ -362,8 +370,9 @@ contextCriteria: boolean | {
 
 ```ts
 {
-  success: true;
-  methods?: string[];  // Available engine methods
+  success: boolean;            // set on the engine object, which is what is returned
+  error?: ErrorType;
+  [engineMember: string]: any; // the engine itself (so calls chain)
 }
 ```
 
@@ -380,7 +389,7 @@ The copy is most of the cost of a query handed a large hydrated array.
 
 **Examples:**
 
-```js
+```ts
 // Development behaviour (thrown errors surface; extra diagnostics) — prints nothing by itself
 engine.devContext(true);
 
@@ -447,7 +456,7 @@ boolean | object; // Returns devContext if all criteria match, otherwise false
 
 **Examples:**
 
-```js
+```ts
 // Set some context
 engine.devContext({ WOWO: true, debug: true });
 
@@ -495,9 +504,9 @@ Creates a new, empty tournament record, loads it into engine state, and sets it 
 
 ```ts
 {
-  tournamentName?: string;      // Tournament name (default: generated name)
-  startDate?: string;           // ISO date string (default: today)
-  endDate?: string;             // ISO date string (default: today + 7 days)
+  tournamentName?: string;      // Tournament name (no default: left unset)
+  startDate?: string;           // ISO date string (no default: left unset)
+  endDate?: string;             // ISO date string (no default: left unset)
   tournamentId?: string;        // Custom ID (default: auto-generated UUID)
   [key: string]: any;           // Additional tournament attributes
 }
@@ -514,13 +523,13 @@ Creates a new, empty tournament record, loads it into engine state, and sets it 
 
 **Example:**
 
-```js
+```ts
 // Create tournament with defaults
 const result = engine.newTournamentRecord();
 console.log(result.tournamentId); // Auto-generated UUID
 
 // Create tournament with specific details
-const result = engine.newTournamentRecord({
+const detailed = engine.newTournamentRecord({
   tournamentName: 'Summer Open 2024',
   startDate: '2024-07-01',
   endDate: '2024-07-07',
@@ -545,7 +554,8 @@ engine.addEvent({
 
 - The new tournament is automatically loaded into engine state
 - The new tournament becomes the active tournament (no need to call `setTournamentId`)
-- Equivalent to calling `createTournamentRecord()` followed by `setState()`
+- Other loaded tournaments stay loaded: the record is added (as `setTournamentRecord` adds one) and made active, where
+  `setState()` would replace them
 - Returns error if tournament creation fails
 - See `createTournamentRecord` in Tournament Governor for more creation options
 
@@ -555,8 +565,8 @@ engine.addEvent({
 
 See [Global State](/docs/engines/global-state#setstate)
 
-```js
-engine.setState(tournamentRecords, deepCopyOption, deepCopyAttributes);
+```ts
+setState(tournamentRecords: any, deepCopyOption?: boolean, deepCopyAttributes?: object): any;
 ```
 
 ---
@@ -580,11 +590,24 @@ Sets the active tournament ID, making that tournament the target for all subsequ
 tournamentId?: string  // Tournament ID to make active (undefined clears active tournament)
 ```
 
-**Returns:** `void`
+**Returns:**
+
+```ts
+{
+  success?: true;
+  error?: ErrorType; // MISSING_TOURNAMENT_RECORD when no loaded record has that tournamentId
+}
+```
 
 **Examples:**
 
-```js
+```ts
+const tournament1 = { tournamentId: 'id1', tournamentName: 'One' };
+const tournament2 = { tournamentId: 'id2', tournamentName: 'Two' };
+const tournament3 = { tournamentId: 'id3', tournamentName: 'Three' };
+const person = { standardGivenName: 'Ann', standardFamilyName: 'Lee' };
+const participant = { participantType: 'INDIVIDUAL', participantRole: 'COMPETITOR', person };
+
 // Load multiple tournaments
 engine.setState([tournament1, tournament2, tournament3]);
 
@@ -592,13 +615,13 @@ engine.setState([tournament1, tournament2, tournament3]);
 engine.setTournamentId(tournament1.tournamentId);
 
 // Add participants to tournament1
-engine.addParticipants({ participants: [...] });
+engine.addParticipants({ participants: [participant] });
 
 // Switch to second tournament
 engine.setTournamentId(tournament2.tournamentId);
 
 // Add participants to tournament2
-engine.addParticipants({ participants: [...] });
+engine.addParticipants({ participants: [{ ...participant }] });
 
 // Clear active tournament (operations will fail until tournamentId is set)
 engine.setTournamentId();
@@ -642,7 +665,7 @@ string | undefined; // Active tournament ID, or undefined if none set
 
 **Examples:**
 
-```js
+```ts
 // Load a tournament
 engine.setState(tournamentRecord);
 
@@ -651,6 +674,8 @@ const activeId = engine.getTournamentId();
 console.log(activeId); // tournamentRecord.tournamentId
 
 // When managing multiple tournaments
+const tournament1 = { tournamentId: 'id1', tournamentName: 'One' };
+const tournament2 = { tournamentId: 'id2', tournamentName: 'Two' };
 engine.setState([tournament1, tournament2]);
 engine.setTournamentId(tournament1.tournamentId);
 
@@ -704,7 +729,7 @@ deepCopyAttributes?: object  // Fine-tune copy behavior
 
 **Examples:**
 
-```js
+```ts
 // Load a tournament
 const result = engine.setTournamentRecord(tournamentRecord);
 if (result.success) {
@@ -712,9 +737,13 @@ if (result.success) {
 }
 
 // Update an existing tournament
-const { tournamentRecord } = engine.getTournament();
-tournamentRecord.tournamentName = 'Updated Name';
-engine.setTournamentRecord(tournamentRecord);
+const { tournamentRecord: copy } = engine.getTournament({ tournamentId: tournamentRecord.tournamentId });
+copy.tournamentName = 'Updated Name';
+engine.setTournamentRecord(copy);
+
+const tournament1 = { tournamentId: 'id1', tournamentName: 'One' };
+const tournament2 = { tournamentId: 'id2', tournamentName: 'Two' };
+const tournament3 = { tournamentId: 'id3', tournamentName: 'Three' };
 
 // Load additional tournament while keeping existing ones
 engine.setTournamentRecord(tournament1); // Load first
@@ -763,14 +792,19 @@ tournamentId: string; // ID of tournament to remove
 
 ```ts
 {
-  success?: true;
-  error?: string;  // If tournamentId not found or invalid
+  success: boolean;            // set on the engine object, which is what is returned
+  error?: ErrorType;           // NOT_FOUND when no loaded record has that tournamentId; INVALID_VALUES for a non-string
+  [engineMember: string]: any;
 }
 ```
 
 **Examples:**
 
-```js
+```ts
+const tournament1 = { tournamentId: 'id1', tournamentName: 'One' };
+const tournament2 = { tournamentId: 'id2', tournamentName: 'Two' };
+const tournament3 = { tournamentId: 'id3', tournamentName: 'Three' };
+
 // Load multiple tournaments
 engine.setState([tournament1, tournament2, tournament3]);
 
@@ -785,8 +819,7 @@ const { tournamentRecords } = engine.getState();
 console.log(Object.keys(tournamentRecords).length); // 2 (was 3)
 
 // Remove all tournaments one by one
-const { tournamentRecords } = engine.getState();
-Object.keys(tournamentRecords).forEach((id) => {
+Object.keys(engine.getState().tournamentRecords).forEach((id) => {
   engine.removeTournamentRecord(id);
 });
 ```
@@ -798,14 +831,15 @@ Object.keys(tournamentRecords).forEach((id) => {
 - When one tournament remains it becomes active, whichever tournament was removed
 - Does not affect other loaded tournaments
 - Use `reset()` to remove all tournaments at once
-- Returns success even if tournament didn't exist
+- A tournamentId that is not loaded returns `success: false` with `error: NOT_FOUND`
 - See `removeUnlinkedTournamentRecords()` for removing based on links
 
 ---
 
 ## removeUnlinkedTournamentRecords
 
-Removes all tournament records that are not referenced in the `LINKED_TOURNAMENTS` extension.
+Removes all tournament records that are not linked: a record stays only when its tournamentId appears in some loaded
+record's `linkedTournamentIds`.
 
 **Purpose:** Clean up tournaments that are not part of a linked tournament group. Useful for managing related tournaments (like qualification and main events) where only linked tournaments should be retained.
 
@@ -818,41 +852,46 @@ Removes all tournament records that are not referenced in the `LINKED_TOURNAMENT
 
 **Parameters:** None
 
-**Returns:** `void`
+**Returns:** the engine, with `success` set on it (as `reset` returns)
 
 **Background:**
-[CODES](/docs/data-standards#codes) (Competition Open Data Exchange Standards) supports linking related tournaments through the `LINKED_TOURNAMENTS` extension. This method keeps only tournaments that are referenced in this extension, removing any others.
+[CODES](/docs/data-standards#codes) (Competition Open Data Exchange Standards) links related tournaments with the
+first-class `tournamentRecord.linkedTournamentIds` attribute, which `linkTournaments` writes into every linked record
+(each record's list names every linked tournament, itself included). A record that carries only the legacy
+`LINKED_TOURNAMENTS` extension (`extension.value.tournamentIds`) is still read.
 
 **Example:**
 
-```js
+```ts
+const tournament1 = { tournamentId: 'id1', tournamentName: 'One' };
+const tournament2 = { tournamentId: 'id2', tournamentName: 'Two' };
+const tournament3 = { tournamentId: 'id3', tournamentName: 'Three' };
+const tournament4 = { tournamentId: 'id4', tournamentName: 'Four' };
+
 // Load multiple tournaments
 engine.setState([tournament1, tournament2, tournament3, tournament4]);
 
-// tournament1 has LINKED_TOURNAMENTS extension listing tournament2 and tournament3
-// tournament4 is not linked
+// Link the first three; tournament4 is not linked
+engine.linkTournaments({ tournamentIds: ['id1', 'id2', 'id3'] });
 
 // Remove unlinked tournaments
 engine.removeUnlinkedTournamentRecords();
 
-// Only tournament2 and tournament3 remain (referenced by tournament1)
-// tournament1 and tournament4 are removed
+// Only the linked tournaments remain
 const { tournamentRecords } = engine.getState();
-console.log(Object.keys(tournamentRecords)); // IDs of tournament2 and tournament3 only
+console.log(Object.keys(tournamentRecords)); // ['id1', 'id2', 'id3']
 ```
 
 **Notes:**
 
-- Looks for the `LINKED_TOURNAMENTS` extension across all loaded tournaments
-- Only keeps tournaments whose IDs appear in `extension.value.tournamentIds`
-- Removes the tournament containing the extension itself
+- Collects `linkedTournamentIds` across all loaded tournaments
+- Keeps only tournaments whose IDs appear in one of those lists
+- With no links at all, every tournament is removed
 - Useful for multi-stage tournament systems (qualifying → main draw)
 - Does not remove individual tournaments - use `removeTournamentRecord()` for that
-- Primarily used internally when managing linked tournament workflows
 
 **Related:**
 
-- See [Extensions](/docs/concepts/extensions) for more on tournament extensions
 - See [Global State](/docs/engines/global-state) for state management patterns
 
 ---
@@ -861,7 +900,7 @@ console.log(Object.keys(tournamentRecords)); // IDs of tournament2 and tournamen
 
 Returns NPM package version. Can be used in configurations that utilize Competition Factory engines on both client and server to ensure equivalency.
 
-```js
+```ts
 const version = engine.version();
 ```
 
@@ -873,7 +912,7 @@ Makes a run reproducible. Every place the engine draws randomness (ids from `UUI
 
 Pass a seed (a finite number) or a `() => number` in `[0, 1)`. A function must vary: ids are drawn from it too, so a source that repeats an id within its stream, or returns a value outside `[0, 1)`, is refused with an error starting `DEGENERATE_RANDOM_SOURCE` (an engine call returns it as `{ error }`). Setting the source again starts a new stream. See [a source that repeats is refused](/docs/concepts/randomness#a-source-that-repeats-is-refused). No argument restores `Math.random`. Process-wide: a run configuration, not request state.
 
-```js
+```ts
 engine.setRandomSource(7); // seeded mulberry32
 engine.setRandomSource(() => crypto.getRandomValues(new Uint32Array(1))[0] / 2 ** 32); // any varying function
 engine.setRandomSource(); // back to Math.random
@@ -895,7 +934,7 @@ Pass an ISO string, epoch milliseconds, a `Date`, or a function returning any of
 
 Each engine call reads the clock **once**, before any method runs: every stamp the call writes, in nested calls and in the notification `timeStamp` too, carries that one instant. A function that throws or returns an invalid instant is refused there, with `{ error: INVALID_DATE }`, before anything is written. It is no longer replaced by the wall clock. A server supplying its own async state provider scopes the instant per request through the provider's optional `getCapturedClock`/`setCapturedClock` hooks; without them, nested reads go to the clock each time.
 
-```js
+```ts
 engine.setClock('2026-10-01T12:00:00.000Z'); // frozen
 engine.setClock(() => new Date()); // explicit wall clock
 engine.setClock(); // default
@@ -919,7 +958,7 @@ Outside an engine call the same failures throw. A server with its own async stat
 
 "Today" is the tournament's calendar day, in the zone [`getTournamentTimeZone`](/docs/governors/tournament-governor#gettournamenttimezone) resolves. It is the UTC day when no zone resolves, and a zone error is returned as the error. An explicit `consideredDate` / `asOf` still wins.
 
-```js
+```ts
 engine.setCompetitionClock({ nowMs: () => demoClock.now() });
 engine.setCompetitionClock(); // competition time follows setClock again
 ```
@@ -933,7 +972,7 @@ only to say so. A call returns an error result, `METHOD_REMOVED` (code `ERR_METH
 method and links the [migration guide](/docs/migration-8.0.0#the-outcome-pipeline-selector-is-removed); it selects
 nothing and never throws. Remove the call. Through 7.51.0, the final 7.x release, it chose between `'v2'` (the default), `'v1'` and `'differential'`.
 
-```js
+```ts
 const { error, context } = engine.outcomePipeline('v2'); // METHOD_REMOVED, context.method 'outcomePipeline'
 ```
 
@@ -944,7 +983,7 @@ const { error, context } = engine.outcomePipeline('v2'); // METHOD_REMOVED, cont
 **Removed in 8.0.0**, with [`outcomePipeline`](#outcomepipeline): a call returns `METHOD_REMOVED`. In 7.x it returned the
 current mode.
 
-```js
+```ts
 const { error } = engine.getOutcomePipeline(); // METHOD_REMOVED
 ```
 
@@ -969,7 +1008,7 @@ reading `tournament.factory` as the last write anywhere in the record.
 No argument restores the default, `'modified'`; any other value is refused with `INVALID_VALUES`. Process-wide: a run
 configuration, not request state.
 
-```js
+```ts
 engine.stampScope('tournament'); // the 7.x behaviour
 engine.stampScope(); // back to 'modified'
 ```
@@ -980,7 +1019,7 @@ engine.stampScope(); // back to 'modified'
 
 Returns the current stamp scope: `'tournament'` or `'modified'`.
 
-```js
+```ts
 const scope = engine.getStampScope(); // 'modified'
 ```
 
@@ -1001,9 +1040,13 @@ record is checked against what the method needs of that tournament, so a method 
 against (bulk outcomes across linked tournaments) is refused if any of them lacks its part. A missing record is refused with `MISSING_TOURNAMENT_RECORD`, and a footprint without a `shards`
 array with `INVALID_VALUES`.
 
-```js
+```ts
+const { outcome } = mocksEngine.generateOutcomeFromScoreString({ scoreString: '6-3 6-3', winningSide: 1 });
+const methods = [{ method: 'setMatchUpStatus', params: { drawId, matchUpId, outcome } }];
+
 const footprint = tools.getMutationFootprint({ methods });
-engine.setState(partialRecord); // the shell, the footprint's draws and participants
+const partialRecord = tournamentRecord; // a storage layer loads the shell, the footprint's draws and participants
+engine.setState(partialRecord);
 engine.loadedFootprint(footprint);
 engine.executionQueue(methods); // refused with FOOTPRINT_NOT_LOADED if any method needs more
 ```
@@ -1020,7 +1063,7 @@ never client input. Direct governor calls bypass the engine guard.
 
 The footprint the record in state was marked with by `loadedFootprint`, or `undefined` for a whole record.
 
-```js
+```ts
 const footprint = engine.getLoadedFootprint(); // undefined unless marked
 ```
 

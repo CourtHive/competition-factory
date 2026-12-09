@@ -2,13 +2,13 @@
 title: Season Governor
 ---
 
-```js
+```ts
 import { seasonGovernor } from 'competition-factory';
 ```
 
 :::info Also on tools
 
-These seasonGovernor queries read no tournament state, so each is also on `tools`, the same function, called with the same params object: `tools.seasons.getSeasonAdvancement`, `tools.seasons.getSeasonMovement`, `tools.seasons.getSeasonStandings`, `tools.seasons.planNextPeriod`, `tools.seasons.validateSeason`. Their engine routes are unchanged in 7.x; see [tools by domain](/docs/tools/tools-overview#domains-stateless-functions-by-subject).
+These seasonGovernor queries read no tournament state, so each is also on `tools`, the same function, called with the same params object: `tools.seasons.getSeasonAdvancement`, `tools.seasons.getSeasonMovement`, `tools.seasons.getSeasonStandings`, `tools.seasons.planNextPeriod`, `tools.seasons.validateSeason`. See [tools by domain](/docs/tools/tools-overview#domains-stateless-functions-by-subject).
 
 :::
 
@@ -22,7 +22,7 @@ For the model itself (`Series`, `Season`, tiers, periods, placements, advancemen
 examples, see [Seasons](../concepts/season.md). Season tables are ordered by the same standings engine as round-robin
 groups: see [Standings](../concepts/standings.md).
 
-Every method returns the usual `{ success }` or `{ error }`, plus the fields listed below.
+Every method returns the fields listed below, or `{ error }`; none carries a `success` flag.
 
 ---
 
@@ -38,7 +38,8 @@ advancements. Every problem is reported, not only the first.
 }
 ```
 
-**Returns:** `{ valid, errors? }`. On an invalid season, `error` is set and `context.errors` lists every problem.
+**Returns:** `{ valid: true }`. On an invalid season, `{ error, context: { errors } }`: `context.errors` lists every
+problem.
 
 It cannot check that a `CompetitionRef` resolves to a record that exists, since the factory holds no store.
 `getSeasonStandings` reports a reference no matchUp answered.

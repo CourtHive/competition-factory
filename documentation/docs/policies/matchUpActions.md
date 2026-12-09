@@ -10,7 +10,7 @@ The **MatchUp Actions Policy** (`POLICY_TYPE_MATCHUP_ACTIONS`) controls which ac
 
 - Controlling scoring and status changes for matchUps
 - Managing participant substitutions in team events
-- Enforcing gender/category restrictions for team assignments
+- Enforcing gender restrictions for team assignments (and category checks on collection definitions)
 - Setting process codes for substitutions
 - Enabling/disabling specific matchUp actions per structure
 - Controlling scheduling permissions
@@ -151,7 +151,7 @@ Each of these actions is governed by `enabledActions` and `disabledActions`, und
 value is `'ASSIGN'`: its constant, `ASSIGN_PARTICIPANT`, is exported with the position action constants, not the
 matchUp action constants. To stop directors changing line-ups on a structure, for example:
 
-```js
+```ts
 import { positionActionConstants, matchUpActionConstants } from 'competition-factory';
 const { REMOVE_PARTICIPANT, REPLACE_PARTICIPANT, SUBSTITUTION, REMOVE_SUBSTITUTION } = matchUpActionConstants;
 const { ASSIGN_PARTICIPANT } = positionActionConstants;
@@ -208,7 +208,7 @@ dual's lines name nobody for that side and nothing is offered there.
 
 ## Default Policy
 
-```js
+```ts
 import { fixtures } from 'competition-factory';
 const { POLICY_MATCHUP_ACTIONS_DEFAULT } = fixtures.policies;
 
@@ -219,33 +219,35 @@ const { POLICY_MATCHUP_ACTIONS_DEFAULT } = fixtures.policies;
 // - Substitution process codes applied
 // - No substitution after completion
 // - No substitution without score
-{
+expect(POLICY_MATCHUP_ACTIONS_DEFAULT).toEqual({
   matchUpActions: {
     policyName: 'matchUpActionsDefault',
 
-    enabledStructures: [{
-      stages: [],                           // All stages
-      stageSequences: [],                   // All sequences
-      enabledActions: [],                   // All actions enabled
-      disabledActions: []                   // No actions disabled
-    }],
+    enabledStructures: [
+      {
+        stages: [], // All stages
+        stageSequences: [], // All sequences
+        enabledActions: [], // All actions enabled
+        disabledActions: [], // No actions disabled
+      },
+    ],
 
     participants: {
-      enforceCategory: true,                // Validate category compatibility
-      enforceGender: true                   // Validate gender compatibility
+      enforceCategory: true, // Validate collectionDefinition.category against event.category
+      enforceGender: true, // Validate gender compatibility
     },
 
     processCodes: {
       substitution: [
-        'RANKING.IGNORE',                   // Ignore for ranking purposes
-        'RATING.IGNORE'                     // Ignore for rating purposes
-      ]
+        'RANKING.IGNORE', // Ignore for ranking purposes
+        'RATING.IGNORE', // Ignore for rating purposes
+      ],
     },
 
-    substituteAfterCompleted: false,        // No substitution after completion
-    substituteWithoutScore: false           // Require score for substitution
-  }
-}
+    substituteAfterCompleted: false, // No substitution after completion
+    substituteWithoutScore: false, // Require score for substitution
+  },
+});
 ```
 
 ---
@@ -254,7 +256,7 @@ const { POLICY_MATCHUP_ACTIONS_DEFAULT } = fixtures.policies;
 
 ### Enable All MatchUp Actions
 
-```js
+```ts
 import { policyConstants } from 'competition-factory';
 const { POLICY_TYPE_MATCHUP_ACTIONS } = policyConstants;
 
@@ -283,7 +285,7 @@ tournamentEngine.attachPolicies({
 
 ### Limit the Governed Actions to Scheduling
 
-```js
+```ts
 // Of the governed actions, offer only date and time scheduling: no referee, scorekeeper, check-in, start/end or
 // penalty. SCHEDULE, SCORE and STATUS are not governed and are still offered.
 const schedulingPolicy = {
@@ -302,7 +304,7 @@ const schedulingPolicy = {
 
 ### Allow Post-Match Substitution
 
-```js
+```ts
 // Enable substitution even after matchUp is completed
 const flexibleSubstitutionPolicy = {
   [POLICY_TYPE_MATCHUP_ACTIONS]: {
@@ -323,7 +325,7 @@ const flexibleSubstitutionPolicy = {
 
 ### Stage-Specific Action Control
 
-```js
+```ts
 // Different actions for different stages
 const stageSpecificPolicy = {
   [POLICY_TYPE_MATCHUP_ACTIONS]: {
@@ -339,7 +341,8 @@ const stageSpecificPolicy = {
         // MAIN: Restrict certain actions
         stages: ['MAIN'],
         stageSequences: [1],
-        disabledActions: ['SUBSTITUTION'], // No substitutions in main
+        enabledActions: [], // All actions... (an entry without enabledActions disables every governed action)
+        disabledActions: ['SUBSTITUTION'], // ...except substitutions in main
       },
       {
         // CONSOLATION: Flexible
@@ -354,7 +357,7 @@ const stageSpecificPolicy = {
 
 ### Team Event with Gender Enforcement
 
-```js
+```ts
 // Strict gender enforcement for team events
 const genderedTeamPolicy = {
   [POLICY_TYPE_MATCHUP_ACTIONS]: {
@@ -372,7 +375,7 @@ const genderedTeamPolicy = {
 // This prevents:
 // - Assigning FEMALE participant to MALE singles position
 // - Assigning MALE participant to FEMALE doubles position
-// - Cross-category assignments
+// - Adding collection definitions whose category differs from the event's
 ```
 
 #### Mixed doubles pairing
@@ -387,7 +390,7 @@ each gender per side.
 
 ### Flexible Club Team Event
 
-```js
+```ts
 // Relaxed rules for club team events
 const clubTeamPolicy = {
   [POLICY_TYPE_MATCHUP_ACTIONS]: {
@@ -407,7 +410,7 @@ const clubTeamPolicy = {
 
 ### Live Scoring Only
 
-```js
+```ts
 // Live scoring: penalties and start/end times; no referee, scorekeeper or check-in.
 // SCORE and STATUS (and SCHEDULE) are not governed: they are offered whatever this list says.
 const liveScoringPolicy = {
@@ -442,7 +445,7 @@ SCHEDULE, SCORE and STATUS are offered under any policy. To prevent changes, use
 
 ### Professional Tournament
 
-```js
+```ts
 // Professional tournament with strict controls
 const proTournamentPolicy = {
   [POLICY_TYPE_MATCHUP_ACTIONS]: {
@@ -467,7 +470,7 @@ const proTournamentPolicy = {
 
 ### College Team Tennis
 
-```js
+```ts
 // NCAA/College team tennis with substitution rules
 const collegeTeamPolicy = {
   [POLICY_TYPE_MATCHUP_ACTIONS]: {
@@ -494,7 +497,7 @@ const collegeTeamPolicy = {
 
 ### USTA League
 
-```js
+```ts
 // USTA League with flexible substitution
 const ustaLeaguePolicy = {
   [POLICY_TYPE_MATCHUP_ACTIONS]: {
@@ -521,7 +524,7 @@ const ustaLeaguePolicy = {
 
 ### Club Social Event
 
-```js
+```ts
 // Relaxed club event with flexible rules
 const clubSocialPolicy = {
   [POLICY_TYPE_MATCHUP_ACTIONS]: {
@@ -554,16 +557,15 @@ MatchUp actions availability depends on matchUp state:
 
 ### Unplayed MatchUp (TO_BE_PLAYED)
 
-**Available Actions:**
+**Available Actions (no participants assigned yet):**
 
-- `SCHEDULE` - Set court/time
+- `SCHEDULE`, `SCHEDULE_DATE`, `SCHEDULE_TIME` - Set court/date/time
 - `REFEREE` - Assign referee
-- `STATUS` - Change status (e.g., to DEFAULTED)
-- `PENALTY` - Add penalties
 
 **Not Available:**
 
-- `SCORE` - No participants or not ready to score
+- `SCORE` / `STATUS` - Both sides must have participants (ready to score); scheduling is not a precondition
+- `PENALTY` - Needs a participant to penalize
 - `START` / `END` - Cannot start unassigned matchUp
 
 ### One Participant, the Other Not Yet Arrived
@@ -621,7 +623,10 @@ recorded, it is removed with `CLEAR_SCORE`.
 
 ## Using matchUpActions
 
-```js
+```ts
+import { fixtures } from 'competition-factory';
+const { POLICY_MATCHUP_ACTIONS_DEFAULT } = fixtures.policies;
+
 // Get available actions for a specific matchUp
 const {
   validActions, // Array of available actions
@@ -629,12 +634,12 @@ const {
   structureIsComplete, // Boolean - is structure complete?
   isDoubleExit, // Boolean - double walkover/default?
 } = tournamentEngine.matchUpActions({
-  policyDefinitions, // Optional - override default policy
+  policyDefinitions: POLICY_MATCHUP_ACTIONS_DEFAULT, // Optional - override attached policy
   matchUpId, // Required - matchUp identifier
   drawId, // Optional - improves performance
-  sideNumber, // Optional - for team position actions
+  sideNumber: 1, // Optional - for team position actions
   participantId, // Optional - for participant-specific actions
-  enforceGender, // Optional - override policy gender enforcement
+  enforceGender: true, // Optional - override policy gender enforcement
 });
 
 // Each validAction contains:
@@ -643,7 +648,7 @@ const {
   method, // Engine method name (if applicable)
   payload, // Parameters for method
   info, // Additional information
-} = validAction;
+} = validActions[0];
 ```
 
 ---
@@ -652,11 +657,11 @@ const {
 
 ### Example 1: Scoring a MatchUp
 
-```js
+```ts
 // 1. Get available actions
 const { validActions } = tournamentEngine.matchUpActions({
-  matchUpId: 'match-123',
-  drawId: 'draw-abc',
+  matchUpId, // a matchUp with both participants assigned
+  drawId,
 });
 
 // 2. Find score action
@@ -666,11 +671,7 @@ if (scoreAction) {
   const { method, payload } = scoreAction;
 
   // 3. Add outcome
-  payload.outcome = {
-    scoreStringSide1: '6-4 6-3',
-    scoreStringSide2: '',
-    winningSide: 1,
-  };
+  payload.outcome = mocksEngine.generateOutcomeFromScoreString({ scoreString: '6-4 6-3', winningSide: 1 }).outcome;
 
   // 4. Execute
   const result = tournamentEngine[method](payload);
@@ -680,10 +681,20 @@ if (scoreAction) {
 
 ### Example 2: Team Position Assignment
 
-```js
+```ts
+import { mocksEngine, tournamentEngine } from 'competition-factory';
+
+// A TEAM draw: each dual matchUp holds collection (tie) matchUps
+const {
+  drawIds: [drawId],
+} = mocksEngine.generateTournamentRecord({ drawProfiles: [{ drawSize: 4, eventType: 'TEAM' }], setState: true });
+const {
+  matchUps: [tieMatchUp],
+} = tournamentEngine.allTournamentMatchUps({ matchUpFilters: { matchUpTypes: ['SINGLES'], roundNumbers: [1] } });
+
 // Get actions for a collection matchUp with sideNumber
 const { validActions } = tournamentEngine.matchUpActions({
-  matchUpId: 'team-match-123',
+  matchUpId: tieMatchUp.matchUpId,
   sideNumber: 1, // Side 1 actions
   drawId,
 });
@@ -694,7 +705,7 @@ const assignAction = validActions.find((action) => action.method === 'assignTieM
 if (assignAction) {
   const { method, payload, availableParticipants } = assignAction;
 
-  // Select participant from available list
+  // Select participant from available list (with sideNumber, a list of that team's participants)
   payload.participantId = availableParticipants[0].participantId;
 
   // Execute assignment
@@ -705,25 +716,42 @@ if (assignAction) {
 
 ### Example 3: Substitution
 
-```js
-// Substitute participant in team matchUp
-const { validActions } = tournamentEngine.matchUpActions({
-  matchUpId: 'team-match-456',
-  drawId,
-});
+```ts
+import { mocksEngine, tournamentEngine } from 'competition-factory';
+
+// A TEAM draw with one collection matchUp under way: both sides assigned, a score entered
+const {
+  drawIds: [drawId],
+} = mocksEngine.generateTournamentRecord({ drawProfiles: [{ drawSize: 4, eventType: 'TEAM' }], setState: true });
+const {
+  matchUps: [{ matchUpId }],
+} = tournamentEngine.allTournamentMatchUps({ matchUpFilters: { matchUpTypes: ['SINGLES'], roundNumbers: [1] } });
+for (const sideNumber of [1, 2]) {
+  const { validActions } = tournamentEngine.matchUpActions({ matchUpId, sideNumber, drawId });
+  const { method, payload, availableParticipantIds } = validActions.find((action) => action.type === 'ASSIGN');
+  tournamentEngine[method]({ ...payload, participantId: availableParticipantIds[0] });
+}
+const { outcome } = mocksEngine.generateOutcomeFromScoreString({ scoreString: '3-2', matchUpStatus: 'IN_PROGRESS' });
+tournamentEngine.setMatchUpStatus({ matchUpId, drawId, outcome });
+
+// Substitute participant in team matchUp: pass sideNumber, which the SUBSTITUTION payload carries
+const { validActions } = tournamentEngine.matchUpActions({ matchUpId, sideNumber: 1, drawId });
 
 const substitutionAction = validActions.find((action) => action.type === 'SUBSTITUTION');
 
 if (substitutionAction) {
-  const { method, payload, availableParticipants } = substitutionAction;
+  const { method, payload, availableParticipantIds, existingParticipantIds } = substitutionAction;
 
-  payload.substituteParticipantId = availableParticipants[0].participantId;
-  payload.existingParticipantId = 'participant-to-replace';
+  payload.substituteParticipantId = availableParticipantIds[0];
+  payload.existingParticipantId = existingParticipantIds[0];
 
   const result = tournamentEngine[method](payload);
   expect(result.success).toEqual(true);
 }
 ```
+
+Without `sideNumber`, `availableParticipants` is grouped per side (`[{ participants, sideNumber }]`) and the
+SUBSTITUTION payload carries no `sideNumber`.
 
 ---
 
@@ -733,41 +761,57 @@ if (substitutionAction) {
 
 When `enforceGender: true`:
 
-```js
+```ts
+import { mocksEngine, tournamentEngine } from 'competition-factory';
+
 // MALE event - only MALE participants can be assigned
 // FEMALE event - only FEMALE participants can be assigned
 // ANY/MIXED event - any gender allowed
+const {
+  drawIds: [drawId],
+} = mocksEngine.generateTournamentRecord({
+  drawProfiles: [{ drawSize: 4, eventType: 'TEAM', gender: 'MALE' }],
+  setState: true,
+});
+const {
+  matchUps: [maleSinglesMatchUp], // MALE collection
+} = tournamentEngine.allTournamentMatchUps({ matchUpFilters: { matchUpTypes: ['SINGLES'], roundNumbers: [1] } });
 
-// Example: Prevents this error
+const femaleParticipantId = 'female-participant';
+tournamentEngine.addParticipants({
+  participants: [
+    {
+      participantId: femaleParticipantId,
+      participantType: 'INDIVIDUAL',
+      participantRole: 'COMPETITOR',
+      person: { standardGivenName: 'Ann', standardFamilyName: 'Lee', sex: 'FEMALE' },
+    },
+  ],
+});
+
 const result = tournamentEngine.assignTieMatchUpParticipantId({
-  participantId: femaleParticipantId, // FEMALE
-  matchUpId: maleSinglesMatchUpId, // MALE collection
+  participantId: femaleParticipantId,
+  tieMatchUpId: maleSinglesMatchUp.matchUpId,
   drawId,
 });
-// Returns error: INVALID_PARTICIPANT_TYPE
+expect(result.error.code).toEqual('ERR_INVALID_PARTICIPANT');
+expect(result.info).toEqual('Gender mismatch');
 ```
 
 ### enforceCategory
 
-When `enforceCategory: true`:
-
-```js
-// Validates collectionDefinition.category against event.category
-
-// Example: U18 team event
-// - Can only assign U18 participants to U18 collection positions
-// - Cannot assign U16 participants (different category)
-// - Cannot assign OPEN participants (different category)
-```
+`enforceCategory` is read when a collection definition is added or modified (`addCollectionDefinition`,
+`modifyCollectionDefinition`): the `collectionDefinition.category` is validated against the event's `category`. It
+is not consulted when participants are assigned to collection positions, nor by `matchUpActions`.
 
 ### Disabling Enforcement
 
-```js
+```ts
 // Disable for flexibility (club events, mixed tournaments)
 const flexiblePolicy = {
   [POLICY_TYPE_MATCHUP_ACTIONS]: {
     participants: {
-      enforceCategory: false, // Allow cross-category
+      enforceCategory: false, // Allow collection categories that differ from the event's
       enforceGender: false, // Allow cross-gender
     },
   },
@@ -787,7 +831,7 @@ const { validActions } = tournamentEngine.matchUpActions({
 
 Process codes are applied to matchUps when substitutions occur:
 
-```js
+```ts
 processCodes: {
   substitution: [
     'RANKING.IGNORE', // Don't use result for ranking calculations
@@ -806,7 +850,7 @@ processCodes: {
 
 **Access:**
 
-```js
+```ts
 const { matchUp } = tournamentEngine.findMatchUp({ matchUpId, drawId });
 const processCodes = matchUp.processCodes;
 // ['RANKING.IGNORE', 'RATING.IGNORE']
@@ -818,7 +862,7 @@ const processCodes = matchUp.processCodes;
 
 ### Test 1: Verify Default Actions
 
-```js
+```ts
 import { expect, it } from 'vitest';
 import { mocksEngine, tournamentEngine } from 'competition-factory';
 
@@ -853,7 +897,7 @@ it('returns correct actions for unplayed matchUp', () => {
 
 ### Test 2: Verify Scoring Availability
 
-```js
+```ts
 it('enables scoring for ready matchUps', () => {
   const { drawIds, tournamentRecord } = mocksEngine.generateTournamentRecord({
     drawProfiles: [
@@ -888,7 +932,7 @@ it('enables scoring for ready matchUps', () => {
 
 ### Test 3: Verify BYE MatchUp
 
-```js
+```ts
 it('returns isByeMatchUp for BYE matchUps', () => {
   const { drawIds, tournamentRecord } = mocksEngine.generateTournamentRecord({
     drawProfiles: [
@@ -917,7 +961,7 @@ it('returns isByeMatchUp for BYE matchUps', () => {
 
 ### Test 4: Verify Gender Enforcement
 
-```js
+```ts
 import { policyConstants } from 'competition-factory';
 const { POLICY_TYPE_MATCHUP_ACTIONS } = policyConstants;
 
@@ -951,7 +995,7 @@ it('enforces gender restrictions', () => {
 
 ### Test 5: Verify Custom Policy
 
-```js
+```ts
 import { policyConstants } from 'competition-factory';
 const { POLICY_TYPE_MATCHUP_ACTIONS } = policyConstants;
 
@@ -1005,45 +1049,65 @@ it('respects custom action restrictions', () => {
 
 ### Scenario 1: Unscheduled MatchUp
 
-```js
-// MatchUp not yet scheduled
-matchUpActions({ matchUpId, drawId });
-// Returns: ['SCHEDULE', 'REFEREE', 'STATUS']
-// Cannot score until scheduled and participants assigned
+```ts
+// A later-round matchUp whose participants have not yet advanced
+const emptyMatchUp = matchUps.find((m) => m.drawId === drawId && m.roundNumber === 3);
+const { validActions } = tournamentEngine.matchUpActions({ matchUpId: emptyMatchUp.matchUpId, drawId });
+expect(validActions.map((a) => a.type)).toEqual(['REFEREE', 'SCHEDULE', 'SCHEDULE_DATE', 'SCHEDULE_TIME']);
+// Cannot score (or change status, or penalize) until both participants are assigned; scheduling is not required
 ```
 
 ### Scenario 2: Scheduled, Ready to Play
 
-```js
-// Both participants assigned, scheduled
-matchUpActions({ matchUpId, drawId });
-// Returns: ['SCHEDULE', 'REFEREE', 'STATUS', 'SCORE', 'START', 'END', 'PENALTY']
+```ts
+// Both participants assigned (scheduled or not)
+const { validActions } = tournamentEngine.matchUpActions({ matchUpId, drawId });
+expect(validActions.map((a) => a.type)).toEqual(
+  expect.arrayContaining(['SCHEDULE', 'REFEREE', 'STATUS', 'SCORE', 'START', 'END', 'PENALTY']),
+);
 // Can now score the matchUp
 ```
 
 ### Scenario 3: Completed MatchUp
 
-```js
+```ts
 // MatchUp already has score and winningSide
-matchUpActions({ matchUpId, drawId });
-// Returns: ['SCHEDULE', 'REFEREE', 'SCORE', 'PENALTY']
-// Can modify score or add penalties
+const completed = matchUps.find((m) => m.drawId === drawId && m.winningSide);
+const { validActions } = tournamentEngine.matchUpActions({ matchUpId: completed.matchUpId, drawId });
+expect(validActions.map((a) => a.type)).toEqual([
+  'REFEREE',
+  'PENALTY',
+  'SCORE',
+  'CLEAR_SCORE',
+  'SCHEDULE_DATE',
+  'SCHEDULE_TIME',
+  'START',
+  'END',
+]);
+// Can modify or clear the score, add penalties, correct date/time/official; SCHEDULE is offered only until completed
 // (SUBSTITUTION blocked if substituteAfterCompleted: false)
 ```
 
 ### Scenario 4: Team Collection MatchUp
 
-```js
+```ts
+import { mocksEngine, tournamentEngine } from 'competition-factory';
+
 // Team event with collection positions
-matchUpActions({
-  matchUpId,
+const {
+  drawIds: [drawId],
+} = mocksEngine.generateTournamentRecord({ drawProfiles: [{ drawSize: 4, eventType: 'TEAM' }], setState: true });
+const {
+  matchUps: [tieMatchUp],
+} = tournamentEngine.allTournamentMatchUps({ matchUpFilters: { matchUpTypes: ['SINGLES'], roundNumbers: [1] } });
+const { validActions } = tournamentEngine.matchUpActions({
+  matchUpId: tieMatchUp.matchUpId,
   sideNumber: 1, // Query for side 1
   drawId,
 });
+expect(validActions.map((a) => a.type)).toContain('ASSIGN');
 // Returns actions including team position assignments:
-// - Assign team position
-// - Replace team position
-// - Remove team position
+// - ASSIGN (assign team position); once assigned, REPLACE_PARTICIPANT and REMOVE_PARTICIPANT
 // - Plus standard matchUp actions
 ```
 
@@ -1056,7 +1120,7 @@ matchUpActions({
 - **Empty enabledActions**: `enabledActions: []` means "all actions enabled"
 - **BYE MatchUps**: Always return empty validActions with `isByeMatchUp: true`
 - **Gender Enforcement**: Prevents cross-gender assignments in gendered events
-- **Category Enforcement**: Prevents cross-category assignments
+- **Category Enforcement**: Validates collection definition categories against the event category
 - **Process Codes**: Applied automatically to substitutions for tracking
 - **Substitution Rules**: Controlled by `substituteAfterCompleted` and `substituteWithoutScore`, attached or passed
 - **Policy Precedence**: Specified policyDefinitions override attached policies

@@ -6,6 +6,7 @@ import { getAvailableMatchUpsCount } from './getAvailableMatchUpsCount';
 import { decorateResult } from '@Functions/global/decorateResult';
 import { definedAttributes } from '@Tools/definedAttributes';
 import { isConvertableInteger } from '@Tools/math';
+import { takePooledId } from '@Tools/drawIdPools';
 import { generateRange } from '@Tools/arrays';
 import { UUID } from '@Tools/UUID';
 
@@ -146,7 +147,7 @@ function generateFromParams(params: GenerateAdHocMatchUpsArgs): GeneratedAdHocMa
       }),
     );
 
-    const matchUpId = matchUpIds[i] ?? getPrefixedId(i) ?? UUID();
+    const matchUpId = matchUpIds[i] ?? getPrefixedId(i) ?? takePooledId('matchUp') ?? UUID();
 
     return {
       roundNumber: nextRoundNumber,

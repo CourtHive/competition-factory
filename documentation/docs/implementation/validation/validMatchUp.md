@@ -38,7 +38,7 @@ The refreshed source-name scan found no name mentions in the scanned product sou
 
 Import `tools` from `competition-factory` and pass the matchUp object directly.
 
-```js
+```ts
 const valid = tools.matchUps.validMatchUp(matchUp);
 ```
 

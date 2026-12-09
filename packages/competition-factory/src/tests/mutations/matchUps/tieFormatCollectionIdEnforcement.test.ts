@@ -20,6 +20,9 @@ import { SINGLES } from '@Constants/matchUpTypes';
  * Reject-and-tell-them-to-mint was chosen over mint-then-validate. 7.x published the mint as `mintCollectionIds`;
  * 8.0.0 removed it, because it also validated under a name that did not say so. A consumer mints by giving each
  * collection a `collectionId`, which `tools.UUIDS` supplies.
+ *
+ * Exception since 8.0.0: generateEventsFromTieFormat mints before validating, because the events it builds carry no
+ * collectionIds and the catalogue's tie formats carry none either.
  */
 
 const idLessTieFormat = () => ({
@@ -64,17 +67,26 @@ it('is satisfied once every collection has a collectionId', () => {
   expect(validateTieFormat({ tieFormat }).valid).toEqual(true);
 });
 
-it('rejects an id-less tieFormat at the API boundary', () => {
+it('generateEventsFromTieFormat mints collectionIds before validating, as catalogue formats carry none', () => {
   mocksEngine.generateTournamentRecord({ setState: true });
-  // the boundary refuses. The code is the parameter-checker's, not the validator's — assert the
-  // refusal rather than pinning a code this test does not own.
-  const result: any = tournamentEngine.generateEventsFromTieFormat({ tieFormat: idLessTieFormat() });
-  expect(result.error).toEqual(INVALID_VALUES);
+  // 8.0.0: the function mints the missing collectionIds on a copy, then validates; the generated events carry no
+  // collectionIds, so the minted ids are never stored. validateTieFormat's own requirement is unchanged (above)
+  const idLess = idLessTieFormat();
+  const result: any = tournamentEngine.generateEventsFromTieFormat({ tieFormat: idLess });
+  expect(result.error).toBeUndefined();
+  expect(result.events.length).toEqual(1);
+  expect((idLess.collectionDefinitions[0] as any).collectionId).toBeUndefined();
 
-  // and accepts it once minted — the two lines a consumer writes after upgrading
+  // a minted tieFormat is accepted as before
   const tieFormat = mintByHand(idLessTieFormat());
   const accepted: any = tournamentEngine.generateEventsFromTieFormat({ tieFormat });
   expect(accepted.error).toBeUndefined();
+
+  // and a tieFormat that is invalid for another reason is still refused at the boundary
+  const invalid: any = tournamentEngine.generateEventsFromTieFormat({
+    tieFormat: { ...idLessTieFormat(), winCriteria: undefined },
+  });
+  expect(invalid.error).toEqual(INVALID_VALUES);
 });
 
 it('a PUBLISHED fixture still round-trips through draw generation, unminted', () => {

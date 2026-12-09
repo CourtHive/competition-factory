@@ -22,7 +22,7 @@ For comprehensive details on scheduling policy structure, examples, and advanced
 
 ### Attach Default Policy
 
-```js
+```ts
 import { fixtures, tournamentEngine } from 'competition-factory';
 const { POLICY_SCHEDULING_DEFAULT } = fixtures.policies;
 
@@ -35,12 +35,12 @@ tournamentEngine.attachPolicies({
 ### Override Format Timing
 
 :::tip How it Works
-`modifyMatchUpFormatTiming()` adds an extension to the tournament record that is read by scheduling functions to override default policy timing for specific formats. The extension persists at the tournament level and affects all subsequent scheduling operations.
+`modifyMatchUpFormatTiming()` writes the tournament record's first-class `scheduling.timing` (an older record's timing extension is removed), which scheduling functions read to override default policy timing for specific formats. It persists at the tournament level and affects all subsequent scheduling operations. Called with an `eventId`, it writes that event's own timing instead. An `averageTimes` or `recoveryTimes` entry must name a category (`categoryNames` or `categoryTypes`): an entry naming none is refused with `INVALID_VALUES` and nothing is written. A timing for every category belongs in the scheduling policy's `defaultTimes`.
 :::
 
 **API Reference:** [attachPolicies](/docs/governors/policy-governor#attachpolicies)
 
-```js
+```ts
 // Set averageTimes for a specific matchUpFormat
 engine.modifyMatchUpFormatTiming({
   matchUpFormat: 'SET3-S:6/TB7',
@@ -54,17 +54,17 @@ engine.modifyMatchUpFormatTiming({
       minutes: { DOUBLES: 100, default: 120 },
     },
   ],
-  recoveryTimes: [{ categoryNames: [], minutes: { default: 15, DOUBLES: 15 } }],
+  recoveryTimes: [{ categoryNames: ['U12', 'U14', 'U16', 'U18'], minutes: { default: 15, DOUBLES: 15 } }],
 });
 ```
 
 ### Set Daily Limits
 
 :::tip How it Works
-`setMatchUpDailyLimits()` adds an extension to the tournament record (or specific tournament in multi-tournament scenarios) that is read by scheduling functions to enforce daily match limits per participant. The extension persists at the tournament level and is checked during all scheduling operations.
+`setMatchUpDailyLimits()` writes the tournament record's first-class `scheduling.dailyLimits` (or that of a specific tournament in multi-tournament scenarios), which scheduling functions read to enforce daily match limits per participant. It persists at the tournament level and is checked during all scheduling operations.
 :::
 
-```js
+```ts
 // Set tournament-wide daily limits
 engine.setMatchUpDailyLimits({
   dailyLimits: { SINGLES: 2, DOUBLES: 1, total: 3 },

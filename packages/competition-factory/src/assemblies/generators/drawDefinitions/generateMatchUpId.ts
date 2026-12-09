@@ -1,16 +1,14 @@
+import { takePooledId } from '@Tools/drawIdPools';
 import { UUID } from '@Tools/UUID';
 
 export function generateMatchUpId({
   roundPosition,
   roundNumber,
   idPrefix,
-  uuids,
 }: {
   roundPosition: number;
   roundNumber: number;
   idPrefix?: string;
-  // Playoff generators can supply an empty slot after their source list runs out.
-  uuids?: (string | undefined)[];
 }) {
-  return idPrefix ? `${idPrefix}-${roundNumber}-${roundPosition}` : uuids?.pop() || UUID();
+  return idPrefix ? `${idPrefix}-${roundNumber}-${roundPosition}` : takePooledId('matchUp') || UUID();
 }

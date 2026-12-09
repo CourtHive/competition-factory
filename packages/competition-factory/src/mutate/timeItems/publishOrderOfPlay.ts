@@ -1,5 +1,6 @@
 import { resolveTournamentRecords } from '@Helpers/parameters/resolveTournamentRecords';
 import { extractDate, isValidEmbargoDate } from '@Tools/dateTime';
+import { embargoRefusal } from '@Validators/embargoRefusal';
 import { addNotice } from '@Global/state/globalState';
 import { getTimeItem } from '@Query/base/timeItems';
 import { addTimeItem } from './addTimeItem';
@@ -63,7 +64,7 @@ function validDateEmbargoes(dateEmbargoes: unknown) {
   if (typeof dateEmbargoes !== 'object' || Array.isArray(dateEmbargoes)) {
     return { error: INVALID_VALUES, context: { dateEmbargoes } };
   }
-  for (const [date, embargo] of Object.entries(dateEmbargoes)) {
+  for (const [date, embargo] of Object.entries(dateEmbargoes as Record<string, unknown>)) {
     // the key is matched against matchUp.schedule.scheduledDate, so only the canonical calendar day is accepted
     if (extractDate(date) !== date) return { error: INVALID_VALUES, context: { dateEmbargoes, date } };
     if (!isValidEmbargoDate(embargo)) return { error: INVALID_EMBARGO, context: { date, embargo } };
@@ -94,7 +95,8 @@ function publishOOP({
   // omitting them means "all dates/events" (no filtering).
   if (scheduledDates !== undefined) orderOfPlay.scheduledDates = scheduledDates;
   if (eventIds !== undefined) orderOfPlay.eventIds = eventIds;
-  if (embargo && !isValidEmbargoDate(embargo)) return { error: INVALID_EMBARGO };
+  const refusal = embargoRefusal(embargo);
+  if (refusal) return refusal;
   if (embargo) orderOfPlay.embargo = embargo;
   const nextDateEmbargoes = dateEmbargoes === undefined ? priorDateEmbargoes : dateEmbargoes;
   if (nextDateEmbargoes && Object.keys(nextDateEmbargoes).length) orderOfPlay.dateEmbargoes = { ...nextDateEmbargoes };

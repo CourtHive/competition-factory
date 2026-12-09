@@ -34,7 +34,7 @@ Venue and scheduling management in TMX includes:
 
 _The Venues tab with a venue row expanded to list its courts. **Add venue** and **Add courts** open the corresponding drawers. Each court shows its scheduled time (the matchUps placed on its grid, at their average length), its unscheduled time, and the time held for practice or blocked for maintenance, from the court's timed bookings._
 
-```js
+```ts
 // Add venue
 tournamentEngine.addVenue({
   venue: {
@@ -62,7 +62,7 @@ tournamentEngine.addCourt({
 // Modify venue
 tournamentEngine.modifyVenue({
   venueId,
-  venue: {
+  modifications: {
     venueName: 'Stadium Court',
     venueAbbreviation: 'SC',
   },
@@ -76,11 +76,13 @@ engine resolves tournament context from the matchUp ID and reports missing/locke
 `scheduledDuration` is not an explicit placement field; configure expected durations in scheduling
 policy when using an automatic scheduler.
 
-```js
+```ts
+// two matchUps of the draw awaiting a score
+const [id1, id2] = matchUps.filter((m) => m.drawId === drawId && m.readyToScore).map((m) => m.matchUpId);
 const result = tournamentEngine.bulkScheduleMatchUps({
   matchUpDetails: [
-    { matchUpId: id1, schedule: { venueId, courtId, scheduledDate: '2024-06-15', scheduledTime: '09:00' } },
-    { matchUpId: id2, schedule: { venueId, courtId, scheduledDate: '2024-06-15', scheduledTime: '10:30' } },
+    { matchUpId: id1, schedule: { venueId, courtId, scheduledDate: '2026-06-01', scheduledTime: '09:00' } },
+    { matchUpId: id2, schedule: { venueId, courtId, scheduledDate: '2026-06-01', scheduledTime: '10:30' } },
   ],
 });
 if (result.error) throw new Error(result.error.message);
@@ -92,18 +94,24 @@ Configure court availability and attach a [scheduling profile](../concepts/sched
 that identifies the tournament, event, draw, structure and rounds for each date/venue. The scheduler
 uses that profile; event IDs and start/end times alone do not define one.
 
-```js
-// schedulingProfile is the reviewed date/venue/round profile built by the UI.
+```ts
+// The date/venue/round profile; in TMX the UI builds it. Here: round 1 of a draw on the first day.
+const schedulingProfile = [
+  {
+    scheduleDate: '2026-06-01',
+    venues: [{ venueId, rounds: [{ tournamentId, eventId, drawId, structureId, roundNumber: 1 }] }],
+  },
+];
 tournamentEngine.setSchedulingProfile({ schedulingProfile });
 const result = tournamentEngine.scheduleProfileRounds({
-  scheduleDates: ['2024-06-15', '2024-06-16'],
+  scheduleDates: ['2026-06-01'],
 });
 if (result.error) throw new Error(result.error.message);
 ```
 
 ### Schedule Queries
 
-```js
+```ts
 // Get venue details
 const { venues } = tournamentEngine.getVenuesAndCourts();
 
@@ -129,7 +137,7 @@ const { matchUps: courtMatchUps } = tournamentEngine.allTournamentMatchUps({
 
 _The **Add venue** drawer: venue name and abbreviation, the base name and number of courts to create, opening and closing times, and optional website, image and address details._
 
-```js
+```ts
 // Complete venue with multiple courts
 const venue = {
   venueName: 'Tennis Club',
@@ -170,24 +178,19 @@ tournamentEngine.addVenue({ venue });
 
 TMX supports various court attributes:
 
-```js
-// Surface categories
-'HARD', 'CLAY', 'GRASS', 'CARPET', 'ARTIFICIAL_CLAY', 'ARTIFICIAL_GRASS'
-
-// Court dimensions
-'STANDARD', 'JUNIOR', 'MINI'
-
-// Additional attributes
+```ts
 {
-  indoor: boolean,
-  altitude: number, // meters above sea level
-  courtId: string,
-  courtName: string,
-  surfaceCategory: string,
-  surfaceType: string, // e.g., 'Plexipave', 'Red clay'
-  surfaceDate: string, // When surface was last updated
-  pace: number, // Court pace rating
-  notes: string
+  courtId: string;
+  courtName?: string;
+  surfaceCategory?: 'ARTIFICIAL' | 'CARPET' | 'CLAY' | 'GRASS' | 'HARD';
+  surfaceType?: string; // e.g., 'Plexipave', 'Red clay'
+  surfacedDate?: string; // when the surface was last laid
+  courtDimensions?: string; // free text, e.g. 'STANDARD'
+  indoorOutdoor?: 'INDOOR' | 'OUTDOOR' | 'MIXED';
+  floodlit?: boolean;
+  altitude?: number; // meters above sea level
+  pace?: string; // court pace rating
+  notes?: string;
 }
 ```
 
@@ -195,7 +198,7 @@ TMX supports various court attributes:
 
 #### Simple Time Slots
 
-```js
+```ts
 const slots = [
   { time: '09:00', duration: 90 },
   { time: '10:30', duration: 90 },
@@ -208,22 +211,24 @@ const slots = [
 
 #### Court Rotation
 
-```js
+```ts
 // Assign matches across courts evenly
-const courts = await tournamentEngine.getCourts({ venueId });
-const matchUps = await tournamentEngine.allEventMatchUps({ eventId });
-
-let courtIndex = 0;
-matchUps.forEach((matchUp) => {
-  const court = courts[courtIndex % courts.length];
-  scheduleMatchUp(matchUp, court);
-  courtIndex++;
+const { courts } = tournamentEngine.getCourts({ venueId });
+const { matchUps: readyMatchUps } = tournamentEngine.allEventMatchUps({
+  eventId,
+  matchUpFilters: { readyToScore: true },
 });
+
+const matchUpDetails = readyMatchUps.map((matchUp, index) => ({
+  matchUpId: matchUp.matchUpId,
+  schedule: { venueId, courtId: courts[index % courts.length].courtId, scheduledDate: startDate },
+}));
+tournamentEngine.bulkScheduleMatchUps({ matchUpDetails });
 ```
 
 #### Round-Based Scheduling
 
-```js
+```ts
 // Schedule round 1 on day 1, round 2 on day 2, etc.
 const { matchUps } = tournamentEngine.allEventMatchUps({ eventId });
 
@@ -234,22 +239,24 @@ const byRound = matchUps.reduce((acc, m) => {
   return acc;
 }, {});
 
-Object.entries(byRound).forEach(([round, matches], index) => {
-  const date = addDays(startDate, index);
-  scheduleRound(matches, date);
+Object.values(byRound).forEach((matches: any[], index) => {
+  const scheduledDate = tools.dateTime.addDays(startDate, index);
+  tournamentEngine.bulkScheduleMatchUps({
+    matchUpDetails: matches.map((m) => ({ matchUpId: m.matchUpId, schedule: { scheduledDate } })),
+  });
 });
 ```
 
 ### Schedule Times
 
-```js
+```ts
 // Add schedule with time
 tournamentEngine.bulkScheduleMatchUps({
   matchUpDetails: [
     {
       matchUpId,
       schedule: {
-        scheduledDate: '2024-06-15',
+        scheduledDate: '2026-06-01',
         scheduledTime: '14:00',
         courtId,
         venueId,
@@ -263,15 +270,15 @@ tournamentEngine.addMatchUpScheduleItems({
   drawId,
   matchUpId,
   schedule: {
-    startTime: '2024-06-15T14:05:00Z',
-    endTime: '2024-06-15T15:42:00Z',
+    startTime: '2026-06-01T14:05:00Z',
+    endTime: '2026-06-01T15:42:00Z',
   },
 });
 ```
 
 ### Schedule Constraints
 
-```js
+```ts
 // Check participant availability
 function canSchedule(matchUp, time) {
   const participants = [matchUp.side1, matchUp.side2];
@@ -313,7 +320,7 @@ TMX builds this tab from these [courthive-components](https://courthive.github.i
 
 ### Complete Scheduling Setup
 
-```js
+```ts
 // 1. Create venue with courts. Courts given inline are stored as given: without a courtId they get none, and
 // every matchUp below would be scheduled with courtId undefined. (addCourts generates ids.)
 const { UUID } = tools; // import { tools } from 'competition-factory'
@@ -338,7 +345,7 @@ const { matchUps } = tournamentEngine.allEventMatchUps({
 });
 
 // 3. Generate schedule
-const scheduleDate = '2024-06-15';
+const scheduleDate = '2026-06-01';
 const startTime = '09:00';
 const matchDuration = 90;
 
@@ -361,7 +368,7 @@ matchUps.forEach((matchUp) => {
 
   // Move to next time slot when all courts are filled
   if ((courtIndex + 1) % venue.courts.length === 0) {
-    currentTime = addMinutes(currentTime, matchDuration);
+    currentTime = tools.dateTime.addMinutesToTimeString(currentTime, matchDuration);
   }
 
   courtIndex++;
@@ -373,7 +380,7 @@ tournamentEngine.bulkScheduleMatchUps({ matchUpDetails });
 
 ### Order of Play Generation
 
-```js
+```ts
 // Get all matches for a date
 const { dateMatchUps } = tournamentEngine.competitionScheduleMatchUps({
   matchUpFilters: { scheduledDate: '2024-06-15' },
@@ -409,7 +416,14 @@ const orderOfPlay = {
 
 ### Handling Schedule Changes
 
-```js
+```ts
+// The matchUp's current placement, and where it moves to
+const existingDate = '2026-06-01';
+const existingTime = '10:00';
+const existingCourtId = courtId;
+const newCourtId = venue.courts[1].courtId;
+const newTime = '14:00';
+
 // Move match to different court
 tournamentEngine.bulkScheduleMatchUps({
   matchUpDetails: [

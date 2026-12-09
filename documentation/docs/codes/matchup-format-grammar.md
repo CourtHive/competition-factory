@@ -203,8 +203,9 @@ since 2026-10-18 and 2026-11-03):
    `SET2-S:6/TB7-F:TB10` are refused. Use `X` for exactly N segments (`SET2X-S:6/TB7` may finish level), `A` for
    aggregate scoring, or `SET3-S:6/TB7-F:TB10` for two sets plus a deciding match tiebreak.
    `validateMatchUpFormat` returns the explanation.
-4. **A declared overtime** (`-O:`, § 9) until its activation slice: it parses and scores, but is not offered for a new
-   format.
+4. **An overtime the scoring engine does not score** (`-O:`, § 9): with a match clock (`-M:`), an untimed or
+   tiebreak-bearing regulation or period, or a standard-set or tiebreak-bearing timed decider. The supported overtime
+   codes (`QTR4XA-S:T12P-O:3/T5P`, `PER3XA-S:T20P-O:1SD/T5P`) are valid for new use.
 
 A stored code of any of these kinds parses and scores as it always did; only setting it is refused
 (`UNRECOGNIZED_MATCHUP_FORMAT`).

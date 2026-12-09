@@ -97,7 +97,9 @@ export function unlinkTournaments({ tournamentRecords }: UnlinkTournamentsArgs):
     discover: true,
   });
 
-  return decorateResult({ result, stack: 'unlinkTournaments' });
+  // the stack is a refusal's trail; a successful unlink returns success alone, as unlinkTournament does
+  if (result.error) return decorateResult({ result, stack: 'unlinkTournaments' });
+  return { ...SUCCESS };
 }
 
 type UnlinkTournamentArgs = {

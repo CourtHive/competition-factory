@@ -16,7 +16,7 @@ Quality win points are bonus points awarded for defeating ranked opponents. They
 
 Quality win behavior is defined in the `qualityWinProfiles` array of a [ranking policy](/docs/policies/rankingPolicy):
 
-```js
+```ts
 qualityWinProfiles: [
   {
     rankingScaleName: 'USTA_JUNIOR',      // which ranking to look up
@@ -58,12 +58,9 @@ A `matchDate` matchUp that carries neither an `endDate` nor a scheduled date fal
 
 ## Ranking Source
 
-Opponent rankings are read from participant [scale items](/docs/concepts/scaleItems), which are stored as time items on participant records. Rankings are typically:
+Opponent rankings are read from participant [scale items](/docs/concepts/scaleItems), which are stored as time items on participant records. Rankings are typically **imported** by the organizer when setting up a tournament (from the ranking authority).
 
-- **Imported** by the organizer when setting up a tournament (from the ranking authority)
-- **Written** by a prior call to [applyTournamentRankingPoints](/docs/scale-engine/scale-engine-api#applytournamentrankingpoints)
-
-The `rankingScaleName` in the quality win profile must match the `scaleName` used when the ranking was stored.
+The `rankingScaleName` in the quality win profile must match the `scaleName` used when the ranking was stored, and the stored value must be the rank as a number. The value [applyTournamentRankingPoints](/docs/scale-engine/scale-engine-api#applytournamentrankingpoints) writes (`{ points, awards }`, a points total rather than a rank) is not read as a ranking: an opponent whose latest item on the scale holds it is treated as unranked.
 
 ## Unranked Opponents
 
@@ -85,7 +82,7 @@ fields beside that award's position, per-win and bonus points. The award keeps i
 the bonus survives an age-category ranking list's `categoryFilter` and carries with `categoryAggregation` like any
 other component. `points` stays position + per-win + bonus; the quality win is never folded into it.
 
-```js
+```ts
 {
   points: 400,               // position + per-win + bonus, unchanged
   positionPoints: 400,
@@ -123,7 +120,7 @@ opponent rank.
 
 Quality win points flow into [multi-tournament aggregation](/docs/scale-engine/aggregation) through the `pointComponents` field on counting buckets:
 
-```js
+```ts
 countingBuckets: [
   // Quality wins typically have their own bucket with no bestOfCount cap
   {

@@ -163,11 +163,10 @@ function isParticipantEligible({
   const lossOk = resolvedPolicy.requireLoss ? losingParticipantIdSet.has(pid) : true;
   // requirePlay: at least one matchUp actually played; a walkover is not play, nor is a matchUp whose status is excluded
   const playOk = resolvedPolicy.requirePlay ? (participantPlayed[pid] || 0) > 0 : true;
-  // winsLimit 0 means "no wins" (an unset limit is no limit): the TypeScript conversion's `!winsLimit` made 0 unlimited
-  const winsLimited = typeof resolvedPolicy.winsLimit === 'number' && !Number.isNaN(resolvedPolicy.winsLimit);
-  // winsLimited checks the type and value of this same policy limit.
-  const winsOk = winsLimited ? (participantWins[pid] || 0) <= resolvedPolicy.winsLimit! : true;
-  const matchUpsOk = resolvedPolicy.matchUpsLimit ? participantMatchUps[pid] <= resolvedPolicy.matchUpsLimit : true;
+  // A limit of 0 is a real limit (winsLimit 0 means "no wins"); only an unset limit is no limit
+  const { winsLimit, matchUpsLimit } = resolvedPolicy;
+  const winsOk = isLimit(winsLimit) ? (participantWins[pid] || 0) <= winsLimit : true;
+  const matchUpsOk = isLimit(matchUpsLimit) ? (participantMatchUps[pid] || 0) <= matchUpsLimit : true;
   const notSelected = !voluntaryConsolationEntryIds.has(pid);
   return lossOk && playOk && winsOk && matchUpsOk && notSelected;
 }
@@ -299,9 +298,16 @@ function isMatchUpRelevant({
   // back from the final (final = 1), so finishingRoundLimit 3 considers the QF and earlier ("doesn't consider past QF");
   // roundNumberLimit 2 considers rounds 1 and 2. Up to 7.42.0 the first comparison was inverted and the second read
   // finishingRound.
-  if (matchUp.finishingRound && finishingRoundLimit && matchUp.finishingRound < finishingRoundLimit) return false;
-  if (matchUp.roundNumber && roundNumberLimit && matchUp.roundNumber > roundNumberLimit) return false;
+  if (matchUp.finishingRound && isLimit(finishingRoundLimit) && matchUp.finishingRound < finishingRoundLimit) {
+    return false;
+  }
+  if (matchUp.roundNumber && isLimit(roundNumberLimit) && matchUp.roundNumber > roundNumberLimit) return false;
   return true;
+}
+
+// Every numeric limit here is set when it is a number, 0 included: truthiness tests made 0 mean "no limit"
+function isLimit(limit?: number): limit is number {
+  return typeof limit === 'number' && !Number.isNaN(limit);
 }
 
 function processMatchUpSides({

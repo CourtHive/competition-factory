@@ -52,7 +52,7 @@ Direct calls (`tournamentEngineAsync.addEvent(...)`) and `execute({ method })` f
 methods. Without a global registration it refuses the queue with `METHOD_NOT_LOADED` (`METHOD_NOT_FOUND` before 8.0.0). Register the governors globally
 once, at startup, as the reference server does:
 
-```js
+```ts
 import { globalState, governors } from 'competition-factory';
 
 globalState.setStateMethods(governors, true, 1, true); // traverse, depth 1, global
@@ -96,7 +96,9 @@ every request, so read them from the return value at once. Do not read `tourname
 
 Framework-neutral. `storage` and `withTournamentLock` stand for your record store and your per-tournament mutex.
 
-```js
+<!-- docs-fences:partial — a server module: the async provider, storage and mutex are the application's own -->
+
+```ts
 import { globalState, governors, topicConstants, tournamentEngineAsync } from 'competition-factory';
 import asyncGlobalState from './asyncGlobalState'; // your copy of the reference provider
 
@@ -214,7 +216,7 @@ How to read it:
 
 How you call a missing method decides how it fails:
 
-```js
+```ts
 import { scaleEngine } from 'competition-factory';
 
 // a direct property call throws: TypeError: scaleEngine.getMutationLocks is not a function
@@ -256,7 +258,7 @@ registers every governor, so every engine gets `METHOD_NOT_LOADED`.
 - **If you use a shared sync engine, import what you call, once, at startup.** Importing by name keeps the bundle
   small:
 
-  ```js
+  ```ts
   import { scaleEngine, tournamentGovernor } from 'competition-factory';
 
   scaleEngine.importMethods({ getMutationLocks: tournamentGovernor.getMutationLocks });

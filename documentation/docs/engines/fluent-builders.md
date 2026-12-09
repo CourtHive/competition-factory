@@ -15,35 +15,33 @@ const { eventId, drawIds } = tournamentEngine.build
   .create();
 ```
 
-Compare to the equivalent direct calls:
+Compare to the equivalent direct calls, in the order the builder runs them — entries before the draw, since the draw is generated from the event's entries:
 
 ```ts
 const event = { eventName: 'U16 Singles', eventType: SINGLES_EVENT };
-const addEventResult = tournamentEngine.addEvent({ event });
-const { drawDefinition } = tournamentEngine.generateDrawDefinition({
-  eventId: addEventResult.event.eventId,
-  drawSize: 32,
-  seedsCount: 8,
-});
-tournamentEngine.addDrawDefinition({ eventId: addEventResult.event.eventId, drawDefinition });
+const { eventId } = tournamentEngine.addEvent({ event }).event;
 tournamentEngine.addEventEntries({
-  eventId: addEventResult.event.eventId,
+  eventId,
   participantIds,
   entryStage: MAIN,
   entryStatus: DIRECT_ACCEPTANCE,
 });
+const { drawDefinition } = tournamentEngine.generateDrawDefinition({ eventId, drawSize: 32, seedsCount: 8 });
+tournamentEngine.addDrawDefinition({ eventId, drawDefinition });
 ```
+
+`seedsCount` caps how many seeds are placed; seeds come from the entered participants' scale values. This event has no `category`, so the draw looks for `SEEDING` scale items named for the event (its `eventId`, or `seedingScaleName` when passed): participants with none leave the draw unseeded.
 
 ### Chain methods
 
 | Method                                                          | Effect                                                                                                                                                                                                                                                                                                      |
 | --------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `.singles()` / `.doubles()` / `.team(tieFormat?)` / `.hybrid()` | Sets `eventType`. `.team()` optionally sets `tieFormat` or `tieFormatName`.                                                                                                                                                                                                                                 |
+| `.singles()` / `.doubles()` / `.team(tieFormat?)` / `.hybrid()` | Sets `eventType`. `.team()` optionally sets `tieFormat` (an object; there is no `tieFormatName` form).                                                                                                                                                                                                      |
 | `.named(name)`                                                  | Sets `eventName`.                                                                                                                                                                                                                                                                                           |
 | `.gender('MALE' \| 'FEMALE' \| 'MIXED' \| 'ANY' \| 'OTHER')`    | Sets `gender`.                                                                                                                                                                                                                                                                                              |
 | `.category(category)`                                           | Sets the event `category`.                                                                                                                                                                                                                                                                                  |
 | `.dates(startDate, endDate)`                                    | Sets event date range.                                                                                                                                                                                                                                                                                      |
-| `.tieFormat(tieFormat \| tieFormatName)`                        | Attaches a tieFormat (object) or tieFormatName (string).                                                                                                                                                                                                                                                    |
+| `.tieFormat(tieFormat)`                                         | Sets the event's `tieFormat` (an object). A string is stored as `tieFormat` too, never as `tieFormatName`.                                                                                                                                                                                                  |
 | `.draw(drawSize, opts?)`                                        | Adds a draw. **v1 limit:** call once per event. Multi-flight is a v2 addition.                                                                                                                                                                                                                              |
 | `.entries(participantIds, opts?)`                               | Stages an `addEventEntries` directive. `opts.entryStage` defaults to `MAIN`, `opts.entryStatus` to `DIRECT_ACCEPTANCE`. `opts.enforceGender` / `opts.enforceCategory` pass through to the underlying entry-check (omit to keep `addEventEntries`' own defaults: enforceGender:true, enforceCategory:false). |
 
@@ -92,6 +90,6 @@ These will land as additive APIs after v1 sees usage; nothing about v1 will need
 - `engine.build.playoffs(drawId)...` — chainable `addPlayoffStructures`.
 - `engine.build.tieFormat(drawId)...` — chainable composition over `modifyTieFormat` / `addCollectionDefinition` / `removeCollectionDefinition`.
 - Multi-flight draws on a single `EventBuilder` (v1 throws if `.draw()` is called twice).
-- A standalone person registry / dedup builder (v1 inlines person via `.individual({ person })`).
+- A standalone person registry / dedup builder (v1 inlines the person's fields via `.individual({ givenName, familyName, sex, nationalityCode, personId })`).
 
 See `src/forge/builders/` for the implementation.

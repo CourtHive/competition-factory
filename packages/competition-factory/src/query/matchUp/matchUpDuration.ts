@@ -4,7 +4,7 @@ import { competitionNowMs } from '@Tools/clock';
 
 // constants
 import { START_TIME, STOP_TIME, RESUME_TIME, END_TIME, END_DATE, SCHEDULED_DATE } from '@Constants/timeItemConstants';
-import { INVALID_TIME, MISSING_MATCHUP, MISSING_TIME_ITEMS } from '@Constants/errorConditionConstants';
+import { INVALID_TIME, MISSING_MATCHUP, NOT_FOUND } from '@Constants/errorConditionConstants';
 
 import type { MatchUp, TimeItem } from '@Types/tournamentTypes';
 
@@ -18,7 +18,9 @@ function daysBetween(fromDate: string, toDate: string) {
 
 export function matchUpDuration({ matchUp }: { matchUp?: Pick<MatchUp, 'schedule' | 'timeItems'> }) {
   if (!matchUp) return { error: MISSING_MATCHUP };
-  if (!matchUp.timeItems) return { error: MISSING_TIME_ITEMS };
+  // a matchUp with nothing recorded yet has no duration to report, which is not an error (as getTimeItem's NOT_FOUND).
+  // milliseconds and time stay undefined, so a hydrated schedule of an unplayed matchUp carries neither
+  if (matchUp.timeItems == null) return { info: NOT_FOUND, relevantTimeItems: [] as TimeItem[] };
 
   // scheduledDate/endDate may be stored first-class (NATIVE writeMode) or as timeItems (legacy)
   const firstClass = matchUp.schedule ?? {};

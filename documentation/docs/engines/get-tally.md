@@ -5,11 +5,23 @@ title: getTally
 `getTally({ positionAssignment })` is a shape-agnostic reader for the round-robin tally stored on a `PositionAssignment`. Callers should never branch on how the record was stored — use this helper.
 
 ```ts
-import { queryGovernor } from 'competition-factory';
+import { mocksEngine, queryGovernor, tournamentEngine } from 'competition-factory';
 const { getTally } = queryGovernor;
 
-// a round robin group's assignments
-const { positionAssignments = [] } = tournamentEngine.getPositionAssignments({ drawId, structureId });
+// a played round robin: each group's position assignments carry a tally
+const {
+  drawIds: [roundRobinDrawId],
+} = mocksEngine.generateTournamentRecord({
+  drawProfiles: [{ drawSize: 4, drawType: 'ROUND_ROBIN' }],
+  completeAllMatchUps: true,
+  setState: true,
+});
+const { drawDefinition } = tournamentEngine.getEvent({ drawId: roundRobinDrawId });
+const group = drawDefinition.structures[0].structures[0];
+const { positionAssignments = [] } = tournamentEngine.getPositionAssignments({
+  drawId: roundRobinDrawId,
+  structureId: group.structureId,
+});
 const { tally } = getTally({ positionAssignment: positionAssignments[0] });
 // reads native records and records stored in the retired legacy shape
 ```
@@ -36,10 +48,10 @@ Under the hood the helper is a thin wrapper around `firstClassOrExtension({ elem
 type GetTallyArgs = { positionAssignment?: any };
 ```
 
-| `error.code`                   | When                                                                        |
-| ------------------------------ | --------------------------------------------------------------------------- |
-| `MISSING_POSITION_ASSIGNMENTS` | `positionAssignment` argument was missing                                   |
-| `NOT_FOUND`                    | Neither `positionAssignment.tally` nor the legacy extension carried a value |
+| `error.code`                       | When                                                                        |
+| ---------------------------------- | --------------------------------------------------------------------------- |
+| `ERR_MISSING_POSITION_ASSIGNMENTS` | `positionAssignment` argument was missing                                   |
+| `ERR_NOT_FOUND`                    | Neither `positionAssignment.tally` nor the legacy extension carried a value |
 
 Errors come back as the legacy `{ error: { code } }` envelope; wrap with [`unwrap()`](./unwrap.md) if you want them as typed exceptions.
 

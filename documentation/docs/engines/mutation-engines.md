@@ -20,7 +20,7 @@ Mutation engines provide state-modifying operations with built-in change trackin
 
 Use `syncEngine` for single-threaded, single-client applications:
 
-```js
+```ts
 import { tournamentEngine } from 'competition-factory';
 
 tournamentEngine.setState(tournamentRecord);
@@ -42,7 +42,9 @@ provider installed each request gets its own state. The full pattern is in
 
 **API Reference:** [addEvent](/docs/governors/event-governor#addevent)
 
-```js
+<!-- docs-fences:partial — a server module: the async provider (the application's copy) and the app are the application's own -->
+
+```ts
 import { globalState, governors, tournamentEngineAsync } from 'competition-factory';
 import asyncGlobalState from './asyncGlobalState'; // your copy of the reference implementation
 
@@ -90,26 +92,29 @@ Mutation engines emit notifications for state changes, enabling reactive updates
 
 ### Subscribing to Notifications
 
-```js
+```ts
 import { globalState, tournamentEngine } from 'competition-factory';
 
 const { setSubscriptions } = globalState;
 
-// One call registers a map of topic -> handler. Each handler receives the notice ARRAY for its
-// topic, and runs after the engine method completes rather than during it.
+// One call registers a map of topic -> handler, passed as `subscriptions`. Each handler receives the
+// notice ARRAY for its topic, and runs after the engine method completes rather than during it.
 setSubscriptions({
-  addMatchUps: (payload) => {
-    console.log('MatchUps added:', payload);
-    // Update UI, trigger webhooks, etc.
-  },
-  modifyMatchUp: (payload) => {
-    console.log('MatchUp modified:', payload);
+  subscriptions: {
+    addMatchUps: (payloads) => {
+      console.log('MatchUps added:', payloads);
+      // Update UI, trigger webhooks, etc.
+    },
+    modifyMatchUp: (payloads) => {
+      console.log('MatchUp modified:', payloads);
+    },
   },
 });
 
 // Now mutations notify subscribers
-tournamentEngine.generateDrawDefinition({/* ... */});
-// Triggers the addMatchUps subscription
+const { drawDefinition: newDraw } = tournamentEngine.generateDrawDefinition({ eventId, drawSize: 16 });
+tournamentEngine.addDrawDefinition({ eventId, drawDefinition: newDraw });
+// Adding the draw triggers the addMatchUps subscription (generating it does not)
 ```
 
 :::tip
@@ -121,7 +126,7 @@ event bus — `engine.on / once / off / waitFor`. See [Subscriptions](./subscrip
 
 - `addMatchUps` - New matchUps created
 - `modifyMatchUp` - MatchUp properties changed
-- `publishEvent` - Event published/unpublished
+- `publishEvent` / `unPublishEvent` - Event published / unpublished
 - `deletedMatchUpIds` - MatchUps removed
 - `modifyDrawDefinition` - Draw structure changed
 - `audit` - Any mutation for audit trail
@@ -130,38 +135,32 @@ event bus — `engine.on / once / off / waitFor`. See [Subscriptions](./subscrip
 
 **API Reference:** [generateDrawDefinition](/docs/governors/generation-governor#generatedrawdefinition)
 
-```js
+```ts
 import { globalState, tournamentEngine } from 'competition-factory';
-import { broadcastToWebSocketClients } from './websocket';
+declare function broadcastToWebSocketClients(message: object): void; // your application's own
 
 const { setSubscriptions } = globalState;
 
 // Broadcast score changes to connected clients
 setSubscriptions({
-  modifyMatchUp: (payload) => {
-    if (payload.matchUp.score) {
-      broadcastToWebSocketClients({
-        type: 'SCORE_UPDATE',
-        matchUpId: payload.matchUp.matchUpId,
-        score: payload.matchUp.score,
-        matchUpStatus: payload.matchUp.matchUpStatus,
-      });
-    }
+  subscriptions: {
+    modifyMatchUp: (payloads) => {
+      for (const { matchUp } of payloads) {
+        if (!matchUp.score) continue;
+        broadcastToWebSocketClients({
+          type: 'SCORE_UPDATE',
+          matchUpId: matchUp.matchUpId,
+          score: matchUp.score,
+          matchUpStatus: matchUp.matchUpStatus,
+        });
+      }
+    },
   },
 });
 
 // Recording a score triggers notification
-tournamentEngine.setMatchUpStatus({
-  matchUpId: 'match-1',
-  outcome: {
-    score: {
-      sets: [
-        { side1Score: 6, side2Score: 4 },
-        { side1Score: 6, side2Score: 3 },
-      ],
-    },
-  },
-});
+const { outcome } = mocksEngine.generateOutcomeFromScoreString({ scoreString: '6-4 6-3', winningSide: 1 });
+tournamentEngine.setMatchUpStatus({ drawId, matchUpId, outcome });
 // WebSocket clients receive live update
 ```
 
@@ -187,7 +186,9 @@ skips a refused directive and carries on.
 
 **A bulk call.** One call with four outcomes, where the second is invalid:
 
-```js
+<!-- docs-fences:partial — schematic: a to d stand for four outcomes, b an invalid one -->
+
+```ts
 engine.bulkMatchUpStatusUpdate({ outcomes: [a, b, c, d] }); // b is invalid
 // a, c and d are applied; b is refused and its matchUp is untouched
 // → { error, committed: true, results: [{ …a, success }, { …b, error }, { …c, success }, { …d, success }] }
@@ -195,7 +196,9 @@ engine.bulkMatchUpStatusUpdate({ outcomes: [a, b, c, d] }); // b is invalid
 
 **A queue.** Four directives, where the second is refused:
 
-```js
+<!-- docs-fences:partial — schematic: A to D stand for four directives, B a refused one -->
+
+```ts
 engine.executionQueue([A, B, C, D]); // B is refused, rollback off
 // A stays applied and is announced; B wrote nothing; C and D never run
 
@@ -243,9 +246,10 @@ A restored result says so and claims no kept work. It carries `rolledBack: true`
 per-item `results` keep one entry per input, in order: a refused item keeps its `error`, and an item that had
 succeeded is listed with `rolledBack: true` in place of `success`.
 
-```js
+```ts
+const [c1, , c3] = venue.courts.map((court) => court.courtId);
 tournamentEngine.deleteCourts({ courtIds: [c1, 'unknown', c3], force: true, rollbackOnError: true });
-// → { error: COURT_NOT_FOUND, rolledBack: true,
+// → { error: COURT_NOT_FOUND (code ERR_NOT_FOUND_COURT), rolledBack: true,
 //     results: [{ index: 0, courtId: c1, rolledBack: true }, { index: 1, courtId: 'unknown', error }, { index: 2, courtId: c3, rolledBack: true }] }
 // all three courts remain; nothing is delivered
 ```
@@ -279,13 +283,14 @@ write's `playedOrderChecked`) is refused with `INVALID_VALUES` before anything i
 Without a snapshot, nothing undoes a method that **throws** partway through a write, which is a defect rather than a
 refusal. Its writes stay, and the result carries `rolledBack: false`, never a restore that did not happen.
 
-```js
+```ts
 import { tournamentEngine } from 'competition-factory';
 
 tournamentEngine.setState(tournamentRecord);
 
 const result = tournamentEngine.automatedPositioning({
-  drawId: 'draw-1',
+  drawId,
+  structureId,
   rollbackOnError: true, // accepted on any method; restores from a snapshot on { error }
 });
 
@@ -317,7 +322,12 @@ from notices, or that lent the engine its own objects (`setDeepCopy(false)`), mu
 succeed or fail together, submit them as one `executionQueue` with rollback enabled — the second
 argument — and check the result:
 
-```js
+```ts
+declare function saveToDatabase(tournamentRecord: any): Promise<void>; // your application's own
+
+const event = { eventId: 'u18-singles', eventName: 'U18 Singles', eventType: 'SINGLES' };
+const policyDefinitions = fixtures.policies.POLICY_SCORING_DEFAULT;
+
 tournamentEngine.setState(tournamentRecord);
 
 const result = tournamentEngine.executionQueue(
@@ -345,7 +355,7 @@ To restore by hand from a saved state, keep in mind that `getState()` returns a 
 `{ tournamentId, tournamentRecords }`, not a record. Passing that wrapper back to `setState` loads it
 as one malformed record. Load the records and the active tournament separately:
 
-```js
+```ts
 const state = tournamentEngine.getState();
 // ... later
 tournamentEngine.setState(state.tournamentRecords);
@@ -384,12 +394,12 @@ Synchronous engines maintain state in memory without special configuration:
 
 **API Reference:** [addEvent](/docs/governors/event-governor#addevent)
 
-```js
+```ts
 import { tournamentEngine } from 'competition-factory';
 
 // No setup required for sync engines
 tournamentEngine.setState(tournamentRecord);
-tournamentEngine.addEvent({ event });
+tournamentEngine.addEvent({ event: { eventName: 'Mixed Doubles', eventType: 'DOUBLES' } });
 ```
 
 A sync engine holds **one** state for the whole process. That is correct for a client,
@@ -408,7 +418,9 @@ The provider is **not exported from the package** — only `dist` is published, 
 single `"."` entry. Copy the reference implementation into your own server and register
 it at startup, which is exactly what competition-factory-server does:
 
-```js
+<!-- docs-fences:partial — a server module: the async provider (the application's copy) and the app are the application's own -->
+
+```ts
 // server.js
 import { globalState, governors, tournamentEngineAsync } from 'competition-factory';
 import asyncGlobalState from './asyncGlobalState'; // your copy of the reference implementation
@@ -423,7 +435,9 @@ every `await` shape. Bind a fresh state per request by wrapping the request in
 `runWithInstanceState` — the store is scoped to the callback, so it cannot outlive the
 request or bleed into a sibling:
 
-```js
+<!-- docs-fences:partial — a server module: the async provider (the application's copy) and the app are the application's own -->
+
+```ts
 app.post('/api/event', async (req, res) => {
   const result = await asyncGlobalState.runWithInstanceState(async () => {
     const { error } = tournamentEngineAsync.setState(req.tournament);
@@ -475,7 +489,7 @@ single implementation used by competition-factory-server.
 
 Enable detailed logging for debugging and monitoring:
 
-```js
+```ts
 import { tournamentEngine, globalState } from 'competition-factory';
 
 // Enable detailed logging

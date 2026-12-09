@@ -1,7 +1,7 @@
 import { generateDrawDefinition } from '@Generators/drawDefinitions/generateDrawDefinition/generateDrawDefinition';
 import { generateVenues } from '@Mutate/venues/generateVenues';
 import { countedGenders } from './generatePersons';
-import { generateParticipants } from './generateParticipants';
+import { generatePooledParticipants } from './generateParticipants';
 import { withMockCollectionIds } from './mockCollectionIds';
 import { mockLeagueTieFormat } from './mockLeagueTieFormat';
 import { genParticipantId } from './genParticipantId';
@@ -118,7 +118,7 @@ export function processLeagueProfiles(params: ProcessLeagueProfilesArgs): Result
       // a refused participants profile refuses the league
       let participants: Participant[] = [];
       if (leagueProfile.individualParticipants !== false) {
-        const generated = generateParticipants({
+        const generated = generatePooledParticipants({
           ...leagueProfile?.participantsProfile,
           participantsCount: teamSize,
           consideredDate,
@@ -126,7 +126,7 @@ export function processLeagueProfiles(params: ProcessLeagueProfilesArgs): Result
           gendersCount: countedGenders(gendersCount),
           category,
           // persons have a sex, and only a MALE or FEMALE league names one: `gender` was passed under its
-          // own name, which generateParticipants never reads (M14, 2026-10-17)
+          // own name, which generatePooledParticipants never reads (M14, 2026-10-17)
           sex: isGendered(gender) ? gender : undefined,
           random,
           uuids,

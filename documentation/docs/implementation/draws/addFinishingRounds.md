@@ -6,7 +6,9 @@ title: addFinishingRounds
 
 :::info 8.0.0 engine API transition
 
-This method was **removed from the production governor and engine routes in 8.0.0**. Import `addFinishingRounds` from `competition-factory/finishing-rounds` and call `addFinishingRounds({ matchUps })` on the match-ups of one structure. The tool updates the supplied match-ups in place and returns the same array. An invalid match-up list returns `MISSING_MATCHUPS`.
+This method was **removed from the production governor and engine routes in 8.0.0**. Import `addFinishingRounds` from `competition-factory/finishing-rounds` and call `addFinishingRounds({ matchUps })` on the match-ups of one structure. The tool updates the supplied match-ups in place and returns the same array. An invalid match-up list returns `MISSING_MATCHUPS`, and a `finishingPositionLimit` below a round's lowest position
+returns `INVALID_VALUES` (`info: 'finishingPositionLimit is below a round lowest position'`) before anything is
+stamped.
 
 :::
 

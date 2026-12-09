@@ -94,15 +94,22 @@ describe('engine.build.event — fluent EventBuilder', () => {
       .entries(['p1', 'p2'])
       .toDirectives();
 
+    // entries precede the draw, so the draw is generated from them
     expect(directives.length).toEqual(4);
-    expect(directives[0].method).toEqual('addEvent');
-    expect(directives[1].method).toEqual('generateDrawDefinition');
-    expect(directives[1].pipe).toEqual({ event: true });
-    expect(directives[2].method).toEqual('addDrawDefinition');
-    expect(directives[2].pipe).toEqual({ drawDefinition: true });
-    expect(directives[3].method).toEqual('addEventEntries');
-    expect(directives[3].params.entryStage).toEqual(MAIN);
-    expect(directives[3].params.entryStatus).toEqual(DIRECT_ACCEPTANCE);
+    expect(directives.map((d) => d.method)).toEqual([
+      'addEvent',
+      'addEventEntries',
+      'generateDrawDefinition',
+      'addDrawDefinition',
+    ]);
+    const eventId = directives[0].params.event.eventId;
+    expect(directives[1].params.eventId).toEqual(eventId);
+    expect(directives[1].params.entryStage).toEqual(MAIN);
+    expect(directives[1].params.entryStatus).toEqual(DIRECT_ACCEPTANCE);
+    // the draw step resolves the stored event (with its entries) by eventId, not a piped snapshot
+    expect(directives[2].params.eventId).toEqual(eventId);
+    expect(directives[2].pipe).toBeUndefined();
+    expect(directives[3].pipe).toEqual({ drawDefinition: true });
   });
 
   it('calling .draw() twice throws in v1 (multi-flight is a v2 addition)', () => {

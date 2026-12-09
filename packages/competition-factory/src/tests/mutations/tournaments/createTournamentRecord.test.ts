@@ -1,4 +1,5 @@
 import tournamentEngine from '@Engines/syncEngine';
+import mocksEngine from '@Assemblies/engines/mock';
 import { expect, test } from 'vitest';
 
 // constants
@@ -86,4 +87,23 @@ test('validates activeDates during creation', () => {
   expect(result.tournamentId).toBeDefined();
   expect(result.startDate).toEqual('2024-05-01');
   expect(result.endDate).toEqual(endDate);
+});
+
+// a tournamentId given to createTournamentRecord is the new record's own: it was resolved as one the engine must already
+// hold, so creating a record with a chosen id was refused MISSING_TOURNAMENT_RECORD, with or without a record loaded
+test('creates a tournamentRecord with a given tournamentId, whatever the engine holds', () => {
+  tournamentEngine.reset();
+  let result: any = tournamentEngine.createTournamentRecord({ tournamentId: 'chosen-id', tournamentName: 'Chosen' });
+  expect(result.error).toBeUndefined();
+  expect(result.tournamentId).toEqual('chosen-id');
+
+  const { tournamentRecord } = mocksEngine.generateTournamentRecord({ setState: true });
+  result = tournamentEngine.createTournamentRecord({ tournamentId: 'another-id' });
+  expect(result.error).toBeUndefined();
+  expect(result.tournamentId).toEqual('another-id');
+
+  // creation stores nothing: the loaded record is still the engine's only one
+  const { tournamentId, tournamentRecords } = tournamentEngine.getState();
+  expect(Object.keys(tournamentRecords)).toEqual([tournamentRecord.tournamentId]);
+  expect(tournamentId).toEqual(tournamentRecord.tournamentId);
 });

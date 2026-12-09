@@ -8,7 +8,7 @@ See the [8.0.0 transition index](/docs/implementation/engine-api-transition-8) f
 
 :::
 
-```js
+```ts
 import { officiatingGovernor } from 'competition-factory';
 ```
 
@@ -47,7 +47,7 @@ CRUD operations for certifications within an official record.
 { officialRecord; organisationId: string; certificationFamily: string; certificationLevel?: string; status?: string; validFrom?: string; validUntil?: string }
 // Returns: { success, certification }
 
-// Modify
+// Modify — accepted update fields: certificationLevel, validFrom, validUntil, documentReferences, notes, extensions
 { officialRecord; certificationId: string; updates: Partial<OfficialCertification> }
 
 // Remove
@@ -77,7 +77,8 @@ CRUD operations for performance evaluations. Modify is restricted to `DRAFT` or 
 { officialRecord; evaluatorPersonId: string; overallRating: number; scores?: EvaluationScore[]; policyName?: string; tournamentId?: string; matchUpId?: string; comments?: string }
 // Returns: { success, evaluation }
 
-// Modify
+// Modify — accepted update fields: overallRating, scores, comments, documentReference, tournamentId,
+// tournamentName, matchUpId, policyName, extensions
 { officialRecord; evaluationId: string; updates: Partial<OfficialEvaluation> }
 
 // Remove
@@ -197,7 +198,9 @@ so accepting it would create a record that looks like a disclosure while checkin
 Defines organisational prerequisites for a certification level. Used by `getOfficialEligibility`.
 
 ```ts
-{ officialRecord; certificationFamily: string; certificationLevel: string; organisationId: string; requirements: string[]; prerequisiteLevels?: string[]; minimumAssignments?: number; minimumEvaluationScore?: number }
+{ officialRecord; certificationFamily: string; certificationLevel: string; organisationId: string; requirements: RequirementItem[]; prerequisiteLevels?: string[]; minimumAssignments?: number; minimumEvaluationScore?: number }
+// RequirementItem: { itemId?: string; description: string; required: boolean } — itemId is generated when omitted
+// requirements must be a non-empty array (INVALID_VALUES otherwise)
 ```
 
 ---
@@ -239,19 +242,32 @@ Checks status and date validity for a specific certification.
 { officialRecord; certificationId: string; asOfDate?: string }
 ```
 
-**Returns:** `{ success, valid, reasons, certification }`
+**Returns:** `{ success, valid, reasons, certification }` — except for an expired certification (`validUntil` before
+the check date), which returns `{ error: CERTIFICATION_EXPIRED, valid: false, reasons, certification }`.
 
 ---
 
 ### getEvaluationSummary
 
-Computes average rating from `APPROVED` evaluations.
+Computes average rating from `APPROVED` evaluations (all evaluations when `approvedOnly: false`).
 
 ```ts
-{ officialRecord; policyName?: string }
+{ officialRecord; policyName?: string; approvedOnly?: boolean } // approvedOnly defaults to true
 ```
 
 **Returns:** `{ success, summary: { evaluationCount, averageRating } }`
+
+---
+
+### getEvaluations
+
+Returns an official's evaluations, optionally filtered.
+
+```ts
+{ officialRecord; evaluatorPersonId?: string; status?: EvaluationStatus; tournamentId?: string; policyName?: string }
+```
+
+**Returns:** `{ success, evaluations }`
 
 ---
 
@@ -296,9 +312,12 @@ the supplied policy declares interest in. Pure and side-effect free — the call
 so the query makes no assumption about where the tournament record lives.
 
 ```ts
-{ officialRecord; participants?: Participant[]; nationalityCode?: string; organisationIds?: string[];
-  policyDefinitions?: PolicyDefinitions }
+{ officialRecord?; officialParticipantId?: string; groupParticipants?: Participant[]; participants?: Participant[];
+  nationalityCode?: string; organisationIds?: string[]; policyDefinitions?: PolicyDefinitions }
 ```
+
+One of `officialRecord` or `officialParticipantId` is required; with neither the query returns
+`MISSING_CONFLICT_SOURCE`.
 
 **Returns:** `{ success, conflicts, blocked }` — `blocked` is true when any conflict carries `BLOCK` severity.
 
@@ -373,7 +392,7 @@ any PAIR/TEAM side to the individuals within it — and evaluates the official a
 participants.
 
 ```ts
-{ officialRecord; tournamentRecord; drawDefinition; matchUpId: string; event?: Event;
+{ officialRecord?; officialParticipantId?: string; tournamentRecord; drawDefinition; matchUpId: string; event?: Event;
   nationalityCode?: string; organisationIds?: string[]; policyDefinitions?: PolicyDefinitions }
 ```
 
@@ -398,8 +417,10 @@ sides, and participantIds come from the structure's `positionAssignments` during
 // Returns: { success, conflicts? } | { error: OFFICIAL_CONFLICT_OF_INTEREST, conflicts }
 ```
 
-With no `policyDefinitions` the behaviour is unchanged. With a policy, an `officialRecord` is **required** —
-a policy supplied without one is an error, not a pass. `BLOCK` refuses the assignment and writes nothing;
+With no `policyDefinitions` the behaviour is unchanged. With a policy, an `officialRecord` is **optional** —
+the assigned official's own `participantId` is a declaration source (tournament `GROUP` membership), so the
+gate runs with nothing but the tournamentRecord; a supplied `officialRecord` adds its registry declarations.
+`BLOCK` refuses the assignment and writes nothing;
 `WARN` conflicts return alongside the successful assignment.
 
 The two routes cover different scopes and are independent:

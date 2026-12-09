@@ -31,9 +31,9 @@ type ModifyMatchUpFormatTimingArgs = {
   /** write the event's own timing rather than the tournament's */
   eventId?: string;
   matchUpFormat: string;
-  /** entries naming no category (`categoryNames` / `categoryTypes`) are dropped */
+  /** every entry names a category (`categoryNames` / `categoryTypes`); one naming neither is refused */
   averageTimes?: SchedulingCategoryTimes[];
-  /** entries naming no category (`categoryNames` / `categoryTypes`) are dropped */
+  /** every entry names a category (`categoryNames` / `categoryTypes`); one naming neither is refused */
   recoveryTimes?: SchedulingRecoveryTimes[];
 };
 
@@ -54,6 +54,25 @@ export function modifyMatchUpFormatTiming(params: ModifyMatchUpFormatTimingArgs)
   );
 
   if (tournamentId && !tournamentIds.includes(tournamentId)) return { error: INVALID_VALUES };
+
+  // checked before any record is written: an entry naming no category was dropped while the rest were written
+  // named context keys, not computed ones: a computed key widens the public result to an index signature
+  const averageTimesProblem = unnamedCategoryEntry(averageTimes);
+  if (averageTimesProblem) {
+    return {
+      error: INVALID_VALUES,
+      info: averageTimesProblem.info,
+      context: { averageTimes: averageTimesProblem.value },
+    };
+  }
+  const recoveryTimesProblem = unnamedCategoryEntry(recoveryTimes);
+  if (recoveryTimesProblem) {
+    return {
+      error: INVALID_VALUES,
+      info: recoveryTimesProblem.info,
+      context: { recoveryTimes: recoveryTimesProblem.value },
+    };
+  }
 
   // With an `eventId` only the records that hold the event are written, and the event is found before anything is.
   // Each record was written on its own: with several loaded, every record lacking the event had its TOURNAMENT-level
@@ -92,8 +111,6 @@ function modifyTiming({
   tournamentRecord: Tournament;
 }) {
   if (!tournamentRecord) return { error: MISSING_TOURNAMENT_RECORD };
-  if (averageTimes && !Array.isArray(averageTimes)) return { error: INVALID_VALUES };
-  if (recoveryTimes && !Array.isArray(recoveryTimes)) return { error: INVALID_VALUES };
 
   const name = SCHEDULE_TIMING;
 
@@ -137,6 +154,19 @@ function modifyTiming({
   return { ...SUCCESS };
 }
 
+// an averageTimes / recoveryTimes entry this method writes names the categories it applies to
+// an entry of averageTimes / recoveryTimes that names no category (or a value that is not a list), refused before any write
+function unnamedCategoryEntry(times: unknown): { value: unknown; info?: string } | undefined {
+  if (times === undefined || times === null) return undefined;
+  if (!Array.isArray(times)) return { value: times };
+  const entry = (times as SchedulingCategoryTimes[]).find((item) => !namesCategory(item));
+  return entry === undefined ? undefined : { value: entry, info: 'each entry names categoryNames or categoryTypes' };
+}
+
+function namesCategory(entry?: SchedulingCategoryTimes | null) {
+  return !!(entry?.categoryNames?.length || entry?.categoryTypes?.length);
+}
+
 type RecoveryRule = Omit<SchedulingFormatRecoveryTimes, 'matchUpFormatCodes'> & {
   matchUpFormatCodes?: string[];
   averageTimes?: { greaterThan?: number; lessThan?: number };
@@ -156,10 +186,8 @@ export function modifyScheduling<T extends RecoveryRule>(
 
   let { averageTimes: formatAverageTimes, recoveryTimes: formatRecoveryTimes } = params;
 
-  // don't allow modification without categoryName
-  formatAverageTimes = (formatAverageTimes ?? []).filter(
-    (averageTime) => averageTime?.categoryNames?.length || averageTime?.categoryTypes?.length,
-  );
+  // an entry naming no category is refused by modifyMatchUpFormatTiming before it reaches here
+  formatAverageTimes = (formatAverageTimes ?? []).filter(namesCategory);
   // if there are formatAverageTimes specified...
   const updatedMatchUpAverageTimes =
     formatAverageTimes?.length &&
@@ -180,10 +208,7 @@ export function modifyScheduling<T extends RecoveryRule>(
         averageTimes: formatAverageTimes,
       });
 
-  // don't allow modification without categoryName
-  formatRecoveryTimes = (formatRecoveryTimes ?? []).filter(
-    (recoveryTime) => recoveryTime?.categoryNames?.length || recoveryTime?.categoryTypes?.length,
-  );
+  formatRecoveryTimes = (formatRecoveryTimes ?? []).filter(namesCategory);
   // if there are formatRecoveryTimes specified...
   const updatedMatchUpRecoveryTimes =
     formatRecoveryTimes?.length &&

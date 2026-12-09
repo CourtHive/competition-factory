@@ -22,11 +22,14 @@ The Competition Factory provides `generateDrawDefinition()` as the primary conve
 
 ### Basic Usage
 
-```js
+```ts
 import { tournamentEngine } from 'competition-factory';
 
+const { event } = tournamentEngine.getEvent({ eventId });
+const eventEntries = event.entries;
+
 const { drawDefinition } = tournamentEngine.generateDrawDefinition({
-  eventId: 'event-123',
+  eventId,
   drawSize: 32,
   drawType: 'SINGLE_ELIMINATION',
   drawEntries: eventEntries,
@@ -77,9 +80,11 @@ const { drawDefinition } = tournamentEngine.generateDrawDefinition({
 
 #### Simple Elimination Draw
 
-```js
+```ts
+const acceptedEntries = event.entries.filter((entry) => entry.entryStatus === 'DIRECT_ACCEPTANCE');
+
 const { drawDefinition } = tournamentEngine.generateDrawDefinition({
-  eventId: 'singles-open',
+  eventId,
   drawSize: 16,
   drawType: 'SINGLE_ELIMINATION',
   drawEntries: acceptedEntries,
@@ -94,9 +99,11 @@ The `finishingPositions` array in each playoff group determines which group fini
 
 **API Reference:** [generateDrawDefinition](/docs/governors/generation-governor#generatedrawdefinition)
 
-```js
+```ts
+const acceptedEntries = event.entries.filter((entry) => entry.entryStatus === 'DIRECT_ACCEPTANCE');
+
 const { drawDefinition } = tournamentEngine.generateDrawDefinition({
-  eventId: 'doubles-u18',
+  eventId,
   drawSize: 16,
   drawType: 'ROUND_ROBIN_WITH_PLAYOFF',
   drawEntries: acceptedEntries,
@@ -115,12 +122,12 @@ const { drawDefinition } = tournamentEngine.generateDrawDefinition({
 
 **API Reference:** [generateDrawDefinition](/docs/governors/generation-governor#generatedrawdefinition)
 
-```js
+```ts
 const { drawDefinition } = tournamentEngine.generateDrawDefinition({
-  eventId: 'singles-championship',
+  eventId,
   drawSize: 32,
   drawType: 'SINGLE_ELIMINATION',
-  drawEntries: allEntries,
+  drawEntries: event.entries,
   qualifiersCount: 4,
   qualifyingProfiles: [
     {
@@ -143,11 +150,11 @@ const { drawDefinition } = tournamentEngine.generateDrawDefinition({
 
 Generate qualifying structures before the main draw exists. The MAIN structure is created as an empty placeholder and can be populated later.
 
-```js
+```ts
 // Step 1: Generate qualifying-only draw
 const qualifyingEntries = event.entries.filter((e) => e.entryStage === 'QUALIFYING');
 const { drawDefinition } = tournamentEngine.generateDrawDefinition({
-  eventId: 'singles-championship',
+  eventId,
   qualifyingOnly: true,
   drawEntries: qualifyingEntries,
   qualifyingProfiles: [
@@ -161,9 +168,14 @@ const { drawDefinition } = tournamentEngine.generateDrawDefinition({
 // At this point: qualifying structure has matchUps and positioned participants;
 // MAIN structure exists but has 0 matchUps (placeholder).
 
+// Add the qualifying-only draw to the event: step 2 finds the existing draw there by its drawId
+// (a drawId not in the event builds a new MAIN-only draw, and the qualifying structure is lost)
+tournamentEngine.addDrawDefinition({ eventId, drawDefinition });
+
 // Step 2: Later, generate the main draw
 const mainResult = tournamentEngine.generateDrawDefinition({
   drawId: drawDefinition.drawId, // existing draw
+  eventId,
   drawSize: 32,
   drawType: 'SINGLE_ELIMINATION',
 });
@@ -181,10 +193,12 @@ tournamentEngine.addDrawDefinition({
 
 **API Reference:** [generateDrawDefinition](/docs/governors/generation-governor#generatedrawdefinition)
 
-```js
+```ts
+const acceptedEntries = event.entries.filter((entry) => entry.entryStatus === 'DIRECT_ACCEPTANCE');
+
 const { drawDefinition } = tournamentEngine.generateDrawDefinition({
-  eventId: 'singles-compass',
-  drawSize: 8,
+  eventId,
+  drawSize: 16,
   drawType: 'COMPASS',
   drawEntries: acceptedEntries,
   automated: true,
@@ -195,17 +209,19 @@ const { drawDefinition } = tournamentEngine.generateDrawDefinition({
 
 **API Reference:** [generateDrawDefinition](/docs/governors/generation-governor#generatedrawdefinition)
 
-```js
+```ts
+const acceptedEntries = event.entries.filter((entry) => entry.entryStatus === 'DIRECT_ACCEPTANCE');
+
 const { drawDefinition } = tournamentEngine.generateDrawDefinition({
-  eventId: 'singles-main',
+  eventId,
   drawSize: 32,
   drawType: 'SINGLE_ELIMINATION',
   drawEntries: acceptedEntries,
   seededParticipants: [
-    { participantId: 'player-1', seedNumber: 1, seedValue: '1' },
-    { participantId: 'player-2', seedNumber: 2, seedValue: '2' },
-    { participantId: 'player-3', seedNumber: 3, seedValue: '3-4' },
-    { participantId: 'player-4', seedNumber: 4, seedValue: '3-4' },
+    { participantId: participantIds[0], seedNumber: 1, seedValue: '1' },
+    { participantId: participantIds[1], seedNumber: 2, seedValue: '2' },
+    { participantId: participantIds[2], seedNumber: 3, seedValue: '3-4' },
+    { participantId: participantIds[3], seedNumber: 4, seedValue: '3-4' },
   ],
   automated: { seedsOnly: true }, // Only place seeds and adjacent byes
 });
@@ -220,7 +236,7 @@ Control how seeded participants are positioned:
 
 **API Reference:** [generateDrawDefinition](/docs/governors/generation-governor#generatedrawdefinition)
 
-```js
+```ts
 seedingProfile: {
   positioning: 'WATERFALL';
 }
@@ -229,7 +245,7 @@ seedingProfile: {
 
 **ADJACENT** (for elimination):
 
-```js
+```ts
 seedingProfile: {
   positioning: 'ADJACENT';
 }
@@ -238,7 +254,7 @@ seedingProfile: {
 
 **SEPARATE** (for elimination):
 
-```js
+```ts
 seedingProfile: {
   positioning: 'SEPARATE';
 }
@@ -247,7 +263,7 @@ seedingProfile: {
 
 **Group Seeding Threshold**:
 
-```js
+```ts
 seedingProfile: {
   positioning: 'SEPARATE',
   groupSeedingThreshold: 5  // Seeds 5+ assigned lowest value within their groups
@@ -258,16 +274,16 @@ seedingProfile: {
 
 `generateDrawDefinition()` returns:
 
-```js
+```ts
 {
   drawDefinition: {
-    drawId: 'uuid',
-    drawType: 'SINGLE_ELIMINATION',
-    structures: [...],  // Array of structure definitions (drawSize is not stored on the drawDefinition)
-    links: [...],       // Participant flow between structures
-    entries: [...]      // Draw entries with position assignments
-  },
-  success: true
+    drawId: string;
+    drawType: string; // e.g. 'SINGLE_ELIMINATION'
+    structures: Structure[]; // structure definitions (drawSize is not stored on the drawDefinition)
+    links: DrawLink[]; // participant flow between structures
+    entries: Entry[]; // participantId, entryStatus, entryStage, entryPosition; draw positions live on the structures
+  };
+  success: boolean;
 }
 ```
 

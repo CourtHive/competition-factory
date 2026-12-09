@@ -65,6 +65,14 @@ export function checkUnifiedIds(entries: any): CheckResult {
 }
 
 /**
+ * `checkUnifiedIds` for an array that may be absent: `undefined` or `null` passes, anything else is validated.
+ * For carriers such as a sanctioning `EventProposal`, where an absent array simply means none was supplied.
+ */
+export function checkSuppliedUnifiedIds(entries: any): CheckResult {
+  return entries === undefined || entries === null ? undefined : checkUnifiedIds(entries);
+}
+
+/**
  * Upsert one entry into a `Unified*ID` array, keyed on `organisationId`.
  *
  * Setting `isOrigin` is REFUSED when a different organisation already holds the flag,

@@ -2,7 +2,7 @@
 title: Report Governor
 ---
 
-```js
+```ts
 import { reportGovernor } from 'competition-factory';
 ```
 
@@ -51,7 +51,7 @@ Returns a list of all registered reports with metadata indicating whether each i
 
 **Examples:**
 
-```js
+```ts
 const { availableReports } = tournamentEngine.getAvailableReports();
 
 // Show only computable reports
@@ -120,7 +120,7 @@ A context reflects the record **as it was when it was built**. Build a new one a
 
 **Examples:**
 
-```js
+```ts
 const context = tournamentEngine.buildReportContext();
 
 // every report the tab shows, generated from one context
@@ -130,6 +130,7 @@ const reports = availableReports
   .map(({ reportId }) => tournamentEngine.generateReport({ reportId, context }));
 
 // after a mutation the context is stale: build a new one before the next batch
+const { outcome } = mocksEngine.generateOutcomeFromScoreString({ scoreString: '6-3 6-4', winningSide: 1 });
 tournamentEngine.setMatchUpStatus({ matchUpId, drawId, outcome });
 const freshContext = tournamentEngine.buildReportContext();
 ```
@@ -187,7 +188,7 @@ Generates a report by ID, returning a unified shape with columns and rows suitab
 
 **Examples:**
 
-```js
+```ts
 // Generate a specific report
 const result = tournamentEngine.generateReport({
   reportId: 'entries.entryStatus',
@@ -238,7 +239,7 @@ Most reports take no parameters. The two timeline reports — [Participant Recov
 :::warning Prefer `timeZone` over `utcOffsetMinutes`
 `utcOffsetMinutes` is the offset at **one** moment. Applied to a tournament that spans a daylight-saving transition it is wrong by an hour on the far side of it — silently, in a report whose entire subject is minutes. A participant finishing 22:00 and starting 08:00 across a spring-forward actually rested **nine** hours; a fixed offset reports ten.
 
-Supplying an IANA `timeZone` resolves the offset per instant instead. `utcOffsetMinutes` remains the fallback when no zone is given or the zone is not recognised, so existing callers are unaffected and an unknown zone degrades to previous behaviour rather than throwing.
+Supplying an IANA `timeZone` resolves the offset per instant instead. `utcOffsetMinutes` remains the fallback when no zone is given, so existing callers are unaffected. A zone that is not a valid IANA zone is refused with `INVALID_TIME_ZONE` rather than throwing.
 :::
 
 `policyDefinitions` answers "what would this tournament look like under a _different_ scheduling policy" without mutating the record. It follows the usual precedence — a supplied policy wins over the one attached to the tournament.
@@ -263,18 +264,19 @@ Where no value can be determined — an undecided structure winner, a side with 
 
 **Error handling:**
 
-```js
+```ts
 // Unknown report ID
-const result = tournamentEngine.generateReport({ reportId: 'nonexistent' });
+const unknown = tournamentEngine.generateReport({ reportId: 'nonexistent' });
 // { error: INVALID_VALUES, context: { reportId: 'nonexistent' } }
 
 // Server-sourced report (audit.*)
-const result = tournamentEngine.generateReport({ reportId: 'audit.mutationLog' });
+const serverSourced = tournamentEngine.generateReport({ reportId: 'audit.mutationLog' });
 // { error: INVALID_VALUES, context: { reportId: 'audit.mutationLog' } }
 // Server-sourced reports must be fetched from the audit worker, not from generateReport
 
 // A context built from another tournament
-const result = tournamentEngine.generateReport({ reportId: 'matchUp.results', context: otherContext });
+const otherContext = { ...tournamentEngine.buildReportContext(), tournamentRecord: { tournamentId: 'other-id' } };
+const mismatched = tournamentEngine.generateReport({ reportId: 'matchUp.results', context: otherContext });
 // { error: INVALID_VALUES, context: { tournamentId: 'current-id', contextTournamentId: 'other-id' } }
 ```
 
@@ -287,7 +289,7 @@ const result = tournamentEngine.generateReport({ reportId: 'matchUp.results', co
 - **Positive variance** = the match was called **late** (running behind schedule).
 - **Negative variance** = the match was called **early**.
 
-Rows are sorted worst-late first, so the matches that ran furthest behind surface at the top. This quantifies how far behind an event is running — useful for operations that reliably run late and want to measure the drift.
+Rows are sorted most-recent day first (`scheduledDate` descending), then most-recently called (`calledAt` descending) within each day, so the latest activity surfaces at the top. This quantifies how far behind an event is running — useful for operations that reliably run late and want to measure the drift.
 
 **Parameters:**
 
@@ -321,7 +323,7 @@ Rows are sorted worst-late first, so the matches that ran furthest behind surfac
 
 **Example:**
 
-```js
+```ts
 const result = tournamentEngine.generateReport({
   reportId: 'scheduling.callTimingVariance',
   parameters: { utcOffsetMinutes: -300 }, // US Eastern Standard Time
@@ -340,7 +342,7 @@ The report is listed (`computableNow: true`) whenever the tournament has venues;
 
 ## Participant Recovery Time Report
 
-`reportId: 'participant.recoveryTime'` — one row per **individual participant per matchUp played**, in chronological order, across every day of the tournament.
+`reportId: 'participant.recoveryTime'` — one row per **individual participant per matchUp played**, across every day of the tournament.
 
 The live schedule Inspector scopes its rest analysis to a single calendar day by design, which makes overnight turnaround invisible — and the overnight rule carries the largest figure in the rulebook. Spanning days is the point of this report.
 
@@ -413,7 +415,18 @@ Rows are sorted worst experience first — largest deficit, then longest wait �
 
 **Example:**
 
-```js
+```ts
+// the report reads played matchUps with times: here the played round 1 matchUp is given its times
+// (with none, result.error is MISSING_MATCHUPS, and result.info 'No played matchUps with resolvable times')
+const [played] = tournamentEngine.allTournamentMatchUps({
+  matchUpFilters: { drawIds: [drawId], matchUpStatuses: [COMPLETED] },
+}).matchUps;
+tournamentEngine.addMatchUpScheduleItems({
+  drawId,
+  matchUpId: played.matchUpId,
+  schedule: { scheduledDate: '2026-06-01', scheduledTime: '09:00', startTime: '09:00', endTime: '10:30' },
+});
+
 const result = tournamentEngine.generateReport({
   reportId: 'participant.recoveryTime',
   parameters: { timeZone: 'America/New_York' },
@@ -475,7 +488,18 @@ There is no weighted "experience index". One would invent an authority the data 
 
 **Example:**
 
-```js
+```ts
+// the report reads played matchUps with times: here the played round 1 matchUp is given its times
+// (with none, result.error is MISSING_MATCHUPS, and result.info 'No played matchUps with resolvable times')
+const [played] = tournamentEngine.allTournamentMatchUps({
+  matchUpFilters: { drawIds: [drawId], matchUpStatuses: [COMPLETED] },
+}).matchUps;
+tournamentEngine.addMatchUpScheduleItems({
+  drawId,
+  matchUpId: played.matchUpId,
+  schedule: { scheduledDate: '2026-06-01', scheduledTime: '09:00', startTime: '09:00', endTime: '10:30' },
+});
+
 const result = tournamentEngine.generateReport({
   reportId: 'participant.experience',
   parameters: { timeZone: 'America/New_York' },
@@ -529,9 +553,9 @@ Generates comprehensive statistics for team participants, including match outcom
 {
   success: boolean;
   relevantMatchUps: HydratedMatchUp[];   // MatchUps analyzed
-  participatingTeamsCount?: number;      // Total teams in analysis
-  teamStats?: StatCounters;              // Stats for specified team
-  opponentStats?: StatCounters;          // Stats for specified opponent
+  participatingTeamsCount?: number;      // Total teams in analysis - only when no teamParticipantId is given
+  teamStats?: StatCounters;              // Stats for specified team - only when teamParticipantId is given
+  opponentStats?: StatCounters;          // Stats for specified opponent - only with teamParticipantId and opponentParticipantId
   allParticipantStats?: StatCounters[];  // Stats for all participants
 }
 
@@ -541,14 +565,14 @@ type StatCounters = {
   participantName: string;
   competitorIds: string[];               // IDs of competitors in team
 
-  // Win/loss/draw tallies at different levels
-  matchUps: { won: number; lost: number; played: number };
-  sets: { won: number; lost: number; played: number };
-  games: { won: number; lost: number; played: number };
-  points: { won: number; lost: number; played: number };
-  tiebreaks: { won: number; lost: number; played: number };
+  // Win/loss tallies at different levels: [won, lost]
+  matchUps: Tally;
+  sets: Tally;
+  games: Tally;
+  points: Tally;
+  tiebreaks: Tally;
 
-  // Ratios (won/played)
+  // Ratios (won / (won + lost))
   matchUpsRatio?: number;                // Match win percentage
   setsRatio?: number;                    // Set win percentage
   gamesRatio?: number;                   // Game win percentage
@@ -560,7 +584,7 @@ type StatCounters = {
     decisive: Tally;                     // Dominant wins/losses
     routine: Tally;                      // Normal competitive matches
     competitive: Tally;                  // Very close matches
-  };
+  };                                     // each Tally is [won, lost]
   competitiveRatio?: number;             // % of competitive matches
   decisiveRatio?: number;                // % of decisive matches
   routineRatio?: number;                 // % of routine matches
@@ -575,14 +599,24 @@ type StatCounters = {
   pointsRank?: number;
   tiebreaksRank?: number;
 };
+
+type Tally = [number, number];           // [won, lost]
 ```
 
 **Examples:**
 
-```js
-import { tournamentEngine } from 'competition-factory';
+```ts
+import { mocksEngine, tournamentEngine } from 'competition-factory';
 
+// a TEAM event of 8 teams, every matchUp completed
+const { tournamentRecord } = mocksEngine.generateTournamentRecord({
+  drawProfiles: [{ drawSize: 8, eventType: TEAM }],
+  completeAllMatchUps: true,
+});
 tournamentEngine.setState(tournamentRecord);
+const [team1, team2] = tournamentEngine
+  .getParticipants({ participantFilters: { participantTypes: [TEAM] } })
+  .participants.map(({ participantId }) => participantId);
 
 // Get statistics for all teams
 const result = tournamentEngine.getParticipantStats({
@@ -592,54 +626,54 @@ const result = tournamentEngine.getParticipantStats({
 console.log(result.participatingTeamsCount); // 8
 console.log(result.allParticipantStats.length); // 8
 result.allParticipantStats.forEach((stats) => {
-  console.log(`${stats.participantName}: ${stats.matchUps.won}W-${stats.matchUps.lost}L`);
+  console.log(`${stats.participantName}: ${stats.matchUps[0]}W-${stats.matchUps[1]}L`);
   console.log(`  Match Win %: ${(stats.matchUpsRatio * 100).toFixed(1)}%`);
-  console.log(`  Sets: ${stats.sets.won}W-${stats.sets.lost}L`);
-  console.log(`  Games: ${stats.games.won}W-${stats.games.lost}L`);
+  console.log(`  Sets: ${stats.sets[0]}W-${stats.sets[1]}L`);
+  console.log(`  Games: ${stats.games[0]}W-${stats.games[1]}L`);
 });
 
 // Get statistics for specific team
-const result = tournamentEngine.getParticipantStats({
-  teamParticipantId: 'team-1',
+const teamResult = tournamentEngine.getParticipantStats({
+  teamParticipantId: team1,
   withIndividualStats: true,
 });
 
-console.log(result.teamStats.participantName);
-console.log(result.teamStats.matchUps); // { won: 5, lost: 2, played: 7 }
-console.log(result.teamStats.competitiveness);
+console.log(teamResult.teamStats.participantName);
+console.log(teamResult.teamStats.matchUps); // [won, lost], e.g. [5, 2]
+console.log(teamResult.teamStats.competitiveness);
 // {
-//   decisive: { won: 2, lost: 1, played: 3 },
-//   routine: { won: 2, lost: 1, played: 3 },
-//   competitive: { won: 1, lost: 0, played: 1 }
+//   decisive: [2, 1],
+//   routine: [2, 1],
+//   competitive: [1, 0]
 // }
 
 // Head-to-head comparison
-const result = tournamentEngine.getParticipantStats({
-  teamParticipantId: 'team-1',
-  opponentParticipantId: 'team-2',
+const headToHead = tournamentEngine.getParticipantStats({
+  teamParticipantId: team1,
+  opponentParticipantId: team2,
 });
 
-console.log(result.allParticipantStats.length); // 2
-console.log(result.teamStats); // Stats for team-1
-console.log(result.opponentStats); // Stats for team-2
-console.log(result.relevantMatchUps); // Only matchUps between these teams
+console.log(headToHead.allParticipantStats.length); // 2
+console.log(headToHead.teamStats); // Stats for team1
+console.log(headToHead.opponentStats); // Stats for team2
+console.log(headToHead.relevantMatchUps); // Only matchUps between these teams
 
-// Filter to specific matchUps
-const teamMatchUps = tournamentEngine.allTournamentMatchUps({
-  matchUpFilters: { matchUpTypes: ['TEAM'] },
+// Filter to specific matchUps (TEAM matchUps are skipped; pass their SINGLES/DOUBLES tieMatchUps)
+const tieMatchUps = tournamentEngine.allTournamentMatchUps({
+  matchUpFilters: { matchUpTypes: ['SINGLES', 'DOUBLES'] },
 }).matchUps;
 
-const result = tournamentEngine.getParticipantStats({
-  matchUps: teamMatchUps.slice(0, 5), // First 5 team matchUps only
+const filtered = tournamentEngine.getParticipantStats({
+  matchUps: tieMatchUps.slice(0, 5), // First 5 tieMatchUps only
 });
 ```
 
 **Notes:**
 
-- Primarily designed for team events (TEAM_MATCHUP types)
+- Primarily designed for team events: TEAM matchUps themselves are skipped, and the tallies come from their SINGLES and DOUBLES tieMatchUps
 - Automatically filters to TEAM_PARTICIPANT types if no specific IDs provided
 - Competitive profiles categorize matches as decisive, routine, or competitive based on score patterns
-- Ratios are calculated as won/played (0.0 to 1.0)
+- Ratios are calculated as won / (won + lost) (0.0 to 1.0)
 - Rankings are calculated when analyzing multiple participants
 - Individual stats include player-level statistics within team matchUps
 - Requires completed matchUps with scores for accurate statistics
@@ -674,63 +708,66 @@ Generates detailed reports about participant entry statuses across all events an
 
 ```ts
 {
-  eventReports: {
-    [eventId: string]: {
-      eventId: string;
-      eventType: string;
-      eventName: string;
-      drawsCount: number;
-      entryStatuses: {                    // Count and percentage by status
-        [status: string]: {
-          count: number;
-          pct: number;                    // Percentage of total entries
-        };
-      };
-      structureSelectedCount: number;     // Participants placed in draws
-      totalEntriesCount: number;          // Total entries for event
-    };
-  };
+  // one row per event: counts and percentages for each structure-selected entry status
+  entryStatusReports: Array<{
+    tournamentId: string;
+    eventId: string;
+    [key: `${string}_count`]: number | undefined; // e.g. DIRECT_ACCEPTANCE_count, WILDCARD_count
+    [key: `${string}_pct`]: number | undefined;   // e.g. DIRECT_ACCEPTANCE_pct
+    withoutStatus_count?: number;         // only when the event has entries without a status
+  }>;
 
-  participantReports: {
-    [participantId: string]: Array<{
-      participantId: string;
-      participantName?: string;
-      participantType: string;
-      tournamentId: string;
-      eventId: string;
-      eventType: string;
-      drawId: string;
-      entryStatus: string;                // e.g., DIRECT_ACCEPTANCE, QUALIFIER, WILDCARD
-      entryStage: string;                 // MAIN or QUALIFYING
-      mainSeeding?: number;               // Seed number in main draw
-      qualifyingSeeding?: number;         // Seed number in qualifying
-      ranking?: any;                      // Event-specific ranking
-      singlesWTN?: number;                // WTN rating for singles
-      doublesWTN?: number;                // WTN rating for doubles
-      confidence?: string;                // WTN confidence level
-    }>;
-  };
+  // one row per participant per draw entry (doubles: one row per individual)
+  participantEntryReports: Array<{
+    participantId: string;
+    participantType?: string;
+    tournamentId: string;
+    eventId: string;
+    eventType?: string;
+    drawId: string;
+    entryStatus?: string;                 // e.g., DIRECT_ACCEPTANCE, QUALIFIER, WILDCARD
+    entryStage?: string;                  // MAIN or QUALIFYING
+    mainSeeding?: number | string;        // seedValue, else seedNumber, in the main draw
+    qualifyingSeeding?: number | string;  // seedValue, else seedNumber, in qualifying
+    ranking?: unknown;                    // Event-specific ranking
+    wtnRating?: number | string;          // WTN rating for the event type
+    confidence?: number | string;         // WTN confidence
+    timeStamp?: string;                   // WTN scaleDate
+    personId?: string;
+    personOtherId?: UnifiedPersonID;      // first of person.personOtherIds
+    tennisId?: string;
+  }>;
 
-  entryStatusReports: {
-    [eventId: string]: {
-      [drawId: string]: {
-        [entryStatus: string]: Array<{
-          participantId: string;
-          participantName?: string;
-          // ... (same fields as participantReports)
-        }>;
+  // one row per event
+  eventReports: Array<{
+    tournamentId: string;
+    eventId: string;
+    entries: Array<{ participantId; entryStatus; entryStage; drawId; mainSeeding?; qualifyingSeeding? }>;
+    entryStatuses: {                      // Count and percentage by status
+      [status: string]: {
+        count: number;
+        pct: number;                      // Percentage of the entries that carry a status
       };
     };
-  };
+    withoutStatusCount: number;           // entries without a status, counted apart
+  }>;
 
-  withdrewCount: number;                  // Total withdrawn participants
-  tournamentId: string;
+  withDrawnParticipantIds: string[];      // participants whose entry status is WITHDRAWN
+
+  tournamentEntryReport: {
+    tournamentId: string;
+    eventsCount: number;
+    drawDefinitionsCount: number;
+    individualParticipantsCount: number;
+    nonParticipatingEntriesCount: number;
+    nonParticipatingParticipantIds: string[]; // individuals in no SINGLES/DOUBLES matchUp
+  };
 }
 ```
 
 **Examples:**
 
-```js
+```ts
 import { tournamentEngine } from 'competition-factory';
 
 tournamentEngine.setState(tournamentRecord);
@@ -738,10 +775,9 @@ tournamentEngine.setState(tournamentRecord);
 const reports = tournamentEngine.getEntryStatusReports();
 
 // Event-level summary
-Object.values(reports.eventReports).forEach((eventReport) => {
-  console.log(`${eventReport.eventName}:`);
-  console.log(`  Total Entries: ${eventReport.totalEntriesCount}`);
-  console.log(`  In Draws: ${eventReport.structureSelectedCount}`);
+reports.eventReports.forEach((eventReport) => {
+  console.log(`${eventReport.eventId}:`);
+  console.log(`  Entries: ${eventReport.entries.length}`);
   console.log(`  Entry Status Breakdown:`);
 
   Object.entries(eventReport.entryStatuses).forEach(([status, stats]) => {
@@ -749,41 +785,31 @@ Object.values(reports.eventReports).forEach((eventReport) => {
   });
 });
 
-// Output:
-// Men's Singles:
-//   Total Entries: 96
-//   In Draws: 96
-//   Entry Status Breakdown:
-//     DIRECT_ACCEPTANCE: 64 (66.7%)
-//     QUALIFIER: 16 (16.7%)
-//     WILDCARD: 8 (8.3%)
-//     LUCKY_LOSER: 4 (4.2%)
-//     WITHDRAWN: 4 (4.2%)
-
 // Participant-level detail
-const participantId = 'participant-1';
-const participantEntries = reports.participantReports[participantId];
+const participantEntries = reports.participantEntryReports.filter((entry) => entry.participantId === participantId);
 
 participantEntries.forEach((entry) => {
   console.log(`Event: ${entry.eventType}`);
   console.log(`  Entry Status: ${entry.entryStatus}`);
   console.log(`  Stage: ${entry.entryStage}`);
   console.log(`  Seeding: ${entry.mainSeeding || 'Unseeded'}`);
-  console.log(`  WTN: ${entry.singlesWTN || 'N/A'}`);
+  console.log(`  WTN: ${entry.wtnRating || 'N/A'}`);
 });
 
-// Entry status by event and draw
-const eventId = 'event-1';
-const drawId = 'draw-1';
-const wildcards = reports.entryStatusReports[eventId]?.[drawId]?.WILDCARD;
-
-console.log(`Wildcards in draw: ${wildcards?.length || 0}`);
-wildcards?.forEach((wc) => {
-  console.log(`  ${wc.participantName} (Seed: ${wc.mainSeeding || 'N/A'})`);
-});
+// Entry status counts by event
+const statusReport = reports.entryStatusReports.find((report) => report.eventId === eventId);
+console.log(`Wildcards in event: ${statusReport?.WILDCARD_count || 0}`);
 
 // Check withdrawal impact
-console.log(`Total withdrawals across tournament: ${reports.withdrewCount}`);
+console.log(`Total withdrawals across tournament: ${reports.withDrawnParticipantIds.length}`);
+```
+
+To export reports as CSV:
+
+```ts
+const { entryStatusReports, participantEntryReports } = tournamentEngine.getEntryStatusReports();
+const entryStatusCSV = tools.JSON2CSV(entryStatusReports);
+const personEntryCSV = tools.JSON2CSV(participantEntryReports);
 ```
 
 **Notes:**
@@ -792,7 +818,7 @@ console.log(`Total withdrawals across tournament: ${reports.withdrewCount}`);
 - Entry statuses include: DIRECT_ACCEPTANCE, QUALIFIER, WILDCARD, LUCKY_LOSER, ALTERNATE, WITHDRAWN, etc.
 - WTN (World Tennis Number) values included if available on participants
 - Seeding reported separately for main draw and qualifying
-- Percentages calculated per event based on total entries
+- Percentages calculated per event, of the entries that carry a status
 - Withdrawn participants tracked separately
 - Includes event rankings if available
 - Confidence levels (LOW, MEDIUM, HIGH) for WTN ratings when present
@@ -834,104 +860,79 @@ Generates comprehensive reports about draw structures including size, format, pa
 
 ```ts
 {
-  eventStructureReports: {
-    [eventId: string]: {
-      eventId: string;
-      tournamentId: string;
-      seedingBasis?: string;              // JSON representation of seeding methodology
-      generatedDrawsCount: number;        // Number of draws generated
-      drawDeletionsCount: number;         // Number of times draws were deleted
-      totalPositionManipulations: number; // Sum of all manual interventions
-      maxPositionManipulations: number;   // Highest manipulation count in any structure
-    };
-  };
-
-  structureReports: Array<{
-    // Structure identification
-    structureId: string;
-    drawId: string;
+  // one row per event
+  eventStructureReports: Array<{
     eventId: string;
     tournamentId: string;
-
-    // Event details
-    eventName: string;
-    eventType: string;                    // SINGLES, DOUBLES, TEAM
-    category?: {
-      ageCategoryCode: string;
-      categoryName: string;
-    };
-
-    // Flight information (if applicable)
-    flightNumber?: number;
-
-    // Structure details
-    structureName: string;                // e.g., "Main Draw", "Qualifying"
-    structureType: string;                // SINGLE_ELIMINATION, ROUND_ROBIN, etc.
-    stage: string;                        // MAIN, QUALIFYING, CONSOLATION, PLAY_OFF
-    stageSequence: number;
-    finishingPositionRange: {           // see Finishing Positions concept
-      winner: number;
-      loser: number;
-    };
-
-    // Size and participant info
-    structureSize: number;                // Number of draw positions
-    participantsCount: number;            // Actual participants assigned
-    positionsAssigned: number;            // Positions filled (including BYEs)
-    averageWTN?: number;                  // Average WTN rating of participants
-    avgRating?: number;                   // Average rating (generic)
-
-    // Seeding
-    seedsCount: number;                   // Number of seeded positions
-    seedingBasis?: string;                // Seeding methodology
-
-    // Match format
-    matchUpFormat: string;                // e.g., "SET3-S:6/TB7"
-    matchUpFormatDesc?: string;           // Human-readable format description
-    collectionDefinitions?: Array<{       // For team events
-      collectionId: string;
-      matchUpFormat: string;
-      matchUpType: string;
-      matchUpValue?: number;
-    }>;
-    tieFormatDescription?: string;        // Description of team format
-
-    // Manipulations and auditing
-    positionManipulations: number;        // Count of manual interventions
-    manipulations?: string[];             // Details: ["LUCKY_LOSER: 5", "WITHDRAW_PARTICIPANT: 12/14"]
-
-    // Participant details
-    participants: Array<{
-      participantId: string;
-      participantName?: string;
-      participantType: string;
-      seeding?: {
-        seedNumber: number;
-        seedValue: string;
-      };
-      wtn?: number;                       // WTN rating
-      drawPosition?: number;               // Assigned position
-    }>;
-
-    // Custom extensions (if extensionProfiles provided)
-    [extensionLabel: string]: any;
+    seedingBasis?: string; // JSON representation of seeding methodology
+    generatedDrawsCount: number; // Number of draws generated
+    drawDeletionsCount: number; // Number of times draws were deleted
+    totalPositionManipulations: number; // Sum of all manual interventions
+    maxPositionManipulations: number; // Highest manipulation count in any draw
   }>;
 
-  // Flight summary (for multi-flight events)
-  flightReports: Array<{
-    drawId: string;
+  // one row per reported structure
+  structureReports: Array<{
+    // Custom columns (if extensionProfiles provided), read from the tournament's extensions
+    [extensionLabel: string]: unknown;
+
+    // Identification
+    tournamentId: string;
     eventId: string;
-    eventName: string;
-    flightNumber: number;
-    stage: string;
-    structureName: string;
+    drawId: string;
+    structureId: string;
+
+    // Event and structure details
+    eventType?: string; // SINGLES, DOUBLES, TEAM
+    category?: string; // the event category's subType
+    categoryName?: string;
+    ageCategoryCode?: string;
+    flightNumber?: number;
+    drawType?: string; // SINGLE_ELIMINATION, ROUND_ROBIN, etc.
+    stage?: string; // MAIN, QUALIFYING, CONSOLATION, PLAY_OFF
+    seedingBasis?: string; // Seeding methodology, as JSON
+
+    // Winner (MAIN and PLAY_OFF structures with a decided final)
+    winningPersonId?: string;
+    winningPersonOtherId?: UnifiedPersonID;
+    winningPersonTennisId?: string;
+    winningPersonWTNrating?: number | string;
+    winningPersonWTNconfidence?: number | string;
+    winningPerson2Id?: string; // second individual of a winning pair
+    winningPerson2OtherId?: UnifiedPersonID;
+    winningPerson2TennisId?: string;
+    winningPerson2WTNrating?: number | string;
+    winningPerson2WTNconfidence?: number | string;
+    winningTeamId?: string; // team structures
+
+    // Manipulations
+    positionManipulations: number; // Count of position actions in this structure
+
+    // Ratings and format
+    avgWTN: number; // Average WTN rating of the draw's participants
+    avgConfidence: number;
+    pctNoRating: number;
+    matchUpFormat?: string; // e.g., "SET3-S:6/TB7"
+    pctInitialMatchUpFormat: number; // % of the draw's matchUps played in matchUpFormat
+    matchUpsCount: number;
+    drawTieFormatName?: string; // Team events
+    drawTieFormatDesc?: string;
+    tieFormatName?: string | false; // the structure's own tieFormat, when it differs from the draw's
+    tieFormatDesc?: string | false;
+  }>;
+
+  // the position actions taken in each MAIN structure that has any
+  flightReports: Array<{
+    eventName?: string;
+    drawName?: string;
+    actions: string[]; // e.g. ["LUCKY_LOSER: 5", "WITHDRAW_PARTICIPANT: 12/14"]
   }>;
 }
 ```
 
 **Examples:**
 
-```js
+```ts
 import { tournamentEngine } from 'competition-factory';
 
 tournamentEngine.setState(tournamentRecord);
@@ -940,7 +941,7 @@ tournamentEngine.setState(tournamentRecord);
 const reports = tournamentEngine.getStructureReports();
 
 // Event-level summary
-Object.values(reports.eventStructureReports).forEach((eventReport) => {
+reports.eventStructureReports.forEach((eventReport) => {
   console.log(`Event: ${eventReport.eventId}`);
   console.log(`  Generated Draws: ${eventReport.generatedDrawsCount}`);
   console.log(`  Total Manipulations: ${eventReport.totalPositionManipulations}`);
@@ -949,75 +950,62 @@ Object.values(reports.eventStructureReports).forEach((eventReport) => {
 
 // Structure-level details
 reports.structureReports.forEach((structure) => {
-  console.log(`${structure.eventName} - ${structure.structureName}:`);
-  console.log(`  Structure Type: ${structure.structureType}`);
-  console.log(`  Size: ${structure.structureSize}`);
-  console.log(`  Participants: ${structure.participantsCount}`);
-  console.log(`  Seeds: ${structure.seedsCount}`);
-  console.log(`  Avg WTN: ${structure.averageWTN?.toFixed(2) || 'N/A'}`);
+  console.log(`${structure.drawId} - ${structure.stage}:`);
+  console.log(`  Draw Type: ${structure.drawType}`);
+  console.log(`  MatchUps: ${structure.matchUpsCount}`);
+  console.log(`  Avg WTN: ${structure.avgWTN || 'N/A'}`);
   console.log(`  Format: ${structure.matchUpFormat}`);
-
-  if (structure.positionManipulations > 0) {
-    console.log(`  Manipulations: ${structure.positionManipulations}`);
-    structure.manipulations?.forEach((m) => console.log(`    - ${m}`));
-  }
+  console.log(`  Manipulations: ${structure.positionManipulations}`);
 });
 
-// Output example:
-// Men's Singles - Main Draw:
-//   Structure Type: SINGLE_ELIMINATION
-//   Size: 32
-//   Participants: 32
-//   Seeds: 8
-//   Avg WTN: 12.5
-//   Format: SET3-S:6/TB7
-//   Manipulations: 2
-//     - LUCKY_LOSER: 17
-//     - WITHDRAW_PARTICIPANT: 5
-
-// With custom extension extraction
-const reports = tournamentEngine.getStructureReports({
+// With custom extension extraction (tournament extensions, added as columns on every row)
+const withExtensions = tournamentEngine.getStructureReports({
   extensionProfiles: [
     { name: 'customMetadata', label: 'metadata', accessor: 'some.nested.path' },
     { name: 'drawProfile', label: 'profile' },
   ],
 });
 
-reports.structureReports.forEach((structure) => {
+withExtensions.structureReports.forEach((structure) => {
   console.log(structure.metadata); // Custom extension data
   console.log(structure.profile); // Another extension
 });
 
-// Filter to main structures only
-const reports = tournamentEngine.getStructureReports({
+// stageSequence 1 structures only
+const firstStageOnly = tournamentEngine.getStructureReports({
   firstStageSequenceOnly: true, // default behavior
 });
 
-// Include all stages (consolations, playoffs, etc.)
-const reports = tournamentEngine.getStructureReports({
+// Include later stage sequences too
+const allStages = tournamentEngine.getStructureReports({
   firstStageSequenceOnly: false,
 });
 
 // Multi-flight event reporting
-const reports = tournamentEngine.getStructureReports({
+const firstFlights = tournamentEngine.getStructureReports({
   firstFlightOnly: true,
 });
 
-reports.flightReports.forEach((flight) => {
-  console.log(`Flight ${flight.flightNumber}: ${flight.eventName} - ${flight.structureName}`);
+firstFlights.flightReports.forEach((flight) => {
+  console.log(`${flight.eventName} - ${flight.drawName}: ${flight.actions.join(', ')}`);
 });
+```
+
+To export report as CSV:
+
+```ts
+const { structureReports } = tournamentEngine.getStructureReports();
+const csv = tools.JSON2CSV(structureReports);
 ```
 
 **Notes:**
 
-- `firstStageSequenceOnly: true` (default) excludes consolation and playoff structures
+- `firstStageSequenceOnly: true` (default) keeps only `stageSequence` 1 structures; QUALIFYING, MAIN, CONSOLATION and PLAY_OFF are all reported
 - Flight numbers extracted from FLIGHT_PROFILE extension if present
 - Seeding basis tracked from ADD_SCALE_ITEMS timeItems
 - Position manipulations include: withdrawals, alternates, lucky losers, seeding changes
 - WTN ratings averaged across participants when available
 - Tie format descriptions generated for team events with collection definitions
-- Structure size may differ from participants count (due to BYEs or unfilled positions)
-- Finishing position ranges indicate placement (e.g., winner: 1, loser: 2 for finals)
 - Custom extensions can be extracted using extensionProfiles accessor patterns
 - Reports include only structures that have been generated (excludes planned but not created)
 
@@ -1027,7 +1015,7 @@ reports.flightReports.forEach((flight) => {
 
 The wrapped `structure.drawReport` row therefore also carries `winningParticipantId`, resolved from whichever of the two is present, and it is what a consumer should use to open a participant card:
 
-```js
+```ts
 const result = tournamentEngine.generateReport({ reportId: 'structure.drawReport' });
 
 const row = result.rows[0];
@@ -1092,15 +1080,13 @@ Generates utilization reports for venues showing court availability, scheduled m
 
 **Examples:**
 
-```js
+```ts
 import { competitionEngine } from 'competition-factory';
 
-competitionEngine.setState(tournamentRecords);
+competitionEngine.setState(tournamentRecord);
 
-// Report for all venues across all dates
-const result = competitionEngine.getVenuesReport({
-  tournamentRecords,
-});
+// Report for all venues across all dates (tournamentRecords: the engine passes the records in its state)
+const result = competitionEngine.getVenuesReport();
 
 result.venuesReport.forEach((venue) => {
   console.log(`${venue.venueName}:`);
@@ -1128,26 +1114,22 @@ result.venuesReport.forEach((venue) => {
 //     Utilization: 93.75%
 
 // Filter to specific venue
-const result = competitionEngine.getVenuesReport({
-  tournamentRecords,
-  venueIds: ['venue-1', 'venue-2'],
+const byVenue = competitionEngine.getVenuesReport({
+  venueIds: [venueId],
 });
 
 // Filter to specific dates
-const result = competitionEngine.getVenuesReport({
-  tournamentRecords,
-  dates: ['2026-06-15', '2026-06-16'],
+const byDate = competitionEngine.getVenuesReport({
+  dates: ['2026-06-01', '2026-06-02'],
 });
 
 // Filter to specific tournament
-const result = competitionEngine.getVenuesReport({
-  tournamentRecords,
-  tournamentId: 'tournament-1',
+const byTournament = competitionEngine.getVenuesReport({
+  tournamentId,
 });
 
 // Include disabled courts
-const result = competitionEngine.getVenuesReport({
-  tournamentRecords,
+const withDisabled = competitionEngine.getVenuesReport({
   ignoreDisabled: false,
 });
 
@@ -1181,7 +1163,7 @@ result.venuesReport.forEach((venue) => {
 - Utilization percentage can exceed 100% if matchUps overlap or run past available time slots
 - Available minutes calculated from court dateAvailability timeSlots
 - Scheduled minutes calculated using averageMinutes from matchUp schedules
-- Recovery times (after matchUp completion) are included in calculations when `afterRecoveryTimes: true`
+- Recovery times are not included: scheduled minutes use each matchUp's `averageMinutes` only, and this is not configurable
 - Only courts with availability on specified dates are counted in availableCourts
 - Disabled courts excluded by default (set `ignoreDisabled: false` to include)
 - Supports multi-tournament reporting (competition-level)

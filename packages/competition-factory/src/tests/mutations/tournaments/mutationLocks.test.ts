@@ -251,6 +251,59 @@ describe('Mutation Locks', () => {
     expect(result.error).toEqual(MUTATION_LOCKED);
   });
 
+  it('permanent lock survives a default setState reload (deep copy drops null expiresAt)', () => {
+    const {
+      drawIds: [drawId],
+    } = mocksEngine.generateTournamentRecord({
+      drawProfiles: [{ drawSize: 4 }],
+      setState: true,
+    });
+
+    const { lockId } = tournamentEngine.addMutationLock({ scope: 'SCHEDULING', lockToken: 'token-1', expiresAt: null });
+
+    // default setState deep-copies the record, which turns a null expiresAt into undefined
+    const { tournamentRecord } = tournamentEngine.getTournament();
+    tournamentEngine.setState(tournamentRecord);
+    const reloaded: any = tournamentEngine.getTournament().tournamentRecord;
+    const storedLock = reloaded.extensions.find((ext) => ext.name === 'mutationLocks').value.locks[0];
+    expect(storedLock.expiresAt ?? null).toBeNull();
+
+    // still listed and still enforced
+    const listed = defined(tournamentEngine.getMutationLocks().mutationLocks, 'mutationLocks');
+    expect(listed.map((lock) => lock.lockId)).toEqual([lockId]);
+    expect(tournamentEngine.clearScheduledMatchUps({ drawId }).error).toEqual(MUTATION_LOCKED);
+
+    // cleanup does not treat it as expired
+    expect(tournamentEngine.cleanExpiredMutationLocks()).toMatchObject({ success: true, removedCount: 0 });
+    expect(tournamentEngine.clearScheduledMatchUps({ drawId }).error).toEqual(MUTATION_LOCKED);
+
+    // a different token cannot replace it
+    expect(tournamentEngine.addMutationLock({ scope: 'SCHEDULING', lockToken: 'token-2' }).error).toEqual(
+      MUTATION_LOCK_EXISTS,
+    );
+    const mutationLocks = defined(tournamentEngine.getMutationLocks().mutationLocks, 'mutationLocks');
+    expect(mutationLocks.map((lock) => [lock.lockId, lock.lockToken])).toEqual([[lockId, 'token-1']]);
+  });
+
+  it('a refused addMutationLock leaves the stored locks untouched, expired ones included', () => {
+    mocksEngine.generateTournamentRecord({ setState: true });
+
+    const storedLocks = () => {
+      const tournamentRecord: any = tournamentEngine.getTournament().tournamentRecord;
+      return JSON.stringify(tournamentRecord.extensions.find((ext) => ext.name === 'mutationLocks').value);
+    };
+
+    tournamentEngine.addMutationLock({ scope: 'SCHEDULING', lockToken: 'token-1', expiresAt: null });
+    // added last, so no later add has pruned it: it is still in the stored record
+    tournamentEngine.addMutationLock({ scope: 'SCORING', lockToken: 'token-x', expiresAt: '2020-01-01T00:00:00.000Z' });
+    const before = storedLocks();
+    expect(before).toContain('token-x');
+
+    const result = tournamentEngine.addMutationLock({ scope: 'SCHEDULING', lockToken: 'token-2' });
+    expect(result.error).toEqual(MUTATION_LOCK_EXISTS);
+    expect(storedLocks()).toEqual(before);
+  });
+
   // ─── Method-Level Locks ────────────────────────────────
 
   it('lock with methods array blocks only specified methods', () => {

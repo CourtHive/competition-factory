@@ -31,7 +31,7 @@ Avoidance can be applied to [Seed Blocks](./seedingPolicy.md#seedingprofileposit
 
 **Implementation**: Random placement followed by iterative shuffling to minimize first-round conflicts. In some cases, it's specifically forbidden to maximize separation beyond the first round.
 
-```js
+```ts
 const firstRoundAvoidance = {
   avoidance: {
     policyName: 'First Round Nationality',
@@ -55,7 +55,7 @@ const firstRoundAvoidance = {
 
 **Implementation**: Divides draw into sections based on group sizes, distributing players evenly across sections. Processes largest groups first, with shuffling to accommodate smaller groups.
 
-```js
+```ts
 const maxSeparation = {
   avoidance: {
     policyName: 'Maximum Nationality Separation',
@@ -75,7 +75,7 @@ const maxSeparation = {
 
 Alternative to `roundsToSeparate` - specify desired number of draw sections:
 
-```js
+```ts
 const divisionBased = {
   avoidance: {
     policyName: 'Division-Based Avoidance',
@@ -109,7 +109,7 @@ type AvoidancePolicy = {
 
 ### Basic Usage
 
-```js
+```ts
 const AVOIDANCE_COUNTRY = {
   avoidance: {
     policyName: 'Nationality Code',
@@ -122,7 +122,7 @@ const { drawDefinition } = tournamentEngine.generateDrawDefinition({
   policyDefinitions: AVOIDANCE_COUNTRY,
   automated: true,
   drawSize: 32,
-  eventId: 'singles-main',
+  eventId,
 });
 ```
 
@@ -152,7 +152,7 @@ Array of accessor objects defining which participant attributes to match. Each o
 
 Accessors are path strings that extract values from participant objects:
 
-```js
+```ts
 // INDIVIDUAL participant structure
 {
   participantId: 'player-1',
@@ -176,7 +176,7 @@ Accessors are path strings that extract values from participant objects:
 
 Participant attributes may be located in different places depending on participant type (INDIVIDUAL vs PAIR):
 
-```js
+```ts
 // For INDIVIDUAL participants
 {
   person: {
@@ -204,7 +204,7 @@ When processing PAIR participants, the accessor `individualParticipants.person.n
 
 The dot-notation path to the participant attribute:
 
-```js
+```ts
 {
   key: 'person.nationalityCode';
 }
@@ -222,7 +222,7 @@ The dot-notation path to the participant attribute:
 
 Limits comparison to first N characters of the extracted value:
 
-```js
+```ts
 // Avoid participants from same country region
 policyAttributes: [
   {
@@ -247,7 +247,7 @@ This is useful for hierarchical codes where partial matching is desired (regions
 
 INDIVIDUAL participants may be members of PAIR, TEAM, and GROUP participants. Since these relationships aren't stored as simple attributes, they use **directives** instead of **key** accessors:
 
-```js
+```ts
 // Avoid matching doubles partners in singles draw
 const pairAvoidancePolicy = {
   roundsToSeparate: undefined,
@@ -273,7 +273,7 @@ Before avoidance processing, these context attributes are added to INDIVIDUAL pa
 
 Restrict avoidance to specific participants:
 
-```js
+```ts
 policyAttributes: [
   {
     key: 'person.nationalityCode',
@@ -287,7 +287,7 @@ policyAttributes: [
 
 Custom attributes stored as [extensions](/docs/concepts/extensions) can be used for avoidance. Extensions are automatically converted to underscore-prefixed attributes before processing:
 
-```js
+```ts
 // Participant with custom region extension
 {
   participantId: 'player-1',
@@ -315,7 +315,7 @@ policyAttributes: [
 
 Prevent same-country matchups in early rounds:
 
-```js
+```ts
 const nationalityAvoidance = {
   avoidance: {
     policyName: 'Nationality Code',
@@ -325,7 +325,7 @@ const nationalityAvoidance = {
 };
 
 tournamentEngine.generateDrawDefinition({
-  eventId: 'singles-main',
+  eventId,
   drawSize: 32,
   automated: true,
   policyDefinitions: nationalityAvoidance,
@@ -336,7 +336,7 @@ tournamentEngine.generateDrawDefinition({
 
 Separate players from same club or organization:
 
-```js
+```ts
 const clubAvoidance = {
   avoidance: {
     policyName: 'Club Separation',
@@ -353,7 +353,7 @@ const clubAvoidance = {
 
 Use `significantCharacters` for hierarchical codes:
 
-```js
+```ts
 // Postal codes: '94301', '94305', '10001', '10002'
 const regionalAvoidance = {
   avoidance: {
@@ -375,7 +375,7 @@ const regionalAvoidance = {
 
 Apply multiple avoidance criteria:
 
-```js
+```ts
 const multipleAvoidance = {
   avoidance: {
     policyName: 'Combined Avoidance',
@@ -402,7 +402,7 @@ Players matching on ANY of these criteria will be separated.
 
 Use tournament-specific groupings:
 
-```js
+```ts
 // Players have custom 'academy' extension
 const academyAvoidance = {
   avoidance: {
@@ -426,7 +426,7 @@ participants.forEach((participant) => {
 });
 
 tournamentEngine.generateDrawDefinition({
-  eventId: 'singles-main',
+  eventId,
   policyDefinitions: academyAvoidance,
 });
 ```
@@ -443,7 +443,7 @@ Automated positioning tries candidate arrangements and swaps participants to res
 
 The candidate applied is the lowest-conflict one generated, but "lowest" can still be non-zero when the repair loop runs out of options. When that happens `automatedPositioning` reports what is left under `conflicts.unseededConflicts` rather than returning a bare success:
 
-```js
+```ts
 const { conflicts } = engine.automatedPositioning({ drawId, structureId });
 
 if (conflicts?.unseededConflicts) {

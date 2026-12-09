@@ -6,7 +6,7 @@ A **Tally Policy** controls how order is determined for Round Robin groups.
 
 See [engine.attachPolicies](/docs/governors/policy-governor#attachpolicies).
 
-```js
+```ts
 const roundRobinTally = {
   groupOrderKey: 'matchUpsWon', // possible to group by tieMatchUpsWon, tieSinglesWon, tieDoublesWon, matchUpsWon, pointsWon, gamesWon, setsWon, gamesPct, setsPct, pointsPct, matchUpsPct
   groupTotalGamesPlayed: false, // optional - when true will calculate % of games won based on total group games played rather than participant games played
@@ -60,17 +60,20 @@ Round Robin group tally logic by default implements the following guidelines:
 1. The participant who wins the most matches is the winner.
 2. If two players are tied, then the winner of their head-to-head match is the winner.
 
-If three or more participants are tied, tie are broken as follows:
+If three or more participants are tied, ties are broken by the default `tallyDirectives`, in this order, until the
+group separates:
 
-- The head-to-head win-loss record in matches involving just the tied players;
-- The participant with the highest percentage of sets won of all sets completed;
-- The head-to-head win-loss record in matches involving the players who remain tied;
-- The participant with the highest percentage of games won of all games completed;
-- The head-to-head win-loss record in matches involving the players who remain tied;
-- The participant with the highest percentage of sets won of sets completed among players in the group under consideration;
-- The head-to-head win-loss record in matches involving the players who remain tied;
-- The participant with the highest percentage of games won of games completed among the players under consideration; and
-- The head-to-head win-loss record in matches involving the players who remain tied.
+- The highest percentage of matches won (`matchUpsPct`);
+- The fewest defaults, walkovers and retirements (`allDefaults`, `defaults`, `walkovers`, `retirements`, reversed);
+- The highest percentage of sets won, then of games won, then of points won, of all group matchUps (`setsPct`,
+  `gamesPct`, `pointsPct` with `idsFilter: false`);
+- The same percentages recalculated over only the matchUps among the tied participants (`matchUpsPct`, `setsPct`,
+  `gamesPct`, `pointsPct` with `idsFilter: true`).
+
+Whenever a step separates the group, each part that is still tied starts again from the top, so two participants left
+tied are decided by their head-to-head record (when it is not level). The head-to-head record among three or more
+tied participants is not applied before the all-group percentages: three players on the same wins are separated first
+by their sets percentage over the whole group.
 
 ## Implementation Details
 
@@ -112,7 +115,7 @@ and losses, including wins/losses by walkover, default or retirement; existing
 status exclusion and disqualification policies still apply. No standings-points
 field is produced without the table.
 
-```js
+```ts
 const roundRobinTally = {
   groupOrderKey: 'standingsPoints',
   drawCredit: 0.5,

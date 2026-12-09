@@ -12,7 +12,7 @@ The **[mocksEngine](./mocks-engine-overview.md)** is the primary tool for genera
 
 **Quick Start:**
 
-```js
+```ts
 import { mocksEngine } from 'competition-factory';
 
 const { tournamentRecord } = mocksEngine.generateTournamentRecord({
@@ -39,7 +39,7 @@ The **[factory-server](./factory-server.md)** provides a lightweight test server
 
 Test individual factory methods in isolation:
 
-```js
+```ts
 import { tournamentEngine } from 'competition-factory';
 
 test('can add participant to tournament', () => {
@@ -61,7 +61,7 @@ test('can add participant to tournament', () => {
 
 Test specific tournament scenarios and edge cases:
 
-```js
+```ts
 test('handles BYEs in elimination draw', () => {
   const { tournamentRecord } = mocksEngine.generateTournamentRecord({
     drawProfiles: [
@@ -86,7 +86,7 @@ test('handles BYEs in elimination draw', () => {
 
 Generate only what you need for each test:
 
-```js
+```ts
 // Minimal tournament for testing participant methods
 const { tournamentRecord } = mocksEngine.generateTournamentRecord({
   participantsProfile: { participantsCount: 10 },
@@ -97,7 +97,7 @@ const { tournamentRecord } = mocksEngine.generateTournamentRecord({
 
 Generate fully populated tournaments for integration tests:
 
-```js
+```ts
 // Complete tournament with multiple events, venues, and scheduling
 const { tournamentRecord } = mocksEngine.generateTournamentRecord({
   eventProfiles: [
@@ -113,7 +113,7 @@ const { tournamentRecord } = mocksEngine.generateTournamentRecord({
 
 Build test data incrementally as needed:
 
-```js
+```ts
 test('can add multiple draws to event', () => {
   // Start with minimal tournament
   const { tournamentRecord, eventIds } = mocksEngine.generateTournamentRecord({
@@ -146,7 +146,7 @@ test('can add multiple draws to event', () => {
 
 Keep tests independent and repeatable:
 
-```js
+```ts
 // Good - each test creates its own data
 test('test 1', () => {
   const { tournamentRecord } = mocksEngine.generateTournamentRecord();
@@ -163,7 +163,7 @@ test('test 2', () => {
 
 Use descriptive names and values for clarity:
 
-```js
+```ts
 const { tournamentRecord } = mocksEngine.generateTournamentRecord({
   tournamentName: 'Test Tournament - BYE Handling',
   drawProfiles: [
@@ -180,7 +180,7 @@ const { tournamentRecord } = mocksEngine.generateTournamentRecord({
 
 Focus each test on a specific behavior:
 
-```js
+```ts
 test('seeded participants placed in correct positions', () => {
   const { tournamentRecord } = mocksEngine.generateTournamentRecord({
     drawProfiles: [
@@ -200,13 +200,19 @@ test('seeded participants placed in correct positions', () => {
 
 Only complete matchUps necessary for your test:
 
-```js
-// Test only needs first round complete
+```ts
+// Test only needs first round complete: each outcome completes ONE matchUp (roundPosition defaults to 1),
+// so the eight first-round matchUps of a 16 draw take eight outcomes
 const { tournamentRecord } = mocksEngine.generateTournamentRecord({
   drawProfiles: [
     {
       drawSize: 16,
-      outcomes: [{ roundNumber: 1, scoreString: '6-1 6-2', winningSide: 1 }],
+      outcomes: [1, 2, 3, 4, 5, 6, 7, 8].map((roundPosition) => ({
+        roundNumber: 1,
+        roundPosition,
+        scoreString: '6-1 6-2',
+        winningSide: 1,
+      })),
     },
   ],
 });
@@ -218,7 +224,7 @@ const { tournamentRecord } = mocksEngine.generateTournamentRecord({
 
 Create reusable setup functions:
 
-```js
+```ts
 function createStandardTournament() {
   const {
     tournamentRecord,
@@ -245,7 +251,7 @@ test('can get draw positions', () => {
 
 Test multiple scenarios with the same logic:
 
-```js
+```ts
 test.each([
   { drawSize: 8, expectedRounds: 3 },
   { drawSize: 16, expectedRounds: 4 },

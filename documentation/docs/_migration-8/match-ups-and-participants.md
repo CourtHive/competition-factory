@@ -11,6 +11,7 @@
 - Expect `matchUpFilters.hasWinningSide` to filter: `true` keeps matchUps with a winningSide, `false` those without. Omit it to keep both. [#6891](https://github.com/CourtHive/competition-factory/pull/6891)
 - Expect `matchUpFilters.hasParticipantsCount` to filter (at least N participants); the participants are counted in context, and an `inContext: false` call returns the stored matchUps it selects. [#6891](https://github.com/CourtHive/competition-factory/pull/6891) [#6987](https://github.com/CourtHive/competition-factory/pull/6987) (`dac749a8c`)
 - Drop `matchUpStatus` from `resetScorecard` arguments. It was never read, and no status was set. A TypeScript caller that passes it in an object literal no longer type-checks. [#6920](https://github.com/CourtHive/competition-factory/pull/6920)
+- Publish an event under the same `status` you pass to `competitionScheduleMatchUps({ usePublishState: true, status })`: draw, structure and round visibility are now read under that status, not always under `PUBLIC`. Expect an event published only under `PUBLIC` to be missing from a non-`PUBLIC` schedule. A call without `status` reads `PUBLIC`, as before. [#6995](https://github.com/CourtHive/competition-factory/pull/6995) via [#7015](https://github.com/CourtHive/competition-factory/pull/7015)
 
 <!-- part: participantGovernor -->
 
@@ -28,6 +29,10 @@
 #### Participant matchUp opponents
 
 - Expect `opponentParticipantInfo` on a participant's matchUp (`getParticipants({ withMatchUps: true, withOpponents: true })`) to be empty while the opponent is undecided. Before, it held one entry with an undefined `participantId`. [#6929](https://github.com/CourtHive/competition-factory/pull/6929)
+
+#### Participant id pools
+
+- Pass one id per created participant when you supply `uuids` to `addEventEntryPairs` (one per pair), `createTeamsFromParticipantAttributes` (one per new team) or `modifyPairAssignment` (one for the new pair), or omit `uuids` to mint. A supplied pool that runs short now refuses the call with `INSUFFICIENT_UUIDS` and writes nothing; 7.x topped it up with minted ids. [#6998](https://github.com/CourtHive/competition-factory/pull/6998) via [#7015](https://github.com/CourtHive/competition-factory/pull/7015)
 
 <!-- part: status -->
 

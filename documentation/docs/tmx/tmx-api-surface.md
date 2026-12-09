@@ -100,12 +100,12 @@ TMX generates a draw locally (`generateDrawDefinition` is a query that returns t
 
 ### Team / Tie Operations
 
-| Method                                                                                          | Governor | Context                                 |
-| ----------------------------------------------------------------------------------------------- | -------- | --------------------------------------- |
-| [modifyTieFormat](/docs/governors/event-governor#modifytieformat)                               | Event    | Modify a tie format definition          |
-| [assignTieMatchUpParticipantId](/docs/governors/matchup-governor#assigntiematchupparticipantid) | MatchUp  | Assign a participant to a tie matchUp   |
-| [removeTieMatchUpParticipantId](/docs/governors/matchup-governor#removetiematchupparticipantid) | MatchUp  | Remove a participant from a tie matchUp |
-| [resetMatchUpLineUps](/docs/governors/matchup-governor#resetmatchuplineups)                     | MatchUp  | Reset lineUps for a team matchUp        |
+| Method                                                                                          | Governor  | Context                                 |
+| ----------------------------------------------------------------------------------------------- | --------- | --------------------------------------- |
+| [modifyTieFormat](/docs/governors/tie-format-governor#modifytieformat)                          | TieFormat | Modify a tie format definition          |
+| [assignTieMatchUpParticipantId](/docs/governors/matchup-governor#assigntiematchupparticipantid) | MatchUp   | Assign a participant to a tie matchUp   |
+| [removeTieMatchUpParticipantId](/docs/governors/matchup-governor#removetiematchupparticipantid) | MatchUp   | Remove a participant from a tie matchUp |
+| [resetMatchUpLineUps](/docs/governors/matchup-governor#resetmatchuplineups)                     | MatchUp   | Reset lineUps for a team matchUp        |
 
 ### Venue Management
 
@@ -226,7 +226,7 @@ These ~51 methods are called directly on `tournamentEngine` for read-only operat
 | Method                                                                          | Governor    | Context                                  |
 | ------------------------------------------------------------------------------- | ----------- | ---------------------------------------- |
 | [getParticipants](/docs/governors/participant-governor#getparticipants)         | Participant | Get participants with optional filtering |
-| [getParticipantStats](/docs/governors/query-governor#getparticipantstats)       | Query       | Get statistics for a participant         |
+| [getParticipantStats](/docs/governors/report-governor#getparticipantstats)      | Report      | Get statistics for a participant         |
 | [getPredictiveAccuracy](/docs/governors/matchup-governor#getpredictiveaccuracy) | MatchUp     | Get predictive accuracy metrics          |
 
 ### Query Draw Generation
@@ -263,9 +263,9 @@ These ~51 methods are called directly on `tournamentEngine` for read-only operat
 
 ### Venue
 
-| Method                                                | Governor | Context            |
-| ----------------------------------------------------- | -------- | ------------------ |
-| [findVenue](/docs/governors/venue-governor#findvenue) | Venue    | Find a venue by ID |
+| Method                                                   | Governor | Context            |
+| -------------------------------------------------------- | -------- | ------------------ |
+| [findVenue](/docs/governors/schedule-governor#findvenue) | Schedule | Find a venue by ID |
 
 ### Policy / Extensions
 

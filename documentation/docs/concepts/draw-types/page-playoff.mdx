@@ -134,7 +134,7 @@ The Page Playoff provides **double-elimination protection for the top two seeds*
 
 ### Standalone
 
-```js
+```ts
 const { drawDefinition } = engine.generateDrawDefinition({
   drawSize: 4,
   drawType: 'PAGE_PLAYOFF',
@@ -150,7 +150,7 @@ With automated positioning (the default), standalone `PAGE_PLAYOFF` divides its 
 
 The primary use case for `PAGE_PLAYOFF` is as a playoff structure type attached to round robin groups or other source structures via `POSITION` links:
 
-```js
+```ts
 const { drawDefinition } = engine.generateDrawDefinition({
   drawSize: 16,
   drawType: 'ROUND_ROBIN_WITH_PLAYOFF',

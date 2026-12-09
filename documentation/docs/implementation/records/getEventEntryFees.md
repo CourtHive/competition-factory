@@ -48,13 +48,13 @@ The refreshed source-name scan found no name mentions in the scanned product sou
 
 The entry fees that apply to an event, narrowed by each fee's own selectors. It returns an array of fees.
 
-```js
+```ts
 const fees = engine.getEventEntryFees({ eventId });
 ```
 
 On an event and tournament record the caller holds:
 
-```js
+```ts
 import { tools } from 'competition-factory';
 
 const fees = tools.entries.getEventEntryFees({ event, tournamentRecord });

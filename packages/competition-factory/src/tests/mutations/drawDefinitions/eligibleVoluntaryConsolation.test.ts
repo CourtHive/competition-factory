@@ -263,10 +263,24 @@ test('eligibility limits bound wins and the considered rounds as specified', () 
   expect(eligibleCount({ finishingRoundLimit: 5 })).toEqual(16); // finishingRound 5 is round 1 of 32
   expect(eligibleCount({ finishingRoundLimit: 3 })).toEqual(28); // QF and earlier (16 + 8 + 4): SF and final losers excluded
 
+  // 0 is a real limit, as winsLimit 0 is: no participant has played no matchUps, and no round is round 0
+  expect(eligibleCount({})).toEqual(31);
+  expect(eligibleCount({ matchUpsLimit: 1 })).toEqual(16);
+  expect(eligibleCount({ matchUpsLimit: 0 })).toEqual(0);
+  expect(eligibleCount({ roundNumberLimit: 0 })).toEqual(0);
+
   // the same limits read from an attached policy
   tournamentEngine.attachPolicies({
     policyDefinitions: { voluntaryConsolation: { winsLimit: 0 } },
     drawId,
   });
   expect(eligibleCount({})).toEqual(16);
+
+  // an attached matchUpsLimit of 0 is honoured too
+  tournamentEngine.attachPolicies({
+    policyDefinitions: { voluntaryConsolation: { matchUpsLimit: 0 } },
+    allowReplacement: true,
+    drawId,
+  });
+  expect(eligibleCount({})).toEqual(0);
 });

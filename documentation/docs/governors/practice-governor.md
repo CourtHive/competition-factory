@@ -2,7 +2,7 @@
 title: Practice Governor
 ---
 
-```js
+```ts
 import { practiceGovernor } from 'competition-factory';
 ```
 
