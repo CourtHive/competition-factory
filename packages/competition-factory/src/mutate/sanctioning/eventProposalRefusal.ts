@@ -1,13 +1,19 @@
-import { nonTeamTieFormatRefusal } from '@Validators/nonTeamTieFormat';
+import { nonTeamTieFormatRefusal, type TieFormatRefusal } from '@Validators/nonTeamTieFormat';
+import { eventTypeRefusal, type EventTypeRefusal } from '@Validators/eventTypeRefusal';
 import { categoryTypeRefusal } from '@Validators/categoryTypeRefusal';
 import { checkSuppliedUnifiedIds } from '@Mutate/base/unifiedIds';
-import { eventTypeRefusal } from '@Validators/eventTypeRefusal';
 
 // constants and types
 import { INVALID_VALUES, type ErrorType } from '@Constants/errorConditionConstants';
 import type { EventProposal } from '@Types/sanctioningTypes';
 
-export type EventProposalRefusal = { error: ErrorType; context?: Record<string, unknown>; info?: string };
+/** Each refusal an event proposal can meet: its shape, eventType, category type, tieFormat or eventOtherIds */
+export type EventProposalRefusal =
+  | { error: ErrorType; context: { message: string } }
+  | EventTypeRefusal
+  | NonNullable<ReturnType<typeof categoryTypeRefusal>>
+  | TieFormatRefusal
+  | { error: ErrorType; info?: string };
 
 /**
  * The refusal for an event proposal that could not become an event, or undefined. Each proposal becomes an event on
