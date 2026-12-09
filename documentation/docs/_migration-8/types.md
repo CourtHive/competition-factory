@@ -30,6 +30,9 @@
 - Read `MappedParticipant.potentialMatchUps` as a map keyed by `matchUpId`, which it always was at runtime; 7.x declared an array. `getParticipants` still returns each participant's `potentialMatchUps` as an array. [#6942](https://github.com/CourtHive/competition-factory/pull/6942)
 - Narrow `NamedPointAward` before reading its position breakdown: it is `(PointAward | LinePointAward) & { participantName? }`, because a team line award carries `linePoints` and no `points`, `positionPoints`, `perWinPoints` or `winCount`, which 7.x declared on every award. Test `'points' in award`, or read `linePoints` for a line award. [#6948](https://github.com/CourtHive/competition-factory/pull/6948)
 - Treat `GroupInfo[participantId].participantId` as optional: the participant privacy policy can strip it, though 7.x declared it required. The entry's key is the participantId. [#6948](https://github.com/CourtHive/competition-factory/pull/6948)
+- Pass `structureId` and `drawPosition` to `luckyLoserDrawPositionAssignment`, which 7.x declared optional: a placement names the seat it fills. [#6983](https://github.com/CourtHive/competition-factory/pull/6983) (`dccd5cbfb`)
+- Narrow each value of `analyzeMatchUp`'s `sideGameScores` and `sideTiebreakScores` (`(number | undefined)[]`) and `sidePointScores` (`(number | string | undefined)[]`, a point score such as `'AD'` is a string) before arithmetic; 7.x declared them `number[]`. [#6983](https://github.com/CourtHive/competition-factory/pull/6983) (`008d74667`)
+- Guard `rankingStage` and `stageSequence` on `StructureParticipation` (a participant's `draws[].structureParticipation`): both are copied from the matchUps, which may be without them, though 7.x declared them required. [#6983](https://github.com/CourtHive/competition-factory/pull/6983)
 
 #### Records and policies
 

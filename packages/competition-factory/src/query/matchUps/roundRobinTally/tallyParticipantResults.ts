@@ -32,7 +32,8 @@ type TallyParticipantResultsArgs = {
   matchUpFormat?: string;
   perPlayer?: number;
   subOrderMap?: { [participantId: string]: number };
-  matchUps: (MatchUp & { structureId?: string })[];
+  /** a TEAM round robin's duals; a line (`matchUpTieId`) handed in beside its dual is counted through it */
+  matchUps: (MatchUp & { structureId?: string; matchUpTieId?: string })[];
   /** values from outside the results, by key and then participantId, read by `external` tally directives */
   externalValues?: Record<string, Record<string, number>>;
 } & GroupingInputs;
@@ -83,6 +84,10 @@ export function tallyParticipantResults({
   perPlayer,
 }: TallyParticipantResultsArgs): TallyResultType & ResultType {
   if (!matchUps?.length || !validMatchUps(matchUps)) return { error: MISSING_MATCHUPS };
+
+  // a TEAM round robin is tallied by its duals: a line is counted through its dual, so one handed in beside it is not
+  const dualIds = new Set(matchUps.filter((matchUp) => matchUp?.tieMatchUps).map(({ matchUpId }) => matchUpId));
+  matchUps = matchUps.filter((matchUp) => !(matchUp?.matchUpTieId && dualIds.has(matchUp.matchUpTieId)));
 
   const structureIds = unique(matchUps.map(({ structureId }) => structureId));
 

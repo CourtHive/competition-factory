@@ -315,20 +315,19 @@ function clearAndReplace(
         participantId,
       });
       if (result.error) return decorateResult({ result, stack });
-      if (individualParticipantIds)
-        modifyEntriesStatus({
-          ...entryContext,
-          participantIds: individualParticipantIds,
-          drawDefinition,
-          entryStatus,
-        });
-    } else {
-      modifyEntriesStatus({
+    }
+    // The status change is the answer when it is refused (an individual of a DOUBLES pair cannot be an ALTERNATE; an
+    // entry still holding another seat cannot change). This runs on the composed copy first (`composeDrawMutation`),
+    // so a refusal here leaves the stored record, seat and entries, as it was.
+    const statusParticipantIds = destroyPair && participantType === PAIR ? individualParticipantIds : [participantId];
+    if (statusParticipantIds) {
+      const result = modifyEntriesStatus({
         ...entryContext,
-        participantIds: [participantId],
+        participantIds: statusParticipantIds,
         drawDefinition,
         entryStatus,
       });
+      if (result.error) return decorateResult({ result, stack });
     }
   }
 

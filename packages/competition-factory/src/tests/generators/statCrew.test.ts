@@ -21,6 +21,12 @@ test('json arrays to xml', () => {
   );
 });
 
+test('a null inside an array is not an element, and does not throw', () => {
+  const json = { first: '1st', second: [null, { third: { one: '1' } }, null] };
+  const result = jsonToXml({ json, tagName: 'root' });
+  expect(result).toEqual('<root first="1st">\r\n<second>\r\n<third one="1"></third>\r\n</second>\r\n</root>');
+});
+
 test('generation of statcrew from dual', () => {
   const tournamentRecordJSON = fs.readFileSync('./src/tests/generators/dual.codes.json', 'utf-8');
   const tournamentRecord = JSON.parse(tournamentRecordJSON);

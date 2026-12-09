@@ -75,6 +75,7 @@ import {
 
 // constants and types
 import type { CallStatusReasons, RetainedStatusCodes } from '@Mutate/matchUps/matchUpStatus/sideStatusCodes';
+import type { PositionTargets } from '@Query/matchUp/positionTargets';
 import { DISABLE_AUTO_CALC } from '@Constants/extensionConstants';
 import { QUALIFYING } from '@Constants/drawDefinitionConstants';
 import { SUCCESS } from '@Constants/resultConstants';
@@ -92,8 +93,11 @@ import {
   MISSING_DRAW_DEFINITION,
   MISSING_ASSIGNMENTS,
   MISSING_DRAW_POSITIONS,
+  MISSING_TARGET_LINK,
+  MISSING_TOURNAMENT_RECORD,
   NO_VALID_ACTIONS,
   PROPAGATED_EXITS_DOWNSTREAM,
+  STRUCTURE_NOT_FOUND,
 } from '@Constants/errorConditionConstants';
 import {
   MatchUpsMap,
@@ -127,6 +131,7 @@ import {
   MatchUpStatusUnion,
   Score,
   Structure,
+  TieFormat,
   Tournament,
 } from '@Types/tournamentTypes';
 import {
@@ -233,14 +238,26 @@ export function announceGoesTo({
   modifyDrawNotice({ drawDefinition, tournamentId: tournamentRecord?.tournamentId, eventId: event?.eventId });
 }
 
-type OutcomeContext = SetMatchUpStateArgs & {
-  inContextMatchUp?: HydratedMatchUp;
+/**
+ * What the status routes are handed (`swapWinnerLoser`, `noDownstreamDependencies` and the routes it dispatches to): the
+ * call's parameters with the matchUp, its structure and its targets resolved. Each is required: the call is refused
+ * before this is built when the matchUp, its structure or its targets cannot be found.
+ */
+export type OutcomeContext = SetMatchUpStateArgs & {
+  inContextMatchUp: HydratedMatchUp;
   inContextDrawMatchUps: HydratedMatchUp[];
-  targetData?: Parameters<typeof declaredWinnerPlayedOn>[3];
+  targetData: PositionTargets;
   dualWinningSideChange?: boolean;
   matchUpsMap: MatchUpsMap;
-  structure?: Structure;
+  structure: Structure;
   matchUp: MatchUp;
+  /** a qualifying final's winner, to be placed in a reserved MAIN seat (`placeQualifier`) */
+  qualifierAdvancing?: boolean;
+  /** a qualifying final's winner changed, to be replaced in its MAIN seat (`replaceQualifier`) */
+  qualifierChanging?: boolean;
+  /** a qualifying final's winner removed (`removeQualifier`) */
+  removingQualifier?: boolean;
+  tieFormat?: TieFormat;
 } & ({ isCollectionMatchUp: true; matchUpTieId: string } | { isCollectionMatchUp?: false });
 
 type TeamPlan = { apply: () => void; refusal?: { error: typeof MISSING_ASSIGNMENTS } };
@@ -353,8 +370,10 @@ function writeMatchUpState(params: SetMatchUpStateArgs) {
   });
   if (targets.error) return decorateResult({ result: targets, stack });
   const { targetData, activeDownstream } = targets;
+  // `getTargetsDownstream` returns the targets' own error as its result, so targets read without one are targets
+  if (!targetData || targetData.error) return decorateResult({ result: { error: MISSING_TARGET_LINK }, stack });
 
-  Object.assign(params, {
+  const context: OutcomeContext = Object.assign(params, {
     inContextDrawMatchUps,
     inContextMatchUp,
     matchUpTieId,
@@ -534,7 +553,7 @@ function writeMatchUpState(params: SetMatchUpStateArgs) {
     activeDownstream,
     teamPlan,
     unprojectedExit,
-    params,
+    params: context,
     isTeam,
     stack,
   });
@@ -807,7 +826,8 @@ function resolveMatchUpAndContext({
   const matchUp = matchUpsMap.drawMatchUps.find((matchUp) => matchUp.matchUpId === matchUpId);
   const inContextMatchUp = inContextDrawMatchUps?.find((matchUp) => matchUp.matchUpId === matchUpId);
 
-  if (!matchUp || !inContextDrawMatchUps) return { error: MATCHUP_NOT_FOUND };
+  // both views are of the one draw, so a matchUp stored there is in its hydrated view too
+  if (!matchUp || !inContextDrawMatchUps || !inContextMatchUp) return { error: MATCHUP_NOT_FOUND };
 
   // A tie-scoped status needs the matchUp, so it is checked here rather than with the drawType scope above: DEAD_RUBBER
   // belongs to a rubber of a team tie or to a DOUBLE_ELIMINATION Decider (outcome-pipeline.md § 2 row 7).
@@ -840,11 +860,13 @@ function resolveMatchUpAndContext({
     };
   }
 
-  const structureId = inContextMatchUp?.structureId;
+  const structureId = inContextMatchUp.structureId;
   const { structure } = findStructure({ drawDefinition, structureId });
+  // the hydrated matchUp names the structure it was read from: one the draw does not hold is not a draw this call reads
+  if (!structure) return { error: STRUCTURE_NOT_FOUND };
   const isTeam = isMatchUpEventType(TEAM)(matchUp.matchUpType);
-  const assignedDrawPositions = inContextMatchUp?.drawPositions?.filter(Boolean);
-  const matchUpTieId = inContextMatchUp?.matchUpTieId;
+  const assignedDrawPositions = inContextMatchUp.drawPositions?.filter(Boolean);
+  const matchUpTieId = inContextMatchUp.matchUpTieId;
 
   return {
     inContextDrawMatchUps,
@@ -939,7 +961,7 @@ function resolveAndApplyOutcome({
   isTeam: boolean;
   stack: string;
   /** the call's parameters as the writers below take them (`swapWinnerLoser`, `noDownstreamDependencies`) */
-  params: Parameters<typeof swapWinnerLoser>[0];
+  params: OutcomeContext;
 }) {
   const {
     allowChangePropagation,
@@ -962,16 +984,8 @@ function resolveAndApplyOutcome({
   // interleaves validate-and-write per attribute. `scheduleRefusal` runs every refusal and writes
   // nothing to this draw (the write's own refusals are met on a copy), so both orderings are safe.
   const { schedule } = params;
-  if (schedule) {
-    const check = scheduleRefusal({
-      tournamentRecords,
-      tournamentRecord,
-      drawDefinition,
-      matchUpId,
-      schedule,
-    });
-    if (check?.error) return check;
-  }
+  const scheduleCheck = outcomeScheduleRefusal(params, stack);
+  if (scheduleCheck) return scheduleCheck;
 
   const unplaceable = missingDrawPositionsRefusal({ params, activeDownstream: !!activeDownstream });
   if (unplaceable) return unplaceable;
@@ -1090,7 +1104,7 @@ function resolveAndApplyOutcome({
   // raised above by `scheduleRefusal` — so this cannot be the step that errors over a draw
   // this call has just changed. Ordered before `applyScoredTime` so `scoredTime` is stamped onto
   // the schedule this call wrote rather than the one it replaced.
-  if (!result?.error && schedule) {
+  if (!result?.error && schedule && tournamentRecord) {
     const scheduleResult = addMatchUpScheduleItems({
       disableNotice: true,
       tournamentRecords,
@@ -1112,18 +1126,25 @@ function resolveAndApplyOutcome({
  * the dual rather than after the call settles, as v2 writes it. A result entered on a dual itself is stamped with the
  * time of the call (`entersOwnDualResult`), as v2 writes it.
  */
-function applyScoredTimes(
-  { matchUp, matchUpTieId, matchUpsMap }: Parameters<typeof swapWinnerLoser>[0],
-  heldOwnBefore: boolean,
-): void {
+function applyScoredTimes({ matchUp, matchUpTieId, matchUpsMap }: OutcomeContext, heldOwnBefore: boolean): void {
   if (entersOwnDualResult(matchUp, heldOwnBefore) && matchUp.schedule) delete matchUp.schedule.scoredTime;
   applyScoredTime(matchUp);
-  const dual = matchUpTieId && matchUpsMap?.drawMatchUps.find((m: MatchUp) => m.matchUpId === matchUpTieId);
+  const dual = matchUpTieId ? matchUpsMap?.drawMatchUps.find((m: MatchUp) => m.matchUpId === matchUpTieId) : undefined;
   if (dual?.schedule?.scoredTime) applyScoredTime(dual, 'retain');
 }
 
+/** the schedule an outcome carries, refused before anything is written (`scheduleRefusal`) */
+function outcomeScheduleRefusal(params: OutcomeContext, stack: string) {
+  const { tournamentRecords, tournamentRecord, drawDefinition, matchUpId, schedule } = params;
+  if (!schedule) return undefined;
+  // a schedule is written to a tournament's matchUp: `setMatchUpStatus`, its only sender, always holds the record
+  if (!tournamentRecord) return decorateResult({ result: { error: MISSING_TOURNAMENT_RECORD }, stack });
+  const check = scheduleRefusal({ tournamentRecords, tournamentRecord, drawDefinition, matchUpId, schedule });
+  return check?.error ? check : undefined;
+}
+
 /** the dispatch below takes the call to `noDownstreamDependencies`, whose status route refuses it (`refusesStatusRoute`) */
-function refusedAtTheStatusRoute(params: Parameters<typeof swapWinnerLoser>[0], activeDownstream: boolean): boolean {
+function refusedAtTheStatusRoute(params: OutcomeContext, activeDownstream: boolean): boolean {
   const { matchUp, matchUpStatus, winningSide, score } = params;
   // a TEAM dual's exit beside an unreached seat lands pending, as a singles matchUp's does (`recordedPendingExit`)
   if (params.recordsPendingExit) return false;
@@ -1140,7 +1161,7 @@ function refusedAtTheStatusRoute(params: Parameters<typeof swapWinnerLoser>[0], 
  * writing nothing: a winner other than the one that stands (`winningSideWithDownstreamDependencies`: § 2 rows 13 and
  * 14), or neither a winner nor a directing status (row 15). Undefined where the dispatch writes.
  */
-function downstreamRefusal(params: Parameters<typeof swapWinnerLoser>[0], activeDownstream: boolean) {
+function downstreamRefusal(params: OutcomeContext, activeDownstream: boolean) {
   const { matchUp, matchUpStatus, winningSide, score } = params;
   if (clearsABye({ storedMatchUpStatus: matchUp?.matchUpStatus, matchUpStatus, score, winningSide })) return undefined;
   if (isUndirectedDrawnOutcome(params, activeDownstream)) return undefined;
@@ -1278,13 +1299,13 @@ function resolveQualifyingContext({
   params: SetMatchUpStateArgs;
 }) {
   const qualifyingMatch = inContextMatchUp?.stage === QUALIFYING && inContextMatchUp.finishingRound === 1;
-  const qualifierAdvancing = qualifyingMatch && winningSide;
+  const qualifierAdvancing = qualifyingMatch && !!winningSide;
   // A score on the call does not keep the qualifier's win: a status that keeps a score (IN_PROGRESS, SUSPENDED, ...)
   // never reaches `removeQualifier`, and any other status clears the score with the winner, and the qualifier's seat in
   // MAIN with it. So the call's score is not asked.
   const removingQualifier =
     qualifyingMatch && // oop
-    matchUp.winningSide &&
+    !!matchUp.winningSide &&
     !winningSide && // function calls last
     (!params.matchUpStatus ||
       (params.matchUpStatus &&
@@ -1294,7 +1315,7 @@ function resolveQualifyingContext({
   const qualifierChanging =
     qualifierAdvancing && // oop
     winningSide !== matchUp.winningSide &&
-    matchUp.winningSide;
+    !!matchUp.winningSide;
 
   return { qualifierAdvancing, qualifierChanging, removingQualifier };
 }

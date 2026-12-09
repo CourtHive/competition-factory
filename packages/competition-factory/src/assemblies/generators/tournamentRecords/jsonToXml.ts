@@ -1,15 +1,27 @@
-export function jsonToXml({ json, tagName }): string {
-  const childArrays = Object.keys(json)
-    .filter((key) => Array.isArray(json[key]))
-    .map((key) => ({ key, value: json[key].filter((v) => typeof v === 'object' && Object.keys(v).length === 1) }));
-  const childObjects = Object.keys(json)
-    .filter((key) => typeof json[key] === 'object' && !Array.isArray(json[key]))
-    .map((key) => ({ key, value: json[key] }));
-  const attributes = Object.keys(json)
-    .filter((key) => ['string', 'number'].includes(typeof json[key]))
-    .map((key) => ({ key, value: json[key] }));
+/**
+ * `json`'s string and number values become the tag's attributes, its objects child tags, and its arrays of one-key
+ * objects child tags of child tags. Anything else is not an element: a null (or any other value) inside an array is
+ * skipped, and a value that is not an object contributes no keys.
+ */
+export function jsonToXml({ json, tagName }: { json: unknown; tagName: string }): string {
+  // a value that is not an object has no entries of its own to write (a string's are its characters, as before)
+  const entries = json === null || json === undefined ? [] : Object.entries(json);
+  const childArrays = entries.flatMap(([key, value]) =>
+    Array.isArray(value) ? [{ key, value: value.filter(isArrayElement) }] : [],
+  );
+  const childObjects = entries.flatMap(([key, value]) =>
+    typeof value === 'object' && !Array.isArray(value) ? [{ key, value }] : [],
+  );
+  const attributes = entries.flatMap(([key, value]) =>
+    typeof value === 'string' || typeof value === 'number' ? [{ key, value }] : [],
+  );
 
   return generateTag({ tagName, attributes, childArrays, childObjects });
+}
+
+/** an array's element: an object of one key, which names its tag */
+function isArrayElement(value: unknown): value is XmlElement {
+  return typeof value === 'object' && value !== null && Object.keys(value).length === 1;
 }
 
 type XmlElement = { [key: string]: unknown };

@@ -551,7 +551,7 @@ const { tournamentRecord } = mocksEngine.generateTournamentRecord({
         categoryName: 'Open',
       },
       surfaceCategory: 'CLAY',
-      ballType: 'REGULAR_DUTY',
+      ballType: 'TYPE1FAST',
       drawProfiles: [{ drawSize: 16, matchUpFormat: 'SET3-S:6/TB7-F:TB10' }], // matchUpFormat is a drawProfile key
     },
   ],

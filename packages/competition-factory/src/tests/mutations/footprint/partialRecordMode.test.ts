@@ -6,8 +6,13 @@ import tournamentEngine from '@Engines/syncEngine';
 import { expect, it, describe } from 'vitest';
 
 // constants
-import { FOOTPRINT_NOT_LOADED, INVALID_VALUES, MISSING_TOURNAMENT_RECORD } from '@Constants/errorConditionConstants';
 import { WITHDRAWN } from '@Constants/entryStatusConstants';
+import {
+  EXISTING_PARTICIPANT_DRAW_POSITION_ASSIGNMENT,
+  FOOTPRINT_NOT_LOADED,
+  INVALID_VALUES,
+  MISSING_TOURNAMENT_RECORD,
+} from '@Constants/errorConditionConstants';
 
 const outcome = {
   score: {
@@ -115,6 +120,29 @@ describe('partial-record mode', () => {
   });
 
   it('accepts a whole-event load for a withdrawal', () => {
+    // an event with one draw: its participants hold no seat elsewhere, so the withdrawal is allowed
+    const single = mocksEngine.generateTournamentRecord({
+      eventProfiles: [{ eventId: 'E1', drawProfiles: [{ drawId: 'D1', drawSize: 8 }] }],
+      participantsProfile: { participantsCount: 32 },
+      nonRandom: 1,
+    }).tournamentRecord;
+    const params = {
+      structureId: defined(
+        defined(defined(single.events, 'events')[0].drawDefinitions, 'drawDefinitions')[0].structures,
+        'structures',
+      )[0].structureId,
+      entryStatus: WITHDRAWN,
+      drawPosition: 1,
+      drawId: 'D1',
+      eventId: 'E1',
+    };
+    loadPartial(single, [{ method: 'removeDrawPositionAssignment', params }]);
+    const result: any = tournamentEngine.removeDrawPositionAssignment(params);
+    expect(result.success).toEqual(true);
+  });
+
+  it("refuses, on a whole-event load, withdrawing a participant seated in the event's other draw", () => {
+    // E1's two draws seat the same participants: the seat in D2 is read from the loaded event
     const params = {
       structureId: defined(
         defined(defined(tournamentRecord.events, 'events')[0].drawDefinitions, 'drawDefinitions')[0].structures,
@@ -126,8 +154,10 @@ describe('partial-record mode', () => {
       eventId: 'E1',
     };
     loadPartial(tournamentRecord, [{ method: 'removeDrawPositionAssignment', params }]);
+    const before = structuredClone(tournamentEngine.getTournament().tournamentRecord);
     const result: any = tournamentEngine.removeDrawPositionAssignment(params);
-    expect(result.success).toEqual(true);
+    expect(result.error).toEqual(EXISTING_PARTICIPANT_DRAW_POSITION_ASSIGNMENT);
+    expect(tournamentEngine.getTournament().tournamentRecord).toEqual(before);
   });
 
   it('drops the mark when cleared or when a record is installed again', () => {

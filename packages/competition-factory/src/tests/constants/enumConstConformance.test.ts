@@ -155,7 +155,7 @@ const ENUM_ONLY = [
   'PayloadProfileEnum',
   // no const-module twin: weight units are used only on the equipment types
   'WeightUnitEnum',
-  // LEVEL has no const module; AGE/BOTH live in eventConstants but the set is not covered
+  // AGE, BOTH and RATING live in eventConstants among the event types: no const module carries exactly this set
   'CategoryEnum',
   // Sport lives with the competition-format types and has no const-module twin.
   'SportEnum',

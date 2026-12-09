@@ -12,6 +12,7 @@ import { makeDeepCopy } from '@Tools/makeDeepCopy';
 // constants and types
 import { GetMatchUpsArgs, MatchUpFilters, ResultType } from '@Types/factoryTypes';
 import { MISSING_TOURNAMENT_RECORD } from '@Constants/errorConditionConstants';
+import type { HydratingByDefaultSelector } from '@Types/factoryTypes';
 import { MatchUp, Tournament } from '@Types/tournamentTypes';
 import { HydratedMatchUp } from '@Types/hydrated';
 
@@ -20,7 +21,7 @@ export type AllTournamentMatchUpsResult<M extends MatchUp = MatchUp> = ResultTyp
 
 /** In context unless `inContext: false`: every matchUp is hydrated; asked for no context, each is the stored matchUp. */
 export function allTournamentMatchUps(
-  params?: GetMatchUpsArgs & { inContext?: true },
+  params?: GetMatchUpsArgs & HydratingByDefaultSelector,
 ): AllTournamentMatchUpsResult<HydratedMatchUp>;
 // eslint-disable-next-line no-redeclare -- TypeScript overload, not a second implementation
 export function allTournamentMatchUps(params?: GetMatchUpsArgs): AllTournamentMatchUpsResult;

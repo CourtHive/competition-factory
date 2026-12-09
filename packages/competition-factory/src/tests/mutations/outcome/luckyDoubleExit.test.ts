@@ -273,6 +273,8 @@ it('leaves a lucky draw untouched when an unwind has no indexed downstream recei
     structures: [{ structureId: 'main', matchUps: [source, waiting] }],
   };
   const before = structuredClone(drawDefinition);
-  expect(removeDoubleExit({ drawDefinition, matchUp: source }).success).toBe(true);
+  // a partial context: a lucky draw's unwind returns before it reads its targets
+  const unwind = { drawDefinition, matchUp: source } as unknown as Parameters<typeof removeDoubleExit>[0];
+  expect(removeDoubleExit(unwind).success).toBe(true);
   expect(drawDefinition).toEqual(before);
 });

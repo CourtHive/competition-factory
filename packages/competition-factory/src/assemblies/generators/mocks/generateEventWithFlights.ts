@@ -15,7 +15,7 @@ import { isValidExtension } from '@Validators/isValidExtension';
 import { withMockCollectionIds } from './mockCollectionIds';
 import { coercedGender } from '@Helpers/coercedGender';
 import { generateFlights } from './generateFlights';
-import { profileEvent } from './profileEvent';
+import { profileEventValues, profileTieFormat } from './profileEventValues';
 import { UUID } from '@Tools/UUID';
 
 // constants
@@ -27,8 +27,9 @@ import { OTHER } from '@Constants/genderConstants';
 
 // types
 import type { MockCompletionOptions, MockEventProfile, MockParticipantsProfile } from '@Types/mocksTypes';
+import type { BallTypeUnion, Event, Tournament } from '@Types/tournamentTypes';
 import type { GenerateEventWithDrawArgs } from './generateEventWithDraw';
-import type { Tournament } from '@Types/tournamentTypes';
+import { BallTypeEnum } from '@Types/tournamentTypes';
 
 type GenerateEventWithFlightsArgs = MockCompletionOptions & {
   deferredOutcomes?: GenerateEventWithDrawArgs['deferredOutcomes'];
@@ -71,6 +72,9 @@ type BuildEventObjectArgs = Pick<
   eventName: string;
   eventId: string;
 };
+
+const BALL_TYPES: string[] = Object.values(BallTypeEnum);
+const isBallType = (ballType: string): ballType is BallTypeUnion => BALL_TYPES.includes(ballType);
 
 // a gender outside the gender vocabulary (MALE, FEMALE, MIXED, ANY) is refused; OTHER is a sex, not a gender
 const isUnrecognisedGender = (gender?: string) => !!gender && coercedGender(gender) === OTHER;
@@ -121,16 +125,18 @@ export function generateEventWithFlights(params: GenerateEventWithFlightsArgs) {
   }
 
   const eventId = eventProfile.eventId || UUID(undefined, random);
-  const tieFormat =
-    // eslint-disable-next-line @typescript-eslint/prefer-nullish-coalescing -- a falsy value falls through, as before
-    (eventProfile.tieFormat && withMockCollectionIds(eventProfile.tieFormat, { eventId, isMock })) ||
-    (eventType === TEAM
-      ? tieFormatDefaults({
-          event: profileEvent({ eventId, category, gender }),
-          hydrateCollections,
-          isMock,
-        })
-      : undefined);
+  // the default TEAM format is built for the event's category and gender, each refused as addEvent refuses it
+  const resolvedTieFormat = eventTieFormat({
+    eventProfile,
+    eventType,
+    category,
+    gender,
+    eventId,
+    hydrateCollections,
+    isMock,
+  });
+  if (resolvedTieFormat.error) return resolvedTieFormat;
+  const { tieFormat } = resolvedTieFormat;
 
   const targetParticipants = tournamentRecord.participants;
 
@@ -281,6 +287,33 @@ export function generateEventWithFlights(params: GenerateEventWithFlightsArgs) {
   };
 }
 
+/**
+ * The profile's tieFormat (its collectionIds minted for a mock), or the default TEAM format built for the event's
+ * category and gender, each refused as addEvent refuses it. A profile tieFormat is validated where the event is built.
+ */
+function eventTieFormat({
+  hydrateCollections,
+  eventProfile,
+  eventType,
+  category,
+  eventId,
+  gender,
+  isMock,
+}: Pick<MockEventProfile, 'category' | 'gender'> & {
+  eventProfile: MockEventProfile;
+  hydrateCollections?: boolean;
+  eventType: string;
+  isMock?: boolean;
+  eventId: string;
+}): { tieFormat?: MockEventProfile['tieFormat'] } & Omit<ReturnType<typeof profileTieFormat>, 'tieFormat'> {
+  // a falsy profile tieFormat falls through, as before
+  if (eventProfile.tieFormat) return { tieFormat: withMockCollectionIds(eventProfile.tieFormat, { eventId, isMock }) };
+  if (eventType !== TEAM) return {};
+  const { values, ...refusal } = profileEventValues({ category, gender });
+  if (refusal.error) return refusal;
+  return { tieFormat: tieFormatDefaults({ event: { eventId, ...values }, hydrateCollections, isMock }) };
+}
+
 function buildEventObject({
   profileIndex,
   eventProfile,
@@ -303,19 +336,37 @@ function buildEventObject({
   let { eventAttributes } = eventProfile;
   if (typeof eventAttributes !== 'object') eventAttributes = {};
 
-  const newEvent = profileEvent({
-    ...eventAttributes,
+  // an event's ball type is kept on its category; a profile's ballType is refused when it is not a ball type or when
+  // the profile's category names a different one
+  let profileCategory = category;
+  if (ballType) {
+    const conflicting = !!category?.ballType && category.ballType !== ballType;
+    if (!isBallType(ballType) || conflicting)
+      return { error: INVALID_VALUES, context: { ballType, categoryBallType: category?.ballType } };
+    profileCategory = { ...category, ballType };
+  }
+
+  // each value is refused as addEvent refuses it, and otherwise narrowed to the Event's types
+  const { values, ...refusal } = profileEventValues({
+    category: profileCategory,
     surfaceCategory,
+    eventLevel,
+    eventType,
+    gender,
+  });
+  if (refusal.error) return refusal;
+  const checkedTieFormat = profileTieFormat(tieFormat);
+  if (checkedTieFormat.error) return checkedTieFormat;
+
+  // the profile's eventAttributes first, as they always were: the profile's own values are written over them
+  const newEvent: Event = { eventId };
+  Object.assign(newEvent, eventAttributes, {
+    ...values,
+    tieFormat: checkedTieFormat.tieFormat,
     processCodes,
     discipline,
-    eventLevel,
     eventName,
-    eventType,
-    tieFormat,
-    ballType,
-    category,
     eventId,
-    gender,
   });
 
   if (eventExtensions?.length && Array.isArray(eventExtensions)) {

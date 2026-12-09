@@ -100,7 +100,7 @@ export function fedLoserPlacementRefusal({
   /** the draw's matchUps in context when the caller holds them (outcome v2's structural index), read in place of hydrations */
   inContextDrawMatchUps?: HydratedMatchUp[];
   prospectiveLoserDrawPosition: number;
-  departingLoserDrawPosition: number;
+  departingLoserDrawPosition?: number;
   loserTargetLink?: DrawLink;
   drawDefinition: DrawDefinition;
   flippedRoundNumber?: number;
@@ -127,7 +127,7 @@ export function fedLoserPlacementRefusal({
     structureId: structure.structureId,
     drawDefinition,
   });
-  const participantIdAt = (drawPosition: number): string | undefined =>
+  const participantIdAt = (drawPosition?: number): string | undefined =>
     sourcePositionAssignments?.find((assignment) => assignment.drawPosition === drawPosition)?.participantId;
 
   if (winsAfterTheFlip !== 0) {

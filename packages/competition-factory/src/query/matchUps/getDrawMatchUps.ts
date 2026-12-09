@@ -6,11 +6,12 @@ import { getDrawMatchUps } from './drawMatchUps';
 
 // types
 import { GetMatchUpsArgs, GroupInfo, GroupsMatchUpsResult } from '@Types/factoryTypes';
+import type { HydratingSelector } from '@Types/factoryTypes';
 import type { MatchUp } from '@Types/tournamentTypes';
 import type { HydratedMatchUp } from '@Types/hydrated';
 
 /** In context, every matchUp is hydrated; read without context, each is the stored matchUp, with no parent ids. */
-export function drawMatchUps(params: GetMatchUpsArgs & { inContext: true }): GroupsMatchUpsResult<HydratedMatchUp>;
+export function drawMatchUps(params: GetMatchUpsArgs & HydratingSelector): GroupsMatchUpsResult<HydratedMatchUp>;
 // eslint-disable-next-line no-redeclare -- TypeScript overload, not a second implementation
 export function drawMatchUps(params: GetMatchUpsArgs): GroupsMatchUpsResult<MatchUp>;
 // eslint-disable-next-line no-redeclare -- TypeScript overload implementation

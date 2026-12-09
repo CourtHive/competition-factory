@@ -14,9 +14,10 @@ import { filterMatchUps } from '@Query/filterMatchUps';
 import { getMatchUpsMap } from './getMatchUpsMap';
 
 // constants and types
-import { GetMatchUpsArgs, GroupsMatchUpsResult, MatchUpsMap, ResultType, ScheduleTiming } from '@Types/factoryTypes';
+import { GetMatchUpsArgs, GroupsMatchUpsResult, MatchUpsMap, ResultType } from '@Types/factoryTypes';
 import { MISSING_DRAW_DEFINITION, STRUCTURE_NOT_FOUND } from '@Constants/errorConditionConstants';
 import { POLICY_TYPE_SCHEDULING } from '@Constants/policyConstants';
+import type { HydratingSelector } from '@Types/factoryTypes';
 import { HydratedParticipant } from '@Types/hydrated';
 import { SUCCESS } from '@Constants/resultConstants';
 import { MatchUp, Participant } from '@Types/tournamentTypes';
@@ -42,7 +43,7 @@ export type AllDrawMatchUpsResult<M extends MatchUp = MatchUp> = ResultType & {
 
 /** In context, every matchUp is hydrated; read without context, each is the stored matchUp, with no parent ids. */
 export function getAllDrawMatchUps(
-  params: GetAllDrawMatchUpsArgs & { inContext: true },
+  params: GetAllDrawMatchUpsArgs & HydratingSelector,
 ): AllDrawMatchUpsResult<HydratedMatchUp>;
 // eslint-disable-next-line no-redeclare -- TypeScript overload, not a second implementation
 export function getAllDrawMatchUps(params: GetAllDrawMatchUpsArgs): AllDrawMatchUpsResult;
@@ -73,7 +74,7 @@ function getAllDrawMatchUpsUnredacted(params: GetAllDrawMatchUpsArgs): AllDrawMa
 
 /** In context, every matchUp is hydrated; read without context, each is the stored matchUp, with no parent ids. */
 export function getDrawMatchUps(
-  params: GetAllDrawMatchUpsArgs & { inContext: true },
+  params: GetAllDrawMatchUpsArgs & HydratingSelector,
 ): GroupsMatchUpsResult<HydratedMatchUp>;
 // eslint-disable-next-line no-redeclare -- TypeScript overload, not a second implementation
 export function getDrawMatchUps(params: GetAllDrawMatchUpsArgs): GroupsMatchUpsResult;
@@ -162,10 +163,12 @@ export function getDrawMatchUps(params: GetAllDrawMatchUpsArgs): GroupsMatchUpsR
       completedMatchUps = [],
       abandonedMatchUps = [],
     } = getStructureMatchUps({
-      // if nextMatchUps then the filters can't be applied at this level
+      // if nextMatchUps then the filters can't be applied at this level; otherwise each structure's read applies them,
+      // in context where they need it, and returns the matchUps in the context asked for
       matchUpFilters: !nextMatchUps ? matchUpFilters : undefined,
       contextFilters: !nextMatchUps ? contextFilters : undefined,
-      inContext: !!(inContext || nextMatchUps || contextFilters),
+      // nextMatchUps adds what exists only in context, so its matchUps are hydrated whatever inContext says
+      inContext: !!(inContext || nextMatchUps),
       hydrateParticipants: params.hydrateParticipants,
       tournamentAppliedPolicies,
       hydrationCache,
@@ -178,8 +181,7 @@ export function getDrawMatchUps(params: GetAllDrawMatchUpsArgs): GroupsMatchUpsR
       usePublishState,
       contextContent,
       participantMap,
-      // `scheduleTiming` is what `getScheduleTiming` returns, whatever the structure read's parameter declares
-      scheduleTiming: scheduleTiming as unknown as ScheduleTiming | undefined,
+      scheduleTiming,
       publishStatus,
       contextProfile,
       drawDefinition,
@@ -197,16 +199,14 @@ export function getDrawMatchUps(params: GetAllDrawMatchUpsArgs): GroupsMatchUpsR
     allByeMatchUps = allByeMatchUps.concat(...byeMatchUps);
   });
 
-  // only apply this filter if filters haven't already been applied
+  // only with nextMatchUps: otherwise each structure's read has applied the filters
   const applyFilter = (grouped: GroupedMatchUp[]): GroupedMatchUp[] => {
-    if (!matchUpFilters && !nextMatchUps && !contextFilters) return grouped;
+    if (!nextMatchUps) return grouped;
     // the filter reads a stored matchUp's own attributes, and the parent ids only of one read in context
     let matchUps = grouped as HydratedMatchUp[];
     if (matchUpFilters) {
-      // each structure's read answered the stage filters with the structure, which the stored matchUps gathered here
-      // no longer name; with nextMatchUps the read applied no filter, and its matchUps are in context and state both
-      const { stages, stageSequences, ...structureApplied } = matchUpFilters;
-      matchUps = filterMatchUps({ matchUps, ...(nextMatchUps ? matchUpFilters : structureApplied) });
+      // with nextMatchUps the read applied no filter, and its matchUps are in context and name their stage
+      matchUps = filterMatchUps({ matchUps, ...matchUpFilters });
     }
     if (contextFilters) {
       matchUps = filterMatchUps({
@@ -230,7 +230,8 @@ export function getDrawMatchUps(params: GetAllDrawMatchUpsArgs): GroupsMatchUpsR
   };
 
   if (nextMatchUps) {
-    const nextFilter: any =
+    // the groups whose matchUps are given their next matchUps: every group unless an object names them
+    const nextFilter: Partial<Record<'abandoned' | 'completed' | 'upcoming' | 'pending' | 'bye', boolean>> =
       typeof nextMatchUps === 'object'
         ? nextMatchUps
         : {

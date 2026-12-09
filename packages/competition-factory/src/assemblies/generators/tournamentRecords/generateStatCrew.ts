@@ -17,6 +17,7 @@ import { unique } from '@Tools/arrays';
 // types
 import type { HydratedMatchUp, HydratedParticipant, HydratedSide } from '@Types/hydrated';
 import type { Participant, Score, Tournament } from '@Types/tournamentTypes';
+import type { ParticipantMap } from '@Types/factoryTypes';
 
 type GenerateStatCrewArgs = {
   tournamentRecord: Tournament;
@@ -75,7 +76,7 @@ export function generateStatCrew(params: GenerateStatCrewArgs) {
   // StatCrew's `tournament="Y"` marks a game played as part of a multi-team event rather than a stand-alone dual.
   // The record describes the event, so a selected matchUp keeps the flag of the record it belongs to
   const multiTeamEvent = teamMatchUps.length > 1 || teamParticipants.length > 2;
-  const tournament = multiTeamEvent || !allDuals ? 'Y' : 'N';
+  const tournament: 'Y' | 'N' = multiTeamEvent || !allDuals ? 'Y' : 'N';
 
   const attrs = {
     mappedMatchUps,
@@ -99,9 +100,15 @@ export function generateStatCrew(params: GenerateStatCrewArgs) {
   if (isDual) {
     const teamMatchUp = teamMatchUps[0];
     if (isSelected(teamMatchUp)) {
+      // the game reports the two teams that played the dual; a record team that is not on it played nothing
+      const sideTeamIds = sideParticipantIdsOf(teamMatchUp);
+      const dualTeams =
+        sideTeamIds.length === 2
+          ? teamParticipants.filter(({ participantId }) => sideTeamIds.includes(participantId))
+          : teamParticipants;
       const { json, xml } = getXml({
+        teamParticipants: dualTeams,
         tournamentRecord,
-        teamParticipants,
         teamMatchUp,
         ...attrs,
         doubles,
@@ -111,14 +118,15 @@ export function generateStatCrew(params: GenerateStatCrewArgs) {
     }
   } else {
     for (const teamMatchUp of teamMatchUps.filter(isSelected)) {
-      const teamParticipantIds = teamMatchUp?.sides
-        ?.map(({ participant }) => participant?.participantId)
-        .filter(Boolean);
-      if (teamParticipantIds?.length !== 2) continue;
+      const teamParticipantIds = sideParticipantIdsOf(teamMatchUp);
+      if (teamParticipantIds.length !== 2) continue;
 
-      const teamParticipants = teamParticipantIds.map(
-        (participantId) => participantId && participantMap?.[participantId]?.participant,
-      );
+      // a side's team is reported only when the record holds it
+      const teamParticipants = teamParticipantIds.flatMap((participantId) => {
+        const participant = participantMap?.[participantId]?.participant;
+        return participant ? [participant] : [];
+      });
+      if (teamParticipants.length !== 2) continue;
 
       const { xml, json } = getXml({
         doubles: teamMatchUp.tieMatchUps?.filter((matchUp) => matchUp.matchUpType === DOUBLES),
@@ -134,6 +142,13 @@ export function generateStatCrew(params: GenerateStatCrewArgs) {
 
   // `xml` and `json` stay index-aligned with `games` for existing consumers
   return { json: jsonResult, xml: xmlResult, games, ...SUCCESS };
+}
+
+/** the participantIds on a team matchUp's sides */
+function sideParticipantIdsOf(teamMatchUp: HydratedMatchUp): string[] {
+  return (teamMatchUp.sides ?? []).flatMap(({ participant }) =>
+    participant?.participantId ? [participant.participantId] : [],
+  );
 }
 
 /**
@@ -165,6 +180,22 @@ function getHomeTeamId({
   return resolved?.homeParticipantId;
 }
 
+type MappedMatchUps = { [matchUpId: string]: HydratedMatchUp };
+
+type GetXmlArgs = {
+  tournamentRecord: Tournament;
+  teamParticipants: Participant[];
+  mappedMatchUps?: MappedMatchUps;
+  participantMap?: ParticipantMap;
+  doubles?: HydratedMatchUp[];
+  singles?: HydratedMatchUp[];
+  teamMatchUp: HydratedMatchUp;
+  tournamentName?: string;
+  tournament: 'Y' | 'N';
+  tournamentId: string;
+  startDate?: string;
+};
+
 function getXml({
   tournamentRecord,
   teamParticipants,
@@ -177,7 +208,7 @@ function getXml({
   startDate,
   doubles,
   singles,
-}) {
+}: GetXmlArgs) {
   const homeTeamId = getHomeTeamId({ tournamentRecord, teamMatchUp, teamParticipants });
   const homeTeam = homeTeamId ? teamParticipants?.find((team) => team?.participantId === homeTeamId) : undefined;
   // StatCrew always fills both the home and the visitor slot; at a neutral site (`neutralgame: 'Y'`) the slots are
@@ -286,55 +317,79 @@ function getScoreAttributes({ sets, sideNumber }: { sets?: Score['sets']; sideNu
 }
 
 type PlayerRecord = { SINGLES: { w: number; l: number }; DOUBLES: { w: number; l: number } };
+type TieMatchUpType = keyof PlayerRecord;
+const isTieMatchUpType = (matchUpType?: string): matchUpType is TieMatchUpType =>
+  matchUpType === SINGLES || matchUpType === DOUBLES;
 
 type RecordPlayersArgs = {
   playerRecords: Record<string, PlayerRecord>;
+  matchUpType: TieMatchUpType;
   tieMatchUp: HydratedMatchUp;
   sideNumber?: number;
   wl: 'w' | 'l';
 };
 
-function recordPlayers({ playerRecords, tieMatchUp, sideNumber, wl }: RecordPlayersArgs) {
+function recordPlayers({ playerRecords, tieMatchUp, matchUpType, sideNumber, wl }: RecordPlayersArgs) {
   const side = tieMatchUp.sides?.find((tieSide) => tieSide.sideNumber === sideNumber);
   const individualIds = side?.participant?.individualParticipantIds ?? [side?.participant?.participantId];
   for (const individualId of individualIds.filter((id): id is string => !!id)) {
     playerRecords[individualId] ??= { SINGLES: { w: 0, l: 0 }, DOUBLES: { w: 0, l: 0 } };
-    playerRecords[individualId][tieMatchUp.matchUpType as keyof PlayerRecord][wl] += 1;
+    playerRecords[individualId][matchUpType][wl] += 1;
   }
+}
+
+type GetTeamArgs = {
+  uniValues: Record<string, Record<string, number>>;
+  mappedMatchUps?: MappedMatchUps;
+  participantMap?: ParticipantMap;
+  teamMatchUp: HydratedMatchUp;
+  teamParticipant: Participant;
+  homeid?: string;
+};
+
+type PairResult = { pair: number; won: string; lost: string; tied: string };
+type PlayerStats = { won: number; lost: number };
+type TeamPlayer = { player: { name?: string; uni: number; singles: PlayerStats; doubles: PlayerStats } };
+
+/** a side's score in a set, by its side number */
+function sideScoreOf(set: NonNullable<Score['sets']>[number] | undefined, sideNumber?: number) {
+  if (sideNumber === 1) return set?.side1Score;
+  if (sideNumber === 2) return set?.side2Score;
+  return undefined;
 }
 
 // A StatCrew <tngame> reports ONE team matchUp: the team's score, totals and player records all come from that
 // matchUp's tieMatchUps, never from the team's other matchUps in the tournament.
-function getTeam({ teamParticipant, teamMatchUp, participantMap, mappedMatchUps, homeid, uniValues }) {
+function getTeam({ teamParticipant, teamMatchUp, participantMap, mappedMatchUps, homeid, uniValues }: GetTeamArgs) {
   const { participantId: id, participantName: name } = teamParticipant;
   const vh = (homeid && (id === homeid ? 'H' : 'V')) || '';
-  const teamMatchUps = participantMap?.[id]?.matchUps;
-  const matchUpIds = teamMatchUp ? [teamMatchUp.matchUpId] : teamMatchUps && Object.keys(teamMatchUps);
+  const matchUpIds = [teamMatchUp.matchUpId];
 
   uniValues[id] = {};
 
   const winLoss = { SINGLES: { w: 0, l: 0 }, DOUBLES: { w: 0, l: 0 } };
   const playerRecords: Record<string, PlayerRecord> = {};
-  const doubles: any = [];
-  const singles: any = [];
+  const doubles: { doubles_pair: PairResult }[] = [];
+  const singles: { singles_pair: PairResult }[] = [];
   let calcScore = 0;
 
-  for (const matchUpId of matchUpIds ?? []) {
+  for (const matchUpId of matchUpIds) {
     const matchUp = mappedMatchUps?.[matchUpId] ?? teamMatchUp;
-    const sideNumber = matchUp.sides.find(
+    const sideNumber = matchUp.sides?.find(
       ({ participant }: HydratedSide) => participant?.participantId === id,
     )?.sideNumber;
-    const matchScore = matchUp.score?.sets?.[0]?.[`side${sideNumber}Score`] ?? 0;
+    const matchScore = sideScoreOf(matchUp.score?.sets?.[0], sideNumber) ?? 0;
     calcScore += matchScore;
 
     for (const tieMatchUp of matchUp.tieMatchUps ?? []) {
       const { matchUpType, winningSide } = tieMatchUp;
       const wl = (winningSide && (winningSide === sideNumber ? 'w' : 'l')) || '';
-      if (wl) winLoss[matchUpType][wl] += 1;
+      if (wl && isTieMatchUpType(matchUpType)) {
+        winLoss[matchUpType][wl] += 1;
+        recordPlayers({ playerRecords, tieMatchUp, matchUpType, sideNumber, wl });
+      }
       const won = wl === 'w' ? '1' : '0';
       const lost = wl === 'l' ? '1' : '0';
-
-      if (wl) recordPlayers({ playerRecords, tieMatchUp, sideNumber, wl });
 
       if (matchUpType === SINGLES) {
         const pair = singles.length + 1;
@@ -351,9 +406,10 @@ function getTeam({ teamParticipant, teamMatchUp, participantMap, mappedMatchUps,
     { doubles: { childArray: doubles, won: winLoss.DOUBLES.w, lost: winLoss.DOUBLES.l } },
   ];
 
-  const players: any = [];
+  const players: TeamPlayer[] = [];
   let playerIndex = 1;
-  for (const individualParticipantId of teamParticipant.individualParticipantIds) {
+  // a team that enumerates no individuals has no players to report
+  for (const individualParticipantId of teamParticipant.individualParticipantIds ?? []) {
     const mappedParticipant = participantMap?.[individualParticipantId];
     if (mappedParticipant) {
       const { participant } = mappedParticipant;
