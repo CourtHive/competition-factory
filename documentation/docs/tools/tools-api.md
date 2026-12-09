@@ -4,7 +4,7 @@ title: Tools API Reference
 
 Complete reference of all utility functions available in the `tools` module.
 
-```js
+```ts
 import { tools } from 'competition-factory';
 ```
 
@@ -16,7 +16,7 @@ import { tools } from 'competition-factory';
 
 Extract unique values from an array.
 
-```js
+```ts
 const uniqueValues = tools.unique([1, 2, 2, 3, 3, 3]);
 // Result: [1, 2, 3]
 
@@ -27,7 +27,7 @@ const uniqueRounds = tools.unique(matchUps.map((m) => m.roundNumber));
 
 Find common elements between two arrays.
 
-```js
+```ts
 const common = tools.intersection([1, 2, 3], [2, 3, 4]);
 // Result: [2, 3]
 ```
@@ -36,7 +36,7 @@ const common = tools.intersection([1, 2, 3], [2, 3, 4]);
 
 Check if two arrays have any overlapping elements.
 
-```js
+```ts
 const hasOverlap = tools.overlap([1, 2, 3], [3, 4, 5]);
 // Result: true
 ```
@@ -45,7 +45,7 @@ const hasOverlap = tools.overlap([1, 2, 3], [3, 4, 5]);
 
 Randomly shuffle array elements (non-destructive).
 
-```js
+```ts
 const shuffled = tools.shuffleArray([1, 2, 3, 4, 5]);
 ```
 
@@ -53,7 +53,7 @@ const shuffled = tools.shuffleArray([1, 2, 3, 4, 5]);
 
 Select a random element from an array.
 
-```js
+```ts
 const randomItem = tools.randomMember(['A', 'B', 'C', 'D']);
 ```
 
@@ -61,7 +61,7 @@ const randomItem = tools.randomMember(['A', 'B', 'C', 'D']);
 
 Remove and return a random element from an array (destructive).
 
-```js
+```ts
 const arr = [1, 2, 3, 4, 5];
 const item = tools.randomPop(arr); // Returns random item, modifies arr
 ```
@@ -70,7 +70,7 @@ const item = tools.randomPop(arr); // Returns random item, modifies arr
 
 Split an array into chunks of specified size.
 
-```js
+```ts
 const chunks = tools.chunkArray([1, 2, 3, 4, 5, 6], 2);
 // Result: [[1, 2], [3, 4], [5, 6]]
 ```
@@ -79,7 +79,7 @@ const chunks = tools.chunkArray([1, 2, 3, 4, 5, 6], 2);
 
 Distribute array elements into N chunks.
 
-```js
+```ts
 const chunks = tools.chunkByNth([1, 2, 3, 4, 5, 6], 3);
 // Result: [[1, 4], [2, 5], [3, 6]]
 ```
@@ -88,43 +88,43 @@ const chunks = tools.chunkByNth([1, 2, 3, 4, 5, 6], 3);
 
 Split array by varying chunk sizes.
 
-```js
+```ts
 const chunks = tools.chunkSizeProfile([1, 2, 3, 4, 5, 6, 7], [2, 3, 2]);
 // Result: [[1, 2], [3, 4, 5], [6, 7]]
 ```
 
 ### generateRange
 
-Generate an array of numbers from start to end (inclusive).
+Generate an array of numbers from start up to, but not including, end.
 
-```js
+```ts
 const range = tools.generateRange(1, 5);
-// Result: [1, 2, 3, 4, 5]
+// Result: [1, 2, 3, 4]
 ```
 
 ### instanceCount
 
 Count occurrences of each value in an array.
 
-```js
+```ts
 const counts = tools.instanceCount(['A', 'B', 'A', 'C', 'B', 'A']);
 // Result: { A: 3, B: 2, C: 1 }
 ```
 
 ### countValues
 
-Group array indices by their values.
+Group values by how many times each occurs (`groupValues` of `instanceCount`).
 
-```js
+```ts
 const grouped = tools.countValues([10, 20, 10, 30, 20]);
-// Result: { 10: [0, 2], 20: [1, 4], 30: [3] }
+// Result: { 1: ['30'], 2: ['10', '20'] }
 ```
 
 ### groupValues
 
 Group object values by keys.
 
-```js
+```ts
 const grouped = tools.groupValues({ a: 1, b: 2, c: 1 });
 // Result: { 1: ['a', 'c'], 2: ['b'] }
 ```
@@ -133,7 +133,7 @@ const grouped = tools.groupValues({ a: 1, b: 2, c: 1 });
 
 Check if all array elements are numeric.
 
-```js
+```ts
 const isAllNumeric = tools.allNumeric([1, 2, 3]); // true
 const notAllNumeric = tools.allNumeric([1, 'a', 3]); // false
 ```
@@ -142,24 +142,24 @@ const notAllNumeric = tools.allNumeric([1, 'a', 3]); // false
 
 Check if array contains no numeric values.
 
-```js
+```ts
 const noNumbers = tools.noNumeric(['a', 'b', 'c']); // true
 ```
 
 ### noNulls
 
-Remove null and undefined values from array.
+Replace `null` with `undefined` in an array. Nothing is removed: the length is unchanged.
 
-```js
+```ts
 const clean = tools.noNulls([1, null, 2, undefined, 3]);
-// Result: [1, 2, 3]
+// Result: [1, undefined, 2, undefined, 3]
 ```
 
 ### occurrences
 
 Count occurrences of a specific value in array.
 
-```js
+```ts
 const count = tools.occurrences('A', ['A', 'B', 'A', 'C']);
 // Result: 2
 ```
@@ -168,7 +168,7 @@ const count = tools.occurrences('A', ['A', 'B', 'A', 'C']);
 
 Sort a portion of an array (non-destructive).
 
-```js
+```ts
 const sorted = tools.subSort([5, 4, 3, 2, 1], 1, 3, (a, b) => a - b);
 // Result: [5, 2, 3, 4, 1] (sorted indices 1-3)
 ```
@@ -181,7 +181,7 @@ const sorted = tools.subSort([5, 4, 3, 2, 1], 1, 3, (a, b) => a - b);
 
 Create a lookup map from an array of objects.
 
-```js
+```ts
 const participants = [
   { participantId: 'id1', participantName: 'Player 1' },
   { participantId: 'id2', participantName: 'Player 2' },
@@ -194,30 +194,30 @@ const participantsMap = tools.createMap(participants, 'participantId');
 
 Create a filter function that checks for specific attribute values.
 
-```js
+```ts
 const isCompleted = tools.hasAttributeValues({ matchUpStatus: 'COMPLETED' });
 const completedMatchUps = matchUps.filter(isCompleted);
 ```
 
 ### definedAttributes
 
-Extract only defined (non-undefined) attributes from an object.
+Extract only the attributes that are neither `undefined` nor `null`.
 
-```js
+```ts
 const clean = tools.definedAttributes({
   a: 1,
   b: undefined,
   c: null,
   d: 2,
 });
-// Result: { a: 1, c: null, d: 2 }
+// Result: { a: 1, d: 2 }
 ```
 
 ### extractAttributes
 
 Create an extractor function for specific object attributes.
 
-```js
+```ts
 const getName = tools.extractAttributes('participantName');
 const names = participants.map(getName);
 ```
@@ -226,18 +226,17 @@ const names = participants.map(getName);
 
 Convert undefined values to null in an object.
 
-```js
+```ts
 const converted = tools.undefinedToNull({ a: 1, b: undefined });
 // Result: { a: 1, b: null }
 ```
 
 ### generateHashCode
 
-Generate a hash code from an object or string.
+Generate a hash code from an object. Anything that is not an object (a string included) returns `undefined`.
 
-```js
+```ts
 const hash = tools.generateHashCode({ key: 'value' });
-const stringHash = tools.generateHashCode('text');
 ```
 
 ---
@@ -248,7 +247,7 @@ const stringHash = tools.generateHashCode('text');
 
 Check if a number is a power of 2.
 
-```js
+```ts
 tools.isPowerOf2(8); // true
 tools.isPowerOf2(16); // true
 tools.isPowerOf2(12); // false
@@ -258,7 +257,7 @@ tools.isPowerOf2(12); // false
 
 Find the nearest power of 2 to a number.
 
-```js
+```ts
 tools.nearestPowerOf2(10); // 8
 tools.nearestPowerOf2(20); // 16
 ```
@@ -267,7 +266,7 @@ tools.nearestPowerOf2(20); // 16
 
 Find the next power of 2 greater than or equal to a number.
 
-```js
+```ts
 tools.nextPowerOf2(10); // 16
 tools.nextPowerOf2(16); // 16
 ```
@@ -276,7 +275,7 @@ tools.nextPowerOf2(16); // 16
 
 Check if a value can be converted to an integer.
 
-```js
+```ts
 tools.isConvertableInteger('123'); // true
 tools.isConvertableInteger('12.5'); // false
 tools.isConvertableInteger('abc'); // false
@@ -286,7 +285,7 @@ tools.isConvertableInteger('abc'); // false
 
 Check if a value is numeric.
 
-```js
+```ts
 tools.isNumeric(123); // true
 tools.isNumeric('123'); // true
 tools.isNumeric('abc'); // false
@@ -296,7 +295,7 @@ tools.isNumeric('abc'); // false
 
 Check if a number is odd.
 
-```js
+```ts
 tools.isOdd(3); // true
 tools.isOdd(4); // false
 ```
@@ -350,7 +349,7 @@ has one is withheld. A detail without an embargo is unaffected.
 
 To keep the 7.x answer, pass the competition clock, or a fixed instant to make the result reproducible:
 
-```js
+```ts
 const asOf = tools.competitionNow();
 tools.plainDate.isDateInPast('2026-09-09', asOf);
 tools.generateTimeCode(0, asOf);
@@ -362,7 +361,7 @@ tools.dateTime.timeToDate('14:00', asOf);
 A calendar day: no clock, no zone. Takes and returns ISO date strings (`YYYY-MM-DD`); `Date` appears
 only as internal arithmetic.
 
-```js
+```ts
 import { tools } from 'competition-factory';
 
 // The calendar day, whatever the instant was wearing
@@ -390,7 +389,7 @@ Nothing in `plainDate` resolves an offset. Anything that needs one belongs in
 A wall clock: no day, no zone. `14:00` is a `plainTime`; it is not a moment until a day and a zone are
 supplied.
 
-```js
+```ts
 tools.plainTime.extractTime('2026-09-09T14:00'); // '14:00'
 tools.plainTime.extractTime('2026-09-09'); // undefined — no clock to read
 
@@ -408,7 +407,7 @@ Also available: `tidyTime`, `validTimeValue`, `splitTime`, `militaryTime`, `regu
 
 `timeSort` is a comparator, so pass it to `.sort()` rather than calling it directly:
 
-```js
+```ts
 ['14:00', '09:30', '23:15'].sort(tools.plainTime.timeSort);
 // ['09:30', '14:00', '23:15']
 ```
@@ -419,15 +418,16 @@ Object containing date/time utility functions. Spans the calendar-day and wall-c
 table above for which module to prefer in new code. `getUTCdateString`, `timeUTC`, `offsetDate`, `offsetTime` and
 `timeToDate` require their instant; see [The instant is required](#the-instant-is-required-asof).
 
-```js
+```ts
 // Get ISO date string
-const isoDate = tools.dateTime.getIsoDateString(scheduleObject);
+const scheduleObject = { scheduledDate: '2026-01-02', scheduledTime: '10:00' };
+const isoDate = tools.dateTime.getIsoDateString(scheduleObject); // '2026-01-02T10:00'
 
 // Format date
 const formatted = tools.dateTime.formatDate(new Date(), '-', 'YMD');
 
-// Add days to date
-const future = tools.dateTime.addDays(new Date(), 7);
+// Add days to a date string (a Date object is not read: it returns 'NaN-NaN-NaN')
+const future = tools.dateTime.addDays('2026-01-02', 7); // '2026-01-09'
 
 // Get date range
 const dates = tools.generateDateRange('2024-01-01', '2024-01-07');
@@ -437,15 +437,16 @@ const dates = tools.generateDateRange('2024-01-01', '2024-01-07');
 
 Validate that a string is a valid ISO 8601 datetime **with** timezone context (`Z` or `±HH:MM`). Used internally by all publishing methods; also available for pre-validation.
 
-```js
+```ts
+import { tools } from 'competition-factory';
+
 tools.dateTime.isValidEmbargoDate('2024-06-15T10:00:00Z'); // true
 tools.dateTime.isValidEmbargoDate('2024-06-15T10:00:00+05:30'); // true
 tools.dateTime.isValidEmbargoDate('2024-06-15T10:00:00'); // false — no timezone
 tools.dateTime.isValidEmbargoDate('2024-06-15'); // false — date only
 tools.dateTime.isValidEmbargoDate(42); // false — not a string
 
-// Also available as a standalone import
-import { tools } from 'competition-factory';
+// Also available at the top level of tools
 const { isValidEmbargoDate } = tools;
 ```
 
@@ -453,7 +454,7 @@ const { isValidEmbargoDate } = tools;
 
 Generate an array of dates between start and end dates.
 
-```js
+```ts
 const dates = tools.generateDateRange('2024-01-01', '2024-01-05');
 // Result: ['2024-01-01', '2024-01-02', '2024-01-03', '2024-01-04', '2024-01-05']
 ```
@@ -464,7 +465,7 @@ The engine's current instant as a `Date`: the configured clock if [`setClock`](#
 wall clock. Inside an engine call it is the instant that call captured as it began. Always a fresh `Date`. Outside an
 engine call, a configured clock that throws or returns an invalid instant makes `now` throw.
 
-```js
+```ts
 const instant = tools.now();
 ```
 
@@ -485,7 +486,7 @@ Installs the competition clock, `{ nowMs: () => number }`; no argument removes i
 
 The engine's current instant as an ISO 8601 string, the form every record timestamp takes.
 
-```js
+```ts
 const stamp = tools.nowIso(); // '2026-10-01T12:00:00.000Z'
 ```
 
@@ -496,7 +497,7 @@ record reads. Process-wide. Pass an ISO string, epoch milliseconds, a `Date`, or
 argument restores the wall clock. Returns `{ success }`, or `{ error: INVALID_DATE }` for an unparseable instant. The
 same as [`engine.setClock`](../engines/engine-methods.md#setclock).
 
-```js
+```ts
 tools.setClock('2026-10-01T12:00:00.000Z'); // frozen
 tools.setClock(); // wall clock
 ```
@@ -507,7 +508,7 @@ tools.setClock(); // wall clock
 
 Zero-dependency timezone utilities built on `Intl.DateTimeFormat`. These functions handle DST transitions correctly and require no external libraries.
 
-```js
+```ts
 import { tools } from 'competition-factory';
 // All functions are under tools.timeZone
 ```
@@ -516,7 +517,7 @@ import { tools } from 'competition-factory';
 
 Validate that a string is a recognized IANA timezone identifier.
 
-```js
+```ts
 tools.timeZone.isValidIANATimeZone('America/New_York'); // true
 tools.timeZone.isValidIANATimeZone('Europe/London'); // true
 tools.timeZone.isValidIANATimeZone('UTC'); // true
@@ -530,7 +531,7 @@ Used internally to validate `localTimeZone` when creating tournament records.
 
 Returns the UTC offset in minutes for a given IANA timezone at a specific instant. Positive values are east of UTC, negative values are west. The instant is required: a missing or unreadable `date` throws a `RangeError` (8.0.0; 7.x read the clock).
 
-```js
+```ts
 // Winter (EST = UTC-5)
 tools.timeZone.getTimeZoneOffsetMinutes('America/New_York', new Date('2024-01-15T12:00:00Z'));
 // Result: -300
@@ -549,7 +550,7 @@ tools.timeZone.getTimeZoneOffsetMinutes('Not/A/Zone', asOf); // undefined
 tools.timeZone.getTimeZoneOffsetMinutes(undefined, asOf); // undefined
 
 // A missing or unreadable instant throws.
-tools.timeZone.getTimeZoneOffsetMinutes('UTC'); // RangeError
+expect(() => tools.timeZone.getTimeZoneOffsetMinutes('UTC')).toThrow(RangeError);
 ```
 
 **Returns:** offset in minutes, or `undefined` when the zone is absent or unrecognised. **Throws:** `RangeError`
@@ -559,7 +560,7 @@ when `date` is missing or unreadable.
 
 Convert a wall-clock date and time at a specific IANA timezone to a UTC ISO string. Handles DST transitions automatically.
 
-```js
+```ts
 // 3:00 AM Eastern in summer (EDT, UTC-4)
 tools.timeZone.wallClockToUTC('2024-06-20', '03:00', 'America/New_York');
 // Result: '2024-06-20T07:00:00.000Z'
@@ -592,7 +593,7 @@ tools.timeZone.wallClockToUTC('2024-06-20', 'noon', 'America/New_York');
 
 Convert a UTC ISO string to wall-clock date and time in a specific timezone.
 
-```js
+```ts
 tools.timeZone.utcToWallClock('2024-06-20T07:00:00.000Z', 'America/New_York');
 // Result: { date: '2024-06-20', time: '03:00' }
 
@@ -621,7 +622,7 @@ or `INVALID_DATE`.
 
 Convenience wrapper that converts a wall-clock date/time at a timezone to a validated UTC embargo string. The result is guaranteed to pass `isValidEmbargoDate()` and can be passed directly to `publishEvent`, `publishOrderOfPlay`, or `publishParticipants`.
 
-```js
+```ts
 const embargo = tools.timeZone.toEmbargoUTC('2024-06-15', '08:00', 'America/New_York');
 // Result: '2024-06-15T12:00:00.000Z'
 
@@ -651,16 +652,16 @@ engine.publishEvent({
 zoned member of the calendar-intent set (`plainDate`, `plainTime`, `zonedDateTime`). Reach for it when
 you need the raw epoch-millisecond form, or when you need to know **which frame** a conversion used.
 
-```js
+```ts
 import { tools } from 'competition-factory';
 
 // Which frame did this conversion actually use?
 tools.zonedDateTime.zonedWallClockToMs({ date: '2026-07-15', time: '09:00', timeZone: 'America/New_York' });
-// { ms: 1784725200000, source: 'zone' }
+// { ms: 1784120400000, source: 'zone' }
 
 // No zone: the caller's own offset frame, and it says so.
 tools.zonedDateTime.zonedWallClockToMs({ date: '2026-07-15', time: '09:00', utcOffsetMinutes: -240 });
-// { ms: 1784725200000, source: 'offset' }
+// { ms: 1784120400000, source: 'offset' }
 
 // A zone the system cannot honour is REFUSED, not silently replaced.
 tools.zonedDateTime.zonedWallClockToMs({
@@ -671,10 +672,10 @@ tools.zonedDateTime.zonedWallClockToMs({
 });
 // null
 
-tools.zonedDateTime.zonedParts({ ms: 1784725200000, timeZone: 'America/New_York' });
+tools.zonedDateTime.zonedParts({ ms: 1784120400000, timeZone: 'America/New_York' });
 // { date: '2026-07-15', time: '09:00', source: 'zone' }
 
-tools.zonedDateTime.offsetMinutesAt(1784725200000, 'America/New_York'); // -240
+tools.zonedDateTime.offsetMinutesAt(1784120400000, 'America/New_York'); // -240
 tools.zonedDateTime.isZone('America/New_York'); // true — cached, so repeat checks are free
 ```
 
@@ -699,7 +700,7 @@ reads as measured. `source` is returned so the difference is visible in the valu
 
 Generate a unique identifier.
 
-```js
+```ts
 const id = tools.UUID();
 // Result: 'a1b2c3d4-e5f6-7890-abcd-ef1234567890'
 
@@ -716,7 +717,7 @@ source that repeats can produce one (see
 
 Generate multiple unique identifiers at once.
 
-```js
+```ts
 const ids = tools.UUIDS(3);
 // Result: ['uuid1', 'uuid2', 'uuid3']
 
@@ -728,7 +729,7 @@ const prefixedIds = tools.UUIDS(3, 'MATCHUP');
 Generate a six-character code from the instant `asOf`, shifted by `index` hours. `asOf` is required: a missing or
 unreadable `asOf` throws a `RangeError` (8.0.0; 7.x read the clock).
 
-```js
+```ts
 const asOf = tools.competitionNow();
 const code = tools.generateTimeCode(0, asOf);
 const indexedCode = tools.generateTimeCode(5, asOf);
@@ -740,7 +741,7 @@ Create a seeded random function (mulberry32) returning numbers in `[0, 1)`. The 
 stream. The function carries its `seed`, and `state()` returns its current internal state, so
 `createSeededRandom(rng.state())` continues the stream.
 
-```js
+```ts
 const rng = tools.createSeededRandom(7);
 const value = rng(); // same value for seed 7, every run
 ```
@@ -750,7 +751,7 @@ const value = rng(); // same value for seed 7, every run
 The function the engine draws randomness from right now: the configured source if [`setRandomSource`](#setrandomsource)
 has set one, otherwise `Math.random`.
 
-```js
+```ts
 const random = tools.randomSource();
 const value = random();
 ```
@@ -763,7 +764,7 @@ checked at every draw, and a value outside `[0, 1)` throws `DEGENERATE_RANDOM_SO
 `random` parameter still takes precedence. Returns `{ success }`, or `{ error: INVALID_VALUES }` for anything else. The
 same as [`engine.setRandomSource`](../engines/engine-methods.md#setrandomsource).
 
-```js
+```ts
 tools.setRandomSource(7);
 tools.setRandomSource(); // back to Math.random
 ```
@@ -776,16 +777,16 @@ tools.setRandomSource(); // back to Math.random
 
 Numeric sort comparator function.
 
-```js
+```ts
 const sorted = [10, 2, 5, 1].sort(tools.numericSort);
 // Result: [1, 2, 5, 10]
 ```
 
 ### matchUpSort
 
-Sort matchUps by schedule, round, position.
+Sort matchUps by stage, stageSequence, roundNumber and roundPosition. It reads no schedule: use `matchUpScheduleSort` for that.
 
-```js
+```ts
 const sorted = matchUps.sort(tools.matchUpSort);
 ```
 
@@ -793,7 +794,7 @@ const sorted = matchUps.sort(tools.matchUpSort);
 
 Sort matchUps by schedule time.
 
-```js
+```ts
 const sorted = matchUps.sort(tools.matchUpScheduleSort);
 ```
 
@@ -805,7 +806,7 @@ input order for mixed-or-unscheduled inputs. Use this when the caller has
 already pre-sorted by the canonical `matchUpSort` order and only wants
 chronological refinement layered on top (e.g. Garman → Pro hand-off).
 
-```js
+```ts
 const sorted = matchUps.sort(tools.matchUpChronologicalSort);
 ```
 
@@ -815,8 +816,8 @@ Sort draw structures by stage, size, and sequence. See [dedicated page](./struct
 the `deprioritizeCompleted` option works: a round robin container is read through its groups, and a
 matchUp that will never be played (a BYE, as well as ABANDONED, CANCELLED and DEAD_RUBBER) counts as done.
 
-```js
-const sorted = structures.sort(tools.structureSort);
+```ts
+const sorted = drawDefinition.structures.sort(tools.structureSort);
 ```
 
 ---
@@ -827,16 +828,20 @@ const sorted = structures.sort(tools.structureSort);
 
 Create a deep copy of a JSON object. See [dedicated page](./make-deep-copy.md).
 
-```js
-const copy = tools.makeDeepCopy(object);
-const copyWithExtensions = tools.makeDeepCopy(object, true); // Flatten extensions
+```ts
+const copy = tools.makeDeepCopy(tournamentRecord);
+const copyWithExtensions = tools.makeDeepCopy(tournamentRecord, true); // Flatten extensions
 ```
 
 ### JSON2CSV
 
 Convert JSON array to CSV format. See [dedicated page](./json-to-csv.mdx).
 
-```js
+```ts
+const arrayOfObjects = [
+  { id: 1, name: 'Ada', score: '6-1 6-1' },
+  { id: 2, name: 'Grace', score: '6-4 7-5' },
+];
 const csv = tools.JSON2CSV(arrayOfObjects, {
   columnAccessors: ['id', 'name', 'score'],
   columnMap: { id: 'ID', name: 'Name', score: 'Score' },
@@ -847,7 +852,7 @@ const csv = tools.JSON2CSV(arrayOfObjects, {
 
 Flatten a nested JSON object.
 
-```js
+```ts
 const flat = tools.flattenJSON(
   {
     a: { b: { c: 1 } },
@@ -859,11 +864,16 @@ const flat = tools.flattenJSON(
 
 ### attributeFilter
 
-Create a filter function for object attributes.
+Copy only the attributes a template names. It returns an object, not a filter function: `source` is the object to
+read and `template` names the attributes to keep (nested objects keep their own named attributes). Without a
+`template`, `source` itself is returned.
 
-```js
-const filter = tools.attributeFilter({ matchUpStatus: 'COMPLETED' });
-const completed = matchUps.filter(filter);
+```ts
+const summary = tools.attributeFilter({
+  source: matchUp,
+  template: { matchUpId: true, roundNumber: true, sides: { sideNumber: true } },
+});
+// Result: { matchUpId, roundNumber, sides: [{ sideNumber: 1 }, { sideNumber: 2 }] }
 ```
 
 ### canonicalJson
@@ -873,7 +883,7 @@ numbers and strings serialised as `JSON.stringify` does. Two values with the sam
 `undefined` property is omitted and `toJSON` is honoured, as with `JSON.stringify`. Throws for a value with no JSON form
 at the top level (`undefined`, a function, a symbol), and for a non-finite number or a bigint anywhere.
 
-```js
+```ts
 const text = tools.canonicalJson({ b: 1, a: [true, null] });
 // Result: '{"a":[true,null],"b":1}'
 ```
@@ -882,7 +892,7 @@ const text = tools.canonicalJson({ b: 1, a: [true, null] });
 
 Parse JSON text and re-serialise it with [`canonicalJson`](#canonicaljson): the canonical form of any JSON text.
 
-```js
+```ts
 const text = tools.canonicalizeJsonText('{ "b": 1, "a": 2 }');
 // Result: '{"a":2,"b":1}'
 ```
@@ -895,7 +905,7 @@ const text = tools.canonicalizeJsonText('{ "b": 1, "a": 2 }');
 
 Convert a constant-case string to readable format.
 
-```js
+```ts
 const readable = tools.constantToString('SINGLE_ELIMINATION');
 // Result: 'Single Elimination'
 ```
@@ -909,7 +919,7 @@ const readable = tools.constantToString('SINGLE_ELIMINATION');
 Return every matchUp in a tournament record to its **stored** shape, in place. Use it on a record assembled from
 query output — `getEventData`, `allTournamentMatchUps({ inContext: true })`, a public API payload — before saving it.
 
-```js
+```ts
 const { success } = tools.dehydrateMatchUps({ tournamentRecord });
 
 // a record assembled from query output that no longer marks its matchUps `hasContext`
@@ -941,7 +951,7 @@ Return a copy of a tournament record without the tieFormats a 7.x write left on 
 and structures. 8.0.0 refuses to generate over such a tieFormat (`INVALID_TIE_FORMAT`, with `context.location`
 naming the event, draw definition or structure that holds it), so clean a stored record once before generating on it.
 
-```js
+```ts
 const { tournamentRecord: cleaned, removed } = tools.removeNonTeamTieFormats({ tournamentRecord });
 // removed: [{ eventId }, { eventId, drawId }, { eventId, drawId, structureId }, ...]
 ```
@@ -961,7 +971,7 @@ in: the first-class value when it is defined, otherwise the legacy extension's v
 query makes; use it only where no engine method returns the attribute. See
 [Migrating to 5.0.0](/docs/migration-5.0.0#mode-agnostic-read-helper).
 
-```js
+```ts
 const flightProfile = tools.firstClassOrExtension({
   element: event,
   attribute: 'flightProfile', // the first-class field
@@ -973,9 +983,9 @@ const flightProfile = tools.firstClassOrExtension({
 
 Generate color-coded console output of match schedule.
 
-```js
+```ts
 tools.visualizeScheduledMatchUps({
-  scheduledMatchUps,
+  scheduledMatchUps: matchUps,
   showGlobalLogs: true,
 });
 ```
@@ -984,7 +994,7 @@ tools.visualizeScheduledMatchUps({
 
 Use `tools.scoring.parseScoreString(scoreString, options)` to read a score in side order. The default returns the same set array as `scoreGovernor.parseScoreString({ scoreString, matchUpFormat })`. Pass `strict: true` to require a format, consume every token and check each set as a finished set under that format. A score may contain only the sets finished so far.
 
-```js
+```ts
 import { tools } from 'competition-factory';
 
 const options = { matchUpFormat: 'SET3-S:6/TB7-F:TB10', strict: true };
@@ -1009,15 +1019,16 @@ On refusal, `error.code` is the factory error code, `reason` identifies the cate
 
 ## Reads of Data You Hold
 
-These domain tools read only the params they are passed and leave them unchanged. Each is also an engine method, where
-the engine supplies the loaded tournament record.
+These domain tools read only the params they are passed and leave them unchanged. Each except
+`tools.standings.validateTallyPolicy` is also an engine method, where the engine supplies the loaded tournament record;
+`validateTallyPolicy` has no engine route.
 
 ### tools.matchUps.getMatchUpContextIds
 
 The `drawId`, `eventId`, `structureId` and `tournamentId` of the matchUp with `matchUpId`, found in in-context
 `matchUps` you hold. See [getMatchUpContextIds](/docs/implementation/records/getMatchUpContextIds).
 
-```js
+```ts
 import { tools } from 'competition-factory';
 
 const { drawId, eventId, structureId, tournamentId } = tools.matchUps.getMatchUpContextIds({ matchUps, matchUpId });
@@ -1029,7 +1040,8 @@ The matchUps of `orderedMatchUpIds`, in that order, that are still to be schedul
 BYE side and matchUps already timed are left out. With `matchUpNotBeforeTimes`, `matchUpMap` groups them by tournament
 and draw. See [getMatchUpsToSchedule](/docs/implementation/scheduling/getMatchUpsToSchedule).
 
-```js
+```ts
+const orderedMatchUpIds = matchUps.map((matchUp) => matchUp.matchUpId); // your scheduling order
 const { matchUpsToSchedule, matchUpMap } = tools.matchUps.getMatchUpsToSchedule({ matchUps, orderedMatchUpIds });
 ```
 
@@ -1038,7 +1050,7 @@ const { matchUpsToSchedule, matchUpMap } = tools.matchUps.getMatchUpsToSchedule(
 The registration facts that apply to an event: the event's `registrationProfile` merged over the tournament's, field by
 field. See [getEffectiveRegistrationProfile](/docs/implementation/records/getEffectiveRegistrationProfile).
 
-```js
+```ts
 const { entriesClose, entryUrl } = tools.entries.getEffectiveRegistrationProfile({ event, tournamentRecord });
 ```
 
@@ -1047,7 +1059,7 @@ const { entriesClose, entryUrl } = tools.entries.getEffectiveRegistrationProfile
 The entry fees that apply to an event, most specific selector first. See
 [getEventEntryFees](/docs/implementation/records/getEventEntryFees).
 
-```js
+```ts
 const fees = tools.entries.getEventEntryFees({ event, tournamentRecord });
 ```
 
@@ -1057,9 +1069,10 @@ Checks a round robin tally policy against the rules that `attachPolicies` and `v
 saved, so you can check one before saving it. Returns `{ valid: true }`, or `INVALID_VALUES` with every failing rule
 in `context.errors`. See [Validation](/docs/policies/roundRobinTallyPolicy#validation).
 
-```js
+```ts
 import { tools } from 'competition-factory';
 
+const tallyPolicy = { groupOrderKey: 'matchUpsWon', tallyDirectives: [{ attribute: 'matchUpsPct' }] };
 const { valid, error, context } = tools.standings.validateTallyPolicy({ tallyPolicy });
 ```
 
@@ -1073,7 +1086,13 @@ How a link in `drawDefinition.links` TRAVERSES: by finishing position or by roun
 
 True for a `POSITION` link, and for a `WINNER` link out of a round robin (a `CONTAINER`) that names `source.finishingPositions`.
 
-```js
+```ts
+// a link of drawDefinition.links: here the group finishers of a round robin feed a playoff
+const link = {
+  linkType: 'POSITION',
+  source: { structureId: 'round-robin', finishingPositions: [1] },
+  target: { structureId: 'playoff', roundNumber: 1, feedProfile: 'DRAW' },
+};
 const groupFinishersCross = tools.traversesByFinishingPosition(link, drawDefinition);
 ```
 
@@ -1081,7 +1100,13 @@ const groupFinishersCross = tools.traversesByFinishingPosition(link, drawDefinit
 
 True for a `WINNER` or `LOSER` link that carries the winners or losers of a round: every one that is not the above.
 
-```js
+```ts
+// a link of drawDefinition.links: here the first-round losers of the main structure feed a consolation
+const link = {
+  linkType: 'LOSER',
+  source: { structureId: 'main', roundNumber: 1 },
+  target: { structureId: 'consolation', roundNumber: 1, feedProfile: 'TOP_DOWN' },
+};
 const roundCrosses = tools.traversesByRound(link, drawDefinition);
 ```
 
@@ -1089,7 +1114,13 @@ const roundCrosses = tools.traversesByRound(link, drawDefinition);
 
 True for a `WINNER` link that traverses by round: what match-by-match advancement follows.
 
-```js
+```ts
+// a link of drawDefinition.links: here the round-two winners of a qualifying structure feed the main draw
+const link = {
+  linkType: 'WINNER',
+  source: { structureId: 'qualifying', roundNumber: 2 },
+  target: { structureId: 'main', roundNumber: 1, feedProfile: 'DRAW' },
+};
 const advancesRoundWinners = tools.isRoundWinnerLink(link, drawDefinition);
 ```
 
@@ -1101,7 +1132,7 @@ source left out, such as a loser who declined a consolation and was recorded as 
 
 It reads a `drawDefinition` and the draw's in-context matchUps that the caller holds, rather than engine state.
 
-```js
+```ts
 const { matchUps: inContextDrawMatchUps } = tournamentEngine.allDrawMatchUps({ drawId, inContext: true });
 const { targetMatchUps, targetLinks, error } = tools.positionTargets({
   inContextDrawMatchUps,
@@ -1127,7 +1158,8 @@ not used.
 
 What part of a record an executionQueue reads and may write: the union of its methods' footprints.
 
-```js
+```ts
+const outcome = { winningSide: 1, scoreString: '6-3 6-4' };
 const footprint = tools.getMutationFootprint({
   methods: [{ method: 'setMatchUpStatus', params: { drawId, matchUpId, outcome } }],
 });
@@ -1162,7 +1194,11 @@ footprint is asked for one tournament at a time (below).
 
 With several tournaments loaded, pass `tournamentId` to get that tournament's part of the queue, once per tournament:
 
-```js
+```ts
+const methods = [{ method: 'setMatchUpStatus', params: { tournamentId, drawId, matchUpId } }];
+const tournamentIds = [tournamentId, 'another-tournament'];
+const activeTournamentId = tournamentId;
+
 const footprints = Object.fromEntries(
   tournamentIds.map((tournamentId) => [
     tournamentId,
@@ -1192,7 +1228,10 @@ matchUp schedule methods (`addMatchUpScheduleItems`, `addMatchUpScheduledDate`, 
 The partial record a footprint names, as one record the engine can load: a copy of the shell with only the footprint's
 drawDefinitions (inside their own events) and participants.
 
-```js
+```ts
+const footprint = tools.getMutationFootprint({
+  methods: [{ method: 'setMatchUpStatus', params: { drawId, matchUpId } }],
+});
 const partial = tools.reduceRecordToFootprint({ tournamentRecord, footprint });
 ```
 
@@ -1205,7 +1244,7 @@ const partial = tools.reduceRecordToFootprint({ tournamentRecord, footprint });
 An additive query-load planner using the same shard shape, reducer and engine guard as mutation footprints. It
 calls no engine and makes no action decisions. The server still invokes the canonical factory query on loaded state.
 
-```js
+```ts
 const params = { eventId, drawId, matchUpId };
 const footprint = tools.getQueryFootprint({ methods: [{ method: 'matchUpActions', params }] });
 // { tournament: false, shards: ['shell', 'draw', 'eventDraws', 'participants'],
@@ -1244,34 +1283,41 @@ The following functions are available through **governors**, not the tools modul
 
 ### From queryGovernor
 
-```js
+```ts
 import { queryGovernor } from 'competition-factory';
 
 // Find extension by name
-const { extension } = queryGovernor.findExtension({ element, name });
+const { extension } = queryGovernor.findExtension({ element: tournamentRecord, name: 'flightProfile' });
 
 // Get time item
-const { timeItem } = queryGovernor.getTimeItem({ element, itemType });
+const { timeItem } = queryGovernor.getTimeItem({ element: participants[0], itemType: 'SCALE.RANKING.SINGLES.WTN' });
 ```
 
-### From matchUpGovernor
+## Also on governors
 
-```js
-import { matchUpGovernor } from 'competition-factory';
+These two are in the tools module, and their governor copies remain:
+
+### calculateWinCriteria
+
+`tools.formats.calculateWinCriteria`, also `matchUpGovernor.calculateWinCriteria`.
+
+```ts
+import { tools } from 'competition-factory';
 
 // Calculate win criteria for tieFormats
-const { valueGoal } = matchUpGovernor.calculateWinCriteria({
-  collectionDefinitions,
-});
+const collectionDefinitions = [{ collectionId: 'singles', matchUpType: 'SINGLES', matchUpCount: 3, matchUpValue: 1 }];
+const { valueGoal } = tools.formats.calculateWinCriteria({ collectionDefinitions });
 ```
 
-### From scoreGovernor
+### checkScoreHasValue
 
-```js
-import { scoreGovernor } from 'competition-factory';
+`tools.scoring.checkScoreHasValue`, also `scoreGovernor.checkScoreHasValue`.
+
+```ts
+import { tools } from 'competition-factory';
 
 // Check if score has value
-const hasValue = scoreGovernor.checkScoreHasValue({ matchUp });
+const hasValue = tools.scoring.checkScoreHasValue({ matchUp });
 ```
 
 ---

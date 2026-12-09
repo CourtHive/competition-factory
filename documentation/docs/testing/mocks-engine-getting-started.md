@@ -16,7 +16,7 @@ npm install competition-factory
 
 ## Basic Import
 
-```js
+```ts
 import { mocksEngine } from 'competition-factory';
 ```
 
@@ -26,7 +26,7 @@ The package has no `mocksEngine` subpath and no default export; import it by nam
 
 The simplest way to generate a tournament:
 
-```js
+```ts
 const { tournamentRecord } = mocksEngine.generateTournamentRecord();
 ```
 
@@ -39,7 +39,7 @@ This creates a tournament with:
 
 ### Inspecting the Result
 
-```js
+```ts
 const { tournamentRecord } = mocksEngine.generateTournamentRecord();
 
 console.log(tournamentRecord);
@@ -60,7 +60,7 @@ console.log(tournamentRecord);
 
 To create a tournament with a draw structure:
 
-```js
+```ts
 const { tournamentRecord, drawIds, eventIds } = mocksEngine.generateTournamentRecord({
   drawProfiles: [{ drawSize: 16 }],
 });
@@ -75,7 +75,7 @@ This creates:
 
 ### Working with the Generated Draw
 
-```js
+```ts
 import { tournamentEngine } from 'competition-factory';
 
 const { tournamentRecord, drawIds } = mocksEngine.generateTournamentRecord({
@@ -94,7 +94,7 @@ console.log(`Generated ${matchUps.length} matchUps`); // 15 matchUps for 16-draw
 
 You can automatically load the tournament into the engine during generation:
 
-```js
+```ts
 const { tournamentRecord, drawIds } = mocksEngine.generateTournamentRecord({
   drawProfiles: [{ drawSize: 16 }],
   setState: true, // Automatically calls tournamentEngine.setState(tournamentRecord)
@@ -107,7 +107,7 @@ console.log(`Generated ${matchUps.length} matchUps`);
 
 This is equivalent to:
 
-```js
+```ts
 const { tournamentRecord } = mocksEngine.generateTournamentRecord({
   drawProfiles: [{ drawSize: 16 }],
 });
@@ -118,7 +118,7 @@ tournamentEngine.setState(tournamentRecord);
 
 Generate a tournament with multiple draws:
 
-```js
+```ts
 const { tournamentRecord, drawIds, eventIds } = mocksEngine.generateTournamentRecord({
   drawProfiles: [
     { drawSize: 32, eventType: 'SINGLES' },
@@ -136,7 +136,7 @@ Each draw creates a separate event with appropriate participants.
 
 Control the number and type of participants:
 
-```js
+```ts
 const { tournamentRecord } = mocksEngine.generateTournamentRecord({
   participantsProfile: {
     participantsCount: 100,
@@ -156,7 +156,7 @@ This creates:
 
 Generate tournament infrastructure:
 
-```js
+```ts
 const { tournamentRecord, venueIds } = mocksEngine.generateTournamentRecord({
   drawProfiles: [{ drawSize: 16 }],
   venueProfiles: [
@@ -172,7 +172,7 @@ const { tournamentRecord, venueIds } = mocksEngine.generateTournamentRecord({
 
 Generate a tournament with completed matches:
 
-```js
+```ts
 const { tournamentRecord } = mocksEngine.generateTournamentRecord({
   drawProfiles: [
     {
@@ -192,7 +192,7 @@ const { tournamentRecord } = mocksEngine.generateTournamentRecord({
 
 Or complete all matches automatically:
 
-```js
+```ts
 const { tournamentRecord } = mocksEngine.generateTournamentRecord({
   drawProfiles: [
     {
@@ -207,7 +207,7 @@ const { tournamentRecord } = mocksEngine.generateTournamentRecord({
 
 ### Testing Specific Draw Types
 
-```js
+```ts
 const { tournamentRecord } = mocksEngine.generateTournamentRecord({
   drawProfiles: [
     {
@@ -222,7 +222,7 @@ const { tournamentRecord } = mocksEngine.generateTournamentRecord({
 
 For easier debugging and test readability:
 
-```js
+```ts
 const { tournamentRecord } = mocksEngine.generateTournamentRecord({
   drawProfiles: [
     {
@@ -235,7 +235,7 @@ const { tournamentRecord } = mocksEngine.generateTournamentRecord({
 
 ### Setting Tournament Dates
 
-```js
+```ts
 const { tournamentRecord } = mocksEngine.generateTournamentRecord({
   startDate: '2024-06-01',
   endDate: '2024-06-07',
@@ -246,30 +246,32 @@ const { tournamentRecord } = mocksEngine.generateTournamentRecord({
 ## Understanding MatchUp Hydration
 
 When retrieving matchUps from the engine, you can control how much data is included using the `inContext` parameter.
+`allTournamentMatchUps` hydrates by default (`inContext` defaults to `true`); pass `inContext: false` for the stored
+matchUps.
 
 ### Basic MatchUp Data
 
-Without context, matchUps contain only the core data structure:
+With `inContext: false`, matchUps contain only the core data structure as it is stored:
 
-```js
+```ts
 const { tournamentRecord } = mocksEngine.generateTournamentRecord({
   drawProfiles: [{ drawSize: 16 }],
   setState: true,
 });
 
 // Get basic matchUps (not hydrated)
-const { matchUps } = tournamentEngine.allTournamentMatchUps();
+const { matchUps } = tournamentEngine.allTournamentMatchUps({ inContext: false });
 
 console.log(matchUps[0]);
-// Contains: matchUpId, roundNumber, sides with participantIds, etc.
-// Missing: event details, draw context, participant details, etc.
+// Contains: matchUpId, roundNumber, drawPositions, etc.
+// Missing: sides, event details, draw context, participant details, etc.
 ```
 
 ### Fully Hydrated MatchUps with inContext
 
-When you specify `inContext: true`, matchUps are **fully hydrated** with contextualized data:
+With `inContext: true` (the default), matchUps are **fully hydrated** with contextualized data:
 
-```js
+```ts
 const { matchUps } = tournamentEngine.allTournamentMatchUps({
   inContext: true, // Returns fully hydrated matchUps
 });
@@ -282,9 +284,8 @@ Now includes:
 - structureName, roundName
 - venueAbbreviation, courtName
 - participant objects with full details (not just IDs)
-- potentialParticipants for future rounds
-- schedule conflicts and warnings
 - And much more contextual information
+(potentialParticipants for future rounds are added only with nextMatchUps: true)
 */
 ```
 
@@ -300,7 +301,7 @@ Use `inContext: true` when you need:
 
 ### Common Pattern: Context for Scheduling
 
-```js
+```ts
 const { tournamentRecord } = mocksEngine.generateTournamentRecord({
   drawProfiles: [{ drawSize: 16 }],
   venueProfiles: [{ courtsCount: 4 }],
@@ -324,7 +325,7 @@ const result = tournamentEngine.proAutoSchedule({
 
 ### Vitest Example
 
-```js
+```ts
 import { mocksEngine } from 'competition-factory';
 import { tournamentEngine } from 'competition-factory';
 import { expect, it, describe } from 'vitest';
@@ -355,7 +356,7 @@ describe('Competition Management', () => {
 
 Enable detailed error reporting during testing:
 
-```js
+```ts
 mocksEngine.devContext(true).generateTournamentRecord({
   drawProfiles: [{ drawSize: 16 }],
 });
@@ -367,7 +368,7 @@ This provides more detailed error messages and validation during generation.
 
 ### 1. Testing Draw Generation Logic
 
-```js
+```ts
 const { tournamentRecord } = mocksEngine.generateTournamentRecord({
   drawProfiles: [
     {
@@ -381,7 +382,7 @@ const { tournamentRecord } = mocksEngine.generateTournamentRecord({
 
 ### 2. Testing Scheduling Logic
 
-```js
+```ts
 const { tournamentRecord } = mocksEngine.generateTournamentRecord({
   drawProfiles: [{ drawSize: 16 }],
   venueProfiles: [{ courtsCount: 4 }],
@@ -403,7 +404,7 @@ const result = tournamentEngine.proAutoSchedule({
 
 ### 3. Testing Scoring Logic
 
-```js
+```ts
 const { tournamentRecord } = mocksEngine.generateTournamentRecord({
   drawProfiles: [
     {
@@ -425,7 +426,7 @@ const { tournamentRecord } = mocksEngine.generateTournamentRecord({
 
 Pass a numeric `nonRandom` value to seed a deterministic PRNG that replaces all random decisions during generation. The same seed always produces identical results; different seeds produce different but equally reproducible results.
 
-```js
+```ts
 // Same seed always produces identical tournament
 const result1 = mocksEngine.generateTournamentRecord({
   nonRandom: 42,
