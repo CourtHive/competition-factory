@@ -109,7 +109,9 @@ describe('when nothing should move', () => {
 
   test('a RATING ladder has no movement machinery, and says so rather than failing', () => {
     // The early return the ordering seam exists for: positionAssignments is a projection there.
-    const { drawDefinition, structure } = ladder({ ordering: RATING, movement: SWAP });
+    // External ratings (`dynamicRating: false`): with the Dynamic default a result rates the
+    // players instead, which needs a tournamentRecord (ladderDynamicRatingDefault.test.ts).
+    const { drawDefinition, structure } = ladder({ ordering: RATING, movement: SWAP, dynamicRating: false });
     playedMatchUp({ structure, challenger: 'p4', defender: 'p2' });
     const result: any = moveOnResult({ drawDefinition, structure });
 
