@@ -22,7 +22,7 @@ export default function MatchUpFormatDemo() {
           // Create description
           const description = document.createElement('div');
           description.style.marginBottom = '1em';
-          description.style.color = '#666';
+          description.style.color = 'var(--ifm-color-emphasis-700)';
           description.innerHTML =
             'Configure matchUp format codes interactively. ' +
             'Choose the number of sets, scoring format, tiebreak rules, and final set variations. ' +
@@ -55,11 +55,11 @@ export default function MatchUpFormatDemo() {
                   const header = document.createElement('div');
                   header.style.marginBottom = '1em';
                   header.style.padding = '1em';
-                  header.style.backgroundColor = '#f0f0f0';
+                  header.style.backgroundColor = 'var(--ifm-color-emphasis-200)';
                   header.style.borderRadius = '4px';
                   header.innerHTML = `
                     <strong style="font-size: 1.2em;">Match Format Code</strong><br/>
-                    <code style="font-size: 1.1em; background: #fff; padding: 0.5em; display: inline-block; margin-top: 0.5em; border-radius: 3px;">
+                    <code style="font-size: 1.1em; background: var(--ifm-background-color); padding: 0.5em; display: inline-block; margin-top: 0.5em; border-radius: 3px;">
                       ${matchUpFormat}
                     </code>
                   `;
