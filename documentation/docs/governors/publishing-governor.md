@@ -19,7 +19,7 @@ Removed from this governor in 8.0.0: [`isVisiblyPublished`](/docs/implementation
 
 The **Publishing Governor** provides methods for controlling the public visibility of tournament information through publish state management. These methods work in conjunction with [Time Items](../concepts/timeItems.md) to track what's published and when.
 
-```js
+```ts
 import { publishingGovernor } from 'competition-factory';
 ```
 
@@ -33,15 +33,16 @@ Returns publishing details for tournament, event(s), and/or draws, enabling quer
 
 ### Return All Publish State
 
-```js
+```ts
 const { publishState } = engine.getPublishState();
 
 // Tournament-level state
-const participantsPublished = publishState.tournament.participants.published;
-const orderOfPlayPublished = publishState.tournament.orderOfPlay.published;
+// (a component that has never been published has no entry)
+const participantsPublished = publishState.tournament.participants?.published;
+const orderOfPlayPublished = publishState.tournament.orderOfPlay?.published;
 
 // Event-level state (accessed by eventId)
-const eventState = publishState['eventId'].status;
+const eventState = publishState[eventId].status;
 const {
   published, // boolean - is event published?
   publishedDrawIds, // array of published draw IDs
@@ -54,13 +55,13 @@ const {
 Every read is taken from one publish status key, `PUBLIC` unless `status` names another. See
 [Status Keys](../concepts/publishing/publishing-status-keys.md).
 
-```js
+```ts
 const { publishState } = engine.getPublishState({ status: 'INTERNAL' });
 ```
 
 ### Query Specific Event
 
-```js
+```ts
 const { publishState } = engine.getPublishState({ eventId });
 const eventPublished = publishState.status.published;
 const publishedDraws = publishState.status.publishedDrawIds;
@@ -68,7 +69,7 @@ const publishedDraws = publishState.status.publishedDrawIds;
 
 ### Query Specific Draw
 
-```js
+```ts
 const { publishState } = engine.getPublishState({ drawId });
 const drawPublished = publishState.status.published;
 
@@ -81,7 +82,7 @@ const drawPublishDetail = publishState.status.drawDetail;
 
 When embargoes are present, the return includes an `embargoes` array summarizing all active and expired embargoes across the tournament:
 
-```js
+```ts
 const { publishState } = engine.getPublishState();
 
 // publishState.embargoes is present when any embargoes exist
@@ -92,12 +93,12 @@ publishState.embargoes?.forEach(({ type, id, embargo, embargoActive }) => {
 
 Each entry in the `embargoes` array:
 
-| Field           | Type    | Description                                                                                    |
-| --------------- | ------- | ---------------------------------------------------------------------------------------------- |
-| `type`          | string  | `'draw'`, `'stage'`, `'structure'`, `'scheduledRound'`, `'orderOfPlay'`, or `'participants'`   |
-| `id`            | string? | Identifier for the element. Absent for tournament-level types (`orderOfPlay`, `participants`). |
-| `embargo`       | string  | ISO 8601 timestamp                                                                             |
-| `embargoActive` | boolean | `true` if the embargo is still in the future                                                   |
+| Field           | Type    | Description                                                                                                                                                                                                                 |
+| --------------- | ------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `type`          | string  | `'draw'`, `'stage'`, `'structure'`, `'scheduledRound'`, `'information'`, `'orderOfPlay'`, `'orderOfPlayDate'`, or `'participants'`                                                                                          |
+| `id`            | string? | `drawId` (`draw`), `drawId:stage` (`stage`), `structureId` (`structure`), `structureId:round<roundNumber>` (`scheduledRound`), or the date (`orderOfPlayDate`). Absent for `information`, `orderOfPlay` and `participants`. |
+| `embargo`       | string  | ISO 8601 timestamp                                                                                                                                                                                                          |
+| `embargoActive` | boolean | `true` if the embargo is still in the future                                                                                                                                                                                |
 
 :::note
 `getPublishState` intentionally **ignores** embargo timestamps when determining publish status. This is for admin/reporting use — embargoed elements appear as "published" so admin UIs can display their configuration correctly. See [Embargo: Admin vs Public Behavior](../concepts/publishing/publishing-embargo.md#admin-vs-public-behavior) for details.
@@ -117,12 +118,12 @@ Each entry in the `embargoes` array:
 
 ## bulkUpdatePublishedEventIds
 
-Updates which events are marked as published across multiple events simultaneously. Used for bulk publish state management.
+A query, despite its name: it changes nothing. Given outcomes that name an `eventId` and a `drawId`, returns which of those events have at least one of the named draws published.
 
-```js
-const result = engine.bulkUpdatePublishedEventIds({
+```ts
+const { publishedEventIds, eventIdPublishedDrawIdsMap } = engine.bulkUpdatePublishedEventIds({
   tournamentRecord, // required
-  publishedEventIds, // array of eventIds to mark as published
+  outcomes: [{ eventId, drawId }], // required - outcomes missing either eventId or drawId are ignored
 });
 ```
 
@@ -130,12 +131,21 @@ const result = engine.bulkUpdatePublishedEventIds({
 
 ```ts
 {
-  success: boolean;
-  updatedCount?: number;
+  publishedEventIds: string[]; // events with at least one named draw published
+  eventIdPublishedDrawIdsMap: { [eventId: string]: string[] }; // every drawId the outcomes name, per eventId
 }
 ```
 
-**Purpose:** Efficiently update publish status for multiple events at once, typically during tournament-wide publish operations.
+**Purpose:** Determine which of the events a batch of outcomes touches are published for those outcomes' draws.
+
+**Use Case:** After bulk scoring at end of day, identify and republish only the affected published events rather than all events.
+
+```ts
+const { publishedEventIds } = engine.bulkUpdatePublishedEventIds({ tournamentRecord, outcomes: [{ eventId, drawId }] });
+publishedEventIds.forEach((eventId) => {
+  engine.publishEvent({ eventId });
+});
+```
 
 ---
 
@@ -143,16 +153,17 @@ const result = engine.bulkUpdatePublishedEventIds({
 
 Returns comprehensive data for all events in a tournament, formatted for public display.
 
-```js
-const { eventsData, tournamentInfo, venuesData } = engine.getAllEventData({
+```ts
+const { allEventData } = engine.getAllEventData({
   tournamentRecord, // required
-  policyDefinitions, // optional - privacy policies to apply
+  policyDefinitions: POLICY_PRIVACY_DEFAULT, // optional - privacy policies to apply
 });
+const { eventsData, tournamentInfo, venuesData } = allEventData;
 
-// eventsData structure
+// eventsData structure: each entry is the event's eventInfo, with drawsData and publish added
 eventsData.forEach((event) => {
-  console.log(event.eventInfo); // Event details
-  console.log(event.scheduleTiming); // Timing information
+  console.log(event.eventName); // Event details
+  console.log(event.publish); // Event publish status
   event.drawsData.forEach((draw) => {
     console.log(draw.drawInfo);
     console.log(draw.matchUps); // Categorized matchUps
@@ -164,21 +175,24 @@ eventsData.forEach((event) => {
 
 ```ts
 {
-  eventsData: Array<{
-    eventInfo: EventInfo;
-    scheduleTiming: any;
-    drawsData: Array<{
-      drawInfo: DrawInfo;
-      matchUps: {
-        abandonedMatchUps: MatchUp[];
-        completedMatchUps: MatchUp[];
-        upcomingMatchUps: MatchUp[];
-        pendingMatchUps: MatchUp[];
-      };
-    }>;
-  }>;
-  tournamentInfo: TournamentInfo;
-  venuesData: Venue[];
+  allEventData: {
+    eventsData: Array<
+      EventInfo & {
+        drawsData: Array<{
+          drawInfo: { drawId; drawName; matchUpFormat; updatedAt };
+          matchUps: {
+            abandonedMatchUps: MatchUp[];
+            completedMatchUps: MatchUp[];
+            upcomingMatchUps: MatchUp[];
+            pendingMatchUps: MatchUp[];
+          };
+        }>;
+        publish?: EventPublishStatus;
+      }
+    >;
+    tournamentInfo: TournamentInfo;
+    venuesData: Venue[];
+  };
 }
 ```
 
@@ -188,16 +202,16 @@ eventsData.forEach((event) => {
 
 ## getCourtInfo
 
-Returns detailed information about a specific court, including availability and bookings.
+Returns the public attributes of a specific court. Availability and bookings are never included.
 
-```js
+```ts
 const { courtInfo } = engine.getCourtInfo({
   courtId, // required
   tournamentRecord, // required
 });
 
 console.log(courtInfo.courtName);
-console.log(courtInfo.dateAvailability);
+console.log(courtInfo.surfaceCategory);
 ```
 
 **Returns:**
@@ -206,10 +220,16 @@ console.log(courtInfo.dateAvailability);
 {
   courtInfo: {
     courtId: string;
-    courtName: string;
-    venueId: string;
-    dateAvailability?: DateAvailability[];
-    // ... other court properties
+    courtName?: string;
+    altitude?: number;
+    courtDimensions?: string;
+    latitude?: string;
+    longitude?: string;
+    surfaceCategory?: SurfaceCategoryUnion;
+    surfaceType?: string;
+    surfacedDate?: Date | string;
+    pace?: string;
+    notes?: string;
   };
 }
 ```
@@ -224,15 +244,15 @@ Returns comprehensive draw data including structures, matchUps, and participant 
 
 Every `matchUp` carries its progression links (`winnerMatchUpId`, and `loserMatchUpId` where a loser link leaves its structure), including in a draw that does not store them: they are derived onto a copy of the draw, and the record is not changed.
 
-```js
+```ts
 const { drawInfo, structures } = engine.getDrawData({
   drawDefinition, // required
   tournamentRecord, // required
-  event, // required
-  usePublishState, // optional boolean - respect publish state
-  includePositionAssignments, // optional boolean - include draw positions
-  policyDefinitions, // optional - privacy policies
-  inContext, // optional boolean - add context to matchUps
+  event, // required when usePublishState is true (or pass eventPublishState)
+  usePublishState: true, // optional boolean - respect publish state
+  includePositionAssignments: true, // optional boolean - include draw positions
+  policyDefinitions: POLICY_PRIVACY_DEFAULT, // optional - privacy policies
+  inContext: true, // optional boolean, defaults to true - add context to matchUps
 });
 ```
 
@@ -281,17 +301,17 @@ const { drawInfo, structures } = engine.getDrawData({
 
 Returns comprehensive event data including all draws, participants, and matchUps, formatted for public display.
 
-```js
+```ts
 const { eventData, participants } = engine.getEventData({
   eventId, // required (or event object)
   tournamentRecord, // required
-  usePublishState, // optional boolean - respect publish state
-  hydrateParticipants, // optional boolean - add full participant details
-  includePositionAssignments, // optional boolean - include draw positions
-  participantsProfile, // optional - control participant data included
-  policyDefinitions, // optional - privacy policies
-  contextProfile, // optional - control matchUp context
-  allParticipantResults, // optional boolean - include all results
+  usePublishState: true, // optional boolean - respect publish state
+  hydrateParticipants: true, // optional boolean - add full participant details
+  includePositionAssignments: true, // optional boolean - include draw positions
+  participantsProfile: { withISO2: true }, // optional - control participant data included
+  policyDefinitions: POLICY_PRIVACY_DEFAULT, // optional - privacy policies
+  contextProfile: { withCompetitiveness: true }, // optional - control matchUp context
+  allParticipantResults: true, // optional boolean - include all results
 });
 ```
 
@@ -343,13 +363,14 @@ const { eventData, participants } = engine.getEventData({
 Returns the publish status object recorded for an event. The status object itself is returned, not wrapped in a
 key; nothing (`undefined`) when the event has never been published.
 
-```js
+```ts
+engine.publishEvent({ eventId });
 const eventPublishStatus = engine.getEventPublishStatus({
   eventId, // required
-  status, // optional - defaults to PUBLIC
+  status: 'PUBLIC', // optional - defaults to PUBLIC
 });
 
-const drawDetail = eventPublishStatus.drawDetails?.[drawId];
+const drawDetail = eventPublishStatus?.drawDetails?.[drawId];
 console.log(drawDetail?.publishingDetail?.published); // boolean - whether the draw is published
 console.log(drawDetail?.stageDetails); // per-stage details, if any
 console.log(drawDetail?.structureDetails); // per-structure details, if any
@@ -385,14 +406,14 @@ console.log(drawDetail?.structureDetails); // per-structure details, if any
 On `tools.publishing` in 8.0.0 (positional arguments; the publishing governor and the engines no longer carry it).
 Computes per-round visibility state (hidden / embargoed) for a draw structure. Used by clients to determine which rounds should be visually hidden (beyond `roundLimit`) or marked as embargoed when rendering a draw.
 
-```js
+```ts
 const { publishState } = engine.getPublishState({ event });
 const structureDetail = publishState?.status?.drawDetails?.[drawId]?.structureDetails?.[structureId];
 
 const roundVisibility = tools.publishing.getRoundVisibilityState(
   structureDetail,
   matchUps, // array of matchUp objects — only roundNumber is read
-  asOf, // the instant to judge embargoes against: a Date or ISO string
+  new Date(), // asOf: the instant to judge embargoes against, a Date or ISO string
 );
 
 // roundVisibility is Record<number, { hidden?: boolean; embargoed?: boolean }> | undefined
@@ -450,9 +471,9 @@ throws. In 7.x it fell back to the competition clock.
 Returns publish status for tournament-level items (participants, order of play). The status object itself is
 returned, not wrapped in a key; an empty object (`{}`) when nothing has been published.
 
-```js
+```ts
 const publishStatus = engine.getTournamentPublishStatus({
-  status, // optional - defaults to PUBLIC
+  status: 'PUBLIC', // optional - defaults to PUBLIC
 });
 
 console.log(publishStatus.participants?.published); // boolean
@@ -490,19 +511,19 @@ On `tools.publishing` in 8.0.0 (positional arguments; the publishing governor an
 Returns `true` if a publishing detail has an active embargo — i.e., the `embargo` field is a valid ISO date string
 after `asOf`.
 
-```js
+```ts
 import { tools } from 'competition-factory';
 
 const { publishState } = engine.getPublishState({ event });
 const drawDetail = publishState?.status?.drawDetails?.[drawId]?.publishingDetail;
 
+const asOf = new Date(); // the instant to judge the embargo against
 if (tools.publishing.isEmbargoed(drawDetail, asOf)) {
   console.log('Draw is under embargo until', drawDetail.embargo);
 }
 
 // Also works with scheduled round details
-const roundDetail =
-  publishState?.status?.drawDetails?.[drawId]?.structureDetails?.[structureId]?.scheduledRounds?.[roundNumber];
+const roundDetail = publishState?.status?.drawDetails?.[drawId]?.structureDetails?.[structureId]?.scheduledRounds?.[1]; // round 1
 
 if (tools.publishing.isEmbargoed(roundDetail, asOf)) {
   console.log('Round schedule is embargoed');
@@ -534,22 +555,22 @@ published one without an embargo. It never throws. In 7.x it fell back to the co
 ## isVisiblyPublished
 
 Use `tools.publishing.isVisiblyPublished(detail, asOf)` with an explicit read instant. `asOf` is required: when it is
-missing or unreadable the check withholds and returns `false` (nothing visible); it never throws. See
+missing or unreadable the check withholds where an embargo exists, returning `false` for an embargoed detail and `true`
+for a published one without an embargo; it never throws. See
 [the migration reference](/docs/implementation/records/isVisiblyPublished).
 
 ## getVenueData
 
 Returns formatted venue data for public display.
 
-```js
+```ts
 const { venueData } = engine.getVenueData({
   venueId, // required
   tournamentRecord, // required
 });
 
 console.log(venueData.venueName);
-console.log(venueData.courts); // Array of court objects
-console.log(venueData.venueAddress);
+console.log(venueData.courtsInfo); // Array of courtInfo objects (see getCourtInfo)
 ```
 
 **Returns:**
@@ -558,11 +579,9 @@ console.log(venueData.venueAddress);
 {
   venueData: {
     venueId: string;
-    venueName: string;
+    venueName?: string;
     venueAbbreviation?: string;
-    courts: Court[];
-    venueAddress?: Address;
-    // ... other venue properties
+    courtsInfo: CourtInfo[]; // as returned by getCourtInfo
   };
 }
 ```
@@ -584,62 +603,64 @@ Publishes event draws and structures with fine-grained control over visibility. 
 - Privacy policy application
 - Subscription notification with prepared payload
 
-```js
-const { eventData } = engine.publishEvent({
-  eventId, // required — event to publish (resolved by engine)
+`engine.publishEvent(params)` returns `{ success, eventData }`; its parameters:
+
+```ts
+{
+  eventId: string; // required — event to publish (resolved by engine)
 
   // Draw selection (choose one approach)
-  drawIdsToAdd, // optional array — publish specific draws
-  drawIdsToRemove, // optional array — unpublish specific draws
-  drawIds, // optional array — publish only these draws (alternative to add/remove)
-  drawDetails, // optional object — granular per-draw control (see below)
+  drawIdsToAdd?: string[]; // publish specific draws
+  drawIdsToRemove?: string[]; // unpublish specific draws
+  drawIds?: string[]; // publish only these draws (alternative to add/remove)
+  drawDetails?: { [drawId: string]: DrawPublishingDetails }; // granular per-draw control (see below)
 
   // Data preparation
-  includePositionAssignments, // optional boolean — include positionAssignments in eventData
-  eventDataParams, // optional object — params for getEventData (not persisted in publish state)
-  policyDefinitions, // optional — privacy policies to apply
-  returnEventData, // optional boolean — return eventData even without PUBLISH_EVENT subscription
+  includePositionAssignments?: boolean; // include positionAssignments in eventData
+  eventDataParams?: Partial<GetEventDataArgs>; // params for getEventData (not persisted in publish state)
+  policyDefinitions?: PolicyDefinitions; // privacy policies to apply
+  returnEventData?: boolean; // return eventData even without PUBLISH_EVENT subscription
 
   // State management
-  removePriorValues, // optional boolean — clear previous timeItems
-  status, // optional string — publish status key, defaults to 'PUBLIC'
-});
+  removePriorValues?: boolean; // clear previous timeItems
+  status?: string; // publish status key, defaults to 'PUBLIC'
+}
 ```
 
 ### Publishing Patterns
 
 #### Publish All Draws in Event
 
-```js
+```ts
 engine.publishEvent({ eventId });
 ```
 
 #### Publish Specific Draws (Flights)
 
-```js
+```ts
 // Shorthand
 engine.publishEvent({
   eventId,
-  drawIdsToAdd: ['drawId1', 'drawId2'],
+  drawIdsToAdd: [drawId], // e.g. the event's flights, by drawId
 });
 
 // Remove draws from publication
 engine.publishEvent({
   eventId,
-  drawIdsToRemove: ['drawId3'],
+  drawIdsToRemove: [drawId],
 });
 ```
 
 #### Publish by Stage
 
-```js
+```ts
 import { drawDefinitionConstants } from 'competition-factory';
 
 engine.publishEvent({
   eventId,
   drawDetails: {
     [drawId]: {
-      stagesToAdd: [stageConstants.QUALIFYING],
+      stagesToAdd: [drawDefinitionConstants.QUALIFYING],
       publishingDetail: { published: true },
     },
   },
@@ -648,7 +669,7 @@ engine.publishEvent({
 
 #### Round-by-Round Publishing
 
-```js
+```ts
 // Publish only first round of a structure
 engine.publishEvent({
   eventId,
@@ -684,7 +705,7 @@ engine.publishEvent({
 
 Use `scheduledRounds` within `structureDetails` for fine-grained control over which rounds' matchUps appear in the schedule. This is separate from `roundLimit` bracket filtering (which only applies to AD_HOC draws).
 
-```js
+```ts
 // Embargo round 2 schedule, explicitly hide round 3; round 1 unlisted → passes through
 engine.publishEvent({
   eventId,
@@ -720,7 +741,7 @@ engine.publishEvent({
 
 Embargo allows content to be marked as published but **hidden from public queries** until a specified time. The embargo field accepts an ISO 8601 timestamp string. Embargoes can be applied at draw, stage, and structure levels.
 
-```js
+```ts
 const embargoTime = new Date('2024-06-15T10:00:00Z').toISOString();
 
 // Draw-level embargo — entire draw hidden until embargo passes
@@ -774,7 +795,7 @@ Embargoed content is automatically visible once the system clock passes the emba
 
 #### Publishing with Privacy Policies
 
-```js
+```ts
 import { policyConstants } from 'competition-factory';
 
 const privacyPolicy = {
@@ -802,7 +823,7 @@ const { eventData } = engine.publishEvent({
 Event data parameters are **not persisted** in publish state. Client applications must pass their own parameters when querying with `usePublishState: true`.
 :::
 
-```js
+```ts
 // Server-side publishing
 const { eventData } = engine.publishEvent({
   eventId,
@@ -839,19 +860,19 @@ Publishes event seeding information separately from draw structures, enabling fl
 - Update seeding without re-publishing entire draw
 - Different scales for different stages
 
-```js
+```ts
 engine.publishEventSeeding({
   eventId, // required
 
   // Scale selection
-  seedingScaleNames, // optional - array of scale names, or a map of them, e.g. { MAIN: 'U18' }
-  stageSeedingScaleNames, // optional - { MAIN: 'scale1', QUALIFYING: 'scale2' }
+  seedingScaleNames: ['U18'], // optional - array of scale names, or a map of them, e.g. { MAIN: 'U18' }
+  stageSeedingScaleNames: { MAIN: 'U18', QUALIFYING: 'U16' }, // optional - a scale name per stage
 
   // Draw selection
-  drawIds, // optional - publish specific draws only
+  drawIds: [drawId], // optional - publish specific draws only
 
   // State management
-  removePriorValues, // optional boolean - clear previous timeItems
+  removePriorValues: true, // optional boolean, defaults to true - clear previous timeItems
 });
 ```
 
@@ -859,13 +880,13 @@ engine.publishEventSeeding({
 
 #### Publish All Seeding
 
-```js
+```ts
 engine.publishEventSeeding({ eventId });
 ```
 
 #### Publish Specific Scales
 
-```js
+```ts
 engine.publishEventSeeding({
   eventId,
   seedingScaleNames: ['U18', 'WTN'],
@@ -879,7 +900,7 @@ removes them by name.
 
 #### Different Scales per Stage
 
-```js
+```ts
 engine.publishEventSeeding({
   eventId,
   stageSeedingScaleNames: {
@@ -891,7 +912,7 @@ engine.publishEventSeeding({
 
 #### Publish Specific Flights
 
-```js
+```ts
 engine.publishEventSeeding({
   eventId,
   drawIds: ['flight1', 'flight2'],
@@ -911,13 +932,13 @@ Publishes scheduled matchUps (Order of Play), controlling visibility of which ma
 - Coordinate releases with media partners
 - Publish each day's schedule separately
 
-```js
+```ts
 engine.publishOrderOfPlay({
-  scheduledDates, // optional - array of dates to publish
-  eventIds, // optional - array of events to publish
-  embargo, // optional - ISO 8601 timestamp; schedule hidden until this time
-  dateEmbargoes, // optional - { 'YYYY-MM-DD': ISO 8601 timestamp }; each date hidden until its own time
-  removePriorValues, // optional boolean - clear previous timeItems
+  scheduledDates: ['2026-06-01', '2026-06-02'], // optional - array of dates to publish
+  eventIds: [eventId], // optional - array of events to publish
+  embargo: '2026-06-01T08:00:00Z', // optional - ISO 8601 timestamp; schedule hidden until this time
+  dateEmbargoes: { '2026-06-02': '2026-06-01T20:00:00Z' }, // optional - each date hidden until its own time
+  removePriorValues: true, // optional boolean - clear previous timeItems
 });
 ```
 
@@ -925,13 +946,13 @@ engine.publishOrderOfPlay({
 
 #### Publish All Scheduled MatchUps
 
-```js
+```ts
 engine.publishOrderOfPlay();
 ```
 
 #### Publish Specific Dates
 
-```js
+```ts
 engine.publishOrderOfPlay({
   scheduledDates: ['2024-06-15', '2024-06-16'],
 });
@@ -939,7 +960,7 @@ engine.publishOrderOfPlay({
 
 #### Publish Specific Events
 
-```js
+```ts
 engine.publishOrderOfPlay({
   eventIds: ['singles-main', 'doubles-main'],
 });
@@ -947,7 +968,7 @@ engine.publishOrderOfPlay({
 
 #### Daily Publication
 
-```js
+```ts
 // Each morning, publish that day's schedule
 const today = new Date().toISOString().split('T')[0];
 
@@ -959,7 +980,7 @@ engine.publishOrderOfPlay({
 
 #### publishOrderOfPlay with Embargo
 
-```js
+```ts
 // Schedule becomes visible after 6pm the evening before
 engine.publishOrderOfPlay({
   scheduledDates: ['2024-06-15'],
@@ -971,7 +992,7 @@ When embargoed, [`competitionScheduleMatchUps`](/docs/governors/query-governor#c
 
 #### publishOrderOfPlay with a Release Time per Date
 
-```js
+```ts
 // Every date is published; each one appears at 6pm the evening before it
 engine.publishOrderOfPlay({
   dateEmbargoes: {
@@ -987,7 +1008,7 @@ A date whose embargo has not passed is withheld from `dateMatchUps`; the other d
 
 #### Replace All Previous Publications
 
-```js
+```ts
 engine.publishOrderOfPlay({
   scheduledDates: ['2024-06-15'],
   eventIds: ['singles-main'],
@@ -997,7 +1018,7 @@ engine.publishOrderOfPlay({
 
 **Query Published Schedules**:
 
-```js
+```ts
 const { dateMatchUps } = engine.competitionScheduleMatchUps({
   usePublishState: true, // Only returns published matchUps
 });
@@ -1018,10 +1039,10 @@ Publishes the tournament participant list, controlling when participant informat
 - Coordinate announcements with promotional campaigns
 - Staged announcements (wildcards separate from direct acceptances)
 
-```js
+```ts
 engine.publishParticipants({
-  embargo, // optional - ISO 8601 timestamp; participant list hidden until this time
-  removePriorValues, // optional boolean - clear previous timeItems
+  embargo: '2026-05-25T09:00:00Z', // optional - ISO 8601 timestamp; participant list hidden until this time
+  removePriorValues: true, // optional boolean - clear previous timeItems
 });
 ```
 
@@ -1029,13 +1050,13 @@ engine.publishParticipants({
 
 #### Publish Participants
 
-```js
+```ts
 engine.publishParticipants();
 ```
 
 #### publishParticipants with Embargo
 
-```js
+```ts
 // Participant list visible after 9am on June 10th
 engine.publishParticipants({
   embargo: '2024-06-10T09:00:00Z',
@@ -1046,7 +1067,7 @@ engine.publishParticipants({
 
 #### Replace Previous Publication
 
-```js
+```ts
 engine.publishParticipants({
   removePriorValues: true,
 });
@@ -1068,11 +1089,11 @@ Publishing information **never opens registration**. The registration window is
 `registrationProfile.entriesOpen` / `entriesClose`, which this does not read or change — a tournament can be
 public for weeks before registration opens.
 
-```js
+```ts
 engine.publishTournamentInfo({
-  eventIds, // optional - scope the events listed; omitted lists every event, including events added later
-  embargo, // optional ISO date string - announce on a date; withheld from listings until then
-  removePriorValues, // optional boolean - clear previous timeItems
+  eventIds: [eventId], // optional - scope the events listed; omitted lists every event, including events added later
+  embargo: '2026-05-01T09:00:00Z', // optional ISO date string - announce on a date; withheld from listings until then
+  removePriorValues: true, // optional boolean - clear previous timeItems
 });
 ```
 
@@ -1088,7 +1109,7 @@ happens, which means nothing has to run at midnight for the tournament to appear
 
 Read publication intent from the loaded tournament and use `getTournamentVisibleFrom` for its listing time:
 
-```js
+```ts
 engine.publishTournamentInfo({ embargo: '2027-01-15T09:00:00Z' });
 const { publishState } = engine.getPublishState();
 const published = publishState.tournament.status.published; // true immediately
@@ -1112,7 +1133,9 @@ lifts _is_ the announcement.
 
 ### publishTournamentInfo Examples
 
-```js
+```ts
+const [singlesEventId, doublesEventId] = tournamentRecord.events.map((event) => event.eventId);
+
 // announce the tournament and list all of its events
 engine.publishTournamentInfo();
 
@@ -1132,11 +1155,11 @@ information already published, scoped to the proposal's events.
 
 Sets display configuration for event data, controlling which attributes are visible for specific draws and dates. See examples: [Display Settings](../concepts/publishing/publishing-participants.md#display-settings).
 
-```js
+```ts
 engine.setEventDisplay({
   eventId, // required
-  displaySettings, // required - display configuration object
-  removePriorValues, // optional boolean - clear previous settings
+  displaySettings: { draws: { default: { participantAttributes: { participantName: true } } } }, // required
+  removePriorValues: true, // optional boolean - clear previous settings
 });
 ```
 
@@ -1148,16 +1171,16 @@ engine.setEventDisplay({
 
 Removes event from public visibility. Triggers `UNPUBLISH_EVENT` subscription notification. See examples: [Unpublishing Events](../concepts/publishing/publishing-events.md#unpublishing-events).
 
-```js
+```ts
 engine.unPublishEvent({
   eventId, // required
-  removePriorValues, // optional boolean, defaults to true
+  removePriorValues: true, // optional boolean, defaults to true
 });
 ```
 
 ### unPublishEvent Examples
 
-```js
+```ts
 // Unpublish event (removes timeItems)
 engine.unPublishEvent({ eventId });
 
@@ -1181,11 +1204,11 @@ engine.unPublishEvent({
 
 Removes seeding information from public visibility. See examples: [Unpublishing Seeding](../concepts/publishing/publishing-seeding.md#unpublishing-seeding).
 
-```js
+```ts
 engine.unPublishEventSeeding({
   eventId, // required
-  stages, // optional - array of stages to unpublish
-  removePriorValues, // optional boolean, defaults to true
+  stages: [MAIN], // optional - array of stages to unpublish
+  removePriorValues: true, // optional boolean, defaults to true
 });
 ```
 
@@ -1193,16 +1216,18 @@ engine.unPublishEventSeeding({
 
 #### Unpublish All Seeding
 
-```js
+```ts
 engine.unPublishEventSeeding({ eventId });
 ```
 
 #### Unpublish Specific Stages
 
-```js
+```ts
+import { drawDefinitionConstants } from 'competition-factory';
+
 engine.unPublishEventSeeding({
   eventId,
-  stages: [stageConstants.MAIN, stageConstants.QUALIFYING],
+  stages: [drawDefinitionConstants.MAIN, drawDefinitionConstants.QUALIFYING],
 });
 ```
 
@@ -1218,15 +1243,15 @@ engine.unPublishEventSeeding({
 
 Removes Order of Play from public visibility. See examples: [Unpublishing Order of Play](../concepts/publishing/publishing-order-of-play.md#unpublishing-order-of-play).
 
-```js
+```ts
 engine.unPublishOrderOfPlay({
-  removePriorValues, // optional boolean, defaults to true
+  removePriorValues: true, // optional boolean, defaults to true
 });
 ```
 
 ### unPublishOrderOfPlay Examples
 
-```js
+```ts
 // Unpublish all schedules
 engine.unPublishOrderOfPlay();
 
@@ -1249,15 +1274,15 @@ engine.unPublishOrderOfPlay({
 
 Removes participant list from public visibility. See examples: [Unpublishing Participants](../concepts/publishing/publishing-participants.md#unpublishing-participants).
 
-```js
+```ts
 engine.unPublishParticipants({
-  removePriorValues, // optional boolean, defaults to true
+  removePriorValues: true, // optional boolean, defaults to true
 });
 ```
 
 ### unPublishParticipants Examples
 
-```js
+```ts
 // Unpublish participants
 engine.unPublishParticipants();
 ```
@@ -1270,9 +1295,9 @@ Withdraws the tournament's information publish. The tournament stays published w
 an event with a published draw, the order of play, the participant list — is still published; when none is,
 `UNPUBLISH_TOURNAMENT` is emitted alongside `UNPUBLISH_TOURNAMENT_INFO`.
 
-```js
+```ts
 engine.unPublishTournamentInfo({
-  removePriorValues, // optional boolean, defaults to true
+  removePriorValues: true, // optional boolean, defaults to true
 });
 ```
 
@@ -1288,7 +1313,7 @@ engine.unPublishTournamentInfo({
 
 ### Subscription-Based Publishing
 
-```js
+```ts
 import { topicConstants } from 'competition-factory';
 
 const subscriptions = {
@@ -1319,7 +1344,9 @@ engine.devContext({ subscriptions });
 
 ### Database Synchronization
 
-```js
+<!-- docs-fences:partial — one member of the subscriptions object above; database and cache are the application's own -->
+
+```ts
 [topicConstants.PUBLISH_ORDER_OF_PLAY]: async (payload) => {
   const { dateMatchUps } = payload;
   await database.updatePublishedSchedule(dateMatchUps);
@@ -1329,7 +1356,9 @@ engine.devContext({ subscriptions });
 
 ### Cache Management
 
-```js
+<!-- docs-fences:partial — one member of the subscriptions object above; cache is the application's own -->
+
+```ts
 [topicConstants.UNPUBLISH_EVENT]: (payload) => {
   const { eventId } = payload;
   cache.invalidate(`event:${eventId}`);

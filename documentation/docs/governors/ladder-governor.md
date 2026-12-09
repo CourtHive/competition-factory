@@ -8,7 +8,7 @@ See the [8.0.0 transition index](/docs/implementation/engine-api-transition-8) f
 
 :::
 
-```js
+```ts
 import { ladderGovernor } from 'competition-factory';
 ```
 
@@ -23,9 +23,31 @@ has more than one structure). Called on the governor directly, a method takes th
 `tournamentRecord` instead. Times are always **supplied by the caller** as ISO strings (`issuedAt`, `respondedAt`,
 `asOf`, ...): no ladder method reads a clock, and expiry is derived from those instants rather than stored.
 
-```js
-tournamentEngine.addLadderParticipant({ drawId, participantId, addedAt });
-tournamentEngine.issueChallenge({ drawId, challengerParticipantId, defenderParticipantId, issuedAt });
+```ts
+const { tournamentRecord } = mocksEngine.generateTournamentRecord({
+  drawProfiles: [{ drawId: 'ladder', drawType: 'LADDER', drawSize: 4 }],
+  setState: true,
+});
+const drawId = 'ladder';
+const [defenderParticipantId, challengerParticipantId] = tournamentRecord.participants.map((p) => p.participantId);
+
+// both seated: the first at rank 1, the second at rank 2
+tournamentEngine.addLadderParticipant({
+  drawId,
+  participantId: defenderParticipantId,
+  addedAt: '2026-06-01T09:00:00Z',
+});
+tournamentEngine.addLadderParticipant({
+  drawId,
+  participantId: challengerParticipantId,
+  addedAt: '2026-06-01T09:05:00Z',
+});
+tournamentEngine.issueChallenge({
+  drawId,
+  challengerParticipantId,
+  defenderParticipantId,
+  issuedAt: '2026-06-02T09:00:00Z',
+});
 const standing = tournamentEngine.getLadderStanding({ drawId });
 ```
 

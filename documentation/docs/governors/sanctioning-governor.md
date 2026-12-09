@@ -8,7 +8,7 @@ See the [8.0.0 transition index](/docs/implementation/engine-api-transition-8) f
 
 :::
 
-```js
+```ts
 import { sanctioningGovernor } from 'competition-factory';
 ```
 
@@ -90,8 +90,11 @@ CRUD operations for event proposals within a sanctioning record.
 Transitions `DRAFT` → `SUBMITTED`. Validates endorsement if required by policy. Snapshots the policy version.
 
 ```ts
-{ sanctioningRecord; sanctioningPolicy?: SanctioningPolicy; submittedBy?: string }
+{ sanctioningRecord; sanctioningPolicy?: SanctioningPolicy; priorSanctioningRecords?: SanctioningRecord[]; submittedBy?: string }
 ```
+
+When `priorSanctioningRecords` are supplied, submission is refused with `OUTSTANDING_COMPLIANCE` if any of them has
+compliance status `ISSUES_FLAGGED` or a required compliance item that is `OVERDUE`.
 
 ---
 
@@ -171,13 +174,14 @@ Endorsement sub-workflow.
 
 ```ts
 // Request
-requestEndorsement(params: { sanctioningRecord; endorserId: string; endorserName?: string; endorserContact?: PersonReference })
+requestEndorsement(params: { sanctioningRecord; endorserId: string; endorserName?: string; endorserContact?: PersonReference;
+  endorsementLevel?: number; prerequisiteEndorserId?: string })
 
-// Endorse
-endorseApplication(params: { sanctioningRecord; endorserNotes?: string; conditions?: string[] })
+// Endorse — endorserId selects which endorsement; omitted, the first endorsement is used
+endorseApplication(params: { sanctioningRecord; endorserId?: string; endorserNotes?: string; conditions?: string[] })
 
-// Decline
-declineEndorsement(params: { sanctioningRecord; declineReason?: string })
+// Decline — endorserId as for endorseApplication
+declineEndorsement(params: { sanctioningRecord; endorserId?: string; declineReason?: string })
 ```
 
 ---
@@ -211,8 +215,12 @@ Opens (or adjusts) public registration on a proposal **before** a `tournamentRec
 Generates a `tournamentRecord` from an `APPROVED` sanctioning record and transitions to `ACTIVE`. Reuses the `tournamentId` and per-event `eventId`s already assigned by [`openProposalRegistration`](#openproposalregistration) — so registrations collected before activation remain valid — otherwise mints new ids.
 
 ```ts
-{ sanctioningRecord; sanctioningPolicy?: SanctioningPolicy; venues?: Venue[] }
+{ sanctioningRecord; sanctioningPolicy?: SanctioningPolicy; venues?: Venue[]; uuids?: string[] }
 ```
+
+`uuids` is an optional pool of ids for the generated compliance-checklist items, consumed in order; supply it when
+item identity must survive a replay. A pool shorter than the number of applicable post-event requirements returns
+`INSUFFICIENT_UUIDS` before anything is minted.
 
 **Venues.** Pass `venues` to materialize canonical venues onto the generated `tournamentRecord` —
 typically pulled by the caller from a facility registry for the facility the sanctioning record was
@@ -234,7 +242,8 @@ Supplied `venues` always win over the proposal description.
 [`getEventEntrySpace`](/docs/governors/entries-governor#getevententryspace) counts acceptance places from them
 until a draw is generated.
 
-**Returns:** `{ success, tournamentRecord }`
+**Returns:** `{ success, tournamentRecord, unresolvedTransits? }` — `unresolvedTransits` lists any proposed facility
+transits that could not be resolved onto the activated venues.
 
 ---
 
@@ -294,6 +303,18 @@ Transitions `POST_EVENT` → `ISSUES_FLAGGED`.
 ```ts
 { sanctioningRecord; transitionedBy?: string; reason?: string }
 ```
+
+---
+
+### checkComplianceDeadlines
+
+Marks `PENDING` compliance items whose `deadline` has passed as `OVERDUE` and recomputes the compliance status.
+
+```ts
+{ sanctioningRecord; asOfDate?: string } // asOfDate defaults to now
+```
+
+**Returns:** `{ success, overdueCount }` — `COMPLIANCE_NOT_APPLICABLE` when the record has no compliance.
 
 ---
 

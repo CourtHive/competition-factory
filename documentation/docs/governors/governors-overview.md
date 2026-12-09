@@ -37,17 +37,21 @@ The governor architecture provides:
 - Provide middleware hooks
 - Execute governor methods against managed state
 
-```js
+```ts
 import { tournamentEngine } from 'competition-factory';
 import { scheduleGovernor, publishingGovernor } from 'competition-factory';
+
+const scheduleDate = '2026-06-01';
+const matchUpIds = matchUps.filter((m) => m.drawId === drawId && m.roundNumber === 1).map((m) => m.matchUpId);
 
 // Engine approach (stateful, convenient)
 tournamentEngine.setState(tournamentRecord);
 tournamentEngine.scheduleMatchUps({ scheduleDate, matchUpIds });
 
-// Governor approach (stateless, functional)
+// Governor approach (stateless, functional): the caller passes what the engine would supply,
+// here the competition-level tournamentRecords
 scheduleGovernor.scheduleMatchUps({
-  tournamentRecord,
+  tournamentRecords: { [tournamentRecord.tournamentId]: structuredClone(tournamentRecord) },
   scheduleDate,
   matchUpIds,
 });
@@ -217,7 +221,7 @@ export (the availability governor is retired in 8.0.0)
 **[Report Governor](./report-governor.md)** - Reporting and analytics
 
 - Unified report API: `getAvailableReports`, `generateReport`, `buildReportContext`
-- 13 registered reports across 6 categories (Entries, Draws, MatchUps, Participants, Scheduling, Audit)
+- 16 registered reports across 6 categories (Entries, Draws, MatchUps, Participants, Scheduling, Audit)
 - Consistent `{ reportId, columns, rows, summary }` output shape for all reports
 - Entry status, draw structure, venue utilization, match results, competitiveness, participant results, seeding performance, team statistics
 
@@ -270,40 +274,52 @@ export (the availability governor is retired in 8.0.0)
 
 **Use**: [Tournament Governor](./tournament-governor.md) + [Generation Governor](./generation-governor.md)
 
-```js
+```ts
 // Create tournament
-const tournament = tournamentEngine.newTournamentRecord({ ... });
+tournamentEngine.newTournamentRecord({
+  tournamentName: 'Club Championship',
+  startDate: '2026-06-01',
+  endDate: '2026-06-07',
+});
 
 // Add participants
+const { participants } = mocksEngine.generateParticipants({ participantsCount: 32 });
 tournamentEngine.addParticipants({ participants });
 
-// Generate draw
-tournamentEngine.generateDrawDefinition({
-  eventId,
+// Add an event with its entries
+const participantIds = participants.map((p) => p.participantId);
+const { event } = tournamentEngine.addEvent({ event: { eventName: 'Singles' } });
+tournamentEngine.addEventEntries({ eventId: event.eventId, participantIds });
+
+// Generate draw, then add it to the event
+const { drawDefinition } = tournamentEngine.generateDrawDefinition({
+  eventId: event.eventId,
   drawSize: 32,
-  seedsCount: 8
+  seedsCount: 8,
 });
+tournamentEngine.addDrawDefinition({ eventId: event.eventId, drawDefinition });
 ```
 
 #### Schedule MatchUps
 
 **Use**: [Venue Governor](./venue-governor.md) + [Schedule Governor](./schedule-governor.md)
 
-```js
+```ts
 // Setup venues
-tournamentEngine.addVenue({ venue });
-tournamentEngine.addCourt({ venueId, court });
+const { venue } = tournamentEngine.addVenue({ venue: { venueName: 'Riverside Club' } });
+const { court } = tournamentEngine.addCourt({ venueId: venue.venueId, court: { courtName: 'Court 1' } });
 
 // Define availability
 tournamentEngine.modifyCourt({
-  courtId,
-  modifications: { dateAvailability: [...] }
+  courtId: court.courtId,
+  modifications: { dateAvailability: [{ startTime: '08:00', endTime: '20:00' }] },
 });
 
 // Schedule
+const matchUpIds = matchUps.filter((m) => m.drawId === drawId && m.roundNumber === 1).map((m) => m.matchUpId);
 tournamentEngine.scheduleMatchUps({
-  scheduleDate: '2024-06-15',
-  matchUpIds
+  scheduleDate: '2026-06-01',
+  matchUpIds,
 });
 ```
 
@@ -311,7 +327,7 @@ tournamentEngine.scheduleMatchUps({
 
 **Use**: [MatchUp Governor](./matchup-governor.md) + [Score Governor](./score-governor.md)
 
-```js
+```ts
 // Set outcome
 tournamentEngine.setMatchUpStatus({
   matchUpId,
@@ -332,7 +348,7 @@ tournamentEngine.setMatchUpStatus({
 
 **Use**: [Publishing Governor](./publishing-governor.md)
 
-```js
+```ts
 // Publish event
 tournamentEngine.publishEvent({ eventId });
 
@@ -349,7 +365,7 @@ tournamentEngine.publishEventSeeding({ eventId });
 
 **Use**: [Query Governor](./query-governor.md)
 
-```js
+```ts
 // Get event data for display
 const { eventData } = tournamentEngine.getEventData({
   eventId,
@@ -369,7 +385,7 @@ const { matchUps } = tournamentEngine.allTournamentMatchUps();
 
 **Use**: [Policy Governor](./policy-governor.md)
 
-```js
+```ts
 import { TEMPLATE_SEEDING_ITF } from '@courthive/competition-catalogue';
 import { fixtures } from 'competition-factory';
 
@@ -423,25 +439,23 @@ Most governor methods accept:
 
 Governor methods typically return:
 
-```js
+```ts
 {
-  success: boolean,     // Operation succeeded
-  info: string,         // Informational messages
-  error: ErrorObject,   // Error details if failed
-  ...results            // Method-specific data
+  success?: boolean; // Operation succeeded
+  info?: string; // Informational messages
+  error?: ErrorType; // Error details if failed: { message, code }
+  // ...and the method's own data
 }
 ```
 
 **Error Handling**:
 
-<!-- doc-methods:ignore — `someMethod` is an illustrative placeholder -->
-
-```js
-const result = tournamentEngine.someMethod({ ... });
+```ts
+const result = tournamentEngine.getEvent({ drawId: 'no-such-draw' }); // result.error -> MISSING_EVENT
 
 if (result.error) {
-  console.error(result.error.message);
-  console.error(result.error.stack);
+  console.error(result.error.message); // 'Missing event / eventId'
+  console.error(result.error.code); // 'ERR_MISSING_EVENT_ID'
 }
 ```
 
@@ -449,7 +463,7 @@ if (result.error) {
 
 Many governor methods trigger subscription notifications:
 
-```js
+```ts
 import { topicConstants } from 'competition-factory';
 
 tournamentEngine.devContext({
@@ -476,7 +490,7 @@ This reads every governor. Use it for a full engine; anything narrower should im
 or read them off the `competition-factory/governors` subpath imported with `import * as`
 (see [Bundle Size](/docs/engines/custom-engines#bundle-size)).
 
-```js
+```ts
 import { governors } from 'competition-factory';
 
 const {
@@ -503,13 +517,13 @@ const {
 
 ### Import Individual Governors
 
-```js
+```ts
 import { scheduleGovernor, publishingGovernor, matchUpGovernor } from 'competition-factory';
 ```
 
 ### Use in Custom Engines
 
-```js
+```ts
 import { syncEngine, matchUpGovernor, scheduleGovernor, tournamentGovernor } from 'competition-factory';
 
 // An engine imports the governors it needs; there is no separate engine factory.
@@ -518,7 +532,8 @@ syncEngine.importMethods(matchUpGovernor);
 syncEngine.importMethods(scheduleGovernor);
 
 syncEngine.setState(tournamentRecord);
-syncEngine.scheduleMatchUps({/* ... */});
+const matchUpIds = matchUps.filter((m) => m.drawId === drawId && m.roundNumber === 1).map((m) => m.matchUpId);
+syncEngine.scheduleMatchUps({ scheduleDate: '2026-06-01', matchUpIds });
 ```
 
 **See**: [Custom Engines](/docs/engines/custom-engines) for detailed examples.
@@ -529,19 +544,19 @@ syncEngine.scheduleMatchUps({/* ... */});
 
 ### Competition Management
 
-| Governor                                          | Purpose                            | Key Methods                                                          |
-| ------------------------------------------------- | ---------------------------------- | -------------------------------------------------------------------- |
-| [Tournament Governor](./tournament-governor.md)   | Tournament creation and management | `newTournamentRecord`, `setTournamentName`, `addTournamentExtension` |
-| [Competition Governor](./competition-governor.md) | Multi-tournament operations        | `getCompetitionParticipants`, `getCompetitionMatchUps`               |
-| [Event Governor](./event-governor.md)             | Event lifecycle                    | `addEvent`, `deleteDrawDefinitions`, `setEventDisplay`               |
-| [Entries Governor](./entries-governor.md)         | Entry management                   | `addEventEntries`, `removeEventEntries`, `setEntryStatus`            |
+| Governor                                          | Purpose                            | Key Methods                                                             |
+| ------------------------------------------------- | ---------------------------------- | ----------------------------------------------------------------------- |
+| [Tournament Governor](./tournament-governor.md)   | Tournament creation and management | `createTournamentRecord`, `setTournamentName`, `addTournamentExtension` |
+| [Competition Governor](./competition-governor.md) | Multi-tournament operations        | `linkTournaments`, `getLinkedTournamentIds`                             |
+| [Event Governor](./event-governor.md)             | Event lifecycle                    | `addEvent`, `deleteDrawDefinitions`, `setEventDisplay`                  |
+| [Entries Governor](./entries-governor.md)         | Entry management                   | `addEventEntries`, `removeEventEntries`, `modifyEntriesStatus`          |
 
 ### Draw Operations
 
-| Governor                                        | Purpose           | Key Methods                                                                               |
-| ----------------------------------------------- | ----------------- | ----------------------------------------------------------------------------------------- |
-| [Generation Governor](./generation-governor.md) | Draw generation   | `generateDrawDefinition`, `generateQualifyingDrawDefinition`, `generatePlayoffStructures` |
-| [Draws Governor](./draws-governor.md)           | Draw modification | `modifyDrawDefinition`, `addDrawDefinitionExtension`, `swapDrawPositions`                 |
+| Governor                                        | Purpose           | Key Methods                                                                                     |
+| ----------------------------------------------- | ----------------- | ----------------------------------------------------------------------------------------------- |
+| [Generation Governor](./generation-governor.md) | Draw generation   | `generateDrawDefinition`, `generateQualifyingStructure`, `generateAndPopulatePlayoffStructures` |
+| [Draws Governor](./draws-governor.md)           | Draw modification | `modifyDrawDefinition`, `assignDrawPosition`, `swapDrawPositionAssignments`                     |
 
 ### Participant Management
 
@@ -553,7 +568,7 @@ syncEngine.scheduleMatchUps({/* ... */});
 
 | Governor                                       | Purpose                | Key Methods                                                         |
 | ---------------------------------------------- | ---------------------- | ------------------------------------------------------------------- |
-| [MatchUp Governor](./matchup-governor.md)      | MatchUp management     | `setMatchUpStatus`, `setMatchUpScore`, `advanceParticipants`        |
+| [MatchUp Governor](./matchup-governor.md)      | MatchUp management     | `setMatchUpStatus`, `bulkMatchUpStatusUpdate`, `findMatchUp`        |
 | [Score Governor](./score-governor.md)          | Score handling         | `parseScoreString`, `generateScoreString`, `checkSetIsComplete`     |
 | [tieFormat Governor](./tie-format-governor.md) | Team format management | `modifyTieFormat`, `aggregateTieFormats`, `addCollectionDefinition` |
 
@@ -570,13 +585,13 @@ syncEngine.scheduleMatchUps({/* ... */});
 | ----------------------------------------------- | -------------- | ---------------------------------------------------------------------- |
 | [Publishing Governor](./publishing-governor.md) | Publish state  | `publishEvent`, `publishOrderOfPlay`, `publishEventSeeding`            |
 | [Query Governor](./query-governor.md)           | Data retrieval | `getEventData`, `competitionScheduleMatchUps`, `allTournamentMatchUps` |
-| [Report Governor](./report-governor.md)         | Reporting      | `participationReport`, `drawReport`, `scheduleReport`                  |
+| [Report Governor](./report-governor.md)         | Reporting      | `getAvailableReports`, `generateReport`, `buildReportContext`          |
 
 ### Configuration Reference
 
-| Governor                                | Purpose           | Key Methods                                          |
-| --------------------------------------- | ----------------- | ---------------------------------------------------- |
-| [Policy Governor](./policy-governor.md) | Policy management | `attachPolicy`, `removePolicy`, `getAppliedPolicies` |
+| Governor                                | Purpose           | Key Methods                                            |
+| --------------------------------------- | ----------------- | ------------------------------------------------------ |
+| [Policy Governor](./policy-governor.md) | Policy management | `attachPolicies`, `removePolicy`, `getAppliedPolicies` |
 
 ### Testing
 
@@ -593,7 +608,7 @@ syncEngine.scheduleMatchUps({/* ... */});
 
 Engines provide state management and subscriptions. Use them unless you need fine-grained control:
 
-```js
+```ts
 // ✓ GOOD - Use engine for application code
 import { tournamentEngine } from 'competition-factory';
 
@@ -605,7 +620,7 @@ tournamentEngine.publishEvent({ eventId });
 
 Use governors directly when building custom engines or specialized processors:
 
-```js
+```ts
 // ✓ GOOD - Use governors for custom processing
 import { publishingGovernor, queryGovernor } from 'competition-factory';
 
@@ -627,23 +642,23 @@ function customPublisher(tournamentRecord, eventId) {
 
 Always check for errors:
 
-```js
-const result = tournamentEngine.setMatchUpStatus({ ... });
+```ts
+const { outcome } = mocksEngine.generateOutcomeFromScoreString({ scoreString: '6-3 6-4', winningSide: 1 });
+const result = tournamentEngine.setMatchUpStatus({ drawId, matchUpId, outcome });
 
 if (result.error) {
   console.error('Failed:', result.error.message);
-  return;
+} else {
+  // Proceed with success case
+  console.log('Success:', result.success);
 }
-
-// Proceed with success case
-console.log('Success:', result.matchUp);
 ```
 
 ### Use Subscriptions for Side Effects
 
 React to changes via subscriptions rather than polling:
 
-```js
+```ts
 tournamentEngine.devContext({
   subscriptions: {
     [topicConstants.MODIFY_MATCHUP]: (payload) => {

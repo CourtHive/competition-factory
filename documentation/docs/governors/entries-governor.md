@@ -8,13 +8,13 @@ Removed from this governor in 8.0.0: [`getEntryFeeRange`](/docs/implementation/r
 
 :::
 
-```js
+```ts
 import { entriesGovernor } from 'competition-factory';
 ```
 
 :::info Also on tools
 
-These entriesGovernor queries read no tournament state, so each is also on `tools`, the same function, called with the same params object: `tools.entries.getEntryStatusOrdinals`, `tools.entries.getMaxEntryPosition`. Their engine routes are unchanged in 7.x; see [tools by domain](/docs/tools/tools-overview#domains-stateless-functions-by-subject).
+These entriesGovernor queries read no tournament state, so each is also on `tools`, the same function, called with the same params object: `tools.entries.getEntryStatusOrdinals`, `tools.entries.getMaxEntryPosition`. See [tools by domain](/docs/tools/tools-overview#domains-stateless-functions-by-subject).
 
 :::
 
@@ -22,15 +22,21 @@ These entriesGovernor queries read no tournament state, so each is also on `tool
 
 Bulk add an array of `participantIds` to a specific **stage** of a draw with a specific **entryStatus**. Will fail if `participantIds` are not already present in `event.entries`. Use `addEventEntries` to add to both `event` and `drawDefinition` at the same time.
 
-```js
+```ts
+// two new participants, entered in the event as alternates
+const { participants: newcomers } = mocksEngine.generateParticipants({ participantsCount: 2 });
+engine.addParticipants({ participants: newcomers });
+const alternateIds = newcomers.map(({ participantId }) => participantId);
+engine.addEventEntries({ participantIds: alternateIds, entryStatus: ALTERNATE, eventId });
+
 engine.addDrawEntries({
-  suppressDuplicateEntries, // do not throw error on duplicates; instead notify to DATA_ISSUE subscribers
-  ignoreStageSpace, // optional boolean to disable checking available positions
-  entryStageSequence, // optional - applies to qualifying
-  autoEntryPositions, // optional - keeps entries ordered by entryStage/entryStatus and auto-increments
+  suppressDuplicateEntries: true, // optional - do not throw error on duplicates; instead notify to DATA_ISSUE subscribers
+  ignoreStageSpace: false, // optional boolean to disable checking available positions
+  // entryStageSequence, // optional - applies to qualifying
+  autoEntryPositions: true, // optional - keeps entries ordered by entryStage/entryStatus and auto-increments
   entryStatus: ALTERNATE, // optional
   entryStage: MAIN, // optional
-  participantIds,
+  participantIds: alternateIds,
   eventId,
   drawId,
 });
@@ -62,11 +68,24 @@ not a cap, and does not limit them. The limits also bound draw generation and `a
 over them before anything is written (see
 [generateDrawDefinition](/docs/governors/generation-governor#generatedrawdefinition)).
 
-```js
+```ts
 // with sanctioning constraints { events: [{ eventType: 'SINGLES', maxWildcards: 2 }] }
-engine.addDrawEntries({ eventId, drawId, entryStatus: 'WILDCARD', participantIds: [p1, p2] }); // success
-engine.addDrawEntries({ eventId, drawId, entryStatus: 'WILDCARD', participantIds: [p3] });
-// { error: NO_STAGE_SPACE_AVAILABLE_FOR_ENTRY_STATUS }
+engine.addTournamentExtension({
+  extension: { name: SANCTIONING_CONSTRAINTS, value: { events: [{ eventType: SINGLES_EVENT, maxWildcards: 2 }] } },
+});
+
+// a draw of 8 holding 4 entries, and three more participants entered in the event only
+const [p1, p2, p3] = participantIds.slice(4, 7);
+const { event: sanctioned } = engine.addEvent({ event: { eventName: 'Sanctioned Singles' } });
+engine.addEventEntries({ eventId: sanctioned.eventId, participantIds: participantIds.slice(0, 4) });
+const { drawDefinition } = engine.generateDrawDefinition({ eventId: sanctioned.eventId, drawSize: 8 });
+engine.addDrawDefinition({ eventId: sanctioned.eventId, drawDefinition });
+engine.addEventEntries({ eventId: sanctioned.eventId, participantIds: [p1, p2, p3] });
+
+const target = { eventId: sanctioned.eventId, drawId: drawDefinition.drawId };
+engine.addDrawEntries({ ...target, entryStatus: 'WILDCARD', participantIds: [p1, p2] }); // success
+engine.addDrawEntries({ ...target, entryStatus: 'WILDCARD', participantIds: [p3] });
+// { error: NO_STAGE_SPACE_AVAILABLE_FOR_ENTRY_STATUS } (code ERR_UNCHANGED_NO_AVAILABLE_STAGE_SPACE)
 ```
 
 ---
@@ -88,15 +107,18 @@ a participant with `entryStatus: DIRECT_ACCEPTANCE`.
 
 :::
 
-```js
+```ts
+const { participants: newcomers } = mocksEngine.generateParticipants({ participantsCount: 2 });
+engine.addParticipants({ participants: newcomers });
+
 engine.addEventEntries({
-  suppressDuplicateEntries, // do not throw error on duplicates; instead notify to DATA_ISSUE subscribers
+  suppressDuplicateEntries: true, // optional - do not throw error on duplicates; instead notify to DATA_ISSUE subscribers
   entryStatus: ALTERNATE, // optional; defaults to DIRECT_ACCEPTANCE
   entryStage: MAIN, // optional; defaults to MAIN
-  autoEntryPositions, // optional - keeps entries ordered by entryStage/entryStatus and auto-increments
-  enforceCategory, // optional - validate against event category (age/rating); defaults to false
-  enforceGender, // optional - validate gender; defaults to true
-  participantIds,
+  autoEntryPositions: true, // optional - keeps entries ordered by entryStage/entryStatus and auto-increments
+  enforceCategory: false, // optional - validate against event category (age/rating); defaults to false
+  enforceGender: true, // optional - validate gender; defaults to true
+  participantIds: newcomers.map(({ participantId }) => participantId),
   eventId,
   drawId, // optional - will add participantIds to specified flightProfile.flight[].drawEntries and drawDefinition.entries (if possible)
 });
@@ -124,14 +146,28 @@ When `enforceCategory: true`, validates participants against event category cons
 
 **Rejection Response**:
 
-```js
+```ts
+// an under-18 event, and a participant born in 1990
+const { event: u18 } = engine.addEvent({
+  event: { eventName: 'Boys 18 and under', category: { ageCategoryCode: 'U18' } },
+});
+const { participant } = engine.addParticipant({
+  participant: {
+    participantType: INDIVIDUAL,
+    participantRole: participantRoles.COMPETITOR,
+    person: { standardGivenName: 'Ada', standardFamilyName: 'Reyes', birthDate: '1990-01-01' },
+  },
+  returnParticipant: true,
+});
+
 const result = engine.addEventEntries({
-  participantIds: ['player1', 'player2', 'player3'],
+  participantIds: [participant.participantId],
   enforceCategory: true,
-  eventId,
+  eventId: u18.eventId,
 });
 
 if (result.error) {
+  // result.error -> INVALID_PARTICIPANT_IDS
   // result.context.categoryRejections contains detailed rejection information
   result.context.categoryRejections.forEach((rejection) => {
     console.log(`${rejection.participantName}:`);
@@ -151,32 +187,16 @@ if (result.error) {
 
 Add **PAIR** participant to an event. Creates new `{ participantType: PAIR }` participants if the combination of `individualParticipantIds` does not already exist.
 
-```js
+```ts
+const { event: doublesEvent } = engine.addEvent({ event: { eventName: 'Mixed Doubles', eventType: DOUBLES_EVENT } });
+
 engine.addEventEntryPairs({
-  allowDuplicateParticipantIdPairs, // optional - boolean - allow multiple pair participants with the same individualParticipantIds
-  uuids, // optional - array of UUIDs to use for newly created pairs
+  allowDuplicateParticipantIdPairs: false, // optional - boolean - allow multiple pair participants with the same individualParticipantIds
+  uuids: ['pair-1', 'pair-2'], // optional - array of UUIDs to use for newly created pairs
   entryStatus: ALTERNATE, // optional
   entryStage: QUALIFYING, // optional
-  participantIdPairs,
-  eventId,
-});
-```
-
----
-
-## checkValidEntries
-
-Validates entry participant types and event gender constraints. By default, `eventId` validates the event's
-entries; supplying `drawId` validates that draw's entries instead. `consideredEntries` overrides either
-source, including when it is an empty array. A supplied draw also determines which format-specific
-admission rules apply: accepted individuals are eligible only in a configured rotating-partner draw.
-
-```js
-const { valid, error, invalidParticipantIds } = engine.checkValidEntries({
-  eventId, // required unless drawId identifies the event
-  drawId, // optional - use this draw's entries and admission rules
-  consideredEntries, // optional - explicit entries to validate instead
-  enforceGender, // optional - override the applicable gender-enforcement policy
+  participantIdPairs: [participantIds.slice(0, 2), participantIds.slice(2, 4)],
+  eventId: doublesEvent.eventId,
 });
 ```
 
@@ -186,12 +206,26 @@ const { valid, error, invalidParticipantIds } = engine.checkValidEntries({
 
 Bulk version of `destroyPairEntry`. Removes multiple PAIR participants from an event and converts them back to individual entries.
 
-```js
+```ts
+// two new pairs entered in a doubles event that has no draw
+const { participants: individuals } = mocksEngine.generateParticipants({ participantsCount: 4 });
+engine.addParticipants({ participants: individuals });
+const [a, b, c, d] = individuals.map(({ participantId }) => participantId);
+const { event: doublesEvent } = engine.addEvent({ event: { eventName: 'Mixed Doubles', eventType: DOUBLES_EVENT } });
+engine.addEventEntryPairs({
+  participantIdPairs: [
+    [a, b],
+    [c, d],
+  ],
+  eventId: doublesEvent.eventId,
+  uuids: ['pair-1', 'pair-2'],
+});
+
 const result = engine.destroyPairEntries({
-  participantIds, // array of PAIR participant IDs to destroy
-  removeGroupParticipant, // optional boolean - also remove PAIR from tournament participants
-  eventId, // required
-  drawId, // optional
+  participantIds: ['pair-1', 'pair-2'], // array of PAIR participant IDs to destroy
+  removeGroupParticipant: true, // optional boolean - also remove PAIR from tournament participants
+  eventId: doublesEvent.eventId, // required
+  // drawId, // optional
 });
 
 if (result.error) {
@@ -242,12 +276,22 @@ with `MISSING_PARTICIPANT_IDS`.
 
 Removes a `{ participantType: PAIR }` entry from an event and adds the individualParticipantIds to entries as entryStatus: UNGROUPED
 
-```js
+```ts
+// a new pair entered in a doubles event that has no draw
+const { participants: individuals } = mocksEngine.generateParticipants({ participantsCount: 2 });
+engine.addParticipants({ participants: individuals });
+const { event: doublesEvent } = engine.addEvent({ event: { eventName: 'Mixed Doubles', eventType: DOUBLES_EVENT } });
+engine.addEventEntryPairs({
+  participantIdPairs: [individuals.map(({ participantId }) => participantId)],
+  eventId: doublesEvent.eventId,
+  uuids: ['pair-1'],
+});
+
 engine.destroyPairEntry({
-  participantId, // PAIR participant ID to destroy
-  removeGroupParticipant, // optional boolean - also remove PAIR from tournament participants
-  eventId, // required
-  drawId, // optional
+  participantId: 'pair-1', // PAIR participant ID to destroy
+  removeGroupParticipant: true, // optional boolean - also remove PAIR from tournament participants
+  eventId: doublesEvent.eventId, // required
+  // drawId, // optional
 });
 ```
 
@@ -281,7 +325,7 @@ unknown participant): the PAIR's entry stays, and the record is unchanged. The s
 
 The registration facts that apply to an event: the event's `registrationProfile` merged over the tournament's, field by field. The engine resolves the event from `eventId`. For an event and tournament record you hold, call `tools.entries.getEffectiveRegistrationProfile({ event, tournamentRecord })`, the same function. Full reference: [`getEffectiveRegistrationProfile`](/docs/implementation/records/getEffectiveRegistrationProfile).
 
-```js
+```ts
 const { entriesOpen, entriesClose, withdrawalDeadline, entryFees, entryUrl, eligibilityNotes } =
   engine.getEffectiveRegistrationProfile({ eventId });
 ```
@@ -290,12 +334,12 @@ const { entriesOpen, entriesClose, withdrawalDeadline, entryFees, entryUrl, elig
 
 Calculates the number of seeds allowed for a draw based on entries count and seeding policy.
 
-```js
+```ts
 const { entries, stageEntries, seedsCount } = engine.getEntriesAndSeedsCount({
-  policyDefinitions, // optional - seeding policy
+  policyDefinitions: POLICY_SEEDING_DEFAULT, // optional - seeding policy
   drawDefinition, // optional - draw context
-  drawSize, // optional - override calculated draw size
-  stage, // required - MAIN or QUALIFYING
+  drawSize: 16, // optional - override calculated draw size
+  stage: MAIN, // required - MAIN or QUALIFYING
   event, // required - event context
   drawId, // optional
 });
@@ -341,13 +385,13 @@ console.log(`${stageEntries.length} entries, ${seedsCount} seeds allowed`);
 
 ## getEntryFeeRange
 
-**8.0.0 engine-removal candidate.** This 7.x route remains available pending review. The full reference has moved to [`getEntryFeeRange`](/docs/implementation/records/getEntryFeeRange). Package-export status is a separate decision.
+**Removed in 8.0.0.** A call through an engine returns `METHOD_REMOVED`. The full reference has moved to [`getEntryFeeRange`](/docs/implementation/records/getEntryFeeRange).
 
 ## getEventEntryFees
 
 The entry fees that apply to an event, narrowed by each fee's selectors, most specific first. The engine resolves the event from `eventId`. For an event and tournament record you hold, call `tools.entries.getEventEntryFees({ event, tournamentRecord })`, the same function. Full reference: [`getEventEntryFees`](/docs/implementation/records/getEventEntryFees).
 
-```js
+```ts
 const fees = engine.getEventEntryFees({ eventId });
 ```
 
@@ -358,11 +402,11 @@ accepted `entryPosition` list described under [modifyEntriesStatus](#modifyentri
 each stage and status, entries are ordered by `entryPosition` (entries without a position follow, in array order) and
 numbered 1..n.
 
-```js
+```ts
 const { statusOrdinals } = engine.getEntryStatusOrdinals({
-  entries, // array of entry objects, e.g. event.entries or a flight's drawEntries
-  entryStatus, // optional filter - e.g. WILDCARD
-  stage, // optional filter - e.g. MAIN, QUALIFYING; an entry without entryStage is MAIN
+  entries: event.entries, // array of entry objects, e.g. event.entries or a flight's drawEntries
+  entryStatus: DIRECT_ACCEPTANCE, // optional filter - e.g. WILDCARD
+  stage: MAIN, // optional filter - e.g. MAIN, QUALIFYING; an entry without entryStage is MAIN
 });
 
 // statusOrdinals: [{ participantId, entryStage, entryStatus, entryPosition, statusOrdinal }]
@@ -376,7 +420,7 @@ const { statusOrdinals } = engine.getEntryStatusOrdinals({
 How many MAIN places an event (or one of its draws) has for entries accepted directly — neither
 qualifiers nor wildcards — and how many of them are still open.
 
-```js
+```ts
 const { basis, drawPositions, qualifierPositions, wildcardPositions, directAcceptancePlaces, openPlaces } =
   engine.getEventEntrySpace({
     eventId, // required
@@ -417,11 +461,11 @@ counted against the event's entries; entries with no `entryStage` count as MAIN.
 
 Returns the highest `entryPosition` value from entries, optionally filtered by stage and/or entryStatus.
 
-```js
+```ts
 const maxPosition = engine.getMaxEntryPosition({
-  entries, // array of entry objects
-  entryStatus, // optional filter - e.g., DIRECT_ACCEPTANCE, ALTERNATE
-  stage, // optional filter - e.g., MAIN, QUALIFYING
+  entries: event.entries, // array of entry objects
+  entryStatus: DIRECT_ACCEPTANCE, // optional filter - e.g., DIRECT_ACCEPTANCE, ALTERNATE
+  stage: MAIN, // optional filter - e.g., MAIN, QUALIFYING
 });
 
 // Use for assigning next entry position
@@ -450,17 +494,18 @@ const nextPosition = maxPosition + 1;
 
 Modify the entryStatus of participants already in an event or flight/draw. Does not allow participants assigned positions in structures to have an entryStatus of WITHDRAWN.
 
-```js
+```ts
+// the AD_HOC event: its entries hold no draw positions yet
 const result = engine.modifyEntriesStatus({
-  autoEntryPositions, // optional - keeps entries ordered by entryStage/entryStatus and auto-increments
-  participantIds, // ids of participants whose entryStatus will be modified
-  entryStatus, // new entryStatus
-  entryStage, // optional - e.g. QUALIFYING
-  eventSync, // optional - if there is only a single drawDefinition in event, keep event.entries in sync
-  extension, // optional - { name, value } - add if value; removes if value is undefined
-  eventId, // id of event where the modification(s) will occur
-  drawId, // optional - scope to a specific flight/draw
-  stage, // optional - scope to a specific stage
+  autoEntryPositions: true, // optional - keeps entries ordered by entryStage/entryStatus and auto-increments
+  participantIds: participantIds.slice(0, 2), // ids of participants whose entryStatus will be modified
+  entryStatus: ALTERNATE, // new entryStatus
+  // entryStage, // optional - e.g. QUALIFYING
+  eventSync: true, // optional - if there is only a single drawDefinition in event, keep event.entries in sync
+  // extension, // optional - { name, value } - add if value; removes if value is undefined
+  eventId: 'docs-adhoc', // id of event where the modification(s) will occur
+  drawId: 'docs-adhoc-draw', // optional - scope to a specific flight/draw
+  stage: MAIN, // optional - scope to a specific stage
 });
 ```
 
@@ -497,14 +542,16 @@ event's entries, the flight's `drawEntries` and the draw's entries, with or with
 
 Modify the entries for an event. For DOUBLES events automatically create PAIR participants if not already present. See examples: [Update Entry Status](../concepts/events/entries.mdx#update-entry-status).
 
-```js
+```ts
+const { event: doublesEvent } = engine.addEvent({ event: { eventName: 'Mixed Doubles', eventType: DOUBLES_EVENT } });
+
 engine.modifyEventEntries({
-  entryStatus = DIRECT_ACCEPTANCE,
-  unpairedParticipantIds = [],
-  participantIdPairs = [],
-  entryStage = MAIN,
-  eventId,
-})
+  entryStatus: DIRECT_ACCEPTANCE, // optional - defaults to DIRECT_ACCEPTANCE
+  unpairedParticipantIds: participantIds.slice(4, 6), // optional - entered UNPAIRED
+  participantIdPairs: [participantIds.slice(0, 2), participantIds.slice(2, 4)], // optional - a PAIR is created for any new combination
+  entryStage: MAIN, // optional - defaults to MAIN
+  eventId: doublesEvent.eventId,
+});
 ```
 
 ---
@@ -513,13 +560,24 @@ engine.modifyEventEntries({
 
 Promotes a single alternate participant to direct acceptance status.
 
-```js
+```ts
+// an alternate entered in the AD_HOC event and its draw
+const { participants: newcomers } = mocksEngine.generateParticipants({ participantsCount: 1 });
+engine.addParticipants({ participants: newcomers });
+const [{ participantId: alternateId }] = newcomers;
+engine.addEventEntries({
+  participantIds: [alternateId],
+  entryStatus: ALTERNATE,
+  drawId: 'docs-adhoc-draw',
+  eventId: 'docs-adhoc',
+});
+
 const result = engine.promoteAlternate({
-  participantId, // optional - participant to promote; defaults to the stage's next alternate
-  stage, // optional - defaults to MAIN
-  stageSequence, // optional - for qualifying stages
-  eventId, // required
-  drawId, // optional - also promote in draw
+  participantId: alternateId, // optional - participant to promote; defaults to the stage's next alternate
+  stage: MAIN, // optional - defaults to MAIN
+  // stageSequence, // optional - for qualifying stages
+  eventId: 'docs-adhoc', // required
+  drawId: 'docs-adhoc-draw', // optional - also promote in draw
 });
 ```
 
@@ -543,13 +601,24 @@ See `promoteAlternates` for positions, draws and flights.
 
 Bulk version of `promoteAlternate`. Promotes multiple alternates to direct acceptance, in the order given.
 
-```js
+```ts
+// two alternates entered in the AD_HOC event and its draw
+const { participants: newcomers } = mocksEngine.generateParticipants({ participantsCount: 2 });
+engine.addParticipants({ participants: newcomers });
+const alternateIds = newcomers.map(({ participantId }) => participantId);
+engine.addEventEntries({
+  participantIds: alternateIds,
+  entryStatus: ALTERNATE,
+  drawId: 'docs-adhoc-draw',
+  eventId: 'docs-adhoc',
+});
+
 const result = engine.promoteAlternates({
-  participantIds, // required - participant IDs to promote, in order of acceptance
-  stage, // optional - defaults to MAIN
-  stageSequence, // optional - for qualifying stages
-  eventId, // required
-  drawId, // optional - also promote in draw
+  participantIds: alternateIds, // required - participant IDs to promote, in order of acceptance
+  stage: MAIN, // optional - defaults to MAIN
+  // stageSequence, // optional - for qualifying stages
+  eventId: 'docs-adhoc', // optional if drawId provided - either eventId or drawId is required
+  drawId: 'docs-adhoc-draw', // optional if eventId provided - also promote in draw
 });
 ```
 
@@ -572,15 +641,17 @@ const result = engine.promoteAlternates({
 
 ## removeDrawEntries
 
-Removes participant entries from a drawDefinition (but not from the event).
+Removes participant entries from a drawDefinition, and from the `drawEntries` of the draw's flight in the event's
+`flightProfile` (but not from the event's entries).
 
-```js
+```ts
+// the AD_HOC draw: its entries hold no draw positions
 const result = engine.removeDrawEntries({
-  participantIds, // required - array of participant IDs to remove (from every stage of the draw)
-  stages, // optional - stages checked for participants already assigned positions, e.g. [MAIN]
-  autoEntryPositions, // optional - defaults to true; re-numbers the remaining entries' positions
-  eventId, // required
-  drawId, // required
+  participantIds: participantIds.slice(0, 2), // required - array of participant IDs to remove (from every stage of the draw)
+  stages: [MAIN], // optional - stages checked for participants already assigned positions, e.g. [MAIN]
+  autoEntryPositions: true, // optional - defaults to true; re-numbers the remaining entries' positions
+  eventId: 'docs-adhoc', // required
+  drawId: 'docs-adhoc-draw', // required
 });
 // refused when any participantId is assigned a draw position (in `stages`, when given)
 ```
@@ -593,13 +664,14 @@ const result = engine.removeDrawEntries({
 
 Removes participant entries from an event, and from every flight and draw of that event.
 
-```js
+```ts
+// the AD_HOC event: its entries hold no draw positions
 const { participantIdsRemoved } = engine.removeEventEntries({
-  participantIds, // array of participant IDs to remove
-  entryStatuses, // optional - only entries with one of these entryStatuses (or, without participantIds, all of them)
-  stage, // optional - only entries with this entryStage (or, without participantIds, all of them)
-  autoEntryPositions, // optional - renumber the remaining entries' entryPosition
-  eventId, // required
+  participantIds: participantIds.slice(0, 2), // optional - array of participant IDs to remove
+  entryStatuses: [DIRECT_ACCEPTANCE], // optional - only entries with one of these entryStatuses (or, without participantIds, all of them)
+  stage: MAIN, // optional - only entries with this entryStage (or, without participantIds, all of them)
+  autoEntryPositions: true, // optional - renumber the remaining entries' entryPosition
+  eventId: 'docs-adhoc', // required
 });
 ```
 
@@ -610,15 +682,15 @@ A participant already placed in a draw cannot be removed: the call is refused wi
 
 ## resolveEntryFee
 
-**8.0.0 engine-removal candidate.** This 7.x route remains available pending review. The full reference has moved to [`resolveEntryFee`](/docs/implementation/records/resolveEntryFee). Package-export status is a separate decision.
+**Removed in 8.0.0.** A call through an engine returns `METHOD_REMOVED`. The full reference has moved to [`resolveEntryFee`](/docs/implementation/records/resolveEntryFee).
 
 ## setEntryPosition
 
 Set entry position a single event entry
 
-```js
+```ts
 engine.setEntryPosition({
-  entryPosition,
+  entryPosition: 3,
   participantId,
   eventId, // optional if drawId is provided
   drawId, // optional if eventId is provided
@@ -631,9 +703,12 @@ engine.setEntryPosition({
 
 Set entry position for multiple event entries.
 
-```js
+```ts
 engine.setEntryPositions({
-  entryPositions, // array of [{ entryPosition: 1, participantId: 'participantid' }]
+  entryPositions: [
+    { entryPosition: 1, participantId: participantIds[1] },
+    { entryPosition: 2, participantId: participantIds[0] },
+  ],
   eventId, // optional if drawId is provided
   drawId, // optional if eventId is provided
 });
@@ -654,13 +729,18 @@ Without a `drawId` the event's entries change, with every flight's and draw's co
 draw's and its flight's. Every participant must have a QUALIFYING entry in scope, or nothing changes:
 `PARTICIPANT_ENTRY_NOT_FOUND`, or `INVALID_STAGE` for an entry in another stage.
 
-```js
+```ts
+// two participants entered in an event's QUALIFYING stage
+const { event: qualifyingEvent } = engine.addEvent({ event: { eventName: 'Qualifying Singles' } });
+const qualifierIds = participantIds.slice(0, 2);
+engine.addEventEntries({ eventId: qualifyingEvent.eventId, participantIds: qualifierIds, entryStage: QUALIFYING });
+
 engine.setEntryQualifyingPath({
-  participantIds, // required - QUALIFYING entries
-  eventId, // required
-  drawId, // optional - only this draw's (and its flight's) entries
-  entryStageSequence, // optional integer >= 1
-  roundTarget, // optional integer >= 1; at least one of the two
+  participantIds: qualifierIds, // required - QUALIFYING entries
+  eventId: qualifyingEvent.eventId, // required
+  // drawId, // optional - only this draw's (and its flight's) entries
+  entryStageSequence: 1, // optional integer >= 1
+  roundTarget: 1, // optional integer >= 1; at least one of the two
 });
 ```
 

@@ -8,32 +8,63 @@ See the [8.0.0 transition index](/docs/implementation/engine-api-transition-8) f
 
 :::
 
-```js
+```ts
 import { tournamentGovernor } from 'competition-factory';
 ```
 
 :::info Also on tools
 
-This tournamentGovernor query reads no tournament state, so it is also on `tools`, the same function, called with the same params object: `tools.seasons.getTierMovement`. Its engine route is unchanged in 7.x; see [tools by domain](/docs/tools/tools-overview#domains-stateless-functions-by-subject).
+This tournamentGovernor query reads no tournament state, so it is also on `tools`, the same function, called with the same params object: `tools.seasons.getTierMovement`. See [tools by domain](/docs/tools/tools-overview#domains-stateless-functions-by-subject).
 
 :::
+
+## addDrawDefinitionExtension
+
+Adds an extension (custom metadata) to a drawDefinition.
+
+```ts
+engine.addDrawDefinitionExtension({
+  extension: { name: 'sponsor', value: { name: 'Acme' } }, // required — { name, value } extension object
+  drawId, // resolved via engine context
+  creationTime: true, // optional boolean — stamp creation time on extension
+});
+```
+
+---
+
+## addEventExtension
+
+Adds an extension to an event. Extensions are custom metadata objects attached to tournament elements.
+
+```ts
+engine.addEventExtension({
+  extension: { name: 'sponsor', value: { name: 'Acme' } }, // required — { name, value } extension object
+  eventId, // resolved via engine context
+  creationTime: true, // optional boolean — stamp creation time on extension
+});
+```
+
+---
 
 ## addExtension
 
 Adds an extension to an element you hold, or to the tournament record. It does not resolve ids: called with only
 `drawId`, `eventId`, `matchUpId` and the like it returns `MISSING_VALUE` and writes nothing.
 
-```js
+```ts
 engine.addExtension({
-  extension, // required - { name, value }
-  element, // the object to extend (e.g. a record or structure you hold)
-  discover, // optional - with no element, add to every tournament record in state
+  extension: { name: 'sponsor', value: { name: 'Acme' } }, // required - { name, value }
+  element: structure, // the object to extend (e.g. a record or structure you hold)
 });
+
+// with no element, discover: true adds it to every tournament record in state
+engine.addExtension({ extension: { name: 'sponsor', value: { name: 'Acme' } }, discover: true });
 ```
 
 To extend an element by id, use the targeted methods:
 
-```js
+```ts
+const extension = { name: 'sponsor', value: { name: 'Acme' } };
 engine.addTournamentExtension({ extension });
 engine.addEventExtension({ eventId, extension });
 engine.addDrawDefinitionExtension({ drawId, extension });
@@ -58,12 +89,12 @@ element's extensions as they were.
 
 Acquires a [mutation lock](../concepts/mutation-locks.md) on a tournament element. Automatically enables the mutation locks feature gate on the tournament record.
 
-```js
+```ts
 const { success, lockId } = engine.addMutationLock({
-  scope, // required - lock scope (e.g. 'SCHEDULING', 'SCORING', 'DRAWS')
-  lockToken, // required - opaque string token
-  expiresAt, // optional - ISO 8601 UTC string or null for permanent (default: null)
-  methods, // optional - string[] to restrict to specific methods within scope
+  scope: 'SCHEDULING', // required - lock scope (e.g. 'SCHEDULING', 'SCORING', 'DRAWS')
+  lockToken: 'scheduler-session-1', // required - opaque string token
+  expiresAt: null, // optional - ISO 8601 UTC string or null for permanent (default: null)
+  methods: ['addMatchUpScheduleItems'], // optional - string[] to restrict to specific methods within scope
   drawId, // optional - lock on specific draw
   eventId, // optional - lock on specific event
   venueId, // optional - lock on specific venue
@@ -87,17 +118,12 @@ record, are root extensions: their change is announced as `modifyTournamentDetai
 
 Attach an online resource to specified element. When no other ids are provided, will attach to `tournamentRecord`.
 
-```js
+```ts
 engine.addOnlineResource({
-  onlineResource, // required { identifier, resourceType, resourceSubType, ... }
-  organisationId, // optional
-  participantId, // optional
-  personId, // optional
-  matchUpId, // optional - with drawId
-  courtId, // optional
-  venueId, // optional
-  eventId, // optional
-  drawId, // optional
+  onlineResource: { identifier: 'https://example.org/live', resourceType: 'URL', resourceSubType: 'WEBSITE' }, // required
+  // the element to attach to, the first given of: organisationId, matchUpId (with drawId),
+  // participantId / personId, courtId, venueId; none attaches to the tournament record
+  venueId,
 });
 ```
 
@@ -111,7 +137,7 @@ resource it already holds, or removing one it does not hold, announces nothing):
 `modifyParticipants`, a venue or court `modifyVenue`, the parent organisation or the tournament itself
 `modifyTournamentDetail`. `removeOnlineResource` does the same.
 
-```js
+```ts
 engine.addOnlineResource({
   onlineResource: {
     identifier: 'https://…/recording/rec-1',
@@ -127,12 +153,27 @@ engine.addOnlineResource({
 
 ---
 
+## addParticipantTimeItem
+
+Adds a timeItem to a specific participant. TimeItems store time-based metadata such as rankings, ratings, and sign-in status.
+
+```ts
+engine.addParticipantTimeItem({
+  participantId, // required
+  timeItem: { itemType: 'SIGN_IN', itemValue: 'SIGNED_IN' }, // required — { itemType, itemValue, ... } time item object
+  removePriorValues: true, // optional boolean — remove prior timeItems of the same itemType
+  duplicateValues: false, // optional boolean — allow duplicate values
+});
+```
+
+---
+
 ## analyzeDraws
 
 Analyzes all draws in a tournament to provide structural insights.
 
-```js
-const { analysis } = engine.analyzeDraws();
+```ts
+const { drawsAnalysis } = engine.analyzeDraws();
 ```
 
 **Returns:** Analysis of draw structures, including sizes, stages, and completeness. A round robin draw is
@@ -144,7 +185,7 @@ never listed in `canBePruned`.
 
 Provides comprehensive analysis of tournament structure and data.
 
-```js
+```ts
 const { analysis } = engine.analyzeTournament();
 ```
 
@@ -158,7 +199,7 @@ An extension after the first of a given `name` is **unreachable** — every read
 resolves with `.find()` — so the attached policy, timing override or flag simply never
 takes effect, with no error and no signal.
 
-```js
+```ts
 const { analysis } = engine.analyzeTournament();
 analysis.extensionAnomalies;
 // [{ element: 'venue', elementId: 'venue-1', name: 'scheduleTiming', count: 3 }]
@@ -184,7 +225,7 @@ The stored `matchUpFormat` codes that are `MALFORMED` or `REFUSED_FOR_NEW_USE`, 
 [getMatchUpFormatReport](#getmatchupformatreport), which also lists the `VALID` ones. Present **only when there is
 something to report**, like `extensionAnomalies`.
 
-```js
+```ts
 const { analysis } = engine.analyzeTournament();
 analysis.matchUpFormatIssues;
 // [{ location: 'EVENT', path: 'tournamentRecord.events[0].matchUpFormat', ids: { eventId: 'event-1' },
@@ -198,11 +239,16 @@ The same codes are reported by `getTournamentInconsistencies` as `MATCHUP_FORMAT
 
 ## copyTournamentRecord
 
-Creates a deep copy of a tournament record.
+Creates a deep copy of a tournament record, with a new `tournamentId`.
 
-```js
+```ts
 const { tournamentRecord } = engine.copyTournamentRecord({
-  tournamentId, // optional - specific tournament
+  tournamentName: 'Docs Open 2027', // required - name of the copy
+  startDate: '2027-06-01', // required - 'YYYY-MM-DD'
+  endDate: '2027-06-07', // optional - defaults to startDate plus the original's length
+  copyParticipants: true, // optional - boolean; participants are not copied otherwise
+  extensionList: ['sponsor'], // optional - names of extensions to keep
+  itemTypeList: ['SIGN_IN'], // optional - itemTypes of timeItems to keep
 });
 ```
 
@@ -214,7 +260,7 @@ const { tournamentRecord } = engine.copyTournamentRecord({
 
 Proactively removes expired [mutation locks](../concepts/mutation-locks.md) from all elements in the tournament.
 
-```js
+```ts
 const { success, removedCount } = engine.cleanExpiredMutationLocks();
 ```
 
@@ -228,17 +274,24 @@ It writes, so it is a `tournamentGovernor` mutation (`tournamentGovernor.mutate.
 
 Creates a new tournament record.
 
-```js
-const { tournamentRecord } = engine.createTournamentRecord({
-  tournamentName, // optional
-  startDate, // optional - 'YYYY-MM-DD'
-  endDate, // optional - 'YYYY-MM-DD'
-  activeDates, // optional - string[] of 'YYYY-MM-DD' dates within start/end range when play occurs
-  localTimeZone, // optional - IANA timezone identifier (e.g. 'America/New_York')
-  tournamentId, // optional - provide specific ID
-  extensions, // optional - array of extensions (validated)
+```ts
+import { tournamentGovernor } from 'competition-factory';
+
+// the record itself is returned (or `{ error }`), not wrapped in a key
+const tournamentRecord = tournamentGovernor.createTournamentRecord({
+  tournamentName: 'Spring Open', // optional
+  startDate: '2027-03-01', // optional - 'YYYY-MM-DD'
+  endDate: '2027-03-07', // optional - 'YYYY-MM-DD'
+  activeDates: ['2027-03-01', '2027-03-06', '2027-03-07'], // optional - dates within start/end range when play occurs
+  localTimeZone: 'America/New_York', // optional - IANA timezone identifier
+  tournamentId: 'spring-open-2027', // optional - provide specific ID
+  extensions: [{ name: 'sponsor', value: { name: 'Acme' } }], // optional - array of extensions (validated)
 });
 ```
+
+To create a record and load it into an engine in one step, call `engine.newTournamentRecord(params)`, which returns
+`{ success, tournamentId }`. Called through an engine, `createTournamentRecord` with a `tournamentId` is refused with
+`MISSING_TOURNAMENT`: the engine looks for that tournament in its state.
 
 **Purpose:** Initialize a new tournament.
 
@@ -250,9 +303,9 @@ When `activeDates` is provided, each date is validated as a proper date string a
 
 Returns aggregated team and individual results from the TEAM matchUps of the loaded tournament.
 
-```js
+```ts
 const { teamResults, individualResults } = engine.getAggregateTeamResults({
-  finishingPositionRangeBonusPoints, // optional - bonus points keyed by finishing position range
+  finishingPositionRangeBonusPoints: { '1-1': 3, '2-2': 1 }, // optional - bonus points keyed by finishing position range
 });
 ```
 
@@ -268,10 +321,10 @@ const { teamResults, individualResults } = engine.getAggregateTeamResults({
 
 Returns the `matchUpFormats` of the attached scoring policy, filtered by category.
 
-```js
+```ts
 const matchUpFormats = engine.getAllowedMatchUpFormats({
-  categoryName, // optional - keep formats whose categoryNames include it
-  categoryType, // optional - keep formats whose categoryTypes include it
+  categoryName: 'U18', // optional - keep formats whose categoryNames include it
+  categoryType: 'JUNIOR', // optional - keep formats whose categoryTypes include it
 });
 // returns an array (not an object); [] when no scoring policy is attached
 ```
@@ -284,8 +337,8 @@ const matchUpFormats = engine.getAllowedMatchUpFormats({
 
 Returns all policies currently applied to the tournament.
 
-```js
-const { policies } = engine.getAppliedPolicies();
+```ts
+const { appliedPolicies } = engine.getAppliedPolicies();
 ```
 
 **Purpose:** Query active tournament policies.
@@ -296,10 +349,9 @@ const { policies } = engine.getAppliedPolicies();
 
 Returns the date range spanning all tournaments in a competition.
 
-```js
-const { startDate, endDate } = engine.getCompetitionDateRange({
-  tournamentRecords, // required - array of tournament records
-});
+```ts
+// tournamentRecords (keyed by tournamentId) is required: an engine passes the records in its state
+const { startDate, endDate } = engine.getCompetitionDateRange();
 ```
 
 **Purpose:** Get overall competition dates.
@@ -310,10 +362,9 @@ const { startDate, endDate } = engine.getCompetitionDateRange({
 
 Returns all penalties across multiple tournaments in a competition. `penaltyType` is returned as its code: an older record may still hold a display label (`'Ball Abuse'`) until it is run through [migrateTournamentRecord](/docs/engines/migrate-tournament-record) or the penalty is modified, and the query returns that label's code without changing the record. A value outside the legacy labels is returned as stored.
 
-```js
-const { penalties } = engine.getCompetitionPenalties({
-  tournamentRecords, // required - array of tournament records
-});
+```ts
+// tournamentRecords (keyed by tournamentId) is required: an engine passes the records in its state
+const { penalties } = engine.getCompetitionPenalties();
 ```
 
 **Purpose:** Aggregate penalties across competition.
@@ -324,7 +375,7 @@ const { penalties } = engine.getCompetitionPenalties({
 
 Reports every `matchUpFormat` code a tournament record holds, where it is, and whether it can be read. A pure query: nothing in the record is changed.
 
-```js
+```ts
 const { entries, counts } = engine.getMatchUpFormatReport();
 // counts: { VALID: 41, REFUSED_FOR_NEW_USE: 1, MALFORMED: 0 }
 // entries[0]: {
@@ -366,7 +417,7 @@ Applied policies are read the way [getAppliedPolicies](#getappliedpolicies) read
 
 Returns all active (non-expired) [mutation locks](../concepts/mutation-locks.md) across the entire tournament, including locks on events, draws, and venues.
 
-```js
+```ts
 const { mutationLocks } = engine.getMutationLocks({
   scope, // optional - filter by scope
 });
@@ -378,10 +429,12 @@ const { mutationLocks } = engine.getMutationLocks({
 
 ## getPolicyDefinitions
 
-Returns attached policy definitions.
+Returns the attached policy definitions of the requested `policyTypes`; with none of them attached (or no `policyTypes`), returns only `info`.
 
-```js
-const { policyDefinitions } = engine.getPolicyDefinitions();
+```ts
+const { policyDefinitions } = engine.getPolicyDefinitions({
+  policyTypes: [POLICY_TYPE_SCORING, POLICY_TYPE_SEEDING], // required - policy types to return
+});
 ```
 
 **Purpose:** Get tournament policy configurations.
@@ -392,7 +445,7 @@ const { policyDefinitions } = engine.getPolicyDefinitions();
 
 Returns basic tournament information.
 
-```js
+```ts
 const { tournamentInfo } = engine.getTournamentInfo();
 ```
 
@@ -408,7 +461,7 @@ If a [primary venue](../concepts/venues-courts.md#primary-venue) is designated a
 
 Resolves the authoritative IANA time zone for a tournament.
 
-```js
+```ts
 const { timeZone, inferred, error } = engine.getTournamentTimeZone();
 ```
 
@@ -427,7 +480,7 @@ Only that last case admits a fallback. The factory's own reads, such as "today" 
 
 Returns all penalties issued in the tournament. `penaltyType` is returned as its code: an older record may still hold a display label (`'Ball Abuse'`) until it is run through [migrateTournamentRecord](/docs/engines/migrate-tournament-record) or the penalty is modified, and the query returns that label's code without changing the record. A value outside the legacy labels is returned as stored.
 
-```js
+```ts
 const { penalties } = engine.getTournamentPenalties();
 ```
 
@@ -439,9 +492,9 @@ const { penalties } = engine.getTournamentPenalties();
 
 Returns all persons (not just participants) associated with tournament.
 
-```js
+```ts
 const { tournamentPersons } = engine.getTournamentPersons({
-  participantFilters, // optional - restrict to the persons of filtered participants
+  participantFilters: { participantIds }, // optional - restrict to the persons of filtered participants
 });
 // each person carries participantIds: the participants it appears in
 ```
@@ -452,13 +505,16 @@ const { tournamentPersons } = engine.getTournamentPersons({
 
 ## getTournamentPoints
 
-Returns points/prize money configuration for tournament.
+Returns the ranking points earned by participants, according to a ranking points policy. Without one (passed, attached, or named) it returns `MISSING_POLICY_DEFINITION`.
 
-```js
-const { points } = engine.getTournamentPoints();
+```ts
+const { personPoints, pairPoints, teamPoints } = engine.getTournamentPoints({
+  policyDefinitions: POLICY_RANKING_POINTS_BASIC, // optional - ranking points policy; otherwise the attached one is used
+  // policyName: optional - name of a registered ranking points policy, when none is passed or attached
+});
 ```
 
-**Purpose:** Get tournament points structure.
+**Purpose:** Get ranking points earned in the tournament.
 
 ---
 
@@ -466,7 +522,7 @@ const { points } = engine.getTournamentPoints();
 
 Returns all structures across all draws in tournament.
 
-```js
+```ts
 const { structures } = engine.getTournamentStructures();
 ```
 
@@ -482,7 +538,7 @@ const { structures } = engine.getTournamentStructures();
 
 Currently only accepts the directive `hydrateRoundNames: true`. Use of `eventProfiles` is optional and allows granularity in application of round naming policy at the event level. If `eventProfiles` is used the top level `directives` and `policyDefinitions` are not necessary.
 
-```js
+```ts
 engine.hydrateTournamentRecord({
   policyDefinitions: POLICY_ROUND_NAMING_DEFAULT,
   directives: { hydrateRoundNames: true },
@@ -498,36 +554,19 @@ engine.hydrateTournamentRecord({
 
 ---
 
-## orderCollectionDefinitions
-
-Modify the array order of `tieFormat.collectionDefinitions` for an `event`, a `drawDefinition`, `structure`, or `matchUp`.
-
-```js
-engine.orderCollectionDefinitions({
-  orderMap: { collectionId1: 1, collectionId2: 2 },
-  structureId, // required if modifying tieFormat for a structure
-  matchUpId, // required if modifying tieFormat for a matchUp
-  eventId, // required if modifying tieFormat for a event
-  drawId, // required if modifying tieFormat for a drawDefinition or a structure
-});
-```
-
----
-
 ## removeExtension
 
-Removes an extension from a specified element in the tournament record.
+Removes an extension from an element you hold. It does not resolve ids: called without `element` (and without
+`discover`) it returns `MISSING_VALUE` and removes nothing.
 
-```js
+```ts
 engine.removeExtension({
-  name, // required - extension name
-  tournamentId, // optional - target tournament
-  participantId, // optional - target participant
-  eventId, // optional - target event
-  drawId, // optional - target draw
-  structureId, // optional - target structure
-  matchUpId, // optional - target matchUp
+  name: 'sponsor', // required - extension name
+  element: structure, // the object to remove the extension from (e.g. a record or structure you hold)
 });
+
+// with no element, discover: true removes it from every tournament record in state
+engine.removeExtension({ name: 'sponsor', discover: true });
 ```
 
 **Purpose:** Remove custom metadata from tournament elements.
@@ -541,12 +580,15 @@ Announced as `addExtension` is; with `discover: true` each record whose root ext
 
 Releases a [mutation lock](../concepts/mutation-locks.md). Requires the matching `lockToken` unless `forceRelease: true`.
 
-```js
+```ts
+const lockToken = 'scheduler-session-1';
+const { lockId } = engine.addMutationLock({ scope: 'SCHEDULING', lockToken, drawId });
+
 const { success } = engine.removeMutationLock({
   lockId, // optional - identify lock by ID
-  scope, // optional - identify lock by scope (alternative to lockId)
+  // scope: optional - identify lock by scope (alternative to lockId)
   lockToken, // required unless forceRelease
-  forceRelease, // optional - bypass token check (admin override)
+  forceRelease: false, // optional - bypass token check (admin override)
   drawId, // optional - target element
   eventId, // optional - target element
   venueId, // optional - target element
@@ -561,17 +603,15 @@ const { success } = engine.removeMutationLock({
 
 Remove an online resource from specified element. When no other ids are provided, will remove from `tournamentRecord`.
 
-```js
+```ts
+const onlineResource = { identifier: 'https://example.org/live', resourceType: 'URL', resourceSubType: 'WEBSITE' };
+engine.addOnlineResource({ onlineResource, venueId });
+
 engine.removeOnlineResource({
   onlineResource, // only requires { identifier, resourceType, resourceSubType }
-  organisationId, // optional
-  participantId, // optional
-  personId, // optional
-  matchUpId, // optional - with drawId; emits modifyMatchUp
-  courtId, // optional
-  venueId, // optional
-  eventId, // optional
-  drawId, // optional
+  // the element to remove from, the first given of: organisationId, matchUpId (with drawId; emits
+  // modifyMatchUp), participantId / personId, courtId, venueId; none removes from the tournament record
+  venueId,
 });
 ```
 
@@ -581,18 +621,21 @@ engine.removeOnlineResource({
 
 Records the limits a sanctioning provider's rules set for this tournament on its sanction, as `sanction.constraints`. The limits are **provider-defined**: the provider curates its rules where sanctioning applications are reviewed, and they are resolved into these per-tournament limits there. The factory validates their shape and enforces them; it never derives them. Draw generation, `addDrawDefinition` and `addDrawEntries` refuse entries over a matched event's `maxWildcards` / `maxAlternates`.
 
-```js
+```ts
+// the tournament must already hold a sanction
+engine.setState({ ...tournamentRecord, sanction: { decision: 'APPROVED' } });
+
 engine.setSanctionConstraints({
   constraints: {
-    definedBy: { providerId, organisationName }, // required: the provider whose rules these are
-    source: { policyName, policyVersion }, // optional: which of its rule sets produced them
+    definedBy: { providerId: 'provider-1', organisationName: 'Regional Association' }, // required: the provider whose rules these are
+    source: { policyName: 'Junior Circuit', policyVersion: '2027' }, // optional: which of its rule sets produced them
     events: [
       {
-        match: { eventType: 'SINGLES', eventName, categoryName }, // eventType always; the others when stated
-        drawSize, // optional limits, whole numbers of 0 or more
-        maxWildcards,
-        maxAlternates,
-        maxQualifiers,
+        match: { eventType: 'SINGLES', eventName: 'Boys 18', categoryName: 'U18' }, // eventType always; the others when stated
+        drawSize: 32, // optional limits, whole numbers of 0 or more
+        maxWildcards: 4,
+        maxAlternates: 8,
+        maxQualifiers: 4,
       },
     ],
   },
@@ -613,7 +656,7 @@ Older records carry the limits as a `sanctioningConstraints` extension (`{ event
 
 Define categories to be used in `event` creation for tournament record.
 
-```js
+```ts
 const categories = [
   {
     type: eventConstants.AGE,
@@ -635,7 +678,7 @@ engine.setTournamentCategories({ categories });
 
 ## setTournamentName
 
-```js
+```ts
 const tournamentName = 'CourtHive Challenge';
 engine.setTournamentName({
   tournamentName,
@@ -646,15 +689,15 @@ engine.setTournamentName({
 
 ## setTournamentNotes
 
-```js
-engine.setTournamentNotes({ notes });
+```ts
+engine.setTournamentNotes({ notes: 'Players must check in 30 minutes before their scheduled time.' });
 ```
 
 ---
 
 ## setTournamentStatus
 
-```js
+```ts
 engine.setTournamentStatus({ status: CANCELLED });
 ```
 
@@ -668,7 +711,7 @@ Announced as `MODIFY_TOURNAMENT_DETAIL` with `tournamentStatus`; setting the sta
 
 Sets the start date, end date, active dates, and/or weekdays for a tournament. Validates that dates are proper `'YYYY-MM-DD'` strings and that `activeDates` fall within the start/end range. Every refusal comes before the first write.
 
-```js
+```ts
 const {
   unscheduledMatchUpIds, // matchUpIds unscheduled by a force: true date change
   eventDateChanges, // events whose dates changed: { eventId, reason, previousStartDate, previousEndDate, startDate, endDate }[]
@@ -677,11 +720,11 @@ const {
   datesRemoved, // dates no longer in the tournament range
   datesAdded, // dates newly in the tournament range
 } = engine.setTournamentDates({
-  startDate, // optional — 'YYYY-MM-DD'
-  endDate, // optional — 'YYYY-MM-DD'
-  activeDates, // optional — string[] of 'YYYY-MM-DD' dates within start/end range
-  weekdays, // optional — array of weekday constants [MON, TUE, ...]
-  force, // optional boolean — unschedule non-completed matchUps that fall outside the new range
+  startDate: '2026-06-01', // optional — 'YYYY-MM-DD'
+  endDate: '2026-06-10', // optional — 'YYYY-MM-DD'
+  activeDates: ['2026-06-01', '2026-06-02', '2026-06-09', '2026-06-10'], // optional — dates within start/end range
+  weekdays: [MON, TUE], // optional — array of weekday constants [MON, TUE, ...]
+  force: true, // optional boolean — unschedule non-completed matchUps that fall outside the new range
 });
 ```
 
@@ -748,7 +791,7 @@ them. A call that gives neither `startDate` nor `endDate` trims and prunes nothi
 
 Sets the canonical IANA timezone for a tournament. Once set, scoring and audit timestamps are recorded in this zone rather than the viewing device's local zone — so a score entered in Sydney and reviewed in Berlin reads the same wall-clock time. Validation uses the JS runtime's `Intl.DateTimeFormat` IANA database; any string the constructor rejects is returned as `INVALID_TIME_ZONE` without mutating state.
 
-```js
+```ts
 // Set or change the zone
 engine.setTournamentLocalTimeZone({ localTimeZone: 'America/New_York' });
 
@@ -766,11 +809,11 @@ No-op when the value is unchanged. On error returns `{ error: INVALID_TIME_ZONE 
 
 Adds a timeItem to the tournament record. TimeItems are used to store time-based metadata such as rankings, ratings, publish state, and scheduling data.
 
-```js
+```ts
 engine.addTournamentTimeItem({
-  timeItem, // required — { itemType, itemValue, ... } time item object
-  removePriorValues, // optional boolean — remove prior timeItems of the same itemType
-  duplicateValues, // optional boolean — allow duplicate values
+  timeItem: { itemType: 'STATUS', itemValue: 'IN_PROGRESS' }, // required — { itemType, itemValue, ... } time item object
+  removePriorValues: true, // optional boolean — remove prior timeItems of the same itemType
+  duplicateValues: false, // optional boolean — allow duplicate values
 });
 ```
 

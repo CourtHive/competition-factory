@@ -2,7 +2,7 @@
 title: Availability Tools
 ---
 
-```js
+```ts
 import { availability } from 'competition-factory';
 ```
 
