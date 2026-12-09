@@ -2,10 +2,12 @@ import { generateOutcomeFromScoreString } from '@Scoring/parse/outcomeFromScoreS
 import { annotateScoreSets } from '@Query/matchUps/addMatchUpContext';
 import { parseScoreString } from '@Scoring/parse/parseScoreString';
 import { matchUpScore } from '@Scoring/views/matchUpScore';
+import { defined } from '@Tests/helpers/defined';
 import { expect, it } from 'vitest';
 
-// constants
+// constants and types
 import { COMPLETED, IN_PROGRESS } from '@Constants/matchUpStatusConstants';
+import type { MatchUpStatusUnion } from '@Types/tournamentTypes';
 
 // The write path stamps an overtime score itself (overtime activation S2): a score entered in the dialog reached
 // setMatchUpStatus with no phase and no score.overtime, though only the engine's own records carried them.
@@ -26,7 +28,13 @@ const tb = (setNumber: number, side1TiebreakScore: number, side2TiebreakScore: n
   winningSide,
 });
 
-const write = (matchUpFormat: string, sets: any[], matchUpStatus: string, winningSide?: number, overtime?: any) =>
+const write = (
+  matchUpFormat: string,
+  sets: any[],
+  matchUpStatus: MatchUpStatusUnion,
+  winningSide?: number,
+  overtime?: any,
+) =>
   matchUpScore({ matchUpFormat, matchUpStatus, winningSide, score: { sets, ...(overtime ? { overtime } : {}) } }).score;
 
 it('stamps each set with its phase and period', () => {
@@ -81,8 +89,9 @@ it.each([
 it('in progress, the display string is the live scoreboard and no decidedIn is written', () => {
   const sets = [t(1, 25, 25), t(2, 25, 25), t(3, 25, 25), t(4, 25, 25), t(5, 2, 0)];
   const score = write(F2, sets, IN_PROGRESS);
-  expect(score.overtime.decidedIn).toBeUndefined();
-  expect(score.overtime.scoreString).toEqual('102-100 (OT 1)');
+  const overtime = defined(score.overtime, 'score.overtime');
+  expect(overtime.decidedIn).toBeUndefined();
+  expect(overtime.scoreString).toEqual('102-100 (OT 1)');
 });
 
 it('keeps a result decided externally: decidedIn EXTERNAL and its decidedBy survive the write', () => {
@@ -92,7 +101,7 @@ it('keeps a result decided externally: decidedIn EXTERNAL and its decidedBy surv
     decidedBy,
   });
   expect(score.overtime).toMatchObject({ aggregateScore: [1, 1], decidedIn: 'EXTERNAL', decidedBy });
-  expect(score.overtime.scoreString).toEqual('1-1 (Shootout: 4-3)');
+  expect(score.overtime?.scoreString).toEqual('1-1 (Shootout: 4-3)');
 });
 
 it('the stored per-period string still round-trips through parseScoreString (the stored string is lossless)', () => {
@@ -102,7 +111,10 @@ it('the stored per-period string still round-trips through parseScoreString (the
     [F5, [t(1, 1, 0, 1), t(2, 0, 1, 2), t(3, 0, 0)], undefined],
   ] as const) {
     const score = write(f, [...sets], COMPLETED, w);
-    const parsed = parseScoreString({ scoreString: score.scoreStringSide1, matchUpFormat: f });
+    const parsed = parseScoreString({
+      scoreString: defined(score.scoreStringSide1, 'scoreStringSide1'),
+      matchUpFormat: f,
+    });
     expect(
       parsed.map((set: any) => [set.side1Score ?? set.side1TiebreakScore, set.side2Score ?? set.side2TiebreakScore]),
     ).toEqual(

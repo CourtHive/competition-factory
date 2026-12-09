@@ -9,6 +9,7 @@ import { factoryVersion } from '@Functions/global/factoryVersion';
 import { makeDeepCopy } from '@Tools/makeDeepCopy';
 
 // constants and types
+import type { DeepCopyAttributes } from '@Global/state/globalState';
 import { SUCCESS } from '@Constants/resultConstants';
 import { FactoryEngine } from '@Types/factoryTypes';
 
@@ -42,7 +43,11 @@ export const matchUpEngine = (() => {
       setDevContext(contextCriteria);
       return engine;
     },
-    setState: (definition: Parameters<typeof setState>[0], deepCopyOption, deepCopyAttributes) => {
+    setState: (
+      definition: Parameters<typeof setState>[0],
+      deepCopyOption?: boolean,
+      deepCopyAttributes?: DeepCopyAttributes,
+    ) => {
       setDeepCopy(deepCopyOption, deepCopyAttributes);
       const result = setState(definition);
       return processResult(result);
@@ -106,7 +111,8 @@ function invoke(engine: FactoryEngine, { params, governor, methodName }: InvokeA
   engine.error = undefined;
   engine.success = false;
 
-  const matchUp = params?.matchUp || getMatchUp();
+  // a caller's matchUp stands in for the engine's own, unchecked, as every governor method reads it as a stored matchUp
+  const matchUp = params?.matchUp ? (params.matchUp as ReturnType<typeof getMatchUp>) : getMatchUp();
   const matchUps = params?.matchUps || getMatchUps();
 
   const snapshot = params?.rollbackOnError && makeDeepCopy(matchUp, false, true);
