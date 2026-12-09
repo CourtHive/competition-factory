@@ -3,6 +3,7 @@ import { includesMatchUpEventType } from '@Helpers/matchUpEventTypes/includesMat
 import { validateCollectionValueProfiles } from '@Validators/validateCollectionValueProfiles';
 import { tieFormatGenderValidityCheck } from '@Validators/tieFormatGenderValidityCheck';
 import { categoryCanContain } from '@Helpers/categories/categoryCanContain';
+import { categoryTypeRefusal } from '@Validators/categoryTypeRefusal';
 import { matchUpTypeOptionsErrors } from '@Helpers/matchUpTypeOptions';
 import { decorateResult } from '@Functions/global/decorateResult';
 import { isConvertableInteger } from '@Tools/math';
@@ -116,6 +117,10 @@ export function validateCollectionDefinition({
     const result = collectionGenderValidity({ types, referenceGender, gender });
     if (result.error) return decorateResult({ context: { referenceGender, gender }, result, stack });
   }
+
+  // a category saved with a type outside its vocabulary is refused; a stored one is still read
+  const categoryRefusal = newUse || enforceValues ? categoryTypeRefusal(category) : undefined;
+  if (categoryRefusal) return decorateResult({ result: categoryRefusal, stack });
 
   if (checkCategory && referenceCategory && category) {
     const result = categoryCanContain({

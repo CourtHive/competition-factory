@@ -128,7 +128,9 @@ export function randomMember<A extends List>(arr: A, random?: () => number): A[n
 /** The integers from `start` up to, not including, `end`; empty when either is not a number. */
 export function generateRange(start?: number, end?: number): number[];
 // eslint-disable-next-line no-redeclare -- overload implementation
-export function generateRange(start, end) {
+export function generateRange(start: number | undefined, end: number | undefined) {
+  // without both there is no length to count, so no range
+  if (start === undefined || end === undefined) return [];
   return Array.from({ length: end - start }, (_, k) => k + start);
 }
 export function sizedRange(size: number, start: number) {
@@ -165,7 +167,7 @@ export function overlap(a: unknown, b: unknown) {
 }
 export function occurrences(val: unknown, arr: unknown): number;
 // eslint-disable-next-line no-redeclare -- overload implementation
-export function occurrences(val, arr: unknown) {
+export function occurrences(val: unknown, arr: unknown) {
   if (!Array.isArray(arr)) return 0;
   // compared by value and identity, not by property key, so the number 1 and the string "1" are different values
   const same = (item: unknown) => item === val || (Number.isNaN(item) && Number.isNaN(val));
@@ -180,10 +182,12 @@ export function subSort<A extends List>(
 // eslint-disable-next-line no-redeclare -- TypeScript overload, not a second implementation
 export function subSort(arr: unknown, i: number, n: number, sortFx?: (a: never, b: never) => number): unknown[];
 // eslint-disable-next-line no-redeclare -- overload implementation
-export function subSort(arr: unknown, i: number, n: number, sortFx) {
+export function subSort(arr: unknown, i: number, n: number, sortFx?: (a: never, b: never) => number) {
   if (!Array.isArray(arr)) return [];
+  // the caller's comparator is written for what its array holds, which is not known here
+  const compare = sortFx as ((a: unknown, b: unknown) => number) | undefined;
   // spread into an array literal, not concat, so an element that is itself an array stays whole
-  return [...arr.slice(0, i), ...arr.slice(i, i + n).sort(sortFx), ...arr.slice(i + n, arr.length)];
+  return [...arr.slice(0, i), ...arr.slice(i, i + n).sort(compare), ...arr.slice(i + n, arr.length)];
 }
 export function inPlaceSubSort<T>(arr: T[], i: number, n: number, sortFx?: (a: T, b: T) => number): unknown[] {
   // only the sorted slice is written back, so an element that is itself an array stays whole

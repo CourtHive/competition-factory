@@ -2,7 +2,14 @@ import { DEFAULTED, WALKOVER } from '@Constants/matchUpStatusConstants';
 
 // types
 import type { MatchUpFinishingPositionRange, MatchUpStatusUnion, StageTypeUnion } from '@Types/tournamentTypes';
+import type { HydratedParticipant } from '@Types/hydrated';
 import type { ParticipantMap } from '@Types/factoryTypes';
+
+type DrawParticipation = NonNullable<
+  NonNullable<HydratedParticipant['draws']>[number]['structureParticipation']
+>[number];
+// While the participant query aggregates, participation is keyed by structureId (it is returned as a list)
+type ParticipationLedger = Record<string, DrawParticipation>;
 
 export function addStructureParticipation({
   finishingPositionRange: matchUpFinishingPositionRanges = { winner: [], loser: [] },
@@ -38,8 +45,10 @@ export function addStructureParticipation({
   const participantAggregator = participantMap[participantId];
   const diff = (range: number[]) => Math.abs(range[0] - range[1]);
 
-  if (!participantAggregator.structureParticipation[structureId]) {
-    participantAggregator.structureParticipation[structureId] = {
+  const participationLedger = participantAggregator.structureParticipation as ParticipationLedger;
+
+  if (!participationLedger[structureId]) {
+    participationLedger[structureId] = {
       rankingStage: stage,
       walkoverWinCount: 0,
       defaultWinCount: 0,
@@ -50,7 +59,7 @@ export function addStructureParticipation({
     };
   }
 
-  const structureParticipation = participantAggregator.structureParticipation[structureId];
+  const structureParticipation = participationLedger[structureId];
 
   const { winner, loser } = matchUpFinishingPositionRanges;
   // an empty range carries no position: it is not recorded, so it cannot block a later range
@@ -87,9 +96,7 @@ export function addStructureParticipation({
   }
 
   if (collectionPosition) {
-    if (!structureParticipation.lineParticipation) {
-      structureParticipation.lineParticipation = [];
-    }
+    structureParticipation.lineParticipation ??= [];
     structureParticipation.lineParticipation.push({
       collectionPosition,
       collectionId,

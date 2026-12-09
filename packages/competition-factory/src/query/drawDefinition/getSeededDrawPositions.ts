@@ -1,13 +1,15 @@
+import { positionAssignmentsOf } from '@Helpers/drawTopology/structureMembers';
 import { xa } from '@Tools/extractAttributes';
 import { chunkArray } from '@Tools/arrays';
 
 // constants
-import type { PositionAssignment, SeedAssignment } from '@Types/tournamentTypes';
+import type { DrawDefinition, PositionAssignment, SeedAssignment } from '@Types/tournamentTypes';
 import { MISSING_DRAW_DEFINITION } from '@Constants/errorConditionConstants';
 
-export function getSeededDrawPositions({ drawDefinition }) {
+export function getSeededDrawPositions({ drawDefinition }: { drawDefinition?: DrawDefinition }) {
   if (!drawDefinition) return { error: MISSING_DRAW_DEFINITION };
-  const positionAssignments = drawDefinition.structures[0].positionAssignments;
+  const structure = drawDefinition.structures?.[0];
+  const positionAssignments = positionAssignmentsOf(structure) ?? [];
   const pairedDrawPositions = chunkArray(
     positionAssignments
       .sort((a: PositionAssignment, b: PositionAssignment) => a.drawPosition - b.drawPosition)
@@ -15,7 +17,7 @@ export function getSeededDrawPositions({ drawDefinition }) {
     2,
   );
   const byeAssignments = positionAssignments.filter(xa('bye')).map(xa('drawPosition'));
-  const seedAssignments = drawDefinition.structures[0].seedAssignments;
+  const seedAssignments = structure?.seedAssignments ?? [];
   // a seed not yet placed (or without a participant) has no drawPosition to report, so it is left out
   const seededDrawPositions = seedAssignments.flatMap(({ participantId, seedNumber }: SeedAssignment) => {
     const drawPosition = participantId

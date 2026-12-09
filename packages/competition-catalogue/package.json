@@ -60,11 +60,11 @@
     "prepublishOnly": "pnpm verify"
   },
   "devDependencies": {
-    "@vitest/coverage-v8": "5.1.1",
+    "@vitest/coverage-v8": "5.1.2",
     "esbuild": "0.28.2",
-    "rollup": "4.68.7",
+    "rollup": "4.70.0",
     "rollup-plugin-dts": "6.5.1",
     "typescript": "^6.0.2",
-    "vitest": "5.1.1"
+    "vitest": "5.1.2"
   }
 }

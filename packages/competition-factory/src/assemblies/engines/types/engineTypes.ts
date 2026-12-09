@@ -67,22 +67,32 @@ export type EngineMethod<F> = F extends (firstParam: infer P, ...rest: infer R) 
     : F
   : F;
 
-/** A contextual overload's first parameter at the engine: as `EngineMethod`'s, with `inContext` kept as declared. */
-type ContextualParams<P> = Omit<Partial<NonNullable<P>>, 'inContext'> &
-  Pick<NonNullable<P>, Extract<'inContext', keyof NonNullable<P>>> &
-  EngineHintKeys;
+/** The params that select hydrated matchUps: `inContext`, and `nextMatchUps`, whose additions exist only in context. */
+type ContextSelectorKey = 'inContext' | 'nextMatchUps';
+
+/**
+ * A contextual overload's first parameter at the engine: as `EngineMethod`'s, with the context selectors kept as
+ * declared. Distributed over a union, so each call form of a hydrated overload keeps its own selector.
+ */
+type ContextualParams<P> =
+  NonNullable<P> extends infer Q
+    ? Q extends object
+      ? Omit<Partial<Q>, ContextSelectorKey> & Pick<Q, Extract<ContextSelectorKey, keyof Q>> & EngineHintKeys
+      : never
+    : never;
 
 /**
  * A matchUp getter typed by the context it returns. Its source declares two overloads: first the call that returns
  * hydrated matchUps, which `inContext` selects (`inContext: true`, or `true` or omitted for a getter that hydrates by
- * default), then the general call, which returns stored matchUps. `EngineMethod` reads only the last overload, so it
- * would type every call as the general one; this keeps both, each with the engine's relaxed params.
+ * default) and so does `nextMatchUps: true` (it adds attributes only a hydrated matchUp has), then the general call,
+ * which returns stored matchUps. `EngineMethod` reads only the last overload, so it would type every call as the
+ * general one; this keeps both, each with the engine's relaxed params.
  */
 export type ContextualEngineMethod<F> = F extends {
   (...args: infer HydratedArgs): infer HydratedResult;
   (...args: infer StoredArgs): infer StoredResult;
 }
-  ? HydratedArgs extends [{ inContext: true }, ...unknown[]]
+  ? HydratedArgs extends [{ inContext: true } | { nextMatchUps: true }, ...unknown[]]
     ? {
         (params: ContextualParams<HydratedArgs[0]>): HydratedResult;
         (params?: ContextualParams<StoredArgs[0]>): StoredResult;

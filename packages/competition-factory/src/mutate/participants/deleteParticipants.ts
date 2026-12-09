@@ -192,10 +192,9 @@ function entriesRemovalRefusal({
 export function resolveParticipantRemoval({ tournamentRecord, participantIds }: DeleteParticipantsArgs) {
   const teamDrawIds = (tournamentRecord.events ?? [])
     ?.filter(({ eventType }) => eventType === TEAM)
-    .map((event) => event?.drawDefinitions?.map(({ drawId }) => drawId))
-    .flat(Infinity);
+    .flatMap((event) => event?.drawDefinitions?.map(({ drawId }) => drawId) ?? []);
 
-  const getPlacedPairParticipantIds = (teamDrawIds) => {
+  const getPlacedPairParticipantIds = (teamDrawIds: string[]) => {
     const matchUps =
       allTournamentMatchUps({
         matchUpFilters: { drawIds: teamDrawIds, matchUpTypes: [DOUBLES] },

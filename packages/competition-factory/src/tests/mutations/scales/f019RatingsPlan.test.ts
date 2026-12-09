@@ -141,7 +141,9 @@ it('can plan a late refusal against read-only participants', () => {
     tournamentId,
     participants: players.map((p) => Object.freeze({ ...p, timeItems: Object.freeze([]) })),
   };
-  expect(generateDynamicRatings({ ...runParams(), tournamentRecord }).error).toEqual(INVALID_SCALE_ITEM);
+  // plain literals and frozen participants: statuses and types written as strings, and arrays that are read-only
+  const params = { ...runParams(), tournamentRecord } as unknown as Parameters<typeof generateDynamicRatings>[0];
+  expect(generateDynamicRatings(params).error).toEqual(INVALID_SCALE_ITEM);
 });
 
 it('sees a preceding equivalent rating on an ordinary shared array before validating its date', () => {

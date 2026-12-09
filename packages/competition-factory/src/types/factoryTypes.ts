@@ -570,10 +570,12 @@ export type LineParticipation = {
 
 export type StructureParticipation = {
   lineParticipation?: LineParticipation[];
-  rankingStage: StageTypeUnion;
+  /** the stage of the participant's matchUps in the structure; a matchUp may be without one */
+  rankingStage?: StageTypeUnion;
   walkoverWinCount: number;
   defaultWinCount: number;
-  stageSequence: number;
+  /** the stageSequence of the participant's matchUps in the structure; a matchUp may be without one */
+  stageSequence?: number;
   structureId: string;
   winCount: number;
   drawId: string;
@@ -747,6 +749,17 @@ export type GetMatchUpsArgs = {
   event?: Event;
 };
 
+/**
+ * The params that make a matchUp getter return hydrated matchUps: `inContext: true`, or `nextMatchUps: true`, whose
+ * `winnerTo` / `loserTo` / `sidesTo` / `potentialParticipants` exist only on a hydrated matchUp, so it hydrates
+ * whatever `inContext` says. A filter answered from context (`contextFilters`, `readyToScore`) does not: the matchUps
+ * it selects are returned as the caller asked for them.
+ */
+export type HydratingSelector = { inContext: true } | { nextMatchUps: true };
+
+/** `HydratingSelector` for a getter that hydrates unless asked `inContext: false`. */
+export type HydratingByDefaultSelector = { inContext?: true } | { nextMatchUps: true };
+
 /** keyed by a GROUP or TEAM participantId; each entry keeps the attributes the participant privacy policy allows */
 export type GroupInfo = {
   [participantId: string]: {
@@ -777,6 +790,10 @@ type MinutesMapping = {
   minutes: SchedulingMinutes;
 };
 
+/**
+ * @deprecated No engine method reads or returns this shape. The schedule timing the matchUp getters take is
+ * `ResolvedScheduleTiming`: what `getScheduleTiming` resolves, `ReturnType<typeof getScheduleTiming>['scheduleTiming']`.
+ */
 export type ScheduleTiming = {
   matchUpRecoveryTimes: {
     [key: string]: {
@@ -983,9 +1000,18 @@ export type GenerateDrawDefinitionArgs = {
   ignoreAllowedDrawTypes?: boolean;
   qualifyingPlaceholder?: boolean;
   considerEventEntries?: boolean; // defaults to true; look for entries in event.entries when drawEntries not provided
-  seedingProfile?: SeedingProfile;
+  /** the profile object, or its positioning as a bare string (`'WATERFALL'`, `'CLUSTER'`, ...) */
+  seedingProfile?: SeedingProfile | SeedingProfileUnion;
+  /** the scale the event's entries are seeded by */
+  seedingScaleName?: string;
+  /**
+   * A draw is generated from its MAIN stage, the only `stage` accepted; any other is refused with INVALID_STAGE.
+   * A qualifying-only draw is `qualifyingOnly` with `qualifyingProfiles`.
+   */
+  stage?: StageTypeUnion;
   hydrateCollections?: boolean;
-  tournamentRecord: Tournament;
+  /** absent, a draw is generated from the event alone, with no tournament participants to position by */
+  tournamentRecord?: Tournament;
   matchUpType?: EventTypeUnion;
   hydrateRoundNames?: boolean;
   /** AD_HOC: permit a roundsCount of up to (entrants - 1) * 2, replaying pairings a second time */
@@ -998,6 +1024,16 @@ export type GenerateDrawDefinitionArgs = {
   roundOffsetLimit?: number;
   ignoreStageSpace?: boolean;
   qualifyingProfiles?: QualifyingProfile[];
+  /**
+   * How qualifying profiles sharing a roundTarget share the qualifying pool: SEEDED (split by `scaleAttributes` with
+   * `splitMethod`), RANDOM (shuffled with `random`; seeds kept apart) or OPERATOR (nobody positioned). Profiles naming
+   * `participantIds` take those. Default: SEEDED when `scaleAttributes` are given, otherwise RANDOM.
+   */
+  qualifyingGroupMethod?: string;
+  /** SEEDED qualifying groups: SPLIT_SHUTTLE (default), SPLIT_WATERFALL or SPLIT_LEVEL_BASED, as flights are split */
+  splitMethod?: string;
+  /** SEEDED qualifying groups: the scale the pool is ordered by; with RANDOM, the scale that keeps seeds apart */
+  scaleAttributes?: ScaleAttributes;
   drawMatic?: DrawMaticArgs;
   qualifyingOnly?: boolean;
   drawType?: DrawTypeUnion;
@@ -1037,7 +1073,8 @@ export type DrawMaticArgs = {
   adHocRatings?: { [key: string]: number };
   restrictRoundsCount?: boolean;
   restrictEntryStatus?: boolean;
-  tournamentRecord: Tournament;
+  /** where the round's participants (and their ratings) are read from; without one no ratings are read */
+  tournamentRecord?: Tournament;
   drawDefinition: DrawDefinition;
   enableDoubleRobin?: boolean;
   generateMatchUps?: boolean;

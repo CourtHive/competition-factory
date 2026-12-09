@@ -2,7 +2,7 @@ import { aggregateDeciderSetNumber, unlevelDeciderRefusal } from '@Helpers/match
 import { analyzeCombinedPointSet } from '@Helpers/matchUpFormatCode/combinedPointFormat';
 import { parse, ParsedFormat } from '@Helpers/matchUpFormatCode/parse';
 import { overtimeDecision } from '@Scoring/analysis/overtimeScore';
-import { analyzeSet, SetAnalysisFields } from './analyzeSet';
+import { analyzeSet, SetAnalysis, SetAnalysisFields } from './analyzeSet';
 import { instanceCount } from '@Tools/numeric';
 
 // constants and types
@@ -33,14 +33,14 @@ export type AnalyzeMatchUpResult = ResultType &
     aggregateScores?: number[];
     isLastSetWithValues?: boolean;
     validMatchUpOutcome?: boolean;
-    sideTiebreakScores?: number[];
+    sideTiebreakScores?: SetAnalysis['sideTiebreakScores'];
     isCompletedMatchUp?: boolean;
     completedSetsCount?: number;
     isValidSideNumber?: boolean;
     matchUpScoringFormat?: ParsedFormat;
     hasExistingValue?: boolean;
-    sidePointScores?: number[];
-    sideGameScores?: number[];
+    sidePointScores?: SetAnalysis['sidePointScores'];
+    sideGameScores?: SetAnalysis['sideGameScores'];
     expectTimedSet?: boolean;
     isCompletedSet?: boolean;
     isExistingSet?: boolean;
@@ -49,37 +49,19 @@ export type AnalyzeMatchUpResult = ResultType &
     winningSide?: number;
   };
 
-// the declared request; the body reads a caller's partial matchUp, so it keeps its own untyped parameter
-export function analyzeMatchUp(params?: AnalyzeMatchUpArgs): AnalyzeMatchUpResult;
-// eslint-disable-next-line no-redeclare -- overload implementation
-export function analyzeMatchUp(params?): AnalyzeMatchUpResult {
+export function analyzeMatchUp(params?: AnalyzeMatchUpArgs): AnalyzeMatchUpResult {
   const { matchUp, sideNumber, setNumber, isTiebreakValue, isPointValue, scoreDomain } = params ?? {};
   let { matchUpFormat } = params ?? {};
   if (!matchUp) return { error: MISSING_MATCHUP };
 
   matchUpFormat = matchUpFormat || matchUp?.matchUpFormat;
-  const matchUpScoringFormat = parse(matchUpFormat);
-  if (matchUpScoringFormat?.setFormat?.combinedPointTotal) {
-    const sets = matchUp.score?.sets ?? [];
-    const analysis =
-      sets.length === 1
-        ? analyzeCombinedPointSet(sets[0], matchUpScoringFormat.setFormat)
-        : { valid: false, complete: false, winningSide: undefined };
-    const irregular = new Set([DEFAULTED, RETIRED, WALKOVER]).has(matchUp.matchUpStatus);
-    const validWinner = irregular || matchUp.winningSide === analysis.winningSide;
-    return {
-      isCompletedMatchUp: analysis.complete,
-      calculatedWinningSide: analysis.winningSide,
-      validMatchUpWinningSide: analysis.valid && validWinner,
-      validMatchUpOutcome: analysis.valid && analysis.complete && validWinner,
-      completedSetsHaveValidOutcomes: analysis.valid,
-      completedSetsCount: Number(analysis.complete),
-      matchUpScoringFormat,
-    };
-  }
+  const matchUpScoringFormat = matchUpFormat ? parse(matchUpFormat) : undefined;
+  if (matchUpScoringFormat?.setFormat?.combinedPointTotal)
+    return analyzeCombinedPointMatchUp({ matchUp, matchUpScoringFormat, setFormat: matchUpScoringFormat.setFormat });
   const isCompletedMatchUp = !!matchUp?.winningSide;
 
-  const sets = matchUp.score?.sets;
+  // read only, here and by every analysis the sets are handed to
+  const sets = matchUp.score?.sets as SetType[] | undefined;
   const setsCount = sets?.length;
   const setIndex = setNumber && setNumber - 1;
   const isExistingSet = !!sets?.find(
@@ -87,7 +69,7 @@ export function analyzeMatchUp(params?): AnalyzeMatchUpResult {
   );
   const completedSets = sets?.filter((set: SetType) => set?.winningSide) ?? [];
   const completedSetsCount = completedSets?.length || 0;
-  const setsFollowingCurrent = (setNumber && sets?.slice(setNumber)) ?? [];
+  const setsFollowingCurrent = (setNumber ? sets?.slice(setNumber) : undefined) ?? [];
   const isLastSetWithValues = !!(
     setsCount &&
     setNumber &&
@@ -106,20 +88,23 @@ export function analyzeMatchUp(params?): AnalyzeMatchUpResult {
     }, true)
   );
 
-  const setObject = setNumber <= setsCount && sets.find((set: SetType) => set.setNumber === setNumber);
-  const specifiedSetAnalysis = setObject && analyzeSet({ setObject, matchUpScoringFormat, scoreDomain });
+  const setObject =
+    setNumber !== undefined && setsCount !== undefined && setNumber <= setsCount
+      ? sets?.find((set: SetType) => set.setNumber === setNumber)
+      : undefined;
+  const specifiedSetAnalysis = setObject ? analyzeSet({ setObject, matchUpScoringFormat, scoreDomain }) : undefined;
 
   const { isCompletedSet, sideGameScores, sidePointScores, sideTiebreakScores } = specifiedSetAnalysis ?? {};
   const isActiveSet = !!(
     (setObject && !isCompletedSet && isLastSetWithValues) ||
-    (setNumber && setNumber === setsCount + 1 && !isCompletedMatchUp)
+    (setNumber && setsCount !== undefined && setNumber === setsCount + 1 && !isCompletedMatchUp)
   );
 
-  const isValidSideNumber = [1, 2].includes(sideNumber);
+  const isValidSideNumber = sideNumber === 1 || sideNumber === 2;
   const sideIndex = isValidSideNumber ? sideNumber - 1 : 0;
 
   // the value of the kind asked for (points, tiebreak or games); a recorded 0 is a value, as Q2 has it for awards
-  let sideScores = sideGameScores;
+  let sideScores: SetAnalysis['sidePointScores'] = sideGameScores;
   if (isPointValue) sideScores = sidePointScores;
   else if (isTiebreakValue) sideScores = sideTiebreakScores;
   const existingValue = setObject && isValidSideNumber ? sideScores?.[sideIndex] : undefined;
@@ -140,9 +125,10 @@ export function analyzeMatchUp(params?): AnalyzeMatchUpResult {
   );
   const matchUpWinningSide = matchUp?.winningSide;
   const matchUpWinningSideIndex = matchUpWinningSide && matchUpWinningSide - 1;
-  const matchUpLosingSideIndex = 1 - matchUpWinningSideIndex;
-  const winningSideSetsCount = setsWinCounts[matchUpWinningSideIndex];
-  const losingSideSetsCount = setsWinCounts[matchUpLosingSideIndex];
+  // with no winning side there are no counts to compare, and the sets have not shown a winning side
+  const winningSideLeadsSets =
+    matchUpWinningSideIndex !== undefined &&
+    setsWinCounts[matchUpWinningSideIndex] > setsWinCounts[1 - matchUpWinningSideIndex];
 
   const maxSetsCount = Math.max(...setsWinCounts);
   const maxSetsInstances = instanceCount(setsWinCounts)[maxSetsCount];
@@ -217,15 +203,13 @@ export function analyzeMatchUp(params?): AnalyzeMatchUpResult {
   // the aggregate branch above does not consult set counts, and neither may this check: an aggregate
   // is routinely won on fewer segments (2026-10-17: a 25-24 INN4XA win on one inning of three, and
   // INTENNSE's 132-78 on fewer bolts), which made every such result "not a validated winning score"
-  const validMatchUpWinningSide =
-    (!!aggregate || winningSideSetsCount > losingSideSetsCount) && matchUpWinningSide === calculatedWinningSide;
+  const validMatchUpWinningSide = (!!aggregate || winningSideLeadsSets) && matchUpWinningSide === calculatedWinningSide;
 
   // an exactly-N aggregate's decider is played only on a level total of the N sets
-  const validMatchUpOutcome =
-    calculatedWinningSide &&
-    completedSetsHaveValidOutcomes &&
-    validMatchUpWinningSide &&
-    !unlevelDeciderRefusal(matchUpScoringFormat, sets);
+  // no calculated winning side (never 0) leaves the outcome undefined
+  const validMatchUpOutcome = calculatedWinningSide
+    ? completedSetsHaveValidOutcomes && validMatchUpWinningSide && !unlevelDeciderRefusal(matchUpScoringFormat, sets)
+    : undefined;
 
   return {
     completedSetsHaveValidOutcomes,
@@ -243,6 +227,34 @@ export function analyzeMatchUp(params?): AnalyzeMatchUpResult {
     isExistingSet,
     isActiveSet,
     ...specifiedSetAnalysis,
+  };
+}
+
+/** A combined point total format is one set, scored by its total; its sets are not counted. */
+function analyzeCombinedPointMatchUp({
+  matchUpScoringFormat,
+  setFormat,
+  matchUp,
+}: {
+  matchUpScoringFormat: ParsedFormat;
+  setFormat: Parameters<typeof analyzeCombinedPointSet>[1];
+  matchUp: NonNullable<AnalyzeMatchUpArgs['matchUp']>;
+}): AnalyzeMatchUpResult {
+  const sets = matchUp.score?.sets ?? [];
+  const analysis =
+    sets.length === 1
+      ? analyzeCombinedPointSet(sets[0], setFormat)
+      : { valid: false, complete: false, winningSide: undefined };
+  const irregular = new Set<string | undefined>([DEFAULTED, RETIRED, WALKOVER]).has(matchUp.matchUpStatus);
+  const validWinner = irregular || matchUp.winningSide === analysis.winningSide;
+  return {
+    isCompletedMatchUp: analysis.complete,
+    calculatedWinningSide: analysis.winningSide,
+    validMatchUpWinningSide: analysis.valid && validWinner,
+    validMatchUpOutcome: analysis.valid && analysis.complete && validWinner,
+    completedSetsHaveValidOutcomes: analysis.valid,
+    completedSetsCount: Number(analysis.complete),
+    matchUpScoringFormat,
   };
 }
 

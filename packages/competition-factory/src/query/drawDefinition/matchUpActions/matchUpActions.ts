@@ -22,11 +22,13 @@ import { isAdHoc } from '@Query/drawDefinition/isAdHoc';
 import { locateMatchUp } from '@Acquire/locateMatchUp';
 import { isString } from '@Tools/objects';
 import {
+  ActionsStructurePolicy,
   getEnabledStructures,
   getPolicyActions,
   isAvailableAction,
   MATCHUP_ACTION,
   MatchUpAction,
+  MatchUpActionsPolicy,
 } from '@Query/drawDefinition/positionActions/actionPolicyUtils';
 
 // constants, fixtures and types
@@ -164,7 +166,8 @@ export function matchUpActions(params?: MatchUpActionsArgs): ResultType & {
 
   const inContextMatchUp = inContextDrawMatchUps?.find((drawMatchUp) => drawMatchUp.matchUpId === matchUpId);
 
-  const side = sideNumber && inContextMatchUp?.sides?.find((s) => s.sideNumber === sideNumber);
+  // a side number given is 1 or 2 here: any other was refused above
+  const side = sideNumber ? inContextMatchUp?.sides?.find((s) => s.sideNumber === sideNumber) : undefined;
 
   const matchUpParticipantIds =
     inContextMatchUp?.sides?.map((s: any) => s.participantId || s.participant?.participantId).filter(Boolean) ?? [];
@@ -349,6 +352,28 @@ function addStandardActions({
   drawId,
   drawDefinition,
   side,
+}: {
+  matchUpActionsPolicy: MatchUpActionsPolicy;
+  inContextDrawMatchUps?: HydratedMatchUp[];
+  assignedPositions?: PositionAssignment[];
+  policyActions?: ActionsStructurePolicy;
+  appliedPolicies: PolicyDefinitions;
+  inContextMatchUp?: HydratedMatchUp;
+  matchUpParticipantIds: string[];
+  drawDefinition: DrawDefinition;
+  validActions: MatchUpAction[];
+  allPositionsAssigned?: boolean;
+  isCollectionMatchUp: boolean;
+  matchUpsMap: MatchUpsMap;
+  enforceGender?: boolean;
+  isDoubleExit?: boolean;
+  participantId?: string;
+  structure?: Structure;
+  sideNumber?: number;
+  side?: HydratedSide;
+  matchUpId: string;
+  matchUp: MatchUp;
+  drawId: string;
 }): ResultType & { readyToScore?: boolean; carriedExit?: boolean } {
   // A carried or produced exit is changed at its ORIGIN, never here: neither SCORE nor
   // CLEAR_SCORE is offered on it, as `setMatchUpState` refuses both (`rewritesCarriedExit`). Nothing is played there,
@@ -366,7 +391,7 @@ function addStandardActions({
   const isInComplete = !isDirectingMatchUpStatus({ matchUpStatus: matchUp.matchUpStatus });
 
   const scoringActive = isScoringActive({ appliedPolicies, allPositionsAssigned, structure });
-  const hasParticipants = matchUp.sides?.filter((s: HydratedSide) => s?.participantId).length === 2;
+  const hasParticipants = matchUp.sides?.filter((s) => s?.participantId).length === 2;
 
   // a malformed round link is an error: the matchUp's actions are not offered over it
   const targets = getTargetsDownstream({ inContextDrawMatchUps, drawDefinition, matchUpId });
@@ -524,34 +549,50 @@ function exitBeforeTheOpponentArrives({
   inContextMatchUp,
   drawDefinition,
   structure,
+}: {
+  inContextMatchUp?: HydratedMatchUp;
+  drawDefinition: DrawDefinition;
+  hasOutcomeToRemove: boolean;
+  structure?: Structure;
 }): LoneExit | undefined {
   // AD_HOC sides are assigned, never arrived at: there is no opponent on the way to take a walkover
   if (isAdHoc({ structure })) return undefined;
-  const present = inContextMatchUp?.sides?.filter((side: any) => side?.participantId);
-  if (present?.length !== 1) return undefined;
-  const exitingSideNumber = present[0].sideNumber;
+  const present = inContextMatchUp?.sides?.filter((side) => side?.participantId);
+  if (!inContextMatchUp || present?.length !== 1) return undefined;
+  const { sideNumber: exitingSideNumber, participantId: exitingParticipantId } = present[0];
+  // `present` holds only sides with a participant
+  if (!exitingParticipantId) return undefined;
   // without a valid side number the winning side cannot be named, so no exit is offered
-  if (![1, 2].includes(exitingSideNumber)) return undefined;
+  if (exitingSideNumber === undefined || ![1, 2].includes(exitingSideNumber)) return undefined;
   const winningSide = 3 - exitingSideNumber;
   const { positionAssignments } = getPositionAssignments({ drawDefinition, structureId: structure?.structureId });
   if (!exitAwardable({ positionAssignments, inContextMatchUp, winningSide })) return undefined;
-  const exiting = { exitingParticipantId: present[0].participantId, exitingSideNumber, winningSide };
+  const exiting = { exitingParticipantId, exitingSideNumber, winningSide };
   if (!hasOutcomeToRemove) return exiting;
 
   // something stands: only a WALKOVER or DEFAULTED recorded against the present participant may be changed
   const { matchUpStatus } = inContextMatchUp;
   const stands =
     inContextMatchUp.winningSide === winningSide || (!inContextMatchUp.winningSide && isRecordedHere(inContextMatchUp));
-  if (![WALKOVER, DEFAULTED].includes(matchUpStatus) || !stands) return undefined;
+  if (!matchUpStatus || ![WALKOVER, DEFAULTED].includes(matchUpStatus) || !stands) return undefined;
   const matchUpStatusCode = inContextMatchUp.sideStatusCodes?.[exitingSideNumber];
   return { ...exiting, recorded: { matchUpStatus, ...(matchUpStatusCode ? { matchUpStatusCode } : {}) } };
 }
 
-function isScoringActive({ appliedPolicies, allPositionsAssigned, structure }) {
+function isScoringActive({
+  appliedPolicies,
+  allPositionsAssigned,
+  structure,
+}: {
+  appliedPolicies: PolicyDefinitions;
+  allPositionsAssigned?: boolean;
+  structure?: Structure;
+}) {
   // the stage-scoped rules sit at the top of the scoring policy (`scoring.stage`), as every bundled policy states them
   const stageSpecificPolicies = structure?.stage && appliedPolicies?.scoring?.stage?.[structure.stage];
-  const sequenceSpecificPolicies =
-    structure?.stageSequence && stageSpecificPolicies?.stageSequence?.[structure.stageSequence];
+  const sequenceSpecificPolicies = structure?.stageSequence
+    ? stageSpecificPolicies?.stageSequence?.[structure.stageSequence]
+    : undefined;
   const requireAllPositionsAssigned =
     appliedPolicies?.scoring?.requireAllPositionsAssigned ||
     stageSpecificPolicies?.requireAllPositionsAssigned ||

@@ -60,6 +60,7 @@ export function addQualifying(params: AddQualifyingArgs) {
   return attachQualifyingStructure({
     tournamentRecord: params.tournamentRecord,
     drawDefinition: params.drawDefinition,
+    event: params.event,
     structure,
     link,
   });

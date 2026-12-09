@@ -15,6 +15,7 @@ import { INDIVIDUAL } from '@Constants/participantConstants';
 import { POLICY_TYPE_LADDER } from '@Constants/policyConstants';
 import { LADDER } from '@Constants/drawDefinitionConstants';
 import { SINGLES_EVENT } from '@Constants/eventConstants';
+import type { Event } from '@Types/tournamentTypes';
 import { ELO, UTR, WTN } from '@Constants/ratingConstants';
 
 const ratingType = (scaleName: string) => `${SCALE}.${RATING}.${SINGLES_EVENT}.${scaleName}`;
@@ -86,7 +87,7 @@ describe('an undated scale item ranks as the oldest in both reads', () => {
 });
 
 describe('seed value lookup', () => {
-  const event = {
+  const event: Pick<Event, 'eventId' | 'eventType' | 'category'> = {
     eventId: 'e1',
     eventType: SINGLES_EVENT,
     category: { categoryName: 'Boys 18', ageCategoryCode: 'U18' },

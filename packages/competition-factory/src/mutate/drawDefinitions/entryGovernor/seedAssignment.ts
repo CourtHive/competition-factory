@@ -8,9 +8,16 @@ import { getFlightProfile } from '@Query/event/getFlightProfile';
 import { findStructure } from '@Acquire/findStructure';
 
 // constants and types
-import { DrawDefinition, Event, type SeedAssignment, SeedingBasisUnion, Tournament } from '@Types/tournamentTypes';
 import { SUCCESS } from '@Constants/resultConstants';
 import { SeedingProfile } from '@Types/factoryTypes';
+import {
+  DrawDefinition,
+  Event,
+  type SeedAssignment,
+  SeedingBasisUnion,
+  SeedingProfileUnion,
+  Tournament,
+} from '@Types/tournamentTypes';
 import {
   INVALID_DRAW_POSITION_FOR_SEEDING,
   INVALID_PARTICIPANT_ID,
@@ -23,7 +30,7 @@ type PendingSeedAssignment = Omit<SeedAssignment, 'seedValue'> & { seedValue?: S
 type AssignSeedArgs = {
   provisionalPositioning?: boolean;
   tournamentRecord?: Tournament;
-  seedingProfile?: SeedingProfile;
+  seedingProfile?: SeedingProfile | SeedingProfileUnion;
   drawDefinition: DrawDefinition;
   participantId: string;
   seedBlockInfo?: SeedBlockInfo;
@@ -79,7 +86,9 @@ export function assignSeed({
     // assign participantId to target seedNumber
     if (assignment.seedNumber === seedNumber) {
       assignment.participantId = participantId;
-      if (!seedingProfile?.groupSeedingThreshold && !flighted) assignment.seedValue = seedValue ?? seedNumber;
+      // a bare positioning string carries no group seeding threshold
+      const groupSeeded = typeof seedingProfile === 'object' && !!seedingProfile.groupSeedingThreshold;
+      if (!groupSeeded && !flighted) assignment.seedValue = seedValue ?? seedNumber;
       // An absent basis means "the ordinary one", which is also what an untouched assignment
       // already says — so an omitted param must not erase a basis a prior call recorded.
       if (seedingBasis) assignment.seedingBasis = seedingBasis;

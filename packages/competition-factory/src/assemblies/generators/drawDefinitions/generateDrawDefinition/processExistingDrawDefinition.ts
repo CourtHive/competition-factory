@@ -9,6 +9,7 @@ import { entryNotPlaced } from './entriesNotPlaced';
 import type { DrawDefinition, DrawLink, Entry, Event, Structure, Tournament } from '@Types/tournamentTypes';
 import { MAIN, QUALIFYING } from '@Constants/drawDefinitionConstants';
 import type { EntryNotPlaced, GenerateDrawDefinitionArgs, ResultType } from '@Types/factoryTypes';
+import type { QualifyingDetail } from '../drawTypes/generateQualifyingStructures';
 import type { setUpDrawGeneration } from './setUpDrawGeneration';
 
 type ExistingDrawArgs = Pick<
@@ -164,7 +165,7 @@ function getQualifyingLinks({
   qualifyingDetails,
 }: {
   mainStructure?: Structure;
-  qualifyingDetails?;
+  qualifyingDetails?: QualifyingDetail[];
 }): ResultType & { links: DrawLink[] } {
   const links: DrawLink[] = [];
   for (const qualifyingDetail of qualifyingDetails ?? []) {

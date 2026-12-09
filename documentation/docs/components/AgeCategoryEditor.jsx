@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 /**
  * Wrapper component for the Age Category Code editor from courthive-components
@@ -42,20 +42,11 @@ export default function AgeCategoryEditor() {
   }, []);
 
   return (
-    <div style={{ margin: '2em 0', padding: '2em', background: '#f6f8fa', borderRadius: '8px' }}>
+    <div style={{ margin: '2em 0', padding: '2em', background: 'var(--ifm-color-emphasis-100)', borderRadius: '8px' }}>
       <div ref={containerRef}></div>
 
       {error && (
-        <div
-          style={{
-            padding: '1em',
-            background: '#fee',
-            border: '1px solid #fcc',
-            borderRadius: '4px',
-            color: '#c00',
-            marginTop: '1em',
-          }}
-        >
+        <div className="alert alert--danger margin-top--md" role="alert">
           {error}
         </div>
       )}
@@ -65,8 +56,8 @@ export default function AgeCategoryEditor() {
           style={{
             marginTop: '1em',
             padding: '1em',
-            background: '#fff',
-            border: '1px solid #ddd',
+            background: 'var(--ifm-background-color)',
+            border: '1px solid var(--ifm-color-emphasis-300)',
             borderRadius: '4px',
           }}
         >
@@ -75,14 +66,21 @@ export default function AgeCategoryEditor() {
             style={{
               marginTop: '0.5em',
               padding: '1em',
-              background: '#f5f5f5',
+              background: 'var(--ifm-code-background)',
               borderRadius: '4px',
               overflow: 'auto',
             }}
           >
             {JSON.stringify(result, null, 2)}
           </pre>
-          <div style={{ marginTop: '0.5em', fontSize: '0.9em', color: '#666', fontStyle: 'italic' }}>
+          <div
+            style={{
+              marginTop: '0.5em',
+              fontSize: '0.9em',
+              color: 'var(--ifm-color-emphasis-700)',
+              fontStyle: 'italic',
+            }}
+          >
             Click the button again to test round-trip editing
           </div>
         </div>

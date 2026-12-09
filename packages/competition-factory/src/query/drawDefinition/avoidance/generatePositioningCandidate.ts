@@ -44,7 +44,7 @@ export function generatePositioningCandidate(params: GeneratePositioningCandidat
   } = params;
 
   const errors: ErrorType[] = [];
-  let groupKey;
+  let groupKey: string | undefined;
 
   const groupSize = Math.min(...(drawPositionGroups ?? []).map((dpg) => dpg?.length).filter(Boolean));
   const isRoundRobin = groupSize > 2;
@@ -176,9 +176,12 @@ export function swapAssignedPositions({
 
   const firstPosition = swapOption.drawPosition;
   const secondPosition = randomPop(swapOption.possibleDrawPositions, random);
-  const firstAssignment = candidatePositionAssignments.find((assignment) => assignment.drawPosition === firstPosition);
+  const firstAssignment = candidatePositionAssignments.find(
+    (assignment: PositionAssignment) => assignment.drawPosition === firstPosition,
+  );
   const secondAssignment =
-    candidatePositionAssignments.find((assignment) => assignment.drawPosition === secondPosition) ?? {};
+    candidatePositionAssignments.find((assignment: PositionAssignment) => assignment.drawPosition === secondPosition) ??
+    {};
 
   const updatedFirstAssignmentAttributes = {
     participantId: secondAssignment?.participantId,

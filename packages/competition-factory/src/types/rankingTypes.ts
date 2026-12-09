@@ -243,11 +243,12 @@ export interface AwardProfile extends AwardProfileScope {
  *   { flights: [540, 351, 270, 189] }     → indexed by flightNumber (flight-1)
  *   { level: { 4: { flights: [...] } } }  → level then flight
  *   [{ drawSize: 64, threshold: true, value: 3000 }, { value: 2800 }]
- *                                         → array: first drawSize match wins
+ *                                         → array: by draw size
  *
- * Array form: evaluated in order. Each element can carry `drawSize`,
- * `drawSizes`, `threshold` (drawSize >= N), and `requireWin`.
- * First match wins. An element with no drawSize/drawSizes is the default.
+ * Array form: each element can carry `drawSize`, `drawSizes`, `threshold` (with `drawSize`: it also applies to every
+ * larger draw) and `requireWin`. The element naming the draw size exactly (`drawSize` or `drawSizes`) is used first;
+ * otherwise the first threshold element that applies, in list order (list the largest first); otherwise the element
+ * with no `drawSize` or `drawSizes`, the default.
  */
 export type PositionValue = number | PositionValueObject | PositionValueObject[];
 
@@ -272,7 +273,7 @@ export interface PositionValueObject {
   /** Array of drawSizes this entry applies to */
   drawSizes?: number[];
 
-  /** When true, this entry applies to drawSizes >= drawSize */
+  /** When true, with `drawSize`: this entry also applies to every larger draw */
   threshold?: boolean;
 
   /** Require a win to earn these points */

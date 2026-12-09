@@ -12,7 +12,7 @@ import {
 import { DrawDefinition, PositionAssignment, Structure } from '@Types/tournamentTypes';
 import { ResultType } from '@Types/factoryTypes';
 
-export function getAllPositionedParticipantIds({ drawDefinition }): ResultType & {
+export function getAllPositionedParticipantIds({ drawDefinition }: { drawDefinition?: DrawDefinition }): ResultType & {
   allPositionedParticipantIds?: string[];
   stagePositionedParticipantIds?: { [key: string]: string[] };
 } {
@@ -99,7 +99,7 @@ export function structureAssignedDrawPositions({
   positionAssignments: PositionAssignment[];
   allPositionsAssigned?: boolean;
   unassignedPositions: PositionAssignment[];
-  assignedPositions;
+  assignedPositions: PositionAssignment[];
   qualifierPositions: (PositionAssignment & { qualifier: true })[];
   byePositions: PositionAssignment[];
   error?: ErrorType;

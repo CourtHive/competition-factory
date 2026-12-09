@@ -1,5 +1,4 @@
 import { getEntryProfileQualifiersCount } from '@Helpers/entries/getEntryProfileQualifiers';
-import { findSharedRoundTarget } from '@Helpers/entries/qualifyingRoundTargets';
 import { decorateResult } from '@Functions/global/decorateResult';
 import { isValidExtension } from './isValidExtension';
 
@@ -103,10 +102,6 @@ function checkQualifying(
     }
   }
 
-  // an absent roundTarget is round 1, and each profile feeds a MAIN round of its own
-  const sharedRoundTarget = findSharedRoundTarget(qualifyingProfiles);
-  if (sharedRoundTarget !== undefined)
-    return invalid('each qualifying profile needs a distinct roundTarget', { roundTarget: sharedRoundTarget });
-
+  // profiles sharing a roundTarget (an absent one is round 1) are parallel qualifying structures into that round
   return undefined;
 }

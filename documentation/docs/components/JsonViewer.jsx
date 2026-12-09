@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from 'react';
+import { useEffect, useRef } from 'react';
 import { createJsonViewer } from '../helpers/jsonViewer';
 
 /**
@@ -8,22 +8,12 @@ import { createJsonViewer } from '../helpers/jsonViewer';
  * @param {any} props.data - The data to display
  * @param {number} props.expandToLevel - Number of levels to expand (default: 1)
  * @param {boolean} props.expandRoot - Whether to expand root (default: true)
- * @param {string} props.root - Label for root node (default: 'root')
  * @param {boolean} props.hideRoot - Whether to hide root node (default: false)
- * @param {boolean} props.sortObjectKeys - Whether to sort keys (ignored, always sorted)
- * @param {string} props.colorScheme - Color scheme (ignored, always uses default)
- * @param {boolean} props.invertTheme - Theme inversion (ignored, always uses default)
+ *
+ * The older RenderJSON props `root`, `sortObjectKeys`, `colorScheme` and `invertTheme` are still accepted from
+ * existing pages and ignored: keys are always sorted and the default theme is always used.
  */
-export const JsonViewer = ({
-  data,
-  expandToLevel = 1,
-  expandRoot = true,
-  root = 'root',
-  hideRoot = false,
-  sortObjectKeys = true, // Ignored for compatibility
-  colorScheme = 'summerfruit', // Ignored for compatibility
-  invertTheme = true, // Ignored for compatibility
-}) => {
+export const JsonViewer = ({ data, expandToLevel = 1, expandRoot = true, hideRoot = false }) => {
   const containerRef = useRef(null);
   const viewerRef = useRef(null);
 

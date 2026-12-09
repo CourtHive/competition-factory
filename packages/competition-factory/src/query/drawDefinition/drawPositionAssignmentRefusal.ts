@@ -3,6 +3,7 @@ import { getStructureSeedAssignments } from '@Query/structure/getStructureSeedAs
 import { structureAssignedDrawPositions } from '@Query/drawDefinition/positionsGetter';
 import { isStructureDrawPosition } from '@Query/structure/isStructureDrawPosition';
 import { findTournamentParticipant } from '@Acquire/findTournamentParticipant';
+import { getSiblingPositionedIds } from '@Helpers/entries/qualifyingSiblings';
 import { getAppliedPolicies } from '@Query/extensions/getAppliedPolicies';
 import { decorateResult } from '@Functions/global/decorateResult';
 import { isAdHoc } from '@Query/drawDefinition/isAdHoc';
@@ -16,6 +17,7 @@ import {
   INVALID_DRAW_POSITION_FOR_SEEDING,
   INVALID_DRAW_POSITION,
   PARTICIPANT_ENTRY_NOT_FOUND,
+  PARTICIPANT_IN_OTHER_QUALIFYING_STRUCTURE,
   MISSING_PARTICIPANT_ID,
   PARTICIPANT_NOT_FOUND,
   STRUCTURE_NOT_FOUND,
@@ -114,6 +116,18 @@ export function drawPositionAssignmentRefusal({
     !entryLists.some((entries) => hasEntry(entries))
   )
     return decorateResult({ result: { error: PARTICIPANT_ENTRY_NOT_FOUND }, context: { participantId }, stack });
+
+  // parallel qualifying structures share one pool: a participant is positioned in one of them only
+  if (
+    participantId &&
+    !seatedHere &&
+    getSiblingPositionedIds({ drawDefinition, structureId: seatStructure.structureId }).has(participantId)
+  )
+    return decorateResult({
+      result: { error: PARTICIPANT_IN_OTHER_QUALIFYING_STRUCTURE },
+      context: { participantId },
+      stack,
+    });
 
   const { seedAssignments } = getStructureSeedAssignments({
     structure: seatStructure,

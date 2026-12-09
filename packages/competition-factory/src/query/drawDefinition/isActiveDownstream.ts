@@ -86,7 +86,7 @@ function visit({ matchUpId, relevantLink, targetData, inContextDrawMatchUps, dra
   return active;
 }
 
-function activeBelow(params, walk: Walk): boolean {
+function activeBelow(params: DownstreamArgs, walk: Walk): boolean {
   // relevantLink is passed in iterative calls (see below)
   const { inContextDrawMatchUps, targetData, drawDefinition, relevantLink } = params;
   if (targetData?.error) return refuse(walk, targetData);
@@ -162,7 +162,8 @@ function activeBelow(params, walk: Walk): boolean {
   // IF: the loserMatchUp has no further downstream matchUps or there is no propagated loserParticipant (e.g. DOUBLE_EXIT)
   const loserExitPropagation = loserTargetData?.targetMatchUps?.loserMatchUp;
   const loserIndex = loserTargetData?.targetMatchUps?.loserMatchUpDrawPositionIndex;
-  const propagatedLoserParticipant = loserExitPropagation?.sides[loserIndex]?.participant;
+  const propagatedLoserParticipant =
+    loserIndex === undefined ? undefined : loserExitPropagation?.sides?.[loserIndex]?.participant;
   const isLoserMatchUpWO = isExit(loserMatchUp?.matchUpStatus);
 
   /**

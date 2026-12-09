@@ -1,3 +1,5 @@
+import { positionAssignmentsOf } from '@Helpers/drawTopology/structureMembers';
+import { finishingPositionsOf } from '@Helpers/drawTopology/linkTraversal';
 import { getParticipantIdMatchUps } from './participantIdMatchUps';
 import { pushGlobalLog } from '@Functions/global/globalLog';
 
@@ -88,15 +90,16 @@ export function getParticipantIdFinishingPositions({
           matchUp.winningSide,
       );
       const finishingPositionRanges = relevantMatchUps
-        .map((matchUp) => {
-          const isByeMatchUp = matchUp.sides.find((side: HydratedSide) => side.bye);
-          const participantSide = matchUp.sides.find(
+        .map((matchUp: HydratedMatchUp) => {
+          // read in context, a matchUp has its sides, and the participant's own is one of them
+          const isByeMatchUp = matchUp.sides?.find((side: HydratedSide) => side.bye);
+          const participantSide = matchUp.sides?.find(
             (side: HydratedSide) => side.participantId === participantId,
-          ).sideNumber;
-          const isContainerMatchUp = matchUp.containerStructureId;
-          if (isContainerMatchUp) {
+          )?.sideNumber;
+          const containerStructureId = matchUp.containerStructureId;
+          if (containerStructureId) {
             const containedFinishingPosition = containerFinishingPosition({
-              ...getContainerProfile(matchUp.containerStructureId),
+              ...getContainerProfile(containerStructureId),
               drawDataStructures,
               drawDefinition,
               participantId,
@@ -142,11 +145,18 @@ function containerFinishingPosition({
   drawDefinition,
   participantId,
   matchUp,
+}: {
+  drawDataStructures: StructureData[];
+  containedStructures: Structure[];
+  drawDefinition: DrawDefinition;
+  matchUp: HydratedMatchUp;
+  drawPositionsCount: number;
+  participantId: string;
 }) {
   const containedStructure = containedStructures?.find(
     (structure: Structure) => structure.structureId === matchUp.structureId,
   );
-  const bracketSize = containedStructure?.positionAssignments?.length;
+  const bracketSize = positionAssignmentsOf(containedStructure)?.length;
   const participantResult = drawDataStructures
     .find((structure: StructureData) => structure.structureId === matchUp.containerStructureId)
     ?.participantResults?.find(
@@ -175,10 +185,12 @@ function containerFinishingPosition({
     // Several groups: the players who finish in the same group order share a block of positions, one per group, in
     // group-order sequence (winners first). Group orders that advance to a playoff share the top block instead.
     const advancingPositions: number[] =
-      (playoffStructure &&
-        drawDefinition.links?.find((link: DrawLink) => link.source.structureId === matchUp.containerStructureId)?.source
-          ?.finishingPositions) ||
-      [];
+      (playoffStructure
+        ? finishingPositionsOf(
+            drawDefinition.links?.find((link: DrawLink) => link.source.structureId === matchUp.containerStructureId)
+              ?.source,
+          )
+        : undefined) ?? [];
     const totalAdvancingPositions = advancingPositions.length * bracketsCount;
     if (advancingPositions.includes(groupOrder)) return [1, totalAdvancingPositions];
 

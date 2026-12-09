@@ -121,6 +121,15 @@ function collectEliminationQualifiers({
   qualifyingParticipants,
   returnParticipants,
   drawDefinition,
+}: {
+  assignedParticipantIds: ReadonlySet<string | undefined>;
+  tournamentParticipants: HydratedParticipant[];
+  qualifyingParticipants: HydratedParticipant[];
+  requireCompletedStructures?: boolean;
+  qualifyingParticipantIds: string[];
+  eliminationSourceLinks: DrawLink[];
+  drawDefinition: DrawDefinition;
+  returnParticipants?: boolean;
 }) {
   for (const sourceLink of eliminationSourceLinks) {
     const structure = drawDefinition.structures?.find(

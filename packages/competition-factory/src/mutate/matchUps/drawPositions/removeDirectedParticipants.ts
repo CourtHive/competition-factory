@@ -16,17 +16,25 @@ import { pushGlobalLog } from '@Functions/global/globalLog';
 import { removeDirectedLoser } from './removeDirectedLoser';
 import { isAdHoc } from '@Query/drawDefinition/isAdHoc';
 import { findStructure } from '@Acquire/findStructure';
-import type { MatchUp } from '@Types/tournamentTypes';
 import { clearDrawPosition } from './positionClear';
 
 // constants and types
 import { ErrorType, MISSING_DRAW_POSITIONS, STRUCTURE_NOT_FOUND } from '@Constants/errorConditionConstants';
-import { MatchUpStatusUnion, DrawDefinition, Tournament, DrawLink, Event } from '@Types/tournamentTypes';
+import type { PositionTargets } from '@Query/matchUp/positionTargets';
 import { FIRST_MATCHUP } from '@Constants/drawDefinitionConstants';
 import { TO_BE_PLAYED } from '@Constants/matchUpStatusConstants';
 import { SUCCESS } from '@Constants/resultConstants';
 import { MatchUpsMap } from '@Types/factoryTypes';
 import { HydratedMatchUp } from '@Types/hydrated';
+import {
+  MatchUpStatusUnion,
+  DrawDefinition,
+  Tournament,
+  Structure,
+  DrawLink,
+  MatchUp,
+  Event,
+} from '@Types/tournamentTypes';
 
 /**
  * The refusal below as a question: a matchUp (a line's dual: `targetData.matchUp`) holding no drawPositions, not ad
@@ -43,7 +51,20 @@ export function removalMissingDrawPositions({
   return !isAdHoc({ structure }) && !targetData?.matchUp?.drawPositions;
 }
 
-export function removeDirectedParticipants(params): {
+/** the outcome call's parameters once its matchUp, structure and targets are resolved (`setMatchUpState`) */
+export type RemoveDirectedParticipantsArgs = Parameters<typeof modifyMatchUpScore>[0] & {
+  inContextDrawMatchUps?: HydratedMatchUp[];
+  dualWinningSideChange?: boolean;
+  drawDefinition: DrawDefinition;
+  dualMatchUp?: HydratedMatchUp;
+  keepsDualDecision?: boolean;
+  targetData?: PositionTargets;
+  matchUpsMap?: MatchUpsMap;
+  matchUpTieId?: string;
+  structure?: Structure;
+};
+
+export function removeDirectedParticipants(params: RemoveDirectedParticipantsArgs): {
   tieMatchUpResult?: any;
   error?: ErrorType;
   success?: boolean;
@@ -69,7 +90,8 @@ export function removeDirectedParticipants(params): {
     tieMatchUpResult = updateTieMatchUpScore({
       keepsDecision: params.keepsDualDecision,
       appliedPolicies: params.appliedPolicies,
-      matchUpId: matchUpTieId,
+      // a line is reached with its dual's id (`setMatchUpState`'s tie context)
+      matchUpId: matchUpTieId!,
       tournamentRecord,
       drawDefinition,
       matchUpsMap,
@@ -88,7 +110,7 @@ export function removeDirectedParticipants(params): {
 }
 
 /** Release the placements of the winner held on the hydrated source before its score changed. */
-export function withdrawDirectedPositions(params) {
+export function withdrawDirectedPositions(params: RemoveDirectedParticipantsArgs) {
   const {
     inContextDrawMatchUps,
     tournamentRecord,
@@ -96,11 +118,13 @@ export function withdrawDirectedPositions(params) {
     matchUpStatus,
     matchUpsMap,
     dualMatchUp,
-    targetData,
     matchUpId,
     structure,
     event,
   } = params;
+  // the call's targets: `setMatchUpState` resolves them before any route is taken, and a removal with none was
+  // refused (`removalMissingDrawPositions`); a caller's narrower parameter type does not list them
+  const targetData = params.targetData!;
   const { winningSide } = targetData.matchUp ?? {};
   const {
     targetLinks: { loserTargetLink, winnerTargetLink, byeTargetLink },
@@ -118,7 +142,7 @@ export function withdrawDirectedPositions(params) {
   const { positionAssignments } = structureAssignedDrawPositions({ structure });
 
   // Bound by side, never by index: with one position present the array is compacted (`getSideDrawPosition`).
-  const sidePosition = (sideNumber: number) =>
+  const sidePosition = (sideNumber?: number) =>
     getSideDrawPosition({
       drawDefinition,
       structureId: structure?.structureId,
@@ -126,7 +150,7 @@ export function withdrawDirectedPositions(params) {
       sideNumber,
     });
   const winningDrawPosition = sidePosition(winningSide);
-  const loserDrawPosition = sidePosition(3 - winningSide);
+  const loserDrawPosition = sidePosition(winningSide ? 3 - winningSide : undefined);
 
   // use reduce for single pass resolution of both
   const { winnerParticipantId, loserParticipantId } =
@@ -188,14 +212,16 @@ export function withdrawDirectedPositions(params) {
       loserDrawPosition,
     });
 
-    const loserLinkCondition = loserTargetLink.linkCondition;
+    // a loser target is only resolved through its loser link (`positionTargets`)
+    const loserLink = loserTargetLink!;
+    const loserLinkCondition = loserLink.linkCondition;
     const firstMatchUpLoss = loserLinkCondition === FIRST_MATCHUP;
 
     if (winnerHadBye && firstMatchUpLoss) {
-      // The fed drawPosition is always the lowest number
-      const drawPosition = Math.min(...loserMatchUp.drawPositions);
+      // The fed drawPosition is always the lowest number; a matchUp in context lists its drawPositions
+      const drawPosition = Math.min(...loserMatchUp.drawPositions!);
       removeDirectedBye({
-        targetLink: loserTargetLink,
+        targetLink: loserLink,
         inContextDrawMatchUps,
         drawDefinition,
         drawPosition,
@@ -207,9 +233,9 @@ export function withdrawDirectedPositions(params) {
     const removeLoserResult = removeDirectedLoser({
       sourceMatchUpStatus: matchUpStatus,
       sourceMatchUpId: matchUpId,
+      loserTargetLink: loserLink,
       loserParticipantId,
       tournamentRecord,
-      loserTargetLink,
       drawDefinition,
       loserMatchUp,
       dualMatchUp,
@@ -221,10 +247,11 @@ export function withdrawDirectedPositions(params) {
 
   if (byeMatchUp) {
     // check whether byeMatchUp includes an active drawPosition
-    const drawPosition = Math.min(...byeMatchUp.drawPositions);
+    // a matchUp in context lists its drawPositions, and a BYE target is only resolved through its link
+    const drawPosition = Math.min(...byeMatchUp.drawPositions!);
     removeDirectedBye({
       sourceMatchUpId: matchUpId,
-      targetLink: byeTargetLink,
+      targetLink: byeTargetLink!,
       inContextDrawMatchUps,
       drawDefinition,
       drawPosition,

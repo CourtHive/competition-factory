@@ -5,7 +5,8 @@ type GetNextParticipantId = {
   targetParticipantIds: string[];
   useSpecifiedGroupKey?: boolean;
   largestFirst?: boolean;
-  groupKey: string;
+  /** the group the previous participant was taken from; none before the first */
+  groupKey?: string;
   random?: () => number;
 };
 
@@ -16,7 +17,7 @@ export function getNextParticipantId({
   allGroups,
   groupKey,
   random,
-}: GetNextParticipantId): { participantId: string; groupKey: string } {
+}: GetNextParticipantId): { participantId: string; groupKey?: string } {
   const groupings = Object.assign(
     {},
     ...Object.keys(allGroups)
@@ -35,7 +36,8 @@ export function getNextParticipantId({
     ? randomMember(largestSizedGroupings, random)
     : randomMember(Object.keys(groupings), random);
 
-  groupKey = useSpecifiedGroupKey && groupings[groupKey]?.length ? groupKey : randomGroupKey;
+  // an absent key reads the group named 'undefined', as indexing with it always has
+  groupKey = useSpecifiedGroupKey && groupings[String(groupKey)]?.length ? groupKey : randomGroupKey;
 
   const participantId =
     groupKey && groupings[groupKey]

@@ -124,7 +124,14 @@ export function getSourceRounds({
   };
 }
 
-export function getPlayoffRoundsRanges({ playoffSourceRounds, roundProfile }): {
+export function getPlayoffRoundsRanges({
+  playoffSourceRounds,
+  roundProfile,
+}: {
+  playoffSourceRounds: number[];
+  // what is read of a structure's round profile: each round's loser range
+  roundProfile?: { [roundNumber: number]: { finishingPositionRange?: { loser?: number[] } } };
+}): {
   playoffRoundsRanges?: { finishingPositionRange: string; finishingPositions: number[]; roundNumber: number }[];
   error?: ErrorType;
   info?: string;
@@ -134,8 +141,10 @@ export function getPlayoffRoundsRanges({ playoffSourceRounds, roundProfile }): {
     (roundNumber: number) => !roundProfile?.[roundNumber]?.finishingPositionRange?.loser,
   );
   if (missing.length) return { error: INVALID_VALUES, info: `No loser range for rounds ${missing.join(', ')}` };
-  const playoffRoundsRanges = playoffSourceRounds.map((roundNumber: number) => {
-    const rangeDefinition = roundProfile[roundNumber].finishingPositionRange.loser;
+  const playoffRoundsRanges = playoffSourceRounds.flatMap((roundNumber: number) => {
+    const rangeDefinition = roundProfile?.[roundNumber]?.finishingPositionRange?.loser;
+    // every round has a loser range: one without was refused above
+    if (!rangeDefinition) return [];
     const [min, max] = rangeDefinition;
     const finishingPositions = generateRange(min, (max || min) + 1);
     return {

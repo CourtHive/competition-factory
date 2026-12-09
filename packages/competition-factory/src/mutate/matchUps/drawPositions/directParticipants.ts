@@ -12,14 +12,33 @@ import { directLoser } from './directLoser';
 import { isExit } from '@Validators/isExit';
 
 // constants and types
+import type { DrawDefinition, MatchUp, MatchUpStatusUnion, Structure, Tournament, Event } from '@Types/tournamentTypes';
 import { MISSING_DRAW_POSITION, MISSING_DRAW_POSITIONS } from '@Constants/errorConditionConstants';
 import type { HydratedMatchUp, HydratedSide } from '@Types/hydrated';
-import type { MatchUp, Structure } from '@Types/tournamentTypes';
+import type { PositionTargets } from '@Query/matchUp/positionTargets';
 import { COMPLETED } from '@Constants/matchUpStatusConstants';
+import type { MatchUpsMap } from '@Types/factoryTypes';
 import { SUCCESS } from '@Constants/resultConstants';
 import { ResultType } from '@Types/factoryTypes';
 
-export function directParticipants(params): ResultType {
+/** the outcome call's parameters once its matchUp, structure and targets are resolved (`setMatchUpState`) */
+export type DirectParticipantsArgs = Parameters<typeof attemptToModifyScore>[0] & {
+  inContextDrawMatchUps?: HydratedMatchUp[];
+  propagateRetirementAsExit?: boolean;
+  dualWinningSideChange?: boolean;
+  projectedWinningSide?: number;
+  propagateExitStatus?: boolean;
+  drawDefinition: DrawDefinition;
+  keepsDualDecision?: boolean;
+  targetData: PositionTargets;
+  matchUpsMap?: MatchUpsMap;
+  matchUpTieId?: string;
+  dualMatchUp?: MatchUp;
+};
+
+type Annotation = { tieMatchUpResult: ReturnType<typeof updateTieMatchUpScore> } | undefined;
+
+export function directParticipants(params: DirectParticipantsArgs): ResultType {
   const stack = 'directParticipants';
   const result = attemptToModifyScore(params);
 
@@ -27,13 +46,14 @@ export function directParticipants(params): ResultType {
   const { inContextDrawMatchUps, tournamentRecord, drawDefinition, dualWinningSideChange, matchUp, event } = params;
   const isCollectionMatchUp = Boolean(matchUp.collectionId);
   let drawPositions = matchUp.drawPositions;
-  let annotate;
+  let annotate: Annotation;
   if (isCollectionMatchUp) {
     const { matchUpTieId, matchUpsMap } = params;
     const tieMatchUpResult = updateTieMatchUpScore({
       keepsDecision: params.keepsDualDecision,
       appliedPolicies: params.appliedPolicies,
-      matchUpId: matchUpTieId,
+      // a line is reached with its dual's id and the draw's matchUps in context (`setMatchUpState`'s tie context)
+      matchUpId: matchUpTieId!,
       tournamentRecord,
       drawDefinition,
       matchUpsMap,
@@ -42,7 +62,7 @@ export function directParticipants(params): ResultType {
     // the dual's write can fail; the line's result is then that failure, not success
     if (tieMatchUpResult?.error) return decorateResult({ result: tieMatchUpResult, stack });
     annotate = tieMatchUpResult && { tieMatchUpResult };
-    const matchUpTie = inContextDrawMatchUps.find(({ matchUpId }: HydratedMatchUp) => matchUpId === matchUpTieId);
+    const matchUpTie = inContextDrawMatchUps!.find(({ matchUpId }: HydratedMatchUp) => matchUpId === matchUpTieId);
     drawPositions = matchUpTie?.drawPositions;
     if (!dualWinningSideChange) {
       // the tally relabels the dual's own exit a played result by the same winner: its carry is settled (class 4)
@@ -56,9 +76,9 @@ export function directParticipants(params): ResultType {
 }
 
 export function directScoredParticipants(
-  params,
+  params: DirectParticipantsArgs,
   drawPositions: number[] | undefined,
-  annotate: { tieMatchUpResult: ReturnType<typeof updateTieMatchUpScore> } | undefined,
+  annotate: Annotation,
   stack: string,
 ): ResultType {
   const matchUpStatusIsValid = isDirectingMatchUpStatus({
@@ -143,15 +163,35 @@ function processDrawPositionDirecting({
   matchUp,
   stack,
   event,
+}: {
+  inContextDrawMatchUps?: HydratedMatchUp[];
+  propagateRetirementAsExit?: boolean;
+  matchUpStatus?: MatchUpStatusUnion;
+  matchUpStatusIsValid: boolean;
+  projectedWinningSide?: number;
+  propagateExitStatus?: boolean;
+  drawDefinition: DrawDefinition;
+  tournamentRecord?: Tournament;
+  targetData: PositionTargets;
+  matchUpsMap?: MatchUpsMap;
+  drawPositions: number[];
+  dualMatchUp?: MatchUp;
+  structure?: Structure;
+  annotate: Annotation;
+  winningSide?: number;
+  matchUpId: string;
+  matchUp: MatchUp;
+  stack: string;
+  event?: Event;
 }): ResultType {
   // Bound by side, never by index: with one position present the array is compacted (`getSideDrawPosition`).
   const winningSideNumber = projectedWinningSide || winningSide;
   // the hydrated source (the dual, for a line) where positionTargets found one; its `sides` bind the positions
   const positioned = { ...matchUp, ...targetData.matchUp, drawPositions };
-  const sidePosition = (sideNumber: number) =>
+  const sidePosition = (sideNumber?: number) =>
     getSideDrawPosition({ drawDefinition, structureId: structure?.structureId, matchUp: positioned, sideNumber });
   const winningDrawPosition = sidePosition(winningSideNumber);
-  const loserDrawPosition = sidePosition(3 - winningSideNumber);
+  const loserDrawPosition = sidePosition(winningSideNumber ? 3 - winningSideNumber : undefined);
   const context = {};
 
   const {
@@ -219,7 +259,8 @@ function processDrawPositionDirecting({
       propagateExitStatus,
       loserDrawPosition,
       tournamentRecord,
-      loserTargetLink,
+      // a loser target is only resolved through its loser link (`positionTargets`)
+      loserTargetLink: loserTargetLink!,
       drawDefinition,
       // a Decider: the matchUp the winner is sent to as well, where the loser takes the second seat
       sharesWinnerTarget: !!winnerMatchUp?.matchUpId && winnerMatchUp.matchUpId === loserMatchUp.matchUpId,
@@ -250,7 +291,8 @@ function processDrawPositionDirecting({
     if (!targetMatchUpDrawPositions.length)
       return decorateResult({ result: { error: MISSING_DRAW_POSITION }, stack, context: { byeMatchUp } });
     const backdrawPosition = Math.min(...targetMatchUpDrawPositions);
-    const targetStructureId = byeTargetLink.target.structureId;
+    // a BYE target is only resolved through its link (`positionTargets`)
+    const targetStructureId = byeTargetLink!.target.structureId;
     const result = assignDrawPositionBye({
       drawPosition: backdrawPosition,
       structureId: targetStructureId,

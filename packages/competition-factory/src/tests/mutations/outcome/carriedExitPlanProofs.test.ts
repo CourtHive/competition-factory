@@ -255,7 +255,8 @@ it('propagates a missing round on an outgoing link before unwinding either targe
     drawDefinition,
     inContextDrawMatchUps,
     matchUpsMap: getMatchUpsMap({ drawDefinition }),
-  });
+    // a partial context: the malformed link is met before the structure is read
+  } as unknown as Parameters<typeof removeDoubleExit>[0]);
   expect(result.error).toEqual(INVALID_VALUES);
   expect(drawDefinition).toEqual(before);
 });

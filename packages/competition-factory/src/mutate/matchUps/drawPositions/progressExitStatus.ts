@@ -17,8 +17,10 @@ import {
 } from '@Mutate/matchUps/matchUpStatus/sideExitProvenance';
 
 // constants and types
+import type { DrawDefinition, Event, MatchUpStatusUnion, Tournament } from '@Types/tournamentTypes';
 import { RETIRED, WALKOVER } from '@Constants/matchUpStatusConstants';
 import { MISSING_MATCHUP } from '@Constants/errorConditionConstants';
+import type { MatchUpsMap } from '@Types/factoryTypes';
 import type { HydratedMatchUp } from '@Types/hydrated';
 import { SUCCESS } from '@Constants/resultConstants';
 
@@ -36,25 +38,42 @@ import { SUCCESS } from '@Constants/resultConstants';
  * 9304724, DOUBLE_ELIMINATION 8/6). Searching the holder's structure alone stopped the carry at the BYE, and the grand
  * final stood TO_BE_PLAYED.
  */
-export function findAdvancementMatchUp(inContextMatchUps, currentMatchUp, participantId: string | undefined) {
+export function findAdvancementMatchUp(
+  inContextMatchUps: HydratedMatchUp[] | undefined,
+  currentMatchUp: HydratedMatchUp,
+  participantId: string | undefined,
+) {
   const holds = (m: HydratedMatchUp) => m.sides?.some((s) => s.participantId === participantId);
   const onward = currentMatchUp.winnerMatchUpId
     ? inContextMatchUps?.find((m) => m.matchUpId === currentMatchUp.winnerMatchUpId)
     : undefined;
   // a holder with no roundNumber cannot order the rounds after it; its own winner edge still names where a carrier went
-  if (typeof currentMatchUp.roundNumber !== 'number') return onward && holds(onward) ? onward : undefined;
+  const currentRoundNumber = currentMatchUp.roundNumber;
+  if (typeof currentRoundNumber !== 'number') return onward && holds(onward) ? onward : undefined;
   const later = inContextMatchUps
     ?.filter(
       (m) =>
         m.matchUpId !== currentMatchUp.matchUpId &&
         m.structureId === currentMatchUp.structureId &&
-        m.roundNumber > currentMatchUp.roundNumber &&
+        m.roundNumber !== undefined &&
+        m.roundNumber > currentRoundNumber &&
         holds(m),
     )
-    .sort((a, b) => a.roundNumber - b.roundNumber)[0];
+    // every one of them has a roundNumber: the filter above kept no other
+    .sort((a, b) => (a.roundNumber ?? 0) - (b.roundNumber ?? 0))[0];
   if (later) return later;
   return onward && onward.structureId !== currentMatchUp.structureId && holds(onward) ? onward : undefined;
 }
+
+/** what a direction that carries an exit hands the step that carries it on: the loser's matchUp and the source's facts */
+export type CarriedExitContext = {
+  loserMatchUp?: { matchUpId?: string; matchUpStatus?: MatchUpStatusUnion };
+  sourceMatchUpStatus?: MatchUpStatusUnion;
+  loserParticipantId?: string;
+  sourceWinningSide?: number;
+  matchUpsMap?: MatchUpsMap;
+  sourceMatchUpId?: string;
+};
 
 export function progressExitStatus({
   immediateFeederId = '',
@@ -69,6 +88,13 @@ export function progressExitStatus({
   loserMatchUp,
   matchUpsMap,
   event,
+}: CarriedExitContext & {
+  propagateExitStatus?: boolean;
+  drawDefinition: DrawDefinition;
+  tournamentRecord?: Tournament;
+  immediateFeederId?: string;
+  directLoser?: boolean;
+  event?: Event;
 }) {
   const stack = 'progressExitStatus';
 
@@ -148,7 +174,7 @@ export function progressExitStatus({
         (m: { matchUpId: string }) => m.matchUpId === updatedLoserMatchUp.matchUpId,
       );
       const retained = stored && currentReceiptKey(stored, updatedLoserMatchUp, drawDefinition, sideNumber);
-      if (retained?.startsWith('["') && stored.sideExitProvenance?.[retained]?.sourceMatchUpId === sourceMatchUpId) {
+      if (retained?.startsWith('["') && stored?.sideExitProvenance?.[retained]?.sourceMatchUpId === sourceMatchUpId) {
         return { [retained]: provenance[sideNumber] };
       }
     }
@@ -165,7 +191,7 @@ export function progressExitStatus({
     return keyDirectLoserReceipt(provenance, seat, updatedLoserMatchUp.matchUpId, sideNumber);
   };
 
-  let loserMatchUpStatus = carryOverMatchUpStatus;
+  let loserMatchUpStatus: MatchUpStatusUnion = carryOverMatchUpStatus;
   let winningSide: number | undefined = undefined;
   // the side the carried exit arrives at, and the reason it brings — recorded after the state write
   let carriedReasonSide: number | undefined = undefined;
@@ -217,7 +243,7 @@ export function progressExitStatus({
      */
     const recordCarryBesideBye = () => {
       const stored = getMatchUpsMap({ drawDefinition })?.drawMatchUps?.find(
-        (m) => m.matchUpId === loserMatchUp.matchUpId,
+        (m) => m.matchUpId === updatedLoserMatchUp.matchUpId,
       );
       const recorded = mergeSideExitProvenance({
         provenance: carriedReceipt(loserParticipantSide.sideNumber),
@@ -325,7 +351,7 @@ export function progressExitStatus({
     method: stack,
     color: 'brightmagenta',
     action: 'calling_setMatchUpState',
-    loserMatchUpId: loserMatchUp.matchUpId,
+    loserMatchUpId: updatedLoserMatchUp.matchUpId,
     finalStatus: loserMatchUpStatus,
     finalWinningSide: winningSide,
   });
@@ -339,12 +365,12 @@ export function progressExitStatus({
    */
   const retainedStatusCodes = {
     sideStatusCodes: carriedReasonSide && carriedReason ? { [carriedReasonSide]: carriedReason } : undefined,
-    matchUpId: loserMatchUp.matchUpId,
+    matchUpId: updatedLoserMatchUp.matchUpId,
   };
 
   const result = setMatchUpState({
     matchUpStatus: loserMatchUpStatus,
-    matchUpId: loserMatchUp.matchUpId,
+    matchUpId: updatedLoserMatchUp.matchUpId,
     allowChangePropagation: true,
     retainedStatusCodes,
     // THE CASCADE IDENTIFIES ITSELF. `checkParticipants` waives the two-participant requirement for
@@ -369,7 +395,7 @@ export function progressExitStatus({
     // (census F2), so that map held copies. Contexts now carry the live map; the stamp still
     // reads the draw, which is what it writes to.
     const drawMatchUps = getMatchUpsMap({ drawDefinition })?.drawMatchUps ?? [];
-    const noContextLoserMatchUp = drawMatchUps.find((m) => m.matchUpId === loserMatchUp.matchUpId);
+    const noContextLoserMatchUp = drawMatchUps.find((m) => m.matchUpId === updatedLoserMatchUp.matchUpId);
     mergeSideExitProvenance({ matchUp: noContextLoserMatchUp, provenance: exitProvenance });
   }
 

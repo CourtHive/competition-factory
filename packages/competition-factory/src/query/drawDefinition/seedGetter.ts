@@ -348,7 +348,7 @@ function constructPower2Blocks(params: {
   count = 0;
   for (const seedBlock of seedBlocks) {
     if (count + 1 > seedCountGoal) break;
-    const drawPositions = seedBlock.map((drawPosition) => drawPosition + drawPositionOffset);
+    const drawPositions = seedBlock.map((drawPosition: number) => drawPosition + drawPositionOffset);
     const seedNumbers = getSeeds(count + 1, seedBlock.length).map((seedNumber) => +seedNumber + seedNumberOffset);
     count += seedBlock.length;
     blocks.push({ drawPositions, seedNumbers });

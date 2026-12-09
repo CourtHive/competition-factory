@@ -231,16 +231,17 @@ function buildTournamentRecord(params: GenerateTournamentRecordArgs) {
   });
 }
 
-function processDrawProfiles(params): ResultType | void {
-  const { tournamentRecord, drawProfiles, allUniqueParticipantIds, eventIds, drawIds } = params;
+function processDrawProfiles(
+  params: TournamentProfileOptions & Omit<GeneratedProfileContext, 'venueIds'>,
+): ResultType | void {
+  const { drawProfiles, allUniqueParticipantIds, eventIds, drawIds } = params;
   let drawIndex = 0;
-  for (const drawProfile of drawProfiles) {
+  for (const drawProfile of drawProfiles ?? []) {
     const addToRecord = drawProfile?.addEvent !== false;
     const result = generateEventWithDraw({
-      allUniqueParticipantIds,
-      tournamentRecord,
       drawProfile,
       drawIndex,
+      // tournamentRecord and allUniqueParticipantIds among them
       ...params,
       // after the spread: a caller's params cannot switch the order back
       addToRecord,
@@ -457,6 +458,7 @@ function processAllProfiles({
       allUniqueParticipantIds,
       tournamentRecord,
       ...params,
+      leagueProfiles: params.leagueProfiles,
       eventIds,
       venueIds,
       drawIds,

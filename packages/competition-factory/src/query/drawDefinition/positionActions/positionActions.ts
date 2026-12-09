@@ -943,8 +943,9 @@ function positionActionsInternal(params: PositionActionsArgs): ResultType & {
   });
 
   const { participantId } = positionAssignment ?? {};
-  const participant =
-    participantId && tournamentParticipants.find((participant) => participant.participantId === participantId);
+  const participant = participantId
+    ? tournamentParticipants.find((participant) => participant.participantId === participantId)
+    : undefined;
 
   if (positionAssignment) {
     addRemoveAssignmentActions({

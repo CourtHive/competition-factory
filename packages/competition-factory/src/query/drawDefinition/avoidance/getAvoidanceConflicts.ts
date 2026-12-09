@@ -3,11 +3,18 @@ import { overlap } from '@Tools/arrays';
 
 import type { PositionAssignment } from '@Types/tournamentTypes';
 
-type Positioned = PositionAssignment & { values?: string[] };
+type Positioned = PositionAssignment & { values?: (string | number)[] };
 type Group = (Positioned | undefined)[] & { conflict?: boolean };
 
-export function getAvoidanceConflicts({ isRoundRobin, groupedParticipants }) {
-  const avoidanceConflicts: any[] = [];
+export function getAvoidanceConflicts({
+  isRoundRobin,
+  groupedParticipants,
+}: {
+  isRoundRobin?: boolean;
+  groupedParticipants: Group[];
+}) {
+  // a round robin conflict is the pair of drawPositions that meet; an elimination conflict is the pair itself
+  const avoidanceConflicts: (number[] | Group)[] = [];
   if (isRoundRobin) {
     groupedParticipants.forEach((group: Group) => {
       // a seat with no positioned entry (a qualifier placeholder, or a swap candidate with no opponent) has nothing to

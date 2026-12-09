@@ -73,6 +73,7 @@ import type {
   MatchUp,
   MatchUpStatusUnion,
   PositionAssignment,
+  SeedingProfileUnion,
   Structure,
   Tournament,
 } from '@Types/tournamentTypes';
@@ -92,6 +93,7 @@ import {
   DRAW_POSITION_ASSIGNED,
   STRUCTURE_NOT_FOUND,
   DRAW_POSITION_ACTIVE,
+  MATCHUP_NOT_FOUND,
   ErrorType,
 } from '@Constants/errorConditionConstants';
 
@@ -150,6 +152,10 @@ export function assignMatchUpDrawPosition({
   if (!structure) return { error: STRUCTURE_NOT_FOUND };
 
   const matchUp = matchUpsMap?.drawMatchUps?.find((matchUp) => matchUp.matchUpId === matchUpId);
+  // The matchUp in context is a hydration of this stored one, so the stored matchUp is found whenever the structure
+  // was: its absence would mean the in-context matchUps and the matchUpsMap describe different draws. Refused here,
+  // before anything is written: the steps below (the paired previous double exit among them) read it.
+  if (!matchUp) return decorateResult({ result: { error: MATCHUP_NOT_FOUND }, context: { matchUpId }, stack });
 
   const drawPositions: number[] = matchUp?.drawPositions ?? [];
   let { positionAdded, positionAssigned, updatedDrawPositions } = getUpdatedDrawPositions({
@@ -759,7 +765,7 @@ type WinnerAdvancement = PlacementContext & {
   arrivesWithExit?: boolean;
   structure: Structure;
   drawPosition: number;
-  matchUp?: MatchUp;
+  matchUp: MatchUp;
 };
 
 /**
@@ -1050,6 +1056,18 @@ export function propagateConsolationBye({
   loserMatchUp,
   matchUpsMap,
   event,
+}: {
+  /** truthy when the matchUp holds a BYE: the assignment itself from one caller, the fact from another */
+  isByeMatchUp?: PositionAssignment | boolean;
+  updatedDrawPositions: number[];
+  loserTargetDrawPosition?: number;
+  drawDefinition: DrawDefinition;
+  loserMatchUp?: HydratedMatchUp;
+  tournamentRecord?: Tournament;
+  loserTargetLink?: DrawLink;
+  matchUpsMap: MatchUpsMap;
+  structureId: string;
+  event?: Event;
 }) {
   if (
     loserTargetLink?.linkCondition !== FIRST_MATCHUP ||
@@ -1232,6 +1250,22 @@ function yieldSquattingPropagatedBye({
 // from directWinner.ts
 // ============================================================================
 
+type DirectWinnerArgs = {
+  winnerMatchUpDrawPositionIndex?: number;
+  inContextDrawMatchUps?: HydratedMatchUp[];
+  sourceMatchUpStatus?: MatchUpStatusUnion;
+  projectedWinningSide?: number;
+  winnerMatchUp: HydratedMatchUp;
+  drawDefinition: DrawDefinition;
+  winningDrawPosition?: number;
+  tournamentRecord?: Tournament;
+  winnerTargetLink?: DrawLink;
+  matchUpsMap?: MatchUpsMap;
+  sourceMatchUpId?: string;
+  dualMatchUp?: MatchUp;
+  event?: Event;
+};
+
 export function directWinner({
   winnerMatchUpDrawPositionIndex,
   inContextDrawMatchUps,
@@ -1246,7 +1280,7 @@ export function directWinner({
   dualMatchUp,
   matchUpsMap,
   event,
-}): ResultType {
+}: DirectWinnerArgs): ResultType {
   // a caller may supply no winnerTargetLink (the winner stays in this structure) and no winningDrawPosition:
   // the link is only followed when present, and winningDrawPosition is only compared, never dereferenced
   const stack = 'directWinner';
@@ -1270,7 +1304,9 @@ export function directWinner({
   } else {
     const result = assignMatchUpDrawPosition({
       matchUpId: winnerMatchUp.matchUpId,
-      drawPosition: winningDrawPosition,
+      // within a structure the winner goes on under their own position: a winner is only directed from a side that
+      // holds one (`processDrawPositionDirecting` directs nobody from an empty winning side)
+      drawPosition: winningDrawPosition!,
       inContextDrawMatchUps,
       sourceMatchUpStatus,
       tournamentRecord,
@@ -1323,7 +1359,7 @@ function directWinnerViaLink({
   matchUpsMap,
   event,
   stack,
-}) {
+}: Omit<DirectWinnerArgs, 'projectedWinningSide' | 'dualMatchUp'> & { winnerTargetLink: DrawLink; stack: string }) {
   const targetMatchUpDrawPositions = winnerMatchUp.drawPositions ?? [];
   const targetMatchUpDrawPosition = getSideDrawPosition({
     // an absent slot index names no side; the unfilled-seat fallback below places the winner
@@ -1464,6 +1500,15 @@ export function propagateLineUp({
   matchUpsMap,
   stack,
   event,
+}: {
+  winnerMatchUp: HydratedMatchUp;
+  projectedWinningSide: number;
+  matchUpsMap?: Pick<MatchUpsMap, 'drawMatchUps'>;
+  drawDefinition: DrawDefinition;
+  tournamentRecord?: Tournament;
+  dualMatchUp: MatchUp;
+  stack: string;
+  event?: Event;
 }) {
   const side = dualMatchUp.sides?.find((s) => s.sideNumber === projectedWinningSide);
   if (!side?.lineUp) return;
@@ -1517,7 +1562,7 @@ type AssignDrawPositionArgs = {
   arrivesWithExit?: boolean;
   sourceMatchUpStatus?: MatchUpStatusUnion;
   provisionalPositioning?: boolean;
-  seedingProfile?: SeedingProfile;
+  seedingProfile?: SeedingProfile | SeedingProfileUnion;
   tournamentRecord?: Tournament;
   drawDefinition: DrawDefinition;
   isQualifierPosition?: boolean;
@@ -1715,7 +1760,7 @@ function propagateSeedAssignment({
   provisionalPositioning?: boolean;
   tournamentRecord?: Tournament;
   drawDefinition: DrawDefinition;
-  seedingProfile?: SeedingProfile;
+  seedingProfile?: SeedingProfile | SeedingProfileUnion;
   participantId: string;
   structureId: string;
   structure: Structure;

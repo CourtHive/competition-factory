@@ -11,17 +11,31 @@ import { isObject } from '@Tools/objects';
 
 // constants and fixtures
 import { INVALID_VALUES } from '@Constants/errorConditionConstants';
+import type { MockParticipantsProfile } from '@Types/mocksTypes';
 import { MALE, FEMALE } from '@Constants/genderConstants';
+import type { Category } from '@Types/tournamentTypes';
 import { countries } from '@Fixtures/countryData';
+
+type GeneratePersonsArgs = Pick<
+  MockParticipantsProfile,
+  'personExtensions' | 'consideredDate' | 'addressProps' | 'personData' | 'category' | 'sex'
+> & {
+  // both counts are validated here: only whole numbers are read
+  gendersCount?: Record<string, unknown>;
+  consideredEndDate?: string;
+  random?: () => number;
+  isMock?: boolean;
+  count?: unknown;
+};
 
 /** The counts a caller tallied, without the genders it counted none of: those are absent, not a request for none. */
 export function countedGenders(gendersCount: Record<string, number>) {
   return Object.fromEntries(Object.entries(gendersCount).filter(([, count]) => count));
 }
 
-export function generatePersons(params?) {
+export function generatePersons(params?: GeneratePersonsArgs) {
   // zero is a count (no persons); only an absent count defaults to one
-  let count = params?.count ?? 1;
+  const givenCount = params?.count ?? 1;
   const {
     personExtensions,
     consideredEndDate,
@@ -34,15 +48,18 @@ export function generatePersons(params?) {
     sex,
   } = params ?? {};
   // counts are summed and compared, so a numeric string concatenated ("2" + 0 is "20"): only whole numbers are read
-  const isCount = (value: unknown) => Number.isInteger(value) && (value as number) >= 0;
-  if (!isCount(count)) return { error: INVALID_VALUES };
-  if (gendersCount !== undefined && (!isObject(gendersCount) || !Object.values(gendersCount).every(isCount)))
-    return { error: INVALID_VALUES };
+  const isCount = (value: unknown): value is number => Number.isInteger(value) && (value as number) >= 0;
+  const areCounts = (value: unknown): value is Record<string, number> =>
+    isObject(value) && Object.values(value).every(isCount);
+  if (!isCount(givenCount)) return { error: INVALID_VALUES };
+  if (gendersCount !== undefined && !areCounts(gendersCount)) return { error: INVALID_VALUES };
   // a requested sex and a count of persons of the other sex cannot both be met: refused, not refilled to the sex
-  const contradicted = (isMale(sex) && gendersCount?.[FEMALE] > 0) || (isFemale(sex) && gendersCount?.[MALE] > 0);
+  const contradicted =
+    (isMale(sex) && (gendersCount?.[FEMALE] ?? 0) > 0) || (isFemale(sex) && (gendersCount?.[MALE] ?? 0) > 0);
   if (contradicted) return { error: INVALID_VALUES, info: 'sex conflicts with gendersCount', context: { sex } };
 
   // a zero count returns no persons but draws as for one, so a seeded stream continues exactly where it did
+  let count = givenCount;
   const requestedCount = count;
   if (count === 0) count = 1;
 
@@ -94,15 +111,16 @@ export function generatePersons(params?) {
       if (typeof person.firstName !== 'string') return false;
       if (typeof person.lastName !== 'string') return false;
       if (person.sex && ![MALE, FEMALE].includes(person.sex)) return false;
+      const { nationalityCode } = person;
       if (
-        person.nationalityCode &&
-        (typeof person.nationalityCode !== 'string' ||
-          person.nationalityCode.length > 3 ||
-          !countries.some(({ iso, ioc }) => [iso, ioc].includes(person.nationalityCode)))
+        nationalityCode &&
+        (typeof nationalityCode !== 'string' ||
+          nationalityCode.length > 3 ||
+          !countries.some(({ iso, ioc }) => [iso, ioc].includes(nationalityCode)))
       )
         return false;
 
-      if (person.nationalityCode) nationalityCodes.push(person.nationalityCode);
+      if (nationalityCode) nationalityCodes.push(nationalityCode);
 
       return true;
     });
@@ -172,6 +190,7 @@ export function generatePersons(params?) {
 
     return Object.assign(
       definedAttributes({
+        // eslint-disable-next-line @typescript-eslint/prefer-nullish-coalescing -- a falsy value falls through, as before
         extensions: personExtensions || [{ name: 'regionCode', value: i + 1 }],
         birthDate,
         isMock,
@@ -195,7 +214,12 @@ function birthDateWindow({
   category,
   consideredDate,
   consideredEndDate,
-}: Parameters<typeof getCategoryAgeDetails>[0] & { consideredEndDate?: string }) {
+}: {
+  // a category's age range is read from its codes and dates; its `type` is not read
+  category?: Omit<Category, 'type'>;
+  consideredEndDate?: string;
+  consideredDate?: string;
+}) {
   const atStart = getCategoryAgeDetails({ consideredDate, category });
   const atEnd =
     consideredEndDate && consideredEndDate !== consideredDate

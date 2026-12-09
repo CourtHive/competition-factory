@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { createJsonViewer } from '../helpers/jsonViewer';
 
 /**
@@ -22,7 +22,7 @@ export default function MockParticipantsDemo() {
           // Create description
           const description = document.createElement('div');
           description.style.marginBottom = '1em';
-          description.style.color = '#666';
+          description.style.color = 'var(--ifm-color-emphasis-700)';
           description.innerHTML =
             'Generate mock participants with demographics, ratings, and rankings. ' +
             'Configure participant count, sex, ratings, and age ranges, then view the generated data.';
@@ -50,7 +50,7 @@ export default function MockParticipantsDemo() {
                   // Create header
                   const header = document.createElement('div');
                   header.style.marginBottom = '1em';
-                  header.innerHTML = `<strong style="color: #2e7d32; font-size: 1.1em;">✓ Generated ${participants.length} Participants</strong>`;
+                  header.innerHTML = `<strong style="color: var(--ifm-color-success); font-size: 1.1em;">✓ Generated ${participants.length} Participants</strong>`;
                   resultsRef.current.appendChild(header);
 
                   // Create JSON viewer container
@@ -77,22 +77,15 @@ export default function MockParticipantsDemo() {
   }, []);
 
   return (
-    <div style={{ margin: '1em 0', padding: '1.5em', background: '#f6f8fa', borderRadius: '8px' }}>
-      <h3 style={{ marginTop: 0, color: '#1976d2' }}>Interactive Demo</h3>
+    <div
+      style={{ margin: '1em 0', padding: '1.5em', background: 'var(--ifm-color-emphasis-100)', borderRadius: '8px' }}
+    >
+      <h3 style={{ marginTop: 0, color: 'var(--ifm-color-primary)' }}>Interactive Demo</h3>
 
       <div ref={containerRef}></div>
 
       {error && (
-        <div
-          style={{
-            padding: '1em',
-            background: '#fee',
-            border: '1px solid #fcc',
-            borderRadius: '4px',
-            color: '#c00',
-            marginTop: '1em',
-          }}
-        >
+        <div className="alert alert--danger margin-top--md" role="alert">
           {error}
         </div>
       )}
@@ -100,17 +93,7 @@ export default function MockParticipantsDemo() {
       <div ref={resultsRef}></div>
 
       {result && (
-        <div
-          style={{
-            marginTop: '1em',
-            padding: '0.75em',
-            background: '#e3f2fd',
-            border: '1px solid #90caf9',
-            borderRadius: '4px',
-            fontSize: '0.9em',
-            color: '#1565c0',
-          }}
-        >
+        <div className="alert alert--info margin-top--md" style={{ fontSize: '0.9em' }}>
           <strong>💡 Tip:</strong> Click the button again to generate a new set with different configurations. Use the
           arrows to expand/collapse participant details.
         </div>

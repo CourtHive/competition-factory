@@ -20,7 +20,7 @@ import {
 
 // constants and types
 import type { PlayoffGroupConfig } from '@Validators/validatePlayoffGroups';
-import type { DrawDefinition } from '@Types/tournamentTypes';
+import type { DrawDefinition, ItemStructure } from '@Types/tournamentTypes';
 import type { PlayoffAttributes } from '@Types/factoryTypes';
 import type { FeedInPolicy } from '@Types/policyShapes';
 import { INVALID_CONFIGURATION, INVALID_VALUES } from '@Constants/errorConditionConstants';
@@ -392,6 +392,19 @@ function processRemainderGroup({
   idPrefix,
   isMock,
   uuids,
+}: {
+  finishingPositionOffset: number;
+  playoffMatchUpFormat?: string;
+  sourceStructureId: string;
+  stageSequence?: number;
+  totalClaimed: number;
+  playoffGroup: PlayoffGroupConfig;
+  matchUpType?: string;
+  groupCount: number;
+  groupSize: number;
+  idPrefix?: string;
+  isMock?: boolean;
+  uuids?: string[];
 }) {
   const totalParticipants = groupCount * groupSize;
   const remainderCount = totalParticipants - totalClaimed;
@@ -689,7 +702,7 @@ function processPagePlayoffFromElimination({
   structures,
   params,
   links,
-}) {
+}: PagePlayoffArgs & { drawDefinition?: DrawDefinition }) {
   const structureName = playoffGroup.structureName;
   const { matchUpType, isMock, uuids, idPrefix, finishingPositionOffset = 0 } = params;
   const stage = PLAY_OFF;
@@ -751,7 +764,8 @@ function processPagePlayoffFromElimination({
   structures.push(elimStructure, q2Structure, finalStructure);
 
   const sourceStructure = drawDefinition?.structures?.find((s: Structure) => s.structureId === sourceStructureId);
-  const sourceMatchUps = sourceStructure?.matchUps || [];
+  // only an elimination source reaches here (see processPagePlayoff), never a CONTAINER
+  const sourceMatchUps = (sourceStructure as ItemStructure | undefined)?.matchUps ?? [];
   // a matchUp without a roundNumber cannot name the final round
   const roundNumbers = sourceMatchUps
     .map((m: { roundNumber?: number }) => m.roundNumber)

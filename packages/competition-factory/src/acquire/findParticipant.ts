@@ -1,3 +1,4 @@
+import { resolveParticipantTemplate } from '@Query/participants/participantPrivacy';
 import { getScaleValues } from '@Query/participant/getScaleValues';
 import { attributeFilter } from '@Tools/attributeFilter';
 import { makeDeepCopy } from '@Tools/makeDeepCopy';
@@ -45,7 +46,7 @@ export function findParticipant({
   const participant = makeDeepCopy(foundParticipant, false, internalUse) as HydratedParticipant | undefined;
 
   if (participant) {
-    const participantAttributes = policyDefinitions?.[POLICY_TYPE_PARTICIPANT];
+    const template = resolveParticipantTemplate(policyDefinitions?.[POLICY_TYPE_PARTICIPANT]?.participant);
 
     if (contextProfile?.withScaleValues) {
       const { ratings, rankings } = getScaleValues({ participant });
@@ -53,12 +54,9 @@ export function findParticipant({
       participant.ratings = ratings;
     }
 
-    if (participantAttributes?.participant) {
+    if (template) {
       // a privacy template may remove attributes; the participant queries still emit a HydratedParticipant
-      return attributeFilter({
-        template: participantAttributes.participant,
-        source: participant,
-      }) as HydratedParticipant;
+      return attributeFilter({ template, source: participant }) as HydratedParticipant;
     }
   }
 

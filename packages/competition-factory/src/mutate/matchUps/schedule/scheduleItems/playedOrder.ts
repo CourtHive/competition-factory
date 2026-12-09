@@ -17,7 +17,7 @@ import {
 // constants and types
 import { DrawDefinition, MatchUpStatusUnion, Tournament } from '@Types/tournamentTypes';
 import { ANACHRONISM } from '@Constants/errorConditionConstants';
-import { HydratedMatchUp } from '@Types/hydrated';
+import { GroupedMatchUp } from '@Types/hydrated';
 import { ResultType } from '@Types/factoryTypes';
 
 // what the order reads lives in @Query (read-only); re-exported for the scheduling modules that already import it here
@@ -60,18 +60,19 @@ type BlockingMatchUp = {
   relation: 'source' | 'playedSource' | 'dependent';
   matchUpStatus?: MatchUpStatusUnion;
   structureId?: string;
+  containerStructureId?: string;
   roundNumber?: number;
   matchUpId: string;
 } & Placement;
 
-type PlayedOrderGraph = { matchUpDependencies?: MatchUpDependencies; inContextMatchUps?: HydratedMatchUp[] };
+type PlayedOrderGraph = { matchUpDependencies?: MatchUpDependencies; inContextMatchUps?: GroupedMatchUp[] };
 
 type PlayedOrderArgs = {
   /** false: only a played matchUp orders, as before plans ordered too (default true: plans order too) */
   plannedOrder?: boolean;
   pendingPlacements?: PendingPlacements;
   matchUpDependencies?: MatchUpDependencies;
-  inContextMatchUps?: HydratedMatchUp[];
+  inContextMatchUps?: GroupedMatchUp[];
   drawDefinition: DrawDefinition;
   schedule: Placement;
   matchUpId: string;
@@ -134,11 +135,14 @@ export function playedOrderRefusal({
   const describe = (id: string, relation: BlockingMatchUp['relation']): BlockingMatchUp => {
     const hydrated = inContext.get(id);
     const stored = facts[id];
+    // the two ids name one place, so both come from the same reading: hydrated where there is one, else stored
+    const { structureId, containerStructureId } = hydrated?.structureId ? hydrated : (stored ?? {});
     return {
       ...placementOfId(id),
       matchUpStatus: stored?.matchUpStatus ?? hydrated?.matchUpStatus,
       roundNumber: stored?.roundNumber ?? hydrated?.roundNumber,
-      structureId: hydrated?.structureId,
+      structureId,
+      ...(containerStructureId && { containerStructureId }),
       matchUpId: id,
       relation,
     };
@@ -191,7 +195,7 @@ export function checkBatchPlayedOrder({
   /** false: only a played matchUp orders, as before plans ordered too (default true: plans order too) */
   plannedOrder?: boolean;
   matchUpDependencies?: MatchUpDependencies;
-  inContextMatchUps?: HydratedMatchUp[];
+  inContextMatchUps?: GroupedMatchUp[];
   placements: BatchPlacement[];
   tournamentRecord: Tournament;
   allRefusals?: boolean;

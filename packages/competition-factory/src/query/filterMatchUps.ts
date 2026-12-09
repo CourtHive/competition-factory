@@ -6,7 +6,7 @@ import { matchUpAssignedVenueId } from './matchUp/venueAssignment';
 import { extractDate, sameDay } from '@Tools/dateTime';
 
 // constants and types
-import type { MatchUp, StageTypeUnion } from '@Types/tournamentTypes';
+import type { MatchUp, StageTypeUnion, Structure } from '@Types/tournamentTypes';
 import { MatchUpFilters } from '@Types/factoryTypes';
 import { HydratedMatchUp } from '@Types/hydrated';
 
@@ -18,8 +18,16 @@ type FilterableMatchUp = MatchUp &
     >
   >;
 
+/** A matchUp's stage and stageSequence are its structure's: hydration copies them, a stored matchUp has neither. */
+type StageSource = Pick<Structure, 'stage' | 'stageSequence'>;
+
 type FilterMatchUpsArgs = MatchUpFilters & {
   matchUps: HydratedMatchUp[];
+  /**
+   * The structure the matchUps are read with. `stages` and `stageSequences` are answered by it for a stored matchUp;
+   * without it those two filters match only matchUps read in context.
+   */
+  structure?: StageSource;
 };
 
 // A requested 0 is a value (it matches nothing stored), not an absent filter
@@ -62,6 +70,7 @@ export function filterMatchUps(params: FilterMatchUpsArgs) {
     courtIds,
     eventIds,
     venueIds,
+    structure,
     drawIds,
     stages,
   } = params;
@@ -106,6 +115,7 @@ export function filterMatchUps(params: FilterMatchUpsArgs) {
     if (
       !passesMatchUpPropertyFilters({
         matchUp,
+        structure,
         targetStages,
         targetStageSequences,
         targetCollectionIds,
@@ -180,6 +190,7 @@ function passesBasicFilters({
 
 function passesMatchUpPropertyFilters({
   matchUp,
+  structure,
   targetStages,
   targetStageSequences,
   targetCollectionIds,
@@ -193,6 +204,7 @@ function passesMatchUpPropertyFilters({
   targetMatchUpFormats,
 }: {
   matchUp: FilterableMatchUp;
+  structure?: StageSource;
   targetStages: readonly (StageTypeUnion | undefined)[];
   targetStageSequences: readonly (string | number | undefined)[];
   targetCollectionIds: string[];
@@ -205,11 +217,14 @@ function passesMatchUpPropertyFilters({
   targetMatchUpTypes: string[];
   targetMatchUpFormats: string[];
 }) {
-  if (targetStages.length && !targetStages.includes(matchUp.stage)) return false;
+  // a matchUp read in context states its own; a stored one is answered by the structure it is read with
+  const stage = matchUp.stage ?? structure?.stage;
+  const stageSequence = matchUp.stageSequence ?? structure?.stageSequence;
+  if (targetStages.length && !targetStages.includes(stage)) return false;
   // stored sequences are numbers while requested sequences may be strings: compare numerically
   if (
     targetStageSequences.length &&
-    !targetStageSequences.some((sequence) => sequence != null && Number(sequence) === matchUp.stageSequence)
+    !targetStageSequences.some((sequence) => sequence != null && Number(sequence) === stageSequence)
   ) {
     return false;
   }

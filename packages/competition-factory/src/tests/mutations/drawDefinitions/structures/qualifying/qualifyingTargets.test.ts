@@ -50,8 +50,10 @@ it('qualifier-marked positions are reported as reserved without promising them',
 });
 
 it('several qualifying structures may feed one round up to its drawPositions, and no further', () => {
+  // while structures are created and linked (nobody placed in MAIN), the round's drawPositions are the limit
   const { drawId, mainStructureId } = setup({
     qualifyingProfiles: [{ roundTarget: 1, structureProfiles: [{ drawSize: 16, qualifyingPositions: 4 }] }],
+    automated: false,
     drawSize: 32,
   });
   let result: any = tournamentEngine.getAvailableQualifyingTargets({ drawId, structureId: mainStructureId });
@@ -94,6 +96,33 @@ it('several qualifying structures may feed one round up to its drawPositions, an
   );
   const { drawDefinition } = tournamentEngine.getEvent({ drawId });
   expect(drawDefinition.structures.filter((s) => s.stage === QUALIFYING).length).toEqual(2);
+});
+
+it('once participants are placed, a round whose qualifier positions are all fed takes no further qualifying', () => {
+  const { drawId, mainStructureId } = setup({
+    qualifyingProfiles: [{ roundTarget: 1, structureProfiles: [{ drawSize: 16, qualifyingPositions: 4 }] }],
+    drawSize: 32,
+  });
+  let result: any = tournamentEngine.getAvailableQualifyingTargets({ drawId, structureId: mainStructureId });
+  const target = round(result, 1);
+  expect(target.qualifierPositionsCount).toEqual(4);
+  expect(target.promisedQualifiers).toEqual(4);
+  expect(target.structuralCapacity).toEqual(28);
+  expect(target.availableQualifiersCount).toEqual(0);
+
+  result = tournamentEngine.addQualifyingStructure({
+    structureName: 'Qualifying B',
+    targetStructureId: mainStructureId,
+    qualifyingPositions: 4,
+    drawSize: 16,
+    drawId,
+  });
+  expect(result.error).toEqual(QUALIFYING_CAPACITY_EXCEEDED);
+  expect(result.context).toEqual(
+    expect.objectContaining({ availableQualifiersCount: 0, qualifierPositionsCount: 4, promisedQualifiers: 4 }),
+  );
+  const { drawDefinition } = tournamentEngine.getEvent({ drawId });
+  expect(drawDefinition.structures.filter((s) => s.stage === QUALIFYING).length).toEqual(1);
 });
 
 it('exactly filling the round is allowed; one more qualifier is not', () => {

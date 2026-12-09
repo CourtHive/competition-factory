@@ -23,7 +23,7 @@ import {
 
 type AddAdHocMatchUpsParams = {
   suppressNotifications?: boolean; // internal - avoid duplicate notifications from mocksEngine
-  tournamentRecord: Tournament;
+  tournamentRecord?: Tournament;
   structureId?: string;
   drawDefinition: any;
   matchUps: MatchUp[];

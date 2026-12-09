@@ -1,5 +1,4 @@
 import { factoryConstants } from 'competition-factory';
-import React from 'react';
 
 export const ConstantsViewer = ({ grouping }) => {
   const constantGroupings = Object.keys(factoryConstants);

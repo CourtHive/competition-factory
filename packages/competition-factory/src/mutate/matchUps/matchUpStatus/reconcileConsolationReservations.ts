@@ -102,7 +102,8 @@ function reconcileReservations({
       );
 
       const result = propagateConsolationBye({
-        updatedDrawPositions: matchUp.drawPositions,
+        // `undecided` holds only matchUps with both drawPositions
+        updatedDrawPositions: matchUp.drawPositions ?? [],
         loserTargetDrawPosition,
         tournamentRecord,
         loserTargetLink,

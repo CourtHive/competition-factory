@@ -8,7 +8,6 @@ import type { PositioningConflict, StagePositioningReport } from '@Mutate/drawDe
 import { hydrateRoundNames } from '@Mutate/drawDefinitions/hydrateRoundNames';
 import { getDrawFormat } from '@Generators/drawDefinitions/getDrawFormat';
 import { nonTeamTieFormatRefusal, storedNonTeamTieFormatRefusal } from '@Validators/nonTeamTieFormat';
-import { findSharedRoundTarget } from '@Helpers/entries/qualifyingRoundTargets';
 import { getParticipants } from '@Query/participants/getParticipants';
 import { decorateResult } from '@Functions/global/decorateResult';
 import { withDraftWrites } from '@Global/state/withDraftWrites';
@@ -26,6 +25,7 @@ import {
 import { GenerateDrawDefinitionArgs, ResultType, WithPlayoffsArgs } from '@Types/factoryTypes';
 import { DIRECT_ACCEPTANCE, DIRECT_ENTRY_STATUSES } from '@Constants/entryStatusConstants';
 import { DrawDefinition, Event, Tournament } from '@Types/tournamentTypes';
+import type { DrawTypeUnion, Participant } from '@Types/tournamentTypes';
 import { POLICY_TYPE_ROUND_NAMING } from '@Constants/policyConstants';
 import { LOSER, MAIN } from '@Constants/drawDefinitionConstants';
 import { SUCCESS } from '@Constants/resultConstants';
@@ -56,7 +56,7 @@ export function generateDrawDefinition(
   const resolution = resolveDrawCompositionOverrides(params);
   if (resolution.error) return { error: resolution.error };
   return withDraftWrites(() =>
-    generateDrawDefinitionDraft({ ...params, tournamentRecord: resolution.tournamentRecord! }),
+    generateDrawDefinitionDraft({ ...params, tournamentRecord: resolution.tournamentRecord }),
   );
 }
 
@@ -77,7 +77,7 @@ function generateDrawDefinitionDraft(params: GenerateDrawDefinitionArgs): Result
 
   // a draw is generated from its MAIN stage: a `stage` other than MAIN reached the structure generators and surfaced as
   // a STRUCTURE_NOT_FOUND nobody could act on (NOC-717). A qualifying-only draw is qualifyingOnly + qualifyingProfiles
-  const stage = (params as { stage?: string }).stage;
+  const stage = params.stage;
   if (stage && stage !== MAIN) {
     return decorateResult({
       info: 'generate a qualifying-only draw with qualifyingOnly and qualifyingProfiles',
@@ -87,25 +87,17 @@ function generateDrawDefinitionDraft(params: GenerateDrawDefinitionArgs): Result
     });
   }
 
-  // an absent roundTarget is round 1: two qualifying profiles feeding the same MAIN round are refused
-  const sharedRoundTarget = findSharedRoundTarget(params.qualifyingProfiles);
-  if (sharedRoundTarget !== undefined) {
-    return decorateResult({
-      info: 'each qualifying profile needs a distinct roundTarget',
-      context: { roundTarget: sharedRoundTarget },
-      result: { error: INVALID_VALUES },
-      stack,
-    });
-  }
-
   // get participants both for entry validation and for automated placement
   // automated placement requires them to be "inContext" for avoidance policies to work
-  const { participants, participantMap } = getParticipants({
-    withIndividualParticipants: true,
-    convertExtensions: true,
-    internalUse: true,
-    tournamentRecord,
-  });
+  // without a tournament record there are no participants: the draw is generated from the event's entries alone
+  const { participants, participantMap } = tournamentRecord
+    ? getParticipants({
+        withIndividualParticipants: true,
+        convertExtensions: true,
+        internalUse: true,
+        tournamentRecord,
+      })
+    : {};
 
   const eventEntries = getFilteredEntries(event?.entries) ?? [];
 
@@ -298,12 +290,12 @@ function applyPlayoffsRecursive({
 }: {
   withPlayoffs: WithPlayoffsArgs;
   drawDefinition: DrawDefinition;
-  tournamentRecord: Tournament;
+  tournamentRecord?: Tournament;
   structureId: string;
   idPrefix?: string;
   isMock?: boolean;
   event?: Event;
-}) {
+}): ReturnType<typeof addPlayoffStructures> {
   const { roundPlayoffs, ...playoffParams } = withPlayoffs;
 
   // Track which LOSER links exist BEFORE this call so we can diff after
@@ -355,7 +347,15 @@ function applyPlayoffsRecursive({
  * point -- one person may partner several others over an evening. Generation there pairs only legal
  * opponents instead.
  */
-function getEntrantSharedIndividualConflicts({ participantIds, participants, drawType }): string[][] {
+function getEntrantSharedIndividualConflicts({
+  participantIds,
+  participants,
+  drawType,
+}: {
+  participantIds: string[];
+  participants?: Participant[];
+  drawType?: DrawTypeUnion;
+}): string[][] {
   if (isAdHocType(drawType)) return [];
   return getSharedIndividualConflicts({
     individualIdsMap: buildIndividualIdsMap(participants),

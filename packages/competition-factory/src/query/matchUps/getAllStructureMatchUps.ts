@@ -7,6 +7,7 @@ import { getCollectionPositionMatchUps } from './getCollectionPositionMatchUps';
 import { getMatchUpsMap, getMappedStructureMatchUps } from './getMatchUpsMap';
 import { hydrateParticipants } from '@Query/participants/hydrateParticipants';
 import { getSourceDrawPositionRanges } from './getSourceDrawPositionRanges';
+import { filtersNeedContext, storedMatchUpsOf } from './storedFromContext';
 import { getAppliedPolicies } from '@Query/extensions/getAppliedPolicies';
 import { getContextContent } from '@Query/hierarchical/getContextContent';
 import { createHydrationCache, HydrationCache } from './hydrationCache';
@@ -21,6 +22,7 @@ import { findStructure } from '@Acquire/findStructure';
 import { getRoundMatchUps } from './getRoundMatchUps';
 
 // constants and types
+import type { ResolvedScheduleTiming } from '@Query/extensions/matchUpFormatTiming/getScheduleTiming';
 import { MISSING_STRUCTURE } from '@Constants/errorConditionConstants';
 import { POLICY_TYPE_ROUND_NAMING } from '@Constants/policyConstants';
 import type { ErrorType } from '@Constants/errorConditionConstants';
@@ -36,7 +38,6 @@ import {
   ParticipantsProfile,
   PolicyDefinitions,
   RoundProfile,
-  ScheduleTiming,
   ScheduleVisibilityFilters,
   EventPublishStatus,
 } from '@Types/factoryTypes';
@@ -48,6 +49,7 @@ import {
   DrawDefinition,
   SeedAssignment,
   MatchUp,
+  PositionAssignment,
 } from '@Types/tournamentTypes';
 
 /*
@@ -69,7 +71,7 @@ type GetAllStructureMatchUps = {
   contextFilters?: MatchUpFilters;
   matchUpFilters?: MatchUpFilters;
   participantMap?: ParticipantMap;
-  scheduleTiming?: ScheduleTiming;
+  scheduleTiming?: ResolvedScheduleTiming;
   hydrateParticipants?: boolean;
   drawDefinition?: DrawDefinition;
   contextProfile?: ContextProfile;
@@ -137,12 +139,9 @@ function getAllStructureMatchUpsUnredacted(params: GetAllStructureMatchUps): All
     context = {},
     event,
   } = params;
-  // readiness and the participants of a matchUp are read from the hydrated matchUp
-  const inContext =
-    params.inContext ||
-    matchUpFilters?.readyToScore ||
-    contextFilters?.readyToScore ||
-    !!matchUpFilters?.hasParticipantsCount;
+  // readiness, the participants of a matchUp and most context filters are read from the hydrated matchUp; asked for
+  // no context, the stored matchUps the filters select are returned
+  const inContext = !!params.inContext || filtersNeedContext({ matchUpFilters, contextFilters });
 
   let { seedAssignments, contextContent, exitProfiles, matchUpsMap } = params;
 
@@ -260,6 +259,8 @@ function getAllStructureMatchUpsUnredacted(params: GetAllStructureMatchUps): All
     matchUps = filterMatchUps({
       matchUps: tieMatchUpIds.size ? matchUps.filter((m: MatchUp) => !tieMatchUpIds.has(m.matchUpId)) : matchUps,
       ...matchUpFilters,
+      // a stored matchUp carries no stage: its structure answers the stage filters
+      structure,
       // Readiness is derived by addMatchUpContext and applied in the post-hydration pass.
       readyToScore: false,
       filterMatchUpTypes: false,
@@ -315,6 +316,17 @@ function getAllStructureMatchUpsUnredacted(params: GetAllStructureMatchUps): All
       ...matchUpFilters,
       filterMatchUpTypes: false,
       filterMatchUpIds: false,
+      structure,
+    });
+  }
+  // contextFilters are applied to the hydrated matchUps. Read without context there are none, and the stage filters
+  // are the two the structure answers for the stored matchUps.
+  if (!inContext && (contextFilters?.stages || contextFilters?.stageSequences)) {
+    matchUps = filterMatchUps({
+      stageSequences: contextFilters.stageSequences,
+      stages: contextFilters.stages,
+      structure,
+      matchUps,
     });
   }
   // now filter again if there are any matchUpTypes or matchUpIds
@@ -325,6 +337,8 @@ function getAllStructureMatchUpsUnredacted(params: GetAllStructureMatchUps): All
       matchUps,
     });
   }
+
+  matchUps = asRequested({ hydrated: inContext, params, structure, matchUpsMap, matchUps });
 
   if (matchUpFilters?.matchUpTypes || matchUpFilters?.matchUpIds || inContext) {
     roundMatchUps = getRoundMatchUps({ matchUps }).roundMatchUps ?? [];
@@ -372,7 +386,41 @@ function appendTieMatchUps(matchUps: MatchUp[]): MatchUp[] {
   return result;
 }
 
-function enrichMatchUpsWithCompetitiveProfile({
+/**
+ * The matchUps in the context the caller asked for. Filters answered from context are applied to hydrated matchUps;
+ * asked for no context, the stored matchUps they selected are returned, with what a stored read adds to them.
+ */
+function asRequested({
+  matchUpsMap,
+  structure,
+  hydrated,
+  matchUps,
+  params,
+}: {
+  params: GetAllStructureMatchUps;
+  matchUpsMap: MatchUpsMap;
+  structure: Structure;
+  matchUps: MatchUp[];
+  hydrated: boolean;
+}): MatchUp[] {
+  if (!hydrated || params.inContext) return matchUps;
+  const stored = storedMatchUpsOf(
+    matchUps,
+    getMappedStructureMatchUps({ matchUpsMap, structureId: structure.structureId }),
+  );
+  if (!params.contextProfile?.withCompetitiveness) return stored;
+  return enrichMatchUpsWithCompetitiveProfile({
+    policyDefinitions: params.policyDefinitions,
+    tournamentRecord: params.tournamentRecord,
+    drawDefinition: params.drawDefinition,
+    matchUps: stored,
+    event: params.event,
+    structure,
+  });
+}
+
+/** Stored matchUps read with `contextProfile.withCompetitiveness`: a decided one carries its competitive profile. */
+export function enrichMatchUpsWithCompetitiveProfile({
   policyDefinitions,
   tournamentRecord,
   drawDefinition,
@@ -419,6 +467,29 @@ function hydrateMatchUpsInContext({
   params,
   event,
   matchUps,
+}: Pick<
+  GetAllStructureMatchUps,
+  | 'tournamentRecord'
+  | 'seedAssignments'
+  | 'contextContent'
+  | 'contextProfile'
+  | 'drawDefinition'
+  | 'contextFilters'
+  | 'context'
+  | 'event'
+> & {
+  roundNamingProfile?: ReturnType<typeof getRoundContextProfile>['roundNamingProfile'];
+  positionAssignments: PositionAssignment[];
+  appliedPolicies?: PolicyDefinitions;
+  params: GetAllStructureMatchUps;
+  initialRoundOfPlay?: number;
+  roundProfile?: RoundProfile;
+  scoringActive?: boolean;
+  isRoundRobin?: boolean;
+  structure: Structure;
+  matchUpsMap: MatchUpsMap;
+  structureId: string;
+  matchUps: MatchUp[];
 }) {
   const { sourceDrawPositionRanges } = getSourceDrawPositionRanges({
     drawDefinition,

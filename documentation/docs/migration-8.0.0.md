@@ -1,15 +1,14 @@
 ---
-title: Migration to 8.0.0 (preparation)
+title: Migration to 8.0.0
 ---
 
 # Migration to 8.0.0
 
-This guide describes preparation for the next major release. **The engine routes described below remain available in 7.x.**
-
-7.51.0 is the final release of `tods-competition-factory`. The factory continues as
-[`competition-factory`](https://www.npmjs.com/package/competition-factory) from 8.0.0. Migrate in two steps: first, on
+8.0.0 is the first release of the factory published as
+[`competition-factory`](https://www.npmjs.com/package/competition-factory). 7.51.0 was the last release of
+`tods-competition-factory`, and every 7.x version stays installable under that name. Upgrade in two steps: first, on
 7.51.0, clear the deprecations this guide lists, where every route 8.0.0 removes still works and says what replaces it;
-then change the package name.
+then change the package name and install 8.0.0.
 
 <!-- include: upgrade/release -->
 

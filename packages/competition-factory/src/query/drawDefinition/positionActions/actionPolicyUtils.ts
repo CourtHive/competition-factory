@@ -3,7 +3,7 @@ import { DrawDefinition, MatchUpStatusUnion, PositionAssignment, Structure } fro
 import { POLICY_TYPE_POSITION_ACTIONS, POLICY_TYPE_MATCHUP_ACTIONS } from '@Constants/policyConstants';
 import { POLICY_POSITION_ACTIONS_DEFAULT } from '@Fixtures/policies/POLICY_POSITION_ACTIONS_DEFAULT';
 import { POLICY_MATCHUP_ACTIONS_DEFAULT } from '@Fixtures/policies/POLICY_MATCHUP_ACTIONS_DEFAULT';
-import type { ActionsStructurePolicy, PositionActionsPolicy } from '@Types/policyShapes';
+import type { ActionsStructurePolicy, MatchUpActionsPolicy, PositionActionsPolicy } from '@Types/policyShapes';
 import { PolicyDefinitions } from '@Types/factoryTypes';
 import { HydratedParticipant } from '@Types/hydrated';
 
@@ -80,26 +80,44 @@ type GetEnabledStructuresArgs = {
   structure?: Structure;
   actionType?: string;
 };
+type EnabledStructures<P extends { enabledStructures?: unknown }> = {
+  enabledStructures?: P['enabledStructures'];
+  actionsDisabled?: ActionsStructurePolicy;
+  actionsPolicy?: P;
+};
+
+/** The policy an action type reads: the matchUp actions policy for MATCHUP_ACTION, else the position actions policy. */
+export function getEnabledStructures(
+  params: GetEnabledStructuresArgs & { actionType: typeof MATCHUP_ACTION },
+): EnabledStructures<MatchUpActionsPolicy>;
+// eslint-disable-next-line no-redeclare -- TypeScript overload, not a second implementation
+export function getEnabledStructures(params: GetEnabledStructuresArgs): EnabledStructures<PositionActionsPolicy>;
+// eslint-disable-next-line no-redeclare -- TypeScript overload implementation
 export function getEnabledStructures({
   actionType = POSITION_ACTION,
   appliedPolicies,
   drawDefinition,
   structure,
-}: GetEnabledStructuresArgs) {
+}: GetEnabledStructuresArgs): EnabledStructures<MatchUpActionsPolicy | PositionActionsPolicy> {
   const policyType =
     (actionType === POSITION_ACTION && POLICY_TYPE_POSITION_ACTIONS) ||
     (actionType === MATCHUP_ACTION && POLICY_TYPE_MATCHUP_ACTIONS);
 
-  const defaultPolicy =
-    (actionType === POSITION_ACTION && POLICY_POSITION_ACTIONS_DEFAULT) ||
-    (actionType === MATCHUP_ACTION && POLICY_MATCHUP_ACTIONS_DEFAULT);
+  // each default is read by its own policy type, which is the one `policyType` names for the same action type
+  const defaultPolicy: MatchUpActionsPolicy | PositionActionsPolicy | undefined =
+    (actionType === POSITION_ACTION && POLICY_POSITION_ACTIONS_DEFAULT[POLICY_TYPE_POSITION_ACTIONS]) ||
+    (actionType === MATCHUP_ACTION && POLICY_MATCHUP_ACTIONS_DEFAULT[POLICY_TYPE_MATCHUP_ACTIONS]) ||
+    undefined;
 
-  const actionsPolicy = policyType && (appliedPolicies?.[policyType] ?? defaultPolicy?.[policyType]);
+  const actionsPolicy = policyType ? (appliedPolicies?.[policyType] ?? defaultPolicy) : undefined;
 
   const relevantLinks = drawDefinition.links?.filter((link) => link?.target?.structureId === structure?.structureId);
   const targetFeedProfiles: (string | undefined)[] = relevantLinks?.map(({ target }) => target.feedProfile) ?? [];
 
-  const { enabledStructures, disabledStructures } = actionsPolicy ?? {};
+  const enabledStructures = actionsPolicy?.enabledStructures;
+  // only the position actions policy names structures to disable
+  const disabledStructures =
+    actionsPolicy && 'disabledStructures' in actionsPolicy ? actionsPolicy.disabledStructures : undefined;
   const actionsDisabled = disabledStructures?.find((structurePolicy: ActionsStructurePolicy) => {
     const { stages, stageSequences, structureTypes, feedProfiles }: StructureCriteria = structurePolicy;
     return (

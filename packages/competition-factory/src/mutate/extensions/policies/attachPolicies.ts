@@ -5,12 +5,13 @@ import { modifyEventNotice } from '@Mutate/notifications/eventNotifications';
 import { modifyDrawNotice } from '@Mutate/notifications/drawNotifications';
 import { stampDefaultsIfAbsent } from '@Mutate/extensions/stampDefaults';
 import { validateTallyPolicy } from '@Validators/validateTallyPolicy';
+import { readRankingPolicyNumbers } from '@Query/scales/awardValue';
 import { makeDeepCopy } from '@Tools/makeDeepCopy';
 
 // constants and types
+import { POLICY_TYPE_RANKING_POINTS, POLICY_TYPE_ROUND_ROBIN_TALLY } from '@Constants/policyConstants';
 import { PolicyDefinitions, TournamentRecords, ResultType } from '@Types/factoryTypes';
 import { DrawDefinition, Event, Extension, Tournament } from '@Types/tournamentTypes';
-import { POLICY_TYPE_ROUND_ROBIN_TALLY } from '@Constants/policyConstants';
 import { APPLIED_POLICIES } from '@Constants/extensionConstants';
 import { SUCCESS } from '@Constants/resultConstants';
 import { isObject, isString } from '@Tools/objects';
@@ -55,10 +56,8 @@ export function attachPolicies(params: AttachPoliciesArgs): ResultType & { appli
   if (checkParams.error) return checkParams;
   // a drawId that resolves to no draw names no element: it fell through to every loaded record
   if (params.drawId && !params.drawDefinition) return { error: DRAW_DEFINITION_NOT_FOUND };
-  const tallyValidation = validateTallyPolicy({
-    tallyPolicy: params.policyDefinitions?.[POLICY_TYPE_ROUND_ROBIN_TALLY],
-  });
-  if (tallyValidation.error) return tallyValidation;
+  const contentRefusal = policyContentRefusal(params.policyDefinitions);
+  if (contentRefusal) return contentRefusal;
 
   const applied: string[] = [];
 
@@ -128,6 +127,18 @@ export function attachPolicies(params: AttachPoliciesArgs): ResultType & { appli
   }
 
   return !applied.length ? { error: EXISTING_POLICY_TYPE } : { ...SUCCESS, applied };
+}
+
+/**
+ * A policy whose content its readers refuse, refused before anything is written: a round robin tally policy that does
+ * not validate, and a ranking policy whose numbers cannot all be read (every points query would refuse it, so attached
+ * it could never be read).
+ */
+function policyContentRefusal(policyDefinitions: PolicyDefinitions): ResultType | undefined {
+  const tallyValidation = validateTallyPolicy({ tallyPolicy: policyDefinitions?.[POLICY_TYPE_ROUND_ROBIN_TALLY] });
+  if (tallyValidation.error) return tallyValidation;
+  const { unreadable } = readRankingPolicyNumbers(policyDefinitions?.[POLICY_TYPE_RANKING_POINTS]);
+  return unreadable ? { error: INVALID_VALUES, info: unreadable } : undefined;
 }
 
 /**

@@ -175,8 +175,9 @@ export function getValidAlternatesAction({
 
 type EligibleEntryStageArgs = {
   restrictQualifyingAlternates?: boolean;
-  structure: Structure;
-  entry: Entry;
+  // what is read of each: the structure's stage and the stage the entry was made for
+  structure: { stage?: string };
+  entry: { entryStage?: string };
 };
 export function eligibleEntryStage({ restrictQualifyingAlternates, structure, entry }: EligibleEntryStageArgs) {
   const { stage } = structure;

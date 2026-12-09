@@ -10,7 +10,7 @@ import { bulkItem } from '@Mutate/bulkItem';
 import { BYE, completedMatchUpStatuses } from '@Constants/matchUpStatusConstants';
 import { DrawDefinition, MatchUp, Tournament } from '@Types/tournamentTypes';
 import { PARTIAL_COMMIT, SUCCESS } from '@Constants/resultConstants';
-import { HydratedMatchUp } from '@Types/hydrated';
+import { GroupedMatchUp } from '@Types/hydrated';
 import {
   MISSING_SCHEDULE,
   SCHEDULE_LOCKED,
@@ -31,7 +31,7 @@ type BulkScheduleMachUpsArgs = {
   checkChronology?: boolean;
   matchUpDependencies?: MatchUpDependencies;
   /** hydrated matchUps the caller already holds; without them each call hydrates the tournament again */
-  inContextMatchUps?: HydratedMatchUp[];
+  inContextMatchUps?: GroupedMatchUp[];
   matchUpIds?: string[];
   matchUpDetails?: MatchUpScheduleDetail[];
   schedule?: MatchUpScheduleRequest;
@@ -136,6 +136,8 @@ export function planBulkScheduleTournamentMatchUps({
       (scheduleByeMatchUps || matchUpStatus !== BYE) &&
       (scheduleCompletedMatchUps || !matchUpStatus || !completedMatchUpStatuses.includes(matchUpStatus))
     ) {
+      // a matchUp with no drawId (a standalone matchUp, or one given without context) is in no draw to schedule
+      if (!drawId) return drawIdMap;
       if (drawIdMap[drawId]) {
         drawIdMap[drawId].push(matchUpId);
       } else {
@@ -229,7 +231,7 @@ type PlayedOrderGateArgs = {
   matchUpDependencies?: BulkScheduleMachUpsArgs['matchUpDependencies'];
   drawIdMap: { [drawId: string]: string[] };
   isRequested: (matchUpId: string) => boolean;
-  inContextMatchUps?: HydratedMatchUp[];
+  inContextMatchUps?: GroupedMatchUp[];
   playedOrderChecked?: boolean;
   tournamentRecord: Tournament;
   playedOrderOnly?: boolean;

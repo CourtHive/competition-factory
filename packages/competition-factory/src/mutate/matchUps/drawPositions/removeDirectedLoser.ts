@@ -12,10 +12,11 @@ import { clearDrawPosition } from './positionClear';
 import { isDoubleExit } from '@Validators/isExit';
 
 // constants and types
+import type { DrawDefinition, DrawLink, Event, MatchUp, MatchUpStatusUnion, Tournament } from '@Types/tournamentTypes';
 import { ErrorType, STRUCTURE_NOT_FOUND } from '@Constants/errorConditionConstants';
-import type { MatchUp } from '@Types/tournamentTypes';
+import type { HydratedMatchUp, HydratedSide } from '@Types/hydrated';
+import type { MatchUpsMap } from '@Types/factoryTypes';
 import { SUCCESS } from '@Constants/resultConstants';
-import type { HydratedSide } from '@Types/hydrated';
 
 /**
  * Its own module so that a pending exit's carrier can be taken back (`withdrawPendingCarrier`, reached from
@@ -32,6 +33,17 @@ export function removeDirectedLoser({
   matchUpsMap,
   dualMatchUp,
   event,
+}: {
+  sourceMatchUpStatus?: MatchUpStatusUnion;
+  loserMatchUp: HydratedMatchUp;
+  drawDefinition: DrawDefinition;
+  tournamentRecord?: Tournament;
+  loserParticipantId?: string;
+  loserTargetLink: DrawLink;
+  matchUpsMap?: MatchUpsMap;
+  sourceMatchUpId?: string;
+  dualMatchUp?: MatchUp;
+  event?: Event;
 }): { error?: ErrorType; success?: boolean } {
   const stack = 'removeDirectedLoser';
   const structureId = loserTargetLink.target.structureId;
@@ -120,15 +132,17 @@ export function removeDirectedLoser({
       event,
     });
     const resolvedMap = withdrawn.length ? (matchUpsMap ?? getMatchUpsMap({ drawDefinition })) : undefined;
-    for (const matchUp of resolvedMap ? withdrawn : []) {
-      withdrawPendingCarrier({
-        removeLoser: removeDirectedLoser,
-        matchUpsMap: resolvedMap,
-        tournamentRecord,
-        drawDefinition,
-        matchUp,
-        event,
-      });
+    if (resolvedMap) {
+      for (const matchUp of withdrawn) {
+        withdrawPendingCarrier({
+          removeLoser: removeDirectedLoser,
+          matchUpsMap: resolvedMap,
+          tournamentRecord,
+          drawDefinition,
+          matchUp,
+          event,
+        });
+      }
     }
   }
 
@@ -164,7 +178,8 @@ export function removeDirectedLoser({
   // — COMPASS and OLYMPIC, and no other sweep draw type — the participant has already been directed
   // onward from it, and that placement is orphaned the moment they leave. Scoped to placements that
   // are INERT for them; see removeOnwardLoserPlacements for why a blanket cascade is not safe.
-  if (clearedDrawPositions.length) {
+  // a seat is only cleared for a loser who is somebody (`isLoser`)
+  if (clearedDrawPositions.length && loserParticipantId) {
     removeOnwardLoserPlacements({
       participantId: loserParticipantId,
       tournamentRecord,
@@ -188,7 +203,7 @@ export function removeDirectedLoser({
     // would leave an exit with no marker at all.
     clearResolvedSideExitProvenance(targetMatchUp);
     // the loser target's side record is rewritten here and by nothing else in this removal: announced when it changed
-    if (record !== sideRecordOf(targetMatchUp))
+    if (targetMatchUp && record !== sideRecordOf(targetMatchUp))
       modifyMatchUpNotice({
         tournamentId: tournamentRecord?.tournamentId,
         context: 'removeDirectedLoser',
@@ -204,7 +219,7 @@ export function removeDirectedLoser({
 
   if (dualMatchUp) {
     // remove propagated lineUp
-    const drawPositionSideIndex = loserMatchUp?.sides.reduce(
+    const drawPositionSideIndex = loserMatchUp.sides?.reduce(
       (sideIndex: number | undefined, side: HydratedSide, i: number) =>
         side.drawPosition === relevantDrawPosition ? i : sideIndex,
       undefined,
@@ -212,9 +227,9 @@ export function removeDirectedLoser({
     const targetMatchUp = matchUpsMap?.drawMatchUps?.find(
       ({ matchUpId }: MatchUp) => matchUpId === loserMatchUp.matchUpId,
     );
-    const targetSide = targetMatchUp?.sides?.[drawPositionSideIndex];
+    const targetSide = drawPositionSideIndex === undefined ? undefined : targetMatchUp?.sides?.[drawPositionSideIndex];
 
-    if (targetSide) {
+    if (targetMatchUp && targetSide) {
       delete targetSide.lineUp;
 
       modifyMatchUpNotice({

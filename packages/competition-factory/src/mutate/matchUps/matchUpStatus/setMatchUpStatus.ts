@@ -12,7 +12,7 @@ import { changedMatchUps, readBefore } from '@Mutate/matchUps/outcome/plan/recor
 import { removeAssignment } from '@Mutate/drawDefinitions/removeDrawPositionAssignment';
 import { resolveTournamentRecords } from '@Helpers/parameters/resolveTournamentRecords';
 import { matchUpHoldsScheduling } from '@Query/matchUps/scheduling/byeTargetScheduling';
-import { progressExitStatus } from '@Mutate/matchUps/drawPositions/progressExitStatus';
+import { progressExitStatus, type CarriedExitContext } from '@Mutate/matchUps/drawPositions/progressExitStatus';
 import { unstampedResults } from '@Mutate/matchUps/matchUpStatus/reconcileScoredTimes';
 import { checkRequiredParameters } from '@Helpers/parameters/checkRequiredParameters';
 import { forceProvenanceWrite } from '@Mutate/matchUps/outcome/forceProvenanceWrite';
@@ -822,7 +822,7 @@ function propagateExitFrom({
   params,
 }: {
   // the loser's consolation matchUp, which the bound below names
-  context: NonNullable<ResultType['context']> & { loserMatchUp?: { matchUpId?: string } };
+  context: NonNullable<ResultType['context']> & CarriedExitContext;
   propagateExitStatus?: boolean;
   params: SetMatchUpStatusArgs;
 }): ResultType | undefined {

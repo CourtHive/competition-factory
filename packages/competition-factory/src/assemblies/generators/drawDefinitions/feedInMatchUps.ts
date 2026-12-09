@@ -58,7 +58,8 @@ export function feedInMatchUps(params: FeedInMatchUpsArgs) {
   } = params;
   // calculate the number of rounds and the number of matchUps in each round
   // for normal elimination structure
-  baseDrawSize = baseDrawSize ?? getBaseDrawSize(drawSize);
+  // without a baseDrawSize the caller gives the drawSize it is derived from
+  baseDrawSize = baseDrawSize ?? getBaseDrawSize(drawSize!);
   const baseDrawRounds = roundMatchCounts({ drawSize: baseDrawSize, qualifyingPositions });
   const baseRoundsCount = baseDrawRounds.length;
 
@@ -202,7 +203,7 @@ export function feedInMatchUps(params: FeedInMatchUpsArgs) {
 
   return { draw, matchUps, roundsCount };
 
-  function getBaseDrawSize(drawSize) {
+  function getBaseDrawSize(drawSize: number) {
     const nearestP2 = nearestPowerOf2(drawSize);
     return nearestP2 > drawSize ? nearestP2 / 2 : nearestP2;
   }

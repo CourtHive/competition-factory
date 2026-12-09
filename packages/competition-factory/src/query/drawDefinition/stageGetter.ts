@@ -1,5 +1,6 @@
 import { finishingPositionsOf, traversesByFinishingPosition } from '@Helpers/drawTopology/linkTraversal';
 import { positionAssignmentsOf } from '@Helpers/drawTopology/structureMembers';
+import { getSiblingPositionedIds } from '@Helpers/entries/qualifyingSiblings';
 import { pushGlobalLog } from '@Functions/global/globalLog';
 
 // Query
@@ -88,9 +89,19 @@ export function getStageEntryTypeCount({
     0,
   );
 }
-export function stageSeededEntries({ stage, drawDefinition }) {
-  return drawDefinition.entries.reduce(
-    (p: Entry[], c: Entry & { seed?: number }) => (c.entryStage === stage && c.seed ? p.concat(c) : p),
+/** An entry holding a `seed`, which the entry model does not declare. */
+type SeededEntry = Entry & { seed?: number };
+
+export function stageSeededEntries({
+  stage,
+  drawDefinition,
+}: {
+  // a draw's entries are read as present
+  drawDefinition: Required<Pick<DrawDefinition, 'entries'>>;
+  stage?: string;
+}) {
+  return drawDefinition.entries.reduce<SeededEntry[]>(
+    (p, c: SeededEntry) => (c.entryStage === stage && c.seed ? p.concat(c) : p),
     [],
   );
 }
@@ -131,6 +142,11 @@ export function getStageEntries({
 
       return stageTarget && sameStageSequence && matchesEntryType && targetMatch ? entries.concat(entry) : entries;
     }, []) ?? [];
+
+  // parallel qualifying structures share one pool: a structure's candidates exclude those positioned in its siblings
+  const siblingPositionedIds = structureId ? getSiblingPositionedIds({ drawDefinition, structureId }) : undefined;
+  if (siblingPositionedIds?.size)
+    return entries.filter(({ participantId }) => !siblingPositionedIds.has(participantId));
 
   // handle POSITION entries
   if (structureId && stage === PLAY_OFF) {
@@ -308,7 +324,17 @@ function collectRemainderEntries({
   });
 }
 
-function collectStandardEntries({ provisionalPositioning, finishingPositions, allGroupResults, playoffEntries }) {
+function collectStandardEntries({
+  provisionalPositioning,
+  finishingPositions,
+  allGroupResults,
+  playoffEntries,
+}: {
+  provisionalPositioning?: boolean;
+  allGroupResults: GroupResults[];
+  playoffEntries: PlayoffEntry[];
+  finishingPositions?: number[];
+}) {
   allGroupResults.forEach(({ structureId: groupStructureId, results }: GroupResults) => {
     const groupingValue = groupStructureId;
 
@@ -326,7 +352,8 @@ function collectStandardEntries({ provisionalPositioning, finishingPositions, al
     const participantIds = Object.keys(results).filter((key) => {
       const result = results[key];
       const finishingPosition = result.groupOrder || (provisionalPositioning && result.provisionalOrder);
-      return finishingPositions?.includes(finishingPosition);
+      // only a number can be one of the finishing positions
+      return typeof finishingPosition === 'number' && finishingPositions?.includes(finishingPosition);
     });
 
     if (!provisionalPositioning || finishingPositionsAreUnique) {
@@ -335,7 +362,11 @@ function collectStandardEntries({ provisionalPositioning, finishingPositions, al
         const { groupOrder, provisionalOrder, GEMscore } = participantResult;
         const finishingPosition = groupOrder || (provisionalPositioning && provisionalOrder);
 
-        const placementGroup = [...(finishingPositions ?? [])].sort(numericSort).indexOf(finishingPosition) + 1;
+        // a participant with no order is in none of the finishing positions: group 0, as `indexOf` gave it
+        const placementGroup =
+          typeof finishingPosition === 'number'
+            ? [...(finishingPositions ?? [])].sort(numericSort).indexOf(finishingPosition) + 1
+            : 0;
 
         playoffEntries.push({
           entryStage: PLAY_OFF,

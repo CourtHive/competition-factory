@@ -17,6 +17,7 @@ import { getMatchUpsMap } from './getMatchUpsMap';
 import { GetMatchUpsArgs, GroupsMatchUpsResult, MatchUpsMap, ResultType } from '@Types/factoryTypes';
 import { MISSING_DRAW_DEFINITION, STRUCTURE_NOT_FOUND } from '@Constants/errorConditionConstants';
 import { POLICY_TYPE_SCHEDULING } from '@Constants/policyConstants';
+import type { HydratingSelector } from '@Types/factoryTypes';
 import { HydratedParticipant } from '@Types/hydrated';
 import { SUCCESS } from '@Constants/resultConstants';
 import { MatchUp, Participant } from '@Types/tournamentTypes';
@@ -42,7 +43,7 @@ export type AllDrawMatchUpsResult<M extends MatchUp = MatchUp> = ResultType & {
 
 /** In context, every matchUp is hydrated; read without context, each is the stored matchUp, with no parent ids. */
 export function getAllDrawMatchUps(
-  params: GetAllDrawMatchUpsArgs & { inContext: true },
+  params: GetAllDrawMatchUpsArgs & HydratingSelector,
 ): AllDrawMatchUpsResult<HydratedMatchUp>;
 // eslint-disable-next-line no-redeclare -- TypeScript overload, not a second implementation
 export function getAllDrawMatchUps(params: GetAllDrawMatchUpsArgs): AllDrawMatchUpsResult;
@@ -73,12 +74,12 @@ function getAllDrawMatchUpsUnredacted(params: GetAllDrawMatchUpsArgs): AllDrawMa
 
 /** In context, every matchUp is hydrated; read without context, each is the stored matchUp, with no parent ids. */
 export function getDrawMatchUps(
-  params: GetAllDrawMatchUpsArgs & { inContext: true },
+  params: GetAllDrawMatchUpsArgs & HydratingSelector,
 ): GroupsMatchUpsResult<HydratedMatchUp>;
 // eslint-disable-next-line no-redeclare -- TypeScript overload, not a second implementation
 export function getDrawMatchUps(params: GetAllDrawMatchUpsArgs): GroupsMatchUpsResult;
 // eslint-disable-next-line no-redeclare -- TypeScript overload implementation
-export function getDrawMatchUps(params): GroupsMatchUpsResult {
+export function getDrawMatchUps(params: GetAllDrawMatchUpsArgs): GroupsMatchUpsResult {
   if (!params?.drawDefinition) return { error: MISSING_DRAW_DEFINITION };
   let { tournamentParticipants, contextContent, matchUpsMap, scheduleTiming, publishStatus } = params;
   const {
@@ -148,14 +149,13 @@ export function getDrawMatchUps(params): GroupsMatchUpsResult {
   const { structures } = getDrawStructures({ drawDefinition });
   if (!structures) return { error: STRUCTURE_NOT_FOUND };
 
-  if (!matchUpsMap) {
-    matchUpsMap = getMatchUpsMap({ drawDefinition });
-  }
+  matchUpsMap ??= getMatchUpsMap({ drawDefinition });
 
   const exitProfiles = drawDefinition && getExitProfiles({ drawDefinition }).exitProfiles;
   const hydrationCache = params.hydrationCache ?? createHydrationCache();
 
   structures.forEach((structure) => {
+    // hydrated when read in context, otherwise the stored matchUps: a grouped matchUp either way
     const {
       byeMatchUps = [],
       pendingMatchUps = [],
@@ -163,10 +163,12 @@ export function getDrawMatchUps(params): GroupsMatchUpsResult {
       completedMatchUps = [],
       abandonedMatchUps = [],
     } = getStructureMatchUps({
-      // if nextMatchUps then the filters can't be applied at this level
+      // if nextMatchUps then the filters can't be applied at this level; otherwise each structure's read applies them,
+      // in context where they need it, and returns the matchUps in the context asked for
       matchUpFilters: !nextMatchUps ? matchUpFilters : undefined,
       contextFilters: !nextMatchUps ? contextFilters : undefined,
-      inContext: inContext || nextMatchUps || contextFilters,
+      // nextMatchUps adds what exists only in context, so its matchUps are hydrated whatever inContext says
+      inContext: !!(inContext || nextMatchUps),
       hydrateParticipants: params.hydrateParticipants,
       tournamentAppliedPolicies,
       hydrationCache,
@@ -188,7 +190,7 @@ export function getDrawMatchUps(params): GroupsMatchUpsResult {
       structure,
       context,
       event,
-    });
+    }) as GroupsMatchUpsResult;
 
     allAbandonedMatchUps = allAbandonedMatchUps.concat(...abandonedMatchUps);
     allCompletedMatchUps = allCompletedMatchUps.concat(...completedMatchUps);
@@ -197,10 +199,13 @@ export function getDrawMatchUps(params): GroupsMatchUpsResult {
     allByeMatchUps = allByeMatchUps.concat(...byeMatchUps);
   });
 
-  // only apply this filter if filters haven't already been applied
-  const applyFilter = (matchUps) => {
-    if (!matchUpFilters && !nextMatchUps && !contextFilters) return matchUps;
+  // only with nextMatchUps: otherwise each structure's read has applied the filters
+  const applyFilter = (grouped: GroupedMatchUp[]): GroupedMatchUp[] => {
+    if (!nextMatchUps) return grouped;
+    // the filter reads a stored matchUp's own attributes, and the parent ids only of one read in context
+    let matchUps = grouped as HydratedMatchUp[];
     if (matchUpFilters) {
+      // with nextMatchUps the read applied no filter, and its matchUps are in context and name their stage
       matchUps = filterMatchUps({ matchUps, ...matchUpFilters });
     }
     if (contextFilters) {
@@ -225,7 +230,8 @@ export function getDrawMatchUps(params): GroupsMatchUpsResult {
   };
 
   if (nextMatchUps) {
-    const nextFilter: any =
+    // the groups whose matchUps are given their next matchUps: every group unless an object names them
+    const nextFilter: Partial<Record<'abandoned' | 'completed' | 'upcoming' | 'pending' | 'bye', boolean>> =
       typeof nextMatchUps === 'object'
         ? nextMatchUps
         : {

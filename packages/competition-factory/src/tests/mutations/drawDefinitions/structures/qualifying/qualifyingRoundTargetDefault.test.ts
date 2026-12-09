@@ -7,7 +7,6 @@ import { describe, expect, it } from 'vitest';
 
 // constants
 import { FEED_IN, MAIN, QUALIFYING } from '@Constants/drawDefinitionConstants';
-import { INVALID_VALUES } from '@Constants/errorConditionConstants';
 
 // a FEED_IN MAIN of 48: 32 positions in round 1 and 16 fed into round 2
 const roundOneProfile = () => ({ structureProfiles: [{ drawSize: 16, qualifyingPositions: 4 }] });
@@ -68,7 +67,7 @@ describe('an omitted qualifying roundTarget is round 1', () => {
   });
 });
 
-describe('two qualifying profiles that resolve to the same roundTarget are refused', () => {
+describe('two qualifying profiles that resolve to the same roundTarget are parallel qualifying structures', () => {
   const duplicates = {
     'explicit [1, 1]': () => [
       { ...roundOneProfile(), roundTarget: 1 },
@@ -78,22 +77,27 @@ describe('two qualifying profiles that resolve to the same roundTarget are refus
   };
 
   for (const [label, profiles] of Object.entries(duplicates)) {
-    it(`generateDrawDefinition refuses ${label}`, () => {
+    it(`generateDrawDefinition builds both, with distinct names, for ${label}`, () => {
       const result: any = generateFeedInWithQualifying(profiles());
-      expect(result.error).toEqual(INVALID_VALUES);
-      expect(result.context).toEqual({ roundTarget: 1 });
+      expect(result.success).toEqual(true);
+      const qualifying = result.drawDefinition.structures.filter(({ stage }) => stage === QUALIFYING);
+      expect(qualifying.map(({ structureName }) => structureName)).toEqual(['Qualifying 1A-1', 'Qualifying 1B-1']);
+      expect(roundTargetsByDrawSize(result.drawDefinition)).toEqual({ 16: 1 });
+      expect(result.drawDefinition.links.filter(({ target }) => target.roundNumber === 1).length).toEqual(2);
     });
 
-    it(`generateQualifyingStructures refuses ${label}`, () => {
+    it(`generateQualifyingStructures builds both for ${label}`, () => {
       const result: any = generateQualifyingStructures({ qualifyingProfiles: profiles() });
-      expect(result.error).toEqual(INVALID_VALUES);
-      expect(result.context).toEqual({ roundTarget: 1 });
+      expect(result.success).toEqual(true);
+      expect(result.structures.map(({ structureName }) => structureName)).toEqual([
+        'Qualifying 1A-1',
+        'Qualifying 1B-1',
+      ]);
+      expect(result.qualifiersCount).toEqual(8);
     });
 
-    it(`validateEntryProfile refuses ${label}`, () => {
-      const result: any = validateEntryProfile({ qualifyingProfiles: profiles() });
-      expect(result.error).toEqual(INVALID_VALUES);
-      expect(result.context).toEqual({ roundTarget: 1 });
+    it(`validateEntryProfile accepts ${label}`, () => {
+      expect(validateEntryProfile({ qualifyingProfiles: profiles() }).success).toEqual(true);
     });
   }
 

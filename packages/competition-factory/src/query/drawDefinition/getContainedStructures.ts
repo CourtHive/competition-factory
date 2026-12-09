@@ -20,7 +20,7 @@ export function getContainedStructures({ tournamentRecord, drawDefinition, event
     (drawDefinition && [drawDefinition]) ??
     [];
 
-  const containedStructures = {};
+  const containedStructures: Record<string, string[]> = {};
   const containerStructures: Record<string, string> = {};
 
   const structureContainers = drawDefinitions

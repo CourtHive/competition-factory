@@ -241,7 +241,18 @@ function planIndividual({ participant, name, writes }: IndividualPlanArgs) {
   return undefined;
 }
 
-function planParticipantDetails({ params, tournamentParticipants, participant, name, writes }) {
+function planParticipantDetails({
+  params,
+  tournamentParticipants,
+  participant,
+  name,
+  writes,
+}: Omit<IndividualPlanArgs, 'participant'> & {
+  params: AddParticipantType;
+  tournamentParticipants: Participant[];
+  // a TEAM or GROUP may be given a gender, which the participant type does not declare
+  participant: AddParticipantType['participant'] & { gender?: string };
+}): ParticipantPlan | undefined {
   const { participantType, person } = participant;
   const { allowDuplicateParticipantIdPairs, participantsIndex, pairOverride, returnParticipant } = params;
 
@@ -272,7 +283,7 @@ function planParticipantDetails({ params, tournamentParticipants, participant, n
   } else if (participantType === INDIVIDUAL) {
     const refusal = planIndividual({ participant, name, writes });
     if (refusal) return { result: refusal };
-  } else if ([TEAM, GROUP].includes(participantType)) {
+  } else if (participantType && [TEAM, GROUP].includes(participantType)) {
     const teamError = validateTeamGroupParticipant({
       participant,
       tournamentIndividualParticipantIds: individualIdsOf(tournamentParticipants, participantsIndex),

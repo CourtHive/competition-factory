@@ -16,7 +16,7 @@ type GetParticipantPlacementArgs = {
   unseededParticipantIds: string[];
   drawPositionChunks: number[][][]; // drawPositions grouped by round starting with the final round
   pairedPriority?: boolean; // flag whether to prioritize positions which already have one opponent placed
-  groupKey: string;
+  groupKey?: string;
   random?: () => number;
 };
 
@@ -73,12 +73,13 @@ export function getParticipantPlacement({
   const { unassigned, unpaired, pairedNoConflict } = drawPositionOptions;
 
   // the first element of each options array represents the greatest possible round separation
-  const pnc = pairedNoConflict?.length && pairedNoConflict[0];
-  const up = unpaired?.length && unpaired[0];
+  const pnc = pairedNoConflict?.length ? pairedNoConflict[0] : undefined;
+  const up = unpaired?.length ? unpaired[0] : undefined;
   const desiredOptions = pairedPriority && pnc ? pnc : up;
   const fallbackOptions = pairedPriority ? up : pnc;
 
-  const prioritizedOptions = (desiredOptions?.length && desiredOptions) || (fallbackOptions?.length && fallbackOptions);
+  const usable = (options?: number[][]) => (options?.length ? options : undefined);
+  const prioritizedOptions = usable(desiredOptions) ?? usable(fallbackOptions);
 
   let targetDrawPosition;
   if (prioritizedOptions?.length) {

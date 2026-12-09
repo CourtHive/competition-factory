@@ -6,13 +6,16 @@ import { decorateResult } from '@Functions/global/decorateResult';
 import { setUpDrawGeneration } from './setUpDrawGeneration';
 
 // constants
+import { MISSING_DRAW_DEFINITION } from '@Constants/errorConditionConstants';
 import { QUALIFYING } from '@Constants/drawDefinitionConstants';
 import { WITHDRAWN } from '@Constants/entryStatusConstants';
 
 // types
+import type { HydratedParticipant } from '@Types/hydrated';
 import {
   DrawMaticArgs,
   EntryNotPlaced,
+  PairingProfile,
   PolicyDefinitions,
   PolicySeedingProfile,
   ResultType,
@@ -23,20 +26,23 @@ import {
   Entry,
   Event,
   EventTypeUnion,
-  Participant,
   SeedingProfileUnion,
   TieFormat,
   Tournament,
 } from '@Types/tournamentTypes';
 
-type GenerateOrGetExisting = {
+export type GenerateOrGetExisting = {
   automated?: boolean | { seedsOnly: boolean };
+  /** a new draw's qualifying placeholder, for `qualifiersCount` qualifiers, when no qualifyingProfiles are given */
+  qualifyingPlaceholder?: boolean;
+  pairingProfile?: PairingProfile;
   policyDefinitions?: PolicyDefinitions;
+  qualifiersCount?: number;
   suppressDuplicateEntries?: boolean;
   appliedPolicies?: PolicyDefinitions;
-  tournamentRecord: Tournament;
+  tournamentRecord?: Tournament;
   matchUpType?: EventTypeUnion;
-  participants?: Participant[];
+  participants?: HydratedParticipant[];
   ignoreStageSpace?: boolean;
   qualifyingProfiles?: any[];
   drawMatic?: DrawMaticArgs;
@@ -77,6 +83,8 @@ export function generateOrGetExisting(params: GenerateOrGetExisting): ResultType
 
   const setUpResult = setUpDrawGeneration(params);
   if (setUpResult.error) return decorateResult({ result: setUpResult, stack });
+  // a set-up that succeeds returns the draw it set up
+  if (!setUpResult.drawDefinition) return decorateResult({ result: { error: MISSING_DRAW_DEFINITION }, stack });
 
   const existingDrawDefinition = setUpResult.existingDrawDefinition;
   let drawDefinition: DrawDefinition | undefined;
@@ -136,7 +144,7 @@ export function generateOrGetExisting(params: GenerateOrGetExisting): ResultType
     positioningConflicts?: PositioningConflict[];
   } =
     (processExisting && processExistingDrawDefinition({ ...params, ...setUpResult, eventQualifyingEntries })) ||
-    generateNewDrawDefinition({ ...params, ...setUpResult, entries });
+    generateNewDrawDefinition({ ...params, ...setUpResult, drawDefinition: setUpResult.drawDefinition, entries });
   if (genResult.error) return decorateResult({ result: genResult, stack });
 
   if (genResult.positioningReports?.length) positioningReports.push(...(genResult.positioningReports ?? []));

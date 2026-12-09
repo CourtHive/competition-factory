@@ -9,8 +9,17 @@ import { UUID } from '@Tools/UUID';
 // constants
 import { FEMALE, MIXED, OTHER, MALE, ANY } from '@Constants/genderConstants';
 import { DOUBLES, SINGLES } from '@Constants/matchUpTypes';
+import type { TieFormat } from '@Types/tournamentTypes';
 
-export function processTieFormat(params) {
+type ProcessTieFormatArgs = {
+  // a profile's tieFormat, as tests and catalogs write it; anything that is not an object takes the default
+  tieFormat?: unknown;
+  alternatesCount?: number;
+  random?: () => number;
+  drawSize: number;
+};
+
+export function processTieFormat(params: ProcessTieFormatArgs) {
   const { alternatesCount = 0, drawSize } = params;
 
   let maxDoublesCount = 0,
@@ -22,10 +31,14 @@ export function processTieFormat(params) {
   const categories: Record<string, unknown> = {};
   const genders = { [MALE]: 0, [FEMALE]: 0, [MIXED]: 0, [OTHER]: 0, [ANY]: 0 };
 
-  const tieFormat = isObject(params.tieFormat) ? params.tieFormat : tieFormatDefaults();
+  // a profile's tieFormat is validated where it is applied, so here any of its parts may be missing
+  const tieFormat: Partial<TieFormat> = isObject(params.tieFormat)
+    ? (params.tieFormat as Partial<TieFormat>)
+    : tieFormatDefaults();
 
   tieFormat?.collectionDefinitions?.filter(Boolean).forEach((collectionDefinition) => {
-    const { category, collectionId, matchUpType, matchUpCount, gender } = collectionDefinition;
+    // a collection without a matchUpCount is refused where the tieFormat is applied; it needs no players here
+    const { category, collectionId, matchUpType, matchUpCount = 0, gender } = collectionDefinition;
 
     if (isGendered(gender)) {
       const coerced = coercedGender(gender) as keyof typeof genders | undefined;

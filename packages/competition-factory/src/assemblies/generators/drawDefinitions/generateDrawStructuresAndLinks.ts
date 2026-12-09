@@ -15,7 +15,15 @@ import { ensureInt } from '@Tools/ensureInt';
 import { isPowerOf2 } from '@Tools/math';
 
 // constants and types
-import type { DrawDefinition, DrawLink, DrawLinkSource, MatchUp, Structure, TieFormat } from '@Types/tournamentTypes';
+import type {
+  DrawDefinition,
+  DrawLink,
+  DrawLinkSource,
+  EventTypeUnion,
+  MatchUp,
+  Structure,
+  TieFormat,
+} from '@Types/tournamentTypes';
 import { PlayoffAttributes, PolicyDefinitions, ResultType } from '@Types/factoryTypes';
 import { SUCCESS } from '@Constants/resultConstants';
 import { SINGLES } from '@Constants/matchUpTypes';
@@ -49,7 +57,7 @@ type GenerateDrawStructuresAndLinksArgs = {
   qualifiersCount?: number;
   structureName?: string;
   tieFormat?: TieFormat;
-  matchUpType?: string;
+  matchUpType?: EventTypeUnion;
   drawType?: string;
   drawSize?: number;
   idPrefix?: string;
@@ -156,7 +164,9 @@ export function generateDrawStructuresAndLinks(params: GenerateDrawStructuresAnd
     }
   }
 
-  Object.assign(params, definedAttributes({ drawSize, matchUpType, tieFormat }));
+  // the generators share these params, and read the derived drawSize, matchUpType and (when there is one) tieFormat
+  const definedTieFormat: { tieFormat?: TieFormat } = definedAttributes({ tieFormat });
+  const generatorParams = Object.assign(params, { drawSize, matchUpType }, definedTieFormat);
 
   const invalidDrawSize = isInvalidDrawSize({ drawType, drawSize, staggeredEntry });
 
@@ -168,7 +178,7 @@ export function generateDrawStructuresAndLinks(params: GenerateDrawStructuresAnd
     });
   }
 
-  const { generators, error } = getGenerators(params);
+  const { generators, error } = getGenerators(generatorParams);
   if (error) return { error };
 
   const generator = ownMethod<NonNullable<typeof generators>[string]>(generators, drawType);

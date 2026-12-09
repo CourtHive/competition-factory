@@ -1,5 +1,6 @@
 import { initializeStructureSeedAssignments } from '@Mutate/drawDefinitions/positionGovernor/initializeSeedAssignments';
 import { assignSeed } from '@Mutate/drawDefinitions/entryGovernor/seedAssignment';
+import { getSiblingPositionedIds } from '@Helpers/entries/qualifyingSiblings';
 import { resolveScaleValueNumber } from '@Query/scales/resolveScaleValue';
 import { getValidSeedBlocks } from '@Query/drawDefinition/seedGetter';
 import { findExtension } from '@Helpers/extensions/findExtension';
@@ -8,7 +9,15 @@ import { getParticipantId } from '@Functions/global/extractors';
 import { isObject } from '@Tools/objects';
 
 // constants and types
-import type { DrawDefinition, Entry, Event, StageTypeUnion, Structure, Tournament } from '@Types/tournamentTypes';
+import type {
+  DrawDefinition,
+  Entry,
+  Event,
+  SeedingProfileUnion,
+  StageTypeUnion,
+  Structure,
+  Tournament,
+} from '@Types/tournamentTypes';
 import type { PolicyDefinitions, SeedingProfile } from '@Types/factoryTypes';
 import { DIRECT_ENTRY_STATUSES } from '@Constants/entryStatusConstants';
 import { ROUND_TARGET } from '@Constants/extensionConstants';
@@ -25,7 +34,7 @@ export type StructureSeedingArgs = {
   appliedPolicies?: PolicyDefinitions;
   provisionalPositioning?: boolean;
   enforcePolicyLimits?: boolean;
-  seedingProfile?: SeedingProfile;
+  seedingProfile?: SeedingProfile | SeedingProfileUnion;
   tournamentRecord?: Tournament;
   drawDefinition: DrawDefinition;
   seedingScaleName?: string;
@@ -43,7 +52,16 @@ export type StructureSeedingArgs = {
 };
 type EnteredSeedingArgs = StructureSeedingArgs & { enteredParticipantIds: string[] };
 
-function getStageEntries({ entries, stage, stageSequence, roundTarget }: StructureSeedingArgs) {
+function getStageEntries({
+  drawDefinition,
+  stageSequence,
+  structureId,
+  roundTarget,
+  entries,
+  stage,
+}: StructureSeedingArgs) {
+  // parallel qualifying structures share one pool: a structure seeds none positioned in its siblings
+  const siblingPositionedIds = getSiblingPositionedIds({ drawDefinition, structureId });
   return entries.filter((entry) => {
     const entryRoundTarget = findExtension({
       name: ROUND_TARGET,
@@ -55,7 +73,8 @@ function getStageEntries({ entries, stage, stageSequence, roundTarget }: Structu
       (!stageSequence || !entry.entryStageSequence || entry.entryStageSequence === stageSequence) &&
       (!roundTarget || !entryRoundTarget || entryRoundTarget === roundTarget) &&
       !!entry.entryStatus &&
-      DIRECT_ENTRY_STATUSES.includes(entry.entryStatus)
+      DIRECT_ENTRY_STATUSES.includes(entry.entryStatus) &&
+      !siblingPositionedIds.has(entry.participantId)
     );
   });
 }

@@ -2,7 +2,10 @@ import { generateDrawDefinition } from '@Generators/drawDefinitions/generateDraw
 import { STRUCTURE_SELECTED_STATUSES, ALTERNATE, WITHDRAWN } from '@Constants/entryStatusConstants';
 import { MISSING_EVENT, MISSING_TOURNAMENT_RECORD } from '@Constants/errorConditionConstants';
 import { positionAssignmentsOf, structuresOf } from '@Helpers/drawTopology/structureMembers';
-import { CONTAINER, MAIN } from '@Constants/drawDefinitionConstants';
+import { firstClassOrExtension } from '@Helpers/extensions/firstClassOrExtension';
+import { CONTAINER, MAIN, QUALIFYING } from '@Constants/drawDefinitionConstants';
+import { structureRoundTarget } from '@Helpers/entries/qualifyingSiblings';
+import { ROUND_TARGET } from '@Constants/extensionConstants';
 
 // types
 import type { DrawDefinition, Entry, PositionAssignment, Structure } from '@Types/tournamentTypes';
@@ -43,7 +46,11 @@ export type StructureFit = {
   qualifierSlots: number;
   /** Positions with no entry, BYE or qualifier — left open by the generator. */
   open: number;
-  /** Selected entries of this structure's stage that had no place in it. */
+  /**
+   * Selected entries of this structure's pool that had no place in it. A QUALIFYING structure's pool is the entries
+   * leading to the MAIN round it feeds, shared with the parallel structures feeding that round; any other
+   * structure's pool is its stage's entries.
+   */
   notPlaced: number;
   status: DrawFitStatus;
 };
@@ -84,6 +91,8 @@ type GetDrawFitArgs = Partial<GenerateDrawDefinitionArgs>;
  * The ledger counts the event's entries — or `drawEntries` when given — by stage: who takes a position, who waits as
  * an alternate, who has withdrawn. A structure's `notPlaced` and the top-level `notPlaced` come from the generator's
  * own `ENTRIES_NOT_PLACED` warning, so "who was left out, and why" is exactly what generation would have reported.
+ * The warning is by stage; a QUALIFYING structure counts only the left-out entries whose path leads to the MAIN round
+ * it feeds, so one round's overflow is not read as another round's.
  */
 export function getDrawFit(params: GetDrawFitArgs): DrawFitResult {
   const { tournamentRecord, event } = params;
@@ -117,7 +126,10 @@ export function getDrawFit(params: GetDrawFitArgs): DrawFitResult {
     );
 
   const drawDefinition = (generation as { drawDefinition?: DrawDefinition }).drawDefinition;
-  const structures = (drawDefinition?.structures ?? []).map((structure) => structureFit(structure, notPlaced));
+  const entryRoundTargets = qualifyingRoundTargets(entries);
+  const structures = (drawDefinition?.structures ?? []).map((structure) =>
+    structureFit(structure, notPlaced, entryRoundTargets),
+  );
 
   return { success: true, ledger, structures, notPlaced, drawSize: drawSizeOf(drawDefinition) };
 }
@@ -150,7 +162,34 @@ function assignmentsOf(structure: Structure): PositionAssignment[] {
   return positionAssignmentsOf(structure) ?? [];
 }
 
-function structureFit(structure: Structure, notPlacedAll: NotPlacedEntry[]): StructureFit {
+/**
+ * The MAIN round each QUALIFYING entry leads to, by participantId, for the entries that name one. An entry that names
+ * none is a candidate for every qualifying structure of its stageSequence (`getStageEntries`).
+ */
+function qualifyingRoundTargets(entries: Entry[]): Map<string, number> {
+  const roundTargets = new Map<string, number>();
+  for (const entry of entries) {
+    if (entry.entryStage !== QUALIFYING) continue;
+    const roundTarget = firstClassOrExtension({ element: entry, attribute: 'roundTarget', name: ROUND_TARGET });
+    if (roundTarget) roundTargets.set(entry.participantId, roundTarget);
+  }
+  return roundTargets;
+}
+
+/** Whether an entry the generator left out belongs to the pool a structure is filled from. */
+function inStructurePool(structure: Structure, entry: NotPlacedEntry, entryRoundTargets: Map<string, number>) {
+  const stage = structure.stage ?? MAIN;
+  if ((entry.entryStage ?? MAIN) !== stage) return false;
+  if (stage !== QUALIFYING) return true;
+  const entryRoundTarget = entryRoundTargets.get(entry.participantId);
+  return !entryRoundTarget || entryRoundTarget === structureRoundTarget(structure);
+}
+
+function structureFit(
+  structure: Structure,
+  notPlacedAll: NotPlacedEntry[],
+  entryRoundTargets: Map<string, number>,
+): StructureFit {
   const assignments = assignmentsOf(structure);
   const placed = assignments.filter((a) => a.participantId).length;
   const byes = assignments.filter((a) => a.bye).length;
@@ -159,10 +198,11 @@ function structureFit(structure: Structure, notPlacedAll: NotPlacedEntry[]): Str
   const seedsCount = structure.seedAssignments?.length ?? 0;
   const seedByes = Math.min(byes, seedsCount);
   const byesBeyondSeeds = byes - seedByes;
-  // the generator reports the unplaced by stage; the first structure of the stage is where they would have gone
+  // the generator reports the unplaced by stage; the first structure of the stage is where they would have gone, and
+  // among first qualifying structures, the one (or the parallel ones) feeding the round the entry leads to
   const firstOfStage = (structure.stageSequence ?? 1) === 1;
   const notPlaced = firstOfStage
-    ? notPlacedAll.filter((e) => (e.entryStage ?? MAIN) === (structure.stage ?? MAIN)).length
+    ? notPlacedAll.filter((entry) => inStructurePool(structure, entry, entryRoundTargets)).length
     : 0;
 
   let status: DrawFitStatus = 'FITS';

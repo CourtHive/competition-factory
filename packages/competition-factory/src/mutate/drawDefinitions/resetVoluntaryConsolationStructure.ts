@@ -1,14 +1,26 @@
 import { deleteMatchUpsNotice, modifyDrawNotice } from '@Mutate/notifications/drawNotifications';
 import { modifyDrawEntriesNotice } from '@Mutate/notifications/entriesNotifications';
+import { matchUpsOf, structuresOf } from '@Helpers/drawTopology/structureMembers';
 
-import type { Entry, ItemStructure, MatchUp, Structure } from '@Types/tournamentTypes';
-
-// constants
+// constants and types
+import type { DrawDefinition, Entry, Event, MatchUp, Structure, Tournament } from '@Types/tournamentTypes';
 import { MISSING_DRAW_DEFINITION, STRUCTURE_NOT_FOUND } from '@Constants/errorConditionConstants';
-import { VOLUNTARY_CONSOLATION } from '@Constants/drawDefinitionConstants';
+import { CONTAINER, VOLUNTARY_CONSOLATION } from '@Constants/drawDefinitionConstants';
 import { SUCCESS } from '@Constants/resultConstants';
 
-export function resetVoluntaryConsolationStructure({ tournamentRecord, drawDefinition, resetEntries, event }) {
+type ResetVoluntaryConsolationArgs = {
+  tournamentRecord?: Tournament;
+  drawDefinition: DrawDefinition;
+  resetEntries?: boolean;
+  event?: Event;
+};
+
+export function resetVoluntaryConsolationStructure({
+  tournamentRecord,
+  drawDefinition,
+  resetEntries,
+  event,
+}: ResetVoluntaryConsolationArgs) {
   if (!drawDefinition) return { error: MISSING_DRAW_DEFINITION };
 
   const structure = drawDefinition.structures?.find(
@@ -17,19 +29,19 @@ export function resetVoluntaryConsolationStructure({ tournamentRecord, drawDefin
 
   if (!structure) return { error: STRUCTURE_NOT_FOUND };
 
-  // a round-robin consolation holds its matchUps and positions in its groups: those are cleared too
-  const groups: ItemStructure[] = structure.structures ?? [];
-  const removedMatchUpIds = [structure, ...groups].flatMap(
-    (item: ItemStructure) => item.matchUps?.map(({ matchUpId }: Pick<MatchUp, 'matchUpId'>) => matchUpId) ?? [],
+  // a round-robin consolation holds its matchUps and positions in its groups: those are cleared, and the container,
+  // which holds neither, is given neither
+  const holders: Structure[] = structuresOf(structure) ?? [structure];
+  const removedMatchUpIds = holders.flatMap(
+    (holder) => matchUpsOf(holder)?.map(({ matchUpId }: Pick<MatchUp, 'matchUpId'>) => matchUpId) ?? [],
   );
 
-  structure.positionAssignments = [];
   structure.seedAssignments = [];
-  structure.matchUps = [];
-  for (const group of groups) {
-    group.positionAssignments = [];
-    group.seedAssignments = [];
-    group.matchUps = [];
+  for (const holder of holders) {
+    if (holder.structureType === CONTAINER) continue;
+    holder.positionAssignments = [];
+    holder.seedAssignments = [];
+    holder.matchUps = [];
   }
 
   deleteMatchUpsNotice({

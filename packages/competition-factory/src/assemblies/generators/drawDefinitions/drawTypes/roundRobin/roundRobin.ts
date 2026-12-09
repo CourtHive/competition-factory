@@ -215,7 +215,7 @@ function roundRobinMatchUps({
   }
 
   // returns a range for array of possible finishing drawPositions
-  function positionMatchUp(drawPositions) {
+  function positionMatchUp(drawPositions: number[]) {
     const hash = drawPositionsHash(drawPositions);
     const roundNumber = determineRoundNumber(hash);
     const range = [1, drawSize];

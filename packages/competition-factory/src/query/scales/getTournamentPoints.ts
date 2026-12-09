@@ -2,6 +2,7 @@ import { getPolicyDefinitions } from '@Query/extensions/getAppliedPolicies';
 import { getQualityWinPoints } from '@Query/scales/getQualityWinPoints';
 import { getParticipants } from '@Query/participants/getParticipants';
 import { getTargetElement } from '@Query/scales/getTargetElement';
+import { readRankingPolicyNumbers } from '@Query/scales/awardValue';
 import { getAwardProfile } from '@Query/scales/getAwardProfile';
 import { getAwardPoints } from '@Query/scales/getAwardPoints';
 import { getDevContext } from '@Global/state/globalState';
@@ -10,7 +11,6 @@ import { unique } from '@Tools/arrays';
 
 // constants and types
 import type { AwardProfile, LineValues, PointAward, RankingPolicy, TieWinPoints } from '@Types/rankingTypes';
-import { MISSING_POLICY_DEFINITION, MISSING_TOURNAMENT_RECORD } from '@Constants/errorConditionConstants';
 import type { DerivedDrawInfo, DerivedEventInfo } from '@Query/participants/getParticipantEntries';
 import type { ParticipantFilters, PolicyDefinitions } from '@Types/factoryTypes';
 import type { HydratedMatchUp, HydratedParticipant } from '@Types/hydrated';
@@ -21,6 +21,11 @@ import type { Category, Tournament } from '@Types/tournamentTypes';
 import { QUALIFYING } from '@Constants/drawDefinitionConstants';
 import { DOUBLES, TEAM_EVENT } from '@Constants/eventConstants';
 import { SUCCESS } from '@Constants/resultConstants';
+import {
+  MISSING_TOURNAMENT_RECORD,
+  MISSING_POLICY_DEFINITION,
+  INVALID_VALUES,
+} from '@Constants/errorConditionConstants';
 
 type AwardDates = Pick<Tournament, 'startDate' | 'endDate'>;
 type ParticipantDraw = NonNullable<HydratedParticipant['draws']>[number];
@@ -111,8 +116,10 @@ function resolveAwardCategory(
   return { ...category, gender };
 }
 
-function resolveLineValue(levelValue: number | LineValues, collectionPosition) {
+function resolveLineValue(levelValue: number | LineValues, collectionPosition: number | undefined) {
   if (typeof levelValue === 'object' && levelValue.line) {
+    // a line value is read by collection position: without one there is none
+    if (collectionPosition === undefined) return undefined;
     if (levelValue.limit && collectionPosition > levelValue.limit) return undefined;
     return levelValue.line[collectionPosition - 1];
   }
@@ -346,7 +353,17 @@ function resolveMaxCountable(awardProfile: AwardProfile, level: number | undefin
   return currentMax;
 }
 
-function resolvePositionPoints({ awardProfile, participation, level, drawSize }) {
+function resolvePositionPoints({
+  awardProfile,
+  participation,
+  level,
+  drawSize,
+}: {
+  awardProfile: AwardProfile;
+  participation: Participation;
+  level: number | undefined;
+  drawSize: number | undefined;
+}) {
   const { finishingPositionRange, participationOrder, participantWon, flightNumber, rankingStage } = participation;
 
   let accessor = Array.isArray(finishingPositionRange) && Math.max(...finishingPositionRange);
@@ -355,16 +372,11 @@ function resolvePositionPoints({ awardProfile, participation, level, drawSize })
     accessor = participantWon ? 1 : Math.pow(2, participation.finishingRound);
   }
 
-  const {
-    finishingPositionPoints = {},
-    finishingPositionRanges,
-    groupOrderPoints,
-    finishingRound,
-    flights,
-  } = awardProfile;
+  const { finishingPositionPoints, finishingPositionRanges, groupOrderPoints, finishingRound, flights } = awardProfile;
 
-  const participationOrders = finishingPositionPoints.participationOrders;
-  const isValidOrder = !participationOrders || participationOrders.includes(participationOrder);
+  const participationOrders = finishingPositionPoints?.participationOrders;
+  const isValidOrder =
+    !participationOrders || (participationOrder !== undefined && participationOrders.includes(participationOrder));
 
   let awardPoints = 0;
   let awardDefined = false;
@@ -393,7 +405,13 @@ function resolvePositionPoints({ awardProfile, participation, level, drawSize })
   // A Lucky Loser Round Robin: placed into the playoff without winning their group, they earn playoff points only by
   // winning a playoff match. Otherwise their group place scores (groupOrderPoints, read from the group participation).
   const { participantGroupOrder, winCount } = participation;
-  if (awardProfile.luckyLoserRoundRobin && participantGroupOrder > 1 && participationOrder > 1 && !winCount) {
+  const beyondFirst = (order: number | undefined) => order !== undefined && order > 1;
+  if (
+    awardProfile.luckyLoserRoundRobin &&
+    beyondFirst(participantGroupOrder) &&
+    beyondFirst(participationOrder) &&
+    !winCount
+  ) {
     awardPoints = 0;
     awardDefined = false;
   }
@@ -445,7 +463,19 @@ function resolvePointsPerWin(pointsPerWin: AwardProfile['pointsPerWin'], level: 
   return 0;
 }
 
-function accumulatePerWinPoints({ awardProfile, participation, level, maxCountable, countedWins }) {
+function accumulatePerWinPoints({
+  awardProfile,
+  participation,
+  level,
+  maxCountable,
+  countedWins,
+}: {
+  awardProfile: AwardProfile;
+  participation: Participation;
+  level: number | undefined;
+  maxCountable: number | undefined;
+  countedWins: number;
+}) {
   const { participationOrder, winCount } = participation;
   const { pointsPerWin } = awardProfile;
 
@@ -468,7 +498,9 @@ function accumulatePerWinPoints({ awardProfile, participation, level, maxCountab
   }
 
   const ppwProfile = Array.isArray(awardProfile.perWinPoints)
-    ? awardProfile.perWinPoints?.find((pwp) => pwp.participationOrders?.includes(participationOrder))
+    ? awardProfile.perWinPoints?.find(
+        (pwp) => participationOrder !== undefined && pwp.participationOrders?.includes(participationOrder),
+      )
     : awardProfile.perWinPoints;
 
   if (winCount && ppwProfile) {
@@ -1031,10 +1063,15 @@ export function getTournamentPoints({
 
   const explicitOrAttached =
     policyDefinitions?.[POLICY_TYPE_RANKING_POINTS] ?? attachedPolicies?.[POLICY_TYPE_RANKING_POINTS];
-  const pointsPolicy =
+  const resolvedPolicy =
     explicitOrAttached ??
     (policyName ? policyRegistry.lookup({ policyType: POLICY_TYPE_RANKING_POINTS, name: policyName }) : undefined);
-  if (!pointsPolicy) return { error: MISSING_POLICY_DEFINITION };
+  if (!resolvedPolicy) return { error: MISSING_POLICY_DEFINITION };
+
+  // a policy is refused whole, before any points are worked out: a number written as text that names no number would
+  // otherwise score as a value the policy leaves unset. Numbers written as text are read as the numbers they name.
+  const { policy: pointsPolicy, unreadable } = readRankingPolicyNumbers(resolvedPolicy);
+  if (unreadable) return { error: INVALID_VALUES, info: unreadable };
 
   const awardProfiles = pointsPolicy.awardProfiles;
   let requireWinFirstRound = pointsPolicy.requireWinFirstRound;

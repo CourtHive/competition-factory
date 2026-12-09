@@ -23,11 +23,11 @@ import { isObject } from '@Tools/objects';
 import { EXISTING_POLICY_TYPE, MISSING_TOURNAMENT_RECORD } from '@Constants/errorConditionConstants';
 import type { ScheduledProfile } from '@Mutate/matchUps/schedule/pipeline/scheduleProfile';
 import type { MockEventProfile, ModifyTournamentRecordArgs } from '@Types/mocksTypes';
+import type { Event, ScheduleProfileDate, Tournament } from '@Types/tournamentTypes';
 import { completedMatchUpStatuses } from '@Constants/matchUpStatusConstants';
 import type { generateScheduledRounds } from './generateScheduledRounds';
 import { INDIVIDUAL, PAIR } from '@Constants/participantConstants';
 import { APPLIED_POLICIES } from '@Constants/extensionConstants';
-import type { Event, Tournament } from '@Types/tournamentTypes';
 import { DOUBLES, SINGLES } from '@Constants/eventConstants';
 import type { ResultType } from '@Types/factoryTypes';
 import { SUCCESS } from '@Constants/resultConstants';
@@ -52,8 +52,9 @@ type ExistingEventArgs = EventPolicyArgs & ProfileIds;
 function replaceEventPolicies({ tournamentRecord, eventProfile, profileIndex, event }: EventPolicyArgs) {
   const { policyDefinitions } = eventProfile;
   const option = `eventProfiles[${profileIndex}].policyDefinitions`;
-  const ownPolicies =
-    event.appliedPolicies ?? event.extensions?.find((extension) => extension?.name === APPLIED_POLICIES)?.value ?? {};
+  const policiesExtension = event.extensions?.find((extension) => extension?.name === APPLIED_POLICIES)?.value;
+  const ownPolicies: Record<string, unknown> =
+    event.appliedPolicies ?? (isObject(policiesExtension) ? policiesExtension : {});
   const given: Record<string, unknown> = isObject(policyDefinitions)
     ? (policyDefinitions as Record<string, unknown>)
     : {};
@@ -193,9 +194,11 @@ const EVENT_FALLBACK_KEYS = [
   'uuids',
 ] as const;
 
-function withFallbacks(eventProfile, params) {
+function withFallbacks(eventProfile: MockEventProfile, params: ModifyTournamentRecordArgs): MockEventProfile {
   const resolved = { ...eventProfile };
-  for (const key of EVENT_FALLBACK_KEYS) resolved[key] ??= params[key];
+  for (const key of EVENT_FALLBACK_KEYS) {
+    if (resolved[key] == null) Object.assign(resolved, { [key]: params[key] });
+  }
   return resolved;
 }
 
@@ -350,7 +353,15 @@ function processDrawProfiles({
   return SUCCESS;
 }
 
-function applySchedulingProfile({ schedulingProfile, autoSchedule, periodLength, tournamentRecord }): ResultType & {
+function applySchedulingProfile({
+  schedulingProfile,
+  autoSchedule,
+  periodLength,
+  tournamentRecord,
+}: Pick<
+  ModifyTournamentRecordArgs,
+  'schedulingProfile' | 'autoSchedule' | 'periodLength' | 'tournamentRecord'
+>): ResultType & {
   scheduledRounds?: unknown[];
   schedulerResult?: object;
 } {
@@ -362,8 +373,9 @@ function applySchedulingProfile({ schedulingProfile, autoSchedule, periodLength,
       [tournamentRecord.tournamentId]: tournamentRecord,
     };
     const result = setSchedulingProfileRecorded({
+      // validated by setSchedulingProfile, which refuses a profile that is not one
+      schedulingProfile: schedulingProfile as ScheduleProfileDate[],
       tournamentRecords,
-      schedulingProfile,
     });
     if (result.error) return result;
 
@@ -479,7 +491,7 @@ function retainedSince(before: RecordIds, tournamentRecord: Tournament): RecordI
   };
 }
 
-function applyModifications(params) {
+function applyModifications(params: ModifyTournamentRecordArgs) {
   const { schedulingProfile, tournamentRecord, autoSchedule, periodLength, venueProfiles, drawProfiles, uuids } =
     params;
 

@@ -3,16 +3,17 @@ import { isLinkObject } from '@Query/drawDefinition/malformedLinks';
 // constants
 import { INVALID_DRAW_DEFINITION } from '@Constants/errorConditionConstants';
 import { CONSOLATION, PLAY_OFF } from '@Constants/drawDefinitionConstants';
-import type { Structure } from '@Types/tournamentTypes';
+import type { DrawDefinition, Structure } from '@Types/tournamentTypes';
 
-export function getExitProfiles({ drawDefinition }) {
+export function getExitProfiles({ drawDefinition }: { drawDefinition?: DrawDefinition }) {
   if (typeof drawDefinition !== 'object') return { error: INVALID_DRAW_DEFINITION };
 
-  const exitProfiles = {};
+  const exitProfiles: Record<string, string[]> = {};
   const { structures = [], links = [] } = drawDefinition ?? {};
 
-  const stageStructures = structures.reduce((stageStructures, structure) => {
-    const { stage } = structure;
+  const stageStructures = structures.reduce<Record<string, Structure[]>>((stageStructures, structure) => {
+    // a structure with no stage is grouped under the key an absent stage has always produced
+    const stage = String(structure.stage);
     if (!stageStructures[stage]) {
       stageStructures[stage] = [structure];
     } else {

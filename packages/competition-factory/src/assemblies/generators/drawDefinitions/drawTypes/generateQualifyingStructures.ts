@@ -1,4 +1,4 @@
-import { findSharedRoundTarget, resolveRoundTarget, sortByRoundTarget } from '@Helpers/entries/qualifyingRoundTargets';
+import { getParallelOrdinals, resolveRoundTarget, sortByRoundTarget } from '@Helpers/entries/qualifyingRoundTargets';
 import { generateQualifyingLink } from '@Generators/drawDefinitions/links/generateQualifyingLink';
 import { setFirstClassOrExtension } from '@Mutate/extensions/setFirstClassOrExtension';
 import { getAllStructureMatchUps } from '@Query/matchUps/getAllStructureMatchUps';
@@ -12,11 +12,12 @@ import { treeMatchUps } from './eliminationTree';
 
 // constants and types
 import { FEED_IN, POSITION, QUALIFYING, ROUND_ROBIN, WINNER } from '@Constants/drawDefinitionConstants';
-import { INVALID_VALUES, MISSING_DRAW_SIZE } from '@Constants/errorConditionConstants';
+import { MISSING_DRAW_SIZE } from '@Constants/errorConditionConstants';
+import type { MockQualifyingProfile, MockStructureProfile } from '@Types/mocksTypes';
 import { generateTieMatchUps } from '@Helpers/drawTopology/templates/tieMatchUps';
 import { DrawLink, type MatchUp, Structure, TieFormat } from '@Types/tournamentTypes';
+import type { EventTypeUnion, LinkTypeUnion } from '@Types/tournamentTypes';
 import { PolicyDefinitions, ResultType } from '@Types/factoryTypes';
-import type { MockQualifyingProfile } from '@Types/mocksTypes';
 import { ROUND_TARGET } from '@Constants/extensionConstants';
 import { SUCCESS } from '@Constants/resultConstants';
 
@@ -54,25 +55,24 @@ export function generateQualifyingStructures({
   const structures: Structure[] = [];
   const links: DrawLink[] = [];
 
-  // an absent roundTarget is round 1; two profiles feeding the same MAIN round would build overlapping structures
-  const sharedRoundTarget = findSharedRoundTarget(qualifyingProfiles);
-  if (sharedRoundTarget !== undefined)
-    return decorateResult({
-      info: 'each qualifying profile needs a distinct roundTarget',
-      context: { roundTarget: sharedRoundTarget },
-      result: { error: INVALID_VALUES },
-      stack,
-    });
+  // profiles sharing a roundTarget are parallel qualifying structures into that MAIN round, told apart by a letter
+  const ordinals = getParallelOrdinals(qualifyingProfiles);
+  // keyed by position, not by profile: the same profile object may be given twice
+  const sortedOrdinals = sortByRoundTarget(qualifyingProfiles.map((profile, index) => ({ ...profile, index }))).map(
+    ({ index }) => ordinals[index],
+  );
 
-  const sequenceSort = (a, b) => (a.stageSequence ?? 1) - (b.stageSequence ?? 1);
+  const sequenceSort = (a: MockStructureProfile, b: MockStructureProfile) =>
+    (a.stageSequence ?? 1) - (b.stageSequence ?? 1);
 
   let qualifyingDrawPositionsCount = 0,
     totalQualifiersCount = 0,
     finishingPositions;
 
-  for (const roundTargetProfile of sortByRoundTarget(qualifyingProfiles)) {
+  for (const [profileIndex, roundTargetProfile] of sortByRoundTarget(qualifyingProfiles).entries()) {
     const structureProfiles = roundTargetProfile.structureProfiles ?? [];
     const roundTarget = resolveRoundTarget(roundTargetProfile);
+    const parallelLetter = letterOf(sortedOrdinals[profileIndex]);
 
     let stageSequence = 1,
       targetRoundQualifiersCount = 0,
@@ -86,6 +86,7 @@ export function generateQualifyingStructures({
         qualifyingProfiles,
         structureProfiles,
         hasExistingDrawDefinition,
+        parallelLetter,
         appliedPolicies,
         qualifyingOnly,
         stageSequence,
@@ -139,11 +140,47 @@ export function generateQualifyingStructures({
   };
 }
 
+/** what each qualifying profile's final structure feeds into the MAIN structure */
+export type QualifyingDetail = {
+  finalQualifyingStructureId?: string;
+  finalQualifyingRoundNumber?: number;
+  finishingPositions?: number[];
+  linkType?: LinkTypeUnion;
+  qualifiersCount: number;
+  roundTarget: number;
+};
+
+type ProcessStructureProfileArgs = {
+  structureProfile: MockStructureProfile;
+  qualifyingProfiles: Partial<MockQualifyingProfile>[];
+  structureProfiles: MockStructureProfile[];
+  hasExistingDrawDefinition?: boolean;
+  appliedPolicies?: PolicyDefinitions;
+  parallelLetter: string;
+  qualifyingOnly?: boolean;
+  stageSequence: number;
+  roundTarget: number;
+  tieFormat?: TieFormat;
+  idPrefix?: string;
+  isMock?: boolean;
+  uuids?: string[];
+  stack: string;
+  finalQualifyingStructureId?: string;
+  finalQualifyingRoundNumber?: number;
+  qualifyingDrawPositionsCount: number;
+  targetRoundQualifiersCount: number;
+  finishingPositions?: number[];
+  linkType?: LinkTypeUnion;
+  links: DrawLink[];
+  structures: Structure[];
+};
+
 function processStructureProfile({
   structureProfile,
   qualifyingProfiles,
   structureProfiles,
   hasExistingDrawDefinition,
+  parallelLetter,
   appliedPolicies,
   qualifyingOnly,
   stageSequence,
@@ -161,7 +198,7 @@ function processStructureProfile({
   linkType,
   links,
   structures,
-}) {
+}: ProcessStructureProfileArgs) {
   const { qualifyingRoundNumber, structureOptions, matchUpFormat, structureName, structureId, drawType } =
     structureProfile;
   const isFeedIn = drawType === FEED_IN;
@@ -173,14 +210,15 @@ function processStructureProfile({
   // a FEED_IN derives its qualifiers from qualifyingRoundNumber itself: its rounds do not all halve
   const qualifyingPositions =
     structureProfile.qualifyingPositions ||
-    (!isFeedIn && deriveQualifyingPositions({ drawSize, qualifyingRoundNumber })) ||
+    (!isFeedIn && deriveQualifyingPositions({ drawSize: drawSize!, qualifyingRoundNumber })) ||
     undefined;
 
   if (!isConvertableInteger(drawSize)) {
     return decorateResult({ result: { error: MISSING_DRAW_SIZE }, stack });
   }
 
-  const roundTargetName = qualifyingProfiles.length > 1 ? `${roundTarget}-` : '';
+  // parallel qualifying structures into one round: Qualifying 1A-1, Qualifying 1B-1
+  const roundTargetName = qualifyingProfiles.length > 1 ? `${roundTarget}${parallelLetter}-` : '';
   const stageSequenceName = structureProfiles.length > 1 || roundTargetName ? stageSequence : '';
   const qualifyingStructureName =
     structureName ||
@@ -188,7 +226,7 @@ function processStructureProfile({
       ? `${constantToString(QUALIFYING)} ${roundTargetName}${stageSequenceName}`
       : constantToString(QUALIFYING));
 
-  let roundLimit, structure, matchUps;
+  let roundLimit: number | undefined, structure, matchUps;
 
   if (drawType === ROUND_ROBIN) {
     const rrResult = generateRoundRobin({
@@ -200,10 +238,10 @@ function processStructureProfile({
       appliedPolicies,
       qualifyingOnly,
       stageSequence,
-      matchUpType,
+      matchUpType: matchUpType as EventTypeUnion | undefined,
       roundTarget,
       tieFormat,
-      drawSize,
+      drawSize: drawSize!,
       idPrefix,
       isMock,
       uuids,
@@ -218,7 +256,7 @@ function processStructureProfile({
       qualifyingRoundNumber,
       qualifyingPositions,
       matchUpType,
-      drawSize,
+      drawSize: drawSize!,
       idPrefix,
       isMock,
       uuids,
@@ -293,11 +331,22 @@ function processStructureProfile({
   };
 }
 
-function deriveQualifyingPositions({ drawSize, qualifyingRoundNumber }) {
+/** A parallel qualifying structure's letter: 1 is A, 2 is B; none for a structure alone in its round. */
+function letterOf(ordinal?: number): string {
+  return ordinal ? String.fromCodePoint(64 + ordinal) : '';
+}
+
+function deriveQualifyingPositions({
+  drawSize,
+  qualifyingRoundNumber,
+}: {
+  drawSize: number;
+  qualifyingRoundNumber?: number;
+}) {
   let qualifyingPositions = drawSize;
   let divisionsCount = 0;
 
-  while (divisionsCount < qualifyingRoundNumber) {
+  while (divisionsCount < (qualifyingRoundNumber ?? 0)) {
     qualifyingPositions = Math.floor(qualifyingPositions / 2);
     divisionsCount += 1;
   }

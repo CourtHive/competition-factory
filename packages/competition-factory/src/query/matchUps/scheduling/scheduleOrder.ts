@@ -1,3 +1,4 @@
+import { matchUpsOf, structuresOf } from '@Helpers/drawTopology/structureMembers';
 import { scheduledMatchUpDate } from '@Query/matchUp/scheduledMatchUpDate';
 import { scheduledMatchUpTime } from '@Query/matchUp/scheduledMatchUpTime';
 import { checkScoreHasValue } from '@Scoring/analysis/checkScoreHasValue';
@@ -5,10 +6,10 @@ import { allDrawMatchUps } from '@Query/matchUps/getAllDrawMatchUps';
 import { extractDate, extractTime } from '@Tools/dateTime';
 
 // constants and types
-import { DrawDefinition, MatchUp, MatchUpStatusUnion, Score } from '@Types/tournamentTypes';
+import { DrawDefinition, MatchUp, MatchUpStatusUnion, Score, Structure } from '@Types/tournamentTypes';
 import { BYE, COMPLETED, DEFAULTED, RETIRED } from '@Constants/matchUpStatusConstants';
 import type { MatchUpDependencies as DependencyGraph } from '@Types/factoryTypes';
-import { HydratedMatchUp } from '@Types/hydrated';
+import { GroupedMatchUp } from '@Types/hydrated';
 
 /**
  * What the schedule order reads (widened 2026-10-30): read-only, so the order's refusals
@@ -70,6 +71,10 @@ export type MatchUpDependencies = DependencyGraph;
 /** what the played order reads of a STORED matchUp: where it is placed, whether it was played, and how it is named */
 export type StoredPlayedOrderFacts = Placement & {
   matchUpStatus?: MatchUpStatusUnion;
+  /** the structure that holds the matchUp, as hydration names it: a round robin's group, a dual's structure */
+  structureId?: string;
+  /** the round robin that holds the group, as hydration names it */
+  containerStructureId?: string;
   roundNumber?: number;
   played: boolean;
 };
@@ -88,16 +93,40 @@ export function drawPlayedOrderFacts(
   // to find that out, on every write of a scheduler's run, was most of a direct run's cost on a large draw
   if (!batched && !storedMatchUpPlaced(drawDefinition)) return undefined;
   const rawMatchUps: MatchUp[] = allDrawMatchUps({ drawDefinition, inContext: false }).matchUps ?? [];
+  const structureIds = matchUpStructureIds(drawDefinition);
   const facts: DrawPlayedOrderFacts = {};
   for (const matchUp of rawMatchUps) {
     facts[matchUp.matchUpId] = {
       ...storedPlacement(matchUp),
       matchUpStatus: matchUp.matchUpStatus,
+      ...structureIds.get(matchUp.matchUpId),
       roundNumber: matchUp.roundNumber,
       played: wasPlayed(matchUp),
     };
   }
   return facts;
+}
+
+type StructureIds = { structureId: string; containerStructureId?: string };
+
+/**
+ * By matchUpId, the `structureId` and `containerStructureId` a hydrated round robin matchUp carries: the structure that
+ * stores the matchUp, or the dual it is a line of, and the round robin holding that group
+ */
+function matchUpStructureIds(drawDefinition: DrawDefinition): Map<string, StructureIds> {
+  const structureIds = new Map<string, StructureIds>();
+  const place = (structure: Structure, containerStructureId?: string) => {
+    const ids: StructureIds = containerStructureId
+      ? { structureId: structure.structureId, containerStructureId }
+      : { structureId: structure.structureId };
+    for (const matchUp of matchUpsOf(structure) ?? []) {
+      structureIds.set(matchUp.matchUpId, ids);
+      for (const { matchUpId } of matchUp.tieMatchUps ?? []) structureIds.set(matchUpId, ids);
+    }
+    for (const member of structuresOf(structure) ?? []) place(member, structure.structureId);
+  };
+  for (const structure of drawDefinition.structures ?? []) place(structure);
+  return structureIds;
 }
 
 type StoredStructure = { matchUps?: MatchUp[]; structures?: StoredStructure[] };
@@ -122,7 +151,7 @@ export const placementOf = ({ scheduledDate, scheduledTime }: Placement): Placem
 });
 
 type OrderingNeighboursArgs = {
-  inContext: Map<string, HydratedMatchUp>;
+  inContext: Map<string, GroupedMatchUp>;
   matchUpDependencies?: MatchUpDependencies;
   facts: DrawPlayedOrderFacts;
   plannedOrder: boolean;
@@ -153,7 +182,7 @@ function transitiveDependents(matchUpDependencies: MatchUpDependencies, matchUpI
 
 /** whether a matchUp was played, read from the stored facts or else from its hydrated matchUp */
 export const playedOf =
-  (facts: DrawPlayedOrderFacts, inContext: Map<string, HydratedMatchUp>) =>
+  (facts: DrawPlayedOrderFacts, inContext: Map<string, GroupedMatchUp>) =>
   (id: string): boolean =>
     facts[id] ? facts[id].played : wasPlayed(inContext.get(id));
 

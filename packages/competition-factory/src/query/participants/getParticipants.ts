@@ -1,5 +1,6 @@
 import { canPreFilter, getMissingParticipantIds, getPreFilteredParticipants } from './getPreFilteredParticipants';
 import { attributeFilter, type AttributeFilterArgs } from '@Tools/attributeFilter';
+import { resolveParticipantTemplate } from './participantPrivacy';
 import { plainParticipantMap } from './getParticipantMap';
 import { getParticipantEntries } from '@Query/participants/getParticipantEntries';
 import { filterParticipants } from '@Query/participants/filterParticipants';
@@ -207,8 +208,7 @@ export function getParticipants(params: GetParticipantsArgs): {
 
   const processedParticipants: HydratedParticipant[] = [...ppMap.values()];
 
-  const participantAttributes = policyDefinitions?.[POLICY_TYPE_PARTICIPANT];
-  const template = participantAttributes?.participant;
+  const template = resolveParticipantTemplate(policyDefinitions?.[POLICY_TYPE_PARTICIPANT]?.participant);
 
   // filter must be last so attributes can be used for reporting & etc.
   const filteredParticipants = filterParticipants({

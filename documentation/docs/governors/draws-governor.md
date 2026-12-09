@@ -2,9 +2,9 @@
 title: Draws Governor
 ---
 
-:::warning Governor API transition at 8.0.0
+:::info[Governor API at 8.0.0]
 
-Some methods on this page are candidates for removal from production engine exports at the 8.0.0 boundary. Their implementation references have moved: [`addGoesTo`](/docs/implementation/records/addGoesTo), [`allPlayoffPositionsFilled`](/docs/implementation/draws/allPlayoffPositionsFilled), [`generateDrawStructuresAndLinks`](/docs/implementation/draws/generateDrawStructuresAndLinks), [`getDrawDefinitionTimeItem`](/docs/implementation/scheduling/getDrawDefinitionTimeItem), [`getDrawStructures`](/docs/implementation/records/getDrawStructures), [`getDrawTypeCoercion`](/docs/implementation/draws/getDrawTypeCoercion), [`getPositionsPlayedOff`](/docs/implementation/draws/getPositionsPlayedOff), [`getSeedingThresholds`](/docs/implementation/draws/getSeedingThresholds), [`hasLuckyRounds`](/docs/implementation/draws/hasLuckyRounds), [`updateTeamLineUp`](/docs/implementation/draws/updateTeamLineUp). Existing 7.x routes remain available; final decisions and external-integrator confirmations are tracked in the [transition index](/docs/implementation/engine-api-transition-8).
+Removed from this governor in 8.0.0: [`addGoesTo`](/docs/implementation/records/addGoesTo), [`generateDrawStructuresAndLinks`](/docs/implementation/draws/generateDrawStructuresAndLinks), [`getDrawDefinitionTimeItem`](/docs/implementation/scheduling/getDrawDefinitionTimeItem), [`getDrawStructures`](/docs/implementation/records/getDrawStructures), [`getDrawTypeCoercion`](/docs/implementation/draws/getDrawTypeCoercion), [`getPositionsPlayedOff`](/docs/implementation/draws/getPositionsPlayedOff), [`hasLuckyRounds`](/docs/implementation/draws/hasLuckyRounds) and [`updateTeamLineUp`](/docs/implementation/draws/updateTeamLineUp). Each link keeps the method's full reference, and the [transition index](/docs/implementation/engine-api-transition-8) names its replacement; see [Migration to 8.0.0](/docs/migration-8.0.0). [`allPlayoffPositionsFilled`](/docs/implementation/draws/allPlayoffPositionsFilled) and [`getSeedingThresholds`](/docs/implementation/draws/getSeedingThresholds) keep their engine routes; their full references moved to the implementation reference as well.
 
 :::
 
@@ -286,7 +286,7 @@ engine.attachQualifyingStructure({
 });
 ```
 
-Refused with `QUALIFYING_CAPACITY_EXCEEDED` when the qualifiers this structure produces, added to those every other qualifying structure already sends into the same round, exceed the drawPositions that round has. The round is `link.target.roundNumber` (default 1); `getAvailableQualifyingTargets` reports each round's `structuralCapacity`, the limit applied here.
+Refused with `QUALIFYING_CAPACITY_EXCEEDED` when the qualifiers this structure produces exceed what the round takes: while nobody is placed in the target structure, or the round is not yet fed, the drawPositions the round has less the qualifiers every other qualifying structure already sends there; once the round is fed and participants are placed, the round's open positions (its qualifier positions not yet filled and the positions vacated since, holding neither participant nor BYE) less the qualifiers the structures already feeding it have yet to send: a withdrawal from the target structure makes room for another qualifying structure, and the round is closed only when that count is zero. The round is `link.target.roundNumber` (default 1); `getAvailableQualifyingTargets` reports each round's `availableQualifiersCount`, the limit applied here. A structure attached to a round already fed is a parallel qualifying structure: it shares the round's qualifying pool, its candidates being the pool less those positioned in the other structures, and is renamed (`Qualifying B`, ...) when its name is already taken. A structure attached in front of a qualifying structure is its chain's sequence 1, and each structure its qualifiers go on into is at least one sequence later; the qualifying structures of other chains keep their `stageSequence`. The entries of the participants positioned in a structure that is raised are raised with it (`entryStageSequence`, in the draw's entries and its flight's `drawEntries`; the event's entries are not changed), so its members stay its candidates; the stage's unplaced entries keep their sequence and are the candidates of the structure attached in front.
 
 ---
 
@@ -341,6 +341,7 @@ const { positionAssignments, seedAssignments } = engine.automatedPositioning({
   enforcePolicyLimits, // optional - defaults to true: the seeding policy caps seedsCount for the entries present
   applyPositioning: false, // optional - compute without applying: see setPositionAssignments
   seedsCount, // optional - seeds to choose when the structure has none
+  qualifiersCount, // optional - qualifier positions to place when no qualifying link records them
   structureId,
   drawId,
 });
@@ -348,6 +349,36 @@ const { positionAssignments, seedAssignments } = engine.automatedPositioning({
 
 Positioning is random: a client computes it with `applyPositioning: false` and sends the result, seeds included, with
 [setPositionAssignments](#setpositionassignments), so the client and the server apply the same draw.
+
+### Positioning a chosen set of participants
+
+With `participantIds`, exactly those participants are positioned in the structure; its other candidates stay
+unplaced. This is how an operator distributes a qualifying pool that
+[parallel qualifying structures](./generation/generateDrawDefinition.md) share: choose who plays in each structure,
+and position each with its own set. The set is seeded as a structure's entries are (`seedsCount` and the seeding
+policy apply to the participants given), and it may be computed with `applyPositioning: false` like any other
+positioning.
+
+```js
+engine.automatedPositioning({
+  participantIds, // optional - position exactly these participants
+  placeByes: false, // optional - leave the positions the set does not fill open for a later set, not BYEs
+  structureId,
+  drawId,
+});
+```
+
+The whole set is refused, and nothing is positioned, when `participantIds`:
+
+- is not a non-empty array of participantIds: `INVALID_VALUES`;
+- names a participant twice, or one that is not an unplaced candidate of the structure (not entered in its stage, or
+  already positioned in it): `INVALID_PARTICIPANT_IDS`, with the offending ids in `context.participantIds`;
+- names a participant positioned in another qualifying structure feeding the same round:
+  `PARTICIPANT_IN_OTHER_QUALIFYING_STRUCTURE`;
+- holds more participants than the structure has open positions: `INSUFFICIENT_DRAW_POSITIONS`.
+
+Without `participantIds` every unplaced candidate is positioned, as before: a parallel qualifying structure whose
+unplaced pool is larger than its open positions is refused with `INSUFFICIENT_DRAW_POSITIONS`.
 
 ---
 
@@ -764,7 +795,7 @@ In a TEAM draw only TEAM matchUps are read: a dual's tieMatchUps share its round
 
 ## getAvailableQualifyingTargets
 
-The rounds of a structure that qualifying structures may feed, and how much room each has. Several qualifying structures may feed the same round as long as the qualifiers they produce, in aggregate, do not exceed the drawPositions that round has; `attachQualifyingStructure` enforces that rule. The rest of the numbers describe the placement state so a client can show "already fed by Qualifying (16)" and clamp its offer. Clamp on `remainingCapacity`, not `structuralCapacity`: a position holding a participant or a BYE is not room, so a main whose positions are all filled has none, and a qualifier already placed counts once, against the promise it fulfils.
+The rounds of a structure that qualifying structures may feed, and how much room each has. Several qualifying structures may feed the same round as long as the qualifiers they produce, in aggregate, do not exceed the drawPositions that round has, and, once the round is fed and participants are placed, its open positions (qualifier positions not yet filled and positions vacated since); `availableQualifiersCount` is what `attachQualifyingStructure` accepts. The rest of the numbers describe the placement state so a client can show "already fed by Qualifying (16)" and clamp its offer. Clamp on `remainingCapacity`, not `structuralCapacity`: a position holding a participant or a BYE is not room, so a main whose positions are all filled has none, and a qualifier already placed counts once, against the promise it fulfils.
 
 ```js
 const { valid, targets } = engine.getAvailableQualifyingTargets({
@@ -786,8 +817,12 @@ const { valid, targets } = engine.getAvailableQualifyingTargets({
 //     feedingStructures: [{ structureId, structureName: 'Qualifying', qualifiersCount: 16, placeholder: false }],
 //     promisedQualifiers: 16, // qualifiers already sent here by real qualifying structures
 //     reservedQualifiers: 0, // qualifiers a placeholder link reserves; a real structure consumes them
-//     structuralCapacity: 48, // drawPositionsCount - promisedQualifiers: what attach will accept
+//     structuralCapacity: 48, // drawPositionsCount - promisedQualifiers
 //     remainingCapacity: 0, // unfilled - owed - unplaced direct entries: the room a new qualifying has today
+//     availableQualifiersCount: 0, // what attach accepts: structuralCapacity, or, in a fed round with participants
+//     // placed, its open positions (qualifier positions not yet filled and vacated positions, with neither participant
+//     // nor BYE) less the qualifiers its feeding structures have yet to send (a position holding a qualifier of a
+//     // structure since removed is not open)
 //   },
 // ]
 ```
@@ -1202,7 +1237,10 @@ engine.qualifierProgression({
 
 **Purpose:** Move qualifiers to main draw after qualifying completes. Name a QUALIFYING `structureId` to place the
 winners of the pre-qualifying linked into it in its own qualifier positions; a structure with no open qualifier
-positions returns `NO_DRAW_POSITIONS_AVAILABLE_FOR_QUALIFIERS`, an unknown one `STRUCTURE_NOT_FOUND`. Returns `assignedParticipants` (`participantId`,
+positions returns `NO_DRAW_POSITIONS_AVAILABLE_FOR_QUALIFIERS`, an unknown one `STRUCTURE_NOT_FOUND`. The round's
+qualifier positions are filled first; in a structure with participants placed, qualifiers beyond them take the
+positions vacated in that round (neither participant nor BYE, e.g. after a withdrawal), leaving one for each direct
+entry of the structure not yet positioned. Returns `assignedParticipants` (`participantId`,
 `drawPosition`); a placement that fails is skipped, not refused.
 
 Where qualifiers enter the main structure at more than one round, only the qualifier positions that enter at
@@ -1283,11 +1321,23 @@ AD_HOC structures only. For an elimination or round robin structure the result i
 Removes targeted `drawDefinition.structure` and all other child `structures` along with all associated `drawDefinition.links`.
 
 ```js
-const { removedMatchUpIds } = engine.removeStructure({
+const { removedMatchUpIds, removedStructureIds } = engine.removeStructure({
+  force, // optional boolean - remove a structure whose matchUps have scores (otherwise `SCORES_PRESENT`)
   structureId,
   drawId,
 });
 ```
+
+Removing a qualifying structure removes it, the qualifying structures that feed it and their links. Its entries stay
+in the draw, unplaced. The qualifying structures that remain keep their `stageSequence`, and so the entries each draws
+on: a second stage whose first stage is removed is still sequence 2, and takes a new first stage attached to it. The structure it fed keeps its qualifier positions, and any qualifiers already placed there
+keep their positions.
+
+One of several [parallel qualifying structures](./generation/generateDrawDefinition.md) is removed the same way: the
+others, and the qualifiers they have placed, are untouched, and the removed structure's participants return to the
+shared pool as candidates of the remaining structures. The qualifier positions it had not filled, and the vacated
+positions it was to fill, are again available to a new qualifying structure (`getAvailableQualifyingTargets`); those
+holding its qualifiers are not.
 
 ---
 

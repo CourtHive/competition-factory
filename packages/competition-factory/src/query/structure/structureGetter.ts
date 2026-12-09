@@ -46,6 +46,8 @@ export function getEventStructures({
 }: GetEventStructuresArgs) {
   if (!event) return { error: MISSING_EVENT };
   const stageStructures = {};
+  // the stages are written through a typed view of the result's own object, whose declared shape is unchanged
+  const byStage: Record<string, Structure[]> = stageStructures;
   const structures: Structure[] = [];
 
   for (const drawDefinition of event.drawDefinitions ?? []) {
@@ -62,8 +64,8 @@ export function getEventStructures({
     structures.push(...drawStructures);
     if (drawStageStructures) {
       for (const stage of Object.keys(drawStageStructures)) {
-        if (!stageStructures[stage]) stageStructures[stage] = [];
-        stageStructures[stage].push(...drawStageStructures[stage]);
+        if (!byStage[stage]) byStage[stage] = [];
+        byStage[stage].push(...drawStageStructures[stage]);
       }
     }
   }
@@ -92,6 +94,8 @@ export function getTournamentStructures({
 }: GetTournamentStructuresArgs) {
   if (!tournamentRecord) return { error: MISSING_TOURNAMENT_RECORD };
   const stageStructures = {};
+  // the stages are written through a typed view of the result's own object, whose declared shape is unchanged
+  const byStage: Record<string, Structure[]> = stageStructures;
   const structures: Structure[] = [];
 
   for (const event of tournamentRecord.events ?? []) {
@@ -108,8 +112,8 @@ export function getTournamentStructures({
     if (eventStructures) structures.push(...eventStructures);
     if (eventStageStructures) {
       for (const stage of Object.keys(eventStageStructures)) {
-        if (!stageStructures[stage]) stageStructures[stage] = [];
-        stageStructures[stage].push(...(eventStageStructures as Record<string, Structure[]>)[stage]);
+        if (!byStage[stage]) byStage[stage] = [];
+        byStage[stage].push(...(eventStageStructures as Record<string, Structure[]>)[stage]);
       }
     }
   }

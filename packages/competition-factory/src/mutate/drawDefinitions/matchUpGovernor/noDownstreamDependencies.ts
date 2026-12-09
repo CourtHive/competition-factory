@@ -17,7 +17,7 @@ import { removeQualifier } from './removeQualifier';
 import { rereadTargets } from './rereadTargets';
 
 // constants and types
-import type { setMatchUpState } from '@Mutate/matchUps/matchUpStatus/setMatchUpState';
+import type { OutcomeContext, setMatchUpState } from '@Mutate/matchUps/matchUpStatus/setMatchUpState';
 import { POLICY_TYPE_PROGRESSION } from '@Constants/policyConstants';
 import type { MatchUp } from '@Types/tournamentTypes';
 import { SUCCESS } from '@Constants/resultConstants';
@@ -25,15 +25,13 @@ import {
   ABANDONED,
   CANCELLED,
   COMPLETED,
-  DOUBLE_DEFAULT,
-  DOUBLE_WALKOVER,
   INCOMPLETE,
   IN_PROGRESS,
   SUSPENDED,
   TO_BE_PLAYED,
 } from '@Constants/matchUpStatusConstants';
 
-export function noDownstreamDependencies(params) {
+export function noDownstreamDependencies(params: OutcomeContext) {
   const { matchUp, matchUpStatus, score, winningSide } = params;
   const stack = 'noDownStreamDependencies';
 
@@ -62,9 +60,7 @@ export function noDownstreamDependencies(params) {
   // codes onto the next dual, which nobody had reached, and announced it (measured 2026-11-18, TEAM SINGLE_ELIMINATION
   // 4). The dual's own double exit is unwound below (`unwindDualDoubleExit`).
   const doubleExitCleanup =
-    !params.isCollectionMatchUp &&
-    [DOUBLE_WALKOVER, DOUBLE_DEFAULT].includes(matchUp?.matchUpStatus) &&
-    matchUpStatus !== matchUp?.matchUpStatus;
+    !params.isCollectionMatchUp && isDoubleExit(matchUp.matchUpStatus) && matchUpStatus !== matchUp?.matchUpStatus;
   if (doubleExitCleanup) {
     const result = removeDoubleExit(params);
     if (result.error) return decorateResult({ result, stack });
@@ -91,14 +87,15 @@ export function noDownstreamDependencies(params) {
   // not.
   const scoreWithNoWinningSide = scoresWithNoWinningSide(params);
 
-  const timedTieMatchUp = params?.inContextMatchUp?.collectionId && lastSetFormatIsTimed(params.inContextMatchUp);
+  // a shallow copy: the hydrated matchUp is read for its format and score only
+  const timedTieMatchUp = params.inContextMatchUp.collectionId && lastSetFormatIsTimed({ ...params.inContextMatchUp });
 
   const removeScore =
     params.removeScore || (!timedTieMatchUp && ![INCOMPLETE, ABANDONED].includes(matchUpStatus || INCOMPLETE));
 
   const removeWinningSide =
-    (params.isCollectionMatchUp && params.dualMatchUp.winningSide && !params.projectedWinningSide) ||
-    (matchUp.winningSide && !winningSide && !checkScoreHasValue({ score }));
+    (!!params.isCollectionMatchUp && !!params.dualMatchUp?.winningSide && !params.projectedWinningSide) ||
+    (!!matchUp.winningSide && !winningSide && !checkScoreHasValue({ score }));
 
   const removeDirected = (removeScore?: boolean) => {
     let connectedStructures;
@@ -145,7 +142,8 @@ export function noDownstreamDependencies(params) {
 
   // if matchUpStatus is being changed for a BRIDGE MATCH and the new status is CANCELLED or ABANDONED
   // then winningSide of the dualMatchUp should be changed. This boolean triggers that logic in attemptToSetWinningSide
-  const triggerDualWinningSide = [CANCELLED, ABANDONED].includes(matchUpStatus) && params.dualWinningSideChange;
+  const triggerDualWinningSide =
+    (matchUpStatus === CANCELLED || matchUpStatus === ABANDONED) && params.dualWinningSideChange;
 
   // if a matchUpStatus is provided and it is not TO_BE_PLAYED then an attempt to set matchUpStatus is valid
   const statusNotToBePlayed = matchUpStatus && matchUpStatus !== TO_BE_PLAYED;

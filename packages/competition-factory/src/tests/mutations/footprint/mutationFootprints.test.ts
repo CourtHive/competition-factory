@@ -11,6 +11,7 @@ import { expect, it, describe } from 'vitest';
 import { setClock } from '@Tools/clock';
 
 // constants
+import { EXISTING_PARTICIPANT_DRAW_POSITION_ASSIGNMENT } from '@Constants/errorConditionConstants';
 import { DOUBLES, SINGLES, TEAM } from '@Constants/eventConstants';
 import { INDIVIDUAL } from '@Constants/participantConstants';
 import { OFFICIAL } from '@Constants/participantRoles';
@@ -190,13 +191,14 @@ const unassignedPosition = (record: any) => {
   return { drawId: 'D5', structureId: structure.structureId, drawPosition, participantId };
 };
 
-const firstAssignment = (record: any) => {
+const assignmentIn = (record: any, drawId: string, eventId: string) => {
   tournamentEngine.setState(structuredClone(record));
-  const { drawDefinition } = tournamentEngine.getEvent({ drawId: 'D1' });
+  const { drawDefinition } = tournamentEngine.getEvent({ drawId });
   const structure = drawDefinition.structures[0];
   const { drawPosition } = structure.positionAssignments.find((a: any) => a.participantId);
-  return { drawId: 'D1', eventId: 'E1', structureId: structure.structureId, drawPosition };
+  return { drawId, eventId, structureId: structure.structureId, drawPosition };
 };
+const firstAssignment = (record: any) => assignmentIn(record, 'D1', 'E1');
 
 const SCENARIOS: Scenario[] = [
   {
@@ -264,9 +266,10 @@ const SCENARIOS: Scenario[] = [
   },
   { name: 'remove an assignment', method: 'removeDrawPositionAssignment', params: firstAssignment },
   {
+    // E1's two draws seat the same participants, so a withdrawal there is refused (see below): E2 holds one draw
     name: 'remove an assignment, withdrawing',
     method: 'removeDrawPositionAssignment',
-    params: (r) => ({ ...firstAssignment(r), entryStatus: WITHDRAWN }),
+    params: (r) => ({ ...assignmentIn(r, 'D3', 'E2'), entryStatus: WITHDRAWN }),
   },
   {
     name: 'schedule items: date, court, order, time',
@@ -394,5 +397,21 @@ describe('mutation footprints', () => {
       ]);
     }
     expect(Object.keys(wholeParticipants).length).toEqual(Object.keys(beforeParticipants).length);
+  });
+
+  // a participant seated in both of E1's draws is not withdrawn from one: refused the same way on the footprint, and
+  // neither run writes anything
+  it('remove an assignment, withdrawing a participant seated in another draw: refused, nothing written', () => {
+    const params = { ...firstAssignment(record), entryStatus: WITHDRAWN };
+    const footprint = getMutationFootprint({ methods: [{ method: 'removeDrawPositionAssignment', params }] });
+    const whole = run(record, 'removeDrawPositionAssignment', params);
+    expect(whole.result.error).toEqual(EXISTING_PARTICIPANT_DRAW_POSITION_ASSIGNMENT);
+    expect(strip(drawsOf(whole.after))).toEqual(strip(drawsOf(record)));
+    expect(strip(shellOf(whole.after))).toEqual(strip(shellOf(record)));
+
+    const partialRecord = reduceRecordToFootprint({ tournamentRecord: record, footprint });
+    const partial = run(partialRecord, 'removeDrawPositionAssignment', params);
+    expect(partial.result.error).toEqual(EXISTING_PARTICIPANT_DRAW_POSITION_ASSIGNMENT);
+    expect(strip(drawsOf(partial.after))).toEqual(strip(drawsOf(partialRecord)));
   });
 });

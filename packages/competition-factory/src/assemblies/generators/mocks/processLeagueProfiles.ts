@@ -48,7 +48,20 @@ function deriveLeagueRoundsCount({
   return singleRobinRounds(drawSize);
 }
 
-export function processLeagueProfiles(params): ResultType | void {
+type ProcessLeagueProfilesArgs = {
+  leagueProfiles: MockLeagueProfile[];
+  allUniqueParticipantIds: string[];
+  tournamentRecord: Tournament;
+  random?: () => number;
+  startDate?: string;
+  eventIds: string[];
+  venueIds: string[];
+  drawIds: string[];
+  uuids?: string[];
+  isMock?: boolean;
+};
+
+export function processLeagueProfiles(params: ProcessLeagueProfilesArgs): ResultType | void {
   const { tournamentRecord, leagueProfiles, eventIds, venueIds, drawIds, allUniqueParticipantIds, random, uuids } =
     params;
 
@@ -70,7 +83,7 @@ export function processLeagueProfiles(params): ResultType | void {
 
     // the tieFormat sets the number of individualParticipants per team; a profile giving none gets the mocks' own
     // concrete default
-    const tieFormat: TieFormat =
+    const tieFormat: TieFormat | NonNullable<MockLeagueProfile['tieFormat']> =
       (isObject(leagueProfile.tieFormat) &&
         withMockCollectionIds(leagueProfile.tieFormat, { eventId, isMock: params.isMock })) ||
       mockLeagueTieFormat({ eventId, isMock: params.isMock }) ||
@@ -146,7 +159,7 @@ export function processLeagueProfiles(params): ResultType | void {
     }
 
     const leagueResult = addLeagueEvent({
-      event: { eventName, eventType: TEAM as EventTypeUnion, tieFormat, category, eventId, gender },
+      event: { eventName, eventType: TEAM, tieFormat, category, eventId, gender },
       tournamentRecord,
       leagueProfile,
       drawSize,
@@ -169,7 +182,12 @@ type AddLeagueEventArgs = {
   entries: { participantId: string }[];
   leagueProfile: MockLeagueProfile;
   tournamentRecord: Tournament;
-  event: Partial<Event> & { eventId: string };
+  // the profile's attributes, as it gives them: addEvent validates them
+  event: Pick<MockLeagueProfile, 'tieFormat' | 'category' | 'gender'> & {
+    eventType: EventTypeUnion;
+    eventName: string;
+    eventId: string;
+  };
   drawIds: string[];
   drawSize: number;
 };
@@ -184,7 +202,7 @@ function addLeagueEvent({
 }: AddLeagueEventArgs) {
   // as a client builds it: the event added, then its entries, then its draw (the event was pushed onto the record
   // with its entries already in it)
-  const added = addEventRecorded({ tournamentRecord, event: leagueEvent });
+  const added = addEventRecorded({ tournamentRecord, event: leagueEvent as Partial<Event> });
   if (added.error) return added;
   const event = tournamentRecord.events?.find((stored) => stored.eventId === leagueEvent.eventId);
   if (!event) return { error: EVENT_NOT_FOUND };

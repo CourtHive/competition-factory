@@ -116,10 +116,8 @@ export function getGroupOrder(params: GroupOrderArgs) {
       ? Object.keys(GEMScoreValueMap).filter((attribute) => (tallyPolicy.GEMscore as string[]).includes(attribute))
       : Object.keys(GEMScoreValueMap);
 
-    const attributeValues = attributes.map(
-      (attribute) =>
-        (result[attribute as keyof typeof GEMScoreValueMap] || 0) *
-        Math.pow(10, GEMScoreValueMap[attribute].toFixed(3)),
+    const attributeValues = (attributes as (keyof typeof GEMScoreValueMap)[]).map(
+      (attribute) => (result[attribute] || 0) * Math.pow(10, GEMScoreValueMap[attribute]),
     );
 
     return attributeValues.reduce((a, b) => a + b, 0);

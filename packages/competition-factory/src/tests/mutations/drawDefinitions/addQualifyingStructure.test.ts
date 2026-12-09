@@ -12,6 +12,7 @@ import {
   MISSING_STRUCTURE,
   MISSING_STRUCTURE_ID,
   MISSING_TARGET_LINK,
+  QUALIFYING_CAPACITY_EXCEEDED,
   STRUCTURE_NOT_FOUND,
 } from '@Constants/errorConditionConstants';
 
@@ -254,6 +255,45 @@ it('can add a qualifying structure to an existing draw which has existing qualif
 
   expect(drawDefinition.links[0].source.roundNumber).toEqual(2);
 
+  // MAIN is placed and its 4 qualifier positions are all fed: the round takes no further qualifying structure
+  const result = tournamentEngine.addQualifyingStructure({
+    targetStructureId: mainStructure.structureId,
+    qualifyingRoundNumber: 3,
+    drawSize: 32,
+    drawId,
+  });
+  expect(result.error).toEqual(QUALIFYING_CAPACITY_EXCEEDED);
+
+  drawDefinition = tournamentEngine.getEvent({ drawId }).drawDefinition;
+  expect(drawDefinition.structures.length).toEqual(2);
+  expect(drawDefinition.links.length).toEqual(1);
+});
+
+it('can add a qualifying structure to a round already fed while MAIN is not yet positioned', () => {
+  const {
+    tournamentRecord,
+    drawIds: [drawId],
+  } = mocksEngine.generateTournamentRecord({
+    drawProfiles: [
+      {
+        drawSize: 32,
+        automated: false,
+        qualifyingProfiles: [
+          {
+            roundTarget: 1,
+            structureProfiles: [{ stageSequence: 1, drawSize: 16, qualifyingPositions: 4 }],
+          },
+        ],
+      },
+    ],
+  });
+
+  tournamentEngine.setState(tournamentRecord);
+
+  let drawDefinition = tournamentEngine.getEvent({ drawId }).drawDefinition;
+  const mainStructure = drawDefinition.structures.find(({ stage }) => stage === MAIN);
+  expect(drawDefinition.links.length).toEqual(1);
+
   const result = tournamentEngine.addQualifyingStructure({
     targetStructureId: mainStructure.structureId,
     qualifyingRoundNumber: 3,
@@ -266,6 +306,8 @@ it('can add a qualifying structure to an existing draw which has existing qualif
   expect(drawDefinition.structures.length).toEqual(3);
   expect(drawDefinition.links.length).toEqual(2);
   expect(drawDefinition.links[1].source.roundNumber).toEqual(3);
+  const names = drawDefinition.structures.map(({ structureName }) => structureName);
+  expect(new Set(names).size).toEqual(3);
 });
 
 it('attachQualifyingStructure returns error when structure is missing', () => {

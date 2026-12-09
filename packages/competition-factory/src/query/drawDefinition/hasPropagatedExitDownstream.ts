@@ -2,6 +2,8 @@ import { exitCarriedFrom } from '@Helpers/drawTopology/sideExitProvenance';
 import { decorateResult } from '@Functions/global/decorateResult';
 import { isDoubleExit, isExit } from '@Validators/isExit';
 import type { HydratedMatchUp } from '@Types/hydrated';
+import type { MatchUpsMap } from '@Types/factoryTypes';
+import type { MatchUp } from '@Types/tournamentTypes';
 
 // constants
 import { MISSING_TARGET_LINK } from '@Constants/errorConditionConstants';
@@ -56,7 +58,11 @@ import { MISSING_TARGET_LINK } from '@Constants/errorConditionConstants';
  * parameter keeps those two callers agreeing by construction, which is the divergence that put 20
  * cells of the agreement matrix in quarantine in the first place.
  */
-export function hasPropagatedExitDownstream(params) {
+export function hasPropagatedExitDownstream(params: {
+  // what is read of `positionTargets`' result: the matchUp asked about and the matchUp its loser goes to
+  targetData?: { targetMatchUps?: { loserMatchUp?: HydratedMatchUp }; matchUp?: Pick<MatchUp, 'matchUpId'> };
+  matchUpsMap?: Pick<MatchUpsMap, 'drawMatchUps'>;
+}) {
   // relevantLink is passed in iterative calls (see below)
   const { targetData, matchUpsMap } = params;
 
@@ -78,7 +84,7 @@ export function hasPropagatedExitDownstream(params) {
 
   const isLoserMatchUpWO = isExit(loserMatchUp?.matchUpStatus);
   const hasLoserMatchUpUpstreamWOMatches = !!matchUpsMap?.drawMatchUps.find(
-    (m: HydratedMatchUp) => m.loserMatchUpId === loserMatchUp?.matchUpId && isExit(m.matchUpStatus),
+    (m) => m.loserMatchUpId === loserMatchUp?.matchUpId && isExit(m.matchUpStatus),
   );
 
   //if there is a downstream match with two propagated exits we mark it as active

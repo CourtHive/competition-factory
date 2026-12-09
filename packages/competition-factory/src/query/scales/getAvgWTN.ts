@@ -3,11 +3,12 @@ import { getDetailsWTN } from './getDetailsWTN';
 
 // constants and types
 import type { HydratedMatchUp, HydratedParticipant } from '@Types/hydrated';
+import type { EventTypeUnion } from '@Types/tournamentTypes';
 import { WTN } from '@Constants/ratingConstants';
 
 type GetAvgWTNArgs = {
   matchUps: HydratedMatchUp[];
-  eventType?: string;
+  eventType?: EventTypeUnion;
   eventId?: string;
   drawId: string;
 };

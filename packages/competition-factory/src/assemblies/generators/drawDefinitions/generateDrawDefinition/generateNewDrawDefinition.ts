@@ -8,6 +8,8 @@ import structureTemplate from '@Helpers/drawTopology/templates/structureTemplate
 import { getQualifiersCount } from '@Query/drawDefinition/getQualifiersCount';
 import { isLuckyBasedDraw } from '@Query/drawDefinition/isLuckyBasedDraw';
 import { checkQualifyingEntriesFit } from './checkQualifyingEntriesFit';
+import type { GenerateOrGetExisting } from './generateOrGetExisting';
+import type { setUpDrawGeneration } from './setUpDrawGeneration';
 import { getStageEntries } from '@Query/drawDefinition/stageGetter';
 import { decorateResult } from '@Functions/global/decorateResult';
 import { isAdHocType } from '@Query/drawDefinition/isAdHocType';
@@ -29,7 +31,14 @@ type AddEntriesArgs = Pick<
   'ignoreStageSpace' | 'tournamentRecord' | 'drawEntries' | 'drawType' | 'qualifyingOnly' | 'event'
 > & { entries: Entry[]; drawDefinition: DrawDefinition; suppressDuplicateEntries?: boolean };
 
-export function generateNewDrawDefinition(params): ResultType & {
+/** generateOrGetExisting's params, with the set-up draw and the entries it resolved */
+type GenerateNewDrawDefinitionArgs = GenerateOrGetExisting &
+  Omit<ReturnType<typeof setUpDrawGeneration>, 'error' | 'info' | 'success' | 'drawDefinition'> & {
+    drawDefinition: DrawDefinition;
+    entries: Entry[];
+  };
+
+export function generateNewDrawDefinition(params: GenerateNewDrawDefinitionArgs): ResultType & {
   entriesNotPlaced?: EntryNotPlaced[];
   drawDefinition?: DrawDefinition;
   positioningReports?: StagePositioningReport[];

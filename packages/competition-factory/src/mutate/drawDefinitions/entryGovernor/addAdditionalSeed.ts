@@ -5,7 +5,7 @@ import { decorateResult } from '@Functions/global/decorateResult';
 import { findStructure } from '@Acquire/findStructure';
 
 // constants and types
-import { DrawDefinition, Event, SeedingBasisUnion, Tournament } from '@Types/tournamentTypes';
+import { DrawDefinition, Event, SeedingBasisUnion, SeedingProfileUnion, Tournament } from '@Types/tournamentTypes';
 import { SeedingProfile, ResultType } from '@Types/factoryTypes';
 import { SUCCESS } from '@Constants/resultConstants';
 import {
@@ -17,7 +17,7 @@ import {
 
 type AddAdditionalSeedArgs = {
   seedingBasis?: SeedingBasisUnion;
-  seedingProfile?: SeedingProfile;
+  seedingProfile?: SeedingProfile | SeedingProfileUnion;
   tournamentRecord?: Tournament;
   drawDefinition: DrawDefinition;
   participantsCount?: number;

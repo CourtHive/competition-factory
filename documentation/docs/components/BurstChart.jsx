@@ -1,14 +1,24 @@
 import { tournamentEngine, mocksEngine } from 'competition-factory';
-import React, { useEffect, useState, useRef } from 'react';
+import { useEffect, useState, useRef } from 'react';
 
 const BurstChart = ({ drawSize = 32, seedsCount = 8 }) => {
   const [courthiveComponents, setCourthiveComponents] = useState(null);
+  const [error, setError] = useState(null);
   const containerRef = useRef(null);
 
   useEffect(() => {
-    import('courthive-components').then((module) => {
-      setCourthiveComponents(module);
-    });
+    let unmounted = false;
+    import('courthive-components')
+      .then((module) => {
+        if (!unmounted) setCourthiveComponents(module);
+      })
+      .catch((err) => {
+        console.error('Failed to load courthive-components:', err);
+        if (!unmounted) setError('Failed to load burst chart');
+      });
+    return () => {
+      unmounted = true;
+    };
   }, []);
 
   useEffect(() => {
@@ -47,6 +57,14 @@ const BurstChart = ({ drawSize = 32, seedsCount = 8 }) => {
 
     chart.render(containerRef.current, sunburstData, title);
   }, [courthiveComponents, drawSize, seedsCount]);
+
+  if (error) {
+    return (
+      <div className="alert alert--danger" role="alert">
+        {error}
+      </div>
+    );
+  }
 
   if (!courthiveComponents) {
     return <div>Loading...</div>;

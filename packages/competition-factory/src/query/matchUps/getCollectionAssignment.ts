@@ -5,7 +5,7 @@ import { getTeamLineUp } from '@Query/drawDefinition/getTeamLineUp';
 import { attributeFilter } from '@Tools/attributeFilter';
 
 // constants and types
-import { DrawDefinition, Participant, PositionAssignment } from '@Types/tournamentTypes';
+import { DrawDefinition, Participant, PositionAssignment, TeamCompetitor } from '@Types/tournamentTypes';
 import { ParticipantMap, Substitution } from '@Types/factoryTypes';
 import type { HydratedSide } from '@Types/hydrated';
 import { DOUBLES } from '@Constants/matchUpTypes';
@@ -64,7 +64,18 @@ export function getCollectionAssignment({
       ? attributeFilter({ source: teamParticipant, template: participantTemplate })
       : teamParticipant;
 
-  const getAssignment = ({ attribute, lineUp, teamParticipant: rawTeamParticipant }) => {
+  const getAssignment = ({
+    attribute,
+    lineUp,
+    teamParticipant: rawTeamParticipant,
+  }: {
+    /** the key the assignment is filed under: a side number or a draw position */
+    attribute?: number;
+    lineUp?: TeamCompetitor[];
+    teamParticipant?: Partial<Participant> | false;
+  }) => {
+    // an object's keys are strings: a side without a number is filed under 'undefined', as it always has been
+    const key = String(attribute);
     const teamParticipant = filterTeamParticipant(rawTeamParticipant);
     const { assignedParticipantIds, substitutions } = getCollectionPositionAssignments({
       collectionPosition,
@@ -86,16 +97,16 @@ export function getCollectionAssignment({
 
         const participantId = participant?.participantId;
         return {
-          [attribute]: { participantId, teamParticipant, substitutions },
+          [key]: { participantId, teamParticipant, substitutions },
         };
       } else if (assignedParticipantIds?.length > 2) {
-        return { [attribute]: { teamParticipant, substitutions } };
+        return { [key]: { teamParticipant, substitutions } };
       }
     } else {
       const participantId = assignedParticipantIds?.[0];
       if (!participantId && !teamParticipant) return undefined;
 
-      return { [attribute]: { participantId, teamParticipant, substitutions } };
+      return { [key]: { participantId, teamParticipant, substitutions } };
     }
     return undefined;
   };
@@ -111,11 +122,11 @@ export function getCollectionAssignment({
   if (!drawPositions?.length) {
     const sideNumberCollectionAssignment =
       sideLineUps
-        ?.map((side) => {
+        ?.map((side: HydratedSide) => {
           const { teamParticipant, sideNumber } = side;
           // the team as hydration builds it carries `participantId`
           const lineUp =
-            side.lineUp || getTeamLineUp({ participantId: teamParticipant?.participantId, drawDefinition })?.lineUp;
+            side.lineUp ?? getTeamLineUp({ participantId: teamParticipant?.participantId, drawDefinition })?.lineUp;
 
           return getAssignment({ attribute: sideNumber, lineUp, teamParticipant });
         })

@@ -5,7 +5,7 @@ import { numericSort } from './sorting';
 
 export function isPowerOf2(n?: unknown): boolean;
 // eslint-disable-next-line no-redeclare -- overload implementation
-export function isPowerOf2(n?) {
+export function isPowerOf2(n?: unknown) {
   // only positive safe integers qualify; halved arithmetically, since bitwise operators truncate to 32 bits
   let value = Number(n);
   if (!Number.isSafeInteger(value) || value <= 0) return false;
@@ -58,18 +58,21 @@ export function nextPowerOf2(n: number): number | false;
 // eslint-disable-next-line no-redeclare -- TypeScript overload, not a second implementation
 export function nextPowerOf2(n?: unknown): number | string | false;
 // eslint-disable-next-line no-redeclare -- overload implementation
-export function nextPowerOf2(n?) {
+export function nextPowerOf2(n?: unknown) {
   // an infinite value has no power of 2 at or above it, and stepping up from it would never end
   if (!Number.isFinite(Number(n))) return false;
+  const whole = Number.isInteger(Number(n));
+  // already a power of 2: returned as given, and a value that reads as a finite number is a number or numeric string
+  if (whole && isPowerOf2(n)) return n as number | string;
   // a fractional value starts from the next whole number, which is where its power of 2 is found
-  if (!Number.isInteger(Number(n))) n = Math.ceil(Number(n));
-  while (!isPowerOf2(n)) {
-    n++;
+  let value = whole ? Number(n) : Math.ceil(Number(n));
+  while (!isPowerOf2(value)) {
+    value++;
   }
-  return n;
+  return value;
 }
 
-export function randomInt(min: number, max, random?: () => number) {
+export function randomInt(min: number, max: number, random?: () => number) {
   min = Math.ceil(min);
   max = Math.floor(max);
 
@@ -150,7 +153,7 @@ export function convertRange({
 }: {
   value: number;
   sourceRange?: number[];
-  targetRange;
+  targetRange?: number[];
 }) {
   if (!Array.isArray(sourceRange) || sourceRange.length !== 2) {
     return 0;

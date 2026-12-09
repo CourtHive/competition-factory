@@ -24,15 +24,6 @@
     "checkSetIsComplete.matchUpScoringFormat": "model",
     "checkSetIsComplete.set": "model",
     "generateScoreString.sets": "inPlaceSort",
-    "getParticipantResults.tallyPolicy": "undeclaredField",
-    "resetDrawDefinition.drawDefinition": "unguarded",
-    "resetDrawDefinition.event": "unguarded",
-    "resetDrawDefinition.removeAssignments": "unguarded",
-    "resetDrawDefinition.removeScheduling": "unguarded",
-    "resetDrawDefinition.tournamentRecord": "unguarded",
-    "resetVoluntaryConsolationStructure.drawDefinition": "unguarded",
-    "resetVoluntaryConsolationStructure.event": "unguarded",
-    "resetVoluntaryConsolationStructure.resetEntries": "unguarded",
-    "resetVoluntaryConsolationStructure.tournamentRecord": "unguarded"
+    "getParticipantResults.tallyPolicy": "undeclaredField"
   }
 }

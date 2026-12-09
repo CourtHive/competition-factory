@@ -1,6 +1,12 @@
+import { awardNumber, unreadableAward } from './awardValue';
 import { getTargetElement } from './getTargetElement';
-import { isConvertableInteger } from '@Tools/math';
+import { isObject } from '@Tools/objects';
+
+// constants and types
+import { INVALID_VALUES } from '@Constants/errorConditionConstants';
+import type { ErrorType } from '@Constants/errorConditionConstants';
 import type { FlightConfig } from '@Types/rankingTypes';
+import type { UnreadableAward } from './awardValue';
 
 type GetAwardPointsArgs = {
   participantWon?: boolean;
@@ -10,6 +16,14 @@ type GetAwardPointsArgs = {
   flights?: FlightConfig;
   level?: number;
 };
+type AwardPointsResult = {
+  awardPoints: number;
+  awardDefined: boolean;
+  requireWin: boolean | undefined;
+  /** `INVALID_VALUES` when the definition holds an award written as text that names no number; `info` says where */
+  error?: ErrorType;
+  info?: UnreadableAward & { param: string };
+};
 export function getAwardPoints({
   participantWon,
   flightNumber,
@@ -17,25 +31,42 @@ export function getAwardPoints({
   drawSize,
   flights,
   level,
-}: GetAwardPointsArgs) {
-  const getFlightValue = (flightNumber: number | undefined, targetElement) => {
+}: GetAwardPointsArgs): AwardPointsResult {
+  // refused before anything is resolved: an award that cannot be read is not a position left without points
+  const unreadable = unreadableAward(valueObj, 'valueObj');
+  if (unreadable) {
+    const info = { param: 'valueObj', ...unreadable };
+    return { error: INVALID_VALUES, info, awardPoints: 0, awardDefined: false, requireWin: undefined };
+  }
+
+  const getFlightValue = (flightNumber: number | undefined, targetElement: unknown): unknown => {
     if (!flightNumber) return;
     if (Array.isArray(targetElement)) {
       const arrayMember = targetElement.find((m) => m.flight === flightNumber || m.f === flightNumber);
       return arrayMember?.value ?? arrayMember?.v; // no member for this flight: no flight value
     }
-    if (typeof targetElement === 'object') {
+    // a null level names nothing: it has no flight values to read
+    if (isObject(targetElement)) {
       const flights = targetElement.flights || targetElement.f;
       if (Array.isArray(flights)) return flights[flightNumber - 1];
     }
+    return undefined;
   };
 
   // the value a definition sets, or undefined when it sets none: an explicit 0 is "no points" and is a value
-  const getValue = (obj, flightNumber: number | undefined): { value?: number } => {
-    const targetElement = getTargetElement(level, obj?.level);
-    const value = [getFlightValue(flightNumber, targetElement), targetElement, obj?.value ?? obj?.v ?? obj].find(
-      (candidate) => (typeof candidate === 'number' && Number.isFinite(candidate)) || isConvertableInteger(candidate),
-    );
+  const getValue = (obj: unknown, flightNumber: number | undefined): { value?: number } => {
+    // only an object definition holds a level or a value of its own: any other definition is the candidate itself
+    const definition = isObject(obj) ? obj : undefined;
+    const targetElement = getTargetElement(level, definition?.level);
+    // most specific first: the level's flight, the level, the definition's own flight, the definition's value
+    const candidates = [
+      getFlightValue(flightNumber, targetElement),
+      targetElement,
+      getFlightValue(flightNumber, definition),
+      definition?.value ?? definition?.v ?? obj,
+    ];
+    // the first candidate that names a number decides; a number written as text is read as that number
+    const value = candidates.map(awardNumber).find((candidate) => candidate !== undefined);
     return { value };
   };
 
@@ -88,10 +119,13 @@ export function getAwardPoints({
     awardDefined = [s, d].some((value) => value !== undefined);
 
     requireWin = s === undefined ? defaultDef?.requireWin : sizeDefined.requireWin;
-  } else if (isConvertableInteger(valueObj) && winAccessor === undefined) {
+  } else if (winAccessor === undefined) {
     // when using participantWon non-objects are not valid
-    awardPoints = valueObj;
-    awardDefined = true;
+    const flatValue = awardNumber(valueObj);
+    if (flatValue !== undefined) {
+      awardPoints = flatValue;
+      awardDefined = true;
+    }
   }
 
   if (flightNumber && flights?.pct?.[flightNumber]) {

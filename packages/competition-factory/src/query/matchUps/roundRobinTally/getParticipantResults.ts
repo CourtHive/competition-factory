@@ -573,7 +573,15 @@ function applyTieResult(
   if (isDoubles) participantResults[participantId][`tieDoubles${suffix}`] += 1;
 }
 
-function applyManualGamesOverride({ participantResults, score, sides }) {
+function applyManualGamesOverride({
+  participantResults,
+  score,
+  sides,
+}: {
+  participantResults: TallyLedger;
+  score?: Score;
+  sides?: Side[];
+}) {
   // a score without sets (a string-only score) contributes no games
   const gamesWonSide1 = score?.sets?.reduce((total: number, set: SetType) => total + (set?.side1Score ?? 0), 0) ?? 0;
   const gamesWonSide2 = score?.sets?.reduce((total: number, set: SetType) => total + (set?.side2Score ?? 0), 0) ?? 0;

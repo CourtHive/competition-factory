@@ -43,7 +43,21 @@ import {
 
 type ResetStructure = Structure & Pick<ItemStructure, 'positionAssignments'>;
 
-export function resetDrawDefinition({ tournamentRecord, removeScheduling, removeAssignments, drawDefinition, event }) {
+type ResetDrawDefinitionArgs = {
+  tournamentRecord?: Tournament;
+  drawDefinition: DrawDefinition;
+  removeAssignments?: boolean;
+  removeScheduling?: boolean;
+  event?: Event;
+};
+
+export function resetDrawDefinition({
+  tournamentRecord,
+  removeScheduling,
+  removeAssignments,
+  drawDefinition,
+  event,
+}: ResetDrawDefinitionArgs) {
   if (!drawDefinition) return { error: MISSING_DRAW_DEFINITION };
 
   const isLuckyDraw = isLuckyBasedDraw(drawDefinition.drawType);

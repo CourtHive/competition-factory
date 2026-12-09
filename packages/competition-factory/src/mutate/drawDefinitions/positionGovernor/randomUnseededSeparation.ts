@@ -6,6 +6,7 @@ import { assignDrawPositionBye } from '@Mutate/matchUps/drawPositions/assignDraw
 import { assignDrawPosition } from '@Mutate/matchUps/drawPositions/positionAssignment';
 import { getAllStructureMatchUps } from '@Query/matchUps/getAllStructureMatchUps';
 import { getAttributeGroupings } from '@Query/participants/getAttributeGrouping';
+import { positionAssignmentsOf } from '@Helpers/drawTopology/structureMembers';
 import { deriveExponent, isPowerOf2, nearestPowerOf2 } from '@Tools/math';
 import { decorateResult } from '@Functions/global/decorateResult';
 import { pushGlobalLog } from '@Functions/global/globalLog';
@@ -14,7 +15,6 @@ import { findStructure } from '@Acquire/findStructure';
 import { numericSort } from '@Tools/sorting';
 
 // constants and types
-import type { DrawDefinition, Entry, Event, MatchUp, PositionAssignment, Tournament } from '@Types/tournamentTypes';
 import { HydratedMatchUp, HydratedParticipant } from '@Types/hydrated';
 import { GROUP, PAIR, TEAM } from '@Constants/participantConstants';
 import { IdCollections, MatchUpsMap } from '@Types/factoryTypes';
@@ -22,6 +22,15 @@ import { SeedBlockInfo } from '@Query/drawDefinition/seedGetter';
 import { CONTAINER } from '@Constants/drawDefinitionConstants';
 import type { AvoidancePolicy } from '@Types/policyShapes';
 import { SUCCESS } from '@Constants/resultConstants';
+import type {
+  ContainerStructure,
+  DrawDefinition,
+  Entry,
+  Event,
+  MatchUp,
+  PositionAssignment,
+  Tournament,
+} from '@Types/tournamentTypes';
 import {
   INSUFFICIENT_DRAW_POSITIONS,
   MISSING_AVOIDANCE_POLICY,
@@ -99,15 +108,10 @@ export function randomUnseededSeparation({
 
   const allDrawPositions = positionAssignments?.map((assignment) => assignment.drawPosition);
 
-  const isRoundRobin = structure?.structureType === CONTAINER;
-
-  const params = isRoundRobin
-    ? { structure, matchUps, allDrawPositions, roundsToSeparate }
-    : { matchUps, allDrawPositions, roundsToSeparate };
-
-  const { drawPositionGroups, drawPositionChunks } = isRoundRobin
-    ? roundRobinParticipantGroups(params)
-    : eliminationParticipantGroups(params);
+  const { drawPositionGroups, drawPositionChunks } =
+    structure?.structureType === CONTAINER
+      ? roundRobinParticipantGroups({ structure })
+      : eliminationParticipantGroups({ matchUps, allDrawPositions, roundsToSeparate });
 
   const idCollections: IdCollections = {
     groupParticipants: participants
@@ -130,10 +134,12 @@ export function randomUnseededSeparation({
 
   if (allGroups.error) return decorateResult({ result: allGroups, stack });
 
+  // past the error, the result is the groupings: participantIds keyed by attribute value
+  const groupings = allGroups as { [key: string]: string[] };
   const participantIdGroups = Object.assign(
     {},
     ...unseededParticipantIds.map((participantId) => {
-      const groups = Object.keys(allGroups).filter((key) => (allGroups[key] ?? []).includes(participantId));
+      const groups = Object.keys(groupings).filter((key) => (groupings[key] ?? []).includes(participantId));
       return { [participantId]: groups };
     }),
   );
@@ -256,21 +262,21 @@ export function randomUnseededSeparation({
   return candidate.conflicts ? { ...SUCCESS, conflicts: candidate.conflicts } : { ...SUCCESS };
 }
 
-function roundRobinParticipantGroups(params) {
-  const {
-    structure: { structures },
-  } = params;
+function roundRobinParticipantGroups({ structure: { structures } }: { structure: ContainerStructure }) {
   const drawPositionGroups = structures.map(
     (structure) =>
-      structure.positionAssignments?.map((assignment: PositionAssignment) => assignment.drawPosition) ?? [],
+      positionAssignmentsOf(structure)?.map((assignment: PositionAssignment) => assignment.drawPosition) ?? [],
   );
   return { drawPositionGroups, drawPositionChunks: [drawPositionGroups] };
 }
 
-function eliminationParticipantGroups({ allDrawPositions, roundsToSeparate, matchUps }) {
+type EliminationGroupsArgs = { allDrawPositions: number[]; roundsToSeparate?: number; matchUps: MatchUp[] };
+
+function eliminationParticipantGroups({ allDrawPositions, roundsToSeparate, matchUps }: EliminationGroupsArgs) {
   const drawPositionPairs = matchUps
     .filter((matchUp: MatchUp) => matchUp.roundNumber === 1)
-    .map((matchUp: MatchUp) => matchUp.drawPositions);
+    // a first-round matchUp of an elimination structure stores both its drawPositions
+    .map((matchUp: MatchUp) => matchUp.drawPositions as number[]);
   const firstRoundMatchUpDrawPositions = drawPositionPairs.flat().sort(numericSort);
   const greatestFirstRoundDrawPosition = Math.max(...firstRoundMatchUpDrawPositions);
   const fedDrawPositions = allDrawPositions.filter(

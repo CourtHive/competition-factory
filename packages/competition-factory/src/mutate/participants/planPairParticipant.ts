@@ -6,7 +6,7 @@ import { intersection } from '@Tools/arrays';
 // constants and types
 import { INVALID_PARTICIPANT_IDS, INVALID_VALUES, MISSING_PARTICIPANT_IDS } from '@Constants/errorConditionConstants';
 import { INDIVIDUAL, PAIR } from '@Constants/participantConstants';
-import type { Participant } from '@Types/tournamentTypes';
+import type { Participant, Person } from '@Types/tournamentTypes';
 import type { ResultType } from '@Types/factoryTypes';
 
 export function planPairParticipant({
@@ -16,16 +16,13 @@ export function planPairParticipant({
   pairOverride,
   allowDuplicateParticipantIdPairs,
 }: {
-  participant: Pick<Participant, 'individualParticipantIds' | 'participantName' | 'person'>;
+  // a person is refused whatever it holds: one given without a personId is still a person
+  participant: Pick<Participant, 'individualParticipantIds' | 'participantName'> & { person?: Partial<Person> };
   tournamentParticipants: Participant[];
   participantsIndex?: ParticipantsIndex;
   pairOverride?: boolean;
   allowDuplicateParticipantIdPairs?: boolean;
-}):
-  | (ResultType & { person?: Participant['person'] })
-  | { existing: Participant }
-  | { participantName: string }
-  | undefined {
+}): (ResultType & { person?: Partial<Person> }) | { existing: Participant } | { participantName: string } | undefined {
   const stack = 'addParticipant';
 
   if (participant.person) return { error: INVALID_VALUES, person: participant.person };

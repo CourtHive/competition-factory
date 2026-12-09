@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import 'courthive-components/dist/courthive-components.css';
 
 const SIDES = [
