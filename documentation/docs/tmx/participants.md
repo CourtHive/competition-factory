@@ -30,7 +30,7 @@ The Participants feature uses these key factory methods:
 
 ### Adding Participants
 
-```js
+```ts
 // Single participant: participantRole is required (ERR_MISSING_PARTICIPANT_ROLE without it)
 tournamentEngine.addParticipant({
   participant: {
@@ -53,7 +53,7 @@ tournamentEngine.addParticipants({
 
 ### Participant Search and Retrieval
 
-```js
+```ts
 // Get all participants
 const { participants } = tournamentEngine.getParticipants({
   participantFilters: { participantTypes: ['INDIVIDUAL'] },
@@ -71,7 +71,7 @@ const results = searchable.filter((p) => p.participantName?.toLowerCase().includ
 
 ### Updating Participants
 
-```js
+```ts
 // Update participant details
 tournamentEngine.modifyParticipant({
   participant: {
@@ -125,14 +125,14 @@ _The **Actions** menu on the Participants tab: import from a Google sheet or a C
 
 #### Google Sheets Integration
 
-```js
+```ts
 // TMX can import directly from Google Sheets
 // Uses factory's participant structure
 ```
 
 #### CSV Import
 
-```js
+```ts
 // Standard CSV format
 // Headers: firstName, lastName, nationality, rating, etc.
 // Mapped to factory participant structure
@@ -140,7 +140,7 @@ _The **Actions** menu on the Participants tab: import from a Google sheet or a C
 
 ### Participant Assignment
 
-```js
+```ts
 // Assign participant to event
 tournamentEngine.addEventEntries({
   eventId,
@@ -159,7 +159,7 @@ tournamentEngine.addEventEntries({
 
 TMX uses the standard factory participant structure:
 
-```js
+```ts
 {
   participantId: 'uuid',
   participantType: 'INDIVIDUAL',
@@ -204,7 +204,12 @@ The participants table itself is a [Tabulator](https://tabulator.info/) grid in 
 
 ### Adding a New Participant
 
-```js
+```ts
+// The values entered in the add participant form
+const firstName = 'Ana';
+const lastName = 'Ruiz';
+const country = 'ESP';
+
 // 1. Create participant object
 const participant = {
   participantType: 'INDIVIDUAL',
@@ -228,12 +233,20 @@ if (result.success) {
 
 ### Bulk Import Workflow
 
-```js
-// 1. Parse import data (CSV, Sheets, etc.)
-const participants = parseImportData(data);
+```ts
+// 1. Parse import data (CSV, Sheets, etc.) into participant objects
+const rows = [
+  ['Ana', 'Ruiz', 'ESP'],
+  ['Mia', 'Novak', ''],
+];
+const participants = rows.map(([standardGivenName, standardFamilyName, nationalityCode]) => ({
+  participantType: 'INDIVIDUAL',
+  participantRole: 'COMPETITOR',
+  person: { standardGivenName, standardFamilyName, nationalityCode: nationalityCode || undefined },
+}));
 
-// 2. Validate participants
-const validated = participants.filter((p) => validateParticipant(p));
+// 2. Validate participants (here: a family name is required)
+const validated = participants.filter((p) => p.person.standardFamilyName);
 
 // 3. Add to tournament
 const result = tournamentEngine.addParticipants({
@@ -247,7 +260,7 @@ else console.log(`Added: ${result.addedCount}`);
 
 ### Participant Check-in
 
-```js
+```ts
 // Tournament check-in is the participant's sign-in status
 tournamentEngine.modifyParticipantsSignInStatus({
   participantIds: [participantId],

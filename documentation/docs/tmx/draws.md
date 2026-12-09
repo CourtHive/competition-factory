@@ -37,7 +37,7 @@ A generated draw is returned to the caller; attach it explicitly before issuing 
 
 _The **Configure draw** drawer, opened with **Add draw** from the Entries tab: draw name, draw type, draw size, automated or manual creation, score format, seeding policy, seed count and qualifiers. **Generate** creates the draw._
 
-```js
+```ts
 const { drawDefinition, error } = tournamentEngine.generateDrawDefinition({
   eventId,
   drawSize: 32,
@@ -56,7 +56,7 @@ if (!structureId) throw new Error('Missing main structure');
 
 ### Seeding Participants
 
-```js
+```ts
 // Set a displayed seed on an existing participant in this structure.
 tournamentEngine.modifySeedAssignment({ drawId, structureId, participantId, seedValue: '1' });
 // Position the seeded and unseeded entries using the chosen positioning policy.
@@ -68,9 +68,20 @@ see the [Seeding Policy](../policies/seedingPolicy.md). Participant scale items 
 
 ### Position Assignment
 
-```js
-for (const assignment of assignments) {
-  const result = tournamentEngine.assignDrawPosition({ drawId, structureId, ...assignment });
+```ts
+// Fill each empty position with a participant that position actions offer for it
+const { positionAssignments } = tournamentEngine.getPositionAssignments({ drawId, structureId });
+const emptyPositions = positionAssignments.filter(
+  (assignment) => !assignment.participantId && !assignment.bye && !assignment.qualifier,
+);
+for (const { drawPosition } of emptyPositions) {
+  const { validActions } = tournamentEngine.positionActions({ drawId, structureId, drawPosition });
+  const assign = validActions?.find((action) => action.type === 'ASSIGN');
+  if (!assign?.availableParticipantIds?.length) continue;
+  const result = tournamentEngine.assignDrawPosition({
+    ...assign.payload,
+    participantId: assign.availableParticipantIds[0],
+  });
   if (result.error) throw new Error(result.error.message);
 }
 ```
@@ -87,7 +98,7 @@ TMX supports all factory draw types:
 
 _A 16-draw doubles single elimination structure: each side is a pair, seeded pairs carry their seed number, and the header of each matchUp shows its scheduled day, time and court._
 
-```js
+```ts
 {
   drawType: 'SINGLE_ELIMINATION',
   drawSize: 32,
@@ -97,7 +108,7 @@ _A 16-draw doubles single elimination structure: each side is a pair, seeded pai
 
 ### Compass Draw
 
-```js
+```ts
 {
   drawType: 'COMPASS',
   drawSize: 16, // generates EAST (main), WEST, NORTH, SOUTH, … structures
@@ -110,7 +121,7 @@ _A 16-draw doubles single elimination structure: each side is a pair, seeded pai
 
 _A round robin draw in **Grid** view: one results grid per group, with win/loss, win percentage, set percentage and group position columns. Unplayed cells show **[Score]**. **Cards**, **Table** and **Stats** are alternative views of the same structure._
 
-```js
+```ts
 {
   drawType: 'ROUND_ROBIN',
   drawSize: 8,
@@ -120,7 +131,7 @@ _A round robin draw in **Grid** view: one results grid per group, with win/loss,
 
 ### Feed-In Championship
 
-```js
+```ts
 {
   drawType: 'FEED_IN_CHAMPIONSHIP',
   drawSize: 32, // feed rounds alternate TOP_DOWN / BOTTOM_UP; a feed-in policy (policyDefinitions) changes that
@@ -129,7 +140,7 @@ _A round robin draw in **Grid** view: one results grid per group, with win/loss,
 
 ### Curtis Consolation
 
-```js
+```ts
 {
   drawType: 'FIRST_MATCH_LOSER_CONSOLATION',
   drawSize: 16
@@ -138,7 +149,7 @@ _A round robin draw in **Grid** view: one results grid per group, with win/loss,
 
 ### Modified Feed-In
 
-```js
+```ts
 {
   drawType: 'MODIFIED_FEED_IN_CHAMPIONSHIP',
   drawSize: 32
@@ -151,7 +162,7 @@ These are the factory's `seedingProfile` values. TMX's Configure draw drawer exp
 
 ### Waterfall (Traditional)
 
-```js
+```ts
 {
   seedingProfile: 'WATERFALL',
   seedsCount: 8
@@ -161,7 +172,7 @@ These are the factory's `seedingProfile` values. TMX's Configure draw drawer exp
 
 ### Separate
 
-```js
+```ts
 {
   seedingProfile: 'SEPARATE',
   seedsCount: 8
@@ -171,7 +182,7 @@ These are the factory's `seedingProfile` values. TMX's Configure draw drawer exp
 
 ### Cluster
 
-```js
+```ts
 {
   seedingProfile: 'CLUSTER',
   seedsCount: 8
@@ -185,7 +196,7 @@ These are the factory's `seedingProfile` values. TMX's Configure draw drawer exp
 
 Complete draw generation in one call:
 
-```js
+```ts
 const result = tournamentEngine.generateDrawDefinition({
   eventId,
   drawSize: 32,
@@ -215,14 +226,17 @@ link model and [Draws Governor](../governors/draws-governor.md) for qualifying a
 Use [position actions](../concepts/actions.mdx) to discover which replacements are legal for a
 specific position. There is no draw-wide lucky-loser availability query.
 
-```js
-const result = tournamentEngine.luckyLoserDrawPositionAssignment({
-  drawId,
-  structureId,
-  drawPosition,
-  luckyLoserParticipantId: participantId,
-});
-if (result.error) throw new Error(result.error.message);
+```ts
+const drawPosition = 5; // a vacated position
+const { validActions } = tournamentEngine.positionActions({ drawId, structureId, drawPosition });
+const lucky = validActions?.find((action) => action.type === 'LUCKY');
+if (lucky) {
+  const result = tournamentEngine.luckyLoserDrawPositionAssignment({
+    ...lucky.payload,
+    luckyLoserParticipantId: lucky.availableLuckyLoserParticipantIds[0],
+  });
+  if (result.error) throw new Error(result.error.message);
+}
 ```
 
 ## UI Components
@@ -242,7 +256,7 @@ The **Configure draw** drawer itself is TMX code built with **renderForm**; it i
 
 ### Complete Draw Generation
 
-```js
+```ts
 const { event } = tournamentEngine.getEvent({ eventId });
 const mainEntries = (event.entries ?? []).filter((entry) => entry.entryStage === 'MAIN');
 const drawSize = Math.max(2, 2 ** Math.ceil(Math.log2(mainEntries.length || 1)));
@@ -264,13 +278,13 @@ definition before replacing a published or already-played draw.
 
 ### Draw Modification
 
-```js
+```ts
 // Swap two participants
 tournamentEngine.swapDrawPositionAssignments({
   eventId,
   drawId,
   structureId,
-  drawPositions: [1, 32], // Swap positions 1 and 32
+  drawPositions: [3, 16], // Swap positions 3 and 16
 });
 
 // Remove participant and replace with bye
@@ -288,42 +302,45 @@ tournamentEngine.assignDrawPositionBye({
   drawPosition: 5,
 });
 
-// Add alternate to draw
-tournamentEngine.alternateDrawPositionAssignment({
-  eventId,
-  drawId,
-  structureId,
-  drawPosition: 10,
-  alternateParticipantId: alternateId,
-});
+// Add an alternate to the draw: position actions name the alternates eligible for a position
+const { validActions } = tournamentEngine.positionActions({ drawId, structureId, drawPosition: 10 });
+const alternate = validActions?.find((action) => action.type === 'ALTERNATE');
+if (alternate) {
+  tournamentEngine.alternateDrawPositionAssignment({
+    ...alternate.payload,
+    alternateParticipantId: alternate.availableAlternatesParticipantIds[0],
+  });
+}
 ```
 
 ### Multi-Flight Draw Generation
 
-```js
+```ts
 // Get flight profile
 const { flightProfile } = tournamentEngine.getFlightProfile({ eventId });
 
-// Generate draw for each flight
-flightProfile.flights.forEach((flight) => {
-  // Get entries for this flight
-  const flightEntries = getFlightEntries(eventId, flight.flightNumber);
-
-  // Generate draw
-  tournamentEngine.generateDrawDefinition({
+// Generate a draw for each flight that has none yet, from that flight's own entries
+for (const flight of flightProfile?.flights ?? []) {
+  if (flight.drawDefinition) continue;
+  const drawSize = Math.max(2, 2 ** Math.ceil(Math.log2(flight.drawEntries.length || 1)));
+  const { drawDefinition, error } = tournamentEngine.generateDrawDefinition({
     eventId,
-    drawSize: flight.drawSize,
+    drawId: flight.drawId,
+    drawName: flight.drawName,
+    drawEntries: flight.drawEntries,
+    drawSize,
     drawType: 'SINGLE_ELIMINATION',
-    seedingProfile: 'WATERFALL',
+    seedingProfile: { positioning: 'WATERFALL' },
     automated: true,
-    drawName: flight.flightName,
   });
-});
+  if (error) throw new Error(error.message);
+  tournamentEngine.addDrawDefinition({ eventId, drawDefinition, flight });
+}
 ```
 
 ## Draw Queries
 
-```js
+```ts
 // Get all draws for event
 const { event } = tournamentEngine.getEvent({ eventId });
 const drawDefinitions = event.drawDefinitions ?? [];

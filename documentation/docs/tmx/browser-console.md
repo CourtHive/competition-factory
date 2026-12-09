@@ -26,7 +26,9 @@ The browser console interface provides:
 
 Open the browser console (F12 or Cmd+Option+I) while running TMX:
 
-```js
+<!-- docs-fences:partial — TMX app code: the `dev` console object exists only in a running TMX -->
+
+```ts
 // Everything available
 console.log(Object.keys(dev));
 
@@ -49,7 +51,9 @@ A mutation called directly on `dev.tournamentEngine` changes only the in-memory 
 
 To change the tournament the way the UI does (server first, then saved locally and redrawn), use `dev.modifyTournament`:
 
-```js
+<!-- docs-fences:partial — TMX app code: the `dev` console object exists only in a running TMX -->
+
+```ts
 // Same path as a UI action: server, then local engine, IndexedDB and the display
 dev.modifyTournament([{ method: 'setTournamentName', params: { tournamentName: 'Spring Open' } }]);
 
@@ -64,7 +68,9 @@ dev.mutationRequest({
 
 ### Accessing Engines
 
-```js
+<!-- docs-fences:partial — TMX app code: the `dev` console object exists only in a running TMX -->
+
+```ts
 // Tournament engine - main engine for tournament operations
 dev.tournamentEngine;
 
@@ -80,7 +86,9 @@ dev.tournamentEngine.allEventMatchUps({ eventId }); // requires an eventId
 
 ### Tournament Record Access
 
-```js
+<!-- docs-fences:partial — TMX app code: the `dev` console object exists only in a running TMX -->
+
+```ts
 // A copy of the current tournament record
 const tournamentRecord = dev.getTournament();
 
@@ -99,7 +107,9 @@ dev.load(importedTournamentRecord);
 
 `dev.context(...)` sets the factory's dev context, which controls what is logged for each engine method call. That includes the methods TMX itself runs, because UI actions and `executionQueue` directives pass through the same path.
 
-```js
+<!-- docs-fences:partial — TMX app code: the `dev` console object exists only in a running TMX -->
+
+```ts
 // Log params and result for every method
 dev.context({ params: true, result: true });
 
@@ -121,7 +131,7 @@ dev.context(false);
 
 Each logged call prints the engine type and an object such as:
 
-```js
+```ts
 // sync { method: 'addEvent', params: { event: {...} }, result: { success: true, event: {...} } }
 ```
 
@@ -131,7 +141,9 @@ While a dev context is set, an exception thrown inside a factory method propagat
 
 TMX can also log the factory's **notices** (what changed, as the subscriptions TMX listens to see it):
 
-```js
+<!-- docs-fences:partial — TMX app code: the `dev` console object exists only in a running TMX -->
+
+```ts
 dev.allSubscriptions = true; // log every notice
 dev.subs.modifyMatchUp = true; // or only one topic (Object.keys(dev.subs) lists them)
 dev.subs.modifyMatchUp = (notices) => console.table(notices); // or handle it yourself
@@ -146,7 +158,9 @@ This is useful for:
 
 ### State Inspection
 
-```js
+<!-- docs-fences:partial — TMX app code: the `dev` console object exists only in a running TMX -->
+
+```ts
 // Get specific data
 const { events } = dev.tournamentEngine.getEvents();
 const { participants } = dev.tournamentEngine.getParticipants();
@@ -171,7 +185,9 @@ drawDefinitions.forEach((draw) => {
 
 Try a method on a mock tournament rather than a real one:
 
-```js
+<!-- docs-fences:partial — TMX app code: the `dev` console object exists only in a running TMX -->
+
+```ts
 // Creates, saves and opens a new mock tournament
 dev.generateMockTournament({ drawProfiles: [{ drawSize: 16 }] });
 
@@ -191,7 +207,9 @@ console.log(result); // { success: true, … } or { error: { message, code } }
 
 ### Debugging Issues
 
-```js
+<!-- docs-fences:partial — TMX app code: the `dev` console object exists only in a running TMX -->
+
+```ts
 // Log errors (with params) and anything slower than 50ms
 dev.context({ errors: true, perf: 50 });
 
@@ -202,7 +220,9 @@ dev.context(false);
 
 ### Learning the API
 
-```js
+<!-- docs-fences:partial — TMX app code: the `dev` console object exists only in a running TMX -->
+
+```ts
 // Log every method TMX calls, with params
 dev.context({ params: true });
 
@@ -214,7 +234,9 @@ dev.context(false);
 
 ### Data Analysis
 
-```js
+<!-- docs-fences:partial — TMX app code: the `dev` console object exists only in a running TMX -->
+
+```ts
 // Every scored match in an event
 const { matchUps } = dev.tournamentEngine.allEventMatchUps({ eventId });
 const scored = matchUps.filter((m) => m.score?.sets?.length);
@@ -233,7 +255,9 @@ copy(stats);
 
 ### Batch Operations
 
-```js
+<!-- docs-fences:partial — TMX app code: the `dev` console object exists only in a running TMX -->
+
+```ts
 // Enter every participant in an event, in one mutation, the way the UI does
 const { participants } = dev.tournamentEngine.getParticipants({
   participantFilters: { participantTypes: ['INDIVIDUAL'] },
@@ -249,7 +273,9 @@ dev.modifyTournament([
 
 ### State Recovery
 
-```js
+<!-- docs-fences:partial — TMX app code: the `dev` console object and browser localStorage exist only in a running TMX -->
+
+```ts
 // Save a copy of the current state
 localStorage.setItem('tournament-backup', JSON.stringify(dev.getTournament()));
 
@@ -262,7 +288,9 @@ dev.load(JSON.parse(localStorage.getItem('tournament-backup')));
 
 ### Query Testing
 
-```js
+<!-- docs-fences:partial — TMX app code: the `dev` console object exists only in a running TMX -->
+
+```ts
 // Test different query parameters
 const { matchUps: all } = dev.tournamentEngine.allEventMatchUps({
   eventId,
@@ -287,7 +315,9 @@ console.log(`Total: ${all.length}, Completed: ${completed.length}, Ready: ${read
 
 Wrapping an engine method sees only the calls made to that method directly, such as your own console calls. TMX's own mutations run as `executionQueue` directives and do not go through the wrapper; use `dev.context(...)` to see those.
 
-```js
+<!-- docs-fences:partial — TMX app code: the `dev` console object exists only in a running TMX -->
+
+```ts
 const original = dev.tournamentEngine.addEvent;
 dev.tournamentEngine.addEvent = function (params) {
   console.log('Adding event:', params);
@@ -299,7 +329,9 @@ dev.tournamentEngine.addEvent = function (params) {
 
 ### Performance Profiling
 
-```js
+<!-- docs-fences:partial — TMX app code: the `dev` console object exists only in a running TMX -->
+
+```ts
 // Every method call with its elapsed time
 dev.context({ perf: true });
 
@@ -316,7 +348,9 @@ dev.context(false);
 
 ### Data Validation
 
-```js
+<!-- docs-fences:partial — TMX app code: the `dev` console object exists only in a running TMX -->
+
+```ts
 // CODES schema check plus the factory's integrity rules, logged as a structured summary
 await dev.validate();
 
@@ -330,16 +364,20 @@ if (!valid || inconsistencies.length) console.table(inconsistencies);
 
 When reporting an issue, send an anonymized copy of the tournament:
 
-```js
+<!-- docs-fences:partial — TMX app code: the `dev` console object exists only in a running TMX -->
+
+```ts
 // Downloads <tournamentId>.anonymized.codes.json; the loaded tournament is untouched
 dev.exportAnonymized();
 ```
 
 It runs the factory's [`anonymizeTournamentRecord`](../governors/mocks-governor.md#anonymizetournamentrecord) on a deep copy. That replaces personal data throughout the record (participant and person names, team names, contacts, venues, the tournament header), not just the fields a hand-written sanitizer would remember. Outside TMX, call it the same way on a copy, because it rewrites the record it is given:
 
-```js
-const { tournamentRecord: anonymized } = dev.factory.mocksGovernor.anonymizeTournamentRecord({
-  tournamentRecord: structuredClone(dev.getTournament()),
+```ts
+import { mocksGovernor } from 'competition-factory';
+
+const { tournamentRecord: anonymized } = mocksGovernor.anonymizeTournamentRecord({
+  tournamentRecord: structuredClone(tournamentRecord),
 });
 ```
 
@@ -347,7 +385,9 @@ const { tournamentRecord: anonymized } = dev.factory.mocksGovernor.anonymizeTour
 
 For a test tournament, let the mocks engine build it:
 
-```js
+<!-- docs-fences:partial — TMX app code: the `dev` console object exists only in a running TMX -->
+
+```ts
 // 32 participants, an event, entries and an automated 32 draw, saved and opened
 dev.generateMockTournament({
   drawProfiles: [{ drawSize: 32, eventName: 'Test Event' }],
@@ -356,7 +396,9 @@ dev.generateMockTournament({
 
 To build into the loaded tournament, run the steps as mutations. `generateDrawDefinition` only **returns** a draw; `addDrawDefinition` attaches it to the event:
 
-```js
+<!-- docs-fences:partial — TMX app code: `dev.mutationRequest` and `dev.modifyTournament` exist only in a running TMX -->
+
+```ts
 async function addTestEvent() {
   const eventId = dev.factory.tools.UUID();
   const { participants } = dev.tournamentEngine.getParticipants({
@@ -424,7 +466,9 @@ addTestEvent();
 
 ## Console Helpers
 
-```js
+<!-- docs-fences:partial — TMX app code: the `dev` console object exists only in a running TMX -->
+
+```ts
 const helpers = {
   // A copy of the current state
   state: () => dev.getTournament(),
@@ -475,7 +519,9 @@ helpers.participants();
 
 ### Check Before Action
 
-```js
+<!-- docs-fences:partial — TMX app code: the `dev` console object exists only in a running TMX -->
+
+```ts
 const { events } = dev.tournamentEngine.getEvents();
 const event = events[0];
 
@@ -495,9 +541,9 @@ if (event?.entries?.length) {
 
 Factory methods report failure in their result rather than by throwing (unless a dev context is set; see Method Logging):
 
-<!-- doc-methods:ignore — `someMethod` is an illustrative placeholder -->
+<!-- doc-methods:ignore — `someMethod` is an illustrative placeholder --> <!-- docs-fences:partial — TMX app code: the `dev` console object exists only in a running TMX -->
 
-```js
+```ts
 const result = dev.tournamentEngine.someMethod(params);
 if (result.error) {
   console.error('Error:', result.error.message ?? result.error);
