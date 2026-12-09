@@ -15,7 +15,7 @@
 
 ##### Scale values
 
-- Expect `resolveScaleValueNumber` and `hasScaleValueNumber` (and the seeding, flight, scaled-entry and rating paths that use them) to read an object scale value only at the passed `accessor`, else the scale's declared `accessor`: a value with no number there is unrated, where 7.x read another property (WTN `{ confidence: 80 }` was a rating of 80) or, on a scale with no declared accessor, the first numeric property. Pass `accessor` (or `scaleAttributes.accessor`) for a custom scale whose values are objects. [#7014](https://github.com/CourtHive/competition-factory/pull/7014)
+- Expect `resolveScaleValueNumber` and `hasScaleValueNumber` (and the seeding, flight, scaled-entry and rating paths that use them) to read an object scale value only at the passed `accessor`, else the scale's declared `accessor`: a value with no number there is unrated, where 7.x read another property (WTN `{ confidence: 80 }` was a rating of 80) or, on a scale with no declared accessor, the first numeric property. Pass `accessor` (or `scaleAttributes.accessor`) for a custom scale whose values are objects. [#7014](https://github.com/CourtHive/competition-factory/pull/7014) via [#7015](https://github.com/CourtHive/competition-factory/pull/7015)
 
 ##### Ranking points
 
