@@ -4,6 +4,7 @@ import { expect, test } from 'vitest';
 // constants and fixtures
 import { FORMAT_STANDARD } from '@Fixtures/scoring/matchUpFormats';
 import {
+  INVALID_VALUES,
   MISSING_VALUE,
   MISSING_MATCHUP,
   INVALID_SET_NUMBER,
@@ -87,4 +88,35 @@ test('submitScoreChange smoke test', () => {
   }));
   console.log(result, error);
   */
+});
+
+test('a set score or tiebreak score that is not a number is refused, not written into the set', () => {
+  const matchUp = () => ({
+    matchUpFormat: FORMAT_STANDARD,
+    score: {
+      sets: [
+        { setNumber: 1, side1Score: 6, side2Score: 3, winningSide: 1 },
+        { setNumber: 2, side1Score: 3, side2Score: 2 },
+      ],
+    },
+  });
+
+  // control: a number is written into the set
+  const accepted = submitScoreChange({ matchUp: matchUp(), sideNumber: 1, setNumber: 2, value: 4 });
+  expect(accepted).toEqual({ result: true, modifiedSet: { setNumber: 2, side1Score: 4, side2Score: 2 } });
+
+  for (const value of ['4', 'x']) {
+    expect(submitScoreChange({ matchUp: matchUp(), sideNumber: 1, setNumber: 2, value })).toEqual({
+      result: false,
+      error: INVALID_VALUES,
+    });
+    expect(
+      submitScoreChange({ matchUp: matchUp(), sideNumber: 2, setNumber: 2, value, isTiebreakValue: true }),
+    ).toEqual({ result: false, error: INVALID_VALUES });
+  }
+
+  // a game's point score may be a string ('30', 'A')
+  const points = submitScoreChange({ matchUp: matchUp(), sideNumber: 1, setNumber: 2, value: '30', isGameValue: true });
+  expect(points.result).toEqual(true);
+  expect(points.modifiedSet).toMatchObject({ side1PointScore: '30' });
 });

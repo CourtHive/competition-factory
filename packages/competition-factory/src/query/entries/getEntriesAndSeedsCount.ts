@@ -4,12 +4,14 @@ import { getSeedsCount } from '@Query/drawDefinition/getSeedsCount';
 import { decorateResult } from '@Functions/global/decorateResult';
 
 // constants and types
-import { DrawDefinition, Event, Entry, StageTypeUnion } from '@Types/tournamentTypes';
+import { DrawDefinition, Event, Entry, StageTypeUnion, Tournament } from '@Types/tournamentTypes';
 import { ErrorType, MISSING_EVENT } from '@Constants/errorConditionConstants';
 import { PolicyDefinitions } from '@Types/factoryTypes';
 
 type GetEntriesAndSeedsCountArgs = {
-  policyDefinitions: PolicyDefinitions;
+  // optional: without it the seeding policy attached to the draw, event or tournament is used
+  policyDefinitions?: PolicyDefinitions;
+  tournamentRecord?: Tournament;
   drawDefinition: DrawDefinition;
   stage: StageTypeUnion;
   drawSize?: number;
@@ -18,6 +20,7 @@ type GetEntriesAndSeedsCountArgs = {
 };
 export function getEntriesAndSeedsCount({
   policyDefinitions,
+  tournamentRecord,
   drawDefinition,
   drawSize,
   drawId,
@@ -46,6 +49,9 @@ export function getEntriesAndSeedsCount({
     drawSize: drawSize ?? eliminationDrawSize,
     participantsCount,
     policyDefinitions,
+    tournamentRecord,
+    drawDefinition,
+    event,
   });
   if (result.error) return decorateResult({ result, stack: 'getEntriesAndSeedsCount' });
 

@@ -26,6 +26,6 @@ export function matchUpSort(a: MatchUpSortKeys, b: MatchUpSortKeys): number {
   );
 }
 
-function stageDifference(a, b) {
-  return (stageOrder[a?.stage] || 0) - (stageOrder[b?.stage] || 0);
+function stageDifference(a: MatchUpSortKeys, b: MatchUpSortKeys): number {
+  return ((a?.stage && stageOrder[a.stage]) || 0) - ((b?.stage && stageOrder[b.stage]) || 0);
 }

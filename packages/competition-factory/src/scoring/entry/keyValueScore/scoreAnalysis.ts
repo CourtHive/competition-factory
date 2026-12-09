@@ -17,18 +17,26 @@ import {
   MATCH_TIEBREAK_BRACKETS,
 } from '@Constants/keyValueConstants';
 
-export function getScoreAnalysis({ matchUpFormat, scoreString, winningSide, value, sets }) {
+type ScoreAnalysisArgs = {
+  matchUpFormat?: string;
+  scoreString?: string;
+  winningSide?: number;
+  /** the key pressed */
+  value: unknown;
+  sets?: KeyedSet[];
+};
+export function getScoreAnalysis({ matchUpFormat, scoreString, winningSide, value, sets }: ScoreAnalysisArgs) {
   // a closed timed period may be level (no winningSide): segmentComplete marks it closed, as the scoring engine does
-  const completedSets: number = sets?.filter((set: KeyedSet) => set?.winningSide || set?.segmentComplete)?.length || 0;
+  const completedSets: number = sets?.filter((set) => set?.winningSide || set?.segmentComplete)?.length || 0;
   const setNumber = completedSets + (winningSide ? 0 : 1);
 
-  const matchUpScoringFormat: any = parse(matchUpFormat);
+  const matchUpScoringFormat: any = matchUpFormat ? parse(matchUpFormat) : undefined;
   const isDecidingSet = finalSetGoverns(matchUpScoringFormat, setNumber, setNumber === matchUpScoringFormat?.bestOf);
   const setFormat: SetFormat = governingSetFormat(matchUpScoringFormat, setNumber, isDecidingSet) ?? {};
   const isTimedSet = setFormat?.timed;
 
   const finalSet = isDecidingSet && sets?.[matchUpScoringFormat?.bestOf - 1];
-  const finalSetIsComplete: number | undefined = finalSet?.winningSide;
+  const finalSetIsComplete: number | undefined = finalSet ? finalSet.winningSide : undefined;
 
   const { isTiebreakEntry: isSetTiebreakEntry } = testTiebreakEntry({
     brackets: SET_TIEBREAK_BRACKETS,
@@ -42,28 +50,29 @@ export function getScoreAnalysis({ matchUpFormat, scoreString, winningSide, valu
 
   const isTiebreakSet = !!setFormat.tiebreakSet;
   const lastScoreChar = scoreString?.[scoreString.length - 1]?.trim();
-  const isNumericEnding: boolean | '' | undefined = scoreString && !isNaN(lastScoreChar);
+  const isNumericEnding: boolean | '' | undefined = scoreString && !isNaN(Number(lastScoreChar));
 
   const isIncompleteSetScore = !isTiebreakEntry && lastScoreChar === SCORE_JOINER;
-  const isIncompleteSetTiebreak = isSetTiebreakEntry && OPENERS.includes(lastScoreChar);
-  const isIncompleteMatchTiebreak = isMatchTiebreakEntry && OPENERS.includes(lastScoreChar);
+  const isIncompleteSetTiebreak = isSetTiebreakEntry && !!lastScoreChar && OPENERS.includes(lastScoreChar);
+  const isIncompleteMatchTiebreak = isMatchTiebreakEntry && !!lastScoreChar && OPENERS.includes(lastScoreChar);
   const isPartialMatchTiebreakValue = isMatchTiebreakEntry && lastScoreChar === MATCH_TIEBREAK_JOINER;
 
   const splitScore = scoreString?.split('');
   const [open] = MATCH_TIEBREAK_BRACKETS.split('');
-  const lastOpenBracketIndex = splitScore && Math.max(...arrayIndices(open, splitScore));
-  const lastJoinerIndex = splitScore && Math.max(...arrayIndices(MATCH_TIEBREAK_JOINER, splitScore));
-  const matchTiebreakHasJoiner: boolean | undefined = splitScore && lastJoinerIndex > lastOpenBracketIndex;
+  const matchTiebreakHasJoiner: boolean | undefined =
+    splitScore &&
+    Math.max(...arrayIndices(MATCH_TIEBREAK_JOINER, splitScore)) > Math.max(...arrayIndices(open, splitScore));
 
   const lastSetIsComplete: number | undefined = sets?.at(-1)?.winningSide;
   const isGameScoreEntry: boolean | 0 | undefined = sets?.length && !lastSetIsComplete;
 
-  const hasOutcome = OUTCOMES.find((outcome) => scoreString?.indexOf(outcome) >= 0);
+  const hasOutcome = OUTCOMES.find((outcome) => (scoreString?.indexOf(outcome) ?? -1) >= 0);
 
-  const isNumericValue = !isNaN(value);
+  const isNumericValue = !isNaN(Number(value));
 
   const isSpace = value === SPACE_KEY;
-  const isCloser = CLOSERS.includes(value);
+  // any key may be pressed: membership is tested on the key as given
+  const isCloser = (CLOSERS as readonly unknown[]).includes(value);
   const hasOpener: string | undefined = scoreString?.split('').find((char: string) => OPENERS.includes(char));
 
   const isInvalidMatchTiebreakValue =

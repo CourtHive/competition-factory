@@ -6,7 +6,7 @@ import { findDrawDefinition } from '@Acquire/findDrawDefinition';
 import { findCourt } from '@Query/venues/findCourt';
 
 // constants
-import type { AllocatedCourt } from '@Types/tournamentTypes';
+import type { AllocatedCourt, DrawDefinition, Tournament } from '@Types/tournamentTypes';
 import type { ResultType, TournamentRecords } from '@Types/factoryTypes';
 import type { HydratedMatchUp } from '@Types/hydrated';
 import { SUCCESS } from '@Constants/resultConstants';
@@ -35,6 +35,24 @@ type MatchUpScheduleChangeArgs = {
   targetCourtId?: string;
   /** the date of the court day */
   courtDayDate?: string;
+};
+
+/** one side of the change, checked by `sideRefusal` before it is assigned */
+type AssignMatchUpArgs = GridMatchUpIds & {
+  tournamentRecords: TournamentRecords;
+  matchUp?: HydratedMatchUp;
+  sourceCourtId?: string;
+  courtDayDate?: string;
+  /** the court the matchUp moves to */
+  courtId: string;
+};
+
+type AllocateCourtsArgs = Omit<AssignMatchUpArgs, 'matchUp' | 'matchUpId'> & {
+  tournamentRecord: Tournament;
+  drawDefinition: DrawDefinition;
+  removePriorValues?: boolean;
+  matchUp: HydratedMatchUp;
+  matchUpId: string;
 };
 
 export function matchUpScheduleChange(params: MatchUpScheduleChangeArgs) {
@@ -169,22 +187,23 @@ export function matchUpScheduleChange(params: MatchUpScheduleChangeArgs) {
     return undefined;
   }
 
-  function assignMatchUp(params): { error?: ErrorType; success?: boolean } {
-    const { tournamentRecords, tournamentId, matchUp, drawId } = params;
+  function assignMatchUp(params: AssignMatchUpArgs): { error?: ErrorType; success?: boolean } {
+    const { tournamentRecords, tournamentId, matchUp, drawId, matchUpId } = params;
 
-    const tournamentRecord = tournamentRecords[tournamentId];
-    const { drawDefinition } = findDrawDefinition({
-      tournamentRecord,
-      drawId,
-    });
+    const tournamentRecord = tournamentId ? tournamentRecords[tournamentId] : undefined;
+    const drawDefinition =
+      tournamentRecord && drawId ? findDrawDefinition({ tournamentRecord, drawId }).drawDefinition : undefined;
+    // unreachable: sideRefusal has refused a side whose matchUp, tournament record or draw is not found
+    if (!matchUp || !matchUpId || !tournamentRecord || !drawDefinition) return { error: MISSING_VALUE };
 
     if (matchUp.matchUpType === TEAM) {
-      return allocateCourts({ ...params, tournamentRecord, drawDefinition });
+      return allocateCourts({ ...params, matchUp, matchUpId, tournamentRecord, drawDefinition });
     } else {
       return assignMatchUpCourt({
         ...params,
         tournamentRecord,
         drawDefinition,
+        matchUpId,
       });
     }
   }
@@ -199,7 +218,7 @@ export function matchUpScheduleChange(params: MatchUpScheduleChangeArgs) {
     matchUpId,
     matchUp,
     courtId,
-  }) {
+  }: AllocateCourtsArgs) {
     const courtIds = [courtId].concat(
       // a team match with no courts allocated yet has none to keep
       (matchUp.schedule?.allocatedCourts ?? [])

@@ -192,10 +192,10 @@ it('correctly determines courts available at periodStart', () => {
 
 it('generates expected output for two locations with differing court availability', () => {
   const courts = [
-    { dateAvailability: [{ date, startTime: '9:00', endTime: '17:00' }] },
-    { dateAvailability: [{ date, startTime: '9:00', endTime: '17:00' }] },
-    { dateAvailability: [{ date, startTime: '11:00', endTime: '18:00' }] },
-    { dateAvailability: [{ date, startTime: '11:00', endTime: '18:00' }] },
+    { courtId: 'c1', dateAvailability: [{ date, startTime: '9:00', endTime: '17:00' }] },
+    { courtId: 'c2', dateAvailability: [{ date, startTime: '9:00', endTime: '17:00' }] },
+    { courtId: 'c3', dateAvailability: [{ date, startTime: '11:00', endTime: '18:00' }] },
+    { courtId: 'c4', dateAvailability: [{ date, startTime: '11:00', endTime: '18:00' }] },
   ];
 
   const { timingProfile } = garman.getScheduleTimes({
