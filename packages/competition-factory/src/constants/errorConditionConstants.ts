@@ -171,7 +171,7 @@ export const DRAW_POSITION_OCCUPIED = {
   code: 'ERR_OCCUPIED_DRAW_POSITION' as const,
 } satisfies ErrorType;
 export const INVALID_DRAW_POSITION = {
-  message: 'Invlid drawPosition',
+  message: 'Invalid drawPosition',
   code: 'ERR_INVALID_DRAW_POSITION' as const,
 } satisfies ErrorType;
 export const MISSING_DRAW_POSITION = {

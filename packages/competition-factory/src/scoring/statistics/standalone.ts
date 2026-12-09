@@ -59,21 +59,19 @@ export function calculateMatchStatistics(
 }
 
 /**
- * Enrich raw point data with match context
+ * Enrich raw point data with point context
  *
- * Takes an array of raw points (e.g., from hive-eye logger) and enriches
- * them with derived fields (server, index, set, game) based on match progression.
+ * Takes an array of raw points (e.g., from hive-eye logger) and enriches each
+ * with derived fields: its `index` in the array, and `server`, `set` and `game`
+ * where the point did not record them (each defaults to 0 — match progression
+ * is not replayed). A recorded value stands.
  *
- * @param rawPoints - Raw point data
- * @param matchUp - Initial matchUp state
+ * @param rawPoints - Raw point data, each as recorded (`{ code: 'A' }`, `{ winner, server, ... }`)
  * @returns Enriched points ready for statistics
  *
  * @example
  * ```typescript
- * const enrichedPoints = enrichPointHistory(
- *   rawPointsFromLogger,
- *   initialMatchUp
- * );
+ * const enrichedPoints = enrichPointHistory(rawPointsFromLogger);
  *
  * const stats = calculateMatchStatistics(
  *   currentMatchUp,
@@ -81,7 +79,6 @@ export function calculateMatchStatistics(
  * );
  * ```
  */
-/** each raw point is a point as recorded (`{ code: 'A' }`, `{ winner, server, ... }`); context fills what it did not record */
 export function enrichPointHistory(rawPoints: Partial<PointWithMetadata>[]): PointWithMetadata[] {
   if (!rawPoints) return [];
   const enriched: PointWithMetadata[] = [];

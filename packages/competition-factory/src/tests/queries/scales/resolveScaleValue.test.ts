@@ -74,9 +74,23 @@ describe('resolveScaleValueNumber — object shapes', () => {
     expect(hasScaleValueNumber({ utrRating: '' }, { scaleName: UTR })).toBe(false);
   });
 
-  it('falls back to the first resolvable property for an unknown scale', () => {
-    expect(resolveScaleValueNumber({ someRating: '9.5' })).toBe(9.5);
-    expect(resolveScaleValueNumber({ label: 'unrated', someRating: 9.5 })).toBe(9.5);
+  it('never reads a sibling attribute when the accessor holds no rating', () => {
+    // WTN { confidence: 80 } has no wtnRating: reading the confidence would seed the player as a WTN of 80
+    expect(resolveScaleValueNumber({ confidence: 80 }, { scaleName: WTN })).toBeUndefined();
+    expect(hasScaleValueNumber({ confidence: 80 }, { scaleName: WTN })).toBe(false);
+    expect(resolveScaleValueNumber({ reliabilityScore: 80 }, { scaleName: DUPR })).toBeUndefined();
+    expect(resolveScaleValueNumber({ wtnRating: '', confidence: 80 }, { scaleName: WTN })).toBeUndefined();
+  });
+
+  it('reads only the explicit accessor when one is passed', () => {
+    expect(resolveScaleValueNumber({ wtnRating: 4.13, confidence: 90 }, { accessor: 'confidence' })).toBe(90);
+    expect(resolveScaleValueNumber({ wtnRating: 4.13 }, { accessor: 'missing', scaleName: WTN })).toBeUndefined();
+  });
+
+  it('is indeterminate for an object with no accessor to read', () => {
+    expect(resolveScaleValueNumber({ someRating: '9.5' })).toBeUndefined();
+    expect(resolveScaleValueNumber({ someRating: 9.5 }, { scaleName: 'UNKNOWN_SCALE' })).toBeUndefined();
+    expect(resolveScaleValueNumber({ someRating: 9.5 }, { accessor: 'someRating' })).toBe(9.5);
   });
 
   it('never reads an array index as a rating', () => {
