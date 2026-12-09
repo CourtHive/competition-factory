@@ -21,6 +21,10 @@
 - Read participant scales with `tools.rankings.getScaleValues({ participant })`. [#6775](https://github.com/CourtHive/competition-factory/pull/6775)
 - Remove `getParticipantTimeItem`, `getPresenceExpectation`, `getPresenceRules`, `validateLineUp` and `validatePresenceAttribution` calls. [#6775](https://github.com/CourtHive/competition-factory/pull/6775)
 
+#### Team assignment order
+
+- Pass `sortOrder` to `scaledTeamAssignment` as `ASCENDING` (`'ASC'`) or `DESCENDING` (`'DESC'`) from `sortingConstants`. The value now sets the order: `ASCENDING`, or no `sortOrder`, assigns the lowest scale value first, and `DESCENDING` the highest first. Before, any `sortOrder` value, `ASCENDING` included, assigned the highest first, so a call that passed `ASCENDING` now assigns in the opposite order. Any other value is refused with `INVALID_VALUES` before anything is written. [#6990](https://github.com/CourtHive/competition-factory/pull/6990)
+
 #### Participant matchUp opponents
 
 - Expect `opponentParticipantInfo` on a participant's matchUp (`getParticipants({ withMatchUps: true, withOpponents: true })`) to be empty while the opponent is undecided. Before, it held one entry with an undefined `participantId`. [#6929](https://github.com/CourtHive/competition-factory/pull/6929)
