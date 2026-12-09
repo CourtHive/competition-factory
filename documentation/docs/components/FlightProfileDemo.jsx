@@ -21,7 +21,7 @@ export default function FlightProfileDemo() {
           // Create description
           const description = document.createElement('div');
           description.style.marginBottom = '1em';
-          description.style.color = '#666';
+          description.style.color = 'var(--ifm-color-emphasis-700)';
           description.innerHTML =
             'Configure flight profiles to automatically segment participants into multiple draws based on ratings or rankings. ' +
             'Choose the number of flights, distribution method, naming convention, and rating scale.';
@@ -60,11 +60,11 @@ export default function FlightProfileDemo() {
                   const header = document.createElement('div');
                   header.style.marginBottom = '1em';
                   header.style.padding = '1em';
-                  header.style.backgroundColor = '#f0f0f0';
+                  header.style.backgroundColor = 'var(--ifm-color-emphasis-200)';
                   header.style.borderRadius = '4px';
                   header.innerHTML = `
                     <strong style="font-size: 1.2em;">Flight Profile Configuration</strong><br/>
-                    <span style="color: #666;">
+                    <span style="color: var(--ifm-color-emphasis-700);">
                       Flights: ${flightProfile.flightsCount || 'N/A'} | 
                       Split Method: ${flightProfile.splitMethod || 'N/A'}
                     </span>
