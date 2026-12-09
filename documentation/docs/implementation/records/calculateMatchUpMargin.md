@@ -55,7 +55,9 @@ The refreshed source-name scan found no name mentions in the scanned product sou
 ```ts
 import { tools } from 'competition-factory';
 
-const result = tools.matchUps.calculateMatchUpMargin({ matchUp });
+// a matchUp with a result: the margin is read from its score
+const { completedMatchUps } = tournamentEngine.tournamentMatchUps();
+const result = tools.matchUps.calculateMatchUpMargin({ matchUp: completedMatchUps[0] });
 ```
 
 ## Related documentation

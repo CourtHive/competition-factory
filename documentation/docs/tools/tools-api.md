@@ -1000,6 +1000,7 @@ import { tools } from 'competition-factory';
 const options = { matchUpFormat: 'SET3-S:6/TB7-F:TB10', strict: true };
 const sets = tools.scoring.parseScoreString('6-4 6(5)-7 [10-8]', options);
 const refusal = tools.scoring.parseScoreString('7-3', options);
+// result.error -> INVALID_SCORE
 // refusal.reason === 'INVALID_SET_SCORE', refusal.setNumber === 1
 ```
 
@@ -1289,8 +1290,13 @@ import { queryGovernor } from 'competition-factory';
 // Find extension by name
 const { extension } = queryGovernor.findExtension({ element: tournamentRecord, name: 'flightProfile' });
 
-// Get time item
-const { timeItem } = queryGovernor.getTimeItem({ element: participants[0], itemType: 'SCALE.RANKING.SINGLES.WTN' });
+// Get time item: a participant's WTN ranking, recorded first
+tournamentEngine.setParticipantScaleItem({
+  participantId,
+  scaleItem: { scaleType: 'RANKING', eventType: 'SINGLES', scaleName: 'WTN', scaleValue: 12 },
+});
+const { participant } = tournamentEngine.findParticipant({ participantId });
+const { timeItem } = queryGovernor.getTimeItem({ element: participant, itemType: 'SCALE.RANKING.SINGLES.WTN' });
 ```
 
 ## Also on governors
