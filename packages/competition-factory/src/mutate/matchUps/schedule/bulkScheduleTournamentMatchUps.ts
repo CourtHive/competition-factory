@@ -218,7 +218,10 @@ export function planBulkScheduleTournamentMatchUps({
   return { result, commits };
 }
 
-function detailScheduleOf({ matchUpDetails, schedule, matchUpId }) {
+type DetailScheduleOfArgs = Pick<BulkScheduleMachUpsArgs, 'matchUpDetails' | 'schedule'> & { matchUpId: string };
+
+function detailScheduleOf({ matchUpDetails, schedule, matchUpId }: DetailScheduleOfArgs) {
+  // eslint-disable-next-line @typescript-eslint/prefer-nullish-coalescing -- a falsy detail schedule falls through, as before
   return matchUpDetails?.find((details) => details.matchUpId === matchUpId)?.schedule || schedule;
 }
 
@@ -271,7 +274,8 @@ function playedOrderGate({
 }
 
 type DrawSchedulesArgs = Omit<BulkScheduleMachUpsArgs, 'matchUpIds' | 'matchUpDetails' | 'schedule'> & {
-  scheduleOf: (matchUpId: string) => BatchPlacement['schedule'];
+  /** undefined for a matchUp with no schedule: its plan refuses it */
+  scheduleOf: (matchUpId: string) => MatchUpScheduleRequest | undefined;
   drawDefinition: DrawDefinition;
   drawMatchUps?: MatchUp[];
   lockedMatchUpIds: string[];
