@@ -429,7 +429,8 @@ describe('Activation — event sanctioning origin (eventOtherIds)', () => {
     expect(event.eventOtherIds).toContainEqual(copyBack); // the USTA entry survives untouched
   });
 
-  // the same rule modifyEvent and addEvent enforce: refused before the record is built or the status moves
+  // the proposal writers refuse these now; activation is the backstop for a proposal stored before they did, refused
+  // before the record is built or the status moves
   it.each([
     {
       eventOtherIds: [
@@ -440,20 +441,13 @@ describe('Activation — event sanctioning origin (eventOtherIds)', () => {
     },
     { eventOtherIds: [{ tournamentId: 'x' }], error: MISSING_VALUE },
   ])('refuses a malformed proposal eventOtherIds and writes nothing ($error.code)', ({ eventOtherIds, error }) => {
-    const proposal: TournamentProposal = {
-      ...testProposal,
-      events: [{ ...testProposal.events[0], eventOtherIds: eventOtherIds as any }],
-    };
-
-    sanctioningEngine.executionQueue([
-      {
-        method: 'createSanctioningRecord',
-        params: { governingBodyId: 'gov-001', applicant: testApplicant, proposal },
-      },
-      { method: 'submitApplication', params: { sanctioningPolicy: testPolicy } },
-      { method: 'reviewApplication', params: {} },
-      { method: 'approveApplication', params: {} },
-    ]);
+    createApprovedRecord();
+    // write the malformed array straight into stored state, as a record saved before the writers validated
+    const { sanctioningRecords }: any = sanctioningEngine.getState();
+    const stored: any = Object.values(sanctioningRecords)[0];
+    stored.proposal.events[0].eventOtherIds = eventOtherIds;
+    sanctioningEngine.setState(sanctioningRecords);
+    sanctioningEngine.setActiveSanctioningId(stored.sanctioningId);
 
     const result: any = sanctioningEngine.activateFromSanctioning({ sanctioningPolicy: testPolicy });
     expect(result.error).toEqual(error);
