@@ -243,12 +243,12 @@ type SetTournamentCategoriesArgs = {
 export function setTournamentCategories({ tournamentRecord, categories }: SetTournamentCategoriesArgs) {
   const paramsCheck = requireParams({ tournamentRecord }, [TOURNAMENT_RECORD]);
   if (paramsCheck.error) return paramsCheck;
-  // a category written with a type outside its vocabulary is refused, not stored as given (or dropped)
-  for (const category of categories ?? []) {
+  categories = (categories ?? []).filter((category) => category.categoryName && category.type);
+  // among the categories kept, one with a type outside its vocabulary is refused, not stored as given
+  for (const category of categories) {
     const typeRefusal = categoryTypeRefusal(category);
     if (typeRefusal) return typeRefusal;
   }
-  categories = (categories ?? []).filter((category) => category.categoryName && category.type);
 
   // Reject any removal that would leave an event.category orphaned. The join key matches what consumers use
   // (ageCategoryCode if present, else categoryName); both are walked so a partial-shape event reference still gets
