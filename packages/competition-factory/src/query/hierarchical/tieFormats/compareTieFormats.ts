@@ -238,7 +238,8 @@ function getCollectionsValue(definitions): CollectionsValue {
       if (isConvertableInteger(matchUpValue)) return total + matchUpValue * matchUpCount;
       if (isConvertableInteger(scoreValue)) return total + scoreValue * matchUpCount;
       if (isConvertableInteger(setValue)) return total + setValue * matchUpCount;
-      return total + collectionValue;
+      // a collection given no value (reported in invalidValues) is worth nothing, as it is when scored
+      return total + (collectionValue ?? 0);
     }
 
     return total;
