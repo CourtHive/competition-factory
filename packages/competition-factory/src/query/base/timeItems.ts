@@ -14,6 +14,7 @@ import {
   MISSING_EVENT,
   MISSING_TIME_ITEMS,
   MISSING_TOURNAMENT_RECORD,
+  MISSING_VALUE,
   NOT_FOUND,
 } from '@Constants/errorConditionConstants';
 
@@ -42,7 +43,11 @@ export function getTimeItem(params: TimeItemArgs): TimeItemResult & ResultType {
   const element = deriveElement(params);
   if (element.error) return element;
 
+  if (!itemType) return { error: MISSING_VALUE, info: 'itemType is required' };
   if (itemSubTypes && !Array.isArray(itemSubTypes)) return { error: INVALID_VALUES, context: { itemSubTypes } };
+  // an element with no timeItems has no item to find, as one whose items do not match: neither is an error
+  if (element.timeItems == null) return { info: NOT_FOUND };
+  // a timeItems that is not a list is malformed input
   if (!Array.isArray(element.timeItems)) return { error: MISSING_TIME_ITEMS };
 
   const filteredSorted = element.timeItems
