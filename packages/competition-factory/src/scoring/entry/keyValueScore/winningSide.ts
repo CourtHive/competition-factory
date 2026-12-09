@@ -6,11 +6,16 @@ import type { SetFormatStructure } from '@Types/scoring/types';
 import type { Set as SetType } from '@Types/tournamentTypes';
 import type { ScoreEntryState } from './keyValueScore';
 
+type ScoreEntryAnalysis = ScoreEntryState['analysis'];
+/** the analysis fields read here: the set format, and what decides the set when known */
+export type WinningSideAnalysis = Pick<ScoreEntryAnalysis, 'setFormat'> &
+  Partial<Pick<ScoreEntryAnalysis, 'isDecidingSet' | 'isTiebreakSet' | 'matchUpScoringFormat'>>;
+
 export function getWinningSide({
   analysis,
   set,
 }: {
-  analysis: ScoreEntryState['analysis'];
+  analysis: WinningSideAnalysis;
   set: ScoreEntryState['sets'][number];
 }) {
   const leadingSide = getLeadingSide({ set });

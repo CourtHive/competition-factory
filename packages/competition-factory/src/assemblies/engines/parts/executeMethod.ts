@@ -88,7 +88,15 @@ type InvokeMethodArgs<R> = {
   tournamentRecord?: Tournament;
 };
 
-function resolve({ method, params, methodName, tournamentRecords, tournamentId }) {
+type ResolveArgs<R> = {
+  method: (params: EngineMethodParams) => R;
+  params?: Record<string, unknown>;
+  methodName: string;
+  tournamentRecords: TournamentRecords;
+  tournamentId?: string;
+};
+
+function resolve<R>({ method, params, methodName, tournamentRecords, tournamentId }: ResolveArgs<R>) {
   // a public call takes ids, not the state or checks the factory's own callers hand a method (internalParams.ts)
   const internal = internalParamsRefusal(methodName, params);
   if (internal) return internal;

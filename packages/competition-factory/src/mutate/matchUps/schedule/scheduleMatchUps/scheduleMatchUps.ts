@@ -133,7 +133,7 @@ export function scheduleMatchUps(params: ScheduleMatchUpsArgs) {
       [SCHEDULE_DATE]: true,
     },
     {
-      [VALIDATE]: (value) => !value || !isNaN(value),
+      [VALIDATE]: (value: unknown) => !value || !Number.isNaN(Number(value)),
       [AVERAGE_MATCHUP_MINUTES]: false,
       [INVALID]: INVALID_VALUES,
       [RECOVERY_MINUTES]: false,
