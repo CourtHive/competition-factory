@@ -1,5 +1,5 @@
 import { codesRecordFile, legacyRecordFile } from './tournamentRecordFile';
-import * as fs from 'fs-extra';
+import * as fs from 'fs';
 
 // constants
 import { SUCCESS } from '@Constants/resultConstants';
@@ -13,7 +13,7 @@ export async function removeTournamentRecords(params?: any) {
     const files = [codesRecordFile(tournamentId), legacyRecordFile(tournamentId)].filter(
       (file): file is string => !!file && fs.existsSync(file),
     );
-    files.forEach((file) => fs.removeSync(file));
+    files.forEach((file) => fs.rmSync(file, { force: true }));
     if (files.length) removed += 1;
   }
 
