@@ -251,6 +251,8 @@ transits that could not be resolved onto the activated venues.
 
 Proposes changes to an `APPROVED` or `ACTIVE` record. Minor amendments are auto-approved; substantial amendments require review.
 
+An amendment that changes `events` is judged on the events it would leave, by the checks `addEventProposal` applies: an `eventType` outside `SINGLES`, `DOUBLES`, `TEAM` and `HYBRID` is refused with `INVALID_EVENT_TYPE`, a tieFormat on a proposal that is not `TEAM` with `INVALID_TIE_FORMAT`, and a category type, `eventOtherIds` list or `events` value no event can take with `INVALID_VALUES`. A refused amendment is not stored, whether it would be auto-approved or wait for review.
+
 ```ts
 { sanctioningRecord; changes: ProposalChange[]; sanctioningPolicy?: SanctioningPolicy; proposedBy?: string }
 ```
@@ -262,6 +264,8 @@ Proposes changes to an `APPROVED` or `ACTIVE` record. Minor amendments are auto-
 ### reviewAmendment
 
 Approves or rejects a proposed amendment. Approved amendments apply their changes to the proposal.
+
+Approval judges the amendment's events again, on the record as it stands, by the checks `proposeAmendment` applies. A refused approval writes nothing and leaves the amendment `PROPOSED`; rejecting it is still open.
 
 ```ts
 { sanctioningRecord; amendmentId: string; approved: boolean; reviewerNotes?: string }

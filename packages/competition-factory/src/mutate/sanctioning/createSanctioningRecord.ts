@@ -1,7 +1,4 @@
-import { nonTeamTieFormatRefusal } from '@Validators/nonTeamTieFormat';
-import { categoryTypeRefusal } from '@Validators/categoryTypeRefusal';
-import { checkSuppliedUnifiedIds } from '@Mutate/base/unifiedIds';
-import { eventTypeRefusal } from '@Validators/eventTypeRefusal';
+import { eventProposalRefusal } from '@Mutate/sanctioning/eventProposalRefusal';
 import { nowIso } from '@Tools/clock';
 import { UUID } from '@Tools/UUID';
 
@@ -52,18 +49,10 @@ export function createSanctioningRecord({
   if (!Array.isArray(proposal.events) || proposal.events.length === 0)
     return { error: INVALID_VALUES, context: { message: 'Proposal must include at least one event' } } as any;
 
-  // each proposal becomes an event on activation, so its eventType must be an EventTypeEnum member; a tieFormat
-  // describes a TEAM tie, so an event proposal of another type that carries one is refused; and its eventOtherIds
-  // become the event's, so they are held to the Unified*ID rule (each names its organisationId, at most one isOrigin)
+  // each proposal becomes an event on activation, so it is held to what addEvent enforces (`eventProposalRefusal`)
   for (const eventProposal of proposal.events) {
-    const typeRefusal = eventTypeRefusal(eventProposal.eventType);
-    if (typeRefusal) return typeRefusal;
-    const categoryRefusal = categoryTypeRefusal(eventProposal.category);
-    if (categoryRefusal) return categoryRefusal;
-    const tieFormatRefusal = nonTeamTieFormatRefusal(eventProposal, eventProposal.eventType);
-    if (tieFormatRefusal) return tieFormatRefusal as any;
-    const otherIdsCheck = checkSuppliedUnifiedIds(eventProposal.eventOtherIds);
-    if (otherIdsCheck?.error) return otherIdsCheck;
+    const refusal = eventProposalRefusal(eventProposal);
+    if (refusal) return refusal as any;
   }
 
   const now = nowIso();

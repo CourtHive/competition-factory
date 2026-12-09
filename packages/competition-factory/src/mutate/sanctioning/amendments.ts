@@ -1,3 +1,4 @@
+import { eventProposalRefusal, type EventProposalRefusal } from '@Mutate/sanctioning/eventProposalRefusal';
 import { nowIso, now as clockNow } from '@Tools/clock';
 import { UUID } from '@Tools/UUID';
 
@@ -65,6 +66,11 @@ export function proposeAmendment({
     return { error: CHANGE_WINDOW_CLOSED, context: { message: timelineCheck.reason } };
   }
 
+  // An amendment that would leave an event proposal no event writer accepts is refused before it is stored, whether
+  // it would be auto-approved or wait for review: activation would refuse the record it leaves
+  const eventsRefusal = amendedEventsRefusal(sanctioningRecord, changes);
+  if (eventsRefusal) return eventsRefusal;
+
   // Classify severity
   const severity = classifySeverity(changes, rules);
 
@@ -120,6 +126,13 @@ export function reviewAmendment({ sanctioningRecord, amendmentId, approved, revi
 
   if (amendment.status !== 'PROPOSED') {
     return { error: INVALID_VALUES, context: { message: `Amendment is ${amendment.status}, not PROPOSED` } };
+  }
+
+  // Judged again at approval, on the record as it stands now (it may have changed since the proposal, or the amendment
+  // may have been stored before 8.0.0): a refused approval writes nothing and leaves the amendment PROPOSED
+  if (approved) {
+    const eventsRefusal = amendedEventsRefusal(sanctioningRecord, amendment.changes);
+    if (eventsRefusal) return eventsRefusal;
   }
 
   const now = nowIso();
@@ -282,6 +295,27 @@ function assignAt(container: any, lastKey: string, value: any) {
     lastKey,
     Object.hasOwn(container, lastKey) ? { value } : { value, enumerable: true, writable: true, configurable: true },
   );
+}
+
+/**
+ * The refusal for amendment changes that would leave the proposal's events in a shape no event writer accepts, or
+ * undefined. `events` is amendable, so a change can set an eventType, category, tieFormat or eventOtherIds that
+ * addEventProposal and updateEventProposal refuse, or replace the list itself. Judged on a copy with the changes
+ * applied exactly as an approval applies them; only an amendment that changes `events` is judged.
+ */
+function amendedEventsRefusal(record: SanctioningRecord, changes: ProposalChange[]): EventProposalRefusal | undefined {
+  if (!changes.some((change) => change.changeType !== 'REMOVED' && fieldRoot(change.field) === 'events'))
+    return undefined;
+  const amended = structuredClone(record);
+  applyChanges(amended, changes);
+  const events: unknown = amended.proposal?.events;
+  if (!Array.isArray(events))
+    return { error: INVALID_VALUES, context: { message: 'An amendment must leave the proposal a list of events' } };
+  for (const eventProposal of events) {
+    const refusal = eventProposalRefusal(eventProposal);
+    if (refusal) return refusal;
+  }
+  return undefined;
 }
 
 function applyChanges(record: SanctioningRecord, changes: ProposalChange[]) {
