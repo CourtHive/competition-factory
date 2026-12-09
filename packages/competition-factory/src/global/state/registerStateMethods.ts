@@ -24,13 +24,14 @@ export function registerStateMethods(
 ) {
   if (!isObject(submittedMethods)) return { error: INVALID_VALUES };
 
-  const methods = {};
-  const attrWalker = (obj, depth = 0) => {
+  const methods: Record<string, RegisteredMethod> = {};
+  const attrWalker = (obj: Record<string, unknown>, depth = 0) => {
     const visit = Object.getOwnPropertyDescriptor(obj, governorScope)?.value;
     if (isFunction(visit)) visit(obj, engine, methods, rememberRetirement);
     for (const key of Object.keys(obj)) {
       if (isFunction(obj[key])) {
-        methods[key] = obj[key];
+        // isFunction is not a type guard: the value was just checked to be a function
+        methods[key] = obj[key] as RegisteredMethod;
       } else if (
         isObject(obj[key]) &&
         (traverse === true || (Array.isArray(traverse) && traverse.includes(key))) &&

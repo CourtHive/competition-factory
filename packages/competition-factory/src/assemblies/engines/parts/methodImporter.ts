@@ -1,7 +1,7 @@
-import { registerStateMethods } from '@Global/state/registerStateMethods';
 import { getDevContext, handleCaughtError, setGlobalMethods, setMethods } from '@Global/state/globalState';
 import { registerEngineMethods } from '@Assemblies/engines/parts/engineMethodRegistry';
-import { removedMethodRegistrations } from '@Tools/ownMethod';
+import { removedMethodRegistrations, type RegisteredMethod } from '@Tools/ownMethod';
+import { registerStateMethods } from '@Global/state/registerStateMethods';
 
 // constants and types
 import type { FactoryEngine, ResultType } from '@Types/factoryTypes';
@@ -23,7 +23,8 @@ export function methodImporter(
     engine,
   );
   if (setResult.error) return setResult;
-  const methods = setResult.methods ?? [];
+  // registerStateMethods collects only the functions it finds
+  const methods: Record<string, RegisteredMethod> = setResult.methods ?? {};
 
   const methodNames = Object.keys(methods);
   registerEngineMethods(engine, methods, methodNames);

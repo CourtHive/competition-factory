@@ -258,7 +258,7 @@ it('can assign seedNumbers and drawPositions to seeded participants', () => {
   result = assignSeed({
     drawDefinition: defined(drawDefinition, 'drawDefinition'),
     structureId,
-    seedNumber,
+    seedNumber: defined(seedNumber, 'seedNumber'),
     participantId,
   });
   expect(result.success).toEqual(true);
@@ -276,7 +276,7 @@ it('can assign seedNumbers and drawPositions to seeded participants', () => {
   result = assignDrawPosition({
     drawDefinition: defined(drawDefinition, 'drawDefinition'),
     participantId,
-    drawPosition,
+    drawPosition: defined(drawPosition, 'drawPosition'),
     structureId,
   });
   expect(result.success).toEqual(true);
@@ -416,7 +416,7 @@ it('can assign seedNumbers and drawPositions to seeded participants', () => {
   result = assignDrawPosition({
     participantId: participantId3,
     drawDefinition: defined(drawDefinition, 'drawDefinition'),
-    drawPosition,
+    drawPosition: defined(drawPosition, 'drawPosition'),
     structureId,
   });
   expect(result.success).toEqual(true);

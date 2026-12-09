@@ -1,5 +1,8 @@
 import { canonicalTime } from '@Tools/canonicalClock';
 
+// types
+import type { Availability } from '@Types/tournamentTypes';
+
 function getInt(value: string) {
   return parseInt(value);
 }
@@ -12,9 +15,10 @@ export function validTimePeriod({ startTime = '', endTime = '' }: { startTime?: 
   return !!start && !!end && end >= start;
 }
 
-export function startTimeSort(a, b) {
-  const [startHourA, startMinuteA] = a.startTime.split(':').map(getInt);
-  const [startHourB, startMinuteB] = b.startTime.split(':').map(getInt);
+// sorts validated availability: validDateAvailability refuses a window without a startTime
+export function startTimeSort(a: Pick<Availability, 'startTime'>, b: Pick<Availability, 'startTime'>) {
+  const [startHourA, startMinuteA] = a.startTime!.split(':').map(getInt);
+  const [startHourB, startMinuteB] = b.startTime!.split(':').map(getInt);
   if (startHourA < startHourB) return -1;
   if (startHourA > startHourB) return 1;
   if (startMinuteA < startMinuteB) return -1;
