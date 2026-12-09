@@ -3,7 +3,7 @@ import mocksEngine from '@Assemblies/engines/mock';
 import tournamentEngine from '@Engines/syncEngine';
 
 // constants
-import { MISSING_TOURNAMENT_RECORD } from '@Constants/errorConditionConstants';
+import { MISSING_TOURNAMENT_RECORD, MISSING_VALUE } from '@Constants/errorConditionConstants';
 import { ITF_JUNIOR } from '@Constants/pointsAuthorityConstants';
 
 describe('setTournamentTier', () => {
@@ -65,14 +65,18 @@ describe('setTournamentTier', () => {
     let result: any = tournamentEngine.setTournamentTier({
       tournamentTier: { value: '3' },
     });
-    expect(result.error).toBeDefined();
+    // an ErrorType, not a bare string: callers read result.error.code
+    expect(result.error).toEqual(MISSING_VALUE);
+    expect(result.info).toBeDefined();
+    expect(tournamentEngine.getTournament().tournamentRecord.tournamentTier).toBeUndefined();
   });
 
   it('rejects tier without value', () => {
     let result: any = tournamentEngine.setTournamentTier({
       tournamentTier: { system: ITF_JUNIOR },
     });
-    expect(result.error).toBeDefined();
+    expect(result.error).toEqual(MISSING_VALUE);
+    expect(result.info).toBeDefined();
   });
 
   it('omits numericRank when not provided', () => {
