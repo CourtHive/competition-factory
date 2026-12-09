@@ -3,6 +3,7 @@ import { propagateUnfillableLoserBye } from '@Mutate/matchUps/drawPositions/prop
 import { getSideExitProvenance, carriedExitStatus } from '@Helpers/drawTopology/sideExitProvenance';
 import { firstRoundFeedersWon } from '@Mutate/matchUps/drawPositions/drawPositionPlacement';
 import { propagatesByeOnDoubleExit } from '@Query/drawDefinition/propagatesByeOnDoubleExit';
+import { structureAssignedDrawPositions } from '@Query/drawDefinition/positionsGetter';
 import { getPairedPreviousMatchUp } from '@Query/matchUps/getPairedPreviousMatchup';
 import { getWinningSideDrawPosition } from '@Query/matchUps/getDrawPositionSides';
 import { isLuckyBasedDraw } from '@Query/drawDefinition/isLuckyBasedDraw';
@@ -326,6 +327,13 @@ export function removeDoubleExit(params: RemoveDoubleExitArgs): ResultType {
  * The BYE this cascade sent to the loser target, taken back. A loser target is reached over a loser link; a seat it does
  * not name is not cleared (`clearDrawPosition` refuses a missing drawPosition before it writes). A refused clear is the
  * unwind's answer, never walked past.
+ *
+ * A SEAT THE TARGET STRUCTURE DOES NOT HOLD HAS NO BYE TO TAKE BACK. A stored COMPASS or FEED_IN_CHAMPIONSHIP_TO_QF
+ * record can name a loser target drawPosition that has no positionAssignment at all. `clearDrawPosition` finds nothing
+ * to empty there and refuses with DRAW_POSITION_NOT_CLEARED, which refused the whole clear of the double exit; before
+ * the refusal was returned it was dropped and the clear went through. The withdrawal is already done, so it is
+ * success. Only an absent seat is skipped: a seat the structure holds still goes to `clearDrawPosition`, and its
+ * refusal (an active position, a structure the draw does not hold) is still the unwind's answer.
  */
 function removeLoserTargetBye({
   loserTargetDrawPosition,
@@ -338,6 +346,9 @@ function removeLoserTargetBye({
 }): ResultType {
   if (!loserTargetLink || loserTargetDrawPosition === undefined) return { ...SUCCESS };
   const { inContextDrawMatchUps, drawDefinition, matchUpsMap } = params;
+  const target = structureAssignedDrawPositions({ drawDefinition, structureId: loserTargetLink.target.structureId });
+  const seatHeld = target.positionAssignments.some(({ drawPosition }) => drawPosition === loserTargetDrawPosition);
+  if (!target.error && !seatHeld) return { ...SUCCESS };
   return removeDirectedBye({
     drawPosition: loserTargetDrawPosition,
     targetLink: loserTargetLink,
