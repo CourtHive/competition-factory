@@ -38,7 +38,7 @@ The retired engine call returns the removal error before writing to the tourname
 ## Availability and ownership
 
 - **Former governor exports:** `drawsGovernor`.
-- **Standalone package API after 8.0.0:** decision pending. The package has no standalone export for this function.
+- **Standalone package API after 8.0.0:** internal to Factory; there is no supported import. Pass `targetMatchUpIds` to `generateDrawDefinition` when importing a draw.
 - **Implementation:** [`src/mutate/drawDefinitions/remapDrawDefinitionMatchUpIds.ts` — `remapDrawDefinitionMatchUpIds`](https://github.com/CourtHive/competition-factory/blob/8c2aaca6801734223ef1e0a8127872344373fbd5/src/mutate/drawDefinitions/remapDrawDefinitionMatchUpIds.ts). Source paths and aliases are not package import paths.
 - To preserve external matchUp IDs while creating a draw, pass `targetMatchUpIds` to `generateDrawDefinition`. The generator applies the remapping before returning the draw.
 

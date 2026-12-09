@@ -25,7 +25,7 @@ export function setMatchUpState(params: SetMatchUpStateArgs): any;
 ## Availability and ownership
 
 - **Former governor declarations:** `matchUpGovernor`.
-- **Standalone package API after 8.0.0:** decision pending; this page does not establish a supported import.
+- **Standalone package API after 8.0.0:** internal to Factory; there is no supported import. Use `setMatchUpStatus`.
 - **Implementation:** [`src/mutate/matchUps/matchUpStatus/setMatchUpState.ts` — `setMatchUpState`](https://github.com/CourtHive/competition-factory/blob/c27dd7649e/packages/competition-factory/src/mutate/matchUps/matchUpStatus/setMatchUpState.ts). Source paths and aliases are not package import paths.
 - **Replacement workflow:** use `setMatchUpStatus`, the public route for a matchUp status and outcome.
 
