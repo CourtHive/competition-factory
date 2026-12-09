@@ -29,7 +29,7 @@ The refreshed source-name scan found no name mentions in the scanned product sou
 ## Availability and ownership
 
 - **Production governor declarations:** `queryGovernor`, `tieFormatGovernor`.
-- **Standalone package API after 8.0.0:** decision pending; this page does not establish a supported import. It is also reachable as `tools.formats.tieFormatGenderValidityCheck`, the same function.
+- **Standalone package API after 8.0.0:** supported as `tools.formats.tieFormatGenderValidityCheck`.
 - **Implementation:** [`src/validators/tieFormatGenderValidityCheck.ts` — `tieFormatGenderValidityCheck`](https://github.com/CourtHive/competition-factory/blob/8c2aaca6801734223ef1e0a8127872344373fbd5/src/validators/tieFormatGenderValidityCheck.ts). Source paths and aliases are not package import paths.
 - **Replacement workflow:** none needed; the engine route is retained. The same function is also `tools.formats.tieFormatGenderValidityCheck` (from 7.50).
 - **Test-only adapters:** may exercise this implementation independently of production engine exports; this is not evidence of product use.
