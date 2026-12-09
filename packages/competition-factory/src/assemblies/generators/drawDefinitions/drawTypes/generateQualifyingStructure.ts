@@ -147,7 +147,7 @@ function generateEliminationStructure(args: any) {
   return { drawSize, structure, matchUps, roundLimit, qualifiersCount };
 }
 
-type QualifyingStructureResult = {
+type QualifyingStructureBuild = {
   qualifyingDrawPositionsCount?: number;
   qualifiersCount?: number;
   structure?: Structure;
@@ -156,16 +156,17 @@ type QualifyingStructureResult = {
   link?: DrawLink;
 };
 
-export function generateQualifyingStructure(
-  params: GenerateQualifyingStructureArgs,
-): QualifyingStructureResult | DrawIdPoolsRefusal {
+// one shape, as other generators' results are: a caller narrows on `error`, the id-pool refusal included
+type QualifyingStructureResult = QualifyingStructureBuild & Partial<Pick<DrawIdPoolsRefusal, 'context' | 'info'>>;
+
+export function generateQualifyingStructure(params: GenerateQualifyingStructureArgs): QualifyingStructureResult {
   // structure and matchUp ids come from their own pools, sized for what is generated: a short pool refuses
   const poolsRefusal = drawIdPoolsRefusal(params);
   if (poolsRefusal) return poolsRefusal;
   return withDrawIdPools(params, () => buildQualifyingStructure(params));
 }
 
-function buildQualifyingStructure(params: GenerateQualifyingStructureArgs): QualifyingStructureResult {
+function buildQualifyingStructure(params: GenerateQualifyingStructureArgs): QualifyingStructureBuild {
   const stack = 'generateQualifyingStructure';
 
   // Validate params
