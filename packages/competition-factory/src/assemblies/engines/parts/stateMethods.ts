@@ -11,7 +11,8 @@ import {
 
 // constants and types
 import { INVALID_OBJECT, INVALID_RECORDS, INVALID_VALUES } from '@Constants/errorConditionConstants';
-import type { ResultType } from '@Types/factoryTypes';
+import type { ResultType, TournamentRecords } from '@Types/factoryTypes';
+import type { Tournament } from '@Types/tournamentTypes';
 
 type GetStateArgs = {
   convertExtensions?: boolean;
@@ -69,28 +70,36 @@ export function setTournamentRecord(record, deepCopyOption = true): ResultType {
   return globalSetTournamentRecord(deepCopyOption ? makeDeepCopy(record) : record);
 }
 
-export function setState(records, deepCopyOption = true) {
+export function setState(records: unknown, deepCopyOption = true) {
   if (!records || typeof records !== 'object') return { error: INVALID_OBJECT };
+  // a list of records, one record, or a map of records keyed by tournamentId: each shape is checked below
+  const submitted = records as Tournament | Tournament[] | TournamentRecords;
 
   // validate BEFORE touching the selection: a refused install must leave the active tournament as it was
-  if (Array.isArray(records)) {
-    const validRecordsArray = records.filter((record) => record?.tournamentId).length === records.length;
+  let keyedRecords: TournamentRecords;
+  if (Array.isArray(submitted)) {
+    const validRecordsArray = submitted.filter((record) => record?.tournamentId).length === submitted.length;
 
     if (!validRecordsArray) return { error: INVALID_RECORDS };
 
     // one tournament listed twice would keep only its last record: the array is refused
-    if (new Set(records.map((record) => record.tournamentId)).size !== records.length)
+    if (new Set(submitted.map((record) => record.tournamentId)).size !== submitted.length)
       return { error: INVALID_RECORDS };
-    records = Object.assign({}, ...records.map((record) => ({ [record.tournamentId]: record })));
-  } else if (records?.tournamentId) {
-    records = { [records.tournamentId]: records };
+    keyedRecords = Object.assign({}, ...submitted.map((record) => ({ [record.tournamentId]: record })));
+  } else if (submitted.tournamentId) {
+    // a single record is told from a map of records by its own tournamentId
+    const record = submitted as Tournament;
+    keyedRecords = { [record.tournamentId]: record };
   } else {
-    const validRecordsObject = Object.keys(records).every(
-      (tournamentId) => records[tournamentId]?.tournamentId === tournamentId,
+    // neither a list nor a single record: a map of records keyed by tournamentId
+    const recordsMap = submitted as TournamentRecords;
+    const validRecordsObject = Object.keys(recordsMap).every(
+      (tournamentId) => recordsMap[tournamentId]?.tournamentId === tournamentId,
     );
     if (!validRecordsObject) return { error: INVALID_RECORDS };
+    keyedRecords = recordsMap;
   }
 
   setTournamentId();
-  return setTournamentRecords(deepCopyOption ? makeDeepCopy(records) : records);
+  return setTournamentRecords(deepCopyOption ? makeDeepCopy(keyedRecords) : keyedRecords);
 }

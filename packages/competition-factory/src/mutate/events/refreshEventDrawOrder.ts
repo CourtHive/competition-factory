@@ -11,10 +11,13 @@ import { SUCCESS } from '@Constants/resultConstants';
 import type { DrawDefinition, Event, Tournament } from '@Types/tournamentTypes';
 import type { Flight, ResultType } from '@Types/factoryTypes';
 
-// the declared request; the body reads the event's drawDefinitions unguarded, so it keeps its own untyped parameter
-export function refreshEventDrawOrder(params: { tournamentRecord: Tournament; event: Event }): ResultType;
-// eslint-disable-next-line no-redeclare -- overload implementation
-export function refreshEventDrawOrder({ tournamentRecord, event }) {
+export function refreshEventDrawOrder({
+  tournamentRecord,
+  event,
+}: {
+  tournamentRecord: Tournament;
+  event: Event;
+}): ResultType {
   const paramsCheck = requireParams({ tournamentRecord, event }, [TOURNAMENT_RECORD, EVENT]);
   if (paramsCheck.error) return paramsCheck;
 

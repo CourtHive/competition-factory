@@ -43,11 +43,21 @@ export function checkNewPersonRequests({
 
 // requests are checked before any is stored: one refused request refuses the whole call with { valid: false }; the
 // reason is checkNewPersonRequests' to give
-export function mergePersonRequests({ personRequests, personId, requests }) {
+type MergePersonRequestsArgs = {
+  /** the stored requests by personId: merged into in place */
+  personRequests?: { [personId: string]: ClockRequest[] };
+  personId?: string;
+  requests: ClockRequest[];
+};
+
+export function mergePersonRequests({ personRequests, personId, requests }: MergePersonRequestsArgs) {
   const { requests: filteredRequests } = checkNewPersonRequests({ personId, requests });
   if (!filteredRequests) return { mergeCount: 0, valid: false };
+  if (!filteredRequests.length) return { mergeCount: 0, valid: true };
+  // unreachable: checkNewPersonRequests refuses new requests without their person, and the callers read a request map
+  if (!personId || !personRequests) return { mergeCount: 0, valid: false };
 
-  if (filteredRequests.length && !personRequests[personId]) personRequests[personId] = [];
+  if (!personRequests[personId]) personRequests[personId] = [];
 
   // Do not add any request that is missing requestType. Each request gets its own id: modifying or removing a request
   // selects it by id, and a time code (the millisecond) gave every request added in one call the same one

@@ -8,6 +8,7 @@ import { chunkArray } from '@Tools/arrays';
 import { expect, it } from 'vitest';
 
 // constants and fixtures
+import type { CompletionValue } from '@Tests/mutations/drawDefinitions/primitives/verifyMatchUps';
 import { CONSOLATION, MAIN } from '@Constants/drawDefinitionConstants';
 import SEEDING_USTA from '@Fixtures/policies/POLICY_SEEDING_DEFAULT';
 
@@ -52,7 +53,7 @@ it('can support ITF Consolation BYE placement', () => {
   // these will be the losing participantIds if side 1 wins first selected matchUp and side 2 wins second selected matchUp
   const losingParticipantIds = participantIds?.slice(1, 3);
 
-  const completionValues = [
+  const completionValues: CompletionValue[] = [
     [1, roundPositionReadyToScore, 2, true],
     [2, secondRoundPositionsReadyToScore[0], 1, true], // side 1 had 1st round BYE, wins matchUp
     [2, secondRoundPositionsReadyToScore[1], 2, true], // side 2 had 1st round BYE, wins matchUp
@@ -132,7 +133,7 @@ it('can support USTA Consolation BYE placement', () => {
 
   const losingParticipantIds = [participantIds?.[1], participantIds?.[3]];
 
-  const completionValues = [
+  const completionValues: CompletionValue[] = [
     [1, roundPositionReadyToScore, 2, true],
     [2, secondRoundPositionsReadyToScore[0], 1, true], // side 1 had 1st round BYE, wins matchUp
     [2, secondRoundPositionsReadyToScore[1], 1, true], // side 1 had 1st round BYE, wins matchUp

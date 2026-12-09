@@ -29,10 +29,10 @@ describe('keyed score entry', () => {
       matchUp: newMatchUp(TIMED1x10),
     });
 
-    expect(matchUp.scoreString.trim()).toEqual('12');
-    expect(matchUp.sets.length).toEqual(1);
-    expect(typeof matchUp.sets[0].side1Score).toEqual('number');
-    expect(matchUp.sets[0].side1Score).toEqual(12);
+    expect(matchUp.scoreString?.trim()).toEqual('12');
+    expect(matchUp.sets?.length).toEqual(1);
+    expect(typeof matchUp.sets?.[0].side1Score).toEqual('number');
+    expect(matchUp.sets?.[0].side1Score).toEqual(12);
   });
 
   it('a backspace on a timed score leaves the remaining digits as a number', () => {
@@ -41,8 +41,8 @@ describe('keyed score entry', () => {
       matchUp: newMatchUp(TIMED1x10),
     });
 
-    expect(matchUp.scoreString.trim()).toEqual('1');
-    expect(matchUp.sets[0].side1Score).toEqual(1);
+    expect(matchUp.scoreString?.trim()).toEqual('1');
+    expect(matchUp.sets?.[0].side1Score).toEqual(1);
   });
 
   it('a backspace keeps a zero match-tiebreak score', () => {
@@ -52,16 +52,16 @@ describe('keyed score entry', () => {
       { lowSide: 1, value: 0 },
     ];
     let { matchUp } = enterValues({ values, matchUp: newMatchUp(MATCH_TIEBREAK_FORMAT) });
-    expect(matchUp.scoreString.trim()).toEqual('6-3 3-6 [0-10');
+    expect(matchUp.scoreString?.trim()).toEqual('6-3 3-6 [0-10');
 
     // the derived high score goes first, leaving the entered zero
     ({ matchUp } = enterValues({ values: [{ value: 'backspace' }], matchUp }));
-    expect(matchUp.scoreString.trim()).toEqual('6-3 3-6 [0');
-    expect(matchUp.sets[2].side1TiebreakScore).toEqual(0);
+    expect(matchUp.scoreString?.trim()).toEqual('6-3 3-6 [0');
+    expect(matchUp.sets?.[2].side1TiebreakScore).toEqual(0);
 
     ({ matchUp } = enterValues({ values: [{ value: 'backspace' }], matchUp }));
-    expect(matchUp.scoreString.trim()).toEqual('6-3 3-6');
-    expect(matchUp.sets.length).toEqual(2);
+    expect(matchUp.scoreString?.trim()).toEqual('6-3 3-6');
+    expect(matchUp.sets?.length).toEqual(2);
   });
 
   it('a backspace removes a match-tiebreak score whose high score is side 2', () => {
@@ -71,11 +71,11 @@ describe('keyed score entry', () => {
       { lowSide: 1, value: 3 },
     ];
     let { matchUp } = enterValues({ values, matchUp: newMatchUp(MATCH_TIEBREAK_FORMAT) });
-    expect(matchUp.scoreString.trim()).toEqual('6-3 3-6 [3-10');
+    expect(matchUp.scoreString?.trim()).toEqual('6-3 3-6 [3-10');
 
     ({ matchUp } = enterValues({ values: [{ value: 'backspace' }], matchUp }));
-    expect(matchUp.scoreString.trim()).toEqual('6-3 3-6 [3');
-    expect(matchUp.sets[2].side1TiebreakScore).toEqual(3);
+    expect(matchUp.scoreString?.trim()).toEqual('6-3 3-6 [3');
+    expect(matchUp.sets?.[2].side1TiebreakScore).toEqual(3);
   });
 
   it('a timed 4-0 score takes an outcome key', () => {
@@ -86,7 +86,7 @@ describe('keyed score entry', () => {
 
     expect(messages).toEqual([]);
     expect(matchUp.matchUpStatus).toEqual(RETIRED);
-    expect(matchUp.scoreString.trim()).toEqual('4-0 RET');
+    expect(matchUp.scoreString?.trim()).toEqual('4-0 RET');
     expect(matchUp.winningSide).toEqual(1);
   });
 

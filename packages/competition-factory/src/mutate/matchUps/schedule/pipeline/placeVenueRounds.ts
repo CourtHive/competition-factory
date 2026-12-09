@@ -72,7 +72,7 @@ export type PlaceVenueRoundsArgs = {
   checkPotentialRequestConflicts: boolean;
   dailyLimitOverrides?: DailyLimitOverrides;
   overLimitMatchUpIds: ByDate<string[]>;
-  requestConflicts: ByDate<unknown[]>;
+  requestConflicts: ByDate<RequestConflict[]>;
   personRequests?: PersonRequests;
   venues: { venueId: string }[];
   allDateMatchUpIds: string[];

@@ -11,10 +11,20 @@ import { generateRange } from '@Tools/arrays';
 
 // constants and fixtures
 import { MAIN, FIRST_MATCH_LOSER_CONSOLATION, CONSOLATION } from '@Constants/drawDefinitionConstants';
+import type { PolicyDefinitions } from '@Types/factoryTypes';
+import type { Tournament } from '@Types/tournamentTypes';
 
 // NOTE: replace all other occurrences of this function with this one
 
-export function generateFMLC(params) {
+type GenerateFMLCArgs = {
+  tournamentRecord?: Tournament;
+  policyDefinitions?: PolicyDefinitions;
+  participantsCount: number;
+  seedsCount: number;
+  drawSize: number;
+};
+
+export function generateFMLC(params: GenerateFMLCArgs) {
   const { tournamentRecord, policyDefinitions, participantsCount, seedsCount, drawSize } = params;
   const drawType = FIRST_MATCH_LOSER_CONSOLATION;
 
@@ -41,7 +51,7 @@ export function generateFMLC(params) {
   const { structureId: consolationStructureId } = consolationStructure;
 
   attachPolicies({
-    policyDefinitions: policyDefinitions || SEEDING_POLICY,
+    policyDefinitions: policyDefinitions ?? SEEDING_POLICY,
     drawDefinition,
   });
 

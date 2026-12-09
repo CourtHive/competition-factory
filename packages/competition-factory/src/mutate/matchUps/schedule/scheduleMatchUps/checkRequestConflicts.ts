@@ -1,6 +1,5 @@
 import { getIndividualParticipants } from '@Query/matchUp/getIndividualParticipants';
 import { extractTime, sameDay, timeStringMinutes } from '@Tools/dateTime';
-import type { ClockRequest } from './personRequests/canonicalRequest';
 
 // constants and types
 import type { HydratedMatchUp, HydratedParticipant } from '@Types/hydrated';
@@ -30,6 +29,18 @@ export type RequestConflict = {
   matchUpIds: string[];
 };
 
+type CheckRequestConflictsArgs = {
+  averageMatchUpMinutes?: number;
+  /** the record of the conflicts found, by date: added to in place */
+  requestConflicts?: { [scheduleDate: string]: RequestConflict[] };
+  potentials?: boolean;
+  personRequests?: PersonRequests;
+  scheduleTime: string;
+  scheduleDate: string;
+  /** the fields read: its people, and its id for the record */
+  matchUp: Pick<HydratedMatchUp, 'matchUpId' | 'sides' | 'potentialParticipants'>;
+};
+
 export function checkRequestConflicts({
   averageMatchUpMinutes = 90,
   requestConflicts = {},
@@ -38,7 +49,7 @@ export function checkRequestConflicts({
   scheduleTime,
   scheduleDate,
   matchUp,
-}) {
+}: CheckRequestConflictsArgs) {
   const personIds = getIndividualParticipants(matchUp).map(
     ({ person }: Pick<HydratedParticipant, 'person'>) => person?.personId,
   );
@@ -57,10 +68,8 @@ export function checkRequestConflicts({
   // each person once: someone both on a side and among the potentials holds one request, not two. Without a request
   // map no person has requests, so there is nothing to conflict with
   const relevantPersonRequests = [...new Set(personIds.filter((personId): personId is string => !!personId))]
-    .map((personId: string) => personRequests?.[personId]?.map((request: ClockRequest) => ({ ...request, personId })))
-    .filter(Boolean)
-    .flat()
-    .filter((request: ClockRequest) => request.requestType === DO_NOT_SCHEDULE && sameDay(scheduleDate, request.date));
+    .flatMap((personId: string) => (personRequests?.[personId] ?? []).map((request) => ({ ...request, personId })))
+    .filter((request) => request.requestType === DO_NOT_SCHEDULE && sameDay(scheduleDate, request.date));
 
   const conflicts: any[] = [];
   const matchUpId = matchUp?.matchUpId;
