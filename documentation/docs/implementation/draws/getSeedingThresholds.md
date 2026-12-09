@@ -46,10 +46,10 @@ These engine examples apply to 7.x, not a promised 8.x replacement.
 
 Calculates seeding thresholds from `participantsCount` and optional `roundRobinGroupsCount`. Returns `{ success, seedingThresholds }` on success; an incompatible round-robin group count returns `INVALID_VALUES`. The old `drawSize` / `policyDefinitions` arguments and `thresholds` result name were incorrect.
 
-```js
+```ts
 const { seedingThresholds, error } = engine.getSeedingThresholds({
-  participantsCount,
-  roundRobinGroupsCount,
+  participantsCount: 32,
+  roundRobinGroupsCount: 8, // optional
 });
 ```
 

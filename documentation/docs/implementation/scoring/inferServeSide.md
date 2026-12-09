@@ -52,7 +52,7 @@ The passages below preserve the existing governor documentation. **Engine exampl
 
 ### From governors/score-governor.md
 
-Infers the court side before a point from the matchUp, parsed format and set type. This is a positional implementation function: `inferServeSide(matchUp, formatStructure, setType)`. It returns `deuce`, `ad`, or `undefined` when not inferable. See the source-local contract for format-specific rules. No public direct import is promised by this page.
+Infers the court side before a point from the matchUp, parsed format and set type. This is a positional implementation function: `inferServeSide(matchUp, formatStructure, setType)`. It returns `deuce`, `ad`, or `undefined` when not inferable. See the source-local contract for format-specific rules. In 8.0 it is exported as `tools.scoring.inferServeSide`.
 
 ## Related documentation
 

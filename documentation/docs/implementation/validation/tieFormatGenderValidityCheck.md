@@ -29,24 +29,24 @@ The refreshed source-name scan found no name mentions in the scanned product sou
 ## Availability and ownership
 
 - **Production governor declarations:** `queryGovernor`, `tieFormatGovernor`.
-- **Standalone package API after 8.0.0:** decision pending; this page does not establish a supported import.
+- **Standalone package API after 8.0.0:** decision pending; this page does not establish a supported import. It is also reachable as `tools.formats.tieFormatGenderValidityCheck`, the same function.
 - **Implementation:** [`src/validators/tieFormatGenderValidityCheck.ts` — `tieFormatGenderValidityCheck`](https://github.com/CourtHive/competition-factory/blob/8c2aaca6801734223ef1e0a8127872344373fbd5/src/validators/tieFormatGenderValidityCheck.ts). Source paths and aliases are not package import paths.
-- **Replacement workflow:** none needed; the engine route is retained. The same function is also `tools.formats.tieFormatGenderValidityCheck` (from 7.49).
+- **Replacement workflow:** none needed; the engine route is retained. The same function is also `tools.formats.tieFormatGenderValidityCheck` (from 7.50).
 - **Test-only adapters:** may exercise this implementation independently of production engine exports; this is not evidence of product use.
 
 ## Preserved 7.x reference
 
-The passages below preserve the existing governor documentation. **Engine examples describe 7.x availability, not an 8.x replacement.** Source contracts take precedence where an explicitly noted correction applies.
+The passages below preserve the existing governor documentation. The engine route is retained in 8.0, so the engine examples are current usage. Source contracts take precedence where an explicitly noted correction applies.
 
 ### From governors/tie-format-governor.md
 
 Validates that a collection's gender specification is compatible with the reference gender (event or category gender).
 
-```js
+```ts
 const { valid, error, info } = engine.tieFormatGenderValidityCheck({
-  referenceGender, // gender of event or category (e.g., 'MALE', 'FEMALE', 'MIXED', 'ANY')
-  matchUpType, // 'SINGLES' or 'DOUBLES'
-  gender, // gender of the collection being validated
+  referenceGender: 'MALE', // gender of event or category (e.g., 'MALE', 'FEMALE', 'MIXED', 'ANY')
+  matchUpType: 'SINGLES', // 'SINGLES' or 'DOUBLES'
+  gender: 'MALE', // gender of the collection being validated
 });
 
 if (!valid) {

@@ -29,20 +29,23 @@ The refreshed source-name scan found no name mentions in the scanned product sou
 ## Availability and ownership
 
 - **Production governor declarations:** `eventGovernor`, `queryGovernor`.
-- **Standalone package API after 8.0.0:** decision pending; this page does not establish a supported import.
+- **Standalone package API after 8.0.0:** decision pending; this page does not establish a supported import. It is also reachable as `tools.entries.categoryCanContain`, the same function.
 - **Implementation:** `src/helpers/categories/categoryCanContain.ts` — `categoryCanContain` (a record-free comparison, so a domain helper; [as of `8c2aaca`, at its earlier path](https://github.com/CourtHive/competition-factory/blob/8c2aaca6801734223ef1e0a8127872344373fbd5/src/query/event/categoryCanContain.ts)). Source paths and aliases are not package import paths.
 - **Replacement workflow:** none needed; the engine route is retained. The same function is also `tools.entries.categoryCanContain` (from 7.49).
 - **Test-only adapters:** may exercise this implementation independently of production engine exports; this is not evidence of product use.
 
 ## Preserved 7.x reference
 
-The passages below preserve the existing governor documentation. **Engine examples describe 7.x availability, not an 8.x replacement.** Source contracts take precedence where an explicitly noted correction applies.
+The passages below preserve the existing governor documentation. The engine route is retained in 8.0, so the engine examples are current usage. Source contracts take precedence where an explicitly noted correction applies.
 
 ### From governors/event-governor.md
 
 Validates whether a child category can be contained within a parent category based on age ranges, rating ranges, and ball type constraints.
 
-```js
+```ts
+const category = { categoryName: 'U18', ageMax: 18 };
+const childCategory = { categoryName: 'U16', ageMax: 16 };
+
 const result = engine.categoryCanContain({
   category,
   childCategory,
@@ -81,7 +84,7 @@ const result = engine.categoryCanContain({
 
 **Example:**
 
-```js
+```ts
 // Parent event: U18 with rating 3.0-4.5
 const parentCategory = {
   categoryName: 'U18',

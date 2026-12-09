@@ -52,7 +52,7 @@ The refreshed source-name scan found no name mentions in the scanned product sou
 
 ## Factory 8.0.0 example
 
-```js
+```ts
 import { tools } from 'competition-factory';
 
 const result = tools.matchUps.calculateMatchUpMargin({ matchUp });

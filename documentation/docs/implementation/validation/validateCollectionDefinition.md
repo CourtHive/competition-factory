@@ -26,6 +26,9 @@ export function validateCollectionDefinition({
 }: ValidateCollectionDefinitionArgs);
 ```
 
+The current source also takes `enforceValues` (the tieFormat is being saved: refuse negative values), `newUse` (the
+collection is being added, so its `matchUpFormat` must be valid for new use) and `allowResolvedMatchUpTypeOptions`.
+
 ## Engine effects
 
 The retired engine call returns the removal error before writing to the tournament record.

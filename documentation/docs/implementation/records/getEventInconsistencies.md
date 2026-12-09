@@ -38,7 +38,7 @@ The refreshed source-name scan found no name mentions in the scanned product sou
 
 ## Preserved 7.x reference
 
-The passages below preserve the existing governor documentation. **Engine examples describe 7.x availability, not an 8.x replacement.** Source contracts take precedence where an explicitly noted correction applies.
+The passages below preserve the existing governor documentation. The engine route is retained in 8.0, so the engine examples are current usage. Source contracts take precedence where an explicitly noted correction applies.
 
 ### From governors/query-governor.md
 
@@ -46,7 +46,7 @@ The **event** layer. Fans out to `getDrawInconsistencies` for every `drawDefinit
 `eventId`) and adds the check only visible at the event level: whether the participantTypes actually
 assigned in the event's draws are consistent with the event's `eventType`.
 
-```js
+```ts
 const { valid, inconsistencies } = engine.getEventInconsistencies({ eventId });
 ```
 

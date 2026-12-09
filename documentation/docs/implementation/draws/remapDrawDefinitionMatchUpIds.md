@@ -81,7 +81,9 @@ Source System                Factory Generation              Remap
 
 In 7.x the following code obtained the method from the tournament engine.
 
-```js
+<!-- docs-fences:partial — 7.x API, release history: the engine route returns METHOD_REMOVED in 8.0 -->
+
+```ts
 import { tournamentEngine } from 'competition-factory';
 const { remapDrawDefinitionMatchUpIds } = tournamentEngine;
 
@@ -102,7 +104,7 @@ console.log(result.remappedCount); // 4
 
 Pass `targetMatchUpIds` directly — the remap runs automatically at the end of the generation pipeline:
 
-```js
+```ts
 const { drawDefinition } = engine.generateDrawDefinition({
   drawSize: 16,
   eventId,
@@ -171,7 +173,7 @@ You don't need to target every matchUp. Untargeted matchUps keep their generated
 
 Use `stage` to distinguish MAIN from CONSOLATION matchUps:
 
-```js
+```ts
 const targetMatchUpIds = [
   // Main draw matchUps
   { matchUpId: 'ext-main-r1p1', roundNumber: 1, roundPosition: 1, stage: 'MAIN' },
@@ -198,7 +200,7 @@ Use `exitProfile` to target specific structures in the playoff topology. Exit pr
 | `'0-1-1-1'`  | Southeast   | Losers from round 1 of South  |
 | `'0-2-1'`    | Northwest   | Losers from round 1 of North  |
 
-```js
+```ts
 const targetMatchUpIds = [
   // Main (East) structure
   { matchUpId: 'east-r1p1', roundNumber: 1, roundPosition: 1, exitProfile: '0' },
@@ -219,7 +221,7 @@ For round-robin structures (`structureType: CONTAINER`), matchUps live on child 
 
 The playoff structures that follow the groups are elimination structures and are targeted as usual:
 
-```js
+```ts
 const targetMatchUpIds = [
   // Playoff matchUps from group winners (stage: PLAY_OFF)
   { matchUpId: 'playoff-r1p1', roundNumber: 1, roundPosition: 1, stage: 'PLAY_OFF' },
@@ -238,11 +240,19 @@ For example, if semi-final matchUp `old-sf1` has `winnerMatchUpId: 'old-final'`,
 
 A typical workflow for importing a draw from an external system:
 
-```js
-import { tournamentEngine, mocksEngine } from 'competition-factory';
+```ts
+import { tournamentEngine } from 'competition-factory';
 
 // 1. Create tournament and event with participants from external data
 //    (participants, entries, event metadata)
+
+// The external draw, as read from the source system
+const externalDraw = { type: 'SINGLE_ELIMINATION', size: 16 };
+const externalMatchUps = [
+  { id: 'ext-101', round: 1, position: 1, isConsolation: false },
+  { id: 'ext-final', round: 4, position: 1, isConsolation: false },
+];
+const mapExternalDrawType = (type: string) => type; // the source system's draw type names → CODES drawType
 
 // 2. Build targetMatchUpIds from the external draw's matchUp data
 const targetMatchUpIds = externalMatchUps.map((ext) => ({
@@ -253,7 +263,7 @@ const targetMatchUpIds = externalMatchUps.map((ext) => ({
 }));
 
 // 3. Generate the draw — factory handles structure, byes, links, seeding
-const { drawDefinition } = engine.generateDrawDefinition({
+const { drawDefinition } = tournamentEngine.generateDrawDefinition({
   drawType: mapExternalDrawType(externalDraw.type),
   drawSize: externalDraw.size,
   targetMatchUpIds,

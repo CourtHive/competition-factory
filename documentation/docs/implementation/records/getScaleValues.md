@@ -40,9 +40,10 @@ The refreshed source-name scan found no name mentions in the scanned product sou
 
 ## Factory 8.0.0 example
 
-```js
+```ts
 import { tools } from 'competition-factory';
 
+const { participant } = tournamentEngine.findParticipant({ participantId });
 const { ratings, rankings, seedings } = tools.rankings.getScaleValues({ participant });
 ```
 
@@ -64,7 +65,9 @@ Each of `ratings` / `rankings` / `seedings` is keyed by event type
 (`SINGLES`, `DOUBLES`, `TEAM`), and **each event type holds an ARRAY** with one
 entry per distinct `scaleName` — a participant may hold WTN and UTR at once:
 
-```js
+```ts
+const { ratings } = tools.rankings.getScaleValues({ participant: participants[0] });
+
 // { scaleName, scaleDate, scaleValue }
 const wtn = ratings.SINGLES?.find(({ scaleName }) => scaleName === 'WTN');
 const rating = wtn?.scaleValue?.wtnRating;

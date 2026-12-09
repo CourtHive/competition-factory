@@ -6,7 +6,7 @@ title: setMatchUpState
 
 :::warning 8.0.0 engine API transition
 
-This method is **removed from `matchUpGovernor` and the engines in 8.0.0**. A call through an engine returns `METHOD_REMOVED` (it could refuse after writing). Its 7.x route still works. The removal or rename is recorded in the [8.0.0 migration guide](/docs/migration-8.0.0#by-governor). The standalone package-export decision is made per method; see the [transition index](/docs/implementation/engine-api-transition-8).
+This method is **removed from `matchUpGovernor` and the engines in 8.0.0**. A call through an engine returns `METHOD_REMOVED` (it could refuse after writing). Before 8.0.0 it was reachable as `matchUpGovernor.setMatchUpState`; in 8.0.0 it is the internal writer behind `setMatchUpStatus`. The removal or rename is recorded in the [8.0.0 migration guide](/docs/migration-8.0.0#by-governor). The standalone package-export decision is made per method; see the [transition index](/docs/implementation/engine-api-transition-8).
 
 :::
 
@@ -24,7 +24,7 @@ export function setMatchUpState(params: SetMatchUpStateArgs): any;
 
 ## Availability and ownership
 
-- **Production governor declarations:** `matchUpGovernor`.
+- **Former governor declarations:** `matchUpGovernor`.
 - **Standalone package API after 8.0.0:** decision pending; this page does not establish a supported import.
 - **Implementation:** [`src/mutate/matchUps/matchUpStatus/setMatchUpState.ts` — `setMatchUpState`](https://github.com/CourtHive/competition-factory/blob/c27dd7649e/packages/competition-factory/src/mutate/matchUps/matchUpStatus/setMatchUpState.ts). Source paths and aliases are not package import paths.
 - **Replacement workflow:** use `setMatchUpStatus`, the public route for a matchUp status and outcome.

@@ -48,9 +48,13 @@ The refreshed source-name scan found no name mentions in the scanned product sou
 
 ## Factory 8.0.0 example
 
-```js
+```ts
 import { tools } from 'competition-factory';
 
+const fees = [
+  { amount: 30, currencyCode: 'USD', unit: 'MAJOR' },
+  { amount: 155, currencyCode: 'USD', unit: 'MAJOR' },
+];
 const range = tools.entries.getEntryFeeRange(fees);
 ```
 

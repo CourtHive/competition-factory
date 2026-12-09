@@ -39,9 +39,10 @@ The refreshed source-name scan found no name mentions in the scanned product sou
 
 ## Factory 8.0.0 example
 
-```js
+```ts
 import { tools } from 'competition-factory';
 
+const fee = { amount: 3000, currencyCode: 'USD', unit: 'MINOR' }; // a stored RegistrationEntryFee
 const resolved = tools.entries.resolveEntryFee(fee);
 const indeterminate = tools.entries.isIndeterminateFee(resolved);
 ```
