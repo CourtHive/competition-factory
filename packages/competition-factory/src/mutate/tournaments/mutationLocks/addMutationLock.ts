@@ -1,4 +1,5 @@
 import { rootExtensionsFingerprint, rootExtensionsNotice } from '@Mutate/tournaments/tournamentDetailNotice';
+import { isMutationLockExpired } from '@Helpers/mutationLocks/isMutationLockExpired';
 import { findExtension } from '@Helpers/extensions/findExtension';
 import { addExtension } from '@Mutate/extensions/addExtension';
 import { mutationLockNotice } from './mutationLockNotice';
@@ -76,7 +77,7 @@ export function addMutationLock(params: AddMutationLockArgs): {
   const now = nowIso();
 
   // Filter out expired locks
-  locksValue.locks = locksValue.locks.filter((lock) => lock.expiresAt === null || lock.expiresAt > now);
+  locksValue.locks = locksValue.locks.filter((lock) => !isMutationLockExpired(lock, now));
 
   // Check for existing lock on same scope with overlapping methods
   const conflicting = locksValue.locks.find((lock) => {
