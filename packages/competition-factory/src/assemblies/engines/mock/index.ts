@@ -17,7 +17,9 @@ import {
 import type { ModifyTournamentRecordResult } from '@Generators/mocks/modifyTournamentRecord';
 import type { generateOutcomeFromScoreString } from '@Scoring/parse/outcomeFromScoreString';
 import type { generateEventWithDraw } from '@Generators/mocks/generateEventWithDraw';
+import type { DeepCopyAttributes } from '@Global/state/globalState';
 import type { HydratedParticipant } from '@Types/hydrated';
+import type { Tournament } from '@Types/tournamentTypes';
 import type { ResultType } from '@Types/factoryTypes';
 import type { generateSeason } from '@Generators/mocks/generateSeason';
 import type {
@@ -31,6 +33,10 @@ import type {
 } from '@Types/mocksTypes';
 
 let devContextSet = false;
+
+type MockMethodParams = { [key: string]: unknown; nonRandom?: unknown; setState?: boolean };
+type MockMethodResult = { [key: string]: unknown; error?: unknown; tournamentRecord?: Tournament } | undefined;
+type MockMethod = (params: MockMethodParams) => MockMethodResult;
 
 /** A generated participant: its person may carry the country details `withIOC` / `withISO2` add. */
 type GeneratedParticipant = HydratedParticipant & {
@@ -64,7 +70,7 @@ export type MocksEngine = FactoryEngine & {
 export const mocksEngine: MocksEngine = (() => {
   const engine: FactoryEngine = {
     version: () => factoryVersion(),
-    setDeepCopy: (deepCopyOption, deepCopyAttributes) => {
+    setDeepCopy: (deepCopyOption?: boolean, deepCopyAttributes?: DeepCopyAttributes) => {
       setDeepCopy(deepCopyOption, deepCopyAttributes);
       return engine;
     },
@@ -81,7 +87,11 @@ export const mocksEngine: MocksEngine = (() => {
   return engine as MocksEngine;
 
   // enable Middleware
-  function engineInvoke(method, params, unthreadedSource?: () => number) {
+  function engineInvoke(
+    method: MockMethod,
+    params: MockMethodParams | undefined,
+    unthreadedSource?: () => number,
+  ): MockMethodResult {
     try {
       // one instant per generation, captured before anything is written; see tools/clock.ts. And a
       // seeded call's unthreaded draws come from a stream derived from its seed; see tools/prng.ts
@@ -111,8 +121,8 @@ export const mocksEngine: MocksEngine = (() => {
     });
   }
 
-  function createEngineMethod(governor, method: string) {
-    return (params) => {
+  function createEngineMethod(governor: Record<string, unknown>, method: string) {
+    return (params?: MockMethodParams) => {
       // derived BEFORE seedRandomParam consumes the seed: what nonRandom reaches through `random` is
       // unchanged, and every draw it did not reach now comes from this stream instead of the process's
       const unthreadedSource =
@@ -121,7 +131,11 @@ export const mocksEngine: MocksEngine = (() => {
       // read before invoking: the invocation resets an invocation-scoped devContext
       const rethrow = getDevContext();
       try {
-        const fixtureMethod = method === 'generateTournamentRecord' ? generateTournamentFixture : governor[method];
+        // every simulation and mocks governor member, the fixture-aware generateTournamentRecord included, is a
+        // generator taking one params object; the engine's caller supplies that object unchecked
+        const fixtureMethod = (
+          method === 'generateTournamentRecord' ? generateTournamentFixture : governor[method]
+        ) as MockMethod;
         const invocationResult = engineInvoke(fixtureMethod, params, unthreadedSource);
         if (!invocationResult?.error && params?.setState && invocationResult?.tournamentRecord) {
           // a refused install is the caller's failure too: the record they asked for is not in state

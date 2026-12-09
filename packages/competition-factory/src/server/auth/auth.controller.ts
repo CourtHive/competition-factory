@@ -15,7 +15,7 @@ export class AuthController {
   }
 
   @Get('profile')
-  getProfile(@Request() req) {
+  getProfile(@Request() req: { user?: unknown }) {
     return req.user;
   }
 }

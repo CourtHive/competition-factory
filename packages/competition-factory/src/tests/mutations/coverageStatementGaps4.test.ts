@@ -85,19 +85,26 @@ describe('getTargetMatchUp guard paths', () => {
 // 2. getItemTieFormat — various fallback paths
 // ----------------------------------------------------------------
 describe('getItemTieFormat guard paths', () => {
+  // a tieFormat with nothing to score: the paths read only its identity
+  const tieFormat = (attributes: { tieFormatId?: string; tieFormatName: string }) => ({
+    collectionDefinitions: [],
+    winCriteria: { valueGoal: 1 },
+    ...attributes,
+  });
+
   it('returns undefined when item is falsy', () => {
     const result = getItemTieFormat({ item: null, drawDefinition: {}, structure: {}, event: {} });
     expect(result).toBeUndefined();
   });
 
   it('returns item.tieFormat when present', () => {
-    const tf = { tieFormatName: 'test' };
+    const tf = tieFormat({ tieFormatName: 'test' });
     const result = getItemTieFormat({ item: { tieFormat: tf }, drawDefinition: {}, structure: {}, event: {} });
     expect(result).toEqual(tf);
   });
 
   it('falls back to drawDefinition.tieFormat when item has tieFormatId', () => {
-    const tf = { tieFormatId: 'tf1', tieFormatName: 'draw-level' };
+    const tf = tieFormat({ tieFormatId: 'tf1', tieFormatName: 'draw-level' });
     const result = getItemTieFormat({
       item: { tieFormatId: 'tf1' },
       drawDefinition: { tieFormat: tf },
@@ -108,7 +115,7 @@ describe('getItemTieFormat guard paths', () => {
   });
 
   it('searches drawDefinition.tieFormats array by tieFormatId', () => {
-    const tf = { tieFormatId: 'tf2', tieFormatName: 'from-array' };
+    const tf = tieFormat({ tieFormatId: 'tf2', tieFormatName: 'from-array' });
     const result = getItemTieFormat({
       item: { tieFormatId: 'tf2' },
       drawDefinition: { tieFormats: [tf] },
@@ -119,7 +126,7 @@ describe('getItemTieFormat guard paths', () => {
   });
 
   it('falls back to event.tieFormat when tieFormatId not found in draw', () => {
-    const tf = { tieFormatName: 'event-level' };
+    const tf = tieFormat({ tieFormatName: 'event-level' });
     const result = getItemTieFormat({
       item: { tieFormatId: 'tf3' },
       drawDefinition: {},
@@ -130,7 +137,7 @@ describe('getItemTieFormat guard paths', () => {
   });
 
   it('searches event.tieFormats array by tieFormatId', () => {
-    const tf = { tieFormatId: 'tf4', tieFormatName: 'event-array' };
+    const tf = tieFormat({ tieFormatId: 'tf4', tieFormatName: 'event-array' });
     const result = getItemTieFormat({
       item: { tieFormatId: 'tf4' },
       drawDefinition: {},
@@ -141,7 +148,7 @@ describe('getItemTieFormat guard paths', () => {
   });
 
   it('returns structure.tieFormat when no tieFormatId on item', () => {
-    const tf = { tieFormatName: 'structure-level' };
+    const tf = tieFormat({ tieFormatName: 'structure-level' });
     const result = getItemTieFormat({
       item: {},
       drawDefinition: {},
@@ -152,7 +159,7 @@ describe('getItemTieFormat guard paths', () => {
   });
 
   it('resolves structure.tieFormatId from drawDefinition.tieFormats', () => {
-    const tf = { tieFormatId: 'stf1', tieFormatName: 'struct-resolved' };
+    const tf = tieFormat({ tieFormatId: 'stf1', tieFormatName: 'struct-resolved' });
     const result = getItemTieFormat({
       item: {},
       drawDefinition: { tieFormats: [tf] },

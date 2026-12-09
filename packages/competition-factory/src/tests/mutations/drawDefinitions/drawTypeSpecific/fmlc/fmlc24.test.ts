@@ -10,6 +10,7 @@ import { instanceCount } from '@Tools/arrays';
 import { expect, it } from 'vitest';
 
 // constants
+import type { CompletionValue } from '@Tests/mutations/drawDefinitions/primitives/verifyMatchUps';
 import { MAIN, CONSOLATION } from '@Constants/drawDefinitionConstants';
 import { BYE } from '@Constants/matchUpStatusConstants';
 
@@ -58,7 +59,7 @@ it('can direct winners and losers with ITF SEEDING POLICY; all participants with
     drawDefinition,
   });
 
-  let completionValues = [
+  let completionValues: CompletionValue[] = [
     [1, 1, 2, undefined], // can't complete BYE
     [1, 2, 2, true],
     [1, 3, 1, true],
@@ -200,7 +201,7 @@ it('can direct winners and losers with ITF SEEDING POLICY; all participants with
     drawDefinition,
   });
 
-  let completionValues = [
+  let completionValues: CompletionValue[] = [
     [1, 1, 2, undefined], // can't complete BYE
     [1, 2, 2, true],
     [1, 3, 1, true],
@@ -341,7 +342,7 @@ it('can direct winners and losers with USTA SEEDING POLICY; all participants wit
     drawDefinition,
   });
 
-  let completionValues = [
+  let completionValues: CompletionValue[] = [
     [1, 1, 2, undefined], // can't complete BYE
     [1, 2, 2, true],
     [1, 3, 1, undefined], // can't complete BYE
@@ -471,7 +472,7 @@ it('can direct winners and losers with USTA SEEDING POLICY; all participants wit
     drawDefinition,
   });
 
-  let completionValues = [
+  let completionValues: CompletionValue[] = [
     [1, 1, 2, undefined], // can't complete BYE
     [1, 2, 2, true],
     [1, 3, 1, undefined], // can't complete BYE

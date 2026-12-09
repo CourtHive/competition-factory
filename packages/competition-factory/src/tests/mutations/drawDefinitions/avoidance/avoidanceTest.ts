@@ -5,7 +5,7 @@ import tournamentEngine from '@Engines/syncEngine';
 import { expect } from 'vitest';
 
 // constants and fixtures
-import type { EventTypeUnion, Participant, Person } from '@Types/tournamentTypes';
+import type { EventTypeUnion, Participant } from '@Types/tournamentTypes';
 import type { AvoidancePolicy, PolicyAttribute } from '@Types/policyShapes';
 import { SINGLE_ELIMINATION } from '@Constants/drawDefinitionConstants';
 import { INDIVIDUAL, PAIR } from '@Constants/participantConstants';
@@ -13,7 +13,7 @@ import { POLICY_TYPE_AVOIDANCE } from '@Constants/policyConstants';
 import type { MockParticipantsProfile } from '@Types/mocksTypes';
 import { DOUBLES, SINGLES } from '@Constants/matchUpTypes';
 import { RANKING } from '@Constants/scaleConstants';
-import type { HydratedSide } from '@Types/hydrated';
+import type { HydratedMatchUp, HydratedSide } from '@Types/hydrated';
 
 /**
  *
@@ -126,15 +126,16 @@ export function avoidanceTest(
     drawId: drawDefinition.drawId,
     inContext: true,
   }).upcomingMatchUps;
-  const report = upcomingMatchUps.map((m) => ({
+  const report = upcomingMatchUps.map((m: HydratedMatchUp) => ({
     drawPositions: m.drawPositions,
-    seeds: m.sides.map((s: HydratedSide) => s.seedValue || ''),
-    names: m.sides.map((s) => s.participant.name || s.participant.participantName),
-    ioc: m.sides.map((s) => {
+    seeds: m.sides?.map((s: HydratedSide) => s.seedValue || ''),
+    // a participant has no `name`: its name is participantName
+    names: m.sides?.map((s: HydratedSide) => s.participant?.participantName),
+    ioc: m.sides?.map((s: HydratedSide) => {
       if (eventType === DOUBLES) {
-        return s.participant.individualParticipants.map((i: { person: Person }) => i.person.nationalityCode);
+        return s.participant?.individualParticipants?.map((i) => i.person?.nationalityCode);
       } else {
-        return s.participant.person.nationalityCode;
+        return s.participant?.person?.nationalityCode;
       }
     }),
   }));
