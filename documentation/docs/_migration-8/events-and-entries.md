@@ -13,6 +13,7 @@
 #### Event routes retired in 8.0.0
 
 - Remove `getEventCompleteness`, `removeScaleValues` and `validateCategory` governor calls. [#6775](https://github.com/CourtHive/competition-factory/pull/6775)
+- Expect `deleteDrawDefinitions` to remove a deleted draw from the published draws and draw display settings under every publish status key, not only `PUBLIC`. [#6995](https://github.com/CourtHive/competition-factory/pull/6995)
 
 ##### Generated events and flights
 

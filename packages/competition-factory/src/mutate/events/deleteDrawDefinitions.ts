@@ -6,10 +6,10 @@ import { setFirstClassOrExtension } from '@Mutate/extensions/setFirstClassOrExte
 import { eventAttributesKey, modifyEventNoticeIfChanged } from './eventChangeNotice';
 import { getPositionAssignments } from '@Query/structure/getPositionAssignments';
 import { isTournamentPublished } from '@Query/publishing/isTournamentPublished';
-import { getEventPublishStatus } from '@Query/event/getEventPublishStatus';
+import { addEventTimeItem, addTimeItem } from '@Mutate/timeItems/addTimeItem';
 import { getAppliedPolicies } from '@Query/extensions/getAppliedPolicies';
 import { checkScoreHasValue } from '@Scoring/analysis/checkScoreHasValue';
-import { modifyEventPublishStatus } from './modifyEventPublishStatus';
+import { getEventTimeItem, getTimeItem } from '@Query/base/timeItems';
 import { allDrawMatchUps } from '@Query/matchUps/getAllDrawMatchUps';
 import { decorateResult } from '@Functions/global/decorateResult';
 import { findExtension } from '@Helpers/extensions/findExtension';
@@ -18,23 +18,23 @@ import { addExtension } from '@Mutate/extensions/addExtension';
 import { publishEvent } from '@Mutate/publishing/publishEvent';
 import type { PublishEventArgs } from '@Mutate/publishing/publishEvent';
 import { definedAttributes } from '@Tools/definedAttributes';
-import { addTimeItem } from '@Mutate/timeItems/addTimeItem';
 import { getDrawStructures } from '@Acquire/findStructure';
-import { getTimeItem } from '@Query/base/timeItems';
 import { makeDeepCopy } from '@Tools/makeDeepCopy';
 import { findEvent } from '@Acquire/findEvent';
+import { isObject } from '@Tools/objects';
 
 // constants and types
 import { MISSING_TOURNAMENT_RECORD, SCORES_PRESENT } from '@Constants/errorConditionConstants';
 import { DrawDefinition, Event, PositionAssignment, Tournament } from '@Types/tournamentTypes';
+import type { EventPublishStatus, PolicyDefinitions } from '@Types/factoryTypes';
 import { DRAW_DELETIONS, FLIGHT_PROFILE } from '@Constants/extensionConstants';
 import { STRUCTURE_SELECTED_STATUSES } from '@Constants/entryStatusConstants';
+import { PUBLIC, PUBLISH, STATUS } from '@Constants/timeItemConstants';
 import type { DrawPublishingDetails } from '@Types/publishingTypes';
 import { AUDIT, UNPUBLISH_TOURNAMENT } from '@Constants/topicConstants';
 import { MAIN, QUALIFYING } from '@Constants/drawDefinitionConstants';
 import { DELETE_DRAW_DEFINITIONS } from '@Constants/auditConstants';
 import { POLICY_TYPE_SCORING } from '@Constants/policyConstants';
-import type { PolicyDefinitions } from '@Types/factoryTypes';
 import { SUCCESS } from '@Constants/resultConstants';
 
 type DrawDeletionAudit = {
@@ -120,14 +120,9 @@ export function deleteDrawDefinitions(params: DeleteDrawDefinitionArgs) {
   const allowDeletionWithScoresPresent =
     force ?? appliedPolicies?.[POLICY_TYPE_SCORING]?.allowDeletionWithScoresPresent?.drawDefinitions;
 
-  const publishStatus = getEventPublishStatus({ event }) ?? {};
   // Deleting the last published draw unpublishes the tournament without any unpublish call, so capture
   // the roll-up now and announce the transition below; consumers refresh their published flag on it.
   const wasTournamentPublished = hasTopic(UNPUBLISH_TOURNAMENT) && isTournamentPublished(tournamentRecord);
-
-  let updatedDrawIds =
-    publishStatus.drawIds ?? (publishStatus.drawDetails && Object.keys(publishStatus.drawDetails)) ?? [];
-  let publishedDrawsDeleted;
 
   const drawIdsWithScoresPresent: string[] = [];
   const filteredDrawDefinitions = event.drawDefinitions.filter((drawDefinition) => {
@@ -147,11 +142,6 @@ export function deleteDrawDefinitions(params: DeleteDrawDefinitionArgs) {
         flight.drawEntries = flight.drawEntries?.filter((entry) =>
           STRUCTURE_SELECTED_STATUSES.includes(entry.entryStatus!),
         );
-      }
-
-      if (updatedDrawIds.includes(drawId)) {
-        updatedDrawIds = updatedDrawIds.filter((id) => id !== drawId);
-        publishedDrawsDeleted = true;
       }
 
       const mainStructure = getDrawStructures({
@@ -237,18 +227,9 @@ export function deleteDrawDefinitions(params: DeleteDrawDefinitionArgs) {
   // cleanup references to drawId in schedulingProfile extension
   checkAndUpdateSchedulingProfile({ tournamentRecord });
 
-  if (publishedDrawsDeleted) {
-    const drawDetails: Record<string, DrawPublishingDetails> = {};
-    for (const drawId of updatedDrawIds) {
-      // a draw listed as published without details keeps its published state where the publish status reads it
-      drawDetails[drawId] = publishStatus.drawDetails?.[drawId] ?? { publishingDetail: { published: true } };
-    }
-    const result = modifyEventPublishStatus({
-      statusObject: { drawDetails },
-      event,
-    });
-    if (result.error) return { error: result.error };
-  }
+  // every status key holds its own publish entry: the deleted draws leave each of them, in one write
+  const { publishedDrawsDeleted, error } = removeDeletedDrawsFromPublishStatus({ deletedDrawIds: drawIds, event });
+  if (error) return { error };
 
   if (wasTournamentPublished) checkAndNotifyUnpublishTournament({ tournamentRecord });
 
@@ -291,6 +272,67 @@ export function deleteDrawDefinitions(params: DeleteDrawDefinitionArgs) {
   }
 
   return { ...SUCCESS };
+}
+
+function removeDeletedDrawsFromPublishStatus({ deletedDrawIds, event }: { deletedDrawIds: string[]; event: Event }) {
+  const itemType = `${PUBLISH}.${STATUS}`;
+  const itemValue = getEventTimeItem({ event, itemType })?.timeItem?.itemValue as
+    Record<string, EventPublishStatus> | undefined;
+  if (!isObject(itemValue)) return {};
+
+  let changed = false;
+  const updatedItemValue: Record<string, EventPublishStatus> = {};
+  for (const [status, publishStatus] of Object.entries(itemValue!)) {
+    const updated = isObject(publishStatus) ? withoutDeletedDraws(publishStatus, deletedDrawIds) : undefined;
+    if (updated) changed = true;
+    updatedItemValue[status] = updated ?? publishStatus;
+  }
+  if (!changed) return {};
+
+  // the auto-publish that follows republishes the PUBLIC entry, so it reports deletions from that entry only
+  const publishedDrawsDeleted = listedDrawIds(itemValue![PUBLIC]).some((drawId) => deletedDrawIds.includes(drawId));
+  const result = addEventTimeItem({
+    timeItem: { itemType, itemValue: updatedItemValue },
+    removePriorValues: true,
+    event,
+  });
+  return result.error ? { error: result.error } : { publishedDrawsDeleted };
+}
+
+function listedDrawIds(publishStatus?: EventPublishStatus): string[] {
+  if (!isObject(publishStatus)) return [];
+  return publishStatus!.drawIds ?? (publishStatus!.drawDetails && Object.keys(publishStatus!.drawDetails)) ?? [];
+}
+
+// undefined when the entry names none of the deleted draws
+function withoutDeletedDraws(
+  publishStatus: EventPublishStatus,
+  deletedDrawIds: string[],
+): EventPublishStatus | undefined {
+  const isDeleted = (drawId: string) => deletedDrawIds.includes(drawId);
+  const listed = listedDrawIds(publishStatus);
+  const publishedDrawsDeleted = listed.some(isDeleted);
+  const displayedDraws = publishStatus.displaySettings?.draws;
+  const displayedDrawsDeleted = isObject(displayedDraws) && Object.keys(displayedDraws!).some(isDeleted);
+  if (!publishedDrawsDeleted && !displayedDrawsDeleted) return undefined;
+
+  const updated: EventPublishStatus = { ...publishStatus };
+  if (publishedDrawsDeleted) {
+    const drawDetails: Record<string, DrawPublishingDetails> = {};
+    for (const drawId of listed.filter((drawId) => !isDeleted(drawId))) {
+      // a draw listed as published without details keeps its published state where the publish status reads it
+      drawDetails[drawId] = publishStatus.drawDetails?.[drawId] ?? { publishingDetail: { published: true } };
+    }
+    updated.drawDetails = drawDetails;
+    if (Array.isArray(publishStatus.drawIds)) updated.drawIds = publishStatus.drawIds.filter((id) => !isDeleted(id));
+  }
+  if (displayedDrawsDeleted) {
+    const draws = Object.fromEntries(Object.entries(displayedDraws!).filter(([drawId]) => !isDeleted(drawId)));
+    updated.displaySettings = { ...publishStatus.displaySettings, draws };
+  }
+  // seeding.drawIds is left as it is: an empty list there publishes seeding for EVERY draw, so pruning the last
+  // deleted drawId would widen what is published; a deleted drawId left in it names no draw and shows nothing
+  return updated;
 }
 
 function dispatchDrawDeletionAudit({
