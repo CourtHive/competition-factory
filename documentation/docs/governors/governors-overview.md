@@ -2,9 +2,9 @@
 title: Governors Overview
 ---
 
-:::warning 8.0.0 API preparation
+:::info[Engine routes removed in 8.0.0]
 
-Selected methods are candidates for removal from production engine exports at 8.0.0. Their full references now live in [Implementation reference](/docs/implementation/engine-api-transition-8); affected governor pages retain links at their original anchors. Candidate status is not a completed runtime removal or an external-integrator confirmation.
+Methods removed from the production engines and governors in 8.0.0 keep their full references in [Implementation reference](/docs/implementation/engine-api-transition-8), which names each one's replacement; affected governor pages keep links at their original anchors. See [Migration to 8.0.0](/docs/migration-8.0.0).
 
 :::
 

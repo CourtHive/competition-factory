@@ -2,14 +2,6 @@
 title: Installation
 ---
 
-:::info[7.51.0 is the final release of `tods-competition-factory`]
-
-The factory continues as [`competition-factory`](https://www.npmjs.com/package/competition-factory) from 8.0.0.
-Every published 7.x version stays installable. For applications upgrading from 7.51.0,
-[Migration to 8.0.0](./migration-8.0.0.md) lists the changes to make before switching packages.
-
-:::
-
 ## Requirements
 
 - **Node.js 24 or later** for server-side and build-time use (`engines.node` is `>=24`).
@@ -25,6 +17,10 @@ yarn add competition-factory
 # - or -
 npm i competition-factory
 ```
+
+From 8.0.0 the package is `competition-factory`; 7.51.0 was the last release published as `tods-competition-factory`,
+and every 7.x version stays installable under that name. To upgrade an application from 7.x, follow
+[Migration to 8.0.0](./migration-8.0.0.md).
 
 ## Include in a project
 
@@ -76,7 +72,7 @@ Only these entry points are supported. Paths inside `dist/` are not part of the 
 ```js
 import { askEngine } from 'competition-factory';
 
-askEngine.version(); // the installed version, e.g. '7.51.0'
+askEngine.version(); // the installed version, e.g. '8.0.0'
 ```
 
 ## A first tournament
