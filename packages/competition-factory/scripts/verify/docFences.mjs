@@ -77,8 +77,17 @@ const TIMEOUT_MS = 20_000;
 
 // A fresh instance of the package for every fence: its process-wide settings (a random source, a clock, a state
 // provider, subscriptions) start at their defaults, whatever the fence before it set.
+//
+// Deleting a cache entry is not enough to let the old copy go: Node also lists every module it loads in its parent's
+// `children`, and the parent here is `createRequire`'s module, which is not in `require.cache`. Left there, every copy
+// stayed reachable (~1.6 MB a fence), and the whole site run in one process exhausted a 4 GB heap.
 function freshPackage() {
-  for (const key of Object.keys(require.cache)) if (key.startsWith(DIST)) delete require.cache[key];
+  for (const key of Object.keys(require.cache)) {
+    if (!key.startsWith(DIST)) continue;
+    const parent = require.cache[key].parent;
+    if (parent?.children) parent.children = parent.children.filter((child) => !child.id.startsWith(DIST));
+    delete require.cache[key];
+  }
   return require(ENTRY);
 }
 
@@ -378,9 +387,8 @@ async function selfTest() {
 
 if (SELF_TEST) await selfTest();
 
-// Every fence loads the package afresh, and each load keeps about 1.6 MB the collector cannot reclaim: run over the
-// whole site in one process (some 1,400 fences) the gate exhausted a 4 GB heap. A full run is therefore split across
-// child processes, each taking every SHARDS-th page with a heap of its own; the parent merges what they found.
+// A full run is split across child processes for speed: each takes every SHARDS-th page and runs in parallel with the
+// others, and the parent merges what they found. (Memory does not need the split: `freshPackage` releases each copy.)
 const SHARD = process.argv.find((arg) => arg.startsWith('--shard='))?.slice('--shard='.length);
 const SHARDS = 6;
 // each shard writes what it found to a file: a pipe's last line can be lost when a child exits
