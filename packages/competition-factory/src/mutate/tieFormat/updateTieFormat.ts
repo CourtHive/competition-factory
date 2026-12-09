@@ -31,10 +31,13 @@ import {
   MISSING_TIE_FORMAT,
 } from '@Constants/errorConditionConstants';
 
+/** each collection's matchUps count, by collectionId */
+type CollectionCounts = { [collectionId: string]: number };
+
 // used to determine that all collections have the same collectionIds.
 // A collection present only in `to` is a change from zero lines, so its lines are generated rather than the
 // format being stored without them; a collection with no lines in `to` is not a change.
-function checkStructureMatchUpCounts({ from, to }) {
+function checkStructureMatchUpCounts({ from, to }: { from: CollectionCounts; to: CollectionCounts }) {
   const referenceKeys = Object.keys(from);
   const sameKeys = intersection(referenceKeys, Object.keys(to)).length === referenceKeys.length;
   const addedKeys = Object.keys(to).filter((collectionId) => !(collectionId in from) && to[collectionId] > 0);

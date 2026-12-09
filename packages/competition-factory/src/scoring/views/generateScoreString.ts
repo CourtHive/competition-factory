@@ -65,7 +65,7 @@ export function generateScoreString(
   if (winningSide === 2) return `${outcomeString} ${setScores}`;
   return `${setScores} ${outcomeString}`;
 
-  function setString(set) {
+  function setString(set: ScoreSet) {
     // a 0-0 pair is no points, so it is never printed as `(0)` — the record it would describe has dropped it
     const currentSet = withoutZeroZeroTiebreak(set);
     const isFinalSet = finalSetGoverns(parsedFormat, currentSet.setNumber, !!bestOf && currentSet.setNumber === bestOf);

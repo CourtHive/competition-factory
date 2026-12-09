@@ -9,6 +9,7 @@ import { instanceCount } from '@Tools/arrays';
 import { expect, it } from 'vitest';
 
 // constants and fixtures
+import type { CompletionValue } from '@Tests/mutations/drawDefinitions/primitives/verifyMatchUps';
 import { CONSOLATION, FIRST_MATCH_LOSER_CONSOLATION, MAIN } from '@Constants/drawDefinitionConstants';
 import SEEDING_USTA from '@Fixtures/policies/POLICY_SEEDING_DEFAULT';
 
@@ -24,7 +25,7 @@ it('can support ITF Consolation BYE placement', () => {
     drawSize,
   });
 
-  const completionValues = [
+  const completionValues: CompletionValue[] = [
     [1, 2, 2, true],
     [1, 3, 1, true],
     [2, 1, 1, true], // side 1 had 1st round BYE, wins matchUp
@@ -72,7 +73,7 @@ it('can support USTA Consolation BYE placement', () => {
     drawSize,
   });
 
-  const completionValues = [
+  const completionValues: CompletionValue[] = [
     [1, 2, 2, true],
     [1, 4, 1, true],
     [2, 1, 1, true], // side 1 had 1st round BYE, wins matchUp
