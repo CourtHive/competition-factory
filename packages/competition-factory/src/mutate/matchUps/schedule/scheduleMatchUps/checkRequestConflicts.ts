@@ -29,6 +29,13 @@ export type RequestConflict = {
   matchUpIds: string[];
 };
 
+/** one request a single placement breaks: the matchUp, the request and the slot it was to take */
+export type PlacementConflict = {
+  request: RequestConflict['request'];
+  scheduleTime: string;
+  matchUpId: string;
+};
+
 type CheckRequestConflictsArgs = {
   averageMatchUpMinutes?: number;
   /** the record of the conflicts found, by date: added to in place */
@@ -71,7 +78,7 @@ export function checkRequestConflicts({
     .flatMap((personId: string) => (personRequests?.[personId] ?? []).map((request) => ({ ...request, personId })))
     .filter((request) => request.requestType === DO_NOT_SCHEDULE && sameDay(scheduleDate, request.date));
 
-  const conflicts: any[] = [];
+  const conflicts: PlacementConflict[] = [];
   const matchUpId = matchUp?.matchUpId;
   // minutes from midnight, so a matchUp running past midnight is not wrapped back to the start of the day
   const matchUpStart = timeStringMinutes(extractTime(scheduleTime));
