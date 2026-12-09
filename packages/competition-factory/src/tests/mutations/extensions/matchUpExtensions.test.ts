@@ -186,7 +186,7 @@ describe('modifyMatchUpFormatTiming', () => {
     expect(result.success).toEqual(true);
   });
 
-  it('filters out averageTimes without categoryNames or categoryTypes', () => {
+  it('refuses averageTimes without categoryNames or categoryTypes', () => {
     const { tournamentRecord } = mocksEngine.generateTournamentRecord();
 
     const result: ResultType = modifyMatchUpFormatTiming({
@@ -194,11 +194,11 @@ describe('modifyMatchUpFormatTiming', () => {
       matchUpFormat: FORMAT_STANDARD,
       averageTimes: [{ minutes: { default: 100 } }], // no categoryNames or categoryTypes
     });
-    // Should succeed but not add any timing (filtered out)
-    expect(result.success).toEqual(true);
+    // refused, rather than succeeding while writing nothing
+    expect(result.error).toEqual(INVALID_VALUES);
   });
 
-  it('filters out recoveryTimes without categoryNames or categoryTypes', () => {
+  it('refuses recoveryTimes without categoryNames or categoryTypes', () => {
     const { tournamentRecord } = mocksEngine.generateTournamentRecord();
 
     const result: ResultType = modifyMatchUpFormatTiming({
@@ -206,7 +206,7 @@ describe('modifyMatchUpFormatTiming', () => {
       matchUpFormat: FORMAT_STANDARD,
       recoveryTimes: [{ minutes: { default: 30 } }], // no categoryNames or categoryTypes
     });
-    expect(result.success).toEqual(true);
+    expect(result.error).toEqual(INVALID_VALUES);
   });
 
   it('handles multiple tournament records', () => {
