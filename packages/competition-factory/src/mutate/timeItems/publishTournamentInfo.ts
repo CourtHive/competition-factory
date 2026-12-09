@@ -1,7 +1,7 @@
 import { resolveTournamentRecords } from '@Helpers/parameters/resolveTournamentRecords';
 import { addNotice } from '@Global/state/globalState';
 import { getTimeItem } from '@Query/base/timeItems';
-import { isISODateString } from '@Tools/dateTime';
+import { isValidEmbargoDate } from '@Tools/dateTime';
 import { addTimeItem } from './addTimeItem';
 import { isString } from '@Tools/objects';
 
@@ -11,6 +11,7 @@ import { PUBLISH_TOURNAMENT_INFO } from '@Constants/topicConstants';
 import { SUCCESS } from '@Constants/resultConstants';
 import {
   EVENT_NOT_FOUND,
+  INVALID_EMBARGO,
   INVALID_VALUES,
   MISSING_TOURNAMENT_RECORD,
   MISSING_TOURNAMENT_RECORDS,
@@ -32,7 +33,7 @@ import type { TournamentPublishState } from '@Types/viewTypes';
  * including events added later. Publishing information never opens registration: the registration
  * window is `registrationProfile.entriesOpen` / `entriesClose`, and this touches neither.
  *
- * `embargo` (ISO instant) announces on a date: the publish is recorded now and readers withhold the
+ * `embargo` (ISO instant with a timezone indicator, `Z` or `±HH:MM`) announces on a date: the publish is recorded now and readers withhold the
  * tournament until the embargo lifts. The roll-up stays INTENT — `published` is true the moment this is
  * called — and the clock is applied at READ time by `getTournamentVisibleFrom`, so nothing has to run at
  * midnight to make the tournament appear. An embargo already in the past is simply not an embargo.
@@ -47,7 +48,7 @@ type PublishTournamentInfoArgs = {
   /** the publish status written under (default PUBLIC) */
   status?: string;
   eventIds?: string[];
-  /** an ISO instant before which the information is withheld */
+  /** an ISO instant, with a timezone indicator, before which the information is withheld */
   embargo?: string;
 };
 
@@ -91,9 +92,11 @@ export function setTournamentInfoPublishState({
   if (!tournamentRecord) return { error: MISSING_TOURNAMENT_RECORD };
 
   // A malformed embargo is rejected rather than ignored: silently dropping it would publish
-  // IMMEDIATELY something the director asked to withhold until a date.
-  if (embargo !== undefined && !isISODateString(embargo)) {
-    return { error: INVALID_VALUES, context: { embargo } };
+  // IMMEDIATELY something the director asked to withhold until a date. A bare local datetime is
+  // malformed too — it names a different instant on every reader's clock — so the rule is the one
+  // every other publish method applies.
+  if (embargo !== undefined && !isValidEmbargoDate(embargo)) {
+    return { error: INVALID_EMBARGO, context: { embargo } };
   }
 
   if (eventIds !== undefined) {
