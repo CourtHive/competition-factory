@@ -55,6 +55,9 @@ robin: the groups' assignments together); an assignment marked `bye` makes a BYE
 player (SINGLES) or the PAIR participant of the two players (DOUBLES) the team's lineUp assigns to the line's collection
 position; the lineUp is the dual side's, else the draw's lineUps by the team's `participantId`. A
 DOUBLES line's side has a `participantId` only when that PAIR exists: hydration never creates participants.
+**A dual side that holds no team shows no lineUp.** A record written before a departing team took its lineUp with it
+can store one on a side whose team has left; hydration leaves it off that side, so the dual's lines name nobody there,
+and the record is not changed. A side holding a team shows the lineUp it stores, as before.
 
 `sides[].participant` and its `person.personId` come from the tournament's participants, through any participant
 privacy policy: data outside the draw.
