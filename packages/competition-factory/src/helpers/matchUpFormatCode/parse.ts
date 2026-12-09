@@ -354,8 +354,9 @@ function parseMatchFormat(formatstring: string): ParsedFormat | undefined {
   ({ setFormat, finalSetFormat, overtimeFormat, gameFormat, matchUpConstraint } = sectionState);
 
   return buildParsedFormat({
-    setFormat,
-    finalSetFormat,
+    // a set section that failed to parse is `false`: read as absent, as it was
+    setFormat: setFormat || undefined,
+    finalSetFormat: finalSetFormat || undefined,
     overtimeFormat,
     gameFormat,
     matchUpConstraint,
@@ -415,6 +416,20 @@ function parseSectionPart(part: string, state: SectionState): boolean {
   return true;
 }
 
+/** A parsed code's pieces, before they are checked against each other. */
+type ParsedFormatParts = {
+  setFormat?: SetFormat;
+  finalSetFormat?: SetFormat;
+  overtimeFormat?: OvertimeFormat;
+  gameFormat?: GameFormat;
+  matchUpConstraint?: ReturnType<typeof parseMatchUpConstraint>;
+  matchRoot: string;
+  aggregate: boolean;
+  matchMods: string[];
+  bestOf?: number;
+  exactly?: number;
+};
+
 function buildParsedFormat({
   setFormat,
   finalSetFormat,
@@ -426,7 +441,7 @@ function buildParsedFormat({
   matchMods,
   bestOf,
   exactly,
-}): ParsedFormat | undefined {
+}: ParsedFormatParts): ParsedFormat | undefined {
   if (finalSetFormat?.combinedPointTotal) return undefined;
   // a shootout decides a level overtime: only as -F:, and only after -O:
   if (setFormat?.shootout || overtimeFormat?.setFormat?.shootout) return undefined;

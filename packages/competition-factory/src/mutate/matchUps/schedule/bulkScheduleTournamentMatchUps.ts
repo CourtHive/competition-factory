@@ -218,7 +218,10 @@ export function planBulkScheduleTournamentMatchUps({
   return { result, commits };
 }
 
-function detailScheduleOf({ matchUpDetails, schedule, matchUpId }) {
+type DetailScheduleOfArgs = Pick<BulkScheduleMachUpsArgs, 'matchUpDetails' | 'schedule'> & { matchUpId: string };
+
+function detailScheduleOf({ matchUpDetails, schedule, matchUpId }: DetailScheduleOfArgs) {
+  // eslint-disable-next-line @typescript-eslint/prefer-nullish-coalescing -- a falsy detail schedule falls through, as before
   return matchUpDetails?.find((details) => details.matchUpId === matchUpId)?.schedule || schedule;
 }
 
@@ -227,7 +230,7 @@ function detailScheduleOf({ matchUpDetails, schedule, matchUpId }) {
  * several tournaments (`playedOrderOnly`) stops here either way, writing nothing
  */
 type PlayedOrderGateArgs = {
-  scheduleOf: (matchUpId: string) => BatchPlacement['schedule'];
+  scheduleOf: (matchUpId: string) => BatchPlacement['schedule'] | undefined;
   matchUpDependencies?: BulkScheduleMachUpsArgs['matchUpDependencies'];
   drawIdMap: { [drawId: string]: string[] };
   isRequested: (matchUpId: string) => boolean;
@@ -250,10 +253,13 @@ function playedOrderGate({
   scheduleOf,
 }: PlayedOrderGateArgs) {
   if (!playedOrderChecked) {
+    // a matchUp with no schedule (a detail without one, and none for the batch) writes nothing and orders nothing:
+    // its own plan refuses it
     const placements = Object.keys(drawIdMap).flatMap((drawId) =>
-      drawIdMap[drawId]
-        .filter(isRequested)
-        .map((matchUpId) => ({ drawId, matchUpId, schedule: scheduleOf(matchUpId) })),
+      drawIdMap[drawId].filter(isRequested).flatMap((matchUpId) => {
+        const schedule = scheduleOf(matchUpId);
+        return schedule ? [{ drawId, matchUpId, schedule }] : [];
+      }),
     );
     const refusal = checkBatchPlayedOrder({
       matchUpDependencies,
@@ -268,7 +274,8 @@ function playedOrderGate({
 }
 
 type DrawSchedulesArgs = Omit<BulkScheduleMachUpsArgs, 'matchUpIds' | 'matchUpDetails' | 'schedule'> & {
-  scheduleOf: (matchUpId: string) => BatchPlacement['schedule'];
+  /** undefined for a matchUp with no schedule: its plan refuses it */
+  scheduleOf: (matchUpId: string) => MatchUpScheduleRequest | undefined;
   drawDefinition: DrawDefinition;
   drawMatchUps?: MatchUp[];
   lockedMatchUpIds: string[];

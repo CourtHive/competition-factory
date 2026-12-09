@@ -1,13 +1,13 @@
+import { getValidSeedBlocks, isClusteredSeedPattern } from '@Query/drawDefinition/seedGetter';
 import { structureAssignedDrawPositions } from '@Query/drawDefinition/positionsGetter';
-import { getSeedPattern, getValidSeedBlocks } from '@Query/drawDefinition/seedGetter';
 import { getAllStructureMatchUps } from '@Query/matchUps/getAllStructureMatchUps';
-import { getSeedBlocks } from '@Query/drawDefinition/getSeedBlocks';
 import { structuresOf } from '@Helpers/drawTopology/structureMembers';
+import { getSeedBlocks } from '@Query/drawDefinition/getSeedBlocks';
 import { chunkArray, shuffleArray, unique } from '@Tools/arrays';
 import { numericSort } from '@Tools/sorting';
 
 // constants and types
-import { ADJACENT, CLUSTER, CONTAINER, QUALIFYING } from '@Constants/drawDefinitionConstants';
+import { CONTAINER, QUALIFYING } from '@Constants/drawDefinitionConstants';
 import type { DrawDefinition, Structure } from '@Types/tournamentTypes';
 import type { PolicyDefinitions } from '@Types/factoryTypes';
 
@@ -123,7 +123,7 @@ export function getUnseededByePositions({
     // and require a special case to properly calculate bye positions
     const baseDrawSize = relevantDrawPositions.length;
     const { seedBlocks } = getSeedBlocks({
-      cluster: [CLUSTER, ADJACENT].includes(getSeedPattern(seedingProfile)),
+      cluster: isClusteredSeedPattern(seedingProfile),
       participantsCount: baseDrawSize,
     });
     // every seed block is a list of drawPositions (getSeedBlocks declares none)
