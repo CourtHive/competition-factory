@@ -26,7 +26,6 @@ import type { FeedInPolicy } from '@Types/policyShapes';
 import { INVALID_CONFIGURATION, INVALID_VALUES } from '@Constants/errorConditionConstants';
 import { DrawLink, PositionDrawLink, Structure } from '@Types/tournamentTypes';
 import { POLICY_TYPE_FEED_IN } from '@Constants/policyConstants';
-import { WIN_RATIO } from '@Constants/statsConstants';
 import { GEM_SCORE } from '@Constants/tallyConstants';
 import { ResultType } from '@Types/factoryTypes';
 import {
@@ -52,6 +51,7 @@ import {
   SINGLE_ELIMINATION,
   TOP_DOWN,
   WINNER,
+  WIN_RATIO,
 } from '@Constants/drawDefinitionConstants';
 
 type PlayoffTargets = {
