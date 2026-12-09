@@ -25,6 +25,10 @@
 
 - Expect `opponentParticipantInfo` on a participant's matchUp (`getParticipants({ withMatchUps: true, withOpponents: true })`) to be empty while the opponent is undecided. Before, it held one entry with an undefined `participantId`. [#6929](https://github.com/CourtHive/competition-factory/pull/6929)
 
+#### Participant id pools
+
+- Pass one id per created participant when you supply `uuids` to `addEventEntryPairs` (one per pair), `createTeamsFromParticipantAttributes` (one per new team) or `modifyPairAssignment` (one for the new pair), or omit `uuids` to mint. A supplied pool that runs short now refuses the call with `INSUFFICIENT_UUIDS` and writes nothing; 7.x topped it up with minted ids. [#6998](https://github.com/CourtHive/competition-factory/pull/6998)
+
 <!-- part: status -->
 
 ### Status reason codes: keyed input, no positional array
