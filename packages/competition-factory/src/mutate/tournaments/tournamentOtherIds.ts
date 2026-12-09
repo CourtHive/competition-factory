@@ -80,9 +80,9 @@ export function addTournamentOtherId({
  *
  * Pass `null` to clear.
  *
- * Unlike `modifyEvent`'s `eventOtherIds` handling, this validates: an array carrying two
- * `isOrigin` entries, or an entry with no `organisationId`, is rejected rather than
- * stored. The readers stay tolerant either way.
+ * Validated as `modifyEvent`'s `eventOtherIds` is: an array carrying two `isOrigin`
+ * entries, or an entry with no `organisationId`, is rejected rather than stored. The
+ * readers stay tolerant either way.
  */
 export function setTournamentOtherIds({
   tournamentOtherIds,
