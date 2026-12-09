@@ -1,6 +1,8 @@
 /**
  * Unit tests for `unwrap()` (developer-joy #2 throwing variant).
  */
+import tournamentEngine from '@Engines/syncEngine';
+import mocksEngine from '@Assemblies/engines/mock';
 import { describe, expect, it } from 'vitest';
 
 import { EventNotFoundError, FactoryError, InvalidValuesError, MissingTournamentRecordError } from '../errors';
@@ -103,6 +105,48 @@ describe('unwrap', () => {
       unwrap(result, { methodName: 'addEvent' });
     } catch (e) {
       expect((e as FactoryError).methodName).toBe('addEvent');
+    }
+  });
+
+  it("forwards the envelope's top-level context and info onto the thrown error", () => {
+    const result = {
+      error: { code: 'ERR_INVALID_VALUES', message: 'Invalid values' },
+      context: { roundRobinGroupsCount: 31 },
+      info: 'roundRobinGroupsCount out of range',
+    };
+    expect.assertions(3);
+    try {
+      unwrap(result);
+    } catch (e) {
+      expect(e).toBeInstanceOf(InvalidValuesError);
+      expect((e as FactoryError).context).toEqual({ roundRobinGroupsCount: 31 });
+      expect((e as FactoryError).info).toBe('roundRobinGroupsCount out of range');
+    }
+  });
+
+  it("prefers the error's own info over the envelope's top-level info", () => {
+    const result = {
+      error: { code: 'ERR_INVALID_VALUES', message: 'Invalid values', info: 'inner' },
+      info: 'outer',
+    };
+    expect.assertions(1);
+    try {
+      unwrap(result);
+    } catch (e) {
+      expect((e as FactoryError).info).toBe('inner');
+    }
+  });
+
+  it('carries the context of a real engine refusal', () => {
+    mocksEngine.generateTournamentRecord({ setState: true });
+    const result = tournamentEngine.getSeedingThresholds({ participantsCount: 32, roundRobinGroupsCount: 31 });
+    expect(result.context).toBeDefined();
+    expect.assertions(3);
+    try {
+      unwrap(result);
+    } catch (e) {
+      expect(e).toBeInstanceOf(InvalidValuesError);
+      expect((e as FactoryError).context).toEqual(result.context);
     }
   });
 

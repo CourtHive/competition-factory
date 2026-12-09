@@ -13,6 +13,9 @@ import { wrapVenuesReport } from '@Query/reports/wrappers/wrapVenuesReport';
 import mocksEngine from '@Assemblies/engines/mock';
 import { expect, it } from 'vitest';
 
+// constants
+import { MISSING_MATCHUPS } from '@Constants/errorConditionConstants';
+
 /**
  * A REPORT OVER A SPARSE RECORD RENDERS EMPTY CELLS, NEVER `undefined`.
  *
@@ -84,5 +87,7 @@ it.each([
   ['recoveryTime', wrapRecoveryTimeReport],
 ] as [string, (args: any) => any][])('the %s report refuses a record whose play carries no times', (_name, wrap) => {
   const report = wrap({ tournamentRecord: sparseRecord(), parameters: {} });
-  expect(report.error).toEqual('No played matchUps with resolvable times');
+  // an ErrorType, not a bare string: callers read report.error.code
+  expect(report.error).toEqual(MISSING_MATCHUPS);
+  expect(report.info).toEqual('No played matchUps with resolvable times');
 });

@@ -4,7 +4,12 @@ import { requireParams } from '@Helpers/parameters/requireParams';
 import { addNotice } from '@Global/state/globalState';
 
 // constants
-import { INVALID_TIME_ZONE, INVALID_VALUES, TOURNAMENT_CATEGORY_IN_USE } from '@Constants/errorConditionConstants';
+import {
+  INVALID_TIME_ZONE,
+  INVALID_VALUES,
+  MISSING_VALUE,
+  TOURNAMENT_CATEGORY_IN_USE,
+} from '@Constants/errorConditionConstants';
 import { MODIFY_TOURNAMENT_DETAIL } from '@Constants/topicConstants';
 import { TOURNAMENT_RECORD } from '@Constants/attributeConstants';
 import { SUCCESS } from '@Constants/resultConstants';
@@ -155,7 +160,7 @@ export function setTournamentTier({ tournamentRecord, tournamentTier }: SetTourn
 
   if (tournamentTier && typeof tournamentTier === 'object') {
     if (!tournamentTier.system || !tournamentTier.value) {
-      return { error: 'TierClassification requires system and value' };
+      return { error: MISSING_VALUE, info: 'tournamentTier requires system and value' };
     }
     tournamentRecord.tournamentTier = {
       system: String(tournamentTier.system).trim(),

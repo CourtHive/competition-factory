@@ -199,6 +199,7 @@ export const drawDefinitionConstants = {
   LOSER,
 
   AD_HOC,
+  LADDER,
   FEED_IN,
   FLEX_ROUNDS,
   COMPASS,
@@ -209,10 +210,12 @@ export const drawDefinitionConstants = {
   SWISS,
   OLYMPIC,
   KNOCKOUT,
+  ELIMINATION,
   SINGLE_ELIMINATION,
   DOUBLE_ELIMINATION,
 
   CURTIS,
+  CURTIS_CONSOLATION,
   FICSF,
   FICQF,
   FICR16,

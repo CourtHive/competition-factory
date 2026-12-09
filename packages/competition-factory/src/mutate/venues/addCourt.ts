@@ -160,7 +160,8 @@ export function addCourts(params: ACArgs) {
 
 export type AddCourtsArgs = {
   dateAvailability?: Availability[];
-  venueAbbreviationRoot?: string;
+  /** use the venue's venueAbbreviation, numbered, as the court name root */
+  venueAbbreviationRoot?: boolean;
   tournamentRecord: Tournament;
   courtNameRoot?: string;
   courtNames?: string[];
