@@ -12,6 +12,18 @@ import { makeDeepCopy } from '@Tools/makeDeepCopy';
 import { SUCCESS } from '@Constants/resultConstants';
 import { FactoryEngine } from '@Types/factoryTypes';
 
+type MatchUpMethodParams = {
+  [key: string]: unknown;
+  rollbackOnError?: boolean;
+  doNotNotify?: boolean;
+  delayNotify?: boolean;
+};
+type MatchUpResultObject = { [key: string]: unknown; error?: unknown; success?: boolean };
+// a governor method returns a result object, or a bare value (a boolean check, a score string)
+type MatchUpMethodResult = MatchUpResultObject | boolean | number | string | undefined;
+type MatchUpMethod = (params: MatchUpMethodParams) => MatchUpMethodResult;
+type MatchUpGovernor = Record<string, unknown>;
+
 export const matchUpEngine = (() => {
   const engine: FactoryEngine = {
     getState: (params?: Parameters<typeof getState>[0]) => getState(params),
@@ -30,21 +42,22 @@ export const matchUpEngine = (() => {
       setDevContext(contextCriteria);
       return engine;
     },
-    setState: (definition, deepCopyOption, deepCopyAttributes) => {
+    setState: (definition: Parameters<typeof setState>[0], deepCopyOption, deepCopyAttributes) => {
       setDeepCopy(deepCopyOption, deepCopyAttributes);
       const result = setState(definition);
       return processResult(result);
     },
   };
 
-  function processResult(result) {
-    if (result?.error) {
+  function processResult(result: ReturnType<typeof setState>) {
+    if ('error' in result && result.error) {
       engine.error = result.error;
       engine.success = false;
     } else {
       engine.error = undefined;
       engine.success = true;
-      engine.drawId = result.drawId;
+      // the stored match: one given in context carries its drawId, a stored one has none
+      engine.drawId = 'drawId' in result ? result.drawId : undefined;
     }
     return engine;
   }
@@ -59,13 +72,10 @@ export const matchUpEngine = (() => {
   return engine;
 })();
 
-function importGovernors(
-  engine: FactoryEngine,
-  governors: (typeof scoreGovernor | { isValidMatchUpFormat: typeof isValidMatchUpFormat })[],
-) {
+function importGovernors(engine: FactoryEngine, governors: MatchUpGovernor[]) {
   governors.forEach((governor) => {
     Object.keys(governor).forEach((methodName) => {
-      engine[methodName] = (params) => {
+      engine[methodName] = (params?: MatchUpMethodParams) => {
         if (getDevContext()) {
           return invoke(engine, { params, governor, methodName });
         } else {
@@ -86,7 +96,13 @@ function importGovernors(
   });
 }
 
-function invoke(engine: FactoryEngine, { params, governor, methodName }) {
+type InvokeArgs = {
+  params?: MatchUpMethodParams;
+  governor: MatchUpGovernor;
+  methodName: string;
+};
+
+function invoke(engine: FactoryEngine, { params, governor, methodName }: InvokeArgs) {
   engine.error = undefined;
   engine.success = false;
 
@@ -95,23 +111,26 @@ function invoke(engine: FactoryEngine, { params, governor, methodName }) {
 
   const snapshot = params?.rollbackOnError && makeDeepCopy(matchUp, false, true);
 
-  params = {
+  const methodParams: MatchUpMethodParams = {
     ...params,
     matchUpId: matchUp?.matchUpId,
     matchUps,
     matchUp,
   };
 
-  const result = governor[methodName](params);
+  // every score governor member, and the format validator, takes one params object; the caller supplies it unchecked
+  const result = (governor[methodName] as MatchUpMethod)(methodParams);
+  // a bare value has no error or success to read
+  const resultObject: MatchUpResultObject | null | undefined = typeof result === 'object' ? result : undefined;
 
-  if (result?.error) {
+  if (resultObject?.error) {
     if (snapshot) setState(snapshot);
-    return { ...result, rolledBack: !!snapshot };
+    return { ...resultObject, rolledBack: !!snapshot };
   }
 
-  const notify = result?.success && params?.delayNotify !== true && params?.doNotNotify !== true;
+  const notify = resultObject?.success && methodParams.delayNotify !== true && methodParams.doNotNotify !== true;
   if (notify) notifySubscribers();
-  if (notify || !result?.success || params?.doNotNotify) deleteNotices();
+  if (notify || !resultObject?.success || methodParams.doNotNotify) deleteNotices();
 
   return result;
 }

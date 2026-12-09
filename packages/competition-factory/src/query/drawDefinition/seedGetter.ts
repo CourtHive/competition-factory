@@ -340,7 +340,7 @@ function constructPower2Blocks(params: {
   const blocks: SeedBlock[] = [];
 
   const { seedBlocks } = getSeedBlocks({
-    cluster: [CLUSTER, ADJACENT].includes(getSeedPattern(seedingProfile)),
+    cluster: isClusteredSeedPattern(seedingProfile),
     participantsCount: baseDrawSize,
     roundRobinGroupsCount,
   });
@@ -495,9 +495,11 @@ export function getNextSeedBlock(params) {
   // when policy specifies that seedNumbers/seedValues must be unique
   const unplacedSeedNumbers = blockSeedNumbers.filter((seedNumber: number) => !placedSeedNumbers?.includes(seedNumber));
 
+  // a seed number with no participant assigned has no one to place
   const unplacedSeedNumberIds = seedAssignments
     ?.filter((assignment) => unplacedSeedNumbers.includes(assignment.seedNumber))
-    .map((assignment) => assignment.participantId);
+    .map((assignment) => assignment.participantId)
+    .filter((participantId): participantId is string => !!participantId);
 
   const duplicateSeedNumbers = appliedPolicies?.seeding?.duplicateSeedNumbers;
   const allowsDuplicateSeedNumbers = typeof duplicateSeedNumbers === 'boolean' ? duplicateSeedNumbers : true;
@@ -534,7 +536,14 @@ export function getNextSeedBlock(params) {
   }
 }
 
-export function getSeedPattern(seedingProfile) {
+export function getSeedPattern(seedingProfile?: SeedingProfile | SeedingProfileUnion) {
   if (typeof seedingProfile === 'string') return seedingProfile;
   if (typeof seedingProfile === 'object') return seedingProfile.positioning;
+  return undefined;
+}
+
+/** CLUSTER and its synonym ADJACENT keep each seed block's positions together */
+export function isClusteredSeedPattern(seedingProfile?: SeedingProfile | SeedingProfileUnion) {
+  const pattern = getSeedPattern(seedingProfile);
+  return pattern === CLUSTER || pattern === ADJACENT;
 }
