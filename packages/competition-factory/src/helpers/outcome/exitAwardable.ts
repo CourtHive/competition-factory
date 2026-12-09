@@ -146,3 +146,32 @@ export function assignedSeatsHeld({
 function isTeamDual(matchUp?: { sides?: unknown; collectionId?: string }): boolean {
   return !!matchUp?.sides && !matchUp.collectionId;
 }
+
+/**
+ * A LINE'S WINNER IS A TEAM: whether a TEAM line's `winningSide` names a side of its dual that holds no team (no
+ * participant in that seat, and no QUALIFIER placeholder awaiting one). A line result needs a team on the side it is
+ * won by; such a call is refused before anything is written (§ 2 row 33), in both pipelines. A line given a single exit
+ * won by the team present, its opponent's seat not yet reached, is not asked here: the line's own one-participant rule
+ * (`attemptToModifyScore`'s `validToScore`) decides it, as before. Nor is a double exit, which names no winner, nor
+ * a BYE side, whose line results the BYE rule decides (§ 2 row 6: a line may not clinch the dual for a BYE).
+ */
+export function lineWinnerSeatEmpty({
+  dualMatchUp,
+  winningSide,
+}: {
+  dualMatchUp?: { sides?: { sideNumber?: number; participantId?: string; qualifier?: boolean; bye?: boolean }[] };
+  winningSide?: number;
+}): boolean {
+  if (!winningSide || !dualMatchUp) return false;
+  const side = dualMatchUp.sides?.find((candidate) => candidate?.sideNumber === winningSide);
+  // a BYE side is answered by its own rule: a line may not clinch the dual for it (§ 2 row 6, `projectsByeWinner`)
+  return !side?.participantId && !side?.qualifier && !side?.bye;
+}
+
+/** the refusal's detail, the same from both pipelines (`lineWinnerSeatEmpty`) */
+export function lineWinnerSeatEmptyDetail(winningSide?: number) {
+  return {
+    info: 'a TEAM line is won by a team: its winningSide names a side of the dual holding none',
+    context: { winningSide },
+  };
+}

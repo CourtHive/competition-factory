@@ -20,7 +20,7 @@ import { currentReceiptKey, directLoserSeat } from '@Query/matchUps/exitReceiptS
 import { DUAL_TALLY_FORMAT } from '@Query/matchUps/roundRobinTally/dualTallyFormat';
 import { isMatchUpEventType } from '@Helpers/matchUpEventTypes/isMatchUpEventType';
 import { resolveTieFormat } from '@Query/hierarchical/tieFormats/resolveTieFormat';
-import { assignedSeatsHeld, exitAwardable } from '@Helpers/outcome/exitAwardable';
+import { assignedSeatsHeld, exitAwardable, lineWinnerSeatEmpty } from '@Helpers/outcome/exitAwardable';
 import { firstClassOrExtension } from '@Helpers/extensions/firstClassOrExtension';
 import { getDrawPositionWinCount } from '@Query/matchUp/getDrawPositionWinCount';
 import { SETTLE_PASS_LIMITS } from '@Mutate/matchUps/matchUpStatus/settleBounds';
@@ -2212,6 +2212,7 @@ function lineViewOf({
       });
       line = {
         projectsByeWinner: !autoCalcDisabled && projectsByeWinner,
+        winnerSeatEmpty: lineWinnerSeatEmpty({ dualMatchUp, winningSide: request.winningSide }),
         projectedWinningSide: keepsDualDecision ? dualMatchUp.winningSide : projectedWinningSide,
         dualMatchUpId: matchUpTieId,
         dualMatchUpStatus: dualMatchUp.matchUpStatus,

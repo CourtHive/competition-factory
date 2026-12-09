@@ -175,6 +175,8 @@ export type OutcomeView = {
   /** a line of a dual: what the dual projects once this line is written */
   line?: {
     projectsByeWinner?: boolean;
+    /** § 2 row 33: the call's `winningSide` names a side of the dual holding no team (`lineWinnerSeatEmpty`) */
+    winnerSeatEmpty?: boolean;
     dualMatchUpId: string;
     dualMatchUpStatus?: MatchUpStatusUnion;
     dualWinningSide?: number;
