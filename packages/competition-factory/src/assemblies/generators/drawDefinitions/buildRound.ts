@@ -10,7 +10,6 @@ type BuildRoundArgs = {
   roundNumber: number;
   idPrefix?: string;
   isMock?: boolean;
-  uuids?: (string | undefined)[];
   matchUps: MatchUp[];
   nodes?: any[];
 };
@@ -22,7 +21,6 @@ export function buildRound({
   matchUps,
   idPrefix,
   isMock,
-  uuids,
   nodes,
 }: BuildRoundArgs) {
   let index = 0;
@@ -42,7 +40,6 @@ export function buildRound({
       roundPosition,
       roundNumber,
       idPrefix,
-      uuids,
     });
 
     const node = {

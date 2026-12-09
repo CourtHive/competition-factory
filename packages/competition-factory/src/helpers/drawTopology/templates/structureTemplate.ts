@@ -1,4 +1,5 @@
 import { unique } from '@Tools/arrays';
+import { takePooledId } from '@Tools/drawIdPools';
 import { UUID } from '@Tools/UUID';
 
 // constants and types
@@ -54,7 +55,7 @@ export const structureTemplate = ({
   stage,
 }: StructureTemplateArgs) => {
   const structure: any = {
-    structureId: structureId ?? UUID(),
+    structureId: structureId ?? takePooledId('structure') ?? UUID(),
     structureAbbreviation,
     finishingPosition,
     seedAssignments,

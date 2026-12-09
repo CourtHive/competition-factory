@@ -16,7 +16,6 @@ export function generatePagePlayoff({
   idPrefix,
   drawSize,
   isMock,
-  uuids,
 }: {
   finishingPositionOffset?: number;
   structureName?: string;
@@ -25,7 +24,6 @@ export function generatePagePlayoff({
   drawSize: number;
   isMock?: boolean;
   stage?: string;
-  uuids?: string[];
 }) {
   if (drawSize !== 4) {
     return { error: INVALID_CONFIGURATION, info: 'PAGE_PLAYOFF requires exactly 4 participants' };
@@ -39,12 +37,10 @@ export function generatePagePlayoff({
     drawSize: 2,
     matchUpType,
     isMock,
-    uuids,
   });
   const q1Structure = structureTemplate({
     structureName: structureName ? `${structureName} Qualifier 1` : 'Qualifier 1',
     structureAbbreviation: 'Q1',
-    structureId: uuids?.pop(),
     matchUps: q1MatchUps,
     stageSequence: 1,
     matchUpType,
@@ -59,12 +55,10 @@ export function generatePagePlayoff({
     drawSize: 2,
     matchUpType,
     isMock,
-    uuids,
   });
   const eliminatorStructure = structureTemplate({
     structureName: structureName ? `${structureName} Eliminator` : 'Eliminator',
     structureAbbreviation: 'EL',
-    structureId: uuids?.pop(),
     matchUps: eliminatorMatchUps,
     stageSequence: 2,
     matchUpType,
@@ -79,12 +73,10 @@ export function generatePagePlayoff({
     drawSize: 2,
     matchUpType,
     isMock,
-    uuids,
   });
   const q2Structure = structureTemplate({
     structureName: structureName ? `${structureName} Qualifier 2` : 'Qualifier 2',
     structureAbbreviation: 'Q2',
-    structureId: uuids?.pop(),
     stage: PLAY_OFF,
     matchUps: q2MatchUps,
     stageSequence: 3,
@@ -99,12 +91,10 @@ export function generatePagePlayoff({
     drawSize: 2,
     matchUpType,
     isMock,
-    uuids,
   });
   const finalStructure = structureTemplate({
     structureName: structureName ? `${structureName} Final` : 'Final',
     structureAbbreviation: 'F',
-    structureId: uuids?.pop(),
     matchUps: finalMatchUps,
     stage: PLAY_OFF,
     stageSequence: 4,

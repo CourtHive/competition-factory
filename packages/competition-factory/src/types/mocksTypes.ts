@@ -229,6 +229,11 @@ export type MockDrawProfile = Partial<
     addEvent?: boolean;
     eventId?: string;
     publish?: boolean;
+    /**
+     * ids for the participants the draw generates. Never passed to draw generation, whose structure, matchUp and
+     * collection ids come from `structureUuids`, `matchUpUuids` and `tieFormatUuids`, each sized for the draw.
+     */
+    uuids?: string[];
   };
 
 export type MockEventProfile = CompletionOptions & {

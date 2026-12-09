@@ -1056,7 +1056,12 @@ export type GenerateDrawDefinitionArgs = {
   isMock?: boolean;
   random?: () => number;
   targetMatchUpIds?: TargetMatchUpId[];
-  uuids?: string[];
+  /** one id for each structure the generation mints, taken from the end; a pool too short is refused */
+  structureUuids?: string[];
+  /** one id for each matchUp the generation mints (tieMatchUps included), taken from the end; too short is refused */
+  matchUpUuids?: string[];
+  /** one id for each collectionId the tieFormat lacks; a pool too short is refused */
+  tieFormatUuids?: string[];
   drawId?: string;
   event: Event;
 };

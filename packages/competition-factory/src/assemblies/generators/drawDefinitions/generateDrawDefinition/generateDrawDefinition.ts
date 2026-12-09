@@ -15,6 +15,7 @@ import { isAdHocType } from '@Query/drawDefinition/isAdHocType';
 import { generateOrGetExisting } from './generateOrGetExisting';
 import { entriesNotPlacedWarnings } from './entriesNotPlaced';
 import { qualifyingGeneration } from './qualifyingGeneration';
+import { drawIdPoolsRefusal, withDrawIdPools } from '@Tools/drawIdPools';
 import { constantToString } from '@Tools/strings';
 import {
   getFilteredEntries,
@@ -53,10 +54,19 @@ export function generateDrawDefinition(
   // a tieFormat a 7.x record stored on a non-TEAM event or draw is refused, never used or silently ignored
   const storedRefusal = storedNonTeamTieFormatRefusal(params);
   if (storedRefusal) return decorateResult({ result: storedRefusal, stack: 'generateDrawDefinition' });
+  // structure, matchUp and collection ids come from their own pools; the single `uuids` pool that fed all three is
+  // refused. The pools are copies: a structure or matchUp pool too short for the draw refuses once generation ends,
+  // before the caller attaches anything
+  const poolsRefusal = drawIdPoolsRefusal(params);
+  if (poolsRefusal) return decorateResult({ result: poolsRefusal, stack: 'generateDrawDefinition' });
+
   const resolution = resolveDrawCompositionOverrides(params);
   if (resolution.error) return { error: resolution.error };
-  return withDraftWrites(() =>
-    generateDrawDefinitionDraft({ ...params, tournamentRecord: resolution.tournamentRecord }),
+  const tieFormatUuids = params.tieFormatUuids?.slice();
+  return withDrawIdPools(params, () =>
+    withDraftWrites(() =>
+      generateDrawDefinitionDraft({ ...params, tieFormatUuids, tournamentRecord: resolution.tournamentRecord }),
+    ),
   );
 }
 

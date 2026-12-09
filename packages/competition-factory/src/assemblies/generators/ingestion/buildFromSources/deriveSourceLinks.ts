@@ -1,5 +1,6 @@
 import { generateDrawStructuresAndLinks } from '@Generators/drawDefinitions/generateDrawStructuresAndLinks';
 import { positionAssignmentsOf } from '@Helpers/drawTopology/structureMembers';
+import { withDrawIdPools } from '@Tools/drawIdPools';
 
 // constants and types
 import { CONTAINER, DRAW, LOSER, POSITION, ROUND_ROBIN, TOP_DOWN } from '@Constants/drawDefinitionConstants';
@@ -99,18 +100,22 @@ function sizeOf(structure: SourceStructure): number {
 }
 
 function generateTemplate(drawType: string, drawSize: number) {
-  const uuids = Array.from({ length: TEMPLATE_ID_POOL }, (_, index) => `template-${index}`);
+  const structureUuids = Array.from({ length: TEMPLATE_ID_POOL }, (_, index) => `template-${index}`);
+  const matchUpUuids = Array.from({ length: TEMPLATE_ID_POOL }, (_, index) => `template-m-${index}`);
   const drawDefinition: DrawDefinition = { drawId: 'template', structures: [], links: [], entries: [] };
-  const result = generateDrawStructuresAndLinks({
-    drawDefinition,
-    enforceMinimumDrawSize: false,
-    drawTypeCoercion: false,
-    idPrefix: 'template',
-    drawType,
-    drawSize,
-    uuids,
+  let template: ReturnType<typeof generateDrawStructuresAndLinks> | undefined;
+  const result = withDrawIdPools({ structureUuids, matchUpUuids }, () => {
+    template = generateDrawStructuresAndLinks({
+      drawDefinition,
+      enforceMinimumDrawSize: false,
+      drawTypeCoercion: false,
+      idPrefix: 'template',
+      drawType,
+      drawSize,
+    });
+    return template;
   });
-  return result?.error ? undefined : result;
+  return result.error ? undefined : template;
 }
 
 /** map each template structure onto at most one source structure */

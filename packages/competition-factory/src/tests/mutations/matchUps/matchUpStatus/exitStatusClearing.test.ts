@@ -892,7 +892,7 @@ describe('Phase 3: COMPASS multi-hop exit status clearing', () => {
           drawSize: 32,
           drawType: COMPASS,
           idPrefix,
-          uuids: ['a8', 'a7', 'a6', 'a5', 'a4', 'a3', 'a2', 'a1'],
+          structureUuids: ['a8', 'a7', 'a6', 'a5', 'a4', 'a3', 'a2', 'a1'],
         },
       ],
       setState: true,

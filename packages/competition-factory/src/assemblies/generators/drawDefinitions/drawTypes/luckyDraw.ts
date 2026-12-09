@@ -1,6 +1,7 @@
 import { generateMatchUpId } from '@Generators/drawDefinitions/generateMatchUpId';
 import { addFinishingRounds } from '@Query/structure/addFinishingRounds';
 import { buildRound } from '@Generators/drawDefinitions/buildRound';
+import { discardedIds, releasePooledIds } from '@Tools/drawIdPools';
 import { isConvertableInteger, isPowerOf2 } from '@Tools/math';
 import { treeMatchUps } from './eliminationTree';
 import { generateRange } from '@Tools/arrays';
@@ -18,7 +19,6 @@ export function luckyDraw(params: LuckyDrawArgs) {
     idPrefix,
     drawSize,
     isMock,
-    uuids,
   } = params;
 
   if (!isConvertableInteger(drawSize) || ensureInt(drawSize) < 2) {
@@ -44,7 +44,6 @@ export function luckyDraw(params: LuckyDrawArgs) {
     matchUps,
     isMock,
     nodes,
-    uuids,
   }));
   roundNumber++;
 
@@ -63,7 +62,6 @@ export function luckyDraw(params: LuckyDrawArgs) {
         roundPosition: roundPosition,
         roundNumber,
         idPrefix,
-        uuids,
       });
 
       return {
@@ -89,7 +87,10 @@ export function luckyDraw(params: LuckyDrawArgs) {
   });
 
   if (roundLimit) {
-    matchUps = matchUps.filter((matchUp) => matchUp.roundNumber <= roundLimit);
+    const kept = matchUps.filter((matchUp) => matchUp.roundNumber <= roundLimit);
+    // the rounds beyond the limit are not played: their ids go back to a supplied pool
+    if (kept.length < matchUps.length) releasePooledIds('matchUp', discardedIds(matchUps, kept));
+    matchUps = kept;
   }
 
   return { matchUps, roundsCount, roundLimit };

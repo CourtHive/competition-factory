@@ -23,6 +23,7 @@ type DrawSetupArgs = Pick<
   | 'processCodes'
   | 'policyDefinitions'
   | 'appliedPolicies'
+  | 'tieFormatUuids'
 > & { stack?: string };
 
 export function setUpDrawGeneration(params: DrawSetupArgs): ResultType & {
@@ -82,7 +83,10 @@ export function setUpDrawGeneration(params: DrawSetupArgs): ResultType & {
   // collectionIds and the generated lines another, so the lines could not be attributed to their
   // collection and a completed dual stalled at IN_PROGRESS.
   if (tieFormat) {
-    const collectionIdResult = checkTieFormat({ tieFormat: makeDeepCopy(tieFormat, false, true) });
+    const collectionIdResult = checkTieFormat({
+      tieFormat: makeDeepCopy(tieFormat, false, true),
+      uuids: params.tieFormatUuids,
+    });
     if (collectionIdResult.error) return decorateResult({ result: collectionIdResult, stack });
     tieFormat = collectionIdResult.tieFormat;
     params.tieFormat = tieFormat;

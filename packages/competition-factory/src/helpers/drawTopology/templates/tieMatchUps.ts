@@ -1,3 +1,4 @@
+import { takePooledId } from '@Tools/drawIdPools';
 import { generateRange } from '@Tools/arrays';
 import { UUID } from '@Tools/UUID';
 
@@ -50,7 +51,7 @@ export function generateCollectionMatchUps({
   const numberToGenerate = matchUpsLimit ?? matchUpCount ?? 0;
 
   const getMatchUpId = (index: number) => {
-    if (!isMock && !matchUp?.isMock) return uuids?.pop() ?? UUID();
+    if (!isMock && !matchUp?.isMock) return uuids?.pop() ?? takePooledId('matchUp') ?? UUID();
     const collectionId = collectionDefinition?.collectionId;
     // numbered by collection position, so lines added to a collection do not reuse the ids of those already there
     return uuids?.pop() ?? `${matchUp?.matchUpId}-${collectionId}-TMU-${collectionPositionOffset + index + 1}`;

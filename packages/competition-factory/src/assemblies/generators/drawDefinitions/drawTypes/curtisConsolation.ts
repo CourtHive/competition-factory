@@ -24,7 +24,6 @@ type CurtisArgs = {
   drawSize: number;
   idPrefix?: string;
   isMock?: boolean;
-  uuids?: string[];
 };
 
 export function generateCurtisConsolation(params: CurtisArgs) {
@@ -41,7 +40,6 @@ export function generateCurtisConsolation(params: CurtisArgs) {
     drawSize,
     idPrefix,
     isMock,
-    uuids,
   } = params;
 
   const mainParams = {
@@ -50,14 +48,13 @@ export function generateCurtisConsolation(params: CurtisArgs) {
     drawSize,
     idPrefix,
     isMock,
-    uuids,
   };
   const { matchUps, roundsCount: mainDrawRoundsCount } = staggeredEntry
     ? feedInMatchUps(mainParams)
     : treeMatchUps(mainParams);
   const structureName = params.structureName ?? playoffAttributes?.['0']?.name ?? constantToString(MAIN);
   const mainStructure = structureTemplate({
-    structureId: structureId || uuids?.pop(),
+    structureId,
     structureName,
     stageSequence,
     matchUpType,
@@ -74,7 +71,6 @@ export function generateCurtisConsolation(params: CurtisArgs) {
       const stageSequence = index + 1;
       const { consolationStructure } = consolationFeedStructure({
         idPrefix: idPrefix && `${idPrefix}-c${index}`,
-        structureId: uuids?.pop(),
         playoffStructureNameBase,
         playoffAttributes,
         structureNameMap,
@@ -84,7 +80,6 @@ export function generateCurtisConsolation(params: CurtisArgs) {
         drawSize,
         isMock,
         index,
-        uuids,
       });
 
       structures.push(consolationStructure);
@@ -121,7 +116,6 @@ export function generateCurtisConsolation(params: CurtisArgs) {
         : mappedStructureName;
 
       const playoffStructure = structureTemplate({
-        structureId: uuids?.pop(),
         matchUps: playoffMatchUps,
         stageSequence: 2,
         stage: PLAY_OFF,
@@ -162,7 +156,6 @@ function consolationFeedStructure({
   drawSize,
   isMock,
   index,
-  uuids,
 }: CurtisArgs & { roundOffset?: number; index: number }) {
   const consolationDrawPositions = drawSize / (2 * Math.pow(2, roundOffset));
 
@@ -174,7 +167,6 @@ function consolationFeedStructure({
     matchUpType,
     idPrefix,
     isMock,
-    uuids,
   });
   const indexedStructureName =
     (index === 0 && playoffAttributes?.['0-1']?.name) || (index === 1 && playoffAttributes?.['0-3']?.name);

@@ -22,7 +22,6 @@ type FirstRoundLoserConsolationArgs = {
   idPrefix?: string;
   isMock?: boolean;
   stage?: string;
-  uuids?: string[];
 };
 
 export function firstRoundLoserConsolation(params: FirstRoundLoserConsolationArgs) {
@@ -38,7 +37,6 @@ export function firstRoundLoserConsolation(params: FirstRoundLoserConsolationArg
     idPrefix,
     drawSize,
     isMock,
-    uuids,
   } = params;
 
   const mainParams = {
@@ -47,13 +45,12 @@ export function firstRoundLoserConsolation(params: FirstRoundLoserConsolationArg
     drawSize,
     idPrefix,
     isMock,
-    uuids,
   };
   const { matchUps } = staggeredEntry ? feedInMatchUps(mainParams) : treeMatchUps(mainParams);
 
   const mainStructure = structureTemplate({
     structureName: structureName || playoffAttributes?.['0']?.name || constantToString(MAIN),
-    structureId: structureId || uuids?.pop(),
+    structureId,
     stageSequence,
     matchUpType,
     matchUps,
@@ -83,7 +80,6 @@ export function firstRoundLoserConsolation(params: FirstRoundLoserConsolationArg
     const consolationStructure = structureTemplate({
       structureName: consolationStructureName,
       matchUps: consolationMatchUps,
-      structureId: uuids?.pop(),
       stage: CONSOLATION,
       stageSequence: 1,
       matchUpType,
