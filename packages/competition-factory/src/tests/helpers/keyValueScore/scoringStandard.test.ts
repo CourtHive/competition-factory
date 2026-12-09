@@ -303,6 +303,6 @@ it('does not allow more than two digits for set tiebreaks', () => {
     lowSide: 1,
     matchUp,
   });
-  expect(scoredMatchUp.scoreString.trim()).toEqual('7-6(11');
+  expect(scoredMatchUp.scoreString?.trim()).toEqual('7-6(11');
   expect(info).toEqual('tiebreak digit limit');
 });
