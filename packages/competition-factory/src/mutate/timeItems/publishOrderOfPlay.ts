@@ -64,7 +64,7 @@ function validDateEmbargoes(dateEmbargoes: unknown) {
   if (typeof dateEmbargoes !== 'object' || Array.isArray(dateEmbargoes)) {
     return { error: INVALID_VALUES, context: { dateEmbargoes } };
   }
-  for (const [date, embargo] of Object.entries(dateEmbargoes)) {
+  for (const [date, embargo] of Object.entries(dateEmbargoes as Record<string, unknown>)) {
     // the key is matched against matchUp.schedule.scheduledDate, so only the canonical calendar day is accepted
     if (extractDate(date) !== date) return { error: INVALID_VALUES, context: { dateEmbargoes, date } };
     if (!isValidEmbargoDate(embargo)) return { error: INVALID_EMBARGO, context: { date, embargo } };
