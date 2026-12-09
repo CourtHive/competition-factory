@@ -4,10 +4,14 @@ import { addExtension } from '@Mutate/extensions/addExtension';
 import { getAccessorValue } from '@Tools/getAccessorValue';
 import { modifyParticipantsNotice } from '@Mutate/notifications/participantNotifications';
 import { addNotice } from '@Global/state/globalState';
-import { UUID } from '@Tools/UUID';
+import { takeUUID } from '@Tools/UUID';
 
 // constants and types
-import { MISSING_TOURNAMENT_RECORD, NO_PARTICIPANTS_GENERATED } from '@Constants/errorConditionConstants';
+import {
+  INSUFFICIENT_UUIDS,
+  MISSING_TOURNAMENT_RECORD,
+  NO_PARTICIPANTS_GENERATED,
+} from '@Constants/errorConditionConstants';
 import { GROUPING_ATTRIBUTE, GROUPING_VALUE } from '@Constants/extensionConstants';
 import { INDIVIDUAL, TEAM } from '@Constants/participantConstants';
 import { Participant, Tournament } from '@Types/tournamentTypes';
@@ -94,7 +98,7 @@ export function createTeamsFromParticipantAttributes({
     if (!existingTeams.has(value)) existingTeams.set(value, team);
   }
 
-  const uuidPool = [...(uuids ?? [])]; // the caller's list is not consumed
+  const uuidPool = uuids ? [...uuids] : undefined; // the caller's list is not consumed
   const joiningMembers = new Map<Participant, string[]>();
   const leavingMembers = new Map<Participant, Set<string>>();
   let groupedCount = 0;
@@ -127,27 +131,16 @@ export function createTeamsFromParticipantAttributes({
 
     let team = teams.get(attributeValue);
     if (!team) {
-      team = {
-        participantName: teamNames?.[teamIndex] ?? attributeValue,
-        participantId: uuidPool.pop() ?? UUID(),
-        individualParticipantIds: [],
-        participantRole: COMPETITOR,
-        participantType: TEAM,
-      };
-
-      const extension = {
-        value: groupingName,
-        name: GROUPING_ATTRIBUTE,
-      };
-      addExtension({ element: team, extension });
-      addExtension({ element: team, extension: { name: GROUPING_VALUE, value: attributeValue } });
+      team = groupedTeam({ uuidPool, participantName: teamNames?.[teamIndex], groupingName, attributeValue });
       teams.set(attributeValue, team);
-
       teamIndex += 1;
     }
 
     team.individualParticipantIds.push(participantId);
   }
+
+  // a supplied pool is strict (see takeUUID): a team it could not name means the pool ran short; nothing is written yet
+  if ([...teams.values()].some((team) => !team.participantId)) return { error: INSUFFICIENT_UUIDS };
 
   // nothing could be grouped: no participant has a value for the grouping
   if (!groupedCount) return { error: NO_PARTICIPANTS_GENERATED };
@@ -194,4 +187,32 @@ function teamValueOf(team: Participant, memberValues: (string | undefined)[]): s
   let teamValue: string | undefined;
   for (const [value, count] of counts) if (teamValue === undefined || count > counts.get(teamValue)!) teamValue = value;
   return teamValue;
+}
+
+/**
+ * A new team for a grouping value, named by `participantName` or else by the value. Its id is drawn from the caller's
+ * pool (strict when supplied, see takeUUID): a pool that has run dry leaves the id unset, which the caller refuses.
+ */
+function groupedTeam({
+  participantName,
+  attributeValue,
+  groupingName,
+  uuidPool,
+}: {
+  participantName?: string;
+  attributeValue: string;
+  groupingName?: string;
+  uuidPool?: string[];
+}): Participant & { individualParticipantIds: string[] } {
+  // the key order of the team and its extensions is the order a stored record has always had
+  const team: Participant & { individualParticipantIds: string[] } = {
+    participantName: participantName ?? attributeValue,
+    participantId: takeUUID({ uuids: uuidPool }).uuid as string,
+    individualParticipantIds: [],
+    participantRole: COMPETITOR,
+    participantType: TEAM,
+  };
+  addExtension({ element: team, extension: { value: groupingName, name: GROUPING_ATTRIBUTE } });
+  addExtension({ element: team, extension: { name: GROUPING_VALUE, value: attributeValue } });
+  return team;
 }
