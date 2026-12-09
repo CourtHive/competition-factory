@@ -230,7 +230,7 @@ If conflicts are systematic, adjust the policy. These functions write the tourna
 
 ```ts
 // Increase recovery times (writes tournamentRecord.scheduling.timing)
-// an entry must name a category (categoryNames or categoryTypes): one naming none is dropped and nothing changes
+// an entry must name a category (categoryNames or categoryTypes): one naming none is refused (INVALID_VALUES) and nothing is written
 tournamentEngine.modifyMatchUpFormatTiming({
   matchUpFormat: 'SET3-S:6/TB7',
   recoveryTimes: [

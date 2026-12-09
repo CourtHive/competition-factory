@@ -885,7 +885,10 @@ tournamentEngine.autoSeeding({
 
 ### Complex Values with Accessors
 
-When using object scale values, always provide accessor for operations:
+When using object scale values, always provide accessor for operations. An object value is read only at its
+accessor — the one the call passes (`accessor`, or `scaleAttributes.accessor`), else the scale's declared `accessor`
+in `ratingsParameters` (`wtnRating` for WTN). No other property is read in its place, so a custom scale whose values
+are objects, with no declared accessor, needs one passed: without it every value is unrated.
 
 **API Reference:** [autoSeeding](/docs/governors/draws-governor#autoseeding)
 
@@ -924,6 +927,9 @@ import { resolveScaleValueNumber, hasScaleValueNumber } from 'competition-factor
 resolveScaleValueNumber({ utrRating: '12.48' }, { scaleName: 'UTR' }); // 12.48
 resolveScaleValueNumber({ utrRating: '' }, { scaleName: 'UTR' }); // undefined
 resolveScaleValueNumber(0); // 0
+resolveScaleValueNumber({ confidence: 80 }, { scaleName: 'WTN' }); // undefined: WTN is read at wtnRating only
+resolveScaleValueNumber({ rating: 4.5 }, { accessor: 'rating' }); // 4.5
+resolveScaleValueNumber({ rating: 4.5 }); // undefined: no accessor to read it at
 ```
 
 Three properties matter, and each corresponds to a defect this helper exists to

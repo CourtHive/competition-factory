@@ -199,7 +199,7 @@ the top: `WTN`, `BWF` and `USAR` are lower-is-better, while `UTR`, `ELO`, `DUPR`
 squash ratings are higher-is-better. Hardcoding "higher wins" would invert an entire WTN ladder and
 raise no error.
 
-With `dynamicRating`, a factory-maintained `<ratingType>.DYNAMIC` value is preferred and the
+With `dynamicRating` (the ladder policy default; `dynamicRating: false` turns it off), a factory-maintained `<ratingType>.DYNAMIC` value is preferred and the
 published rating is the **starting position** — the same pattern DrawMatic uses, so a club can run a
 rating-ordered ladder without every member holding a current published rating.
 
@@ -316,12 +316,12 @@ in a competition engine.
 
 That leaves two modes, and the default is the first:
 
-**Dynamic (the default).** The factory computes the rating from ladder results, seeding from each
+**Dynamic (the default; the ladder policy's `dynamicRating` unset or `true`).** The factory computes the rating from ladder results, seeding from each
 participant's published rating as a starting position. A validated result updates the
 `<ratingType>.DYNAMIC` scale via the same `generateDynamicRatings` machinery DrawMatic uses, and the
 standing re-derives.
 
-**External.** A provider supplies the ratings. Between updates, the standing keeps its previous
+**External** (`dynamicRating: false` in the ladder policy). A provider supplies the ratings and results never change them. Between updates, the standing keeps its previous
 order and participants can still challenge one another. Factory 8.0 removes the engine's bulk
 refresh route without a public replacement. See the [refreshLadderRatings migration reference](/docs/implementation/records/refreshLadderRatings).
 

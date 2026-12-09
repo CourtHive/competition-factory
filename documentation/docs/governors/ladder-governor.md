@@ -210,8 +210,10 @@ cannot move the standing.
 ### applyLadderMovement
 
 Rearranges the standing after a challenge resolves, and records each changed rank as a dated scale item (the ladder's
-history). The only place a `RANK` standing moves. Under `RATING` ordering it does nothing and says so, since the
-standing is derived from ratings. Writing or clearing a challenge's score, whether through `submitResult` and
+history). The only place a `RANK` standing moves. Under `RATING` ordering no position moves (`moved: false`), since
+the standing is derived from ratings: with the ladder policy's `dynamicRating` (the default), a `RESULT` instead
+updates both participants' `<ratingType>.DYNAMIC` rating and returns `ratingsUpdated: true`; with
+`dynamicRating: false` nothing changes. Writing or clearing a challenge's score, whether through `submitResult` and
 `confirmResult` or through `setMatchUpStatus`, leaves `positionAssignments` as they are.
 
 ```ts

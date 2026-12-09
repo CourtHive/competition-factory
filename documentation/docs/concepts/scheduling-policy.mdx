@@ -35,7 +35,7 @@ tournamentEngine.attachPolicies({
 ### Override Format Timing
 
 :::tip How it Works
-`modifyMatchUpFormatTiming()` writes the tournament record's first-class `scheduling.timing` (an older record's timing extension is removed), which scheduling functions read to override default policy timing for specific formats. It persists at the tournament level and affects all subsequent scheduling operations. Called with an `eventId`, it writes that event's own timing instead. An `averageTimes` or `recoveryTimes` entry must name a category (`categoryNames` or `categoryTypes`): an entry naming none is dropped.
+`modifyMatchUpFormatTiming()` writes the tournament record's first-class `scheduling.timing` (an older record's timing extension is removed), which scheduling functions read to override default policy timing for specific formats. It persists at the tournament level and affects all subsequent scheduling operations. Called with an `eventId`, it writes that event's own timing instead. An `averageTimes` or `recoveryTimes` entry must name a category (`categoryNames` or `categoryTypes`): an entry naming none is refused with `INVALID_VALUES` and nothing is written. A timing for every category belongs in the scheduling policy's `defaultTimes`.
 :::
 
 **API Reference:** [attachPolicies](/docs/governors/policy-governor#attachpolicies)

@@ -112,6 +112,9 @@ engine.setEventDisplay({
 // scheduleDetails are applied to matchUp schedules when usePublishState: true in queries
 ```
 
+A hidden `scheduledTime` stays hidden from the fields derived from it: the published `isoDateString` carries the date
+only, and a time after recovery reckoned from the hidden time is withheld.
+
 **API Reference:** [setEventDisplay](/docs/governors/publishing-governor#seteventdisplay)
 
 ### Privacy by Default

@@ -95,6 +95,14 @@ engine.modifyEvent({
 This dispatches `MODIFY_EVENT`, so any subscriber maintaining a projection of events sees
 the change.
 
+The shape rules above are enforced wherever the array is written: `addEvent`
+(`event.eventOtherIds`), `modifyEvent` (`eventUpdates.eventOtherIds`), and a sanctioning
+`EventProposal` (`createSanctioningRecord`, `addEventProposal`, `updateEventProposal`). A
+value that is not an array, or a second entry carrying `isOrigin`, is refused with
+`INVALID_VALUES`; an entry with no `organisationId` is refused with `MISSING_VALUE`. Nothing
+is written. `activateFromSanctioning` applies the same check to a proposal stored before the
+rule existed, and refuses it without building the record.
+
 ## In the read model
 
 `cast()` and the incremental projection producer both flatten the flagged entry onto the

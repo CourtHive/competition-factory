@@ -442,6 +442,9 @@ const { tournamentRecord } = mocksEngine.generateTournamentRecord({
 });
 ```
 
+The gendered draw generates its own 16 `MALE` participants; the pool keeps the tournament-level `sex`, so the record
+holds 100 `FEMALE` and 16 `MALE` participants, and the first draw's 32 entries are all `FEMALE`.
+
 ### Preventing Draw Generation
 
 Create events without generating the draw structure:

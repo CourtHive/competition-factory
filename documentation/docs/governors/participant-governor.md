@@ -989,7 +989,7 @@ Modifying team assignments has "global" effect, meaning that if a team appears i
 
 ```ts
 const scaleAttributes = {
-  // sortOrder, // optional - absent: lowest scale value first; ANY value (even ASCENDING): highest scale value first
+  // sortOrder, // optional - ASCENDING ('ASC', the default): lowest scale value first; DESCENDING ('DESC'): highest first; any other value is refused (INVALID_VALUES)
   scaleType: RANKING,
   eventType: SINGLES,
   scaleName: 'U18',

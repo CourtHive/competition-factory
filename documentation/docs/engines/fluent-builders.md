@@ -15,24 +15,22 @@ const { eventId, drawIds } = tournamentEngine.build
   .create();
 ```
 
-Compare to the equivalent direct calls:
+Compare to the equivalent direct calls, in the order the builder runs them — entries before the draw, since the draw is generated from the event's entries:
 
 ```ts
 const event = { eventName: 'U16 Singles', eventType: SINGLES_EVENT };
-const addEventResult = tournamentEngine.addEvent({ event });
-const { drawDefinition } = tournamentEngine.generateDrawDefinition({
-  eventId: addEventResult.event.eventId,
-  drawSize: 32,
-  seedsCount: 8,
-});
-tournamentEngine.addDrawDefinition({ eventId: addEventResult.event.eventId, drawDefinition });
+const { eventId } = tournamentEngine.addEvent({ event }).event;
 tournamentEngine.addEventEntries({
-  eventId: addEventResult.event.eventId,
+  eventId,
   participantIds,
   entryStage: MAIN,
   entryStatus: DIRECT_ACCEPTANCE,
 });
+const { drawDefinition } = tournamentEngine.generateDrawDefinition({ eventId, drawSize: 32, seedsCount: 8 });
+tournamentEngine.addDrawDefinition({ eventId, drawDefinition });
 ```
+
+`seedsCount` caps how many seeds are placed; seeds come from the entered participants' scale values. This event has no `category`, so the draw looks for `SEEDING` scale items named for the event (its `eventId`, or `seedingScaleName` when passed): participants with none leave the draw unseeded.
 
 ### Chain methods
 

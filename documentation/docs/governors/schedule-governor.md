@@ -421,6 +421,9 @@ engine.scheduleProfileRounds({
 });
 ```
 
+With no scheduling profile stored, the run writes nothing and returns the result shape of any other run, its maps
+(`scheduledMatchUpIds`, `noTimeMatchUpIds`, ...) empty.
+
 **Dry run**: `dryRun: true` plans exactly as a run would and writes nothing to the records: no schedule, no cleared
 date (a `clearScheduleDates` dry run plans on a cleared copy) and no `autoSchedulingAudit` time item. Its result adds
 `placements`, `{ [date]: { [venueId]: [{ matchUpId, scheduleTime }] } }`: where each matchUp would go, the shape a
@@ -1254,12 +1257,17 @@ Updates the scheduling timing (average and recovery times) for a `matchUpFormat`
 ```ts
 engine.modifyMatchUpFormatTiming({
   matchUpFormat: 'SET3-S:6/TB7', // required
-  averageTimes: [{ minutes: { default: 90 } }], // optional - [{ categoryNames?, categoryTypes?, minutes: { default, ... } }]
-  recoveryTimes: [{ minutes: { default: 60 } }], // optional - same shape as averageTimes
+  averageTimes: [{ categoryNames: ['U18'], minutes: { default: 90 } }], // optional - [{ categoryNames?, categoryTypes?, minutes: { default, ... } }]
+  recoveryTimes: [{ categoryNames: ['U18'], minutes: { default: 60 } }], // optional - same shape as averageTimes
   eventId, // optional - write the event's timing instead of the tournament's
   tournamentId, // optional - only this tournament record
 });
 ```
+
+Each `averageTimes` and `recoveryTimes` entry must name `categoryNames` or `categoryTypes` (an empty list counts as
+neither): an entry naming neither is refused with `INVALID_VALUES`, the entry in `context`, and nothing is written. The
+method has no all-categories form; a timing for every category is a catch-all entry (no `categoryNames` or
+`categoryTypes`) in the scheduling policy's `defaultTimes`, or in its `matchUpAverageTimes` / `matchUpRecoveryTimes`.
 
 With an `eventId`, only the record that holds the event is written; an event no loaded record holds is refused with
 `EVENT_NOT_FOUND` and nothing is written. A tournament-level change sends `modifyTournamentDetail`, an event-level change

@@ -468,7 +468,7 @@ async function updateRankings(eventId) {
 const { timeItem } = tournamentEngine.getTimeItem({
   eventId,
   itemType: 'RETRIEVAL.RANKING.SINGLES.ATP',
-}); // result.error -> MISSING_TIME_ITEMS before the first retrieval is recorded
+}); // no timeItem (info: NOT_FOUND) before the first retrieval is recorded
 
 const lastUpdate = timeItem ? new Date(timeItem.itemValue) : null;
 const hoursSinceUpdate = lastUpdate ? (Date.now() - lastUpdate.getTime()) / (1000 * 60 * 60) : Infinity;

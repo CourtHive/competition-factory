@@ -111,6 +111,16 @@ Because of that, **a caller that supplies a pool must check the returned error**
 mutation that ignores it turns an exhausted pool into a silent no-op write — strictly
 worse than minting.
 
+The rule holds wherever a mutation creates entities from a pool, and the shortfall is
+found before anything is written:
+
+- `generateFlightProfile` takes one id per flight: a pool shorter than `flightsCount`, an
+  empty one included, returns `INSUFFICIENT_UUIDS`.
+- `addEventEntryPairs` (one per pair), `createTeamsFromParticipantAttributes` (one per new
+  team) and `modifyPairAssignment` (one for the new pair) take one id per participant they
+  create: a short pool returns `INSUFFICIENT_UUIDS` and writes nothing.
+- Draw generation takes a pool per kind of id (below).
+
 ### Draw generation: one pool per kind of id
 
 A draw mints three kinds of id, each from its own pool: **`structureUuids`** (one per

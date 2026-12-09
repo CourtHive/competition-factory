@@ -40,7 +40,8 @@ The **Voluntary Consolation Policy** (`POLICY_TYPE_VOLUNTARY_CONSOLATION`) contr
 - **winsLimit**: the most main-draw wins an eligible participant may have; `0` admits only participants with no wins.
   Unset is no limit.
 - **matchUpsLimit**: the most matchUps an eligible participant may have in the MAIN and PLAY_OFF stages. A walkover
-  counts; a matchUp whose status is in `excludedMatchUpStatuses` does not.
+  counts; a matchUp whose status is in `excludedMatchUpStatuses` does not. `0` is a limit (no participant is
+  eligible); unset is no limit.
 - **requireLoss** / **requirePlay**: both default to `true`, so a participant still in the draw, or one who has not
   played, is not eligible. Under `requirePlay` a participant must have played at least one considered matchUp: a
   `WALKOVER` or `DOUBLE_WALKOVER` is not play, nor is a matchUp whose status is in `excludedMatchUpStatuses`. A
@@ -52,7 +53,8 @@ The **Voluntary Consolation Policy** (`POLICY_TYPE_VOLUNTARY_CONSOLATION`) contr
   opposite ends. `finishingRound` counts back from the final (final = 1, semifinal = 2, quarterfinal = 3), so
   `finishingRoundLimit: 3` considers the quarterfinals and earlier: a semifinal or final loser has no considered loss
   and is not eligible. `roundNumberLimit: 2` considers rounds 1 and 2 only. In a completed 32 draw,
-  `finishingRoundLimit: 3` admits 28 (16 + 8 + 4) and `roundNumberLimit: 2` admits 24.
+  `finishingRoundLimit: 3` admits 28 (16 + 8 + 4) and `roundNumberLimit: 2` admits 24. Like `matchUpsLimit`, a limit
+  of `0` is read as a limit, not as no limit: omit it for no limit.
 
 ---
 

@@ -542,7 +542,7 @@ const { eligibleParticipants } = engine.getEligibleVoluntaryConsolationParticipa
   includeQualifyingStage: false, // optional - allow losers in qualifying
   finishingRoundLimit: 3, // optional number - limits considered matchUps by finishingRound, e.g. 3 doesn't consider past QF
   roundNumberLimit: 2, // optional number - considers only rounds 1..roundNumberLimit
-  matchUpsLimit: 1, // optional number - limits the number of considered matchUps; works in tandem with excludedMatchUpStatuses
+  matchUpsLimit: 1, // optional number - limits the number of considered matchUps; works in tandem with excludedMatchUpStatuses; 0 (here or for roundNumberLimit) is a limit, unset = no limit
   winsLimit: 0, // optional number - most wins an eligible participant may have; 0 = no wins, unset = no limit
   requireLoss: true, // optional boolean - defaults to true; if false then all participants who have played and appear in MAIN draw are considered
   requirePlay: true, // optional boolean - defaults to true: only participants who have played at least one considered matchUp (a WALKOVER or DOUBLE_WALKOVER is not play); if false then both participants of a DOUBLE_WALKOVER count as losers, and with requireLoss: false and allEntries: true all entries are considered
@@ -1280,8 +1280,10 @@ const { hasVariance, variance } = drawsGovernor.getMatchUpFormatVariance({ drawD
 ## getTimeItem
 
 Returns the latest `timeItem` of `itemType` on one element: the participant when `participantId` is given, else the draw
-(`drawId`), else the event (`eventId`), else the tournament. `info: NOT_FOUND` when the element holds no matching item;
-`error: MISSING_TIME_ITEMS` when it holds no `timeItems` at all. See examples: [Retrieving Time Items](../concepts/timeItems.md#retrieving-time-items), [External Ranking Integration](../concepts/timeItems.md#external-ranking-integration).
+(`drawId`), else the event (`eventId`), else the tournament. `info: NOT_FOUND`, with no error, when the element holds
+no matching item, or no `timeItems` at all; test `timeItem` rather than `error`. `itemType` is required: a call without
+it is refused with `MISSING_VALUE`. `error: MISSING_TIME_ITEMS` is returned only when the element's `timeItems` is not
+a list. See examples: [Retrieving Time Items](../concepts/timeItems.md#retrieving-time-items), [External Ranking Integration](../concepts/timeItems.md#external-ranking-integration).
 
 ```ts
 const { timeItem, info, error } = engine.getTimeItem({
@@ -1289,7 +1291,7 @@ const { timeItem, info, error } = engine.getTimeItem({
   itemSubTypes: ['U18'], // optional - the item must carry one of these subTypes
   eventId, // optional
 });
-// an event holding no timeItems at all: error -> MISSING_TIME_ITEMS
+// an event holding no timeItems at all: no timeItem, info -> NOT_FOUND
 ```
 
 Or call without engine:
@@ -1303,7 +1305,7 @@ const { timeItem, info, error } = queryGovernor.getTimeItem({
   element: drawDefinition, // optional - arbitrary element, e.g. participant
   // or, in place of element: drawDefinition, event or tournamentRecord (with participantId, the participant it holds)
 });
-// an element holding no timeItems at all: error -> MISSING_TIME_ITEMS
+// an element holding no timeItems at all: no timeItem, info -> NOT_FOUND
 ```
 
 ---

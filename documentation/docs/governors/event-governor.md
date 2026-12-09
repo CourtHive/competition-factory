@@ -243,7 +243,7 @@ const tieFormat = {
 };
 
 const { events } = engine.generateEventsFromTieFormat({
-  tieFormat, // required - each collectionDefinition must carry its collectionId
+  tieFormat, // required - collectionDefinitions without a collectionId are given one
   addEntriesFromTeams: false, // optional - enter the members of the tournament's TEAM participants in each event, by gender
   entryStatus: DIRECT_ACCEPTANCE, // optional - the entryStatus of those entries (DOUBLES events take UNGROUPED); defaults to DIRECT_ACCEPTANCE
   // uuids, // optional - ids for the generated events
@@ -255,7 +255,10 @@ engine.addGeneratedEvents({ events });
 **Purpose:** Automatically create event structure for team competitions from tieFormat.
 
 A call without a `tieFormat` is refused (`INVALID_VALUES`): the factory holds no named formats, so `tieFormatName` is
-not an input. Earlier releases built a named format from it.
+not an input. Earlier releases built a named format from it. A catalogue format, as `resolveTieFormat(name)` from
+`@courthive/competition-catalogue` returns it, is accepted as is: collectionIds it lacks are minted on a copy before it
+is validated (`validateTieFormat` itself still requires them). The generated events carry no collectionIds, so `uuids`
+feeds only the eventIds.
 
 ---
 
@@ -634,6 +637,9 @@ engine.setEventDisplay({
   eventId,
 });
 ```
+
+A hidden attribute stays hidden from the fields derived from it: with `scheduledTime: false`, a published schedule's
+`isoDateString` is refigured from the date alone, and a time after recovery reckoned from the hidden time is withheld.
 
 ---
 

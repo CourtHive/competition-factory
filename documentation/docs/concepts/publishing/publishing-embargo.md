@@ -212,6 +212,9 @@ This validation is applied in all publishing methods that accept embargo values:
 - `publishEvent` — validates embargo in `publishingDetail`, `stageDetails`, `structureDetails`, and `scheduledRounds`
 - `publishOrderOfPlay` — validates the top-level `embargo` parameter and each date's `dateEmbargoes` value
 - `publishParticipants` — validates the top-level `embargo` parameter
+- `publishTournamentInfo` — validates the top-level `embargo` parameter
+
+An embargo that is absent (`undefined` or `null`) means no embargo. Any other value that is not a valid timestamp — an empty string included — is refused with `INVALID_EMBARGO` and nothing is published: ignoring it would publish immediately what the caller asked to withhold.
 
 ```ts
 // ✓ Valid embargo values
@@ -223,6 +226,7 @@ This validation is applied in all publishing methods that accept embargo values:
 '2024-06-15T10:00:00'; // No timezone indicator
 '2024-06-15'; // Date only
 'June 15, 2024'; // Non-ISO format
+''; // Empty string — omit embargo (or pass null) for none
 ```
 
 **Why this matters:** A bare `'2024-06-15T10:00:00'` is interpreted differently depending on the runtime's local timezone. A client in EST setting an embargo would have that embargo interpreted 5 hours earlier by a server running in UTC. Requiring timezone context makes embargo behavior identical regardless of where the code executes.

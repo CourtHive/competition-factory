@@ -323,6 +323,8 @@ const { participants } = mocksEngine.generateParticipants({
 });
 ```
 
+The ids are used in order, one per generated participant. For `PAIR` and `TEAM` participants, each group's members take their ids before the group itself: two pairs from `['a', 'b', 'c', 'd', 'e', 'f']` are `c` (members `a`, `b`) and `f` (members `d`, `e`). The caller's array is not modified, and participants beyond the end of the list get generated ids.
+
 ### Pre-defined Person IDs
 
 ```ts
@@ -365,6 +367,8 @@ const { participants } = mocksEngine.generateParticipants({
   valuesInstanceLimit: 5, // Max 5 participants can share any value
 });
 ```
+
+The limit takes precedence over `nationalityCodesCount`: with `participantsCount: 100`, `valuesInstanceLimit: 5` and `nationalityCodesCount: 2`, the participants are spread across 20 nationality codes (`participantsCount / valuesInstanceLimit`, rounded up), so no code is shared by more than 5.
 
 ## Integration with Tournaments
 

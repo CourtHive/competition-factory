@@ -62,7 +62,7 @@ tournamentEngine.setTournamentTier({
 tournamentEngine.setTournamentTier({ tournamentTier: null });
 ```
 
-The mutation validates that both `system` and `value` are present and trims whitespace. `numericRank` is optional.
+The mutation validates that both `system` and `value` are present, refusing a tier missing either with `MISSING_VALUE`, and trims whitespace. `numericRank` is optional.
 
 ## Ranking Points Integration
 

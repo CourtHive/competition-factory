@@ -194,7 +194,8 @@ The returned `rounds` array contains objects with the following properties:
 | `needsLuckySelection`      | `boolean` | Whether this round is complete, is a pre-feed round, and the next round has an open position                                                                |
 | `nextRoundHasOpenPosition` | `boolean` | Whether the subsequent round has an unfilled draw position                                                                                                  |
 | `requiredLuckyLoserCount`  | `number`  | Number of lucky losers this round contributes to the next round (1 for default cascade; 0+ derived from the explicit `roundProfile` extension when present) |
-| `eligibleLosers`           | `array`   | Ranked list of losers (only present when `needsLuckySelection` is true)                                                                                     |
+| `eligibleLosers`           | `array`   | Ranked list of losers (only present on a pre-feed round)                                                                                                    |
+| `excludedLosers`           | `array`   | Losers by `WALKOVER` or `DEFAULTED` (same entry shape; present with `eligibleLosers`): never ranked and never selectable as lucky losers                    |
 
 Each entry in `eligibleLosers` contains:
 
@@ -237,7 +238,7 @@ The `luckyDrawAdvancement` method:
 - Validates that the draw is a lucky draw.
 - Verifies the specified round is complete. A round that does not need a lucky selection is not refused: its winners
   are advanced with no lucky loser.
-- When the round needs a lucky selection, confirms each provided participant is an eligible loser from that round, with no duplicates, and that the count matches `requiredLuckyLoserCount`.
+- When the round needs a lucky selection, confirms each provided participant is an eligible loser from that round, with no duplicates, and that the count matches `requiredLuckyLoserCount`. A loser by walkover or default (in `excludedLosers`) is refused with `INVALID_VALUES` and nothing is written.
 - Places each participant into an open draw position in the next round using the half/quarter-avoidance placement algorithm described above.
 
 ### Calculating Match Margin

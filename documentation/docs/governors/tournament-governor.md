@@ -290,8 +290,8 @@ const tournamentRecord = tournamentGovernor.createTournamentRecord({
 ```
 
 To create a record and load it into an engine in one step, call `engine.newTournamentRecord(params)`, which returns
-`{ success, tournamentId }`. Called through an engine, `createTournamentRecord` with a `tournamentId` is refused with
-`MISSING_TOURNAMENT`: the engine looks for that tournament in its state.
+`{ success, tournamentId }`. Called through an engine, `createTournamentRecord` returns the record, as the governor
+does, and its `tournamentId` names the record to be created; it is not looked up in the engine's state.
 
 **Purpose:** Initialize a new tournament.
 

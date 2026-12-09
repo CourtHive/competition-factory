@@ -1097,9 +1097,9 @@ engine.publishTournamentInfo({
 });
 ```
 
-Unknown `eventIds` are refused with `EVENT_NOT_FOUND` and nothing is written. A malformed `embargo` is
-refused with `INVALID_VALUES` rather than ignored — dropping it would publish immediately what was meant
-to be withheld. Emits `PUBLISH_TOURNAMENT_INFO`.
+Unknown `eventIds` are refused with `EVENT_NOT_FOUND` and nothing is written. An `embargo` without a timezone
+indicator, or otherwise invalid (an empty string included), is refused with `INVALID_EMBARGO` rather than ignored —
+dropping it would publish immediately what was meant to be withheld. Omit `embargo` (or pass `null`) for none. Emits `PUBLISH_TOURNAMENT_INFO`.
 
 ### Embargo — announcing on a date
 

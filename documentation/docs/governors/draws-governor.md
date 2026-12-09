@@ -2062,7 +2062,7 @@ const { isLuckyDraw, rounds } = tournamentEngine.getLuckyDrawRoundStatus({
 });
 ```
 
-**Returns:** `rounds` is an array of round info objects containing `roundNumber`, `isComplete`, `isPreFeedRound`, `needsLuckySelection`, `advancingWinners`, and `eligibleLosers` (with margin/ratio data for ranking losers). A round with LOSER links to consolidation or playoff structures also carries `consolidationLinks`, describing each. `isLuckyDraw` is `false` (and `rounds` empty) when the structure is not a LUCKY_DRAW.
+**Returns:** `rounds` is an array of round info objects containing `roundNumber`, `isComplete`, `isPreFeedRound`, `needsLuckySelection`, `advancingWinners`, and, on a pre-feed round, `eligibleLosers` (with margin/ratio data for ranking losers) and `excludedLosers` (losers by `WALKOVER` or `DEFAULTED`, never ranked or selectable). A round with LOSER links to consolidation or playoff structures also carries `consolidationLinks`, describing each. `isLuckyDraw` is `false` (and `rounds` empty) when the structure is not a LUCKY_DRAW.
 
 ---
 

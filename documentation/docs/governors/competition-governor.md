@@ -170,7 +170,7 @@ Unlinks a specific tournament from other tournaments loaded in state by removing
 
 - Removes tournamentId from `linkedTournamentIds` in other tournaments
 - Removes `linkedTournamentIds` from the unlinked tournament (and any legacy extension)
-- If only 1 linked tournament remains, it is no longer linked to any other (`getLinkedTournamentIds` reports `[]` for it)
+- If only 1 linked tournament remains, it is no longer linked to any other: its `linkedTournamentIds` is removed from its record too, and `getLinkedTournamentIds` reports `[]` for it
 - Preserves links between remaining tournaments (if 2+)
 
 **Examples:**
@@ -211,6 +211,7 @@ await competitionEngine.unlinkTournament({
 
 const { linkedTournamentIds: remaining } = await competitionEngine.getLinkedTournamentIds();
 console.log(remaining['main-draw-id']); // [] (can't be linked to only yourself)
+console.log(competitionEngine.getTournament({ tournamentId: 'main-draw-id' }).tournamentRecord.linkedTournamentIds); // undefined
 
 // Error handling
 result = await competitionEngine.unlinkTournament({
@@ -246,7 +247,7 @@ await competitionEngine.unlinkTournament({
 - Tournament must exist in state
 - Modifies `linkedTournamentIds` across all affected tournaments
 - When 2 tournaments remain after unlinking, they stay linked to each other
-- When 1 tournament remains after unlinking, it is no longer linked to any other (can't self-link)
+- When 1 tournament remains after unlinking, it is no longer linked to any other (can't self-link): its `linkedTournamentIds` is cleared
 - Unlinked tournament's `linkedTournamentIds` is always removed
 - Does not remove tournament from state - only removes links
 - Safe to call on already unlinked tournaments (idempotent)

@@ -190,7 +190,7 @@ engine.addMutationLock({
 });
 ```
 
-Expired locks are cleaned up lazily (removed when encountered during a lock check) and can also be proactively removed with `cleanExpiredMutationLocks`.
+Only an ISO `expiresAt` at or before the current time expires a lock: a lock whose `expiresAt` is `null` or absent is permanent, so a permanent lock stays permanent after the record is reloaded (a `setState` deep copy drops the `null`). Expired locks are cleaned up lazily (removed when encountered during a lock check) and can also be proactively removed with `cleanExpiredMutationLocks`.
 
 ---
 
@@ -239,7 +239,7 @@ type AddMutationLockParams = {
 };
 ```
 
-**Upsert behavior**: If a lock already exists on the same scope with the **same token**, the lock is updated (expiresAt, methods). If the token is **different**, `MUTATION_LOCK_EXISTS` is returned.
+**Upsert behavior**: If a lock already exists on the same scope with the **same token**, the lock is updated (expiresAt, methods). If the token is **different**, `MUTATION_LOCK_EXISTS` is returned and nothing is written (expired locks are pruned from the record only when the call succeeds).
 
 ---
 

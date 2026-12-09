@@ -121,7 +121,8 @@ Stored as: `tournamentRecord.scheduling.timing` for the tournament; an event's o
 `scheduleTiming` extension on the event
 
 Purpose: Overrides policy-defined timing for specific matchUp formats, as `modifyMatchUpFormatTiming` writes it
-(the scheduling policy's shapes; an entry naming no `categoryNames` / `categoryTypes` is dropped).
+(the scheduling policy's shapes; a call with an entry naming no `categoryNames` / `categoryTypes` is refused with
+`INVALID_VALUES` and writes nothing).
 
 ```ts
 const scheduling = {

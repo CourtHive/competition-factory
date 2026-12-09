@@ -143,6 +143,9 @@ When `enforceCategory: true`, validates participants against event category cons
 - Participant must have rating matching `category.ratingType`
 - Rating value must fall within `ratingMin`/`ratingMax` range
 - Uses most recent rating from participant's scale items
+- An object rating (`{ wtnRating: 8 }`) is read through the rating type's accessor (`wtnRating` for WTN) and judged as
+  that number; one from which no number can be read is refused
+- A rating of `0` is a rating, not a missing one
 
 **Rejection Response**:
 
@@ -336,10 +339,10 @@ Calculates the number of seeds allowed for a draw based on entries count and see
 
 ```ts
 const { entries, stageEntries, seedsCount } = engine.getEntriesAndSeedsCount({
-  policyDefinitions: POLICY_SEEDING_DEFAULT, // optional - seeding policy
+  policyDefinitions: POLICY_SEEDING_DEFAULT, // optional - without it the seeding policy attached to the draw, event or tournament is used
   drawDefinition, // optional - draw context
   drawSize: 16, // optional - override calculated draw size
-  stage: MAIN, // required - MAIN or QUALIFYING
+  stage: MAIN, // optional - MAIN or QUALIFYING; without it every stage's entries are counted
   event, // required - event context
   drawId, // optional
 });
@@ -362,10 +365,11 @@ console.log(`${stageEntries.length} entries, ${seedsCount} seeds allowed`);
 
 **Seeding Policy Logic:**
 
-- Checks policy definition for seedsCountThresholds
+- Uses `policyDefinitions` when passed; otherwise the seeding policy attached to the draw, event or tournament
+- Checks the policy's seedsCountThresholds
 - Matches entries count to threshold ranges
 - Returns maximum seeds allowed for that range
-- Falls back to standard seeding rules if no policy
+- With no seeding policy passed or attached, refuses with `INVALID_POLICY_DEFINITION`
 
 **Use Cases:**
 

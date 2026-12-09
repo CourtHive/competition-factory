@@ -417,7 +417,7 @@ Rows are sorted worst experience first â€” largest deficit, then longest wait â€
 
 ```ts
 // the report reads played matchUps with times: here the played round 1 matchUp is given its times
-// (with none, result.error is the string 'No played matchUps with resolvable times')
+// (with none, result.error is MISSING_MATCHUPS, and result.info 'No played matchUps with resolvable times')
 const [played] = tournamentEngine.allTournamentMatchUps({
   matchUpFilters: { drawIds: [drawId], matchUpStatuses: [COMPLETED] },
 }).matchUps;
@@ -490,7 +490,7 @@ There is no weighted "experience index". One would invent an authority the data 
 
 ```ts
 // the report reads played matchUps with times: here the played round 1 matchUp is given its times
-// (with none, result.error is the string 'No played matchUps with resolvable times')
+// (with none, result.error is MISSING_MATCHUPS, and result.info 'No played matchUps with resolvable times')
 const [played] = tournamentEngine.allTournamentMatchUps({
   matchUpFilters: { drawIds: [drawId], matchUpStatuses: [COMPLETED] },
 }).matchUps;

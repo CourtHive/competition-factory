@@ -83,6 +83,9 @@ if (result.error) {
 - Participant must have a rating matching `category.ratingType`
 - Rating value must fall within `ratingMin`/`ratingMax` range
 - Uses the most recent rating from participant's scale items
+- An object rating (`{ wtnRating: 8 }`) is read through the rating type's accessor (`wtnRating` for WTN) and judged as
+  that number; one from which no number can be read is refused
+- A rating of `0` is a rating, not a missing one
 - Event type (SINGLES/DOUBLES/TEAM) is matched for rating context
 
 ### Age Validation Examples
