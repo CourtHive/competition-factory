@@ -26,7 +26,7 @@ export function resolveTieFormat({ drawDefinition, structure, matchUp, event }: 
         structure,
         event,
       }) ||
-      getObjectTieFormat(drawDefinition) ||
+      getObjectTieFormat(drawDefinition, event) ||
       getObjectTieFormat(event),
   };
 }

@@ -83,7 +83,7 @@ export function getTieFormat({
         structure,
         event,
       }) ||
-      getObjectTieFormat(drawDefinition) ||
+      getObjectTieFormat(drawDefinition, event) ||
       getObjectTieFormat(event);
   } else if (drawDefinition && structureId) {
     if (!structure) {
@@ -98,10 +98,10 @@ export function getTieFormat({
         structure,
         event,
       }) ||
-      getObjectTieFormat(drawDefinition) ||
+      getObjectTieFormat(drawDefinition, event) ||
       getObjectTieFormat(event);
   } else {
-    tieFormat = getObjectTieFormat(drawDefinition) || getObjectTieFormat(event);
+    tieFormat = getObjectTieFormat(drawDefinition, event) || getObjectTieFormat(event);
   }
 
   if (!tieFormat) return decorateResult({ result: { error: MISSING_TIE_FORMAT }, stack });
