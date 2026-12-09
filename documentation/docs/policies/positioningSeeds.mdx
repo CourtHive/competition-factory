@@ -24,15 +24,15 @@ of different eights, for instance). In **USTA** draws there is always an even se
 the top half of of a draw at the top of position groups, and seeded positions in the bottom half of a draw
 at the bottom of position groups.
 
-`seedingProfile.groupSeedingThreshold` will set seedValue to lowest value within all groups where seedNumber is > threshold
+`seedingProfile.groupSeedingThreshold` sets the seedValue of every seed whose seedNumber is >= threshold to the lowest seedNumber within that seed's own seed group (with a threshold of 6, seeds 5-8 all get seedValue 5)
 
 ### Seed Blocks
 
 A Seed Block is a grouping of positions used for placement of seeded participants.
 For a typical **ITF** elimination structure with a draw size of 32, the seed blocks follow the pattern:
 
-```js
-[1], [32], [9, 24], [8, 16, 17, 25], ...
+```ts
+const seedBlocks = [[1], [32], [9, 24], [8, 16, 17, 25] /* , ... */];
 ```
 
 The first and second seeds are always in their own seed block, which means participants with these seed assignments have fixed positions.

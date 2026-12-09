@@ -44,7 +44,7 @@ The **Progression Policy** (`POLICY_TYPE_PROGRESSION`) controls automated behavi
 
 ## Default Policy
 
-```js
+```ts
 import { fixtures } from 'competition-factory';
 const { POLICY_PROGRESSION_DEFAULT } = fixtures.policies;
 
@@ -65,7 +65,7 @@ const { POLICY_PROGRESSION_DEFAULT } = fixtures.policies;
 
 ### BYE Propagation (default: true)
 
-```js
+```ts
 // When a first-round matchUp is a DOUBLE_WALKOVER or DOUBLE_DEFAULT:
 // neither competitor advances, and neither is a loser who can be fed into a connected structure
 // the position that loser would have taken becomes a BYE, and its opponent advances through it
@@ -84,7 +84,7 @@ only the position in the CONNECTED structure.
 
 ### Produced Exits (doubleExitPropagateBye: false)
 
-```js
+```ts
 // When a first-round matchUp is a DOUBLE_WALKOVER or DOUBLE_DEFAULT:
 // the position its loser would have taken receives a produced WALKOVER or DEFAULTED instead of a BYE
 // (may award ranking points, depending on the provider's rules)
@@ -118,7 +118,7 @@ to state the setting. `TEMPLATE_PROGRESSION_USTA`, published by the catalogue pa
 `POLICY_PROGRESSION_DEFAULT` with `doubleExitPropagateBye: false` and nothing else changed. Attach it beside `TEMPLATE_SCORING_USTA`,
 which turns exit propagation on:
 
-```js
+```ts
 import { TEMPLATE_PROGRESSION_USTA, TEMPLATE_SCORING_USTA } from '@courthive/competition-catalogue';
 import { fixtures } from 'competition-factory';
 
@@ -137,7 +137,7 @@ tournamentEngine.attachPolicies({
 
 ### Manual Placement (default: false)
 
-```js
+```ts
 // Default: tournament directors manually place qualifiers
 const manualPlacement = {
   [POLICY_TYPE_PROGRESSION]: {
@@ -153,7 +153,7 @@ const manualPlacement = {
 
 ### Automatic Placement (autoPlaceQualifiers: true)
 
-```js
+```ts
 // Qualifiers automatically placed when qualifying completes
 const autoPlacement = {
   [POLICY_TYPE_PROGRESSION]: {
@@ -185,7 +185,7 @@ tournamentEngine.attachPolicies({
 
 ### Replacement on winningSide Change
 
-```js
+```ts
 const replacementPolicy = {
   [POLICY_TYPE_PROGRESSION]: {
     policyName: 'Auto Replacement',
@@ -202,7 +202,7 @@ const replacementPolicy = {
 
 ### Removal on winningSide Cleared
 
-```js
+```ts
 const removalPolicy = {
   [POLICY_TYPE_PROGRESSION]: {
     policyName: 'Auto Removal',
@@ -219,7 +219,7 @@ const removalPolicy = {
 
 ### Combined Replacement and Removal
 
-```js
+```ts
 const fullAutomation = {
   [POLICY_TYPE_PROGRESSION]: {
     policyName: 'Full Qualifier Automation',
@@ -240,7 +240,7 @@ tournamentEngine.attachPolicies({
 
 ### ITF Event With BYE Propagation
 
-```js
+```ts
 import { policyConstants } from 'competition-factory';
 const { POLICY_TYPE_PROGRESSION } = policyConstants;
 
@@ -260,7 +260,7 @@ tournamentEngine.attachPolicies({
 
 ### Automated Tournament System
 
-```js
+```ts
 // Fully automated progression for online tournament platform
 const automatedProgressionPolicy = {
   [POLICY_TYPE_PROGRESSION]: {
@@ -281,7 +281,7 @@ const automatedProgressionPolicy = {
 
 ### Conservative Manual Control
 
-```js
+```ts
 // Tournament director maintains full control
 const manualControlPolicy = {
   [POLICY_TYPE_PROGRESSION]: {
@@ -306,7 +306,11 @@ const manualControlPolicy = {
 
 ### Event-Level Progression
 
-```js
+```ts
+const { events } = tournamentEngine.getEvents();
+const singlesEventId = events.find((event) => event.eventType === 'SINGLES').eventId;
+const doublesEventId = events.find((event) => event.eventType === 'DOUBLES').eventId;
+
 // Different progression rules for different events
 tournamentEngine.attachPolicies({
   policyDefinitions: {
@@ -315,7 +319,7 @@ tournamentEngine.attachPolicies({
       autoReplaceQualifiers: true,
     },
   },
-  eventId: 'singles-event-id',
+  eventId: singlesEventId,
 });
 
 tournamentEngine.attachPolicies({
@@ -324,7 +328,7 @@ tournamentEngine.attachPolicies({
       autoPlaceQualifiers: false, // Manual for doubles
     },
   },
-  eventId: 'doubles-event-id',
+  eventId: doublesEventId,
 });
 ```
 
@@ -335,8 +339,7 @@ tournamentEngine.attachPolicies({
 - **Default behavior**: All qualifier automation disabled; a double exit propagates a BYE to the connected structure (`TEMPLATE_PROGRESSION_USTA` turns that off)
 - **doubleExitPropagateBye**: Only affects a structure linked to the double exit's own by a loser link (e.g. a consolation, playback or Curtis Consolation). The double exit's own structure produces an exit either way
 - **autoPlaceQualifiers**: Requires qualifier positions defined in main draw
-- **autoReplaceQualifiers**: Only works when `autoPlaceQualifiers: true`
-- **autoRemoveQualifiers**: Only works when `autoPlaceQualifiers: true`
+- **autoReplaceQualifiers** / **autoRemoveQualifiers**: Each is read on its own; neither depends on `autoPlaceQualifiers`
 - Policies affect progression between linked structures
 - Tournament-level policy applies to all events unless overridden
 - Event-level policy overrides tournament-level settings

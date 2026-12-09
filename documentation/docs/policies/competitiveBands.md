@@ -61,7 +61,7 @@ They are orthogonal. `deltaBands` is **not** a widening of the three realized ba
 
 The factory provides `POLICY_COMPETITIVE_BANDS_DEFAULT` on the `fixtures.policies` catalog:
 
-```js
+```ts
 import { fixtures } from 'competition-factory';
 
 const { POLICY_COMPETITIVE_BANDS_DEFAULT } = fixtures.policies;
@@ -90,7 +90,7 @@ The spread is the games of the side that won fewer as a percentage of the games 
 whole match: `round(fewerGames / moreGames × 100)`. This is usually the loser's games over the winner's. A tiebreak inside a games set is already counted in its 7-6. A set decided by
 a tiebreak alone (a match tiebreak such as `[10-8]`) has no games, so it counts as one game to the side that won it.
 
-```js
+```ts
 // 6-0 6-0: 0 of 12 → spread 0 → DECISIVE
 // 6-1 6-1: 2 of 12 → spread 17 → DECISIVE
 // 6-2 6-2: 4 of 12 → spread 33 → ROUTINE
@@ -125,7 +125,7 @@ competitiveness report take neither `profileBands` nor `policyDefinitions`, so t
 
 ### Attach Default Policy
 
-```js
+```ts
 import { tournamentEngine, fixtures } from 'competition-factory';
 
 const { POLICY_COMPETITIVE_BANDS_DEFAULT } = fixtures.policies;
@@ -140,7 +140,7 @@ const result = tournamentEngine.attachPolicies({
 
 ### Custom Competitive Bands
 
-```js
+```ts
 import { policyConstants } from 'competition-factory';
 const { POLICY_TYPE_COMPETITIVE_BANDS } = policyConstants;
 
@@ -162,7 +162,7 @@ tournamentEngine.attachPolicies({
 
 ### Looser Competitive Bands
 
-```js
+```ts
 // More lenient definition (fewer "competitive" matches)
 const looseBands = {
   [POLICY_TYPE_COMPETITIVE_BANDS]: {
@@ -181,7 +181,7 @@ const looseBands = {
 
 ### Get Match Competitive Profile
 
-```js
+```ts
 // Get competitive profile for a single completed matchUp (pass the matchUp object)
 const { matchUps } = tournamentEngine.allTournamentMatchUps({ matchUpFilters: { matchUpStatuses: ['COMPLETED'] } });
 const { competitiveness, pctSpread } = tournamentEngine.getMatchUpCompetitiveProfile({
@@ -194,7 +194,7 @@ console.log(competitiveness);
 
 ### Get Tournament Statistics
 
-```js
+```ts
 // Analyze a set of matchUps (required)
 const { matchUps } = tournamentEngine.allTournamentMatchUps();
 const { competitiveBands } = tournamentEngine.getMatchUpsStats({ matchUps });
@@ -210,7 +210,18 @@ console.log(competitiveBands);
 `opponentParticipantId`) to receive `teamStats` (and `opponentStats`); omit both to receive `allParticipantStats`
 for every team.
 
-```js
+```ts
+// a tournament with a TEAM event, every matchUp completed
+const { tournamentRecord: teamTournament } = mocksEngine.generateTournamentRecord({
+  drawProfiles: [{ eventType: 'TEAM', drawSize: 4 }],
+  completeAllMatchUps: true,
+});
+tournamentEngine.setState(teamTournament);
+const { participants: teams } = tournamentEngine.getParticipants({
+  participantFilters: { participantTypes: ['TEAM'] },
+});
+const teamParticipantId = teams[0].participantId;
+
 // Get competitive profile for a specific team participant
 const { teamStats } = tournamentEngine.getParticipantStats({
   teamParticipantId,
@@ -237,7 +248,7 @@ console.log(teamStats.competitiveRatio); // 0.5
 
 For analytics that only need competitiveness bucketing (donut charts, summary stats, downloadable reports), `allTournamentMatchUps`, `allEventMatchUps`, and `allDrawMatchUps` accept `contextProfile: { withCompetitiveness: true }` together with `inContext: false`. This attaches `competitiveProfile` to each completed matchUp without paying the per-matchUp cost of `addMatchUpContext` hydration (participant resolution, exit profiles, round naming, schedule joins, etc.).
 
-```js
+```ts
 const { matchUps } = tournamentEngine.allTournamentMatchUps({
   contextProfile: { withCompetitiveness: true },
   inContext: false,
@@ -270,7 +281,7 @@ The same flag works on `allEventMatchUps({ eventId, ... })` and `allDrawMatchUps
 
 ### Tournament Quality Analysis
 
-```js
+```ts
 // Analyze competitiveness of tournament
 const { matchUps } = tournamentEngine.allTournamentMatchUps();
 const { competitiveBands } = tournamentEngine.getMatchUpsStats({ matchUps });
@@ -291,7 +302,7 @@ if (COMPETITIVE > 30) {
 
 ### Seeding Effectiveness
 
-```js
+```ts
 // Analyze which teams are dominating (getParticipantStats reports on TEAM participants)
 const { allParticipantStats } = tournamentEngine.getParticipantStats({
   withCompetitiveProfiles: true,
@@ -315,7 +326,10 @@ for (const stats of allParticipantStats) {
 
 Different event types may warrant different thresholds:
 
-```js
+```ts
+// two of the tournament's events
+const [proEventId, juniorEventId] = tournamentRecord.events.map((event) => event.eventId);
+
 // Professional event (expect more competitive matches)
 const proBands = {
   [POLICY_TYPE_COMPETITIVE_BANDS]: {
@@ -329,7 +343,7 @@ const proBands = {
 
 tournamentEngine.attachPolicies({
   policyDefinitions: proBands,
-  eventId: 'pro-event-id',
+  eventId: proEventId,
 });
 
 // Junior event (expect more lopsided matches)
@@ -345,7 +359,7 @@ const juniorBands = {
 
 tournamentEngine.attachPolicies({
   policyDefinitions: juniorBands,
-  eventId: 'junior-event-id',
+  eventId: juniorEventId,
 });
 ```
 
@@ -363,7 +377,7 @@ The default model is anchored on Dave Fish's 2011 _"Need For a Rating System"_ o
 
 A two-anchor logistic curve is fit through `competitiveAnchors` for the COMPETITIVE band, and through `decisiveAnchors` for the DECISIVE band. ROUTINE is the residual.
 
-```js
+```ts
 // Default prediction model
 {
   competitiveAnchors: [
@@ -387,7 +401,7 @@ Draw-level prediction is internal to Factory in 8.0.0. The `predictDrawCompetiti
 
 ### Projection modes
 
-The draw-level predictor projects the matchUps that will play. Three modes are available, auto-resolved from `drawType`:
+Factory's internal draw-level predictor projects the matchUps that will play. It uses one of three modes, auto-resolved from `drawType`:
 
 | Mode               | Auto-mapped from                                                                                                                                                                                              | Pairing                                                                                             |
 | ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
@@ -395,11 +409,11 @@ The draw-level predictor projects the matchUps that will play. Three modes are a
 | `ROUND_ROBIN`      | `ROUND_ROBIN`, `DOUBLE_ROUND_ROBIN`, `ROUND_ROBIN_WITH_PLAYOFF`                                                                                                                                               | All pairs within each group; uses `groupSize` when supplied                                         |
 | `MIN_DELTA`        | `SWISS`                                                                                                                                                                                                       | Adjacent ratings — minimum delta. Suitable for Swiss R1 and DrawMatic-style rating-balanced pairing |
 
-`projectionMode` can also be passed explicitly, overriding the auto-mapping. This is the path for ad-hoc draw types (e.g., DrawMatic) that aren't first-class draw-type constants.
+Internally a mode can also be named explicitly, overriding the auto-mapping (the format wizard does this). No engine method exposes this choice in 8.0.0.
 
 ### Custom anchors per audience
 
-```js
+```ts
 // Junior tournament — wider rating spreads tolerated
 const juniorPolicy = {
   [POLICY_TYPE_COMPETITIVE_BANDS]: {
@@ -437,7 +451,7 @@ Adding `deltaBands` to a policy changes nothing about the three realized bands. 
 
 `deltaBands` is a list, not a fixed shape. **N entries produce N bands**, and the final entry omits its bound to catch the remainder:
 
-```js
+```ts
 import { policyConstants } from 'competition-factory';
 const { POLICY_TYPE_COMPETITIVE_BANDS } = policyConstants;
 
@@ -492,7 +506,7 @@ signedDelta = ascending ? (ownRating - oppRating) : (oppRating - ownRating)
 
 `ascending: true` means a **lower** value is stronger (WTN, BWF ranking). The result is always oriented so that **positive means the tougher opponent**:
 
-```js
+```ts
 import { tools } from 'competition-factory';
 
 tools.signedRatingDelta({ ownRating: 10, oppRating: 12, scaleName: 'WTN' }); // → { signedDelta: -2 }  playing down
@@ -505,7 +519,12 @@ A scale absent from `ratingsParameters` **errors** unless an explicit `ascending
 
 The signed axis engages on `getMatchUpCompetitiveProfile` only when a `scaleName` is supplied — which is exactly why existing callers see no change:
 
-```js
+```ts
+// a completed matchUp: the realized band reads its score
+const matchUp = tournamentEngine.allTournamentMatchUps({
+  matchUpFilters: { matchUpStatuses: ['COMPLETED'] },
+}).matchUps[0];
+
 const result = tournamentEngine.getMatchUpCompetitiveProfile({
   policyDefinitions: POLICY_COMPETITIVE_BANDS_DEFAULT,
   participantId, // perspective; defaults to side 1
@@ -528,7 +547,7 @@ Factory's internal matchUp prediction uses the same signed delta and delta band 
 
 `getCompetitiveProfile` aggregates **both axes** over a matchUp array. It is **pure**: no storage access, no tournamentRecord, no engine state. TMX runs it offline against IndexedDB state to draw an in-card fingerprint bar; a server runs the identical function over a whole corpus. One implementation, so the two cannot drift.
 
-```js
+```ts
 const profile = tournamentEngine.getCompetitiveProfile({
   policyDefinitions: POLICY_COMPETITIVE_BANDS_DEFAULT,
   scaleName: 'WTN',
@@ -583,8 +602,11 @@ The default is **symmetric as a convenience, not as a claim.** Playing up two le
 
 For code that already holds a signed delta (an ingest pipeline, a projection job), the resolver is exported on `tools`:
 
-```js
-import { tools } from 'competition-factory';
+```ts
+import { policyConstants, fixtures, tools } from 'competition-factory';
+
+const { POLICY_TYPE_COMPETITIVE_BANDS } = policyConstants;
+const { deltaBands } = fixtures.policies.POLICY_COMPETITIVE_BANDS_DEFAULT[POLICY_TYPE_COMPETITIVE_BANDS];
 
 tools.resolveDeltaBand(-5, deltaBands, 'WTN'); // → { band: 'ANCHOR' }
 tools.resolveDeltaBoundaries(deltaBands, 'WTN'); // → { boundaries: [{ key: 'ANCHOR', max: -4.017 }, …] }

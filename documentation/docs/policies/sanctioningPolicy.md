@@ -111,7 +111,7 @@ The factory holds the generic policy. The organisation policies below are publis
 
 Basic 3-tier policy for any sport. Draw sizes 8-128, qualifying at Level 2+, prize money floors at Level 2+.
 
-```js
+```ts
 import { fixtures } from 'competition-factory';
 
 const { POLICY_SANCTIONING_GENERIC } = fixtures.policies;
@@ -121,18 +121,18 @@ const { POLICY_SANCTIONING_GENERIC } = fixtures.policies;
 
 6 tiers (M15/W15 through W100). Endorsement required. Anti-corruption and safeguarding required. Lead times: 16 weeks (M15-W50), 21 weeks (W75-W100). 9-week no-change window.
 
-```js
+```ts
 import { TEMPLATE_SANCTIONING_ITF } from '@courthive/competition-catalogue';
 ```
 
 ### USTA
 
-7 levels (Level 7 local through Level 1 national). Safeguarding required. Progressive prerequisites (must run lower-tier events before advancing). TD/Referee cannot be same person at Level 5+. Minimum participant thresholds at higher levels.
+7 levels (Level 7 local through Level 1 national). Safeguarding required. Progressive prerequisites (must run lower-tier events before advancing). TD/Referee cannot be the same person at Level 6 and above (only Level 7 allows it). Minimum participant thresholds at higher levels.
 
-```js
+```ts
 import { TEMPLATE_SANCTIONING_USTA } from '@courthive/competition-catalogue';
 ```
 
 ## Policy Versioning
 
-Policies carry `policyVersion` and `effectiveDate`. When a sanctioning application is submitted via `submitApplication()`, the current policy is snapshot'd onto the record as `policySnapshot`. All subsequent validation for that record uses the snapshot, matching real-world practice where the rules in effect at sanctioning time govern that tournament.
+Policies carry `policyVersion` and `effectiveDate`. When a sanctioning application is submitted via `submitApplication()` with a `sanctioningPolicy`, that policy is snapshot'd onto the record as `policySnapshot` (with no policy passed, nothing is snapshot). Later validation for that record (`transitionStatus`, `proposeAmendment`, `activateFromSanctioning`) uses the snapshot unless a `sanctioningPolicy` is passed to the call, which takes precedence, matching real-world practice where the rules in effect at sanctioning time govern that tournament.

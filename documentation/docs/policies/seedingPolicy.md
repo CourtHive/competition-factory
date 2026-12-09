@@ -12,7 +12,7 @@ The factory's own policies are reached through the `fixtures` namespace. There a
 `POLICY_*` exports, and no default export. Organisation policies, such as `TEMPLATE_SEEDING_ITF`, are published by the
 catalogue package, `@courthive/competition-catalogue`:
 
-```javascript
+```ts
 import { drawDefinitionConstants, fixtures, policyConstants, tournamentEngine } from 'competition-factory';
 import { TEMPLATE_SEEDING_ITF } from '@courthive/competition-catalogue';
 
@@ -21,9 +21,9 @@ const { POLICY_TYPE_SEEDING } = policyConstants;
 const { CLUSTER, SEPARATE, WATERFALL } = drawDefinitionConstants;
 ```
 
-<!-- doc-imports:ignore -->
+<!-- doc-imports:ignore; docs-fences:partial — deliberately wrong imports, each shown resolving to undefined -->
 
-```javascript
+```ts
 // These do NOT work — each resolves to `undefined`:
 import { POLICY_SEEDING_DEFAULT } from 'competition-factory'; // ✗ no root-level POLICY_* export
 import { fixtures } from 'competition-factory';
@@ -91,7 +91,7 @@ Provides a descriptive name for the seeding policy, useful for logging, debuggin
 
 **Example:**
 
-```javascript
+```ts
 {
   policyName: 'USTA SEEDING';
 }
@@ -139,7 +139,7 @@ Controls the default seed positioning pattern for elimination draws:
 
 **Examples:**
 
-```javascript
+```ts
 // USTA/SEPARATE positioning (default)
 {
   seedingProfile: {
@@ -175,11 +175,11 @@ Controls the default seed positioning pattern for elimination draws:
 SEPARATE (USTA):          CLUSTER/ADJACENT (ITF):
 Seed 1: Position 1        Seed 1: Position 1
 Seed 2: Position 32       Seed 2: Position 32
-Seed 3: Position 9        Seed 3: Position 16
-Seed 4: Position 24       Seed 4: Position 17
+Seed 3: Position 9        Seed 3: Position 9
+Seed 4: Position 24       Seed 4: Position 24
 Seed 5: Position 5        Seed 5: Position 8
-Seed 6: Position 28       Seed 6: Position 9
-Seed 7: Position 13       Seed 7: Position 24
+Seed 6: Position 28       Seed 6: Position 16
+Seed 7: Position 13       Seed 7: Position 17
 Seed 8: Position 20       Seed 8: Position 25
 ```
 
@@ -211,7 +211,7 @@ drawTypes: {
 
 **Example:**
 
-```javascript
+```ts
 {
   seedingProfile: {
     positioning: 'SEPARATE', // Default for elimination
@@ -225,7 +225,7 @@ drawTypes: {
 
 **Common Use Cases:**
 
-```javascript
+```ts
 // USTA style: SEPARATE for elimination, WATERFALL for Round Robin
 import { drawDefinitionConstants } from 'competition-factory';
 const { ROUND_ROBIN, ROUND_ROBIN_WITH_PLAYOFF, SEPARATE, WATERFALL } = drawDefinitionConstants;
@@ -283,7 +283,7 @@ When generating Round Robin draws, this threshold determines how seed values are
 
 **Example:**
 
-```javascript
+```ts
 {
   seedingProfile: {
     groupSeedingThreshold: 1000;
@@ -308,7 +308,7 @@ Controls whether seed positioning uses deterministic (non-random) placement with
 
 **Example:**
 
-```javascript
+```ts
 {
   seedingProfile: {
     positioning: 'CLUSTER',
@@ -363,7 +363,7 @@ confines a seed to its own block.
 
 **Examples:**
 
-```javascript
+```ts
 import { TEMPLATE_SEEDING_ITF } from '@courthive/competition-catalogue';
 import { fixtures } from 'competition-factory';
 
@@ -379,7 +379,7 @@ const pinned = { seeding: { validSeedPositions: { strict: true } } };
 
 **Use Cases:**
 
-```javascript
+```ts
 // Pre-seeded tournament (manual placement)
 const manualSeeding = {
   seeding: {
@@ -408,7 +408,7 @@ const autoSeeding = {
 ### `duplicateSeedNumbers`
 
 **Type:** `boolean` (optional)  
-**Default:** `false`
+**Default:** `true` (absent means `true`)
 
 Allows multiple participants to share the same seed number.
 
@@ -426,21 +426,17 @@ Allows multiple participants to share the same seed number.
 
 **Examples:**
 
-```javascript
+```ts
 // Allow duplicate seeds (ITF/USTA standard)
-{
-  duplicateSeedNumbers: true;
-}
+const duplicateSeeds = { duplicateSeedNumbers: true };
 
 // Traditional unique seeds
-{
-  duplicateSeedNumbers: false;
-}
+const uniqueSeeds = { duplicateSeedNumbers: false };
 ```
 
 **Real-World Scenario:**
 
-```javascript
+```ts
 // ITF Junior Tournament - players with same ranking
 const participants = [
   { participantId: '1', seedValue: 1 }, // Rank 1
@@ -478,65 +474,54 @@ const policy = {
 **Type:** `boolean` (optional)  
 **Default:** `false`
 
-Automatically adjusts seeds count based on the minimum draw size that accommodates the participant count, rather than the actual participant count.
+Decides which `seedsCountThresholds` are considered for a draw. The draw size is the draw's own (or, when only a
+participant count is given, the smallest power of 2 that holds it) either way.
 
 **When `true`:**
 
-- Seeds count determined by next power-of-2 draw size
-- Example: 25 participants → uses 32 draw size for seed calculation
-- Results in more seeds for draws with many BYEs
+- Every threshold whose `drawSize` is at most the draw size is considered, and the last one in the list whose
+  `minimumParticipantCount` is met gives the seeds count
+- Example: 23 participants in a 32 draw miss the 32 threshold (24) but meet the 16 threshold → 4 seeds
 
 **When `false`:**
 
-- Seeds count determined by actual participant count
-- More conservative seeding approach
+- Only the threshold whose `drawSize` equals the draw size is considered; there is no fallback
+- Example: 23 participants in a 32 draw miss the 32 threshold → 0 seeds
 
 **Examples:**
 
-```javascript
-// Progressive seeding (more seeds with BYEs)
-{
+```ts
+// Progressive seeding (smaller draw sizes' thresholds also apply)
+const progressive = {
   drawSizeProgression: true,
-  seedsCountThresholds: [
-    { drawSize: 32, minimumParticipantCount: 24, seedsCount: 8 }
-  ]
-}
+  seedsCountThresholds: [{ drawSize: 32, minimumParticipantCount: 24, seedsCount: 8 }],
+};
 
-// Conservative seeding
-{
+// Conservative seeding (only the draw size's own threshold)
+const conservative = {
   drawSizeProgression: false,
-  seedsCountThresholds: [
-    { drawSize: 32, minimumParticipantCount: 24, seedsCount: 8 }
-  ]
-}
+  seedsCountThresholds: [{ drawSize: 32, minimumParticipantCount: 24, seedsCount: 8 }],
+};
 ```
 
 **Behavior Comparison:**
 
-```javascript
-// Scenario: 25 participants in draw
+```ts
+// Scenario: 25 participants in a 32 draw
 // seedsCountThresholds: { drawSize: 32, minimumParticipantCount: 24, seedsCount: 8 }
 
-// With drawSizeProgression: true
-// → Draw size becomes 32 (next power of 2)
+// With drawSizeProgression: true or false
 // → 25 >= 24 (threshold met for 32 draw)
 // → 8 seeds assigned
 
-// With drawSizeProgression: false
-// → Uses 25 participants directly
-// → 25 >= 24 (threshold met)
-// → 8 seeds assigned
-
-// Scenario: 23 participants in draw
+// Scenario: 23 participants in a 32 draw, with a 16 threshold { minimumParticipantCount: 12, seedsCount: 4 } too
 // With drawSizeProgression: true
-// → Draw size becomes 32
 // → 23 < 24 (threshold NOT met for 32 draw)
-// → Falls back to threshold for drawSize: 16 (if exists)
+// → the 16 threshold is met → 4 seeds
 
 // With drawSizeProgression: false
-// → Uses 23 participants directly
-// → 23 < 24 (threshold NOT met)
-// → Falls back to previous threshold
+// → only the 32 threshold is considered, and 23 < 24
+// → 0 seeds
 ```
 
 **Notes:**
@@ -568,23 +553,23 @@ to the seeds' opponents' positions in seed order.
 
 **Examples:**
 
-```javascript
+```ts
 // BYEs ignore seeding (BYES policy)
-{
+const byesIgnoreSeeding = {
   containerByesIgnoreSeeding: true,
-  seedingProfile: { positioning: 'CLUSTER' }
-}
+  seedingProfile: { positioning: 'CLUSTER' },
+};
 
 // BYEs respect seeding (default)
-{
+const byesRespectSeeding = {
   containerByesIgnoreSeeding: false,
-  seedingProfile: { positioning: 'SEPARATE' }
-}
+  seedingProfile: { positioning: 'SEPARATE' },
+};
 ```
 
 **Use Cases:**
 
-```javascript
+```ts
 // Round Robin with Playoff - BYEs ignore seeds
 import { drawDefinitionConstants } from 'competition-factory';
 const { ROUND_ROBIN_WITH_PLAYOFF } = drawDefinitionConstants;
@@ -648,7 +633,7 @@ seedsCountThresholds: [
 
 **Standard USTA Thresholds:**
 
-```javascript
+```ts
 seedsCountThresholds: [
   { drawSize: 4, minimumParticipantCount: 3, seedsCount: 2 },
   { drawSize: 16, minimumParticipantCount: 12, seedsCount: 4 },
@@ -661,7 +646,7 @@ seedsCountThresholds: [
 
 **Standard ITF Thresholds:**
 
-```javascript
+```ts
 seedsCountThresholds: [
   { drawSize: 4, minimumParticipantCount: 3, seedsCount: 2 },
   { drawSize: 16, minimumParticipantCount: 12, seedsCount: 4 },
@@ -674,7 +659,7 @@ seedsCountThresholds: [
 
 **Examples:**
 
-```javascript
+```ts
 // Conservative seeding (more participants required)
 const conservativePolicy = {
   seeding: {
@@ -709,7 +694,7 @@ const clubPolicy = {
 
 **How It Works:**
 
-```javascript
+```ts
 // Scenario: 50 participants
 // Engine calculates: drawSize = 64 (next power of 2)
 
@@ -734,7 +719,7 @@ const clubPolicy = {
 - Thresholds must be sorted by drawSize (ascending)
 - Draw sizes must be powers of 2
 - Engine automatically finds appropriate threshold
-- If no threshold met, minimum seeding is used (typically 2 seeds)
+- If no threshold is met, the seeds count is 0
 
 ---
 
@@ -751,7 +736,7 @@ The distinction from simply raising `seedsCountThresholds` is the whole point. A
 is added **alongside** the existing seeds, so nobody is displaced from a seeding slot they earned.
 A 128-draw with 32 seeds becomes one with 32 seeds _plus one_.
 
-```javascript
+```ts
 const protectedSeeding = policyComposer(POLICY_TYPE_SEEDING)
   .extend(TEMPLATE_SEEDING_ITF)
   .set('policyName', 'PROTECTED RANKING SEEDING')
@@ -806,34 +791,34 @@ composed variant are for.
 
 **Full Policy:**
 
-```javascript
+```ts
 import { fixtures } from 'competition-factory';
 const { POLICY_SEEDING_DEFAULT } = fixtures.policies;
 
 // Policy structure:
-{
+const policyStructure = {
   seeding: {
     policyName: 'USTA SEEDING',
     seedingProfile: {
       positioning: 'SEPARATE',
       drawTypes: {
         ROUND_ROBIN_WITH_PLAYOFF: { positioning: 'WATERFALL' },
-        ROUND_ROBIN: { positioning: 'WATERFALL' }
-      }
+        ROUND_ROBIN: { positioning: 'WATERFALL' },
+      },
     },
     validSeedPositions: { ignore: true },
     duplicateSeedNumbers: true,
     drawSizeProgression: true,
     seedsCountThresholds: [
-      { drawSize: 4,   minimumParticipantCount: 3,   seedsCount: 2 },
-      { drawSize: 16,  minimumParticipantCount: 12,  seedsCount: 4 },
-      { drawSize: 32,  minimumParticipantCount: 24,  seedsCount: 8 },
-      { drawSize: 64,  minimumParticipantCount: 48,  seedsCount: 16 },
-      { drawSize: 128, minimumParticipantCount: 96,  seedsCount: 32 },
-      { drawSize: 256, minimumParticipantCount: 192, seedsCount: 64 }
-    ]
-  }
-}
+      { drawSize: 4, minimumParticipantCount: 3, seedsCount: 2 },
+      { drawSize: 16, minimumParticipantCount: 12, seedsCount: 4 },
+      { drawSize: 32, minimumParticipantCount: 24, seedsCount: 8 },
+      { drawSize: 64, minimumParticipantCount: 48, seedsCount: 16 },
+      { drawSize: 128, minimumParticipantCount: 96, seedsCount: 32 },
+      { drawSize: 256, minimumParticipantCount: 192, seedsCount: 64 },
+    ],
+  },
+};
 ```
 
 **Key Features:**
@@ -853,12 +838,12 @@ const { POLICY_SEEDING_DEFAULT } = fixtures.policies;
 
 **Full Policy:**
 
-```javascript
+```ts
 import { TEMPLATE_SEEDING_ITF } from '@courthive/competition-catalogue';
 import { fixtures } from 'competition-factory';
 
 // Policy structure:
-{
+const policyStructure = {
   seeding: {
     policyName: 'ITF SEEDING',
     seedingProfile: { positioning: 'CLUSTER' },
@@ -866,27 +851,27 @@ import { fixtures } from 'competition-factory';
     duplicateSeedNumbers: true,
     drawSizeProgression: true,
     seedsCountThresholds: [
-      { drawSize: 4,   minimumParticipantCount: 3,   seedsCount: 2 },
-      { drawSize: 16,  minimumParticipantCount: 12,  seedsCount: 4 },
-      { drawSize: 32,  minimumParticipantCount: 24,  seedsCount: 8 },
-      { drawSize: 64,  minimumParticipantCount: 48,  seedsCount: 16 },
-      { drawSize: 128, minimumParticipantCount: 97,  seedsCount: 32 },
-      { drawSize: 256, minimumParticipantCount: 192, seedsCount: 64 }
-    ]
-  }
-}
+      { drawSize: 4, minimumParticipantCount: 3, seedsCount: 2 },
+      { drawSize: 16, minimumParticipantCount: 12, seedsCount: 4 },
+      { drawSize: 32, minimumParticipantCount: 24, seedsCount: 8 },
+      { drawSize: 64, minimumParticipantCount: 48, seedsCount: 16 },
+      { drawSize: 128, minimumParticipantCount: 97, seedsCount: 32 },
+      { drawSize: 256, minimumParticipantCount: 192, seedsCount: 64 },
+    ],
+  },
+};
 ```
 
 **Key Features:**
 
 - CLUSTER positioning (alternating pattern)
-- Only requires 97 participants for 32 seeds in 128 draw (vs USTA's 96)
+- Requires 97 participants for 32 seeds in 128 draw (vs USTA's 96)
 - Supports duplicate seed numbers
 
 **Difference from USTA:**
 
 - Main difference is CLUSTER vs SEPARATE positioning
-- Slightly lower threshold for 128 draw (97 vs 96)
+- Slightly higher threshold for 128 draw (97 vs 96)
 - No draw type specific overrides
 
 ---
@@ -899,12 +884,12 @@ import { fixtures } from 'competition-factory';
 
 **Full Policy:**
 
-```javascript
+```ts
 import { fixtures } from 'competition-factory';
 const { POLICY_SEEDING_BYES } = fixtures.policies;
 
 // Policy structure:
-{
+const policyStructure = {
   seeding: {
     policyName: 'SEED_BYES',
     seedingProfile: { positioning: 'CLUSTER' },
@@ -913,15 +898,15 @@ const { POLICY_SEEDING_BYES } = fixtures.policies;
     duplicateSeedNumbers: true,
     drawSizeProgression: true,
     seedsCountThresholds: [
-      { drawSize: 4,   minimumParticipantCount: 3,   seedsCount: 2 },
-      { drawSize: 16,  minimumParticipantCount: 12,  seedsCount: 4 },
-      { drawSize: 32,  minimumParticipantCount: 24,  seedsCount: 8 },
-      { drawSize: 64,  minimumParticipantCount: 48,  seedsCount: 16 },
-      { drawSize: 128, minimumParticipantCount: 97,  seedsCount: 32 },
-      { drawSize: 256, minimumParticipantCount: 192, seedsCount: 64 }
-    ]
-  }
-}
+      { drawSize: 4, minimumParticipantCount: 3, seedsCount: 2 },
+      { drawSize: 16, minimumParticipantCount: 12, seedsCount: 4 },
+      { drawSize: 32, minimumParticipantCount: 24, seedsCount: 8 },
+      { drawSize: 64, minimumParticipantCount: 48, seedsCount: 16 },
+      { drawSize: 128, minimumParticipantCount: 97, seedsCount: 32 },
+      { drawSize: 256, minimumParticipantCount: 192, seedsCount: 64 },
+    ],
+  },
+};
 ```
 
 **Key Features:**
@@ -932,7 +917,7 @@ const { POLICY_SEEDING_BYES } = fixtures.policies;
 
 **Use Case:**
 
-```javascript
+```ts
 import { drawDefinitionConstants, fixtures } from 'competition-factory';
 const { ROUND_ROBIN_WITH_PLAYOFF } = drawDefinitionConstants;
 const { POLICY_SEEDING_BYES } = fixtures.policies;
@@ -940,8 +925,8 @@ const { POLICY_SEEDING_BYES } = fixtures.policies;
 tournamentEngine.generateDrawDefinition({
   drawType: ROUND_ROBIN_WITH_PLAYOFF,
   policyDefinitions: POLICY_SEEDING_BYES,
-  participants: myParticipants,
   drawSize: 16,
+  eventId,
   seedsCount: 4,
 });
 // BYEs will be distributed without regard to seed positions
@@ -958,7 +943,7 @@ distinguishing content was a single absent key. It was never exported, so nothin
 Express that — or any federation's rules — with [`policyComposer`](../engines/policy-composer.md), which
 is a root export:
 
-```javascript
+```ts
 import { TEMPLATE_SEEDING_ITF } from '@courthive/competition-catalogue';
 import { fixtures, policyComposer, policyConstants } from 'competition-factory';
 
@@ -977,7 +962,7 @@ const positionsEnforced = policyComposer(POLICY_TYPE_SEEDING)
 The reason most federations need a variant is **depth** — how many seeds a draw of a given size
 gets. All three built-ins stop at `drawSize / 4`:
 
-```javascript
+```ts
 // 16 seeds in a 32 draw, where the built-ins allow 8.
 const deepSeeding = policyComposer(POLICY_TYPE_SEEDING)
   .extend(TEMPLATE_SEEDING_ITF)
@@ -1013,7 +998,7 @@ result in `policyRegistry` in one step.
 
 ### Basic Usage
 
-```javascript
+```ts
 import { tournamentEngine } from 'competition-factory';
 
 // Using built-in USTA policy
@@ -1030,7 +1015,7 @@ tournamentEngine.generateDrawDefinition({
 
 ### Custom Seeding Policy
 
-```javascript
+```ts
 import { drawDefinitionConstants, policyConstants } from 'competition-factory';
 const { SEPARATE } = drawDefinitionConstants;
 const { POLICY_TYPE_SEEDING } = policyConstants;
@@ -1062,7 +1047,7 @@ tournamentEngine.generateDrawDefinition({
 
 ### Mixed Draw Type Seeding
 
-```javascript
+```ts
 import { drawDefinitionConstants, policyConstants } from 'competition-factory';
 const { ROUND_ROBIN, ROUND_ROBIN_WITH_PLAYOFF, SEPARATE, WATERFALL } = drawDefinitionConstants;
 const { POLICY_TYPE_SEEDING } = policyConstants;
@@ -1103,7 +1088,7 @@ tournamentEngine.generateDrawDefinition({
 
 ### Using ADJACENT (Synonym for CLUSTER)
 
-```javascript
+```ts
 import { drawDefinitionConstants, policyConstants } from 'competition-factory';
 const { ADJACENT } = drawDefinitionConstants;
 const { POLICY_TYPE_SEEDING } = policyConstants;
@@ -1129,28 +1114,31 @@ tournamentEngine.generateDrawDefinition({
 
 ### Dynamic Seeds Count Based on Participants
 
-```javascript
-// Automatic seeds count determination
-const participants = getMyParticipants(); // 28 participants
-
+```ts
+// seedsCount is not derived from the policy: omitted, it is 0 and no seeds are assigned
 tournamentEngine.generateDrawDefinition({
   policyDefinitions: POLICY_SEEDING_DEFAULT,
-  participants,
-  // seedsCount automatically calculated:
-  // 28 participants → 32 draw → meets threshold (24) → 8 seeds
+  eventId,
 });
 
-// Override automatic calculation
+// Derive it from the policy's thresholds, then pass it
+const { seedsCount } = tournamentEngine.getSeedsCount({
+  policyDefinitions: POLICY_SEEDING_DEFAULT,
+  participantsCount: 28,
+  drawSize: 32,
+}); // 28 participants, 32 draw, meets threshold (24) → 8 seeds
+
+// A passed seedsCount is clamped to what the policy allows for the draw (with enforcePolicyLimits left true)
 tournamentEngine.generateDrawDefinition({
   policyDefinitions: POLICY_SEEDING_DEFAULT,
-  participants,
-  seedsCount: 4, // Manual override
+  seedsCount: 4, // Manual count
+  eventId,
 });
 ```
 
 ### Qualification Draw Seeding
 
-```javascript
+```ts
 import { drawDefinitionConstants, policyConstants } from 'competition-factory';
 const { CLUSTER } = drawDefinitionConstants;
 const { POLICY_TYPE_SEEDING } = policyConstants;
@@ -1181,7 +1169,7 @@ tournamentEngine.generateDrawDefinition({
 
 ### Progressive vs Conservative Seeding
 
-```javascript
+```ts
 // Progressive: More seeds with fewer participants
 const progressivePolicy = {
   [POLICY_TYPE_SEEDING]: {
@@ -1206,7 +1194,7 @@ const conservativePolicy = {
 
 // 25 participants:
 // Progressive: 32 draw, 8 seeds (25 >= 20)
-// Conservative: 32 draw, likely fewer seeds
+// Conservative: 32 draw, 0 seeds (25 < 28, and no smaller threshold is considered)
 ```
 
 ---
@@ -1215,99 +1203,98 @@ const conservativePolicy = {
 
 ### Scenario 1: USTA Junior Tournament
 
-```javascript
-import { tournamentEngine } from 'competition-factory';
-import { fixtures } from 'competition-factory';
+```ts
+import { fixtures, mocksEngine, tournamentEngine } from 'competition-factory';
 const { POLICY_SEEDING_DEFAULT } = fixtures.policies;
 
-// Setup
-const players = [
-  // 28 players with various rankings
-  { participantId: '1', seedValue: 1 }, // Top seed
-  { participantId: '2', seedValue: 2 }, // Second seed
-  { participantId: '3', seedValue: 3 }, // Tied at rank 3
-  { participantId: '4', seedValue: 3 }, // Tied at rank 3
-  { participantId: '5', seedValue: 5 },
-  { participantId: '6', seedValue: 6 },
-  { participantId: '7', seedValue: 7 },
-  { participantId: '8', seedValue: 8 },
-  // ... 20 more unseeded players
-];
+// Setup: 28 players, 8 of them ranked in the U18 category
+const { participants } = mocksEngine.generateParticipants({
+  category: { categoryName: 'U18' },
+  scaledParticipantsCount: 8,
+  participantsCount: 28,
+});
 
 // Create tournament
 tournamentEngine.newTournamentRecord({
   tournamentName: 'USTA Junior Championships',
 });
+tournamentEngine.addParticipants({ participants });
 
-const eventId = tournamentEngine.addEvent({
-  eventName: 'Boys 18 Singles',
-}).eventId;
+const { event } = tournamentEngine.addEvent({
+  event: { eventName: 'Boys 18 Singles', category: { categoryName: 'U18' } },
+});
+const { eventId } = event;
 
 tournamentEngine.addEventEntries({
+  participantIds: participants.map((p) => p.participantId),
   eventId,
-  participantIds: players.map((p) => p.participantId),
 });
 
-// Generate draw with USTA seeding
-const { drawId } = tournamentEngine.generateDrawDefinition({
-  eventId,
+// seedsCount from the policy: 28 participants, 32 draw, 28 >= 24 → 8 seeds
+const { seedsCount } = tournamentEngine.getSeedsCount({
   policyDefinitions: POLICY_SEEDING_DEFAULT,
-  participants: players,
+  participantsCount: 28,
   drawSize: 32,
-  // seedsCount automatically: 28 participants, 32 draw, 28 >= 24 → 8 seeds
 });
+
+// Generate draw with USTA seeding, seeded by the U18 ranking
+const { drawDefinition } = tournamentEngine.generateDrawDefinition({
+  policyDefinitions: POLICY_SEEDING_DEFAULT,
+  seedByRanking: true,
+  drawSize: 32,
+  seedsCount,
+  eventId,
+});
+tournamentEngine.addDrawDefinition({ eventId, drawDefinition });
 
 // Result:
 // - 32 draw size (next power of 2 from 28)
 // - 8 seeds (threshold met)
 // - 4 BYEs (32 - 28)
 // - SEPARATE positioning (USTA style)
-// - Two players with seedValue 3 both placed in seed block 3-4
 ```
 
 ---
 
 ### Scenario 2: ITF World Tour Event
 
-```javascript
+```ts
 import { TEMPLATE_SEEDING_ITF } from '@courthive/competition-catalogue';
-import { drawDefinitionConstants, fixtures } from 'competition-factory';
-const { SINGLE_ELIMINATION } = drawDefinitionConstants;
+import { mocksEngine, tournamentEngine } from 'competition-factory';
 
-// 98 players for main draw
-const mainDrawPlayers = [...]; // 98 players
+// 98 players for main draw and 48 for qualifying, all ranked
+const { participants } = mocksEngine.generateParticipants({
+  category: { categoryName: 'OPEN' },
+  scaledParticipantsCount: 146,
+  participantsCount: 146,
+});
+const participantIds = participants.map((p) => p.participantId);
 
-// 48 players for qualifying
-const qualifyingPlayers = [...]; // 48 players
-
-// Main Draw
 tournamentEngine.newTournamentRecord({
-  tournamentName: 'ITF World Tennis Tour M25'
+  tournamentName: 'ITF World Tennis Tour M25',
 });
+tournamentEngine.addParticipants({ participants });
 
-const eventId = tournamentEngine.addEvent({
-  eventName: 'Men Singles'
-}).eventId;
-
-// Generate qualifying draw
-const { drawId: qualifyingDrawId } = tournamentEngine.generateDrawDefinition({
-  eventId,
-  stage: 'QUALIFYING',
-  policyDefinitions: TEMPLATE_SEEDING_ITF,
-  participants: qualifyingPlayers,
-  drawSize: 64,
-  seedsCount: 16 // 48 participants >= 48 threshold
+const { event } = tournamentEngine.addEvent({
+  event: { eventName: 'Men Singles', category: { categoryName: 'OPEN' } },
 });
+const { eventId } = event;
 
-// Generate main draw
-const { drawId: mainDrawId } = tournamentEngine.generateDrawDefinition({
-  eventId,
-  stage: 'MAIN',
+tournamentEngine.addEventEntries({ eventId, participantIds: participantIds.slice(0, 98) });
+tournamentEngine.addEventEntries({ eventId, participantIds: participantIds.slice(98), entryStage: 'QUALIFYING' });
+
+// Generate the main draw with its qualifying structure
+const { drawDefinition } = tournamentEngine.generateDrawDefinition({
+  qualifyingProfiles: [
+    { structureProfiles: [{ drawSize: 64, seedsCount: 16, qualifyingPositions: 16, seedByRanking: true }] }, // 48 >= 48
+  ],
   policyDefinitions: TEMPLATE_SEEDING_ITF,
-  participants: mainDrawPlayers,
+  seedByRanking: true,
   drawSize: 128,
-  seedsCount: 32 // 98 participants >= 97 threshold (ITF lower than USTA)
+  seedsCount: 32, // 98 participants >= 97 threshold
+  eventId,
 });
+tournamentEngine.addDrawDefinition({ eventId, drawDefinition });
 
 // Result:
 // - Qualifying: 64 draw, 16 seeds, CLUSTER positioning
@@ -1320,43 +1307,44 @@ const { drawId: mainDrawId } = tournamentEngine.generateDrawDefinition({
 
 ### Scenario 3: Club Round Robin with Playoff
 
-```javascript
-import { drawDefinitionConstants, fixtures } from 'competition-factory';
+```ts
+import { drawDefinitionConstants, fixtures, mocksEngine, tournamentEngine } from 'competition-factory';
 const { ROUND_ROBIN_WITH_PLAYOFF } = drawDefinitionConstants;
 const { POLICY_SEEDING_BYES } = fixtures.policies;
 
-// 14 players for club tournament
-const clubPlayers = [
-  { participantId: '1', seedValue: 1 },
-  { participantId: '2', seedValue: 2 },
-  { participantId: '3', seedValue: 3 },
-  { participantId: '4', seedValue: 4 },
-  // ... 10 more players
-];
+// 14 ranked players for club tournament
+const { participants } = mocksEngine.generateParticipants({
+  category: { categoryName: 'OPEN' },
+  scaledParticipantsCount: 14,
+  participantsCount: 14,
+});
 
 tournamentEngine.newTournamentRecord({
   tournamentName: 'Club Championships',
 });
+tournamentEngine.addParticipants({ participants });
 
-const eventId = tournamentEngine.addEvent({
-  eventName: 'Club Singles',
-}).eventId;
+const { event } = tournamentEngine.addEvent({
+  event: { eventName: 'Club Singles', category: { categoryName: 'OPEN' } },
+});
+const { eventId } = event;
+tournamentEngine.addEventEntries({ eventId, participantIds: participants.map((p) => p.participantId) });
 
 // Generate Round Robin with Playoff
-const { drawId } = tournamentEngine.generateDrawDefinition({
-  eventId,
-  drawType: ROUND_ROBIN_WITH_PLAYOFF,
+const { drawDefinition } = tournamentEngine.generateDrawDefinition({
   policyDefinitions: POLICY_SEEDING_BYES, // Use BYES policy
-  participants: clubPlayers,
+  drawType: ROUND_ROBIN_WITH_PLAYOFF,
+  seedByRanking: true,
   drawSize: 16,
   seedsCount: 4,
+  eventId,
 });
+tournamentEngine.addDrawDefinition({ eventId, drawDefinition });
 
 // Result:
-// - 4 groups of 4 players (Round Robin)
-// - Top 2 from each group advance to playoff (SINGLE_ELIMINATION)
-// - WATERFALL seeding in groups (Seed 1 Group A, Seed 2 Group B, etc.)
-// - containerByesIgnoreSeeding: true means BYEs distributed evenly
+// - 4 groups of 4 positions (Round Robin), one seed in each
+// - Group winners advance to a playoff (SINGLE_ELIMINATION)
+// - containerByesIgnoreSeeding: true means BYEs are not allocated in seed order
 // - 2 BYEs distributed across groups independently of seeds
 ```
 
@@ -1364,8 +1352,8 @@ const { drawId } = tournamentEngine.generateDrawDefinition({
 
 ### Scenario 4: Professional Tournament with Custom Thresholds
 
-```javascript
-import { drawDefinitionConstants, policyConstants } from 'competition-factory';
+```ts
+import { drawDefinitionConstants, mocksEngine, policyConstants, tournamentEngine } from 'competition-factory';
 const { SEPARATE } = drawDefinitionConstants;
 const { POLICY_TYPE_SEEDING } = policyConstants;
 
@@ -1374,36 +1362,44 @@ const proTournamentPolicy = {
   [POLICY_TYPE_SEEDING]: {
     policyName: 'ATP 250 Style',
     seedingProfile: {
-      positioning: SEPARATE
+      positioning: SEPARATE,
     },
     validSeedPositions: { ignore: true },
     duplicateSeedNumbers: false, // Professional - no ties
     drawSizeProgression: true,
     seedsCountThresholds: [
       { drawSize: 32, minimumParticipantCount: 28, seedsCount: 8 },
-      { drawSize: 64, minimumParticipantCount: 56, seedsCount: 16 }
-    ]
-  }
+      { drawSize: 64, minimumParticipantCount: 56, seedsCount: 16 },
+    ],
+  },
 };
 
-// 32 player field
-const proPlayers = [...]; // 32 ranked players
+// 32 player field, all ranked
+const { participants } = mocksEngine.generateParticipants({
+  category: { categoryName: 'OPEN' },
+  scaledParticipantsCount: 32,
+  participantsCount: 32,
+});
 
 tournamentEngine.newTournamentRecord({
-  tournamentName: 'ATP 250 Event'
+  tournamentName: 'ATP 250 Event',
 });
+tournamentEngine.addParticipants({ participants });
 
-const eventId = tournamentEngine.addEvent({
-  eventName: 'Men Singles'
-}).eventId;
+const { event } = tournamentEngine.addEvent({
+  event: { eventName: 'Men Singles', category: { categoryName: 'OPEN' } },
+});
+const { eventId } = event;
+tournamentEngine.addEventEntries({ eventId, participantIds: participants.map((p) => p.participantId) });
 
-const { drawId } = tournamentEngine.generateDrawDefinition({
-  eventId,
+const { drawDefinition } = tournamentEngine.generateDrawDefinition({
   policyDefinitions: proTournamentPolicy,
-  participants: proPlayers,
+  seedByRanking: true,
   drawSize: 32,
-  seedsCount: 8
+  seedsCount: 8,
+  eventId,
 });
+tournamentEngine.addDrawDefinition({ eventId, drawDefinition });
 
 // Result:
 // - 32 draw, 8 seeds
@@ -1435,15 +1431,16 @@ Seed positions are calculated using seed blocks. The algorithm:
 
 ### Seeds Count Determination
 
-The engine determines seeds count automatically:
+`generateDrawDefinition` does not derive a seeds count from the policy: omitted, `seedsCount` is 0. The policy clamps a
+passed `seedsCount` (while `enforcePolicyLimits` is left `true`), and `getSeedsCount` derives the count the policy
+allows:
 
-1. Calculate draw size: `nextPowerOf2(participantCount)`
-2. If `drawSizeProgression: true`, use draw size; else use participant count
-3. Find matching threshold in `seedsCountThresholds` array
-4. Check if participant/draw count meets `minimumParticipantCount`
-5. If yes: use `seedsCount` from threshold
-6. If no: check next lower threshold
-7. Repeat until threshold met or minimum reached (typically 2 seeds)
+1. Draw size: the given `drawSize`, else the smallest power of 2 that holds `participantsCount`
+2. If `drawSizeProgression: true`, consider every threshold whose `drawSize` is at most the draw size; else only the
+   threshold whose `drawSize` equals it
+3. Of the considered thresholds, in list order, the last whose `minimumParticipantCount` the participant count meets
+   gives the `seedsCount`
+4. If none is met, the seeds count is 0
 
 ---
 
@@ -1486,7 +1483,7 @@ When `seedingProfile.drawTypes` is defined:
 
 When `duplicateSeedNumbers: true`:
 
-```javascript
+```ts
 // Input:
 const participants = [
   { seedValue: 1 }, // Seed 1
@@ -1529,23 +1526,15 @@ Engine randomly distributes duplicate seeds within their appropriate blocks.
 
 ### Validation Rules
 
-The engine validates:
+Draw generation does not validate the seeding policy's values: a threshold `drawSize` that is not a power of 2, an
+unknown `positioning`, an empty `seedsCountThresholds`, a `seedsCount` of 1, or one above `drawSize / 2` (with
+`enforcePolicyLimits: false`) all generate without an error. The one refusal is a `seedsCount` greater than the draw
+size (`SEEDSCOUNT_GREATER_THAN_DRAW_SIZE`).
 
-1. **seedsCountThresholds:**
-   - Must have at least one entry
-   - drawSize must be power of 2
-   - minimumParticipantCount must be ≤ drawSize
+`validSeedPositions` governs hand placements rather than the policy itself:
 
-2. **positioning:**
-   - Must be valid value: CLUSTER, ADJACENT, SEPARATE, or WATERFALL
-
-3. **seedsCount:**
-   - Cannot exceed drawSize / 2
-   - Must be ≥ 2 (minimum seeding)
-
-4. **validSeedPositions:**
-   - When `ignore: false`, enforces standard seed blocks
-   - When `ignore: true`, allows manual placement
+- When absent, restricts hand placements to the valid seed blocks; `strict: true`, to the seed's own block
+- When `ignore: true`, allows manual placement anywhere
 
 ---
 
@@ -1561,7 +1550,7 @@ Seeding policy works with:
 
 Example:
 
-```javascript
+```ts
 import { TEMPLATE_SEEDING_ITF } from '@courthive/competition-catalogue';
 import { fixtures, policyConstants } from 'competition-factory';
 const { POLICY_TYPE_AVOIDANCE } = policyConstants;
@@ -1569,13 +1558,13 @@ const { POLICY_TYPE_AVOIDANCE } = policyConstants;
 const combinedPolicies = {
   ...TEMPLATE_SEEDING_ITF,
   [POLICY_TYPE_AVOIDANCE]: {
-    // Avoidance rules
+    policyAttributes: [{ key: 'person.nationalityCode' }], // Avoidance rules
   },
 };
 
 tournamentEngine.generateDrawDefinition({
   policyDefinitions: combinedPolicies,
-  // ...
+  eventId,
 });
 ```
 
@@ -1599,15 +1588,15 @@ itself in `positionAssignment` before rejecting a hand placement, and in `positi
 offering `SEED_VALUE` / `REMOVE_SEED`. A client doing manual seed placement should ask this rather
 than re-deriving seed blocks, so that its rules and the engine's cannot drift apart.
 
-```javascript
+```ts
 import { tournamentEngine } from 'competition-factory';
 
 const valid = tournamentEngine.isValidSeedPosition({
-  appliedPolicies, // optional — read from the drawDefinition when omitted
+  // appliedPolicies is optional — read from the drawDefinition when omitted
+  drawPosition: 1,
   drawDefinition,
-  drawPosition,
+  seedNumber: 1,
   structureId,
-  seedNumber,
 });
 ```
 
@@ -1619,21 +1608,25 @@ restricts to that seed's own block.
 
 Derives seed blocks for a participant count.
 
-```javascript
+<!-- docs-fences:partial — getSeedBlocks is internal: not exported from the package, shown for its shape -->
+
+```ts
 // Shape only — not importable from the package.
 const { seedBlocks } = getSeedBlocks({
   participantsCount: 32,
   cluster: true, // CLUSTER/ADJACENT positioning
 });
 
-// Returns: [[1], [32], [16, 17], [8, 9, 24, 25], ...]
+// Returns: [[1], [32], [9, 24], [8, 16, 17, 25], ...]
 ```
 
 #### `getValidSeedBlocks()` (internal)
 
 Seed blocks for a specific structure with the policy applied.
 
-```javascript
+<!-- docs-fences:partial — getValidSeedBlocks is internal: not exported from the package, shown for its shape -->
+
+```ts
 // Shape only — not importable from the package.
 const { validSeedBlocks } = getValidSeedBlocks({
   structure,
@@ -1646,7 +1639,7 @@ const { validSeedBlocks } = getValidSeedBlocks({
 
 Retrieves current seed assignments in a structure.
 
-```javascript
+```ts
 tournamentEngine.getStructureSeedAssignments({
   drawId,
   structureId,
@@ -1663,11 +1656,11 @@ Assign or change a participant's displayed seed value in a structure. The mutati
 `seedNumber` when creating an assignment (the next number after the highest existing one; it does
 not fill an empty placeholder slot); `seedValue` is the caller's displayed value.
 
-```javascript
+```ts
 tournamentEngine.modifySeedAssignment({
   drawId,
   structureId,
-  participantId: 'player-123',
+  participantId,
   seedValue: '1',
 });
 ```
@@ -1682,12 +1675,12 @@ before replacing the existing definition.
 
 Primary method for draw generation with seeding policy.
 
-```javascript
+```ts
 tournamentEngine.generateDrawDefinition({
   drawSize: 32,
   seedsCount: 8,
   policyDefinitions: TEMPLATE_SEEDING_ITF,
-  // ...
+  eventId,
 });
 ```
 
@@ -1747,7 +1740,7 @@ const seedAssignments = [
 
 **Examples:**
 
-```javascript
+```ts
 // Standard seeding (unique values)
 const standardSeeds = [
   { seedNumber: 1, seedValue: '1', participantId: 'p1' },
@@ -1780,7 +1773,7 @@ const duplicateSeeds = [
 
 ### Retrieving Seed Assignments
 
-```javascript
+```ts
 // Get seed assignments for a structure
 tournamentEngine.getStructureSeedAssignments({
   drawId,
@@ -1809,8 +1802,9 @@ tournamentEngine.getParticipants({
 
 **Seed Block Placement:**
 
-- Seed number determines which seed block the participant is placed in
-- Seed value is for display only - does not affect placement
+- With `duplicateSeedNumbers` absent or `true` (every built-in policy), each seed block is filled with the unplaced
+  assignments of lowest numeric `seedValue`, so the seed value drives placement
+- Only with `duplicateSeedNumbers: false` does the seed number decide which seed block the participant is placed in
 - Even with same seed value, seed numbers must be unique
 
 **Display Scenarios:**
@@ -1850,7 +1844,7 @@ The **Seeding Policy** is one of the most critical tournament policies, controll
 5. **BYE placement** interaction with seeds
 6. **Flexible vs strict** seed position validation
 
-**Four built-in policies provided:**
+**Three built-in policies (the ITF one from `@courthive/competition-catalogue`):**
 
 - **POLICY_SEEDING_DEFAULT** - USTA style (SEPARATE positioning)
 - **TEMPLATE_SEEDING_ITF** - ITF style (CLUSTER positioning)
