@@ -133,7 +133,9 @@ export function unlinkTournament({ tournamentRecords, tournamentId }: UnlinkTour
     }
 
     const remaining = linkedTournamentIds.filter((linkedTournamentId) => linkedTournamentId !== tournamentId);
-    writeRecordLinkedTournamentIds(tournamentRecord, remaining);
+    // a record whose only remaining link is itself is linked to nothing: clear it rather than keep [ownId]
+    const linksToOthers = remaining.some((linkedTournamentId) => linkedTournamentId !== currentTournamentId);
+    writeRecordLinkedTournamentIds(tournamentRecord, linksToOthers ? remaining : []);
   }
 
   return { ...SUCCESS };
