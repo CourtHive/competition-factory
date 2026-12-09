@@ -570,10 +570,12 @@ export type LineParticipation = {
 
 export type StructureParticipation = {
   lineParticipation?: LineParticipation[];
-  rankingStage: StageTypeUnion;
+  /** the stage of the participant's matchUps in the structure; a matchUp may be without one */
+  rankingStage?: StageTypeUnion;
   walkoverWinCount: number;
   defaultWinCount: number;
-  stageSequence: number;
+  /** the stageSequence of the participant's matchUps in the structure; a matchUp may be without one */
+  stageSequence?: number;
   structureId: string;
   winCount: number;
   drawId: string;
@@ -777,6 +779,10 @@ type MinutesMapping = {
   minutes: SchedulingMinutes;
 };
 
+/**
+ * @deprecated No engine method reads or returns this shape. The schedule timing the matchUp getters take is
+ * `ResolvedScheduleTiming`: what `getScheduleTiming` resolves, `ReturnType<typeof getScheduleTiming>['scheduleTiming']`.
+ */
 export type ScheduleTiming = {
   matchUpRecoveryTimes: {
     [key: string]: {
@@ -983,9 +989,18 @@ export type GenerateDrawDefinitionArgs = {
   ignoreAllowedDrawTypes?: boolean;
   qualifyingPlaceholder?: boolean;
   considerEventEntries?: boolean; // defaults to true; look for entries in event.entries when drawEntries not provided
-  seedingProfile?: SeedingProfile;
+  /** the profile object, or its positioning as a bare string (`'WATERFALL'`, `'CLUSTER'`, ...) */
+  seedingProfile?: SeedingProfile | SeedingProfileUnion;
+  /** the scale the event's entries are seeded by */
+  seedingScaleName?: string;
+  /**
+   * A draw is generated from its MAIN stage, the only `stage` accepted; any other is refused with INVALID_STAGE.
+   * A qualifying-only draw is `qualifyingOnly` with `qualifyingProfiles`.
+   */
+  stage?: StageTypeUnion;
   hydrateCollections?: boolean;
-  tournamentRecord: Tournament;
+  /** absent, a draw is generated from the event alone, with no tournament participants to position by */
+  tournamentRecord?: Tournament;
   matchUpType?: EventTypeUnion;
   hydrateRoundNames?: boolean;
   /** AD_HOC: permit a roundsCount of up to (entrants - 1) * 2, replaying pairings a second time */

@@ -638,6 +638,7 @@ describe('removeScaleValues branch coverage', () => {
 describe('positionParticipantAction branch coverage', () => {
   it('returns error when drawDefinition is missing', () => {
     const result = positionParticipantAction({
+      positionActionName: 'luckyLoserDrawPositionAssignment',
       drawDefinition: undefined,
       participantId: 'p1',
       drawPosition: 1,

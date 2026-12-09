@@ -70,6 +70,7 @@ import {
   MISSING_MATCHUP,
   MISSING_STRUCTURE,
   SETTLE_BOUND_REACHED,
+  STRUCTURE_NOT_FOUND,
 } from '@Constants/errorConditionConstants';
 
 // types
@@ -980,16 +981,36 @@ type TargetAdvanceParams = CascadeParams & {
   matchUpId: string;
 };
 
+/**
+ * The target, stored, and its structure. The target is a matchUp in context: it names one of this draw's structures,
+ * a round robin group's among them, so it is found as any possibly-nested structure is (`findStructure`). No link the
+ * factory generates targets a group; one the draw does not hold is refused.
+ */
+function advancementTarget(
+  { drawDefinition, targetMatchUp, matchUpsMap }: TargetAdvanceParams,
+  stack: string,
+): ResultType & { structure?: Structure; noContextTargetMatchUp?: MatchUp } {
+  const noContextTargetMatchUp = matchUpsMap.drawMatchUps.find(
+    (matchUp: MatchUp) => matchUp.matchUpId === targetMatchUp.matchUpId,
+  );
+  if (!noContextTargetMatchUp) return { error: MISSING_MATCHUP };
+  const { structure } = findStructure({ drawDefinition, structureId: targetMatchUp.structureId });
+  if (structure) return { structure, noContextTargetMatchUp };
+  return decorateResult({
+    info: 'the advancement target names a structure the draw does not hold',
+    context: { structureId: targetMatchUp.structureId, matchUpId: targetMatchUp.matchUpId },
+    result: { error: STRUCTURE_NOT_FOUND },
+    stack,
+  });
+}
+
 function conditionallyAdvanceDrawPosition(
   params: TargetAdvanceParams,
   loserSeat?: ReturnType<typeof directLoserSeat>,
 ): ResultType {
   const { inContextDrawMatchUps, tournamentRecord, drawDefinition, sourceMatchUp, targetMatchUp, matchUpsMap } = params;
 
-  // the target is a matchUp in context: it names one of this draw's structures
-  const structure = drawDefinition.structures?.find(
-    ({ structureId }: Structure) => structureId === targetMatchUp.structureId,
-  ) as Structure;
+  const stack = 'conditionallyAdvanceDrawPosition';
 
   // What the double exit PRODUCES, through the single implementation rather than another inline copy
   // of the mapping — it read `=== DOUBLE_DEFAULT ? DEFAULTED : WALKOVER` at both sites, two of four
@@ -1003,12 +1024,8 @@ function conditionallyAdvanceDrawPosition(
   // a cascade carries the double exit's status, so an exit is produced
   const EXIT = producedExitStatus(params.matchUpStatus) as MatchUpStatusUnion;
 
-  const stack = 'conditionallyAdvanceDrawPosition';
-
-  const noContextTargetMatchUp = matchUpsMap.drawMatchUps.find(
-    (matchUp: MatchUp) => matchUp.matchUpId === targetMatchUp.matchUpId,
-  );
-  if (!noContextTargetMatchUp) return { error: MISSING_MATCHUP };
+  const { structure, noContextTargetMatchUp, ...missing } = advancementTarget(params, stack);
+  if (!structure || !noContextTargetMatchUp) return missing;
 
   const sourceDrawPositions = sourceMatchUp?.drawPositions ?? [];
   // a matchUp nobody has reached may store no drawPositions at all (a lucky draw's later rounds)

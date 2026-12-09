@@ -116,7 +116,7 @@ The **Add event** drawer offers the factory's three event types:
     ageCategoryCode: 'U18',
     ageMin: 0,
     ageMax: 18,
-    ballType: 'YELLOW'
+    ballType: 'TYPE1FAST'
   }
 }
 ```

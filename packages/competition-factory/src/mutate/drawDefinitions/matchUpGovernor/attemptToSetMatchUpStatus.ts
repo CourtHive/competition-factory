@@ -10,19 +10,17 @@ import { decorateResult } from '@Functions/global/decorateResult';
 import { pushGlobalLog } from '@Functions/global/globalLog';
 import { rereadTargets } from './rereadTargets';
 
-// constants
-import { INVALID_MATCHUP_STATUS, UNRECOGNIZED_MATCHUP_STATUS } from '@Constants/errorConditionConstants';
+// constants and types
+import type { OutcomeContext } from '@Mutate/matchUps/matchUpStatus/setMatchUpState';
+import { BYE, CANCELLED, TO_BE_PLAYED, WALKOVER } from '@Constants/matchUpStatusConstants';
 import type { MatchUp, MatchUpStatusUnion } from '@Types/tournamentTypes';
 import type { HydratedMatchUp } from '@Types/hydrated';
 import { SUCCESS } from '@Constants/resultConstants';
 import {
-  BYE,
-  CANCELLED,
-  DOUBLE_DEFAULT,
-  DOUBLE_WALKOVER,
-  TO_BE_PLAYED,
-  WALKOVER,
-} from '@Constants/matchUpStatusConstants';
+  INVALID_MATCHUP_STATUS,
+  MISSING_MATCHUP_ID,
+  UNRECOGNIZED_MATCHUP_STATUS,
+} from '@Constants/errorConditionConstants';
 
 /** what the status dispatch reads to choose its route */
 export type StatusRouteParams = {
@@ -55,7 +53,7 @@ export function statusFallsThrough(params: StatusRouteParams): boolean {
   return !isTeamRoundRobinContext(params) && !params.propagateExitStatus;
 }
 
-export function attemptToSetMatchUpStatus(params) {
+export function attemptToSetMatchUpStatus(params: OutcomeContext) {
   const { tournamentRecord, drawDefinition, matchUpStatus, structure, matchUp, event } = params;
 
   const teamRoundRobinContext = isTeamRoundRobinContext(params);
@@ -64,10 +62,10 @@ export function attemptToSetMatchUpStatus(params) {
 
   const isBYE = matchUpStatus === BYE;
   const existingWinningSide = matchUp.winningSide;
-  const isDoubleExit = [DOUBLE_WALKOVER, DOUBLE_DEFAULT].includes(matchUpStatus);
+  const isDoubleExit = isDoubleExitStatus(matchUpStatus);
 
   const directing = isDirectingMatchUpStatus({ matchUpStatus });
-  const nonDirecting = isNonDirectingMatchUpStatus({ matchUpStatus });
+  const nonDirecting = !!matchUpStatus && isNonDirectingMatchUpStatus({ matchUpStatus });
   const unrecognized = !directing && !nonDirecting;
 
   // if matchUpTieId present a TEAM matchUp is being modified...
@@ -123,7 +121,7 @@ export function attemptToSetMatchUpStatus(params) {
   const clearScore = () =>
     modifyMatchUpScore({
       ...params,
-      removeScore: [CANCELLED, WALKOVER].includes(matchUpStatus),
+      removeScore: matchUpStatus === CANCELLED || matchUpStatus === WALKOVER,
       matchUpStatus: matchUpStatus || TO_BE_PLAYED,
     });
 
@@ -158,7 +156,6 @@ export function attemptToSetMatchUpStatus(params) {
     (nonDirecting && clearScore()) ||
     (isBYE &&
       attemptToSetMatchUpStatusBYE({
-        preserveScheduling: params.preserveScheduling,
         tournamentRecord,
         drawDefinition,
         structure,
@@ -177,7 +174,7 @@ export function attemptToSetMatchUpStatus(params) {
   );
 }
 
-type DoubleExitScoreParams = Parameters<typeof doubleExitAdvancement>[0] & Parameters<typeof modifyMatchUpScore>[0];
+type DoubleExitScoreParams = OutcomeContext & Parameters<typeof doubleExitAdvancement>[0];
 
 function removeWinningSideAndSetDoubleExit(params: DoubleExitScoreParams) {
   const result = removeDirectedParticipants(params);
@@ -193,7 +190,7 @@ function modifyScoreAndAdvanceDoubleExit(params: DoubleExitScoreParams) {
   return doubleExitAdvancement(params);
 }
 
-function scoreModification(params) {
+function scoreModification(params: OutcomeContext) {
   const stack = 'scoreModification';
 
   const removeDirected = params.isCollectionMatchUp && params.dualMatchUp?.winningSide && !params.projectedWinningSide;
@@ -210,6 +207,8 @@ function scoreModification(params) {
   // recalculate dualMatchUp score if isCollectionMatchUp
   if (isCollectionMatchUp) {
     const { matchUpTieId, drawDefinition, matchUpsMap } = params;
+    // a line is read hydrated with its dual's id: without one there is no dual to tally, as `findDrawMatchUp` answers
+    if (!matchUpTieId) return decorateResult({ result: { error: MISSING_MATCHUP_ID }, stack });
     const tieMatchUpResult = updateTieMatchUpScore({
       keepsDecision: params.keepsDualDecision,
       tournamentRecord: params.tournamentRecord,

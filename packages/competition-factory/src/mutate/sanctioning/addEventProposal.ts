@@ -1,4 +1,5 @@
 import { nonTeamTieFormatRefusal } from '@Validators/nonTeamTieFormat';
+import { categoryTypeRefusal } from '@Validators/categoryTypeRefusal';
 import { eventTypeRefusal } from '@Validators/eventTypeRefusal';
 import { nowIso } from '@Tools/clock';
 import { UUID } from '@Tools/UUID';
@@ -29,6 +30,9 @@ export function addEventProposal({ sanctioningRecord, eventProposal }: AddEventP
   // the proposal becomes an event on activation: its eventType must be one an event can have
   const typeRefusal = eventTypeRefusal(eventProposal.eventType);
   if (typeRefusal) return typeRefusal;
+  // and its category is stored on the event: its type must be one a category can have
+  const categoryRefusal = categoryTypeRefusal(eventProposal.category);
+  if (categoryRefusal) return categoryRefusal;
   // a tieFormat describes a TEAM tie: an event proposal of another type that carries one is refused
   const tieFormatRefusal = nonTeamTieFormatRefusal(eventProposal, eventProposal.eventType);
   if (tieFormatRefusal) return tieFormatRefusal;

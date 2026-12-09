@@ -97,7 +97,8 @@ describe('placeQualifier direct guard branches', () => {
       },
     };
 
-    let result: any = placeQualifier(params);
+    // a partial outcome context: only the fields this branch reads
+    let result: any = placeQualifier(params as unknown as Parameters<typeof placeQualifier>[0]);
     expect(result.success).toEqual(true);
     expect(result.qualifierPlaced).toBeUndefined();
   });
@@ -118,7 +119,8 @@ describe('placeQualifier direct guard branches', () => {
       },
     };
 
-    let result: any = placeQualifier(params);
+    // a partial outcome context: only the fields this branch reads
+    let result: any = placeQualifier(params as unknown as Parameters<typeof placeQualifier>[0]);
     expect(result.success).toEqual(true);
     expect(result.qualifierPlaced).toBeUndefined();
   });
@@ -151,7 +153,8 @@ describe('placeQualifier direct guard branches', () => {
       },
     };
 
-    let result: any = placeQualifier(params);
+    // a partial outcome context: only the fields this branch reads
+    let result: any = placeQualifier(params as unknown as Parameters<typeof placeQualifier>[0]);
     expect(result.error).toEqual(STRUCTURE_NOT_FOUND);
   });
 });
@@ -560,7 +563,8 @@ describe('placeQualifier skips placement when main matchUp not TO_BE_PLAYED', ()
       },
     };
 
-    let result: any = placeQualifier(params);
+    // a partial outcome context: only the fields this branch reads
+    let result: any = placeQualifier(params as unknown as Parameters<typeof placeQualifier>[0]);
     expect(result.success).toEqual(true);
     expect(result.qualifierPlaced).toBeUndefined();
   });
@@ -615,7 +619,8 @@ describe('placeQualifier assigns participant to drawPosition', () => {
       },
     };
 
-    let result: any = placeQualifier(params);
+    // a partial outcome context: only the fields this branch reads
+    let result: any = placeQualifier(params as unknown as Parameters<typeof placeQualifier>[0]);
     expect(result.success).toEqual(true);
     expect(result.qualifierPlaced).toEqual(true);
 
@@ -678,7 +683,8 @@ describe('placeQualifier assigns participant to drawPosition', () => {
       },
     };
 
-    let result: any = placeQualifier(params);
+    // a partial outcome context: only the fields this branch reads
+    let result: any = placeQualifier(params as unknown as Parameters<typeof placeQualifier>[0]);
     expect(result.success).toEqual(true);
     expect(result.qualifierPlaced).toEqual(true);
 
@@ -844,7 +850,8 @@ describe('placeQualifier when no positionAssignment matches targetDrawPosition',
       },
     };
 
-    let result: any = placeQualifier(params);
+    // a partial outcome context: only the fields this branch reads
+    let result: any = placeQualifier(params as unknown as Parameters<typeof placeQualifier>[0]);
     expect(result.success).toEqual(true);
     expect(result.qualifierPlaced).toBeUndefined();
   });
@@ -895,7 +902,8 @@ describe('placeQualifier when drawPosition already has participantId', () => {
       },
     };
 
-    let result: any = placeQualifier(params);
+    // a partial outcome context: only the fields this branch reads
+    let result: any = placeQualifier(params as unknown as Parameters<typeof placeQualifier>[0]);
     expect(result.success).toEqual(true);
     // participantId was already present so the condition !positionAssignment.participantId fails
     expect(result.qualifierPlaced).toBeUndefined();

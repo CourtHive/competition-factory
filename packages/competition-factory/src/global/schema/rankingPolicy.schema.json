@@ -645,7 +645,7 @@
         "categoryTypes": {
           "type": "array",
           "items": { "type": "string" },
-          "description": "Match event.category.type (AGE, BOTH, LEVEL)"
+          "description": "Match event.category.type (AGE, BOTH, RATING)"
         },
         "ratingTypes": {
           "type": "array",

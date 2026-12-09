@@ -21,6 +21,7 @@ import { findStructure } from '@Acquire/findStructure';
 import { getRoundMatchUps } from './getRoundMatchUps';
 
 // constants and types
+import type { ResolvedScheduleTiming } from '@Query/extensions/matchUpFormatTiming/getScheduleTiming';
 import { MISSING_STRUCTURE } from '@Constants/errorConditionConstants';
 import { POLICY_TYPE_ROUND_NAMING } from '@Constants/policyConstants';
 import type { ErrorType } from '@Constants/errorConditionConstants';
@@ -36,7 +37,6 @@ import {
   ParticipantsProfile,
   PolicyDefinitions,
   RoundProfile,
-  ScheduleTiming,
   ScheduleVisibilityFilters,
   EventPublishStatus,
 } from '@Types/factoryTypes';
@@ -70,7 +70,7 @@ type GetAllStructureMatchUps = {
   contextFilters?: MatchUpFilters;
   matchUpFilters?: MatchUpFilters;
   participantMap?: ParticipantMap;
-  scheduleTiming?: ScheduleTiming;
+  scheduleTiming?: ResolvedScheduleTiming;
   hydrateParticipants?: boolean;
   drawDefinition?: DrawDefinition;
   contextProfile?: ContextProfile;

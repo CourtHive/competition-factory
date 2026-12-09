@@ -7,6 +7,7 @@ import { eventTypeChangeTieFormatRefusal } from '@Validators/nonTeamTieFormat';
 import { validateEntryProfile } from '@Validators/validateEntryProfile';
 import { allEventMatchUps } from '@Query/matchUps/getAllEventMatchUps';
 import { getParticipants } from '@Query/participants/getParticipants';
+import { categoryTypeRefusal } from '@Validators/categoryTypeRefusal';
 import { decorateResult } from '@Functions/global/decorateResult';
 import { getFlightProfile } from '@Query/event/getFlightProfile';
 import { validateCategory } from '@Validators/validateCategory';
@@ -186,6 +187,9 @@ function checkCategoryUpdates(params: CategoryUpdateArgs) {
   const category = params.eventUpdates?.category;
   if (!category) return { ...SUCCESS };
 
+  // a category written with a type outside its vocabulary is refused, not stored as given
+  const typeRefusal = categoryTypeRefusal(category);
+  if (typeRefusal) return typeRefusal;
   const categoryCheck = validateCategory({ category });
   if (categoryCheck.error) return categoryCheck;
 

@@ -39,7 +39,8 @@ type GeneratePlayoffStructuresArgs = {
   idPrefix?: string;
   isMock?: boolean;
   uuids?: string[];
-  stage: string;
+  /** MAIN when absent */
+  stage?: string;
 };
 
 export function generatePlayoffStructures(params: GeneratePlayoffStructuresArgs): {

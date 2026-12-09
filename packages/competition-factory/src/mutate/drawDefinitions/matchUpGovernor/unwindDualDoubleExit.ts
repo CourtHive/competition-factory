@@ -1,4 +1,4 @@
-import { removeDoubleExit } from './removeDoubleExit';
+import { removeDoubleExit, type RemoveDoubleExitArgs } from './removeDoubleExit';
 import { isDoubleExit } from '@Validators/isExit';
 
 // constants and types
@@ -6,7 +6,7 @@ import type { MatchUpsMap, ResultType } from '@Types/factoryTypes';
 import type { MatchUp } from '@Types/tournamentTypes';
 import { SUCCESS } from '@Constants/resultConstants';
 
-type UnwindDualDoubleExitArgs = {
+type UnwindDualDoubleExitArgs = Omit<RemoveDoubleExitArgs, 'matchUp'> & {
   isCollectionMatchUp?: boolean;
   disableAutoCalc?: boolean;
   matchUpsMap?: MatchUpsMap;

@@ -1,6 +1,6 @@
 import { BOTTOM_UP, TOP_DOWN, LOSER, WINNER } from '@Constants/drawDefinitionConstants';
 
-import type { MatchUp, Structure } from '@Types/tournamentTypes';
+import type { MatchUp, RoundDrawLink, Structure } from '@Types/tournamentTypes';
 
 type EliminationRounds = Pick<Structure, 'structureId'> & {
   matchUps: (MatchUp & { roundNumber: number })[];
@@ -14,7 +14,7 @@ export function doubleEliminationLinks({
   mainStructure: EliminationRounds;
   consolationStructure: EliminationRounds;
   deciderStructure: Pick<EliminationRounds, 'structureId'>;
-}) {
+}): RoundDrawLink[] {
   const consolationMatchUps = consolationStructure.matchUps;
 
   // roundsFed are those rounds which are generated with drawPositions (not undefined or undefined)
@@ -31,7 +31,10 @@ export function doubleEliminationLinks({
     return !finalRound || matchUp.roundNumber > finalRound ? matchUp.roundNumber : finalRound;
   }, undefined);
 
-  const fedRounds = roundsFed.map((roundNumber, i) => {
+  // a main or consolation structure with no rounds has no round to link from or to
+  if (mainFinalRound === undefined || consolationFinalRound === undefined) return [];
+
+  const fedRounds = roundsFed.map((roundNumber, i): RoundDrawLink => {
     const roundsFedIndex = roundsFed.indexOf(roundNumber);
     const feedProfile = roundsFedIndex % 2 ? TOP_DOWN : BOTTOM_UP;
     const sourceRoundNumber = 1 + i;
@@ -50,7 +53,7 @@ export function doubleEliminationLinks({
     };
   });
 
-  const finalistsLink = {
+  const finalistsLink: RoundDrawLink = {
     linkType: WINNER,
     source: {
       roundNumber: consolationFinalRound,
@@ -63,7 +66,7 @@ export function doubleEliminationLinks({
     },
   };
 
-  const deciderLinks = [
+  const deciderLinks: RoundDrawLink[] = [
     {
       linkType: WINNER,
       source: {

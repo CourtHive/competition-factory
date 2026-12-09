@@ -1,6 +1,7 @@
 import { storedNonTeamTieFormatRefusal } from '@Validators/nonTeamTieFormat';
 import { attachConsolationStructures } from '@Mutate/drawDefinitions/attachStructures';
-import { getGenerators } from '@Generators/drawDefinitions/getGenerators';
+import { getGenerators, type GetGeneratorsArgs } from '@Generators/drawDefinitions/getGenerators';
+import { matchUpFormatRefusal } from '@Validators/isValidMatchUpFormat';
 import { matchUpsOf } from '@Helpers/drawTopology/structureMembers';
 import { decorateResult } from '@Functions/global/decorateResult';
 import { findStructure } from '@Acquire/findStructure';
@@ -8,7 +9,7 @@ import { constantToString } from '@Tools/strings';
 
 // constants
 import { CONSOLATION, LOSER, MAIN, AD_HOC, TOP_DOWN } from '@Constants/drawDefinitionConstants';
-import type { DrawDefinition, DrawLink, Structure } from '@Types/tournamentTypes';
+import type { DrawDefinition, DrawLink, EventTypeUnion, Structure } from '@Types/tournamentTypes';
 import { SUCCESS } from '@Constants/resultConstants';
 import {
   INVALID_VALUES,
@@ -27,7 +28,7 @@ type GenerateConsolationArgs = {
   structureName?: string;
   structureType?: string;
   matchUpFormat?: string;
-  matchUpType?: string;
+  matchUpType?: EventTypeUnion;
   drawSize?: number;
 };
 
@@ -49,17 +50,20 @@ export function generateConsolationStructure({
   matchUpFormat,
   matchUpType,
 }: GenerateConsolationArgs): ResultType & { structures?: Structure[] } {
-  const generatorParams = {
+  // a matchUpFormat is new use: refused when it is not valid, never generated past
+  const formatRefusal = matchUpFormat ? matchUpFormatRefusal({ matchUpFormat }) : undefined;
+  if (formatRefusal) return formatRefusal;
+
+  const generatorParams: GetGeneratorsArgs = {
     stage: CONSOLATION,
     stageSequence: 1,
     structureName: structureName || constantToString(CONSOLATION),
     drawSize,
-    matchUpFormat,
     matchUpType,
   };
 
   const { generators, error } = getGenerators(generatorParams);
-  if (error) return { error };
+  if (error ?? !generators) return { error };
 
   const generator = generators[structureType];
   if (!generator) return { error: UNRECOGNIZED_DRAW_TYPE };
@@ -67,7 +71,11 @@ export function generateConsolationStructure({
   const generatorResult = generator();
   if (generatorResult.error) return generatorResult;
 
-  return { ...SUCCESS, structures: generatorResult.structures };
+  // the generators build structures without a matchUpFormat: the consolation's is written on each
+  const structures: Structure[] | undefined = generatorResult.structures;
+  if (matchUpFormat) structures?.forEach((structure) => Object.assign(structure, { matchUpFormat }));
+
+  return { ...SUCCESS, structures };
 }
 
 /**

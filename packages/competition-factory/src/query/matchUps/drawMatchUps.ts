@@ -14,7 +14,7 @@ import { filterMatchUps } from '@Query/filterMatchUps';
 import { getMatchUpsMap } from './getMatchUpsMap';
 
 // constants and types
-import { GetMatchUpsArgs, GroupsMatchUpsResult, MatchUpsMap, ResultType, ScheduleTiming } from '@Types/factoryTypes';
+import { GetMatchUpsArgs, GroupsMatchUpsResult, MatchUpsMap, ResultType } from '@Types/factoryTypes';
 import { MISSING_DRAW_DEFINITION, STRUCTURE_NOT_FOUND } from '@Constants/errorConditionConstants';
 import { POLICY_TYPE_SCHEDULING } from '@Constants/policyConstants';
 import { HydratedParticipant } from '@Types/hydrated';
@@ -178,8 +178,7 @@ export function getDrawMatchUps(params: GetAllDrawMatchUpsArgs): GroupsMatchUpsR
       usePublishState,
       contextContent,
       participantMap,
-      // `scheduleTiming` is what `getScheduleTiming` returns, whatever the structure read's parameter declares
-      scheduleTiming: scheduleTiming as unknown as ScheduleTiming | undefined,
+      scheduleTiming,
       publishStatus,
       contextProfile,
       drawDefinition,

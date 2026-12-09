@@ -2,12 +2,13 @@ import { rereadTargets } from '@Mutate/drawDefinitions/matchUpGovernor/rereadTar
 import { withdrawDirectedPositions, type RemoveDirectedParticipantsArgs } from './removeDirectedParticipants';
 import { directScoredParticipants, type DirectParticipantsArgs } from './directParticipants';
 import { isAdHoc } from '@Query/drawDefinition/isAdHoc';
+import { MISSING_MATCHUP_ID } from '@Constants/errorConditionConstants';
 import type { ResultType } from '@Types/factoryTypes';
 import { SUCCESS } from '@Constants/resultConstants';
 
 /** A line entered without a winner may still decide its dual on the other lines. */
 export function placeRetalliedWinner(
-  params: RemoveDirectedParticipantsArgs & Omit<DirectParticipantsArgs, 'targetData'> & { matchUpTieId: string },
+  params: RemoveDirectedParticipantsArgs & Omit<DirectParticipantsArgs, 'targetData'>,
   winningSide: number | undefined,
   previousDirectionWithdrawn = false,
 ): ResultType {
@@ -16,6 +17,8 @@ export function placeRetalliedWinner(
   const targets = params.targetData?.targetMatchUps;
   if (!targets?.winnerMatchUp && !targets?.loserMatchUp && !targets?.byeMatchUp) return SUCCESS;
   if (priorWinner && !previousDirectionWithdrawn) {
+    // only a line's dual is retallied to a winner, and a line is read hydrated with its dual's id
+    if (!params.matchUpTieId) return { error: MISSING_MATCHUP_ID };
     const withdrawn = withdrawDirectedPositions({ ...params, matchUpId: params.matchUpTieId });
     if (withdrawn.error) return withdrawn;
   }
