@@ -62,12 +62,14 @@ export function removeUnlinkedTournamentRecords(): void {
   return setTournamentRecords(tournamentRecords);
 }
 
-export function setTournamentRecord(record, deepCopyOption = true): ResultType {
+export function setTournamentRecord(record: unknown, deepCopyOption = true): ResultType {
   if (typeof record !== 'object' || Array.isArray(record)) return { error: INVALID_OBJECT };
 
-  if (!record?.tournamentId) return { error: INVALID_VALUES };
+  if (!record || !('tournamentId' in record) || !record.tournamentId) return { error: INVALID_VALUES };
 
-  return globalSetTournamentRecord(deepCopyOption ? makeDeepCopy(record) : record);
+  // an object carrying a tournamentId is installed as a tournament record; nothing further is checked here
+  const tournamentRecord = record as Tournament;
+  return globalSetTournamentRecord(deepCopyOption ? makeDeepCopy(tournamentRecord) : tournamentRecord);
 }
 
 export function setState(records: unknown, deepCopyOption = true) {

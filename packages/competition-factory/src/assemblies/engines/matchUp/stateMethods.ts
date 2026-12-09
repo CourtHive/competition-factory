@@ -10,16 +10,17 @@ type MatchUpArg = {
 
 // TASK: add verify/validate structure as option in setState
 
-let keyedMatchUps = {};
-let matchUpId;
+let keyedMatchUps: Record<string, MatchUpArg> = {};
+let matchUpId: string | undefined;
 
 export function setState(value: MatchUpArg, deepCopyOption = true) {
   if (!value) return { error: MISSING_VALUE };
   if (typeof value !== 'object') return { error: INVALID_OBJECT };
 
   if (value.matchUpId) {
-    matchUpId = value.matchUpId;
-    keyedMatchUps[matchUpId] = deepCopyOption ? makeDeepCopy(value) : value;
+    const selectedId = value.matchUpId;
+    matchUpId = selectedId;
+    keyedMatchUps[selectedId] = deepCopyOption ? makeDeepCopy(value) : value;
   } else {
     // a collection, as a list or an ID map: every entry is checked before any is stored, a new collection replaces the
     // stored one, and its first match (list order, or the map's insertion order) is selected. An entry without a
@@ -39,8 +40,13 @@ function storeMatchUpItems(items: MatchUpArg[], deepCopyOption: boolean) {
   for (const m of keyed) keyedMatchUps[m.matchUpId] = deepCopyOption ? makeDeepCopy(m) : m;
 }
 
+// no selection reads nothing (the stored map is keyed by matchUpId, so no entry is keyed by an absent one)
+function selectedMatchUp(): MatchUpArg | undefined {
+  return matchUpId === undefined ? undefined : keyedMatchUps[matchUpId];
+}
+
 export function getMatchUp() {
-  return keyedMatchUps[matchUpId];
+  return selectedMatchUp();
 }
 
 export function getMatchUps() {
@@ -53,5 +59,5 @@ export function reset() {
 }
 
 export function getState(params?: { convertExtensions?: boolean; removeExtensions?: boolean } | null) {
-  return makeDeepCopy(keyedMatchUps[matchUpId], params?.convertExtensions, false, params?.removeExtensions);
+  return makeDeepCopy(selectedMatchUp(), params?.convertExtensions, false, params?.removeExtensions);
 }

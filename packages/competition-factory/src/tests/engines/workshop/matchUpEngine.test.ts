@@ -438,7 +438,7 @@ describe('matchUpEngine', () => {
     it('getState returns deep copy of current matchUp', () => {
       setState({ matchUpId: 'state-1', val: 'test' } as any);
       const state = getState();
-      expect(state.matchUpId).toEqual('state-1');
+      expect(state?.matchUpId).toEqual('state-1');
     });
 
     it('getMatchUps returns all stored matchUps', () => {

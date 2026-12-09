@@ -6,6 +6,7 @@ import { isMatchUpEventType } from '@Helpers/matchUpEventTypes/isMatchUpEventTyp
 import { getStageParticipants } from '@Query/drawDefinition/getStageParticipants';
 import { generateFlightDrawDefinitions } from './generateFlightDrawDefinitions';
 import { eventGeneratesOwnParticipants } from './eventGeneratesOwnParticipants';
+import { isEventType, VALID_EVENT_TYPES } from '@Validators/eventTypeRefusal';
 import { addTournamentParticipants } from './addTournamentParticipants';
 import { generateEventParticipants } from './generateEventParticipants';
 import { generateEventWithFlights } from './generateEventWithFlights';
@@ -20,7 +21,6 @@ import { generateFlights } from './generateFlights';
 import { isObject } from '@Tools/objects';
 
 // constants and types
-import { EXISTING_POLICY_TYPE, MISSING_TOURNAMENT_RECORD } from '@Constants/errorConditionConstants';
 import type { ScheduledProfile } from '@Mutate/matchUps/schedule/pipeline/scheduleProfile';
 import type { MockEventProfile, ModifyTournamentRecordArgs } from '@Types/mocksTypes';
 import type { Event, ScheduleProfileDate, Tournament } from '@Types/tournamentTypes';
@@ -31,6 +31,11 @@ import { APPLIED_POLICIES } from '@Constants/extensionConstants';
 import { DOUBLES, SINGLES } from '@Constants/eventConstants';
 import type { ResultType } from '@Types/factoryTypes';
 import { SUCCESS } from '@Constants/resultConstants';
+import {
+  EXISTING_POLICY_TYPE,
+  INVALID_EVENT_TYPE,
+  MISSING_TOURNAMENT_RECORD,
+} from '@Constants/errorConditionConstants';
 
 const COMPLETED_STATUSES = new Set<string | undefined>(completedMatchUpStatuses);
 
@@ -92,15 +97,25 @@ function processExistingEvent({
   const { gender, category, eventType } = event;
   const { drawProfiles, publish } = eventProfile;
 
+  // a draw's participants are chosen, and entered, by the event's type: without one there is no one to enter, and the
+  // draw was generated empty and reported as a success
+  const knownEventType = isEventType(eventType) ? eventType : undefined;
+  if (drawProfiles && !knownEventType) {
+    return {
+      info: `eventProfiles[${profileIndex}]: drawProfiles need an event with an eventType`,
+      context: { eventType, validEventTypes: [...VALID_EVENT_TYPES] },
+      error: INVALID_EVENT_TYPE,
+    };
+  }
+
   const policyRefusal = replaceEventPolicies({ event, eventProfile, tournamentRecord, profileIndex });
   if (policyRefusal) return policyRefusal;
 
-  const eventParticipantType =
-    (isMatchUpEventType(SINGLES)(eventType) && INDIVIDUAL) ||
-    (isMatchUpEventType(DOUBLES)(eventType) && PAIR) ||
-    eventType;
-
-  if (drawProfiles) {
+  if (drawProfiles && knownEventType) {
+    const eventParticipantType =
+      (isMatchUpEventType(SINGLES)(knownEventType) && INDIVIDUAL) ||
+      (isMatchUpEventType(DOUBLES)(knownEventType) && PAIR) ||
+      knownEventType;
     const uniqueParticipants = eventGeneratesOwnParticipants(eventProfile);
     const { stageParticipantsCount, uniqueParticipantsCount, uniqueParticipantStages } = getStageParticipantsCount({
       uniqueParticipants,
