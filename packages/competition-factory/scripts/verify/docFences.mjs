@@ -34,6 +34,10 @@
 
 import { PACKAGE_ROOT, REPO_ROOT } from '../lib/repoRoot.mjs';
 import { createRequire } from 'node:module';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { spawn } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import { tmpdir } from 'node:os';
 import { expect } from 'vitest';
 import path from 'node:path';
 import {
@@ -374,12 +378,59 @@ async function selfTest() {
 
 if (SELF_TEST) await selfTest();
 
+// Every fence loads the package afresh, and each load keeps about 1.6 MB the collector cannot reclaim: run over the
+// whole site in one process (some 1,400 fences) the gate exhausted a 4 GB heap. A full run is therefore split across
+// child processes, each taking every SHARDS-th page with a heap of its own; the parent merges what they found.
+const SHARD = process.argv.find((arg) => arg.startsWith('--shard='))?.slice('--shard='.length);
+const SHARDS = 6;
+// each shard writes what it found to a file: a pipe's last line can be lost when a child exits
+const RESULT_FILE = process.argv.find((arg) => arg.startsWith('--result='))?.slice('--result='.length);
+
 const failures = [];
 const partial = [];
 const counts = { statements: 0, setup: 0, type: 0, members: 0, mock: 0 };
-for (const file of walkDocs(DOCS)) {
+
+if (!SHARD && !ONLY) {
+  const script = fileURLToPath(import.meta.url);
+  const resultDir = mkdtempSync(path.join(tmpdir(), 'docs-fences-'));
+  const shardRun = (index) =>
+    new Promise((resolve, reject) => {
+      const resultFile = path.join(resultDir, `shard-${index}.json`);
+      const child = spawn(process.execPath, [script, `--shard=${index}/${SHARDS}`, `--result=${resultFile}`], {
+        stdio: ['ignore', 'ignore', 'inherit'],
+      });
+      child.on('error', reject);
+      child.on('close', (code) => {
+        // a shard that ends without its result (a crash, an exhausted heap) fails the gate: it was not checked
+        let result;
+        try {
+          result = JSON.parse(readFileSync(resultFile, 'utf8'));
+        } catch {
+          return reject(new Error(`shard ${index}/${SHARDS} exited ${code} without a result`));
+        }
+        if (code !== 0) return reject(new Error(`shard ${index}/${SHARDS} exited ${code}`));
+        resolve(result);
+      });
+    });
+  const shards = await Promise.all(Array.from({ length: SHARDS }, (_, index) => shardRun(index))).catch((error) => {
+    console.error(`[docs-fences] ${error.message}`);
+    process.exit(1);
+  });
+  rmSync(resultDir, { recursive: true, force: true });
+  for (const shard of shards) {
+    failures.push(...shard.failures);
+    partial.push(...shard.partial);
+    for (const key of Object.keys(counts)) counts[key] += shard.counts[key];
+  }
+}
+
+const [shardIndex, shardCount] = SHARD ? SHARD.split('/').map(Number) : [0, 1];
+let pageIndex = -1;
+for (const file of SHARD || ONLY ? walkDocs(DOCS) : []) {
   const where = path.relative(REPO_ROOT, file);
   if (ONLY && !where.includes(ONLY)) continue;
+  pageIndex += 1;
+  if (pageIndex % shardCount !== shardIndex) continue;
   const setup = [];
   for (const fence of fencesOf(file, { language: /^(ts|typescript)$/, markers: [PARTIAL, SETUP, MOCK_IGNORE] })) {
     const at = `${where}:${fence.line}`;
@@ -409,6 +460,11 @@ for (const file of walkDocs(DOCS)) {
     counts[asType || kind] += 1;
     if (reason && !asType) failures.push({ where: at, reason });
   }
+}
+
+if (SHARD) {
+  writeFileSync(RESULT_FILE, JSON.stringify({ failures, partial, counts }));
+  process.exit(0);
 }
 
 console.log(
