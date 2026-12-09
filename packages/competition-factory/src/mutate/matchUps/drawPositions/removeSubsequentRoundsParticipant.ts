@@ -3,6 +3,7 @@ import { rekeySideFacts } from '@Mutate/matchUps/drawPositions/setMatchUpDrawPos
 import { withdrawByeSeats } from '@Mutate/matchUps/matchUpStatus/withdrawByeSeats';
 import { releaseLinkedWinnerAdvancement } from './releaseLinkedWinnerAdvancement';
 import { clearDrawPosition } from '@Mutate/matchUps/drawPositions/positionClear';
+import { getDrawPositionSideNumber } from '@Query/matchUps/getDrawPositionSides';
 import { getPositionAssignments } from '@Query/drawDefinition/positionsGetter';
 import { modifyMatchUpNotice } from '@Mutate/notifications/drawNotifications';
 import { getInitialRoundNumber } from '@Query/matchUps/getInitialRoundNumber';
@@ -23,6 +24,7 @@ import {
 import { BYE, TO_BE_PLAYED } from '@Constants/matchUpStatusConstants';
 import { CONTAINER } from '@Constants/drawDefinitionConstants';
 import { SUCCESS } from '@Constants/resultConstants';
+import { TEAM } from '@Constants/matchUpTypes';
 import { MatchUpsMap } from '@Types/factoryTypes';
 import { HydratedMatchUp } from '@Types/hydrated';
 import {
@@ -36,7 +38,6 @@ import {
 
 type RemoveSubsequentDrawPositionArgs = {
   inContextDrawMatchUps?: HydratedMatchUp[];
-  dualMatchUp?: HydratedMatchUp;
   tournamentRecord?: Tournament;
   drawDefinition: DrawDefinition;
   sourceMatchUpStatus?: MatchUpStatusUnion;
@@ -55,7 +56,6 @@ export function removeSubsequentRoundsParticipant({
   sourceMatchUpId,
   drawDefinition,
   structureId,
-  dualMatchUp,
   roundNumber,
   matchUpsMap,
   event,
@@ -106,7 +106,6 @@ export function removeSubsequentRoundsParticipant({
       tournamentRecord,
       sourceMatchUpId,
       drawDefinition,
-      dualMatchUp,
       matchUpsMap,
       roundNumber,
       matchUp,
@@ -139,7 +138,6 @@ function removeDrawPosition({
   tournamentRecord,
   sourceMatchUpId,
   drawDefinition,
-  dualMatchUp,
   matchUpsMap,
   roundNumber,
   matchUp,
@@ -147,7 +145,6 @@ function removeDrawPosition({
 }: {
   positionAssignments: PositionAssignment[];
   inContextDrawMatchUps?: HydratedMatchUp[];
-  dualMatchUp?: HydratedMatchUp;
   tournamentRecord?: Tournament;
   drawDefinition: DrawDefinition;
   sourceMatchUpStatus?: MatchUpStatusUnion;
@@ -162,12 +159,15 @@ function removeDrawPosition({
 }) {
   const stack = 'removeSubsequentDrawPosition';
 
-  if (dualMatchUp) {
-    // remove propagated lineUp
-    const inContextMatchUp = inContextDrawMatchUps?.find(({ matchUpId }) => matchUp.matchUpId === matchUpId);
-    const targetSideNumber = inContextMatchUp?.sides?.find(
-      (side) => side.drawPosition === targetDrawPosition,
-    )?.sideNumber;
+  // the team's lineUp leaves with its position, whether the call came through a line or was the dual's own: read
+  // while the position is still held, before the sides are re-keyed below
+  if (matchUp.matchUpType === TEAM) {
+    const targetSideNumber = getDrawPositionSideNumber({
+      drawPosition: targetDrawPosition,
+      drawDefinition,
+      structureId,
+      matchUp,
+    });
     const targetSide = matchUp.sides?.find((side) => side.sideNumber === targetSideNumber);
     if (targetSide) {
       delete targetSide.lineUp;

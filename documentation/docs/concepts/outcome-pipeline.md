@@ -1515,7 +1515,9 @@ announces nothing of its own: v1's settle pass re-derives the dual after the cal
 (`directParticipants`): the result with its status codes and `scoredTime`, the winner placed in the next dual (announced
 `assignMatchUpDrawPosition`). Before the result v1 writes the dual's sides (`ensureSideLineUps`): `setMatchUpResult`
 carries them as `ensuredSides`, where they change, and the call returns no `tieMatchUpResult`. Nothing is carried from
-the dual: its winner's next dual takes no line-up. Where a loser link places the losing team, its assignment writes the
+the dual: its winner's next dual takes no line-up, and its lines are resolved from the draw's line-ups. The dual's own
+result cleared or changed takes each team's line-up back as a line's removal does (below): the loser's off its seat and
+each dual it reached past a BYE, the winner's off the next dual. Where a loser link places the losing team, its assignment writes the
 team's line-up as the draw holds it on its side of each dual it reaches (`setSideLineUp`, `updateSideLineUp`, announced
 `updateSidLineUp`): past a BYE the dual beyond first, then the BYE matchUp. The loser's own dual is announced with no
 event (`assignTeamLineUp` hands `updateSideLineUp` none). A dual whose played or retired result is changed to the other winner, its old loser
@@ -1533,8 +1535,8 @@ walk seed 40: v2 named the placement).
 **A dual's own exit carried across its loser link** (`propagateExitStatus`) is written on the dual it lands on as any
 carried exit is, by that dual's own call (`setMatchUpState`), whose `ensureSideLineUps` first writes its sides with the
 team arrived: the carried `setMatchUpResult` takes them as `ensuredSides`. The loser's side there holds the line-up its assignment has just
-written (the team's, as the draw holds it), not one a team taken back out of that seat left behind (a result cleared:
-v1's clear leaves it, and the carried call replaces it; 2026-11-19, walk seed 28, where v2 kept the stale one). That write comes after the team's line-up is
+written (the team's, as the draw holds it), not one a team taken back out of that seat left behind (a cleared result takes the
+team's line-up with it, `releaseDepartedTeamLineUps`; 2026-11-19, walk seed 28, where v2 kept the stale one). That write comes after the team's line-up is
 written there, so the dual is announced as the carried result is (`modifyMatchUpScore`, with its event). Past a BYE
 (RULE 1, and its passage) the dual it lands on is the one beyond: the BYE dual keeps its BYE and takes the team's
 line-up from the assignment, then records the carry beside its BYE, so it is announced as the carry is
@@ -1617,8 +1619,8 @@ playoff stands as v1 leaves it. The dual's status is its tally's (`updateTieMatc
 a dual that holds a line's result is in progress though its score reads 0-0 (a doubles line that does not yet win its
 collection's point). And v1 takes back, with each team, the line-up the dual stores for them where they went: the
 winner's off its side of the next dual (`handleTeamPositionRemoval`, `removeSubsequentRoundsParticipant`, the key
-itself), the loser's off the dual its link fed, whose codes are derived again and which is announced
-(`removeDirectedLoser`). The planners' removal states neither, so a call that meets a stored side there abstains
+itself), the loser's off the dual its link fed and off each dual it reached from there past a BYE, where its position
+stays, whose codes are derived again and which is announced (`removeDirectedLoser`, `releaseDepartedTeamLineUps`). The planners' removal states neither, so a call that meets a stored side there abstains
 (`team`, `undecidingLeavesLineUp`) and is read off v1's whole write; the loser's side opposite a structural BYE is
 planned.
 

@@ -1,5 +1,6 @@
 import { releaseAcrossWinnerLinks, releaseAdvancedDrawPositionAcrossLinks } from './releaseLinkedWinnerAdvancement';
 import { clearResolvedSideExitProvenance, sideRecordOf } from '@Mutate/matchUps/matchUpStatus/sideExitProvenance';
+import { releaseDepartedTeamLineUps } from '@Mutate/matchUps/lineUps/releaseDepartedTeamLineUps';
 import { structureAssignedDrawPositions } from '@Query/drawDefinition/positionsGetter';
 import { withdrawUndeliveredByeOrigins } from './withdrawUndeliveredByeOrigins';
 import { modifyMatchUpNotice } from '@Mutate/notifications/drawNotifications';
@@ -14,7 +15,7 @@ import { isDoubleExit } from '@Validators/isExit';
 // constants and types
 import type { DrawDefinition, DrawLink, Event, MatchUp, MatchUpStatusUnion, Tournament } from '@Types/tournamentTypes';
 import { ErrorType, STRUCTURE_NOT_FOUND } from '@Constants/errorConditionConstants';
-import type { HydratedMatchUp, HydratedSide } from '@Types/hydrated';
+import type { HydratedMatchUp } from '@Types/hydrated';
 import type { MatchUpsMap } from '@Types/factoryTypes';
 import { SUCCESS } from '@Constants/resultConstants';
 
@@ -31,7 +32,6 @@ export function removeDirectedLoser({
   drawDefinition,
   loserMatchUp,
   matchUpsMap,
-  dualMatchUp,
   event,
 }: {
   sourceMatchUpStatus?: MatchUpStatusUnion;
@@ -42,7 +42,6 @@ export function removeDirectedLoser({
   loserTargetLink: DrawLink;
   matchUpsMap?: MatchUpsMap;
   sourceMatchUpId?: string;
-  dualMatchUp?: MatchUp;
   event?: Event;
 }): { error?: ErrorType; success?: boolean } {
   const stack = 'removeDirectedLoser';
@@ -57,13 +56,24 @@ export function removeDirectedLoser({
   // back while both still stood).
   const isLoser = (assignment: { participantId?: string }) =>
     !!loserParticipantId && assignment.participantId === loserParticipantId;
-  const relevantDrawPosition = positionAssignments?.find(isLoser)?.drawPosition;
   const clearedDrawPositions: number[] = [];
   positionAssignments?.forEach((assignment) => {
     if (isLoser(assignment)) {
       delete assignment.participantId;
       clearedDrawPositions.push(assignment.drawPosition);
     }
+  });
+
+  // the team takes its lineUp from every dual here still holding its position, whether the call came through a line or
+  // was the dual's own (`releaseDepartedTeamLineUps`)
+  releaseDepartedTeamLineUps({
+    drawPositions: clearedDrawPositions,
+    context: stack,
+    tournamentRecord,
+    drawDefinition,
+    matchUpsMap,
+    structureId,
+    event,
   });
 
   // Emptying the assignment above leaves the drawPosition behind in every target-structure matchUp
@@ -216,32 +226,6 @@ export function removeDirectedLoser({
 
   // remove participant from seedAssignments
   structure.seedAssignments = (structure.seedAssignments ?? []).filter((assignment) => !isLoser(assignment));
-
-  if (dualMatchUp) {
-    // remove propagated lineUp
-    const drawPositionSideIndex = loserMatchUp.sides?.reduce(
-      (sideIndex: number | undefined, side: HydratedSide, i: number) =>
-        side.drawPosition === relevantDrawPosition ? i : sideIndex,
-      undefined,
-    );
-    const targetMatchUp = matchUpsMap?.drawMatchUps?.find(
-      ({ matchUpId }: MatchUp) => matchUpId === loserMatchUp.matchUpId,
-    );
-    const targetSide = drawPositionSideIndex === undefined ? undefined : targetMatchUp?.sides?.[drawPositionSideIndex];
-
-    if (targetMatchUp && targetSide) {
-      delete targetSide.lineUp;
-
-      modifyMatchUpNotice({
-        tournamentId: tournamentRecord?.tournamentId,
-        eventId: event?.eventId,
-        event,
-        matchUp: targetMatchUp,
-        context: stack,
-        drawDefinition,
-      });
-    }
-  }
 
   return { ...SUCCESS };
 }
