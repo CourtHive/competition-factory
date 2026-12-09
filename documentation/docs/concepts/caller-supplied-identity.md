@@ -26,10 +26,10 @@ origin, and travel in `params`.**
 
 Mutations that record when something happened accept an optional `occurredAt`:
 
-```js
+```ts
 engine.modifyParticipantsSignInStatus({
   participantIds,
-  signInState,
+  signInState: 'SIGNED_IN',
   occurredAt: '2026-08-15T14:30:00.000Z', // when it happened on site
 });
 ```
@@ -37,8 +37,9 @@ engine.modifyParticipantsSignInStatus({
 Present on `modifyParticipantsSignInStatus`, `modifyParticipantsPaymentStatus`,
 `addPenalty` (defaulting to `issuedAt`), `addTimeItem` (via `createdAt`),
 `addParticipantScaleItem` (via `scaleItem.createdAt`), the practice-registration
-mutations, `addCourtGridBooking`, `addPersonOtherId`, `addVenueOtherId`, `createMatchUp`,
-`addDrawDefinitionTimeItem` and `addExtension`.
+mutations, `addCourtGridBooking`, `addPersonOtherId`, `addVenueOtherId` and `createMatchUp`.
+`addDrawDefinitionTimeItem` and `addExtension` take no `occurredAt`, but keep a `createdAt` already on the time item
+or extension rather than stamping over it.
 
 **Every one defaults to now**, so a caller that omits it sees no change in behaviour.
 
@@ -62,7 +63,7 @@ records are not part of the tournamentRecord and sit behind separate engines.
 Where a mutation creates an entity the caller never named, it accepts a **pool** to draw
 from rather than a single id:
 
-```js
+```ts
 engine.generateFlightProfile({ eventId, flightsCount: 3, uuids: ['f-1', 'f-2', 'f-3'] });
 ```
 
@@ -76,8 +77,15 @@ unconditional; only the _value_ of its id comes from the pool.
 unrelated id streams and make a shortfall unattributable — you could not tell which stream
 ran short:
 
-```js
-engine.removeCollectionDefinition({
+```ts
+// a TEAM draw whose tieFormat has a collection to remove
+const {
+  drawIds: [drawId],
+  eventIds: [eventId],
+} = mocksEngine.generateTournamentRecord({ drawProfiles: [{ drawSize: 4, eventType: 'TEAM' }], setState: true });
+const { collectionId } = tournamentEngine.getTieFormat({ drawId }).tieFormat.collectionDefinitions[0];
+
+tournamentEngine.removeCollectionDefinition({
   drawId,
   eventId,
   collectionId,

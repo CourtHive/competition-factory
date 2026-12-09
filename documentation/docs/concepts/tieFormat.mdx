@@ -57,7 +57,7 @@ A `tieFormat` determines the relationship between a team's `lineUp` and the `tie
 - the entire **DOUBLES Collection** has a value of **1**
 - the `valueGoal` is **4**
 
-```js
+```ts
 const tieFormat = {
   winCriteria: {
     valueGoal: 4, // the value that must be achieved to win the match
@@ -101,7 +101,7 @@ This is necessary because at any point in a `structure` or `drawDefinition` the 
 for instance, if there is a rain delay, the format may be shortened for `matchUps` which have not yet been played.
 The mapping between `participants` in a `lineUp` must be preserved for `matchUps` which are IN_PROGRESS or COMPLETED.
 
-As TEAM `participants` progress through draw `structures` the most recent `lineUp` is saved (via an `extension` on the `drawDefinition`) such that it can be propagated to subsequent `matchUps`.
+As TEAM `participants` progress through draw `structures` the most recent `lineUp` is saved (in the `drawDefinition`'s first-class `lineUps`) such that it can be propagated to subsequent `matchUps`.
 When a `matchUp` is scored or the `lineUp` changes, the `lineUp` is saved directly to the target `matchUp`.
 
 ## Score source — derived vs reported
@@ -118,7 +118,7 @@ not missing data entry; it is the complete truth about what was published.
 | `DERIVED`  | Default. The tie score is computed from the lines                                 |
 | `REPORTED` | The aggregate result is authoritative and the lines are **unpopulated by design** |
 
-```js
+```ts
 const tieFormat = {
   tieFormatName: 'LEAGUE_REPORTED',
   scoreSource: 'REPORTED',

@@ -47,7 +47,7 @@ West
           {
             id: 'west',
             structureName: 'West',
-            stage: 'CONSOLATION',
+            stage: 'PLAY_OFF',
             structureType: 'SINGLE_ELIMINATION',
             drawSize: 8,
             position: { x: 360, y: 40 },
@@ -55,7 +55,7 @@ West
           {
             id: 'north',
             structureName: 'North',
-            stage: 'CONSOLATION',
+            stage: 'PLAY_OFF',
             structureType: 'SINGLE_ELIMINATION',
             drawSize: 4,
             position: { x: 360, y: 210 },
@@ -63,7 +63,7 @@ West
           {
             id: 'south',
             structureName: 'South',
-            stage: 'CONSOLATION',
+            stage: 'PLAY_OFF',
             structureType: 'SINGLE_ELIMINATION',
             drawSize: 4,
             position: { x: 640, y: 40 },
@@ -105,7 +105,7 @@ West
 
 The factory defines the structure attributes in the `OLYMPIC_ATTRIBUTES` constant:
 
-```js
+```ts
 OLYMPIC_ATTRIBUTES = {
   0: { name: 'East', abbreviation: 'E' },
   '0-1': { name: 'West', abbreviation: 'W' },
@@ -122,7 +122,7 @@ OLYMPIC_ATTRIBUTES = {
 
 ## Generation
 
-```js
+```ts
 const { drawDefinition } = engine.generateDrawDefinition({
   drawSize: 16,
   drawType: 'OLYMPIC',

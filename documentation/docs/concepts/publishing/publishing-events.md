@@ -8,10 +8,11 @@ Event publishing controls visibility of draw structures, matchUps, and results.
 
 Publish all draws within an event:
 
-```js
-const { eventData } = engine.publishEvent({ eventId });
+```ts
+const { eventData } = engine.publishEvent({ eventId, returnEventData: true });
 
-// eventData contains formatted payload for public display
+// eventData contains formatted payload for public display (only when returnEventData is true,
+//   or when a PUBLISH_EVENT subscriber receives it)
 // publishState updated with timeItem
 // Subscribers notified via PUBLISH_EVENT topic
 ```
@@ -22,17 +23,17 @@ const { eventData } = engine.publishEvent({ eventId });
 
 Publish only selected draws (useful for flights):
 
-```js
-// Shorthand for publishing specific drawIds
+```ts
+// Shorthand for publishing specific drawIds (draws of this event)
 engine.publishEvent({
   eventId,
-  drawIdsToAdd: ['drawId1', 'drawId2'],
+  drawIdsToAdd: [drawId],
 });
 
 // Remove draws from published set
 engine.publishEvent({
   eventId,
-  drawIdsToRemove: ['drawId3'],
+  drawIdsToRemove: [drawId],
 });
 ```
 
@@ -42,9 +43,9 @@ engine.publishEvent({
 
 Publish only specific stages within a draw:
 
-```js
+```ts
 import { drawDefinitionConstants } from 'competition-factory';
-const { QUALIFYING, MAIN } = stageConstants;
+const { QUALIFYING, MAIN } = drawDefinitionConstants;
 
 // Publish only qualifying stage
 engine.publishEvent({
@@ -72,10 +73,12 @@ engine.publishEvent({
 
 ## Round-by-Round Publishing
 
-Control visibility round-by-round for progressive disclosure:
+Control visibility round-by-round for progressive disclosure. `roundLimit` withholds the later rounds of the bracket
+only in an AD_HOC structure; in an elimination or round robin structure the bracket shows every round and `roundLimit`
+limits the published schedule only (see [roundLimit Behavior](./publishing-embargo.md#roundlimit-behavior)):
 
-```js
-// Publish only first round of a structure
+```ts
+// Publish only first round of a structure (the schedule's, and an AD_HOC bracket's)
 engine.publishEvent({
   eventId,
   drawDetails: {
@@ -112,7 +115,7 @@ engine.publishEvent({
 
 Schedule future publication with embargo timestamps. The data is stored as `published: true` immediately but remains **hidden from public queries** until the embargo time passes. See [Embargo and Scheduled Rounds](./publishing-embargo.md) for full details.
 
-```js
+```ts
 const embargoTime = new Date('2024-06-15T10:00:00Z').toISOString();
 
 // Draw-level embargo
@@ -162,7 +165,7 @@ engine.publishEvent({
 
 Remove events from public visibility:
 
-```js
+```ts
 engine.unPublishEvent({
   eventId,
   removePriorValues: true, // Remove timeItems (default)

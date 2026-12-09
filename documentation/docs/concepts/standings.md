@@ -68,7 +68,7 @@ The full policy reference, with every field, is [Round Robin Tally Policy](../po
 
 ## A policy at a glance
 
-```js
+```ts
 {
   roundRobinTally: {
     groupOrderKey: 'classificationPoints',
@@ -143,7 +143,7 @@ A format that can end level (a football match, a timed set) may be played where 
 structure, or a playoff. A level result there is **decided outside the score**: the sporting score is kept as played,
 the winner is named, and `score.overtime` records how it was decided.
 
-```js
+```ts
 outcome: {
   matchUpStatus: 'COMPLETED',
   winningSide: 1,

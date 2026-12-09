@@ -11,7 +11,7 @@ for example `INTERNAL` for staff screens, that it publishes on its own schedule.
 Publish state lives in a `PUBLISH.STATUS` time item, on the event for event-level items and on the tournament record
 for tournament-level items. Its value holds one entry per key:
 
-```js
+```ts
 {
   itemType: 'PUBLISH.STATUS',
   itemValue: {
@@ -27,7 +27,7 @@ Publishing, embargoing, unpublishing or changing seeding under one key leaves ev
 was. An event can be published under `INTERNAL` days before it is published under `PUBLIC`, and unpublishing it under
 `INTERNAL` afterwards does not touch the `PUBLIC` entry.
 
-```js
+```ts
 engine.publishEvent({ eventId, status: 'INTERNAL' }); // staff see the draws
 engine.publishEvent({ eventId }); // the public see them too
 engine.unPublishEvent({ eventId, status: 'INTERNAL' }); // the public still see them
@@ -56,7 +56,7 @@ These answer for the key they are given (default `PUBLIC`):
 `getParticipants` (published seeding) and `getTournamentInfo` (`usePublishState`) take no `status`, and always read
 the `PUBLIC` entry.
 
-```js
+```ts
 const { publishState } = engine.getPublishState({ status: 'INTERNAL' });
 const internallyPublished = publishState[eventId].status.published;
 

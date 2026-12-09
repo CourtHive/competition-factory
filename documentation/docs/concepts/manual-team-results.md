@@ -6,25 +6,43 @@ A TEAM matchUp can have a manually chosen score and winner while its individual 
 to be scored. Use `disableAutoCalc: true` on the parent TEAM mutation to preserve that result through
 subsequent line scoring, score corrections and clearing a line result.
 
-```js
-engine.setMatchUpStatus({
+<!-- docs-fences:setup -->
+
+```ts
+const {
+  drawIds: [drawId],
+} = mocksEngine.generateTournamentRecord({
+  drawProfiles: [{ drawSize: 4, eventType: 'TEAM' }],
+  setState: true,
+});
+const {
+  matchUps: [teamMatchUp],
+} = tournamentEngine.allTournamentMatchUps({ matchUpFilters: { matchUpTypes: ['TEAM'], roundNumbers: [1] } });
+const matchUpId = teamMatchUp.matchUpId; // parent TEAM matchUp
+
+const result = tournamentEngine.setMatchUpStatus({
   drawId,
-  matchUpId, // parent TEAM matchUp
+  matchUpId,
   disableAutoCalc: true, // beside outcome
   outcome: {
     winningSide: 2,
     score: {
       sets: [{ setNumber: 1, side1Score: 2, side2Score: 2, winningSide: 2 }],
-      scoreStringSide1: '2-2',
-      scoreStringSide2: '2-2',
+      // a winner on a level score records how it was decided
+      overtime: { decidedIn: 'EXTERNAL', decidedBy: { method: 'COMPETITION_RULE', rule: 'fewer sets lost' } },
     },
   },
 });
+expect(result.success).toBe(true);
 ```
 
 This can represent a competition awarding a level meeting to a team under its own rules. The caller
-chooses `winningSide`; the engine does not invent the competition's tie-breaking decision. A winner-only
-override is also supported by omitting `score`. A completed drawn result without a winner is a separate
+chooses `winningSide`; the engine does not invent the competition's tie-breaking decision. A winner on a
+level score must record how it was decided: `score.overtime` with `decidedIn: 'EXTERNAL'` and `decidedBy`
+(`method` one of `SHOOTOUT`, `COMPETITION_RULE`, `LOTS`, `OFFICIAL_DECISION`; optional `rule`, `note`).
+Without it the call is refused with `INVALID_SCORE`, unless the lines themselves name that winner. A
+score that is not level needs no such record, and score strings are derived by the factory. A
+winner-only override is also supported by omitting `score`. A completed drawn result without a winner is a separate
 case; it is not established by this example.
 
 Apply later line results through their ordinary mutations. Do not reassert the parent winner after
@@ -34,8 +52,8 @@ line's match result, rather than every point-history undo operation or bulk rese
 
 ## Returning to automatic scoring
 
-```js
-engine.enableTieAutoCalc({ drawId, matchUpId });
+```ts
+tournamentEngine.enableTieAutoCalc({ drawId, matchUpId });
 ```
 
 This explicitly resumes calculation from the current lines. It may change or remove the parent winner;

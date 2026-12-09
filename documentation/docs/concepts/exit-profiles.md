@@ -79,7 +79,7 @@ function addExitProfiles({ structureId, exitProfile, stage }) {
 }
 ```
 
-The initial structure of CONSOLATION and PLAY_OFF stages does **not** record the `"0"` exit profile for itself (line 49). This is because these structures are always reached via links from another stage — their `"0"` would be meaningless.
+The initial structure of CONSOLATION and PLAY_OFF stages does **not** record the `"0"` exit profile for itself (line 68 of `getExitProfile.ts`). This is because these structures are always reached via links from another stage — their `"0"` would be meaningless.
 
 ## Exit Profiles and Structure Generation
 

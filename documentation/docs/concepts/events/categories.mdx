@@ -11,7 +11,7 @@ Categories define the eligibility criteria and characteristics of an event. Cate
 
 ## Category Structure
 
-```js
+```ts
 const category = {
   categoryName: 'Boys Under 18', // Display name
   ageCategoryCode: '18U', // CODES age code
@@ -37,7 +37,7 @@ Try the Category editor to build complete category definitions:
 
 Categories defined by age restrictions using [Age Category Codes](/docs/codes/age-category):
 
-```js
+```ts
 const ageCategory = {
   categoryName: 'Girls U16',
   ageCategoryCode: '16U',
@@ -49,7 +49,7 @@ const ageCategory = {
 
 Categories defined by rating or skill level:
 
-```js
+```ts
 const ratingCategory = {
   categoryName: 'Open 4.0-4.5',
   ratingType: 'NTRP',
@@ -62,7 +62,7 @@ const ratingCategory = {
 
 Categories with both age and rating requirements:
 
-```js
+```ts
 const combinedCategory = {
   categoryName: 'Junior Advanced U16',
   ageCategoryCode: '16U',
@@ -83,8 +83,8 @@ Age category codes follow [CODES](/docs/data-standards#codes) standards. See [Ag
 Common formats:
 
 - **OPEN** - No age restrictions
-- **18U** or **U18** - 18 and under
-- **35O** or **O35** - 35 and over
+- **18U** - 18 and under; **U18** - under 18 (17 and under)
+- **35O** - 35 and over; **O35** - over 35 (36 and over)
 - **10O-18U** - Ages 10-18 (range)
 - **C50-70** - Combined ages 50-70 (team events)
 
@@ -92,7 +92,7 @@ Common formats:
 
 Use `getCategoryAgeDetails()` to determine participant eligibility:
 
-```js
+```ts
 import { eventGovernor } from 'competition-factory';
 
 const { ageMax, ageMin, ageMaxDate, ageMinDate } = eventGovernor.getCategoryAgeDetails({
@@ -100,16 +100,18 @@ const { ageMax, ageMin, ageMaxDate, ageMinDate } = eventGovernor.getCategoryAgeD
   consideredDate: '2024-12-31', // Tournament end date
 });
 
-// Check participant eligibility
+// Check participant eligibility. Each bound is present only when the code sets it: an "and under" code
+// returns ageMinDate (the earliest birthDate allowed), an "and over" code returns ageMaxDate (the latest)
 const isEligible = (participant) => {
   const birthDate = participant.person?.birthDate;
-  return birthDate >= ageMinDate && birthDate <= ageMaxDate;
+  if (!birthDate) return false;
+  return (!ageMinDate || birthDate >= ageMinDate) && (!ageMaxDate || birthDate <= ageMaxDate);
 };
 ```
 
 ### Example Usage
 
-```js
+```ts
 // For a U16 event with tournament end date of 2024-12-31
 const result = eventGovernor.getCategoryAgeDetails({
   category: { ageCategoryCode: '16U' },
@@ -118,9 +120,9 @@ const result = eventGovernor.getCategoryAgeDetails({
 
 console.log(result);
 // {
-//   ageMax: 16,
+//   consideredDate: '2024-12-31',
 //   ageMinDate: '2008-01-01',
-//   ageCategoryCode: '16U'
+//   ageMax: 16
 // }
 ```
 
@@ -128,7 +130,7 @@ console.log(result);
 
 Categories are specified when creating events:
 
-```js
+```ts
 const event = {
   eventName: 'Girls U16 Singles',
   eventType: 'SINGLES',

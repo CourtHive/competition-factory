@@ -24,13 +24,12 @@ title: Time Items
 - Payment status tracking
 - Penalties and warnings
 
-**MatchUp Scheduling**:
+**MatchUp Play**:
 
-- Court assignments and changes
 - Start/stop/resume/end times
-- Official assignments
-- Venue changes
-- Schedule modifications
+
+(A matchUp's court, venue, date, time and official are its first-class `schedule`, not time items: see
+[MatchUp Time Items](#matchup-time-items).)
 
 **Event Management**:
 
@@ -89,26 +88,33 @@ The factory uses dot notation in `itemType` to create a hierarchical structure t
 
 #### Example itemTypes
 
-**Scheduling**:
+**Scheduling** (the lifecycle of play, written as matchUp time items):
 
-```js
-'SCHEDULE.ASSIGNMENT.VENUE'; // Venue assignment
-'SCHEDULE.ASSIGNMENT.COURT'; // Court assignment
-'SCHEDULE.ALLOCATION.COURTS'; // Team event court allocation
-'SCHEDULE.ASSIGNMENT.OFFICIAL'; // Official assignment
-'SCHEDULE.COURT.ORDER'; // Order of play position
-'SCHEDULE.DATE'; // Scheduled date
+```ts
 'SCHEDULE.DATE.END'; // Calendar day the match ended, written only when it crossed midnight (sparse)
-'SCHEDULE.TIME.SCHEDULED'; // Scheduled time
 'SCHEDULE.TIME.START'; // Actual start time
 'SCHEDULE.TIME.STOP'; // Stop/interruption time
 'SCHEDULE.TIME.RESUME'; // Resume after interruption
 'SCHEDULE.TIME.END'; // Match completion time
 ```
 
+A matchUp's placement is not a time item in 8.0: it is the first-class `matchUp.schedule` (`venueId`, `courtId`,
+`courtOrder`, `scheduledDate`, `scheduledTime`, `allocatedCourts`, `official`, …). The placement types below are
+read only from records written before 8.0, and a write of the attribute removes them:
+
+```ts
+'SCHEDULE.ASSIGNMENT.VENUE'; // now schedule.venueId
+'SCHEDULE.ASSIGNMENT.COURT'; // now schedule.courtId
+'SCHEDULE.ALLOCATION.COURTS'; // now schedule.allocatedCourts (team event court allocation)
+'SCHEDULE.ASSIGNMENT.OFFICIAL'; // now schedule.official
+'SCHEDULE.COURT.ORDER'; // now schedule.courtOrder
+'SCHEDULE.DATE'; // now schedule.scheduledDate
+'SCHEDULE.TIME.SCHEDULED'; // now schedule.scheduledTime
+```
+
 **Scale Items** (Rankings/Ratings):
 
-```js
+```ts
 'SCALE.RANKING.SINGLES.ATP'; // ATP singles ranking
 'SCALE.RATING.SINGLES.WTN'; // WTN singles rating
 'SCALE.SEEDING.SINGLES'; // Tournament seeding
@@ -116,14 +122,14 @@ The factory uses dot notation in `itemType` to create a hierarchical structure t
 
 **Data Retrieval**:
 
-```js
+```ts
 'RETRIEVAL.RANKING.SINGLES.U18'; // External ranking fetch timestamp
 'RETRIEVAL.RATING.DOUBLES.WTA'; // External rating fetch timestamp
 ```
 
 **Participant Status**:
 
-```js
+```ts
 'REGISTRATION.STATUS'; // Registration status change
 'SIGNIN.TIMESTAMP'; // Check-in timestamp
 'PAYMENT.STATUS'; // Payment status change
@@ -140,121 +146,117 @@ Time items on participants track temporal attributes throughout the tournament l
 
 **Scale Items** - Rankings, ratings, and seedings:
 
-```js
+```ts
 // Automatically created when setting participant scale items
-{
+const scaleTimeItem = {
   itemType: 'SCALE.RATING.SINGLES.WTN',
   itemValue: 8.3,
-  itemDate: '2024-06-15',  // Effective date
-  createdAt: '2024-06-10T09:00:00Z'
-}
+  itemDate: '2024-06-15', // Effective date
+  createdAt: '2024-06-10T09:00:00Z',
+};
 ```
 
 **See:** [Scale Items](./scaleItems.md) for complete scale item documentation.
 
 **Registration & Status**:
 
-```js
+```ts
 // Registration status changes
-{
+const registrationTimeItem = {
   itemType: 'REGISTRATION.STATUS',
   itemValue: 'CONFIRMED',
   itemDate: '2024-06-01',
-  createdAt: '2024-06-01T10:30:00Z'
-}
+  createdAt: '2024-06-01T10:30:00Z',
+};
 
 // Check-in timestamp
-{
+const signInTimeItem = {
   itemType: 'SIGNIN.TIMESTAMP',
   itemValue: '2024-06-15T08:45:00Z',
   itemDate: '2024-06-15',
-  createdAt: '2024-06-15T08:45:00Z'
-}
+  createdAt: '2024-06-15T08:45:00Z',
+};
 ```
 
 ### MatchUp Time Items
 
-Time items on matchUps capture scheduling lifecycle and changes:
+Time items on matchUps capture the lifecycle of play: start, stops, resumes and end.
 
-**Court and Venue Assignments**:
+**Court and Venue Assignments** are not time items: they are the matchUp's first-class `schedule`, and each write
+replaces the previous value. No history of earlier courts is kept on the matchUp:
 
-```js
+```ts
+const [firstCourt, secondCourt] = venue.courts.map((court) => court.courtId);
+const courtDayDate = startDate;
+
 // Initial court assignment
-{
-  itemType: 'SCHEDULE.ASSIGNMENT.COURT',
-  itemValue: 'court-5',
-  itemDate: '2024-06-15',
-  createdAt: '2024-06-14T16:00:00Z'
-}
+tournamentEngine.assignMatchUpCourt({ drawId, matchUpId, courtId: firstCourt, courtDayDate });
 
 // Court reassignment (e.g., due to rain)
-{
-  itemType: 'SCHEDULE.ASSIGNMENT.COURT',
-  itemValue: 'court-2',  // New court
-  itemDate: '2024-06-15',
-  createdAt: '2024-06-15T11:30:00Z'  // Later creation time
-}
+tournamentEngine.assignMatchUpCourt({ drawId, matchUpId, courtId: secondCourt, courtDayDate });
+
+const { matchUp: stored } = tournamentEngine.findMatchUp({ drawId, matchUpId });
+expect(stored.schedule.courtId).toBe(secondCourt); // the last court only
+expect(stored.timeItems ?? []).toEqual([]); // no assignment time items
 ```
 
 **Match Timing**:
 
-```js
-// Scheduled start
-{
-  itemType: 'SCHEDULE.TIME.SCHEDULED',
-  itemValue: '2024-06-15T14:00:00Z',
-  itemDate: '2024-06-15',
-  createdAt: '2024-06-14T16:00:00Z'
-}
+```ts
+const lifecycleTimeItems = [
+  // Actual start (may differ from the scheduled time, schedule.scheduledTime)
+  {
+    itemType: 'SCHEDULE.TIME.START',
+    itemValue: '2024-06-15T14:05:00Z',
+    itemDate: '2024-06-15',
+    createdAt: '2024-06-15T14:05:00Z',
+  },
 
-// Actual start (may differ from scheduled)
-{
-  itemType: 'SCHEDULE.TIME.START',
-  itemValue: '2024-06-15T14:05:00Z',
-  itemDate: '2024-06-15',
-  createdAt: '2024-06-15T14:05:00Z'
-}
+  // Interruption (rain delay)
+  {
+    itemType: 'SCHEDULE.TIME.STOP',
+    itemValue: '2024-06-15T14:45:00Z',
+    itemDate: '2024-06-15',
+    createdAt: '2024-06-15T14:45:00Z',
+  },
 
-// Interruption (rain delay)
-{
-  itemType: 'SCHEDULE.TIME.STOP',
-  itemValue: '2024-06-15T14:45:00Z',
-  itemDate: '2024-06-15',
-  createdAt: '2024-06-15T14:45:00Z'
-}
+  // Resume after delay
+  {
+    itemType: 'SCHEDULE.TIME.RESUME',
+    itemValue: '2024-06-15T15:30:00Z',
+    itemDate: '2024-06-15',
+    createdAt: '2024-06-15T15:30:00Z',
+  },
 
-// Resume after delay
-{
-  itemType: 'SCHEDULE.TIME.RESUME',
-  itemValue: '2024-06-15T15:30:00Z',
-  itemDate: '2024-06-15',
-  createdAt: '2024-06-15T15:30:00Z'
-}
-
-// Match completion
-{
-  itemType: 'SCHEDULE.TIME.END',
-  itemValue: '2024-06-15T16:15:00Z',
-  itemDate: '2024-06-15',
-  createdAt: '2024-06-15T16:15:00Z'
-}
+  // Match completion
+  {
+    itemType: 'SCHEDULE.TIME.END',
+    itemValue: '2024-06-15T16:15:00Z',
+    itemDate: '2024-06-15',
+    createdAt: '2024-06-15T16:15:00Z',
+  },
+];
 ```
+
+They are written by `addMatchUpStartTime`, `addMatchUpStopTime`, `addMatchUpResumeTime` and `addMatchUpEndTime`.
 
 #### Matches that cross midnight
 
 `START_TIME` / `STOP_TIME` / `RESUME_TIME` / `END_TIME` values are wall-clock times anchored to the matchUp's `scheduledDate`. When a match runs past midnight, its `END_TIME` (e.g. `'00:23'`) would otherwise sort _before_ the evening start on the same calendar day. Rather than encode a full timestamp in the time field, `addMatchUpEndTime` records the end's calendar day in a **sparse `SCHEDULE.DATE.END` time item** (`scheduledDate + 1`) and keeps `END_TIME` a bare `HH:MM` value:
 
-```js
+```ts
 // scheduledDate '2026-07-11', match started 21:00, ended 00:23 the next day
-{ itemType: 'SCHEDULE.TIME.END', itemValue: '00:23', itemDate: '2026-07-11' }
-{ itemType: 'SCHEDULE.DATE.END', itemValue: '2026-07-12', itemDate: '2026-07-11' }
+const crossMidnight = [
+  { itemType: 'SCHEDULE.TIME.END', itemValue: '00:23', itemDate: '2026-07-11' },
+  { itemType: 'SCHEDULE.DATE.END', itemValue: '2026-07-12', itemDate: '2026-07-11' },
+];
 ```
 
 `SCHEDULE.DATE.END` is **sparse** — absent when the match ended on `scheduledDate`, in which case the end day is simply the scheduledDate. It surfaces on the hydrated `matchUp.schedule.endDate`, and `matchUpDuration` uses it to anchor the end time to the correct day so cross-midnight durations compute as a positive span. `addMatchUpEndTime` only rolls the end forward when the resulting span is within a sanity cap (12 hours); a larger gap is treated as a genuine end-before-start error and rejected. `scheduledDate`/`scheduledTime` stay separate date/time attributes — no timestamp is fused into the time field.
 
 **Duration Calculation Example**:
 
-```js
+```ts
 // Calculate match duration from time items
 const startItem = matchUp.timeItems?.find((ti) => ti.itemType === 'SCHEDULE.TIME.START');
 const stopItems = matchUp.timeItems?.filter((ti) => ti.itemType === 'SCHEDULE.TIME.STOP');
@@ -268,22 +270,23 @@ let totalMinutes = 0;
 
 **Schedule Context Extraction**:
 
-When matchUps are retrieved with context (`inContext: true`), time items are automatically extracted and added to the `matchUp.schedule` object:
+When matchUps are retrieved with context (`inContext: true`), the hydrated `matchUp.schedule` joins the first-class
+placement with what is read from the lifecycle time items:
 
-```js
+```ts
 const { matchUps } = tournamentEngine.allTournamentMatchUps({
   inContext: true,
 });
 
-// Schedule data extracted from time items
-matchUps[0].schedule = {
-  scheduledDate: '2024-06-15',
-  scheduledTime: '14:00',
-  courtId: 'court-5',
-  venueId: 'venue-1',
-  startTime: '2024-06-15T14:05:00Z',
-  endTime: '2024-06-15T16:15:00Z',
-};
+// matchUps[0].schedule, e.g.:
+// {
+//   scheduledDate: '2024-06-15', // first-class placement
+//   scheduledTime: '14:00',
+//   courtId: 'court-5',
+//   venueId: 'venue-1',
+//   startTime: '2024-06-15T14:05:00Z', // from the lifecycle time items
+//   endTime: '2024-06-15T16:15:00Z',
+// }
 ```
 
 ### Event Time Items
@@ -294,7 +297,7 @@ Time items on events track data retrieval and configuration:
 
 **API Reference:** [allTournamentMatchUps](/docs/governors/query-governor#alltournamentmatchups)
 
-```js
+```ts
 {
   itemType: 'RETRIEVAL.RANKING.SINGLES.U18',
   itemValue: '2024-06-10T09:00:00Z',  // When data was fetched
@@ -313,7 +316,7 @@ Add time items to tournament elements for custom tracking:
 
 **Add to Event**:
 
-```js
+```ts
 const timeItem = {
   itemType: 'RETRIEVAL.RANKING.SINGLES.U18',
   itemValue: new Date().toISOString(),
@@ -322,14 +325,14 @@ const timeItem = {
 };
 
 tournamentEngine.addTimeItem({
-  eventId: 'singles-u18',
+  eventId,
   timeItem,
 });
 ```
 
 **Add to Participant**:
 
-```js
+```ts
 const timeItem = {
   itemType: 'CUSTOM.CHECK_IN',
   itemValue: { location: 'Gate A', verified: true },
@@ -338,24 +341,28 @@ const timeItem = {
 };
 
 tournamentEngine.addTimeItem({
-  participantId: 'player-123',
+  participantId,
   timeItem,
 });
 ```
 
-**Add to MatchUp**:
+**Add to Draw**:
 
-```js
+`addTimeItem` writes to the element its params name: a participant (`participantId`), else a draw (`drawId`), else an
+event (`eventId`), else the tournament. It takes no `matchUpId`: a call that passes one with a `drawId` writes to the
+draw. No engine method attaches a custom time item to a single matchUp; a matchUp's time items are the lifecycle items
+above.
+
+```ts
 const timeItem = {
   itemType: 'CUSTOM.BROADCAST',
-  itemValue: { channel: 'ESPN', startTime: '14:00' },
+  itemValue: { channel: 'ESPN', startTime: '14:00', matchUpId }, // the matchUp it concerns, in the value
   itemDate: '2024-06-15',
   createdAt: new Date().toISOString(),
 };
 
 tournamentEngine.addTimeItem({
-  matchUpId: 'match-456',
-  drawId: 'draw-789',
+  drawId,
   timeItem,
 });
 ```
@@ -366,10 +373,15 @@ Query time items from tournament elements:
 
 **Get Specific Time Item Type**:
 
-```js
-const { timeItem, message } = tournamentEngine.getTimeItem({
+```ts
+tournamentEngine.addTimeItem({
+  eventId,
+  timeItem: { itemType: 'RETRIEVAL.RANKING.SINGLES.U18', itemValue: '2024-06-10T09:00:00Z' },
+});
+
+const { timeItem } = tournamentEngine.getTimeItem({
   itemType: 'RETRIEVAL.RANKING.SINGLES.U18',
-  eventId: 'singles-u18',
+  eventId,
 });
 
 if (timeItem) {
@@ -381,11 +393,11 @@ if (timeItem) {
 
 **API Reference:** [getParticipants](/docs/governors/query-governor#getparticipants)
 
-```js
+```ts
 const {
   participants: [participant],
 } = tournamentEngine.getParticipants({
-  participantFilters: { participantIds: ['player-123'] },
+  participantFilters: { participantIds: [participantId] },
 });
 
 // Access all time items
@@ -396,11 +408,17 @@ participant.timeItems?.forEach((item) => {
 
 **Filter Time Items by Type Pattern**:
 
-```js
+```ts
+const {
+  participants: [participant],
+} = tournamentEngine.getParticipants({
+  participantFilters: { participantIds: [participantId] },
+});
+
 // Get all scale-related time items
 const scaleItems = participant.timeItems?.filter((item) => item.itemType.startsWith('SCALE.'));
 
-// Get all schedule-related time items
+// Get all schedule-related time items (on a matchUp, the lifecycle items)
 const scheduleItems = matchUp.timeItems?.filter((item) => item.itemType.startsWith('SCHEDULE.'));
 ```
 
@@ -410,7 +428,12 @@ const scheduleItems = matchUp.timeItems?.filter((item) => item.itemType.startsWi
 
 Track when rankings were last fetched from external service:
 
-```js
+```ts
+// your ranking service
+async function fetchFromExternalAPI() {
+  return [{ participantId, ranking: 12 }];
+}
+
 // Fetch rankings from external API
 async function updateRankings(eventId) {
   const rankings = await fetchFromExternalAPI();
@@ -443,15 +466,15 @@ async function updateRankings(eventId) {
 
 // Check if rankings need update
 const { timeItem } = tournamentEngine.getTimeItem({
-  eventId: 'singles-main',
+  eventId,
   itemType: 'RETRIEVAL.RANKING.SINGLES.ATP',
-});
+}); // result.error -> MISSING_TIME_ITEMS before the first retrieval is recorded
 
 const lastUpdate = timeItem ? new Date(timeItem.itemValue) : null;
 const hoursSinceUpdate = lastUpdate ? (Date.now() - lastUpdate.getTime()) / (1000 * 60 * 60) : Infinity;
 
 if (hoursSinceUpdate > 24) {
-  await updateRankings('singles-main');
+  await updateRankings(eventId);
 }
 ```
 
@@ -463,7 +486,7 @@ Calculate match duration including interruptions:
 
 **API Reference:** [getTimeItem](/docs/governors/query-governor#gettimeitem)
 
-```js
+```ts
 function getMatchDuration(matchUp) {
   const timeItems = matchUp.timeItems || [];
 
@@ -496,30 +519,11 @@ function getMatchDuration(matchUp) {
 }
 ```
 
-### Audit Trail
+### Placement History
 
-Maintain complete history of court assignments:
-
-```js
-function getCourtAssignmentHistory(matchUp) {
-  const courtAssignments = matchUp.timeItems
-    ?.filter((ti) => ti.itemType === 'SCHEDULE.ASSIGNMENT.COURT')
-    .sort((a, b) => new Date(a.createdAt) - new Date(b.createdAt))
-    .map((ti) => ({
-      courtId: ti.itemValue,
-      assignedAt: ti.createdAt,
-      effectiveDate: ti.itemDate,
-    }));
-
-  return courtAssignments || [];
-}
-
-// Example output:
-// [
-//   { courtId: 'court-5', assignedAt: '2024-06-14T16:00:00Z', effectiveDate: '2024-06-15' },
-//   { courtId: 'court-2', assignedAt: '2024-06-15T11:30:00Z', effectiveDate: '2024-06-15' }
-// ]
-```
+A matchUp keeps no history of its placement: a court, venue, date or time reassignment replaces the previous value on
+`matchUp.schedule`. An application that needs an audit trail of reassignments records them itself, for example from
+the mutation notices its [subscriptions](/docs/engines/subscriptions) receive.
 
 ## Best Practices
 
@@ -527,11 +531,11 @@ function getCourtAssignmentHistory(matchUp) {
 
 **CRITICAL**: Always use ISO 8601 format for `itemDate` and `createdAt`:
 
-```js
+```ts
 // ✓ CORRECT
 const timeItem = {
   itemType: 'CUSTOM.EVENT',
-  itemValue: someValue,
+  itemValue: 'value',
   itemDate: '2024-06-15', // YYYY-MM-DD
   createdAt: '2024-06-15T10:30:00Z', // ISO 8601 datetime
 };
@@ -547,7 +551,7 @@ const badTimeItem = {
 
 Use consistent dot-notation hierarchy for custom types:
 
-```js
+```ts
 // ✓ GOOD - Clear hierarchy
 'CUSTOM.BROADCAST.ASSIGNMENT';
 'CUSTOM.MEDIA.REQUEST';
@@ -563,14 +567,18 @@ Use consistent dot-notation hierarchy for custom types:
 
 Keep `itemValue` types consistent for the same `itemType`:
 
-```js
+```ts
 // ✓ GOOD - Consistent value type
-{ itemType: 'SCHEDULE.TIME.START', itemValue: '2024-06-15T14:00:00Z' }
-{ itemType: 'SCHEDULE.TIME.START', itemValue: '2024-06-15T15:00:00Z' }
+const consistent = [
+  { itemType: 'SCHEDULE.TIME.START', itemValue: '2024-06-15T14:00:00Z' },
+  { itemType: 'SCHEDULE.TIME.START', itemValue: '2024-06-15T15:00:00Z' },
+];
 
 // ✗ AVOID - Inconsistent value types
-{ itemType: 'SCHEDULE.TIME.START', itemValue: '2024-06-15T14:00:00Z' }
-{ itemType: 'SCHEDULE.TIME.START', itemValue: 1718463600000 }  // Unix timestamp
+const inconsistent = [
+  { itemType: 'SCHEDULE.TIME.START', itemValue: '2024-06-15T14:00:00Z' },
+  { itemType: 'SCHEDULE.TIME.START', itemValue: 1718463600000 }, // Unix timestamp
+];
 ```
 
 ## Related Documentation

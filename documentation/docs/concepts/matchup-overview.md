@@ -86,12 +86,12 @@ type TeamMatchUp = {
     {
       sideNumber: 1;
       participantId: string; // TEAM participant
-      lineUp?: IndividualParticipant[];
+      lineUp?: TeamCompetitor[]; // { participantId, collectionAssignments }
     },
     {
       sideNumber: 2;
       participantId: string;
-      lineUp?: IndividualParticipant[];
+      lineUp?: TeamCompetitor[]; // { participantId, collectionAssignments }
     },
   ];
   tieMatchUps?: CollectionMatchUp[]; // Individual matches within team match
@@ -128,7 +128,7 @@ MatchUps progress through various states:
 
 ### Example Usage
 
-```js
+```ts
 const { matchUps } = tournamentEngine.allTournamentMatchUps({
   matchUpFilters: {
     matchUpStatuses: ['COMPLETED', 'RETIRED', 'DEFAULTED'],
@@ -146,7 +146,7 @@ Get all matchUps across entire tournament:
 
 **API Reference:** [allTournamentMatchUps](/docs/governors/query-governor#alltournamentmatchups)
 
-```js
+```ts
 const { matchUps } = tournamentEngine.allTournamentMatchUps({
   inContext: true, // Add tournament/event/draw context (default)
   nextMatchUps: true, // Include winnerTo/loserTo information
@@ -154,7 +154,7 @@ const { matchUps } = tournamentEngine.allTournamentMatchUps({
 
 // MatchUps are automatically returned with context
 matchUps.forEach((matchUp) => {
-  console.log(`${matchUp.tournamentName} - ${matchUp.eventName}`);
+  console.log(`${matchUp.eventName} (${matchUp.eventType})`);
   console.log(`  ${matchUp.drawName} - Round ${matchUp.roundNumber}`);
 });
 ```
@@ -163,11 +163,11 @@ matchUps.forEach((matchUp) => {
 
 Get matchUps for a specific event:
 
-**API Reference:** [allTournamentMatchUps](/docs/governors/query-governor#alltournamentmatchups)
+**API Reference:** [allEventMatchUps](/docs/governors/query-governor#alleventmatchups)
 
-```js
+```ts
 const { matchUps } = tournamentEngine.allEventMatchUps({
-  eventId: 'singles-main',
+  eventId,
   inContext: true,
 });
 ```
@@ -176,11 +176,11 @@ const { matchUps } = tournamentEngine.allEventMatchUps({
 
 Get matchUps from a specific draw:
 
-**API Reference:** [allEventMatchUps](/docs/governors/query-governor#alleventmatchups)
+**API Reference:** [allDrawMatchUps](/docs/governors/query-governor#alldrawmatchups)
 
-```js
+```ts
 const { matchUps } = tournamentEngine.allDrawMatchUps({
-  drawId: 'draw-123',
+  drawId,
   inContext: true,
 });
 ```
@@ -189,9 +189,9 @@ const { matchUps } = tournamentEngine.allDrawMatchUps({
 
 Filter matchUps by various criteria:
 
-**API Reference:** [allDrawMatchUps](/docs/governors/query-governor#alldrawmatchups)
+**API Reference:** [allTournamentMatchUps](/docs/governors/query-governor#alltournamentmatchups)
 
-```js
+```ts
 const { matchUps } = tournamentEngine.allTournamentMatchUps({
   matchUpFilters: {
     matchUpStatuses: ['COMPLETED'],
@@ -215,7 +215,7 @@ Each matchUp has two sides representing the competing participants:
 
 **API Reference:** [allTournamentMatchUps](/docs/governors/query-governor#alltournamentmatchups)
 
-```js
+```ts
 {
   matchUpId: 'match-123',
   sides: [
@@ -251,7 +251,7 @@ was fed or advanced. See [drawPositions](./draw-positions.md).
 
 After completion, winningSide indicates the victor:
 
-```js
+```ts
 if (matchUp.matchUpStatus === 'COMPLETED') {
   const winner = matchUp.sides.find((s) => s.sideNumber === matchUp.winningSide);
   const loser = matchUp.sides.find((s) => s.sideNumber !== matchUp.winningSide);
@@ -263,7 +263,7 @@ if (matchUp.matchUpStatus === 'COMPLETED') {
 
 MatchUp scores follow CODES score structure:
 
-```js
+```ts
 {
   matchUpId: 'match-123',
   score: {
@@ -283,7 +283,7 @@ MatchUp scores follow CODES score structure:
         winningSide: 1
       }
     ],
-    scoreStringSide1: '6-4 7-6(7)',
+    scoreStringSide1: '6-4 7-6(5)', // a tiebreak shows the loser's tiebreak points
     scoreStringSide2: '4-6 6-7(5)'
   },
   winningSide: 1
@@ -292,10 +292,15 @@ MatchUp scores follow CODES score structure:
 
 ### Setting Scores
 
-```js
+**API Reference:** [setMatchUpStatus](/docs/governors/matchup-governor#setmatchupstatus)
+
+The factory derives `scoreStringSide1` / `scoreStringSide2` from the sets; score strings a caller passes are not
+stored.
+
+```ts
 tournamentEngine.setMatchUpStatus({
-  matchUpId: 'match-123',
-  drawId: 'draw-456',
+  matchUpId,
+  drawId,
   outcome: {
     score: {
       sets: [
@@ -310,39 +315,40 @@ tournamentEngine.setMatchUpStatus({
 
 ## Scheduling Information
 
-MatchUps include comprehensive scheduling details:
+MatchUps include comprehensive scheduling details. When `inContext: true`, all of them are inside `schedule`; there
+are no top-level `venueName`, `courtName` or `courtOrder` attributes:
 
-**API Reference:** [setMatchUpStatus](/docs/governors/matchup-governor#setmatchupstatus)
-
-```js
+```ts
 {
   matchUpId: 'match-123',
   schedule: {
     scheduledDate: '2024-06-15',
     scheduledTime: '14:00',
+    isoDateString: '2024-06-15T14:00',
     venueId: 'venue-123',
+    venueName: 'Stadium',
     courtId: 'court-5',
     courtName: 'Court 5',
-    startTime: '2024-06-15T14:05:00Z',
-    endTime: '2024-06-15T15:45:00Z'
-  },
-  // Additional context when inContext: true
-  venueName: 'Stadium',
-  courtOrder: 2  // Order of play on this court
+    courtOrder: 2,  // Order of play on this court
+    startTime: '14:05',  // once recorded (addMatchUpStartTime)
+    endTime: '15:45'  // once recorded (addMatchUpEndTime)
+  }
 }
 ```
 
 ### Scheduling MatchUps
 
-```js
+**API Reference:** [addMatchUpScheduleItems](/docs/governors/schedule-governor#addmatchupscheduleitems)
+
+```ts
 tournamentEngine.addMatchUpScheduleItems({
-  matchUpId: 'match-123',
-  drawId: 'draw-456',
+  matchUpId,
+  drawId,
   schedule: {
-    scheduledDate: '2024-06-15',
+    scheduledDate: '2026-06-02', // within the tournament's dates
     scheduledTime: '14:00',
-    venueId: 'venue-123',
-    courtId: 'court-5',
+    venueId,
+    courtId,
   },
 });
 ```
@@ -353,13 +359,24 @@ tournamentEngine.addMatchUpScheduleItems({
 
 ### Assigning Officials
 
-```js
+The official is a tournament participant with `participantRole: 'OFFICIAL'`:
+
+```ts
+const { participant: official } = tournamentEngine.addParticipant({
+  participant: {
+    participantType: 'INDIVIDUAL',
+    participantRole: 'OFFICIAL',
+    person: { standardGivenName: 'Pat', standardFamilyName: 'Umpire' },
+  },
+  returnParticipant: true,
+});
+
 // Assign referee
 tournamentEngine.addMatchUpOfficial({
-  matchUpId: 'match-123',
-  drawId: 'draw-456',
-  participantId: 'official-789',
+  participantId: official.participantId,
   officialType: 'REFEREE',
+  matchUpId,
+  drawId,
 });
 ```
 
@@ -368,24 +385,29 @@ tournamentEngine.addMatchUpOfficial({
 A check-in is recorded as a matchUp **timeItem**, not as a field on a side. Hydrated matchUps carry
 the resolved state as `checkedInParticipantIds` and `allParticipantsCheckedIn`.
 
-```js
+**API Reference:** [checkInParticipant](/docs/governors/matchup-governor#checkinparticipant)
+
+```ts
+const sideParticipantId = matchUp.sides[0].participantId; // a participant in the matchUp
+
 // Check in a participant. `drawId` is required — the method resolves the drawDefinition from it.
 tournamentEngine.checkInParticipant({
-  drawId: 'draw-456',
-  matchUpId: 'match-123',
-  participantId: 'player-1',
+  participantId: sideParticipantId,
+  matchUpId,
+  drawId,
 });
 
 // Both participants checked in?
-const { matchUps } = tournamentEngine.allDrawMatchUps({ drawId: 'draw-456', inContext: true });
-const matchUp = matchUps.find((candidate) => candidate.matchUpId === 'match-123');
+const { matchUps } = tournamentEngine.allDrawMatchUps({ drawId, inContext: true });
+const checkedMatchUp = matchUps.find((candidate) => candidate.matchUpId === matchUpId);
 
-if (matchUp.allParticipantsCheckedIn) {
+if (checkedMatchUp.allParticipantsCheckedIn) {
   console.log('Match ready to start');
 }
 
 // ...or ask about one participant
-const checkedIn = matchUp.checkedInParticipantIds.includes('player-1');
+const checkedIn = checkedMatchUp.checkedInParticipantIds.includes(sideParticipantId);
+expect(checkedIn).toBe(true);
 ```
 
 Both attributes are added by `addMatchUpContext`, so they are present only on matchUps retrieved
@@ -395,11 +417,11 @@ Both attributes are added by `addMatchUpContext`, so they are present only on ma
 
 When `nextMatchUps: true`, each matchUp includes progression information:
 
-**API Reference:** [checkInParticipant](/docs/governors/matchup-governor#checkinparticipant)
+**API Reference:** [allDrawMatchUps](/docs/governors/query-governor#alldrawmatchups)
 
-```js
+```ts
 const { matchUps } = tournamentEngine.allDrawMatchUps({
-  drawId: 'draw-123',
+  drawId,
   nextMatchUps: true,
 });
 
@@ -419,9 +441,7 @@ matchUps.forEach((matchUp) => {
 
 TEAM matchUps contain collection matchUps (individual matches):
 
-**API Reference:** [allDrawMatchUps](/docs/governors/query-governor#alldrawmatchups)
-
-```js
+```ts
 const teamMatchUp = {
   matchUpId: 'team-match-123',
   matchUpType: 'TEAM',
@@ -457,17 +477,19 @@ teamMatchUp.tieMatchUps.forEach((tieMatchUp) => {
 
 Get available actions for a matchUp:
 
-```js
+**API Reference:** [matchUpActions](/docs/governors/query-governor#matchupactions)
+
+```ts
 const { validActions } = tournamentEngine.matchUpActions({
-  matchUpId: 'match-123',
-  drawId: 'draw-456',
+  matchUpId,
+  drawId,
 });
 
 validActions.forEach((action) => {
   console.log(`Available: ${action.type}`);
   // - SCORE: Can enter score
   // - SCHEDULE: Can set schedule
-  // - ASSIGN_OFFICIAL: Can assign referee
+  // - REFEREE: Can assign a referee
   // - etc.
 });
 ```
@@ -478,7 +500,7 @@ validActions.forEach((action) => {
 
 Every matchUp carries an `updatedAt` field stamped with an ISO UTC timestamp at the end of every mutation that flows through the factory's notification hooks — score changes, status changes, schedule updates, lineup operations, structure attachment, and so on. Consumers use this for audit trails, "team was active" indicators, scheduler dashboards, and freshness checks without having to walk the drawDefinition.
 
-```js
+```ts
 {
   matchUpId: 'match-123',
   updatedAt: '2026-04-16T17:25:31.142Z',
@@ -496,9 +518,9 @@ Under a frozen or rewound clock, `updatedAt` therefore runs ahead of the clock. 
 
 ### Display Order of Play
 
-**API Reference:** [matchUpActions](/docs/governors/query-governor#matchupactions)
+**API Reference:** [allTournamentMatchUps](/docs/governors/query-governor#alltournamentmatchups)
 
-```js
+```ts
 const { matchUps } = tournamentEngine.allTournamentMatchUps({
   contextFilters: {
     scheduledDate: '2024-06-15',
@@ -519,7 +541,7 @@ const byCourt = matchUps.reduce((acc, matchUp) => {
 
 // Display
 Object.entries(byCourt).forEach(([courtId, matches]) => {
-  console.log(`\n${matches[0]?.courtName || 'Unscheduled'}:`);
+  console.log(`\n${matches[0]?.schedule?.courtName || 'Unscheduled'}:`);
   matches.forEach((m) => {
     console.log(`  ${m.schedule.scheduledTime} - ${m.roundName}`);
   });
@@ -530,7 +552,7 @@ Object.entries(byCourt).forEach(([courtId, matches]) => {
 
 **API Reference:** [allTournamentMatchUps](/docs/governors/query-governor#alltournamentmatchups)
 
-```js
+```ts
 const { matchUps } = tournamentEngine.allTournamentMatchUps({
   matchUpFilters: {
     matchUpStatuses: ['COMPLETED'],
@@ -553,7 +575,7 @@ matchUps
 
 **API Reference:** [allTournamentMatchUps](/docs/governors/query-governor#alltournamentmatchups)
 
-```js
+```ts
 const { matchUps } = tournamentEngine.allTournamentMatchUps({
   matchUpFilters: {
     matchUpStatuses: ['IN_PROGRESS'],
@@ -562,7 +584,7 @@ const { matchUps } = tournamentEngine.allTournamentMatchUps({
 
 console.log(`${matchUps.length} matches in progress`);
 matchUps.forEach((matchUp) => {
-  console.log(`${matchUp.courtName}: ${matchUp.roundName}`);
+  console.log(`${matchUp.schedule?.courtName}: ${matchUp.roundName}`);
   matchUp.sides.forEach((side) => {
     console.log(`  ${side.participant.person.standardFamilyName}`);
   });

@@ -16,11 +16,23 @@ Try the interactive flight profile editor to see how flight configurations work:
 
 ## Generating Flight Profiles
 
-A flight profile defines how participants should be distributed across multiple flights:
+A flight profile defines how participants should be distributed across multiple flights. The examples on this page
+split an event of 16 entries that has no draws yet:
 
-```js
+{/* docs-fences:setup — the event the examples below split */}
+
+```ts
 import { flightConstants, tournamentEngine } from 'competition-factory';
 
+const {
+  event: { eventId },
+} = tournamentEngine.addEvent({ event: { eventName: 'Club Singles', eventType: 'SINGLES' } });
+tournamentEngine.addEventEntries({ eventId, participantIds });
+```
+
+{/* docs-fences:setup — the flight profile the examples below use */}
+
+```ts
 const { flightProfile } = tournamentEngine.generateFlightProfile({
   eventId,
   flightsCount: 3, // Create 3 separate flights
@@ -80,7 +92,7 @@ Snake/serpentine distribution pattern.
 
 After generating a flight profile, create the actual draw definitions:
 
-```js
+```ts
 // Get the flight profile (if not already attached)
 const { flightProfile } = tournamentEngine.getFlightProfile({ eventId });
 
@@ -127,7 +139,7 @@ type Flight = {
 };
 ```
 
-A split ordered by `scaleAttributes` sorts each flight's `drawEntries` by scale value; it writes nothing else onto the entries. Seeding is decided when a draw is generated, in its `seedAssignments`.
+A split ordered by `scaleAttributes` sorts each flight's `drawEntries` by scale value and writes the resolved number onto each entry as `scaleValue` (a structured scale value, such as WTN's, is resolved to its number); it writes nothing else onto the entries. Seeding is decided when a draw is generated, in its `seedAssignments`.
 
 ## Flight Management
 
@@ -139,7 +151,13 @@ A split ordered by `scaleAttributes` sorts each flight's `drawEntries` by scale 
 
 **API Reference:** [addDrawDefinition](/docs/governors/event-governor#adddrawdefinition)
 
-```js
+```ts
+const {
+  flightProfile: {
+    flights: [flight],
+  },
+} = tournamentEngine.getFlightProfile({ eventId });
+
 tournamentEngine.deleteFlightAndFlightDraw({
   drawId: flight.drawId,
   eventId,
@@ -150,7 +168,7 @@ tournamentEngine.deleteFlightAndFlightDraw({
 
 **API Reference:** [deleteFlightAndFlightDraw](/docs/governors/event-governor#deleteflightandflightdraw)
 
-```js
+```ts
 // Removes profile and all associated draws
 tournamentEngine.deleteFlightProfileAndFlightDraws({ eventId });
 ```
@@ -159,7 +177,7 @@ tournamentEngine.deleteFlightProfileAndFlightDraws({ eventId });
 
 **API Reference:** [deleteFlightProfileAndFlightDraws](/docs/governors/event-governor#deleteflightprofileandflightdraws)
 
-```js
+```ts
 // Prepare a replacement for the existing profile.
 const { flightProfile } = tournamentEngine.generateFlightProfile({
   flightsCount: 4, // Change number of flights
@@ -172,7 +190,7 @@ tournamentEngine.attachFlightProfile({ eventId, flightProfile, deleteExisting: t
 
 **API Reference:** [generateFlightProfile](/docs/governors/generation-governor#generateflightprofile)
 
-```js
+```ts
 import { flightConstants, tournamentEngine } from 'competition-factory';
 
 // 1. Create event
@@ -190,6 +208,10 @@ const {
 } = tournamentEngine.addEvent({ event });
 
 // 2. Enter all participants
+const { participants: pairs } = tournamentEngine.getParticipants({
+  participantFilters: { participantTypes: ['PAIR'] },
+});
+const allPairIds = pairs.map((pair) => pair.participantId);
 tournamentEngine.addEventEntries({
   eventId,
   participantIds: allPairIds,
@@ -231,7 +253,7 @@ flightProfile.flights.forEach((flight) => {
 
 ## Scale Attributes
 
-When using `scaleAttributes`, participants without ratings/rankings are randomly distributed across flights.
+When using `scaleAttributes`, participants without ratings/rankings are shuffled and placed after every rated participant before the split. With the default level-based split they therefore land together in the last flight(s).
 
 ### Available Scale Types
 
@@ -248,7 +270,7 @@ When using `scaleAttributes`, participants without ratings/rankings are randomly
 
 **API Reference:** [addDrawDefinition](/docs/governors/event-governor#adddrawdefinition)
 
-```js
+```ts
 scaleAttributes: {
   scaleType: 'RATING',
   eventType: 'SINGLES',

@@ -41,22 +41,24 @@ type ScenarioPlacement = {
 
 ## Managing Scenarios
 
-```js
+```ts
 import { scheduleGovernor } from 'competition-factory';
 ```
 
 ### Create
 
-```js
+<!-- docs-fences:setup — the scenario the examples below read -->
+
+```ts
 const { scenarioId } = engine.addScheduleScenario({
   scenario: {
     scenarioName: 'Rain plan — Saturday indoor',
-    scheduledDates: ['2024-05-04'],
+    scheduledDates: [startDate],
     placements: [
       {
         tournamentId,
         matchUpId,
-        schedule: { scheduledDate: '2024-05-04', scheduledTime: '10:00', courtId, courtOrder: 1 },
+        schedule: { scheduledDate: startDate, scheduledTime: '10:00', courtId, courtOrder: 1 },
       },
       // …
     ],
@@ -68,14 +70,14 @@ const { scenarioId } = engine.addScheduleScenario({
 
 ### Read
 
-```js
+```ts
 engine.getScheduleScenarios(); // → { scenarios: ScheduleScenario[] }
 engine.getScheduleScenario({ scenarioId }); // → { scenario } | { error }
 ```
 
 ### Update / Remove
 
-```js
+```ts
 engine.updateScheduleScenario({ scenarioId, updates: { scenarioName: 'Rain plan v2', notes: 'moved to indoor' } });
 engine.removeScheduleScenario({ scenarioId });
 ```
@@ -86,7 +88,7 @@ engine.removeScheduleScenario({ scenarioId });
 
 `applyScheduleScenario` commits a scenario's placements as the official schedule:
 
-```js
+```ts
 const result = engine.applyScheduleScenario({ scenarioId });
 // → { success: true, applied: <matchUps scheduled>, ... }
 ```
@@ -101,9 +103,9 @@ Because the placements are a `bulkScheduleMatchUps` payload:
 
 `getScenarioScheduleProjection` produces the "Plan mode" view: the official schedule with a scenario's placements laid on top, **without writing to any matchUp**. Each cell is tagged `official` or `planned`, and double-booking conflicts in the projected plan are detected via the shared-facility `mergeFacilitySchedule` (`SAME_COURT_ORDER` / `SAME_SCHEDULED_TIME`).
 
-```js
+```ts
 const { scheduleCells, grid, conflicts, plannedMatchUpIds, skippedCompletedMatchUpIds } =
-  engine.getScenarioScheduleProjection({ scenarioId, venueIds /* optional filter */ });
+  engine.getScenarioScheduleProjection({ scenarioId, venueIds: [venueId] /* optional filter */ });
 ```
 
 - `scheduleCells` — `ScheduleCell[]` (the shared-facility contract) each with `scenarioStatus: 'official' | 'planned'`.
@@ -117,7 +119,7 @@ Completed matchUps keep their official placement (a commit skips them) and are r
 
 A scenario is anchored to the official schedule as it stood when it was authored (or last rebased) via `basedOnHash` — a fingerprint over the official placement + status of the scenario's matchUps. Editing a scenario (rename, notes, moving placements) **does not** re-anchor it, so an "out of date" alert persists until the director explicitly reconciles.
 
-```js
+```ts
 const status = engine.getScheduleScenarioStatus({ scenarioId });
 // {
 //   outOfDate,             // the official baseline moved since authoring/rebase
@@ -130,7 +132,7 @@ const status = engine.getScheduleScenarioStatus({ scenarioId });
 
 When a director has reviewed the changes and wants to accept current state as the new baseline:
 
-```js
+```ts
 engine.rebaseScheduleScenario({ scenarioId }); // recomputes basedOnHash → outOfDate clears
 ```
 

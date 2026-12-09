@@ -52,21 +52,28 @@ The factory tracks publish state for multiple tournament elements:
 
 ### Queryable Publish State
 
-```js
+```ts
+engine.publishParticipants();
+engine.publishOrderOfPlay();
+engine.publishEvent({ eventId });
+
 const { publishState } = engine.getPublishState();
 
-// Tournament-level state
-const participantsPublished = publishState.tournament.participants.published;
-const orderOfPlayPublished = publishState.tournament.orderOfPlay.published;
+// Tournament-level state (a component never published has no entry: read it with ?.)
+const participantsPublished = publishState.tournament.participants?.published;
+const orderOfPlayPublished = publishState.tournament.orderOfPlay?.published;
 
 // Event-level state (accessed by eventId)
-const eventState = publishState['eventId'].status;
+const eventState = publishState[eventId].status;
 const { published, publishedDrawIds, drawDetails } = eventState;
 
 // Draw-level state
 const drawState = engine.getPublishState({ drawId }).publishState;
 const drawPublished = drawState.status.published;
 const drawDetail = drawState.status.drawDetail; // stage/structure granularity
+
+expect([participantsPublished, orderOfPlayPublished, published, drawPublished]).toEqual([true, true, true, true]);
+expect(publishedDrawIds).toContain(drawId);
 ```
 
 ### State Granularity

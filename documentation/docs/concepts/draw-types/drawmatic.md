@@ -26,7 +26,9 @@ For each round, DrawMatic:
    - +100 for each previous encounter between the pair (`encounterValue`)
    - +100 if participants are on the same team (`sameTeamValue`)
 4. **Generates candidate solutions** — up to 4000 iterations of probabilistic candidate generation
-5. **Selects best candidate** — the one with the lowest maximum delta (most balanced pairings)
+5. **Selects a candidate** — among the candidates that schedule the most matchUps and whose total cost is within 5 of
+   the lowest, one is picked at random. With `minimizeDelta: true`, the candidate with the lowest maximum rating delta
+   (most balanced pairings) is used instead
 
 ### 2. Dynamic Ratings
 
@@ -68,7 +70,7 @@ drawMatic(params: {
   // Optional - pairing controls
   encounterValue?: number,        // Penalty for repeat matchups (default: 100)
   sameTeamValue?: number,         // Penalty for same-team pairings (default: 100)
-  salted?: number | boolean,      // Randomization factor (default: 0.5)
+  salted?: number | boolean,      // Randomization factor (default: no salt; true = 0.5)
   restrictEntryStatus?: boolean,  // Only pair STRUCTURE_SELECTED entries
 
   // Optional - algorithm tuning
@@ -180,9 +182,13 @@ Controls how strongly the algorithm avoids repeat matchups. Higher values make r
 
 Controls how strongly the algorithm avoids same-team pairings. Set to 0 to ignore team composition.
 
-### salted (default: 0.5)
+### salted (default: no salt)
 
-Adds randomization to candidate selection. When multiple candidates have similar quality scores, salting determines how randomly the final candidate is chosen. Set to 0 for deterministic selection, higher values for more variety.
+Adds randomization to pairing costs. When `salted` is set, each pairing's rating difference is shifted up or down by the
+salt before it is squared: a number is the size of the shift, and `true` uses 0.5. Without it no salt is applied.
+Salting does not make selection deterministic when it is off: the final candidate is always picked at random among the
+near-best candidates (see step 5 above). For repeatable pairings, inject a random source (see
+[Randomness](../randomness.md)).
 
 ### maxIterations (default: 4000)
 
@@ -220,14 +226,18 @@ For each completed SINGLES matchUp where both participants have ratings:
 
 ### Usage
 
-```js
+```ts
 // Via getEventData (the typical path for TMX Stats table)
 const { eventData } = tournamentEngine.getEventData({
   pressureRating: true,
   eventId,
 });
 
-// Or via tallyParticipantResults directly
+// Or via tallyParticipantResults directly, over the structure's matchUps (a round generated and added, as above)
+const { matchUps: roundMatchUps } = tournamentEngine.drawMatic({ drawId });
+tournamentEngine.addAdHocMatchUps({ drawId, structureId, matchUps: roundMatchUps });
+const { matchUps: structureMatchUps } = tournamentEngine.allDrawMatchUps({ drawId, inContext: true });
+const matchUpFormat = 'SET3-S:6/TB7';
 const { participantResults } = tournamentEngine.tallyParticipantResults({
   matchUps: structureMatchUps,
   pressureRating: true,
@@ -254,7 +264,7 @@ A related analytic is **predictive accuracy**, which measures how well participa
 
 This is calculated via `getPredictiveAccuracy`, which compares pre-match rating differences against actual score margins. It helps tournament directors evaluate whether ratings are well-calibrated and whether matchUps are being generated at appropriate skill levels.
 
-```js
+```ts
 const { accuracy } = tournamentEngine.getPredictiveAccuracy({
   scaleName: 'WTN',
   matchUpType: 'SINGLES',

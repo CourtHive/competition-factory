@@ -10,7 +10,7 @@ title: MatchUp Context & Hydration
 
 **Hydration**: Adding contextual information not stored directly on the matchUp  
 **inContext**: Parameter controlling whether context is added (default: `true`)  
-**Deep Copies**: All returned matchUps are deep copies, safe to modify  
+**Deep Copies**: Hydrated (`inContext: true`) matchUps are deep copies, safe to modify; with `inContext: false` the stored matchUps themselves are returned, and modifying one modifies engine state  
 **Extensions**: Custom data automatically converted to underscore-prefixed attributes  
 **Participant Hydration**: Participants attached to matchUp sides
 
@@ -18,38 +18,39 @@ title: MatchUp Context & Hydration
 
 By default, **all matchUp retrieval methods return hydrated matchUps**:
 
-```js
+```ts
 // These are equivalent:
 const { matchUps: m1 } = tournamentEngine.allTournamentMatchUps();
 const { matchUps: m2 } = tournamentEngine.allTournamentMatchUps({ inContext: true });
 
 // Matchups include context
-console.log(m1[0].tournamentName); // ✓ Available
 console.log(m1[0].eventName); // ✓ Available
+console.log(m1[0].drawName); // ✓ Available
 console.log(m1[0].roundName); // ✓ Available
 
 // To get raw matchUps without context:
 const { matchUps: raw } = tournamentEngine.allTournamentMatchUps({
   inContext: false,
 });
-console.log(raw[0].tournamentName); // ✗ undefined
+console.log(raw[0].eventName); // ✗ undefined
+expect(m2[0].eventName).toBeDefined();
+expect(raw[0].eventName).toBeUndefined();
 ```
 
 ## Context Attributes Added
 
 ### Tournament/Event/Draw Context
 
-Every hydrated matchUp includes identifiers and names from its hierarchy:
+Every hydrated matchUp includes identifiers and names from its hierarchy (the tournament's name is not among them):
 
 **API Reference:** [allTournamentMatchUps](/docs/governors/query-governor#alltournamentmatchups)
 
-```js
+```ts
 {
   matchUpId: 'match-123',
 
   // Tournament context
   tournamentId: 'tournament-456',
-  tournamentName: 'Summer Championships',
 
   // Event context
   eventId: 'event-789',
@@ -59,12 +60,13 @@ Every hydrated matchUp includes identifiers and names from its hierarchy:
   // Draw context
   drawId: 'draw-012',
   drawName: 'Main Draw',
+  drawType: 'SINGLE_ELIMINATION',
 
   // Structure context
   structureId: 'structure-345',
   structureName: 'Qualifying',
-  structureOrder: 1,
-  structureAbbreviation: 'Q'
+  stage: 'QUALIFYING',
+  stageSequence: 1
 }
 ```
 
@@ -72,19 +74,17 @@ Every hydrated matchUp includes identifiers and names from its hierarchy:
 
 Round details help understand match position in draw:
 
-```js
+```ts
 {
   roundNumber: 2,
-  roundName: 'Round of 16',
+  roundName: 'R16', // the default round naming policy
+  abbreviatedRoundName: 'R16',
   roundPosition: 3,
-
-  // For team events
-  roundOrder: 1,
 
   // Finishing position ranges (see Finishing Positions concept)
   finishingPositionRange: {
-    winner: [9, 16],
-    loser: [17, 32]
+    winner: [1, 8],
+    loser: [9, 16]
   }
 }
 ```
@@ -93,27 +93,28 @@ See [Finishing Positions](./finishing-positions.md) for a full explanation of ho
 
 ### Scheduling Context
 
-When scheduled, matchUps include venue and court information:
+When scheduled, matchUps include venue and court information, all of it inside `schedule` (there are no
+top-level `venueName`, `courtName` or `courtOrder` attributes):
 
-```js
+```ts
 {
   schedule: {
     scheduledDate: '2024-06-15',
     scheduledTime: '14:00',
+    isoDateString: '2024-06-15T14:00',
+    venueId: 'venue-123',
+    venueName: 'Stadium',
+    venueAbbreviation: 'STD',
     courtId: 'court-5',
     courtName: 'Court 5',
-    venueId: 'venue-123',
-    startTime: '2024-06-15T14:05:00Z',
-    endTime: '2024-06-15T15:45:00Z'
-  },
+    courtOrder: 2,  // Second match on this court
 
-  // Additional venue context
-  venueName: 'Stadium',
-  venueAbbreviation: 'STD',
-
-  // Order of play
-  courtOrder: 2,  // Second match on this court
-  scheduleTime: '14:00'
+    // once start and end times are recorded (addMatchUpStartTime / addMatchUpEndTime)
+    startTime: '14:05',
+    endTime: '15:45',
+    time: '01:40:00',
+    milliseconds: 6000000
+  }
 }
 ```
 
@@ -121,7 +122,7 @@ When scheduled, matchUps include venue and court information:
 
 Participants are automatically attached to matchUp sides:
 
-```js
+```ts
 {
   sides: [
     {
@@ -164,9 +165,9 @@ Participants are automatically attached to matchUp sides:
 
 The `nextMatchUps` parameter adds winner/loser progression information:
 
-```js
+```ts
 const { matchUps } = tournamentEngine.allDrawMatchUps({
-  drawId: 'draw-123',
+  drawId,
   nextMatchUps: true,
 });
 
@@ -192,69 +193,71 @@ matchUps.forEach((matchUp) => {
 
 **API Reference:** [allDrawMatchUps](/docs/governors/query-governor#alldrawmatchups)
 
-```js
+```ts
 {
   matchUpId: 'semifinal-1',
   roundName: 'Semifinals',
 
   winnerTo: {
     matchUpId: 'final',
+    structureId: 'main-structure',
+    structureName: 'Main',
     roundNumber: 4,
-    roundName: 'Final',
-    roundPosition: 1
+    roundPosition: 1,
+    schedule: {}
   },
 
   loserTo: {
     matchUpId: 'bronze-medal',
-    roundNumber: 4,
-    roundName: 'Bronze Medal Match',
-    roundPosition: 1
+    structureId: 'playoff-structure',
+    structureName: '3-4 Playoff',
+    roundNumber: 1,
+    roundPosition: 1,
+    schedule: {}
   }
 }
 ```
 
 ## Extensions Handling
 
-Extensions (custom data) are automatically converted to underscore-prefixed attributes:
+Extensions (custom data) are automatically converted to underscore-prefixed attributes, and the hydrated copy has
+no `extensions` array:
 
-```js
-// Original matchUp has extension
-{
-  matchUpId: 'match-123',
-  extensions: [
-    {
-      name: 'courtPreference',
-      value: 'Stadium Court'
-    },
-    {
-      name: 'broadcastMatch',
-      value: true
-    }
-  ]
-}
+```ts
+// a loaded record whose matchUp has extensions
+const storedMatchUp = tournamentRecord.events[0].drawDefinitions[0].structures[0].matchUps[0];
+storedMatchUp.extensions = [
+  { name: 'courtPreference', value: 'Stadium Court' },
+  { name: 'broadcastMatch', value: true },
+];
+tournamentEngine.setState(tournamentRecord);
 
 // When hydrated, extensions become attributes
-const { matchUps } = tournamentEngine.allTournamentMatchUps();
+const { matchUps } = tournamentEngine.allTournamentMatchUps({
+  matchUpFilters: { matchUpIds: [storedMatchUp.matchUpId] },
+});
 
-console.log(matchUps[0]._courtPreference);  // 'Stadium Court'
-console.log(matchUps[0]._broadcastMatch);   // true
+console.log(matchUps[0]._courtPreference); // 'Stadium Court'
+console.log(matchUps[0]._broadcastMatch); // true
 
-// Original extensions array still present
-console.log(matchUps[0].extensions);  // Array of extension objects
+// the extensions array is replaced by the attributes
+console.log(matchUps[0].extensions); // undefined
+expect(matchUps[0]._broadcastMatch).toBe(true);
+expect(matchUps[0].extensions).toBeUndefined();
 ```
 
 ### Extension Name Conversion
 
-Extension names are converted to camelCase with underscore prefix:
+The attribute name is the extension name, unchanged, with an underscore prefix (no case conversion):
 
-**API Reference:** [allTournamentMatchUps](/docs/governors/query-governor#alltournamentmatchups)
-
-```js
+```ts
 // Extension name → Attribute name
-'courtPreference'      → _courtPreference
-'broadcast_match'      → _broadcastMatch
-'estimated-duration'   → _estimatedDuration
-'PRIORITY_LEVEL'       → _priorityLevel
+const attributeNames = {
+  courtPreference: '_courtPreference',
+  broadcast_match: '_broadcast_match',
+  'estimated-duration': '_estimated-duration',
+  PRIORITY_LEVEL: '_PRIORITY_LEVEL',
+};
 ```
 
 **See:** [Extensions](./extensions.md) for detailed extension documentation.
@@ -263,7 +266,7 @@ Extension names are converted to camelCase with underscore prefix:
 
 Use `contextFilters` to retrieve matchUps based on contextual attributes:
 
-```js
+```ts
 const { matchUps } = tournamentEngine.allTournamentMatchUps({
   contextFilters: {
     // Schedule-based filters
@@ -302,14 +305,14 @@ Disable context when:
 
 **API Reference:** [allTournamentMatchUps](/docs/governors/query-governor#alltournamentmatchups)
 
-```js
-// Fast: minimal data
-const { matchUps } = tournamentEngine.allTournamentMatchUps({
+```ts
+// Fast: minimal data (the stored matchUps: read them, do not modify them)
+const { matchUps: storedMatchUps } = tournamentEngine.allTournamentMatchUps({
   inContext: false,
 });
 
 // Full featured: more memory/processing
-const { matchUps } = tournamentEngine.allTournamentMatchUps({
+const { matchUps: hydratedMatchUps } = tournamentEngine.allTournamentMatchUps({
   inContext: true,
 });
 ```
@@ -320,7 +323,7 @@ All hydrated matchUps are deep copies, ensuring data integrity but using more me
 
 **API Reference:** [allTournamentMatchUps](/docs/governors/query-governor#alltournamentmatchups)
 
-```js
+```ts
 // Get hydrated matchUps
 const { matchUps } = tournamentEngine.allTournamentMatchUps();
 
@@ -340,7 +343,7 @@ Control how participants are hydrated within matchUps:
 
 **API Reference:** [allTournamentMatchUps](/docs/governors/query-governor#alltournamentmatchups)
 
-```js
+```ts
 const { matchUps } = tournamentEngine.allTournamentMatchUps({
   // Include full participant details (default)
   inContext: true,
@@ -378,7 +381,7 @@ Pass additional contextual data to retrieval methods:
 
 **API Reference:** [allTournamentMatchUps](/docs/governors/query-governor#alltournamentmatchups)
 
-```js
+```ts
 const { matchUps } = tournamentEngine.allTournamentMatchUps({
   context: {
     myCustomField: 'value',
@@ -399,7 +402,7 @@ When working with tournament records directly, context can be passed:
 
 **API Reference:** [allTournamentMatchUps](/docs/governors/query-governor#alltournamentmatchups)
 
-```js
+```ts
 import { tournamentEngine } from 'competition-factory';
 
 const { matchUps } = tournamentEngine.allTournamentMatchUps({
@@ -415,7 +418,7 @@ const { matchUps } = tournamentEngine.allTournamentMatchUps({
 
 ### Display Match Information
 
-```js
+```ts
 const { matchUps } = tournamentEngine.allTournamentMatchUps({
   matchUpFilters: {
     matchUpStatuses: ['TO_BE_PLAYED'],
@@ -426,9 +429,8 @@ const { matchUps } = tournamentEngine.allTournamentMatchUps({
 });
 
 matchUps.forEach((matchUp) => {
-  console.log(`${matchUp.tournamentName}`);
-  console.log(`  ${matchUp.eventName} - ${matchUp.roundName}`);
-  console.log(`  ${matchUp.courtName} at ${matchUp.scheduleTime}`);
+  console.log(`${matchUp.eventName} - ${matchUp.roundName}`);
+  console.log(`  ${matchUp.schedule?.courtName} at ${matchUp.schedule?.scheduledTime}`);
 
   matchUp.sides.forEach((side) => {
     const name = side.participant?.person?.standardFamilyName || 'TBD';
@@ -441,7 +443,7 @@ matchUps.forEach((matchUp) => {
 
 **API Reference:** [allTournamentMatchUps](/docs/governors/query-governor#alltournamentmatchups)
 
-```js
+```ts
 const { matchUps } = tournamentEngine.allTournamentMatchUps({
   matchUpFilters: {
     matchUpStatuses: ['COMPLETED'],
@@ -468,9 +470,9 @@ matchUps.forEach((matchUp) => {
 
 **API Reference:** [allTournamentMatchUps](/docs/governors/query-governor#alltournamentmatchups)
 
-```js
+```ts
 const { matchUps } = tournamentEngine.allDrawMatchUps({
-  drawId: 'draw-123',
+  drawId,
   nextMatchUps: true,
 });
 

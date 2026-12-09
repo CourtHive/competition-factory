@@ -83,7 +83,7 @@ fact lives in free-text `notes`.
 established set of seeds, not to grow one — but it means a late-accepted entry could only be seeded
 by regenerating the draw, discarding every positioning decision already made.
 
-```javascript
+```ts
 const result = tournamentEngine.addAdditionalSeed({
   seedingBasis: seedingBasisConstants.PROTECTED_RANKING,
   structureId,
@@ -107,7 +107,7 @@ not consume the allowance — it is an ordinary seed the structure had simply no
 
 ## Reading the allowance
 
-```javascript
+```ts
 const allowance = tournamentEngine.getAdditionalSeedsAllowance({ drawId, structureId });
 // {
 //   thresholdSeedsCount: 32,
