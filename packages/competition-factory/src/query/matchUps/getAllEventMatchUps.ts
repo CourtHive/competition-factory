@@ -9,6 +9,7 @@ import { getAllDrawMatchUps } from './drawMatchUps';
 // constants and types
 import { MISSING_EVENT } from '@Constants/errorConditionConstants';
 import { GetMatchUpsArgs, GroupInfo, ResultType } from '@Types/factoryTypes';
+import type { HydratingSelector } from '@Types/factoryTypes';
 import type { MatchUp } from '@Types/tournamentTypes';
 import { HydratedMatchUp } from '@Types/hydrated';
 
@@ -16,9 +17,7 @@ import { HydratedMatchUp } from '@Types/hydrated';
 type AllEventMatchUpsResult<M extends MatchUp = MatchUp> = ResultType & { matchUps?: M[]; groupInfo?: GroupInfo };
 
 /** In context, every matchUp is hydrated; read without context, each is the stored matchUp, with no parent ids. */
-export function allEventMatchUps(
-  params: GetMatchUpsArgs & { inContext: true },
-): AllEventMatchUpsResult<HydratedMatchUp>;
+export function allEventMatchUps(params: GetMatchUpsArgs & HydratingSelector): AllEventMatchUpsResult<HydratedMatchUp>;
 // eslint-disable-next-line no-redeclare -- TypeScript overload, not a second implementation
 export function allEventMatchUps(params: GetMatchUpsArgs): AllEventMatchUpsResult;
 // eslint-disable-next-line no-redeclare -- TypeScript overload implementation

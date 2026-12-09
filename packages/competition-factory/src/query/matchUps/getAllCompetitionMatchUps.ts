@@ -3,6 +3,7 @@ import { withContextExclusion } from './contextExclusion';
 
 // constants and types
 import { ErrorType, MISSING_TOURNAMENT_RECORDS } from '@Constants/errorConditionConstants';
+import type { HydratingByDefaultSelector } from '@Types/factoryTypes';
 import type { MatchUp } from '@Types/tournamentTypes';
 import { SUCCESS } from '@Constants/resultConstants';
 import { HydratedMatchUp } from '@Types/hydrated';
@@ -36,7 +37,7 @@ type CompetitionMatchUpsResult<M extends MatchUp = MatchUp> = {
 
 /** In context unless `inContext: false`: every matchUp is hydrated; asked for no context, each is the stored matchUp. */
 export function allCompetitionMatchUps(
-  params: CompetitionMatchUpsArgs & { inContext?: true },
+  params: CompetitionMatchUpsArgs & HydratingByDefaultSelector,
 ): CompetitionMatchUpsResult<HydratedMatchUp>;
 // eslint-disable-next-line no-redeclare -- TypeScript overload, not a second implementation
 export function allCompetitionMatchUps(params: CompetitionMatchUpsArgs): CompetitionMatchUpsResult;

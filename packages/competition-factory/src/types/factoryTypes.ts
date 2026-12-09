@@ -749,6 +749,17 @@ export type GetMatchUpsArgs = {
   event?: Event;
 };
 
+/**
+ * The params that make a matchUp getter return hydrated matchUps: `inContext: true`, or `nextMatchUps: true`, whose
+ * `winnerTo` / `loserTo` / `sidesTo` / `potentialParticipants` exist only on a hydrated matchUp, so it hydrates
+ * whatever `inContext` says. A filter answered from context (`contextFilters`, `readyToScore`) does not: the matchUps
+ * it selects are returned as the caller asked for them.
+ */
+export type HydratingSelector = { inContext: true } | { nextMatchUps: true };
+
+/** `HydratingSelector` for a getter that hydrates unless asked `inContext: false`. */
+export type HydratingByDefaultSelector = { inContext?: true } | { nextMatchUps: true };
+
 /** keyed by a GROUP or TEAM participantId; each entry keeps the attributes the participant privacy policy allows */
 export type GroupInfo = {
   [participantId: string]: {
