@@ -5,7 +5,7 @@ import { addParticipants } from '@Mutate/participants/addParticipants';
 import { getParticipantId } from '@Functions/global/extractors';
 import { stringSort } from '@Functions/sorters/stringSort';
 import { intersection } from '@Tools/arrays';
-import { UUID } from '@Tools/UUID';
+import { takeUUID } from '@Tools/UUID';
 
 // constants and types
 import { DrawDefinition, EntryStatusUnion, Event, StageTypeUnion, Tournament } from '@Types/tournamentTypes';
@@ -101,14 +101,20 @@ export function addEventEntryPairs(params: AddEventEntryPairsArgs): ResultType &
 
   if (invalidParticipantIdPairs.length) return { error: INVALID_PARTICIPANT_IDS, invalidParticipantIdPairs };
 
-  // create provisional participant objects; ids are taken from the end of a copy, so the caller's uuids are not consumed
-  const uuidPool = [...(uuids ?? [])];
-  const provisionalParticipants: any[] = participantIdPairs.map((individualParticipantIds) => ({
-    participantId: uuidPool.pop() ?? UUID(),
-    participantRole: COMPETITOR,
-    individualParticipantIds,
-    participantType: PAIR,
-  }));
+  // create provisional participant objects; ids are taken from the end of a copy, so the caller's uuids are not consumed.
+  // A supplied pool is strict (see takeUUID): one that runs short is refused here, before anything is written.
+  const uuidPool = uuids ? [...uuids] : undefined;
+  const provisionalParticipants: any[] = [];
+  for (const individualParticipantIds of participantIdPairs) {
+    const { uuid, error } = takeUUID({ uuids: uuidPool });
+    if (error) return { error };
+    provisionalParticipants.push({
+      participantId: uuid,
+      participantRole: COMPETITOR,
+      individualParticipantIds,
+      participantType: PAIR,
+    });
+  }
 
   // filter out existing participants unless allowDuplicateParticipantIdPairs is true. A pair is the same pair whichever
   // order its individuals are given in, so one named twice in the call (A+B and B+A) is created once.
