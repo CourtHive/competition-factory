@@ -745,6 +745,8 @@ export type GetMatchUpsArgs = {
   nextMatchUps?: boolean;
   tournamentId?: string;
   publishStatus?: EventPublishStatus;
+  /** with `usePublishState`: the publish status key the event's publish state is read under (default PUBLIC) */
+  status?: string;
   inContext?: boolean;
   event?: Event;
 };

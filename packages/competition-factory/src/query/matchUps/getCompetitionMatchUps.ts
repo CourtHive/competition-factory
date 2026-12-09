@@ -32,6 +32,7 @@ type CompetitionMatchUpsArgs = {
   usePublishState?: boolean;
   nextMatchUps?: boolean;
   inContext?: boolean;
+  status?: string;
 };
 
 type CompetitionMatchUpsResult<M extends MatchUp = MatchUp> = ResultType & {
@@ -69,6 +70,7 @@ function competitionMatchUpsUnredacted({
   contextProfile,
   nextMatchUps,
   inContext,
+  status,
 }: CompetitionMatchUpsArgs): CompetitionMatchUpsResult {
   // null is typeof 'object': it is refused like an absent collection
   if (!tournamentRecords || typeof tournamentRecords !== 'object' || !Object.keys(tournamentRecords).length)
@@ -91,6 +93,7 @@ function competitionMatchUpsUnredacted({
       contextProfile,
       nextMatchUps,
       inContext,
+      status,
     });
   });
 

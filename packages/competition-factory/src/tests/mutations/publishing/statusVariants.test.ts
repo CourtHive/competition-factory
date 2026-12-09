@@ -59,9 +59,8 @@ describe('non-PUBLIC status publishing', () => {
   it('query with status INTERNAL — finds the INTERNAL OOP', () => {
     const { eventId } = setupTournament();
 
-    // Publish event under PUBLIC (for draw details) and OOP under INTERNAL
-    // Note: getCompetitionPublishedDrawDetails always reads PUBLIC status for draw details
-    tournamentEngine.publishEvent({ eventId, status: PUBLIC });
+    // Publish event and OOP under INTERNAL: draw details are read under the same status as the OOP
+    tournamentEngine.publishEvent({ eventId, status: INTERNAL });
     tournamentEngine.publishOrderOfPlay({ scheduledDates: [START_DATE], status: INTERNAL });
 
     // Query with INTERNAL status — finds the INTERNAL OOP
@@ -96,6 +95,8 @@ describe('non-PUBLIC status publishing', () => {
 
     // Publish both statuses — the second status is added to a record that already holds the first
     let result: any = tournamentEngine.publishEvent({ eventId, status: PUBLIC });
+    expect(result.success).toEqual(true);
+    result = tournamentEngine.publishEvent({ eventId, status: INTERNAL });
     expect(result.success).toEqual(true);
     result = tournamentEngine.publishOrderOfPlay({ scheduledDates: [START_DATE], status: PUBLIC });
     expect(result.success).toEqual(true);
@@ -132,28 +133,123 @@ describe('non-PUBLIC status publishing', () => {
     expect(internalResult.dateMatchUps.length).toEqual(0);
   });
 
-  it('publish PUBLIC event with embargo, INTERNAL OOP without — INTERNAL query returns matchUps', () => {
+  it('draw embargoed under PUBLIC, published without embargo under INTERNAL — only INTERNAL returns matchUps', () => {
     const { eventId, drawId } = setupTournament();
 
-    // Publish event under PUBLIC with embargo
     tournamentEngine.publishEvent({
       drawDetails: { [drawId]: { publishingDetail: { published: true, embargo: FUTURE_EMBARGO } } },
       eventId,
       status: PUBLIC,
     });
-    // Publish OOP under INTERNAL (no embargo)
-    // Also need PUBLIC event publish for draw details (since getCompetitionPublishedDrawDetails reads PUBLIC)
+    tournamentEngine.publishEvent({ eventId, status: INTERNAL });
+    tournamentEngine.publishOrderOfPlay({ scheduledDates: [START_DATE], status: PUBLIC });
     tournamentEngine.publishOrderOfPlay({ scheduledDates: [START_DATE], status: INTERNAL });
 
-    // INTERNAL query: OOP is published under INTERNAL and draw details are from PUBLIC (embargoed)
-    // The draw is embargoed under PUBLIC, so matchUps from that draw should be filtered out
-    const internalResult = tournamentEngine.competitionScheduleMatchUps({
+    const scheduleUnder = (status: string) =>
+      tournamentEngine.competitionScheduleMatchUps({
+        matchUpFilters: { scheduledDate: START_DATE },
+        usePublishState: true,
+        status,
+      }).dateMatchUps.length;
+
+    // the PUBLIC embargo does not reach the INTERNAL view, and the INTERNAL publish does not lift the PUBLIC embargo
+    expect(scheduleUnder(INTERNAL)).toBeGreaterThan(0);
+    expect(scheduleUnder(PUBLIC)).toEqual(0);
+  });
+});
+
+describe('the schedule reads draw visibility under the status it is asked for', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.setSystemTime(NOW);
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  const scheduleUnder = (status?: string) =>
+    tournamentEngine.competitionScheduleMatchUps({
       matchUpFilters: { scheduledDate: START_DATE },
       usePublishState: true,
+      status,
+    }).dateMatchUps;
+
+  it('event and OOP published only under INTERNAL — shown under INTERNAL, not under PUBLIC', () => {
+    const { eventId } = setupTournament();
+    let result: any = tournamentEngine.publishEvent({ eventId, status: INTERNAL });
+    expect(result.success).toEqual(true);
+    result = tournamentEngine.publishOrderOfPlay({ status: INTERNAL });
+    expect(result.success).toEqual(true);
+
+    expect(scheduleUnder(INTERNAL).length).toBeGreaterThan(0);
+    expect(scheduleUnder(PUBLIC).length).toEqual(0);
+    expect(scheduleUnder().length).toEqual(0);
+  });
+
+  it('event published only under PUBLIC — not shown under INTERNAL even with an INTERNAL OOP', () => {
+    const { eventId } = setupTournament();
+    let result: any = tournamentEngine.publishEvent({ eventId });
+    expect(result.success).toEqual(true);
+    result = tournamentEngine.publishOrderOfPlay({ status: PUBLIC });
+    expect(result.success).toEqual(true);
+    result = tournamentEngine.publishOrderOfPlay({ status: INTERNAL });
+    expect(result.success).toEqual(true);
+
+    // CONTROL: the default (PUBLIC) view is unchanged and does show the matchUps
+    expect(scheduleUnder().length).toBeGreaterThan(0);
+    expect(scheduleUnder(PUBLIC).length).toBeGreaterThan(0);
+    expect(scheduleUnder(INTERNAL).length).toEqual(0);
+  });
+
+  it('event unpublished under INTERNAL while still published under PUBLIC — gone from INTERNAL only', () => {
+    const { eventId } = setupTournament();
+    tournamentEngine.publishEvent({ eventId });
+    tournamentEngine.publishEvent({ eventId, status: INTERNAL });
+    tournamentEngine.publishOrderOfPlay({ status: PUBLIC });
+    tournamentEngine.publishOrderOfPlay({ status: INTERNAL });
+    expect(scheduleUnder(INTERNAL).length).toBeGreaterThan(0);
+
+    const result: any = tournamentEngine.unPublishEvent({ eventId, status: INTERNAL });
+    expect(result.success).toEqual(true);
+
+    expect(scheduleUnder(INTERNAL).length).toEqual(0);
+    expect(scheduleUnder(PUBLIC).length).toBeGreaterThan(0);
+  });
+
+  it('a scheduled-round embargo is read under the queried status', () => {
+    const { eventId, drawId } = setupTournament();
+    const { drawDefinition } = tournamentEngine.getEvent({ drawId });
+    const structureId = drawDefinition.structures[0].structureId;
+
+    // round 1 embargoed under INTERNAL only; PUBLIC publishes it with its times
+    tournamentEngine.publishEvent({ eventId });
+    tournamentEngine.publishEvent({
+      drawDetails: {
+        [drawId]: {
+          publishingDetail: { published: true },
+          structureDetails: {
+            [structureId]: { published: true, scheduledRounds: { 1: { published: true, embargo: FUTURE_EMBARGO } } },
+          },
+        },
+      },
       status: INTERNAL,
+      eventId,
     });
-    // Draw is embargoed → matchUps hidden (draw details always read from PUBLIC status)
-    expect(internalResult.dateMatchUps.length).toEqual(0);
+    tournamentEngine.publishOrderOfPlay({ status: PUBLIC });
+    tournamentEngine.publishOrderOfPlay({ status: INTERNAL });
+
+    const roundOneTimes = (status: string) =>
+      scheduleUnder(status)
+        .filter((matchUp: any) => matchUp.roundNumber === 1)
+        .map((matchUp: any) => matchUp.schedule?.scheduledTime);
+
+    const internalTimes = roundOneTimes(INTERNAL);
+    const publicTimes = roundOneTimes(PUBLIC);
+    expect(publicTimes.length).toBeGreaterThan(0);
+    expect(publicTimes.every(Boolean)).toEqual(true);
+    expect(internalTimes.length).toBeGreaterThan(0);
+    expect(internalTimes.some(Boolean)).toEqual(false);
   });
 });
 
