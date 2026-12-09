@@ -46,7 +46,9 @@ winner-only override is also supported by omitting `score`. A completed drawn re
 case; it is not established by this example.
 
 Apply later line results through their ordinary mutations. Do not reassert the parent winner after
-each line edit: manual mode already protects it. The public `setMatchUpStatus` path preserves the
+each line edit: manual mode already protects it. A line is written as it is under any other dual: given a
+winner and no `matchUpStatus`, it is `COMPLETED`, and a status the call names (`RETIRED`, `IN_PROGRESS`)
+is kept. The line's result does not change the parent's. The public `setMatchUpStatus` path preserves the
 override when clearing a child result with `TO_BE_PLAYED` and an empty score. This describes clearing a
 line's match result, rather than every point-history undo operation or bulk reset API.
 

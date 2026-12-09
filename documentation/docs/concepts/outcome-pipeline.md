@@ -273,7 +273,9 @@ a BYE side never occurs**. Until then the clear was accepted and wrote
 `TO_BE_PLAYED` against nobody, as randomized exit-propagation tests found. v1 and v2 ask the one
 predicate (`clearsABye`); the harness invariant `TO_BE_PLAYED_BESIDE_BYE` checks the shape at every
 step (`aClearedByeStaysABye.test.ts`). The lines of a BYE dual are not that shape: the dual is the
-BYE, and its lines stay TO_BE_PLAYED, as they are generated.
+BYE, and its lines stay TO_BE_PLAYED, as they are generated. A clear of one of those lines is the clear
+of the BYE: the line has no result to clear either, so the call succeeds, the dual and its lines stay as
+they are, and its schedule is still applied (`clearingALineOfAByeDual.test.ts`).
 
 **The route v2 names** (`Route`, `src/mutate/matchUps/outcome/types.ts`) is the table's last column for
 a call that reaches `attemptToSetMatchUpStatus`; `refused` is any of its three refusals. The dispatch
