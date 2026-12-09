@@ -2,9 +2,9 @@
 title: Draws Governor
 ---
 
-:::warning Governor API transition at 8.0.0
+:::info[Governor API at 8.0.0]
 
-Some methods on this page are candidates for removal from production engine exports at the 8.0.0 boundary. Their implementation references have moved: [`addGoesTo`](/docs/implementation/records/addGoesTo), [`allPlayoffPositionsFilled`](/docs/implementation/draws/allPlayoffPositionsFilled), [`generateDrawStructuresAndLinks`](/docs/implementation/draws/generateDrawStructuresAndLinks), [`getDrawDefinitionTimeItem`](/docs/implementation/scheduling/getDrawDefinitionTimeItem), [`getDrawStructures`](/docs/implementation/records/getDrawStructures), [`getDrawTypeCoercion`](/docs/implementation/draws/getDrawTypeCoercion), [`getPositionsPlayedOff`](/docs/implementation/draws/getPositionsPlayedOff), [`getSeedingThresholds`](/docs/implementation/draws/getSeedingThresholds), [`hasLuckyRounds`](/docs/implementation/draws/hasLuckyRounds), [`updateTeamLineUp`](/docs/implementation/draws/updateTeamLineUp). Existing 7.x routes remain available; final decisions and external-integrator confirmations are tracked in the [transition index](/docs/implementation/engine-api-transition-8).
+Removed from this governor in 8.0.0: [`addGoesTo`](/docs/implementation/records/addGoesTo), [`generateDrawStructuresAndLinks`](/docs/implementation/draws/generateDrawStructuresAndLinks), [`getDrawDefinitionTimeItem`](/docs/implementation/scheduling/getDrawDefinitionTimeItem), [`getDrawStructures`](/docs/implementation/records/getDrawStructures), [`getDrawTypeCoercion`](/docs/implementation/draws/getDrawTypeCoercion), [`getPositionsPlayedOff`](/docs/implementation/draws/getPositionsPlayedOff), [`hasLuckyRounds`](/docs/implementation/draws/hasLuckyRounds) and [`updateTeamLineUp`](/docs/implementation/draws/updateTeamLineUp). Each link keeps the method's full reference, and the [transition index](/docs/implementation/engine-api-transition-8) names its replacement; see [Migration to 8.0.0](/docs/migration-8.0.0). [`allPlayoffPositionsFilled`](/docs/implementation/draws/allPlayoffPositionsFilled) and [`getSeedingThresholds`](/docs/implementation/draws/getSeedingThresholds) keep their engine routes; their full references moved to the implementation reference as well.
 
 :::
 
