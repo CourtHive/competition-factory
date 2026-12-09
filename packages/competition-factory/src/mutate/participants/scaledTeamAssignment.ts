@@ -12,6 +12,7 @@ import { isObject } from '@Tools/objects';
 import { INDIVIDUAL, TEAM_PARTICIPANT } from '@Constants/participantConstants';
 import { DrawDefinition, Event, Participant, Tournament } from '@Types/tournamentTypes';
 import { DIRECT_ACCEPTANCE } from '@Constants/entryStatusConstants';
+import { ASCENDING, DESCENDING } from '@Constants/sortingConstants';
 import { COMPETITOR } from '@Constants/participantRoles';
 import { TEAM_EVENT } from '@Constants/eventConstants';
 import { SUCCESS } from '@Constants/resultConstants';
@@ -50,7 +51,7 @@ type ScaledTeamAssignmentArgs = {
   tournamentRecord: Tournament;
   scaledParticipants?: ScaledParticipant[];
   initialTeamIndex?: number;
-  /** `sortOrder` set: highest scale value first */
+  /** `sortOrder`: `ASCENDING` ('ASC', the default) or `DESCENDING` ('DESC', highest scale value first) */
   scaleAttributes?: ScaleAttributes & { sortOrder?: string };
   teamNameBase?: string;
   teamsCount?: number;
@@ -81,6 +82,15 @@ function validateScaledTeamArgs({
     (scaleAttributes && (typeof scaleAttributes !== 'object' || !Object.keys(scaleAttributes).length))
   ) {
     return { error: INVALID_VALUES };
+  }
+  // the order is read from the value, so a value that names neither order is refused rather than guessed at
+  const sortOrder = scaleAttributes?.sortOrder;
+  if (sortOrder !== undefined && sortOrder !== ASCENDING && sortOrder !== DESCENDING) {
+    return {
+      error: INVALID_VALUES,
+      info: `sortOrder must be '${ASCENDING}' or '${DESCENDING}'`,
+      context: { sortOrder },
+    };
   }
   // each requested team is named by a non-empty string id; an unknown one is refused later with TEAM_NOT_FOUND
   if (teamParticipantIds !== undefined && !validTeamIds(teamParticipantIds)) {
@@ -385,7 +395,7 @@ export function scaledTeamAssignment({
   const invalidEntrant = validateScaledParticipants({ scaledParticipants: candidates, tournamentRecord });
   if (invalidEntrant) return invalidEntrant;
 
-  const sortedParticipants = sortScaledParticipants(candidates, !!scaleAttributes?.sortOrder);
+  const sortedParticipants = sortScaledParticipants(candidates, scaleAttributes?.sortOrder === DESCENDING);
 
   ensureTeamsCount({ teamsCount, relevantTeams, teamNameBase, tournamentRecord });
   // reached only when no team could be added, so nothing has been written
