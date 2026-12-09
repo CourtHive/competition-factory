@@ -107,7 +107,7 @@ function competitionScheduleMatchUpsUnredacted(
 
   let publishedDrawIds: string[] | undefined, detailsMap: Record<string, DrawPublishingDetails> | undefined;
   if (usePublishState) {
-    ({ drawIds: publishedDrawIds, detailsMap } = getCompetitionPublishedDrawDetails({ tournamentRecords }));
+    ({ drawIds: publishedDrawIds, detailsMap } = getCompetitionPublishedDrawDetails({ tournamentRecords, status }));
   }
 
   if (publishedDrawIds?.length) {
@@ -144,6 +144,8 @@ function competitionScheduleMatchUpsUnredacted(
     mappedParticipants,
   } = getCompetitionMatchUps({
     ...params,
+    // draw, structure and round visibility are read under the same status key as the order of play
+    status,
     matchUpFilters: params.matchUpFilters,
     contextFilters: params.contextFilters,
   });
