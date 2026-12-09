@@ -142,9 +142,14 @@ export class EventBuilder {
 
     if (this.drawSpec) {
       const { drawId, drawSize, opts } = this.drawSpec;
+      // the draw re-checks the gender of the entries it is generated from: the entries' own
+      // enforceGender applies there too (unless the draw options set their own), or the draw
+      // refuses entries addEventEntries accepted
+      const enforceGender = this.entriesSpec?.opts?.enforceGender;
+      const inheritsGender = enforceGender !== undefined && !('enforceGender' in opts);
       directives.push({
         method: 'generateDrawDefinition',
-        params: { eventId: this._eventId, drawId, drawSize, ...opts },
+        params: { eventId: this._eventId, drawId, drawSize, ...(inheritsGender && { enforceGender }), ...opts },
       });
       directives.push({
         method: 'addDrawDefinition',

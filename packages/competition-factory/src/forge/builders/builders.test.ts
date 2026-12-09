@@ -17,8 +17,8 @@ import { INDIVIDUAL, PAIR, TEAM } from '@Constants/participantConstants';
 import { MAIN, QUALIFYING } from '@Constants/drawDefinitionConstants';
 import { DIRECT_ACCEPTANCE } from '@Constants/entryStatusConstants';
 import { COMPETITOR, COACH } from '@Constants/participantRoles';
+import { FEMALE, MALE } from '@Constants/genderConstants';
 import { SEEDING } from '@Constants/scaleConstants';
-import { FEMALE } from '@Constants/genderConstants';
 
 describe('EventBuilder', () => {
   beforeEach(() => {
@@ -300,6 +300,23 @@ describe('EventBuilder: entries land before the draw is generated', () => {
         .map((s: any) => s.participantId),
     };
   }
+
+  it('entries enforceGender reaches the draw step too, so a gendered draw accepts what the entries accepted', () => {
+    const plain: any[] = tournamentEngine.build.event().singles().draw(32).entries(participantIds).toDirectives();
+    expect('enforceGender' in plain[2].params).toBe(false);
+
+    const builder = tournamentEngine.build
+      .event({ eventName: 'Mixed pool' })
+      .singles()
+      .gender(MALE)
+      .entries(participantIds, { enforceGender: false })
+      .draw(32);
+    expect(builder.toDirectives()[2].params.enforceGender).toBe(false);
+
+    const result = builder.create();
+    expect(result.success).toBe(true);
+    expect(drawOf(result).placedIds).toEqual([...participantIds].sort());
+  });
 
   const ENTRIES_THEN_DRAW = ['addEvent', 'addEventEntries', 'generateDrawDefinition', 'addDrawDefinition'];
 
