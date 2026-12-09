@@ -63,10 +63,7 @@ type AnalyzeDrawsResult = {
   success?: boolean;
 };
 
-// the declared request
-export function analyzeDraws(params: { tournamentRecord: Tournament }): AnalyzeDrawsResult;
-// eslint-disable-next-line no-redeclare -- overload implementation
-export function analyzeDraws({ tournamentRecord }): AnalyzeDrawsResult {
+export function analyzeDraws({ tournamentRecord }: { tournamentRecord: Tournament }): AnalyzeDrawsResult {
   if (!tournamentRecord) return { error: MISSING_TOURNAMENT_RECORD };
   const drawsAnalysis: DrawsAnalysis = {
     positionsNoOutcomes: [], // all positions assigned and no outcomes
@@ -104,7 +101,7 @@ export function analyzeDraws({ tournamentRecord }): AnalyzeDrawsResult {
     const structures = drawDefinition?.structures ?? [];
     const structuresData = structures.map((structure) => {
       const { stage, stageSequence, structureId } = structure;
-      const orderNumber = stageOrder[stage];
+      const orderNumber = stage ? stageOrder[stage] : undefined;
       // an AD_HOC structure has no draw positions, so the position profile refuses it: its matchUps are read directly
       const inContextStructureMatchUps: HydratedMatchUp[] = isAdHoc({ structure })
         ? getAllStructureMatchUps({ drawDefinition, structure, event, inContext: true }).matchUps

@@ -32,6 +32,6 @@ export function validDrawPositions({ matchUps }: DrawPositionArgs) {
 }
 
 // an empty slot may be stored as null or undefined; validMatchUp accepts both, and so does this
-function validDrawPosition(drawPosition) {
-  return drawPosition == null || !isNaN(drawPosition);
+function validDrawPosition(drawPosition: unknown) {
+  return drawPosition == null || !Number.isNaN(Number(drawPosition));
 }

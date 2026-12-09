@@ -11,11 +11,37 @@ import {
 } from '@Helpers/matchUpFormatCode/overtimeContext';
 
 // constants and types
-import type { FormatStructure, OvertimeScoreContext, SetScore } from '@Types/scoring/types';
-import type { MatchUpStatusUnion, Set as ScoreSet } from '@Types/tournamentTypes';
+import type { MatchUpStatusUnion, Score, Set as ScoreSet } from '@Types/tournamentTypes';
+import type { FormatStructure, OvertimeScoreContext, ScoringPeriod } from '@Types/scoring/types';
 import { COMPLETED } from '@Constants/matchUpStatusConstants';
 
-export function matchUpScore(params) {
+/** a score as a caller hands it: stored, or a generated outcome's, with the overtime record a caller may give */
+type IncomingScore = Omit<Score, 'scoreStringSide1' | 'scoreStringSide2'> & {
+  overtime?: Partial<OvertimeScoreContext>;
+};
+
+/** a set as the score is returned: an overtime format's sets carry their phase and period */
+type StampedSet = ScoreSet & Partial<ScoringPeriod>;
+
+type MatchUpScoreArgs = {
+  matchUpStatus?: MatchUpStatusUnion;
+  score?: IncomingScore | null;
+  matchUpFormat?: string;
+  winningSide?: number;
+  setTBlast?: boolean;
+};
+
+/** the score handed in, its sets canonicalised and stamped, with both sides' score strings */
+export type MatchUpScoreResult = {
+  score: Omit<IncomingScore, 'overtime' | 'sets'> & {
+    overtime?: Partial<OvertimeScoreContext>;
+    scoreStringSide1?: string;
+    scoreStringSide2?: string;
+    sets: StampedSet[];
+  };
+};
+
+export function matchUpScore(params: MatchUpScoreArgs): MatchUpScoreResult {
   const { matchUpFormat, matchUpStatus, winningSide, score, setTBlast } = params;
   // callers read `score`, so an absent score is returned there too
   if (!score) return { score: { sets: [] } };
@@ -28,7 +54,7 @@ export function matchUpScore(params) {
     withPointsInTiebreakFields(set, formatForSet(parsedFormat, set?.setNumber)),
   );
 
-  let scoreStringSide1 = generateScoreString({
+  let scoreStringSide1 = sideScoreString({
     winnerFirst: false,
     matchUpFormat,
     matchUpStatus,
@@ -36,7 +62,7 @@ export function matchUpScore(params) {
     sets,
   });
 
-  let scoreStringSide2 = generateScoreString({
+  let scoreStringSide2 = sideScoreString({
     winnerFirst: false,
     reversed: true,
     matchUpFormat,
@@ -45,7 +71,7 @@ export function matchUpScore(params) {
     sets,
   });
 
-  const winnerPerspective = generateScoreString({
+  const winnerPerspective = sideScoreString({
     matchUpFormat,
     matchUpStatus,
     winningSide,
@@ -74,10 +100,16 @@ export function matchUpScore(params) {
       sets,
       decidedBy,
       aggregate,
-      setScores: isString(scoreStringSide1) ? scoreStringSide1 : '',
+      setScores: scoreStringSide1,
     });
   }
   return { score: { ...score, ...stamped, scoreStringSide1, scoreStringSide2 } };
+}
+
+// generateScoreString refuses only missing sets, and the sets here are always an array: its result is the string
+function sideScoreString(params: Parameters<typeof generateScoreString>[0]): string {
+  const scoreString = generateScoreString(params);
+  return isString(scoreString) ? scoreString : '';
 }
 
 /**
@@ -93,18 +125,19 @@ function overtimeStamped({
   incoming,
 }: {
   parsedFormat?: ParsedFormat;
-  sets: SetScore[];
+  sets: ScoreSet[];
   matchUpStatus?: MatchUpStatusUnion;
   incoming?: Partial<OvertimeScoreContext>;
-}): { sets: SetScore[]; overtime?: OvertimeScoreContext } {
+}): { sets: StampedSet[]; overtime?: OvertimeScoreContext } {
   const layout = parsedFormat && overtimeLayout(parsedFormat as FormatStructure);
   if (!layout) return { sets };
 
-  // setNumber is optional: an unnumbered set is the period its position names
+  // setNumber is optional: an unnumbered set is the period its position names. A set past the format's last period
+  // has none (validateScore refuses such a score before it is stamped); it is numbered by its position all the same
   const phased = sets.map((set, index) => {
     const setNumber = set?.setNumber ?? index + 1;
     const period = scoringPeriod(layout, setNumber);
-    return period ? { ...set, setNumber, ...period } : set;
+    return period ? { ...set, setNumber, ...period } : { ...set, setNumber };
   });
   const context = overtimeScoreContext(parsedFormat as FormatStructure, phased, matchUpStatus ?? '');
   if (!context) return { sets: phased };
