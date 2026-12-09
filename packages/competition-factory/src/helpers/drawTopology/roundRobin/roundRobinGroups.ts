@@ -2,7 +2,7 @@ import { numericSort } from '@Tools/sorting';
 import { unique } from '@Tools/arrays';
 
 // constants
-import { MISSING_DRAW_POSITIONS, MISSING_VALUE } from '@Constants/errorConditionConstants';
+import { MISSING_DRAW_POSITIONS, MISSING_VALUE, type ErrorType } from '@Constants/errorConditionConstants';
 
 export function getRoundRobinGroupMatchUps({ drawPositions }: { drawPositions?: number[] }) {
   if (!drawPositions?.length) return { error: MISSING_DRAW_POSITIONS };
@@ -62,12 +62,14 @@ export function groupRounds({ groupSize, drawPositionOffset }: { groupSize: numb
     );
 }
 
-export function determineRoundNumber({ rounds, hash }) {
+/** the round, counted from 1, whose pairings hold `hash`: none when no round does; refused without rounds */
+export function determineRoundNumber({ rounds, hash }: { rounds?: string[][]; hash: string }): {
+  roundNumber?: number;
+  error?: ErrorType;
+} {
   if (!rounds?.length) return { error: MISSING_VALUE };
-  return rounds?.reduce(
-    (p: number | undefined, round: string[], i: number) => (round.includes(hash) ? i + 1 : p),
-    undefined,
-  );
+  const index = rounds.findLastIndex((round) => round.includes(hash));
+  return index >= 0 ? { roundNumber: index + 1 } : {};
 }
 
 export const roundRobinGroups = {

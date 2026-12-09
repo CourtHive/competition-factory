@@ -383,7 +383,17 @@ describe('roundRobinGroups branches', () => {
       ['1|3', '2|4'],
     ];
     const result = determineRoundNumber({ rounds, hash: '1|3' });
-    expect(result).toBe(2);
+    expect(result).toEqual({ roundNumber: 2 });
+  });
+
+  it('determineRoundNumber gives no roundNumber for a pairing in no round', () => {
+    const rounds = [
+      ['1|2', '3|4'],
+      ['1|3', '2|4'],
+    ];
+    const result = determineRoundNumber({ rounds, hash: '1|5' });
+    expect(result.error).toBeUndefined();
+    expect(result.roundNumber).toBeUndefined();
   });
 });
 

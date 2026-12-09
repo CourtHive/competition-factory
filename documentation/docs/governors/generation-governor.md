@@ -720,6 +720,8 @@ engine.attachConsolationStructures({ drawId, structures, links });
 
 Namespace of round robin group utilities: `getRoundRobinGroupMatchUps`, `drawPositionsHash`, `groupRounds` and
 `determineRoundNumber`. `getRoundRobinGroupMatchUps` generates the matchUp pairings within a group.
+`determineRoundNumber({ rounds, hash })` returns `{ roundNumber }` for the round (counted from 1) whose pairings hold
+`hash`, `{}` when no round does, and `{ error: MISSING_VALUE }` without `rounds`.
 
 ```ts
 const { roundRobinGroups } = generationGovernor;
