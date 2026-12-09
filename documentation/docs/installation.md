@@ -26,10 +26,14 @@ and every 7.x version stays installable under that name. To upgrade an applicati
 
 The package ships both an ES module build and a CommonJS build, and the right one is chosen from how it is loaded.
 
-```js
+```ts
 // ES modules
 import { tournamentEngine, mocksEngine, tools } from 'competition-factory';
+```
 
+<!-- docs-fences:partial — CommonJS require(); the gate runs fences as ES modules, and the ESM fence above imports the same names -->
+
+```ts
 // CommonJS
 const { tournamentEngine, mocksEngine, tools } = require('competition-factory');
 ```
@@ -61,7 +65,7 @@ import { matchUpStatusConstants, entryStatusConstants } from 'competition-factor
 It exports the same named constants as the root constants namespace. Existing root imports and `factoryConstants`
 remain available. Policies and scoring-format fixtures are separate and are not part of this subpath.
 
-```js
+```ts
 import { scoreGovernor, drawsGovernor } from 'competition-factory/governors';
 ```
 
@@ -69,7 +73,7 @@ Only these entry points are supported. Paths inside `dist/` are not part of the 
 
 ## Check the installation
 
-```js
+```ts
 import { askEngine } from 'competition-factory';
 
 askEngine.version(); // the installed version, e.g. '8.0.0'
@@ -80,7 +84,7 @@ askEngine.version(); // the installed version, e.g. '8.0.0'
 The [mocks engine](./testing/mocks-engine-getting-started.md) generates a complete tournament record, which an engine
 then holds as its state:
 
-```js
+```ts
 import { mocksEngine, tournamentEngine } from 'competition-factory';
 
 const { tournamentRecord } = mocksEngine.generateTournamentRecord({
