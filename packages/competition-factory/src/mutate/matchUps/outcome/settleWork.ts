@@ -1,3 +1,4 @@
+import { byeDualsHoldingLineResults, departedTeamDuals, dualTeams } from '@Mutate/matchUps/score/clearDualLineResults';
 import { hasStaleDualScoredTime, hasStaleScoredTime } from '@Mutate/matchUps/matchUpStatus/reconcileScoredTimes';
 import { findMissedLinkAdvancements } from '@Mutate/matchUps/matchUpStatus/reconcileMissedLinkAdvancements';
 import { findMisplacedProvenance } from '@Mutate/matchUps/matchUpStatus/reconcileProvenanceSides';
@@ -6,7 +7,6 @@ import { getUnearnedLinkAdvancements } from '@Query/drawDefinition/getUnearnedLi
 import { hasStaleExitOrigins } from '@Mutate/matchUps/matchUpStatus/reconcileStaleExitOrigins';
 import { findOwedByeAdvance } from '@Mutate/matchUps/matchUpStatus/reconcileByeAdvancements';
 import { hasForwardWork } from '@Mutate/matchUps/matchUpStatus/settleForwardConsequences';
-import { byeDualsHoldingLineResults } from '@Mutate/matchUps/score/clearDualLineResults';
 import { findOwedCarry } from '@Mutate/matchUps/matchUpStatus/reconcileCarriesPastByes';
 import { findReservationWork } from '@Query/drawDefinition/consolationReservations';
 import { carriedExitStatus } from '@Helpers/drawTopology/sideExitProvenance';
@@ -52,6 +52,7 @@ export type SettleSite =
   | 'reconcileDeciders'
   | 'settleForwardConsequences'
   | 'reconcileLinkAdvancements'
+  | 'reconcileDepartedTeamLines'
   | 'reconcileByeDualLines'
   | 'reconcileScoredTimes';
 
@@ -164,6 +165,9 @@ export function predictSettleWork(args: SettleWorkArgs): SettleSite[] {
     reconcileLinkAdvancements: () =>
       !!draw.links?.length &&
       !!getUnearnedLinkAdvancements({ inContextDrawMatchUps: view, drawDefinition: draw }).length,
+    // EXACT: the pass's own detector (`departedTeamDuals`), the teams each dual held read off the draw as the call found it
+    reconcileDepartedTeamLines: () =>
+      !!departedTeamDuals({ teamsBefore: dualTeams(args.drawDefinition), drawDefinition: draw }).length,
     // EXACT: the pass's own detector (`byeDualsHoldingLineResults`)
     reconcileByeDualLines: () => !!byeDualsHoldingLineResults(map.drawMatchUps).length,
     reconcileScoredTimes: () =>

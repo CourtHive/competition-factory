@@ -75,11 +75,11 @@ it('sees leftover state the write did not cause: a stale scoredTime on an unscor
 
 it('puts every pass in reach of an exit the call propagates: a double exit, or a single exit carried across a link', () => {
   const { predict } = firstRound();
-  expect(predict(DOUBLE_WALKOVER).length).toEqual(13);
-  expect(predict(WALKOVER, { propagateExitStatus: true, loserLinked: true }).length).toEqual(13);
+  expect(predict(DOUBLE_WALKOVER).length).toEqual(14);
+  expect(predict(WALKOVER, { propagateExitStatus: true, loserLinked: true }).length).toEqual(14);
   expect(
     predict(RETIRED, { propagateExitStatus: true, propagateRetirementAsExit: true, loserLinked: true }).length,
-  ).toEqual(13);
+  ).toEqual(14);
 });
 
 it('asks each pass of a single exit v1 directs as a played result: nothing carried, so nothing more in reach', () => {
@@ -110,7 +110,7 @@ it.each(['different matchUp', 'same matchUp'])(
         { op: 'setMatchUpResult', matchUpId: freshId, matchUpStatus: DOUBLE_WALKOVER },
       ];
     });
-    expect(expected).toHaveLength(13);
+    expect(expected).toHaveLength(14);
     expect(work).toEqual(expected);
   },
 );
