@@ -12,6 +12,7 @@
 #### ladderGovernor
 
 - Remove calls to `getLadderMovement` and `refreshLadderRatings`. [#6774](https://github.com/CourtHive/competition-factory/pull/6774)
+- Expect a `RATING`-ordered ladder whose ladder policy does not set `dynamicRating` to run Dynamic ratings: `applyLadderMovement` on a validated result writes `<ratingType>.DYNAMIC` and returns `ratingsUpdated: true`, and `getLadderStanding` and `BY_RATING` placement in `addLadderParticipant` prefer the `DYNAMIC` value. Pass `dynamicRating: false` in the ladder policy to keep 7.x behaviour, where results never change ratings. [#6996](https://github.com/CourtHive/competition-factory/pull/6996)
 
 <!-- part: scheduleGovernor -->
 
