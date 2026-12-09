@@ -147,7 +147,8 @@ it('can assign ROUND_ROBIN draw drawPositions', () => {
   defined(groups, 'groups').forEach((group, i) => {
     const positionAssignments = positionAssignmentsOf(group);
     defined(positionAssignments, 'positionAssignments').forEach((assignment, j) => {
-      const expectedParticipant = (i * 4 + j) * 2;
+      // one id per INDIVIDUAL participant: none is taken for a group participant INDIVIDUAL generation never returns
+      const expectedParticipant = i * 4 + j;
       const expectedUUID = `uuid${expectedParticipant}`;
       expect(expectedUUID).not.toBeUndefined();
       expect(assignment.participantId).toEqual(expectedUUID);
