@@ -50,3 +50,4 @@
 #### venueGovernor
 
 - Remove `publicFindVenue` calls. [#6774](https://github.com/CourtHive/competition-factory/pull/6774)
+- Pass `venueAbbreviationRoot: true` to `addCourts`: `AddCourtsArgs.venueAbbreviationRoot` is typed `boolean`, and a string no longer compiles. The court names come from the venue's own `venueAbbreviation`. [#7009](https://github.com/CourtHive/competition-factory/pull/7009)
