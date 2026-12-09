@@ -11,9 +11,9 @@ title: Publishing Governor
 
 :::
 
-:::warning Governor API transition at 8.0.0
+:::info[Governor API at 8.0.0]
 
-Some methods on this page are candidates for removal from production engine exports at the 8.0.0 boundary. Their implementation references have moved: [`isVisiblyPublished`](/docs/implementation/records/isVisiblyPublished). Existing 7.x routes remain available; final decisions and external-integrator confirmations are tracked in the [transition index](/docs/implementation/engine-api-transition-8).
+Removed from this governor in 8.0.0: [`isVisiblyPublished`](/docs/implementation/records/isVisiblyPublished). Each link keeps the method's full reference, and the [transition index](/docs/implementation/engine-api-transition-8) names its replacement; see [Migration to 8.0.0](/docs/migration-8.0.0).
 
 :::
 
