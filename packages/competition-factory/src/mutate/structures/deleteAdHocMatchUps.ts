@@ -69,10 +69,9 @@ export function deleteAdHocMatchUps(params: DeleteAdHocMatchUpsArgs): ResultType
     return true;
   });
   const matchUpIdsToDelete = matchUpsToDelete.map(getMatchUpId);
-  const tieMatchUpIdsToDelete: string[] = matchUpsToDelete
-    .map(({ tieMatchUps }) => tieMatchUps?.map(getMatchUpId))
-    .filter(Boolean)
-    .flat();
+  const tieMatchUpIdsToDelete: string[] = matchUpsToDelete.flatMap(
+    ({ tieMatchUps }) => tieMatchUps?.map(getMatchUpId) ?? [],
+  );
 
   if (matchUpIdsToDelete.length) {
     structure.matchUps = (structure.matchUps ?? []).filter(({ matchUpId }) => !matchUpIdsToDelete.includes(matchUpId));

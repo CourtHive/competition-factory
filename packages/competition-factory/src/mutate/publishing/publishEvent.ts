@@ -315,9 +315,10 @@ function mergeDrawDetail({
     if (result?.error) return result;
   }
 
+  // a stored structure may omit its stage: it has no stage to publish, and must not write an "undefined" stage key
   const drawStages = (
     event?.drawDefinitions?.find((drawDefinition) => drawDefinition.drawId === drawId)?.structures ?? []
-  ).map(({ stage }) => stage);
+  ).flatMap(({ stage }) => (stage ? [stage] : []));
 
   applyStageChanges({ stageDetails, stagesToAdd, stagesToRemove, drawStages });
 
@@ -377,8 +378,7 @@ function applyStageChanges({
   stageDetails: NonNullable<DrawPublishingDetails['stageDetails']>;
   stagesToAdd: string[];
   stagesToRemove: string[];
-  // A stored structure may omit its stage. The two property lookups below use it as a key.
-  drawStages;
+  drawStages: string[];
 }) {
   if (stagesToAdd.length) {
     for (const stage of stagesToAdd) {

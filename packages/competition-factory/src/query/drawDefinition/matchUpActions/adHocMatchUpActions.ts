@@ -3,7 +3,7 @@ import { buildIndividualIdsMap } from '@Query/participants/individualParticipant
 import { getEventAlternateParticipantIds } from './getEventAlternateParticipantids';
 import { matchUpsOf } from '@Helpers/drawTopology/structureMembers';
 import { getFlightProfile } from '@Query/event/getFlightProfile';
-import { getParticipantId } from '@Functions/global/extractors';
+import { getParticipantId, isPresent } from '@Functions/global/extractors';
 import { makeDeepCopy } from '@Tools/makeDeepCopy';
 import { unique } from '@Tools/arrays';
 
@@ -63,7 +63,7 @@ export function adHocMatchUpActions({
     roundMatchUps
       .map((matchUp) => (matchUp.sides ?? []).flatMap(getParticipantId))
       .flat()
-      .filter(Boolean),
+      .filter(isPresent),
   );
 
   // Participants are checked by id, and also by the people they are made of: a PAIR sharing an
@@ -78,7 +78,7 @@ export function adHocMatchUpActions({
     (matchUp.sides ?? [])
       .filter((side) => side.sideNumber !== sideNumber)
       .map(getParticipantId)
-      .filter(Boolean),
+      .filter(isPresent),
   );
   const roundIndividualIds = individualsOf(
     [...roundAssignedParticipantIds].filter((participantId) => participantId !== sideParticipantId),
@@ -193,7 +193,7 @@ export function adHocMatchUpActions({
       .map(getMatchUpPairing)
       .flat()
       // an empty side holds nobody to swap with
-      .filter(Boolean)
+      .filter(isPresent)
       .filter(notPreviousOpponent);
 
     if (availableSwaps.length) {
