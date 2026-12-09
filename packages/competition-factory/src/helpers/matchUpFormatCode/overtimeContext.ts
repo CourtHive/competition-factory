@@ -26,8 +26,11 @@ export function scoringPeriod(layout: OvertimeLayout, setNumber: number): Scorin
 
 export const segmentClosed = (set: SetScore): boolean => set.winningSide !== undefined || !!set.segmentComplete;
 
+/** a set as a score records it: a stored set's setNumber is optional */
+type RecordedSet = Omit<SetScore, 'setNumber'> & { setNumber?: number };
+
 /** A race records its running/final points separately from the game won. */
-function units(set?: SetScore): [number, number] {
+function units(set?: RecordedSet): [number, number] {
   if (!set) return [0, 0];
   // the engine flags a race isTiebreakOnly; a static score's decider carries only its tiebreak points
   const tiebreakOnly =
@@ -112,7 +115,7 @@ export function decidedOutsideLabel(decidedBy?: DecidedBy, perspective?: number)
  * soccer `1-1 (Shootout: 4-3)`) and the per-set score where it counts sets won (`6-4 4-6 (Lots)`).
  */
 export function decidedOutsideContext(params: {
-  sets: SetScore[];
+  sets: RecordedSet[];
   decidedBy?: DecidedBy;
   aggregate: boolean;
   setScores: string;
