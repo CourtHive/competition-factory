@@ -19,7 +19,6 @@ type CustomLuckyDrawParams = {
   idPrefix?: string;
   drawSize: number;
   isMock?: boolean;
-  uuids?: string[];
 };
 
 type CustomLuckyDrawResult = {
@@ -61,7 +60,6 @@ export function customLuckyDraw(params: CustomLuckyDrawParams): CustomLuckyDrawR
     idPrefix,
     drawSize,
     isMock,
-    uuids,
   } = params;
 
   if (!isConvertableInteger(drawSize) || drawSize < 2) {
@@ -87,7 +85,6 @@ export function customLuckyDraw(params: CustomLuckyDrawParams): CustomLuckyDrawR
     matchUps,
     isMock,
     nodes,
-    uuids,
   }));
   roundNumber++;
 
@@ -103,7 +100,7 @@ export function customLuckyDraw(params: CustomLuckyDrawParams): CustomLuckyDrawR
     const roundMatchUps = generateRange(1, roundMatchUpsCount + 1).map((roundPosition) => ({
       roundPosition,
       roundNumber,
-      matchUpId: generateMatchUpId({ roundPosition, roundNumber, idPrefix, uuids }),
+      matchUpId: generateMatchUpId({ roundPosition, roundNumber, idPrefix }),
     }));
 
     matchUps.push(...roundMatchUps);

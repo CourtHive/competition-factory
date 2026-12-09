@@ -38,7 +38,6 @@ type GeneratePlayoffStructuresArgs = {
   drawSize: number;
   idPrefix?: string;
   isMock?: boolean;
-  uuids?: string[];
   /** MAIN when absent */
   stage?: string;
 };
@@ -71,7 +70,6 @@ export function generatePlayoffStructures(params: GeneratePlayoffStructuresArgs)
     drawSize,
     idPrefix,
     isMock,
-    uuids,
   } = params;
   // a roundLimit at or beyond the natural depth is no cap at all
   const naturalRounds = Math.ceil(Math.log(drawSize) / Math.log(2));
@@ -101,7 +99,7 @@ export function generatePlayoffStructures(params: GeneratePlayoffStructuresArgs)
     `${base}${finishingPositionRange}`;
 
   const structureAbbreviation = customNaming?.abbreviation ?? attributeProfile?.abbreviation;
-  const structureId = params.structureId ?? attributeProfile?.structureId ?? uuids?.pop();
+  const structureId = params.structureId ?? attributeProfile?.structureId;
 
   const mainParams = {
     idPrefix: idPrefix && `${idPrefix}-${structureName}-RP`,
@@ -110,7 +108,6 @@ export function generatePlayoffStructures(params: GeneratePlayoffStructuresArgs)
     roundLimit,
     drawSize,
     isMock,
-    uuids,
   };
   const { matchUps } = staggeredEntry
     ? feedInMatchUps(mainParams) // should only every apply to initial structure
@@ -181,7 +178,6 @@ export function generatePlayoffStructures(params: GeneratePlayoffStructuresArgs)
       childStage,
       matchUpType,
       idPrefix,
-      uuids,
     });
 
     if (structure.structureId && targetStructureId) {

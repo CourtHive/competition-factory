@@ -13,6 +13,7 @@ import { getMatchUpsMap } from '@Query/matchUps/getMatchUpsMap';
 import { definedAttributes } from '@Tools/definedAttributes';
 import { getMatchUpId } from '@Functions/global/extractors';
 import { addGoesTo } from '@Query/matchUps/addGoesTo';
+import { drawIdPoolsRefusal, withDrawIdPools } from '@Tools/drawIdPools';
 import { cloneData } from '@Tools/cloneState';
 
 // constants and types
@@ -22,6 +23,7 @@ import { MAIN } from '@Constants/drawDefinitionConstants';
 import { SUCCESS } from '@Constants/resultConstants';
 import { SINGLES } from '@Constants/matchUpTypes';
 import { HydratedMatchUp } from '@Types/hydrated';
+import type { DrawIdPools } from '@Tools/drawIdPools';
 import {
   DrawDefinition,
   DrawLink,
@@ -33,8 +35,9 @@ import {
   EventTypeUnion,
 } from '@Types/tournamentTypes';
 
-type GenerateDrawTypeAndModify = {
-  uuids?: string[];
+type GenerateDrawTypeAndModify = DrawIdPools & {
+  /** the pool collection ids are drawn from when the tieFormat's collections have none */
+  tieFormatUuids?: string[];
   policyDefinitions?: PolicyDefinitions;
   appliedPolicies?: PolicyDefinitions;
   finishingPositionLimit?: number;
@@ -72,19 +75,24 @@ export function generateDrawTypeAndModifyDrawDefinition(params: GenerateDrawType
       info: 'modifyOriginal was retired; use applyGeneratedDrawTopology to store the topology',
     };
   }
-  const result = generateDrawTopologyDraft({
-    ...params,
-    uuids: params?.uuids?.slice(),
-    structureOptions: cloneData(params?.structureOptions),
-    feedPolicy: cloneData(params?.feedPolicy),
-    policyDefinitions: cloneData(params?.policyDefinitions),
-    appliedPolicies: cloneData(params?.appliedPolicies),
-  });
+  // structure, matchUp and collection ids come from their own pools, sized for what is generated: a short pool refuses
+  const poolsRefusal = drawIdPoolsRefusal(params);
+  if (poolsRefusal) return decorateResult({ result: poolsRefusal, stack: 'generateDrawTypeAndModifyDrawDefinition' });
+  const result = withDrawIdPools(params, () =>
+    generateDrawTopologyDraft({
+      ...params,
+      tieFormatUuids: params?.tieFormatUuids?.slice(),
+      structureOptions: cloneData(params?.structureOptions),
+      feedPolicy: cloneData(params?.feedPolicy),
+      policyDefinitions: cloneData(params?.policyDefinitions),
+      appliedPolicies: cloneData(params?.appliedPolicies),
+    }),
+  );
   if (result.error || !params?.drawDefinition) return result;
   return { ...result, baseTopology: topologyVersion(params.drawDefinition) };
 }
 
-/** Nested draw generation already owns its UUID pool; all stages consume the same cursor. */
+/** Nested in a draw generation that opened the id pools (`withDrawIdPools`), and its `tieFormatUuids` copy. */
 export function generateDrawTopologyDraft(options: GenerateDrawTypeAndModify): GeneratedTopology {
   return withDraftWrites(() => buildTopology({ ...options }));
 }
@@ -125,9 +133,9 @@ function buildTopology(params: GenerateDrawTypeAndModify): GeneratedTopology {
   // generated line carries `collectionId: null`, cannot be attributed to its collection, and the tie
   // never scores. Safe to mint in place: the clone above already detached this from the caller.
   if (tieFormat) {
-    // `params.uuids` is threaded in so the mint is identical on client and server — see
+    // `params.tieFormatUuids` is threaded in so the mint is identical on client and server — see
     // checkTieFormat's note. Without a pool it still mints, which is the pre-7.0.0 behaviour.
-    const collectionIdResult = checkTieFormat({ tieFormat, uuids: params.uuids });
+    const collectionIdResult = checkTieFormat({ tieFormat, uuids: params.tieFormatUuids });
     if (collectionIdResult.error) return collectionIdResult;
   }
   matchUpType = matchUpType ?? (drawDefinition.matchUpType || SINGLES);

@@ -103,6 +103,34 @@ Because of that, **a caller that supplies a pool must check the returned error**
 mutation that ignores it turns an exhausted pool into a silent no-op write — strictly
 worse than minting.
 
+### Draw generation: one pool per kind of id
+
+A draw mints three kinds of id, each from its own pool: **`structureUuids`** (one per
+structure), **`matchUpUuids`** (one per matchUp, a TEAM draw's tieMatchUps included) and
+**`tieFormatUuids`** (one per collection the `tieFormat` gives no `collectionId`).
+`generateDrawDefinition`, `generateDrawTypeAndModifyDrawDefinition`,
+`addPlayoffStructures` / `generateAndPopulatePlayoffStructures` and
+`addQualifyingStructure` / `generateQualifyingStructure` accept them:
+
+```js
+engine.generateDrawDefinition({
+  eventId,
+  drawSize: 16,
+  structureUuids: ['s-1'],
+  matchUpUuids: ['m-1', 'm-2' /* … 15 in all */],
+});
+```
+
+A pool covers only the ids the generation would otherwise mint: a structureId or matchUpId
+derived from `idPrefix` (or `isMock`) takes none. Ids are taken from the end of each pool,
+and the caller's arrays are copied, not consumed. Each pool is checked once the draw is
+built, before anything is written: one too short returns `INSUFFICIENT_UUIDS`, whose
+`context` names the pool with the ids `supplied` and `required`. An absent pool mints.
+
+The single **`uuids`** pool these methods once took fed structure, matchUp and collection
+ids alike, so its size could not say how many of each a draw needed, and generation minted
+when it ran dry. It is refused with `INVALID_VALUES`.
+
 ## What this does not cover
 
 - `addPoint`'s two `matchUp.endTime` stamps still use the clock; threading them needs a

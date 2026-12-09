@@ -13,7 +13,6 @@ type BuildFeedRoundArgs = {
   matchUps: MatchUp[];
   idPrefix?: string;
   isMock?: boolean;
-  uuids?: (string | undefined)[];
   fed: number;
   nodes: any;
 };
@@ -25,7 +24,6 @@ export function buildFeedRound({
   idPrefix,
   matchUps,
   isMock,
-  uuids,
   nodes,
   fed,
 }: BuildFeedRoundArgs): {
@@ -55,7 +53,6 @@ export function buildFeedRound({
       roundPosition: position.roundPosition,
       roundNumber,
       idPrefix,
-      uuids,
     });
 
     /**

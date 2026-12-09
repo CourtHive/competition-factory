@@ -2,6 +2,7 @@ import { setFirstClassOrExtension } from '@Mutate/extensions/setFirstClassOrExte
 import { getValidGroupSizes } from '@Helpers/drawTopology/roundRobin/validGroupSizes';
 import { structureTemplate } from '@Helpers/drawTopology/templates/structureTemplate';
 import { constantToString } from '@Tools/strings';
+import { takePooledId } from '@Tools/drawIdPools';
 import { generateRange } from '@Tools/arrays';
 import { UUID } from '@Tools/UUID';
 import {
@@ -37,7 +38,6 @@ type GenerateRoundRobinArgs = {
   drawSize: number;
   idPrefix?: string;
   isMock?: boolean;
-  uuids?: string[];
   stage?: string;
 };
 
@@ -60,7 +60,6 @@ export function generateRoundRobin(params: GenerateRoundRobinArgs) {
     drawSize,
     idPrefix,
     isMock,
-    uuids,
   } = params;
 
   const structureName = params.structureName ?? playoffAttributes?.['0']?.name ?? constantToString(MAIN);
@@ -91,7 +90,6 @@ export function generateRoundRobin(params: GenerateRoundRobinArgs) {
     const structureName = groupNames?.[structureOrder - 1] ?? `${groupNameBase} ${structureOrder}`;
 
     return structureTemplate({
-      structureId: uuids?.pop(),
       hasExistingDrawDefinition,
       structureType: ITEM,
       finishingPosition,
@@ -105,7 +103,7 @@ export function generateRoundRobin(params: GenerateRoundRobinArgs) {
   });
 
   const structure = structureTemplate({
-    structureId: structureId ?? uuids?.pop(),
+    structureId,
     hasExistingDrawDefinition,
     structureType: CONTAINER,
     finishingPosition,
@@ -183,7 +181,6 @@ type RoundRobinMatchUpsArgs = {
   drawSize: number;
   idPrefix?: string;
   isMock?: boolean;
-  uuids?: string[];
 };
 
 function roundRobinMatchUps({
@@ -193,7 +190,6 @@ function roundRobinMatchUps({
   drawSize,
   idPrefix,
   isMock,
-  uuids,
 }: RoundRobinMatchUpsArgs): MatchUp[] {
   const drawPositionOffset = (structureOrder - 1) * groupSize;
   const drawPositions = generateRange(1 + drawPositionOffset, groupSize + 1 + drawPositionOffset);
@@ -224,7 +220,6 @@ function roundRobinMatchUps({
       drawPositions,
       roundNumber,
       idPrefix,
-      uuids,
     });
 
     const matchUp: MatchUp = {
@@ -247,12 +242,11 @@ function roundRobinMatchUpId({
   drawPositions,
   roundNumber,
   idPrefix,
-  uuids,
-}: Pick<RoundRobinMatchUpsArgs, 'structureOrder' | 'idPrefix' | 'uuids'> & {
+}: Pick<RoundRobinMatchUpsArgs, 'structureOrder' | 'idPrefix'> & {
   drawPositions: number[];
   roundNumber?: number;
 }) {
   return idPrefix
     ? `${idPrefix}-${structureOrder}-${roundNumber}-DP-${drawPositions.join('-')}`
-    : uuids?.pop() || UUID();
+    : takePooledId('matchUp') || UUID();
 }

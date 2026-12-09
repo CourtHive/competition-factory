@@ -15,14 +15,12 @@ export function generateDoubleElimination({
   idPrefix,
   drawSize,
   isMock,
-  uuids,
 }: {
   drawSize: number;
   structureName?: string;
   matchUpType?: string;
   idPrefix?: string;
   isMock?: boolean;
-  uuids?: string[];
 }) {
   const structures: Structure[] = [];
 
@@ -36,7 +34,6 @@ export function generateDoubleElimination({
   });
   const mainStructure = structureTemplate({
     structureName: structureName || constantToString(MAIN),
-    structureId: uuids?.pop(),
     stageSequence: 1,
     stage: MAIN,
     matchUpType,
@@ -54,13 +51,11 @@ export function generateDoubleElimination({
     isConsolation: true,
     matchUpType,
     isMock,
-    uuids,
   });
 
   const consolationStructure = structureTemplate({
     structureName: constantToString(BACKDRAW),
     matchUps: consolationMatchUps,
-    structureId: uuids?.pop(),
     stage: CONSOLATION,
     stageSequence: 2,
     matchUpType,
@@ -77,7 +72,6 @@ export function generateDoubleElimination({
   const deciderStructure = structureTemplate({
     structureName: constantToString(DECIDER),
     matchUps: deciderMatchUps,
-    structureId: uuids?.pop(),
     stageSequence: 3,
     stage: PLAY_OFF,
     matchUpType,

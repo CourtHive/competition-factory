@@ -412,9 +412,15 @@ test('can propagate an exit status in a compass draw', () => {
   mocksEngine.generateTournamentRecord({
     policyDefinitions: PRODUCED_EXIT_POLICY,
     drawProfiles: [
-      // uuids are popped and therefore assigned in reverse order
-      // in this instance the uuids are assigned to structureIds in the order they are generated
-      { drawId, drawSize: 32, drawType: COMPASS, idPrefix, uuids: ['a8', 'a7', 'a6', 'a5', 'a4', 'a3', 'a2', 'a1'] },
+      // structureUuids are popped and therefore assigned in reverse order
+      // in this instance the structureUuids are assigned to structureIds in the order they are generated
+      {
+        drawId,
+        drawSize: 32,
+        drawType: COMPASS,
+        idPrefix,
+        structureUuids: ['a8', 'a7', 'a6', 'a5', 'a4', 'a3', 'a2', 'a1'],
+      },
     ],
     setState: true,
   });
