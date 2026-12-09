@@ -87,7 +87,6 @@ export function withdrawPendingCarrier({
     tournamentRecord,
     loserTargetLink,
     drawDefinition,
-    dualMatchUp: undefined,
     loserMatchUp,
     matchUpsMap,
     event,

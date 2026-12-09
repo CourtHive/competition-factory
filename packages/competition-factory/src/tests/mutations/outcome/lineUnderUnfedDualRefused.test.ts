@@ -8,7 +8,7 @@ import mocksEngine from '@Assemblies/engines/mock';
 
 // constants and types
 import { DEFAULTED, DOUBLE_DEFAULT, TO_BE_PLAYED, WALKOVER } from '@Constants/matchUpStatusConstants';
-import { MISSING_DRAW_POSITIONS } from '@Constants/errorConditionConstants';
+import { INVALID_MATCHUP_STATUS, MISSING_DRAW_POSITIONS } from '@Constants/errorConditionConstants';
 import { DOUBLES, SINGLES, TEAM } from '@Constants/matchUpTypes';
 
 /**
@@ -23,6 +23,11 @@ import { DOUBLES, SINGLES, TEAM } from '@Constants/matchUpTypes';
  *
  * v2 planned neither refusal, so `differential` raised "v1 ERR_MISSING_DRAW_POSITIONS, v2 ok". Both now ask
  * `lineDirectsUnfedDual` before anything is written, and the record is left as it was.
+ *
+ * Each line named players there only through the lineUps the departed teams had left on the dual's sides. A team taken
+ * back out now takes its lineUp with it (`aDepartingTeamTakesItsLineUp`), so the line names nobody and is refused as a
+ * result for nobody (`INVALID_MATCHUP_STATUS`), before any write. A record written by 7.x still holds those lineUps,
+ * and is refused as it was.
  */
 
 const won = (winningSide: number) => generateOutcomeFromScoreString({ scoreString: '6-1 6-1', winningSide }).outcome;
@@ -40,6 +45,24 @@ const dual = (roundNumber: number, roundPosition: number) =>
     .allDrawMatchUps({ drawId: 'd', inContext: true, matchUpFilters: { matchUpTypes: [TEAM] } })
     .matchUps.find((m) => m.roundNumber === roundNumber && m.roundPosition === roundPosition);
 
+/** the dual's sides as stored, to plant again as a 7.x record kept them */
+const storedSides = (matchUpId: string) =>
+  structuredClone(
+    tournamentEngine.allDrawMatchUps({ drawId: 'd', inContext: false }).matchUps.find((m) => m.matchUpId === matchUpId)
+      ?.sides,
+  );
+
+/** a record as 7.x wrote it: the dual's sides keep the lineUps of the teams taken back out */
+function plantSides({ matchUpId, sides }: { matchUpId: string; sides: any }) {
+  const record = structuredClone(tournamentEngine.getTournament().tournamentRecord);
+  const matchUps = (record.events ?? [])
+    .flatMap((event: any) => event.drawDefinitions ?? [])
+    .flatMap((drawDefinition: any) => drawDefinition.structures ?? [])
+    .flatMap((structure: any) => structure.matchUps ?? []);
+  matchUps.find((matchUp: any) => matchUp.matchUpId === matchUpId).sides = sides;
+  tournamentEngine.setState(record);
+}
+
 const set = (matchUpId: string, outcome: any) => {
   let result: any = tournamentEngine.setMatchUpStatus({ drawId: 'd', matchUpId, outcome });
   expect(result.error).toBeUndefined();
@@ -52,11 +75,12 @@ function finalOfADoubleDefaultAndAClearedSemifinal() {
   set(dual(1, 2).matchUpId, won(2));
   const singles = dual(2, 1).tieMatchUps.find((line) => line.matchUpType === SINGLES);
   set(singles.matchUpId, { matchUpStatus: DEFAULTED, winningSide: 1 });
+  const kept = { matchUpId: dual(2, 1).matchUpId, sides: storedSides(dual(2, 1).matchUpId) };
   set(dual(1, 2).matchUpId, { matchUpStatus: TO_BE_PLAYED, score: { scoreStringSide1: '', scoreStringSide2: '' } });
   const final = dual(2, 1);
   expect(final.drawPositions?.filter(Boolean) ?? []).toEqual([]);
   const doubles = final.tieMatchUps.find((line) => line.matchUpType === DOUBLES);
-  return { matchUpId: doubles.matchUpId, outcome: { matchUpStatus: DEFAULTED, winningSide: 1 } };
+  return { matchUpId: doubles.matchUpId, outcome: { matchUpStatus: DEFAULTED, winningSide: 1 }, kept };
 }
 
 /** a line of a semifinal won while both teams stood, both then taken back out (a cleared feeder, a double default) */
@@ -66,11 +90,12 @@ function correctedLineOfAnEmptiedSemifinal() {
   set(dual(1, 3).matchUpId, { matchUpStatus: DEFAULTED, winningSide: 2 });
   const singles = dual(2, 2).tieMatchUps.filter((line) => line.matchUpType === SINGLES)[0];
   set(singles.matchUpId, won(1));
+  const kept = { matchUpId: dual(2, 2).matchUpId, sides: storedSides(dual(2, 2).matchUpId) };
   set(dual(2, 2).matchUpId, { matchUpStatus: TO_BE_PLAYED });
   set(dual(1, 4).matchUpId, { matchUpStatus: TO_BE_PLAYED });
   set(dual(1, 3).matchUpId, { matchUpStatus: DOUBLE_DEFAULT });
   expect(dual(2, 2).drawPositions?.filter(Boolean) ?? []).toEqual([]);
-  return { matchUpId: singles.matchUpId, outcome: { matchUpStatus: WALKOVER, winningSide: 2 } };
+  return { matchUpId: singles.matchUpId, outcome: { matchUpStatus: WALKOVER, winningSide: 2 }, kept };
 }
 
 const scenarios = {
@@ -79,13 +104,28 @@ const scenarios = {
 };
 
 describe('a line given a winner under a dual holding no drawPositions is refused before the first write', () => {
-  for (const [name, setup] of Object.entries(scenarios))
+  for (const [name, setup] of Object.entries(scenarios)) {
     it(`${name}`, () => {
       const { matchUpId, outcome } = setup();
+      const before = structuredClone(tournamentEngine.getTournament().tournamentRecord);
+      const line = tournamentEngine
+        .allDrawMatchUps({ drawId: 'd', inContext: true })
+        .matchUps.find((m) => m.matchUpId === matchUpId);
+      expect(line?.sides?.filter((side) => side.participantId)).toEqual([]);
+
+      let result: any = tournamentEngine.setMatchUpStatus({ drawId: 'd', matchUpId, outcome });
+      expect(result.error?.code).toEqual(INVALID_MATCHUP_STATUS.code);
+      expect(tournamentEngine.getTournament().tournamentRecord).toEqual(before);
+    });
+
+    it(`${name}, in a record whose dual kept the departed teams' lineUps`, () => {
+      const { matchUpId, outcome, kept } = setup();
+      plantSides(kept);
       const before = structuredClone(tournamentEngine.getTournament().tournamentRecord);
 
       let result: any = tournamentEngine.setMatchUpStatus({ drawId: 'd', matchUpId, outcome });
       expect(result.error?.code).toEqual(MISSING_DRAW_POSITIONS.code);
       expect(tournamentEngine.getTournament().tournamentRecord).toEqual(before);
     });
+  }
 });
