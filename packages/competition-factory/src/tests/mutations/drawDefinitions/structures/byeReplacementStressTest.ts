@@ -27,7 +27,17 @@ import { SUCCESS } from '@Constants/resultConstants';
 // 7. All matchUps should be either byeMatchUps or completedMatchUps
 // 8. number of byeMatchUps + number of completedMatchUps should equal totalMatchUps
 
-export function replacementTest(params) {
+type ReplacementTestArgs = {
+  /** the drawPositions to replace with BYEs; by default a shuffled selection of the participants' positions */
+  positionsToReplaceWithBye?: number[];
+  participantsCount?: number;
+  byeLimit?: number;
+  drawType?: string;
+  drawSize: number;
+  devMode?: boolean;
+};
+
+export function replacementTest(params: ReplacementTestArgs) {
   let { positionsToReplaceWithBye, participantsCount, byeLimit } = params;
   const { drawType, drawSize, devMode } = params;
   participantsCount = participantsCount || drawSize;
@@ -62,7 +72,7 @@ export function replacementTest(params) {
   byeLimit = byeLimit ?? positionsToReplaceWithBye?.length;
   const replacementCount = byeLimit ?? shuffledDrawPositions.length;
 
-  positionsToReplaceWithBye = positionsToReplaceWithBye || shuffledDrawPositions.slice(0, replacementCount);
+  positionsToReplaceWithBye = positionsToReplaceWithBye ?? shuffledDrawPositions.slice(0, replacementCount);
 
   // replace subset of randomized drawPositions with BYEs
   positionsToReplaceWithBye.forEach((drawPosition: number) => {

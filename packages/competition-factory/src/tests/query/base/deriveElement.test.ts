@@ -4,6 +4,12 @@ import { deriveElement } from '@Query/base/deriveElement';
 import mocksEngine from '@Assemblies/engines/mock';
 import { describe, expect, it } from 'vitest';
 
+// types
+import type { TimeItemsElement } from '@Query/base/deriveElement';
+
+// an element of no particular kind: deriveElement returns whatever element it is given
+type NamedElement = TimeItemsElement & { id: string; name?: string; type?: string };
+
 describe('deriveElement', () => {
   it('derives element from participantId', () => {
     const { tournamentRecord } = mocksEngine.generateTournamentRecord({
@@ -13,7 +19,7 @@ describe('deriveElement', () => {
     const participantId = defined(tournamentRecord.participants, 'participants')[0].participantId;
     const result = deriveElement({ tournamentRecord, participantId });
 
-    expect(result.participantId).toEqual(participantId);
+    expect(result).toMatchObject({ participantId });
     expect(result.error).toBeUndefined();
   });
 
@@ -39,7 +45,7 @@ describe('deriveElement', () => {
   });
 
   it('derives element from direct element parameter', () => {
-    const element = { id: 'test', name: 'Test Element' };
+    const element: NamedElement = { id: 'test', name: 'Test Element' };
     const result = deriveElement({ element });
 
     expect(result).toEqual(element);
@@ -78,7 +84,7 @@ describe('deriveElement', () => {
   });
 
   it('prioritizes element over drawDefinition', () => {
-    const element = { id: 'direct', type: 'element' };
+    const element: NamedElement = { id: 'direct', type: 'element' };
     const drawDefinition = { drawId: 'draw', type: 'drawDefinition' };
 
     const result = deriveElement({ element, drawDefinition });
@@ -87,7 +93,7 @@ describe('deriveElement', () => {
   });
 
   it('prioritizes element over event', () => {
-    const element = { id: 'direct', type: 'element' };
+    const element: NamedElement = { id: 'direct', type: 'element' };
     const event = { eventId: 'event', type: 'event' };
 
     const result = deriveElement({ element, event });
@@ -96,7 +102,7 @@ describe('deriveElement', () => {
   });
 
   it('prioritizes element over tournamentRecord', () => {
-    const element = { id: 'direct', type: 'element' };
+    const element: NamedElement = { id: 'direct', type: 'element' };
     const tournamentRecord = { tournamentId: 'tournament' };
 
     const result = deriveElement({ element, tournamentRecord });
@@ -166,7 +172,7 @@ describe('deriveElement', () => {
   });
 
   it('handles participantId with null tournamentRecord', () => {
-    const result = deriveElement({ participantId: 'someId', tournamentRecord: null as any });
+    const result = deriveElement({ participantId: 'someId', tournamentRecord: null });
 
     expect(result.error).toEqual(PARTICIPANT_NOT_FOUND);
   });
@@ -177,7 +183,7 @@ describe('deriveElement', () => {
     });
 
     const participantId = defined(tournamentRecord.participants, 'participants')[0].participantId;
-    const element = { id: 'direct' };
+    const element: NamedElement = { id: 'direct' };
     const drawDefinition = { drawId: 'draw' };
 
     const result = deriveElement({
@@ -188,7 +194,7 @@ describe('deriveElement', () => {
     });
 
     // Should return participant, not element or drawDefinition
-    expect(result.participantId).toEqual(participantId);
+    expect(result).toMatchObject({ participantId });
     expect(result).not.toEqual(element);
     expect(result).not.toEqual(drawDefinition);
   });

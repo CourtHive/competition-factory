@@ -29,14 +29,25 @@ export function getOrderedDrawPositionPairs(params?: { structureId?: string }) {
   return { filteredOrderedPairs, orderedPairs, matchUps };
 }
 
-export function getContextMatchUp({ matchUps, roundNumber, roundPosition, stage = MAIN, stageSequence = 1 }) {
+type ContextMatchUpArgs = Pick<HydratedMatchUp, 'roundNumber' | 'roundPosition' | 'stage' | 'stageSequence'> & {
+  matchUps: HydratedMatchUp[];
+};
+
+export function getContextMatchUp({
+  matchUps,
+  roundNumber,
+  roundPosition,
+  stage = MAIN,
+  stageSequence = 1,
+}: ContextMatchUpArgs) {
   const matchUp = matchUps.find(
-    (matchUp: HydratedMatchUp) =>
+    (matchUp) =>
       matchUp.roundNumber === roundNumber &&
       matchUp.roundPosition === roundPosition &&
       matchUp.stage === stage &&
       matchUp.stageSequence === stageSequence,
   );
+  if (!matchUp) throw new Error('Fixture matchUp not found at the requested coordinates');
   return { matchUp };
 }
 

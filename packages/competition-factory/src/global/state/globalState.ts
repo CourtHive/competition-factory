@@ -9,8 +9,9 @@ import type { NoticeState } from './noticeIdentity';
 // constants and types
 import { schemaWriteModeRemoved } from './schemaWriteModeRemoved';
 import { STAMP_SCOPE_MODIFIED, StampScope, stampScopes } from '@Constants/stampScopeConstants';
-import { TournamentRecords, ResultType } from '@Types/factoryTypes';
+import { TournamentRecords } from '@Types/factoryTypes';
 import type { RequiredStateProviderMembers, StateProvider } from '@Types/stateProviderTypes';
+import type { Tournament } from '@Types/tournamentTypes';
 import { SUCCESS } from '@Constants/resultConstants';
 import {
   ErrorType,
@@ -193,11 +194,9 @@ export function getDevContext(contextCriteria?: { [key: string]: unknown }): Dev
   if (!contextCriteria || typeof contextCriteria !== 'object') {
     return globalState.devContext ?? false;
   } else {
-    if (typeof globalState.devContext !== 'object') return false;
-    return (
-      Object.keys(contextCriteria).every((key) => globalState.devContext?.[key] === contextCriteria[key]) &&
-      globalState.devContext
-    );
+    const devContext = globalState.devContext;
+    if (typeof devContext !== 'object') return false;
+    return Object.keys(contextCriteria).every((key) => devContext[key] === contextCriteria[key]) && devContext;
   }
 }
 
@@ -437,7 +436,7 @@ export type DeepCopyAttributes = {
   toJSON?: string[];
 };
 
-export function setDeepCopy(value: boolean, attributes: DeepCopyAttributes) {
+export function setDeepCopy(value?: boolean, attributes?: DeepCopyAttributes) {
   if (typeof value === 'boolean') globalState.deepCopy = value;
   if (typeof attributes === 'object') {
     if (Array.isArray(attributes.ignore)) globalState.deepCopyAttributes.ignore = attributes.ignore;
@@ -652,7 +651,7 @@ export function getTopics(): { topics: string[] } {
   return { topics: [...topics, ...globalTopics] };
 }
 
-export function hasTopic(topic) {
+export function hasTopic(topic: string): boolean {
   return getTopics()?.topics?.includes(topic);
 }
 
@@ -668,7 +667,7 @@ export type CallListenerArgs = {
   payloads: any[];
   topic: string;
 };
-export async function callListener(payload) {
+export async function callListener(payload: CallListenerArgs) {
   /* v8 ignore next -- @preserve: compiled out of every published bundle */
   if (__NOTICE_PAYLOAD_DIAGNOSTICS__) payload = noticeValue(payload);
   return _globalStateProvider.callListener(payload, globalState.globalSubscriptions);
@@ -678,7 +677,7 @@ export function getTournamentId() {
   return _globalStateProvider.getTournamentId();
 }
 
-export function getTournamentRecord(tournamentId: string) {
+export function getTournamentRecord(tournamentId?: string) {
   return _globalStateProvider.getTournamentRecord(tournamentId);
 }
 
@@ -686,7 +685,7 @@ export function getTournamentRecords() {
   return _globalStateProvider.getTournamentRecords();
 }
 
-export function setTournamentRecord(tournamentRecord: ResultType) {
+export function setTournamentRecord(tournamentRecord: Tournament) {
   return _globalStateProvider.setTournamentRecord(tournamentRecord);
 }
 
@@ -748,6 +747,11 @@ export function globalLog(log: any, engine?: string) {
   }
 }
 
-export function setStateMethods(submittedMethods, traverse, maxDepth, global) {
+export function setStateMethods(
+  submittedMethods: unknown,
+  traverse?: boolean | string[],
+  maxDepth?: number,
+  global?: boolean,
+) {
   return registerStateMethods(submittedMethods, traverse, maxDepth, global ? setGlobalMethods : setMethods);
 }

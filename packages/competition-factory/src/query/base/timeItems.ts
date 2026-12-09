@@ -52,7 +52,7 @@ export function getTimeItem(params: TimeItemArgs): TimeItemResult & ResultType {
         !itemSubTypes?.length || itemSubTypes.some((subType) => timeItem?.itemSubTypes?.includes(subType)),
     )
     // chronological; an undated item ranks as the oldest, so any dated item is later than it
-    .sort((a, b) => {
+    .sort((a: TimeItem, b: TimeItem) => {
       const [aTime, bTime] = [itemTime(a), itemTime(b)];
       return aTime === bTime ? 0 : aTime - bTime;
     });
