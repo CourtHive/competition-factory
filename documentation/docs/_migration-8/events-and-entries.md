@@ -25,6 +25,7 @@
 - Store or replace a generated flight profile with `attachFlightProfile({ eventId, flightProfile, deleteExisting })`. [#6802](https://github.com/CourtHive/competition-factory/pull/6802)
 - To extend a profile, generate with `appendFlights: true` and pass the returned `newFlights` to `appendGeneratedFlights({ eventId, flights: newFlights })`. [#6802](https://github.com/CourtHive/competition-factory/pull/6802)
 - Handle `EXISTING_FLIGHT` from `addFlight` or pass `force: true` to place a participant in an additional flight. [#6780](https://github.com/CourtHive/competition-factory/pull/6780)
+- Pass `generateFlightProfile` one `uuids` entry per flight, or omit `uuids`: a supplied pool shorter than `flightsCount` (an empty one included) is refused with `INSUFFICIENT_UUIDS`. The missing drawIds were silently minted. [#6994](https://github.com/CourtHive/competition-factory/pull/6994)
 
 ##### Event types
 
