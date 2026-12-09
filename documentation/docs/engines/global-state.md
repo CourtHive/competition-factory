@@ -180,6 +180,17 @@ since the last `deleteNotices`. Through 7.x this member was named `getNotices`. 
 `getNotices` without `getPayloads` is refused with a message that says to rename it; the one-line fix is
 `getPayloads: getNotices`.
 
+`deleteNotice({ key, topic })` removes only the buffered notices with that `key` and, when a `topic` is given, of that
+topic; without a `topic`, every notice with the key. Every other notice stays. The engines pass a `topic` when they
+withdraw one kind of notice for an entity (the in-context notices of deleted matchUps), so a provider that also
+discards the notices of other topics loses those of the same mutation. The built-in providers filter the buffer with:
+
+<!-- docs-fences:partial — `notices` is the provider's own buffer -->
+
+```ts
+notices = notices.filter((notice) => !((!topic || notice.topic === topic) && notice.key === key));
+```
+
 ---
 
 ## setTournamentRecord
