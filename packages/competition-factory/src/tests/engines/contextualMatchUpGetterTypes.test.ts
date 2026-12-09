@@ -80,6 +80,42 @@ function storedByDefault() {
   >();
 }
 
+/**
+ * `nextMatchUps` adds attributes that exist only in context (`winnerTo`, `loserTo`, `sidesTo`, `potentialParticipants`),
+ * so the call returns hydrated matchUps whatever `inContext` says; a filter answered from context does not.
+ */
+function nextMatchUpsHydrates() {
+  const drawId = 'drawId';
+  const eventId = 'eventId';
+  const matchUpId = 'matchUpId';
+  const structureId = 'structureId';
+  const next = { inContext: false, nextMatchUps: true } as const;
+
+  expectTypeOf(tournamentEngine.allDrawMatchUps({ drawId, ...next }).matchUps).toEqualTypeOf<Hydrated>();
+  expectTypeOf(tournamentEngine.allDrawMatchUps({ drawId, nextMatchUps: true }).matchUps).toEqualTypeOf<Hydrated>();
+  expectTypeOf(tournamentEngine.getAllDrawMatchUps({ drawId, ...next }).matchUps).toEqualTypeOf<Hydrated>();
+  expectTypeOf(tournamentEngine.allEventMatchUps({ eventId, ...next }).matchUps).toEqualTypeOf<Hydrated>();
+  expectTypeOf(tournamentEngine.drawMatchUps({ drawId, ...next }).upcomingMatchUps).toEqualTypeOf<Hydrated>();
+  expectTypeOf(tournamentEngine.eventMatchUps({ eventId, ...next }).upcomingMatchUps).toEqualTypeOf<Hydrated>();
+  expectTypeOf(tournamentEngine.allTournamentMatchUps(next).matchUps).toEqualTypeOf<Hydrated>();
+  expectTypeOf(tournamentEngine.tournamentMatchUps(next).upcomingMatchUps).toEqualTypeOf<Hydrated>();
+  expectTypeOf(competitionEngine.allCompetitionMatchUps(next).matchUps).toEqualTypeOf<Hydrated>();
+  expectTypeOf(competitionEngine.getCompetitionMatchUps(next).upcomingMatchUps).toEqualTypeOf<Hydrated>();
+  expectTypeOf(tournamentEngine.findMatchUp({ matchUpId, ...next }).matchUp).toEqualTypeOf<
+    HydratedMatchUp | undefined
+  >();
+
+  const contextFilters = { roundNumbers: [1] };
+  const matchUpFilters = { readyToScore: true };
+  expectTypeOf(tournamentEngine.allDrawMatchUps({ drawId, contextFilters }).matchUps).toEqualTypeOf<Stored>();
+  expectTypeOf(
+    tournamentEngine.allTournamentMatchUps({ inContext: false, contextFilters }).matchUps,
+  ).toEqualTypeOf<Stored>();
+  expectTypeOf(
+    tournamentEngine.getAllStructureMatchUps({ drawId, structureId, matchUpFilters }).matchUps,
+  ).toEqualTypeOf<MatchUp[]>();
+}
+
 /** A `boolean` that is not known to be `true` may select stored matchUps: the call is typed as the stored one. */
 function undecidedContext(inContext: boolean) {
   expectTypeOf(tournamentEngine.allTournamentMatchUps({ inContext }).matchUps).toEqualTypeOf<Stored>();
@@ -101,7 +137,7 @@ async function asyncEngine(engine: AsyncFactoryEngine) {
 describe('matchUp getters typed by context', () => {
   it('declares each call form', () => {
     // the type assertions are checked by the compiler; these only keep the functions referenced
-    for (const check of [hydratedByDefault, storedByDefault, undecidedContext, asyncEngine])
+    for (const check of [hydratedByDefault, storedByDefault, nextMatchUpsHydrates, undecidedContext, asyncEngine])
       expect(check).toBeTypeOf('function');
   });
 

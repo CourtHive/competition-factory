@@ -12,6 +12,7 @@ import { findEvent } from './findEvent';
 // constants and types
 import { ContextContent, ContextProfile, ParticipantsProfile } from '@Types/factoryTypes';
 import { DrawDefinition, Tournament, Event, MatchUp, Structure } from '@Types/tournamentTypes';
+import type { HydratingByDefaultSelector, HydratingSelector } from '@Types/factoryTypes';
 import { HydratedMatchUp } from '@Types/hydrated';
 import {
   DRAW_DEFINITION_NOT_FOUND,
@@ -50,7 +51,7 @@ type PublicFindMatchUpResult<M extends MatchUp = MatchUp> = { matchUp?: M; error
  * no context, the copy is of the stored matchUp, which carries none of the parent ids.
  */
 export function publicFindMatchUp(
-  params: FindMatchUpType & { inContext?: true },
+  params: FindMatchUpType & HydratingByDefaultSelector,
 ): PublicFindMatchUpResult<HydratedMatchUp>;
 // eslint-disable-next-line no-redeclare -- TypeScript overload, not a second implementation
 export function publicFindMatchUp(params: FindMatchUpType): PublicFindMatchUpResult;
@@ -63,7 +64,7 @@ export function publicFindMatchUp(params: FindMatchUpType): PublicFindMatchUpRes
 }
 
 /** In context, the hydrated matchUp; otherwise the stored one, which carries none of the hydrated parent ids. */
-export function findMatchUp(params: FindMatchUpType & { inContext: true }): FindMatchUpResult<HydratedMatchUp>;
+export function findMatchUp(params: FindMatchUpType & HydratingSelector): FindMatchUpResult<HydratedMatchUp>;
 // eslint-disable-next-line no-redeclare -- TypeScript overload, not a second implementation
 export function findMatchUp(params: FindMatchUpType): FindMatchUpResult;
 // eslint-disable-next-line no-redeclare -- TypeScript overload implementation

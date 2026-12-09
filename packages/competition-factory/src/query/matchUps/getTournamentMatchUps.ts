@@ -8,13 +8,14 @@ import { withContextExclusion } from './contextExclusion';
 // Constants and types
 import { MISSING_TOURNAMENT_RECORD } from '@Constants/errorConditionConstants';
 import { GetMatchUpsArgs, GroupsMatchUpsResult } from '@Types/factoryTypes';
+import type { HydratingByDefaultSelector } from '@Types/factoryTypes';
 import type { MatchUp } from '@Types/tournamentTypes';
 import type { HydratedMatchUp } from '@Types/hydrated';
 import { eventMatchUps } from './getEventMatchUps';
 
 /** In context unless `inContext: false`: every matchUp is hydrated; asked for no context, each is the stored matchUp. */
 export function tournamentMatchUps(
-  params: GetMatchUpsArgs & { inContext?: true },
+  params: GetMatchUpsArgs & HydratingByDefaultSelector,
 ): GroupsMatchUpsResult<HydratedMatchUp>;
 // eslint-disable-next-line no-redeclare -- TypeScript overload, not a second implementation
 export function tournamentMatchUps(params: GetMatchUpsArgs): GroupsMatchUpsResult<MatchUp>;

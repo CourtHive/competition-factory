@@ -7,6 +7,7 @@ import { getCollectionPositionMatchUps } from './getCollectionPositionMatchUps';
 import { getMatchUpsMap, getMappedStructureMatchUps } from './getMatchUpsMap';
 import { hydrateParticipants } from '@Query/participants/hydrateParticipants';
 import { getSourceDrawPositionRanges } from './getSourceDrawPositionRanges';
+import { filtersNeedContext, storedMatchUpsOf } from './storedFromContext';
 import { getAppliedPolicies } from '@Query/extensions/getAppliedPolicies';
 import { getContextContent } from '@Query/hierarchical/getContextContent';
 import { createHydrationCache, HydrationCache } from './hydrationCache';
@@ -138,12 +139,9 @@ function getAllStructureMatchUpsUnredacted(params: GetAllStructureMatchUps): All
     context = {},
     event,
   } = params;
-  // readiness and the participants of a matchUp are read from the hydrated matchUp
-  const inContext =
-    params.inContext ||
-    matchUpFilters?.readyToScore ||
-    contextFilters?.readyToScore ||
-    !!matchUpFilters?.hasParticipantsCount;
+  // readiness, the participants of a matchUp and most context filters are read from the hydrated matchUp; asked for
+  // no context, the stored matchUps the filters select are returned
+  const inContext = !!params.inContext || filtersNeedContext({ matchUpFilters, contextFilters });
 
   let { seedAssignments, contextContent, exitProfiles, matchUpsMap } = params;
 
@@ -340,6 +338,8 @@ function getAllStructureMatchUpsUnredacted(params: GetAllStructureMatchUps): All
     });
   }
 
+  matchUps = asRequested({ hydrated: inContext, params, structure, matchUpsMap, matchUps });
+
   if (matchUpFilters?.matchUpTypes || matchUpFilters?.matchUpIds || inContext) {
     roundMatchUps = getRoundMatchUps({ matchUps }).roundMatchUps ?? [];
   }
@@ -386,7 +386,41 @@ function appendTieMatchUps(matchUps: MatchUp[]): MatchUp[] {
   return result;
 }
 
-function enrichMatchUpsWithCompetitiveProfile({
+/**
+ * The matchUps in the context the caller asked for. Filters answered from context are applied to hydrated matchUps;
+ * asked for no context, the stored matchUps they selected are returned, with what a stored read adds to them.
+ */
+function asRequested({
+  matchUpsMap,
+  structure,
+  hydrated,
+  matchUps,
+  params,
+}: {
+  params: GetAllStructureMatchUps;
+  matchUpsMap: MatchUpsMap;
+  structure: Structure;
+  matchUps: MatchUp[];
+  hydrated: boolean;
+}): MatchUp[] {
+  if (!hydrated || params.inContext) return matchUps;
+  const stored = storedMatchUpsOf(
+    matchUps,
+    getMappedStructureMatchUps({ matchUpsMap, structureId: structure.structureId }),
+  );
+  if (!params.contextProfile?.withCompetitiveness) return stored;
+  return enrichMatchUpsWithCompetitiveProfile({
+    policyDefinitions: params.policyDefinitions,
+    tournamentRecord: params.tournamentRecord,
+    drawDefinition: params.drawDefinition,
+    matchUps: stored,
+    event: params.event,
+    structure,
+  });
+}
+
+/** Stored matchUps read with `contextProfile.withCompetitiveness`: a decided one carries its competitive profile. */
+export function enrichMatchUpsWithCompetitiveProfile({
   policyDefinitions,
   tournamentRecord,
   drawDefinition,

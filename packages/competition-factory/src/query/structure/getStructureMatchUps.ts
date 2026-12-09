@@ -1,5 +1,7 @@
+import { enrichMatchUpsWithCompetitiveProfile, getAllStructureMatchUps } from '@Query/matchUps/getAllStructureMatchUps';
+import { filtersNeedContext, storedMatchUpsOf } from '@Query/matchUps/storedFromContext';
 import { structureAssignedDrawPositions } from '@Query/drawDefinition/positionsGetter';
-import { getAllStructureMatchUps } from '@Query/matchUps/getAllStructureMatchUps';
+import { getMappedStructureMatchUps } from '@Query/matchUps/getMatchUpsMap';
 import { matchUpCompletion } from '@Query/matchUp/checkMatchUpIsComplete';
 import type { HydrationCache } from '@Query/matchUps/hydrationCache';
 import { findStructure } from '@Acquire/findStructure';
@@ -113,6 +115,9 @@ export function getStructureMatchUps({
     ({ structure } = findStructure({ drawDefinition, structureId }));
   }
 
+  // filters answered from context are applied, and the matchUps grouped, in context; asked for no context, the stored
+  // matchUps are returned in the groups their hydrated copies were put in
+  const hydrate = !!inContext || filtersNeedContext({ matchUpFilters, contextFilters });
   const result = getAllStructureMatchUps({
     tournamentAppliedPolicies,
     scheduleVisibilityFilters,
@@ -133,8 +138,8 @@ export function getStructureMatchUps({
     drawDefinition,
     exitProfiles,
     matchUpsMap,
+    inContext: hydrate,
     structure,
-    inContext,
     context,
     event,
   });
@@ -148,10 +153,56 @@ export function getStructureMatchUps({
     matchUpFilters,
   });
 
+  if (hydrate && !inContext && structure) {
+    const restore = storedRestorer({
+      policyDefinitions,
+      tournamentRecord,
+      contextProfile,
+      drawDefinition,
+      structure,
+      event,
+    });
+    const stored = getMappedStructureMatchUps({ matchUpsMap: result.matchUpsMap, structureId: structure.structureId });
+    return {
+      includesTeamMatchUps: buckets.includesTeamMatchUps,
+      abandonedMatchUps: restore(storedMatchUpsOf(buckets.abandonedMatchUps, stored)),
+      completedMatchUps: restore(storedMatchUpsOf(buckets.completedMatchUps, stored)),
+      upcomingMatchUps: restore(storedMatchUpsOf(buckets.upcomingMatchUps, stored)),
+      pendingMatchUps: restore(storedMatchUpsOf(buckets.pendingMatchUps, stored)),
+      byeMatchUps: restore(storedMatchUpsOf(buckets.byeMatchUps, stored)),
+      structure,
+    };
+  }
+
   return {
     ...buckets,
     structure,
   };
+}
+
+/** what a stored read adds to the stored matchUps it returns: the competitive profile, when it is asked for */
+function storedRestorer({
+  policyDefinitions,
+  tournamentRecord,
+  contextProfile,
+  drawDefinition,
+  structure,
+  event,
+}: Pick<
+  GetStructureMatchUpsArgs,
+  'policyDefinitions' | 'tournamentRecord' | 'contextProfile' | 'drawDefinition' | 'event'
+> & { structure: Structure }) {
+  return (matchUps: MatchUp[]) =>
+    contextProfile?.withCompetitiveness
+      ? enrichMatchUpsWithCompetitiveProfile({
+          policyDefinitions,
+          tournamentRecord,
+          drawDefinition,
+          structure,
+          matchUps,
+          event,
+        })
+      : matchUps;
 }
 
 /**
