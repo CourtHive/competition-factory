@@ -1,5 +1,5 @@
 import { matchUpsOf } from '@Helpers/drawTopology/structureMembers';
-import { getParticipantId } from '@Functions/global/extractors';
+import { getParticipantId, isPresent } from '@Functions/global/extractors';
 import { getPositionAssignments } from './positionsGetter';
 import { isAdHocRoster } from './isAdHocRoster';
 import { unique } from '@Tools/arrays';
@@ -38,7 +38,7 @@ export function getAssignedParticipantIds({ drawDefinition, stages }: GetAssigne
         return positionAssignments ? positionAssignments.map(getParticipantId) : [];
       })
       .flat()
-      .filter(Boolean),
+      .filter(isPresent),
   );
 
   return { ...SUCCESS, assignedParticipantIds };

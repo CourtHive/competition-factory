@@ -1,5 +1,5 @@
 import { decorateResult } from '@Functions/global/decorateResult';
-import { getParticipantId } from '@Functions/global/extractors';
+import { getParticipantIds } from '@Functions/global/extractors';
 import { findStructure } from '@Acquire/findStructure';
 
 // constants and types
@@ -24,7 +24,7 @@ export function getAllPositionedParticipantIds({ drawDefinition }: { drawDefinit
     .map((structure) => {
       const stage = structure.stage;
       const { positionAssignments } = getPositionAssignments({ structure });
-      const participantIds = positionAssignments?.map(getParticipantId).filter(Boolean) ?? [];
+      const participantIds = getParticipantIds(positionAssignments);
       if (stage) {
         stagePositionedParticipantIds[stage] ??= [];
         stagePositionedParticipantIds[stage].push(...participantIds);

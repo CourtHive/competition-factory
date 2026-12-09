@@ -1,7 +1,7 @@
 import { getAllStructureMatchUps } from '@Query/matchUps/getAllStructureMatchUps';
 import { getInitialRoundNumber } from '@Query/matchUps/getInitialRoundNumber';
 import { getStructureMatchUps } from '@Query/structure/getStructureMatchUps';
-import { getParticipantId } from '@Functions/global/extractors';
+import { getParticipantId, isPresent } from '@Functions/global/extractors';
 import { findStructure } from '@Acquire/findStructure';
 import { makeDeepCopy } from '@Tools/makeDeepCopy';
 
@@ -116,9 +116,10 @@ export function getValidLuckyLosersAction({
 
     const availableParticipantIds = completedMatchUps
       ?.filter(({ matchUpType, winningSide }) => winningSide && (event?.eventType !== TEAM || matchUpType === TEAM))
-      .map(({ winningSide, sides }) => winningSide && sides?.[1 - (winningSide - 1)])
+      .map(({ winningSide, sides }) => (winningSide ? sides?.[1 - (winningSide - 1)] : undefined))
       .map(getParticipantId)
-      .filter((participantId) => participantId && !assignedParticipantIds.includes(participantId));
+      .filter(isPresent)
+      .filter((participantId) => !assignedParticipantIds.includes(participantId));
 
     availableParticipantIds?.forEach((participantId) => {
       // ensure if 'restrictBySourceRound' is false and there are multiple links that participants aren't added multiple times
