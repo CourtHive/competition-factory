@@ -1,7 +1,7 @@
 import { resolveTieFormat, tieFormatConstants } from '@courthive/competition-catalogue';
 import { generateAndAttachLineUps } from '@Tests/testHarness/generateAndAttachLineUps';
 import { generateOutcomeFromScoreString } from '@Scoring/parse/outcomeFromScoreString';
-import { setSubscriptions } from '@Global/state/globalState';
+import { getTournamentRecords, setSubscriptions } from '@Global/state/globalState';
 
 import { afterEach, describe, expect, it } from 'vitest';
 import tournamentEngine from '@Engines/syncEngine';
@@ -19,6 +19,7 @@ import { FEED_IN_CHAMPIONSHIP, FIRST_MATCH_LOSER_CONSOLATION, ROUND_ROBIN } from
 import { NO_VALID_ACTIONS } from '@Constants/errorConditionConstants';
 import { TEAM } from '@Constants/eventConstants';
 import {
+  BYE,
   COMPLETED,
   DEFAULTED,
   DOUBLE_DEFAULT,
@@ -89,6 +90,17 @@ function storedMatchUp(record: string, matchUpId: string): any {
   };
   visit(JSON.parse(record).events);
   return found;
+}
+
+/** a dual or a line of the engine's own record, to plant a shape on */
+function storedLine(matchUpId: string): any {
+  const [record] = Object.values(getTournamentRecords()) as any[];
+  return record.events
+    .flatMap((event: any) => event.drawDefinitions)
+    .flatMap((drawDefinition: any) => drawDefinition.structures)
+    .flatMap((structure: any) => structure.matchUps ?? [])
+    .flatMap((matchUp: any) => [matchUp, ...(matchUp.tieMatchUps ?? [])])
+    .find((tieMatchUp: any) => tieMatchUp.matchUpId === matchUpId);
 }
 
 /** the call under v1, then under v2 and the differential, which leave what v1 leaves */
@@ -325,11 +337,15 @@ describe('a dual holding a double exit that has been played on, its auto-calc tu
   it('a winner named with enableAutoCalc is refused: no action is valid', () => {
     const prepared = prepareCall(() => {
       generate({ drawSize: 8, drawType: FEED_IN_CHAMPIONSHIP });
-      // its produced exit meets the other first-round dual's in the next round, and a line is entered in the
-      // consolation dual its loser link feeds: the double exit has been played on
+      // its produced exit meets the other first-round dual's in the next round, and a line holds a result in the
+      // consolation dual its loser link feeds: the double exit has been played on. That dual is a BYE, whose lines
+      // take no result since 8.0.0, so the line is planted as a record stored before then holds it
       enter(dual('Main', 1, 4).matchUpId, { matchUpStatus: DOUBLE_WALKOVER });
       enter(dual('Main', 1, 3).matchUpId, { matchUpStatus: DOUBLE_WALKOVER });
-      enter(line(dual('Consolation', 1, 2), 2), { matchUpStatus: DOUBLE_WALKOVER });
+      const consolation = dual('Consolation', 1, 2);
+      expect(consolation.matchUpStatus).toEqual(BYE);
+      Object.assign(storedLine(line(consolation, 2)), { matchUpStatus: DOUBLE_WALKOVER });
+      Object.assign(storedLine(consolation.matchUpId), { matchUpStatus: IN_PROGRESS });
       return call(dual('Main', 1, 4).matchUpId, { winningSide: 1 }, { enableAutoCalc: true });
     });
     const v1 = alike(prepared);

@@ -841,6 +841,14 @@ already advanced (7.7.0, fixed in the same release). Fed positions are never cou
 link feeds is not checked: a double-elimination Backdraw champion re-enters the Main final on their own
 Main drawPosition, beside the semifinal they lost, which is a legitimate rematch.
 
+`BYE_WITH_RESULT` (severity `error`, since 8.0.0) reports a matchUp opposite a BYE that holds a result (a
+`winningSide`, a score with value, or a status other than `TO_BE_PLAYED` and `BYE`), or a TEAM dual opposite a BYE
+one of whose lines does; `lineMatchUpIds` names those lines. A matchUp with a BYE in one position is a BYE: its
+opponent advances through it, and nothing is played. `setMatchUpStatus` refuses a result there, so a record the engine
+did not write is what carries one: one stored before 8.0.0, an import, a hand edit. The next `setMatchUpStatus` call
+on the draw writes such a matchUp back to the BYE and clears its lines, except one the BYE won, which is reported and
+left as it stands.
+
 You can also call it directly against a `drawDefinition` object, without loading a
 tournament into the engine — useful when validating records built outside the factory:
 

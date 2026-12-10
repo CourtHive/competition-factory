@@ -28,6 +28,7 @@ import { resolveScoringFormat } from '@Query/hierarchical/resolveScoringFormat';
 import { getTargetsDownstream } from '@Query/drawDefinition/isActiveDownstream';
 import { buildTargetIndex, type TargetIndex } from '@Query/matchUp/targetIndex';
 import { getPositionAssignments } from '@Query/drawDefinition/positionsGetter';
+import { resultOppositeABye } from '@Query/matchUp/clearsABye';
 import { ensuredDualSides } from '@Mutate/matchUps/lineUps/ensureSideLineUps';
 import { copyTieFormat } from '@Query/hierarchical/tieFormats/copyTieFormat';
 import { isDeciderStructure } from '@Query/drawDefinition/deciderStructures';
@@ -1910,6 +1911,15 @@ export function buildOutcomeView(args: BuildViewArgs): OutcomeView {
     propagatedExitStands,
     activeDownstream,
     ...(unreadableLink ? { unreadableLink } : {}),
+    resultOppositeABye: resultOppositeABye({
+      dualMatchUp: matchUpTieId
+        ? inContextDrawMatchUps?.find((candidate) => candidate.matchUpId === matchUpTieId)
+        : undefined,
+      matchUpStatus: request.matchUpStatus,
+      winningSide: request.winningSide,
+      score: request.score,
+      inContextMatchUp,
+    }),
     participants: {
       required: !!required,
       count,
