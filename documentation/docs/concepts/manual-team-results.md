@@ -60,6 +60,8 @@ tournamentEngine.enableTieAutoCalc({ drawId, matchUpId });
 
 This explicitly resumes calculation from the current lines. It may change or remove the parent winner;
 normal progression checks still apply, including restrictions when dependent matchUps are active.
+When no line holds a result, the parent returns to `TO_BE_PLAYED` with no score at all, as a parent never scored
+holds none: neither a `0-0` tally nor the score entered by hand is kept. A parent with a decided line takes its tally.
 `setMatchUpStatus({ drawId, matchUpId, enableAutoCalc: true })` is also an explicit resume request.
 Passing `disableAutoCalc: false` does not replace these operations.
 
