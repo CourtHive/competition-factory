@@ -1,5 +1,13 @@
 # Changelog
 
+## [8.0.1](https://github.com/CourtHive/competition-factory/compare/v8.0.0...v8.0.1) (2026-12-10)
+
+
+### Bug Fixes
+
+* **team:** clear the score of an undecided dual when auto-calc is re-enabled ([cf0208b](https://github.com/CourtHive/competition-factory/commit/cf0208b6b123acb1afe209345cbaa4b4aedb90c7))
+* **types:** export every type the public API references ([ff475be](https://github.com/CourtHive/competition-factory/commit/ff475be28da562a697260908bbf191eb1b5fdbcb))
+
 ## [8.0.0](https://github.com/CourtHive/competition-factory/compare/v7.51.0...v8.0.0) (2026-12-10)
 
 
