@@ -9,7 +9,7 @@ import { MISSING_MAIN_STRUCTURE } from '@Constants/errorConditionConstants';
 import { DRAW_DEFINITION } from '@Constants/attributeConstants';
 import { MAIN } from '@Constants/drawDefinitionConstants';
 
-interface GetRandomQualifierListParams {
+export interface GetRandomQualifierListParams {
   drawDefinition: DrawDefinition;
   random?: () => number;
 }

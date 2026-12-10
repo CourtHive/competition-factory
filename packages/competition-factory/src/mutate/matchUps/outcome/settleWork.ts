@@ -5,6 +5,7 @@ import { findMisplacedProvenance } from '@Mutate/matchUps/matchUpStatus/reconcil
 import { hasHeldExitWork } from '@Mutate/drawDefinitions/positionGovernor/doubleExitAdvancement';
 import { getUnearnedLinkAdvancements } from '@Query/drawDefinition/getUnearnedLinkAdvancements';
 import { hasStaleExitOrigins } from '@Mutate/matchUps/matchUpStatus/reconcileStaleExitOrigins';
+import { byeMatchUpsHoldingResults } from '@Mutate/matchUps/matchUpStatus/reconcileByeResults';
 import { findOwedByeAdvance } from '@Mutate/matchUps/matchUpStatus/reconcileByeAdvancements';
 import { hasForwardWork } from '@Mutate/matchUps/matchUpStatus/settleForwardConsequences';
 import { findOwedCarry } from '@Mutate/matchUps/matchUpStatus/reconcileCarriesPastByes';
@@ -53,6 +54,7 @@ export type SettleSite =
   | 'settleForwardConsequences'
   | 'reconcileLinkAdvancements'
   | 'reconcileDepartedTeamLines'
+  | 'reconcileByeResults'
   | 'reconcileByeDualLines'
   | 'reconcileScoredTimes';
 
@@ -168,6 +170,8 @@ export function predictSettleWork(args: SettleWorkArgs): SettleSite[] {
     // EXACT: the pass's own detector (`departedTeamDuals`), the teams each dual held read off the draw as the call found it
     reconcileDepartedTeamLines: () =>
       !!departedTeamDuals({ teamsBefore: dualTeams(args.drawDefinition), drawDefinition: draw }).length,
+    // EXACT: the pass's own detector (`byeMatchUpsHoldingResults`)
+    reconcileByeResults: () => !!byeMatchUpsHoldingResults({ inContextDrawMatchUps: view, matchUpsMap: map }).length,
     // EXACT: the pass's own detector (`byeDualsHoldingLineResults`)
     reconcileByeDualLines: () => !!byeDualsHoldingLineResults(map.drawMatchUps).length,
     reconcileScoredTimes: () =>

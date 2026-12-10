@@ -196,6 +196,108 @@ export type { MutationFootprint } from './query/footprint/getMutationFootprint';
 export type { QueryFootprint } from './query/footprint/getQueryFootprint';
 export type { MethodRemovedResult } from './global/state/methodRemoved';
 export type { FootprintShard } from './types/footprintTypes';
+// Types the public API returns or accepts, named so a consumer that emits declarations can print what it infers
+// from a call (TS2883 / TS4023 otherwise). `verify:nameable-types` fails when a public declaration reaches an
+// interface, enum or class that no entry point exports. Where a scoring-module mirror shares a name with a CODES type
+// exported above, the mirror is exported under a `Scoring` prefix.
+export type {
+  BuildFromSourcesResult,
+  BuildTournamentRecordArgs,
+  ClassifiedSource,
+  DerivedLinksReport,
+  EventDataDoc,
+  UnbuiltStructure,
+  UnplacedMatchUp,
+} from './assemblies/generators/ingestion/buildFromSources/buildFromSources';
+export type { DerivedLink } from './assemblies/generators/ingestion/buildFromSources/deriveSourceLinks';
+export type { EventBuilder } from './forge/builders/EventBuilder';
+export type { ParticipantBuilder } from './forge/builders/ParticipantBuilder';
+export type { QualifierProgressionArgs } from './mutate/drawDefinitions/positionGovernor/qualifierProgression';
+export type { ResetQualifyingStructureArgs } from './mutate/drawDefinitions/resetQualifyingStructure';
+export type { ResetStructureArgs } from './mutate/drawDefinitions/resetStructure';
+export type { GetRandomQualifierListParams } from './query/drawDefinition/getRandomQualifierList';
+export type { InferDrawLinksResult, InferredLink } from './query/drawDefinition/inferDrawLinks';
+export type { AgeRejectionDetails, RatingRejectionDetails, RejectionReason } from './query/entries/categoryValidation';
+export type { EventEligibility, ParticipantEligibility } from './query/entries/getParticipantEligibility';
+export type { EntryFeeRange, IndeterminateEntryFee, ResolvedEntryFee } from './query/entries/resolveEntryFee';
+export type { EvaluationSummary } from './query/officiating/getEvaluationSummary';
+export type { ParticipantScaleItemArgs } from './query/participant/participantScaleItem';
+export type { RoundVisibility } from './query/publishing/getRoundVisibilityState';
+export type { VisibilityArgs } from './query/publishing/tournamentVisibility';
+export type { ParticipantContext } from './query/scales/applyDerivedRankings';
+export type {
+  PenaltyBoxProfile as ScoringEnginePenaltyBoxProfile,
+  ScoringEventContext,
+  ScoringEventHandlers,
+} from './scoring/engine/ScoringEngine';
+export type { MCPMatch, MCPPoint, ParsedMCPPoint, ShotParseResult } from './scoring/replay/mcpParser';
+export type { CalculatedStat, PointWithMetadata, StatTeamValue } from './scoring/statistics/types';
+export type { PointMultiplier as ScoringEnginePointMultiplier } from './scoring/v1/resolvePointValue';
+export type { GetScoreOptions } from './scoring/v1/getScore';
+export type { AddPointConfig } from './scoring/v1/addPoint';
+export type { PBPValidationOptions, PBPValidationResult } from './scoring/replay/pbpValidator';
+export type { MCPMatchResult, MCPValidationOptions, MCPValidationResult } from './scoring/replay/mcpValidator';
+export type { FilteredAttributes } from './tools/attributeFilter';
+export type { UndefinedToNull } from './tools/objects';
+export type {
+  FacilityCourtSchedule,
+  FacilityScheduleConflict,
+  FacilityScheduleGrid,
+  FacilityVenueSchedule,
+  ScheduleCell,
+} from './types/facilityScheduleTypes';
+export type { MutationLock } from './types/mutationLockTypes';
+export type { PresenceAttestation } from './types/presenceTypes';
+export type {
+  AddPointOptions,
+  CollectionAssignment as ScoringCollectionAssignment,
+  DecidedBy,
+  FormatStructure,
+  GameFormatStructure,
+  GetScoreboardOptions,
+  MatchUp as ScoringMatchUp,
+  MatchUpConstraintStructure,
+  MatchUpHistory,
+  MatchUpState,
+  OvertimeScoreContext,
+  Participant as ScoringParticipant,
+  Person as ScoringPerson,
+  Point as ScoringPoint,
+  PointSituation,
+  RallyShot,
+  Schedule as ScoringSchedule,
+  Score as ScoringScore,
+  ScoreEntry,
+  ScoreResult,
+  ScoringPeriod,
+  SetFormatStructure,
+  SetScore,
+  Side as ScoringSide,
+  SubstitutionEvent,
+  TeamCompetitor as ScoringTeamCompetitor,
+  TiebreakFormatStructure,
+} from './types/scoring/types';
+export type {
+  AddDrawDefinitionPayload,
+  AddEventPayload,
+  AddMatchUpsPayload,
+  AddParticipantsPayload,
+  DeleteParticipantsPayload,
+  DeletedDrawIdsPayload,
+  DeletedMatchUpIdsPayload,
+  ModifyDrawDefinitionPayload,
+  ModifyDrawEntriesPayload,
+  ModifyEventEntriesPayload,
+  ModifyEventPayload,
+  ModifyMatchUpPayload,
+  ModifyParticipantsPayload,
+  ModifyPositionAssignmentsPayload,
+  ModifySeedAssignmentsPayload,
+  ModifyTournamentDetailPayload,
+  NoticeIdentity,
+  PublishEventPayload,
+  UnPublishEventPayload,
+} from './types/topicTypes';
 export { toStatObjects } from './scoring/statistics/toStatObjects';
 export { calculateMatchStatistics } from './scoring/statistics/standalone';
 

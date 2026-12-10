@@ -36,7 +36,7 @@ import type {
   Tournament,
 } from '@Types/tournamentTypes';
 
-interface QualifierProgressionArgs {
+export interface QualifierProgressionArgs {
   drawDefinition: DrawDefinition;
   tournamentRecord: Tournament;
   targetRoundNumber?: number;

@@ -44,7 +44,13 @@ function setup(scoredLine: boolean) {
   const [paired, source, opposite, , semi, other, final] = matches();
   const set = (...args: Parameters<typeof outcome>) =>
     expect(engine.setMatchUpStatus(outcome(...args)).success).toBe(true);
-  if (scoredLine) set(paired.tieMatchUps![0].matchUpId, DEFAULTED, 1);
+  // a line scored on the BYE dual, as a record stored before 8.0.0 holds it: the line is now refused there, and the
+  // next write makes the dual the BYE again (`reconcileByeResults`)
+  if (scoredLine) {
+    expect(engine.setMatchUpStatus(outcome(paired.tieMatchUps![0].matchUpId, DEFAULTED, 1)).error).toBeDefined();
+    Object.assign(paired.tieMatchUps![0], { matchUpStatus: DEFAULTED, winningSide: 1 });
+    paired.matchUpStatus = IN_PROGRESS;
+  }
   expect(paired.matchUpStatus).toBe(scoredLine ? IN_PROGRESS : BYE);
   set(opposite.matchUpId, WALKOVER, 1);
   set(other.matchUpId, WALKOVER, 1);
@@ -93,7 +99,7 @@ for (const shape of ['scored line', 'original BYE', 'persisted stale finalist', 
 }
 
 it('preserves a finalist when the stored award has a different feeder', () => {
-  const { source, semi, other } = setup(true);
+  const { source, semi, other } = setup(false);
   const origins = semi.sideExitProvenance!;
   const feeder = matches()[0];
   expect(feeder.winnerMatchUpId).toBe(semi.matchUpId);
@@ -105,8 +111,14 @@ it('preserves a finalist when the stored award has a different feeder', () => {
   expect(engine.findMatchUp({ drawId, matchUpId: semi.matchUpId }).matchUp.sideExitProvenance[1]).toEqual(origins[key]);
   expect(origins[key].sourceMatchUpId).toBe(feeder.matchUpId);
   origins[key].sourceMatchUpId = other.matchUpId;
+  // the feeder as a record stored before 8.0.0 holds it: a line scored on the BYE dual, the dual IN_PROGRESS
+  Object.assign(feeder.tieMatchUps![0], { matchUpStatus: DEFAULTED, winningSide: 1 });
+  feeder.matchUpStatus = IN_PROGRESS;
 
   const result = engine.setMatchUpStatus(outcome(source.matchUpId, WALKOVER, 2));
   expect(result.success).toBe(true);
   expect(matches()[6].drawPositions).toEqual([1, 5]);
+  // and the call's settle makes the feeder the BYE again, its line cleared
+  expect(matches()[0].matchUpStatus).toBe(BYE);
+  expect(matches()[0].tieMatchUps![0].winningSide).toBeUndefined();
 });

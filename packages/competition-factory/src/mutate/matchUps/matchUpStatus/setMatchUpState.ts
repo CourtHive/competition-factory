@@ -60,7 +60,7 @@ import { findDrawMatchUp } from '@Acquire/findDrawMatchUp';
 import { isDoubleExit, isExit } from '@Validators/isExit';
 import { parse } from '@Helpers/matchUpFormatCode/parse';
 import { isAdHoc } from '@Query/drawDefinition/isAdHoc';
-import { clearsABye } from '@Query/matchUp/clearsABye';
+import { clearsABye, resultOppositeABye, resultOppositeAByeDetail } from '@Query/matchUp/clearsABye';
 import { findStructure } from '@Acquire/findStructure';
 import { isObject } from '@Tools/objects';
 import {
@@ -463,7 +463,8 @@ function writeMatchUpState(params: SetMatchUpStateArgs) {
   const tallyValidation = validateDrawTallyOptions(appliedPolicies[POLICY_TYPE_ROUND_ROBIN_TALLY]);
   if (tallyValidation.error) return tallyValidation;
 
-  // § 2 row 6's participants clause, and next row 33: a TEAM line is won by a team (`lineWinnerSeatRefusal`)
+  // § 2 row 6's participants clause, then its BYE clause (`byeResultRefusal`), and next row 33: a TEAM line is won by a
+  // team (`lineWinnerSeatRefusal`)
   const participantRefusal =
     participantsRefusal({
       propagatingExit: params.propagatingExit,
@@ -475,7 +476,9 @@ function writeMatchUpState(params: SetMatchUpStateArgs) {
       winningSide,
       structure,
       matchUp,
-    }) ?? lineWinnerSeatRefusal({ ...params, appliedPolicies, inContextDrawMatchUps, matchUpTieId });
+    }) ??
+    byeResultRefusal({ inContextMatchUp, inContextDrawMatchUps, matchUpTieId, matchUpStatus, winningSide, score }) ??
+    lineWinnerSeatRefusal({ ...params, appliedPolicies, inContextDrawMatchUps, matchUpTieId });
   if (participantRefusal) return participantRefusal;
 
   // a single exit a director records beside a seat nobody holds yet waits for that seat, as
@@ -1724,6 +1727,34 @@ function checkParticipants({
 function participantsRefusal(args: Parameters<typeof checkParticipants>[0]) {
   const checked = checkParticipants(args);
   return checked?.error ? checked : undefined;
+}
+
+/**
+ * § 2 row 6's BYE clause: a matchUp opposite a BYE is a BYE, and so is a TEAM dual with its lines, so a call writing a
+ * result there is refused before anything is written (`resultOppositeABye`), as v2 refuses it. Under any scoring policy:
+ * a BYE takes no result whoever is required to be present for one.
+ */
+function byeResultRefusal({
+  inContextDrawMatchUps,
+  inContextMatchUp,
+  matchUpStatus,
+  matchUpTieId,
+  winningSide,
+  score,
+}: Pick<SetMatchUpStateArgs, 'matchUpStatus' | 'winningSide' | 'score'> & {
+  inContextDrawMatchUps?: HydratedMatchUp[];
+  inContextMatchUp?: HydratedMatchUp;
+  matchUpTieId?: string;
+}) {
+  const dualMatchUp = matchUpTieId
+    ? inContextDrawMatchUps?.find((candidate) => candidate.matchUpId === matchUpTieId)
+    : undefined;
+  if (!resultOppositeABye({ inContextMatchUp, dualMatchUp, matchUpStatus, winningSide, score })) return undefined;
+  return decorateResult({
+    result: { error: INVALID_MATCHUP_STATUS },
+    ...resultOppositeAByeDetail({ matchUpStatus, winningSide }),
+    stack: 'setMatchUpStatus',
+  });
 }
 
 /**

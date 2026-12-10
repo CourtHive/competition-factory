@@ -190,12 +190,33 @@ function modifyScoreAndAdvanceDoubleExit(params: DoubleExitScoreParams) {
   return doubleExitAdvancement(params);
 }
 
+/**
+ * Whether a line written with no winner of its own takes back what its dual directed before the dual is retallied: the
+ * dual holds a winner and the tally, with the line, projects none. NOT for a dual scored by hand (`disableAutoCalc`, the
+ * stored flag): it is not retallied (`updateTieMatchUpScore` returns it as it stands), so it keeps its winner, and the
+ * winner keeps its seat in the next dual. Asked by both of the line's score writes (`scoreModification` here and in
+ * `noDownstreamDependencies`).
+ *
+ * This route's copy did not ask the dual's flag: a line of a dual scored by hand given a status with no winner (a double
+ * exit, IN_PROGRESS, SUSPENDED, DEAD_RUBBER) took the dual's winner back out of the next dual and left the dual decided,
+ * which `getDrawInconsistencies` reports as WINNER_NOT_ADVANCED (and STALLED_POSITION where the next dual held a
+ * result). Present on 7.51.0.
+ */
+export function lineTakesBackDualDirection(
+  params: Pick<OutcomeContext, 'isCollectionMatchUp' | 'dualMatchUp' | 'projectedWinningSide' | 'autoCalcDisabled'>,
+): boolean {
+  return (
+    !!params.isCollectionMatchUp &&
+    !!params.dualMatchUp?.winningSide &&
+    !params.projectedWinningSide &&
+    !params.autoCalcDisabled
+  );
+}
+
 function scoreModification(params: OutcomeContext) {
   const stack = 'scoreModification';
 
-  const removeDirected = params.isCollectionMatchUp && params.dualMatchUp?.winningSide && !params.projectedWinningSide;
-
-  if (removeDirected) {
+  if (lineTakesBackDualDirection(params)) {
     const result = removeDirectedParticipants(params);
     if (result.error) return decorateResult({ result, stack });
   }

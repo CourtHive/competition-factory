@@ -5,6 +5,7 @@ import { getInitialRoundNumber } from '@Query/matchUps/getInitialRoundNumber';
 import { isLuckyBasedDraw } from '@Query/drawDefinition/isLuckyBasedDraw';
 import { getByeCrossings } from '@Query/drawDefinition/getByeCrossings';
 import { isAnyExit, isDoubleExit, isExit } from '@Validators/isExit';
+import { checkScoreHasValue } from '@Scoring/analysis/checkScoreHasValue';
 import { getAllDrawMatchUps } from '@Query/matchUps/drawMatchUps';
 import { isAdHoc } from '@Query/drawDefinition/isAdHoc';
 import {
@@ -125,6 +126,7 @@ export const ORIGIN_ON_UNDECIDED_MATCHUP = 'ORIGIN_ON_UNDECIDED_MATCHUP';
 export const ADVANCED_FROM_UNDECIDED = 'ADVANCED_FROM_UNDECIDED';
 export const ADVANCED_ACROSS_LINK_FROM_UNDECIDED = 'ADVANCED_ACROSS_LINK_FROM_UNDECIDED';
 export const TWO_POSITIONS_FROM_ONE_FEEDER = 'TWO_POSITIONS_FROM_ONE_FEEDER';
+export const BYE_WITH_RESULT = 'BYE_WITH_RESULT';
 
 // DEFERRED — STALE_EXIT_STATUS is intentionally NOT implemented.
 //
@@ -316,6 +318,38 @@ function getByeAdvancementInconsistency(
     message: 'the participant opposite a BYE did not advance into its next matchUp within the structure',
     participantId: advancingParticipantId,
     winnerMatchUpId,
+  };
+}
+
+/** a matchUp, as hydrated, holding a result: a winner, a score with value, or a status but `TO_BE_PLAYED` and `BYE` */
+function holdsResult(matchUp: Pick<HydratedMatchUp, 'winningSide' | 'score' | 'matchUpStatus'>): boolean {
+  return (
+    !!matchUp.winningSide ||
+    !!checkScoreHasValue({ score: matchUp.score }) ||
+    (!!matchUp.matchUpStatus && ![BYE, TO_BE_PLAYED].includes(matchUp.matchUpStatus))
+  );
+}
+
+/**
+ * BYE_WITH_RESULT — a matchUp opposite a BYE that holds a result, or a TEAM dual opposite a BYE one of whose lines
+ * does. A matchUp with a BYE in one position is a BYE: no winningSide, no score, no result status, and its opponent
+ * advances through it. Both pipelines refuse a result there (`resultOppositeABye`) and the settle passes write a stored
+ * one back to the BYE (`reconcileByeResults`, `reconcileByeDualLines`), so a record the engine did not write is what
+ * carries one: one stored before 8.0.0, an import, a hand edit. A BYE that WON (`winningSide` naming its side) is
+ * reported and is not settled: its drawPosition was directed on as a winner.
+ */
+function getByeResultInconsistency(matchUp: HydratedMatchUp): StructureInconsistency | undefined {
+  if (!matchUp.sides?.some((side) => side?.bye)) return undefined;
+  const lines = (matchUp.tieMatchUps ?? []).filter(holdsResult).map((line) => line.matchUpId);
+  if (!holdsResult(matchUp) && !lines.length) return undefined;
+  return {
+    matchUpId: matchUp.matchUpId,
+    structureId: matchUp.structureId,
+    issueType: BYE_WITH_RESULT,
+    message: 'a matchUp opposite a BYE, or a line of a TEAM dual opposite one, holds a result',
+    matchUpStatus: matchUp.matchUpStatus,
+    winningSide: matchUp.winningSide,
+    ...(lines.length ? { lineMatchUpIds: lines } : {}),
   };
 }
 
@@ -1080,6 +1114,9 @@ export function getStructureInconsistencies(
 
     const byeAdvancement = getByeAdvancementInconsistency(matchUp, matchUpById);
     if (byeAdvancement) inconsistencies.push(byeAdvancement);
+
+    const byeResult = getByeResultInconsistency(matchUp);
+    if (byeResult) inconsistencies.push(byeResult);
 
     // above the winningSide guard deliberately: an ERASED exit has no winningSide to start from
     const lostExit = getLostPropagatedExitInconsistency(matchUp);

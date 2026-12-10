@@ -5,6 +5,7 @@ import { prepareCall, type RecordedCall } from '@Tests/testHarness/outcome/recor
 import { storedGraph } from '@Tests/testHarness/outcome/objectGraph';
 import { matchUpsOf } from '@Helpers/drawTopology/structureMembers';
 import { topicConstants } from '@Constants/topicConstants';
+import { BYE_WITH_RESULT } from '@Query/drawDefinition/getStructureInconsistencies';
 import { createSeededRandom } from '@Tools/prng';
 import type { Tournament } from '@Types/tournamentTypes';
 import { setClock } from '@Tools/clock';
@@ -72,14 +73,26 @@ function beforeHistoricalClinch() {
       engine.setMatchUpStatus({ drawId, matchUpId: lines[0].matchUpId, outcome: { matchUpStatus: 'TO_BE_PLAYED' } })
         .success,
     ).toBe(true);
-    expect(
-      engine.setMatchUpStatus({
-        drawId,
-        matchUpId: lines[2].matchUpId,
-        outcome: { matchUpStatus: 'WALKOVER', winningSide: 2 },
-        propagateExitStatus: true,
-      }).success,
-    ).toBe(true);
+    // the dual at 1|1 is a BYE: since 8.0.0 none of its lines takes a result
+    const line = {
+      drawId,
+      matchUpId: lines[2].matchUpId,
+      outcome: { matchUpStatus: 'WALKOVER', winningSide: 2 },
+      propagateExitStatus: true,
+    };
+    expect(engine.setMatchUpStatus(line).error?.code).toBe('ERR_INVALID_MATCHUP_STATUS');
+    // Older writers admitted it, and the line's tally took the dual off its BYE: planted as they stored it
+    const dual = at(stored(), 1, 1);
+    expect(dual.matchUpStatus).toBe('BYE');
+    Object.assign(dual.tieMatchUps![2], {
+      score: { scoreStringSide1: '', scoreStringSide2: '' },
+      matchUpStatus: 'WALKOVER',
+      winningSide: 2,
+    });
+    Object.assign(dual, {
+      score: { scoreStringSide1: '0-1', scoreStringSide2: '1-0', sets: [{ side1Score: 0, side2Score: 1 }] },
+      matchUpStatus: 'IN_PROGRESS',
+    });
     return relabel(adjacent.matchUpId);
   });
 }
@@ -99,6 +112,19 @@ function historicalClinch(winner: 1 | 2 = 2) {
   final.drawPositions = [1, 2];
   final.matchUpStatus = 'BYE';
   return call;
+}
+
+const byeWithResult = () =>
+  (engine.getDrawInconsistencies({ drawId }).inconsistencies ?? [])
+    .filter((issue: any) => issue.issueType === BYE_WITH_RESULT)
+    .map((issue: any) => issue.matchUpId);
+function expectSettledBye() {
+  const dual = at(stored(), 1, 1);
+  expect([dual.matchUpStatus, dual.winningSide]).toEqual(['BYE', undefined]);
+  expect(dual.tieMatchUps!.map((line) => [line.matchUpStatus, line.winningSide])).toEqual(
+    dual.tieMatchUps!.map(() => ['TO_BE_PLAYED', undefined]),
+  );
+  expect(byeWithResult()).toEqual([]);
 }
 
 type Route = 'direct' | 'queue-off' | 'queue-on';
@@ -137,16 +163,25 @@ it.each(['direct', 'queue-off', 'queue-on'] as const)(
     at(reverse.prepared, 1, 2).matchUpStatus = 'DOUBLE_DEFAULT';
     reverse.params.outcome = { matchUpStatus: 'DOUBLE_WALKOVER' };
     check(reverse, route, false);
-    check(beforeHistoricalClinch(), route, true);
+    // a planted line result beside the BYE: an accepted write makes the dual the BYE again and clears its line
+    const planted = beforeHistoricalClinch();
+    engine.setState(structuredClone(planted.prepared));
+    expect(byeWithResult()).toEqual([at(planted.prepared, 1, 1).matchUpId]);
+    check(planted, route, true);
+    expectSettledBye();
     const sparse = beforeHistoricalClinch();
     at(sparse.prepared, 2, 1).drawPositions!.length = 2;
     check(sparse, route, true);
+    expectSettledBye();
     // Full receivers can still release this relabel's own advance or an orphan neither feeder holds.
     for (const releasable of [3, 7]) {
       const call = historicalClinch();
       at(call.prepared, 2, 1).drawPositions = [1, releasable];
       check(call, route, true);
       expect(at(stored(), 2, 1).drawPositions).toEqual([1]);
+      // a BYE that won is not settled: it is reported, and left as it stands
+      expect([at(stored(), 1, 1).matchUpStatus, at(stored(), 1, 1).winningSide]).toEqual(['COMPLETED', 2]);
+      expect(byeWithResult()).toContain(at(stored(), 1, 1).matchUpId);
     }
   },
 );

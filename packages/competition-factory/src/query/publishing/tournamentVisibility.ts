@@ -40,7 +40,7 @@ import type { Tournament } from '@Types/tournamentTypes';
  * lifts *is* the announcement the embargo was meant to withhold.
  */
 
-interface VisibilityArgs {
+export interface VisibilityArgs {
   tournamentRecord: Tournament;
   /** The instant to judge against. Defaults to now; pass it to make a test independent of the clock. */
   asOf?: Date | string;

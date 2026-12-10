@@ -27,7 +27,7 @@ import {
   STRUCTURE_NOT_FOUND,
 } from '@Constants/errorConditionConstants';
 
-interface ResetStructureArgs {
+export interface ResetStructureArgs {
   tournamentRecord?: Tournament;
   drawDefinition: DrawDefinition;
   removeScheduling?: boolean;

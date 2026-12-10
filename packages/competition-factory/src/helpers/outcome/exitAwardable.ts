@@ -152,20 +152,20 @@ function isTeamDual(matchUp?: { sides?: unknown; collectionId?: string }): boole
  * participant in that seat, and no QUALIFIER placeholder awaiting one). A line result needs a team on the side it is
  * won by; such a call is refused before anything is written (§ 2 row 33), in both pipelines. A line given a single exit
  * won by the team present, its opponent's seat not yet reached, is not asked here: the line's own one-participant rule
- * (`attemptToModifyScore`'s `validToScore`) decides it, as before. Nor is a double exit, which names no winner, nor
- * a BYE side, whose line results the BYE rule decides (§ 2 row 6: a line may not clinch the dual for a BYE).
+ * (`attemptToModifyScore`'s `validToScore`) decides it, as before. Nor is a double exit, which names no winner. A
+ * BYE side holds no team either, but a line of a dual opposite a BYE takes no result at all, so row 6's BYE clause
+ * refuses such a call first, under any scoring policy (`resultOppositeABye`).
  */
 export function lineWinnerSeatEmpty({
   dualMatchUp,
   winningSide,
 }: {
-  dualMatchUp?: { sides?: { sideNumber?: number; participantId?: string; qualifier?: boolean; bye?: boolean }[] };
+  dualMatchUp?: { sides?: { sideNumber?: number; participantId?: string; qualifier?: boolean }[] };
   winningSide?: number;
 }): boolean {
   if (!winningSide || !dualMatchUp) return false;
   const side = dualMatchUp.sides?.find((candidate) => candidate?.sideNumber === winningSide);
-  // a BYE side is answered by its own rule: a line may not clinch the dual for it (§ 2 row 6, `projectsByeWinner`)
-  return !side?.participantId && !side?.qualifier && !side?.bye;
+  return !side?.participantId && !side?.qualifier;
 }
 
 /** the refusal's detail, the same from both pipelines (`lineWinnerSeatEmpty`) */

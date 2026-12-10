@@ -71,6 +71,28 @@ import { scoreGovernor, drawsGovernor } from 'competition-factory/governors';
 
 Only these entry points are supported. Paths inside `dist/` are not part of the package's interface.
 
+### Type declarations
+
+Every interface, enum and class that a public method returns or accepts is exported by name, from the root or from
+the entry point that reaches it, so a project that emits declarations (`declaration: true`) can let TypeScript infer
+a result and still print it in its own `.d.ts`:
+
+```ts
+import type { EntryFeeRange, ScoringMatchUp } from 'competition-factory';
+```
+
+Where a scoring-module shape shares a name with a tournament-model type, the scoring shape carries a `Scoring` prefix
+(`ScoringMatchUp`, `ScoringSide`, `ScoringParticipant`); the unprefixed name is the tournament-model type. A type
+reached through a namespace (`availability.Block`) is exported by that namespace too. The
+`competition-factory/finishing-rounds` and `competition-factory/score-entry-state` entry points export the model
+types their functions use.
+
+TypeScript 6 has one configuration in which no package type can be printed: a CommonJS project (`"module": "commonjs"`)
+that leaves `moduleResolution` unset, so it defaults to `bundler`, with the package installed through a symlinked
+store such as pnpm's. TypeScript resolves the CommonJS declarations but looks for the ES module ones when it writes an
+import path, and declaration emit reports TS2883 for every inferred factory type. Set `"module": "node16"` (or
+`nodenext`), or emit declarations with TypeScript 7, which resolves both the same way.
+
 ## Check the installation
 
 ```ts
