@@ -1,10 +1,11 @@
+import { matchUpsOf, positionAssignmentsOf, structuresOf } from '@Helpers/drawTopology/structureMembers';
 import { modifyMatchUpNotice } from '@Mutate/notifications/drawNotifications';
 import { checkScoreHasValue } from '@Scoring/analysis/checkScoreHasValue';
 import { getAllDrawMatchUps } from '@Query/matchUps/drawMatchUps';
 import { getMatchUpsMap } from '@Query/matchUps/getMatchUpsMap';
 
 // constants and types
-import type { DrawDefinition, Event, MatchUp, Tournament } from '@Types/tournamentTypes';
+import type { DrawDefinition, Event, MatchUp, Structure, Tournament } from '@Types/tournamentTypes';
 import { BYE, TO_BE_PLAYED } from '@Constants/matchUpStatusConstants';
 import type { MatchUpsMap } from '@Types/factoryTypes';
 import type { HydratedMatchUp } from '@Types/hydrated';
@@ -16,6 +17,25 @@ export function matchUpHoldsResult(matchUp?: MatchUp): boolean {
     !!checkScoreHasValue({ score: matchUp?.score }) ||
     (!!matchUp?.matchUpStatus && ![BYE, TO_BE_PLAYED].includes(matchUp.matchUpStatus))
   );
+}
+
+/**
+ * Whether a stored structure holds a matchUp with a BYE's drawPosition that holds a result (`matchUpHoldsResult`): the
+ * stored shape of the pass's work, read without a hydration, as most calls find none. A round robin's groups are read
+ * one by one, each with its own assignments.
+ */
+function storedByeHoldsResult(structures?: Structure[]): boolean {
+  return (structures ?? []).some((structure) => {
+    const byes = new Set(
+      (positionAssignmentsOf(structure) ?? []).filter((assignment) => assignment.bye).map((a) => a.drawPosition),
+    );
+    const held =
+      !!byes.size &&
+      (matchUpsOf(structure) ?? []).some(
+        (matchUp) => matchUp.drawPositions?.some((position) => byes.has(position)) && matchUpHoldsResult(matchUp),
+      );
+    return held || storedByeHoldsResult(structuresOf(structure));
+  });
 }
 
 /**
@@ -66,10 +86,9 @@ export function reconcileByeResults({
   drawDefinition?: DrawDefinition;
   event?: Event;
 }): void {
-  if (!drawDefinition) return;
+  // the cheap read first, of the stored structures: the draw is hydrated only when a matchUp beside a BYE holds a result
+  if (!drawDefinition || !storedByeHoldsResult(drawDefinition.structures)) return;
   const matchUpsMap = getMatchUpsMap({ drawDefinition });
-  // the cheap read first: no stored matchUp holding a result beside a stored BYE
-  if (!(matchUpsMap.drawMatchUps ?? []).some(matchUpHoldsResult)) return;
   const inContextDrawMatchUps = getAllDrawMatchUps({ inContext: true, drawDefinition, matchUpsMap }).matchUps ?? [];
   for (const matchUp of byeMatchUpsHoldingResults({ inContextDrawMatchUps, matchUpsMap })) {
     Object.assign(matchUp, { matchUpStatus: BYE, score: undefined, winningSide: undefined });
