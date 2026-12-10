@@ -4,6 +4,7 @@ import { isDirectingMatchUpStatus, isNonDirectingMatchUpStatus } from '@Query/ma
 import { getMatchUpStatusScopeViolation } from '@Query/matchUps/getMatchUpStatusScopeViolation';
 import { rewritesCarriedExit } from '@Mutate/matchUps/matchUpStatus/sideExitProvenance';
 import { lineDirectsUnfedDual } from '@Query/matchUp/lineDirectsUnfedDual';
+import { lineWinnerSeatEmptyDetail } from '@Helpers/outcome/exitAwardable';
 import { checkScoreHasValue } from '@Scoring/analysis/checkScoreHasValue';
 import { validateScore } from '@Scoring/analysis/validateScore';
 import { definedAttributes } from '@Tools/definedAttributes';
@@ -217,6 +218,10 @@ function refuseAgainstDraw(request: OutcomeRequest, view: OutcomeView): Refusal 
         context: { matchUpStatus, requiredParticipants: participants.required },
       });
   }
+
+  // row 33: a TEAM line won by a side of its dual that holds no team (v1's `checkParticipants` caller asks it next)
+  if (participants.requireForScoring && !flags.propagatingExit && view.line?.winnerSeatEmpty)
+    return refuse(33, MISSING_ASSIGNMENTS, lineWinnerSeatEmptyDetail(winningSide));
 
   // row 22, asked where v1 asks it: just before row 12
   if (view.correctionKindBlockedBy)

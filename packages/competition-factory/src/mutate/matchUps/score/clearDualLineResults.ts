@@ -1,9 +1,10 @@
+import { matchUpsOf, positionAssignmentsOf, structuresOf } from '@Helpers/drawTopology/structureMembers';
 import { deleteScheduleAttributes } from '@Mutate/matchUps/schedule/deleteScheduleAttributes';
 import { modifyMatchUpScore } from '@Mutate/matchUps/score/modifyMatchUpScore';
 import { checkScoreHasValue } from '@Scoring/analysis/checkScoreHasValue';
 
 // constants and types
-import type { DrawDefinition, Event, MatchUp, Tournament } from '@Types/tournamentTypes';
+import type { DrawDefinition, Event, MatchUp, Structure, Tournament } from '@Types/tournamentTypes';
 import { BYE, TO_BE_PLAYED } from '@Constants/matchUpStatusConstants';
 
 /**
@@ -96,4 +97,83 @@ export function clearDualLineResults({
     });
   }
   return lines;
+}
+
+/** each TEAM dual of a draw, by `matchUpId`, with the teams it holds (`dualTeams`) */
+export type DualTeams = Map<string, { dual: MatchUp; teams: string[] }>;
+
+/**
+ * THE TEAMS EACH TEAM DUAL OF A DRAW HOLDS: the participant assigned to each of its drawPositions in its structure (a
+ * round robin's group, for a group's dual); a dual storing no drawPositions (an ad hoc dual) holds the participants its
+ * own sides name. A BYE or a QUALIFIER placeholder is not a team.
+ */
+export function dualTeams(drawDefinition?: DrawDefinition): DualTeams {
+  const held: DualTeams = new Map();
+  const read = (structure: Structure) => {
+    const assigned = new Map(
+      (positionAssignmentsOf(structure) ?? [])
+        .filter((assignment) => assignment.participantId)
+        .map((assignment) => [assignment.drawPosition, assignment.participantId as string]),
+    );
+    for (const dual of matchUpsOf(structure) ?? []) {
+      if (!dual?.tieMatchUps) continue;
+      const teams = dual.drawPositions?.length
+        ? dual.drawPositions.flatMap((drawPosition) => assigned.get(drawPosition) ?? [])
+        : (dual.sides ?? []).flatMap((side) => side.participantId ?? []);
+      held.set(dual.matchUpId, { dual, teams });
+    }
+  };
+  for (const structure of drawDefinition?.structures ?? []) {
+    const items = structuresOf(structure);
+    if (Array.isArray(items)) items.forEach(read);
+    else read(structure);
+  }
+  return held;
+}
+
+/**
+ * The TEAM duals a call left with a side its team departed from: a dual that held a team before the call which it no
+ * longer holds, and that holds fewer than two teams after it (a side with no team), whose lines still hold a result.
+ * A seat taken back and filled again within the call (the same team, or a team arriving where a BYE stood) is no
+ * departure; a team replaced by another in a full dual leaves no side empty, as a winner changed under
+ * `allowChangePropagation` does.
+ */
+export function departedTeamDuals({
+  drawDefinition,
+  teamsBefore,
+}: {
+  drawDefinition?: DrawDefinition;
+  teamsBefore?: DualTeams;
+}): MatchUp[] {
+  if (!teamsBefore?.size) return [];
+  const departed: MatchUp[] = [];
+  for (const [matchUpId, { dual, teams }] of dualTeams(drawDefinition)) {
+    const before = teamsBefore.get(matchUpId)?.teams ?? [];
+    const left = before.some((team) => !teams.includes(team));
+    if (left && teams.length < 2 && linesHoldingResults(dual).length) departed.push(dual);
+  }
+  return departed;
+}
+
+/**
+ * A DEPARTING TEAM TAKES ITS DUAL'S LINE RESULTS WITH IT. When a call takes a team out of a dual (its drawPosition
+ * released by a source dual reset, a result changed or removed, an exit's settle) and leaves that side with no team,
+ * every line of the dual holding a result is cleared, as a dual's own clear clears them (`clearDualLineResults`), and
+ * announced: a line result involves both sides, and one side is now nobody. Asked of the settled draw against the
+ * teams each dual held when the call began, so a seat emptied and filled again within the call keeps its lines, and
+ * a line recorded against a side no team has reached yet (a single exit waiting for its opponent) is not asked.
+ */
+export function reconcileDepartedTeamLines({
+  tournamentRecord,
+  drawDefinition,
+  teamsBefore,
+  event,
+}: {
+  tournamentRecord?: Tournament;
+  drawDefinition?: DrawDefinition;
+  teamsBefore?: DualTeams;
+  event?: Event;
+}): void {
+  for (const dual of departedTeamDuals({ drawDefinition, teamsBefore }))
+    clearDualLineResults({ context: 'reconcileDepartedTeamLines', tournamentRecord, drawDefinition, dual, event });
 }

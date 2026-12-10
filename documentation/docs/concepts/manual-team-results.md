@@ -71,6 +71,11 @@ Clearing the parent itself (`setMatchUpStatus` with `matchUpStatus: TO_BE_PLAYED
 lines too, as it does under automatic scoring: every line's score, winner and result status goes with the parent's
 result, in the same write. The parent stays in manual mode.
 
+A line's result is won by a team. A line given a `winningSide` that names a side of the parent holding no team (its
+opponent not yet arrived, or gone) is refused with `ERR_MISSING_ASSIGNMENTS`, and nothing is written. And when a team
+leaves the parent (a source result cleared or changed takes it back out) and leaves that side with no team, every line
+holding a result is cleared with it, as the parent's own clear clears them, whether or not the parent is scored by hand.
+
 ## Diagnostics and consumers
 
 `getDualIssues` returns `MANUAL_SCORE` while automatic scoring is disabled. It can also return

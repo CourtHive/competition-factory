@@ -27,7 +27,12 @@ import { updateTieMatchUpScore } from '@Mutate/matchUps/score/updateTieMatchUpSc
 import { isMatchUpEventType } from '@Helpers/matchUpEventTypes/isMatchUpEventType';
 import { resolveTieFormat } from '@Query/hierarchical/tieFormats/resolveTieFormat';
 import { clearDualLineResults } from '@Mutate/matchUps/score/clearDualLineResults';
-import { assignedSeatsHeld, exitAwardable } from '@Helpers/outcome/exitAwardable';
+import {
+  assignedSeatsHeld,
+  exitAwardable,
+  lineWinnerSeatEmpty,
+  lineWinnerSeatEmptyDetail,
+} from '@Helpers/outcome/exitAwardable';
 import { collectionChoiceOutcomeRefusal } from '@Query/matchUp/collectionChoice';
 import { swapWinnerLoser } from '@Mutate/matchUps/drawPositions/swapWinnerLoser';
 import { resolveScoringFormat } from '@Query/hierarchical/resolveScoringFormat';
@@ -458,18 +463,20 @@ function writeMatchUpState(params: SetMatchUpStateArgs) {
   const tallyValidation = validateDrawTallyOptions(appliedPolicies[POLICY_TYPE_ROUND_ROBIN_TALLY]);
   if (tallyValidation.error) return tallyValidation;
 
-  const participantCheck = checkParticipants({
-    propagatingExit: params.propagatingExit,
-    assignedDrawPositions,
-    inContextMatchUp,
-    appliedPolicies,
-    drawDefinition,
-    matchUpStatus,
-    winningSide,
-    structure,
-    matchUp,
-  });
-  if (participantCheck?.error) return participantCheck;
+  // § 2 row 6's participants clause, and next row 33: a TEAM line is won by a team (`lineWinnerSeatRefusal`)
+  const participantRefusal =
+    participantsRefusal({
+      propagatingExit: params.propagatingExit,
+      assignedDrawPositions,
+      inContextMatchUp,
+      appliedPolicies,
+      drawDefinition,
+      matchUpStatus,
+      winningSide,
+      structure,
+      matchUp,
+    }) ?? lineWinnerSeatRefusal({ ...params, appliedPolicies, inContextDrawMatchUps, matchUpTieId });
+  if (participantRefusal) return participantRefusal;
 
   // a single exit a director records beside a seat nobody holds yet waits for that seat, as
   // a carried or produced exit does. The exiting side is recorded on the matchUp itself; the arrival resolves it.
@@ -1711,6 +1718,39 @@ function checkParticipants({
   }
 
   return { ...SUCCESS };
+}
+
+/** `checkParticipants`' refusal, or undefined where it accepts */
+function participantsRefusal(args: Parameters<typeof checkParticipants>[0]) {
+  const checked = checkParticipants(args);
+  return checked?.error ? checked : undefined;
+}
+
+/**
+ * § 2 row 33: a TEAM line is won by a team, so a `winningSide` naming a side of its dual that holds none is refused
+ * before anything is written (`lineWinnerSeatEmpty`), as v2 refuses it. A scoring policy that does not require
+ * participants lets it through, as it does row 6; the cascade's own writes are not asked.
+ */
+function lineWinnerSeatRefusal({
+  inContextDrawMatchUps,
+  propagatingExit,
+  appliedPolicies,
+  matchUpTieId,
+  winningSide,
+}: Pick<SetMatchUpStateArgs, 'propagatingExit' | 'winningSide'> & {
+  inContextDrawMatchUps?: HydratedMatchUp[];
+  appliedPolicies?: PolicyDefinitions;
+  matchUpTieId?: string;
+}) {
+  if (!matchUpTieId || propagatingExit) return undefined;
+  if (appliedPolicies?.[POLICY_TYPE_SCORING]?.requireParticipantsForScoring === false) return undefined;
+  const dualMatchUp = inContextDrawMatchUps?.find((candidate) => candidate.matchUpId === matchUpTieId);
+  if (!lineWinnerSeatEmpty({ dualMatchUp, winningSide })) return undefined;
+  return decorateResult({
+    result: { error: MISSING_ASSIGNMENTS },
+    ...lineWinnerSeatEmptyDetail(winningSide),
+    stack: 'setMatchUpStatus',
+  });
 }
 
 function isWalkoverStatus(status?: string) {
