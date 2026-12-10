@@ -1,5 +1,5 @@
 import { generateAndAttachLineUps } from '@Tests/testHarness/generateAndAttachLineUps';
-import { deleteNotices, setSubscriptions } from '@Global/state/globalState';
+import { deleteNotices, getTournamentRecords, setSubscriptions } from '@Global/state/globalState';
 
 import { prepareCall, type RecordedCall } from '@Tests/testHarness/outcome/recordedCallHarness';
 import { captureReturn, expectReturnParity } from '@Tests/testHarness/outcome/returnParity';
@@ -13,6 +13,9 @@ import mocks from '@Assemblies/engines/mock';
 import engine from '@Engines/syncEngine';
 import { setClock } from '@Tools/clock';
 import { expect, it, vi } from 'vitest';
+
+// constants
+import { INVALID_MATCHUP_STATUS } from '@Constants/errorConditionConstants';
 
 const drawId = 'through-bye';
 type Route = 'direct' | 'queue-off' | 'queue-on';
@@ -51,14 +54,16 @@ function prepare() {
         outcome: { winningSide: 2, matchUpStatus: 'DEFAULTED' },
       }).success,
     ).toBe(true);
+    // the consolation dual is a BYE, and its team stands a round on: none of its lines takes a result
+    expect(dual('Consolation', 1, 2).matchUpStatus).toBe('BYE');
     const lines = dual('Consolation', 1, 2).tieMatchUps!;
     expect(
       engine.setMatchUpStatus({
         drawId,
         matchUpId: lines[1].matchUpId,
         outcome: { winningSide: 1, matchUpStatus: 'DEFAULTED' },
-      }).success,
-    ).toBe(true);
+      }).error?.code,
+    ).toBe(INVALID_MATCHUP_STATUS.code);
     return {
       drawId,
       matchUpId: lines[2].matchUpId,
@@ -93,13 +98,19 @@ function play({ prepared, params }: RecordedCall, route: Route) {
     route === 'direct'
       ? engine.setMatchUpStatus(p)
       : engine.executionQueue([{ method: 'setMatchUpStatus', params: p }], route === 'queue-on');
-  expect(response.success).toBe(true);
+  expect(response.error?.code).toBe(INVALID_MATCHUP_STATUS.code);
   const returned = captureReturn(response.results?.[0] ?? response);
   return { returned, notices, batches, graph: storedGraph(returned.result) };
 }
 
+/**
+ * A LINE OF A TEAM BYE DUAL TAKES NO RESULT. Until 8.0.0 the lines of a consolation dual opposite a BYE were played, and
+ * the one that clinched it seated its team beyond the BYE a second time, announced with the event. The call is now
+ * refused before anything is written, by both pipelines alike, whether or not the team already stands beyond the BYE:
+ * nothing is announced and the record is unchanged.
+ */
 it.each(['direct', 'queue-off', 'queue-on'] as const)(
-  'announces the event at the seated winner beyond a TEAM BYE (%s)',
+  'refuses a line of a TEAM BYE dual, announcing nothing (%s)',
   (route) => {
     const random = Math.random;
     const recorder = vi.spyOn(recording, 'recordWholeCall');
@@ -114,16 +125,10 @@ it.each(['direct', 'queue-off', 'queue-on'] as const)(
       for (const seated of [true, false]) {
         if (!seated) final.drawPositions = [];
         recorder.mockClear();
+        const before = objectGraph(call.prepared);
         const reference = play(call, route);
-        if (seated) {
-          expect(reference.notices).toContainEqual(
-            expect.objectContaining({
-              topic: 'modifyMatchUp',
-              recipient: final.matchUpId,
-              eventId: event.eventId,
-            }),
-          );
-        }
+        expect(reference.notices).toEqual([]);
+        expect(objectGraph(Object.values(getTournamentRecords())[0])).toStrictEqual(before);
         {
           const actual = play(call, route);
           expectReturnParity(actual.returned, reference.returned);
@@ -132,7 +137,6 @@ it.each(['direct', 'queue-off', 'queue-on'] as const)(
           expect(actual.batches).toStrictEqual(reference.batches);
           expect(actual.graph).toStrictEqual(reference.graph);
         }
-        if (seated) expect(recorder).not.toHaveBeenCalled();
       }
     } finally {
       recorder.mockRestore();

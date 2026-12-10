@@ -5,6 +5,7 @@ import { getMatchUpStatusScopeViolation } from '@Query/matchUps/getMatchUpStatus
 import { rewritesCarriedExit } from '@Mutate/matchUps/matchUpStatus/sideExitProvenance';
 import { lineDirectsUnfedDual } from '@Query/matchUp/lineDirectsUnfedDual';
 import { lineWinnerSeatEmptyDetail } from '@Helpers/outcome/exitAwardable';
+import { resultOppositeAByeDetail } from '@Query/matchUp/clearsABye';
 import { checkScoreHasValue } from '@Scoring/analysis/checkScoreHasValue';
 import { validateScore } from '@Scoring/analysis/validateScore';
 import { definedAttributes } from '@Tools/definedAttributes';
@@ -218,6 +219,10 @@ function refuseAgainstDraw(request: OutcomeRequest, view: OutcomeView): Refusal 
         context: { matchUpStatus, requiredParticipants: participants.required },
       });
   }
+
+  // row 6's BYE clause: a matchUp opposite a BYE, or a line of a TEAM dual that is one, takes no result, under any policy
+  if (view.resultOppositeABye)
+    return refuse(6, INVALID_MATCHUP_STATUS, resultOppositeAByeDetail({ matchUpStatus, winningSide }));
 
   // row 33: a TEAM line won by a side of its dual that holds no team (v1's `checkParticipants` caller asks it next)
   if (participants.requireForScoring && !flags.propagatingExit && view.line?.winnerSeatEmpty)
