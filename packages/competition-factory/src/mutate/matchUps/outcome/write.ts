@@ -92,7 +92,10 @@ function winnerWrite(request: OutcomeRequest, view: OutcomeView): WriteArgs {
     ([CANCELLED, ABANDONED].includes(matchUpStatus as string) && !!view.line) ||
     !!view.line?.autoCalcDisabled;
   return {
-    matchUpStatus: statusValid ? matchUpStatus : decidedOrIncomplete(winningSide),
+    // a line under a hand-scored dual keeps a status the call names; with none, a winner is COMPLETED (`attemptToModifyScore`)
+    matchUpStatus: statusValid
+      ? (matchUpStatus ?? (winningSide ? COMPLETED : undefined))
+      : decidedOrIncomplete(winningSide),
     removeScore: matchUpStatus === WALKOVER,
     winningSide,
     score,

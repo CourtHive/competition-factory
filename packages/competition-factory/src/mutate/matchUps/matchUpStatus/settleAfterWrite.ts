@@ -12,6 +12,9 @@ import { settleHeldExits } from '@Mutate/drawDefinitions/positionGovernor/double
 import { reconcileScoredTimes } from '@Mutate/matchUps/matchUpStatus/reconcileScoredTimes';
 import type { DeciderSnapshot } from '@Mutate/matchUps/matchUpStatus/reconcileDecider';
 import { reconcileDeciders } from '@Mutate/matchUps/matchUpStatus/reconcileDecider';
+import { reconcileByeResults } from '@Mutate/matchUps/matchUpStatus/reconcileByeResults';
+import { reconcileByeDualLines, reconcileDepartedTeamLines } from '@Mutate/matchUps/score/clearDualLineResults';
+import type { DualTeams } from '@Mutate/matchUps/score/clearDualLineResults';
 import { observePass } from '@Mutate/matchUps/matchUpStatus/settleTelemetry';
 import { getAppliedPolicies } from '@Query/extensions/getAppliedPolicies';
 
@@ -32,6 +35,8 @@ export type SettleAfterWriteArgs = {
   deciderSnapshotBefore?: DeciderSnapshot;
   doubleExitsBefore: Set<string>;
   unstampedBefore: Map<string, string>;
+  /** the teams each TEAM dual held when the call began (`dualTeams`), for the lines a departing team takes */
+  teamsBefore: DualTeams;
   propagateExitStatus?: boolean;
   matchUpsMap: MatchUpsMap;
   params: SettleTarget;
@@ -199,6 +204,7 @@ export function settleAfterWrite({
   doubleExitsBefore,
   finalsBefore,
   unstampedBefore,
+  teamsBefore,
   matchUpsMap,
   params,
 }: SettleAfterWriteArgs): ResultType & { exhausted?: string } {
@@ -246,6 +252,35 @@ export function settleAfterWrite({
     }),
   );
   if (released?.error) return released;
+  // a team the call took out of a dual, leaving its side with no team, takes the dual's line results with it: asked of
+  // the settled draw against the teams each dual held when the call began, so a seat filled again within it keeps them
+  observePass('reconcileDepartedTeamLines', params.drawDefinition, () =>
+    reconcileDepartedTeamLines({
+      drawDefinition: params.drawDefinition,
+      tournamentRecord: params.tournamentRecord,
+      event: params.event,
+      teamsBefore,
+    }),
+  );
+  // a matchUp opposite a BYE is the BYE: one a record stored before 8.0.0 left holding a result is written as one, before
+  // a dual's lines are asked, so a TEAM dual's lines lose their results with it in the same call
+  observePass('reconcileByeResults', params.drawDefinition, () =>
+    reconcileByeResults({
+      drawDefinition: params.drawDefinition,
+      tournamentRecord: params.tournamentRecord,
+      event: params.event,
+    }),
+  );
+  // a TEAM dual the call left a BYE holds no line's result: its lines read as the BYE. Once everything else has settled,
+  // so a BYE placed and replaced within the call takes nothing; before the stamps, which it takes with the results
+  observePass('reconcileByeDualLines', params.drawDefinition, () =>
+    reconcileByeDualLines({
+      matchUps: matchUpsMap.drawMatchUps,
+      drawDefinition: params.drawDefinition,
+      tournamentRecord: params.tournamentRecord,
+      event: params.event,
+    }),
+  );
   // and once everything has settled, no matchUp left without a result keeps the `scoredTime` it was stamped with. Last,
   // because the passes above can take a result away: `settleHeldExits` turns an exit holder into a BYE, and the
   // forward settle and the link passes release what was placed. Asked before them, the stamp outlived the result

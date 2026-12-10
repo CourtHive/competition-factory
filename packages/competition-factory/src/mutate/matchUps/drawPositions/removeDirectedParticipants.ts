@@ -117,7 +117,6 @@ export function withdrawDirectedPositions(params: RemoveDirectedParticipantsArgs
     drawDefinition,
     matchUpStatus,
     matchUpsMap,
-    dualMatchUp,
     matchUpId,
     structure,
     event,
@@ -200,7 +199,6 @@ export function withdrawDirectedPositions(params: RemoveDirectedParticipantsArgs
       winnerTargetLink,
       drawDefinition,
       winnerMatchUp,
-      dualMatchUp,
       matchUpsMap,
     });
   }
@@ -238,7 +236,6 @@ export function withdrawDirectedPositions(params: RemoveDirectedParticipantsArgs
       tournamentRecord,
       drawDefinition,
       loserMatchUp,
-      dualMatchUp,
       matchUpsMap,
       event,
     });
@@ -265,7 +262,6 @@ export function withdrawDirectedPositions(params: RemoveDirectedParticipantsArgs
 type RemvoveDirectedWinnerArgs = {
   inContextDrawMatchUps?: HydratedMatchUp[];
   winnerMatchUp: HydratedMatchUp;
-  dualMatchUp?: HydratedMatchUp;
   tournamentRecord?: Tournament;
   winnerParticipantId?: string;
   drawDefinition: DrawDefinition;
@@ -287,7 +283,6 @@ export function removeDirectedWinner({
   drawDefinition,
   winnerMatchUp,
   matchUpsMap,
-  dualMatchUp,
   event,
 }: RemvoveDirectedWinnerArgs) {
   const { structureId, roundNumber } = winnerMatchUp;
@@ -399,7 +394,6 @@ export function removeDirectedWinner({
       tournamentRecord,
       sourceMatchUpId,
       drawDefinition,
-      dualMatchUp,
       matchUpsMap,
       roundNumber,
       structureId,

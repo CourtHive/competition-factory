@@ -1,9 +1,11 @@
+import { byeDualsHoldingLineResults, departedTeamDuals, dualTeams } from '@Mutate/matchUps/score/clearDualLineResults';
 import { hasStaleDualScoredTime, hasStaleScoredTime } from '@Mutate/matchUps/matchUpStatus/reconcileScoredTimes';
 import { findMissedLinkAdvancements } from '@Mutate/matchUps/matchUpStatus/reconcileMissedLinkAdvancements';
 import { findMisplacedProvenance } from '@Mutate/matchUps/matchUpStatus/reconcileProvenanceSides';
 import { hasHeldExitWork } from '@Mutate/drawDefinitions/positionGovernor/doubleExitAdvancement';
 import { getUnearnedLinkAdvancements } from '@Query/drawDefinition/getUnearnedLinkAdvancements';
 import { hasStaleExitOrigins } from '@Mutate/matchUps/matchUpStatus/reconcileStaleExitOrigins';
+import { byeMatchUpsHoldingResults } from '@Mutate/matchUps/matchUpStatus/reconcileByeResults';
 import { findOwedByeAdvance } from '@Mutate/matchUps/matchUpStatus/reconcileByeAdvancements';
 import { hasForwardWork } from '@Mutate/matchUps/matchUpStatus/settleForwardConsequences';
 import { findOwedCarry } from '@Mutate/matchUps/matchUpStatus/reconcileCarriesPastByes';
@@ -51,6 +53,9 @@ export type SettleSite =
   | 'reconcileDeciders'
   | 'settleForwardConsequences'
   | 'reconcileLinkAdvancements'
+  | 'reconcileDepartedTeamLines'
+  | 'reconcileByeResults'
+  | 'reconcileByeDualLines'
   | 'reconcileScoredTimes';
 
 /** the marker a call's predictions are recorded under, so a call that predicts no work is still seen */
@@ -162,6 +167,13 @@ export function predictSettleWork(args: SettleWorkArgs): SettleSite[] {
     reconcileLinkAdvancements: () =>
       !!draw.links?.length &&
       !!getUnearnedLinkAdvancements({ inContextDrawMatchUps: view, drawDefinition: draw }).length,
+    // EXACT: the pass's own detector (`departedTeamDuals`), the teams each dual held read off the draw as the call found it
+    reconcileDepartedTeamLines: () =>
+      !!departedTeamDuals({ teamsBefore: dualTeams(args.drawDefinition), drawDefinition: draw }).length,
+    // EXACT: the pass's own detector (`byeMatchUpsHoldingResults`)
+    reconcileByeResults: () => !!byeMatchUpsHoldingResults({ inContextDrawMatchUps: view, matchUpsMap: map }).length,
+    // EXACT: the pass's own detector (`byeDualsHoldingLineResults`)
+    reconcileByeDualLines: () => !!byeDualsHoldingLineResults(map.drawMatchUps).length,
     reconcileScoredTimes: () =>
       map.drawMatchUps.some((matchUp) => hasStaleScoredTime(matchUp) || hasStaleDualScoredTime(matchUp)),
   };

@@ -32,6 +32,7 @@ import { getAppliedPolicies } from '@Query/extensions/getAppliedPolicies';
 import { isPartialDualScore } from '@Scoring/analysis/isPartialDualScore';
 import { tiebreakPointsWarnings } from '@Scoring/analysis/validateScore';
 import { getMatchUpFormat } from '@Query/hierarchical/getMatchUpFormat';
+import { dualTeams } from '@Mutate/matchUps/score/clearDualLineResults';
 import { decideOutcomeV2 } from '@Mutate/matchUps/outcome/decide';
 import { decorateResult } from '@Functions/global/decorateResult';
 import { getMatchUpsMap } from '@Query/matchUps/getMatchUpsMap';
@@ -504,6 +505,7 @@ function setResolvedMatchUpStatus(params: SetMatchUpStatusArgs, tournamentRecord
     const map = getMatchUpsMap({ drawDefinition: copy.drawDefinition });
     return settleAfterWrite({
       unstampedBefore: unstampedResults(map.drawMatchUps),
+      teamsBefore: dualTeams(copy.drawDefinition),
       doubleExitsBefore: new Set(
         map.drawMatchUps.filter((matchUp) => isDoubleExit(matchUp.matchUpStatus)).map((m) => m.matchUpId),
       ),
@@ -549,6 +551,7 @@ function setResolvedMatchUpStatus(params: SetMatchUpStatusArgs, tournamentRecord
     };
 
     const unstampedBefore = unstampedResults(matchUpsMap.drawMatchUps);
+    const teamsBefore = dualTeams(drawDefinition);
     // DECISION: Delegate to setMatchUpState for core status/score setting logic
     // WHY: Separation of concerns - setMatchUpStatus handles API/validation/orchestration,
     // setMatchUpState handles actual state mutations and participant progression logic
@@ -588,6 +591,7 @@ function setResolvedMatchUpStatus(params: SetMatchUpStatusArgs, tournamentRecord
     if (result.error) return refuse(result);
     const settled = settleAfterWrite({
       unstampedBefore,
+      teamsBefore,
       params: { ...params, matchUpId },
       deciderSnapshotBefore,
       propagateExitStatus,

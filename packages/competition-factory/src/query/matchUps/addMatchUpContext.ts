@@ -652,6 +652,10 @@ export function buildMatchUpSides({
     const sourceDrawPositionRange = columnPosition ? sourceDrawPositionRoundRanges?.[columnPosition] : undefined;
 
     const resolvedSide = { sourceDrawPositionRange, ...existingSide, ...side };
+    // A SIDE WITH NO TEAM SHOWS NO LINE-UP. A dual side's stored `lineUp` is its team's; a record can hold one on a side
+    // whose team has left (written before a departing team took its line-up with it), and read here it named that
+    // team's players on an empty side, and its lines resolved them. Read only: the record is not changed
+    if (!resolvedSide.participantId && resolvedSide.lineUp) delete resolvedSide.lineUp;
     if (unresolvedChoice) {
       delete resolvedSide.participantId;
       delete resolvedSide.participant;

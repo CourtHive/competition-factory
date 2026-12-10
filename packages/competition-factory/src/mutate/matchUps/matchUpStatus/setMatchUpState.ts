@@ -26,7 +26,13 @@ import { ensureGoesTo, holdGoesTo, type GoesToHold } from '@Query/matchUps/addGo
 import { updateTieMatchUpScore } from '@Mutate/matchUps/score/updateTieMatchUpScore';
 import { isMatchUpEventType } from '@Helpers/matchUpEventTypes/isMatchUpEventType';
 import { resolveTieFormat } from '@Query/hierarchical/tieFormats/resolveTieFormat';
-import { assignedSeatsHeld, exitAwardable } from '@Helpers/outcome/exitAwardable';
+import { clearDualLineResults } from '@Mutate/matchUps/score/clearDualLineResults';
+import {
+  assignedSeatsHeld,
+  exitAwardable,
+  lineWinnerSeatEmpty,
+  lineWinnerSeatEmptyDetail,
+} from '@Helpers/outcome/exitAwardable';
 import { collectionChoiceOutcomeRefusal } from '@Query/matchUp/collectionChoice';
 import { swapWinnerLoser } from '@Mutate/matchUps/drawPositions/swapWinnerLoser';
 import { resolveScoringFormat } from '@Query/hierarchical/resolveScoringFormat';
@@ -54,7 +60,7 @@ import { findDrawMatchUp } from '@Acquire/findDrawMatchUp';
 import { isDoubleExit, isExit } from '@Validators/isExit';
 import { parse } from '@Helpers/matchUpFormatCode/parse';
 import { isAdHoc } from '@Query/drawDefinition/isAdHoc';
-import { clearsABye } from '@Query/matchUp/clearsABye';
+import { clearsABye, resultOppositeABye, resultOppositeAByeDetail } from '@Query/matchUp/clearsABye';
 import { findStructure } from '@Acquire/findStructure';
 import { isObject } from '@Tools/objects';
 import {
@@ -392,6 +398,9 @@ function writeMatchUpState(params: SetMatchUpStateArgs) {
     return { error: PROPAGATED_EXITS_DOWNSTREAM };
   }
 
+  // read before the dual's auto-calc rewrites the call's winner and score (`handleTeamAutoCalc`)
+  const dualClear = clearsTheDual({ ...params, isTeam, matchUpTieId });
+
   let dualWinningSideChange;
   let teamPlan: TeamPlan | undefined;
   let unprojectedExit = false;
@@ -454,18 +463,23 @@ function writeMatchUpState(params: SetMatchUpStateArgs) {
   const tallyValidation = validateDrawTallyOptions(appliedPolicies[POLICY_TYPE_ROUND_ROBIN_TALLY]);
   if (tallyValidation.error) return tallyValidation;
 
-  const participantCheck = checkParticipants({
-    propagatingExit: params.propagatingExit,
-    assignedDrawPositions,
-    inContextMatchUp,
-    appliedPolicies,
-    drawDefinition,
-    matchUpStatus,
-    winningSide,
-    structure,
-    matchUp,
-  });
-  if (participantCheck?.error) return participantCheck;
+  // § 2 row 6's participants clause, then its BYE clause (`byeResultRefusal`), and next row 33: a TEAM line is won by a
+  // team (`lineWinnerSeatRefusal`)
+  const participantRefusal =
+    participantsRefusal({
+      propagatingExit: params.propagatingExit,
+      assignedDrawPositions,
+      inContextMatchUp,
+      appliedPolicies,
+      drawDefinition,
+      matchUpStatus,
+      winningSide,
+      structure,
+      matchUp,
+    }) ??
+    byeResultRefusal({ inContextMatchUp, inContextDrawMatchUps, matchUpTieId, matchUpStatus, winningSide, score }) ??
+    lineWinnerSeatRefusal({ ...params, appliedPolicies, inContextDrawMatchUps, matchUpTieId });
+  if (participantRefusal) return participantRefusal;
 
   // a single exit a director records beside a seat nobody holds yet waits for that seat, as
   // a carried or produced exit does. The exiting side is recorded on the matchUp itself; the arrival resolves it.
@@ -550,6 +564,7 @@ function writeMatchUpState(params: SetMatchUpStateArgs) {
 
   const applied = resolveAndApplyOutcome({
     dualWinningSideChange,
+    dualClear,
     activeDownstream,
     teamPlan,
     unprojectedExit,
@@ -947,6 +962,7 @@ function checkDownstreamCompatibility({
 function resolveAndApplyOutcome({
   dualWinningSideChange,
   activeDownstream,
+  dualClear,
   teamPlan,
   unprojectedExit,
   params,
@@ -958,6 +974,8 @@ function resolveAndApplyOutcome({
   dualWinningSideChange?: boolean;
   teamPlan?: TeamPlan;
   activeDownstream?: boolean;
+  /** a clear of a TEAM dual itself: its lines lose their results with it (`clearsTheDual`) */
+  dualClear?: boolean;
   isTeam: boolean;
   stack: string;
   /** the call's parameters as the writers below take them (`swapWinnerLoser`, `noDownstreamDependencies`) */
@@ -1039,6 +1057,12 @@ function resolveAndApplyOutcome({
   // the TEAM dual's auto-calc and lineUps, now that nothing before the outcome's own writes can refuse
   teamPlan?.apply();
 
+  // A CLEAR OF A DUAL CLEARS ITS LINES, in the same write and before the dual's own: a dual cleared beside decided
+  // lines read as never played, so its source duals could be reset and its teams taken out, leaving those lines
+  // decided with nobody on them. A BYE dual has no result to clear (`clearsABye`), and its lines hold none.
+  if (dualClear && matchUp.matchUpStatus !== BYE)
+    clearDualLineResults({ context: stack, tournamentRecord, drawDefinition, dual: matchUp, event: params.event });
+
   if (
     allowChangePropagation &&
     !isTeam &&
@@ -1081,6 +1105,7 @@ function resolveAndApplyOutcome({
   // A BYE has no result to clear: the call leaves it the BYE it is, and still applies its schedule (`clearsABye`)
   if (
     clearsABye({
+      dualMatchUpStatus: dualStatus(params),
       storedMatchUpStatus: matchUp?.matchUpStatus,
       matchUpStatus: params.matchUpStatus,
       score: params.score,
@@ -1143,12 +1168,27 @@ function outcomeScheduleRefusal(params: OutcomeContext, stack: string) {
   return check?.error ? check : undefined;
 }
 
+/** a line's call: the status its dual holds (a line of a BYE dual is cleared as the BYE is, `clearsABye`) */
+function dualStatus({ matchUpTieId, matchUpsMap }: OutcomeContext) {
+  if (!matchUpTieId) return undefined;
+  return matchUpsMap?.drawMatchUps.find((candidate) => candidate.matchUpId === matchUpTieId)?.matchUpStatus;
+}
+
 /** the dispatch below takes the call to `noDownstreamDependencies`, whose status route refuses it (`refusesStatusRoute`) */
 function refusedAtTheStatusRoute(params: OutcomeContext, activeDownstream: boolean): boolean {
   const { matchUp, matchUpStatus, winningSide, score } = params;
   // a TEAM dual's exit beside an unreached seat lands pending, as a singles matchUp's does (`recordedPendingExit`)
   if (params.recordsPendingExit) return false;
-  if (clearsABye({ storedMatchUpStatus: matchUp?.matchUpStatus, matchUpStatus, score, winningSide })) return false;
+  if (
+    clearsABye({
+      dualMatchUpStatus: dualStatus(params),
+      storedMatchUpStatus: matchUp?.matchUpStatus,
+      matchUpStatus,
+      score,
+      winningSide,
+    })
+  )
+    return false;
   if (isUndirectedDrawnOutcome(params, activeDownstream)) return false;
   const hasPropagated = !!matchUp.winningSide || isDoubleExit(matchUp.matchUpStatus);
   // a double exit asked to become a single one is unwound first (`removeDoubleExit`): not asked here
@@ -1163,7 +1203,16 @@ function refusedAtTheStatusRoute(params: OutcomeContext, activeDownstream: boole
  */
 function downstreamRefusal(params: OutcomeContext, activeDownstream: boolean) {
   const { matchUp, matchUpStatus, winningSide, score } = params;
-  if (clearsABye({ storedMatchUpStatus: matchUp?.matchUpStatus, matchUpStatus, score, winningSide })) return undefined;
+  if (
+    clearsABye({
+      dualMatchUpStatus: dualStatus(params),
+      storedMatchUpStatus: matchUp?.matchUpStatus,
+      matchUpStatus,
+      score,
+      winningSide,
+    })
+  )
+    return undefined;
   if (isUndirectedDrawnOutcome(params, activeDownstream)) return undefined;
   const hasPropagated = !!matchUp.winningSide || isDoubleExit(matchUp.matchUpStatus);
   if (!activeDownstream || !hasPropagated) return undefined;
@@ -1171,6 +1220,32 @@ function downstreamRefusal(params: OutcomeContext, activeDownstream: boolean) {
   if (matchUpWinner) return changedWinnerRefusal(params);
   if (isDirectingMatchUpStatus({ matchUpStatus }) || params.autoCalcDisabled) return undefined;
   return { error: NO_VALID_ACTIONS };
+}
+
+/**
+ * A CLEAR OF A TEAM DUAL ITSELF: the dual's own call (not a line's), naming `TO_BE_PLAYED` with no winner and no score
+ * with value, and not turning auto-calc on (that call resumes the tally from the lines, `enableAutoCalc`). Its lines
+ * lose their results with the dual's (`clearDualLineResults`), whether the dual is tallied from them or scored by hand.
+ */
+function clearsTheDual({
+  enableAutoCalc,
+  matchUpStatus,
+  matchUpTieId,
+  winningSide,
+  isTeam,
+  score,
+}: Pick<SetMatchUpStateArgs, 'enableAutoCalc' | 'matchUpStatus' | 'winningSide' | 'score'> & {
+  matchUpTieId?: string;
+  isTeam: boolean;
+}): boolean {
+  return (
+    isTeam &&
+    !matchUpTieId &&
+    !enableAutoCalc &&
+    matchUpStatus === TO_BE_PLAYED &&
+    !winningSide &&
+    !checkScoreHasValue({ score })
+  );
 }
 
 /**
@@ -1646,6 +1721,67 @@ function checkParticipants({
   }
 
   return { ...SUCCESS };
+}
+
+/** `checkParticipants`' refusal, or undefined where it accepts */
+function participantsRefusal(args: Parameters<typeof checkParticipants>[0]) {
+  const checked = checkParticipants(args);
+  return checked?.error ? checked : undefined;
+}
+
+/**
+ * § 2 row 6's BYE clause: a matchUp opposite a BYE is a BYE, and so is a TEAM dual with its lines, so a call writing a
+ * result there is refused before anything is written (`resultOppositeABye`), as v2 refuses it. Under any scoring policy:
+ * a BYE takes no result whoever is required to be present for one.
+ */
+function byeResultRefusal({
+  inContextDrawMatchUps,
+  inContextMatchUp,
+  matchUpStatus,
+  matchUpTieId,
+  winningSide,
+  score,
+}: Pick<SetMatchUpStateArgs, 'matchUpStatus' | 'winningSide' | 'score'> & {
+  inContextDrawMatchUps?: HydratedMatchUp[];
+  inContextMatchUp?: HydratedMatchUp;
+  matchUpTieId?: string;
+}) {
+  const dualMatchUp = matchUpTieId
+    ? inContextDrawMatchUps?.find((candidate) => candidate.matchUpId === matchUpTieId)
+    : undefined;
+  if (!resultOppositeABye({ inContextMatchUp, dualMatchUp, matchUpStatus, winningSide, score })) return undefined;
+  return decorateResult({
+    result: { error: INVALID_MATCHUP_STATUS },
+    ...resultOppositeAByeDetail({ matchUpStatus, winningSide }),
+    stack: 'setMatchUpStatus',
+  });
+}
+
+/**
+ * § 2 row 33: a TEAM line is won by a team, so a `winningSide` naming a side of its dual that holds none is refused
+ * before anything is written (`lineWinnerSeatEmpty`), as v2 refuses it. A scoring policy that does not require
+ * participants lets it through, as it does row 6; the cascade's own writes are not asked.
+ */
+function lineWinnerSeatRefusal({
+  inContextDrawMatchUps,
+  propagatingExit,
+  appliedPolicies,
+  matchUpTieId,
+  winningSide,
+}: Pick<SetMatchUpStateArgs, 'propagatingExit' | 'winningSide'> & {
+  inContextDrawMatchUps?: HydratedMatchUp[];
+  appliedPolicies?: PolicyDefinitions;
+  matchUpTieId?: string;
+}) {
+  if (!matchUpTieId || propagatingExit) return undefined;
+  if (appliedPolicies?.[POLICY_TYPE_SCORING]?.requireParticipantsForScoring === false) return undefined;
+  const dualMatchUp = inContextDrawMatchUps?.find((candidate) => candidate.matchUpId === matchUpTieId);
+  if (!lineWinnerSeatEmpty({ dualMatchUp, winningSide })) return undefined;
+  return decorateResult({
+    result: { error: MISSING_ASSIGNMENTS },
+    ...lineWinnerSeatEmptyDetail(winningSide),
+    stack: 'setMatchUpStatus',
+  });
 }
 
 function isWalkoverStatus(status?: string) {

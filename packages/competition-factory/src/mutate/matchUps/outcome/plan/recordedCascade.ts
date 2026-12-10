@@ -4,6 +4,7 @@ import { unstampedResults } from '@Mutate/matchUps/matchUpStatus/reconcileScored
 import { readBefore, recordedOps, stampCopies, withNoticeMarks } from './recordedDiff';
 import { getDeciderSnapshot } from '@Mutate/matchUps/matchUpStatus/reconcileDecider';
 import { settleAfterWrite } from '@Mutate/matchUps/matchUpStatus/settleAfterWrite';
+import { dualTeams } from '@Mutate/matchUps/score/clearDualLineResults';
 import { getDeciderFinals } from '@Query/drawDefinition/deciderStructures';
 import { getAppliedPolicies } from '@Query/extensions/getAppliedPolicies';
 import { getAllDrawMatchUps } from '@Query/matchUps/drawMatchUps';
@@ -88,6 +89,7 @@ function recordOnCopy(args: BuildViewArgs, prefix: OutcomeOp[]): OutcomeOp[] | u
         // read before the call's write, as `setMatchUpStatus` reads them for its settle passes
         const settleBefore = {
           unstampedBefore: unstampedResults(matchUpsMap.drawMatchUps),
+          teamsBefore: dualTeams(drawDefinition),
           doubleExitsBefore: new Set(
             matchUpsMap.drawMatchUps
               .filter((stored) => isDoubleExit(stored.matchUpStatus))

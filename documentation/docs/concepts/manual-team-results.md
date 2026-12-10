@@ -46,7 +46,9 @@ winner-only override is also supported by omitting `score`. A completed drawn re
 case; it is not established by this example.
 
 Apply later line results through their ordinary mutations. Do not reassert the parent winner after
-each line edit: manual mode already protects it. The public `setMatchUpStatus` path preserves the
+each line edit: manual mode already protects it. A line is written as it is under any other dual: given a
+winner and no `matchUpStatus`, it is `COMPLETED`, and a status the call names (`RETIRED`, `IN_PROGRESS`)
+is kept. The line's result does not change the parent's. The public `setMatchUpStatus` path preserves the
 override when clearing a child result with `TO_BE_PLAYED` and an empty score. This describes clearing a
 line's match result, rather than every point-history undo operation or bulk reset API.
 
@@ -64,6 +66,15 @@ Passing `disableAutoCalc: false` does not replace these operations.
 Clearing a score and resuming automatic calculation are distinct actions. In particular, do not rely
 on clearing the parent score through `setMatchUpStatus` to remove manual mode. Read back the result
 and handle errors before updating the UI.
+
+Clearing the parent itself (`setMatchUpStatus` with `matchUpStatus: TO_BE_PLAYED`, no winner and no score) clears its
+lines too, as it does under automatic scoring: every line's score, winner and result status goes with the parent's
+result, in the same write. The parent stays in manual mode.
+
+A line's result is won by a team. A line given a `winningSide` that names a side of the parent holding no team (its
+opponent not yet arrived, or gone) is refused with `ERR_MISSING_ASSIGNMENTS`, and nothing is written. And when a team
+leaves the parent (a source result cleared or changed takes it back out) and leaves that side with no team, every line
+holding a result is cleared with it, as the parent's own clear clears them, whether or not the parent is scored by hand.
 
 ## Diagnostics and consumers
 

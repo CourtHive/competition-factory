@@ -134,6 +134,8 @@ export type OutcomeView = {
    * it (§ 2 row 21: a malformed round link is an error)
    */
   unreadableLink?: { error: ErrorType; info?: unknown; context?: Record<string, unknown> };
+  /** § 2 row 6's BYE clause: the call writes a result on a matchUp, or a line of a TEAM dual, that is a BYE */
+  resultOppositeABye?: boolean;
   participants: {
     required: boolean;
     count: number;
@@ -175,6 +177,8 @@ export type OutcomeView = {
   /** a line of a dual: what the dual projects once this line is written */
   line?: {
     projectsByeWinner?: boolean;
+    /** § 2 row 33: the call's `winningSide` names a side of the dual holding no team (`lineWinnerSeatEmpty`) */
+    winnerSeatEmpty?: boolean;
     dualMatchUpId: string;
     dualMatchUpStatus?: MatchUpStatusUnion;
     dualWinningSide?: number;

@@ -20,7 +20,7 @@ import { currentReceiptKey, directLoserSeat } from '@Query/matchUps/exitReceiptS
 import { DUAL_TALLY_FORMAT } from '@Query/matchUps/roundRobinTally/dualTallyFormat';
 import { isMatchUpEventType } from '@Helpers/matchUpEventTypes/isMatchUpEventType';
 import { resolveTieFormat } from '@Query/hierarchical/tieFormats/resolveTieFormat';
-import { assignedSeatsHeld, exitAwardable } from '@Helpers/outcome/exitAwardable';
+import { assignedSeatsHeld, exitAwardable, lineWinnerSeatEmpty } from '@Helpers/outcome/exitAwardable';
 import { firstClassOrExtension } from '@Helpers/extensions/firstClassOrExtension';
 import { getDrawPositionWinCount } from '@Query/matchUp/getDrawPositionWinCount';
 import { SETTLE_PASS_LIMITS } from '@Mutate/matchUps/matchUpStatus/settleBounds';
@@ -28,6 +28,7 @@ import { resolveScoringFormat } from '@Query/hierarchical/resolveScoringFormat';
 import { getTargetsDownstream } from '@Query/drawDefinition/isActiveDownstream';
 import { buildTargetIndex, type TargetIndex } from '@Query/matchUp/targetIndex';
 import { getPositionAssignments } from '@Query/drawDefinition/positionsGetter';
+import { resultOppositeABye } from '@Query/matchUp/clearsABye';
 import { ensuredDualSides } from '@Mutate/matchUps/lineUps/ensureSideLineUps';
 import { copyTieFormat } from '@Query/hierarchical/tieFormats/copyTieFormat';
 import { isDeciderStructure } from '@Query/drawDefinition/deciderStructures';
@@ -1910,6 +1911,15 @@ export function buildOutcomeView(args: BuildViewArgs): OutcomeView {
     propagatedExitStands,
     activeDownstream,
     ...(unreadableLink ? { unreadableLink } : {}),
+    resultOppositeABye: resultOppositeABye({
+      dualMatchUp: matchUpTieId
+        ? inContextDrawMatchUps?.find((candidate) => candidate.matchUpId === matchUpTieId)
+        : undefined,
+      matchUpStatus: request.matchUpStatus,
+      winningSide: request.winningSide,
+      score: request.score,
+      inContextMatchUp,
+    }),
     participants: {
       required: !!required,
       count,
@@ -2212,6 +2222,7 @@ function lineViewOf({
       });
       line = {
         projectsByeWinner: !autoCalcDisabled && projectsByeWinner,
+        winnerSeatEmpty: lineWinnerSeatEmpty({ dualMatchUp, winningSide: request.winningSide }),
         projectedWinningSide: keepsDualDecision ? dualMatchUp.winningSide : projectedWinningSide,
         dualMatchUpId: matchUpTieId,
         dualMatchUpStatus: dualMatchUp.matchUpStatus,

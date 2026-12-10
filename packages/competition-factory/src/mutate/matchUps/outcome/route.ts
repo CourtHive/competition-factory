@@ -89,7 +89,15 @@ export function chooseRoute(request: OutcomeRequest, view: OutcomeView): Route {
   const { winningSide, matchUpStatus, flags } = request;
   const { existing, line } = view;
   // a BYE has no result to clear: the call leaves it the BYE it is (`clearsABye`)
-  if (clearsABye({ storedMatchUpStatus: existing.matchUpStatus, matchUpStatus, winningSide, score: request.score }))
+  if (
+    clearsABye({
+      dualMatchUpStatus: line?.dualMatchUpStatus,
+      storedMatchUpStatus: existing.matchUpStatus,
+      score: request.score,
+      matchUpStatus,
+      winningSide,
+    })
+  )
     return 'noop';
   if (
     !view.activeDownstream &&
