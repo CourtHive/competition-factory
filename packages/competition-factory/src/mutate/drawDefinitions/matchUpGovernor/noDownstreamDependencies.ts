@@ -1,5 +1,4 @@
 import { placeRetalliedWinner } from '@Mutate/matchUps/drawPositions/placeRetalliedWinner';
-import { attemptToSetMatchUpStatus, statusFallsThrough, type StatusRouteParams } from './attemptToSetMatchUpStatus';
 import { removeDirectedParticipants } from '@Mutate/matchUps/drawPositions/removeDirectedParticipants';
 import { updateTieMatchUpScore } from '@Mutate/matchUps/score/updateTieMatchUpScore';
 import { modifyMatchUpScore } from '@Mutate/matchUps/score/modifyMatchUpScore';
@@ -15,6 +14,12 @@ import { isDoubleExit, isExit } from '@Validators/isExit';
 import { removeDoubleExit } from './removeDoubleExit';
 import { removeQualifier } from './removeQualifier';
 import { rereadTargets } from './rereadTargets';
+import {
+  attemptToSetMatchUpStatus,
+  lineTakesBackDualDirection,
+  statusFallsThrough,
+  type StatusRouteParams,
+} from './attemptToSetMatchUpStatus';
 
 // constants and types
 import type { OutcomeContext, setMatchUpState } from '@Mutate/matchUps/matchUpStatus/setMatchUpState';
@@ -226,13 +231,8 @@ function scoreModification(
     ),
 ) {
   const stack = 'ndd:scoreModification';
-  const remove =
-    params.isCollectionMatchUp &&
-    params.dualMatchUp?.winningSide &&
-    !params.projectedWinningSide &&
-    !params.autoCalcDisabled; // if autoCalcDisabled then score has previously been set manually
-
-  if (remove) {
+  // a dual scored by hand keeps what it directed: it is not retallied
+  if (lineTakesBackDualDirection(params)) {
     const result = removeDirectedParticipants(params);
     if (result.error) return result;
   }
