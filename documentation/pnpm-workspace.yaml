@@ -59,6 +59,10 @@ overrides:
   tinypool: '>=2.1.2' # GHSA-5gmw-xhrv-c9v3 + GHSA-85c8-ppgw-ccpr (prototype-pollution gadgets to RCE
   #                    in worker options and run() options), both CRITICAL, <2.1.2. Sole consumer is
   #                    @docusaurus/core (SSG workers, ^1.x); the floor lands it on the patched 2.x line.
+  css-what: '>=8.1.0' # GHSA-4x64-245j-54h4 (structural-delimiter injection) + GHSA-2xp8-p559-r942 and
+  #                    GHSA-9j36-46c5-8qff (deep-nesting stack overflow in parse/stringify), all <8.1.0.
+  #                    No parent release reaches 8.x: css-select 4/5 and cheerio-select ask ^6, css-select 6
+  #                    (svgo) asks ^7. Build-time only (cheerio, renderkid, svgo); docs build verified on it.
 
 allowBuilds:
   core-js: true
