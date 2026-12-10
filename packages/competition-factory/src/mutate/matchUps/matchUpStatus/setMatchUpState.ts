@@ -1285,6 +1285,7 @@ function handleTeamAutoCalc({
   let unprojectedExit = false;
   let missingTeams: boolean | undefined;
   let autoCalcValue: true | undefined;
+  let unscored = false;
 
   // A score without sets (a record of how a level tie was decided, or the strings alone) keeps the dual's aggregate
   if (!enableAutoCalc && isPartialDualScore(params.score)) {
@@ -1315,6 +1316,7 @@ function handleTeamAutoCalc({
 
     const { projectedWinningSide, score } = projection;
     missingTeams = projection.missingTeams;
+    unscored = !!projection.unscored;
     dualWinningSideChange = projectedWinningSide !== existingDualMatchUpWinningSide;
 
     // if activeDownStream and dualWinningSideChange then disallow removal of autoCalc
@@ -1348,6 +1350,8 @@ function handleTeamAutoCalc({
         value: autoCalcValue,
       });
     }
+    // lines holding no result give the dual no score: the score it held (a hand-entered one, or a blank) is removed
+    if (unscored) delete matchUp.score;
     ensureSideLineUps({
       tournamentId: tournamentRecord?.tournamentId,
       inContextDualMatchUp: inContextMatchUp,
