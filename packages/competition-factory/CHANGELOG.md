@@ -8,7 +8,7 @@
 * **outcomes:** a result on a matchUp opposite a BYE, or on a line of a TEAM dual opposite one, is refused with ERR_INVALID_MATCHUP_STATUS under any scoring policy, including CANCELLED, ABANDONED and NOT_PLAYED. A stored one is written back to the BYE on the next setMatchUpStatus.
 * **outcome:** a line with no winner under a TEAM dual scored by hand no longer takes the dual's winner out of the next dual; the dual, the next dual and every other matchUp are unchanged by the line.
 * **hydration:** a hydrated TEAM dual side with no team carries no lineUp, and its lines name nobody there. 7.x showed a lineUp a departed team left stored on the side.
-* **outcome:** a TEAM line given a winningSide naming a dual side that holds no team is refused with ERR_MISSING_ASSIGNMENTS. 7.x accepted such an exit.
+* **outcome:** a TEAM line given a winningSide naming a dual side that holds no team is refused with ERR_MISSING_ASSIGNMENTS. 7.x accepted it.
 * **outcome:** a team taken out of a TEAM dual, leaving a side with no team, now clears every line result of that dual. 7.x kept those line results with nobody on the side.
 * **outcome:** a TO_BE_PLAYED clear of a TEAM dual now clears the results of its lines too, where 7.x left them decided.
 * **outcome:** a TEAM dual made a BYE by an outcome's cascade no longer keeps its lines' results; each line is cleared with the BYE.
@@ -27,7 +27,7 @@
 * **lucky-draw:** losers by walkover or default are not lucky-loser candidates ([#6999](https://github.com/CourtHive/competition-factory/issues/6999))
 * small defects found by the 8.0.0 documentation audit ([#7009](https://github.com/CourtHive/competition-factory/issues/7009))
 * **draws:** draw generation takes separate, sized id pools ([#7010](https://github.com/CourtHive/competition-factory/issues/7010))
-* contract rulings from the 8.0.0 documentation audit ([#7011](https://github.com/CourtHive/competition-factory/issues/7011))
+* contract decisions from the 8.0.0 documentation audit ([#7011](https://github.com/CourtHive/competition-factory/issues/7011))
 * hidden schedule time, object category ratings, docs-fences governor and tools errors ([#7012](https://github.com/CourtHive/competition-factory/issues/7012))
 * **scales:** read an object scale value only at its accessor; audit queue 3 small defects ([#7014](https://github.com/CourtHive/competition-factory/issues/7014))
 * scaledTeamAssignment's scaleAttributes.sortOrder must be 'ASC' or 'DESC' (the ASCENDING / DESCENDING sorting constants). ASCENDING now sorts ascending; pass DESCENDING for highest-first. Any other value is refused with INVALID_VALUES.
@@ -35,7 +35,7 @@
 * **query:** inContext: false reads filtered by contextFilters, readyToScore or hasParticipantsCount return stored matchUps; calls with
 * **categories:** CategoryEnum is AGE | RATING | BOTH (LEVEL is removed; use RATING). A category type outside it is refused with INVALID_VALUES by addEvent, modifyEvent, setTournamentCategories, a saved collection definition and the sanctioning event proposal writers.
 * **events:** addEvent refuses a category.type, surfaceCategory or eventLevel outside its vocabulary with INVALID_VALUES; modifyEvent refuses such a category.type. mocksEngine profiles carrying one are refused.
-* **draws:** those calls are refused where they reported success.
+* **draws:** removeDrawPositionAssignment with an entryStatus whose entry-status change is refused (for example destroyPair with ALTERNATE on a DOUBLES pair) now returns that refusal and writes nothing, where 7.x reported success over an emptied seat.
 * **privacy:** an individualParticipants list names each individual's attributes
 * **hydration:** name a TEAM round robin group's lines as their dual
 * **mocks:** generateEventWithDraw without a drawIndex prefixes its participant ids D-<n>-<idPrefix> instead of D-undefined-<idPrefix>.
@@ -51,21 +51,14 @@
 * **scales:** a ranking policy holding a per-win, capped, bonus, line, tie-win or quality-win value written as non-numeric text is refused with INVALID_VALUES; one written as numeric text scores as that number.
 * **draws:** tools.draws.getDrawTypeCoercion returns true, false or a number for an empty drawType, where it returned the empty string.
 * **scales:** a ranking policy holding a position award written as non-numeric text is refused with INVALID_VALUES where it was read as awarding nothing for that position.
-* **qualifying:** qualifying structures keep their stageSequence; entries follow a raised structure
 * **qualifying:** qualifying structures keep their stageSequence; entries follow a raised structure ([#6978](https://github.com/CourtHive/competition-factory/issues/6978))
 * **qualifying:** entries follow the structure an attachment raises
 * **qualifying:** a qualifying structure keeps its stageSequence when another is attached or removed
-* **types:** declare getMatchUpDependencies' matchUps as stored or hydrated
 * **types:** declare getMatchUpDependencies' matchUps as stored or hydrated ([#6974](https://github.com/CourtHive/competition-factory/issues/6974))
-* **qualifying:** parallel qualifying structures into one main round
 * **qualifying:** parallel qualifying structures into one main round ([#6973](https://github.com/CourtHive/competition-factory/issues/6973))
 * **qualifying:** attaching qualifying into a round whose qualifier positions are all fed, with participants placed, is refused with QUALIFYING_CAPACITY_EXCEEDED.
 * **qualifying:** two qualifying profiles resolving to the same roundTarget generate parallel qualifying structures instead of being refused with INVALID_VALUES.
-* **types:** declare getMatchUpDependencies' matchUps as stored or hydrated
-* **types:** type every public matchUp getter by the context it returns
 * **types:** type every public matchUp getter by the context it returns ([#6968](https://github.com/CourtHive/competition-factory/issues/6968))
-* **types:** type every public matchUp getter by the context it returns
-* decided behaviour for filters, timing, ratings, ingestion, entries and teams
 * decided behaviour for filters, timing, ratings, ingestion, entries and teams ([#6965](https://github.com/CourtHive/competition-factory/issues/6965))
 * **scheduling:** getProfileRounds no longer accepts withRoundId (a TypeScript caller passing it gets an excess-property error); its result is unchanged.
 * **scoring:** a game or tiebreak score outside the score domain (whole numbers from 0 unless a scoring policy or the draw's competitionProfile declares a scoreDomain) is refused by setMatchUpStatus with INVALID_SCORE.
@@ -76,11 +69,11 @@
 * **types:** resetScorecard no longer accepts matchUpStatus in its TypeScript parameters. It was never read.
 * **scheduling:** a seat a qualifier fills depends on the qualifying matchUps wherever getMatchUpDependencies is read (an unfilled seat on every matchUp of the linked qualifying round, a filled seat on the matchUp its qualifier won there), and every later matchUp inherits those edges. A draw passed alone follows its qualifying and round robin to playoff links, so addMatchUpScheduleItems, recorded start checks and getMatchUpScheduleBounds refuse or order by them with ANACHRONISM. 7.x accepted these.
 * **positions:** the emptied loser seat moves on at once after a replacement; a standing loser-seat BYE can no longer be removed directly.
-* **positions:** such placements, accepted before, are now refused with CONTRADICTORY_POSITION_ACTION.
+* **positions:** setPositionAssignments refuses a BYE or participant placed on a seat a pending matchUp still owes (a reserved, LOSER_DUE, WINNER_DUE or PARTICIPANT_DUE seat) with CONTRADICTORY_POSITION_ACTION, as assignDrawPosition does; 7.x accepted it.
 * **competitiveBands,rankings:** competitive band, set and point results change as described in the 8.0 migration notes linked to #6893; invalid ratings and ranking policies are refused.
 * **tally:** tallies of walkover duals no longer count their lines; a stored tally changes on the next re-tally of its structure.
-* **positions:** those writes, accepted before, are now refused with ERR_ACTIVE_DRAW_POSITION.
-* **positions:** such a matchUp no longer stays TO_BE_PLAYED until a later result settles the draw.
+* **positions:** once a BYE's opponent has played on from it (a later matchUp is active, or has a WALKOVER or DEFAULTED recorded), a direct write that would clear or replace the BYE is refused with ERR_ACTIVE_DRAW_POSITION; 7.x accepted it.
+* **positions:** a BYE placed beside a WALKOVER or DEFAULTED that is waiting for an opponent now carries the participant who exited on; that matchUp no longer stays TO_BE_PLAYED until a later result settles the draw.
 * getSetComplement's argument type no longer has a NoAD field; a TypeScript caller passing it in an object literal must drop it.
 * **api:** mintCollectionIds and extensionConstants DRAW_PROFILE, EVENT_PROFILE and RANKING_POINTS are removed.
 * **queries:** query results for published seeding, participant entries and matchUp filters change; see the 8.0 migration notes linked to #6891.
@@ -92,9 +85,9 @@
 * **api:** getMatchUpContextIds and getMatchUpsToSchedule are tools.matchUps reads; the registration helpers are engine routes again; getEligibleEvents is an eventGovernor query only; cleanExpiredMutationLocks is no longer on queryGovernor.
 * **venues:** a second availability window on one date is refused instead of stored.
 * mock league TEAM ids follow idPrefix; getStructureReports returns MISSING_TOURNAMENT_RECORD instead of MISSING_TOURNAMENT_ID.
-* **matchUpActions:** a policy that disables these line actions, or enables a list without them, no longer has them offered.
+* **matchUpActions:** on a TEAM line, ASSIGN, REMOVE_PARTICIPANT and REPLACE_PARTICIPANT obey the matchUpActions policy's enabledActions and disabledActions: a policy that disables them, or enables a list without them, no longer has them offered.
 * **events:** an invalid eventType now returns INVALID_EVENT_TYPE instead of being stored.
-* **positions:** these calls now return CONTRADICTORY_POSITION_ACTION instead of succeeding (or returning ERR_EXISTING_POSITION_ASSIGNMENT on the offer path).
+* **positions:** a direct BYE placement that would put a BYE beside a BYE at a WINNER link's source (assigning a BYE, removing or withdrawing with replaceWithBye, setPositionAssignments, positionSwap) returns CONTRADICTORY_POSITION_ACTION instead of succeeding (or returning ERR_EXISTING_POSITION_ASSIGNMENT on the offer path).
 * **query:** STALLED_POSITION is no longer reported for AD_HOC structures. See the 8.0 migration notes.
 * **positionActions:** positionActions no longer offers SEED_CASCADE when the applied positionActions policy omits it from enabledActions or lists it in disabledActions, including POLICY_POSITION_ACTIONS_NO_MOVEMENT. The default policy is unchanged.
 * **positions:** qualifierDrawPositionAssignment with no qualifyingParticipantId is refused with ERR_MISSING_PARTICIPANT_ID at a BYE seat and at a seat reserved for a qualifier, where 7.x returned success.
@@ -104,10 +97,10 @@
 * **positionActions:** positionActions offers REMOVE_SEED only where the structure holds a seed assignment for the seat's participant; it is no longer listed at unseeded seats. A BYE is no longer offered at a seat whose opponent in a matchUp feeding a WINNER link is already a BYE; direct calls are unchanged.
 * **matchUps:** removeMatchUpSideParticipant refuses with CANNOT_REMOVE_PARTICIPANTS, writing nothing, while the AD_HOC matchUp holds a result (a winningSide, a score or a completed status) and when the side holds no participant; REMOVE_PARTICIPANT is no longer offered on a matchUp with a winningSide.
 * **participants:** getParticipants lists a TEAM line scheduled with its own scheduledDate or scheduledTime at that time only in a player's scheduleItems, and scheduleAnalysis judges its conflicts there rather than at its dual's time; whether a walked-over or defaulted line was played is read from the line's own score.
-* **positions:** such a placement now places the awarded exit's loser in the loser link's target, where it used to leave that seat empty or give it a BYE.
-* **query:** getStructureInconsistencies and getDrawInconsistencies no longer report STALLED_POSITION in these cases, and such a draw is valid.
+* **positions:** a placement that advances a participant through BYEs into a WALKOVER or DEFAULTED recorded before they arrived now sends the participant who exited over the loser link, where it used to leave that seat empty or give it a BYE.
+* **query:** getStructureInconsistencies and getDrawInconsistencies no longer report STALLED_POSITION for a participant waiting on the winner of an exit awarded to an unplaced qualifier's seat, or for a first-round position of a DOUBLE_ELIMINATION main structure that a director fills; such a draw is valid.
 * **draws:** releasing a TEAM's drawPosition from an advanced matchUp removes that side's lineUp, and REMOVE_PARTICIPANT is not offered on a TEAM line that has a winningSide without a score.
-* **outcomes:** changing the winner of the matchUp that fed such an exit is refused with ERR_UNCHANGED_CANNOT_CHANGE_WINNING_SIDE, and clearing it is refused with ERR_INCOMPATIBLE_MATCHUP_STATUS; matchUpActions no longer offers CLEAR_SCORE there.
+* **outcomes:** once a WALKOVER or DEFAULTED recorded before the opponent arrived has been taken by that opponent, changing the winner of the matchUp that fed it is refused with ERR_UNCHANGED_CANNOT_CHANGE_WINNING_SIDE, and clearing it is refused with ERR_INCOMPATIBLE_MATCHUP_STATUS; matchUpActions no longer offers CLEAR_SCORE there.
 * **draws:** swapDrawPositionAssignments routes a round robin group's structureId through the group's container. It also sends on BYE crossings across WINNER links and the advancements of seats already decided.
 * **positions:** assignDrawPosition, alternateDrawPositionAssignment, luckyLoserDrawPositionAssignment and qualifierDrawPositionAssignment on a LADDER or AD_HOC structure refuse with INVALID_DRAW_POSITION where 7.x returned INVALID_MATCHUP.
 * **draws:** positional actions on a draw with a cross-structure WINNER link update the linked structure: a participant left beside a BYE crosses the link, and one replaced there, or by a corrected result, comes back out of the undecided target. A BYE sent into a round two links feed takes the seat left open, where 7.x overwrote the other link's participant or refused ERR_EXISTING_POSITION_ASSIGNMENT.
@@ -258,7 +251,6 @@
 * **catalogue:** add the @courthive/competition-catalogue package ([#6661](https://github.com/CourtHive/competition-factory/issues/6661)) ([536f839](https://github.com/CourtHive/competition-factory/commit/536f839b9ef472ee37d92651c28318cab0431d51))
 * **catalogue:** competitionFormat presets and named tie formats move to the catalogue ([#6663](https://github.com/CourtHive/competition-factory/issues/6663)) ([536f839](https://github.com/CourtHive/competition-factory/commit/536f839b9ef472ee37d92651c28318cab0431d51))
 * **catalogue:** name the catalogue's policies as templates, with provenance ([#6682](https://github.com/CourtHive/competition-factory/issues/6682)) ([536f839](https://github.com/CourtHive/competition-factory/commit/536f839b9ef472ee37d92651c28318cab0431d51))
-* **catalogue:** name the catalogue's policies as templates, with provenance ([#6682](https://github.com/CourtHive/competition-factory/issues/6682)) ([c08036d](https://github.com/CourtHive/competition-factory/commit/c08036d63f67c98517f97f7a531cbf4fb5084659))
 * **catalogue:** the core holds no catalogue; callers pass tieFormat and policy objects ([#6663](https://github.com/CourtHive/competition-factory/issues/6663)) ([536f839](https://github.com/CourtHive/competition-factory/commit/536f839b9ef472ee37d92651c28318cab0431d51))
 * **constants:** remove the availabilityConstants alias ([#6780](https://github.com/CourtHive/competition-factory/issues/6780)) ([1debed6](https://github.com/CourtHive/competition-factory/commit/1debed6ce62aac92bf30a038201ae27492e459eb))
 * **draws:** apply generated draw topology explicitly ([#6804](https://github.com/CourtHive/competition-factory/issues/6804)) ([69412c6](https://github.com/CourtHive/competition-factory/commit/69412c6704fd46272adcf91d1aebf8741cdf323b))
@@ -303,11 +295,9 @@
 * **publishing:** move isEmbargoed and getRoundVisibilityState to tools ([#6781](https://github.com/CourtHive/competition-factory/issues/6781)) ([ede2b5d](https://github.com/CourtHive/competition-factory/commit/ede2b5d8e8aabab1b17044546b37567c41807ed5))
 * **publishing:** retire three publishing governor queries ([#6759](https://github.com/CourtHive/competition-factory/issues/6759)) ([91f3403](https://github.com/CourtHive/competition-factory/commit/91f34039a7a0bb53bda69b7a22f25f14bf6e79ba))
 * **publishing:** withhold embargoed details when asOf is missing ([#6790](https://github.com/CourtHive/competition-factory/issues/6790)) ([f6975da](https://github.com/CourtHive/competition-factory/commit/f6975da33f9a2fee910ffc6d6a0d8612f4c444e9))
-* **qualifying:** parallel qualifying structures into one main round ([2b841ba](https://github.com/CourtHive/competition-factory/commit/2b841ba8f0822ec160b46c9e409e8f9ce8d64f36))
 * **qualifying:** parallel qualifying structures into one main round ([#6973](https://github.com/CourtHive/competition-factory/issues/6973)) ([2b841ba](https://github.com/CourtHive/competition-factory/commit/2b841ba8f0822ec160b46c9e409e8f9ce8d64f36))
 * **qualifying:** parallel qualifying structures share one qualifying pool ([3d28e68](https://github.com/CourtHive/competition-factory/commit/3d28e685584a9ee4801b0721131c7b1c17bb8660))
 * **qualifying:** position a chosen set of participants with automatedPositioning ([1d1b528](https://github.com/CourtHive/competition-factory/commit/1d1b5286a62754728308772d1b022c2f99119e61))
-* **qualifying:** position a chosen set of participants; participant, scale and draw position types ([2ffe5ae](https://github.com/CourtHive/competition-factory/commit/2ffe5ae71fa7e15ed1436dcd0638ad246046d973))
 * **qualifying:** position a chosen set of participants; participant, scale and draw position types ([#6976](https://github.com/CourtHive/competition-factory/issues/6976)) ([2ffe5ae](https://github.com/CourtHive/competition-factory/commit/2ffe5ae71fa7e15ed1436dcd0638ad246046d973))
 * **rankings:** retire the derived ranking and award point routes ([#6758](https://github.com/CourtHive/competition-factory/issues/6758)) ([4315a2b](https://github.com/CourtHive/competition-factory/commit/4315a2bcd8f9b3c61198b468fd3468f44310e104))
 * **ratings:** a ratings preset is passed as a policy object ([#6663](https://github.com/CourtHive/competition-factory/issues/6663)) ([536f839](https://github.com/CourtHive/competition-factory/commit/536f839b9ef472ee37d92651c28318cab0431d51))
@@ -399,14 +389,11 @@
 * **categories:** setTournamentCategories filters first, then refuses a kept category's type ([8938490](https://github.com/CourtHive/competition-factory/commit/89384908c257a78c4d45a929f3006774edf774be))
 * **competitiveBands,rankings:** one band resolution, tiebreak game once, line points by default, ranking and ratings policy refusals ([#6893](https://github.com/CourtHive/competition-factory/issues/6893)) ([28a6037](https://github.com/CourtHive/competition-factory/commit/28a603706e8b1693ecafbc4ecb99e9bce57f08f6))
 * **competitiveBands:** a nearer policy without profileBands does not hide a farther one ([#6921](https://github.com/CourtHive/competition-factory/issues/6921)) ([bffad01](https://github.com/CourtHive/competition-factory/commit/bffad0139124a6e9e3650c6be46b19f46fb5a5b7))
-* contract rulings from the 8.0.0 documentation audit ([#7011](https://github.com/CourtHive/competition-factory/issues/7011)) ([8e451db](https://github.com/CourtHive/competition-factory/commit/8e451db3c6949e0b04e4e6bfe9ed593e8c5e2c23))
-* decided behaviour for filters, timing, ratings, ingestion, entries and teams ([f3537ad](https://github.com/CourtHive/competition-factory/commit/f3537ad95dc3deb5acd35808271a2acc3ff3fb70))
+* contract decisions from the 8.0.0 documentation audit ([#7011](https://github.com/CourtHive/competition-factory/issues/7011)) ([8e451db](https://github.com/CourtHive/competition-factory/commit/8e451db3c6949e0b04e4e6bfe9ed593e8c5e2c23))
 * decided behaviour for filters, timing, ratings, ingestion, entries and teams ([#6965](https://github.com/CourtHive/competition-factory/issues/6965)) ([f3537ad](https://github.com/CourtHive/competition-factory/commit/f3537ad95dc3deb5acd35808271a2acc3ff3fb70))
 * **double-elimination:** a Backdraw that sends nobody sends a BYE into the Main final ([#6877](https://github.com/CourtHive/competition-factory/issues/6877)) ([42481d0](https://github.com/CourtHive/competition-factory/commit/42481d089bf915a7752da806e8dbf054fcc9b8a9))
-* draft positions, structures, matchUp queries, scores, time items and engine state ([96412ad](https://github.com/CourtHive/competition-factory/commit/96412adbf5f12d18eca6334b7014dc837a38a6a3))
 * draft positions, structures, matchUp queries, scores, time items and engine state ([#6962](https://github.com/CourtHive/competition-factory/issues/6962)) ([96412ad](https://github.com/CourtHive/competition-factory/commit/96412adbf5f12d18eca6334b7014dc837a38a6a3))
 * **draft:** validate every placement before resolving and keep earlier tiers in the report ([d2f62a8](https://github.com/CourtHive/competition-factory/commit/d2f62a890871996715b9c2be51e141027fe09370))
-* draw definition mutations, ranking policies and tools; types ([28d99dd](https://github.com/CourtHive/competition-factory/commit/28d99dd6527d9facfdebe7ec362719ee6a843aaa))
 * draw definition mutations, ranking policies and tools; types ([#6982](https://github.com/CourtHive/competition-factory/issues/6982)) ([28d99dd](https://github.com/CourtHive/competition-factory/commit/28d99dd6527d9facfdebe7ec362719ee6a843aaa))
 * **drawDefinitions:** an omitted qualifying roundTarget means round 1 ([#6943](https://github.com/CourtHive/competition-factory/issues/6943)) ([7f33dcb](https://github.com/CourtHive/competition-factory/commit/7f33dcbd96b87594072310d585e3c1c4b4a2dce7))
 * **drawDefinitions:** correct draw generation setup for entries, types, formats and policies ([fb6038c](https://github.com/CourtHive/competition-factory/commit/fb6038c3583c284dcaad6cf121e3f3503c5d6d1d))
@@ -437,7 +424,6 @@
 * **draws:** name the replacement newParticipantId in REPLACE_PARTICIPANT ([#6847](https://github.com/CourtHive/competition-factory/issues/6847)) ([c8c1ad3](https://github.com/CourtHive/competition-factory/commit/c8c1ad3f2a8c2fad9281fac06d22c79328bb33d7))
 * **draws:** offer a TEAM line removal only where it is accepted ([#6862](https://github.com/CourtHive/competition-factory/issues/6862)) ([dc6dc9e](https://github.com/CourtHive/competition-factory/commit/dc6dc9e067c46ea8290e449c4ac689067a369cc8))
 * **draws:** place a round robin's ad hoc playoff group by WIN_RATIO ([abf074d](https://github.com/CourtHive/competition-factory/commit/abf074d05b7195d4e53354d15ae230c4835c175e))
-* **draws:** place a round robin's ad hoc playoff group by WIN_RATIO ([76ee823](https://github.com/CourtHive/competition-factory/commit/76ee82338b02138bd945f3f70ac740bb3e63eeeb))
 * **draws:** recover the pending feeder from an imported side position ([#6750](https://github.com/CourtHive/competition-factory/issues/6750)) ([ec346ac](https://github.com/CourtHive/competition-factory/commit/ec346accffa39a20b904d56d02ed6ac906650300))
 * **draws:** refuse a BYE on a drawPosition its structure does not have ([#6811](https://github.com/CourtHive/competition-factory/issues/6811)) ([9050cd9](https://github.com/CourtHive/competition-factory/commit/9050cd94b20c2a4dfd908a89d06d8c966101e8d2))
 * **draws:** refuse a finishingPositionLimit below a round's lowest position ([bbf32a7](https://github.com/CourtHive/competition-factory/commit/bbf32a76f436e6af084cb096814c2c175ef45c88))
@@ -449,7 +435,6 @@
 * **draws:** return a refused BYE withdrawal from a double exit's unwind ([51b0da5](https://github.com/CourtHive/competition-factory/commit/51b0da5bd68467f0bb755c1c92351102c5fab860))
 * **draws:** send PAGE_PLAYOFF BYE advancements across their links ([#6850](https://github.com/CourtHive/competition-factory/issues/6850)) ([1525fc1](https://github.com/CourtHive/competition-factory/commit/1525fc1893063af7d609f1df2671f5291e533e87))
 * **draws:** skip a loser seat the target structure does not hold in a double exit's unwind ([674aa4e](https://github.com/CourtHive/competition-factory/commit/674aa4e644cec1b0ec67105e6909ea6471b50587))
-* **draws:** skip a loser seat the target structure does not hold in a double exit's unwind ([5f81a70](https://github.com/CourtHive/competition-factory/commit/5f81a70b4647e4ed5f419619932547d607cfceb1))
 * **draws:** swap a BYE with a seat that holds no participant ([#6842](https://github.com/CourtHive/competition-factory/issues/6842)) ([523a6c1](https://github.com/CourtHive/competition-factory/commit/523a6c1977273122e73773ef2c9e4ba333caeed5))
 * eight scheduling and publishing runtime defects ([#6787](https://github.com/CourtHive/competition-factory/issues/6787)) ([e756eb2](https://github.com/CourtHive/competition-factory/commit/e756eb2bf1654196adf5a7037fa5eb3be5ada6fe))
 * **engines:** return the caught error from a throwing matchUpEngine method ([cc4fda9](https://github.com/CourtHive/competition-factory/commit/cc4fda9aad8c65bbb0686dee49a7cf31c3d5dc12))
@@ -465,14 +450,12 @@
 * **entries:** type the event-scope refusal arguments without a key literal ([6b1553b](https://github.com/CourtHive/competition-factory/commit/6b1553b106512b491eb3ba238766c0bfa85b26c9))
 * **events:** an eventType outside EventTypeEnum is refused ([#6887](https://github.com/CourtHive/competition-factory/issues/6887)) ([571af39](https://github.com/CourtHive/competition-factory/commit/571af39f02f9d0d6d3c22e21cd19b3d6b5e2a8a4))
 * **events:** check a TEAM category against every tieFormat the event holds ([5a40f2d](https://github.com/CourtHive/competition-factory/commit/5a40f2dbf1af7ecca2b817544d798a14c14ead63))
-* **events:** check a TEAM category against every tieFormat the event holds ([cd68616](https://github.com/CourtHive/competition-factory/commit/cd68616ab7cdefc5a2ab3d1ba898d934e68cfc0b))
 * **events:** event info reads an event's ball type from its category ([ffb500e](https://github.com/CourtHive/competition-factory/commit/ffb500e9403882be681dfc09f02a026a9b621f3c))
 * **events:** keep a ranking of 0 in getEvents scale values ([a799977](https://github.com/CourtHive/competition-factory/commit/a7999773176686e39921efbe8f73fcb3fe380f01))
 * **events:** leave the caller's displaySettings unchanged in setEventDisplay ([110b977](https://github.com/CourtHive/competition-factory/commit/110b97721b69a0d3ae7d114c86827d0b2aeaed3d))
 * **events:** refuse a category type, surfaceCategory or eventLevel outside its vocabulary ([275880e](https://github.com/CourtHive/competition-factory/commit/275880eea70dce8c956df588f054e9964c5b0dc5))
 * **events:** validate eventOtherIds on events, sanctioning proposals and activation ([#6992](https://github.com/CourtHive/competition-factory/issues/6992)) ([8e451db](https://github.com/CourtHive/competition-factory/commit/8e451db3c6949e0b04e4e6bfe9ed593e8c5e2c23))
 * **exitPropagation:** a TEAM exit waiting for its opponent sends the team on ([e19c947](https://github.com/CourtHive/competition-factory/commit/e19c9473b1e9a5d511ac6e07240ec952888e3241))
-* **exitPropagation:** a TEAM exit waiting for its opponent sends the team on ([21e467e](https://github.com/CourtHive/competition-factory/commit/21e467e709b3f9afc08b00dfd9cb61e0fbd16563))
 * **exits:** accept an offered EXIT on a fed seat before the opponent arrives ([#6843](https://github.com/CourtHive/competition-factory/issues/6843)) ([c7887f1](https://github.com/CourtHive/competition-factory/commit/c7887f17dca8958cdeb000ed0336074891be27c0))
 * **filters:** match stage sequences numerically, keep allocated court matches, find untagged groups ([a2e0581](https://github.com/CourtHive/competition-factory/commit/a2e05815461fec6f72fc23287820be82b16601e5))
 * **filters:** treat zero stage sequence, round target, round number and position as values ([1235487](https://github.com/CourtHive/competition-factory/commit/1235487fdd555a68374de997fcceb2a165b8d2fd))
@@ -496,7 +479,6 @@
 * **integrity:** count in-progress matches before reporting a stalled position ([#6754](https://github.com/CourtHive/competition-factory/issues/6754)) ([c7db429](https://github.com/CourtHive/competition-factory/commit/c7db429496fd35b8d8d80897e2b50e2caef5dced))
 * **ladder:** make dynamic the default rating mode for a rating ladder ([#6996](https://github.com/CourtHive/competition-factory/issues/6996)) ([8e451db](https://github.com/CourtHive/competition-factory/commit/8e451db3c6949e0b04e4e6bfe9ed593e8c5e2c23))
 * **ladder:** scoring a challenge never rewrites the standing ([#6879](https://github.com/CourtHive/competition-factory/issues/6879)) ([1ad979e](https://github.com/CourtHive/competition-factory/commit/1ad979eef108e320b9f2bc39629bd1bc093250e2))
-* latent defects across entries, venues, scheduling, ingestion, scoring and engines ([c938409](https://github.com/CourtHive/competition-factory/commit/c938409a3443922c6d62e129152439239b6d81f1))
 * latent defects across entries, venues, scheduling, ingestion, scoring and engines ([#6963](https://github.com/CourtHive/competition-factory/issues/6963)) ([c938409](https://github.com/CourtHive/competition-factory/commit/c938409a3443922c6d62e129152439239b6d81f1))
 * **lineups:** refuse an unknown teamParticipantId in assignTieMatchUpParticipantId ([9b10135](https://github.com/CourtHive/competition-factory/commit/9b10135232ba5866a221b287cadc6f9692d57235))
 * **lucky-draw:** losers by walkover or default are not lucky-loser candidates ([#6999](https://github.com/CourtHive/competition-factory/issues/6999)) ([8e451db](https://github.com/CourtHive/competition-factory/commit/8e451db3c6949e0b04e4e6bfe9ed593e8c5e2c23))
@@ -611,12 +593,10 @@
 * **positions:** refuse unknown or unentered participants, place groups via container ([#6841](https://github.com/CourtHive/competition-factory/issues/6841)) ([c18872b](https://github.com/CourtHive/competition-factory/commit/c18872bbca433636e27def1eaa21a95bdf46c185))
 * **positions:** setPositionAssignments refuses a BYE or participant on a seat a pending matchUp owes ([#6899](https://github.com/CourtHive/competition-factory/issues/6899)) ([6068e3e](https://github.com/CourtHive/competition-factory/commit/6068e3e8f91f217890fd4031069b780a6dd48ff2))
 * **positions:** setPositionAssignments sends a BYE's advancement across a WINNER link ([#6894](https://github.com/CourtHive/competition-factory/issues/6894)) ([c4f4717](https://github.com/CourtHive/competition-factory/commit/c4f471710cb101af4de83ee838cb8a607f7c1c2f))
-* privacy, categories, generators, matchUp status flow and TEAM lines; types ([75fdfc6](https://github.com/CourtHive/competition-factory/commit/75fdfc68d8aa6b3a051e809a00f2b7e89501d806))
 * privacy, categories, generators, matchUp status flow and TEAM lines; types ([#6983](https://github.com/CourtHive/competition-factory/issues/6983)) ([75fdfc6](https://github.com/CourtHive/competition-factory/commit/75fdfc68d8aa6b3a051e809a00f2b7e89501d806))
 * **privacy:** a pair's denial wins over an individualParticipants list ([64a3e0a](https://github.com/CourtHive/competition-factory/commit/64a3e0a3492bcd548c777567753432e37f41e836))
 * **privacy:** an individualParticipants list names each individual's attributes ([cab1008](https://github.com/CourtHive/competition-factory/commit/cab1008cbcc289da7516df9696ea16346be026ea))
 * **privacy:** individualParticipants true filters individuals by the pair's template ([98e8f5e](https://github.com/CourtHive/competition-factory/commit/98e8f5e2b6698cd34d0cae745ef67f7630ea7fde))
-* published type corrections, participant and entry validation, venue and tool fixes ([de11cc9](https://github.com/CourtHive/competition-factory/commit/de11cc9b7aa931c5b9202e9e7256bbca5923755f))
 * published type corrections, participant and entry validation, venue and tool fixes ([#6964](https://github.com/CourtHive/competition-factory/issues/6964)) ([de11cc9](https://github.com/CourtHive/competition-factory/commit/de11cc9b7aa931c5b9202e9e7256bbca5923755f))
 * **publishing:** agree draw status flags across profiles and harden draw analysis ([0a1279f](https://github.com/CourtHive/competition-factory/commit/0a1279f5ac03f4b0ef758ba56343feb7af9e095b))
 * **publishing:** no stage key for a stage-less structure; type the extractors (implicit any to the frozen reference) ([317d93a](https://github.com/CourtHive/competition-factory/commit/317d93a579f2d154806942b10e2ef6c873460729))
@@ -628,9 +608,7 @@
 * **qualifying:** a round stays closed after a parallel qualifying structure is removed ([63023fe](https://github.com/CourtHive/competition-factory/commit/63023fe92c8349bf212fecbc87bd4ad845d11afb))
 * **qualifying:** entries follow the structure an attachment raises ([cdffdf5](https://github.com/CourtHive/competition-factory/commit/cdffdf5eacd7336d4df0c8aa59463552a74e2f2b))
 * **qualifying:** positions vacated in a placed main are room for another qualifying structure ([e387719](https://github.com/CourtHive/competition-factory/commit/e387719d1cf532891eada7d6feccc37d5c47dd94))
-* **qualifying:** qualifying structures keep their stageSequence; entries follow a raised structure ([513446f](https://github.com/CourtHive/competition-factory/commit/513446f31fa1888183124cc1d855038022680651))
 * **qualifying:** qualifying structures keep their stageSequence; entries follow a raised structure ([#6978](https://github.com/CourtHive/competition-factory/issues/6978)) ([513446f](https://github.com/CourtHive/competition-factory/commit/513446f31fa1888183124cc1d855038022680651))
-* **qualifying:** vacated main positions are qualifying room; draw definition query fixes and types ([226f69f](https://github.com/CourtHive/competition-factory/commit/226f69f13678ed991248eacfa6faabfb1254ffbc))
 * **qualifying:** vacated main positions are qualifying room; draw definition query fixes and types ([#6981](https://github.com/CourtHive/competition-factory/issues/6981)) ([226f69f](https://github.com/CourtHive/competition-factory/commit/226f69f13678ed991248eacfa6faabfb1254ffbc))
 * **queries:** published seeding names, RR standings in participant views, matchUp filters ([#6891](https://github.com/CourtHive/competition-factory/issues/6891)) ([a2d20df](https://github.com/CourtHive/competition-factory/commit/a2d20df7aaa4aedd6ac79dfa47008b21459bff66))
 * **query:** a seat awaiting assignment is not a stalled position ([#6846](https://github.com/CourtHive/competition-factory/issues/6846)) ([57112a7](https://github.com/CourtHive/competition-factory/commit/57112a7b9ed2f0151184b90790688fde55e1e029))
@@ -644,7 +622,6 @@
 * **ratings:** judge predictive accuracy on numeric ratings and keep zero elo as a rating ([00a361b](https://github.com/CourtHive/competition-factory/commit/00a361b6e0265487cd814360f94eba29395be34f))
 * **ratings:** reflect an inverted scale about its midpoint in both conversions ([51f361c](https://github.com/CourtHive/competition-factory/commit/51f361cc4f0e6493d95c17a2da51011c3ff66aec))
 * **ratings:** validate and commit scale item batches atomically ([#6799](https://github.com/CourtHive/competition-factory/issues/6799)) ([d52cd89](https://github.com/CourtHive/competition-factory/commit/d52cd890b0dbafada633ea19891c733c93e14b35))
-* refuse eventless draw mocks and non-numeric set scores; types for engine state and seeding ([2826c59](https://github.com/CourtHive/competition-factory/commit/2826c59b697b8d37928e0a98ca3752e7234b6134))
 * refuse eventless draw mocks and non-numeric set scores; types for engine state and seeding ([#7004](https://github.com/CourtHive/competition-factory/issues/7004)) ([2826c59](https://github.com/CourtHive/competition-factory/commit/2826c59b697b8d37928e0a98ca3752e7234b6134))
 * **release:** release-prep fixes found by a release rehearsal ([#6918](https://github.com/CourtHive/competition-factory/issues/6918)) ([0cca219](https://github.com/CourtHive/competition-factory/commit/0cca219e718989bfb710c9a1e574bff9162f7a9d))
 * **reports:** refuse an unknown reportId properly and skip draws with no structures ([#6785](https://github.com/CourtHive/competition-factory/issues/6785)) ([6367f36](https://github.com/CourtHive/competition-factory/commit/6367f363bae81792d85af9755b2897cf61c6e7f4))
@@ -679,10 +656,7 @@
 * **scheduling:** compare tournament dates by day and read play times alike ([13e693f](https://github.com/CourtHive/competition-factory/commit/13e693f3db24def1b51e3d8c80ad017052f32c78))
 * **scheduling:** count an explicit 0 as a schedule value in hasSchedule ([3822a66](https://github.com/CourtHive/competition-factory/commit/3822a661facfb329c8b7be039a83db9bfd9c9f6d))
 * **scheduling:** date an undecided TEAM dual from its first score and its own result from the call ([#6845](https://github.com/CourtHive/competition-factory/issues/6845)) ([8f08424](https://github.com/CourtHive/competition-factory/commit/8f084246da3cf2808cc765e5a87b27dbb558fc1c))
-* **scheduling:** getMatchUpDependencies reads a named draw's participant dependencies ([dafd5fd](https://github.com/CourtHive/competition-factory/commit/dafd5fdb65299cc6f1acac4f77734456193dea93))
 * **scheduling:** getMatchUpDependencies reads a named draw's participant dependencies ([#6971](https://github.com/CourtHive/competition-factory/issues/6971)) ([2358ce2](https://github.com/CourtHive/competition-factory/commit/2358ce27f1e877e2e590fe0d59c54bb712d2a90b))
-* **scheduling:** give generated courts ids so court-less bookings are placed ([7fe39dd](https://github.com/CourtHive/competition-factory/commit/7fe39dd266fc0f37bc376640bf911212f56619c2))
-* **scheduling:** give generated courts ids so court-less bookings are placed ([2252b64](https://github.com/CourtHive/competition-factory/commit/2252b646b8ff543c0b2aad1c4ce8a6181a28d3d9))
 * **scheduling:** give generated courts ids so court-less bookings are placed ([#7003](https://github.com/CourtHive/competition-factory/issues/7003)) ([7fe39dd](https://github.com/CourtHive/competition-factory/commit/7fe39dd266fc0f37bc376640bf911212f56619c2))
 * **scheduling:** omit inherited draw timings from booking views ([#6831](https://github.com/CourtHive/competition-factory/issues/6831)) ([5357eef](https://github.com/CourtHive/competition-factory/commit/5357eefa4776c3069eb44cd19b0dc790b683224c))
 * **scheduling:** order rounds by the stored profile and report round counts and timing truly ([39fbb83](https://github.com/CourtHive/competition-factory/commit/39fbb83fd9ce9985c3d04dbc856cd7e138ae3d96))
@@ -693,8 +667,6 @@
 * **scheduling:** repair schedule queries, profile rounds and court checks ([e8d7c09](https://github.com/CourtHive/competition-factory/commit/e8d7c09d01d55d44f1dedcff6da98b0118190ee2))
 * **scheduling:** sort a round the scheduling profile does not list after every profiled round ([8f75118](https://github.com/CourtHive/competition-factory/commit/8f7511850ff279c5eab5c245dea3a5c5fedeb8ee))
 * **scoring:** a generated draw takes the scoring policy's defaultMatchUpFormat ([#6890](https://github.com/CourtHive/competition-factory/issues/6890)) ([3b0ccfb](https://github.com/CourtHive/competition-factory/commit/3b0ccfb4d0d9fdc7ac398807ebeb32d3c706f75b))
-* **scoring:** a keyed result always states whether it updated, and never an empty status ([3637309](https://github.com/CourtHive/competition-factory/commit/3637309ed40fa284a07397598f5256136b1c979f))
-* **scoring:** a keyed result always states whether it updated, and never an empty status ([2f8af82](https://github.com/CourtHive/competition-factory/commit/2f8af823a5ab2d36bbf25846fb65201df525fde8))
 * **scoring:** a keyed result always states whether it updated, and never an empty status ([#6977](https://github.com/CourtHive/competition-factory/issues/6977)) ([3637309](https://github.com/CourtHive/competition-factory/commit/3637309ed40fa284a07397598f5256136b1c979f))
 * **scoring:** accept zero scores and keep caller sets intact in score entry ([73911dd](https://github.com/CourtHive/competition-factory/commit/73911dd3adfcb710e8ebdc5b189f821ce4d39e95))
 * **scoring:** check a dual's tally before updateTieMatchUpScore writes the dual ([f6eb43f](https://github.com/CourtHive/competition-factory/commit/f6eb43f7ab9097f2f3d20d0695f7ab607d65d9a3))
@@ -707,7 +679,6 @@
 * **scoring:** refuse a set or tiebreak score that is not a number in submitScoreChange ([011b0e3](https://github.com/CourtHive/competition-factory/commit/011b0e3d3c5ed70b703a3f7f339cb574cfbaf998))
 * **scoring:** refuse invalid winning sides and keep score details through rendering ([d0b6716](https://github.com/CourtHive/competition-factory/commit/d0b6716fcd4511edb038cd5acd6f49f991377d4f))
 * **scoring:** reverse a score without sets instead of throwing ([#6788](https://github.com/CourtHive/competition-factory/issues/6788)) ([4984edb](https://github.com/CourtHive/competition-factory/commit/4984edb80f70b710beef5d6f0e1f1a72053d9d7e))
-* seeding and bulk scheduling refusals; types for engines, state, scheduling and scoring ([b471c84](https://github.com/CourtHive/competition-factory/commit/b471c84cf7ad73c330cabc11d606037b4b97f296))
 * seeding and bulk scheduling refusals; types for engines, state, scheduling and scoring ([#7002](https://github.com/CourtHive/competition-factory/issues/7002)) ([b471c84](https://github.com/CourtHive/competition-factory/commit/b471c84cf7ad73c330cabc11d606037b4b97f296))
 * **seeding:** accept a positioning string wherever a seeding profile is positioned from ([8b337bd](https://github.com/CourtHive/competition-factory/commit/8b337bd42f4fc32a8eb8dcc74d0cd09e09dcb5e0))
 * **seeding:** an event seed value is not shown when seeding is published for named draws ([7cd97eb](https://github.com/CourtHive/competition-factory/commit/7cd97eb5ad1f5ddee87850ab45cc15b5482a5e31))
@@ -718,7 +689,6 @@
 * small defects found by the 8.0.0 documentation audit ([#7009](https://github.com/CourtHive/competition-factory/issues/7009)) ([8e451db](https://github.com/CourtHive/competition-factory/commit/8e451db3c6949e0b04e4e6bfe9ed593e8c5e2c23))
 * **standings:** keep round robin sets share, completion and pressure places consistent ([909965f](https://github.com/CourtHive/competition-factory/commit/909965f0c9d7126232ce0d841a520b6b7afb6152))
 * **standings:** refuse a perPlayer below the matchUps a participant has counted ([23eb677](https://github.com/CourtHive/competition-factory/commit/23eb6778296e037144ec0dd6f6e3f16d1d7389a0))
-* stored reads stay stored; aggregated tie formats keep each matchUp's own ([6d76917](https://github.com/CourtHive/competition-factory/commit/6d76917e8fff0183fbcf5319eb76ed65adc36c96))
 * stored reads stay stored; aggregated tie formats keep each matchUp's own ([#6987](https://github.com/CourtHive/competition-factory/issues/6987)) ([6d76917](https://github.com/CourtHive/competition-factory/commit/6d76917e8fff0183fbcf5319eb76ed65adc36c96))
 * **structures:** getPositionAssignments returns copies of a structure's assignments ([fe023ee](https://github.com/CourtHive/competition-factory/commit/fe023ee04af41631ace7a785e267e6676341c3ff))
 * **structures:** keep rubbers with their dual and refuse a draw listed in two flights ([6c4a550](https://github.com/CourtHive/competition-factory/commit/6c4a55095e084ab738290a5bc8ff2d9def7b26bc))
@@ -730,7 +700,6 @@
 * **team:** refuse an unrecognised collection gender in line-ups and generated events ([0ec6142](https://github.com/CourtHive/competition-factory/commit/0ec614233d387eeaf3a3bee596be40110187b6f5))
 * **test-harness:** tighten draw test primitives and repair shared test fixtures ([4877dc5](https://github.com/CourtHive/competition-factory/commit/4877dc502abd32684f262463f3b96389ec2eb1c9))
 * **tie-formats:** count a collection with no value as worth nothing in compareTieFormats ([d6ac445](https://github.com/CourtHive/competition-factory/commit/d6ac4457ad1718d5ce471afbea164774ffd03f01))
-* **tie-formats:** resolve an aggregated draw's tieFormat; compare unvalued collections ([ae9f949](https://github.com/CourtHive/competition-factory/commit/ae9f949494bf754961677fd7ba6c19134a063222))
 * **tie-formats:** resolve an aggregated draw's tieFormat; compare unvalued collections ([#7001](https://github.com/CourtHive/competition-factory/issues/7001)) ([ae9f949](https://github.com/CourtHive/competition-factory/commit/ae9f949494bf754961677fd7ba6c19134a063222))
 * **tie-formats:** resolve an aggregated draw's tieFormatId against its event ([32ae1ad](https://github.com/CourtHive/competition-factory/commit/32ae1adc1ca3035eeed4751a9330b29f5d55d9cd))
 * **tieFormat:** aggregateTieFormats names each matchUp's draw and structure in its notices ([9740301](https://github.com/CourtHive/competition-factory/commit/9740301bcdb176c9d86371b96aee2243015e0ff2))
@@ -764,8 +733,6 @@
 * **tournaments:** keep tournament dates as calendar days and undated windows in one form ([ba5ea1e](https://github.com/CourtHive/competition-factory/commit/ba5ea1ebf8e562761d4b61d249f2ee7264661583))
 * **types:** correct published result types to describe what the runtime returns ([b47797b](https://github.com/CourtHive/competition-factory/commit/b47797b573def81109919aa415da8817a6e1b2a2))
 * **types:** declare analysis scores, scheduled matchUps, team results and timing as they are ([008d746](https://github.com/CourtHive/competition-factory/commit/008d746670c19ebdb778de188ca5774029247010))
-* **types:** declare getMatchUpDependencies' matchUps as stored or hydrated ([8c2b933](https://github.com/CourtHive/competition-factory/commit/8c2b9331b5a6c9c21ea79e6c666a95857b61bae5))
-* **types:** declare getMatchUpDependencies' matchUps as stored or hydrated ([67344b4](https://github.com/CourtHive/competition-factory/commit/67344b4cadf4753d38f340939831eb45df645684))
 * **types:** declare getMatchUpDependencies' matchUps as stored or hydrated ([#6974](https://github.com/CourtHive/competition-factory/issues/6974)) ([8c2b933](https://github.com/CourtHive/competition-factory/commit/8c2b9331b5a6c9c21ea79e6c666a95857b61bae5))
 * **types:** declare the draw generation args a draw is generated with ([9d79b40](https://github.com/CourtHive/competition-factory/commit/9d79b40bf6d9132e1fe753701759d6ff038e65b2))
 * **types:** declare the mock category's rankingRange and ratingAttributes ([6878a42](https://github.com/CourtHive/competition-factory/commit/6878a42f76aa8c58074beb001fc665772736ec8a))
@@ -775,8 +742,6 @@
 * **types:** drop resetScorecard's unread matchUpStatus parameter ([#6920](https://github.com/CourtHive/competition-factory/issues/6920)) ([d99a5e1](https://github.com/CourtHive/competition-factory/commit/d99a5e1a1a2d92c6c0baab4ed5b96aa70cfb9ca5))
 * **types:** put the primary overload last so ReturnType names the real result ([#6837](https://github.com/CourtHive/competition-factory/issues/6837)) ([43e3fe2](https://github.com/CourtHive/competition-factory/commit/43e3fe282547a1ab38a4405045b07934f65c69f0))
 * **types:** require structureId and drawPosition for luckyLoserDrawPositionAssignment ([dccd5cb](https://github.com/CourtHive/competition-factory/commit/dccd5cbfbed7b47d4108b6c50d0f027c20135c46))
-* **types:** type every public matchUp getter by the context it returns ([036376d](https://github.com/CourtHive/competition-factory/commit/036376d3b7237f7df8bcfe9fd1b98d2defedf35f))
-* **types:** type every public matchUp getter by the context it returns ([7cc19f2](https://github.com/CourtHive/competition-factory/commit/7cc19f25e9870b6fdc50e7316de3b43fb6bf67c5))
 * **types:** type every public matchUp getter by the context it returns ([#6968](https://github.com/CourtHive/competition-factory/issues/6968)) ([036376d](https://github.com/CourtHive/competition-factory/commit/036376d3b7237f7df8bcfe9fd1b98d2defedf35f))
 * **types:** type participantScheduledMatchUps by the matchUps it is given ([4e25c4a](https://github.com/CourtHive/competition-factory/commit/4e25c4ad79e8e486774f47a4980b0f427e7613ec))
 * **types:** type team line awards and privacy-stripped group entries as returned ([#6948](https://github.com/CourtHive/competition-factory/issues/6948)) ([62d47a6](https://github.com/CourtHive/competition-factory/commit/62d47a6109d2ff41eeb2d8501b713e308b1f5ab1))
@@ -788,12 +753,6 @@
 * **venues:** plan addCourts in every record before storing, without consuming courtIds ([f3c75a5](https://github.com/CourtHive/competition-factory/commit/f3c75a5a1730b92fa96c637f2706ea0a4b1fd590))
 * **venues:** store an explicit 0 or false court attribute when adding a court ([170fc32](https://github.com/CourtHive/competition-factory/commit/170fc3276a246caca83b612b379f4412b9613ef8))
 * verify snapshot rebuild positions and replay directives ([#6749](https://github.com/CourtHive/competition-factory/issues/6749)) ([9f01084](https://github.com/CourtHive/competition-factory/commit/9f01084d1024ad25ee2e0d578702758e2364b60d))
-
-
-### Performance
-
-* **outcomes:** read stored BYEs before reconcileByeResults hydrates ([0c5256a](https://github.com/CourtHive/competition-factory/commit/0c5256a63906f9722e4c091c03e0c06cda536159))
-* **participants:** drop resolveParticipantRemoval's dead hydrated-draws position check ([#6702](https://github.com/CourtHive/competition-factory/issues/6702)) ([320cfb2](https://github.com/CourtHive/competition-factory/commit/320cfb255cb1f225a5d4e782c7cfa4d0fa40b4b7))
 
 
 ### Documentation
