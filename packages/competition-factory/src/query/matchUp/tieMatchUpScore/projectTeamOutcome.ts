@@ -1,18 +1,28 @@
+import { getPositionAssignments } from '@Query/drawDefinition/positionsGetter';
 import { generateTieMatchUpScore } from './generateTieMatchUpScore';
 import { isAdHoc } from '@Query/drawDefinition/isAdHoc';
-import { getPositionAssignments } from '@Query/drawDefinition/positionsGetter';
+import { linesHoldResult } from './linesHoldResult';
 import { isDoubleExit } from '@Validators/isExit';
 import type { MatchUpStatusUnion, Score } from '@Types/tournamentTypes';
 
-/** An explicit double exit withdraws both teams and keeps the score allowed by the requested status. */
+/**
+ * The winner and score a dual's lines give it when its auto-calc is enabled. An explicit double exit withdraws both
+ * teams and keeps the score allowed by the requested status.
+ *
+ * A DUAL WHOSE LINES HOLD NO RESULT PROJECTS NO SCORE (`unscored`). Its tally reads 0-0, and written as the dual's
+ * score it left a dual to be played carrying 0-0, where a dual never touched holds none. Its score is removed instead,
+ * as a line's tally removes it when it leaves the dual with no result (`updateTieMatchUpScore`).
+ */
 export function projectTeamOutcome(
   args: Parameters<typeof generateTieMatchUpScore>[0],
   request: { matchUpStatus?: MatchUpStatusUnion; score?: Score },
-) {
+): { missingTeams: boolean; projectedWinningSide?: number; score?: Score; unscored?: true } {
   const missingTeams = !bothTeamsAssigned(args);
   if (isDoubleExit(request.matchUpStatus))
     return { missingTeams, projectedWinningSide: undefined, score: request.score };
   const { winningSide, scoreStringSide1, scoreStringSide2, set } = generateTieMatchUpScore(args);
+  if (!winningSide && !linesHoldResult(args.matchUp.tieMatchUps))
+    return { missingTeams, projectedWinningSide: undefined, score: undefined, unscored: true };
   return {
     missingTeams,
     projectedWinningSide: winningSide,

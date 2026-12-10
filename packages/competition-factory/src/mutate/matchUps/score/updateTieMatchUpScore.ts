@@ -4,6 +4,7 @@ import { dualTallyRefusal, modifyMatchUpScore, retallyDual } from '@Mutate/match
 import { setFirstClassOrExtension } from '@Mutate/extensions/setFirstClassOrExtension';
 import { resolveTieFormat } from '@Query/hierarchical/tieFormats/resolveTieFormat';
 import { firstClassOrExtension } from '@Helpers/extensions/firstClassOrExtension';
+import { linesHoldResult } from '@Query/matchUp/tieMatchUpScore/linesHoldResult';
 import { ensureSideLineUps } from '@Mutate/matchUps/lineUps/ensureSideLineUps';
 import { copyTieFormat } from '@Query/hierarchical/tieFormats/copyTieFormat';
 import { isPropagatedExit } from '@Helpers/drawTopology/sideExitProvenance';
@@ -14,7 +15,7 @@ import { findDrawMatchUp } from '@Acquire/findDrawMatchUp';
 import { isExit } from '@Validators/isExit';
 
 // constants and types
-import { COMPLETED, completedMatchUpStatuses, IN_PROGRESS, TO_BE_PLAYED } from '@Constants/matchUpStatusConstants';
+import { COMPLETED, IN_PROGRESS, TO_BE_PLAYED } from '@Constants/matchUpStatusConstants';
 import { PolicyDefinitions, TournamentRecords, MatchUpsMap } from '@Types/factoryTypes';
 import { DISABLE_AUTO_CALC } from '@Constants/extensionConstants';
 import { SUCCESS } from '@Constants/resultConstants';
@@ -176,12 +177,7 @@ export function updateTieMatchUpScore(params: UpdateTieMatchUpScoreArgs): {
     TO_BE_PLAYED;
 
   const removeWinningSide = !!(matchUp.winningSide && !hasWinner);
-  const hasResults = (matchUp.tieMatchUps ?? []).find(
-    ({ score, winningSide, matchUpStatus }) =>
-      (score?.sets?.length && (score.sets[0].side1Score || score.sets[0].side2Score)) ||
-      (matchUpStatus && completedMatchUpStatuses.includes(matchUpStatus)) ||
-      winningSide,
-  );
+  const hasResults = linesHoldResult(matchUp.tieMatchUps);
 
   // A DUAL WITH NO RUBBER RESULT HOLDS NO SCORE. The generator derives 0-0 whenever no
   // point is won, so clearing a dual's only result (or "clearing" a rubber that never had one) used to

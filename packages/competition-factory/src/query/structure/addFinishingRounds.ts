@@ -8,6 +8,49 @@ import { INVALID_VALUES, MISSING_MATCHUPS } from '@Constants/errorConditionConst
 import { ResultType } from '@Types/factoryTypes';
 import { MatchUp } from '@Types/tournamentTypes';
 
+// This module is also the `competition-factory/finishing-rounds` entry point, whose declarations are bundled on their
+// own: the model types `addFinishingRounds` reads and returns are exported here so a consumer of the subpath can name
+// them (`verify:nameable-types`).
+export type {
+  Address,
+  AllocatedCourt,
+  BiographicalInformation,
+  Category,
+  CollectionAssignment,
+  CollectionDefinition,
+  CollectionGroup,
+  CollectionValueProfile,
+  Contact,
+  CourtPosition,
+  DelegatedOutcome,
+  Extension,
+  Game,
+  MatchUp,
+  MatchUpFinishingPositionRange,
+  MatchUpSchedule,
+  OnlineResource,
+  Participant,
+  Penalty,
+  Person,
+  Point,
+  ScheduleLock,
+  Score,
+  Set,
+  Shot,
+  Side,
+  TeamAttribute,
+  TeamColors,
+  TeamCompetitor,
+  TeamPaletteColor,
+  TieFormat,
+  TimeItem,
+  UnifiedParticipantID,
+  UnifiedPersonID,
+  WeightUnitEnum,
+  WinCriteria,
+} from '@Types/tournamentTypes';
+export type { PresenceAttestation } from '@Types/presenceTypes';
+
 type AddFinishingRoundsArgs = {
   finishingPositionOffset?: number;
   finishingPositionLimit?: number;

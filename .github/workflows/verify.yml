@@ -337,6 +337,13 @@ jobs:
       - name: verify:surface
         run: pnpm verify:surface
 
+      # Needs dist. Every interface, enum and class a public declaration reaches must be exported by an entry point, so
+      # a consumer that emits declarations can name what it infers from a call; then a consumer project with
+      # `declaration: true` re-exports the inferred result and parameters of every public callable (TS 6 and 7, CJS
+      # and ESM consumers) and must compile clean.
+      - name: verify:nameable-types
+        run: pnpm verify:nameable-types
+
       # Needs dist, so it sits after verify:build. Packs it, counts the @deprecated tags postbuild.mjs injected into
       # every shipped declaration file against the transition manifest, the positional guard list and the alias
       # list (missing or unexpected fails), then runs the editor probe (TypeScript language service) on the tarball.

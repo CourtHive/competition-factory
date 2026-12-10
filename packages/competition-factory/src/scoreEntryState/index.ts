@@ -32,6 +32,9 @@
 // constants and types
 export type { MatchUpConfig, ScoreEntrySet, SetFormat, SideNumber } from './types';
 export type { MatchUpStatusUnion } from '@Types/tournamentTypes';
+// the score model types a saved score carries, named so a consumer of this subpath can print what it infers
+export type { CourtPosition, Extension, Game, Point, Set, Shot, TimeItem } from '@Types/tournamentTypes';
+export type { GameFormatStructure } from '@Types/scoring/types';
 export type {
   ScoreEntryApproach,
   SetEntry,

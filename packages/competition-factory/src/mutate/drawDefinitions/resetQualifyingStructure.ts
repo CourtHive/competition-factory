@@ -9,7 +9,7 @@ import { checkScoreHasValue } from '@Scoring/analysis/checkScoreHasValue';
 import { QUALIFYING } from '@Constants/drawDefinitionConstants';
 import { SUCCESS } from '@Constants/resultConstants';
 
-interface ResetQualifyingStructureArgs {
+export interface ResetQualifyingStructureArgs {
   tournamentRecord?: Tournament;
   drawDefinition: DrawDefinition;
   structureId: string;
