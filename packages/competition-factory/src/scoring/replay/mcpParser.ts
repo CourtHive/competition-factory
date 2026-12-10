@@ -56,7 +56,7 @@ export interface ParsedMCPPoint {
   code?: string;
 }
 
-interface ShotParseResult {
+export interface ShotParseResult {
   serves: string[];
   rally: string[];
   lets?: number;

@@ -143,7 +143,11 @@ export interface ReadModelParticipantPublishRow {
 }
 
 /** Every attribute optional, all the way down: a privacy template may deny any of them. */
-type Redacted<T> = T extends (infer U)[] ? Redacted<U>[] : T extends object ? { [K in keyof T]?: Redacted<T[K]> } : T;
+export type Redacted<T> = T extends (infer U)[]
+  ? Redacted<U>[]
+  : T extends object
+    ? { [K in keyof T]?: Redacted<T[K]> }
+    : T;
 
 /** A participant as a public reader may see it: what `getParticipants` emits under a privacy policy. */
 export type PublicParticipant = Redacted<Omit<HydratedParticipant, 'individualParticipants'>>;
