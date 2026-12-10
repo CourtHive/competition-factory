@@ -27,6 +27,7 @@ A further check, `verify:ecosystem`, runs downstream consumer tests against the 
 | `verify:constants`         | Constants-only source, built ESM browser graph, CJS sourcemaps and self-contained declarations; seven forbidden dependency/host plants plus an erased-type positive control. `verify:pack` checks both package conditions, no-DOM types, root constants parity and packed browser bundle bytes.                                                                                                                                                                                                                                                                                 | ~1 s   |
 | `verify:score-entry-state` | `competition-factory/score-entry-state` reaches only score-entry and scoring code: every module of its source graph, its built ESM (whole namespace and a minimal consumer, browser bundle, no `document`/`window`/`process`/`require(`), its CJS bundle's sources and its `.d.ts` imports, against an allow-list of areas and a named forbidden list (global state, engines, governors, the root barrel, `async_hooks`, the tools that read engine state). `--self-test` plants each forbidden import and asserts it fires                                                     | ~1 s   |
 | `verify:surface`           | a public export was removed (breaking) or signature drifted                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     | ~1 s   |
+| `verify:nameable-types`    | a public declaration reaching an interface, enum or class (or a recursive type alias) that no entry point exports, so a consumer emitting declarations cannot print what it infers (TS2883 / TS4023); then a consumer probe re-exports the inferred result and parameters of every public callable under TS 6 and 7, as a CJS and an ESM consumer, and must compile clean. `--self-test` first. See [below](#verifynameable-types)                                                                                                                                              | ~15 s  |
 | `verify:deprecations`      | a `@deprecated` tag missing from, or unexpected in, the PACKED declarations: `postbuild.mjs` injects one per scheduled-for-removal route of the transition manifest and per positional guard-list name (governor namespace members and `MethodSignatures` entries), on `utilities` and on the five long-deprecated aliases; also checks each named replacement resolves, and runs an editor probe (TypeScript language service, ESM / CJS / node10) that the strike-through fires and does not leak to `tools`. `--self-test` first, plus a negative control on the packed text | ~10 s  |
 | `verify:pack`              | the published `.d.ts` references an internal path that didn't get packed; runtime `require()` smoke after `npm install` of the tarball                                                                                                                                                                                                                                                                                                                                                                                                                                          | ~30 s  |
 
@@ -139,6 +140,40 @@ with `dev` says nothing about the release.
 2. Wire it into `package.json#scripts` as `verify:<name>` and append to the `verify` chain.
 3. Document it in the table at the top of this file.
 4. If it introduces a baseline file, save it under `scripts/verify/baseline/` and add a `--update-baseline` flag for intentional changes.
+
+## `verify:nameable-types`
+
+`scripts/verify/nameableTypes.mjs`. Needs `dist/`.
+
+A consumer that emits declarations prints every type it infers from a factory call. TypeScript can print an
+interface, an enum or a class only by a name some entry point exports; a non-recursive type alias and `typeof` a
+function it expands inline. The 8.0.0 declarations reached 220 types a consumer could not name (the probe below hit 76 of them, in 469
+errors), so a call as plain as `tools.entries.getEntryFeeRange(...)` could not be re-exported without writing its result
+type out by hand.
+
+- **Static check.** For the `import` and the `require` declaration sets the `exports` map names, it collects what a
+  consumer can name: the top-level exports of every entry point, and, per entry point, the namespace exports below
+  its own exports (TypeScript reaches `availability.Block` only from a file that imports the root). It then walks
+  every declaration reachable from each entry's exports and reports each interface, enum used as a type, class, and
+  unexported self-referencing alias it cannot name, with the entry points that reach it. A missing type whose name
+  the same bundle already exports for another type is flagged as a collision: export it under a distinct name (the
+  scoring mirrors use a `Scoring` prefix).
+- **Consumer probe** (`--probe`). A throwaway project with `declaration: true` that, for every public callable of
+  every entry point, exports `ret(f)` and `par(f)` (its inferred result and parameters), compiled with TypeScript 6
+  and 7 under `node16` as a CommonJS and as an ES module consumer. Any error fails it, and so does a probe that
+  generated nothing. `NAMEABLE_PROBE_KEEP=1` keeps the project.
+- **`--package <dir>`** runs either against another built package, for example an unpacked tarball.
+- **The rollup alias.** rollup-plugin-dts writes a namespace's type member as `type ns_X = X` and exports the alias;
+  TypeScript cannot name `X` through it. `postbuild.mjs` points each such namespace export (and a namespace's
+  classes and enums) at the declaration itself (`scripts/lib/namespaceTypeExports.mjs`).
+- **Fixing a failure.** Export the type with a named `export type { … }` from the entry that reaches it:
+  `src/index.ts` for the root and the `tools/*` subpaths (which re-export the root), the subpath's own entry module
+  otherwise.
+
+One consumer configuration it does not cover, because no package can fix it: TypeScript 6 with
+`"module": "commonjs"` and `moduleResolution` unset (it defaults to `bundler`), with the package installed through a
+symlinked store such as pnpm's, resolves the `require` declarations but generates import paths against the `import`
+ones, so every inferred factory type fails with TS2883. `node16` resolution or TypeScript 7 does not.
 
 ## `check:request-shapes` — the request-shape typing guard
 
