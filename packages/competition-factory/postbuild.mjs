@@ -14,6 +14,7 @@ import ts from 'typescript';
 import { injectDeprecations, loadDeprecations } from './scripts/lib/deprecations.mjs';
 import { PACKAGE_ROOT, REPO_ROOT } from './scripts/lib/repoRoot.mjs';
 import { copySkills } from './scripts/copySkills.mjs';
+import { pointNamespaceTypeExportsAtTypes } from './scripts/lib/namespaceTypeExports.mjs';
 
 // The `@deprecated` tags a consumer's editor shows. `removeComments` strips every doc comment from the bundled
 // declarations, so the tags for the routes leaving the engines at 8.0.0 (transition manifest + positional guard list)
@@ -32,6 +33,20 @@ for (const [bundle, file] of [
     throw new Error(`postbuild: @deprecated injection into ${file}:\n  ${result.problems.join('\n  ')}`);
   fs.writeFileSync(file, result.text);
   console.log(`postbuild: ${result.targets.length} @deprecated tags injected into ${file}`);
+}
+
+// A namespace's type members, and its classes and enums, exported as the declarations themselves rather than rollup's
+// synthesized aliases, so a consumer's declaration emit can name `availability.Block` (see
+// scripts/lib/namespaceTypeExports.mjs; `verify:nameable-types` holds the rule).
+for (const file of [
+  './dist/tods-competition-factory.d.ts',
+  './dist/score-entry-state.d.ts',
+  './dist/finishing-rounds.d.ts',
+]) {
+  if (!fs.existsSync(file)) continue;
+  const { text, rewritten } = pointNamespaceTypeExportsAtTypes(fs.readFileSync(file, 'utf8'));
+  fs.writeFileSync(file, text);
+  if (rewritten) console.log(`postbuild: ${rewritten} namespace exports pointed at their declarations in ${file}`);
 }
 
 const dtsSource = './dist/tods-competition-factory.d.ts';
