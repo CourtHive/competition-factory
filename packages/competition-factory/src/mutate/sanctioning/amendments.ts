@@ -1,5 +1,6 @@
 import { eventProposalRefusal, type EventProposalRefusal } from '@Mutate/sanctioning/eventProposalRefusal';
 import { nowIso, now as clockNow } from '@Tools/clock';
+import { makeDeepCopy } from '@Tools/makeDeepCopy';
 import { UUID } from '@Tools/UUID';
 
 // constants
@@ -81,7 +82,8 @@ export function proposeAmendment({
     status: 'PROPOSED',
     proposedAt: now,
     proposedBy,
-    changes,
+    // a copy: the stored amendment does not hold the caller's changes
+    changes: makeDeepCopy(changes, false, true),
     severity,
     withinTimeline: timelineCheck.withinSubstantialWindow !== false,
   };
@@ -329,7 +331,8 @@ function applyChanges(record: SanctioningRecord, changes: ProposalChange[]) {
     const lastKey = parts.at(-1);
 
     if (container !== undefined && container !== null && lastKey) {
-      assignAt(container, lastKey, change.proposedValue);
+      // a copy: the record does not share the value with the amendment, nor with the caller who proposed it
+      assignAt(container, lastKey, makeDeepCopy(change.proposedValue, false, true));
     }
   }
 }

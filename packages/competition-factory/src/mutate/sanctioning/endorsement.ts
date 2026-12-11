@@ -2,6 +2,7 @@
 import { MISSING_SANCTIONING_RECORD, MISSING_ENDORSEMENT } from '@Constants/sanctioningConstants';
 import { INVALID_VALUES } from '@Constants/errorConditionConstants';
 import { SUCCESS } from '@Constants/resultConstants';
+import { makeDeepCopy } from '@Tools/makeDeepCopy';
 import { nowIso } from '@Tools/clock';
 
 // types
@@ -50,7 +51,8 @@ export function requestEndorsement({
     status: 'PENDING',
     endorserId,
     endorserName,
-    endorserContact,
+    // a copy: the stored endorsement does not hold the caller's contact
+    endorserContact: makeDeepCopy(endorserContact, false, true),
     endorsementLevel,
     prerequisiteEndorserId,
   };
@@ -97,7 +99,7 @@ export function endorseApplication({
   endorsement.status = 'ENDORSED';
   endorsement.endorsedAt = nowIso();
   if (endorserNotes) endorsement.endorserNotes = endorserNotes;
-  if (conditions) endorsement.conditions = conditions;
+  if (conditions) endorsement.conditions = makeDeepCopy(conditions, false, true);
 
   syncEndorsement(sanctioningRecord);
   sanctioningRecord.updatedAt = nowIso();

@@ -2,6 +2,7 @@ import { nonTeamTieFormatRefusal } from '@Validators/nonTeamTieFormat';
 import { categoryTypeRefusal } from '@Validators/categoryTypeRefusal';
 import { checkSuppliedUnifiedIds } from '@Mutate/base/unifiedIds';
 import { eventTypeRefusal } from '@Validators/eventTypeRefusal';
+import { makeDeepCopy } from '@Tools/makeDeepCopy';
 import { nowIso } from '@Tools/clock';
 
 // Constants
@@ -49,7 +50,8 @@ export function updateEventProposal({ sanctioningRecord, eventProposalId, update
   // its eventOtherIds become the event's: each names its organisationId, and at most one carries isOrigin
   const otherIdsCheck = checkSuppliedUnifiedIds(safeUpdates.eventOtherIds);
   if (otherIdsCheck?.error) return otherIdsCheck;
-  Object.assign(event, safeUpdates);
+  // a copy: the stored proposal does not hold the caller's category, prizeMoney or the like
+  Object.assign(event, makeDeepCopy(safeUpdates, false, true));
 
   sanctioningRecord.updatedAt = nowIso();
   sanctioningRecord.version += 1;

@@ -110,7 +110,8 @@ export function modifyParticipant(params: ModifyParticipantArgs): ResultType & {
   const participantNameSuperseded =
     !!suppliedParticipantName && participantValues.participantName !== suppliedParticipantName;
 
-  Object.assign(existingParticipant, definedAttributes(participantValues));
+  // a copy: the lists the caller gave (contacts, onlineResources, ...) are not stored as the caller's own arrays
+  Object.assign(existingParticipant, makeDeepCopy(definedAttributes(participantValues), false, true));
   // After the assign, so a cleared key cannot be reinstated by it.
   for (const key of clearedKeys) delete existingParticipant[key as keyof Participant];
 

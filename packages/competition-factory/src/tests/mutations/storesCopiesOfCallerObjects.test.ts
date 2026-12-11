@@ -283,3 +283,177 @@ describe('a caller-supplied object is stored as a copy', () => {
     expect({ schedulingProfile, dailyLimits }).toEqual(snapshot);
   });
 });
+
+describe('a caller-supplied object is stored as a copy on an edit', () => {
+  it('modifyParticipant: participant lists and person attributes', () => {
+    const record = stateFor({ participantsProfile: { participantsCount: 4 } });
+    const { participantId } = record.participants[0];
+    const participant: any = {
+      participantId,
+      contacts: [{ emailAddress: 'participant@example.com' }],
+      onlineResources: [{ identifier: 'https://example.com/participant', resourceType: 'URL' }],
+      timeItems: [{ itemType: 'SCALE.RATING.SINGLES.WTN', itemValue: { wtnRating: 20.5, confidence: 50 } }],
+      person: {
+        contacts: [{ emailAddress: 'person@example.com' }],
+        addresses: [{ city: 'Paris', countryCode: 'FRA' }],
+        onlineResources: [{ identifier: 'https://example.com/person', resourceType: 'URL' }],
+        biographicalInformation: { placeOfResidence: 'Paris' },
+        otherNames: ['Alias'],
+      },
+    };
+    const snapshot = copy(participant);
+    const result: any = tournamentEngine.modifyParticipant({ participant });
+    expect(result.success).toEqual(true);
+
+    const stored = record.participants.find((candidate) => candidate.participantId === participantId);
+    expect(stored.contacts).toEqual(participant.contacts);
+    expect(stored.contacts).not.toBe(participant.contacts);
+    expect(stored.onlineResources).not.toBe(participant.onlineResources);
+    for (const key of ['contacts', 'addresses', 'onlineResources', 'biographicalInformation', 'otherNames']) {
+      expect(stored.person[key]).toEqual(participant.person[key]);
+      expect(stored.person[key]).not.toBe(participant.person[key]);
+    }
+
+    const storedRating = stored.timeItems.find(({ itemType }) => itemType === 'SCALE.RATING.SINGLES.WTN');
+    expect(storedRating.itemValue).toEqual(participant.timeItems[0].itemValue);
+    expect(storedRating.itemValue).not.toBe(participant.timeItems[0].itemValue);
+
+    storedRating.itemValue.confidence = 80;
+    stored.contacts[0].emailAddress = 'written-later@example.com';
+    stored.person.addresses[0].city = 'Lyon';
+    stored.person.otherNames.push('Another');
+    expect(participant).toEqual(snapshot);
+  });
+
+  it('modifyVenue and modifyCourt: nested attributes', () => {
+    const record = stateFor();
+    let result: any = tournamentEngine.addVenue({ venue: { venueId: 'v1', venueName: 'Venue' } });
+    expect(result.success).toEqual(true);
+    result = tournamentEngine.addCourt({ venueId: 'v1', court: { courtId: 'c1', courtName: 'Court 1' } });
+    expect(result.success).toEqual(true);
+
+    const venueModifications: any = {
+      addresses: [{ city: 'Paris' }],
+      dateAvailability: [
+        { startTime: '08:00', endTime: '20:00', bookings: [{ startTime: '08:00', endTime: '09:00' }] },
+      ],
+      courts: [
+        { courtId: 'c1', courtName: 'Centre', courtDimensions: { length: 23.77 } },
+        { courtId: 'c2', courtName: 'Court 2' },
+        { courtId: 'c2', onlineResources: [{ identifier: 'https://example.com/c2', resourceType: 'URL' }] },
+      ],
+    };
+    const courtModifications: any = {
+      onlineResources: [{ identifier: 'https://example.com/c1', resourceType: 'URL' }],
+      dateAvailability: [
+        { startTime: '09:00', endTime: '18:00', bookings: [{ startTime: '09:00', endTime: '10:00' }] },
+      ],
+    };
+    const snapshot = copy({ venueModifications, courtModifications });
+
+    result = tournamentEngine.modifyVenue({ venueId: 'v1', modifications: venueModifications });
+    expect(result.success).toEqual(true);
+    result = tournamentEngine.modifyCourt({ courtId: 'c1', modifications: courtModifications });
+    expect(result.success).toEqual(true);
+
+    const venue = record.venues[0];
+    const [c1, c2] = ['c1', 'c2'].map((courtId) => venue.courts.find((court) => court.courtId === courtId));
+    expect(venue.addresses).toEqual(venueModifications.addresses);
+    expect(venue.addresses).not.toBe(venueModifications.addresses);
+    expect(venue.dateAvailability[0].bookings).not.toBe(venueModifications.dateAvailability[0].bookings);
+    expect(c1.courtDimensions).not.toBe(venueModifications.courts[0].courtDimensions);
+    expect(c2.onlineResources).toEqual(venueModifications.courts[2].onlineResources);
+    expect(c2.onlineResources).not.toBe(venueModifications.courts[2].onlineResources);
+    expect(c1.onlineResources).not.toBe(courtModifications.onlineResources);
+    expect(c1.dateAvailability[0].bookings).not.toBe(courtModifications.dateAvailability[0].bookings);
+
+    venue.addresses[0].city = 'Lyon';
+    venue.dateAvailability[0].bookings.push({ startTime: '10:00', endTime: '11:00' });
+    c1.courtDimensions.length = 24;
+    c1.onlineResources[0].identifier = 'https://example.com/written-later';
+    c1.dateAvailability[0].bookings[0].endTime = '11:00';
+    c2.onlineResources[0].identifier = 'https://example.com/written-later';
+    expect({ venueModifications, courtModifications }).toEqual(snapshot);
+  });
+
+  it('setDelegatedOutcome: the outcome and its score.sets', () => {
+    const record = stateFor({ drawProfiles: [{ drawSize: 4, drawId: 'd1' }] });
+    const [first, second] = record.events[0].drawDefinitions[0].structures[0].matchUps;
+    const set = { setNumber: 1, side1Score: 6, side2Score: 1, winningSide: 1 };
+    // with only sets, the side strings are derived; with side strings, the outcome is stored as it is given
+    const derivedOutcome: any = { winningSide: 1, score: { sets: [{ ...set }] } };
+    const givenOutcome: any = {
+      winningSide: 1,
+      score: { scoreStringSide1: '6-1', scoreStringSide2: '1-6', sets: [{ ...set }] },
+    };
+    const snapshot = copy({ derivedOutcome, givenOutcome });
+
+    let result: any = tournamentEngine.setDelegatedOutcome({
+      matchUpId: first.matchUpId,
+      outcome: derivedOutcome,
+      drawId: 'd1',
+    });
+    expect(result.success).toEqual(true);
+    result = tournamentEngine.setDelegatedOutcome({ matchUpId: second.matchUpId, outcome: givenOutcome, drawId: 'd1' });
+    expect(result.success).toEqual(true);
+
+    expect(first.delegatedOutcome.score.sets).toEqual(derivedOutcome.score.sets);
+    expect(first.delegatedOutcome.score.sets).not.toBe(derivedOutcome.score.sets);
+    expect(second.delegatedOutcome).not.toBe(givenOutcome);
+    expect(second.delegatedOutcome.score).not.toBe(givenOutcome.score);
+
+    first.delegatedOutcome.score.sets[0].side1Score = 7;
+    second.delegatedOutcome.score.sets[0].side1Score = 7;
+    second.delegatedOutcome.winningSide = 2;
+    expect({ derivedOutcome, givenOutcome }).toEqual(snapshot);
+  });
+
+  it('modifyMatchUpFormatTiming: averageTimes and recoveryTimes entries', () => {
+    const record = stateFor({ drawProfiles: [{ drawSize: 4, eventId: 'e1' }] });
+    const matchUpFormat = 'SET3-S:6/TB7';
+    const averageTimes = [{ categoryNames: ['U18'], minutes: { default: 90 } }];
+    const recoveryTimes = [{ categoryNames: ['U18'], minutes: { default: 60 } }];
+    const snapshot = copy({ averageTimes, recoveryTimes });
+
+    let result: any = tournamentEngine.modifyMatchUpFormatTiming({ matchUpFormat, averageTimes, recoveryTimes });
+    expect(result.success).toEqual(true);
+    result = tournamentEngine.modifyMatchUpFormatTiming({ eventId: 'e1', matchUpFormat, averageTimes, recoveryTimes });
+    expect(result.success).toEqual(true);
+
+    const timingExtension = (element) => element.extensions?.find(({ name }) => name === 'scheduleTiming')?.value;
+    const tournamentTiming = record.scheduling?.timing ?? timingExtension(record);
+    const eventTiming = timingExtension(record.events[0]);
+    for (const timing of [tournamentTiming, eventTiming]) {
+      const storedAverage = timing.matchUpAverageTimes.at(-1).averageTimes;
+      const storedRecovery = timing.matchUpRecoveryTimes.at(-1).recoveryTimes;
+      expect(storedAverage).toEqual(averageTimes);
+      expect(storedAverage[0]).not.toBe(averageTimes[0]);
+      expect(storedRecovery[0]).not.toBe(recoveryTimes[0]);
+      storedAverage[0].minutes.default = 100;
+      storedRecovery[0].categoryNames.push('U16');
+    }
+    expect({ averageTimes, recoveryTimes }).toEqual(snapshot);
+  });
+
+  it('setTournamentDates and setEventDates: weekdays', () => {
+    const record = stateFor({ drawProfiles: [{ drawSize: 4, eventId: 'e1' }] });
+    const tournamentWeekdays = ['MON', 'TUE'];
+    const eventWeekdays = ['MON'];
+    const snapshot = copy({ tournamentWeekdays, eventWeekdays });
+
+    let result: any = tournamentEngine.setTournamentDates({ weekdays: tournamentWeekdays });
+    expect(result.success).toEqual(true);
+    result = tournamentEngine.setEventDates({ eventId: 'e1', weekdays: eventWeekdays });
+    expect(result.success).toEqual(true);
+
+    const event = record.events[0];
+    expect(record.weekdays).toEqual(tournamentWeekdays);
+    expect(record.weekdays).not.toBe(tournamentWeekdays);
+    expect(event.weekdays).toEqual(eventWeekdays);
+    expect(event.weekdays).not.toBe(eventWeekdays);
+
+    record.weekdays.push('WED');
+    event.weekdays.push('TUE');
+    expect({ tournamentWeekdays, eventWeekdays }).toEqual(snapshot);
+  });
+});

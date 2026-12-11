@@ -4,6 +4,7 @@ import { isClearRequest } from '@Mutate/participants/isClearRequest';
 import { isValidDateString } from '@Tools/dateTime';
 import { collapseWhitespace } from '@Tools/strings';
 import { isObject, isString } from '@Tools/objects';
+import { makeDeepCopy } from '@Tools/makeDeepCopy';
 import { competitionNow } from '@Tools/clock';
 import {
   checkBiographicalInformation,
@@ -221,7 +222,8 @@ export function applyPersonUpdate({
 }) {
   existingParticipant.person ??= {} as Person;
   const person = existingParticipant.person;
-  Object.assign(person, plan.values);
+  // a copy: the addresses, contacts and other structured values the caller gave are not stored as the caller's own
+  Object.assign(person, makeDeepCopy(plan.values, false, true));
   for (const key of plan.clearedKeys ?? []) delete person[key as keyof Person];
   applyPersonOtherIds({ person, personOtherIds: plan.personOtherIds ?? [] });
 }
