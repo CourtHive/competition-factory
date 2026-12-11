@@ -767,8 +767,9 @@ call to still run: on a copy where the call is recorded, and on the stored recor
   `modifyPositionAssignments` for the structure the loser is placed in) and returns v1's direction
   `context` (`ownedDirectionWrites.test.ts`). Under `v2` the mutations suite has about 10,000 calls
   v2 writes as a direction. A **final** is owned the same way: a winner with no next matchUp and no
-  winner link out of the structure (a qualifying final places its winner in the main draw, and stays
-  v1's), whose loser, if a link takes them, arrives as a plain placement. A **`FIRST_MATCHUP`
+  winner link out of the structure (a qualifying final whose winner the progression policy seats in the
+  main draw at once, `autoPlaceQualifiers`, stays v1's; with no such policy its first result directs
+  nobody and is owned as a final's is, `plan/winnerHeldAtLink.ts`), whose loser, if a link takes them, arrives as a plain placement. A **`FIRST_MATCHUP`
   reservation** the winner's arrival makes is owned with it: when the next matchUp then holds two
   positions, no BYE and no result, and every first-round matchUp feeding it has a scored win (this
   call's among them), its loser will have won and may not enter the consolation, so the seat the
