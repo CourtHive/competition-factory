@@ -1,6 +1,7 @@
 import { rootExtensionsFingerprint, rootExtensionsNotice } from '@Mutate/tournaments/tournamentDetailNotice';
 import { decorateResult } from '@Functions/global/decorateResult';
 import { isValidExtension } from '@Validators/isValidExtension';
+import { makeDeepCopy } from '@Tools/makeDeepCopy';
 import { nowIso } from '@Tools/clock';
 
 // constants
@@ -75,9 +76,10 @@ export function addExtension(params?: AddExtensionArgs): {
   // supplied; `creationTime: false` still means "add no createdAt at all".
   // Stamped onto a copy: the caller's object is not written, and an extension added to several
   // elements is not one object shared between them.
-  const extension = creationTime
-    ? { ...params.extension, createdAt: params.extension.createdAt ?? nowIso() }
-    : params.extension;
+  // A deep copy: a shallow one left the extension's value shared, so a later write to the stored value was made to the
+  // caller's object (and to every element the same extension was added to)
+  const given = makeDeepCopy(params.extension, false, true);
+  const extension = creationTime ? { ...given, createdAt: given.createdAt ?? nowIso() } : given;
 
   // ── Invariant: AT MOST ONE extension per `name`, per element ──
   //

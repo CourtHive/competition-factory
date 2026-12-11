@@ -95,13 +95,16 @@ function prepareEvent({ tournamentRecord, internalUse, uuids, event }: AddEventA
     };
   }
 
+  // the record stores its own copy of the event: a shallow spread left the caller's nested objects and arrays (its
+  // category, extensions, timeItems, an empty entries or drawDefinitions array) shared with the stored event, so every
+  // later write to them was made to the caller's object
   const eventRecord = {
     eventType: SINGLES_EVENT,
     drawDefinitions: [],
     entries: [],
     startDate,
     endDate,
-    ...event,
+    ...makeDeepCopy(event, false, true),
   };
 
   // a tieFormat describes a TEAM tie: on any other event it is refused, not stored beside the event's matchUpFormat

@@ -7,6 +7,7 @@ import { resequenceStructures } from './structureGovernor/resequenceStructures';
 import { decorateResult } from '@Functions/global/decorateResult';
 import { writeAdHocRoster } from '@Mutate/structures/adHocRoster';
 import { findStructure } from '@Acquire/findStructure';
+import { makeDeepCopy } from '@Tools/makeDeepCopy';
 
 // constants and types
 import { DRAW_DEFINITION, OBJECT, OF_TYPE, STRUCTURE, TOURNAMENT_RECORD } from '@Constants/attributeConstants';
@@ -54,7 +55,11 @@ export function attachQualifying(params: AttachQualifyingArgs) {
   ]);
   if (paramsCheck.error) return paramsCheck;
 
-  const { drawDefinition, tournamentId, structure, eventId, event, link } = params;
+  const { drawDefinition, tournamentId, eventId, event } = params;
+  // the draw stores its own copies of the structure and link: its renaming below, and every later write to the
+  // structure (positions, results), would otherwise be made to the caller's objects
+  const structure = makeDeepCopy(params.structure, false, true);
+  const link = makeDeepCopy(params.link, false, true);
 
   const targetStructureId = link.target.structureId;
   const result = findStructure({

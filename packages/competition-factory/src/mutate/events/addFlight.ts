@@ -5,6 +5,7 @@ import { decorateResult } from '@Functions/global/decorateResult';
 import { getFlightProfile } from '@Query/event/getFlightProfile';
 import { getParticipantId } from '@Functions/global/extractors';
 import { intersection, unique } from '@Tools/arrays';
+import { makeDeepCopy } from '@Tools/makeDeepCopy';
 import { ensureInt } from '@Tools/ensureInt';
 import { UUID } from '@Tools/UUID';
 
@@ -74,7 +75,8 @@ export function addFlight({
   const flight: any = {
     drawId: flightDrawId,
     flightNumber,
-    drawEntries,
+    // the flight's own copy: later writes to its entries are not made to the caller's array
+    drawEntries: makeDeepCopy(drawEntries, false, true),
     drawName,
   };
 

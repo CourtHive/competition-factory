@@ -859,7 +859,7 @@ function generateAndAttachDraw({
   if (result.error) return result;
   if (!result.drawDefinition) return { error: DRAW_DEFINITION_NOT_FOUND };
 
-  const { drawDefinition } = result;
+  let { drawDefinition } = result;
   const drawId = drawDefinition.drawId;
 
   if (Array.isArray(drawExtensions)) {
@@ -872,6 +872,8 @@ function generateAndAttachDraw({
     // announced as a client's addDrawDefinition is, once the event is on the record; off the record nothing is
     const onRecord = !!tournamentRecord?.events?.includes(event);
     addDrawDefinitionRecorded({ drawDefinition, event, tournamentRecord, suppressNotifications: !onRecord });
+    // the event stores a copy of the draw it is given: generation goes on with the stored draw
+    drawDefinition = event.drawDefinitions?.find((draw) => draw.drawId === drawId) ?? drawDefinition;
 
     const manual = drawProfile.automated === false;
     // a tournament auto-scheduled after generation has its draws' results applied once it is scheduled, as a real

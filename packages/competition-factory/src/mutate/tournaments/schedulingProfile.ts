@@ -7,6 +7,7 @@ import { getSchedulingProfile } from '@Query/scheduling/getSchedulingProfile';
 import { getCompetitionVenues } from '@Query/venues/venuesAndCourtsGetter';
 import { decorateResult } from '@Functions/global/decorateResult';
 import { addNotice } from '@Global/state/globalState';
+import { makeDeepCopy } from '@Tools/makeDeepCopy';
 import { extractDate } from '@Tools/dateTime';
 
 // constants and types
@@ -114,7 +115,8 @@ export function planSchedulingProfile({
       groupAttribute: 'scheduling',
       leafAttribute: 'profile',
       name: SCHEDULING_PROFILE,
-      value: storedProfile ?? schedulingProfile,
+      // each record stores its own copy: the caller's profile is not stored, nor one array shared between records
+      value: storedProfile ?? makeDeepCopy(schedulingProfile, false, true),
     }),
   );
 

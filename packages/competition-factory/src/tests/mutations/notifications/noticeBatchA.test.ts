@@ -1,6 +1,6 @@
 import { POLICY_COMPETITION_STANDARD } from '@Fixtures/policies/POLICY_COMPETITION_STANDARD';
 import { defined } from '@Tests/helpers/defined';
-import { setSubscriptions } from '@Global/state/globalState';
+import { getTournamentRecord, setSubscriptions } from '@Global/state/globalState';
 import tournamentEngine from '@Engines/syncEngine';
 import mocksEngine from '@Assemblies/engines/mock';
 import { describe, expect, test } from 'vitest';
@@ -379,9 +379,14 @@ describe('draw extensions', () => {
       eventProfiles: [{ participantsProfile: { participantsCount: 4 } }],
       setState: true,
     });
-    const { drawDefinition } = tournamentEngine.generateDrawDefinition({ eventId, drawSize: 4 });
-    expect(tournamentEngine.addDrawDefinition({ eventId, drawDefinition }).success).toEqual(true);
-    const { drawId } = drawDefinition;
+    const { drawDefinition: generated } = tournamentEngine.generateDrawDefinition({ eventId, drawSize: 4 });
+    expect(tournamentEngine.addDrawDefinition({ eventId, drawDefinition: generated }).success).toEqual(true);
+    const { drawId } = generated;
+    // the event stores a copy of the draw it is given: the stored element is the record's own
+    const { tournamentId } = tournamentEngine.getTournament().tournamentRecord;
+    const drawDefinition = getTournamentRecord(tournamentId)
+      ?.events?.flatMap((event) => event.drawDefinitions ?? [])
+      .find((draw) => draw.drawId === drawId);
 
     // getEvent hands out a copy: writing to it changes no record and announces nothing
     const copy = tournamentEngine.getEvent({ drawId }).drawDefinition;

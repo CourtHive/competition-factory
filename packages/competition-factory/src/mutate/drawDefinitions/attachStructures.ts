@@ -52,20 +52,20 @@ type AttachStructuresArgs = {
   itemType?: string;
   event?: Event;
 };
-export function attachStructures({
-  itemType = 'attachStructures',
-  matchUpModifications,
-  tournamentRecord,
-  drawDefinition,
-  structures,
-  links = [],
-  event,
-}: AttachStructuresArgs): ResultType & { addedStructureIds?: string[] } {
+export function attachStructures(params: AttachStructuresArgs): ResultType & { addedStructureIds?: string[] } {
+  const { itemType = 'attachStructures', tournamentRecord, drawDefinition, event } = params;
   const stack = 'attachStructures';
 
   if (!drawDefinition) return { error: MISSING_DRAW_DEFINITION };
-  if (!Array.isArray(structures) || !Array.isArray(links))
+  const givenLinks = params.links ?? [];
+  if (!Array.isArray(params.structures) || !Array.isArray(givenLinks))
     return decorateResult({ result: { error: INVALID_VALUES }, stack });
+
+  // the draw stores its own copies of the structures, links and matchUp modifications: every later write to them
+  // (positions, results, a modification's merged matchUp) would otherwise be made to the caller's objects
+  const structures = makeDeepCopy(params.structures, false, true);
+  const links = makeDeepCopy(givenLinks, false, true);
+  const matchUpModifications = makeDeepCopy(params.matchUpModifications, false, true);
 
   const linkHash = (link: { source: DrawLinkSource; target: DrawLink['target'] }) =>
     [

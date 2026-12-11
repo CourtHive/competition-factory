@@ -14,6 +14,7 @@ import { normalizeGender } from '@Helpers/coercedGender';
 import { setEventDates } from './setEventDates';
 import { isMixed } from '@Validators/isMixed';
 import { isAny } from '@Validators/isAny';
+import { makeDeepCopy } from '@Tools/makeDeepCopy';
 import { unique } from '@Tools/arrays';
 
 import type { HydratedParticipant } from '@Types/hydrated';
@@ -131,13 +132,14 @@ export function modifyEvent(params: ModifyEventArgs): ResultType {
   if (eventUpdates.gender) event.gender = eventUpdates.gender;
   // validated above (checkCategoryUpdates: age, team and collection fit) and then never applied, so a
   // category edit reported success and changed nothing (2026-10-18)
-  if (eventUpdates.category) event.category = eventUpdates.category;
+  // the event stores copies of the objects it is given, here and below: later writes to them are not the caller's
+  if (eventUpdates.category) event.category = makeDeepCopy(eventUpdates.category, false, true);
 
   if (eventUpdates.competitionFormat !== undefined) {
     if (eventUpdates.competitionFormat === null) {
       delete event.competitionFormat;
     } else {
-      event.competitionFormat = eventUpdates.competitionFormat;
+      event.competitionFormat = makeDeepCopy(eventUpdates.competitionFormat, false, true);
     }
   }
 
@@ -148,7 +150,7 @@ export function modifyEvent(params: ModifyEventArgs): ResultType {
     if (eventUpdates.eventOtherIds === null) {
       delete event.eventOtherIds;
     } else {
-      event.eventOtherIds = eventUpdates.eventOtherIds;
+      event.eventOtherIds = makeDeepCopy(eventUpdates.eventOtherIds, false, true);
     }
   }
 

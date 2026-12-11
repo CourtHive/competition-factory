@@ -103,7 +103,8 @@ describe('a flight is its own', () => {
     event.flightProfile = { flights: [{ drawId, flightNumber: '2' as any, drawEntries, drawName: 'F' }] };
     const result: any = addDrawDefinition({ tournamentRecord, event, drawDefinition });
     expect(result.success).toEqual(true);
-    expect(drawDefinition.drawOrder).toEqual(2);
+    // the event stores a copy of the draw: the drawOrder is the stored draw's
+    expect(event.drawDefinitions.find((draw) => draw.drawId === drawId).drawOrder).toEqual(2);
     expect(event.flightProfile.flights[0].flightNumber).toEqual(2);
   });
 });
