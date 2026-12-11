@@ -16,7 +16,7 @@ import { hasPropagatedExitDownstream } from '@Query/drawDefinition/hasPropagated
 import { getMatchUpStatusScopeViolation } from '@Query/matchUps/getMatchUpStatusScopeViolation';
 import { isPropagatedExit, isRecordedHere } from '@Helpers/drawTopology/sideExitProvenance';
 import { levelDualDecisionRefusal } from '@Mutate/matchUps/matchUpStatus/levelDualDecision';
-import { feederReceiptKey, fedSeatReceiptKey } from '@Helpers/drawTopology/feederReceipts';
+import { recordedExitReceiptKey } from '@Helpers/drawTopology/feederReceipts';
 import { correctionKindChange } from '@Mutate/matchUps/matchUpStatus/correctionKindGuard';
 import { relabelWithoutDirection } from '@Mutate/matchUps/drawPositions/relabelLoserExit';
 import { getProjectedDualWinningSide } from '@Query/matchUp/getProjectedDualWinningSide';
@@ -594,24 +594,8 @@ function recordExitHere(
   });
   const entry = provenance?.[exitingSideNumber];
   if (!stored || !entry) return applied;
-  // keyed by the feeder that delivered the exiting participant, as every receipt is; a fed seat (FEED_IN) has none and
-  // is keyed by its draw position, which stays in this matchUp; a first-round seat has none
   const inContext = getAllDrawMatchUps({ inContext: true, drawDefinition, matchUpsMap }).matchUps ?? [];
-  const view = inContext.find((m) => m.matchUpId === matchUpId);
-  const exitingPosition = view?.sides?.find((side) => side.sideNumber === exitingSideNumber)?.drawPosition;
-  const winnerFeeder = inContext.find(
-    (m) =>
-      m.winnerMatchUpId === matchUpId &&
-      m.structureId === view?.structureId &&
-      !!exitingPosition &&
-      m.drawPositions?.includes(exitingPosition),
-  );
-  const loserFeeder = winnerFeeder ? undefined : inContext.find((m) => m.loserMatchUpId === matchUpId);
-  const feeder = winnerFeeder ?? loserFeeder;
-  const fedSeat = !feeder && view?.hasFedDrawPosition && exitingPosition && view.structureId;
-  let key = String(exitingSideNumber);
-  if (feeder) key = feederReceiptKey(winnerFeeder ? 'winner' : 'loser', feeder.structureId, feeder.matchUpId);
-  else if (fedSeat) key = fedSeatReceiptKey(fedSeat, exitingPosition);
+  const key = recordedExitReceiptKey(inContext, matchUpId, exitingSideNumber);
   mergeSideExitProvenance({ provenance: { [key]: entry }, matchUp: stored });
   return applied;
 }
