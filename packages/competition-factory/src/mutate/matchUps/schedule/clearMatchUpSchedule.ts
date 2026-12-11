@@ -35,6 +35,8 @@ import {
 // drops the stamp on a bulk unschedule, and a single-matchUp unschedule that
 // left it behind produced matchUps asserting a call to a court they are not on.
 const PLACEMENT_ITEM_TYPES = new Set([ASSIGN_COURT, SCHEDULED_DATE, SCHEDULED_TIME]);
+// `timeOrder` (first-class only, no legacy itemType) orders a matchUp within its date and time: clearing either clears it
+const TIME_BLOCK_ITEM_TYPES = new Set([SCHEDULED_DATE, SCHEDULED_TIME]);
 
 // Map of legacy itemType → first-class MatchUpSchedule attribute for the
 // CODES promotion. clearMatchUpSchedule must wipe BOTH surfaces so that
@@ -112,6 +114,8 @@ export function clearMatchUpSchedule({
       if (attr) delete matchUp.schedule[attr];
     }
     if (scheduleAttributes.some((itemType) => PLACEMENT_ITEM_TYPES.has(itemType))) delete matchUp.schedule.calledAt;
+    // the order within a time block goes with the date or the time that made the block
+    if (scheduleAttributes.some((itemType) => TIME_BLOCK_ITEM_TYPES.has(itemType))) delete matchUp.schedule.timeOrder;
     if (Object.keys(matchUp.schedule).length === 0) delete matchUp.schedule;
   }
 

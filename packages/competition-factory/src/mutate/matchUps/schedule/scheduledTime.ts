@@ -1,5 +1,7 @@
 import { setMatchUpFirstClassOrTimeItem } from '@Mutate/timeItems/matchUps/setMatchUpFirstClassOrTimeItem';
 import { addMatchUpScheduledDate } from './scheduleItems/addMatchUpScheduledDate';
+import { retireTimeOrder, scheduleWriteTarget } from './scheduleItems/timeOrder';
+import { scheduledMatchUpTime } from '@Query/matchUp/scheduledMatchUpTime';
 import { scheduledMatchUpDate } from '@Query/matchUp/scheduledMatchUpDate';
 import { canonicalTime, isClearingValue } from '@Tools/canonicalClock';
 import { matchUpTimeModifiers } from '@Query/matchUp/timeModifiers';
@@ -114,11 +116,17 @@ export function addMatchUpScheduledTime(params: AddMatchUpScheduledTimeArgs): Re
     if (result?.error) return decorateResult({ result, stack });
   }
 
+  // the time the matchUp is at before this write: a different time leaves its time block, and the order within it
+  const target = scheduleWriteTarget({ workingMatchUp, drawDefinition, matchUpId });
+  const storedTime = scheduledMatchUpTime({ matchUp: target }).scheduledTime;
+  const priorTime = isClearingValue(storedTime) ? undefined : (canonicalTime(storedTime) ?? storedTime);
+  const nextTime = clearing ? undefined : canonicalTime(scheduledTime);
+
   const result = setMatchUpFirstClassOrTimeItem({
     duplicateValues: false,
     attribute: 'scheduledTime',
     itemType: SCHEDULED_TIME,
-    value: clearing ? undefined : canonicalTime(scheduledTime),
+    value: nextTime,
     removePriorValues,
     tournamentRecord,
     workingMatchUp,
@@ -126,6 +134,7 @@ export function addMatchUpScheduledTime(params: AddMatchUpScheduledTimeArgs): Re
     disableNotice,
     matchUpId,
   });
+  if (!result.error) retireTimeOrder({ matchUp: target, changed: priorTime !== nextTime });
   return warnings?.length && !result.error ? { ...result, warnings } : result;
 }
 
