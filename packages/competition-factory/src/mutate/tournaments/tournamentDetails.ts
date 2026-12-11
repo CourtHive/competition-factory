@@ -2,6 +2,7 @@ import { addNotes, removeNotes } from '@Mutate/base/addRemoveNotes';
 import { categoryTypeRefusal } from '@Validators/categoryTypeRefusal';
 import { requireParams } from '@Helpers/parameters/requireParams';
 import { addNotice } from '@Global/state/globalState';
+import { makeDeepCopy } from '@Tools/makeDeepCopy';
 
 // constants
 import {
@@ -222,7 +223,8 @@ export function setRegistrationProfile({ tournamentRecord, registrationProfile }
   if (registrationProfile && typeof registrationProfile === 'object') {
     tournamentRecord.registrationProfile = {
       ...tournamentRecord.registrationProfile,
-      ...registrationProfile,
+      // a copy: a shallow merge left the caller's nested objects (its entryFees) shared with the stored profile
+      ...makeDeepCopy(registrationProfile, false, true),
     };
   } else {
     delete tournamentRecord.registrationProfile;
@@ -289,7 +291,8 @@ export function setTournamentCategories({ tournamentRecord, categories }: SetTou
     return { error: TOURNAMENT_CATEGORY_IN_USE, referenced: [...new Set(referenced)] };
   }
 
-  tournamentRecord!.tournamentCategories = categories as Category[];
+  // the record stores its own copies of the categories, not the caller's objects
+  tournamentRecord!.tournamentCategories = makeDeepCopy(categories, false, true) as Category[];
 
   addNotice({
     topic: MODIFY_TOURNAMENT_DETAIL,
