@@ -1,22 +1,17 @@
-import type { ScoreDomain } from '@Types/policyShapes';
 import { feedEligibilityChange, lineFeedEligibilityChange } from '@Mutate/matchUps/matchUpStatus/feedEligibilityGuard';
 import { missingDrawPositionsRefusal, isUndirectedDrawnOutcome } from '@Query/matchUp/missingDrawPositionsRefusal';
 import { addMatchUpScheduleItems, scheduleRefusal } from '@Mutate/matchUps/schedule/scheduleItems/scheduleItems';
 import { removalMissingDrawPositions } from '@Mutate/matchUps/drawPositions/removeDirectedParticipants';
 import { isDirectingMatchUpStatus, isNonDirectingMatchUpStatus } from '@Query/matchUp/checkStatusType';
+import { qualifierReplacementRefusal } from '@Mutate/drawDefinitions/matchUpGovernor/replaceQualifier';
+import { clearsABye, resultOppositeABye, resultOppositeAByeDetail } from '@Query/matchUp/clearsABye';
 import { resolveRotatingPartnerOutcome } from '@Query/drawDefinition/resolveRotatingPartnerOutcome';
 import { declaredWinnerPlayedOn, lineTakesPlayedOnDualWinner } from './lineTakesPlayedOnDualWinner';
-import { qualifierReplacementRefusal } from '@Mutate/drawDefinitions/matchUpGovernor/replaceQualifier';
-import {
-  qualifierPlacementRefusal,
-  type QualifierOutcome,
-} from '@Mutate/drawDefinitions/matchUpGovernor/placeQualifier';
 import { refreshArrivals } from '@Mutate/drawDefinitions/matchUpGovernor/attemptToSetWinningSide';
 import { hasPropagatedExitDownstream } from '@Query/drawDefinition/hasPropagatedExitDownstream';
 import { getMatchUpStatusScopeViolation } from '@Query/matchUps/getMatchUpStatusScopeViolation';
 import { isPropagatedExit, isRecordedHere } from '@Helpers/drawTopology/sideExitProvenance';
 import { levelDualDecisionRefusal } from '@Mutate/matchUps/matchUpStatus/levelDualDecision';
-import { feederReceiptKey, fedSeatReceiptKey } from '@Helpers/drawTopology/feederReceipts';
 import { correctionKindChange } from '@Mutate/matchUps/matchUpStatus/correctionKindGuard';
 import { relabelWithoutDirection } from '@Mutate/matchUps/drawPositions/relabelLoserExit';
 import { getProjectedDualWinningSide } from '@Query/matchUp/getProjectedDualWinningSide';
@@ -27,12 +22,6 @@ import { updateTieMatchUpScore } from '@Mutate/matchUps/score/updateTieMatchUpSc
 import { isMatchUpEventType } from '@Helpers/matchUpEventTypes/isMatchUpEventType';
 import { resolveTieFormat } from '@Query/hierarchical/tieFormats/resolveTieFormat';
 import { clearDualLineResults } from '@Mutate/matchUps/score/clearDualLineResults';
-import {
-  assignedSeatsHeld,
-  exitAwardable,
-  lineWinnerSeatEmpty,
-  lineWinnerSeatEmptyDetail,
-} from '@Helpers/outcome/exitAwardable';
 import { collectionChoiceOutcomeRefusal } from '@Query/matchUp/collectionChoice';
 import { swapWinnerLoser } from '@Mutate/matchUps/drawPositions/swapWinnerLoser';
 import { resolveScoringFormat } from '@Query/hierarchical/resolveScoringFormat';
@@ -40,6 +29,7 @@ import { getTargetsDownstream } from '@Query/drawDefinition/isActiveDownstream';
 import { ensureSideLineUps } from '@Mutate/matchUps/lineUps/ensureSideLineUps';
 import { modifyMatchUpScore } from '@Mutate/matchUps/score/modifyMatchUpScore';
 import { getPositionAssignments } from '@Query/drawDefinition/positionsGetter';
+import { recordedExitReceiptKey } from '@Helpers/drawTopology/feederReceipts';
 import { isDeciderStructure } from '@Query/drawDefinition/deciderStructures';
 import { validateDrawTallyOptions } from '@Validators/validateTallyPolicy';
 import { modifyDrawNotice } from '@Mutate/notifications/drawNotifications';
@@ -60,9 +50,19 @@ import { findDrawMatchUp } from '@Acquire/findDrawMatchUp';
 import { isDoubleExit, isExit } from '@Validators/isExit';
 import { parse } from '@Helpers/matchUpFormatCode/parse';
 import { isAdHoc } from '@Query/drawDefinition/isAdHoc';
-import { clearsABye, resultOppositeABye, resultOppositeAByeDetail } from '@Query/matchUp/clearsABye';
+import type { ScoreDomain } from '@Types/policyShapes';
 import { findStructure } from '@Acquire/findStructure';
 import { isObject } from '@Tools/objects';
+import {
+  qualifierPlacementRefusal,
+  type QualifierOutcome,
+} from '@Mutate/drawDefinitions/matchUpGovernor/placeQualifier';
+import {
+  assignedSeatsHeld,
+  exitAwardable,
+  lineWinnerSeatEmpty,
+  lineWinnerSeatEmptyDetail,
+} from '@Helpers/outcome/exitAwardable';
 import {
   buildCarriedExitProvenance,
   mergeSideExitProvenance,
@@ -594,24 +594,8 @@ function recordExitHere(
   });
   const entry = provenance?.[exitingSideNumber];
   if (!stored || !entry) return applied;
-  // keyed by the feeder that delivered the exiting participant, as every receipt is; a fed seat (FEED_IN) has none and
-  // is keyed by its draw position, which stays in this matchUp; a first-round seat has none
   const inContext = getAllDrawMatchUps({ inContext: true, drawDefinition, matchUpsMap }).matchUps ?? [];
-  const view = inContext.find((m) => m.matchUpId === matchUpId);
-  const exitingPosition = view?.sides?.find((side) => side.sideNumber === exitingSideNumber)?.drawPosition;
-  const winnerFeeder = inContext.find(
-    (m) =>
-      m.winnerMatchUpId === matchUpId &&
-      m.structureId === view?.structureId &&
-      !!exitingPosition &&
-      m.drawPositions?.includes(exitingPosition),
-  );
-  const loserFeeder = winnerFeeder ? undefined : inContext.find((m) => m.loserMatchUpId === matchUpId);
-  const feeder = winnerFeeder ?? loserFeeder;
-  const fedSeat = !feeder && view?.hasFedDrawPosition && exitingPosition && view.structureId;
-  let key = String(exitingSideNumber);
-  if (feeder) key = feederReceiptKey(winnerFeeder ? 'winner' : 'loser', feeder.structureId, feeder.matchUpId);
-  else if (fedSeat) key = fedSeatReceiptKey(fedSeat, exitingPosition);
+  const key = recordedExitReceiptKey(inContext, matchUpId, exitingSideNumber);
   mergeSideExitProvenance({ provenance: { [key]: entry }, matchUp: stored });
   return applied;
 }

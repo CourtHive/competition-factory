@@ -1,0 +1,271 @@
+import { deleteNotices, setSubscriptions } from '@Global/state/globalState';
+import { TOPICS } from '@Tests/testHarness/outcome/directionFixtures';
+import { storedGraph } from '@Tests/testHarness/outcome/objectGraph';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import mocksEngine from '@Assemblies/engines/mock';
+import tournamentEngine from '@Engines/syncEngine';
+import { setClock } from '@Tools/clock';
+
+// constants
+import { COMPLETED, DEFAULTED, DOUBLE_WALKOVER, TO_BE_PLAYED, WALKOVER } from '@Constants/matchUpStatusConstants';
+import {
+  FIRST_MATCH_LOSER_CONSOLATION,
+  FEED_IN_CHAMPIONSHIP,
+  DOUBLE_ELIMINATION,
+  SINGLE_ELIMINATION,
+  CURTIS_CONSOLATION,
+  COMPASS,
+  FEED_IN,
+  OLYMPIC,
+} from '@Constants/drawDefinitionConstants';
+
+/**
+ * A director's WALKOVER or DEFAULTED awarded to a side nobody holds yet is planned as ops (`plan/pendingExit.ts`).
+ *
+ * Every such call met along a seeded walk is played twice from one prepared record: planned, and with the planner
+ * withheld, so the call is read off the old writer's run on a copy of the record. Both leave the same stored record
+ * object for object, the same return and the same ordered notices. The planned call makes no recording.
+ *
+ * An exit entered with a score stays read off the old writer, which keeps or drops the score by the path the call takes.
+ */
+const planner = vi.hoisted(() => ({ withheld: false, recordings: 0 }));
+
+vi.mock('@Mutate/matchUps/outcome/plan/pendingExit', async (importOriginal) => {
+  const actual: any = await importOriginal();
+  return {
+    ...actual,
+    pendingExitOps: (...args: any[]) => (planner.withheld ? undefined : actual.pendingExitOps(...args)),
+  };
+});
+
+// counts the calls read off the old writer's run on a copy
+vi.mock('@Mutate/matchUps/outcome/plan/recordedCall', async (original) => {
+  const actual = await original<typeof import('@Mutate/matchUps/outcome/plan/recordedCall')>();
+  const recordWholeCall: typeof actual.recordWholeCall = (...args) => {
+    const recording = actual.recordWholeCall(...args);
+    if (recording) planner.recordings += 1;
+    return recording;
+  };
+  return { ...actual, recordWholeCall };
+});
+
+afterEach(() => {
+  planner.withheld = false;
+  setSubscriptions({ subscriptions: {} });
+  setClock();
+});
+
+const drawId = 'pending-exit';
+const SEEDS = (process.env.PENDING_EXIT_SEEDS ?? '11').split(',').map(Number);
+const STEPS = Number(process.env.PENDING_EXIT_STEPS ?? 7);
+
+const all = () => tournamentEngine.allDrawMatchUps({ drawId, inContext: true }).matchUps ?? [];
+const occupants = (matchUp: any) => matchUp.sides?.filter((side: any) => side.participantId).length;
+const open = (matchUp: any) => matchUp.matchUpStatus === TO_BE_PLAYED && !matchUp.winningSide;
+const lone = (matchUp: any) =>
+  open(matchUp) && occupants(matchUp) === 1 && !matchUp.sides.some((side: any) => side.bye);
+const ready = (matchUp: any) => open(matchUp) && occupants(matchUp) === 2;
+const presentSide = (matchUp: any) => matchUp.sides.find((side: any) => side.participantId).sideNumber;
+
+function play(prepared: any, params: any, withheld: boolean) {
+  setSubscriptions({ subscriptions: {} });
+  expect(tournamentEngine.setState(structuredClone(prepared)).success).toEqual(true);
+  deleteNotices();
+  const notices: string[] = [];
+  setSubscriptions({
+    subscriptions: Object.fromEntries(
+      TOPICS.map((topic) => [
+        topic,
+        (payloads: any[]) => payloads.forEach((payload) => notices.push(`${topic} ${JSON.stringify(payload)}`)),
+      ]),
+    ),
+  });
+  setClock('2026-10-25T00:01:00.000Z');
+  planner.withheld = withheld;
+  planner.recordings = 0;
+  const { stack, ...result } = tournamentEngine.setMatchUpStatus(structuredClone(params)) as any;
+  planner.withheld = false;
+  return {
+    record: JSON.stringify(tournamentEngine.getTournament().tournamentRecord),
+    graph: storedGraph(result),
+    arrayStack: Array.isArray(stack),
+    recordings: planner.recordings,
+    notices,
+    result,
+  };
+}
+
+/** one step of the walk: a result, a scored result, a clear, a double exit or a pending exit, by the seeded roll */
+function step(next: () => number) {
+  const pick = (matchUps: any[]) => matchUps[Math.floor(next() * matchUps.length)];
+  const matchUps = all();
+  const playable = matchUps.filter(ready);
+  const decided = matchUps.filter((matchUp: any) => matchUp.winningSide && matchUp.matchUpStatus !== 'BYE');
+  const alone = matchUps.filter(lone);
+  const roll = next();
+  let params: any;
+  if (roll < 0.15 && decided.length) {
+    const score = { scoreStringSide1: '', scoreStringSide2: '' };
+    params = {
+      matchUpId: pick(decided).matchUpId,
+      outcome: { matchUpStatus: TO_BE_PLAYED, winningSide: undefined, score },
+    };
+  } else if (roll < 0.25 && playable.length) {
+    params = { matchUpId: pick(playable).matchUpId, outcome: { matchUpStatus: DOUBLE_WALKOVER } };
+  } else if (roll < 0.4 && alone.length) {
+    const target = pick(alone);
+    const matchUpStatus = next() < 0.5 ? WALKOVER : DEFAULTED;
+    params = {
+      outcome: { matchUpStatus, winningSide: 3 - presentSide(target) },
+      propagateExitStatus: next() < 0.5,
+      matchUpId: target.matchUpId,
+    };
+  } else if (roll < 0.5 && playable.length) {
+    const { outcome } = mocksEngine.generateOutcomeFromScoreString({
+      matchUpStatus: COMPLETED,
+      scoreString: '6-1 6-2',
+      winningSide: 1,
+    });
+    params = { matchUpId: pick(playable).matchUpId, propagateExitStatus: true, outcome };
+  } else if (playable.length) {
+    params = { matchUpId: pick(playable).matchUpId, outcome: { winningSide: 1 + Math.floor(next() * 2) } };
+  } else return false;
+  tournamentEngine.setMatchUpStatus({ ...params, drawId });
+  return true;
+}
+
+/** the pending exits a director can enter on `matchUp`: each status, each propagation flag, each extra the call can carry */
+function pendingExitCalls(matchUp: any) {
+  const winningSide = 3 - presentSide(matchUp);
+  const calls: { params: any; planned: boolean }[] = [];
+  for (const matchUpStatus of [WALKOVER, DEFAULTED])
+    for (const propagateExitStatus of [true, false, undefined]) {
+      const base = { matchUpId: matchUp.matchUpId, propagateExitStatus, drawId };
+      const outcome = { matchUpStatus, winningSide };
+      calls.push(
+        { params: { ...base, outcome }, planned: true },
+        { params: { ...base, outcome, matchUpFormat: 'SET1-S:4/TB7' }, planned: true },
+        {
+          params: { ...base, outcome: { ...outcome, score: { scoreStringSide1: '', scoreStringSide2: '' } } },
+          planned: true,
+        },
+      );
+      if (matchUpStatus === DEFAULTED) {
+        const scored = mocksEngine.generateOutcomeFromScoreString({
+          scoreString: '6-1 2-0',
+          matchUpStatus,
+          winningSide,
+        });
+        calls.push({ params: { ...base, outcome: scored.outcome }, planned: false });
+      }
+    }
+  return calls;
+}
+
+const DRAWS: [string, number][] = [
+  [SINGLE_ELIMINATION, 16],
+  [SINGLE_ELIMINATION, 12],
+  [FIRST_MATCH_LOSER_CONSOLATION, 16],
+  [FIRST_MATCH_LOSER_CONSOLATION, 12],
+  [DOUBLE_ELIMINATION, 12],
+  [FEED_IN_CHAMPIONSHIP, 16],
+  [CURTIS_CONSOLATION, 12],
+  [COMPASS, 16],
+  [OLYMPIC, 12],
+  [FEED_IN, 12],
+];
+
+const counts = { planned: 0, recorded: 0 };
+
+describe('a pending exit is planned as the old writer writes it', () => {
+  it.each(DRAWS)('%s with %s participants', (drawType, participantsCount) => {
+    let planned = 0;
+    let recorded = 0;
+    for (const seed of SEEDS) {
+      setClock('2026-10-25T00:00:00.000Z');
+      setSubscriptions({ subscriptions: {} });
+      const drawSize = drawType === FEED_IN ? 12 : 16;
+      mocksEngine.generateTournamentRecord({
+        drawProfiles: [{ drawType, drawSize, participantsCount, drawId }],
+        nonRandom: seed,
+        setState: true,
+      });
+      let state = seed;
+      const next = () => (state = (state * 1103515245 + 12345) % 2147483648) / 2147483648;
+      for (let taken = 0; taken < STEPS && step(next); taken++) {
+        const prepared = structuredClone(tournamentEngine.getTournament().tournamentRecord);
+        for (const matchUp of all().filter(lone))
+          for (const call of pendingExitCalls(matchUp)) {
+            const label = JSON.stringify({ seed, taken, call });
+            const read = play(prepared, call.params, true);
+            const own = play(prepared, call.params, false);
+            expect(own.result, label).toEqual(read.result);
+            expect(own.arrayStack, label).toEqual(read.arrayStack);
+            expect(own.record === read.record, label).toEqual(true);
+            expect(own.notices, label).toStrictEqual(read.notices);
+            expect(own.graph, label).toStrictEqual(read.graph);
+            // a seat that is claimed and vacant refuses the exit, planned or not
+            if (!read.result.success) continue;
+            expect(read.recordings, label).toEqual(1);
+            expect(own.recordings, label).toEqual(call.planned ? 0 : 1);
+            if (call.planned) planned += 1;
+            else recorded += 1;
+          }
+        expect(tournamentEngine.setState(prepared).success).toEqual(true);
+      }
+    }
+    // the walk reaches pending exits, and most of what it reaches is planned; the scored DEFAULTED is not
+    expect(planned).toBeGreaterThan(recorded);
+    counts.planned += planned;
+    counts.recorded += recorded;
+  });
+
+  // CONTROL: the exit does not wait there. It keeps its winner, which is not this plan's write
+  it.each([
+    [WALKOVER, true],
+    [WALKOVER, false],
+    [DEFAULTED, true],
+    [DEFAULTED, undefined],
+  ])('a %s awarded to a seat held for a qualifier (propagateExitStatus: %s) is not planned', (matchUpStatus, flag) => {
+    setClock('2026-10-25T00:00:00.000Z');
+    mocksEngine.generateTournamentRecord({
+      drawProfiles: [
+        {
+          qualifyingProfiles: [
+            { structureProfiles: [{ stageSequence: 1, drawSize: 8, qualifyingPositions: 2 }], roundTarget: 1 },
+          ],
+          participantsCount: 14,
+          drawSize: 16,
+          drawId,
+        },
+      ],
+      nonRandom: 400101,
+      setState: true,
+    });
+    const target = all().find((matchUp: any) => lone(matchUp) && matchUp.sides.some((side: any) => side.qualifier));
+    expect(target).toBeDefined();
+    const winningSide = target.sides.find((side: any) => side.qualifier).sideNumber;
+    const prepared = structuredClone(tournamentEngine.getTournament().tournamentRecord);
+    const params = {
+      outcome: { matchUpStatus, winningSide },
+      matchUpId: target.matchUpId,
+      propagateExitStatus: flag,
+      drawId,
+    };
+    const read = play(prepared, params, true);
+    const own = play(prepared, params, false);
+    expect(own.result).toEqual({ success: true, ...(own.result.context ? { context: own.result.context } : {}) });
+    expect(own.result).toEqual(read.result);
+    expect(own.record === read.record).toEqual(true);
+    expect(own.notices).toStrictEqual(read.notices);
+    expect(own.graph).toStrictEqual(read.graph);
+    expect(own.recordings).toEqual(1);
+    const stored = tournamentEngine.findMatchUp({ matchUpId: target.matchUpId, drawId }).matchUp;
+    expect(stored.winningSide).toEqual(winningSide);
+  });
+
+  it('reaches pending exits in every draw', () => {
+    expect(counts.planned).toBeGreaterThan(1000);
+    expect(counts.recorded).toBeGreaterThan(100);
+  });
+});
