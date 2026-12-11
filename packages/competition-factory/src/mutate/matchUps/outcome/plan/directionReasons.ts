@@ -22,8 +22,9 @@ import {
 
 // constants and types
 import type { AbstainReason, DirectionPlan, MatchUpWrite, OutcomeRequest, OutcomeView, Route } from '../types';
-import { keptOutByeChain } from './byeChain';
 import { TO_BE_PLAYED } from '@Constants/matchUpStatusConstants';
+import { winnerHeldAtLink } from './winnerHeldAtLink';
+import { keptOutByeChain } from './byeChain';
 
 /**
  * The detectors of the plain shapes: a first direction, a plain loser arrival, a FIRST_MATCHUP reservation or
@@ -296,7 +297,9 @@ export function directionReason(args: {
   if (route !== 'winner' || !write || !DIRECTED_STATUSES.has(write.matchUpStatus) || !write.winningSide) return 'route';
   // a final: the winner has nowhere to go (no winner target or winner link, so no winner direction); only a loser
   // link may take the loser
-  const final = !targets.winner && !targets.winnerLink && !!direction && !direction.winner;
+  const final =
+    (!targets.winner && !targets.winnerLink && !!direction && !direction.winner) ||
+    winnerHeldAtLink(view, write, direction);
   // an ad hoc matchUp directs nothing: its winner goes nowhere and it has no loser link (planDirection plans none)
   if (view.draw.isAdHoc && !direction && !targets.winner && !targets.loserMatchUpId) return undefined;
   // nor does a lucky draw's pre-feed round: v1 advances no one from it (`directParticipants`), the advancement is chosen

@@ -1,9 +1,9 @@
-import type { ScoreDomain } from '@Types/policyShapes';
 import type { MatchUpScheduleRequest, MatchUpsMap, PolicyDefinitions, ResultType } from '@Types/factoryTypes';
 import type { CallStatusReasons } from '@Mutate/matchUps/matchUpStatus/sideStatusCodes';
 import type { ErrorType } from '@Constants/errorConditionConstants';
 import type { OutcomeOp, TemporalProjection } from './ops';
 import type { RecordDraws } from '@Tools/replayedDraws';
+import type { ScoreDomain } from '@Types/policyShapes';
 import type { HydratedMatchUp } from '@Types/hydrated';
 import type { WorkingView } from './overlay';
 import type {
@@ -428,6 +428,8 @@ export type OutcomeView = {
     propagatesByeOnDoubleExit?: boolean;
     /** Clearing a qualifying final whose winner link feeds no DRAW still returns qualifierRemoved. */
     unlinkedQualifierRemoval?: boolean;
+    /** the progression policy seats a qualifying final's winner in MAIN as the result is entered (`placeQualifier`) */
+    autoPlacesQualifiers?: boolean;
     /** v1's score write updates a tally here (`updateTallyIfNeeded`): a round-robin container, ad hoc, or lucky */
     tallied: boolean;
     /** a lucky-based draw (LUCKY_DRAW, ADAPTIVE): a double exit there produces nothing (`doubleExitAdvancement`) */
