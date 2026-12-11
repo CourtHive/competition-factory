@@ -1,4 +1,5 @@
 import { eventProposalRefusal } from '@Mutate/sanctioning/eventProposalRefusal';
+import { makeDeepCopy } from '@Tools/makeDeepCopy';
 import { nowIso } from '@Tools/clock';
 import { UUID } from '@Tools/UUID';
 
@@ -56,6 +57,8 @@ export function createSanctioningRecord({
   }
 
   const now = nowIso();
+  // copies: the record does not hold the caller's applicant, proposal, tier or extensions
+  const given = makeDeepCopy({ applicant, proposal, sanctioningTier, extensions }, false, true);
 
   const sanctioningRecord: SanctioningRecord = {
     sanctioningId: sanctioningId || UUID(),
@@ -63,17 +66,17 @@ export function createSanctioningRecord({
     version: 1,
     createdAt: now,
     updatedAt: now,
-    applicant,
+    applicant: given.applicant,
     proposal: {
-      ...proposal,
-      events: proposal.events.map((e) => ({
+      ...given.proposal,
+      events: given.proposal.events.map((e) => ({
         ...e,
         eventProposalId: e.eventProposalId || UUID(),
       })),
     },
     governingBodyId,
     applicantProviderId,
-    sanctioningTier,
+    sanctioningTier: given.sanctioningTier,
     sanctioningPolicy,
     statusHistory: [
       {
@@ -83,7 +86,7 @@ export function createSanctioningRecord({
         reason: 'Record created',
       },
     ],
-    extensions: extensions ?? [],
+    extensions: given.extensions ?? [],
     timeItems: [],
   };
 

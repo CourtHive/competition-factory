@@ -10,6 +10,7 @@ import { definedAttributes } from '@Tools/definedAttributes';
 import { addNotice } from '@Global/state/globalState';
 import { canonicalDate } from '@Tools/canonicalClock';
 import { extractDate, generateDateRange } from '@Tools/dateTime';
+import { makeDeepCopy } from '@Tools/makeDeepCopy';
 
 // constants and types
 import type { ActiveDateChange, TrimmedProfileDate } from '@Mutate/tournaments/tournamentDateTrims';
@@ -188,7 +189,8 @@ export function setTournamentDates(params: SetTournamentDatesArgs): ResultType &
   const eventDateChanges = reconcileEventDates({ tournamentRecord, previousStartDate, previousEndDate });
 
   if (activeDates) tournamentRecord.activeDates = activeDates;
-  if (weekdays) tournamentRecord.weekdays = weekdays;
+  // a copy: the caller's array is not stored (activeDates, filtered above, is already a new one)
+  if (weekdays) tournamentRecord.weekdays = makeDeepCopy(weekdays, false, true);
 
   // a change of range leaves no active date or scheduling-profile date outside the new ranges
   const trims = trimToTournamentRange({ tournamentRecord, startDate, endDate });

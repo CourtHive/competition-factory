@@ -4,6 +4,7 @@ import courtTemplate from '@Helpers/scheduling/courtTemplate';
 import { planCourtAvailability } from './courtAvailability';
 import { addNotice } from '@Global/state/globalState';
 import { findCourt } from '@Query/venues/findCourt';
+import { makeDeepCopy } from '@Tools/makeDeepCopy';
 
 // constants and types
 import { INVALID_OBJECT, MISSING_TOURNAMENT_RECORDS, NO_VALID_ATTRIBUTES } from '@Constants/errorConditionConstants';
@@ -103,7 +104,8 @@ export function planCourtModification({
   }
 
   const commit = () => {
-    if (court) Object.assign(court, replacements);
+    // a copy: the onlineResources, courtDimensions and the like the caller gave are not stored as the caller's own
+    if (court) Object.assign(court, makeDeepCopy(replacements, false, true));
     availability?.commit();
     if (!disableNotice) {
       addNotice({

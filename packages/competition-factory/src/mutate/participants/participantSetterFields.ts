@@ -3,6 +3,7 @@ import { refusal } from '@Mutate/participants/personAttributeShapes';
 import { canonicalJson } from '@Tools/canonicalJson';
 import { isObject, isString } from '@Tools/objects';
 import { isValidDateString } from '@Tools/dateTime';
+import { makeDeepCopy } from '@Tools/makeDeepCopy';
 import { nowIso } from '@Tools/clock';
 
 // constants and types
@@ -125,7 +126,8 @@ function toScaleItem({
 
   const scaleItem: ScaleItem & { createdAt?: unknown; scaleId?: string } = {
     eventType: eventType as ScaleItem['eventType'],
-    scaleValue: itemValue,
+    // a copy: an object value (a rating with its confidence) is not stored as the caller's own object
+    scaleValue: makeDeepCopy(itemValue, false, true),
     scaleType,
     scaleName,
   };

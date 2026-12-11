@@ -1,4 +1,5 @@
 import { eventProposalRefusal } from '@Mutate/sanctioning/eventProposalRefusal';
+import { makeDeepCopy } from '@Tools/makeDeepCopy';
 import { nowIso } from '@Tools/clock';
 import { UUID } from '@Tools/UUID';
 
@@ -33,8 +34,9 @@ export function addEventProposal({ sanctioningRecord, eventProposal }: AddEventP
     return { error: PROPOSAL_NOT_EDITABLE, context: { status: sanctioningRecord.status } };
   }
 
+  // a copy: the stored proposal does not hold the caller's category, prizeMoney or the like
   const newEvent: EventProposal = {
-    ...eventProposal,
+    ...makeDeepCopy(eventProposal, false, true),
     eventProposalId: eventProposal.eventProposalId || UUID(),
   };
 

@@ -4,6 +4,7 @@ import { collectionChoiceRefusal } from '@Query/matchUp/collectionChoice';
 import { generateScoreString } from '@Scoring/views/generateScoreString';
 import { matchUpsOf, structuresOf } from '@Helpers/drawTopology/structureMembers';
 import { findDrawMatchUp } from '@Acquire/findDrawMatchUp';
+import { makeDeepCopy } from '@Tools/makeDeepCopy';
 
 // constants and types
 import { DELEGATED_OUTCOME } from '@Constants/extensionConstants';
@@ -69,7 +70,8 @@ export function setDelegatedOutcome({
 
   // When only sets are supplied, derive the side strings here with the factory's
   // own generator so the stored outcome stays display-ready.
-  const value = hasSideStrings ? outcome : withDerivedSideStrings(outcome, matchUp);
+  // a copy: the outcome and its score.sets are not stored as the caller's own
+  const value = makeDeepCopy(hasSideStrings ? outcome : withDerivedSideStrings(outcome, matchUp), false, true);
 
   const result = setFirstClassOrExtension({
     element: matchUp,
