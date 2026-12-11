@@ -3,7 +3,7 @@ import tournamentEngine from '@Engines/syncEngine';
 import { expect, it } from 'vitest';
 
 // constants
-import { EVENT_DATE_INACTIVE } from '@Constants/errorConditionConstants';
+import { EVENT_DATE_INACTIVE, UNWRITABLE_SCHEDULE_ATTRIBUTES } from '@Constants/errorConditionConstants';
 
 // 2026-11-13 is a Friday; the tournament runs Fri 13 .. Mon 16
 const startDate = '2026-11-13';
@@ -202,7 +202,8 @@ it('addMatchUpScheduleItems writes a non-playing day and warns; validateOnly war
     [EVENT_DATE_INACTIVE.code, sat[1].matchUpId],
   ]);
 
-  // a court or a time alone sets no date: quiet
+  // a court or a time alone sets no date: no date warning. The court itself is not written without a date in the
+  // same call (#7053), and is named back as UNWRITABLE_SCHEDULE_ATTRIBUTES.
   const { courts } = tournamentEngine.getVenuesAndCourts();
   result = tournamentEngine.addMatchUpScheduleItems({
     schedule: { venueId, courtId: courts[0].courtId },
@@ -210,7 +211,9 @@ it('addMatchUpScheduleItems writes a non-playing day and warns; validateOnly war
     drawId,
   });
   expect(result.success).toEqual(true);
-  expect(result.warnings).toBeUndefined();
+  expect(result.warnings?.map(({ code, attributes }) => [code, attributes])).toEqual([
+    [UNWRITABLE_SCHEDULE_ATTRIBUTES.code, ['courtId']],
+  ]);
   result = tournamentEngine.addMatchUpScheduleItems({ matchUpId, drawId, schedule: { scheduledTime: '10:00' } });
   expect(result.warnings).toBeUndefined();
 
