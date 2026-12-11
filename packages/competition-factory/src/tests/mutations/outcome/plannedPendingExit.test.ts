@@ -175,10 +175,14 @@ const DRAWS: [string, number][] = [
   [FEED_IN, 12],
 ];
 
+// The double elimination walk is the slowest draw: ~6 s locally, 24-33 s under CI coverage instrumentation,
+// which crossed the 30 s default. Its budget is sized to the coverage run.
+const PER_DRAW_TIMEOUT = 180_000; // also the second-implementation budget in vitest.config.mts
+
 const counts = { planned: 0, recorded: 0 };
 
 describe('a pending exit is planned as the old writer writes it', () => {
-  it.each(DRAWS)('%s with %s participants', (drawType, participantsCount) => {
+  it.each(DRAWS)('%s with %s participants', { timeout: PER_DRAW_TIMEOUT }, (drawType, participantsCount) => {
     let planned = 0;
     let recorded = 0;
     for (const seed of SEEDS) {
