@@ -229,6 +229,7 @@ describe('first-class schedule attributes validate against the schema', () => {
             venueId: VENUE_ID,
             courtId: courts[0].courtId,
             courtOrder: 1,
+            timeOrder: 2,
             courtAnnotation: 'Show court',
             timeModifiers: [NOT_BEFORE],
           },

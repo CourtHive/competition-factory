@@ -288,6 +288,8 @@ function buildFullSchedule({
   // here (rather than merged in addMatchUpContext alongside calledAt) so that
   // the embargo filter strips it with the rest of the placement.
   const lock = firstClass.lock;
+  // First-class only, like the lock: the order within the time block, removed when the block's date or time changes
+  const timeOrder = firstClass.timeOrder;
 
   if (!scheduledDate && scheduledTime) scheduledDate = extractDate(scheduledTime);
 
@@ -333,6 +335,7 @@ function buildFullSchedule({
     venueName,
     venueId,
     courtOrder,
+    timeOrder,
     courtName,
     courtId,
     official,

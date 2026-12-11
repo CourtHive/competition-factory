@@ -1602,6 +1602,11 @@
             "type": "string"
           }
         },
+        "timeOrder": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "The matchUp's place among the matchUps sharing its scheduled date and time (its time block), lowest first; ties keep their existing order. Not a court-grid row (courtOrder). Removed when the matchUp's scheduledDate or scheduledTime changes."
+        },
         "venueId": {
           "type": "string"
         }

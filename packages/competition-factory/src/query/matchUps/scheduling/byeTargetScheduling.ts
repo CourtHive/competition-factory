@@ -35,7 +35,8 @@ const SCHEDULING_ATTRIBUTES: Record<string, string> = {
 };
 
 export const SCHEDULING_ITEM_TYPES = new Set(Object.keys(SCHEDULING_ATTRIBUTES));
-export const SCHEDULING_ATTRIBUTE_NAMES = Object.values(SCHEDULING_ATTRIBUTES);
+// `timeOrder`, the order within a time block, is first-class only: it has no itemType to key off
+export const SCHEDULING_ATTRIBUTE_NAMES = [...Object.values(SCHEDULING_ATTRIBUTES), 'timeOrder'];
 
 /**
  * Whether a matchUp currently holds placement or order-of-play information.
