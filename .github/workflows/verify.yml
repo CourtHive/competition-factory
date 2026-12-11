@@ -1,6 +1,6 @@
 name: Verify
 
-# Runs the full verification suite on every PR and on pushes to next and master. The `verify`
+# Runs the full verification suite on every PR and on pushes to master. The `verify`
 # script is also wired into `prepublishOnly`, so this acts as the canary —
 # any check that fails here will also block publish, but here we catch it
 # at PR time instead of at release-tag time.
@@ -35,7 +35,7 @@ name: Verify
 on:
   pull_request:
   push:
-    branches: [next, master]
+    branches: [master]
   # Manual runs exercise the checkpoint path on the selected ref: full matrices and coverage.
   workflow_dispatch:
     inputs:
@@ -710,7 +710,7 @@ jobs:
           check notice-audit "$NOTICE_AUDIT" "$notice_audit"
           exit $bad
 
-  # The single required check for next. Include each job directly so needs exposes its result.
+  # The single required check. Include each job directly so needs exposes its result.
   ci-complete:
     name: ci-complete
     needs: [scope, gates, coverage-shard, coverage, slow-gates, team-arms, notice-audit, docs, verify]
