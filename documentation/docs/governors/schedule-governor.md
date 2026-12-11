@@ -890,7 +890,8 @@ engine.clearMatchUpSchedule({
 The default `scheduleAttributes` are `ALLOCATE_COURTS`, `ASSIGN_COURT`, `ASSIGN_VENUE`, `SCHEDULED_DATE`,
 `SCHEDULED_TIME`, `START_TIME`, `END_TIME`, `RESUME_TIME` and `STOP_TIME`. Anything not listed survives, including
 `courtOrder`, `courtAnnotation`, `timeModifiers`, `homeParticipantId` and assigned officials, scorekeepers and
-timekeepers; pass those item types to clear them. Clearing the court, date or time also clears `calledAt`.
+timekeepers; pass those item types to clear them. Clearing the court, date or time also clears `calledAt`, and
+clearing the date or time clears `timeOrder`.
 
 #### clearMatchUpSchedule Examples
 
@@ -935,8 +936,8 @@ engine.clearScheduledMatchUps({
 
 `scheduleAttributes` selects matchUps, it does not limit what is cleared: a matchUp qualifies when its schedule has
 any of the listed attributes (schedule field names such as `'scheduledTime'`), and its whole placement is cleared:
-`allocatedCourts`, `courtId`, `venueId`, `courtAnnotation`, `courtOrder`, `scheduledDate`, `scheduledTime` and
-`calledAt`. Officials, `timeModifiers` and other schedule items are kept. To clear only some attributes, use
+`allocatedCourts`, `courtId`, `venueId`, `courtAnnotation`, `courtOrder`, `scheduledDate`, `scheduledTime`,
+`timeOrder` and `calledAt`. Officials, `timeModifiers` and other schedule items are kept. To clear only some attributes, use
 `clearMatchUpSchedule` per matchUp.
 
 #### clearScheduledMatchUps Examples
@@ -1425,7 +1426,8 @@ engine.removeEventMatchUpFormatTiming({
 
 Reorders a time-ordered list of upcoming matchUps by rotating their `scheduledTime`s: with `firstToLast` the
 first matchUp takes the last one's time and each other matchUp the time of the one before it; without it, the
-rotation runs the other way. Only `scheduledTime` moves; `courtOrder`, court and venue are left as they are.
+rotation runs the other way. Only `scheduledTime` moves; `courtOrder`, court and venue are left as they are. A matchUp
+whose time changes loses its [`timeOrder`](#timeorder).
 
 ```ts
 {
@@ -1843,6 +1845,7 @@ engine.addMatchUpScheduleItems({
     courtId, // optional — assigned court
     venueId, // optional — assigned venue
     courtOrder: 1, // optional — order on court
+    timeOrder: 0, // optional — order within the time block (see `timeOrder` below). `null` clears
     homeParticipantId: matchUp.sides[0].participantId, // optional — home team participant
     calledAt: '2026-06-02T09:55:00Z', // optional — ISO instant; call to court. `null` clears
     // courtIds, optional — for TEAM matchUps, allocate courts
@@ -1983,6 +1986,46 @@ engine.addMatchUpScheduleItems({ matchUpId, drawId, schedule: { scheduledTime: '
 engine.addMatchUpScheduleItems({ matchUpId, drawId, schedule: { calledAt: null } });
 ```
 
+### `timeOrder`
+
+`timeOrder` orders the matchUps that share one scheduled date and time, a time block: the order of play within
+"10:00" when several matchUps start at 10:00. It is a non-negative integer, lowest first. Ties are allowed and keep the
+order the matchUps would otherwise have; a matchUp without one follows every ordered matchUp in its block.
+`competitionScheduleMatchUps` sorts each block of its `dateMatchUps` (and, with `sortCourtsData`, each court's
+matchUps) by it ahead of the scheduling-profile order, and it is read back in the hydrated `schedule` of every
+`inContext` query, so a client can sort its own lists by it.
+
+It is not `courtOrder`. `courtOrder` is a matchUp's row on a court grid and is read by the grid conflict checks and
+`proColumnResolve`; `timeOrder` places nothing on a court and conflicts with nothing.
+
+- **Removed when the block changes.** The write that changes the matchUp's `scheduledDate` or `scheduledTime` removes
+  its `timeOrder` in that same write, whichever method writes the date or the time (`addMatchUpScheduleItems`,
+  `bulkScheduleMatchUps`, `addMatchUpScheduledDate`, `addMatchUpScheduledTime`, `reorderUpcomingMatchUps`, the
+  automated schedulers, a `schedule` given to `setMatchUpStatus`). Re-sending the same date or time (in any spelling
+  that converts to it, such as `9:00` for `09:00`) keeps it. Clearing the date or time (`clearMatchUpSchedule`,
+  `clearScheduledMatchUps`) clears it.
+- **A new one in the same call wins.** A call that moves the matchUp and states a `timeOrder` stores the new value: it
+  is the matchUp's order within the block it moves to.
+- **Kept by everything else**: a court, a venue, a `courtOrder`, an annotation, a call to court.
+- **Refused before anything is written**: anything other than a non-negative integer or `null` (a numeric string, a
+  negative or fractional number, `NaN`, `Infinity`) returns `INVALID_VALUES`, and the call writes nothing.
+- Not guarded by a [schedule lock](#setmatchupschedulelock), like `courtAnnotation`: it annotates a placement and
+  moves nothing.
+
+```ts
+const block = { scheduledDate: '2026-06-02', scheduledTime: '10:00' };
+engine.addMatchUpScheduleItems({ matchUpId, drawId, schedule: { ...block, timeOrder: 0 } });
+
+// a court leaves the order alone; a new time removes it
+engine.addMatchUpScheduleItems({ matchUpId, drawId, schedule: { scheduledTime: '11:00' } });
+
+// a new time with a new order: the new order is kept
+engine.addMatchUpScheduleItems({ matchUpId, drawId, schedule: { scheduledTime: '12:00', timeOrder: 2 } });
+
+// explicit clear
+engine.addMatchUpScheduleItems({ matchUpId, drawId, schedule: { timeOrder: null } });
+```
+
 ### Attributes that will not be written are reported
 
 The method writes the attributes it recognises and, before 6.32.0, silently ignored
@@ -1991,11 +2034,11 @@ lost that way — `allocatedCourts` (see below) and `calledAt`.
 
 Incoming keys are now sorted three ways:
 
-| bucket            | attributes                                                                                                                                                                                                                 | behaviour              |
-| ----------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------- |
-| **written**       | `scheduledDate`, `scheduledTime`, `startTime`, `stopTime`, `resumeTime`, `endTime`, `calledAt`, `courtId`, `courtIds`, `allocatedCourts`, `venueId`, `courtOrder`, `courtAnnotation`, `timeModifiers`, `homeParticipantId` | applied                |
-| **derived**       | `isoDateString`, `milliseconds`, `time`, `venueName`, `venueAbbreviation`, `courtName`, `averageMinutes`, `recoveryMinutes`, `timeAfterRecovery`, `typeChangeRecoveryMinutes`, `typeChangeTimeAfterRecovery`, `endDate`    | ignored silently       |
-| **anything else** | `lock`, `official`, `scorekeeper`, `timekeeper`, `scoredTime`, misspellings                                                                                                                                                | returned in `warnings` |
+| bucket            | attributes                                                                                                                                                                                                                              | behaviour              |
+| ----------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------- |
+| **written**       | `scheduledDate`, `scheduledTime`, `startTime`, `stopTime`, `resumeTime`, `endTime`, `calledAt`, `courtId`, `courtIds`, `allocatedCourts`, `venueId`, `courtOrder`, `timeOrder`, `courtAnnotation`, `timeModifiers`, `homeParticipantId` | applied                |
+| **derived**       | `isoDateString`, `milliseconds`, `time`, `venueName`, `venueAbbreviation`, `courtName`, `averageMinutes`, `recoveryMinutes`, `timeAfterRecovery`, `typeChangeRecoveryMinutes`, `typeChangeTimeAfterRecovery`, `endDate`                 | ignored silently       |
+| **anything else** | `lock`, `official`, `scorekeeper`, `timekeeper`, `scoredTime`, misspellings                                                                                                                                                             | returned in `warnings` |
 
 The **derived** bucket exists so that read-modify-write keeps working: a hydrated
 schedule carries a dozen keys the caller cannot omit and cannot influence, and
@@ -2108,11 +2151,11 @@ on its own**: a matchUp that becomes a BYE keeps its court, courtOrder and times
 `assignDrawPositionBye` (and `setMatchUpStatus` with `matchUpStatus: 'BYE'`) accepts
 `preserveScheduling`:
 
-| value       | behaviour                                                                                                                                                                                                                                                                               |
-| ----------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `true`      | keep the placement                                                                                                                                                                                                                                                                      |
-| `false`     | release `allocatedCourts`, `courtId`, `venueId`, `courtAnnotation`, `courtOrder`, `scheduledDate`, `scheduledTime`, `timeModifiers` — on both `matchUp.schedule` and legacy `timeItems`. Actual-play timestamps (`startTime` / `stopTime` / `resumeTime` / `endTime`) are never touched |
-| `undefined` | preserve — **except** on an operator position-action against a matchUp that already holds scheduling, which returns `MATCHUP_HAS_SCHEDULING`                                                                                                                                            |
+| value       | behaviour                                                                                                                                                                                                                                                                                            |
+| ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `true`      | keep the placement                                                                                                                                                                                                                                                                                   |
+| `false`     | release `allocatedCourts`, `courtId`, `venueId`, `courtAnnotation`, `courtOrder`, `timeOrder`, `scheduledDate`, `scheduledTime`, `timeModifiers` — on both `matchUp.schedule` and legacy `timeItems`. Actual-play timestamps (`startTime` / `stopTime` / `resumeTime` / `endTime`) are never touched |
+| `undefined` | preserve — **except** on an operator position-action against a matchUp that already holds scheduling, which returns `MATCHUP_HAS_SCHEDULING`                                                                                                                                                         |
 
 ```ts
 // an empty seat whose matchUp holds a court

@@ -689,8 +689,14 @@ export type MatchUpDependencies = {
   };
 };
 
-/** A schedule as the scheduling calls take it: `courtOrder` may be a string holding an integer, which they convert. */
-export type MatchUpScheduleRequest = Omit<MatchUpScheduleItems, 'courtOrder'> & { courtOrder?: number | string };
+/**
+ * A schedule as the scheduling calls take it: `courtOrder` may be a string holding an integer, which they convert;
+ * `timeOrder: null` removes the matchUp's order within its time block.
+ */
+export type MatchUpScheduleRequest = Omit<MatchUpScheduleItems, 'courtOrder' | 'timeOrder'> & {
+  courtOrder?: number | string;
+  timeOrder?: number | null;
+};
 
 /** One matchUp's schedule in a bulk scheduling call; a detail without a `tournamentId` is found by its matchUpId. */
 export type MatchUpScheduleDetail = {

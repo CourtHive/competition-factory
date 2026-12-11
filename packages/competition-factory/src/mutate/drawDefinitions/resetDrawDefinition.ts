@@ -502,6 +502,7 @@ const SCHEDULE_FIRST_CLASS_ATTRS = [
   'scheduledTime',
   'courtOrder',
   'calledAt',
+  'timeOrder',
 ] as const;
 
 function resetMatchUpScheduling({ matchUp, removeScheduling }: { matchUp: MatchUp; removeScheduling?: boolean }) {

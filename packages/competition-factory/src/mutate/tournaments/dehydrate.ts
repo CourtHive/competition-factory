@@ -94,6 +94,7 @@ const STORED_SCHEDULE_KEYS = new Set([
   'scoredTime',
   'timekeeper',
   'timeModifiers',
+  'timeOrder',
   'venueId',
 ]);
 

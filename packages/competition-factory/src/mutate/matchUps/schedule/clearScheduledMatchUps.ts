@@ -55,6 +55,8 @@ const SCHEDULE_FIRST_CLASS_ATTRIBUTES = [
   // unschedule must drop it too — otherwise an unscheduled matchUp keeps a stale
   // "called" marker with no placement behind it.
   'calledAt',
+  // first-class only: the order within a time block, which the cleared date and time made
+  'timeOrder',
 ] as const;
 
 type ClearScheduledMatchUpsArgs = {

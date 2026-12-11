@@ -71,7 +71,8 @@ so it equals each group's; an imported draw with unequal groups differs only in 
 
 Each attribute is read from the first-class `schedule` when present, else from the latest timeItem of its type, the
 last of those stamped alike: `scheduledDate` (else the date of a date-time `scheduledTime`), `scheduledTime`,
-`venueId`, `courtId`, and `endTime`.
+`venueId`, `courtId`, and `endTime`. The attributes with no timeItem (`lock`, and `timeOrder`, the order within a time
+block) are read from the first-class `schedule` only.
 
 **Recovery** (when asked for, as the scheduling view asks): with a `scheduledTime` and a known type, the matchUp's
 average and recovery minutes for its format and category, from the scheduling policy of the draw, else the event,

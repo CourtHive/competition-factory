@@ -6,7 +6,7 @@ import { HydratedMatchUp } from '@Types/hydrated';
 
 /** What the sort reads: the schedule, and the coordinates of the round for the scheduling-profile order. */
 type ScheduleSortable = {
-  schedule?: { scheduledDate?: string; scheduledTime?: string };
+  schedule?: { scheduledDate?: string; scheduledTime?: string; timeOrder?: number };
   structureId?: string;
   roundNumber?: number;
   eventId?: string;
@@ -86,17 +86,17 @@ export function scheduledSortedMatchUps<T extends ScheduleSortable = HydratedMat
     // this works because all times are strings '00:00' and 'noScheduledTime' sorts to last after numeric strings
     const sortedTimeKeys = Object.keys(timeGroups).sort((a, b) => a.localeCompare(b));
 
-    // 3. for each time group, sort all matchUps by hash values derived from rounds group order
+    // 3. for each time group, sort all matchUps by their stated order within the block (schedule.timeOrder), then by
+    // hash values derived from rounds group order
     for (const scheduledTime of sortedTimeKeys) {
       const timeGroup = timeGroups[scheduledTime];
 
+      // a matchUp without a timeOrder follows every ordered matchUp in its block; a tie keeps the order below
+      const timeOrder = (matchUp: T) => matchUp.schedule?.timeOrder ?? Number.POSITIVE_INFINITY;
       // a round the profile does not list follows every profiled round (it sorted level with the first); order kept
       const sortValue = (matchUp: T) => profileHash[getHash(matchUp)] ?? Number.POSITIVE_INFINITY;
-      timeGroup.sort((a, b) => {
-        const sortValueA = sortValue(a);
-        const sortValueB = sortValue(b);
-        return sortValueA === sortValueB ? 0 : sortValueA - sortValueB;
-      });
+      const compare = (valueA: number, valueB: number) => (valueA === valueB ? 0 : valueA - valueB);
+      timeGroup.sort((a, b) => compare(timeOrder(a), timeOrder(b)) || compare(sortValue(a), sortValue(b)));
 
       sortedMatchUps.push(...timeGroup);
     }
