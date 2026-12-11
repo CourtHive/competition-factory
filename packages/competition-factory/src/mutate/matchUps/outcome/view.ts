@@ -2137,6 +2137,7 @@ export function buildOutcomeView(args: BuildViewArgs): OutcomeView {
         getCompetitionPolicy({ tournamentRecord, drawDefinition, event }).competitionPolicy?.processingGranularity ===
         'PER_MATCHUP',
       propagatesByeOnDoubleExit: propagatesByeOnDoubleExit(appliedPolicies),
+      autoPlacesQualifiers: !!appliedPolicies?.[POLICY_TYPE_PROGRESSION]?.autoPlaceQualifiers,
       unlinkedQualifierRemoval:
         structure?.stage === QUALIFYING &&
         inContextMatchUp?.finishingRound === 1 &&
