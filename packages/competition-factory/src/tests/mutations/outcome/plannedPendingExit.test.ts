@@ -220,6 +220,50 @@ describe('a pending exit is planned as the old writer writes it', () => {
     counts.recorded += recorded;
   });
 
+  // CONTROL: the exit does not wait there. It keeps its winner, which is not this plan's write
+  it.each([
+    [WALKOVER, true],
+    [WALKOVER, false],
+    [DEFAULTED, true],
+    [DEFAULTED, undefined],
+  ])('a %s awarded to a seat held for a qualifier (propagateExitStatus: %s) is not planned', (matchUpStatus, flag) => {
+    setClock('2026-10-25T00:00:00.000Z');
+    mocksEngine.generateTournamentRecord({
+      drawProfiles: [
+        {
+          qualifyingProfiles: [
+            { structureProfiles: [{ stageSequence: 1, drawSize: 8, qualifyingPositions: 2 }], roundTarget: 1 },
+          ],
+          participantsCount: 14,
+          drawSize: 16,
+          drawId,
+        },
+      ],
+      nonRandom: 400101,
+      setState: true,
+    });
+    const target = all().find((matchUp: any) => lone(matchUp) && matchUp.sides.some((side: any) => side.qualifier));
+    expect(target).toBeDefined();
+    const winningSide = target.sides.find((side: any) => side.qualifier).sideNumber;
+    const prepared = structuredClone(tournamentEngine.getTournament().tournamentRecord);
+    const params = {
+      outcome: { matchUpStatus, winningSide },
+      matchUpId: target.matchUpId,
+      propagateExitStatus: flag,
+      drawId,
+    };
+    const read = play(prepared, params, true);
+    const own = play(prepared, params, false);
+    expect(own.result).toEqual({ success: true, ...(own.result.context ? { context: own.result.context } : {}) });
+    expect(own.result).toEqual(read.result);
+    expect(own.record === read.record).toEqual(true);
+    expect(own.notices).toStrictEqual(read.notices);
+    expect(own.graph).toStrictEqual(read.graph);
+    expect(own.recordings).toEqual(1);
+    const stored = tournamentEngine.findMatchUp({ matchUpId: target.matchUpId, drawId }).matchUp;
+    expect(stored.winningSide).toEqual(winningSide);
+  });
+
   it('reaches pending exits in every draw', () => {
     expect(counts.planned).toBeGreaterThan(1000);
     expect(counts.recorded).toBeGreaterThan(100);

@@ -24,6 +24,12 @@ export function pendingExitOps(args: PlanArgs, drawDefinition: DrawDefinition): 
   // an exit entered with a score: v1 keeps or drops it by the path the call takes, so it stays read off v1's write
   if ((request.score as Score | undefined)?.sets?.length) return undefined;
   const exitingSideNumber = 3 - winningSide;
+  // the exit waits only where the old writer makes it wait: the awarded seat holds nobody and no qualifier placeholder
+  // (an exit awarded to a seat held for a qualifier keeps its winner), and the exiting side holds a participant
+  const sides = view.inContextDrawMatchUps.find((matchUp) => matchUp.matchUpId === matchUpId)?.sides ?? [];
+  const awarded = sides.find((side) => side?.sideNumber === winningSide);
+  const exiting = sides.find((side) => side?.sideNumber === exitingSideNumber);
+  if (awarded?.participantId || awarded?.qualifier || awarded?.bye || !exiting?.participantId) return undefined;
   const entry = buildCarriedExitProvenance({
     previousMatchUpStatus: matchUpStatus,
     sourceMatchUpId: matchUpId,
