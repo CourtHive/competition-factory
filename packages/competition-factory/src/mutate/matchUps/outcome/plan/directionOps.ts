@@ -4,6 +4,7 @@ import { tiebreakPointsWarnings } from '@Scoring/analysis/validateScore';
 import { withPendingCarry, type CarrySource } from './pendingCarry';
 import { plannedWinnerReceipt } from './producedTarget';
 import type { HydratedMatchUp } from '@Types/hydrated';
+import { unstatusedTarget } from './unstatusedTarget';
 import {
   accountsForAssignment,
   claimAssignment,
@@ -64,6 +65,7 @@ export function winnerPlacementOps(
       matchUpId: winner.matchUpId,
       drawPositions,
       ...(replaced ? { removedDrawPosition: replaced, placedDrawPosition: position } : {}),
+      ...(route === 'winner' && !replaced && unstatusedTarget(target) ? { opensToBePlayed: true as const } : {}),
     },
     { op: 'stampUpdatedAt', entity: 'matchUp', id: winner.matchUpId },
   ];

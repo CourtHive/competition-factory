@@ -1,5 +1,6 @@
 import { admitPendingCarry, pendingCarryWithdrawal, type CarrySource } from './pendingCarry';
 import { heldByeCarryWithdrawal, relabelCarryReason, withdrawnReason } from './carriedExit';
+import { unstatusedTarget } from './unstatusedTarget';
 import { isDoubleExit } from '@Validators/isExit';
 import {
   DIRECTED_STATUSES,
@@ -331,7 +332,7 @@ export function directionReason(args: {
   if ((target.hasBye && !through) || (target.holdsResult && !unwound)) return 'cascade';
   if (!unwound && (target.carriesExit || target.carriedStatuses.length)) return 'cascade';
   // a target generated with no status (LUCKY_DRAW, adaptive) is written TO_BE_PLAYED by v1 as the winner arrives
-  if (target.matchUpStatus !== TO_BE_PLAYED && !through && !unwound) return 'route';
+  if (target.matchUpStatus !== TO_BE_PLAYED && !unstatusedTarget(target) && !through && !unwound) return 'route';
   if (!targets.sideDrawPositions[write.winningSide as 1 | 2]) return 'route';
   return undefined;
 }
