@@ -1,7 +1,7 @@
-import { holdsReasons } from '../reasons';
 import { topLevelStructureId } from '@Mutate/notifications/drawNotifications';
 import { toBePlayed } from '@Fixtures/scoring/outcomes/toBePlayed';
 import { isAnyExit, isDoubleExit } from '@Validators/isExit';
+import { holdsReasons } from '../reasons';
 
 // constants and types
 import type { AbstainReason, DirectionPlan, MatchUpWrite, OutcomeRequest, OutcomeView, Route } from '../types';
@@ -243,6 +243,14 @@ export function producedLoserArrival(
   if (!entry.winnerMatchUpId) return award;
   const onward = onwardFrom(view, entry, drawPosition, { standing: true });
   return onward ? { ...award, onward } : undefined;
+}
+
+/**
+ * A winner's next matchUp that was generated with no status at all (a lucky draw's later rounds, an adaptive draw's):
+ * it holds no result, no BYE and no exit, and it is written to be played as the winner arrives.
+ */
+export function unstatusedTarget(target: NonNullable<OutcomeView['targets']['winner']>): boolean {
+  return target.matchUpStatus === undefined && !target.holdsResult && !target.hasBye && !target.carriesExit;
 }
 
 /**

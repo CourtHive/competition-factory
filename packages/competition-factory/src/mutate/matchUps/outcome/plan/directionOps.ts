@@ -4,7 +4,6 @@ import { tiebreakPointsWarnings } from '@Scoring/analysis/validateScore';
 import { withPendingCarry, type CarrySource } from './pendingCarry';
 import { plannedWinnerReceipt } from './producedTarget';
 import type { HydratedMatchUp } from '@Types/hydrated';
-import { unstatusedTarget } from './unstatusedTarget';
 import {
   accountsForAssignment,
   claimAssignment,
@@ -26,6 +25,7 @@ import {
   removesDirection,
   producedLoserArrival,
   storedLoserId,
+  unstatusedTarget,
 } from './planShared';
 
 // constants and types

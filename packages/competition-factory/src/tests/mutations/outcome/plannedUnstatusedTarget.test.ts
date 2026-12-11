@@ -12,7 +12,7 @@ import { ADAPTIVE, LUCKY_DRAW } from '@Constants/drawDefinitionConstants';
 
 /**
  * A winner arriving at a next matchUp that was generated with no status (a lucky draw's, an adaptive draw's) is planned
- * as a placement that writes the matchUp to be played (`plan/unstatusedTarget.ts`).
+ * as a placement that writes the matchUp to be played (`unstatusedTarget` in `plan/planShared.ts`).
  *
  * Each such call is played twice from one prepared record: planned, and with the planner withheld, so the call is read
  * off the old writer's run on a copy of the record. Both leave the same stored record, the same return and the same
@@ -20,7 +20,7 @@ import { ADAPTIVE, LUCKY_DRAW } from '@Constants/drawDefinitionConstants';
  */
 const planner = vi.hoisted(() => ({ withheld: false, recordings: 0 }));
 
-vi.mock('@Mutate/matchUps/outcome/plan/unstatusedTarget', async (importOriginal) => {
+vi.mock('@Mutate/matchUps/outcome/plan/planShared', async (importOriginal) => {
   const actual: any = await importOriginal();
   return {
     ...actual,

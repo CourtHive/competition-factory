@@ -1,6 +1,5 @@
 import { admitPendingCarry, pendingCarryWithdrawal, type CarrySource } from './pendingCarry';
 import { heldByeCarryWithdrawal, relabelCarryReason, withdrawnReason } from './carriedExit';
-import { unstatusedTarget } from './unstatusedTarget';
 import { isDoubleExit } from '@Validators/isExit';
 import {
   DIRECTED_STATUSES,
@@ -19,6 +18,7 @@ import {
   linkedWinnerPosition,
   propagatesSingleExit,
   deciderSeats,
+  unstatusedTarget,
 } from './planShared';
 
 // constants and types
