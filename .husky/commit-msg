@@ -1,1 +1,8 @@
+# No AI-tool attribution in commit messages: no Co-Authored-By trailer or session line naming an AI tool, and no
+# "Generated with ..." footer. Comment lines and a verbose commit's diff (below the scissors line) are not read.
+if sed -e '/^# -* >8 -*$/,$d' -e '/^#/d' "$1" | grep -qiE '^(co-authored-by:.*(claude|anthropic|copilot|chatgpt|openai|gemini|cursor)|claude-session:)|generated (with|by) \[?(claude|chatgpt|copilot|gemini|cursor)'; then
+  echo "commit-msg: remove the AI-tool attribution line from the commit message" >&2
+  exit 1
+fi
+
 pnpm commitlint --edit "$1"
