@@ -1,6 +1,6 @@
 import { deleteNotices, setSubscriptions } from '@Global/state/globalState';
-import { storedGraph } from '@Tests/testHarness/outcome/objectGraph';
 import { TOPICS } from '@Tests/testHarness/outcome/directionFixtures';
+import { storedGraph } from '@Tests/testHarness/outcome/objectGraph';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import mocksEngine from '@Assemblies/engines/mock';
 import tournamentEngine from '@Engines/syncEngine';
