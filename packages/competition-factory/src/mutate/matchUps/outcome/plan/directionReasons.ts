@@ -22,9 +22,9 @@ import {
 
 // constants and types
 import type { AbstainReason, DirectionPlan, MatchUpWrite, OutcomeRequest, OutcomeView, Route } from '../types';
+import { TO_BE_PLAYED } from '@Constants/matchUpStatusConstants';
 import { winnerHeldAtLink } from './winnerHeldAtLink';
 import { keptOutByeChain } from './byeChain';
-import { TO_BE_PLAYED } from '@Constants/matchUpStatusConstants';
 
 /**
  * The detectors of the plain shapes: a first direction, a plain loser arrival, a FIRST_MATCHUP reservation or
