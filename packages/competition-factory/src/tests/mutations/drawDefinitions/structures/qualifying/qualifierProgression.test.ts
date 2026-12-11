@@ -144,7 +144,11 @@ it('can assign all available qualified participants to the main structure qualif
   expect(progressQualifiersResult.success).toEqual(true);
 
   // assert qualified participants have been assigned to the main draw positions
-  const mainDrawPositionAssignments = populatedMainStructure.positionAssignments;
+  // the event stores a copy of the draw that was added: the assignments are read from the stored draw
+  const storedMainStructure = tournamentEngine
+    .getEvent({ drawId: drawDefinition.drawId })
+    .drawDefinition.structures.find(({ stage }) => stage === MAIN);
+  const mainDrawPositionAssignments = storedMainStructure.positionAssignments;
   expect(mainDrawPositionAssignments.length).toEqual(16);
   expect(mainDrawPositionAssignments.filter((p) => p.qualifier && p.participantId).length).toEqual(4);
   expect(mainDrawPositionAssignments.filter((p) => p.qualifier && !p.participantId).length).toEqual(0);

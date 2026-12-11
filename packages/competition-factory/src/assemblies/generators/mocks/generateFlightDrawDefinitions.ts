@@ -248,7 +248,11 @@ function generateAndAddDraw({
   });
   if (result.error) return { error: result.error };
 
-  return { drawDefinition };
+  // the event stores a copy of the draw it is given: generation goes on with the stored draw
+  const stored = event.drawDefinitions?.find((draw) => draw.drawId === drawDefinition.drawId);
+  if (!stored) return { error: DRAW_DEFINITION_NOT_FOUND };
+
+  return { drawDefinition: stored };
 }
 
 type FlightCompletion = Pick<

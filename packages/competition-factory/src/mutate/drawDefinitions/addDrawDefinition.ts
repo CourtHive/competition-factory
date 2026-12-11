@@ -11,6 +11,7 @@ import { addNotice, hasTopic } from '@Global/state/globalState';
 import { nonTeamDrawTieFormatRefusal } from '@Validators/nonTeamTieFormat';
 import { getMatchUpId } from '@Functions/global/extractors';
 import { storeGoesTo } from '@Query/matchUps/addGoesTo';
+import { makeDeepCopy } from '@Tools/makeDeepCopy';
 import { ensureInt } from '@Tools/ensureInt';
 import { isNumeric } from '@Tools/math';
 import {
@@ -65,12 +66,15 @@ export function addDrawDefinition(
     allowReplacement,
     checkEntryStatus, // optional boolean to enable checking that flight.drawEntries match event.entries
     tournamentRecord,
-    drawDefinition,
     force,
     event,
   } = params;
-  if (!drawDefinition) return { error: MISSING_DRAW_DEFINITION };
+  if (!params.drawDefinition) return { error: MISSING_DRAW_DEFINITION };
   if (!event) return { error: MISSING_EVENT };
+
+  // the event stores its own copy of the draw: every later write to the stored draw (policies attached, positions,
+  // updatedAt, drawOrder) would otherwise be made to the caller's object, which the caller may go on to read or send
+  const drawDefinition = makeDeepCopy(params.drawDefinition, false, true);
 
   // a draw that carries a tieFormat is a TEAM draw: added to an event that is not TEAM it is refused
   const tieFormatRefusal = nonTeamDrawTieFormatRefusal({ drawDefinition, event });

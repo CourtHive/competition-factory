@@ -476,8 +476,10 @@ describe('addDrawDefinition coverage', () => {
     expect(result.success).toBe(true);
     // the replacement is stored, and stamped, whatever is announced
     expect(event.drawDefinitions.length).toEqual(1);
-    expect(event.drawDefinitions[0]).toBe(drawDefinition);
-    expect(drawDefinition.updatedAt).toBeDefined();
+    // the event stores a copy of the replacement, not the caller's object
+    expect(event.drawDefinitions[0]).not.toBe(existingDraw);
+    expect(event.drawDefinitions[0]).not.toBe(drawDefinition);
+    expect(event.drawDefinitions[0].updatedAt).toBeDefined();
   });
 
   it('new draw with suppressNotifications is stamped, unannounced', () => {
@@ -495,7 +497,8 @@ describe('addDrawDefinition coverage', () => {
     });
     expect(result.success).toBe(true);
     expect(event.drawDefinitions.length).toEqual(1);
-    expect(drawDefinition.updatedAt).toBeDefined();
+    // the stored copy is stamped
+    expect(event.drawDefinitions[0].updatedAt).toBeDefined();
   });
 
   it('uses flight flightNumber as drawOrder when not conflicting', () => {
@@ -523,7 +526,8 @@ describe('addDrawDefinition coverage', () => {
 
     const result = addDrawDefinition({ drawDefinition, event });
     expect(result.success).toBe(true);
-    expect(drawDefinition.drawOrder).toEqual(3);
+    // the stored copy holds the drawOrder
+    expect(event.drawDefinitions[0].drawOrder).toEqual(3);
   });
 
   it('assigns new drawOrder when flight flightNumber conflicts with existing drawOrder', () => {
@@ -554,8 +558,8 @@ describe('addDrawDefinition coverage', () => {
 
     const result = addDrawDefinition({ drawDefinition, event });
     expect(result.success).toBe(true);
-    // drawOrder should be max(0, 2, 2) + 1 = 3
-    expect(drawDefinition.drawOrder).toEqual(3);
+    // drawOrder should be max(0, 2, 2) + 1 = 3, on the stored copy
+    expect(event.drawDefinitions[1].drawOrder).toEqual(3);
   });
 
   it('creates a manuallyAdded flight when no matching flight exists', () => {
