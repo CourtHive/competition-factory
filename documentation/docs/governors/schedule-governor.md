@@ -2072,6 +2072,27 @@ const result = engine.addMatchUpScheduleItems({
 // result.error → UNWRITABLE_SCHEDULE_ATTRIBUTES; nothing is written
 ```
 
+### A court needs its day: `courtId` without `scheduledDate`
+
+A court is assigned for a day, so `courtId` is written only when `scheduledDate` is sent **in the same call**, even if
+the matchUp already has a date. A `courtId` sent without one is not written: the rest of the schedule is, and the court
+is named back as `UNWRITABLE_SCHEDULE_ATTRIBUTES` with the reason in `info`. Before this warning the call returned a
+bare `{ success: true }`.
+
+```ts
+const result = engine.addMatchUpScheduleItems({
+  matchUpId,
+  drawId,
+  schedule: { courtId, courtOrder: 1 },
+});
+// result.success → true; courtOrder is written, the court is not
+// result.warnings → [{ code: 'UNWRITABLE_SCHEDULE_ATTRIBUTES', attributes: ['courtId'],
+//                      info: 'courtId is assigned only with a scheduledDate in the same call' }]
+```
+
+Send the date with the court. `errorOnUnknownAttributes: true` refuses the call instead, before anything is written.
+Clearing the court (`courtId: null` or `''`) needs no date, and re-sending the court the matchUp already has is silent.
+
 ### Court allocation: `courtIds` in, `allocatedCourts` out
 
 A TEAM matchUp's court allocation is **written** as bare `courtIds` and **read back** as
