@@ -1,5 +1,18 @@
 # Changelog
 
+## [8.1.0](https://github.com/CourtHive/competition-factory/compare/v8.0.1...v8.1.0) (2026-12-11)
+
+
+### Features
+
+* **positions:** enter an unentered participant on placement with autoEnter ([b8ac8ff](https://github.com/CourtHive/competition-factory/commit/b8ac8ff8cd2ebbcadd46e8f3655cc314cd36ca3a))
+* **schedule:** order matchUps within a time block with schedule.timeOrder ([699e0d5](https://github.com/CourtHive/competition-factory/commit/699e0d51e1c53acacc961fe42aa1b408f73e0468))
+
+
+### Bug Fixes
+
+* **draws:** store a copy of a caller-supplied drawDefinition and other record objects ([9e90864](https://github.com/CourtHive/competition-factory/commit/9e908647b17af59ba5255cbbb61d4c3373ece8fd))
+
 ## [8.0.1](https://github.com/CourtHive/competition-factory/compare/v8.0.0...v8.0.1) (2026-12-10)
 
 
