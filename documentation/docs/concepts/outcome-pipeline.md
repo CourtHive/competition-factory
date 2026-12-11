@@ -765,7 +765,9 @@ call to still run: on a copy where the call is recorded, and on the stored recor
   structure they are placed in (`propagateLoserSeed`), which is not yet an op. It writes
   v1's notices for it (the next matchUp's `modifyMatchUp` named `assignMatchUpDrawPosition`, a
   `modifyPositionAssignments` for the structure the loser is placed in) and returns v1's direction
-  `context` (`ownedDirectionWrites.test.ts`). Under `v2` the mutations suite has about 10,000 calls
+  `context` (`ownedDirectionWrites.test.ts`). A next matchUp generated with no status at all (a lucky
+  draw's, an adaptive draw's) is written `TO_BE_PLAYED` by the same placement, as v1's arrival writes
+  it (`unstatusedTarget`, `plannedUnstatusedTarget.test.ts`). Under `v2` the mutations suite has about 10,000 calls
   v2 writes as a direction. A **final** is owned the same way: a winner with no next matchUp and no
   winner link out of the structure (a qualifying final whose winner the progression policy seats in the
   main draw at once, `autoPlaceQualifiers`, stays v1's; with no such policy its first result directs

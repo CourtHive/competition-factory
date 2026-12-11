@@ -182,6 +182,8 @@ export type OutcomeOp =
        * awarded to, sent on by `doubleExitAdvancement`. The write is the same; only the notice's ids differ
        */
       announcesContext?: false;
+      /** The matchUp was generated with no status: it is written to be played as the position arrives. */
+      opensToBePlayed?: true;
       /** A position advanced through a BYE, announced as `advanceWinner`. */
       advancesThroughBye?: true;
       /**
@@ -809,6 +811,8 @@ function foldMatchUpWrite(
     if (op.awardedSide) matchUp.winningSide = op.awardedSide;
     // A plain onward release leaves the result keys alone; its later reset inserts its own undefined winner.
     if (!op.preservesWinningSide && !op.releasedDrawPosition && !matchUp.winningSide) matchUp.winningSide = undefined;
+    // after the winner's key, as the arrival writes them
+    if (op.opensToBePlayed) matchUp.matchUpStatus = TO_BE_PLAYED;
     if (op.removedDrawPosition || op.clearsScore) matchUp.score = undefined;
     if (
       op.clearsPendingExit ||

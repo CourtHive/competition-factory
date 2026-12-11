@@ -25,6 +25,7 @@ import {
   removesDirection,
   producedLoserArrival,
   storedLoserId,
+  unstatusedTarget,
 } from './planShared';
 
 // constants and types
@@ -64,6 +65,7 @@ export function winnerPlacementOps(
       matchUpId: winner.matchUpId,
       drawPositions,
       ...(replaced ? { removedDrawPosition: replaced, placedDrawPosition: position } : {}),
+      ...(route === 'winner' && !replaced && unstatusedTarget(target) ? { opensToBePlayed: true as const } : {}),
     },
     { op: 'stampUpdatedAt', entity: 'matchUp', id: winner.matchUpId },
   ];
