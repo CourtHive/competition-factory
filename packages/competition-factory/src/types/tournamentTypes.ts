@@ -757,6 +757,10 @@ export interface MatchUpSchedule {
   // present, supersedes it. No legacy timeItem mirror.
   scoredTime?: string;
   timeModifiers?: string[];
+  // first-class: the matchUp's place among the matchUps sharing its scheduled date and time (its time block), a
+  // non-negative integer, lowest first; ties keep their existing order. Not a court-grid row (that is courtOrder).
+  // Removed by the write that changes the matchUp's scheduledDate or scheduledTime. No legacy timeItem mirror.
+  timeOrder?: number;
   venueId?: string;
 }
 

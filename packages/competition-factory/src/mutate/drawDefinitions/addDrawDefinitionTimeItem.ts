@@ -1,4 +1,5 @@
 import { addDrawNotice } from '@Mutate/notifications/drawNotifications';
+import { makeDeepCopy } from '@Tools/makeDeepCopy';
 import { nowIso } from '@Tools/clock';
 
 // constants
@@ -10,9 +11,11 @@ type AddDrawDefinitionTimeItemArgs = {
   drawDefinition?: DrawDefinition;
   timeItem?: TimeItem;
 };
-export function addDrawDefinitionTimeItem({ drawDefinition, timeItem }: AddDrawDefinitionTimeItemArgs) {
+export function addDrawDefinitionTimeItem({ drawDefinition, timeItem: given }: AddDrawDefinitionTimeItemArgs) {
   if (!drawDefinition) return { error: DRAW_DEFINITION_NOT_FOUND };
-  if (!timeItem) return { error: MISSING_TIME_ITEM };
+  if (!given) return { error: MISSING_TIME_ITEM };
+  // the draw stores its own copy: its createdAt stamp would otherwise be written to the caller's object
+  const timeItem = makeDeepCopy(given, false, true);
 
   const timeItemAttributes = timeItem && Object.keys(timeItem);
   const requiredAttributes = ['itemType', 'itemValue'];

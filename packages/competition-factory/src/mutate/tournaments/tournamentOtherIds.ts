@@ -1,6 +1,7 @@
 import { checkUnifiedIds, upsertUnifiedId } from '@Mutate/base/unifiedIds';
 import { requireParams } from '@Helpers/parameters/requireParams';
 import { addNotice } from '@Global/state/globalState';
+import { makeDeepCopy } from '@Tools/makeDeepCopy';
 
 // constants and types
 import { Tournament, UnifiedTournamentID } from '@Types/tournamentTypes';
@@ -104,7 +105,8 @@ export function setTournamentOtherIds({
   const check = checkUnifiedIds(tournamentOtherIds);
   if (check?.error) return check;
 
-  tournamentRecord.tournamentOtherIds = tournamentOtherIds;
+  // the record stores its own copy: later writes to its ids are not made to the caller's array
+  tournamentRecord.tournamentOtherIds = makeDeepCopy(tournamentOtherIds, false, true);
   notifyTournamentOtherIds(tournamentRecord);
 
   return { ...SUCCESS };

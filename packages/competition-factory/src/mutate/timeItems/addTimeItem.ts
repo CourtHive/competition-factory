@@ -8,6 +8,7 @@ import { getTimeItemValues } from '@Acquire/getTimeItemValues';
 import { deriveElement } from '@Query/base/deriveElement';
 import { getTimeItem } from '@Query/base/timeItems';
 import { isValidDateString } from '@Tools/dateTime';
+import { makeDeepCopy } from '@Tools/makeDeepCopy';
 import { isObject, isString } from '@Tools/objects';
 import { nowIso } from '@Tools/clock';
 
@@ -55,15 +56,21 @@ export function addTimeItem(params: AddTimeItemArgs): ResultType {
 }
 
 function writeTimeItem(params: AddTimeItemArgs) {
-  const { duplicateValues = true, creationTime = true, removePriorValues, timeItem } = params;
-  if (!timeItem) return { error: MISSING_TIME_ITEM };
+  const { duplicateValues = true, creationTime = true, removePriorValues } = params;
+  if (!params.timeItem) return { error: MISSING_TIME_ITEM };
 
   const element = deriveElement(params);
   if (element.error) return element;
 
   const validTimeItem =
-    isObject(timeItem) && isString(timeItem.itemType) && Object.keys(timeItem).includes('itemValue');
+    isObject(params.timeItem) &&
+    isString(params.timeItem.itemType) &&
+    Object.keys(params.timeItem).includes('itemValue');
   if (!validTimeItem) return { error: INVALID_TIME_ITEM };
+
+  // the element stores its own copy: its createdAt stamp, and every later write to the stored item, would otherwise
+  // be made to the caller's object
+  const timeItem = makeDeepCopy(params.timeItem, false, true);
 
   // Validate itemDate format if provided as a string
   if (timeItem.itemDate && typeof timeItem.itemDate === 'string' && !isValidDateString(timeItem.itemDate)) {

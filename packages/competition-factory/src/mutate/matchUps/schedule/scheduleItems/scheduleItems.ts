@@ -7,6 +7,7 @@ import { allocateTeamMatchUpCourts } from '@Mutate/matchUps/schedule/allocateTea
 import { getMatchUpOfficialConflicts } from '@Query/officiating/getMatchUpOfficialConflicts';
 import { checkRequiredParameters } from '@Helpers/parameters/checkRequiredParameters';
 import { canonicalDate, canonicalTime, isClearingValue } from '@Tools/canonicalClock';
+import { addMatchUpTimeOrder, TIME_ORDER_INVALID, validTimeOrder } from './timeOrder';
 import { assignMatchUpCourt } from '@Mutate/matchUps/schedule/assignMatchUpCourt';
 import { assignMatchUpVenue } from '@Mutate/matchUps/schedule/assignMatchUpVenue';
 import { addMatchUpTimeItem } from '@Mutate/timeItems/matchUps/matchUpTimeItems';
@@ -270,6 +271,7 @@ function applyScheduleAssignments({
   courtAnnotation,
   scheduledDate,
   courtOrder,
+  timeOrder,
   courtIds,
   courtId,
   venueId,
@@ -284,6 +286,7 @@ function applyScheduleAssignments({
     | 'courtAnnotation'
     | 'scheduledDate'
     | 'courtOrder'
+    | 'timeOrder'
     | 'courtIds'
     | 'courtId'
     | 'venueId'
@@ -363,6 +366,20 @@ function applyScheduleAssignments({
       matchUpId,
     });
     if (result?.error) return decorateResult({ result, stack, context: { courtOrder } });
+  }
+
+  // written after the date and time (applyScheduleTiming), whose change removes the prior timeOrder: a new one given in
+  // the same call is the matchUp's order within the block it moves to
+  if (timeOrder !== undefined) {
+    const result = addMatchUpTimeOrder({
+      disableNotice: true,
+      tournamentRecord,
+      workingMatchUp,
+      drawDefinition,
+      matchUpId,
+      timeOrder,
+    });
+    if (result?.error) return decorateResult({ result, stack, context: { timeOrder } });
   }
 
   if (courtAnnotation !== undefined) {
@@ -487,6 +504,7 @@ const WRITABLE_SCHEDULE_ATTRIBUTES = new Set([
   'startTime',
   'stopTime',
   'timeModifiers',
+  'timeOrder',
   'venueId',
 ]);
 
@@ -709,6 +727,7 @@ export function planScheduleItems(params: AddMatchUpScheduleItemsArgs): Schedule
     startTime,
     stopTime,
     timeModifiers,
+    timeOrder,
     venueId,
   } = schedule;
 
@@ -822,6 +841,7 @@ export function planScheduleItems(params: AddMatchUpScheduleItemsArgs): Schedule
     courtAnnotation,
     scheduledDate,
     courtOrder,
+    timeOrder,
     courtIds,
     courtId,
     venueId,
@@ -1046,7 +1066,8 @@ export function checkScheduleValues({
   tournamentRecord?: Tournament;
   schedule: MatchUpScheduleRequest;
 }): { error?: ErrorType; info?: string } | undefined {
-  const { calledAt, courtOrder, endTime, resumeTime, scheduledDate, scheduledTime, startTime, stopTime } = schedule;
+  const { calledAt, courtOrder, endTime, resumeTime, scheduledDate, scheduledTime, startTime, stopTime, timeOrder } =
+    schedule;
 
   // `!== undefined` throughout, matching the apply path's own guard: an absent key is "leave it",
   // `null` is the explicit clear.
@@ -1059,6 +1080,7 @@ export function checkScheduleValues({
 
   if (courtOrder !== undefined && courtOrder !== null && courtOrder && !isConvertableInteger(courtOrder))
     return { error: INVALID_VALUES, info: 'courtOrder must be convertable to an integer' };
+  if (timeOrder !== undefined && !validTimeOrder(timeOrder)) return { error: INVALID_VALUES, info: TIME_ORDER_INVALID };
 
   if (scheduledDate !== undefined && scheduledDate !== null && scheduledDate) {
     const dateError = checkTournamentDate({ tournamentRecord, date: scheduledDate });

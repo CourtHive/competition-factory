@@ -1,4 +1,6 @@
 import { setMatchUpFirstClassOrTimeItem } from '@Mutate/timeItems/matchUps/setMatchUpFirstClassOrTimeItem';
+import { scheduledMatchUpDate } from '@Query/matchUp/scheduledMatchUpDate';
+import { retireTimeOrder, scheduleWriteTarget } from './timeOrder';
 import { decorateResult } from '@Functions/global/decorateResult';
 import { eventDateWarning } from '@Query/events/eventDateWarning';
 import { canonicalDate } from '@Tools/canonicalClock';
@@ -46,6 +48,10 @@ export function addMatchUpScheduledDate({
     if (refusal) return decorateResult({ result: refusal, stack });
   }
 
+  // the day the matchUp is on before this write: a different day leaves its time block, and the order within it
+  const target = scheduleWriteTarget({ workingMatchUp, drawDefinition, event, matchUpId });
+  const priorDate = extractDate(scheduledMatchUpDate({ matchUp: target }).scheduledDate);
+
   const result = setMatchUpFirstClassOrTimeItem({
     duplicateValues: false,
     attribute: 'scheduledDate',
@@ -59,6 +65,7 @@ export function addMatchUpScheduledDate({
     matchUpId,
   });
   if (result.error) return result;
+  retireTimeOrder({ matchUp: target, changed: priorDate !== scheduledDate });
 
   // a day the matchUp's event does not play: written, and warned about, never refused
   const warning = eventDateWarning({ tournamentRecord, drawDefinition, scheduledDate, matchUpId, event });

@@ -367,6 +367,7 @@ const SCHEDULE_KEYS = [
   'venueId',
   'courtId',
   'courtOrder',
+  'timeOrder',
   'calledAt',
   'scoredTime',
   'official',

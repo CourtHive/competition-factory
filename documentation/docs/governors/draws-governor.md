@@ -220,6 +220,7 @@ engine.assignDrawPosition({
   structureId,
   // qualifier: true, optional boolean, if assigning a space for a qualifier
   // provisionalPositioning: true, optional boolean, placing a participant whose structure is still playing
+  // autoEnter: true, optional boolean, enters an eligible participant missing from the event or the draw
   drawId,
   // bye: true, optional boolean, if assigning a bye
 });
@@ -247,6 +248,36 @@ is written or announced. A tournament participant with no entry in the draw's ev
 the event but not yet in the draw is placed. The same holds for `alternateDrawPositionAssignment`,
 `luckyLoserDrawPositionAssignment`, `qualifierDrawPositionAssignment` and `setPositionAssignments`. A participant
 already seated in the structure (re-asserted at its own drawPosition, or moved by a swap) is not asked again.
+
+**`autoEnter: true` enters the participant first, where they are eligible.** A tournament participant missing from
+the draw's event, from the draw, or from both is entered and then placed, in one call; without the option the
+placement is refused as above. The entries are made by the entry writers, with their checks and their notices:
+
+- the event entry by `addEventEntries`, which refuses a participant of the wrong type for the event (a `PAIR` in a
+  `SINGLES` event), a non-competitor role, the wrong gender for a gendered event, or one outside the event's
+  `category` (enforced, as `enforceCategory: true` enforces it), with `INVALID_PARTICIPANT_IDS` and its `context`
+  (`mismatchedGender`, `categoryRejections`);
+- the draw entry by `addDrawEntries`, which refuses an entry the stage has no space for
+  (`NO_STAGE_SPACE_AVAILABLE_FOR_ENTRY_STATUS`, sanctioned limits included) or a `PAIR` sharing an individual with
+  another entry (`SHARED_INDIVIDUAL_PARTICIPANT`). In a flight's draw the entry is added to the flight's `drawEntries`
+  too.
+
+A participant entered in another draw or flight of the event is refused with `EXISTING_FLIGHT`, as `addFlight` refuses
+them. The entries take the stage of the structure placed into: `QUALIFYING` for a qualifying structure (with its
+`stageSequence` as the `entryStageSequence` past the first in a chain), `MAIN` otherwise. A newly entered participant is
+a `DIRECT_ACCEPTANCE`, the entry writers' default; one already entered in the event keeps a direct-entry status they
+hold there (a `WILDCARD` stays one) in the draw entry, and any other status (an `ALTERNATE`) becomes a
+`DIRECT_ACCEPTANCE` in the draw, since the participant now has a seat; their event entry is not changed. The
+entries and the placement are composed on a working copy first, so a refusal of either, including a placement
+refused once the participant is entered (an `INVALID_DRAW_POSITION`, say), writes nothing and sends no notices. On
+success the notices are those of the entry writers (`modifyEventEntries`, `modifyDrawEntries`, and `modifyEvent` for a
+flight's entries) followed by the placement's. A seat in a `CONSOLATION` or `PLAY_OFF` structure enters no one: a
+participant reaches those from an entered stage, so the placement is refused as without the option.
+
+`autoEnter` is accepted by `assignDrawPosition` only. `alternateDrawPositionAssignment`,
+`luckyLoserDrawPositionAssignment` and `qualifierDrawPositionAssignment` seat a participant whom the draw's entries
+already account for (an alternate, a loser, a qualifier), and `swapDrawPositionAssignments` moves participants already
+seated; `setPositionAssignments` places a whole structure, whose entries are made beforehand.
 
 **A round robin group's `structureId` places through its container.** Passing the `structureId` of one of a
 ROUND_ROBIN's groups places the seat exactly as the container's `structureId` does, as `positionActions` does. A

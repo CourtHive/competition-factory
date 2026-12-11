@@ -4,6 +4,7 @@ import { allTournamentMatchUps } from '@Query/matchUps/getAllTournamentMatchUps'
 import { getMatchUpId } from '@Functions/global/extractors';
 import { validMatchUps } from '@Validators/validMatchUp';
 import { mustBeAnArray } from '@Tools/mustBeAnArray';
+import { makeDeepCopy } from '@Tools/makeDeepCopy';
 import { writeAdHocRoster } from './adHocRoster';
 import { overlap } from '@Tools/arrays';
 
@@ -36,7 +37,7 @@ export function addAdHocMatchUps(
 ): ResultType;
 // eslint-disable-next-line no-redeclare -- overload implementation
 export function addAdHocMatchUps(params: AddAdHocMatchUpsParams): ResultType {
-  const { suppressNotifications, tournamentRecord, drawDefinition, matchUps, event } = params;
+  const { suppressNotifications, tournamentRecord, drawDefinition, event } = params;
   if (typeof drawDefinition !== 'object') return { error: MISSING_DRAW_DEFINITION };
 
   let structureId = params?.structureId;
@@ -45,7 +46,10 @@ export function addAdHocMatchUps(params: AddAdHocMatchUpsParams): ResultType {
 
   if (typeof structureId !== 'string') return { error: MISSING_STRUCTURE_ID };
 
-  if (!validMatchUps(matchUps)) return { error: INVALID_VALUES, info: mustBeAnArray('matchUps') };
+  if (!validMatchUps(params.matchUps)) return { error: INVALID_VALUES, info: mustBeAnArray('matchUps') };
+  // the structure stores its own copies of the matchUps: every later write to them (sides, scores, schedules) would
+  // otherwise be made to the caller's objects
+  const matchUps = makeDeepCopy(params.matchUps, false, true);
 
   const structure = drawDefinition.structures?.find((structure: Structure) => structure.structureId === structureId);
   if (!structure) return { error: STRUCTURE_NOT_FOUND };

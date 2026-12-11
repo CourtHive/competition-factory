@@ -32,6 +32,7 @@ const COURT_FIELDS = new Set([
 // what follows from a scheduled time goes with that time, from the line or from its dual, never a mix of the two
 const TIME_FIELDS = new Set([
   'scheduledTime',
+  'timeOrder',
   'timeModifiers',
   'averageMinutes',
   'recoveryMinutes',

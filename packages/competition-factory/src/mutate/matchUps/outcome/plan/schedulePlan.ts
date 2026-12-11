@@ -31,12 +31,12 @@ export function notesReason(request: OutcomeRequest, view: OutcomeView, route?: 
 }
 
 /** the schedule attributes v2 plans: those v1's writer writes on the matchUp alone */
-const PLANNED_SCHEDULE = new Set(['scheduledDate', 'scheduledTime', 'courtId', 'venueId', 'courtOrder']);
+const PLANNED_SCHEDULE = new Set(['scheduledDate', 'scheduledTime', 'courtId', 'venueId', 'courtOrder', 'timeOrder']);
 
 /**
  * a call carrying a schedule. v1 asks its writer's refusals before the outcome (`addMatchUpScheduleItems`,
  * `validateOnly`) and writes it after (`disableNotice`), before `applyScoredTime` stamps onto it. v2 plans it where the
- * write lands on the matchUp alone, a date, a time, a court, a venue or a court order, as v1's own writer leaves it on a
+ * write lands on the matchUp alone, a date, a time, a court, a venue, a court order or a time order, as v1's own writer leaves it on a
  * copy of the matchUp (`scheduledFor`). Stays v1's: a schedule v1 refuses (an apply-stage refusal), any other attribute
  * (start, stop, resume and end times, officials, ...). Both a new double exit and an idempotent double exit carry schedules. A TEAM line is held in its dual's `tieMatchUps`, not
  * a structure's matchUps, so `scheduledFor` finds none and it stays v1's.

@@ -108,7 +108,8 @@ export function buildCourt({
         if (!result.valid && result.error) return result;
         courtRecord.dateAvailability = dateAvailability;
       } else {
-        courtRecord[attribute] = court[attribute];
+        // the court's own copy: a nested attribute (onlineResources, courtDimensions) is not the caller's object
+        courtRecord[attribute] = makeDeepCopy(court[attribute], false, true);
       }
     }
   }

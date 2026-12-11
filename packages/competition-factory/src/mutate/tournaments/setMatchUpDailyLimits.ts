@@ -1,5 +1,6 @@
 import { groupLeafFingerprint, modifyTournamentDetailNotice } from './tournamentDetailNotice';
 import { setGroupLeafOrExtension } from '@Mutate/extensions/setGroupLeafOrExtension';
+import { makeDeepCopy } from '@Tools/makeDeepCopy';
 
 // constants and types
 import { INVALID_OBJECT, INVALID_VALUES, MISSING_TOURNAMENT_RECORDS } from '@Constants/errorConditionConstants';
@@ -39,7 +40,9 @@ export function setMatchUpDailyLimits(params: SetMatchUpDailyLimitsArgs): Result
     const tournamentRecord = tournamentRecords[currentTournamentId];
     const surface = { element: tournamentRecord, groupAttribute: 'scheduling', leafAttribute: 'dailyLimits' };
     const before = groupLeafFingerprint({ ...surface, name: SCHEDULE_LIMITS });
-    const result = setGroupLeafOrExtension({ ...surface, name: SCHEDULE_LIMITS, value: { dailyLimits } });
+    // each record stores its own copy: the caller's limits are not stored, nor one object shared between records
+    const value = { dailyLimits: makeDeepCopy(dailyLimits, false, true) };
+    const result = setGroupLeafOrExtension({ ...surface, name: SCHEDULE_LIMITS, value });
     if (result.error) return result;
     if (groupLeafFingerprint({ ...surface, name: SCHEDULE_LIMITS }) !== before) {
       modifyTournamentDetailNotice({ tournamentRecord, detail: { dailyLimits } });
