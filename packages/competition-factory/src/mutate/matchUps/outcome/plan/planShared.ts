@@ -43,6 +43,12 @@ export const bareResultRequest = (request: OutcomeRequest): boolean =>
   request.carries?.notes === undefined &&
   request.carries?.schedule === undefined;
 
+/**
+ * A winner cleared or changed in a WIN_RATIO structure reports the structures its standings feed, a flag on the
+ * result. A draw with no links feeds nothing, and the flag is absent.
+ */
+export const feedsOnStandings = (view: OutcomeView): boolean => !!view.draw.winRatio && view.draw.hasLinks !== false;
+
 export const LOCAL_ROUTES = new Set<Route>(['clear', CLEAR_SCORE, REMOVE_DIRECTED, 'only-score']);
 export const LOCAL_STATUSES = new Set<string | undefined>([
   IN_PROGRESS,

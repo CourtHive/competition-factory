@@ -796,7 +796,9 @@ call to still run: on a copy where the call is recorded, and on the stored recor
   final, the fed seat stayed occupied, and the settle check abstained the call. A `FIRST_MATCHUP` link, whose
   removal may take a BYE back, stays v1's. So does a winner cleared in a structure that feeds its
   playoffs by finishing position (`WIN_RATIO`): v1 answers it with the playoff structures it reaches
-  (`connectedStructures`, from `checkConnectedStructures`), a read of the whole structure. The same
+  (`connectedStructures`, from `checkConnectedStructures`), a read of the whole structure. A draw with no
+  links has no such structure to reach and the flag is absent, so the call is planned there
+  (`feedsOnStandings`, `plannedUnlinkedWinRatio.test.ts`). The same
   winner entered again while nothing downstream is active (the
   `winner` route) is directed once more by v1, whose placements find the winner and the loser where
   the first entry put them; v2 writes the matchUp's own result and places nobody. That is planned

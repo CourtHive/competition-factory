@@ -41,6 +41,7 @@ import {
   structureStamps,
   winnerStandsPastUndecided,
   loserCarries,
+  feedsOnStandings,
 } from './plan/planShared';
 import {
   givenWinnerReason,
@@ -268,7 +269,7 @@ function abstainReasonOf(args: PlanArgs): AbstainReason | ArrivalProgram | SeatO
   // a winner cleared or changed in a WIN_RATIO structure: v1's own removal (`removeDirected`) reports the playoff
   // structures it reaches (`connectedStructures`, a flag on the result), which v2 does not read. A dual's removal a line
   // makes (`undecidingLineOps`) runs v1's `scoreModification`, which reports nothing: not walled
-  if ((removing || changing) && view.draw.winRatio && !args.asDual) return 'link';
+  if ((removing || changing) && feedsOnStandings(view) && !args.asDual) return 'link';
   // a TEAM line directs nothing, its targets being its dual's: its result removed or corrected takes back and re-enters
   // nothing (no re-entered or changed winner), its dual's tally re-read (`teamReason`)
   if (removing) {
