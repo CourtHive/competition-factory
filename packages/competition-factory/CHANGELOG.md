@@ -1,5 +1,19 @@
 # Changelog
 
+## [8.1.1](https://github.com/CourtHive/competition-factory/compare/v8.1.0...v8.1.1) (2026-12-12)
+
+
+### Bug Fixes
+
+* **mutate:** store a copy of caller-supplied objects on the edit paths ([#7059](https://github.com/CourtHive/competition-factory/issues/7059)) ([6d31b69](https://github.com/CourtHive/competition-factory/commit/6d31b69c51f043123bbb84c87fa5a7b95deb1286))
+* **schedule:** name back a courtId sent without scheduledDate ([#7057](https://github.com/CourtHive/competition-factory/issues/7057)) ([e3f26c3](https://github.com/CourtHive/competition-factory/commit/e3f26c35ede592fad25bc4db8058a665d2c626d1))
+
+
+### Performance
+
+* **outcome:** plan a qualifying final's first result instead of reading it off a copy ([#7056](https://github.com/CourtHive/competition-factory/issues/7056)) ([84a642d](https://github.com/CourtHive/competition-factory/commit/84a642d2590fc4c04530e8fa6bd420594e51ffc6))
+* **outcome:** plan an exit awarded to an empty side instead of reading it off a copy ([#7055](https://github.com/CourtHive/competition-factory/issues/7055)) ([73d8c91](https://github.com/CourtHive/competition-factory/commit/73d8c91737c9b7737c2132816ec3ac757b8edf1b))
+
 ## [8.1.0](https://github.com/CourtHive/competition-factory/compare/v8.0.1...v8.1.0) (2026-12-11)
 
 
