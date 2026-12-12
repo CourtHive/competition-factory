@@ -684,3 +684,140 @@ function opposedAt({ entry, sideNumber }: HeldCarryAt): boolean {
   const opposite = entry.sides?.find((side) => side.sideNumber === 3 - sideNumber);
   return !!(opposite?.participantId || opposite?.qualifier);
 }
+
+/** the awarded exit carried on with its loser: where it was itself carried here, whatever this call's flag says */
+function forwardCarryOps(
+  view: OutcomeView,
+  entry: HydratedMatchUp,
+  seat: NonNullable<OutcomeView['targets']['linkedWaitingLoserSeat']>,
+  propagates?: boolean,
+): OutcomeOp[] | undefined {
+  const origins = Object.values(entry.sideExitProvenance ?? {});
+  const carried = origins.length === 1 && origins[0]?.sourceMatchUpId !== entry.matchUpId;
+  if (!propagates && !carried) return [];
+  const status = entry.matchUpStatus as MatchUpStatusUnion;
+  const first = landingAt(view, seat.matchUpId, seat.drawPosition);
+  if (!first || first.opponentHeld) return undefined;
+  const origin = { sourceMatchUpId: entry.matchUpId, previousMatchUpStatus: status };
+  const continued = continuationFor(view, { ...first, carriesOn: false }, status, origin, undefined, seat.direct);
+  if (!continued || continued.relay.length) return undefined;
+  // v1's settle pass writes the carry after the call's own results are announced in context
+  return continued.landing.map((op): OutcomeOp =>
+    op.op === 'setMatchUpResult' ? { ...op, settlesAfterAwards: true } : op,
+  );
+}
+
+/**
+ * An exit waiting in the structure the call's loser is fed to is awarded to them as they arrive, and v1's forward
+ * settle then sends the exit's own loser across the next link (`settleForwardConsequences`, `owedLoser`). v1 first
+ * reserves that seat with a BYE as the award is made, which advances the position opposite and reaches the seat the
+ * landing's own loser link feeds; the settle pass takes each back out, places the loser, and carries the exit on where
+ * it was itself carried. Planned onto a free seat of a matchUp to be played, nobody opposite, nothing standing beyond
+ * it, and a further seat that is the last of its structure. Empty where the plan awards no such exit; undefined where
+ * it does and the crossing is not this shape.
+ */
+export function forwardCrossingOps(
+  view: OutcomeView,
+  ops: OutcomeOp[],
+  ownMatchUpId?: string,
+  propagates?: boolean,
+): { reserve: OutcomeOp[]; settle: OutcomeOp[] } | undefined {
+  const awards = ops.filter(
+    (op) => op.op === 'setMatchUpDrawPositions' && !!op.awardedSide && op.matchUpId !== ownMatchUpId,
+  );
+  const award = awards[0];
+  const seat = view.targets.linkedWaitingLoserSeat;
+  if (award?.op !== 'setMatchUpDrawPositions' || !award.awardedSide) return { reserve: [], settle: [] };
+  const entry = indexed(view, award.matchUpId);
+  if (!entry?.loserMatchUpId || entry.matchUpId !== view.targets.loserMatchUpId) return { reserve: [], settle: [] };
+  if (awards.length > 1 || view.draw.luckyBased || view.isTeam || !seat?.direct) return undefined;
+  const status = entry.matchUpStatus;
+  const loser = entry.sides?.find((side) => side.sideNumber === 3 - award.awardedSide!);
+  if ((status !== WALKOVER && status !== DEFAULTED) || !loser?.participantId || loser.bye) return undefined;
+  const landing = indexed(view, seat.matchUpId);
+  if (!landing || !seat.seat?.free || seat.seat.opponentBye || seat.seat.opponentHeld) return undefined;
+  if (seat.linkCondition || seat.foreignProducedSeat || seat.hasResult || seat.matchUpStatus !== TO_BE_PLAYED)
+    return undefined;
+  if (view.targets.seededParticipantIds?.includes(loser.participantId)) return undefined;
+  const { structureId, matchUpId, drawPosition } = seat;
+  const others = (landing.drawPositions ?? []).filter((position) => position && position !== drawPosition);
+  const beyond = indexed(view, landing.winnerMatchUpId);
+  const standingBeyond = (beyond?.drawPositions ?? []).filter(Boolean) as number[];
+  if (others.length > 1 || standingBeyond.length > 1 || beyond?.winningSide) return undefined;
+  const further = seat.beyond;
+  const furtherMatchUp = indexed(view, further?.matchUpId);
+  if (landing.loserMatchUpId) {
+    if (!further?.seat?.free || further.seat.opponentBye || further.seat.opponentHeld || !furtherMatchUp)
+      return undefined;
+    if (further.linkCondition || further.hasResult || further.matchUpStatus !== TO_BE_PLAYED) return undefined;
+    if (furtherMatchUp.loserMatchUpId || furtherMatchUp.winnerMatchUpId) return undefined;
+  }
+  const carry = forwardCarryOps(view, entry, seat, propagates);
+  if (!carry) return undefined;
+  const stamp = (id: string): OutcomeOp => ({ op: 'stampUpdatedAt', entity: 'matchUp', id });
+  const advanced = beyond && others.length === 1 ? { matchUpId: beyond.matchUpId, drawPosition: others[0] } : undefined;
+  const reached = landing.loserMatchUpId && further ? further : undefined;
+  // the BYEs are placed as the award is made, before the arrival's own assignment is announced
+  const reserve: OutcomeOp[] = [
+    { op: 'assignBye', structureId, drawPosition, byeFromPropagation: true },
+    { op: 'setMatchUpBye', matchUpId },
+    stamp(matchUpId),
+    ...(advanced
+      ? [
+          {
+            op: 'setMatchUpDrawPositions',
+            matchUpId: advanced.matchUpId,
+            drawPositions: [...standingBeyond, advanced.drawPosition].sort((one, other) => one - other),
+            advancesThroughBye: true,
+          } as OutcomeOp,
+          stamp(advanced.matchUpId),
+        ]
+      : []),
+    ...(reached
+      ? [
+          {
+            op: 'assignBye',
+            structureId: reached.structureId,
+            drawPosition: reached.drawPosition,
+            byeFromPropagation: true,
+          } as OutcomeOp,
+          { op: 'setMatchUpBye', matchUpId: reached.matchUpId } as OutcomeOp,
+          stamp(reached.matchUpId),
+        ]
+      : []),
+  ];
+  const settle: OutcomeOp[] = [
+    { op: 'withdrawBye', structureId, drawPosition },
+    { op: 'clearMatchUpBye', matchUpId, drawPosition },
+    stamp(matchUpId),
+    ...(advanced
+      ? [
+          {
+            op: 'setMatchUpDrawPositions',
+            matchUpId: advanced.matchUpId,
+            drawPositions: standingBeyond,
+            // beside a standing position v1's removal names the BYE it follows; alone, the release
+            ...(standingBeyond.length
+              ? { withdrawnByePosition: drawPosition }
+              : { releasedDrawPosition: advanced.drawPosition }),
+          } as OutcomeOp,
+          stamp(advanced.matchUpId),
+        ]
+      : []),
+    ...(reached
+      ? [
+          {
+            op: 'withdrawBye',
+            structureId: reached.structureId,
+            drawPosition: reached.drawPosition,
+            announcesAssignments: false,
+          } as OutcomeOp,
+          { op: 'clearMatchUpBye', matchUpId: reached.matchUpId, drawPosition: reached.drawPosition } as OutcomeOp,
+          stamp(reached.matchUpId),
+        ]
+      : []),
+    { op: 'assignPosition', structureId, drawPosition, participantId: loser.participantId },
+    ...carry,
+  ];
+  return { reserve, settle };
+}
