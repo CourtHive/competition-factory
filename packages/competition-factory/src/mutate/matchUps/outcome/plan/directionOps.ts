@@ -275,7 +275,6 @@ function waitingExitArrivalOps({
   side,
   drawPositions,
   onward,
-  loser,
 }: NonNullable<ReturnType<typeof waitingExitArrival>>): OutcomeOp[] {
   return [
     {
@@ -294,7 +293,6 @@ function waitingExitArrivalOps({
           { op: 'stampUpdatedAt', entity: 'matchUp', id: onward.matchUpId },
         ] as OutcomeOp[])
       : []),
-    ...waitingLoserOps(loser),
   ];
 }
 
@@ -302,7 +300,17 @@ function waitingExitArrivalOps({
  * `waitingLoser`'s crossing as v1 makes it: the seat reserved with a BYE and its matchUp made one, then the BYE taken
  * back out and the matchUp to be played again, each announced and stamped, and the loser assigned the seat
  */
-function waitingLoserOps(loser?: NonNullable<ReturnType<typeof waitingExitArrival>>['loser']): OutcomeOp[] {
+export function waitingLoserOps(
+  view: OutcomeView,
+  route: Route | undefined,
+  write: MatchUpWrite,
+  winner?: DirectionPlan['winner'],
+  admitsWaiting = false,
+): OutcomeOp[] {
+  const target = view.targets.winner;
+  if (!winner || !target || route !== 'winner' || !admitsWaiting) return [];
+  if (target.structureId !== view.targets.source.structureId || pendingProducedArrival(view, write, true)) return [];
+  const loser = waitingExitArrival(view, write)?.loser;
   if (!loser) return [];
   const { structureId, matchUpId, drawPosition, participantId } = loser;
   return [
