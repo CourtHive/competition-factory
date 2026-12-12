@@ -26,6 +26,7 @@ import {
   removesDirection,
   producedLoserArrival,
   storedLoserId,
+  type Onward,
 } from './planShared';
 
 // constants and types
@@ -53,7 +54,7 @@ export function winnerPlacementOps(
   const position = write.winningSide ? view.targets.sideDrawPositions[write.winningSide as 1 | 2] : undefined;
   if (!winner || !position || !target) return [];
   if (target.structureId !== view.targets.source.structureId) return linkedWinnerOps(view, route, write, winner);
-  const award = route === 'winner' ? pendingProducedArrival(view, write) : undefined;
+  const award = route === 'winner' ? pendingProducedArrival(view, write, admitsWaiting) : undefined;
   if (award) return pendingProducedArrivalOps(view, write, award);
   const waiting = route === 'winner' && admitsWaiting ? waitingExitArrival(view, write) : undefined;
   if (waiting) return waitingExitArrivalOps(waiting);
@@ -232,10 +233,36 @@ function pendingProducedArrivalOps(
     ...(provenance ? [{ op: 'mergeSideExitProvenance' as const, matchUpId: entry.matchUpId, provenance }] : []),
     { op: 'setMatchUpDrawPositions', matchUpId: entry.matchUpId, drawPositions: [drawPosition] },
     { op: 'stampUpdatedAt', entity: 'matchUp', id: entry.matchUpId },
-    ...(onward
+    ...onwardOps(onward),
+  ];
+}
+
+/**
+ * An awarded position sent on (`Onward`): where the next matchUp holds another pending exit it is awarded that too,
+ * announced as the assignment; the position joins the matchUp, and goes on into the matchUp beyond where there is one
+ */
+function onwardOps(onward?: Onward): OutcomeOp[] {
+  if (!onward) return [];
+  const { matchUpId, drawPositions, award, beyond } = onward;
+  return [
+    ...(award
+      ? [
+          {
+            op: 'setMatchUpResult' as const,
+            matchUpId,
+            matchUpStatus: award.matchUpStatus,
+            winningSide: award.side,
+            announcedAs: 'assignMatchUpDrawPosition' as const,
+            awardsStandingExit: true as const,
+          },
+        ]
+      : []),
+    { op: 'setMatchUpDrawPositions', matchUpId, drawPositions },
+    { op: 'stampUpdatedAt', entity: 'matchUp', id: matchUpId },
+    ...(beyond
       ? ([
-          { op: 'setMatchUpDrawPositions', matchUpId: onward.matchUpId, drawPositions: onward.drawPositions },
-          { op: 'stampUpdatedAt', entity: 'matchUp', id: onward.matchUpId },
+          { op: 'setMatchUpDrawPositions', matchUpId: beyond.matchUpId, drawPositions: beyond.drawPositions },
+          { op: 'stampUpdatedAt', entity: 'matchUp', id: beyond.matchUpId },
         ] as OutcomeOp[])
       : []),
   ];
@@ -285,22 +312,7 @@ export function producedLoserArrivalOps(view: OutcomeView, loser?: DirectionPlan
     },
     { op: 'setMatchUpDrawPositions', matchUpId: entry.matchUpId, drawPositions: standing ?? [drawPosition] },
     { op: 'stampUpdatedAt', entity: 'matchUp', id: entry.matchUpId },
-    ...(onward
-      ? ([
-          { op: 'setMatchUpDrawPositions', matchUpId: onward.matchUpId, drawPositions: onward.drawPositions },
-          { op: 'stampUpdatedAt', entity: 'matchUp', id: onward.matchUpId },
-          ...(onward.beyond
-            ? [
-                {
-                  op: 'setMatchUpDrawPositions',
-                  matchUpId: onward.beyond.matchUpId,
-                  drawPositions: onward.beyond.drawPositions,
-                },
-                { op: 'stampUpdatedAt', entity: 'matchUp', id: onward.beyond.matchUpId },
-              ]
-            : []),
-        ] as OutcomeOp[])
-      : []),
+    ...onwardOps(onward),
   ];
 }
 
