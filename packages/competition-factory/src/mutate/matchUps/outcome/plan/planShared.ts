@@ -205,16 +205,20 @@ export function onwardFrom(
   return { matchUpId: next.matchUpId, drawPositions: already ? held : [...held, drawPosition].sort((a, b) => a - b) };
 }
 
+/** where an awarded position goes on: the next matchUp, the exit it is awarded there, and the matchUp beyond */
+export type Onward = {
+  matchUpId: string;
+  drawPositions: number[];
+  award?: { matchUpStatus: typeof WALKOVER | typeof DEFAULTED; side: 1 | 2 };
+  beyond?: { matchUpId: string; drawPositions: number[] };
+};
+
 /**
  * Where the awarded participant goes on into a matchUp holding a BYE: their position joins it and goes on at once into
  * the matchUp beyond, as v1's assignment advances a position placed beside a BYE. Only a BYE nobody stands beside, with
  * no loser link, and an empty matchUp beyond that is to be played in the same structure.
  */
-export function onwardThroughBye(
-  view: OutcomeView,
-  entry: HydratedMatchUp,
-  drawPosition: number,
-): { matchUpId: string; drawPositions: number[]; beyond: { matchUpId: string; drawPositions: number[] } } | undefined {
+export function onwardThroughBye(view: OutcomeView, entry: HydratedMatchUp, drawPosition: number): Onward | undefined {
   const next = indexed(view, entry.winnerMatchUpId);
   if (!next || next.structureId !== entry.structureId || next.matchUpStatus !== BYE || next.loserMatchUpId)
     return undefined;
@@ -231,6 +235,34 @@ export function onwardThroughBye(
     drawPositions: [...held, drawPosition].sort((a, b) => a - b),
     beyond: { matchUpId: beyond.matchUpId, drawPositions: [drawPosition] },
   };
+}
+
+/**
+ * Where the awarded participant goes on into a matchUp holding another double exit's pending exit beside a position
+ * nobody stands on: they are awarded that exit too, as v1's nested assignment awards it, and go on again. Only a clean
+ * arrival beyond (or the structure's last round), and no loser link.
+ */
+export function onwardAward(view: OutcomeView, entry: HydratedMatchUp, drawPosition: number): Onward | undefined {
+  const next = indexed(view, entry.winnerMatchUpId);
+  if (!next || next.structureId !== entry.structureId || next.loserMatchUpId) return undefined;
+  if (next.matchUpStatus !== WALKOVER && next.matchUpStatus !== DEFAULTED) return undefined;
+  if (next.winningSide || !scoreless(next) || holdsReasons(next)) return undefined;
+  if (next.sides?.some((side) => side.bye || side.participantId)) return undefined;
+  const held = positionsOf(next);
+  if (held.length > 1 || held.includes(drawPosition)) return undefined;
+  const provenance = next.sideExitProvenance ?? {};
+  const keys = Object.keys(provenance);
+  const origin = provenance[Number(keys[0]) as 1 | 2];
+  if (keys.length !== 1 || origin?.matchUpStatus !== next.matchUpStatus) return undefined;
+  if (!isDoubleExit(origin.previousMatchUpStatus)) return undefined;
+  const onward: Onward = {
+    matchUpId: next.matchUpId,
+    drawPositions: [...held, drawPosition].sort((a, b) => a - b),
+    award: { matchUpStatus: next.matchUpStatus, side: (3 - Number(keys[0])) as 1 | 2 },
+  };
+  if (!next.winnerMatchUpId) return onward;
+  const beyond = onwardFrom(view, next, drawPosition);
+  return beyond ? { ...onward, beyond } : undefined;
 }
 
 /** The matchUp holds the arrival's position and one other, which nobody stands on */
@@ -292,7 +324,7 @@ export function producedLoserArrival(
       side: 1 | 2;
       drawPosition: number;
       standing?: number[];
-      onward?: { matchUpId: string; drawPositions: number[]; beyond?: { matchUpId: string; drawPositions: number[] } };
+      onward?: Onward;
     }
   | undefined {
   const { targets, existing } = view;
@@ -333,7 +365,9 @@ export function producedLoserArrival(
   };
   if (!entry.winnerMatchUpId) return award;
   const onward =
-    onwardFrom(view, entry, drawPosition, { standing: true }) ?? onwardThroughBye(view, entry, drawPosition);
+    onwardFrom(view, entry, drawPosition, { standing: true }) ??
+    onwardThroughBye(view, entry, drawPosition) ??
+    onwardAward(view, entry, drawPosition);
   return onward ? { ...award, onward } : undefined;
 }
 
@@ -342,7 +376,7 @@ export function producedLoserArrival(
  * the arrival, records their origin and sends them on. Only the empty arrival seat, exactly the paired feeder's
  * double-exit provenance, no result, score, codes or BYE, and a clean onward arrival (or the last round).
  */
-export function pendingProducedArrival(view: OutcomeView, write: MatchUpWrite) {
+export function pendingProducedArrival(view: OutcomeView, write: MatchUpWrite, chains = true) {
   // An unwind or a result already written on a rebuilt view has its own award program.
   if (view.existing.winningSide || isDoubleExit(view.existing.matchUpStatus)) return undefined;
   const { targets } = view;
@@ -373,7 +407,9 @@ export function pendingProducedArrival(view: OutcomeView, write: MatchUpWrite) {
     return undefined;
   if (!entry.winnerMatchUpId)
     return { entry, matchUpStatus: entry.matchUpStatus, drawPosition, side, sourceMatchUpId: source.matchUpId };
-  const onward = onwardFrom(view, entry, drawPosition);
+  // a second award on the way is v1's where the call's own loser carries an exit across a link (another notice order)
+  const onward: Onward | undefined =
+    onwardFrom(view, entry, drawPosition) ?? (chains ? onwardAward(view, entry, drawPosition) : undefined);
   return onward
     ? { entry, matchUpStatus: entry.matchUpStatus, drawPosition, side, sourceMatchUpId: source.matchUpId, onward }
     : undefined;
@@ -426,7 +462,7 @@ export const loserCarries = (loser?: DirectionPlan['loser']): boolean =>
   !!loser && !!(loser.exit || loser.converged || loser.carriedPast);
 
 export const awardedArrival = (view: OutcomeView, write: MatchUpWrite, carries: boolean): boolean =>
-  !!pendingProducedArrival(view, write) || (!carries && !!waitingExitArrival(view, write));
+  !!pendingProducedArrival(view, write, !carries) || (!carries && !!waitingExitArrival(view, write));
 
 /** beside another position, the side a position takes: the numerically lower is side 1 */
 export const lowerFirst = (positions: number[], drawPosition: number): 1 | 2 =>
