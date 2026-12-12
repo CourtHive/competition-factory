@@ -372,6 +372,14 @@ export function producedLoserArrival(
 }
 
 /**
+ * A winner's next matchUp that was generated with no status at all (a lucky draw's later rounds, an adaptive draw's):
+ * it holds no result, no BYE and no exit, and it is written to be played as the winner arrives.
+ */
+export function unstatusedTarget(target: NonNullable<OutcomeView['targets']['winner']>): boolean {
+  return target.matchUpStatus === undefined && !target.holdsResult && !target.hasBye && !target.carriesExit;
+}
+
+/**
  * C19: a winner arriving opposite a double exit's single produced exit, still pending. v1 awards the held exit to
  * the arrival, records their origin and sends them on. Only the empty arrival seat, exactly the paired feeder's
  * double-exit provenance, no result, score, codes or BYE, and a clean onward arrival (or the last round).
