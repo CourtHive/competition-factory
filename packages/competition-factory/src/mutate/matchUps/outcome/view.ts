@@ -2067,6 +2067,7 @@ export function buildOutcomeView(args: BuildViewArgs): OutcomeView {
       loserByeTraversal: loserByeTraversal(drawDefinition, targetData, draw),
       winnerLoserSeat: winnerLoserSeat(draw, request, targetData?.targetMatchUps?.winnerMatchUp?.matchUpId),
       waitingLoserSeat: waitingLoserSeat(draw, request, targetData?.targetMatchUps?.winnerMatchUp),
+      linkedWaitingLoserSeat: waitingLoserSeat(draw, request, targetData?.targetMatchUps?.loserMatchUp),
       unwindLoserSeats: unwindLoserSeats(draw, request, matchUp),
       byeLevels: byeLevels(draw, matchUpsMap, request, targetData),
       byeWalk: byeWalk(draw, request, targetData),

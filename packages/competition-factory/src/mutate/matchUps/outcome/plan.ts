@@ -1,5 +1,4 @@
 import { clearedSingleExit, correctedSingleExit, refreshedArrivalOps, relabelledExit } from './plan/exitCorrections';
-import { carriedReason, crossingCarryOps, heldByeCarryWithdrawal, retainedByeCarry } from './plan/carriedExit';
 import { producedRelayAfterOps, unwoundOps, unwoundPath, unwoundView } from './plan/unwindPath';
 import { standaloneBareWinnerOps, standaloneCarriedWinnerOps } from './plan/standaloneIndirect';
 import { takeAdmittedCarry, withPendingCarry, type CarrySource } from './plan/pendingCarry';
@@ -18,6 +17,13 @@ import { heldLoserByeClaims } from './plan/heldLoserBye';
 import { withFinishingOrder } from './finishingOrderOps';
 import { relabelledLoserElsewhere } from './direction';
 import { pendingExitOps } from './plan/pendingExit';
+import {
+  carriedReason,
+  crossingCarryOps,
+  forwardCrossingOps,
+  heldByeCarryWithdrawal,
+  retainedByeCarry,
+} from './plan/carriedExit';
 import {
   APPLY_VALUES,
   CLEAR_SCORE,
@@ -783,10 +789,21 @@ function planOps(args: PlanArgs): OutcomePlan {
   if (reason?.kind === 'winner-arrivals') {
     const id = request.matchUpId!;
     const structureId = view.targets.source.structureId!;
+    // an exit awarded to the call's loser across their link sends its own loser on in v1's forward settle
+    const forward = forwardCrossingOps(view, reason.ops, id, request.flags.propagateExitStatus);
+    if (!forward) return { abstain: 'cascade' };
+    const announced = reason.ops.findLastIndex((op) => op.op === 'announcePositionAssignments');
+    const boundary = announced < 0 ? reason.ops.length : announced;
+    const placed = [
+      ...reason.ops.slice(0, boundary),
+      ...forward.reserve,
+      ...reason.ops.slice(boundary),
+      ...forward.settle,
+    ];
     const ops: OutcomeOp[] = [
       ...ownResultOps(args, args.write, id),
-      ...reason.ops,
-      ...structureStamps(reason.ops, structureId, drawDefinition),
+      ...placed,
+      ...structureStamps(placed, structureId, drawDefinition),
       { op: 'stampUpdatedAt', entity: 'structure', id: structureId },
       { op: 'stampUpdatedAt', entity: 'drawDefinition', id: drawDefinition.drawId },
     ];
