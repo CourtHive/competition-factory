@@ -296,6 +296,34 @@ function waitingExitArrivalOps({
   ];
 }
 
+/**
+ * `waitingLoser`'s crossing as v1 makes it: the seat reserved with a BYE and its matchUp made one, then the BYE taken
+ * back out and the matchUp to be played again, each announced and stamped, and the loser assigned the seat
+ */
+export function waitingLoserOps(
+  view: OutcomeView,
+  route: Route | undefined,
+  write: MatchUpWrite,
+  winner?: DirectionPlan['winner'],
+  admitsWaiting = false,
+): OutcomeOp[] {
+  const target = view.targets.winner;
+  if (!winner || !target || route !== 'winner' || !admitsWaiting) return [];
+  if (target.structureId !== view.targets.source.structureId || pendingProducedArrival(view, write, true)) return [];
+  const loser = waitingExitArrival(view, write)?.loser;
+  if (!loser) return [];
+  const { structureId, matchUpId, drawPosition, participantId } = loser;
+  return [
+    { op: 'assignBye', structureId, drawPosition, byeFromPropagation: true },
+    { op: 'setMatchUpBye', matchUpId },
+    { op: 'stampUpdatedAt', entity: 'matchUp', id: matchUpId },
+    { op: 'withdrawBye', structureId, drawPosition },
+    { op: 'clearMatchUpBye', matchUpId, drawPosition },
+    { op: 'stampUpdatedAt', entity: 'matchUp', id: matchUpId },
+    { op: 'assignPosition', structureId, drawPosition, participantId },
+  ];
+}
+
 /** C29: `producedLoserArrival`'s award, announced as the assignment, and the position sent on (C19's ops, the loser's) */
 export function producedLoserArrivalOps(view: OutcomeView, loser?: DirectionPlan['loser']): OutcomeOp[] {
   const award = producedLoserArrival(view, loser);

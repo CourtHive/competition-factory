@@ -1,7 +1,7 @@
 import { clearedSingleExit, correctedSingleExit, refreshedArrivalOps, relabelledExit } from './plan/exitCorrections';
+import { carriedReason, crossingCarryOps, heldByeCarryWithdrawal, retainedByeCarry } from './plan/carriedExit';
 import { producedRelayAfterOps, unwoundOps, unwoundPath, unwoundView } from './plan/unwindPath';
 import { standaloneBareWinnerOps, standaloneCarriedWinnerOps } from './plan/standaloneIndirect';
-import { carriedReason, heldByeCarryWithdrawal, retainedByeCarry } from './plan/carriedExit';
 import { takeAdmittedCarry, withPendingCarry, type CarrySource } from './plan/pendingCarry';
 import { retainedCarriedAwardOps, terminalOccupiedWinnerOps } from './plan/terminalAward';
 import { getCapturedClock, getCapturedStamps } from '@Global/state/globalState';
@@ -90,6 +90,7 @@ import {
   removedOps,
   replacedLoserOps,
   swapOps,
+  waitingLoserOps,
   winnerPlacementOps,
 } from './plan/directionOps';
 
@@ -958,6 +959,10 @@ function recordedPlanOps(args: PlanArgs, drawDefinition: DrawDefinition, seatObl
   // a recorded exit waiting for this winner is awarded here, unless the call's own loser carries an exit on
   const placed = winnerPlacementOps(view, args.route, write, winner, !loserCarries(placing?.loser));
   const linkedStamp = linkedWinnerStamp(view, placed);
+  // the awarded exit's own loser crosses their link in v1's settle pass, after this call's loser is placed
+  const crossing = waitingLoserOps(view, args.route, write, winner, !loserCarries(placing?.loser));
+  const crossingCarry = crossingCarryOps(view, write, crossing, request.flags.propagateExitStatus);
+  if (!crossingCarry) return { abstain: 'exit' };
   ops.push(...placed, ...removedOps(view, args.route, write, carryOf(args)));
   // a plain loser arrival: the loser on the seat the link feeds. The matchUp they land in is not stamped: its stored
   // object does not change (the write is on the structure's assignments), so it is not a touched entity (F2 (i), and v1).
@@ -1096,6 +1101,8 @@ function recordedPlanOps(args: PlanArgs, drawDefinition: DrawDefinition, seatObl
     ...lineUps,
     ...seated.filter((op) => op.op === 'announcePositionAssignments'),
     ...arrivalReturns,
+    ...crossing,
+    ...crossingCarry,
     ...carried.relay,
     ...landing,
     ...converging,

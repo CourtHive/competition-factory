@@ -23,8 +23,12 @@ import {
  * the old writer's run on a copy of the record. Both leave the same stored record, the same return and the same
  * notices on every topic, compared as object graphs. The planned call makes no recording.
  *
+ * Where the awarded matchUp sends its loser across a link, the old writer reserves the seat with a BYE, takes it back
+ * out and places the loser there: planned as that sequence where the BYE advances nobody (FEED_IN_CHAMPIONSHIP).
+ *
  * Three controls stay with the old writer: an exit recorded with nobody awarded, which it takes back as the opponent
- * arrives, a matchUp whose loser crosses a link, and a call whose own loser carries an exit across theirs.
+ * arrives, a loser crossing to a matchUp that has a loser link of its own (COMPASS), and a call whose own loser carries
+ * an exit across theirs.
  */
 const planner = vi.hoisted(() => ({ withheld: false, recordings: 0 }));
 
@@ -180,10 +184,17 @@ describe.each([
 });
 
 it.each([
-  [COMPASS, 16],
   [FEED_IN_CHAMPIONSHIP, 16],
-])('%s, whose next matchUp sends its loser across a link, is not planned', (drawType, drawSize) => {
-  compare(drawType, drawSize, true, true);
+  [FEED_IN_CHAMPIONSHIP, 32],
+])('%s of %s: the exit awarded and its loser sent across the link are planned', (drawType, drawSize) => {
+  const before = counts.planned;
+  compare(drawType, drawSize, true, false);
+  // under propagateExitStatus the loser carries the exit across with them, written where they land
+  expect(counts.planned - before).toBeGreaterThanOrEqual(48);
+});
+
+it('COMPASS, where the seat the loser crosses to has a loser link of its own, is not planned', () => {
+  compare(COMPASS, 16, true, true);
 });
 
 it('FIRST_ROUND_LOSER_CONSOLATION is planned, but for an exit its own loser carries across the link', () => {

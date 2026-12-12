@@ -15,6 +15,7 @@ import {
   scoreless,
   sideOf,
   storedLoserId,
+  waitingExitArrival,
 } from './planShared';
 
 // constants and types
@@ -608,6 +609,31 @@ function carriedOps(
       loser.participantId,
       view.targets.directLoserSeat,
     ) ?? { relay: [], landing: [] }
+  );
+}
+
+/**
+ * Under `propagateExitStatus`, an awarded waiting exit's loser carries the exit across their link (`waitingLoser`):
+ * written where they land, a matchUp nobody else stands in and which sends no loser on. Undefined where the carry
+ * would reach further.
+ */
+export function crossingCarryOps(
+  view: OutcomeView,
+  write: MatchUpWrite,
+  crossing: OutcomeOp[],
+  propagates?: boolean,
+): OutcomeOp[] | undefined {
+  const award = crossing.length && propagates ? waitingExitArrival(view, write) : undefined;
+  if (!award?.loser) return [];
+  const first = landingAt(view, award.loser.matchUpId, award.loser.drawPosition);
+  const direct = view.targets.waitingLoserSeat?.direct;
+  if (!first || first.carriesOn || first.opponentHeld || !direct) return undefined;
+  const origin = { sourceMatchUpId: award.entry.matchUpId, previousMatchUpStatus: award.matchUpStatus };
+  const carried = continuationFor(view, first, award.matchUpStatus, origin, undefined, direct);
+  if (!carried || carried.relay.length) return undefined;
+  // v1's settle pass writes the carry after the call's own results are announced in context
+  return carried.landing.map((op): OutcomeOp =>
+    op.op === 'setMatchUpResult' ? { ...op, settlesAfterAwards: true } : op,
   );
 }
 
