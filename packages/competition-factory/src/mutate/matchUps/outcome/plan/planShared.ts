@@ -472,6 +472,9 @@ function waitingLoser(view: OutcomeView, participantId: string) {
   if (seat.hasResult || seat.matchUpStatus !== TO_BE_PLAYED) return undefined;
   // a second position in the matchUp, held or not, is advanced by the BYE and released again: v1's
   if (positionsOf(landing).some((position) => position !== seat.drawPosition)) return undefined;
+  // taking the BYE back out, v1 announces the matchUp beyond where it holds a position
+  const beyond = indexed(view, landing.winnerMatchUpId);
+  if (beyond && positionsOf(beyond).length) return undefined;
   if (view.targets.seededParticipantIds?.includes(participantId)) return undefined;
   return { structureId: seat.structureId, matchUpId: seat.matchUpId, drawPosition: seat.drawPosition, participantId };
 }
