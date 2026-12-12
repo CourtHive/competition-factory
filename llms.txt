@@ -1,0 +1,51 @@
+# competition-factory
+
+> An open-source TypeScript engine for creating and running competitions across sports: draws of every common type and linked structures, entries and seeding, scheduling and conflict checks, scoring with walkovers and defaults, team competitions, publishing, rankings and ratings. Records are plain JSON in the CODES data model; operations are engine methods that take ids, return `{ success }` or a refusal as `{ error }` rather than throwing.
+
+Install with `npm install competition-factory` (https://www.npmjs.com/package/competition-factory); the source is https://github.com/CourtHive/competition-factory. The skills below are task-shaped instructions with runnable TypeScript examples, checked against the package in CI; they also ship in the package at `node_modules/competition-factory/skills/<name>/SKILL.md`.
+
+## Agent skills
+
+- [draws-and-positioning](https://courthive.github.io/competition-factory/skills/draws-and-positioning/SKILL.md): Create events and draws with competition-factory (addEvent, addEventEntries, generateDrawDefinition, addDrawDefinition) and place, swap, remove or seed participants through positionActions, acting on each offered action by calling its method with its own payload. Use when building a draw of any type, positioning participants automatically or by hand, or building a UI that offers only the position changes the rules allow.
+- [execution-queue](https://courthive.github.io/competition-factory/skills/execution-queue/SKILL.md): Run several competition-factory engine methods as one atomic batch with executionQueue([{ method, params }], rollbackOnError), so a refusal anywhere rolls the whole batch back; thread one method's result into the next with pipe; and send the same batch from a client to a server. Use when a user action needs more than one mutation, when building a client that sends method batches to a server (TMX is the worked client example, competition-factory-server the worked server), or when calling an engine method whose name is only known at runtime.
+- [matchup-format-codes](https://courthive.github.io/competition-factory/skills/matchup-format-codes/SKILL.md): Parse, stringify and validate competition-factory matchUpFormat codes (such as SET3-S:6/TB7, SET3-S:TB11@RALLY, T20, HAL2A-S:T45) with tools.formats, and read or set the format a matchUp, structure, draw or event uses. Use when reading, building, checking or explaining a scoring format for tennis, padel, pickleball, squash, badminton, timed or aggregate formats and other segmented sports, or when a score or format is refused with UNRECOGNIZED_MATCHUP_FORMAT.
+- [migrating-to-8](https://courthive.github.io/competition-factory/skills/migrating-to-8/SKILL.md): Upgrade an application from competition-factory 7.x to 8.0 — the package rename, retired governor and engine routes and their replacements (tools.formats, tools.matchUps, tools.scoring, setMatchUpStatus), keyed status codes, catalogue moves and behaviour changes — by working through the 8.0.0 migration guide. Use when upgrading a 7.x codebase, when a call returns ERR_METHOD_REMOVED or ERR_METHOD_NOT_LOADED, or when 7.x code no longer type-checks against 8.0.
+- [mock-tournaments](https://courthive.github.io/competition-factory/skills/mock-tournaments/SKILL.md): Generate complete, valid competition-factory tournament records for tests, demos and bug reproductions with mocksEngine.generateTournamentRecord — participants, events, draws of any type, TEAM events, venues, scored or partly scored matchUps, and deterministic seeds. Use when you need tournament data to exercise factory methods, write a test, or reproduce a reported defect from a profile instead of a database dump.
+- [scheduling-and-conflicts](https://courthive.github.io/competition-factory/skills/scheduling-and-conflicts/SKILL.md): Schedule competition-factory matchUps by hand (addMatchUpScheduleItems) or automatically (scheduleMatchUps), then check the result for player conflicts with getParticipants scheduleAnalysis and scheduleItems, and for rest with getParticipantRest. Use when assigning dates, times and courts, building an order of play, explaining why a schedule write was refused (ANACHRONISM), or showing which players are scheduled too close together or have not rested enough.
+- [scoring-and-exits](https://courthive.github.io/competition-factory/skills/scoring-and-exits/SKILL.md): Enter, correct and clear competition-factory results with setMatchUpStatus — scores, retirements, walkovers, defaults and double exits, TEAM duals scored through their lines, and matchUpActions to discover which scoring and line-up actions a matchUp allows. Use when recording or correcting a result, handling an exit and its propagation, scoring a team competition, or building a scoring UI that offers only the actions the rules allow.
+
+## Documentation
+
+- [Introduction](https://courthive.github.io/competition-factory/docs/): What the factory is: engines, governors, draw types, scheduling, scoring, publishing, policies
+- [Installation](https://courthive.github.io/competition-factory/docs/installation): Installing competition-factory and importing engines, governors and tools
+- [Mutation engines](https://courthive.github.io/competition-factory/docs/engines/mutation-engines): State, mutations, rollback, executionQueue and subscriptions
+- [Engine methods](https://courthive.github.io/competition-factory/docs/engines/engine-methods): Engine-level methods: setState, executionQueue, importMethods, devContext
+- [Governors](https://courthive.github.io/competition-factory/docs/governors/governors-overview): The governors that group every engine method, with links to each reference
+- [Draws overview](https://courthive.github.io/competition-factory/docs/concepts/draws-overview): Draw definitions, structures, links and draw types
+- [Position actions](https://courthive.github.io/competition-factory/docs/policies/positionActions): What may be done at a draw position, and how to act on an offered action
+- [MatchUp actions](https://courthive.github.io/competition-factory/docs/policies/matchUpActions): What may be done to a matchUp: scoring, line-ups, scheduling
+- [Outcome pipeline](https://courthive.github.io/competition-factory/docs/concepts/outcome-pipeline): What one setMatchUpStatus call sets in motion
+- [Exit propagation](https://courthive.github.io/competition-factory/docs/concepts/exit-propagation): Walkovers and defaults across linked structures
+- [matchUpFormat codes](https://courthive.github.io/competition-factory/docs/codes/matchup-format): The scoring format grammar, with a cross-sport reference
+- [Scheduling overview](https://courthive.github.io/competition-factory/docs/concepts/scheduling-overview): Automated and pro scheduling, profiles and conflicts
+- [Conflict reporting](https://courthive.github.io/competition-factory/docs/concepts/scheduling-conflicts): Schedule conflicts from getParticipants scheduleAnalysis
+- [Policies](https://courthive.github.io/competition-factory/docs/concepts/policies): Configuring behaviour with JSON policy definitions
+- [mocksEngine](https://courthive.github.io/competition-factory/docs/testing/mocks-engine-overview): Generating tournament records for tests and demos
+- [Hosting on a server](https://courthive.github.io/competition-factory/docs/engines/hosting-on-a-server): Running the engines behind an API
+
+## Migration from 7.x
+
+- [Migration to 8.0.0](https://courthive.github.io/competition-factory/docs/migration-8.0.0): Every change to make when upgrading from 7.x, by governor and by behaviour
+- [Engine API transition at 8.0.0](https://courthive.github.io/competition-factory/docs/implementation/engine-api-transition-8): Each removed engine method and its replacement
+- [Migration guide sources](https://github.com/CourtHive/competition-factory/tree/dev/documentation/docs/_migration-8): the guide's fragments, one file per area
+
+## Worked examples
+
+- [TMX](https://github.com/CourtHive/TMX): an open-source tournament management client built on the factory. It sends each user action as one `executionQueue` batch of `{ method, params }`, run locally and on the server; see `src/services/mutation/mutationRequest.ts`
+- [competition-factory-server](https://github.com/CourtHive/competition-factory-server): the server side of that pair. It receives method batches, runs them against the stored tournament record with the factory engine, saves only a fully successful batch and broadcasts it to other clients; see `src/modules/factory/functions/private/executionQueue.ts`
+
+## Optional
+
+- [llms-full.txt](https://courthive.github.io/competition-factory/llms-full.txt): the skills and the core API reference (engines and every governor) in one file
+- [GitHub repository](https://github.com/CourtHive/competition-factory): source, issues and the skills/ folder
+- [npm package](https://www.npmjs.com/package/competition-factory)
