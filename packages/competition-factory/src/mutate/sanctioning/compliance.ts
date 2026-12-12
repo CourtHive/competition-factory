@@ -1,5 +1,6 @@
 import { nowIso, now as clockNow } from '@Tools/clock';
 import { transitionStatus } from './transitionStatus';
+import { makeDeepCopy } from '@Tools/makeDeepCopy';
 
 // constants
 import { INVALID_VALUES } from '@Constants/errorConditionConstants';
@@ -62,7 +63,8 @@ export function submitComplianceItem({ sanctioningRecord, itemId, value }: Submi
 
   item.status = 'SUBMITTED';
   item.submittedAt = nowIso();
-  if (value !== undefined) item.value = value;
+  // a copy: the stored item does not hold the caller's value
+  if (value !== undefined) item.value = makeDeepCopy(value, false, true);
 
   updateComplianceStatus(sanctioningRecord);
   sanctioningRecord.updatedAt = nowIso();

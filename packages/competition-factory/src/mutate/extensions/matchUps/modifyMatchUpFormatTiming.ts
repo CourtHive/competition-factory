@@ -4,6 +4,7 @@ import { setGroupLeafOrExtension } from '@Mutate/extensions/setGroupLeafOrExtens
 import { modifyEventNotice } from '@Mutate/notifications/eventNotifications';
 import { findExtension } from '@Helpers/extensions/findExtension';
 import { addExtension } from '@Mutate/extensions/addExtension';
+import { makeDeepCopy } from '@Tools/makeDeepCopy';
 import { findEvent } from '@Acquire/findEvent';
 
 // constants and types
@@ -145,7 +146,8 @@ function modifyTiming({
     });
     const surface = { element: tournamentRecord, groupAttribute: 'scheduling', leafAttribute: 'timing', name };
     const before = groupLeafFingerprint(surface);
-    setGroupLeafOrExtension({ ...surface, value });
+    // a copy, as addExtension stores for an event: the caller's averageTimes / recoveryTimes entries are not stored
+    setGroupLeafOrExtension({ ...surface, value: makeDeepCopy(value, false, true) });
     if (groupLeafFingerprint(surface) !== before) {
       modifyTournamentDetailNotice({ tournamentRecord, detail: { scheduleTiming: value } });
     }

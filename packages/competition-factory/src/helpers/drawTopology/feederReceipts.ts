@@ -22,6 +22,32 @@ export function fedSeatReceiptKey(structureId: string, drawPosition: number): st
   return JSON.stringify(['fed', structureId, drawPosition]);
 }
 
+/**
+ * The key a director's exit is recorded under on its own matchUp: the feeder that delivered the exiting participant, as
+ * every receipt is keyed; a fed seat (FEED_IN) has no feeder and is keyed by its draw position, which stays in the
+ * matchUp; a first-round seat has neither and is keyed by its side.
+ */
+export function recordedExitReceiptKey(
+  inContextDrawMatchUps: HydratedMatchUp[],
+  matchUpId: string,
+  exitingSideNumber: number,
+): string {
+  const view = inContextDrawMatchUps.find((m) => m.matchUpId === matchUpId);
+  const exitingPosition = view?.sides?.find((side) => side.sideNumber === exitingSideNumber)?.drawPosition;
+  const winnerFeeder = inContextDrawMatchUps.find(
+    (m) =>
+      m.winnerMatchUpId === matchUpId &&
+      m.structureId === view?.structureId &&
+      !!exitingPosition &&
+      m.drawPositions?.includes(exitingPosition),
+  );
+  const loserFeeder = winnerFeeder ? undefined : inContextDrawMatchUps.find((m) => m.loserMatchUpId === matchUpId);
+  const feeder = winnerFeeder ?? loserFeeder;
+  if (feeder) return feederReceiptKey(winnerFeeder ? 'winner' : 'loser', feeder.structureId, feeder.matchUpId);
+  const fedSeat = view?.hasFedDrawPosition && exitingPosition && view.structureId;
+  return fedSeat ? fedSeatReceiptKey(fedSeat, exitingPosition) : String(exitingSideNumber);
+}
+
 /** The current side of a fed seat's receipt: the side holding its draw position, which no feeder in the structure delivers. */
 export function sideOfFedSeatKey(key: string, target: HydratedMatchUp, structure: Structure): number | undefined {
   if (target.structureId !== structure.structureId) return undefined;

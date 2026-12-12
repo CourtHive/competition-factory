@@ -17,6 +17,7 @@ import { groupTally, writtenLine } from './plan/tallyOps';
 import { heldLoserByeClaims } from './plan/heldLoserBye';
 import { withFinishingOrder } from './finishingOrderOps';
 import { relabelledLoserElsewhere } from './direction';
+import { pendingExitOps } from './plan/pendingExit';
 import {
   APPLY_VALUES,
   CLEAR_SCORE,
@@ -742,10 +743,28 @@ function recordsPendingExit({ request, view }: PlanArgs): boolean {
   );
 }
 
+/** the pending exit as ops where every write it makes is the matchUp's own; any other is read off v1's write */
+function pendingExitPlan(args: PlanArgs): OutcomePlan {
+  const { request, view, drawDefinition } = args;
+  const walled =
+    !drawDefinition ||
+    recordReason(args) ||
+    !view.draw.storesEdges ||
+    convertedShapeReason(args) ||
+    scheduleReason(args) ||
+    notesReason(request, view, args.route) ||
+    request.statusReasons?.input.submitted ||
+    view.draw.perMatchUpCompetition ||
+    (request.matchUpStatus === DEFAULTED && view.draw.defaultProcessCodes);
+  const ops = walled || !drawDefinition ? undefined : pendingExitOps(args, drawDefinition);
+  // with exit propagation on, v1 reaches the same write through `directParticipants`, whose return carries a context
+  return ops ? { ops, shape: request.flags.propagateExitStatus ? 'direction' : 'local' } : { abstain: 'exit' };
+}
+
 /** the call's plan as ops, or the reason it is v1's */
 function planOps(args: PlanArgs): OutcomePlan {
   // a director's single exit beside an unreached seat lands pending, v1's to write
-  if (recordsPendingExit(args)) return { abstain: 'exit' };
+  if (recordsPendingExit(args)) return pendingExitPlan(args);
   const reason = abstainReason(args);
   if (typeof reason === 'string') return { abstain: reason };
   const { request, view, drawDefinition } = args;

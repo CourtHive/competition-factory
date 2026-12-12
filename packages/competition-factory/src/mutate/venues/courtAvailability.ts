@@ -5,6 +5,7 @@ import { requireParams } from '@Helpers/parameters/requireParams';
 import { extractTime, minutesDifference, timeToDate } from '@Tools/dateTime';
 import { addNotice } from '@Global/state/globalState';
 import { findCourt } from '@Query/venues/findCourt';
+import { makeDeepCopy } from '@Tools/makeDeepCopy';
 import { startTimeSort } from '@Validators/time';
 import { now } from '@Tools/clock';
 
@@ -130,7 +131,8 @@ export function planCourtAvailability({
   const availability = dateAvailability;
   const commit = () => {
     if (!court) return;
-    court.dateAvailability = availability;
+    // a copy: the bookings the caller gave are not stored as the caller's own
+    court.dateAvailability = makeDeepCopy(availability, false, true);
     if (!disableNotice && venue)
       addNotice({
         payload: { venue, tournamentId: tournamentRecord.tournamentId },

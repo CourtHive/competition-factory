@@ -1,3 +1,4 @@
+import { makeDeepCopy } from '@Tools/makeDeepCopy';
 import { nowIso } from '@Tools/clock';
 import { UUID } from '@Tools/UUID';
 
@@ -56,7 +57,8 @@ export function openProposalRegistration({
 
   proposal.registrationProfile = {
     ...proposal.registrationProfile,
-    ...registrationProfile,
+    // a copy: the stored profile does not hold the caller's entryFees or the like
+    ...makeDeepCopy(registrationProfile, false, true),
   };
   if (!proposal.registrationProfile.entriesOpen) {
     proposal.registrationProfile.entriesOpen = now;

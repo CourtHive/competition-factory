@@ -5,6 +5,7 @@ import { isValidWeekdaysValue } from '@Validators/isValidWeekdaysValue';
 import { decorateResult } from '@Functions/global/decorateResult';
 import { requireParams } from '@Helpers/parameters/requireParams';
 import { canonicalDate } from '@Tools/canonicalClock';
+import { makeDeepCopy } from '@Tools/makeDeepCopy';
 import { extractDate } from '@Tools/dateTime';
 
 // constants and types
@@ -172,7 +173,8 @@ export function setEventDates(params: SetEventDatesArgs): ResultType {
   }
 
   if (activeDates) event.activeDates = activeDates;
-  if (weekdays) event.weekdays = weekdays;
+  // a copy: the caller's array is not stored (activeDates, filtered above, is already a new one)
+  if (weekdays) event.weekdays = makeDeepCopy(weekdays, false, true);
 
   modifyEventNotice({ event, tournamentId: tournamentRecord?.tournamentId });
 

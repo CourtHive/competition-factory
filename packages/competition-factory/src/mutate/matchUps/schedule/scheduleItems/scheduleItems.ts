@@ -557,15 +557,44 @@ function unwritableScheduleAttributes(schedule: Record<string, unknown>): string
   );
 }
 
+export const COURT_NEEDS_DATE = 'courtId is assigned only with a scheduledDate in the same call';
+
+/**
+ * A court is assigned for a day, so a `courtId` sent without `scheduledDate` is not written (the clear, a falsy
+ * `courtId`, needs no day). How a court assigned before its day should behave is not designed yet (#7053), so it stays
+ * unwritten; until then the caller is told. A `courtId` the matchUp already has loses nothing, so a read-modify-write
+ * of a dateless schedule stays silent.
+ */
+function courtWithoutDate(schedule: MatchUpScheduleRequest, matchUp?: MatchUp): boolean {
+  const { courtId, scheduledDate } = schedule ?? {};
+  if (!courtId || scheduledDate !== undefined) return false;
+  return courtId !== matchUpAssignedCourtId({ matchUp }).courtId;
+}
+
+/** Why an attribute is named back, where the name alone does not say. */
+function unwritableInfo(unwritable: string[]): string | undefined {
+  return unwritable.includes('courtId') ? COURT_NEEDS_DATE : undefined;
+}
+
 /** The unwritable attributes, plus the error to return if this caller asked to be stopped by them. */
-function checkUnwritableAttributes(schedule: MatchUpScheduleRequest, errorOnUnknownAttributes: boolean, stack: string) {
-  const unwritable = unwritableScheduleAttributes(schedule);
+function checkUnwritableAttributes(
+  schedule: MatchUpScheduleRequest,
+  errorOnUnknownAttributes: boolean,
+  stack: string,
+  matchUp?: MatchUp,
+) {
+  const unwritable = [
+    ...unwritableScheduleAttributes(schedule),
+    ...(courtWithoutDate(schedule, matchUp) ? ['courtId'] : []),
+  ];
   if (!unwritable.length || !errorOnUnknownAttributes) return { unwritable };
+  const reason = unwritableInfo(unwritable);
+  const notWritten = `not written: ${unwritable.join(', ')}`;
   return {
     unwritable,
     error: decorateResult({
       result: { error: UNWRITABLE_SCHEDULE_ATTRIBUTES },
-      info: `not written: ${unwritable.join(', ')}`,
+      info: reason ? `${notWritten} (${reason})` : notWritten,
       stack,
     }),
   };
@@ -591,11 +620,16 @@ function scheduleDateWarning({
   return eventDateWarning({ tournamentRecord, drawDefinition, scheduledDate: date, matchUpId, event });
 }
 
+function unwritableWarning(unwritable: string[]) {
+  const info = unwritableInfo(unwritable);
+  return { ...UNWRITABLE_SCHEDULE_ATTRIBUTES, attributes: unwritable, ...(info ? { info } : {}) };
+}
+
 /** Success, carrying whatever the call has to say for itself. */
 function scheduleItemsResult(given: (ErrorType | EventDateWarning | undefined)[], unwritable: string[]) {
   const warnings = [
     ...given.filter((warning) => !!warning),
-    ...(unwritable.length ? [{ ...UNWRITABLE_SCHEDULE_ATTRIBUTES, attributes: unwritable }] : []),
+    ...(unwritable.length ? [unwritableWarning(unwritable)] : []),
   ];
   return warnings.length ? { ...SUCCESS, warnings } : { ...SUCCESS };
 }
@@ -639,7 +673,7 @@ export function scheduleRefusal(params: Omit<AddMatchUpScheduleItemsArgs, 'valid
  * warning a step it took returned.
  */
 export type ScheduleItemsWarning =
-  ErrorType | EventDateWarning | (ErrorType & { attributes: string[] }) | ResultWarning;
+  ErrorType | EventDateWarning | (ErrorType & { attributes: string[]; info?: string }) | ResultWarning;
 type ScheduleResult = { error?: ErrorType; success?: boolean; warnings?: ScheduleItemsWarning[]; info?: unknown };
 type SchedulePlan = { result: ScheduleResult; commit: () => void };
 
@@ -1033,7 +1067,12 @@ function checkScheduleRefusals({
 
   // Reported before anything is written, so a caller learns what will be ignored
   // even when a later step errors out.
-  const { unwritable, error: unwritableError } = checkUnwritableAttributes(schedule, errorOnUnknownAttributes, stack);
+  const { unwritable, error: unwritableError } = checkUnwritableAttributes(
+    schedule,
+    errorOnUnknownAttributes,
+    stack,
+    matchUp,
+  );
   if (unwritableError) return { error: unwritableError, unwritable: unwritable ?? [] };
 
   // Every value-shape and tournament-range refusal, evaluated before the first write. This runs in

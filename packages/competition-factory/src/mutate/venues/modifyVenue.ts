@@ -14,6 +14,7 @@ import { planCourtModification } from './modifyCourt';
 import { canonicalTime } from '@Tools/canonicalClock';
 import { addNotice } from '@Global/state/globalState';
 import { findVenue } from '@Query/venues/findVenue';
+import { makeDeepCopy } from '@Tools/makeDeepCopy';
 import { modifyVenueNotice } from './venueNotices';
 import { validTimePeriod } from '@Validators/time';
 import { buildCourt } from './addCourt';
@@ -195,11 +196,12 @@ function planVenueModify({ tournamentRecord, modifications, venueId, force }: Mo
   const repair = planProfileRepair({ tournamentRecords: records, targets: records });
 
   const commit = () => {
-    Object.assign(venue, fields);
+    // copies: the addresses, contacts and availability the caller gave are not stored as the caller's own
+    Object.assign(venue, makeDeepCopy(fields, false, true));
     for (const cleared of clearedPrimaryVenues) delete cleared.isPrimary;
     if (primary === true) venue.isPrimary = true;
     else if (primary === false) delete venue.isPrimary;
-    if (dateAvailability) Object.assign(venue, { dateAvailability: dateAvailability.value });
+    if (dateAvailability) Object.assign(venue, { dateAvailability: makeDeepCopy(dateAvailability.value, false, true) });
     deletions.commit();
     courts.commit();
     repair?.commit();
@@ -350,8 +352,9 @@ function modifyPendingCourt({ court, modifications }: { court: Court; modificati
   if (availability && 'refusal' in availability) return availability.refusal;
   for (const attribute of attributes)
     if (attribute !== 'dateAvailability')
-      Object.assign(court, { [attribute]: modifications[attribute as keyof Court] });
-  if (availability && 'dateAvailability' in availability) court.dateAvailability = availability.dateAvailability;
+      Object.assign(court, { [attribute]: makeDeepCopy(modifications[attribute as keyof Court], false, true) });
+  if (availability && 'dateAvailability' in availability)
+    court.dateAvailability = makeDeepCopy(availability.dateAvailability, false, true);
   return undefined;
 }
 
