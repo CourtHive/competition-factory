@@ -441,6 +441,8 @@ export type OutcomeView = {
      * changed there with the playoff structures it reaches (`checkConnectedStructures`), a read of the whole structure
      */
     winRatio?: boolean;
+    /** the draw is one structure with no links: a WIN_RATIO structure's finished standings feed nothing */
+    standsAlone?: boolean;
   };
 };
 
