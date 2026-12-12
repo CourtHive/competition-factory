@@ -1,3 +1,4 @@
+import { MATRIX_CELLS, MATRIX_EXTENSION_CELLS, playMatrixCell } from '@Tests/testHarness/exitPropagation/matrixCells';
 import { objectGraph, storedGraph } from '@Tests/testHarness/outcome/objectGraph';
 import { deleteNotices, setSubscriptions } from '@Global/state/globalState';
 import { afterEach, expect, it, vi } from 'vitest';
@@ -7,9 +8,13 @@ import { setClock } from '@Tools/clock';
 
 // constants
 import { DEFAULTED, DOUBLE_DEFAULT, DOUBLE_WALKOVER, WALKOVER } from '@Constants/matchUpStatusConstants';
-import { FEED_IN_CHAMPIONSHIP_TO_SF } from '@Constants/drawDefinitionConstants';
 import { POLICY_TYPE_PROGRESSION } from '@Constants/policyConstants';
 import { topicConstants } from '@Constants/topicConstants';
+import {
+  CURTIS_CONSOLATION,
+  FEED_IN_CHAMPIONSHIP_TO_QF,
+  FEED_IN_CHAMPIONSHIP_TO_SF,
+} from '@Constants/drawDefinitionConstants';
 
 /**
  * A double exit places a BYE on the consolation seat its loser can never fill. Where an earlier double exit's produced
@@ -143,3 +148,32 @@ it('a produced exit sent on beside the BYE a DOUBLE_WALKOVER places is planned',
 it('a DOUBLE_DEFAULT stays with the old writer', () => {
   expect(compare(DOUBLE_DEFAULT)).toEqual({ planned: 0, relayed: 8 });
 });
+
+/**
+ * Control: in these matrix cells the participant standing alone is read on side 2 and is on side 1 once the exit's
+ * position arrives beside them. The award is the old writer's there, and the whole walk ends in the same draw.
+ */
+it.each([CURTIS_CONSOLATION, FEED_IN_CHAMPIONSHIP_TO_QF])(
+  '%s: a side that changes on arrival is not planned',
+  (drawType) => {
+    const cell = [...MATRIX_CELLS, ...MATRIX_EXTENSION_CELLS].find(
+      (candidate) =>
+        candidate.exitStatus === DOUBLE_WALKOVER &&
+        candidate.participantsCount === 13 &&
+        candidate.propagateExitStatus &&
+        candidate.drawType === drawType &&
+        candidate.drawSize === 16,
+    );
+    expect(cell).toBeDefined();
+    const walked = [true, false].map((withheld) => {
+      setSubscriptions({ subscriptions: {} });
+      setClock('2026-10-25T00:00:00.000Z');
+      planner.withheld = withheld;
+      expect(playMatrixCell(cell!, drawId, 'exits', POLICY_OFF)).toEqual(true);
+      planner.withheld = false;
+      const { drawDefinition } = tournamentEngine.getEvent({ drawId });
+      return JSON.stringify(drawDefinition.structures);
+    });
+    expect(walked[1] === walked[0]).toEqual(true);
+  },
+);
