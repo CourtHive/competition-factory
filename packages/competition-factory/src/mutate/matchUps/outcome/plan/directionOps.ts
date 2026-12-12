@@ -289,6 +289,16 @@ export function producedLoserArrivalOps(view: OutcomeView, loser?: DirectionPlan
       ? ([
           { op: 'setMatchUpDrawPositions', matchUpId: onward.matchUpId, drawPositions: onward.drawPositions },
           { op: 'stampUpdatedAt', entity: 'matchUp', id: onward.matchUpId },
+          ...(onward.beyond
+            ? [
+                {
+                  op: 'setMatchUpDrawPositions',
+                  matchUpId: onward.beyond.matchUpId,
+                  drawPositions: onward.beyond.drawPositions,
+                },
+                { op: 'stampUpdatedAt', entity: 'matchUp', id: onward.beyond.matchUpId },
+              ]
+            : []),
         ] as OutcomeOp[])
       : []),
   ];
