@@ -732,7 +732,10 @@ call to still run: on a copy where the call is recorded, and on the stored recor
   merged into provenance, the position is placed, and the award is announced as
   `assignMatchUpDrawPosition` with the event and tournament. The arriving position goes on into a
   clean next matchUp (`onwardFrom`), announced and stamped, or nowhere from the structure's last round.
-  A loser also meeting a pending produced exit across their link remains v1's at the earlier loser wall.
+  A loser meeting a pending produced exit across their link takes it the same way (`producedLoserArrival`), whether
+  the matchUp holds the arrival's position alone or, in a first round of the fed structure, also the position the
+  double exit fed, which nobody stands on and which stays (`standingOpposite`, `plannedFirstRoundAward.test.ts`).
+  Where the arrival would go on through a BYE (a FIRST_MATCHUP feed) the call stays v1's.
   A loser
   placed opposite a BYE goes on through it at once, as v1 sends them (`advanceIntoWinnerMatchUp`):
   their position joins the next matchUp of that structure, or occupies it there when it was advanced
