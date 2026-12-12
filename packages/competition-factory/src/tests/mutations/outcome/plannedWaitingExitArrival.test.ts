@@ -1,0 +1,196 @@
+import { objectGraph, storedGraph } from '@Tests/testHarness/outcome/objectGraph';
+import { deleteNotices, setSubscriptions } from '@Global/state/globalState';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import mocksEngine from '@Assemblies/engines/mock';
+import tournamentEngine from '@Engines/syncEngine';
+import { setClock } from '@Tools/clock';
+
+// constants
+import { DEFAULTED, WALKOVER, RETIRED } from '@Constants/matchUpStatusConstants';
+import { topicConstants } from '@Constants/topicConstants';
+import {
+  FIRST_ROUND_LOSER_CONSOLATION,
+  FEED_IN_CHAMPIONSHIP,
+  SINGLE_ELIMINATION,
+  COMPASS,
+} from '@Constants/drawDefinitionConstants';
+
+/**
+ * A winner arriving opposite a participant whose WALKOVER or DEFAULTED was recorded, awarded to the seat nobody had
+ * reached: the exit waits with no winner until the arrival takes it and their position goes on (`waitingExitArrival`).
+ *
+ * Each call is played twice from one prepared record: planned, and with the planner withheld, so the call is read off
+ * the old writer's run on a copy of the record. Both leave the same stored record, the same return and the same
+ * notices on every topic, compared as object graphs. The planned call makes no recording.
+ *
+ * Three controls stay with the old writer: an exit recorded with nobody awarded, which it takes back as the opponent
+ * arrives, a matchUp whose loser crosses a link, and a call whose own loser carries an exit across theirs.
+ */
+const planner = vi.hoisted(() => ({ withheld: false, recordings: 0 }));
+
+vi.mock('@Mutate/matchUps/outcome/plan/planShared', async (importOriginal) => {
+  const actual: any = await importOriginal();
+  return {
+    ...actual,
+    waitingExitArrival: (...args: any[]) => (planner.withheld ? undefined : actual.waitingExitArrival(...args)),
+    // the admission asks both awards inside the module: withheld, it is left with the other one alone
+    awardedArrival: (...args: any[]) =>
+      planner.withheld ? !!actual.pendingProducedArrival(args[0], args[1]) : actual.awardedArrival(...args),
+  };
+});
+
+// counts the calls read off the old writer's run on a copy
+vi.mock('@Mutate/matchUps/outcome/plan/recordedCall', async (original) => {
+  const actual = await original<typeof import('@Mutate/matchUps/outcome/plan/recordedCall')>();
+  const recordWholeCall: typeof actual.recordWholeCall = (...args) => {
+    const recording = actual.recordWholeCall(...args);
+    if (recording) planner.recordings += 1;
+    return recording;
+  };
+  return { ...actual, recordWholeCall };
+});
+
+afterEach(() => {
+  planner.withheld = false;
+  setSubscriptions({ subscriptions: {} });
+  setClock();
+});
+
+const drawId = 'waiting-exit-arrival';
+const counts = { planned: 0, relayed: 0 };
+
+function play(prepared: any, params: any, withheld: boolean) {
+  setSubscriptions({ subscriptions: {} });
+  expect(tournamentEngine.setState(structuredClone(prepared)).success).toEqual(true);
+  deleteNotices();
+  const notices: [string, unknown, string][] = [];
+  setSubscriptions({
+    subscriptions: Object.fromEntries(
+      Object.values(topicConstants).map((topic) => [
+        topic,
+        (payloads: any[]) => notices.push([topic, objectGraph(payloads), JSON.stringify(payloads)]),
+      ]),
+    ),
+  });
+  setClock('2026-10-25T00:01:00.000Z');
+  planner.withheld = withheld;
+  planner.recordings = 0;
+  const { stack, ...result } = tournamentEngine.setMatchUpStatus(structuredClone(params)) as any;
+  planner.withheld = false;
+  return {
+    record: JSON.stringify(tournamentEngine.getTournament().tournamentRecord),
+    graph: storedGraph(result),
+    arrayStack: Array.isArray(stack),
+    recordings: planner.recordings,
+    notices,
+    result,
+  };
+}
+
+const scored = (winningSide: number) =>
+  mocksEngine.generateOutcomeFromScoreString({ scoreString: '6-3 6-4', winningSide }).outcome;
+const retired = (winningSide: number) =>
+  mocksEngine.generateOutcomeFromScoreString({ scoreString: '6-3 2-1', matchUpStatus: RETIRED, winningSide }).outcome;
+const RESULTS: [string, (winningSide: number) => any][] = [
+  ['a scored result', scored],
+  ['a WALKOVER', (winningSide) => ({ matchUpStatus: WALKOVER, winningSide })],
+  ['a DEFAULTED', (winningSide) => ({ matchUpStatus: DEFAULTED, winningSide })],
+  ['a RETIRED', retired],
+];
+
+const feeders = () => {
+  const matchUps = tournamentEngine.allDrawMatchUps({ drawId, inContext: true }).matchUps ?? [];
+  const first = matchUps.find((matchUp: any) => matchUp.roundNumber === 1 && matchUp.roundPosition === 1);
+  const pair = matchUps
+    .filter((matchUp: any) => matchUp.structureId === first?.structureId && matchUp.roundNumber === 1)
+    .sort((a: any, b: any) => a.roundPosition - b.roundPosition)
+    .slice(0, 2);
+  return { pair, nextId: pair[0].winnerMatchUpId };
+};
+
+function compareCall(prepared: any, params: any, context: string, relayed: boolean) {
+  const read = play(prepared, params, true);
+  const own = play(prepared, params, false);
+  expect(own.result, context).toEqual(read.result);
+  expect(own.arrayStack, context).toEqual(read.arrayStack);
+  expect(own.record === read.record, context).toEqual(true);
+  expect(own.notices, context).toStrictEqual(read.notices);
+  expect(own.graph, context).toStrictEqual(read.graph);
+  // CONTROL: the call is still read off the old writer's run
+  if (relayed) expect(own.recordings, context).toEqual(1);
+  if (!read.recordings) return;
+  if (own.recordings) counts.relayed += 1;
+  else counts.planned += 1;
+}
+
+function compare(drawType: string, drawSize: number, awarded: boolean, relayed: boolean, carrying = false) {
+  for (const exit of [WALKOVER, DEFAULTED])
+    for (const first of [0, 1]) {
+      setClock('2026-10-25T00:00:00.000Z');
+      mocksEngine.generateTournamentRecord({
+        drawProfiles: [{ drawType, drawSize, drawId }],
+        nonRandom: 400102,
+        setState: true,
+      });
+      const { pair, nextId } = feeders();
+      const reached = tournamentEngine.setMatchUpStatus({
+        matchUpId: pair[first].matchUpId,
+        outcome: scored(1),
+        drawId,
+      });
+      expect(reached.success).toEqual(true);
+      // the side nobody has reached takes the exit: side 2 when the first feeder was played, side 1 otherwise
+      const entered = tournamentEngine.setMatchUpStatus({
+        outcome: { matchUpStatus: exit, winningSide: awarded ? 2 - first : undefined },
+        propagateExitStatus: !awarded || undefined,
+        matchUpId: nextId,
+        drawId,
+      });
+      // an exit with nobody awarded is accepted only where the engine offers it
+      if (!awarded && !entered.success) continue;
+      expect(entered.success).toEqual(true);
+      const prepared = structuredClone(tournamentEngine.getTournament().tournamentRecord);
+      for (const [label, outcome] of RESULTS)
+        for (const propagateExitStatus of [undefined, true])
+          for (const winningSide of [1, 2]) {
+            const params = {
+              matchUpId: pair[1 - first].matchUpId,
+              outcome: outcome(winningSide),
+              propagateExitStatus,
+              drawId,
+            };
+            const context = `${exit}, then ${label} won by side ${winningSide}, propagateExitStatus ${propagateExitStatus}`;
+            // CONTROL: an exit the call's own loser carries across their link is announced in the old writer's order
+            const carried =
+              carrying && !!propagateExitStatus && [WALKOVER, DEFAULTED].includes(params.outcome.matchUpStatus);
+            compareCall(prepared, params, context, relayed || carried);
+          }
+    }
+}
+
+describe.each([
+  [SINGLE_ELIMINATION, 8],
+  [SINGLE_ELIMINATION, 16],
+  [SINGLE_ELIMINATION, 32],
+])('%s of %s', (drawType, drawSize) => {
+  it('the waiting exit awarded to the arriving winner is planned as the recorded call writes it', () =>
+    compare(drawType, drawSize, true, false));
+
+  it('an exit recorded with nobody awarded is not planned', () => compare(drawType, drawSize, false, true));
+});
+
+it.each([
+  [COMPASS, 16],
+  [FEED_IN_CHAMPIONSHIP, 16],
+])('%s, whose next matchUp sends its loser across a link, is not planned', (drawType, drawSize) => {
+  compare(drawType, drawSize, true, true);
+});
+
+it('FIRST_ROUND_LOSER_CONSOLATION is planned, but for an exit its own loser carries across the link', () => {
+  compare(FIRST_ROUND_LOSER_CONSOLATION, 16, true, false, true);
+});
+
+it('reaches the planned shape and the controls', () => {
+  expect(counts.planned).toBeGreaterThan(180);
+  expect(counts.relayed).toBeGreaterThan(250);
+});

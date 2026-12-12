@@ -40,6 +40,7 @@ import {
   seatBye,
   structureStamps,
   winnerStandsPastUndecided,
+  loserCarries,
 } from './plan/planShared';
 import {
   givenWinnerReason,
@@ -953,7 +954,8 @@ function recordedPlanOps(args: PlanArgs, drawDefinition: DrawDefinition, seatObl
   // the first direction: the winner's position joins the next matchUp's, which v1 stores ascending
   const placing = placedDirection(view, args.route, write, retainedRelayDirection(args, unwound));
   const winner = placing?.winner;
-  const placed = winnerPlacementOps(view, args.route, write, winner);
+  // a recorded exit waiting for this winner is awarded here, unless the call's own loser carries an exit on
+  const placed = winnerPlacementOps(view, args.route, write, winner, !loserCarries(placing?.loser));
   const linkedStamp = linkedWinnerStamp(view, placed);
   ops.push(...placed, ...removedOps(view, args.route, write, carryOf(args)));
   // a plain loser arrival: the loser on the seat the link feeds. The matchUp they land in is not stamped: its stored
