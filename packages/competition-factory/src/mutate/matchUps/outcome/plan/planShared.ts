@@ -305,6 +305,55 @@ export function pendingProducedArrival(view: OutcomeView, write: MatchUpWrite) {
     : undefined;
 }
 
+/**
+ * A winner arriving opposite a participant whose exit was recorded before anybody stood beside them: the exit waits
+ * with no winner, and v1's `assignDrawPosition` awards it to the arrival and sends their position on. Only the one
+ * participant standing there, exactly one provenance entry that is not a double exit's, no result, score, codes or
+ * BYE, no loser link, and a clean onward arrival (or the last round). Its callers keep v1's the call whose own loser
+ * carries an exit across a link, which v1 announces in another order.
+ */
+export function waitingExitArrival(view: OutcomeView, write: MatchUpWrite) {
+  if (view.isTeam || view.existing.winningSide || isDoubleExit(view.existing.matchUpStatus)) return undefined;
+  const { targets } = view;
+  const entry = indexed(view, targets.winnerMatchUpId);
+  const paired = pairedFeeder(view);
+  const sourcePosition = targets.source.roundPosition;
+  const drawPosition = write.winningSide ? sideDrawPosition(view, write.winningSide as 1 | 2) : undefined;
+  if (!entry || !drawPosition || !paired?.roundPosition || !sourcePosition) return undefined;
+  // the exit's loser would cross a loser link, which v1 follows with passes of its own: that call stays v1's
+  if (entry.loserMatchUpId) return undefined;
+  if (entry.structureId !== targets.source.structureId || paired.winnerMatchUpId !== entry.matchUpId) return undefined;
+  if (entry.matchUpStatus !== WALKOVER && entry.matchUpStatus !== DEFAULTED) return undefined;
+  if (entry.winningSide || !scoreless(entry) || holdsReasons(entry)) return undefined;
+  if (entry.sides?.some((side) => side.bye)) return undefined;
+  const positions = positionsOf(entry);
+  const side: 1 | 2 = sourcePosition < paired.roundPosition ? 1 : 2;
+  const opposite = entry.sides?.find((candidate) => candidate.sideNumber === 3 - side);
+  if (positions.length !== 1 || positions[0] === drawPosition) return undefined;
+  if (opposite?.drawPosition !== positions[0] || !opposite.participantId) return undefined;
+  const origins = Object.values(entry.sideExitProvenance ?? {});
+  // an exit recorded with nobody awarded holds no origin, and v1 takes it back as the opponent arrives
+  if (origins.length !== 1 || origins[0]?.matchUpStatus !== entry.matchUpStatus) return undefined;
+  if (isDoubleExit(origins[0].previousMatchUpStatus)) return undefined;
+  const award = {
+    entry,
+    matchUpStatus: entry.matchUpStatus,
+    side,
+    drawPositions: [positions[0], drawPosition].sort((a, b) => a - b),
+  };
+  if (!entry.winnerMatchUpId) return { ...award, onward: undefined };
+  const onward = onwardFrom(view, entry, drawPosition);
+  return onward ? { ...award, onward } : undefined;
+}
+
+/** the winner's arrival takes an exit standing in their next matchUp: a double exit's produced one, or one recorded */
+/** the call's own loser takes an exit across their link: carried, converged where one stands, or carried past */
+export const loserCarries = (loser?: DirectionPlan['loser']): boolean =>
+  !!loser && !!(loser.exit || loser.converged || loser.carriedPast);
+
+export const awardedArrival = (view: OutcomeView, write: MatchUpWrite, carries: boolean): boolean =>
+  !!pendingProducedArrival(view, write) || (!carries && !!waitingExitArrival(view, write));
+
 /** beside another position, the side a position takes: the numerically lower is side 1 */
 export const lowerFirst = (positions: number[], drawPosition: number): 1 | 2 =>
   drawPosition === Math.min(...positions) ? 1 : 2;

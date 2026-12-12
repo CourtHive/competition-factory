@@ -21,6 +21,7 @@ import {
   linkedWinnerPosition,
   deciderSeats,
   pendingProducedArrival,
+  waitingExitArrival,
   reentersWinner,
   removesDirection,
   producedLoserArrival,
@@ -46,6 +47,7 @@ export function winnerPlacementOps(
   route: Route | undefined,
   write: MatchUpWrite,
   winner?: DirectionPlan['winner'],
+  admitsWaiting = false,
 ): OutcomeOp[] {
   const target = view.targets.winner;
   const position = write.winningSide ? view.targets.sideDrawPositions[write.winningSide as 1 | 2] : undefined;
@@ -53,6 +55,8 @@ export function winnerPlacementOps(
   if (target.structureId !== view.targets.source.structureId) return linkedWinnerOps(view, route, write, winner);
   const award = route === 'winner' ? pendingProducedArrival(view, write) : undefined;
   if (award) return pendingProducedArrivalOps(view, write, award);
+  const waiting = route === 'winner' && admitsWaiting ? waitingExitArrival(view, write) : undefined;
+  if (waiting) return waitingExitArrivalOps(waiting);
   const replaced = changesWinner(view, route, write)
     ? view.targets.sideDrawPositions[view.existing.winningSide as 1 | 2]
     : undefined;
@@ -227,6 +231,34 @@ function pendingProducedArrivalOps(
     },
     ...(provenance ? [{ op: 'mergeSideExitProvenance' as const, matchUpId: entry.matchUpId, provenance }] : []),
     { op: 'setMatchUpDrawPositions', matchUpId: entry.matchUpId, drawPositions: [drawPosition] },
+    { op: 'stampUpdatedAt', entity: 'matchUp', id: entry.matchUpId },
+    ...(onward
+      ? ([
+          { op: 'setMatchUpDrawPositions', matchUpId: onward.matchUpId, drawPositions: onward.drawPositions },
+          { op: 'stampUpdatedAt', entity: 'matchUp', id: onward.matchUpId },
+        ] as OutcomeOp[])
+      : []),
+  ];
+}
+
+/** `waitingExitArrival`'s award, announced as the assignment, and the position sent on */
+function waitingExitArrivalOps({
+  entry,
+  matchUpStatus,
+  side,
+  drawPositions,
+  onward,
+}: NonNullable<ReturnType<typeof waitingExitArrival>>): OutcomeOp[] {
+  return [
+    {
+      op: 'setMatchUpResult',
+      matchUpId: entry.matchUpId,
+      matchUpStatus,
+      winningSide: side,
+      announcedAs: 'assignMatchUpDrawPosition',
+      awardsStandingExit: true,
+    },
+    { op: 'setMatchUpDrawPositions', matchUpId: entry.matchUpId, drawPositions },
     { op: 'stampUpdatedAt', entity: 'matchUp', id: entry.matchUpId },
     ...(onward
       ? ([
