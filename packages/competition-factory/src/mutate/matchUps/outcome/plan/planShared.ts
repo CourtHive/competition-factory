@@ -45,9 +45,12 @@ export const bareResultRequest = (request: OutcomeRequest): boolean =>
 
 /**
  * A winner cleared or changed in a WIN_RATIO structure reports the structures its standings feed, a flag on the
- * result. A draw with no links feeds nothing, and the flag is absent.
+ * result. A draw of one structure with no links feeds nothing, and the flag is absent. A TEAM matchUp or one of its
+ * lines stays with the old writer, as does a draw with a second structure, which the old writer stamps.
  */
-export const feedsOnStandings = (view: OutcomeView): boolean => !!view.draw.winRatio && view.draw.hasLinks !== false;
+export const feedsOnStandings = (view: OutcomeView): boolean =>
+  !!view.draw.winRatio &&
+  !(view.draw.standsAlone && !view.isTeam && !view.line && !view.matchUpTieId && !view.existing.collectionId);
 
 export const LOCAL_ROUTES = new Set<Route>(['clear', CLEAR_SCORE, REMOVE_DIRECTED, 'only-score']);
 export const LOCAL_STATUSES = new Set<string | undefined>([

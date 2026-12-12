@@ -2153,7 +2153,7 @@ export function buildOutcomeView(args: BuildViewArgs): OutcomeView {
       ),
       rotatingPartners: isRotatingPartnerDraw(drawDefinition, event),
       winRatio: structure?.finishingPosition === WIN_RATIO,
-      hasLinks: !!drawDefinition.links?.length,
+      standsAlone: !drawDefinition.links?.length && drawDefinition.structures?.length === 1,
       timedTie: !!(inContextMatchUp?.collectionId && lastSetFormatIsTimed({ ...inContextMatchUp })),
     },
   };
