@@ -68,6 +68,11 @@ import type {
 export type OutcomeOp =
   | {
       op: 'setMatchUpResult';
+      /**
+       * v1 gives this result its scored time in its last pass (`reconcileScoredTimes`), after the origin written beside
+       * it: the time lands at the matchUp's stamp
+       */
+      timedAtStamp?: true;
       /** The source writer resets through toBePlayed, including own undefined keys. */
       resetsScore?: true;
       /** An onward BYE placement creates the own score key before the subsequent result reset. */
@@ -575,6 +580,8 @@ type FoldContext = {
   bindResultInputs?: true;
   pendingScoredTimes?: Map<MatchUp, string>;
   pendingSchedules?: Map<MatchUp, MatchUpSchedule>;
+  /** results whose scored time waits for the matchUp's stamp (`timedAtStamp`) */
+  timedAtStamp?: Set<MatchUp>;
 };
 
 /**
@@ -666,7 +673,13 @@ function setMatchUpResult(matchUp: MatchUp, op: Extract<OutcomeOp, { op: 'setMat
   if (dualBefore?.tally && dualBefore.unstamped && dualBefore.result === storedResult(matchUp)) return;
   if (dualBefore && !dualBefore.tally && entersOwnDualResult(matchUp, dualBefore.heldOwn))
     withdrawScoredTime(matchUp, context);
-  applyResultScoredTime(matchUp, context);
+  timeResult(matchUp, context, op.timedAtStamp);
+}
+
+/** the result's scored time: now, or at the matchUp's stamp where v1's last pass gives it (`timedAtStamp`) */
+function timeResult(matchUp: MatchUp, context: FoldContext, atStamp?: true): void {
+  if (atStamp) (context.timedAtStamp ??= new Set()).add(matchUp);
+  else applyResultScoredTime(matchUp, context);
 }
 
 /**
@@ -1086,6 +1099,7 @@ export function applyOutcomeOps(
   for (const matchUp of new Set([
     ...(context.pendingScoredTimes?.keys() ?? []),
     ...(context.pendingSchedules?.keys() ?? []),
+    ...(context.timedAtStamp ?? []),
   ]))
     flushScoredTime(matchUp, context);
   return {};
@@ -1183,7 +1197,9 @@ function replaceOwn(target: object | undefined, state: Record<string, unknown>, 
 }
 
 /** Flush at the result writer's stamp; a remaining unstamped result flushes when its fold completes. */
-function flushScoredTime(matchUp: MatchUp, { pendingScoredTimes, pendingSchedules }: FoldContext): void {
+function flushScoredTime(matchUp: MatchUp, context: FoldContext): void {
+  const { pendingScoredTimes, pendingSchedules } = context;
+  if (context.timedAtStamp?.delete(matchUp)) applyResultScoredTime(matchUp, context);
   const schedule = pendingSchedules?.get(matchUp);
   if (schedule) {
     matchUp.schedule = schedule;

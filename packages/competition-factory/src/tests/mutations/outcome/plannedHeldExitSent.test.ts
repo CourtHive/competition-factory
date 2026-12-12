@@ -25,7 +25,8 @@ import {
  * the old writer's run on a copy of the record. Both leave the same stored record, the same return and the same
  * notices on every topic, compared as object graphs. The planned call makes no recording.
  *
- * Control: a DOUBLE_DEFAULT, whose own produced exit the old writer stores in another key order, is not planned.
+ * A DOUBLE_DEFAULT is planned the same way: its own produced exit takes its scored time after its origin, as the old
+ * writer's last pass gives it, so the stored key order is the old writer's too.
  */
 const planner = vi.hoisted(() => ({ withheld: false, recordings: 0 }));
 
@@ -145,8 +146,8 @@ it('a produced exit sent on beside the BYE a DOUBLE_WALKOVER places is planned',
   expect(compare(DOUBLE_WALKOVER)).toEqual({ planned: 8, relayed: 0 });
 });
 
-it('a DOUBLE_DEFAULT stays with the old writer', () => {
-  expect(compare(DOUBLE_DEFAULT)).toEqual({ planned: 0, relayed: 8 });
+it('a produced exit sent on beside the BYE a DOUBLE_DEFAULT places is planned', () => {
+  expect(compare(DOUBLE_DEFAULT)).toEqual({ planned: 8, relayed: 0 });
 });
 
 /**

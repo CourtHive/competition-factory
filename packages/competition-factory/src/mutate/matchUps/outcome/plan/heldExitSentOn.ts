@@ -5,7 +5,7 @@ import { isDoubleExit } from '@Validators/isExit';
 import { holdsReasons } from '../reasons';
 
 // constants and types
-import { DEFAULTED, DOUBLE_WALKOVER, TO_BE_PLAYED, WALKOVER } from '@Constants/matchUpStatusConstants';
+import { DEFAULTED, DOUBLE_DEFAULT, DOUBLE_WALKOVER, TO_BE_PLAYED, WALKOVER } from '@Constants/matchUpStatusConstants';
 import type { MatchUpStatusUnion } from '@Types/tournamentTypes';
 import type { HydratedMatchUp } from '@Types/hydrated';
 import type { OutcomeView } from '../types';
@@ -39,8 +39,8 @@ export function heldExitSentOps(
   planned: () => OutcomeOp[],
   requested?: MatchUpStatusUnion,
 ): { holderId?: string; ops: OutcomeOp[] } {
-  // a DOUBLE_DEFAULT's own produced exit is stored in another key order beside this: v1's. No other call places the BYE
-  if (requested !== DOUBLE_WALKOVER) return NONE;
+  // no other call places the BYE
+  if (requested !== DOUBLE_WALKOVER && requested !== DOUBLE_DEFAULT) return NONE;
   const ops = planned();
   const advances = ops.filter((op): op is Advance => op.op === 'setMatchUpDrawPositions' && !!op.advancesThroughBye);
   const sent = advances.flatMap((advance) => {
@@ -91,9 +91,22 @@ export function heldExitSentOps(
   };
 }
 
-/** the BYE placed beside the exit sent on keeps the exit's scored time until v1's `reconcileScoredTimes` takes it */
+/**
+ * The BYE placed beside the exit sent on keeps the exit's scored time until v1's `reconcileScoredTimes` takes it, and
+ * the call's own produced DEFAULTED takes its time there too, after its origin.
+ */
 export function keepHeldScoredTime(ops: OutcomeOp[], holderId?: string) {
   if (!holderId) return;
-  for (const [at, op] of ops.entries())
+  for (const [at, op] of ops.entries()) {
     if (op.op === 'setMatchUpBye' && op.matchUpId === holderId) ops[at] = { ...op, leavesScoredTime: true };
+    const next = ops[at + 1];
+    if (
+      op.op === 'setMatchUpResult' &&
+      op.matchUpStatus === DEFAULTED &&
+      !op.resetsScore &&
+      next?.op === 'mergeSideExitProvenance' &&
+      next.matchUpId === op.matchUpId
+    )
+      ops[at] = { ...op, timedAtStamp: true };
+  }
 }
