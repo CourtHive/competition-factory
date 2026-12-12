@@ -1,7 +1,7 @@
-import { holdsReasons } from '../reasons';
 import { topLevelStructureId } from '@Mutate/notifications/drawNotifications';
 import { toBePlayed } from '@Fixtures/scoring/outcomes/toBePlayed';
 import { isAnyExit, isDoubleExit } from '@Validators/isExit';
+import { holdsReasons } from '../reasons';
 
 // constants and types
 import type { AbstainReason, DirectionPlan, MatchUpWrite, OutcomeRequest, OutcomeView, Route } from '../types';
@@ -196,6 +196,14 @@ export function onwardFrom(
   return { matchUpId: next.matchUpId, drawPositions: already ? held : [...held, drawPosition].sort((a, b) => a - b) };
 }
 
+/** The matchUp holds the arrival's position and one other, which nobody stands on */
+export const standingOpposite = (entry: HydratedMatchUp, drawPosition: number): boolean => {
+  const positions = positionsOf(entry);
+  const others = positions.filter((position) => position !== drawPosition);
+  if (others.length !== 1 || positions.length !== 2) return false;
+  return !entry.sides?.find((side) => side.drawPosition === others[0])?.participantId;
+};
+
 /**
  * C29: a loser fed across a link onto the seat a double exit's produced exit stands pending beside (C19's award, on the
  * loser's link). v1's `assignDrawPosition` awards the held exit to the arrival (`applyPositionToMatchUp`) and the
@@ -211,6 +219,7 @@ export function producedLoserArrival(
       matchUpStatus: typeof WALKOVER;
       side: 1 | 2;
       drawPosition: number;
+      standing?: number[];
       onward?: { matchUpId: string; drawPositions: number[] };
     }
   | undefined {
@@ -233,13 +242,22 @@ export function producedLoserArrival(
   if (entry.winningSide || !scoreless(entry) || holdsReasons(entry)) return undefined;
   if (entry.sides?.some((side) => side.bye)) return undefined;
   const positions = positionsOf(entry);
-  if (positions.some((position) => position !== drawPosition)) return undefined;
+  // a first round of the fed structure holds both its positions from the start: the other, fed by the double exit, is
+  // nobody's, and stays
+  const standing = standingOpposite(entry, drawPosition) ? positions : undefined;
+  if (!standing && positions.some((position) => position !== drawPosition)) return undefined;
   const side = sideOf(entry, drawPosition);
   const provenance = entry.sideExitProvenance ?? {};
   const origin = side ? provenance[(3 - side) as 1 | 2] : undefined;
   if (!side || Object.keys(provenance).length !== 1 || origin?.matchUpStatus !== entry.matchUpStatus) return undefined;
   if (!isDoubleExit(origin.previousMatchUpStatus)) return undefined;
-  const award = { entry, matchUpStatus: entry.matchUpStatus as typeof WALKOVER, side: side as 1 | 2, drawPosition };
+  const award = {
+    entry,
+    matchUpStatus: entry.matchUpStatus as typeof WALKOVER,
+    side: side as 1 | 2,
+    drawPosition,
+    ...(standing ? { standing } : {}),
+  };
   if (!entry.winnerMatchUpId) return award;
   const onward = onwardFrom(view, entry, drawPosition, { standing: true });
   return onward ? { ...award, onward } : undefined;

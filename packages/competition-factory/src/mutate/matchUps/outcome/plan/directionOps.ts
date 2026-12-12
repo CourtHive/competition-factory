@@ -241,7 +241,7 @@ function pendingProducedArrivalOps(
 export function producedLoserArrivalOps(view: OutcomeView, loser?: DirectionPlan['loser']): OutcomeOp[] {
   const award = producedLoserArrival(view, loser);
   if (!award) return [];
-  const { entry, matchUpStatus, side, drawPosition, onward } = award;
+  const { entry, matchUpStatus, side, drawPosition, onward, standing } = award;
   return [
     {
       op: 'setMatchUpResult',
@@ -251,7 +251,7 @@ export function producedLoserArrivalOps(view: OutcomeView, loser?: DirectionPlan
       announcedAs: 'assignMatchUpDrawPosition',
       awardsStandingExit: true,
     },
-    { op: 'setMatchUpDrawPositions', matchUpId: entry.matchUpId, drawPositions: [drawPosition] },
+    { op: 'setMatchUpDrawPositions', matchUpId: entry.matchUpId, drawPositions: standing ?? [drawPosition] },
     { op: 'stampUpdatedAt', entity: 'matchUp', id: entry.matchUpId },
     ...(onward
       ? ([
