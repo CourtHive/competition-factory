@@ -77,9 +77,7 @@ function visit({ matchUpId, relevantLink, targetData, inContextDrawMatchUps, dra
   const key = `${matchUpId}|${relevantLink?.linkCondition ?? ''}`;
   if (walk.seen.has(key)) return walk.seen.get(key);
 
-  // read here and not handed on: the targets as they stand, not copies
-  const resolvedTargetData =
-    targetData ?? positionTargets({ matchUpId, inContextDrawMatchUps, drawDefinition, asReferences: true });
+  const resolvedTargetData = targetData ?? positionTargets({ matchUpId, inContextDrawMatchUps, drawDefinition });
   const active = !!activeBelow(
     { targetData: resolvedTargetData, inContextDrawMatchUps, drawDefinition, relevantLink },
     walk,
@@ -155,7 +153,6 @@ function activeBelow(params: DownstreamArgs, walk: Walk): boolean {
     loserMatchUp &&
     positionTargets({
       matchUpId: loserMatchUp.matchUpId,
-      asReferences: true,
       inContextDrawMatchUps,
       drawDefinition,
     });
@@ -436,12 +433,7 @@ function beyondByes({
   let current = matchUp;
   // a chain of winner targets is no longer than the draw
   for (let guard = inContextDrawMatchUps?.length ?? 0; current?.matchUpStatus === BYE && guard > 0; guard--) {
-    const next = positionTargets({
-      matchUpId: current.matchUpId,
-      asReferences: true,
-      inContextDrawMatchUps,
-      drawDefinition,
-    });
+    const next = positionTargets({ matchUpId: current.matchUpId, inContextDrawMatchUps, drawDefinition });
     current = next.error ? undefined : next.targetMatchUps?.winnerMatchUp;
   }
   return current;
