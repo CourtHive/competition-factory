@@ -4,11 +4,13 @@ import { isPropagatedExit, isRecordedHere } from '@Helpers/drawTopology/sideExit
 import { advanceDrawPosition } from '@Mutate/matchUps/drawPositions/assignDrawPositionBye';
 import { removeDirectedLoser } from '@Mutate/matchUps/drawPositions/removeDirectedLoser';
 import { recordSettleEvent } from '@Mutate/matchUps/matchUpStatus/settleTelemetry';
+import { buildTargetIndex, type TargetIndex } from '@Query/matchUp/targetIndex';
 import { getPositionAssignments } from '@Query/drawDefinition/positionsGetter';
 import { directWinner } from '@Mutate/matchUps/drawPositions/directWinner';
 import { isLuckyBasedDraw } from '@Query/drawDefinition/isLuckyBasedDraw';
 import { directLoser } from '@Mutate/matchUps/drawPositions/directLoser';
 import { isFedLoserEligible } from '@Query/matchUp/isFedLoserEligible';
+import { buildStructuralIndex } from '@Query/matchUps/structuralIndex';
 import { getAllDrawMatchUps } from '@Query/matchUps/drawMatchUps';
 import { positionTargets } from '@Query/matchUp/positionTargets';
 import { getMatchUpsMap } from '@Query/matchUps/getMatchUpsMap';
@@ -48,6 +50,11 @@ type Reading = {
   luckyBased: boolean;
   drawDefinition: DrawDefinition;
   matchUpsMap: MatchUpsMap;
+  /**
+   * a matchUp's targets as this reading holds them, to be read and not changed: the hydrated matchUps and the draw's
+   * links themselves, found through one index of the reading
+   */
+  targetsOf: (matchUp: HydratedMatchUp) => ReturnType<typeof positionTargets>;
   done: Set<string>;
 } & Omit<SettleArgs, 'drawDefinition'>;
 
@@ -134,6 +141,8 @@ function settleForward(
   const { drawDefinition } = params;
   const done = new Set<string>();
   for (let pass = 0; pass < PASS_LIMIT; pass += 1) {
+    // after a pass has written, the index says whether anything is still owed before the draw is hydrated again
+    if (pass && settledOnIndex({ ...params, drawDefinition, done })) return { settled: pass };
     const owed = findOwed({ ...params, drawDefinition, done });
     if (!owed) return pass ? { settled: pass } : undefined;
     done.add(owed.key);
@@ -145,6 +154,15 @@ function settleForward(
   pushGlobalLog({ method: 'settleForwardConsequences', color: 'brightred', exhausted: owed.key });
   recordSettleEvent({ kind: 'bound', site: 'settleForwardConsequences', detail: owed.matchUpId });
   return { exhausted: owed.matchUpId, settled: PASS_LIMIT };
+}
+
+/**
+ * Nothing more is owed, read off the structural index as the pass's first question is (`settleUnlessIdle`): the
+ * hydration that would follow finds the same and ends the pass. An index that cannot answer leaves it to that hydration.
+ */
+function settledOnIndex(params: SettleArgs & { drawDefinition: DrawDefinition; done: Set<string> }): boolean {
+  const index = buildStructuralIndex({ drawDefinition: params.drawDefinition, team: true });
+  return !index.unsupported && !findOwed({ ...params, inContextDrawMatchUps: index.matchUps });
 }
 
 /**
@@ -198,8 +216,20 @@ function readingOf(params: SettleArgs & Hydrated & { drawDefinition: DrawDefinit
   const inContextDrawMatchUps =
     params.inContextDrawMatchUps ?? getAllDrawMatchUps({ inContext: true, drawDefinition, matchUpsMap }).matchUps ?? [];
   const assignments = new Map<string, PositionAssignment[]>();
+  let targetIndex: TargetIndex | undefined;
   return {
     ...params,
+    targetsOf: (matchUp) => {
+      targetIndex ??= buildTargetIndex(inContextDrawMatchUps);
+      return positionTargets({
+        matchUpId: matchUp.matchUpId,
+        inContextMatchUp: matchUp,
+        asReferences: true,
+        inContextDrawMatchUps,
+        drawDefinition,
+        targetIndex,
+      });
+    },
     byId: new Map(inContextDrawMatchUps.map((matchUp) => [matchUp.matchUpId, matchUp])),
     assignmentsOf: (structureId) => {
       if (!assignments.has(structureId))
@@ -380,10 +410,10 @@ function owedLoser(reading: Reading, matchUp: HydratedMatchUp): Owed | undefined
   if (reading.done.has(key)) return undefined;
 
   const { inContextDrawMatchUps, drawDefinition } = reading;
-  const targets = positionTargets({ matchUpId: matchUp.matchUpId, inContextDrawMatchUps, drawDefinition });
-  const loserMatchUp = targets.targetMatchUps?.loserMatchUp;
-  const loserTargetLink = targets.targetLinks?.loserTargetLink;
-  if (!loserMatchUp || !loserTargetLink) return undefined;
+  const read = reading.targetsOf(matchUp);
+  if (!read.targetMatchUps?.loserMatchUp || !read.targetLinks?.loserTargetLink) return undefined;
+  const { loserMatchUp } = read.targetMatchUps;
+  const { loserTargetLink } = read.targetLinks;
   const targetAssignments = reading.assignmentsOf(loserTargetLink.target.structureId);
   if (targetAssignments.some((assignment) => assignment.participantId === loserParticipantId)) return undefined;
 
@@ -404,6 +434,8 @@ function owedLoser(reading: Reading, matchUp: HydratedMatchUp): Owed | undefined
   const propagateExitStatus =
     reading.propagateExitStatus || (isPropagatedExit({ matchUp }) && !isRecordedHere(matchUp));
   const act = () => {
+    // the writer is handed its own copies of the targets, as it always was
+    const targets = positionTargets({ matchUpId: matchUp.matchUpId, inContextDrawMatchUps, drawDefinition });
     const directed = directLoser({
       loserMatchUpDrawPositionIndex: targets.targetMatchUps?.loserMatchUpDrawPositionIndex,
       propagateExitStatus,
@@ -417,10 +449,10 @@ function owedLoser(reading: Reading, matchUp: HydratedMatchUp): Owed | undefined
       projectedWinningSide: undefined,
       dualMatchUp: undefined,
       inContextDrawMatchUps,
+      loserTargetLink: targets.targetLinks?.loserTargetLink ?? loserTargetLink,
+      loserMatchUp: targets.targetMatchUps?.loserMatchUp ?? loserMatchUp,
       event: reading.event,
-      loserTargetLink,
       drawDefinition,
-      loserMatchUp,
     });
     if (directed.error || !directed.context?.progressExitStatus) return directed;
     return carryExitOnward({
@@ -451,8 +483,8 @@ function owedCarrierReturn(reading: Reading, matchUp: HydratedMatchUp): Owed | u
   const key = `carrier:${matchUp.matchUpId}:${carrierId}`;
   if (reading.done.has(key)) return undefined;
 
-  const { inContextDrawMatchUps, drawDefinition } = reading;
-  const targets = positionTargets({ matchUpId: matchUp.matchUpId, inContextDrawMatchUps, drawDefinition });
+  const { drawDefinition } = reading;
+  const targets = reading.targetsOf(matchUp);
   const loserTargetLink = targets.targetLinks?.loserTargetLink;
   if (!targets.targetMatchUps?.loserMatchUp || !loserTargetLink) return undefined;
   const targetAssignments = reading.assignmentsOf(loserTargetLink.target.structureId);

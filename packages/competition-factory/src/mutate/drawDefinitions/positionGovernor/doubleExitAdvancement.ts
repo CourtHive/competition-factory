@@ -4096,9 +4096,11 @@ function crossLinksThroughByes({
   const nextCrossing = () => {
     const inContextDrawMatchUps =
       currentDrawMatchUps ?? getAllDrawMatchUps({ inContext: true, drawDefinition, matchUpsMap })?.matchUps ?? [];
-    const crossing = inContextDrawMatchUps
-      .map((matchUp) => getByeCrossing({ inContextDrawMatchUps, drawDefinition, matchUp }))
-      .find(Boolean);
+    // the first matchUp that owes one, or whose links cannot be read, is asked again for the copies the writer is handed
+    const owing = inContextDrawMatchUps.find(
+      (matchUp) => !!getByeCrossing({ inContextDrawMatchUps, drawDefinition, matchUp, reads: true }),
+    );
+    const crossing = owing && getByeCrossing({ inContextDrawMatchUps, drawDefinition, matchUp: owing });
     return { inContextDrawMatchUps, crossing };
   };
 
@@ -4293,7 +4295,7 @@ export function hasHeldExitWork({
     (matchUp) =>
       !!getHeldExit({ inContextDrawMatchUps, drawDefinition, matchUpsMap, matchUp }) ||
       strandsItsExit({ inContextDrawMatchUps, drawDefinition, matchUpsMap, matchUp, context }) ||
-      !!getByeCrossing({ inContextDrawMatchUps, drawDefinition, matchUp }) ||
+      !!getByeCrossing({ inContextDrawMatchUps, drawDefinition, matchUp, reads: true }) ||
       !!getByeOnlyCrossing({ inContextDrawMatchUps, drawDefinition, matchUp }) ||
       !!getStaleByeCrossing({ inContextDrawMatchUps, drawDefinition, matchUp }) ||
       isHolderBesideBye({ drawDefinition, matchUp }),
