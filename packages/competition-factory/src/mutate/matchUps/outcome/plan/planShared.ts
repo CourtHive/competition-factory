@@ -205,6 +205,34 @@ export function onwardFrom(
   return { matchUpId: next.matchUpId, drawPositions: already ? held : [...held, drawPosition].sort((a, b) => a - b) };
 }
 
+/**
+ * Where the awarded participant goes on into a matchUp holding a BYE: their position joins it and goes on at once into
+ * the matchUp beyond, as v1's assignment advances a position placed beside a BYE. Only a BYE nobody stands beside, with
+ * no loser link, and an empty matchUp beyond that is to be played in the same structure.
+ */
+export function onwardThroughBye(
+  view: OutcomeView,
+  entry: HydratedMatchUp,
+  drawPosition: number,
+): { matchUpId: string; drawPositions: number[]; beyond: { matchUpId: string; drawPositions: number[] } } | undefined {
+  const next = indexed(view, entry.winnerMatchUpId);
+  if (!next || next.structureId !== entry.structureId || next.matchUpStatus !== BYE || next.loserMatchUpId)
+    return undefined;
+  const held = positionsOf(next);
+  if (held.length !== 1 || held.includes(drawPosition) || next.winningSide) return undefined;
+  if (Object.keys(next.sideExitProvenance ?? {}).length || next.sides?.some((side) => side.participantId))
+    return undefined;
+  const beyond = indexed(view, next.winnerMatchUpId);
+  if (!beyond || beyond.structureId !== next.structureId || beyond.matchUpStatus !== TO_BE_PLAYED) return undefined;
+  if (beyond.winningSide || beyond.score?.scoreStringSide1 || positionsOf(beyond).length) return undefined;
+  if (Object.keys(beyond.sideExitProvenance ?? {}).length || beyond.sides?.some((side) => side.bye)) return undefined;
+  return {
+    matchUpId: next.matchUpId,
+    drawPositions: [...held, drawPosition].sort((a, b) => a - b),
+    beyond: { matchUpId: beyond.matchUpId, drawPositions: [drawPosition] },
+  };
+}
+
 /** The matchUp holds the arrival's position and one other, which nobody stands on */
 export const standingOpposite = (entry: HydratedMatchUp, drawPosition: number): boolean => {
   const positions = positionsOf(entry);
@@ -264,7 +292,7 @@ export function producedLoserArrival(
       side: 1 | 2;
       drawPosition: number;
       standing?: number[];
-      onward?: { matchUpId: string; drawPositions: number[] };
+      onward?: { matchUpId: string; drawPositions: number[]; beyond?: { matchUpId: string; drawPositions: number[] } };
     }
   | undefined {
   const { targets, existing } = view;
@@ -304,7 +332,8 @@ export function producedLoserArrival(
     ...(standing ? { standing } : {}),
   };
   if (!entry.winnerMatchUpId) return award;
-  const onward = onwardFrom(view, entry, drawPosition, { standing: true });
+  const onward =
+    onwardFrom(view, entry, drawPosition, { standing: true }) ?? onwardThroughBye(view, entry, drawPosition);
   return onward ? { ...award, onward } : undefined;
 }
 

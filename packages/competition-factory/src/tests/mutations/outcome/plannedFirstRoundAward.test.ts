@@ -118,7 +118,7 @@ function compareCall(prepared: any, params: any, context: string, relayed: boole
   expect(own.record === read.record, context).toEqual(true);
   expect(own.notices, context).toStrictEqual(read.notices);
   expect(own.graph, context).toStrictEqual(read.graph);
-  // CONTROL: an arrival that goes on through a BYE is still read off the old writer's run
+  // CONTROL: the call is still read off the old writer's run
   if (relayed) expect(own.recordings, context).toEqual(1);
   if (!read.recordings) return;
   if (own.recordings) counts.relayed += 1;
@@ -173,9 +173,14 @@ describe.each([
     compare(drawType, drawSize, false));
 });
 
-it('FIRST_MATCH_LOSER_CONSOLATION, whose arrival goes on through a BYE, is not planned', () => {
-  compare(FIRST_MATCH_LOSER_CONSOLATION, 16, true);
-});
+it.each([16, 32])(
+  'FIRST_MATCH_LOSER_CONSOLATION of %s: the arrival that goes on through a BYE is planned',
+  (drawSize) => {
+    const before = counts.planned;
+    compare(FIRST_MATCH_LOSER_CONSOLATION, drawSize, false);
+    expect(counts.planned - before).toBeGreaterThanOrEqual(40);
+  },
+);
 
 it('reaches the planned shape and the control', () => {
   expect(counts.planned).toBeGreaterThan(350);
