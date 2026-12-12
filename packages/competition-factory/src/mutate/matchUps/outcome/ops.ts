@@ -327,6 +327,11 @@ export type OutcomeOp =
       matchUpId: string;
       /** false where v1 announces it with no event: a seat a produced exit leaves unfillable */
       announcesEvent?: false;
+      /**
+       * the matchUp held a pending exit this call sends on (`heldExitSentOps`): its scored time stays until v1's
+       * `reconcileScoredTimes` takes it, announced last
+       */
+      leavesScoredTime?: true;
     }
   | {
       op: 'withdrawBye';
@@ -968,7 +973,7 @@ function foldSetMatchUpBye(op: OpOf<'setMatchUpBye'>, { matchUps }: DrawIndex, c
   if (!matchUp) return { error: `setMatchUpBye: no matchUp ${op.matchUpId}` };
   Object.assign(matchUp, { matchUpStatus: BYE, score: undefined, winningSide: undefined });
   if (!op.preservesOrderOfFinish) clearOrderOfFinishUnlessCompleted(matchUp);
-  applyResultScoredTime(matchUp, context);
+  if (!op.leavesScoredTime) applyResultScoredTime(matchUp, context);
   return {};
 }
 
