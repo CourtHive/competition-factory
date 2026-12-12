@@ -80,8 +80,12 @@ describe('a scheduled time hidden by display settings is hidden from every publi
     for (const [read, payload] of Object.entries(payloads)) {
       const scheduled = JSON.stringify(payload);
       expect(scheduled.includes(scheduledDate), read).toEqual(true);
-      expect(scheduled.includes(hiddenTime), read).toEqual(false);
-      expect(scheduled.includes(timeAfterRecovery), read).toEqual(false);
+      // as a value of its own or within the scheduled date's iso string: a bare `10:00` also matches a timestamp
+      // written while the wall clock reads 10:00
+      for (const time of [hiddenTime, timeAfterRecovery]) {
+        expect(scheduled.includes(`"${time}"`), read).toEqual(false);
+        expect(scheduled.includes(`${scheduledDate}T${time}`), read).toEqual(false);
+      }
     }
   });
 
