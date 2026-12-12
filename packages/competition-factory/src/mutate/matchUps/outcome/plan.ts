@@ -5,6 +5,7 @@ import { takeAdmittedCarry, withPendingCarry, type CarrySource } from './plan/pe
 import { retainedCarriedAwardOps, terminalOccupiedWinnerOps } from './plan/terminalAward';
 import { getCapturedClock, getCapturedStamps } from '@Global/state/globalState';
 import { notesReason, scheduleOps, scheduleReason } from './plan/schedulePlan';
+import { heldExitSentOps, keepHeldScoredTime } from './plan/heldExitSentOn';
 import { autoCalcWrite, resultOps, writtenScore } from './plan/resultOps';
 import { producedExitOps, producedReason } from './plan/producedExit';
 import { relabelKeepsReservation } from './plan/standingReservation';
@@ -1111,6 +1112,12 @@ function recordedPlanOps(args: PlanArgs, drawDefinition: DrawDefinition, seatObl
         .map((id) => ({ op: 'stampUpdatedAt', entity: 'structure', id }))
     : [];
   const arrivalReturns = arrivalReturnOps(arrival);
+  // an exit held beside a BYE this call places is sent on with its position in v1's settle pass
+  const heldSent = heldExitSentOps(
+    view,
+    () => [...ops, ...seated, ...doubleExitSeated, ...producedExit],
+    request.matchUpStatus,
+  );
   ops.push(
     ...seated.filter((op) => op.op !== 'announcePositionAssignments'),
     ...initialLineUps,
@@ -1126,6 +1133,7 @@ function recordedPlanOps(args: PlanArgs, drawDefinition: DrawDefinition, seatObl
     ...doubleExitSeated,
     ...producedExit,
     ...(seatOps?.after ?? []),
+    ...heldSent.ops,
     ...linkedStamp,
     ...structureStamps(
       [...unwound, ...seated, ...carried.landing, ...converging, ...doubleExitSeated, ...producedExit],
@@ -1137,6 +1145,8 @@ function recordedPlanOps(args: PlanArgs, drawDefinition: DrawDefinition, seatObl
     ...tallyStamps,
     { op: 'stampUpdatedAt', entity: 'drawDefinition', id: drawDefinition.drawId },
   );
+  // the BYE placed beside the exit sent on keeps the exit's scored time for v1's `reconcileScoredTimes`
+  keepHeldScoredTime(ops, heldSent.holderId);
   // a relabel where the winner stands whose carry proceeds returns v1's direction context too (`relabelWithoutDirection`)
   const carriedOn = carriedDirectionContext(args, carried.landing);
   // The convergence writes a fresh produced exit into the released landing. v1's scored-time reconciliation then
