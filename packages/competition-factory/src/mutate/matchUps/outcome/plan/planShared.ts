@@ -214,6 +214,41 @@ export const standingOpposite = (entry: HydratedMatchUp, drawPosition: number): 
 };
 
 /**
+ * A loser fed across a link onto the seat opposite a participant whose exit was recorded before anybody stood beside
+ * them (`waitingExitArrival`, on the loser's link): v1's `assignDrawPosition` awards the waiting exit to the arrival
+ * and sends their position on. Only the one participant standing there, exactly one provenance entry that is not a
+ * double exit's, no result, score, codes or BYE, no loser link, and a clean onward arrival (or the last round).
+ */
+function waitingLoserArrival(view: OutcomeView, entry: HydratedMatchUp, drawPosition: number) {
+  if (entry.loserMatchUpId) return undefined;
+  if (entry.matchUpStatus !== WALKOVER && entry.matchUpStatus !== DEFAULTED) return undefined;
+  if (entry.winningSide || !scoreless(entry) || holdsReasons(entry)) return undefined;
+  if (entry.sides?.some((side) => side.bye)) return undefined;
+  const positions = positionsOf(entry);
+  const others = positions.filter((position) => position !== drawPosition);
+  if (others.length !== 1) return undefined;
+  const opposite = entry.sides?.find((candidate) => candidate.drawPosition === others[0]);
+  const side = positions.includes(drawPosition)
+    ? sideOf(entry, drawPosition)
+    : opposite?.sideNumber && ((3 - opposite.sideNumber) as 1 | 2);
+  if (!side || !opposite?.participantId || opposite.sideNumber !== 3 - side) return undefined;
+  const origins = Object.values(entry.sideExitProvenance ?? {});
+  if (origins.length !== 1 || origins[0]?.matchUpStatus !== entry.matchUpStatus) return undefined;
+  if (isDoubleExit(origins[0].previousMatchUpStatus)) return undefined;
+  const standing = positions.includes(drawPosition) ? positions : [others[0], drawPosition].sort((a, b) => a - b);
+  const award = {
+    entry,
+    matchUpStatus: entry.matchUpStatus as typeof WALKOVER,
+    side: side as 1 | 2,
+    drawPosition,
+    standing,
+  };
+  if (!entry.winnerMatchUpId) return award;
+  const onward = onwardFrom(view, entry, drawPosition);
+  return onward ? { ...award, onward } : undefined;
+}
+
+/**
  * C29: a loser fed across a link onto the seat a double exit's produced exit stands pending beside (C19's award, on the
  * loser's link). v1's `assignDrawPosition` awards the held exit to the arrival (`applyPositionToMatchUp`) and the
  * position goes on (`advanceIntoWinnerMatchUp`). Only the free seat with nobody opposite, exactly one double-exit
@@ -246,7 +281,8 @@ export function producedLoserArrival(
     return undefined;
   if (isDoubleExit(existing.matchUpStatus) || targets.loserLink?.linkCondition) return undefined;
   const entry = indexed(view, loserMatchUpId);
-  if (!entry || !drawPosition || !seat?.free || seat.opponentBye || seat.opponentHeld) return undefined;
+  if (!entry || !drawPosition || !seat?.free || seat.opponentBye) return undefined;
+  if (seat.opponentHeld) return waitingLoserArrival(view, entry, drawPosition);
   if (entry.matchUpStatus !== WALKOVER && entry.matchUpStatus !== DEFAULTED) return undefined;
   if (entry.winningSide || !scoreless(entry) || holdsReasons(entry)) return undefined;
   if (entry.sides?.some((side) => side.bye)) return undefined;
