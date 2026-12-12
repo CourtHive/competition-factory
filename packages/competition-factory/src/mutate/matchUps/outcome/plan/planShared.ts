@@ -430,8 +430,6 @@ export function waitingExitArrival(view: OutcomeView, write: MatchUpWrite) {
   const sourcePosition = targets.source.roundPosition;
   const drawPosition = write.winningSide ? sideDrawPosition(view, write.winningSide as 1 | 2) : undefined;
   if (!entry || !drawPosition || !paired?.roundPosition || !sourcePosition) return undefined;
-  // the exit's loser would cross a loser link, which v1 follows with passes of its own: that call stays v1's
-  if (entry.loserMatchUpId) return undefined;
   if (entry.structureId !== targets.source.structureId || paired.winnerMatchUpId !== entry.matchUpId) return undefined;
   if (entry.matchUpStatus !== WALKOVER && entry.matchUpStatus !== DEFAULTED) return undefined;
   if (entry.winningSide || !scoreless(entry) || holdsReasons(entry)) return undefined;
@@ -451,9 +449,28 @@ export function waitingExitArrival(view: OutcomeView, write: MatchUpWrite) {
     side,
     drawPositions: [positions[0], drawPosition].sort((a, b) => a - b),
   };
-  if (!entry.winnerMatchUpId) return { ...award, onward: undefined };
+  // the exit's loser crosses the matchUp's loser link as the award is made
+  const loser = entry.loserMatchUpId ? waitingLoser(view, opposite.participantId) : undefined;
+  if (entry.loserMatchUpId && !loser) return undefined;
+  if (!entry.winnerMatchUpId) return { ...award, loser, onward: undefined };
   const onward = onwardFrom(view, entry, drawPosition);
-  return onward ? { ...award, onward } : undefined;
+  return onward ? { ...award, loser, onward } : undefined;
+}
+
+/**
+ * The awarded exit's loser crosses the matchUp's loser link. v1 first reserves their seat with a BYE as the exit is
+ * awarded (`assignDrawPosition`), then its settle pass takes the BYE back out and places them (`directLoser`): planned
+ * as both, onto a free seat of a matchUp to be played whose other seat nobody holds and which has no loser link of its
+ * own, so the BYE advances nobody and reaches no further. No link condition, no exit to carry and no seed to write.
+ */
+function waitingLoser(view: OutcomeView, participantId: string) {
+  const seat = view.targets.waitingLoserSeat;
+  const landing = indexed(view, seat?.matchUpId);
+  if (!seat?.seat?.free || seat.seat.opponentBye || seat.seat.opponentHeld) return undefined;
+  if (seat.linkCondition || seat.foreignProducedSeat || !landing || landing.loserMatchUpId) return undefined;
+  if (seat.hasResult || seat.matchUpStatus !== TO_BE_PLAYED) return undefined;
+  if (view.targets.seededParticipantIds?.includes(participantId)) return undefined;
+  return { structureId: seat.structureId, matchUpId: seat.matchUpId, drawPosition: seat.drawPosition, participantId };
 }
 
 /** the winner's arrival takes an exit standing in their next matchUp: a double exit's produced one, or one recorded */

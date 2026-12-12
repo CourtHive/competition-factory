@@ -275,6 +275,7 @@ function waitingExitArrivalOps({
   side,
   drawPositions,
   onward,
+  loser,
 }: NonNullable<ReturnType<typeof waitingExitArrival>>): OutcomeOp[] {
   return [
     {
@@ -293,6 +294,25 @@ function waitingExitArrivalOps({
           { op: 'stampUpdatedAt', entity: 'matchUp', id: onward.matchUpId },
         ] as OutcomeOp[])
       : []),
+    ...waitingLoserOps(loser),
+  ];
+}
+
+/**
+ * `waitingLoser`'s crossing as v1 makes it: the seat reserved with a BYE and its matchUp made one, then the BYE taken
+ * back out and the matchUp to be played again, each announced and stamped, and the loser assigned the seat
+ */
+function waitingLoserOps(loser?: NonNullable<ReturnType<typeof waitingExitArrival>>['loser']): OutcomeOp[] {
+  if (!loser) return [];
+  const { structureId, matchUpId, drawPosition, participantId } = loser;
+  return [
+    { op: 'assignBye', structureId, drawPosition, byeFromPropagation: true },
+    { op: 'setMatchUpBye', matchUpId },
+    { op: 'stampUpdatedAt', entity: 'matchUp', id: matchUpId },
+    { op: 'withdrawBye', structureId, drawPosition },
+    { op: 'clearMatchUpBye', matchUpId, drawPosition },
+    { op: 'stampUpdatedAt', entity: 'matchUp', id: matchUpId },
+    { op: 'assignPosition', structureId, drawPosition, participantId },
   ];
 }
 

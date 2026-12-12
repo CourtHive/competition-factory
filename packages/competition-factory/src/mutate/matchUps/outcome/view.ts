@@ -81,6 +81,7 @@ import type { BuildViewArgs, OutcomeRequest, OutcomeScore, OutcomeView, Reservat
 import type { ByePassage, ByeWalk, CarryLevel, WinnerLinkSeat, WinnerLoserSeat } from './types';
 import type { PositionTargetsResult } from '@Query/matchUp/positionTargets';
 import { getSideDrawPosition } from '@Query/matchUps/getDrawPositionSides';
+import { DEFAULTED, WALKOVER } from '@Constants/matchUpStatusConstants';
 import type { ErrorType } from '@Constants/errorConditionConstants';
 import { TieScoreSourceEnum } from '@Types/tournamentTypes';
 import { LINEUPS } from '@Constants/extensionConstants';
@@ -513,6 +514,19 @@ function winnerLoserSeat(
   // read only for a double exit's call: its produced exit is the only one that leaves the seat unfillable
   if (!matchUpId || !isDoubleExit(request.matchUpStatus)) return undefined;
   return loserSeatOf(draw, matchUpId);
+}
+
+/** the seat a waiting exit's loser is sent to as the winner arriving opposite is awarded it (`waitingExitArrival`) */
+function waitingLoserSeat(
+  draw: DrawContext,
+  request: OutcomeRequest,
+  next?: HydratedMatchUp,
+): OutcomeView['targets']['waitingLoserSeat'] {
+  // under an exit the call would propagate, v1 carries the waiting exit across the link with its loser
+  if (!next?.loserMatchUpId || next.winningSide || request.flags.propagateExitStatus) return undefined;
+  if (isDoubleExit(request.matchUpStatus)) return undefined;
+  if (next.matchUpStatus !== WALKOVER && next.matchUpStatus !== DEFAULTED) return undefined;
+  return loserSeatOf(draw, next.matchUpId);
 }
 
 /**
@@ -2042,6 +2056,7 @@ export function buildOutcomeView(args: BuildViewArgs): OutcomeView {
       loserByePassage: loserByePassage(request, drawDefinition, targetData, draw),
       loserByeTraversal: loserByeTraversal(drawDefinition, targetData, draw),
       winnerLoserSeat: winnerLoserSeat(draw, request, targetData?.targetMatchUps?.winnerMatchUp?.matchUpId),
+      waitingLoserSeat: waitingLoserSeat(draw, request, targetData?.targetMatchUps?.winnerMatchUp),
       unwindLoserSeats: unwindLoserSeats(draw, request, matchUp),
       byeLevels: byeLevels(draw, matchUpsMap, request, targetData),
       byeWalk: byeWalk(draw, request, targetData),
