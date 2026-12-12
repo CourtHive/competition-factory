@@ -1115,7 +1115,7 @@ function recordedPlanOps(args: PlanArgs, drawDefinition: DrawDefinition, seatObl
   // an exit held beside a BYE this call places is sent on with its position in v1's settle pass
   const heldSent = heldExitSentOps(
     view,
-    [...ops, ...seated, ...doubleExitSeated, ...producedExit],
+    () => [...ops, ...seated, ...doubleExitSeated, ...producedExit],
     request.matchUpStatus,
   );
   ops.push(

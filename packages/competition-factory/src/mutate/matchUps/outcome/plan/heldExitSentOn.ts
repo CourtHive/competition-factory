@@ -5,11 +5,13 @@ import { isDoubleExit } from '@Validators/isExit';
 import { holdsReasons } from '../reasons';
 
 // constants and types
-import { DEFAULTED, DOUBLE_DEFAULT, TO_BE_PLAYED, WALKOVER } from '@Constants/matchUpStatusConstants';
+import { DEFAULTED, DOUBLE_WALKOVER, TO_BE_PLAYED, WALKOVER } from '@Constants/matchUpStatusConstants';
 import type { MatchUpStatusUnion } from '@Types/tournamentTypes';
 import type { HydratedMatchUp } from '@Types/hydrated';
 import type { OutcomeView } from '../types';
 import type { OutcomeOp } from '../ops';
+
+const NONE: { holderId?: string; ops: OutcomeOp[] } = { ops: [] };
 
 type Advance = Extract<OutcomeOp, { op: 'setMatchUpDrawPositions' }>;
 
@@ -34,11 +36,12 @@ function heldBeside(view: OutcomeView, ops: OutcomeOp[], advance: Advance): Hydr
  */
 export function heldExitSentOps(
   view: OutcomeView,
-  ops: OutcomeOp[],
+  planned: () => OutcomeOp[],
   requested?: MatchUpStatusUnion,
 ): { holderId?: string; ops: OutcomeOp[] } {
-  // a DOUBLE_DEFAULT's own produced exit is stored in another key order beside this: v1's
-  if (requested === DOUBLE_DEFAULT) return { ops: [] };
+  // a DOUBLE_DEFAULT's own produced exit is stored in another key order beside this: v1's. No other call places the BYE
+  if (requested !== DOUBLE_WALKOVER) return NONE;
+  const ops = planned();
   const advances = ops.filter((op): op is Advance => op.op === 'setMatchUpDrawPositions' && !!op.advancesThroughBye);
   const sent = advances.flatMap((advance) => {
     const holder = heldBeside(view, ops, advance);
