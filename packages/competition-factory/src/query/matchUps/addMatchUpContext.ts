@@ -1,5 +1,5 @@
+import { inheritedMatchUpFormat, inheritedMatchUpType } from '@Query/hierarchical/inheritedMatchUpFormat';
 import { withPointsInTiebreakFields } from '@Helpers/matchUpFormatCode/setRules/tiebreakSetShape';
-import { unresolvedCollectionChoice, choiceMatchUpType } from '@Helpers/matchUpTypeOptions';
 import { isCompletedCombinedPointTie } from '@Scoring/analysis/isCompletedCombinedPointTie';
 import { getMatchUpCompetitiveProfile } from '@Query/matchUp/getMatchUpCompetitiveProfile';
 import { getCheckedInParticipantIds } from '@Query/matchUp/getCheckedInParticipantIds';
@@ -10,6 +10,7 @@ import { finalSetGoverns } from '@Helpers/matchUpFormatCode/aggregateDecider';
 import { governingSetFormat } from '@Helpers/matchUpFormatCode/numberedSets';
 import { getCachedParticipantLookup } from '@Query/matchUps/hydrationCache';
 import { projectExitReceiptSides } from '@Query/matchUps/exitReceiptSides';
+import { unresolvedCollectionChoice } from '@Helpers/matchUpTypeOptions';
 import { getCollectionAssignment } from './getCollectionAssignment';
 import { getOrderedDrawPositions } from './getOrderedDrawPositions';
 import { normalizeTeamPresentation } from '@Validators/teamColors';
@@ -239,22 +240,10 @@ export function addMatchUpContext({
     : undefined;
 
   // a line without a collection format falls back along the same chain as any matchUp: structure, draw, event
-  const matchUpFormat = matchUp.collectionId
-    ? (collectionDefinition?.matchUpFormat ??
-      structure?.matchUpFormat ??
-      drawDefinition?.matchUpFormat ??
-      event?.matchUpFormat)
-    : (matchUp.matchUpFormat ?? structure?.matchUpFormat ?? drawDefinition?.matchUpFormat ?? event?.matchUpFormat);
+  const matchUpFormat = inheritedMatchUpFormat({ collectionDefinition, drawDefinition, structure, matchUp, event });
 
   const unresolvedChoice = unresolvedCollectionChoice(collectionDefinition);
-  const matchUpType = choiceMatchUpType(
-    collectionDefinition,
-    matchUp.matchUpType ||
-      collectionDefinition?.matchUpType ||
-      structure?.matchUpType ||
-      drawDefinition?.matchUpType ||
-      (isMatchUpEventType(TEAM)(event?.eventType) ? undefined : event?.eventType),
-  );
+  const matchUpType = inheritedMatchUpType({ collectionDefinition, drawDefinition, structure, matchUp, event });
 
   const matchUpStatus = isCollectionBye ? BYE : matchUp.matchUpStatus;
   let { schedule, endDate } = getMatchUpScheduleDetails({
