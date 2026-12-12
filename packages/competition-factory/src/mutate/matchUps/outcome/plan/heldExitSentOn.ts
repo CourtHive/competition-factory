@@ -57,8 +57,8 @@ export function heldExitSentOps(
   const arrived = advance.drawPositions.filter((position) => !standing.includes(position));
   if (standing.length !== 1 || arrived.length !== 1 || !holder.drawPositions?.includes(arrived[0])) return { ops: [] };
   const awardedSide = sideOf(next, standing[0]);
-  // the side is read once both positions stand: planned only where the lone position's side is already that one
-  if (advance.drawPositions.indexOf(standing[0]) + 1 !== awardedSide) return { ops: [] };
+  // with both positions standing side 1 is the lower: planned only where the lone position already reads so
+  if ((standing[0] < arrived[0] ? 1 : 2) !== awardedSide) return { ops: [] };
   const awarded = next.sides?.find((side) => side.sideNumber === awardedSide);
   if (!awardedSide || !awarded?.participantId || next.sides?.some((side) => side.bye)) return { ops: [] };
   if (next.matchUpStatus !== TO_BE_PLAYED || next.winningSide || next.loserMatchUpId) return { ops: [] };
