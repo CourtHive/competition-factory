@@ -522,11 +522,21 @@ function waitingLoserSeat(
   request: OutcomeRequest,
   next?: HydratedMatchUp,
 ): OutcomeView['targets']['waitingLoserSeat'] {
-  // under an exit the call would propagate, v1 carries the waiting exit across the link with its loser
-  if (!next?.loserMatchUpId || next.winningSide || request.flags.propagateExitStatus) return undefined;
+  if (!next?.loserMatchUpId || next.winningSide) return undefined;
   if (isDoubleExit(request.matchUpStatus)) return undefined;
   if (next.matchUpStatus !== WALKOVER && next.matchUpStatus !== DEFAULTED) return undefined;
-  return loserSeatOf(draw, next.matchUpId);
+  const seat = loserSeatOf(draw, next.matchUpId);
+  if (!seat) return undefined;
+  // the seat's receipt key, for the exit the loser carries across under `propagateExitStatus`
+  const { targetMatchUps, targetLinks } = positionTargets({ ...draw, matchUpId: next.matchUpId }) ?? {};
+  const direct = directLoserSeat(
+    next,
+    targetMatchUps?.loserMatchUp,
+    targetLinks?.loserTargetLink,
+    seat.drawPosition,
+    true,
+  );
+  return { ...seat, direct };
 }
 
 /**

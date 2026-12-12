@@ -103,6 +103,11 @@ export type OutcomeOp =
        */
       awardsStandingExit?: true;
       /**
+       * a carry v1's settle pass writes after the call's own results are announced in context (an awarded waiting
+       * exit's loser carrying it across their link): its in-context notice follows theirs
+       */
+      settlesAfterAwards?: true;
+      /**
        * false where v1 writes the result with neither the tournament nor the event (a produced exit recorded beside a BYE
        * and carried on, `stampExitOnByeHeldLoserTarget`, `carryExitOnward`): the notice names neither, and the matchUp in
        * context is read without the tournament

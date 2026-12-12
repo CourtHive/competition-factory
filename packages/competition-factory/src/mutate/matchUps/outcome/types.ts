@@ -282,7 +282,7 @@ export type OutcomeView = {
      */
     winnerLoserSeat?: WinnerLoserSeat;
     /** the seat the winner's next matchUp feeds its loser to, read where that matchUp holds an exit awaiting an award */
-    waitingLoserSeat?: WinnerLoserSeat;
+    waitingLoserSeat?: WinnerLoserSeat & { direct?: { matchUpId: string; sideNumber: number; key: string } };
     /**
      * a stored double exit the call leaves (`removeDoubleExit`): the call's matchUp and each matchUp on its winner path
      * in its structure, to the final, with the seat each one's loser link feeds, which v1's unwind visits

@@ -189,8 +189,8 @@ it.each([
 ])('%s of %s: the exit awarded and its loser sent across the link are planned', (drawType, drawSize) => {
   const before = counts.planned;
   compare(drawType, drawSize, true, false);
-  // under propagateExitStatus the old writer carries the exit across with the loser: those calls stay its own
-  expect(counts.planned - before).toBeGreaterThanOrEqual(32);
+  // under propagateExitStatus the loser carries the exit across with them, written where they land
+  expect(counts.planned - before).toBeGreaterThanOrEqual(48);
 });
 
 it('COMPASS, where the seat the loser crosses to has a loser link of its own, is not planned', () => {
