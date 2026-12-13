@@ -1,4 +1,4 @@
-import { objectGraph, storedGraph } from '@Tests/testHarness/outcome/objectGraph';
+import { objectGraph, sortedJson, storedGraph } from '@Tests/testHarness/outcome/objectGraph';
 import { deleteNotices, setSubscriptions } from '@Global/state/globalState';
 import { afterEach, expect, it, vi } from 'vitest';
 import mocksEngine from '@Assemblies/engines/mock';
@@ -24,9 +24,10 @@ import {
  * chain this way.
  *
  * Each call is played twice from one prepared record: planned, and with the chained award withheld, so the call is
- * read off the old writer's run on a copy of the record. Both leave the same stored record, the same return and the
- * same notices on every topic, compared as object graphs; where the call's own loser carries an exit across a link the
- * notices are compared by value within each topic's batch. The planned call makes no recording.
+ * read off the old writer's run on a copy of the record. Both leave the same stored record, whatever order its keys
+ * were written in, the same return and the same notices on every topic, compared as object graphs; where the call's own
+ * loser carries an exit across a link the notices are compared by value within each topic's batch. The planned call
+ * makes no recording.
  *
  * The control stays with the old writer: COMPASS, where the matchUp the position goes on into sends its own loser
  * across a link.
@@ -87,7 +88,7 @@ function play(prepared: any, params: any, withheld: boolean) {
   const { stack, ...result } = tournamentEngine.setMatchUpStatus(structuredClone(params)) as any;
   planner.withheld = false;
   return {
-    record: JSON.stringify(tournamentEngine.getTournament().tournamentRecord),
+    record: sortedJson(tournamentEngine.getTournament().tournamentRecord),
     graph: storedGraph(result),
     arrayStack: Array.isArray(stack),
     recordings: planner.recordings,
@@ -117,7 +118,7 @@ const firstRound = () => {
 
 // an exit the call's own loser carries across a link announces the same notices, each topic's batch in another order
 const byTopicAndValue = (notices: [string, unknown, string][]) =>
-  notices.map(([topic, , json]) => [topic, (JSON.parse(json) as unknown[]).map((item) => JSON.stringify(item)).sort()]);
+  notices.map(([topic, , json]) => [topic, (JSON.parse(json) as unknown[]).map((item) => sortedJson(item)).sort()]);
 
 function compareCall(prepared: any, params: any, context: string, relayed: boolean) {
   const read = play(prepared, params, true);
