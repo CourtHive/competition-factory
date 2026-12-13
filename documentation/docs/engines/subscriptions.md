@@ -42,23 +42,10 @@ The audit engine hands enqueue (`addNotice`) and subscriber delivery (`callListe
 
 In the Factory source test suite, `NOTICE_PAYLOAD_WRITE_CHECK=1` compiles the detector in and turns it on for every test. A write through a payload then fails its test, even when the throw is caught. For example, run `NOTICE_PAYLOAD_WRITE_CHECK=1 pnpm exec vitest run path/to/provider.test.ts` from the package directory.
 
-:::warning `delayNotify` and `doNotNotify` are deprecated
-Two call parameters change what one engine call announces: `{ delayNotify: true }` holds the call's notices until the
-next successful engine call, and `{ doNotNotify: true }` discards them. Both are deprecated and will be removed in a
-future major version. Do not use them in new code.
-
-They do not fit a server that loads a record, runs a queue and saves it within one request. Held notices are
-delivered by whatever call comes next, a query included, and are dropped if that call is refused; a held call never
-appears in the `MUTATIONS` notice. To have several changes announced together, send them as one
-[`executionQueue`](./mutation-engines.md#transaction-pattern): its notices are delivered once, when the queue
-completes, and its `MUTATIONS` notice lists every directive.
-:::
-
 :::note `UPDATE_INCONTEXT_MATCHUP` is built only when it is delivered
 The in-context matchUp this topic carries costs a hydration, so it is built only when the notices are delivered, after
 the engine method has succeeded, and only while the topic is subscribed. A method that returns an error builds none
-and sends none. One payload is delivered per matchUp the method wrote, showing the matchUp as the method left it;
-under the deprecated `delayNotify`, as it stands when the notices are delivered.
+and sends none. One payload is delivered per matchUp the method wrote, showing the matchUp as the method left it.
 :::
 
 <!-- docs-fences:setup -->
