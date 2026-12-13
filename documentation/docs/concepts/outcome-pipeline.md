@@ -368,8 +368,10 @@ TO_BE_PLAYED`, `score` with empty `scoreStringSide1` / `scoreStringSide2` and `s
    otherwise the matchUp keeps the reasons that still describe the result (a status that takes a reason, a side that
    exited). An engine write on another matchUp keeps the reasons it holds there, filtered by the result it writes,
    plus the real reason a propagation carries for the arriving side (`retainedStatusCodes`), or removes them where the
-   result they described is gone (`clearsStatusReasons`). v2 writes the call's reasons with its own result op; a call
-   that submits reasons is v1's (`status-codes`). Every write that touches a matchUp also removes, at its `updatedAt`
+   result they described is gone (`clearsStatusReasons`). v2 writes the call's reasons with its own result op, submitted
+   reasons included (`plansSubmittedReasons`, `plannedSubmittedReasons.test.ts`); a call that submits a side's reason
+   with an exit on a matchUp a loser link leaves, or reasons and a `matchUpFormat` with an exit, is still v1's
+   (`status-codes`). Every write that touches a matchUp also removes, at its `updatedAt`
    stamp, the reasons it holds on a status that takes none (`dropStaleStatusReasons`; v2 at the reducer's stamp fold),
    so a result undone by the engine (a produced exit withdrawn, a collapse to BYE, a removal, a reset) leaves no
    reason behind. A BYE keeps the reason of an exit its provenance still holds on that side. An exit re-derived from
