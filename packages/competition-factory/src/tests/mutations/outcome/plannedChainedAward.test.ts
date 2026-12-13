@@ -25,7 +25,8 @@ import {
  *
  * Each call is played twice from one prepared record: planned, and with the chained award withheld, so the call is
  * read off the old writer's run on a copy of the record. Both leave the same stored record, the same return and the
- * same notices on every topic, compared as object graphs. The planned call makes no recording.
+ * same notices on every topic, compared as object graphs; where the call's own loser carries an exit across a link the
+ * notices are compared by value within each topic's batch. The planned call makes no recording.
  *
  * The control stays with the old writer: COMPASS, where the matchUp the position goes on into sends its own loser
  * across a link.
@@ -114,13 +115,19 @@ const firstRound = () => {
     .sort((a: any, b: any) => a.roundPosition - b.roundPosition);
 };
 
+// an exit the call's own loser carries across a link announces the same notices, each topic's batch in another order
+const byTopicAndValue = (notices: [string, unknown, string][]) =>
+  notices.map(([topic, , json]) => [topic, (JSON.parse(json) as unknown[]).map((item) => JSON.stringify(item)).sort()]);
+
 function compareCall(prepared: any, params: any, context: string, relayed: boolean) {
   const read = play(prepared, params, true);
   const own = play(prepared, params, false);
   expect(own.result, context).toEqual(read.result);
   expect(own.arrayStack, context).toEqual(read.arrayStack);
   expect(own.record === read.record, context).toEqual(true);
-  expect(own.notices, context).toStrictEqual(read.notices);
+  const carried = !!params.propagateExitStatus && [WALKOVER, DEFAULTED].includes(params.outcome.matchUpStatus);
+  if (carried) expect(byTopicAndValue(own.notices), context).toEqual(byTopicAndValue(read.notices));
+  else expect(own.notices, context).toStrictEqual(read.notices);
   expect(own.graph, context).toStrictEqual(read.graph);
   // CONTROL: the call is still read off the old writer's run
   if (relayed) expect(own.recordings, context).toEqual(1);

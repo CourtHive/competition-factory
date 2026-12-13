@@ -26,9 +26,11 @@ import {
  * Where the awarded matchUp sends its loser across a link, the old writer reserves the seat with a BYE, takes it back
  * out and places the loser there: planned as that sequence where the BYE advances nobody (FEED_IN_CHAMPIONSHIP).
  *
- * Three controls stay with the old writer: an exit recorded with nobody awarded, which it takes back as the opponent
- * arrives, a loser crossing to a matchUp that has a loser link of its own (COMPASS), and a call whose own loser carries
- * an exit across theirs.
+ * Where the call's own loser carries an exit across their link, the planned call sends the same notices on every
+ * topic with each batch in another order, which no subscriber is promised: those calls are compared by topic and value.
+ *
+ * Two controls stay with the old writer: an exit recorded with nobody awarded, which it takes back as the opponent
+ * arrives, and a loser crossing to a matchUp that has a loser link of its own (COMPASS).
  */
 const planner = vi.hoisted(() => ({ withheld: false, recordings: 0 }));
 
@@ -112,13 +114,20 @@ const feeders = () => {
   return { pair, nextId: pair[0].winnerMatchUpId };
 };
 
-function compareCall(prepared: any, params: any, context: string, relayed: boolean) {
+/** a call's notices by topic and by value, whatever order each batch came in: what a subscriber is promised */
+const byTopicAndValue = (notices: [string, unknown, string][]) =>
+  notices.map(([topic, , json]) => [topic, (JSON.parse(json) as unknown[]).map((item) => JSON.stringify(item)).sort()]);
+
+function compareCall(prepared: any, params: any, context: string, relayed: boolean, reordered = false) {
   const read = play(prepared, params, true);
   const own = play(prepared, params, false);
   expect(own.result, context).toEqual(read.result);
   expect(own.arrayStack, context).toEqual(read.arrayStack);
   expect(own.record === read.record, context).toEqual(true);
-  expect(own.notices, context).toStrictEqual(read.notices);
+  // an exit the call's own loser carries across their link: the old writer announces the same notices, each batch in
+  // another order
+  if (reordered) expect(byTopicAndValue(own.notices), context).toEqual(byTopicAndValue(read.notices));
+  else expect(own.notices, context).toStrictEqual(read.notices);
   expect(own.graph, context).toStrictEqual(read.graph);
   // CONTROL: the call is still read off the old writer's run
   if (relayed) expect(own.recordings, context).toEqual(1);
@@ -127,7 +136,7 @@ function compareCall(prepared: any, params: any, context: string, relayed: boole
   else counts.planned += 1;
 }
 
-function compare(drawType: string, drawSize: number, awarded: boolean, relayed: boolean, carrying = false) {
+function compare(drawType: string, drawSize: number, awarded: boolean, relayed: boolean) {
   for (const exit of [WALKOVER, DEFAULTED])
     for (const first of [0, 1]) {
       setClock('2026-10-25T00:00:00.000Z');
@@ -164,10 +173,8 @@ function compare(drawType: string, drawSize: number, awarded: boolean, relayed: 
               drawId,
             };
             const context = `${exit}, then ${label} won by side ${winningSide}, propagateExitStatus ${propagateExitStatus}`;
-            // CONTROL: an exit the call's own loser carries across their link is announced in the old writer's order
-            const carried =
-              carrying && !!propagateExitStatus && [WALKOVER, DEFAULTED].includes(params.outcome.matchUpStatus);
-            compareCall(prepared, params, context, relayed || carried);
+            const carried = !!propagateExitStatus && [WALKOVER, DEFAULTED].includes(params.outcome.matchUpStatus);
+            compareCall(prepared, params, context, relayed, carried);
           }
     }
 }
@@ -197,8 +204,8 @@ it('COMPASS, where the seat the loser crosses to has a loser link of its own, is
   compare(COMPASS, 16, true, true);
 });
 
-it('FIRST_ROUND_LOSER_CONSOLATION is planned, but for an exit its own loser carries across the link', () => {
-  compare(FIRST_ROUND_LOSER_CONSOLATION, 16, true, false, true);
+it('FIRST_ROUND_LOSER_CONSOLATION is planned, an exit its own loser carries across the link included', () => {
+  compare(FIRST_ROUND_LOSER_CONSOLATION, 16, true, false);
 });
 
 it('reaches the planned shape and the controls', () => {
