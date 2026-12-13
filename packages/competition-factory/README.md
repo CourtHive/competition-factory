@@ -141,6 +141,7 @@ in CI against the package.
 | `scoring-and-exits`        | Entering and correcting scores, walkovers and defaults, TEAM lines, `matchUpActions` |
 | `scheduling-and-conflicts` | Scheduling matchUps and checking conflicts and rest                                  |
 | `execution-queue`          | Atomic method batches with `executionQueue`, from a client to a server               |
+| `building-a-client`        | Building a TMX-like client: one sending path, sync, menus, queries, publishing       |
 | `migrating-to-8`           | Upgrading from 7.x                                                                   |
 
 The documentation site serves the same skills at `https://courthive.github.io/competition-factory/skills/<name>/SKILL.md`,

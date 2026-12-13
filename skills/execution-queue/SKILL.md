@@ -95,10 +95,14 @@ The same `directives` array is what a client sends to a server.
 ## Client and server: the same batch twice
 
 A client that works against a server keeps a copy of the tournament in its own engine. For each user action it builds
-one `{ method, params }` batch, runs it locally with `executionQueue(batch, true)` to update the screen at once, and
-sends the same batch to the server. The server loads the stored record, runs the batch through its own engine, saves only
-when the whole batch succeeded, and broadcasts the applied methods so every other client runs them too. Because the
-batch is atomic on both sides, a refusal leaves both copies unchanged and consistent.
+one `{ method, params }` batch and sends it to the server. The server loads the stored record, runs the batch through
+its own engine, saves only when the whole batch succeeded, and broadcasts the applied methods so every other client
+runs them too. On the server's acknowledgement the client runs the same batch locally with
+`executionQueue(batch, true)`; a client working offline runs it locally first and sends it later. Because the batch is
+atomic on both sides, a refusal leaves both copies unchanged and consistent.
+
+The [building-a-client](../building-a-client/SKILL.md) skill covers the rest of a client: the order of local and server runs, other clients' changes,
+menus, queries, publishing and times.
 
 The engine methods are the protocol: there is no separate API to keep in step with the factory.
 
@@ -108,9 +112,9 @@ The engine methods are the protocol: there is no separate API to keep in step wi
 factory's engine methods. Files to read on its default branch:
 
 - [`src/services/mutation/mutationRequest.ts`](https://github.com/CourtHive/TMX/blob/main/src/services/mutation/mutationRequest.ts):
-  the single entry point for every change. It takes `{ methods }` (an array of `{ method, params }`), runs them on the
-  local engine with `executionQueue(directives, true)`, and sends the same methods to the server with
-  `rollbackOnError: true`, or runs them only locally when there is no server.
+  the single entry point for every change. It takes `{ methods }` (an array of `{ method, params }`), sends them to
+  the server with `rollbackOnError: true`, and runs them on the local engine with `executionQueue(directives, true)`
+  once the server has acknowledged them. When there is no server it runs them only locally.
 - [`src/components/drawers/addDraw/submitDrawParams.ts`](https://github.com/CourtHive/TMX/blob/main/src/components/drawers/addDraw/submitDrawParams.ts):
   a typical caller. It generates a structure with a query method, then submits `attachQualifyingStructure` and
   `addDrawEntries` as one batch, and reads each directive's result from `results` in its callback.
