@@ -1,5 +1,26 @@
 # Changelog
 
+## [8.2.0](https://github.com/CourtHive/competition-factory/compare/v8.1.2...v8.2.0) (2026-12-13)
+
+
+### Features
+
+* **skills:** client, server, notifications and projections skills ([#7084](https://github.com/CourtHive/competition-factory/issues/7084)) ([ae60a99](https://github.com/CourtHive/competition-factory/commit/ae60a995b61d6fc3cece62b58c7582d707b0cd36))
+
+
+### Bug Fixes
+
+* court bookings, practice registration and officiating defects from the second external review ([#7090](https://github.com/CourtHive/competition-factory/issues/7090)) ([4871cb4](https://github.com/CourtHive/competition-factory/commit/4871cb4a99cda919aa486af63cd726343fce02d6))
+* **notices:** a caller's disableNotifications survives an engine call ([#7086](https://github.com/CourtHive/competition-factory/issues/7086)) ([de784e6](https://github.com/CourtHive/competition-factory/commit/de784e61a71ca9b9c59ab7dc5ba56ae709287516))
+* **outcome:** keep a double exit's submitted format on its own matchUp ([#7095](https://github.com/CourtHive/competition-factory/issues/7095)) ([6d6659b](https://github.com/CourtHive/competition-factory/commit/6d6659bbe3aa2bbd578eb7100698880044920c28))
+* **outcome:** place a waiting exit's loser without a BYE placed and withdrawn ([#7093](https://github.com/CourtHive/competition-factory/issues/7093)) ([9984cd1](https://github.com/CourtHive/competition-factory/commit/9984cd1a03eb5d86645cee026d981fd2cbce26eb))
+
+
+### Performance
+
+* **outcome:** plan a swap over a path that holds an exit ([#7088](https://github.com/CourtHive/competition-factory/issues/7088)) ([c291e74](https://github.com/CourtHive/competition-factory/commit/c291e74119b8965aa0a69833a3ecec5d8ce85856))
+* **scheduling:** getEventDateIssues reads the stored record instead of hydrating every matchUp ([#7092](https://github.com/CourtHive/competition-factory/issues/7092)) ([6461dc8](https://github.com/CourtHive/competition-factory/commit/6461dc8c2a8d51d847aaa8f0f1c21659bf9fd1ac))
+
 ## [8.1.2](https://github.com/CourtHive/competition-factory/compare/v8.1.1...v8.1.2) (2026-12-13)
 
 
