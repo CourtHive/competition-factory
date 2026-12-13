@@ -252,8 +252,8 @@ export function changedWinnerReason(
  * A swap (`allowChangePropagation` with the other side winning) is a relabel, v1's `swapWinnerLoser`: in the source
  * structure the two positions are exchanged in every later round that holds either, a decided matchUp's winner carried
  * across the re-sort, and nothing is placed or removed. Planned where that is all there is: a played result before and
- * after, a structure with no link out of it (so nothing downstream is relabelled and no FIRST_MATCHUP feed reconciled),
- * and no exit or exit provenance on the path. Anything else is v1's.
+ * after, and a structure with no link out of it (so nothing downstream is relabelled and no FIRST_MATCHUP feed
+ * reconciled). An exit or an exit's receipt on the path is relabelled with it. Anything else is v1's.
  */
 export function swapReason(view: OutcomeView, write?: MatchUpWrite): AbstainReason | undefined {
   const swap = view.targets.swap;
@@ -261,7 +261,6 @@ export function swapReason(view: OutcomeView, write?: MatchUpWrite): AbstainReas
   if (!DIRECTED_STATUSES.has(view.existing.matchUpStatus)) return 'route';
   if (!swap) return 'route';
   if (swap.linkedOut && !swap.relabels) return 'link';
-  if (swap.pathCarriesExit) return 'cascade';
   return undefined;
 }
 

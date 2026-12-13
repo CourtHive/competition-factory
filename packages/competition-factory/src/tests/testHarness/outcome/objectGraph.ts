@@ -5,9 +5,10 @@ import { getTournamentRecords } from '@Global/state/globalState';
 import type { Tournament } from '@Types/tournamentTypes';
 
 /**
- * A value as an object graph: every value, a key holding undefined, the keys in their order, and WHICH objects are one
- * object (an object met again is named by where it was first met). Two graphs are equal where one write leaves what the
- * other leaves, object for object.
+ * A value as an object graph: every value, a key holding undefined, and WHICH objects are one object (an object met
+ * again is named by where it was first met). An object's keys are read sorted, so the order they were written in is not
+ * part of the graph; an array keeps its order. Two graphs are equal where one write leaves what the other leaves,
+ * object for object.
  */
 export function objectGraph(root: unknown) {
   const met = new Map<object, number>();
@@ -16,9 +17,22 @@ export function objectGraph(root: unknown) {
     if (value === null || typeof value !== 'object') return value;
     if (met.has(value)) return { met: met.get(value) };
     met.set(value, met.size);
-    return Object.entries(value).map(([key, held]) => [key, visit(held)]);
+    const entries = Object.entries(value);
+    if (!Array.isArray(value)) entries.sort(([a], [b]) => a.localeCompare(b));
+    return entries.map(([key, held]) => [key, visit(held)]);
   };
   return visit(root);
+}
+
+/** A value as JSON with every object's keys sorted and every array in its order: two writes compare by what they hold. */
+export function sortedJson(value: unknown): string {
+  const sort = (held: unknown): unknown => {
+    if (Array.isArray(held)) return held.map(sort);
+    if (!held || typeof held !== 'object') return held;
+    const entries = Object.entries(held).sort(([a], [b]) => a.localeCompare(b));
+    return Object.fromEntries(entries.map(([key, inner]) => [key, sort(inner)]));
+  };
+  return JSON.stringify(sort(value));
 }
 
 export const storedRecord = () => Object.values(getTournamentRecords())[0] as Tournament;

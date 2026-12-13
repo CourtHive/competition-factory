@@ -141,6 +141,10 @@ in CI against the package.
 | `scoring-and-exits`        | Entering and correcting scores, walkovers and defaults, TEAM lines, `matchUpActions` |
 | `scheduling-and-conflicts` | Scheduling matchUps and checking conflicts and rest                                  |
 | `execution-queue`          | Atomic method batches with `executionQueue`, from a client to a server               |
+| `building-a-client`        | Building a TMX-like client: one sending path, sync, menus, queries, publishing       |
+| `hosting-on-a-server`      | The server request pattern, and loading and writing a record in parts by footprint   |
+| `notifications`            | Subscriptions: topics, when notices are delivered, routing and replication           |
+| `projections`              | A read model: flat rows with `readModel`, re-projected from notices, via an outbox   |
 | `migrating-to-8`           | Upgrading from 7.x                                                                   |
 
 The documentation site serves the same skills at `https://courthive.github.io/competition-factory/skills/<name>/SKILL.md`,
