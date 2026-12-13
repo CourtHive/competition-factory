@@ -1,4 +1,4 @@
-import { objectGraph, storedGraph } from '@Tests/testHarness/outcome/objectGraph';
+import { objectGraph, sortedJson, storedGraph, storedRecord } from '@Tests/testHarness/outcome/objectGraph';
 import { deleteNotices, setSubscriptions } from '@Global/state/globalState';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import mocksEngine from '@Assemblies/engines/mock';
@@ -21,16 +21,18 @@ import {
  *
  * Each call is played twice from one prepared record: planned, and with the planner withheld, so the call is read off
  * the old writer's run on a copy of the record. Both leave the same stored record, the same return and the same
- * notices on every topic, compared as object graphs. The planned call makes no recording.
+ * notices on every topic, compared as object graphs with keys sorted. The planned call makes no recording.
  *
  * Where the awarded matchUp sends its loser across a link, the old writer reserves the seat with a BYE, takes it back
- * out and places the loser there: planned as that sequence where the BYE advances nobody (FEED_IN_CHAMPIONSHIP).
+ * out and places the loser there. The planned call only places the loser (FEED_IN_CHAMPIONSHIP, COMPASS). That is the
+ * one declared difference: the old writer stamps and announces the matchUps and structures its BYE passed through,
+ * though it leaves them as they were, and leaves `score` and `winningSide` keys holding undefined on them.
  *
  * Where the call's own loser carries an exit across their link, the planned call sends the same notices on every
  * topic with each batch in another order, which no subscriber is promised: those calls are compared by topic and value.
  *
- * Two controls stay with the old writer: an exit recorded with nobody awarded, which it takes back as the opponent
- * arrives, and a loser crossing to a matchUp that has a loser link of its own (COMPASS).
+ * One control stays with the old writer: an exit recorded with nobody awarded, which it takes back as the opponent
+ * arrives.
  */
 const planner = vi.hoisted(() => ({ withheld: false, recordings: 0 }));
 
@@ -63,19 +65,70 @@ afterEach(() => {
 });
 
 const drawId = 'waiting-exit-arrival';
-const counts = { planned: 0, relayed: 0 };
+const counts = { planned: 0, relayed: 0, restamped: 0 };
+
+/** what a record stores under the named arrays, by id: its matchUps (a tie's own included) or its structures */
+function storedBy(record: unknown, arrays: string[], id: string) {
+  const found = new Map<string, any>();
+  const visit = (held: unknown, key?: string) => {
+    if (Array.isArray(held)) {
+      if (key && arrays.includes(key)) held.forEach((entity) => found.set(entity[id], entity));
+      held.forEach((inner) => visit(inner));
+    } else if (held && typeof held === 'object') Object.entries(held).forEach(([name, inner]) => visit(inner, name));
+  };
+  visit(record);
+  return found;
+}
+const storedMatchUps = (record: unknown) => storedBy(record, ['matchUps', 'tieMatchUps'], 'matchUpId');
+const storedStructures = (record: unknown) => storedBy(record, ['structures'], 'structureId');
+
+const unstamped = ({ updatedAt, ...entity }: any) => sortedJson(entity);
+
+/** the entities a call left as it found them and stamped all the same */
+function restampedOf(now: Map<string, any>, before: Map<string, any>) {
+  const restamped = new Map<string, any>();
+  for (const [id, entity] of now) {
+    const was = before.get(id);
+    if (was && entity.updatedAt !== was.updatedAt && unstamped(entity) === unstamped(was)) restamped.set(id, was);
+  }
+  return restamped;
+}
+
+const restamp = (held: any, was: any) => {
+  if (was.updatedAt === undefined) delete held.updatedAt;
+  else held.updatedAt = was.updatedAt;
+};
+
+/**
+ * Every copy of a matchUp under a value, relieved of the keys a writer left holding undefined (the old writer leaves
+ * `score` and `winningSide` so where it took a BYE back out), and a restamped one given back the stamp it had.
+ */
+function restoreMatchUps(held: any, restamped: Map<string, any>, before: Map<string, any>) {
+  if (!held || typeof held !== 'object') return;
+  const was = Array.isArray(held) ? undefined : before.get(held.matchUpId);
+  if (was && 'matchUpStatus' in held) {
+    for (const key of Object.keys(held)) if (held[key] === undefined && !(key in was)) delete held[key];
+    if (restamped.has(held.matchUpId)) restamp(held, was);
+  }
+  Object.values(held).forEach((inner) => restoreMatchUps(inner, restamped, before));
+}
+
+/** every copy of a restamped structure under a value, given back the stamp it had */
+function restoreStructures(held: any, restamped: Map<string, any>) {
+  if (!held || typeof held !== 'object') return;
+  const was = Array.isArray(held) || 'matchUpId' in held ? undefined : restamped.get(held.structureId);
+  if (was && 'updatedAt' in held && ('matchUps' in held || 'structures' in held)) restamp(held, was);
+  Object.values(held).forEach((inner) => restoreStructures(inner, restamped));
+}
 
 function play(prepared: any, params: any, withheld: boolean) {
   setSubscriptions({ subscriptions: {} });
   expect(tournamentEngine.setState(structuredClone(prepared)).success).toEqual(true);
   deleteNotices();
-  const notices: [string, unknown, string][] = [];
+  const announced: [string, any[]][] = [];
   setSubscriptions({
     subscriptions: Object.fromEntries(
-      Object.values(topicConstants).map((topic) => [
-        topic,
-        (payloads: any[]) => notices.push([topic, objectGraph(payloads), JSON.stringify(payloads)]),
-      ]),
+      Object.values(topicConstants).map((topic) => [topic, (payloads: any[]) => announced.push([topic, payloads])]),
     ),
   });
   setClock('2026-10-25T00:01:00.000Z');
@@ -83,8 +136,30 @@ function play(prepared: any, params: any, withheld: boolean) {
   planner.recordings = 0;
   const { stack, ...result } = tournamentEngine.setMatchUpStatus(structuredClone(params)) as any;
   planner.withheld = false;
+  // DECLARED DIFFERENCE: a matchUp or a structure the call leaves as it found it. The old writer stamps and announces
+  // one where it places a BYE and takes it back out; the planned call does neither. Its stamp is given back and its
+  // notice dropped.
+  const before = storedMatchUps(prepared);
+  const restamped = restampedOf(storedMatchUps(storedRecord()), before);
+  restoreMatchUps(storedRecord(), restamped, before);
+  const structures = restampedOf(storedStructures(storedRecord()), storedStructures(prepared));
+  const restore = (held: unknown) => {
+    restoreMatchUps(held, restamped, before);
+    restoreStructures(held, structures);
+  };
+  restore(storedRecord());
+  restore(result);
+  const unchanged = (topic: string, payload: any) =>
+    (topic === topicConstants.MODIFY_MATCHUP && restamped.has(payload?.matchUp?.matchUpId)) ||
+    (topic === topicConstants.MODIFY_POSITION_ASSIGNMENTS && structures.has(payload?.structureId));
+  const notices = announced.flatMap(([topic, payloads]): [string, unknown, string][] => {
+    const kept = payloads.filter((payload) => !unchanged(topic, payload));
+    restore(kept);
+    return kept.length ? [[topic, objectGraph(kept), sortedJson(kept)]] : [];
+  });
   return {
-    record: JSON.stringify(tournamentEngine.getTournament().tournamentRecord),
+    restamped: restamped.size + structures.size,
+    record: sortedJson(storedRecord()),
     graph: storedGraph(result),
     arrayStack: Array.isArray(stack),
     recordings: planner.recordings,
@@ -116,11 +191,14 @@ const feeders = () => {
 
 /** a call's notices by topic and by value, whatever order each batch came in: what a subscriber is promised */
 const byTopicAndValue = (notices: [string, unknown, string][]) =>
-  notices.map(([topic, , json]) => [topic, (JSON.parse(json) as unknown[]).map((item) => JSON.stringify(item)).sort()]);
+  notices.map(([topic, , json]) => [topic, (JSON.parse(json) as unknown[]).map((item) => sortedJson(item)).sort()]);
 
 function compareCall(prepared: any, params: any, context: string, relayed: boolean, reordered = false) {
   const read = play(prepared, params, true);
   const own = play(prepared, params, false);
+  // CONTROL: the planned call stamps nothing it leaves unchanged
+  if (!own.recordings) expect(own.restamped, context).toEqual(0);
+  counts.restamped += read.restamped;
   expect(own.result, context).toEqual(read.result);
   expect(own.arrayStack, context).toEqual(read.arrayStack);
   expect(own.record === read.record, context).toEqual(true);
@@ -200,8 +278,11 @@ it.each([
   expect(counts.planned - before).toBeGreaterThanOrEqual(48);
 });
 
-it('COMPASS, where the seat the loser crosses to has a loser link of its own, is not planned', () => {
-  compare(COMPASS, 16, true, true);
+it('COMPASS, where the seat the loser crosses to has a loser link of its own, is planned as one placement', () => {
+  const before = counts.planned;
+  compare(COMPASS, 16, true, false);
+  compare(COMPASS, 32, true, false);
+  expect(counts.planned - before).toBeGreaterThanOrEqual(48);
 });
 
 it('FIRST_ROUND_LOSER_CONSOLATION is planned, an exit its own loser carries across the link included', () => {
@@ -211,4 +292,6 @@ it('FIRST_ROUND_LOSER_CONSOLATION is planned, an exit its own loser carries acro
 it('reaches the planned shape and the controls', () => {
   expect(counts.planned).toBeGreaterThan(180);
   expect(counts.relayed).toBeGreaterThan(250);
+  // CONTROL: the declared difference is met
+  expect(counts.restamped).toBeGreaterThan(48);
 });
