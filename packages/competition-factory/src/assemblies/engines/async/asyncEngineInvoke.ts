@@ -1,4 +1,5 @@
 import { deleteNotices, getDevContext, getInvokeObserver, getMethods } from '@Global/state/globalState';
+import { warnDeprecatedNotifyParams } from '@Assemblies/engines/parts/deprecatedNotifyParams';
 import { engineBoundaryObservers } from '@Assemblies/engines/parts/boundaryObservers';
 import { ownMethod, ownRegisteredMethod } from '@Tools/ownMethod';
 import { caughtErrorResult, executeFunction, isThrownResult } from '@Assemblies/engines/parts/executeMethod';
@@ -93,6 +94,7 @@ export async function asyncEngineInvoke(engine: { [key: string]: any }, args: an
 
     // a bulk call that committed some items before refusing one announces what it committed
     const committed = result?.success || isPartialCommit(result);
+    warnDeprecatedNotifyParams(params);
     const notify = committed && params?.delayNotify !== true && params?.doNotNotify !== true;
 
     if (notify)
