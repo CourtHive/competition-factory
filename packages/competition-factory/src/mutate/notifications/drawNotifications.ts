@@ -85,6 +85,21 @@ function drawUpdatedAt(drawDefinition: DrawDefinition, structureIds?: string[], 
   return { ...SUCCESS };
 }
 
+/**
+ * The structures of the draw a notice reports changed: those it has just stamped (the ones named, or every structure
+ * when none is), with every structure the engine call stamped before it. A stamp means "changed in this call", so
+ * inside an engine call the last notice for a draw lists each structure the call changed so far; the buffer joins the
+ * lists of the notices it coalesces (`preserveNoticeIdentity`).
+ */
+function changedStructureIds(drawDefinition: DrawDefinition, structureIds?: string[], effects = liveNoticeEffects) {
+  const named = structureIds?.filter(Boolean);
+  const stamped = effects.getCapturedStamps();
+  return (drawDefinition.structures ?? [])
+    .filter(Boolean)
+    .filter((structure) => !named?.length || named.includes(structure.structureId) || stamped?.has(structure))
+    .map((structure) => structure.structureId);
+}
+
 /** Stamp a matchUp to mark that it has just been modified: `stampUpdatedAt`, so once per call. */
 function stampMatchUpUpdatedAt(
   matchUp?: MatchUp | null,
@@ -554,7 +569,14 @@ export function modifyDrawNotice(
   structureId ??= structureIds?.length === 1 ? structureIds[0] : owner?.structureId;
   drawUpdatedAt(drawDefinition, structureIds, effects);
   effects.addNotice({
-    payload: { tournamentId, eventId, drawDefinition, drawId: drawDefinition.drawId, structureId },
+    payload: {
+      tournamentId,
+      eventId,
+      drawDefinition,
+      drawId: drawDefinition.drawId,
+      structureId,
+      structureIds: changedStructureIds(drawDefinition, structureIds, effects),
+    },
     topic: MODIFY_DRAW_DEFINITION,
     key: heldNoticeKey(drawDefinition.drawId, tournamentId),
   });
