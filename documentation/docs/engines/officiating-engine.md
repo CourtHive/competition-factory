@@ -518,7 +518,10 @@ Can also accept `evaluationPolicy` directly (without an official record).
 
 ### getOfficialEligibility
 
-Checks whether an official meets all requirements for a given certification.
+Checks whether an official meets all requirements for a given certification, as of `asOfDate` (default: today). The
+requirement evidence is read as of that date too: an assignment counts as completed, and an evaluation as approved,
+only if its status history shows it so by then. Work completed or approved later does not qualify the official for an
+earlier date.
 
 ```ts
 const { eligible, reasons } = officiatingEngine.getOfficialEligibility({

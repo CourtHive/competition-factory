@@ -34,6 +34,17 @@ registration on a different court — are returned as a `conflicts` payload
 alongside the success result, never as a block. Callers (TMX) surface a
 confirmation modal and decide whether to proceed.
 
+A registration belongs to its date. When the date has no availability window
+of its own and reads the court's undated default, the date gets a window of its
+own, copied from the default (its times and bookings, without registrations),
+and the registration is written there. The default window, and every other date
+that reads it, is unchanged.
+
+A supplied `registrationId` is checked first. The same request replayed (same
+court, date, booking, participant and sub-window) returns the registration it
+made and writes nothing. The id reused for anything else is refused with
+`ERR_EXISTING_REGISTRATION_ID`.
+
 **Parameters:**
 
 - `tournamentRecord` _required_ — tournament containing the booking.
@@ -83,8 +94,9 @@ out of `booking.registrations`. To preserve audit history instead, use
 
 Mutates an existing registration in place. Sub-window time changes
 re-validate against the booking window, capacity, and participant conflicts.
-Status flips to `CANCELLED` stamp `cancelledAt`; flips back to `CONFIRMED`
-clear it.
+A flip to `CANCELLED` stamps `cancelledAt`; a flip back to `CONFIRMED` clears
+it. A later edit of a cancelled registration (a note, say) keeps `cancelledAt`
+and stamps only `updatedAt`.
 
 **Parameters:** `tournamentRecord`, `courtId`, `date`, `bookingId`,
 `registrationId`, and an `updates` object with any of `startTime`,

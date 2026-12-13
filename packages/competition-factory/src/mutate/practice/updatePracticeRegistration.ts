@@ -107,12 +107,15 @@ export function updatePracticeRegistration(params: UpdatePracticeRegistrationArg
     if (capacityError) return { error: capacityError };
   }
 
+  // cancelledAt records when the registration was cancelled: stamped on the transition into CANCELLED, and kept by a
+  // later edit of a cancelled registration (a note, say), whose time is updatedAt's.
+  const wasCancelled = registration.status === PracticeRegistrationStatusEnum.CANCELLED;
   registration.startTime = nextStartTime;
   registration.endTime = nextEndTime;
   registration.status = nextStatus;
   if (updates.notes !== undefined) registration.notes = updates.notes;
   if (nextStatus === PracticeRegistrationStatusEnum.CANCELLED) {
-    registration.cancelledAt = stampedAt;
+    if (!wasCancelled || !registration.cancelledAt) registration.cancelledAt = stampedAt;
   } else {
     delete registration.cancelledAt;
   }
