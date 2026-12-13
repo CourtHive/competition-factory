@@ -429,6 +429,29 @@ export function enableNotifications() {
   _globalStateProvider.enableNotifications();
 }
 
+/** Whether notices are suppressed now. `false` for a provider that cannot say. */
+export function notificationsDisabled(): boolean {
+  const provider = _globalStateProvider;
+  return !!(provider.notificationsDisabled?.() ?? provider.getNoticeState?.()?.disableNotifications);
+}
+
+/**
+ * Suppress notices for a piece of work, and return the function that ends the suppression.
+ *
+ * For engine code that composes a change on a working copy before writing it: the copy's notices and its
+ * modification marks are not the record's, so neither is kept. Ending it puts notifications back AS THEY
+ * WERE FOUND, where `enableNotifications()` would turn them on whatever the caller had asked for: a caller
+ * who disabled notifications before calling the engine still has them disabled afterwards. Calling the
+ * returned function more than once is harmless.
+ */
+export function suspendNotifications(): () => void {
+  const wasDisabled = notificationsDisabled();
+  _globalStateProvider.disableNotifications();
+  return () => {
+    if (!wasDisabled) _globalStateProvider.enableNotifications();
+  };
+}
+
 export type DeepCopyAttributes = {
   threshold?: number;
   stringify?: string[];

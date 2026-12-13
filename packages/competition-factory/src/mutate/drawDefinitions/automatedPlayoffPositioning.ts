@@ -1,5 +1,5 @@
 import { automatedPositioning, positionStructure, type PositioningReportEntry } from './automatedPositioning';
-import { disableNotifications, enableNotifications } from '@Global/state/globalState';
+import { suspendNotifications } from '@Global/state/globalState';
 import { getMinFinishingPositionRange } from '@Functions/sorters/structureSort';
 import { isCompletedStructure } from '@Query/drawDefinition/structureActions';
 import { composeThenWrite, isStoredDraw } from '@Mutate/drawDefinitions/composeThenWrite';
@@ -80,7 +80,7 @@ export function automatedPlayoffPositioning(params: AutomatedPlayoffPositioningA
   return composeThenWrite({
     compose: (random) => {
       const workingCopy = makeDeepCopy(drawDefinition, false, true);
-      disableNotifications();
+      const resumeNotifications = suspendNotifications();
       try {
         return positionPlayoffs({
           ...playoffArgs,
@@ -89,7 +89,7 @@ export function automatedPlayoffPositioning(params: AutomatedPlayoffPositioningA
           placeStructure: positionStructure,
         });
       } finally {
-        enableNotifications();
+        resumeNotifications();
       }
     },
     write: (random) => positionPlayoffs({ ...playoffArgs, drawDefinition, random, placeStructure: positionStructure }),
