@@ -415,7 +415,7 @@ export function pendingProducedArrival(view: OutcomeView, write: MatchUpWrite, c
     return undefined;
   if (!entry.winnerMatchUpId)
     return { entry, matchUpStatus: entry.matchUpStatus, drawPosition, side, sourceMatchUpId: source.matchUpId };
-  // a second award on the way is v1's where the call's own loser carries an exit across a link (another notice order)
+  // a second award on the way is planned by the callers that plan the waiting exit (`chains`)
   const onward: Onward | undefined =
     onwardFrom(view, entry, drawPosition) ?? (chains ? onwardAward(view, entry, drawPosition) : undefined);
   return onward
@@ -427,8 +427,8 @@ export function pendingProducedArrival(view: OutcomeView, write: MatchUpWrite, c
  * A winner arriving opposite a participant whose exit was recorded before anybody stood beside them: the exit waits
  * with no winner, and v1's `assignDrawPosition` awards it to the arrival and sends their position on. Only the one
  * participant standing there, exactly one provenance entry that is not a double exit's, no result, score, codes or
- * BYE, no loser link, and a clean onward arrival (or the last round). Its callers keep v1's the call whose own loser
- * carries an exit across a link, which v1 announces in another order.
+ * BYE, no loser link, and a clean onward arrival (or the last round). Where the call's own loser carries an exit
+ * across a link, v1 announces the same notices with each topic's batch in another order.
  */
 export function waitingExitArrival(view: OutcomeView, write: MatchUpWrite) {
   if (view.isTeam || view.existing.winningSide || isDoubleExit(view.existing.matchUpStatus)) return undefined;
@@ -488,12 +488,8 @@ function waitingLoser(view: OutcomeView, participantId: string) {
 }
 
 /** the winner's arrival takes an exit standing in their next matchUp: a double exit's produced one, or one recorded */
-/** the call's own loser takes an exit across their link: carried, converged where one stands, or carried past */
-export const loserCarries = (loser?: DirectionPlan['loser']): boolean =>
-  !!loser && !!(loser.exit || loser.converged || loser.carriedPast);
-
-export const awardedArrival = (view: OutcomeView, write: MatchUpWrite, carries: boolean): boolean =>
-  !!pendingProducedArrival(view, write, !carries) || (!carries && !!waitingExitArrival(view, write));
+export const awardedArrival = (view: OutcomeView, write: MatchUpWrite): boolean =>
+  !!pendingProducedArrival(view, write) || !!waitingExitArrival(view, write);
 
 /** beside another position, the side a position takes: the numerically lower is side 1 */
 export const lowerFirst = (positions: number[], drawPosition: number): 1 | 2 =>
