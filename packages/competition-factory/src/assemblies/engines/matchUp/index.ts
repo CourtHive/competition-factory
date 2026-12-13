@@ -1,5 +1,4 @@
 import { setDeepCopy, setDevContext, getDevContext, deleteNotices, handleCaughtError } from '@Global/state/globalState';
-import { warnDeprecatedNotifyParams } from '@Assemblies/engines/parts/deprecatedNotifyParams';
 import { getMatchUps, getMatchUp, setState, getState, reset } from './stateMethods';
 import { ENGINE_ROUTE_REMOVED, methodRemoved, REMOVED_SCORE_METHODS } from '@Global/state/methodRemoved';
 import { retiredScorePositionalMethods } from '@Assemblies/governors/scoreGovernor/retiredMethods';
@@ -135,7 +134,6 @@ function invoke(engine: FactoryEngine, { params, governor, methodName }: InvokeA
     return { ...resultObject, rolledBack: !!snapshot };
   }
 
-  warnDeprecatedNotifyParams(methodParams);
   const notify = resultObject?.success && methodParams.delayNotify !== true && methodParams.doNotNotify !== true;
   if (notify) notifySubscribers();
   if (notify || !resultObject?.success || methodParams.doNotNotify) deleteNotices();

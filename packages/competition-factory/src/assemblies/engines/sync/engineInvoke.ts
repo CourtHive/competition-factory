@@ -1,5 +1,4 @@
 import { cannotPartlyCommit, captureRollback } from '@Assemblies/engines/parts/rollbackSnapshot';
-import { warnDeprecatedNotifyParams } from '@Assemblies/engines/parts/deprecatedNotifyParams';
 import { executeFunction, isThrownResult } from '@Assemblies/engines/parts/executeMethod';
 import { deleteNotices, getInvokeObserver, getMethods } from '@Global/state/globalState';
 import { engineBoundaryObservers } from '@Assemblies/engines/parts/boundaryObservers';
@@ -97,7 +96,6 @@ export function engineInvoke(engine: { [key: string]: any }, args: any) {
 
     // a bulk call that committed some items before refusing one announces what it committed
     const committed = result?.success || isPartialCommit(result);
-    warnDeprecatedNotifyParams(params);
     const notify = committed && params?.delayNotify !== true && params?.doNotNotify !== true;
     if (notify)
       notifySubscribers({
