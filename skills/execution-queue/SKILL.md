@@ -94,17 +94,32 @@ The same `directives` array is what a client sends to a server.
 
 ## Client and server: the same batch twice
 
-A client that works against a server keeps a copy of the tournament in its own engine. For each user action it builds
-one `{ method, params }` batch and sends it to the server. The server loads the stored record, runs the batch through
-its own engine, saves only when the whole batch succeeded, and broadcasts the applied methods so every other client
-runs them too. On the server's acknowledgement the client runs the same batch locally with
-`executionQueue(batch, true)`; a client working offline runs it locally first and sends it later. Because the batch is
-atomic on both sides, a refusal leaves both copies unchanged and consistent.
+The same `{ method, params }` batch runs on a server and in each client, and there are two ways to order that. Prefer
+the first.
 
-The [building-a-client](../building-a-client/SKILL.md) skill covers the rest of a client: the order of local and server runs, other clients' changes,
-menus, queries, publishing and times.
+**Server-master (preferred).** The server's stored record is the tournament. A client builds one batch for each user
+action and sends it. The server loads the stored record, runs the batch through its own engine, saves only when the
+whole batch succeeded, and broadcasts the applied methods so every other client runs them too. The sending client runs
+the batch on its own copy, with `executionQueue(batch, true)`, only once the server has acknowledged it. Nothing a
+client shows has been refused by the server, two clients cannot diverge, and a client whose copy will not take an
+acknowledged batch simply fetches the record again.
 
-The engine methods are the protocol: there is no separate API to keep in step with the factory.
+**Client-master (supported).** The client's copy is the tournament, and the client runs the batch first:
+
+- A client with no server at all runs every batch locally and saves the record itself.
+- A client that works offline runs each batch locally at once, keeps it in a queue on disk, and sends the queue when
+  it is back in reach of the server.
+
+The engine does not care which it is: the batch, the atomicity and the result are the same. What client-master costs
+is the case where the server later refuses, or has meanwhile applied someone else's change: the client has already
+shown a result that did not stand, and has to reconcile, usually by fetching the record again. Use it where there is
+one desk and no connection to rely on; use server-master wherever several people share a tournament.
+
+Because the batch is atomic on both sides, a refusal leaves both copies unchanged and consistent in either model.
+
+The engine methods are the protocol: there is no separate API to keep in step with the factory. The
+[building-a-client](../building-a-client/SKILL.md) skill covers the rest of a client: other clients' changes, menus,
+queries, publishing and times.
 
 ### Client: TMX
 

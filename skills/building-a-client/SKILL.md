@@ -57,6 +57,10 @@ The function chooses one of three orders:
 | Local first  | The user chose to work offline                  | Run the batch locally, save it, and queue the same batch to send. Keep the queue on disk so it survives a reload. |
 | Local only   | The tournament has no server                    | Run the batch locally and save the record.                                                                        |
 
+Server first is the server-master model, and the one to prefer wherever several people share a tournament: nothing a
+client shows has been refused by the server. The other two are client-master, for a desk with no server or no
+connection. The [execution-queue](../execution-queue/SKILL.md) skill sets the two models side by side.
+
 Rules that hold in every order:
 
 - Run the batch with `executionQueue(directives, true)`. The `true` is `rollbackOnError`: the batch is applied whole or
