@@ -479,23 +479,17 @@ export function waitingExitArrival(view: OutcomeView, write: MatchUpWrite) {
 }
 
 /**
- * The awarded exit's loser crosses the matchUp's loser link. v1 first reserves their seat with a BYE as the exit is
- * awarded (`assignDrawPosition`), then its settle pass takes the BYE back out and places them (`directLoser`): planned
- * as both, onto a free seat of a matchUp to be played that holds no other position and has no loser link of its own, so
- * the BYE advances nothing and reaches no further. No link condition, no exit to carry and no seed to write; a lucky
- * draw, whose pre-feed rounds send no loser on, stays v1's.
+ * The awarded exit's loser crosses the matchUp's loser link: placed on a free seat of a matchUp to be played, and
+ * nothing else written. The earlier writer reserved the seat with a BYE first and took it back out, stamping and
+ * announcing matchUps it left unchanged; that is not reproduced. No link condition, no BYE opposite to go on through
+ * and no seed to write; a lucky draw, whose pre-feed rounds send no loser on, stays v1's.
  */
 function waitingLoser(view: OutcomeView, participantId: string) {
   const seat = view.targets.waitingLoserSeat;
   const landing = indexed(view, seat?.matchUpId);
-  if (view.draw.luckyBased || !seat?.seat?.free || seat.seat.opponentBye || seat.seat.opponentHeld) return undefined;
-  if (seat.linkCondition || seat.foreignProducedSeat || !landing || landing.loserMatchUpId) return undefined;
+  if (view.draw.luckyBased || !seat?.seat?.free || seat.seat.opponentBye) return undefined;
+  if (seat.linkCondition || seat.foreignProducedSeat || !landing) return undefined;
   if (seat.hasResult || seat.matchUpStatus !== TO_BE_PLAYED) return undefined;
-  // a second position in the matchUp, held or not, is advanced by the BYE and released again: v1's
-  if (positionsOf(landing).some((position) => position !== seat.drawPosition)) return undefined;
-  // taking the BYE back out, v1 announces the matchUp beyond where it holds a position
-  const beyond = indexed(view, landing.winnerMatchUpId);
-  if (beyond && positionsOf(beyond).length) return undefined;
   if (view.targets.seededParticipantIds?.includes(participantId)) return undefined;
   return { structureId: seat.structureId, matchUpId: seat.matchUpId, drawPosition: seat.drawPosition, participantId };
 }
