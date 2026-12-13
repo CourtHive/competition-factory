@@ -70,7 +70,8 @@ Validates transition against `VALID_CERTIFICATION_TRANSITIONS` and records statu
 
 ### addEvaluation / modifyEvaluation / removeEvaluation
 
-CRUD operations for performance evaluations. Modify is restricted to `DRAFT` or `REJECTED` status.
+CRUD operations for performance evaluations. Modify is restricted to `DRAFT` or `REJECTED` status. `overallRating`
+must be a non-negative number on both paths: an edit is refused (`INVALID_VALUES`) for a rating creation would refuse.
 
 ```ts
 // Add
@@ -249,7 +250,9 @@ the check date), which returns `{ error: CERTIFICATION_EXPIRED, valid: false, re
 
 ### getEvaluationSummary
 
-Computes average rating from `APPROVED` evaluations (all evaluations when `approvedOnly: false`).
+Computes average rating from `APPROVED` evaluations (all evaluations when `approvedOnly: false`). With `policyName`,
+only that policy's evaluations are summarised: the count, average, latest rating and `meetsThreshold` all come from
+them.
 
 ```ts
 { officialRecord; policyName?: string; approvedOnly?: boolean } // approvedOnly defaults to true
