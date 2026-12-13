@@ -116,8 +116,10 @@ export function preserveNoticeIdentity(payload: any, superseded: any): any {
 function joinedStructureIds(newer: unknown, older: unknown): string[] | undefined {
   if (!Array.isArray(older) || !older.length) return undefined;
   if (!Array.isArray(newer)) return [...older];
-  const missing = older.filter((structureId) => !newer.includes(structureId));
-  return missing.length ? [...missing, ...newer] : undefined;
+  // no array unless the lists differ: every keyed notice a call supersedes comes through here
+  let missing: string[] | undefined;
+  for (const structureId of older) if (!newer.includes(structureId)) (missing ??= []).push(structureId);
+  return missing ? [...missing, ...newer] : undefined;
 }
 
 /**

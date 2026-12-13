@@ -92,12 +92,15 @@ function drawUpdatedAt(drawDefinition: DrawDefinition, structureIds?: string[], 
  * lists of the notices it coalesces (`preserveNoticeIdentity`).
  */
 function changedStructureIds(drawDefinition: DrawDefinition, structureIds?: string[], effects = liveNoticeEffects) {
-  const named = structureIds?.filter(Boolean);
+  const named = structureIds?.some(Boolean) ? structureIds : undefined;
   const stamped = effects.getCapturedStamps();
-  return (drawDefinition.structures ?? [])
-    .filter(Boolean)
-    .filter((structure) => !named?.length || named.includes(structure.structureId) || stamped?.has(structure))
-    .map((structure) => structure.structureId);
+  const changed: string[] = [];
+  // one pass and one array: this runs for every notice a call raises
+  for (const structure of drawDefinition.structures ?? []) {
+    if (!structure) continue;
+    if (!named || named.includes(structure.structureId) || stamped?.has(structure)) changed.push(structure.structureId);
+  }
+  return changed;
 }
 
 /** Stamp a matchUp to mark that it has just been modified: `stampUpdatedAt`, so once per call. */
