@@ -27,17 +27,25 @@ export function getByeCrossing({
   inContextDrawMatchUps,
   drawDefinition,
   matchUp,
+  reads,
 }: {
   inContextDrawMatchUps: HydratedMatchUp[];
   drawDefinition: DrawDefinition;
   matchUp: HydratedMatchUp;
+  /**
+   * the caller only asks whether there is one, of a matchUp of this array: the target and link come back as they
+   * stand in the array and the draw, not as copies, and are not to be changed
+   */
+  reads?: true;
 }) {
   if (matchUp.collectionId || !matchUp.winnerMatchUpId) return undefined;
   const occupants = (matchUp.sides ?? []).filter((side) => side.participantId && !side.bye);
   if (occupants.length !== 1 || !matchUpHoldsBye({ drawDefinition, matchUp })) return undefined;
 
   const targetData = positionTargets({
+    inContextMatchUp: reads && matchUp,
     matchUpId: matchUp.matchUpId,
+    asReferences: reads,
     inContextDrawMatchUps,
     drawDefinition,
   });
