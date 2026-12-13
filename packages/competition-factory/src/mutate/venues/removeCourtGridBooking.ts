@@ -1,7 +1,8 @@
-import { getCourtDateAvailability } from '@Helpers/scheduling/getCourtDateAvailability';
 import { decorateResult } from '@Functions/global/decorateResult';
 import { addNotice } from '@Global/state/globalState';
 import { findCourt } from '@Query/venues/findCourt';
+import { makeDeepCopy } from '@Tools/makeDeepCopy';
+import { sameDay } from '@Tools/dateTime';
 
 // constants and types
 import { INVALID_VALUES, COURT_NOT_FOUND, BOOKING_NOT_FOUND } from '@Constants/errorConditionConstants';
@@ -53,8 +54,14 @@ export function removeCourtGridBooking(params: RemoveCourtGridBookingArgs): Resu
   const { court, venue } = findCourt({ tournamentRecord, courtId });
   if (!court) return { error: COURT_NOT_FOUND };
 
-  // Get dateAvailability for the specified date
-  const courtDate = getCourtDateAvailability({ court, date: scheduledDate });
+  // A booking is removed from its date's own window. A date without a window of its own reads the undated default
+  // window, which every such date shares: removing from it would free the row on all of them. So, as
+  // addCourtGridBooking does, the date gets its own window, copied from the default (its times and bookings), and the
+  // booking is removed from that copy. The copy is attached only once the removal succeeds.
+  const datedWindow = court.dateAvailability?.find((availability) => sameDay(availability.date, scheduledDate));
+  const defaultWindow = court.dateAvailability?.find((availability) => !availability.date);
+  const courtDate =
+    datedWindow ?? (defaultWindow ? { ...makeDeepCopy(defaultWindow, false, true), date: scheduledDate } : undefined);
 
   if (!courtDate?.bookings) {
     return decorateResult({
@@ -74,6 +81,7 @@ export function removeCourtGridBooking(params: RemoveCourtGridBookingArgs): Resu
   }
 
   const removed = courtDate.bookings.splice(bookingIndex, 1)[0];
+  if (!datedWindow && court.dateAvailability) court.dateAvailability.push(courtDate);
 
   if (!disableNotice && venue) {
     addNotice({

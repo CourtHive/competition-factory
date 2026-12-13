@@ -17,6 +17,7 @@ import {
   ErrorType,
   INVALID_VALUES,
   PARTICIPANT_NOT_FOUND,
+  REGISTRATION_ID_EXISTS,
 } from '@Constants/errorConditionConstants';
 
 type AddPracticeRegistrationArgs = {
@@ -83,9 +84,26 @@ export function addPracticeRegistration(params: AddPracticeRegistrationArgs): Ad
   const participantExists = tournamentRecord.participants?.some((p) => p.participantId === participantId);
   if (!participantExists) return { error: PARTICIPANT_NOT_FOUND };
 
-  const found = findPracticeBooking({ tournamentRecord, courtId, date, bookingId });
+  // A supplied id is checked before anything else is: the same request replayed (a mirrored queue applied twice)
+  // is answered with the registration it made, writing nothing; the id reused for anything else is refused.
+  if (registrationId) {
+    const existing = findRegistration({ tournamentRecord, registrationId });
+    if (existing) {
+      const replay =
+        existing.courtId === courtId &&
+        existing.date === date &&
+        existing.bookingId === bookingId &&
+        existing.registration.participantId === participantId &&
+        existing.registration.startTime === startTime &&
+        existing.registration.endTime === endTime;
+      if (replay) return { ...SUCCESS, registration: existing.registration };
+      return { error: REGISTRATION_ID_EXISTS, context: { registrationId } };
+    }
+  }
+
+  const found = findPracticeBooking({ tournamentRecord, courtId, date, bookingId, forDate: true });
   if (found.error) return { error: found.error };
-  const { booking, venue } = found;
+  const { booking, venue, court, datedWindow } = found;
   if (!booking) return { error: INVALID_VALUES, info: 'booking lookup returned no booking' };
 
   const insideWindow =
@@ -128,6 +146,10 @@ export function addPracticeRegistration(params: AddPracticeRegistrationArgs): Ad
   booking.registrations ??= [];
   booking.registrations.push(registration);
   booking.updatedAt = stampedAt;
+  if (datedWindow && court) {
+    court.dateAvailability ??= [];
+    court.dateAvailability.push(datedWindow);
+  }
 
   if (!disableNotice && venue) {
     addNotice({
@@ -160,5 +182,30 @@ function checkCapacity({
   if (capacity === 0) return CAPACITY_EXCEEDED;
   const existingCount = countOverlappingRegistrations({ booking, startTime, endTime });
   if (existingCount + 1 > capacity) return CAPACITY_EXCEEDED;
+  return undefined;
+}
+
+type FoundRegistration = { courtId: string; date?: string; bookingId?: string; registration: PracticeRegistration };
+
+/** The registration holding `registrationId`, anywhere in the tournament's courts, with where it is held. */
+function findRegistration({
+  tournamentRecord,
+  registrationId,
+}: {
+  tournamentRecord: Tournament;
+  registrationId: string;
+}): FoundRegistration | undefined {
+  for (const venue of tournamentRecord.venues ?? []) {
+    for (const court of venue.courts ?? []) {
+      for (const availability of court.dateAvailability ?? []) {
+        for (const booking of availability.bookings ?? []) {
+          const registration = booking.registrations?.find((r) => r.registrationId === registrationId);
+          if (registration) {
+            return { courtId: court.courtId, date: availability.date, bookingId: booking.bookingId, registration };
+          }
+        }
+      }
+    }
+  }
   return undefined;
 }

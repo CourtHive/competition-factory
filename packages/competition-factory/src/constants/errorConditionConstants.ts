@@ -1085,6 +1085,11 @@ export const REGISTRATION_NOT_FOUND = {
   code: 'ERR_NOT_FOUND_REGISTRATION' as const,
 } satisfies ErrorType;
 
+export const REGISTRATION_ID_EXISTS = {
+  message: 'Practice registration id is already in use',
+  code: 'ERR_EXISTING_REGISTRATION_ID' as const,
+} satisfies ErrorType;
+
 export const CAPACITY_EXCEEDED = {
   message: 'Booking capacity exceeded',
   code: 'ERR_CAPACITY_EXCEEDED' as const,
@@ -1114,6 +1119,7 @@ export const errorConditionConstants = {
   CAPACITY_EXCEEDED,
   QUALIFYING_CAPACITY_EXCEEDED,
   REGISTRATION_NOT_FOUND,
+  REGISTRATION_ID_EXISTS,
   CANNOT_MODIFY_TIEFORMAT,
   TOURNAMENT_CATEGORY_IN_USE,
   CANNOT_MODIFY_PARTICIPANT_TYPE,

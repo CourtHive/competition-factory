@@ -1396,7 +1396,9 @@ const { court, venue } = engine.publicFindCourt({
 
 ### removeCourtGridBooking
 
-Removes a booking from the court grid.
+Removes a booking from the court grid, on `scheduledDate` only. A date that has no availability window of its own
+reads the court's undated default, shared with every other such date; the date gets a window of its own, copied from
+the default, and the booking is removed from that copy, as `addCourtGridBooking` does for an addition.
 
 ```ts
 engine.addCourtGridBooking({ courtId, scheduledDate: '2026-06-02', courtOrder: 1, bookingType: 'PRACTICE' });

@@ -1,3 +1,5 @@
+import { overallRatingError } from './overallRatingError';
+
 // Constants
 import { INVALID_VALUES, type ErrorType } from '@Constants/errorConditionConstants';
 import { SUCCESS } from '@Constants/resultConstants';
@@ -44,6 +46,12 @@ export function modifyEvaluation({ officialRecord, evaluationId, updates }: Modi
 
   if (!EVALUATION_EDITABLE.includes(evaluation.status)) {
     return { error: EVALUATION_NOT_EDITABLE, context: { status: evaluation.status } };
+  }
+
+  // checked before anything is written: an edit may not store a rating creation would refuse
+  if (updates.overallRating !== undefined) {
+    const ratingError = overallRatingError(updates.overallRating);
+    if (ratingError) return ratingError;
   }
 
   if (updates.overallRating !== undefined) evaluation.overallRating = updates.overallRating;

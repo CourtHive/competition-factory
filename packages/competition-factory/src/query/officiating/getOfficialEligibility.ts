@@ -6,11 +6,12 @@ import { MISSING_OFFICIAL_RECORD } from '@Constants/officiatingConstants';
 import { SUCCESS } from '@Constants/resultConstants';
 
 // types
-import type { OfficialRecord, CertificationRequirement } from '@Types/officiatingTypes';
+import type { OfficialRecord, CertificationRequirement, OfficiatingStatusTransition } from '@Types/officiatingTypes';
 
 type EvaluationCheck = {
   officialRecord: OfficialRecord;
   requirement: CertificationRequirement & { minimumEvaluationScore: number };
+  checkDate: string;
   reasons: string[];
 };
 
@@ -94,6 +95,7 @@ export function getOfficialEligibility({
         certificationFamily,
         officialRecord,
         requirement,
+        checkDate,
         reasons,
       });
     }
@@ -104,19 +106,43 @@ export function getOfficialEligibility({
   return { ...SUCCESS, eligible, reasons };
 }
 
+/**
+ * A record's status as of a date: the status its last transition on or before that date left it in, or none if it
+ * had no transition by then (it did not exist yet). Requirement evidence is read this way, so work completed or
+ * approved after the date cannot qualify an official as of it. A record without a history (written before histories
+ * were kept) is read at its current status, which is all it can say.
+ */
+function statusAsOf(
+  record: { status: string; statusHistory?: OfficiatingStatusTransition[] },
+  checkDate: string,
+): string | undefined {
+  if (!record.statusHistory?.length) return record.status;
+  let status: string | undefined;
+  let latest = '';
+  for (const transition of record.statusHistory) {
+    const at = transition.transitionedAt ?? '';
+    if (at.slice(0, 10) > checkDate || at < latest) continue;
+    latest = at;
+    status = transition.toStatus;
+  }
+  return status;
+}
+
 function checkRequirementConstraints({
   certificationFamily,
   officialRecord,
   requirement,
+  checkDate,
   reasons,
 }: {
   certificationFamily: string;
   officialRecord: OfficialRecord;
   requirement: CertificationRequirement;
+  checkDate: string;
   reasons: string[];
 }) {
   if (requirement.minimumAssignments !== undefined) {
-    const completedAssignments = officialRecord.assignments.filter((a) => a.status === 'COMPLETED');
+    const completedAssignments = officialRecord.assignments.filter((a) => statusAsOf(a, checkDate) === 'COMPLETED');
     if (completedAssignments.length < requirement.minimumAssignments) {
       reasons.push(
         `Insufficient completed assignments: ${completedAssignments.length}/${requirement.minimumAssignments}`,
@@ -125,7 +151,7 @@ function checkRequirementConstraints({
   }
 
   if (requirement.minimumEvaluationScore !== undefined) {
-    checkMinimumEvaluationScore({ officialRecord, requirement, reasons } as EvaluationCheck);
+    checkMinimumEvaluationScore({ officialRecord, requirement, checkDate, reasons } as EvaluationCheck);
   }
 
   if (requirement.prerequisiteLevels?.length) {
@@ -143,8 +169,8 @@ function checkRequirementConstraints({
   }
 }
 
-function checkMinimumEvaluationScore({ officialRecord, requirement, reasons }: EvaluationCheck) {
-  const approvedEvals = officialRecord.evaluations.filter((e) => e.status === 'APPROVED');
+function checkMinimumEvaluationScore({ officialRecord, requirement, checkDate, reasons }: EvaluationCheck) {
+  const approvedEvals = officialRecord.evaluations.filter((e) => statusAsOf(e, checkDate) === 'APPROVED');
   if (approvedEvals.length === 0) {
     reasons.push('No approved evaluations');
     return;
