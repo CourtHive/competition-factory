@@ -94,13 +94,32 @@ The same `directives` array is what a client sends to a server.
 
 ## Client and server: the same batch twice
 
-A client that works against a server keeps a copy of the tournament in its own engine. For each user action it builds
-one `{ method, params }` batch, runs it locally with `executionQueue(batch, true)` to update the screen at once, and
-sends the same batch to the server. The server loads the stored record, runs the batch through its own engine, saves only
-when the whole batch succeeded, and broadcasts the applied methods so every other client runs them too. Because the
-batch is atomic on both sides, a refusal leaves both copies unchanged and consistent.
+The same `{ method, params }` batch runs on a server and in each client, and there are two ways to order that. Prefer
+the first.
 
-The engine methods are the protocol: there is no separate API to keep in step with the factory.
+**Server-master (preferred).** The server's stored record is the tournament. A client builds one batch for each user
+action and sends it. The server loads the stored record, runs the batch through its own engine, saves only when the
+whole batch succeeded, and broadcasts the applied methods so every other client runs them too. The sending client runs
+the batch on its own copy, with `executionQueue(batch, true)`, only once the server has acknowledged it. Nothing a
+client shows has been refused by the server, two clients cannot diverge, and a client whose copy will not take an
+acknowledged batch simply fetches the record again.
+
+**Client-master (supported).** The client's copy is the tournament, and the client runs the batch first:
+
+- A client with no server at all runs every batch locally and saves the record itself.
+- A client that works offline runs each batch locally at once, keeps it in a queue on disk, and sends the queue when
+  it is back in reach of the server.
+
+The engine does not care which it is: the batch, the atomicity and the result are the same. What client-master costs
+is the case where the server later refuses, or has meanwhile applied someone else's change: the client has already
+shown a result that did not stand, and has to reconcile, usually by fetching the record again. Use it where there is
+one desk and no connection to rely on; use server-master wherever several people share a tournament.
+
+Because the batch is atomic on both sides, a refusal leaves both copies unchanged and consistent in either model.
+
+The engine methods are the protocol: there is no separate API to keep in step with the factory. The
+[building-a-client](../building-a-client/SKILL.md) skill covers the rest of a client: other clients' changes, menus,
+queries, publishing and times.
 
 ### Client: TMX
 
@@ -108,9 +127,9 @@ The engine methods are the protocol: there is no separate API to keep in step wi
 factory's engine methods. Files to read on its default branch:
 
 - [`src/services/mutation/mutationRequest.ts`](https://github.com/CourtHive/TMX/blob/main/src/services/mutation/mutationRequest.ts):
-  the single entry point for every change. It takes `{ methods }` (an array of `{ method, params }`), runs them on the
-  local engine with `executionQueue(directives, true)`, and sends the same methods to the server with
-  `rollbackOnError: true`, or runs them only locally when there is no server.
+  the single entry point for every change. It takes `{ methods }` (an array of `{ method, params }`), sends them to
+  the server with `rollbackOnError: true`, and runs them on the local engine with `executionQueue(directives, true)`
+  once the server has acknowledged them. When there is no server it runs them only locally.
 - [`src/components/drawers/addDraw/submitDrawParams.ts`](https://github.com/CourtHive/TMX/blob/main/src/components/drawers/addDraw/submitDrawParams.ts):
   a typical caller. It generates a structure with a query method, then submits `attachQualifyingStructure` and
   `addDrawEntries` as one batch, and reads each directive's result from `results` in its callback.
