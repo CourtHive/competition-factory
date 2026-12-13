@@ -1,11 +1,14 @@
-import { pushGlobalLog } from '@Functions/global/globalLog';
 import { getDevContext } from '@Global/state/globalState';
+import { devLog } from '@Tools/runtime';
 
 /**
  * `delayNotify` and `doNotNotify` are deprecated call parameters, to be refused at 9.0.0. Neither is in a method's
  * typed params or in the documentation, so there is no declaration for a deprecation tag to sit on: a caller that
  * passes one is told here, once per parameter, in the global log, which records only while a dev context is set
  * (`getGlobalLog` / `printGlobalLog`). The library writes nothing to a consumer's console.
+ *
+ * It reaches the log through `devLog`, the sink the log module installs when it loads, and does not import that
+ * module: the engine shell is in the smallest bundle a consumer can build, which must not grow to carry a log.
  *
  * Why they go: held notices are delivered by whatever call comes next and are dropped when that call is refused or
  * is a query that reports no success; a held call never appears in the MUTATIONS notice; a queue ignores both on a
@@ -23,7 +26,7 @@ export function warnDeprecatedNotifyParams(params?: { [key: string]: unknown }):
   for (const name of Object.keys(ADVICE)) {
     if (params[name] !== true || warned.has(name)) continue;
     warned.add(name);
-    pushGlobalLog({
+    devLog?.({
       method: 'deprecated',
       color: 'brightyellow',
       parameter: name,
