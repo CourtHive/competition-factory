@@ -1,5 +1,5 @@
 import { randomSource, RandomFunction, withAmbientRandomSource as withAmbient } from '@Tools/prng';
-import { disableNotifications, enableNotifications } from '@Global/state/globalState';
+import { suspendNotifications } from '@Global/state/globalState';
 import { makeDeepCopy } from '@Tools/makeDeepCopy';
 
 // types
@@ -66,11 +66,11 @@ export function composeDrawMutation<P extends DrawMutationParams, T extends { er
   return composeThenWrite({
     compose: () => {
       const workingParams = workingCopyParams(params);
-      disableNotifications();
+      const resumeNotifications = suspendNotifications();
       try {
         return mutate(workingParams);
       } finally {
-        enableNotifications();
+        resumeNotifications();
       }
     },
     write: () => mutate(params),

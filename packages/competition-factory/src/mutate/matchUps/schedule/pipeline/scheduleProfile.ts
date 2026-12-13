@@ -3,7 +3,7 @@ import { overnightRestWarningsFor } from '@Query/matchUps/scheduling/getOvernigh
 import { clearScheduledMatchUps } from '@Mutate/matchUps/schedule/clearScheduledMatchUps';
 import { onTheGrid, timedGridConflicts } from '../scheduleMatchUps/timedGridConflicts';
 import { checkRequiredParameters } from '@Helpers/parameters/checkRequiredParameters';
-import { disableNotifications, enableNotifications } from '@Global/state/globalState';
+import { suspendNotifications } from '@Global/state/globalState';
 import { computeRoundSchedulePcts } from './roundSchedulePcts';
 import { planPlayedOrderRefusal } from './playedOrderGate';
 import { buildSchedulingView, PlanningView, SchedulingView } from './view';
@@ -243,11 +243,11 @@ function planScheduleOverrides(placements: ReturnType<typeof planSchedule>['plac
 /** the records with the dates cleared, on a copy: what the plan reads when a call clears dates first */
 function clearedWorkingCopy(tournamentRecords: TournamentRecords, scheduledDates: string[]): TournamentRecords {
   const working: TournamentRecords = makeDeepCopy(tournamentRecords, false, true);
-  disableNotifications();
+  const resumeNotifications = suspendNotifications();
   try {
     clearScheduledMatchUps({ tournamentRecords: working, scheduledDates });
   } finally {
-    enableNotifications();
+    resumeNotifications();
   }
   return working;
 }
