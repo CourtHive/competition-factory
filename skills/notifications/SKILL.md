@@ -1,6 +1,6 @@
 ---
 name: notifications
-description: React to changes in a competition-factory tournament record with subscriptions. Register handlers by topic with globalState.setSubscriptions (MODIFY_MATCHUP, ADD_MATCHUPS, MODIFY_DRAW_DEFINITION, MODIFY_PARTICIPANTS, PUBLISH_EVENT, MUTATIONS and the rest), know when notices are delivered and when a refusal or a rolled-back executionQueue delivers none, batch them with delayNotify, route by the ids on a notice's envelope, and replicate changes from the MUTATIONS topic. Use when broadcasting changes to other clients, evicting a cache, writing an audit log, feeding a read model or a public site, or working out why a handler did or did not fire.
+description: React to changes in a competition-factory tournament record with subscriptions. Register handlers by topic with globalState.setSubscriptions (MODIFY_MATCHUP, ADD_MATCHUPS, MODIFY_DRAW_DEFINITION, MODIFY_PARTICIPANTS, PUBLISH_EVENT, MUTATIONS and the rest), know when notices are delivered and when a refusal or a rolled-back executionQueue delivers none, route by the ids on a notice's envelope, and replicate changes from the MUTATIONS topic. Use when broadcasting changes to other clients, evicting a cache, writing an audit log, feeding a read model or a public site, or working out why a handler did or did not fire.
 ---
 
 # Notices and subscriptions
@@ -100,35 +100,8 @@ globalState.setSubscriptions({ subscriptions: { [topicConstants.MODIFY_MATCHUP]:
 A server that runs queues without rollback and saves only whole successes must therefore drop the notices of a refused
 queue: they describe changes it is about to discard. Act on notices (broadcast, audit, evict) only after the save.
 
-To gather several calls into one delivery, pass `delayNotify: true` to each call you want held. Their notices go out
-with the next call that does not carry it:
-
-```ts
-import assert from 'node:assert/strict';
-import { globalState, mocksEngine, topicConstants, tournamentEngine } from 'competition-factory';
-
-const {
-  drawIds: [drawId],
-} = mocksEngine.generateTournamentRecord({ drawProfiles: [{ drawSize: 4, idPrefix: 'm' }], setState: true });
-assert.ok(drawId);
-
-const deliveries: number[] = [];
-globalState.setSubscriptions({
-  subscriptions: { [topicConstants.MODIFY_MATCHUP]: (notices: unknown[]) => deliveries.push(notices.length) },
-});
-
-const { outcome } = mocksEngine.generateOutcomeFromScoreString({ scoreString: '6-1 6-1', winningSide: 1 });
-// delayNotify is read by the engine for any method; it is not among the method's own typed params
-const held = { drawId, matchUpId: 'm-1-1', outcome, delayNotify: true };
-tournamentEngine.setMatchUpStatus(held);
-assert.deepEqual(deliveries, []); // held
-
-tournamentEngine.setMatchUpStatus({ drawId, matchUpId: 'm-1-2', outcome });
-// one delivery for both calls: the two semifinals, and the final they feed, announced once
-assert.deepEqual(deliveries, [3]);
-
-globalState.setSubscriptions({ subscriptions: { [topicConstants.MODIFY_MATCHUP]: () => undefined } });
-```
+To have several changes announced together, send them as one `executionQueue`: its notices go out in one delivery
+when the queue completes, and its `MUTATIONS` notice lists every directive.
 
 ## Route by the envelope
 
