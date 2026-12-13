@@ -3,7 +3,8 @@ import { checkScoreHasValue } from '@Scoring/analysis/checkScoreHasValue';
 import { positionTargets } from '@Query/matchUp/positionTargets';
 
 // constants and types
-import type { DrawDefinition, DrawLink, MatchUp } from '@Types/tournamentTypes';
+import type { DrawDefinition, DrawLink, MatchUp, PositionAssignment } from '@Types/tournamentTypes';
+import type { TargetIndex } from '@Query/matchUp/targetIndex';
 import { BYE } from '@Constants/matchUpStatusConstants';
 import type { HydratedMatchUp } from '@Types/hydrated';
 
@@ -26,12 +27,18 @@ import type { HydratedMatchUp } from '@Types/hydrated';
 export function getByeCrossing({
   inContextDrawMatchUps,
   drawDefinition,
+  assignmentsOf,
+  targetIndex,
   matchUp,
   reads,
 }: {
   inContextDrawMatchUps: HydratedMatchUp[];
   drawDefinition: DrawDefinition;
   matchUp: HydratedMatchUp;
+  /** one sweep's reading of each structure's assignments (`sweepAssignments`) */
+  assignmentsOf?: AssignmentsOf;
+  /** an index of this array, for a caller that `reads` */
+  targetIndex?: TargetIndex;
   /**
    * the caller only asks whether there is one, of a matchUp of this array: the target and link come back as they
    * stand in the array and the draw, not as copies, and are not to be changed
@@ -40,9 +47,10 @@ export function getByeCrossing({
 }) {
   if (matchUp.collectionId || !matchUp.winnerMatchUpId) return undefined;
   const occupants = (matchUp.sides ?? []).filter((side) => side.participantId && !side.bye);
-  if (occupants.length !== 1 || !matchUpHoldsBye({ drawDefinition, matchUp })) return undefined;
+  if (occupants.length !== 1 || !matchUpHoldsBye({ drawDefinition, matchUp, assignmentsOf })) return undefined;
 
   const targetData = positionTargets({
+    targetIndex: reads && targetIndex,
     inContextMatchUp: reads && matchUp,
     matchUpId: matchUp.matchUpId,
     asReferences: reads,
@@ -96,6 +104,21 @@ export function getByeCrossings({
     );
 }
 
+export type AssignmentsOf = (structureId?: string) => PositionAssignment[] | undefined;
+
+/**
+ * Each structure's assignments, read once for a sweep that asks `matchUpHoldsBye` of every matchUp and writes nothing
+ * while it does: a detector's. Not kept beyond the sweep.
+ */
+export function sweepAssignments(drawDefinition: DrawDefinition): AssignmentsOf {
+  const read = new Map<string | undefined, PositionAssignment[] | undefined>();
+  return (structureId) => {
+    if (!read.has(structureId))
+      read.set(structureId, getPositionAssignments({ structureId, drawDefinition }).positionAssignments);
+    return read.get(structureId);
+  };
+}
+
 /**
  * Does this matchUp hold a draw BYE on one of its positions?
  *
@@ -105,14 +128,18 @@ export function getByeCrossings({
  */
 export function matchUpHoldsBye({
   drawDefinition,
+  assignmentsOf,
   matchUp,
 }: {
   drawDefinition: DrawDefinition;
   matchUp: Pick<MatchUp, 'drawPositions'> & { structureId?: string };
+  assignmentsOf?: AssignmentsOf;
 }): boolean {
   const drawPositions = (matchUp?.drawPositions ?? []).filter(Boolean);
   if (!drawPositions.length) return false;
-  const { positionAssignments } = getPositionAssignments({ structureId: matchUp.structureId, drawDefinition });
+  const positionAssignments = assignmentsOf
+    ? assignmentsOf(matchUp.structureId)
+    : getPositionAssignments({ structureId: matchUp.structureId, drawDefinition }).positionAssignments;
   return !!positionAssignments?.some((assignment) => assignment.bye && drawPositions.includes(assignment.drawPosition));
 }
 
