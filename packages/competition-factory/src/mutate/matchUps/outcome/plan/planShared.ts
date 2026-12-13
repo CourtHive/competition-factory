@@ -52,6 +52,21 @@ export const feedsOnStandings = (view: OutcomeView): boolean =>
   !!view.draw.winRatio &&
   !(view.draw.standsAlone && !view.isTeam && !view.line && !view.matchUpTieId && !view.existing.collectionId);
 
+/**
+ * The reasons a call submits are written with its result (`resultOps`), wherever the rest of the call is planned.
+ * Not where the result is an exit and a loser link leaves the matchUp: a side's reason can travel with the exit it
+ * explains. Nor where an exit is entered with a format: v1 copies a double exit's format onto the matchUp its
+ * produced exit lands in, and names another writer in that matchUp's notice on the exit entered after it.
+ */
+export const plansSubmittedReasons = (request: OutcomeRequest, view: OutcomeView): boolean =>
+  !!request.statusReasons?.input.submitted &&
+  !(request.matchUpFormat && isAnyExit(request.matchUpStatus)) &&
+  !(
+    request.statusReasons.input.submitted.sideStatusCodes &&
+    isAnyExit(request.matchUpStatus) &&
+    (view.targets.loserMatchUpId || view.targets.loserLink)
+  );
+
 export const LOCAL_ROUTES = new Set<Route>(['clear', CLEAR_SCORE, REMOVE_DIRECTED, 'only-score']);
 export const LOCAL_STATUSES = new Set<string | undefined>([
   IN_PROGRESS,
