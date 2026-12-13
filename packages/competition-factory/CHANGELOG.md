@@ -1,5 +1,26 @@
 # Changelog
 
+## [8.1.2](https://github.com/CourtHive/competition-factory/compare/v8.1.1...v8.1.2) (2026-12-13)
+
+
+### Performance
+
+* **matchUps:** read an inherited matchUpFormat without hydrating ([#7078](https://github.com/CourtHive/competition-factory/issues/7078)) ([c3c247d](https://github.com/CourtHive/competition-factory/commit/c3c247d4d7a99cfd5691289e65e54c4b24fb008a))
+* **outcome:** plan a call that submits status reasons ([#7081](https://github.com/CourtHive/competition-factory/issues/7081)) ([7935cb1](https://github.com/CourtHive/competition-factory/commit/7935cb14004685e278ccfa787659d88ce1021259))
+* **outcome:** plan a pending exit awarded to a loser arriving in a first round ([#7063](https://github.com/CourtHive/competition-factory/issues/7063)) ([4b089ca](https://github.com/CourtHive/competition-factory/commit/4b089ca6540302041f7e34e4375a715bbd8b4151))
+* **outcome:** plan a recorded exit awarded to the winner arriving opposite ([#7067](https://github.com/CourtHive/competition-factory/issues/7067)) ([2519e98](https://github.com/CourtHive/competition-factory/commit/2519e985e5495fa9eeff419e42c2c32175d9c974))
+* **outcome:** plan a winner cleared or changed in an unlinked win-ratio structure ([#7068](https://github.com/CourtHive/competition-factory/issues/7068)) ([71a8cdb](https://github.com/CourtHive/competition-factory/commit/71a8cdbf615fd231b236655802dc8db2a237ec8c))
+* **outcome:** plan a winner's arrival at a matchUp generated with no status ([#7076](https://github.com/CourtHive/competition-factory/issues/7076)) ([ff3bc89](https://github.com/CourtHive/competition-factory/commit/ff3bc89835947cc2a6d070bc70cbda3910de5fd8))
+* **outcome:** plan a winner's arrival where the call's own loser carries an exit ([#7080](https://github.com/CourtHive/competition-factory/issues/7080)) ([f52c985](https://github.com/CourtHive/competition-factory/commit/f52c985890c834ad96957a610372a501eddf48b6))
+* **outcome:** plan an awarded position awarded a second pending exit on its way ([#7070](https://github.com/CourtHive/competition-factory/issues/7070)) ([bf12265](https://github.com/CourtHive/competition-factory/commit/bf1226583100bb5e7aac6e7b8ed78a11ef66d4fd))
+* **outcome:** plan the awarded exit's loser sent across the next link ([#7073](https://github.com/CourtHive/competition-factory/issues/7073)) ([d43bffc](https://github.com/CourtHive/competition-factory/commit/d43bffc52821ed6886c86f66929f4808a89cdcd5))
+* **outcome:** plan the awarded waiting exit whose loser crosses a link ([#7071](https://github.com/CourtHive/competition-factory/issues/7071)) ([dcee922](https://github.com/CourtHive/competition-factory/commit/dcee92220d351f331de699b0e13e0cd3fdef1166))
+* **outcome:** plan the held exit a double default's BYE sends on ([#7075](https://github.com/CourtHive/competition-factory/issues/7075)) ([a462667](https://github.com/CourtHive/competition-factory/commit/a462667f2682add7da2092da3d6410eba7bdeaa6))
+* **outcome:** plan the held exit a double walkover's BYE sends on ([#7074](https://github.com/CourtHive/competition-factory/issues/7074)) ([2f7c510](https://github.com/CourtHive/competition-factory/commit/2f7c510aebe60b6070ac2101b079981b4cb3ffc6))
+* **outcome:** plan the loser arriving opposite a carried exit, and on through a BYE ([#7069](https://github.com/CourtHive/competition-factory/issues/7069)) ([c8f8050](https://github.com/CourtHive/competition-factory/commit/c8f8050e52a0ccd2fedfeda6786491074b996ce6))
+* **outcome:** settle detectors read their targets instead of copying them ([#7077](https://github.com/CourtHive/competition-factory/issues/7077)) ([2b85bf2](https://github.com/CourtHive/competition-factory/commit/2b85bf26834f8be4239ea19f9090668660027c99))
+* **outcome:** the held-exit detector reads assignments and targets once per sweep ([#7079](https://github.com/CourtHive/competition-factory/issues/7079)) ([f29b5d9](https://github.com/CourtHive/competition-factory/commit/f29b5d93adf4e7ba4bd456ef968fb92eb1ccdea4))
+
 ## [8.1.1](https://github.com/CourtHive/competition-factory/compare/v8.1.0...v8.1.1) (2026-12-12)
 
 
