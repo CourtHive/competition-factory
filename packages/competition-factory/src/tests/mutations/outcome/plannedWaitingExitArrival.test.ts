@@ -1,5 +1,6 @@
-import { objectGraph, sortedJson, storedGraph, storedRecord } from '@Tests/testHarness/outcome/objectGraph';
+import { objectGraph, sortedJson, storedRecord } from '@Tests/testHarness/outcome/objectGraph';
 import { deleteNotices, setSubscriptions } from '@Global/state/globalState';
+import { toBePlayed } from '@Fixtures/scoring/outcomes/toBePlayed';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import mocksEngine from '@Assemblies/engines/mock';
 import tournamentEngine from '@Engines/syncEngine';
@@ -66,6 +67,20 @@ afterEach(() => {
 
 const drawId = 'waiting-exit-arrival';
 const counts = { planned: 0, relayed: 0, restamped: 0 };
+
+/** a copy of a value in which objects that were one object are still one object; anything not plain data is kept */
+function copyGraph<T>(root: T): T {
+  const copies = new Map<object, unknown>();
+  const copy = (held: any): any => {
+    if (!held || typeof held !== 'object') return held;
+    if (copies.has(held)) return copies.get(held);
+    const made: any = Array.isArray(held) ? [] : {};
+    copies.set(held, made);
+    for (const [key, inner] of Object.entries(held)) made[key] = copy(inner);
+    return made;
+  };
+  return copy(root);
+}
 
 /** what a record stores under the named arrays, by id: its matchUps (a tie's own included) or its structures */
 function storedBy(record: unknown, arrays: string[], id: string) {
@@ -138,33 +153,34 @@ function play(prepared: any, params: any, withheld: boolean) {
   planner.withheld = false;
   // DECLARED DIFFERENCE: a matchUp or a structure the call leaves as it found it. The old writer stamps and announces
   // one where it places a BYE and takes it back out; the planned call does neither. Its stamp is given back and its
-  // notice dropped.
+  // notice dropped, on a copy: neither the record nor a payload is written.
   const before = storedMatchUps(prepared);
   const restamped = restampedOf(storedMatchUps(storedRecord()), before);
-  restoreMatchUps(storedRecord(), restamped, before);
-  const structures = restampedOf(storedStructures(storedRecord()), storedStructures(prepared));
+  const [fixture, record, returned] = copyGraph([toBePlayed.score, storedRecord(), result]);
+  restoreMatchUps(record, restamped, before);
+  const structures = restampedOf(storedStructures(record), storedStructures(prepared));
   const restore = (held: unknown) => {
     restoreMatchUps(held, restamped, before);
     restoreStructures(held, structures);
   };
-  restore(storedRecord());
-  restore(result);
+  restore(record);
+  restore(returned);
   const unchanged = (topic: string, payload: any) =>
     (topic === topicConstants.MODIFY_MATCHUP && restamped.has(payload?.matchUp?.matchUpId)) ||
     (topic === topicConstants.MODIFY_POSITION_ASSIGNMENTS && structures.has(payload?.structureId));
   const notices = announced.flatMap(([topic, payloads]): [string, unknown, string][] => {
-    const kept = payloads.filter((payload) => !unchanged(topic, payload));
+    const kept = copyGraph(payloads.filter((payload) => !unchanged(topic, payload)));
     restore(kept);
     return kept.length ? [[topic, objectGraph(kept), sortedJson(kept)]] : [];
   });
   return {
     restamped: restamped.size + structures.size,
-    record: sortedJson(storedRecord()),
-    graph: storedGraph(result),
+    record: sortedJson(record),
+    graph: objectGraph([fixture, record, returned]),
     arrayStack: Array.isArray(stack),
     recordings: planner.recordings,
     notices,
-    result,
+    result: returned,
   };
 }
 
