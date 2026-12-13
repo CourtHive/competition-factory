@@ -281,6 +281,10 @@ export type OutcomeView = {
      * fill (v1's `propagateUnfillableLoserBye`), with the matchUp holding it
      */
     winnerLoserSeat?: WinnerLoserSeat;
+    /** the seat the winner's next matchUp feeds its loser to, read where that matchUp holds an exit awaiting an award */
+    waitingLoserSeat?: WinnerLoserSeat & { direct?: { matchUpId: string; sideNumber: number; key: string } };
+    /** the same seat, read from the matchUp the call's loser is fed to across their link (`forwardCrossingOps`) */
+    linkedWaitingLoserSeat?: WinnerLoserSeat & { direct?: { matchUpId: string; sideNumber: number; key: string } };
     /**
      * a stored double exit the call leaves (`removeDoubleExit`): the call's matchUp and each matchUp on its winner path
      * in its structure, to the final, with the seat each one's loser link feeds, which v1's unwind visits
@@ -441,6 +445,8 @@ export type OutcomeView = {
      * changed there with the playoff structures it reaches (`checkConnectedStructures`), a read of the whole structure
      */
     winRatio?: boolean;
+    /** the draw is one structure with no links: a WIN_RATIO structure's finished standings feed nothing */
+    standsAlone?: boolean;
   };
 };
 

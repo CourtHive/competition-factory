@@ -400,7 +400,7 @@ function nativeNoticeSteps(
   ops.forEach((op, index) => {
     const matchUpId = noticeMatchUpId(op);
     if (matchUpId) last.set(matchUpId, { kind: 'modify', matchUpId, rank: index * 3 + 2 });
-    if (op.op !== 'setMatchUpResult' || op.announcedAs) return;
+    if (op.op !== 'setMatchUpResult' || op.announcedAs || op.settlesAfterAwards) return;
     if (op.ensuredSides || op.dualTally?.sides)
       steps.push({ kind: 'ensure', matchUpId: op.matchUpId, rank: index * 3, score: op });
     steps.push({ kind: 'score', matchUpId: op.matchUpId, rank: index * 3 + 1, score: op });

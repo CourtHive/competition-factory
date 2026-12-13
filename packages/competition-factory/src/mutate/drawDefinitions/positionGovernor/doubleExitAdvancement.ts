@@ -18,6 +18,7 @@ import { recordSettleEvent } from '@Mutate/matchUps/matchUpStatus/settleTelemetr
 import { getAllStructureMatchUps } from '@Query/matchUps/getAllStructureMatchUps';
 import { SETTLE_PASS_LIMITS } from '@Mutate/matchUps/matchUpStatus/settleBounds';
 import { settleUnlessIdle } from '@Mutate/matchUps/matchUpStatus/indexPrecheck';
+import { buildTargetIndex, type TargetIndex } from '@Query/matchUp/targetIndex';
 import { modifyMatchUpScore } from '@Mutate/matchUps/score/modifyMatchUpScore';
 import { getPositionAssignments } from '@Query/drawDefinition/positionsGetter';
 import { getInitialRoundNumber } from '@Query/matchUps/getInitialRoundNumber';
@@ -40,6 +41,8 @@ import { overlap } from '@Tools/arrays';
 import {
   getStaleByeCrossing,
   getByeOnlyCrossing,
+  type AssignmentsOf,
+  sweepAssignments,
   matchUpHoldsBye,
   getByeCrossing,
 } from '@Query/drawDefinition/getByeCrossings';
@@ -4096,9 +4099,11 @@ function crossLinksThroughByes({
   const nextCrossing = () => {
     const inContextDrawMatchUps =
       currentDrawMatchUps ?? getAllDrawMatchUps({ inContext: true, drawDefinition, matchUpsMap })?.matchUps ?? [];
-    const crossing = inContextDrawMatchUps
-      .map((matchUp) => getByeCrossing({ inContextDrawMatchUps, drawDefinition, matchUp }))
-      .find(Boolean);
+    // the first matchUp that owes one, or whose links cannot be read, is asked again for the copies the writer is handed
+    const owing = inContextDrawMatchUps.find(
+      (matchUp) => !!getByeCrossing({ inContextDrawMatchUps, drawDefinition, matchUp, reads: true }),
+    );
+    const crossing = owing && getByeCrossing({ inContextDrawMatchUps, drawDefinition, matchUp: owing });
     return { inContextDrawMatchUps, crossing };
   };
 
@@ -4263,12 +4268,20 @@ function settleHoldersToBye({
 }
 
 /** an exit label left beside a BYE with nobody in it: the BYE it holds (`settleHoldersToBye`) */
-function isHolderBesideBye({ drawDefinition, matchUp }: { drawDefinition: DrawDefinition; matchUp: HydratedMatchUp }) {
+function isHolderBesideBye({
+  drawDefinition,
+  assignmentsOf,
+  matchUp,
+}: {
+  drawDefinition: DrawDefinition;
+  assignmentsOf?: AssignmentsOf;
+  matchUp: HydratedMatchUp;
+}) {
   return (
     isExit(matchUp.matchUpStatus) &&
     !matchUp.collectionId &&
     !matchUp.sides?.some((side) => side?.participantId) &&
-    matchUpHoldsBye({ drawDefinition, matchUp })
+    matchUpHoldsBye({ drawDefinition, matchUp, assignmentsOf })
   );
 }
 
@@ -4289,14 +4302,21 @@ export function hasHeldExitWork({
   /** what the pass's production is made with (`strandsItsExit` asks it on a copy of the draw) */
   context?: StrandContext;
 }): boolean {
+  // the sweep writes nothing: each structure's assignments and the array's index are read once for it
+  const assignmentsOf = sweepAssignments(drawDefinition);
+  let targetIndex: TargetIndex | undefined;
+  const crossing = (matchUp: HydratedMatchUp) => {
+    targetIndex ??= buildTargetIndex(inContextDrawMatchUps);
+    return getByeCrossing({ inContextDrawMatchUps, drawDefinition, assignmentsOf, targetIndex, matchUp, reads: true });
+  };
   return inContextDrawMatchUps.some(
     (matchUp) =>
-      !!getHeldExit({ inContextDrawMatchUps, drawDefinition, matchUpsMap, matchUp }) ||
+      !!getHeldExit({ inContextDrawMatchUps, drawDefinition, assignmentsOf, matchUpsMap, matchUp }) ||
       strandsItsExit({ inContextDrawMatchUps, drawDefinition, matchUpsMap, matchUp, context }) ||
-      !!getByeCrossing({ inContextDrawMatchUps, drawDefinition, matchUp }) ||
+      !!crossing(matchUp) ||
       !!getByeOnlyCrossing({ inContextDrawMatchUps, drawDefinition, matchUp }) ||
       !!getStaleByeCrossing({ inContextDrawMatchUps, drawDefinition, matchUp }) ||
-      isHolderBesideBye({ drawDefinition, matchUp }),
+      isHolderBesideBye({ drawDefinition, assignmentsOf, matchUp }),
   );
 }
 
@@ -4400,17 +4420,20 @@ function passedCarryingNothing({
 function getHeldExit({
   inContextDrawMatchUps,
   drawDefinition,
+  assignmentsOf,
   matchUpsMap,
   matchUp,
 }: {
   inContextDrawMatchUps: HydratedMatchUp[];
   drawDefinition: DrawDefinition;
+  /** a detector's one reading of the assignments (`sweepAssignments`) */
+  assignmentsOf?: AssignmentsOf;
   matchUpsMap: MatchUpsMap;
   matchUp: HydratedMatchUp;
 }): HeldExit | undefined {
   if (matchUp.collectionId || matchUp.winningSide || !matchUp.winnerMatchUpId) return undefined;
   const occupantId = matchUp.sides?.find((side) => side.participantId)?.participantId;
-  if (!matchUpHoldsBye({ drawDefinition, matchUp })) return undefined;
+  if (!matchUpHoldsBye({ drawDefinition, matchUp, assignmentsOf })) return undefined;
 
   const stored = matchUpsMap.drawMatchUps.find((candidate) => candidate.matchUpId === matchUp.matchUpId);
   const receipts = currentSideReceipts(stored, matchUp, drawDefinition);

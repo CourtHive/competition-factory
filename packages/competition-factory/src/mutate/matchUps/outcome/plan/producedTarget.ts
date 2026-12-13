@@ -130,11 +130,20 @@ export function producedTargetOps(
   const onward =
     target.reservation?.onward ??
     (target.feed && awarded?.drawPosition ? onwardFrom(view, entry, awarded.drawPosition) : undefined);
+  // v1 times the produced exit in its last pass, after the receipt is recorded: where the matchUp was written before
+  // and holds neither a time nor a receipt, the time lands at its stamp
+  const timedAfterReceipt =
+    !!provenance &&
+    target.matchUpStatus !== WALKOVER &&
+    !!entry.updatedAt &&
+    !entry.schedule?.scoredTime &&
+    !Object.keys(entry.sideExitProvenance ?? {}).length;
   return [
     {
       op: 'setMatchUpResult',
       matchUpId: entry.matchUpId,
       matchUpStatus: target.matchUpStatus,
+      ...(timedAfterReceipt ? { timedAtStamp: true as const } : {}),
       ...(target.reservation ? { restoresNoticeIdentity: true as const } : {}),
       ...(target.matchUpStatus === WALKOVER ? { resetsScore: true, score: toBePlayed.score } : {}),
     },

@@ -6,6 +6,7 @@ import { matchUpsOf } from '@Helpers/drawTopology/structureMembers';
 import { getAllDrawMatchUps } from '@Query/matchUps/drawMatchUps';
 import { decorateResult } from '@Functions/global/decorateResult';
 import { positionTargets } from '@Query/matchUp/positionTargets';
+import { hasStoredGoesTo } from '@Query/matchUps/addGoesTo';
 import { isExit } from '@Validators/isExit';
 
 // constants and types
@@ -221,11 +222,15 @@ export function propagateUnfillableLoserBye({
    * TRIGGERS it (a provenance-attested dead seat, rather than a BYE that lost), never in where the BYE
    * may land.
    */
+  // The reading above still stands where the placement writes nothing before its own: the draw stores its edges, so
+  // none are written first, and the seat has its assignment entry, so none is added.
+  const standing = targetAssignment && hasStoredGoesTo({ drawDefinition }) ? inContextDrawMatchUps : undefined;
   const result =
     loserMatchUp.roundNumber === 1
       ? assignDrawPositionBye({
           structureId: loserMatchUp.structureId,
           drawPosition: loserTargetDrawPosition,
+          inContextDrawMatchUps: standing,
           byeFromPropagation: true,
           tournamentRecord,
           drawDefinition,

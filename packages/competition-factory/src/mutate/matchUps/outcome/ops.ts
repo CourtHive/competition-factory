@@ -68,6 +68,11 @@ import type {
 export type OutcomeOp =
   | {
       op: 'setMatchUpResult';
+      /**
+       * v1 gives this result its scored time in its last pass (`reconcileScoredTimes`), after the origin written beside
+       * it: the time lands at the matchUp's stamp
+       */
+      timedAtStamp?: true;
       /** The source writer resets through toBePlayed, including own undefined keys. */
       resetsScore?: true;
       /** An onward BYE placement creates the own score key before the subsequent result reset. */
@@ -102,6 +107,11 @@ export type OutcomeOp =
        * direction, so nothing propagates from it
        */
       awardsStandingExit?: true;
+      /**
+       * a carry v1's settle pass writes after the call's own results are announced in context (an awarded waiting
+       * exit's loser carrying it across their link): its in-context notice follows theirs
+       */
+      settlesAfterAwards?: true;
       /**
        * false where v1 writes the result with neither the tournament nor the event (a produced exit recorded beside a BYE
        * and carried on, `stampExitOnByeHeldLoserTarget`, `carryExitOnward`): the notice names neither, and the matchUp in
@@ -182,6 +192,8 @@ export type OutcomeOp =
        * awarded to, sent on by `doubleExitAdvancement`. The write is the same; only the notice's ids differ
        */
       announcesContext?: false;
+      /** The matchUp was generated with no status: it is written to be played as the position arrives. */
+      opensToBePlayed?: true;
       /** A position advanced through a BYE, announced as `advanceWinner`. */
       advancesThroughBye?: true;
       /**
@@ -322,6 +334,11 @@ export type OutcomeOp =
       matchUpId: string;
       /** false where v1 announces it with no event: a seat a produced exit leaves unfillable */
       announcesEvent?: false;
+      /**
+       * the matchUp held a pending exit this call sends on (`heldExitSentOps`): its scored time stays until v1's
+       * `reconcileScoredTimes` takes it, announced last
+       */
+      leavesScoredTime?: true;
     }
   | {
       op: 'withdrawBye';
@@ -565,6 +582,8 @@ type FoldContext = {
   bindResultInputs?: true;
   pendingScoredTimes?: Map<MatchUp, string>;
   pendingSchedules?: Map<MatchUp, MatchUpSchedule>;
+  /** results whose scored time waits for the matchUp's stamp (`timedAtStamp`) */
+  timedAtStamp?: Set<MatchUp>;
 };
 
 /**
@@ -656,7 +675,13 @@ function setMatchUpResult(matchUp: MatchUp, op: Extract<OutcomeOp, { op: 'setMat
   if (dualBefore?.tally && dualBefore.unstamped && dualBefore.result === storedResult(matchUp)) return;
   if (dualBefore && !dualBefore.tally && entersOwnDualResult(matchUp, dualBefore.heldOwn))
     withdrawScoredTime(matchUp, context);
-  applyResultScoredTime(matchUp, context);
+  timeResult(matchUp, context, op.timedAtStamp);
+}
+
+/** the result's scored time: now, or at the matchUp's stamp where v1's last pass gives it (`timedAtStamp`) */
+function timeResult(matchUp: MatchUp, context: FoldContext, atStamp?: true): void {
+  if (atStamp) (context.timedAtStamp ??= new Set()).add(matchUp);
+  else applyResultScoredTime(matchUp, context);
 }
 
 /**
@@ -809,6 +834,8 @@ function foldMatchUpWrite(
     if (op.awardedSide) matchUp.winningSide = op.awardedSide;
     // A plain onward release leaves the result keys alone; its later reset inserts its own undefined winner.
     if (!op.preservesWinningSide && !op.releasedDrawPosition && !matchUp.winningSide) matchUp.winningSide = undefined;
+    // after the winner's key, as the arrival writes them
+    if (op.opensToBePlayed) matchUp.matchUpStatus = TO_BE_PLAYED;
     if (op.removedDrawPosition || op.clearsScore) matchUp.score = undefined;
     if (
       op.clearsPendingExit ||
@@ -963,7 +990,7 @@ function foldSetMatchUpBye(op: OpOf<'setMatchUpBye'>, { matchUps }: DrawIndex, c
   if (!matchUp) return { error: `setMatchUpBye: no matchUp ${op.matchUpId}` };
   Object.assign(matchUp, { matchUpStatus: BYE, score: undefined, winningSide: undefined });
   if (!op.preservesOrderOfFinish) clearOrderOfFinishUnlessCompleted(matchUp);
-  applyResultScoredTime(matchUp, context);
+  if (!op.leavesScoredTime) applyResultScoredTime(matchUp, context);
   return {};
 }
 
@@ -1076,6 +1103,7 @@ export function applyOutcomeOps(
   for (const matchUp of new Set([
     ...(context.pendingScoredTimes?.keys() ?? []),
     ...(context.pendingSchedules?.keys() ?? []),
+    ...(context.timedAtStamp ?? []),
   ]))
     flushScoredTime(matchUp, context);
   return {};
@@ -1173,7 +1201,9 @@ function replaceOwn(target: object | undefined, state: Record<string, unknown>, 
 }
 
 /** Flush at the result writer's stamp; a remaining unstamped result flushes when its fold completes. */
-function flushScoredTime(matchUp: MatchUp, { pendingScoredTimes, pendingSchedules }: FoldContext): void {
+function flushScoredTime(matchUp: MatchUp, context: FoldContext): void {
+  const { pendingScoredTimes, pendingSchedules } = context;
+  if (context.timedAtStamp?.delete(matchUp)) applyResultScoredTime(matchUp, context);
   const schedule = pendingSchedules?.get(matchUp);
   if (schedule) {
     matchUp.schedule = schedule;

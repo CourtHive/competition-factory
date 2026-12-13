@@ -368,8 +368,10 @@ TO_BE_PLAYED`, `score` with empty `scoreStringSide1` / `scoreStringSide2` and `s
    otherwise the matchUp keeps the reasons that still describe the result (a status that takes a reason, a side that
    exited). An engine write on another matchUp keeps the reasons it holds there, filtered by the result it writes,
    plus the real reason a propagation carries for the arriving side (`retainedStatusCodes`), or removes them where the
-   result they described is gone (`clearsStatusReasons`). v2 writes the call's reasons with its own result op; a call
-   that submits reasons is v1's (`status-codes`). Every write that touches a matchUp also removes, at its `updatedAt`
+   result they described is gone (`clearsStatusReasons`). v2 writes the call's reasons with its own result op, submitted
+   reasons included (`plansSubmittedReasons`, `plannedSubmittedReasons.test.ts`); a call that submits a side's reason
+   with an exit on a matchUp a loser link leaves, or reasons and a `matchUpFormat` with an exit, is still v1's
+   (`status-codes`). Every write that touches a matchUp also removes, at its `updatedAt`
    stamp, the reasons it holds on a status that takes none (`dropStaleStatusReasons`; v2 at the reducer's stamp fold),
    so a result undone by the engine (a produced exit withdrawn, a collapse to BYE, a removal, a reset) leaves no
    reason behind. A BYE keeps the reason of an exit its provenance still holds on that side. An exit re-derived from
@@ -732,7 +734,10 @@ call to still run: on a copy where the call is recorded, and on the stored recor
   merged into provenance, the position is placed, and the award is announced as
   `assignMatchUpDrawPosition` with the event and tournament. The arriving position goes on into a
   clean next matchUp (`onwardFrom`), announced and stamped, or nowhere from the structure's last round.
-  A loser also meeting a pending produced exit across their link remains v1's at the earlier loser wall.
+  A loser meeting a pending produced exit across their link takes it the same way (`producedLoserArrival`), whether
+  the matchUp holds the arrival's position alone or, in a first round of the fed structure, also the position the
+  double exit fed, which nobody stands on and which stays (`standingOpposite`, `plannedFirstRoundAward.test.ts`).
+  Where the loser's arrival would go on into a matchUp holding a BYE (a FIRST_MATCHUP feed), their position joins it and goes on at once into the empty matchUp beyond (`onwardThroughBye`). Where an awarded position, the winner's or the loser's, goes on into a matchUp holding another double exit's pending exit with nobody standing in it, it is awarded that exit too and goes on again into a clean matchUp beyond (`onwardAward`, `plannedChainedAward.test.ts`); the winner's second award stays v1's where the call's own loser carries an exit across a link. Any other shape there stays v1's. A winner arriving opposite a participant whose WALKOVER or DEFAULTED was recorded and awarded before anybody stood beside them takes that exit as they arrive, and their position goes on (`waitingExitArrival`, `plannedWaitingExitArrival.test.ts`); where the exit was recorded with nobody awarded, or the call's own loser carries an exit across theirs, the call stays v1's. Where that matchUp sends its loser across a link, v1 reserves the loser's seat with a BYE as the exit is awarded and its settle pass takes the BYE back out and places them; that is planned as the same sequence (`waitingLoser`) where the seat is free in a matchUp to be played that holds no other position and has no loser link of its own, after the call's own loser is placed. Under `propagateExitStatus` the loser carries the exit across with them: it is written where they land (`crossingCarryOps`), announced in context after the call's awarded results. A lucky draw and every other shape stay v1's. A loser fed across a link onto the seat opposite a participant who carried a WALKOVER or DEFAULTED there takes that exit the same way (`waitingLoserArrival`, `plannedWaitingLoserArrival.test.ts`), unless that matchUp sends its own loser across a link. A loser fed across a link to a matchUp where a carried WALKOVER or DEFAULTED waits is awarded it, and the exit's own loser then crosses the next link in v1's forward settle, carrying the exit on. v1 reserves that seat with a BYE as the award is made, which advances the position opposite and reaches the seat the landing's own loser link feeds, and the settle pass takes each back out before placing the loser. This is planned as that sequence (`forwardCrossingOps`, `plannedForwardLoser.test.ts`) onto a free seat with nobody opposite, at most one position standing in the matchUp beyond, and a further seat whose matchUp is the last of its structure; any other shape there stays v1's. A double exit's unfillable-loser BYE placed beside a produced exit still pending sends that exit's position on, and v1's settle of held exits sends the exit on with it: the participant standing alone in the next matchUp is awarded it under the origin the exit carried, re-keyed to the BYE's matchUp as winner feeder, and goes on, and the BYE's matchUp gives up its scored time last. This is planned (`heldExitSentOps`, `plannedHeldExitSent.test.ts`) for a DOUBLE_WALKOVER or a DOUBLE_DEFAULT, where the pending exit is a double exit's and the next matchUp is to be played with one participant, no result, origin, BYE or loser link, and that participant is already read on the side they stand on once the position arrives; any other shape stays v1's. A DOUBLE_DEFAULT's own produced exit takes its scored time in v1's last pass, after its origin is written: the planned result takes it at the matchUp's stamp (`timedAtStamp`).
   A loser
   placed opposite a BYE goes on through it at once, as v1 sends them (`advanceIntoWinnerMatchUp`):
   their position joins the next matchUp of that structure, or occupies it there when it was advanced
@@ -765,7 +770,9 @@ call to still run: on a copy where the call is recorded, and on the stored recor
   structure they are placed in (`propagateLoserSeed`), which is not yet an op. It writes
   v1's notices for it (the next matchUp's `modifyMatchUp` named `assignMatchUpDrawPosition`, a
   `modifyPositionAssignments` for the structure the loser is placed in) and returns v1's direction
-  `context` (`ownedDirectionWrites.test.ts`). Under `v2` the mutations suite has about 10,000 calls
+  `context` (`ownedDirectionWrites.test.ts`). A next matchUp generated with no status at all (a lucky
+  draw's, an adaptive draw's) is written `TO_BE_PLAYED` by the same placement, as v1's arrival writes
+  it (`unstatusedTarget`, `plannedUnstatusedTarget.test.ts`). Under `v2` the mutations suite has about 10,000 calls
   v2 writes as a direction. A **final** is owned the same way: a winner with no next matchUp and no
   winner link out of the structure (a qualifying final whose winner the progression policy seats in the
   main draw at once, `autoPlaceQualifiers`, stays v1's; with no such policy its first result directs
@@ -793,7 +800,10 @@ call to still run: on a copy where the call is recorded, and on the stored recor
   final, the fed seat stayed occupied, and the settle check abstained the call. A `FIRST_MATCHUP` link, whose
   removal may take a BYE back, stays v1's. So does a winner cleared in a structure that feeds its
   playoffs by finishing position (`WIN_RATIO`): v1 answers it with the playoff structures it reaches
-  (`connectedStructures`, from `checkConnectedStructures`), a read of the whole structure. The same
+  (`connectedStructures`, from `checkConnectedStructures`), a read of the whole structure. A draw of one
+  structure with no links has none to reach and the flag is absent, so a call on a matchUp that is not a TEAM
+  matchUp or one of its lines is planned there
+  (`feedsOnStandings`, `plannedUnlinkedWinRatio.test.ts`). The same
   winner entered again while nothing downstream is active (the
   `winner` route) is directed once more by v1, whose placements find the winner and the loser where
   the first entry put them; v2 writes the matchUp's own result and places nobody. That is planned

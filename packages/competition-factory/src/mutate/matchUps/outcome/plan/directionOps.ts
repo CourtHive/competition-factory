@@ -21,10 +21,13 @@ import {
   linkedWinnerPosition,
   deciderSeats,
   pendingProducedArrival,
+  waitingExitArrival,
   reentersWinner,
   removesDirection,
   producedLoserArrival,
   storedLoserId,
+  unstatusedTarget,
+  type Onward,
 } from './planShared';
 
 // constants and types
@@ -46,13 +49,16 @@ export function winnerPlacementOps(
   route: Route | undefined,
   write: MatchUpWrite,
   winner?: DirectionPlan['winner'],
+  admitsWaiting = false,
 ): OutcomeOp[] {
   const target = view.targets.winner;
   const position = write.winningSide ? view.targets.sideDrawPositions[write.winningSide as 1 | 2] : undefined;
   if (!winner || !position || !target) return [];
   if (target.structureId !== view.targets.source.structureId) return linkedWinnerOps(view, route, write, winner);
-  const award = route === 'winner' ? pendingProducedArrival(view, write) : undefined;
+  const award = route === 'winner' ? pendingProducedArrival(view, write, admitsWaiting) : undefined;
   if (award) return pendingProducedArrivalOps(view, write, award);
+  const waiting = route === 'winner' && admitsWaiting ? waitingExitArrival(view, write) : undefined;
+  if (waiting) return waitingExitArrivalOps(waiting);
   const replaced = changesWinner(view, route, write)
     ? view.targets.sideDrawPositions[view.existing.winningSide as 1 | 2]
     : undefined;
@@ -64,6 +70,7 @@ export function winnerPlacementOps(
       matchUpId: winner.matchUpId,
       drawPositions,
       ...(replaced ? { removedDrawPosition: replaced, placedDrawPosition: position } : {}),
+      ...(route === 'winner' && !replaced && unstatusedTarget(target) ? { opensToBePlayed: true as const } : {}),
     },
     { op: 'stampUpdatedAt', entity: 'matchUp', id: winner.matchUpId },
   ];
@@ -228,20 +235,49 @@ function pendingProducedArrivalOps(
     ...(provenance ? [{ op: 'mergeSideExitProvenance' as const, matchUpId: entry.matchUpId, provenance }] : []),
     { op: 'setMatchUpDrawPositions', matchUpId: entry.matchUpId, drawPositions: [drawPosition] },
     { op: 'stampUpdatedAt', entity: 'matchUp', id: entry.matchUpId },
-    ...(onward
+    ...onwardOps(onward),
+  ];
+}
+
+/**
+ * An awarded position sent on (`Onward`): where the next matchUp holds another pending exit it is awarded that too,
+ * announced as the assignment; the position joins the matchUp, and goes on into the matchUp beyond where there is one
+ */
+function onwardOps(onward?: Onward): OutcomeOp[] {
+  if (!onward) return [];
+  const { matchUpId, drawPositions, award, beyond } = onward;
+  return [
+    ...(award
+      ? [
+          {
+            op: 'setMatchUpResult' as const,
+            matchUpId,
+            matchUpStatus: award.matchUpStatus,
+            winningSide: award.side,
+            announcedAs: 'assignMatchUpDrawPosition' as const,
+            awardsStandingExit: true as const,
+          },
+        ]
+      : []),
+    { op: 'setMatchUpDrawPositions', matchUpId, drawPositions },
+    { op: 'stampUpdatedAt', entity: 'matchUp', id: matchUpId },
+    ...(beyond
       ? ([
-          { op: 'setMatchUpDrawPositions', matchUpId: onward.matchUpId, drawPositions: onward.drawPositions },
-          { op: 'stampUpdatedAt', entity: 'matchUp', id: onward.matchUpId },
+          { op: 'setMatchUpDrawPositions', matchUpId: beyond.matchUpId, drawPositions: beyond.drawPositions },
+          { op: 'stampUpdatedAt', entity: 'matchUp', id: beyond.matchUpId },
         ] as OutcomeOp[])
       : []),
   ];
 }
 
-/** C29: `producedLoserArrival`'s award, announced as the assignment, and the position sent on (C19's ops, the loser's) */
-export function producedLoserArrivalOps(view: OutcomeView, loser?: DirectionPlan['loser']): OutcomeOp[] {
-  const award = producedLoserArrival(view, loser);
-  if (!award) return [];
-  const { entry, matchUpStatus, side, drawPosition, onward } = award;
+/** `waitingExitArrival`'s award, announced as the assignment, and the position sent on */
+function waitingExitArrivalOps({
+  entry,
+  matchUpStatus,
+  side,
+  drawPositions,
+  onward,
+}: NonNullable<ReturnType<typeof waitingExitArrival>>): OutcomeOp[] {
   return [
     {
       op: 'setMatchUpResult',
@@ -251,7 +287,7 @@ export function producedLoserArrivalOps(view: OutcomeView, loser?: DirectionPlan
       announcedAs: 'assignMatchUpDrawPosition',
       awardsStandingExit: true,
     },
-    { op: 'setMatchUpDrawPositions', matchUpId: entry.matchUpId, drawPositions: [drawPosition] },
+    { op: 'setMatchUpDrawPositions', matchUpId: entry.matchUpId, drawPositions },
     { op: 'stampUpdatedAt', entity: 'matchUp', id: entry.matchUpId },
     ...(onward
       ? ([
@@ -259,6 +295,54 @@ export function producedLoserArrivalOps(view: OutcomeView, loser?: DirectionPlan
           { op: 'stampUpdatedAt', entity: 'matchUp', id: onward.matchUpId },
         ] as OutcomeOp[])
       : []),
+  ];
+}
+
+/**
+ * `waitingLoser`'s crossing as v1 makes it: the seat reserved with a BYE and its matchUp made one, then the BYE taken
+ * back out and the matchUp to be played again, each announced and stamped, and the loser assigned the seat
+ */
+export function waitingLoserOps(
+  view: OutcomeView,
+  route: Route | undefined,
+  write: MatchUpWrite,
+  winner?: DirectionPlan['winner'],
+  admitsWaiting = false,
+): OutcomeOp[] {
+  const target = view.targets.winner;
+  if (!winner || !target || route !== 'winner' || !admitsWaiting) return [];
+  if (target.structureId !== view.targets.source.structureId || pendingProducedArrival(view, write, true)) return [];
+  const loser = waitingExitArrival(view, write)?.loser;
+  if (!loser) return [];
+  const { structureId, matchUpId, drawPosition, participantId } = loser;
+  return [
+    { op: 'assignBye', structureId, drawPosition, byeFromPropagation: true },
+    { op: 'setMatchUpBye', matchUpId },
+    { op: 'stampUpdatedAt', entity: 'matchUp', id: matchUpId },
+    { op: 'withdrawBye', structureId, drawPosition },
+    { op: 'clearMatchUpBye', matchUpId, drawPosition },
+    { op: 'stampUpdatedAt', entity: 'matchUp', id: matchUpId },
+    { op: 'assignPosition', structureId, drawPosition, participantId },
+  ];
+}
+
+/** C29: `producedLoserArrival`'s award, announced as the assignment, and the position sent on (C19's ops, the loser's) */
+export function producedLoserArrivalOps(view: OutcomeView, loser?: DirectionPlan['loser']): OutcomeOp[] {
+  const award = producedLoserArrival(view, loser);
+  if (!award) return [];
+  const { entry, matchUpStatus, side, drawPosition, onward, standing } = award;
+  return [
+    {
+      op: 'setMatchUpResult',
+      matchUpId: entry.matchUpId,
+      matchUpStatus,
+      winningSide: side,
+      announcedAs: 'assignMatchUpDrawPosition',
+      awardsStandingExit: true,
+    },
+    { op: 'setMatchUpDrawPositions', matchUpId: entry.matchUpId, drawPositions: standing ?? [drawPosition] },
+    { op: 'stampUpdatedAt', entity: 'matchUp', id: entry.matchUpId },
+    ...onwardOps(onward),
   ];
 }
 

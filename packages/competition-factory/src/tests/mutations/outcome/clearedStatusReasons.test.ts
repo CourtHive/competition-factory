@@ -192,8 +192,8 @@ describe('a second call that submits no reason is v2s own', () => {
     ),
   )('%s', (_label, first, second, after) => {
     const v2 = play([first as Outcome, second as Outcome]);
-    // only the first call, which submits reasons, is v1's (`status-codes`): the second is planned
-    expect(v2.v1Writes).toEqual(1);
+    // both calls are planned: the first writes the reasons it submits with its own result
+    expect(v2.v1Writes).toEqual(0);
     expect(v2.reasons).toEqual(expectedReasons(first as Outcome, second as Outcome, after as any));
   });
 });

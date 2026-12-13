@@ -8,6 +8,7 @@ import type { clearDrawPosition } from '@Mutate/matchUps/drawPositions/positionC
 import type { DrawDefinition, Event, Tournament } from '@Types/tournamentTypes';
 import { BYE } from '@Constants/matchUpStatusConstants';
 import type { MatchUpsMap } from '@Types/factoryTypes';
+import type { HydratedMatchUp } from '@Types/hydrated';
 
 /** `clearDrawPosition`, handed in by the caller (the release chain passes it down) */
 export type ClearDrawPosition = typeof clearDrawPosition;
@@ -43,6 +44,10 @@ export function withdrawByeSeats({
   // the seats this matchUp is the reason for, read from the draw before anything is withdrawn
   const inContextDrawMatchUps = getAllDrawMatchUps({ inContext: true, drawDefinition, matchUpsMap })?.matchUps ?? [];
   const owed = byeSeatPositionsOwedTo({ inContextDrawMatchUps, drawDefinition, matchUpId: claimantMatchUpId });
+  // that reading stands for each seat's question until a seat is cleared; after a clear the draw is read again
+  let standing: HydratedMatchUp[] | undefined = inContextDrawMatchUps;
+  const getInContextDrawMatchUps = () =>
+    standing ?? getAllDrawMatchUps({ inContext: true, drawDefinition, matchUpsMap })?.matchUps ?? [];
 
   if (claimantIsBye) return;
 
@@ -54,7 +59,19 @@ export function withdrawByeSeats({
     if (!assignment?.bye || !assignment.byeFromPropagation) continue;
     // the BYE stays while its seat's feeder, read from the draw, still sends nobody (`byeSeatStands`); the claimant is
     // judged as its withdrawal leaves it
-    if (byeSeatStands({ withdrawn, appliedPolicies, drawDefinition, drawPosition, matchUpsMap, structureId })) continue;
+    if (
+      byeSeatStands({
+        getInContextDrawMatchUps,
+        appliedPolicies,
+        drawDefinition,
+        drawPosition,
+        matchUpsMap,
+        structureId,
+        withdrawn,
+      })
+    )
+      continue;
+    standing = undefined;
     clearDrawPosition({ tournamentRecord, drawDefinition, structureId, drawPosition, matchUpsMap, event });
   }
 }

@@ -1,11 +1,11 @@
 import { clearedSingleExit, correctedSingleExit, refreshedArrivalOps, relabelledExit } from './plan/exitCorrections';
 import { producedRelayAfterOps, unwoundOps, unwoundPath, unwoundView } from './plan/unwindPath';
 import { standaloneBareWinnerOps, standaloneCarriedWinnerOps } from './plan/standaloneIndirect';
-import { carriedReason, heldByeCarryWithdrawal, retainedByeCarry } from './plan/carriedExit';
 import { takeAdmittedCarry, withPendingCarry, type CarrySource } from './plan/pendingCarry';
 import { retainedCarriedAwardOps, terminalOccupiedWinnerOps } from './plan/terminalAward';
 import { getCapturedClock, getCapturedStamps } from '@Global/state/globalState';
 import { notesReason, scheduleOps, scheduleReason } from './plan/schedulePlan';
+import { heldExitSentOps, keepHeldScoredTime } from './plan/heldExitSentOn';
 import { autoCalcWrite, resultOps, writtenScore } from './plan/resultOps';
 import { producedExitOps, producedReason } from './plan/producedExit';
 import { relabelKeepsReservation } from './plan/standingReservation';
@@ -18,6 +18,13 @@ import { heldLoserByeClaims } from './plan/heldLoserBye';
 import { withFinishingOrder } from './finishingOrderOps';
 import { relabelledLoserElsewhere } from './direction';
 import { pendingExitOps } from './plan/pendingExit';
+import {
+  carriedReason,
+  crossingCarryOps,
+  forwardCrossingOps,
+  heldByeCarryWithdrawal,
+  retainedByeCarry,
+} from './plan/carriedExit';
 import {
   APPLY_VALUES,
   CLEAR_SCORE,
@@ -40,6 +47,8 @@ import {
   seatBye,
   structureStamps,
   winnerStandsPastUndecided,
+  plansSubmittedReasons,
+  feedsOnStandings,
 } from './plan/planShared';
 import {
   givenWinnerReason,
@@ -88,6 +97,7 @@ import {
   removedOps,
   replacedLoserOps,
   swapOps,
+  waitingLoserOps,
   winnerPlacementOps,
 } from './plan/directionOps';
 
@@ -243,7 +253,7 @@ function abstainReasonOf(args: PlanArgs): AbstainReason | ArrivalProgram | SeatO
   if (converted) return converted;
   if (scheduleReason(args)) return 'schedule';
   if (notesReason(request, view, args.route)) return 'notes';
-  if (request.statusReasons?.input.submitted) return 'status-codes';
+  if (request.statusReasons?.input.submitted && !plansSubmittedReasons(request, view)) return 'status-codes';
   if (view.draw.perMatchUpCompetition && (request.winningSide || write?.winningSide)) return 'competition';
   // a TEAM line's double exit (`only-score`), written as it stands: it directs nothing of its own, its targets being
   // its dual's, and its dual is tallied without it. A line's single exit still meets `exitReason` (a DEFAULTED under a
@@ -267,7 +277,7 @@ function abstainReasonOf(args: PlanArgs): AbstainReason | ArrivalProgram | SeatO
   // a winner cleared or changed in a WIN_RATIO structure: v1's own removal (`removeDirected`) reports the playoff
   // structures it reaches (`connectedStructures`, a flag on the result), which v2 does not read. A dual's removal a line
   // makes (`undecidingLineOps`) runs v1's `scoreModification`, which reports nothing: not walled
-  if ((removing || changing) && view.draw.winRatio && !args.asDual) return 'link';
+  if ((removing || changing) && feedsOnStandings(view) && !args.asDual) return 'link';
   // a TEAM line directs nothing, its targets being its dual's: its result removed or corrected takes back and re-enters
   // nothing (no re-entered or changed winner), its dual's tally re-read (`teamReason`)
   if (removing) {
@@ -780,10 +790,21 @@ function planOps(args: PlanArgs): OutcomePlan {
   if (reason?.kind === 'winner-arrivals') {
     const id = request.matchUpId!;
     const structureId = view.targets.source.structureId!;
+    // an exit awarded to the call's loser across their link sends its own loser on in v1's forward settle
+    const forward = forwardCrossingOps(view, reason.ops, id, request.flags.propagateExitStatus);
+    if (!forward) return { abstain: 'cascade' };
+    const announced = reason.ops.findLastIndex((op) => op.op === 'announcePositionAssignments');
+    const boundary = announced < 0 ? reason.ops.length : announced;
+    const placed = [
+      ...reason.ops.slice(0, boundary),
+      ...forward.reserve,
+      ...reason.ops.slice(boundary),
+      ...forward.settle,
+    ];
     const ops: OutcomeOp[] = [
       ...ownResultOps(args, args.write, id),
-      ...reason.ops,
-      ...structureStamps(reason.ops, structureId, drawDefinition),
+      ...placed,
+      ...structureStamps(placed, structureId, drawDefinition),
       { op: 'stampUpdatedAt', entity: 'structure', id: structureId },
       { op: 'stampUpdatedAt', entity: 'drawDefinition', id: drawDefinition.drawId },
     ];
@@ -953,8 +974,13 @@ function recordedPlanOps(args: PlanArgs, drawDefinition: DrawDefinition, seatObl
   // the first direction: the winner's position joins the next matchUp's, which v1 stores ascending
   const placing = placedDirection(view, args.route, write, retainedRelayDirection(args, unwound));
   const winner = placing?.winner;
-  const placed = winnerPlacementOps(view, args.route, write, winner);
+  // a recorded exit waiting for this winner is awarded here
+  const placed = winnerPlacementOps(view, args.route, write, winner, true);
   const linkedStamp = linkedWinnerStamp(view, placed);
+  // the awarded exit's own loser crosses their link in v1's settle pass, after this call's loser is placed
+  const crossing = waitingLoserOps(view, args.route, write, winner, true);
+  const crossingCarry = crossingCarryOps(view, write, crossing, request.flags.propagateExitStatus);
+  if (!crossingCarry) return { abstain: 'exit' };
   ops.push(...placed, ...removedOps(view, args.route, write, carryOf(args)));
   // a plain loser arrival: the loser on the seat the link feeds. The matchUp they land in is not stamped: its stored
   // object does not change (the write is on the structure's assignments), so it is not a touched entity (F2 (i), and v1).
@@ -1086,6 +1112,12 @@ function recordedPlanOps(args: PlanArgs, drawDefinition: DrawDefinition, seatObl
         .map((id) => ({ op: 'stampUpdatedAt', entity: 'structure', id }))
     : [];
   const arrivalReturns = arrivalReturnOps(arrival);
+  // an exit held beside a BYE this call places is sent on with its position in v1's settle pass
+  const heldSent = heldExitSentOps(
+    view,
+    () => [...ops, ...seated, ...doubleExitSeated, ...producedExit],
+    request.matchUpStatus,
+  );
   ops.push(
     ...seated.filter((op) => op.op !== 'announcePositionAssignments'),
     ...initialLineUps,
@@ -1093,12 +1125,15 @@ function recordedPlanOps(args: PlanArgs, drawDefinition: DrawDefinition, seatObl
     ...lineUps,
     ...seated.filter((op) => op.op === 'announcePositionAssignments'),
     ...arrivalReturns,
+    ...crossing,
+    ...crossingCarry,
     ...carried.relay,
     ...landing,
     ...converging,
     ...doubleExitSeated,
     ...producedExit,
     ...(seatOps?.after ?? []),
+    ...heldSent.ops,
     ...linkedStamp,
     ...structureStamps(
       [...unwound, ...seated, ...carried.landing, ...converging, ...doubleExitSeated, ...producedExit],
@@ -1110,6 +1145,8 @@ function recordedPlanOps(args: PlanArgs, drawDefinition: DrawDefinition, seatObl
     ...tallyStamps,
     { op: 'stampUpdatedAt', entity: 'drawDefinition', id: drawDefinition.drawId },
   );
+  // the BYE placed beside the exit sent on keeps the exit's scored time for v1's `reconcileScoredTimes`
+  keepHeldScoredTime(ops, heldSent.holderId);
   // a relabel where the winner stands whose carry proceeds returns v1's direction context too (`relabelWithoutDirection`)
   const carriedOn = carriedDirectionContext(args, carried.landing);
   // The convergence writes a fresh produced exit into the released landing. v1's scored-time reconciliation then

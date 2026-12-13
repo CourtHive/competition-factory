@@ -1,6 +1,7 @@
 import { changedProvenanceRefusal, unmigratedProvenanceRefusal } from '@Mutate/matchUps/outcome/provenanceWrite';
 import { callStatusReasons, readStatusReasonsInput } from '@Mutate/matchUps/matchUpStatus/sideStatusCodes';
 import { recordSettleEvent, withoutSettleTelemetry } from '@Mutate/matchUps/matchUpStatus/settleTelemetry';
+import { inheritedMatchUpFormat, inheritedMatchUpType } from '@Query/hierarchical/inheritedMatchUpFormat';
 import { FORWARD_SETTLE_EXHAUSTED } from '@Mutate/matchUps/matchUpStatus/settleForwardConsequences';
 import { resolveRotatingPartnerOutcome } from '@Query/drawDefinition/resolveRotatingPartnerOutcome';
 import { checkMatchUpFormatApplication } from '@Mutate/matchUps/matchUpFormat/applyMatchUpFormat';
@@ -19,6 +20,7 @@ import { forceProvenanceWrite } from '@Mutate/matchUps/outcome/forceProvenanceWr
 import { getDeciderSnapshot } from '@Mutate/matchUps/matchUpStatus/reconcileDecider';
 import { missingRoundNumberRefusal } from '@Mutate/matchUps/matchUpStatus/missingRoundNumberRefusal';
 import { settleAfterWrite } from '@Mutate/matchUps/matchUpStatus/settleAfterWrite';
+import { resolveTieFormat } from '@Query/hierarchical/tieFormats/resolveTieFormat';
 import { matchUpWillNeverBePlayed } from '@Helpers/scheduling/schedulePredicates';
 import { withAssignmentWrites } from '@Mutate/matchUps/outcome/assignmentNotices';
 import { withOutcomeWriterNotices } from '@Mutate/matchUps/outcome/resultNotices';
@@ -33,6 +35,7 @@ import { isPartialDualScore } from '@Scoring/analysis/isPartialDualScore';
 import { tiebreakPointsWarnings } from '@Scoring/analysis/validateScore';
 import { getMatchUpFormat } from '@Query/hierarchical/getMatchUpFormat';
 import { dualTeams } from '@Mutate/matchUps/score/clearDualLineResults';
+import { annotateScoreSets } from '@Query/matchUps/addMatchUpContext';
 import { decideOutcomeV2 } from '@Mutate/matchUps/outcome/decide';
 import { decorateResult } from '@Functions/global/decorateResult';
 import { getMatchUpsMap } from '@Query/matchUps/getMatchUpsMap';
@@ -67,7 +70,7 @@ import {
   INVALID_WINNING_SIDE,
   SETTLE_BOUND_REACHED,
 } from '@Constants/errorConditionConstants';
-import { DrawDefinition, Event, MatchUp, Set as SetType, Tournament } from '@Types/tournamentTypes';
+import { DrawDefinition, Event, MatchUp, Set as SetType, Structure, Tournament } from '@Types/tournamentTypes';
 import { POLICY_TYPE_SCORING, POLICY_TYPE_ROUND_ROBIN_TALLY } from '@Constants/policyConstants';
 import type { CopyFinish, RecordCopy } from '@Mutate/matchUps/outcome/types';
 import { DRAW_DEFINITION, MATCHUP_ID } from '@Constants/attributeConstants';
@@ -741,9 +744,49 @@ function recordedScoreWarnings({
   matchUpId: string;
   event?: Event;
 }): ResultWarning[] {
-  const { matchUp } = findDrawMatchUp({ drawDefinition, matchUpId, event, inContext: true });
-  if (!matchUp || matchUp.matchUpType === TEAM) return [];
-  return tiebreakPointsWarnings(matchUp.score?.sets, matchUp.matchUpFormat);
+  const matchUpsMap = getMatchUpsMap({ drawDefinition });
+  const { matchUp, structure } = findDrawMatchUp({ drawDefinition, matchUpsMap, matchUpId, inContext: false });
+  if (!matchUp) return [];
+  // the format and type are inherited from where they are stored (`inheritedMatchUpFormat`); nothing is hydrated
+  const collectionDefinition = lineCollection({ drawDefinition, matchUpsMap, structure, matchUp, event });
+  const inheritance = { collectionDefinition, drawDefinition, structure, matchUp, event };
+  const inheritedType = inheritedMatchUpType(inheritance);
+  if ((stored(matchUp.matchUpType) ?? inheritedType) === TEAM) return [];
+  const inheritedFormat = inheritedMatchUpFormat(inheritance);
+  // a format stored on the matchUp is the one read, a line's too; a dual has none of its own
+  const matchUpFormat = stored(matchUp.matchUpFormat) ?? (inheritedType === TEAM ? undefined : inheritedFormat);
+  // the sets as a matchUp in context carries them: in order, a tiebreak-only set's points in its tiebreak fields
+  const recorded = { score: makeDeepCopy(matchUp.score, false, true) };
+  if (inheritedFormat && recorded.score?.scoreStringSide1) annotateScoreSets(recorded, inheritedFormat);
+  return tiebreakPointsWarnings(recorded.score?.sets, matchUpFormat);
+}
+
+/** a stored attribute as a matchUp in context carries it: an empty one is not carried */
+const stored = <T>(value: T | null | undefined | ''): T | undefined => (value || undefined) as T | undefined;
+
+/** a TEAM line's collection: from its own tieFormat, else its dual's, which falls back to the structure, draw, event */
+function lineCollection({
+  drawDefinition,
+  matchUpsMap,
+  structure,
+  matchUp,
+  event,
+}: {
+  drawDefinition: DrawDefinition;
+  matchUpsMap?: MatchUpsMap;
+  structure?: Structure;
+  matchUp: MatchUp;
+  event?: Event;
+}) {
+  if (!matchUp.collectionId) return undefined;
+  const ownFormat = !!(matchUp.tieFormat ?? matchUp.tieFormatId);
+  const dual = ownFormat
+    ? undefined
+    : matchUpsMap?.drawMatchUps.find((candidate) =>
+        candidate.tieMatchUps?.some((line) => line.matchUpId === matchUp.matchUpId),
+      );
+  const { tieFormat } = resolveTieFormat({ matchUp: dual ?? matchUp, drawDefinition, structure, event });
+  return tieFormat?.collectionDefinitions?.find((definition) => definition.collectionId === matchUp.collectionId);
 }
 
 /**
