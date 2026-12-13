@@ -1,89 +1,87 @@
 {
-  "release": "v7.50.0",
-  "commit": "6a44786657adfc47825fa4634f94bc2affd805cc",
-  "measured": "2026-11-26",
+  "release": "v8.1.2",
+  "commit": "e25036c4948ba0ca208dcd9b1de3c83b531bce58",
+  "measured": "2026-12-13",
   "fixtures": {
     "syncEngine + governors.queryGovernor": {
-      "raw": 2696175,
-      "gzip": 759808
+      "raw": 2831300,
+      "gzip": 800227
     },
     "tournamentEngine": {
-      "raw": 2696178,
-      "gzip": 759846
+      "raw": 2831303,
+      "gzip": 800169
     },
     "syncEngine": {
-      "raw": 69376,
-      "gzip": 21840
+      "raw": 78281,
+      "gzip": 25069
     },
     "syncEngine + queryGovernor": {
-      "raw": 839646,
-      "gzip": 254748
+      "raw": 909554,
+      "gzip": 277089
     },
     "scoreGovernor + tools + fixtures": {
-      "raw": 692513,
-      "gzip": 211315
+      "raw": 694424,
+      "gzip": 218931
     },
     "scoreGovernor + tools/scoring subpath + fixtures": {
-      "raw": 472144,
-      "gzip": 141663
+      "raw": 464459,
+      "gzip": 145537
+    },
+    "finishing-rounds subpath": {
+      "raw": 6294,
+      "gzip": 2646
     },
     "tools/draws subpath": {
-      "raw": 9879,
-      "gzip": 3937
+      "raw": 10169,
+      "gzip": 4024
     },
     "tools/entries subpath": {
-      "raw": 10387,
-      "gzip": 3886
+      "raw": 11367,
+      "gzip": 4272
     },
     "tools/formats subpath": {
-      "raw": 33968,
-      "gzip": 11720
+      "raw": 37302,
+      "gzip": 12843
     },
     "tools/matchUps subpath": {
-      "raw": 277528,
-      "gzip": 83873
+      "raw": 284211,
+      "gzip": 88830
     },
     "tools/officiating subpath": {
       "raw": 1376,
       "gzip": 749
     },
     "tools/publishing subpath": {
-      "raw": 3072,
-      "gzip": 1371
+      "raw": 1216,
+      "gzip": 721
     },
     "tools/rankings subpath": {
-      "raw": 76060,
-      "gzip": 23195
+      "raw": 65458,
+      "gzip": 22825
     },
     "tools/sanctioning subpath": {
-      "raw": 2888,
-      "gzip": 1348
+      "raw": 2947,
+      "gzip": 1366
     },
     "tools/scoring subpath": {
-      "raw": 154454,
-      "gzip": 48851
+      "raw": 159848,
+      "gzip": 50782
     },
     "tools/seasons subpath": {
-      "raw": 124999,
-      "gzip": 39281
-    },
-    "TMX import union": {
-      "raw": 2844428,
-      "gzip": 802603
-    },
-    "syncEngine + governors subpath namespace": {
-      "raw": 839646,
-      "gzip": 254746
-    },
-    "finishing-rounds subpath": {
-      "raw": 6071,
-      "gzip": 2555,
-      "seeded": "2026-11-30"
+      "raw": 113282,
+      "gzip": 38347
     },
     "tools/standings subpath": {
-      "raw": 8692,
-      "gzip": 3229,
-      "seeded": "2026-12-04"
+      "raw": 8727,
+      "gzip": 3237
+    },
+    "TMX import union": {
+      "raw": 2986031,
+      "gzip": 850742
+    },
+    "syncEngine + governors subpath namespace": {
+      "raw": 909556,
+      "gzip": 277089
     }
   }
 }
