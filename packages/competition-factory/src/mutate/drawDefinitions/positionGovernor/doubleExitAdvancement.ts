@@ -175,8 +175,9 @@ export function doubleExitAdvancement<
   // THE CALL'S SCORE STAYS ON THE MATCHUP IT WAS ENTERED ON. Every write below spreads these params into
   // `modifyMatchUpScore` for ANOTHER matchUp (the produced exit, a convergence, a carry), so a score the double exit's
   // call carried, even an empty one, was written onto the produced exit too (a DEFAULTED kept it; a WALKOVER blanked
-  // it). The double exit's own score is written by `setMatchUpState` before the cascade runs.
-  const { score: _callScore, ...params } = args;
+  // it). The double exit's own score is written by `setMatchUpState` before the cascade runs. A format the call
+  // carried is the entered matchUp's for the same reason: it was copied onto the produced exit's matchUp.
+  const { score: _callScore, matchUpFormat: _callFormat, ...params } = args as T & { matchUpFormat?: string };
   const { tournamentRecord, appliedPolicies, drawDefinition, matchUpsMap, targetData, structure, event } = params;
   const stack = 'doubleExitAdvancement';
 

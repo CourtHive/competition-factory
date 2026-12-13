@@ -126,6 +126,13 @@ const ready = () =>
       matchUp.sides?.filter((side: any) => side.participantId).length === 2,
   );
 
+// with and without exit propagation, and with a format submitted beside the reasons
+const VARIANTS: [true | undefined, string | undefined][] = [
+  [undefined, undefined],
+  [true, undefined],
+  [true, 'SET1-S:4/TB7'],
+];
+
 describe.each([
   [SINGLE_ELIMINATION, 8],
   [ROUND_ROBIN, 8],
@@ -148,14 +155,15 @@ describe.each([
       const prepared = structuredClone(tournamentEngine.getTournament().tournamentRecord);
       const linked = !!source.loserMatchUpId;
       for (const [label, outcome, exitWithSideReason] of OUTCOMES)
-        for (const propagateExitStatus of [undefined, true]) {
+        for (const [propagateExitStatus, matchUpFormat] of VARIANTS) {
           const params = {
             outcome: outcome(1 + (guard % 2)),
             matchUpId: source.matchUpId,
             propagateExitStatus,
+            matchUpFormat,
             drawId,
           };
-          const context = `${label} round ${source.roundNumber} propagateExitStatus ${propagateExitStatus}`;
+          const context = `${label} round ${source.roundNumber} propagateExitStatus ${propagateExitStatus} format ${matchUpFormat}`;
           const read = play(prepared, params, true);
           const own = play(prepared, params, false);
           expect(own.result, context).toEqual(read.result);
