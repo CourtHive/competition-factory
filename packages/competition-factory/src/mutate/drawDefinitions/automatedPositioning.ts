@@ -3,7 +3,7 @@ import { chosenParticipantsRefusal, narrowEntriesToChosen } from '@Query/drawDef
 import { positionUnseededParticipants } from '@Mutate/matchUps/drawPositions/positionUnseededParticipants';
 import { positionQualifiers, getQualifiersData } from '@Mutate/matchUps/drawPositions/positionQualifiers';
 import { getSeedPattern, getValidSeedBlocks, SeedBlockInfo } from '@Query/drawDefinition/seedGetter';
-import { disableNotifications, enableNotifications } from '@Global/state/globalState';
+import { suspendNotifications } from '@Global/state/globalState';
 import { positionSeedBlocks } from '@Mutate/matchUps/drawPositions/positionSeeds';
 import { getPositionAssignments } from '@Query/drawDefinition/positionsGetter';
 import { positionByes } from './positionGovernor/byePositioning/positionByes';
@@ -96,13 +96,13 @@ type ByeAndSeedPositioningArgs = {
 };
 
 // Helper functions to reduce complexity
-function handleErrorCondition(result: ResultType, applyPositioning: boolean) {
-  if (!applyPositioning) enableNotifications();
+function handleErrorCondition(result: ResultType, resumeNotifications?: () => void) {
+  resumeNotifications?.();
   return decorateResult({ result, stack: 'automatedPositioning' });
 }
 
-function handleSuccessCondition(result: typeof SUCCESS, applyPositioning: boolean) {
-  if (!applyPositioning) enableNotifications();
+function handleSuccessCondition(result: typeof SUCCESS, resumeNotifications?: () => void) {
+  resumeNotifications?.();
   return result;
 }
 
@@ -566,8 +566,11 @@ function positionStructureEntries(params: AutomatedPositioningArgs): AutomatedPo
 
   const positioningReport: PositioningReportEntry[] = [];
 
+  // the composition alone works on a copy: its notices are not the record's, and it leaves notifications as it
+  // found them, so a caller that had disabled them still has them disabled after the call
+  let resumeNotifications: (() => void) | undefined;
   if (!applyPositioning) {
-    disableNotifications();
+    resumeNotifications = suspendNotifications();
     drawDefinition = makeDeepCopy(drawDefinition, false, true);
   }
 
@@ -578,9 +581,9 @@ function positionStructureEntries(params: AutomatedPositioningArgs): AutomatedPo
     entries,
     error: initialError,
   } = getInitialData(params, drawDefinition, structureId, event);
-  if (initialError) return handleErrorCondition({ error: initialError }, applyPositioning);
+  if (initialError) return handleErrorCondition({ error: initialError }, resumeNotifications);
 
-  if (!entries?.length && !qualifiersCount) return handleSuccessCondition({ ...SUCCESS }, applyPositioning);
+  if (!entries?.length && !qualifiersCount) return handleSuccessCondition({ ...SUCCESS }, resumeNotifications);
 
   seedUnpositionedStructure({ ...params, appliedPolicies, drawDefinition, structure });
 
@@ -602,7 +605,7 @@ function positionStructureEntries(params: AutomatedPositioningArgs): AutomatedPo
     structure,
     random,
   });
-  if (seedBlockInfo.error) return handleErrorCondition(seedBlockInfo, applyPositioning);
+  if (seedBlockInfo.error) return handleErrorCondition(seedBlockInfo, resumeNotifications);
   const { validSeedBlocks } = seedBlockInfo;
 
   positioningReport.push({ validSeedBlocks });
@@ -639,7 +642,7 @@ function positionStructureEntries(params: AutomatedPositioningArgs): AutomatedPo
       positioningReport,
       random,
     });
-    if (waterfallResult?.error) return handleErrorCondition({ error: waterfallResult.error }, applyPositioning);
+    if (waterfallResult?.error) return handleErrorCondition({ error: waterfallResult.error }, resumeNotifications);
     unseededByePositions = waterfallResult.unseededByePositions;
   } else {
     const nonWaterfallResult = handleNonWaterfall({
@@ -664,7 +667,8 @@ function positionStructureEntries(params: AutomatedPositioningArgs): AutomatedPo
       positioningReport,
       random,
     });
-    if (nonWaterfallResult?.error) return handleErrorCondition({ error: nonWaterfallResult.error }, applyPositioning);
+    if (nonWaterfallResult?.error)
+      return handleErrorCondition({ error: nonWaterfallResult.error }, resumeNotifications);
     unseededByePositions = nonWaterfallResult.unseededByePositions;
   }
 
@@ -694,7 +698,7 @@ function positionStructureEntries(params: AutomatedPositioningArgs): AutomatedPo
     conflicts,
     random,
   });
-  if (qualifiersResult?.error) return handleErrorCondition({ error: qualifiersResult.error }, applyPositioning);
+  if (qualifiersResult?.error) return handleErrorCondition({ error: qualifiersResult.error }, resumeNotifications);
 
   const { positionAssignments } = getPositionAssignments({
     drawDefinition,
@@ -703,7 +707,7 @@ function positionStructureEntries(params: AutomatedPositioningArgs): AutomatedPo
 
   modifyDrawNotice({ drawDefinition, structureIds: [structureId] });
 
-  if (!applyPositioning) enableNotifications();
+  resumeNotifications?.();
 
   const seedAssignments = structure.seedAssignments;
   return { positionAssignments, seedAssignments, conflicts, ...SUCCESS, positioningReport };
