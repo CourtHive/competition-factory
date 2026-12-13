@@ -294,12 +294,16 @@ it.each([
   expect(counts.planned - before).toBeGreaterThanOrEqual(48);
 });
 
-it('COMPASS, where the seat the loser crosses to has a loser link of its own, is planned as one placement', () => {
-  const before = counts.planned;
-  compare(COMPASS, 16, true, false);
-  compare(COMPASS, 32, true, false);
-  expect(counts.planned - before).toBeGreaterThanOrEqual(48);
-});
+// eight structures, each call compared on a copy of the whole record: its own timeout under coverage
+it.each([16, 32])(
+  'COMPASS of %s, where the seat the loser crosses to has a loser link of its own, is planned as one placement',
+  (drawSize) => {
+    const before = counts.planned;
+    compare(COMPASS, drawSize, true, false);
+    expect(counts.planned - before).toBeGreaterThanOrEqual(24);
+  },
+  120_000,
+);
 
 it('FIRST_ROUND_LOSER_CONSOLATION is planned, an exit its own loser carries across the link included', () => {
   compare(FIRST_ROUND_LOSER_CONSOLATION, 16, true, false);
