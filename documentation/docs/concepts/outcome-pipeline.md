@@ -1468,7 +1468,10 @@ call to still run: on a copy where the call is recorded, and on the stored recor
   `allowChangePropagation`) is the swap above with the exit's write, and the same carry rule on the seat the old loser
   held, relabelled to the new loser: a played result swapped to an exit carries it there, one exit swapped to the
   other rewrites the carry where it stands, the same exit swapped to the other side leaves it (the entry is the
-  seat's), and with no propagation the relabel and the write alone. Stay v1's: a carry the awardee or the carrier has
+  seat's), and with no propagation the relabel and the write alone. Where the old loser passed a BYE beside that seat
+  into a clean matchUp, the new loser takes their place past it: a swap to an exit carries it through the BYE to land
+  where a fresh carry does, and a swap that carries nothing (a played result, a retirement that is not propagated) is
+  the exchange of positions alone (`plannedSwapPastBye.test.ts`). Stay v1's: a carry the awardee or the carrier has
   played on from, a carry that converged or was carried past, a loser kept out of a feed, a DEFAULTED under
   `incompleteAssignmentsOnDefault`, a swap away from a carried exit (its withdrawal from the seat the new loser takes),
   and a swap whose seat holds anything but this matchUp's own carry.

@@ -12,6 +12,7 @@ import {
   directedBothSides,
   directsElsewhere,
   exitWriteIsV1s,
+  propagatesSingleExit,
 } from './planShared';
 
 // constants and types
@@ -138,6 +139,9 @@ export function relabelledExit(args: ExitReasonArgs): boolean {
   )
     return true;
   if (retirementClaimsStand(args) || heldLoserByeClaims(args)) return true;
+  // a swap that carries nothing (a played result, or a retirement that is not propagated), its new loser taking the
+  // old loser's place past a BYE into a clean matchUp: the exchange of positions is all there is (`swapOps`)
+  if (args.route === 'swap' && !propagatesSingleExit(request) && passedByeIsClean(view)) return true;
   return (
     targets.loserMatchUpStatus === TO_BE_PLAYED &&
     !targets.loserMatchUpHasResult &&
@@ -229,5 +233,17 @@ function arrivalsRefreshed(
         !!entry.previousMatchUpStatus &&
         entry.previousMatchUpStatus !== matchUpStatus,
     ),
+  );
+}
+
+/** the loser's seat is beside a BYE they passed into a clean matchUp, and their BYE-held matchUp holds nothing else */
+function passedByeIsClean({ targets }: OutcomeView): boolean {
+  return (
+    targets.loserMatchUpStatus === BYE &&
+    !!targets.loserTargetSeat?.opponentBye &&
+    !targets.loserMatchUpHasResult &&
+    !targets.loserMatchUpCarriesExit &&
+    !targets.loserMatchUpRecord?.provenance &&
+    !!(targets.loserThroughBye ?? targets.loserByePassage?.through)
   );
 }
