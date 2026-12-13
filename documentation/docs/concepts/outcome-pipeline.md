@@ -826,7 +826,8 @@ call to still run: on a copy where the call is recorded, and on the stored recor
   `swapWinnerLoser`: in the source structure the two positions are exchanged in every later round
   that holds either (each announced as `swapWinnerLoser`, before the score), a decided matchUp's
   winner carried across the re-sort, and nothing is placed or removed. It is owned when the result is a
-  played one before and after, and no matchUp on the path holds an exit or exit provenance. Downstream,
+  played one before and after; a matchUp on the path holding an exit or an exit's receipt is relabelled
+  with the rest (`plannedSwapOverExitPath.test.ts`). Downstream,
   in each structure downstream of the matchUp (its structure's links from its round on, then every
   link out of each structure reached, as v1's `getDownstreamStructureIds` walks them), the two
   participants' seats change identity (`relabelPosition`), every result there kept; a structure
