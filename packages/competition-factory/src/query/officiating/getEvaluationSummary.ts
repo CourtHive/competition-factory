@@ -33,6 +33,11 @@ export function getEvaluationSummary({ officialRecord, policyName, approvedOnly 
   if (approvedOnly) {
     evaluations = evaluations.filter((e) => e.status === 'APPROVED');
   }
+  // A named policy filters the summary as a whole, as getEvaluations does: count, average, latest and threshold are
+  // all about that policy's evaluations. Applied after it, an unrelated evaluation could pass a failing official.
+  if (policyName) {
+    evaluations = evaluations.filter((e) => e.policyName === policyName);
+  }
 
   if (evaluations.length === 0) {
     return {
@@ -58,7 +63,7 @@ export function getEvaluationSummary({ officialRecord, policyName, approvedOnly 
   if (policyName) {
     const policy = officialRecord.evaluationPolicies.find((p) => p.policyName === policyName);
     if (policy) {
-      const policyEvals = evaluations.filter((e) => e.policyName === policyName);
+      const policyEvals = evaluations;
       if (policyEvals.length > 0) {
         summary.sectionAverages = policy.sections.map((section) => {
           const criterionIds = new Set(section.criteria.map((c) => c.criterionId));
