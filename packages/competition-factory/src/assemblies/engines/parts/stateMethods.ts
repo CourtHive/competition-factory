@@ -1,4 +1,5 @@
 import { getRecordLinkedTournamentIds } from '@Acquire/getRecordLinkedTournamentIds';
+import { readOnlyView } from '@Tools/readOnlyView';
 import { makeDeepCopy } from '@Tools/makeDeepCopy';
 import {
   getTournamentId,
@@ -7,6 +8,7 @@ import {
   setTournamentRecord as globalSetTournamentRecord,
   getTournamentRecord,
   setTournamentId,
+  getDevContext,
 } from '@Global/state/globalState';
 
 // constants and types
@@ -14,13 +16,29 @@ import { INVALID_OBJECT, INVALID_RECORDS, INVALID_VALUES } from '@Constants/erro
 import type { ResultType, TournamentRecords } from '@Types/factoryTypes';
 import type { Tournament } from '@Types/tournamentTypes';
 
+/**
+ * A record the engine holds, handed to a reader without a copy: behind a write-refusing view when the
+ * `readOnlyGuard` dev context is on, as it is otherwise. See `getTournament` / `getState` `readOnly`.
+ */
+function readOnly<T>(value: T): T {
+  return getDevContext({ readOnlyGuard: true }) ? readOnlyView(value) : value;
+}
+
 type GetStateArgs = {
   convertExtensions?: boolean;
   removeExtensions?: boolean;
+  /**
+   * The records as the engine holds them, without a deep copy. The caller must not write into them (the
+   * `readOnlyGuard` dev context makes a write throw). With `convertExtensions` or `removeExtensions` the records are
+   * transformed, so they are copied as without `readOnly`.
+   */
+  readOnly?: boolean;
 };
-export function getState({ convertExtensions, removeExtensions }: GetStateArgs) {
+export function getState({ convertExtensions, removeExtensions, readOnly: noCopy }: GetStateArgs) {
   const tournamentRecords = getTournamentRecords();
   const tournamentId = getTournamentId();
+  if (noCopy && !convertExtensions && !removeExtensions)
+    return { tournamentId, tournamentRecords: readOnly(tournamentRecords) };
   return {
     tournamentId,
     tournamentRecords: makeDeepCopy(tournamentRecords, convertExtensions, false, removeExtensions),
@@ -31,6 +49,8 @@ type GetTournamentArgs = {
   convertExtensions?: boolean;
   removeExtensions?: boolean;
   tournamentId: string | undefined;
+  /** The record as the engine holds it, without a deep copy; see `GetStateArgs.readOnly`. */
+  readOnly?: boolean;
 };
 
 export function getTournament(params?: GetTournamentArgs) {
@@ -38,6 +58,8 @@ export function getTournament(params?: GetTournamentArgs) {
   const tournamentId = params?.tournamentId ?? getTournamentId();
   if (typeof tournamentId !== 'string') return {};
   const tournamentRecord = getTournamentRecord(tournamentId);
+  if (params?.readOnly && !convertExtensions && !removeExtensions)
+    return { tournamentRecord: readOnly(tournamentRecord) };
   return {
     tournamentRecord: makeDeepCopy(tournamentRecord, convertExtensions, false, removeExtensions),
   };

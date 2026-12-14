@@ -92,6 +92,16 @@ export type TournamentRecords = {
   [key: string]: Tournament;
 };
 
+/** A value no part of which may be written: what a `readOnly` engine read returns. */
+export type DeepReadonly<T> = T extends (...args: never[]) => unknown
+  ? T
+  : T extends object
+    ? { readonly [K in keyof T]: DeepReadonly<T[K]> }
+    : T;
+
+/** A tournament record read with `getTournament({ readOnly: true })`: the engine's own, not a copy. */
+export type ReadonlyTournament = DeepReadonly<Tournament>;
+
 export type CheckInOutParticipantArgs = {
   tournamentRecord: Tournament;
   drawDefinition: DrawDefinition;
