@@ -1,5 +1,6 @@
 import { governingSetFormat } from '@Helpers/matchUpFormatCode/numberedSets';
 import { withoutZeroZeroTiebreak } from '@Helpers/matchUpFormatCode/setRules/tiebreakSetShape';
+import { tiebreakSetGames } from '@Helpers/matchUpFormatCode/setRules/tiebreakAtRules';
 import { finalSetGoverns } from '@Helpers/matchUpFormatCode/aggregateDecider';
 import { parse } from '@Helpers/matchUpFormatCode/parse';
 import { isNumeric } from '@Tools/numeric';
@@ -7,6 +8,7 @@ import { isNumeric } from '@Tools/numeric';
 // constants and types
 import { ErrorType, MISSING_VALUE } from '@Constants/errorConditionConstants';
 import type { MatchUpStatusUnion, Set as ScoreSet } from '@Types/tournamentTypes';
+import type { SetFormatStructure } from '@Types/scoring/types';
 import {
   ABANDONED,
   DEAD_RUBBER,
@@ -93,6 +95,14 @@ export function generateScoreString(
       return `[${tiebreakScore.join('-')}]`;
     }
 
+    // A tiebreak IN PLAY: games level at the tiebreak, its points so far on the set as the game in play's
+    const live = livePoints(currentSet, format);
+    if (live) {
+      const games = reverseScores ? [side2Score, side1Score] : [side1Score, side2Score];
+      const points = reverseScores ? [live[1], live[0]] : live;
+      return `${games.join('-')} (${points.join('-')})`;
+    }
+
     // the low tiebreak score is printed only when it is known: both sides recorded, or only the set loser's side.
     // With only the set winner's side recorded (and no autoComplete) the low score is unknown and nothing is printed.
     const { lowTiebreakScore, lowTiebreakSide } = lowTiebreak({ t1, t2, side1Score, side2Score });
@@ -111,6 +121,28 @@ export function generateScoreString(
     if (['-', ' '].includes(scoreString)) scoreString = '';
     return scoreString;
   }
+}
+
+/**
+ * The points of a tiebreak IN PLAY, or `undefined`: a set standing level where its format plays the tiebreak (6-6 in a
+ * set to six, 5-5 at `@5`), with both sides' points so far recorded as the set's point scores — as the scoring kernel
+ * keeps them until the tiebreak is won and the set becomes 7-6. They print beside the games, `6-6 (3-2)`, because a
+ * level set with no points shown reads as a set not yet at its tiebreak. Point scores anywhere else are a game in
+ * play, which a score string does not show.
+ */
+function livePoints(set: ScoreSet, format?: SetFormatStructure): [number, number] | undefined {
+  const { side1Score, side2Score, side1PointScore, side2PointScore } = set;
+  if (!isNumeric(side1Score) || side1Score !== side2Score) return undefined;
+  if (!isNumeric(side1PointScore) || !isNumeric(side2PointScore)) return undefined;
+  if (!format?.tiebreakFormat || format.timed) return undefined;
+  const { setTo, tiebreakAt, noTiebreak } = format;
+  const games = tiebreakSetGames({
+    setTo,
+    noTiebreak,
+    tiebreakAt: typeof tiebreakAt === 'number' ? tiebreakAt : undefined,
+  });
+  if (games?.loser !== side1Score) return undefined;
+  return [Number(side1PointScore), Number(side2PointScore)];
 }
 
 function getOutcomeString({ matchUpStatus }: { matchUpStatus?: MatchUpStatusUnion }) {

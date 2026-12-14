@@ -178,6 +178,7 @@ export {
   getMatchWinner,
   calculateComplement,
   shouldShowTiebreak,
+  tiebreakInPlay,
   buildSetScore,
 } from './formatRules';
 export {

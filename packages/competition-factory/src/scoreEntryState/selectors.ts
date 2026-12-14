@@ -55,7 +55,9 @@ import {
 } from './model';
 import {
   getSetFormatForIndex,
+  liveTiebreakRefusal,
   shouldShowTiebreak,
+  tiebreakInPlay,
   isSetTiebreakOnly,
   matchUpConfigFor,
   isMatchComplete,
@@ -234,14 +236,22 @@ function setError(
 ): ScoreEntryIssue | undefined {
   if (tiebreakOutstanding(model, index)) return undefined;
 
+  // A tiebreak in play: its points are judged as points still in play, and the level games by themselves
+  const live = tiebreakLive(model, index);
+  if (live) {
+    const refusal = liveTiebreakRefusal(index, { side1: entry.tiebreak1, side2: entry.tiebreak2 }, config);
+    if (refusal) return { code: INVALID_SET, setIndex: index, message: refusal };
+  }
+  const judged: SetEntry = live ? { side1: entry.side1, side2: entry.side2 } : entry;
+
   // A single timed 0–0 cannot be completed. Ask the factory for its completion refusal,
   // while a chosen non-completed ending still records the unfinished score as before.
-  const allowIncomplete = resolveEnding(model).hasEnding || !scorelessSingleTimedSet(entry, index, config);
+  const allowIncomplete = resolveEnding(model).hasEnding || !scorelessSingleTimedSet(judged, index, config);
   const format = getSetFormatForIndex(index, config);
   const set =
     format?.timed && format.tiebreakFormat
-      ? toFactorySet(entry, index, config)
-      : strictSetShape(entry, isSetTiebreakOnly(format));
+      ? toFactorySet(judged, index, config)
+      : strictSetShape(judged, isSetTiebreakOnly(format));
   const { isValid, error: message } = validateSetScore(
     set,
     model.matchUpFormat,
@@ -399,7 +409,18 @@ function strictSetShape(entry: SetEntry, tiebreakOnly: boolean): Record<string, 
  */
 export function tiebreakOutstanding(model: ScoreEntryModel, index: number): boolean {
   const entry = model.sets[index];
-  return tiebreakApplies(model, index) && (entry.tiebreak1 === undefined || entry.tiebreak2 === undefined);
+  const calledFor = tiebreakApplies(model, index) || tiebreakLive(model, index);
+  return calledFor && (entry.tiebreak1 === undefined || entry.tiebreak2 === undefined);
+}
+
+/**
+ * Whether the set's games stand where its tiebreak is played — 6-6 in a set to six — so the tiebreak is IN PLAY and
+ * its cells take the points so far. Unlike `tiebreakApplies`, no result is owed: a level set has
+ * no winner, so no points are missing and nothing is derived.
+ */
+function tiebreakLive(model: ScoreEntryModel, index: number): boolean {
+  const entry = model.sets[index];
+  return isEntered(entry) && tiebreakInPlay(index, entry, configOf(model));
 }
 
 /** Whether one side's tiebreak points are in and the other's are not: a pair mid-keystroke. */
@@ -444,6 +465,8 @@ function tiebreakApplies(model: ScoreEntryModel, index: number): boolean {
 }
 
 function tiebreakVisible(model: ScoreEntryModel, index: number, editingSet: number | undefined): boolean {
+  // a tiebreak in play is shown whether or not its points are in: they are the score
+  if (tiebreakLive(model, index)) return true;
   if (!tiebreakApplies(model, index)) return false;
   return (
     tiebreakOutstanding(model, index) ||
