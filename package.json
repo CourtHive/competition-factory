@@ -1,7 +1,7 @@
 {
   "name": "competition-factory-workspace",
   "private": true,
-  "packageManager": "pnpm@12.26.0",
+  "packageManager": "pnpm@12.29.0",
   "description": "Workspace root for competition-factory; the package lives in packages/competition-factory",
   "license": "MIT",
   "scripts": {
@@ -30,7 +30,7 @@
     "@commitlint/cli": "21.3.0",
     "@commitlint/config-conventional": "21.3.0",
     "husky": "9.1.7",
-    "lint-staged": "17.6.3",
+    "lint-staged": "17.7.0",
     "markdownlint-cli2": "^0.24.0",
     "prettier": "3.10.2"
   }
