@@ -4,7 +4,7 @@ import { checkScoreHasValue } from '@Scoring/analysis/checkScoreHasValue';
 import { findEvent } from '@Acquire/findEvent';
 
 // constants
-import { ABANDONED, completedMatchUpStatuses } from '@Constants/matchUpStatusConstants';
+import { ABANDONED, BYE, completedMatchUpStatuses } from '@Constants/matchUpStatusConstants';
 import { INVALID_VALUES, MISSING_TOURNAMENT_RECORD } from '@Constants/errorConditionConstants';
 import { SUCCESS } from '@Constants/resultConstants';
 import { TEAM } from '@Constants/matchUpTypes';
@@ -16,12 +16,12 @@ import type { Event, Tournament } from '@Types/tournamentTypes';
 /**
  * Predicate: is this in-context matchUp one we should abandon?
  *
- * The core gate is the derived `readyToScore` flag (set in addMatchUpContext as
- * `scoringActive && hasParticipants && hasNoWinner`): both sides hold real
- * participants (BYEs excluded), the matchUp has no winningSide, and its
- * structure is active. TEAM containers and tie collection matchUps are out of
- * scope for v1. When `requireNoScore` is true (the default) matchUps that
- * already carry a partial score are left untouched.
+ * Every matchUp the tournament has not yet decided: no winningSide, not a BYE, and not already in a terminal status.
+ * A matchUp still waiting for its participants is included: the purpose is that no matchUp is left
+ * TO_BE_PLAYED, and a quarterfinal whose players never arrived is as unplayed as one whose players did. A decided
+ * matchUp is never touched, so no result is lost. TEAM containers and tie collection matchUps are out of scope for v1.
+ * When `requireNoScore` is true (the default) matchUps that already carry a partial score are left untouched; when
+ * false they are abandoned with their partial score kept.
  */
 function isAbandonable({
   matchUp,
@@ -34,10 +34,9 @@ function isAbandonable({
   drawIdSet?: ReadonlySet<string>;
   requireNoScore: boolean;
 }) {
-  if (!matchUp.readyToScore) return false;
-  // readyToScore stays true for an ABANDONED matchUp (no winner, still has
-  // participants), so exclude already-terminal statuses to stay idempotent and
-  // to never re-touch CANCELLED/ABANDONED/etc.
+  if (matchUp.winningSide || matchUp.matchUpStatus === BYE) return false;
+  // already-terminal statuses are left alone, so a second pass is idempotent and CANCELLED/ABANDONED/etc. are never
+  // re-touched
   if ((completedMatchUpStatuses as readonly HydratedMatchUp['matchUpStatus'][]).includes(matchUp.matchUpStatus))
     return false;
   if (matchUp.matchUpType === TEAM || matchUp.collectionId) return false;
@@ -52,10 +51,10 @@ function isAbandonable({
  *
  * Intended for tournaments whose draws cannot be completed (e.g. rain): rather
  * than leaving unplayed matchUps as TO_BE_PLAYED, a director marks them
- * ABANDONED in one call. Selection is driven by the derived `readyToScore`
- * state — a matchUp with assigned participants on both sides, no winningSide,
- * and an active structure — so BYEs, completed/walkover/retired matchUps, and
- * empty downstream rounds (no participants yet) are never touched.
+ * ABANDONED in one call. Every undecided matchUp is selected, including later
+ * rounds still waiting for their participants, so none is left TO_BE_PLAYED.
+ * BYEs and decided matchUps (completed, walkover, retired, ...) are never
+ * touched.
  *
  * ABANDONED is a non-directing matchUpStatus: it advances no participant, so
  * the candidate set computed up front stays valid while statuses are applied.
