@@ -4,6 +4,7 @@ import {
   DEFERRED_PAYLOAD,
   getCapturedStamps,
   getPayloads,
+  hasTopic,
   markModified,
 } from '@Global/state/globalState';
 import { dropStaleStatusReasons } from '@Mutate/matchUps/matchUpStatus/sideStatusCodes';
@@ -42,8 +43,15 @@ export type NoticeEffects = {
   readClock: (effect: ClockEffect) => number;
   addNotice: typeof addNotice;
   getCapturedStamps: typeof getCapturedStamps;
+  /** whether a notice on the topic can be delivered; absent, every topic is taken to be wanted */
+  wantsTopic?: (topic: string) => boolean;
 };
-export const liveNoticeEffects: NoticeEffects = { readClock: nowMs, addNotice, getCapturedStamps };
+export const liveNoticeEffects: NoticeEffects = {
+  readClock: nowMs,
+  addNotice,
+  getCapturedStamps,
+  wantsTopic: hasTopic,
+};
 
 /**
  * The next `updatedAt` for an entity: now, or 1 ms past its previous stamp when that is already now or later, so a
@@ -578,7 +586,11 @@ export function modifyDrawNotice(
       drawDefinition,
       drawId: drawDefinition.drawId,
       structureId,
-      structureIds: changedStructureIds(drawDefinition, structureIds, effects),
+      // listed only where the notice can be delivered: with no subscriber to the topic the buffer drops it
+      structureIds:
+        effects.wantsTopic?.(MODIFY_DRAW_DEFINITION) === false
+          ? undefined
+          : changedStructureIds(drawDefinition, structureIds, effects),
     },
     topic: MODIFY_DRAW_DEFINITION,
     key: heldNoticeKey(drawDefinition.drawId, tournamentId),
