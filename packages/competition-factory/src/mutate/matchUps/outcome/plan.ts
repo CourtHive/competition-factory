@@ -473,8 +473,9 @@ const RECORDED_WHOLE = new Set<AbstainReason>([
  * RECORDED, THE WHOLE CALL (batch 3, `plan/recordedCall.ts`): the call's own plan, where the planners abstain for one of
  * those reasons, or plan ops that leave a settle pass work (`settles`: the call would abstain `settle`), is read off
  * v1's whole write on a copy of the record: the recorded ops, and nothing before them. Whole or not at all, as a
- * recorded cascade is: a recording a settle predicate still finds work on is dropped, and the plan is the one the
- * planners returned. Not for a dual planned in its line's plan.
+ * recorded cascade is. A recording is v1's write AS IT STANDS: what its settle passes left owed on it is what they
+ * leave owed on the stored record, so no settle predicate is asked of it (`asWritten`). Not for a dual planned in its
+ * line's plan.
  *
  * WITH NO CAPTURED INSTANT (a call outside the engine, `clockFree`) each stamp v1 writes reads the clock where it is
  * written. The copy's run reads it there, and the recorded ops hold the instants it was given, as data: apply reads no
@@ -500,18 +501,12 @@ function recordedWhole(args: PlanArgs, plan: OutcomePlan): OutcomePlan {
   }
   const recorded = args.recordWhole?.();
   if (!recorded) return plan;
-  // a predicate that finds work on v1's own write is answered by the passes themselves (`settledOnCopy`): only where
-  // they change nothing at all is the program marked settled, and no predicate is asked of it again
-  const settled = args.settles?.(recorded.ops)
-    ? recorded.provesSettled?.() && settledProgram(recorded.ops)
-    : recorded.ops;
-  if (!settled) return plan;
-  return { ops: settled, shape: 'local', recordedResult: recorded.written };
+  return { ops: writtenProgram(recorded.ops), shape: 'local', recordedResult: recorded.written };
 }
 
-/** the recorded program, its notices marked settled by proof (`ops.ts` `announceRecorded.settledByProof`) */
-const settledProgram = (ops: OutcomeOp[]): OutcomeOp[] =>
-  ops.map((op) => (op.op === 'announceRecorded' ? { ...op, settledByProof: true } : op));
+/** the recorded program, marked as v1's write as it stands (`ops.ts` `announceRecorded.asWritten`) */
+const writtenProgram = (ops: OutcomeOp[]): OutcomeOp[] =>
+  ops.map((op) => (op.op === 'announceRecorded' ? { ...op, asWritten: true } : op));
 
 function carriedWhole(args: PlanArgs, plan: OutcomePlan): OutcomePlan {
   if (takeAdmittedCarry() !== args.request.matchUpId) return plan;

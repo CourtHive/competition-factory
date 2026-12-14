@@ -479,11 +479,11 @@ export type OutcomeOp =
        */
       marks?: { tournamentIds: string[]; topics: string[] };
       /**
-       * SETTLED BY PROOF (`plan/recordedCall.ts` `settledOnCopy`): the call's settle passes, run once more on what this
-       * program leaves, changed nothing at all. Set only where a has-work predicate found work on the program, and the
-       * passes themselves were then asked: no predicate is asked of it again (`decide.ts` `settleSites`)
+       * AS WRITTEN (`plan.ts` `recordedWhole`): the program is the whole of v1's write for the call, its settle passes
+       * among it. Work a has-work predicate finds on what it leaves is work v1 leaves for the next call's settle, on
+       * the stored record as on the copy, so no predicate is asked of it (`decide.ts` `settleSites`)
        */
-      settledByProof?: true;
+      asWritten?: true;
       /**
        * STOPPED AT THE FORWARD BOUND (`plan/recordedCall.ts`): v1's forward settle stopped at its pass limit on the run
        * this program was read off, and the call returns its `FORWARD_SETTLE_EXHAUSTED` warning. What that pass still

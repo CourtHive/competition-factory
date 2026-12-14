@@ -4,6 +4,7 @@ import {
   DEFERRED_PAYLOAD,
   getCapturedStamps,
   getPayloads,
+  hasTopic,
   markModified,
 } from '@Global/state/globalState';
 import { dropStaleStatusReasons } from '@Mutate/matchUps/matchUpStatus/sideStatusCodes';
@@ -42,8 +43,15 @@ export type NoticeEffects = {
   readClock: (effect: ClockEffect) => number;
   addNotice: typeof addNotice;
   getCapturedStamps: typeof getCapturedStamps;
+  /** whether a notice on the topic can be delivered; absent, every topic is taken to be wanted */
+  wantsTopic?: (topic: string) => boolean;
 };
-export const liveNoticeEffects: NoticeEffects = { readClock: nowMs, addNotice, getCapturedStamps };
+export const liveNoticeEffects: NoticeEffects = {
+  readClock: nowMs,
+  addNotice,
+  getCapturedStamps,
+  wantsTopic: hasTopic,
+};
 
 /**
  * The next `updatedAt` for an entity: now, or 1 ms past its previous stamp when that is already now or later, so a
@@ -83,6 +91,41 @@ function drawUpdatedAt(drawDefinition: DrawDefinition, structureIds?: string[], 
   });
 
   return { ...SUCCESS };
+}
+
+/**
+ * Whether a draw notice can be delivered, asked once per engine call: a call raises the notice many times over, and
+ * its subscriptions do not change while it runs. The call's stamp ledger identifies it; without one, asked every time.
+ */
+let askedFor: WeakSet<object> | undefined;
+let wanted = true;
+function drawNoticeWanted(effects: NoticeEffects): boolean {
+  if (!effects.wantsTopic) return true;
+  const ledger = effects.getCapturedStamps();
+  if (!ledger) return effects.wantsTopic(MODIFY_DRAW_DEFINITION);
+  if (ledger !== askedFor) {
+    wanted = effects.wantsTopic(MODIFY_DRAW_DEFINITION);
+    askedFor = ledger;
+  }
+  return wanted;
+}
+
+/**
+ * The structures of the draw a notice reports changed: those it has just stamped (the ones named, or every structure
+ * when none is), with every structure the engine call stamped before it. A stamp means "changed in this call", so
+ * inside an engine call the last notice for a draw lists each structure the call changed so far; the buffer joins the
+ * lists of the notices it coalesces (`preserveNoticeIdentity`).
+ */
+function changedStructureIds(drawDefinition: DrawDefinition, structureIds?: string[], effects = liveNoticeEffects) {
+  const named = structureIds?.some(Boolean) ? structureIds : undefined;
+  const stamped = effects.getCapturedStamps();
+  const changed: string[] = [];
+  // one pass and one array: this runs for every notice a call raises
+  for (const structure of drawDefinition.structures ?? []) {
+    if (!structure) continue;
+    if (!named || named.includes(structure.structureId) || stamped?.has(structure)) changed.push(structure.structureId);
+  }
+  return changed;
 }
 
 /** Stamp a matchUp to mark that it has just been modified: `stampUpdatedAt`, so once per call. */
@@ -554,7 +597,15 @@ export function modifyDrawNotice(
   structureId ??= structureIds?.length === 1 ? structureIds[0] : owner?.structureId;
   drawUpdatedAt(drawDefinition, structureIds, effects);
   effects.addNotice({
-    payload: { tournamentId, eventId, drawDefinition, drawId: drawDefinition.drawId, structureId },
+    payload: {
+      tournamentId,
+      eventId,
+      drawDefinition,
+      drawId: drawDefinition.drawId,
+      structureId,
+      // listed only where the notice can be delivered: with no subscriber to the topic the buffer drops it
+      structureIds: drawNoticeWanted(effects) ? changedStructureIds(drawDefinition, structureIds, effects) : undefined,
+    },
     topic: MODIFY_DRAW_DEFINITION,
     key: heldNoticeKey(drawDefinition.drawId, tournamentId),
   });

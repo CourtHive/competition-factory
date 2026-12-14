@@ -65,6 +65,7 @@ import {
   getSetFormatForIndex,
   calculateComplement,
   shouldShowTiebreak,
+  tiebreakInPlay,
   isSetTiebreakOnly,
   matchUpConfigFor,
   isMatchComplete,
@@ -186,6 +187,15 @@ function seedEntries(sets: ScoreEntrySet[], config: MatchUpConfig): SetEntry[] {
       const atTime = Math.min(set.side1Score!, set.side2Score!);
       return { side1: atTime, side2: atTime, tiebreak1: set.side1TiebreakScore, tiebreak2: set.side2TiebreakScore };
     }
+    // A tiebreak in play keeps its points as the game in play's (`toFactorySet`); they reopen in the tiebreak cells
+    if (tiebreakInPlay(index, { side1: set.side1Score, side2: set.side2Score }, config)) {
+      return compact({
+        side1: set.side1Score,
+        side2: set.side2Score,
+        tiebreak1: livePoints(set.side1PointScore),
+        tiebreak2: livePoints(set.side2PointScore),
+      });
+    }
     return compact({
       side1: set.side1Score,
       side2: set.side2Score,
@@ -193,6 +203,13 @@ function seedEntries(sets: ScoreEntrySet[], config: MatchUpConfig): SetEntry[] {
       tiebreak2: set.side2TiebreakScore,
     });
   });
+}
+
+/** A saved point score as tiebreak points: a tiebreak counts in numbers, so anything else is not its points. */
+function livePoints(pointScore: string | number | undefined): number | undefined {
+  if (pointScore === undefined || pointScore === '') return undefined;
+  const points = Number(pointScore);
+  return Number.isInteger(points) && points >= 0 ? points : undefined;
 }
 
 // ── Score transitions ────────────────────────────────────────────────
@@ -510,6 +527,8 @@ function dropStaleTiebreak(entry: SetEntry, index: number, config: MatchUpConfig
   if (entry.side1 === undefined || entry.side2 === undefined) return entry;
   if (isSetTiebreakOnly(getSetFormatForIndex(index, config))) return entry;
   if (shouldShowTiebreak(index, { side1: entry.side1, side2: entry.side2 }, config)) return entry;
+  // 7-6 changed back to 6-6 is a tiebreak still in play: its points stay
+  if (tiebreakInPlay(index, entry, config)) return entry;
   return compact({ side1: entry.side1, side2: entry.side2 });
 }
 
@@ -595,6 +614,19 @@ export function toFactorySet(entry: SetEntry, index: number, config: MatchUpConf
       side2Score: entry.side2! + Number(winningSide === 2),
       winningSide,
     };
+  }
+
+  // A tiebreak in play: the games stay level and the points are the game in play's, as the scoring kernel writes
+  // them. The tiebreak fields would say the tiebreak was won, which a level set cannot have — the engine refuses
+  // `6-6` with them (measured 2026-12-14, `ERR_INVALID_SCORE` for IN_PROGRESS, INCOMPLETE and SUSPENDED alike).
+  if (tiebreakInPlay(index, entry, config)) {
+    return compact({
+      setNumber: index + 1,
+      side1Score: entry.side1,
+      side2Score: entry.side2,
+      side1PointScore: entry.tiebreak1,
+      side2PointScore: entry.tiebreak2,
+    });
   }
 
   const built = buildSetScore(index, text(entry.side1), text(entry.side2), lowerTiebreak(entry), config);

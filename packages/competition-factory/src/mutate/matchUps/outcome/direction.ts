@@ -388,7 +388,10 @@ function planSwap(request: OutcomeRequest, view: OutcomeView): DirectionPlan | u
     targets.loserMatchUpStatus === TO_BE_PLAYED &&
     !targets.loserMatchUpCarriesExit &&
     !targets.loserTargetSeat?.opponentBye;
-  return { ...plan, loser: exit && (clean || targets.loserMatchUpCarryHeld) ? { ...loser, exit } : loser };
+  // ...or past a BYE beside the seat, into the clean matchUp the old loser went on into: the new loser takes their
+  // place there and the exit lands where a fresh carry past that BYE does (`freshByeCarry`)
+  const pastBye = !!targets.loserTargetSeat?.opponentBye && freshByeCarry(view);
+  return { ...plan, loser: exit && (clean || pastBye || targets.loserMatchUpCarryHeld) ? { ...loser, exit } : loser };
 }
 
 /**

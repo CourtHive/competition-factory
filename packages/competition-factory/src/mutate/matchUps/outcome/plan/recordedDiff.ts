@@ -169,24 +169,6 @@ export function readBefore(drawDefinition: DrawDefinition) {
 }
 
 /**
- * Whether the copy is, object for object, as `before` read it: every matchUp's, structure's and the draw's own fields
- * read the same and are held by the same objects (`unchanged`, the measure `recordedOps` takes of a change), and no
- * notice has been buffered since.
- */
-export function nothingChanged(drawDefinition: DrawDefinition, before: RecordedBefore): boolean {
-  return (
-    drawMatchUps(drawDefinition).every((stored) =>
-      unchanged(ownState(stored, MATCHUP_CHILDREN), before.matchUps.get(stored.matchUpId)),
-    ) &&
-    drawStructures(drawDefinition).every((s) =>
-      unchanged(ownState(s, STRUCTURE_CHILDREN), before.structures.get(s.structureId)),
-    ) &&
-    unchanged(ownState(drawDefinition, DRAW_CHILDREN), before.draw) &&
-    (getNoticeBuffer() ?? []).every((notice) => before.notices.has(notice))
-  );
-}
-
-/**
  * An op's own copy of an entity's fields, for the working view and the shadow to fold (apply leaves the copy's own
  * graph: `Recording.mirror`). Fields that are not data (a function among the notes a caller handed `addNotes`, which
  * v1 stores as they are) are copied as far as they can be, and what cannot be copied is held by reference

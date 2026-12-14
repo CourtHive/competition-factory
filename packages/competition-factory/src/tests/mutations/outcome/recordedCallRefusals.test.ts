@@ -146,16 +146,14 @@ it('is made where v1 stops its forward settle at the bound, and says so', () => 
   const recorded = recordWholeCall({ ...args, writeOnCopy });
   expect(recorded?.written).toBe(written);
   expect(recorded?.ops).toMatchObject([{ op: 'replaceMatchUp' }, { op: 'announceRecorded', forwardExhausted: true }]);
-  expect(recorded?.provesSettled).toBeUndefined();
   expect(canonicalJson(args.tournamentRecord)).toEqual(before);
 
-  // CONTROL: a run that did not stop there says nothing of the bound, and can be asked for its proof
+  // CONTROL: a run that did not stop there says nothing of the bound
   const settled = recordWholeCall({
     ...args,
     writeOnCopy: (copy) => ((first(copy).notes = 'written'), { ...SUCCESS }),
   });
   expect(settled?.ops.some((op) => op.op === 'announceRecorded' && op.forwardExhausted)).toEqual(false);
-  expect(settled?.provesSettled).toBeDefined();
 });
 
 it('is not made with no writer', () => {

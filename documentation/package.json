@@ -1,6 +1,6 @@
 {
   "name": "documentation",
-  "packageManager": "pnpm@12.26.0",
+  "packageManager": "pnpm@12.29.0",
   "version": "0.0.0",
   "private": true,
   "scripts": {
@@ -25,7 +25,7 @@
     "@types/react": "19.3.3",
     "clsx": "2.1.1",
     "competition-factory": "link:../packages/competition-factory",
-    "courthive-components": "7.24.1",
+    "courthive-components": "8.2.0",
     "leaflet": "^1.9.4",
     "react": "^19.2.6",
     "react-dom": "^19.2.6"
@@ -61,6 +61,6 @@
     "eslint-plugin-react-hooks": "7.1.1",
     "globals": "17.15.0",
     "typescript": "6.0.3",
-    "typescript-eslint": "8.74.0"
+    "typescript-eslint": "8.75.0"
   }
 }

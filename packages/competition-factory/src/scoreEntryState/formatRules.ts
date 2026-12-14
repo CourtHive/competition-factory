@@ -1,4 +1,6 @@
 import { checkSetIsComplete } from '@Helpers/matchUpFormatCode/setRules/setCompletion';
+import { tiebreakSetGames } from '@Helpers/matchUpFormatCode/setRules/tiebreakAtRules';
+import { tiebreakMargin } from '@Helpers/matchUpFormatCode/formatUtilities';
 import { isOvertimeFormat, overtimeProgress, overtimeSetFormat } from './overtime';
 import { stringify } from '@Helpers/matchUpFormatCode/stringify';
 import { analyzeMatchUp } from '@Query/matchUp/analyzeMatchUp';
@@ -271,6 +273,48 @@ export function shouldShowTiebreak(
   const analysis = setAnalysis(setIndex, scores, config);
   if (analysis.setFormat?.timed && analysis.setFormat.tiebreakFormat) return scores.side1 === scores.side2;
   return !!analysis.hasTiebreakCondition && !!analysis.leadingSide;
+}
+
+/**
+ * Whether a set's games stand where its tiebreak is PLAYED, so the tiebreak is in play: level at the tiebreak games
+ * (`tiebreakSetGames`' loser) — 6-6 in a set to six, 5-5 at `@5`, 12-12 at `@12`.
+ * The points of a tiebreak in play are the game in play's, as the scoring kernel keeps them; the tiebreak's own
+ * fields are written only once it is won, which makes the set 7-6.
+ *
+ * Not `hasTiebreakCondition`: that is true at 6-6 under `@5` too, a score no such set can reach. A timed set, which
+ * opens its tiebreak at time, and a tiebreak-only set, which is nothing but tiebreak, keep their own rules.
+ */
+export function tiebreakInPlay(
+  setIndex: number,
+  scores: { side1?: number; side2?: number },
+  config: MatchUpConfig,
+): boolean {
+  if (scores.side1 === undefined || scores.side1 !== scores.side2) return false;
+  const setFormat = getSetFormatForIndex(setIndex, config);
+  if (!setFormat || isSetTimed(setFormat) || isSetTiebreakOnly(setFormat)) return false;
+  if (!setFormat.tiebreakFormat?.tiebreakTo) return false;
+  return tiebreakSetGames(setFormat)?.loser === scores.side1;
+}
+
+/**
+ * Why the points of a tiebreak in play cannot stand, or `undefined` when they can: a pair the tiebreak would have
+ * ENDED on — the target reached by its margin, as `7-3`, or by more than it, as `9-5`, which no scoreboard shows —
+ * says the set is no longer level. A pair still in play is any pair short of that: `3-2`, `6-6`, `11-10`.
+ */
+export function liveTiebreakRefusal(
+  setIndex: number,
+  points: { side1?: number; side2?: number },
+  config: MatchUpConfig,
+): string | undefined {
+  const tiebreakFormat = getSetFormatForIndex(setIndex, config)?.tiebreakFormat;
+  const tiebreakTo = tiebreakFormat?.tiebreakTo;
+  if (!tiebreakTo) return undefined;
+
+  const high = Math.max(points.side1 ?? 0, points.side2 ?? 0);
+  const low = Math.min(points.side1 ?? 0, points.side2 ?? 0);
+  if (high < tiebreakTo || high - low < tiebreakMargin(tiebreakTo, tiebreakFormat.NoAD)) return undefined;
+
+  return `Tiebreak points ${points.side1 ?? 0}-${points.side2 ?? 0} are not a tiebreak still in play`;
 }
 
 /**
