@@ -1,5 +1,26 @@
 # Changelog
 
+## [8.3.0](https://github.com/CourtHive/competition-factory/compare/v8.2.0...v8.3.0) (2026-12-14)
+
+
+### Features
+
+* **engine:** readOnly reads of engine state, without a deep copy ([#7102](https://github.com/CourtHive/competition-factory/issues/7102)) ([cce51b8](https://github.com/CourtHive/competition-factory/commit/cce51b8823b85b1cad633f9a5b3617a2b3ee29ac))
+* **notices:** list the structures a call changed on the draw notice ([#7098](https://github.com/CourtHive/competition-factory/issues/7098)) ([0b458df](https://github.com/CourtHive/competition-factory/commit/0b458df8c5cbeaadd11ba15a5d094a84b6425a2f))
+
+
+### Bug Fixes
+
+* **score-entry:** record a tiebreak in play at 6-6 as in progress, incomplete or suspended ([#7106](https://github.com/CourtHive/competition-factory/issues/7106)) ([fcfeb3f](https://github.com/CourtHive/competition-factory/commit/fcfeb3fea9db39c7312600d8192d65bb7833b91f))
+* **tournaments:** abandon remaining matchUps still waiting for participants ([#7108](https://github.com/CourtHive/competition-factory/issues/7108)) ([2cf2899](https://github.com/CourtHive/competition-factory/commit/2cf28999151104ef04cf831d15da5a406598e057))
+
+
+### Performance
+
+* **outcome:** keep a recorded call as the original writer wrote it ([#7107](https://github.com/CourtHive/competition-factory/issues/7107)) ([401ae10](https://github.com/CourtHive/competition-factory/commit/401ae103178199605af291d49b9937708306c254))
+* **outcome:** plan a swap whose loser passed a BYE ([#7100](https://github.com/CourtHive/competition-factory/issues/7100)) ([6659ee1](https://github.com/CourtHive/competition-factory/commit/6659ee1079285a5ca085c8b33eeb0aef925f8ce6))
+* **outcome:** plan an exit whose loser's seat stands as a BYE ([#7105](https://github.com/CourtHive/competition-factory/issues/7105)) ([f494265](https://github.com/CourtHive/competition-factory/commit/f494265a59e1e1993c8156abf0cdac45e120b65c))
+
 ## [8.2.0](https://github.com/CourtHive/competition-factory/compare/v8.1.2...v8.2.0) (2026-12-13)
 
 
