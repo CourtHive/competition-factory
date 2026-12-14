@@ -49,6 +49,7 @@ export function engineStart(engine: FactoryEngine, engineInvoke: any): void {
     getState({
       convertExtensions: params?.convertExtensions,
       removeExtensions: params?.removeExtensions,
+      readOnly: params?.readOnly,
     });
   engine.version = () => factoryVersion();
   engine.reset = () => {
