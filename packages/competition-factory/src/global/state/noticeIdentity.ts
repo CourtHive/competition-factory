@@ -86,7 +86,9 @@ export const NOTICE_IDENTITY_FIELDS: (keyof NoticeIdentity)[] = [
  * SOUND because for a given topic+key identity is INVARIANT: a matchUp does not change which
  * structure, draw or event it belongs to, and a draw does not migrate between events. Filling a field
  * the newer payload left `undefined` can only restore the value it would have carried — it cannot
- * override a differing one, because a differing one cannot exist for that key.
+ * override a differing one, because a differing one cannot exist for that key. The one exception is a
+ * draw notice's `structureId`, which names one of the structures a call changed and is kept only for
+ * compatibility: `structureIds` is the list, and is joined across the notices coalesced.
  *
  * Returns the payload UNCHANGED (same reference) when nothing needs restoring, so callers that reuse
  * a payload object are unaffected.
@@ -101,7 +103,23 @@ export function preserveNoticeIdentity(payload: any, superseded: any): any {
       restored[field] = superseded[field];
     }
   }
+  const joined = joinedStructureIds(payload.structureIds, superseded.structureIds);
+  if (joined) (restored ??= { ...payload }).structureIds = joined;
   return restored ?? payload;
+}
+
+/**
+ * A draw notice lists the structures its call changed (`structureIds`). Unlike identity, the list is not invariant for
+ * a key: each emission lists what was changed up to then, and the one delivered must list them all. Returns the joined
+ * list only where it differs from the newer payload's own.
+ */
+function joinedStructureIds(newer: unknown, older: unknown): string[] | undefined {
+  if (!Array.isArray(older) || !older.length) return undefined;
+  if (!Array.isArray(newer)) return [...older];
+  // no array unless the lists differ: every keyed notice a call supersedes comes through here
+  let missing: string[] | undefined;
+  for (const structureId of older) if (!newer.includes(structureId)) (missing ??= []).push(structureId);
+  return missing ? [...missing, ...newer] : undefined;
 }
 
 /**

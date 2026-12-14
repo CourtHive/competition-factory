@@ -171,6 +171,10 @@ function play(prepared: any, params: any, withheld: boolean) {
   const notices = announced.flatMap(([topic, payloads]): [string, unknown, string][] => {
     const kept = copyGraph(payloads.filter((payload) => !unchanged(topic, payload)));
     restore(kept);
+    // the draw's notice lists the structures the call stamped: a restamped one is not among those it changed
+    for (const payload of kept)
+      if (topic === topicConstants.MODIFY_DRAW_DEFINITION && Array.isArray(payload?.structureIds))
+        payload.structureIds = payload.structureIds.filter((structureId: string) => !structures.has(structureId));
     return kept.length ? [[topic, objectGraph(kept), sortedJson(kept)]] : [];
   });
   return {

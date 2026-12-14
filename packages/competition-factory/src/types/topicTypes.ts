@@ -87,6 +87,16 @@ export interface ModifyDrawDefinitionPayload extends NoticeIdentity {
   tournamentId: string;
   eventId: string;
   drawDefinition: DrawDefinition;
+  /**
+   * Every top-level structure of the draw the call changed. One notice is delivered per draw per call, so this is
+   * the list to read to know which structures to refresh.
+   */
+  structureIds?: string[];
+  /**
+   * @deprecated Names at most one of the structures a call changed, and which one is not specified. Read
+   * `structureIds`. Removed in the next major version.
+   */
+  structureId?: string;
 }
 
 export interface DeletedDrawIdsPayload {

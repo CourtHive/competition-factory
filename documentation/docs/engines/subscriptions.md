@@ -211,6 +211,24 @@ change alone sends a matchUp modification and does not request another result hy
 
 Notices additionally carry a flattened sanctioning origin — `originOrganisationId`, `originTournamentId`, `originEventId`, `originDrawId` — absent in the ordinary single-sanction case. The most specific grain wins: an origin declared on the draw takes precedence over one declared on the event, so a flight that models a draw but no event still carries attribution.
 
+## The structures a draw notice lists
+
+One `modifyDrawDefinition` notice is delivered per draw per call, however many structures the call changed: a score whose loser crosses a link changes two, a rename can change several. Its `structureIds` lists every top-level structure of the draw the call changed, which is each one whose `updatedAt` it moved.
+
+```js
+const subscriptions = {
+  modifyDrawDefinition: (payload) => {
+    payload.forEach(({ drawDefinition, structureIds }) => {
+      for (const structureId of structureIds ?? []) refreshStructure(drawDefinition.drawId, structureId);
+    });
+  },
+};
+```
+
+A subscriber that keeps data per structure refreshes the structures listed. `structureIds` is absent only on a notice raised by a provider or a build that does not set it; treat that as every structure of the draw.
+
+`structureId` on this notice is **deprecated**. It names at most one of the structures a call changed, and which one is not specified, so it cannot be read as the list. It is removed in the next major version.
+
 ## Typed event bus (`engine.on / once / off / waitFor`)
 
 The forge namespace provides a multi-subscriber ergonomic surface on top of `setSubscriptions`. Handlers receive **one payload per call** (the bus iterates the underlying notice array for you), supports unsubscribe by returned closure, and a Promise-based `waitFor` for tests.
