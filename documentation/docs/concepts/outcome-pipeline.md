@@ -567,6 +567,9 @@ what must hold for the pass to write nothing, and what a write of it would inval
 | `reconcileScoredTimes`             | exact: a `scoredTime` on a matchUp holding no result                                       |                                                                                                                        |                                                     |
 
 A double exit or an exit carried across a loser link that the plan does not hold as ops puts every pass in reach.
+The exception is an exit with nowhere to arrive: the seat its loser is directed to stands as a BYE an earlier
+propagated exit left there. Nothing is carried to that seat, so the passes are asked as for any other call, and where
+none finds work the call is planned.
 
 ## 6. Guarantees
 

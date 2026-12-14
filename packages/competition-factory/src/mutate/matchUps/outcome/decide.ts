@@ -296,6 +296,7 @@ function settleSites(args: BuildViewArgs, view: OutcomeView, working: WorkingVie
     propagateRetirementAsExit: args.request.flags.propagateRetirementAsExit,
     propagateExitStatus: args.request.flags.propagateExitStatus,
     loserLinked: !!view.targets.loserLink,
+    loserSeatStandsAsBye: !!view.targets.loserTargetSeat?.bye && !!view.targets.loserTargetSeat?.byeFromPropagation,
     // doubleExitAdvancement stops in a lucky-based draw or a group. A line's targets belong
     // to its dual, and a final without a winner target has nowhere to produce an exit.
     contained:
