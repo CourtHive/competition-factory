@@ -2,7 +2,6 @@ import { withoutSettleTelemetry } from '@Mutate/matchUps/matchUpStatus/settleTel
 import {
   drawMatchUps,
   drawStructures,
-  nothingChanged,
   objectsOf,
   changedMatchUps,
   readBefore,
@@ -13,9 +12,7 @@ import {
 } from './recordedDiff';
 import { FORWARD_SETTLE_EXHAUSTED } from '@Mutate/matchUps/matchUpStatus/settleForwardConsequences';
 import { hasStaleScoredTime } from '@Mutate/matchUps/matchUpStatus/reconcileScoredTimes';
-import { withClockSourceReader, type ClockSourceReading } from '@Tools/clock';
 import { withDraftWrites } from '@Global/state/withDraftWrites';
-import { withAmbientRandomSource } from '@Tools/prng';
 import { cloneState, restoreState } from '@Tools/cloneState';
 import { stampedInThisCall } from '../ops';
 import { Recording } from '../recording';
@@ -45,7 +42,7 @@ import type { OutcomeOp } from '../ops';
  *
  * A run whose forward settle STOPPED AT ITS BOUND is recorded as it stopped: v1 succeeds there,
  * leaves what the pass did not reach for the next call, and says so in its `FORWARD_SETTLE_EXHAUSTED` warning, which
- * is in what the call returns. The program says so too (`forwardExhausted`), and is asked for no proof.
+ * is in what the call returns. The program says so too (`forwardExhausted`).
  *
  * A TEAM dual's call and a line's are recorded as any (batch 4b). v1 writes the line, its dual's tally
  * (`updateTieMatchUpScore`), the dual's own direction where the line decides or un-decides it, and the line-ups it
@@ -54,8 +51,6 @@ import type { OutcomeOp } from '../ops';
 export type RecordedCall = {
   ops: OutcomeOp[];
   written: ResultType;
-  /** asked only where a settle predicate finds work on `ops`: whether the passes themselves do (`settledOnCopy`) */
-  provesSettled?: () => boolean;
 };
 
 /**
@@ -199,8 +194,7 @@ export function recordWholeCall(
         if (!ops || !returnedOnStored(ran, originals, drawDefinition)) return undefined;
         // stopped at the forward bound: what the pass left is v1's to leave, and running it again would do the rest
         if (stoppedForward(ran)) return { ops: exhaustedProgram(ops), written: ran };
-        const provesSettled = () => settledOnCopy(args, copied, outside);
-        return { ops, written: ran, provesSettled };
+        return { ops, written: ran };
       }),
     ),
   );
@@ -232,58 +226,6 @@ export function refusedOnStored(refusal: ResultType, originals: WeakMap<object, 
   };
   visit(refusal as Record<string, unknown>);
   return refusal;
-}
-
-/**
- * THE FIXPOINT, PROVED ON THE COPY. A has-work predicate (`settleWork.ts`) reads the working view a program leaves and
- * may find work where the pass it stands for has none: it is an approximation, kept on the safe side. Where one finds
- * work on a recording, the passes themselves are asked: the settle passes (`settleAfterWrite`) run once more on the
- * copy as v1's run left it, with the readings taken of it as it then stands, as the next call's settle would take them
- * (the same answer was measured with the readings v1's own run was handed). True only if that run changes NOTHING
- * AT ALL, by the measure the recorder takes of a change (`nothingChanged`: every entity's own fields and the objects
- * that hold them, so no field and no stamp; no notice buffered), and returns no error and no warning, stops at no
- * bound, adds or moves no entity, writes nothing outside the draw or into the call's parameters, marks no tournament
- * or topic modified, and reads neither the clock nor the random source. Then v1's write is settled: the passes have
- * no work on it, whatever a predicate says.
- *
- * The run is handed neither source: a read is answered with a placeholder and counted, and the proof fails. So the
- * instants and the draws the copy's first run kept are the call's, and v1 on the stored record is handed exactly
- * those (`replayedInstants.ts`, `replayedDraws.ts`). False changes nothing either: the recording is dropped, as it was.
- */
-function settledOnCopy(args: BuildViewArgs, copy: RecordCopy, outside: () => string): boolean {
-  const settle = args.settleOnCopy;
-  if (!settle) return false;
-  const requested = JSON.stringify(args.request);
-  return withNoticeMarks((readMarks) =>
-    withDraftWrites(() =>
-      withoutSettleTelemetry(() => {
-        const before = { ...readBefore(copy.drawDefinition), placed: placed(copy.drawDefinition), outside: outside() };
-        let reads = 0;
-        const unread: ClockSourceReading = { ms: 0 };
-        let again: ReturnType<typeof settle>;
-        try {
-          again = withClockSourceReader(
-            () => ((reads += 1), unread),
-            () =>
-              withAmbientRandomSource(
-                () => ((reads += 1), 0),
-                () => settle(copy),
-              ),
-          );
-        } catch {
-          return false;
-        }
-        if (!again || again.error || again.exhausted || again.warnings?.length || reads) return false;
-        const after = placed(copy.drawDefinition);
-        if (after.length !== before.placed.length || after.some((entity, at) => entity !== before.placed[at]))
-          return false;
-        if (outside() !== before.outside || JSON.stringify(args.request) !== requested) return false;
-        const marks = readMarks();
-        if (marks?.tournamentIds.length || marks?.topics.length) return false;
-        return nothingChanged(copy.drawDefinition, before);
-      }),
-    ),
-  );
 }
 
 /** a throw is v1's to make on the stored record, as it makes it today */
