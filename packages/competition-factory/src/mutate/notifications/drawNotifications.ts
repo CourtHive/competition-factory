@@ -94,6 +94,23 @@ function drawUpdatedAt(drawDefinition: DrawDefinition, structureIds?: string[], 
 }
 
 /**
+ * Whether a draw notice can be delivered, asked once per engine call: a call raises the notice many times over, and
+ * its subscriptions do not change while it runs. The call's stamp ledger identifies it; without one, asked every time.
+ */
+let askedFor: WeakSet<object> | undefined;
+let wanted = true;
+function drawNoticeWanted(effects: NoticeEffects): boolean {
+  if (!effects.wantsTopic) return true;
+  const ledger = effects.getCapturedStamps();
+  if (!ledger) return effects.wantsTopic(MODIFY_DRAW_DEFINITION);
+  if (ledger !== askedFor) {
+    wanted = effects.wantsTopic(MODIFY_DRAW_DEFINITION);
+    askedFor = ledger;
+  }
+  return wanted;
+}
+
+/**
  * The structures of the draw a notice reports changed: those it has just stamped (the ones named, or every structure
  * when none is), with every structure the engine call stamped before it. A stamp means "changed in this call", so
  * inside an engine call the last notice for a draw lists each structure the call changed so far; the buffer joins the
@@ -587,10 +604,7 @@ export function modifyDrawNotice(
       drawId: drawDefinition.drawId,
       structureId,
       // listed only where the notice can be delivered: with no subscriber to the topic the buffer drops it
-      structureIds:
-        effects.wantsTopic?.(MODIFY_DRAW_DEFINITION) === false
-          ? undefined
-          : changedStructureIds(drawDefinition, structureIds, effects),
+      structureIds: drawNoticeWanted(effects) ? changedStructureIds(drawDefinition, structureIds, effects) : undefined,
     },
     topic: MODIFY_DRAW_DEFINITION,
     key: heldNoticeKey(drawDefinition.drawId, tournamentId),
