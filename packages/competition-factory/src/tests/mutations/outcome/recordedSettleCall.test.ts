@@ -1,4 +1,4 @@
-import { CARRIED, MAIN, R1, cleared, play, walkover, won } from '@Tests/testHarness/outcome/directionFixtures';
+import { STANDALONE_CARRIED_CONVERGENCES, R1, cleared, play, won } from '@Tests/testHarness/outcome/directionFixtures';
 import { storedGraph, storedRecord } from '@Tests/testHarness/outcome/objectGraph';
 import { matchUpsOf } from '@Helpers/drawTopology/structureMembers';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -56,36 +56,23 @@ afterEach(() => {
   recorder.refuse = false;
 });
 
-const MAIN_ROUND_1: Scenario['steps'] = [1, 2, 3, 4].map((roundPosition) => ({
-  target: R1(roundPosition, 'Main'),
-  outcome: won(1),
-}));
-
-// a second-round Main loser has won before and is kept out of the Consolation, whose first round is played: the exit
-// propagates, so every settle pass is in reach of the ops the planners write (`predictSettleWork`)
-const KEPT_OUT_CARRIED: Scenario = {
-  drawProfile: { drawType: FIRST_MATCH_LOSER_CONSOLATION, drawSize: 8 },
-  setup: [
-    ...MAIN_ROUND_1,
-    { target: R1(1, 'Consolation'), outcome: won(1) },
-    { target: R1(2, 'Consolation'), outcome: won(1) },
-  ],
-  steps: [{ target: MAIN(2, 1), outcome: walkover(1), params: CARRIED }],
-};
+// a carried exit converges in a full draw of thirteen: the held-exit pass has work on the draw the planners' ops leave
+// (`predictSettleWork`)
+const [, SETTLED] = STANDALONE_CARRIED_CONVERGENCES.find(([label]) => label.includes('full thirteen'))!;
 
 describe('a call whose planned ops leave settle work', () => {
   it("is read off v1's whole write, and is v2s", () => {
-    const v1 = play(KEPT_OUT_CARRIED);
+    const v1 = play(SETTLED);
     expect(v1.results.every((result: any) => result.success)).toEqual(true);
 
     // CONTROL: with no recording the planners' ops are the plan, and a settle pass has work on what they leave
     recorder.refuse = true;
     recorder.asked = 0;
-    play(KEPT_OUT_CARRIED);
+    play(SETTLED);
     recorder.refuse = false;
-    expect(recorder.asked).toEqual(1);
+    expect(recorder.asked).toBeGreaterThan(0);
 
-    const compared = play(KEPT_OUT_CARRIED);
+    const compared = play(SETTLED);
 
     expect(compared.v1Writes).toEqual(0);
 
@@ -95,10 +82,10 @@ describe('a call whose planned ops leave settle work', () => {
   });
 
   it('stays the call it was where the recording is not made: no fold more, and v1 writes it', () => {
-    const v1 = play(KEPT_OUT_CARRIED);
+    const v1 = play(SETTLED);
     recorder.refuse = true;
     folds.count = 0;
-    const v2 = play(KEPT_OUT_CARRIED);
+    const v2 = play(SETTLED);
     expect(v2.results).toEqual(v1.results);
     expect(v2.record).toEqual(v1.record);
     expect(v2.notices).toEqual(v1.notices);

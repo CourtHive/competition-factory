@@ -75,6 +75,8 @@ type SettleWorkArgs = {
    * there produces nothing (`doubleExitAdvancement`)
    */
   contained?: boolean;
+  /** the seat the call's loser is directed to holds a BYE an earlier propagated exit left: the loser does not arrive */
+  loserSeatStandsAsBye?: boolean;
   /** the call's own matchUp, which `settleRederivedDoubleExits` leaves to the call's own write */
   matchUpId?: string;
   tournamentRecord?: Tournament;
@@ -90,10 +92,6 @@ export function predictSettleWork(args: SettleWorkArgs): SettleSite[] {
   const draw = working.drawDefinition;
   const map = working.matchUpsMap;
   const before = new Map(args.inContextDrawMatchUps.map((matchUp) => [matchUp.matchUpId, matchUp]));
-  const own = before.get(args.matchUpId ?? '');
-  const ownLine =
-    !!own?.collectionId &&
-    before.get(own.matchUpTieId ?? '')?.tieMatchUps?.some((line) => line.matchUpId === own.matchUpId);
   const results = ops.filter((op) => op.op === 'setMatchUpResult');
   const resultOn = (predicate: (matchUp?: HydratedMatchUp) => boolean) =>
     results.some((op) => predicate(before.get(op.matchUpId)));
@@ -177,31 +175,50 @@ export function predictSettleWork(args: SettleWorkArgs): SettleSite[] {
     reconcileScoredTimes: () =>
       map.drawMatchUps.some((matchUp) => hasStaleScoredTime(matchUp) || hasStaleDualScoredTime(matchUp)),
   };
-  // an exit the call propagates (`propagateExitFrom`), which no local call does: every pass is in reach, unless the plan
-  // holds the propagation as ops (a carried exit's entry), when each pass is asked of the draw the carry leaves; or
-  // the carry already stands where the loser is, the same exit entered again, which v1 leaves as it is
-  const carryPlanned = ops.some((op) => op.op === 'mergeSideExitProvenance') || carryStands(view, args.matchUpId);
-  if (
-    !carryPlanned &&
-    results.some(
-      (op) =>
-        // directParticipants tallies a line's dual and directs it as COMPLETED, never as the line's exit.
-        // Only that line's result is exempt: a separate dual/downstream exit still puts every pass in reach.
-        !(ownLine && op.matchUpId === args.matchUpId) &&
-        !op.retainedExitPlanned &&
-        !(op.keepsLoserClaim && op.matchUpId === args.matchUpId) &&
-        !op.awardsStandingExit &&
-        op.announcedAs !== 'settleRederivedDoubleExit' &&
-        propagatesExit(op.matchUpStatus, args),
-    )
-  )
-    return Object.keys(work) as SettleSite[];
+  // an exit the call propagates outside the plan puts every pass in reach (`propagatesUnplannedExit`). Unless it has
+  // nowhere to arrive, its loser's seat standing as a BYE an earlier exit left there: v1 carries nothing to it, and its
+  // passes are then asked like any other call's
+  if (propagatesUnplannedExit(args)) {
+    const sites = Object.keys(work) as SettleSite[];
+    if (!args.loserSeatStandsAsBye || sites.some((site) => work[site]())) return sites;
+    return [];
+  }
   // RECORDED AT THE FORWARD BOUND (`ops.ts` `announceRecorded.forwardExhausted`): v1's forward settle stopped at its
   // pass limit, succeeded, and warned of what it left. That remainder is what v1 leaves on the stored record, so it
   // is not work the program misses: the pass's predicate is not asked, and every other pass's is
   const exhausted = ops.some((op) => op.op === 'announceRecorded' && op.forwardExhausted);
   return (Object.keys(work) as SettleSite[]).filter(
     (site) => !(exhausted && site === 'settleForwardConsequences') && work[site](),
+  );
+}
+
+/**
+ * The call propagates an exit (`propagateExitFrom`), which no local call does, and the plan does not hold the
+ * propagation as ops (a carried exit's entry), nor does the carry already stand where the loser is (the same exit
+ * entered again, which v1 leaves as it is). v1's propagation is then outside the plan, and its settle sequence follows
+ * it: every pass is in reach.
+ */
+export function propagatesUnplannedExit(args: SettleWorkArgs): boolean {
+  const { working, ops } = args;
+  const view = working.inContextDrawMatchUps;
+  if (ops.some((op) => op.op === 'mergeSideExitProvenance') || carryStands(view, args.matchUpId)) return false;
+  const own = args.inContextDrawMatchUps.find((matchUp) => matchUp.matchUpId === args.matchUpId);
+  const ownLine =
+    !!own?.collectionId &&
+    args.inContextDrawMatchUps
+      .find((matchUp) => matchUp.matchUpId === own.matchUpTieId)
+      ?.tieMatchUps?.some((line) => line.matchUpId === own.matchUpId);
+  return ops.some(
+    (op) =>
+      op.op === 'setMatchUpResult' &&
+      // directParticipants tallies a line's dual and directs it as COMPLETED, never as the line's exit.
+      // Only that line's result is exempt: a separate dual/downstream exit still puts every pass in reach.
+      !(ownLine && op.matchUpId === args.matchUpId) &&
+      !op.retainedExitPlanned &&
+      !(op.keepsLoserClaim && op.matchUpId === args.matchUpId) &&
+      !op.awardsStandingExit &&
+      op.announcedAs !== 'settleRederivedDoubleExit' &&
+      propagatesExit(op.matchUpStatus, args),
   );
 }
 
