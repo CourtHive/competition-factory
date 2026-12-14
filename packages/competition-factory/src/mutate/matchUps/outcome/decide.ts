@@ -288,10 +288,9 @@ function toResult(refusal: Refusal, args: BuildViewArgs): ResultType {
 /** the settle has-work predicates on a working view the call's ops leave, as `finalizePlan` reads them */
 function settleSites(args: BuildViewArgs, view: OutcomeView, working: WorkingView, ops: OutcomeOp[]): SettleSite[] {
   if (!args.drawDefinition || !view.inContextDrawMatchUps) return [];
-  // SETTLED BY PROOF: v1's settle passes, run again on the copy this recording was read off, changed nothing at all
-  // (`plan/recordedCall.ts` `settledOnCopy`). The predicates approximate those passes; where the passes were asked,
-  // theirs is the answer
-  if (ops.some((op) => op.op === 'announceRecorded' && op.settledByProof)) return [];
+  // AS WRITTEN: a whole-call recording is v1's own write, its settle passes run. What they left owed is what v1 leaves
+  // owed on the stored record, for the next call's settle; the predicates have nothing to add to it
+  if (ops.some((op) => op.op === 'announceRecorded' && op.asWritten)) return [];
   return predictSettleWork({
     propagateRetirementAsExit: args.request.flags.propagateRetirementAsExit,
     propagateExitStatus: args.request.flags.propagateExitStatus,

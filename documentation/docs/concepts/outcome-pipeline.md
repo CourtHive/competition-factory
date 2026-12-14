@@ -1921,8 +1921,8 @@ back and marked again, as for a recorded cascade. The planners' refusing lines s
 tally counts only what is still v1's. It is asked once per call, of the call's own plan: `planOutcome` is entered once
 per call, and a dual planned inside its line's plan (`asDual`) is never recorded.
 
-The recording is held to the rule a recorded cascade is, whole or not at all: where a settle predicate still finds work
-on what it leaves (`predictSettleWork`), it is dropped and the plan is the very abstention the planners returned. A call
+The recording is held to the rule a recorded cascade is, whole or not at all. It is v1's write as it stands, its settle
+passes among it, so no settle predicate is asked of what it leaves (below, "Recorded calls: kept as written"). A call
 whose PLANNED ops leave settle work (`settle`) is recorded too (below, "Recorded calls: routes, links, status codes, provenance and write mode"). A TEAM dual or line is recorded too (below, "Recorded calls: round robin groups and TEAM
 duals"). The recording is not made, and the call stays v1's, for a call with no captured clock. A call that names more than one tournament record (the engine hands a call every record it
 holds) is run on a copy of each, and whatever v1 writes outside the draw, in any of them, discards the recording, as it
@@ -1984,7 +1984,7 @@ for it).
 A call whose PLANNED ops leave settle work is recorded too. `recordedWhole` asks `settles` of the ops the planners
 return: where a settle predicate finds work on the working view they leave (or they cannot be folded, or they leave a
 stale scored time with no stamp ledger to order its cleanup), the call would abstain `settle`, and its whole write is
-asked for instead, under every refusal above. Where the recording is not made, or is dropped, the planners' ops stand
+asked for instead, under every refusal above. Where the recording is not made, the planners' ops stand
 and the call abstains `settle` as it did. The question costs a planned call no fold: the working view `settles` folds
 the ops into, the settle sites it reads there, or the error the fold meets, are kept by the ops array itself
 (`outcome/decide.ts` `settleFolds`) and taken by the call's one `finalizePlan`, which asks the predicates again only
@@ -2080,37 +2080,20 @@ v1's. It is recorded as it stopped: the recorded ops are v1's write up to the bo
 the call returns what v1 returned on the copy, the warning in it. The program's `announceRecorded` op says so
 (`forwardExhausted: true`, `plan/recordedCall.ts`), and of such a program the forward pass's predicate is not asked
 (`settleWork.ts` `predictSettleWork`): the work it would find is the work v1 leaves, stated in the warning, not work the
-program misses. Every other predicate is asked, and where one finds work the recording is dropped: no proof is offered
-for it (`settledOnCopy` would run the forward pass again and do the rest). The next call, v1's or v2's, finds the
-remainder as v1 alone leaves it. Not this: a bounded loop that REFUSES at its bound (`SETTLE_BOUND_REACHED`, § 6) is
+program misses. The next call, v1's or v2's, finds the remainder as v1 alone leaves it. Not this: a bounded loop that REFUSES at its bound (`SETTLE_BOUND_REACHED`, § 6) is
 an error, and a call v1 refuses on the copy is still v1's.
 
-**Recorded calls: settled by proof (EXPLORATORY, not ruled; its own commit).** A whole-call recording is v1's write
-as its own settle passes left it, and a recording a has-work predicate still found work on was dropped. The predicates
-approximate the passes, so where one finds work on a recording the passes themselves are asked
-(`plan/recordedCall.ts` `settledOnCopy`): `settleAfterWrite` runs once more on the copy as v1's run left it, with the
-readings taken of the copy as it then stands, as the next call's settle would take them. The recording is kept only if
-that run changes nothing at all by the measure the recorder takes of a change (every entity's own fields and the
-objects that hold them, so no field and no stamp; no notice buffered), returns no error and no warning, stops at no
-bound, adds or moves no entity, writes nothing outside the draw or into the call's parameters, marks no tournament or
-topic modified, and reads neither the clock nor the random source (it is handed neither: a read is answered with a
-placeholder, counted, and fails the proof, so the instants and draws the copy's first run kept stay the call's). The
-kept program's `announceRecorded` op says so (`settledByProof: true`), and `settleSites` asks no predicate of a program that
-carries it: the passes' answer stands in the predicates' place, and the plan reports no settle work because the passes
-have none. Anything else, and the recording is dropped as before.
-
-Measured on the remaining abstentions' settle family (22 calls): `reconcileLinkAdvancements` found work the pass does not
-have (2 calls: a qualifier's removal held back by play downstream; a TEAM line in a dual won by WALKOVER whose winner
-was fed on), and those were proved and owned. That family has no valid member left. Its predicate is the
-ADVANCED_ACROSS_LINK_FROM_UNDECIDED inconsistency, so work the pass cannot release is a draw that is already
-inconsistent, and both calls are refused now: a qualifying result is held by its qualifier's or lucky loser's MAIN
-result, and a TEAM line no longer un-decides a dual won by WALKOVER. The proof is still asked of that predicate, so
-`recordedSettledCall.test.ts` covers it on a planted record (a qualifier left in MAIN from a qualifying final with no
-result, which no call makes) and says so. `settleHeldExits` found work the pass DOES have (20 calls: a double exit
-beside a held exit, entered, asked for again, or made of a result): asked again, the pass leaves every value as it is
-and announces the matchUps it visits, which a later call's settle does too, with their stamps. That is a change, so
-those recordings are dropped and the calls stay v1's. With the readings v1's own run was handed, in place of fresh
-ones, every one of the 22 answers the same.
+**Recorded calls: kept as written.** A whole-call recording is everything v1 wrote for the call on a copy, its settle
+passes among it. The has-work predicates (`settleWork.ts`) exist to tell a NATIVE plan that a pass would still write
+after it; asked of v1's own write they can only describe what v1 leaves behind, and v1 leaves the same on the stored
+record. A recording a predicate found work on was once dropped, and v1 then ran on the stored record and wrote exactly
+what the recording held. For a time the passes were run a second time on the copy, and the recording kept only where
+that run changed nothing. Neither is done now: the recording is kept, its `announceRecorded` op says so
+(`asWritten: true`, `plan.ts` `recordedWhole`), `settleSites` asks no predicate of a program that carries it, and the
+settle passes run once, inside v1's run on the copy. Whatever a pass would do if asked again (announce a matchUp it
+visits, write a BYE back over itself) is left for the next call's settle, as v1 alone leaves it.
+`recordedSettledCall.test.ts` holds two planted records on which a predicate finds work on the recording, one where
+the pass has none and one where it has, each compared with v1's own write of the stored record.
 
 **What a recorded call returns.** v1 on the copy returns objects of the copy where on the stored record it returns the
 stored ones. A line's call returns its dual's tally (`tieMatchUpResult`), and where the dual's tieFormat declares its

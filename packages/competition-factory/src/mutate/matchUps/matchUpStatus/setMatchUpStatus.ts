@@ -372,8 +372,6 @@ function setResolvedMatchUpStatus(params: SetMatchUpStatusArgs, tournamentRecord
   // where it is written: the copy's readings are kept and handed, in order, to v1's run on the stored record, so the
   // source is read as v1 alone reads it and both runs stamp the same instants (`replayedInstants.ts`).
   const draws = replayedDraws();
-  // each copy this call's v1 wrote, with the readings its settle passes were handed
-  const copies = new WeakMap<object, V1Target>();
   const instants = replayedInstants();
   let rehearsed = false;
   let rehearsalRefusal: ReturnType<typeof changedProvenanceRefusal>;
@@ -477,7 +475,6 @@ function setResolvedMatchUpStatus(params: SetMatchUpStatusArgs, tournamentRecord
       tournamentRecords: records,
       matchUpsMap: map,
     };
-    copies.set(copy.drawDefinition, target);
     rehearsed = true;
     const ran = runV1(target);
     if (ran.error) copyRunRefusal = ran;
@@ -489,35 +486,14 @@ function setResolvedMatchUpStatus(params: SetMatchUpStatusArgs, tournamentRecord
   }
 
   /**
-   * RECORDED, THE FIXPOINT (`outcome/plan/recordedCall.ts` `settledOnCopy`): the settle passes run once more on the copy
-   * v1 has written, with this call's parameters and the readings taken of the copy as it now stands (its double exits,
-   * its deciders), as the next call's settle would take them. Undefined for a copy this call did not write.
-   *
-   * With `finish`, a native TEAM line's detached write (`plan/teamFinalLine.ts`) completes its public return on its
-   * copy instead: the warnings v1 adds, from the copy's own map. Undefined where the copy does not hold every record
-   * the call names (that copy holds only the call's own), as `writeOnCopy` refuses it. It reuses this closure so the decision's arguments stay those of every call.
+   * A native TEAM line's detached write (`outcome/plan/teamFinalLine.ts`) completes its public return on its copy: the
+   * warnings v1 adds, from the copy's own map. Undefined where the copy does not hold every record the call names
+   * (that copy holds only the call's own), as `writeOnCopy` refuses it. It reuses this closure so the decision's
+   * arguments stay those of every call.
    */
-  function settleOnCopy(copy: RecordCopy, finish?: CopyFinish) {
-    if (finish) {
-      if (!copiedRecords(copy)) return undefined;
-      const { owned, matchUpsMap: map } = finish;
-      return ownedResult({ owned, params: { ...params, ...copy }, matchUpsMap: map, neverPlayedBefore, stack });
-    }
-    const target = copies.get(copy.drawDefinition);
-    if (!target) return undefined;
-    const map = getMatchUpsMap({ drawDefinition: copy.drawDefinition });
-    return settleAfterWrite({
-      unstampedBefore: unstampedResults(map.drawMatchUps),
-      teamsBefore: dualTeams(copy.drawDefinition),
-      doubleExitsBefore: new Set(
-        map.drawMatchUps.filter((matchUp) => isDoubleExit(matchUp.matchUpStatus)).map((m) => m.matchUpId),
-      ),
-      deciderSnapshotBefore: getDeciderSnapshot(copy.drawDefinition),
-      finalsBefore: getDeciderFinals(copy.drawDefinition),
-      params: { ...target.params, matchUpId },
-      propagateExitStatus,
-      matchUpsMap: map,
-    });
+  function settleOnCopy(copy: RecordCopy, { owned, matchUpsMap: map }: CopyFinish) {
+    if (!copiedRecords(copy)) return undefined;
+    return ownedResult({ owned, params: { ...params, ...copy }, matchUpsMap: map, neverPlayedBefore, stack });
   }
 
   /**

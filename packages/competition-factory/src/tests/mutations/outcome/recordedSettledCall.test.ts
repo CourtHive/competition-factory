@@ -1,34 +1,28 @@
+import { expectRecordedWhole, playCall, prepareCall } from '@Tests/testHarness/outcome/recordedCallHarness';
 import { generateAndAttachLineUps } from '@Tests/testHarness/generateAndAttachLineUps';
 import { getInvariantViolations } from '@Tests/testHarness/exitPropagation/invariants';
-import { addNotice, deleteNotices, setSubscriptions } from '@Global/state/globalState';
+import { deleteNotices, setSubscriptions } from '@Global/state/globalState';
 
 import { resolveTieFormat, tieFormatConstants } from '@courthive/competition-catalogue';
 import { setMatchUpStatus } from '@Mutate/matchUps/matchUpStatus/setMatchUpStatus';
-import { createSeededRandom, randomSource, withRandomSource } from '@Tools/prng';
 import { v1Writes } from '@Tests/testHarness/outcome/directionCounter';
 import { objectGraph } from '@Tests/testHarness/outcome/objectGraph';
+import { createSeededRandom, withRandomSource } from '@Tools/prng';
 import { toBePlayed } from '@Fixtures/scoring/outcomes/toBePlayed';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { canonicalJson } from '@Tools/canonicalJson';
 import tournamentEngine from '@Engines/syncEngine';
 import mocksEngine from '@Assemblies/engines/mock';
-import { nowIso, setClock } from '@Tools/clock';
-import {
-  expectPlayedParity,
-  expectRecordedWhole,
-  playCall,
-  prepareCall,
-} from '@Tests/testHarness/outcome/recordedCallHarness';
+import { setClock } from '@Tools/clock';
 
 // constants and types
 import { CONSOLATION, FIRST_MATCH_LOSER_CONSOLATION, MAIN, QUALIFYING } from '@Constants/drawDefinitionConstants';
 import type { RecordedCall } from '@Tests/testHarness/outcome/recordedCallHarness';
 
-import { COMPLETED, TO_BE_PLAYED, WALKOVER } from '@Constants/matchUpStatusConstants';
+import { BYE, COMPLETED, TO_BE_PLAYED, WALKOVER } from '@Constants/matchUpStatusConstants';
 import { INCOMPATIBLE_MATCHUP_STATUS } from '@Constants/errorConditionConstants';
 import { POLICY_TYPE_PROGRESSION } from '@Constants/policyConstants';
 import type { AbstainReason } from '@Mutate/matchUps/outcome/types';
-import { MODIFY_MATCHUP } from '@Constants/topicConstants';
 import type { Tournament } from '@Types/tournamentTypes';
 import { TEAM_MATCHUP } from '@Constants/matchUpTypes';
 import { TEAM_EVENT } from '@Constants/eventConstants';
@@ -57,65 +51,38 @@ vi.mock('@Mutate/matchUps/outcome/plan/recordedCall', async (original) => {
   return { ...actual, recordWholeCall };
 });
 
-/**
- * the settle runs made on a copy of the record, in their order: v1's own, inside its run, then the recorder's proof
- * (`settledOnCopy`). FAULT: with `fault` set, the proof's run (the second on a copy) is made to do what a pass with
- * work does, after the passes themselves have run
- */
-type Fault = 'a notice' | 'a field' | 'a stamp' | 'the bound' | 'an error' | 'a random draw' | 'a clock read';
-const settle = vi.hoisted(() => ({ onCopy: 0, noticed: [] as number[], fault: undefined as Fault | undefined }));
+/** the settle runs made on a copy of the record: v1's own, inside its run, and no other */
+const settle = vi.hoisted(() => ({ onCopy: 0 }));
 vi.mock('@Mutate/matchUps/matchUpStatus/settleAfterWrite', async (original) => {
   const actual = await original<typeof import('@Mutate/matchUps/matchUpStatus/settleAfterWrite')>();
-  const { getNoticeBuffer } = await import('@Global/state/globalState');
   const { inDraftWrites } = await import('@Global/state/withDraftWrites');
   const settleAfterWrite: typeof actual.settleAfterWrite = (args) => {
-    if (!inDraftWrites()) return actual.settleAfterWrite(args);
-    settle.onCopy += 1;
-    const buffered = (getNoticeBuffer() ?? []).length;
-    const result = actual.settleAfterWrite(args);
-    settle.noticed.push((getNoticeBuffer() ?? []).length - buffered);
-    if (settle.onCopy !== 2 || !settle.fault) return result;
-    const matchUp: any = args.matchUpsMap.drawMatchUps[0];
-    if (settle.fault === 'a notice') addNotice({ topic: MODIFY_MATCHUP, key: 'fault', payload: { fault: true } });
-    if (settle.fault === 'a field') matchUp.notes = 'written by the second settle';
-    if (settle.fault === 'a stamp') matchUp.updatedAt = '2030-01-01T00:00:00.000Z';
-    if (settle.fault === 'the bound') return { ...result, exhausted: matchUp.matchUpId };
-    if (settle.fault === 'an error') return { error: { code: 'ERR_FAULT', message: 'forced by the test' } } as any;
-    if (settle.fault === 'a random draw') randomSource()();
-    if (settle.fault === 'a clock read') nowIso();
-    return result;
+    if (inDraftWrites()) settle.onCopy += 1;
+    return actual.settleAfterWrite(args);
   };
   return { ...actual, settleAfterWrite };
 });
 
 /**
- * A RECORDING A SETTLE PREDICATE FINDS WORK ON IS KEPT ONLY WHERE THE PASSES THEMSELVES FIND NONE
- * (`outcome/plan/recordedCall.ts` `settledOnCopy`; exploratory, awaiting a ruling).
+ * A WHOLE-CALL RECORDING IS V1'S WRITE AS IT STANDS (`outcome/plan.ts` `recordedWhole`, `asWritten`).
  *
- * A whole-call recording is v1's write as its own settle passes left it. A has-work predicate that still finds work
- * on it dropped the recording, and the call stayed v1's. The predicates approximate the passes, so the passes are
- * asked: they run once more on the copy, and the recording is kept only if that run changes nothing at all (no field,
- * no stamp, no notice, no warning, no read of the clock or of the random source).
+ * A recording holds everything v1 wrote for the call on a copy, its settle passes among it. A has-work predicate that
+ * still finds work on what it leaves is describing what v1 leaves on the stored record too: the next call's settle
+ * meets it there either way. So the recording is kept, no predicate is asked of it, and v1 never writes the stored
+ * record for the call. The settle passes run once, inside v1's run on the copy.
  *
- * What that proves, family by family (the batch 5 ledger's settle family):
+ * The rows:
  *
- * - `reconcileLinkAdvancements` found work the pass does not have. That family has no valid member left: its
- *   predicate is the ADVANCED_ACROSS_LINK_FROM_UNDECIDED inconsistency, so work the pass cannot release is a draw
- *   already inconsistent, and its last two members are refused now. A qualifier's clear held back by play in MAIN is
- *   refused (the qualifier's MAIN result holds the qualifying result), and a TEAM line in a dual won by WALKOVER no
- *   longer un-decides the dual. The proof is still asked of that predicate, so it is covered on a PLANTED record: the
- *   stored record is edited to leave a qualifier in MAIN from a qualifying final with no result, which no call makes,
- *   and a legal call is then made on it. Those rows say PLANTED; they are not v1 producing the state on its own.
- * - `settleHeldExits` found work the pass DOES have (a DOUBLE_ELIMINATION Main final converged, its Decider a BYE):
- *   asked again, the pass announces the Decider it writes over itself. That is a change, the recording is dropped, and
- *   the call stays v1's, as before: the FAULT rows here stand for it (`aSettledByeTargetIsNotProducedAgain.test.ts`
- *   has the draws themselves, where that pass is corrected).
+ * - `reconcileLinkAdvancements` finds work the pass does not have. No call leaves that state any more (a qualifier's
+ *   clear held back by play in MAIN is refused), so it is covered on a PLANTED record: the stored record is edited to
+ *   leave a qualifier in MAIN from a qualifying final with no result, and a legal call is then made on it.
+ * - A pass that DOES have work left on v1's write: a BYE holding a result (planted, as records stored before 8.0.0
+ *   held one) beside the matchUp scored. v1 writes the BYE back and its passes would announce it again if asked
+ *   again; the recording is that write, once.
  */
 
 afterEach(() => {
   recorder.refuse = false;
-  settle.fault = undefined;
-
   setSubscriptions({ subscriptions: {} });
   deleteNotices();
   setClock();
@@ -270,9 +237,32 @@ function walkoverDualLine() {
   return { drawId: 'd', matchUpId: line.matchUpId, outcome: rubberOutcome(line, 1) };
 }
 
-describe('a recording a settle predicate finds work on, where the passes themselves find none, is v2s', () => {
-  const PROVED: [string, AbstainReason, () => Record<string, unknown>][] = [
-    ['PLANTED: a qualifier left in MAIN by an edited record, another qualifier removed', 'link', plantedHeldBack],
+/** PLANTED: a first-round BYE of a FIRST_MATCH_LOSER_CONSOLATION holds a result; the matchUp beside it is scored */
+function byeHoldingAResult() {
+  tournamentEngine.reset();
+  mocksEngine.generateTournamentRecord({
+    drawProfiles: [{ drawType: FIRST_MATCH_LOSER_CONSOLATION, participantsCount: 6, drawSize: 8, drawId: 'd' }],
+    nonRandom: 80,
+    setState: true,
+  });
+  const tournamentRecord: any = tournamentEngine.getTournament().tournamentRecord;
+  const main = tournamentRecord.events[0].drawDefinitions[0].structures.find(({ stage }: any) => stage === MAIN);
+  const [bye, adjacent] = main.matchUps;
+  expect(bye.matchUpStatus).toEqual(BYE);
+  Object.assign(bye, { matchUpStatus: COMPLETED, winningSide: 1 });
+  expect(tournamentEngine.setState(tournamentRecord).success).toEqual(true);
+  return { drawId: 'd', matchUpId: adjacent.matchUpId, outcome: { winningSide: 1 } };
+}
+
+describe('a recording a settle predicate finds work on is kept as v1 wrote it', () => {
+  const KEPT: [string, AbstainReason, () => Record<string, unknown>, string[]][] = [
+    [
+      'PLANTED: a qualifier left in MAIN by an edited record, another qualifier removed',
+      'link',
+      plantedHeldBack,
+      PLANTED_ISSUES,
+    ],
+    ['PLANTED: a BYE holding a result beside the matchUp scored', 'settle', byeHoldingAResult, []],
   ];
 
   // The `link` family's last recorded member: the clear is refused, and nothing is recorded, written or announced
@@ -285,11 +275,9 @@ describe('a recording a settle predicate finds work on, where the passes themsel
     expect(issues()).toEqual([]);
   });
 
-  // Class 4: a dual decided by its own exit keeps its winner while its lines project none. The line no
-  // longer un-decides the WALKOVER dual, so nothing is taken back from the consolation, no settle predicate finds work on
-  // v1's write, and the recording is kept without the proof: v1's own settle is the only run on a copy. (Before this
-  // rule this row stood in PROVED, and in the FAULT rows below, as the TEAM line in a FIRST_MATCH_LOSER_CONSOLATION.)
-  it('a line scored in a dual won by WALKOVER, its winner already fed on, keeps the dual and needs no proof (team)', () => {
+  // Class 4: a dual decided by its own exit keeps its winner while its lines project none. The line no longer
+  // un-decides the WALKOVER dual, so nothing is taken back from the consolation
+  it('a line scored in a dual won by WALKOVER, its winner already fed on, keeps the dual (team)', () => {
     const call = prepareCall(walkoverDualLine);
     expectRecordedWhole(call, 'team', recorder);
     settle.onCopy = 0;
@@ -300,42 +288,21 @@ describe('a recording a settle predicate finds work on, where the passes themsel
     expect([dual.matchUpStatus, dual.winningSide]).toEqual([WALKOVER, 1]);
   });
 
-  it.each(PROVED)('%s (%s)', (_label, reason, build) => {
+  // with no recording v1 writes the stored record; recorded, it does not, and record, return and notices are the same
+  it.each(KEPT)('%s (%s)', (_label, reason, build, left) => {
     const call = prepareCall(build);
     expectRecordedWhole(call, reason, recorder);
-    // the proof was asked for, and its run buffered nothing: v1's settle on the copy, then the passes once more
     settle.onCopy = 0;
-    settle.noticed = [];
     const played = playCall(call);
     expect(played.result.success, JSON.stringify(played.result)).toEqual(true);
     expect(played.v1Writes).toEqual(0);
-    expect(settle.onCopy).toEqual(2);
-    expect(settle.noticed[1]).toEqual(0);
-    // the planted advancement is left as it was planted (the pass cannot release it), and nothing else is
-    expect(issues()).toEqual(PLANTED_ISSUES);
+    // v1's own settle on the copy, and no second run
+    expect(settle.onCopy).toEqual(1);
+    expect(issues()).toEqual(left);
   });
-
-  // FAULT: whatever the second settle does, the recording is dropped and the call is v1's, as it was
-  const FAULTS: Fault[] = ['a notice', 'a field', 'a stamp', 'the bound', 'an error', 'a random draw'];
-  it.each(PROVED.flatMap(([label, reason, build]) => FAULTS.map((fault) => [fault, label, reason, build] as const)))(
-    'CONTROL, the second settle makes %s: %s stays v1s',
-    (fault, _label, _reason, build) => {
-      const call = prepareCall(build);
-      const v1 = playCall(call);
-      {
-        settle.onCopy = 0;
-        settle.fault = fault;
-        const actual = playCall(call);
-        settle.fault = undefined;
-        expect(settle.onCopy).toEqual(2);
-        expect(actual.v1Writes).toBeGreaterThan(0);
-        expectPlayedParity(actual, v1);
-      }
-    },
-  );
 });
 
-describe('the proof reads neither source: v1 on the stored record is handed the instants its copy read', () => {
+describe('a call with no captured instant: the recording holds the instants v1 read on the copy', () => {
   const EPOCH = Date.parse('2026-11-18T00:00:00.000Z');
 
   /** the call made directly, outside every engine, the source advancing 100 ms at each read */
@@ -374,35 +341,18 @@ describe('the proof reads neither source: v1 on the stored record is handed the 
     };
   }
 
-  it('PLANTED: a call with no captured instant, proved settled, stamps what v1 stamps and reads the source as often', () => {
+  it('PLANTED: recorded, it stamps what v1 stamps on the stored record and reads the source as often', () => {
     const call = prepareCall(plantedHeldBack);
+    recorder.refuse = true;
     const v1 = direct(call);
+    recorder.refuse = false;
     expect(v1.result.success, JSON.stringify(v1.result)).toEqual(true);
     expect(v1.reads).toBeGreaterThan(1);
+    expect(v1.v1Writes).toBeGreaterThan(0);
     settle.onCopy = 0;
     const v2 = direct(call);
-    expect(settle.onCopy).toEqual(2);
+    expect(settle.onCopy).toEqual(1);
     expect(v2.v1Writes).toEqual(0);
-    // differential's own check: v1's run on the stored record read the clock exactly as its copy did
-
     expect({ ...v2, v1Writes: 0 }).toEqual({ ...v1, v1Writes: 0 });
   });
-
-  it.each(['a clock read', 'a random draw'] as Fault[])(
-    'PLANTED CONTROL: a second settle that makes %s is not handed the source, and the call stays v1s at v1s instants',
-    (fault) => {
-      const call = prepareCall(plantedHeldBack);
-      const v1 = direct(call);
-      {
-        settle.onCopy = 0;
-        settle.fault = fault;
-        const actual = direct(call);
-        settle.fault = undefined;
-        expect(settle.onCopy).toEqual(2);
-        expect(actual.v1Writes).toBeGreaterThan(0);
-        // the same reads, the same instants: the proof's read took nothing from the source
-        expect({ ...actual, v1Writes: 0 }).toEqual({ ...v1, v1Writes: 0 });
-      }
-    },
-  );
 });
