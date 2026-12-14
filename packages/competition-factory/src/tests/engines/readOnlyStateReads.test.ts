@@ -4,9 +4,9 @@ import { makeDeepCopy } from '@Tools/makeDeepCopy';
 import mocksEngine from '@Assemblies/engines/mock';
 import syncEngine from '@Engines/syncEngine';
 
-// `readOnly` reads (CA 2026-12-14, the 8.x step of the immutable-records goal for 9.0.0): the engine's own records,
-// without a deep copy. Copying stays the default; the `readOnlyGuard` dev context makes any write throw, which is how
-// a consumer's tests prove its readers only read.
+// `readOnly` reads: the engine's own records, without a deep copy, for readers that only read. Copying stays the
+// default; the `readOnlyGuard` dev context makes any write throw, which is how a consumer's tests prove its readers
+// only read.
 
 const TOURNAMENT_ID = 'read-only-t1';
 
