@@ -192,6 +192,7 @@ Returns a deep copy of a specific tournament record from engine state (while dee
   tournamentId?: string;       // Optional - specific tournament ID (defaults to current active tournament)
   convertExtensions?: boolean; // Optional - replace `extensions` with `_<name>: value` attributes
   removeExtensions?: boolean;  // Optional - strip all extensions from the copy
+  readOnly?: boolean;          // Optional - the record the engine holds, without a copy (see below)
 }
 ```
 
@@ -226,6 +227,42 @@ const { tournamentRecord: withoutExtensions } = engine.getTournament({
 - The returned object is a deep copy only while deep copy is enabled. With `setDeepCopy(false)` (or `setState(records, false)`) it is the live record held in state, and modifying it modifies engine state (`convertExtensions` / `removeExtensions` then have no effect)
 - Use `removeExtensions: true` when serializing for storage to reduce size
 
+### Reading without a copy: `readOnly`
+
+A deep copy of a whole tournament is the most expensive thing a read does: on a tournament of a few hundred matchUps
+it costs milliseconds, and a client that reads the record to look up one value pays it every time. With
+`readOnly: true` the engine hands back **the record it holds**, with no copy:
+
+```ts
+const { tournamentRecord } = engine.getTournament({ readOnly: true });
+const venues = tournamentRecord?.venues ?? []; // read, never write
+```
+
+- **Never write into it.** It is engine state: a write would change the record behind the notifications, the caches,
+  persistence and any server. Copy first (`makeDeepCopy`) if you need an object to change.
+- **It is live.** It shows later mutations, so read what you need when you need it, and do not keep it as a snapshot.
+- `convertExtensions` and `removeExtensions` transform the record, so with either of them the record is copied as
+  without `readOnly`.
+- Type it as `ReadonlyTournament` (exported, a deeply read-only `Tournament`) so the compiler refuses writes in your
+  own code.
+- **The guard.** With the `readOnlyGuard` dev context, a `readOnly` read returns a view that throws on any write at
+  any depth (a set, a delete, a push, an in-place sort), while reads pass through. Turn it on in development and
+  tests to prove that your readers only read; leave it off in production, where the record comes back as it is:
+
+```ts
+engine.devContext({ readOnlyGuard: true });
+const { tournamentRecord } = engine.getTournament({ readOnly: true });
+try {
+  tournamentRecord.tournamentName = 'x';
+} catch (error) {
+  console.log(error.message); // read-only engine state: cannot set 'tournamentName'; copy it first (makeDeepCopy)
+}
+engine.devContext(false);
+```
+
+Copying stays the default. `readOnly` is the step toward records that are never edited in place, planned for 9.0.0,
+where a read can share the record safely by construction.
+
 ---
 
 ## getState
@@ -247,6 +284,7 @@ Returns all tournament records currently loaded in engine state along with the a
 {
   convertExtensions?: boolean; // Optional - replace `extensions` with `_<name>: value` attributes
   removeExtensions?: boolean;  // Optional - strip all extensions from copies
+  readOnly?: boolean;          // Optional - the records the engine holds, without copies (as getTournament)
 }
 ```
 
@@ -285,6 +323,7 @@ const serialized = JSON.stringify(state); // e.g. for localStorage.setItem('engi
 **Notes:**
 
 - Returns deep copies of all tournament records while deep copy is enabled; with `setDeepCopy(false)` it returns the live records, and `convertExtensions` / `removeExtensions` have no effect
+- With `readOnly: true` it returns the records the engine holds, without copies, under the same rules and guard as [`getTournament`'s `readOnly`](#reading-without-a-copy-readonly)
 - Useful for implementing undo/redo functionality
 - See [Global State](/docs/engines/global-state) for more on multi-tournament management
 
