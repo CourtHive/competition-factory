@@ -192,8 +192,14 @@ function getAllStructureMatchUpsUnredacted(params: GetAllStructureMatchUps): All
   }
 
   const { appliedPolicies: drawAppliedPolicies } = getAppliedPolicies({ drawDefinition });
+  // A tournament read resolves the tournament's policies once and passes them down; a draw or event read called on its
+  // own did not, so a policy attached to the tournament (round naming) was ignored there while a tournament read
+  // honoured it. Resolved here when not passed, so every read of a matchUp names it the same way.
+  const tournamentAppliedPolicies =
+    params.tournamentAppliedPolicies ??
+    (tournamentRecord ? getAppliedPolicies({ tournamentRecord }).appliedPolicies : undefined);
   const appliedPolicies = {
-    ...params.tournamentAppliedPolicies,
+    ...tournamentAppliedPolicies,
     ...drawAppliedPolicies,
     ...params.policyDefinitions,
   };

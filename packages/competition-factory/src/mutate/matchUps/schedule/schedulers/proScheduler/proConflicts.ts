@@ -1,5 +1,9 @@
-import type { ConflictIssue, ConflictsResult } from '@Mutate/matchUps/schedule/pipeline/gridConflicts';
-import { buildConflictsView, checkConflicts } from '@Mutate/matchUps/schedule/pipeline/gridConflicts';
+import type {
+  ConflictsDependencyGraph,
+  ConflictIssue,
+  ConflictsResult,
+} from '@Mutate/matchUps/schedule/pipeline/gridConflicts';
+import { buildConflictsViewWithGraph, checkConflicts } from '@Mutate/matchUps/schedule/pipeline/gridConflicts';
 import { validMatchUps } from '@Validators/validMatchUp';
 import { ensureInt } from '@Tools/ensureInt';
 
@@ -21,6 +25,12 @@ type ProConflictsArgs = {
   tournamentRecords: { [key: string]: Tournament };
   useDeepDependencies?: boolean;
   matchUps: HydratedMatchUp[];
+  /**
+   * The `dependencyGraph` an earlier call returned. The graph is structural (results, position and schedule changes
+   * leave it as it was), so a caller checking the same draws again may pass it back and skip rebuilding it; one that
+   * does not hold every matchUp checked is rebuilt.
+   */
+  dependencyGraph?: ConflictsDependencyGraph;
 };
 
 /**
@@ -31,8 +41,10 @@ type ProConflictsArgs = {
 export function proConflicts({
   useDeepDependencies = false,
   tournamentRecords,
+  dependencyGraph,
   matchUps,
-}: ProConflictsArgs): { error: ErrorType; info?: string } | ConflictsResult {
+}: ProConflictsArgs):
+  { error: ErrorType; info?: string } | (ConflictsResult & { dependencyGraph: ConflictsDependencyGraph }) {
   if (!validMatchUps(matchUps)) return { error: MISSING_MATCHUPS };
   if (matchUps.some(({ matchUpId, hasContext }) => matchUpId && !hasContext)) {
     return {
@@ -56,7 +68,8 @@ export function proConflicts({
     delete schedule[SCHEDULE_ISSUE_IDS];
   }
 
-  const result = checkConflicts(buildConflictsView({ tournamentRecords, useDeepDependencies, matchUps }));
+  const built = buildConflictsViewWithGraph({ tournamentRecords, useDeepDependencies, dependencyGraph, matchUps });
+  const result = checkConflicts(built.view);
 
   const byId = new Map(onTheGrid.map((matchUp) => [matchUp.matchUpId, matchUp]));
   for (const { matchUpId, issue, issueIds } of result.rowIssues.flat()) {
@@ -65,5 +78,5 @@ export function proConflicts({
     schedule[SCHEDULE_STATE] = issue;
     schedule[SCHEDULE_ISSUE_IDS] = issueIds;
   }
-  return result;
+  return { ...result, dependencyGraph: built.dependencyGraph };
 }
