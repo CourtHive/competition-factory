@@ -1,5 +1,12 @@
 # Changelog
 
+## [8.3.1](https://github.com/CourtHive/competition-factory/compare/v8.3.0...v8.3.1) (2026-12-15)
+
+
+### Bug Fixes
+
+* **types:** type readOnly state reads on the typed engines ([#7112](https://github.com/CourtHive/competition-factory/issues/7112)) ([4190724](https://github.com/CourtHive/competition-factory/commit/41907245a464732762494cd269357fbb4098dd31))
+
 ## [8.3.0](https://github.com/CourtHive/competition-factory/compare/v8.2.0...v8.3.0) (2026-12-14)
 
 
