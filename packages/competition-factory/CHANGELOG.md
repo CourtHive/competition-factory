@@ -1,5 +1,19 @@
 # Changelog
 
+## [8.3.2](https://github.com/CourtHive/competition-factory/compare/v8.3.1...v8.3.2) (2026-12-15)
+
+
+### Bug Fixes
+
+* **query:** tournament policies in every matchUp read; slim result row agrees with the full row ([#7119](https://github.com/CourtHive/competition-factory/issues/7119)) ([e875841](https://github.com/CourtHive/competition-factory/commit/e8758419f8fa1393b45de4ccfd92b6bdfc179bf7))
+
+
+### Performance
+
+* **schedule:** proConflicts takes back the dependency graph it returned ([7656dbb](https://github.com/CourtHive/competition-factory/commit/7656dbbc1e315cc54ab6916fa745c9ebd8b13d20))
+* **schedule:** proConflicts takes back the dependency graph it returned ([#7118](https://github.com/CourtHive/competition-factory/issues/7118)) ([7656dbb](https://github.com/CourtHive/competition-factory/commit/7656dbbc1e315cc54ab6916fa745c9ebd8b13d20))
+* **tools:** remember a zone's offset for each whole UTC hour ([#7117](https://github.com/CourtHive/competition-factory/issues/7117)) ([2fe838b](https://github.com/CourtHive/competition-factory/commit/2fe838b43f939c3f22aa32448a83224e384bbfb2))
+
 ## [8.3.1](https://github.com/CourtHive/competition-factory/compare/v8.3.0...v8.3.1) (2026-12-15)
 
 
