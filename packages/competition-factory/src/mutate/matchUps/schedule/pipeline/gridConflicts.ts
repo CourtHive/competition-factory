@@ -81,23 +81,67 @@ export type ConflictsResult = {
   rowIssues: ConflictIssue[][];
 };
 
+/**
+ * The dependency graph a conflicts check reads. It is structural: results, walkovers, position swaps, BYE changes and
+ * schedule changes leave it as it was (measured 2026-12-15 across elimination, feed-in, round robin with playoffs,
+ * Curtis, team and BYE-heavy draws), so a caller may keep the one `proConflicts` returns and pass it back. It changes
+ * when a draw's structure does: a draw or structure added, removed or regenerated, a link changed.
+ */
+/** Opaque to a caller: what `proConflicts` returned, to be passed back unchanged. */
+export type ConflictsDependencyGraph = { readonly __brand: 'ConflictsDependencyGraph' };
+
+type DependencyGraphData = {
+  matchUpDependencies: ConflictsView['matchUpDependencies'];
+  positionDependencies: ConflictsView['positionDependencies'];
+};
+
+const graphData = (graph: ConflictsDependencyGraph | undefined) => graph as unknown as DependencyGraphData | undefined;
+const asGraph = (data: DependencyGraphData) => data as unknown as ConflictsDependencyGraph;
+
 type BuildConflictsViewArgs = {
   tournamentRecords: { [key: string]: Tournament };
   useDeepDependencies?: boolean;
   matchUps: HydratedMatchUp[];
+  /** a graph from an earlier check, used only when it holds every matchUp checked */
+  dependencyGraph?: ConflictsDependencyGraph;
 };
 
+/** Whether `graph` holds every matchUp of `matchUps`: one kept from a check over other draws does not. */
+function graphCovers(graph: DependencyGraphData | undefined, matchUps: HydratedMatchUp[]): boolean {
+  if (!graph?.matchUpDependencies) return false;
+  return matchUps.every(({ matchUpId }) => !matchUpId || !!graph.matchUpDependencies[matchUpId]);
+}
+
+/** The view and the graph it was judged from, which a caller may pass back to the next check. */
+export function buildConflictsViewWithGraph(args: BuildConflictsViewArgs): {
+  view: ConflictsView;
+  dependencyGraph: ConflictsDependencyGraph;
+} {
+  const { tournamentRecords, matchUps } = args;
+  let dependencyGraph = graphData(args.dependencyGraph);
+  if (!graphCovers(dependencyGraph, matchUps)) {
+    const drawIds = unique(matchUps.map(({ drawId }) => drawId));
+    // the graph's participant dependencies are never read here, so it is read from the stored draws (no hydration)
+    const depsResult = getLeanMatchUpDependencies({ tournamentRecords, drawIds });
+    // given its matchUps, getMatchUpDependencies does not refuse: the graph is present
+    dependencyGraph = {
+      matchUpDependencies: depsResult.matchUpDependencies!,
+      positionDependencies: depsResult.positionDependencies ?? {},
+    };
+  }
+  return { view: viewFromGraph(args, dependencyGraph!), dependencyGraph: asGraph(dependencyGraph!) };
+}
+
 /** the view the grid's conflicts are judged from. NOTE: matchUps are assumed to be { inContext, nextMatchUps } */
-export function buildConflictsView({
-  useDeepDependencies = false,
-  tournamentRecords,
-  matchUps,
-}: BuildConflictsViewArgs): ConflictsView {
-  const drawIds = unique(matchUps.map(({ drawId }) => drawId));
-  // the graph's participant dependencies are never read here, so it is read from the stored draws (no hydration)
-  const depsResult = getLeanMatchUpDependencies({ tournamentRecords, drawIds });
-  // given its matchUps, getMatchUpDependencies does not refuse: the graph is present
-  const matchUpDependencies = depsResult.matchUpDependencies!;
+export function buildConflictsView(args: BuildConflictsViewArgs): ConflictsView {
+  return buildConflictsViewWithGraph(args).view;
+}
+
+function viewFromGraph(
+  { useDeepDependencies = false, tournamentRecords, matchUps }: BuildConflictsViewArgs,
+  dependencyGraph: DependencyGraphData,
+): ConflictsView {
+  const { matchUpDependencies } = dependencyGraph;
   const reachability = getParticipantReachability({ matchUpDependencies, matchUps });
 
   // each tournament's timing resolver and zone, made once; a matchUp finds its tournament by id (else the first)
@@ -136,7 +180,7 @@ export function buildConflictsView({
   });
 
   return {
-    positionDependencies: useDeepDependencies ? (depsResult.positionDependencies ?? {}) : {},
+    positionDependencies: useDeepDependencies ? dependencyGraph.positionDependencies : {},
     matchUps: resolved,
     matchUpDependencies,
     useDeepDependencies,
