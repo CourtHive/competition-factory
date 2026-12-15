@@ -469,8 +469,10 @@ type ProjectedMatchUp = MatchUp & {
 function winnerPerspectiveScore(matchUp: ProjectedMatchUp): string | null {
   const score = matchUp?.score;
   if (!score) return null;
-  if (matchUp?.winningSide === 2) return score.scoreStringSide2 ?? score.scoreStringSide1 ?? null;
-  return score.scoreStringSide1 ?? score.scoreStringSide2 ?? null;
+  // An empty score string is no score: a stored walkover carries `''` where its hydrated form carries none, and the
+  // slim result row (fed the stored matchUp) must write what the flatten writes.
+  if (matchUp?.winningSide === 2) return score.scoreStringSide2 || score.scoreStringSide1 || null;
+  return score.scoreStringSide1 || score.scoreStringSide2 || null;
 }
 
 function matchUpScheduledDate(matchUp: ProjectedMatchUp): string | null {
@@ -676,6 +678,8 @@ export function matchUpResultRow(
     winning_side: matchUp?.winningSide ?? null,
     score_string: winnerPerspectiveScore(matchUp),
     scheduled_date: matchUpScheduledDate(matchUp),
+    // the schedule columns the flatten writes, so a schedule change through this row leaves none behind
+    venue_id: matchUpVenueId(matchUp),
     // Progression edges ride the slim row too. Without them a MODIFY_MATCHUP that
     // REWIRES a matchUp (removeStructure stripping a loser feed) would update status and
     // score but silently leave a dangling `loser_match_up_id` pointing at a deleted row —
