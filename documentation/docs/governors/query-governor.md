@@ -91,8 +91,7 @@ const { matchUps, participants } = engine.allTournamentMatchUps({
   contextFilters: { eventIds: [eventId] }, // filters based on context attributes
   nextMatchUps: true, // include winnerTo and loserTo matchUps
   contextProfile: { withCompetitiveness: true, exclude: ['venueName'] }, // optional: { inferGender, withCompetitiveness, withScaleValues, exclude: ['attribute', 'to', 'exclude'] }
-  returnParticipants: true, // optional boolean - also return the hydrated participants the read used
-  participants, // optional - participants a previous read returned; see below
+  returnParticipants: true, // optional boolean - also return the hydrated participants the read used, to pass back as `participants` (see below)
 });
 ```
 
