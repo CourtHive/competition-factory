@@ -100,6 +100,32 @@ export function isZone(timeZone?: string): boolean {
 export function offsetMinutesAt(ms: number, timeZone?: string): number | undefined {
   if (!timeZone) return undefined;
   if (!Number.isFinite(ms)) return undefined;
+
+  const hour = Math.floor(ms / MS_PER_HOUR);
+  const known = hourOffsets.get(timeZone)?.get(hour);
+  if (known !== undefined) return known;
+
+  // The offset at the hour's first and last millisecond: when they agree, no transition falls inside the hour (a zone
+  // never changes its offset and changes it back within one hour), so every instant in it has that offset.
+  const start = hour * MS_PER_HOUR;
+  const atStart = formattedOffsetAt(start, timeZone);
+  if (atStart === undefined) return undefined;
+  const atEnd = formattedOffsetAt(start + MS_PER_HOUR - 1, timeZone);
+  if (atStart === atEnd) {
+    rememberHourOffset(timeZone, hour, atStart);
+    return atStart;
+  }
+  // A transition inside the hour (a zone whose change is not on the UTC hour, such as a half-hour zone): this instant
+  // is resolved on its own and the hour is not remembered.
+  return formattedOffsetAt(ms, timeZone);
+}
+
+/**
+ * The offset `formatToParts` gives for one instant. `Intl` formatting is the cost of every zoned conversion: a rest
+ * evaluation over a day's matchUps resolved about 2,500 instants, nearly all in the same few hours of one zone
+ * (7.9 ms of a schedule refresh at 4x CPU on a 361-matchUp tournament). `offsetMinutesAt` remembers whole hours.
+ */
+function formattedOffsetAt(ms: number, timeZone: string): number | undefined {
   const formatter = formatterFor(timeZone);
   if (!formatter) return undefined;
 
@@ -118,6 +144,28 @@ export function offsetMinutesAt(ms: number, timeZone?: string): number | undefin
   // `===` but not by `Object.is`, so it fails a `toBe(0)` and any Map/Set keyed
   // on the offset. Normalise it away at the source rather than at each caller.
   return minutes === 0 ? 0 : minutes;
+}
+
+const MS_PER_HOUR = 60 * MS_PER_MINUTE;
+/** A zone's remembered hours are dropped past this many: a long-running server converts across many days. */
+const HOURS_PER_ZONE_LIMIT = 24 * 366;
+
+/**
+ * Whole UTC hours whose offset is known, by zone. Module-level for the reason `formatterCache` is: pure derived data
+ * keyed by zone and hour, never request state, safe under `asyncEngine`'s per-request isolation. Bounded by the zone
+ * set (only a zone that formatted is written) and `HOURS_PER_ZONE_LIMIT` hours per zone.
+ */
+const hourOffsets = new Map<string, Map<number, number>>();
+
+function rememberHourOffset(timeZone: string, hour: number, offset: number): void {
+  let hours = hourOffsets.get(timeZone);
+  if (!hours) {
+    hours = new Map();
+    hourOffsets.set(timeZone, hours);
+  } else if (hours.size >= HOURS_PER_ZONE_LIMIT) {
+    hours.clear();
+  }
+  hours.set(hour, offset);
 }
 
 /** Resolve which frame applies at `ms`. `null` means a zone was given and refused. */
