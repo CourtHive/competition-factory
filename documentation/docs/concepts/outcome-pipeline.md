@@ -1949,7 +1949,7 @@ plan's own ops wrote that seat the other way (placed the BYE the reservation tak
 back), that write is left out of the plan: the old writer leaves such a seat as it began, neither stamped nor
 announced. Otherwise the BYE is placed or withdrawn by ops after the plan's, with the structure and the draw stamped.
 The settle predicates are asked again on the result, and the plan is kept only where nothing more is owed; anything
-else is recorded as before. Left to the recorder: a TEAM line's call; a seat with an occupant beside it (a BYE placed
+else is recorded as before. Left to the recorder: a TEAM call, a dual's or a line's; a seat with an occupant beside it (a BYE placed
 there sends the occupant on); a seat whose next matchUp holds a position already, or anything but a result to come
 (the old writer's BYE service rewrites that matchUp); a BYE owed to a matchUp still holding a score; and a release
 that went on into the next matchUp. The stored record and the return are the old writer's

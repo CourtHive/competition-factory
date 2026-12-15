@@ -376,8 +376,9 @@ function settledFold(
   const sites = settleSites(args, view, working, ops);
   const unsettled: SettleFold = { working, sites, settled: [] };
   const owed = sites.filter((site) => site !== 'reconcileScoredTimes');
-  // a TEAM line's correction is read off the old writer: its dual's seat is not settled here
-  if (view.line || owed.length !== 1 || owed[0] !== 'reconcileConsolationReservations') return unsettled;
+  // a TEAM call, a dual's or a line's, is read off the old writer: a dual's seat is not settled here
+  if (view.isTeam || view.line) return unsettled;
+  if (owed.length !== 1 || owed[0] !== 'reconcileConsolationReservations') return unsettled;
   const clean = (found: SettleSite[]) => !found.some((site) => site !== 'reconcileScoredTimes');
   const plan = withoutOwnSeatWrite(working, ops);
   if (plan) {
