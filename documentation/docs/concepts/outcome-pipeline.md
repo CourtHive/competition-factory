@@ -1950,10 +1950,11 @@ back), that write is left out of the plan: the old writer leaves such a seat as 
 announced. Otherwise the BYE is placed or withdrawn by ops after the plan's, with the structure and the draw stamped.
 The settle predicates are asked again on the result, and the plan is kept only where nothing more is owed; anything
 else is recorded as before. Left to the recorder: a TEAM line's call; a seat with an occupant beside it (a BYE placed
-there sends the occupant on); a seat whose next matchUp holds anything but a result to come; a BYE owed to a matchUp
-still holding a score; and a release that went on into the next matchUp. The stored record and the return are the old
-writer's (`plannedReservationSettle.test.ts`); the old writer also stamps and announces the next matchUp it writes
-and restores, which the plan does not.
+there sends the occupant on); a seat whose next matchUp holds a position already, or anything but a result to come
+(the old writer's BYE service rewrites that matchUp); a BYE owed to a matchUp still holding a score; and a release
+that went on into the next matchUp. The stored record and the return are the old writer's
+(`plannedReservationSettle.test.ts`); the old writer may also stamp the seat's next matchUp as it writes and
+restores it, where the plan leaves that matchUp alone.
 
 v1's writers stay library code until v3: a recorded call is v2's because v2 decides it, applies it and announces it,
 and v1 is not asked to write the stored record, but the write it applies is the one v1's code computed. v1's code

@@ -4,7 +4,7 @@ import { setSubscriptions } from '@Global/state/globalState';
 import { setClock } from '@Tools/clock';
 
 // constants and types
-import { MODIFY_DRAW_DEFINITION, MODIFY_MATCHUP, MODIFY_POSITION_ASSIGNMENTS } from '@Constants/topicConstants';
+import { MODIFY_DRAW_DEFINITION, MODIFY_POSITION_ASSIGNMENTS } from '@Constants/topicConstants';
 import { FIRST_MATCH_LOSER_CONSOLATION } from '@Constants/drawDefinitionConstants';
 import type { Scenario } from '@Tests/testHarness/outcome/directionFixtures';
 import { DOUBLE_WALKOVER } from '@Constants/matchUpStatusConstants';
@@ -16,9 +16,9 @@ import { DOUBLE_WALKOVER } from '@Constants/matchUpStatusConstants';
  * (`reservationSettleOps`).
  *
  * Each scenario is played twice: settled by the plan, and with that settlement withheld, so the call is read off the
- * old writer's run on a copy of the record. Both leave the same stored record, its modification stamps aside, and the
- * same return. Notices are compared by topic and key: the plan raises none for a matchUp the old writer writes and
- * restores, and the old writer raises none the plan does not.
+ * old writer's run on a copy of the record. Both leave the same stored record and the same return, and raise notices
+ * on the same topics for the same entities. Modification stamps are set aside: the old writer stamps the seat's next
+ * matchUp as it writes and restores it, where the plan leaves that matchUp alone.
  */
 const planner = vi.hoisted(() => ({ withheld: false, recordings: 0, settled: 0 }));
 
@@ -81,7 +81,7 @@ function played(scenario: Scenario, withheld: boolean) {
   };
 }
 
-/** the stored record without its modification stamps: the old writer stamps a matchUp it writes and restores */
+/** the stored record without its modification stamps: the old writer stamps a next matchUp it writes and restores */
 function unstamped(record: string) {
   return JSON.stringify(JSON.parse(record), (key, value) => (key === 'updatedAt' ? undefined : value));
 }
@@ -142,15 +142,14 @@ describe('a reserved consolation seat left owed by a plan is settled as the old 
     const added = [...own.notices].filter((notice) => !read.notices.has(notice));
     const dropped = [...read.notices].filter((notice) => !own.notices.has(notice));
     expect(added).toEqual([]);
-    // the old writer alone announces only a matchUp it writes and restores
-    expect(dropped.filter((notice) => !notice.startsWith(`${MODIFY_MATCHUP} `))).toEqual([]);
+    expect(dropped).toEqual([]);
     if (own.recordings < read.recordings) counts.settled += 1;
     else counts.recorded += 1;
   });
 
   afterAll(() => {
     // CONTROL: the scenarios hold such seats, and the plan settles them
-    expect(counts.settled).toBeGreaterThanOrEqual(20);
+    expect(counts.settled).toBeGreaterThanOrEqual(15);
     expect(counts.recorded).toEqual(0);
   });
 });

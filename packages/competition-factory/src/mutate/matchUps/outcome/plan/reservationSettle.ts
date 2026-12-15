@@ -1,5 +1,6 @@
 import { findReservationSeats } from '@Query/drawDefinition/consolationReservations';
 import { getPositionAssignments } from '@Query/drawDefinition/positionsGetter';
+import { topLevelStructureId } from '@Mutate/notifications/drawNotifications';
 import { seatBye } from './planShared';
 
 // constants and types
@@ -58,21 +59,37 @@ export function withoutOwnSeatWrite(working: WorkingView, planned: OutcomeOp[]):
   if (planned.filter(own).length !== 2) return undefined;
   // a release that went on into the next matchUp is more than the seat's own write: left to v1
   if (planned.filter((op) => op.op === matchUpOp).length !== 1) return undefined;
-  const next = matchUpsMap.drawMatchUps.find((matchUp) => matchUp.matchUpId === matchUpId)?.winnerMatchUpId;
-  if (next && planned.some((op) => op.op === 'setMatchUpDrawPositions' && op.matchUpId === next)) return undefined;
+  const nextId = matchUpsMap.drawMatchUps.find((matchUp) => matchUp.matchUpId === matchUpId)?.winnerMatchUpId;
+  const next = nextId ? matchUpsMap.drawMatchUps.find((matchUp) => matchUp.matchUpId === nextId) : undefined;
+  if (
+    next &&
+    (holdsPosition(next) || planned.some((op) => op.op === 'setMatchUpDrawPositions' && op.matchUpId === nextId))
+  )
+    return undefined;
   // the stamp that follows the matchUp's write is the write's own
   const at = planned.findIndex((op) => op.op === matchUpOp && op.matchUpId === matchUpId);
   const stamp = planned[at + 1];
   const stamped = stamp?.op === 'stampUpdatedAt' && stamp.entity === 'matchUp' && stamp.id === matchUpId;
   const kept = planned.filter((op, index) => !own(op) && !(stamped && index === at + 1));
-  // the structure's assignments are announced only where another of the plan's writes still changes them
+  // the structure's assignments are announced only where another of the plan's writes still changes them, and the
+  // structure is stamped only where one of them still writes in it
   const assigns = kept.some((op) => ASSIGNMENT_OPS.has(op.op) && 'structureId' in op && op.structureId === structureId);
-  return assigns
-    ? kept
-    : kept.filter((op) => !(op.op === 'announcePositionAssignments' && op.structureId === structureId));
+  if (assigns) return kept;
+  const written = kept.some(
+    (op) => 'matchUpId' in op && !!op.matchUpId && topLevelStructureId(drawDefinition, op.matchUpId) === structureId,
+  );
+  return kept.filter(
+    (op) =>
+      !(op.op === 'announcePositionAssignments' && op.structureId === structureId) &&
+      !(!written && op.op === 'stampUpdatedAt' && op.entity === 'structure' && op.id === structureId),
+  );
 }
 
 const ASSIGNMENT_OPS = new Set<OutcomeOp['op']>(['assignPosition', 'assignBye', 'withdrawBye', 'clearPosition']);
+
+// v1's BYE service rewrites a next matchUp that already holds a position (stamped, announced, an empty
+// `matchUpStatusCodes` dropped), whether or not anything there changes: left to v1
+const holdsPosition = (matchUp: { drawPositions?: (number | undefined)[] }) => !!matchUp.drawPositions?.some(Boolean);
 
 const writesSeatBye = (op: OutcomeOp): op is Extract<OutcomeOp, { op: 'setMatchUpBye' | 'clearMatchUpBye' }> =>
   op.op === 'setMatchUpBye' || op.op === 'clearMatchUpBye';
@@ -96,7 +113,7 @@ function seatOps(working: WorkingView, seat: ReservationSeat): OutcomeOp[] | und
   const next = target.winnerMatchUpId
     ? working.matchUpsMap.drawMatchUps.find((matchUp) => matchUp.matchUpId === target.winnerMatchUpId)
     : undefined;
-  if (next && next.matchUpStatus !== TO_BE_PLAYED) return undefined;
+  if (next && (next.matchUpStatus !== TO_BE_PLAYED || holdsPosition(next))) return undefined;
   if (seat.expected === 'BYE') {
     // v1's reservation leaves a score the matchUp still holds (an exit once produced there); `setMatchUpBye` clears it
     if (target.matchUpStatus !== TO_BE_PLAYED || target.score || occupied(drawPosition)) return undefined;
