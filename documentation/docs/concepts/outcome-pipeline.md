@@ -128,9 +128,10 @@ with the dual's, in the same write and before it: each line that holds one is wr
 announced (`clearDualLineResults`). It holds for a dual scored by hand (`disableAutoCalc`) too, which stays scored by
 hand. The rest of the clear is unchanged: refused where it was, and where accepted, the dual's winner is taken back
 out of the next dual and its loser out of the loser seat. A dual whose lines hold no result clears as before, its lines
-not written. v1 writes it and v2 records v1's whole write (`team`), so every route agrees. Until 8.0 the lines kept
-their results under a dual that read as never played: its source duals could then be reset, both teams left, and the
-decided lines stayed with nobody on them (`clearingADualClearsItsLines.test.ts`).
+not written. The plan writes the lines' clears ahead of the dual's own (`clearedLineOps`), and where a dual's clear is
+still v1's, v2 records v1's whole write, so every route agrees. Until 8.0 the lines kept their results under a dual that
+read as never played: its source duals could then be reset, both teams left, and the decided lines stayed with nobody on
+them (`clearingADualClearsItsLines.test.ts`).
 
 These are stated of the record, for any implementation (`teamRecordBehaviours.test.ts`, which names no pipeline): a
 refused call leaves the stored record exactly as it was, every value and stamp, a TEAM dual's included; a TEAM line's
@@ -1650,6 +1651,13 @@ wherever that dual already sides its drawPosition (`assignTeamLineUp` → `updat
 `updateSidLineUp` with no event): so a winner entered again replaces the line-up its deciding line carried there, and a
 first entry writes none. A changed winner over a dual's own single exit stays v1's (`settle`).
 
+**A dual's own result removed, cleared or relabelled** (`remove-directed`, `clear-score`, `apply-values`) by the dual's
+own call is planned as any matchUp's is (`dualRewriteReason`), and a clear writes its lines' clears first
+(`clearedLineOps`), which its group's tally reads cleared too (`clearedTallyLines`). Not where the call turns auto-calc on, where a removal takes a team back out of a dual that stores a
+line-up for it (v1 takes the line-up too), or where a relabelled dual's loser stands in a dual holding exit provenance
+in the pre-8.0 positional form (v1's write there is refused until it is migrated). The removal of a decided dual's
+result in a round robin or an ad hoc round is still read off v1's write.
+
 **A line's result removed, or a line cleared** (`remove-directed`, `clear-score`), **or corrected** (`winner` over a
 stored winner, either side), is written as a first result is: the line rewritten, then the dual's tally re-read from its remaining lines, where the dual's winner does not change (a dual
 still undecided, or decided by its other lines) and the dual still holds a line's result. The line directs nothing, so
@@ -1667,7 +1675,8 @@ takes the winner and score the dual's lines project (`generateTieMatchUpScore`),
 Not planned (each is read off v1's whole write: "Recorded calls: round robin groups and TEAM duals",
 § 7.2):
 
-- a dual's own call that enables auto-calc whose lines project no winner, a dual's exit carried on past the dual it
+- a dual's own call that enables auto-calc whose lines project no winner, a dual's own removal that leaves a line-up
+  behind in a later dual, a dual's exit carried on past the dual it
   reaches, through a BYE or onto a losers' dual half placed, a call on a dual holding no winner that is neither to be
   played nor in progress (a double exit), and a dual's own double exit once a line is played;
 - a decided dual whose losing side held no line-up: v1 carries nothing, and the sides the loser's assignment wrote
