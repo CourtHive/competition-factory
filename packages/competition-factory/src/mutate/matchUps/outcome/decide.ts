@@ -1,5 +1,6 @@
 import { readTeamLineLedger, teamFinalLine, type TeamLedger } from './plan/teamFinalLine';
 import { hasStaleScoredTime } from '@Mutate/matchUps/matchUpStatus/reconcileScoredTimes';
+import { reservationSettleOps, withoutOwnSeatWrite } from './plan/reservationSettle';
 import { applyOwnedPlan, applyTemporalPhases, compileTemporalPhases } from './apply';
 import { recordSettleEvent } from '@Mutate/matchUps/matchUpStatus/settleTelemetry';
 import { PREDICTED_CALL, predictSettleWork, type SettleSite } from './settleWork';
@@ -331,26 +332,65 @@ function carrySettles(args: BuildViewArgs, view: OutcomeView) {
  * `settles` of every plan it returns ops for, and the plan it returns is that same array, so asking costs a planned
  * call no second fold.
  */
-type SettleFold = { working: WorkingView; sites: SettleSite[]; error?: undefined } | { error: string };
+type SettleFold =
+  | { working: WorkingView; sites: SettleSite[]; settled: OutcomeOp[]; plan?: OutcomeOp[]; error?: undefined }
+  | { error: string };
 const settleFolds = new WeakMap<OutcomeOp[], SettleFold>();
 
 /** `finalizePlan`'s fold of a program, made where `projectOutcome` would make one: undefined where it would not */
 function settleFold(args: BuildViewArgs, view: OutcomeView, ops: OutcomeOp[]): SettleFold | undefined {
-  if (!args.drawDefinition || !args.matchUpsMap || !view.inContextDrawMatchUps) return undefined;
+  const { drawDefinition, matchUpsMap } = args;
+  const { inContextDrawMatchUps } = view;
+  if (!drawDefinition || !matchUpsMap || !inContextDrawMatchUps) return undefined;
   if (args.clockFree && ops.some((op) => op.op === 'setMatchUpResult')) return undefined;
-  const working = createWorkingView({
-    clockFree: args.clockFree,
-    inContextDrawMatchUps: view.inContextDrawMatchUps,
-    structural: view.structural,
-    tournamentRecord: args.tournamentRecord,
-    drawDefinition: args.drawDefinition,
-    matchUpsMap: args.matchUpsMap,
-    event: args.event,
-  });
+  const fresh = () =>
+    createWorkingView({
+      clockFree: args.clockFree,
+      inContextDrawMatchUps,
+      structural: view.structural,
+      tournamentRecord: args.tournamentRecord,
+      drawDefinition,
+      matchUpsMap,
+      event: args.event,
+    });
+  const working = fresh();
   const { error } = working.apply(ops);
-  const fold: SettleFold = error ? { error } : { working, sites: settleSites(args, view, working, ops) };
+  const fold: SettleFold = error ? { error } : settledFold(args, view, working, ops, fresh);
   settleFolds.set(ops, fold);
   return fold;
+}
+
+/**
+ * THE RESERVED SEAT, SETTLED BY THE PLAN. Where the one pass with work on what a plan leaves is the consolation
+ * reservation, the seat is put right here: by leaving out the plan's own write of it where the plan wrote it the other
+ * way (`withoutOwnSeatWrite`), or by ops after the plan's (`reservationSettleOps`). Kept only where the predicates,
+ * asked again, find nothing more owed; otherwise the plan stands as it was and the call is read off the old writer.
+ */
+function settledFold(
+  args: BuildViewArgs,
+  view: OutcomeView,
+  working: WorkingView,
+  ops: OutcomeOp[],
+  fresh: () => WorkingView,
+): SettleFold {
+  const sites = settleSites(args, view, working, ops);
+  const unsettled: SettleFold = { working, sites, settled: [] };
+  const owed = sites.filter((site) => site !== 'reconcileScoredTimes');
+  // a TEAM call, a dual's or a line's, is read off the old writer: a dual's seat is not settled here
+  if (view.isTeam || view.line) return unsettled;
+  if (owed.length !== 1 || owed[0] !== 'reconcileConsolationReservations') return unsettled;
+  const clean = (found: SettleSite[]) => !found.some((site) => site !== 'reconcileScoredTimes');
+  const plan = withoutOwnSeatWrite(working, ops);
+  if (plan) {
+    const rewritten = fresh();
+    if (rewritten.apply(plan).error) return unsettled;
+    const after = settleSites(args, view, rewritten, plan);
+    return clean(after) ? { working: rewritten, sites: after, settled: [], plan } : unsettled;
+  }
+  const settled = reservationSettleOps(working, ops);
+  if (!settled || working.apply(settled).error) return unsettled;
+  const after = settleSites(args, view, working, [...ops, ...settled]);
+  return clean(after) ? { working, sites: after, settled } : unsettled;
 }
 
 function finalizePlan({
@@ -399,7 +439,9 @@ function finalizePlan({
     const cleared = working.apply(cleanup);
     if (cleared.error) return { error: cleared.error };
   }
-  const completedOps = cleanup.length ? [...ops, ...cleanup] : ops;
+  const settled = shared?.settled ?? [];
+  const planned = shared?.plan ?? ops;
+  const completedOps = cleanup.length || settled.length ? [...planned, ...settled, ...cleanup] : planned;
   // the settle has-work predicates, recorded for the census to set against v1's per-pass writes (nothing outside telemetry)
   // the sites `settles` read stand unless cleanup was appended, which the predicates are asked again after
   const settle = shared && !cleanup.length ? shared.sites : settleSites(args, view, working, completedOps);

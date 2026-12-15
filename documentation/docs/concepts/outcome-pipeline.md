@@ -1941,6 +1941,21 @@ would clear it); changes the call's own parameters (which are put back); buffers
 or returns a result that holds an object of the copy (now returned as the stored one where that is exact, below). A
 call whose recording was discarded is then run by v1 on the stored record, so v1 runs twice for it.
 
+**A reserved consolation seat is settled by the plan.** A planned call whose ops leave settle work is recorded whole,
+with one exception: where the only pass with work is the consolation reservation (`reconcileConsolationReservations`:
+the seat a first matchUp's loser is owed holds a propagated BYE it should not, or lacks the one it should), the plan
+puts the seat right itself (`settledFold`, `plan/reservationSettle.ts`). Where the
+plan's own ops wrote that seat the other way (placed the BYE the reservation takes back, or released the one it puts
+back), that write is left out of the plan: the old writer leaves such a seat as it began, neither stamped nor
+announced. Otherwise the BYE is placed or withdrawn by ops after the plan's, with the structure and the draw stamped.
+The settle predicates are asked again on the result, and the plan is kept only where nothing more is owed; anything
+else is recorded as before. Left to the recorder: a TEAM call, a dual's or a line's; a seat with an occupant beside it (a BYE placed
+there sends the occupant on); a seat whose next matchUp holds a position already, or anything but a result to come
+(the old writer's BYE service rewrites that matchUp); a BYE owed to a matchUp still holding a score; and a release
+that went on into the next matchUp. The stored record and the return are the old writer's
+(`plannedReservationSettle.test.ts`); the old writer may also stamp the seat's next matchUp as it writes and
+restores it, where the plan leaves that matchUp alone.
+
 v1's writers stay library code until v3: a recorded call is v2's because v2 decides it, applies it and announces it,
 and v1 is not asked to write the stored record, but the write it applies is the one v1's code computed. v1's code
 runs once for a recorded call, on the copy, and the call pays for the copy and the diff besides (7.x's
