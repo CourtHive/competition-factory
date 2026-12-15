@@ -4,7 +4,7 @@ import { setSubscriptions } from '@Global/state/globalState';
 import { setClock } from '@Tools/clock';
 
 // constants and types
-import { MODIFY_DRAW_DEFINITION, MODIFY_POSITION_ASSIGNMENTS } from '@Constants/topicConstants';
+import { MODIFY_DRAW_DEFINITION, MODIFY_MATCHUP, MODIFY_POSITION_ASSIGNMENTS } from '@Constants/topicConstants';
 import { FIRST_MATCH_LOSER_CONSOLATION } from '@Constants/drawDefinitionConstants';
 import type { Scenario } from '@Tests/testHarness/outcome/directionFixtures';
 import { DOUBLE_WALKOVER } from '@Constants/matchUpStatusConstants';
@@ -16,9 +16,10 @@ import { DOUBLE_WALKOVER } from '@Constants/matchUpStatusConstants';
  * (`reservationSettleOps`).
  *
  * Each scenario is played twice: settled by the plan, and with that settlement withheld, so the call is read off the
- * old writer's run on a copy of the record. Both leave the same stored record and the same return, and raise notices
- * on the same topics for the same entities. Modification stamps are set aside: the old writer stamps the seat's next
- * matchUp as it writes and restores it, where the plan leaves that matchUp alone.
+ * old writer's run on a copy of the record. Both leave the same stored record and the same return. The plan raises no
+ * notice the old writer does not. The old writer may write and restore the seat's next matchUp, which it stamps and
+ * announces; the plan leaves that matchUp alone, so modification stamps are set aside and a matchUp notice of the old
+ * writer's alone is allowed.
  */
 const planner = vi.hoisted(() => ({ withheld: false, recordings: 0, settled: 0 }));
 
@@ -142,7 +143,8 @@ describe('a reserved consolation seat left owed by a plan is settled as the old 
     const added = [...own.notices].filter((notice) => !read.notices.has(notice));
     const dropped = [...read.notices].filter((notice) => !own.notices.has(notice));
     expect(added).toEqual([]);
-    expect(dropped).toEqual([]);
+    // the old writer alone announces only a matchUp: the next one, written and restored
+    expect(dropped.filter((notice) => !notice.startsWith(`${MODIFY_MATCHUP} `))).toEqual([]);
     if (own.recordings < read.recordings) counts.settled += 1;
     else counts.recorded += 1;
   });
