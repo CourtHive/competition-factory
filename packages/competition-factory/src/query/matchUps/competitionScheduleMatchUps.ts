@@ -7,6 +7,7 @@ import { getSchedulingProfile } from '@Query/scheduling/getSchedulingProfile';
 import { isStructureVisible } from '@Query/publishing/isStructureVisible';
 import { getVenuesAndCourts } from '@Query/venues/venuesAndCourtsGetter';
 import { courtGridRows } from '@Helpers/scheduling/courtGridRows';
+import { canUseCallerMatchUps, groupCallerMatchUps } from './scheduleFromCallerMatchUps';
 import { getCompetitionMatchUps } from './getCompetitionMatchUps';
 import { getTournamentId } from '@Global/state/globalState';
 import { withContextExclusion } from './contextExclusion';
@@ -26,7 +27,7 @@ import { MISSING_TOURNAMENT_RECORDS } from '@Constants/errorConditionConstants';
 import { BYE, COMPLETED } from '@Constants/matchUpStatusConstants';
 import { PUBLIC } from '@Constants/timeItemConstants';
 import { SUCCESS } from '@Constants/resultConstants';
-import { HydratedMatchUp } from '@Types/hydrated';
+import { HeldMatchUp, HydratedMatchUp } from '@Types/hydrated';
 
 type CompetitionScheduleMatchUpsArgs = {
   tournamentRecords: TournamentRecords;
@@ -46,6 +47,13 @@ type CompetitionScheduleMatchUpsArgs = {
   sortCourtsData?: boolean;
   nextMatchUps?: boolean;
   status?: string;
+  /**
+   * The matchUps the caller already holds, read `{ inContext: true }` from the same records (a scheduling client's
+   * cache). Used instead of hydrating them again for the plain schedule read (no publish state, context filters or
+   * profile, participant hydration, `alwaysReturnCompleted` or `nextMatchUps`); ignored otherwise. Without hydration
+   * there is no `mappedParticipants` or `groupInfo` in the result.
+   */
+  matchUps?: HeldMatchUp[];
 };
 
 // the schedule is bucketed, filtered and sorted on hydrated matchUps, so `exclude` redacts only what is returned
@@ -53,6 +61,15 @@ export function competitionScheduleMatchUps(
   params: CompetitionScheduleMatchUpsArgs,
 ): CompetitionScheduleMatchUpsResult {
   return withContextExclusion(params, competitionScheduleMatchUpsUnredacted);
+}
+
+/** The caller's matchUps grouped as the hydrating read groups them, when the read may use them and they cover the records. */
+function groupedFromCaller(params: CompetitionScheduleMatchUpsArgs, tournamentRecords: TournamentRecords) {
+  if (!canUseCallerMatchUps(params)) return undefined;
+  // the caller's matchUps are whole hydrated matchUps; the parameter names only what places them
+  const matchUps = params.matchUps as HydratedMatchUp[];
+  const buckets = groupCallerMatchUps({ tournamentRecords, matchUpFilters: params.matchUpFilters, matchUps });
+  return buckets && { ...buckets, groupInfo: undefined, mappedParticipants: undefined };
 }
 
 function competitionScheduleMatchUpsUnredacted(
@@ -142,13 +159,15 @@ function competitionScheduleMatchUpsUnredacted(
     byeMatchUps,
     groupInfo,
     mappedParticipants,
-  } = getCompetitionMatchUps({
-    ...params,
-    // draw, structure and round visibility are read under the same status key as the order of play
-    status,
-    matchUpFilters: params.matchUpFilters,
-    contextFilters: params.contextFilters,
-  });
+  } =
+    groupedFromCaller(params, tournamentRecords) ??
+    getCompetitionMatchUps({
+      ...params,
+      // draw, structure and round visibility are read under the same status key as the order of play
+      status,
+      matchUpFilters: params.matchUpFilters,
+      contextFilters: params.contextFilters,
+    });
 
   let relevantMatchUps = [...(upcomingMatchUps ?? []), ...(pendingMatchUps ?? [])];
 
