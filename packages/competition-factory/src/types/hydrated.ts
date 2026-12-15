@@ -69,6 +69,13 @@ export interface HydratedMatchUp extends GroupedMatchUp {
 export type HeldMatchUp = Pick<HydratedMatchUp, 'matchUpId' | 'structureId' | 'containerStructureId' | 'drawId'>;
 
 /**
+ * A participant of the list an in-context read returns (`allTournamentMatchUps({ returnParticipants: true })`), handed
+ * back as `participants` to a later read. Named by its id: the list is for passing back, not for reading; the read uses
+ * the hydrated participants it holds.
+ */
+export type HeldParticipant = Pick<HydratedParticipant, 'participantId'>;
+
+/**
  * A matchUp a grouped query (`drawMatchUps`, `eventMatchUps`, `tournamentMatchUps`) returns: a {@link HydratedMatchUp}
  * in context; read without context, the stored matchUp, which carries none of the parent ids.
  */

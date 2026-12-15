@@ -13,29 +13,81 @@ import { makeDeepCopy } from '@Tools/makeDeepCopy';
 import { GetMatchUpsArgs, MatchUpFilters, ResultType } from '@Types/factoryTypes';
 import { MISSING_TOURNAMENT_RECORD } from '@Constants/errorConditionConstants';
 import type { HydratingByDefaultSelector } from '@Types/factoryTypes';
-import { MatchUp, Tournament } from '@Types/tournamentTypes';
-import { HydratedMatchUp } from '@Types/hydrated';
+import { MatchUp, Participant, Tournament } from '@Types/tournamentTypes';
+import { HeldParticipant, HydratedMatchUp, HydratedParticipant } from '@Types/hydrated';
 
-/** every matchUp of a tournament: hydrated in context, otherwise the stored matchUps, which carry no parent ids */
-export type AllTournamentMatchUpsResult<M extends MatchUp = MatchUp> = ResultType & { matchUps?: M[] };
+/**
+ * every matchUp of a tournament: hydrated in context, otherwise the stored matchUps, which carry no parent ids; with
+ * `returnParticipants`, the hydrated participants the read used
+ */
+export type AllTournamentMatchUpsResult<M extends MatchUp = MatchUp> = ResultType & {
+  participants?: HeldParticipant[];
+  matchUps?: M[];
+};
+
+type AllTournamentMatchUpsArgs = Omit<GetMatchUpsArgs, 'participants'> & {
+  /** participants a previous read returned (`returnParticipants`); any other list is not used in place of hydration */
+  participants?: (Participant | HydratedParticipant | HeldParticipant)[];
+  /** return the hydrated participants the read used, for the caller to pass back as `participants` on a later read */
+  returnParticipants?: boolean;
+};
 
 /** In context unless `inContext: false`: every matchUp is hydrated; asked for no context, each is the stored matchUp. */
 export function allTournamentMatchUps(
-  params?: GetMatchUpsArgs & HydratingByDefaultSelector,
+  params?: AllTournamentMatchUpsArgs & HydratingByDefaultSelector,
 ): AllTournamentMatchUpsResult<HydratedMatchUp>;
 // eslint-disable-next-line no-redeclare -- TypeScript overload, not a second implementation
-export function allTournamentMatchUps(params?: GetMatchUpsArgs): AllTournamentMatchUpsResult;
+export function allTournamentMatchUps(params?: AllTournamentMatchUpsArgs): AllTournamentMatchUpsResult;
 // eslint-disable-next-line no-redeclare -- TypeScript overload implementation
-export function allTournamentMatchUps(params?: GetMatchUpsArgs): AllTournamentMatchUpsResult {
+export function allTournamentMatchUps(params?: AllTournamentMatchUpsArgs): AllTournamentMatchUpsResult {
   return withContextExclusion(params, allTournamentMatchUpsUnredacted);
 }
 
-function allTournamentMatchUpsUnredacted(params?: GetMatchUpsArgs): AllTournamentMatchUpsResult {
+/**
+ * The participant lists this read hydrated and returned (`returnParticipants`): hydrated in context, with no
+ * `participantsProfile` or `useParticipantMap`. Only these are taken back as `participants`; any other list, however
+ * it was built (a participants read, a record copy), hydrates differently and is never used in place of hydration.
+ */
+const returnedParticipantLists = new WeakSet<object>();
+
+/**
+ * The participants a caller passed, when they are a list this read returned that still holds every participant of the
+ * record, in the record's order, and the read asks for no `participantsProfile` or `useParticipantMap` (which change
+ * what hydration builds). Anything else is undefined and the read hydrates its own, so a list from another tournament,
+ * one missing an added participant or holding a deleted one, or one built some other way is never used. An edit made
+ * in place to a participant the record holds is not seen: the caller that holds the list drops it when participants
+ * change.
+ */
+function heldParticipants(params: AllTournamentMatchUpsArgs & { tournamentRecord: Tournament }) {
+  const { participants: held, participantsProfile, useParticipantMap, tournamentRecord } = params;
+  if (!Array.isArray(held) || !returnedParticipantLists.has(held) || participantsProfile || useParticipantMap) return;
+  const recorded = tournamentRecord.participants ?? [];
+  if (held.length !== recorded.length) return;
+  const sameParticipants = recorded.every(
+    (participant, index) => held[index]?.participantId === participant.participantId,
+  );
+  // in the set, so a list this read hydrated
+  return sameParticipants ? (held as HydratedParticipant[]) : undefined;
+}
+
+/** the hydrated participants the read used, when asked for and they are a list a later read can take back */
+function returnableParticipants(
+  params: AllTournamentMatchUpsArgs,
+  participants?: (Participant | HydratedParticipant)[],
+) {
+  const { returnParticipants, participantsProfile, useParticipantMap, inContext = true } = params;
+  if (!returnParticipants || !inContext || !participants || participantsProfile || useParticipantMap) return;
+  returnedParticipantLists.add(participants);
+  return participants as HeldParticipant[];
+}
+
+function allTournamentMatchUpsUnredacted(params?: AllTournamentMatchUpsArgs): AllTournamentMatchUpsResult {
   const paramsCheck = checkRequiredParameters(params, [{ tournamentRecord: true }]);
   if (paramsCheck.error) return paramsCheck;
 
   if (!params?.tournamentRecord) return { error: MISSING_TOURNAMENT_RECORD };
-  let { participantMap, participants } = params;
+  let { participantMap } = params;
+  let participants = heldParticipants({ ...params, tournamentRecord: params.tournamentRecord });
   const {
     scheduleVisibilityFilters,
     participantsProfile,
@@ -116,7 +168,8 @@ function allTournamentMatchUpsUnredacted(params?: GetMatchUpsArgs): AllTournamen
     })
     .concat(...getStandaloneMatchUps({ tournamentRecord, matchUpFilters, contextFilters, inContext }));
 
-  return { matchUps };
+  const returned = returnableParticipants(params, participants);
+  return returned ? { matchUps, participants: returned } : { matchUps };
 }
 
 /**
