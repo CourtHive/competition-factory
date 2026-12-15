@@ -1,4 +1,7 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import type { ReadonlyTournament, TournamentRecords } from '@Types/factoryTypes';
+import { afterEach, beforeEach, describe, expect, expectTypeOf, it } from 'vitest';
+import { competitionEngine, tournamentEngine } from '@Engines/syncEngine';
+import type { Participant, Tournament } from '@Types/tournamentTypes';
 import { getTournamentRecord } from '@Global/state/globalState';
 import { makeDeepCopy } from '@Tools/makeDeepCopy';
 import mocksEngine from '@Assemblies/engines/mock';
@@ -123,5 +126,37 @@ describe('without the guard, a readOnly read is the raw record', () => {
   it('is not wrapped, so it costs nothing to read', () => {
     const record = syncEngine.getTournament({ readOnly: true }).tournamentRecord;
     expect(record).toBe(getTournamentRecord(TOURNAMENT_ID));
+  });
+});
+
+// The typed engines: `readOnly: true` is typed deeply read-only, so a write into a live read is a compile error; a
+// copying read stays writable. Checked by `pnpm check-types` (the function is never called).
+function typedReadOnlyReads() {
+  const live = tournamentEngine.getTournament({ readOnly: true }).tournamentRecord;
+  expectTypeOf(live).toEqualTypeOf<ReadonlyTournament | undefined>();
+  if (live) {
+    // @ts-expect-error a live read cannot be written
+    live.tournamentName = 'written';
+    // @ts-expect-error nor can anything inside it
+    live.participants?.push({} as Participant);
+  }
+
+  const records = competitionEngine.getState({ readOnly: true }).tournamentRecords;
+  expectTypeOf(records[TOURNAMENT_ID]).toEqualTypeOf<ReadonlyTournament>();
+  // @ts-expect-error the map of live records cannot be written either
+  records[TOURNAMENT_ID] = {} as Tournament;
+
+  const copy = tournamentEngine.getTournament().tournamentRecord;
+  expectTypeOf(copy).toEqualTypeOf<Tournament | undefined>();
+  if (copy) copy.tournamentName = 'mine';
+  expectTypeOf(tournamentEngine.getTournament({ readOnly: false }).tournamentRecord).toEqualTypeOf<
+    Tournament | undefined
+  >();
+  expectTypeOf(competitionEngine.getState().tournamentRecords).toEqualTypeOf<TournamentRecords>();
+}
+
+describe('the typed engines type a readOnly read as read-only', () => {
+  it('is checked at compile time', () => {
+    expect(typeof typedReadOnlyReads).toBe('function');
   });
 });
