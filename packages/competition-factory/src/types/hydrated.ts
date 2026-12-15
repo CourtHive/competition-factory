@@ -62,6 +62,13 @@ export interface HydratedMatchUp extends GroupedMatchUp {
 }
 
 /**
+ * A matchUp a caller holds from an in-context read (`allCompetitionMatchUps({ inContext: true })`), handed back to a
+ * schedule read (`competitionScheduleMatchUps({ matchUps })`). Named by the fields that place it in its structure; the
+ * read uses the whole hydrated matchUp it is given.
+ */
+export type HeldMatchUp = Pick<HydratedMatchUp, 'matchUpId' | 'structureId' | 'containerStructureId' | 'drawId'>;
+
+/**
  * A matchUp a grouped query (`drawMatchUps`, `eventMatchUps`, `tournamentMatchUps`) returns: a {@link HydratedMatchUp}
  * in context; read without context, the stored matchUp, which carries none of the parent ids.
  */
