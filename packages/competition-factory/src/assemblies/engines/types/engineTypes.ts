@@ -1,6 +1,6 @@
 import type { MethodRemovedResult } from '@Global/state/methodRemoved';
 import type { availabilityMethodRemoved } from '@Global/state/availabilityMethodRemoved';
-import type { FactoryEngineMethod, ResultType, TournamentRecords } from '@Types/factoryTypes';
+import type { FactoryEngineMethod, ReadonlyTournament, ResultType, TournamentRecords } from '@Types/factoryTypes';
 import type { LoadedFootprint } from '@Global/state/loadedFootprint';
 import type { setClock, setCompetitionClock } from '@Tools/clock';
 import type { MethodSignatures } from './methodSignatures';
@@ -115,6 +115,12 @@ type FacadeMethodNames = 'q' | 'on' | 'once' | 'off' | 'waitFor' | 'inspect' | '
 
 type CopyArgs = [deepCopyOption?: boolean, deepCopyAttributes?: DeepCopyAttributes];
 type ReadOptions = { convertExtensions?: boolean; removeExtensions?: boolean };
+/**
+ * `readOnly: true` returns the engine's live records instead of a copy, typed deeply read-only so a write into them is
+ * a compile error (and, with the `readOnlyGuard` dev context, a runtime one). Only a literal `true` selects it.
+ */
+type ReadOnlyRead = ReadOptions & { readOnly: true };
+type CopyingRead = ReadOptions & { readOnly?: false };
 
 /**
  * The setup and state methods `engineStart` mounts on every engine, typed once for both engines. `Engine` is what the
@@ -228,8 +234,13 @@ export interface EngineSetup<Engine> {
     depth?: number,
     global?: boolean,
   ): ResultType;
-  getState(params?: ReadOptions): { tournamentId: string | undefined; tournamentRecords: TournamentRecords };
-  getTournament(params?: ReadOptions & { tournamentId?: string }): { tournamentRecord?: Tournament };
+  getState(params: ReadOnlyRead): {
+    tournamentId: string | undefined;
+    tournamentRecords: { readonly [tournamentId: string]: ReadonlyTournament };
+  };
+  getState(params?: CopyingRead): { tournamentId: string | undefined; tournamentRecords: TournamentRecords };
+  getTournament(params: ReadOnlyRead & { tournamentId?: string }): { tournamentRecord?: ReadonlyTournament };
+  getTournament(params?: CopyingRead & { tournamentId?: string }): { tournamentRecord?: Tournament };
   getTournamentId(): string | undefined;
   setTournamentId: typeof setTournamentId;
   reset(): Engine;
