@@ -227,7 +227,8 @@ describe.each([ROUND_ROBIN, SINGLE_ELIMINATION])('%s: a TEAM tie that is not lev
 
 // a tie format whose tally directives break a level total: its lines name the winner, and that winner needs no record
 describe('a level total its tally directives decide', () => {
-  function directedTie() {
+  // the points side 1 takes each line by, in the order the lines are played
+  function directedTie(deltas = [1, 1, -2]) {
     const tieFormat: any = structuredClone(INTENNSE_2026_FORMAT);
     tieFormat.winCriteria = {
       ...tieFormat.winCriteria,
@@ -248,7 +249,6 @@ describe('a level total its tally directives decide', () => {
         matchUp.sides.every((s) => s.participantId),
     );
     // side 1 wins two lines by a point, side 2 one by two: lines 2-1, the aggregate level at 142-142
-    const deltas = [1, 1, -2];
     matchUps
       .filter(({ matchUpTieId }) => matchUpTieId === tie.matchUpId)
       .forEach((segment, index) => {
@@ -272,6 +272,20 @@ describe('a level total its tally directives decide', () => {
     const after = readTie(tie);
     expect(after.score.sets[0]).toMatchObject({ side1Score: 142, side2Score: 142 });
     expect(after).toMatchObject({ matchUpStatus: COMPLETED, winningSide: 1 });
+  });
+
+  // the last line played is the one that levels the aggregate: won by side 2, or itself level
+  it.each([
+    ['won', [0, 0, 0, 0, 1, 1, -2]],
+    ['level', [1, 1, -2, 0, 0, 0, 0]],
+  ])('sends the winner its lines name on when the last line is %s', (_, deltas) => {
+    const tie = directedTie(deltas);
+    const after = readTie(tie);
+    expect(after).toMatchObject({ matchUpStatus: COMPLETED, winningSide: 1 });
+    const winnerId = after.sides.find((side: any) => side.sideNumber === 1).participantId;
+    const { matchUps } = tournamentEngine.allTournamentMatchUps({ inContext: true });
+    const final = matchUps.find((matchUp) => matchUp.matchUpType === TEAM_MATCHUP && matchUp.roundNumber === 2);
+    expect(final.sides.map(({ participantId }: any) => participantId)).toContain(winnerId);
   });
 
   it('takes the winner its lines name without a record, and refuses the other side', () => {

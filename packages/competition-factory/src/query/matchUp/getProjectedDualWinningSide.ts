@@ -44,6 +44,8 @@ export function getProjectedDualWinningSide({
   score,
 }: GetProjectedDualWinningSideArgs) {
   const projectedDualMatchUp = makeDeepCopy(dualMatchUp, undefined, true);
+  // the directives of a level tie are tallied from these lines, not from the stored dual, which lacks this call's result
+  if (projectedDualMatchUp) projectedDualMatchUp.hasContext = true;
   for (const tieMatchUp of projectedDualMatchUp?.tieMatchUps ?? []) {
     if (tieMatchUp.matchUpId === matchUp.matchUpId) {
       tieMatchUp.winningSide = winningSide;
