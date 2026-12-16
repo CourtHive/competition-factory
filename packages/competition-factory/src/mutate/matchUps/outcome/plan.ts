@@ -62,6 +62,8 @@ import {
 } from './plan/givenWinner';
 import {
   carriedDualLanding,
+  clearedLineOps,
+  clearedTallyLines,
   dualLineUpOps,
   initialRelayLineUpOps,
   dualTallyOps,
@@ -953,6 +955,8 @@ function recordedPlanOps(args: PlanArgs, drawDefinition: DrawDefinition, seatObl
   const retainedAward = retainedCarriedAwardOps(args, unwound);
   if (!retainedAward) return { abstain: 'exit' };
   const ops: OutcomeOp[] = [
+    // a dual cleared by its own call: its lines lose their results first, as v1 clears them
+    ...clearedLineOps(args, drawDefinition),
     ...swapOps(view, args.route),
     ...replacedLoserOps(view, args.route, write, carryOf(args)),
     ...unwound,
@@ -1093,7 +1097,14 @@ function recordedPlanOps(args: PlanArgs, drawDefinition: DrawDefinition, seatObl
         score: line.projectedScore as Score | undefined,
         tieMatchUps: writtenLine(line.projectedTieMatchUps, matchUpId, score, view.existing.score as Score | undefined),
       }
-    : { matchUpId, matchUpWrite: write, score, matchUpFormat: request.matchUpFormat };
+    : {
+        matchUpId,
+        matchUpWrite: write,
+        score,
+        matchUpFormat: request.matchUpFormat,
+        // a dual its own call clears is tallied with its lines cleared
+        tieMatchUps: clearedTallyLines(view, matchUpId, ops),
+      };
   // Tally and result notices can stamp the same entity. Without the call's ledger, ordered stamp effects remain owed.
   if (view.group && !getCapturedStamps()) return { abstain: 'clock' };
   const tally = view.group ? groupTally(view.group, tallied) : [];
