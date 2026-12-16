@@ -1,5 +1,6 @@
-import { matchUpIsScored } from '@Mutate/matchUps/matchUpStatus/reconcileScoredTimes';
 import { clearsCollectionWinner, isDirectingMatchUpStatus } from '@Query/matchUp/checkStatusType';
+import { matchUpIsScored } from '@Mutate/matchUps/matchUpStatus/reconcileScoredTimes';
+import { isCombinedPointFormat } from '@Query/matchUps/roundRobinTally/drawnResults';
 import { checkScoreHasValue } from '@Scoring/analysis/checkScoreHasValue';
 import { dualWinningSideChange, noWinnerNeeded } from './route';
 
@@ -212,7 +213,12 @@ export function planWrite(request: OutcomeRequest, view: OutcomeView, route: Rou
       return applyScoreAndStatus({ ...asIs, removeScore: true }, request, view);
     case 'apply-values': {
       const removeWinningSide =
-        (noWinnerNeeded(view) && !!score && !winningSide) ||
+        // a combined-points result with no winner always writes the key, as v1's values write does
+        (noWinnerNeeded(view) &&
+          !!score &&
+          !winningSide &&
+          (!!view.existing.winningSide ||
+            isCombinedPointFormat(request.matchUpFormat ?? view.existing.matchUpFormat))) ||
         (!!view.line && !!view.existing.winningSide && !winningSide && !checkScoreHasValue({ score }));
       const lineStatus = removeWinningSide ? TO_BE_PLAYED : decidedOrIncomplete(winningSide);
       const status = matchUpStatus ?? (view.line ? lineStatus : COMPLETED);

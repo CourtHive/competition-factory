@@ -716,7 +716,8 @@ call to still run: on a copy where the call is recorded, and on the stored recor
   v1's own notices for what was written) and v1 is not asked; every other call is handed to v1
   whole, which routes and writes as under `v1`. v2 owns the **local** write: the
   matchUp's own result (an in-progress, suspended or corrected live score, a format change with
-  it, a cleared live score, a matchUp called off (ABANDONED or CANCELLED) before it has a result, or the same result
+  it, a cleared live score, a matchUp called off (ABANDONED or CANCELLED) before it has a result, a drawn result
+  in a structure that advances no winner, or the same result
   submitted again, which changes nothing but stamps),
   with no winner before or after, no exit, nothing directed, no tally and no settle work. It leaves the record, the notices and the result v1 leaves for the same call
   (`ownedLocalWrites.test.ts`, under a fixed clock); an owned call takes no hydration, and its
@@ -1662,7 +1663,8 @@ off v1's write.
 **A line's result removed, or a line cleared** (`remove-directed`, `clear-score`), **or corrected** (`winner` over a
 stored winner, either side), is written as a first result is: the line rewritten, then the dual's tally re-read from its remaining lines, where the dual's winner does not change (a dual
 still undecided, or decided by its other lines) and the dual still holds a line's result. A line that ends level
-(`COMPLETED`, no winner, in a format that can end level) is written the same way. The line directs nothing, so
+(`COMPLETED`, no winner, in a format that can end level) is written the same way, and in a round robin a dual level once
+every line is played is itself drawn. The line directs nothing, so
 nothing is taken back from the next dual, and a correction is neither a re-entered nor a changed winner. v1 clears it through `removeDirectedParticipants`, which returns no
 `tieMatchUpResult`, and neither does v2 (`dualTally.unreturned`). In a round robin the group is tallied with the line
 as the call leaves it: a call that brings no score and blanks none leaves the line the score it holds (a winner named

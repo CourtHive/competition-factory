@@ -11,6 +11,7 @@ import {
   plainByeArrival,
   heldByeLoser,
   directedBothSides,
+  entersDrawnResult,
   directsElsewhere,
   producedLoserArrival,
   storedLoserId,
@@ -33,7 +34,16 @@ import { keptOutByeChain } from './byeChain';
  * beneath an active downstream.
  */
 
-export function localReason({ route, write }: { route?: Route; write?: MatchUpWrite }): AbstainReason | undefined {
+export function localReason({
+  route,
+  write,
+  view,
+}: {
+  write?: MatchUpWrite;
+  view: OutcomeView;
+  route?: Route;
+}): AbstainReason | undefined {
+  if (entersDrawnResult(view, route, write)) return undefined;
   if (!route || !write || !LOCAL_ROUTES.has(route)) return 'route';
   if (!LOCAL_STATUSES.has(write.matchUpStatus)) return 'route';
   return undefined;

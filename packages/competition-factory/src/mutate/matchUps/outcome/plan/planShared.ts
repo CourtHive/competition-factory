@@ -79,6 +79,16 @@ export const LOCAL_STATUSES = new Set<string | undefined>([
   COMPLETED,
   TO_BE_PLAYED,
 ]);
+/**
+ * a drawn result entered where nobody had won, in a structure that advances no winner (`noWinnerNeeded`): routed
+ * `apply-values`, it is written where the matchUp stands and sends nobody on
+ */
+export const entersDrawnResult = (view: OutcomeView, route?: Route, write?: MatchUpWrite): boolean =>
+  route === APPLY_VALUES &&
+  write?.matchUpStatus === COMPLETED &&
+  !write.winningSide &&
+  !view.existing.winningSide &&
+  !isDoubleExit(view.existing.matchUpStatus);
 export const SINGLE_EXITS = new Set<string | undefined>([WALKOVER, DEFAULTED, RETIRED]);
 export const DIRECTED_STATUSES = new Set<string | undefined>([COMPLETED, ...SINGLE_EXITS]);
 

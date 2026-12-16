@@ -15,6 +15,7 @@ import {
   DOUBLE_EXIT,
   LINE_SCORE,
   REMOVE_DIRECTED,
+  entersDrawnResult,
   deciderSeats,
   indexed,
   heldByeLoser,
@@ -79,19 +80,22 @@ export function lineExitReason(view: OutcomeView, write?: MatchUpWrite): Abstain
  * it a re-entered or changed winner). A line that un-decides its dual (`line-score`) is planned with the dual's own
  * removal (`undecidingLineOps`). Stay v1's: a removal or correction that un-decides its dual by its own route, a removal
  * that leaves the dual holding no result (`updateTieMatchUpScore` removes its score and an inherited tieFormat), a
- * REPORTED score, and auto-calc off. A line in a round robin takes its dual's group tally (`groupTally`).
+ * REPORTED score, and auto-calc off. A line in a round robin takes its dual's group tally (`groupTally`), and one that
+ * ends level there is planned as any other line's result (`entersDrawnResult`).
  */
 export function teamReason({
   drawDefinition,
   request,
   asDual,
   route,
+  write,
   view,
   dual,
 }: {
   drawDefinition?: DrawDefinition;
   request: OutcomeRequest;
   view: OutcomeView;
+  write?: MatchUpWrite;
   dual?: DualCall;
   asDual?: true;
   route?: Route;
@@ -106,7 +110,9 @@ export function teamReason({
   const removing = route === REMOVE_DIRECTED || route === CLEAR_SCORE;
   // a line that un-decides its dual: the dual's own removal is planned with it (`undecidingLineOps`)
   const undeciding = route === LINE_SCORE && !!dual;
-  if (!removing && !undeciding && route !== 'winner' && !isDoubleExit(request.matchUpStatus)) return 'team';
+  // a line that ends level in a round robin: written as it stands, its dual and its group tallied with it
+  const drawn = entersDrawnResult(view, route, write);
+  if (!removing && !undeciding && !drawn && route !== 'winner' && !isDoubleExit(request.matchUpStatus)) return 'team';
   // a line's stored result corrected (`winner` over a winner)
   const correcting = (route === 'winner' || undeciding) && !!existing.winningSide;
   if (!removing && !correcting && !undeciding && (existing.matchUpStatus !== TO_BE_PLAYED || existing.winningSide))
@@ -136,7 +142,9 @@ export function teamReason({
   if (!dualStatuses.has(line.dualMatchUpStatus)) return 'team';
   // a line that decides its dual: the dual's own call is planned with it (`decidingLineOps`)
   if (line.projectedWinningSide) return dual && line.projectedStatus === COMPLETED ? undefined : 'team';
-  return line.projectedStatus === IN_PROGRESS ? undefined : 'team';
+  // a round robin dual level once every line is played is itself drawn: COMPLETED, no winner (`projectedDualStatus`)
+  const drawnDual = !!view.group && line.projectedStatus === COMPLETED;
+  return drawnDual || line.projectedStatus === IN_PROGRESS ? undefined : 'team';
 }
 
 /**

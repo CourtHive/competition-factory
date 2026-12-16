@@ -27,7 +27,8 @@ import {
 
 /**
  * A matchUp called off (ABANDONED, CANCELLED), or completed with no winner (a TEAM line or dual that ends level), sends
- * nobody on: the matchUp is written where it stands (`LOCAL_STATUSES`).
+ * nobody on: the matchUp is written where it stands (`LOCAL_STATUSES`). So is a drawn result where no winner advances
+ * (`entersDrawnResult`).
  *
  * Each scenario is played twice: planned, and with that plan withheld, so the call is read off the old writer's run on a
  * copy of the record. Both leave the same stored record and the same return. The old writer may stamp an entity it
@@ -169,6 +170,35 @@ const SINGLES: [string, Scenario][] = DRAWS.flatMap(([drawType, drawSize, partic
   );
 });
 
+// a result level in a format that can end level stands as a draw where no winner advances
+const LEVEL = { matchUpStatus: COMPLETED, score: { sets: [{ setNumber: 1, side1Score: 20, side2Score: 20 }] } };
+const TIMED_WIN = {
+  score: { sets: [{ setNumber: 1, side1Score: 20, side2Score: 21, winningSide: 2 }] },
+  matchUpStatus: COMPLETED,
+  winningSide: 2,
+};
+const THEN_TIMED: typeof THEN = [
+  ['', []],
+  [', then cleared', [cleared]],
+  [', then won', [TIMED_WIN]],
+];
+const DRAWN: [string, Scenario][] = [ROUND_ROBIN, AD_HOC].flatMap((drawType) =>
+  HELD.filter(([before]) => before !== 'called off before').flatMap(([before, entered]) =>
+    THEN_TIMED.map(([after, following]): [string, Scenario] => [
+      `${drawType} ${before}, drawn${after}`,
+      {
+        drawProfile: {
+          ...(drawType === AD_HOC ? { automated: true, roundsCount: 1 } : {}),
+          matchUpFormat: 'SET1-S:T20',
+          drawSize: 8,
+          drawType,
+        },
+        steps: [...entered, LEVEL, ...following].map((outcome) => ({ target: { roundNumber: 1, nth: 1 }, outcome })),
+      },
+    ]),
+  ),
+);
+
 // timed lines, which can end level, and no doubles: a whole dual is played by its singles lines
 const INTENNSE = tieFormats.INTENNSE_2026;
 const TIMED = INTENNSE.collectionDefinitions.filter(({ matchUpType }) => matchUpType === SINGLES_MATCHUP);
@@ -184,6 +214,8 @@ const ended = (format: string, delta: number) => {
   return { matchUpStatus: COMPLETED, score: { sets }, ...winningSide };
 };
 
+const LAST = LINE_FORMATS.length - 1;
+
 // what each line of the dual is won by, in order: the rest of the lines are left to be played
 const TIES: [string, number[]][] = [
   ['its first line level', [0]],
@@ -192,6 +224,7 @@ const TIES: [string, number[]][] = [
   ['every line level', LINE_FORMATS.map(() => 0)],
   ['every line played, level in all, the last line level', LINE_FORMATS.map((_, index) => [1, -1][index] ?? 0)],
   ['every line played, decided before a last line level', LINE_FORMATS.map((_, index) => [1][index] ?? 0)],
+  ['level in all once its last line is won', LINE_FORMATS.map((_, index) => [1][index] ?? (index === LAST ? -1 : 0))],
 ];
 
 const TEAMS: [string, Scenario][] = [SINGLE_ELIMINATION, FEED_IN_CHAMPIONSHIP, ROUND_ROBIN].flatMap((drawType) => {
@@ -222,7 +255,7 @@ const TEAMS: [string, Scenario][] = [SINGLE_ELIMINATION, FEED_IN_CHAMPIONSHIP, R
 const counts = { planned: 0, elsewhere: 0 };
 
 describe('a matchUp called off is planned as the old writer writes it', () => {
-  it.each([...SINGLES, ...TEAMS])('%s', (_, scenario) => {
+  it.each([...SINGLES, ...DRAWN, ...TEAMS])('%s', (_, scenario) => {
     const old = played(scenario, true);
     const planned = played(scenario, false);
 
@@ -236,9 +269,30 @@ describe('a matchUp called off is planned as the old writer writes it', () => {
     counts[planned.planned ? 'planned' : 'elsewhere'] += 1;
   });
 
+  // the old writer's rule: a combined-points result with no winner writes the key, holding undefined; any other leaves none
+  it.each([
+    ['SET1-S:T20', 20, false],
+    ['SET1-S:P32', 16, true],
+  ])('a drawn %s result where nobody had won: winningSide key', (matchUpFormat, level, holdsKey) => {
+    const { tournamentRecord } = mocksEngine.generateTournamentRecord({
+      drawProfiles: [{ drawId: 'd', drawSize: 4, drawType: ROUND_ROBIN, matchUpFormat }],
+      nonRandom: 1,
+    });
+    // held by reference: a read returns a copy, which drops a key holding undefined
+    tournamentEngine.setState(tournamentRecord, false);
+    const group = (tournamentRecord as any).events[0].drawDefinitions[0].structures[0].structures[0];
+    const { matchUpId } = group.matchUps[0];
+    const score = { sets: [{ setNumber: 1, side1Score: level, side2Score: level }] };
+    const outcome = { matchUpStatus: COMPLETED, score };
+    expect(tournamentEngine.setMatchUpStatus({ drawId: 'd', matchUpId, outcome }).success).toEqual(true);
+    expect(group.matchUps[0].matchUpStatus).toEqual(COMPLETED);
+    expect('winningSide' in group.matchUps[0]).toEqual(holdsKey);
+    expect(group.matchUps[0].winningSide).toBeUndefined();
+  });
+
   afterAll(() => {
-    // CONTROL: the scenarios reach the plan, and only a TEAM line level in a round robin is still read off the old writer
-    expect(counts.planned).toBeGreaterThanOrEqual(600);
-    expect(counts.elsewhere).toBeLessThanOrEqual(12);
+    // CONTROL: every scenario reaches the plan
+    expect(counts.planned).toBeGreaterThanOrEqual(650);
+    expect(counts.elsewhere).toEqual(0);
   });
 });
