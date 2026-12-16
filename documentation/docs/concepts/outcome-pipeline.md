@@ -1651,12 +1651,13 @@ wherever that dual already sides its drawPosition (`assignTeamLineUp` → `updat
 `updateSidLineUp` with no event): so a winner entered again replaces the line-up its deciding line carried there, and a
 first entry writes none. A changed winner over a dual's own single exit stays v1's (`settle`).
 
-**A dual's own result removed, cleared or relabelled** (`remove-directed`, `clear-score`, `apply-values`) by the dual's
-own call is planned as any matchUp's is (`dualRewriteReason`), and a clear writes its lines' clears first
-(`clearedLineOps`), which its group's tally reads cleared too (`clearedTallyLines`). Not where the call turns auto-calc on, where a removal takes a team back out of a dual that stores a
-line-up for it (v1 takes the line-up too), or where a relabelled dual's loser stands in a dual holding exit provenance
-in the pre-8.0 positional form (v1's write there is refused until it is migrated). The removal of a decided dual's
-result in a round robin or an ad hoc round is still read off v1's write.
+**A dual's own result removed, cleared or relabelled** (`remove-directed`, `clear-score`, `apply-values`) by the
+dual's own call is planned as any matchUp's is (`dualRewriteReason`), and a clear writes its lines' clears first
+(`clearedLineOps`), which its group's tally reads cleared too (`clearedTallyLines`). Not where the call turns
+auto-calc on, where a removal takes a team back out of a dual that stores a line-up for it (v1 takes the line-up too),
+or where any matchUp of the draw holds exit provenance in the pre-8.0 positional form (v1's write there is refused
+until it is migrated). The removal of a decided dual's result in a round robin or an ad hoc round is still read off
+v1's write.
 
 **A line's result removed, or a line cleared** (`remove-directed`, `clear-score`), **or corrected** (`winner` over a
 stored winner, either side), is written as a first result is: the line rewritten, then the dual's tally re-read from its remaining lines, where the dual's winner does not change (a dual

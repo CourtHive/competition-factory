@@ -224,7 +224,7 @@ function dualCallReason(
  *    read;
  *  - a removal that takes a team back out of a dual storing a line-up for it (`undecidingLeavesLineUp`): v1 takes the
  *    line-up too;
- *  - a relabel whose loser stands where a receipt is held in the old positional form: v1's write there is refused
+ *  - a draw holding any receipt in the old positional form: v1's write there is refused and undone
  *    (`unmigratedProvenanceRefusal`), and a plan that leaves that matchUp alone would correct half of the exit.
  */
 function dualRewriteReason({
@@ -241,9 +241,7 @@ function dualRewriteReason({
   if (request.flags.enableAutoCalc || !drawDefinition) return 'team';
   if (view.draw.tallied && !view.group) return 'team';
   if (route === REMOVE_DIRECTED && leavesLineUp(view, drawDefinition)) return 'team';
-  if (route === APPLY_VALUES && hasPositionalReceipts(storedDual(drawDefinition, view.targets.loserMatchUpId)))
-    return 'team';
-  return undefined;
+  return storedMatchUps(drawDefinition).some(hasPositionalReceipts) ? 'team' : undefined;
 }
 
 /**
@@ -667,15 +665,15 @@ function storedLineUpAtIndex(
   return index >= 0 && !!storedSides(drawDefinition, matchUpId)?.[index]?.lineUp;
 }
 
-/** a dual as stored, in a structure or in a round robin's group */
-function storedDual(drawDefinition: DrawDefinition, matchUpId?: string): MatchUp | undefined {
-  for (const structure of drawDefinition.structures ?? [])
-    for (const item of [structure, ...(structuresOf(structure) ?? [])]) {
-      const found = matchUpsOf(item)?.find((matchUp) => matchUp.matchUpId === matchUpId);
-      if (found) return found;
-    }
-  return undefined;
-}
+/** a draw's matchUps as stored, in its structures and in a round robin's groups */
+const storedMatchUps = (drawDefinition: DrawDefinition): MatchUp[] =>
+  (drawDefinition.structures ?? []).flatMap((structure) =>
+    [structure, ...(structuresOf(structure) ?? [])].flatMap((item) => matchUpsOf(item) ?? []),
+  );
+
+/** a dual as stored */
+const storedDual = (drawDefinition: DrawDefinition, matchUpId?: string): MatchUp | undefined =>
+  storedMatchUps(drawDefinition).find((matchUp) => matchUp.matchUpId === matchUpId);
 
 /** a matchUp's sides as stored (not hydrated), read off the draw's structures */
 function storedSides(drawDefinition: DrawDefinition, matchUpId: string): Side[] | undefined {
