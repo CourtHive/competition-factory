@@ -1,5 +1,29 @@
 # Changelog
 
+## [8.4.0](https://github.com/CourtHive/competition-factory/compare/v8.3.2...v8.4.0) (2026-12-16)
+
+
+### Features
+
+* **participants:** carry a team's online resources on its members' memberships ([#7130](https://github.com/CourtHive/competition-factory/issues/7130)) ([27e4eae](https://github.com/CourtHive/competition-factory/commit/27e4eae15aaf9a5c12d2792d55f23a6aa4c5cb1b))
+
+
+### Bug Fixes
+
+* **scoring:** decide a level TEAM tie by its directives when the last line is won ([#7128](https://github.com/CourtHive/competition-factory/issues/7128)) ([964b270](https://github.com/CourtHive/competition-factory/commit/964b2704876959a07af69617a7b1b7666784f869))
+* **team:** keep a line-up on the side a corrected semifinal sends a new team to ([#7131](https://github.com/CourtHive/competition-factory/issues/7131)) ([f7c3d5e](https://github.com/CourtHive/competition-factory/commit/f7c3d5e15adb362730fd69b908cec539b4e82008))
+
+
+### Performance
+
+* **matchUps:** allTournamentMatchUps takes back the participants it hydrated ([e1f60e1](https://github.com/CourtHive/competition-factory/commit/e1f60e1bf43e5a3f756c1f60f3bff05154337cc1))
+* **matchUps:** allTournamentMatchUps takes back the participants it hydrated ([#7124](https://github.com/CourtHive/competition-factory/issues/7124)) ([e1f60e1](https://github.com/CourtHive/competition-factory/commit/e1f60e1bf43e5a3f756c1f60f3bff05154337cc1))
+* **outcome:** plan a matchUp called off, and a TEAM line that ends level ([#7129](https://github.com/CourtHive/competition-factory/issues/7129)) ([247b37f](https://github.com/CourtHive/competition-factory/commit/247b37f94e175436c8a208533e0c6ff0dc958a63))
+* **outcome:** plan a TEAM dual's own result removed, cleared or relabelled ([#7126](https://github.com/CourtHive/competition-factory/issues/7126)) ([9ad8421](https://github.com/CourtHive/competition-factory/commit/9ad8421658859db87c2c4c9fee41504a549dfe6b))
+* **outcome:** plan the line-ups a team taken back leaves with it ([#7127](https://github.com/CourtHive/competition-factory/issues/7127)) ([b36d230](https://github.com/CourtHive/competition-factory/commit/b36d23075713a87bcd71fd671266e0ed80e67df0))
+* **outcome:** settle a reserved consolation seat in the plan ([#7115](https://github.com/CourtHive/competition-factory/issues/7115)) ([7a9aa6d](https://github.com/CourtHive/competition-factory/commit/7a9aa6dc07a6e3c3ea49cdba6cddff544bde2dbd))
+* **schedule:** competitionScheduleMatchUps reads from matchUps the caller holds ([#7123](https://github.com/CourtHive/competition-factory/issues/7123)) ([ec37580](https://github.com/CourtHive/competition-factory/commit/ec375802ddb316526b5d0eb1865fdac14b085423))
+
 ## [8.3.2](https://github.com/CourtHive/competition-factory/compare/v8.3.1...v8.3.2) (2026-12-15)
 
 
