@@ -73,6 +73,11 @@ export function ensureSideLineUps({
  * with lineups: `Consolation|2|1` reads `[BYE, team]` with the lineUp on side 1 — the BYE — and
  * `BYE_WON` on 56 of 60 cells (the consolation's auto-calc awarded the dual to its BYE side).
  * A side that holds no participant holds no lineUp, whatever the raw record says.
+ *
+ * A RAW SIDE WHOSE DRAWPOSITION NOBODY IN THE DUAL HOLDS IS MATCHED BY NUMBER. A corrected feeder result replaces the
+ * team on a side and leaves the departed team's drawPosition stored there. The lineUp written to that side afterwards
+ * (carried on with the winner, or by `applyLineUps`) is the arrived team's, as hydration reads it; without this it was
+ * dropped when the first line was scored, and every later line was refused with MISSING_ASSIGNMENTS.
  */
 /** a dual's stored side: the position details this rule writes onto it are not in the stored type */
 type StoredDualSide = Side & { drawPosition?: number; displaySideNumber?: number };
@@ -86,16 +91,37 @@ export function ensuredDualSides({
   rawSides?: StoredDualSide[];
   lineUps?: DrawDefinition['lineUps'];
 }) {
-  const referenceLineUps = makeDeepCopy(lineUps ?? {}, false, true);
+  const referenceLineUps: NonNullable<DrawDefinition['lineUps']> = makeDeepCopy(lineUps ?? {}, false, true);
+  const isVacated = ({ drawPosition }: StoredDualSide) =>
+    !!drawPosition && !contextSides?.some((side) => side.drawPosition === drawPosition);
   return contextSides?.map((contextSide) => {
     const { displaySideNumber, drawPosition, sideNumber, participantId } = contextSide;
     const referenceLineUp = (participantId && referenceLineUps[participantId]) || undefined;
     const rawSide =
       (drawPosition && rawSides.find((side) => side.drawPosition && side.drawPosition === drawPosition)) ??
-      rawSides.find((side) => !side.drawPosition && side.sideNumber === sideNumber);
+      rawSides.find((side) => !side.drawPosition && side.sideNumber === sideNumber) ??
+      rawSides.find(
+        (side) =>
+          isVacated(side) &&
+          side.sideNumber === sideNumber &&
+          !heldByAnotherTeam(side, referenceLineUps, participantId),
+      );
     const { lineUp: noContextLineUp, ...noContextSideDetail } = (rawSide as StoredDualSide | undefined) ?? {};
     const retainedLineUp = noContextLineUp?.length ? noContextLineUp : referenceLineUp;
     const lineUp = participantId ? retainedLineUp : undefined;
     return { ...noContextSideDetail, drawPosition, sideNumber, displaySideNumber, lineUp };
   });
+}
+
+/** a vacated side still holding the departed team's players: the draw's line-ups name one of them for another team */
+function heldByAnotherTeam(
+  { lineUp }: StoredDualSide,
+  referenceLineUps: NonNullable<DrawDefinition['lineUps']>,
+  participantId?: string,
+): boolean {
+  const held = new Set(lineUp?.map((assignment) => assignment.participantId));
+  return Object.entries(referenceLineUps).some(
+    ([teamParticipantId, teamLineUp]) =>
+      teamParticipantId !== participantId && teamLineUp?.some((assignment) => held.has(assignment.participantId)),
+  );
 }
