@@ -1,11 +1,11 @@
-import { removeLineUpSubstitutions } from '@Mutate/drawDefinitions/removeLineUpSubstitutions';
 import { matchUpsOf, positionAssignmentsOf, structuresOf } from '@Helpers/drawTopology/structureMembers';
+import { removeLineUpSubstitutions } from '@Mutate/drawDefinitions/removeLineUpSubstitutions';
 import { firstClassOrExtension } from '@Helpers/extensions/firstClassOrExtension';
+import { linesHoldingResults } from '@Mutate/matchUps/score/clearDualLineResults';
 import { ensuredDualSides } from '@Mutate/matchUps/lineUps/ensureSideLineUps';
 import { hasPositionalReceipts } from '@Helpers/drawTopology/feederReceipts';
-import { linesHoldingResults } from '@Mutate/matchUps/score/clearDualLineResults';
-import { checkScoreHasValue } from '@Scoring/analysis/checkScoreHasValue';
 import { planWinnerLineUp } from '@Mutate/matchUps/lineUps/planWinnerLineUp';
+import { checkScoreHasValue } from '@Scoring/analysis/checkScoreHasValue';
 import { isDoubleExit, isExit } from '@Validators/isExit';
 import { makeDeepCopy } from '@Tools/makeDeepCopy';
 
