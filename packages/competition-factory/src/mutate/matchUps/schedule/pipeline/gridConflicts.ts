@@ -6,6 +6,7 @@ import { matchUpWillNeverBePlayed } from '@Helpers/scheduling/schedulePredicates
 import { getTournamentTimeZone } from '@Query/tournaments/getTournamentTimeZone';
 import { makeTimingResolver } from '@Query/matchUps/scheduling/schedulingTiming';
 import { getParticipantClashes } from '../scheduleMatchUps/participantClashes';
+import { checkScoreHasValue } from '@Scoring/analysis/checkScoreHasValue';
 import { isFinished } from '@Query/matchUps/scheduling/getMatchUpReadiness';
 import { matchUpSort } from '@Functions/sorters/matchUpSort';
 import { wasPlayed } from '@Query/reports/recoveryTimeline';
@@ -17,7 +18,7 @@ import type { ParticipantReachability } from '../scheduleMatchUps/getParticipant
 import type { NormalizedTimes } from '@Query/matchUps/scheduling/getParticipantRest';
 import type { SchedulingTiming } from '@Query/matchUps/scheduling/schedulingTiming';
 import type { MatchUpStatusUnion, Tournament } from '@Types/tournamentTypes';
-import { BYE } from '@Constants/matchUpStatusConstants';
+import { BYE, IN_PROGRESS, INCOMPLETE, SUSPENDED } from '@Constants/matchUpStatusConstants';
 import type { HydratedMatchUp } from '@Types/hydrated';
 import {
   SCHEDULE_CONFLICT,
@@ -28,6 +29,7 @@ import {
   CONFLICT_PARTICIPANTS,
   CONFLICT_POTENTIAL_PARTICIPANTS,
   CONFLICT_COURT_DOUBLE_BOOKING,
+  CONFLICT_COURT_IN_PLAY,
   CONFLICT_BYE_SCHEDULED,
   CONFLICT_EXIT_SCHEDULED,
   CONFLICT_POSITION_LINK,
@@ -60,6 +62,8 @@ export type ConflictsMatchUp = {
   noCourtTime: boolean;
   finished: boolean;
   played: boolean;
+  /** being played now: IN_PROGRESS, or scored with no winner, and neither INCOMPLETE nor SUSPENDED */
+  live: boolean;
   /** its times as instants, the tournament's zone applied (without a zone, the UTC instants are left out) */
   times: NormalizedTimes;
   timing: SchedulingTiming;
@@ -174,6 +178,7 @@ function viewFromGraph(
       noCourtTime: usesNoCourtTime(matchUp),
       finished: isFinished(matchUp),
       played: wasPlayed(matchUp),
+      live: isLive(matchUp),
       times: timeZone ? normalized : { ...normalized, calledMs: null, scoredMs: null, scoredDate: null },
       timing: tournament.resolveTiming(matchUp),
     };
@@ -186,6 +191,17 @@ function viewFromGraph(
     useDeepDependencies,
     reachability,
   };
+}
+
+/**
+ * Being played now, as TMX's Live bucket reads it: not finished, not stopped part-way (INCOMPLETE) or halted
+ * (SUSPENDED), and IN_PROGRESS or holding a score. A court holds one such matchUp at a time.
+ */
+function isLive(matchUp: HydratedMatchUp): boolean {
+  if (isFinished(matchUp)) return false;
+  const { matchUpStatus } = matchUp;
+  if (matchUpStatus === INCOMPLETE || matchUpStatus === SUSPENDED) return false;
+  return matchUpStatus === IN_PROGRESS || checkScoreHasValue({ score: matchUp.score });
 }
 
 const MS_PER_MINUTE = 60_000;
@@ -338,6 +354,22 @@ export function checkConflicts(view: ConflictsView): ConflictsResult {
     return doubleBookingConflicts;
   };
 
+  // a court plays one matchUp at a time: two live on one court and date are a conflict whatever their rows, as at
+  // most one of them can really be on it (an earlier one left unfinished, or one marked live on the wrong court)
+  const courtInPlayConflicts = (() => {
+    const liveOnCourt: { [key: string]: string[] } = {};
+    for (const { matchUpId, schedule, live } of sortedFiltered) {
+      if (!matchUpId || !live || !schedule?.courtId) continue;
+      (liveOnCourt[`${schedule.courtId}|${schedule.scheduledDate ?? ''}`] ??= []).push(matchUpId);
+    }
+    const conflicts: { [matchUpId: string]: string[] } = {};
+    for (const matchUpIds of Object.values(liveOnCourt)) {
+      if (matchUpIds.length < 2) continue;
+      for (const matchUpId of matchUpIds) conflicts[matchUpId] = matchUpIds.filter((id) => id !== matchUpId);
+    }
+    return conflicts;
+  })();
+
   const annotate = (matchUpId: string, issue: string, issueType: string, issueIds: string[]) => {
     if (annotated.has(matchUpId)) return;
     annotated.add(matchUpId);
@@ -372,7 +404,11 @@ export function checkConflicts(view: ConflictsView): ConflictsResult {
         }
       }
 
-      // CONFLICTS: court double booking (same court, same order, same date), participants, order within the row
+      // CONFLICTS: two live on one court, court double booking (same court, same order, same date), participants,
+      // order within the row
+      if (courtInPlayConflicts[matchUpId]) {
+        annotate(matchUpId, SCHEDULE_CONFLICT, CONFLICT_COURT_IN_PLAY, courtInPlayConflicts[matchUpId]);
+      }
       if (doubleBookingConflicts[matchUpId]) {
         annotate(matchUpId, SCHEDULE_CONFLICT, CONFLICT_COURT_DOUBLE_BOOKING, doubleBookingConflicts[matchUpId]);
       }

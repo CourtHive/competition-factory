@@ -612,6 +612,7 @@ rowIssues.forEach((row, rowIndex) => {
 
 | Conflict Type                  | Severity | Description                                                                                                                           |
 | ------------------------------ | -------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| `courtInPlayConflict`          | CONFLICT | Two or more live matchUps (IN_PROGRESS, or scored with no winner) on one court and date, whatever their rows                          |
 | `courtDoubleBooking`           | CONFLICT | Two matchUps assigned to the same court slot                                                                                          |
 | `participantConflict`          | CONFLICT | Same player in two matchUps of one row (simultaneous)                                                                                 |
 | `participantConflict`          | WARNING  | Same player in adjacent rows (back to back) without time for recovery                                                                 |
@@ -635,9 +636,11 @@ on the same court can still carry its players' back-to-back warning. See
 [proConflicts](/docs/governors/schedule-governor#proconflicts). `issueIds` names only the matchUps an issue is with.
 
 The conflicts are judged from a view of the grid (the dependency graph read from the stored draws, each matchUp's
-reachable participants, times and timing), and the check reads nothing else (`kernel.scheduling.conflicts@1`). The
-view is built from the records and one date's matchUps (`kernel.scheduling.conflictsView@1`): times are read on the
-venue's wall clock in the tournament's zone, and the called and scored instants only when a zone is known.
+reachable participants, times and timing, whether it is live), and the check reads nothing else
+(`kernel.scheduling.conflicts@2`). The view is built from the records and one date's matchUps
+(`kernel.scheduling.conflictsView@2`): times are read on the venue's wall clock in the tournament's zone, and the called
+and scored instants only when a zone is known. `@1` of both is the same without `live`, so it never reports
+`courtInPlayConflict`.
 
 #### Conflict Resolution Workflow
 

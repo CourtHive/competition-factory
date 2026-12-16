@@ -8,11 +8,12 @@ import {
 import { POLICY_SCHEDULING_DEFAULT } from '@Fixtures/policies/POLICY_SCHEDULING_DEFAULT';
 import tournamentEngine from '@Engines/syncEngine';
 import mocksEngine from '@Assemblies/engines/mock';
-import { conflictsViewOf, overTheWire } from './kernel';
+import { conflictsViewOf, conflictsViewV1, overTheWire } from './kernel';
 import { setRandomSource } from '@Tools/prng';
 import { setClock } from '@Tools/clock';
 
 // constants and types
+import { IN_PROGRESS } from '@Constants/matchUpStatusConstants';
 import type { KernelCase } from './kernel';
 
 /**
@@ -20,7 +21,8 @@ import type { KernelCase } from './kernel';
  * (pro-scheduling.md, Conflict Types), each held to CLAIMS on the first issue each matchUp receives, then pinned whole
  * (`KERNEL_SCHEDULING_CASES=write` rewrites the file). The default scheduling policy times every matchUp: a best-of-3
  * standard set averages 90 minutes and recovers 60. Each source also gives a `kernel.scheduling.conflictsView@1` case:
- * the same grid's records in, the view its conflicts are judged from out.
+ * the same grid's records in, the view its conflicts are judged from out. Each source gives the same pair at `@2`
+ * (case ids ending `.v2`), whose view's matchUps carry `live`; a source marked `since: 2` gives only those.
  */
 const DAY = '2026-03-02';
 const PARTICIPANT_WARNING = 'WARNING participantConflict';
@@ -32,6 +34,8 @@ type Cell = { court: number; order: number; time?: string };
 type Source = {
   caseId: string;
   note: string;
+  /** a rule `@1` cannot express: the source gives only `@2` cases */
+  since?: 2;
   useDeepDependencies?: boolean;
   build: (labels: () => Labels) => void;
   claims: (issues: Issues, ids: Labels) => void;
@@ -132,6 +136,17 @@ function scoredInAZone(ids: () => Labels, timeZone: string, via: 'tournament' | 
   score(labelled['E0.R1.1']);
 }
 
+/** the first event's matchUp under way: IN_PROGRESS, as a scorer starting it leaves it */
+function live(matchUpId: string) {
+  const { tournamentRecord } = tournamentEngine.getTournament();
+  const result: any = tournamentEngine.setMatchUpStatus({
+    drawId: tournamentRecord.events[0].drawDefinitions[0].drawId,
+    outcome: { matchUpStatus: IN_PROGRESS },
+    matchUpId,
+  });
+  if (!result.success) throw new Error(`live: ${JSON.stringify(result.error)}`);
+}
+
 /** the first event's matchUp played and won 6-1 6-1 */
 function score(matchUpId: string) {
   const { tournamentRecord } = tournamentEngine.getTournament();
@@ -170,6 +185,23 @@ export const conflictsCaseSources: Source[] = [
       expectEqual(
         [issues[ids['R1.1']], issues[ids['R1.2']]],
         ['CONFLICT courtDoubleBooking', 'CONFLICT courtDoubleBooking'],
+        'issues',
+      ),
+  },
+  {
+    caseId: 'scheduling.conflicts.two-live-on-one-court.v1',
+    since: 2,
+    note: 'Both semifinals on court 1, rows 1 and 2, both IN_PROGRESS: a court plays one at a time, a CONFLICT on each.',
+    build: (ids) => {
+      tournament([{ drawSize: 4 }]);
+      place({ 'R1.1': { court: 1, order: 1 }, 'R1.2': { court: 1, order: 2 } }, ids());
+      live(ids()['R1.1']);
+      live(ids()['R1.2']);
+    },
+    claims: (issues, ids) =>
+      expectEqual(
+        [issues[ids['R1.1']], issues[ids['R1.2']]],
+        ['CONFLICT courtInPlayConflict', 'CONFLICT courtInPlayConflict'],
         'issues',
       ),
   },
@@ -399,19 +431,36 @@ export const conflictsCaseSources: Source[] = [
  * Each source built, checked and held to its claims; the case pins the whole result. Each is also asked the
  * closed-view property: the result from the view equals the result from the view written as JSON and read back.
  */
-export function authoredConflictsCases(): { conflicts: KernelCase[]; views: KernelCase[] } {
+export function authoredConflictsCases(): {
+  conflicts: KernelCase[];
+  views: KernelCase[];
+  conflicts2: KernelCase[];
+  views2: KernelCase[];
+} {
   try {
     const built = conflictsCaseSources.map(authoredCase);
-    return { conflicts: built.map(({ conflicts }) => conflicts), views: built.map(({ view }) => view) };
+    const v1 = built.filter(({ v1 }) => v1).map(({ v1 }) => v1!);
+    return {
+      conflicts: v1.map(({ conflicts }) => conflicts),
+      views: v1.map(({ view }) => view),
+      conflicts2: built.map(({ v2 }) => v2.conflicts),
+      views2: built.map(({ v2 }) => v2.view),
+    };
   } finally {
     setRandomSource();
     setClock();
   }
 }
 
-function authoredCase({ caseId, note, useDeepDependencies = false, build, claims }: Source): {
-  conflicts: KernelCase;
-  view: KernelCase;
+type CasePair = { conflicts: KernelCase; view: KernelCase };
+
+/**
+ * A source's cases. `@2` pins the view as built, `live` included, and the issues it gives; `@1` pins the view without
+ * `live` and the issues `@1` gives from it. The two agree on every source that has no live matchUp.
+ */
+function authoredCase({ caseId, note, since, useDeepDependencies = false, build, claims }: Source): {
+  v1?: CasePair;
+  v2: CasePair;
 } {
   setRandomSource(20260302);
   setClock('2026-03-01T08:00:00.000Z');
@@ -436,28 +485,36 @@ function authoredCase({ caseId, note, useDeepDependencies = false, build, claims
   delete records[0].factory;
   for (const event of records[0].events ?? [])
     for (const drawDefinition of event.drawDefinitions ?? []) delete drawDefinition.factory;
-  const fromRecords = conflictsViewOf({ [tournamentRecord.tournamentId]: records[0] }, DAY, useDeepDependencies);
+  const fromRecords = conflictsViewOf({ [tournamentRecord.tournamentId]: records[0] }, DAY, useDeepDependencies, 2);
   if (JSON.stringify(fromRecords) !== JSON.stringify(data))
     throw new Error(`${caseId}: the view from the records differs`);
 
-  return {
-    conflicts: {
-      caseId,
-      operation: 'kernel.scheduling.conflicts@1',
-      input: { view: data },
-      expected: { kind: 'value', value: overTheWire(result) },
-      note,
-    },
-    view: {
-      caseId: caseId.replace('scheduling.conflicts.', 'scheduling.conflicts-view.'),
-      operation: 'kernel.scheduling.conflictsView@1',
-      input: {
-        tournamentRecords: records,
-        scheduledDate: DAY,
-        ...(useDeepDependencies ? { useDeepDependencies } : {}),
+  const pair = (version: 1 | 2, view: Record<string, unknown>, issues: ConflictsResult): CasePair => {
+    const id = version === 1 ? caseId : caseId.replace(/\.v1$/, '.v2');
+    return {
+      conflicts: {
+        caseId: id,
+        operation: `kernel.scheduling.conflicts@${version}`,
+        input: { view },
+        expected: { kind: 'value', value: overTheWire(issues) },
+        note,
       },
-      expected: { kind: 'value', value: data },
-      note,
-    },
+      view: {
+        caseId: id.replace('scheduling.conflicts.', 'scheduling.conflicts-view.'),
+        operation: `kernel.scheduling.conflictsView@${version}`,
+        input: {
+          tournamentRecords: records,
+          scheduledDate: DAY,
+          ...(useDeepDependencies ? { useDeepDependencies } : {}),
+        },
+        expected: { kind: 'value', value: view },
+        note,
+      },
+    };
   };
+
+  const v2 = pair(2, data, result);
+  if (since === 2) return { v2 };
+  const dataV1 = conflictsViewV1(data);
+  return { v1: pair(1, dataV1, checkConflicts(conflictsViewFromData(dataV1))), v2 };
 }

@@ -202,6 +202,7 @@ export function conflictsViewOf(
   tournamentRecords: { [tournamentId: string]: any },
   scheduledDate: string,
   useDeepDependencies: boolean,
+  version: 1 | 2,
 ): unknown {
   const matchUps =
     allCompetitionMatchUps({
@@ -210,7 +211,14 @@ export function conflictsViewOf(
       tournamentRecords,
       inContext: true,
     }).matchUps ?? [];
-  return overTheWire(conflictsViewData(buildConflictsView({ tournamentRecords, useDeepDependencies, matchUps })));
+  const data = overTheWire(conflictsViewData(buildConflictsView({ tournamentRecords, useDeepDependencies, matchUps })));
+  return version === 1 ? conflictsViewV1(data) : data;
+}
+
+/** A conflicts view as `@1` of its operations has it: its matchUps without `live`, which `@2` added. */
+export function conflictsViewV1(data: Record<string, unknown>): Record<string, unknown> {
+  const matchUps = (data.matchUps as Record<string, unknown>[]) ?? [];
+  return { ...data, matchUps: matchUps.map(({ live: _live, ...matchUp }) => matchUp) };
 }
 
 /** the clock's primitives (scheduling-pipeline.md § 3.8): a string in, a time, a number or a date out */
@@ -343,7 +351,18 @@ export const kernelOperations: Readonly<Record<string, KernelOperation>> = Objec
   },
   // the court grid's conflicts (pro-scheduling.md, Conflict Types): from the grid's view, each grid matchUp's first issue
   // by severity, per row and per court
+  // @1 judges a view whose matchUps carry no `live`: two live matchUps on one court are not a conflict here
   'kernel.scheduling.conflicts@1': {
+    capability: 'scheduling',
+    validate: validateConflictsInput,
+    run: (input) => ({
+      kind: 'value',
+      value: overTheWire(checkConflicts(conflictsViewFromData(conflictsViewV1(input.view as Record<string, unknown>)))),
+    }),
+  },
+  // @2: each view matchUp also carries `live`, and two or more live on one court and date are a CONFLICT
+  // (`courtInPlayConflict`) whatever their rows
+  'kernel.scheduling.conflicts@2': {
     capability: 'scheduling',
     validate: validateConflictsInput,
     run: (input) => ({
@@ -362,6 +381,21 @@ export const kernelOperations: Readonly<Record<string, KernelOperation>> = Objec
         Object.fromEntries((input.tournamentRecords as any[]).map((record) => [record.tournamentId, record])),
         input.scheduledDate as string,
         input.useDeepDependencies === true,
+        1,
+      ),
+    }),
+  },
+  // @2: the view's matchUps also carry `live` (IN_PROGRESS, or scored with no winner, neither INCOMPLETE nor SUSPENDED)
+  'kernel.scheduling.conflictsView@2': {
+    capability: 'scheduling',
+    validate: validateConflictsViewInput,
+    run: (input) => ({
+      kind: 'value',
+      value: conflictsViewOf(
+        Object.fromEntries((input.tournamentRecords as any[]).map((record) => [record.tournamentId, record])),
+        input.scheduledDate as string,
+        input.useDeepDependencies === true,
+        2,
       ),
     }),
   },
