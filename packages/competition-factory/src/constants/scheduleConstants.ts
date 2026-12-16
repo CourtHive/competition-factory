@@ -8,6 +8,8 @@ export const CONFLICT_PARTICIPANTS = 'participantConflict';
 export const CONFLICT_POTENTIAL_PARTICIPANTS = 'potentialParticipantConflict';
 export const CONFLICT_MATCHUP_ORDER = 'matchUpConflict';
 export const CONFLICT_COURT_DOUBLE_BOOKING = 'courtDoubleBooking';
+// two or more matchUps live (IN_PROGRESS, or scored with no winner) on one court and date, whatever their rows
+export const CONFLICT_COURT_IN_PLAY = 'courtInPlayConflict';
 export const CONFLICT_POSITION_LINK = 'positionLinkConflict';
 // A BYE holding a court. Not an error and not a conflict — the placement may be
 // deliberate while a director swaps participants around — but a slot that cannot
@@ -44,6 +46,7 @@ export const scheduleConstants = {
   CONFLICT_PARTICIPANTS,
   CONFLICT_POTENTIAL_PARTICIPANTS,
   CONFLICT_COURT_DOUBLE_BOOKING,
+  CONFLICT_COURT_IN_PLAY,
   CONFLICT_POSITION_LINK,
   CONFLICT_BYE_SCHEDULED,
   CONFLICT_EXIT_SCHEDULED,

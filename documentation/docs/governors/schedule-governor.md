@@ -1328,6 +1328,9 @@ A matchUp carries one issue, the first and most severe found. The `issueType`s a
 - `CONFLICT_PARTICIPANTS`, `CONFLICT_POTENTIAL_PARTICIPANTS` — the same participant, or one who may
   advance there, in two matchUps of one row;
 - `CONFLICT_MATCHUP_ORDER` — a matchUp in the same row as, or earlier than, a matchUp that feeds it;
+- `CONFLICT_COURT_IN_PLAY` — two or more matchUps live on one court and date, whatever their `courtOrder`: a
+  court plays one at a time. Live is `IN_PROGRESS`, or scored with no winner, and neither `INCOMPLETE` nor
+  `SUSPENDED`. It stands in front of a double booking;
 - `CONFLICT_COURT_DOUBLE_BOOKING` — two matchUps in the same court and `courtOrder`;
 - in adjacent rows, `CONFLICT_PARTICIPANTS`, `CONFLICT_POTENTIAL_PARTICIPANTS` and `CONFLICT_MATCHUP_ORDER` are
   a `SCHEDULE_WARNING` (back to back), and only when the time between the two matchUps is short of the
