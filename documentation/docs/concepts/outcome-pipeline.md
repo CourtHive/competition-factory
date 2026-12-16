@@ -1654,10 +1654,9 @@ first entry writes none. A changed winner over a dual's own single exit stays v1
 **A dual's own result removed, cleared or relabelled** (`remove-directed`, `clear-score`, `apply-values`) by the
 dual's own call is planned as any matchUp's is (`dualRewriteReason`), and a clear writes its lines' clears first
 (`clearedLineOps`), which its group's tally reads cleared too (`clearedTallyLines`). Not where the call turns
-auto-calc on, where a removal takes a team back out of a dual that stores a line-up for it (v1 takes the line-up too),
-or where any matchUp of the draw holds exit provenance in the pre-8.0 positional form (v1's write there is refused
-until it is migrated). The removal of a decided dual's result in a round robin or an ad hoc round is still read off
-v1's write.
+auto-calc on, or where any matchUp of the draw holds exit provenance in the pre-8.0 positional form (v1's write there is
+refused until it is migrated). The removal of a decided dual's result in a round robin or an ad hoc round is still read
+off v1's write.
 
 **A line's result removed, or a line cleared** (`remove-directed`, `clear-score`), **or corrected** (`winner` over a
 stored winner, either side), is written as a first result is: the line rewritten, then the dual's tally re-read from its remaining lines, where the dual's winner does not change (a dual
@@ -1676,8 +1675,7 @@ takes the winner and score the dual's lines project (`generateTieMatchUpScore`),
 Not planned (each is read off v1's whole write: "Recorded calls: round robin groups and TEAM duals",
 § 7.2):
 
-- a dual's own call that enables auto-calc whose lines project no winner, a dual's own removal that leaves a line-up
-  behind in a later dual, a dual's exit carried on past the dual it
+- a dual's own call that enables auto-calc whose lines project no winner, a dual's exit carried on past the dual it
   reaches, through a BYE or onto a losers' dual half placed, a call on a dual holding no winner that is neither to be
   played nor in progress (a double exit), and a dual's own double exit once a line is played;
 - a decided dual whose losing side held no line-up: v1 carries nothing, and the sides the loser's assignment wrote
@@ -1723,9 +1721,8 @@ a dual that holds a line's result is in progress though its score reads 0-0 (a d
 collection's point). And v1 takes back, with each team, the line-up the dual stores for them where they went: the
 winner's off its side of the next dual (`handleTeamPositionRemoval`, `removeSubsequentRoundsParticipant`, the key
 itself), the loser's off the dual its link fed and off each dual it reached from there past a BYE, where its position
-stays, whose codes are derived again and which is announced (`removeDirectedLoser`, `releaseDepartedTeamLineUps`). The planners' removal states neither, so a call that meets a stored side there abstains
-(`team`, `undecidingLeavesLineUp`) and is read off v1's whole write; the loser's side opposite a structural BYE is
-planned.
+stays, and which is announced (`removeDirectedLoser`, `releaseDepartedTeamLineUps`). The plan writes the same
+(`departedLineUpOps`), ahead of the removal, for the dual's own call as for a line's.
 
 **A dual in a round robin, and a line of one**, take their group's tally, as v1's `updateTallyIfNeeded` writes it
 from the dual's score write: the group's duals alone (`matchUpTypes: [TEAM]`), tallied under the one dual tally format

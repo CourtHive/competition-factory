@@ -64,6 +64,7 @@ import {
   carriedDualLanding,
   clearedLineOps,
   clearedTallyLines,
+  departedLineUpOps,
   dualLineUpOps,
   initialRelayLineUpOps,
   dualTallyOps,
@@ -72,8 +73,6 @@ import {
   winnerAssignmentLineUps,
   deciderLineUpOps,
   loserLineUpBeyond,
-  removedByeLineUpOps,
-  undecidingLeavesLineUp,
   loserLineUpCarry,
   quietOnwardLineUps,
   teamReason,
@@ -592,14 +591,10 @@ function undecidingLineOps(args: PlanArgs & { dual: DualCall; drawDefinition: Dr
   const line = view.line;
   const write = args.write;
   if (!line || !write || dual.route !== REMOVE_DIRECTED) return { abstain: 'team' };
-  // a line-up the dual stores for the team taken back, in the next dual or the loser's: v1 takes it too
-  if (undecidingLeavesLineUp(dual.view, args.drawDefinition)) return { abstain: 'team' };
   const dualPlan = lineDualPlan(args, line, write);
   if (!dualPlan.ops) return dualPlan;
   // the dual's removal writes it as its tally leaves it (the projected score, no winner); `scoreModification` returns
   // no `tieMatchUpResult`
-  const removedLineUps = removedByeLineUpOps(dual.view, args.drawDefinition);
-  if (removedLineUps === false) return { abstain: 'team' };
   const dualOps = dualPlan.ops.map((op): OutcomeOp =>
     op.op === 'setMatchUpResult' && op.matchUpId === line.dualMatchUpId
       ? {
@@ -620,11 +615,6 @@ function undecidingLineOps(args: PlanArgs & { dual: DualCall; drawDefinition: Dr
   return {
     ops: [
       ...dualOps.filter((op) => !ownsDual(op)),
-      ...removedLineUps.filter(
-        (op) =>
-          op.op !== 'stampUpdatedAt' ||
-          !dualOps.some((held) => held.op === 'stampUpdatedAt' && held.entity === op.entity && held.id === op.id),
-      ),
       ...resultOps(request, write, request.matchUpId as string),
       ...dualOps.filter(ownsDual),
     ],
@@ -980,7 +970,9 @@ function recordedPlanOps(args: PlanArgs, drawDefinition: DrawDefinition, seatObl
   const crossing = waitingLoserOps(view, args.route, write, winner, true);
   const crossingCarry = crossingCarryOps(view, write, crossing, request.flags.propagateExitStatus);
   if (!crossingCarry) return { abstain: 'exit' };
-  ops.push(...placed, ...removedOps(view, args.route, write, carryOf(args)));
+  const removed = removedOps(view, args.route, write, carryOf(args));
+  // a team taken back takes the line-ups stored for it where it went
+  ops.push(...placed, ...departedLineUpOps(args, drawDefinition, removed), ...removed);
   // a plain loser arrival: the loser on the seat the link feeds. The matchUp they land in is not stamped: its stored
   // object does not change (the write is on the structure's assignments), so it is not a touched entity (F2 (i), and v1).
   // The structure whose assignments change is stamped below (v1's `modifyPositionAssignmentsNotice`).

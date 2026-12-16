@@ -37,8 +37,11 @@ export function removalCertified(
   if (opposite?.participantId || opposite?.bye) return false;
   if (loserMatchUp.winningSide === carrierSide.sideNumber || loserMatchUp.score?.sets?.length) return false;
   // rows 5a–5e: the carrier's position nowhere past the loser matchUp, and the carrier placed in no structure but the
-  // landing's, the loser matchUp's, and those that fed the landing
-  const sameStructure = matchUps.filter((matchUp) => matchUp.structureId === loserMatchUp.structureId);
+  // landing's, the loser matchUp's, and those that fed the landing. A TEAM dual's lines hold its positions and are not
+  // past it
+  const sameStructure = matchUps.filter(
+    (matchUp) => matchUp.structureId === loserMatchUp.structureId && !matchUp.matchUpTieId,
+  );
   if (sameStructure.some((m) => m.matchUpId !== loserMatchUp.matchUpId && m.drawPositions?.includes(drawPosition)))
     return false;
   const feeders = new Set(
