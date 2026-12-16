@@ -1,8 +1,8 @@
 import { setSubscriptions } from '@Global/state/globalState';
+import { afterEach, describe, expect, it } from 'vitest';
 import mocksEngine from '@Assemblies/engines/mock';
 import tournamentEngine from '@Engines/syncEngine';
 import * as readModel from '@Query/readModel';
-import { afterEach, describe, expect, it } from 'vitest';
 
 /**
  * CFS writes a MODIFY_MATCHUP as the slim result row (`matchUpResultRow`) from the notice's matchUp, and a rebuild
