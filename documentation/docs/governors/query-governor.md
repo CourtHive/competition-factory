@@ -84,17 +84,43 @@ const { matchUps } = engine.allEventMatchUps({
 Return an array of all matchUps contained within a tournament. These matchUps default to **inContext**; `inContext: false` returns stored references. See examples in [Extension Hydration](../concepts/extensions.md#extension-hydration), [Clear Separation](../concepts/publishing/publishing-workflows.md#clear-separation), [Clear Separation](../concepts/publishing/publishing-workflows.md#clear-separation), [MatchUp Time Items](../concepts/timeItems.md#matchup-time-items), [Example Usage](../concepts/matchup-overview.md#example-usage), and 2 more.
 
 ```ts
-const { matchUps, groupInfo } = engine.allTournamentMatchUps({
+const { matchUps, participants } = engine.allTournamentMatchUps({
   scheduleVisibilityFilters: { visibilityThreshold: '2026-06-03', eventIds: [eventId] }, // { visibilityThreshold: dateString, eventIds, drawIds }
   participantsProfile: { withISO2: true }, // optional - ability to specify additions to context (see parameters of getParticipants())
   matchUpFilters: { roundNumbers: [1] }, // optional; { scheduledDates, courtIds, stages, roundNumbers, matchUpStatuses, matchUpFormats }
   contextFilters: { eventIds: [eventId] }, // filters based on context attributes
   nextMatchUps: true, // include winnerTo and loserTo matchUps
   contextProfile: { withCompetitiveness: true, exclude: ['venueName'] }, // optional: { inferGender, withCompetitiveness, withScaleValues, exclude: ['attribute', 'to', 'exclude'] }
+  returnParticipants: true, // optional boolean - also return the hydrated participants the read used, to pass back as `participants` (see below)
 });
 ```
 
 `contextProfile.exclude` removes the named attributes from the hydrated matchUps the caller receives, nested `tieMatchUps` included. It changes the payload, not the result: filters, completion (`drawCompleted`, `structureCompleted`), grouping and schedule order are all computed before the attributes are removed. It applies to hydrated (**inContext**) matchUps only; `inContext: false` returns stored matchUps as they are.
+
+### Reading from participants the caller holds
+
+Every read in context starts by hydrating every participant of the tournament, however few matchUps it returns. A
+client that reads matchUps repeatedly (a schedule page re-reading the matchUps a change touched) can keep the
+participants one read hydrated and hand them to the next:
+
+```ts
+const { matchUps, participants } = engine.allTournamentMatchUps({ inContext: true, returnParticipants: true });
+// later, re-reading one draw
+const { matchUps: drawMatchUps } = engine.allTournamentMatchUps({
+  matchUpFilters: { drawIds: [drawId] },
+  inContext: true,
+  participants,
+});
+```
+
+The matchUps are those the read would return hydrating its own participants. `participants` is returned only for a
+read in context with no `participantsProfile` or `useParticipantMap`, and only such a list is taken back: the list a
+read returned, still holding every participant of the record in the record's order. Any other list (a copy, a part of
+it, the participants of `getParticipants`, a list from before a participant was added or deleted, another
+tournament's) is ignored and the read hydrates its own. What the read cannot see is a participant edited in place
+(renamed, re-rated, a team's members changed): the caller keeps the list only while participants are unchanged, and
+drops it on a participant notice (`ADD_PARTICIPANTS`, `MODIFY_PARTICIPANTS`, `DELETE_PARTICIPANTS`, `ADD_SCALE_ITEMS`,
+`MERGE_INDIVIDUAL_PARTICIPANTS`) or any change it cannot vouch for.
 
 ---
 

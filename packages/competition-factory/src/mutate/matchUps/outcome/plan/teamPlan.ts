@@ -1,12 +1,16 @@
+import { matchUpsOf, positionAssignmentsOf, structuresOf } from '@Helpers/drawTopology/structureMembers';
 import { removeLineUpSubstitutions } from '@Mutate/drawDefinitions/removeLineUpSubstitutions';
-import { matchUpsOf, positionAssignmentsOf } from '@Helpers/drawTopology/structureMembers';
 import { firstClassOrExtension } from '@Helpers/extensions/firstClassOrExtension';
+import { linesHoldingResults } from '@Mutate/matchUps/score/clearDualLineResults';
 import { ensuredDualSides } from '@Mutate/matchUps/lineUps/ensureSideLineUps';
+import { hasPositionalReceipts } from '@Helpers/drawTopology/feederReceipts';
 import { planWinnerLineUp } from '@Mutate/matchUps/lineUps/planWinnerLineUp';
+import { checkScoreHasValue } from '@Scoring/analysis/checkScoreHasValue';
 import { isDoubleExit, isExit } from '@Validators/isExit';
 import { makeDeepCopy } from '@Tools/makeDeepCopy';
 
 import {
+  APPLY_VALUES,
   CLEAR_SCORE,
   DOUBLE_EXIT,
   LINE_SCORE,
@@ -15,17 +19,19 @@ import {
   indexed,
   heldByeLoser,
   loserByeArrival,
-  sideDrawPosition,
+  sideOf,
   storedLoserId,
 } from './planShared';
 
 // constants and types
-import type { DrawDefinition, Score, Side } from '@Types/tournamentTypes';
+import type { DrawDefinition, MatchUp, Score, Side } from '@Types/tournamentTypes';
 import { LINEUPS } from '@Constants/extensionConstants';
 import type { HydratedMatchUp } from '@Types/hydrated';
 import type { LineUp } from '@Types/factoryTypes';
+import { TEAM } from '@Constants/matchUpTypes';
 import type { OutcomeOp } from '../ops';
 import {
+  BYE,
   COMPLETED,
   DEAD_RUBBER,
   DEFAULTED,
@@ -76,12 +82,14 @@ export function lineExitReason(view: OutcomeView, write?: MatchUpWrite): Abstain
  * REPORTED score, and auto-calc off. A line in a round robin takes its dual's group tally (`groupTally`).
  */
 export function teamReason({
+  drawDefinition,
   request,
   asDual,
   route,
   view,
   dual,
 }: {
+  drawDefinition?: DrawDefinition;
   request: OutcomeRequest;
   view: OutcomeView;
   dual?: DualCall;
@@ -90,7 +98,7 @@ export function teamReason({
 }): AbstainReason | undefined {
   if (asDual) return undefined;
   if (!view.isTeam && !view.line && !view.matchUpTieId && !view.existing.collectionId) return undefined;
-  if (view.isTeam && !view.line) return dualCallReason(view, route, request);
+  if (view.isTeam && !view.line) return dualCallReason(view, route, request, drawDefinition);
   const { line, existing } = view;
   // a line's result with a winner, or its double exit (written as it stands, `only-score`, its dual tallied without it)
   if (!line || view.isTeam) return 'team';
@@ -182,8 +190,11 @@ function dualCallReason(
   view: OutcomeView,
   route: Route | undefined,
   request: OutcomeRequest,
+  drawDefinition?: DrawDefinition,
 ): AbstainReason | undefined {
   const { existing } = view;
+  if (route === REMOVE_DIRECTED || route === CLEAR_SCORE || route === APPLY_VALUES)
+    return dualRewriteReason({ drawDefinition, request, view });
   if (route !== 'winner' && route !== DOUBLE_EXIT) return 'team';
   // C22 control: v1's late assignment check refuses this bare half-arrived dual after ensuring its sides.
   // Keep its side/stamp prefix and error in v1; the scoring-policy override still permits the call.
@@ -205,6 +216,73 @@ function dualCallReason(
   if (!open && !existing.winningSide) return 'team';
   // a dual in a round robin: its group's tally re-read with its result in place (`groupTally`)
   return view.draw.tallied && !view.group ? 'team' : undefined;
+}
+
+/**
+ * a dual's own result removed, cleared or relabelled by its own call: planned as any matchUp's is, its lines cleared with
+ * it where the call clears the dual (`clearedLineOps`) and a team taken back taking its line-ups (`departedLineUpOps`).
+ * Stay v1's:
+ *  - a call that turns auto-calc on (the dual is tallied from its lines again), and a round robin dual whose group is not
+ *    read;
+ *  - a draw holding any receipt in the old positional form: v1's write there is refused and undone
+ *    (`unmigratedProvenanceRefusal`), and a plan that leaves that matchUp alone would correct half of the exit.
+ */
+function dualRewriteReason({
+  drawDefinition,
+  request,
+  view,
+}: {
+  drawDefinition?: DrawDefinition;
+  request: OutcomeRequest;
+  view: OutcomeView;
+}): AbstainReason | undefined {
+  if (request.flags.enableAutoCalc || !drawDefinition) return 'team';
+  if (view.draw.tallied && !view.group) return 'team';
+  return storedMatchUps(drawDefinition).some(hasPositionalReceipts) ? 'team' : undefined;
+}
+
+/**
+ * the lines of a dual its own call clears, as its group's tally reads them after the call (`clearedLineOps`): those that
+ * held a result hold none. Undefined where the call clears no line.
+ */
+export function clearedTallyLines(
+  view: OutcomeView,
+  matchUpId: string,
+  ops: OutcomeOp[],
+): HydratedMatchUp['tieMatchUps'] {
+  if (!view.isTeam) return undefined;
+  const lines = view.group?.matchUps.find((matchUp) => matchUp.matchUpId === matchUpId)?.tieMatchUps;
+  const cleared = new Set(ops.flatMap((op) => (op.op === 'setMatchUpResult' && op.resetsScore ? op.matchUpId : [])));
+  if (!lines?.some((line) => cleared.has(line.matchUpId))) return undefined;
+  return lines.map((line) =>
+    cleared.has(line.matchUpId)
+      ? { ...line, matchUpStatus: TO_BE_PLAYED, winningSide: undefined, score: undefined }
+      : line,
+  );
+}
+
+/**
+ * A CLEAR OF A DUAL CLEARS ITS LINES (`clearDualLineResults`): the dual's own call naming `TO_BE_PLAYED` with no winner
+ * and no score of value. Each line holding anything of a result is written as a line's own clear writes it, before the
+ * dual's own result. A BYE dual has no result to clear, and its lines hold none.
+ */
+export function clearedLineOps({ request, view, asDual }: PlanArgs, drawDefinition: DrawDefinition): OutcomeOp[] {
+  const clears =
+    view.isTeam &&
+    !view.line &&
+    !asDual &&
+    !request.flags.enableAutoCalc &&
+    request.matchUpStatus === TO_BE_PLAYED &&
+    !request.winningSide &&
+    !checkScoreHasValue({ score: request.score }) &&
+    view.existing.matchUpStatus !== BYE;
+  if (!clears) return [];
+  return linesHoldingResults(storedDual(drawDefinition, request.matchUpId as string)).flatMap(
+    ({ matchUpId }): OutcomeOp[] => [
+      { op: 'setMatchUpResult', matchUpId, matchUpStatus: TO_BE_PLAYED, resetsScore: true, removesWinningSide: true },
+      { op: 'stampUpdatedAt', entity: 'matchUp', id: matchUpId },
+    ],
+  );
 }
 
 /**
@@ -578,6 +656,16 @@ function storedLineUpAtIndex(
   return index >= 0 && !!storedSides(drawDefinition, matchUpId)?.[index]?.lineUp;
 }
 
+/** a draw's matchUps as stored, in its structures and in a round robin's groups */
+const storedMatchUps = (drawDefinition: DrawDefinition): MatchUp[] =>
+  (drawDefinition.structures ?? []).flatMap((structure) =>
+    [structure, ...(structuresOf(structure) ?? [])].flatMap((item) => matchUpsOf(item) ?? []),
+  );
+
+/** a dual as stored */
+const storedDual = (drawDefinition: DrawDefinition, matchUpId?: string): MatchUp | undefined =>
+  storedMatchUps(drawDefinition).find((matchUp) => matchUp.matchUpId === matchUpId);
+
 /** a matchUp's sides as stored (not hydrated), read off the draw's structures */
 function storedSides(drawDefinition: DrawDefinition, matchUpId: string): Side[] | undefined {
   for (const structure of drawDefinition.structures ?? []) {
@@ -588,58 +676,56 @@ function storedSides(drawDefinition: DrawDefinition, matchUpId: string): Side[] 
 }
 
 /**
- * A line un-decides its dual: v1 takes the dual's winner back out of the next dual and its loser back out of the dual
- * their link feeds, and with each the line-up the dual stores for them there. The winner's goes where the stored side
- * at the index of their hydrated side holds one (`positionClear`'s `handleTeamPositionRemoval`), and the key itself off the side
- * numbered as theirs (`removeSubsequentRoundsParticipant`); the loser's wherever
- * that stored side exists, with the target's codes derived again and the target announced (`removeDirectedLoser`). The
- * removal the planners make (`undecidingLineOps`: the dual's own, as any matchUp's) states neither, so a call that
- * meets one is v1's whole. The loser's side opposite a structural BYE is planned (`removedByeLineUpOps`, C21).
+ * A TEAM'S LINE-UP LEAVES WITH THE TEAM. A dual's result taken back, by its own call or by a line that un-decides it,
+ * takes its winner out of the next dual and its loser off the seat their link feeds, and each takes the line-up stored
+ * for them there. The winner's goes off the side numbered as theirs, the key itself, whatever it holds
+ * (`removeSubsequentRoundsParticipant`); the loser's off every dual of the target structure that still holds their
+ * position, the one the link feeds and each they reached from it past a BYE (`releaseDepartedTeamLineUps`). Written
+ * ahead of the removal, as v1 reads each side while the position is still held.
  */
-export function undecidingLeavesLineUp(view: OutcomeView, drawDefinition: DrawDefinition): boolean {
-  const { targets, existing } = view;
-  const sidesOf = (matchUpId?: string, drawPosition?: number) => {
-    const hydrated = matchUpId ? indexed(view, matchUpId) : undefined;
-    const index = drawPosition ? (hydrated?.sides?.findIndex((side) => side.drawPosition === drawPosition) ?? -1) : -1;
-    const stored = matchUpId && index >= 0 ? storedSides(drawDefinition, matchUpId) : undefined;
-    const sideNumber = hydrated?.sides?.[index]?.sideNumber;
-    return {
-      atIndex: stored?.[index],
-      numbered: stored?.find((side) => !!sideNumber && side.sideNumber === sideNumber),
-    };
-  };
-  const winnerPosition = existing.winningSide ? sideDrawPosition(view, existing.winningSide as 1 | 2) : undefined;
-  const winner = sidesOf(targets.winnerMatchUpId, winnerPosition);
-  // the side numbered as theirs loses the key itself, whatever it holds (`removeSubsequentRoundsParticipant`)
-  if (winner.atIndex?.lineUp || (winner.numbered && 'lineUp' in winner.numbered)) return true;
-  return !heldByeLoser(view) && !!sidesOf(targets.loserMatchUpId, targets.loserTargetDrawPosition).atIndex;
+export function departedLineUpOps(
+  { view, route }: PlanArgs,
+  drawDefinition: DrawDefinition,
+  removed: OutcomeOp[],
+): OutcomeOp[] {
+  if (route !== REMOVE_DIRECTED || !view.isTeam || view.line) return [];
+  const stored = (matchUpId: string, sideNumber?: number) =>
+    sideNumber
+      ? storedDual(drawDefinition, matchUpId)?.sides?.find((side) => side.sideNumber === sideNumber)
+      : undefined;
+  return removed.flatMap((op): OutcomeOp[] => {
+    if (op.op === 'setMatchUpDrawPositions' && op.removedDrawPosition) {
+      const { matchUpId } = op;
+      const sideNumber = sideOf(indexed(view, matchUpId), op.removedDrawPosition);
+      const side = stored(matchUpId, sideNumber);
+      // quiet: the position's own removal announces and stamps the dual
+      return side && 'lineUp' in side ? [clearedLineUpOp(matchUpId, sideNumber as number, true)] : [];
+    }
+    if (op.op !== 'clearPosition') return [];
+    const { drawPosition, structureId } = op;
+    const released = (view.inContextDrawMatchUps ?? []).flatMap((entry): OutcomeOp[] => {
+      if (entry.structureId !== structureId || entry.matchUpType !== TEAM) return [];
+      const sideNumber = sideOf(entry, drawPosition);
+      return stored(entry.matchUpId, sideNumber)?.lineUp
+        ? [
+            clearedLineUpOp(entry.matchUpId, sideNumber as number),
+            { op: 'stampUpdatedAt', entity: 'matchUp', id: entry.matchUpId },
+          ]
+        : [];
+    });
+    return released.length ? [...released, { op: 'stampUpdatedAt', entity: 'structure', id: structureId }] : [];
+  });
 }
 
-/** C21: a line un-decides its dual; v1 deletes the losing team's entry line-up after releasing its seat. */
-export function removedByeLineUpOps(view: OutcomeView, drawDefinition: DrawDefinition): OutcomeOp[] | false {
-  const held = heldByeLoser(view);
-  if (!held) return [];
-  const index = held.entry.sides?.findIndex((side) => side.drawPosition === held.drawPosition) ?? -1;
-  const sides = storedSides(drawDefinition, held.entry.matchUpId);
-  const target = index >= 0 ? sides?.[index] : undefined;
-  // v1 writes nothing when the stored side is absent; an unnumbered or duplicate side stays its own shape.
-  if (!target) return [];
-  const sideNumber = target.sideNumber;
-  if ((sideNumber !== 1 && sideNumber !== 2) || sides?.filter((side) => side.sideNumber === sideNumber).length !== 1)
-    return false;
-  return [
-    {
-      op: 'setSideLineUp',
-      matchUpId: held.entry.matchUpId,
-      sideNumber,
-      lineUp: undefined,
-      clearsLineUp: true,
-      announcedAs: 'removeDirectedLoser',
-    },
-    { op: 'stampUpdatedAt', entity: 'matchUp', id: held.entry.matchUpId },
-    { op: 'stampUpdatedAt', entity: 'structure', id: held.entry.structureId },
-  ];
-}
+const clearedLineUpOp = (matchUpId: string, sideNumber: number, quiet?: true): OutcomeOp => ({
+  op: 'setSideLineUp',
+  matchUpId,
+  sideNumber,
+  lineUp: undefined,
+  clearsLineUp: true,
+  announcedAs: 'removeDirectedLoser',
+  ...(quiet ? { quiet } : {}),
+});
 
 /** C26: the carrier has just advanced through a BYE; ensure the landing dual's stored sides. */
 export function carriedByeDualSides(drawDefinition: DrawDefinition, entry: HydratedMatchUp) {

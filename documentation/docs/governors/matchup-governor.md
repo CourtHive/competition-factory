@@ -355,8 +355,25 @@ const {
   sortCourtsData: true, // boolean - optional
   nextMatchUps: true, // boolean - include winnerTo and loserTo matchUps
   status: 'PUBLIC', // optional string - publish status key, defaults to 'PUBLIC'
+  matchUps, // optional - the matchUps the caller already holds; see below
 });
 ```
+
+### Reading from matchUps the caller holds
+
+A scheduling client that keeps the competition's matchUps (read with `allCompetitionMatchUps({ inContext: true })`
+and kept current as the records change) can pass them as `matchUps`. The method then groups and lays out those
+matchUps instead of hydrating every matchUp in the competition again, and returns them as they are: the same objects,
+in the same groups and order the hydrating read gives.
+
+`matchUps` is used only for the plain read: without `usePublishState`, `contextFilters`, `contextProfile`,
+`policyDefinitions`, `hydrateParticipants`, `alwaysReturnCompleted` or `nextMatchUps`. Each of those shapes the
+hydration itself, so a read that asks for any of them ignores `matchUps` and hydrates as before. Without hydration
+the result has no `mappedParticipants` or `groupInfo`.
+
+The list must cover the records: every structure's matchUps, each once, and nothing else. A list that does not
+(a tournament, draw or matchUp missing or extra) is not used, and the method hydrates as before. Keeping the matchUps
+themselves current is the caller's part: a matchUp held from before a change is laid out as it was.
 
 ### Publish-state filtering
 

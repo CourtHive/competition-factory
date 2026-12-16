@@ -62,6 +62,20 @@ export interface HydratedMatchUp extends GroupedMatchUp {
 }
 
 /**
+ * A matchUp a caller holds from an in-context read (`allCompetitionMatchUps({ inContext: true })`), handed back to a
+ * schedule read (`competitionScheduleMatchUps({ matchUps })`). Named by the fields that place it in its structure; the
+ * read uses the whole hydrated matchUp it is given.
+ */
+export type HeldMatchUp = Pick<HydratedMatchUp, 'matchUpId' | 'structureId' | 'containerStructureId' | 'drawId'>;
+
+/**
+ * A participant of the list an in-context read returns (`allTournamentMatchUps({ returnParticipants: true })`), handed
+ * back as `participants` to a later read. Named by its id: the list is for passing back, not for reading; the read uses
+ * the hydrated participants it holds.
+ */
+export type HeldParticipant = Pick<HydratedParticipant, 'participantId'>;
+
+/**
  * A matchUp a grouped query (`drawMatchUps`, `eventMatchUps`, `tournamentMatchUps`) returns: a {@link HydratedMatchUp}
  * in context; read without context, the stored matchUp, which carries none of the parent ids.
  */
@@ -269,6 +283,8 @@ type HydratedParticipantMembership = {
   participantName?: string;
   participantId: string;
   teamId?: string;
+  /** the grouping's own online resources (a team's logo), copied; absent when it has none */
+  onlineResources?: Participant['onlineResources'];
 };
 
 /** `HydratedParticipant.rankings` / `ratings`: by event type, one entry per scale name, in no set order */

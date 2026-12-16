@@ -128,9 +128,10 @@ with the dual's, in the same write and before it: each line that holds one is wr
 announced (`clearDualLineResults`). It holds for a dual scored by hand (`disableAutoCalc`) too, which stays scored by
 hand. The rest of the clear is unchanged: refused where it was, and where accepted, the dual's winner is taken back
 out of the next dual and its loser out of the loser seat. A dual whose lines hold no result clears as before, its lines
-not written. v1 writes it and v2 records v1's whole write (`team`), so every route agrees. Until 8.0 the lines kept
-their results under a dual that read as never played: its source duals could then be reset, both teams left, and the
-decided lines stayed with nobody on them (`clearingADualClearsItsLines.test.ts`).
+not written. The plan writes the lines' clears ahead of the dual's own (`clearedLineOps`), and where a dual's clear is
+still v1's, v2 records v1's whole write, so every route agrees. Until 8.0 the lines kept their results under a dual that
+read as never played: its source duals could then be reset, both teams left, and the decided lines stayed with nobody on
+them (`clearingADualClearsItsLines.test.ts`).
 
 These are stated of the record, for any implementation (`teamRecordBehaviours.test.ts`, which names no pipeline): a
 refused call leaves the stored record exactly as it was, every value and stamp, a TEAM dual's included; a TEAM line's
@@ -715,7 +716,8 @@ call to still run: on a copy where the call is recorded, and on the stored recor
   v1's own notices for what was written) and v1 is not asked; every other call is handed to v1
   whole, which routes and writes as under `v1`. v2 owns the **local** write: the
   matchUp's own result (an in-progress, suspended or corrected live score, a format change with
-  it, a cleared live score, or the same result submitted again, which changes nothing but stamps),
+  it, a cleared live score, a matchUp called off (ABANDONED or CANCELLED) before it has a result, or the same result
+  submitted again, which changes nothing but stamps),
   with no winner before or after, no exit, nothing directed, no tally and no settle work. It leaves the record, the notices and the result v1 leaves for the same call
   (`ownedLocalWrites.test.ts`, under a fixed clock); an owned call takes no hydration, and its
   `updateInContextMatchUp` is built only for a subscriber, after the call has succeeded.
@@ -1650,9 +1652,17 @@ wherever that dual already sides its drawPosition (`assignTeamLineUp` → `updat
 `updateSidLineUp` with no event): so a winner entered again replaces the line-up its deciding line carried there, and a
 first entry writes none. A changed winner over a dual's own single exit stays v1's (`settle`).
 
+**A dual's own result removed, cleared or relabelled** (`remove-directed`, `clear-score`, `apply-values`) by the
+dual's own call is planned as any matchUp's is (`dualRewriteReason`), and a clear writes its lines' clears first
+(`clearedLineOps`), which its group's tally reads cleared too (`clearedTallyLines`). Not where the call turns
+auto-calc on, or where any matchUp of the draw holds exit provenance in the pre-8.0 positional form (v1's write there is
+refused until it is migrated). The removal of a decided dual's result in a round robin or an ad hoc round is still read
+off v1's write.
+
 **A line's result removed, or a line cleared** (`remove-directed`, `clear-score`), **or corrected** (`winner` over a
 stored winner, either side), is written as a first result is: the line rewritten, then the dual's tally re-read from its remaining lines, where the dual's winner does not change (a dual
-still undecided, or decided by its other lines) and the dual still holds a line's result. The line directs nothing, so
+still undecided, or decided by its other lines) and the dual still holds a line's result. A line that ends level
+(`COMPLETED`, no winner, in a format that can end level) is written the same way. The line directs nothing, so
 nothing is taken back from the next dual, and a correction is neither a re-entered nor a changed winner. v1 clears it through `removeDirectedParticipants`, which returns no
 `tieMatchUpResult`, and neither does v2 (`dualTally.unreturned`). In a round robin the group is tallied with the line
 as the call leaves it: a call that brings no score and blanks none leaves the line the score it holds (a winner named
@@ -1713,9 +1723,8 @@ a dual that holds a line's result is in progress though its score reads 0-0 (a d
 collection's point). And v1 takes back, with each team, the line-up the dual stores for them where they went: the
 winner's off its side of the next dual (`handleTeamPositionRemoval`, `removeSubsequentRoundsParticipant`, the key
 itself), the loser's off the dual its link fed and off each dual it reached from there past a BYE, where its position
-stays, whose codes are derived again and which is announced (`removeDirectedLoser`, `releaseDepartedTeamLineUps`). The planners' removal states neither, so a call that meets a stored side there abstains
-(`team`, `undecidingLeavesLineUp`) and is read off v1's whole write; the loser's side opposite a structural BYE is
-planned.
+stays, and which is announced (`removeDirectedLoser`, `releaseDepartedTeamLineUps`). The plan writes the same
+(`departedLineUpOps`), ahead of the removal, for the dual's own call as for a line's.
 
 **A dual in a round robin, and a line of one**, take their group's tally, as v1's `updateTallyIfNeeded` writes it
 from the dual's score write: the group's duals alone (`matchUpTypes: [TEAM]`), tallied under the one dual tally format
@@ -1940,6 +1949,21 @@ settle at the bound (now recorded, below); writes anything outside the draw; add
 would clear it); changes the call's own parameters (which are put back); buffers a notice apply could not raise again;
 or returns a result that holds an object of the copy (now returned as the stored one where that is exact, below). A
 call whose recording was discarded is then run by v1 on the stored record, so v1 runs twice for it.
+
+**A reserved consolation seat is settled by the plan.** A planned call whose ops leave settle work is recorded whole,
+with one exception: where the only pass with work is the consolation reservation (`reconcileConsolationReservations`:
+the seat a first matchUp's loser is owed holds a propagated BYE it should not, or lacks the one it should), the plan
+puts the seat right itself (`settledFold`, `plan/reservationSettle.ts`). Where the
+plan's own ops wrote that seat the other way (placed the BYE the reservation takes back, or released the one it puts
+back), that write is left out of the plan: the old writer leaves such a seat as it began, neither stamped nor
+announced. Otherwise the BYE is placed or withdrawn by ops after the plan's, with the structure and the draw stamped.
+The settle predicates are asked again on the result, and the plan is kept only where nothing more is owed; anything
+else is recorded as before. Left to the recorder: a TEAM call, a dual's or a line's; a seat with an occupant beside it (a BYE placed
+there sends the occupant on); a seat whose next matchUp holds a position already, or anything but a result to come
+(the old writer's BYE service rewrites that matchUp); a BYE owed to a matchUp still holding a score; and a release
+that went on into the next matchUp. The stored record and the return are the old writer's
+(`plannedReservationSettle.test.ts`); the old writer may also stamp the seat's next matchUp as it writes and
+restores it, where the plan leaves that matchUp alone.
 
 v1's writers stay library code until v3: a recorded call is v2's because v2 decides it, applies it and announces it,
 and v1 is not asked to write the stored record, but the write it applies is the one v1's code computed. v1's code
