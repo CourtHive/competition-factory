@@ -494,6 +494,13 @@ never rewritten. `getTournamentInconsistencies` lists such participants as `PART
 **missing** role is defaulted: a value that is not a participant role (e.g. `"PLAYER"`) matches no role filter and is
 reported as `PARTICIPANT_ROLE_INVALID` (warning).
 
+**An individual's `teams` and `groups` carry the grouping's `onlineResources`.** Each membership names the TEAM or
+GROUP (`participantId`, `participantName`, `participantOtherName`, `participantRoleResponsibilities`, `teamId`) and,
+when the grouping has any, a copy of its `onlineResources`, so a matchUp side showing an individual can show the team
+they play for (a logo is an entry `{ name: 'logo', resourceType: 'URL', identifier }`). Every membership holds its own
+copies. A matchUp side's participant gets the same memberships. `POLICY_PRIVACY_DEFAULT` still strips them (see
+[Participant Policy](../policies/participantPolicy.md)).
+
 **Filtered lookups are cheapest with `returnParticipantMap: false`.** The `participantMap` holds every participant
 whether or not the filters keep it, so returning it means building the whole pool. When it is not returned, the
 `participantFilters` are applied to the stored participants first, and only those kept are built, together with their

@@ -1,3 +1,4 @@
+import { membershipResources } from '@Query/participants/membershipResources';
 import { makeDeepCopy } from '@Tools/makeDeepCopy';
 
 // constants and types
@@ -70,6 +71,7 @@ export function addParticipantGroupings({
             participantName: team.participantName,
             participantId: team.participantId,
             teamId: team.teamId,
+            ...membershipResources(team),
           });
         }
       });
@@ -86,6 +88,7 @@ export function addParticipantGroupings({
             participantOtherName: group.participantOtherName,
             participantName: group.participantName,
             participantId: group.participantId,
+            ...membershipResources(group),
           });
         }
       });
