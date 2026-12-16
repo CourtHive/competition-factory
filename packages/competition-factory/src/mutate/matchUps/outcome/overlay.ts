@@ -7,8 +7,8 @@ import { applyOutcomeOps } from './ops';
 // constants and types
 import type { DrawDefinition, Event, MatchUp, Structure, Tournament } from '@Types/tournamentTypes';
 import type { MappedMatchUps, MatchUpsMap } from '@Types/factoryTypes';
-import type { HydratedMatchUp } from '@Types/hydrated';
 import type { OutcomeOp, TemporalProjection } from './ops';
+import type { HydratedMatchUp } from '@Types/hydrated';
 
 /**
  * The outcome pipeline, v2: THE WORKING VIEW (executor plan § 3.2).
@@ -44,14 +44,15 @@ export type WorkingView = {
   work: { copiedMatchUps: number; copiedStructures: number; rederived: number; projections: number };
 };
 
-/** the matchUp and the structure an op writes, a stamp's included */
-function namedBy(op: OutcomeOp): { matchUpId?: string; structureId?: string } {
+/** the matchUps and the structure an op writes, a stamp's and those a withdrawn BYE clears the winner of included */
+function namedBy(op: OutcomeOp): { matchUpIds: string[]; structureId?: string } {
   if (op.op === 'stampUpdatedAt') {
-    if (op.entity === 'matchUp') return { matchUpId: op.id };
-    return op.entity === 'structure' ? { structureId: op.id } : {};
+    if (op.entity === 'matchUp') return { matchUpIds: [op.id] };
+    return { matchUpIds: [], structureId: op.entity === 'structure' ? op.id : undefined };
   }
+  const cleared = op.op === 'withdrawBye' ? (op.clearedWinnerIds ?? []) : [];
   return {
-    matchUpId: 'matchUpId' in op ? op.matchUpId : undefined,
+    matchUpIds: 'matchUpId' in op && op.matchUpId ? [op.matchUpId, ...cleared] : cleared,
     structureId: 'structureId' in op ? op.structureId : undefined,
   };
 }
@@ -193,8 +194,8 @@ export function createWorkingView({
       // later cannot slip past it (a seat cleared with no stamp beside it did, before this read the op's own ids)
       const affected = new Set<string>();
       for (const op of ops) {
-        const { matchUpId, structureId } = namedBy(op);
-        if (matchUpId) {
+        const { matchUpIds, structureId } = namedBy(op);
+        for (const matchUpId of matchUpIds) {
           ensureMatchUp(matchUpId);
           if (!copiedMatchUps.has(matchUpId)) return { error: `working view cannot copy ${matchUpId}` };
           affected.add(parentOf.get(matchUpId) ?? matchUpId);
