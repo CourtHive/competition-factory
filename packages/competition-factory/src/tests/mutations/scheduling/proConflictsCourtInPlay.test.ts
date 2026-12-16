@@ -7,7 +7,7 @@ import { COMPLETED, IN_PROGRESS, INCOMPLETE, SUSPENDED, TO_BE_PLAYED } from '@Co
 import { CONFLICT_COURT_DOUBLE_BOOKING, CONFLICT_COURT_IN_PLAY, SCHEDULE_CONFLICT } from '@Constants/scheduleConstants';
 
 /**
- * A court plays one matchUp at a time (CA, 2026-12-16): two or more LIVE matchUps on one court and date are a
+ * A court plays one matchUp at a time: two or more LIVE matchUps on one court and date are a
  * CONFLICT for each, naming the others, whatever their rows. Live is TMX's Live bucket: IN_PROGRESS, or scored with no
  * winner, and neither INCOMPLETE nor SUSPENDED.
  *
