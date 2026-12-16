@@ -9,8 +9,10 @@ import type { DrawDefinition, MatchUpStatusUnion, Score } from '@Types/tournamen
 import type { HydratedMatchUp } from '@Types/hydrated';
 import type { OutcomeOp } from '../ops';
 import {
+  ABANDONED,
   AWAITING_RESULT,
   BYE,
+  CANCELLED,
   COMPLETED,
   DEFAULTED,
   INCOMPLETE,
@@ -66,11 +68,15 @@ export const plansSubmittedReasons = (request: OutcomeRequest, view: OutcomeView
   );
 
 export const LOCAL_ROUTES = new Set<Route>(['clear', CLEAR_SCORE, REMOVE_DIRECTED, 'only-score']);
+/** the statuses written where the matchUp stands, sending nobody on: COMPLETED only where the write has no winner */
 export const LOCAL_STATUSES = new Set<string | undefined>([
   IN_PROGRESS,
   SUSPENDED,
   AWAITING_RESULT,
   INCOMPLETE,
+  ABANDONED,
+  CANCELLED,
+  COMPLETED,
   TO_BE_PLAYED,
 ]);
 export const SINGLE_EXITS = new Set<string | undefined>([WALKOVER, DEFAULTED, RETIRED]);
