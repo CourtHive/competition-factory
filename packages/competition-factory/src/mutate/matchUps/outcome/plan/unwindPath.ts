@@ -1,7 +1,7 @@
 import { convergedChain, convergedRelayCopy, unwoundSeatOps, pendingRelayedWinner } from './unwindSeats';
 import { carriedExitStatus } from '@Helpers/drawTopology/sideExitProvenance';
 import { standingReservationPrograms } from './standingReservation';
-import { isDoubleExit } from '@Validators/isExit';
+import { isDoubleExit, isExit } from '@Validators/isExit';
 import { producedTarget } from './producedTarget';
 import { unwindWalk } from '../unwindWalk';
 import { holdsReasons } from '../reasons';
@@ -200,14 +200,14 @@ export function unwoundPath(
   if (seatPrograms && (rederived.size || pendingRemovals.size)) return undefined;
   // the BYEs this unwind withdraws (its own seat's and its produced exit's), which a seat's onward matchUp is read without:
   // v1 withdraws the deeper one first, so the own seat's onward matchUp has lost the unfillable seat's BYE by the time it
-  // is visited (FIRST_MATCH_LOSER_CONSOLATION: both BYEs meet in the consolation's second round). Past a convergence
-  // re-derived the unfillable seat is a level further on, and no owned shape reads it there (FMLC's dissolved
-  // convergence is v1's): the first two levels suffice
+  // is visited (FIRST_MATCH_LOSER_CONSOLATION: both BYEs meet in the consolation's second round). A convergence
+  // re-derived still sends its seat nobody, so the BYE there stands, and the produced exit's seat is a level further on
   const reset = 1 + rederived.size;
   const withdrawn = new Set(
-    seats.slice(0, 2).flatMap(({ loserSeat }, index) => {
+    [0, reset].flatMap((index) => {
       const program = seatPrograms?.get(index);
       if (program) return program.flatMap((op) => (op.op === 'withdrawBye' ? [seatKey(op)] : []));
+      const loserSeat = seats[index]?.loserSeat;
       return loserSeat?.seat?.byeFromPropagation ? [seatKey(loserSeat)] : [];
     }),
   );
@@ -524,6 +524,7 @@ function unwoundWinnerPath(
       next = indexed(view, next.winnerMatchUpId);
       continue;
     }
+    if (standingForeignExit(view, next, path)) return { path, takenBack };
     if (next.matchUpStatus !== TO_BE_PLAYED || next.winningSide || !scoreless(next)) return undefined;
     if (Object.keys(next.sideExitProvenance ?? {}).length || path.includes(next.matchUpId)) return undefined;
     if (crossed && holdsReasons(next)) return undefined;
@@ -538,6 +539,27 @@ function unwoundWinnerPath(
     next = indexed(view, next.winnerMatchUpId);
   }
   return { path, takenBack };
+}
+
+/**
+ * Another double exit's produced exit, pending with nobody on it, where the winner path arrives: every origin it records
+ * is a result this unwind does not take back, so v1 keeps it and its walk ends there, nothing written at it or beyond.
+ */
+function standingForeignExit(view: OutcomeView, at: HydratedMatchUp, path: string[]): boolean {
+  if (!isExit(at.matchUpStatus) || isDoubleExit(at.matchUpStatus) || at.winningSide) return false;
+  if (positionsOf(at).length || !scoreless(at) || holdsReasons(at) || path.includes(at.matchUpId)) return false;
+  return !!Object.keys(at.sideExitProvenance ?? {}).length && !namesWithdrawn(view, at, path);
+}
+
+/** whether a matchUp's exit came from a matchUp on the path, directly or through the double exits it records */
+function namesWithdrawn(view: OutcomeView, at: HydratedMatchUp, path: string[], seen = new Set<string>()): boolean {
+  return Object.values(at.sideExitProvenance ?? {}).some(({ sourceMatchUpId }) => {
+    if (!sourceMatchUpId || seen.has(sourceMatchUpId)) return false;
+    if (path.includes(sourceMatchUpId)) return true;
+    seen.add(sourceMatchUpId);
+    const source = indexed(view, sourceMatchUpId);
+    return !!source && isDoubleExit(source.matchUpStatus) && namesWithdrawn(view, source, path, seen);
+  });
 }
 
 /**
