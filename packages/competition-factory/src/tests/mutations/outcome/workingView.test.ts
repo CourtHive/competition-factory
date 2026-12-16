@@ -1,6 +1,6 @@
 import { buildStructuralIndex } from '@Query/matchUps/structuralIndex';
-import { createWorkingView } from '@Mutate/matchUps/outcome/overlay';
 import { compareIndex } from '@Tests/testHarness/outcome/compareIndex';
+import { createWorkingView } from '@Mutate/matchUps/outcome/overlay';
 import { getAllDrawMatchUps } from '@Query/matchUps/drawMatchUps';
 import { getMatchUpsMap } from '@Query/matchUps/getMatchUpsMap';
 import { setSubscriptions } from '@Global/state/globalState';
@@ -116,6 +116,21 @@ it.each([
   const before = JSON.stringify(fixture.tournamentRecord);
   expect(fixture.working.apply([opOf({ ...fixture, participantId })]).error).toBeUndefined();
   expect(JSON.stringify(fixture.tournamentRecord)).toEqual(before);
+});
+
+// the key is compared, not its value: JSON drops a key holding undefined
+it('leaves the stored matchUps alone where a withdrawn BYE clears a winner', () => {
+  const { working, first, next, winnerPosition, tournamentRecord } = firstRoundWin();
+  const before = structuredClone(tournamentRecord);
+  const clearedWinnerIds = [first.matchUpId, next.matchUpId];
+  const ops: OutcomeOp[] = [
+    { op: 'withdrawBye', structureId: first.structureId, drawPosition: winnerPosition, clearedWinnerIds },
+  ];
+  expect(working.apply(ops).error).toBeUndefined();
+  expect(tournamentRecord).toStrictEqual(before);
+  // CONTROL: the working copies hold the write
+  const written = working.matchUpsMap.drawMatchUps.filter(({ matchUpId }) => clearedWinnerIds.includes(matchUpId));
+  expect(written.map((matchUp) => Object.hasOwn(matchUp, 'winningSide'))).toEqual([true, true]);
 });
 
 it('keeps its work local: the matchUps written, not the draw', () => {
