@@ -51,10 +51,12 @@ describe('the slim result row writes what the full row writes', () => {
   it('venue_id and scheduled_date after a schedule change', () => {
     const { drawId, venueId, matchUp } = seed();
     const { courts } = tournamentEngine.getVenuesAndCourts() as any;
+    // a date inside the generated tournament, whose dates follow the current day
+    const scheduledDate = tournamentEngine.getTournament().tournamentRecord?.startDate;
     const result: any = tournamentEngine.addMatchUpScheduleItems({
       matchUpId: matchUp.matchUpId,
       drawId,
-      schedule: { scheduledDate: '2026-12-15', venueId, courtId: courts[0].courtId },
+      schedule: { scheduledDate, venueId, courtId: courts[0].courtId },
     });
     expect(result.success).toEqual(true);
     const { slim, full } = rowsFor(matchUp.matchUpId);
