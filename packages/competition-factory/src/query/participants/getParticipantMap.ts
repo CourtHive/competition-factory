@@ -1,6 +1,7 @@
 import { addParticipantGroupings } from '@Query/drawDefinition/avoidance/addParticipantGroupings';
 import { idRecord, isIdRecord, plainRecord } from '@Tools/plainRecord';
 import { addIndividualParticipants } from '@Query/participants/addIndividualParticipants';
+import { membershipResources } from '@Query/participants/membershipResources';
 import { addNationalityCode } from '@Query/participants/addNationalityCode';
 import { latestPresenceState } from '@Acquire/presenceAttestations';
 import { getScaleValues } from '@Query/participant/getScaleValues';
@@ -207,6 +208,7 @@ function processIndividualParticipantIds({
         participantName,
         participantId,
         teamId,
+        ...membershipResources(participantCopy),
       });
     }
 

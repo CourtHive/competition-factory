@@ -283,6 +283,8 @@ type HydratedParticipantMembership = {
   participantName?: string;
   participantId: string;
   teamId?: string;
+  /** the grouping's own online resources (a team's logo), copied; absent when it has none */
+  onlineResources?: Participant['onlineResources'];
 };
 
 /** `HydratedParticipant.rankings` / `ratings`: by event type, one entry per scale name, in no set order */
