@@ -1004,6 +1004,12 @@ function assignTeamLineUp({
 
   if (teamParticipantId && drawPositionSideIndex !== undefined) {
     updateSideLineUp({
+      seatedSideNumber: getSeatedSideNumber({
+        structureId: inContextTargetMatchUp?.structureId,
+        participantId: teamParticipantId,
+        drawDefinition,
+        matchUp,
+      }),
       event,
       inContextTargetMatchUp,
       drawPositionSideIndex,

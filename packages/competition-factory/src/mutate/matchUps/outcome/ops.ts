@@ -411,7 +411,7 @@ export type OutcomeOp =
        */
       matchUpId: string;
       sideNumber: number;
-      /** a carried line-up's team: written to the side they hold once placed, `sideNumber` where they are not seated */
+      /** the line-up's team: written to the side they hold once placed, `sideNumber` where they are not seated */
       participantId?: string;
       lineUp: unknown;
       /** the v1 writer that announces it (`updateSideLineUp`'s context is spelled so) */
@@ -909,17 +909,6 @@ function foldSideLineUp(
     return {};
   }
   const lineUp = structuredClone(op.lineUp) as TeamCompetitor[];
-  // v1's `updateSideLineUp` writes the line-up on the stored side that holds the number and leaves the other as it is
-  // stored (an unnumbered side `ensureSideLineUps` left for a seat nobody holds stays unnumbered); only where no stored
-  // side holds the number are both made and numbered, as `propagateLineUp` and `propagateLoserLineUp` always make them
-  if (op.announcedAs === 'updateSidLineUp') {
-    commitAssignedLineUp(matchUp, op.sideNumber, lineUp);
-    return {};
-  }
-  matchUp.sides = [1, 2].map((sideNumber) => ({
-    ...(matchUp.sides?.find((each) => each.sideNumber === sideNumber) ?? {}),
-    sideNumber,
-  }));
   const seatedSideNumber =
     getSeatedSideNumber({
       structureId: structureOf.get(op.matchUpId),
@@ -927,6 +916,17 @@ function foldSideLineUp(
       drawDefinition,
       matchUp,
     }) ?? op.sideNumber;
+  // v1's `updateSideLineUp` writes the line-up on the stored side that holds the number and leaves the other as it is
+  // stored (an unnumbered side `ensureSideLineUps` left for a seat nobody holds stays unnumbered); only where no stored
+  // side holds the number are both made and numbered, as `propagateLineUp` and `propagateLoserLineUp` always make them
+  if (op.announcedAs === 'updateSidLineUp') {
+    commitAssignedLineUp(matchUp, seatedSideNumber, lineUp);
+    return {};
+  }
+  matchUp.sides = [1, 2].map((sideNumber) => ({
+    ...(matchUp.sides?.find((each) => each.sideNumber === sideNumber) ?? {}),
+    sideNumber,
+  }));
   const target = matchUp.sides.find(({ sideNumber }) => sideNumber === seatedSideNumber);
   if (target) target.lineUp = lineUp;
   return {};

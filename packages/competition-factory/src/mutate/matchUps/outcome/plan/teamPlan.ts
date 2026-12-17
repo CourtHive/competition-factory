@@ -595,6 +595,7 @@ function winnerLineUpOps(args: PlanArgs & { drawDefinition: DrawDefinition }): O
       matchUpId: next.matchUpId,
       sideNumber,
       lineUp: lineUps[next.participantId],
+      participantId: next.participantId,
       announcedAs: 'updateSidLineUp',
       // a winner who already stands there is assigned nothing new, and the line-up's notice is the dual's only one;
       // one placed by this call was announced with the event first (`assignMatchUpDrawPosition`), which v1 keeps
@@ -798,6 +799,7 @@ function deciderAssignedLineUpOps(
       op: 'setSideLineUp',
       matchUpId: loser.matchUpId,
       sideNumber,
+      participantId,
       lineUp: lineUps[participantId],
       announcedAs: 'updateSidLineUp',
       // the own dual's line-up writer names no event (`assignedLineUpOps`)
@@ -836,6 +838,7 @@ export function quietOnwardLineUps(view: OutcomeView, drawDefinition: DrawDefini
         op: 'setSideLineUp',
         matchUpId: op.matchUpId,
         sideNumber,
+        participantId,
         lineUp: lineUps[participantId],
         announcedAs: 'updateSidLineUp',
         announcesEvent: false,
