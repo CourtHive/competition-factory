@@ -195,8 +195,9 @@ With every structure `MAIN`:
 - Round names carry no stage prefix: West's quarterfinal is `W-Quarterfinal`, not `P-W-Quarterfinal`.
 - The main stage's draw positions are East's alone: a structure fed by a link from another `MAIN` structure takes no
   entries.
-- Rules that apply to `MAIN` results apply to every structure. For example, a rating calculation that rates only
-  `MAIN` results would rate the secondary structures' results too.
+- Ratings are unaffected: every structure's matchUps are rated whatever their stage. The one stage-dependent ratings
+  rule, the opt-in `KNOCKOUT_LOSS_PROTECTION`, reads a non-round-robin `MAIN` structure as knock-out, so with this
+  option it would cover the secondary structures too.
 
 ---
 
