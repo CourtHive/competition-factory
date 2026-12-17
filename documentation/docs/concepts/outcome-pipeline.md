@@ -740,6 +740,7 @@ call to still run: on a copy where the call is recorded, and on the stored recor
   merged into provenance, the position is placed, and the award is announced as
   `assignMatchUpDrawPosition` with the event and tournament. The arriving position goes on into a
   clean next matchUp (`onwardFrom`), announced and stamped, or nowhere from the structure's last round.
+  The pending exit may also have come past a BYE: the paired feeder is then that BYE, and records the same double exit.
   A loser meeting a pending produced exit across their link takes it the same way (`producedLoserArrival`), whether
   the matchUp holds the arrival's position alone or, in a first round of the fed structure, also the position the
   double exit fed, which nobody stands on and which stays (`standingOpposite`, `plannedFirstRoundAward.test.ts`).
@@ -1110,9 +1111,13 @@ call to still run: on a copy where the call is recorded, and on the stored recor
   FIRST_ROUND_LOSER_CONSOLATION, OLYMPIC). Where a participant stood opposite the withdrawn BYE and it sent them on to be
   awarded an exit waiting in the next matchUp, they come back out of it, the exit waits again, and the award goes out of
   the matchUp beyond (`awardSentOnOps`). Stay v1's: such an award that sent a loser on, or went further; a matchUp so opened that links its own loser on (COMPASS), or
-  beyond which a participant's position stands; the convergence given a winner (the winner then lands beside the re-derived pending
-  exit and is awarded it); and the dissolution under `doubleExitPropagateBye: false` (the consolation convergence of the
-  two carries re-derived the same way).
+  beyond which a participant's position stands; and the dissolution under `doubleExitPropagateBye: false` (the
+  consolation convergence of the two carries re-derived the same way).
+
+  The convergence **given a winner** is the same unwind, then the result as a first entry on the draw it leaves: the
+  winner is awarded the exit left pending as they arrive, and goes on (`dissolvedConvergence`,
+  `plannedWinnerAwardedByUnwind.test.ts`). Where the call's loser seat is freed beside a BYE, the way past it is left to the
+  loser who now takes the seat. Stays v1's: a path that ends at a third double exit's pending exit.
 
   A produced exit **awarded to a participant who came through the paired matchUp's BYE** (the double exit beside the
   draw's BYE: the BYE matchUp's position arrives opposite the exit, wins it, and goes on; the produced exit records the
