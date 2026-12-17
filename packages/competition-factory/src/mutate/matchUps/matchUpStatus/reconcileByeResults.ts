@@ -91,8 +91,8 @@ export function reconcileByeResults({
   const matchUpsMap = getMatchUpsMap({ drawDefinition });
   const inContextDrawMatchUps = getAllDrawMatchUps({ inContext: true, drawDefinition, matchUpsMap }).matchUps ?? [];
   for (const matchUp of byeMatchUpsHoldingResults({ inContextDrawMatchUps, matchUpsMap })) {
-    Object.assign(matchUp, { matchUpStatus: BYE, score: undefined, winningSide: undefined });
-    for (const reason of ['matchUpStatusCode', 'sideStatusCodes'] as const) delete matchUp[reason];
+    matchUp.matchUpStatus = BYE;
+    for (const key of ['score', 'winningSide', 'matchUpStatusCode', 'sideStatusCodes'] as const) delete matchUp[key];
     modifyMatchUpNotice({
       tournamentId: tournamentRecord?.tournamentId,
       eventId: event?.eventId,

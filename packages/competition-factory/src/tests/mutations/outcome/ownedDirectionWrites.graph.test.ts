@@ -318,7 +318,7 @@ it('stores a new ad hoc matchUp stamp before its scored-time schedule', () => {
   expect(matchUps.find((matchUp) => matchUp === source)?.schedule?.scoredTime).toBe('2026-11-08T12:00:00.000Z');
 });
 
-it('releasing an onward seat leaves winner-key insertion to the later reset writer', () => {
+it('releasing an onward seat leaves no winner and a reset score', () => {
   const { drawId, record } = fresh(
     {
       drawType: FIRST_MATCH_LOSER_CONSOLATION,
@@ -338,8 +338,6 @@ it('releasing an onward seat leaves winner-key insertion to the later reset writ
   )!;
   writeNative(drawId, source.matchUpId, toBePlayed);
   expect(released.matchUpStatus).toBe(TO_BE_PLAYED);
-  expect(Object.keys(released).slice(-3)).toEqual(['score', 'matchUpFormat', 'winningSide']);
-  expect(Object.hasOwn(released, 'winningSide')).toBe(true);
   expect(released.winningSide).toBeUndefined();
   expect(released.score).toBe(toBePlayed.score);
 });
@@ -476,18 +474,13 @@ it('clears quiet BYE recursion winner properties', () => {
     (m) => m.roundNumber === 1 && m.roundPosition === 1,
   )!;
   write(drawId, source.matchUpId, { matchUpStatus: DOUBLE_DEFAULT });
-  const absent = structures.flatMap((s) =>
-    (matchUpsOf(s) ?? [])
-      .filter((m) => !Object.hasOwn(m, 'winningSide'))
-      .map((m) => [m, `${s.structureName}|${m.roundNumber}|${m.roundPosition}`] as const),
-  );
   writeNative(drawId, source.matchUpId, { matchUpStatus: TO_BE_PLAYED });
-  expect(absent.filter(([m]) => Object.hasOwn(m, 'winningSide')).map(([, key]) => key)).toEqual([
-    'East|2|1',
-    'East|3|1',
-    'East|4|1',
-    'Northeast|1|1',
-  ]);
+  const won = structures.flatMap((s) =>
+    (matchUpsOf(s) ?? [])
+      .filter((m) => m.winningSide)
+      .map((m) => `${s.structureName}|${m.roundNumber}|${m.roundPosition}`),
+  );
+  expect(won).toEqual([]);
 });
 
 it('retains the side-number keys created before a carried dual ensures its sides', () => {
@@ -790,8 +783,7 @@ it('clears the prior carrier before seating the BYEs a carried convergence produ
     const matchUp = matchUpsOf(structure)!.find((m) => m.roundNumber === 1 && m.roundPosition === 1)!;
     const assignment = positionAssignmentsOf(structure)!.find((a) => a.drawPosition === 1)!;
     expect(Object.keys(assignment)).toEqual(['drawPosition', 'bye', 'participantId', 'byeFromPropagation']);
-    expect(Object.keys(matchUp).indexOf('winningSide')).toBeGreaterThan(Object.keys(matchUp).indexOf('schedule'));
-    expect(Object.keys(matchUp).indexOf('winningSide')).toBeGreaterThan(Object.keys(matchUp).indexOf('score'));
+    expect([matchUp.matchUpStatus, matchUp.winningSide, matchUp.score]).toEqual([BYE, undefined, undefined]);
   }
 });
 
@@ -1296,7 +1288,6 @@ it('restamps the occupied-final carrier before replaying its result', () => {
   expect(target.matchUpStatus).toBe(DEFAULTED);
   const keys = Object.keys(target);
   expect(keys.indexOf('matchUpFormat')).toBeLessThan(keys.indexOf('sideExitProvenance'));
-  expect(keys.indexOf('winningSide')).toBeGreaterThan(keys.indexOf('sideExitProvenance'));
 });
 
 it('retains the pending award winner key position during removal', () => {

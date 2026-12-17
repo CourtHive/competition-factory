@@ -832,8 +832,10 @@ function foldMatchUpWrite(
     // the arrival that decides the matchUp by the carried exit beside it: its codes re-derived (`progressExitStatus`)
     if (op.placementOrigin) mergeSideExitProvenance({ matchUp, provenance: structuredClone(op.placementOrigin) });
     if (op.awardedSide) matchUp.winningSide = op.awardedSide;
-    // A plain onward release leaves the result keys alone; its later reset inserts its own undefined winner.
-    if (!op.preservesWinningSide && !op.releasedDrawPosition && !matchUp.winningSide) matchUp.winningSide = undefined;
+    // A plain onward release leaves the result keys alone; its later reset inserts its own undefined winner. An advance
+    // through a BYE adds no winner key, as `assignDrawPositionBye` adds none.
+    if (!op.preservesWinningSide && !op.releasedDrawPosition && !op.advancesThroughBye && !matchUp.winningSide)
+      matchUp.winningSide = undefined;
     // after the winner's key, as the arrival writes them
     if (op.opensToBePlayed) matchUp.matchUpStatus = TO_BE_PLAYED;
     if (op.removedDrawPosition || op.clearsScore) matchUp.score = undefined;
@@ -988,7 +990,9 @@ function foldAssignBye(
 function foldSetMatchUpBye(op: OpOf<'setMatchUpBye'>, { matchUps }: DrawIndex, context: FoldContext): Folded {
   const matchUp = matchUps.get(op.matchUpId);
   if (!matchUp) return { error: `setMatchUpBye: no matchUp ${op.matchUpId}` };
-  Object.assign(matchUp, { matchUpStatus: BYE, score: undefined, winningSide: undefined });
+  matchUp.matchUpStatus = BYE;
+  delete matchUp.score;
+  delete matchUp.winningSide;
   if (!op.preservesOrderOfFinish) clearOrderOfFinishUnlessCompleted(matchUp);
   if (!op.leavesScoredTime) applyResultScoredTime(matchUp, context);
   return {};
