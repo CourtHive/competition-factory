@@ -1,5 +1,18 @@
 # Changelog
 
+## [7.52.0](https://github.com/CourtHive/competition-factory/compare/v7.51.0...v7.52.0) (2026-12-17)
+
+
+### Features
+
+* **draws:** a draws policy can generate secondary structures as MAIN ([#7150](https://github.com/CourtHive/competition-factory/issues/7150)) ([7efbe25](https://github.com/CourtHive/competition-factory/commit/7efbe2560b45b64bf5f50ae6240e4f5ca37dea81))
+
+
+### Bug Fixes
+
+* **roundNaming:** print an empty stage constant as no prefix ([#7147](https://github.com/CourtHive/competition-factory/issues/7147)) ([48a3b4a](https://github.com/CourtHive/competition-factory/commit/48a3b4a38cd825c40de095c9dc40ef7957c94ff0))
+
+
 ## Unreleased
 
 - `resetDrawDefinition` and `resetStructure` keep `disableLinks` on a consolation or playoff seat that still holds a BYE placed by hand (an arrived loser removed and replaced with a BYE, or a BYE swapped there). The BYE survives a reset, and without its marker the first loser sent to that seat after the reset was refused with `ERR_OCCUPIED_DRAW_POSITION`. A seat the reset empties is still fed again.
