@@ -408,6 +408,13 @@ export function unstatusedTarget(target: NonNullable<OutcomeView['targets']['win
   return target.matchUpStatus === undefined && !target.holdsResult && !target.hasBye && !target.carriesExit;
 }
 
+/** the waiting exit is the feeder's own, or one the feeder's BYE sent on, which records the same source */
+const sentByFeeder = (feeder: HydratedMatchUp, sourceMatchUpId?: string): boolean =>
+  !!sourceMatchUpId &&
+  (feeder.matchUpId === sourceMatchUpId ||
+    (feeder.matchUpStatus === BYE &&
+      Object.values(feeder.sideExitProvenance ?? {}).some((entry) => entry?.sourceMatchUpId === sourceMatchUpId)));
+
 /**
  * C19: a winner arriving opposite a double exit's single produced exit, still pending. v1 awards the held exit to
  * the arrival, records their origin and sends them on. Only the empty arrival seat, exactly the paired feeder's
@@ -439,7 +446,7 @@ export function pendingProducedArrival(view: OutcomeView, write: MatchUpWrite, c
     Object.keys(provenance).length !== 1 ||
     origin?.matchUpStatus !== entry.matchUpStatus ||
     !isDoubleExit(origin.previousMatchUpStatus) ||
-    origin.sourceMatchUpId !== paired.matchUpId
+    !sentByFeeder(paired, origin.sourceMatchUpId)
   )
     return undefined;
   if (!entry.winnerMatchUpId)

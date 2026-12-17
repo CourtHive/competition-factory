@@ -2,6 +2,7 @@ import { clearedSingleExit, correctedSingleExit, refreshedArrivalOps, relabelled
 import { producedRelayAfterOps, unwoundOps, unwoundPath, unwoundView } from './plan/unwindPath';
 import { standaloneBareWinnerOps, standaloneCarriedWinnerOps } from './plan/standaloneIndirect';
 import { takeAdmittedCarry, withPendingCarry, type CarrySource } from './plan/pendingCarry';
+import { dissolvedConvergence, enteredPastConvergence } from './plan/dissolvedConvergence';
 import { retainedCarriedAwardOps, terminalOccupiedWinnerOps } from './plan/terminalAward';
 import { getCapturedClock, getCapturedStamps } from '@Global/state/globalState';
 import { notesReason, scheduleOps, scheduleReason } from './plan/schedulePlan';
@@ -459,9 +460,34 @@ const carryOf = (args: PlanArgs): CarrySource => ({
   matchUpId: args.request.matchUpId,
 });
 
+/**
+ * A double exit given a winner who is awarded the exit its unwind leaves pending (`dissolvedConvergence`): the unwind
+ * first, then the result as a first entry on the draw the unwind leaves. Asked only where the call's own plan abstains.
+ */
+function pastDissolvedConvergence(args: PlanArgs): OutcomePlan | undefined {
+  const unwound = dissolvedConvergence(args);
+  if (!unwound) return undefined;
+  const { after, removal, undecided, deferred } = unwound;
+  const entered = planOps({
+    ...args,
+    view: after.view,
+    direction: after.direction,
+    project: args.project ? (prefix) => args.project?.([...removal, undecided, ...prefix]) : undefined,
+  });
+  if (!entered.ops) return undefined;
+  return { ops: [...removal, ...enteredPastConvergence(entered.ops, deferred)], shape: entered.shape };
+}
+
+/** the plan of the call as it was made, or past the convergence its unwind dissolves */
+function enteredPlan(args: PlanArgs): OutcomePlan {
+  const plan = planOps(args);
+  return plan.abstain === 'exit' ? (pastDissolvedConvergence(args) ?? plan) : plan;
+}
+
 export function planOutcome(args: PlanArgs): OutcomePlan {
   takeAdmittedCarry(); // nothing an earlier call's plan left is this call's
-  const plan = args.route === RESULT_TO_DOUBLE_EXIT ? resultToDoubleExit(args) : (changedPath(args) ?? planOps(args));
+  const plan =
+    args.route === RESULT_TO_DOUBLE_EXIT ? resultToDoubleExit(args) : (changedPath(args) ?? enteredPlan(args));
   // a TEAM line's result numbers it in its collection's finishing order (a deciding line's dual is planned in its plan)
   const ordered = !plan.ops || args.asDual ? plan : { ...plan, ops: withFinishingOrder(plan.ops, args.drawDefinition) };
   return wholeCarry(args, ordered);
