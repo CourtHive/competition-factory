@@ -1,5 +1,17 @@
 # Changelog
 
+## [7.52.1](https://github.com/CourtHive/competition-factory/compare/v7.52.0...v7.52.1) (2026-12-17)
+
+
+### Bug Fixes
+
+* **team:** keep a line-up with its team past a feed round and a correction ([#7159](https://github.com/CourtHive/competition-factory/issues/7159)) ([8051d22](https://github.com/CourtHive/competition-factory/commit/8051d2268684a3d8a7d96c345f863984d3ff6ba6))
+  * Past a fed round, a team's line-up could be carried into the next dual on its opponent's side, so the team that lost on court advanced. The carried line-up is now written to the side the placed team holds.
+  * Correcting a decided dual could leave the eliminated team's line-up in the next dual, or the waiting team's line-up on the wrong side. A waiting team now takes its line-up with it when it changes side, and a team taken out by a corrected result takes its line-up out too.
+  * Scoring a line under a TEAM matchUp whose teams have both been taken back out is still refused before any write, now with `ERR_INVALID_MATCHUP_STATUS` (was `ERR_MISSING_DRAW_POSITIONS`), as on 8.x.
+  * Records already saved with swapped line-ups are not repaired on load: clearing both feeder results and entering them again fixes them.
+
+
 ## [7.52.0](https://github.com/CourtHive/competition-factory/compare/v7.51.0...v7.52.0) (2026-12-17)
 
 
