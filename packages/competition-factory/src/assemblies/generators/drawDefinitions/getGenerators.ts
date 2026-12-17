@@ -7,6 +7,7 @@ import { generatePlayoffStructures } from './drawTypes/playoffStructures';
 import { getAppliedPolicies } from '@Query/extensions/getAppliedPolicies';
 import { generateRoundRobin } from './drawTypes/roundRobin/roundRobin';
 import { generateAdaptiveStructures } from './drawTypes/adaptiveDraw';
+import { getSecondaryStructureStage } from './getSecondaryStructureStage';
 import { customLuckyDraw } from './drawTypes/customLuckyDraw';
 import { generatePagePlayoff } from './drawTypes/pagePlayoff';
 import { feedInChampionship } from './drawTypes/feedInChamp';
@@ -22,7 +23,7 @@ import { SUCCESS } from '@Constants/resultConstants';
 
 // prettier-ignore
 import {
-  MAIN, PLAY_OFF, FICQF, FICSF, MFIC, AD_HOC, CURTIS, FICR16, COMPASS, LADDER,
+  MAIN, FICQF, FICSF, MFIC, AD_HOC, CURTIS, FICR16, COMPASS, LADDER,
   PAGE_PLAYOFF, PLAYOFF, OLYMPIC, FEED_IN, ROUND_ROBIN,
   COMPASS_ATTRIBUTES, OLYMPIC_ATTRIBUTES, ADAPTIVE_ATTRIBUTES, ADAPTIVE, SWISS,
   SINGLE_ELIMINATION, DOUBLE_ELIMINATION,
@@ -46,6 +47,9 @@ export function getGenerators(params): { generators?: any; error?: ErrorType } {
 
   const appliedPolicies = params.appliedPolicies ?? getAppliedPolicies(params);
   const feedPolicy = params.policyDefinitions?.[POLICY_TYPE_FEED_IN] || appliedPolicies?.[POLICY_TYPE_FEED_IN];
+  // the stage of the structures after the first (COMPASS West, North, ...): PLAY_OFF unless a draws policy says MAIN
+  const secondaryStage = (drawType: string) =>
+    getSecondaryStructureStage({ policyDefinitions: params.policyDefinitions, appliedPolicies, drawType });
 
   // disable feeding from MAIN final unless policy specifies
   params.skipRounds = params.skipRounds || (drawSize <= 4 && (feedPolicy?.feedFromMainFinal ? 0 : 1)) || 0;
@@ -166,27 +170,27 @@ export function getGenerators(params): { generators?: any; error?: ErrorType } {
     [COMPASS]: () =>
       generatePlayoffStructures({
         ...params,
-        childStage: PLAY_OFF,
+        childStage: secondaryStage(COMPASS),
         roundOffsetLimit: 3,
         playoffAttributes: playoffAttributes ?? COMPASS_ATTRIBUTES,
       }),
     [OLYMPIC]: () =>
       generatePlayoffStructures({
         ...params,
-        childStage: PLAY_OFF,
+        childStage: secondaryStage(OLYMPIC),
         roundOffsetLimit: 2,
         playoffAttributes: playoffAttributes ?? OLYMPIC_ATTRIBUTES,
       }),
     [ADAPTIVE]: () =>
       generateAdaptiveStructures({
         ...params,
-        childStage: PLAY_OFF,
+        childStage: secondaryStage(ADAPTIVE),
         roundOffsetLimit: params.roundOffsetLimit ?? 3,
         playoffAttributes: playoffAttributes ?? ADAPTIVE_ATTRIBUTES,
       }),
     [PAGE_PLAYOFF]: () => generatePagePlayoff(params),
     [PLAYOFF]: () => {
-      return generatePlayoffStructures({ ...params, childStage: PLAY_OFF });
+      return generatePlayoffStructures({ ...params, childStage: secondaryStage(PLAYOFF) });
     },
 
     [FEED_IN]: () => {
