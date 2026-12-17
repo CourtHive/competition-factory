@@ -65,3 +65,29 @@ This policy's shape is the `RoundNamingPolicy` definition in `tournament.schema.
   },
 };
 ```
+
+## Stage prefixes
+
+A round name is built from the structure's stage prefix, its `structureAbbreviation` and the sized round name, joined
+with `-`: a COMPASS draw's West structure is stage `PLAY_OFF`, so its quarterfinal reads `P-W-Quarterfinal`.
+
+`stageConstants` sets the prefix for each stage:
+
+- A stage the policy names is printed as written. An empty string prints no prefix, so
+  `stageConstants: { [PLAY_OFF]: '' }` makes the same round read `W-Quarterfinal`.
+- A stage the policy does not name falls back to its initial (`P` for `PLAY_OFF`). `MAIN` has no prefix.
+
+A policy's `stageConstants` replaces the default's whole. The default prefixes are the stage initials, so a stage the
+policy leaves out reads as it does by default.
+
+```ts
+const policyDefinitions = {
+  [POLICY_TYPE_ROUND_NAMING]: {
+    policyName: 'No play-off prefix',
+    stageConstants: { [PLAY_OFF]: '' },
+  },
+};
+engine.attachPolicies({ policyDefinitions });
+```
+
+Only the round names change: the structures keep their stages.

@@ -81,7 +81,11 @@ export function getRoundContextProfile({
 
   const stageInitial = stage && stage !== MAIN ? stage[0] : '';
   const stageConstants = roundNamingPolicy?.stageConstants || defaultRoundNamingPolicy.stageConstants;
-  const stageIndicator = (stage && stageConstants?.[stage]) || stageInitial;
+  // A stage the policy names is printed as written, an empty string included: `{ [PLAY_OFF]: '' }` drops the prefix,
+  // so a COMPASS West round reads `W-Quarterfinal`, not `P-W-Quarterfinal`. Only a stage it does not name falls back
+  // to the stage's initial.
+  const policyStageConstant = stage ? stageConstants?.[stage] : undefined;
+  const stageIndicator = typeof policyStageConstant === 'string' ? policyStageConstant : stageInitial;
   const stageConstant = `${preQualifyingAffix}${stageIndicator}${preQualifyingSequence}`;
 
   const roundProfileKeys = roundProfile ? (Object.keys(roundProfile) as `${number}`[]) : [];
