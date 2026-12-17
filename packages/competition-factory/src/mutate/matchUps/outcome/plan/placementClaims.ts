@@ -1,7 +1,14 @@
 import { getExitWinningSide } from '@Mutate/drawDefinitions/matchUpGovernor/getExitWinningSide';
-import { matchUpsOf } from '@Helpers/drawTopology/structureMembers';
-import { findStructure } from '@Acquire/findStructure';
 import { getDrawPositionSideNumber } from '@Query/matchUps/getDrawPositionSides';
+import { getPositionAssignments } from '@Query/drawDefinition/positionsGetter';
+import { checkScoreHasValue } from '@Scoring/analysis/checkScoreHasValue';
+import { matchUpsOf } from '@Helpers/drawTopology/structureMembers';
+import { positionTargets } from '@Query/matchUp/positionTargets';
+import { findStructure } from '@Acquire/findStructure';
+
+// constants and types
+import type { DrawDefinition } from '@Types/tournamentTypes';
+import type { HydratedMatchUp } from '@Types/hydrated';
 import {
   BYE,
   DEFAULTED,
@@ -11,11 +18,6 @@ import {
   TO_BE_PLAYED,
   WALKOVER,
 } from '@Constants/matchUpStatusConstants';
-import { checkScoreHasValue } from '@Scoring/analysis/checkScoreHasValue';
-import { getPositionAssignments } from '@Query/drawDefinition/positionsGetter';
-import { positionTargets } from '@Query/matchUp/positionTargets';
-import type { DrawDefinition } from '@Types/tournamentTypes';
-import type { HydratedMatchUp } from '@Types/hydrated';
 
 /** A participant holds a seat only at the claimed draw position. */
 export function holdsPosition(
@@ -250,7 +252,13 @@ function incomingSeat(
     )
   )
     return undefined;
-  if (positions.some((p) => claimAssignment(draw, match, p)?.byeFromPropagation)) return undefined;
+  // An open match still needs to become a BYE when the entrant arrives. A match already marked BYE
+  // follows its winner edge in placementPath.
+  if (
+    match.matchUpStatus === TO_BE_PLAYED &&
+    positions.some((p) => claimAssignment(draw, match, p)?.byeFromPropagation)
+  )
+    return undefined;
   return { match, positions, position, added, announce: added };
 }
 
