@@ -83,7 +83,8 @@ export function producedConvergedReason(
   if (!SINGLE_EXITS.has(landing.matchUpStatus) || landing.matchUpStatus === RETIRED || landing.winningSide)
     return undefined;
   if (holdsReasons(landing) || landing.score?.scoreStringSide1) return undefined;
-  if (converged.onward) return sendingOn(view, { request, write, source, target, own, sentOn: converged.onward });
+  if (converged.onward)
+    return sendingOn(view, { request, write, source, target, own, pending, sentOn: converged.onward });
   // the landing's own loser seat took its BYE when the first exit was produced there: the BYE `conditionallyAdvanceDrawPosition`
   // places again (DEA:1050) is nothing. Under `doubleExitPropagateBye: false` the landing re-enters as its double exit's
   // source (DEA:1594), where that BYE gives way to the exit it produces (`reclaimSingleExitBye`, L2 below)
@@ -129,9 +130,10 @@ function sendingOn(
     sentOn: OutcomeOp[];
     write: MatchUpWrite;
     own?: ByeChain;
+    pending?: PendingConvergence;
   },
 ): ProducedConvergence | undefined {
-  const { request, source, target, sentOn, write, own } = met;
+  const { request, source, target, sentOn, write, own, pending } = met;
   const { entry: landing, fedSide, awardedSide } = target;
   const standing = landing.sideExitProvenance ?? {};
   if (standing[fedSide] || !standing[awardedSide]) return undefined;
@@ -146,6 +148,7 @@ function sendingOn(
     landing,
     fedSide,
     sentOn,
+    pending,
     own,
   };
 }

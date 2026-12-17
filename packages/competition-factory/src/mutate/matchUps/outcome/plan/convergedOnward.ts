@@ -19,7 +19,7 @@ type Plan = (args: PlanArgs) => OutcomePlan;
  *
  * In order: the call with nothing sent on, the positions the pending exit had sent ahead taken back, then the landing's
  * own call on the draw they leave. `plan` is the planner itself (`planOps`). Stays v1's: the landing's call where it is
- * not planned, `doubleExitPropagateBye: false`, a TEAM draw, and a record whose feeders both claim a seat (v1 refuses it).
+ * not planned, a TEAM draw, and a record whose feeders both claim a seat (v1 refuses it).
  */
 export function convergedOnward(args: PlanArgs, plan: Plan): OutcomePlan | undefined {
   const { direction, route } = args;
@@ -43,7 +43,7 @@ function metIn(
 ): OutcomePlan | undefined {
   const { view, request, nested } = args;
   const landing = indexed(view, met.matchUpId);
-  if (!landing || !nested || view.isTeam || !view.draw.propagatesByeOnDoubleExit) return undefined;
+  if (!landing || !nested || view.isTeam) return undefined;
   const target = indexed(view, landing.winnerMatchUpId);
   if (target && seatClaimedTwice(view, target)) return undefined;
 

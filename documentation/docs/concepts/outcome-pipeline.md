@@ -797,11 +797,10 @@ call to still run: on a copy where the call is recorded, and on the stored recor
   winner (`apply-values`) writes the matchUp's values and re-directs nothing. A decided result
   cleared while its downstream is untouched (`remove-directed`), where all it directed is the
   winner's position in a clean next matchUp of the same structure, takes the position back out, with
-  that matchUp's score. Where the winner **went on past it**, awarded an exit that waited there (another double exit's,
-  or one a participant carried in), they come out of every matchUp on their path, and an awarded
+  that matchUp's score. Where the winner **went on past it**, sent by a BYE there or awarded an exit that waited there
+  (another double exit's, or one a participant carried in), they come out of every matchUp on their path, and an awarded
   exit waits again (`directedPath`); a result so turned into a double exit meets that exit, and a changed winner goes the
-  same way in turn (`changedPath`). Stay v1's: a winner a BYE
-  sent on; an award that sent a BYE or a loser over the matchUp's loser link; and,
+  same way in turn (`changedPath`). Stay v1's: an award that sent a BYE or a loser over the matchUp's loser link; and,
   where the new result is an exit, one opposite a participant who carried the waiting exit there, or whose loser carries
   it past a BYE the old carry had passed. A loser the result placed across a link is taken back out with it when they
   still hold the seat the link fed, in a matchUp they have not played (no result, exit, provenance or
@@ -927,7 +926,7 @@ call to still run: on a copy where the call is recorded, and on the stored recor
   (`doubleExitAdvancement` finds no winner target). Its codes are v1's projection of the landing's provenance before
   the arrival (`deriveStatusCodes`): a side whose standing exit a double exit delivered shows its outcome code. Stays
   v1's: a landing whose award's position has already gone on into the matchUp it would produce into (v1 takes it back
-  out as the convergence unseats it). Where the exit standing there is pending, under `doubleExitPropagateBye`, all
+  out as the convergence unseats it). Where the exit standing there is pending, all
   the double exit sends on is planned as that matchUp's own call (`convergedOnward`, `plannedConvergedOnward.test.ts`): the
   positions the pending exit sent ahead are taken back, then a double exit is planned there as one entered is, so it may
   go past a BYE, to a participant waiting in the next matchUp, or into another pending exit. Stays v1's: a landing whose
@@ -942,7 +941,7 @@ call to still run: on a copy where the call is recorded, and on the stored recor
   produced there **converges** with it: the matchUp becomes the double exit (`collapseDoubleExitStatus`), with no
   winner, codes `[]`, a `DOUBLE_WALKOVER`'s score blanked and the arriving side's origin beside the standing one, and it
   produces on as one entered there would (`advanceConvergedWinner`); planned with nobody there and the exit produced onward landing clean (or none, from a final).
-  Under `doubleExitPropagateBye`, where that exit does not land clean, all the double exit sends on is planned as that
+  Where that exit does not land clean, all the double exit sends on is planned as that
   matchUp's own call, as a carried exit's convergence is above (`convergedOnward`). With loser links (under
   `doubleExitPropagateBye`; off, the landing's BYE gives way to a produced exit, `serveConvergedLoserLink`: v1's), this
   matchUp's own loser seat takes its BYE first, with all it sends on; the landing's loser seat, a BYE since the first exit

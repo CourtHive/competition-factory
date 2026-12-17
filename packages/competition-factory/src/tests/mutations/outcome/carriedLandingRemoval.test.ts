@@ -22,10 +22,20 @@ import { COMPASS } from '@Constants/drawDefinitionConstants';
  * `Northwest|1|1`: there is no directed participant left for the convergence to remove (the removal v2 once planned
  * here, after v1's `removeDirectedParticipants`, has no landing to act on). The second carrier's arrival converges the
  * two walkovers into a double walkover, which produces on, pending, into `North|2|1` and over the loser link into
- * `Northwest|1|1`, both with nobody in them. v2 hands the convergence to v1, and both pipelines leave the same draw.
+ * `Northwest|1|1`, both with nobody in them. The call is planned as that double exit's own (`convergedOnward`), and leaves
+ * the draw v1's run on a copy leaves.
  */
 
-const entries = vi.hoisted(() => ({ cascades: 0 }));
+const entries = vi.hoisted(() => ({ cascades: 0, withheld: false }));
+
+// withheld, what the convergence sends on is not planned, and the call is read off v1's run on a copy of the record
+vi.mock('@Mutate/matchUps/outcome/plan/convergedOnward', async (importOriginal) => {
+  const actual: any = await importOriginal();
+  return {
+    ...actual,
+    convergedOnward: (...args: any[]) => (entries.withheld ? undefined : actual.convergedOnward(...args)),
+  };
+});
 
 vi.mock('@Mutate/drawDefinitions/positionGovernor/doubleExitAdvancement', async (importOriginal) => {
   const actual: any = await importOriginal();
@@ -44,6 +54,7 @@ const find = (k: string) => getDrawMatchUps(drawId).find((m: any) => key(m) === 
 const policyDefinitions = { [POLICY_TYPE_PROGRESSION]: { doubleExitPropagateBye: false } };
 
 afterEach(() => {
+  entries.withheld = false;
   setSubscriptions({ subscriptions: {} });
 });
 
@@ -80,9 +91,7 @@ const SERVED: Scenario = {
 /**
  * COMPASS 32/31 (seed 20551581, `anExitThatDeliveredNobodyIsNoOrigin` entered last to first): `East|1|16`'s DEFAULTED
  * carries its loser into West and on; `East|1|15`'s then converges at that landing, whose first carrier was placed past
- * the loser matchUp, in a further structure, where `removeDirectedLoser` releases them (rows 5a–5e), which the removal
- * does not model: the call stays v1's. Every call the suite brings to that certificate (13) is refused by the loser
- * link's dispatch too (the seat still held), so the certificate is the second guard on each, not the only one
+ * the loser matchUp, in a further structure. The call is planned (`convergedOnward`), and leaves the draw v1 leaves
  */
 const ONWARD: Scenario = {
   config: { participantsCount: 31, propagateExitStatus: true, drawSize: 32, drawType: COMPASS, seed: 20551581 },
@@ -90,7 +99,8 @@ const ONWARD: Scenario = {
   measured: ['East|1|15', { matchUpStatus: DEFAULTED, winningSide: 1 }],
 };
 
-function play({ config, setup, measured, control }: Scenario) {
+function play({ config, setup, measured, control }: Scenario, withheld = false) {
+  entries.withheld = withheld;
   setSubscriptions({ subscriptions: {} });
   expect(prepareDraw(config, drawId, policyDefinitions)).toEqual(true);
   setup();
@@ -132,16 +142,16 @@ function play({ config, setup, measured, control }: Scenario) {
       }),
     )
     .sort((a, b) => a.localeCompare(b));
-  // the stored matchUps' own keys, in order: v1 deletes a withdrawn exit's winner and writes it again last
+  // the stored matchUps' own keys, whatever order they were written in
   const keys = getDrawDefinition(drawId)
     .structures.flatMap((structure: any) => structure.matchUps ?? [])
-    .map((m: any) => `${m.matchUpId}:${Object.keys(m).join(',')}`)
+    .map((m: any) => `${m.matchUpId}:${Object.keys(m).sort().join(',')}`)
     .sort((a: string, b: string) => a.localeCompare(b));
   return { draw, keys, notices: notices.toSorted((a, b) => a.localeCompare(b)), cascades: entries.cascades };
 }
 
 it('a carried exit converging at a pending landing that links its loser on: nothing went on, so nothing is removed', () => {
-  const v1 = play(SERVED);
+  const v1 = play(SERVED, true);
   const v2 = play(SERVED);
 
   // the two walkovers converge; the double walkover produces on, pending, with nobody to send
@@ -161,18 +171,19 @@ it('a carried exit converging at a pending landing that links its loser on: noth
   expect(v2.keys).toEqual(v1.keys);
   expect(v1.notices.length).toBeGreaterThan(0);
   expect(v2.notices).toEqual(v1.notices);
-  // a convergence at a pending landing is v1's: its cascade runs under v2 too
+  // withheld, v1's cascade runs; planned, v1 is not asked
   expect(v1.cascades).toBeGreaterThan(0);
-  expect(v2.cascades).toEqual(v1.cascades);
+  expect(v2.cascades).toEqual(0);
 });
 
-it('a landing whose first carrier went on past its loser matchUp is not removed by v2: the call stays v1s', () => {
-  const v1 = play(ONWARD);
+it('a landing whose first carrier went on past its loser matchUp is planned as v1 leaves it', () => {
+  const v1 = play(ONWARD, true);
   const v2 = play(ONWARD);
 
   expect(v2.draw).toEqual(v1.draw);
   expect(v2.keys).toEqual(v1.keys);
   expect(v2.notices).toEqual(v1.notices);
-  // refused (the removal's certificate: the carrier placed past the loser matchUp), so v1's cascade runs under v2 too
-  expect(v2.cascades).toEqual(v1.cascades);
+  // withheld, v1's cascade runs; planned, v1 is not asked
+  expect(v1.cascades).toBeGreaterThan(0);
+  expect(v2.cascades).toEqual(0);
 });

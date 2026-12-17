@@ -11,9 +11,9 @@ import type { OutcomeView } from '../types';
 import type { OutcomeOp } from '../ops';
 
 /**
- * A result taken back whose winner went on past the next matchUp, awarded an exit waiting there. v1 takes their position
- * out of every later round that holds it (`removeSubsequentRoundsParticipant`): a matchUp to be played stays so, and an
- * awarded exit waits again with its own provenance alone.
+ * A result taken back whose winner went on past the next matchUp, through a BYE there or by the award of an exit waiting
+ * there. v1 takes their position out of every later round that holds it (`removeSubsequentRoundsParticipant`): a matchUp
+ * a BYE holds stays a BYE, one to be played stays so, and an awarded exit waits again with its own provenance alone.
  */
 type Level = {
   matchUp: HydratedMatchUp;
@@ -30,7 +30,7 @@ const NONE: Set<string> = new Set();
 /**
  * Every later matchUp the stored result's winner holds a place in, with what each is left as. Undefined where the next
  * matchUp alone holds them and is to be played (the plain removal's), or where any of them holds anything else: a
- * result, codes, a BYE, a third party's provenance, or a place across a link.
+ * result, codes, a third party's provenance, or a place across a link.
  */
 export function directedPath(view: OutcomeView, sourceMatchUpId?: string): DirectedPath | undefined {
   const { targets, existing } = view;
@@ -50,7 +50,7 @@ export function directedPath(view: OutcomeView, sourceMatchUpId?: string): Direc
   }
   // across a link they stand under another position, which this walk does not follow
   if (matchUp && matchUp.structureId !== structureId && !unwoundClean(matchUp, NONE)) return undefined;
-  const plain = levels.length === 1 && !levels[0].waiting;
+  const plain = levels.length === 1 && !levels[0].waiting && levels[0].matchUp.matchUpStatus !== BYE;
   return levels.length && !plain ? { drawPosition, levels } : undefined;
 }
 
@@ -63,7 +63,8 @@ function directedLevel(
   if (!scoreless(matchUp) || holdsReasons(matchUp)) return undefined;
   if (matchUp.winningSide) return awardedLevel(view, matchUp, drawPosition, feederId);
   if (Object.keys(matchUp.sideExitProvenance ?? {}).length) return undefined;
-  return matchUp.matchUpStatus !== BYE && unwoundClean(matchUp, NONE) ? { matchUp } : undefined;
+  if (matchUp.matchUpStatus !== BYE) return unwoundClean(matchUp, NONE) ? { matchUp } : undefined;
+  return matchUp.sides?.some((side) => side.bye && side.drawPosition !== drawPosition) ? { matchUp } : undefined;
 }
 
 /** the exit that waited in the matchUp, which awarded the position when it arrived from `feederId` */

@@ -6,7 +6,7 @@ import tournamentEngine from '@Engines/syncEngine';
 import { setClock } from '@Tools/clock';
 
 // constants
-import { DOUBLE_DEFAULT, DOUBLE_WALKOVER, WALKOVER, TO_BE_PLAYED } from '@Constants/matchUpStatusConstants';
+import { BYE, DOUBLE_DEFAULT, DOUBLE_WALKOVER, WALKOVER, TO_BE_PLAYED } from '@Constants/matchUpStatusConstants';
 import { POLICY_TYPE_PROGRESSION } from '@Constants/policyConstants';
 import { topicConstants } from '@Constants/topicConstants';
 import {
@@ -23,7 +23,7 @@ import {
 
 /**
  * A result is cleared, turned into a double exit, or given the other winner, after its winner had gone on past the next
- * matchUp, awarded an exit that waited there.
+ * matchUp: awarded an exit that waited there, or sent on by a BYE.
  *
  * The winner comes back out of every matchUp on their path (`directedPath`). An awarded exit waits again: for nobody, the
  * new double exit, or the new winner. Each call is played twice from one prepared record: planned, and with the path
@@ -247,4 +247,32 @@ it('a walkover changed to the other side, carried past a BYE, is not planned', (
   ]);
   const own = compare(prepared, calls(SECOND, { matchUpStatus: WALKOVER, winningSide: 1 }), 'carried again');
   expect(own.recordings).toEqual(1);
+});
+
+// the second-round matchUps are double exits, so the consolation's feed round holds BYEs a first-round winner goes past
+it.each([
+  ['cleared', CLEARED],
+  ['given the other winner', { winningSide: 1 }],
+])('a winner a BYE sent on: the result %s', (label, outcome) => {
+  const prepared = prepare(FEED_IN_CHAMPIONSHIP, 8, true, [
+    ...[1, 2, 3, 4].map((roundPosition): [Place, any] => [[0, 1, roundPosition], WON]),
+    [[0, 2, 1], { matchUpStatus: DOUBLE_WALKOVER }],
+    [[0, 2, 2], { matchUpStatus: DOUBLE_WALKOVER }],
+    [[1, 1, 1], WON],
+  ]);
+  const path = () => {
+    const matchUps: any[] = tournamentEngine.allDrawMatchUps({ drawId, inContext: true }).matchUps ?? [];
+    const next = matchUps.find(({ matchUpId }) => matchUpId === matchUpAt(1, 1, 1).winnerMatchUpId);
+    return [next, matchUps.find(({ matchUpId }) => matchUpId === next.winnerMatchUpId)];
+  };
+  const holds = (matchUp: any, participantId: string) =>
+    matchUp.sides.some((side: any) => side.participantId === participantId);
+  const [loserId, winnerId] = matchUpAt(1, 1, 1).sides.map((side: any) => side.participantId);
+  expect(path()[0].matchUpStatus).toEqual(BYE);
+  expect(path().every((matchUp) => holds(matchUp, winnerId))).toEqual(true);
+  const own = compare(prepared, calls([1, 1, 1], outcome), label);
+  expect(own.recordings).toEqual(0);
+  expect(path()[0].matchUpStatus).toEqual(BYE);
+  expect(path().some((matchUp) => holds(matchUp, winnerId))).toEqual(false);
+  expect(path().every((matchUp) => holds(matchUp, loserId))).toEqual(outcome !== CLEARED);
 });
