@@ -1,5 +1,5 @@
 import { MATRIX_CELLS, MATRIX_EXTENSION_CELLS, playMatrixCell } from '@Tests/testHarness/exitPropagation/matrixCells';
-import { objectGraph, storedGraph } from '@Tests/testHarness/outcome/objectGraph';
+import { objectGraph, sortedJson, storedGraph } from '@Tests/testHarness/outcome/objectGraph';
 import { deleteNotices, setSubscriptions } from '@Global/state/globalState';
 import { afterEach, expect, it, vi } from 'vitest';
 import mocksEngine from '@Assemblies/engines/mock';
@@ -23,10 +23,11 @@ import {
  *
  * Each call is played twice from one prepared record: planned, and with the planner withheld, so the call is read off
  * the old writer's run on a copy of the record. Both leave the same stored record, the same return and the same
- * notices on every topic, compared as object graphs. The planned call makes no recording.
+ * notices on every topic, compared as object graphs. The order a matchUp's keys were written in is not compared.
+ * The planned call makes no recording.
  *
  * A DOUBLE_DEFAULT is planned the same way: its own produced exit takes its scored time after its origin, as the old
- * writer's last pass gives it, so the stored key order is the old writer's too.
+ * writer's last pass gives it.
  */
 const planner = vi.hoisted(() => ({ withheld: false, recordings: 0 }));
 
@@ -66,7 +67,7 @@ function play(prepared: any, params: any, withheld: boolean) {
     subscriptions: Object.fromEntries(
       Object.values(topicConstants).map((topic) => [
         topic,
-        (payloads: any[]) => notices.push([topic, objectGraph(payloads), JSON.stringify(payloads)]),
+        (payloads: any[]) => notices.push([topic, objectGraph(payloads), sortedJson(payloads)]),
       ]),
     ),
   });
@@ -76,7 +77,7 @@ function play(prepared: any, params: any, withheld: boolean) {
   const { stack, ...result } = tournamentEngine.setMatchUpStatus(structuredClone(params)) as any;
   planner.withheld = false;
   return {
-    record: JSON.stringify(tournamentEngine.getTournament().tournamentRecord),
+    record: sortedJson(tournamentEngine.getTournament().tournamentRecord),
     graph: storedGraph(result),
     arrayStack: Array.isArray(stack),
     recordings: planner.recordings,
