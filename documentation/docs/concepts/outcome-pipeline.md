@@ -927,7 +927,7 @@ call to still run: on a copy where the call is recorded, and on the stored recor
   (`doubleExitAdvancement` finds no winner target). Its codes are v1's projection of the landing's provenance before
   the arrival (`deriveStatusCodes`): a side whose standing exit a double exit delivered shows its outcome code. Stays
   v1's: a landing whose award's position has already gone on into the matchUp it would produce into (v1 takes it back
-  out as the convergence unseats it). Where the exit standing there is pending, under `doubleExitPropagateBye`, all
+  out as the convergence unseats it). Where the exit standing there is pending, all
   the double exit sends on is planned as that matchUp's own call (`convergedOnward`, `plannedConvergedOnward.test.ts`): the
   positions the pending exit sent ahead are taken back, then a double exit is planned there as one entered is, so it may
   go past a BYE, to a participant waiting in the next matchUp, or into another pending exit. Stays v1's: a landing whose
@@ -942,7 +942,7 @@ call to still run: on a copy where the call is recorded, and on the stored recor
   produced there **converges** with it: the matchUp becomes the double exit (`collapseDoubleExitStatus`), with no
   winner, codes `[]`, a `DOUBLE_WALKOVER`'s score blanked and the arriving side's origin beside the standing one, and it
   produces on as one entered there would (`advanceConvergedWinner`); planned with nobody there and the exit produced onward landing clean (or none, from a final).
-  Under `doubleExitPropagateBye`, where that exit does not land clean, all the double exit sends on is planned as that
+  Where that exit does not land clean, all the double exit sends on is planned as that
   matchUp's own call, as a carried exit's convergence is above (`convergedOnward`). With loser links (under
   `doubleExitPropagateBye`; off, the landing's BYE gives way to a produced exit, `serveConvergedLoserLink`: v1's), this
   matchUp's own loser seat takes its BYE first, with all it sends on; the landing's loser seat, a BYE since the first exit

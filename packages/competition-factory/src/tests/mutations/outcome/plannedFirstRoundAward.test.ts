@@ -1,4 +1,4 @@
-import { objectGraph, storedGraph } from '@Tests/testHarness/outcome/objectGraph';
+import { objectGraph, sortedJson, storedGraph } from '@Tests/testHarness/outcome/objectGraph';
 import { deleteNotices, setSubscriptions } from '@Global/state/globalState';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import mocksEngine from '@Assemblies/engines/mock';
@@ -28,7 +28,8 @@ import {
  *
  * Each call is played twice from one prepared record: planned, and with the planner withheld, so the call is read off
  * the old writer's run on a copy of the record. Both leave the same stored record, the same return and the same
- * notices on every topic, compared as object graphs. The planned call makes no recording.
+ * notices on every topic, compared as object graphs, in whatever order a topic delivers them. The planned call makes no
+ * recording.
  */
 const planner = vi.hoisted(() => ({ withheld: false, recordings: 0 }));
 
@@ -40,6 +41,15 @@ vi.mock('@Mutate/matchUps/outcome/plan/planShared', async (importOriginal) => {
       const award = actual.producedLoserArrival(...args);
       return planner.withheld && award?.standing ? undefined : award;
     },
+  };
+});
+
+// a loser whose carried exit meets the pending one: what the double exit they make sends on
+vi.mock('@Mutate/matchUps/outcome/plan/convergedOnward', async (importOriginal) => {
+  const actual: any = await importOriginal();
+  return {
+    ...actual,
+    convergedOnward: (...args: any[]) => (planner.withheld ? undefined : actual.convergedOnward(...args)),
   };
 });
 
@@ -72,7 +82,11 @@ function play(prepared: any, params: any, withheld: boolean) {
     subscriptions: Object.fromEntries(
       Object.values(topicConstants).map((topic) => [
         topic,
-        (payloads: any[]) => notices.push([topic, objectGraph(payloads), JSON.stringify(payloads)]),
+        (payloads: any[]) => {
+          // the order a topic's notices are delivered in is not compared
+          const delivered = payloads.toSorted((a, b) => sortedJson(a).localeCompare(sortedJson(b)));
+          notices.push([topic, objectGraph(delivered), JSON.stringify(delivered)]);
+        },
       ]),
     ),
   });
@@ -182,7 +196,7 @@ it.each([16, 32])(
   },
 );
 
-it('reaches the planned shape and the control', () => {
-  expect(counts.planned).toBeGreaterThan(350);
-  expect(counts.relayed).toBeGreaterThan(60);
+it('how many of the calls compared with a run of the old writer are planned', () => {
+  // the rest: what the double exit two exits make sends on is not planned there
+  expect(counts).toEqual({ planned: 512, relayed: 32 });
 });

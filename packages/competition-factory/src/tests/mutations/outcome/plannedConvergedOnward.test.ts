@@ -103,12 +103,12 @@ const byTopicAndValue = (notices: [string, string][]) =>
     )
     .sort();
 
-type Draw = { drawType: string; drawSize: number; participantsCount: number };
+type Draw = { drawType: string; drawSize: number; participantsCount: number; propagatesBye?: boolean };
 
-function generate(drawProfile: Draw) {
+function generate({ propagatesBye = true, ...drawProfile }: Draw) {
   setClock('2026-10-25T00:00:00.000Z');
   mocksEngine.generateTournamentRecord({
-    policyDefinitions: { [POLICY_TYPE_PROGRESSION]: { doubleExitPropagateBye: true } },
+    policyDefinitions: { [POLICY_TYPE_PROGRESSION]: { doubleExitPropagateBye: propagatesBye } },
     drawProfiles: [{ ...drawProfile, drawId }],
     nonRandom: 400101,
     setState: true,
@@ -408,3 +408,156 @@ it.each<[string, Draw, [roundPosition: number, matchUpStatus?: string, winningSi
   const steps = results.map(([roundPosition, ...result]): Step => [MAIN, 1, roundPosition, ...result]);
   compareMeeting(label, draw, steps, [DOUBLE_WALKOVER, DOUBLE_DEFAULT], 'winnerMatchUpId');
 });
+
+// with `doubleExitPropagateBye: false` a seat the double exit leaves unfillable holds a pending exit, not a BYE
+it.each<[string, Draw, Step[]]>([
+  [
+    'past a BYE in a feed round',
+    { drawType: DOUBLE_ELIMINATION, drawSize: 8, participantsCount: 8, propagatesBye: false },
+    [
+      [MAIN, 1, 3, DOUBLE_WALKOVER],
+      [MAIN, 1, 2, DOUBLE_WALKOVER],
+      [MAIN, 1, 1, WALKOVER, 2],
+    ],
+  ],
+  [
+    'past a BYE in a feed round',
+    { drawType: FEED_IN_CHAMPIONSHIP, drawSize: 8, participantsCount: 8, propagatesBye: false },
+    [
+      [MAIN, 1, 4, DOUBLE_WALKOVER],
+      [MAIN, 1, 2, DOUBLE_DEFAULT],
+      [MAIN, 1, 1, WALKOVER, 1],
+    ],
+  ],
+  [
+    'past a BYE in a feed round',
+    { drawType: FEED_IN_CHAMPIONSHIP_TO_SF, drawSize: 8, participantsCount: 7, propagatesBye: false },
+    [
+      [MAIN, 1, 2, DOUBLE_DEFAULT],
+      [MAIN, 1, 3, WALKOVER, 2],
+      [MAIN, 1, 4, DEFAULTED, 2],
+    ],
+  ],
+  [
+    'past a BYE in a feed round',
+    { drawType: MODIFIED_FEED_IN_CHAMPIONSHIP, drawSize: 8, participantsCount: 8, propagatesBye: false },
+    [
+      [MAIN, 1, 4, WALKOVER, 1],
+      [MAIN, 1, 1, DOUBLE_WALKOVER],
+      [MAIN, 1, 3, WALKOVER, 2],
+    ],
+  ],
+  [
+    'past a BYE',
+    { drawType: FEED_IN_CHAMPIONSHIP_TO_SF, drawSize: 8, participantsCount: 5, propagatesBye: false },
+    [
+      [MAIN, 1, 3, DOUBLE_WALKOVER],
+      [MAIN, 2, 1, DEFAULTED, 1],
+    ],
+  ],
+  [
+    'past a BYE',
+    { drawType: MODIFIED_FEED_IN_CHAMPIONSHIP, drawSize: 8, participantsCount: 5, propagatesBye: false },
+    [
+      [MAIN, 1, 3, DOUBLE_WALKOVER],
+      [MAIN, 2, 1, WALKOVER, 2],
+    ],
+  ],
+  [
+    'to a participant waiting',
+    { drawType: FEED_IN_CHAMPIONSHIP_TO_SF, drawSize: 8, participantsCount: 8, propagatesBye: false },
+    [
+      [MAIN, 1, 2, DOUBLE_WALKOVER],
+      [MAIN, 1, 3, undefined, 1],
+      [MAIN, 1, 1, DOUBLE_DEFAULT],
+      [MAIN, 1, 4, DEFAULTED, 2],
+      [MAIN, 2, 2, WALKOVER, 2],
+    ],
+  ],
+  [
+    'to a participant waiting',
+    { drawType: DOUBLE_ELIMINATION, drawSize: 8, participantsCount: 6, propagatesBye: false },
+    [
+      [MAIN, 1, 2, DOUBLE_DEFAULT],
+      [MAIN, 1, 3, undefined, 1],
+      [MAIN, 2, 2, WALKOVER, 2],
+    ],
+  ],
+  [
+    'to a participant waiting',
+    { drawType: FEED_IN_CHAMPIONSHIP, drawSize: 8, participantsCount: 7, propagatesBye: false },
+    [
+      [MAIN, 1, 2, DOUBLE_DEFAULT],
+      [MAIN, 1, 4, undefined, 2],
+      [MAIN, 1, 3, undefined, 2],
+      ['Consolation', 1, 2, undefined, 1],
+      [MAIN, 2, 2, WALKOVER, 2],
+    ],
+  ],
+])('with no BYE propagated, a carried exit meets a pending one: %s, %j', (label, draw, steps) =>
+  compareMeeting(label, draw, steps, [WALKOVER, DEFAULTED], 'loserMatchUpId'),
+);
+
+// in all of these the source's own loser also meets a pending exit, and both convergences are written
+it.each<[string, Draw, Step[]]>([
+  [
+    'to a participant waiting',
+    { drawType: FEED_IN_CHAMPIONSHIP_TO_SF, drawSize: 8, participantsCount: 8, propagatesBye: false },
+    [
+      [MAIN, 1, 4, WALKOVER, 2],
+      [MAIN, 1, 3, DOUBLE_WALKOVER],
+      [MAIN, 1, 2, DOUBLE_DEFAULT],
+      [MAIN, 1, 1, DOUBLE_DEFAULT],
+    ],
+  ],
+  [
+    'to a participant waiting',
+    { drawType: MODIFIED_FEED_IN_CHAMPIONSHIP, drawSize: 8, participantsCount: 8, propagatesBye: false },
+    [
+      [MAIN, 1, 3, DOUBLE_DEFAULT],
+      [MAIN, 1, 4, DEFAULTED, 1],
+      [MAIN, 1, 2, DOUBLE_WALKOVER],
+      [MAIN, 1, 1, DOUBLE_DEFAULT],
+    ],
+  ],
+  [
+    'to a participant waiting',
+    { drawType: DOUBLE_ELIMINATION, drawSize: 16, participantsCount: 14, propagatesBye: false },
+    [
+      [MAIN, 1, 3, DOUBLE_DEFAULT],
+      [MAIN, 1, 2, DOUBLE_DEFAULT],
+      [MAIN, 1, 4, DOUBLE_WALKOVER],
+    ],
+  ],
+  [
+    'to a participant waiting',
+    { drawType: FEED_IN_CHAMPIONSHIP, drawSize: 8, participantsCount: 8, propagatesBye: false },
+    [
+      [MAIN, 1, 3, undefined, 1],
+      [MAIN, 1, 2, DOUBLE_WALKOVER],
+      [MAIN, 1, 4, DOUBLE_DEFAULT],
+      [MAIN, 1, 1, DOUBLE_WALKOVER],
+    ],
+  ],
+  [
+    'to a participant waiting',
+    { drawType: FEED_IN_CHAMPIONSHIP_TO_SF, drawSize: 16, participantsCount: 14, propagatesBye: false },
+    [
+      [MAIN, 1, 2, DOUBLE_WALKOVER],
+      [MAIN, 1, 3, DOUBLE_WALKOVER],
+      [MAIN, 1, 5, DOUBLE_DEFAULT],
+      [MAIN, 1, 4, DOUBLE_WALKOVER],
+    ],
+  ],
+  [
+    'to a participant waiting',
+    { drawType: MODIFIED_FEED_IN_CHAMPIONSHIP, drawSize: 16, participantsCount: 13, propagatesBye: false },
+    [
+      [MAIN, 1, 4, DOUBLE_WALKOVER],
+      [MAIN, 1, 2, DOUBLE_DEFAULT],
+      [MAIN, 1, 3, DOUBLE_WALKOVER],
+    ],
+  ],
+])('with no BYE propagated, a produced exit meets a pending one: %s, %j', (label, draw, steps) =>
+  compareMeeting(label, draw, steps, [DOUBLE_WALKOVER, DOUBLE_DEFAULT], 'winnerMatchUpId'),
+);
