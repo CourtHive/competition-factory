@@ -1,16 +1,18 @@
 import { getSideExitProvenance } from '@Helpers/drawTopology/sideExitProvenance';
+import { firstMatchRemoval } from './firstMatchRemoval';
 import { heldByeCarryWithdrawal } from './carriedExit';
 import { indexed, storedLoserId } from './planShared';
 import { removalCertified } from './landingRemoval';
 import { withdrawnExitReset } from './unwindPath';
 
 // constants and types
-import type { DrawDefinition, SideExitProvenanceEntry } from '@Types/tournamentTypes';
+import type { DrawDefinition, MatchUpStatusUnion, SideExitProvenanceEntry } from '@Types/tournamentTypes';
 import { DEFAULTED, WALKOVER } from '@Constants/matchUpStatusConstants';
 import type { OutcomeView } from '../types';
 import type { OutcomeOp } from '../ops';
 
-export type CarrySource = { drawDefinition?: DrawDefinition; matchUpId?: string };
+/** the call's matchUp, the draw it stands in, and the status asked for */
+export type CarrySource = { drawDefinition?: DrawDefinition; matchUpId?: string; matchUpStatus?: MatchUpStatusUnion };
 
 /**
  * C27: a cleared single exit whose loser carried it across the link, the carry still pending there: the loser matchUp
@@ -27,8 +29,8 @@ export function pendingCarryWithdrawal(view: OutcomeView, carry?: CarrySource): 
   const { targets } = view;
   if (!carry?.drawDefinition || !carry.matchUpId) return undefined;
   const { loserMatchUpId, loserStructureId, loserTargetDrawPosition, loserTargetSeat } = targets;
-  if (!loserMatchUpId || !loserStructureId || !loserTargetDrawPosition || targets.loserLink?.linkCondition)
-    return undefined;
+  if (!loserMatchUpId || !loserStructureId || !loserTargetDrawPosition) return undefined;
+  if (targets.loserLink?.linkCondition && firstMatchRemoval(view, carry) !== 'vacated') return undefined;
   const carrier = storedLoserId(view);
   if (!carrier || loserTargetSeat?.participantId !== carrier || loserTargetSeat.opponentBye) return undefined;
   if (targets.loserMatchUpStatus !== WALKOVER && targets.loserMatchUpStatus !== DEFAULTED) return undefined;

@@ -809,8 +809,11 @@ call to still run: on a copy where the call is recorded, and on the stored recor
   writes them (`[]` where it stored none, which announces the matchUp). A cleared **final** whose loser a
   link fed (FEED_IN_CHAMPIONSHIP's Main final into the consolation's last round) takes that seat back the
   same way, with no winner's position to take back; until then `removedOps` planned nothing for a
-  final, the fed seat stayed occupied, and the settle check abstained the call. A `FIRST_MATCHUP` link, whose
-  removal may take a BYE back, stays v1's. So does a winner cleared in a structure that feeds its
+  final, the fed seat stayed occupied, and the settle check abstained the call. Across a
+  `FIRST_MATCHUP` link (`firstMatchRemoval`) the loser leaves their seat in the same way where this was their first match,
+  and where both sides had won before, the BYE reserved in that seat stands. Stays v1's: a call in which v1 reads the
+  winner as given a free pass (they arrived by a BYE or an exit with nothing played, or the new result is a single
+  exit), which takes the seat back itself. So does a winner cleared in a structure that feeds its
   playoffs by finishing position (`WIN_RATIO`): v1 answers it with the playoff structures it reaches
   (`connectedStructures`, from `checkConnectedStructures`), a read of the whole structure. A draw of one
   structure with no links has none to reach and the flag is absent, so a call on a matchUp that is not a TEAM
@@ -1454,7 +1457,7 @@ call to still run: on a copy where the call is recorded, and on the stored recor
   matchUp is announced at the produced exit's score write (`modifyMatchUpScore`, with its event), not as the removal;
   a loser's matchUp recoded and then given a BYE, at the BYE (`setMatchUpStatusBye`); and each in-context notice at the
   matchUp's first score write. Stay v1's: a result in a group (its tally), in a WIN_RATIO structure, or carrying side
-  provenance or an exit; a removal left to v1 (a FIRST_MATCHUP link, a winner gone on, a loser who has played on or
+  provenance or an exit; a removal left to v1 (one `firstMatchRemoval` does not read, a winner gone on, a loser who has played on or
   carried their exit across the link); and a double exit left to v1 on the draw the removal leaves.
 
   A **played result relabelled an exit its loser carries** (the same winner, under `propagateExitStatus`) directs

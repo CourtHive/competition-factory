@@ -1,5 +1,6 @@
 import { admitPendingCarry, pendingCarryWithdrawal, type CarrySource } from './pendingCarry';
 import { heldByeCarryWithdrawal, relabelCarryReason, withdrawnReason } from './carriedExit';
+import { firstMatchRemoval } from './firstMatchRemoval';
 import { isDoubleExit } from '@Validators/isExit';
 import { directedPath } from './directedPath';
 import {
@@ -164,13 +165,17 @@ export function removalReason(
 /**
  * A loser a cleared result had placed across a link, taken back out (v1's `removeDirectedLoser`): planned only where they
  * still hold the seat the link fed, in a matchUp they have not played, with nobody gone on through a BYE beside them, no
- * exit or provenance there, and no codes but none or an empty list (which v1 re-derives as `[]`). Not a FIRST_MATCHUP
- * link, whose removal may take a BYE back too.
+ * exit or provenance there, and no codes but none or an empty list (which v1 re-derives as `[]`). Across a FIRST_MATCHUP
+ * link, only where the removal takes no BYE back (`firstMatchRemoval`).
  */
 function removedLoserReason(view: OutcomeView, carry?: CarrySource): AbstainReason | undefined {
   const { targets } = view;
   if (!targets.loserMatchUpId && !targets.loserLink) return undefined;
-  if (!targets.loserMatchUpId || targets.loserLink?.linkCondition) return 'loser';
+  if (!targets.loserMatchUpId) return 'loser';
+  if (targets.loserLink?.linkCondition) {
+    const left = firstMatchRemoval(view, carry);
+    if (left !== 'vacated') return left === 'reserved' ? undefined : 'loser';
+  }
   const loserId = storedLoserId(view);
   const seat = targets.loserTargetSeat;
   if (!loserId || !targets.loserStructureId || !targets.loserTargetDrawPosition || seat?.participantId !== loserId)
@@ -255,6 +260,8 @@ export function changedWinnerReason(
   if (targets.winner ? !direction?.winner : direction?.winner) return 'route';
   if (!targets.loserMatchUpId) return undefined;
   const loser = direction?.loser;
+  // the new loser had won before too: kept out, as the old one was, by the BYE that stands
+  if (loser?.bye && firstMatchRemoval(view, carry) === 'reserved') return undefined;
   if (!loser?.arrives || loser.exit || loser.bye || loser.carriedPast || loser.withdrawn || loser.converged)
     return 'loser';
   // v1's `propagateLoserSeed` writes a seeded loser's seed into the structure they are placed in: not an op yet

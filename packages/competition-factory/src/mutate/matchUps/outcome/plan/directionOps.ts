@@ -180,9 +180,11 @@ export function removalOps(view: OutcomeView, sourceMatchUpId?: string): Outcome
 
 /** the loser's seat across the link emptied: v1's `removeDirectedLoser` */
 export function removedLoserOps(view: OutcomeView): OutcomeOp[] {
-  const { loserMatchUpId, loserStructureId, loserTargetDrawPosition } = view.targets;
+  const { loserMatchUpId, loserStructureId, loserTargetDrawPosition, loserTargetSeat } = view.targets;
   const participantId = storedLoserId(view);
   if (!loserMatchUpId || !loserStructureId || !loserTargetDrawPosition || !participantId) return [];
+  // kept out of a FIRST_MATCHUP feed, they hold no seat there, and the BYE reserved in their place stands
+  if (loserTargetSeat?.participantId !== participantId) return [];
   return [{ op: 'clearPosition', structureId: loserStructureId, drawPosition: loserTargetDrawPosition, participantId }];
 }
 
