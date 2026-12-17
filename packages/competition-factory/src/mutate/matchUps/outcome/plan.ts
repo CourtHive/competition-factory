@@ -15,6 +15,7 @@ import { settledWinnerReentry } from './plan/settledWinnerReentry';
 import { isAnyExit, isDoubleExit } from '@Validators/isExit';
 import { convergedReason } from './plan/carriedConvergence';
 import { groupTally, writtenLine } from './plan/tallyOps';
+import { convergedOnward } from './plan/convergedOnward';
 import { heldLoserByeClaims } from './plan/heldLoserBye';
 import { withFinishingOrder } from './finishingOrderOps';
 import { relabelledLoserElsewhere } from './direction';
@@ -478,10 +479,11 @@ function pastDissolvedConvergence(args: PlanArgs): OutcomePlan | undefined {
   return { ops: [...removal, ...enteredPastConvergence(entered.ops, deferred)], shape: entered.shape };
 }
 
-/** the plan of the call as it was made, or past the convergence its unwind dissolves */
+/** the call's own plan, or where that abstains, the call as v1 makes it in steps: each step planned as a call itself */
 function enteredPlan(args: PlanArgs): OutcomePlan {
   const plan = planOps(args);
-  return plan.abstain === 'exit' ? (pastDissolvedConvergence(args) ?? plan) : plan;
+  if (plan.abstain !== 'exit') return plan;
+  return pastDissolvedConvergence(args) ?? convergedOnward(args, planOps) ?? plan;
 }
 
 export function planOutcome(args: PlanArgs): OutcomePlan {

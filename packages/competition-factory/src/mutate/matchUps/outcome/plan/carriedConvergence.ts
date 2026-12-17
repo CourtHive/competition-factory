@@ -43,6 +43,7 @@ export function convergedReason(
   if (!loser.arrives) return 'exit';
   if (!seat?.free || seat.opponentBye) return 'exit';
   const { loserMatchUpId, loserTargetDrawPosition } = targets;
+  if (loser.onward) return meetingAt(view, loserMatchUpId, loserTargetDrawPosition, loser) ? undefined : 'exit';
   const convergence = convergenceAt(
     view,
     loserMatchUpId,
@@ -69,7 +70,32 @@ export type Convergence = {
   seats?: OutcomeOp[];
   /** 2a: a pending landing's reservation in the produced target, taken back before it produces there (DEA:976) */
   withdrawn?: OutcomeOp[];
+  /** all the double exit sends on, planned as the landing's own call (`convergedOnward`) */
+  sentOn?: OutcomeOp[];
 };
+
+/** the double exit the loser's carried exit makes with the pending exit it meets, what that sends on already planned */
+function meetingAt(
+  view: OutcomeView,
+  matchUpId: string | undefined,
+  drawPosition: number | undefined,
+  loser: NonNullable<DirectionPlan['loser']>,
+): Convergence | undefined {
+  const landing = indexed(view, matchUpId);
+  const sideNumber = sideOf(landing, drawPosition);
+  if (!landing || !sideNumber || !loser.converged || landing.winningSide) return undefined;
+  if (!pendingExitOpposite(landing, sideNumber)) return undefined;
+  if (!SINGLE_EXITS.has(landing.matchUpStatus) || landing.matchUpStatus === RETIRED) return undefined;
+  if (landing.score?.scoreStringSide1 || landing.score?.scoreStringSide2 || landing.score?.sets?.length)
+    return undefined;
+  return {
+    matchUpStatus: loser.converged,
+    matchUpId: landing.matchUpId,
+    score: blankScore(),
+    sentOn: loser.onward,
+    sideNumber,
+  };
+}
 
 // Two RULE 4 rules, kept apart on purpose.
 // `convergenceAt` mirrors `progressExitStatus`: a CARRIED exit arriving where a single exit is AWARDED to the
@@ -255,6 +281,7 @@ export function convergenceOps(
     ...unreconciled(seats),
     ...(convergence.withdrawn ?? []),
     ...(target ? producedTargetOps(view, target, matchUpId, matchUpStatus) : []),
+    ...(convergence.sentOn ?? []),
     ...reconciled(seats),
   ];
 }
@@ -275,8 +302,10 @@ export function convergedOps(
 ): OutcomeOp[] | undefined {
   const { loserMatchUpId, loserTargetDrawPosition } = view.targets;
   const carried = carriedStatus(request.matchUpStatus);
+  const meeting = loser?.onward ? meetingAt(view, loserMatchUpId, loserTargetDrawPosition, loser) : undefined;
   const convergence =
-    loser?.arrives && loser.converged
+    meeting ??
+    (loser?.arrives && loser.converged
       ? convergenceAt(
           view,
           loserMatchUpId,
@@ -286,7 +315,7 @@ export function convergedOps(
           reservation,
           drawDefinition,
         )
-      : undefined;
+      : undefined);
   if (!convergence) return [];
   const ops = convergenceOps(
     view,
