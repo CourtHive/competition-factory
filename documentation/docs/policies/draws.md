@@ -26,6 +26,11 @@ The **Draws Policy** (`POLICY_TYPE_DRAWS`) controls draw type coercion rules, in
     drawTypeCoercion?: boolean | {
       [drawType: string]: number;           // Minimum participants for each draw type
     };
+
+    // Stage of the structures after the first in COMPASS, OLYMPIC, ADAPTIVE and PLAYOFF draws
+    secondaryStructureStage?: 'MAIN' | 'PLAY_OFF' | {
+      [drawType: string]: 'MAIN' | 'PLAY_OFF';
+    };
   }
 }
 ```
@@ -36,6 +41,11 @@ The **Draws Policy** (`POLICY_TYPE_DRAWS`) controls draw type coercion rules, in
   - `false` - Disables all draw type coercion
   - `true` - Enables default coercion rules (default behavior)
   - `Object` - Custom minimum participant counts per draw type
+- **secondaryStructureStage**: The stage given to the structures a COMPASS, OLYMPIC, ADAPTIVE or PLAYOFF draw
+  generates after its first (see [Secondary Structure Stage](#secondary-structure-stage))
+  - `PLAY_OFF` - The default
+  - `MAIN` - Every structure of the draw is `MAIN`
+  - `Object` - A stage per draw type; a draw type it does not name keeps `PLAY_OFF`
 
 ---
 
@@ -154,6 +164,39 @@ const ustaDrawPolicy = {
   },
 };
 ```
+
+---
+
+## Secondary Structure Stage
+
+A COMPASS draw's East structure is stage `MAIN`. West, North, South and the other directions are stage `PLAY_OFF`, at
+stage sequences 2, 3 and 4. OLYMPIC, ADAPTIVE and PLAYOFF draws work the same way. Before 2.4.6, every structure of
+a COMPASS or OLYMPIC draw was `MAIN`. An integrator whose own logic was built on that can generate draws that way
+again:
+
+```js
+tournamentEngine.attachPolicies({
+  policyDefinitions: {
+    [POLICY_TYPE_DRAWS]: {
+      policyName: 'Secondary structures are MAIN',
+      secondaryStructureStage: { [COMPASS]: MAIN }, // or MAIN for all four draw types
+    },
+  },
+});
+```
+
+The policy is read when a draw is generated, so it does not change draws that already exist. It can also be passed as
+`policyDefinitions` to `generateDrawDefinition`.
+
+With every structure `MAIN`:
+
+- The stage sequences are unchanged, so `stage: MAIN, stageSequence: 1` still finds East alone. A query by
+  `stage: MAIN` without a stage sequence returns every structure of the draw.
+- Round names carry no stage prefix: West's quarterfinal is `W-Quarterfinal`, not `P-W-Quarterfinal`.
+- The main stage's draw positions are East's alone: a structure fed by a link from another `MAIN` structure takes no
+  entries.
+- Rules that apply to `MAIN` results apply to every structure. For example, a rating calculation that rates only
+  `MAIN` results would rate the secondary structures' results too.
 
 ---
 
@@ -358,6 +401,8 @@ tournamentEngine.attachPolicies({
 - Event-level policy overrides tournament policy
 - Useful for preventing inappropriate draw selections
 - Testing/development often uses `drawTypeCoercion: false`
+- `secondaryStructureStage` applies to COMPASS, OLYMPIC, ADAPTIVE and PLAYOFF draws, at generation; any value other
+  than `MAIN` or `PLAY_OFF` is ignored
 
 ---
 

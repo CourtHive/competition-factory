@@ -27,6 +27,35 @@ export type DrawPositionsBasis = 'STRUCTURE' | 'TARGET_DRAW_SIZE' | 'SANCTIONING
 /** where a stage's qualifier positions came from: the structure's links, or the event's `entryProfile` */
 export type QualifierPositionsBasis = 'STRUCTURE' | 'ENTRY_PROFILE' | 'NONE';
 
+/**
+ * A stage's structures, without a MAIN structure fed by a link from another MAIN structure: a draws policy's
+ * `secondaryStructureStage: MAIN` makes COMPASS West, North, ... MAIN, but their positions are filled from East, not
+ * from the stage's entries, so they hold none of its draw positions.
+ */
+function stageEntryStructures({
+  drawDefinition,
+  stageSequence,
+  stage,
+}: {
+  drawDefinition?: DrawDefinition;
+  stageSequence?: number;
+  stage?: string;
+}) {
+  const structures = drawDefinition?.structures ?? [];
+  const inStage = structures.filter((s) => s.stage === stage && (!stageSequence || s.stageSequence === stageSequence));
+  if (stage !== MAIN) return inStage;
+
+  const stageOf = new Map(structures.map((s) => [s.structureId, s.stage]));
+  const fedFromMain = new Set(
+    (drawDefinition?.links ?? [])
+      .filter(
+        (link) => stageOf.get(link.source?.structureId) === MAIN && stageOf.get(link.target?.structureId) === MAIN,
+      )
+      .map((link) => link.target?.structureId),
+  );
+  return inStage.filter((s) => !fedFromMain.has(s.structureId));
+}
+
 export function getStageDrawPositionsSource({
   stage,
   drawDefinition,
@@ -34,11 +63,9 @@ export function getStageDrawPositionsSource({
   tournamentRecord,
   event,
 }: GetStageDrawPositionsCountArgs): { drawPositions: number; basis: DrawPositionsBasis } {
-  const structures = drawDefinition?.structures?.filter(
-    (s) => s.stage === stage && (!stageSequence || s.stageSequence === stageSequence),
-  );
+  const structures = stageEntryStructures({ drawDefinition, stage, stageSequence });
 
-  if (structures?.length) {
+  if (structures.length) {
     const drawPositions = structures.reduce((total: number, s) => {
       if (s.structureType === CONTAINER) {
         return (
@@ -97,9 +124,7 @@ export function getStageDrawPositionsBreakdown(
 
   if (drawPositionsBasis === 'STRUCTURE' && drawDefinition) {
     // Find the structureId for the target stage so getQualifiersCount can derive from links
-    const targetStructure = drawDefinition.structures?.find(
-      (s) => s.stage === stage && (!stageSequence || s.stageSequence === stageSequence),
-    );
+    const [targetStructure] = stageEntryStructures({ drawDefinition, stage, stageSequence });
     const { qualifiersCount } = getQualifiersCount({
       structureId: targetStructure?.structureId,
       provisionalPositioning,
