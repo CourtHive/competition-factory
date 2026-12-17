@@ -219,16 +219,14 @@ function buildTournamentRecord(params: GenerateTournamentRecordArgs) {
   if (scheduled.error) return scheduled;
   const { scheduledRounds = undefined, schedulerResult = {}, scenarioResult = undefined } = scheduled;
 
-  return definedAttributes({
-    ...SUCCESS,
-    tournamentRecord,
-    scheduledRounds,
-    schedulerResult,
-    scenarioResult,
-    eventIds,
-    venueIds,
-    drawIds,
-  });
+  // shallow: the result's own undefined attributes are dropped, but the record is returned as built. A deep pass
+  // stripped every '', null and undefined from the record, so a mock record differed from one the engine builds or loads
+  return definedAttributes(
+    { ...SUCCESS, tournamentRecord, scheduledRounds, schedulerResult, scenarioResult, eventIds, venueIds, drawIds },
+    false,
+    false,
+    true,
+  );
 }
 
 function processDrawProfiles(
