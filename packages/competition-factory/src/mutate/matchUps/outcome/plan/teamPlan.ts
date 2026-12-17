@@ -237,9 +237,9 @@ export const dualTallyOps = (line?: OutcomeView['line'], route?: Route): Outcome
 /**
  * The winning team's line-up on its side of the next dual, as v1's `propagateLineUp` carries it: the line-up the decided
  * dual's winning side holds (before the tally ensures the source sides), without substitutions
- * (`removeLineUpSubstitutions`, which regroups each player's assignments), on the side v1 reckons by roundPosition
- * (draw-positions.md rule 4: a feed round's advancing team, or one advanced by position, is side 2). No next dual (a
- * final) or no line-up held, nothing.
+ * (`removeLineUpSubstitutions`, which regroups each player's assignments), on the side the team holds once placed
+ * (`getSeatedSideNumber`, read as the write is applied), else the side reckoned by roundPosition. No next dual (a final)
+ * or no line-up held, nothing.
  */
 export function lineUpCarry({
   line,
@@ -256,11 +256,19 @@ export function lineUpCarry({
   const held = sides?.find((side) => side.sideNumber === winningSide)?.lineUp;
   if (!held) return undefined;
   const inContext = dual.view.inContextDrawMatchUps;
-  const source = inContext?.find((matchUp) => matchUp.matchUpId === line.dualMatchUpId)?.roundPosition;
+  const sourceDual = inContext?.find((matchUp) => matchUp.matchUpId === line.dualMatchUpId);
+  const source = sourceDual?.roundPosition;
   const target = inContext?.find((matchUp) => matchUp.matchUpId === next);
   if (!source || !target?.roundPosition) return false;
   const { sideNumber, lineUp } = planWinnerLineUp(held, source, target);
-  return { op: 'setSideLineUp' as const, matchUpId: next, sideNumber, lineUp, announcedAs: 'directWinner' as const };
+  return {
+    participantId: sourceDual?.sides?.find((side) => side.sideNumber === winningSide)?.participantId,
+    announcedAs: 'directWinner' as const,
+    op: 'setSideLineUp' as const,
+    matchUpId: next,
+    sideNumber,
+    lineUp,
+  };
 }
 
 /** Assignment unwinds from a BYE to the immediate recipient. Only a seat identified on entry gets the draw's line-up. */
@@ -503,6 +511,7 @@ function winnerLineUpOps(args: PlanArgs & { drawDefinition: DrawDefinition }): O
       matchUpId: next.matchUpId,
       sideNumber,
       lineUp: lineUps[next.participantId],
+      participantId: next.participantId,
       announcedAs: 'updateSidLineUp',
       // a winner who already stands there is assigned nothing new, and the line-up's notice is the dual's only one;
       // one placed by this call was announced with the event first (`assignMatchUpDrawPosition`), which v1 keeps
@@ -698,6 +707,7 @@ function deciderAssignedLineUpOps(
       op: 'setSideLineUp',
       matchUpId: loser.matchUpId,
       sideNumber,
+      participantId,
       lineUp: lineUps[participantId],
       announcedAs: 'updateSidLineUp',
       // the own dual's line-up writer names no event (`assignedLineUpOps`)
@@ -736,6 +746,7 @@ export function quietOnwardLineUps(view: OutcomeView, drawDefinition: DrawDefini
         op: 'setSideLineUp',
         matchUpId: op.matchUpId,
         sideNumber,
+        participantId,
         lineUp: lineUps[participantId],
         announcedAs: 'updateSidLineUp',
         announcesEvent: false,

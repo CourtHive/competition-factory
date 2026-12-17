@@ -6,7 +6,7 @@ import mocksEngine from '@Assemblies/engines/mock';
 
 // constants and types
 import { DEFAULTED, DOUBLE_DEFAULT, TO_BE_PLAYED, WALKOVER } from '@Constants/matchUpStatusConstants';
-import { MISSING_DRAW_POSITIONS } from '@Constants/errorConditionConstants';
+import { INVALID_MATCHUP_STATUS } from '@Constants/errorConditionConstants';
 import { DOUBLES, SINGLES, TEAM } from '@Constants/matchUpTypes';
 import {
   OUTCOME_PIPELINE_DIFFERENTIAL,
@@ -29,6 +29,10 @@ const MODES: OutcomePipelineMode[] = [OUTCOME_PIPELINE_V1, OUTCOME_PIPELINE_V2, 
  *
  * v2 planned neither refusal, so `differential` raised "v1 ERR_MISSING_DRAW_POSITIONS, v2 ok". Both now ask
  * `lineDirectsUnfedDual` before anything is written, and the record is left as it was.
+ *
+ * Each line named players there only through the line-ups the departed teams had left on the dual's sides. A team taken
+ * back out now takes its line-up with it, so the line names nobody and is refused as a result for nobody
+ * (`INVALID_MATCHUP_STATUS`), still before any write.
  */
 
 afterEach(() => setOutcomePipeline(OUTCOME_PIPELINE_V1));
@@ -95,7 +99,7 @@ describe('a line given a winner under a dual holding no drawPositions is refused
         const before = structuredClone(tournamentEngine.getTournament().tournamentRecord);
         setOutcomePipeline(mode);
         let result: any = tournamentEngine.setMatchUpStatus({ drawId: 'd', matchUpId, outcome });
-        expect(result.error?.code).toEqual(MISSING_DRAW_POSITIONS.code);
+        expect(result.error?.code).toEqual(INVALID_MATCHUP_STATUS.code);
         expect(tournamentEngine.getTournament().tournamentRecord).toEqual(before);
       });
 });

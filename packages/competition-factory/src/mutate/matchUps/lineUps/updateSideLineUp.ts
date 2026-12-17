@@ -1,4 +1,4 @@
-import { commitAssignedLineUp } from './commitAssignedLineUp';
+import { commitAssignedLineUp } from '@Mutate/matchUps/lineUps/commitAssignedLineUp';
 import { firstClassOrExtension } from '@Helpers/extensions/firstClassOrExtension';
 import { modifyMatchUpNotice } from '@Mutate/notifications/drawNotifications';
 import { makeDeepCopy } from '@Tools/makeDeepCopy';
@@ -11,6 +11,8 @@ import { HydratedMatchUp } from '@Types/hydrated';
 type UpdateSideLineUpArgs = {
   inContextTargetMatchUp?: HydratedMatchUp;
   drawPositionSideIndex?: number;
+  /** the side the team holds as the matchUp now stands, where that is known: the context sides can predate it */
+  seatedSideNumber?: number;
   tournamentRecord?: Tournament;
   drawDefinition: DrawDefinition;
   teamParticipantId?: string;
@@ -23,6 +25,7 @@ export function updateSideLineUp({
   drawPositionSideIndex,
   teamParticipantId,
   tournamentRecord,
+  seatedSideNumber,
   drawDefinition,
   matchUp,
   event,
@@ -36,7 +39,7 @@ export function updateSideLineUp({
   const lineUps = firstClassOrExtension({ element: drawDefinition, attribute: 'lineUps', name: LINEUPS }) ?? {};
   const lineUp = makeDeepCopy(lineUps[String(teamParticipantId)], false, true);
 
-  commitAssignedLineUp(matchUp, drawPositionSideNumber, lineUp);
+  commitAssignedLineUp(matchUp, seatedSideNumber ?? drawPositionSideNumber, lineUp);
 
   modifyMatchUpNotice({
     tournamentId: tournamentRecord?.tournamentId,
