@@ -25,6 +25,7 @@ type SetMatchUpDrawPositionsArgs = {
  *  - `sideExitProvenance`: which side an exit arrived at, and from where;
  *  - `sideStatusCodes`: the reason code a side's exit carries (the badge beside the participant);
  *  - `matchUpStatusCodes`: the same reasons, positionally, for display;
+ *  - a TEAM matchUp's stored `sides`, each holding its team's line-up, which leaves when the team does;
  *  - `winningSide`, except where the caller assigns it itself.
  *
  * `winningSide` was the only one re-keyed, on arrival. The census found the rest stale eight times in 1,800 seeds,
@@ -55,6 +56,8 @@ export function rekeySideFacts({
   const before: (number | undefined)[] = matchUp.drawPositions ?? [];
   const after = normalizeDrawPositions(drawPositions);
   const sideChanged = occupantChangesSide({ matchUp, before, after, drawDefinition, structureId });
+  // read while the position is still held, and before the sides are swapped
+  releaseDepartedLineUps({ matchUp, before, after, drawDefinition, structureId });
   if (sideChanged) swapSideFacts(matchUp, rekeyWinningSide);
   return { sideChanged };
 }
@@ -85,8 +88,9 @@ function occupantChangesSide({ matchUp, before, after, drawDefinition, structure
   const held = (positions: (number | undefined)[]) => positions.filter((position): position is number => !!position);
   const present = new Set(held(after));
   const stayed = held(before).filter((position) => present.has(position));
-  // nobody stayed, or nobody left and nobody arrived: no participant can have moved
-  if (stayed.length !== 1 || held(before).length === held(after).length) return false;
+  // nobody stayed, or nobody left and nobody arrived: no participant can have moved. One position written in place of
+  // another leaves the count as it was, and can still move the participant who stayed: [2, 5] written [5, 9]
+  if (stayed.length !== 1 || (held(before).length === 1 && held(after).length === 1)) return false;
 
   const [drawPosition] = stayed;
   const sideAt = (drawPositions: (number | undefined)[], asGiven?: boolean) =>
@@ -104,12 +108,36 @@ function occupantChangesSide({ matchUp, before, after, drawDefinition, structure
   return !!sideBefore && !!sideAfter && sideBefore !== sideAfter;
 }
 
+/** A team's line-up leaves with its position: left on the side, it would name the departed team's players for the next */
+function releaseDepartedLineUps({
+  drawDefinition,
+  structureId,
+  matchUp,
+  before,
+  after,
+}: Omit<SetMatchUpDrawPositionsArgs, 'drawPositions'> & { before: (number | undefined)[]; after: number[] }) {
+  if (!drawDefinition || !structureId || !matchUp.sides?.some((side) => side.lineUp)) return;
+  for (const drawPosition of before) {
+    if (!drawPosition || after.includes(drawPosition)) continue;
+    const sideNumber = getDrawPositionSideNumber({
+      matchUp: { ...matchUp, sides: undefined },
+      drawDefinition,
+      drawPosition,
+      structureId,
+    });
+    const side = sideNumber ? matchUp.sides.find((candidate) => candidate.sideNumber === sideNumber) : undefined;
+    if (side?.lineUp) delete side.lineUp;
+  }
+}
+
+// a side that names no sideNumber is left as it is: it is not side 2, and swapping must not make it side 1
+const otherSide = (sideNumber?: number) => (sideNumber === 1 || sideNumber === 2 ? 3 - sideNumber : sideNumber);
+
 const swapKeys = (record?: Record<string | number, any>) => {
   if (!record) return record;
   const swapped: Record<number, any> = {};
   for (const [key, value] of Object.entries(record)) {
-    const sideNumber = Number(key);
-    const other = sideNumber === 1 || sideNumber === 2 ? 3 - sideNumber : sideNumber;
+    const other = otherSide(Number(key)) as number;
     swapped[other] = value?.sideNumber ? { ...value, sideNumber: other } : value;
   }
   return swapped;
@@ -121,6 +149,10 @@ export function swapSideFacts(matchUp: MatchUp, rekeyWinningSide: boolean) {
   if (matchUp.matchUpStatusCodes?.length) {
     const [side1, side2] = matchUp.matchUpStatusCodes;
     matchUp.matchUpStatusCodes = [side2 ?? '', side1 ?? ''];
+  }
+  if (matchUp.sides?.some((side) => side.lineUp)) {
+    const renumbered = matchUp.sides.map((side) => ({ ...side, sideNumber: otherSide(side.sideNumber) }));
+    matchUp.sides = renumbered.sort((a, b) => (a.sideNumber ?? 0) - (b.sideNumber ?? 0));
   }
   if (rekeyWinningSide && (matchUp.winningSide === 1 || matchUp.winningSide === 2)) {
     matchUp.winningSide = 3 - matchUp.winningSide;

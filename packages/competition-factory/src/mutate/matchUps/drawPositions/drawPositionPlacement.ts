@@ -1,3 +1,4 @@
+import { getSeatedSideNumber } from '@Mutate/matchUps/lineUps/getSeatedSideNumber';
 import { planWinnerLineUp } from '@Mutate/matchUps/lineUps/planWinnerLineUp';
 /**
 import { clearDrawPosition } from '@Mutate/matchUps/drawPositions/positionClear';
@@ -939,6 +940,12 @@ function assignTeamLineUp({
 
   if (teamParticipantId && drawPositionSideIndex !== undefined) {
     updateSideLineUp({
+      seatedSideNumber: getSeatedSideNumber({
+        structureId: inContextTargetMatchUp?.structureId,
+        participantId: teamParticipantId,
+        drawDefinition,
+        matchUp,
+      }),
       event,
       inContextTargetMatchUp,
       drawPositionSideIndex,
@@ -1217,6 +1224,7 @@ export function directWinner({
 
   if (dualMatchUp && projectedWinningSide) {
     propagateLineUp({
+      inContextDrawMatchUps,
       projectedWinningSide,
       tournamentRecord,
       drawDefinition,
@@ -1388,6 +1396,7 @@ function directWinnerViaLink({
 }
 
 function propagateLineUp({
+  inContextDrawMatchUps,
   projectedWinningSide,
   tournamentRecord,
   drawDefinition,
@@ -1400,13 +1409,24 @@ function propagateLineUp({
   const side = dualMatchUp.sides?.find((s) => s.sideNumber === projectedWinningSide);
   if (!side?.lineUp) return;
 
-  const { sideNumber: targetSideNumber, lineUp } = planWinnerLineUp(
+  const { sideNumber: reckonedSideNumber, lineUp } = planWinnerLineUp(
     side.lineUp,
     dualMatchUp.roundPosition,
     winnerMatchUp,
   );
 
   const targetMatchUp = matchUpsMap?.drawMatchUps?.find(({ matchUpId }) => matchUpId === winnerMatchUp.matchUpId);
+  if (!targetMatchUp) return;
+  // the winner has been placed: their side is the one they now hold
+  const targetSideNumber =
+    getSeatedSideNumber({
+      participantId: inContextDrawMatchUps
+        ?.find(({ matchUpId }) => matchUpId === dualMatchUp.matchUpId)
+        ?.sides?.find(({ sideNumber }) => sideNumber === projectedWinningSide)?.participantId,
+      structureId: winnerMatchUp.structureId,
+      matchUp: targetMatchUp,
+      drawDefinition,
+    }) ?? reckonedSideNumber;
 
   const updatedSides = [1, 2].map((sideNumber) => {
     const existingSide = targetMatchUp.sides?.find((s) => s.sideNumber === sideNumber) ?? {};
