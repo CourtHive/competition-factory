@@ -5,8 +5,8 @@ import { parse } from '@Helpers/matchUpFormatCode/parse';
 
 // constants and types
 import type { RatingsMarginRule, RatingsPolicy } from '@Types/ratingsPolicyTypes';
-import { AD_HOC, MAIN } from '@Constants/drawDefinitionConstants';
 import type { OvertimeScoreContext } from '@Types/scoring/types';
+import { QUALIFYING } from '@Constants/drawDefinitionConstants';
 import { COMPLETED } from '@Constants/matchUpStatusConstants';
 import type { HydratedMatchUp } from '@Types/hydrated';
 
@@ -119,9 +119,16 @@ function winnerGameShareOf(matchUp: HydratedMatchUp): number | undefined {
   return total && winningSide ? games[winningSide - 1] / total : undefined;
 }
 
+/**
+ * A knock-out matchUp, for KNOCKOUT_LOSS_PROTECTION: one in an elimination structure, read from the structure's shape
+ * and not its stage. A group-plus-knock-out draw's knock-out rounds are PLAY_OFF, a COMPASS draw's West, North, ...
+ * are PLAY_OFF, a consolation is CONSOLATION: each is knock-out. Elimination means a place in a bracket
+ * (`roundPosition`), so a round robin group and an ad hoc, Swiss or ladder round (no roundPosition) are not.
+ * Qualifying is excluded (CA, 2026-12-17): the protection is for the knock-out rounds of a final competition.
+ */
 function isKnockout(matchUp: HydratedMatchUp): boolean {
-  const { stage, isRoundRobin, drawType } = matchUp as HydratedMatchUp & { isRoundRobin?: boolean };
-  return stage === MAIN && !isRoundRobin && drawType !== AD_HOC;
+  const { stage, isRoundRobin, roundPosition } = matchUp as HydratedMatchUp & { isRoundRobin?: boolean };
+  return stage !== QUALIFYING && !isRoundRobin && !!roundPosition;
 }
 
 /** Each side's share of the scoring units won (points, else games, else sets), as the competition policy counts them. */
