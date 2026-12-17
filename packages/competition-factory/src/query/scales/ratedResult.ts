@@ -124,7 +124,7 @@ function winnerGameShareOf(matchUp: HydratedMatchUp): number | undefined {
  * and not its stage. A group-plus-knock-out draw's knock-out rounds are PLAY_OFF, a COMPASS draw's West, North, ...
  * are PLAY_OFF, a consolation is CONSOLATION: each is knock-out. Elimination means a place in a bracket
  * (`roundPosition`), so a round robin group and an ad hoc, Swiss or ladder round (no roundPosition) are not.
- * Qualifying is excluded (CA, 2026-12-17): the protection is for the knock-out rounds of a final competition.
+ * Qualifying is excluded: the protection is for the knock-out rounds of a final competition.
  */
 function isKnockout(matchUp: HydratedMatchUp): boolean {
   const { stage, isRoundRobin, roundPosition } = matchUp as HydratedMatchUp & { isRoundRobin?: boolean };
