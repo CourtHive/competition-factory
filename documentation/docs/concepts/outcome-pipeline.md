@@ -1098,7 +1098,9 @@ call to still run: on a copy where the call is recorded, and on the stored recor
   event). Where the double BYE sent a BYE on into a matchUp that holds nobody else, the freed seat takes that BYE's
   place there, and where another standing BYE keeps that matchUp a BYE, goes on through it into the next, to the first
   matchUp left with no BYE, which is to be played (`relayedDoubleByeSeatOps`: FIRST_MATCH_LOSER_CONSOLATION,
-  FIRST_ROUND_LOSER_CONSOLATION, OLYMPIC). Stay v1's: a matchUp so opened that links its own loser on (COMPASS), or
+  FIRST_ROUND_LOSER_CONSOLATION, OLYMPIC). Where a participant stood opposite the withdrawn BYE and it sent them on to be
+  awarded an exit waiting in the next matchUp, they come back out of it, the exit waits again, and the award goes out of
+  the matchUp beyond (`awardSentOnOps`). Stay v1's: such an award that sent a loser on, or went further; a matchUp so opened that links its own loser on (COMPASS), or
   beyond which a participant's position stands; the convergence given a winner (the winner then lands beside the re-derived pending
   exit and is awarded it); and the dissolution under `doubleExitPropagateBye: false` (the consolation convergence of the
   two carries re-derived the same way).

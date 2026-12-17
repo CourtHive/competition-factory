@@ -895,7 +895,9 @@ function unwoundSeatProgram(
   if (next && next.structureId !== byeMatchUp.structureId) return undefined;
   if (opposite.length > 1 || !next || !held.includes(opposite[0])) return undefined;
   if (sentOn) return [...ops, ...carrierHomeOps(sentOn, drawPosition), ...cascade];
-  const beyond = withdrawnByeNextOps(next, held, opposite[0], drawPosition, withdrawn, relayed ? relay : undefined);
+  const beyond =
+    withdrawnByeNextOps(next, held, opposite[0], drawPosition, withdrawn, relayed ? relay : undefined) ??
+    awardSentOnOps(view, next, opposite[0], drawPosition, withdrawn);
   return beyond && [...ops, ...beyond, ...cascade];
 }
 
@@ -953,6 +955,56 @@ function withdrawnByeNextOps(
         announcesContext: false,
       };
   return [taken, stamp];
+}
+
+/**
+ * The participant a withdrawn BYE had sent on into a matchUp where an exit waited (another double exit's, or one a
+ * player carried there), which awarded them: v1 takes them back out, the exit waits again for whoever arrives
+ * (`updateMatchUpStatusAfterRemoval`), and the award goes out of the one matchUp beyond it
+ * (`releaseAdvancedDrawPosition`). Undefined where the award sent a loser on, or went further.
+ */
+function awardSentOnOps(
+  view: OutcomeView,
+  next: HydratedMatchUp,
+  advanced: number,
+  drawPosition: number,
+  withdrawn: Set<string>,
+): OutcomeOp[] | undefined {
+  const { winningSide } = next;
+  if (!winningSide || sideOf(next, advanced) !== winningSide || next.loserMatchUpId) return undefined;
+  if (!scoreless(next) || holdsReasons(next)) return undefined;
+  const awardee = next.sides?.find((side) => side.sideNumber === winningSide);
+  const opposite = next.sides?.find((side) => side.sideNumber === 3 - winningSide);
+  const { [3 - winningSide]: waiting, ...others } = next.sideExitProvenance ?? {};
+  if (!awardee?.participantId || opposite?.bye || Object.keys(others).length) return undefined;
+  if (carriedExitStatus(waiting) !== next.matchUpStatus) return undefined;
+  const ops: OutcomeOp[] = [
+    {
+      op: 'setMatchUpDrawPositions',
+      matchUpId: next.matchUpId,
+      drawPositions: positionsOf(next).filter((position) => position !== advanced),
+      withdrawnByePosition: drawPosition,
+      withdrawsPendingAward: true,
+    },
+    { op: 'stampUpdatedAt', entity: 'matchUp', id: next.matchUpId },
+  ];
+  const beyond = indexed(view, next.winnerMatchUpId);
+  if (!beyond) return ops;
+  if (beyond.structureId !== next.structureId || beyond.winningSide || !unwoundClean(beyond, withdrawn))
+    return undefined;
+  if (!positionsOf(beyond).includes(advanced)) return undefined;
+  if (positionsOf(indexed(view, beyond.winnerMatchUpId)).includes(advanced)) return undefined;
+  return [
+    ...ops,
+    {
+      op: 'setMatchUpDrawPositions',
+      matchUpId: beyond.matchUpId,
+      drawPositions: positionsOf(beyond).filter((position) => position !== advanced),
+      releasedDrawPosition: advanced,
+      announcesContext: false,
+    },
+    { op: 'stampUpdatedAt', entity: 'matchUp', id: beyond.matchUpId },
+  ];
 }
 
 /** the seat a BYE matchUp's loser link feeds, its BYE taken back as v1's round-1 loser cascade takes it */
