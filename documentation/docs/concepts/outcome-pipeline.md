@@ -797,11 +797,10 @@ call to still run: on a copy where the call is recorded, and on the stored recor
   winner (`apply-values`) writes the matchUp's values and re-directs nothing. A decided result
   cleared while its downstream is untouched (`remove-directed`), where all it directed is the
   winner's position in a clean next matchUp of the same structure, takes the position back out, with
-  that matchUp's score. Where the winner **went on past it**, awarded an exit that waited there (another double exit's,
-  or one a participant carried in), they come out of every matchUp on their path, and an awarded
+  that matchUp's score. Where the winner **went on past it**, sent by a BYE there or awarded an exit that waited there
+  (another double exit's, or one a participant carried in), they come out of every matchUp on their path, and an awarded
   exit waits again (`directedPath`); a result so turned into a double exit meets that exit, and a changed winner goes the
-  same way in turn (`changedPath`). Stay v1's: a winner a BYE
-  sent on; an award that sent a BYE or a loser over the matchUp's loser link; and,
+  same way in turn (`changedPath`). Stay v1's: an award that sent a BYE or a loser over the matchUp's loser link; and,
   where the new result is an exit, one opposite a participant who carried the waiting exit there, or whose loser carries
   it past a BYE the old carry had passed. A loser the result placed across a link is taken back out with it when they
   still hold the seat the link fed, in a matchUp they have not played (no result, exit, provenance or
