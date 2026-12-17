@@ -1,6 +1,7 @@
 import { admitPendingCarry, pendingCarryWithdrawal, type CarrySource } from './pendingCarry';
 import { heldByeCarryWithdrawal, relabelCarryReason, withdrawnReason } from './carriedExit';
 import { isDoubleExit } from '@Validators/isExit';
+import { directedPath } from './directedPath';
 import {
   DIRECTED_STATUSES,
   LINE_SCORE,
@@ -156,7 +157,8 @@ export function removalReason(
   if (targets.byeTarget) return 'loser';
   const target = targets.winner;
   if (!target) return targets.winnerLink ? 'link' : undefined;
-  return cleanWinnerTarget(view, target, existing.winningSide as 1 | 2);
+  const reason = cleanWinnerTarget(view, target, existing.winningSide as 1 | 2);
+  return reason === 'cascade' && directedPath(view, carry?.matchUpId) ? undefined : reason;
 }
 
 /**
@@ -248,6 +250,8 @@ export function changedWinnerReason(
   if (directsElsewhere(direction)) return 'route';
   const removal = removalReason(view, undefined, carry);
   if (removal) return removal;
+  // the old winner went on past the next matchUp: planned as a removal and a first entry (`changedPath`)
+  if (directedPath(view, carry?.matchUpId)) return 'cascade';
   if (targets.winner ? !direction?.winner : direction?.winner) return 'route';
   if (!targets.loserMatchUpId) return undefined;
   const loser = direction?.loser;

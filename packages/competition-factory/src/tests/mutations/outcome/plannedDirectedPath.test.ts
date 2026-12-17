@@ -1,0 +1,250 @@
+import { deleteNotices, setSubscriptions } from '@Global/state/globalState';
+import { sortedJson } from '@Tests/testHarness/outcome/objectGraph';
+import { afterEach, expect, it, vi } from 'vitest';
+import mocksEngine from '@Assemblies/engines/mock';
+import tournamentEngine from '@Engines/syncEngine';
+import { setClock } from '@Tools/clock';
+
+// constants
+import { DOUBLE_DEFAULT, DOUBLE_WALKOVER, WALKOVER, TO_BE_PLAYED } from '@Constants/matchUpStatusConstants';
+import { POLICY_TYPE_PROGRESSION } from '@Constants/policyConstants';
+import { topicConstants } from '@Constants/topicConstants';
+import {
+  FIRST_MATCH_LOSER_CONSOLATION,
+  FIRST_ROUND_LOSER_CONSOLATION,
+  FEED_IN_CHAMPIONSHIP_TO_SF,
+  FEED_IN_CHAMPIONSHIP,
+  DOUBLE_ELIMINATION,
+  CURTIS_CONSOLATION,
+  SINGLE_ELIMINATION,
+  COMPASS,
+  OLYMPIC,
+} from '@Constants/drawDefinitionConstants';
+
+/**
+ * A result is cleared, turned into a double exit, or given the other winner, after its winner had gone on past the next
+ * matchUp, awarded an exit that waited there.
+ *
+ * The winner comes back out of every matchUp on their path (`directedPath`). An awarded exit waits again: for nobody, the
+ * new double exit, or the new winner. Each call is played twice from one prepared record: planned, and with the path
+ * withheld, so the call is read off the old writer's run on a copy of the record. Both leave the same stored record, the
+ * same return and the same notices on each topic. The planned call makes no recording.
+ */
+const planner = vi.hoisted(() => ({ withheld: false, recordings: 0 }));
+
+vi.mock('@Mutate/matchUps/outcome/plan/directedPath', async (importOriginal) => {
+  const actual: any = await importOriginal();
+  return { ...actual, directedPath: (...args: any[]) => (planner.withheld ? undefined : actual.directedPath(...args)) };
+});
+
+// counts the calls read off the old writer's run on a copy
+vi.mock('@Mutate/matchUps/outcome/plan/recordedCall', async (original) => {
+  const actual = await original<typeof import('@Mutate/matchUps/outcome/plan/recordedCall')>();
+  const recordWholeCall: typeof actual.recordWholeCall = (...args) => {
+    const recording = actual.recordWholeCall(...args);
+    if (recording) planner.recordings += 1;
+    return recording;
+  };
+  return { ...actual, recordWholeCall };
+});
+
+afterEach(() => {
+  planner.withheld = false;
+  setSubscriptions({ subscriptions: {} });
+  setClock();
+});
+
+const drawId = 'directed-path';
+
+function play(prepared: any, params: any, withheld: boolean) {
+  setSubscriptions({ subscriptions: {} });
+  expect(tournamentEngine.setState(structuredClone(prepared)).success).toEqual(true);
+  deleteNotices();
+  const notices: [string, string][] = [];
+  setSubscriptions({
+    subscriptions: Object.fromEntries(
+      Object.values(topicConstants).map((topic) => [
+        topic,
+        (payloads: any[]) => notices.push([topic, JSON.stringify(payloads)]),
+      ]),
+    ),
+  });
+  setClock('2026-10-25T00:01:00.000Z');
+  planner.withheld = withheld;
+  planner.recordings = 0;
+  const { stack, ...result } = tournamentEngine.setMatchUpStatus(structuredClone(params)) as any;
+  planner.withheld = false;
+  return {
+    record: sortedJson(tournamentEngine.getTournament().tournamentRecord),
+    arrayStack: Array.isArray(stack),
+    recordings: planner.recordings,
+    notices,
+    result,
+  };
+}
+
+const CLEARED = { matchUpStatus: TO_BE_PLAYED, winningSide: undefined, score: { sets: [] } };
+const WALKED_OVER = { matchUpStatus: WALKOVER, winningSide: 2 };
+const WON = { winningSide: 2 };
+
+const matchUpAt = (structureIndex: number, roundNumber: number, roundPosition: number) => {
+  const { drawDefinition } = tournamentEngine.getEvent({ drawId });
+  const { structureId } = drawDefinition.structures[structureIndex];
+  return tournamentEngine
+    .allDrawMatchUps({ drawId, inContext: true })
+    .matchUps?.find(
+      (matchUp: any) =>
+        matchUp.structureId === structureId &&
+        matchUp.roundNumber === roundNumber &&
+        matchUp.roundPosition === roundPosition,
+    ) as any;
+};
+
+// notices are compared by value within each topic. Not compared: the order the two writers deliver them in,
+// the write that announces them (`context`), and which changed structure a draw's notice names first
+const byTopicAndValue = (notices: [string, string][]) =>
+  notices
+    .flatMap(([topic, json]) =>
+      (JSON.parse(json) as any[]).map(({ context, structureId, ...item }) => {
+        const named = topic === topicConstants.MODIFY_DRAW_DEFINITION ? {} : { structureId };
+        return `${topic} ${sortedJson({ ...item, ...named })}`;
+      }),
+    )
+    .sort();
+
+type Place = [structureIndex: number, roundNumber: number, roundPosition: number];
+
+function prepare(drawType: string, drawSize: number, policy: boolean, steps: [Place, any][]) {
+  setClock('2026-10-25T00:00:00.000Z');
+  mocksEngine.generateTournamentRecord({
+    policyDefinitions: { [POLICY_TYPE_PROGRESSION]: { doubleExitPropagateBye: policy } },
+    drawProfiles: [{ drawType, drawSize, drawId }],
+    nonRandom: 400101,
+    setState: true,
+  });
+  for (const [place, outcome] of steps) {
+    const { matchUpId } = matchUpAt(...place);
+    const result = tournamentEngine.setMatchUpStatus({ propagateExitStatus: true, matchUpId, outcome, drawId });
+    expect(result.success).toEqual(true);
+  }
+  return structuredClone(tournamentEngine.getTournament().tournamentRecord);
+}
+
+function compare(prepared: any, params: any, label: string) {
+  const read = play(prepared, params, true);
+  const own = play(prepared, params, false);
+  expect(own.result, label).toEqual(read.result);
+  expect(own.result.success, label).toEqual(true);
+  expect(own.arrayStack, label).toEqual(read.arrayStack);
+  expect(own.record === read.record, label).toEqual(true);
+  expect(byTopicAndValue(own.notices), label).toEqual(byTopicAndValue(read.notices));
+  expect(read.recordings, label).toEqual(1);
+  return own;
+}
+
+const calls = (place: Place, outcome: any) => ({
+  matchUpId: matchUpAt(...place).matchUpId,
+  propagateExitStatus: true,
+  outcome,
+  drawId,
+});
+
+const FIRST: Place = [0, 1, 1];
+const SECOND: Place = [0, 1, 2];
+const NEXT: Place = [0, 2, 1];
+
+it.each([
+  [SINGLE_ELIMINATION, true],
+  [SINGLE_ELIMINATION, false],
+  [FIRST_ROUND_LOSER_CONSOLATION, true],
+  [FIRST_MATCH_LOSER_CONSOLATION, true],
+  [FEED_IN_CHAMPIONSHIP_TO_SF, true],
+  [DOUBLE_ELIMINATION, true],
+  [CURTIS_CONSOLATION, true],
+  [CURTIS_CONSOLATION, false],
+  [COMPASS, true],
+  [OLYMPIC, true],
+])('%s, doubleExitPropagateBye %s: the result cleared', (drawType, policy) => {
+  for (const doubleExit of [DOUBLE_WALKOVER, DOUBLE_DEFAULT])
+    for (const decided of [WON, WALKED_OVER])
+      for (const exitFirst of [true, false]) {
+        const label = JSON.stringify({ doubleExit, decided, exitFirst });
+        const steps: [Place, any][] = [
+          [FIRST, { matchUpStatus: doubleExit }],
+          [SECOND, decided],
+        ];
+        const prepared = prepare(drawType, 8, policy, exitFirst ? steps : [...steps].reverse());
+        const awarded = matchUpAt(...NEXT);
+        expect(awarded.winningSide, label).toEqual(2);
+        const own = compare(prepared, calls(SECOND, CLEARED), label);
+        expect(own.recordings, label).toEqual(0);
+        const waiting = matchUpAt(...NEXT);
+        expect(waiting.matchUpStatus, label).toEqual(awarded.matchUpStatus);
+        expect(waiting.winningSide, label).toBeUndefined();
+        expect(matchUpAt(0, 3, 1).drawPositions?.filter(Boolean) ?? [], label).toEqual([]);
+      }
+});
+
+it('a result turned into a double exit meets the waiting exit it had been awarded', () => {
+  for (const doubleExit of [DOUBLE_WALKOVER, DOUBLE_DEFAULT]) {
+    const prepared = prepare(SINGLE_ELIMINATION, 8, true, [
+      [FIRST, { matchUpStatus: doubleExit }],
+      [SECOND, WON],
+    ]);
+    const own = compare(prepared, calls(SECOND, { matchUpStatus: doubleExit }), doubleExit);
+    expect(own.recordings, doubleExit).toEqual(0);
+    expect(matchUpAt(...NEXT).matchUpStatus, doubleExit).toEqual(doubleExit);
+  }
+});
+
+// the second-round loser carries a walkover into the consolation's feed round, where a first-round winner is awarded it
+it('an exit a participant carried to the next matchUp', () => {
+  const prepared = prepare(FEED_IN_CHAMPIONSHIP, 8, true, [
+    ...[1, 2, 3, 4].map((roundPosition): [Place, any] => [[0, 1, roundPosition], WON]),
+    [[0, 2, 1], WALKED_OVER],
+    [[0, 2, 2], WALKED_OVER],
+    [[1, 1, 1], WON],
+  ]);
+  const { winnerMatchUpId } = matchUpAt(1, 1, 1);
+  const find = () => tournamentEngine.findMatchUp({ matchUpId: winnerMatchUpId, inContext: true, drawId }).matchUp;
+  const awarded = find();
+  expect([awarded.matchUpStatus, !!awarded.winningSide]).toEqual([WALKOVER, true]);
+  const own = compare(prepared, calls([1, 1, 1], CLEARED), 'carried');
+  expect(own.recordings).toEqual(0);
+  const waiting = find();
+  expect([waiting.matchUpStatus, waiting.winningSide]).toEqual([WALKOVER, undefined]);
+  expect(waiting.sides.filter((side: any) => side.participantId).length).toEqual(1);
+});
+
+// the old winner's award goes to the new one, whatever the two results were
+it.each([SINGLE_ELIMINATION, FIRST_ROUND_LOSER_CONSOLATION, CURTIS_CONSOLATION, COMPASS, OLYMPIC])(
+  '%s: the winner changed',
+  (drawType) => {
+    for (const doubleExit of [DOUBLE_WALKOVER, DOUBLE_DEFAULT])
+      for (const decided of [WON, WALKED_OVER])
+        for (const changed of [{ winningSide: 1 }, { matchUpStatus: WALKOVER, winningSide: 1 }]) {
+          const label = JSON.stringify({ doubleExit, decided, changed });
+          // a walkover carried past the BYE at the loser's seat and carried again by the other side: below
+          if (decided === WALKED_OVER && changed.matchUpStatus && drawType !== SINGLE_ELIMINATION) continue;
+          const prepared = prepare(drawType, 8, true, [
+            [FIRST, { matchUpStatus: doubleExit }],
+            [SECOND, decided],
+          ]);
+          const { participantId } = matchUpAt(...SECOND).sides[0];
+          const own = compare(prepared, calls(SECOND, changed), label);
+          expect(own.recordings, label).toEqual(0);
+          const awarded = matchUpAt(...NEXT);
+          expect(awarded.sides[awarded.winningSide - 1].participantId, label).toEqual(participantId);
+        }
+  },
+);
+
+// CONTROL: the loser's exit, withdrawn past a BYE, is carried there again by the other side
+it('a walkover changed to the other side, carried past a BYE, is not planned', () => {
+  const prepared = prepare(COMPASS, 8, true, [
+    [FIRST, { matchUpStatus: DOUBLE_DEFAULT }],
+    [SECOND, WALKED_OVER],
+  ]);
+  const own = compare(prepared, calls(SECOND, { matchUpStatus: WALKOVER, winningSide: 1 }), 'carried again');
+  expect(own.recordings).toEqual(1);
+});
