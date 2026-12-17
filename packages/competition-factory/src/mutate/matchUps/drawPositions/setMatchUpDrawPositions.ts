@@ -1,6 +1,6 @@
-import { hasPositionalReceipts } from '@Helpers/drawTopology/feederReceipts';
 import { normalizeDrawPositions } from '@Mutate/matchUps/drawPositions/normalizeDrawPositions';
 import { getDrawPositionSideNumber } from '@Query/matchUps/getDrawPositionSides';
+import { hasPositionalReceipts } from '@Helpers/drawTopology/feederReceipts';
 
 // types
 import type { DrawDefinition, MatchUp } from '@Types/tournamentTypes';
@@ -25,6 +25,7 @@ type SetMatchUpDrawPositionsArgs = {
  *
  *  - `sideExitProvenance`: which side an exit arrived at, and from where;
  *  - `sideStatusCodes`: the reason code a side's exit carries (the badge beside the participant);
+ *  - a TEAM matchUp's stored `sides`, each holding its team's line-up;
  *  - `winningSide`, except where the caller assigns it itself.
  *
  * `winningSide` was the only one re-keyed, on arrival. The census found the rest stale eight times in 1,800 seeds,
@@ -110,6 +111,9 @@ function occupantChangesSide({
   return !!sideBefore && !!sideAfter && sideBefore !== sideAfter;
 }
 
+// a side that names no sideNumber is left as it is: it is not side 2, and swapping must not make it side 1
+const otherSide = (sideNumber?: number) => (sideNumber === 1 || sideNumber === 2 ? 3 - sideNumber : sideNumber);
+
 const swapKeys = (record?: Record<string | number, any>, keepNamedKeys = false) => {
   if (!record) return record;
   const swapped: typeof record = {};
@@ -118,8 +122,7 @@ const swapKeys = (record?: Record<string | number, any>, keepNamedKeys = false) 
       swapped[key] = value;
       continue;
     }
-    const sideNumber = Number(key);
-    const other = sideNumber === 1 || sideNumber === 2 ? 3 - sideNumber : sideNumber;
+    const other = otherSide(Number(key)) as number;
     swapped[other] = value?.sideNumber ? { ...value, sideNumber: other } : value;
   }
   return swapped;
@@ -128,6 +131,10 @@ const swapKeys = (record?: Record<string | number, any>, keepNamedKeys = false) 
 export function swapSideFacts(matchUp: MatchUp, rekeyWinningSide: boolean) {
   if (hasPositionalReceipts(matchUp)) matchUp.sideExitProvenance = swapKeys(matchUp.sideExitProvenance, true);
   if (matchUp.sideStatusCodes) matchUp.sideStatusCodes = swapKeys(matchUp.sideStatusCodes);
+  if (matchUp.sides?.some((side) => side.lineUp)) {
+    const renumbered = matchUp.sides.map((side) => ({ ...side, sideNumber: otherSide(side.sideNumber) }));
+    matchUp.sides = renumbered.sort((a, b) => (a.sideNumber ?? 0) - (b.sideNumber ?? 0));
+  }
   if (rekeyWinningSide && (matchUp.winningSide === 1 || matchUp.winningSide === 2)) {
     matchUp.winningSide = 3 - matchUp.winningSide;
   }

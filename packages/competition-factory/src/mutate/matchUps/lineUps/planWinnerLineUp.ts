@@ -1,7 +1,11 @@
 import { removeLineUpSubstitutions } from '@Mutate/drawDefinitions/removeLineUpSubstitutions';
 import type { LineUp } from '@Types/factoryTypes';
 
-/** An advancing team takes side 2 of a feed round (draw-positions rule 4). */
+/**
+ * The line-up an advancing team carries, and the side reckoned for it before the team is placed: side 2 of a feed round
+ * (draw-positions rule 4), else by roundPosition. Past a feed round the reckoning can name the other side, so the
+ * writers use the side the placed team holds (`getSeatedSideNumber`) and fall back to this where it is not seated.
+ */
 export function planWinnerLineUp(
   held: LineUp,
   sourcePosition: number | undefined,
