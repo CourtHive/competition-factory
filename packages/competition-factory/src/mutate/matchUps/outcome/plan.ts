@@ -454,6 +454,7 @@ function recordReason({
 
 /** C27's carry source: the call's draw and matchUp */
 const carryOf = (args: PlanArgs): CarrySource => ({
+  matchUpStatus: args.request.matchUpStatus,
   drawDefinition: args.drawDefinition,
   matchUpId: args.request.matchUpId,
 });
