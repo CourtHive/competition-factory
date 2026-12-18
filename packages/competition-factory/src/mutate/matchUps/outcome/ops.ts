@@ -7,6 +7,7 @@ import { exchangeMatchUpPositions } from '@Mutate/matchUps/drawPositions/swapWin
 import type { CallStatusReasons } from '@Mutate/matchUps/matchUpStatus/sideStatusCodes';
 import { setFirstClassOrExtension } from '@Mutate/extensions/setFirstClassOrExtension';
 import { commitAssignedLineUp } from '@Mutate/matchUps/lineUps/commitAssignedLineUp';
+import { getSeatedSideNumber } from '@Mutate/matchUps/lineUps/getSeatedSideNumber';
 import { dropLegacyStatusCodes } from '@Helpers/drawTopology/legacyStatusCodes';
 import { toBePlayed } from '@Fixtures/scoring/outcomes/toBePlayed';
 import { getCapturedStamps } from '@Global/state/globalState';
@@ -410,6 +411,8 @@ export type OutcomeOp =
        */
       matchUpId: string;
       sideNumber: number;
+      /** the line-up's team: written to the side they hold once placed, `sideNumber` where they are not seated */
+      participantId?: string;
       lineUp: unknown;
       /** the v1 writer that announces it (`updateSideLineUp`'s context is spelled so) */
       announcedAs:
@@ -893,7 +896,11 @@ function foldClearPosition(op: OpOf<'clearPosition'>, { structures }: DrawIndex)
   return {};
 }
 
-function foldSideLineUp(op: OpOf<'setSideLineUp'>, { matchUps }: DrawIndex): Folded {
+function foldSideLineUp(
+  op: OpOf<'setSideLineUp'>,
+  { matchUps, structureOf }: DrawIndex,
+  drawDefinition: DrawDefinition,
+): Folded {
   const matchUp = matchUps.get(op.matchUpId);
   if (!matchUp) return { error: `setSideLineUp: no matchUp ${op.matchUpId}` };
   if (op.clearsLineUp) {
@@ -902,18 +909,25 @@ function foldSideLineUp(op: OpOf<'setSideLineUp'>, { matchUps }: DrawIndex): Fol
     return {};
   }
   const lineUp = structuredClone(op.lineUp) as TeamCompetitor[];
+  const seatedSideNumber =
+    getSeatedSideNumber({
+      structureId: structureOf.get(op.matchUpId),
+      participantId: op.participantId,
+      drawDefinition,
+      matchUp,
+    }) ?? op.sideNumber;
   // v1's `updateSideLineUp` writes the line-up on the stored side that holds the number and leaves the other as it is
   // stored (an unnumbered side `ensureSideLineUps` left for a seat nobody holds stays unnumbered); only where no stored
   // side holds the number are both made and numbered, as `propagateLineUp` and `propagateLoserLineUp` always make them
   if (op.announcedAs === 'updateSidLineUp') {
-    commitAssignedLineUp(matchUp, op.sideNumber, lineUp);
+    commitAssignedLineUp(matchUp, seatedSideNumber, lineUp);
     return {};
   }
   matchUp.sides = [1, 2].map((sideNumber) => ({
     ...(matchUp.sides?.find((each) => each.sideNumber === sideNumber) ?? {}),
     sideNumber,
   }));
-  const target = matchUp.sides.find(({ sideNumber }) => sideNumber === op.sideNumber);
+  const target = matchUp.sides.find(({ sideNumber }) => sideNumber === seatedSideNumber);
   if (target) target.lineUp = lineUp;
   return {};
 }
@@ -1142,7 +1156,7 @@ function foldOne(op: OutcomeOp, index: DrawIndex, drawDefinition: DrawDefinition
     case 'setParticipantResults':
       return foldParticipantResults(op, index);
     case 'setSideLineUp':
-      return foldSideLineUp(op, index);
+      return foldSideLineUp(op, index, drawDefinition);
     case 'setMatchUpSchedule':
     case 'clearMatchUpScoredTime':
       return foldSchedule(op, index, context);

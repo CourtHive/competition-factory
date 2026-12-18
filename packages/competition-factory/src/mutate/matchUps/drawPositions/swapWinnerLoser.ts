@@ -492,22 +492,13 @@ function followWinnerAcrossResort({
   });
   if (!followedSide || followedSide === matchUp.winningSide) return;
 
-  // a side that names no sideNumber is left as it is: it is not side 2, and swapping must not make it side 1
-  const otherSide = (sideNumber: number | undefined) => {
-    if (sideNumber === 1) return 2;
-    return sideNumber === 2 ? 1 : sideNumber;
-  };
-  // winningSide, sideExitProvenance and sideStatusCodes: the winner is on the other side, so each moves to it
+  // winningSide, sideExitProvenance, sideStatusCodes and TEAM `sides`: the winner is on the other side, so each moves
   swapSideFacts(matchUp, true);
 
   if (matchUp.score?.sets?.length) {
     const { reversedScore } = reverseScore({ score: matchUp.score });
     // sets that are present read as score strings, never as the generator's refusal
     if (reversedScore) matchUp.score = { ...matchUp.score, ...reversedScore } as Score;
-  }
-
-  if (Array.isArray(matchUp.sides)) {
-    matchUp.sides = matchUp.sides.map((side) => ({ ...side, sideNumber: otherSide(side.sideNumber) }));
   }
 }
 
