@@ -187,6 +187,19 @@ witness('clearing the first qualifier leaves its winner in the final lineup', 'o
   enter(qualifier);
   return { target: ['Final', 1, 1], violations: put(at(qualifier), clear) };
 });
+witness('clearing the second arrival in Qualifier 2 leaves a lineup', 'orphan-lineup', () => {
+  fresh(PAGE_PLAYOFF, 4);
+  enter(qualifier);
+  enter(eliminator);
+  return { target: second, violations: put(at(eliminator), clear) };
+});
+witness('clearing Qualifier 2 leaves the second lineup in the final', 'orphan-lineup', () => {
+  fresh(PAGE_PLAYOFF, 4);
+  enter(qualifier);
+  enter(eliminator);
+  enter(second);
+  return { target: ['Final', 1, 1], violations: put(at(second), clear) };
+});
 witness('a deciding line copies the losing lineup over the other team', 'lineup-owner', () => {
   fresh(PAGE_PLAYOFF, 4);
   enter(eliminator, two);
@@ -214,6 +227,12 @@ witness('replacing a double walkover leaves a team on the empty Decider seat', '
   enter(['Main', 1, 2]);
   enter(main, double);
   return { target: decider, violations: put(at(main)) };
+});
+witness('replacing a Backdraw double walkover leaves the Decider lineup', 'orphan-lineup', () => {
+  reachFinal();
+  const back: Address = ['Backdraw', 2, 1];
+  enter(back, double);
+  return { target: decider, violations: put(at(back)) };
 });
 witness('clearing the final leaves its winner in the Decider lineup', 'orphan-lineup', () => {
   reachFinal();
@@ -304,12 +323,12 @@ function position(participantsCount: number) {
     );
 }
 it('places all eight teams from two complete groups', () => expect(position(8)).toHaveLength(8));
-describe('two three-team groups each paired with a BYE', () => {
+describe.each([6, 7])('playoff placement with BYEs in groups of four, %i teams', (count) => {
   let placed: number;
   beforeAll(() => {
-    placed = position(6).length;
+    placed = position(count).length;
   });
-  it.fails('places all six ranked teams', () => expect(placed).toBe(6));
+  it.fails('places every ranked team', () => expect(placed).toBe(count));
 });
 
 it('detects a wrong tally and duplicate positions without changing the stored record', () => {
