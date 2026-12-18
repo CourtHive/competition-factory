@@ -780,11 +780,9 @@ function setMatchUpStatusBYE({
   matchUp,
   event,
 }: SetMatchUpStatusByeArgs) {
-  Object.assign(matchUp, {
-    matchUpStatus: BYE,
-    score: undefined,
-    winningSide: undefined,
-  });
+  matchUp.matchUpStatus = BYE;
+  delete matchUp.score;
+  delete matchUp.winningSide;
   withdrawArrivalsByResult(matchUp);
 
   // ONLY on an explicit release. `undefined` preserves — see the gate in
@@ -1555,11 +1553,8 @@ function advanceWinner({
     drawDefinition,
     drawPositions,
   });
-  Object.assign(noContextWinnerMatchUp, {
-    matchUpStatus,
-    winningSide: undefined,
-    drawPositions: normalizeDrawPositions(drawPositions),
-  });
+  delete noContextWinnerMatchUp.winningSide;
+  Object.assign(noContextWinnerMatchUp, { matchUpStatus, drawPositions: normalizeDrawPositions(drawPositions) });
 
   // The cascade carries the operator's decision rather than re-opening the question
   // per matchUp: an explicit release applies to everything this BYE reaches, and the
@@ -1879,9 +1874,9 @@ function resolvePropagatedExitOnAdvance({
   Object.assign(matchUp, {
     // keep the exit status (WALKOVER / DEFAULTED) already on the matchUp
     winningSide: advancingSideNumber,
-    score: undefined,
     drawPositions: normalizeDrawPositions(drawPositions),
   });
+  delete matchUp.score;
 
   modifyMatchUpNotice({
     tournamentId: tournamentRecord?.tournamentId,

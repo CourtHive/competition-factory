@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 // constants and types
 import { FIRST_MATCH_LOSER_CONSOLATION } from '@Constants/drawDefinitionConstants';
 import type { Scenario } from '@Tests/testHarness/outcome/directionFixtures';
+import { DOUBLE_WALKOVER } from '@Constants/matchUpStatusConstants';
 import type { MatchUp } from '@Types/tournamentTypes';
 
 // counts v1's matchUp writes on the stored record (`directionCounter.ts`: a write to a recorded call's copy is not one)
@@ -100,12 +101,13 @@ const consolation = (roundPosition: number) =>
   )!.find((matchUp) => matchUp.roundNumber === 1 && matchUp.roundPosition === roundPosition) as MatchUp;
 
 describe("a call recorded whole leaves the objects v1's write leaves", () => {
-  // Consolation 1/2 is played and cleared. Main 1/4 is then cleared: its loser leaves Consolation 1/2, and nothing
-  // Consolation 1/2 says is changed
+  // Main 1/1 is a double exit, so a BYE waits in the consolation. Consolation 1/2 is played and cleared. Main 1/4 is then
+  // cleared: its loser leaves Consolation 1/2, and nothing Consolation 1/2 says is changed
   const SHARED_CODES: Scenario = {
     drawProfile: { drawType: FIRST_MATCH_LOSER_CONSOLATION, drawSize: 8 },
     nonRandom: 7001,
     setup: [
+      { target: R1(1, 'Main'), outcome: { matchUpStatus: DOUBLE_WALKOVER } },
       { target: R1(3, 'Main'), outcome: { winningSide: 1 } },
       { target: R1(4, 'Main'), outcome: { winningSide: 1 } },
       { target: R1(2, 'Consolation'), outcome: { winningSide: 1 } },
@@ -130,11 +132,22 @@ describe("a call recorded whole leaves the objects v1's write leaves", () => {
     recorder.refuse = false;
     expect(recorder.asked).toBeGreaterThan(0);
 
+    // CONTROL: v1 writes the stored record of the call itself, and leaves what the recording is compared with
+    recorder.refuse = true;
+    const written = play(SHARED_CODES);
+    recorder.refuse = false;
+    expect(written.v1Writes).toBeGreaterThan(0);
+    expect(written.results).toEqual(v1.results);
+    expect(written.record).toEqual(v1.record);
+
     {
       recorder.asked = 0;
+      play({ ...SHARED_CODES, steps: [] });
+      const askedBySetup = recorder.asked;
+      recorder.asked = 0;
       const actual = play(SHARED_CODES);
-      // the setup's own calls are recorded too, with one pipeline: the call itself is among them
-      expect(recorder.asked).toBeGreaterThan(0);
+      // one more than the setup's own calls ask for: the call itself
+      expect(recorder.asked - askedBySetup).toEqual(1);
       expect(actual.v1Writes).toEqual(0);
       expect(actual.results).toEqual(v1.results);
       expect(actual.record).toEqual(v1.record);

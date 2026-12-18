@@ -1,12 +1,13 @@
 import { matchUpsOf, positionAssignmentsOf } from '@Helpers/drawTopology/structureMembers';
 import { generateAndAttachLineUps } from '@Tests/testHarness/generateAndAttachLineUps';
-import { getTournamentRecords } from '@Global/state/globalState';
-
 import { resolveTieFormat } from '@courthive/competition-catalogue';
-import type { Tournament } from '@Types/tournamentTypes';
-import { expect, it } from 'vitest';
+import { getTournamentRecords } from '@Global/state/globalState';
 import mocks from '@Assemblies/engines/mock';
 import engine from '@Engines/syncEngine';
+import { expect, it } from 'vitest';
+
+// constants and types
+import type { Tournament } from '@Types/tournamentTypes';
 
 it.each([true, false])('reassigns a winner passing through a BYE with a draw line-up present: %s', (hasLineUp) => {
   mocks.generateTournamentRecord({
@@ -61,7 +62,8 @@ it.each([true, false])('reassigns a winner passing through a BYE with a draw lin
     expect(target.drawPositions).toContain(winner);
     expect(target.sides?.map((side) => side.sideNumber)).toEqual([1, 2]);
     const assigned = target.sides!.find((side) => Object.hasOwn(side, 'lineUp'));
-    expect(assigned).toBeDefined();
-    expect(assigned!.lineUp).toEqual(expected);
+    // a team with no line-up leaves both sides without one
+    expect(Boolean(assigned)).toBe(hasLineUp);
+    expect(assigned?.lineUp).toEqual(expected);
   }
 });

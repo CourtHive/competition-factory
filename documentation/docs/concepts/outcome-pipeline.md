@@ -716,7 +716,8 @@ call to still run: on a copy where the call is recorded, and on the stored recor
   v1's own notices for what was written) and v1 is not asked; every other call is handed to v1
   whole, which routes and writes as under `v1`. v2 owns the **local** write: the
   matchUp's own result (an in-progress, suspended or corrected live score, a format change with
-  it, a cleared live score, a matchUp called off (ABANDONED or CANCELLED) before it has a result, or the same result
+  it, a cleared live score, a matchUp called off (ABANDONED or CANCELLED) before it has a result, a drawn result
+  in a structure that advances no winner, or the same result
   submitted again, which changes nothing but stamps),
   with no winner before or after, no exit, nothing directed, no tally and no settle work. It leaves the record, the notices and the result v1 leaves for the same call
   (`ownedLocalWrites.test.ts`, under a fixed clock); an owned call takes no hydration, and its
@@ -739,10 +740,11 @@ call to still run: on a copy where the call is recorded, and on the stored recor
   merged into provenance, the position is placed, and the award is announced as
   `assignMatchUpDrawPosition` with the event and tournament. The arriving position goes on into a
   clean next matchUp (`onwardFrom`), announced and stamped, or nowhere from the structure's last round.
+  The pending exit may also have come past a BYE: the paired feeder is then that BYE, and records the same double exit.
   A loser meeting a pending produced exit across their link takes it the same way (`producedLoserArrival`), whether
   the matchUp holds the arrival's position alone or, in a first round of the fed structure, also the position the
   double exit fed, which nobody stands on and which stays (`standingOpposite`, `plannedFirstRoundAward.test.ts`).
-  Where the loser's arrival would go on into a matchUp holding a BYE (a FIRST_MATCHUP feed), their position joins it and goes on at once into the empty matchUp beyond (`onwardThroughBye`). Where an awarded position, the winner's or the loser's, goes on into a matchUp holding another double exit's pending exit with nobody standing in it, it is awarded that exit too and goes on again into a clean matchUp beyond (`onwardAward`, `plannedChainedAward.test.ts`); the winner's second award stays v1's where the call's own loser carries an exit across a link. Any other shape there stays v1's. A winner arriving opposite a participant whose WALKOVER or DEFAULTED was recorded and awarded before anybody stood beside them takes that exit as they arrive, and their position goes on (`waitingExitArrival`, `plannedWaitingExitArrival.test.ts`); where the exit was recorded with nobody awarded, or the call's own loser carries an exit across theirs, the call stays v1's. Where that matchUp sends its loser across a link, the loser is placed on the seat the link feeds (`waitingLoser`), a free seat in a matchUp to be played with no BYE opposite, after the call's own loser is placed. Nothing else is written: v1 reserved the seat with a BYE first and took it back out, which stamped and announced matchUps and structures it left unchanged, and that is not reproduced (the declared difference in `plannedWaitingExitArrival.test.ts`). Under `propagateExitStatus` the loser carries the exit across with them: it is written where they land (`crossingCarryOps`), announced in context after the call's awarded results. A lucky draw and every other shape stay v1's. A loser fed across a link onto the seat opposite a participant who carried a WALKOVER or DEFAULTED there takes that exit the same way (`waitingLoserArrival`, `plannedWaitingLoserArrival.test.ts`), unless that matchUp sends its own loser across a link. A loser fed across a link to a matchUp where a carried WALKOVER or DEFAULTED waits is awarded it, and the exit's own loser then crosses the next link in v1's forward settle, carrying the exit on. v1 reserves that seat with a BYE as the award is made, which advances the position opposite and reaches the seat the landing's own loser link feeds, and the settle pass takes each back out before placing the loser. This is planned as that sequence (`forwardCrossingOps`, `plannedForwardLoser.test.ts`) onto a free seat with nobody opposite, at most one position standing in the matchUp beyond, and a further seat whose matchUp is the last of its structure; any other shape there stays v1's. A double exit's unfillable-loser BYE placed beside a produced exit still pending sends that exit's position on, and v1's settle of held exits sends the exit on with it: the participant standing alone in the next matchUp is awarded it under the origin the exit carried, re-keyed to the BYE's matchUp as winner feeder, and goes on, and the BYE's matchUp gives up its scored time last. This is planned (`heldExitSentOps`, `plannedHeldExitSent.test.ts`) for a DOUBLE_WALKOVER or a DOUBLE_DEFAULT, where the pending exit is a double exit's and the next matchUp is to be played with one participant, no result, origin, BYE or loser link, and that participant is already read on the side they stand on once the position arrives; any other shape stays v1's. A DOUBLE_DEFAULT's own produced exit takes its scored time in v1's last pass, after its origin is written: the planned result takes it at the matchUp's stamp (`timedAtStamp`).
+  Where the loser's arrival would go on into a matchUp holding a BYE (a FIRST_MATCHUP feed), their position joins it and goes on at once into the empty matchUp beyond (`onwardThroughBye`). Where an awarded position, the winner's or the loser's, goes on into a matchUp holding another double exit's pending exit with nobody standing in it, it is awarded that exit too and goes on again into a clean matchUp beyond (`onwardAward`, `plannedChainedAward.test.ts`); the winner's second award stays v1's where the call's own loser carries an exit across a link. Any other shape there stays v1's. A winner arriving opposite a participant whose WALKOVER or DEFAULTED was recorded and awarded before anybody stood beside them takes that exit as they arrive, and their position goes on (`waitingExitArrival`, `plannedWaitingExitArrival.test.ts`); where the exit was recorded with nobody awarded, or the call's own loser carries an exit across theirs, the call stays v1's. Where that matchUp sends its loser across a link, the loser is placed on the seat the link feeds (`waitingLoser`), a free seat in a matchUp to be played with no BYE opposite, after the call's own loser is placed. Nothing else is written: v1 reserved the seat with a BYE first and took it back out, which stamped and announced matchUps and structures it left unchanged, and that is not reproduced (the declared difference in `plannedWaitingExitArrival.test.ts`). Under `propagateExitStatus` the loser carries the exit across with them: it is written where they land (`crossingCarryOps`), announced in context after the call's awarded results. A lucky draw and every other shape stay v1's. A loser fed across a link onto the seat opposite a participant who carried a WALKOVER or DEFAULTED there takes that exit the same way (`waitingLoserArrival`, `plannedWaitingLoserArrival.test.ts`), unless that matchUp sends its own loser across a link. A loser fed across a link to a matchUp where a carried WALKOVER or DEFAULTED waits is awarded it, and the exit's own loser then crosses the next link in v1's forward settle, carrying the exit on. v1 reserves that seat with a BYE as the award is made, which advances the position opposite and reaches the seat the landing's own loser link feeds, and the settle pass takes each back out before placing the loser. This is planned as that sequence (`forwardCrossingOps`, `plannedForwardLoser.test.ts`) onto a free seat with nobody opposite, at most one position standing in the matchUp beyond, and a further seat whose matchUp is the last of its structure or already holds a BYE opposite, which stays. Where a BYE stands opposite the seat itself, the loser takes it and goes on through the BYE, the carry recorded in each BYE matchUp passed and waiting in the matchUp beyond (`plannedCrossingPastABye.test.ts`). An arrival awarded a second waiting exit in the next matchUp sends that exit's loser across too, unless the two losers reach the same matchUp. Any other shape there stays v1's. A double exit's unfillable-loser BYE placed beside a produced exit still pending sends that exit's position on, and v1's settle of held exits sends the exit on with it: the participant standing alone in the next matchUp is awarded it under the origin the exit carried, re-keyed to the BYE's matchUp as winner feeder, and goes on, and the BYE's matchUp gives up its scored time last. This is planned (`heldExitSentOps`, `plannedHeldExitSent.test.ts`) for a DOUBLE_WALKOVER or a DOUBLE_DEFAULT, where the pending exit is a double exit's and the next matchUp is to be played with one participant, no result, origin, BYE or loser link, and that participant is already read on the side they stand on once the position arrives; any other shape stays v1's. A DOUBLE_DEFAULT's own produced exit takes its scored time in v1's last pass, after its origin is written: the planned result takes it at the matchUp's stamp (`timedAtStamp`).
   A loser
   placed opposite a BYE goes on through it at once, as v1 sends them (`advanceIntoWinnerMatchUp`):
   their position joins the next matchUp of that structure, or occupies it there when it was advanced
@@ -795,15 +797,23 @@ call to still run: on a copy where the call is recorded, and on the stored recor
   winner (`apply-values`) writes the matchUp's values and re-directs nothing. A decided result
   cleared while its downstream is untouched (`remove-directed`), where all it directed is the
   winner's position in a clean next matchUp of the same structure, takes the position back out, with
-  that matchUp's score; a loser the result placed across a link is taken back out with it when they
+  that matchUp's score. Where the winner **went on past it**, sent by a BYE there or awarded an exit that waited there
+  (another double exit's, or one a participant carried in), they come out of every matchUp on their path, and an awarded
+  exit waits again (`directedPath`); a result so turned into a double exit meets that exit, and a changed winner goes the
+  same way in turn (`changedPath`). Stay v1's: an award that sent a BYE or a loser over the matchUp's loser link; and,
+  where the new result is an exit, one opposite a participant who carried the waiting exit there, or whose loser carries
+  it past a BYE the old carry had passed. A loser the result placed across a link is taken back out with it when they
   still hold the seat the link fed, in a matchUp they have not played (no result, exit, provenance or
   BYE beside them): the seat is emptied and their seed entry there goes, and, when the call names a
   status, the matchUp's codes are re-derived from its provenance, as v1's `removeDirectedLoser`
   writes them (`[]` where it stored none, which announces the matchUp). A cleared **final** whose loser a
   link fed (FEED_IN_CHAMPIONSHIP's Main final into the consolation's last round) takes that seat back the
   same way, with no winner's position to take back; until then `removedOps` planned nothing for a
-  final, the fed seat stayed occupied, and the settle check abstained the call. A `FIRST_MATCHUP` link, whose
-  removal may take a BYE back, stays v1's. So does a winner cleared in a structure that feeds its
+  final, the fed seat stayed occupied, and the settle check abstained the call. Across a
+  `FIRST_MATCHUP` link (`firstMatchRemoval`) the loser leaves their seat in the same way where this was their first match,
+  and where both sides had won before, the BYE reserved in that seat stands. Stays v1's: a call in which v1 reads the
+  winner as given a free pass (they arrived by a BYE or an exit with nothing played, or the new result is a single
+  exit), which takes the seat back itself. So does a winner cleared in a structure that feeds its
   playoffs by finishing position (`WIN_RATIO`): v1 answers it with the playoff structures it reaches
   (`connectedStructures`, from `checkConnectedStructures`), a read of the whole structure. A draw of one
   structure with no links has none to reach and the flag is absent, so a call on a matchUp that is not a TEAM
@@ -916,7 +926,11 @@ call to still run: on a copy where the call is recorded, and on the stored recor
   (`doubleExitAdvancement` finds no winner target). Its codes are v1's projection of the landing's provenance before
   the arrival (`deriveStatusCodes`): a side whose standing exit a double exit delivered shows its outcome code. Stays
   v1's: a landing whose award's position has already gone on into the matchUp it would produce into (v1 takes it back
-  out as the convergence unseats it). A landing that links its own loser on is owned where the double exit's
+  out as the convergence unseats it). Where the exit standing there is pending, all
+  the double exit sends on is planned as that matchUp's own call (`convergedOnward`, `plannedConvergedOnward.test.ts`): the
+  positions the pending exit sent ahead are taken back, then a double exit is planned there as one entered is, so it may
+  go past a BYE, to a participant waiting in the next matchUp, or into another pending exit. Stays v1's: a landing whose
+  own call is not planned, and a TEAM draw. A landing that links its own loser on is owned where the double exit's
   BYEs plan as the BYE walk places them (below): from the landing's own loser seat and from the seat its produced exit
   leaves unfillable, at the first level or a deeper one. A carrier standing on a seat that BYE takes is displaced with
   their carry (`withdrawDisplacedCarry`): the seat's carried entry withdrawn, and a BYE origin opposite it, the matchUp
@@ -926,7 +940,9 @@ call to still run: on a copy where the call is recorded, and on the stored recor
   the empty side opposite, no score or codes); any other occupant of such a seat is v1's. A double exit whose produced exit meets a pending one a double exit beside it
   produced there **converges** with it: the matchUp becomes the double exit (`collapseDoubleExitStatus`), with no
   winner, codes `[]`, a `DOUBLE_WALKOVER`'s score blanked and the arriving side's origin beside the standing one, and it
-  produces on as one entered there would (`advanceConvergedWinner`); planned with nobody there and the exit produced onward landing clean (or none, from a final). With loser links (under
+  produces on as one entered there would (`advanceConvergedWinner`); planned with nobody there and the exit produced onward landing clean (or none, from a final).
+  Where that exit does not land clean, all the double exit sends on is planned as that
+  matchUp's own call, as a carried exit's convergence is above (`convergedOnward`). With loser links (under
   `doubleExitPropagateBye`; off, the landing's BYE gives way to a produced exit, `serveConvergedLoserLink`: v1's), this
   matchUp's own loser seat takes its BYE first, with all it sends on; the landing's loser seat, a BYE since the first exit
   was produced there, is left as it is; and the onward matchUp's loser seat, which its produced exit leaves unfillable,
@@ -1069,7 +1085,10 @@ call to still run: on a copy where the call is recorded, and on the stored recor
   before the double exit's own, and the two meet in FIRST_MATCH_LOSER_CONSOLATION's second consolation round); where
   the position taken back out leaves that matchUp with no position, v1 **releases** it (`releaseAdvancedDrawPosition`,
   with neither event nor tournament) rather than clearing it: FIRST_ROUND_LOSER_CONSOLATION, and the matchUp a double
-  BYE had sent its position on into two rounds on. Stay v1's: a cleared double exit in a feed round; behind
+  BYE had sent its position on into two rounds on. Where the path reaches a matchUp in which **another double exit's
+  produced exit** waits, pending with nobody on it, that exit stands: every origin it records is a result this unwind
+  does not take back, so v1 keeps it and its walk ends there, nothing written at it or beyond (`standingForeignExit`).
+  Stay v1's: a cleared double exit in a feed round; behind
   a loser link with any other condition; whose produced exit was awarded to a winner who has gone further or does not
   stand alone; whose BYE went on across a further loser link (COMPASS, OLYMPIC); whose
   a final that has sent its winner across its link; or with anything played beyond it.
@@ -1091,10 +1110,19 @@ call to still run: on a copy where the call is recorded, and on the stored recor
   matchUp, which is to be played again, and what that matchUp, a BYE until then, had sent on is released out of the
   matchUp beyond (`releaseAdvancedDrawPosition`, no event or tournament); then, after the call's own write, the standing
   BYE advances the freed seat into the next matchUp (`reconcileByeAdvancements`, announced `advanceWinner` with the
-  event). Stay v1's: a next matchUp kept a BYE by another standing BYE, through which the advance goes on
-  (FIRST_MATCH_LOSER_CONSOLATION); the convergence given a winner (the winner then lands beside the re-derived pending
-  exit and is awarded it); and the dissolution under `doubleExitPropagateBye: false` (the consolation convergence of the
-  two carries re-derived the same way).
+  event). Where the double BYE sent a BYE on into a matchUp that holds nobody else, the freed seat takes that BYE's
+  place there, and where another standing BYE keeps that matchUp a BYE, goes on through it into the next, to the first
+  matchUp left with no BYE, which is to be played (`relayedDoubleByeSeatOps`: FIRST_MATCH_LOSER_CONSOLATION,
+  FIRST_ROUND_LOSER_CONSOLATION, OLYMPIC). Where a participant stood opposite the withdrawn BYE and it sent them on to be
+  awarded an exit waiting in the next matchUp, they come back out of it, the exit waits again, and the award goes out of
+  the matchUp beyond (`awardSentOnOps`). Stay v1's: such an award that sent a loser on, or went further; a matchUp so opened that links its own loser on (COMPASS), or
+  beyond which a participant's position stands; and the dissolution under `doubleExitPropagateBye: false` (the
+  consolation convergence of the two carries re-derived the same way).
+
+  The convergence **given a winner** is the same unwind, then the result as a first entry on the draw it leaves: the
+  winner is awarded the exit left pending as they arrive, and goes on (`dissolvedConvergence`,
+  `plannedWinnerAwardedByUnwind.test.ts`). Where the call's loser seat is freed beside a BYE, the way past it is left to the
+  loser who now takes the seat. Stays v1's: a path that ends at a third double exit's pending exit.
 
   A produced exit **awarded to a participant who came through the paired matchUp's BYE** (the double exit beside the
   draw's BYE: the BYE matchUp's position arrives opposite the exit, wins it, and goes on; the produced exit records the
@@ -1439,7 +1467,7 @@ call to still run: on a copy where the call is recorded, and on the stored recor
   matchUp is announced at the produced exit's score write (`modifyMatchUpScore`, with its event), not as the removal;
   a loser's matchUp recoded and then given a BYE, at the BYE (`setMatchUpStatusBye`); and each in-context notice at the
   matchUp's first score write. Stay v1's: a result in a group (its tally), in a WIN_RATIO structure, or carrying side
-  provenance or an exit; a removal left to v1 (a FIRST_MATCHUP link, a winner gone on, a loser who has played on or
+  provenance or an exit; a removal left to v1 (one `firstMatchRemoval` does not read, a winner gone on, a loser who has played on or
   carried their exit across the link); and a double exit left to v1 on the draw the removal leaves.
 
   A **played result relabelled an exit its loser carries** (the same winner, under `propagateExitStatus`) directs
@@ -1662,7 +1690,8 @@ off v1's write.
 **A line's result removed, or a line cleared** (`remove-directed`, `clear-score`), **or corrected** (`winner` over a
 stored winner, either side), is written as a first result is: the line rewritten, then the dual's tally re-read from its remaining lines, where the dual's winner does not change (a dual
 still undecided, or decided by its other lines) and the dual still holds a line's result. A line that ends level
-(`COMPLETED`, no winner, in a format that can end level) is written the same way. The line directs nothing, so
+(`COMPLETED`, no winner, in a format that can end level) is written the same way, and in a round robin a dual level once
+every line is played is itself drawn. The line directs nothing, so
 nothing is taken back from the next dual, and a correction is neither a re-entered nor a changed winner. v1 clears it through `removeDirectedParticipants`, which returns no
 `tieMatchUpResult`, and neither does v2 (`dualTally.unreturned`). In a round robin the group is tallied with the line
 as the call leaves it: a call that brings no score and blanks none leaves the line the score it holds (a winner named

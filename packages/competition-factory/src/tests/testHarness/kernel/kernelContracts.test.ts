@@ -1,6 +1,8 @@
 import { directAdapter, kernelOperations, serializedAdapter, validateCases } from './kernel';
 import type { KernelAdapter, KernelCase, KernelOperation, KernelResult } from './kernel';
 import { batchedAdapter, externalAdapter, stdioCommand } from './externalAdapter';
+import schedulingConflictsView2Cases from './cases/schedulingConflictsView2.json';
+import schedulingConflicts2Cases from './cases/schedulingConflicts2.json';
 import schedulingConflictsViewCases from './cases/schedulingConflictsView.json';
 import schedulingConflictsCases from './cases/schedulingConflicts.json';
 import schedulingViewCases from './cases/schedulingView.json';
@@ -32,6 +34,8 @@ const cases = [
   ...schedulingGridCases,
   ...schedulingConflictsCases,
   ...schedulingConflictsViewCases,
+  ...schedulingConflicts2Cases,
+  ...schedulingConflictsView2Cases,
   ...timeCases,
 ] as KernelCase[];
 const requests = cases.map(({ operation, input }) => ({ operation, input }));

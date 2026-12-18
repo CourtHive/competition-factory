@@ -2,6 +2,7 @@ import { buildSideExitProvenance } from '@Mutate/matchUps/matchUpStatus/sideExit
 import { COMPLETED, TO_BE_PLAYED } from '@Constants/matchUpStatusConstants';
 import { tiebreakPointsWarnings } from '@Scoring/analysis/validateScore';
 import { withPendingCarry, type CarrySource } from './pendingCarry';
+import { directedPath, directedPathOps } from './directedPath';
 import { plannedWinnerReceipt } from './producedTarget';
 import type { HydratedMatchUp } from '@Types/hydrated';
 import {
@@ -148,7 +149,7 @@ export function removedOps(
   // A cleared final (no winner matchUp) takes back its loser's fed seat alone (C17, decision 5 of the refactor status):
   // `removalOps` emits no winner leg for it. The guard that returned nothing here until then left the fed seat
   // occupied, which is what the settle check abstained on.
-  return withPendingCarry(view, carry, () => removalOps(view));
+  return withPendingCarry(view, carry, () => removalOps(view, carry?.matchUpId));
 }
 
 /**
@@ -157,8 +158,10 @@ export function removedOps(
  * `resultRemovalReason` on a result turned double exit) stay apart; this is only what they both take back. A final's
  * loser leg alone is emitted on both routes (the cleared route since C17).
  */
-export function removalOps(view: OutcomeView): OutcomeOp[] {
+export function removalOps(view: OutcomeView, sourceMatchUpId?: string): OutcomeOp[] {
   const { targets, existing } = view;
+  const path = directedPath(view, sourceMatchUpId);
+  if (path) return [...directedPathOps(path), ...removedLoserOps(view)];
   const position = targets.sideDrawPositions[existing.winningSide as 1 | 2];
   const winner: OutcomeOp[] =
     position && targets.winner && targets.winnerMatchUpId
@@ -177,9 +180,11 @@ export function removalOps(view: OutcomeView): OutcomeOp[] {
 
 /** the loser's seat across the link emptied: v1's `removeDirectedLoser` */
 export function removedLoserOps(view: OutcomeView): OutcomeOp[] {
-  const { loserMatchUpId, loserStructureId, loserTargetDrawPosition } = view.targets;
+  const { loserMatchUpId, loserStructureId, loserTargetDrawPosition, loserTargetSeat } = view.targets;
   const participantId = storedLoserId(view);
   if (!loserMatchUpId || !loserStructureId || !loserTargetDrawPosition || !participantId) return [];
+  // kept out of a FIRST_MATCHUP feed, they hold no seat there, and the BYE reserved in their place stands
+  if (loserTargetSeat?.participantId !== participantId) return [];
   return [{ op: 'clearPosition', structureId: loserStructureId, drawPosition: loserTargetDrawPosition, participantId }];
 }
 

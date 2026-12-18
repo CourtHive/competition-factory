@@ -20,6 +20,8 @@ const files = {
   grid: path.join(__dirname, 'cases', 'schedulingGrid.json'),
   conflicts: path.join(__dirname, 'cases', 'schedulingConflicts.json'),
   conflictsView: path.join(__dirname, 'cases', 'schedulingConflictsView.json'),
+  conflicts2: path.join(__dirname, 'cases', 'schedulingConflicts2.json'),
+  conflictsView2: path.join(__dirname, 'cases', 'schedulingConflictsView2.json'),
 };
 
 function expectCommitted(file: string, cases: KernelCase[]) {
@@ -52,12 +54,20 @@ describe('the authored scheduling cases', () => {
   });
 
   it('the conflicts cases meet their claims and the closed-view property, and are the committed cases', () => {
-    const { conflicts, views } = authoredConflictsCases();
+    const { conflicts, views, conflicts2, views2 } = authoredConflictsCases();
     expect(conflicts.length).toBeGreaterThanOrEqual(12);
     expect(views.map(({ caseId }) => caseId.replace('.conflicts-view.', '.conflicts.'))).toEqual(
       conflicts.map(({ caseId }) => caseId),
     );
     expectCommitted(files.conflicts, conflicts);
     expectCommitted(files.conflictsView, views);
+
+    // @2: every @1 case again, plus the rules only @2 can express
+    expect(conflicts2.length).toBeGreaterThan(conflicts.length);
+    expect(views2.map(({ caseId }) => caseId.replace('.conflicts-view.', '.conflicts.'))).toEqual(
+      conflicts2.map(({ caseId }) => caseId),
+    );
+    expectCommitted(files.conflicts2, conflicts2);
+    expectCommitted(files.conflictsView2, views2);
   });
 });

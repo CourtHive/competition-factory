@@ -358,16 +358,19 @@ function buildEventObject({
   const checkedTieFormat = profileTieFormat(tieFormat);
   if (checkedTieFormat.error) return checkedTieFormat;
 
-  // the profile's eventAttributes first, as they always were: the profile's own values are written over them
-  const newEvent: Event = { eventId };
-  Object.assign(newEvent, eventAttributes, {
+  // the profile's eventAttributes first, as they always were: the profile's own values are written over them. A value
+  // the profile does not give is left out, so it neither sits on the event as undefined nor erases an attribute's value
+  const profileValues = {
     ...values,
     tieFormat: checkedTieFormat.tieFormat,
     processCodes,
     discipline,
     eventName,
     eventId,
-  });
+  };
+  const givenValues = Object.fromEntries(Object.entries(profileValues).filter(([, value]) => value !== undefined));
+  const newEvent: Event = { eventId };
+  Object.assign(newEvent, eventAttributes, givenValues);
 
   if (eventExtensions?.length && Array.isArray(eventExtensions)) {
     const extensions = eventExtensions.filter((extension) => isValidExtension({ extension }));

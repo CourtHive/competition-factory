@@ -544,7 +544,9 @@ function planMatchUpBye(
     return false;
   }
   const write = (into: MatchUp) => {
-    Object.assign(into, { matchUpStatus: BYE, score: undefined, winningSide: undefined });
+    into.matchUpStatus = BYE;
+    delete into.score;
+    delete into.winningSide;
     withdrawArrivalsByResult(into);
     if (preserveScheduling === false) releaseByeScheduling({ matchUp: into });
   };
@@ -771,12 +773,12 @@ function planAdvanceWinner(plan: Plan, args: PlanAdvanceWinnerArgs): ResultType 
   });
   const values = {
     matchUpStatus,
-    winningSide: undefined,
     drawPositions: normalizeDrawPositions(drawPositions),
   };
   const release = matchUpStatus === BYE && preserveScheduling === false;
   const write = (into: MatchUp) => {
     if (sideChanged) swapSideFacts(into, false);
+    delete into.winningSide;
     Object.assign(into, { ...values, drawPositions: [...values.drawPositions] });
     if (release) releaseByeScheduling({ matchUp: into });
   };

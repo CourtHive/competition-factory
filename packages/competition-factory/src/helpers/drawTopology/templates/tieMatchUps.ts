@@ -65,10 +65,11 @@ export function generateCollectionMatchUps({
       matchUpStatus: TO_BE_PLAYED,
       collectionPosition,
       collectionId,
-      // each line owns its list, so changing one line's codes leaves the collection and its siblings alone
-      processCodes: processCodes ? [...processCodes] : processCodes,
-      matchUpType,
-      isMock,
+      // each line owns its list, so changing one line's codes leaves the collection and its siblings alone; a key with
+      // no value is left out, not held as undefined
+      ...(processCodes && { processCodes: [...processCodes] }),
+      ...(matchUpType !== undefined && { matchUpType }),
+      ...(isMock !== undefined && { isMock }),
     };
   });
 }

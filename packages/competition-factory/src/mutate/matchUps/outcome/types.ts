@@ -284,7 +284,9 @@ export type OutcomeView = {
     /** the seat the winner's next matchUp feeds its loser to, read where that matchUp holds an exit awaiting an award */
     waitingLoserSeat?: WinnerLoserSeat & { direct?: { matchUpId: string; sideNumber: number; key: string } };
     /** the same seat, read from the matchUp the call's loser is fed to across their link (`forwardCrossingOps`) */
-    linkedWaitingLoserSeat?: WinnerLoserSeat & { direct?: { matchUpId: string; sideNumber: number; key: string } };
+    linkedWaitingLoserSeat?: CrossingSeat;
+    /** the same seat again, read from the matchUp after that one, where an exit waits for the same arrival */
+    linkedOnwardLoserSeat?: CrossingSeat;
     /**
      * a stored double exit the call leaves (`removeDoubleExit`): the call's matchUp and each matchUp on its winner path
      * in its structure, to the final, with the seat each one's loser link feeds, which v1's unwind visits
@@ -551,7 +553,12 @@ export type DirectionPlan = {
   /** a final's decider, settled once the final's winner changes (spec § 5 effect 5) */
   decider?: { matchUpId: string; matchUpStatus: MatchUpStatusUnion };
   /** the double exit a produced exit makes where an exit already stands, with no winner */
-  converged?: { matchUpId: string; matchUpStatus: MatchUpStatusUnion };
+  converged?: {
+    matchUpId: string;
+    matchUpStatus: MatchUpStatusUnion;
+    /** what that double exit then sends on, where it is planned as that matchUp's own call (`convergedOnward`) */
+    onward?: OutcomeOp[];
+  };
   /** the loser stands in `matchUpId` (`arrives`), or must not (a first-match-loser feed with prior wins) */
   loser?: {
     matchUpId: string;
@@ -565,6 +572,8 @@ export type DirectionPlan = {
     exit?: MatchUpStatusUnion;
     /** the double exit the carried exit makes where an exit already stands */
     converged?: MatchUpStatusUnion;
+    /** what that double exit then sends on, where it is planned as the landing's own call (`convergedOnward`) */
+    onward?: OutcomeOp[];
     /** the exit the loser carries past a matchUp already decided for their seat, onward */
     carriedPast?: MatchUpStatusUnion;
     /**
@@ -654,6 +663,14 @@ export type WinnerLoserSeat = {
   beyond?: WinnerLoserSeat;
 };
 
+/** the seat an awarded exit's loser crosses to (`forwardCrossingOps`) */
+export type CrossingSeat = WinnerLoserSeat & {
+  direct?: { matchUpId: string; sideNumber: number; key: string };
+  /** a BYE opposite the seat: where the loser goes on through it (RULE 1), as a carried exit's level reads it */
+  through?: ThroughBye;
+  passage?: ByePassage;
+};
+
 /** one further level of a carried exit: the seat the carrier is placed on across the landing's loser link */
 export type CarryLevel = {
   directLoserSeat?: OutcomeView['targets']['directLoserSeat'];
@@ -740,6 +757,9 @@ export type RebuildView = (
 /** A fresh private cursor rooted at this planning call's entry; the supplied prefix is folded once. */
 export type ProjectOutcome = (prefix: OutcomeOp[]) => WorkingView | undefined;
 
+/** Another matchUp's own call, once `prefix` is folded: what v1's recursion plans there (`setMatchUpState` called again). */
+export type NestedCall = (prefix: OutcomeOp[], request: OutcomeRequest) => PlanArgs | undefined;
+
 /**
  * Another matchUp of the draw read as a double exit's call at `matchUpStatus`, once `prefix` is folded: a converged
  * landing's own targets as v1 reads them after its writes (`serveConvergedLoserLink`'s refresh), and that cursor.
@@ -772,6 +792,7 @@ export type PlanArgs = {
   project?: ProjectOutcome;
   /** A converged landing's view on the cursor (1b, L2). */
   landing?: LandingView;
+  nested?: NestedCall;
   /** RECORDED: the double-exit module's cascade after `prefix`, read on a copy of the record. */
   record?: (prefix: OutcomeOp[]) => OutcomeOp[] | undefined;
   /** RECORDED: v1's whole write for the call, read on a copy of the record (`plan/recordedCall.ts`). */

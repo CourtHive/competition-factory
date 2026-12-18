@@ -14,5 +14,10 @@ export function newDrawDefinition(params?: NewDrawDefinitionArgs): DrawDefinitio
   const { drawId = UUID(), processCodes, matchUpType, drawType } = params ?? {};
   // A spread, not Object.assign onto the template: the template's `drawId: undefined` intersected with the string
   // drawId reduced the inferred type to `never`, so every caller's drawDefinition was typed never.
-  return { ...definitionTemplate(), processCodes, matchUpType, drawType, drawId };
+  const drawDefinition: DrawDefinition = { ...definitionTemplate(), processCodes, matchUpType, drawType, drawId };
+  // a key the caller did not give is left out, not held as undefined (the template's own `matchUpType` included)
+  if (processCodes === undefined) delete drawDefinition.processCodes;
+  if (matchUpType === undefined) delete drawDefinition.matchUpType;
+  if (drawType === undefined) delete drawDefinition.drawType;
+  return drawDefinition;
 }

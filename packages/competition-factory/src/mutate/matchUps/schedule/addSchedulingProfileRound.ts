@@ -5,7 +5,6 @@ import { planSchedulingProfile } from '@Mutate/tournaments/schedulingProfile';
 import { extractDate, isValidDateString, sameDay } from '@Tools/dateTime';
 import { eventDateResolver } from '@Query/events/eventPlaysOnDate';
 import { decorateResult } from '@Functions/global/decorateResult';
-import { isObject } from '@Tools/objects';
 
 // constants and types
 import { EVENT_DATE_INACTIVE, EXISTING_ROUND, INVALID_DATE } from '@Constants/errorConditionConstants';
@@ -70,18 +69,10 @@ export function addSchedulingProfileRound({ tournamentRecords, scheduleDate, ven
   const storedVenue = dateVenues.find((venue) => venue.venueId === venueId);
   const venueOnDate = storedVenue ?? { venueId, rounds: [] };
 
-  // ensure round is not already present
-  const excludeKeys = ['notBeforeTime'];
-  const hashRound = <T extends object>(r: T): string =>
-    (Object.keys(r) as Extract<keyof T, string>[])
-      .filter((key) => !excludeKeys.includes(key))
-      .sort()
-      .map((k) => (isObject(r[k]) ? hashRound(r[k] as object) : r[k]))
-      .flat()
-      .join('|');
-
+  // ensure round is not already present: the same round (and segment) at this venue, read by its identity as at
+  // another venue above. Hashing every attribute missed a duplicate whose stored copy held an attribute set to undefined
   const venueRounds = venueOnDate.rounds ?? [];
-  const roundExists = venueRounds.find((existingRound) => hashRound(existingRound) === hashRound(round));
+  const roundExists = venueRounds.find((existingRound) => getProfileRoundKey(existingRound) === roundKey);
   if (roundExists) return decorateResult({ result: { error: EXISTING_ROUND }, stack });
 
   // the profile as it would be stored, validated before any of it is: the stored date and venue entries are not written
