@@ -1,0 +1,175 @@
+import { expectPlayedParity, playCall, prepareCall } from '@Tests/testHarness/outcome/recordedCallHarness';
+import * as stateWriter from '@Mutate/matchUps/matchUpStatus/setMatchUpState';
+import { drawInvariants } from '@Tests/testHarness/outcome/drawInvariants';
+import * as replacement from '@Mutate/matchUps/outcome/plan/awardedWinner';
+import * as cascade from '@Mutate/matchUps/outcome/plan/recordedCascade';
+import * as recording from '@Mutate/matchUps/outcome/plan/recordedCall';
+import { storedRecord } from '@Tests/testHarness/outcome/objectGraph';
+import { setSubscriptions } from '@Global/state/globalState';
+import { afterEach, expect, it, vi } from 'vitest';
+import engine from '@Engines/syncEngine';
+import { setClock } from '@Tools/clock';
+import {
+  findTarget,
+  play,
+  CARRIER_SENT_ON,
+  UNWOUND_CONVERGENCE,
+  FMLC_STANDING_RESERVATIONS,
+} from '@Tests/testHarness/outcome/directionFixtures';
+
+// constants and types
+import { RETIRED, WALKOVER, DEFAULTED, DOUBLE_WALKOVER, TO_BE_PLAYED } from '@Constants/matchUpStatusConstants';
+import { DOUBLE_ELIMINATION, MODIFIED_FEED_IN_CHAMPIONSHIP } from '@Constants/drawDefinitionConstants';
+import type { Scenario, Step } from '@Tests/testHarness/outcome/directionFixtures';
+import { topicConstants } from '@Constants/topicConstants';
+
+afterEach(() => {
+  vi.restoreAllMocks();
+  setSubscriptions({ subscriptions: {} });
+  setClock();
+});
+
+// Keep every subscriber payload, ignoring only diagnostic context and insertion order.
+function ordered(play: ReturnType<typeof playCall>) {
+  const notices = play.notices
+    .map((item) => {
+      const at = item.indexOf(' ');
+      const topic = item.slice(0, at);
+      const value = JSON.parse(item.slice(at + 1));
+      if (topic === topicConstants.MODIFY_MATCHUP) delete value.context;
+      if (topic === topicConstants.MODIFY_DRAW_DEFINITION) delete value.structureId;
+      return topic + ' ' + JSON.stringify(value);
+    })
+    .sort();
+  return { ...play, notices };
+}
+
+function prepare(scenario: Scenario, correction: Step) {
+  play({ ...scenario, setup: [], steps: [] });
+  expect(drawInvariants(storedRecord())).toEqual([]);
+  for (const { target, outcome, params } of scenario.setup ?? []) {
+    const before = structuredClone(storedRecord());
+    expect(engine.setMatchUpStatus({ drawId: 'd', matchUpId: findTarget(target), outcome, ...params }).success).toBe(
+      true,
+    );
+    expect(drawInvariants(storedRecord(), before)).toEqual([]);
+  }
+  return { drawId: 'd', matchUpId: findTarget(correction.target), outcome: correction.outcome, ...correction.params };
+}
+
+function check(scenario: Scenario, correction: Step = scenario.steps[0]) {
+  const call = prepareCall(() => prepare(scenario, correction));
+  const writer = vi.spyOn(stateWriter, 'setMatchUpState');
+  const whole = vi.spyOn(recording, 'recordWholeCall');
+  const nested = vi.spyOn(cascade, 'recordDoubleExitCascade');
+  const held = vi.spyOn(replacement, 'liveWinnerAward').mockReturnValue(undefined);
+  const old = playCall(call);
+  held.mockRestore();
+  expect(drawInvariants(storedRecord(), call.prepared)).toEqual([]);
+  expect(old.result.success).toBe(true);
+  expect(writer).toHaveBeenCalled();
+  expect(whole).toHaveReturnedWith(expect.anything());
+  vi.clearAllMocks();
+  const actual = playCall(call);
+  expect(drawInvariants(storedRecord(), call.prepared)).toEqual([]);
+  expect(writer).not.toHaveBeenCalled();
+  expect(whole).not.toHaveBeenCalled();
+  expect(nested).not.toHaveBeenCalled();
+  expectPlayedParity(ordered(actual), ordered(old));
+}
+
+it.each(UNWOUND_CONVERGENCE)('the two exits now meet at home in %s', (_, scenario) => check(scenario));
+
+it.each(
+  CARRIER_SENT_ON.filter(
+    ([, scenario]) =>
+      scenario.drawProfile.drawSize === 16 &&
+      !scenario.drawProfile.participantsCount &&
+      scenario.steps[0].outcome.winningSide,
+  ),
+)('the new loser advances through the emptied relay in %s', (_, scenario) => check(scenario));
+
+const main = (roundNumber: number, roundPosition: number) => ({ roundNumber, roundPosition, structureName: 'Main' });
+const double = { matchUpStatus: DOUBLE_WALKOVER };
+const win = { winningSide: 1 };
+
+it('takes both finalists back by identity when the Backdraw finalist changed position numbers', () => {
+  check({
+    drawProfile: { drawType: DOUBLE_ELIMINATION, drawSize: 4 },
+    nonRandom: 327,
+    setup: [
+      { target: main(1, 2), outcome: win },
+      { target: main(1, 1), outcome: double },
+    ],
+    steps: [{ target: main(1, 1), outcome: win }],
+  });
+});
+
+it('brings the independent exit back one round when both propagated BYEs leave the same passage', () => {
+  const [, scenario] = FMLC_STANDING_RESERVATIONS[0];
+  check(
+    { ...scenario, setup: [...scenario.setup!, scenario.steps[0]] },
+    {
+      target: main(1, 4),
+      outcome: { matchUpStatus: DEFAULTED, winningSide: 1 },
+      params: { propagateExitStatus: true },
+    },
+  );
+});
+
+function decider(): Scenario {
+  return {
+    drawProfile: { drawType: DOUBLE_ELIMINATION, drawSize: 8, participantsCount: 5 },
+    nonRandom: 33,
+    setup: [
+      { target: main(1, 2), outcome: double },
+      { target: main(2, 2), outcome: double },
+    ],
+    steps: [],
+  };
+}
+
+it.each([1, 2])('reopens the Main final and the unused Decider when round %i gets a winner', (round) => {
+  check(decider(), { target: main(round, 2), outcome: win });
+  const structure = storedRecord().events![0].drawDefinitions![0].structures!.find(
+    (s) => s.structureName === 'Decider',
+  );
+  if (!structure || !('matchUps' in structure)) throw Error('expected the Decider');
+  expect(structure.matchUps![0].matchUpStatus).toBe(TO_BE_PLAYED);
+  expect(structure.positionAssignments?.some((p) => p.participantId)).toBe(false);
+});
+
+it('leaves the new carried exit on the recording path when the Decider would reopen', () => {
+  const call = prepareCall(() =>
+    prepare(decider(), {
+      target: main(2, 2),
+      outcome: { winningSide: 1, matchUpStatus: WALKOVER },
+      params: { propagateExitStatus: true },
+    }),
+  );
+  const whole = vi.spyOn(recording, 'recordWholeCall');
+  const actual = playCall(call);
+  expect(actual.result.success).toBe(true);
+  expect(drawInvariants(storedRecord(), call.prepared)).toEqual([]);
+  expect(whole).toHaveReturnedWith(expect.anything());
+});
+
+it('leaves a second award at the carrier landing to the recording path', () => {
+  const params = { propagateExitStatus: true, allowChangePropagation: false };
+  const scenario: Scenario = {
+    drawProfile: { drawType: MODIFIED_FEED_IN_CHAMPIONSHIP, drawSize: 8 },
+    setup: [
+      { target: main(1, 1), outcome: { matchUpStatus: RETIRED, winningSide: 1 }, params },
+      { target: main(1, 2), outcome: double, params },
+      { target: main(1, 3), outcome: double, params },
+      { target: main(1, 4), outcome: { matchUpStatus: DEFAULTED, winningSide: 1 }, params },
+    ],
+    steps: [],
+  };
+  const call = prepareCall(() => prepare(scenario, { target: main(1, 3), outcome: { winningSide: 2 }, params }));
+  const whole = vi.spyOn(recording, 'recordWholeCall');
+  const actual = playCall(call);
+  expect(actual.result.success).toBe(true);
+  expect(drawInvariants(storedRecord(), call.prepared)).toEqual([]);
+  expect(whole).toHaveReturnedWith(expect.anything());
+});

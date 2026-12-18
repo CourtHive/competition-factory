@@ -1,7 +1,9 @@
 import { convergedChain, convergedRelayCopy, unwoundSeatOps, pendingRelayedWinner } from './unwindSeats';
 import { carriedExitStatus } from '@Helpers/drawTopology/sideExitProvenance';
+import { awardedSeats, returnedCarrierAdvance } from './awardedSeats';
 import { standingReservationPrograms } from './standingReservation';
 import { isDoubleExit, isExit } from '@Validators/isExit';
+import { liveWinnerAward } from './awardedWinner';
 import { producedTarget } from './producedTarget';
 import { unwindWalk } from '../unwindWalk';
 import { holdsReasons } from '../reasons';
@@ -264,7 +266,13 @@ function readUnwind(
   if (seatPrograms) return undefined;
   // where the plain reading of a placed seat refuses, v1's removal is walked for both placed seats together
   const walk = walkedSeatOps(view, path, seats, { reset, rederived, branched, drawDefinition, clearOnly });
-  return walk ? unwoundLevels(view, context, walk) : undefined;
+  if (walk) return unwoundLevels(view, context, walk);
+  if (clearing || clearOnly || !award || !view.draw.propagatesByeOnDoubleExit || !drawDefinition) return undefined;
+  // Only a replacement can reuse a withdrawn seat for the arriving loser. A clear has no such arrival.
+  const live = liveWinnerAward(view, source, drawDefinition);
+  if (!live) return undefined;
+  const programs = awardedSeats(view, drawDefinition, live, withdrawn);
+  return programs && unwoundLevels(view, context, programs);
 }
 
 type UnwoundContext = {
@@ -1133,6 +1141,10 @@ export function producedRelayAfterOps(
       : [];
     // This direct terminal certificate has no onward copy; named assignment preserves its absent score and callback.
     if (!home.winnerMatchUpId) return award;
+    if (arrived && seatPrograms[0]?.includes(op)) {
+      const advance = returnedCarrierAdvance(view, seatPrograms[0], next, op.drawPosition);
+      if (advance) return [...award, ...advance];
+    }
     const beyond = indexed(view, next.winnerMatchUpId);
     const drawPositions = [...positionsOf(next), op.drawPosition];
     const arrival: OutcomeOp[] = arrived
