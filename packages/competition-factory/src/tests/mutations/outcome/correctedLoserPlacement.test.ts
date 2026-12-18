@@ -10,9 +10,20 @@ import { setClock } from '@Tools/clock';
 
 // constants and types
 import { DOUBLE_ELIMINATION, FEED_IN_CHAMPIONSHIP } from '@Constants/drawDefinitionConstants';
-import { DRAW_POSITION_ASSIGNED, INVALID_MATCHUP } from '@Constants/errorConditionConstants';
 import { COMPLETED, TO_BE_PLAYED, WALKOVER } from '@Constants/matchUpStatusConstants';
 import { SINGLES, TEAM } from '@Constants/matchUpTypes';
+import {
+  DRAW_POSITION_ASSIGNED,
+  INCOMPATIBLE_MATCHUP_STATUS,
+  INVALID_MATCHUP_STATUS,
+  INVALID_MATCHUP,
+} from '@Constants/errorConditionConstants';
+import {
+  MODIFY_POSITION_ASSIGNMENTS,
+  UPDATE_INCONTEXT_MATCHUP,
+  MODIFY_DRAW_DEFINITION,
+  MODIFY_MATCHUP,
+} from '@Constants/topicConstants';
 
 const drawId = 'd';
 const record = () => getTournamentRecord(engine.getTournamentId())!;
@@ -93,18 +104,59 @@ describe.each([
     expect(at('Main', 3, 1).winningSide).toBe(1);
   });
 
-  it.each([false, true])('leaves a damaged saved draw untouched (third position present: %s)', (third) => {
+  const final = () => at('Main', 3, 1);
+  const clear = { matchUpStatus: TO_BE_PLAYED, winningSide: undefined, score: undefined };
+  const score = { winningSide: 1 };
+
+  function damaged(third = true) {
     prepare(drawType);
     win(source().tieMatchUps![0].matchUpId);
     win(at('Main', 2, 2).matchUpId);
     if (third) win(siblingLine());
     // An older correction left both positions from one feeder in the next round.
     onward().drawPositions = [...carried().drawPositions!, ...(third ? [other] : [])].sort((a, b) => a - b);
-    const prepared = structuredClone(record());
-    const matchUpId = third ? at('Main', 3, 1).matchUpId : siblingLine();
-    const { result, notices } = playCall({ prepared, params: { drawId, matchUpId, outcome: { winningSide: 1 } } });
-    expect(result.error).toEqual(third ? INVALID_MATCHUP : DRAW_POSITION_ASSIGNED);
+    return structuredClone(record());
+  }
+
+  it.each([
+    { label: 'a third placement', id: siblingLine, outcome: score, error: DRAW_POSITION_ASSIGNED, third: false },
+    { label: 'the main final', id: () => final().matchUpId, outcome: score, error: INVALID_MATCHUP },
+    {
+      label: 'a line of the main final',
+      id: () => final().tieMatchUps![0].matchUpId,
+      outcome: score,
+      error: INVALID_MATCHUP,
+    },
+    {
+      label: 'clearing the other semifinal',
+      id: () => at('Main', 2, 2).matchUpId,
+      outcome: clear,
+      error: INCOMPATIBLE_MATCHUP_STATUS,
+    },
+    { label: 'the overfull match itself', id: () => onward().matchUpId, outcome: score, error: INVALID_MATCHUP_STATUS },
+  ])('refuses $label without writing to the damaged draw', ({ id, outcome, error, third }) => {
+    const prepared = damaged(third);
+    const { result, notices } = playCall({ prepared, params: { drawId, matchUpId: id(), outcome } });
+    expect(result.error).toEqual(error);
     expect(record()).toStrictEqual(prepared);
     expect(notices).toEqual([]);
+  });
+
+  it.each([
+    { label: 'the sibling line', id: siblingLine, sibling: true },
+    { label: 'the line that reversed the dual', id: () => source().tieMatchUps![0].matchUpId, sibling: false },
+  ])('repairs the saved draw by clearing $label', ({ id, sibling }) => {
+    const prepared = damaged();
+    const positions = sibling ? [...carried().drawPositions!] : [other, award];
+    const { result, notices } = playCall({ prepared, params: { drawId, matchUpId: id(), outcome: clear } });
+    expect(result).toEqual({ success: true });
+    expect(onward().drawPositions).toEqual(positions.sort((a, b) => a - b));
+    expect(notices.map((notice) => notice.split(' ')[0])).toEqual([
+      MODIFY_DRAW_DEFINITION,
+      ...(sibling ? [] : [MODIFY_POSITION_ASSIGNMENTS]),
+      ...Array(sibling ? 3 : 5).fill(MODIFY_MATCHUP),
+      UPDATE_INCONTEXT_MATCHUP,
+      UPDATE_INCONTEXT_MATCHUP,
+    ]);
   });
 });
