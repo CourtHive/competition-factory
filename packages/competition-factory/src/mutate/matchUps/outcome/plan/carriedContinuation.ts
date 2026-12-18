@@ -1,8 +1,8 @@
+import { buildCarriedExitProvenance } from '@Mutate/matchUps/matchUpStatus/sideExitProvenance';
+import { keyDirectLoserReceipt } from '@Query/matchUps/exitReceiptSides';
+import { blankScore } from '@Mutate/matchUps/outcome/plan/planShared';
 import { plannedWinnerReceipt } from './producedTarget';
 import { indexed } from './planShared';
-import { keyDirectLoserReceipt } from '@Query/matchUps/exitReceiptSides';
-import { buildCarriedExitProvenance } from '@Mutate/matchUps/matchUpStatus/sideExitProvenance';
-import { toBePlayed } from '@Fixtures/scoring/outcomes/toBePlayed';
 
 // constants and types
 import type { MatchUpStatusUnion } from '@Types/tournamentTypes';
@@ -171,7 +171,7 @@ function carryLanding(
       matchUpStatus: status,
       // awarded only to a participant standing opposite; otherwise it waits for the arrival
       ...(at.opponentHeld ? { winningSide: (3 - at.sideNumber) as 1 | 2 } : {}),
-      ...(status === WALKOVER ? { resetsScore: true, score: toBePlayed.score } : {}),
+      ...(status === WALKOVER ? { resetsScore: true, score: blankScore() } : {}),
       ...('ensuredSides' in at ? { ensuredSides: at.ensuredSides } : {}),
     },
     ...carryProvenance(view, status, frame, at.matchUpId, at.sideNumber, previousRelayId),

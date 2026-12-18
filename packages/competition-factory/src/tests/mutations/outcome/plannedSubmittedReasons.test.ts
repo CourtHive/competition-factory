@@ -1,6 +1,6 @@
+import { sortedJson, storedGraph } from '@Tests/testHarness/outcome/objectGraph';
 import { deleteNotices, setSubscriptions } from '@Global/state/globalState';
 import { TOPICS } from '@Tests/testHarness/outcome/directionFixtures';
-import { storedGraph } from '@Tests/testHarness/outcome/objectGraph';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import mocksEngine from '@Assemblies/engines/mock';
 import tournamentEngine from '@Engines/syncEngine';
@@ -64,7 +64,7 @@ function play(prepared: any, params: any, withheld: boolean) {
     subscriptions: Object.fromEntries(
       TOPICS.map((topic) => [
         topic,
-        (payloads: any[]) => payloads.forEach((payload) => notices.push(`${topic} ${JSON.stringify(payload)}`)),
+        (payloads: any[]) => payloads.forEach((payload) => notices.push(`${topic} ${sortedJson(payload)}`)),
       ]),
     ),
   });
@@ -74,7 +74,8 @@ function play(prepared: any, params: any, withheld: boolean) {
   const { stack, ...result } = tournamentEngine.setMatchUpStatus(structuredClone(params)) as any;
   planner.withheld = false;
   return {
-    record: JSON.stringify(tournamentEngine.getTournament().tournamentRecord),
+    // stored key order is not compared
+    record: sortedJson(tournamentEngine.getTournament().tournamentRecord),
     graph: storedGraph(result),
     arrayStack: Array.isArray(stack),
     recordings: planner.recordings,

@@ -5,7 +5,7 @@ import { currentReceiptKey, keyDirectLoserReceipt } from '@Query/matchUps/exitRe
 import { matchUpsOf, positionAssignmentsOf } from '@Helpers/drawTopology/structureMembers';
 import { isLuckyBasedDraw } from '@Query/drawDefinition/isLuckyBasedDraw';
 import { indexed, lowerFirst, onwardFrom, sideOf } from './planShared';
-import { toBePlayed } from '@Fixtures/scoring/outcomes/toBePlayed';
+import { blankScore } from '@Mutate/matchUps/outcome/plan/planShared';
 import { positionTargets } from '@Query/matchUp/positionTargets';
 import { plannedWinnerReceipt } from './producedTarget';
 import { findStructure } from '@Acquire/findStructure';
@@ -653,7 +653,13 @@ function ownSeat(
   }
   const { seat } = frame;
   if (!cursor || !seat.linked) return {};
-  if (seat.linkCondition || !seat.at) return undefined;
+  if (!seat.at) return undefined;
+  if (seat.linkCondition) {
+    // A first-match loser can reserve the feed seat on this cursor. Correcting a dual can also
+    // require removal of the departing team's lineup, even when the rebuilt source looks open.
+    if (seat.linkCondition !== FIRST_MATCHUP || !seat.fed || seat.opponentBye) return undefined;
+    if (view.isTeam || view.line || view.matchUpTieId || view.existing.collectionId) return undefined;
+  }
   const own = byeService(atCursor(view, cursor.working), cursor.working, seat.at, true);
   if (own) return { own };
   return cursor.failed ? false : undefined;
@@ -1021,7 +1027,7 @@ function heldBeyondOps(
       matchUpStatus: status === DOUBLE_DEFAULT ? DEFAULTED : WALKOVER,
       inContextBare: true,
       resetsScore: true,
-      score: toBePlayed.score,
+      score: blankScore(),
     },
     ...(provenance ? [{ op: 'mergeSideExitProvenance' as const, matchUpId, provenance }] : []),
     { op: 'stampUpdatedAt', entity: 'matchUp', id: matchUpId },
@@ -1037,7 +1043,7 @@ function heldLoserOps(view: OutcomeView, frame: SeatFrame, held: HeldLoser): Out
       matchUpStatus: status,
       exitingSideNumber,
     });
-  const blank = toBePlayed.score;
+  const blank = blankScore();
   let previousFeederId: string | undefined;
   const write = (
     matchUpId: string,
@@ -1167,7 +1173,7 @@ export function producedLoserOps(
       matchUpId: produced.matchUpId,
       matchUpStatus,
       ...(produced.opponentHeld ? { winningSide: (3 - produced.seatSide) as 1 | 2 } : {}),
-      ...(matchUpStatus === WALKOVER ? { resetsScore: true, score: toBePlayed.score } : {}),
+      ...(matchUpStatus === WALKOVER ? { resetsScore: true, score: blankScore() } : {}),
     },
     ...(provenance ? [{ op: 'mergeSideExitProvenance' as const, matchUpId: produced.matchUpId, provenance }] : []),
     { op: 'stampUpdatedAt', entity: 'matchUp', id: produced.matchUpId },

@@ -99,7 +99,8 @@ export function withdrawPendingCarrier({
   );
   if (derived && derived.matchUpStatus === target.matchUpStatus && derived.winningSide === target.winningSide) return;
   target.matchUpStatus = derived?.matchUpStatus ?? TO_BE_PLAYED;
-  target.winningSide = derived?.winningSide;
+  if (derived?.winningSide) target.winningSide = derived.winningSide;
+  else delete target.winningSide;
   if (!derived) delete target.sideStatusCodes;
   modifyMatchUpNotice({
     tournamentId: tournamentRecord?.tournamentId,

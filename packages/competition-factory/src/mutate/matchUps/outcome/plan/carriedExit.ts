@@ -1,6 +1,6 @@
 import { SETTLE_PASS_LIMITS } from '@Mutate/matchUps/matchUpStatus/settleBounds';
+import { blankScore } from '@Mutate/matchUps/outcome/plan/planShared';
 import { convergenceAt, convergenceOps } from './carriedConvergence';
-import { toBePlayed } from '@Fixtures/scoring/outcomes/toBePlayed';
 import { carriedContinuation } from './carriedContinuation';
 import { freshByeCarry } from '../direction';
 import { holdsReasons } from '../reasons';
@@ -47,14 +47,10 @@ import type {
  */
 
 /**
- * an exit carried across the loser link (`propagateExitStatus`), planned where it lands on a clean seat with nobody
- * opposite, or a participant who goes on into a clean next matchUp (RULE 3). v1's `progressExitStatus` then takes RULE 2: the loser's matchUp is written the carried status (a retirement
- * as a WALKOVER), pending with no winningSide, its codes derived from provenance (`[]`, no reason recorded), and the
- * carrier's side given the carried entry. Its winner is nobody, so nothing advances (`directParticipants`'
- * `winnerSlotEmpty`). Abstained: a BYE opposite (RULE 1), a participant opposite with nowhere clean to go on to, a matchUp holding a result, an exit, codes
- * or provenance (RULE 4 and the convergences), client codes on the call (the reason would ride with the side), and a
- * matchUp that links its own loser on: the carrier would carry the exit again (`propagateExitFrom`'s loop, which F9
- * bounds; v2 plans no loop, so it plans one level and abstains where there would be another).
+ * Follow the loser link through any BYE passage (RULE 1) to the matchUp that receives the carried exit.
+ * With no opponent the exit stays pending without a winner (RULE 2). A present opponent wins (RULE 3)
+ * and either stops there or needs a planned onward placement. If the loser link continues, each further
+ * carry must also be plannable. Existing results, reasons and provenance need separate handling.
  */
 export function carriedReason(view: OutcomeView, write: MatchUpWrite): AbstainReason | undefined {
   const { targets } = view;
@@ -76,9 +72,17 @@ export function carriedReason(view: OutcomeView, write: MatchUpWrite): AbstainRe
   // a landing that links its loser on carries the exit again: planned level by level (`continuationFor`)
   if (!landing || (landing.carriesOn && !continuationFor(view, landing, carriedStatus(write.matchUpStatus))))
     return 'exit';
-  // RULE 3: somebody stands opposite, wins the carried exit and goes on, planned into a clean next matchUp
-  if (landing.opponentHeld && !landing.onward) return 'exit';
+  // A terminal award has no next placement. An unresolved winner edge still needs its own plan.
+  if (landing.opponentHeld && !landing.onward && !terminalCarryAward(view, landing)) return 'exit';
   return undefined;
+}
+
+function terminalCarryAward(view: OutcomeView, landing: CarriedLanding): boolean {
+  const match = indexed(view, landing.matchUpId);
+  if (!match || match.winnerMatchUpId || match.loserMatchUpId) return false;
+  if (match.matchUpStatus !== TO_BE_PLAYED || match.winningSide || !scoreless(match)) return false;
+  const opponent = match.sides?.find((side) => side.sideNumber === 3 - landing.sideNumber);
+  return !!opponent?.participantId && !!opponent.drawPosition && !opponent.bye;
 }
 
 /**
@@ -414,7 +418,7 @@ export function heldByeCarryCorrectionOps(args: ExitReasonArgs): OutcomeOp[] | u
         ? {
             // a relabel keeps a pending carry pending: a winner only where the seat opposite is held
             ...(opposedAt(landing) ? { winningSide: (3 - landing.sideNumber) as 1 | 2 } : {}),
-            ...(entered === WALKOVER ? { resetsScore: true, score: toBePlayed.score } : {}),
+            ...(entered === WALKOVER ? { resetsScore: true, score: blankScore() } : {}),
           }
         : { announcedAs: 'reconcileScoredTimes' as const }),
     },

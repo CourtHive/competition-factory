@@ -1,6 +1,7 @@
 import { admitPendingCarry, pendingCarryWithdrawal, type CarrySource } from './pendingCarry';
 import { heldByeCarryWithdrawal, relabelCarryReason, withdrawnReason } from './carriedExit';
 import { firstMatchRemoval } from './firstMatchRemoval';
+import { hasSourceOrigin } from './placementClaims';
 import { isDoubleExit } from '@Validators/isExit';
 import { directedPath } from './directedPath';
 import {
@@ -208,6 +209,7 @@ export function reenteredReason(
   view: OutcomeView,
   write?: MatchUpWrite,
   direction?: DirectionPlan,
+  sourceId?: string,
 ): AbstainReason | undefined {
   const { targets } = view;
   // a single exit that carried nothing is re-entered as a played result is. A status that changes is refreshed on
@@ -219,7 +221,20 @@ export function reenteredReason(
   if (loser || targets.loserMatchUpId) {
     const seat = targets.loserTargetSeat;
     if (!loser?.arrives || loser.bye || loser.carriedPast || loser.converged) return 'loser';
-    if (!seat || seat.participantId !== loser.participantId || seat.opponentBye) return 'loser';
+    if (!seat || seat.participantId !== loser.participantId) return 'loser';
+    // The same loser can keep a seat beside a BYE. An exit issued by this source can have
+    // travelled beyond that BYE and still need withdrawal, even if the seat itself is unchanged.
+    if (
+      seat.opponentBye &&
+      (!loser.participantId ||
+        loser.exit ||
+        loser.withdrawn ||
+        loser.retainedCarry ||
+        !sourceId ||
+        !view.inContextDrawMatchUps ||
+        hasSourceOrigin(view.inContextDrawMatchUps, sourceId))
+    )
+      return 'loser';
     if (loser.withdrawn) {
       const withdrawn = withdrawnReason(view, loser.withdrawn);
       if (withdrawn) return withdrawn;

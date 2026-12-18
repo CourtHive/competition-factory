@@ -223,8 +223,8 @@ function removeDrawPosition({
    */
   // ...including a carried exit's: it awards nobody until a participant arrives, so with the seat empty it waits again.
   const wasAwarded = !!matchUp.winningSide;
-  matchUp.winningSide = undefined;
-  matchUp.score = undefined;
+  delete matchUp.winningSide;
+  delete matchUp.score;
   // An award taken back sends nothing over the loser link: the BYE it claimed for a loser who is nobody goes with it
   // (census A1 wave 4, COMPASS 16/14 21086952: `anUndoneAwardTakesBackItsLoserSeatBye`)
   if (wasAwarded && !matchUp.winningSide && matchUp.matchUpStatus !== BYE) {

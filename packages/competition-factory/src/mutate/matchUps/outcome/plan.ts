@@ -106,7 +106,7 @@ import {
 } from './plan/directionOps';
 
 // constants and types
-import { DEFAULTED, TO_BE_PLAYED, WALKOVER } from '@Constants/matchUpStatusConstants';
+import { ABANDONED, DEFAULTED, IN_PROGRESS, TO_BE_PLAYED, WALKOVER } from '@Constants/matchUpStatusConstants';
 import { DOUBLE_ELIMINATION, LUCKY_DRAW } from '@Constants/drawDefinitionConstants';
 import type { DrawDefinition, Score } from '@Types/tournamentTypes';
 import type { OutcomeOp } from './ops';
@@ -152,6 +152,17 @@ const luckyDoubleExit = ({ view, request }: Pick<PlanArgs, 'view' | 'request'>):
 const unstampedDoubleExit = ({ view, request, route }: Pick<PlanArgs, 'view' | 'request' | 'route'>): boolean =>
   satisfiedDoubleExit(view, request, route) && !view.existing.scoredTime;
 
+function openForSingleExit({ view, direction }: ExitReasonArgs): boolean {
+  const { matchUpStatus, winningSide } = view.existing;
+  if (winningSide) return false;
+  if (matchUpStatus === TO_BE_PLAYED) return true;
+  if (matchUpStatus !== IN_PROGRESS && matchUpStatus !== ABANDONED) return false;
+  // A loser kept out of a FIRST_MATCHUP feed leaves a BYE. Sending the opponent through it can
+  // delete an undefined winningSide left by a correction, which the planned advance preserves.
+  const loser = direction?.loser;
+  return !(loser?.bye && !loser.arrives && view.targets.loserTargetSeat?.opponentHeld);
+}
+
 /**
  * an exit is planned only as a single WALKOVER, DEFAULTED or RETIRED entered with a winner on a matchUp that holds
  * no result, whose loser carries nothing on: `propagateExitStatus` off, or on with nothing to carry (no loser link, or a
@@ -189,7 +200,7 @@ function exitReason(args: ExitReasonArgs): AbstainReason | SeatObligation | unde
   if (view.line) return lineExitReason(view, write);
   if (route !== 'winner' || !write?.winningSide || !SINGLE_EXITS.has(write.matchUpStatus)) return 'exit';
   if (request.matchUpStatus !== write.matchUpStatus) return 'exit';
-  if (existing.matchUpStatus !== TO_BE_PLAYED || existing.winningSide) return 'exit';
+  if (!openForSingleExit(args)) return 'exit';
   if (write.matchUpStatus === DEFAULTED && view.draw.defaultProcessCodes) return 'exit';
   const loser = direction?.loser;
   // a final's exit that does not propagate is directed into its Decider as a played result is (BATCH 1, A2); one that
@@ -207,12 +218,11 @@ function plannedExitReason(args: PlanArgs): ReturnType<typeof exitReason> {
   const { view, request, route } = args;
   if (view.drawType !== LUCKY_DRAW || view.isTeam || !bareResultRequest(request)) return 'exit';
   if (satisfiedDoubleExit(view, request, route)) return undefined;
-  // The writer scores a fresh double exit before doubleExitAdvancement returns. A correction
-  // can reach this builder on a projected open match after removal, with removesWinningSide set.
-  const first =
+  // A lucky draw advances nobody on a double exit. This includes changing the exit and
+  // scoring it on the open match left by a removal. Giving the match a winner still owes direction.
+  const doubleExitOnly =
     route === DOUBLE_EXIT &&
-    view.existing.matchUpStatus === TO_BE_PLAYED &&
-    !args.write?.removesWinningSide &&
+    (view.existing.matchUpStatus === TO_BE_PLAYED || isDoubleExit(view.existing.matchUpStatus)) &&
     !view.existing.winningSide &&
     !request.winningSide &&
     isDoubleExit(request.matchUpStatus) &&
@@ -220,7 +230,7 @@ function plannedExitReason(args: PlanArgs): ReturnType<typeof exitReason> {
     !view.targets.loserMatchUpId &&
     !view.targets.loserLink &&
     !view.targets.byeTarget;
-  return first ? undefined : 'exit';
+  return doubleExitOnly ? undefined : 'exit';
 }
 
 /**
@@ -278,10 +288,10 @@ function abstainReasonOf(args: PlanArgs): AbstainReason | ArrivalProgram | SeatO
   const swapping = args.route === 'swap';
   // a decided result cleared while its downstream is untouched takes back what it directed (`remove-directed`)
   const removing = args.route === REMOVE_DIRECTED && !!view.existing.winningSide && !write?.winningSide;
-  // a winner cleared or changed in a WIN_RATIO structure: v1's own removal (`removeDirected`) reports the playoff
-  // structures it reaches (`connectedStructures`, a flag on the result), which v2 does not read. A dual's removal a line
-  // makes (`undecidingLineOps`) runs v1's `scoreModification`, which reports nothing: not walled
-  if ((removing || changing) && feedsOnStandings(view) && !args.asDual) return 'link';
+  // A line in a standalone group has no playoff to report. Its dual's tally is re-read below.
+  // A linked correction can return connectedStructures, and a manual dual correction can change the group tally.
+  const standaloneLine = view.draw.standsAlone && !!view.line && !!view.group;
+  if ((removing || changing) && feedsOnStandings(view) && !args.asDual && !standaloneLine) return 'link';
   // a TEAM line directs nothing, its targets being its dual's: its result removed or corrected takes back and re-enters
   // nothing (no re-entered or changed winner), its dual's tally re-read (`teamReason`)
   if (removing) {
@@ -312,7 +322,7 @@ function shapeReason(
   const { request, view, write, direction } = args;
   if (shape.sameWinner) return applyValuesReason(args);
   if (shape.reentered) {
-    const reason = reenteredReason(view, write, direction);
+    const reason = reenteredReason(view, write, direction, request.matchUpId);
     return reason === 'cascade' && settledWinnerReentry(args) ? undefined : reason;
   }
   if (shape.changing) return changedWinnerReason(view, write, direction, carryOf(args));

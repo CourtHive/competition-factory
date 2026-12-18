@@ -85,7 +85,8 @@ function play(prepared: any, params: any, withheld: boolean) {
         (payloads: any[]) => {
           // the order a topic's notices are delivered in is not compared
           const delivered = payloads.toSorted((a, b) => sortedJson(a).localeCompare(sortedJson(b)));
-          notices.push([topic, objectGraph(delivered), JSON.stringify(delivered)]);
+          // a notice's key order is not compared
+          notices.push([topic, objectGraph(delivered), sortedJson(delivered)]);
         },
       ]),
     ),
@@ -96,7 +97,8 @@ function play(prepared: any, params: any, withheld: boolean) {
   const { stack, ...result } = tournamentEngine.setMatchUpStatus(structuredClone(params)) as any;
   planner.withheld = false;
   return {
-    record: JSON.stringify(tournamentEngine.getTournament().tournamentRecord),
+    // stored key order is not compared
+    record: sortedJson(tournamentEngine.getTournament().tournamentRecord),
     graph: storedGraph(result),
     arrayStack: Array.isArray(stack),
     recordings: planner.recordings,
