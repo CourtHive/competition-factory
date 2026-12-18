@@ -1277,7 +1277,15 @@ function buildMockEvent({
   const { category, eventType, gender } = eventValues;
   const categoryName = category?.categoryName || category?.ageCategoryCode || category?.ratingType;
   const eventCategory = category && { ...category, categoryName };
-  const event: Event = { eventName, eventType, tieFormat, category: eventCategory, eventId, gender };
+  // a key with no value is left out, not held as undefined
+  const event: Event = {
+    eventName,
+    eventType,
+    ...(tieFormat !== undefined && { tieFormat }),
+    ...(eventCategory !== undefined && { category: eventCategory }),
+    eventId,
+    ...(gender !== undefined && { gender }),
+  };
 
   if (Array.isArray(timeItems)) {
     timeItems.forEach((timeItem) => addEventTimeItem({ event, timeItem }));
