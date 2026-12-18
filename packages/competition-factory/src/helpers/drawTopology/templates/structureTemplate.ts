@@ -54,14 +54,15 @@ export const structureTemplate = ({
   tieFormat,
   stage,
 }: StructureTemplateArgs) => {
+  // a key the caller did not give is left out, not held as undefined
   const structure: any = {
     structureId: structureId ?? takePooledId('structure') ?? UUID(),
-    structureAbbreviation,
+    ...(structureAbbreviation !== undefined && { structureAbbreviation }),
     finishingPosition,
     seedAssignments,
-    matchUpFormat,
+    ...(matchUpFormat !== undefined && { matchUpFormat }),
     stageSequence,
-    structureName,
+    ...(structureName !== undefined && { structureName }),
   };
 
   // CONSIDER: when tieFormatId is implemented, tieFormats should not be attached to structures
