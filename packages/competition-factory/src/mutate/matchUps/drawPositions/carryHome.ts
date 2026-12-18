@@ -170,7 +170,8 @@ export function bringCarryHome({
     );
     if (derived) {
       home.matchUpStatus = derived.matchUpStatus;
-      home.winningSide = derived.winningSide;
+      if (derived.winningSide) home.winningSide = derived.winningSide;
+      else delete home.winningSide;
     }
   }
 }

@@ -557,7 +557,6 @@ function withdrawExitFromByeChain({
     score: {
       scoreStringSide1: '',
       scoreStringSide2: '',
-      sets: undefined,
     },
   });
   if (result.error) return decorateResult({ result, stack });
@@ -920,7 +919,6 @@ export function conditionallyRemoveDrawPosition(params: ConditionallyRemoveDrawP
     score: {
       scoreStringSide1: '',
       scoreStringSide2: '',
-      sets: undefined,
     },
   });
 

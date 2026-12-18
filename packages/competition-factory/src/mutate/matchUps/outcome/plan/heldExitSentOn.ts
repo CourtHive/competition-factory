@@ -1,5 +1,5 @@
 import { indexed, onwardFrom, scoreless, sideOf } from './planShared';
-import { toBePlayed } from '@Fixtures/scoring/outcomes/toBePlayed';
+import { blankScore } from '@Mutate/matchUps/outcome/plan/planShared';
 import { producedAwardWriteOps } from './producedExit';
 import { isDoubleExit } from '@Validators/isExit';
 import { holdsReasons } from '../reasons';
@@ -85,7 +85,7 @@ export function heldExitSentOps(
       // v1's settle pass writes the award after the call's own results are announced in context
       // the carrier writes a blank score under either exit
       return op.op === 'setMatchUpResult'
-        ? { ...op, resetsScore: true, score: toBePlayed.score, settlesAfterAwards: true }
+        ? { ...op, resetsScore: true, score: blankScore(), settlesAfterAwards: true }
         : op;
     }),
   };

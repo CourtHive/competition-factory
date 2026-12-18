@@ -9,7 +9,7 @@ import { setFirstClassOrExtension } from '@Mutate/extensions/setFirstClassOrExte
 import { commitAssignedLineUp } from '@Mutate/matchUps/lineUps/commitAssignedLineUp';
 import { getSeatedSideNumber } from '@Mutate/matchUps/lineUps/getSeatedSideNumber';
 import { dropLegacyStatusCodes } from '@Helpers/drawTopology/legacyStatusCodes';
-import { toBePlayed } from '@Fixtures/scoring/outcomes/toBePlayed';
+import { clearResult } from '@Mutate/matchUps/score/clearResult';
 import { getCapturedStamps } from '@Global/state/globalState';
 import { plannedProvenanceRefusal } from './provenanceWrite';
 import { isDrawPosition } from '@Validators/isDrawPosition';
@@ -74,11 +74,11 @@ export type OutcomeOp =
        * it: the time lands at the matchUp's stamp
        */
       timedAtStamp?: true;
-      /** The source writer resets through toBePlayed, including own undefined keys. */
+      /** The source writer clears the result first: to be played, a blank score, no winner, format or exit origin. */
       resetsScore?: true;
       /** An onward BYE placement creates the own score key before the subsequent result reset. */
       initializesScore?: true;
-      /** The source writer assigns an own undefined winner. */
+      /** The source writer removes the winner. */
       removesWinningSide?: true;
       /**
        * the call's own reasons, on the call's own matchUp: written from the status and winner this op leaves
@@ -171,7 +171,7 @@ export type OutcomeOp =
       op: 'setMatchUpDrawPositions';
       /** A re-key before the score write leaves the winner's own key alone. */
       preservesWinningSide?: true;
-      /** A released result writes an own undefined score before its subsequent reset. */
+      /** A released result loses its score before its subsequent reset. */
       clearsScore?: true;
       matchUpId: string;
       /** the positions placed in the matchUp, as v1 stores them: numbers, ascending */
@@ -653,8 +653,8 @@ function setMatchUpResult(matchUp: MatchUp, op: Extract<OutcomeOp, { op: 'setMat
   if (op.dualTally?.tieFormat) matchUp.tieFormat = structuredClone(op.dualTally.tieFormat) as MatchUp['tieFormat'];
   if (op.dualTally?.clearsTieFormatId) matchUp.tieFormatId = undefined;
   if (op.dualTally?.clearsInitialScore) delete matchUp.score;
-  if (op.initializesScore) matchUp.score = undefined;
-  if (op.resetsScore) resetResult(matchUp, op.matchUpStatus, bindResultInputs);
+  if (op.initializesScore) delete matchUp.score;
+  if (op.resetsScore) resetResult(matchUp, op.matchUpStatus);
   if (op.score) matchUp.score = ordinary || bindResultInputs ? op.score : structuredClone(op.score);
   matchUp.matchUpStatus = op.matchUpStatus;
   clearOrderOfFinishUnlessCompleted(matchUp);
@@ -662,14 +662,14 @@ function setMatchUpResult(matchUp: MatchUp, op: Extract<OutcomeOp, { op: 'setMat
   clearResolvedSideExitProvenance(matchUp);
   if (op.deletesWinningSide) delete matchUp.winningSide;
   else if (op.winningSide) matchUp.winningSide = op.winningSide;
-  else if (op.removesWinningSide) matchUp.winningSide = undefined;
+  else if (op.removesWinningSide) delete matchUp.winningSide;
   else if (
     (op.announcedAs === 'reconcileScoredTimes' && op.matchUpStatus !== BYE) ||
     op.announcedAs === 'withdrawProducedExits'
   )
     delete matchUp.winningSide;
   else if (bindResultInputs) {
-    if (matchUp.winningSide) matchUp.winningSide = undefined;
+    if (matchUp.winningSide) delete matchUp.winningSide;
   } else if (!op.resetsScore) delete matchUp.winningSide;
   if (op.statusReasons?.matchUpId === matchUp.matchUpId) writeStatusReasons(matchUp, op.statusReasons);
   if (op.notes) matchUp.notes = op.notes;
@@ -749,11 +749,11 @@ function applyResultScoredTime(
   }
 }
 
-/** The score-reset writer retains the fixture's own keys and rescues the standing format/provenance. */
-function resetResult(matchUp: MatchUp, matchUpStatus: MatchUpStatusUnion, bindResultInputs?: true): void {
+/** The score-reset writer clears the result and rescues the standing format/provenance. */
+function resetResult(matchUp: MatchUp, matchUpStatus: MatchUpStatusUnion): void {
   const provenance = isAnyExit(matchUpStatus) ? matchUp.sideExitProvenance : undefined;
   const format = matchUp.matchUpFormat;
-  Object.assign(matchUp, bindResultInputs ? toBePlayed : structuredClone(toBePlayed));
+  clearResult(matchUp);
   if (provenance) matchUp.sideExitProvenance = provenance;
   if (format) matchUp.matchUpFormat = format;
 }
@@ -825,23 +825,23 @@ function foldMatchUpWrite(
       matchUp.matchUpStatus = TO_BE_PLAYED;
       setSideExitProvenance({ matchUp, provenance: undefined });
     }
-    if (op.withdrawsPendingAward) matchUp.winningSide = undefined;
+    if (op.withdrawsPendingAward) delete matchUp.winningSide;
     if (op.withdrawsProducedExit) {
       matchUp.matchUpStatus = TO_BE_PLAYED;
-      matchUp.winningSide = undefined;
+      delete matchUp.winningSide;
       setSideExitProvenance({ matchUp, provenance: undefined });
       clearOrderOfFinishUnlessCompleted(matchUp);
     }
     // the arrival that decides the matchUp by the carried exit beside it: its codes re-derived (`progressExitStatus`)
     if (op.placementOrigin) mergeSideExitProvenance({ matchUp, provenance: structuredClone(op.placementOrigin) });
     if (op.awardedSide) matchUp.winningSide = op.awardedSide;
-    // A plain onward release leaves the result keys alone; its later reset inserts its own undefined winner. An advance
+    // A plain onward release leaves the result keys alone; its later reset removes the winner. An advance
     // through a BYE adds no winner key, as `assignDrawPositionBye` adds none.
     if (!op.preservesWinningSide && !op.releasedDrawPosition && !op.advancesThroughBye && !matchUp.winningSide)
-      matchUp.winningSide = undefined;
+      delete matchUp.winningSide;
     // after the winner's key, as the arrival writes them
     if (op.opensToBePlayed) matchUp.matchUpStatus = TO_BE_PLAYED;
-    if (op.removedDrawPosition || op.clearsScore) matchUp.score = undefined;
+    if (op.removedDrawPosition || op.clearsScore) delete matchUp.score;
     if (
       op.clearsPendingExit ||
       op.withdrawsPendingAward ||
@@ -1023,7 +1023,7 @@ function foldWithdrawBye(
   for (const id of op.clearedWinnerIds ?? []) {
     const matchUp = matchUps.get(id);
     if (!matchUp) return { error: `withdrawBye: no matchUp ${id}` };
-    matchUp.winningSide = undefined;
+    delete matchUp.winningSide;
     applyResultScoredTime(matchUp, context);
   }
   delete assignment.bye;
@@ -1038,7 +1038,8 @@ function foldClearMatchUpBye(op: OpOf<'clearMatchUpBye'>, { matchUps }: DrawInde
   const matchUp = matchUps.get(op.matchUpId);
   if (!matchUp) return { error: `clearMatchUpBye: no matchUp ${op.matchUpId}` };
   matchUp.matchUpStatus = op.rederived?.matchUpStatus ?? TO_BE_PLAYED;
-  matchUp.winningSide = op.rederived?.winningSide;
+  if (op.rederived?.winningSide) matchUp.winningSide = op.rederived.winningSide;
+  else delete matchUp.winningSide;
   // positionClear clears the side record before restoring the retained entry, so its own key moves last.
   const retained = op.rederived && matchUp.sideExitProvenance ? { ...matchUp.sideExitProvenance } : undefined;
   clearSideExitProvenance(matchUp);

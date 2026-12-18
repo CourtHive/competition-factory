@@ -34,7 +34,7 @@ import {
 import { MATCHUP_NOT_FOUND } from '@Constants/errorConditionConstants';
 import { UPDATE_INCONTEXT_MATCHUP } from '@Constants/topicConstants';
 import { PolicyDefinitions, ResultType } from '@Types/factoryTypes';
-import { toBePlayed } from '@Fixtures/scoring/outcomes/toBePlayed';
+import { clearResult } from '@Mutate/matchUps/score/clearResult';
 import { POLICY_TYPE_SCORING } from '@Constants/policyConstants';
 import { CONTAINER } from '@Constants/drawDefinitionConstants';
 import type { HydratedMatchUp } from '@Types/hydrated';
@@ -361,7 +361,7 @@ function applyScoreAndStatus({
     // the unwound-matchUp shape, and until this line a clear erased a format a director had set on
     // one match. Measured by the corpus on real records before it was decided.
     const survivingFormat = matchUp.matchUpFormat;
-    Object.assign(matchUp, { ...toBePlayed });
+    clearResult(matchUp);
     if (survivingProvenance) matchUp.sideExitProvenance = survivingProvenance;
     if (survivingFormat) matchUp.matchUpFormat = survivingFormat;
   } else if (score) {
@@ -402,7 +402,7 @@ function applyScoreAndStatus({
   }
   clearResolvedSideExitProvenance(matchUp);
   if (winningSide) matchUp.winningSide = winningSide;
-  if (removeWinningSide) matchUp.winningSide = undefined;
+  if (removeWinningSide) delete matchUp.winningSide;
   if (own) writeStatusReasons(matchUp, own);
 }
 
