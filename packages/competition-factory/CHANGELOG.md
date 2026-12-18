@@ -1,5 +1,36 @@
 # Changelog
 
+## [8.5.0](https://github.com/CourtHive/competition-factory/compare/v8.4.0...v8.5.0) (2026-12-18)
+
+
+### Features
+
+* **scheduling:** proConflicts flags two live matchUps on one court ([#7138](https://github.com/CourtHive/competition-factory/issues/7138)) ([4d1580f](https://github.com/CourtHive/competition-factory/commit/4d1580f4a4d7c5d1eaf6008095ed22204971f019))
+
+
+### Bug Fixes
+
+* **draws:** leave empty result keys out of a generated draw ([#7154](https://github.com/CourtHive/competition-factory/issues/7154)) ([9815915](https://github.com/CourtHive/competition-factory/commit/981591573c15116579f8127895a8752f66853925))
+* **generators:** leave a key with no value out of a generated draw and event ([#7163](https://github.com/CourtHive/competition-factory/issues/7163)) ([a529ce3](https://github.com/CourtHive/competition-factory/commit/a529ce39772cf0dc9602158971f1f6bd326ffbb8))
+* **mocks:** return the generated record as built ([#7156](https://github.com/CourtHive/competition-factory/issues/7156)) ([80ce712](https://github.com/CourtHive/competition-factory/commit/80ce712cc7abca87b6c3f2df406e15dcde2a45f6))
+* **ratings:** read knock-out from the structure's shape, not its stage ([#7151](https://github.com/CourtHive/competition-factory/issues/7151)) ([9385de2](https://github.com/CourtHive/competition-factory/commit/9385de2f1f822648c351b7db7c013ae0a6a35093))
+* **roundNaming:** print an empty stage constant as no prefix ([#7146](https://github.com/CourtHive/competition-factory/issues/7146)) ([26bb41e](https://github.com/CourtHive/competition-factory/commit/26bb41e25714c3dcde5a75544b73f1d1875d6ecc))
+* **scheduling:** read a duplicate profile round by its identity ([#7153](https://github.com/CourtHive/competition-factory/issues/7153)) ([aa75ee8](https://github.com/CourtHive/competition-factory/commit/aa75ee87219afc10736d34a924bbd9bef2e8171a))
+* **team:** keep a line-up with its team past a feed round and through a correction ([#7157](https://github.com/CourtHive/competition-factory/issues/7157)) ([ad076c8](https://github.com/CourtHive/competition-factory/commit/ad076c8d39022438467905fa06a1a96e0bc9348e))
+
+
+### Performance
+
+* **outcome:** plan a drawn result where no winner advances ([#7137](https://github.com/CourtHive/competition-factory/issues/7137)) ([0cf7fe0](https://github.com/CourtHive/competition-factory/commit/0cf7fe095fc99d6d0ad0d33f488f13d8ad8c46b6))
+* **outcome:** plan a first-match loser's removal ([#7142](https://github.com/CourtHive/competition-factory/issues/7142)) ([3759187](https://github.com/CourtHive/competition-factory/commit/3759187e6e2dbba3eb6a237683cd4d6c3e4f37b1))
+* **outcome:** plan a winner awarded the exit an unwind leaves ([#7144](https://github.com/CourtHive/competition-factory/issues/7144)) ([fb1f5d0](https://github.com/CourtHive/competition-factory/commit/fb1f5d0c58911ceaa1ad2820647ccd8d6de8a2c2))
+* **outcome:** plan a winner taken back after an award ([#7141](https://github.com/CourtHive/competition-factory/issues/7141)) ([a85f834](https://github.com/CourtHive/competition-factory/commit/a85f834bde51ad29b3224e55da62db7b6545f656))
+* **outcome:** plan an award a withdrawn BYE sent on ([#7140](https://github.com/CourtHive/competition-factory/issues/7140)) ([cccc962](https://github.com/CourtHive/competition-factory/commit/cccc9629f7e99382b325f2b98780469313d3ab88))
+* **outcome:** plan an awarded exit's loser past a BYE ([#7143](https://github.com/CourtHive/competition-factory/issues/7143)) ([be5c7b2](https://github.com/CourtHive/competition-factory/commit/be5c7b235299c65c2457f12b36aa2b5854b0fb28))
+* **outcome:** plan more double exits taken back ([#7139](https://github.com/CourtHive/competition-factory/issues/7139)) ([35eb9d0](https://github.com/CourtHive/competition-factory/commit/35eb9d03f699c8d5263ab2df4a4b5ec23becb997))
+* **outcome:** plan two more results left to v1: no BYE propagated, and past a BYE ([#7148](https://github.com/CourtHive/competition-factory/issues/7148)) ([859eb8f](https://github.com/CourtHive/competition-factory/commit/859eb8f2e1baa4ece7b8426721c87ca10a1d01fb))
+* **outcome:** plan what a converged double exit sends on ([#7145](https://github.com/CourtHive/competition-factory/issues/7145)) ([9662b15](https://github.com/CourtHive/competition-factory/commit/9662b157b7f1fda2ff504d77bae3f3210747a12d))
+
 ## [8.4.0](https://github.com/CourtHive/competition-factory/compare/v8.3.2...v8.4.0) (2026-12-16)
 
 
