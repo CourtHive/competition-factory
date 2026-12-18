@@ -200,11 +200,12 @@ witness('clearing Qualifier 2 leaves the second lineup in the final', 'orphan-li
   enter(second);
   return { target: ['Final', 1, 1], violations: put(at(second), clear) };
 });
-witness('a deciding line copies the losing lineup over the other team', 'lineup-owner', () => {
+it('a deciding line keeps each lineup with the team seated in Qualifier 2', () => {
   fresh(PAGE_PLAYOFF, 4);
   enter(eliminator, two);
   expect(put(singles(at(qualifier))[0], two)).toEqual([]);
-  return { target: second, violations: put(singles(at(qualifier))[1], two) };
+  expect(put(singles(at(qualifier))[1], two)).toEqual([]);
+  expect(at(second).sides?.map((s) => s.lineUp?.length)).toEqual([expect.any(Number), expect.any(Number)]);
 });
 
 function reachFinal(count = 3) {
