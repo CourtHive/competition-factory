@@ -957,7 +957,7 @@ function updateMatchUpStatusAfterRemoval({
   // winningSide and carried exit codes — neither a BYE nor a TO_BE_PLAYED matchUp is
   // decided.
   targetMatchUp.matchUpStatus = (matchUpContainsBye && BYE) || TO_BE_PLAYED;
-  targetMatchUp.winningSide = undefined;
+  delete targetMatchUp.winningSide;
   // THE CLAIM LEDGER IS NOT PART OF WHAT IS BEING REMOVED. Clearing the origins is right — the exit
   // they described is gone — but this took the BYE claim ledger with them, and a ledger can hold
   // ANOTHER claimant's entry. Two double exits can each claim a BYE on one matchUp, on different
@@ -1043,7 +1043,8 @@ function updateMatchUpStatusAfterRemoval({
       : undefined;
   if (rederived) {
     targetMatchUp.matchUpStatus = rederived.matchUpStatus;
-    targetMatchUp.winningSide = rederived.winningSide;
+    if (rederived.winningSide) targetMatchUp.winningSide = rederived.winningSide;
+    else delete targetMatchUp.winningSide;
   } else if (!matchUpContainsBye && retained) {
     // Undecided, so no origin stands on it either; a winner's origin rides only on a matchUp that is an exit or a
     // BYE (ORIGIN_ON_UNDECIDED_MATCHUP). `removeDoubleExit`'s withdrawal clears it the same way.

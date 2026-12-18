@@ -930,7 +930,7 @@ export function unwoundOps(
               removesWinningSide: true,
               ...(rederived.matchUpStatus === WALKOVER
                 ? { resetsScore: true as const, score: blankScore() }
-                : { score: { scoreStringSide1: '', scoreStringSide2: '', sets: undefined } }),
+                : { score: { scoreStringSide1: '', scoreStringSide2: '' } }),
               ...(retainedAward && !stored?.winnerMatchUpId && !stored?.loserMatchUpId
                 ? { retainedExitPlanned: true as const }
                 : {}),

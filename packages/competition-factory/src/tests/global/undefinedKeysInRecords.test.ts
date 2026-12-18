@@ -42,17 +42,6 @@ import {
  * its line comes out). The list only shrinks; when it is empty, every record the engine writes is free of them.
  */
 const KNOWN: Record<string, string> = {
-  // step 2: clearing a result assigns the toBePlayed fixture, whose undefined keys come with it
-  'score.sets': 'step 2',
-  'matchUp.matchUpFormat': 'step 2',
-  'tieMatchUp.matchUpFormat': 'step 2',
-  'matchUp.sideExitProvenance': 'step 2',
-  'tieMatchUp.sideExitProvenance': 'step 2',
-  // step 3: winningSide and score set to undefined instead of deleted
-  'matchUp.winningSide': 'step 3',
-  'tieMatchUp.winningSide': 'step 3',
-  'matchUp.score': 'step 3',
-  'set.winningSide': 'step 3',
   // step 4: TEAM
   'matchUp.tieFormat': 'step 4',
   'matchUp.tieFormatId': 'step 4',

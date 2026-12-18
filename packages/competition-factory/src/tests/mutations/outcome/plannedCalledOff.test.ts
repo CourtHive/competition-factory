@@ -269,16 +269,16 @@ describe('a matchUp called off is planned as the old writer writes it', () => {
     counts[planned.planned ? 'planned' : 'elsewhere'] += 1;
   });
 
-  // the old writer's rule: a combined-points result with no winner writes the key, holding undefined; any other leaves none
+  // a result with no winner leaves no winningSide key, whatever the format
   it.each([
-    ['SET1-S:T20', 20, false],
-    ['SET1-S:P32', 16, true],
-  ])('a drawn %s result where nobody had won: winningSide key', (matchUpFormat, level, holdsKey) => {
+    ['SET1-S:T20', 20],
+    ['SET1-S:P32', 16],
+  ])('a drawn %s result where nobody had won: no winningSide key', (matchUpFormat, level) => {
     const { tournamentRecord } = mocksEngine.generateTournamentRecord({
       drawProfiles: [{ drawId: 'd', drawSize: 4, drawType: ROUND_ROBIN, matchUpFormat }],
       nonRandom: 1,
     });
-    // held by reference: a read returns a copy, which drops a key holding undefined
+    // held by reference, so the stored matchUp itself is read
     tournamentEngine.setState(tournamentRecord, false);
     const group = (tournamentRecord as any).events[0].drawDefinitions[0].structures[0].structures[0];
     const { matchUpId } = group.matchUps[0];
@@ -286,7 +286,7 @@ describe('a matchUp called off is planned as the old writer writes it', () => {
     const outcome = { matchUpStatus: COMPLETED, score };
     expect(tournamentEngine.setMatchUpStatus({ drawId: 'd', matchUpId, outcome }).success).toEqual(true);
     expect(group.matchUps[0].matchUpStatus).toEqual(COMPLETED);
-    expect('winningSide' in group.matchUps[0]).toEqual(holdsKey);
+    expect('winningSide' in group.matchUps[0]).toEqual(false);
     expect(group.matchUps[0].winningSide).toBeUndefined();
   });
 

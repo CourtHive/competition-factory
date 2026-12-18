@@ -2,7 +2,7 @@ import { buildSideExitProvenance } from '@Mutate/matchUps/matchUpStatus/sideExit
 import { producedConvergedOps, producedConvergedReason } from './producedConvergence';
 import { SINGLE_EXITS, indexed, onwardFrom, pairedFeeder } from './planShared';
 import { byeHeldProduced, byeHeldProducedOps } from './byeHeldPassage';
-import { toBePlayed } from '@Fixtures/scoring/outcomes/toBePlayed';
+import { blankScore } from '@Mutate/matchUps/outcome/plan/planShared';
 import { plannedWinnerReceipt } from './producedTarget';
 import { isDoubleExit } from '@Validators/isExit';
 import { releaseWalk } from '../unwindWalk';
@@ -208,7 +208,7 @@ export function producedAwardWriteOps(
       matchUpId,
       matchUpStatus,
       ...(winningSide ? { winningSide } : {}),
-      ...(matchUpStatus === WALKOVER ? { resetsScore: true, score: toBePlayed.score } : {}),
+      ...(matchUpStatus === WALKOVER ? { resetsScore: true, score: blankScore() } : {}),
     },
     ...(provenance ? [{ op: 'mergeSideExitProvenance' as const, matchUpId, provenance }] : []),
     { op: 'stampUpdatedAt', entity: 'matchUp', id: matchUpId },

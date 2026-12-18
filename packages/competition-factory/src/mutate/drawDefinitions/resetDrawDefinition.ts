@@ -14,7 +14,7 @@ import { MAIN, QUALIFYING, ROUND_OUTCOME, VOLUNTARY_CONSOLATION } from '@Constan
 import { DISABLE_LINKS, DRAFT_STATE, POSITION_ACTIONS } from '@Constants/extensionConstants';
 import { MISSING_DRAW_DEFINITION } from '@Constants/errorConditionConstants';
 import { BYE, TO_BE_PLAYED } from '@Constants/matchUpStatusConstants';
-import { toBePlayed } from '@Fixtures/scoring/outcomes/toBePlayed';
+import { clearResult } from '@Mutate/matchUps/score/clearResult';
 import type { MatchUpsMap } from '@Types/factoryTypes';
 import { SUCCESS } from '@Constants/resultConstants';
 import type {
@@ -460,7 +460,7 @@ function resetMatchUpScore({
     if (!removeAssignments && matchUp.matchUpStatus === BYE) {
       // BYE matchUp stays as-is when preserving assignments
     } else {
-      Object.assign(matchUp, toBePlayed);
+      clearResult(matchUp);
     }
     // A lucky draw does NOT keep its downstream positions, and the difference from the elimination
     // branch below is the whole point rather than an oversight. There is no structural slot here for
@@ -472,7 +472,7 @@ function resetMatchUpScore({
     return;
   }
 
-  if (matchUp.matchUpStatus !== BYE) Object.assign(matchUp, toBePlayed);
+  if (matchUp.matchUpStatus !== BYE) clearResult(matchUp);
 
   if (!roundNumber || roundNumber <= 1 || isRoundRobin || !matchUp.drawPositions?.length) return;
 
