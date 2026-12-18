@@ -1,5 +1,6 @@
 import { generateAndAttachLineUps } from '@Tests/testHarness/generateAndAttachLineUps';
 import { undefinedKeyPaths } from '@Tests/helpers/undefinedKeyPaths';
+import { resolveTieFormat } from '@courthive/competition-catalogue';
 import { toBePlayed } from '@Fixtures/scoring/outcomes/toBePlayed';
 import { getTournamentRecords } from '@Global/state/globalState';
 import type { MatchUpStatusUnion } from '@Types/tournamentTypes';
@@ -9,6 +10,7 @@ import mocksEngine from '@Assemblies/engines/mock';
 import { setRandomSource } from '@Tools/prng';
 
 // constants
+import { INDIVIDUAL } from '@Constants/participantConstants';
 import { DOUBLES, TEAM } from '@Constants/eventConstants';
 import {
   COMPLETED,
@@ -35,7 +37,7 @@ import {
  * step of a broad set of generations and result changes, and names each key it finds holding `undefined`.
  *
  * KNOWN lists the names the engine still writes, each with the step of the cleanup that removes it (2: one fresh
- * result clear; 3: winningSide and score deleted; 4: TEAM; 5: assignments, tallies, telemetry; 6: generators). The test fails both
+ * result clear; 3: winningSide and score deleted; 4: TEAM; 5: assignments, tallies, telemetry). The test fails both
  * ways: on a name that is not listed (a new writer), and on a listed name that no longer appears (a fixed writer, so
  * its line comes out). The list only shrinks; when it is empty, every record the engine writes is free of them.
  */
@@ -63,15 +65,6 @@ const KNOWN: Record<string, string> = {
   'initialAssignment.qualifier': 'step 5',
   'value.entryStatus': 'step 5',
   'value.replaceWithBye': 'step 5',
-  // step 6: generator literals
-  'drawDefinition.matchUpType': 'step 6',
-  'drawDefinition.processCodes': 'step 6',
-  'event.category': 'step 6',
-  'event.gender': 'step 6',
-  'event.tieFormat': 'step 6',
-  'structure.matchUpFormat': 'step 6',
-  'structure.structureAbbreviation': 'step 6',
-  'tieMatchUp.processCodes': 'step 6',
 };
 
 const seen = new Map<string, { step: string; path: string }>();
@@ -313,6 +306,35 @@ function doublesAndQualifying() {
   }
 }
 
+/** Events and draws built through the engine API, as a client builds them, rather than by mocksEngine. */
+function engineBuilt() {
+  generate('participants and a TEAM event', {
+    participantsProfile: { participantsCount: 16 },
+    eventProfiles: [
+      {
+        eventId: 'e-team',
+        eventType: TEAM,
+        tieFormat: resolveTieFormat('DOMINANT_DUO'),
+        participantsProfile: { participantsCount: 8 },
+      },
+    ],
+  });
+  const participantIds = tournamentEngine
+    .getParticipants({ participantFilters: { participantTypes: [INDIVIDUAL] } })
+    .participants.slice(0, 8)
+    .map((participant: any) => participant.participantId);
+  step('add a singles event', () =>
+    tournamentEngine.addEvent({ event: { eventId: 'e-singles', eventName: 'Singles' } }),
+  );
+  step('enter the singles event', () => tournamentEngine.addEventEntries({ eventId: 'e-singles', participantIds }));
+  for (const eventId of ['e-singles', 'e-team']) {
+    const { drawDefinition } = step(`generate a draw for ${eventId}`, () =>
+      tournamentEngine.generateDrawDefinition({ eventId, drawSize: 8 }),
+    );
+    step(`add the draw for ${eventId}`, () => tournamentEngine.addDrawDefinition({ eventId, drawDefinition }));
+  }
+}
+
 afterEach(() => setRandomSource());
 
 describe('undefinedKeyPaths', () => {
@@ -342,6 +364,7 @@ it('every key the engine writes holding undefined is a known one, and every know
   roundRobin();
   teams();
   doublesAndQualifying();
+  engineBuilt();
 
   const describeSeen = (name: string) => `${name} (first at "${seen.get(name)?.step}": ${seen.get(name)?.path})`;
   const unknown = [...seen.keys()]
