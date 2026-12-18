@@ -3,11 +3,17 @@ import { walks } from '@Tests/testHarness/outcome/drawTransitions';
 import { getTournamentRecords } from '@Global/state/globalState';
 import mocksEngine from '@Assemblies/engines/mock';
 import engine from '@Engines/syncEngine';
-import { expect, it } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
 
 // constants and types
-import { CONTAINER, PLAYOFF, ROUND_ROBIN_WITH_PLAYOFF } from '@Constants/drawDefinitionConstants';
-import { TO_BE_PLAYED } from '@Constants/matchUpStatusConstants';
+import {
+  CONTAINER,
+  FEED_IN_CHAMPIONSHIP,
+  OLYMPIC,
+  PLAYOFF,
+  ROUND_ROBIN_WITH_PLAYOFF,
+} from '@Constants/drawDefinitionConstants';
+import { DEFAULTED, RETIRED, TO_BE_PLAYED } from '@Constants/matchUpStatusConstants';
 import type { Tournament } from '@Types/tournamentTypes';
 
 const drawId = 'forward-seats';
@@ -79,3 +85,84 @@ it.each(walks)('checks stored arrivals in %s %i/%i, %s', (drawType, drawSize, pa
   expect(placed).toBe(groups);
   expect(ready(stored)).toHaveLength(0);
 });
+
+// A declined consolation is recorded on the BYE. The losing player is no longer owed a seat.
+// Keep setup and the evidence of an actual decline outside the expected failure.
+describe.each([
+  {
+    seed: 16,
+    drawType: FEED_IN_CHAMPIONSHIP,
+    drawSize: 8,
+    participantsCount: 7,
+    source: 'Main',
+    roundPosition: 4,
+    receiving: 'Consolation',
+    drawPosition: 7,
+    outcome: {
+      winningSide: 1,
+      matchUpStatus: RETIRED,
+      sideStatusCodes: { 2: 'RJ' },
+      score: { sets: [{ setNumber: 1, side1Score: 6, side2Score: 2, winningSide: 1 }] },
+    },
+  },
+  {
+    seed: 32,
+    drawType: OLYMPIC,
+    drawSize: 32,
+    participantsCount: 29,
+    source: 'East',
+    roundPosition: 6,
+    receiving: 'West',
+    drawPosition: 6,
+    outcome: { winningSide: 2, matchUpStatus: DEFAULTED, sideStatusCodes: { 1: 'DM' } },
+  },
+])(
+  '$drawType declined consolation',
+  ({ seed, drawType, drawSize, participantsCount, source, roundPosition, receiving, drawPosition, outcome }) => {
+    let violations: ReturnType<typeof drawInvariants>;
+    beforeAll(() => {
+      const raw = () => Object.values(getTournamentRecords())[0] as Tournament;
+      const structure = (name: string) => {
+        const s = raw().events![0].drawDefinitions![0].structures!.find((s) => s.structureName === name);
+        if (!s || s.structureType === CONTAINER) throw Error(name);
+        return s;
+      };
+      const seat = () => structure(receiving).positionAssignments!.find((a) => a.drawPosition === drawPosition)!;
+      const generated = mocksEngine.generateTournamentRecord({
+        drawProfiles: [{ drawId, drawType, drawSize, participantsCount }],
+        nonRandom: seed,
+        setState: true,
+      });
+      expect(generated.success).toBe(true);
+      checked();
+      const matchUpId = structure(source).matchUps!.find(
+        (m) => m.roundNumber === 1 && m.roundPosition === roundPosition,
+      )!.matchUpId;
+      const result = engine.setMatchUpStatus({ drawId, matchUpId, outcome, propagateExitStatus: false });
+      expect(result.success).toBe(true);
+      const before = structuredClone(checked());
+      const participantId = seat().participantId;
+      expect(participantId).toBeTruthy();
+      const removed = engine.removeDrawPositionAssignment({
+        drawId,
+        structureId: structure(receiving).structureId,
+        drawPosition,
+        replaceWithBye: true,
+      });
+      expect(removed.success).toBe(true);
+      violations = drawInvariants(raw(), before);
+      expect(seat()).toMatchObject({
+        bye: true,
+        disableLinks: true,
+        declinedParticipantId: participantId,
+        declinedMatchUpId: matchUpId,
+      });
+      expect(seat().participantId).toBeUndefined();
+      expect(violations.filter((v) => v.rule !== 'loser-seat' || v.matchUpId !== matchUpId)).toEqual([]);
+    });
+
+    it.fails('does not report a missing loser after the player declined the seat', () => {
+      expect(violations).toEqual([]);
+    });
+  },
+);
