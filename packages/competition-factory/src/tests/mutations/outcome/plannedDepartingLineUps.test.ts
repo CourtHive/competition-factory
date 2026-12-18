@@ -188,3 +188,39 @@ it('keeps both advances when releasing a lineup past a BYE', () => {
   const backdraw = structures().find((s) => s.structureName === 'Backdraw');
   expect(matchUpsOf(backdraw)!.find((m) => m.roundNumber === 3)?.drawPositions).toEqual([3, 4]);
 });
+
+it('drops a legacy empty winner when a held award and a BYE advance to the same matchUp', () => {
+  const call = prepareCall(() => {
+    mocksEngine.generateTournamentRecord({
+      policyDefinitions: { [POLICY_TYPE_PROGRESSION]: { doubleExitPropagateBye: false } },
+      drawProfiles: [{ drawType: DOUBLE_ELIMINATION, drawSize: 8, participantsCount: 6, drawId }],
+      nonRandom: 20072949,
+      setState: true,
+    });
+    const main = structures().find((s) => s.structureName === 'Main');
+    const at = (round: number, position: number) => ({
+      drawId,
+      propagateExitStatus: false,
+      allowChangePropagation: false,
+      matchUpId: matchUpsOf(main)!.find((m) => m.roundNumber === round && m.roundPosition === position)!.matchUpId,
+    });
+    expect(engine.setMatchUpStatus({ ...at(1, 2), outcome: { winningSide: 1 } }).success).toBe(true);
+    expect(
+      engine.setMatchUpStatus({ ...at(2, 1), outcome: { matchUpStatus: DEFAULTED, winningSide: 1 } }).success,
+    ).toBe(true);
+    return { ...at(1, 3), outcome: { matchUpStatus: DOUBLE_WALKOVER } };
+  });
+  const landing = (drawStructures: ReturnType<typeof structures>) =>
+    matchUpsOf(drawStructures.find((s) => s.structureName === 'Backdraw'))!.find((m) => m.roundNumber === 3)!;
+  // Frozen draw 57723 predates empty-key removal. Recreate its own, valueless property on the saved input.
+  const saved = landing(call.prepared.events![0].drawDefinitions![0].structures!);
+  Object.defineProperty(saved, 'winningSide', { configurable: true, enumerable: true, writable: true });
+  expect(Object.hasOwn(saved, 'winningSide')).toBe(true);
+  const whole = vi.spyOn(recording, 'recordWholeCall');
+  const actual = playCall(call);
+  expect(actual.result.success).toBe(true);
+  expect(whole).not.toHaveBeenCalled();
+  const received = landing(structures());
+  expect(received.drawPositions).toEqual([2, 7]);
+  expect(Object.hasOwn(received, 'winningSide')).toBe(false);
+});

@@ -1088,6 +1088,7 @@ function heldLoserOps(view: OutcomeView, frame: SeatFrame, held: HeldLoser): Out
             op: 'setMatchUpDrawPositions' as const,
             matchUpId: held.onward.awarded.next.matchUpId,
             drawPositions: held.onward.awarded.next.drawPositions,
+            placesAwardee: true as const,
             advancesThroughBye: true as const,
             announcesEvent: true as const,
           },
