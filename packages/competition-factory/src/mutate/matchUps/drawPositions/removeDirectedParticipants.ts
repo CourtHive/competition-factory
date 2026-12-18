@@ -183,7 +183,8 @@ export function withdrawDirectedPositions(params: RemoveDirectedParticipantsArgs
   // inert, which is what `removeOnwardLoserPlacements` is already looking for.
   const withdrawnExits = withdrawProducedExits({
     mappedMatchUps: matchUpsMap?.mappedMatchUps,
-    sourceMatchUpId: matchUpId,
+    // A deciding line can reverse its dual. The dual produced the exit and owns its onward award.
+    sourceMatchUpId: params.matchUpTieId ?? matchUpId,
     drawDefinition,
   });
   applyWithdrawnExits({ withdrawnExits, tournamentRecord, drawDefinition, matchUpsMap, event });
