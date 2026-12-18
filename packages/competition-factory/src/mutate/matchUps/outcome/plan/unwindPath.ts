@@ -877,10 +877,17 @@ export function unwoundOps(
   route: Route | undefined,
   drawDefinition?: DrawDefinition,
   retainOccupiedAward = route === CLEAR_SCORE,
+  handledSeats?: WinnerLoserSeat[],
 ): { ops: OutcomeOp[]; reannounced: OutcomeOp[]; seatPrograms: OutcomeOp[][] } {
   if ((route !== CLEAR_SCORE && route !== 'winner') || !isDoubleExit(view.existing.matchUpStatus))
     return { ops: [], reannounced: [], seatPrograms: [] };
-  const ownPrograms = standingReservationPrograms({ view, request, route });
+  const ownPrograms = handledSeats
+    ? new Map<number, OutcomeOp[]>(
+        (view.targets.unwindLoserSeats ?? []).flatMap(({ loserSeat }, index) =>
+          loserSeat && handledSeats.includes(loserSeat) ? [[index, []] as [number, OutcomeOp[]]] : [],
+        ),
+      )
+    : standingReservationPrograms({ view, request, route });
   const levels =
     unwoundPath(view, request.matchUpId, drawDefinition, retainOccupiedAward, route === CLEAR_SCORE, ownPrograms) ?? [];
   const retainedAward =
