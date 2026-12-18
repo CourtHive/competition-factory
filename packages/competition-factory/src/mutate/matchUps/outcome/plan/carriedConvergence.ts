@@ -1,7 +1,11 @@
 import { blankScore, SINGLE_EXITS, carriedStatus, indexed, isSettleWrite, sideOf } from './planShared';
 import { producedTarget, producedTargetOps, producedTargetReason } from './producedTarget';
+import { commitAssignedLineUp } from '@Mutate/matchUps/lineUps/commitAssignedLineUp';
+import { firstClassOrExtension } from '@Helpers/extensions/firstClassOrExtension';
+import { ensuredDualSides } from '@Mutate/matchUps/lineUps/ensureSideLineUps';
 import { carriedExitStatus } from '@Helpers/drawTopology/sideExitProvenance';
 import { keyDirectLoserReceipt } from '@Query/matchUps/exitReceiptSides';
+import { matchUpsOf } from '@Helpers/drawTopology/structureMembers';
 import { releaseWalk } from '../unwindWalk';
 import { walkChain } from './byeChain';
 import {
@@ -14,6 +18,7 @@ import type { AbstainReason, ByeWalk, DirectionPlan, MatchUpWrite, OutcomeReques
 import type { DrawDefinition, MatchUpStatusUnion, Score } from '@Types/tournamentTypes';
 import type { ProducedTarget, RetainedRelayReservation } from './producedTarget';
 import { DOUBLE_WALKOVER, RETIRED } from '@Constants/matchUpStatusConstants';
+import { LINEUPS } from '@Constants/extensionConstants';
 import type { HydratedMatchUp } from '@Types/hydrated';
 import type { OutcomeOp } from '../ops';
 
@@ -324,5 +329,25 @@ export function convergedOps(
     request.matchUpId,
     write.matchUpStatus as MatchUpStatusUnion,
   );
-  return ops;
+  if (!view.isTeam || !drawDefinition || !loser?.arrives) return ops;
+
+  // The assignment has already numbered both sides and replaced the arriving team's line-up
+  // when setMatchUpState ensures the landing dual. Project that assignment on a private copy.
+  const entry = indexed(view, convergence.matchUpId);
+  const structure = drawDefinition.structures?.find((s) => s.structureId === entry?.structureId);
+  const stored = matchUpsOf(structure)?.find((m) => m.matchUpId === convergence.matchUpId);
+  if (!stored || !entry?.sides?.length) return undefined;
+  const lineUps = firstClassOrExtension({ element: drawDefinition, attribute: 'lineUps', name: LINEUPS });
+  const assigned = { ...stored, sides: stored.sides?.map((side) => ({ ...side })) };
+  commitAssignedLineUp(assigned, convergence.sideNumber, lineUps?.[loser.participantId]);
+  // A lone position leaves the other side unnumbered in the pre-arrival view.
+  const contextSides = entry.sides.map((side, index) => ({
+    ...side,
+    sideNumber: side.sideNumber ?? index + 1,
+    ...(side.drawPosition === loserTargetDrawPosition ? { participantId: loser.participantId } : {}),
+  }));
+  const ensuredSides = ensuredDualSides({ contextSides, rawSides: assigned.sides, lineUps });
+  return ops.map((op) =>
+    op.op === 'setMatchUpResult' && op.matchUpId === convergence.matchUpId ? { ...op, ensuredSides } : op,
+  );
 }

@@ -106,7 +106,7 @@ import {
 } from './plan/directionOps';
 
 // constants and types
-import { DEFAULTED, TO_BE_PLAYED, WALKOVER } from '@Constants/matchUpStatusConstants';
+import { ABANDONED, DEFAULTED, IN_PROGRESS, TO_BE_PLAYED, WALKOVER } from '@Constants/matchUpStatusConstants';
 import { DOUBLE_ELIMINATION, LUCKY_DRAW } from '@Constants/drawDefinitionConstants';
 import type { DrawDefinition, Score } from '@Types/tournamentTypes';
 import type { OutcomeOp } from './ops';
@@ -152,6 +152,17 @@ const luckyDoubleExit = ({ view, request }: Pick<PlanArgs, 'view' | 'request'>):
 const unstampedDoubleExit = ({ view, request, route }: Pick<PlanArgs, 'view' | 'request' | 'route'>): boolean =>
   satisfiedDoubleExit(view, request, route) && !view.existing.scoredTime;
 
+function openForSingleExit({ view, direction }: ExitReasonArgs): boolean {
+  const { matchUpStatus, winningSide } = view.existing;
+  if (winningSide) return false;
+  if (matchUpStatus === TO_BE_PLAYED) return true;
+  if (matchUpStatus !== IN_PROGRESS && matchUpStatus !== ABANDONED) return false;
+  // A loser kept out of a FIRST_MATCHUP feed leaves a BYE. Sending the opponent through it can
+  // delete an undefined winningSide left by a correction, which the planned advance preserves.
+  const loser = direction?.loser;
+  return !(loser?.bye && !loser.arrives && view.targets.loserTargetSeat?.opponentHeld);
+}
+
 /**
  * an exit is planned only as a single WALKOVER, DEFAULTED or RETIRED entered with a winner on a matchUp that holds
  * no result, whose loser carries nothing on: `propagateExitStatus` off, or on with nothing to carry (no loser link, or a
@@ -189,7 +200,7 @@ function exitReason(args: ExitReasonArgs): AbstainReason | SeatObligation | unde
   if (view.line) return lineExitReason(view, write);
   if (route !== 'winner' || !write?.winningSide || !SINGLE_EXITS.has(write.matchUpStatus)) return 'exit';
   if (request.matchUpStatus !== write.matchUpStatus) return 'exit';
-  if (existing.matchUpStatus !== TO_BE_PLAYED || existing.winningSide) return 'exit';
+  if (!openForSingleExit(args)) return 'exit';
   if (write.matchUpStatus === DEFAULTED && view.draw.defaultProcessCodes) return 'exit';
   const loser = direction?.loser;
   // a final's exit that does not propagate is directed into its Decider as a played result is (BATCH 1, A2); one that
