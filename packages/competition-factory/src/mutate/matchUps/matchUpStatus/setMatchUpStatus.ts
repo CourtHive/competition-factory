@@ -1,4 +1,5 @@
 import { changedProvenanceRefusal, unmigratedProvenanceRefusal } from '@Mutate/matchUps/outcome/provenanceWrite';
+import { progressExitStatus, type CarriedExitContext } from '@Mutate/matchUps/drawPositions/progressExitStatus';
 import { callStatusReasons, readStatusReasonsInput } from '@Mutate/matchUps/matchUpStatus/sideStatusCodes';
 import { recordSettleEvent, withoutSettleTelemetry } from '@Mutate/matchUps/matchUpStatus/settleTelemetry';
 import { inheritedMatchUpFormat, inheritedMatchUpType } from '@Query/hierarchical/inheritedMatchUpFormat';
@@ -10,15 +11,15 @@ import { lapsingDeclines, type DeclinedSeat } from '@Query/drawDefinition/positi
 import { withoutZeroZeroTiebreak } from '@Helpers/matchUpFormatCode/setRules/tiebreakSetShape';
 import { levelDualDecisionRefusal } from '@Mutate/matchUps/matchUpStatus/levelDualDecision';
 import { changedMatchUps, readBefore } from '@Mutate/matchUps/outcome/plan/recordedDiff';
+import { roundOutcomeRefusal } from '@Mutate/matchUps/matchUpStatus/roundOutcomeRefusal';
+import { resolveScoreDomain, scoreDomainViolation } from '@Scoring/analysis/scoreDomain';
 import { removeAssignment } from '@Mutate/drawDefinitions/removeDrawPositionAssignment';
 import { resolveTournamentRecords } from '@Helpers/parameters/resolveTournamentRecords';
 import { matchUpHoldsScheduling } from '@Query/matchUps/scheduling/byeTargetScheduling';
-import { progressExitStatus, type CarriedExitContext } from '@Mutate/matchUps/drawPositions/progressExitStatus';
 import { unstampedResults } from '@Mutate/matchUps/matchUpStatus/reconcileScoredTimes';
 import { checkRequiredParameters } from '@Helpers/parameters/checkRequiredParameters';
 import { forceProvenanceWrite } from '@Mutate/matchUps/outcome/forceProvenanceWrite';
 import { getDeciderSnapshot } from '@Mutate/matchUps/matchUpStatus/reconcileDecider';
-import { missingRoundNumberRefusal } from '@Mutate/matchUps/matchUpStatus/missingRoundNumberRefusal';
 import { settleAfterWrite } from '@Mutate/matchUps/matchUpStatus/settleAfterWrite';
 import { resolveTieFormat } from '@Query/hierarchical/tieFormats/resolveTieFormat';
 import { matchUpWillNeverBePlayed } from '@Helpers/scheduling/schedulePredicates';
@@ -63,13 +64,6 @@ import {
 } from '@Global/state/globalState';
 
 // constants and types
-import { resolveScoreDomain, scoreDomainViolation } from '@Scoring/analysis/scoreDomain';
-import {
-  INVALID_SCORE,
-  INVALID_VALUES,
-  INVALID_WINNING_SIDE,
-  SETTLE_BOUND_REACHED,
-} from '@Constants/errorConditionConstants';
 import { DrawDefinition, Event, MatchUp, Set as SetType, Structure, Tournament } from '@Types/tournamentTypes';
 import { POLICY_TYPE_SCORING, POLICY_TYPE_ROUND_ROBIN_TALLY } from '@Constants/policyConstants';
 import type { CopyFinish, RecordCopy } from '@Mutate/matchUps/outcome/types';
@@ -77,6 +71,12 @@ import { DRAW_DEFINITION, MATCHUP_ID } from '@Constants/attributeConstants';
 import { SCHEDULE_PRESERVED_ON_EXIT } from '@Constants/scheduleConstants';
 import { COMPLETED } from '@Constants/matchUpStatusConstants';
 import { TEAM } from '@Constants/matchUpTypes';
+import {
+  INVALID_SCORE,
+  INVALID_VALUES,
+  INVALID_WINNING_SIDE,
+  SETTLE_BOUND_REACHED,
+} from '@Constants/errorConditionConstants';
 import {
   MatchUpOutcome,
   MatchUpsMap,
@@ -231,9 +231,9 @@ function setResolvedMatchUpStatus(params: SetMatchUpStatusArgs, tournamentRecord
     const refusal = unmigratedProvenanceRefusal(callMatchUp);
     if (refusal) return decorateResult({ result: { error: refusal.error }, info: refusal.info, stack });
   }
-  // the cascade's targets need every round-outcome matchUp's roundNumber; a record without one is refused unwritten
-  const roundNumberRefusal = missingRoundNumberRefusal(drawDefinition);
-  if (roundNumberRefusal) return roundNumberRefusal;
+  // The cascade needs a valid round index before the first write.
+  const roundRefusal = roundOutcomeRefusal(drawDefinition);
+  if (roundRefusal) return roundRefusal;
   // a result whose loser declined the consolation (their seat replaced with a BYE) lapses that decline when it is
   // cleared or its winner changes: the BYE is removed and the seat's links re-enabled, then the result is entered in
   // the same pass; a refusal restores the draw from a copy taken first, so it writes nothing (every pipeline alike)
