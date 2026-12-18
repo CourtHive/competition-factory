@@ -9,10 +9,12 @@ import engine from '@Engines/syncEngine';
 import { setClock } from '@Tools/clock';
 
 // constants and types
+import type { MatchUp } from '@Types/tournamentTypes';
 import { DOUBLE_ELIMINATION, FEED_IN_CHAMPIONSHIP } from '@Constants/drawDefinitionConstants';
 import { COMPLETED, TO_BE_PLAYED, WALKOVER } from '@Constants/matchUpStatusConstants';
 import { SINGLES, TEAM } from '@Constants/matchUpTypes';
 import {
+  CANNOT_CHANGE_WINNING_SIDE,
   DRAW_POSITION_ASSIGNED,
   INCOMPATIBLE_MATCHUP_STATUS,
   INVALID_MATCHUP_STATUS,
@@ -117,6 +119,29 @@ describe.each([
     onward().drawPositions = [...carried().drawPositions!, ...(third ? [other] : [])].sort((a, b) => a - b);
     return structuredClone(record());
   }
+
+  it.each([false, true])('keeps the refused semifinal separate from the saved record (force %s)', (force) => {
+    const saved = damaged();
+    expect(engine.setState(saved, false).success).toBe(true);
+    const before = structuredClone(record());
+    const semifinal = at('Main', 2, 2);
+    const result = engine.setMatchUpStatus({
+      matchUpId: semifinal.matchUpId,
+      outcome: { winningSide: 2 },
+      propagateExitStatus: false,
+      allowChangePropagation: false,
+      drawId,
+      force,
+    });
+    expect(result.error).toEqual(CANNOT_CHANGE_WINNING_SIDE);
+    const returned = result.context?.matchUp as MatchUp;
+    expect(returned).toStrictEqual(semifinal);
+    returned.notes = 'changed by the caller';
+    returned.tieMatchUps![0].notes = 'changed line';
+    returned.drawPositions!.reverse();
+    expect(record()).toStrictEqual(before);
+    expect(saved).toStrictEqual(before);
+  });
 
   it.each([
     { label: 'a third placement', id: siblingLine, outcome: score, error: DRAW_POSITION_ASSIGNED, third: false },
