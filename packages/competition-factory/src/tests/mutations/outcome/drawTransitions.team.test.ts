@@ -329,7 +329,7 @@ describe.each([6, 7])('playoff placement with BYEs in groups of four, %i teams',
   beforeAll(() => {
     placed = position(count).length;
   });
-  it.fails('places every ranked team', () => expect(placed).toBe(count));
+  it('places every ranked team', () => expect(placed).toBe(count));
 });
 
 it('detects a wrong tally and duplicate positions without changing the stored record', () => {
