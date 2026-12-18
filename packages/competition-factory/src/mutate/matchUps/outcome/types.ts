@@ -475,7 +475,7 @@ export type Route =
 export type MatchUpWrite = {
   /** The v1 write resets the result through the shared fixture. */
   resetsScore?: true;
-  /** The v1 write assigns an own undefined winner. */
+  /** The v1 write removes the winner. */
   removesWinningSide?: true;
   matchUpStatus?: MatchUpStatusUnion;
   winningSide?: number;

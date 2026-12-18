@@ -72,7 +72,6 @@ export function generateTieMatchUpScore(params: GenerateTieMatchUpScoreArgs): Ti
   const set: { side1Score: number; side2Score: number; winningSide?: number } = {
     side1Score: sideScores[0],
     side2Score: sideScores[1],
-    winningSide: undefined,
   };
   const scoreStringSide1 = sideScores.join(separator);
   const scoreStringSide2 = sideScores.slice().reverse().join(separator);

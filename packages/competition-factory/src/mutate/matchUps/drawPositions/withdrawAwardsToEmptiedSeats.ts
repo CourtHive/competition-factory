@@ -60,7 +60,7 @@ export function withdrawAwardsToEmptiedSeats({
       structureId,
     });
     if (stands) continue;
-    matchUp.winningSide = undefined;
+    delete matchUp.winningSide;
     withdrawn.push(matchUp);
     // ...and so does the BYE the award sent over its loser link for a loser who is nobody: a pending exit sends
     // nothing there (census A1 wave 4, COMPASS 32/27 21081040: `anUndoneAwardTakesBackItsLoserSeatBye`)

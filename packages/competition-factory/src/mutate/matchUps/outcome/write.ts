@@ -50,9 +50,7 @@ const NON_PROGRESS = new Set<string>([AWAITING_RESULT, SUSPENDED, INCOMPLETE]);
 function applyScoreAndStatus(args: WriteArgs, request: OutcomeRequest, view: OutcomeView): MatchUpWrite {
   const { existing } = view;
   const blank = args.matchUpStatus === WALKOVER || args.matchUpStatus === DOUBLE_WALKOVER || !!args.removeScore;
-  const score = blank
-    ? { scoreStringSide1: '', scoreStringSide2: '', sets: undefined }
-    : (args.score ?? existing.score);
+  const score = blank ? { scoreStringSide1: '', scoreStringSide2: '' } : (args.score ?? existing.score);
   let matchUpStatus = args.matchUpStatus ?? (blank ? TO_BE_PLAYED : existing.matchUpStatus);
   // a write keeps the format stored on the matchUp (a clear included) and writes a new one if given
   const matchUpFormat = request.matchUpFormat ?? existing.ownMatchUpFormat;

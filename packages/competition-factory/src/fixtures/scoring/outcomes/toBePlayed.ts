@@ -8,7 +8,6 @@ export const toBePlayed = {
   score: {
     scoreStringSide1: '',
     scoreStringSide2: '',
-    sets: undefined,
   },
   matchUpFormat: undefined,
   winningSide: undefined,

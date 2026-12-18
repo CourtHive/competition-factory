@@ -35,7 +35,7 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-it('clearing retains caller score and status-code identity in the stored record', () => {
+it('clearing writes a blank score of its own and no status codes in the stored record', () => {
   vi.useFakeTimers({ toFake: ['Date'] });
   vi.setSystemTime(new Date('2026-11-08T12:00:00.000Z'));
 
@@ -67,6 +67,8 @@ it('clearing retains caller score and status-code identity in the stored record'
   expect(result.success).toBe(true);
   expect(counter.calls).toBe(0);
   expect(stored.matchUpStatus).toBe(toBePlayed.matchUpStatus);
-  expect(stored.score).toBe(score);
+  // a clear writes a blank score of the matchUp's own, never the caller's or the fixture's object
+  expect(stored.score).toEqual(score);
+  expect(stored.score).not.toBe(score);
   expect(Object.hasOwn(stored, 'matchUpStatusCodes')).toBe(false);
 });
