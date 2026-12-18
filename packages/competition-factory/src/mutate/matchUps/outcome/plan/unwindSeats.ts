@@ -352,7 +352,7 @@ function carrierSentOn(
   byeMatchUp: HydratedMatchUp,
   drawPosition: number,
   withdrawn: Set<string>,
-  clearOnly: boolean,
+  pending: 'clear' | 'returningCarrier' | undefined,
 ): CarrierSentOn | undefined {
   const rederived = carriedOpposite(byeMatchUp, drawPosition);
   const side = byeMatchUp.sides?.find((candidate) => candidate.drawPosition !== drawPosition);
@@ -386,14 +386,17 @@ function carrierSentOn(
   const carrierSide = at ? sideOfCarrier(at) : undefined;
   if (!at || (carrierSide !== 1 && carrierSide !== 2) || !carries(at)) return undefined;
   if (at.matchUpStatus !== rederived.matchUpStatus) return undefined;
-  // A pending exit over a vacancy has no awardee to take back. Only the carrier returns home.
-  if (
-    clearOnly &&
-    !at.winningSide &&
-    !at.sides?.some((other) => other.drawPosition !== carrier && (other.bye || other.participantId || other.qualifier))
-  ) {
+  // A clear returns a lone carrier or takes back its award. Reusing the passage for a new loser
+  // requires a pending exit with its original scored time and no advance beyond the landing.
+  if (pending === 'returningCarrier' && (at.winningSide || !at.schedule?.scoredTime)) return undefined;
+  if (pending && !at.winningSide) {
+    if (
+      at.sides?.some((other) => other.drawPosition !== carrier && (other.bye || other.participantId || other.qualifier))
+    )
+      return undefined;
     const onward = indexed(view, at.winnerMatchUpId);
-    if (!onward || !positionsOf(onward).includes(carrier)) return { rederived, carrier, relays, landing: at };
+    if (onward && positionsOf(onward).includes(carrier)) return undefined;
+    return { rederived, carrier, relays, landing: at };
   }
   if (at.winningSide !== 3 - carrierSide) return undefined;
   const awardee = at.sides?.find((candidate) => candidate.sideNumber !== carrierSide);
@@ -881,7 +884,7 @@ function unplacedByeSeatOps(
 function unwoundSeatProgram(
   view: OutcomeView,
   loserSeat: WinnerLoserSeat,
-  placedBye: boolean,
+  placedBye: boolean | 'returningCarrier',
   withdrawn: Set<string> = new Set(),
   released: Set<number> = new Set(),
   cascaded = false,
@@ -935,8 +938,8 @@ function unwoundSeatProgram(
   // ...or a carrier the BYE sent on into the next matchUp, whom v1 releases back out of it, the carry with them, and the
   // loser then arrives beside the carry and is awarded it (`carrierSentOn`, `unwoundAwardOps`)
   const singleClear = clearOnly && !view.isTeam;
-  const sentOn =
-    relayed || rederived ? undefined : carrierSentOn(view, byeMatchUp, drawPosition, withdrawn, singleClear);
+  const pending = singleClear ? 'clear' : placedBye === 'returningCarrier' ? placedBye : undefined;
+  const sentOn = relayed || rederived ? undefined : carrierSentOn(view, byeMatchUp, drawPosition, withdrawn, pending);
   if (!relayed && !rederived && !sentOn && Object.keys(byeMatchUp.sideExitProvenance ?? {}).length) return undefined;
   // the BYE beside another (two paired double exits' loser seats): the standing BYE then advances the freed seat
   if (seat.opponentBye)

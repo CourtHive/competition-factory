@@ -475,6 +475,7 @@ export function unwindWalk({
   seats,
   visits,
   settleReleased,
+  reopens,
 }: {
   settleReleased?: boolean;
   inContextDrawMatchUps: HydratedMatchUp[];
@@ -483,9 +484,18 @@ export function unwindWalk({
   seats: UnwindSeat[];
   /** filled with the matchUps whose every visit v1 makes with no event (`Sim.named`) */
   visits?: { unnamed: Set<string> };
+  /** The caller separately certifies and withdraws this final's linked advance. */
+  reopens?: string;
 }): OutcomeOp[][] | undefined {
   const sim = simulation(drawDefinition, inContextDrawMatchUps, propagatesBye);
   if (settleReleased) sim.silent = new Set();
+  if (reopens) {
+    const final = sim.byId.get(reopens);
+    if (!final?.roundNumber) return undefined;
+    const round = sim.byStructure.get(final.structureId)?.filter((m) => m.roundNumber === final.roundNumber);
+    if (round?.length !== 1 || !sim.winnerLinkRounds.delete(roundKey(final.structureId, final.roundNumber)))
+      return undefined;
+  }
   for (const [segment, { structureId, drawPosition }] of seats.entries()) {
     sim.segment = segment;
     if (!clearSeat(sim, structureId, drawPosition, true)) return undefined;
