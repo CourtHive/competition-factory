@@ -23,6 +23,7 @@ import {
   WALKOVER,
 } from '@Constants/matchUpStatusConstants';
 import {
+  ADAPTIVE,
   COMPASS,
   CURTIS_CONSOLATION,
   DOUBLE_ELIMINATION,
@@ -241,7 +242,39 @@ function roundRobin() {
   groupMatchUps.forEach((m: any) => setStatus('clear a group matchUp', drawIds[0], m.matchUpId, toBePlayed));
 }
 
+function linkedTeams() {
+  const drawId = 'test-transitions';
+  const tieFormat = resolveTieFormat('DOMINANT_DUO');
+  const profile = { drawId, eventType: TEAM, drawSize: 8, tieFormat };
+  const east = (position: number) =>
+    matchUps({ matchUpTypes: [TEAM] }).find(
+      (m: any) => m.structureName === 'East' && m.roundNumber === 1 && m.roundPosition === position,
+    );
+  generate('TEAM adaptive feed', {
+    drawProfiles: [{ ...profile, drawType: ADAPTIVE, participantsCount: 7 }],
+    nonRandom: 400101,
+  });
+  step('attach adaptive line-ups', () =>
+    generateAndAttachLineUps(tournamentEngine, { useDefaultEventRanking: true, drawId }),
+  );
+  step('propagate the East walkover', () =>
+    tournamentEngine.setMatchUpStatus({
+      drawId,
+      matchUpId: east(2).matchUpId,
+      outcome: { winningSide: 1, matchUpStatus: WALKOVER },
+      propagateExitStatus: true,
+    }),
+  );
+
+  generate('TEAM without default line-ups', {
+    drawProfiles: [{ ...profile, drawType: COMPASS, participantsCount: 8 }],
+    nonRandom: 400101,
+  });
+  setStatus('score East without line-ups', drawId, east(1).matchUpId, { winningSide: 1 });
+}
+
 function teams() {
+  linkedTeams();
   const { drawIds } = generate('TEAM4', { drawProfiles: [{ drawSize: 4, eventType: TEAM }] });
   const drawId = drawIds[0];
   // a tieMatchUp is scored only between assigned players
