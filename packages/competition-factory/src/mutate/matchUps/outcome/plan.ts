@@ -218,12 +218,11 @@ function plannedExitReason(args: PlanArgs): ReturnType<typeof exitReason> {
   const { view, request, route } = args;
   if (view.drawType !== LUCKY_DRAW || view.isTeam || !bareResultRequest(request)) return 'exit';
   if (satisfiedDoubleExit(view, request, route)) return undefined;
-  // The writer scores a fresh double exit before doubleExitAdvancement returns. A correction
-  // can reach this builder on a projected open match after removal, with removesWinningSide set.
-  const first =
+  // A lucky draw advances nobody on a double exit. This includes changing the exit and
+  // scoring it on the open match left by a removal. Giving the match a winner still owes direction.
+  const doubleExitOnly =
     route === DOUBLE_EXIT &&
-    view.existing.matchUpStatus === TO_BE_PLAYED &&
-    !args.write?.removesWinningSide &&
+    (view.existing.matchUpStatus === TO_BE_PLAYED || isDoubleExit(view.existing.matchUpStatus)) &&
     !view.existing.winningSide &&
     !request.winningSide &&
     isDoubleExit(request.matchUpStatus) &&
@@ -231,7 +230,7 @@ function plannedExitReason(args: PlanArgs): ReturnType<typeof exitReason> {
     !view.targets.loserMatchUpId &&
     !view.targets.loserLink &&
     !view.targets.byeTarget;
-  return first ? undefined : 'exit';
+  return doubleExitOnly ? undefined : 'exit';
 }
 
 /**
@@ -289,10 +288,10 @@ function abstainReasonOf(args: PlanArgs): AbstainReason | ArrivalProgram | SeatO
   const swapping = args.route === 'swap';
   // a decided result cleared while its downstream is untouched takes back what it directed (`remove-directed`)
   const removing = args.route === REMOVE_DIRECTED && !!view.existing.winningSide && !write?.winningSide;
-  // a winner cleared or changed in a WIN_RATIO structure: v1's own removal (`removeDirected`) reports the playoff
-  // structures it reaches (`connectedStructures`, a flag on the result), which v2 does not read. A dual's removal a line
-  // makes (`undecidingLineOps`) runs v1's `scoreModification`, which reports nothing: not walled
-  if ((removing || changing) && feedsOnStandings(view) && !args.asDual) return 'link';
+  // A line in a standalone group has no playoff to report. Its dual's tally is re-read below.
+  // A linked correction can return connectedStructures, and a manual dual correction can change the group tally.
+  const standaloneLine = view.draw.standsAlone && !!view.line && !!view.group;
+  if ((removing || changing) && feedsOnStandings(view) && !args.asDual && !standaloneLine) return 'link';
   // a TEAM line directs nothing, its targets being its dual's: its result removed or corrected takes back and re-enters
   // nothing (no re-entered or changed winner), its dual's tally re-read (`teamReason`)
   if (removing) {
@@ -323,7 +322,7 @@ function shapeReason(
   const { request, view, write, direction } = args;
   if (shape.sameWinner) return applyValuesReason(args);
   if (shape.reentered) {
-    const reason = reenteredReason(view, write, direction);
+    const reason = reenteredReason(view, write, direction, request.matchUpId);
     return reason === 'cascade' && settledWinnerReentry(args) ? undefined : reason;
   }
   if (shape.changing) return changedWinnerReason(view, write, direction, carryOf(args));

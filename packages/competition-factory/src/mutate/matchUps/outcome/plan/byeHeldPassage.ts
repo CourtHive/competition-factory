@@ -1,6 +1,6 @@
 import { buildSideExitProvenance, collapseDoubleExitStatus } from '@Mutate/matchUps/matchUpStatus/sideExitProvenance';
 import { plannedWinnerReceipt, producedTarget } from './producedTarget';
-import { toBePlayed } from '@Fixtures/scoring/outcomes/toBePlayed';
+import { blankScore } from '@Mutate/matchUps/outcome/plan/planShared';
 import { SINGLE_EXITS, indexed, onwardFrom } from './planShared';
 import { isDoubleExit } from '@Validators/isExit';
 import { holdsReasons } from '../reasons';
@@ -202,7 +202,7 @@ function chainOps(view: OutcomeView, { levels, pending }: ConvergedChain): Outco
       matchUpId: level.matchUpId,
       matchUpStatus: level.matchUpStatus,
       ...(isDoubleExit(level.matchUpStatus) ? { removesWinningSide: true as const } : {}),
-      ...(blanked ? { resetsScore: true, score: toBePlayed.score } : {}),
+      ...(blanked ? { resetsScore: true, score: blankScore() } : {}),
       ...(quiet ? { announcesContext: false as const } : {}),
     },
     ...recorded(level),
@@ -260,7 +260,7 @@ export function byeHeldProducedOps(
       // v1's writer here removes the score whatever the exit (`removeScore`), leaving it blanked
       resetsScore: true,
       ...(relays.length ? { initializesScore: true as const } : {}),
-      score: toBePlayed.score,
+      score: blankScore(),
       ...(relays.length ? { inContextBare: true as const } : { announcesContext: false as const }),
     },
     ...recorded(matchUpId, sideNumber, relays.at(-1)?.matchUpId ?? produced.matchUpId),
@@ -295,7 +295,7 @@ export function byeHeldProducedOps(
         matchUpId,
         matchUpStatus: BYE,
         resetsScore: true,
-        score: toBePlayed.score,
+        score: blankScore(),
         announcesContext: false,
       },
       ...recorded(matchUpId, sideNumber, relays[index - 1]?.matchUpId ?? produced.matchUpId),

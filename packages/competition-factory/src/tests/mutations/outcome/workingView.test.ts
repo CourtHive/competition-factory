@@ -118,7 +118,6 @@ it.each([
   expect(JSON.stringify(fixture.tournamentRecord)).toEqual(before);
 });
 
-// the key is compared, not its value: JSON drops a key holding undefined
 it('leaves the stored matchUps alone where a withdrawn BYE clears a winner', () => {
   const { working, first, next, winnerPosition, tournamentRecord } = firstRoundWin();
   const before = structuredClone(tournamentRecord);
@@ -130,7 +129,7 @@ it('leaves the stored matchUps alone where a withdrawn BYE clears a winner', () 
   expect(tournamentRecord).toStrictEqual(before);
   // CONTROL: the working copies hold the write
   const written = working.matchUpsMap.drawMatchUps.filter(({ matchUpId }) => clearedWinnerIds.includes(matchUpId));
-  expect(written.map((matchUp) => Object.hasOwn(matchUp, 'winningSide'))).toEqual([true, true]);
+  expect(written.map((matchUp) => Object.hasOwn(matchUp, 'winningSide'))).toEqual([false, false]);
 });
 
 it('keeps its work local: the matchUps written, not the draw', () => {

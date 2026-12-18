@@ -696,6 +696,9 @@ function applyPositionToMatchUp({
     // anything, but it was clearing the exit outright (census 2026-09-20).
     matchUpStatus: holdsStandingExit ? matchUp?.matchUpStatus : matchUpStatus,
   });
+  // a placement that awards nobody leaves no winner key behind
+  if (matchUp.winningSide === undefined) delete matchUp.winningSide;
+  if (matchUp.matchUpStatus === undefined) delete matchUp.matchUpStatus;
 
   modifyMatchUpNotice({
     tournamentId: tournamentRecord?.tournamentId,

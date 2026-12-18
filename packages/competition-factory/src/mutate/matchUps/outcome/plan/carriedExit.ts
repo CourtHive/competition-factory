@@ -1,6 +1,6 @@
 import { SETTLE_PASS_LIMITS } from '@Mutate/matchUps/matchUpStatus/settleBounds';
+import { blankScore } from '@Mutate/matchUps/outcome/plan/planShared';
 import { convergenceAt, convergenceOps } from './carriedConvergence';
-import { toBePlayed } from '@Fixtures/scoring/outcomes/toBePlayed';
 import { carriedContinuation } from './carriedContinuation';
 import { freshByeCarry } from '../direction';
 import { holdsReasons } from '../reasons';
@@ -418,7 +418,7 @@ export function heldByeCarryCorrectionOps(args: ExitReasonArgs): OutcomeOp[] | u
         ? {
             // a relabel keeps a pending carry pending: a winner only where the seat opposite is held
             ...(opposedAt(landing) ? { winningSide: (3 - landing.sideNumber) as 1 | 2 } : {}),
-            ...(entered === WALKOVER ? { resetsScore: true, score: toBePlayed.score } : {}),
+            ...(entered === WALKOVER ? { resetsScore: true, score: blankScore() } : {}),
           }
         : { announcedAs: 'reconcileScoredTimes' as const }),
     },

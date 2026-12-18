@@ -1,4 +1,4 @@
-import { toBePlayed } from '@Fixtures/scoring/outcomes/toBePlayed';
+import { blankScore } from '@Mutate/matchUps/outcome/plan/planShared';
 
 // constants and types
 import type { MatchUpWrite, OutcomeRequest, OutcomeView } from '../types';
@@ -15,7 +15,7 @@ import type { OutcomeOp } from '../ops';
  * scores and all); neither, the matchUp's own is left where it is
  */
 export function writtenScore(request: OutcomeRequest, write: MatchUpWrite): Score | undefined {
-  return write.resetsScore ? toBePlayed.score : (request.score as Score | undefined);
+  return write.resetsScore ? blankScore() : (request.score as Score | undefined);
 }
 
 /** the call's own result on its matchUp, and the matchUp's stamp */

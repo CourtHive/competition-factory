@@ -1,6 +1,6 @@
 import { buildSideExitProvenance } from '@Mutate/matchUps/matchUpStatus/sideExitProvenance';
 import { keyWinnerFeederReceipt } from '@Helpers/drawTopology/feederReceipts';
-import { toBePlayed } from '@Fixtures/scoring/outcomes/toBePlayed';
+import { blankScore } from '@Mutate/matchUps/outcome/plan/planShared';
 import { indexed, onwardFrom } from './planShared';
 import { holdsReasons } from '../reasons';
 
@@ -136,7 +136,7 @@ export function producedTargetOps(
       matchUpId: entry.matchUpId,
       matchUpStatus: target.matchUpStatus,
       ...(target.reservation ? { restoresNoticeIdentity: true as const } : {}),
-      ...(target.matchUpStatus === WALKOVER ? { resetsScore: true, score: toBePlayed.score } : {}),
+      ...(target.matchUpStatus === WALKOVER ? { resetsScore: true, score: blankScore() } : {}),
     },
     ...(provenance ? [{ op: 'mergeSideExitProvenance' as const, matchUpId: entry.matchUpId, provenance }] : []),
     { op: 'stampUpdatedAt', entity: 'matchUp', id: entry.matchUpId },

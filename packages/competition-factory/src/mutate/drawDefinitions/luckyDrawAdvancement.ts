@@ -407,9 +407,9 @@ function prepareNextRoundMatchUps({ nextRoundMatchUps }: { nextRoundMatchUps: Ma
       matchUp.drawPositions = [];
     }
     if (matchUp.matchUpStatus && matchUp.matchUpStatus !== TO_BE_PLAYED) {
-      matchUp.matchUpStatus = undefined;
-      matchUp.winningSide = undefined;
-      matchUp.score = undefined;
+      delete matchUp.matchUpStatus;
+      delete matchUp.winningSide;
+      delete matchUp.score;
     }
   }
 }

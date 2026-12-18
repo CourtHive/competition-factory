@@ -1,4 +1,4 @@
-import { toBePlayed } from '@Fixtures/scoring/outcomes/toBePlayed';
+import { blankScore } from '@Mutate/matchUps/outcome/plan/planShared';
 import { producedTargetOps } from './producedTarget';
 
 // constants and types
@@ -52,9 +52,7 @@ export function convergedWrite(view: OutcomeView, planned: ConvergedWrite): Outc
       matchUpId: landing.matchUpId,
       matchUpStatus,
       removesWinningSide: true,
-      ...(planned.resetsScore || matchUpStatus === DOUBLE_WALKOVER
-        ? { resetsScore: true, score: toBePlayed.score }
-        : {}),
+      ...(planned.resetsScore || matchUpStatus === DOUBLE_WALKOVER ? { resetsScore: true, score: blankScore() } : {}),
     },
     ...(provenance ? [{ op: 'mergeSideExitProvenance' as const, matchUpId: landing.matchUpId, provenance }] : []),
     { op: 'stampUpdatedAt', entity: 'matchUp', id: landing.matchUpId },
