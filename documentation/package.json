@@ -22,7 +22,7 @@
     "@docusaurus/core": "3.10.2",
     "@docusaurus/preset-classic": "3.10.2",
     "@mdx-js/react": "^3.1.1",
-    "@types/react": "19.3.3",
+    "@types/react": "19.3.4",
     "clsx": "2.1.1",
     "competition-factory": "link:../packages/competition-factory",
     "courthive-components": "8.3.0",
