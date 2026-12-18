@@ -653,7 +653,13 @@ function ownSeat(
   }
   const { seat } = frame;
   if (!cursor || !seat.linked) return {};
-  if (seat.linkCondition || !seat.at) return undefined;
+  if (!seat.at) return undefined;
+  if (seat.linkCondition) {
+    // A first-match loser can reserve the feed seat on this cursor. Correcting a dual can also
+    // require removal of the departing team's lineup, even when the rebuilt source looks open.
+    if (seat.linkCondition !== FIRST_MATCHUP || !seat.fed || seat.opponentBye) return undefined;
+    if (view.isTeam || view.line || view.matchUpTieId || view.existing.collectionId) return undefined;
+  }
   const own = byeService(atCursor(view, cursor.working), cursor.working, seat.at, true);
   if (own) return { own };
   return cursor.failed ? false : undefined;
