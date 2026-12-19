@@ -1222,7 +1222,26 @@ the lineUp names is created among the participants.
 Declared today: `setMatchUpStatus`, `bulkMatchUpStatusUpdate`, `applyLineUps`, `addMatchUpOfficial`, `assignDrawPosition`, `assignDrawPositionBye`, `removeDrawPositionAssignment`, the
 matchUp schedule methods (`addMatchUpScheduleItems`, `addMatchUpScheduledDate`, `addMatchUpScheduledTime`,
 `addMatchUpCourtOrder`, the start, end, stop and resume times, `assignMatchUpCourt`, `assignMatchUpVenue`),
-`checkInParticipant`, `checkOutParticipant` and `setMatchUpFormat`. Every other method needs the whole record.
+the check-in methods (`checkInParticipant`, `checkOutParticipant`, `toggleParticipantCheckInState`,
+`setParticipantCheckInState`), `setMatchUpFormat`, and the publishing methods below. Every other method needs the
+whole record.
+
+The check-in methods are the matchUp's draw and the participants it references: each resolves the matchUp in context
+and finds the participant among its sides.
+
+Publishing writes publish state onto the tournament or one event, both in the shell:
+
+| Method                                                                                                                                           | Footprint                                                                                |
+| ------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------- |
+| `publishOrderOfPlay`, `unPublishOrderOfPlay`, `publishParticipants`, `unPublishParticipants`, `publishTournamentInfo`, `unPublishTournamentInfo` | the shell                                                                                |
+| `unPublishEvent`, `publishEventSeeding`, `unPublishEventSeeding`                                                                                 | the shell, given `eventId`; with a `drawId`, that draw too                               |
+| `setEventDisplay`                                                                                                                                | the shell and every draw of `eventId`: its `MODIFY_EVENT` notice carries the event whole |
+| `publishEvent`                                                                                                                                   | the whole record                                                                         |
+
+An unpublish asks whether anything else is still published, to announce `UNPUBLISH_TOURNAMENT`. That reads every
+event's publish state, which lives on the event in the shell, not on its draws. `publishEvent` stays whole: it reads
+every draw of its event, and its `PUBLISH_EVENT` notice, built whenever the topic has a subscriber, carries event data
+that lists every event of the tournament with its count of draws. A footprint cannot see who subscribes.
 
 ### reduceRecordToFootprint
 
@@ -1256,7 +1275,11 @@ tournamentEngine.loadedFootprint(footprint); // mark the state object AFTER setS
 const result = tournamentEngine.matchUpActions(params);
 ```
 
-Declared queries: `matchUpActions` and `positionActions`. Each needs nonempty `eventId` and `drawId`: the shell,
+`allDrawMatchUps` needs a `drawId`: the shell, that draw and **every tournament participant**. In context its matchUps'
+sides are hydrated from the participants, and its `groupInfo` names every team any participant is on, not only the
+teams of the draw's own players, so the draw's referenced participants (`drawParticipants`) are not enough.
+
+Declared queries: `allDrawMatchUps`, `matchUpActions` and `positionActions`. The two action queries each need nonempty `eventId` and `drawId`: the shell,
 its target draw, **every draw of that event and every tournament participant**. Alternates, other flights,
 qualifiers, pairs and team line-ups need more context than the target match alone. This intentionally conservative
 first declaration does not claim a minimal load. The guard also checks that the target draw belongs to the named
