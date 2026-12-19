@@ -247,10 +247,37 @@ describe('the fixed order for a level TEAM tie', () => {
   });
 
   it.each(BOTH_WAYS)('reads points won when lines, sets and games are level, %s', (_, swap) => {
-    const format = linesFormat(true, 'SET1A-S:T10P');
+    const format = linesFormat(true, 'SET3XA-S:T10P');
     format.collectionDefinitions = format.collectionDefinitions.slice(0, 1);
-    // a line each, timed and counted in points: 11 + 5 against 9 + 10
-    const tie = play(format, [timed(11, 9, swap), timed(5, 10, swap)]);
+    // a line each, three timed sets counted in points: 11 + 5 against 9 + 10
+    const line = (scores: number[][], winner: number) => ({
+      score: {
+        sets: scores.map(([first, second], index) => ({
+          side1Score: swap ? second : first,
+          side2Score: swap ? first : second,
+          setNumber: index + 1,
+        })),
+      },
+      winningSide: swap ? 3 - winner : winner,
+      matchUpStatus: COMPLETED,
+    });
+    const first = line(
+      [
+        [5, 3],
+        [3, 3],
+        [3, 3],
+      ],
+      1,
+    );
+    const second = line(
+      [
+        [2, 4],
+        [2, 3],
+        [1, 3],
+      ],
+      2,
+    );
+    const tie = play(format, [first, second]);
     expect(tie.after.score.sets[0]).toMatchObject({ side1Score: 1, side2Score: 1 });
     expectWinner(tie, swap ? 1 : 2);
   });
