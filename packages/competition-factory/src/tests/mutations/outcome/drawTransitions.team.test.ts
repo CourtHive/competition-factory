@@ -212,11 +212,12 @@ it('clearing Qualifier 2 releases the second lineup in the Final', () => {
   enter(second, clear);
   expect(lineUpAt(['Final', 1, 1], 2)).toBeUndefined();
 });
-witness('a deciding line copies the losing lineup over the other team', 'lineup-owner', () => {
+it('a deciding line keeps each lineup with the team seated in Qualifier 2', () => {
   fresh(PAGE_PLAYOFF, 4);
   enter(eliminator, two);
   expect(put(singles(at(qualifier))[0], two)).toEqual([]);
-  return { target: second, violations: put(singles(at(qualifier))[1], two) };
+  expect(put(singles(at(qualifier))[1], two)).toEqual([]);
+  expect(at(second).sides?.map((s) => s.lineUp?.length)).toEqual([expect.any(Number), expect.any(Number)]);
 });
 
 function reachFinal(count = 3) {
@@ -346,7 +347,7 @@ describe.each([6, 7])('playoff placement with BYEs in groups of four, %i teams',
   beforeAll(() => {
     placed = position(count).length;
   });
-  it.fails('places every ranked team', () => expect(placed).toBe(count));
+  it('places every ranked team', () => expect(placed).toBe(count));
 });
 
 it('detects a wrong tally and duplicate positions without changing the stored record', () => {

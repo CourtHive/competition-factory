@@ -237,6 +237,8 @@ function expectedResultsOf(matchUps: MatchUp[], tallyPolicy?: RoundRobinTallyPol
   const excluded = (tallyPolicy?.excludeMatchUpStatuses as string[] | undefined) ?? [];
   const expected: Record<string, number> = {};
   for (const matchUp of matchUps) {
+    // a BYE is not a meeting: a TEAM dual is considered whatever its status, so one holding a BYE reaches here
+    if (matchUp.matchUpStatus === BYE) continue;
     // getParticipantResults counts a TEAM matchUp's lines whatever its status, and skips any other excluded status; a
     // dual decided by walkover is a walkover (`countsLines`)
     if (!countsLines(matchUp) && excluded.includes(matchUp.matchUpStatus as string)) continue;
