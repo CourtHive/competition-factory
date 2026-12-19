@@ -40,7 +40,8 @@ This can represent a competition awarding a level meeting to a team under its ow
 chooses `winningSide`; the engine does not invent the competition's tie-breaking decision. A winner on a
 level score must record how it was decided: `score.overtime` with `decidedIn: 'EXTERNAL'` and `decidedBy`
 (`method` one of `SHOOTOUT`, `COMPETITION_RULE`, `LOTS`, `OFFICIAL_DECISION`; optional `rule`, `note`).
-Without it the call is refused with `INVALID_SCORE`, unless the lines themselves name that winner. A
+Without it the call is refused with `INVALID_SCORE`, unless the lines themselves name that winner (see
+[A level tie decided by tally](./tieFormat.mdx#a-level-tie-decided-by-tally)). A
 score that is not level needs no such record, and score strings are derived by the factory. A
 winner-only override is also supported by omitting `score`. A completed drawn result without a winner is a separate
 case; it is not established by this example.

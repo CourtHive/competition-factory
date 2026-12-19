@@ -1249,6 +1249,10 @@ its positions can be read or altered without changing the tournament record, whe
 call supplied it. The context is copied as a whole, so references within it still agree with each other. Through 8.5.0
 the context could hold the stored matchUp itself.
 
+A saved draw can hold a matchUp with more drawPositions than it has sides. A result whose placement depends on that
+structure's rounds is then refused with `INVALID_MATCHUP` and nothing is written; clearing the result that sent the extra
+position there succeeds and repairs the draw.
+
 In 7.51.0, under `v1` or `differential` (see [outcomePipeline](../engines/engine-methods.md#outcomepipeline)), such a refusal is
 met only after the result and the winner's advance are written, and those writes stay. Pass `rollbackOnError: true` to
 have the call take a snapshot and restore it: the result then reports `rolledBack: true` only over a

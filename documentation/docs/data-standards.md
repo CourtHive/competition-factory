@@ -196,6 +196,25 @@ A producer writing CODES records should treat `additionalProperties: false` as t
 
 If you validate stored records against your own copy of the schema, update it to the published one. A validator that rejects a field the published schema declares rejects valid records.
 
+### Stored optional keys
+
+An optional attribute that has no value is left out of the stored record; it is not stored holding `undefined`.
+Earlier releases could write such a key. 8.5.0 stops doing so in the first two places below, and the release after it in
+the rest:
+
+- generated draws and events: for example `structure.matchUpFormat` and `structureAbbreviation`,
+  `drawDefinition.matchUpType` and `processCodes`, and `event.category`, `gender` and `tieFormat`;
+- a matchUp's `winningSide`, `score` and `lineUp` where a BYE or a team with no line-up is placed;
+- a cleared or reset result: `winningSide`, `matchUpFormat` and `sideExitProvenance` are removed;
+- the stored sides of a TEAM matchUp: `lineUp`, `drawPosition`, `displaySideNumber` and `sideNumber`;
+- the tiebreak scores of a set parsed from a score string, for a set that had no tiebreak. A tiebreak score of zero is
+  kept.
+
+The record means the same either way, and a record that has been through JSON is unaffected, because JSON drops such
+keys. Code that reads a record held in memory should test for a value (`matchUp.winningSide`,
+`side.lineUp?.length`, `value !== undefined`). A check for the key itself (`'winningSide' in matchUp`,
+`Object.keys`, `hasOwnProperty`) or a comparison that counts keys now gives a different answer for these attributes.
+
 ## Related Documentation
 
 - **[Introduction](./introduction.mdx)** - Overview of Competition Factory architecture
