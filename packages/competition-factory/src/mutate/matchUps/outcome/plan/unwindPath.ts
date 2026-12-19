@@ -188,7 +188,18 @@ export function unwoundPath(
   // The ordinary programs can clear a partial draw without looking beyond its stored
   // path. Only the additional retraction programs need the inferred continuation.
   if (extended && extended !== original) return walk(original, false) ?? walk(extended, true);
-  return walk(original, clearRequested && (original.isTeam || !!extended));
+  if (!clearRequested || original.isTeam || extended) return walk(original, clearRequested);
+
+  // A missing feed elsewhere cannot disqualify a local pending award. Read only
+  // stored links and require the existing proof of the award and its loser seat.
+  const ordinary = walk(original, false);
+  if (ordinary || original.draw.propagatesByeOnDoubleExit) return ordinary;
+  const levels = original.targets.unwindLoserSeats;
+  const previous = indexed(original, levels?.[1]?.matchUpId);
+  const award = indexed(original, levels?.[2]?.matchUpId);
+  if (!previous || !award?.loserMatchUpId || !pendingAwardRemoval(original, previous, award)) return undefined;
+  const local = walk(original, true);
+  return local?.[2]?.pendingRemoval ? local : undefined;
 }
 
 function readUnwind(

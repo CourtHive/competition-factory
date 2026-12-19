@@ -195,3 +195,33 @@ it('does not stamp a saved pending exit when a propagated BYE is withdrawn', () 
   expect(match(2, 1).schedule?.scoredTime).toBeUndefined();
   expect(whole).toHaveReturnedWith(expect.anything());
 });
+
+// R14156 and R14170 share a saved draw. A gap in the other half of Main
+// does not break the indirect withdrawal proved by the two local receipts.
+it.each(['matchUpStatus', 'winnerMatchUpId', 'loserMatchUpId'] as const)(
+  'keeps the local award withdrawal native without Main 1/5 %s',
+  (field) => {
+    const [, scenario] = INDIRECT_COMPOUND_CLEARS.find(([name]) =>
+      name.endsWith('DOUBLE_DEFAULT/DOUBLE_WALKOVER/DOUBLE_WALKOVER'),
+    )!;
+    const call = prepareCall(() => ({
+      ...prepareReplacement(scenario, scenario.setup!, scenario.steps[0]),
+      outcome: { matchUpStatus: WALKOVER, winningSide: 1 },
+    }));
+    const main = call.prepared.events![0].drawDefinitions![0].structures!.find((s) => s.structureName === 'Main')!;
+    if (!('matchUps' in main)) throw Error('expected a main draw');
+    const sibling = main.matchUps!.find((m) => m.roundNumber === 1 && m.roundPosition === 5)!;
+    expect(sibling[field]).toBeTruthy();
+    delete sibling[field];
+    const stamp = match(3, 1).schedule?.scoredTime;
+    expect(stamp).toBeTruthy();
+    const writer = vi.spyOn(stateWriter, 'setMatchUpState');
+    const whole = vi.spyOn(recording, 'recordWholeCall');
+    expect(playCall(call).result.success).toBe(true);
+    expect(drawInvariants(storedRecord(), call.prepared)).toEqual([]);
+    expect(match(3, 1).matchUpStatus).toBe(WALKOVER);
+    expect(match(3, 1).schedule?.scoredTime).toBe(stamp);
+    expect(whole).not.toHaveBeenCalled();
+    expect(writer).not.toHaveBeenCalled();
+  },
+);
