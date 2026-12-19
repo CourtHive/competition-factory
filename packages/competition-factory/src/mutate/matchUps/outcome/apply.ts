@@ -563,7 +563,7 @@ function noticeMatchUpId(op: OutcomeOp): string | undefined {
   return op.op === 'setMatchUpResult' ||
     op.op === 'setMatchUpDrawPositions' ||
     op.op === 'setMatchUpBye' ||
-    (op.op === 'mergeSideExitProvenance' && !op.quiet) ||
+    op.op === 'mergeSideExitProvenance' ||
     op.op === 'setSideExitProvenance' ||
     op.op === 'clearMatchUpBye' ||
     (op.op === 'setSideLineUp' && !op.quiet) ||

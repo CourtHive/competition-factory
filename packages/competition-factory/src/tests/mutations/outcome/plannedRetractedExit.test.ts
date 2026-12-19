@@ -341,8 +341,7 @@ it.each([WALKOVER, DEFAULTED])('keeps the original award time when Main 1/3 beco
     const payload = JSON.parse(notice.slice(notice.indexOf(' ') + 1));
     return (payload.matchUp ?? payload.inContextMatchUp)?.matchUpId === matchUpId;
   });
-  if (matchUpStatus === WALKOVER) expect(announced).toEqual([]);
-  else expect(announced.length).toBeGreaterThan(0);
+  expect(announced.length).toBeGreaterThan(0);
   expect(whole).not.toHaveBeenCalled();
   expect(writer).not.toHaveBeenCalled();
 });

@@ -133,19 +133,15 @@ function continuingAward({ view, request }: PlanArgs, removal: OutcomeOp[], ente
 }
 
 /** The temporary opening is for the rebuilt view only. A relabel still
- * announces the new result. An unchanged award needs only a receipt update. */
+ * writes the new result. An unchanged award needs only a receipt update,
+ * which announces the match because its stored receipt changed. */
 export function publishedReentry(args: PlanArgs, removal: OutcomeOp[], entered: OutcomeOp[]): OutcomeOp[] {
   const before = publishedRemoval(args.view, removal, entered);
   const kept = continuingAward(args, removal, entered);
   if (!kept) return [...before, ...entered];
   const withoutReset = before.filter((op) => op !== kept.reset && op !== kept.clear);
   if (!kept.quiet) return [...withoutReset, ...entered];
-  const quiet = entered.flatMap((op): OutcomeOp[] => {
-    if (op === kept.result) return [];
-    if (op === kept.receipt) return [{ ...kept.receipt, quiet: true }];
-    return [op];
-  });
-  return [...withoutReset, ...quiet];
+  return [...withoutReset, ...entered.filter((op) => op !== kept.result)];
 }
 
 /** An open target does not exclude a second assignment elsewhere in the receiving draw. */
