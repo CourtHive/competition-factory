@@ -5,8 +5,9 @@ import { isObject } from '@Tools/objects';
 import { unique } from '@Tools/arrays';
 
 // constants and types
-import { INVALID_TIE_FORMAT } from '@Constants/errorConditionConstants';
+import { GRAPH_MEASURES, SET_MEASURES, TALLY_MEASURES } from '@Constants/tallyMeasureConstants';
 import { Category, CollectionDefinition, Event, GenderUnion } from '@Types/tournamentTypes';
+import { INVALID_TIE_FORMAT } from '@Constants/errorConditionConstants';
 import { SUCCESS } from '@Constants/resultConstants';
 import { ResultType } from '@Types/factoryTypes';
 
@@ -105,6 +106,8 @@ export function validateTieFormat(params: ValidateTieFormatArgs): ResultType {
     }
   }
 
+  if (params.enforceValues) errors.push(...tieTallyDirectiveErrors(tieFormat.winCriteria?.tallyDirectives));
+
   const collectionIds: (string | undefined)[] = tieFormat.collectionDefinitions.map(
     (collectionDefinition?: CollectionDefinition | null) => collectionDefinition?.collectionId,
   );
@@ -124,6 +127,62 @@ export function validateTieFormat(params: ValidateTieFormatArgs): ResultType {
     });
   }
   return result;
+}
+
+/** directive fields that scope or gate a group of more than two, or read inputs one tie does not carry */
+const GROUP_ONLY_FIELDS = [
+  'maxParticipants',
+  'minParticipants',
+  'groupTotals',
+  'when',
+  'minSample',
+  'groupBy',
+  'setKey',
+];
+/**
+ * Attributes one tie cannot be read by: head-to-head (the tie is the only meeting, and has no winner), values from
+ * outside the results, measures of the whole table, and points awarded by a tally policy the tie does not carry.
+ */
+const GROUP_ONLY_ATTRIBUTES = new Set([
+  'headToHead',
+  'external',
+  'standingsPoints',
+  'classificationPoints',
+  ...GRAPH_MEASURES,
+  ...SET_MEASURES,
+]);
+
+const ZERO_DIVISION = ['MAX', 'ZERO', 'SKIP'];
+
+/**
+ * A SAVED tieFormat's `winCriteria.tallyDirectives`: `true`, or an ordered array of directives naming a tally measure.
+ * Refused where it is saved, never where a stored tie is scored: a directive that could only apply to a group of more
+ * than two would be silently passed over when the one tie is read.
+ */
+function tieTallyDirectiveErrors(tallyDirectives: unknown): string[] {
+  if (tallyDirectives === undefined || tallyDirectives === true) return [];
+  if (!Array.isArray(tallyDirectives)) return ['winCriteria.tallyDirectives must be true or an array of directives'];
+  return tallyDirectives.flatMap((directive, index) => {
+    const label = `winCriteria.tallyDirectives[${index}]`;
+    if (!isObject(directive) || typeof directive.attribute !== 'string') {
+      return [`${label} must be an object with a string attribute`];
+    }
+    if (GROUP_ONLY_ATTRIBUTES.has(directive.attribute)) {
+      return [`${label}: ${directive.attribute} cannot be read from one tie`];
+    }
+    if (!TALLY_MEASURES.includes(directive.attribute)) return [`${label}: unknown attribute ${directive.attribute}`];
+    const errors = GROUP_ONLY_FIELDS.filter((field) => directive[field] !== undefined).map(
+      (field) => `${label}: ${field} applies only to a group of more than two`,
+    );
+    if (directive.idsFilter) errors.push(`${label}: idsFilter applies only to a group of more than two`);
+    if (directive.reversed !== undefined && typeof directive.reversed !== 'boolean') {
+      errors.push(`${label}: reversed must be a boolean`);
+    }
+    if (directive.zeroDivision !== undefined && !ZERO_DIVISION.includes(directive.zeroDivision)) {
+      errors.push(`${label}: zeroDivision must be one of ${ZERO_DIVISION.join(', ')}`);
+    }
+    return errors;
+  });
 }
 
 function checkParams(params: ValidateTieFormatArgs & { stack: string }) {

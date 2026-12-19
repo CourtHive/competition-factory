@@ -39,6 +39,53 @@ When there is no `winCriteria` specified, the `valueGoal` defaults to one more t
 
 See [tieFormat type definitions](../types/typedefs.mdx#tieformat)
 
+## A level tie decided by tally
+
+A tie whose sides finish level on the `winCriteria` (the same aggregate, or the same value with every line played) has
+no winner. A `tieFormat` can say what breaks that level total with `winCriteria.tallyDirectives`: an ordered list of
+directives, each naming a tally measure read from the lines of that one tie.
+
+```ts
+const winCriteria = {
+  aggregateValue: true,
+  tallyDirectives: [
+    { attribute: 'tieMatchUpsWon' }, // lines won
+    { attribute: 'tieDoublesWon' }, // then doubles lines won
+    { attribute: 'gamesLost', reversed: true }, // then fewest games lost
+  ],
+};
+```
+
+- The directives are applied in the order listed. The first one on which the two sides differ names the winner: the
+  side with the higher value, or the lower value when the directive is `reversed`.
+- A tie the directives leave level stays level: it has no winner and nobody advances, exactly as with a format that has
+  no `tallyDirectives`, until its decision is recorded (`score.overtime` with `decidedIn: 'EXTERNAL'` and `decidedBy`:
+  see [standings](./standings.md)). An empty list separates nobody.
+- `tallyDirectives: true` is a fixed order: lines won (`tieMatchUpsWon`), then sets won (`setsWon`), then games won
+  (`gamesWon`), then points won (`pointsWon`).
+- The winner is decided on the results alone. Which line was played first, and which side is listed first, make no
+  difference.
+
+The measures are those of the [round robin tally policy](../policies/roundRobinTallyPolicy.md), counted over the one
+tie:
+
+| Measure                                               | What it reads in one tie                                    |
+| ----------------------------------------------------- | ----------------------------------------------------------- |
+| `tieMatchUpsWon`, `tieMatchUpsLost`, `tieMatchUpsPct` | lines won and lost, of any type                             |
+| `tieSinglesWon`, `tieDoublesWon`                      | singles lines won, doubles lines won                        |
+| `setsWon`, `setsLost`, `setsPct`, `setsDiff`          | sets with a winner; a timed set with no winner is not a set |
+| `gamesWon`, `gamesLost`, `gamesPct`, `gamesDiff`      | games, and the score of a timed set that is not points      |
+| `pointsWon`, `pointsLost`, `pointsPct`, `pointsDiff`  | points, where the line's format is scored in points         |
+
+Measures of the tie as a whole (`matchUpsWon`, `matchUpsPct`) read the same for both sides, because the tie has no
+winner while it is being decided, so they separate nobody.
+
+A directive is checked when a `tieFormat` is saved (a draw generated with it, a `tieFormat` modified), and refused with
+`INVALID_TIE_FORMAT` when it could only apply to a group of more than two: `idsFilter: true`, `maxParticipants`,
+`minParticipants`, `groupTotals`, `when`, a `headToHead` or `external` directive, a measure of the whole table
+(`buchholz`, `commonOpponents` and the like) or `standingsPoints`. A `tieFormat` already stored is never refused when a
+tie is scored: an entry that cannot be read is passed over.
+
 ## tieFormat Use
 
 ### Generating Draws

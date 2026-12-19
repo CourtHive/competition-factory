@@ -2419,9 +2419,43 @@
         },
         "valueGoal": {
           "type": "number"
+        },
+        "tallyDirectives": {
+          "anyOf": [
+            {
+              "type": "array",
+              "items": {
+                "$ref": "#/definitions/TieTallyDirective"
+              }
+            },
+            {
+              "type": "boolean",
+              "const": true
+            }
+          ]
         }
       },
       "required": ["valueGoal"],
+      "additionalProperties": false
+    },
+    "TieTallyDirective": {
+      "type": "object",
+      "properties": {
+        "attribute": {
+          "type": "string"
+        },
+        "reversed": {
+          "type": "boolean"
+        },
+        "zeroDivision": {
+          "type": "string",
+          "enum": ["MAX", "ZERO", "SKIP"]
+        },
+        "idsFilter": {
+          "type": "boolean"
+        }
+      },
+      "required": ["attribute"],
       "additionalProperties": false
     },
     "CollectionGroup": {
