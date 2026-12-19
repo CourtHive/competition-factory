@@ -228,6 +228,9 @@ export function returnedCarrierAdvance(
       { op: 'stampUpdatedAt', entity: 'matchUp', id: matchUpId },
     );
     if (step.releasedDrawPosition) return ops;
+    // Only a standing BYE passes the arrival on. A reopened award may release its
+    // former winner farther down the draw, but that seat is not the carrier's.
+    if (at.matchUpStatus !== BYE) return undefined;
     at = indexed(view, winnerMatchUpId);
   }
   return undefined;

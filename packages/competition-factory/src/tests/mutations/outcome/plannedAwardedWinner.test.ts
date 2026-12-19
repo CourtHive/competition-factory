@@ -12,6 +12,7 @@ import { setClock } from '@Tools/clock';
 import {
   findTarget,
   play,
+  AWARDED_PRODUCED_RELAY,
   CARRIER_SENT_ON,
   UNWOUND_CONVERGENCE,
   FMLC_STANDING_RESERVATIONS,
@@ -19,9 +20,13 @@ import {
 
 // constants and types
 import { RETIRED, WALKOVER, DEFAULTED, DOUBLE_WALKOVER, TO_BE_PLAYED } from '@Constants/matchUpStatusConstants';
-import { DOUBLE_ELIMINATION, MODIFIED_FEED_IN_CHAMPIONSHIP } from '@Constants/drawDefinitionConstants';
 import type { Scenario, Step } from '@Tests/testHarness/outcome/directionFixtures';
 import { topicConstants } from '@Constants/topicConstants';
+import {
+  DOUBLE_ELIMINATION,
+  FEED_IN_CHAMPIONSHIP,
+  MODIFIED_FEED_IN_CHAMPIONSHIP,
+} from '@Constants/drawDefinitionConstants';
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -172,4 +177,33 @@ it('leaves a second award at the carrier landing to the recording path', () => {
   expect(actual.result.success).toBe(true);
   expect(drawInvariants(storedRecord(), call.prepared)).toEqual([]);
   expect(whole).toHaveReturnedWith(expect.anything());
+});
+
+const reopenedRelays = AWARDED_PRODUCED_RELAY.filter(
+  ([, scenario]) => scenario.drawProfile.drawType === FEED_IN_CHAMPIONSHIP && scenario.steps[0].outcome.winningSide,
+);
+
+it.each(reopenedRelays)('stops the new loser at the unplayed semifinal in %s', (_, scenario) => {
+  const correction = prepare(scenario, scenario.steps[0]);
+  const before = structuredClone(storedRecord());
+  const writer = vi.spyOn(stateWriter, 'setMatchUpState');
+  const whole = vi.spyOn(recording, 'recordWholeCall');
+  expect(engine.setMatchUpStatus(correction).success).toBe(true);
+  const draw = storedRecord().events![0].drawDefinitions![0];
+  const consolation = draw.structures!.find((s) => s.structureName === 'Consolation');
+  if (!consolation || !('matchUps' in consolation)) throw Error('expected a consolation draw');
+  const matches = consolation.matchUps!;
+  const semifinal = matches.find((m) => m.roundNumber === 3)!;
+  const final = matches.find((m) => m.matchUpId === semifinal.winnerMatchUpId)!;
+  expect(semifinal.matchUpStatus).toBe(TO_BE_PLAYED);
+  expect(semifinal.drawPositions).toEqual([2, 3]);
+  expect(final.drawPositions).toEqual([1]);
+  for (const feeder of matches) {
+    if (feeder.winningSide || feeder.matchUpStatus !== TO_BE_PLAYED) continue;
+    const next = matches.find((m) => m.matchUpId === feeder.winnerMatchUpId);
+    expect(feeder.drawPositions?.filter((position) => next?.drawPositions?.includes(position))).toEqual([]);
+  }
+  expect(drawInvariants(storedRecord(), before)).toEqual([]);
+  expect(writer).not.toHaveBeenCalled();
+  expect(whole).not.toHaveBeenCalled();
 });
