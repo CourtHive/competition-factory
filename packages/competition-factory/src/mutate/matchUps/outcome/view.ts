@@ -559,9 +559,9 @@ function onwardWaitingLoserSeat(
  * its winner path, in its structure, to the final, with the seat each one's loser link feeds. v1's unwind visits each
  * of those seats. Undefined otherwise.
  */
-function unwindLoserSeats(
+export function unwindLoserSeats(
   draw: DrawContext,
-  request: OutcomeRequest,
+  request: Pick<OutcomeRequest, 'matchUpStatus'>,
   matchUp: MatchUp,
 ): OutcomeView['targets']['unwindLoserSeats'] {
   if (!isDoubleExit(matchUp.matchUpStatus) || matchUp.matchUpStatus === request.matchUpStatus) return undefined;
