@@ -21,10 +21,21 @@ const eventActions: QueryFootprintRule = (params) => {
   };
 };
 
+/**
+ * Every matchUp of one draw. In context the sides are hydrated from the tournament's participants, and the result's
+ * `groupInfo` names every team any participant belongs to: a team none of the draw's participants is on is listed
+ * too, so the draw's own participants are not enough. Venues, policies and the event's attributes come from the shell.
+ */
+const drawMatchUps: QueryFootprintRule = (params) => {
+  if (typeof params.drawId !== 'string' || !params.drawId) return TOURNAMENT;
+  return { shards: ['shell', 'draw', 'participants'], drawIds: [params.drawId] };
+};
+
 /** Query-only declarations; tests cross-check methodKinds and full factory query results. */
 export const queryFootprints: Record<string, QueryFootprintRule> = {
   matchUpActions: eventActions,
   positionActions: eventActions,
+  allDrawMatchUps: drawMatchUps,
 };
 
 export function getQueryMethodFootprint(
