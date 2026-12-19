@@ -161,12 +161,18 @@ it('declines a saved draw where the new loser already occupies another consolati
   expect(loser).toBeTruthy();
   const stale = assignment('Consolation', 1);
   expect(stale.participantId).toBeUndefined();
+  expect(drawInvariants(call.prepared)).toEqual([]);
+  // The same reserved position appears in both rounds. Filling it by hand puts a
+  // player beyond an undecided walkover before the attempted correction.
   stale.participantId = loser;
+  const before = drawInvariants(call.prepared);
+  expect(before).toMatchObject([{ rule: 'advanced-without-winner', roundNumber: 4, roundPosition: 1 }]);
   const writer = vi.spyOn(stateWriter, 'setMatchUpState');
   const played = playCall(call);
   expect(played.result.error).toEqual(EXISTING_PARTICIPANT_DRAW_POSITION_ASSIGNMENT);
   expect(writer).toHaveBeenCalled();
-  expect(drawInvariants(storedRecord(), call.prepared)).toEqual([]);
+  expect(drawInvariants(storedRecord(), call.prepared)).toStrictEqual(before);
+  expect(storedRecord()).toStrictEqual(call.prepared);
 });
 
 it('does not stamp a saved pending exit when a propagated BYE is withdrawn', () => {
