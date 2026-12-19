@@ -1368,6 +1368,12 @@ export interface WinCriteria {
   timeItems?: TimeItem[];
   updatedAt?: Date | string;
   valueGoal: number;
+  /**
+   * A tieFormat's own winCriteria only: what breaks a level total, read from the one tie. The directives are applied in
+   * order and the first to separate the two sides names the winner; a tie they leave level has no winner. `true` is the
+   * fixed order lines won, sets won, games won, points won.
+   */
+  tallyDirectives?: TieTallyDirective[] | true;
 }
 ```
 
@@ -1991,6 +1997,24 @@ export type TieScoreSourceUnion = `${TieScoreSourceEnum}`;
 
 ```ts
 export type GenderUnion = `${GenderEnum}`;
+```
+
+#### TieTallyDirective
+
+```ts
+/**
+ * One step in breaking a level tie: a tally measure read from the tie's own lines, higher first unless `reversed`. The
+ * same shape as a round robin tally policy's directive, without the fields that scope a group of more than two.
+ */
+export type TieTallyDirective = {
+  attribute: string;
+  /** lower is better */
+  reversed?: boolean;
+  /** a ratio measure with nothing lost: MAX (default) ranks it first, ZERO ranks it as 0, SKIP passes it over */
+  zeroDivision?: 'MAX' | 'ZERO' | 'SKIP';
+  /** a round robin directive's scope to the tied: the two sides of one tie are all there is, so only `false` is saved */
+  idsFilter?: boolean;
+};
 ```
 
 #### FinishingPositionUnion
