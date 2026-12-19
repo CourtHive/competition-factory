@@ -165,6 +165,62 @@ describe('what a call did, said plainly', () => {
     expect(text).not.toContain('Participant A');
   });
 
+  it('is returned by setMatchUpStatus when asked for, and worded by the engine', () => {
+    const { matchUps } = setUp({ drawType: SINGLE_ELIMINATION, drawSize: 4 });
+    const [matchUp] = matchUps();
+    const params = { drawId: DRAW_ID, matchUpId: matchUp.matchUpId, outcome: win(1) };
+
+    const result = engine.setMatchUpStatus({ ...params, returnOutcomeAccount: true });
+    expect(result.success).toEqual(true);
+    expect(result.outcomeAccount.request).toEqual({
+      ...params,
+      outcome: undefined,
+      matchUpStatus: COMPLETED,
+      winningSide: 1,
+    });
+    expect(result.outcomeAccount.events.map(({ type }: { type: string }) => type)).toEqual([
+      'resultEntered',
+      'participantPlaced',
+    ]);
+
+    const described = engine.describeOutcome({ outcomeAccount: result.outcomeAccount });
+    expect(described.statements?.map(({ text }: { text: string }) => text)).toEqual([
+      'Main, Semifinal, match 1: Participant A defeated Participant B, 6-1 6-2.',
+      'Participant A advances to Main, Final, match 1, side 1.',
+    ]);
+    const [winner] = (matchUp.sides ?? []).map((side) => side.participant?.participantName);
+    expect(engine.describeOutcome({ outcomeAccount: result.outcomeAccount, withNames: true }).text).toContain(
+      `${winner} advances to Main, Final`,
+    );
+
+    // not asked for: the result is as it always was
+    const [, other] = matchUps();
+    const plain = engine.setMatchUpStatus({ drawId: DRAW_ID, matchUpId: other.matchUpId, outcome: win(2) });
+    expect(plain.success).toEqual(true);
+    expect(plain.outcomeAccount).toBeUndefined();
+    // a refusal carries no account
+    const refused = engine.setMatchUpStatus({ drawId: DRAW_ID, matchUpId: 'none', returnOutcomeAccount: true });
+    expect(refused.error).toBeDefined();
+    expect(refused.outcomeAccount).toBeUndefined();
+  });
+
+  it('accounts for a line of a dual through the same option', () => {
+    const { matchUps } = setUp({ drawType: SINGLE_ELIMINATION, drawSize: 4 }, true);
+    const dual = matchUps().find((matchUp) => matchUp.tieMatchUps && matchUp.roundNumber === 1);
+    const [line] = (dual?.tieMatchUps ?? []).filter((candidate) => candidate.matchUpType === SINGLES_MATCHUP);
+    const result = engine.setMatchUpStatus({
+      returnOutcomeAccount: true,
+      matchUpId: line.matchUpId,
+      outcome: win(1),
+      drawId: DRAW_ID,
+    });
+    expect(result.success).toEqual(true);
+    expect(engine.describeOutcome({ outcomeAccount: result.outcomeAccount }).statements).toEqual([
+      { eventId: 1, text: 'Main, Semifinal, match 1, Singles 1: Participant A defeated Participant B, 6-1 6-2.' },
+      { eventId: 2, text: 'Main, Semifinal, match 1 now stands at 1-0.' },
+    ]);
+  });
+
   it('refuses what is not an account', () => {
     // @ts-expect-error an account is required
     expect(describeOutcome({}).error).toEqual(INVALID_VALUES);

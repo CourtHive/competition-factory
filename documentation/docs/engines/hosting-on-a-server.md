@@ -188,7 +188,7 @@ The table shows what each export carries when it is **the only engine a bundle i
 | Export                                            | Defined in                          | Governors carried when imported alone              | Methods | Not from those governors | Same instance as                                       |
 | ------------------------------------------------- | ----------------------------------- | -------------------------------------------------- | ------- | ------------------------ | ------------------------------------------------------ |
 | `asyncEngine`                                     | `assemblies/engines/async/public`   | none: a function (factory or class), not an engine | —       | —                        | —                                                      |
-| `competitionEngineAsync`, `tournamentEngineAsync` | `assemblies/engines/async/public`   | all 24 governors                                   | 818     | 186                      | —                                                      |
+| `competitionEngineAsync`, `tournamentEngineAsync` | `assemblies/engines/async/public`   | all 24 governors                                   | 819     | 186                      | —                                                      |
 | `syncEngine`                                      | `assemblies/engines/sync`           | none                                               | 136     | 136                      | `scaleEngine`, `competitionEngine`, `tournamentEngine` |
 | `askEngine`                                       | `assemblies/engines/ask`            | none                                               | 135     | 135                      | —                                                      |
 | `matchUpEngine`                                   | `assemblies/engines/matchUp`        | `scoreGovernor`                                    | 60      | 43                       | —                                                      |
@@ -197,7 +197,7 @@ The table shows what each export carries when it is **the only engine a bundle i
 | `scaleEngine`                                     | `assemblies/engines/scale`          | `rankingGovernor`                                  | 145     | 138                      | `syncEngine`, `competitionEngine`, `tournamentEngine`  |
 | `sanctioningEngine`                               | `assemblies/engines/sanctioning`    | `sanctioningGovernor`                              | 44      | 10                       | —                                                      |
 | `officiatingEngine`                               | `assemblies/engines/officiating`    | some of `officiatingGovernor` (26 of 27)           | 36      | 36                       | —                                                      |
-| `competitionEngine`, `tournamentEngine`           | `assemblies/engines/sync/assembled` | all 24 governors                                   | 818     | 186                      | `syncEngine`, `scaleEngine`                            |
+| `competitionEngine`, `tournamentEngine`           | `assemblies/engines/sync/assembled` | all 24 governors                                   | 819     | 186                      | `syncEngine`, `scaleEngine`                            |
 
 <!-- ENGINE_GOVERNORS:END -->
 
