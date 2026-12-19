@@ -354,10 +354,11 @@ loser everywhere they have gone (`swapWinnerLoser`), rather than refusing.
 
 `modifyMatchUpScore` → `applyScoreAndStatus` is the only place `score` and `matchUpStatus` change.
 
-1. **A walkover, or a removal, blanks the result with the `toBePlayed` fixture**: `matchUpStatus:
-TO_BE_PLAYED`, `score` with empty `scoreStringSide1` / `scoreStringSide2` and `sets: undefined`,
-   `winningSide: undefined`, **and `matchUpFormat: undefined`**, though
-   a matchUp-level `matchUpFormat` is carried across the blank (below). The
+1. **A walkover, or a removal, blanks the result (`clearResult`)**: `matchUpStatus:
+TO_BE_PLAYED`, a new `score` object with empty `scoreStringSide1` / `scoreStringSide2` and no `sets`,
+   and the `winningSide`, `matchUpFormat` and `sideExitProvenance` keys **removed, not left holding
+   `undefined`**, so a stored matchUp reads the same before and after a round trip through JSON; a
+   matchUp-level `matchUpFormat` is carried across the blank (below). The
    requested status is then written over the blank. Exit provenance survives the blank when the
    written status is an exit, and BYE claims survive it on a BYE; everything else in
    `sideExitProvenance` goes.
@@ -401,7 +402,7 @@ TO_BE_PLAYED`, `score` with empty `scoreStringSide1` / `scoreStringSide2` and `s
 measured on 4 of 11 probed fixtures. That stays: TO_BE_PLAYED and an empty score object are the
 canonical cleared state, and a reader never sees an undefined status. **A clear keeps a
 matchUp-level `matchUpFormat`**: the format is a property of the match, not of its result. The
-blank fixture still carries `matchUpFormat: undefined`, because it is the unwound-matchUp shape, and
+blank still removes `matchUpFormat`, because it is the unwound-matchUp shape, and
 `applyScoreAndStatus` now carries the existing format across it the way it carries exit provenance;
 a call that brings a new format still writes the new one. Pinned by
 `clearKeepsMatchUpFormat.test.ts`.
@@ -1599,7 +1600,9 @@ carried onto its side there (`setSideLineUp`, v1's `propagateLineUp`):
 
 - the line-up the decided dual's winning side holds, without substitutions (`removeLineUpSubstitutions`, which regroups
   each player's assignments);
-- on the side v1 reckons by roundPosition: a feed round's advancing team, or one advanced by position, is side 2.
+- on the side the team holds once it is placed in the next dual. Sides follow the sorted drawPositions, so past a feed
+  round this is not told by where the team came from. Where the team is not seated there, the side reckoned by
+  roundPosition: a feed round's advancing team, or one advanced by position, is side 2.
 
 The next dual is announced by `directWinner`, and the call's `tieMatchUpResult` carries the dual's winner. A final
 carries nothing on. Where the next dual is a BYE the team passes on, the line-up is carried once the passage is
@@ -1619,8 +1622,9 @@ and the losing team's line-up is carried onto its side of the dual it lands in (
 
 - the line-up the decided dual's losing side held before the line's write, every assignment kept (the winner's drops
   any that names no participant), without substitutions;
-- on side `2 - (roundPosition % 2)` of a first-round dual, by the decided dual's roundPosition; on side 1 of a later
-  round's.
+- on the side the losing team is seated on in that dual, read from its positions after the loser is placed; a team not
+  seated there carries nothing. Two links from different structures can share a source roundPosition, as in a
+  PAGE_PLAYOFF, so the side is not reckoned from it.
 
 That dual is announced by `directLoser`. A loser kept out of a first-match feed (a BYE takes the seat) carries nothing.
 A loser seated opposite a BYE carries its line-up onto the BYE matchUp as above and goes on through it into the dual
