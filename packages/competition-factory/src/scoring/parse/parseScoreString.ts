@@ -163,8 +163,8 @@ export function parseScoreString({ tiebreakTo = 7, scoreString = '', matchUpForm
     return {
       side1Score: result.side1Score,
       side2Score: result.side2Score,
-      side1TiebreakScore: result.side1TiebreakScore,
-      side2TiebreakScore: result.side2TiebreakScore,
+      ...(result.side1TiebreakScore !== undefined && { side1TiebreakScore: result.side1TiebreakScore }),
+      ...(result.side2TiebreakScore !== undefined && { side2TiebreakScore: result.side2TiebreakScore }),
       winningSide: result.winningSide,
       setNumber,
       ...(isNoAD && { NoAD: true }),

@@ -7,6 +7,7 @@ import { structureAssignedDrawPositions } from '@Query/drawDefinition/positionsG
 import { updateTieMatchUpScore } from '@Mutate/matchUps/score/updateTieMatchUpScore';
 import { getAllStructureMatchUps } from '@Query/matchUps/getAllStructureMatchUps';
 import { modifyMatchUpScore } from '@Mutate/matchUps/score/modifyMatchUpScore';
+import { withdrawAwardsToEmptiedSeats } from './withdrawAwardsToEmptiedSeats';
 import { modifyMatchUpNotice } from '@Mutate/notifications/drawNotifications';
 import { getInitialRoundNumber } from '@Query/matchUps/getInitialRoundNumber';
 import { releaseAcrossWinnerLinks } from './releaseLinkedWinnerAdvancement';
@@ -18,6 +19,7 @@ import { removeDirectedLoser } from './removeDirectedLoser';
 import { isAdHoc } from '@Query/drawDefinition/isAdHoc';
 import { findStructure } from '@Acquire/findStructure';
 import { clearDrawPosition } from './positionClear';
+import { isExit } from '@Validators/isExit';
 
 // constants and types
 import { ErrorType, MISSING_DRAW_POSITIONS, STRUCTURE_NOT_FOUND } from '@Constants/errorConditionConstants';
@@ -360,6 +362,22 @@ export function removeDirectedWinner({
           structureId,
           event,
         });
+      }
+      // The linked position first appears here, so removeSubsequentRoundsParticipant
+      // skips it. A waiting exit awarded to its occupant must wait again.
+      if (winnerMatchUp.winningSide && isExit(winnerMatchUp.matchUpStatus)) {
+        withdrawAwardsToEmptiedSeats({
+          positionAssignments: positionAssignments ?? [],
+          clearedDrawPositions: [winnerDrawPosition],
+          removeLoser: removeDirectedLoser,
+          tournamentRecord,
+          drawDefinition,
+          matchUpsMap,
+          structureId,
+          event,
+        });
+      }
+      if (winnerParticipantId) {
         // they have left the target structure, so what its own WINNER links carried for them through a BYE comes back
         // too: a PAGE_PLAYOFF's Eliminator winner beside a BYE in Qualifier 2 was sent on to the Final, and a corrected
         // Eliminator result left them there (found by randomized testing)

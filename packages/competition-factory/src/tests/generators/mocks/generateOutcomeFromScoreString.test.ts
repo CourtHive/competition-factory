@@ -1,4 +1,5 @@
 import { generateOutcomeFromScoreString } from '@Scoring/parse/outcomeFromScoreString';
+import { installCopySnapshot, copySnapshot } from '@Tools/runtime';
 import { defined } from '@Tests/helpers/defined';
 import { expect, it } from 'vitest';
 
@@ -169,5 +170,20 @@ it('should handle invalid TB10 scores gracefully', () => {
   } else {
     // No outcome and no error - also acceptable
     expect(outcome).toBeDefined();
+  }
+});
+
+it('omits absent tiebreak scores even with copying off and keeps a zero', () => {
+  const initial = copySnapshot;
+  try {
+    installCopySnapshot({ enabled: false });
+    const { outcome } = generateOutcomeFromScoreString({ scoreString: '6-1 7-6(0)', winningSide: 1 });
+    const [ordinary, tiebreak] = defined(outcome.score.sets, 'sets');
+
+    expect(ordinary).not.toHaveProperty('side1TiebreakScore');
+    expect(ordinary).not.toHaveProperty('side2TiebreakScore');
+    expect(tiebreak).toMatchObject({ side1TiebreakScore: 7, side2TiebreakScore: 0 });
+  } finally {
+    installCopySnapshot(initial);
   }
 });
