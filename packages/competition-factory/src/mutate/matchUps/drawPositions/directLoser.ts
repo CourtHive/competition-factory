@@ -493,7 +493,7 @@ export function propagateLoserLineUp({
   if (!dualMatchUp || !projectedWinningSide) return;
 
   const side = dualMatchUp.sides?.find((side: Side) => side.sideNumber === 3 - projectedWinningSide);
-  if (!side?.lineUp) return;
+  if (!Array.isArray(side?.lineUp)) return;
 
   const { eventId } = loserMatchUp;
   const targetMatchUp = matchUpsMap?.drawMatchUps?.find(

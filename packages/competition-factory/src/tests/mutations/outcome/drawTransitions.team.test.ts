@@ -137,23 +137,34 @@ const main: Address = ['Main', 2, 1];
 const final: Address = ['Main', 3, 1];
 const decider: Address = ['Decider', 1, 1];
 
-witness('scoring a dual without default lineups', 'undefined-key', () => {
+function expectDefinedSides(violations: DrawViolation[]) {
+  expect(violations.filter((v) => v.rule === 'undefined-key')).toEqual([]);
+}
+
+it('scoring a dual without default lineups', () => {
   fresh(COMPASS, 8, false);
-  return { target: east, violations: put(at(east)), path: '.lineUp' };
+  expectDefinedSides(put(at(east)));
+  expect(at(east).sides?.map((side) => side.sideNumber)).toEqual([1, 2]);
 });
-witness('a propagated exit opposite an empty seat', 'undefined-key', () => {
+it('a propagated exit opposite an empty seat', () => {
   fresh(COMPASS, 6);
-  return { target: ['West', 2, 1], violations: put(at(['East', 1, 2]), walkover), path: '.lineUp' };
+  expectDefinedSides(put(at(['East', 1, 2]), walkover));
 });
 witness('the vacant side of an adaptive feed', 'side-number', () => {
   fresh(ADAPTIVE, 7);
-  return { target: ['West', 2, 1], violations: put(at(['East', 1, 2]), walkover) };
+  const violations = put(at(['East', 1, 2]), walkover);
+  const sides = at(['West', 2, 1]).sides;
+  expect(sides).toHaveLength(2);
+  expect(sides?.[0]).toMatchObject({ sideNumber: 1, drawPosition: 2, displaySideNumber: 1 });
+  expect(sides?.[0].lineUp?.length).toBeGreaterThan(0);
+  expect(sides?.[1]).toStrictEqual({});
+  return { target: ['West', 2, 1], violations };
 });
-witness('the empty position opposite a first-match loser', 'undefined-key', () => {
+it('the empty position opposite a first-match loser', () => {
   fresh(FIRST_MATCH_LOSER_CONSOLATION, 5, true, d3);
-  return { target: ['Consolation', 3, 1], violations: put(at(['Main', 2, 1]), walkover), path: '.drawPosition' };
+  expectDefinedSides(put(at(['Main', 2, 1]), walkover));
 });
-witness('assigning a single player without defaults', 'undefined-key', () => {
+it('assigning a single player without defaults', () => {
   fresh(COMPASS, 8, false);
   const t = raw().participants!.find((p) => p.participantId === eastOwner());
   const before = structuredClone(raw());
@@ -164,7 +175,7 @@ witness('assigning a single player without defaults', 'undefined-key', () => {
     teamParticipantId: t!.participantId,
   });
   expect(result.success).toBe(true);
-  return { target: east, violations: drawInvariants(raw(), before), path: '.lineUp' };
+  expectDefinedSides(drawInvariants(raw(), before));
 });
 function eastOwner() {
   const s = structures().find((s) => s.structureName === 'East');
@@ -172,10 +183,10 @@ function eastOwner() {
   return s.positionAssignments?.find((a) => a.drawPosition === 1)?.participantId;
 }
 
-witness('removing a player on the arriving team', 'undefined-key', () => {
+it('removing a player on the arriving team', () => {
   fresh(COMPASS, 8);
   enter(east);
-  return { target: west, violations: remove(west), path: '.lineUp' };
+  expectDefinedSides(remove(west));
 });
 function lineUpAt(address: Address, sideNumber: number) {
   return at(address).sides?.find((s) => s.sideNumber === sideNumber)?.lineUp;
@@ -230,10 +241,9 @@ witness('changing a lineup while the Backdraw winner is still unknown', 'side-nu
   reachFinal();
   return { target: final, violations: remove(final) };
 });
-witness('changing the only lineup in the Backdraw final', 'undefined-key', () => {
+it('changing the only lineup in the Backdraw final', () => {
   reachFinal(4);
-  const target: Address = ['Backdraw', 2, 1];
-  return { target, violations: remove(target), path: '.drawPosition' };
+  expectDefinedSides(remove(['Backdraw', 2, 1]));
 });
 it('replacing a double walkover releases the Decider lineup', () => {
   fresh(DOUBLE_ELIMINATION, 3, true, d3);

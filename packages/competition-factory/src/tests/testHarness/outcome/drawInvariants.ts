@@ -7,8 +7,8 @@ import { getRoundMatchUps } from '@Query/matchUps/getRoundMatchUps';
 import { isDeepStrictEqual } from 'node:util';
 
 // constants and types
+import { AD_HOC, CONTAINER, FIRST_MATCHUP, LOSER, ROUND_OUTCOME, WINNER } from '@Constants/drawDefinitionConstants';
 import { BYE, DEAD_RUBBER, DOUBLE_DEFAULT, DOUBLE_WALKOVER } from '@Constants/matchUpStatusConstants';
-import { AD_HOC, CONTAINER, FIRST_MATCHUP, LOSER, WINNER } from '@Constants/drawDefinitionConstants';
 import { TEAM } from '@Constants/participantConstants';
 import type {
   DrawDefinition,
@@ -38,6 +38,7 @@ type Item = {
   occupants: (string | undefined)[];
   fed: boolean;
   advanced: Set<number | undefined>;
+  nextRoundId?: string;
 };
 
 type Report = (item: Item, rule: string, detail: string, sideNumber?: number, match?: MatchUp) => void;
@@ -61,7 +62,7 @@ function read(draw: DrawDefinition): Item[] {
     const winnerLinkRoundNumbers = (draw.links ?? [])
       .filter((l) => l.target.structureId === structure.structureId && l.linkType === WINNER)
       .map((l) => l.target.roundNumber);
-    const { roundProfile } = getRoundMatchUps({ matchUps, winnerLinkRoundNumbers });
+    const { roundProfile, roundMatchUps } = getRoundMatchUps({ matchUps, winnerLinkRoundNumbers });
     return matchUps.map((match) => {
       const { roundNumber } = match;
       const raw = real(match);
@@ -81,7 +82,17 @@ function read(draw: DrawDefinition): Item[] {
       );
       const fed = !group && !!roundNumber && !!roundProfile?.[roundNumber]?.hasFedDrawPosition;
       const advanced = new Set<number | undefined>(roundProfile?.[(roundNumber ?? 0) - 1]?.drawPositions);
-      return { structure, match, positions, occupants, fed, advanced };
+      // A saved draw can omit a winner ID. Check the actual bracket even if another ID is present.
+      const current = roundNumber && roundMatchUps?.[roundNumber];
+      const next = roundNumber && roundMatchUps?.[roundNumber + 1];
+      let nextRoundId: string | undefined;
+      if (!group && structure.finishingPosition === ROUND_OUTCOME && current && next && match.roundPosition) {
+        let position: number | undefined;
+        if (next.length === current.length) position = match.roundPosition;
+        if (next.length * 2 === current.length) position = Math.ceil(match.roundPosition / 2);
+        if (position) nextRoundId = next.find((m) => m.roundPosition === position)?.matchUpId;
+      }
+      return { structure, match, positions, occupants, fed, advanced, nextRoundId };
     });
   });
 }
@@ -179,14 +190,66 @@ function checkTie(item: Item, drawDefinition: DrawDefinition, event: Event, repo
     report(item, 'tie-score', `lines ${expected.scoreStringSide1} vs dual ${match.score?.scoreStringSide1}`);
 }
 
+/** A fed round can reserve a position for a participant who has not yet been determined. */
+function awaitingFeed(target: Item) {
+  if (!target.fed || target.match.winningSide || target.occupants.some(Boolean)) return false;
+  const seat = target.structure.positionAssignments?.find((a) => a.drawPosition === target.positions[0]);
+  return !!seat && !seat.participantId && !seat.bye && !seat.disableLinks;
+}
+
+function declinedSeat(target: Item, participantId: string, source: string) {
+  return target.structure.positionAssignments?.some(
+    (seat) =>
+      seat.bye &&
+      seat.disableLinks &&
+      !seat.participantId &&
+      seat.declinedParticipantId === participantId &&
+      seat.declinedMatchUpId === source &&
+      target.positions.includes(seat.drawPosition),
+  );
+}
+
+/** A seat already occupied in the winner destination witnesses an advance even if the
+ * source has lost its winner. A BYE advances without a result, including on a saved draw
+ * with the status omitted. Round-robin repetitions are not elimination advances. */
+function checkAdvance(item: Item, byId: Map<string, Item>, draw: DrawDefinition, report: Report) {
+  const { match, structure, nextRoundId, occupants, positions } = item;
+  if (match.matchUpStatus === BYE || match.matchUpStatus === DEAD_RUBBER || !occupants.some(Boolean)) return;
+  if (structure.positionAssignments?.some((a) => a.bye && positions.includes(a.drawPosition))) return;
+  const id = nextRoundId ?? match.winnerMatchUpId;
+  const target = id && byId.get(id);
+  if (!target || target.match.matchUpStatus === DEAD_RUBBER) return;
+  if (
+    !nextRoundId &&
+    !draw.links?.some(
+      (link) =>
+        link.linkType === WINNER &&
+        link.source.structureId === structure.structureId &&
+        link.source.roundNumber === match.roundNumber &&
+        link.target.structureId === target.structure.structureId &&
+        link.target.roundNumber === target.match.roundNumber,
+    )
+  )
+    return;
+  occupants.forEach((participant, i) => {
+    if (participant && target.occupants.includes(participant))
+      report(item, 'advanced-without-winner', `${participant} in ${target.match.matchUpId}`, i + 1);
+  });
+}
+
 function checkResult(item: Item, byId: Map<string, Item>, draw: DrawDefinition, report: Report) {
   const { match, occupants, structure } = item;
-  if (!match.winningSide) return;
+  if (!match.winningSide) return checkAdvance(item, byId, draw, report);
   if (!occupants[match.winningSide - 1]) report(item, 'empty-winner', String(match.winningSide), match.winningSide);
   if (match.matchUpStatus === BYE || match.matchUpStatus === DOUBLE_WALKOVER || match.matchUpStatus === DOUBLE_DEFAULT)
     return;
-  for (const way of [WINNER, LOSER] as const) {
-    const next = way === WINNER ? match.winnerMatchUpId : match.loserMatchUpId;
+  // A stale pointer is still a claim to check, even if the actual destination is correct.
+  const feeds: [typeof WINNER | typeof LOSER, string | undefined][] = [
+    [WINNER, match.winnerMatchUpId],
+    [LOSER, match.loserMatchUpId],
+  ];
+  if (item.nextRoundId && item.nextRoundId !== match.winnerMatchUpId) feeds.push([WINNER, item.nextRoundId]);
+  for (const [way, next] of feeds) {
     const side = way === WINNER ? match.winningSide : 3 - match.winningSide;
     const id = occupants[side - 1];
     // An award against a produced exit has no departing opponent.
@@ -197,6 +260,7 @@ function checkResult(item: Item, byId: Map<string, Item>, draw: DrawDefinition, 
       continue;
     }
     if (target.match.matchUpStatus === DEAD_RUBBER) continue;
+    if (way === WINNER && next === item.nextRoundId && awaitingFeed(target)) continue;
     const link = draw.links?.find(
       (l) =>
         l.linkType === way &&
@@ -219,6 +283,7 @@ function checkResult(item: Item, byId: Map<string, Item>, draw: DrawDefinition, 
     )
       continue;
     const seats = target.occupants.filter((x) => x === id);
+    if (!seats.length && way === LOSER && link && declinedSeat(target, id, match.matchUpId)) continue;
     if (seats.length !== 1)
       report(item, way === WINNER ? 'winner-seat' : 'loser-seat', `${id} in ${seats.length} seats of ${next}`, side);
   }

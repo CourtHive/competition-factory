@@ -99,7 +99,7 @@ it.each([
   const landing = final(record);
   expect(landing.matchUpStatus).toBe(DOUBLE_WALKOVER);
   expect(landing.sides?.[0]).toMatchObject({ sideNumber: 1, drawPosition: 1, displaySideNumber: 1 });
-  expect(landing.sides?.[1]).toMatchObject({ sideNumber: 2, lineUp: undefined });
+  expect(landing.sides?.[1]).toStrictEqual({ sideNumber: 2 });
   const teamId = positionAssignmentsOf(consolation(record))!.find((a) => a.drawPosition === 1)?.participantId;
   const members = record.participants!.find((p) => p.participantId === teamId)!.individualParticipantIds!;
   const lineUp = landing.sides![0].lineUp!;
