@@ -430,6 +430,7 @@ import type { removeEvaluation } from '@Mutate/officiating/removeEvaluation';
 import type { removeSuspension } from '@Mutate/officiating/removeSuspension';
 import type { addEventProposal } from '@Mutate/sanctioning/addEventProposal';
 import type { getMatchUpFormat } from '@Query/hierarchical/getMatchUpFormat';
+import type { describeOutcome } from '@Query/outcomeAccount/describeOutcome';
 import type { getParticipation } from '@Query/participants/getParticipation';
 import type { generateRankingList } from '@Query/scales/generateRankingList';
 import type { getTournamentPoints } from '@Query/scales/getTournamentPoints';
@@ -810,6 +811,7 @@ export interface MethodSignatures {
   deleteParticipants: EngineMethod<typeof deleteParticipants>;
   deleteVenue: EngineMethod<typeof deleteVenue>;
   deleteVenues: EngineMethod<typeof deleteVenues>;
+  describeOutcome: EngineMethod<typeof describeOutcome>;
   destroyPairEntries: EngineMethod<typeof destroyPairEntries>;
   destroyPairEntry: EngineMethod<typeof destroyPairEntry>;
   disableCourts: EngineMethod<typeof disableCourts>;
