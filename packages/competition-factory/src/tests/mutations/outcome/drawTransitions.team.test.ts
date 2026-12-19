@@ -278,7 +278,6 @@ function scoreRetirement(reload: boolean) {
   });
   expect(generated.success).toBe(true);
   expect(drawInvariants(raw())).toEqual([]);
-  // The mock score includes empty tiebreak keys when the engine has disabled deep copying.
   if (reload) {
     expect(engine.setState(structuredClone(raw()), false).success).toBe(true);
     expect(drawInvariants(raw())).toEqual([]);
@@ -304,13 +303,10 @@ function scoreRetirement(reload: boolean) {
 it('stores a generated retirement score cleanly with default copying', () => {
   expect(scoreRetirement(false)).toEqual([]);
 });
-witness(
-  'a generated retirement score carries empty tiebreak fields after loading without a copy',
-  'undefined-key',
-  () => {
-    return { target: east, violations: scoreRetirement(true), path: '.side1TiebreakScore' };
-  },
-);
+
+it('stores a generated retirement score cleanly after loading without a copy', () => {
+  expect(scoreRetirement(true)).toEqual([]);
+});
 
 it.each([duo, d3, college] as const)('a directly scored %s dual preserves both arriving teams', (tie) => {
   fresh(PAGE_PLAYOFF, 4, true, tie);
