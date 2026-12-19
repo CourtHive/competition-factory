@@ -5,6 +5,7 @@ import * as cascade from '@Mutate/matchUps/outcome/plan/recordedCascade';
 import * as recording from '@Mutate/matchUps/outcome/plan/recordedCall';
 import { prepareDraw } from '@Tests/testHarness/exitPropagation/sweep';
 import { storedRecord } from '@Tests/testHarness/outcome/objectGraph';
+import { matchUpsOf } from '@Helpers/drawTopology/structureMembers';
 import * as unwind from '@Mutate/matchUps/outcome/plan/unwindPath';
 import { setSubscriptions } from '@Global/state/globalState';
 import { afterEach, expect, it, vi } from 'vitest';
@@ -208,4 +209,28 @@ it('records a second BYE after a relayed exit meets another exit', () => {
   expect(drawInvariants(storedRecord(), call.prepared)).toEqual([]);
   expect(at(4, 1, 'Consolation').matchUpStatus).toBe(BYE);
   expect(whole).toHaveReturnedWith(expect.anything());
+});
+
+it('withdraws the finalist when a semifinal with no stored winner link reopens', () => {
+  setup(FIRST_ROUND_LOSER_CONSOLATION, 8, true, 8, 111);
+  enter(1, 2, { matchUpStatus: WALKOVER, winningSide: 2 });
+  enter(1, 1, walkover);
+
+  const saved = structuredClone(storedRecord());
+  const main = saved.events![0].drawDefinitions![0].structures![0];
+  const semifinalId = at(2, 1).matchUpId;
+  const finalId = at(3, 1).matchUpId;
+  const semifinal = matchUpsOf(main)!.find((match) => match.matchUpId === semifinalId)!;
+  expect(semifinal.winnerMatchUpId).toBe(finalId);
+  delete semifinal.winnerMatchUpId;
+  expect(engine.setState(saved, false).success).toBe(true);
+  expect(drawInvariants(storedRecord())).toEqual([]);
+  expect(at(3, 1).drawPositions).toEqual([4]);
+
+  enter(1, 1, { matchUpStatus: TO_BE_PLAYED, score: { scoreStringSide1: '', scoreStringSide2: '' } });
+  const matches = matchUpsOf(storedRecord().events![0].drawDefinitions![0].structures![0])!;
+  const reopened = matches.find((match) => match.matchUpId === semifinalId)!;
+  expect(reopened.matchUpStatus).toBe(TO_BE_PLAYED);
+  expect(reopened).not.toHaveProperty('winningSide');
+  expect(matches.find((match) => match.matchUpId === finalId)!.drawPositions).toEqual([]);
 });

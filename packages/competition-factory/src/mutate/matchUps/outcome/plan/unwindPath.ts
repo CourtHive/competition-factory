@@ -7,6 +7,7 @@ import { unwindWalk } from '../unwindWalk';
 import { holdsReasons } from '../reasons';
 import {
   awardedToOccupant,
+  completeRetractionDraw,
   deciderLosesBye,
   producedByLoserExit,
   retainedLoserExit,
@@ -176,12 +177,15 @@ export function unwoundPath(
   matchUpId?: string,
   drawDefinition?: DrawDefinition,
   clearing = false,
-  clearOnly = false,
+  clearRequested = false,
   seatPrograms?: Map<number, OutcomeOp[]>,
 ): UnwoundLevel[] | undefined {
   const source = indexed(view, matchUpId);
   const structureId = source?.structureId;
   if (!source || !structureId) return undefined;
+  // Only the extra clear programs rely on a complete map. The ordinary unwind may still
+  // be valid on a partial draw. TEAM uses its existing seat rules, never these extensions.
+  const clearOnly = clearRequested && (view.isTeam || completeRetractionDraw(drawDefinition));
   const linksOut = (drawDefinition?.links ?? []).filter((link) => link.source?.structureId === structureId);
   // the links out that the unwind reads: loser links, plain or FIRST_MATCHUP (the double exit placed its BYE behind one
   // regardless, `advanceByeToLoserMatchUp`); a WINNER link out (DOUBLE_ELIMINATION's Main to its Decider) matters only

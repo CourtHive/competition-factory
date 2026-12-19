@@ -1,14 +1,43 @@
 import { indexed, positionsOf, scoreless, seatKey, sideOf } from './planShared';
 import { carriedExitStatus } from '@Helpers/drawTopology/sideExitProvenance';
-import { isDoubleExit } from '@Validators/isExit';
+import { matchUpsOf } from '@Helpers/drawTopology/structureMembers';
+import { isDoubleExit, isExit } from '@Validators/isExit';
 import { holdsReasons } from '../reasons';
 
 // constants and types
+import { LOSER, WINNER } from '@Constants/drawDefinitionConstants';
+import type { DrawDefinition } from '@Types/tournamentTypes';
 import type { OutcomeView, WinnerLoserSeat } from '../types';
 import { BYE } from '@Constants/matchUpStatusConstants';
 import type { HydratedMatchUp } from '@Types/hydrated';
 import type { ProducedTarget } from './producedTarget';
 import type { Rederived } from './unwindSeats';
+
+/**
+ * Retraction can follow either branch through several structures. The walk uses stored
+ * edges as its stopping condition, so a partial map can make a semifinal look like a final.
+ * Require the round feeds and the facts that distinguish a pending carry from an open seat.
+ */
+export function completeRetractionDraw(draw?: DrawDefinition): boolean {
+  if (!draw?.structures?.length || (draw.structures.length > 1 && !draw.links?.length)) return false;
+  return draw.structures.every((structure) => {
+    const matches = matchUpsOf(structure);
+    if (!matches?.length) return false;
+    const last = matches.reduce((round, match) => Math.max(round, match.roundNumber ?? 0), 0);
+    const outgoing = draw.links?.filter((link) => link.source?.structureId === structure.structureId) ?? [];
+    return matches.every((match) => {
+      const { roundNumber, matchUpStatus, winnerMatchUpId, loserMatchUpId } = match;
+      if (!roundNumber || !matchUpStatus || (roundNumber < last && !winnerMatchUpId)) return false;
+      if (isExit(matchUpStatus) && !match.winningSide && !Object.keys(match.sideExitProvenance ?? {}).length)
+        return false;
+      return outgoing.every((link) => {
+        if (link.source.roundNumber !== roundNumber) return true;
+        if (link.linkType === LOSER) return !!loserMatchUpId;
+        return link.linkType !== WINNER || !!winnerMatchUpId;
+      });
+    });
+  });
+}
 
 /** The winner and loser links meet in the Decider. The loser seat's own withdrawal opens it. */
 export function deciderLosesBye(view: OutcomeView, source: HydratedMatchUp, target?: HydratedMatchUp): boolean {
