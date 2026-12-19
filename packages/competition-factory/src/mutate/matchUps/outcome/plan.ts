@@ -1241,6 +1241,9 @@ function recordedPlanOps(args: PlanArgs, drawDefinition: DrawDefinition, seatObl
   const convergedWrites = new Set(converging.filter((op) => op.op === 'setMatchUpResult').map((op) => op.matchUpId));
   // A later convergence leaves this matchUp scored and supersedes its withdrawal.
   const superseded = new Set(reannounced.filter((op) => isSettleWrite(op) && convergedWrites.has(op.matchUpId)));
+  // Keep the original scored time when the very same carry is awarded again in place.
+  const reset = replacedCarryReset(view, unwound, landing);
+  if (reset) superseded.add(reset);
   const relayAfter = producedRelayAfterOps(view, unwound, loser, seatPrograms, convergence.superseded);
   const delayedReturns = awardedAssignmentReturns(view, [...relayAfter, ...(seatOps?.after ?? [])], arrivalReturns);
   const writes = ops.filter((op) => !superseded.has(op) && !delayedReturns.has(op));
@@ -1253,6 +1256,25 @@ function recordedPlanOps(args: PlanArgs, drawDefinition: DrawDefinition, seatObl
     ],
     shape: args.route === 'winner' || carriedOn ? 'direction' : 'local',
   };
+}
+
+/** A missing edge can leave the awardee standing beyond the carry during the unwind.
+ * Keep the provenance change, but omit the transient reset if the same side keeps the same result. */
+function replacedCarryReset(view: OutcomeView, unwound: OutcomeOp[], landing: OutcomeOp[]) {
+  if (!unwound.length || !landing.length) return;
+  const target = indexed(view, view.targets.loserMatchUpId);
+  if (!target?.winningSide || target.winnerMatchUpId) return;
+  const retained = landing.some(
+    (op) =>
+      op.op === 'setMatchUpResult' &&
+      op.matchUpId === target.matchUpId &&
+      op.matchUpStatus === target.matchUpStatus &&
+      op.winningSide === target.winningSide,
+  );
+  if (!retained) return undefined;
+  return unwound.find(
+    (op) => op.op === 'setMatchUpResult' && op.matchUpId === target.matchUpId && op.matchUpStatus === TO_BE_PLAYED,
+  );
 }
 
 /**
