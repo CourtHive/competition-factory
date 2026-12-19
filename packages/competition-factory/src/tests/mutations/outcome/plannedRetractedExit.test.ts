@@ -227,10 +227,15 @@ it('withdraws the finalist when a semifinal with no stored winner link reopens',
   expect(drawInvariants(storedRecord())).toEqual([]);
   expect(at(3, 1).drawPositions).toEqual([4]);
 
+  const writer = vi.spyOn(stateWriter, 'setMatchUpState');
+  const whole = vi.spyOn(recording, 'recordWholeCall');
   enter(1, 1, { matchUpStatus: TO_BE_PLAYED, score: { scoreStringSide1: '', scoreStringSide2: '' } });
   const matches = matchUpsOf(storedRecord().events![0].drawDefinitions![0].structures![0])!;
   const reopened = matches.find((match) => match.matchUpId === semifinalId)!;
   expect(reopened.matchUpStatus).toBe(TO_BE_PLAYED);
   expect(reopened).not.toHaveProperty('winningSide');
   expect(matches.find((match) => match.matchUpId === finalId)!.drawPositions).toEqual([]);
+  expect(reopened).not.toHaveProperty('winnerMatchUpId');
+  expect(writer).not.toHaveBeenCalled();
+  expect(whole).not.toHaveBeenCalled();
 });

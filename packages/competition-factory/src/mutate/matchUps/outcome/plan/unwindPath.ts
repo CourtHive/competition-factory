@@ -7,7 +7,7 @@ import { unwindWalk } from '../unwindWalk';
 import { holdsReasons } from '../reasons';
 import {
   awardedToOccupant,
-  completeRetractionDraw,
+  retractionView,
   deciderLosesBye,
   producedByLoserExit,
   retainedLoserExit,
@@ -173,19 +173,34 @@ type ProducedUnwind = {
 };
 
 export function unwoundPath(
-  view: OutcomeView,
+  original: OutcomeView,
   matchUpId?: string,
   drawDefinition?: DrawDefinition,
   clearing = false,
   clearRequested = false,
   seatPrograms?: Map<number, OutcomeOp[]>,
 ): UnwoundLevel[] | undefined {
-  const source = indexed(view, matchUpId);
-  const structureId = source?.structureId;
-  if (!source || !structureId) return undefined;
-  // Only the extra clear programs rely on a complete map. The ordinary unwind may still
-  // be valid on a partial draw. TEAM uses its existing seat rules, never these extensions.
-  const clearOnly = clearRequested && (view.isTeam || completeRetractionDraw(drawDefinition));
+  const stored = indexed(original, matchUpId);
+  if (!stored?.structureId) return undefined;
+  const extended = clearRequested && !original.isTeam ? retractionView(original, stored, drawDefinition) : undefined;
+  const walk = (view: OutcomeView, clearOnly: boolean) =>
+    readUnwind(view, stored, drawDefinition, clearing, clearOnly, seatPrograms);
+  // The ordinary programs can clear a partial draw without looking beyond its stored
+  // path. Only the additional retraction programs need the inferred continuation.
+  if (extended && extended !== original) return walk(original, false) ?? walk(extended, true);
+  return walk(original, clearRequested && (original.isTeam || !!extended));
+}
+
+function readUnwind(
+  view: OutcomeView,
+  source: HydratedMatchUp,
+  drawDefinition: DrawDefinition | undefined,
+  clearing: boolean,
+  clearOnly: boolean,
+  seatPrograms?: Map<number, OutcomeOp[]>,
+): UnwoundLevel[] | undefined {
+  const structureId = source.structureId;
+  if (!structureId) return undefined;
   const linksOut = (drawDefinition?.links ?? []).filter((link) => link.source?.structureId === structureId);
   // the links out that the unwind reads: loser links, plain or FIRST_MATCHUP (the double exit placed its BYE behind one
   // regardless, `advanceByeToLoserMatchUp`); a WINNER link out (DOUBLE_ELIMINATION's Main to its Decider) matters only

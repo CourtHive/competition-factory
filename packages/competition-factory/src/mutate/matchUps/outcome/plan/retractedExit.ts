@@ -1,42 +1,81 @@
 import { indexed, positionsOf, scoreless, seatKey, sideOf } from './planShared';
 import { carriedExitStatus } from '@Helpers/drawTopology/sideExitProvenance';
+import { getNextRoundMatchUp } from '@Query/matchUps/getNextRoundMatchUp';
 import { matchUpsOf } from '@Helpers/drawTopology/structureMembers';
+import { buildTargetIndex } from '@Query/matchUp/targetIndex';
 import { isDoubleExit, isExit } from '@Validators/isExit';
+import { unwindLoserSeats } from '../view';
 import { holdsReasons } from '../reasons';
 
 // constants and types
+import { BYE, TO_BE_PLAYED } from '@Constants/matchUpStatusConstants';
 import { LOSER, WINNER } from '@Constants/drawDefinitionConstants';
 import type { DrawDefinition } from '@Types/tournamentTypes';
 import type { OutcomeView, WinnerLoserSeat } from '../types';
-import { BYE } from '@Constants/matchUpStatusConstants';
 import type { HydratedMatchUp } from '@Types/hydrated';
 import type { ProducedTarget } from './producedTarget';
 import type { Rederived } from './unwindSeats';
 
 /**
- * Retraction can follow either branch through several structures. The walk uses stored
- * edges as its stopping condition, so a partial map can make a semifinal look like a final.
- * Require the round feeds and the facts that distinguish a pending carry from an open seat.
+ * The clear programs can follow either branch through several structures. A missing
+ * winner ID need not mean a final. Fill gaps on the planning index alone, then read
+ * the loser seats again along the complete path. Never publish an edge repair.
  */
-export function completeRetractionDraw(draw?: DrawDefinition): boolean {
-  if (!draw?.structures?.length || (draw.structures.length > 1 && !draw.links?.length)) return false;
-  return draw.structures.every((structure) => {
+export function retractionView(
+  view: OutcomeView,
+  source: HydratedMatchUp,
+  drawDefinition?: DrawDefinition,
+): OutcomeView | undefined {
+  const index = view.inContextDrawMatchUps;
+  if (!index || !drawDefinition?.structures?.length) return undefined;
+  const { structures, links } = drawDefinition;
+  if (structures.length > 1 && !links?.length) return undefined;
+  let gap: HydratedMatchUp | undefined;
+  const lastLevel = view.targets.unwindLoserSeats?.at(-1)?.matchUpId;
+  for (const structure of structures) {
     const matches = matchUpsOf(structure);
-    if (!matches?.length) return false;
+    if (!matches?.length) return undefined;
     const last = matches.reduce((round, match) => Math.max(round, match.roundNumber ?? 0), 0);
-    const outgoing = draw.links?.filter((link) => link.source?.structureId === structure.structureId) ?? [];
-    return matches.every((match) => {
+    const outgoing = links?.filter((link) => link.source?.structureId === structure.structureId) ?? [];
+    for (const match of matches) {
       const { roundNumber, matchUpStatus, winnerMatchUpId, loserMatchUpId } = match;
-      if (!roundNumber || !matchUpStatus || (roundNumber < last && !winnerMatchUpId)) return false;
+      if (!roundNumber || !matchUpStatus) return undefined;
       if (isExit(matchUpStatus) && !match.winningSide && !Object.keys(match.sideExitProvenance ?? {}).length)
-        return false;
-      return outgoing.every((link) => {
-        if (link.source.roundNumber !== roundNumber) return true;
-        if (link.linkType === LOSER) return !!loserMatchUpId;
-        return link.linkType !== WINNER || !!winnerMatchUpId;
-      });
-    });
-  });
+        return undefined;
+      for (const link of outgoing) {
+        if (link.source.roundNumber !== roundNumber) continue;
+        if (link.linkType === LOSER && !loserMatchUpId) return undefined;
+        if (link.linkType === WINNER && !winnerMatchUpId) return undefined;
+      }
+      if (roundNumber < last && !winnerMatchUpId) {
+        if (
+          gap ||
+          match.matchUpId !== lastLevel ||
+          structure.structureId !== source.structureId ||
+          match.matchUpId === source.matchUpId
+        )
+          return undefined;
+        gap = indexed(view, match.matchUpId);
+        if (!gap?.roundNumber || !gap.roundPosition) return undefined;
+      }
+    }
+  }
+  if (!gap) return view;
+  if (!view.draw.storesEdges) return undefined;
+  const structureMatchUps = index.filter((match) => match.structureId === source.structureId && !match.matchUpTieId);
+  const { matchUp: next } = getNextRoundMatchUp({ structureMatchUps, matchUp: gap });
+  if (!next?.matchUpId || !next.roundPosition) return undefined;
+  const ambiguous = structureMatchUps.some(
+    (match) => match !== next && match.roundNumber === next.roundNumber && match.roundPosition === next.roundPosition,
+  );
+  if (ambiguous) return undefined;
+  const gapId = gap.matchUpId;
+  const inContextDrawMatchUps = index.map((m) =>
+    m.matchUpId === gapId ? { ...m, winnerMatchUpId: next.matchUpId } : m,
+  );
+  const draw = { drawDefinition, inContextDrawMatchUps, targetIndex: buildTargetIndex(inContextDrawMatchUps) };
+  const seats = unwindLoserSeats(draw, { matchUpStatus: TO_BE_PLAYED }, source);
+  return { ...view, inContextDrawMatchUps, targets: { ...view.targets, unwindLoserSeats: seats } };
 }
 
 /** The winner and loser links meet in the Decider. The loser seat's own withdrawal opens it. */
