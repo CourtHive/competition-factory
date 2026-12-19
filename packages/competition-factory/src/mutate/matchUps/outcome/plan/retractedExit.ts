@@ -1,10 +1,10 @@
+import { matchUpsOf, positionAssignmentsOf } from '@Helpers/drawTopology/structureMembers';
 import { indexed, positionsOf, scoreless, seatKey, sideOf } from './planShared';
 import { carriedExitStatus } from '@Helpers/drawTopology/sideExitProvenance';
 import { getNextRoundMatchUp } from '@Query/matchUps/getNextRoundMatchUp';
-import { matchUpsOf } from '@Helpers/drawTopology/structureMembers';
 import { buildTargetIndex } from '@Query/matchUp/targetIndex';
 import { isDoubleExit, isExit } from '@Validators/isExit';
-import { unwindLoserSeats } from '../view';
+import { loserSeatOf, unwindLoserSeats } from '../view';
 import { holdsReasons } from '../reasons';
 
 // constants and types
@@ -16,21 +16,24 @@ import type { HydratedMatchUp } from '@Types/hydrated';
 import type { ProducedTarget } from './producedTarget';
 import type { Rederived } from './unwindSeats';
 
+type Retraction = { view: OutcomeView; inferredBye?: WinnerLoserSeat };
+
 /**
  * The clear programs can follow either branch through several structures. A missing
- * winner ID need not mean a final. Fill gaps on the planning index alone, then read
- * the loser seats again along the complete path. Never publish an edge repair.
+ * winner ID need not mean a final, and a missing loser ID can hide a propagated BYE.
+ * Infer at most one feed in the plan. Never publish an edge repair.
  */
 export function retractionView(
   view: OutcomeView,
   source: HydratedMatchUp,
   drawDefinition?: DrawDefinition,
-): OutcomeView | undefined {
+): Retraction | undefined {
   const index = view.inContextDrawMatchUps;
   if (!index || !drawDefinition?.structures?.length) return undefined;
   const { structures, links } = drawDefinition;
   if (structures.length > 1 && !links?.length) return undefined;
   let gap: HydratedMatchUp | undefined;
+  let lostFeed: string | undefined;
   const lastLevel = view.targets.unwindLoserSeats?.at(-1)?.matchUpId;
   for (const structure of structures) {
     const matches = matchUpsOf(structure);
@@ -44,12 +47,16 @@ export function retractionView(
         return undefined;
       for (const link of outgoing) {
         if (link.source.roundNumber !== roundNumber) continue;
-        if (link.linkType === LOSER && !loserMatchUpId) return undefined;
+        if (link.linkType === LOSER && !loserMatchUpId) {
+          if (gap || lostFeed || !match.roundPosition) return undefined;
+          lostFeed = match.matchUpId;
+        }
         if (link.linkType === WINNER && !winnerMatchUpId) return undefined;
       }
       if (roundNumber < last && !winnerMatchUpId) {
         if (
           gap ||
+          lostFeed ||
           match.matchUpId !== lastLevel ||
           structure.structureId !== source.structureId ||
           match.matchUpId === source.matchUpId
@@ -60,7 +67,8 @@ export function retractionView(
       }
     }
   }
-  if (!gap) return view;
+  if (lostFeed) return propagatedFeedView(view, drawDefinition, lostFeed);
+  if (!gap) return { view };
   if (!view.draw.storesEdges) return undefined;
   const structureMatchUps = index.filter((match) => match.structureId === source.structureId && !match.matchUpTieId);
   const { matchUp: next } = getNextRoundMatchUp({ structureMatchUps, matchUp: gap });
@@ -75,7 +83,36 @@ export function retractionView(
   );
   const draw = { drawDefinition, inContextDrawMatchUps, targetIndex: buildTargetIndex(inContextDrawMatchUps) };
   const seats = unwindLoserSeats(draw, { matchUpStatus: TO_BE_PLAYED }, source);
-  return { ...view, inContextDrawMatchUps, targets: { ...view.targets, unwindLoserSeats: seats } };
+  return { view: { ...view, inContextDrawMatchUps, targets: { ...view.targets, unwindLoserSeats: seats } } };
+}
+
+/**
+ * Read the seat from the round link, without inventing a stored edge. The award check
+ * still needs the original feeder and its stored IDs. Only the path itself or its
+ * immediate loser branch may withdraw this BYE.
+ */
+function propagatedFeedView(
+  view: OutcomeView,
+  drawDefinition: DrawDefinition,
+  matchUpId: string,
+): Retraction | undefined {
+  const { inContextDrawMatchUps, targets } = view;
+  const levels = targets.unwindLoserSeats;
+  if (!view.draw.storesEdges || !levels || !inContextDrawMatchUps) return undefined;
+  const affected = levels.filter((level) => level.matchUpId === matchUpId || level.loserSeat?.matchUpId === matchUpId);
+  if (affected.length !== 1) return undefined;
+
+  const seat = loserSeatOf({ drawDefinition, inContextDrawMatchUps }, matchUpId);
+  if (!seat?.seat?.byeFromPropagation || !seat.seat.bye || seat.matchUpStatus !== BYE) return undefined;
+  const structure = drawDefinition.structures?.find((s) => s.structureId === seat.structureId);
+  const assignments = positionAssignmentsOf(structure)?.filter((a) => a.drawPosition === seat.drawPosition);
+  if (assignments?.length !== 1 || assignments[0].qualifier || assignments[0].participantId) return undefined;
+
+  const [level] = affected;
+  const loserSeat = level.matchUpId === matchUpId ? seat : level.loserSeat && { ...level.loserSeat, beyond: seat };
+  if (!loserSeat) return undefined;
+  const unwindLoserSeats = levels.map((entry) => (entry === level ? { ...entry, loserSeat } : entry));
+  return { view: { ...view, targets: { ...targets, unwindLoserSeats } }, inferredBye: seat };
 }
 
 /** The winner and loser links meet in the Decider. The loser seat's own withdrawal opens it. */

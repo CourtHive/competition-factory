@@ -596,7 +596,7 @@ export function unwindLoserSeats(
   return levels;
 }
 
-function loserSeatOf(draw: DrawContext, matchUpId: string, depth = 0): WinnerLoserSeat | undefined {
+export function loserSeatOf(draw: DrawContext, matchUpId: string, depth = 0): WinnerLoserSeat | undefined {
   const { targetMatchUps, targetLinks } = positionTargets({ ...draw, matchUpId }) ?? {};
   const matchUp = targetMatchUps?.loserMatchUp;
   const drawPosition = targetMatchUps?.loserTargetDrawPosition;
