@@ -8,13 +8,57 @@ import { unwindLoserSeats } from '../view';
 import { holdsReasons } from '../reasons';
 
 // constants and types
+import type { DrawDefinition, DrawLink, MatchUp, Structure } from '@Types/tournamentTypes';
 import { BYE, TO_BE_PLAYED } from '@Constants/matchUpStatusConstants';
 import { LOSER, WINNER } from '@Constants/drawDefinitionConstants';
-import type { DrawDefinition } from '@Types/tournamentTypes';
 import type { OutcomeView, WinnerLoserSeat } from '../types';
 import type { HydratedMatchUp } from '@Types/hydrated';
 import type { ProducedTarget } from './producedTarget';
 import type { Rederived } from './unwindSeats';
+
+function hasRetractionFeeds(match: MatchUp, outgoing: DrawLink[]): boolean {
+  const { roundNumber, matchUpStatus, winnerMatchUpId, loserMatchUpId } = match;
+  if (!matchUpStatus) return false;
+  if (isExit(matchUpStatus) && !match.winningSide && !Object.keys(match.sideExitProvenance ?? {}).length) return false;
+  for (const link of outgoing) {
+    if (link.source.roundNumber !== roundNumber) continue;
+    if (link.linkType === LOSER && !loserMatchUpId) return false;
+    if (link.linkType === WINNER && !winnerMatchUpId) return false;
+  }
+  return true;
+}
+
+/** A missing local winner feed is recoverable only at the end of the known path. */
+function retractionGap(
+  view: OutcomeView,
+  source: HydratedMatchUp,
+  structures: Structure[],
+  links?: DrawLink[],
+): HydratedMatchUp | undefined | false {
+  let gap: HydratedMatchUp | undefined;
+  const lastLevel = view.targets.unwindLoserSeats?.at(-1)?.matchUpId;
+  for (const structure of structures) {
+    const matches = matchUpsOf(structure);
+    if (!matches?.length) return false;
+    const last = matches.reduce((round, match) => Math.max(round, match.roundNumber ?? 0), 0);
+    const outgoing = links?.filter((link) => link.source?.structureId === structure.structureId) ?? [];
+    for (const match of matches) {
+      if (!match.roundNumber || !hasRetractionFeeds(match, outgoing)) return false;
+      if (match.roundNumber < last && !match.winnerMatchUpId) {
+        if (
+          gap ||
+          match.matchUpId !== lastLevel ||
+          structure.structureId !== source.structureId ||
+          match.matchUpId === source.matchUpId
+        )
+          return false;
+        gap = indexed(view, match.matchUpId);
+        if (!gap?.roundNumber || !gap.roundPosition) return false;
+      }
+    }
+  }
+  return gap;
+}
 
 /**
  * The clear programs can follow either branch through several structures. A missing
@@ -30,36 +74,8 @@ export function retractionView(
   if (!index || !drawDefinition?.structures?.length) return undefined;
   const { structures, links } = drawDefinition;
   if (structures.length > 1 && !links?.length) return undefined;
-  let gap: HydratedMatchUp | undefined;
-  const lastLevel = view.targets.unwindLoserSeats?.at(-1)?.matchUpId;
-  for (const structure of structures) {
-    const matches = matchUpsOf(structure);
-    if (!matches?.length) return undefined;
-    const last = matches.reduce((round, match) => Math.max(round, match.roundNumber ?? 0), 0);
-    const outgoing = links?.filter((link) => link.source?.structureId === structure.structureId) ?? [];
-    for (const match of matches) {
-      const { roundNumber, matchUpStatus, winnerMatchUpId, loserMatchUpId } = match;
-      if (!roundNumber || !matchUpStatus) return undefined;
-      if (isExit(matchUpStatus) && !match.winningSide && !Object.keys(match.sideExitProvenance ?? {}).length)
-        return undefined;
-      for (const link of outgoing) {
-        if (link.source.roundNumber !== roundNumber) continue;
-        if (link.linkType === LOSER && !loserMatchUpId) return undefined;
-        if (link.linkType === WINNER && !winnerMatchUpId) return undefined;
-      }
-      if (roundNumber < last && !winnerMatchUpId) {
-        if (
-          gap ||
-          match.matchUpId !== lastLevel ||
-          structure.structureId !== source.structureId ||
-          match.matchUpId === source.matchUpId
-        )
-          return undefined;
-        gap = indexed(view, match.matchUpId);
-        if (!gap?.roundNumber || !gap.roundPosition) return undefined;
-      }
-    }
-  }
+  const gap = retractionGap(view, source, structures, links);
+  if (gap === false) return undefined;
   if (!gap) return view;
   if (!view.draw.storesEdges) return undefined;
   const structureMatchUps = index.filter((match) => match.structureId === source.structureId && !match.matchUpTieId);
