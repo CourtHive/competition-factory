@@ -86,6 +86,7 @@ const sits = (matchUp: MatchUpState | undefined, participantId: string) =>
   !!matchUp?.sides.some((side) => side.participantId === participantId);
 const pair = (matchUpId: string, other: string | number) => matchUpId + '|' + other;
 const followed = (eventId: number, rule: CauseRule): AccountCause => ({ kind: 'event', eventId, rule });
+const linkRule = (link?: Link): CauseRule => (link === 'loser' ? 'loser-link' : 'winner-link');
 
 /**
  * What one call changed, as events with causes. It compares two readings of the stored draw, so it reports what the
@@ -189,13 +190,32 @@ function seatChangesOf({ before, after, ids }: Build): SeatChange[] {
   return seatChanges;
 }
 
-/** SEATS: who left, who arrived and by which link, and where a BYE came or went */
+/** SEATS: who changed sides, who left, who arrived and by which link, and where a BYE came or went */
 function seatEvents(build: Build, seatChanges: SeatChange[]) {
-  const { before, feeders, placed, removed, seatEvent, byeEvent } = build;
+  const { placed, removed, seatEvent, byeEvent } = build;
+  // a participant still in the matchUp on its other side neither left nor arrived
+  const moved = new Set<string>();
+  for (const { now, was, sideNumber } of seatChanges) {
+    const participantId = seat(now, sideNumber).participantId;
+    if (!participantId || participantId === seat(was, sideNumber).participantId) continue;
+    if (participantId !== seat(was, 3 - sideNumber).participantId) continue;
+    moved.add(pair(now.matchUpId, participantId));
+    const fromSideNumber = 3 - sideNumber;
+    const id = build.add({
+      type: 'participantMovedSide',
+      place: placeOf(now),
+      participantId,
+      fromSideNumber,
+      sideNumber,
+    });
+    seatEvent.set(pair(now.matchUpId, sideNumber), { id, rule: 'reseat' });
+    if (!seat(now, fromSideNumber).participantId)
+      seatEvent.set(pair(now.matchUpId, fromSideNumber), { id, rule: 'reseat' });
+  }
   // departures first: an arrival is often explained by the same result that explains a departure
   for (const { now, was, sideNumber } of seatChanges) {
     const left = seat(was, sideNumber).participantId;
-    if (!left || left === seat(now, sideNumber).participantId) continue;
+    if (!left || left === seat(now, sideNumber).participantId || moved.has(pair(now.matchUpId, left))) continue;
     const id = build.add({ type: 'participantRemoved', place: placeOf(now), sideNumber, participantId: left });
     removed.set(pair(now.matchUpId, left), id);
     seatEvent.set(pair(now.matchUpId, sideNumber), { id, rule: 'withdrawal' });
@@ -203,20 +223,17 @@ function seatEvents(build: Build, seatChanges: SeatChange[]) {
   for (const { now, was, sideNumber } of seatChanges) {
     const arrived = seat(now, sideNumber).participantId;
     if (!arrived || arrived === seat(was, sideNumber).participantId) continue;
-    const source = (feeders.get(now.matchUpId) ?? []).find(
-      (feeder) => sits(feeder, arrived) || sits(before.matchUps[feeder.matchUpId], arrived),
-    );
-    const link = source ? linkOf(source, now.matchUpId, arrived) : undefined;
+    if (moved.has(pair(now.matchUpId, arrived))) continue;
+    const taken = sourceOf(build, now.matchUpId, arrived, 'after');
     const id = build.add({
       type: 'participantPlaced',
       participantId: arrived,
       place: placeOf(now),
       sideNumber,
-      ...(source ? { from: placeOf(source) } : {}),
-      ...(link ? { link } : {}),
+      ...(taken ? { from: placeOf(taken.source), link: taken.link } : {}),
     });
     placed.set(pair(now.matchUpId, arrived), id);
-    seatEvent.set(pair(now.matchUpId, sideNumber), { id, rule: link === 'loser' ? 'loser-link' : 'winner-link' });
+    seatEvent.set(pair(now.matchUpId, sideNumber), { id, rule: linkRule(taken?.link) });
   }
   for (const { now, was, sideNumber } of seatChanges) {
     const isBye = !!seat(now, sideNumber).bye;
@@ -235,63 +252,138 @@ function linkOf(source: MatchUpState, targetId: string, participantId?: string):
   return winner && winner === participantId ? 'winner' : 'loser';
 }
 
+/** the link a participant of this matchUp takes to the target, as the matchUp stands: by its result, or through a BYE */
+function linkTaken(feeder: MatchUpState | undefined, targetId: string, participantId: string): Link | undefined {
+  const side = feeder?.sides.find((candidate) => candidate.participantId === participantId);
+  if (!feeder || !side) return undefined;
+  if (feeder.winningSide) {
+    const won = feeder.winningSide === side.sideNumber;
+    if (won && feeder.winnerMatchUpId === targetId) return 'winner';
+    return !won && feeder.loserMatchUpId === targetId ? 'loser' : undefined;
+  }
+  return seat(feeder, 3 - side.sideNumber).bye && feeder.winnerMatchUpId === targetId ? 'winner' : undefined;
+}
+
+/**
+ * The matchUp a participant came from (read after the call) or went back to (read before it). A feeder is named only
+ * when the participant took its link to the target; failing that, when it is the only feeder they sit in.
+ */
+function sourceOf(build: Build, targetId: string, participantId: string, reading: 'before' | 'after') {
+  const feeders = build.feeders.get(targetId) ?? [];
+  for (const source of feeders) {
+    const read = reading === 'after' ? source : build.before.matchUps[source.matchUpId];
+    const link = linkTaken(read, targetId, participantId);
+    if (link) return { source, link };
+  }
+  const sitting = feeders.filter(
+    (feeder) => sits(feeder, participantId) || sits(build.before.matchUps[feeder.matchUpId], participantId),
+  );
+  if (sitting.length !== 1) return undefined;
+  return { source: sitting[0], link: linkOf(sitting[0], targetId, participantId) };
+}
+
+/** any seat event of a matchUp, for causes that follow a seat and not a result */
+const seatEventIn = ({ seatEvent }: Build, matchUpId: string) =>
+  (seatEvent.get(pair(matchUpId, 1)) ?? seatEvent.get(pair(matchUpId, 2)))?.id;
+
 /** the cause of a seat event, once every result and every seat event has its id */
 function seatCause(event: AccountEvent, build: Build): AccountCause {
-  const { feeders, resultEvent, placed, removed, byeEvent, before } = build;
-  if (event.type !== 'participantPlaced' && event.type !== 'participantRemoved') {
-    if (event.type !== 'byePlaced' && event.type !== 'byeRemoved') return event.cause;
-    const sources = feeders.get(event.place.matchUpId) ?? [];
-    const decided = sources.find((feeder) => resultEvent.has(feeder.matchUpId));
-    if (decided) {
-      if (event.type === 'byeRemoved') return followed(resultEvent.get(decided.matchUpId) as number, 'withdrawal');
-      event.link = linkOf(decided, event.place.matchUpId);
-      event.from = placeOf(decided);
-      return followed(resultEvent.get(decided.matchUpId) as number, 'exit');
-    }
-    // a matchUp left with nothing but BYEs sends a BYE on
-    const passed = event.type === 'byePlaced' && sources.find((feeder) => byeEvent.has(feeder.matchUpId));
-    return passed ? followed(byeEvent.get(passed.matchUpId) as number, 'bye') : UNKNOWN;
-  }
+  if (event.type === 'byePlaced' || event.type === 'byeRemoved') return byeCause(event, build);
+  if (event.type === 'participantMovedSide') return movedCause(event, build);
+  if (event.type !== 'participantPlaced' && event.type !== 'participantRemoved') return event.cause;
 
+  const { resultEvent, placed, removed, byeEvent } = build;
   const { participantId } = event;
-  const source = (feeders.get(event.place.matchUpId) ?? []).find(
-    (feeder) => sits(feeder, participantId) || sits(before.matchUps[feeder.matchUpId], participantId),
-  );
+  const reading = event.type === 'participantPlaced' ? 'after' : 'before';
+  const source = sourceOf(build, event.place.matchUpId, participantId, reading)?.source;
   if (!source) return UNKNOWN;
   const result = resultEvent.get(source.matchUpId);
   if (event.type === 'participantRemoved') {
-    const left = result ?? removed.get(pair(source.matchUpId, participantId));
+    const left = result ?? removed.get(pair(source.matchUpId, participantId)) ?? seatEventIn(build, source.matchUpId);
     return left ? followed(left, 'withdrawal') : UNKNOWN;
   }
-  if (result) return followed(result, event.link === 'loser' ? 'loser-link' : 'winner-link');
+  if (result) return followed(result, linkRule(event.link));
   // no result in the source: the participant went on through a BYE, one they just met or one just placed beside them
   const through = placed.get(pair(source.matchUpId, participantId)) ?? byeEvent.get(source.matchUpId);
   return through ? followed(through, 'bye') : UNKNOWN;
 }
 
+function byeCause(event: Extract<AccountEvent, { type: 'byePlaced' | 'byeRemoved' }>, build: Build): AccountCause {
+  const { feeders, resultEvent, byeEvent } = build;
+  const sources = feeders.get(event.place.matchUpId) ?? [];
+  const decided = sources.find((feeder) => resultEvent.has(feeder.matchUpId));
+  if (decided && event.type === 'byeRemoved')
+    return followed(resultEvent.get(decided.matchUpId) as number, 'withdrawal');
+  if (decided && event.type === 'byePlaced') {
+    event.link = linkOf(decided, event.place.matchUpId);
+    event.from = placeOf(decided);
+    return followed(resultEvent.get(decided.matchUpId) as number, 'exit');
+  }
+  if (event.type === 'byePlaced') {
+    // a matchUp left with nothing but BYEs sends a BYE on
+    const passed = sources.find((feeder) => byeEvent.has(feeder.matchUpId));
+    return passed ? followed(byeEvent.get(passed.matchUpId) as number, 'bye') : UNKNOWN;
+  }
+  // a BYE goes when the seat it came through changes
+  const changed = sources.map((feeder) => seatEventIn(build, feeder.matchUpId)).find(Boolean);
+  return changed ? followed(changed, 'withdrawal') : UNKNOWN;
+}
+
+/** a participant changes sides when another seat of the matchUp, or a matchUp feeding it, changed */
+function movedCause(event: Extract<AccountEvent, { type: 'participantMovedSide' }>, build: Build): AccountCause {
+  const beside = build.events.find(
+    (other) =>
+      other.id !== event.id &&
+      'place' in other &&
+      other.place.matchUpId === event.place.matchUpId &&
+      ['participantPlaced', 'participantRemoved', 'byePlaced', 'byeRemoved'].includes(other.type),
+  );
+  if (beside) return followed(beside.id, 'reseat');
+  const decided = (build.feeders.get(event.place.matchUpId) ?? []).find((feeder) =>
+    build.resultEvent.has(feeder.matchUpId),
+  );
+  return decided ? followed(build.resultEvent.get(decided.matchUpId) as number, 'reseat') : UNKNOWN;
+}
+
 /** LINE-UPS, read from the stored side: where they stand, whose they are, and who is seated there */
 function lineUpEvents(build: Build, seatChanges: SeatChange[]) {
-  const { before, after, seatEvent, resultEvent } = build;
+  const { before, after } = build;
   for (const { now, was, sideNumber } of seatChanges) {
-    const held = seat(was, sideNumber).lineUp;
-    const holds = seat(now, sideNumber).lineUp;
-    if (sameList(held, holds)) continue;
-    const seatedTeamId = seat(now, sideNumber).participantId;
-    const seated = seatedTeamId ? { seatedTeamId } : {};
-    const because = seatEvent.get(pair(now.matchUpId, sideNumber));
-    const scored = resultEvent.get(now.matchUpId);
-    let cause = UNKNOWN;
-    if (because) cause = followed(because.id, because.rule);
-    else if (scored) cause = followed(scored, 'line');
-    const lineUpTeamId = teamOfAll(holds?.length ? holds : (held ?? []), holds?.length ? after.teamOf : before.teamOf);
-    const whose = lineUpTeamId ? { lineUpTeamId } : {};
-    const place = placeOf(now);
-    if (holds?.length) {
-      build.add({ type: 'lineUpPlaced', place, sideNumber, participantIds: holds, ...whose, ...seated }, cause);
-    } else {
-      build.add({ type: 'lineUpRemoved', place, sideNumber, ...whose, ...seated }, cause);
+    const [held, holds] = [seat(was, sideNumber), seat(now, sideNumber)];
+    const samePlayers = sameList(held.lineUp, holds.lineUp);
+    const sameLines = held.lineUpAssignments === holds.lineUpAssignments;
+    const stayed = held.participantId === holds.participantId;
+    if (samePlayers && (!holds.lineUp?.length || (stayed && sameLines))) continue;
+
+    const participantIds = holds.lineUp?.length ? holds.lineUp : (held.lineUp ?? []);
+    const lineUpTeamId = teamOfAll(participantIds, holds.lineUp?.length ? after.teamOf : before.teamOf);
+    const seatedTeamId = holds.participantId;
+    const common = {
+      place: placeOf(now),
+      sideNumber,
+      ...(lineUpTeamId ? { lineUpTeamId } : {}),
+      ...(seatedTeamId ? { seatedTeamId } : {}),
+    };
+    const cause = lineUpCause(build, now, sideNumber);
+    if (!holds.lineUp?.length) build.add({ type: 'lineUpRemoved', ...common }, cause);
+    else if (!samePlayers) build.add({ type: 'lineUpPlaced', participantIds, ...common }, cause);
+    else if (stayed) build.add({ type: 'lineUpRearranged', ...common }, cause);
+    // the team changed and the line-up did not: said unless it is the arriving team's own
+    else if (!lineUpTeamId || lineUpTeamId !== seatedTeamId) {
+      build.add({ type: 'lineUpLeftBehind', participantIds, ...common }, cause);
     }
   }
+}
+
+/** a line-up follows its seat's event, else its matchUp's result, else the result of a matchUp that feeds it */
+function lineUpCause(build: Build, now: MatchUpState, sideNumber: number): AccountCause {
+  const because = build.seatEvent.get(pair(now.matchUpId, sideNumber));
+  if (because) return followed(because.id, because.rule);
+  const scored = build.resultEvent.get(now.matchUpId);
+  if (scored) return followed(scored, 'line');
+  const source = (build.feeders.get(now.matchUpId) ?? []).find((feeder) => build.resultEvent.has(feeder.matchUpId));
+  if (!source) return UNKNOWN;
+  return followed(build.resultEvent.get(source.matchUpId) as number, linkRule(linkOf(source, now.matchUpId)));
 }
 
 function teamOfAll(participantIds: string[], teamOf: Record<string, string>): string | undefined {

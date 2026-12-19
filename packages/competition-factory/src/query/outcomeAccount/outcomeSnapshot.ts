@@ -11,7 +11,9 @@ import { TEAM } from '@Constants/participantConstants';
 import { TALLY } from '@Constants/extensionConstants';
 
 type SnapshotArgs = { tournamentRecord?: Tournament; drawDefinition: DrawDefinition; event?: Event };
-type StoredSide = { sideNumber?: number; lineUp?: { participantId?: string }[] };
+type StoredAssignment = { collectionId?: string; collectionPosition?: number };
+type StoredLineUp = { participantId?: string; collectionAssignments?: StoredAssignment[] }[];
+type StoredSide = { sideNumber?: number; lineUp?: StoredLineUp };
 type Tally = { groupOrder?: number; provisionalOrder?: number };
 
 /**
@@ -53,18 +55,30 @@ export function outcomeSnapshot({ tournamentRecord, drawDefinition, event }: Sna
 function seatsOf(matchUp: HydratedMatchUp, storedSides: StoredSide[]): SeatState[] {
   return [1, 2].map((sideNumber) => {
     const side = matchUp.sides?.find((candidate) => candidate.sideNumber === sideNumber);
-    const lineUp = storedSides
-      .find((candidate) => candidate.sideNumber === sideNumber)
-      ?.lineUp?.map(({ participantId }) => participantId)
+    const storedLineUp = storedSides.find((candidate) => candidate.sideNumber === sideNumber)?.lineUp;
+    const lineUp = storedLineUp
+      ?.map(({ participantId }) => participantId)
       .filter((participantId): participantId is string => !!participantId);
     return {
       sideNumber,
       ...(side?.participantId ? { participantId: side.participantId } : {}),
       ...(side?.drawPosition ? { drawPosition: side.drawPosition } : {}),
       ...(side?.bye ? { bye: true } : {}),
-      ...(lineUp?.length ? { lineUp } : {}),
+      ...(lineUp?.length ? { lineUp, lineUpAssignments: assignmentsOf(storedLineUp ?? []) } : {}),
     };
   });
+}
+
+/** every player's lines in one string, whatever order the record stores them in */
+function assignmentsOf(lineUp: StoredLineUp): string {
+  return lineUp
+    .flatMap(({ participantId, collectionAssignments }) =>
+      (collectionAssignments ?? []).map(
+        ({ collectionId, collectionPosition }) => `${participantId}:${collectionId}:${collectionPosition}`,
+      ),
+    )
+    .sort((a, b) => a.localeCompare(b))
+    .join('|');
 }
 
 /** only what is present is kept, so two readings of the same record are equal key for key */

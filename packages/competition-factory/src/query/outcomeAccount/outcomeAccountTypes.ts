@@ -19,6 +19,8 @@ export type AccountPlace = {
 export type SeatState = {
   /** the participants of the line-up stored on this side, in stored order */
   lineUp?: string[];
+  /** which line each player of the line-up is assigned to, as one comparable string */
+  lineUpAssignments?: string;
   participantId?: string;
   drawPosition?: number;
   sideNumber: number;
@@ -64,10 +66,10 @@ export type ResultState = {
 
 /**
  * How one event follows from another: a participant crossing a link, a participant or a BYE going on through a BYE, a
- * line deciding its dual, a result that leaves a later matchUp with no opponent to come, a result taken back, or a
- * result that settles a group.
+ * line deciding its dual, a result that leaves a later matchUp with no opponent to come, a result taken back, a
+ * result that settles a group, or a matchUp's seats reordered when another seat changed.
  */
-export type CauseRule = 'winner-link' | 'loser-link' | 'bye' | 'line' | 'exit' | 'withdrawal' | 'group';
+export type CauseRule = 'winner-link' | 'loser-link' | 'bye' | 'line' | 'exit' | 'withdrawal' | 'group' | 'reseat';
 
 /** why an event happened: the call itself, or another event of the same account */
 export type AccountCause =
@@ -98,6 +100,14 @@ export type AccountEvent = EventBase &
         sideNumber: number;
       }
     | { type: 'participantRemoved'; place: AccountPlace; sideNumber: number; participantId: string }
+    | {
+        /** the same participant, still in the matchUp, on the other side */
+        type: 'participantMovedSide';
+        fromSideNumber: number;
+        participantId: string;
+        place: AccountPlace;
+        sideNumber: number;
+      }
     | { type: 'byePlaced'; place: AccountPlace; sideNumber: number; from?: AccountPlace; link?: 'winner' | 'loser' }
     | { type: 'byeRemoved'; place: AccountPlace; sideNumber: number }
     | {
@@ -111,6 +121,23 @@ export type AccountEvent = EventBase &
         sideNumber: number;
       }
     | { type: 'lineUpRemoved'; place: AccountPlace; sideNumber: number; lineUpTeamId?: string; seatedTeamId?: string }
+    | {
+        /** the side's team left or changed and the line-up stored there stayed as it was */
+        type: 'lineUpLeftBehind';
+        participantIds: string[];
+        lineUpTeamId?: string;
+        seatedTeamId?: string;
+        place: AccountPlace;
+        sideNumber: number;
+      }
+    | {
+        /** the same players, assigned to other lines */
+        type: 'lineUpRearranged';
+        lineUpTeamId?: string;
+        seatedTeamId?: string;
+        place: AccountPlace;
+        sideNumber: number;
+      }
     | { type: 'groupCompleted'; structureId: string; structureName?: string; standing: GroupStanding[] }
     | { type: 'groupReopened'; structureId: string; structureName?: string; standing: GroupStanding[] }
     | { type: 'groupOrderChanged'; structureId: string; structureName?: string; standing: GroupStanding[] }

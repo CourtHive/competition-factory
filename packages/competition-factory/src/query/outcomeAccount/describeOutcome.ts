@@ -80,6 +80,8 @@ export function describeOutcome(params: DescribeArgs): DescribeResult {
 
 /** a team's own line-up stored beside it, or taken away with it: the record's housekeeping, not news */
 function routine(event: AccountEvent): boolean {
+  // a line-up changed for no reason the account can give is an edit, and an edit is always said
+  if (event.cause.kind !== 'event') return false;
   if (event.type === 'lineUpPlaced') return !!event.lineUpTeamId && event.lineUpTeamId === event.seatedTeamId;
   return event.type === 'lineUpRemoved' && !event.seatedTeamId;
 }
@@ -140,6 +142,8 @@ function sentence(event: AccountEvent, who: Who): string {
       return placedText(event, who, follows);
     case 'participantRemoved':
       return `${who(event.participantId)} was withdrawn from ${where(event.place)}, side ${event.sideNumber}.`;
+    case 'participantMovedSide':
+      return `${who(event.participantId)} is now on side ${event.sideNumber} of ${where(event.place)} (was side ${event.fromSideNumber}).`;
     case 'byePlaced': {
       const placedAt = `a BYE was placed in ${where(event.place)}, side ${event.sideNumber}.`;
       if (follows === 'exit' && event.from && event.link) {
@@ -154,6 +158,12 @@ function sentence(event: AccountEvent, who: Who): string {
     case 'lineUpRemoved': {
       const whose = event.lineUpTeamId ? who(event.lineUpTeamId) + "'s line-up" : 'The line-up';
       return `${whose} was removed from side ${event.sideNumber} of ${where(event.place)}.`;
+    }
+    case 'lineUpLeftBehind':
+      return leftBehindText(event, who);
+    case 'lineUpRearranged': {
+      const whose = event.lineUpTeamId ? who(event.lineUpTeamId) + "'s line-up" : 'The line-up';
+      return `${whose} on side ${event.sideNumber} of ${where(event.place)} was rearranged.`;
     }
     case 'groupCompleted':
       return `${event.structureName ?? 'The group'} is complete. Final order: ${standingText(event.standing, who)}.`;
@@ -232,4 +242,12 @@ function lineUpText(event: Extract<AccountEvent, { type: 'lineUpPlaced' }>, who:
   const whose = event.lineUpTeamId ? `${who(event.lineUpTeamId)}'s line-up (${players})` : `A line-up of ${players}`;
   const seated = event.seatedTeamId ? `where ${who(event.seatedTeamId)} is seated` : 'where no team is seated';
   return `${whose} stands on ${side}, ${seated}.`;
+}
+
+function leftBehindText(event: Extract<AccountEvent, { type: 'lineUpLeftBehind' }>, who: Who): string {
+  const count = event.participantIds.length;
+  const players = count === 1 ? '1 player' : count + ' players';
+  const whose = event.lineUpTeamId ? `${who(event.lineUpTeamId)}'s line-up (${players})` : `A line-up of ${players}`;
+  const seated = event.seatedTeamId ? `where ${who(event.seatedTeamId)} is now seated` : 'where no team is seated';
+  return `${whose} is still on side ${event.sideNumber} of ${where(event.place)}, ${seated}.`;
 }

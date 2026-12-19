@@ -223,7 +223,52 @@ describe('a line-up that is not with its team', () => {
       'The result of Main, round 1, match 1 was removed (it was 2-0).',
       'Participant A was withdrawn from Main, round 2, match 1, side 1.',
     ]);
-    // still there: the account of this call cannot see it, as the line-up did not change
-    expect(said(before, kept)).toEqual(said(before, gone));
+    // still there: the team left and its line-up did not
+    expect(said(before, kept)).toEqual([
+      'The result of Main, round 1, match 1 was removed (it was 2-0).',
+      'Participant A was withdrawn from Main, round 2, match 1, side 1.',
+      "Participant A's line-up (2 players) is still on side 1 of Main, round 2, match 1, where no team is seated.",
+    ]);
+  });
+
+  it('says a team that changes sides once, and not as a withdrawal and a fresh advance', () => {
+    const before = reading([{ sideNumber: 1, participantId: 'teamA' }, { sideNumber: 2 }], won);
+    const after = reading([{ sideNumber: 1 }, { sideNumber: 2, participantId: 'teamA' }], won);
+    expect(said(before, after)).toEqual(['Participant A is now on side 2 of Main, round 2, match 1 (was side 1).']);
+  });
+
+  it('says a line-up edit that keeps the same players on other lines', () => {
+    const seated = (lineUpAssignments: string): MatchUpState['sides'] => [
+      { sideNumber: 1, participantId: 'teamA', lineUp: ['a1', 'a2'], lineUpAssignments },
+      { sideNumber: 2 },
+    ];
+    expect(said(reading(seated('a1:singles:1|a2:singles:2')), reading(seated('a1:singles:2|a2:singles:1')))).toEqual([
+      "Participant A's line-up on side 1 of Main, round 2, match 1 was rearranged.",
+    ]);
+  });
+
+  it('names the matchUp a participant came from by the link they took', () => {
+    // the team sits in two matchUps that feed the final; only the one it won sends its winner there
+    const lost: Partial<MatchUpState> = { matchUpStatus: COMPLETED, winningSide: 2, score: '0-2', scoreSide2: '2-0' };
+    const other = (state: Partial<MatchUpState>): MatchUpState => ({
+      ...dual('other', [
+        { sideNumber: 1, participantId: 'teamA' },
+        { sideNumber: 2, participantId: 'teamC' },
+      ]),
+      structureName: 'Consolation',
+      loserMatchUpId: 'final',
+      ...state,
+    });
+    const before = reading([{ sideNumber: 1 }, { sideNumber: 2 }]);
+    const after = reading([{ sideNumber: 1, participantId: 'teamA' }, { sideNumber: 2 }]);
+    before.matchUps = { ...before.matchUps, other: other({}) };
+    after.matchUps = { ...after.matchUps, other: other(lost) };
+    const account = outcomeAccount({ before, after, request: { matchUpId: 'other' } });
+    const placed = account.events.find((event) => event.type === 'participantPlaced');
+    expect(placed).toMatchObject({ link: 'loser', from: { matchUpId: 'other' } });
+    expect(describeOutcome({ outcomeAccount: account }).statements?.map(({ text }) => text)).toEqual([
+      'Consolation, round 1, match 1: Participant A defeated Participant B, 2-0.',
+      'Participant B moves to Main, round 2, match 1, side 1 as the loser of Consolation, round 1, match 1.',
+    ]);
   });
 });
