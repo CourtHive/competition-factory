@@ -10,6 +10,7 @@ import { DEFAULTED, RETIRED, TO_BE_PLAYED, WALKOVER } from '@Constants/matchUpSt
 import type { Tournament } from '@Types/tournamentTypes';
 import {
   CONTAINER,
+  FEED_IN_CHAMPIONSHIP_TO_SF,
   FEED_IN_CHAMPIONSHIP,
   OLYMPIC,
   PLAYOFF,
@@ -200,7 +201,11 @@ it('checks the winning position in the correct semifinal without relying on the 
   expect(drawInvariants(copy)).toEqual([missing]);
   source.winnerMatchUpId = other.matchUpId;
   other.drawPositions = [1, winner];
-  expect(drawInvariants(copy)).toEqual([missing]);
+  // The manufactured seat for position 1 also advanced a player from an undecided quarterfinal.
+  expect(drawInvariants(copy)).toEqual([
+    expect.objectContaining({ rule: 'advanced-without-winner', matchUpId: find(1, 1).matchUpId, sideNumber: 1 }),
+    missing,
+  ]);
   delete source.winnerMatchUpId;
   other.drawPositions = [];
   destination.drawPositions = [winner];
@@ -236,5 +241,41 @@ it('waits on the reserved feed in an equal-sized round and checks the advance on
   seat(fed).participantId = 'arrival';
   expect(drawInvariants(copy)).toEqual([expect.objectContaining({ rule: 'winner-seat', matchUpId: source.matchUpId })]);
   next.drawPositions = [fed, winner];
+  expect(drawInvariants(copy)).toEqual([]);
+});
+
+// The exit on the other side awards a lone player the match. Their seat in the next
+// round is independent evidence of who won, even on a partially linked saved draw.
+it('requires the beneficiary of a standing default to be named when they have advanced', () => {
+  const generated = mocksEngine.generateTournamentRecord({
+    drawProfiles: [{ drawId, drawType: FEED_IN_CHAMPIONSHIP_TO_SF, drawSize: 16, participantsCount: 13 }],
+    nonRandom: 20733977,
+    setState: true,
+  });
+  expect(generated.success).toBe(true);
+  const copy = structuredClone(checked());
+  const structure = copy.events![0].drawDefinitions![0].structures!.find((s) => s.structureName === 'Consolation');
+  if (!structure || structure.structureType === CONTAINER) throw Error('expected consolation');
+  const source = structure.matchUps!.find((m) => m.roundNumber === 3 && m.roundPosition === 2)!;
+  const next = structure.matchUps!.find((m) => m.roundNumber === 4 && m.roundPosition === 2)!;
+  expect(source.winnerMatchUpId).toBe(next.matchUpId);
+  structure.positionAssignments!.find((a) => a.drawPosition === 13)!.participantId = 'beneficiary';
+  const feeder = structure.matchUps!.find((m) => m.roundNumber === 2 && m.roundPosition === 4)!;
+  feeder.matchUpStatus = WALKOVER;
+  feeder.winningSide = 2;
+  source.drawPositions = [13];
+  source.matchUpStatus = DEFAULTED;
+  next.drawPositions = [2];
+  expect(drawInvariants(copy)).toEqual([]);
+  next.drawPositions.push(13);
+  const missing = expect.objectContaining({
+    rule: 'advanced-without-winner',
+    matchUpId: source.matchUpId,
+    sideNumber: 2,
+  });
+  expect(drawInvariants(copy)).toEqual([missing]);
+  delete source.winnerMatchUpId;
+  expect(drawInvariants(copy)).toEqual([missing]);
+  source.winningSide = 2;
   expect(drawInvariants(copy)).toEqual([]);
 });

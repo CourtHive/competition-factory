@@ -86,14 +86,7 @@ function read(draw: DrawDefinition): Item[] {
       const current = roundNumber && roundMatchUps?.[roundNumber];
       const next = roundNumber && roundMatchUps?.[roundNumber + 1];
       let nextRoundId: string | undefined;
-      if (
-        match.winningSide &&
-        !group &&
-        structure.finishingPosition === ROUND_OUTCOME &&
-        current &&
-        next &&
-        match.roundPosition
-      ) {
+      if (!group && structure.finishingPosition === ROUND_OUTCOME && current && next && match.roundPosition) {
         let position: number | undefined;
         if (next.length === current.length) position = match.roundPosition;
         if (next.length * 2 === current.length) position = Math.ceil(match.roundPosition / 2);
@@ -216,9 +209,37 @@ function declinedSeat(target: Item, participantId: string, source: string) {
   );
 }
 
+/** A seat already occupied in the winner destination witnesses an advance even if the
+ * source has lost its winner. A BYE advances without a result, including on a saved draw
+ * with the status omitted. Round-robin repetitions are not elimination advances. */
+function checkAdvance(item: Item, byId: Map<string, Item>, draw: DrawDefinition, report: Report) {
+  const { match, structure, nextRoundId, occupants, positions } = item;
+  if (match.matchUpStatus === BYE || match.matchUpStatus === DEAD_RUBBER || !occupants.some(Boolean)) return;
+  if (structure.positionAssignments?.some((a) => a.bye && positions.includes(a.drawPosition))) return;
+  const id = nextRoundId ?? match.winnerMatchUpId;
+  const target = id && byId.get(id);
+  if (!target || target.match.matchUpStatus === DEAD_RUBBER) return;
+  if (
+    !nextRoundId &&
+    !draw.links?.some(
+      (link) =>
+        link.linkType === WINNER &&
+        link.source.structureId === structure.structureId &&
+        link.source.roundNumber === match.roundNumber &&
+        link.target.structureId === target.structure.structureId &&
+        link.target.roundNumber === target.match.roundNumber,
+    )
+  )
+    return;
+  occupants.forEach((participant, i) => {
+    if (participant && target.occupants.includes(participant))
+      report(item, 'advanced-without-winner', `${participant} in ${target.match.matchUpId}`, i + 1);
+  });
+}
+
 function checkResult(item: Item, byId: Map<string, Item>, draw: DrawDefinition, report: Report) {
   const { match, occupants, structure } = item;
-  if (!match.winningSide) return;
+  if (!match.winningSide) return checkAdvance(item, byId, draw, report);
   if (!occupants[match.winningSide - 1]) report(item, 'empty-winner', String(match.winningSide), match.winningSide);
   if (match.matchUpStatus === BYE || match.matchUpStatus === DOUBLE_WALKOVER || match.matchUpStatus === DOUBLE_DEFAULT)
     return;
