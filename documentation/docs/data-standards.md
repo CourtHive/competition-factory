@@ -199,7 +199,7 @@ If you validate stored records against your own copy of the schema, update it to
 ### Stored optional keys
 
 An optional attribute that has no value is left out of the stored record; it is not stored holding `undefined`.
-Earlier releases could write such a key. 8.5.0 stops doing so in the first two places below, and the release after it in
+Earlier releases could write such a key. 8.5.0 stops doing so in the first two places below, and 8.6.0 in
 the rest:
 
 - generated draws and events: for example `structure.matchUpFormat` and `structureAbbreviation`,
