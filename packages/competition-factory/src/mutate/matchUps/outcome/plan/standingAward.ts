@@ -1,14 +1,14 @@
-import { feederReceiptKey } from '@Helpers/drawTopology/feederReceipts';
 import { carriedExitStatus } from '@Helpers/drawTopology/sideExitProvenance';
+import { feederReceiptKey } from '@Helpers/drawTopology/feederReceipts';
 import { matchUpsOf } from '@Helpers/drawTopology/structureMembers';
 import { findStructure } from '@Acquire/findStructure';
-import { scoreless } from './planShared';
 import { holdsReasons } from '../reasons';
+import { scoreless } from './planShared';
 
 // constants and types
 import { DEFAULTED, WALKOVER } from '@Constants/matchUpStatusConstants';
-import { WINNER } from '@Constants/drawDefinitionConstants';
 import type { DrawDefinition } from '@Types/tournamentTypes';
+import { WINNER } from '@Constants/drawDefinitionConstants';
 import type { HydratedMatchUp } from '@Types/hydrated';
 import type { OutcomeView } from '../types';
 import type { OutcomeOp } from '../ops';

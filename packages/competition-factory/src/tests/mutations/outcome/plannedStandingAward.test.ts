@@ -6,6 +6,9 @@ import { defined } from '@Tests/helpers/defined';
 import { expect, it } from 'vitest';
 
 // constants and types
+import { WINNER, TOP_DOWN } from '@Constants/drawDefinitionConstants';
+import type { DrawDefinition, MatchUp } from '@Types/tournamentTypes';
+import type { HydratedMatchUp } from '@Types/hydrated';
 import {
   COMPLETED,
   DOUBLE_DEFAULT,
@@ -14,9 +17,6 @@ import {
   DEFAULTED,
   TO_BE_PLAYED,
 } from '@Constants/matchUpStatusConstants';
-import { WINNER, TOP_DOWN } from '@Constants/drawDefinitionConstants';
-import type { DrawDefinition, MatchUp } from '@Types/tournamentTypes';
-import type { HydratedMatchUp } from '@Types/hydrated';
 
 const kept = feederReceiptKey('winner', 'main', 'other');
 const arrival = feederReceiptKey('winner', 'main', 'from');
