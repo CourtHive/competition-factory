@@ -49,7 +49,7 @@ import { replayedDraws } from '@Tools/replayedDraws';
 import { makeDeepCopy } from '@Tools/makeDeepCopy';
 import { isDoubleExit } from '@Validators/isExit';
 import { findPolicy } from '@Acquire/findPolicy';
-import { cloneState } from '@Tools/cloneState';
+import { cloneData, cloneState } from '@Tools/cloneState';
 import { findEvent } from '@Acquire/findEvent';
 import { isString } from '@Tools/objects';
 import {
@@ -161,15 +161,22 @@ export function setMatchUpStatus(params: SetMatchUpStatusArgs) {
   const drawCheck = checkRequiredParameters(params, [{ [DRAW_DEFINITION]: true }]);
   if (drawCheck.error) return drawCheck;
 
+  let result: ResultType;
   if (params.force === true) {
     const { tournamentRecord, drawDefinition, event, matchUpId } = params;
-    return forceProvenanceWrite({
+    result = forceProvenanceWrite({
       records: { tournamentRecord, drawDefinition, event, tournamentRecords },
       matchUpId,
       run: (records) => setResolvedMatchUpStatus({ ...params, ...records }, resolveTournamentRecords(records)),
     });
+  } else {
+    result = setResolvedMatchUpStatus(params, tournamentRecords);
   }
-  return setResolvedMatchUpStatus(params, tournamentRecords);
+
+  // A refusal can name a stored matchUp directly or through a copy mapped back to the record.
+  // Detach the whole context together so references within it still agree.
+  if (result.error && result.context?.matchUp) return { ...result, context: cloneData(result.context) };
+  return result;
 }
 
 /** the score domain a call's scores are checked against: the draw's competitionProfile, else the scoring policy */
