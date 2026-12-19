@@ -95,6 +95,7 @@ import {
   STRUCTURE_NOT_FOUND,
   DRAW_POSITION_ACTIVE,
   MATCHUP_NOT_FOUND,
+  INVALID_MATCHUP,
   ErrorType,
 } from '@Constants/errorConditionConstants';
 
@@ -1927,7 +1928,8 @@ export function initialMatchUpIdsOf({
   const { structure } = findStructure({ drawDefinition, structureId });
   if (!structure || structure.structureType === CONTAINER) return undefined;
   const matchUps = placementMatchUps({ provisionalPositioning, drawDefinition, matchUpsMap, structure, event });
-  const { roundMatchUps } = getRoundMatchUps({ matchUps });
+  const { roundMatchUps, error } = getRoundMatchUps({ matchUps });
+  if (error) return undefined;
   return new Map(
     drawPositions.map((drawPosition) => [drawPosition, initialMatchUpId({ matchUps, roundMatchUps, drawPosition })]),
   );
@@ -1959,7 +1961,10 @@ function addDrawPositionToMatchUps({
     matchUpId = initialMatchUpIds.get(drawPosition);
   } else {
     const matchUps = placementMatchUps({ provisionalPositioning, drawDefinition, matchUpsMap, structure, event });
-    const { roundMatchUps } = getRoundMatchUps({ matchUps });
+    const { roundMatchUps, error } = getRoundMatchUps({ matchUps });
+    // An overfull match invalidates this structure's index. Refuse only a placement that
+    // needs it. Clearing the result that sent a third position can repair the saved draw.
+    if (error) return { error: INVALID_MATCHUP };
     matchUpId = initialMatchUpId({ matchUps, roundMatchUps, drawPosition });
   }
 

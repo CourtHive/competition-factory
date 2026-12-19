@@ -125,7 +125,8 @@ it('writes no loser line-up to a guessed side when a first-round dual has no rou
   const dualMatchUp = { ...at(main.structureId, 1, 1), roundPosition: undefined, sides: [{ sideNumber: 2, lineUp }] };
 
   propagateLoserLineUp({
-    sharesWinnerTarget: false,
+    targetStructureId: consolation.structureId,
+    loserParticipantId: at(main.structureId, 1, 1).sides[1].participantId,
     projectedWinningSide: 1,
     stack: 'test',
     tournamentRecord,
@@ -147,7 +148,8 @@ it('propagates no loser line-up when the stored loser matchUp is missing from th
     propagateLoserLineUp({
       loserMatchUp: at(consolation.structureId, 1, 1),
       matchUpsMap: { drawMatchUps: [] },
-      sharesWinnerTarget: false,
+      targetStructureId: consolation.structureId,
+      loserParticipantId: at(main.structureId, 1, 1).sides[1].participantId,
       projectedWinningSide: 1,
       stack: 'test',
       tournamentRecord,
