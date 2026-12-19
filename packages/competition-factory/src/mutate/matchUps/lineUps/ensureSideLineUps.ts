@@ -109,7 +109,16 @@ export function ensuredDualSides({
     const { lineUp: noContextLineUp, ...noContextSideDetail } = (rawSide as StoredDualSide | undefined) ?? {};
     const retainedLineUp = noContextLineUp?.length ? noContextLineUp : referenceLineUp;
     const lineUp = participantId ? retainedLineUp : undefined;
-    return { ...noContextSideDetail, drawPosition, sideNumber, displaySideNumber, lineUp };
+    // Drop obsolete details as well as absent ones. A corrected side can still hold its old position.
+    const side: StoredDualSide = noContextSideDetail;
+    if (drawPosition !== undefined) side.drawPosition = drawPosition;
+    else delete side.drawPosition;
+    if (sideNumber !== undefined) side.sideNumber = sideNumber;
+    else delete side.sideNumber;
+    if (displaySideNumber !== undefined) side.displaySideNumber = displaySideNumber;
+    else delete side.displaySideNumber;
+    if (lineUp !== undefined) side.lineUp = lineUp;
+    return side;
   });
 }
 
