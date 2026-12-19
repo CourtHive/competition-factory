@@ -1,4 +1,5 @@
 import { includesMatchUpStatuses } from '@Mutate/drawDefinitions/matchUpGovernor/includesMatchUpStatuses';
+import { releaseDepartedTeamLineUps } from '@Mutate/matchUps/lineUps/releaseDepartedTeamLineUps';
 import { withdrawProducedExits } from '@Mutate/matchUps/matchUpStatus/sideExitProvenance';
 import { applyWithdrawnExits } from '@Mutate/matchUps/matchUpStatus/applyWithdrawnExits';
 import { removeSubsequentRoundsParticipant } from './removeSubsequentRoundsParticipant';
@@ -347,10 +348,21 @@ export function removeDirectedWinner({
           delete assignment.participantId;
         }
       });
-      // they have left the target structure, so what its own WINNER links carried for them through a BYE comes back
-      // too: a PAGE_PLAYOFF's Eliminator winner beside a BYE in Qualifier 2 was sent on to the Final, and a corrected
-      // Eliminator result left them there (found by randomized testing)
-      if (winnerParticipantId)
+      // The slot stays in this structure. Its team leaves every dual that still holds
+      // that position, including any reached through a BYE.
+      if (winnerParticipantId) {
+        releaseDepartedTeamLineUps({
+          drawPositions: [winnerDrawPosition],
+          context: stack,
+          tournamentRecord,
+          drawDefinition,
+          matchUpsMap,
+          structureId,
+          event,
+        });
+        // they have left the target structure, so what its own WINNER links carried for them through a BYE comes back
+        // too: a PAGE_PLAYOFF's Eliminator winner beside a BYE in Qualifier 2 was sent on to the Final, and a corrected
+        // Eliminator result left them there (found by randomized testing)
         releaseAcrossWinnerLinks({
           participantId: winnerParticipantId,
           drawPosition: winnerDrawPosition,
@@ -361,6 +373,7 @@ export function removeDirectedWinner({
           structureId,
           event,
         });
+      }
     } else {
       // a TEAM structure's lines carry no drawPositions
       const drawPositionMatchUps = matchUps.filter((matchUp) => includesDrawPosition(matchUp, winnerDrawPosition));

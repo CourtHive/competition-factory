@@ -197,6 +197,8 @@ export type OutcomeOp =
       opensToBePlayed?: true;
       /** A position advanced through a BYE, announced as `advanceWinner`. */
       advancesThroughBye?: true;
+      /** A held award uses the BYE notice but places a winner through drawPositionPlacement. */
+      placesAwardee?: true;
       /**
        * with `advancesThroughBye`: the advance is a settle pass's (`reconcileByeAdvancements`, a seat an unwind freed
        * beside a standing BYE), or the participant a held exit is awarded to going on (`directWinner`),
@@ -835,6 +837,8 @@ function foldMatchUpWrite(
     // the arrival that decides the matchUp by the carried exit beside it: its codes re-derived (`progressExitStatus`)
     if (op.placementOrigin) mergeSideExitProvenance({ matchUp, provenance: structuredClone(op.placementOrigin) });
     if (op.awardedSide) matchUp.winningSide = op.awardedSide;
+    // Placement removes the old empty winner on saved draws. The following BYE advance leaves it alone.
+    if (op.placesAwardee && matchUp.winningSide === undefined) delete matchUp.winningSide;
     // A plain onward release leaves the result keys alone; its later reset removes the winner. An advance
     // through a BYE adds no winner key, as `assignDrawPositionBye` adds none.
     if (!op.preservesWinningSide && !op.releasedDrawPosition && !op.advancesThroughBye && !matchUp.winningSide)

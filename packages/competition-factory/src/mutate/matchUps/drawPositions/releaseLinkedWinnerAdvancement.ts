@@ -1,4 +1,5 @@
 import { modifyMatchUpNotice, modifyPositionAssignmentsNotice } from '@Mutate/notifications/drawNotifications';
+import { releaseDepartedTeamLineUps } from '@Mutate/matchUps/lineUps/releaseDepartedTeamLineUps';
 import type { ClearDrawPosition } from '@Mutate/matchUps/matchUpStatus/withdrawByeSeats';
 import { getWinningSideDrawPosition } from '@Query/matchUps/getDrawPositionSides';
 import { getPositionAssignments } from '@Query/drawDefinition/positionsGetter';
@@ -156,6 +157,15 @@ export function releaseLinkedWinnerAdvancement({
     if (!undecided || !assignment?.participantId) return;
 
     delete assignment.participantId;
+    releaseDepartedTeamLineUps({
+      structureId: targetStructure.structureId,
+      drawPositions: [targetDrawPosition],
+      context: 'releaseLinkedWinnerAdvancement',
+      matchUpsMap: resolvedMap,
+      tournamentRecord,
+      drawDefinition,
+      event,
+    });
     modifyPositionAssignmentsNotice({
       tournamentId: tournamentRecord?.tournamentId,
       structure: targetStructure,
