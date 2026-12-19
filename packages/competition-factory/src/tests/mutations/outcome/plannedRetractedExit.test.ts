@@ -283,7 +283,7 @@ it('withdraws the propagated loser BYE and the advance it gave when the source r
   expect(whole).not.toHaveBeenCalled();
 });
 
-it('clears the feed and releases the player from a standing main-draw default without restarting its clock', () => {
+function prepareStandingDefault() {
   const policy = { [POLICY_TYPE_PROGRESSION]: { doubleExitPropagateBye: false } };
   const drawType = MODIFIED_FEED_IN_CHAMPIONSHIP;
   expect(
@@ -305,7 +305,50 @@ it('clears the feed and releases the player from a standing main-draw default wi
   play(1, 4, { matchUpStatus: WALKOVER, winningSide: 1 });
   play(2, 1, doubleDefault);
   play(1, 3, walkover);
+  return play;
+}
 
+// R21885. The feeder changes from a double exit to one loser carrying an exit.
+// The other participant has already been awarded the consolation match.
+it.each([WALKOVER, DEFAULTED])('keeps the original award time when Main 1/3 becomes a %s', (matchUpStatus) => {
+  const call = prepareCall(() => {
+    prepareStandingDefault();
+    return step(1, 3, { matchUpStatus, winningSide: 1 });
+  });
+  const saved = call.prepared.events![0].drawDefinitions![0].structures![1];
+  const prior = matchUpsOf(saved)!.find((m) => m.roundNumber === 1 && m.roundPosition === 2)!;
+  const { matchUpId } = prior;
+  expect(prior.matchUpStatus).toBe(WALKOVER);
+  expect(prior.winningSide).toBe(2);
+  expect(prior.schedule?.scoredTime).toBeTruthy();
+  const [key] = Object.keys(prior.sideExitProvenance!);
+  expect(prior.sideExitProvenance![key].previousMatchUpStatus).toBe(DOUBLE_WALKOVER);
+  const whole = vi.spyOn(recording, 'recordWholeCall');
+  const writer = vi.spyOn(stateWriter, 'setMatchUpState');
+  const played = playCall(call);
+  expect(played.result.success).toBe(true);
+  expect(drawInvariants(storedRecord(), call.prepared)).toEqual([]);
+  const updated = storedRecord().events![0].drawDefinitions![0].structures![1];
+  const kept = matchUpsOf(updated)!.find((m) => m.matchUpId === matchUpId)!;
+  expect(kept.winningSide).toBe(2);
+  expect(kept.drawPositions).toEqual(prior.drawPositions);
+  expect(kept.matchUpStatus).toBe(matchUpStatus);
+  expect(kept.sideExitProvenance).toEqual({
+    [key]: { sourceMatchUpId: call.params.matchUpId, previousMatchUpStatus: matchUpStatus, matchUpStatus },
+  });
+  expect(kept.schedule?.scoredTime).toBe(prior.schedule?.scoredTime);
+  const announced = played.notices.filter((notice) => {
+    const payload = JSON.parse(notice.slice(notice.indexOf(' ') + 1));
+    return (payload.matchUp ?? payload.inContextMatchUp)?.matchUpId === matchUpId;
+  });
+  if (matchUpStatus === WALKOVER) expect(announced).toEqual([]);
+  else expect(announced.length).toBeGreaterThan(0);
+  expect(whole).not.toHaveBeenCalled();
+  expect(writer).not.toHaveBeenCalled();
+});
+
+it('clears the feed and releases the player from a standing main-draw default without restarting its clock', () => {
+  const play = prepareStandingDefault();
   const saved = structuredClone(storedRecord());
   const main = saved.events![0].drawDefinitions![0].structures![0];
   const matches = matchUpsOf(main)!;

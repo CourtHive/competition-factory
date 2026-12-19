@@ -6,8 +6,8 @@ import { applyOutcomeOps, RECORDED_ENTITY, splitScoredTimeCleanup } from './ops'
 import { addNotice, getTopics, markModified } from '@Global/state/globalState';
 import { getPositionAssignments } from '@Query/drawDefinition/positionsGetter';
 import { deferResult, noticeEvent, resultValue } from './resultNotices';
-import { unmigratedProvenanceRefusal } from './provenanceWrite';
 import { heldNoticeKey } from '@Mutate/notifications/noticeOwner';
+import { unmigratedProvenanceRefusal } from './provenanceWrite';
 import { findStructure } from '@Acquire/findStructure';
 import {
   liveNoticeEffects,
@@ -563,7 +563,7 @@ function noticeMatchUpId(op: OutcomeOp): string | undefined {
   return op.op === 'setMatchUpResult' ||
     op.op === 'setMatchUpDrawPositions' ||
     op.op === 'setMatchUpBye' ||
-    op.op === 'mergeSideExitProvenance' ||
+    (op.op === 'mergeSideExitProvenance' && !op.quiet) ||
     op.op === 'setSideExitProvenance' ||
     op.op === 'clearMatchUpBye' ||
     (op.op === 'setSideLineUp' && !op.quiet) ||

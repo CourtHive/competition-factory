@@ -285,6 +285,8 @@ export type OutcomeOp =
        */
       matchUpId: string;
       provenance: SideExitProvenance;
+      /** The same winner keeps an existing award. Only the source receipt changes. */
+      quiet?: true;
       /** a carry recorded beside a BYE announces itself after any earlier quiet result write */
       announcedAs?: 'progressExitStatus' | 'refreshArrivals' | 'refreshArrivalsFrom';
     }

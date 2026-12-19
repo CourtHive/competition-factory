@@ -1,5 +1,5 @@
 import { clearedSingleExit, correctedSingleExit, refreshedArrivalOps, relabelledExit } from './plan/exitCorrections';
-import { dissolvedConvergence, enteredPastConvergence, publishedRemoval } from './plan/dissolvedConvergence';
+import { dissolvedConvergence, enteredPastConvergence, publishedReentry } from './plan/dissolvedConvergence';
 import { producedRelayAfterOps, unwoundOps, unwoundPath, unwoundView } from './plan/unwindPath';
 import { standaloneBareWinnerOps, standaloneCarriedWinnerOps } from './plan/standaloneIndirect';
 import { takeAdmittedCarry, withPendingCarry, type CarrySource } from './plan/pendingCarry';
@@ -505,8 +505,9 @@ function pastDissolvedConvergence(args: PlanArgs): OutcomePlan | undefined {
     project: args.project ? (prefix) => args.project?.([...prefixOps, undecided, ...prefix]) : undefined,
   });
   if (!entered.ops) return undefined;
-  const removal = unwound.fresh ? publishedRemoval(args.view, prefixOps, entered.ops) : prefixOps;
-  return { ops: [...removal, ...enteredPastConvergence(entered.ops, deferred)], shape: entered.shape };
+  const entry = enteredPastConvergence(entered.ops, deferred);
+  const ops = unwound.fresh ? publishedReentry(args, prefixOps, entry) : [...prefixOps, ...entry];
+  return { ops, shape: entered.shape };
 }
 
 /**
