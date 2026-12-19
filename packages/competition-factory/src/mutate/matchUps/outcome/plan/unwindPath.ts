@@ -602,6 +602,13 @@ function unwoundProducedPath(
   };
 }
 
+function openWinnerPathStep(next: HydratedMatchUp, path: string[], crossed: boolean): boolean {
+  if (next.matchUpStatus !== TO_BE_PLAYED || next.winningSide || !scoreless(next)) return false;
+  if (Object.keys(next.sideExitProvenance ?? {}).length || path.includes(next.matchUpId)) return false;
+  if (holdsReasons(next)) return false;
+  return crossed || !next.sides?.some((side) => side.bye);
+}
+
 /**
  * The winner path a cleared double exit's unwind writes back, from the produced exit's matchUp to the structure's final
  * and one matchUp across the final's winner link (`unwoundPath`): each to be played with nothing decided or carried. The
@@ -651,11 +658,8 @@ function unwoundWinnerPath(
     if (standingForeignExit(view, next, path)) return { path, takenBack };
     if (pendingRemovals && crossed && !view.isTeam && deciderLosesBye(view, before, next))
       return { path: [...path, next.matchUpId], takenBack };
-    if (next.matchUpStatus !== TO_BE_PLAYED || next.winningSide || !scoreless(next)) return undefined;
-    if (Object.keys(next.sideExitProvenance ?? {}).length || path.includes(next.matchUpId)) return undefined;
-    if (crossed && holdsReasons(next)) return undefined;
+    if (!openWinnerPathStep(next, path, crossed)) return undefined;
     if (!crossed) {
-      if (holdsReasons(next) || next.sides?.some((side) => side.bye)) return undefined;
       // one position goes on from a matchUp; another standing here came from elsewhere and stays
       const sent = positionsOf(next).filter((position) => positionsOf(before).includes(position));
       if (sent.length) takenBack.set(next.matchUpId, sent[0]);
@@ -950,44 +954,41 @@ function unwoundBranch(
       removedDrawPosition: position,
     };
   };
-  const walk = (matchUp: HydratedMatchUp, context: boolean, depth: number): OutcomeOp[] | undefined => {
-    if (depth > all.length) return undefined;
-    // every matchUp written back holds nothing of a result; the first level's holds the carry alone (`carriesAlone`)
-    const standing = clearing && !context && standingFeedBye(matchUp, withdrawn);
-    const produced = !!retained && depth === 1 && producedByLoserExit(matchUp, start.matchUpId);
-    if (!context && !standing && !produced && !unwoundClean(matchUp, withdrawn)) return undefined;
+  const walkWinner = (matchUp: HydratedMatchUp, context: boolean, depth: number): OutcomeOp[] | undefined => {
     const ops: OutcomeOp[] = [];
     const next = indexed(view, matchUp.winnerMatchUpId);
-    if (next) {
-      // across a winner link positions are another structure's (v1 follows the participant, `removeLinkedWinner`: a clean
-      // final sent nobody)
-      const crossed = next.structureId !== matchUp.structureId;
-      const sent = crossed
-        ? []
-        : positionsOf(matchUp).filter((held) => positionsOf(next).includes(held) && !taken.has(held));
-      // only the carry's award sent anyone on; v1 takes back the first position it finds
-      if (sent.length && (!matchUp.winningSide || sent.length > 1)) return undefined;
-      if (clearing && context && next.winningSide && sent.length) {
-        const origins = new Set([matchUp.matchUpId]);
-        if (relay) origins.add(relay.sourceId);
-        const release = retractStandingAward(view, matchUp.matchUpId, next.matchUpId, origins);
-        if (!release || release.onward?.linked) return undefined;
-        ops.push(...release.ops);
-        if (release.onward) {
-          const landing = indexed(view, release.onward.matchUpId);
-          if (!landing || landing.winningSide) return undefined;
-          ops.push(takeBack(landing, release.onward.drawPosition));
-          const deeper = walk(landing, false, depth + 2);
-          if (!deeper) return undefined;
-          ops.push(...deeper);
-        }
-      } else {
-        if (sent.length) ops.push(takeBack(next, sent[0]));
-        const deeper = walk(next, false, depth + 1);
+    if (!next) return ops;
+    // across a winner link positions are another structure's (v1 follows the participant, `removeLinkedWinner`: a clean
+    // final sent nobody)
+    const crossed = next.structureId !== matchUp.structureId;
+    const sent = crossed
+      ? []
+      : positionsOf(matchUp).filter((held) => positionsOf(next).includes(held) && !taken.has(held));
+    // only the carry's award sent anyone on; v1 takes back the first position it finds
+    if (sent.length && (!matchUp.winningSide || sent.length > 1)) return undefined;
+    if (clearing && context && next.winningSide && sent.length) {
+      const origins = new Set([matchUp.matchUpId]);
+      if (relay) origins.add(relay.sourceId);
+      const release = retractStandingAward(view, matchUp.matchUpId, next.matchUpId, origins);
+      if (!release || release.onward?.linked) return undefined;
+      ops.push(...release.ops);
+      if (release.onward) {
+        const landing = indexed(view, release.onward.matchUpId);
+        if (!landing || landing.winningSide) return undefined;
+        ops.push(takeBack(landing, release.onward.drawPosition));
+        const deeper = walk(landing, false, depth + 2);
         if (!deeper) return undefined;
         ops.push(...deeper);
       }
+    } else {
+      if (sent.length) ops.push(takeBack(next, sent[0]));
+      const deeper = walk(next, false, depth + 1);
+      if (!deeper) return undefined;
+      ops.push(...deeper);
     }
+    return ops;
+  };
+  const walkLoser = (matchUp: HydratedMatchUp, context: boolean, depth: number): OutcomeOp[] | undefined => {
     // v1 walks on over the matchUp's own loser link too, the matchUp there visited as any (OLYMPIC's West into its
     // South; DOUBLE_ELIMINATION's Main final into the Decider); where the carry's award, with nobody for a loser, has
     // sent a BYE on through the chain beyond (COMPASS), the walk stops: v1's
@@ -995,20 +996,29 @@ function unwoundBranch(
     const target = indexed(view, loserId);
     if (loserId && !target) return undefined;
     const takenAlready = clearing && target?.matchUpStatus === BYE && relay?.cleared.has(target.matchUpId);
-    if (target && !takenAlready) {
-      const beyond = loserSeat.beyond;
-      const withdraw =
-        clearing &&
-        !matchUp.winningSide &&
-        target.matchUpStatus === BYE &&
-        target.matchUpId === beyond?.matchUpId &&
-        beyond.seat?.byeFromPropagation;
-      const side = withdraw
-        ? unwoundSeatOps(view, beyond, true, withdrawn, new Set(), true, relay, true, true)
-        : walk(target, false, depth + 1);
-      if (!side) return undefined;
-      ops.push(...side);
-    }
+    if (!target || takenAlready) return [];
+    const beyond = loserSeat.beyond;
+    const withdraw =
+      clearing &&
+      !matchUp.winningSide &&
+      target.matchUpStatus === BYE &&
+      target.matchUpId === beyond?.matchUpId &&
+      beyond.seat?.byeFromPropagation;
+    return withdraw
+      ? unwoundSeatOps(view, beyond, true, withdrawn, new Set(), true, relay, true, true)
+      : walk(target, false, depth + 1);
+  };
+  const walk = (matchUp: HydratedMatchUp, context: boolean, depth: number): OutcomeOp[] | undefined => {
+    if (depth > all.length) return undefined;
+    // every matchUp written back holds nothing of a result; the first level's holds the carry alone (`carriesAlone`)
+    const standing = clearing && !context && standingFeedBye(matchUp, withdrawn);
+    const produced = !!retained && depth === 1 && producedByLoserExit(matchUp, start.matchUpId);
+    if (!context && !standing && !produced && !unwoundClean(matchUp, withdrawn)) return undefined;
+    const ops = walkWinner(matchUp, context, depth);
+    if (!ops) return undefined;
+    const side = walkLoser(matchUp, context, depth);
+    if (!side) return undefined;
+    ops.push(...side);
     ops.push(...write(matchUp, context || produced, standing, context ? retained : undefined));
     return ops;
   };
