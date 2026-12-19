@@ -2,6 +2,7 @@ import { SETTLE_PASS_LIMITS } from '@Mutate/matchUps/matchUpStatus/settleBounds'
 import { blankScore } from '@Mutate/matchUps/outcome/plan/planShared';
 import { convergenceAt, convergenceOps } from './carriedConvergence';
 import { carriedContinuation } from './carriedContinuation';
+import { claimEdges } from './placementClaims';
 import { freshByeCarry } from '../direction';
 import { holdsReasons } from '../reasons';
 import {
@@ -513,8 +514,45 @@ function landingAt(
   };
   if (!opponent?.participantId || opponent.bye || !opponent.drawPosition) return landing;
   const standing = view.targets.loserMatchUpCarryHeld && entry.matchUpId === view.targets.loserMatchUpId;
-  const onward = onwardFrom(view, entry, opponent.drawPosition, { standing });
-  return onward ? { ...landing, onward } : landing;
+  const receiver = carryReceiver(view, entry);
+  if (!receiver) return undefined;
+  if (!receiver.winnerMatchUpId) return landing;
+  const onward = onwardFrom(view, receiver, opponent.drawPosition, { standing });
+  return onward ? { ...landing, onward } : undefined;
+}
+
+/**
+ * Saved draws can omit just this winner ID. Read the receiver's round from the existing view.
+ * Only a genuine last round may stop here. A conflicting ID, a hole in the bracket or a winner
+ * sent across another link needs the recorded call. Never repair the stored match while planning.
+ */
+function carryReceiver(view: OutcomeView, entry: HydratedMatchUp): HydratedMatchUp | undefined {
+  const { drawDefinition, inContextDrawMatchUps } = view;
+  const { structureId, roundNumber, roundPosition, winnerMatchUpId } = entry;
+  if (!drawDefinition || !inContextDrawMatchUps || !roundNumber || !roundPosition) return undefined;
+  const edges = claimEdges({ drawDefinition, inContextDrawMatchUps }, entry);
+  if (!edges.targetMatchUps || edges.targetLinks.winnerTargetLink) return undefined;
+  const next = edges.targetMatchUps.winnerMatchUp;
+  if (winnerMatchUpId && winnerMatchUpId !== next?.matchUpId) return undefined;
+  if (!next) {
+    const later = inContextDrawMatchUps.some(
+      (m) => m.structureId === structureId && !m.matchUpTieId && (m.roundNumber ?? 0) > roundNumber,
+    );
+    return later ? undefined : entry;
+  }
+  if (
+    !next.matchUpId ||
+    inContextDrawMatchUps.some(
+      (m) =>
+        m !== next &&
+        m.structureId === structureId &&
+        !m.matchUpTieId &&
+        m.roundNumber === next.roundNumber &&
+        m.roundPosition === next.roundPosition,
+    )
+  )
+    return undefined;
+  return winnerMatchUpId ? entry : { ...entry, winnerMatchUpId: next.matchUpId };
 }
 
 /** Resolve each loser-link level against the same view. A fresh resolver is used for every
