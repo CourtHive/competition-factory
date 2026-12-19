@@ -194,6 +194,10 @@ export interface ReadModelMatchUpRow {
   score_source: string | null;
   match_up_format: string | null; // per-matchUp scoring-format override; NULL = draw/structure default
   scheduled_date: string | null;
+  scheduled_time: string | null;
+  court_id: string | null;
+  court_order: number | null;
+  schedule_projected: boolean;
   published: boolean; // publish INTENT (embargo-independent) — resolved through the structure/stage/draw cascade
   embargo: string | null; // effective embargo release (ISO), draw>stage>structure precedence; NULL when none
   schedule_embargo: string | null; // round-level (scheduledRounds) embargo release; gate venue_id/court_id on it at read time
