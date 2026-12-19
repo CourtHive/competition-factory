@@ -39,37 +39,6 @@ When there is no `winCriteria` specified, the `valueGoal` defaults to one more t
 
 See [tieFormat type definitions](../types/typedefs.mdx#tieformat)
 
-### A level tie decided by tally
-
-A `tieFormat` can ask for a level tie to be decided from its lines: set `tallyDirectives` to a truthy value on its
-`winCriteria`, beside `valueGoal` or `aggregateValue`.
-
-```ts
-const tieFormat = {
-  winCriteria: { aggregateValue: true, tallyDirectives: true },
-  collectionDefinitions: [
-    {
-      collectionId: 'singlesCollectionId',
-      collectionName: 'Singles',
-      matchUpFormat: 'SET3-S:6/TB7',
-      matchUpType: 'SINGLES',
-      matchUpCount: 3,
-      scoreValue: 1, // each game is worth 1 toward the aggregate
-    },
-  ],
-};
-```
-
-- The tally is read only when `valueGoal` or `aggregateValue` names no winner, and only once every line of the tie is
-  complete. Until then the tally names nobody.
-- The two teams are then ordered by the [round robin tally](../policies/roundRobinTallyPolicy.md) of this one tie,
-  counted through its lines, and the team placed first wins. The tie is `COMPLETED` and its winner advances, whichever
-  line was entered last. For example, a team that wins two lines to one while the aggregate stands level wins the tie.
-- `tallyDirectives` is a switch here. No tally policy is read for this decision, and the value's content is not read:
-  the tally's default order applies.
-- A winner entered by hand on such a tie (see [Manual TEAM results](./manual-team-results.md)) needs no record of how
-  it was decided when it is the winner the lines name; the other side is refused with `INVALID_SCORE`.
-
 ## tieFormat Use
 
 ### Generating Draws
