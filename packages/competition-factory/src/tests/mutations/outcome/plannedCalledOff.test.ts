@@ -229,7 +229,7 @@ const TIES: [string, number[]][] = [
 
 const TEAMS: [string, Scenario][] = [SINGLE_ELIMINATION, FEED_IN_CHAMPIONSHIP, ROUND_ROBIN].flatMap((drawType) => {
   const dual: Target = drawType === ROUND_ROBIN ? { roundNumber: 1, nth: 0 } : { roundNumber: 1, roundPosition: 1 };
-  return [undefined, [{ attribute: 'matchUpsPct', idsFilter: false }]].flatMap((tallyDirectives) =>
+  return [undefined, [{ attribute: 'tieMatchUpsWon' }]].flatMap((tallyDirectives) =>
     TIES.map(([ties, deltas]): [string, Scenario] => [
       `TEAM ${drawType}${tallyDirectives ? ', directives' : ''}: ${ties}`,
       {

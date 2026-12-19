@@ -179,7 +179,10 @@ outcome: {
   given alone or with a level team score typed by hand, and with or without `disableAutoCalc`. The record is refused too
   where it does not describe a decided result: no winner, an unknown `decidedBy.method`, or a dual that is not level.
   Unaffected: an exit naming its winner (`RETIRED`, `WALKOVER`, `DEFAULTED`), a manual winner on a dual that is not
-  level, and a tie format whose own `tallyDirectives` name the winner of a level total.
+  level, and a tie format whose own `winCriteria.tallyDirectives` separate the two sides of a level total: the
+  directives are applied in order to that one tie, and the winner they name needs no record. Where they leave the sides
+  level the dual stays level with no winner, and takes one only with the record (see
+  [a level tie decided by tally](./tieFormat.mdx#a-level-tie-decided-by-tally)).
 - In a round robin a level result is a draw; one decided outside the score is the winner's win, and a standings rule
   can award it differently (`decidedIn`, `decidedBy`: see the
   [round robin tally policy](../policies/roundRobinTallyPolicy.md)).
