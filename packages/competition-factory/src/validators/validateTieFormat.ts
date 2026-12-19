@@ -1,7 +1,6 @@
 import { getTieFormatValueTotal } from '@Helpers/tieFormats/calculateWinCriteria';
 import { validateCollectionDefinition } from './validateCollectionDefinition';
 import { decorateResult } from '@Functions/global/decorateResult';
-import { tallyPolicyErrors } from './validateTallyPolicy';
 import { isObject } from '@Tools/objects';
 import { unique } from '@Tools/arrays';
 
@@ -153,6 +152,8 @@ const GROUP_ONLY_ATTRIBUTES = new Set([
   ...SET_MEASURES,
 ]);
 
+const ZERO_DIVISION = ['MAX', 'ZERO', 'SKIP'];
+
 /**
  * A SAVED tieFormat's `winCriteria.tallyDirectives`: `true`, or an ordered array of directives naming a tally measure.
  * Refused where it is saved, never where a stored tie is scored: a directive that could only apply to a group of more
@@ -174,11 +175,13 @@ function tieTallyDirectiveErrors(tallyDirectives: unknown): string[] {
       (field) => `${label}: ${field} applies only to a group of more than two`,
     );
     if (directive.idsFilter) errors.push(`${label}: idsFilter applies only to a group of more than two`);
-    // what remains is a tally policy's directive, held to the same rules
-    const policyErrors = tallyPolicyErrors({ tallyDirectives: [directive] }).map((error) =>
-      error.replace('tallyDirectives[0]', label),
-    );
-    return errors.length ? errors : policyErrors;
+    if (directive.reversed !== undefined && typeof directive.reversed !== 'boolean') {
+      errors.push(`${label}: reversed must be a boolean`);
+    }
+    if (directive.zeroDivision !== undefined && !ZERO_DIVISION.includes(directive.zeroDivision)) {
+      errors.push(`${label}: zeroDivision must be one of ${ZERO_DIVISION.join(', ')}`);
+    }
+    return errors;
   });
 }
 
