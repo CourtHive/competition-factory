@@ -14,8 +14,8 @@ import { isExit } from '@Validators/isExit';
 // constants and types
 import type { DrawDefinition, MatchUp, MatchUpStatusUnion, Structure, Tournament, Event } from '@Types/tournamentTypes';
 import { MISSING_DRAW_POSITION, MISSING_DRAW_POSITIONS } from '@Constants/errorConditionConstants';
-import type { HydratedMatchUp, HydratedSide } from '@Types/hydrated';
 import type { PositionTargets } from '@Query/matchUp/positionTargets';
+import type { HydratedMatchUp, HydratedSide } from '@Types/hydrated';
 import { COMPLETED } from '@Constants/matchUpStatusConstants';
 import type { MatchUpsMap } from '@Types/factoryTypes';
 import { SUCCESS } from '@Constants/resultConstants';
@@ -262,8 +262,6 @@ function processDrawPositionDirecting({
       // a loser target is only resolved through its loser link (`positionTargets`)
       loserTargetLink: loserTargetLink!,
       drawDefinition,
-      // a Decider: the matchUp the winner is sent to as well, where the loser takes the second seat
-      sharesWinnerTarget: !!winnerMatchUp?.matchUpId && winnerMatchUp.matchUpId === loserMatchUp.matchUpId,
       loserMatchUp,
       winningSide,
       matchUpsMap,

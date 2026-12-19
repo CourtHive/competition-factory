@@ -177,34 +177,47 @@ witness('removing a player on the arriving team', 'undefined-key', () => {
   enter(east);
   return { target: west, violations: remove(west), path: '.lineUp' };
 });
-witness('clearing the eliminator leaves its winner in the next lineup', 'orphan-lineup', () => {
+function lineUpAt(address: Address, sideNumber: number) {
+  return at(address).sides?.find((s) => s.sideNumber === sideNumber)?.lineUp;
+}
+
+it('clearing the Eliminator releases its lineup in Qualifier 2', () => {
   fresh(PAGE_PLAYOFF, 4);
   enter(eliminator, two);
-  return { target: second, violations: put(at(eliminator), clear) };
+  expect(lineUpAt(second, 1)?.length).toBeGreaterThan(0);
+  enter(eliminator, clear);
+  expect(lineUpAt(second, 1)).toBeUndefined();
 });
-witness('clearing the first qualifier leaves its winner in the final lineup', 'orphan-lineup', () => {
+it('clearing Qualifier 1 releases its lineup in the Final', () => {
   fresh(PAGE_PLAYOFF, 4);
   enter(qualifier);
-  return { target: ['Final', 1, 1], violations: put(at(qualifier), clear) };
+  expect(lineUpAt(['Final', 1, 1], 1)?.length).toBeGreaterThan(0);
+  enter(qualifier, clear);
+  expect(lineUpAt(['Final', 1, 1], 1)).toBeUndefined();
 });
-witness('clearing the second arrival in Qualifier 2 leaves a lineup', 'orphan-lineup', () => {
+it('clearing the second arrival in Qualifier 2 releases its lineup', () => {
   fresh(PAGE_PLAYOFF, 4);
   enter(qualifier);
   enter(eliminator);
-  return { target: second, violations: put(at(eliminator), clear) };
+  expect(lineUpAt(second, 2)?.length).toBeGreaterThan(0);
+  enter(eliminator, clear);
+  expect(lineUpAt(second, 2)).toBeUndefined();
 });
-witness('clearing Qualifier 2 leaves the second lineup in the final', 'orphan-lineup', () => {
+it('clearing Qualifier 2 releases the second lineup in the Final', () => {
   fresh(PAGE_PLAYOFF, 4);
   enter(qualifier);
   enter(eliminator);
   enter(second);
-  return { target: ['Final', 1, 1], violations: put(at(second), clear) };
+  expect(lineUpAt(['Final', 1, 1], 2)?.length).toBeGreaterThan(0);
+  enter(second, clear);
+  expect(lineUpAt(['Final', 1, 1], 2)).toBeUndefined();
 });
-witness('a deciding line copies the losing lineup over the other team', 'lineup-owner', () => {
+it('a deciding line keeps each lineup with the team seated in Qualifier 2', () => {
   fresh(PAGE_PLAYOFF, 4);
   enter(eliminator, two);
   expect(put(singles(at(qualifier))[0], two)).toEqual([]);
-  return { target: second, violations: put(singles(at(qualifier))[1], two) };
+  expect(put(singles(at(qualifier))[1], two)).toEqual([]);
+  expect(at(second).sides?.map((s) => s.lineUp?.length)).toEqual([expect.any(Number), expect.any(Number)]);
 });
 
 function reachFinal(count = 3) {
@@ -222,23 +235,29 @@ witness('changing the only lineup in the Backdraw final', 'undefined-key', () =>
   const target: Address = ['Backdraw', 2, 1];
   return { target, violations: remove(target), path: '.drawPosition' };
 });
-witness('replacing a double walkover leaves a team on the empty Decider seat', 'orphan-lineup', () => {
+it('replacing a double walkover releases the Decider lineup', () => {
   fresh(DOUBLE_ELIMINATION, 3, true, d3);
   enter(['Main', 1, 2]);
   enter(main, double);
-  return { target: decider, violations: put(at(main)) };
+  expect(lineUpAt(decider, 2)?.length).toBeGreaterThan(0);
+  enter(main);
+  expect(lineUpAt(decider, 2)).toBeUndefined();
 });
-witness('replacing a Backdraw double walkover leaves the Decider lineup', 'orphan-lineup', () => {
+it('replacing a Backdraw double walkover releases the Decider lineup', () => {
   reachFinal();
   const back: Address = ['Backdraw', 2, 1];
   enter(back, double);
-  return { target: decider, violations: put(at(back)) };
+  expect(lineUpAt(decider, 2)?.length).toBeGreaterThan(0);
+  enter(back);
+  expect(lineUpAt(decider, 2)).toBeUndefined();
 });
-witness('clearing the final leaves its winner in the Decider lineup', 'orphan-lineup', () => {
+it('clearing the final releases the winning lineup in the Decider', () => {
   reachFinal();
   enter(['Backdraw', 2, 1]);
   enter(final);
-  return { target: decider, violations: put(at(final), clear) };
+  expect(lineUpAt(decider, 1)?.length).toBeGreaterThan(0);
+  enter(final, clear);
+  expect(lineUpAt(decider, 1)).toBeUndefined();
 });
 
 function scoreRetirement(reload: boolean) {
@@ -328,7 +347,7 @@ describe.each([6, 7])('playoff placement with BYEs in groups of four, %i teams',
   beforeAll(() => {
     placed = position(count).length;
   });
-  it.fails('places every ranked team', () => expect(placed).toBe(count));
+  it('places every ranked team', () => expect(placed).toBe(count));
 });
 
 it('detects a wrong tally and duplicate positions without changing the stored record', () => {
