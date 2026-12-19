@@ -397,6 +397,41 @@ When `usePublishState: true`, this method also enforces [embargo](../concepts/pu
 
 ---
 
+## describeOutcome
+
+Says, in plain statements, what one `setMatchUpStatus` call changed in a draw. It takes the `outcomeAccount` that `setMatchUpStatus` returns when called with `returnOutcomeAccount: true`. The account is data: an ordered list of events (a result entered, changed or removed; a participant placed, removed or moved to the other side; a BYE placed or removed; a team line-up set, removed, rearranged or left behind; a round robin group completed, reopened or reordered), each naming the request or the earlier event it follows from. The same account always gives the same statements.
+
+```ts
+const { outcomeAccount } = engine.setMatchUpStatus({
+  outcome: { matchUpStatus: WALKOVER, winningSide: 1 },
+  returnOutcomeAccount: true,
+  matchUpId,
+  drawId,
+});
+
+const { statements, text } = engine.describeOutcome({
+  outcomeAccount, // required — as returned by setMatchUpStatus
+  withNames: false, // optional boolean — name participants from the tournament record; otherwise Participant A, B, …
+  detail: false, // optional boolean — also say where a team's own line-up was set or removed beside it
+});
+
+// statements: [{ eventId, text }], one per event that is said
+// text: the statements joined into one paragraph
+```
+
+For a quarterfinal result in a feed-in draw:
+
+```text
+Main, Quarterfinal, match 2: Participant A defeated Participant B, 6-1 6-2.
+Participant A advances to Main, Semifinal, match 1, side 2.
+Participant B moves to Consolation, C-Semifinal-Q, match 1, side 2 as the loser of Main, Quarterfinal, match 2.
+Participant B goes on through the BYE to Consolation, C-Semifinal, match 1, side 2.
+```
+
+The account reports what the stored draw holds after the call. A line-up that stands beside a team it does not belong to, or that stays on a side its team has left, is said as such.
+
+---
+
 ## disableTieAutoCalc
 
 Disable default behavior of auto calculating TEAM matchUp scores.
@@ -1221,6 +1256,7 @@ engine.setMatchUpStatus({
   tournamentId, // optional — for multi-tournament operations
   eventId, // optional — helps resolve drawDefinition
   notes: 'retired in the second set', // optional — add note (string) to matchUp object
+  returnOutcomeAccount: false, // optional boolean — add `outcomeAccount` to a successful result; see describeOutcome
 
   schedule: {
     // optional — set schedule items alongside status
