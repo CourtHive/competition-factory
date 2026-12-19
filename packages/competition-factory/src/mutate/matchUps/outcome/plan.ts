@@ -353,9 +353,16 @@ function resultToDoubleExit(args: PlanArgs): OutcomePlan {
   const removing = resultRemovalReason(view, carry);
   if (removing) return { abstain: removing };
   // C27: a carry the result left pending is withdrawn first, as v1's removal withdraws it
-  const removal = withPendingCarry(view, carry, () => removalOps(view, request.matchUpId), {
+  const removed = withPendingCarry(view, carry, () => removalOps(view, request.matchUpId), {
     reproduced: true,
   });
+  // This route performs its own REMOVE_DIRECTED step. Read each departing team's side
+  // while its position is still held, before rebuilding the draw for the double exit.
+  const departing =
+    view.isTeam && args.drawDefinition
+      ? departedLineUpOps({ ...args, route: REMOVE_DIRECTED }, args.drawDefinition, removed)
+      : [];
+  const removal = departing.length ? [...departing, ...removed] : removed;
   const undecided: OutcomeOp = {
     op: 'setMatchUpResult',
     matchUpId: request.matchUpId as string,
@@ -371,6 +378,14 @@ function resultToDoubleExit(args: PlanArgs): OutcomePlan {
     project: args.project ? (prefix) => args.project?.([...removal, undecided, ...prefix]) : undefined,
   });
   if (!produced.ops) return produced;
+  // When the vacancy becomes a BYE the BYE writer names the dual's keyed notice.
+  for (const op of departing) {
+    if (
+      op.op === 'setSideLineUp' &&
+      produced.ops.some((next) => next.op === 'setMatchUpBye' && next.matchUpId === op.matchUpId)
+    )
+      op.quiet = true;
+  }
   // C21: the BYE entry's removal writes are placed after the source result, as v1 announces them. C28: so are those
   // of the entry a carry was withdrawn from as it passed the BYE (`heldByeCarryWithdrawal`)
   const held =
