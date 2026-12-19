@@ -1,8 +1,8 @@
 import { clearedSingleExit, correctedSingleExit, refreshedArrivalOps, relabelledExit } from './plan/exitCorrections';
+import { dissolvedConvergence, enteredPastConvergence, publishedRemoval } from './plan/dissolvedConvergence';
 import { producedRelayAfterOps, unwoundOps, unwoundPath, unwoundView } from './plan/unwindPath';
 import { standaloneBareWinnerOps, standaloneCarriedWinnerOps } from './plan/standaloneIndirect';
 import { takeAdmittedCarry, withPendingCarry, type CarrySource } from './plan/pendingCarry';
-import { dissolvedConvergence, enteredPastConvergence } from './plan/dissolvedConvergence';
 import { retainedCarriedAwardOps, terminalOccupiedWinnerOps } from './plan/terminalAward';
 import { getCapturedClock, getCapturedStamps } from '@Global/state/globalState';
 import { notesReason, scheduleOps, scheduleReason } from './plan/schedulePlan';
@@ -14,6 +14,7 @@ import { doubleExitSeatOps, keptOutByeChain } from './plan/byeChain';
 import { settledWinnerReentry } from './plan/settledWinnerReentry';
 import { isAnyExit, isDoubleExit } from '@Validators/isExit';
 import { convergedReason } from './plan/carriedConvergence';
+import { replacementAfterExit } from './plan/replacedExit';
 import { groupTally, writtenLine } from './plan/tallyOps';
 import { convergedOnward } from './plan/convergedOnward';
 import { heldLoserByeClaims } from './plan/heldLoserBye';
@@ -491,16 +492,19 @@ const carryOf = (args: PlanArgs): CarrySource => ({
  * first, then the result as a first entry on the draw the unwind leaves. Asked only where the call's own plan abstains.
  */
 function pastDissolvedConvergence(args: PlanArgs): OutcomePlan | undefined {
+  const replacement = replacementAfterExit(args);
+  if (replacement) return replacement;
   const unwound = dissolvedConvergence(args);
   if (!unwound) return undefined;
-  const { after, removal, undecided, deferred } = unwound;
+  const { after, removal: prefixOps, undecided, deferred } = unwound;
   const entered = planOps({
     ...args,
     view: after.view,
     direction: after.direction,
-    project: args.project ? (prefix) => args.project?.([...removal, undecided, ...prefix]) : undefined,
+    project: args.project ? (prefix) => args.project?.([...prefixOps, undecided, ...prefix]) : undefined,
   });
   if (!entered.ops) return undefined;
+  const removal = unwound.fresh ? publishedRemoval(args.view, prefixOps, entered.ops) : prefixOps;
   return { ops: [...removal, ...enteredPastConvergence(entered.ops, deferred)], shape: entered.shape };
 }
 
