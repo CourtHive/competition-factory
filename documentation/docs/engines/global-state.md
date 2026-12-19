@@ -180,6 +180,13 @@ since the last `deleteNotices`. Through 7.x this member was named `getNotices`. 
 `getNotices` without `getPayloads` is refused with a message that says to rename it; the one-line fix is
 `getPayloads: getNotices`.
 
+A provider that lets a caller disable notifications should also report the flag, through the optional
+`notificationsDisabled()` or `getNoticeState().disableNotifications`. Engine methods that compose a change on a working
+copy (among them automated positioning, automated playoff positioning and scheduling from a profile) suppress notices while they work
+and then put notifications back as they found them, so a caller who disabled notifications before the call still has
+them disabled after it. A provider with neither getter is read as enabled, and notifications are on when such a method
+returns.
+
 `deleteNotice({ key, topic })` removes only the buffered notices with that `key` and, when a `topic` is given, of that
 topic; without a `topic`, every notice with the key. Every other notice stays. The engines pass a `topic` when they
 withdraw one kind of notice for an entity (the in-context notices of deleted matchUps), so a provider that also

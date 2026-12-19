@@ -44,9 +44,9 @@ These matchUpGovernor queries read no tournament state, so each is also on `tool
 
 ## abandonTournamentMatchUps
 
-Bulk "end the tournament": sets every still-playable matchUp to `ABANDONED`. Intended for tournaments whose draws cannot be completed (for example, rain) — rather than leaving unplayed matchUps as `TO_BE_PLAYED`, a director marks them `ABANDONED` in a single call.
+Bulk "end the tournament": sets every undecided matchUp to `ABANDONED`. Intended for tournaments whose draws cannot be completed (for example, rain) — rather than leaving unplayed matchUps as `TO_BE_PLAYED`, a director marks them `ABANDONED` in a single call.
 
-Selection is driven by the derived `readyToScore` state: a matchUp with assigned participants on **both** sides, no `winningSide`, and an active structure. As a result BYEs, already-decided matchUps (`COMPLETED`, `WALKOVER`, `RETIRED`, …), already-terminal matchUps (`ABANDONED`, `CANCELLED`), and empty downstream rounds (no participants yet) are never touched. `ABANDONED` is a non-directing status, so no participant is advanced.
+Every matchUp the tournament has not decided is selected: no `winningSide`, not a BYE, and not already in a terminal status. Later rounds still waiting for participants who never arrived are included, so no matchUp is left `TO_BE_PLAYED`. BYEs, already-decided matchUps (`COMPLETED`, `WALKOVER`, `RETIRED`, …) and already-terminal matchUps (`ABANDONED`, `CANCELLED`) are never touched, so no result is lost and a second call abandons nothing more. `ABANDONED` is a non-directing status, so no participant is advanced. Before 8.3.0 only matchUps with participants on both sides were selected, and empty downstream rounds stayed `TO_BE_PLAYED`.
 
 This mutates matchUps only — it does **not** change event or tournament status. TEAM container matchUps and tie collection matchUps are out of scope.
 
@@ -56,7 +56,7 @@ const { abandoned, matchUpIds } = engine.abandonTournamentMatchUps({
   drawIds: [drawId], // optional - restrict to these draws
   requireNoScore: true, // optional - default true; when true, in-progress matchUps that already
   // have a partial score are left untouched. Set false to also abandon
-  // started-but-unfinished matchUps.
+  // started-but-unfinished matchUps; their partial score is kept.
 });
 // abandoned: number of matchUps set to ABANDONED
 // matchUpIds: ids of the matchUps that were abandoned
@@ -1243,6 +1243,11 @@ downstream that cannot be filled, reached directly or through exit propagation: 
 participant (`ERR_EXISTING_PARTICIPANT_DRAW_POSITION_ASSIGNMENT`) or one held by a BYE placed there by hand
 (`ERR_OCCUPIED_DRAW_POSITION`). It holds with several tournament records loaded too: every record the call names is
 copied, and the refusal is returned before any of them is written.
+
+A refusal that names a matchUp in its `context` returns it detached from the record: `context.matchUp`, its lines and
+its positions can be read or altered without changing the tournament record, whether the engine holds the record or the
+call supplied it. The context is copied as a whole, so references within it still agree with each other. Through 8.5.0
+the context could hold the stored matchUp itself.
 
 In 7.51.0, under `v1` or `differential` (see [outcomePipeline](../engines/engine-methods.md#outcomepipeline)), such a refusal is
 met only after the result and the winner's advance are written, and those writes stay. Pass `rollbackOnError: true` to
