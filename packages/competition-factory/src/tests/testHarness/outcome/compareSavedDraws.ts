@@ -18,7 +18,7 @@ function members(structures: Structure[] = []): MatchUp[] {
 
 /** Each edit starts from the original. Include the full record as a control. */
 export function* savedDrawVariants({ drawDefinition }: SavedCall): Generator<Variant<SavedCall>> {
-  yield { name: 'original', change: () => {} };
+  yield { name: 'original', change: () => undefined };
   if (drawDefinition.links)
     yield {
       name: 'links',
@@ -77,7 +77,8 @@ function recordDifferences(left: Tournament, right: Tournament, add: (kind: stri
       const at = path + '.' + k;
       if (Object.hasOwn(a, k) !== Object.hasOwn(b, k)) {
         const defined = Reflect.get(Object.hasOwn(a, k) ? a : b, k) !== undefined;
-        add(defined ? kindOf(at) : Object.hasOwn(b, k) ? 'undefined-added' : 'undefined-removed', at);
+        const empty = Object.hasOwn(b, k) ? 'undefined-added' : 'undefined-removed';
+        add(defined ? kindOf(at) : empty, at);
       } else visit(Reflect.get(a, k), Reflect.get(b, k), at);
     }
   }
