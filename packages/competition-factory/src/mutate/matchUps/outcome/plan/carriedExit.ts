@@ -517,13 +517,27 @@ function landingAt(
   const receiver = carryReceiver(view, entry);
   if (!receiver) return undefined;
   if (!receiver.winnerMatchUpId) return landing;
+  // An omitted winner ID can hide an advance that already happened. Replacing a BYE or a
+  // carried award leaves the beneficiary there. Placing them again can undo an independent result.
+  if (!entry.winnerMatchUpId) {
+    const next = indexed(view, receiver.winnerMatchUpId);
+    if (
+      next &&
+      next.structureId === entry.structureId &&
+      next.drawPositions?.filter((position) => position === opponent.drawPosition).length === 1 &&
+      next.sides?.some(
+        (side) => side.drawPosition === opponent.drawPosition && side.participantId === opponent.participantId,
+      )
+    )
+      return landing;
+  }
   const onward = onwardFrom(view, receiver, opponent.drawPosition, { standing });
   return onward ? { ...landing, onward } : undefined;
 }
 
 /**
  * Saved draws can omit just this winner ID. Read the receiver's round from the existing view.
- * Only a genuine last round may stop here. A conflicting ID, a hole in the bracket or a winner
+ * Only a genuine last round has no onward edge. A conflicting ID, a hole in the bracket or a winner
  * sent across another link needs the recorded call. Never repair the stored match while planning.
  */
 function carryReceiver(view: OutcomeView, entry: HydratedMatchUp): HydratedMatchUp | undefined {

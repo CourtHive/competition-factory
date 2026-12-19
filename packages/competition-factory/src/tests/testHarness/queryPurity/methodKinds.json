@@ -184,6 +184,7 @@
   "deleteVenue": "mutation",
   "deleteVenues": "mutation",
   "deriveRailSegments": "engine",
+  "describeOutcome": "query",
   "destroyPairEntries": "mutation",
   "destroyPairEntry": "mutation",
   "devContext": "engine",
