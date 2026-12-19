@@ -421,7 +421,7 @@ export function loserLineUpCarry({
   // assignment wrote stand (`updateSideLineUp`, from the draw's line-ups): v1's
   const sides = line.dualRewrite.sidesInContext as { sideNumber?: number; lineUp?: LineUp }[] | undefined;
   const held = sides?.find((side) => side.sideNumber === 3 - winningSide)?.lineUp;
-  if (!held) return false;
+  if (!Array.isArray(held)) return false;
   const inContext = dual.view.inContextDrawMatchUps;
   const source = inContext?.find((matchUp) => matchUp.matchUpId === line.dualMatchUpId)?.roundPosition;
   const roundNumber = inContext?.find((matchUp) => matchUp.matchUpId === loser.matchUpId)?.roundNumber;
