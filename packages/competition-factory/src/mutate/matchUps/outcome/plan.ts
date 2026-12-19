@@ -20,6 +20,7 @@ import { heldLoserByeClaims } from './plan/heldLoserBye';
 import { withFinishingOrder } from './finishingOrderOps';
 import { relabelledLoserElsewhere } from './direction';
 import { pendingExitOps } from './plan/pendingExit';
+import { awardedFinal } from './plan/awardedFinal';
 import { directedPath } from './plan/directedPath';
 import {
   carriedReason,
@@ -504,11 +505,80 @@ function pastDissolvedConvergence(args: PlanArgs): OutcomePlan | undefined {
   return { ops: [...removal, ...enteredPastConvergence(entered.ops, deferred)], shape: entered.shape };
 }
 
+/**
+ * A different double exit with two pending receipts. The winner's path stops at an independent
+ * exit and the loser link has no occupant. Read both targets again on the open draw. Only the
+ * replacement scores are published, preserving each pending result's original scored time.
+ */
+function switchedExit(args: PlanArgs): OutcomePlan | undefined {
+  const { view, request, drawDefinition, rebuild, route } = args;
+  if (
+    route !== DOUBLE_EXIT ||
+    !isDoubleExit(view.existing.matchUpStatus) ||
+    view.existing.matchUpStatus === request.matchUpStatus
+  )
+    return undefined;
+  if (
+    !request.matchUpId ||
+    !rebuild ||
+    view.line ||
+    view.isTeam ||
+    view.group ||
+    view.existing.hasSideExitProvenance ||
+    view.existing.carriedExit
+  )
+    return undefined;
+  if (view.draw.propagatesByeOnDoubleExit || !bareResultRequest(request)) return undefined;
+  const seat = indexed(view, view.targets.loserMatchUpId);
+  if (
+    !seat ||
+    seat.winningSide ||
+    !seat.winnerMatchUpId ||
+    !Object.values(seat.sideExitProvenance ?? {}).some((origin) => origin.sourceMatchUpId === request.matchUpId) ||
+    Object.keys(seat.sideExitProvenance ?? {}).length !== 1 ||
+    seat.sides?.some((side) => side.bye || side.participantId || side.qualifier)
+  )
+    return undefined;
+  const levels = unwoundPath(view, request.matchUpId, drawDefinition, true, true);
+  if (levels?.length !== 2 || levels[1].rederived) return undefined;
+  const entry = indexed(view, levels[1].matchUpId);
+  const beyond = indexed(view, entry?.winnerMatchUpId);
+  if (
+    !entry ||
+    entry.winningSide ||
+    !beyond ||
+    beyond.winningSide ||
+    !Object.keys(beyond.sideExitProvenance ?? {}).length
+  )
+    return undefined;
+  const { ops, reannounced } = unwoundOps(view, request, CLEAR_SCORE, drawDefinition);
+  if (reannounced.length) return undefined;
+  const undecided: OutcomeOp = { op: 'setMatchUpResult', matchUpId: request.matchUpId, matchUpStatus: TO_BE_PLAYED };
+  const prefix = [...ops, undecided];
+  const after = rebuild(prefix, route);
+  if (!after) return undefined;
+  const next = planOps({
+    ...args,
+    view: after.view,
+    direction: after.direction,
+    record: undefined,
+    project: args.project ? (tail) => args.project?.([...prefix, ...tail]) : undefined,
+  });
+  if (!next.ops) return undefined;
+  const pending = new Set([entry.matchUpId, seat.matchUpId]);
+  if (![...pending].every((id) => next.ops?.some((op) => op.op === 'setMatchUpResult' && op.matchUpId === id)))
+    return undefined;
+  const removal = ops.filter((op) => op.op !== 'setMatchUpResult' || !pending.has(op.matchUpId));
+  return { ops: [...removal, ...next.ops], shape: next.shape };
+}
+
 /** the call's own plan, or where that abstains, the call as v1 makes it in steps: each step planned as a call itself */
 function enteredPlan(args: PlanArgs): OutcomePlan {
   const plan = planOps(args);
   if (plan.abstain !== 'exit') return plan;
-  return pastDissolvedConvergence(args) ?? convergedOnward(args, planOps) ?? plan;
+  return (
+    switchedExit(args) ?? awardedFinal(args) ?? pastDissolvedConvergence(args) ?? convergedOnward(args, planOps) ?? plan
+  );
 }
 
 export function planOutcome(args: PlanArgs): OutcomePlan {
