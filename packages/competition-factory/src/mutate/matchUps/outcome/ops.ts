@@ -69,6 +69,7 @@ import type {
 export type OutcomeOp =
   | {
       op: 'setMatchUpResult';
+      omitUndefinedResultKeys?: true;
       /**
        * v1 gives this result its scored time in its last pass (`reconcileScoredTimes`), after the origin written beside
        * it: the time lands at the matchUp's stamp
@@ -279,6 +280,7 @@ export type OutcomeOp =
     }
   | {
       op: 'mergeSideExitProvenance';
+      omitUndefinedResultKeys?: true;
       /**
        * a side's exit provenance merged into what the matchUp carries, through v1's `mergeSideExitProvenance` (which
        * admits it): a carried exit's entry on the side its carrier arrived at (`progressExitStatus`)
@@ -628,6 +630,13 @@ export function stampedIn(drawDefinition: DrawDefinition | undefined, stamped: W
   return keys;
 }
 
+// A fresh exit can reach a saved match through a receipt alone. Leave
+// defined scores and winners alone, including a standing BYE's score.
+function omitUndefinedResultKeys(matchUp: MatchUp) {
+  if (matchUp.winningSide === undefined) delete matchUp.winningSide;
+  if (matchUp.score === undefined) delete matchUp.score;
+}
+
 function setMatchUpResult(matchUp: MatchUp, op: Extract<OutcomeOp, { op: 'setMatchUpResult' }>, context: FoldContext) {
   const { phase, bindResultInputs } = context;
   const dualBefore = dualResultBefore(matchUp, op, context);
@@ -803,7 +812,10 @@ function foldMatchUpWrite(
 ): Folded {
   const matchUp = matchUps.get(op.matchUpId);
   if (!matchUp) return { error: `${op.op}: no matchUp ${op.matchUpId}` };
-  if (op.op === 'setMatchUpResult') setMatchUpResult(matchUp, op, context);
+  if (op.op === 'setMatchUpResult') {
+    setMatchUpResult(matchUp, op, context);
+    if (op.omitUndefinedResultKeys) omitUndefinedResultKeys(matchUp);
+  }
   // through the one writer, which normalises the positions and re-keys a side's facts if an occupant changes side
   else {
     // A RELEASE TAKES A POSITION OUT; IT NEVER PUTS ONE BACK. Its positions are read from the view the plan was made
@@ -965,6 +977,7 @@ function foldProvenance(op: OpOf<'mergeSideExitProvenance'>, { matchUps }: DrawI
   const matchUp = matchUps.get(op.matchUpId);
   if (!matchUp) return { error: `mergeSideExitProvenance: no matchUp ${op.matchUpId}` };
   mergeSideExitProvenance({ matchUp, provenance: structuredClone(op.provenance) });
+  if (op.omitUndefinedResultKeys) omitUndefinedResultKeys(matchUp);
   return {};
 }
 

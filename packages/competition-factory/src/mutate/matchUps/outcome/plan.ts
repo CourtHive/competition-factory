@@ -606,6 +606,9 @@ function firstDoubleExit(args: PlanArgs): OutcomePlan | undefined {
     { op: 'stampUpdatedAt', entity: 'structure', id: structureId },
     { op: 'stampUpdatedAt', entity: 'drawDefinition', id: drawDefinition.drawId },
   ];
+  for (const op of ops) {
+    if (op.op === 'setMatchUpResult' || op.op === 'mergeSideExitProvenance') op.omitUndefinedResultKeys = true;
+  }
   return args.settles?.(ops) ? undefined : { ops, shape: 'local' };
 }
 

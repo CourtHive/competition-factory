@@ -85,3 +85,36 @@ it('keeps a fed loser seat a BYE when ordinary loser links propagate the exit', 
   expect(match('Consolation', 3, 1).drawPositions).toEqual([4, 6]);
   expect(recorded).not.toHaveBeenCalled();
 });
+
+it.each([DOUBLE_DEFAULT, DOUBLE_WALKOVER])('omits empty result keys on the %s and its BYE relay', (status) => {
+  const drawId = 'relay';
+  mocks.generateTournamentRecord({
+    drawProfiles: [{ drawId, drawSize: 8, participantsCount: 7, seedsCount: 1, idPrefix: 'match' }],
+    nonRandom: 1,
+    setState: true,
+  });
+  const structure = () => storedRecord().events![0].drawDefinitions![0].structures![0];
+  const match = (id: string) => matchUpsOf(structure())!.find((m) => m.matchUpId === id)!;
+  const { validActions } = engine.positionActions({ drawId, structureId: structure().structureId, drawPosition: 1 });
+  const { method, payload } = validActions.find((action) => action.type === BYE);
+  expect(engine[method](payload).success).toBe(true);
+  for (const matchUpId of ['match-1-3', 'match-1-4', 'match-2-2']) {
+    expect(engine.setMatchUpStatus({ drawId, matchUpId, outcome: { winningSide: 1 } }).success).toBe(true);
+    expect(drawInvariants(storedRecord())).toEqual([]);
+  }
+  expect(match('match-2-1').matchUpStatus).toBe(BYE);
+  const ids = ['match-1-2', 'match-2-1', 'match-3-1'];
+  // Older stored draws can have own undefined values even before the first result.
+  for (const id of ids.slice(0, 2)) Object.assign(match(id), { winningSide: undefined, score: undefined });
+  const recorded = vi.spyOn(recording, 'recordWholeCall');
+  expect(engine.setMatchUpStatus({ drawId, matchUpId: ids[0], outcome: { matchUpStatus: status } }).success).toBe(true);
+  expect(recorded).not.toHaveBeenCalled();
+  expect(match(ids[1]).matchUpStatus).toBe(BYE);
+  expect(match(ids[1]).sideExitProvenance).toBeDefined();
+  expect(match(ids[2]).matchUpStatus).toBe(status === DOUBLE_DEFAULT ? DEFAULTED : WALKOVER);
+  for (const id of ids.slice(0, 2)) {
+    expect.soft(Object.hasOwn(match(id), 'winningSide'), id).toBe(false);
+    expect.soft(Object.hasOwn(match(id), 'score'), id).toBe(false);
+  }
+  expect(drawInvariants(storedRecord())).toEqual([]);
+});
