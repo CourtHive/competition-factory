@@ -25,7 +25,6 @@ import {
 import {
   APPLY_VALUES,
   DIRECTED_STATUSES,
-  blankScore,
   bareResultRequest,
   sideDrawPosition,
   indexed,
@@ -43,21 +42,12 @@ import {
 } from './planShared';
 
 // constants and types
+import { BYE, COMPLETED, DEFAULTED, RETIRED, TO_BE_PLAYED, WALKOVER } from '@Constants/matchUpStatusConstants';
 import type { OutcomeFlags, PlanArgs, DirectionPlan, MatchUpWrite, OutcomeView, Route } from '../types';
 import type { MatchUpStatusUnion, SideExitProvenance } from '@Types/tournamentTypes';
 import type { HydratedMatchUp } from '@Types/hydrated';
 import { SINGLES } from '@Constants/matchUpTypes';
 import type { OutcomeOp } from '../ops';
-import {
-  BYE,
-  COMPLETED,
-  DEFAULTED,
-  DOUBLE_WALKOVER,
-  DOUBLE_DEFAULT,
-  RETIRED,
-  TO_BE_PLAYED,
-  WALKOVER,
-} from '@Constants/matchUpStatusConstants';
 import {
   DOUBLE_ELIMINATION,
   COMPASS,
@@ -658,6 +648,34 @@ function owesWinnerOrigin({ sourceId }: Projection, { feed, positions, peer }: R
   );
 }
 
+// A score produced by the old reset has no sets or points. Leave all other score shapes alone.
+function emptyScore({ score }: HydratedMatchUp) {
+  return (
+    !!score &&
+    Object.entries(score).every(
+      ([key, value]) => (key === 'scoreStringSide1' || key === 'scoreStringSide2') && value === '',
+    )
+  );
+}
+
+/** An automatic BYE or a standing award settles a linked reservation. Its winner seat
+ * has no played score, even if the two players now have to play for that seat. */
+function settleReservation({ view, ops, sourceId }: Projection, { feed }: Receiver, outgoingFeeds: Feed[]) {
+  if (!feed.linked || feed.match.matchUpStatus !== TO_BE_PLAYED || !feed.match.winnerMatchUpId) return;
+  if (feed.claim.kind !== 'bye' && feed.feeder.matchUpId === sourceId) return;
+  const next = indexed(view, feed.match.winnerMatchUpId);
+  if (!next || next.winningSide || !next.sideExitProvenance || !emptyScore(next)) return;
+  if (next.matchUpStatus !== WALKOVER && next.matchUpStatus !== DEFAULTED) return;
+  const incoming = outgoingFeeds.find((step) => step.match.matchUpId === next.matchUpId);
+  if (incoming) {
+    incoming.clearsScore = true;
+    return;
+  }
+  const positions = next.drawPositions?.filter((p): p is number => !!p);
+  if (positions?.length !== 1) return;
+  ops.push({ op: 'setMatchUpDrawPositions', matchUpId: next.matchUpId, drawPositions: positions, clearsScore: true });
+}
+
 function resultWrites(projection: Projection, receiver: Receiver) {
   const { feed, positions, result } = receiver;
   const { match, claim, position } = feed;
@@ -678,6 +696,7 @@ function resultWrites(projection: Projection, receiver: Receiver) {
       ...(position && { placedDrawPosition: position }),
       ...(awardedSide && { awardedSide }),
       ...(awardedSide && origin && { placementOrigin: origin }),
+      ...(feed.clearsScore && { clearsScore: true }),
     });
   }
   if (changed && result.status === BYE) ops.push({ op: 'setMatchUpBye', matchUpId });
@@ -685,12 +704,9 @@ function resultWrites(projection: Projection, receiver: Receiver) {
     ops.push({
       op: 'setMatchUpResult',
       matchUpId,
+      // A fresh exit has no points to reset. Resetting would create an empty score.
       matchUpStatus: result.status,
       ...(result.winner ? { winningSide: result.winner } : { removesWinningSide: true }),
-      ...((result.status === DOUBLE_WALKOVER || result.status === WALKOVER || result.status === DOUBLE_DEFAULT) && {
-        score: blankScore(),
-        resetsScore: true,
-      }),
     });
   if (origin && !awardedSide) ops.push({ op: 'mergeSideExitProvenance', matchUpId, provenance: origin });
   if (changed || added || awardedSide || origin) ops.push({ op: 'stampUpdatedAt', entity: 'matchUp', id: matchUpId });
@@ -863,6 +879,7 @@ export function planWinnerArrivals(args: PlanArgs): OutcomeOp[] | undefined {
     }
     const next = outgoing(draw, receiver, crossing);
     if (!next) return undefined;
+    settleReservation(projection, receiver, next);
     if (!withinCarryLimit(feed, next)) return undefined;
     pending.unshift(...next);
     if (feed.linked) ops.push({ op: 'announcePositionAssignments', structureId: match.structureId });

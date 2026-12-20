@@ -12,6 +12,7 @@ import engine from '@Engines/syncEngine';
 
 // constants and types
 import { DOUBLE_WALKOVER, TO_BE_PLAYED, WALKOVER } from '@Constants/matchUpStatusConstants';
+import { FIRST_MATCH_LOSER_CONSOLATION } from '@Constants/drawDefinitionConstants';
 import type { Tournament } from '@Types/tournamentTypes';
 
 afterEach(() => {
@@ -60,4 +61,35 @@ it('declines a missing receipt when the opposite feeder has no result', () => {
   play();
   expect(arrivals).toHaveReturnedWith(undefined);
   expect(arrivals.mock.results.every((result) => result.value === undefined)).toBe(true);
+});
+
+it('F17377 advances the consolation walkover winner without manufacturing a score', () => {
+  const drawId = 'edges';
+  mocks.generateTournamentRecord({
+    drawProfiles: [{ drawId, drawType: FIRST_MATCH_LOSER_CONSOLATION, drawSize: 16, participantsCount: 13 }],
+    nonRandom: 171,
+    setState: true,
+  });
+  const match = (name: string, round: number, position: number) => {
+    const draw = storedRecord().events![0].drawDefinitions![0];
+    const structure = draw.structures!.find((s) => s.structureName === name)!;
+    return matchUpsOf(structure)!.find((m) => m.roundNumber === round && m.roundPosition === position)!;
+  };
+  const play = (round: number, position: number, walkover = false) => {
+    const outcome = { winningSide: 1, ...(walkover && { matchUpStatus: WALKOVER }) };
+    const matchUpId = match('Main', round, position).matchUpId;
+    expect(engine.setMatchUpStatus({ drawId, matchUpId, outcome, propagateExitStatus: true }).success).toBe(true);
+  };
+  play(1, 2, true);
+  play(1, 4);
+  play(2, 1, true);
+  expect(match('Consolation', 3, 1).matchUpStatus).toBe(WALKOVER);
+  const recorded = vi.spyOn(recording, 'recordWholeCall');
+  play(2, 2);
+  expect(recorded).not.toHaveBeenCalled();
+  const receiver = match('Consolation', 3, 1);
+  expect(receiver).toMatchObject({ matchUpStatus: WALKOVER, winningSide: 2, drawPositions: [8] });
+  expect(receiver).not.toHaveProperty('score');
+  expect(match('Consolation', 4, 1).drawPositions).toEqual([8]);
+  expect(drawInvariants(storedRecord())).toEqual([]);
 });

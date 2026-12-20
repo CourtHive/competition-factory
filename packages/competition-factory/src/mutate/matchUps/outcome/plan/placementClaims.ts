@@ -259,6 +259,7 @@ export type Feed = {
   originId?: string;
   awarded?: boolean;
   passes?: number;
+  clearsScore?: boolean;
 };
 
 export type Receiver = {

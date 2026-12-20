@@ -8,7 +8,7 @@ import tournamentEngine from '@Engines/syncEngine';
 import { setClock } from '@Tools/clock';
 
 // constants
-import { DEFAULTED, WALKOVER, RETIRED } from '@Constants/matchUpStatusConstants';
+import { DEFAULTED, WALKOVER, RETIRED, TO_BE_PLAYED } from '@Constants/matchUpStatusConstants';
 import { topicConstants } from '@Constants/topicConstants';
 import {
   FIRST_ROUND_LOSER_CONSOLATION,
@@ -119,14 +119,19 @@ const restamp = (held: any, was: any) => {
  * Every copy of a matchUp under a value, relieved of the keys a writer left holding undefined (the old writer leaves
  * `score` and `winningSide` so where it took a BYE back out), and a restamped one given back the stamp it had.
  */
-function restoreMatchUps(held: any, restamped: Map<string, any>, before: Map<string, any>) {
+function restoreMatchUps(held: any, restamped: Map<string, any>, before: Map<string, any>, blanks: Set<string>) {
   if (!held || typeof held !== 'object') return;
   const was = Array.isArray(held) ? undefined : before.get(held.matchUpId);
   if (was && 'matchUpStatus' in held) {
     for (const key of Object.keys(held)) if (held[key] === undefined && !(key in was)) delete held[key];
+    if (blanks.has(held.matchUpId) && Object.hasOwn(held, 'score')) {
+      const expected = 'abbreviatedRoundName' in held ? {} : { scoreStringSide1: '', scoreStringSide2: '' };
+      expect(held.score).toStrictEqual(expected);
+      delete held.score;
+    }
     if (restamped.has(held.matchUpId)) restamp(held, was);
   }
-  Object.values(held).forEach((inner) => restoreMatchUps(inner, restamped, before));
+  Object.values(held).forEach((inner) => restoreMatchUps(inner, restamped, before, blanks));
 }
 
 /** every copy of a restamped structure under a value, given back the stamp it had */
@@ -158,10 +163,20 @@ function play(prepared: any, params: any, withheld: boolean) {
   const before = storedMatchUps(prepared);
   const restamped = restampedOf(storedMatchUps(storedRecord()), before);
   const [fixture, record, returned] = copyGraph([toBePlayed.score, storedRecord(), result]);
-  restoreMatchUps(record, restamped, before);
+  // The old writer resets a newly carried walkover to a blank score. Check that exact
+  // difference on copies of the reference only. The native record must omit the key.
+  const blanks = new Set<string>();
+  if (withheld && params.propagateExitStatus && prepared.events[0].drawDefinitions[0].drawType === COMPASS) {
+    for (const [id, match] of storedMatchUps(record)) {
+      const was = before.get(id);
+      if (was?.matchUpStatus !== TO_BE_PLAYED || Object.hasOwn(was, 'score')) continue;
+      if (match.matchUpStatus === WALKOVER && match.sideExitProvenance && match.score) blanks.add(id);
+    }
+  }
+  restoreMatchUps(record, restamped, before, blanks);
   const structures = restampedOf(storedStructures(record), storedStructures(prepared));
   const restore = (held: unknown) => {
-    restoreMatchUps(held, restamped, before);
+    restoreMatchUps(held, restamped, before, blanks);
     restoreStructures(held, structures);
   };
   restore(record);
@@ -187,6 +202,7 @@ function play(prepared: any, params: any, withheld: boolean) {
     return kept.length ? [[topic, objectGraph(kept), sortedJson(kept)]] : [];
   });
   return {
+    blanks,
     restamped: restamped.size + structures.size,
     record: sortedJson(record),
     graph: objectGraph([fixture, record, returned]),
@@ -225,6 +241,10 @@ const byTopicAndValue = (notices: [string, unknown, string][]) =>
 function compareCall(prepared: any, params: any, context: string, relayed: boolean, reordered = false) {
   const read = withoutWinnerArrivals(() => play(prepared, params, true));
   const own = play(prepared, params, false);
+  if (read.blanks.size) {
+    const actual = storedMatchUps(storedRecord());
+    for (const id of read.blanks) expect(actual.get(id), context).not.toHaveProperty('score');
+  }
   // CONTROL: the planned call stamps nothing it leaves unchanged
   if (!own.recordings) expect(own.restamped, context).toEqual(0);
   counts.restamped += read.restamped;
