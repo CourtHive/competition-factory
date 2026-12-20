@@ -1,8 +1,8 @@
 import { producedTarget, producedTargetReason, relayProducedExit } from './producedTarget';
 import { getDrawPositionSideNumber } from '@Query/matchUps/getDrawPositionSides';
 import { keyDirectLoserReceipt } from '@Query/matchUps/exitReceiptSides';
-import { landingLoserLink } from './landingLoserLink';
 import { convergedWrite } from './convergedWrite';
+import { convergedLoser } from './directionOps';
 import { unfillableByeChain } from './byeChain';
 import { releaseWalk } from '../unwindWalk';
 import { indexed } from './planShared';
@@ -88,23 +88,14 @@ export function pendingConvergence(
   // a final produces nothing (`advanceConvergedWinner` finds no winner target)
   const advanced = pending.winnerMatchUpId ? convergedWinner(view, converged, drawDefinition, context) : converged;
   if (!advanced || !pending.loserMatchUpId) return advanced;
-  // then its loser link (`serveConvergedLoserLink`, DEA:767–775), on the status this frame was handed (DEA:773), its
-  // dispatch reading the frame's params channel: the call's entry, or after a decided result's removal its re-read
-  const reread = view.existing.winningSide
-    ? context.landing?.(context.prefix ?? [], pending.matchUpId, cascadeStatus)?.working.inContextDrawMatchUps
-    : view.inContextDrawMatchUps;
-  const served = reread
-    ? landingLoserLink(
-        {
-          phase: 'landing-converged',
-          matchUpId: pending.matchUpId,
-          prefix: [...(context.prefix ?? []), ...convergedWrite(view, advanced)],
-          paramsChannel: reread,
-          cascadeStatus,
-        },
-        context.landing,
-      )
-    : undefined;
+  const served = convergedLoser(
+    {
+      matchUpId: pending.matchUpId,
+      prefix: [...(context.prefix ?? []), ...convergedWrite(view, advanced)],
+      matchUpStatus,
+    },
+    context.landing,
+  );
   if (!served) return undefined;
   return { ...advanced, loserLinkOps: served.ops, touched: [...advanced.touched, ...served.touched] };
 }
