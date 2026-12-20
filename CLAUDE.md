@@ -7,6 +7,13 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 `dev` is this repo's integration branch. **Branch from `origin/dev` and open PRs against `dev`.**
 `master` advances only at checkpoints, by merging `dev` into it.
 
+Name branches, commits and pull requests for the capability they provide. Use
+`feat/thin-client-operations` or `feat/operator-check-in` for thin-client features. Keep
+private application names and project codenames out of branch names, PR titles and
+descriptions, examples, and documentation. Check the proposed branch, diff and PR text
+before publishing. The pre-push hook checks outgoing branch names against each
+`courthive.privateClient` entry in the clone's local Git configuration.
+
 **A checkpoint merge does NOT cut or publish a release** (2026-09-18, correcting this line).
 `release-please.yml` does run on `push` to `master`, but all it does is refresh the perpetual
 `chore: release X.Y.Z` PR it keeps open against `master`. A release exists only if that PR is

@@ -1112,8 +1112,7 @@ const footprint = engine.getLoadedFootprint(); // undefined unless marked
 
 The optional `venueTimeZone` identifies the assigned venue’s unambiguous IANA zone on the committed record. An unknown or conflicting venue zone is omitted.
 
-The unpublished CMX candidate accepts an explicit `operatorAudience` of `recorder` or `director` on
-`matchUpActions`. A server verifies the caller's live grant and supplies tournament, event, draw and match IDs.
+For thin clients, `matchUpActions` accepts an explicit `operatorAudience` of `recorder` or `director`. A server verifies the caller's live grant and supplies tournament, event, draw and match IDs.
 The engine checks its loaded footprint before invoking the action computation. It resolves the four IDs within
 the named tournament, refusing an inconsistent target and caller-supplied context or policy. The canonical
 action computation runs once; its formatter consumes those same hydrated sides, score and offers.
@@ -1122,4 +1121,27 @@ scoring format, the reviewed score, first-entry or correction intent when scorin
 disabled statuses and the observed round of advancement when the winner occupies the target match.
 Both audiences use the same field list in this slice. TEAM and collection lines are outside its supported scope.
 Omitting the option preserves the usual factory action response. The factory adapter supplies no authorization or
-storage revision. CFS owns both.
+storage revision. The server owns both.
+
+When the caller can view player check-in, pass `includeCheckIn: true` with the audience to
+receive `checkInAllowed`. Omit it to leave the field out. The separate
+`getMatchUpCheckInState` result includes `checkOutAllowed` for the current match.
+
+### Scheduling and attendance for thin clients
+
+The following named exports read a supplied tournament record. The server authorizes the
+operator and repeats the relevant checks against the locked record before saving a change.
+
+- `operatorPlacementOptions({ tournamentRecord, target, now, proposedTime })` returns
+  available court positions. Use `reviewAssignment: true` on a future uncalled match to
+  review its current position, same-venue moves and eligible adjacent queue exchanges.
+- `operatorDispatch({ tournamentRecord, target, now })` checks the assigned court, order,
+  players and scheduled time. A ready result is an offer to call the match. It changes no
+  schedule or score. Both scheduling helpers take `now` in epoch milliseconds and a
+  `target` containing `tournamentId`, `eventId`, `drawId` and `matchUpId`.
+- `operatorArrival({ tournamentRecord, venueId, occurredAt, participantIds })` returns the
+  local date and each player's tournament attendance for that date. Supply an ISO instant.
+  The venue clock takes precedence. When absent, the tournament time zone applies.
+  To record a new day's arrival even without a previous departure, pass the reviewed
+  `arrivalDay: { venueId, date }` to `modifyParticipantsSignInStatus`. This leaves
+  individual match check-in unchanged.
