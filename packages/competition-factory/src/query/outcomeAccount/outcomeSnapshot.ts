@@ -64,6 +64,7 @@ function seatsOf(matchUp: HydratedMatchUp, storedSides: StoredSide[]): SeatState
       ...(side?.participantId ? { participantId: side.participantId } : {}),
       ...(side?.drawPosition ? { drawPosition: side.drawPosition } : {}),
       ...(side?.bye ? { bye: true } : {}),
+      ...(side?.qualifier ? { qualifier: true } : {}),
       ...(lineUp?.length ? { lineUp, lineUpAssignments: assignmentsOf(storedLineUp ?? []) } : {}),
     };
   });
