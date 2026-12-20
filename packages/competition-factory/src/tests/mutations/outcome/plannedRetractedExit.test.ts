@@ -1,11 +1,11 @@
 import { expectPlayedParity, playCall, prepareCall } from '@Tests/testHarness/outcome/recordedCallHarness';
+import { matchUpsOf, positionAssignmentsOf } from '@Helpers/drawTopology/structureMembers';
 import * as stateWriter from '@Mutate/matchUps/matchUpStatus/setMatchUpState';
 import { drawInvariants } from '@Tests/testHarness/outcome/drawInvariants';
 import * as cascade from '@Mutate/matchUps/outcome/plan/recordedCascade';
 import * as recording from '@Mutate/matchUps/outcome/plan/recordedCall';
 import { prepareDraw } from '@Tests/testHarness/exitPropagation/sweep';
 import { storedRecord } from '@Tests/testHarness/outcome/objectGraph';
-import { matchUpsOf } from '@Helpers/drawTopology/structureMembers';
 import * as unwind from '@Mutate/matchUps/outcome/plan/unwindPath';
 import { setSubscriptions } from '@Global/state/globalState';
 import { afterEach, expect, it, vi } from 'vitest';
@@ -24,6 +24,7 @@ import {
   BYE,
 } from '@Constants/matchUpStatusConstants';
 import {
+  MODIFIED_FEED_IN_CHAMPIONSHIP,
   FIRST_MATCH_LOSER_CONSOLATION,
   FIRST_ROUND_LOSER_CONSOLATION,
   FEED_IN_CHAMPIONSHIP_TO_SF,
@@ -238,4 +239,161 @@ it('withdraws the finalist when a semifinal with no stored winner link reopens',
   expect(reopened).not.toHaveProperty('winnerMatchUpId');
   expect(writer).not.toHaveBeenCalled();
   expect(whole).not.toHaveBeenCalled();
+});
+
+function savedLoserFeed() {
+  setup(FEED_IN_CHAMPIONSHIP_TO_SF, 16, false, 15, 20470455);
+  enter(1, 8, walkover);
+  enter(1, 2, won);
+  enter(1, 7, { winningSide: 2 });
+  enter(2, 1, { matchUpStatus: WALKOVER, winningSide: 1 });
+
+  const saved = structuredClone(storedRecord());
+  const feedId = at(2, 4).matchUpId;
+  const feed = matchUpsOf(saved.events![0].drawDefinitions![0].structures![0])!.find((m) => m.matchUpId === feedId)!;
+  expect(feed.loserMatchUpId).toBe(at(2, 1, 'Consolation').matchUpId);
+  delete feed.loserMatchUpId;
+  return { saved, feedId };
+}
+
+it('withdraws the propagated loser BYE and the advance it gave when the source reopens', () => {
+  const { saved, feedId } = savedLoserFeed();
+  expect(engine.setState(saved, false).success).toBe(true);
+  expect(drawInvariants(storedRecord())).toEqual([]);
+  expect(at(2, 1, 'Consolation').matchUpStatus).toBe(BYE);
+  expect(at(3, 1, 'Consolation').drawPositions).toEqual([8]);
+  const award = at(2, 4, 'Consolation');
+  expect(award.winningSide).toBe(2);
+  expect(at(3, 2, 'Consolation').drawPositions).toEqual([13]);
+
+  const writer = vi.spyOn(stateWriter, 'setMatchUpState');
+  const whole = vi.spyOn(recording, 'recordWholeCall');
+  enter(1, 8, { matchUpStatus: TO_BE_PLAYED, score: { scoreStringSide1: '', scoreStringSide2: '' } });
+  const [main, consolation] = storedRecord().events![0].drawDefinitions![0].structures!;
+  expect(at(2, 1, 'Consolation').matchUpStatus).toBe(TO_BE_PLAYED);
+  expect(positionAssignmentsOf(consolation)!.find((p) => p.drawPosition === 3)).toEqual({ drawPosition: 3 });
+  expect(at(3, 1, 'Consolation').drawPositions ?? []).toEqual([]);
+  const held = matchUpsOf(consolation)!.find((m) => m.matchUpId === award.matchUpId)!;
+  expect(held.matchUpStatus).toBe(WALKOVER);
+  expect(held).not.toHaveProperty('winningSide');
+  expect(held.drawPositions).toEqual([6]);
+  expect(at(3, 2, 'Consolation').drawPositions ?? []).toEqual([]);
+  expect(matchUpsOf(main)!.find((m) => m.matchUpId === feedId)).not.toHaveProperty('loserMatchUpId');
+  expect(writer).not.toHaveBeenCalled();
+  expect(whole).not.toHaveBeenCalled();
+});
+
+function prepareStandingDefault() {
+  const policy = { [POLICY_TYPE_PROGRESSION]: { doubleExitPropagateBye: false } };
+  const drawType = MODIFIED_FEED_IN_CHAMPIONSHIP;
+  expect(
+    prepareDraw(
+      { drawType, drawSize: 32, participantsCount: 29, seed: 20655968, propagateExitStatus: false },
+      drawId,
+      policy,
+    ),
+  ).toBe(true);
+  const play = (round: number, position: number, outcome: object) => {
+    const before = structuredClone(storedRecord());
+    expect(engine.setMatchUpStatus({ ...step(round, position, outcome), propagateExitStatus: false }).success).toBe(
+      true,
+    );
+    expect(drawInvariants(storedRecord(), before)).toEqual([]);
+  };
+  setClock('2026-10-24T00:00:00.000Z');
+  play(1, 2, { matchUpStatus: WALKOVER, winningSide: 2 });
+  play(1, 4, { matchUpStatus: WALKOVER, winningSide: 1 });
+  play(2, 1, doubleDefault);
+  play(1, 3, walkover);
+  return play;
+}
+
+// R21885. The feeder changes from a double exit to one loser carrying an exit.
+// The other participant has already been awarded the consolation match.
+it.each([WALKOVER, DEFAULTED])('keeps the original award time when Main 1/3 becomes a %s', (matchUpStatus) => {
+  const call = prepareCall(() => {
+    prepareStandingDefault();
+    return step(1, 3, { matchUpStatus, winningSide: 1 });
+  });
+  const saved = call.prepared.events![0].drawDefinitions![0].structures![1];
+  const prior = matchUpsOf(saved)!.find((m) => m.roundNumber === 1 && m.roundPosition === 2)!;
+  const { matchUpId } = prior;
+  expect(prior.matchUpStatus).toBe(WALKOVER);
+  expect(prior.winningSide).toBe(2);
+  expect(prior.schedule?.scoredTime).toBeTruthy();
+  const [key] = Object.keys(prior.sideExitProvenance!);
+  expect(prior.sideExitProvenance![key].previousMatchUpStatus).toBe(DOUBLE_WALKOVER);
+  const whole = vi.spyOn(recording, 'recordWholeCall');
+  const writer = vi.spyOn(stateWriter, 'setMatchUpState');
+  const played = playCall(call);
+  expect(played.result.success).toBe(true);
+  expect(drawInvariants(storedRecord(), call.prepared)).toEqual([]);
+  const updated = storedRecord().events![0].drawDefinitions![0].structures![1];
+  const kept = matchUpsOf(updated)!.find((m) => m.matchUpId === matchUpId)!;
+  expect(kept.winningSide).toBe(2);
+  expect(kept.drawPositions).toEqual(prior.drawPositions);
+  expect(kept.matchUpStatus).toBe(matchUpStatus);
+  expect(kept.sideExitProvenance).toEqual({
+    [key]: { sourceMatchUpId: call.params.matchUpId, previousMatchUpStatus: matchUpStatus, matchUpStatus },
+  });
+  expect(kept.schedule?.scoredTime).toBe(prior.schedule?.scoredTime);
+  const announced = played.notices.filter((notice) => {
+    const payload = JSON.parse(notice.slice(notice.indexOf(' ') + 1));
+    return (payload.matchUp ?? payload.inContextMatchUp)?.matchUpId === matchUpId;
+  });
+  expect(announced.length).toBeGreaterThan(0);
+  expect(whole).not.toHaveBeenCalled();
+  expect(writer).not.toHaveBeenCalled();
+});
+
+it('clears the feed and releases the player from a standing main-draw default without restarting its clock', () => {
+  const play = prepareStandingDefault();
+  const saved = structuredClone(storedRecord());
+  const main = saved.events![0].drawDefinitions![0].structures![0];
+  const matches = matchUpsOf(main)!;
+  const fromId = at(2, 2).matchUpId;
+  const awardId = at(3, 1).matchUpId;
+  const feed = matches.find((m) => m.matchUpId === fromId)!;
+  const award = matches.find((m) => m.matchUpId === awardId)!;
+  expect(award.winningSide).toBe(2);
+  expect(award.schedule?.scoredTime).toBeTruthy();
+  expect(feed.loserMatchUpId).toBe(at(2, 7, 'Consolation').matchUpId);
+  delete feed.loserMatchUpId;
+  expect(engine.setState(saved, false).success).toBe(true);
+  expect(drawInvariants(storedRecord())).toEqual([]);
+  expect(at(4, 1).drawPositions).toEqual([7]);
+  expect(at(2, 7, 'Consolation').matchUpStatus).toBe(BYE);
+
+  setClock('2026-10-27T12:00:00.000Z');
+  const whole = vi.spyOn(recording, 'recordWholeCall');
+  const writer = vi.spyOn(stateWriter, 'setMatchUpState');
+  play(1, 3, { matchUpStatus: TO_BE_PLAYED, score: { scoreStringSide1: '', scoreStringSide2: '' } });
+  const [updated, consolation] = storedRecord().events![0].drawDefinitions![0].structures!;
+  const held = matchUpsOf(updated)!.find((m) => m.matchUpId === awardId)!;
+  expect(held.matchUpStatus).toBe(DEFAULTED);
+  expect(held.sideExitProvenance).toEqual(award.sideExitProvenance);
+  expect(held.schedule?.scoredTime).toBe(award.schedule?.scoredTime);
+  expect(held).not.toHaveProperty('winningSide');
+  expect(held.drawPositions).toEqual([]);
+  expect(at(4, 1).drawPositions ?? []).toEqual([]);
+  expect(at(2, 7, 'Consolation').matchUpStatus).toBe(TO_BE_PLAYED);
+  expect(positionAssignmentsOf(consolation)!.find((p) => p.drawPosition === 7)).toEqual({ drawPosition: 7 });
+  expect(writer).not.toHaveBeenCalled();
+  expect(whole).not.toHaveBeenCalled();
+});
+
+it('does not infer a second missing edge after finding a lost loser feed', () => {
+  const { saved } = savedLoserFeed();
+  const main = saved.events![0].drawDefinitions![0].structures![0];
+  const semifinal = matchUpsOf(main)!.find((m) => m.roundNumber === 3 && m.roundPosition === 2)!;
+  expect(semifinal.winnerMatchUpId).toBeTruthy();
+  delete semifinal.winnerMatchUpId;
+  expect(engine.setState(saved, false).success).toBe(true);
+  expect(drawInvariants(storedRecord())).toEqual([]);
+
+  const whole = vi.spyOn(recording, 'recordWholeCall');
+  enter(1, 8, { matchUpStatus: TO_BE_PLAYED, score: { scoreStringSide1: '', scoreStringSide2: '' } });
+  expect(whole).toHaveReturnedWith(expect.anything());
+  expect(at(2, 1, 'Consolation').matchUpStatus).toBe(TO_BE_PLAYED);
+  expect(at(3, 1, 'Consolation').drawPositions ?? []).toEqual([]);
 });
