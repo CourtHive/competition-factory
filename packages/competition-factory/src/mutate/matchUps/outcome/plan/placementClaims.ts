@@ -369,6 +369,7 @@ function acceptsSeat({ match, position, claim, feeder, linked, released }: Feed)
   if (match.collectionId || match.matchUpType === 'TEAM') return false;
   if (
     !linked &&
+    match.structureId === feeder.structureId &&
     match.drawPositions?.some((p) => p && p !== position && p !== released && feeder.drawPositions?.includes(p))
   )
     return false;

@@ -59,6 +59,9 @@ import {
 } from '@Constants/matchUpStatusConstants';
 import {
   DOUBLE_ELIMINATION,
+  PLAYOFF,
+  FEED_IN_CHAMPIONSHIP_TO_QF,
+  FEED_IN_CHAMPIONSHIP_TO_R16,
   COMPASS,
   FEED_IN_CHAMPIONSHIP_TO_SF,
   FIRST_MATCH_LOSER_CONSOLATION,
@@ -464,14 +467,21 @@ const winnerDraws = new Set<string | undefined>([
   FEED_IN,
 ]);
 
+// These draws admit completed placements through a standing award only.
+// Conditional Decider decisions and new exits remain outside this projection.
+const awardDraws = new Set<string | undefined>([
+  DOUBLE_ELIMINATION,
+  PLAYOFF,
+  FEED_IN_CHAMPIONSHIP_TO_QF,
+  FEED_IN_CHAMPIONSHIP_TO_R16,
+]);
+
 function freshWinner({ view, request, write, route, direction }: PlanArgs) {
   const { existing, targets } = view;
-  // Retain the pre-existing completed Backdraw placement. Conditional Decider decisions
-  // and new double-elimination routes stay outside this projection.
-  const backdraw = view.drawType === DOUBLE_ELIMINATION && write?.matchUpStatus === COMPLETED;
+  const placement = awardDraws.has(view.drawType) && write?.matchUpStatus === COMPLETED;
   if (
     route !== 'winner' ||
-    !(backdraw || winnerDraws.has(view.drawType)) ||
+    !(placement || winnerDraws.has(view.drawType)) ||
     !DIRECTED_STATUSES.has(write?.matchUpStatus)
   )
     return false;
@@ -951,6 +961,31 @@ export function planDoubleExitArrivals(args: PlanArgs) {
   return pending.length ? projectArrivals(args, draw, pending) : undefined;
 }
 
+// In double elimination the two paths can meet again in an empty Grand Final.
+// The Backdraw winner returns across a winner link to their original Main seat.
+// Resolve that arrival against the Main finalist already placed by this call.
+function secondFinalist({ view, ops, draw }: Projection, feed: Feed) {
+  const { match, claim, feeder } = feed;
+  if (
+    view.drawType !== DOUBLE_ELIMINATION ||
+    feed.linked ||
+    feeder.structureId === match.structureId ||
+    !match.winnerMatchUpId ||
+    match.winnerMatchUpId !== match.loserMatchUpId ||
+    match.drawPositions?.some(Boolean) ||
+    match.winningSide ||
+    claim.kind !== 'entrant'
+  )
+    return false;
+  const prior = ops.findLast((op) => op.op === 'setMatchUpDrawPositions' && op.matchUpId === match.matchUpId);
+  if (prior?.op !== 'setMatchUpDrawPositions' || prior.drawPositions.length !== 1) return false;
+  const [position] = prior.drawPositions;
+  const playerId = claimAssignment(draw, match, position)?.participantId;
+  if (!playerId || playerId === claim.participantId) return false;
+  feed.match = { ...match, drawPositions: [position] };
+  return true;
+}
+
 function projectArrivals({ view, request }: PlanArgs, draw: ClaimDraw, pending: Feed[]): OutcomeOp[] | undefined {
   const first = pending[0];
   const projection: Projection = {
@@ -975,7 +1010,8 @@ function projectArrivals({ view, request }: PlanArgs, draw: ClaimDraw, pending: 
       match.matchUpStatus === BYE
     )
       continue;
-    if (visited.has(match.matchUpId) || !projectAssignment(projection, feed)) return undefined;
+    if (visited.has(match.matchUpId) && !secondFinalist(projection, feed)) return undefined;
+    if (!projectAssignment(projection, feed)) return undefined;
     visited.add(match.matchUpId);
     const receiver = receive(draw, feed, policy);
     if (!receiver || !resultWrites(projection, receiver)) return undefined;
@@ -991,7 +1027,7 @@ function projectArrivals({ view, request }: PlanArgs, draw: ClaimDraw, pending: 
     if (feed.linked) ops.push({ op: 'announcePositionAssignments', structureId: match.structureId });
   }
   if (
-    view.drawType === DOUBLE_ELIMINATION &&
+    awardDraws.has(view.drawType) &&
     (!awarded || ops.some((op) => op.op === 'setMatchUpResult' || op.op === 'assignBye'))
   )
     return undefined;
