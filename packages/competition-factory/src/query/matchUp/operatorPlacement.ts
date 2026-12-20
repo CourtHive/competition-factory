@@ -25,6 +25,8 @@ type Target = { tournamentId: string; eventId: string; drawId: string; matchUpId
 type Window = { start: number; end: number };
 type Choice = { venueId: string; courtId: string; venueName?: string; courtName?: string; courtOrder: number };
 type PlacementOptions = {
+  current?: QueueSlot;
+  exchanges?: Exchange[];
   scheduledDate?: string;
   scheduledTime?: string;
   timeZone?: string;
@@ -117,6 +119,7 @@ type SlotRequest = {
   target: Target;
   now: number;
   proposedTime?: string;
+  reviewAssignment?: boolean;
 };
 
 export function operatorPlacementOptions(params: SlotRequest): PlacementOptions {
@@ -148,7 +151,7 @@ function checkAssignment(schedule: HydratedMatchUp['schedule'], dispatch: boolea
   return undefined;
 }
 
-function evaluateSlot(params: SlotRequest, dispatch: boolean): PlacementOptions {
+function evaluateSlot(params: SlotRequest, dispatch: boolean, exchange?: HydratedMatchUp[]): PlacementOptions {
   const { tournamentRecord, target, proposedTime, now } = params;
   const { tournamentId, eventId, drawId, matchUpId } = target;
   const event = tournamentRecord.events?.find((e) => e.eventId === eventId);
@@ -156,12 +159,14 @@ function evaluateSlot(params: SlotRequest, dispatch: boolean): PlacementOptions 
   const blocked = (reason: PlacementOptions['reason']): PlacementOptions => ({ reason, choices: [] });
   if (!event || !drawDefinition || tournamentRecord.tournamentId !== tournamentId) return blocked('closed');
   if (getRecordLinkedTournamentIds(tournamentRecord).some((id) => id !== tournamentId)) return blocked('shared');
-  const { matchUps = [] } = allTournamentMatchUps({ tournamentRecord, inContext: true, nextMatchUps: true });
+  const matchUps =
+    exchange ?? allTournamentMatchUps({ tournamentRecord, inContext: true, nextMatchUps: true }).matchUps ?? [];
+  const reviewing = !dispatch && params.reviewAssignment === true;
   const matches = matchUps.filter((row) => row.matchUpId === matchUpId);
   const match = matches[0];
   if (matches.length !== 1 || match.drawId !== drawId || match.eventId !== eventId) return blocked('closed');
   const schedule = match.schedule;
-  const refusal = checkAssignment(schedule, dispatch);
+  const refusal = checkAssignment(schedule, dispatch || reviewing);
   if (refusal) return refusal;
   if (
     match.matchUpStatus !== TO_BE_PLAYED ||
@@ -223,7 +228,7 @@ function evaluateSlot(params: SlotRequest, dispatch: boolean): PlacementOptions 
     (bounds.scheduledBefore?.date === scheduledDate && slot.end > (minute(bounds.scheduledBefore.time) ?? 0))
   )
     return blocked('date');
-  return buildChoices(
+  const result = buildChoices(
     tournamentRecord,
     matchUps,
     match,
@@ -235,7 +240,9 @@ function evaluateSlot(params: SlotRequest, dispatch: boolean): PlacementOptions 
     timing,
     event.discipline,
     dispatch,
+    !!exchange,
   );
+  return reviewing && !exchange ? reviewQueue(params, matchUps, match, result) : result;
 }
 
 function buildChoices(
@@ -250,6 +257,7 @@ function buildChoices(
   timing: Timing,
   discipline?: string,
   dispatch = false,
+  exchange = false,
 ): PlacementOptions {
   const blocked = (reason: PlacementOptions['reason']): PlacementOptions => ({ reason, choices: [] });
   const { matchUpId, schedule } = match;
@@ -306,6 +314,7 @@ function buildChoices(
     slot,
     timing,
     dispatch ? match : undefined,
+    exchange ? match : undefined,
   );
   return {
     scheduledDate,
@@ -326,6 +335,7 @@ function availableCourts(
   slot: Window,
   timing: Timing,
   dispatch?: HydratedMatchUp,
+  exchange?: HydratedMatchUp,
 ) {
   const { venues = [], courts = [] } = getVenuesAndCourts({
     tournamentRecord,
@@ -335,6 +345,7 @@ function availableCourts(
   const choices: Choice[] = [];
   for (const court of courts) {
     const { venueId, courtId, courtName } = court;
+    if (exchange && courtId !== exchange.schedule?.courtId) continue;
     if (dispatch && courtId !== dispatch.schedule?.courtId) continue;
     const venue = venues.find((v) => v.venueId === venueId);
     if (!venue || venue.facilityId || (requiredVenue && requiredVenue !== venueId)) continue;
@@ -346,7 +357,10 @@ function availableCourts(
     const occupied = others.filter(
       (m) => m.schedule?.courtId === courtId || m.schedule?.allocatedCourts?.some((c) => c.courtId === courtId),
     );
-    const courtOrder = dispatch ? dispatchOrder(dispatch, occupied, slot) : appendOrder(occupied, slot, timing);
+    let courtOrder: number | undefined;
+    if (exchange) courtOrder = fitsOrder(exchange, occupied, slot, timing);
+    else if (dispatch) courtOrder = dispatchOrder(dispatch, occupied, slot);
+    else courtOrder = appendOrder(occupied, slot, timing);
     if (!courtOrder) continue;
     choices.push({ venueId, courtId, courtOrder, courtName, venueName: venue.venueName });
   }
@@ -374,6 +388,118 @@ function dispatchOrder(match: HydratedMatchUp, occupied: HydratedMatchUp[], slot
       (minute(schedule.scheduledTime) ?? 0) < slot.end
     )
       return;
+  }
+  return order;
+}
+
+type QueueSlot = Choice & { scheduledTime: string };
+type Exchange = QueueSlot & { target: Target };
+
+function slotOf(m: HydratedMatchUp): QueueSlot | undefined {
+  const s = m.schedule;
+  if (
+    !s?.courtId ||
+    !s.venueId ||
+    !s.scheduledTime ||
+    !s.courtOrder ||
+    !Number.isSafeInteger(s.courtOrder) ||
+    s.courtOrder < 1 ||
+    s.allocatedCourts?.length ||
+    s.calledAt ||
+    s.startTime ||
+    s.endTime ||
+    ('stopTime' in s && s.stopTime) ||
+    ('resumeTime' in s && s.resumeTime) ||
+    s.timeModifiers?.length ||
+    m.matchUpStatus !== TO_BE_PLAYED ||
+    checkScoreHasValue({ score: m.score })
+  )
+    return;
+  return { venueId: s.venueId, courtId: s.courtId, courtOrder: s.courtOrder, scheduledTime: s.scheduledTime };
+}
+
+function exchangeRows(rows: HydratedMatchUp[], first: string, second: string) {
+  const left = rows.find((m) => m.matchUpId === first);
+  const right = rows.find((m) => m.matchUpId === second);
+  const a = left && slotOf(left);
+  const b = right && slotOf(right);
+  if (!a || !b) return [];
+  return rows.map((m) =>
+    m === left || m === right ? { ...m, schedule: { ...m.schedule, ...(m === left ? b : a) } } : m,
+  );
+}
+
+function reviewQueue(
+  request: SlotRequest,
+  rows: HydratedMatchUp[],
+  match: HydratedMatchUp,
+  result: PlacementOptions,
+): PlacementOptions {
+  const current = slotOf(match);
+  const closed: PlacementOptions = { choices: [], reason: 'closed' };
+  if (!current || !result.scheduledDate || !result.timeZone) return closed;
+  const venue = request.tournamentRecord.venues?.find((v) => v.venueId === current.venueId);
+  const court = venue?.courts?.find((c) => c.courtId === current.courtId);
+  if (!venue || !court || venue.facilityId) return closed;
+  const queue = rows
+    .filter((m) => m.schedule?.scheduledDate === result.scheduledDate && m.schedule?.courtId === current.courtId)
+    .sort((a, b) => (a.schedule?.courtOrder ?? 0) - (b.schedule?.courtOrder ?? 0));
+  const index = queue.indexOf(match);
+  if (
+    index === -1 ||
+    queue.some((m, i) => !m.schedule?.courtOrder || (i && m.schedule.courtOrder === queue[i - 1].schedule?.courtOrder))
+  )
+    return closed;
+  const exchanges: Exchange[] = [];
+  for (const other of [queue[index - 1], queue[index + 1]]) {
+    const slot = other && slotOf(other);
+    if (
+      !slot ||
+      slot.venueId !== current.venueId ||
+      !other.eventId ||
+      !other.drawId ||
+      slot.scheduledTime === current.scheduledTime ||
+      slot.scheduledTime < current.scheduledTime !== slot.courtOrder < current.courtOrder
+    )
+      continue;
+    const target = {
+      tournamentId: request.target.tournamentId,
+      eventId: other.eventId,
+      drawId: other.drawId,
+      matchUpId: other.matchUpId,
+    };
+    const proposed = exchangeRows(rows, match.matchUpId, other.matchUpId);
+    const first = evaluateSlot(request, false, proposed);
+    if (!first.choices.some((c) => c.courtId === current.courtId)) continue;
+    const second = evaluateSlot({ ...request, target }, false, proposed);
+    if (second.choices.some((c) => c.courtId === current.courtId)) exchanges.push({ ...slot, target });
+  }
+  return {
+    ...result,
+    current: { ...current, courtName: court.courtName, venueName: venue.venueName },
+    exchanges,
+    choices: result.choices.filter((c) => c.courtId !== current.courtId),
+  };
+}
+
+// When exchanging slots both matches must still fit. Keep every other row in its reviewed position.
+function fitsOrder(match: HydratedMatchUp, occupied: HydratedMatchUp[], slot: Window, timing: Timing) {
+  const order = match.schedule?.courtOrder;
+  if (!order) return;
+  for (const row of occupied) {
+    const s = row.schedule;
+    const start = minute(s?.startTime ?? s?.scheduledTime);
+    if (
+      !s?.courtOrder ||
+      s.courtOrder === order ||
+      start === null ||
+      s.allocatedCourts?.length ||
+      s.calledAt ||
+      (s.startTime && !s.endTime)
+    )
+      return;
+    const end = minute(s.endTime) ?? start + timing(row).averageMinutes;
+    if (s.courtOrder < order ? !(end <= slot.start) : !(start >= slot.end)) return;
   }
   return order;
 }

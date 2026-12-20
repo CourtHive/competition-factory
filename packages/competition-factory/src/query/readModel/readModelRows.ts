@@ -499,8 +499,9 @@ function matchUpPlacement(matchUp: ProjectedMatchUp) {
   const order = schedule?.courtOrder ?? legacy<number>(COURT_ORDER);
   return {
     venue_id: schedule?.venueId ?? legacy(ASSIGN_VENUE) ?? matchUp?.venueId ?? null,
-    court_id: schedule?.courtId ?? legacy(ASSIGN_COURT) ?? null,
-    court_order: order ?? null,
+    // A released court can arrive as an empty legacy item, including the numeric order.
+    court_id: (schedule?.courtId ?? legacy(ASSIGN_COURT)) || null,
+    court_order: order || null,
     scheduled_time: time ?? null,
     called_at: schedule?.calledAt ?? null,
     scheduled_date: date || /^(\d{4}-\d{2}-\d{2})T/.exec(time ?? '')?.[1] || matchUp?.scheduledDate || null,

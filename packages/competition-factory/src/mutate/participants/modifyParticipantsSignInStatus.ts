@@ -5,6 +5,7 @@ import { buildAttestation } from '@Mutate/presence/buildAttestation';
 import { latestPresenceState } from '@Acquire/presenceAttestations';
 import { requireParams } from '@Helpers/parameters/requireParams';
 import { getParticipantId } from '@Functions/global/extractors';
+import { operatorArrival } from '@Query/participant/operatorArrival';
 import { nowIso } from '@Tools/clock';
 
 // constants and types
@@ -39,6 +40,7 @@ import {
 export function modifyParticipantsSignInStatus({
   tournamentRecord,
   participantIds,
+  arrivalDay,
   attributedTo,
   signInState,
   occurredAt,
@@ -46,6 +48,8 @@ export function modifyParticipantsSignInStatus({
 }: {
   tournamentRecord?: Tournament;
   participantIds: string[];
+  /** Opt in to one presence history per venue-local calendar day. The event is still tournament-wide. */
+  arrivalDay?: { venueId: string; date: string };
   attributedTo?: Attribution;
   signInState: string;
   occurredAt?: string;
@@ -76,7 +80,21 @@ export function modifyParticipantsSignInStatus({
   // with entries that change nothing while making "how many times did they present?" unanswerable.
   // Preserves the pre-promotion `duplicateValues: false` semantics, which suppressed a write whose
   // value equalled the latest. The matchUp check-in path has its own equivalent guard.
-  const changing = modifiedParticipants.filter((participant) => latestPresenceState(participant) !== signInState);
+  const day =
+    arrivalDay &&
+    operatorArrival({
+      tournamentRecord: tournamentRecord!,
+      venueId: arrivalDay.venueId,
+      occurredAt: batchOccurredAt,
+      participantIds,
+    });
+  if (arrivalDay !== undefined && (!day || day.date !== arrivalDay.date)) return { error: INVALID_VALUES };
+  const today = day && new Set(day.participants.filter((row) => row.present).map((row) => row.participantId));
+  const changing = modifiedParticipants.filter((participant) =>
+    today
+      ? today.has(participant.participantId) !== (signInState === SIGNED_IN)
+      : latestPresenceState(participant) !== signInState,
+  );
 
   // Every attester is checked before any participant is written: the rule depends on each participant's role, so a
   // batch refused for a later participant would otherwise keep the sign-ins already recorded for earlier ones.
@@ -120,7 +138,7 @@ export function modifyParticipantsSignInStatus({
 
   // announced (and so factory-stamped) whether or not anything subscribes: gated on the subscription, the stored
   // record depended on who was listening
-  if (modifiedParticipants.length) {
+  if (modifiedParticipants.length && (!day || changing.length)) {
     modifyParticipantsNotice({
       tournamentId: tournamentRecord!.tournamentId,
       participants: modifiedParticipants,
