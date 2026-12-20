@@ -14,6 +14,7 @@ import {
   FIRST_MATCH_LOSER_CONSOLATION,
   FEED_IN_CHAMPIONSHIP_TO_SF,
   FEED_IN_CHAMPIONSHIP,
+  COMPASS,
   OLYMPIC,
 } from '@Constants/drawDefinitionConstants';
 
@@ -206,5 +207,27 @@ it('keeps the exit beside a standing fed BYE and combines it with an earlier car
     expect.objectContaining({ sourceMatchUpId: match('Main', 2, 1).matchUpId }),
   ]);
   expect(match('Consolation', 3, 1)).toMatchObject({ matchUpStatus: DOUBLE_WALKOVER, drawPositions: [3, 5] });
+  expect(recorded).not.toHaveBeenCalled();
+});
+
+it.each([1, 2])('sends the same walkover down both links when East match %i defaults last', (last) => {
+  const { play, match } = competition(8, COMPASS, 8, 9000230);
+  engine.attachPolicies({ policyDefinitions: POLICY_OFF });
+  play('East', 1, 3 - last, DOUBLE_WALKOVER);
+  const recorded = vi.spyOn(recording, 'recordWholeCall');
+  play('East', 1, last, DOUBLE_DEFAULT);
+  const donor = match('West', 1, 1);
+  expect(donor.matchUpStatus).toBe(DOUBLE_WALKOVER);
+  for (const target of [match('West', 2, 1), match('South', 1, 1)]) {
+    expect(target.matchUpStatus).toBe(WALKOVER);
+    expect(target).not.toHaveProperty('winningSide');
+    expect(Object.values(target.sideExitProvenance ?? {})).toEqual([
+      expect.objectContaining({
+        sourceMatchUpId: donor.matchUpId,
+        previousMatchUpStatus: DOUBLE_WALKOVER,
+        matchUpStatus: WALKOVER,
+      }),
+    ]);
+  }
   expect(recorded).not.toHaveBeenCalled();
 });
