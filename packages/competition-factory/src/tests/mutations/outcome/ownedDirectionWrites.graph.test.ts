@@ -1447,11 +1447,9 @@ it('retains the released carrier winner key before its existing codes', () => {
   const target = matchUpsOf(consolation)!.find((entry) => entry.roundNumber === 3 && entry.roundPosition === 2)!;
   // Main 1/6's carried default waits, pending, in Consolation 3/2 with nobody opposite
   expect([target.matchUpStatus, target.winningSide]).toEqual([DEFAULTED, undefined]);
-  // Given a winner, Main 1/5's loser reaches Consolation 1/3 opposite the carrier and decides the carry there, which
-  // releases it from Consolation 3/2. The unwind re-derives that pending exit, so the call is v1's, recorded whole
-  // (`givenWinnerReason`): v1's writer runs on the copy, and the stored record carries what it wrote
-  write(drawId, at(5).matchUpId, { winningSide: 2 }, { propagateExitStatus: true });
-  expect(counter.calls).toBeGreaterThan(0);
+  // The new loser wins the carried default at Consolation 1/3. Its former
+  // landing at 3/2 must lose the default and its result keys.
+  writeNative(drawId, at(5).matchUpId, { winningSide: 2 }, { propagateExitStatus: true });
   const decided = matchUpsOf(consolation)!.find((entry) => entry.roundNumber === 1 && entry.roundPosition === 3)!;
   expect([decided.matchUpStatus, decided.winningSide]).toEqual([DEFAULTED, 1]);
   expect(target.matchUpStatus).toBe(TO_BE_PLAYED);
@@ -1484,13 +1482,11 @@ it('announces the earlier BYE withdrawal before a later segment supersedes its p
   expect(topics.at(-1)?.[0]).toBe(MODIFY_DRAW_DEFINITION);
 });
 
-// The carried case: the carrier passed Main 1/1's BYE and waits, pending, one round on with nobody opposite. Given a
-// winner, Main 1/1's loser comes home beside the carrier, and the unwind re-derives that pending exit, so the call is
-// v1's, recorded whole (`givenWinnerReason`); the notice boundary is the recorded write's
+// The carried exit comes back from the next round when Main 1/1's loser arrives.
 it.each([
-  { kind: 'produced', expected: MODIFY_POSITION_ASSIGNMENTS, native: true },
-  { kind: 'carried', expected: MODIFY_MATCHUP, native: false },
-])('retains the final $kind assignment-return notice boundary', ({ kind, expected, native }) => {
+  { kind: 'produced', expected: MODIFY_POSITION_ASSIGNMENTS },
+  { kind: 'carried', expected: MODIFY_MATCHUP },
+])('retains the final $kind assignment-return notice boundary', ({ kind, expected }) => {
   const scenario =
     kind === 'produced'
       ? AWARDED_PRODUCED_RELAY.find(
@@ -1504,11 +1500,7 @@ it.each([
   prepareDirection({ ...scenario, steps: [] });
   const topics = observeNoticeTopics();
   const step = scenario.steps[0];
-  if (native) writeNative('d', findTarget(step.target), step.outcome, step.params);
-  else {
-    write('d', findTarget(step.target), step.outcome, step.params);
-    expect(counter.calls).toBeGreaterThan(0);
-  }
+  writeNative('d', findTarget(step.target), step.outcome, step.params);
   expect(topics.at(-1)).toBe(expected);
 });
 

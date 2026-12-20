@@ -21,6 +21,7 @@ import { heldLoserByeClaims } from './plan/heldLoserBye';
 import { withFinishingOrder } from './finishingOrderOps';
 import { relabelledLoserElsewhere } from './direction';
 import { pendingExitOps } from './plan/pendingExit';
+import { awardedFinal } from './plan/awardedFinal';
 import { directedPath } from './plan/directedPath';
 import {
   carriedReason,
@@ -579,7 +580,9 @@ function switchedExit(args: PlanArgs): OutcomePlan | undefined {
 function enteredPlan(args: PlanArgs): OutcomePlan {
   const plan = planOps(args);
   if (plan.abstain !== 'exit') return plan;
-  return switchedExit(args) ?? pastDissolvedConvergence(args) ?? convergedOnward(args, planOps) ?? plan;
+  return (
+    switchedExit(args) ?? awardedFinal(args) ?? pastDissolvedConvergence(args) ?? convergedOnward(args, planOps) ?? plan
+  );
 }
 
 export function planOutcome(args: PlanArgs): OutcomePlan {
