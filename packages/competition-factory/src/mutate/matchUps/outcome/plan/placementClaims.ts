@@ -257,6 +257,7 @@ export type Feed = {
   previous: MatchUpStatusUnion;
   originId?: string;
   awarded?: boolean;
+  passes?: number;
 };
 
 export type Receiver = {

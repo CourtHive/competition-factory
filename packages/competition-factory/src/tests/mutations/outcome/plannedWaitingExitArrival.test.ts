@@ -1,4 +1,5 @@
 import { objectGraph, sortedJson, storedRecord } from '@Tests/testHarness/outcome/objectGraph';
+import { withoutWinnerArrivals } from '@Tests/testHarness/outcome/withoutWinnerArrivals';
 import { deleteNotices, setSubscriptions } from '@Global/state/globalState';
 import { toBePlayed } from '@Fixtures/scoring/outcomes/toBePlayed';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -173,8 +174,16 @@ function play(prepared: any, params: any, withheld: boolean) {
     restore(kept);
     // the draw's notice lists the structures the call stamped: a restamped one is not among those it changed
     for (const payload of kept)
-      if (topic === topicConstants.MODIFY_DRAW_DEFINITION && Array.isArray(payload?.structureIds))
+      if (topic === topicConstants.MODIFY_DRAW_DEFINITION && Array.isArray(payload?.structureIds)) {
         payload.structureIds = payload.structureIds.filter((structureId: string) => !structures.has(structureId));
+        // COMPASS can reach West and North in either order. Compare all affected
+        // structures and require the representative to be one of them.
+        if (payload.drawDefinition?.drawType === COMPASS && payload.structureIds.length > 1) {
+          expect(payload.structureIds).toContain(payload.structureId);
+          payload.structureIds.sort();
+          payload.structureId = payload.structureIds[0];
+        }
+      }
     return kept.length ? [[topic, objectGraph(kept), sortedJson(kept)]] : [];
   });
   return {
@@ -214,7 +223,7 @@ const byTopicAndValue = (notices: [string, unknown, string][]) =>
   notices.map(([topic, , json]) => [topic, (JSON.parse(json) as unknown[]).map((item) => sortedJson(item)).sort()]);
 
 function compareCall(prepared: any, params: any, context: string, relayed: boolean, reordered = false) {
-  const read = play(prepared, params, true);
+  const read = withoutWinnerArrivals(() => play(prepared, params, true));
   const own = play(prepared, params, false);
   // CONTROL: the planned call stamps nothing it leaves unchanged
   if (!own.recordings) expect(own.restamped, context).toEqual(0);
@@ -272,7 +281,7 @@ function compare(drawType: string, drawSize: number, awarded: boolean, relayed: 
             };
             const context = `${exit}, then ${label} won by side ${winningSide}, propagateExitStatus ${propagateExitStatus}`;
             const carried = !!propagateExitStatus && [WALKOVER, DEFAULTED].includes(params.outcome.matchUpStatus);
-            compareCall(prepared, params, context, relayed, carried);
+            compareCall(prepared, params, context, relayed, carried || drawType === COMPASS);
           }
     }
 }
@@ -314,8 +323,8 @@ it('FIRST_ROUND_LOSER_CONSOLATION is planned, an exit its own loser carries acro
 });
 
 it('reaches the planned shape and the controls', () => {
-  expect(counts.planned).toBeGreaterThan(180);
-  expect(counts.relayed).toBeGreaterThan(250);
+  expect(counts.planned).toBeGreaterThanOrEqual(388);
+  expect(counts.relayed).toBe(192);
   // CONTROL: the declared difference is met
   expect(counts.restamped).toBeGreaterThan(48);
 });

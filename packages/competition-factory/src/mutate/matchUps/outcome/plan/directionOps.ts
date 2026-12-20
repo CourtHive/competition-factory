@@ -1,5 +1,6 @@
 import { buildSideExitProvenance, buildCarriedExitProvenance } from '@Mutate/matchUps/matchUpStatus/sideExitProvenance';
 import { directLoserSeat, keyDirectLoserReceipt } from '@Query/matchUps/exitReceiptSides';
+import { SETTLE_PASS_LIMITS } from '@Mutate/matchUps/matchUpStatus/settleBounds';
 import { getDrawPositionWinCount } from '@Query/matchUp/getDrawPositionWinCount';
 import { getPositionAssignments } from '@Query/drawDefinition/positionsGetter';
 import { hasPositionalReceipts } from '@Helpers/drawTopology/feederReceipts';
@@ -805,6 +806,22 @@ function pendingWithoutOrigin(m: Pick<HydratedMatchUp, 'matchUpStatus' | 'winnin
   );
 }
 
+function carriesLoser(claim: Claim): claim is Extract<Claim, { kind: 'exit' }> & { participantId: string } {
+  return claim.kind === 'exit' && !!claim.participantId;
+}
+
+// Every BYE passage and every landing of the same carrier costs one
+// propagation pass. Preserve the public settle-bound refusal.
+function withinCarryLimit(feed: Feed, next: Feed[]) {
+  if (!carriesLoser(feed.claim)) return true;
+  const passes = (feed.passes ?? 0) + 1;
+  if (passes > SETTLE_PASS_LIMITS.exitLevels) return false;
+  for (const step of next) {
+    if (carriesLoser(step.claim) && step.claim.participantId === feed.claim.participantId) step.passes = passes;
+  }
+  return true;
+}
+
 /** Both outgoing paths contribute claims to the same overlay. Reaching a match twice would
  * require resolving simultaneous changes. Decline the entire projection in that case. */
 export function planWinnerArrivals(args: PlanArgs): OutcomeOp[] | undefined {
@@ -847,6 +864,7 @@ export function planWinnerArrivals(args: PlanArgs): OutcomeOp[] | undefined {
     }
     const next = outgoing(draw, receiver, crossing);
     if (!next) return undefined;
+    if (!withinCarryLimit(feed, next)) return undefined;
     pending.unshift(...next);
     if (feed.linked) ops.push({ op: 'announcePositionAssignments', structureId: match.structureId });
   }

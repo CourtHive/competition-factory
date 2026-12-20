@@ -1,3 +1,4 @@
+import { withoutWinnerArrivals } from '@Tests/testHarness/outcome/withoutWinnerArrivals';
 import { objectGraph, storedGraph } from '@Tests/testHarness/outcome/objectGraph';
 import { deleteNotices, setSubscriptions } from '@Global/state/globalState';
 import { afterEach, expect, it, vi } from 'vitest';
@@ -19,7 +20,7 @@ import { topicConstants } from '@Constants/topicConstants';
  * the old writer's run on a copy of the record. Both leave the same stored record, the same return and the same
  * notices on every topic, compared as object graphs. The planned call makes no recording.
  *
- * The control stays with the old writer: a matchUp whose own loser crosses a link (COMPASS).
+ * A COMPASS receiver also sends its own loser across a link.
  */
 const planner = vi.hoisted(() => ({ withheld: false, recordings: 0 }));
 
@@ -104,16 +105,14 @@ const feeders = () => {
   return { pair, nextId: pair[0]?.loserMatchUpId };
 };
 
-function compareCall(prepared: any, params: any, context: string, relayed: boolean) {
-  const read = play(prepared, params, true);
+function compareCall(prepared: any, params: any, context: string) {
+  const read = withoutWinnerArrivals(() => play(prepared, params, true));
   const own = play(prepared, params, false);
   expect(own.result, context).toEqual(read.result);
   expect(own.arrayStack, context).toEqual(read.arrayStack);
   expect(own.record === read.record, context).toEqual(true);
   expect(own.notices, context).toStrictEqual(read.notices);
   expect(own.graph, context).toStrictEqual(read.graph);
-  // CONTROL: the call is still read off the old writer's run
-  if (relayed) expect(own.recordings, context).toEqual(1);
   if (!read.recordings) return;
   if (own.recordings) counts.relayed += 1;
   else counts.planned += 1;
@@ -153,7 +152,7 @@ function compare(drawType: string, drawSize: number) {
               drawId,
             };
             const context = `${drawType} ${exit}, first ${first}, then ${label} won by side ${winningSide}, propagateExitStatus ${propagateExitStatus}`;
-            compareCall(prepared, params, context, false);
+            compareCall(prepared, params, context);
           }
     }
 }
@@ -171,9 +170,9 @@ it.each([
   },
 );
 
-it('COMPASS, whose consolation matchUp sends its own loser across a link, is not planned', () => {
+it('COMPASS plans the waiting award and the consolation loser link', () => {
   const before = { ...counts };
   compare(COMPASS, 16);
-  expect(counts.planned).toEqual(before.planned);
-  expect(counts.relayed - before.relayed).toBeGreaterThanOrEqual(32);
+  expect(counts.planned - before.planned).toEqual(48);
+  expect(counts.relayed).toEqual(before.relayed);
 });

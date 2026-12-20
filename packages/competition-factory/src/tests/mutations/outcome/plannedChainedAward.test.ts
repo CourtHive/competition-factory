@@ -1,4 +1,5 @@
 import { objectGraph, sortedJson, storedGraph } from '@Tests/testHarness/outcome/objectGraph';
+import { withoutWinnerArrivals } from '@Tests/testHarness/outcome/withoutWinnerArrivals';
 import { deleteNotices, setSubscriptions } from '@Global/state/globalState';
 import { afterEach, expect, it, vi } from 'vitest';
 import mocksEngine from '@Assemblies/engines/mock';
@@ -29,8 +30,7 @@ import {
  * loser carries an exit across a link the notices are compared by value within each topic's batch. The planned call
  * makes no recording.
  *
- * The control stays with the old writer: COMPASS, where the matchUp the position goes on into sends its own loser
- * across a link.
+ * In COMPASS the next matchUp can send its own loser across a link.
  */
 const planner = vi.hoisted(() => ({ withheld: false, recordings: 0 }));
 
@@ -120,8 +120,8 @@ const firstRound = () => {
 const byTopicAndValue = (notices: [string, unknown, string][]) =>
   notices.map(([topic, , json]) => [topic, (JSON.parse(json) as unknown[]).map((item) => sortedJson(item)).sort()]);
 
-function compareCall(prepared: any, params: any, context: string, relayed: boolean) {
-  const read = play(prepared, params, true);
+function compareCall(prepared: any, params: any, context: string) {
+  const read = withoutWinnerArrivals(() => play(prepared, params, true));
   const own = play(prepared, params, false);
   expect(own.result, context).toEqual(read.result);
   expect(own.arrayStack, context).toEqual(read.arrayStack);
@@ -130,14 +130,12 @@ function compareCall(prepared: any, params: any, context: string, relayed: boole
   if (carried) expect(byTopicAndValue(own.notices), context).toEqual(byTopicAndValue(read.notices));
   else expect(own.notices, context).toStrictEqual(read.notices);
   expect(own.graph, context).toStrictEqual(read.graph);
-  // CONTROL: the call is still read off the old writer's run
-  if (relayed) expect(own.recordings, context).toEqual(1);
   if (!read.recordings) return;
   if (own.recordings) counts.relayed += 1;
   else counts.planned += 1;
 }
 
-function compare(drawType: string, drawSize: number, relayed: boolean) {
+function compare(drawType: string, drawSize: number) {
   for (const doubleExit of [DOUBLE_WALKOVER, DOUBLE_DEFAULT])
     for (const exited of [0, 1]) {
       setClock('2026-10-25T00:00:00.000Z');
@@ -177,7 +175,7 @@ function compare(drawType: string, drawSize: number, relayed: boolean) {
               drawId,
             };
             const context = `${doubleExit}, then ${label} won by side ${winningSide}, propagateExitStatus ${propagateExitStatus}`;
-            compareCall(prepared, params, context, relayed);
+            compareCall(prepared, params, context);
           }
     }
 }
@@ -191,13 +189,13 @@ it.each([
   [OLYMPIC, 16, 48],
 ])('%s of %s: the chained award is planned as the recorded call writes it', (drawType, drawSize, least) => {
   const before = counts.planned;
-  compare(drawType, drawSize, false);
+  compare(drawType, drawSize);
   expect(counts.planned - before).toBeGreaterThanOrEqual(least);
 });
 
-it('COMPASS, whose next matchUp sends its loser across a link, is not planned', () => {
+it('COMPASS plans the chained awards with a proved loser crossing', () => {
   const before = { ...counts };
-  compare(COMPASS, 16, true);
-  expect(counts.planned).toEqual(before.planned);
-  expect(counts.relayed - before.relayed).toEqual(64);
+  compare(COMPASS, 16);
+  expect(counts.planned - before.planned).toEqual(48);
+  expect(counts.relayed - before.relayed).toEqual(16);
 });

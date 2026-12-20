@@ -1,4 +1,5 @@
 import { objectGraph, sortedJson, storedGraph } from '@Tests/testHarness/outcome/objectGraph';
+import { withoutWinnerArrivals } from '@Tests/testHarness/outcome/withoutWinnerArrivals';
 import { deleteNotices, setSubscriptions } from '@Global/state/globalState';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import mocksEngine from '@Assemblies/engines/mock';
@@ -127,7 +128,7 @@ const firstRound = () => {
 };
 
 function compareCall(prepared: any, params: any, context: string, relayed: boolean) {
-  const read = play(prepared, params, true);
+  const read = withoutWinnerArrivals(() => play(prepared, params, true));
   const own = play(prepared, params, false);
   expect(own.result, context).toEqual(read.result);
   expect(own.arrayStack, context).toEqual(read.arrayStack);
