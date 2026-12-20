@@ -44,11 +44,33 @@ const STATUS_PHRASE: Record<string, string> = {
   [DEFAULTED]: 'a default',
   [RETIRED]: 'a retirement',
 };
-const WON_BY: Record<string, string> = {
-  [WALKOVER]: 'won by walkover over',
-  [DEFAULTED]: 'won by default over',
-  [RETIRED]: 'won by retirement over',
+const METHOD: Record<string, string> = {
+  [WALKOVER]: ' by walkover',
+  [DEFAULTED]: ' by default',
+  [RETIRED]: ' by retirement',
 };
+
+function winMethod(result: ResultState) {
+  return (result.matchUpStatus && METHOD[result.matchUpStatus]) ?? '';
+}
+
+function decisionText(result: ResultState, who: Who, winnerId: string, loserId?: string) {
+  const how = winMethod(result);
+  const score = scoreOf(result) ? ', ' + scoreOf(result) : '';
+  if (!loserId) return `${who(winnerId)} wins${how}${score}`;
+  const verb = how ? `won${how} over` : 'defeated';
+  return `${who(winnerId)} ${verb} ${who(loserId)}${score}`;
+}
+
+// Some policies allow scoring before assignment. State who holds the
+// decision without claiming a player won or judging the policy.
+function unnamedSide(result: ResultState, past = false) {
+  const qualifier = result.winnerIsQualifier ? ', reserved for a qualifier,' : '';
+  const verb = past ? 'was' : 'is';
+  const vacant = result.winnerIsQualifier ? '' : `, but no participant ${verb} assigned to that side`;
+  const score = scoreOf(result) ? ', ' + scoreOf(result) : '';
+  return `side ${result.winningSide}${qualifier} ${verb} recorded as the winner${winMethod(result)}${score}${vacant}`;
+}
 
 /**
  * Turn an account into statements a tournament director can read. The same account always gives the same words; the
@@ -191,9 +213,8 @@ function enteredText(event: Extract<AccountEvent, { type: 'resultEntered' }>, wh
     return follows === 'exit' ? 'As a result, ' + text : text;
   }
   if (result.winningSide) {
-    const verb = (result.matchUpStatus && WON_BY[result.matchUpStatus]) ?? 'defeated';
-    const score = scoreOf(result) ? ', ' + scoreOf(result) : '';
-    return `${lead}${who(winnerId)} ${verb} ${who(loserId)}${score}.`;
+    const outcome = winnerId ? decisionText(result, who, winnerId, loserId) : unnamedSide(result);
+    return `${lead}${outcome}.`;
   }
   const waiting = result.matchUpStatus === WALKOVER || result.matchUpStatus === DEFAULTED;
   const suffix = waiting ? ', with no winner until an opponent arrives' : '';
@@ -206,17 +227,18 @@ function changedText(event: Extract<AccountEvent, { type: 'resultChanged' }>, wh
   const lead = follows === 'exit' ? 'As a result, the result of ' : 'The result of ';
   // participants are lettered as they are first mentioned, so the new result is worded before the old one
   let now = `is now ${resultText(result)}`;
-  if (result.winningSide && winnerId) {
-    const verb = (result.matchUpStatus && WON_BY[result.matchUpStatus]) ?? 'defeated';
-    const score = scoreOf(result) ? ', ' + scoreOf(result) : '';
-    now =
-      'was changed: ' +
-      (loserId ? `${who(winnerId)} ${verb} ${who(loserId)}${score}` : `${who(winnerId)} wins${score}`);
+  if (result.winningSide) {
+    now = 'was changed: ' + (winnerId ? decisionText(result, who, winnerId, loserId) : unnamedSide(result));
+  } else if (previous.winningSide && (result.matchUpStatus === WALKOVER || result.matchUpStatus === DEFAULTED)) {
+    now += ' with no winner';
   }
-  const was =
-    previousWinnerId && previous.winningSide
-      ? `${who(previousWinnerId)} had won${scoreOf(previous) ? ', ' + scoreOf(previous) : ''}`
-      : `it was ${resultText(previous)}`;
+  let was = `it was ${resultText(previous)}`;
+  if (previous.winningSide) {
+    const score = scoreOf(previous) ? ', ' + scoreOf(previous) : '';
+    was = previousWinnerId
+      ? `${who(previousWinnerId)} had won${winMethod(previous)}${score}`
+      : unnamedSide(previous, true);
+  }
   return `${lead}${where(place)} ${now} (before, ${was}).`;
 }
 
