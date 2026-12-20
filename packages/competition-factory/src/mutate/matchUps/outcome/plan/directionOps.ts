@@ -2,6 +2,7 @@ import { buildSideExitProvenance, buildCarriedExitProvenance } from '@Mutate/mat
 import { directLoserSeat, keyDirectLoserReceipt } from '@Query/matchUps/exitReceiptSides';
 import { getDrawPositionWinCount } from '@Query/matchUp/getDrawPositionWinCount';
 import { getPositionAssignments } from '@Query/drawDefinition/positionsGetter';
+import { hasPositionalReceipts } from '@Helpers/drawTopology/feederReceipts';
 import { tiebreakPointsWarnings } from '@Scoring/analysis/validateScore';
 import { matchUpsOf } from '@Helpers/drawTopology/structureMembers';
 import { withPendingCarry, type CarrySource } from './pendingCarry';
@@ -645,6 +646,17 @@ function addPairedReceipt({ view, draw }: Projection, { feed, side, peer }: Rece
   return true;
 }
 
+/** A directly submitted exit has an origin even when the opposite double
+ * exit left a reserved position. An ordinary placement into two positions
+ * does not itself decide a side. */
+function owesWinnerOrigin({ sourceId }: Projection, { feed, positions, peer }: Receiver) {
+  const direct = feed.feeder.matchUpId === sourceId;
+  if (positions.length === 1) return direct || feed.awarded;
+  return (
+    direct && (feed.previous === WALKOVER || feed.previous === DEFAULTED) && peer.kind === 'exit' && !peer.participantId
+  );
+}
+
 function resultWrites(projection: Projection, receiver: Receiver) {
   const { feed, positions, result } = receiver;
   const { match, claim, position } = feed;
@@ -652,12 +664,7 @@ function resultWrites(projection: Projection, receiver: Receiver) {
   const { ops } = projection;
   const changed = result.status !== match.matchUpStatus;
   const awardedSide = !changed && result.winner !== match.winningSide ? result.winner : undefined;
-  const needsReceipt =
-    claim.kind === 'exit' ||
-    (awardedSide &&
-      positions.length === 1 &&
-      !feed.linked &&
-      (feed.feeder.matchUpId === projection.sourceId || feed.awarded));
+  const needsReceipt = claim.kind === 'exit' || (awardedSide && !feed.linked && owesWinnerOrigin(projection, receiver));
   const origin = needsReceipt ? receipt(projection, receiver) : undefined;
   if (origin && !addPairedReceipt(projection, receiver, origin)) return false;
   if (needsReceipt && (!origin || Object.hasOwn(origin, receiver.side))) return false;
@@ -773,7 +780,13 @@ function intactFeeds({ drawDefinition }: ClaimDraw, first: Feed) {
     const last = matches.reduce((n, m) => Math.max(n, m.roundNumber ?? 0), 0);
     const outgoing = links?.filter((link) => link.source.structureId === structure.structureId);
     return matches.every((m) => {
-      if (!m.roundNumber || !m.matchUpStatus || (m.roundNumber < last && !m.winnerMatchUpId)) return false;
+      if (
+        !m.roundNumber ||
+        !m.matchUpStatus ||
+        hasPositionalReceipts(m) ||
+        (m.roundNumber < last && !m.winnerMatchUpId)
+      )
+        return false;
       if (m.matchUpId !== first.match.matchUpId && pendingWithoutOrigin(m)) return false;
       return !outgoing?.some(
         (link) =>

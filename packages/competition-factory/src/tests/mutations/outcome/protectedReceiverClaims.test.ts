@@ -52,6 +52,16 @@ function check(call: RecordedCall, breakClaim: (ctx: Input) => void) {
 
 const oneFailures: [string, (ctx: Input) => void][] = [
   [
+    'an unmigrated positional receipt in the stored draw',
+    ({ args }) => {
+      const receiver = args.drawDefinition.structures!.find((s) => s.structureName === 'Consolation')!;
+      const match = matchUpsOf(receiver)!.find((m) => m.roundNumber === 2 && m.roundPosition === 2)!;
+      const origin = Object.values(match.sideExitProvenance!)[0];
+      expect(origin).toBeDefined();
+      match.sideExitProvenance = { 1: origin };
+    },
+  ],
+  [
     'a missing onward pointer in the receiving structure',
     ({ args }) => {
       const receiver = args.drawDefinition.structures!.find((s) => s.structureName === 'Consolation')!;
