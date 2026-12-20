@@ -559,12 +559,12 @@ function onwardWaitingLoserSeat(
  * its winner path, in its structure, to the final, with the seat each one's loser link feeds. v1's unwind visits each
  * of those seats. Undefined otherwise.
  */
-function unwindLoserSeats(
+export function unwindLoserSeats(
   draw: DrawContext,
-  request: OutcomeRequest,
+  request: Pick<OutcomeRequest, 'matchUpStatus'>,
   matchUp: MatchUp,
 ): OutcomeView['targets']['unwindLoserSeats'] {
-  if (!isDoubleExit(matchUp.matchUpStatus) || isDoubleExit(request.matchUpStatus)) return undefined;
+  if (!isDoubleExit(matchUp.matchUpStatus) || matchUp.matchUpStatus === request.matchUpStatus) return undefined;
   const byId = new Map(draw.inContextDrawMatchUps.map((entry) => [entry.matchUpId, entry]));
   const levels: { matchUpId: string; loserSeat?: WinnerLoserSeat }[] = [];
   let entry = byId.get(matchUp.matchUpId);
@@ -583,6 +583,15 @@ function unwindLoserSeats(
       matchUpId: entry.matchUpId,
       loserSeat: entry.loserMatchUpId ? loserSeatOf(draw, entry.matchUpId) : undefined,
     });
+  }
+  // A Backdraw clear can reach the Main final over its winner link, then the Decider over both links.
+  if (
+    request.matchUpStatus === TO_BE_PLAYED &&
+    entry?.winnerMatchUpId &&
+    entry.winnerMatchUpId === entry.loserMatchUpId
+  ) {
+    const decider = byId.get(entry.winnerMatchUpId);
+    if (decider && !decider.winnerMatchUpId && !decider.loserMatchUpId) levels.push({ matchUpId: decider.matchUpId });
   }
   return levels;
 }

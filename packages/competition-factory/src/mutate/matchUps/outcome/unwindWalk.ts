@@ -1,10 +1,10 @@
-import { holdsReasons } from './reasons';
 import { matchUpsOf, positionAssignmentsOf } from '@Helpers/drawTopology/structureMembers';
 import { SETTLE_PASS_LIMITS } from '@Mutate/matchUps/matchUpStatus/settleBounds';
 import { checkScoreHasValue } from '@Scoring/analysis/checkScoreHasValue';
 import { getRoundMatchUps } from '@Query/matchUps/getRoundMatchUps';
 import { positionTargets } from '@Query/matchUp/positionTargets';
 import { isAnyExit, isDoubleExit } from '@Validators/isExit';
+import { holdsReasons } from './reasons';
 import { overlap } from '@Tools/arrays';
 
 import type { DrawDefinition, MatchUp, MatchUpStatusUnion } from '@Types/tournamentTypes';
@@ -62,6 +62,7 @@ type Sim = {
   segment: number;
   steps: number;
   failed: boolean;
+  silent?: Set<string>;
   /**
    * whether the removal being walked holds the event: every positionClear task passes on the event it is handed, and
    * `removeDirectedBye` (DEA:3076) hands it one; `removeSubsequentRoundsParticipant` (positionClear.ts:250) and the
@@ -294,8 +295,11 @@ function removeDrawPosition(sim: Sim, matchUps: SimMatchUp[], matchUp: SimMatchU
   sim.clearedWinners.set(matchUp.matchUpId, sim.segment);
   const noChange = initialPositions.includes(drawPosition) && initialStatus === matchUp.matchUpStatus;
   if (!noChange) announce(sim, matchUp.matchUpId, { context: 'remove', drawPosition, named: sim.named });
-  // a write v1 makes with no notice (the positions changed, nothing else): no op announces nothing
-  else if (initialPositions.length !== matchUp.positions.length) return fail(sim);
+  // A positions-only change has no notice. A later BYE advance must cover it in the same call.
+  else if (initialPositions.length !== matchUp.positions.length) {
+    if (!sim.silent) return fail(sim);
+    sim.silent.add(matchUp.matchUpId);
+  }
   if (!releaseUndecided(sim, matchUp, drawPosition, initialPositions, initialStatus)) return false;
   return containsBye || loserCascade(sim, matchUp);
 }
@@ -412,6 +416,50 @@ function owesByeAdvance(sim: Sim): boolean {
   return false;
 }
 
+/** Advance a freed seat through the BYEs left after both withdrawals. Every silent removal needs a
+ * placement on the same matchUp to publish its final positions. Stop at the first unresolved overlap.
+ */
+function releasedAdvancements(sim: Sim): OutcomeOp[] | undefined {
+  const ops: OutcomeOp[] = [];
+  const advanced = new Set<string>();
+  for (const { structureId, drawPosition } of sim.withdrawn) {
+    if (sim.participants.has(seatKey(structureId, drawPosition))) return undefined;
+    const matchUps = sim.byStructure.get(structureId) ?? [];
+    const first = initialRound(matchUps, drawPosition);
+    let at = matchUps.find((m) => m.roundNumber === first && m.positions.includes(drawPosition));
+    while (at && at.matchUpStatus === BYE && at.stored.winnerMatchUpId && at.positions.length === 2) {
+      const next = sim.byId.get(at.stored.winnerMatchUpId);
+      if (
+        !next ||
+        next.structureId !== structureId ||
+        !next.roundNumber ||
+        !at.roundNumber ||
+        next.roundNumber <= at.roundNumber
+      )
+        return undefined;
+      if (!next.positions.includes(drawPosition)) {
+        if (next.positions.length > 1 || !clean(next) || advanced.has(next.matchUpId)) return undefined;
+        const matchUpId = next.matchUpId;
+        next.positions = [...next.positions, drawPosition].sort((a, b) => a - b);
+        advanced.add(matchUpId);
+        ops.push(
+          {
+            op: 'setMatchUpDrawPositions',
+            matchUpId,
+            drawPositions: next.positions,
+            advancesThroughBye: true,
+            announcesEvent: true,
+          },
+          { op: 'stampUpdatedAt', entity: 'matchUp', id: matchUpId },
+        );
+      }
+      at = next;
+    }
+  }
+  if ([...(sim.silent ?? [])].some((id) => !advanced.has(id))) return undefined;
+  return ops;
+}
+
 export type UnwindSeat = { structureId: string; drawPosition: number };
 
 /**
@@ -426,7 +474,9 @@ export function unwindWalk({
   propagatesBye,
   seats,
   visits,
+  settleReleased,
 }: {
+  settleReleased?: boolean;
   inContextDrawMatchUps: HydratedMatchUp[];
   drawDefinition: DrawDefinition;
   propagatesBye: boolean;
@@ -435,11 +485,13 @@ export function unwindWalk({
   visits?: { unnamed: Set<string> };
 }): OutcomeOp[][] | undefined {
   const sim = simulation(drawDefinition, inContextDrawMatchUps, propagatesBye);
+  if (settleReleased) sim.silent = new Set();
   for (const [segment, { structureId, drawPosition }] of seats.entries()) {
     sim.segment = segment;
     if (!clearSeat(sim, structureId, drawPosition, true)) return undefined;
   }
-  if (sim.failed || owesByeAdvance(sim)) return undefined;
+  const advanced = settleReleased ? releasedAdvancements(sim) : [];
+  if (!advanced || sim.failed || owesByeAdvance(sim)) return undefined;
   const segments: OutcomeOp[][] = seats.map(() => []);
   for (const { structureId, drawPosition, segment } of sim.withdrawn)
     segments[segment].push({
@@ -463,6 +515,7 @@ export function unwindWalk({
         announcesTournament: false,
       });
   }
+  if (advanced.length) segments[sim.segment].push(...advanced);
   return segments;
 }
 
