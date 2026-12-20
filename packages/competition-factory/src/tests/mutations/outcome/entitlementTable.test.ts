@@ -49,7 +49,7 @@ const states: Parameters<typeof resolveReceiver>[2][] = [
   { matchUpStatus: TO_BE_PLAYED },
   { matchUpStatus: BYE },
   { matchUpStatus: COMPLETED, winningSide: 1 },
-  { matchUpStatus: TO_BE_PLAYED, scored: true },
+  { matchUpStatus: TO_BE_PLAYED, scoreHasValue: true },
   ...([WALKOVER, DEFAULTED] as const).flatMap((matchUpStatus) => [
     { matchUpStatus },
     { matchUpStatus, winningSide: 1 },
@@ -77,7 +77,7 @@ function expected(code: string, pair: Claim[], policy: Policy): Resolution {
 }
 
 function compatible(out: Resolution, pair: Claim[], stored: (typeof states)[number]) {
-  if (!stored.matchUpStatus || stored.scored) return undefined;
+  if (!stored.matchUpStatus || stored.scoreHasValue) return undefined;
   const award = stored.winningSide;
   if (award && award !== out.winner) {
     if (pair[award - 1].kind === 'qualifier' && pair[2 - award].kind === 'exit' && stored.matchUpStatus === out.status)

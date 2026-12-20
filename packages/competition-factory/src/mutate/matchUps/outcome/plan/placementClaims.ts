@@ -185,7 +185,7 @@ export type Resolution = {
 };
 
 type Policy = Pick<OutcomeFlags, 'propagateExitStatus'> & { doubleExitPropagateBye?: boolean };
-type Stored = { matchUpStatus?: MatchUpStatusUnion; winningSide?: number; scored?: boolean };
+type Stored = { matchUpStatus?: MatchUpStatusUnion; winningSide?: number; scoreHasValue?: boolean };
 
 function throughBye(other: Claim): Resolution {
   const onward = other.kind === 'entrant' || other.kind === 'exit' ? other : undefined;
@@ -228,7 +228,7 @@ function entitlement(left: Claim, right: Claim, stored: Stored, policy: Policy):
  * This entry point cannot revoke a decision or replace a score. A reserved qualifier can hold
  * the award but nobody travels on its behalf. */
 export function resolveReceiver(left: Claim, right: Claim, stored: Stored, policy: Policy): Resolution | undefined {
-  if (stored.scored || !stored.matchUpStatus) return undefined;
+  if (stored.scoreHasValue || !stored.matchUpStatus) return undefined;
   if (
     'participantId' in left &&
     left.participantId &&
@@ -393,7 +393,7 @@ export function receive(draw: ClaimDraw, feed: Feed, policy: Policy): Receiver |
   const stored = {
     matchUpStatus: match.matchUpStatus,
     winningSide: match.winningSide,
-    scored: checkScoreHasValue({ score: match.score }),
+    scoreHasValue: checkScoreHasValue({ score: match.score }),
   };
   const effective = { ...policy, propagateExitStatus: carriesOn(match, policy.propagateExitStatus) };
   const result =
