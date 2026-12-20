@@ -89,7 +89,7 @@ function replacesAward(args: PlanArgs): boolean {
 
 /** A pending exit replaced in the same call keeps its first score time. Reopen it for
  * planning only. The position withdrawal and the old receipt's removal still run. */
-export function publishedRemoval(view: PlanArgs['view'], removal: OutcomeOp[], entered: OutcomeOp[]): OutcomeOp[] {
+function publishedRemoval(view: PlanArgs['view'], removal: OutcomeOp[], entered: OutcomeOp[]): OutcomeOp[] {
   return removal.filter((op) => {
     if (op.op !== 'setMatchUpResult' || op.matchUpStatus !== TO_BE_PLAYED) return true;
     const prior = indexed(view, op.matchUpId);
@@ -102,6 +102,46 @@ export function publishedRemoval(view: PlanArgs['view'], removal: OutcomeOp[], e
         (entry.matchUpStatus === WALKOVER || entry.matchUpStatus === DEFAULTED),
     );
   });
+}
+
+/** The winner already held the same award opposite this feeder. The new
+ * single exit replaces the feeder's double-exit receipt at the same seat. */
+function continuingAward({ view, request }: PlanArgs, removal: OutcomeOp[], entered: OutcomeOp[]) {
+  const matchUpId = view.targets.loserMatchUpId;
+  const prior = indexed(view, matchUpId);
+  if (!prior?.winningSide || !matchUpId || !request.matchUpId) return;
+  if (prior.matchUpStatus !== WALKOVER && prior.matchUpStatus !== DEFAULTED) return;
+  const side = 3 - prior.winningSide;
+  const origin = prior.sideExitProvenance?.[side];
+  if (origin?.sourceMatchUpId !== request.matchUpId || !isDoubleExit(origin.previousMatchUpStatus)) return;
+  if (Object.keys(prior.sideExitProvenance ?? {}).length !== 1) return;
+  const key = view.retainedReceiptKey?.(prior, side);
+  if (!key || !prior.sides?.some((s) => s.sideNumber === prior.winningSide && s.participantId)) return;
+
+  // Only collapse this exact reset and re-entry. A position change or any
+  // further write at the receiver needs the full program.
+  const atReceiver = (op: OutcomeOp) => 'matchUpId' in op && op.matchUpId === matchUpId;
+  const [reset, clear, furtherRemoval] = removal.filter(atReceiver);
+  if (furtherRemoval || reset?.op !== 'setMatchUpResult' || reset.matchUpStatus !== TO_BE_PLAYED) return;
+  if (clear?.op !== 'setSideExitProvenance' || clear.provenance) return;
+  const [result, receipt, furtherEntry] = entered.filter(atReceiver);
+  if (furtherEntry || result?.op !== 'setMatchUpResult' || result.winningSide !== prior.winningSide) return;
+  if (result.matchUpStatus !== WALKOVER && result.matchUpStatus !== DEFAULTED) return;
+  if (receipt?.op !== 'mergeSideExitProvenance' || receipt.provenance[key]?.sourceMatchUpId !== request.matchUpId)
+    return;
+  return { reset, clear, result, receipt, quiet: result.matchUpStatus === prior.matchUpStatus };
+}
+
+/** The temporary opening is for the rebuilt view only. A relabel still
+ * writes the new result. An unchanged award needs only a receipt update,
+ * which announces the match because its stored receipt changed. */
+export function publishedReentry(args: PlanArgs, removal: OutcomeOp[], entered: OutcomeOp[]): OutcomeOp[] {
+  const before = publishedRemoval(args.view, removal, entered);
+  const kept = continuingAward(args, removal, entered);
+  if (!kept) return [...before, ...entered];
+  const withoutReset = before.filter((op) => op !== kept.reset && op !== kept.clear);
+  if (!kept.quiet) return [...withoutReset, ...entered];
+  return [...withoutReset, ...entered.filter((op) => op !== kept.result)];
 }
 
 /** An open target does not exclude a second assignment elsewhere in the receiving draw. */

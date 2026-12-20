@@ -1,0 +1,91 @@
+import { getPositionAssignments } from '@Query/drawDefinition/positionsGetter';
+import { positionTargets } from '@Query/matchUp/positionTargets';
+import { indexed, positionsOf, scoreless } from './planShared';
+import { buildTargetIndex } from '@Query/matchUp/targetIndex';
+import { isDoubleExit } from '@Validators/isExit';
+import { holdsReasons } from '../reasons';
+
+// constants and types
+import { DEFAULTED, DOUBLE_DEFAULT, WALKOVER } from '@Constants/matchUpStatusConstants';
+import type { DrawDefinition } from '@Types/tournamentTypes';
+import type { HydratedMatchUp } from '@Types/hydrated';
+import type { OutcomeView } from '../types';
+
+/** An award recorded by the source's own exit, with both original participants still
+ * in place. The withdrawn seat must not already have sent either into the other structure. */
+export function liveWinnerAward(view: OutcomeView, source: HydratedMatchUp, drawDefinition?: DrawDefinition) {
+  const { inContextDrawMatchUps, targets } = view;
+  if (!drawDefinition || !inContextDrawMatchUps || view.isTeam || view.line || view.group) return undefined;
+  if (
+    !isDoubleExit(source.matchUpStatus) ||
+    source.winningSide ||
+    !scoreless(source) ||
+    holdsReasons(source) ||
+    Object.keys(source.sideExitProvenance ?? {}).length
+  )
+    return undefined;
+  const award = indexed(view, source.winnerMatchUpId);
+  const [own, indirect] = targets.unwindLoserSeats?.map((level) => level.loserSeat) ?? [];
+  if (!award?.winningSide || !own?.seat?.byeFromPropagation || !own.seat.bye || own.matchUpId !== source.loserMatchUpId)
+    return undefined;
+  if (
+    award.structureId !== source.structureId ||
+    own.structureId === source.structureId ||
+    !scoreless(award) ||
+    holdsReasons(award)
+  )
+    return undefined;
+  if (
+    indirect &&
+    (!indirect.seat?.byeFromPropagation || !indirect.seat.bye || indirect.matchUpId !== award.loserMatchUpId)
+  )
+    return undefined;
+  const origin = award.sideExitProvenance?.[3 - award.winningSide];
+  const status = source.matchUpStatus === DOUBLE_DEFAULT ? DEFAULTED : WALKOVER;
+  if (
+    origin?.sourceMatchUpId !== source.matchUpId ||
+    origin.previousMatchUpStatus !== source.matchUpStatus ||
+    origin.matchUpStatus !== status ||
+    award.matchUpStatus !== status
+  )
+    return undefined;
+  const participantId = award.sides?.find((s) => s.sideNumber === award.winningSide)?.participantId;
+  if (!participantId || positionsOf(award).length !== 1) return undefined;
+  const { positionAssignments, error } = getPositionAssignments({ drawDefinition, structureId: own.structureId });
+  const { 1: first, 2: second } = targets.sideParticipantIds;
+  if (
+    error ||
+    !first ||
+    !second ||
+    first === second ||
+    first === participantId ||
+    second === participantId ||
+    positionAssignments.some((p) => p.participantId === first || p.participantId === second)
+  )
+    return undefined;
+
+  // A saved draw can be missing just one edge. Following the remaining ids alone
+  // can stop before a linked release or omit the final's score reset.
+  const targetIndex = buildTargetIndex(inContextDrawMatchUps);
+  for (const matchUp of inContextDrawMatchUps) {
+    if (matchUp.structureId !== source.structureId && matchUp.structureId !== own.structureId) continue;
+    if (!matchUp.matchUpStatus) return undefined;
+    const { targetMatchUps } = positionTargets({
+      inContextDrawMatchUps,
+      drawDefinition,
+      targetIndex,
+      asReferences: true,
+      inContextMatchUp: matchUp,
+      matchUpId: matchUp.matchUpId,
+    });
+    if (
+      !targetMatchUps ||
+      targetMatchUps.winnerMatchUp?.matchUpId !== matchUp.winnerMatchUpId ||
+      targetMatchUps.loserMatchUp?.matchUpId !== matchUp.loserMatchUpId
+    )
+      return undefined;
+  }
+  return { award, own, indirect, participantId };
+}
+
+export type LiveAward = NonNullable<ReturnType<typeof liveWinnerAward>>;

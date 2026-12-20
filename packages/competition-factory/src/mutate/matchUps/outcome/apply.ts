@@ -6,8 +6,8 @@ import { applyOutcomeOps, RECORDED_ENTITY, splitScoredTimeCleanup } from './ops'
 import { addNotice, getTopics, markModified } from '@Global/state/globalState';
 import { getPositionAssignments } from '@Query/drawDefinition/positionsGetter';
 import { deferResult, noticeEvent, resultValue } from './resultNotices';
-import { unmigratedProvenanceRefusal } from './provenanceWrite';
 import { heldNoticeKey } from '@Mutate/notifications/noticeOwner';
+import { unmigratedProvenanceRefusal } from './provenanceWrite';
 import { findStructure } from '@Acquire/findStructure';
 import {
   liveNoticeEffects,
