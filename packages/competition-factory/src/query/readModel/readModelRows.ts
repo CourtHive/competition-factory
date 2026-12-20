@@ -1,6 +1,7 @@
 import { getEffectiveRegistrationProfile } from '@Query/entries/getEffectiveRegistrationProfile';
 import { latestVisibleTimeItemValue } from '@Query/matchUp/latestVisibleTimeItemValue';
 import { getTournamentVisibleFrom } from '@Query/publishing/tournamentVisibility';
+import { getTournamentTimeZone } from '@Query/tournaments/getTournamentTimeZone';
 import { isTournamentPublished } from '@Query/publishing/isTournamentPublished';
 import { SCHEDULING_PROFILE } from '@Constants/extensionConstants';
 import { LINK_UNRESOLVED, resolvePersonLink } from './personRule';
@@ -17,6 +18,7 @@ import {
   MatchUp,
   Participant,
   TierClassification,
+  Tournament,
   TournamentSanction,
   UnifiedDrawID,
   UnifiedEventID,
@@ -61,7 +63,15 @@ export interface MatchUpRowSet {
 
 // ── tournaments ────────────────────────────────────────────────────────────────
 
-export function tournamentRow(record: any): ReadModelTournamentRow {
+/** Full projections must also clear a previously resolved zone when it becomes ambiguous. */
+export function projectedTournamentRow(record: Tournament): ReadModelTournamentRow {
+  return {
+    ...tournamentRow(record),
+    operator_time_zone: getTournamentTimeZone({ tournamentRecord: record }).timeZone ?? null,
+  };
+}
+
+export function tournamentRow(record: any): Omit<ReadModelTournamentRow, 'operator_time_zone'> {
   // aggregate publish flag: the factory's tournament roll-up — a published event (draw), order of
   // play OR participant list. The same definition the provider calendar and UNPUBLISH_TOURNAMENT use;
   // restating a subset here is how a draw-only publish once read as unpublished.
@@ -492,6 +502,7 @@ function matchUpPlacement(matchUp: ProjectedMatchUp) {
     court_id: schedule?.courtId ?? legacy(ASSIGN_COURT) ?? null,
     court_order: order ?? null,
     scheduled_time: time ?? null,
+    called_at: schedule?.calledAt ?? null,
     scheduled_date: date || /^(\d{4}-\d{2}-\d{2})T/.exec(time ?? '')?.[1] || matchUp?.scheduledDate || null,
     // Rows written before the schedule migration lack this marker. They need a rebuild before
     // a missing court can safely be labelled "unassigned".

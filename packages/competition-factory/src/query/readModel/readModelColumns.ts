@@ -36,6 +36,7 @@ export const READ_MODEL_COLUMNS = {
   tournaments: [
     'tournament_id',
     'tournament_name',
+    'operator_time_zone',
     'provider_id',
     'start_date',
     'end_date',
@@ -151,6 +152,7 @@ export const READ_MODEL_COLUMNS = {
     'match_up_format',
     'scheduled_date',
     'scheduled_time',
+    'called_at',
     'court_id',
     'court_order',
     'schedule_projected',

@@ -16,6 +16,7 @@ import type { HydratedParticipant } from '@Types/hydrated';
 export interface ReadModelTournamentRow {
   tournament_id: string;
   tournament_name: string | null;
+  operator_time_zone: string | null;
   provider_id: string | null;
   start_date: string | null;
   end_date: string | null;
@@ -195,6 +196,7 @@ export interface ReadModelMatchUpRow {
   match_up_format: string | null; // per-matchUp scoring-format override; NULL = draw/structure default
   scheduled_date: string | null;
   scheduled_time: string | null;
+  called_at: string | null;
   court_id: string | null;
   court_order: number | null;
   schedule_projected: boolean;

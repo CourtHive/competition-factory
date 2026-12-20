@@ -16,6 +16,7 @@ export { isFactoryUuid, resolvePersonLink, LINK_PROVIDER_ID, LINK_UNRESOLVED } f
 export type { PersonLink } from './personRule';
 export {
   tournamentDiscoveryRow,
+  projectedTournamentRow,
   tournamentRow,
   tournamentOrigin,
   eventRow,

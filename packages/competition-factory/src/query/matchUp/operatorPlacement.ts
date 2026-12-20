@@ -15,9 +15,9 @@ import { getVenuesAndCourts } from '@Query/venues/venuesAndCourtsGetter';
 import { commitmentOf } from '@Query/matchUps/scheduling/timeCommitment';
 
 // constants and types
+import { TO_BE_PLAYED, completedMatchUpStatuses } from '@Constants/matchUpStatusConstants';
+import { SCHEDULE_TIME, START, SCORE } from '@Constants/matchUpActionConstants';
 import type { Availability, Tournament } from '@Types/tournamentTypes';
-import { SCHEDULE_TIME } from '@Constants/matchUpActionConstants';
-import { TO_BE_PLAYED } from '@Constants/matchUpStatusConstants';
 import { SINGLES, DOUBLES } from '@Constants/matchUpTypes';
 import type { HydratedMatchUp } from '@Types/hydrated';
 
@@ -30,7 +30,19 @@ type PlacementOptions = {
   timeZone?: string;
   minutes?: number;
   choices: Choice[];
-  reason?: 'assigned' | 'closed' | 'date' | 'time' | 'zone' | 'shared' | 'players' | 'rest' | 'unavailable';
+  calledAt?: string;
+  reason?:
+    | 'assigned'
+    | 'early'
+    | 'unassigned'
+    | 'closed'
+    | 'date'
+    | 'time'
+    | 'zone'
+    | 'shared'
+    | 'players'
+    | 'rest'
+    | 'unavailable';
 };
 
 const minute = (time?: string) => (time && /^\d{1,2}:\d{2}(:00)?$/.test(time) ? parseClockMinutes(time) : null);
@@ -100,12 +112,43 @@ function playerConflict(match: HydratedMatchUp, others: HydratedMatchUp[], slot:
 }
 
 /** Read only the supplied record. The caller repeats this on the locked record before a first placement. */
-export function operatorPlacementOptions(params: {
+type SlotRequest = {
   tournamentRecord: Tournament;
   target: Target;
   now: number;
   proposedTime?: string;
-}): PlacementOptions {
+};
+
+export function operatorPlacementOptions(params: SlotRequest): PlacementOptions {
+  return evaluateSlot(params, false);
+}
+
+/** An offer to call a due match on its assigned court. A call never changes the planned time or court. */
+export function operatorDispatch(params: Omit<SlotRequest, 'proposedTime'>) {
+  const { choices, reason, calledAt } = evaluateSlot(params, true);
+  const court = choices[0];
+  return { ready: !!court, courtName: court?.courtName, venueName: court?.venueName, reason, calledAt };
+}
+
+function checkAssignment(schedule: HydratedMatchUp['schedule'], dispatch: boolean): PlacementOptions | undefined {
+  const blocked = (reason: PlacementOptions['reason']): PlacementOptions => ({ reason, choices: [] });
+  if (dispatch) {
+    if (schedule?.calledAt) return { ...blocked('closed'), calledAt: schedule.calledAt };
+    if (
+      !schedule?.venueId ||
+      !schedule.courtId ||
+      !schedule.courtOrder ||
+      !Number.isSafeInteger(schedule.courtOrder) ||
+      schedule.courtOrder < 1 ||
+      schedule.allocatedCourts?.length
+    )
+      return blocked('unassigned');
+    if (minute(schedule.scheduledTime) === null) return blocked('time');
+  } else if (schedule?.courtId || schedule?.allocatedCourts?.length || schedule?.courtOrder) return blocked('assigned');
+  return undefined;
+}
+
+function evaluateSlot(params: SlotRequest, dispatch: boolean): PlacementOptions {
   const { tournamentRecord, target, proposedTime, now } = params;
   const { tournamentId, eventId, drawId, matchUpId } = target;
   const event = tournamentRecord.events?.find((e) => e.eventId === eventId);
@@ -118,7 +161,8 @@ export function operatorPlacementOptions(params: {
   const match = matches[0];
   if (matches.length !== 1 || match.drawId !== drawId || match.eventId !== eventId) return blocked('closed');
   const schedule = match.schedule;
-  if (schedule?.courtId || schedule?.allocatedCourts?.length || schedule?.courtOrder) return blocked('assigned');
+  const refusal = checkAssignment(schedule, dispatch);
+  if (refusal) return refusal;
   if (
     match.matchUpStatus !== TO_BE_PLAYED ||
     schedule?.startTime ||
@@ -129,7 +173,8 @@ export function operatorPlacementOptions(params: {
   )
     return blocked('closed');
   const actions = matchUpActions({ tournamentRecord, drawDefinition, event, matchUpId });
-  if (!actions.validActions?.some((a) => a.type === SCHEDULE_TIME)) return blocked('closed');
+  const required = dispatch ? [START, SCORE] : [SCHEDULE_TIME];
+  if (!required.every((type) => actions.validActions?.some((a) => a.type === type))) return blocked('closed');
   const scheduledDate = schedule?.scheduledDate;
   if (
     !scheduledDate ||
@@ -143,7 +188,10 @@ export function operatorPlacementOptions(params: {
     return blocked('date');
   const { timeZone } = getTournamentTimeZone({ tournamentRecord });
   if (!timeZone) return blocked('zone');
-  const scheduledTime = schedule?.scheduledTime || proposedTime;
+  const current = dispatch ? zonedParts({ ms: now, timeZone }) : undefined;
+  if (dispatch && current?.date !== scheduledDate) return blocked('date');
+  if (dispatch && (minute(schedule?.scheduledTime) ?? 1440) > (minute(current?.time) ?? -1)) return blocked('early');
+  const scheduledTime = current?.time ?? (schedule?.scheduledTime || proposedTime);
   if (!scheduledTime) return { ...blocked('time'), timeZone, scheduledDate };
   const start = minute(scheduledTime);
   // A court offer must be directly reusable in the named HH:mm placement command.
@@ -151,7 +199,7 @@ export function operatorPlacementOptions(params: {
     return blocked('closed');
   const clock = zonedWallClockToMs({ date: scheduledDate, time: scheduledTime, timeZone });
   if (!clock || clock.source !== 'zone') return blocked('zone');
-  if (!(clock.ms > now)) return blocked('date');
+  if (!dispatch && !(clock.ms > now)) return blocked('date');
   const timing = makeTimingResolver(tournamentRecord);
   const minutes = timing(match).averageMinutes;
   const slot = { start, end: start + minutes };
@@ -186,6 +234,7 @@ export function operatorPlacementOptions(params: {
     slot,
     timing,
     event.discipline,
+    dispatch,
   );
 }
 
@@ -200,6 +249,7 @@ function buildChoices(
   slot: Window,
   timing: Timing,
   discipline?: string,
+  dispatch = false,
 ): PlacementOptions {
   const blocked = (reason: PlacementOptions['reason']): PlacementOptions => ({ reason, choices: [] });
   const { matchUpId, schedule } = match;
@@ -234,7 +284,29 @@ function buildChoices(
   )
     return blocked('players');
 
-  const choices = availableCourts(tournamentRecord, scheduledDate, schedule?.venueId, discipline, others, slot, timing);
+  if (
+    dispatch &&
+    others.some(
+      (other) =>
+        !finished(other) &&
+        individualIds(other).some((id) => players.has(id)) &&
+        (other.schedule?.calledAt ||
+          other.schedule?.startTime ||
+          other.matchUpStatus !== TO_BE_PLAYED ||
+          (minute(other.schedule?.scheduledTime) ?? 0) <= slot.start),
+    )
+  )
+    return blocked('players');
+  const choices = availableCourts(
+    tournamentRecord,
+    scheduledDate,
+    schedule?.venueId,
+    discipline,
+    others,
+    slot,
+    timing,
+    dispatch ? match : undefined,
+  );
   return {
     scheduledDate,
     scheduledTime,
@@ -253,6 +325,7 @@ function availableCourts(
   others: HydratedMatchUp[],
   slot: Window,
   timing: Timing,
+  dispatch?: HydratedMatchUp,
 ) {
   const { venues = [], courts = [] } = getVenuesAndCourts({
     tournamentRecord,
@@ -262,6 +335,7 @@ function availableCourts(
   const choices: Choice[] = [];
   for (const court of courts) {
     const { venueId, courtId, courtName } = court;
+    if (dispatch && courtId !== dispatch.schedule?.courtId) continue;
     const venue = venues.find((v) => v.venueId === venueId);
     if (!venue || venue.facilityId || (requiredVenue && requiredVenue !== venueId)) continue;
     if (discipline && court.discipline && discipline !== court.discipline) continue;
@@ -272,9 +346,34 @@ function availableCourts(
     const occupied = others.filter(
       (m) => m.schedule?.courtId === courtId || m.schedule?.allocatedCourts?.some((c) => c.courtId === courtId),
     );
-    const courtOrder = appendOrder(occupied, slot, timing);
+    const courtOrder = dispatch ? dispatchOrder(dispatch, occupied, slot) : appendOrder(occupied, slot, timing);
     if (!courtOrder) continue;
     choices.push({ venueId, courtId, courtOrder, courtName, venueName: venue.venueName });
   }
   return choices;
+}
+
+function finished(row: HydratedMatchUp) {
+  return !!row.matchUpStatus && completedMatchUpStatuses.includes(row.matchUpStatus);
+}
+
+// Never jump an unfinished queue entry. A later reservation must leave the full playing interval free.
+function dispatchOrder(match: HydratedMatchUp, occupied: HydratedMatchUp[], slot: Window) {
+  const order = match.schedule?.courtOrder;
+  if (!order) return;
+  for (const row of occupied) {
+    if (finished(row)) continue;
+    const schedule = row.schedule;
+    if (
+      !schedule?.courtOrder ||
+      !Number.isSafeInteger(schedule.courtOrder) ||
+      schedule.courtOrder <= order ||
+      schedule.calledAt ||
+      schedule.startTime ||
+      row.matchUpStatus !== TO_BE_PLAYED ||
+      (minute(schedule.scheduledTime) ?? 0) < slot.end
+    )
+      return;
+  }
+  return order;
 }
