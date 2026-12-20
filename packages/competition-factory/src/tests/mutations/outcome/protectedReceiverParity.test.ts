@@ -192,6 +192,16 @@ it('keeps a proved West award when an unrelated Northeast pointer is missing', (
   expect(at(record, 'Northeast', 1, 1)).not.toHaveProperty('winnerMatchUpId');
 });
 
+it('a later caller cannot switch off an exit already carried to West', () => {
+  const call = compassArrival(false);
+  call.params.propagateExitStatus = false;
+  const { record } = compare(call, true);
+  expect(at(record, 'West', 2, 1)).toMatchObject({ matchUpStatus: WALKOVER, winningSide: 2 });
+  const landing = at(record, 'Southwest', 2, 1);
+  expect(landing.matchUpStatus).toBe(WALKOVER);
+  expect(landing.winningSide).toBeUndefined();
+});
+
 it.each([DOUBLE_DEFAULT, DOUBLE_WALKOVER] as const)(
   'delivers the scored arrival through two %s results with live subscribers',
   (exit) => {
