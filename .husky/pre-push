@@ -1,0 +1,16 @@
+# Keep private client names outside the public repository. Check the destination
+# as well as the source, including an explicit refspec or a detached HEAD push.
+clients=$(git config --local --get-all courthive.privateClient || :)
+[ -n "$clients" ] || exit 0
+
+while read -r local_ref local_oid remote_ref remote_oid; do
+  [ "$local_ref" != "(delete)" ] || continue
+  case "$remote_ref" in
+    refs/heads/*)
+      if printf '%s\n' "$local_ref" "$remote_ref" | tr '_/' '  ' | grep -iFwq -e "$clients"; then
+        echo "pre-push: use a capability name for this branch, such as feat/thin-client-operations" >&2
+        exit 1
+      fi
+      ;;
+  esac
+done

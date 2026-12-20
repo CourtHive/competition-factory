@@ -1,4 +1,6 @@
 <!--
+Describe the shared capability, for example “thin-client scheduling”. Check the head branch,
+title, description and examples for private application names before publishing.
 Target branch: `dev`, not `master`. See CONTRIBUTING.md.
 PR title: a conventional-commit subject (`fix:`, `feat:`, `docs:`, `test:`, `chore:`) —
 squash-merge uses it as the commit subject and release-please reads it.

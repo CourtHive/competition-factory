@@ -2,12 +2,11 @@ import { addMatchUpPresenceAttestation } from '@Mutate/timeItems/matchUps/matchU
 import { getCheckedInParticipantIds } from '@Query/matchUp/getCheckedInParticipantIds';
 import { checkRequiredParameters } from '@Helpers/parameters/checkRequiredParameters';
 import { getMatchUpParticipantIds } from '@Query/matchUp/getMatchUpParticipantIds';
-import { checkScoreHasValue } from '@Scoring/analysis/checkScoreHasValue';
 import { resolveFromParameters } from '@Acquire/resolveFromParameters';
 import { buildAttestation } from '@Mutate/presence/buildAttestation';
+import { canCheckOut } from '@Query/matchUp/canCheckOut';
 
 // constants and types
-import { activeMatchUpStatuses, completedMatchUpStatuses } from '@Constants/matchUpStatusConstants';
 import { CheckInOutParticipantArgs, ResultType } from '@Types/factoryTypes';
 import { CHECKED_OUT } from '@Constants/presenceConstants';
 import { SUCCESS } from '@Constants/resultConstants';
@@ -54,15 +53,7 @@ export function checkOutParticipant(params: CheckInOutParticipantArgs): ResultTy
     params;
 
   const matchUp = resolutions?.matchUp?.matchUp;
-  const { matchUpStatus, score } = matchUp ?? {};
-
-  if (
-    (matchUpStatus && activeMatchUpStatuses.includes(matchUpStatus)) ||
-    (matchUpStatus && completedMatchUpStatuses.includes(matchUpStatus)) ||
-    checkScoreHasValue({ score })
-  ) {
-    return { error: INVALID_ACTION };
-  }
+  if (!canCheckOut(matchUp ?? {})) return { error: INVALID_ACTION };
 
   const getCheckedResult = getCheckedInParticipantIds({ matchUp });
   if (getCheckedResult?.error) return getCheckedResult;

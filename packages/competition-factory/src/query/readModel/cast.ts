@@ -18,7 +18,7 @@ import {
   seedRow,
   structureRow,
   tournamentDiscoveryRow,
-  tournamentRow,
+  projectedTournamentRow,
   venueRow,
   MatchUpRowContext,
 } from './readModelRows';
@@ -135,7 +135,7 @@ export function cast(params?: CastArgs): { error?: ErrorType; success?: boolean;
   return {
     ...SUCCESS,
     rows: {
-      tournaments: [tournamentRow(tournamentRecord)],
+      tournaments: [projectedTournamentRow(tournamentRecord)],
       tournament_discovery: [tournamentDiscoveryRow(tournamentRecord)],
       events,
       draws,
