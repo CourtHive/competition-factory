@@ -192,6 +192,18 @@ it('keeps a proved West award when an unrelated Northeast pointer is missing', (
   expect(at(record, 'Northeast', 1, 1)).not.toHaveProperty('winnerMatchUpId');
 });
 
+it('leaves an undecided feeder’s missing loser link and old blank score untouched', () => {
+  const call = compassArrival(false);
+  const other = at(call.prepared, 'North', 1, 1);
+  expect(other.matchUpStatus).toBe(TO_BE_PLAYED);
+  expect(other.loserMatchUpId).toBeDefined();
+  delete other.loserMatchUpId;
+  other.score = { scoreStringSide1: '', scoreStringSide2: '' };
+  const { record } = compare(call, true);
+  expect(at(record, 'West', 2, 1)).toMatchObject({ matchUpStatus: WALKOVER, winningSide: 2 });
+  expect(at(record, 'North', 1, 1)).toStrictEqual(other);
+});
+
 it('a later caller cannot switch off an exit already carried to West', () => {
   const call = compassArrival(false);
   call.params.propagateExitStatus = false;

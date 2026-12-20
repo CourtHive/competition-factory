@@ -658,22 +658,10 @@ function emptyScore({ score }: HydratedMatchUp) {
   );
 }
 
-/** An automatic BYE or a standing award settles a linked reservation. Its winner seat
- * has no played score, even if the two players now have to play for that seat. */
-function settleReservation({ view, ops, sourceId }: Projection, { feed }: Receiver, outgoingFeeds: Feed[]) {
-  if (!feed.linked || feed.match.matchUpStatus !== TO_BE_PLAYED || !feed.match.winnerMatchUpId) return;
-  if (feed.claim.kind !== 'bye' && feed.feeder.matchUpId === sourceId) return;
-  const next = indexed(view, feed.match.winnerMatchUpId);
-  if (!next || next.winningSide || !next.sideExitProvenance || !emptyScore(next)) return;
-  if (next.matchUpStatus !== WALKOVER && next.matchUpStatus !== DEFAULTED) return;
-  const incoming = outgoingFeeds.find((step) => step.match.matchUpId === next.matchUpId);
-  if (incoming) {
-    incoming.clearsScore = true;
-    return;
-  }
-  const positions = next.drawPositions?.filter((p): p is number => !!p);
-  if (positions?.length !== 1) return;
-  ops.push({ op: 'setMatchUpDrawPositions', matchUpId: next.matchUpId, drawPositions: positions, clearsScore: true });
+/** Resolving a linked reservation can award an exit here or at the winner seat
+ * beyond a new BYE or automatic award. Discard its blank only on the award itself. */
+function resolvesReservation({ sourceId }: Projection, { feeder, linked }: Feed) {
+  return feeder.matchUpId !== sourceId && (linked || feeder.matchUpStatus === TO_BE_PLAYED);
 }
 
 function resultWrites(projection: Projection, receiver: Receiver) {
@@ -696,7 +684,7 @@ function resultWrites(projection: Projection, receiver: Receiver) {
       ...(position && { placedDrawPosition: position }),
       ...(awardedSide && { awardedSide }),
       ...(awardedSide && origin && { placementOrigin: origin }),
-      ...(feed.clearsScore && { clearsScore: true }),
+      ...(awardedSide && resolvesReservation(projection, feed) && emptyScore(match) && { clearsScore: true }),
     });
   }
   if (changed && result.status === BYE) ops.push({ op: 'setMatchUpBye', matchUpId });
@@ -803,10 +791,14 @@ function intactFeeds({ drawDefinition }: ClaimDraw, first: Feed, visited: Set<st
       // Its missing pointer is neither followed nor filled in by this plan.
       if (m.roundNumber < last && !m.winnerMatchUpId && (touched || m.matchUpStatus !== TO_BE_PLAYED)) return false;
       if (m.matchUpId !== first.match.matchUpId && pendingWithoutOrigin(m)) return false;
+      // An undecided match away from both paths sends no loser. Missing
+      // pointers there are left alone. A traversed link still has to agree.
+      const owesLoser = m.matchUpStatus !== TO_BE_PLAYED || visited.has(m.matchUpId);
       return !outgoing?.some(
         (link) =>
           link.source.roundNumber === m.roundNumber &&
-          ((link.linkType === LOSER && !m.loserMatchUpId) || (link.linkType === WINNER && !m.winnerMatchUpId)),
+          ((link.linkType === LOSER && owesLoser && !m.loserMatchUpId) ||
+            (link.linkType === WINNER && !m.winnerMatchUpId)),
       );
     });
   });
@@ -879,7 +871,6 @@ export function planWinnerArrivals(args: PlanArgs): OutcomeOp[] | undefined {
     }
     const next = outgoing(draw, receiver, crossing);
     if (!next) return undefined;
-    settleReservation(projection, receiver, next);
     if (!withinCarryLimit(feed, next)) return undefined;
     pending.unshift(...next);
     if (feed.linked) ops.push({ op: 'announcePositionAssignments', structureId: match.structureId });
