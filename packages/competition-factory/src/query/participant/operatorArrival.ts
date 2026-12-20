@@ -1,4 +1,4 @@
-import { timeZoneFromVenues } from '@Query/tournaments/getTournamentTimeZone';
+import { getTournamentTimeZone, timeZoneFromVenues } from '@Query/tournaments/getTournamentTimeZone';
 import { getParticipantSignedInOnDate } from '@Query/participant/presence';
 import { utcToWallClock } from '@Tools/timeZone';
 
@@ -11,7 +11,10 @@ type Request = { tournamentRecord: Tournament; venueId: string; occurredAt: stri
 export function operatorArrival({ tournamentRecord, venueId, occurredAt, participantIds }: Request) {
   const venues = tournamentRecord.venues?.filter((v) => v.venueId === venueId);
   if (!venueId || venues?.length !== 1 || !Number.isFinite(Date.parse(occurredAt))) return;
-  const { timeZone } = timeZoneFromVenues(venues);
+  // Only an absent venue clock inherits the tournament day. A configured but
+  // conflicting or invalid venue zone must not silently change the day of an attestation.
+  const hasVenueZone = venues[0].addresses?.some((address) => address?.timeZone);
+  const { timeZone } = hasVenueZone ? timeZoneFromVenues(venues) : getTournamentTimeZone({ tournamentRecord });
   if (!timeZone) return;
   const local = utcToWallClock(occurredAt, timeZone);
   if ('error' in local) return;
