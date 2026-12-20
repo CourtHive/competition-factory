@@ -180,8 +180,16 @@ function direct(
     failAt,
     invalid,
     constant = false,
+    referenceDouble = false,
     subscribed = true,
-  }: { scope?: Scope; constant?: boolean; failAt?: number; invalid?: boolean; subscribed?: boolean } = {},
+  }: {
+    scope?: Scope;
+    referenceDouble?: boolean;
+    constant?: boolean;
+    failAt?: number;
+    invalid?: boolean;
+    subscribed?: boolean;
+  } = {},
 ) {
   const roots: Tournament = structuredClone(prepared);
   const event = roots.events?.[0] as NonNullable<Tournament['events']>[number];
@@ -221,6 +229,18 @@ function direct(
     thrown = String(error);
   } finally {
     setCapturedClock(undefined);
+  }
+  // The reference resets exactly these two scores. Neither match
+  // was played. Compare the complete graph with just those blanks
+  // removed so even an own undefined on the native side fails.
+  if (referenceDouble) {
+    const matches = matchUpsOf(roots.events![0].drawDefinitions![0].structures![0])!;
+    const source = matches.find((match) => match.matchUpId === matchUpId)!;
+    const receiver = matches.find((match) => match.matchUpId === source.winnerMatchUpId)!;
+    for (const match of [source, receiver]) {
+      expect(match.score).toStrictEqual({ scoreStringSide1: '', scoreStringSide2: '' });
+      delete match.score;
+    }
   }
   const taken = reads;
   setClock(FIXED);
@@ -267,7 +287,8 @@ describe('an uncaptured clock is independent of native admission', () => {
     const fixture = prepare(row);
     const scope = row.scope;
     const live = vi.spyOn(decision, 'decideOutcomeV2').mockReturnValue({});
-    const reference = direct(fixture, { scope, constant: true });
+    const referenceDouble = row.step.outcome?.matchUpStatus === DOUBLE_WALKOVER;
+    const reference = direct(fixture, { scope, constant: true, referenceDouble });
     live.mockRestore();
     expect(reference.result.success).toBe(true);
     expect(reference.v1Writes).toBeGreaterThan(0);
@@ -279,8 +300,8 @@ describe('an uncaptured clock is independent of native admission', () => {
     expect(native.result).toEqual(reference.result);
     expect(withoutStamps(JSON.parse(native.record))).toEqual(withoutStamps(JSON.parse(reference.record)));
     expect(native.graph).toEqual(reference.graph);
-    // The edges and double-exit recorders are independent of the clock policy.
-    const recorded = row.edgeless || row.step.outcome?.matchUpStatus === DOUBLE_WALKOVER;
+    // Initialising absent edges still needs the recorder.
+    const recorded = row.edgeless;
     expect(record).toHaveBeenCalledTimes(recorded ? 1 : 0);
     const ticking = direct(fixture, { scope });
     expect(ticking.result).toEqual(native.result);
