@@ -1,7 +1,7 @@
 import { collapseDoubleExitStatus } from '@Mutate/matchUps/matchUpStatus/sideExitProvenance';
-import { isPropagatedExit, isRecordedHere } from '@Helpers/drawTopology/sideExitProvenance';
 import { getDrawPositionSideNumber } from '@Query/matchUps/getDrawPositionSides';
 import { getPositionAssignments } from '@Query/drawDefinition/positionsGetter';
+import { isRecordedHere } from '@Helpers/drawTopology/sideExitProvenance';
 import { checkScoreHasValue } from '@Scoring/analysis/checkScoreHasValue';
 import { positionTargets } from '@Query/matchUp/positionTargets';
 import { findStructure } from '@Acquire/findStructure';
@@ -38,12 +38,6 @@ export function hasSourceOrigin(matchUps: HydratedMatchUp[], sourceId: string): 
   return matchUps.some((matchUp) =>
     Object.values(matchUp.sideExitProvenance ?? {}).some((origin) => origin?.sourceMatchUpId === sourceId),
   );
-}
-
-/** An exit carried earlier stays with its loser. The new caller's flag applies only
- * to a fresh exit, including a director's decision recorded at this match. */
-export function carriesOn(matchUp: HydratedMatchUp, propagateExitStatus?: boolean) {
-  return propagateExitStatus || (isPropagatedExit({ matchUp }) && !isRecordedHere(matchUp));
 }
 
 export type ClaimDraw = { drawDefinition: DrawDefinition; inContextDrawMatchUps: HydratedMatchUp[] };
@@ -396,9 +390,12 @@ export function receive(draw: ClaimDraw, feed: Feed, policy: Policy): Receiver |
     winningSide: match.winningSide,
     scoreHasValue: checkScoreHasValue({ score: match.score }),
   };
-  const effective = { ...policy, propagateExitStatus: carriesOn(match, policy.propagateExitStatus) };
+  // A held carrier proves propagation was enabled when this seat was filled.
+  // Do not reinterpret that history under a conflicting policy.
+  if (!policy.propagateExitStatus && peer.kind === 'exit' && peer.participantId && !isRecordedHere(match))
+    return undefined;
   const result =
-    side === 1 ? resolveReceiver(claim, peer, stored, effective) : resolveReceiver(peer, claim, stored, effective);
+    side === 1 ? resolveReceiver(claim, peer, stored, policy) : resolveReceiver(peer, claim, stored, policy);
   return result && { feed, positions, side, peer, result };
 }
 

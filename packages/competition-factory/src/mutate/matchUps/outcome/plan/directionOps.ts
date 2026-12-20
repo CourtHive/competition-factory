@@ -770,7 +770,7 @@ function certifiedAssignments({ assignments, draw, visited }: Projection) {
 
 // A final has no local winner target. An earlier round without one is a gap,
 // even when that round is reached only by a loser crossing or the settle pass.
-function intactFeeds({ drawDefinition }: ClaimDraw, first: Feed) {
+function intactFeeds({ drawDefinition }: ClaimDraw, first: Feed, visited: Set<string>) {
   const { links } = drawDefinition;
   // A voluntary consolation shell with no matches supplies no claim.
   const structures = drawDefinition.structures?.filter((structure) => matchUpsOf(structure)?.length);
@@ -778,16 +778,14 @@ function intactFeeds({ drawDefinition }: ClaimDraw, first: Feed) {
   return structures.every((structure) => {
     const matches = matchUpsOf(structure);
     if (!matches?.length) return false;
+    const touched = matches.some((m) => visited.has(m.matchUpId));
     const last = matches.reduce((n, m) => Math.max(n, m.roundNumber ?? 0), 0);
     const outgoing = links?.filter((link) => link.source.structureId === structure.structureId);
     return matches.every((m) => {
-      if (
-        !m.roundNumber ||
-        !m.matchUpStatus ||
-        hasPositionalReceipts(m) ||
-        (m.roundNumber < last && !m.winnerMatchUpId)
-      )
-        return false;
+      if (!m.roundNumber || !m.matchUpStatus || hasPositionalReceipts(m)) return false;
+      // An unplayed match in an independent structure supplies no winner.
+      // Its missing pointer is neither followed nor filled in by this plan.
+      if (m.roundNumber < last && !m.winnerMatchUpId && (touched || m.matchUpStatus !== TO_BE_PLAYED)) return false;
       if (m.matchUpId !== first.match.matchUpId && pendingWithoutOrigin(m)) return false;
       return !outgoing?.some(
         (link) =>
@@ -830,7 +828,8 @@ export function planWinnerArrivals(args: PlanArgs): OutcomeOp[] | undefined {
   if (!drawDefinition || !inContextDrawMatchUps || !freshWinner(args)) return undefined;
   const draw = { drawDefinition, inContextDrawMatchUps };
   const pending = firstFeeds(args, draw);
-  if (!pending || !intactFeeds(draw, pending[0])) return undefined;
+  if (!pending) return undefined;
+  const first = pending[0];
   const projection: Projection = {
     draw,
     view,
@@ -873,6 +872,6 @@ export function planWinnerArrivals(args: PlanArgs): OutcomeOp[] | undefined {
     (!awarded || ops.some((op) => op.op === 'setMatchUpResult' || op.op === 'assignBye'))
   )
     return undefined;
-  if (!certifiedAssignments(projection)) return undefined;
+  if (!intactFeeds(draw, first, visited) || !certifiedAssignments(projection)) return undefined;
   return ops;
 }

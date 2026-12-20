@@ -2,7 +2,7 @@ import { SETTLE_PASS_LIMITS } from '@Mutate/matchUps/matchUpStatus/settleBounds'
 import { blankScore } from '@Mutate/matchUps/outcome/plan/planShared';
 import { convergenceAt, convergenceOps } from './carriedConvergence';
 import { carriedContinuation } from './carriedContinuation';
-import { carriesOn, claimEdges } from './placementClaims';
+import { claimEdges } from './placementClaims';
 import { freshByeCarry } from '../direction';
 import { holdsReasons } from '../reasons';
 import {
@@ -872,14 +872,7 @@ export function forwardCrossingOps(
     if (entry && !entry.loserMatchUpId) continue;
     const onward = entry?.matchUpId === first.winnerMatchUpId ? linkedOnwardLoserSeat : undefined;
     const one =
-      entry &&
-      awardCrossing(
-        view,
-        entry,
-        awardedSide,
-        entry === first ? linkedWaitingLoserSeat : onward,
-        carriesOn(entry, propagates),
-      );
+      entry && awardCrossing(view, entry, awardedSide, entry === first ? linkedWaitingLoserSeat : onward, propagates);
     if (!one) return undefined;
     const matchUpIds = [...one.reserve, ...one.settle].flatMap((op) => ('matchUpId' in op && op.matchUpId) || []);
     // two losers sent into one matchUp meet there: v1's

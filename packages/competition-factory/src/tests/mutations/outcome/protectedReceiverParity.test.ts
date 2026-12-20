@@ -1,6 +1,7 @@
 import { matchUpsOf, positionAssignmentsOf } from '@Helpers/drawTopology/structureMembers';
 import { storedReceiptKey } from '@Tests/testHarness/outcome/storedReceiptKey';
 import { deleteNotices, setSubscriptions } from '@Global/state/globalState';
+import { TO_BE_PLAYED } from '@Constants/matchUpStatusConstants';
 
 import { objectGraph, storedGraph, storedRecord } from '@Tests/testHarness/outcome/objectGraph';
 import { captureReturn, expectReturnParity } from '@Tests/testHarness/outcome/returnParity';
@@ -180,14 +181,15 @@ it('resolves the COMPASS arrival with and without the earlier propagated BYE', (
   expect(landing.drawPositions).toContain(seat.drawPosition);
 });
 
-it('a later caller cannot switch off an exit already carried to West', () => {
+it('keeps a proved West award when an unrelated Northeast pointer is missing', () => {
   const call = compassArrival(false);
-  call.params.propagateExitStatus = false;
+  const other = at(call.prepared, 'Northeast', 1, 1);
+  expect(other.matchUpStatus).toBe(TO_BE_PLAYED);
+  expect(other.winnerMatchUpId).toBeDefined();
+  delete other.winnerMatchUpId;
   const { record } = compare(call, true);
   expect(at(record, 'West', 2, 1)).toMatchObject({ matchUpStatus: WALKOVER, winningSide: 2 });
-  const landing = at(record, 'Southwest', 2, 1);
-  expect(landing.matchUpStatus).toBe(WALKOVER);
-  expect(landing.winningSide).toBeUndefined();
+  expect(at(record, 'Northeast', 1, 1)).not.toHaveProperty('winnerMatchUpId');
 });
 
 it.each([DOUBLE_DEFAULT, DOUBLE_WALKOVER] as const)(
