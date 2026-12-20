@@ -5,7 +5,7 @@ import { resultEntryContext } from '@Query/matchUp/resultEntryContext';
 // constants and types
 import type { MatchUpAction } from '@Query/drawDefinition/positionActions/actionPolicyUtils';
 import { INVALID_VALUES, NOT_IMPLEMENTED } from '@Constants/errorConditionConstants';
-import { CLEAR_SCORE, SCORE } from '@Constants/matchUpActionConstants';
+import { CHECK_IN, CLEAR_SCORE, SCORE } from '@Constants/matchUpActionConstants';
 import type { HydratedMatchUp } from '@Types/hydrated';
 import type { Venue } from '@Types/tournamentTypes';
 
@@ -19,6 +19,7 @@ export function operatorMatchDto(
   actions: MatchUpAction[],
   drawMatches: HydratedMatchUp[],
   venues: Venue[] | undefined,
+  includeCheckIn = false,
 ) {
   if (audience !== 'recorder' && audience !== 'director') return { error: INVALID_VALUES };
   if (
@@ -43,6 +44,7 @@ export function operatorMatchDto(
       matchUpFormat: text(match.matchUpFormat),
       matchUpStatus: text(match.matchUpStatus),
       winningSide: number(match.winningSide),
+      ...(includeCheckIn ? { checkInAllowed: actions.some((action) => action.type === CHECK_IN) } : {}),
       clearable: actions.some((action) => action.type === CLEAR_SCORE),
       matchUpStatusCode: text(match.matchUpStatusCode) ?? recordedStatusCode(match),
       sideStatusCodes: { 1: text(match.sideStatusCodes?.[1]), 2: text(match.sideStatusCodes?.[2]) },

@@ -194,6 +194,10 @@ export function createWorkingView({
       // later cannot slip past it (a seat cleared with no stamp beside it did, before this read the op's own ids)
       const affected = new Set<string>();
       for (const op of ops) {
+        // A saved target can already hold both positions from one feeder. Leave a third arrival to
+        // the placement writer, which can release a propagated BYE or refuse the call unchanged.
+        if (op.op === 'setMatchUpDrawPositions' && op.drawPositions.length > 2)
+          return { error: `no free position in ${op.matchUpId}` };
         const { matchUpIds, structureId } = namedBy(op);
         for (const matchUpId of matchUpIds) {
           ensureMatchUp(matchUpId);

@@ -100,6 +100,30 @@ const matchUpFormatRule: FootprintRule = (params) => {
   return structural ? { shards: ['shell', 'eventDraws'], eventIds } : { shards: ['shell'] };
 };
 
+// publishing state that lives on the tournament itself (its publish timeItem): order of play, participants, information.
+// Unpublishing asks whether anything else is still published, which reads the events' publish timeItems, all in the
+// shell: an event's `published` is derived from its timeItem, never from which of its draws are present. Each of these
+// methods writes every tournament it is given, and each one's write is to that tournament's shell.
+const tournamentPublishing: FootprintRule = () => SHELL;
+
+// publishing state on one event's own timeItem. The event is found by `eventId` in the shell; a `drawId` given is
+// resolved too (and finds the event when no `eventId` is), so its draw is loaded
+const eventPublishing: FootprintRule = (params) => {
+  if (params?.drawId) return { shards: ['shell', 'draw'], drawIds: [params.drawId] };
+  return params?.eventId ? SHELL : TOURNAMENT;
+};
+
+// `setEventDisplay` writes the event's publish timeItem and announces the event as a whole (MODIFY_EVENT carries the
+// event with every drawDefinition), so the event's draws are read for the notice
+const eventDisplay: FootprintRule = (params) =>
+  params?.eventId
+    ? {
+        shards: ['shell', ...(params.drawId ? (['draw'] as FootprintShard[]) : []), 'eventDraws'],
+        drawIds: params.drawId ? [params.drawId] : [],
+        eventIds: [params.eventId],
+      }
+    : TOURNAMENT;
+
 export const mutationFootprints: Record<string, FootprintRule> = {
   // score entry
   setMatchUpStatus: scoreRule,
@@ -130,6 +154,23 @@ export const mutationFootprints: Record<string, FootprintRule> = {
   // desk: the in-context matchUp hydrates its sides
   checkInParticipant: drawScoped(['drawParticipants']),
   checkOutParticipant: drawScoped(['drawParticipants']),
+  // both resolve the in-context matchUp and hand it to checkInParticipant or checkOutParticipant
+  toggleParticipantCheckInState: drawScoped(['drawParticipants']),
+  setParticipantCheckInState: drawScoped(['drawParticipants']),
+
+  // publishing. `publishEvent` is not declared: it reads every draw of its event, and its PUBLISH_EVENT notice, built
+  // whenever the topic has a subscriber (which a footprint cannot see), carries event data whose tournament info
+  // counts the drawDefinitions of every event. It needs the whole record.
+  publishOrderOfPlay: tournamentPublishing,
+  unPublishOrderOfPlay: tournamentPublishing,
+  publishParticipants: tournamentPublishing,
+  unPublishParticipants: tournamentPublishing,
+  publishTournamentInfo: tournamentPublishing,
+  unPublishTournamentInfo: tournamentPublishing,
+  unPublishEvent: eventPublishing,
+  publishEventSeeding: eventPublishing,
+  unPublishEventSeeding: eventPublishing,
+  setEventDisplay: eventDisplay,
 
   setMatchUpFormat: matchUpFormatRule,
 };

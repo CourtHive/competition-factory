@@ -118,6 +118,8 @@ export type { DisciplineProfile } from './fixtures/disciplines/disciplineProfile
 // PURE STATS — usable without an engine instance.
 export { rebuildDrawDefinition, type DrawRebuildResult } from './forge/rebuildDrawDefinition';
 export { detectLegacyShape, type LegacyShapeCounts } from './query/tournaments/detectLegacyShape';
+export { operatorArrival } from './query/participant/operatorArrival';
+export { operatorPlacementOptions, operatorDispatch } from './query/matchUp/operatorPlacement';
 export { computeRatingDistributionStats } from './query/formatWizard/distributionStats';
 
 // SCALE VALUES — the single implementation of "turn a scaleValue into a number".

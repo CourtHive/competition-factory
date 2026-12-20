@@ -1,6 +1,7 @@
 import { getCheckedInParticipantIds } from './getCheckedInParticipantIds';
 import { getMatchUpParticipantIds } from './getMatchUpParticipantIds';
 import { findMatchUp } from '@Acquire/findMatchUp';
+import { canCheckOut } from './canCheckOut';
 
 // constants and types
 import { ErrorType, MISSING_MATCHUP, MISSING_TOURNAMENT_RECORD } from '@Constants/errorConditionConstants';
@@ -20,6 +21,8 @@ export type MatchUpCheckInState = {
   participants: CheckInIndividual[];
   total: number;
   checkedInCount: number;
+  /** A checked-in player can only be checked out before play or scoring. */
+  checkOutAllowed: boolean;
   /** False for a matchUp with nobody in it: "everyone is here" means nothing when there is no one. */
   allCheckedIn: boolean;
   /** Some, but not all, are at the desk: the state a desk most needs to see. */
@@ -82,6 +85,7 @@ export function getMatchUpCheckInState(
     participants,
     total,
     checkedInCount,
+    checkOutAllowed: canCheckOut(matchUp),
     allCheckedIn: total > 0 && checkedInCount === total,
     partial: checkedInCount > 0 && checkedInCount < total,
     ...SUCCESS,

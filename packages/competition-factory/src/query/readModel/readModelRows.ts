@@ -1,5 +1,7 @@
 import { getEffectiveRegistrationProfile } from '@Query/entries/getEffectiveRegistrationProfile';
+import { latestVisibleTimeItemValue } from '@Query/matchUp/latestVisibleTimeItemValue';
 import { getTournamentVisibleFrom } from '@Query/publishing/tournamentVisibility';
+import { getTournamentTimeZone } from '@Query/tournaments/getTournamentTimeZone';
 import { isTournamentPublished } from '@Query/publishing/isTournamentPublished';
 import { SCHEDULING_PROFILE } from '@Constants/extensionConstants';
 import { LINK_UNRESOLVED, resolvePersonLink } from './personRule';
@@ -7,7 +9,8 @@ import { getEntryFeeRange } from '@Query/entries/resolveEntryFee';
 import { findExtension } from '@Helpers/extensions/findExtension';
 import { isDateObject } from '@Tools/dateTime';
 
-// types
+// constants and types
+import { ASSIGN_COURT, ASSIGN_VENUE, COURT_ORDER, SCHEDULED_DATE, SCHEDULED_TIME } from '@Constants/timeItemConstants';
 import { HydratedMatchUp, HydratedParticipant, HydratedSide } from '@Types/hydrated';
 import {
   Address,
@@ -15,6 +18,7 @@ import {
   MatchUp,
   Participant,
   TierClassification,
+  Tournament,
   TournamentSanction,
   UnifiedDrawID,
   UnifiedEventID,
@@ -59,7 +63,15 @@ export interface MatchUpRowSet {
 
 // ── tournaments ────────────────────────────────────────────────────────────────
 
-export function tournamentRow(record: any): ReadModelTournamentRow {
+/** Full projections must also clear a previously resolved zone when it becomes ambiguous. */
+export function projectedTournamentRow(record: Tournament): ReadModelTournamentRow {
+  return {
+    ...tournamentRow(record),
+    operator_time_zone: getTournamentTimeZone({ tournamentRecord: record }).timeZone ?? null,
+  };
+}
+
+export function tournamentRow(record: any): Omit<ReadModelTournamentRow, 'operator_time_zone'> {
   // aggregate publish flag: the factory's tournament roll-up — a published event (draw), order of
   // play OR participant list. The same definition the provider calendar and UNPUBLISH_TOURNAMENT use;
   // restating a subset here is how a draw-only publish once read as unpublished.
@@ -475,20 +487,28 @@ function winnerPerspectiveScore(matchUp: ProjectedMatchUp): string | null {
   return score.scoreStringSide1 || score.scoreStringSide2 || null;
 }
 
-function matchUpScheduledDate(matchUp: ProjectedMatchUp): string | null {
+// Both the full flatten and the result-only path must write every placement column, including
+// null on a move off court. Legacy time items still appear on unhydrated MODIFY_MATCHUP notices.
+function matchUpPlacement(matchUp: ProjectedMatchUp) {
   const schedule = matchUp?.schedule;
-  if (schedule?.scheduledDate) return schedule.scheduledDate;
-  // A scheduledTime stored as a full ISO datetime carries the date; the inContext
-  // flatten derives scheduledDate from it. Mirror that so the slim MODIFY_MATCHUP
-  // result row (which sees the raw matchUp) does not clobber a flattened
-  // scheduled_date to null for a scheduledTime-only matchUp.
-  const isoDate = /^(\d{4}-\d{2}-\d{2})T/.exec(schedule?.scheduledTime ?? '');
-  if (isoDate) return isoDate[1];
-  return matchUp?.scheduledDate ?? null;
-}
-
-function matchUpVenueId(matchUp: ProjectedMatchUp): string | null {
-  return matchUp?.schedule?.venueId ?? matchUp?.venueId ?? null;
+  const timeItems = matchUp?.timeItems;
+  const legacy = <T = string>(itemType: string) =>
+    timeItems?.length ? latestVisibleTimeItemValue<T>({ timeItems, itemType }).itemValue : undefined;
+  const time = schedule?.scheduledTime ?? legacy(SCHEDULED_TIME);
+  const date = schedule?.scheduledDate ?? legacy(SCHEDULED_DATE);
+  const order = schedule?.courtOrder ?? legacy<number>(COURT_ORDER);
+  return {
+    venue_id: schedule?.venueId ?? legacy(ASSIGN_VENUE) ?? matchUp?.venueId ?? null,
+    // A released court can arrive as an empty legacy item, including the numeric order.
+    court_id: (schedule?.courtId ?? legacy(ASSIGN_COURT)) || null,
+    court_order: order || null,
+    scheduled_time: time ?? null,
+    called_at: schedule?.calledAt ?? null,
+    scheduled_date: date || /^(\d{4}-\d{2}-\d{2})T/.exec(time ?? '')?.[1] || matchUp?.scheduledDate || null,
+    // Rows written before the schedule migration lack this marker. They need a rebuild before
+    // a missing court can safely be labelled "unassigned".
+    schedule_projected: true,
+  };
 }
 
 /** One `match_ups` row from a hydrated matchUp. `level` distinguishes a normal
@@ -513,7 +533,7 @@ function matchUpRow(
     draw_id: matchUp?.drawId ?? null,
     event_id: matchUp?.eventId ?? null,
     structure_id: matchUp?.structureId ?? null,
-    venue_id: matchUpVenueId(matchUp),
+    ...matchUpPlacement(matchUp),
     event_type: matchUp?.matchUpType ?? null,
     round_name: matchUp?.roundName ?? null,
     round_number: matchUp?.roundNumber ?? null,
@@ -541,7 +561,6 @@ function matchUpRow(
     // a per-matchUp scoring-format override (e.g. a best-of-5 final in a best-of-3
     // draw); null falls back to the draw/structure default at read time.
     match_up_format: matchUp?.matchUpFormat ?? null,
-    scheduled_date: matchUpScheduledDate(matchUp),
     published: ctx.published,
     embargo: ctx.embargo,
     schedule_embargo: ctx.scheduleEmbargo ?? null,
@@ -677,9 +696,7 @@ export function matchUpResultRow(
     match_up_status: matchUp?.matchUpStatus ?? null,
     winning_side: matchUp?.winningSide ?? null,
     score_string: winnerPerspectiveScore(matchUp),
-    scheduled_date: matchUpScheduledDate(matchUp),
-    // the schedule columns the flatten writes, so a schedule change through this row leaves none behind
-    venue_id: matchUpVenueId(matchUp),
+    ...matchUpPlacement(matchUp),
     // Progression edges ride the slim row too. Without them a MODIFY_MATCHUP that
     // REWIRES a matchUp (removeStructure stripping a loser feed) would update status and
     // score but silently leave a dangling `loser_match_up_id` pointing at a deleted row —

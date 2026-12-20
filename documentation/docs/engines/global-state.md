@@ -180,6 +180,10 @@ since the last `deleteNotices`. Through 7.x this member was named `getNotices`. 
 `getNotices` without `getPayloads` is refused with a message that says to rename it; the one-line fix is
 `getPayloads: getNotices`.
 
+Engine methods that compose a change on a working copy, such as automated positioning, suppress notices while they
+work and then put notifications back as they found them: a caller who disabled notifications before the call still has
+them disabled after it, and nothing is announced.
+
 `deleteNotice({ key, topic })` removes only the buffered notices with that `key` and, when a `topic` is given, of that
 topic; without a `topic`, every notice with the key. Every other notice stays. The engines pass a `topic` when they
 withdraw one kind of notice for an entity (the in-context notices of deleted matchUps), so a provider that also

@@ -6,12 +6,13 @@ import { validateTieFormat } from '@Validators/validateTieFormat';
 import { findDrawMatchUp } from '@Acquire/findDrawMatchUp';
 
 // constants and types
+import { DrawDefinition, Event, MatchUp, Structure, TieFormat, TieTallyDirective } from '@Types/tournamentTypes';
 import { INVALID_VALUES, MISSING_MATCHUP, MISSING_TIE_FORMAT } from '@Constants/errorConditionConstants';
-import { DrawDefinition, Event, MatchUp, Structure, TieFormat } from '@Types/tournamentTypes';
+import { ResultType, MatchUpsMap, PolicyDefinitions } from '@Types/factoryTypes';
 import type { GroupTieValues } from '@Helpers/tieFormats/getGroupValueGroups';
 import { completedMatchUpStatuses } from '@Constants/matchUpStatusConstants';
+import { POLICY_TYPE_ROUND_ROBIN_TALLY } from '@Constants/policyConstants';
 import type { HydratedMatchUp, HydratedSide } from '@Types/hydrated';
-import { ResultType, MatchUpsMap } from '@Types/factoryTypes';
 
 /**
  * Calculates the number of wins per side and winningSide. When provided with `sideAdjustments`
@@ -72,7 +73,6 @@ export function generateTieMatchUpScore(params: GenerateTieMatchUpScoreArgs): Ti
   const set: { side1Score: number; side2Score: number; winningSide?: number } = {
     side1Score: sideScores[0],
     side2Score: sideScores[1],
-    winningSide: undefined,
   };
   const scoreStringSide1 = sideScores.join(separator);
   const scoreStringSide2 = sideScores.slice().reverse().join(separator);
@@ -153,7 +153,7 @@ function determineWinningSide({
   matchUp,
 }: Pick<GenerateTieMatchUpScoreArgs, 'drawDefinition' | 'matchUpsMap' | 'matchUp'> & {
   sideScores: number[];
-  tieFormat: TieFormat & { winCriteria?: { tallyDirectives?: boolean } };
+  tieFormat: TieFormat;
 }) {
   if (!tieFormat?.winCriteria) return undefined;
 
@@ -170,6 +170,7 @@ function determineWinningSide({
 
   if (!winningSide && tallyDirectives) {
     winningSide = resolveTallyWinner({
+      tallyDirectives,
       drawDefinition,
       matchUpsMap,
       matchUp,
@@ -200,11 +201,38 @@ function resolveAggregateWinner(tieMatchUps: NonNullable<MatchUp['tieMatchUps']>
   return undefined;
 }
 
+/**
+ * What breaks a level total when a tie format's `tallyDirectives` is `true`: lines won, then sets, games and points
+ * won. Counts, not percentages: the two sides of one tie share every denominator, and a count is never rounded level.
+ */
+const TIE_TALLY_DEFAULT_DIRECTIVES: TieTallyDirective[] = [
+  { attribute: 'tieMatchUpsWon' },
+  { attribute: 'setsWon' },
+  { attribute: 'gamesWon' },
+  { attribute: 'pointsWon' },
+];
+
+/**
+ * The tally policy a level tie is read by: its own directives, in order, and nothing else. Head-to-head is off, since
+ * the tie has no winner for it to read. A stored value is read as it is, never refused here: an array supplies the
+ * directives (an entry that names no attribute is passed over, an empty array separates nobody), and any other value
+ * that switches the tally on is the fixed order.
+ */
+function tieTallyPolicy(tallyDirectives: unknown): PolicyDefinitions {
+  const directives = Array.isArray(tallyDirectives)
+    ? tallyDirectives.filter((directive) => typeof directive?.attribute === 'string')
+    : TIE_TALLY_DEFAULT_DIRECTIVES;
+  return {
+    [POLICY_TYPE_ROUND_ROBIN_TALLY]: { headToHead: { disabled: true }, tallyDirectives: directives },
+  };
+}
+
 function resolveTallyWinner({
+  tallyDirectives,
   drawDefinition,
   matchUpsMap,
   matchUp,
-}: Pick<GenerateTieMatchUpScoreArgs, 'drawDefinition' | 'matchUpsMap' | 'matchUp'>) {
+}: Pick<GenerateTieMatchUpScoreArgs, 'drawDefinition' | 'matchUpsMap' | 'matchUp'> & { tallyDirectives: unknown }) {
   const matchUpId = matchUp.matchUpId;
   // a tally needs the matchUp in context (its sides' participants). matchUpsMap.drawMatchUps is an array of stored
   // matchUps, so indexing it by matchUpId found nothing, or another matchUp for a numeric id; the draw resolves it
@@ -222,12 +250,18 @@ function resolveTallyWinner({
   if (!inContextMatchUp) return undefined;
 
   const { completedTieMatchUps, order } = tallyParticipantResults({
+    policyDefinitions: tieTallyPolicy(tallyDirectives),
     matchUps: [inContextMatchUp],
   });
 
   if (!completedTieMatchUps || !order?.length) return undefined;
 
-  const winningParticipantId = order[0].participantId;
+  // the sides are separated only when one of them holds first place alone: a shared place names no winner, so the tie
+  // stays level until a decision made outside the score is recorded for it
+  const leaders = order.filter(({ groupOrder }) => groupOrder === order[0].groupOrder);
+  if (leaders.length !== 1) return undefined;
+
+  const winningParticipantId = leaders[0].participantId;
   return inContextMatchUp.sides?.find(({ participantId }: HydratedSide) => participantId === winningParticipantId)
     ?.sideNumber;
 }

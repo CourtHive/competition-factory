@@ -6,8 +6,6 @@ import { withdrawUndeliveredByeOrigins } from './withdrawUndeliveredByeOrigins';
 import { modifyMatchUpNotice } from '@Mutate/notifications/drawNotifications';
 import { withdrawAwardsToEmptiedSeats } from './withdrawAwardsToEmptiedSeats';
 import { removeOnwardLoserPlacements } from './removeOnwardLoserPlacements';
-import { withdrawPendingCarrier } from './withdrawPendingCarrier';
-import { getMatchUpsMap } from '@Query/matchUps/getMatchUpsMap';
 import { findStructure } from '@Acquire/findStructure';
 import { clearDrawPosition } from './positionClear';
 import { isDoubleExit } from '@Validators/isExit';
@@ -132,7 +130,8 @@ export function removeDirectedLoser({
   // COMPASS 16/14 21034311 policy off: `West|2|1`'s winner was replaced by a carrier, the double walkover met nobody to
   // take back in `Southwest|1|1`, and the carrier stayed in a seat its feeder no longer sends anybody to).
   if (clearedDrawPositions.length && !isDoubleExit(sourceMatchUpStatus)) {
-    const withdrawn = withdrawAwardsToEmptiedSeats({
+    withdrawAwardsToEmptiedSeats({
+      removeLoser: removeDirectedLoser,
       positionAssignments: positionAssignments ?? [],
       clearedDrawPositions,
       tournamentRecord,
@@ -141,19 +140,6 @@ export function removeDirectedLoser({
       structureId,
       event,
     });
-    const resolvedMap = withdrawn.length ? (matchUpsMap ?? getMatchUpsMap({ drawDefinition })) : undefined;
-    if (resolvedMap) {
-      for (const matchUp of withdrawn) {
-        withdrawPendingCarrier({
-          removeLoser: removeDirectedLoser,
-          matchUpsMap: resolvedMap,
-          tournamentRecord,
-          drawDefinition,
-          matchUp,
-          event,
-        });
-      }
-    }
   }
 
   // A BYE matchUp whose participant seat was just emptied has delivered nothing, so the BYE origin it gave the side it

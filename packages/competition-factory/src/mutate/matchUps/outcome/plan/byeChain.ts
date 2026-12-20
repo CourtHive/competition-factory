@@ -5,7 +5,7 @@ import { currentReceiptKey, keyDirectLoserReceipt } from '@Query/matchUps/exitRe
 import { matchUpsOf, positionAssignmentsOf } from '@Helpers/drawTopology/structureMembers';
 import { isLuckyBasedDraw } from '@Query/drawDefinition/isLuckyBasedDraw';
 import { indexed, lowerFirst, onwardFrom, sideOf } from './planShared';
-import { toBePlayed } from '@Fixtures/scoring/outcomes/toBePlayed';
+import { blankScore } from '@Mutate/matchUps/outcome/plan/planShared';
 import { positionTargets } from '@Query/matchUp/positionTargets';
 import { plannedWinnerReceipt } from './producedTarget';
 import { findStructure } from '@Acquire/findStructure';
@@ -291,6 +291,7 @@ function byeChainProgram(
   chain: { levels: CarryLevel[]; bounded: boolean } | undefined,
   announced: boolean,
   doubled?: boolean,
+  heldNext?: HeldAward['next'],
 ): ByeChain | undefined {
   const planned: ByeChain = { assigns: [], writes: [], matchUpIds: [] };
   let seat = first;
@@ -300,6 +301,7 @@ function byeChainProgram(
     const step = byeStep(view, seat, {
       namesEvent: index === 0 && announced,
       besideBye: beside,
+      heldNext,
     });
     if (!step) return undefined;
     planned.assigns.unshift(step.assign);
@@ -331,7 +333,9 @@ function byeStep(
   {
     namesEvent,
     besideBye,
+    heldNext,
   }: {
+    heldNext?: HeldAward['next'];
     namesEvent: boolean;
     besideBye: boolean;
   },
@@ -345,7 +349,7 @@ function byeStep(
   if (entry.winnerMatchUpId && !winner) return undefined;
   // assignDrawPositionBye advances through a winner only within this structure; a winner link sends nothing.
   const sends = !!opposite.length && winner?.structureId === entry.structureId && !besideBye;
-  const direct = sends ? onwardFrom(view, entry, opposite[0]) : undefined;
+  const direct = sends ? onwardFrom(view, entry, opposite[0], { heldNext }) : undefined;
   // a next matchUp a BYE already: the position goes into it and through it; no `onward` is named for it, so a later
   // chain touching either matchUp is refused as an overlap
   const passed = sends && !direct ? throughHeldBye(view, entry, opposite[0]) : undefined;
@@ -653,7 +657,13 @@ function ownSeat(
   }
   const { seat } = frame;
   if (!cursor || !seat.linked) return {};
-  if (seat.linkCondition || !seat.at) return undefined;
+  if (!seat.at) return undefined;
+  if (seat.linkCondition) {
+    // A first-match loser can reserve the feed seat on this cursor. Correcting a dual can also
+    // require removal of the departing team's lineup, even when the rebuilt source looks open.
+    if (seat.linkCondition !== FIRST_MATCHUP || !seat.fed || seat.opponentBye) return undefined;
+    if (view.isTeam || view.line || view.matchUpTieId || view.existing.collectionId) return undefined;
+  }
   const own = byeService(atCursor(view, cursor.working), cursor.working, seat.at, true);
   if (own) return { own };
   return cursor.failed ? false : undefined;
@@ -669,7 +679,9 @@ function unfillableSeat(
   cursor: SeatCursor | undefined,
   project?: ProjectOutcome,
 ): ByeChain | false | undefined {
-  if (service === 'held') return unfillableByeChain(view, entry);
+  // The held exit awards its opponent first. If the BYE advances into the same matchUp,
+  // add to the positions that award left there, even when the receiver started empty.
+  if (service === 'held') return unfillableByeChain(view, entry, undefined, seats.heldLoser?.onward?.awarded?.next);
   if (!cursor) return projectedUnfillable(view, entry, seats, frame, project);
   const selected = view.targets.winnerLoserSeat;
   if (
@@ -859,6 +871,7 @@ export function unfillableByeChain(
     seat: view.targets.winnerLoserSeat,
     levels: view.targets.byeLevels?.unfillable,
   },
+  heldNext?: HeldAward['next'],
 ): ByeChain | undefined {
   const unfillable = from.seat;
   // v1 places this BYE behind a FIRST_MATCHUP link too (`advanceByeToLoserMatchUp` asks no condition): nobody loses here
@@ -874,7 +887,7 @@ export function unfillableByeChain(
   if (!record || Object.keys(record.sideExitProvenance ?? {}).length) return undefined;
   const { structureId, drawPosition, matchUpId } = unfillable;
   const first = { structureId, drawPosition, matchUpId };
-  return byeChain(view, first, from.levels, false, standing);
+  return byeChain(view, first, from.levels, false, standing, heldNext);
 }
 
 // The held exit's landing readers (`heldLoser`, `heldLanding`, `heldAward`, `heldBeyond`) are kept apart from the
@@ -1021,7 +1034,7 @@ function heldBeyondOps(
       matchUpStatus: status === DOUBLE_DEFAULT ? DEFAULTED : WALKOVER,
       inContextBare: true,
       resetsScore: true,
-      score: toBePlayed.score,
+      score: blankScore(),
     },
     ...(provenance ? [{ op: 'mergeSideExitProvenance' as const, matchUpId, provenance }] : []),
     { op: 'stampUpdatedAt', entity: 'matchUp', id: matchUpId },
@@ -1037,7 +1050,6 @@ function heldLoserOps(view: OutcomeView, frame: SeatFrame, held: HeldLoser): Out
       matchUpStatus: status,
       exitingSideNumber,
     });
-  const blank = toBePlayed.score;
   let previousFeederId: string | undefined;
   const write = (
     matchUpId: string,
@@ -1058,7 +1070,7 @@ function heldLoserOps(view: OutcomeView, frame: SeatFrame, held: HeldLoser): Out
         ...(awarded ? { winningSide: (3 - side) as 1 | 2 } : {}),
         announcesContext: false,
         resetsScore: true,
-        score: blank,
+        score: blankScore(),
       },
       ...(provenance ? [{ op: 'mergeSideExitProvenance' as const, matchUpId, provenance }] : []),
       { op: 'stampUpdatedAt', entity: 'matchUp', id: matchUpId },
@@ -1076,6 +1088,7 @@ function heldLoserOps(view: OutcomeView, frame: SeatFrame, held: HeldLoser): Out
             op: 'setMatchUpDrawPositions' as const,
             matchUpId: held.onward.awarded.next.matchUpId,
             drawPositions: held.onward.awarded.next.drawPositions,
+            placesAwardee: true as const,
             advancesThroughBye: true as const,
             announcesEvent: true as const,
           },
@@ -1167,7 +1180,7 @@ export function producedLoserOps(
       matchUpId: produced.matchUpId,
       matchUpStatus,
       ...(produced.opponentHeld ? { winningSide: (3 - produced.seatSide) as 1 | 2 } : {}),
-      ...(matchUpStatus === WALKOVER ? { resetsScore: true, score: toBePlayed.score } : {}),
+      ...(matchUpStatus === WALKOVER ? { resetsScore: true, score: blankScore() } : {}),
     },
     ...(provenance ? [{ op: 'mergeSideExitProvenance' as const, matchUpId: produced.matchUpId, provenance }] : []),
     { op: 'stampUpdatedAt', entity: 'matchUp', id: produced.matchUpId },

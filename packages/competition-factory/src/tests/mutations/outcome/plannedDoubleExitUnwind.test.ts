@@ -183,8 +183,8 @@ it.each([
   ['past a convergence', SINGLE_ELIMINATION, true, PAST_CONVERGENCE, 1],
   ['past a convergence', SINGLE_ELIMINATION, false, PAST_CONVERGENCE, 1],
   ['past a convergence', FEED_IN_CHAMPIONSHIP, true, PAST_CONVERGENCE, 1],
-  // CONTROLS: the loser's side of these unwinds is not planned
-  ['the next round', FEED_IN_CHAMPIONSHIP, false, NEXT, 0],
+  // A clear keeps the standing feed BYE. Giving the double exit a winner still needs the old writer.
+  ['the next round', FEED_IN_CHAMPIONSHIP, false, NEXT, 1],
   ['past a convergence', FEED_IN_CHAMPIONSHIP, false, PAST_CONVERGENCE, 0],
 ])('a waiting exit %s: %s, doubleExitPropagateBye %s', (_, drawType, policy, { exits, waiting }, planned) => {
   for (const doubleExit of [DOUBLE_WALKOVER, DOUBLE_DEFAULT])
@@ -214,8 +214,8 @@ it.each([
   [FIRST_MATCH_LOSER_CONSOLATION, 16, [1, 2, 3, 4], true],
   [FIRST_MATCH_LOSER_CONSOLATION, 32, [1, 2, 3, 4, 5, 6, 7, 8], true],
   [MODIFIED_FEED_IN_CHAMPIONSHIP, 16, [1, 2, 7, 8], true],
-  // CONTROLS: the matchUp opened sends its loser on; a participant's position stands where the BYE went
-  [COMPASS, 16, [1, 2], false],
+  [COMPASS, 16, [1, 2], true],
+  // A participant's position stands where the BYE went.
   [MODIFIED_FEED_IN_CHAMPIONSHIP, 16, [1, 2, 3, 4], false],
 ])('a seat freed beside a BYE: %s of %s, double exits at %j', (drawType, drawSize, exits, planned) => {
   for (const doubleExit of [DOUBLE_WALKOVER, DOUBLE_DEFAULT]) {

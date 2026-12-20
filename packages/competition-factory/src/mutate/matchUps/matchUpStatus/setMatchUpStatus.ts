@@ -35,7 +35,9 @@ import { isPartialDualScore } from '@Scoring/analysis/isPartialDualScore';
 import { tiebreakPointsWarnings } from '@Scoring/analysis/validateScore';
 import { getMatchUpFormat } from '@Query/hierarchical/getMatchUpFormat';
 import { dualTeams } from '@Mutate/matchUps/score/clearDualLineResults';
+import { outcomeSnapshot } from '@Query/outcomeAccount/outcomeSnapshot';
 import { annotateScoreSets } from '@Query/matchUps/addMatchUpContext';
+import { outcomeAccount } from '@Query/outcomeAccount/outcomeAccount';
 import { decideOutcomeV2 } from '@Mutate/matchUps/outcome/decide';
 import { decorateResult } from '@Functions/global/decorateResult';
 import { getMatchUpsMap } from '@Query/matchUps/getMatchUpsMap';
@@ -49,7 +51,7 @@ import { replayedDraws } from '@Tools/replayedDraws';
 import { makeDeepCopy } from '@Tools/makeDeepCopy';
 import { isDoubleExit } from '@Validators/isExit';
 import { findPolicy } from '@Acquire/findPolicy';
-import { cloneState } from '@Tools/cloneState';
+import { cloneData, cloneState } from '@Tools/cloneState';
 import { findEvent } from '@Acquire/findEvent';
 import { isString } from '@Tools/objects';
 import {
@@ -115,6 +117,11 @@ type SetMatchUpStatusArgs = {
   notes?: string;
   event?: Event;
   outcome?: MatchUpOutcome;
+  /**
+   * Add `outcomeAccount` to a successful result: what the call changed in the draw, as events with their causes.
+   * Pass it to `describeOutcome` for the same account in words.
+   */
+  returnOutcomeAccount?: boolean;
   /** private to the bulk writers: what to return, unwritten, for a call v2 neither refuses nor owns */
   bound?: { unowned: ResultType };
 };
@@ -161,15 +168,44 @@ export function setMatchUpStatus(params: SetMatchUpStatusArgs) {
   const drawCheck = checkRequiredParameters(params, [{ [DRAW_DEFINITION]: true }]);
   if (drawCheck.error) return drawCheck;
 
+  // read before the write only when asked: the account compares this reading with one taken after
+  const before = params.returnOutcomeAccount ? accountReading(params) : undefined;
+
+  let result: ResultType;
   if (params.force === true) {
     const { tournamentRecord, drawDefinition, event, matchUpId } = params;
-    return forceProvenanceWrite({
+    result = forceProvenanceWrite({
       records: { tournamentRecord, drawDefinition, event, tournamentRecords },
       matchUpId,
       run: (records) => setResolvedMatchUpStatus({ ...params, ...records }, resolveTournamentRecords(records)),
     });
+  } else {
+    result = setResolvedMatchUpStatus(params, tournamentRecords);
   }
-  return setResolvedMatchUpStatus(params, tournamentRecords);
+
+  // A refusal can name a stored matchUp directly or through a copy mapped back to the record.
+  // Detach the whole context together so references within it still agree.
+  if (result.error && result.context?.matchUp) return { ...result, context: cloneData(result.context) };
+  if (!before || !result.success) return result;
+
+  const { matchUpId, drawId, outcome } = params;
+  const request = {
+    matchUpId,
+    ...(drawId ? { drawId } : {}),
+    ...(outcome?.matchUpStatus ? { matchUpStatus: outcome.matchUpStatus } : {}),
+    ...(outcome?.winningSide ? { winningSide: outcome.winningSide } : {}),
+  };
+  return { ...result, outcomeAccount: outcomeAccount({ before, after: accountReading(params), request }) };
+}
+
+/** the draw as stored now, found again from the record so a reading never follows a stale reference */
+function accountReading({ tournamentRecord, drawDefinition, event }: SetMatchUpStatusArgs) {
+  const found = tournamentRecord ? findEvent({ tournamentRecord, drawId: drawDefinition.drawId }) : undefined;
+  return outcomeSnapshot({
+    drawDefinition: found?.drawDefinition ?? drawDefinition,
+    event: found?.event ?? event,
+    tournamentRecord,
+  });
 }
 
 /** the score domain a call's scores are checked against: the draw's competitionProfile, else the scoring policy */

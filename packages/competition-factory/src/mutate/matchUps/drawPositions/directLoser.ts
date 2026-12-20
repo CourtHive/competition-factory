@@ -2,6 +2,7 @@ import { removeLineUpSubstitutions } from '@Mutate/drawDefinitions/removeLineUpS
 import { assignDrawPositionBye } from '@Mutate/matchUps/drawPositions/assignDrawPositionBye';
 import { assignDrawPosition } from '@Mutate/matchUps/drawPositions/positionAssignment';
 import { structureAssignedDrawPositions } from '@Query/drawDefinition/positionsGetter';
+import { getSeatedSideNumber } from '@Mutate/matchUps/lineUps/getSeatedSideNumber';
 import { relabelLoserExit } from '@Mutate/matchUps/drawPositions/relabelLoserExit';
 import { assignSeed } from '@Mutate/drawDefinitions/entryGovernor/seedAssignment';
 import { getAllStructureMatchUps } from '@Query/matchUps/getAllStructureMatchUps';
@@ -47,7 +48,6 @@ type DirectLoserArgs = {
   propagateExitStatus?: boolean;
   loserMatchUp: HydratedMatchUp;
   drawDefinition: DrawDefinition;
-  sharesWinnerTarget?: boolean;
   tournamentRecord?: Tournament;
   sourceWinningSide?: number;
   loserDrawPosition?: number;
@@ -69,7 +69,6 @@ export function directLoser(params: DirectLoserArgs): ResultType {
     sourceMatchUpStatus,
     loserDrawPosition,
     tournamentRecord,
-    sharesWinnerTarget,
     loserTargetLink,
     drawDefinition,
     loserMatchUp,
@@ -266,7 +265,8 @@ export function directLoser(params: DirectLoserArgs): ResultType {
   });
 
   propagateLoserLineUp({
-    sharesWinnerTarget,
+    loserParticipantId,
+    targetStructureId,
     projectedWinningSide,
     tournamentRecord,
     drawDefinition,
@@ -468,7 +468,8 @@ function propagateLoserSeed({
 }
 
 export function propagateLoserLineUp({
-  sharesWinnerTarget,
+  loserParticipantId,
+  targetStructureId,
   projectedWinningSide,
   tournamentRecord,
   drawDefinition,
@@ -482,7 +483,8 @@ export function propagateLoserLineUp({
   loserMatchUp: MatchUp & { eventId?: string };
   projectedWinningSide?: number;
   drawDefinition: DrawDefinition;
-  sharesWinnerTarget?: boolean;
+  loserParticipantId?: string;
+  targetStructureId: string;
   tournamentRecord?: Tournament;
   dualMatchUp?: MatchUp;
   stack?: string;
@@ -491,24 +493,24 @@ export function propagateLoserLineUp({
   if (!dualMatchUp || !projectedWinningSide) return;
 
   const side = dualMatchUp.sides?.find((side: Side) => side.sideNumber === 3 - projectedWinningSide);
-  if (!side?.lineUp) return;
+  if (!Array.isArray(side?.lineUp)) return;
 
-  const { roundNumber, eventId } = loserMatchUp;
-  const { roundPosition } = dualMatchUp;
-  // IN A DECIDER THE LOSER SITS SECOND. The first-round reckoning below is a consolation feed's, where each source
-  // matchUp owns one side; a final sends BOTH its sides to its Decider, and reckoned so its loser's line-up landed on
-  // side 1, over the winner's (rendered, Team 3 stood on side 1 holding Team 8's line-up).
-  // a first-round consolation side is reckoned from the dual's roundPosition: without one it is unknown
-  if (roundNumber === 1 && !sharesWinnerTarget && typeof roundPosition !== 'number') return;
-  // a first-round dual with no roundPosition got here only where the side is not reckoned from it (`sharesWinnerTarget`)
-  const consolationSide = roundNumber === 1 && typeof roundPosition === 'number' ? 2 - (roundPosition % 2) : 1;
-  const targetSideNumber = sharesWinnerTarget ? 2 : consolationSide;
-
+  const { eventId } = loserMatchUp;
   const targetMatchUp = matchUpsMap?.drawMatchUps?.find(
     ({ matchUpId }: MatchUp) => matchUpId === loserMatchUp.matchUpId,
   );
 
   if (!targetMatchUp) return;
+
+  // A deciding line carries the dual's losing lineup after placement. Two links from
+  // different structures can have the same source roundPosition and fill either side first.
+  const targetSideNumber = getSeatedSideNumber({
+    participantId: loserParticipantId,
+    structureId: targetStructureId,
+    matchUp: targetMatchUp,
+    drawDefinition,
+  });
+  if (!targetSideNumber) return;
 
   const updatedSides = [1, 2].map((sideNumber) => {
     const existingSide = targetMatchUp.sides?.find((s: Side) => s.sideNumber === sideNumber) ?? {};

@@ -226,8 +226,8 @@ importers:
         specifier: link:../packages/competition-factory
         version: link:../packages/competition-factory
       courthive-components:
-        specifier: 8.3.0
-        version: 8.3.0(@tiptap/pm@3.35.2)(competition-factory@packages+competition-factory)(leaflet@1.9.4)
+        specifier: 8.5.0
+        version: 8.5.0(@tiptap/pm@3.35.2)(competition-factory@packages+competition-factory)(leaflet@1.9.4)
       leaflet:
         specifier: ^1.9.4
         version: 1.9.4
@@ -2814,8 +2814,8 @@ packages:
       typescript:
         optional: true
 
-  courthive-components@8.3.0:
-    resolution: {integrity: sha512-upA6jSChRf750d36L4+9M4GIWJCJ98DyV+yuzNZYq1DIk/KmzDaMa8qnVAC0S82aUe5xdiMPutxpNI4emReRVA==}
+  courthive-components@8.5.0:
+    resolution: {integrity: sha512-7g+FZHrNjxGlTPaL+UVFrcl4BBeqYqN8hLvnMJD6Ji9SOuek3SVd+FVUQN//K7RCQM0r7Ut+fUFYCvdKmu0g6w==}
     engines: {node: '>=24'}
     peerDependencies:
       competition-factory: ^8.0.0
@@ -10071,7 +10071,7 @@ snapshots:
     optionalDependencies:
       typescript: 6.0.3
 
-  courthive-components@8.3.0(@tiptap/pm@3.35.2)(competition-factory@packages+competition-factory)(leaflet@1.9.4):
+  courthive-components@8.5.0(@tiptap/pm@3.35.2)(competition-factory@packages+competition-factory)(leaflet@1.9.4):
     dependencies:
       '@tiptap/core': 3.35.2(@tiptap/pm@3.35.2)
       '@tiptap/extension-color': 3.35.2(@tiptap/extension-text-style@3.35.2(@tiptap/core@3.35.2(@tiptap/pm@3.35.2)))

@@ -12,6 +12,9 @@ const query = (method = 'matchUpActions', drawId = 'D1', eventId = 'E1') => ({
 describe('query footprints — same load shape, independent query declarations', () => {
   it.each(Object.keys(queryFootprints))('declares %s only as a known query', (method) => {
     expect(methodKinds[method]).toBe('query');
+  });
+
+  it.each(['matchUpActions', 'positionActions'])('declares %s on its event and every participant', (method) => {
     expect(getQueryFootprint({ methods: [query(method)] })).toEqual({
       tournament: false,
       shards: ['shell', 'draw', 'eventDraws', 'participants'],
@@ -19,6 +22,20 @@ describe('query footprints — same load shape, independent query declarations',
       eventIds: ['E1'],
       wholeRecordMethods: [],
     });
+  });
+
+  it('declares allDrawMatchUps on its draw and every participant, and needs the drawId', () => {
+    expect(
+      getQueryFootprint({ methods: [{ method: 'allDrawMatchUps', params: { drawId: 'D1', inContext: true } }] }),
+    ).toEqual({
+      tournament: false,
+      shards: ['shell', 'draw', 'participants'],
+      drawIds: ['D1'],
+      eventIds: [],
+      wholeRecordMethods: [],
+    });
+    for (const params of [{}, { eventId: 'E1' }, { drawId: '' }, { drawId: 1 }])
+      expect(getQueryFootprint({ methods: [{ method: 'allDrawMatchUps', params }] }).tournament).toBe(true);
   });
 
   it('unions a batch across draws and events without duplicating shards', () => {

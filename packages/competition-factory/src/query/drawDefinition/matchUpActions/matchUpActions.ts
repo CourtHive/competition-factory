@@ -36,8 +36,8 @@ import { POLICY_TYPE_MATCHUP_ACTIONS, POLICY_TYPE_POSITION_ACTIONS } from '@Cons
 import { MatchUpsMap, PolicyDefinitions, TournamentRecords, ResultType } from '@Types/factoryTypes';
 import POLICY_MATCHUP_ACTIONS_DEFAULT from '@Fixtures/policies/POLICY_MATCHUP_ACTIONS_DEFAULT';
 import { ADD_PENALTY, ADD_PENALTY_METHOD } from '@Constants/positionActionConstants';
-import { SUCCESS } from '@Constants/resultConstants';
 import type { HydratedMatchUp, HydratedSide } from '@Types/hydrated';
+import { SUCCESS } from '@Constants/resultConstants';
 import type {
   DrawDefinition,
   Event,
@@ -77,6 +77,7 @@ import {
 
 type MatchUpActionsArgs = {
   operatorAudience?: 'recorder' | 'director';
+  includeCheckIn?: boolean;
   inContextDrawMatchUps?: HydratedMatchUp[];
   tournamentParticipants?: Participant[];
   tournamentRecords?: TournamentRecords;
@@ -209,6 +210,7 @@ export function matchUpActions(params?: MatchUpActionsArgs): ResultType & {
           validActions,
           inContextDrawMatchUps ?? [],
           tournamentRecord.venues,
+          params.includeCheckIn,
         )
       : { validActions, isByeMatchUp };
 
@@ -260,6 +262,7 @@ export function matchUpActions(params?: MatchUpActionsArgs): ResultType & {
       validActions,
       inContextDrawMatchUps ?? [],
       tournamentRecord.venues,
+      params.includeCheckIn,
     );
   return { structureIsComplete, validActions, isDoubleExit, ...SUCCESS };
 }

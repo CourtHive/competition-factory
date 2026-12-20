@@ -1,5 +1,4 @@
 import { topLevelStructureId } from '@Mutate/notifications/drawNotifications';
-import { toBePlayed } from '@Fixtures/scoring/outcomes/toBePlayed';
 import { isAnyExit, isDoubleExit } from '@Validators/isExit';
 import { holdsReasons } from '../reasons';
 
@@ -543,7 +542,8 @@ export function pairedFeeder(
 export const carriedStatus = (status?: string): MatchUpStatusUnion => (status === DEFAULTED ? DEFAULTED : WALKOVER);
 
 /** the first reason this call is not a local write or first direction, or undefined when it is */
-export const blankScore = (): Score => toBePlayed.score;
+/** A blank score of its own: no two matchUps share one. */
+export const blankScore = (): Score => ({ scoreStringSide1: '', scoreStringSide2: '' });
 export const scoreless = (matchUp: HydratedMatchUp) =>
   !matchUp.score?.scoreStringSide1 && !matchUp.score?.scoreStringSide2 && !matchUp.score?.sets?.length;
 export const unplaced = (matchUp: HydratedMatchUp) => !(matchUp.drawPositions ?? []).some(Boolean);

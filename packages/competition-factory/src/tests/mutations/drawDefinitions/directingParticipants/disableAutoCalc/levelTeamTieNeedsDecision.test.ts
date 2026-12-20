@@ -232,7 +232,7 @@ describe('a level total its tally directives decide', () => {
     const tieFormat: any = structuredClone(INTENNSE_2026_FORMAT);
     tieFormat.winCriteria = {
       ...tieFormat.winCriteria,
-      tallyDirectives: [{ attribute: 'matchUpsPct', idsFilter: false }],
+      tallyDirectives: [{ attribute: 'tieMatchUpsWon' }],
     };
     const {
       drawIds: [drawId],
@@ -272,6 +272,40 @@ describe('a level total its tally directives decide', () => {
     const after = readTie(tie);
     expect(after.score.sets[0]).toMatchObject({ side1Score: 142, side2Score: 142 });
     expect(after).toMatchObject({ matchUpStatus: COMPLETED, winningSide: 1 });
+  });
+
+  // the side with two lines wins, whichever lines they are and whichever side it is
+  it.each([
+    [1, [1, -2, 1]],
+    [1, [-2, 1, 1]],
+    [2, [-1, -1, 2]],
+    [2, [2, -1, -1]],
+    [2, [-1, 2, -1]],
+  ])('goes to side %s, who won two lines to one (%j)', (winningSide, deltas) => {
+    const after = readTie(directedTie(deltas));
+    expect(after.score.sets[0]).toMatchObject({ side1Score: 142, side2Score: 142 });
+    expect(after).toMatchObject({ matchUpStatus: COMPLETED, winningSide });
+  });
+
+  // a line each: the lines name nobody, so the tie waits for a recorded decision
+  it.each([[[1, -1]], [[-1, 1]]])('stays level when the lines are level too (%j)', (deltas) => {
+    const tie = directedTie(deltas);
+    const after = readTie(tie);
+    expect(after.score.sets[0]).toMatchObject({ side1Score: 141, side2Score: 141 });
+    expect(after.winningSide).toBeUndefined();
+    expect(after.matchUpStatus).toEqual(IN_PROGRESS);
+    const params = { matchUpId: tie.matchUpId, drawId: tie.drawId };
+    let result: any = tournamentEngine.setMatchUpStatus({
+      ...params,
+      outcome: { matchUpStatus: COMPLETED, winningSide: 1 },
+    });
+    expect(result.error).toEqual(INVALID_SCORE);
+    result = tournamentEngine.setMatchUpStatus({
+      ...params,
+      outcome: { matchUpStatus: COMPLETED, winningSide: 2, score: { overtime: decision } },
+    });
+    expect(result.success).toEqual(true);
+    expect(readTie(tie)).toMatchObject({ matchUpStatus: COMPLETED, winningSide: 2 });
   });
 
   // the last line played is the one that levels the aggregate: won by side 2, or itself level

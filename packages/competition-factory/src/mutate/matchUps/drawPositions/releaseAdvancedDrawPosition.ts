@@ -262,7 +262,7 @@ export function releaseAdvancedDrawPosition({
     // No exit has a winningSide until a participant arrives. Its award was read off the participant who stood in
     // this seat, so with the seat empty again the award goes with them; the exit stands, pending.
     if (heldOpenForArrival) {
-      matchUp.winningSide = undefined;
+      delete matchUp.winningSide;
       withdrawnAwards.push(matchUp.matchUpId);
     }
 

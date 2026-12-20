@@ -978,6 +978,10 @@ A group is complete when every meeting has a result, so a double round robin and
 (`excludeMatchUpStatuses`) complete, and their order is written as `groupOrder`. Before the standings engine, they
 only ever received `provisionalOrder`.
 
+A meeting that holds a BYE is not a meeting to be played, in a TEAM group as in any other: a group with a BYE is
+complete once its other meetings have results, its stored tallies carry `groupOrder` and `rankOrder`, and playoff
+positioning places every finisher.
+
 ### groupTotalGamesPlayed / groupTotalSetsPlayed
 
 **Purpose:** Use total group games/sets as denominator for percentage calculations.

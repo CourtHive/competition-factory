@@ -190,6 +190,7 @@ export type FactoryEngineMethod =
   | 'deleteVenue'
   | 'deleteVenues'
   | 'deriveRailSegments'
+  | 'describeOutcome'
   | 'destroyPairEntries'
   | 'destroyPairEntry'
   | 'devContext'
@@ -1010,6 +1011,7 @@ export const FACTORY_ENGINE_METHODS: readonly FactoryEngineMethod[] = [
   'deleteVenue',
   'deleteVenues',
   'deriveRailSegments',
+  'describeOutcome',
   'destroyPairEntries',
   'destroyPairEntry',
   'devContext',
