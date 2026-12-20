@@ -1,6 +1,9 @@
-import { expectRecordedWhole, playCall, prepareCall } from '@Tests/testHarness/outcome/recordedCallHarness';
 import { POLICY_COMPETITION_PRESSURE } from '@Fixtures/policies/POLICY_COMPETITION_PRESSURE';
+import { playCall, prepareCall } from '@Tests/testHarness/outcome/recordedCallHarness';
+import { setMatchUpStatus } from '@Mutate/matchUps/matchUpStatus/setMatchUpStatus';
+import * as recording from '@Mutate/matchUps/outcome/plan/recordedCall';
 import { setSubscriptions } from '@Global/state/globalState';
+import * as decision from '@Mutate/matchUps/outcome/decide';
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import tournamentEngine from '@Engines/syncEngine';
@@ -25,33 +28,13 @@ vi.mock('@Mutate/matchUps/matchUpStatus/setMatchUpState', async (importOriginal)
   };
 });
 
-// CONTROL: with `refuse` set no recording is made, and the call's answer is the abstention its planners returned
-const recorder = vi.hoisted(() => ({ refuse: false }));
-vi.mock('@Mutate/matchUps/outcome/plan/recordedCall', async (original) => {
-  const actual = await original<typeof import('@Mutate/matchUps/outcome/plan/recordedCall')>();
-  const recordWholeCall: typeof actual.recordWholeCall = (args) =>
-    recorder.refuse ? undefined : actual.recordWholeCall(args);
-  return { ...actual, recordWholeCall };
-});
-
 afterEach(() => {
-  recorder.refuse = false;
-
+  vi.restoreAllMocks();
   setSubscriptions({ subscriptions: {} });
   setClock();
 });
 
-/**
- * A RESULT UNDER A PER-MATCHUP COMPETITION POLICY IS RECORDED WHOLE (`competition`, `outcome/plan.ts`
- * `RECORDED_WHOLE`).
- *
- * Where a competition policy is processed per matchUp, v1's score write brings the draw's stored competition state up
- * to date (`processCompetitionMatchUp`: the state re-derived from every result of the draw, ratings and their history
- * among it) and announces the draw for it (`announceDrawChange`). The state is the draw's own field
- * (`competitionState`, or its extension), so it is in the recording: `replaceDrawState`, and the draw notice among the
- * recorded notices. Nothing is written outside the draw.
- */
-
+/** The same competition policy must update ratings and history after a native outcome. */
 const MATCH_UP_FORMAT = 'SET1-S:6/TB7';
 const won = (winningSide: 1 | 2) =>
   mocksEngine.generateOutcomeFromScoreString({ matchUpFormat: MATCH_UP_FORMAT, scoreString: '6-1', winningSide })
@@ -88,23 +71,56 @@ const competition = (before: (1 | 2)[], call: 1 | 2) => () => {
   return { drawId: 'd', matchUpId, outcome: won(call) };
 };
 
-const states = (record: string) =>
-  JSON.stringify(
-    JSON.parse(record).events[0].drawDefinitions[0].competitionState ??
-      JSON.parse(record).events[0].drawDefinitions[0].extensions,
-  );
+const states = (record: string) => {
+  const draw = JSON.parse(record).events[0].drawDefinitions[0];
+  return draw.competitionState ?? draw.extensions;
+};
 
-describe('a result under a per-matchUp competition policy is recorded whole', () => {
+describe('native results under a per-matchUp competition policy', () => {
+  it('a direct correction uses one instant for the result and ratings', () => {
+    const call = prepareCall(competition([1], 2));
+    const live = vi.spyOn(decision, 'decideOutcomeV2').mockReturnValue({});
+    const reference = playCall(call);
+    live.mockRestore();
+    setSubscriptions({ subscriptions: {} });
+
+    const { prepared: tournamentRecord, params } = call;
+    const event = tournamentRecord.events![0];
+    const drawDefinition = event.drawDefinitions![0];
+    const record = vi.spyOn(recording, 'recordWholeCall');
+    const clock = vi.fn(() => '2026-10-25T00:01:00.000Z');
+    setClock(clock);
+    const result = setMatchUpStatus({
+      ...params,
+      matchUpId: String(params.matchUpId),
+      tournamentRecord,
+      drawDefinition,
+      event,
+    });
+
+    expect(result.success).toBe(true);
+    expect(record).not.toHaveBeenCalled();
+    expect(clock).toHaveBeenCalledTimes(1);
+    expect(states(JSON.stringify(tournamentRecord))).toStrictEqual(states(reference.record));
+  });
+
   it.each([
     ['a first result', [], 1],
     ['a result entered again', [1], 1],
     ['a result corrected to the other side', [1], 2],
   ] as [string, (1 | 2)[], 1 | 2][])('%s', (_label, before, call) => {
     const prepared = prepareCall(competition(before, call));
-    const v1 = expectRecordedWhole(prepared, 'competition', recorder);
-    // CONTROL: v1's write changed the stored competition state
-    expect(states(v1.record)).not.toEqual(states(JSON.stringify(prepared.prepared)));
-    // ...and v2 leaves the state v1 leaves
-    expect(states(playCall(prepared).record)).toEqual(states(v1.record));
+    const live = vi.spyOn(decision, 'decideOutcomeV2').mockReturnValue({});
+    const reference = playCall(prepared);
+    live.mockRestore();
+    expect(reference.v1Writes).toBeGreaterThan(0);
+    expect(states(reference.record)).not.toEqual(states(JSON.stringify(prepared.prepared)));
+
+    const record = vi.spyOn(recording, 'recordWholeCall');
+    const native = playCall(prepared);
+    expect(native.result.success).toBe(true);
+    expect(native.v1Writes).toBe(0);
+    expect(record).not.toHaveBeenCalled();
+    expect(states(native.record)).toEqual(states(reference.record));
   });
 });

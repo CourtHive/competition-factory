@@ -1,12 +1,12 @@
-import { matchUpsOf } from '@Helpers/drawTopology/structureMembers';
-import { defined } from '@Tests/helpers/defined';
-import { setMatchUpStatus } from '@Mutate/matchUps/matchUpStatus/setMatchUpStatus';
-import { notifySubscribers } from '@Global/state/notifySubscribers';
 import { generateOutcomeFromScoreString } from '@Scoring/parse/outcomeFromScoreString';
+import { setMatchUpStatus } from '@Mutate/matchUps/matchUpStatus/setMatchUpStatus';
+import { matchUpsOf } from '@Helpers/drawTopology/structureMembers';
+import { notifySubscribers } from '@Global/state/notifySubscribers';
 import { setClock, withCapturedClock } from '@Tools/clock';
-import { afterEach, expect, it, vi } from 'vitest';
 import { canonicalJson } from '@Tools/canonicalJson';
+import { afterEach, expect, it, vi } from 'vitest';
 import mocksEngine from '@Assemblies/engines/mock';
+import { defined } from '@Tests/helpers/defined';
 import {
   deleteNotices,
   getCapturedClock,
@@ -343,24 +343,26 @@ it('an eventless later call retains the earlier buffered event identity under di
   expect(v2).toEqual(v1);
 });
 
-it('an uncaptured partial score, with no complete temporal program, is recorded at the instants v1 read', () => {
-  const v1 = play('draw-only', false, false);
+it('an uncaptured partial score uses one instant without a recording', () => {
+  const captured = play('draw-only', false, true);
   const v2 = play('draw-only', false, false);
   expect(v2.v1).toBe(0);
-  expect(v1.reads).toBeGreaterThan(1);
-  expect(v2.reads).toBe(v1.reads);
-  expect(v2.result).toEqual(v1.result);
-  expect(v2.roots).toEqual(v1.roots);
-  expect(v2.notices).toEqual(v1.notices);
+  expect(v2.plans[0].recordedResult).toBeUndefined();
+  expect(captured.reads).toBe(1);
+  expect(v2.reads).toBe(captured.reads);
+  expect(v2.result).toEqual(captured.result);
+  expect(v2.roots).toEqual(captured.roots);
+  expect(v2.notices).toEqual(captured.notices);
 });
 
-it('an uncaptured provider without notice snapshots remains owed with v1 parity', () => {
+it('an uncaptured provider without notice snapshots can use the native writer', () => {
   observed.noNoticeSnapshot = true;
-  const v1 = play('draw-only', true, false);
+  const captured = play('draw-only', true, true);
   const v2 = play('draw-only', true, false);
-  expect(v2.v1).toBe(1);
-  expect(v2.reads).toBe(v1.reads);
-  expect(v2.result).toEqual(v1.result);
-  expect(v2.roots).toEqual(v1.roots);
-  expect(v2.notices).toEqual(v1.notices);
+  expect(v2.v1).toBe(0);
+  expect(v2.plans[0].recordedResult).toBeUndefined();
+  expect(v2.reads).toBe(captured.reads);
+  expect(v2.result).toEqual(captured.result);
+  expect(v2.roots).toEqual(captured.roots);
+  expect(v2.notices).toEqual(captured.notices);
 });
