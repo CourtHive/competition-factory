@@ -114,7 +114,9 @@ describe('native results under a per-matchUp competition policy', () => {
     const reference = playCall(prepared);
     live.mockRestore();
     expect(reference.v1Writes).toBeGreaterThan(0);
-    expect(states(reference.record)).not.toEqual(states(JSON.stringify(prepared.prepared)));
+    const initial = states(JSON.stringify(prepared.prepared));
+    if (before.at(-1) === call) expect(states(reference.record)).toStrictEqual(initial);
+    else expect(states(reference.record)).not.toEqual(initial);
 
     const record = vi.spyOn(recording, 'recordWholeCall');
     const native = playCall(prepared);
