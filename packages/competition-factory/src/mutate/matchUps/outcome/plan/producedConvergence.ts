@@ -1,20 +1,28 @@
 import { buildSideExitProvenance, collapseDoubleExitStatus } from '@Mutate/matchUps/matchUpStatus/sideExitProvenance';
-import { plannedWinnerReceipt, producedTarget, producedTargetReason } from './producedTarget';
 import { ownByeChain, sourceSeatFrame, unfillableByeChain, walkChain } from './byeChain';
+import { SINGLE_EXITS, indexed, pairedFeeder, onwardFrom } from './planShared';
 import { landingLoserLink, type LandingService } from './landingLoserLink';
 import { pendingConvergence } from './pendingConvergence';
-import { SINGLE_EXITS, indexed } from './planShared';
 import { isDoubleExit } from '@Validators/isExit';
 import { convergedWrite } from './convergedWrite';
+import { releaseWalk } from '../unwindWalk';
 import { currentLinkedSeat } from '../view';
 import { holdsReasons } from '../reasons';
+import {
+  plannedWinnerReceipt,
+  producedTarget,
+  producedTargetReason,
+  producedAwardWriteOps,
+  resolveProduced,
+  relayProducedExit,
+} from './producedTarget';
 
 // constants and types
-import type { DirectionPlan, MatchUpWrite, OutcomeRequest, OutcomeView } from '../types';
+import type { AbstainReason, SeatObligation, DirectionPlan, MatchUpWrite, OutcomeRequest, OutcomeView } from '../types';
+import { BYE, COMPLETED, IN_PROGRESS, TO_BE_PLAYED, RETIRED } from '@Constants/matchUpStatusConstants';
 import type { MatchUpStatusUnion, SideExitProvenance } from '@Types/tournamentTypes';
 import type { ConvergedContext, ConvergedWrite } from './convergedWrite';
 import type { PendingConvergence } from './pendingConvergence';
-import { RETIRED } from '@Constants/matchUpStatusConstants';
 import type { ProducedTarget } from './producedTarget';
 import type { HydratedMatchUp } from '@Types/hydrated';
 import type { ByeChain } from './byeChain';
@@ -243,4 +251,125 @@ export function producedConvergedOps(
     ...convergedWrite(view, { ...planned, reentered: reentry?.ops }),
     ...(planned.sentOn ?? []),
   ];
+}
+
+/** A result already in progress, a rebuilt correction or a dual can require
+ * the existing seat and release writers. Resolve the receiving claim once
+ * before admitting that route. */
+export function producedReason(
+  view: OutcomeView,
+  request: OutcomeRequest,
+  direction?: DirectionPlan,
+  write?: MatchUpWrite,
+  context?: ConvergedContext,
+): AbstainReason | SeatObligation | undefined {
+  const { existing, targets } = view;
+  if (!write || !isDoubleExit(write.matchUpStatus) || request.matchUpStatus !== write.matchUpStatus) return 'exit';
+  if (
+    existing.winningSide ||
+    targets.byeTarget ||
+    (existing.matchUpStatus !== TO_BE_PLAYED && existing.matchUpStatus !== IN_PROGRESS)
+  )
+    return 'exit';
+  if (view.group && !view.group.adHoc && !direction && !targets.winnerMatchUpId && !targets.loserMatchUpId)
+    return undefined;
+  if (direction?.converged)
+    return producedConvergedReason(view, request, write, direction, context) ? undefined : 'exit';
+  if (direction?.decider) return 'exit';
+  if (!targets.winnerMatchUpId) return { kind: 'double-exit-seats' };
+  const target = targets.winner;
+  const source = indexed(view, request.matchUpId);
+  if (!direction?.produced || !target || !source || !write.matchUpStatus) return 'exit';
+  const linked = !!targets.loserLink || !!targets.loserMatchUpId;
+  if (target.hasBye) return !linked && relayProducedExit(view, source, write.matchUpStatus) ? undefined : 'exit';
+  if (target.holdsResult || target.carriesExit || target.carriedStatuses.length) return 'exit';
+  const entry = indexed(view, direction.produced.matchUpId);
+  if (!entry || !directAward(view, direction.produced, source, write.matchUpStatus)) return 'exit';
+  if (!linked && !entry.loserMatchUpId) return undefined;
+  return entry.feedRound ? 'exit' : { kind: 'double-exit-seats', targetMatchUpId: entry.matchUpId };
+}
+
+/** Both a real advancement and a feed-round reservation need a free onward slot. */
+function directAward(
+  view: OutcomeView,
+  produced: NonNullable<DirectionPlan['produced']>,
+  source: HydratedMatchUp,
+  status: MatchUpStatusUnion,
+  context?: ConvergedContext,
+) {
+  const entry = indexed(view, produced.matchUpId);
+  if (
+    !entry ||
+    entry.matchUpStatus !== TO_BE_PLAYED ||
+    holdsReasons(entry) ||
+    Object.keys(entry.sideExitProvenance ?? {}).length
+  )
+    return undefined;
+  const paired = entry.feedRound ? undefined : pairedFeeder(view, source);
+  const other = entry.sides?.find((s) => s.sideNumber === produced.winningSide);
+  if (other?.bye || !eligiblePeer(entry, paired, other)) return undefined;
+  const side = produced.winningSide === 1 ? 2 : 1;
+  const result = resolveProduced(
+    entry,
+    side,
+    status,
+    other?.participantId ? { kind: 'entrant', participantId: other.participantId } : { kind: 'open' },
+  );
+  if (!result) return undefined;
+  const position = other?.drawPosition;
+  const onward = position ? onwardFrom(view, entry, position) : undefined;
+  if (position && !onward && (entry.feedRound || entry.winnerMatchUpId)) return undefined;
+  const built = buildSideExitProvenance({
+    sourceMatchUpStatus: status,
+    sourceMatchUpId: source.matchUpId,
+    sourceSideNumber: side,
+    pairedMatchUpStatus: paired?.matchUpStatus,
+    pairedMatchUpId: paired?.matchUpId,
+  });
+  const own = plannedWinnerReceipt(view, built, entry, source, side);
+  const provenance = plannedWinnerReceipt(view, own, entry, paired, produced.winningSide);
+  const award = producedAwardWriteOps(entry.matchUpId, result.status, result.winner, provenance, onward);
+  if (!context || source.structureId !== entry.structureId) return award;
+  const held = entry.drawPositions?.filter((dp): dp is number => !!dp && !!source.drawPositions?.includes(dp));
+  if (!held?.length) return award;
+  if (!context.drawDefinition || !entry.roundNumber || (position && held.includes(position))) return undefined;
+  const release = releaseWalk({
+    inContextDrawMatchUps: view.inContextDrawMatchUps ?? [],
+    propagatesBye: !!view.draw.propagatesByeOnDoubleExit,
+    fromRoundNumber: entry.roundNumber,
+    drawDefinition: context.drawDefinition,
+    structureId: entry.structureId,
+    drawPositions: held,
+  });
+  return release && [...release, ...award];
+}
+
+function eligiblePeer(
+  entry: HydratedMatchUp,
+  paired?: HydratedMatchUp,
+  other?: { participantId?: string; drawPosition?: number },
+) {
+  if (entry.feedRound) return !other?.participantId && !!other?.drawPosition;
+  if (!other?.participantId) return !other?.drawPosition && paired?.matchUpStatus === TO_BE_PLAYED;
+  return (
+    !!other.drawPosition &&
+    (paired?.matchUpStatus === BYE ||
+      (!!paired?.winningSide && (paired.matchUpStatus === COMPLETED || SINGLE_EXITS.has(paired.matchUpStatus))))
+  );
+}
+
+export function producedExitOps(
+  view: OutcomeView,
+  request: OutcomeRequest,
+  write: MatchUpWrite,
+  direction?: DirectionPlan,
+  context?: ConvergedContext,
+): OutcomeOp[] | undefined {
+  if (direction?.converged) return producedConvergedOps(view, request, write, direction, context);
+  if (!direction?.produced) return [];
+  const source = indexed(view, request.matchUpId);
+  if (!source || !write.matchUpStatus) return undefined;
+  return view.targets.winner?.hasBye
+    ? relayProducedExit(view, source, write.matchUpStatus)
+    : directAward(view, direction.produced, source, write.matchUpStatus, context);
 }

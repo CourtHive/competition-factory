@@ -84,6 +84,7 @@ function compatible(out: Resolution, pair: Claim[], stored: (typeof states)[numb
       return { status: out.status, winner: award };
     return undefined;
   }
+  if (out.status === BYE && out.onward?.kind === 'exit' && stored.matchUpStatus === out.onward.status) return out;
   const merging =
     pair.every((c) => c.kind === 'exit') && pair.some((c) => c.kind === 'exit' && c.status === stored.matchUpStatus);
   if (merging || stored.matchUpStatus === TO_BE_PLAYED || stored.matchUpStatus === out.status) return out;

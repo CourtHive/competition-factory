@@ -1,10 +1,9 @@
 import { buildSideExitProvenance, collapseDoubleExitStatus } from '@Mutate/matchUps/matchUpStatus/sideExitProvenance';
+import { plannedWinnerReceipt, producedTarget, producedAwardWriteOps } from './producedTarget';
 import { indirectRelayReset, producedRelayAfterOps, unwoundOps } from './unwindPath';
 import { getSideStatusCode } from '@Mutate/matchUps/matchUpStatus/sideStatusCodes';
 import { arrivalOps, arrivalReturnOps, winnerPlacementOps } from './directionOps';
 import { carriedExitStatus } from '@Helpers/drawTopology/sideExitProvenance';
-import { plannedWinnerReceipt, producedTarget } from './producedTarget';
-import { producedAwardWriteOps } from './producedExit';
 import { convergenceOps } from './carriedConvergence';
 import { directionReason } from './directionReasons';
 import { isDoubleExit } from '@Validators/isExit';

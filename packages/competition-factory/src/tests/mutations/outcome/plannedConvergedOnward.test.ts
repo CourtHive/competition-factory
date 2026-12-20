@@ -36,6 +36,14 @@ vi.mock('@Mutate/matchUps/outcome/plan/convergedOnward', async (importOriginal) 
   };
 });
 
+// Withhold both routes to the same result so the reference arm still records.
+vi.mock('@Mutate/matchUps/outcome/plan/directionOps', async (original) => {
+  const actual = await original<typeof import('@Mutate/matchUps/outcome/plan/directionOps')>();
+  const planDoubleExitArrivals: typeof actual.planDoubleExitArrivals = (args) =>
+    planner.withheld ? undefined : actual.planDoubleExitArrivals(args);
+  return { ...actual, planDoubleExitArrivals };
+});
+
 // counts the calls read off the old writer's run on a copy
 vi.mock('@Mutate/matchUps/outcome/plan/recordedCall', async (original) => {
   const actual = await original<typeof import('@Mutate/matchUps/outcome/plan/recordedCall')>();
