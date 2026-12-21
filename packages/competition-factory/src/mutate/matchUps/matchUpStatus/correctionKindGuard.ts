@@ -20,8 +20,8 @@ import type { HydratedMatchUp } from '@Types/hydrated';
  * > outcome is invalid, but simply changing the winningSide is not invalid.
  *
  * - **The kind** is whether the outcome CARRIES an exit downstream under the draw's settings: WALKOVER and DEFAULTED
- *   do, RETIRED only with `propagateRetirementAsExit`; anything else is played. With `propagateExitStatus` off nothing
- *   is carried, so every outcome is the same kind and nothing is refused.
+ *   do, RETIRED only with `propagateRetirementAsExit`; anything else is played. On an identical double-elimination
+ *   re-entry compare the standing receipt with the explicit decision. Either change can disturb played results.
  * - **A recorded result** is one a director entered, played or not (a recorded double walkover counts), as opposed to
  *   what the cascade derived: a carried exit, or the award it gives whoever arrives at a pending exit
  *   (`hasEarnedResult`). It counts where the loser stands, onward from there in a structure their loss there fed, and
@@ -41,6 +41,7 @@ export function correctionKindChange(params: {
   propagateRetirementAsExit?: boolean;
   matchUpStatus?: MatchUpStatusUnion;
   propagateExitStatus?: boolean;
+  repeat?: { carried: boolean; next: boolean };
   drawDefinition: DrawDefinition;
   loserTargetLink?: DrawLink;
   winningSide?: number;
@@ -48,7 +49,8 @@ export function correctionKindChange(params: {
 }): { blockingMatchUpId: string } | undefined {
   const { matchUp, winningSide, inContextMatchUp, drawDefinition, inContextDrawMatchUps } = params;
   // a decided result replaced by another decided result, on a matchUp that directs a loser
-  if (!params.propagateExitStatus || !matchUp?.winningSide || !winningSide || matchUp.collectionId) return undefined;
+  if ((!params.propagateExitStatus && !params.repeat) || !matchUp?.winningSide || !winningSide || matchUp.collectionId)
+    return undefined;
 
   const carries = (status?: string) =>
     status === WALKOVER || status === DEFAULTED || (status === RETIRED && !!params.propagateRetirementAsExit);
@@ -58,8 +60,8 @@ export function correctionKindChange(params: {
   // played (census 20496362, OLYMPIC 16/16, `East|1|7`, with Uhura's recorded `South|2|1` onward).
   const flip = winningSide !== matchUp.winningSide;
   const resultingStatus = params.matchUpStatus ?? (flip ? matchUp.matchUpStatus : COMPLETED);
-  const wasCarried = carries(matchUp.matchUpStatus);
-  if (wasCarried === carries(resultingStatus)) return undefined;
+  const wasCarried = params.repeat?.carried ?? carries(matchUp.matchUpStatus);
+  if (wasCarried === (params.repeat?.next ?? carries(resultingStatus))) return undefined;
 
   const targetStructureId = params.loserTargetLink?.target?.structureId;
   // the loser's slot is relabelled by a flip, not moved, so the PREVIOUS loser's place is the one asked about

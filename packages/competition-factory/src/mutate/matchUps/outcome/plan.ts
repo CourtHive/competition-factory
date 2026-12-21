@@ -94,6 +94,7 @@ import {
   arrivalReturnOps,
   planDoubleExitArrivals,
   planWinnerArrivals,
+  repeatedLoserArrival,
   placedDirection,
   removalOps,
   removedOps,
@@ -677,6 +678,32 @@ function redirectedWinner(args: PlanArgs): OutcomePlan | undefined {
   return next?.ops ? { ...next, ops: [...removal, ...next.ops] } : undefined;
 }
 
+function repeatExit(args: PlanArgs): OutcomePlan | undefined {
+  const { view, request } = args;
+  const repeat = view.repeatedCarry;
+  if (!repeat) return undefined;
+  const { score: _score, ...result } = request;
+  if (!bareResultRequest(result)) return undefined;
+  const shape = args.route === 'winner' ? 'direction' : 'local';
+  if (repeat.next === repeat.carried) return firstResultProgram(args, [], shape);
+  const removal = withdrawnClaims(args, true);
+  if (!removal?.length) return undefined;
+  const after = args.rebuild?.(removal, 'winner');
+  if (!after) return undefined;
+  const next: PlanArgs = {
+    ...args,
+    ...after,
+    drawDefinition: after.view.drawDefinition,
+    landing: (tail, id, status) => args.landing?.([...removal, ...tail], id, status),
+    project: (tail) => args.project?.([...removal, ...tail]),
+    settles: (tail) => args.settles?.([...removal, ...tail]) ?? false,
+  };
+  const arrivals = repeatedLoserArrival(next, view);
+  if (!arrivals || !releaseUnneededBye(next, removal, arrivals)) return undefined;
+  const program = firstResultProgram(next, arrivals, shape, view);
+  return program?.ops ? { ...program, ops: [...removal, ...program.ops] } : undefined;
+}
+
 /** Project both paths from one entry when the local writer cannot decide a landing alone. */
 function enteredPlan(args: PlanArgs): OutcomePlan {
   const plan = planOps(args);
@@ -708,7 +735,9 @@ function firstDoubleExit(args: PlanArgs): OutcomePlan | undefined {
 export function planOutcome(args: PlanArgs): OutcomePlan {
   takeAdmittedCarry(); // nothing an earlier call's plan left is this call's
   const plan =
-    args.route === RESULT_TO_DOUBLE_EXIT ? resultToDoubleExit(args) : (changedPath(args) ?? enteredPlan(args));
+    args.route === RESULT_TO_DOUBLE_EXIT
+      ? resultToDoubleExit(args)
+      : (repeatExit(args) ?? changedPath(args) ?? enteredPlan(args));
   // a TEAM line's result numbers it in its collection's finishing order (a deciding line's dual is planned in its plan)
   const ordered = !plan.ops || args.asDual ? plan : { ...plan, ops: withFinishingOrder(plan.ops, args.drawDefinition) };
   return wholeCarry(args, ordered);
@@ -1063,7 +1092,8 @@ function firstResultProgram(
     { op: 'stampUpdatedAt', entity: 'drawDefinition', id: drawDefinition.drawId },
   ];
   for (const op of ops) {
-    if (op.op === 'setMatchUpResult' || op.op === 'mergeSideExitProvenance') op.omitUndefinedResultKeys = true;
+    if (op.op === 'setMatchUpResult' || op.op === 'mergeSideExitProvenance' || op.op === 'setMatchUpDrawPositions')
+      op.omitUndefinedResultKeys = true;
     // A played score survives a re-entry unless this result asks to reset it.
     if (op.op === 'setMatchUpResult' && op.matchUpId === id && resetsScore && before?.existing.scoreHasValue)
       op.initializesScore = true;

@@ -30,8 +30,12 @@ function releaseDecider({ draw, ops }: Withdrawal, final: HydratedMatchUp, match
     const seat = claimAssignment(draw, match, drawPosition);
     if (!seat || seat.qualifier) return false;
     if (seat.participantId) {
-      if (seat.participantId !== champion) return false;
-      ops.push({ op: 'clearPosition', structureId, drawPosition, participantId: champion });
+      if (
+        seat.participantId !== champion &&
+        !(matchUpStatus === DEAD_RUBBER && final.sides?.some((s) => s.participantId === seat.participantId))
+      )
+        return false;
+      ops.push({ op: 'clearPosition', structureId, drawPosition, participantId: seat.participantId });
     }
     if (seat.bye && (!seat.byeFromPropagation || matchUpStatus !== BYE)) return false;
   }
@@ -141,16 +145,18 @@ function removeClaims(view: OutcomeView, { match, positions, sources }: Loss, op
   return true;
 }
 
-function priorWinner(state: Withdrawal, view: OutcomeView, from: HydratedMatchUp) {
+function priorWinner(state: Withdrawal, view: OutcomeView, from: HydratedMatchUp, loserOnly: boolean) {
   const { targets, existing } = view;
   const side = existing.winningSide as 1 | 2;
   const edges = winnerClaimEdge(state.draw, from)?.targetMatchUps;
   const win = edges?.winnerMatchUp;
   const pos = sideDrawPosition(view, side);
-  if (!win || win.structureId !== from.structureId || !holdsPosition(win, targets.sideParticipantIds[side], pos))
-    return false;
-  state.queue.push({ from, match: win, position: pos });
-  const match = edges.loserMatchUp;
+  if (!loserOnly) {
+    if (!win || win.structureId !== from.structureId || !holdsPosition(win, targets.sideParticipantIds[side], pos))
+      return false;
+    state.queue.push({ from, match: win, position: pos });
+  }
+  const match = edges?.loserMatchUp;
   if (!match) return !from.loserMatchUpId;
   const position = edges.loserTargetDrawPosition;
   const participantId = targets.sideParticipantIds[side === 1 ? 2 : 1];
@@ -202,14 +208,14 @@ function priorByes(state: Withdrawal, view: OutcomeView, from: HydratedMatchUp, 
   return final.matchUpId;
 }
 
-export function withdrawnClaims({ view, request, drawDefinition }: PlanArgs) {
+export function withdrawnClaims({ view, request, drawDefinition }: PlanArgs, loserOnly = false) {
   const { inContextDrawMatchUps, existing } = view;
   const source = indexed(view, request.matchUpId);
   if (!inContextDrawMatchUps || !drawDefinition || !source || existing.hasSideExitProvenance) return undefined;
   const state: Withdrawal = { draw: { drawDefinition, inContextDrawMatchUps }, lost: new Map(), ops: [], queue: [] };
   let final;
   if (existing.winningSide) {
-    if (!priorWinner(state, view, source)) return undefined;
+    if (!priorWinner(state, view, source, loserOnly)) return undefined;
   } else {
     const award = liveWinnerAward(view, source, drawDefinition);
     final = award && priorByes(state, view, source, award);

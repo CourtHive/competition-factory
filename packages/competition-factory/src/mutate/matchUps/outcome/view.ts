@@ -76,18 +76,26 @@ import {
 
 // constants and types
 import { BYE, COMPLETED, IN_PROGRESS, TO_BE_PLAYED, completedMatchUpStatuses } from '@Constants/matchUpStatusConstants';
-import { FIRST_MATCHUP, CONTAINER, LOSER, WIN_RATIO, QUALIFYING, DRAW } from '@Constants/drawDefinitionConstants';
 import type { BuildViewArgs, OutcomeRequest, OutcomeScore, OutcomeView, Reservation, ThroughBye } from './types';
 import type { ByePassage, ByeWalk, CarryLevel, WinnerLinkSeat, WinnerLoserSeat } from './types';
+import { DEFAULTED, WALKOVER, RETIRED } from '@Constants/matchUpStatusConstants';
 import type { PositionTargetsResult } from '@Query/matchUp/positionTargets';
 import { getSideDrawPosition } from '@Query/matchUps/getDrawPositionSides';
-import { DEFAULTED, WALKOVER } from '@Constants/matchUpStatusConstants';
 import type { ErrorType } from '@Constants/errorConditionConstants';
 import { TieScoreSourceEnum } from '@Types/tournamentTypes';
 import { LINEUPS } from '@Constants/extensionConstants';
 import type { MatchUpsMap } from '@Types/factoryTypes';
 import type { HydratedMatchUp } from '@Types/hydrated';
 import { TEAM } from '@Constants/matchUpTypes';
+import {
+  DOUBLE_ELIMINATION,
+  FIRST_MATCHUP,
+  CONTAINER,
+  LOSER,
+  WIN_RATIO,
+  QUALIFYING,
+  DRAW,
+} from '@Constants/drawDefinitionConstants';
 import type {
   DrawDefinition,
   DrawLink,
@@ -313,6 +321,44 @@ function carriesExitFrom(matchUp?: HydratedMatchUp, sourceMatchUpId?: string): b
   return Object.values(getSideExitProvenance({ matchUp }) ?? {}).some(
     (entry) => entry?.sourceMatchUpId === sourceMatchUpId && !!carriedExitStatus(entry),
   );
+}
+
+// A repeated exit can change its own carry without changing the winner.
+// Read the receipt, including a carry that passed through a BYE. A final
+// sends both players to its Decider on loss count alone.
+function repeatedCarry(
+  request: OutcomeRequest,
+  source: MatchUp,
+  matches: HydratedMatchUp[] | undefined,
+  draw: DrawDefinition,
+  team: boolean,
+) {
+  if (draw.drawType !== DOUBLE_ELIMINATION || team) return;
+  const { matchUpStatus, winningSide, flags } = request;
+  if (!winningSide || source.winningSide !== winningSide || source.matchUpStatus !== matchUpStatus) return;
+  if (matchUpStatus !== WALKOVER && matchUpStatus !== DEFAULTED && matchUpStatus !== RETIRED) return;
+  if (
+    !source.loserMatchUpId ||
+    source.loserMatchUpId === source.winnerMatchUpId ||
+    source.collectionId ||
+    flags.propagatingExit
+  )
+    return;
+  const target = matches?.find((m) => m.matchUpId === source.loserMatchUpId);
+  if (!target) return;
+  const receipt = Object.values(target.sideExitProvenance ?? {}).find((r) => r.sourceMatchUpId === source.matchUpId);
+  const label = matchUpStatus === RETIRED ? WALKOVER : matchUpStatus;
+  if (receipt && (carriedExitStatus(receipt) !== label || receipt.previousMatchUpStatus !== matchUpStatus)) return;
+  const carried =
+    carriesExitFrom(target, source.matchUpId) ||
+    (target.matchUpStatus === BYE &&
+      !!matches?.some((m) => m.structureId === target.structureId && carriesExitFrom(m, source.matchUpId)));
+  const eligible = matchUpStatus !== RETIRED || flags.propagateRetirementAsExit;
+  if (!eligible && !carried) return;
+  const explicit = flags.preserveExitDecision ? undefined : flags.propagateExitStatus;
+  // A retirement that was already carried stands until explicitly withdrawn.
+  const next = explicit !== false && (carried || (explicit === true && eligible));
+  return { carried, next };
 }
 
 /**
@@ -1867,10 +1913,12 @@ export function buildOutcomeView(args: BuildViewArgs): OutcomeView {
     score: request.score,
   });
 
-  // the same predicate v1 asks: one rule, read by both pipelines
+  const repeat = repeatedCarry(request, matchUp, inContextDrawMatchUps, drawDefinition, isTeam);
+  // The same earned-result proof protects a switch in carry policy.
   const kind = request.flags.propagatingExit
     ? undefined
     : correctionKindChange({
+        repeat,
         propagateRetirementAsExit: request.flags.propagateRetirementAsExit,
         propagateExitStatus: request.flags.propagateExitStatus,
         loserTargetLink: targetData?.targetLinks?.loserTargetLink,
@@ -1966,6 +2014,7 @@ export function buildOutcomeView(args: BuildViewArgs): OutcomeView {
     },
     feedEligibilityBlockedBy: feed?.sourceRoundMatchUpId ?? lineFeed?.sourceRoundMatchUpId,
     correctionKindBlockedBy: kind?.blockingMatchUpId,
+    repeatedCarry: repeat,
     swapMeetsActivePosition: swapMeetsActivePosition({
       loserTargetLink: targetData?.targetLinks?.loserTargetLink,
       loserMatchUp: targetData?.targetMatchUps?.loserMatchUp,
