@@ -22,7 +22,7 @@ function input(call: RecordedCall) {
   const args = heldClaimInput(call);
   const write = planWrite(args.request, args.view, args.route);
   const recorder = vi.fn(() => undefined);
-  const plan = () => planWinnerArrivals({ ...args, write, recordWhole: recorder, record: () => undefined });
+  const plan = () => planWinnerArrivals({ ...args, write, recordWhole: recorder });
   const at = (name: string, round: number, position: number): HydratedMatchUp => {
     const structure = args.drawDefinition.structures!.find((s) => s.structureName === name)!;
     return args.view.inContextDrawMatchUps!.find(

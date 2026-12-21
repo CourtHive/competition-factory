@@ -556,7 +556,7 @@ it.each<[string, Draw, Step[], [number, number]]>([
       [MAIN, 1, 2, DOUBLE_DEFAULT],
       [MAIN, 1, 1, DOUBLE_DEFAULT],
     ],
-    [4, 2],
+    [5, 3],
   ],
   [
     'to a participant waiting',
@@ -567,7 +567,7 @@ it.each<[string, Draw, Step[], [number, number]]>([
       [MAIN, 1, 2, DOUBLE_WALKOVER],
       [MAIN, 1, 1, DOUBLE_DEFAULT],
     ],
-    [2, 2],
+    [5, 5],
   ],
   [
     'to a participant waiting',

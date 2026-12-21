@@ -11,3 +11,14 @@ export function withoutWinnerArrivals<T>(play: () => T): T {
     arrivals.mockRestore();
   }
 }
+
+/** Keep the reference arm on the whole-call writer when testing an older
+ * seat planner. An independent double-exit projection can also settle it. */
+export function withoutDoubleExitArrivals<T>(play: () => T): T {
+  const arrivals = vi.spyOn(placement, 'planDoubleExitArrivals').mockReturnValue(undefined);
+  try {
+    return play();
+  } finally {
+    arrivals.mockRestore();
+  }
+}

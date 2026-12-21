@@ -1,5 +1,7 @@
+import { withoutDoubleExitArrivals } from '@Tests/testHarness/outcome/withoutWinnerArrivals';
 import { generateAndAttachLineUps } from '@Tests/testHarness/generateAndAttachLineUps';
 import { deleteNotices, setSubscriptions } from '@Global/state/globalState';
+import { drawInvariants } from '@Tests/testHarness/outcome/drawInvariants';
 import * as byeChain from '@Mutate/matchUps/outcome/plan/byeChain';
 
 import { matchUpsOf, positionAssignmentsOf } from '@Helpers/drawTopology/structureMembers';
@@ -77,7 +79,7 @@ vi.mock('@Mutate/matchUps/matchUpStatus/setMatchUpState', async (importOriginal)
   return {
     ...actual,
     setMatchUpState: (...args: any[]) => {
-      // a write to v2's working copy (a recorded cascade) is not v1 being asked
+      // Only count direct writes to live storage.
       if (!inDraftWrites()) observed.writes++;
       return actual.setMatchUpState(...args);
     },
@@ -474,11 +476,32 @@ it.each(['missing', 'own-fold', 'second-fold'] as const)(
   (failure) => {
     const prepared = prepare(recipes.find(([label]) => label === 'two BYE chains join')![1]);
     const reference = replay(prepared);
-    expect(replay(prepared, failure)).toEqual({ ...reference, writes: 0 });
+    expect(withoutDoubleExitArrivals(() => replay(prepared, failure))).toEqual({ ...reference, writes: 0 });
     expect(observed.projections).toBe(1);
     expect(observed.pure).toEqual([true]);
   },
 );
+
+// Exercise the independent resolver as well as the recorded fallback above.
+// The failed cursor must not supply any writes to the replacement program.
+it.each(['own-fold', 'second-fold'] as const)('replans both seats after a %s error', (failure) => {
+  const prepared = prepare(recipes.find(([label]) => label === 'two BYE chains join')![1]);
+  const reference = replay(prepared);
+  const expected: Tournament = JSON.parse(reference.record);
+  const source = expected
+    .events![0].drawDefinitions![0].structures!.flatMap((s) => matchUpsOf(s) ?? [])
+    .find((m) => m.matchUpId === prepared.matchUpId)!;
+  expect(source.score).toStrictEqual({ scoreStringSide1: '', scoreStringSide2: '' });
+  delete source.score;
+  const retried = replay(prepared, failure);
+  expect(retried.writes).toBe(0);
+  expect(retried.result).toEqual(reference.result);
+  expect(retried.record).toEqual(canonicalJson(expected));
+  expect(drawInvariants(tournamentEngine.getTournament().tournamentRecord!)).toEqual([]);
+  expect(observed.projections).toBe(2);
+  expect(observed.pure).toEqual([true]);
+  expect(observed.v1Entry).toEqual([]);
+});
 
 it('discards a seat program that names a different target than the one owed', () => {
   const prepared = prepare(recipes.find(([label]) => label === 'two BYE chains join')![1]);
@@ -498,7 +521,7 @@ it('discards a seat program that names a different target than the one owed', ()
     };
   });
   try {
-    expect(replay(prepared)).toEqual({ ...reference, writes: 0 });
+    expect(withoutDoubleExitArrivals(() => replay(prepared))).toEqual({ ...reference, writes: 0 });
     expect(mismatched).toBeGreaterThan(0);
     expect(observed.pure).toEqual([true]);
   } finally {
@@ -509,7 +532,7 @@ it('discards a seat program that names a different target than the one owed', ()
 it('a nested child fold failure leaves the live draw unchanged and falls back as one call', () => {
   const prepared = prepare(recipes.find(([label]) => label.startsWith('a carried home serves'))![1]);
   const reference = replay(prepared);
-  const fallback = replay(prepared, 'child-fold');
+  const fallback = withoutDoubleExitArrivals(() => replay(prepared, 'child-fold'));
   const publicNotices = (notices: string[]) =>
     notices
       .map((notice) => {

@@ -45,8 +45,8 @@ import {
 // constants and types
 import type { LandingView, OutcomeFlags, PlanArgs, DirectionPlan, MatchUpWrite, OutcomeView, Route } from '../types';
 import type { MatchUpStatusUnion, SideExitProvenance } from '@Types/tournamentTypes';
+import { DOUBLES, SINGLES } from '@Constants/matchUpTypes';
 import type { HydratedMatchUp } from '@Types/hydrated';
-import { SINGLES } from '@Constants/matchUpTypes';
 import type { OutcomeOp } from '../ops';
 import {
   BYE,
@@ -859,6 +859,12 @@ function forwardClaim(draw: ClaimDraw, receiver: Receiver, winnerMatchUp: Hydrat
   };
 }
 
+// A BYE relays a pending exit to a new round. The open side can
+// still bring a second exit. No loser seat is due from that round yet.
+function pendingRelay({ feed, result }: Receiver) {
+  return feed.originId && !result.winner && (result.status === WALKOVER || result.status === DEFAULTED);
+}
+
 function outgoing(draw: ClaimDraw, receiver: Receiver, crossing: boolean, double: boolean): Feed[] | undefined {
   const { feed, result } = receiver;
   const feeder = feed.match;
@@ -888,7 +894,8 @@ function outgoing(draw: ClaimDraw, receiver: Receiver, crossing: boolean, double
     ))
       feeds.push(forwardClaim(draw, receiver, winnerMatchUp, position));
   }
-  if (!result.loser || crossing || (result.status === BYE && feeder.matchUpStatus === BYE)) return feeds;
+  if (!result.loser || crossing || pendingRelay(receiver) || (result.status === BYE && feeder.matchUpStatus === BYE))
+    return feeds;
   if (loserMatchUp?.matchUpId !== feeder.loserMatchUpId) return undefined;
   if (loserMatchUp) {
     const loser: Claim =
@@ -1008,8 +1015,9 @@ export function planDoubleExitArrivals(args: PlanArgs) {
     return undefined;
   const draw = { drawDefinition, inContextDrawMatchUps };
   const feeder = indexed(view, request.matchUpId);
-  if (!feeder || feeder.matchUpType !== SINGLES || !player(draw, view, feeder, 1) || !player(draw, view, feeder, 2))
-    return undefined;
+  // Both members of a pair share one draw position and one exit.
+  if (!feeder || (feeder.matchUpType !== SINGLES && feeder.matchUpType !== DOUBLES)) return undefined;
+  if (!player(draw, view, feeder, 1) || !player(draw, view, feeder, 2)) return undefined;
   const edges = winnerClaimEdge(draw, feeder)?.targetMatchUps;
   if (!edges || edges.loserMatchUp?.matchUpId !== feeder.loserMatchUpId) return undefined;
   const pending: Feed[] = [];

@@ -7,7 +7,6 @@ import { objectGraph, storedGraph, storedRecord } from '@Tests/testHarness/outco
 import { captureReturn, expectReturnParity } from '@Tests/testHarness/outcome/returnParity';
 import * as stateWriter from '@Mutate/matchUps/matchUpStatus/setMatchUpState';
 import { MODIFY_MATCHUP, topicConstants } from '@Constants/topicConstants';
-import * as cascade from '@Mutate/matchUps/outcome/plan/recordedCascade';
 import * as recording from '@Mutate/matchUps/outcome/plan/recordedCall';
 import { observeClockReads, setClock } from '@Tools/clock';
 import { afterEach, expect, it, vi } from 'vitest';
@@ -93,18 +92,15 @@ function compare(call: RecordedCall, native: boolean | 'refused') {
   expect(reference.observed).toHaveLength(1);
   if (native !== 'refused') expect(reference.notices.length).toBeGreaterThan(0);
   const recorder = vi.spyOn(recording, 'recordWholeCall').mockReturnValue(undefined);
-  const nested = vi.spyOn(cascade, 'recordDoubleExitCascade').mockReturnValue(undefined);
   const writer = vi.spyOn(stateWriter, 'setMatchUpState');
   try {
     {
       recorder.mockClear();
       writer.mockClear();
-      nested.mockClear();
       const actual = play(call);
       expectReturnParity(actual, reference);
       for (const field of ['bytes', 'graph', 'notices', 'sourceReads', 'observed'] as const)
         expect(actual[field], field).toStrictEqual(reference[field]);
-      expect(nested).not.toHaveBeenCalled();
       if (native === 'refused') {
         expect(actual.pristine).toBe(true);
       } else {
@@ -114,7 +110,6 @@ function compare(call: RecordedCall, native: boolean | 'refused') {
     }
   } finally {
     writer.mockRestore();
-    nested.mockRestore();
     recorder.mockRestore();
   }
   return reference;

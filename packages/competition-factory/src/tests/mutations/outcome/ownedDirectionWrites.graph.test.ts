@@ -1285,9 +1285,8 @@ it('restamps the occupied-final carrier before replaying its result', () => {
   )!.find((entry) => entry.roundNumber === 3 && entry.roundPosition === 1)!;
   // the carrier's DEFAULTED meets the produced one in the final, a double default held by its one participant
   expect([target.matchUpStatus, target.winningSide]).toEqual([DOUBLE_DEFAULT, undefined]);
-  // Cleared, the source's double default dissolves and the final keeps the carrier's DEFAULTED, pending. v2 plans the
-  // clear, and reads the seats the dissolved double default leaves off the double-exit module run on a copy
-  // (`recordedCascade`): v1's writer is called there, never on the stored record
+  // Clearing the source dissolves the double default and leaves the carrier's DEFAULTED pending.
+  // The whole call runs on a copy. The stored record sees only its program.
   write('d', findTarget(step.target), step.outcome, step.params);
   expect(counter.calls).toBeGreaterThan(0);
   expect(target.winningSide).toBeUndefined();

@@ -6,7 +6,6 @@ import { applyOwnedPlan, applyTemporalPhases, compileTemporalPhases } from './ap
 import { recordSettleEvent } from '@Mutate/matchUps/matchUpStatus/settleTelemetry';
 import { PREDICTED_CALL, predictSettleWork, type SettleSite } from './settleWork';
 import { topLevelStructureId } from '@Mutate/notifications/drawNotifications';
-import { recordDoubleExitCascade } from './plan/recordedCascade';
 import { unmigratedProvenanceRefusal } from './provenanceWrite';
 import { createWorkingView, type WorkingView } from './overlay';
 import { getCapturedClock } from '@Global/state/globalState';
@@ -83,7 +82,6 @@ function planCall(args: BuildViewArgs, view: OutcomeView, teamLedger?: TeamLedge
     project: projectOutcome(args, view),
     landing: landingView(args, view),
     nested: nestedCall(args, view),
-    record: (prefix) => recordDoubleExitCascade({ ...args, request: planned }, prefix),
     teamLine: (plan, why) =>
       teamLedger &&
       teamFinalLine(args, plan, why, () => (teamStamps = stampedIn(args.drawDefinition, teamLedger.stamps))),
