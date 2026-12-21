@@ -1,4 +1,3 @@
-import { carriedReason, crossingCarryOps, heldByeCarryWithdrawal, retainedByeCarry } from './plan/carriedExit';
 import { dissolvedConvergence, enteredPastConvergence, publishedReentry } from './plan/dissolvedConvergence';
 import { producedRelayAfterOps, unwoundOps, unwoundPath, unwoundView } from './plan/unwindPath';
 import { standaloneBareWinnerOps, standaloneCarriedWinnerOps } from './plan/standaloneIndirect';
@@ -25,6 +24,13 @@ import { withFinishingOrder } from './finishingOrderOps';
 import { relabelledLoserElsewhere } from './direction';
 import { holdsPosition } from './plan/placementClaims';
 import { pendingExitOps } from './plan/pendingExit';
+import {
+  talliedWithdrawal,
+  carriedReason,
+  crossingCarryOps,
+  heldByeCarryWithdrawal,
+  retainedByeCarry,
+} from './plan/carriedExit';
 import {
   APPLY_VALUES,
   CLEAR_SCORE,
@@ -265,20 +271,9 @@ function convertedShapeReason({ request, view, write, route }: PlanArgs): Abstai
   return takenBack && !view.line && winnerStandsPastUndecided(view) ? 'winner' : undefined;
 }
 
-/**
- * A line on a dual decided by its own exit or call that keeps its winner (class 4): v1 writes the line
- * and leaves the dual as it stands, which no planner plans. Asked last, so a call another reason already abstains from
- * keeps that reason: only a call the planners would otherwise plan is handed to v1's whole write (`team`). So is a line
- * whose tally relabels the dual's own exit a played result, which settles the exit's carry (`relabelDualExitByTally`).
- */
 type ArrivalProgram = { kind: 'winner-arrivals'; ops: OutcomeOp[] };
-function abstainReason(args: PlanArgs): AbstainReason | ArrivalProgram | SeatObligation | Relabel | undefined {
-  const reason = abstainReasonOf(args);
-  if (reason || !(args.view.line?.keepsDualDecision || args.view.line?.relabelsDualExit)) return reason;
-  return 'team';
-}
 
-function abstainReasonOf(args: PlanArgs): AbstainReason | ArrivalProgram | SeatObligation | Relabel | undefined {
+function abstainReason(args: PlanArgs): AbstainReason | ArrivalProgram | SeatObligation | Relabel | undefined {
   const { request, view, write, direction } = args;
   const team = teamReason(args);
   if (team) return team;
@@ -1012,6 +1007,16 @@ function undecidingLineOps(args: PlanArgs & { dual: DualCall; drawDefinition: Dr
   };
 }
 
+function lineEndingCarry(args: PlanArgs, drawDefinition: DrawDefinition): OutcomePlan {
+  const dual = args.dual;
+  if (!dual || !dual.request.matchUpId) return { abstain: 'team' };
+  const withdrawal = talliedWithdrawal(dual.view, dual.request.matchUpId);
+  if (!withdrawal) return { abstain: 'team' };
+  const plan = recordedPlanOps(args, drawDefinition);
+  plan.ops?.push(...withdrawal);
+  return plan;
+}
+
 /** a line's result that makes its dual's own call: deciding it, or un-deciding it (`line-score`) */
 function lineDualOps(args: PlanArgs & { dual: DualCall; drawDefinition: DrawDefinition }): OutcomePlan {
   return args.route === LINE_SCORE ? undecidingLineOps(args) : decidingLineOps(args);
@@ -1207,6 +1212,9 @@ function planOps(args: PlanArgs): OutcomePlan {
   if (typeof reason === 'string') return { abstain: reason };
   const { request, view, drawDefinition } = args;
   if (!drawDefinition) return { abstain: 'no-record' };
+  // The two-team final has its own detached delivery and pre-read stamp ledger.
+  if (view.line?.keepsDualDecision && args.teamLine) return { abstain: 'team' };
+  if (view.line?.relabelsDualExit) return lineEndingCarry(args, drawDefinition);
   if (args.dual) return lineDualOps({ ...args, dual: args.dual, drawDefinition });
   // a double exit asked for again: v1 writes nothing (`satisfiedDoubleExit`)
   if (satisfiedDoubleExit(view, request, args.route))
@@ -1338,6 +1346,17 @@ function assignsLoserBye({ direction, view }: PlanArgs, arrivals?: OutcomeOp[]) 
   );
 }
 
+// A line can lose its score without losing the dual's own decision.
+// The reset strings inform the projected tally but have no place in storage.
+function lineResult(op: OutcomeOp, line: OutcomeView['line']) {
+  if (op.op !== 'setMatchUpResult' || !(line?.keepsDualDecision || line?.relabelsDualExit)) return;
+  op.omitUndefinedResultKeys = true;
+  if (!op.resetsScore && !emptyScore(op)) return;
+  delete op.resetsScore;
+  delete op.score;
+  op.initializesScore = true;
+}
+
 function ownResultOps(args: PlanArgs, write: MatchUpWrite, matchUpId: string, arrivals?: OutcomeOp[]) {
   const { request, view } = args;
   const ops = resultOps(
@@ -1349,6 +1368,7 @@ function ownResultOps(args: PlanArgs, write: MatchUpWrite, matchUpId: string, ar
     returnsQualifierRemoved(args),
   );
   const result = ops[0];
+  lineResult(result, view.line);
   if (
     result.op === 'setMatchUpResult' &&
     propagatesSingleExit(request) &&
@@ -1525,8 +1545,12 @@ function recordedPlanOps(args: PlanArgs, drawDefinition: DrawDefinition, seatObl
   const tallied = line
     ? {
         matchUpId: line.dualMatchUpId,
-        matchUpWrite: { matchUpStatus: line.projectedStatus, winningSide: line.projectedWinningSide } as MatchUpWrite,
-        score: line.projectedScore as Score | undefined,
+        matchUpWrite: {
+          matchUpStatus: line.keepsDualDecision ? line.dualMatchUpStatus : line.projectedStatus,
+          winningSide: line.projectedWinningSide,
+        } as MatchUpWrite,
+        keepsDecision: line.keepsDualDecision,
+        score: line.keepsDualDecision ? undefined : (line.projectedScore as Score | undefined),
         tieMatchUps: writtenLine(line.projectedTieMatchUps, matchUpId, score, view.existing.score as Score | undefined),
       }
     : {

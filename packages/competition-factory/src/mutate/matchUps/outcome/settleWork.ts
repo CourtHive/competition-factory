@@ -214,6 +214,8 @@ export function propagatesUnplannedExit(args: SettleWorkArgs): boolean {
       // directParticipants tallies a line's dual and directs it as COMPLETED, never as the line's exit.
       // Only that line's result is exempt: a separate dual/downstream exit still puts every pass in reach.
       !(ownLine && op.matchUpId === args.matchUpId) &&
+      // Keeping a dual's own exit initiates no new propagation.
+      !op.dualTally?.keepsDecision &&
       !op.retainedExitPlanned &&
       !(op.keepsLoserClaim && op.matchUpId === args.matchUpId) &&
       !op.awardsStandingExit &&

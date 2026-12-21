@@ -304,7 +304,7 @@ export function applyOwnedPlan({
   if (assignments) announceChangedAssignments(assignments, args);
   announceScoredTimeCleanup(cleanupTargets, args);
   if (before) for (const id of before.keys()) deferChangedResult(id);
-  return planResult(shape, ops, route);
+  return planResult(shape, ops, route, stored);
 }
 
 /**
@@ -604,8 +604,8 @@ function announceWriteBoundary(
   });
 }
 
-function planResult(shape: PlanShape, ops: OutcomeOp[], route?: Route): ResultType {
-  const tieMatchUpResult = dualTallyResult(ops);
+function planResult(shape: PlanShape, ops: OutcomeOp[], route?: Route, stored?: Map<string, MatchUp>): ResultType {
+  const tieMatchUpResult = dualTallyResult(ops, stored);
   // a winner's route returns the context `directParticipants` builds, a final's included, which carries something only
   // for an exit: empty
   if (route === 'remove-directed') {
@@ -692,9 +692,11 @@ function releasedNotices(ops: OutcomeOp[]): Set<string> {
  * A TEAM line's call returns its dual's tally as v1's `directParticipants` annotates it (`tieMatchUpResult`): the
  * dual's score and the winner it decides, if it decides one; no winner removed, no tieFormat removed
  */
-function dualTallyResult(ops: OutcomeOp[]) {
+function dualTallyResult(ops: OutcomeOp[], stored?: Map<string, MatchUp>) {
   const tally = ops.find((op): op is ResultOp => op.op === 'setMatchUpResult' && !!op.dualTally);
   if (tally?.op !== 'setMatchUpResult' || tally.dualTally?.unreturned) return {};
+  if (tally.dualTally?.keepsDecision)
+    return { tieMatchUpResult: { ...SUCCESS, score: structuredClone(stored?.get(tally.matchUpId)?.score) } };
   return {
     tieMatchUpResult: {
       ...SUCCESS,

@@ -48,6 +48,7 @@ export function groupTally(
   call: {
     matchUpId: string;
     matchUpWrite: MatchUpWrite;
+    keepsDecision?: boolean;
     score?: Score;
     matchUpFormat?: string;
     tieMatchUps?: HydratedMatchUp['tieMatchUps'];
@@ -87,6 +88,10 @@ export function groupTally(
         participantResults: tallied,
       })
     : tallied;
+  // A changed line can break a standings tie without changing the dual winner.
+  if (call.keepsDecision) {
+    for (const result of Object.values(participantResults)) if (result.ties === undefined) delete result.ties;
+  }
   const roster = group.roster ? { roster: group.roster } : {};
   return [{ op: 'setParticipantResults', structureId: group.structureId, participantResults, ...roster }];
 }

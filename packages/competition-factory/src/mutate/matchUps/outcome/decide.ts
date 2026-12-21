@@ -80,9 +80,10 @@ function planCall(args: BuildViewArgs, view: OutcomeView, teamLedger?: TeamLedge
     rebuild: rebuildView(args, view, planned),
     project: projectOutcome(args, view),
     landing: landingView(args, view),
-    teamLine: (plan, why) =>
+    teamLine:
       teamLedger &&
-      teamFinalLine(args, plan, why, () => (teamStamps = stampedIn(args.drawDefinition, teamLedger.stamps))),
+      ((plan, why) =>
+        teamFinalLine(args, plan, why, () => (teamStamps = stampedIn(args.drawDefinition, teamLedger.stamps)))),
     // a call whose ledger was read before the view is recorded with that reading, never a second one
     recordWhole: () =>
       recordWholeCall(
@@ -275,7 +276,12 @@ function undecidedDualCall(args: BuildViewArgs, view: OutcomeView): DualCall | u
 function decidedDualCall(args: BuildViewArgs, view: OutcomeView): DualCall | undefined {
   const line = view.line;
   const winningSide = line?.projectedWinningSide;
-  if (!line || line.autoCalcDisabled || line.dualWinningSide || (winningSide !== 1 && winningSide !== 2))
+  if (
+    !line ||
+    line.autoCalcDisabled ||
+    (line.dualWinningSide && !line.relabelsDualExit) ||
+    (winningSide !== 1 && winningSide !== 2)
+  )
     return undefined;
   const request: OutcomeRequest = {
     flags: { ...args.request.flags, enableAutoCalc: false },
