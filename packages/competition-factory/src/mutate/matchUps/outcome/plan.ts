@@ -1163,10 +1163,27 @@ function ownResultOps(args: PlanArgs, write: MatchUpWrite, matchUpId: string, ar
   return ops;
 }
 
+// Repeating an unscored walkover updates the supplied values without
+// inventing a score to clear on the result already there.
+function existingResultWrite({ route, view, request, write }: PlanArgs): MatchUpWrite {
+  const { existing } = view;
+  if (
+    route === APPLY_VALUES &&
+    existing.matchUpStatus === WALKOVER &&
+    write?.matchUpStatus === WALKOVER &&
+    !existing.score &&
+    !request.score
+  ) {
+    const { resetsScore: _reset, ...unscored } = write;
+    return unscored;
+  }
+  return write!;
+}
+
 /** A recorded single-call plan after the shared refusal, dual and no-op gates. */
 function recordedPlanOps(args: PlanArgs, drawDefinition: DrawDefinition, seatObligation?: SeatObligation): OutcomePlan {
   const { request, view } = args;
-  const write = args.write as MatchUpWrite;
+  const write = existingResultWrite(args);
   const matchUpId = request.matchUpId as string;
   const structureId = view.targets.source.structureId;
   if (!structureId) return { abstain: 'route' };

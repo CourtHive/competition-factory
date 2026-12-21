@@ -668,7 +668,7 @@ function receipt({ draw, view, project, ops }: Projection, { feed, positions, si
 // A newly produced exit records both decided origins. The original donor stays in the
 // receipt when a BYE passes it on. Only the immediate feeder supplies the edge key.
 function addPairedReceipt(
-  { view, draw, source }: Projection,
+  { view, draw, source, ops }: Projection,
   { feed, side, peer }: Receiver,
   origin: SideExitProvenance,
 ) {
@@ -680,6 +680,15 @@ function addPairedReceipt(
   if (!pair.length && feed.match.hasFedDrawPosition) return true;
   const [other] = pair;
   if (pair.length !== 1 || !other?.matchUpStatus) return false;
+  // The other path can make a BYE and deliver a player through it
+  // in this very projection. That is an arrival, not a standing BYE
+  // to record on the winning side.
+  if (
+    other.matchUpStatus === BYE &&
+    peer.kind === 'entrant' &&
+    ops.some((op) => op.op === 'setMatchUpBye' && op.matchUpId === other.matchUpId)
+  )
+    return true;
   const opposite = 3 - side;
   const paired = buildSideExitProvenance({
     sourceSideNumber: opposite,

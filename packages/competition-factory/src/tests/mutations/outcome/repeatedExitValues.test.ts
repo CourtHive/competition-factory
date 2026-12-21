@@ -194,6 +194,19 @@ it('records a stale carry on the intervening BYE even when the standing label ma
   expect(repaired).toMatchObject({ matchUpStatus: WALKOVER, previousMatchUpStatus: WALKOVER });
 });
 
+it('repeating the unscored East walkover leaves the score absent', () => {
+  const call = repeatFromSchedule('stallScaleSchedules20261011h.jsonl', 20318646, 28, [16, 18, 20]);
+  const source = (record: typeof call.prepared) =>
+    record
+      .events![0].drawDefinitions![0].structures!.flatMap((s) => matchUpsOf(s) ?? [])
+      .find((m) => m.matchUpId === call.params.matchUpId)!;
+  expect(source(call.prepared).matchUpStatus).toBe(WALKOVER);
+  expect(Object.hasOwn(source(call.prepared), 'score')).toBe(false);
+  const reference = compare(call, true);
+  expect(Object.hasOwn(source(JSON.parse(reference.record)), 'score')).toBe(false);
+  assertResultNotices({ ...reference, recordBefore: JSON.stringify(call.prepared) });
+});
+
 it.each(['JSON null', 'own undefined', 'absent'] as const)(
   'preserves side 2 and the public call when side 1 of a further COMPASS origin is %s',
   (slot) => {

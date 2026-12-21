@@ -217,8 +217,8 @@ it.each([DOUBLE_DEFAULT, DOUBLE_WALKOVER] as const)(
   },
 );
 
-it('retains recording for a matrix arrival which itself sends a carry', () => {
-  compare(incomingCarry(), false);
+it('plans a matrix arrival which itself sends a carry', () => {
+  compare(incomingCarry(), true);
 });
 
 it('keeps the tiebreak warning material and recovers admission when the ordinary result is restored', () => {
