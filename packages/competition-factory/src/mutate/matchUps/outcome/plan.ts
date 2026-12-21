@@ -569,9 +569,13 @@ function switchedExit(args: PlanArgs): OutcomePlan | undefined {
 function enteredPlan(args: PlanArgs): OutcomePlan {
   const plan = planOps(args);
   if (plan.abstain !== 'exit') return plan;
-  const existing =
-    switchedExit(args) ?? awardedFinal(args) ?? pastDissolvedConvergence(args) ?? convergedOnward(args, planOps);
+  const existing = switchedExit(args) ?? awardedFinal(args) ?? pastDissolvedConvergence(args);
   if (existing) return existing;
+  // A pending exit on each link can meet the incoming claims together.
+  if (args.route === DOUBLE_EXIT && args.direction?.converged && !args.view.draw.propagatesByeOnDoubleExit)
+    return firstDoubleExit(args) ?? convergedOnward(args, planOps) ?? plan;
+  const onward = convergedOnward(args, planOps);
+  if (onward) return onward;
   if (args.route === DOUBLE_EXIT) return firstDoubleExit(args) ?? plan;
   if (args.route !== 'winner' || args.view.drawType === DOUBLE_ELIMINATION || !args.write || !args.drawDefinition)
     return plan;
@@ -582,6 +586,14 @@ function enteredPlan(args: PlanArgs): OutcomePlan {
 function firstDoubleExit(args: PlanArgs): OutcomePlan | undefined {
   const { request, view, write, drawDefinition } = args;
   if (!write || !drawDefinition || !request.matchUpId || !view.targets.source.structureId) return undefined;
+  // Some entry points submit a pair of empty score strings with a first double exit.
+  // No points were played. Do not turn that transport value into a stored score.
+  const { score, ...unscored } = request;
+  if (score !== undefined) {
+    if (!score || score.scoreStringSide1 !== '' || score.scoreStringSide2 !== '' || Object.keys(score).length !== 2)
+      return undefined;
+    args = { ...args, request: unscored };
+  }
   const arrivals = planDoubleExitArrivals(args);
   if (!arrivals) return undefined;
   const { resetsScore: _reset, ...result } = write;
