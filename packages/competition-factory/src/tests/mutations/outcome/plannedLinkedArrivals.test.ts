@@ -1,5 +1,6 @@
 import { playCall, prepareCall, type RecordedCall } from '@Tests/testHarness/outcome/recordedCallHarness';
 import * as advancement from '@Mutate/drawDefinitions/positionGovernor/doubleExitAdvancement';
+import { withoutDoubleExitArrivals } from '@Tests/testHarness/outcome/withoutWinnerArrivals';
 import { matchUpsOf, positionAssignmentsOf } from '@Helpers/drawTopology/structureMembers';
 import { generateAndAttachLineUps } from '@Tests/testHarness/generateAndAttachLineUps';
 import { getDrawMatchUps } from '@Tests/testHarness/exitPropagation/transitions';
@@ -101,21 +102,16 @@ function noticesOf(play: ReturnType<typeof playCall>) {
     .toSorted((a, b) => a.localeCompare(b, 'en'));
 }
 
-function compare(call: RecordedCall, withhold: () => { mockRestore(): void }, legacy: 'whole' | 'cascade' = 'whole') {
+function compare(call: RecordedCall, withhold: () => { mockRestore(): void }) {
   const whole = vi.spyOn(recording, 'recordWholeCall');
   const writer = vi.spyOn(stateWriter, 'setMatchUpState');
   const cascade = vi.spyOn(advancement, 'doubleExitAdvancement');
   const planner = withhold();
-  const reference = playCall(call);
+  const reference = withoutDoubleExitArrivals(() => playCall(call));
   planner.mockRestore();
   expect(reference.result.success).toBe(true);
-  if (legacy === 'cascade') {
-    expect(whole).not.toHaveBeenCalled();
-    expect(cascade).toHaveBeenCalledTimes(1);
-  } else {
-    expect(whole.mock.results.filter(({ value }) => value)).toHaveLength(1);
-    expect(writer).toHaveBeenCalled();
-  }
+  expect(whole.mock.results.filter(({ value }) => value)).toHaveLength(1);
+  expect(writer).toHaveBeenCalled();
   whole.mockClear();
   writer.mockClear();
   cascade.mockClear();
@@ -203,7 +199,7 @@ it('resolves the fed consolation seat of a first-match loser after a double defa
     [['Main|1|3', { winningSide: 1 }]],
     ['Main|2|2', { matchUpStatus: DOUBLE_DEFAULT }],
   );
-  compare(call, () => vi.spyOn(seats, 'doubleExitSeatOps').mockReturnValue(undefined), 'cascade');
+  compare(call, () => vi.spyOn(seats, 'doubleExitSeatOps').mockReturnValue(undefined));
 });
 
 it('keeps a first-match reservation when a walkover becomes a double exit', () => {

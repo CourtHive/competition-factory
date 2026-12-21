@@ -1,6 +1,7 @@
 import { oweDissolvedConvergencesTheirByes } from '@Mutate/matchUps/matchUpStatus/oweDissolvedConvergencesTheirByes';
 import { reconcileConsolationReservations } from '@Mutate/matchUps/matchUpStatus/reconcileConsolationReservations';
 import { reconcileMissedLinkAdvancements } from '@Mutate/matchUps/matchUpStatus/reconcileMissedLinkAdvancements';
+import { reconcileByeDualLines, reconcileDepartedTeamLines } from '@Mutate/matchUps/score/clearDualLineResults';
 import { settleRederivedDoubleExits } from '@Mutate/matchUps/matchUpStatus/settleRederivedDoubleExits';
 import { settleForwardConsequences } from '@Mutate/matchUps/matchUpStatus/settleForwardConsequences';
 import { reconcileStaleExitOrigins } from '@Mutate/matchUps/matchUpStatus/reconcileStaleExitOrigins';
@@ -10,10 +11,9 @@ import { reconcileCarriesPastByes } from '@Mutate/matchUps/matchUpStatus/reconci
 import { reconcileProvenanceSides } from '@Mutate/matchUps/matchUpStatus/reconcileProvenanceSides';
 import { settleHeldExits } from '@Mutate/drawDefinitions/positionGovernor/doubleExitAdvancement';
 import { reconcileScoredTimes } from '@Mutate/matchUps/matchUpStatus/reconcileScoredTimes';
+import { reconcileByeResults } from '@Mutate/matchUps/matchUpStatus/reconcileByeResults';
 import type { DeciderSnapshot } from '@Mutate/matchUps/matchUpStatus/reconcileDecider';
 import { reconcileDeciders } from '@Mutate/matchUps/matchUpStatus/reconcileDecider';
-import { reconcileByeResults } from '@Mutate/matchUps/matchUpStatus/reconcileByeResults';
-import { reconcileByeDualLines, reconcileDepartedTeamLines } from '@Mutate/matchUps/score/clearDualLineResults';
 import type { DualTeams } from '@Mutate/matchUps/score/clearDualLineResults';
 import { observePass } from '@Mutate/matchUps/matchUpStatus/settleTelemetry';
 import { getAppliedPolicies } from '@Query/extensions/getAppliedPolicies';
@@ -194,9 +194,8 @@ function settleDraw({
 
 /**
  * EVERYTHING A CALL SETTLES once its own write, its directions and its exit propagation are done: `setMatchUpStatus`
- * runs it on the stored draw, and outcome v2 runs the same passes on its working copy for a cascade it records
- * (`outcome/plan/recordedCascade.ts`), so the two cannot drift. The first error is returned as the pass
- * returned it; `exhausted` names the matchUp the forward settle stopped at.
+ * runs the same passes on the stored draw and on the whole-call recorder's private copy. The first error is
+ * returned unchanged. `exhausted` names the matchUp the forward settle stopped at.
  */
 export function settleAfterWrite({
   deciderSnapshotBefore,

@@ -1,8 +1,8 @@
 import { DEFERRED_PAYLOAD, getCapturedStamps, getNoticeBuffer, getNoticeState } from '@Global/state/globalState';
+import { DRAW_CHILDREN, MATCHUP_CHILDREN, RECORDED_ENTITY, recordedName, STRUCTURE_CHILDREN } from '../ops';
 import { matchUpsOf, structuresOf } from '@Helpers/drawTopology/structureMembers';
 import { deferredQueryBinding } from '@Mutate/notifications/drawNotifications';
 import { heldNoticeEntityId } from '@Mutate/notifications/noticeOwner';
-import { DRAW_CHILDREN, MATCHUP_CHILDREN, RECORDED_ENTITY, recordedName, STRUCTURE_CHILDREN } from '../ops';
 import { cloneData } from '@Tools/cloneState';
 import { isObject } from '@Tools/objects';
 
@@ -14,8 +14,7 @@ import type { OutcomeOp, RecordedNotice } from '../ops';
 import type { Recording } from '../recording';
 
 /**
- * RECORDED: what the two recorders share (`recordedCascade.ts`, `recordedCall.ts`). v1's writers run on
- * a COPY of the record; what the copy held before is read here, and what the run changed is returned as the recorded
+ * Record the whole call on a copy. Compare its initial state to what the writers left and return the recorded
  * ops: each matchUp it wrote (a dual's own fields, and each line's), each structure's own fields (a round robin's groups
  * are structures of their own, and a group's tally is among its fields), the draw's own fields, and the notices it
  * buffered.
