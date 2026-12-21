@@ -1,7 +1,7 @@
 import { buildSideExitProvenance, collapseDoubleExitStatus } from '@Mutate/matchUps/matchUpStatus/sideExitProvenance';
 import { ownByeChain, sourceSeatFrame, unfillableByeChain, walkChain } from './byeChain';
 import { SINGLE_EXITS, indexed, pairedFeeder, onwardFrom } from './planShared';
-import { landingLoserLink, type LandingService } from './landingLoserLink';
+import { convergedLoser, type LandingService } from './directionOps';
 import { pendingConvergence } from './pendingConvergence';
 import { isDoubleExit } from '@Validators/isExit';
 import { convergedWrite } from './convergedWrite';
@@ -204,8 +204,7 @@ function landingReentry(
   const { landing, matchUpStatus, provenance, pending } = written;
   if (!landing.loserMatchUpId || view.draw.propagatesByeOnDoubleExit) return { ops: [], touched: [] };
   const prefix = reentryPrefix(view, context, { landing, matchUpStatus, provenance, pending });
-  const frame = { phase: 'reentry' as const, matchUpId: landing.matchUpId, cascadeStatus: matchUpStatus, prefix };
-  return landingLoserLink(frame, context.landing);
+  return convergedLoser({ matchUpId: landing.matchUpId, matchUpStatus, prefix }, context.landing);
 }
 
 /** what v1 has written when the landing re-enters: the caller's prefix, the pending convergence, the landing's own */

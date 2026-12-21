@@ -9,19 +9,30 @@ import engine from '@Engines/syncEngine';
 
 // constants and types
 import { BYE, DEFAULTED, DOUBLE_DEFAULT, DOUBLE_WALKOVER, WALKOVER } from '@Constants/matchUpStatusConstants';
-import { FEED_IN_CHAMPIONSHIP_TO_SF } from '@Constants/drawDefinitionConstants';
 import type { MatchUpStatusUnion } from '@Types/tournamentTypes';
+import {
+  FIRST_MATCH_LOSER_CONSOLATION,
+  FEED_IN_CHAMPIONSHIP_TO_SF,
+  FEED_IN_CHAMPIONSHIP,
+  COMPASS,
+  OLYMPIC,
+} from '@Constants/drawDefinitionConstants';
 
 afterEach(() => {
   vi.restoreAllMocks();
   engine.reset();
 });
 
-function competition(participantsCount: number) {
+function competition(
+  participantsCount: number,
+  drawType: string = FEED_IN_CHAMPIONSHIP_TO_SF,
+  drawSize = 8,
+  nonRandom = 20650915,
+) {
   const drawId = 'feed';
   mocks.generateTournamentRecord({
-    drawProfiles: [{ drawId, drawType: FEED_IN_CHAMPIONSHIP_TO_SF, drawSize: 8, participantsCount }],
-    nonRandom: 20650915,
+    drawProfiles: [{ drawId, drawType, drawSize, participantsCount }],
+    nonRandom,
     setState: true,
   });
   const match = (name: string, round: number, position: number) => {
@@ -35,11 +46,12 @@ function competition(participantsCount: number) {
     position: number,
     decision: MatchUpStatusUnion | 1 | 2,
     propagateExitStatus = true,
+    winningSide: 1 | 2 = 1,
   ) => {
     const outcome =
       typeof decision === 'number'
         ? { winningSide: decision }
-        : { matchUpStatus: decision, ...(decision === WALKOVER && { winningSide: 1 }) };
+        : { matchUpStatus: decision, ...(decision === WALKOVER && { winningSide }) };
     const matchUpId = match(name, round, position).matchUpId;
     expect(engine.setMatchUpStatus({ drawId, matchUpId, outcome, propagateExitStatus }).success).toBe(true);
     expect(drawInvariants(storedRecord())).toEqual([]);
@@ -117,4 +129,105 @@ it.each([DOUBLE_DEFAULT, DOUBLE_WALKOVER])('omits empty result keys on the %s an
     expect.soft(Object.hasOwn(match(id), 'score'), id).toBe(false);
   }
   expect(drawInvariants(storedRecord())).toEqual([]);
+});
+
+it('closes the same unoccupied reservation through all four consolation rounds', () => {
+  const { play, match } = competition(16, FIRST_MATCH_LOSER_CONSOLATION, 16, 16);
+  for (let i = 1; i < 8; i++) play('Main', 1, i, DOUBLE_DEFAULT);
+  const final = () => match('Consolation', 4, 1);
+  expect(final().drawPositions).toContain(12);
+  const recorded = vi.spyOn(recording, 'recordWholeCall');
+  play('Main', 1, 8, DOUBLE_DEFAULT);
+  for (const [round, position] of [
+    [1, 4],
+    [2, 4],
+    [3, 2],
+    [4, 1],
+  ]) {
+    const at = match('Consolation', round, position);
+    expect(at.matchUpStatus).toBe(BYE);
+    expect(at.drawPositions).toContain(12);
+    expect(at).not.toHaveProperty('winningSide');
+  }
+  expect(recorded).not.toHaveBeenCalled();
+});
+
+it('passes the collapsed walkover past the surviving BYE even when the last request is a default', () => {
+  const { play, match } = competition(30, OLYMPIC, 32, 20609643);
+  engine.attachPolicies({ policyDefinitions: POLICY_OFF });
+  play('East', 1, 2, 2);
+  play('East', 1, 3, DOUBLE_WALKOVER);
+  const recorded = vi.spyOn(recording, 'recordWholeCall');
+  play('East', 1, 4, DOUBLE_DEFAULT, false);
+  const donor = match('West', 1, 2);
+  expect(donor.matchUpStatus).toBe(DOUBLE_WALKOVER);
+  for (const [round, status] of [
+    [1, BYE],
+    [2, WALKOVER],
+  ] as const) {
+    const at = match('South', round, 1);
+    expect(at.matchUpStatus).toBe(status);
+    expect(at).not.toHaveProperty('winningSide');
+    expect(Object.values(at.sideExitProvenance ?? {})).toEqual([
+      expect.objectContaining({
+        sourceMatchUpId: donor.matchUpId,
+        matchUpStatus: WALKOVER,
+        previousMatchUpStatus: DOUBLE_WALKOVER,
+      }),
+    ]);
+  }
+  expect(recorded).not.toHaveBeenCalled();
+});
+
+it('replaces the expired BYE reservation and retracts only the position it sent on', () => {
+  const { play, match } = competition(32, OLYMPIC, 32, 21036479);
+  engine.attachPolicies({ policyDefinitions: POLICY_OFF });
+  play('East', 1, 9, DOUBLE_WALKOVER);
+  play('East', 1, 15, DOUBLE_WALKOVER);
+  play('East', 1, 12, DOUBLE_WALKOVER);
+  expect(match('South', 2, 2)).toMatchObject({ matchUpStatus: BYE, drawPositions: [6, 7] });
+  expect(match('South', 3, 1).drawPositions).toContain(7);
+  const recorded = vi.spyOn(recording, 'recordWholeCall');
+  play('East', 1, 10, DOUBLE_WALKOVER);
+  expect(match('South', 2, 2)).toMatchObject({ matchUpStatus: WALKOVER, drawPositions: [5, 7] });
+  expect(match('South', 3, 1).drawPositions ?? []).not.toContain(7);
+  expect(recorded).not.toHaveBeenCalled();
+});
+
+it('keeps the exit beside a standing fed BYE and combines it with an earlier carry', () => {
+  const { play, match } = competition(5, FEED_IN_CHAMPIONSHIP, 8, 20753100);
+  engine.attachPolicies({ policyDefinitions: POLICY_OFF });
+  play('Main', 1, 2, WALKOVER, true, 2);
+  play('Main', 2, 2, DOUBLE_WALKOVER);
+  const recorded = vi.spyOn(recording, 'recordWholeCall');
+  play('Main', 2, 1, DOUBLE_WALKOVER, false);
+  const held = match('Consolation', 2, 2);
+  expect(held).toMatchObject({ matchUpStatus: BYE, drawPositions: [3, 6] });
+  expect(Object.values(held.sideExitProvenance ?? {})).toEqual([
+    expect.objectContaining({ sourceMatchUpId: match('Main', 2, 1).matchUpId }),
+  ]);
+  expect(match('Consolation', 3, 1)).toMatchObject({ matchUpStatus: DOUBLE_WALKOVER, drawPositions: [3, 5] });
+  expect(recorded).not.toHaveBeenCalled();
+});
+
+it.each([1, 2])('sends the same walkover down both links when East match %i defaults last', (last) => {
+  const { play, match } = competition(8, COMPASS, 8, 9000230);
+  engine.attachPolicies({ policyDefinitions: POLICY_OFF });
+  play('East', 1, 3 - last, DOUBLE_WALKOVER);
+  const recorded = vi.spyOn(recording, 'recordWholeCall');
+  play('East', 1, last, DOUBLE_DEFAULT);
+  const donor = match('West', 1, 1);
+  expect(donor.matchUpStatus).toBe(DOUBLE_WALKOVER);
+  for (const target of [match('West', 2, 1), match('South', 1, 1)]) {
+    expect(target.matchUpStatus).toBe(WALKOVER);
+    expect(target).not.toHaveProperty('winningSide');
+    expect(Object.values(target.sideExitProvenance ?? {})).toEqual([
+      expect.objectContaining({
+        sourceMatchUpId: donor.matchUpId,
+        previousMatchUpStatus: DOUBLE_WALKOVER,
+        matchUpStatus: WALKOVER,
+      }),
+    ]);
+  }
+  expect(recorded).not.toHaveBeenCalled();
 });

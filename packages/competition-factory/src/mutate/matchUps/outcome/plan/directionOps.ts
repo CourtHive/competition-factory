@@ -4,6 +4,7 @@ import { SETTLE_PASS_LIMITS } from '@Mutate/matchUps/matchUpStatus/settleBounds'
 import { getDrawPositionWinCount } from '@Query/matchUp/getDrawPositionWinCount';
 import { getPositionAssignments } from '@Query/drawDefinition/positionsGetter';
 import { hasPositionalReceipts } from '@Helpers/drawTopology/feederReceipts';
+import { checkScoreHasValue } from '@Scoring/analysis/checkScoreHasValue';
 import { tiebreakPointsWarnings } from '@Scoring/analysis/validateScore';
 import { matchUpsOf } from '@Helpers/drawTopology/structureMembers';
 import { withPendingCarry, type CarrySource } from './pendingCarry';
@@ -42,7 +43,7 @@ import {
 } from './planShared';
 
 // constants and types
-import type { OutcomeFlags, PlanArgs, DirectionPlan, MatchUpWrite, OutcomeView, Route } from '../types';
+import type { LandingView, OutcomeFlags, PlanArgs, DirectionPlan, MatchUpWrite, OutcomeView, Route } from '../types';
 import type { MatchUpStatusUnion, SideExitProvenance } from '@Types/tournamentTypes';
 import type { HydratedMatchUp } from '@Types/hydrated';
 import { SINGLES } from '@Constants/matchUpTypes';
@@ -451,6 +452,8 @@ type Projection = {
   sourceId: string;
   visited: Set<string>;
   assignments: Map<string, Set<number>>;
+  withdrawals: OutcomeOp[];
+  project: PlanArgs['project'];
   ops: OutcomeOp[];
 };
 
@@ -739,26 +742,53 @@ function earnedLoser(draw: ClaimDraw, receiver: Receiver, claim: Claim, conditio
   return getDrawPositionWinCount({ sourceMatchUps, drawPosition }) ? { kind: 'bye' } : claim;
 }
 
-function reservesSlot(receiver: Receiver) {
-  const { feed, result } = receiver;
-  const feeder = feed.match;
-  // A feed-round slot is reserved for its eventual occupant. Its position
-  // travels past a pending award, but nobody has won that award yet.
-  return (
-    !result.onward &&
-    feed.claim.kind === 'exit' &&
-    !feed.claim.participantId &&
+/** Follow a reservation only when its position is known. A second BYE can
+ * close a reserved position already present downstream. A BYE facing an
+ * unfilled slot sends that slot on without declaring a winner. */
+function reservation(receiver: Receiver, next: HydratedMatchUp, double: boolean): Feed | undefined {
+  const { feed, result, peer, positions } = receiver;
+  const { match: feeder, claim, position } = feed;
+  const open = (p: number): Feed => ({
+    feeder,
+    match: next,
+    previous: result.status,
+    position: p,
+    claim: { kind: 'open' },
+  });
+  if (result.onward) return undefined;
+  if (double && result.status === BYE) {
+    if (claim.kind === 'bye' && peer.kind === 'bye' && position && next.drawPositions?.includes(position))
+      return { feeder, match: next, previous: BYE, position, claim };
+    const reserved = claim.kind === 'open' ? position : positions.find((p) => p !== position);
+    if (reserved && (peer.kind === 'open' || claim.kind === 'open')) return open(reserved);
+  }
+  if (
+    claim.kind === 'exit' &&
+    !claim.participantId &&
     !feed.linked &&
-    feeder.hasFedDrawPosition &&
-    receiver.peer.kind === 'open' &&
-    receiver.positions.length === 1
-  );
+    (feeder.hasFedDrawPosition || double) &&
+    peer.kind === 'open' &&
+    positions.length === 1 &&
+    positions[0] !== position
+  )
+    return open(positions[0]);
+  return undefined;
 }
 
 function forwardClaim(receiver: Receiver, winnerMatchUp: HydratedMatchUp, position?: number): Feed {
   const { feed, result } = receiver;
   const feeder = feed.match;
   const relay = result.status === BYE && result.onward!.kind === 'exit';
+  // Through a BYE an empty structural loser seat is still reserved.
+  // A fed position must already be present on this winner edge.
+  if (
+    relay &&
+    result.onward === feed.claim &&
+    !position &&
+    feed.position &&
+    (winnerMatchUp.drawPositions?.includes(feed.position) || (feed.linked && !feeder.hasFedDrawPosition))
+  )
+    position = feed.position;
   const original =
     relay && result.onward === receiver.peer ? feeder.sideExitProvenance?.[3 - receiver.side] : undefined;
   // An unfilled feed position can reserve a place beyond a pending exit.
@@ -789,7 +819,7 @@ function forwardClaim(receiver: Receiver, winnerMatchUp: HydratedMatchUp, positi
   };
 }
 
-function outgoing(draw: ClaimDraw, receiver: Receiver, crossing: boolean): Feed[] | undefined {
+function outgoing(draw: ClaimDraw, receiver: Receiver, crossing: boolean, double: boolean): Feed[] | undefined {
   const { feed, result } = receiver;
   const feeder = feed.match;
   if (!result.onward && !result.loser) return [];
@@ -797,15 +827,10 @@ function outgoing(draw: ClaimDraw, receiver: Receiver, crossing: boolean): Feed[
   if (!edges) return undefined;
   const { winnerMatchUp, loserMatchUp, loserTargetDrawPosition } = edges.targetMatchUps;
   const feeds: Feed[] = [];
-  if (reservesSlot(receiver) && winnerMatchUp) {
-    if (winnerMatchUp.structureId !== feeder.structureId) return undefined;
-    feeds.push({
-      feeder,
-      match: winnerMatchUp,
-      previous: result.status,
-      position: receiver.positions[0],
-      claim: { kind: 'open' },
-    });
+  const reserved = winnerMatchUp && reservation(receiver, winnerMatchUp, double);
+  if (reserved) {
+    if (reserved.match.structureId !== feeder.structureId) return undefined;
+    feeds.push(reserved);
   }
   if (winnerMatchUp && result.onward) {
     let position = onwardPosition(receiver);
@@ -814,7 +839,14 @@ function outgoing(draw: ClaimDraw, receiver: Receiver, crossing: boolean): Feed[
       position = crossStructurePosition(draw, feeder, winnerMatchUp, result.onward.participantId);
       if (!position) return undefined;
     }
-    feeds.push(forwardClaim(receiver, winnerMatchUp, position));
+    // The same entrant who passed a BYE now wins the award. Their
+    // standing position, including any later play, remains theirs.
+    if (!(
+      double &&
+      result.onward.kind === 'entrant' &&
+      holdsPosition(winnerMatchUp, result.onward.participantId, position)
+    ))
+      feeds.push(forwardClaim(receiver, winnerMatchUp, position));
   }
   if (!result.loser || crossing || (result.status === BYE && feeder.matchUpStatus === BYE)) return feeds;
   if (loserMatchUp?.matchUpId !== feeder.loserMatchUpId) return undefined;
@@ -908,7 +940,7 @@ export function planWinnerArrivals(args: PlanArgs): OutcomeOp[] | undefined {
   const draw = { drawDefinition, inContextDrawMatchUps };
   const pending = firstFeeds(args, draw);
   if (!pending) return undefined;
-  return projectArrivals(args, draw, pending);
+  return projectArrivals(args, draw, pending, args.request.flags.propagateExitStatus);
 }
 
 export function planDoubleExitArrivals(args: PlanArgs) {
@@ -954,11 +986,15 @@ export function planDoubleExitArrivals(args: PlanArgs) {
       match: edges.loserMatchUp,
       linked: true,
       position: edges.loserTargetDrawPosition,
-      claim: view.draw.propagatesByeOnDoubleExit || edges.loserMatchUp.hasFedDrawPosition ? { kind: 'bye' } : claim,
+      claim:
+        view.draw.propagatesByeOnDoubleExit ||
+        (edges.loserMatchUp.hasFedDrawPosition && edges.loserMatchUp.matchUpStatus !== BYE)
+          ? { kind: 'bye' }
+          : claim,
       previous: status,
     });
   }
-  return pending.length ? projectArrivals(args, draw, pending) : undefined;
+  return pending.length ? projectArrivals(args, draw, pending, args.request.flags.propagateExitStatus) : undefined;
 }
 
 // In double elimination the two paths can meet again in an empty Grand Final.
@@ -986,22 +1022,159 @@ function secondFinalist({ view, ops, draw }: Projection, feed: Feed) {
   return true;
 }
 
-function projectArrivals({ view, request }: PlanArgs, draw: ClaimDraw, pending: Feed[]): OutcomeOp[] | undefined {
+/** A produced exit can replace the provisional BYE on its own loser
+ * link. Only the opposite position can have passed that BYE. If it
+ * carried an exit, retract that exact copy before combining both claims. */
+function releaseLinkedBye(draw: ClaimDraw, match: HydratedMatchUp, drawPosition: number): OutcomeOp[] | undefined {
+  const seat = claimAssignment(draw, match, drawPosition);
+  if (
+    !seat?.byeFromPropagation ||
+    !seat.bye ||
+    seat.participantId ||
+    seat.qualifier ||
+    match.hasFedDrawPosition ||
+    seat.declinedParticipantId ||
+    seat.declinedMatchUpId ||
+    match.matchUpStatus !== BYE ||
+    match.winningSide ||
+    checkScoreHasValue({ score: match.score })
+  )
+    return undefined;
+  const ops: OutcomeOp[] = [
+    { op: 'withdrawBye', structureId: match.structureId, drawPosition, announcesAssignments: false },
+  ];
+  return clearReservation(draw, match, drawPosition, ops) ? ops : undefined;
+}
+
+// When two BYEs meet, either of their positions can already be reserved
+// downstream. Replace that reservation on the same path. A real player
+// who passed the BYE still wins the award, so their position stays put.
+function clearReservation(draw: ClaimDraw, match: HydratedMatchUp, drawPosition: number, ops: OutcomeOp[]): boolean {
+  const other = match.drawPositions?.find((p) => p && p !== drawPosition);
+  const marks = Object.values(match.sideExitProvenance ?? {});
+  const mark = marks[0];
+  if (marks.length && (marks.length !== 1 || !mark?.sourceMatchUpId || !mark.matchUpStatus)) return false;
+  const peer = other ? claimAssignment(draw, match, other) : undefined;
+  // If the opposite BYE stands, this match is still a BYE. Only
+  // its assignment and the exit it relays change.
+  if (peer && peer.bye && mark) return false;
+  if (!peer?.bye)
+    ops.push({
+      op: 'clearMatchUpBye',
+      matchUpId: match.matchUpId,
+      drawPosition,
+      namesContext: true,
+      ...(mark?.matchUpStatus && { rederived: { matchUpStatus: mark.matchUpStatus } }),
+    });
+  const next = winnerClaimEdge(draw, match)?.targetMatchUps.winnerMatchUp;
+  if (!next) return !match.winnerMatchUpId;
+  if (next.structureId !== match.structureId) return false;
+  if (other && peer?.bye) return releasePairedReservation(draw, next, drawPosition, other, ops);
+  if (next.drawPositions?.includes(drawPosition)) return false;
+  if (!other || !next.drawPositions?.includes(other)) return !mark;
+  if (!peer || peer.qualifier) return false;
+  if (peer.participantId && !mark) return holdsPosition(next, peer.participantId, other);
+  const copies = Object.values(next.sideExitProvenance ?? {});
+  if (next.winningSide || checkScoreHasValue({ score: next.score })) return false;
+  if (mark) {
+    if (
+      copies.length !== 1 ||
+      copies[0]?.sourceMatchUpId !== mark.sourceMatchUpId ||
+      next.matchUpStatus !== mark.matchUpStatus
+    )
+      return false;
+  } else if (copies.length || next.matchUpStatus !== TO_BE_PLAYED) return false;
+  if (next.winnerMatchUpId && winnerClaimEdge(draw, next)?.targetMatchUps.winnerMatchUp?.drawPositions?.includes(other))
+    return false;
+  ops.push(
+    {
+      op: 'setMatchUpDrawPositions',
+      matchUpId: next.matchUpId,
+      drawPositions: (next.drawPositions ?? []).filter((p): p is number => !!p && p !== other),
+      releasedDrawPosition: other,
+      ...(mark && { clearsPendingExit: true }),
+    },
+    { op: 'stampUpdatedAt', entity: 'matchUp', id: next.matchUpId },
+  );
+  return true;
+}
+
+// A reservation can belong to either BYE. Release the old position
+// separately. Only the new claim may introduce its replacement.
+function releasePairedReservation(
+  draw: ClaimDraw,
+  next: HydratedMatchUp,
+  drawPosition: number,
+  other: number,
+  ops: OutcomeOp[],
+) {
+  const held = next.drawPositions?.find((p) => p === drawPosition || p === other);
+  if (!held) return true;
+  if (next.matchUpStatus !== BYE || next.winningSide || checkScoreHasValue({ score: next.score })) return false;
+  if (!clearReservation(draw, next, held, ops)) return false;
+  if (held !== drawPosition)
+    ops.push({
+      op: 'setMatchUpDrawPositions',
+      matchUpId: next.matchUpId,
+      drawPositions: (next.drawPositions ?? []).filter((p): p is number => !!p && p !== held),
+      releasedDrawPosition: held,
+    });
+  return true;
+}
+
+function prepareReceiver(projection: Projection, feed: Feed, double: boolean) {
+  const { withdrawals, project, ops, visited } = projection;
+  const { position, claim, match } = feed;
+  if (
+    double &&
+    feed.linked &&
+    position &&
+    claim.kind === 'exit' &&
+    !claim.participantId &&
+    claimAssignment(projection.draw, match, position)?.bye
+  ) {
+    const release = releaseLinkedBye(projection.draw, match, position);
+    if (!release || release.some((op) => 'matchUpId' in op && op.matchUpId && visited.has(op.matchUpId))) return false;
+    withdrawals.push(...release);
+    const working = project?.(withdrawals);
+    if (!working) return false;
+    projection.draw = working;
+    ops.push(...release);
+  }
+  if (withdrawals.length) {
+    const target = projection.draw.inContextDrawMatchUps.find((m) => m.matchUpId === match.matchUpId);
+    if (!target) return false;
+    feed.match = target;
+  }
+  return true;
+}
+
+function projectArrivals(
+  { view, project }: Pick<PlanArgs, 'view' | 'project'>,
+  draw: ClaimDraw,
+  pending: Feed[],
+  propagateExitStatus?: boolean,
+): OutcomeOp[] | undefined {
   const first = pending[0];
+  const double = first.previous === DOUBLE_WALKOVER || first.previous === DOUBLE_DEFAULT;
   const projection: Projection = {
     draw,
     view,
-    sourceId: request.matchUpId!,
-    visited: new Set([request.matchUpId!]),
+    sourceId: first.feeder.matchUpId,
+    visited: new Set([first.feeder.matchUpId]),
     assignments: new Map(),
+    withdrawals: [],
+    project,
     ops: [],
   };
   const { ops, visited } = projection;
-  const policy = { ...request.flags, doubleExitPropagateBye: view.draw.propagatesByeOnDoubleExit };
+  const policy = { propagateExitStatus, doubleExitPropagateBye: view.draw.propagatesByeOnDoubleExit };
   let crossing = false;
   let awarded = false;
   while (pending.length) {
     const feed = pending.shift()!;
+    if (!prepareReceiver(projection, feed, double)) return undefined;
+    draw = projection.draw;
     const { match } = feed;
     if (
       feed.claim.kind === 'bye' &&
@@ -1020,7 +1193,7 @@ function projectArrivals({ view, request }: PlanArgs, draw: ClaimDraw, pending: 
       if (!awarded && match.matchUpId === view.targets.loserMatchUpId && match.loserMatchUpId) crossing = true;
       awarded = true;
     }
-    const next = outgoing(draw, receiver, crossing);
+    const next = outgoing(draw, receiver, crossing, double);
     if (!next) return undefined;
     if (!withinCarryLimit(feed, next)) return undefined;
     pending.unshift(...next);
@@ -1033,4 +1206,37 @@ function projectArrivals({ view, request }: PlanArgs, draw: ClaimDraw, pending: 
     return undefined;
   if (!intactFeeds(draw, first, visited) || !certifiedAssignments(projection)) return undefined;
   return ops;
+}
+
+export type LandingService = { ops: OutcomeOp[]; touched: string[] };
+type Convergence = { matchUpId: string; prefix: OutcomeOp[]; matchUpStatus: MatchUpStatusUnion };
+
+/** A convergence has no individual loser. Its loser link gets the collapsed
+ * exit, even if the last arrival was a default. Read both targets on the
+ * projected draw, using the same receiver rules as a first double exit. */
+export function convergedLoser(
+  { matchUpId, prefix, matchUpStatus }: Convergence,
+  landing?: LandingView,
+): LandingService | undefined {
+  const read = (extra: OutcomeOp[]) => landing?.([...prefix, ...extra], matchUpId, matchUpStatus);
+  const projected = read([]);
+  if (!projected) return undefined;
+  const { view, working } = projected;
+  const { loserLink, loserTargetDrawPosition: position, loserMatchUpId, winnerMatchUpId } = view.targets;
+  const feeder = indexed(view, matchUpId);
+  const match = indexed(view, loserMatchUpId);
+  const none = { ops: [], touched: [] };
+  if (!match || match.matchUpId === winnerMatchUpId) return none;
+  if (!feeder || !position || !loserLink || match.structureId === feeder.structureId || view.isTeam) return undefined;
+  if (loserLink.linkCondition)
+    return loserLink.linkCondition === FIRST_MATCHUP && !feeder.drawPositions?.some(Boolean) ? none : undefined;
+  if (Object.values(match.sideExitProvenance ?? {}).some((mark) => mark?.sourceMatchUpId === matchUpId)) return none;
+  const claim: Claim = match.hasFedDrawPosition
+    ? { kind: 'bye' }
+    : { kind: 'exit', status: matchUpStatus === DOUBLE_DEFAULT ? DEFAULTED : WALKOVER };
+  const feed = { feeder, match, position, linked: true, previous: matchUpStatus, claim };
+  const ops = projectArrivals({ view, project: (extra) => read(extra)?.working }, working, [feed]);
+  if (!ops) return undefined;
+  const touched = ops.flatMap((op) => ('matchUpId' in op && op.matchUpId ? [op.matchUpId] : []));
+  return { ops, touched: [...new Set(touched)] };
 }

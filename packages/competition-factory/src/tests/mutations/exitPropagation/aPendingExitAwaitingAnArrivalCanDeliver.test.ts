@@ -12,7 +12,7 @@ import { OLYMPIC } from '@Constants/drawDefinitionConstants';
  * A PENDING EXIT AWAITING AN ARRIVAL CAN STILL DELIVER (census S8 policy-off, MONOTONIC_DECISION, OLYMPIC 32/30:
  * 20609643).
  *
- * `South|2|1` holds the default carried past `South|1|1`'s BYE. Its other feeder, `South|1|2`, holds the walkover
+ * `South|2|1` holds the walkover carried past `South|1|1`'s BYE. Its other feeder, `South|1|2`, holds the walkover
  * produced by `West|1|3`, and its other seat waits for `West|1|4`'s loser. That loser is the carrier of `East|1|7`'s
  * default, and `West|1|4` is itself pending until `East|1|8`'s loser arrives. So every exit in South waits: each has
  * its status but no winningSide, nobody advances from any of them, and `South|3|1` stays TO_BE_PLAYED. The walkover
@@ -98,7 +98,7 @@ it('20609643: the held exit goes on pending, whichever order the walkover comes 
   const between = drawAfter([...schedule, walkover, ...later], 'pending-delivers-between');
   expect(first).toEqual(last);
   expect(between).toEqual(last);
-  // pending: the carrier waits in West|1|4, so South|1|2's produced walkover and the default carried past South|1|1's
+  // pending: the carrier waits in West|1|4, so South|1|2's produced walkover and the walkover carried past South|1|1's
   // BYE each wait in turn, and South|3|1 has nothing yet
   expect(last['West|1|4'].winningSide).toBeUndefined();
   expect(last['South|1|2']).toEqual({
@@ -106,8 +106,11 @@ it('20609643: the held exit goes on pending, whichever order the walkover comes 
     winningSide: undefined,
     occupants: [undefined, undefined],
   });
+  // West receives a walkover and a default. Only two defaults would
+  // give a double default. Both branches inherit the collapsed result.
+  expect(last['West|1|2'].matchUpStatus).toBe(DOUBLE_WALKOVER);
   expect(last['South|2|1']).toEqual({
-    matchUpStatus: DEFAULTED,
+    matchUpStatus: WALKOVER,
     winningSide: undefined,
     occupants: [undefined, undefined],
   });
