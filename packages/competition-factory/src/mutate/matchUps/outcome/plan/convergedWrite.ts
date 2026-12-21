@@ -40,7 +40,7 @@ export type ConvergedWrite = {
   reentered?: OutcomeOp[];
   /** the converged matchUp's loser link, served after its produced exit (`serveConvergedLoserLink`, DEA:767–775) */
   loserLinkOps?: OutcomeOp[];
-  /** 1c: its produced exit passing a BYE-held target instead (`byeHeldProduced`, from the converged origin) */
+  /** 1c: its produced exit passing a BYE-held target instead (`relayProducedExit`, from the converged origin) */
   heldPassage?: OutcomeOp[];
 };
 

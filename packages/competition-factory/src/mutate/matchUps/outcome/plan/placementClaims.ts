@@ -240,6 +240,8 @@ export function resolveReceiver(left: Claim, right: Claim, stored: Stored, polic
   const result = entitlement(left, right, stored, policy);
   if (stored.winningSide && result.winner !== stored.winningSide) return undefined;
   if (stored.matchUpStatus === TO_BE_PLAYED || stored.matchUpStatus === result.status) return result;
+  if (result.status === BYE && result.onward?.kind === 'exit' && result.onward.status === stored.matchUpStatus)
+    return result;
   if (
     left.kind === 'exit' &&
     right.kind === 'exit' &&
@@ -257,6 +259,7 @@ export type Feed = {
   linked?: boolean;
   previous: MatchUpStatusUnion;
   originId?: string;
+  released?: number;
   awarded?: boolean;
   passes?: number;
 };
@@ -353,15 +356,22 @@ function opposite(draw: ClaimDraw, feed: Feed, side: Side, other?: number): Clai
   const peer = occupant(draw, match, other);
   const status = match.matchUpStatus;
   if (status !== DEFAULTED && status !== WALKOVER) return match.sideExitProvenance ? undefined : peer;
-  if (!standingExit(draw, feed, side, peer)) return undefined;
+  // Receipts describe the seat before this placement. Sorting in a new
+  // reservation can move an existing carrier to the opposite side.
+  const occupied = other && match.sides?.find((s) => s.drawPosition === other)?.sideNumber;
+  if (!standingExit(draw, feed, occupied === 1 || occupied === 2 ? occupied : side, peer)) return undefined;
   if (peer.kind === 'entrant') return { kind: 'exit', status, participantId: peer.participantId };
   if (peer.kind === 'open') return { kind: 'exit', status };
   return undefined;
 }
 
-function acceptsSeat({ match, position, claim, feeder, linked }: Feed) {
+function acceptsSeat({ match, position, claim, feeder, linked, released }: Feed) {
   if (match.collectionId || match.matchUpType === 'TEAM') return false;
-  if (!linked && match.drawPositions?.some((p) => p && p !== position && feeder.drawPositions?.includes(p)))
+  if (
+    !linked &&
+    match.structureId === feeder.structureId &&
+    match.drawPositions?.some((p) => p && p !== position && p !== released && feeder.drawPositions?.includes(p))
+  )
     return false;
   if (
     'participantId' in claim &&
@@ -379,7 +389,7 @@ function acceptsSeat({ match, position, claim, feeder, linked }: Feed) {
 export function receive(draw: ClaimDraw, feed: Feed, policy: Policy): Receiver | undefined {
   const { match, position, claim } = feed;
   if (!acceptsSeat(feed)) return undefined;
-  const positions = (match.drawPositions ?? []).filter((p): p is number => !!p);
+  const positions = (match.drawPositions ?? []).filter((p): p is number => !!p && p !== feed.released);
   if (position && !positions.includes(position)) positions.push(position);
   if (positions.length > 2 || new Set(positions).size !== positions.length) return undefined;
   positions.sort((a, b) => a - b);

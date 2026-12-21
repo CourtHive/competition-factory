@@ -4,11 +4,10 @@ import { producedRelayAfterOps, unwoundOps, unwoundPath, unwoundView } from './p
 import { standaloneBareWinnerOps, standaloneCarriedWinnerOps } from './plan/standaloneIndirect';
 import { takeAdmittedCarry, withPendingCarry, type CarrySource } from './plan/pendingCarry';
 import { retainedCarriedAwardOps, terminalOccupiedWinnerOps } from './plan/terminalAward';
-import { getCapturedClock, getCapturedStamps } from '@Global/state/globalState';
 import { notesReason, scheduleOps, scheduleReason } from './plan/schedulePlan';
+import { producedExitOps, producedReason } from './plan/producedConvergence';
 import { heldExitSentOps, keepHeldScoredTime } from './plan/heldExitSentOn';
 import { autoCalcWrite, resultOps, writtenScore } from './plan/resultOps';
-import { producedExitOps, producedReason } from './plan/producedExit';
 import { relabelKeepsReservation } from './plan/standingReservation';
 import { doubleExitSeatOps, keptOutByeChain } from './plan/byeChain';
 import { settledWinnerReentry } from './plan/settledWinnerReentry';
@@ -97,6 +96,7 @@ import {
   linkedWinnerStamp,
   producedLoserArrivalOps,
   arrivalReturnOps,
+  planDoubleExitArrivals,
   planWinnerArrivals,
   placedDirection,
   removalOps,
@@ -270,7 +270,6 @@ function abstainReasonOf(args: PlanArgs): AbstainReason | ArrivalProgram | SeatO
   if (scheduleReason(args)) return 'schedule';
   if (notesReason(request, view, args.route)) return 'notes';
   if (request.statusReasons?.input.submitted && !plansSubmittedReasons(request, view)) return 'status-codes';
-  if (view.draw.perMatchUpCompetition && (request.winningSide || write?.winningSide)) return 'competition';
   // a TEAM line's double exit (`only-score`), written as it stands: it directs nothing of its own, its targets being
   // its dual's, and its dual is tallied without it. A line's single exit still meets `exitReason` (a DEFAULTED under a
   // scoring policy's `incompleteAssignmentsOnDefault` writes `processCodes`, v1's)
@@ -470,17 +469,6 @@ function resultRemovalReason(view: OutcomeView, carry?: CarrySource): AbstainRea
   return removalReason(view, undefined, carry);
 }
 
-/** A plan needs the draw and an existing captured instant; tournament containment is not a write prerequisite. */
-function recordReason({
-  drawDefinition,
-  clockFree,
-}: Pick<PlanArgs, 'drawDefinition' | 'clockFree'>): AbstainReason | undefined {
-  if (!drawDefinition) return 'no-record';
-  // Draw-scoped callers reuse their existing capture; direct uncaptured clocks still need ordered temporal effects.
-  if (getCapturedClock() === undefined && !clockFree) return 'clock';
-  return undefined;
-}
-
 /** C27's carry source: the call's draw and matchUp */
 const carryOf = (args: PlanArgs): CarrySource => ({
   matchUpStatus: args.request.matchUpStatus,
@@ -584,10 +572,31 @@ function enteredPlan(args: PlanArgs): OutcomePlan {
   const existing =
     switchedExit(args) ?? awardedFinal(args) ?? pastDissolvedConvergence(args) ?? convergedOnward(args, planOps);
   if (existing) return existing;
+  if (args.route === DOUBLE_EXIT) return firstDoubleExit(args) ?? plan;
   if (args.route !== 'winner' || args.view.drawType === DOUBLE_ELIMINATION || !args.write || !args.drawDefinition)
     return plan;
   const arrivals = planWinnerArrivals(args);
   return arrivals ? (winnerProgram(args, arrivals) ?? plan) : plan;
+}
+
+function firstDoubleExit(args: PlanArgs): OutcomePlan | undefined {
+  const { request, view, write, drawDefinition } = args;
+  if (!write || !drawDefinition || !request.matchUpId || !view.targets.source.structureId) return undefined;
+  const arrivals = planDoubleExitArrivals(args);
+  if (!arrivals) return undefined;
+  const { resetsScore: _reset, ...result } = write;
+  const structureId = view.targets.source.structureId;
+  const ops: OutcomeOp[] = [
+    ...ownResultOps(args, result, request.matchUpId),
+    ...arrivals,
+    ...structureStamps(arrivals, structureId, drawDefinition),
+    { op: 'stampUpdatedAt', entity: 'structure', id: structureId },
+    { op: 'stampUpdatedAt', entity: 'drawDefinition', id: drawDefinition.drawId },
+  ];
+  for (const op of ops) {
+    if (op.op === 'setMatchUpResult' || op.op === 'mergeSideExitProvenance') op.omitUndefinedResultKeys = true;
+  }
+  return args.settles?.(ops) ? undefined : { ops, shape: 'local' };
 }
 
 export function planOutcome(args: PlanArgs): OutcomePlan {
@@ -612,11 +621,10 @@ function wholeCarry(args: PlanArgs, plan: OutcomePlan): OutcomePlan {
  * the abstentions a whole-call recording answers: an exit, a cascade or a loser seat the planners do not write; a route
  * or a link they do not plan; the client's positional codes; provenance on the matchUp; LEGACY or BRIDGE write mode; a
  * tally the planners do not write (a group's is among the group's own fields, which a recording carries); a TEAM dual
- * or line the planners do not write (a line's result, and the dual it decides, are planned); a call with no stamp ledger
- * (`clock`: no captured instant, or one captured without it); a draw stored without its edges, which v1 writes first
+ * or line the planners do not write (a line's result, and the dual it decides, are planned); a draw stored without its edges,
+ * which v1 writes first
  * (`edges`: they are among the matchUps the copy's run changed);
  * a stored winner taken away by a call that names none (`winner`: what the correction planner does not plan);
- * a result under a per-matchUp competition policy (`competition`: the state v1 re-derives is the draw's own field);
  * a schedule `scheduleOps` does not plan (`schedule`: timeItems, the matchUp's own field);
  * notes the planners do not write (`notes`: a matchUp's own field wherever v1 writes them)
  */
@@ -630,10 +638,8 @@ const RECORDED_WHOLE = new Set<AbstainReason>([
   'provenance',
   'tallied',
   'team',
-  'clock',
   'edges',
   'winner',
-  'competition',
   'schedule',
   'notes',
 ]);
@@ -645,21 +651,14 @@ const RECORDED_WHOLE = new Set<AbstainReason>([
  * recorded cascade is. A recording is v1's write AS IT STANDS: what its settle passes left owed on it is what they
  * leave owed on the stored record, so no settle predicate is asked of it (`asWritten`). Not for a dual planned in its
  * line's plan.
- *
- * WITH NO CAPTURED INSTANT (a call outside the engine, `clockFree`) each stamp v1 writes reads the clock where it is
- * written. The copy's run reads it there, and the recorded ops hold the instants it was given, as data: apply reads no
- * clock. Planned ops are left to the ordered temporal executor where it certifies them (`certifiesPhases`); every other
- * program, and each of those abstentions, is asked for whole, since a plan it does not certify is not owned
- * (`clock`). v1's run on the stored record, where one follows, is handed the copy's readings (`replayedInstants.ts`).
  */
 function recordedWhole(args: PlanArgs, plan: OutcomePlan): OutcomePlan {
   if (args.asDual) return plan;
   // a refused call has no route: the refusal is its answer, and v1 on a copy would only return the same error
   if (!args.route) return plan;
   // planned ops that settle clean are the call's plan; the fold that asks is the one `finalizePlan` then takes
-  const unanswered = (ops: OutcomeOp[]) => (args.clockFree ? !args.certifiesPhases?.(ops) : !!args.settles?.(ops));
-  const answered = plan.ops ? unanswered(plan.ops) : RECORDED_WHOLE.has(plan.abstain);
-  if (!answered) return plan;
+  const needsRecording = plan.ops ? args.settles?.(plan.ops) : RECORDED_WHOLE.has(plan.abstain);
+  if (!needsRecording) return plan;
   if (
     args.view.line &&
     args.view.drawType === DOUBLE_ELIMINATION &&
@@ -913,13 +912,11 @@ function pendingExitPlan(args: PlanArgs): OutcomePlan {
   const { request, view, drawDefinition } = args;
   const walled =
     !drawDefinition ||
-    recordReason(args) ||
     !view.draw.storesEdges ||
     convertedShapeReason(args) ||
     scheduleReason(args) ||
     notesReason(request, view, args.route) ||
     request.statusReasons?.input.submitted ||
-    view.draw.perMatchUpCompetition ||
     (request.matchUpStatus === DEFAULTED && view.draw.defaultProcessCodes);
   const ops = walled || !drawDefinition ? undefined : pendingExitOps(args, drawDefinition);
   // with exit propagation on, v1 reaches the same write through `directParticipants`, whose return carries a context
@@ -955,8 +952,7 @@ function planOps(args: PlanArgs): OutcomePlan {
   const reason = abstainReason(args);
   if (typeof reason === 'string') return { abstain: reason };
   const { request, view, drawDefinition } = args;
-  const unrecorded = recordReason(args);
-  if (unrecorded || !drawDefinition) return { abstain: unrecorded ?? 'no-record' };
+  if (!drawDefinition) return { abstain: 'no-record' };
   if (args.dual) return lineDualOps({ ...args, dual: args.dual, drawDefinition });
   // a double exit asked for again: v1 writes nothing (`satisfiedDoubleExit`)
   if (satisfiedDoubleExit(view, request, args.route))
@@ -1262,8 +1258,6 @@ function recordedPlanOps(args: PlanArgs, drawDefinition: DrawDefinition, seatObl
         // a dual its own call clears is tallied with its lines cleared
         tieMatchUps: clearedTallyLines(view, matchUpId, ops),
       };
-  // Tally and result notices can stamp the same entity. Without the call's ledger, ordered stamp effects remain owed.
-  if (view.group && !getCapturedStamps()) return { abstain: 'clock' };
   const tally = view.group ? groupTally(view.group, tallied) : [];
   if (!tally) return { abstain: 'tallied' };
   // v1's tally announces the draw with no structure named (`updateAssignmentParticipantResults` → `modifyDrawNotice`),

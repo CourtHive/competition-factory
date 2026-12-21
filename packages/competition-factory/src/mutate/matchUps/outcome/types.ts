@@ -716,9 +716,7 @@ export type AbstainReason =
   | 'notes' // the call carries notes
   | 'no-record' // the draw is not held in the tournament record's events: nothing to fold the plan into
   | 'edges' // the draw stores no edges, which v1 writes first (`ensureGoesTo`): S2's setEdges
-  | 'clock' // no captured instant (a call outside the engine): the timestamps a write takes cannot be reproduced
-  | 'settle' // a settle pass has work on the working view (S2's has-work predicates, `settleWork.ts`)
-  | 'competition'; // a per-matchUp competition policy: v1 processes ratings on a result (`processCompetitionMatchUp`)
+  | 'settle'; // a settle pass has work on the working view (S2's has-work predicates, `settleWork.ts`)
 
 /** which of the allowlist's shapes a complete plan is: `local` (the matchUp's own result) or the first `direction` */
 export type PlanShape = 'local' | 'direction';
@@ -797,8 +795,6 @@ export type PlanArgs = {
   record?: (prefix: OutcomeOp[]) => OutcomeOp[] | undefined;
   /** RECORDED: v1's whole write for the call, read on a copy of the record (`plan/recordedCall.ts`). */
   recordWhole?: () => { ops: OutcomeOp[]; written: ResultType } | undefined;
-  /** with no captured instant: whether `ops` is a program the ordered temporal executor certifies (`compileTemporalPhases`) */
-  certifiesPhases?: (ops: OutcomeOp[]) => boolean;
   /** the dual's call a deciding line makes */
   dual?: DualCall;
   /** this call is a deciding line's dual, planned as part of the line's plan: its TEAM shape is the line's to vet */

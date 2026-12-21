@@ -1,12 +1,11 @@
-import { keyDirectLoserReceipt } from '@Query/matchUps/exitReceiptSides';
+import { producedTarget, producedTargetReason, relayProducedExit } from './producedTarget';
 import { getDrawPositionSideNumber } from '@Query/matchUps/getDrawPositionSides';
-import { producedTarget, producedTargetReason } from './producedTarget';
-import { byeHeldProducedOps } from './byeHeldPassage';
-import { landingLoserLink } from './landingLoserLink';
-import { indexed, pairedFeeder } from './planShared';
+import { keyDirectLoserReceipt } from '@Query/matchUps/exitReceiptSides';
 import { convergedWrite } from './convergedWrite';
+import { convergedLoser } from './directionOps';
 import { unfillableByeChain } from './byeChain';
 import { releaseWalk } from '../unwindWalk';
+import { indexed } from './planShared';
 import {
   buildCarriedExitProvenance,
   collapseDoubleExitStatus,
@@ -17,7 +16,6 @@ import type { ConvergedContext, ConvergedWrite } from './convergedWrite';
 import { DEFAULTED, WALKOVER } from '@Constants/matchUpStatusConstants';
 import type { DrawDefinition } from '@Types/tournamentTypes';
 import type { OutcomeRequest, OutcomeView } from '../types';
-import type { ProducedTarget } from './producedTarget';
 import type { HydratedMatchUp } from '@Types/hydrated';
 import type { SeatFrame } from './carriedContinuation';
 
@@ -90,23 +88,14 @@ export function pendingConvergence(
   // a final produces nothing (`advanceConvergedWinner` finds no winner target)
   const advanced = pending.winnerMatchUpId ? convergedWinner(view, converged, drawDefinition, context) : converged;
   if (!advanced || !pending.loserMatchUpId) return advanced;
-  // then its loser link (`serveConvergedLoserLink`, DEA:767–775), on the status this frame was handed (DEA:773), its
-  // dispatch reading the frame's params channel: the call's entry, or after a decided result's removal its re-read
-  const reread = view.existing.winningSide
-    ? context.landing?.(context.prefix ?? [], pending.matchUpId, cascadeStatus)?.working.inContextDrawMatchUps
-    : view.inContextDrawMatchUps;
-  const served = reread
-    ? landingLoserLink(
-        {
-          phase: 'landing-converged',
-          matchUpId: pending.matchUpId,
-          prefix: [...(context.prefix ?? []), ...convergedWrite(view, advanced)],
-          paramsChannel: reread,
-          cascadeStatus,
-        },
-        context.landing,
-      )
-    : undefined;
+  const served = convergedLoser(
+    {
+      matchUpId: pending.matchUpId,
+      prefix: [...(context.prefix ?? []), ...convergedWrite(view, advanced)],
+      matchUpStatus,
+    },
+    context.landing,
+  );
   if (!served) return undefined;
   return { ...advanced, loserLinkOps: served.ops, touched: [...advanced.touched, ...served.touched] };
 }
@@ -163,7 +152,7 @@ function convergedWinner(
     // its own positions taken back first (DEA:976): the passage reads the draw as the convergence and that release leave it
     const prefix = [...(context?.prefix ?? []), ...convergedWrite(view, { ...converged, withdrawn })];
     const projected = context?.landing?.(prefix, landing.matchUpId, matchUpStatus);
-    return projected ? heldCarry(projected.view, { ...converged, withdrawn }, target) : undefined;
+    return projected ? heldCarry(projected.view, { ...converged, withdrawn }) : undefined;
   }
   // the next matchUp as the produced exit finds it, its positions taken back: read before the walk, which a refusal
   // here would spend for nothing (G4, FIRST_MATCH_LOSER_CONSOLATION)
@@ -195,21 +184,13 @@ function convergedWinner(
 /**
  * 1c: the converged winner's held carry. Its target holds a BYE on the side the produced exit is awarded to, so v1 leaves
  * it a BYE and carries the exit on (`conditionallyAdvanceDrawPosition` → `advanceByeAdvancedDrawPosition`, DEA:1185,
- * :1945), the passage `byeHeldProduced` plans for a call's own double exit, here from the converged matchUp at its
+ * :1945), the passage `relayProducedExit` plans for a call's own double exit, here from the converged matchUp at its
  * collapsed status. Planned where none of its own advancement stands to be taken back first; a convergence beyond with a
  * carried exit (`convergeCarriedExit`, DEA:2914) is refused inside the passage.
  */
-function heldCarry(
-  view: OutcomeView,
-  converged: PendingConvergence,
-  target: ProducedTarget,
-): PendingConvergence | undefined {
+function heldCarry(view: OutcomeView, converged: PendingConvergence): PendingConvergence | undefined {
   const { landing, matchUpStatus } = converged;
-  const heldPassage = byeHeldProducedOps(
-    view,
-    { matchUpId: target.entry.matchUpId, matchUpStatus: target.matchUpStatus, winningSide: target.awardedSide },
-    { matchUpId: landing.matchUpId, matchUpStatus, paired: pairedFeeder(view, landing), loserLinked: false },
-  );
+  const heldPassage = relayProducedExit(view, landing, matchUpStatus);
   if (!heldPassage?.length) return undefined;
   const touched = heldPassage.flatMap((op) => ('matchUpId' in op && op.matchUpId ? [op.matchUpId] : []));
   return { ...converged, heldPassage, touched: [...new Set([...converged.touched, ...touched])] };
