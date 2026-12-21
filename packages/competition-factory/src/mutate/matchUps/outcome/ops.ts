@@ -640,6 +640,7 @@ export function stampedIn(drawDefinition: DrawDefinition | undefined, stamped: W
 function omitUndefinedResultKeys(matchUp: MatchUp) {
   if (matchUp.winningSide === undefined) delete matchUp.winningSide;
   if (matchUp.matchUpFormat === undefined) delete matchUp.matchUpFormat;
+  if (matchUp.sideExitProvenance === undefined) delete matchUp.sideExitProvenance;
   const score = matchUp.score;
   if (score === undefined) delete matchUp.score;
   else if (score && Object.hasOwn(score, 'sets') && score.sets === undefined) {

@@ -257,3 +257,28 @@ it('a pair of BYEs sends its reserved position through a second pair', () => {
   expect(match('Consolation', 3).matchUpStatus).toBe(BYE);
   expect(Object.hasOwn(match('Consolation', 3), 'winningSide')).toBe(false);
 });
+
+it('re-entering a walkover omits every undefined result key from a legacy source', () => {
+  mocks.generateTournamentRecord({
+    drawProfiles: [{ drawId, drawType: FIRST_ROUND_LOSER_CONSOLATION, drawSize: 8 }],
+    nonRandom: 4242,
+    setState: true,
+  });
+  enter('Main', 1, 1, 1, WALKOVER);
+  const source = match('Main', 1);
+  const receipt = structuredClone(match('Consolation', 1).sideExitProvenance);
+  expect(receipt).toBeDefined();
+  Object.assign(source, {
+    matchUpFormat: undefined,
+    score: { scoreStringSide1: '', scoreStringSide2: '', sets: undefined },
+    sideExitProvenance: undefined,
+  });
+  expect(Object.hasOwn(source, 'sideExitProvenance')).toBe(true);
+  const recorder = vi.spyOn(recording, 'recordWholeCall');
+  enter('Main', 1, 1, 1, WALKOVER);
+  expect(recorder).not.toHaveBeenCalled();
+  const updated = match('Main', 1);
+  expect(Object.hasOwn(updated, 'sideExitProvenance')).toBe(false);
+  expect(Object.entries(updated).filter(([, v]) => v === undefined)).toEqual([]);
+  expect(match('Consolation', 1).sideExitProvenance).toStrictEqual(receipt);
+});
