@@ -3,7 +3,7 @@ import { heldByeCarryWithdrawal, relabelCarryReason, withdrawnReason } from './c
 import { awaitsPlacement, hasSourceOrigin } from './placementClaims';
 import { firstMatchRemoval } from './firstMatchRemoval';
 import { isDoubleExit } from '@Validators/isExit';
-import { directedPath } from './directedPath';
+import { directedPath } from './withdrawal';
 import {
   DIRECTED_STATUSES,
   LINE_SCORE,

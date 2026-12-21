@@ -32,9 +32,13 @@ import {
  */
 const planner = vi.hoisted(() => ({ withheld: false, recordings: 0 }));
 
-vi.mock('@Mutate/matchUps/outcome/plan/directedPath', async (importOriginal) => {
+vi.mock('@Mutate/matchUps/outcome/plan/withdrawal', async (importOriginal) => {
   const actual: any = await importOriginal();
-  return { ...actual, directedPath: (...args: any[]) => (planner.withheld ? undefined : actual.directedPath(...args)) };
+  return {
+    ...actual,
+    withdrawnClaims: (...args: any[]) => (planner.withheld ? undefined : actual.withdrawnClaims(...args)),
+    directedPath: (...args: any[]) => (planner.withheld ? undefined : actual.directedPath(...args)),
+  };
 });
 
 // counts the calls read off the old writer's run on a copy
@@ -239,14 +243,31 @@ it.each([SINGLE_ELIMINATION, FIRST_ROUND_LOSER_CONSOLATION, CURTIS_CONSOLATION, 
   },
 );
 
-// CONTROL: the loser's exit, withdrawn past a BYE, is carried there again by the other side
-it('a walkover changed to the other side, carried past a BYE, is not planned', () => {
+// The new loser carries the same label through the BYE. The rewritten award has no score.
+it('the new loser carries the walkover past the BYE', () => {
   const prepared = prepare(COMPASS, 8, true, [
     [FIRST, { matchUpStatus: DOUBLE_DEFAULT }],
     [SECOND, WALKED_OVER],
   ]);
-  const own = compare(prepared, calls(SECOND, { matchUpStatus: WALKOVER, winningSide: 1 }), 'carried again');
-  expect(own.recordings).toEqual(1);
+  const params = calls(SECOND, { matchUpStatus: WALKOVER, winningSide: 1 });
+  const recorded = play(prepared, params, true);
+  const own = play(prepared, params, false);
+  expect(own.recordings).toBe(0);
+  expect(recorded.recordings).toBe(1);
+  expect(own.result).toStrictEqual(recorded.result);
+  const prior = JSON.parse(recorded.record);
+  const current = JSON.parse(own.record);
+  const landing = (record: any) =>
+    record.events[0].drawDefinitions[0].structures[1].matchUps.find((m: any) => m.roundNumber === 2);
+  const old = landing(prior);
+  const next = landing(current);
+  expect(old.score).toEqual({ scoreStringSide1: '', scoreStringSide2: '' });
+  expect(next.matchUpStatus).toBe(WALKOVER);
+  expect(Object.hasOwn(next, 'score')).toBe(false);
+  expect(next.schedule.scoredTime).toEqual('2026-10-25T00:01:00.000Z');
+  delete old.score;
+  old.schedule.scoredTime = next.schedule.scoredTime;
+  expect(current).toStrictEqual(prior);
 });
 
 // the second-round matchUps are double exits, so the consolation's feed round holds BYEs a first-round winner goes past

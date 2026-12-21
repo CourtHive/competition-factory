@@ -317,6 +317,8 @@ export type OutcomeOp =
     }
   | {
       op: 'assignBye';
+      /** A correction released the old position. Leave the participant key absent. */
+      omitsParticipant?: true;
       /** A converging result withdrew the prior loser before the BYE service places this seat. */
       clearsDisplacedPosition?: true;
       /** The matchUp whose assignment is cleared before the BYE is placed. */
@@ -638,6 +640,7 @@ export function stampedIn(drawDefinition: DrawDefinition | undefined, stamped: W
 function omitUndefinedResultKeys(matchUp: MatchUp) {
   if (matchUp.winningSide === undefined) delete matchUp.winningSide;
   if (matchUp.matchUpFormat === undefined) delete matchUp.matchUpFormat;
+  if (matchUp.sideExitProvenance === undefined) delete matchUp.sideExitProvenance;
   const score = matchUp.score;
   if (score === undefined) delete matchUp.score;
   else if (score && Object.hasOwn(score, 'sets') && score.sets === undefined) {
@@ -1032,7 +1035,8 @@ function foldAssignBye(
     }
   }
   assignment.bye = true;
-  assignment.participantId = undefined;
+  if (op.omitsParticipant) delete assignment.participantId;
+  else assignment.participantId = undefined;
   assignment.byeFromPropagation = true;
   return {};
 }
