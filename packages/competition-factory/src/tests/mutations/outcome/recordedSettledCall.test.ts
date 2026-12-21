@@ -1,12 +1,12 @@
 import { expectRecordedWhole, playCall, prepareCall } from '@Tests/testHarness/outcome/recordedCallHarness';
+import { matchUpsOf, positionAssignmentsOf } from '@Helpers/drawTopology/structureMembers';
+import { deleteNotices, getProvider, setSubscriptions } from '@Global/state/globalState';
+import { resolveTieFormat, tieFormatConstants } from '@courthive/competition-catalogue';
 import { generateAndAttachLineUps } from '@Tests/testHarness/generateAndAttachLineUps';
 import { getInvariantViolations } from '@Tests/testHarness/exitPropagation/invariants';
-import { deleteNotices, setSubscriptions } from '@Global/state/globalState';
-
-import { resolveTieFormat, tieFormatConstants } from '@courthive/competition-catalogue';
 import { setMatchUpStatus } from '@Mutate/matchUps/matchUpStatus/setMatchUpStatus';
+import { objectGraph, storedRecord } from '@Tests/testHarness/outcome/objectGraph';
 import { v1Writes } from '@Tests/testHarness/outcome/directionCounter';
-import { objectGraph } from '@Tests/testHarness/outcome/objectGraph';
 import { createSeededRandom, withRandomSource } from '@Tools/prng';
 import { toBePlayed } from '@Fixtures/scoring/outcomes/toBePlayed';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -17,6 +17,7 @@ import { setClock } from '@Tools/clock';
 
 // constants and types
 import { CONSOLATION, FIRST_MATCH_LOSER_CONSOLATION, MAIN, QUALIFYING } from '@Constants/drawDefinitionConstants';
+import { MODIFY_DRAW_DEFINITION, MODIFY_MATCHUP, UPDATE_INCONTEXT_MATCHUP } from '@Constants/topicConstants';
 import type { RecordedCall } from '@Tests/testHarness/outcome/recordedCallHarness';
 
 import { BYE, COMPLETED, TO_BE_PLAYED, WALKOVER } from '@Constants/matchUpStatusConstants';
@@ -239,6 +240,56 @@ function walkoverDualLine() {
   return { drawId: 'd', matchUpId: line.matchUpId, outcome: rubberOutcome(line, 1) };
 }
 
+// playCall fixes the scoring instant one minute after preparation. The line
+// changes its own result and stamps its owners, leaving the dual decision alone.
+function expectedWalkoverLine(call: RecordedCall) {
+  const expected = structuredClone(call.prepared);
+  const draw = expected.events![0].drawDefinitions![0];
+  const main = draw.structures!.find((s) => s.stage === MAIN)!;
+  const dual = matchUpsOf(main)!.find((m) => m.tieMatchUps?.some((t) => t.matchUpId === call.params.matchUpId))!;
+  const line = dual.tieMatchUps!.find((m) => m.matchUpId === call.params.matchUpId)!;
+  const updatedAt = '2026-10-25T00:01:00.000Z';
+  const score = {
+    scoreStringSide1: '8-1',
+    scoreStringSide2: '1-8',
+    sets: [{ setNumber: 1, side1Score: 8, side2Score: 1, winningSide: 1 }],
+  };
+  Object.assign(line, {
+    matchUpStatus: COMPLETED,
+    winningSide: 1,
+    score,
+    orderOfFinish: 1,
+    schedule: { scoredTime: updatedAt },
+    updatedAt,
+  });
+  dual.updatedAt = updatedAt;
+  main.updatedAt = updatedAt;
+  draw.updatedAt = updatedAt;
+  draw.factory!.timeStamp = Date.parse(updatedAt);
+  const result = {
+    success: true,
+    tieMatchUpResult: { success: true, score: structuredClone(dual.score) },
+    context: {},
+  };
+  return { expected, draw, dual, line, result };
+}
+
+// Capture the actual deduplicated keys before the engine drains its buffer.
+function playWithNoticeKeys(call: RecordedCall) {
+  const provider = getProvider();
+  const clear = provider.deleteNotices;
+  const keys: [string, string | undefined][] = [];
+  const spy = vi.spyOn(provider, 'deleteNotices').mockImplementation(() => {
+    for (const { topic, key } of provider.getNoticeBuffer!()) keys.push([topic, key]);
+    return clear();
+  });
+  try {
+    return { ...playCall(call), keys };
+  } finally {
+    spy.mockRestore();
+  }
+}
+
 /** PLANTED: a first-round BYE of a FIRST_MATCH_LOSER_CONSOLATION holds a result; the matchUp beside it is scored */
 function byeHoldingAResult() {
   tournamentEngine.reset();
@@ -281,14 +332,48 @@ describe('a recording a settle predicate finds work on is kept as v1 wrote it', 
   // un-decides the WALKOVER dual, so nothing is taken back from the consolation
   it('a line scored in a dual won by WALKOVER, its winner already fed on, keeps the dual (team)', () => {
     const call = prepareCall(walkoverDualLine);
+    const { expected, draw, dual, line, result } = expectedWalkoverLine(call);
+    const source = matchUps().find((m) => m.matchUpId === dual.matchUpId);
+    const winner = source.sides.find((side: any) => side.sideNumber === 1).participantId;
+    expect(winner).toBeDefined();
+    const consolation = (record: Tournament) =>
+      record.events![0].drawDefinitions![0].structures!.find((s) => s.stage === CONSOLATION)!;
+    const before = consolation(call.prepared);
+    const seat = positionAssignmentsOf(before)!.find((a) => a.participantId === winner)!;
+    expect(seat).toBeDefined();
+
     recorder.asked = 0;
     settle.onCopy = 0;
-    const played = playCall(call);
-    expect(played.result.success).toBe(true);
+    const played = playWithNoticeKeys(call);
     expect([recorder.asked, played.v1Writes, settle.onCopy]).toEqual([0, 0, 0]);
-    const line = matchUps().find((m) => m.matchUpId === call.params.matchUpId);
-    const dual = matchUps().find((m) => m.matchUpId === line.matchUpTieId);
-    expect([dual.matchUpStatus, dual.winningSide]).toEqual([WALKOVER, 1]);
+    expect(played.arrayStack).toBe(true);
+    expect(played.result).toStrictEqual(result);
+    expect(played.record).toBe(canonicalJson(expected));
+    expect(played.graph).toStrictEqual(objectGraph([toBePlayed.score, expected, result]));
+
+    const stored = storedRecord();
+    const main = stored.events![0].drawDefinitions![0].structures!.find((s) => s.stage === MAIN)!;
+    const held = matchUpsOf(main)!.find((m) => m.matchUpId === dual.matchUpId)!;
+    expect([held.matchUpStatus, held.winningSide]).toEqual([WALKOVER, 1]);
+    expect(held.tieMatchUps!.find((m) => m.matchUpId === line.matchUpId)).toStrictEqual(line);
+    // Keep the team in the same seat, including its line-up and every exit receipt.
+    const after = consolation(stored);
+    expect(positionAssignmentsOf(after)!.find((a) => a.drawPosition === seat.drawPosition)).toStrictEqual(seat);
+    expect(after).toStrictEqual(before);
+
+    const key = (id: string) => `${expected.tournamentId}|${id}`;
+    expect(played.keys).toStrictEqual([
+      [UPDATE_INCONTEXT_MATCHUP, key(line.matchUpId)],
+      [MODIFY_MATCHUP, key(line.matchUpId)],
+      [MODIFY_DRAW_DEFINITION, key(draw.drawId)],
+      [MODIFY_MATCHUP, key(dual.matchUpId)],
+    ]);
+    expect(played.notices.map((notice) => notice.split(' ')[0])).toEqual([
+      MODIFY_DRAW_DEFINITION,
+      MODIFY_MATCHUP,
+      MODIFY_MATCHUP,
+      UPDATE_INCONTEXT_MATCHUP,
+    ]);
   });
 
   // with no recording v1 writes the stored record; recorded, it does not, and record, return and notices are the same
