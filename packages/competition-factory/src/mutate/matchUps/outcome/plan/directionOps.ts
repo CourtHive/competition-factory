@@ -1033,6 +1033,10 @@ export function planDoubleExitArrivals(args: PlanArgs) {
       previous: status,
     });
   }
+  // When both paths meet pending exits, subscribers see the carried exit
+  // on the loser link before the winner path's consequences.
+  if (args.direction?.converged && !view.draw.propagatesByeOnDoubleExit && edges.loserMatchUp?.sideExitProvenance)
+    pending.reverse();
   return pending.length ? projectArrivals(args, draw, pending, args.request.flags.propagateExitStatus) : undefined;
 }
 
