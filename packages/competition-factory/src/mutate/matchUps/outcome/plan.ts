@@ -215,9 +215,22 @@ function exitReason(args: ExitReasonArgs): AbstainReason | SeatObligation | unde
   return undefined;
 }
 
+function projectsBothExits({ route, direction, view }: PlanArgs) {
+  return route === DOUBLE_EXIT && !!direction?.converged && !view.draw.propagatesByeOnDoubleExit;
+}
+
 function plannedExitReason(args: PlanArgs): ReturnType<typeof exitReason> {
-  if (!luckyDoubleExit(args)) return exitReason(args);
   const { view, request, route } = args;
+  // With both paths pending, let enteredPlan project the pair together. A nested
+  // convergence cannot ask for another call. It must settle both links here.
+  if (
+    args.nested &&
+    projectsBothExits(args) &&
+    !args.direction?.converged?.onward &&
+    (view.targets.loserLink || view.targets.loserMatchUpId)
+  )
+    return 'exit';
+  if (!luckyDoubleExit(args)) return exitReason(args);
   if (view.drawType !== LUCKY_DRAW || view.isTeam || !bareResultRequest(request)) return 'exit';
   if (satisfiedDoubleExit(view, request, route)) return undefined;
   // A lucky draw advances nobody on a double exit. This includes changing the exit and
@@ -569,9 +582,12 @@ function switchedExit(args: PlanArgs): OutcomePlan | undefined {
 function enteredPlan(args: PlanArgs): OutcomePlan {
   const plan = planOps(args);
   if (plan.abstain !== 'exit') return plan;
-  const existing =
-    switchedExit(args) ?? awardedFinal(args) ?? pastDissolvedConvergence(args) ?? convergedOnward(args, planOps);
+  const existing = switchedExit(args) ?? awardedFinal(args) ?? pastDissolvedConvergence(args);
   if (existing) return existing;
+  // A pending exit on each link can meet the incoming claims together.
+  if (projectsBothExits(args)) return firstDoubleExit(args) ?? convergedOnward(args, planOps) ?? plan;
+  const onward = convergedOnward(args, planOps);
+  if (onward) return onward;
   if (args.route === DOUBLE_EXIT) return firstDoubleExit(args) ?? plan;
   if (args.route !== 'winner' || args.view.drawType === DOUBLE_ELIMINATION || !args.write || !args.drawDefinition)
     return plan;
@@ -582,6 +598,14 @@ function enteredPlan(args: PlanArgs): OutcomePlan {
 function firstDoubleExit(args: PlanArgs): OutcomePlan | undefined {
   const { request, view, write, drawDefinition } = args;
   if (!write || !drawDefinition || !request.matchUpId || !view.targets.source.structureId) return undefined;
+  // Some entry points submit a pair of empty score strings with a first double exit.
+  // No points were played. Do not turn that transport value into a stored score.
+  const { score, ...unscored } = request;
+  if (score !== undefined) {
+    if (!score || score.scoreStringSide1 !== '' || score.scoreStringSide2 !== '' || Object.keys(score).length !== 2)
+      return undefined;
+    args = { ...args, request: unscored };
+  }
   const arrivals = planDoubleExitArrivals(args);
   if (!arrivals) return undefined;
   const { resetsScore: _reset, ...result } = write;

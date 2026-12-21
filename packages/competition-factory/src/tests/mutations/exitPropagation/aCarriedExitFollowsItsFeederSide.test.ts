@@ -1,7 +1,6 @@
-import { captureNotices } from '../notifications/noticeConformance/harness';
-import { MODIFY_MATCHUP } from '@Constants/topicConstants';
 import { reconcileProvenanceSides } from '@Mutate/matchUps/matchUpStatus/reconcileProvenanceSides';
 import { prepareDraw, replay } from '@Tests/testHarness/exitPropagation/sweep';
+import { captureNotices } from '../notifications/noticeConformance/harness';
 import { setSubscriptions } from '@Global/state/globalState';
 import { beforeEach, expect, it } from 'vitest';
 import {
@@ -15,6 +14,7 @@ import {
 import { completedMatchUpStatuses, DOUBLE_WALKOVER, WALKOVER, DEFAULTED } from '@Constants/matchUpStatusConstants';
 import { MODIFIED_FEED_IN_CHAMPIONSHIP } from '@Constants/drawDefinitionConstants';
 import { POLICY_TYPE_PROGRESSION } from '@Constants/policyConstants';
+import { MODIFY_MATCHUP } from '@Constants/topicConstants';
 
 type Step = { structureName: string; roundNumber: number; roundPosition: number; outcome: any };
 const CONFIG = {
@@ -541,7 +541,8 @@ it('announces the carried walkover while scoring, before its main-draw consequen
   expect(rows).toEqual([
     ['Main|1|13', DOUBLE_WALKOVER, 'modifyMatchUpScore'],
     ['Consolation|1|7', DOUBLE_WALKOVER, 'modifyMatchUpScore'],
-    ['Consolation|2|7', 'BYE', 'modifyMatchUpScore'],
+    // This BYE already stood. Only its carried receipt changed.
+    ['Consolation|2|7', 'BYE', 'progressExitStatus'],
     ['Consolation|3|4', WALKOVER, 'modifyMatchUpScore'],
     ['Main|2|7', DOUBLE_WALKOVER, 'modifyMatchUpScore'],
     ['Main|3|4', WALKOVER, 'modifyMatchUpScore'],
