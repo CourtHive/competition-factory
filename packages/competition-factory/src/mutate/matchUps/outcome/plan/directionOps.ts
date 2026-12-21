@@ -1,12 +1,13 @@
 import { buildSideExitProvenance, buildCarriedExitProvenance } from '@Mutate/matchUps/matchUpStatus/sideExitProvenance';
 import { directLoserSeat, keyDirectLoserReceipt } from '@Query/matchUps/exitReceiptSides';
+import { matchUpsOf, structuresOf } from '@Helpers/drawTopology/structureMembers';
 import { SETTLE_PASS_LIMITS } from '@Mutate/matchUps/matchUpStatus/settleBounds';
 import { getDrawPositionWinCount } from '@Query/matchUp/getDrawPositionWinCount';
 import { getPositionAssignments } from '@Query/drawDefinition/positionsGetter';
 import { hasPositionalReceipts } from '@Helpers/drawTopology/feederReceipts';
+import { carriedExitStatus } from '@Helpers/drawTopology/sideExitProvenance';
 import { checkScoreHasValue } from '@Scoring/analysis/checkScoreHasValue';
 import { tiebreakPointsWarnings } from '@Scoring/analysis/validateScore';
-import { matchUpsOf } from '@Helpers/drawTopology/structureMembers';
 import { withPendingCarry, type CarrySource } from './pendingCarry';
 import { teamLevelMatchUps } from '@Acquire/teamLevelMatchUps';
 import { plannedWinnerReceipt } from './producedTarget';
@@ -27,6 +28,7 @@ import {
 } from './placementClaims';
 import {
   APPLY_VALUES,
+  SINGLE_EXITS,
   DIRECTED_STATUSES,
   bareResultRequest,
   sideDrawPosition,
@@ -45,11 +47,20 @@ import {
 } from './planShared';
 
 // constants and types
-import type { LandingView, OutcomeFlags, PlanArgs, DirectionPlan, MatchUpWrite, OutcomeView, Route } from '../types';
 import type { MatchUpStatusUnion, SideExitProvenance } from '@Types/tournamentTypes';
 import { DOUBLES, SINGLES } from '@Constants/matchUpTypes';
 import type { HydratedMatchUp } from '@Types/hydrated';
 import type { OutcomeOp } from '../ops';
+import type {
+  ExitReasonArgs,
+  LandingView,
+  OutcomeFlags,
+  PlanArgs,
+  DirectionPlan,
+  MatchUpWrite,
+  OutcomeView,
+  Route,
+} from '../types';
 import {
   BYE,
   COMPLETED,
@@ -153,6 +164,73 @@ export function swapOps(view: OutcomeView, route: Route | undefined): OutcomeOp[
     ]),
     ...(swap.relabels ?? []).map((relabel): OutcomeOp => ({ op: 'relabelPosition', ...relabel })),
   ];
+}
+
+// An origin records how this position arrived. A new source label
+// refreshes the origin, never a carried exit from a different result.
+export function refreshedArrivalOps(args: ExitReasonArgs): OutcomeOp[] | undefined {
+  const { view, request, write, route, drawDefinition } = args;
+  if (route !== APPLY_VALUES && route !== 'swap') return [];
+  if (!write?.matchUpStatus || !request.matchUpId) return [];
+  if (!SINGLE_EXITS.has(write.matchUpStatus) && !SINGLE_EXITS.has(view.existing.matchUpStatus)) return [];
+  const arrivals = (view.inContextDrawMatchUps ?? []).filter((matchUp) =>
+    Object.values(matchUp.sideExitProvenance ?? {}).some(
+      (entry) =>
+        entry?.sourceMatchUpId === request.matchUpId &&
+        !carriedExitStatus(entry) &&
+        !!entry.previousMatchUpStatus &&
+        entry.previousMatchUpStatus !== write.matchUpStatus,
+    ),
+  );
+  if (!arrivals.length) return [];
+  const structureId = view.targets.source.structureId;
+  const structure = drawDefinition?.structures?.find((candidate) => candidate.structureId === structureId);
+  if (
+    view.isTeam ||
+    view.line ||
+    !structure ||
+    structuresOf(structure)?.length ||
+    arrivals.some((matchUp) => matchUp.structureId !== structureId || matchUp.matchUpStatus === BYE)
+  )
+    return undefined;
+  const arrivalIds = new Set(arrivals.map((matchUp) => matchUp.matchUpId));
+  const stored = (matchUpsOf(structure) ?? []).filter((matchUp) => arrivalIds.has(matchUp.matchUpId));
+  if (stored.length !== arrivals.length) return undefined;
+  const ops: OutcomeOp[] = [];
+  for (const matchUp of stored) {
+    const provenance: SideExitProvenance = {};
+    for (const [key, entry] of Object.entries(matchUp.sideExitProvenance ?? {})) {
+      if (
+        entry?.sourceMatchUpId === request.matchUpId &&
+        !carriedExitStatus(entry) &&
+        entry.previousMatchUpStatus &&
+        entry.previousMatchUpStatus !== write.matchUpStatus
+      )
+        provenance[key] = { ...entry, previousMatchUpStatus: write.matchUpStatus };
+    }
+    if (
+      !Object.keys(provenance).length ||
+      matchUp.matchUpStatus === BYE ||
+      Object.values(matchUp.sideExitProvenance ?? {}).some(
+        (entry) =>
+          entry.sourceMatchUpId === request.matchUpId &&
+          !carriedExitStatus(entry) &&
+          entry.previousMatchUpStatus !== view.existing.matchUpStatus,
+      )
+    )
+      return undefined;
+    ops.push(
+      {
+        op: 'mergeSideExitProvenance',
+        matchUpId: matchUp.matchUpId,
+        provenance,
+        announcedAs: route === 'swap' ? 'refreshArrivalsFrom' : 'refreshArrivals',
+      },
+      { op: 'stampUpdatedAt', entity: 'matchUp', id: matchUp.matchUpId },
+      { op: 'stampUpdatedAt', entity: 'structure', id: structure.structureId },
+    );
+  }
+  return ops;
 }
 
 /** the direction whose placements are written: none for a re-entered winner, who stands where the first entry put them */
@@ -729,6 +807,8 @@ function owesWinnerOrigin({ source, before }: Projection, { feed, positions, pee
   const direct = feed.feeder.matchUpId === source.feeder.matchUpId;
   if (positions.length === 1) {
     if (direct || feed.awarded || !before) return direct || feed.awarded;
+    // A BYE passes a position, but no longer supplies a winner's result.
+    if (feed.previous === BYE && indexed(before, feed.feeder.matchUpId)?.matchUpStatus !== BYE) return false;
     // A repeated award still names the same arriving feeder. Preserve its
     // receipt even on a second automatic win against an empty exit.
     const prior = indexed(before, feed.match.matchUpId);
@@ -828,7 +908,7 @@ function earnedLoser(draw: ClaimDraw, receiver: Receiver, claim: Claim, conditio
 function reservedBye(next: HydratedMatchUp, position: number, before?: OutcomeView) {
   if (next.drawPositions?.includes(position)) return true;
   return (
-    before?.repeatedCarry &&
+    before?.existing.winningSide &&
     before.drawType !== DOUBLE_ELIMINATION &&
     indexed(before, next.matchUpId)?.drawPositions?.includes(position)
   );
@@ -1477,7 +1557,7 @@ export function repeatedLoserArrival(args: PlanArgs, before: OutcomeView) {
   const { inContextDrawMatchUps } = view;
   const feeder = indexed(view, request.matchUpId);
   const side = request.winningSide;
-  const previous = request.matchUpStatus;
+  const previous = request.matchUpStatus ?? args.write?.matchUpStatus;
   if (!drawDefinition || !inContextDrawMatchUps || !feeder || !side || !previous) return undefined;
   const draw = { drawDefinition, inContextDrawMatchUps };
   const edges = winnerClaimEdge(draw, feeder)?.targetMatchUps;
