@@ -13,7 +13,7 @@ import { QUALIFYING } from '@Constants/drawDefinitionConstants';
 
 /**
  * A first result on a qualifying structure's last round, where no policy seats the qualifier as the result is entered,
- * is planned as the matchUp's own write (`plan/winnerHeldAtLink.ts`).
+ * is planned as the matchUp's own write (`awaitsPlacement`).
  *
  * Each such call is played twice from one prepared record: planned, and with the planner withheld, so the call is read
  * off the old writer's run on a copy of the record. Both leave the same stored record, the same return and the same
@@ -21,11 +21,11 @@ import { QUALIFYING } from '@Constants/drawDefinitionConstants';
  */
 const planner = vi.hoisted(() => ({ withheld: false, recordings: 0 }));
 
-vi.mock('@Mutate/matchUps/outcome/plan/winnerHeldAtLink', async (importOriginal) => {
+vi.mock('@Mutate/matchUps/outcome/plan/placementClaims', async (importOriginal) => {
   const actual: any = await importOriginal();
   return {
     ...actual,
-    winnerHeldAtLink: (...args: any[]) => !planner.withheld && actual.winnerHeldAtLink(...args),
+    awaitsPlacement: (...args: any[]) => !planner.withheld && actual.awaitsPlacement(...args),
   };
 });
 

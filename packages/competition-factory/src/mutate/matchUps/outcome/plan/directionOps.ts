@@ -12,6 +12,7 @@ import { teamLevelMatchUps } from '@Acquire/teamLevelMatchUps';
 import { directedPath, directedPathOps } from './directedPath';
 import { plannedWinnerReceipt } from './producedTarget';
 import {
+  awaitsPlacement,
   claimEdges,
   crossStructurePosition,
   claimAssignment,
@@ -501,9 +502,10 @@ function freshWinner({ view, request, write, route, direction }: PlanArgs) {
     existing.carriedExit
   )
     return false;
-  if (targets.carryLevels?.bounded || targets.winnerLink || targets.byeTarget || direction?.decider) return false;
+  if (targets.carryLevels?.bounded || targets.winnerLink || direction?.decider) return false;
   return (
-    bareResultRequest({ ...request, score: undefined }) &&
+    (!request.matchUpFormat || request.matchUpFormat === existing.matchUpFormat) &&
+    bareResultRequest({ ...request, score: undefined, matchUpFormat: undefined }) &&
     !request.flags.propagatingExit &&
     !tiebreakPointsWarnings(request.score?.sets, existing.matchUpFormat).length
   );
@@ -521,6 +523,27 @@ function loserClaim(status: MatchUpStatusUnion, participantId: string, flags: Ou
   if (!flags.propagateExitStatus || status === COMPLETED || (status === RETIRED && !flags.propagateRetirementAsExit))
     return { kind: 'entrant', participantId };
   return { kind: 'exit', status: status === DEFAULTED ? DEFAULTED : WALKOVER, participantId };
+}
+
+// Both entrants have won a counted match. The next loser seat is a BYE
+// even before the match is played. A pending award directs it itself.
+function reserveFirstMatch(view: OutcomeView, match: HydratedMatchUp, side: 1 | 2, feeds: Feed[]) {
+  const seat = view.targets.reservations?.[side];
+  if (!seat || seat.kind === 'none') return true;
+  if (seat.kind === 'abstain' || match.winningSide) return false;
+  const target = indexed(view, seat.matchUpId);
+  if (!target || target.structureId !== seat.structureId || target.matchUpId !== match.loserMatchUpId) return false;
+  if (match.matchUpStatus !== WALKOVER && match.matchUpStatus !== DEFAULTED) {
+    feeds.push({
+      feeder: match,
+      match: target,
+      linked: true,
+      position: seat.drawPosition,
+      claim: { kind: 'bye' },
+      previous: BYE,
+    });
+  }
+  return true;
 }
 
 /** Compute both directions before preparing a single write. The view has already counted scored wins. */
@@ -553,8 +576,7 @@ function firstFeeds(args: PlanArgs, draw: ClaimDraw): Feed[] | undefined {
       previous: status,
     },
   ];
-  const reservation = view.targets.reservations?.[side];
-  if (reservation && reservation.kind !== 'none') return undefined;
+  if (!reserveFirstMatch(view, match, side, feeds)) return undefined;
   const dest = edges.loserMatchUp;
   const entrant = direction.loser;
   if (!dest && !entrant && !view.targets.loserMatchUpId && !source.loserMatchUpId) return feeds;
@@ -753,7 +775,7 @@ function earnedLoser(draw: ClaimDraw, receiver: Receiver, claim: Claim, conditio
 /** Follow a reservation only when its position is known. A second BYE can
  * close a reserved position already present downstream. A BYE facing an
  * unfilled slot sends that slot on without declaring a winner. */
-function reservation(receiver: Receiver, next: HydratedMatchUp, double: boolean): Feed | undefined {
+function reservation(receiver: Receiver, next: HydratedMatchUp): Feed | undefined {
   const { feed, result, peer, positions } = receiver;
   const { match: feeder, claim, position } = feed;
   const open = (p: number): Feed => ({
@@ -764,7 +786,7 @@ function reservation(receiver: Receiver, next: HydratedMatchUp, double: boolean)
     claim: { kind: 'open' },
   });
   if (result.onward) return undefined;
-  if (double && result.status === BYE) {
+  if (result.status === BYE) {
     if (claim.kind === 'bye' && peer.kind === 'bye' && position && next.drawPositions?.includes(position))
       return { feeder, match: next, previous: BYE, position, claim };
     const reserved = claim.kind === 'open' ? position : positions.find((p) => p !== position);
@@ -776,7 +798,7 @@ function reservation(receiver: Receiver, next: HydratedMatchUp, double: boolean)
     !feed.linked &&
     // A newly produced exit can reserve the open seat. A relay through a BYE
     // carries only its own claim, not a reservation from the opposite feeder.
-    (feeder.hasFedDrawPosition || (double && !feed.originId)) &&
+    (feeder.hasFedDrawPosition || !feed.originId) &&
     peer.kind === 'open' &&
     positions.length === 1 &&
     positions[0] !== position
@@ -807,7 +829,9 @@ function structuralSeat(draw: ClaimDraw, { feed, positions }: Receiver) {
 function closedReservation(draw: ClaimDraw, { feed, result }: Receiver) {
   if (feed.released) return feed.released;
   if (result.status !== DOUBLE_DEFAULT && result.status !== DOUBLE_WALKOVER) return undefined;
-  if (feed.claim.kind !== 'exit' || feed.claim.participantId || !feed.position) return undefined;
+  if (feed.claim.kind !== 'exit' || !feed.position) return undefined;
+  // The loser can take the previously empty seat here, but the two
+  // exits cannot send that reservation on to the next round.
   const seat = claimAssignment(draw, feed.match, feed.position);
   return seat && !seat.bye && !seat.qualifier && !seat.participantId ? feed.position : undefined;
 }
@@ -851,10 +875,9 @@ function forwardClaim(draw: ClaimDraw, receiver: Receiver, winnerMatchUp: Hydrat
     ...(relay && { originId: original?.sourceMatchUpId ?? feed.originId ?? feed.feeder.matchUpId }),
     position,
     awarded:
-      result.status !== feeder.matchUpStatus &&
       !!result.winner &&
-      feed.claim.kind === 'exit' &&
-      !!feed.claim.participantId,
+      ((result.status !== feeder.matchUpStatus && feed.claim.kind === 'exit' && !!feed.claim.participantId) ||
+        (receiver.peer.kind === 'exit' && !!receiver.peer.participantId && feed.claim.kind === 'entrant')),
     claim: result.onward!,
   };
 }
@@ -865,7 +888,7 @@ function pendingRelay({ feed, result }: Receiver) {
   return feed.originId && !result.winner && (result.status === WALKOVER || result.status === DEFAULTED);
 }
 
-function outgoing(draw: ClaimDraw, receiver: Receiver, crossing: boolean, double: boolean): Feed[] | undefined {
+function outgoing(draw: ClaimDraw, receiver: Receiver, double: boolean): Feed[] | undefined {
   const { feed, result } = receiver;
   const feeder = feed.match;
   if (!result.onward && !result.loser) return [];
@@ -873,7 +896,7 @@ function outgoing(draw: ClaimDraw, receiver: Receiver, crossing: boolean, double
   if (!edges) return undefined;
   const { winnerMatchUp, loserMatchUp, loserTargetDrawPosition } = edges.targetMatchUps;
   const feeds: Feed[] = [];
-  const reserved = winnerMatchUp && reservation(receiver, winnerMatchUp, double);
+  const reserved = winnerMatchUp && reservation(receiver, winnerMatchUp);
   if (reserved) {
     if (reserved.match.structureId !== feeder.structureId) return undefined;
     feeds.push(reserved);
@@ -894,8 +917,7 @@ function outgoing(draw: ClaimDraw, receiver: Receiver, crossing: boolean, double
     ))
       feeds.push(forwardClaim(draw, receiver, winnerMatchUp, position));
   }
-  if (!result.loser || crossing || pendingRelay(receiver) || (result.status === BYE && feeder.matchUpStatus === BYE))
-    return feeds;
+  if (!result.loser || pendingRelay(receiver) || (result.status === BYE && feeder.matchUpStatus === BYE)) return feeds;
   if (loserMatchUp?.matchUpId !== feeder.loserMatchUpId) return undefined;
   if (loserMatchUp) {
     const loser: Claim =
@@ -978,12 +1000,42 @@ function withinCarryLimit(feed: Feed, next: Feed[]) {
   return true;
 }
 
+// An unfilled qualifying position holds the award without sending a player
+// to the following round. An empty position alone cannot hold an award.
+function heldQualifier(args: PlanArgs, draw: ClaimDraw) {
+  const { request, view, write } = args;
+  const side = request.winningSide;
+  if (
+    view.drawType !== SINGLE_ELIMINATION ||
+    (side !== 1 && side !== 2) ||
+    (write?.matchUpStatus !== WALKOVER && write?.matchUpStatus !== DEFAULTED) ||
+    write.winningSide !== side ||
+    request.score ||
+    !awaitsPlacement(view, args.direction, 'qualifier') ||
+    view.targets.sideParticipantIds[side]
+  )
+    return false;
+  const source = indexed(view, request.matchUpId);
+  const position = sideDrawPosition(view, side);
+  if (
+    !source ||
+    source.matchUpType !== SINGLES ||
+    !position ||
+    !source.drawPositions?.includes(position) ||
+    !player(draw, view, source, side === 1 ? 2 : 1)
+  )
+    return false;
+  const seat = claimAssignment(draw, source, position);
+  return !!seat?.qualifier && !seat.participantId && !seat.bye;
+}
+
 /** Both outgoing paths contribute claims to the same overlay. */
 export function planWinnerArrivals(args: PlanArgs): OutcomeOp[] | undefined {
   const { view, drawDefinition } = args;
   const { inContextDrawMatchUps } = view;
   if (!drawDefinition || !inContextDrawMatchUps || !freshWinner(args)) return undefined;
   const draw = { drawDefinition, inContextDrawMatchUps };
+  if (heldQualifier(args, draw)) return [];
   const pending = firstFeeds(args, draw);
   if (!pending) return undefined;
   return projectArrivals(args, draw, pending, args.request.flags.propagateExitStatus);
@@ -1173,11 +1225,10 @@ function releasePairedReservation(
   return true;
 }
 
-function prepareReceiver(projection: Projection, feed: Feed, double: boolean) {
+function prepareReceiver(projection: Projection, feed: Feed) {
   const { withdrawals, project, ops, visited } = projection;
   const { position, claim, match } = feed;
   if (
-    double &&
     feed.linked &&
     position &&
     claim.kind === 'exit' &&
@@ -1200,7 +1251,7 @@ function prepareReceiver(projection: Projection, feed: Feed, double: boolean) {
   return true;
 }
 
-// The two paths of a double exit may supply opposite seats of one match.
+// Winner and loser paths can also supply opposite seats of one match.
 // Re-read the first placement before combining it with the second. A third
 // visit or a second award is unsafe. On the same edge only an open
 // reservation can be filled or closed by the actual result.
@@ -1248,7 +1299,11 @@ function projectReceiver(projection: Projection, feed: Feed, policy: Parameters<
   }
   if (!projectAssignment(projection, feed)) return undefined;
   visited.add(id);
-  const receiver = receive(projection.draw, feed, policy);
+  // Re-reading a receiver hydrates a position the other branch placed in
+  // this call. Its claim still has to be resolved against the first arrival.
+  const placed =
+    revisit && !feed.linked && feed.position && projection.assignments.get(feed.match.structureId)?.has(feed.position);
+  const receiver = receive(projection.draw, feed, policy, !!placed);
   if (!receiver || !resultWrites(projection, receiver)) return undefined;
   if (arrivals && !revisit && !receiver.result.winner && !receiver.result.onward) arrivals.set(id, receiver);
   return receiver;
@@ -1267,7 +1322,7 @@ function projectArrivals(
     view,
     sourceId: first.feeder.matchUpId,
     visited: new Set([first.feeder.matchUpId]),
-    arrivals: double ? new Map() : undefined,
+    arrivals: view.drawType === DOUBLE_ELIMINATION ? undefined : new Map(),
     assignments: new Map(),
     withdrawals: [],
     project,
@@ -1275,11 +1330,10 @@ function projectArrivals(
   };
   const { ops, visited } = projection;
   const policy = { propagateExitStatus, doubleExitPropagateBye: view.draw.propagatesByeOnDoubleExit };
-  let crossing = false;
   let awarded = false;
   while (pending.length) {
     const feed = pending.shift()!;
-    if (!prepareReceiver(projection, feed, double)) return undefined;
+    if (!prepareReceiver(projection, feed)) return undefined;
     draw = projection.draw;
     const { match } = feed;
     if (
@@ -1292,12 +1346,8 @@ function projectArrivals(
     const receiver = projectReceiver(projection, feed, policy);
     if (!receiver) return undefined;
     draw = projection.draw;
-    // The existing crossing writer handles the loser of a linked placement award.
-    if (receiver.result.winner && receiver.result.status === match.matchUpStatus) {
-      if (!awarded && match.matchUpId === view.targets.loserMatchUpId && match.loserMatchUpId) crossing = true;
-      awarded = true;
-    }
-    const next = outgoing(draw, receiver, crossing, double);
+    if (receiver.result.winner && receiver.result.status === match.matchUpStatus) awarded = true;
+    const next = outgoing(draw, receiver, double);
     if (!next) return undefined;
     if (!withinCarryLimit(feed, next)) return undefined;
     pending.unshift(...next);
@@ -1307,7 +1357,7 @@ function projectArrivals(
   if (
     !double &&
     awardDraws.has(view.drawType) &&
-    (!awarded || ops.some((op) => op.op === 'setMatchUpResult' || op.op === 'assignBye'))
+    (!awarded || (view.drawType !== PLAYOFF && ops.some((op) => op.op === 'setMatchUpResult' || op.op === 'assignBye')))
   )
     return undefined;
   if (!intactFeeds(draw, first, visited) || !certifiedAssignments(projection)) return undefined;

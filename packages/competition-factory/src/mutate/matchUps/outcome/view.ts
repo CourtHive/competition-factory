@@ -78,7 +78,7 @@ import {
 import { BYE, COMPLETED, IN_PROGRESS, TO_BE_PLAYED, completedMatchUpStatuses } from '@Constants/matchUpStatusConstants';
 import { FIRST_MATCHUP, CONTAINER, LOSER, WIN_RATIO, QUALIFYING, DRAW } from '@Constants/drawDefinitionConstants';
 import type { BuildViewArgs, OutcomeRequest, OutcomeScore, OutcomeView, Reservation, ThroughBye } from './types';
-import type { ByePassage, ByeWalk, CarryLevel, CrossingSeat, WinnerLinkSeat, WinnerLoserSeat } from './types';
+import type { ByePassage, ByeWalk, CarryLevel, WinnerLinkSeat, WinnerLoserSeat } from './types';
 import type { PositionTargetsResult } from '@Query/matchUp/positionTargets';
 import { getSideDrawPosition } from '@Query/matchUps/getDrawPositionSides';
 import { DEFAULTED, WALKOVER } from '@Constants/matchUpStatusConstants';
@@ -521,7 +521,7 @@ function waitingLoserSeat(
   draw: DrawContext,
   request: OutcomeRequest,
   next?: HydratedMatchUp,
-): CrossingSeat | undefined {
+): OutcomeView['targets']['waitingLoserSeat'] {
   if (!next?.loserMatchUpId || next.winningSide) return undefined;
   if (isDoubleExit(request.matchUpStatus)) return undefined;
   if (next.matchUpStatus !== WALKOVER && next.matchUpStatus !== DEFAULTED) return undefined;
@@ -536,22 +536,7 @@ function waitingLoserSeat(
     seat.drawPosition,
     true,
   );
-  const byeMatchUp = seat.seat?.opponentBye ? targetMatchUps?.loserMatchUp : undefined;
-  const through = throughBye(byeMatchUp, seat.drawPosition, draw);
-  const passage = through ? undefined : byePassage(byeMatchUp, seat.drawPosition, draw);
-  return { ...seat, direct, ...(through ? { through } : {}), ...(passage ? { passage } : {}) };
-}
-
-/** the same seat for the matchUp after `waiting`, where the arrival awarded there meets a second waiting exit */
-function onwardWaitingLoserSeat(
-  draw: DrawContext,
-  request: OutcomeRequest,
-  waiting?: HydratedMatchUp,
-): CrossingSeat | undefined {
-  if (!waiting?.winnerMatchUpId || (waiting.matchUpStatus !== WALKOVER && waiting.matchUpStatus !== DEFAULTED))
-    return undefined;
-  const next = draw.inContextDrawMatchUps.find((matchUp) => matchUp.matchUpId === waiting.winnerMatchUpId);
-  return next?.structureId === waiting.structureId ? waitingLoserSeat(draw, request, next) : undefined;
+  return { ...seat, direct };
 }
 
 /**
@@ -2091,8 +2076,6 @@ export function buildOutcomeView(args: BuildViewArgs): OutcomeView {
       loserByeTraversal: loserByeTraversal(drawDefinition, targetData, draw),
       winnerLoserSeat: winnerLoserSeat(draw, request, targetData?.targetMatchUps?.winnerMatchUp?.matchUpId),
       waitingLoserSeat: waitingLoserSeat(draw, request, targetData?.targetMatchUps?.winnerMatchUp),
-      linkedWaitingLoserSeat: waitingLoserSeat(draw, request, targetData?.targetMatchUps?.loserMatchUp),
-      linkedOnwardLoserSeat: onwardWaitingLoserSeat(draw, request, targetData?.targetMatchUps?.loserMatchUp),
       unwindLoserSeats: unwindLoserSeats(draw, request, matchUp),
       byeLevels: byeLevels(draw, matchUpsMap, request, targetData),
       byeWalk: byeWalk(draw, request, targetData),

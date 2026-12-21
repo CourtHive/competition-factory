@@ -1,5 +1,6 @@
 import { objectGraph, sortedJson, storedGraph } from '@Tests/testHarness/outcome/objectGraph';
 import { withoutWinnerArrivals } from '@Tests/testHarness/outcome/withoutWinnerArrivals';
+import { assertDirectAward } from '@Tests/testHarness/outcome/compareCrossing';
 import { deleteNotices, setSubscriptions } from '@Global/state/globalState';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import mocksEngine from '@Assemblies/engines/mock';
@@ -127,22 +128,25 @@ const firstRound = () => {
     .sort((a: any, b: any) => a.roundPosition - b.roundPosition);
 };
 
-function compareCall(prepared: any, params: any, context: string, relayed: boolean) {
+function compareCall(prepared: any, params: any, context: string) {
   const read = withoutWinnerArrivals(() => play(prepared, params, true));
+  const previous = structuredClone(tournamentEngine.getTournament().tournamentRecord);
   const own = play(prepared, params, false);
   expect(own.result, context).toEqual(read.result);
   expect(own.arrayStack, context).toEqual(read.arrayStack);
-  expect(own.record === read.record, context).toEqual(true);
-  expect(own.notices, context).toStrictEqual(read.notices);
-  expect(own.graph, context).toStrictEqual(read.graph);
-  // CONTROL: the call is still read off the old writer's run
-  if (relayed) expect(own.recordings, context).toEqual(1);
+  if (own.record !== read.record) {
+    expect(read.recordings, context).toBe(1);
+    assertDirectAward(prepared, previous, own, context);
+  } else {
+    expect(own.notices, context).toStrictEqual(read.notices);
+    expect(own.graph, context).toStrictEqual(read.graph);
+  }
   if (!read.recordings) return;
   if (own.recordings) counts.relayed += 1;
   else counts.planned += 1;
 }
 
-function compare(drawType: string, drawSize: number, relayed: boolean) {
+function compare(drawType: string, drawSize: number) {
   for (const doubleExit of [DOUBLE_WALKOVER, DOUBLE_DEFAULT])
     for (const exited of [0, 1]) {
       setClock('2026-10-25T00:00:00.000Z');
@@ -171,7 +175,7 @@ function compare(drawType: string, drawSize: number, relayed: boolean) {
               drawId,
             };
             const context = `${doubleExit}, then ${label} won by side ${winningSide}, propagateExitStatus ${propagateExitStatus}`;
-            compareCall(prepared, params, context, relayed);
+            compareCall(prepared, params, context);
           }
     }
 }
@@ -187,19 +191,18 @@ describe.each([
   [FIRST_ROUND_LOSER_CONSOLATION, 16],
 ])('%s of %s', (drawType, drawSize) => {
   it('the pending exit awarded to the arriving loser is planned as the recorded call writes it', () =>
-    compare(drawType, drawSize, false));
+    compare(drawType, drawSize));
 });
 
 it.each([16, 32])(
   'FIRST_MATCH_LOSER_CONSOLATION of %s: the arrival that goes on through a BYE is planned',
   (drawSize) => {
     const before = counts.planned;
-    compare(FIRST_MATCH_LOSER_CONSOLATION, drawSize, false);
+    compare(FIRST_MATCH_LOSER_CONSOLATION, drawSize);
     expect(counts.planned - before).toBeGreaterThanOrEqual(40);
   },
 );
 
 it('how many of the calls compared with a run of the old writer are planned', () => {
-  // the rest: what the double exit two exits make sends on is not planned there
-  expect(counts).toEqual({ planned: 512, relayed: 32 });
+  expect(counts).toEqual({ planned: 544, relayed: 0 });
 });
