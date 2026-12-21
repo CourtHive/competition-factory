@@ -11,6 +11,7 @@ import { tiebreakPointsWarnings } from '@Scoring/analysis/validateScore';
 import { withPendingCarry, type CarrySource } from './pendingCarry';
 import { teamLevelMatchUps } from '@Acquire/teamLevelMatchUps';
 import { plannedWinnerReceipt } from './producedTarget';
+import { isDoubleExit } from '@Validators/isExit';
 import { planDirection } from '../direction';
 import { directedPath } from './withdrawal';
 import {
@@ -1534,20 +1535,42 @@ function projectReceiver(projection: Projection, feed: Feed, policy: Parameters<
   return receiver;
 }
 
-// The other branch may reach the same final before this call is over.
-// A loser BYE from one open finalist is provisional until that branch
-// finishes. Only a BYE already in the draw is a standing reservation.
+// An arrival at a feeder replaces only its provisional BYE. A standing
+// reservation belongs to its seat until its own producer is withdrawn.
 function scheduleArrivals(pending: Feed[], receiver: Receiver, next: Feed[]) {
   const final = receiver.feed.match;
-  if (feedsDecider(final)) {
-    const provisional = pending.findIndex((f) => f.feeder.matchUpId === final.matchUpId && f.claim.kind === 'bye');
-    if (provisional >= 0) pending.splice(provisional, 1);
-    if (receiver.peer.kind === 'open' && next.length === 1 && next[0].claim.kind === 'bye') {
-      pending.push(...next);
-      return;
-    }
+  const decider = feedsDecider(final);
+  const provisional = pending.findIndex(
+    (f) => (decider || f.provisional) && f.feeder.matchUpId === final.matchUpId && f.claim.kind === 'bye',
+  );
+  if (provisional >= 0) pending.splice(provisional, 1);
+  if (decider && receiver.peer.kind === 'open' && next.length === 1 && next[0].claim.kind === 'bye') {
+    pending.push(...next);
+    return;
   }
   pending.unshift(...next);
+}
+
+// A dissolved convergence may still hold an exit straight from a double
+// exit. Even pending, it has no loser to send. A relay past a BYE waits.
+function pendingLoserByes(draw: ClaimDraw, view: OutcomeView, before: OutcomeView) {
+  const feeds: Feed[] = [];
+  for (const old of before.inContextDrawMatchUps ?? []) {
+    if (!old.loserMatchUpId || !isDoubleExit(old.matchUpStatus)) continue;
+    const feeder = indexed(view, old.matchUpId);
+    const previous = feeder?.matchUpStatus;
+    if (!feeder || feeder.winningSide || (previous !== WALKOVER && previous !== DEFAULTED)) continue;
+    const mark = Object.values(feeder.sideExitProvenance ?? {}).find((r) => carriedExitStatus(r));
+    const donor = indexed(view, mark?.sourceMatchUpId);
+    if (!donor || !isDoubleExit(donor.matchUpStatus)) continue;
+    if (donor.winnerMatchUpId !== old.matchUpId && donor.loserMatchUpId !== old.matchUpId) continue;
+    const targets = winnerClaimEdge(draw, feeder)?.targetMatchUps;
+    const match = targets?.loserMatchUp;
+    const position = targets?.loserTargetDrawPosition;
+    if (!match || !position || match.matchUpId !== old.loserMatchUpId) return undefined;
+    feeds.push({ feeder, match, position, previous, linked: true, provisional: true, claim: { kind: 'bye' } });
+  }
+  return feeds;
 }
 
 // The winning player keeps every earned seat. Only the loser arrives
@@ -1566,10 +1589,12 @@ export function repeatedLoserArrival(args: PlanArgs, before: OutcomeView) {
   const loser = player(draw, view, feeder, side === 1 ? 2 : 1);
   if (!loser || !position || !match || match.matchUpId !== feeder.loserMatchUpId) return undefined;
   const claim = loserClaim(previous, loser.participantId, request.flags);
+  const byes = pendingLoserByes(draw, view, before);
+  if (!byes) return undefined;
   return projectArrivals(
     args,
     draw,
-    [{ feeder, match, position, claim, linked: true, previous }],
+    [{ feeder, match, position, claim, linked: true, previous }, ...byes],
     request.flags.propagateExitStatus,
     before,
   );

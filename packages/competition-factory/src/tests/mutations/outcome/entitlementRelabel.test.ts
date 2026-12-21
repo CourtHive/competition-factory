@@ -130,6 +130,7 @@ it('passes a pair of BYEs through South without a phantom winner receipt in Sout
   expect(match('Southwest', 1, 2).matchUpStatus).toBe(BYE);
   expect(receipts()).toEqual([]);
 });
+
 it('withdrawing a carry past a second loser link keeps the structural position facing a BYE', () => {
   mocks.generateTournamentRecord({
     drawProfiles: [{ drawId, drawType: COMPASS, drawSize: 16, participantsCount: 14 }],
@@ -152,6 +153,7 @@ it('withdrawing a carry past a second loser link keeps the structural position f
   expect(positionAssignmentsOf(structure('South'))!.find((a) => a.drawPosition === 3)).toEqual({ drawPosition: 3 });
   expect(match('East', 2, 3)).toMatchObject({ matchUpStatus: COMPLETED, winningSide: 2 });
 });
+
 it('exchanges the loser on a standing double exit without re-awarding the receiver', () => {
   mocks.generateTournamentRecord({
     drawProfiles: [{ drawId, drawType: COMPASS, drawSize: 16, participantsCount: 16 }],
@@ -170,4 +172,32 @@ it('exchanges the loser on a standing double exit without re-awarding the receiv
   expect(match('East', 1)).toMatchObject({ matchUpStatus: WALKOVER, winningSide: 1 });
   expect(match('West', 1)).toStrictEqual(receiver);
   expect(positionAssignmentsOf(structure('West'))!.find((a) => a.drawPosition === 1)!.participantId).toBe(participant);
+});
+
+it('keeps both loser BYEs owed by a standing double default when the opposing carry leaves', () => {
+  mocks.generateTournamentRecord({
+    drawProfiles: [{ drawId, drawType: COMPASS, drawSize: 32, participantsCount: 31 }],
+    policyDefinitions: POLICY_OFF,
+    nonRandom: 20551581,
+    setState: true,
+  });
+  enter(1, 9, 1, DEFAULTED);
+  enter(1, 10, 1, DEFAULTED);
+  enter(1, 11, 1, WALKOVER);
+  enter(1, 12, 1);
+  expect(match('South', 1, 3).matchUpStatus).toBe(DOUBLE_WALKOVER);
+  const held = structuredClone(positionAssignmentsOf(structure('Southwest'))!.find((a) => a.drawPosition === 3));
+  const recorded = vi.spyOn(recording, 'recordWholeCall');
+  enter(1, 11, 1, COMPLETED);
+  expect(recorded).not.toHaveBeenCalled();
+  expect(match('South', 1, 3).matchUpStatus).toBe(DEFAULTED);
+  expect(Object.hasOwn(match('South', 1, 3), 'winningSide')).toBe(false);
+  for (const name of ['Southwest', 'Southeast']) {
+    expect(match(name, 1, 2).matchUpStatus).toBe(BYE);
+    expect(match(name, 2).drawPositions).toContain(4);
+    const seat = positionAssignmentsOf(structure(name))!.find((a) => a.drawPosition === 3)!;
+    expect(seat).toMatchObject({ bye: true, byeFromPropagation: true });
+    if (name === 'Southwest') expect(seat).toStrictEqual(held);
+    else expect(Object.hasOwn(seat, 'participantId')).toBe(false);
+  }
 });

@@ -176,7 +176,7 @@ function emptyLoser(matches: HydratedMatchUp[], match: HydratedMatchUp, linked =
   const id = match.sideExitProvenance?.[side]?.sourceMatchUpId;
   const donor = matches.find((m) => m.matchUpId === id);
   if (!donor || !isDoubleExit(donor.matchUpStatus)) return false;
-  return donor.winnerMatchUpId === match.matchUpId || (linked && donor.loserMatchUpId === match.matchUpId);
+  return (donor.winnerMatchUpId === match.matchUpId || (linked && donor.loserMatchUpId === match.matchUpId)) && donor;
 }
 
 // A second loser link can hold the old loser, an exit without a
@@ -193,13 +193,12 @@ function loserSettled(state: Withdrawal, match: HydratedMatchUp, removingBye = f
   if (!seat || seat.qualifier) return false;
   const carries = Object.values(receiver.sideExitProvenance ?? {}).some((r) => r.sourceMatchUpId === match.matchUpId);
   if (seat.bye) {
-    // A double exit can supply the empty side through either link.
-    // Its award sent nobody, so only the provisional BYE departs.
-    if (emptyLoser(draw.inContextDrawMatchUps, match, !!linkedRepeat))
-      return !linkedRepeat || !seat.byeFromPropagation || releaseLinkedBye(state, receiver, position, linkedRepeat);
+    // The losing side stays empty until its own double exit dissolves.
+    const producer = emptyLoser(draw.inContextDrawMatchUps, match, !!linkedRepeat);
+    if (producer && (!linkedRepeat || !state.lost.has(producer.matchUpId))) return true;
     if (!linkedRepeat || seat.participantId) return false;
     if (!seat.byeFromPropagation) return !carries;
-    return !match.winningSide && releaseLinkedBye(state, receiver, position, linkedRepeat);
+    return (!!producer || !match.winningSide) && releaseLinkedBye(state, receiver, position, linkedRepeat);
   }
   if (!seat.participantId && !carries) return true;
   if (!linkedRepeat || receiver.structureId === match.structureId) return false;

@@ -272,6 +272,7 @@ export function resolveReceiver(left: Claim, right: Claim, stored: Stored, polic
 }
 
 export type Feed = {
+  provisional?: boolean;
   feeder: HydratedMatchUp;
   match: HydratedMatchUp;
   position?: number;
