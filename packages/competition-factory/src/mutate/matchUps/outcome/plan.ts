@@ -215,9 +215,22 @@ function exitReason(args: ExitReasonArgs): AbstainReason | SeatObligation | unde
   return undefined;
 }
 
+function projectsBothExits({ route, direction, view }: PlanArgs) {
+  return route === DOUBLE_EXIT && !!direction?.converged && !view.draw.propagatesByeOnDoubleExit;
+}
+
 function plannedExitReason(args: PlanArgs): ReturnType<typeof exitReason> {
-  if (!luckyDoubleExit(args)) return exitReason(args);
   const { view, request, route } = args;
+  // With both paths pending, let enteredPlan project the pair together. A nested
+  // convergence cannot ask for another call. It must settle both links here.
+  if (
+    args.nested &&
+    projectsBothExits(args) &&
+    !args.direction?.converged?.onward &&
+    (view.targets.loserLink || view.targets.loserMatchUpId)
+  )
+    return 'exit';
+  if (!luckyDoubleExit(args)) return exitReason(args);
   if (view.drawType !== LUCKY_DRAW || view.isTeam || !bareResultRequest(request)) return 'exit';
   if (satisfiedDoubleExit(view, request, route)) return undefined;
   // A lucky draw advances nobody on a double exit. This includes changing the exit and
@@ -572,8 +585,7 @@ function enteredPlan(args: PlanArgs): OutcomePlan {
   const existing = switchedExit(args) ?? awardedFinal(args) ?? pastDissolvedConvergence(args);
   if (existing) return existing;
   // A pending exit on each link can meet the incoming claims together.
-  if (args.route === DOUBLE_EXIT && args.direction?.converged && !args.view.draw.propagatesByeOnDoubleExit)
-    return firstDoubleExit(args) ?? convergedOnward(args, planOps) ?? plan;
+  if (projectsBothExits(args)) return firstDoubleExit(args) ?? convergedOnward(args, planOps) ?? plan;
   const onward = convergedOnward(args, planOps);
   if (onward) return onward;
   if (args.route === DOUBLE_EXIT) return firstDoubleExit(args) ?? plan;

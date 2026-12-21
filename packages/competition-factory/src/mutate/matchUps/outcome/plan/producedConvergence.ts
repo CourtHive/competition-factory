@@ -85,9 +85,7 @@ export function producedConvergedReason(
   if (!converged || !source) return undefined;
   // with loser links, the BYEs they take (`doubleExitPropagateBye`); off, a pending exit there converges (1b)
   const pending =
-    linked && !view.draw.propagatesByeOnDoubleExit && converged.onward
-      ? pendingLoser(view, request, source, context)
-      : undefined;
+    linked && !view.draw.propagatesByeOnDoubleExit ? pendingLoser(view, request, source, context) : undefined;
   if (linked && !view.draw.propagatesByeOnDoubleExit && !pending) return undefined;
   // the own seat as the chain's shapes plan it, or as the view's walk of v1's recursion places it
   const walkedOwn = view.targets.byeWalk?.own;

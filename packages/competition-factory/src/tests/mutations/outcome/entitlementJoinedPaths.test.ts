@@ -10,6 +10,7 @@ import engine from '@Engines/syncEngine';
 // constants and types
 import { BYE, DEFAULTED, DOUBLE_DEFAULT, DOUBLE_WALKOVER, RETIRED, WALKOVER } from '@Constants/matchUpStatusConstants';
 import type { MatchUpStatusUnion, Score } from '@Types/tournamentTypes';
+import { INVALID_VALUES } from '@Constants/errorConditionConstants';
 import {
   COMPASS,
   MODIFIED_FEED_IN_CHAMPIONSHIP,
@@ -168,4 +169,40 @@ it('a relayed exit waits beside a reservation without forwarding the empty seat 
   expect(match('Consolation', 3, 4)).toMatchObject({ matchUpStatus: WALKOVER, drawPositions: [8] });
   expect(match('Consolation', 3, 4).winningSide).toBeUndefined();
   expect(match('Consolation', 4, 2).drawPositions?.filter(Boolean) ?? []).toEqual([]);
+});
+
+it('keeps both reclaimed Compass seats unscored when a walkover closes the second pair', () => {
+  draw(COMPASS, 32, 31, 20551581, true);
+  play(1, 16, { matchUpStatus: DEFAULTED, winningSide: 1 }, 'East');
+  play(1, 15, { matchUpStatus: DEFAULTED, winningSide: 1 }, 'East');
+  play(1, 14, { matchUpStatus: WALKOVER, winningSide: 2 }, 'East');
+  const recorded = vi.spyOn(recording, 'recordWholeCall');
+  play(1, 13, { matchUpStatus: WALKOVER, winningSide: 1 }, 'East');
+  for (const name of ['Southeast', 'Southwest']) {
+    const target = match(name, 1, 2);
+    expect(target.matchUpStatus).toBe(WALKOVER);
+    expect(Object.hasOwn(target, 'score')).toBe(false);
+    expect(Object.hasOwn(target, 'winningSide')).toBe(false);
+  }
+  expect(recorded).not.toHaveBeenCalled();
+});
+
+it('refuses a positional receipt on the converging winner path before recording the cascade', () => {
+  draw(FIRST_MATCH_LOSER_CONSOLATION, 16, 16, 20467840, true);
+  play(1, 1, { matchUpStatus: DOUBLE_WALKOVER });
+  const target = match('Main', 2, 1);
+  const origin = Object.values(target.sideExitProvenance!)[0];
+  target.sideExitProvenance = { 1: origin };
+  const before = structuredClone(storedRecord());
+  const recorded = vi.spyOn(recording, 'recordWholeCall');
+  const params = { drawId, matchUpId: match('Main', 1, 2).matchUpId, outcome: { matchUpStatus: DOUBLE_WALKOVER } };
+  const result = engine.setMatchUpStatus(params);
+  expect(result.error).toEqual(INVALID_VALUES);
+  expect(result.info).toContain('unmigrated sideExitProvenance');
+  expect(storedRecord()).toEqual(before);
+  expect(drawInvariants(storedRecord())).toEqual([]);
+  expect(recorded).not.toHaveBeenCalled();
+  expect(engine.setMatchUpStatus({ ...params, force: true }).success).toBe(true);
+  expect(drawInvariants(storedRecord())).toEqual([]);
+  expect(match('Main', 2, 1).matchUpStatus).toBe(DOUBLE_WALKOVER);
 });

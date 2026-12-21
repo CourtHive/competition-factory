@@ -7,6 +7,7 @@ import { recordSettleEvent } from '@Mutate/matchUps/matchUpStatus/settleTelemetr
 import { PREDICTED_CALL, predictSettleWork, type SettleSite } from './settleWork';
 import { topLevelStructureId } from '@Mutate/notifications/drawNotifications';
 import { recordDoubleExitCascade } from './plan/recordedCascade';
+import { unmigratedProvenanceRefusal } from './provenanceWrite';
 import { createWorkingView, type WorkingView } from './overlay';
 import { getCapturedClock } from '@Global/state/globalState';
 import { recordWholeCall } from './plan/recordedCall';
@@ -21,7 +22,7 @@ import { planWrite } from './write';
 import { stampedIn } from './ops';
 
 // constants and types
-import { COMPLETED } from '@Constants/matchUpStatusConstants';
+import { COMPLETED, TO_BE_PLAYED } from '@Constants/matchUpStatusConstants';
 import type { ResultType } from '@Types/factoryTypes';
 import type { OutcomeOp } from './ops';
 import type {
@@ -60,6 +61,19 @@ function planCall(args: BuildViewArgs, view: OutcomeView, teamLedger?: TeamLedge
   const route = chooseRoute(planned, view);
   const plan = route ? planWrite(planned, view, route) : undefined;
   const direction = route ? planDirection(planned, view, route) : undefined;
+  // Two exits converging in the next round must replace the standing single
+  // exit. Check that receiver's stored keys before asking for any writes.
+  if (
+    !args.force &&
+    !view.isTeam &&
+    view.existing.matchUpStatus === TO_BE_PLAYED &&
+    route === 'double-exit' &&
+    direction?.converged
+  ) {
+    const { matchUpId } = direction.converged;
+    const refused = unmigratedProvenanceRefusal(args.matchUpsMap?.drawMatchUps.find((m) => m.matchUpId === matchUpId));
+    if (refused) return { refused };
+  }
   const allowed = planOutcome({
     settles: carrySettles(args, view),
     clockFree: args.clockFree,
@@ -218,7 +232,9 @@ export function decideOutcomeV2(args: BuildViewArgs): {
   const refusal: Refusal | undefined = refuseOutcome(args.request, view);
   if (refusal) return { refused: toResult(refusal, args) };
   // a call whose complete plan is a shape v2 owns is written by v2, and v1 is not asked (fail-closed)
-  const { outcome, phases, route, refusedOnCopy } = planCall(args, view, teamLedger);
+  const decision = planCall(args, view, teamLedger);
+  if (decision.refused) return { refused: decision.refused };
+  const { outcome, phases, route, refusedOnCopy } = decision;
   // A REFUSAL CHANGES NOTHING: v1 on the copy refused the call, as v1 on the stored record would, after its writes
   if (refusedOnCopy) return { refusedOnCopy };
   if (!outcome.ops || !OWNED_SHAPES.has(outcome.shape)) return {};
