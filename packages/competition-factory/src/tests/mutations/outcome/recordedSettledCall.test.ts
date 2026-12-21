@@ -43,11 +43,13 @@ vi.mock('@Mutate/matchUps/matchUpStatus/setMatchUpState', async (importOriginal)
 });
 
 // CONTROL: with `refuse` set no recording is made, and the call's answer is the abstention its planners returned
-const recorder = vi.hoisted(() => ({ refuse: false }));
+const recorder = vi.hoisted(() => ({ refuse: false, asked: 0 }));
 vi.mock('@Mutate/matchUps/outcome/plan/recordedCall', async (original) => {
   const actual = await original<typeof import('@Mutate/matchUps/outcome/plan/recordedCall')>();
-  const recordWholeCall: typeof actual.recordWholeCall = (args) =>
-    recorder.refuse ? undefined : actual.recordWholeCall(args);
+  const recordWholeCall: typeof actual.recordWholeCall = (args) => {
+    recorder.asked++;
+    return recorder.refuse ? undefined : actual.recordWholeCall(args);
+  };
   return { ...actual, recordWholeCall };
 });
 
@@ -279,10 +281,11 @@ describe('a recording a settle predicate finds work on is kept as v1 wrote it', 
   // un-decides the WALKOVER dual, so nothing is taken back from the consolation
   it('a line scored in a dual won by WALKOVER, its winner already fed on, keeps the dual (team)', () => {
     const call = prepareCall(walkoverDualLine);
-    expectRecordedWhole(call, 'team', recorder);
+    recorder.asked = 0;
     settle.onCopy = 0;
-    expect(playCall(call).v1Writes).toEqual(0);
-    expect(settle.onCopy).toEqual(1);
+    const played = playCall(call);
+    expect(played.result.success).toBe(true);
+    expect([recorder.asked, played.v1Writes, settle.onCopy]).toEqual([0, 0, 0]);
     const line = matchUps().find((m) => m.matchUpId === call.params.matchUpId);
     const dual = matchUps().find((m) => m.matchUpId === line.matchUpTieId);
     expect([dual.matchUpStatus, dual.winningSide]).toEqual([WALKOVER, 1]);

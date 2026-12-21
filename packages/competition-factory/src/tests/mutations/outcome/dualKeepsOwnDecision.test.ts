@@ -291,12 +291,16 @@ describe('a line-decided dual: a line taking its winner away beneath a played-on
 // walk FIC8 duo seed 16, 2026-11-20)
 describe("a line whose tally relabels its dual's carried exit settles the carry", () => {
   it.each([
-    { state: 'pending', propagate: true },
-    { state: 'pending', propagate: false },
-    { state: 'pending', propagate: undefined },
-    { state: 'awarded', propagate: false },
-    { state: 'played on', propagate: undefined },
-  ])('the lines decide the dual with the exit $state (propagation $propagate)', ({ state, propagate }) => {
+    {
+      state: 'pending',
+      propagate: true,
+      name: 'the consolation matchUp the default was carried to is left to be played',
+    },
+    { state: 'pending', propagate: false, name: 'a pending default ends with propagation off on the deciding line' },
+    { state: 'pending', propagate: undefined, name: 'a pending default ends when the deciding line omits propagation' },
+    { state: 'awarded', propagate: false, name: 'an unplayed advance is released when the lines decide the dual' },
+    { state: 'played on', propagate: undefined, name: 'an award stands once the opponent has played on' },
+  ])('$name', ({ state, propagate }) => {
     const {
       eventIds: [eventId],
     } = mocksEngine.generateTournamentRecord({

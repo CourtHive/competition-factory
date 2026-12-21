@@ -153,11 +153,7 @@ function writeNative(...args: Parameters<typeof write>) {
 
 const won = () => generateOutcomeFromScoreString({ scoreString: '6-1 6-1', winningSide: 1 }).outcome;
 
-/**
- * Class 4: a line on a dual decided by its own exit or call that keeps its winner (its lines projecting none). v1
- * writes the line and leaves the dual as it stands; v2 records v1's whole write, run on a copy (so v1's writer is
- * called once there, never on the stored record). The dual's own keys and values are compared before and after.
- */
+// The line writes natively. The dual keeps its standing decision and keys.
 function writeKeepingDual(drawId: string, dual: any, lineId: string, outcome: object) {
   const own = (matchUp: any) => {
     const { tieMatchUps: _lines, updatedAt: _stamp, ...rest } = matchUp;
@@ -165,15 +161,7 @@ function writeKeepingDual(drawId: string, dual: any, lineId: string, outcome: ob
   };
   const before = own(dual);
 
-  counter.calls = 0;
-  counter.active = true;
-  try {
-    let result: any = tournamentEngine.setMatchUpStatus({ drawId, matchUpId: lineId, outcome });
-    expect(result).toMatchObject({ success: true });
-    expect(counter.calls).toBe(1);
-  } finally {
-    counter.active = false;
-  }
+  writeNative(drawId, lineId, outcome);
   expect(own(dual)).toEqual(before);
 }
 
@@ -1015,7 +1003,7 @@ it('keeps the format identifier absent when the initial line tally already holds
   });
   const dual = matchUps.find((matchUp) => matchUp.tieMatchUps?.length && matchUp.matchUpStatus === TO_BE_PLAYED)!;
   write(drawId, dual.matchUpId, { winningSide: 1 });
-  // Class 4: the dual decided by its own call keeps its winner, and v2 records v1's write
+  // The held decision keeps its format identifier absent.
   writeKeepingDual(drawId, dual, dual.tieMatchUps![0].matchUpId, { winningSide: 1, matchUpStatus: DEFAULTED });
   expect(Object.hasOwn(dual, 'tieFormatId')).toBe(false);
 });

@@ -320,12 +320,8 @@ describe("a TEAM call v1 refuses on the copy is not recorded, and is v1's", () =
   });
 });
 
-/**
- * A line's double exit names no winner, so it is never routed `line-score`. On a dual decided by its own call (an exit,
- * or a winner alone) the lines then project no winner, and the dual keeps its winner (class 4): v1
- * writes the line and leaves the dual, and what it directed, as they stand. The planners abstain (`team`); the call is
- * recorded whole. (Before this rule v1 took the dual's winner back out of the next dual and tallied it in progress.)
- */
+// Keep the historical corpus title. Both exits now take the native
+// line path. The dual keeps its own winner and everything that winner earned.
 describe("a line's double exit on a dual decided by its own call is recorded, and the dual keeps its winner", () => {
   const nextDual = (record: string, matchUpId: string) =>
     JSON.parse(record).events[0].drawDefinitions[0].structures[0].matchUps.find(
@@ -349,8 +345,7 @@ describe("a line's double exit on a dual decided by its own call is recorded, an
     expect(JSON.parse(v1.results)[0].success).toEqual(true);
     {
       const actual = play(prepared, calls);
-      expect([actual.asked, actual.made]).toEqual([1, 1]);
-      expect(actual.v1Writes).toEqual(0);
+      expect([actual.asked, actual.made, actual.v1Writes]).toEqual([0, 0, 0]);
       expect(actual.results).toEqual(v1.results);
       expect(actual.record).toEqual(v1.record);
       expect(actual.notices).toEqual(v1.notices);
@@ -379,7 +374,7 @@ describe("a line's double exit on a dual decided by its own call is recorded, an
     expect((nextDual(v1.record, fourth.winnerMatchUpId).drawPositions ?? []).filter(Boolean).length).toEqual(1);
     {
       const actual = play(prepared, calls);
-      expect([actual.asked, actual.made]).toEqual([1, 1]);
+      expect([actual.asked, actual.made, actual.v1Writes]).toEqual([0, 0, 0]);
       expect(actual.results).toEqual(v1.results);
       expect(actual.record).toEqual(v1.record);
       expect(actual.notices).toEqual(v1.notices);
@@ -468,7 +463,7 @@ function nextCall(random: () => number): Call {
   return { matchUpId: dual.matchUpId, outcome, params: { ...carried, ...flags } };
 }
 
-// A walk is 160 engine calls, each played twice: about 4s alone, and 16-31s under CI's coverage instrumentation, where
+// Each walk is played twice per step: about 4s alone, and 16-31s under CI's coverage instrumentation, where
 // the default 30s limit timed one out with nothing wrong. The walk's length is what it tests; its limit is set to fit.
 const WALK_TIMEOUT = 120_000;
 
@@ -478,9 +473,10 @@ describe("along a seeded walk of a TEAM draw, a call a recording is asked for le
     const random = createSeededRandom(seed);
     let record = stored();
     const total = { asked: 0, made: 0, owned: 0 };
-    // 160 steps (was 120): a dual's exit awarded to its present team against a claimed empty seat is now refused
-    // (option D), which shortened the DOUBLE_ELIMINATION 8 walk to 19 recordings made, under its floor of 20
-    for (let step = 0; step < 160; step++) {
+    // Native line tallies left just 18 recorded COMPASS calls in 160
+    // steps. Extend that seeded walk to retain the same recording coverage.
+    const steps = drawProfile.drawType === COMPASS ? 200 : 160;
+    for (let step = 0; step < steps; step++) {
       tournamentEngine.setState(structuredClone(record));
       const call = nextCall(random);
       const v1 = play(record, [call]);
