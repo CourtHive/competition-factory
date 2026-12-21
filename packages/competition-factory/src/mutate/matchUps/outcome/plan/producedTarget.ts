@@ -1,15 +1,23 @@
 import { buildSideExitProvenance } from '@Mutate/matchUps/matchUpStatus/sideExitProvenance';
 import { keyWinnerFeederReceipt } from '@Helpers/drawTopology/feederReceipts';
-import { blankScore } from '@Mutate/matchUps/outcome/plan/planShared';
-import { indexed, onwardFrom } from './planShared';
+import { blankScore, indexed, onwardFrom, pairedFeeder } from './planShared';
+import { resolveReceiver, type Claim } from './placementClaims';
+import { isDoubleExit } from '@Validators/isExit';
 import { holdsReasons } from '../reasons';
 
 // constants and types
-import { DEFAULTED, DOUBLE_DEFAULT, TO_BE_PLAYED, WALKOVER } from '@Constants/matchUpStatusConstants';
 import type { MatchUpStatusUnion, SideExitProvenance } from '@Types/tournamentTypes';
 import type { HydratedMatchUp } from '@Types/hydrated';
 import type { OutcomeView } from '../types';
 import type { OutcomeOp } from '../ops';
+import {
+  BYE,
+  DEFAULTED,
+  DOUBLE_DEFAULT,
+  DOUBLE_WALKOVER,
+  TO_BE_PLAYED,
+  WALKOVER,
+} from '@Constants/matchUpStatusConstants';
 
 /**
  * Where a double exit produces its exit: the next matchUp of the structure, read from the index as
@@ -161,4 +169,139 @@ export function producedTargetOps(
         ]
       : []),
   ];
+}
+
+/** The real produced score writer and its ordinary award's forward placement. */
+export function producedAwardWriteOps(
+  matchUpId: string,
+  matchUpStatus: MatchUpStatusUnion,
+  winningSide: 1 | 2 | undefined,
+  provenance: SideExitProvenance | undefined,
+  onward?: { matchUpId: string; drawPositions: number[] },
+): OutcomeOp[] {
+  return [
+    {
+      op: 'setMatchUpResult',
+      matchUpId,
+      matchUpStatus,
+      ...(winningSide ? { winningSide } : {}),
+      ...(matchUpStatus === WALKOVER ? { resetsScore: true, score: blankScore() } : {}),
+    },
+    ...(provenance ? [{ op: 'mergeSideExitProvenance' as const, matchUpId, provenance }] : []),
+    { op: 'stampUpdatedAt', entity: 'matchUp', id: matchUpId },
+    ...(onward
+      ? [
+          {
+            op: 'setMatchUpDrawPositions' as const,
+            matchUpId: onward.matchUpId,
+            drawPositions: onward.drawPositions,
+            announcesContext: false as const,
+          },
+          { op: 'stampUpdatedAt' as const, entity: 'matchUp' as const, id: onward.matchUpId },
+        ]
+      : []),
+  ];
+}
+
+/** A produced exit supplies one side. The other feeder decides whether the
+ * receiver waits, awards, relays through a BYE or produces a double exit. */
+export function resolveProduced(entry: HydratedMatchUp, fedSide: 1 | 2, previous: MatchUpStatusUnion, peer: Claim) {
+  const claim: Claim = { kind: 'exit', status: previous === DOUBLE_DEFAULT ? DEFAULTED : WALKOVER };
+  const stored = { matchUpStatus: entry.matchUpStatus, winningSide: entry.winningSide };
+  return fedSide === 1 ? resolveReceiver(claim, peer, stored, {}) : resolveReceiver(peer, claim, stored, {});
+}
+
+function relayPeer(entry: HydratedMatchUp, side: 1 | 2): Claim | undefined {
+  const { matchUpStatus: status, sideExitProvenance: receipts } = entry;
+  if (entry.loserMatchUpId || entry.winningSide) return undefined;
+  if (status === BYE) return { kind: 'bye' };
+  const occupied = entry.sides?.find((s) => s.sideNumber === side);
+  if (occupied?.drawPosition || occupied?.participantId || entry.score?.scoreStringSide1) return undefined;
+  if (status === WALKOVER || status === DEFAULTED) {
+    const mark = receipts?.[3 - side];
+    if (holdsReasons(entry) || entry.drawPositions?.some(Boolean) || !isDoubleExit(mark?.previousMatchUpStatus))
+      return undefined;
+    return { kind: 'exit', status };
+  }
+  if (status !== TO_BE_PLAYED || Object.keys(receipts ?? {}).length) return undefined;
+  const opponent = entry.sides?.find((s) => s.sideNumber !== side && s.participantId);
+  return opponent?.participantId ? { kind: 'entrant', participantId: opponent.participantId } : { kind: 'open' };
+}
+
+function advanceAward(view: OutcomeView, entry: HydratedMatchUp, winner: 1 | 2, ops: OutcomeOp[]) {
+  const position = entry.sides?.find((s) => s.sideNumber === winner)?.drawPosition;
+  const next = position && onwardFrom(view, entry, position);
+  if (!next) return false;
+  ops.push(
+    { op: 'setMatchUpDrawPositions', ...next, advancesThroughBye: true, announcesContext: false },
+    { op: 'stampUpdatedAt', entity: 'matchUp', id: next.matchUpId },
+  );
+  return true;
+}
+
+// The standing writer contracts for a relay distinguish a direct landing,
+// a passage beyond another BYE, and a newly produced double exit.
+function relayAttributes(depth: number, through: boolean, status: MatchUpStatusUnion) {
+  const doubled = isDoubleExit(status);
+  const reset = doubled ? status === DOUBLE_WALKOVER : through || status === WALKOVER;
+  return {
+    ...(reset && { resetsScore: true as const, score: blankScore() }),
+    ...(through &&
+      depth > 1 &&
+      status !== BYE &&
+      !doubled && { initializesScore: true as const, inContextBare: true as const }),
+    ...((depth === 1 || (depth && status === BYE)) && { announcesContext: false as const }),
+  };
+}
+
+/** Through a BYE the donor stays the same. After a convergence the receiver
+ * becomes a new donor. In either case the key names the immediate feeder. */
+export function relayProducedExit(view: OutcomeView, source: HydratedMatchUp, status: MatchUpStatusUnion) {
+  const ops: OutcomeOp[] = [];
+  let donor = source;
+  let feeder = source;
+  let origin = status;
+  let depth = 0;
+  while (feeder.winnerMatchUpId) {
+    const target = producedTarget(view, feeder, origin);
+    if (!target || (depth && target.feed)) return undefined;
+    const { entry, fedSide, awardedSide } = target;
+    const { matchUpId } = entry;
+    const peer = relayPeer(entry, fedSide);
+    if (!peer || (!depth && peer.kind !== 'bye')) return undefined;
+    if (depth && peer.kind === 'bye' && entry.sides?.some((s) => s.participantId)) return undefined;
+    const result = resolveProduced(entry, fedSide, origin, peer);
+    if (!result) return undefined;
+    const paired = !depth && !target.feed ? pairedFeeder(view, source) : undefined;
+    const built = buildSideExitProvenance({
+      sourceMatchUpStatus: origin,
+      sourceMatchUpId: donor.matchUpId,
+      sourceSideNumber: fedSide,
+      pairedMatchUpStatus: paired?.matchUpStatus,
+      pairedMatchUpId: paired?.matchUpId,
+    });
+    const own = plannedWinnerReceipt(view, built, entry, feeder, fedSide);
+    const provenance = plannedWinnerReceipt(view, own, entry, paired, awardedSide);
+    const { status: matchUpStatus, winner } = result;
+    const doubled = isDoubleExit(matchUpStatus);
+    ops.push({
+      op: 'setMatchUpResult',
+      matchUpId,
+      matchUpStatus,
+      ...(winner && { winningSide: winner }),
+      ...((!depth || doubled) && { removesWinningSide: true }),
+      ...relayAttributes(depth, donor === source && depth > 0, matchUpStatus),
+    });
+    if (provenance) ops.push({ op: 'mergeSideExitProvenance', matchUpId, provenance });
+    ops.push({ op: 'stampUpdatedAt', entity: 'matchUp', id: matchUpId });
+    if (winner && (depth !== 1 || !advanceAward(view, entry, winner, ops))) return undefined;
+    if (result.onward?.kind !== 'exit') break;
+    if (doubled) {
+      donor = entry;
+      origin = matchUpStatus;
+    }
+    feeder = entry;
+    depth++;
+  }
+  return ops;
 }

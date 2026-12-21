@@ -6,9 +6,9 @@ import { takeAdmittedCarry, withPendingCarry, type CarrySource } from './plan/pe
 import { retainedCarriedAwardOps, terminalOccupiedWinnerOps } from './plan/terminalAward';
 import { getCapturedClock, getCapturedStamps } from '@Global/state/globalState';
 import { notesReason, scheduleOps, scheduleReason } from './plan/schedulePlan';
+import { producedExitOps, producedReason } from './plan/producedConvergence';
 import { heldExitSentOps, keepHeldScoredTime } from './plan/heldExitSentOn';
 import { autoCalcWrite, resultOps, writtenScore } from './plan/resultOps';
-import { producedExitOps, producedReason } from './plan/producedExit';
 import { relabelKeepsReservation } from './plan/standingReservation';
 import { doubleExitSeatOps, keptOutByeChain } from './plan/byeChain';
 import { settledWinnerReentry } from './plan/settledWinnerReentry';
@@ -97,6 +97,7 @@ import {
   linkedWinnerStamp,
   producedLoserArrivalOps,
   arrivalReturnOps,
+  planDoubleExitArrivals,
   planWinnerArrivals,
   placedDirection,
   removalOps,
@@ -584,10 +585,31 @@ function enteredPlan(args: PlanArgs): OutcomePlan {
   const existing =
     switchedExit(args) ?? awardedFinal(args) ?? pastDissolvedConvergence(args) ?? convergedOnward(args, planOps);
   if (existing) return existing;
+  if (args.route === DOUBLE_EXIT) return firstDoubleExit(args) ?? plan;
   if (args.route !== 'winner' || args.view.drawType === DOUBLE_ELIMINATION || !args.write || !args.drawDefinition)
     return plan;
   const arrivals = planWinnerArrivals(args);
   return arrivals ? (winnerProgram(args, arrivals) ?? plan) : plan;
+}
+
+function firstDoubleExit(args: PlanArgs): OutcomePlan | undefined {
+  const { request, view, write, drawDefinition } = args;
+  if (!write || !drawDefinition || !request.matchUpId || !view.targets.source.structureId) return undefined;
+  const arrivals = planDoubleExitArrivals(args);
+  if (!arrivals) return undefined;
+  const { resetsScore: _reset, ...result } = write;
+  const structureId = view.targets.source.structureId;
+  const ops: OutcomeOp[] = [
+    ...ownResultOps(args, result, request.matchUpId),
+    ...arrivals,
+    ...structureStamps(arrivals, structureId, drawDefinition),
+    { op: 'stampUpdatedAt', entity: 'structure', id: structureId },
+    { op: 'stampUpdatedAt', entity: 'drawDefinition', id: drawDefinition.drawId },
+  ];
+  for (const op of ops) {
+    if (op.op === 'setMatchUpResult' || op.op === 'mergeSideExitProvenance') op.omitUndefinedResultKeys = true;
+  }
+  return args.settles?.(ops) ? undefined : { ops, shape: 'local' };
 }
 
 export function planOutcome(args: PlanArgs): OutcomePlan {
