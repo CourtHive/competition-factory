@@ -22,7 +22,7 @@ import { topicConstants } from '@Constants/topicConstants';
  *
  * Control: a draw of 32, where the further seat's matchUp links on again, stays with the old writer.
  */
-const planner = vi.hoisted(() => ({ withheld: false, recordings: 0 }));
+const planner = vi.hoisted(() => ({ withheld: false, recordings: 0, folds: 0 }));
 
 vi.mock('@Mutate/matchUps/outcome/plan/carriedExit', async (importOriginal) => {
   const actual: any = await importOriginal();
@@ -30,6 +30,17 @@ vi.mock('@Mutate/matchUps/outcome/plan/carriedExit', async (importOriginal) => {
     ...actual,
     forwardCrossingOps: (...args: any[]) => (planner.withheld ? undefined : actual.forwardCrossingOps(...args)),
   };
+});
+
+// A native arrival checks for outstanding settlement before returning its program.
+// Finishing order must leave that fold reusable when there are no line updates.
+vi.mock('@Mutate/matchUps/outcome/overlay', async (original) => {
+  const actual = await original<typeof import('@Mutate/matchUps/outcome/overlay')>();
+  const createWorkingView: typeof actual.createWorkingView = (args) => {
+    planner.folds += 1;
+    return actual.createWorkingView(args);
+  };
+  return { ...actual, createWorkingView };
 });
 
 // counts the calls read off the old writer's run on a copy
@@ -66,6 +77,7 @@ function play(prepared: any, params: any, withheld: boolean) {
   setClock('2026-10-25T00:01:00.000Z');
   planner.withheld = withheld;
   planner.recordings = 0;
+  planner.folds = 0;
   const { stack, ...result } = tournamentEngine.setMatchUpStatus(structuredClone(params)) as any;
   planner.withheld = false;
   return {
@@ -73,6 +85,7 @@ function play(prepared: any, params: any, withheld: boolean) {
     graph: storedGraph(result),
     arrayStack: Array.isArray(stack),
     recordings: planner.recordings,
+    folds: planner.folds,
     notices,
     result,
   };
@@ -134,7 +147,10 @@ function compare(drawType: string, drawSize: number) {
             expect(own.graph, context).toStrictEqual(read.graph);
             if (!read.recordings) continue;
             if (own.recordings) counts.relayed += 1;
-            else counts.planned += 1;
+            else {
+              expect(own.folds, context).toEqual(1);
+              counts.planned += 1;
+            }
           }
     }
   return counts;
