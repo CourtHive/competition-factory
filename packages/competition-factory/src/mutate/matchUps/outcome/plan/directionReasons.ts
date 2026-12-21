@@ -1,7 +1,7 @@
 import { admitPendingCarry, pendingCarryWithdrawal, type CarrySource } from './pendingCarry';
 import { heldByeCarryWithdrawal, relabelCarryReason, withdrawnReason } from './carriedExit';
+import { awaitsPlacement, hasSourceOrigin } from './placementClaims';
 import { firstMatchRemoval } from './firstMatchRemoval';
-import { hasSourceOrigin } from './placementClaims';
 import { isDoubleExit } from '@Validators/isExit';
 import { directedPath } from './directedPath';
 import {
@@ -28,7 +28,6 @@ import {
 // constants and types
 import type { AbstainReason, DirectionPlan, MatchUpWrite, OutcomeRequest, OutcomeView, Route } from '../types';
 import { TO_BE_PLAYED } from '@Constants/matchUpStatusConstants';
-import { winnerHeldAtLink } from './winnerHeldAtLink';
 import { keptOutByeChain } from './byeChain';
 
 /**
@@ -335,7 +334,7 @@ export function directionReason(args: {
   // link may take the loser
   const final =
     (!targets.winner && !targets.winnerLink && !!direction && !direction.winner) ||
-    winnerHeldAtLink(view, write, direction);
+    awaitsPlacement(view, direction, 'link');
   // an ad hoc matchUp directs nothing: its winner goes nowhere and it has no loser link (planDirection plans none)
   if (view.draw.isAdHoc && !direction && !targets.winner && !targets.loserMatchUpId) return undefined;
   // nor does a lucky draw's pre-feed round: v1 advances no one from it (`directParticipants`), the advancement is chosen

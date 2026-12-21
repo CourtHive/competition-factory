@@ -1,5 +1,6 @@
 import { MATRIX_CELLS, MATRIX_EXTENSION_CELLS, playMatrixCell } from '@Tests/testHarness/exitPropagation/matrixCells';
 import { objectGraph, sortedJson, storedGraph } from '@Tests/testHarness/outcome/objectGraph';
+import { withoutDoubleExitArrivals } from '@Tests/testHarness/outcome/withoutWinnerArrivals';
 import { deleteNotices, setSubscriptions } from '@Global/state/globalState';
 import { afterEach, expect, it, vi } from 'vitest';
 import mocksEngine from '@Assemblies/engines/mock';
@@ -128,7 +129,7 @@ function compare(doubleExit: string) {
         const prepared = structuredClone(tournamentEngine.getTournament().tournamentRecord);
         const params = { ...CARRIED, matchUpId: target('Main', 2, 1), outcome: { matchUpStatus: doubleExit }, drawId };
         const context = `${doubleExit} after ${producer}, ${paired}, ${upstream}`;
-        const read = play(prepared, params, true);
+        const read = withoutDoubleExitArrivals(() => play(prepared, params, true));
         const own = play(prepared, params, false);
         expect(own.result.success, context).toEqual(true);
         expect(own.result, context).toEqual(read.result);

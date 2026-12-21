@@ -2,7 +2,6 @@ import { expectPlayedParity, playCall, prepareCall } from '@Tests/testHarness/ou
 import { matchUpsOf, positionAssignmentsOf } from '@Helpers/drawTopology/structureMembers';
 import * as stateWriter from '@Mutate/matchUps/matchUpStatus/setMatchUpState';
 import { drawInvariants } from '@Tests/testHarness/outcome/drawInvariants';
-import * as cascade from '@Mutate/matchUps/outcome/plan/recordedCascade';
 import * as recording from '@Mutate/matchUps/outcome/plan/recordedCall';
 import { prepareDraw } from '@Tests/testHarness/exitPropagation/sweep';
 import { storedRecord } from '@Tests/testHarness/outcome/objectGraph';
@@ -97,7 +96,6 @@ function check(build: Parameters<typeof prepareCall>[0]) {
   const call = prepareCall(build);
   const writer = vi.spyOn(stateWriter, 'setMatchUpState');
   const whole = vi.spyOn(recording, 'recordWholeCall');
-  const nested = vi.spyOn(cascade, 'recordDoubleExitCascade');
   const held = vi.spyOn(unwind, 'unwoundPath').mockReturnValue(undefined);
   const old = playCall(call);
   expect(drawInvariants(storedRecord(), call.prepared)).toEqual([]);
@@ -110,7 +108,6 @@ function check(build: Parameters<typeof prepareCall>[0]) {
   expect(drawInvariants(storedRecord(), call.prepared)).toEqual([]);
   expect(writer).not.toHaveBeenCalled();
   expect(whole).not.toHaveBeenCalled();
-  expect(nested).not.toHaveBeenCalled();
   expectPlayedParity(ordered(actual), ordered(old));
 }
 

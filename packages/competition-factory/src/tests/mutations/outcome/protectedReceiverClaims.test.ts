@@ -1,5 +1,7 @@
 import { matchUpsOf, positionAssignmentsOf } from '@Helpers/drawTopology/structureMembers';
 import { heldClaimInput } from '@Tests/testHarness/outcome/heldByeClaimControls';
+import { createWorkingView } from '@Mutate/matchUps/outcome/overlay';
+import { getMatchUpsMap } from '@Query/matchUps/getMatchUpsMap';
 import { setSubscriptions } from '@Global/state/globalState';
 
 import { oneReceiver, twoReceivers, compassArrival } from './protectedReceiverFixtures';
@@ -11,6 +13,7 @@ import { setClock } from '@Tools/clock';
 
 import type { RecordedCall } from '@Tests/testHarness/outcome/recordedCallHarness';
 import { WALKOVER, DEFAULTED } from '@Constants/matchUpStatusConstants';
+import type { ProjectOutcome } from '@Mutate/matchUps/outcome/types';
 import type { HydratedMatchUp } from '@Types/hydrated';
 
 afterEach(() => {
@@ -22,7 +25,19 @@ function input(call: RecordedCall) {
   const args = heldClaimInput(call);
   const write = planWrite(args.request, args.view, args.route);
   const recorder = vi.fn(() => undefined);
-  const plan = () => planWinnerArrivals({ ...args, write, recordWhole: recorder, record: () => undefined });
+  // The winner-edge key for a second award is bound to the feeder as
+  // placed by the first. Project on a private overlay, as the caller does.
+  const project: ProjectOutcome = (prefix) => {
+    const { drawDefinition, view } = args;
+    const working = createWorkingView({
+      drawDefinition,
+      matchUpsMap: getMatchUpsMap({ drawDefinition }),
+      inContextDrawMatchUps: view.inContextDrawMatchUps!,
+      structural: view.structural,
+    });
+    return working.apply(prefix).error ? undefined : working;
+  };
+  const plan = () => planWinnerArrivals({ ...args, write, project, recordWhole: recorder });
   const at = (name: string, round: number, position: number): HydratedMatchUp => {
     const structure = args.drawDefinition.structures!.find((s) => s.structureName === name)!;
     return args.view.inContextDrawMatchUps!.find(

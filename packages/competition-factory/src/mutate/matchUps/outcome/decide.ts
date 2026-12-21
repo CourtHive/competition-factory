@@ -6,7 +6,7 @@ import { applyOwnedPlan, applyTemporalPhases, compileTemporalPhases } from './ap
 import { recordSettleEvent } from '@Mutate/matchUps/matchUpStatus/settleTelemetry';
 import { PREDICTED_CALL, predictSettleWork, type SettleSite } from './settleWork';
 import { topLevelStructureId } from '@Mutate/notifications/drawNotifications';
-import { recordDoubleExitCascade } from './plan/recordedCascade';
+import { unmigratedProvenanceRefusal } from './provenanceWrite';
 import { createWorkingView, type WorkingView } from './overlay';
 import { getCapturedClock } from '@Global/state/globalState';
 import { recordWholeCall } from './plan/recordedCall';
@@ -21,14 +21,13 @@ import { planWrite } from './write';
 import { stampedIn } from './ops';
 
 // constants and types
-import { COMPLETED } from '@Constants/matchUpStatusConstants';
+import { COMPLETED, TO_BE_PLAYED } from '@Constants/matchUpStatusConstants';
 import type { ResultType } from '@Types/factoryTypes';
 import type { OutcomeOp } from './ops';
 import type {
   BuildViewArgs,
   DualCall,
   LandingView,
-  NestedCall,
   OutcomePlan,
   OutcomeRequest,
   OutcomeView,
@@ -60,6 +59,19 @@ function planCall(args: BuildViewArgs, view: OutcomeView, teamLedger?: TeamLedge
   const route = chooseRoute(planned, view);
   const plan = route ? planWrite(planned, view, route) : undefined;
   const direction = route ? planDirection(planned, view, route) : undefined;
+  // Two exits converging in the next round must replace the standing single
+  // exit. Check that receiver's stored keys before asking for any writes.
+  if (
+    !args.force &&
+    !view.isTeam &&
+    view.existing.matchUpStatus === TO_BE_PLAYED &&
+    route === 'double-exit' &&
+    direction?.converged
+  ) {
+    const { matchUpId } = direction.converged;
+    const refused = unmigratedProvenanceRefusal(args.matchUpsMap?.drawMatchUps.find((m) => m.matchUpId === matchUpId));
+    if (refused) return { refused };
+  }
   const allowed = planOutcome({
     settles: carrySettles(args, view),
     clockFree: args.clockFree,
@@ -68,8 +80,6 @@ function planCall(args: BuildViewArgs, view: OutcomeView, teamLedger?: TeamLedge
     rebuild: rebuildView(args, view, planned),
     project: projectOutcome(args, view),
     landing: landingView(args, view),
-    nested: nestedCall(args, view),
-    record: (prefix) => recordDoubleExitCascade({ ...args, request: planned }, prefix),
     teamLine: (plan, why) =>
       teamLedger &&
       teamFinalLine(args, plan, why, () => (teamStamps = stampedIn(args.drawDefinition, teamLedger.stamps))),
@@ -92,7 +102,7 @@ function planCall(args: BuildViewArgs, view: OutcomeView, teamLedger?: TeamLedge
   let outcome: OutcomePlan = allowed;
   if (allowed.ops)
     outcome =
-      folded && 'ops' in folded && !folded.settle.length ? { ...allowed, ops: folded.ops } : { abstain: 'settle' };
+      folded && 'ops' in folded && !folded.sites.length ? { ...allowed, ops: folded.ops } : { abstain: 'settle' };
   // The ordered phases cover the result and arrival only. A ratings update
   // must share the result's captured instant with the draw notice it issues.
   const phases =
@@ -162,41 +172,6 @@ function landingView(args: BuildViewArgs, view: OutcomeView): LandingView {
   };
 }
 
-/** Another matchUp's call planned on the cursor the prefix leaves, its own projections folded after that prefix. */
-function nestedCall(args: BuildViewArgs, view: OutcomeView): NestedCall {
-  return (prefix, request) => {
-    const project = projectOutcome(args, view);
-    const working = project(prefix);
-    if (!working) return undefined;
-    const own = { ...args, request };
-    const nested = buildOutcomeView({
-      ...own,
-      inContextDrawMatchUps: working.inContextDrawMatchUps,
-      drawDefinition: working.drawDefinition,
-      matchUpsMap: working.matchUpsMap,
-      structural: view.structural,
-      temporal: working.temporal,
-    });
-    const route = nested.found ? chooseRoute(request, nested) : undefined;
-    if (!route) return undefined;
-    const rebuild = rebuildView(own, view, request);
-    const landing = landingView(own, view);
-    return {
-      landing: (ops, matchUpId, matchUpStatus) => landing([...prefix, ...ops], matchUpId, matchUpStatus),
-      rebuild: (ops, at) => rebuild([...prefix, ...ops], at),
-      project: (ops) => project([...prefix, ...ops]),
-      direction: planDirection(request, nested, route),
-      write: planWrite(request, nested, route),
-      tournamentRecord: args.tournamentRecord,
-      drawDefinition: working.drawDefinition,
-      clockFree: args.clockFree,
-      view: nested,
-      request,
-      route,
-    };
-  };
-}
-
 /**
  * The routing point (§ 3.1). A refusal is returned as the result the entry hands back, shaped as every other refusal is
  * (`error`, `info`, `context`). A call whose complete plan is a shape v2 owns is written by v2; any other is handed back
@@ -218,7 +193,9 @@ export function decideOutcomeV2(args: BuildViewArgs): {
   const refusal: Refusal | undefined = refuseOutcome(args.request, view);
   if (refusal) return { refused: toResult(refusal, args) };
   // a call whose complete plan is a shape v2 owns is written by v2, and v1 is not asked (fail-closed)
-  const { outcome, phases, route, refusedOnCopy } = planCall(args, view, teamLedger);
+  const decision = planCall(args, view, teamLedger);
+  if (decision.refused) return { refused: decision.refused };
+  const { outcome, phases, route, refusedOnCopy } = decision;
   // A REFUSAL CHANGES NOTHING: v1 on the copy refused the call, as v1 on the stored record would, after its writes
   if (refusedOnCopy) return { refusedOnCopy };
   if (!outcome.ops || !OWNED_SHAPES.has(outcome.shape)) return {};
@@ -457,7 +434,7 @@ function finalizePlan({
   args: BuildViewArgs;
   view: OutcomeView;
   ops?: OutcomeOp[];
-}): { ops: OutcomeOp[]; settle: SettleSite[] } | { error: string } | undefined {
+}): { ops: OutcomeOp[]; sites: SettleSite[] } | { error: string } | undefined {
   if (!ops || !args.drawDefinition || !args.matchUpsMap || !view.inContextDrawMatchUps) return undefined;
   // the fold `settles` made of these very ops, if it asked: taken once, the cleanup below is folded into it
   const shared = settleFolds.get(ops);
@@ -497,13 +474,13 @@ function finalizePlan({
   const completedOps = cleanup.length || settled.length ? [...planned, ...settled, ...cleanup] : planned;
   // the settle has-work predicates, recorded for the census to set against v1's per-pass writes (nothing outside telemetry)
   // the sites `settles` read stand unless cleanup was appended, which the predicates are asked again after
-  const settle = shared && !cleanup.length ? shared.sites : settleSites(args, view, working, completedOps);
+  const sites = shared && !cleanup.length ? shared.sites : settleSites(args, view, working, completedOps);
   recordSettleEvent({ kind: 'predicted', site: PREDICTED_CALL });
-  const predicted = new Set<SettleSite>(settle);
+  const predicted = new Set<SettleSite>(sites);
   if (cleanup.length) predicted.add('reconcileScoredTimes');
   for (const site of predicted) recordSettleEvent({ kind: 'predicted', site });
   return {
     ops: completedOps,
-    settle,
+    sites,
   };
 }

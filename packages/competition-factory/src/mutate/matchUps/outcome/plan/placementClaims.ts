@@ -1,3 +1,4 @@
+import { feederReceiptKey, sideOfWinnerFeederKey } from '@Helpers/drawTopology/feederReceipts';
 import { collapseDoubleExitStatus } from '@Mutate/matchUps/matchUpStatus/sideExitProvenance';
 import { isPropagatedExit, isRecordedHere } from '@Helpers/drawTopology/sideExitProvenance';
 import { getDrawPositionSideNumber } from '@Query/matchUps/getDrawPositionSides';
@@ -8,9 +9,9 @@ import { findStructure } from '@Acquire/findStructure';
 
 // constants and types
 import type { DrawDefinition, MatchUpStatusUnion } from '@Types/tournamentTypes';
+import type { DirectionPlan, OutcomeFlags, OutcomeView } from '../types';
 import { SINGLE_ELIMINATION } from '@Constants/drawDefinitionConstants';
 import type { HydratedMatchUp } from '@Types/hydrated';
-import type { OutcomeFlags } from '../types';
 import {
   BYE,
   DEFAULTED,
@@ -20,6 +21,24 @@ import {
   TO_BE_PLAYED,
   WALKOVER,
 } from '@Constants/matchUpStatusConstants';
+
+/** A qualifying winner awaiting placement and an award to a qualifier awaiting a
+ * name both stop here. Neither may consume an automatic or a second direction. */
+export function awaitsPlacement(view: OutcomeView, direction: DirectionPlan | undefined, place: 'link' | 'qualifier') {
+  const { targets, existing } = view;
+  if (
+    view.isTeam ||
+    view.line ||
+    targets.loserMatchUpId ||
+    existing.winningSide ||
+    existing.matchUpStatus !== TO_BE_PLAYED
+  )
+    return false;
+  if (direction?.winner || direction?.loser || direction?.produced || direction?.converged || direction?.decider)
+    return false;
+  if (place === 'qualifier') return !targets.winnerLink;
+  return !!direction && !targets.winner && !!targets.winnerLink && !view.draw.autoPlacesQualifiers;
+}
 
 /** A participant holds a seat only at the claimed draw position. */
 export function holdsPosition(
@@ -109,8 +128,9 @@ function supportedExit(draw: ClaimDraw, receiver: HydratedMatchUp, side: number,
     { [DOUBLE_DEFAULT]: DEFAULTED, [DOUBLE_WALKOVER]: WALKOVER, [RETIRED]: WALKOVER }[prior ?? ''] ?? prior;
   if (effective !== receiver.matchUpStatus) return false;
   const donorMatch = draw.inContextDrawMatchUps.find((m) => m.matchUpId === mark.sourceMatchUpId);
-  const domestic = double && donorMatch?.structureId === receiver.structureId;
-  const origin = exitOriginLanding(draw, receiver, side, domestic ? 'winner' : 'loser');
+  const viaWinner =
+    double && (donorMatch?.structureId === receiver.structureId || donorMatch?.winnerMatchUpId === receiver.matchUpId);
+  const origin = exitOriginLanding(draw, receiver, side, viaWinner ? 'winner' : 'loser');
   if (!origin) return false;
   const carrier = receiver.sides?.find((s) => s.sideNumber === side);
   const { donor } = origin;
@@ -284,6 +304,11 @@ function receivedSide(draw: ClaimDraw, feed: Feed, positions: number[]) {
     });
   if (bound) return bound;
   if (feed.linked) return undefined;
+  if (match.feedRound && !match.hasFedDrawPosition) {
+    const structure = findStructure({ drawDefinition: draw.drawDefinition, structureId: match.structureId }).structure;
+    const key = feederReceiptKey('winner', feeder.structureId, feeder.matchUpId);
+    return structure && sideOfWinnerFeederKey(key, match, structure, draw.drawDefinition);
+  }
   const feeders = draw.inContextDrawMatchUps.filter(
     (m) => m.winnerMatchUpId === match.matchUpId && m.structureId === match.structureId,
   );
@@ -365,7 +390,7 @@ function opposite(draw: ClaimDraw, feed: Feed, side: Side, other?: number): Clai
   return undefined;
 }
 
-function acceptsSeat({ match, position, claim, feeder, linked, released }: Feed) {
+function acceptsSeat({ match, position, claim, feeder, linked, released }: Feed, projected: boolean) {
   if (match.collectionId || match.matchUpType === 'TEAM') return false;
   if (
     !linked &&
@@ -373,6 +398,7 @@ function acceptsSeat({ match, position, claim, feeder, linked, released }: Feed)
     match.drawPositions?.some((p) => p && p !== position && p !== released && feeder.drawPositions?.includes(p))
   )
     return false;
+  if (projected && 'participantId' in claim && holdsPosition(match, claim.participantId, position)) return true;
   if (
     'participantId' in claim &&
     claim.participantId &&
@@ -386,9 +412,9 @@ function acceptsSeat({ match, position, claim, feeder, linked, released }: Feed)
 
 /** Project the new positions before deriving sides. The other side is an independent claim,
  * including when it is the only player entitled to continue. */
-export function receive(draw: ClaimDraw, feed: Feed, policy: Policy): Receiver | undefined {
+export function receive(draw: ClaimDraw, feed: Feed, policy: Policy, projected = false): Receiver | undefined {
   const { match, position, claim } = feed;
-  if (!acceptsSeat(feed)) return undefined;
+  if (!acceptsSeat(feed, projected)) return undefined;
   const positions = (match.drawPositions ?? []).filter((p): p is number => !!p && p !== feed.released);
   if (position && !positions.includes(position)) positions.push(position);
   if (positions.length > 2 || new Set(positions).size !== positions.length) return undefined;
@@ -428,8 +454,9 @@ export function crossStructurePosition(
   }).positionAssignments;
   const own = seats.filter((a) => a.participantId === participantId);
   if (
-    next.matchUpStatus !== TO_BE_PLAYED ||
-    next.sideExitProvenance ||
+    (next.matchUpStatus === TO_BE_PLAYED
+      ? !!next.sideExitProvenance
+      : !next.sideExitProvenance || (next.matchUpStatus !== WALKOVER && next.matchUpStatus !== DEFAULTED)) ||
     !own[0]?.drawPosition ||
     own.length !== 1 ||
     next.drawPositions?.some((p) =>

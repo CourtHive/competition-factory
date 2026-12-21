@@ -2,7 +2,6 @@ import { expectPlayedParity, playCall, prepareCall } from '@Tests/testHarness/ou
 import * as stateWriter from '@Mutate/matchUps/matchUpStatus/setMatchUpState';
 import { drawInvariants } from '@Tests/testHarness/outcome/drawInvariants';
 import * as replacement from '@Mutate/matchUps/outcome/plan/awardedWinner';
-import * as cascade from '@Mutate/matchUps/outcome/plan/recordedCascade';
 import * as recording from '@Mutate/matchUps/outcome/plan/recordedCall';
 import { storedRecord } from '@Tests/testHarness/outcome/objectGraph';
 import { setSubscriptions } from '@Global/state/globalState';
@@ -66,7 +65,6 @@ function check(scenario: Scenario, correction: Step = scenario.steps[0]) {
   const call = prepareCall(() => prepare(scenario, correction));
   const writer = vi.spyOn(stateWriter, 'setMatchUpState');
   const whole = vi.spyOn(recording, 'recordWholeCall');
-  const nested = vi.spyOn(cascade, 'recordDoubleExitCascade');
   const held = vi.spyOn(replacement, 'liveWinnerAward').mockReturnValue(undefined);
   const old = playCall(call);
   held.mockRestore();
@@ -79,7 +77,6 @@ function check(scenario: Scenario, correction: Step = scenario.steps[0]) {
   expect(drawInvariants(storedRecord(), call.prepared)).toEqual([]);
   expect(writer).not.toHaveBeenCalled();
   expect(whole).not.toHaveBeenCalled();
-  expect(nested).not.toHaveBeenCalled();
   expectPlayedParity(ordered(actual), ordered(old));
 }
 

@@ -3,19 +3,19 @@ import { propagateUnfillableLoserBye } from '@Mutate/matchUps/drawPositions/prop
 import { getSideExitProvenance, carriedExitStatus } from '@Helpers/drawTopology/sideExitProvenance';
 import { firstRoundFeedersWon } from '@Mutate/matchUps/drawPositions/drawPositionPlacement';
 import { propagatesByeOnDoubleExit } from '@Query/drawDefinition/propagatesByeOnDoubleExit';
+import { currentReceiptKey, currentSideReceipts } from '@Query/matchUps/exitReceiptSides';
 import { structureAssignedDrawPositions } from '@Query/drawDefinition/positionsGetter';
 import { getPairedPreviousMatchUp } from '@Query/matchUps/getPairedPreviousMatchup';
-import { getWinningSideDrawPosition } from '@Query/matchUps/getDrawPositionSides';
-import { isLuckyBasedDraw } from '@Query/drawDefinition/isLuckyBasedDraw';
 import { withdrawByeSeats } from '@Mutate/matchUps/matchUpStatus/withdrawByeSeats';
+import { getWinningSideDrawPosition } from '@Query/matchUps/getDrawPositionSides';
 import { clearDrawPosition } from '@Mutate/matchUps/drawPositions/positionClear';
 import { modifyMatchUpScore } from '@Mutate/matchUps/score/modifyMatchUpScore';
 import { positionAssignmentsOf } from '@Helpers/drawTopology/structureMembers';
+import { isLuckyBasedDraw } from '@Query/drawDefinition/isLuckyBasedDraw';
 import { byeSeatStands } from '@Query/drawDefinition/feederSendsNobody';
 import { seatedIn } from '@Mutate/matchUps/drawPositions/awardStands';
 import { isAnyExit, isDoubleExit, isExit } from '@Validators/isExit';
 import { decorateResult } from '@Functions/global/decorateResult';
-import { currentReceiptKey, currentSideReceipts } from '@Query/matchUps/exitReceiptSides';
 import { positionTargets } from '@Query/matchUp/positionTargets';
 import { pushGlobalLog } from '@Functions/global/globalLog';
 import { findStructure } from '@Acquire/findStructure';
@@ -27,9 +27,9 @@ import {
 } from '@Mutate/matchUps/matchUpStatus/sideExitProvenance';
 
 // constants and types
+import { MATCHUP_NOT_FOUND, STRUCTURE_NOT_FOUND } from '@Constants/errorConditionConstants';
 import type { MatchUpsMap, PolicyDefinitions, ResultType } from '@Types/factoryTypes';
 import type { PositionTargets } from '@Query/matchUp/positionTargets';
-import { MATCHUP_NOT_FOUND, STRUCTURE_NOT_FOUND } from '@Constants/errorConditionConstants';
 import { FIRST_MATCHUP } from '@Constants/drawDefinitionConstants';
 import type { HydratedMatchUp } from '@Types/hydrated';
 import { SUCCESS } from '@Constants/resultConstants';
@@ -47,6 +47,7 @@ import type {
 import {
   BYE,
   completedMatchUpStatuses,
+  DEAD_RUBBER,
   DEFAULTED,
   DOUBLE_DEFAULT,
   DOUBLE_WALKOVER,
@@ -905,7 +906,13 @@ export function conditionallyRemoveDrawPosition(params: ConditionallyRemoveDrawP
     targetMatchUp,
   });
 
-  const removeScore = !pairedPreviousDoubleExit;
+  // A final can reopen its unplayed Decider through either link.
+  // There is no score to reset or replace on that seat.
+  const reopening =
+    noContextTargetMatchUp.matchUpStatus === DEAD_RUBBER &&
+    unwound.matchUpStatus === TO_BE_PLAYED &&
+    !noContextTargetMatchUp.score;
+  const removeScore = !pairedPreviousDoubleExit && !reopening;
   result = modifyMatchUpScore({
     ...params,
     retainedStatusCodes: { matchUpId: noContextTargetMatchUp.matchUpId },
@@ -916,10 +923,7 @@ export function conditionallyRemoveDrawPosition(params: ConditionallyRemoveDrawP
     winningSide: unwound.winningSide,
     context: stack,
     removeScore,
-    score: {
-      scoreStringSide1: '',
-      scoreStringSide2: '',
-    },
+    score: reopening ? undefined : { scoreStringSide1: '', scoreStringSide2: '' },
   });
 
   if (result.error) return decorateResult({ result, stack });

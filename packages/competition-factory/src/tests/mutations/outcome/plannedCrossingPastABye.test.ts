@@ -1,92 +1,29 @@
-import { deleteNotices, setSubscriptions } from '@Global/state/globalState';
-import { sortedJson } from '@Tests/testHarness/outcome/objectGraph';
-import { afterEach, expect, it, vi } from 'vitest';
+import { compareCrossing } from '@Tests/testHarness/outcome/compareCrossing';
+import { setSubscriptions } from '@Global/state/globalState';
 import mocksEngine from '@Assemblies/engines/mock';
 import tournamentEngine from '@Engines/syncEngine';
+import { afterEach, expect, it } from 'vitest';
 import { setClock } from '@Tools/clock';
 
 // constants
 import { BYE, DOUBLE_DEFAULT, DOUBLE_WALKOVER, TO_BE_PLAYED, WALKOVER } from '@Constants/matchUpStatusConstants';
 import { COMPASS, OLYMPIC } from '@Constants/drawDefinitionConstants';
 import { POLICY_TYPE_PROGRESSION } from '@Constants/policyConstants';
-import { topicConstants } from '@Constants/topicConstants';
 
 /**
  * A loser arrives across a link where a carried exit waits, and is awarded it. The exit's own loser then crosses the
- * next link (`forwardCrossingOps`), here where a BYE stands: opposite the seat they take, so they go on through it and
+ * next link (`planWinnerArrivals`), here where a BYE stands: opposite the seat they take, so they go on through it and
  * the exit waits in the matchUp beyond; or opposite the seat past that one, which stays as it was.
  *
- * Each call is played twice from one prepared record: planned, and with the planner withheld, so the call is read off
- * the old writer's run on a copy of the record. Both leave the same stored record, the same return and the same notices
- * on each topic. The withheld call makes a recording and the planned call makes none.
+ * Withhold the entire resolver on the control run. Its temporary BYEs can
+ * create extra stamps and notices. Check the final decisions and delivery.
  */
-const planner = vi.hoisted(() => ({ withheld: false, recordings: 0 }));
-
-vi.mock('@Mutate/matchUps/outcome/plan/carriedExit', async (importOriginal) => {
-  const actual: any = await importOriginal();
-  return {
-    ...actual,
-    forwardCrossingOps: (...args: any[]) => (planner.withheld ? undefined : actual.forwardCrossingOps(...args)),
-  };
-});
-
-// counts the calls read off the old writer's run on a copy
-vi.mock('@Mutate/matchUps/outcome/plan/recordedCall', async (original) => {
-  const actual = await original<typeof import('@Mutate/matchUps/outcome/plan/recordedCall')>();
-  const recordWholeCall: typeof actual.recordWholeCall = (...args) => {
-    const recording = actual.recordWholeCall(...args);
-    if (recording) planner.recordings += 1;
-    return recording;
-  };
-  return { ...actual, recordWholeCall };
-});
-
 afterEach(() => {
-  planner.withheld = false;
   setSubscriptions({ subscriptions: {} });
   setClock();
 });
 
 const drawId = 'crossing-past-a-bye';
-
-// notices are compared by value within each topic: not the order the two writers deliver them in, the write that
-// announces them (`context`), or which changed structure a draw's notice names
-const byTopicAndValue = (notices: [string, string][]) =>
-  notices
-    .flatMap(([topic, json]) =>
-      (JSON.parse(json) as any[]).map(({ context, structureId, ...item }) => {
-        const named = topic === topicConstants.MODIFY_DRAW_DEFINITION ? {} : { structureId };
-        return `${topic} ${sortedJson({ ...item, ...named })}`;
-      }),
-    )
-    .sort();
-
-function play(prepared: any, params: any, withheld: boolean) {
-  setSubscriptions({ subscriptions: {} });
-  expect(tournamentEngine.setState(structuredClone(prepared)).success).toEqual(true);
-  deleteNotices();
-  const notices: [string, string][] = [];
-  setSubscriptions({
-    subscriptions: Object.fromEntries(
-      Object.values(topicConstants).map((topic) => [
-        topic,
-        (payloads: any[]) => notices.push([topic, JSON.stringify(payloads)]),
-      ]),
-    ),
-  });
-  setClock('2026-10-25T00:01:00.000Z');
-  planner.withheld = withheld;
-  planner.recordings = 0;
-  const { stack, ...result } = tournamentEngine.setMatchUpStatus(structuredClone(params)) as any;
-  planner.withheld = false;
-  return {
-    record: sortedJson(tournamentEngine.getTournament().tournamentRecord),
-    notices: byTopicAndValue(notices),
-    arrayStack: Array.isArray(stack),
-    recordings: planner.recordings,
-    result,
-  };
-}
 
 const allMatchUps = () => tournamentEngine.allDrawMatchUps({ drawId, inContext: true }).matchUps as any[];
 const matchUpAt = (address: string) =>
@@ -250,14 +187,7 @@ it.each(SCENARIOS)('%s: the crossing is planned', (_, scenario) => {
   const prepared = structuredClone(tournamentEngine.getTournament().tournamentRecord);
   const call = params(scenario.call);
 
-  const read = play(prepared, call, true);
-  const own = play(prepared, call, false);
-  expect(own.result.success).toEqual(true);
-  expect(own.result).toEqual(read.result);
-  expect(own.arrayStack).toEqual(read.arrayStack);
-  expect(own.record).toEqual(read.record);
-  expect(own.notices).toEqual(read.notices);
-  expect([read.recordings, own.recordings]).toEqual([1, 0]);
+  expect(compareCrossing({ prepared, params: call }).recorded).toBe(1);
 
   // the state itself, so that two writers wrong in the same way do not pass
   for (const [address, { matchUpStatus, carriedSides }] of Object.entries(scenario.expected)) {

@@ -1,5 +1,6 @@
 import { objectGraph, sortedJson, storedRecord } from '@Tests/testHarness/outcome/objectGraph';
 import { withoutWinnerArrivals } from '@Tests/testHarness/outcome/withoutWinnerArrivals';
+import { assertDirectAward } from '@Tests/testHarness/outcome/compareCrossing';
 import { deleteNotices, setSubscriptions } from '@Global/state/globalState';
 import { toBePlayed } from '@Fixtures/scoring/outcomes/toBePlayed';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -240,6 +241,7 @@ const byTopicAndValue = (notices: [string, unknown, string][]) =>
 
 function compareCall(prepared: any, params: any, context: string, relayed: boolean, reordered = false) {
   const read = withoutWinnerArrivals(() => play(prepared, params, true));
+  const previous = structuredClone(tournamentEngine.getTournament().tournamentRecord);
   const own = play(prepared, params, false);
   if (read.blanks.size) {
     const actual = storedMatchUps(storedRecord());
@@ -250,12 +252,16 @@ function compareCall(prepared: any, params: any, context: string, relayed: boole
   counts.restamped += read.restamped;
   expect(own.result, context).toEqual(read.result);
   expect(own.arrayStack, context).toEqual(read.arrayStack);
-  expect(own.record === read.record, context).toEqual(true);
-  // an exit the call's own loser carries across their link: the old writer announces the same notices, each batch in
-  // another order
-  if (reordered) expect(byTopicAndValue(own.notices), context).toEqual(byTopicAndValue(read.notices));
-  else expect(own.notices, context).toStrictEqual(read.notices);
-  expect(own.graph, context).toStrictEqual(read.graph);
+  if (own.record !== read.record) {
+    expect(read.recordings, context).toBe(1);
+    assertDirectAward(prepared, previous, own, context);
+  } else {
+    // an exit the call's own loser carries across their link: the old writer announces the same notices, each batch in
+    // another order
+    if (reordered) expect(byTopicAndValue(own.notices), context).toEqual(byTopicAndValue(read.notices));
+    else expect(own.notices, context).toStrictEqual(read.notices);
+    expect(own.graph, context).toStrictEqual(read.graph);
+  }
   // CONTROL: the call is still read off the old writer's run
   if (relayed) expect(own.recordings, context).toEqual(1);
   if (!read.recordings) return;

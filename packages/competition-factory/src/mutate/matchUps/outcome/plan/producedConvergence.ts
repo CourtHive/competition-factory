@@ -1,8 +1,7 @@
 import { buildSideExitProvenance, collapseDoubleExitStatus } from '@Mutate/matchUps/matchUpStatus/sideExitProvenance';
-import { ownByeChain, sourceSeatFrame, unfillableByeChain, walkChain } from './byeChain';
 import { SINGLE_EXITS, indexed, pairedFeeder, onwardFrom } from './planShared';
+import { ownByeChain, unfillableByeChain, walkChain } from './byeChain';
 import { convergedLoser, type LandingService } from './directionOps';
-import { pendingConvergence } from './pendingConvergence';
 import { isDoubleExit } from '@Validators/isExit';
 import { convergedWrite } from './convergedWrite';
 import { releaseWalk } from '../unwindWalk';
@@ -22,7 +21,6 @@ import type { AbstainReason, SeatObligation, DirectionPlan, MatchUpWrite, Outcom
 import { BYE, COMPLETED, IN_PROGRESS, TO_BE_PLAYED, RETIRED } from '@Constants/matchUpStatusConstants';
 import type { MatchUpStatusUnion, SideExitProvenance } from '@Types/tournamentTypes';
 import type { ConvergedContext, ConvergedWrite } from './convergedWrite';
-import type { PendingConvergence } from './pendingConvergence';
 import type { ProducedTarget } from './producedTarget';
 import type { HydratedMatchUp } from '@Types/hydrated';
 import type { ByeChain } from './byeChain';
@@ -37,7 +35,7 @@ export type ProducedConvergence = {
   /** this matchUp's own loser seat: a BYE and its chain, placed first (`handleLoserMatchUp`) */
   own?: ByeChain;
   /** under `doubleExitPropagateBye: false`, the pending exit on that seat converged instead (`handleEmptyExitLoser`) */
-  pending?: PendingConvergence;
+  pending?: LandingService;
   /** the onward matchUp's loser seat, which its produced exit leaves unfillable: a BYE and its chain */
   onwardBye?: ByeChain;
   landing: HydratedMatchUp;
@@ -50,19 +48,27 @@ export type ProducedConvergence = {
   provenance?: SideExitProvenance;
   /** under the policy off, the landing's loser link as its re-entry serves it (L2, DEA:1594) */
   reentry?: LandingService;
-  /** all the double exit sends on, planned as the landing's own call (`convergedOnward`) */
-  sentOn?: OutcomeOp[];
 };
 
-// The produced twin of `convergenceAt`: a separate RULE 4 by the same ruling (see the comment there).
-/**
- * a double exit whose produced exit meets an exit standing in the next matchUp (`conditionallyAdvanceDrawPosition`'s
- * `existingExit`): the two converge there (`collapseDoubleExitStatus`: two defaults a `DOUBLE_DEFAULT`, anything else a
- * `DOUBLE_WALKOVER`), with no winner, the arriving side's origin merged beside the standing one, and that double exit
- * produces on as one entered there would (`advanceConvergedWinner`). Planned where the standing exit is a pending one a
- * double exit beside this one produced (its origin alone, on the other side; nobody there; no score, codes or loser link),
- * nothing links a loser on from this matchUp, and the exit produced onward lands clean (or the landing is a final).
- */
+// On the loser link the same receiver rules apply whether the sender
+// is the requested double exit or a double exit produced farther along.
+function pendingLoser(view: OutcomeView, request: OutcomeRequest, source: HydratedMatchUp, context: ConvergedContext) {
+  const pending = indexed(view, source.loserMatchUpId);
+  const { matchUpStatus } = request;
+  if (!pending || !matchUpStatus || request.matchUpFormat || pending.processCodes?.length || holdsReasons(pending))
+    return undefined;
+  if (pending.sides?.some((s) => s.participantId || s.participant) || pending.hasFedDrawPosition) return undefined;
+  const service = convergedLoser(
+    { matchUpId: source.matchUpId, matchUpStatus, prefix: context.prefix ?? [] },
+    context.landing,
+  );
+  return service?.ops.some(
+    (op) => op.op === 'setMatchUpResult' && op.matchUpId === pending.matchUpId && isDoubleExit(op.matchUpStatus),
+  )
+    ? service
+    : undefined;
+}
+
 export function producedConvergedReason(
   view: OutcomeView,
   request: OutcomeRequest,
@@ -77,9 +83,7 @@ export function producedConvergedReason(
   if (!converged || !source) return undefined;
   // with loser links, the BYEs they take (`doubleExitPropagateBye`); off, a pending exit there converges (1b)
   const pending =
-    linked && !view.draw.propagatesByeOnDoubleExit
-      ? pendingConvergence(view, sourceSeatFrame(view, request), request, source, context)
-      : undefined;
+    linked && !view.draw.propagatesByeOnDoubleExit ? pendingLoser(view, request, source, context) : undefined;
   if (linked && !view.draw.propagatesByeOnDoubleExit && !pending) return undefined;
   // the own seat as the chain's shapes plan it, or as the view's walk of v1's recursion places it
   const walkedOwn = view.targets.byeWalk?.own;
@@ -91,8 +95,6 @@ export function producedConvergedReason(
   if (!SINGLE_EXITS.has(landing.matchUpStatus) || landing.matchUpStatus === RETIRED || landing.winningSide)
     return undefined;
   if (holdsReasons(landing) || landing.score?.scoreStringSide1) return undefined;
-  if (converged.onward)
-    return sendingOn(view, { request, write, source, target, own, pending, sentOn: converged.onward });
   // the landing's own loser seat took its BYE when the first exit was produced there: the BYE `conditionallyAdvanceDrawPosition`
   // places again (DEA:1050) is nothing. Under `doubleExitPropagateBye: false` the landing re-enters as its double exit's
   // source (DEA:1594), where that BYE gives way to the exit it produces (`reclaimSingleExitBye`, L2 below)
@@ -128,39 +130,6 @@ export function producedConvergedReason(
   return apart({ ...planned, onward, onwardBye });
 }
 
-/** the convergence where what its double exit sends on is already planned: the landing's write and the arriving origin */
-function sendingOn(
-  view: OutcomeView,
-  met: {
-    request: OutcomeRequest;
-    source: HydratedMatchUp;
-    target: ProducedTarget;
-    sentOn: OutcomeOp[];
-    write: MatchUpWrite;
-    own?: ByeChain;
-    pending?: PendingConvergence;
-  },
-): ProducedConvergence | undefined {
-  const { request, source, target, sentOn, write, own, pending } = met;
-  const { entry: landing, fedSide, awardedSide } = target;
-  const standing = landing.sideExitProvenance ?? {};
-  if (standing[fedSide] || !standing[awardedSide]) return undefined;
-  const arriving = buildSideExitProvenance({
-    sourceMatchUpStatus: write.matchUpStatus as MatchUpStatusUnion,
-    sourceMatchUpId: request.matchUpId,
-    sourceSideNumber: fedSide,
-  });
-  return {
-    matchUpStatus: collapseDoubleExitStatus([write.matchUpStatus, landing.matchUpStatus]),
-    provenance: plannedWinnerReceipt(view, arriving, landing, source, fedSide),
-    landing,
-    fedSide,
-    sentOn,
-    pending,
-    own,
-  };
-}
-
 /**
  * Under the policy off the landing's re-entry (L2) writes between the entry view this chain is planned on and v1's
  * placement (DEA:1052), which reads the live record: its reclaim can clear a BYE the chain reads and does not write
@@ -170,7 +139,7 @@ function sendingOn(
 function reenteredBye(
   view: OutcomeView,
   context: ConvergedContext,
-  planned: ConvergedWrite & { pending?: PendingConvergence; reentry: LandingService },
+  planned: ConvergedWrite & { pending?: LandingService; reentry: LandingService },
   onward: HydratedMatchUp,
   onwardBye: ByeChain,
 ): boolean {
@@ -199,7 +168,7 @@ function reenteredBye(
 function landingReentry(
   view: OutcomeView,
   context: ConvergedContext,
-  written: ConvergedWrite & { pending?: PendingConvergence },
+  written: ConvergedWrite & { pending?: LandingService },
 ): LandingService | undefined {
   const { landing, matchUpStatus, provenance, pending } = written;
   if (!landing.loserMatchUpId || view.draw.propagatesByeOnDoubleExit) return { ops: [], touched: [] };
@@ -211,11 +180,11 @@ function landingReentry(
 function reentryPrefix(
   view: OutcomeView,
   context: ConvergedContext,
-  { landing, matchUpStatus, provenance, pending }: ConvergedWrite & { pending?: PendingConvergence },
+  { landing, matchUpStatus, provenance, pending }: ConvergedWrite & { pending?: LandingService },
 ): OutcomeOp[] {
   return [
     ...(context.prefix ?? []),
-    ...(pending ? convergedWrite(view, pending) : []),
+    ...(pending?.ops ?? []),
     ...convergedWrite(view, { landing, matchUpStatus, provenance }),
   ];
 }
@@ -246,9 +215,8 @@ export function producedConvergedOps(
   const { own, pending, reentry } = planned;
   return [
     ...(own ? [...own.assigns, ...own.writes] : []),
-    ...(pending ? convergedWrite(view, pending) : []),
+    ...(pending?.ops ?? []),
     ...convergedWrite(view, { ...planned, reentered: reentry?.ops }),
-    ...(planned.sentOn ?? []),
   ];
 }
 
