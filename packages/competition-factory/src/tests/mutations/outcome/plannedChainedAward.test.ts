@@ -2,8 +2,6 @@ import { objectGraph, sortedJson, storedGraph, storedRecord } from '@Tests/testH
 import { withoutWinnerArrivals } from '@Tests/testHarness/outcome/withoutWinnerArrivals';
 import { assertDirectAward } from '@Tests/testHarness/outcome/compareCrossing';
 import { deleteNotices, setSubscriptions } from '@Global/state/globalState';
-import { feederReceiptKey } from '@Helpers/drawTopology/feederReceipts';
-import { matchUpsOf } from '@Helpers/drawTopology/structureMembers';
 import { toBePlayed } from '@Fixtures/scoring/outcomes/toBePlayed';
 import { afterEach, expect, it, vi } from 'vitest';
 import mocksEngine from '@Assemblies/engines/mock';
@@ -177,31 +175,6 @@ const firstRound = () => {
 const byTopicAndValue = (notices: [string, unknown, string][]) =>
   notices.map(([topic, , json]) => [topic, (JSON.parse(json) as unknown[]).map((item) => sortedJson(item)).sort()]);
 
-// In the COMPASS crossing, both paths can earn two awards in a row.
-// Derive the extra winner origin from the reference positions and links.
-// It names the first award and never marks the arriving player as out.
-function chainedOrigins(previous: Tournament) {
-  const draw = previous.events![0].drawDefinitions![0];
-  if (draw.drawType !== COMPASS) return;
-  for (const structure of draw.structures!) {
-    const matches = matchUpsOf(structure) ?? [];
-    for (const feeder of matches) {
-      if (!feeder.winningSide || !feeder.drawPositions?.length || !feeder.sideExitProvenance) continue;
-      const target = matches.find((m) => m.matchUpId === feeder.winnerMatchUpId);
-      if (!target?.winningSide || !target.sideExitProvenance || target.drawPositions?.length !== 1) continue;
-      const winner =
-        feeder.drawPositions.length === 1 ? feeder.drawPositions[0] : feeder.drawPositions[feeder.winningSide - 1];
-      expect(target.drawPositions).toStrictEqual([winner]);
-      expect([WALKOVER, DEFAULTED]).toContain(feeder.matchUpStatus);
-      const key = feederReceiptKey('winner', structure.structureId, feeder.matchUpId);
-      target.sideExitProvenance[key] = {
-        previousMatchUpStatus: feeder.matchUpStatus,
-        sourceMatchUpId: feeder.matchUpId,
-      };
-    }
-  }
-}
-
 function compareCall(prepared: any, params: any, context: string) {
   const carried = !!params.propagateExitStatus && [WALKOVER, DEFAULTED].includes(params.outcome.matchUpStatus);
   const draw = prepared.events[0].drawDefinitions[0];
@@ -219,7 +192,6 @@ function compareCall(prepared: any, params: any, context: string) {
   expect(own.arrayStack, context).toEqual(read.arrayStack);
   if (own.record !== read.record) {
     expect(read.recordings, context).toBe(1);
-    chainedOrigins(previous);
     assertDirectAward(prepared, previous, own, context);
   } else {
     if (carried) expect(byTopicAndValue(own.notices), context).toEqual(byTopicAndValue(read.notices));

@@ -874,9 +874,10 @@ function forwardClaim(draw: ClaimDraw, receiver: Receiver, winnerMatchUp: Hydrat
     previous: original?.previousMatchUpStatus ?? (relay ? feed.previous : result.status),
     ...(relay && { originId: original?.sourceMatchUpId ?? feed.originId ?? feed.feeder.matchUpId }),
     position,
-    // An award advances a real winner even if nobody arrived on the
-    // exiting side. A BYE relay or a reservation supplies no such origin.
+    // An incoming exit awards the waiting entrant. An incoming entrant
+    // beats a standing participant, but only passes an empty exit.
     awarded:
+      (feed.claim.kind === 'exit' || (receiver.peer.kind === 'exit' && !!receiver.peer.participantId)) &&
       result.onward?.kind === 'entrant' &&
       !!result.winner &&
       result.winner !== feeder.winningSide &&
