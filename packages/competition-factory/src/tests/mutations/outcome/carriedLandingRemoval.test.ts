@@ -1,4 +1,5 @@
 import { getDrawDefinition, getDrawMatchUps } from '@Tests/testHarness/exitPropagation/transitions';
+import { withoutWinnerArrivals } from '@Tests/testHarness/outcome/withoutWinnerArrivals';
 import { setSubscriptions } from '@Global/state/globalState';
 
 import { prepareDraw } from '@Tests/testHarness/exitPropagation/sweep';
@@ -151,7 +152,7 @@ function play({ config, setup, measured, control }: Scenario, withheld = false) 
 }
 
 it('a carried exit converging at a pending landing that links its loser on: nothing went on, so nothing is removed', () => {
-  const v1 = play(SERVED, true);
+  const v1 = withoutWinnerArrivals(() => play(SERVED, true));
   const v2 = play(SERVED);
 
   // the two walkovers converge; the double walkover produces on, pending, with nobody to send
@@ -177,7 +178,7 @@ it('a carried exit converging at a pending landing that links its loser on: noth
 });
 
 it('a landing whose first carrier went on past its loser matchUp is planned as v1 leaves it', () => {
-  const v1 = play(ONWARD, true);
+  const v1 = withoutWinnerArrivals(() => play(ONWARD, true));
   const v2 = play(ONWARD);
 
   expect(v2.draw).toEqual(v1.draw);

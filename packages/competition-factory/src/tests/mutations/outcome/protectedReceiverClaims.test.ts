@@ -1,5 +1,5 @@
+import { matchUpsOf, positionAssignmentsOf } from '@Helpers/drawTopology/structureMembers';
 import { heldClaimInput } from '@Tests/testHarness/outcome/heldByeClaimControls';
-import { positionAssignmentsOf } from '@Helpers/drawTopology/structureMembers';
 import { setSubscriptions } from '@Global/state/globalState';
 
 import { oneReceiver, twoReceivers, compassArrival } from './protectedReceiverFixtures';
@@ -51,6 +51,25 @@ function check(call: RecordedCall, breakClaim: (ctx: Input) => void) {
 }
 
 const oneFailures: [string, (ctx: Input) => void][] = [
+  [
+    'an unmigrated positional receipt in the stored draw',
+    ({ args }) => {
+      const receiver = args.drawDefinition.structures!.find((s) => s.structureName === 'Consolation')!;
+      const match = matchUpsOf(receiver)!.find((m) => m.roundNumber === 2 && m.roundPosition === 2)!;
+      const origin = Object.values(match.sideExitProvenance!)[0];
+      expect(origin).toBeDefined();
+      match.sideExitProvenance = { 1: origin };
+    },
+  ],
+  [
+    'a missing onward pointer in the receiving structure',
+    ({ args }) => {
+      const receiver = args.drawDefinition.structures!.find((s) => s.structureName === 'Consolation')!;
+      const match = matchUpsOf(receiver)!.find((m) => m.roundNumber === 2 && m.roundPosition === 1)!;
+      expect(match.winnerMatchUpId).toBeDefined();
+      delete match.winnerMatchUpId;
+    },
+  ],
   [
     'a collection-line projection',
     ({ args }) => {
@@ -152,4 +171,11 @@ it('leaves a protected placement untouched when the participant assignment no lo
     const assigned = positionAssignmentsOf(structure)!.find((a) => a.drawPosition === winner.drawPosition)!;
     expect(assigned.participantId).toBe(winner.participantId);
     assigned.participantId = 'someone-else';
+  }));
+
+it('P9 declines a one-position double exit whose two origins were stripped', () =>
+  check(twoReceivers(), ({ at }) => {
+    const donor = at('Main', 2, 1);
+    donor.drawPositions = donor.drawPositions!.slice(0, 1);
+    delete donor.sideExitProvenance;
   }));

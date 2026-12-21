@@ -162,7 +162,16 @@ it('awards a carried default at the end of a BYE passage without directing its w
     [['East|1|3', { winningSide: 1 }]],
     ['East|1|2', { matchUpStatus: DEFAULTED, winningSide: 1 }],
   );
-  compare(call, () => vi.spyOn(carried, 'carriedReason').mockReturnValue('exit'));
+  compare(call, () => {
+    const reason = vi.spyOn(carried, 'carriedReason').mockReturnValue('exit');
+    const arrivals = vi.spyOn(placement, 'planWinnerArrivals').mockReturnValue(undefined);
+    return {
+      mockRestore: () => {
+        reason.mockRestore();
+        arrivals.mockRestore();
+      },
+    };
+  });
 });
 
 it('keeps both team sides and their lineups on a terminal carried walkover', () => {
@@ -306,7 +315,7 @@ function finalOf(call: RecordedCall) {
 }
 
 it.each(['first entry', 're-entry'])(
-  'records the conversion of a playable final holding a propagated BYE on %s',
+  'plans the conversion of a playable final holding a propagated BYE on %s',
   (entry) => {
     let call = openFinal();
     if (entry === 're-entry') {
@@ -321,7 +330,7 @@ it.each(['first entry', 're-entry'])(
     expect(final.matchUpStatus).toBe(TO_BE_PLAYED);
     const whole = vi.spyOn(recording, 'recordWholeCall');
     const result = playCall(call);
-    expect(whole.mock.results.filter(({ value }) => value)).toHaveLength(1);
+    expect(whole).not.toHaveBeenCalled();
     expect(result.result.success).toBe(true);
     expect(at(finalAddress).matchUpStatus).toBe(BYE);
     expect(matchUpUpdates(result)).toContainEqual(

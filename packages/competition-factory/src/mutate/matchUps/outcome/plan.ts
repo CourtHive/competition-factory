@@ -581,9 +581,13 @@ function switchedExit(args: PlanArgs): OutcomePlan | undefined {
 function enteredPlan(args: PlanArgs): OutcomePlan {
   const plan = planOps(args);
   if (plan.abstain !== 'exit') return plan;
-  return (
-    switchedExit(args) ?? awardedFinal(args) ?? pastDissolvedConvergence(args) ?? convergedOnward(args, planOps) ?? plan
-  );
+  const existing =
+    switchedExit(args) ?? awardedFinal(args) ?? pastDissolvedConvergence(args) ?? convergedOnward(args, planOps);
+  if (existing) return existing;
+  if (args.route !== 'winner' || args.view.drawType === DOUBLE_ELIMINATION || !args.write || !args.drawDefinition)
+    return plan;
+  const arrivals = planWinnerArrivals(args);
+  return arrivals ? (winnerProgram(args, arrivals) ?? plan) : plan;
 }
 
 export function planOutcome(args: PlanArgs): OutcomePlan {
@@ -922,6 +926,28 @@ function pendingExitPlan(args: PlanArgs): OutcomePlan {
   return ops ? { ops, shape: request.flags.propagateExitStatus ? 'direction' : 'local' } : { abstain: 'exit' };
 }
 
+function winnerProgram(args: PlanArgs, arrivals: OutcomeOp[]): OutcomePlan | undefined {
+  const { request, view, drawDefinition } = args;
+  if (!drawDefinition || !args.write) return undefined;
+  const id = request.matchUpId!;
+  const structureId = view.targets.source.structureId!;
+  // Preserve the established crossing writer for an award to the call's linked loser.
+  const forward = forwardCrossingOps(view, arrivals, id, request.flags.propagateExitStatus);
+  if (!forward) return undefined;
+  const announced = arrivals.findLastIndex((op) => op.op === 'announcePositionAssignments');
+  const boundary = announced < 0 ? arrivals.length : announced;
+  const placed = [...arrivals.slice(0, boundary), ...forward.reserve, ...arrivals.slice(boundary), ...forward.settle];
+  const ops: OutcomeOp[] = [
+    ...ownResultOps(args, args.write, id),
+    ...placed,
+    ...structureStamps(placed, structureId, drawDefinition),
+    { op: 'stampUpdatedAt', entity: 'structure', id: structureId },
+    { op: 'stampUpdatedAt', entity: 'drawDefinition', id: drawDefinition.drawId },
+  ];
+  // A standing result can still owe independent settlement.
+  return args.settles?.(ops) ? undefined : { ops, shape: 'direction' };
+}
+
 /** the call's plan as ops, or the reason it is v1's */
 function planOps(args: PlanArgs): OutcomePlan {
   // a director's single exit beside an unreached seat lands pending, v1's to write
@@ -938,32 +964,7 @@ function planOps(args: PlanArgs): OutcomePlan {
   // a refused call has no route and no write (the differential plans it beside its refusal): nothing to state as ops,
   // as `recordedWhole` records nothing for it. A line's double exit is the one shape no reason above stops without one
   if (!args.route || !args.write) return { abstain: 'route' };
-  if (reason?.kind === 'winner-arrivals') {
-    const id = request.matchUpId!;
-    const structureId = view.targets.source.structureId!;
-    // an exit awarded to the call's loser across their link sends its own loser on in v1's forward settle
-    const forward = forwardCrossingOps(view, reason.ops, id, request.flags.propagateExitStatus);
-    if (!forward) return { abstain: 'cascade' };
-    const announced = reason.ops.findLastIndex((op) => op.op === 'announcePositionAssignments');
-    const boundary = announced < 0 ? reason.ops.length : announced;
-    const placed = [
-      ...reason.ops.slice(0, boundary),
-      ...forward.reserve,
-      ...reason.ops.slice(boundary),
-      ...forward.settle,
-    ];
-    const ops: OutcomeOp[] = [
-      ...ownResultOps(args, args.write, id),
-      ...placed,
-      ...structureStamps(placed, structureId, drawDefinition),
-      { op: 'stampUpdatedAt', entity: 'structure', id: structureId },
-      { op: 'stampUpdatedAt', entity: 'drawDefinition', id: drawDefinition.drawId },
-    ];
-    // A standing result can still owe independent settlement or an uncertified clock sequence.
-    // Keep the original cascade abstention when this placement cannot answer the whole call.
-    const unsettled = args.clockFree ? !args.certifiesPhases?.(ops) : args.settles?.(ops);
-    return unsettled ? { abstain: 'cascade' } : { ops, shape: 'direction' };
-  }
+  if (reason?.kind === 'winner-arrivals') return winnerProgram(args, reason.ops) ?? { abstain: 'cascade' };
   const planned = recordedPlanOps(args, drawDefinition, reason);
   // a team an award sends on into a dual that already sides its position takes its line-up there (`quietOnwardLineUps`)
   return view.isTeam && planned.ops

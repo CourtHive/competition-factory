@@ -1,3 +1,4 @@
+import { withoutWinnerArrivals } from '@Tests/testHarness/outcome/withoutWinnerArrivals';
 import { deleteNotices, setSubscriptions } from '@Global/state/globalState';
 import { sortedJson } from '@Tests/testHarness/outcome/objectGraph';
 import { afterEach, expect, it, vi } from 'vitest';
@@ -118,7 +119,7 @@ function generate({ propagatesBye = true, ...drawProfile }: Draw) {
 /** the call planned and read off the old writer's run: the same record, return and notices */
 function compare(params: any, label: string) {
   const prepared = structuredClone(tournamentEngine.getTournament().tournamentRecord);
-  const read = play(prepared, params, true);
+  const read = withoutWinnerArrivals(() => play(prepared, params, true));
   const own = play(prepared, params, false);
   expect(own.result, label).toEqual(read.result);
   expect(own.result.success, label).toEqual(true);
