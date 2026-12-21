@@ -63,6 +63,7 @@ const placeOf = (matchUp: MatchUpState): AccountPlace => ({
 const resultOf = (matchUp: MatchUpState): ResultState => ({
   ...(matchUp.matchUpStatus ? { matchUpStatus: matchUp.matchUpStatus } : {}),
   ...(matchUp.winningSide ? { winningSide: matchUp.winningSide } : {}),
+  ...(matchUp.winningSide && seat(matchUp, matchUp.winningSide).qualifier ? { winnerIsQualifier: true } : {}),
   ...(matchUp.score ? { score: matchUp.score } : {}),
   ...(matchUp.scoreSide2 ? { scoreSide2: matchUp.scoreSide2 } : {}),
 });
@@ -153,11 +154,11 @@ function resultEvents(build: Build, requested?: MatchUpState) {
       const source = (feeders.get(matchUpId) ?? []).find((feeder) => resultEvent.has(feeder.matchUpId));
       if (source) cause = followed(resultEvent.get(source.matchUpId) as number, 'exit');
     }
-    resultEvent.set(matchUpId, build.add(resultEventOf(now, previous, result), cause));
+    resultEvent.set(matchUpId, build.add(resultEventOf(was, now, previous, result), cause));
   }
 }
 
-function resultEventOf(now: MatchUpState, previous: ResultState, result: ResultState): Pending {
+function resultEventOf(was: MatchUpState, now: MatchUpState, previous: ResultState, result: ResultState): Pending {
   const place = placeOf(now);
   const winnerId = result.winningSide ? seat(now, result.winningSide).participantId : undefined;
   const loserId = result.winningSide ? seat(now, 3 - result.winningSide).participantId : undefined;
@@ -166,8 +167,8 @@ function resultEventOf(now: MatchUpState, previous: ResultState, result: ResultS
   if (stands === 0) return { type: 'resultCleared', place, previous };
   if (stands === 1 && stood < 2) return { type: 'scoreUpdated', place, result };
   if (stood < 2) return { type: 'resultEntered', place, result, ...decided };
-  // the seats are read as they are now: a participant who has since left their seat is not named
-  const previousWinnerId = previous.winningSide ? seat(now, previous.winningSide).participantId : undefined;
+  // A correction can replace the occupant of the very side that previously won.
+  const previousWinnerId = previous.winningSide ? seat(was, previous.winningSide).participantId : undefined;
   return {
     type: 'resultChanged',
     ...(previousWinnerId ? { previousWinnerId } : {}),
