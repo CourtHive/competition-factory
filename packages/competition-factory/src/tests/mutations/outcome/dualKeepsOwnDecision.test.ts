@@ -13,6 +13,7 @@ import { describe, expect, it, vi } from 'vitest';
 // constants
 import { CONSOLATION, FEED_IN_CHAMPIONSHIP, SINGLE_ELIMINATION } from '@Constants/drawDefinitionConstants';
 import { CANNOT_CHANGE_WINNING_SIDE } from '@Constants/errorConditionConstants';
+import { POLICY_TYPE_SCORING } from '@Constants/policyConstants';
 import { TEAM_MATCHUP } from '@Constants/matchUpTypes';
 import { TEAM_EVENT } from '@Constants/eventConstants';
 import {
@@ -149,6 +150,31 @@ describe('a dual decided by its own exit or call keeps its winner while its line
     expect(stored.matchUpStatus).toBe(request.matchUpStatus);
     expect(Object.hasOwn(stored, 'score')).toBe(false);
     expect([dual.matchUpStatus, dual.winningSide]).toEqual([WALKOVER, 1]);
+  });
+
+  it('omits unassigned line-ups on a saved dual and returns a detached copy of its score', () => {
+    mocksEngine.generateTournamentRecord({
+      drawProfiles: [{ drawSize: 8, eventType: TEAM_EVENT, drawId: 'd' }],
+      policyDefinitions: { [POLICY_TYPE_SCORING]: { requireParticipantsForScoring: false } },
+      nonRandom: 1,
+      setState: true,
+    });
+    const dual = matchUps().find((m) => m.matchUpType === TEAM_MATCHUP && m.roundNumber === 1);
+    const lines = matchUps().filter((m) => m.matchUpTieId === dual.matchUpId && m.matchUpFormat.startsWith('SET3'));
+    const outcome = lineOutcome(lines[0], 1);
+    expect(set(lines[0].matchUpId, outcome).success).toBe(true);
+    expect(set(dual.matchUpId, outcome).success).toBe(true);
+    const draw = storedRecord().events![0].drawDefinitions![0];
+    const held = matchUpsOf(draw.structures![0])!.find((m) => m.matchUpId === dual.matchUpId)!;
+    expect(held.sides).toHaveLength(2);
+    for (const side of held.sides!) {
+      Object.defineProperty(side, 'lineUp', { value: undefined, configurable: true, writable: true, enumerable: true });
+    }
+    const result = playedNatively(() => set(lines[1].matchUpId, outcome));
+    expect(result.success).toBe(true);
+    expect(result.tieMatchUpResult?.score).toStrictEqual(held.score);
+    expect(result.tieMatchUpResult?.score).not.toBe(held.score);
+    for (const side of held.sides!) expect(Object.hasOwn(side, 'lineUp')).toBe(false);
   });
 
   it('preserves a one-seat default recorded against the declared winner', () => {

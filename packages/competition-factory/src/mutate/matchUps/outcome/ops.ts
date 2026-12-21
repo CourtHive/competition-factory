@@ -655,6 +655,15 @@ function omitUndefinedResultKeys(matchUp: MatchUp) {
 // An undeciding line can update the dual's last scoring time. It
 // leaves the decision, its score and its receipts in place.
 function keepDualDecision(matchUp: MatchUp, context: FoldContext) {
+  // Saved unassigned sides can still hold an own lineUp with no value.
+  // Copy only those sides, as the projection can share them with the draw.
+  if (matchUp.sides?.some((side) => side && side.lineUp === undefined && Object.hasOwn(side, 'lineUp'))) {
+    matchUp.sides = matchUp.sides.map((side) => {
+      if (!side || side.lineUp !== undefined) return side;
+      const { lineUp: _lineUp, ...unassigned } = side;
+      return unassigned;
+    });
+  }
   if (matchUp.tieFormat === undefined) delete matchUp.tieFormat;
   if (matchUp.schedule?.scoredTime) applyResultScoredTime(matchUp, context);
 }
