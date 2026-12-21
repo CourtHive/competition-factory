@@ -44,6 +44,7 @@ import {
   reentersWinner,
   satisfiedDoubleExit,
   seatBye,
+  sideDrawPosition,
   structureStamps,
   winnerStandsPastUndecided,
   plansSubmittedReasons,
@@ -623,7 +624,7 @@ function repeatsAward({ view, request, write }: PlanArgs) {
     (write.matchUpStatus === WALKOVER || write.matchUpStatus === DEFAULTED) &&
     source.sideExitProvenance?.[3 - side]?.matchUpStatus === write.matchUpStatus &&
     !!view.retainedReceiptKey?.(source, 3 - side) &&
-    holdsPosition(peer, targets.sideParticipantIds[side], targets.sideDrawPositions[side])
+    holdsPosition(peer, targets.sideParticipantIds[side], sideDrawPosition(view, side))
   );
 }
 

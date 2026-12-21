@@ -1,12 +1,12 @@
 import { claimAssignment, holdsPosition, winnerClaimEdge, type ClaimDraw } from './placementClaims';
+import { cleanByeHome, indexed, positionsOf, scoreless, sideDrawPosition } from './planShared';
 import { carriedExitStatus } from '@Helpers/drawTopology/sideExitProvenance';
-import { cleanByeHome, indexed, positionsOf, scoreless } from './planShared';
 import { liveWinnerAward, type LiveAward } from './awardedWinner';
 import { isDoubleExit } from '@Validators/isExit';
 import { holdsReasons } from '../reasons';
 
 // constants and types
-import { BYE, DEAD_RUBBER, DEFAULTED, TO_BE_PLAYED, WALKOVER } from '@Constants/matchUpStatusConstants';
+import { BYE, DEAD_RUBBER, DEFAULTED, RETIRED, TO_BE_PLAYED, WALKOVER } from '@Constants/matchUpStatusConstants';
 import type { HydratedMatchUp } from '@Types/hydrated';
 import type { OutcomeView, PlanArgs } from '../types';
 import type { OutcomeOp } from '../ops';
@@ -146,7 +146,7 @@ function priorWinner(state: Withdrawal, view: OutcomeView, from: HydratedMatchUp
   const side = existing.winningSide as 1 | 2;
   const edges = winnerClaimEdge(state.draw, from)?.targetMatchUps;
   const win = edges?.winnerMatchUp;
-  const pos = targets.sideDrawPositions[side];
+  const pos = sideDrawPosition(view, side);
   if (!win || win.structureId !== from.structureId || !holdsPosition(win, targets.sideParticipantIds[side], pos))
     return false;
   state.queue.push({ from, match: win, position: pos });
@@ -156,6 +156,12 @@ function priorWinner(state: Withdrawal, view: OutcomeView, from: HydratedMatchUp
   const participantId = targets.sideParticipantIds[side === 1 ? 2 : 1];
   if (!position || !participantId || match.matchUpId !== from.loserMatchUpId) return false;
   if (claimAssignment(state.draw, match, position)?.participantId !== participantId) return false;
+  // The linked seat can carry the old loser's exit. Its status belongs
+  // to the old result, independently of the new propagation request.
+  const receipt = Object.values(match.sideExitProvenance ?? {}).find((r) => r.sourceMatchUpId === from.matchUpId);
+  const status = from.matchUpStatus === RETIRED ? WALKOVER : from.matchUpStatus;
+  if (receipt && (receipt.previousMatchUpStatus !== from.matchUpStatus || carriedExitStatus(receipt) !== status))
+    return false;
   state.ops.push({ op: 'clearPosition', structureId: match.structureId, drawPosition: position, participantId });
   state.queue.push({ from, match, position, linked: true });
   return true;
