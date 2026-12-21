@@ -1,4 +1,4 @@
-import { currentReceiptKey } from '@Query/matchUps/exitReceiptSides';
+import { currentReceiptKey, seatSide } from '@Query/matchUps/exitReceiptSides';
 import { holdsReasons } from '../reasons';
 import { findMissedLinkAdvancements } from '@Mutate/matchUps/matchUpStatus/reconcileMissedLinkAdvancements';
 import { hasStaleExitOrigins } from '@Mutate/matchUps/matchUpStatus/reconcileStaleExitOrigins';
@@ -102,7 +102,7 @@ function replayLanding(
       Object.values(entry.sideStatusCodes ?? {}).some(Boolean)
     )
       return undefined;
-    relays.push({ matchUpId: entry.matchUpId, sideNumber: side.sideNumber });
+    relays.push({ matchUpId: entry.matchUpId, sideNumber: seatSide(side.sideNumber) });
     entry = indexed(view, entry.winnerMatchUpId);
   }
   if (

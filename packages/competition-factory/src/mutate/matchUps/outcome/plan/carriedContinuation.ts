@@ -17,7 +17,7 @@ export type CarriedLanding = {
   carriesOn: boolean;
   opponentHeld: boolean;
   onward?: { matchUpId: string; drawPositions: number[] };
-  relays?: { matchUpId: string; sideNumber: number | undefined }[];
+  relays?: { matchUpId: string; sideNumber: 1 | 2 | undefined }[];
   beyond?: ThroughBye;
   ends?: boolean;
   /** Immediate propagation counts each BYE passed and each landing written. */
@@ -59,7 +59,7 @@ export type CarryFrame = {
   kind: 'carry';
   landing: CarriedLanding;
   /** The direct loser placement the caller has resolved, before any BYE is relayed. */
-  directLoserSeat?: { matchUpId: string; sideNumber: number; key: string };
+  directLoserSeat?: { matchUpId: string; sideNumber: 1 | 2; key: string };
   /** Optional: a frame with no origin builds provenance with none. */
   lineage?: Partial<FrameLineage>;
   assignment?: Omit<Extract<OutcomeOp, { op: 'assignPosition' }>, 'op'>;
