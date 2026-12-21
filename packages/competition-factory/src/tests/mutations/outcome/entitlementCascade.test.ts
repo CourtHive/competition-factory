@@ -9,10 +9,15 @@ import engine from '@Engines/syncEngine';
 import { setClock } from '@Tools/clock';
 
 // constants and types
-import { COMPASS, FEED_IN_CHAMPIONSHIP_TO_SF, FIRST_MATCH_LOSER_CONSOLATION } from '@Constants/drawDefinitionConstants';
 import { BYE, DEFAULTED, DOUBLE_DEFAULT, DOUBLE_WALKOVER, RETIRED, WALKOVER } from '@Constants/matchUpStatusConstants';
 import type { MatchUpStatusUnion } from '@Types/tournamentTypes';
 import { DOUBLES, SINGLES } from '@Constants/matchUpTypes';
+import {
+  COMPASS,
+  FEED_IN_CHAMPIONSHIP_TO_SF,
+  FIRST_MATCH_LOSER_CONSOLATION,
+  MODIFIED_FEED_IN_CHAMPIONSHIP,
+} from '@Constants/drawDefinitionConstants';
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -143,4 +148,84 @@ it('names both feeders when an awarded walkover meets a pending default', () => 
       { sourceMatchUpId: at('Consolation', 2, 2).matchUpId, previousMatchUpStatus: WALKOVER },
     ]),
   );
+});
+
+it('keeps a local default when a produced walkover reaches the opposite seat (F18566)', () => {
+  draw(MODIFIED_FEED_IN_CHAMPIONSHIP, 16, 13, 9700096);
+  play('Main', 1, 7, { winningSide: 1 });
+  play('Main', 1, 2, { winningSide: 2, matchUpStatus: DEFAULTED });
+  play('Main', 2, 1, { winningSide: 2, matchUpStatus: WALKOVER });
+  play('Consolation', 3, 2, { winningSide: 1, matchUpStatus: DEFAULTED });
+  play('Main', 1, 5, { winningSide: 1, matchUpStatus: WALKOVER });
+  play('Main', 1, 4, { winningSide: 1 });
+  play('Main', 2, 2, { winningSide: 1, matchUpStatus: DEFAULTED });
+  const target = () => at('Consolation', 3, 2);
+  expect(target().matchUpStatus).toBe(DEFAULTED);
+  expect(target()).not.toHaveProperty('winningSide');
+  const record = vi.spyOn(recording, 'recordWholeCall');
+  play('Main', 1, 3, { winningSide: 1, matchUpStatus: WALKOVER });
+  expect(record).not.toHaveBeenCalled();
+  expect(at('Main', 1, 3)).not.toHaveProperty('score');
+  expect(target().matchUpStatus).toBe(DOUBLE_WALKOVER);
+  expect(target()).not.toHaveProperty('winningSide');
+  expect(Object.values(target().sideExitProvenance!)).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({ matchUpStatus: DEFAULTED, sourceMatchUpId: target().matchUpId }),
+      expect.objectContaining({ matchUpStatus: WALKOVER, sourceMatchUpId: at('Consolation', 2, 3).matchUpId }),
+    ]),
+  );
+  expect(at('Consolation', 4, 1).drawPositions ?? []).not.toContain(11);
+});
+
+it('relays the collapsed walkover, including through a BYE, when a default arrives last (F20932)', () => {
+  draw(COMPASS, 32, 31, 20551581, true);
+  for (const position of [9, 10]) play('East', 1, position, { winningSide: 1, matchUpStatus: DEFAULTED });
+  play('East', 1, 13, { winningSide: 1, matchUpStatus: WALKOVER });
+  play('East', 1, 14, { winningSide: 2, matchUpStatus: WALKOVER });
+  play('East', 1, 15, { winningSide: 1, matchUpStatus: DEFAULTED });
+  const record = vi.spyOn(recording, 'recordWholeCall');
+  play('East', 1, 16, { winningSide: 1, matchUpStatus: DEFAULTED });
+  expect(record).not.toHaveBeenCalled();
+  const south = at('South', 1, 4);
+  expect(south.matchUpStatus).toBe(DOUBLE_WALKOVER);
+  for (const match of [at('Southeast', 1, 2), at('Southeast', 2, 1)]) {
+    expect(match.matchUpStatus).toBe(match.roundNumber === 1 ? BYE : WALKOVER);
+    expect(match).not.toHaveProperty('winningSide');
+    expect(Object.values(match.sideExitProvenance!)).toEqual([
+      { matchUpStatus: WALKOVER, previousMatchUpStatus: DOUBLE_WALKOVER, sourceMatchUpId: south.matchUpId },
+    ]);
+  }
+});
+
+it('keeps the winner receipt beside a relayed double and accepts a same-winner correction (20483976)', () => {
+  draw(FIRST_MATCH_LOSER_CONSOLATION, 16, 13, 20483976);
+  play('Main', 1, 5, { winningSide: 1 });
+  play('Main', 1, 6, { winningSide: 1 });
+  play('Consolation', 1, 3, { matchUpStatus: DOUBLE_WALKOVER });
+  play('Main', 1, 7, { winningSide: 1, matchUpStatus: DEFAULTED });
+  const record = vi.spyOn(recording, 'recordWholeCall');
+  play('Main', 2, 4, { winningSide: 1 });
+  const arrival = () => at('Consolation', 3, 2);
+  const prior = structuredClone(arrival());
+  expect(Object.values(prior.sideExitProvenance!)).toEqual(
+    expect.arrayContaining([
+      {
+        matchUpStatus: WALKOVER,
+        previousMatchUpStatus: DOUBLE_WALKOVER,
+        sourceMatchUpId: at('Consolation', 1, 3).matchUpId,
+      },
+      { previousMatchUpStatus: DEFAULTED, sourceMatchUpId: at('Consolation', 2, 4).matchUpId },
+    ]),
+  );
+  const change = engine.setMatchUpStatus({
+    matchUpId: at('Main', 1, 6).matchUpId,
+    drawId,
+    allowChangePropagation: true,
+    propagateExitStatus: true,
+    outcome: { winningSide: 1, matchUpStatus: RETIRED, score: { sets: [{ side1Score: 6, side2Score: 3 }] } },
+  });
+  expect(change.success).toBe(true);
+  expect(drawInvariants(storedRecord())).toEqual([]);
+  expect(record).not.toHaveBeenCalled();
+  expect(arrival()).toStrictEqual(prior);
 });

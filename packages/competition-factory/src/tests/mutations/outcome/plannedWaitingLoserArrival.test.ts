@@ -1,5 +1,6 @@
 import { withoutWinnerArrivals } from '@Tests/testHarness/outcome/withoutWinnerArrivals';
 import { objectGraph, storedGraph } from '@Tests/testHarness/outcome/objectGraph';
+import { assertDirectAward } from '@Tests/testHarness/outcome/compareCrossing';
 import { deleteNotices, setSubscriptions } from '@Global/state/globalState';
 import { afterEach, expect, it, vi } from 'vitest';
 import mocksEngine from '@Assemblies/engines/mock';
@@ -107,12 +108,17 @@ const feeders = () => {
 
 function compareCall(prepared: any, params: any, context: string) {
   const read = withoutWinnerArrivals(() => play(prepared, params, true));
+  const previous = structuredClone(tournamentEngine.getTournament().tournamentRecord);
   const own = play(prepared, params, false);
   expect(own.result, context).toEqual(read.result);
   expect(own.arrayStack, context).toEqual(read.arrayStack);
-  expect(own.record === read.record, context).toEqual(true);
-  expect(own.notices, context).toStrictEqual(read.notices);
-  expect(own.graph, context).toStrictEqual(read.graph);
+  if (own.record !== read.record) {
+    expect(read.recordings, context).toBe(1);
+    assertDirectAward(prepared, previous, own, context);
+  } else {
+    expect(own.notices, context).toStrictEqual(read.notices);
+    expect(own.graph, context).toStrictEqual(read.graph);
+  }
   if (!read.recordings) return;
   if (own.recordings) counts.relayed += 1;
   else counts.planned += 1;

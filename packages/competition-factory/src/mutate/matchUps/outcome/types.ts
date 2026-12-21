@@ -283,10 +283,6 @@ export type OutcomeView = {
     winnerLoserSeat?: WinnerLoserSeat;
     /** the seat the winner's next matchUp feeds its loser to, read where that matchUp holds an exit awaiting an award */
     waitingLoserSeat?: WinnerLoserSeat & { direct?: { matchUpId: string; sideNumber: number; key: string } };
-    /** the same seat, read from the matchUp the call's loser is fed to across their link (`forwardCrossingOps`) */
-    linkedWaitingLoserSeat?: CrossingSeat;
-    /** the same seat again, read from the matchUp after that one, where an exit waits for the same arrival */
-    linkedOnwardLoserSeat?: CrossingSeat;
     /**
      * a stored double exit the call leaves (`removeDoubleExit`): the call's matchUp and each matchUp on its winner path
      * in its structure, to the final, with the seat each one's loser link feeds, which v1's unwind visits
@@ -661,14 +657,6 @@ export type WinnerLoserSeat = {
   hasResult: boolean;
   /** the matchUp holding the seat links its own loser on: the seat that link feeds, read as the call found it */
   beyond?: WinnerLoserSeat;
-};
-
-/** the seat an awarded exit's loser crosses to (`forwardCrossingOps`) */
-export type CrossingSeat = WinnerLoserSeat & {
-  direct?: { matchUpId: string; sideNumber: number; key: string };
-  /** a BYE opposite the seat: where the loser goes on through it (RULE 1), as a carried exit's level reads it */
-  through?: ThroughBye;
-  passage?: ByePassage;
 };
 
 /** one further level of a carried exit: the seat the carrier is placed on across the landing's loser link */

@@ -104,7 +104,7 @@ function planCall(args: BuildViewArgs, view: OutcomeView, teamLedger?: TeamLedge
   let outcome: OutcomePlan = allowed;
   if (allowed.ops)
     outcome =
-      folded && 'ops' in folded && !folded.settle.length ? { ...allowed, ops: folded.ops } : { abstain: 'settle' };
+      folded && 'ops' in folded && !folded.sites.length ? { ...allowed, ops: folded.ops } : { abstain: 'settle' };
   // The ordered phases cover the result and arrival only. A ratings update
   // must share the result's captured instant with the draw notice it issues.
   const phases =
@@ -471,7 +471,7 @@ function finalizePlan({
   args: BuildViewArgs;
   view: OutcomeView;
   ops?: OutcomeOp[];
-}): { ops: OutcomeOp[]; settle: SettleSite[] } | { error: string } | undefined {
+}): { ops: OutcomeOp[]; sites: SettleSite[] } | { error: string } | undefined {
   if (!ops || !args.drawDefinition || !args.matchUpsMap || !view.inContextDrawMatchUps) return undefined;
   // the fold `settles` made of these very ops, if it asked: taken once, the cleanup below is folded into it
   const shared = settleFolds.get(ops);
@@ -511,13 +511,13 @@ function finalizePlan({
   const completedOps = cleanup.length || settled.length ? [...planned, ...settled, ...cleanup] : planned;
   // the settle has-work predicates, recorded for the census to set against v1's per-pass writes (nothing outside telemetry)
   // the sites `settles` read stand unless cleanup was appended, which the predicates are asked again after
-  const settle = shared && !cleanup.length ? shared.sites : settleSites(args, view, working, completedOps);
+  const sites = shared && !cleanup.length ? shared.sites : settleSites(args, view, working, completedOps);
   recordSettleEvent({ kind: 'predicted', site: PREDICTED_CALL });
-  const predicted = new Set<SettleSite>(settle);
+  const predicted = new Set<SettleSite>(sites);
   if (cleanup.length) predicted.add('reconcileScoredTimes');
   for (const site of predicted) recordSettleEvent({ kind: 'predicted', site });
   return {
     ops: completedOps,
-    settle,
+    sites,
   };
 }

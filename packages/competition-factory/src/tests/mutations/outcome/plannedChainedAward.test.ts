@@ -1,5 +1,6 @@
 import { objectGraph, sortedJson, storedGraph, storedRecord } from '@Tests/testHarness/outcome/objectGraph';
 import { withoutWinnerArrivals } from '@Tests/testHarness/outcome/withoutWinnerArrivals';
+import { assertDirectAward } from '@Tests/testHarness/outcome/compareCrossing';
 import { deleteNotices, setSubscriptions } from '@Global/state/globalState';
 import { toBePlayed } from '@Fixtures/scoring/outcomes/toBePlayed';
 import { afterEach, expect, it, vi } from 'vitest';
@@ -185,13 +186,18 @@ function compareCall(prepared: any, params: any, context: string) {
     ? south.matchUps.find((m: { roundNumber: number }) => m.roundNumber === 2).matchUpStatus
     : undefined;
   const read = withoutWinnerArrivals(() => play(prepared, params, true, prior));
+  const previous = structuredClone(tournamentEngine.getTournament().tournamentRecord);
   const own = play(prepared, params, false);
   expect(own.result, context).toEqual(read.result);
   expect(own.arrayStack, context).toEqual(read.arrayStack);
-  expect(own.record === read.record, context).toEqual(true);
-  if (carried) expect(byTopicAndValue(own.notices), context).toEqual(byTopicAndValue(read.notices));
-  else expect(own.notices, context).toStrictEqual(read.notices);
-  expect(own.graph, context).toStrictEqual(read.graph);
+  if (own.record !== read.record) {
+    expect(read.recordings, context).toBe(1);
+    assertDirectAward(prepared, previous, own, context);
+  } else {
+    if (carried) expect(byTopicAndValue(own.notices), context).toEqual(byTopicAndValue(read.notices));
+    else expect(own.notices, context).toStrictEqual(read.notices);
+    expect(own.graph, context).toStrictEqual(read.graph);
+  }
   if (!read.recordings) return;
   if (own.recordings) counts.relayed += 1;
   else counts.planned += 1;
@@ -258,6 +264,6 @@ it.each([
 it('COMPASS plans the chained awards with a proved loser crossing', () => {
   const before = { ...counts };
   compare(COMPASS, 16);
-  expect(counts.planned - before.planned).toEqual(48);
-  expect(counts.relayed - before.relayed).toEqual(16);
+  expect(counts.planned - before.planned).toEqual(64);
+  expect(counts.relayed - before.relayed).toEqual(0);
 });

@@ -1,5 +1,5 @@
-import { getPositionAssignments } from '@Query/drawDefinition/positionsGetter';
 import { claimEdges, exitOriginLanding, hasSourceOrigin, holdsPosition } from './placementClaims';
+import { getPositionAssignments } from '@Query/drawDefinition/positionsGetter';
 import { feederSendsNobody } from '@Query/drawDefinition/feederSendsNobody';
 import { producedTarget } from './producedTarget';
 import { indexed } from './planShared';
@@ -153,13 +153,26 @@ function awardStands(args: ExitReasonArgs, linked: HydratedMatchUp) {
   return !!nextWinner && pending(winnerLanding(args, next, nextWinner));
 }
 
+// An arriving winner can stand beside the produced exit. The second
+// receipt is evidence for that winner only when their feeder and actual
+// landing still agree, and the receipt does not assign them an exit.
+function heldArrival(args: ExitReasonArgs, entry: HydratedMatchUp, side: number) {
+  const origin = entry.sideExitProvenance?.[side];
+  if (!origin?.sourceMatchUpId || origin.matchUpStatus || entry.winningSide !== side) return false;
+  const source = indexed(args.view, origin.sourceMatchUpId);
+  if (!source?.winningSide || origin.previousMatchUpStatus !== source.matchUpStatus) return false;
+  const winner = sideOf(source, source.winningSide);
+  return occupied(winner) && winnerLanding(args, source, winner)?.matchUpId === entry.matchUpId;
+}
+
 function producedMark(args: ExitReasonArgs, from: HydratedMatchUp, origin: HydratedMatchUp) {
   const target = producedTarget(args.view, from, DOUBLE_WALKOVER);
   if (!target || from.loserMatchUpId) return undefined;
   const { entry, fedSide } = target;
   const stamp = entry.sideExitProvenance?.[fedSide];
+  const marks = Object.keys(entry.sideExitProvenance ?? {}).length;
   if (
-    Object.keys(entry.sideExitProvenance ?? {}).length !== 1 ||
+    (marks !== 1 && !(marks === 2 && heldArrival(args, entry, target.awardedSide))) ||
     stamp?.sourceMatchUpId !== origin.matchUpId ||
     stamp.previousMatchUpStatus !== DOUBLE_WALKOVER ||
     stamp.matchUpStatus !== WALKOVER ||
