@@ -276,7 +276,7 @@ function receivedSide(draw: ClaimDraw, feed: Feed, positions: number[]) {
     getDrawPositionSideNumber({
       drawDefinition: draw.drawDefinition,
       structureId: match.structureId,
-      matchUp: { ...match, sides: undefined, drawPositions: positions },
+      matchUp: { matchUpId: match.matchUpId, roundNumber: match.roundNumber, drawPositions: positions },
       drawPosition: position,
     });
   if (bound) return bound;
