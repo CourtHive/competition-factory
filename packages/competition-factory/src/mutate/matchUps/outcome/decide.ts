@@ -1,15 +1,17 @@
+import { processCompetitionMatchUp } from '@Mutate/drawDefinitions/competition/processCompetitionMatchUp';
 import { readTeamLineLedger, teamFinalLine, type TeamLedger } from './plan/teamFinalLine';
 import { hasStaleScoredTime } from '@Mutate/matchUps/matchUpStatus/reconcileScoredTimes';
 import { reservationSettleOps, withoutOwnSeatWrite } from './plan/reservationSettle';
 import { applyOwnedPlan, applyTemporalPhases, compileTemporalPhases } from './apply';
 import { recordSettleEvent } from '@Mutate/matchUps/matchUpStatus/settleTelemetry';
 import { PREDICTED_CALL, predictSettleWork, type SettleSite } from './settleWork';
-import { getCapturedStamps, getCapturedClock } from '@Global/state/globalState';
 import { topLevelStructureId } from '@Mutate/notifications/drawNotifications';
 import { recordDoubleExitCascade } from './plan/recordedCascade';
 import { createWorkingView, type WorkingView } from './overlay';
+import { getCapturedClock } from '@Global/state/globalState';
 import { recordWholeCall } from './plan/recordedCall';
 import { replayableEffectScope } from './effectScope';
+import { withCapturedClock } from '@Tools/clock';
 import { planDirection } from './direction';
 import { refuseOutcome } from './refusals';
 import { buildOutcomeView } from './view';
@@ -78,7 +80,6 @@ function planCall(args: BuildViewArgs, view: OutcomeView, teamLedger?: TeamLedge
         teamStamps ?? (teamLedger && stampedIn(args.drawDefinition, teamLedger.stamps)),
         (refusal) => (refusedOnCopy = refusal),
       ),
-    certifiesPhases: (ops) => !!compileTemporalPhases({ args, view, route, ops }),
     dual: dualCallFor(route, args, view),
     request: planned,
     write: plan,
@@ -92,15 +93,15 @@ function planCall(args: BuildViewArgs, view: OutcomeView, teamLedger?: TeamLedge
   if (allowed.ops)
     outcome =
       folded && 'ops' in folded && !folded.settle.length ? { ...allowed, ops: folded.ops } : { abstain: 'settle' };
+  // The ordered phases cover the result and arrival only. A ratings update
+  // must share the result's captured instant with the draw notice it issues.
   const phases =
-    args.clockFree && outcome.ops ? compileTemporalPhases({ args, view, route, ops: outcome.ops }) : undefined;
-  const replayable = !!phases && !!outcome.ops && replayableEffectScope(args, phases);
-  // v1's whole write, recorded with the instants it read (`recordedWhole`): apply writes them as data, and reads no clock
-  const recorded = outcome.ops && outcome.recordedResult ? outcome : undefined;
-  // An uncaptured call requires a complete phase program and a replayable effect scope, in either mode.
-  if (args.clockFree && !replayable) outcome = { abstain: 'clock' };
-  if (recorded) outcome = recorded;
-  return { outcome, phases, route, refusedOnCopy };
+    args.clockFree && outcome.ops && !view.draw.perMatchUpCompetition
+      ? compileTemporalPhases({ args, view, route, ops: outcome.ops })
+      : undefined;
+  // Keep an exact phase program when available. Other native plans can use one
+  // captured instant, just as they do inside an engine call.
+  return { outcome, phases: phases && replayableEffectScope(args, phases) ? phases : undefined, route, refusedOnCopy };
 }
 
 /**
@@ -221,13 +222,33 @@ export function decideOutcomeV2(args: BuildViewArgs): {
   // A REFUSAL CHANGES NOTHING: v1 on the copy refused the call, as v1 on the stored record would, after its writes
   if (refusedOnCopy) return { refusedOnCopy };
   if (!outcome.ops || !OWNED_SHAPES.has(outcome.shape)) return {};
-  const applied = phases
-    ? applyTemporalPhases(args, phases, outcome.shape)
-    : applyOwnedPlan({ args, ops: outcome.ops, shape: outcome.shape, route });
+  const { ops, shape } = outcome;
+  const native = !outcome.recordedResult && ops.length > 0;
+  const write = () => {
+    const applied = applyOwnedPlan({ args, ops, shape, route });
+    if (native && !applied.error && view.draw.perMatchUpCompetition) refreshCompetition(args);
+    return applied;
+  };
+  const applied: ResultType = phases ? applyTemporalPhases(args, phases, shape) : applyWithClock(write, native);
   // a call recorded whole returns what v1 returned for it
   if (!applied.error && outcome.phaseResult) return { owned: outcome.phaseResult, finished: true };
   if (applied.error || !outcome.recordedResult) return { owned: applied };
   return { owned: outcome.recordedResult, recorded: true };
+}
+
+function applyWithClock(write: () => ResultType, native: boolean) {
+  if (!native || getCapturedClock() !== undefined) return write();
+  // Preserve a direct caller's throwing clock contract. Capture before the first write.
+  const run = withCapturedClock(() => ({ result: write() }));
+  if ('error' in run) throw new Error(run.message);
+  return run.result;
+}
+
+/** Recompute ratings once from the completed draw. A recorded program already contains this write. */
+function refreshCompetition({ matchUpsMap, request, tournamentRecord, drawDefinition, event }: BuildViewArgs) {
+  const matchUp = matchUpsMap?.drawMatchUps.find((m) => m.matchUpId === request.matchUpId);
+  if (matchUp?.winningSide && drawDefinition)
+    processCompetitionMatchUp({ tournamentRecord, drawDefinition, matchUp, event });
 }
 
 /** the dual's own call a line's result makes: deciding it (`winner`), or un-deciding it (`line-score`) */
@@ -351,15 +372,14 @@ function settleSites(args: BuildViewArgs, view: OutcomeView, working: WorkingVie
 /**
  * C27 owns a call whole or not at all (`planOutcome`), and a call whose planned ops leave settle work is asked for whole
  * (`recordedWhole`): whether a plan's ops leave a settle pass work, read before the plan is returned, on the working view
- * they leave. Stale scored times are `finalizePlan`'s cleanup, work only where there is no stamp ledger to order it; a
+ * they leave. Stale scored times belong to `finalizePlan` cleanup. A
  * program that cannot be folded here is not known to settle clean.
  */
 function carrySettles(args: BuildViewArgs, view: OutcomeView) {
   return (ops: OutcomeOp[]) => {
     const fold = settleFolds.get(ops) ?? settleFold(args, view, ops);
     if (!fold || fold.error !== undefined) return true;
-    const stale = fold.sites.includes('reconcileScoredTimes');
-    return fold.sites.some((site) => site !== 'reconcileScoredTimes') || (stale && !getCapturedStamps());
+    return fold.sites.some((site) => site !== 'reconcileScoredTimes');
   };
 }
 
@@ -379,7 +399,6 @@ function settleFold(args: BuildViewArgs, view: OutcomeView, ops: OutcomeOp[]): S
   const { drawDefinition, matchUpsMap } = args;
   const { inContextDrawMatchUps } = view;
   if (!drawDefinition || !matchUpsMap || !inContextDrawMatchUps) return undefined;
-  if (args.clockFree && ops.some((op) => op.op === 'setMatchUpResult')) return undefined;
   const fresh = () =>
     createWorkingView({
       clockFree: args.clockFree,
@@ -459,9 +478,6 @@ function finalizePlan({
   if (applied.error) return { error: applied.error };
   const cleanup: OutcomeOp[] = [];
   const staleTimes = working.matchUpsMap.drawMatchUps.filter(hasStaleScoredTime);
-  // A captured instant without its stamp ledger still needs ordered temporal effects: explicit stamps plus
-  // live notices would otherwise stamp twice. Keep that execution context owed rather than creating a ledger.
-  if (staleTimes.length && !getCapturedStamps()) return { error: 'scored-time cleanup needs ordered stamps' };
   for (const matchUp of staleTimes) {
     const structureId = topLevelStructureId(working.drawDefinition, matchUp.matchUpId);
     if (!structureId) return { error: `scored-time cleanup cannot locate ${matchUp.matchUpId}` };
