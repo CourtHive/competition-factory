@@ -28,7 +28,6 @@ import type {
   BuildViewArgs,
   DualCall,
   LandingView,
-  NestedCall,
   OutcomePlan,
   OutcomeRequest,
   OutcomeView,
@@ -81,7 +80,6 @@ function planCall(args: BuildViewArgs, view: OutcomeView, teamLedger?: TeamLedge
     rebuild: rebuildView(args, view, planned),
     project: projectOutcome(args, view),
     landing: landingView(args, view),
-    nested: nestedCall(args, view),
     teamLine: (plan, why) =>
       teamLedger &&
       teamFinalLine(args, plan, why, () => (teamStamps = stampedIn(args.drawDefinition, teamLedger.stamps))),
@@ -171,41 +169,6 @@ function landingView(args: BuildViewArgs, view: OutcomeView): LandingView {
       temporal: working.temporal,
     });
     return landing.found ? { view: landing, working } : undefined;
-  };
-}
-
-/** Another matchUp's call planned on the cursor the prefix leaves, its own projections folded after that prefix. */
-function nestedCall(args: BuildViewArgs, view: OutcomeView): NestedCall {
-  return (prefix, request) => {
-    const project = projectOutcome(args, view);
-    const working = project(prefix);
-    if (!working) return undefined;
-    const own = { ...args, request };
-    const nested = buildOutcomeView({
-      ...own,
-      inContextDrawMatchUps: working.inContextDrawMatchUps,
-      drawDefinition: working.drawDefinition,
-      matchUpsMap: working.matchUpsMap,
-      structural: view.structural,
-      temporal: working.temporal,
-    });
-    const route = nested.found ? chooseRoute(request, nested) : undefined;
-    if (!route) return undefined;
-    const rebuild = rebuildView(own, view, request);
-    const landing = landingView(own, view);
-    return {
-      landing: (ops, matchUpId, matchUpStatus) => landing([...prefix, ...ops], matchUpId, matchUpStatus),
-      rebuild: (ops, at) => rebuild([...prefix, ...ops], at),
-      project: (ops) => project([...prefix, ...ops]),
-      direction: planDirection(request, nested, route),
-      write: planWrite(request, nested, route),
-      tournamentRecord: args.tournamentRecord,
-      drawDefinition: working.drawDefinition,
-      clockFree: args.clockFree,
-      view: nested,
-      request,
-      route,
-    };
   };
 }
 

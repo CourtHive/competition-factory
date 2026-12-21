@@ -46,15 +46,6 @@ vi.mock('@Mutate/matchUps/outcome/plan/planShared', async (importOriginal) => {
   };
 });
 
-// a loser whose carried exit meets the pending one: what the double exit they make sends on
-vi.mock('@Mutate/matchUps/outcome/plan/convergedOnward', async (importOriginal) => {
-  const actual: any = await importOriginal();
-  return {
-    ...actual,
-    convergedOnward: (...args: any[]) => (planner.withheld ? undefined : actual.convergedOnward(...args)),
-  };
-});
-
 // counts the calls read off the old writer's run on a copy
 vi.mock('@Mutate/matchUps/outcome/plan/recordedCall', async (original) => {
   const actual = await original<typeof import('@Mutate/matchUps/outcome/plan/recordedCall')>();

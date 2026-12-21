@@ -17,7 +17,6 @@ import { isAnyExit, isDoubleExit } from '@Validators/isExit';
 import { convergedReason } from './plan/carriedConvergence';
 import { replacementAfterExit } from './plan/replacedExit';
 import { groupTally, writtenLine } from './plan/tallyOps';
-import { convergedOnward } from './plan/convergedOnward';
 import { heldLoserByeClaims } from './plan/heldLoserBye';
 import { withFinishingOrder } from './finishingOrderOps';
 import { relabelledLoserElsewhere } from './direction';
@@ -216,15 +215,8 @@ function projectsBothExits({ route, direction, view }: PlanArgs) {
 
 function plannedExitReason(args: PlanArgs): ReturnType<typeof exitReason> {
   const { view, request, route } = args;
-  // With both paths pending, let enteredPlan project the pair together. A nested
-  // convergence cannot ask for another call. It must settle both links here.
-  if (
-    args.nested &&
-    projectsBothExits(args) &&
-    !args.direction?.converged?.onward &&
-    (view.targets.loserLink || view.targets.loserMatchUpId)
-  )
-    return 'exit';
+  // With both links in play, project the pair together before choosing the landing's result.
+  if (projectsBothExits(args) && (view.targets.loserLink || view.targets.loserMatchUpId)) return 'exit';
   if (!luckyDoubleExit(args)) return exitReason(args);
   if (view.drawType !== LUCKY_DRAW || view.isTeam || !bareResultRequest(request)) return 'exit';
   if (satisfiedDoubleExit(view, request, route)) return undefined;
@@ -379,13 +371,15 @@ function resultToDoubleExit(args: PlanArgs): OutcomePlan {
   };
   const after = rebuild?.([...removal, undecided], DOUBLE_EXIT);
   if (!after) return { abstain: 'exit' };
-  const produced = planOps({
+  const next: PlanArgs = {
     ...args,
     view: after.view,
     direction: after.direction,
     route: DOUBLE_EXIT,
     project: args.project ? (prefix) => args.project?.([...removal, undecided, ...prefix]) : undefined,
-  });
+  };
+  const original = planOps(next);
+  const produced = original.abstain === 'exit' ? (reenterFinalPaths(next, removal) ?? original) : original;
   if (!produced.ops) return produced;
   // When the vacancy becomes a BYE the BYE writer names the dual's keyed notice.
   for (const op of departing) {
@@ -572,19 +566,53 @@ function switchedExit(args: PlanArgs): OutcomePlan | undefined {
   return { ops: [...removal, ...next.ops], shape: next.shape };
 }
 
-/** the call's own plan, or where that abstains, the call as v1 makes it in steps: each step planned as a call itself */
+// When a directed result is removed, both claims must be proved on
+// the draw with those seats vacated. Certify the combined program on
+// the original record. The intermediate undecided state is never written.
+function reenterFinalPaths(args: PlanArgs, removal: OutcomeOp[]) {
+  if (args.view.drawType !== DOUBLE_ELIMINATION || args.view.isTeam || args.view.line) return undefined;
+  const settles = (tail: OutcomeOp[]) => args.settles?.([...removal, ...tail]) ?? false;
+  const next = { ...args, drawDefinition: args.view.drawDefinition, settles };
+  if (args.route === DOUBLE_EXIT) return firstDoubleExit(next);
+  const arrivals = planWinnerArrivals(next);
+  return arrivals && firstResultProgram(next, arrivals, 'direction');
+}
+
+function redirectedWinner(args: PlanArgs): OutcomePlan | undefined {
+  const { view, route, request } = args;
+  if (
+    route !== 'winner' ||
+    view.drawType !== DOUBLE_ELIMINATION ||
+    view.isTeam ||
+    view.line ||
+    !view.draw.storesEdges ||
+    !request.matchUpId ||
+    resultRemovalReason(view, carryOf(args))
+  )
+    return undefined;
+  const removal = withPendingCarry(view, carryOf(args), () => removalOps(view, request.matchUpId));
+  if (!removal.length) return undefined;
+  const prefix: OutcomeOp[] = [
+    ...removal,
+    { op: 'setMatchUpResult', matchUpId: request.matchUpId, matchUpStatus: TO_BE_PLAYED, removesWinningSide: true },
+  ];
+  const after = args.rebuild?.(prefix, route);
+  if (!after) return undefined;
+  const next = reenterFinalPaths(
+    { ...args, ...after, project: (tail) => args.project?.([...prefix, ...tail]) },
+    removal,
+  );
+  return next?.ops ? { ...next, ops: [...removal, ...next.ops] } : undefined;
+}
+
+/** Project both paths from one entry when the local writer cannot decide a landing alone. */
 function enteredPlan(args: PlanArgs): OutcomePlan {
   const plan = planOps(args);
   if (plan.abstain !== 'exit') return plan;
   const existing = switchedExit(args) ?? awardedFinal(args) ?? pastDissolvedConvergence(args);
   if (existing) return existing;
-  // A pending exit on each link can meet the incoming claims together.
-  if (projectsBothExits(args)) return firstDoubleExit(args) ?? convergedOnward(args, planOps) ?? plan;
-  const onward = convergedOnward(args, planOps);
-  if (onward) return onward;
   if (args.route === DOUBLE_EXIT) return firstDoubleExit(args) ?? plan;
-  if (args.route !== 'winner' || args.view.drawType === DOUBLE_ELIMINATION || !args.write || !args.drawDefinition)
-    return plan;
+  if (args.route !== 'winner' || !args.write || !args.drawDefinition) return plan;
   const arrivals = planWinnerArrivals(args);
   return arrivals ? (firstResultProgram(args, arrivals, 'direction') ?? plan) : plan;
 }
@@ -677,6 +705,10 @@ function recordedWhole(args: PlanArgs, plan: OutcomePlan): OutcomePlan {
   ) {
     const planned = args.teamLine?.(args, plan.abstain);
     if (planned) return planned;
+  }
+  if (!plan.ops && (plan.abstain === 'exit' || plan.abstain === 'cascade')) {
+    const redirected = redirectedWinner(args);
+    if (redirected) return redirected;
   }
   const recorded = args.recordWhole?.();
   if (!recorded) return plan;
@@ -959,6 +991,15 @@ function firstResultProgram(
   ];
   for (const op of ops) {
     if (op.op === 'setMatchUpResult' || op.op === 'mergeSideExitProvenance') op.omitUndefinedResultKeys = true;
+    // The final's linked seats and status are explicit. No independent
+    // carry is due on top of those assignments.
+    if (
+      op.op === 'setMatchUpResult' &&
+      op.matchUpId === id &&
+      view.targets.winnerMatchUpId &&
+      view.targets.winnerMatchUpId === view.targets.loserMatchUpId
+    )
+      op.retainedExitPlanned = true;
   }
   // A standing result can still owe independent settlement.
   return args.settles?.(ops) ? undefined : { ops, shape };
