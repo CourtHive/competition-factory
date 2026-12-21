@@ -29,6 +29,8 @@ import type {
 export type OutcomeFlags = {
   allowChangePropagation?: boolean;
   propagateExitStatus?: boolean;
+  /** Only an explicit choice allowed by policy can change a stored receipt. */
+  preserveExitDecision?: true;
   propagateRetirementAsExit: boolean;
   disableScoreValidation?: boolean;
   /** the values a score may take, resolved from the draw's competitionProfile or the scoring policy */
@@ -147,6 +149,7 @@ export type OutcomeView = {
   feedEligibilityBlockedBy?: string;
   /** § 2 row 22: a result recorded downstream fixes whether this outcome is an exit or a played result */
   correctionKindBlockedBy?: string;
+  repeatedCarry?: { carried: boolean; next: boolean };
   /**
    * § 2 row 26: a swap over a FIRST_MATCHUP link would have to place a loser on, or take one off, a fed seat that has
    * played on (v1's `fedLoserPlacementRefusal` and `relabelledPathFeedRefusal`, asked before the swap writes)

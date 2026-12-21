@@ -170,6 +170,7 @@ export type OutcomeOp =
     }
   | {
       op: 'setMatchUpDrawPositions';
+      omitUndefinedResultKeys?: true;
       /** A re-key before the score write leaves the winner's own key alone. */
       preservesWinningSide?: true;
       /** A released result loses its score before its subsequent reset. */
@@ -239,6 +240,8 @@ export type OutcomeOp =
     }
   | {
       op: 'assignPosition';
+      /** A Decider taking its two finalists with no separate result write. */
+      matchUpId?: string;
       /** The assignment announces at an explicit return boundary after its nested arrivals. */
       announcesAssignments?: false;
       structureId: string;
@@ -630,11 +633,18 @@ export function stampedIn(drawDefinition: DrawDefinition | undefined, stamped: W
   return keys;
 }
 
-// A fresh exit can reach a saved match through a receipt alone. Leave
-// defined scores and winners alone, including a standing BYE's score.
+// A saved result can still carry the old reset fixture. Replace its score
+// locally: an untouched receiver may share that very same object.
 function omitUndefinedResultKeys(matchUp: MatchUp) {
   if (matchUp.winningSide === undefined) delete matchUp.winningSide;
-  if (matchUp.score === undefined) delete matchUp.score;
+  if (matchUp.matchUpFormat === undefined) delete matchUp.matchUpFormat;
+  const score = matchUp.score;
+  if (score === undefined) delete matchUp.score;
+  else if (score && Object.hasOwn(score, 'sets') && score.sets === undefined) {
+    const { sets: _sets, ...value } = score;
+    if (Object.values(value).every((v) => v === '' || v === undefined)) delete matchUp.score;
+    else matchUp.score = value;
+  }
 }
 
 function setMatchUpResult(matchUp: MatchUp, op: Extract<OutcomeOp, { op: 'setMatchUpResult' }>, context: FoldContext) {
@@ -814,7 +824,6 @@ function foldMatchUpWrite(
   if (!matchUp) return { error: `${op.op}: no matchUp ${op.matchUpId}` };
   if (op.op === 'setMatchUpResult') {
     setMatchUpResult(matchUp, op, context);
-    if (op.omitUndefinedResultKeys) omitUndefinedResultKeys(matchUp);
   }
   // through the one writer, which normalises the positions and re-keys a side's facts if an occupant changes side
   else {
@@ -868,14 +877,24 @@ function foldMatchUpWrite(
     )
       applyResultScoredTime(matchUp, context);
   }
+  if (op.omitUndefinedResultKeys) omitUndefinedResultKeys(matchUp);
   return {};
 }
 
-function foldAssignPosition(op: OpOf<'assignPosition'> | OpOf<'relabelPosition'>, { structures }: DrawIndex): Folded {
+function foldAssignPosition(
+  op: OpOf<'assignPosition'> | OpOf<'relabelPosition'>,
+  { structures, matchUps }: DrawIndex,
+): Folded {
   const assignment = positionAssignmentsOf(structures.get(op.structureId))?.find(
     (candidate) => candidate.drawPosition === op.drawPosition,
   );
   if (!assignment) return { error: `assignPosition: no drawPosition ${op.drawPosition} in ${op.structureId}` };
+  if (op.op === 'assignPosition' && op.matchUpId) {
+    const receiver = matchUps.get(op.matchUpId);
+    if (!receiver) return { error: `assignPosition: no matchUp ${op.matchUpId}` };
+    omitUndefinedResultKeys(receiver);
+    dropLegacyStatusCodes(receiver);
+  }
   assignment.participantId = op.participantId;
   return {};
 }
@@ -1022,6 +1041,7 @@ function foldSetMatchUpBye(op: OpOf<'setMatchUpBye'>, { matchUps }: DrawIndex, c
   const matchUp = matchUps.get(op.matchUpId);
   if (!matchUp) return { error: `setMatchUpBye: no matchUp ${op.matchUpId}` };
   matchUp.matchUpStatus = BYE;
+  if (matchUp.matchUpFormat === undefined) delete matchUp.matchUpFormat;
   delete matchUp.score;
   delete matchUp.winningSide;
   if (!op.preservesOrderOfFinish) clearOrderOfFinishUnlessCompleted(matchUp);
