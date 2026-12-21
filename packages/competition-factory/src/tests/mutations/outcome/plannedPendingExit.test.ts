@@ -224,13 +224,13 @@ describe('a pending exit is planned as the old writer writes it', () => {
     counts.recorded += recorded;
   });
 
-  // CONTROL: the exit does not wait there. It keeps its winner, which is not this plan's write
+  // The winner resolver holds this award even when the pending-exit planner is withheld.
   it.each([
     [WALKOVER, true],
     [WALKOVER, false],
     [DEFAULTED, true],
     [DEFAULTED, undefined],
-  ])('a %s awarded to a seat held for a qualifier (propagateExitStatus: %s) is not planned', (matchUpStatus, flag) => {
+  ])('a %s awarded to a seat held for a qualifier (propagateExitStatus: %s) is planned', (matchUpStatus, flag) => {
     setClock('2026-10-25T00:00:00.000Z');
     mocksEngine.generateTournamentRecord({
       drawProfiles: [
@@ -263,9 +263,13 @@ describe('a pending exit is planned as the old writer writes it', () => {
     expect(own.record === read.record).toEqual(true);
     expect(own.notices).toStrictEqual(read.notices);
     expect(own.graph).toStrictEqual(read.graph);
-    expect(own.recordings).toEqual(1);
+    expect([read.recordings, own.recordings]).toEqual([0, 0]);
     const stored = tournamentEngine.findMatchUp({ matchUpId: target.matchUpId, drawId }).matchUp;
     expect(stored.winningSide).toEqual(winningSide);
+    expect(stored.matchUpStatus).toBe(matchUpStatus);
+    expect(stored).not.toHaveProperty('score');
+    const next = all().find((m: any) => m.matchUpId === target.winnerMatchUpId);
+    expect(next.sides.some((side: any) => !!side.participantId)).toBe(false);
   });
 
   it('reaches pending exits in every draw', () => {
