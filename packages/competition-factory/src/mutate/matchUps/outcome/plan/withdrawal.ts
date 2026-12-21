@@ -13,7 +13,14 @@ import type { OutcomeView, PlanArgs } from '../types';
 import type { OutcomeOp } from '../ops';
 
 type Loss = { match: HydratedMatchUp; positions: Set<number>; sources: Set<string> };
-type Branch = { from: HydratedMatchUp; match: HydratedMatchUp; position?: number; linked?: boolean; origin?: string };
+type Branch = {
+  from: HydratedMatchUp;
+  match: HydratedMatchUp;
+  position?: number;
+  linked?: boolean;
+  origin?: string;
+  reserved?: boolean;
+};
 type Withdrawal = {
   draw: ClaimDraw;
   lost: Map<string, Loss>;
@@ -90,7 +97,11 @@ function followAward(state: Withdrawal, feed: Branch, loss: Loss) {
   const carried = Object.values(next.sideExitProvenance ?? {}).some((mark) => mark?.sourceMatchUpId === donor);
   if (!position && !carried) return !match.winningSide;
   if (position && !positionsOf(next).includes(position)) return false;
-  state.queue.push({ from: match, match: next, position, origin: donor });
+  // A structural seat facing a BYE stays advanced even when its
+  // occupant and the exit they carried are both withdrawn.
+  const reserved =
+    !!state.linkedRepeat && status === BYE && next.structureId === match.structureId && (feed.linked || feed.reserved);
+  state.queue.push({ from: match, match: next, position, origin: donor, reserved });
   return true;
 }
 
@@ -117,7 +128,7 @@ function followClaim(state: Withdrawal, feed: Branch) {
   if (origin) loss.sources.add(origin);
   // When the arrival makes a pair of BYEs, the position already reserved
   // in the next round becomes the advancing BYE. Remove only the old award.
-  if (position && !linked) {
+  if (position && !linked && !feed.reserved) {
     if (from.matchUpId !== state.pairedBye) loss.positions.add(position);
     else if (match.matchUpStatus === BYE) state.pairedBye = id;
   }
@@ -159,12 +170,13 @@ function removeClaims(view: OutcomeView, { match, positions, sources }: Loss, op
 
 // A direct double exit leaves nobody to send, even when its award
 // returns to pending. The BYE at the losing end of that link still stands.
-function emptyLoser(matches: HydratedMatchUp[], match: HydratedMatchUp) {
+function emptyLoser(matches: HydratedMatchUp[], match: HydratedMatchUp, linked = false) {
   const side = match.winningSide && 3 - match.winningSide;
   if (!side || match.sides?.some((s) => s.sideNumber === side && s.participantId)) return false;
   const id = match.sideExitProvenance?.[side]?.sourceMatchUpId;
   const donor = matches.find((m) => m.matchUpId === id);
-  return donor?.winnerMatchUpId === match.matchUpId && isDoubleExit(donor.matchUpStatus);
+  if (!donor || !isDoubleExit(donor.matchUpStatus)) return false;
+  return (donor.winnerMatchUpId === match.matchUpId || (linked && donor.loserMatchUpId === match.matchUpId)) && donor;
 }
 
 // A second loser link can hold the old loser, an exit without a
@@ -181,10 +193,12 @@ function loserSettled(state: Withdrawal, match: HydratedMatchUp, removingBye = f
   if (!seat || seat.qualifier) return false;
   const carries = Object.values(receiver.sideExitProvenance ?? {}).some((r) => r.sourceMatchUpId === match.matchUpId);
   if (seat.bye) {
-    if (emptyLoser(draw.inContextDrawMatchUps, match)) return true;
+    // The losing side stays empty until its own double exit dissolves.
+    const producer = emptyLoser(draw.inContextDrawMatchUps, match, !!linkedRepeat);
+    if (producer && (!linkedRepeat || !state.lost.has(producer.matchUpId))) return true;
     if (!linkedRepeat || seat.participantId) return false;
     if (!seat.byeFromPropagation) return !carries;
-    return !match.winningSide && releaseLinkedBye(state, receiver, position, linkedRepeat);
+    return (!!producer || !match.winningSide) && releaseLinkedBye(state, receiver, position, linkedRepeat);
   }
   if (!seat.participantId && !carries) return true;
   if (!linkedRepeat || receiver.structureId === match.structureId) return false;

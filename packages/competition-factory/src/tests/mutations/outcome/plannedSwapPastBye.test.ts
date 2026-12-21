@@ -32,14 +32,14 @@ import {
  */
 const planner = vi.hoisted(() => ({ withheld: false, recordings: 0, pastBye: 0 }));
 
-vi.mock('@Mutate/matchUps/outcome/plan/exitCorrections', async (importOriginal) => {
+vi.mock('@Mutate/matchUps/outcome/plan/directionReasons', async (importOriginal) => {
   const actual: any = await importOriginal();
   return {
     ...actual,
     relabelledExit: (args: any) => {
       const planned = actual.relabelledExit(args);
       const { targets } = args.view;
-      if (!planned || args.route !== 'swap' || !args.request.flags.propagateExitStatus) return planned;
+      if (planned !== true || args.route !== 'swap' || !args.request.flags.propagateExitStatus) return planned;
       if (targets.loserMatchUpStatus !== BYE || !targets.loserTargetSeat?.opponentBye) return planned;
       planner.pastBye += 1;
       return planner.withheld ? false : planned;
