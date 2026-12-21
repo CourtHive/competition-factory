@@ -25,6 +25,7 @@ export type SeatState = {
   drawPosition?: number;
   sideNumber: number;
   bye?: boolean;
+  qualifier?: boolean;
 };
 
 export type MatchUpState = AccountPlace & {
@@ -57,6 +58,8 @@ export type OutcomeSnapshot = {
 };
 
 export type ResultState = {
+  /** The winning side is reserved for a qualifier whose identity is still unknown. */
+  winnerIsQualifier?: boolean;
   matchUpStatus?: MatchUpStatusUnion;
   winningSide?: number;
   /** as side 1 reads it, and as side 2 reads it */

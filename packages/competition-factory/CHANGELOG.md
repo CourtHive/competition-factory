@@ -1,5 +1,43 @@
 # Changelog
 
+## [8.6.0](https://github.com/CourtHive/competition-factory/compare/v8.5.0...v8.6.0) (2026-12-20)
+
+
+### Features
+
+* **footprint:** declare allDrawMatchUps, check-in toggles and publishing ([#7195](https://github.com/CourtHive/competition-factory/issues/7195)) ([9f74f5a](https://github.com/CourtHive/competition-factory/commit/9f74f5ae071624eef27a644ced5978fa11103571))
+* **matchUps:** an account of what a setMatchUpStatus call changed, and its wording ([#7177](https://github.com/CourtHive/competition-factory/issues/7177)) ([814a6a5](https://github.com/CourtHive/competition-factory/commit/814a6a59e0d7556cfcc029bd75eeb9bef85d2e21))
+* **operator:** support thin-client scheduling, check-in and attendance ([#7198](https://github.com/CourtHive/competition-factory/issues/7198)) ([8bf2347](https://github.com/CourtHive/competition-factory/commit/8bf2347f7c1046fe3b66e602d952e0aea553a3be))
+* **outcome:** plan the withdrawal of a winner through a standing award ([#7181](https://github.com/CourtHive/competition-factory/issues/7181)) ([d8684b8](https://github.com/CourtHive/competition-factory/commit/d8684b89a63884c530ec3e1bcf6e1801a7e802f9))
+
+
+### Bug Fixes
+
+* **outcome:** advance carried walkover winners on partially linked draws ([#7187](https://github.com/CourtHive/competition-factory/issues/7187)) ([276ca4a](https://github.com/CourtHive/competition-factory/commit/276ca4ac6b4a25def90fbe4e45f2727bebd06ef3))
+* **outcome:** carry the losing team's line-up to its assigned side ([#7173](https://github.com/CourtHive/competition-factory/issues/7173)) ([a4d8276](https://github.com/CourtHive/competition-factory/commit/a4d827697b3d9551016f44f589599befe2075392))
+* **outcome:** detach the matchUp returned in a refusal ([#7185](https://github.com/CourtHive/competition-factory/issues/7185)) ([f81e6b9](https://github.com/CourtHive/competition-factory/commit/f81e6b9d9fcc9b62a414460daf458a5ed5713b44))
+* **outcome:** ensure team sides when carried exits meet ([#7169](https://github.com/CourtHive/competition-factory/issues/7169)) ([f6ebe1e](https://github.com/CourtHive/competition-factory/commit/f6ebe1e3f653eaf396e28dee720f93b1c39203e5))
+* **outcome:** preserve an existing advance through a carried award ([#7190](https://github.com/CourtHive/competition-factory/issues/7190)) ([12e8608](https://github.com/CourtHive/competition-factory/commit/12e8608099e1afe17d6c440fcd59aebd38ab5d3c))
+* **outcome:** release line-ups when a linked winner leaves a seat ([#7174](https://github.com/CourtHive/competition-factory/issues/7174)) ([2071bcf](https://github.com/CourtHive/competition-factory/commit/2071bcf8fc5a7b5694f885abf5b9d95e78242200))
+* **outcome:** release team line-ups before rebuilding a double exit ([#7170](https://github.com/CourtHive/competition-factory/issues/7170)) ([0ba7442](https://github.com/CourtHive/competition-factory/commit/0ba74423a3919f2135efd0b8e470c00be3b3ca02))
+* **outcome:** remove a result key instead of leaving it holding undefined ([#7168](https://github.com/CourtHive/competition-factory/issues/7168)) ([15bde04](https://github.com/CourtHive/competition-factory/commit/15bde045cb08b2167da24f5b768c0305733eb85b))
+* **outcome:** withdraw a dual's propagated walkover when a line reverses it ([#7161](https://github.com/CourtHive/competition-factory/issues/7161)) ([17970c9](https://github.com/CourtHive/competition-factory/commit/17970c9eb4c45f12e8e683975c45248dccdcb19e))
+* **outcome:** withdraw a propagated loser bye when clearing through a standing award ([#7189](https://github.com/CourtHive/competition-factory/issues/7189)) ([485db00](https://github.com/CourtHive/competition-factory/commit/485db004f7f873ba524a977f85329514f42462a9))
+* **outcome:** withdraw an exit award when a linked winner leaves ([#7176](https://github.com/CourtHive/competition-factory/issues/7176)) ([dc44bb5](https://github.com/CourtHive/competition-factory/commit/dc44bb58d599c84dc7a0ecdb37c825e7f41c5d39))
+* **scoring:** break a level TEAM tie by the directives its tie format lists ([#7193](https://github.com/CourtHive/competition-factory/issues/7193)) ([57b10c7](https://github.com/CourtHive/competition-factory/commit/57b10c7ec5f59debc1a3e6f9aceaf5a12441eb89))
+* **scoring:** omit absent set tiebreak scores with copying off ([#7180](https://github.com/CourtHive/competition-factory/issues/7180)) ([f02f7d2](https://github.com/CourtHive/competition-factory/commit/f02f7d2d61d73d723c84827b6622bfc3f46cb679))
+* **tally:** a BYE is not a meeting a team is expected to play ([#7172](https://github.com/CourtHive/competition-factory/issues/7172)) ([b4f77d1](https://github.com/CourtHive/competition-factory/commit/b4f77d17da5dfa94147e645f8adfed7a2e519e82))
+* **team:** omit empty fields on stored dual sides ([#7183](https://github.com/CourtHive/competition-factory/issues/7183)) ([77b461b](https://github.com/CourtHive/competition-factory/commit/77b461b8a0f7f6a6469b7c493ac9ef78c1df9f48))
+
+
+### Performance
+
+* **outcome:** give a double exit a winner without repeating a carried award ([#7178](https://github.com/CourtHive/competition-factory/issues/7178)) ([828c1d8](https://github.com/CourtHive/competition-factory/commit/828c1d83b321238cbcf01d3cba7eaa0245e88b09))
+* **outcome:** plan linked arrivals and terminal carry awards ([#7158](https://github.com/CourtHive/competition-factory/issues/7158)) ([2a26aa6](https://github.com/CourtHive/competition-factory/commit/2a26aa6ec673e9e15b9efd4a62eb2cbd73617603))
+* **outcome:** plan repeat winners, standalone lines and lucky draw double exits ([#7167](https://github.com/CourtHive/competition-factory/issues/7167)) ([1de3afa](https://github.com/CourtHive/competition-factory/commit/1de3afaf98642ead560a590c8ccc4a13cdae43cd))
+* **outcome:** retract produced double exits through BYEs and standing awards ([#7175](https://github.com/CourtHive/competition-factory/issues/7175)) ([240f9a6](https://github.com/CourtHive/competition-factory/commit/240f9a671e54d20faf72e5ec885e5d9e393eba17))
+* **outcome:** withdraw an awarded exit when a winner replaces it ([#7179](https://github.com/CourtHive/competition-factory/issues/7179)) ([6ea4080](https://github.com/CourtHive/competition-factory/commit/6ea4080fa3fe138f057c3d7f04fee1321f15afc9))
+
 ## [8.5.0](https://github.com/CourtHive/competition-factory/compare/v8.4.0...v8.5.0) (2026-12-18)
 
 
