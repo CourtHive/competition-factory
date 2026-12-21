@@ -874,10 +874,13 @@ function forwardClaim(draw: ClaimDraw, receiver: Receiver, winnerMatchUp: Hydrat
     previous: original?.previousMatchUpStatus ?? (relay ? feed.previous : result.status),
     ...(relay && { originId: original?.sourceMatchUpId ?? feed.originId ?? feed.feeder.matchUpId }),
     position,
+    // An award advances a real winner even if nobody arrived on the
+    // exiting side. A BYE relay or a reservation supplies no such origin.
     awarded:
+      result.onward?.kind === 'entrant' &&
       !!result.winner &&
-      ((result.status !== feeder.matchUpStatus && feed.claim.kind === 'exit' && !!feed.claim.participantId) ||
-        (receiver.peer.kind === 'exit' && !!receiver.peer.participantId && feed.claim.kind === 'entrant')),
+      result.winner !== feeder.winningSide &&
+      (result.status === WALKOVER || result.status === DEFAULTED),
     claim: result.onward!,
   };
 }
