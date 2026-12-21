@@ -10,11 +10,11 @@ import { findStructure } from '@Acquire/findStructure';
 import { isAnyExit } from '@Validators/isExit';
 
 // constants and types
-import { BYE, DEAD_RUBBER, TO_BE_PLAYED } from '@Constants/matchUpStatusConstants';
 import { DrawDefinition, Event, MatchUpStatusUnion, Tournament } from '@Types/tournamentTypes';
+import { BYE, DEAD_RUBBER, TO_BE_PLAYED } from '@Constants/matchUpStatusConstants';
 import type { MatchUpsMap, ResultType } from '@Types/factoryTypes';
-import { SUCCESS } from '@Constants/resultConstants';
 import type { HydratedMatchUp } from '@Types/hydrated';
+import { SUCCESS } from '@Constants/resultConstants';
 
 /**
  * A DECIDER IS PLAYED ONLY IF IT IS NEEDED, and says so when it is not.
@@ -181,7 +181,9 @@ export function reconcileDecider(args: DeciderArgs): ResultType {
     matchUpId: resolved.decider.matchUpId,
     removeWinningSide: true,
     context: 'reconcileDecider',
-    removeScore: true,
+    // An unplayed Decider can reopen on a correction. Resetting a
+    // score it never had would create empty score strings.
+    removeScore: resolved.decider.matchUpStatus !== DEAD_RUBBER || !!resolved.decider.score,
     matchUp: resolved.decider,
     tournamentRecord,
     drawDefinition,

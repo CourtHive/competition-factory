@@ -1,3 +1,4 @@
+import { feederReceiptKey, sideOfWinnerFeederKey } from '@Helpers/drawTopology/feederReceipts';
 import { collapseDoubleExitStatus } from '@Mutate/matchUps/matchUpStatus/sideExitProvenance';
 import { isPropagatedExit, isRecordedHere } from '@Helpers/drawTopology/sideExitProvenance';
 import { getDrawPositionSideNumber } from '@Query/matchUps/getDrawPositionSides';
@@ -127,8 +128,9 @@ function supportedExit(draw: ClaimDraw, receiver: HydratedMatchUp, side: number,
     { [DOUBLE_DEFAULT]: DEFAULTED, [DOUBLE_WALKOVER]: WALKOVER, [RETIRED]: WALKOVER }[prior ?? ''] ?? prior;
   if (effective !== receiver.matchUpStatus) return false;
   const donorMatch = draw.inContextDrawMatchUps.find((m) => m.matchUpId === mark.sourceMatchUpId);
-  const domestic = double && donorMatch?.structureId === receiver.structureId;
-  const origin = exitOriginLanding(draw, receiver, side, domestic ? 'winner' : 'loser');
+  const viaWinner =
+    double && (donorMatch?.structureId === receiver.structureId || donorMatch?.winnerMatchUpId === receiver.matchUpId);
+  const origin = exitOriginLanding(draw, receiver, side, viaWinner ? 'winner' : 'loser');
   if (!origin) return false;
   const carrier = receiver.sides?.find((s) => s.sideNumber === side);
   const { donor } = origin;
@@ -302,6 +304,11 @@ function receivedSide(draw: ClaimDraw, feed: Feed, positions: number[]) {
     });
   if (bound) return bound;
   if (feed.linked) return undefined;
+  if (match.feedRound && !match.hasFedDrawPosition) {
+    const structure = findStructure({ drawDefinition: draw.drawDefinition, structureId: match.structureId }).structure;
+    const key = feederReceiptKey('winner', feeder.structureId, feeder.matchUpId);
+    return structure && sideOfWinnerFeederKey(key, match, structure, draw.drawDefinition);
+  }
   const feeders = draw.inContextDrawMatchUps.filter(
     (m) => m.winnerMatchUpId === match.matchUpId && m.structureId === match.structureId,
   );
@@ -447,8 +454,9 @@ export function crossStructurePosition(
   }).positionAssignments;
   const own = seats.filter((a) => a.participantId === participantId);
   if (
-    next.matchUpStatus !== TO_BE_PLAYED ||
-    next.sideExitProvenance ||
+    (next.matchUpStatus === TO_BE_PLAYED
+      ? !!next.sideExitProvenance
+      : !next.sideExitProvenance || (next.matchUpStatus !== WALKOVER && next.matchUpStatus !== DEFAULTED)) ||
     !own[0]?.drawPosition ||
     own.length !== 1 ||
     next.drawPositions?.some((p) =>

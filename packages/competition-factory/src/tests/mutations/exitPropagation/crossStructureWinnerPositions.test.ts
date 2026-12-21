@@ -5,8 +5,16 @@ import mocksEngine from '@Assemblies/engines/mock';
 import { expect, it, describe } from 'vitest';
 
 // constants
-import { BYE, COMPLETED, DEFAULTED, DOUBLE_WALKOVER, TO_BE_PLAYED, WALKOVER } from '@Constants/matchUpStatusConstants';
 import { DOUBLE_ELIMINATION } from '@Constants/drawDefinitionConstants';
+import {
+  BYE,
+  COMPLETED,
+  DEAD_RUBBER,
+  DEFAULTED,
+  DOUBLE_WALKOVER,
+  TO_BE_PLAYED,
+  WALKOVER,
+} from '@Constants/matchUpStatusConstants';
 
 const drawId = 'cross-structure';
 
@@ -229,7 +237,7 @@ describe('census reproductions — cross-structure advancement never refuses ove
         ['Main', 3, 1, { matchUpStatus: 'WALKOVER', winningSide: 1 }],
         ['Main', 3, 1, { winningSide: 2 }],
       ],
-      reaches: [{ after: 4, statuses: { 'Main|4|1': WALKOVER, 'Decider|1|1': BYE } }],
+      reaches: [{ after: 4, statuses: { 'Main|4|1': WALKOVER, 'Decider|1|1': DEAD_RUBBER } }],
     },
     {
       name: 'census 9100555 — Backdraw semifinal winner advances through a BYE into the Main final',

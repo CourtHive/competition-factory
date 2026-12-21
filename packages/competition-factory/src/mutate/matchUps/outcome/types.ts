@@ -552,8 +552,6 @@ export type DirectionPlan = {
   converged?: {
     matchUpId: string;
     matchUpStatus: MatchUpStatusUnion;
-    /** what that double exit then sends on, where it is planned as that matchUp's own call (`convergedOnward`) */
-    onward?: OutcomeOp[];
   };
   /** the loser stands in `matchUpId` (`arrives`), or must not (a first-match-loser feed with prior wins) */
   loser?: {
@@ -568,8 +566,6 @@ export type DirectionPlan = {
     exit?: MatchUpStatusUnion;
     /** the double exit the carried exit makes where an exit already stands */
     converged?: MatchUpStatusUnion;
-    /** what that double exit then sends on, where it is planned as the landing's own call (`convergedOnward`) */
-    onward?: OutcomeOp[];
     /** the exit the loser carries past a matchUp already decided for their seat, onward */
     carriedPast?: MatchUpStatusUnion;
     /**
@@ -743,9 +739,6 @@ export type RebuildView = (
 /** A fresh private cursor rooted at this planning call's entry; the supplied prefix is folded once. */
 export type ProjectOutcome = (prefix: OutcomeOp[]) => WorkingView | undefined;
 
-/** Another matchUp's own call, once `prefix` is folded: what v1's recursion plans there (`setMatchUpState` called again). */
-export type NestedCall = (prefix: OutcomeOp[], request: OutcomeRequest) => PlanArgs | undefined;
-
 /**
  * Another matchUp of the draw read as a double exit's call at `matchUpStatus`, once `prefix` is folded: a converged
  * landing's own targets as v1 reads them after its writes (`serveConvergedLoserLink`'s refresh), and that cursor.
@@ -778,7 +771,6 @@ export type PlanArgs = {
   project?: ProjectOutcome;
   /** A converged landing's view on the cursor (1b, L2). */
   landing?: LandingView;
-  nested?: NestedCall;
   /** RECORDED: v1's whole write for the call, read on a copy of the record (`plan/recordedCall.ts`). */
   recordWhole?: () => { ops: OutcomeOp[]; written: ResultType } | undefined;
   /** the dual's call a deciding line makes */
