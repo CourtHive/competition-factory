@@ -49,6 +49,8 @@ overrides:
   webpackbar: '7.0.0'
   fast-uri: '^4.0.0'
   brace-expansion: '>=5.0.12'
+  parse5@7: '>=8.1.1' # GHSA-wp8c-jm64-5g84 (DoS through incorrect low-surrogate pairing), >=7.0.0 <8.1.1.
+  #                    Requested as ^7 by cheerio and its adapters in the docs build only.
   js-yaml@4: '>=4.3.2' # GHSA-2883-xcg3-v3hh (CPU DoS). The `@4` selector scopes which requests
   #                      are rewritten, not a ceiling — the open floor lands on 5.x, which the
   #                      advisory does not cover.
