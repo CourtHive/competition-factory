@@ -1,15 +1,17 @@
-import { objectGraph, sortedJson, storedGraph } from '@Tests/testHarness/outcome/objectGraph';
+import { objectGraph, sortedJson, storedGraph, storedRecord } from '@Tests/testHarness/outcome/objectGraph';
 import { withoutWinnerArrivals } from '@Tests/testHarness/outcome/withoutWinnerArrivals';
 import { deleteNotices, setSubscriptions } from '@Global/state/globalState';
+import { toBePlayed } from '@Fixtures/scoring/outcomes/toBePlayed';
 import { afterEach, expect, it, vi } from 'vitest';
 import mocksEngine from '@Assemblies/engines/mock';
 import tournamentEngine from '@Engines/syncEngine';
 import { setClock } from '@Tools/clock';
 
-// constants
+// constants and types
 import { DOUBLE_DEFAULT, DOUBLE_WALKOVER, DEFAULTED, WALKOVER, RETIRED } from '@Constants/matchUpStatusConstants';
 import { POLICY_TYPE_PROGRESSION } from '@Constants/policyConstants';
 import { topicConstants } from '@Constants/topicConstants';
+import type { Tournament } from '@Types/tournamentTypes';
 import {
   FIRST_ROUND_LOSER_CONSOLATION,
   MODIFIED_FEED_IN_CHAMPIONSHIP,
@@ -25,7 +27,8 @@ import {
  * chain this way.
  *
  * Each call is played twice from one prepared record: planned, and with the chained award withheld, so the call is
- * read off the old writer's run on a copy of the record. Both leave the same stored record, whatever order its keys
+ * read off the old writer's run on a copy of the record. The South crossing has its own expectations below.
+ * Otherwise both leave the same stored record, whatever order its keys
  * were written in, the same return and the same notices on every topic, compared as object graphs; where the call's own
  * loser carries an exit across a link the notices are compared by value within each topic's batch. The planned call
  * makes no recording.
@@ -69,7 +72,56 @@ afterEach(() => {
 const drawId = 'chained-award';
 const counts = { planned: 0, relayed: 0 };
 
-function play(prepared: any, params: any, withheld: boolean) {
+// In OLYMPIC a carried exit meets another pending exit in South.
+// Build the expected graph on a detached copy of the recorded arm. Pin the
+// two recipient IDs so a blank, timestamp or missing notice elsewhere fails.
+function southCrossing(record: Tournament, notices: [string, unknown, string][], prior: string) {
+  const structures = record.events![0].drawDefinitions![0].structures!;
+  const south = structures.find((s) => s.structureName === 'South')!;
+  const west = structures.find((s) => s.structureName === 'West')!;
+  if (!('matchUps' in south)) throw new Error('South must be a knockout structure');
+  const at = (round: number) => south.matchUps!.find((m) => m.roundNumber === round && m.roundPosition === 1)!;
+  const first = at(1);
+  const final = at(2);
+  const blank = { scoreStringSide1: '', scoreStringSide2: '' };
+  const resets = [first, ...(final.matchUpStatus === WALKOVER ? [final] : [])];
+  for (const m of resets) {
+    expect(m.score).toStrictEqual(blank);
+    delete m.score;
+  }
+  const before = '2026-10-25T00:00:00.000Z';
+  const now = '2026-10-25T00:01:00.000Z';
+  expect(final.schedule!.scoredTime).toBe(before);
+  final.schedule!.scoredTime = now;
+  for (const notice of notices) {
+    const [topic, , json] = notice;
+    const context = topic === topicConstants.UPDATE_INCONTEXT_MATCHUP;
+    let items = JSON.parse(json, (_, value) => {
+      if (value?.score && resets.some((m) => m.matchUpId === value.matchUpId)) {
+        expect(value.score).toStrictEqual(context ? {} : blank);
+        delete value.score;
+      }
+      if (value?.matchUpId === final.matchUpId && value.schedule?.scoredTime === before)
+        value.schedule.scoredTime = now;
+      return value;
+    });
+    if (topic === topicConstants.MODIFY_DRAW_DEFINITION) {
+      expect(items[0].structureId).toBe(west.structureId);
+      items[0].structureId = south.structureId;
+    }
+    // Dropping a reset on a standing walkover leaves its visible result unchanged.
+    if (context && prior === WALKOVER) {
+      const kept = items.filter(
+        (item: { inContextMatchUp: { matchUpId: string } }) => item.inContextMatchUp.matchUpId !== final.matchUpId,
+      );
+      expect(kept).toHaveLength(items.length - 1);
+      items = kept;
+    }
+    notice[2] = JSON.stringify(items);
+  }
+}
+
+function play(prepared: any, params: any, withheld: boolean, southPrior?: string) {
   setSubscriptions({ subscriptions: {} });
   expect(tournamentEngine.setState(structuredClone(prepared)).success).toEqual(true);
   deleteNotices();
@@ -87,9 +139,11 @@ function play(prepared: any, params: any, withheld: boolean) {
   planner.recordings = 0;
   const { stack, ...result } = tournamentEngine.setMatchUpStatus(structuredClone(params)) as any;
   planner.withheld = false;
+  const copy = southPrior && structuredClone([toBePlayed.score, storedRecord(), result] as const);
+  if (copy) southCrossing(copy[1], notices, southPrior);
   return {
-    record: sortedJson(tournamentEngine.getTournament().tournamentRecord),
-    graph: storedGraph(result),
+    record: sortedJson(copy ? copy[1] : tournamentEngine.getTournament().tournamentRecord),
+    graph: copy ? objectGraph(copy) : storedGraph(result),
     arrayStack: Array.isArray(stack),
     recordings: planner.recordings,
     notices,
@@ -121,12 +175,20 @@ const byTopicAndValue = (notices: [string, unknown, string][]) =>
   notices.map(([topic, , json]) => [topic, (JSON.parse(json) as unknown[]).map((item) => sortedJson(item)).sort()]);
 
 function compareCall(prepared: any, params: any, context: string) {
-  const read = withoutWinnerArrivals(() => play(prepared, params, true));
+  const carried = !!params.propagateExitStatus && [WALKOVER, DEFAULTED].includes(params.outcome.matchUpStatus);
+  const draw = prepared.events[0].drawDefinitions[0];
+  const south =
+    carried &&
+    draw.drawType === OLYMPIC &&
+    draw.structures.find((s: { structureName: string }) => s.structureName === 'South');
+  const prior = south
+    ? south.matchUps.find((m: { roundNumber: number }) => m.roundNumber === 2).matchUpStatus
+    : undefined;
+  const read = withoutWinnerArrivals(() => play(prepared, params, true, prior));
   const own = play(prepared, params, false);
   expect(own.result, context).toEqual(read.result);
   expect(own.arrayStack, context).toEqual(read.arrayStack);
   expect(own.record === read.record, context).toEqual(true);
-  const carried = !!params.propagateExitStatus && [WALKOVER, DEFAULTED].includes(params.outcome.matchUpStatus);
   if (carried) expect(byTopicAndValue(own.notices), context).toEqual(byTopicAndValue(read.notices));
   else expect(own.notices, context).toStrictEqual(read.notices);
   expect(own.graph, context).toStrictEqual(read.graph);
