@@ -13,6 +13,7 @@ import { checkScoreHasValue } from '@Scoring/analysis/checkScoreHasValue';
 import { relabelKeepsReservation } from './plan/standingReservation';
 import { doubleExitSeatOps, keptOutByeChain } from './plan/byeChain';
 import { settledWinnerReentry } from './plan/settledWinnerReentry';
+import { directedPath, withdrawnClaims } from './plan/withdrawal';
 import { isAnyExit, isDoubleExit } from '@Validators/isExit';
 import { convergedReason } from './plan/carriedConvergence';
 import { replacementAfterExit } from './plan/replacedExit';
@@ -22,8 +23,6 @@ import { withFinishingOrder } from './finishingOrderOps';
 import { relabelledLoserElsewhere } from './direction';
 import { holdsPosition } from './plan/placementClaims';
 import { pendingExitOps } from './plan/pendingExit';
-import { withdrawnClaims } from './plan/withdrawal';
-import { directedPath } from './plan/directedPath';
 import {
   APPLY_VALUES,
   CLEAR_SCORE,
@@ -92,6 +91,7 @@ import {
   linkedWinnerStamp,
   producedLoserArrivalOps,
   arrivalReturnOps,
+  emptyScore,
   planDoubleExitArrivals,
   planWinnerArrivals,
   repeatedLoserArrival,
@@ -382,7 +382,7 @@ function resultToDoubleExit(args: PlanArgs): OutcomePlan {
     project: args.project ? (prefix) => args.project?.([...removal, undecided, ...prefix]) : undefined,
   };
   const original = planOps(next);
-  const produced = original.abstain === 'exit' ? (reenterFinalPaths(next, removal) ?? original) : original;
+  const produced = original.abstain === 'exit' ? (reenterPaths(next, removal) ?? original) : original;
   if (!produced.ops) return produced;
   // When the vacancy becomes a BYE the BYE writer names the dual's keyed notice.
   for (const op of departing) {
@@ -440,8 +440,7 @@ function changedPath(args: PlanArgs): OutcomePlan | undefined {
   const path = changesWinner(view, route, write) ? directedPath(view, request.matchUpId) : undefined;
   if (!path) return undefined;
   const exiting = isAnyExit(write?.matchUpStatus);
-  if (exiting && (path.levels.some(({ carrier }) => carrier) || heldByeCarryWithdrawal(view, request.matchUpId)))
-    return { abstain: 'cascade' };
+  if (exiting && (path.carrier || heldByeCarryWithdrawal(view, request.matchUpId))) return { abstain: 'cascade' };
   const removing = resultRemovalReason(view, carryOf(args));
   if (removing) return { abstain: removing };
   const removal = withPendingCarry(view, carryOf(args), () => removalOps(view, request.matchUpId));
@@ -572,11 +571,11 @@ function switchedExit(args: PlanArgs): OutcomePlan | undefined {
 // When a directed result is removed, both claims must be proved on
 // the draw with those seats vacated. Certify the combined program on
 // the original record. The intermediate undecided state is never written.
-function reenterFinalPaths(args: PlanArgs, removal: OutcomeOp[], before?: OutcomeView) {
-  if (args.view.drawType !== DOUBLE_ELIMINATION || args.view.isTeam || args.view.line) return undefined;
+function reenterPaths(args: PlanArgs, removal: OutcomeOp[], before?: OutcomeView) {
+  if ((!before && args.view.drawType !== DOUBLE_ELIMINATION) || args.view.isTeam || args.view.line) return undefined;
   const settles = (tail: OutcomeOp[]) => args.settles?.([...removal, ...tail]) ?? false;
   const next = { ...args, drawDefinition: args.view.drawDefinition, settles };
-  if (args.route === DOUBLE_EXIT) return firstDoubleExit(next);
+  if (args.route === DOUBLE_EXIT) return firstDoubleExit(next, before);
   const arrivals = planWinnerArrivals(next, before);
   if (!arrivals || !releaseUnneededBye(args, removal, arrivals)) return undefined;
   return firstResultProgram(next, arrivals, 'direction', before);
@@ -641,23 +640,31 @@ function previousClaims(args: PlanArgs) {
   return withdrawnClaims(args);
 }
 
-function redirectedWinner(args: PlanArgs): OutcomePlan | undefined {
+// A held loser seat is the actual participant the earlier result sent.
+// Standing reservations and unrelated, already played results stay out.
+function heldLoser({ view, route, request, write }: PlanArgs) {
+  const { targets, existing, draw } = view;
+  if (!existing.winningSide || !targets.loserTargetSeat?.participantId || targets.loserMatchUpStatus === TO_BE_PLAYED)
+    return false;
+  if (view.group || draw.tallied || draw.winRatio || view.activeDownstream || targets.byeTarget || !write) return false;
+  if (route !== REMOVE_DIRECTED) return route === 'winner' || route === RESULT_TO_DOUBLE_EXIT;
+  const { score: _score, ...result } = request;
+  return write.matchUpStatus === TO_BE_PLAYED && !write.winningSide && bareResultRequest(result);
+}
+
+function redirectedResult(args: PlanArgs, reason: AbstainReason): OutcomePlan | undefined {
   const { view, route, request } = args;
-  if (
-    route !== 'winner' ||
-    view.drawType !== DOUBLE_ELIMINATION ||
-    view.isTeam ||
-    view.line ||
-    !view.draw.storesEdges ||
-    !request.matchUpId
-  )
-    return undefined;
+  if (view.isTeam || view.line || !view.draw.storesEdges || !request.matchUpId) return;
+  const finalPaths = view.drawType === DOUBLE_ELIMINATION;
+  if (finalPaths ? route !== 'winner' : reason !== 'cascade' || !heldLoser(args)) return;
   if (view.existing.hasSideExitProvenance) {
-    if (view.activeDownstream || !repeatsAward(args)) return undefined;
+    if (!finalPaths || view.activeDownstream || !repeatsAward(args)) return;
     return firstResultProgram(args, [], 'direction');
   }
-  const removal = previousClaims(args);
-  if (!removal?.length) return undefined;
+  const removal = finalPaths ? previousClaims(args) : withdrawnClaims(args);
+  if (!removal?.length) return;
+  if (route === REMOVE_DIRECTED) return firstResultProgram(args, removal, 'local', view);
+  const nextRoute = route === RESULT_TO_DOUBLE_EXIT ? DOUBLE_EXIT : 'winner';
   const prefix: OutcomeOp[] = [
     ...removal,
     {
@@ -668,10 +675,10 @@ function redirectedWinner(args: PlanArgs): OutcomePlan | undefined {
       initializesScore: true,
     },
   ];
-  const after = args.rebuild?.(prefix, route);
+  const after = args.rebuild?.(prefix, nextRoute);
   if (!after) return undefined;
-  const next = reenterFinalPaths(
-    { ...args, ...after, project: (tail) => args.project?.([...prefix, ...tail]) },
+  const next = reenterPaths(
+    { ...args, ...after, route: nextRoute, project: (tail) => args.project?.([...prefix, ...tail]) },
     removal,
     view,
   );
@@ -716,7 +723,7 @@ function enteredPlan(args: PlanArgs): OutcomePlan {
   return arrivals ? (firstResultProgram(args, arrivals, 'direction') ?? plan) : plan;
 }
 
-function firstDoubleExit(args: PlanArgs): OutcomePlan | undefined {
+function firstDoubleExit(args: PlanArgs, before?: OutcomeView): OutcomePlan | undefined {
   const { request, view, write, drawDefinition } = args;
   if (!write || !drawDefinition || !request.matchUpId || !view.targets.source.structureId) return undefined;
   // Some entry points submit a pair of empty score strings with a first double exit.
@@ -729,7 +736,7 @@ function firstDoubleExit(args: PlanArgs): OutcomePlan | undefined {
   }
   const arrivals = planDoubleExitArrivals(args);
   if (!arrivals) return undefined;
-  return firstResultProgram(args, arrivals, 'local');
+  return firstResultProgram(args, arrivals, 'local', before);
 }
 
 export function planOutcome(args: PlanArgs): OutcomePlan {
@@ -808,7 +815,7 @@ function recordedWhole(args: PlanArgs, plan: OutcomePlan): OutcomePlan {
     if (planned) return planned;
   }
   if (!plan.ops && (plan.abstain === 'exit' || plan.abstain === 'cascade' || plan.abstain === 'provenance')) {
-    const redirected = redirectedWinner(args);
+    const redirected = redirectedResult(args, plan.abstain);
     if (redirected) return redirected;
   }
   const recorded = args.recordWhole?.();
@@ -1092,6 +1099,13 @@ function firstResultProgram(
     { op: 'stampUpdatedAt', entity: 'drawDefinition', id: drawDefinition.drawId },
   ];
   for (const op of ops) {
+    if (before?.existing.winningSide && view.drawType !== DOUBLE_ELIMINATION) {
+      if (op.op === 'assignBye') op.omitsParticipant = true;
+      // Seating the winner completes a pending award. Its old reset
+      // strings cannot describe the result just awarded.
+      if (op.op === 'setMatchUpDrawPositions' && op.awardedSide && emptyScore(indexed(view, op.matchUpId)))
+        op.clearsScore = true;
+    }
     if (op.op === 'setMatchUpResult' || op.op === 'mergeSideExitProvenance' || op.op === 'setMatchUpDrawPositions')
       op.omitUndefinedResultKeys = true;
     // A played score survives a re-entry unless this result asks to reset it.

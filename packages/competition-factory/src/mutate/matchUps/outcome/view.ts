@@ -323,6 +323,15 @@ function carriesExitFrom(matchUp?: HydratedMatchUp, sourceMatchUpId?: string): b
   );
 }
 
+// A self receipt records a director's decision. A result produced
+// by an upstream exit cannot change that donor's choice on re-entry.
+function ownsLinkedLoser(source: MatchUp, target: HydratedMatchUp, matches?: HydratedMatchUp[]) {
+  if (Object.values(source.sideExitProvenance ?? {}).some((r) => r.sourceMatchUpId !== source.matchUpId)) return false;
+  const held = matches?.find((m) => m.matchUpId === source.matchUpId);
+  const loser = held?.sides?.find((s) => s.sideNumber === 3 - source.winningSide!)?.participantId;
+  return !!loser && target.sides?.some((s) => s.participantId === loser);
+}
+
 // A repeated exit can change its own carry without changing the winner.
 // Read the receipt, including a carry that passed through a BYE. A final
 // sends both players to its Decider on loss count alone.
@@ -333,7 +342,7 @@ function repeatedCarry(
   draw: DrawDefinition,
   team: boolean,
 ) {
-  if (draw.drawType !== DOUBLE_ELIMINATION || team) return;
+  if (team) return;
   const { matchUpStatus, winningSide, flags } = request;
   if (!winningSide || source.winningSide !== winningSide || source.matchUpStatus !== matchUpStatus) return;
   if (matchUpStatus !== WALKOVER && matchUpStatus !== DEFAULTED && matchUpStatus !== RETIRED) return;
@@ -346,6 +355,7 @@ function repeatedCarry(
     return;
   const target = matches?.find((m) => m.matchUpId === source.loserMatchUpId);
   if (!target) return;
+  if (draw.drawType !== DOUBLE_ELIMINATION && !ownsLinkedLoser(source, target, matches)) return;
   const receipt = Object.values(target.sideExitProvenance ?? {}).find((r) => r.sourceMatchUpId === source.matchUpId);
   const label = matchUpStatus === RETIRED ? WALKOVER : matchUpStatus;
   if (receipt && (carriedExitStatus(receipt) !== label || receipt.previousMatchUpStatus !== matchUpStatus)) return;
