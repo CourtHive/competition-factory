@@ -16,6 +16,7 @@ import {
   DEFAULTED,
   DOUBLE_DEFAULT,
   DOUBLE_WALKOVER,
+  RETIRED,
   TO_BE_PLAYED,
   WALKOVER,
 } from '@Constants/matchUpStatusConstants';
@@ -192,4 +193,118 @@ it('reconciling a semifinal correction never resets a score on the unplayed Deci
   deciderStatus(DEAD_RUBBER);
   play(semifinal, { winningSide: 1 });
   deciderStatus(TO_BE_PLAYED);
+});
+
+it('takes back the opponent’s two automatic advances but keeps the unrelated default', () => {
+  mocks.generateTournamentRecord({
+    drawProfiles: [{ drawType: DOUBLE_ELIMINATION, drawSize: 8, drawId }],
+    nonRandom: 7001,
+    setState: true,
+  });
+  const donor = match('Main', 1, 3).matchUpId;
+  play(match('Main', 1, 1).matchUpId, { winningSide: 1 });
+  play(match('Main', 1, 2).matchUpId, { winningSide: 2 });
+  play(match('Main', 1, 4).matchUpId, { winningSide: 2 });
+  const other = match('Main', 2).matchUpId;
+  play(other, { winningSide: 1, matchUpStatus: DEFAULTED });
+  play(donor, { winningSide: 2, matchUpStatus: WALKOVER });
+  expect(match('Backdraw', 3).drawPositions).toEqual([5]);
+  const recorder = vi.spyOn(recording, 'recordWholeCall');
+  play(donor, { winningSide: 1 }, false);
+  expect(recorder).not.toHaveBeenCalled();
+  expect(match('Backdraw', 1).matchUpStatus).toBe(TO_BE_PLAYED);
+  const waiting = match('Backdraw', 2);
+  expect(waiting.matchUpStatus).toBe(DEFAULTED);
+  expect(waiting.drawPositions).toEqual([2]);
+  expect(Object.hasOwn(waiting, 'winningSide')).toBe(false);
+  expect(Object.values(waiting.sideExitProvenance!)).toEqual([expect.objectContaining({ sourceMatchUpId: other })]);
+  expect(match('Backdraw', 3).drawPositions).toEqual([]);
+});
+
+it('repeating an awarded result preserves its incoming receipt even with propagation off', () => {
+  mocks.generateTournamentRecord({
+    drawProfiles: [{ drawType: DOUBLE_ELIMINATION, drawSize: 8, drawId }],
+    nonRandom: 7001,
+    setState: true,
+  });
+  play(match('Main', 1, 1).matchUpId, { winningSide: 1 });
+  play(match('Main', 1, 2).matchUpId, { winningSide: 1, matchUpStatus: WALKOVER });
+  const award = match('Backdraw', 1, 2);
+  const receipt = structuredClone(award.sideExitProvenance);
+  expect(receipt).toBeDefined();
+  const recorder = vi.spyOn(recording, 'recordWholeCall');
+  play(award.matchUpId, { winningSide: 1, matchUpStatus: WALKOVER }, false);
+  expect(recorder).not.toHaveBeenCalled();
+  expect(match('Backdraw', 1, 2).sideExitProvenance).toStrictEqual(receipt);
+});
+
+it('withdraws both final arrivals before a correction leaves a lone champion', () => {
+  mocks.generateTournamentRecord({
+    drawProfiles: [{ drawType: DOUBLE_ELIMINATION, drawSize: 8, participantsCount: 4, drawId }],
+    nonRandom: 7001,
+    setState: true,
+  });
+  play(match('Main', 2).matchUpId, { winningSide: 2, matchUpStatus: DEFAULTED });
+  play(match('Main', 2, 2).matchUpId, { winningSide: 1, matchUpStatus: WALKOVER });
+  const donor = match('Main', 3).matchUpId;
+  play(donor, { winningSide: 1 });
+  expect(match('Main', 4).drawPositions).toHaveLength(2);
+  const recorder = vi.spyOn(recording, 'recordWholeCall');
+  play(donor, { winningSide: 1, matchUpStatus: DEFAULTED });
+  expect(recorder).not.toHaveBeenCalled();
+  expect(match('Backdraw', 4).matchUpStatus).toBe(DOUBLE_WALKOVER);
+  expect(match('Main', 4).drawPositions).toHaveLength(1);
+  const seated = deciderStatus(DEAD_RUBBER);
+  expect(seated.filter((s) => s.participantId)).toHaveLength(1);
+  expect(seated.some((s) => s.bye)).toBe(false);
+});
+
+it('keeps the standing Decider BYE when a Backdraw correction changes the champion', () => {
+  mocks.generateTournamentRecord({
+    drawProfiles: [{ drawType: DOUBLE_ELIMINATION, drawSize: 8, participantsCount: 4, drawId }],
+    nonRandom: 7001,
+    setState: true,
+  });
+  play(match('Main', 2).matchUpId, { winningSide: 2 });
+  play(match('Main', 2, 2).matchUpId, { winningSide: 1 });
+  play(match('Main', 3).matchUpId, { matchUpStatus: DOUBLE_DEFAULT });
+  const donor = match('Backdraw', 3).matchUpId;
+  play(donor, { winningSide: 2 });
+  const before = deciderStatus(BYE);
+  const held = before.find((s) => s.bye)?.drawPosition;
+  expect(held).toBeDefined();
+  const recorder = vi.spyOn(recording, 'recordWholeCall');
+  play(donor, { winningSide: 1 });
+  expect(recorder).not.toHaveBeenCalled();
+  const after = deciderStatus(BYE);
+  expect(after.find((s) => s.bye)?.drawPosition).toEqual(held);
+  expect(after.find((s) => s.participantId)?.participantId).not.toBe(
+    before.find((s) => s.participantId)?.participantId,
+  );
+});
+
+it('resets played points when a retirement becomes an uncarried walkover', () => {
+  mocks.generateTournamentRecord({
+    drawProfiles: [{ drawType: DOUBLE_ELIMINATION, drawSize: 8, drawId }],
+    nonRandom: 7001,
+    setState: true,
+  });
+  play(match('Main', 1, 3).matchUpId, { winningSide: 1, matchUpStatus: WALKOVER });
+  const matchUpId = match('Main', 1, 4).matchUpId;
+  const score = { sets: [{ side1Score: 6, side2Score: 3 }], scoreStringSide1: '6-3', scoreStringSide2: '3-6' };
+  expect(
+    engine.setMatchUpStatus({
+      drawId,
+      matchUpId,
+      outcome: { winningSide: 1, matchUpStatus: RETIRED, score },
+      propagateExitStatus: false,
+    }).success,
+  ).toBe(true);
+  expect(drawInvariants(storedRecord())).toEqual([]);
+  expect(match('Main', 1, 4).score?.scoreStringSide1).toBe('6-3');
+  const recorder = vi.spyOn(recording, 'recordWholeCall');
+  play(matchUpId, { winningSide: 1, matchUpStatus: WALKOVER }, false);
+  expect(recorder).not.toHaveBeenCalled();
+  expect(Object.hasOwn(match('Main', 1, 4), 'score')).toBe(false);
+  expect(match('Backdraw', 1).matchUpStatus).toBe(WALKOVER);
 });

@@ -20,8 +20,9 @@ import { groupTally, writtenLine } from './plan/tallyOps';
 import { heldLoserByeClaims } from './plan/heldLoserBye';
 import { withFinishingOrder } from './finishingOrderOps';
 import { relabelledLoserElsewhere } from './direction';
+import { holdsPosition } from './plan/placementClaims';
 import { pendingExitOps } from './plan/pendingExit';
-import { awardedFinal } from './plan/awardedFinal';
+import { withdrawnClaims } from './plan/withdrawal';
 import { directedPath } from './plan/directedPath';
 import {
   APPLY_VALUES,
@@ -102,7 +103,7 @@ import {
 } from './plan/directionOps';
 
 // constants and types
-import { ABANDONED, DEFAULTED, IN_PROGRESS, TO_BE_PLAYED, WALKOVER } from '@Constants/matchUpStatusConstants';
+import { ABANDONED, BYE, DEFAULTED, IN_PROGRESS, TO_BE_PLAYED, WALKOVER } from '@Constants/matchUpStatusConstants';
 import { DOUBLE_ELIMINATION, LUCKY_DRAW } from '@Constants/drawDefinitionConstants';
 import type { DrawDefinition, Score } from '@Types/tournamentTypes';
 import type { OutcomeOp } from './ops';
@@ -569,13 +570,73 @@ function switchedExit(args: PlanArgs): OutcomePlan | undefined {
 // When a directed result is removed, both claims must be proved on
 // the draw with those seats vacated. Certify the combined program on
 // the original record. The intermediate undecided state is never written.
-function reenterFinalPaths(args: PlanArgs, removal: OutcomeOp[]) {
+function reenterFinalPaths(args: PlanArgs, removal: OutcomeOp[], before?: OutcomeView) {
   if (args.view.drawType !== DOUBLE_ELIMINATION || args.view.isTeam || args.view.line) return undefined;
   const settles = (tail: OutcomeOp[]) => args.settles?.([...removal, ...tail]) ?? false;
   const next = { ...args, drawDefinition: args.view.drawDefinition, settles };
   if (args.route === DOUBLE_EXIT) return firstDoubleExit(next);
-  const arrivals = planWinnerArrivals(next);
-  return arrivals && firstResultProgram(next, arrivals, 'direction');
+  const arrivals = planWinnerArrivals(next, before);
+  if (!arrivals || !releaseUnneededBye(args, removal, arrivals)) return undefined;
+  return firstResultProgram(next, arrivals, 'direction', before);
+}
+
+// The champion can change without disturbing the Decider's existing BYE.
+// Only a reopened final with two actual players can now send a loser.
+function releaseUnneededBye({ view, project }: PlanArgs, removal: OutcomeOp[], arrivals: OutcomeOp[]) {
+  const final = view.inContextDrawMatchUps?.find((m) => m.winnerMatchUpId && m.winnerMatchUpId === m.loserMatchUpId);
+  const decider = indexed(view, final?.winnerMatchUpId);
+  if (!final || decider?.matchUpStatus !== BYE) return true;
+  const { structureId, matchUpId } = decider;
+  if (!removal.some((op) => op.op === 'clearPosition' && op.structureId === structureId)) return true;
+  if (arrivals.some((op) => op.op === 'assignPosition' && op.structureId === structureId)) return true;
+  const reopened = project?.(arrivals)?.inContextDrawMatchUps.find((m) => m.matchUpId === final.matchUpId);
+  const drawPosition = decider.sides?.find((s) => s.bye)?.drawPosition;
+  if (
+    !drawPosition ||
+    reopened?.matchUpStatus !== TO_BE_PLAYED ||
+    reopened.sides?.filter((s) => s.participantId).length !== 2
+  )
+    return false;
+  arrivals.push(
+    { op: 'withdrawBye', structureId, drawPosition, announcesAssignments: false },
+    { op: 'clearMatchUpBye', matchUpId, drawPosition },
+  );
+  return true;
+}
+
+// A repeated award in the Backdraw has no loser link. Its incoming exit
+// belongs to another result, and the winner still holds the earned seat.
+function repeatsAward({ view, request, write }: PlanArgs) {
+  const { existing, targets } = view;
+  const side = existing.winningSide as 1 | 2;
+  if (!side || targets.loserMatchUpId || !bareResultRequest(request)) return false;
+  const source = indexed(view, request.matchUpId);
+  const peer = indexed(view, targets.winnerMatchUpId);
+  if (
+    !source ||
+    existing.scoreHasValue ||
+    write?.winningSide !== side ||
+    write.matchUpStatus !== existing.matchUpStatus
+  )
+    return false;
+  return (
+    (write.matchUpStatus === WALKOVER || write.matchUpStatus === DEFAULTED) &&
+    source.sideExitProvenance?.[3 - side]?.matchUpStatus === write.matchUpStatus &&
+    !!view.retainedReceiptKey?.(source, 3 - side) &&
+    holdsPosition(peer, targets.sideParticipantIds[side], targets.sideDrawPositions[side])
+  );
+}
+
+function previousClaims(args: PlanArgs) {
+  const { view, request } = args;
+  const carry = carryOf(args);
+  const reason = resultRemovalReason(view, carry);
+  if (!reason) return withPendingCarry(view, carry, () => removalOps(view, request.matchUpId));
+  if (view.activeDownstream || view.group) return undefined;
+  if (reason === 'cascade') return withdrawnClaims(args);
+  if (!isDoubleExit(view.existing.matchUpStatus) || !view.draw.propagatesByeOnDoubleExit) return undefined;
+  if (!args.write?.winningSide || request.matchUpStatus || !bareResultRequest(request)) return undefined;
+  return withdrawnClaims(args);
 }
 
 function redirectedWinner(args: PlanArgs): OutcomePlan | undefined {
@@ -586,21 +647,31 @@ function redirectedWinner(args: PlanArgs): OutcomePlan | undefined {
     view.isTeam ||
     view.line ||
     !view.draw.storesEdges ||
-    !request.matchUpId ||
-    resultRemovalReason(view, carryOf(args))
+    !request.matchUpId
   )
     return undefined;
-  const removal = withPendingCarry(view, carryOf(args), () => removalOps(view, request.matchUpId));
-  if (!removal.length) return undefined;
+  if (view.existing.hasSideExitProvenance) {
+    if (view.activeDownstream || !repeatsAward(args)) return undefined;
+    return firstResultProgram(args, [], 'direction');
+  }
+  const removal = previousClaims(args);
+  if (!removal?.length) return undefined;
   const prefix: OutcomeOp[] = [
     ...removal,
-    { op: 'setMatchUpResult', matchUpId: request.matchUpId, matchUpStatus: TO_BE_PLAYED, removesWinningSide: true },
+    {
+      op: 'setMatchUpResult',
+      matchUpId: request.matchUpId,
+      matchUpStatus: TO_BE_PLAYED,
+      removesWinningSide: true,
+      initializesScore: true,
+    },
   ];
   const after = args.rebuild?.(prefix, route);
   if (!after) return undefined;
   const next = reenterFinalPaths(
     { ...args, ...after, project: (tail) => args.project?.([...prefix, ...tail]) },
     removal,
+    view,
   );
   return next?.ops ? { ...next, ops: [...removal, ...next.ops] } : undefined;
 }
@@ -609,7 +680,7 @@ function redirectedWinner(args: PlanArgs): OutcomePlan | undefined {
 function enteredPlan(args: PlanArgs): OutcomePlan {
   const plan = planOps(args);
   if (plan.abstain !== 'exit') return plan;
-  const existing = switchedExit(args) ?? awardedFinal(args) ?? pastDissolvedConvergence(args);
+  const existing = switchedExit(args) ?? pastDissolvedConvergence(args);
   if (existing) return existing;
   if (args.route === DOUBLE_EXIT) return firstDoubleExit(args) ?? plan;
   if (args.route !== 'winner' || !args.write || !args.drawDefinition) return plan;
@@ -706,7 +777,7 @@ function recordedWhole(args: PlanArgs, plan: OutcomePlan): OutcomePlan {
     const planned = args.teamLine?.(args, plan.abstain);
     if (planned) return planned;
   }
-  if (!plan.ops && (plan.abstain === 'exit' || plan.abstain === 'cascade')) {
+  if (!plan.ops && (plan.abstain === 'exit' || plan.abstain === 'cascade' || plan.abstain === 'provenance')) {
     const redirected = redirectedWinner(args);
     if (redirected) return redirected;
   }
@@ -970,6 +1041,7 @@ function firstResultProgram(
   args: PlanArgs,
   arrivals: OutcomeOp[],
   shape: 'direction' | 'local',
+  before?: OutcomeView,
 ): OutcomePlan | undefined {
   const { request, view, drawDefinition } = args;
   if (!drawDefinition || !args.write) return undefined;
@@ -991,6 +1063,9 @@ function firstResultProgram(
   ];
   for (const op of ops) {
     if (op.op === 'setMatchUpResult' || op.op === 'mergeSideExitProvenance') op.omitUndefinedResultKeys = true;
+    // A played score survives a re-entry unless this result asks to reset it.
+    if (op.op === 'setMatchUpResult' && op.matchUpId === id && resetsScore && before?.existing.scoreHasValue)
+      op.initializesScore = true;
     // The final's linked seats and status are explicit. No independent
     // carry is due on top of those assignments.
     if (

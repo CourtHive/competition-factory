@@ -449,6 +449,7 @@ export function linkedWinnerStamp(view: OutcomeView, placed: OutcomeOp[]): Outco
 }
 
 type Projection = {
+  before?: OutcomeView;
   draw: ClaimDraw;
   view: OutcomeView;
   source: Feed;
@@ -706,9 +707,15 @@ function addPairedReceipt(
 /** A directly submitted exit has an origin even when the opposite double
  * exit left a reserved position. An ordinary placement into two positions
  * does not itself decide a side. */
-function owesWinnerOrigin({ source }: Projection, { feed, positions, peer }: Receiver) {
+function owesWinnerOrigin({ source, before }: Projection, { feed, positions, peer }: Receiver) {
   const direct = feed.feeder.matchUpId === source.feeder.matchUpId;
-  if (positions.length === 1) return direct || feed.awarded;
+  if (positions.length === 1) {
+    if (direct || feed.awarded || !before) return direct || feed.awarded;
+    // A repeated award still names the same arriving feeder. Preserve its
+    // receipt even on a second automatic win against an empty exit.
+    const prior = indexed(before, feed.match.matchUpId);
+    return Object.values(prior?.sideExitProvenance ?? {}).some((r) => r.sourceMatchUpId === feed.feeder.matchUpId);
+  }
   return (
     direct && (feed.previous === WALKOVER || feed.previous === DEFAULTED) && peer.kind === 'exit' && !peer.participantId
   );
@@ -1105,7 +1112,7 @@ function heldQualifier(args: PlanArgs, draw: ClaimDraw) {
 }
 
 /** Both outgoing paths contribute claims to the same overlay. */
-export function planWinnerArrivals(args: PlanArgs): OutcomeOp[] | undefined {
+export function planWinnerArrivals(args: PlanArgs, before?: OutcomeView): OutcomeOp[] | undefined {
   const { view, drawDefinition } = args;
   const { inContextDrawMatchUps } = view;
   if (!drawDefinition || !inContextDrawMatchUps || !freshWinner(args)) return undefined;
@@ -1122,7 +1129,7 @@ export function planWinnerArrivals(args: PlanArgs): OutcomeOp[] | undefined {
   if (heldQualifier(args, draw)) return [];
   const pending = firstFeeds(args, draw);
   if (!pending) return undefined;
-  return projectArrivals(args, draw, pending, args.request.flags.propagateExitStatus);
+  return projectArrivals(args, draw, pending, args.request.flags.propagateExitStatus, before);
 }
 
 export function planDoubleExitArrivals(args: PlanArgs) {
@@ -1422,10 +1429,12 @@ function projectArrivals(
   draw: ClaimDraw,
   pending: Feed[],
   propagateExitStatus?: boolean,
+  before?: OutcomeView,
 ): OutcomeOp[] | undefined {
   const first = pending[0];
   const double = first.previous === DOUBLE_WALKOVER || first.previous === DOUBLE_DEFAULT;
   const projection: Projection = {
+    before,
     draw,
     view,
     source: first,
