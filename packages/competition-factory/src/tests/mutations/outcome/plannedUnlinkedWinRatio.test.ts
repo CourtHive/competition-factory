@@ -1,6 +1,7 @@
 import { sortedJson, storedGraph } from '@Tests/testHarness/outcome/objectGraph';
 import { deleteNotices, setSubscriptions } from '@Global/state/globalState';
 import { TOPICS } from '@Tests/testHarness/outcome/directionFixtures';
+import { savedExpectations } from '@Tests/testHarness/outcome/savedExpectations';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import mocksEngine from '@Assemblies/engines/mock';
 import tournamentEngine from '@Engines/syncEngine';
@@ -15,9 +16,11 @@ import { DOUBLES_EVENT } from '@Constants/eventConstants';
  * A winner cleared or changed in a structure ranked by win ratio is planned where the draw has no links, so the
  * structure's standings feed nothing and the result carries no connected-structures flag (`feedsOnStandings`).
  *
- * Each call is played twice from one prepared record: planned, and with the planner withheld, so the call is read off
- * the old writer's run on a copy of the record. Both leave the same stored record, the same return and the same
- * ordered notices. The planned call makes no recording.
+ * Each call is played planned from a prepared record and compared with a saved expectation
+ * (`saved/plannedUnlinkedWinRatio.json`): the same stored record, the same return and the same ordered notices. The
+ * expectation was taken from the same call with the planner withheld, so read off the old writer's run on a copy of
+ * the record; that reference run is played only when the expectations are saved (`OUTCOME_SAVE_EXPECTATIONS=1`). The
+ * planned call makes no recording.
  */
 const planner = vi.hoisted(() => ({ withheld: false, recordings: 0 }));
 
@@ -48,6 +51,7 @@ afterEach(() => {
 
 const drawId = 'unlinked-win-ratio';
 const counts = { planned: 0, linked: 0 };
+const saved = savedExpectations('plannedUnlinkedWinRatio');
 
 function play(prepared: any, params: any, withheld: boolean) {
   setSubscriptions({ subscriptions: {} });
@@ -78,6 +82,13 @@ function play(prepared: any, params: any, withheld: boolean) {
   };
 }
 
+/** a run as it is compared: the return with its stack shape and stored-object graph, the stored record, the ordered notices */
+const observed = (run: ReturnType<typeof play>) => ({
+  results: { result: run.result, arrayStack: run.arrayStack, graph: run.graph },
+  record: run.record,
+  notices: run.notices,
+});
+
 const scored = (winningSide: number) =>
   mocksEngine.generateOutcomeFromScoreString({ scoreString: '6-3 6-4', winningSide }).outcome;
 const FIRST: [string, (winningSide: number) => any][] = [
@@ -97,6 +108,7 @@ const playable = () =>
     .slice(0, 6);
 
 function compare(profile: any, linked: boolean) {
+  const drawn = `${profile.drawType} ${profile.eventType ?? 'SINGLES'}`;
   setClock('2026-10-25T00:00:00.000Z');
   mocksEngine.generateTournamentRecord({
     drawProfiles: [{ ...profile, drawId }],
@@ -106,22 +118,24 @@ function compare(profile: any, linked: boolean) {
   playable().forEach((matchUp: any, index: number) => {
     const winningSide = 1 + (index % 2);
     const untouched = structuredClone(tournamentEngine.getTournament().tournamentRecord);
-    for (const [entered, first] of FIRST) {
+    for (const [at, [entered, first]] of FIRST.entries()) {
       expect(tournamentEngine.setState(structuredClone(untouched)).success).toEqual(true);
       const params = { outcome: first(winningSide), matchUpId: matchUp.matchUpId, drawId };
       expect(tournamentEngine.setMatchUpStatus(params).success).toEqual(true);
       const prepared = structuredClone(tournamentEngine.getTournament().tournamentRecord);
-      for (const [label, then] of THEN) {
+      for (const [next, [label, then]] of THEN.entries()) {
         const change = { outcome: then(winningSide), matchUpId: matchUp.matchUpId, drawId };
         const context = `${entered}, then ${label}`;
-        const read = play(prepared, change, true);
+        // the reference run, played only when the expectations are saved: the planner withheld, so the call is read
+        // off the old writer's run on a copy of the record
+        const expected = saved.expectation(`${drawn} matchUp ${index} first ${at} then ${next}`, () => {
+          const read = play(prepared, change, true);
+          expect(read.recordings, context).toEqual(1);
+          return { observed: observed(read), facts: {} };
+        });
+        expect(expected, context).toBeDefined();
         const own = play(prepared, change, false);
-        expect(own.result, context).toEqual(read.result);
-        expect(own.arrayStack, context).toEqual(read.arrayStack);
-        expect(own.record === read.record, context).toEqual(true);
-        expect(own.notices, context).toStrictEqual(read.notices);
-        expect(own.graph, context).toStrictEqual(read.graph);
-        expect(read.recordings, context).toEqual(1);
+        expect(saved.differing(expected!, observed(own)), context).toEqual([]);
         expect(own.recordings, context).toEqual(linked ? 1 : 0);
         if (linked) counts.linked += 1;
         else counts.planned += 1;
@@ -148,6 +162,7 @@ it('a round robin that feeds a playoff is not planned', () => {
 });
 
 it('reaches the planned shape and the control', () => {
+  saved.close();
   expect(counts.planned).toEqual(162);
   expect(counts.linked).toEqual(54);
 });

@@ -1,7 +1,9 @@
 import { cleared, exited, play, walkover, won } from '@Tests/testHarness/outcome/directionFixtures';
 import { generateAndAttachLineUps } from '@Tests/testHarness/generateAndAttachLineUps';
+import { savedExpectations } from '@Tests/testHarness/outcome/savedExpectations';
 import { afterAll, afterEach, describe, expect, it, vi } from 'vitest';
 import { resolveTieFormat } from '@courthive/competition-catalogue';
+import { canonicalHash } from '@Tests/testHarness/corpus/hash';
 import { setSubscriptions } from '@Global/state/globalState';
 import tournamentEngine from '@Engines/syncEngine';
 import mocksEngine from '@Assemblies/engines/mock';
@@ -26,9 +28,13 @@ import {
  * of the dual clears its lines with it (`clearedLineOps`). A team taken back, by the dual's own call or by a line that
  * un-decides it, takes the line-ups stored for it in the duals it had reached (`departedLineUpOps`).
  *
- * Each scenario is played twice: planned, and with that plan withheld, so the call is read off the old writer's run on a
- * copy of the record. Both leave the same stored record and the same return. The old writer may stamp an entity it
- * writes and restores, so modification stamps are set aside, and notices are compared by the matchUps they name.
+ * Each scenario is played planned and compared with a saved expectation (`saved/plannedDualRewrite.json`): the same
+ * stored record and the same return. The expectation was taken from the same scenario played with that plan withheld,
+ * so the call was read off the old writer's run on a copy of the record; that reference run is played only when the
+ * expectations are saved (`OUTCOME_SAVE_EXPECTATIONS=1`), and only a scenario in which it reaches the plan has an
+ * expectation. The old writer may stamp an entity it writes and restores, so modification stamps are set aside. The
+ * notices the reference run raised are saved beside it, each as its topic and the matchUp it names: the plan
+ * announces nothing the old writer does not.
  */
 const planner = vi.hoisted(() => ({ withheld: false, recordings: 0, planned: 0 }));
 
@@ -75,6 +81,8 @@ function teamDraw({ drawProfile }: Scenario): Tournament {
   const drawn = `${drawProfile.drawType} ${drawProfile.participantsCount ?? drawProfile.drawSize}`;
   const held = prepared.get(drawn);
   if (held) return held;
+  // the clock is fixed while the draw is made, so the record is the same on every run and can be compared when saved
+  setClock('2026-10-25T00:00:00.000Z');
   setSubscriptions({ subscriptions: {} });
   mocksEngine.generateTournamentRecord({
     drawProfiles: [{ ...drawProfile, drawId: 'd' }],
@@ -106,6 +114,13 @@ function keyed(notice: string) {
   const at = notice.indexOf(' ');
   const payload = JSON.parse(notice.slice(at + 1));
   return `${notice.slice(0, at)} ${payload.matchUp?.matchUpId ?? payload.matchUpId ?? ''}`;
+}
+
+/** a compared notice as it is saved: its topic, and eight hex digits of a digest of the matchUp's id */
+function brief(notice: string) {
+  const at = notice.indexOf(' ');
+  const id = notice.slice(at + 1);
+  return `${notice.slice(0, at)} ${id && canonicalHash(id).slice('sha256:'.length, 'sha256:'.length + 8)}`;
 }
 
 // how the dual came to hold what it holds
@@ -233,23 +248,44 @@ const UNDECIDED_BY_A_LINE: [string, Scenario][] = UNDECIDING.flatMap(([drawType,
 const CASES = [...REWRITES_OF_A_DUAL, ...UNDECIDED_BY_A_LINE];
 
 const counts = { planned: 0, recorded: 0, elsewhere: 0 };
+// beside the digests: the reference run's recordings, and the notices it raised as they are compared (`keyed`, `brief`)
+const saved = savedExpectations<{ recordings: number; notices: string[] }>('plannedDualRewrite');
+
+/** a run as it is compared by equality: the returns and the stored record without its stamps; the notices are not */
+const observed = (run: ReturnType<typeof played>) => ({
+  results: run.results,
+  record: JSON.stringify(run.record),
+  notices: [],
+});
 
 describe("a dual's own result rewritten is planned as the old writer writes it", () => {
-  it.each(CASES)('%s', (_label, scenario) => {
-    const read = played(scenario, true);
-    // the calls before the rewrite were all accepted: the dual holds what the scenario says it holds
-    expect(read.results.slice(0, -1).filter((result: any) => !result.success)).toEqual([]);
-    // only a call the plan takes is compared: the withheld run is the one that reaches it
-    if (!read.planned) {
+  it.each(CASES)('%s', (label, scenario) => {
+    // the reference run is played only when the expectations are saved: the plan withheld, so the call is read off the
+    // old writer. Only a call the plan takes has an expectation: the withheld run is the one that reaches it
+    const expected = saved.expectation(label, () => {
+      const read = played(scenario, true);
+      // the calls before the rewrite were all accepted: the dual holds what the scenario says it holds
+      expect(read.results.slice(0, -1).filter((result: any) => !result.success)).toEqual([]);
+      if (!read.planned) return undefined;
+      expect(read.recordings).toBeGreaterThan(0);
+      return {
+        observed: observed(read),
+        facts: {
+          recordings: read.recordings,
+          notices: [...read.notices].map(brief).sort((a, b) => a.localeCompare(b, 'en')),
+        },
+      };
+    });
+    if (!expected) {
       counts.elsewhere += 1;
       return;
     }
+    const read = { recordings: expected.facts.recordings, notices: new Set<string>(expected.facts.notices) };
     const own = played(scenario, false);
     expect(read.recordings).toBeGreaterThan(0);
-    expect(own.results).toEqual(read.results);
-    expect(own.record).toEqual(read.record);
+    expect(saved.differing(expected, observed(own))).toEqual([]);
     // the plan announces nothing the old writer does not
-    expect([...own.notices].filter((notice) => !read.notices.has(notice))).toEqual([]);
+    expect([...own.notices].filter((notice) => !read.notices.has(brief(notice)))).toEqual([]);
     if (own.recordings < read.recordings) counts.planned += 1;
     else {
       expect([ROUND_ROBIN, AD_HOC]).toContain(scenario.drawProfile.drawType);
@@ -258,6 +294,7 @@ describe("a dual's own result rewritten is planned as the old writer writes it",
   });
 
   afterAll(() => {
+    saved.close();
     // CONTROL: the scenarios reach the plan, and only a decided dual in a group is still read off the old writer
     expect(counts.planned).toBeGreaterThanOrEqual(190);
     expect(counts.recorded).toBeLessThanOrEqual(32);

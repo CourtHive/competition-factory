@@ -21,3 +21,8 @@ CHANGELOG.md
 
 # Canonical source excerpts; verified by verify:docs-model
 documentation/docs/types/typedefs.mdx
+
+# Saved outcome expectations — written by the tests themselves (OUTCOME_SAVE_EXPECTATIONS=1), one
+# scenario a line so a diff names what moved. Prettier would expand each entry over several lines
+# and the next save would put it back.
+packages/competition-factory/src/tests/mutations/outcome/saved/

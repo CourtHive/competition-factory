@@ -1,5 +1,6 @@
 import { afterAll, afterEach, describe, expect, it, vi } from 'vitest';
 import { setSubscriptions } from '@Global/state/globalState';
+import { savedExpectations } from '@Tests/testHarness/outcome/savedExpectations';
 import { setClock } from '@Tools/clock';
 import {
   FMLC_NO_ARRIVAL_WINNERS,
@@ -18,10 +19,12 @@ import { MODIFY_DRAW_DEFINITION } from '@Constants/topicConstants';
  * there. The old writer carries nothing to that seat, so where no pass finds work on the draw the plan leaves, the
  * call is planned.
  *
- * Each scenario is played twice: planned, and with every pass put in reach, so the call is read off the old writer's
- * run on a copy of the record. Both leave the same stored record and the same return, and the same notices on every
+ * Each scenario is played planned and compared with a saved expectation (`saved/plannedQuietExit.json`). The
+ * expectation was taken from the same scenario played with every pass put in reach, so the call was read off the old
+ * writer's run on a copy of the record: the same stored record and the same return, and the same notices on every
  * topic but for two things a notice is not compared by: a matchUp notice's `context` (the writer that raised it) and
  * which of the changed structures a draw notice's deprecated `structureId` names. The planned call makes no recording.
+ * That reference run is played only when the expectations are saved (`OUTCOME_SAVE_EXPECTATIONS=1`).
  */
 const planner = vi.hoisted(() => ({ withheld: false, recordings: 0, quiet: 0 }));
 
@@ -97,26 +100,31 @@ const SCENARIOS = [
 ];
 
 const counts = { planned: 0, recorded: 0, elsewhere: 0 };
+const saved = savedExpectations<{ recordings: number }>('plannedQuietExit');
 
 describe('an exit propagated to a seat standing as a BYE is planned as the old writer writes it', () => {
-  it.each(SCENARIOS)('%s', (_label, scenario) => {
-    const read = played(scenario, true);
-    // only an exit on the shape is compared: the withheld run is the one that reaches it
-    if (!read.quiet) {
+  it.each(SCENARIOS)('%s', (label, scenario) => {
+    // the reference run is played only when the expectations are saved: every pass put in reach, so the call is read
+    // off the old writer. Only an exit on the shape has an expectation: the withheld run is the one that reaches it
+    const expected = saved.expectation(label, () => {
+      const read = played(scenario, true);
+      if (!read.quiet) return undefined;
+      expect(read.recordings).toBeGreaterThan(0);
+      return { observed: read, facts: { recordings: read.recordings } };
+    });
+    if (!expected) {
       counts.elsewhere += 1;
       return;
     }
     const own = played(scenario, false);
-    expect(read.recordings).toBeGreaterThan(0);
-    expect(own.results).toEqual(read.results);
-    expect(own.record).toEqual(read.record);
-    expect(own.notices).toEqual(read.notices);
+    expect(saved.differing(expected, own)).toEqual([]);
     // the scenario's other calls may be recorded for their own reasons: the exit on the shape is one recording fewer
-    if (own.recordings < read.recordings) counts.planned += 1;
+    if (own.recordings < expected.facts.recordings) counts.planned += 1;
     else counts.recorded += 1;
   });
 
   afterAll(() => {
+    saved.close();
     // CONTROL: the scenarios hold such exits, and they are planned
     expect(counts.planned).toBeGreaterThanOrEqual(40);
     expect(counts.recorded).toEqual(0);

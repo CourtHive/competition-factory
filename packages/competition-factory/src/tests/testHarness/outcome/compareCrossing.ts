@@ -1,11 +1,12 @@
 import * as recording from '@Mutate/matchUps/outcome/plan/recordedCall';
 import { matchUpsOf } from '@Helpers/drawTopology/structureMembers';
-import { playCall, type RecordedCall } from './recordedCallHarness';
+import { playCall, strictReturn, withoutStampedVersions, type RecordedCall } from './recordedCallHarness';
 import { withoutWinnerArrivals } from './withoutWinnerArrivals';
 import * as overlay from '@Mutate/matchUps/outcome/overlay';
 import { assertResultNotices } from './assertResultNotices';
 import { objectGraph, storedRecord } from './objectGraph';
 import { expectReturnParity } from './returnParity';
+import { savedExpectations } from './savedExpectations';
 import { drawInvariants } from './drawInvariants';
 import { expect, vi } from 'vitest';
 
@@ -86,6 +87,53 @@ export function compareCrossing(call: RecordedCall, context?: string) {
       expect(own.graph, context).toStrictEqual(reference.graph);
       expect(own.notices, context).toStrictEqual(reference.notices);
     }
+    assertResultNotices({ ...own, recordBefore: JSON.stringify(call.prepared) });
+    return { recorded, folds: fold.mock.calls.length };
+  } finally {
+    fold.mockRestore();
+    whole.mockRestore();
+  }
+}
+
+/** the saved expectations of a family of crossings: beside the digests, how many recordings the reference run asked for */
+export type SavedCrossings = ReturnType<typeof savedExpectations<{ recorded?: number }>>;
+
+/**
+ * A crossing as it is compared with its saved expectation, taken straight after the run. Where the reference run was
+ * recorded: the return, and the stored graph as a direct placement leaves it (`graph`); its notices are not compared.
+ * Otherwise the return, the stored graph object for object with the result among it, and the ordered notices.
+ */
+function crossing(run: ReturnType<typeof playCall>, recorded: number, prepared: Tournament, reference: boolean) {
+  const stored = recorded ? graph(structuredClone(storedRecord()), prepared, reference) : run.graph;
+  return {
+    results: { result: strictReturn(run.result), arrayStack: run.arrayStack },
+    record: JSON.stringify(withoutStampedVersions(stored)),
+    notices: recorded ? [] : run.notices,
+  };
+}
+
+/**
+ * `compareCrossing` against a saved expectation: the call is played planned and compared with what the reference run
+ * left when the expectations were saved. The reference run (the arrival resolver withheld) is played only then.
+ */
+export function compareCrossingSaved(saved: SavedCrossings, label: string, call: RecordedCall, context?: string) {
+  const whole = vi.spyOn(recording, 'recordWholeCall');
+  const fold = vi.spyOn(overlay, 'createWorkingView');
+  try {
+    const expected = saved.expectation(label, () => {
+      const reference = withoutWinnerArrivals(() => playCall(call));
+      const recorded = whole.mock.calls.length;
+      return { observed: crossing(reference, recorded, call.prepared, true), facts: recorded ? { recorded } : {} };
+    });
+    expect(expected, context).toBeDefined();
+    const recorded = expected!.facts.recorded ?? 0;
+    whole.mockClear();
+    fold.mockClear();
+    const own = playCall(call);
+    expect(whole, context).not.toHaveBeenCalled();
+    expect(own.result.success, context).toBe(true);
+    expect(drawInvariants(storedRecord(), call.prepared), context).toEqual([]);
+    expect(saved.differing(expected!, crossing(own, recorded, call.prepared, false)), context).toEqual([]);
     assertResultNotices({ ...own, recordBefore: JSON.stringify(call.prepared) });
     return { recorded, folds: fold.mock.calls.length };
   } finally {

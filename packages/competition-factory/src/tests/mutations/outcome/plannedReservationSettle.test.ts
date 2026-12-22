@@ -1,4 +1,5 @@
 import { MAIN, cleared, play, walkover, won } from '@Tests/testHarness/outcome/directionFixtures';
+import { savedExpectations } from '@Tests/testHarness/outcome/savedExpectations';
 import { afterAll, afterEach, describe, expect, it, vi } from 'vitest';
 import { setSubscriptions } from '@Global/state/globalState';
 import { setClock } from '@Tools/clock';
@@ -15,11 +16,14 @@ import { DOUBLE_WALKOVER } from '@Constants/matchUpStatusConstants';
  * seat the other way (`withoutOwnSeatWrite`), or the BYE is placed or withdrawn after its writes
  * (`reservationSettleOps`).
  *
- * Each scenario is played twice: settled by the plan, and with that settlement withheld, so the call is read off the
- * old writer's run on a copy of the record. Both leave the same stored record and the same return. The plan raises no
- * notice the old writer does not. The old writer may write and restore the seat's next matchUp, which it stamps and
- * announces; the plan leaves that matchUp alone, so modification stamps are set aside and a matchUp notice of the old
- * writer's alone is allowed.
+ * Each scenario is played settled by the plan and compared with a saved expectation
+ * (`saved/plannedReservationSettle.json`): the same stored record and the same return. The expectation was taken from
+ * the same scenario played with that settlement withheld, so the call was read off the old writer's run on a copy of
+ * the record; that reference run is played only when the expectations are saved (`OUTCOME_SAVE_EXPECTATIONS=1`), and
+ * only a scenario it reaches such a seat in has an expectation. The notices the reference run raised are saved beside
+ * it, each as its topic and the entity it names: the plan raises no notice the old writer does not. The old writer may
+ * write and restore the seat's next matchUp, which it stamps and announces; the plan leaves that matchUp alone, so
+ * modification stamps are set aside and a matchUp notice of the old writer's alone is allowed.
  */
 const planner = vi.hoisted(() => ({ withheld: false, recordings: 0, settled: 0 }));
 
@@ -127,19 +131,33 @@ const CASES: [string, Scenario][] = [8, 16, 32].flatMap((drawSize) =>
 );
 
 const counts = { settled: 0, recorded: 0, elsewhere: 0 };
+// beside the digests: the reference run's recordings, and the notices it raised as they are compared (`keyed`)
+const saved = savedExpectations<{ recordings: number; notices: string[] }>('plannedReservationSettle');
+
+/** a run as it is compared by equality: the returns and the stored record without its stamps; the notices are not */
+const observed = (run: ReturnType<typeof played>) => ({ results: run.results, record: run.record, notices: [] });
 
 describe('a reserved consolation seat left owed by a plan is settled as the old writer settles it', () => {
-  it.each(CASES)('%s', (_label, scenario) => {
-    const read = played(scenario, true);
-    // only a call with such a seat is compared: the withheld run is the one that reaches it
-    if (!read.settled) {
+  it.each(CASES)('%s', (label, scenario) => {
+    // the reference run is played only when the expectations are saved: the settlement withheld, so the call is read
+    // off the old writer. Only a call with such a seat has an expectation: the withheld run is the one that reaches it
+    const expected = saved.expectation(label, () => {
+      const read = played(scenario, true);
+      if (!read.settled) return undefined;
+      expect(read.recordings).toBeGreaterThan(0);
+      return {
+        observed: observed(read),
+        facts: { recordings: read.recordings, notices: [...read.notices].sort((a, b) => a.localeCompare(b, 'en')) },
+      };
+    });
+    if (!expected) {
       counts.elsewhere += 1;
       return;
     }
+    const read = { recordings: expected.facts.recordings, notices: new Set<string>(expected.facts.notices) };
     const own = played(scenario, false);
     expect(read.recordings).toBeGreaterThan(0);
-    expect(own.results).toEqual(read.results);
-    expect(own.record).toEqual(read.record);
+    expect(saved.differing(expected, observed(own))).toEqual([]);
     const added = [...own.notices].filter((notice) => !read.notices.has(notice));
     const dropped = [...read.notices].filter((notice) => !own.notices.has(notice));
     expect(added).toEqual([]);
@@ -150,6 +168,7 @@ describe('a reserved consolation seat left owed by a plan is settled as the old 
   });
 
   afterAll(() => {
+    saved.close();
     // CONTROL: the scenarios hold such seats, and the plan settles them
     expect(counts.settled).toBeGreaterThanOrEqual(15);
     expect(counts.recorded).toEqual(0);

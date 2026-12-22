@@ -1,7 +1,8 @@
 import { deleteNotices, setSubscriptions } from '@Global/state/globalState';
 import { TOPICS } from '@Tests/testHarness/outcome/directionFixtures';
+import { savedExpectations } from '@Tests/testHarness/outcome/savedExpectations';
 import { storedGraph } from '@Tests/testHarness/outcome/objectGraph';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, describe, expect, it, vi } from 'vitest';
 import mocksEngine from '@Assemblies/engines/mock';
 import tournamentEngine from '@Engines/syncEngine';
 import { setClock } from '@Tools/clock';
@@ -22,9 +23,11 @@ import {
 /**
  * A director's WALKOVER or DEFAULTED awarded to a side nobody holds yet is planned as ops (`plan/pendingExit.ts`).
  *
- * Every such call met along a seeded walk is played twice from one prepared record: planned, and with the planner
- * withheld, so the call is read off the old writer's run on a copy of the record. Both leave the same stored record
- * object for object, the same return and the same ordered notices. The planned call makes no recording.
+ * Every such call met along a seeded walk is played planned from a prepared record and compared with a saved
+ * expectation (`saved/plannedPendingExit.json`): the same stored record, the same return with its stored-object graph
+ * and the same ordered notices. The expectation was taken from the same call with the planner withheld, so read off
+ * the old writer's run on a copy of the record; that reference run is played only when the expectations are saved
+ * (`OUTCOME_SAVE_EXPECTATIONS=1`). The planned call makes no recording.
  *
  * An exit entered with a score stays read off the old writer, which keeps or drops the score by the path the call takes.
  */
@@ -180,6 +183,14 @@ const DRAWS: [string, number][] = [
 const PER_DRAW_TIMEOUT = 180_000; // also the second-implementation budget in vitest.config.mts
 
 const counts = { planned: 0, recorded: 0 };
+const saved = savedExpectations('plannedPendingExit');
+
+/** a run as it is compared: the return with its stack shape and stored-object graph, the stored record, the ordered notices */
+const observed = (run: ReturnType<typeof play>) => ({
+  results: { result: run.result, arrayStack: run.arrayStack, graph: run.graph },
+  record: run.record,
+  notices: run.notices,
+});
 
 describe('a pending exit is planned as the old writer writes it', () => {
   it.each(DRAWS)('%s with %s participants', { timeout: PER_DRAW_TIMEOUT }, (drawType, participantsCount) => {
@@ -198,20 +209,24 @@ describe('a pending exit is planned as the old writer writes it', () => {
       const next = () => (state = (state * 1103515245 + 12345) % 2147483648) / 2147483648;
       for (let taken = 0; taken < STEPS && step(next); taken++) {
         const prepared = structuredClone(tournamentEngine.getTournament().tournamentRecord);
+        let index = 0;
         for (const matchUp of all().filter(lone))
           for (const call of pendingExitCalls(matchUp)) {
-            const label = JSON.stringify({ seed, taken, call });
-            const read = play(prepared, call.params, true);
+            const detail = JSON.stringify({ seed, taken, call });
+            const label = `${drawType} ${participantsCount} s${seed} t${taken} c${index++}`;
+            // the reference run, played only when the expectations are saved: the planner withheld, so a call that
+            // succeeds is read off the old writer's run on a copy of the record
+            const expected = saved.expectation(label, () => {
+              const read = play(prepared, call.params, true);
+              if (read.result.success) expect(read.recordings, detail).toEqual(1);
+              return { observed: observed(read), facts: {} };
+            });
+            expect(expected, detail).toBeDefined();
             const own = play(prepared, call.params, false);
-            expect(own.result, label).toEqual(read.result);
-            expect(own.arrayStack, label).toEqual(read.arrayStack);
-            expect(own.record === read.record, label).toEqual(true);
-            expect(own.notices, label).toStrictEqual(read.notices);
-            expect(own.graph, label).toStrictEqual(read.graph);
+            expect(saved.differing(expected!, observed(own)), detail).toEqual([]);
             // a seat that is claimed and vacant refuses the exit, planned or not
-            if (!read.result.success) continue;
-            expect(read.recordings, label).toEqual(1);
-            expect(own.recordings, label).toEqual(call.planned ? 0 : 1);
+            if (!own.result.success) continue;
+            expect(own.recordings, detail).toEqual(call.planned ? 0 : 1);
             if (call.planned) planned += 1;
             else recorded += 1;
           }
@@ -271,6 +286,8 @@ describe('a pending exit is planned as the old writer writes it', () => {
     const next = all().find((m: any) => m.matchUpId === target.winnerMatchUpId);
     expect(next.sides.some((side: any) => !!side.participantId)).toBe(false);
   });
+
+  afterAll(() => saved.close());
 
   it('reaches pending exits in every draw', () => {
     expect(counts.planned).toBeGreaterThan(1000);

@@ -1,8 +1,9 @@
-import { compareCrossing } from '@Tests/testHarness/outcome/compareCrossing';
+import { compareCrossingSaved } from '@Tests/testHarness/outcome/compareCrossing';
+import { savedExpectations } from '@Tests/testHarness/outcome/savedExpectations';
 import { setSubscriptions } from '@Global/state/globalState';
 import mocksEngine from '@Assemblies/engines/mock';
 import tournamentEngine from '@Engines/syncEngine';
-import { afterEach, expect, it } from 'vitest';
+import { afterAll, afterEach, expect, it } from 'vitest';
 import { setClock } from '@Tools/clock';
 
 // constants
@@ -15,8 +16,10 @@ import { POLICY_TYPE_PROGRESSION } from '@Constants/policyConstants';
  * next link (`planWinnerArrivals`), here where a BYE stands: opposite the seat they take, so they go on through it and
  * the exit waits in the matchUp beyond; or opposite the seat past that one, which stays as it was.
  *
- * Withhold the entire resolver on the control run. Its temporary BYEs can
- * create extra stamps and notices. Check the final decisions and delivery.
+ * Each crossing is played planned and compared with a saved expectation (`saved/plannedCrossingPastABye.json`),
+ * taken from a control run with the entire resolver withheld. That run's temporary BYEs can create extra stamps and
+ * notices, so the final decisions and delivery are checked. The control run is played only when the expectations are
+ * saved (`OUTCOME_SAVE_EXPECTATIONS=1`).
  */
 afterEach(() => {
   setSubscriptions({ subscriptions: {} });
@@ -24,6 +27,8 @@ afterEach(() => {
 });
 
 const drawId = 'crossing-past-a-bye';
+const saved = savedExpectations<{ recorded?: number }>('plannedCrossingPastABye');
+afterAll(() => saved.close());
 
 const allMatchUps = () => tournamentEngine.allDrawMatchUps({ drawId, inContext: true }).matchUps as any[];
 const matchUpAt = (address: string) =>
@@ -166,7 +171,7 @@ const SCENARIOS: [string, Scenario][] = [
   ],
 ];
 
-it.each(SCENARIOS)('%s: the crossing is planned', (_, scenario) => {
+it.each(SCENARIOS)('%s: the crossing is planned', (name, scenario) => {
   const { drawType, drawSize, participantsCount, propagatesBye } = scenario;
   setClock('2026-10-25T00:00:00.000Z');
   mocksEngine.generateTournamentRecord({
@@ -187,7 +192,7 @@ it.each(SCENARIOS)('%s: the crossing is planned', (_, scenario) => {
   const prepared = structuredClone(tournamentEngine.getTournament().tournamentRecord);
   const call = params(scenario.call);
 
-  expect(compareCrossing({ prepared, params: call }).recorded).toBe(1);
+  expect(compareCrossingSaved(saved, name, { prepared, params: call }).recorded).toBe(1);
 
   // the state itself, so that two writers wrong in the same way do not pass
   for (const [address, { matchUpStatus, carriedSides }] of Object.entries(scenario.expected)) {

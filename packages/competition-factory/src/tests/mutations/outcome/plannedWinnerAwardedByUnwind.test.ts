@@ -1,7 +1,8 @@
 import { withoutWinnerArrivals } from '@Tests/testHarness/outcome/withoutWinnerArrivals';
 import { deleteNotices, setSubscriptions } from '@Global/state/globalState';
 import { sortedJson } from '@Tests/testHarness/outcome/objectGraph';
-import { afterEach, expect, it, vi } from 'vitest';
+import { savedExpectations } from '@Tests/testHarness/outcome/savedExpectations';
+import { afterAll, afterEach, expect, it, vi } from 'vitest';
 import mocksEngine from '@Assemblies/engines/mock';
 import tournamentEngine from '@Engines/syncEngine';
 import { setClock } from '@Tools/clock';
@@ -26,9 +27,11 @@ import {
  *
  * What the corrected double exit sent on is taken back, the other's exit is left waiting in the next matchUp, and the
  * winner is awarded it as they arrive (`dissolvedConvergence`). The waiting exit may also be one a BYE sent on into that
- * matchUp (`pendingProducedArrival`). Each call is played twice from one prepared record: planned, and with those plans
- * withheld, so the call is read off the old writer's run on a copy of the record. Both leave the same stored record, the
- * same return and the same notices on each topic. The planned call makes no recording.
+ * matchUp (`pendingProducedArrival`). Each call is played planned from a prepared record and compared with a saved
+ * expectation (`saved/plannedWinnerAwardedByUnwind.json`): the same stored record, the same return and the same notices
+ * on each topic. The expectation was taken from the same call with those plans withheld, so read off the old writer's
+ * run on a copy of the record; that reference run is played only when the expectations are saved
+ * (`OUTCOME_SAVE_EXPECTATIONS=1`). The planned call makes no recording.
  */
 const planner = vi.hoisted(() => ({ withheld: false, recordings: 0 }));
 
@@ -67,6 +70,9 @@ afterEach(() => {
 });
 
 const drawId = 'winner-awarded-by-unwind';
+const saved = savedExpectations('plannedWinnerAwardedByUnwind');
+
+afterAll(() => saved.close());
 
 function play(prepared: any, params: any, withheld: boolean) {
   setSubscriptions({ subscriptions: {} });
@@ -129,17 +135,27 @@ function generate({ policy, ...drawProfile }: Draw) {
   });
 }
 
-/** the call planned and read off the old writer's run: the same record, return and notices */
-function compare(params: any, label: string) {
+/** a run as it is compared: the return with its stack shape, the stored record, the notices by topic and value */
+const observed = (run: ReturnType<typeof play>) => ({
+  results: { result: run.result, arrayStack: run.arrayStack },
+  record: run.record,
+  notices: byTopicAndValue(run.notices),
+});
+
+/** the call planned, compared with the saved expectation `scenario`: the same record, return and notices */
+function compare(params: any, label: string, scenario: string) {
   const prepared = structuredClone(tournamentEngine.getTournament().tournamentRecord);
-  const read = withoutWinnerArrivals(() => play(prepared, params, true));
+  // the reference run, played only when the expectations are saved: the plans withheld, so the call is read off the
+  // old writer's run on a copy of the record
+  const expected = saved.expectation(scenario, () => {
+    const read = withoutWinnerArrivals(() => play(prepared, params, true));
+    expect(read.recordings, label).toEqual(1);
+    return { observed: observed(read), facts: {} };
+  });
+  expect(expected, label).toBeDefined();
   const own = play(prepared, params, false);
-  expect(own.result, label).toEqual(read.result);
+  expect(saved.differing(expected!, observed(own)), label).toEqual([]);
   expect(own.result.success, label).toEqual(true);
-  expect(own.arrayStack, label).toEqual(read.arrayStack);
-  expect(own.record === read.record, label).toEqual(true);
-  expect(byTopicAndValue(own.notices), label).toEqual(byTopicAndValue(read.notices));
-  expect(read.recordings, label).toEqual(1);
   expect(own.recordings, label).toEqual(0);
 }
 
@@ -189,7 +205,8 @@ it.each<[string, number, number[], boolean, boolean, string[], number[]]>([
 ])(
   'a double exit that met its neighbour, given a winner: %s of %s, double exits at %j, doubleExitPropagateBye %s, propagateExitStatus %s',
   (drawType, drawSize, exits, policy, propagateExitStatus, results, corrected) => {
-    for (const statuses of PAIRS)
+    const drawn = `${drawType} ${drawSize} exits ${exits.join('')} policy ${policy} carried ${propagateExitStatus}`;
+    for (const [pair, statuses] of PAIRS.entries())
       for (const result of results)
         for (const index of corrected) {
           generate({ drawType, drawSize, policy });
@@ -203,7 +220,8 @@ it.each<[string, number, number[], boolean, boolean, string[], number[]]>([
           const { matchUpId } = matchUpAt(structureName, 1, exits[index]);
           const label = `${statuses.join(' and ')}: ${exits[index]} given ${result}`;
           const outcome = { winningSide: 1, ...(result === PLAYED ? {} : { matchUpStatus: result }) };
-          compare({ matchUpId, propagateExitStatus, outcome, drawId }, label);
+          const scenario = `${drawn} pair ${pair} corrected ${index} ${result}`;
+          compare({ matchUpId, propagateExitStatus, outcome, drawId }, label, scenario);
           expectAwarded(matchUpId, label);
         }
   },
@@ -292,6 +310,6 @@ it.each<[string, Draw, boolean, Step[]]>([
   });
   const call = calls[calls.length - 1];
   for (const step of calls.slice(0, -1)) expect(tournamentEngine.setMatchUpStatus(step).success).toEqual(true);
-  compare(call, label);
+  compare(call, label, label);
   expectAwarded(call.matchUpId, label);
 });
