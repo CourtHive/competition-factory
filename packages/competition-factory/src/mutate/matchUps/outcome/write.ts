@@ -59,8 +59,13 @@ function applyScoreAndStatus(args: WriteArgs, request: OutcomeRequest, view: Out
     !existing.score &&
     (isDoubleExit(status) || (!!view.line && (status === WALKOVER || status === DEFAULTED)));
   const reset = status === WALKOVER || status === DOUBLE_WALKOVER || !!args.removeScore;
-  const keepsScore = !reset && (status === DOUBLE_DEFAULT || (!!view.line && status === DEFAULTED));
-  const omitScore = (freshExit || keepsScore) && noScoreSubmitted(args.score);
+  // An empty submission replaces played sets. Only an omitted score leaves them in place.
+  const unscoredDefault =
+    !reset && (status === DOUBLE_DEFAULT || (!!view.line && status === DEFAULTED)) && noScoreSubmitted(existing.score);
+  // Walkovers discard the submitted games even when a line was sent a nonempty score.
+  const omitScore =
+    (freshExit && !!view.line && status === DOUBLE_WALKOVER) ||
+    ((freshExit || unscoredDefault) && noScoreSubmitted(args.score));
   const blank = reset && !omitScore;
   const submitted = omitScore ? undefined : args.score;
   const score = blank ? { scoreStringSide1: '', scoreStringSide2: '' } : (submitted ?? existing.score);

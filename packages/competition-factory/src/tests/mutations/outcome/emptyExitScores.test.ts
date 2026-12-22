@@ -2,11 +2,13 @@ import { generateAndAttachLineUps } from '@Tests/testHarness/generateAndAttachLi
 import * as stateWriter from '@Mutate/matchUps/matchUpStatus/setMatchUpState';
 import { noScoreSubmitted } from '@Mutate/matchUps/outcome/noScoreSubmitted';
 import { toEngineOutcome } from '../../../scoreEntryState/engineOutcome';
+import { writtenScore } from '@Mutate/matchUps/outcome/plan/resultOps';
 import * as recording from '@Mutate/matchUps/outcome/plan/recordedCall';
 import { storedRecord } from '@Tests/testHarness/outcome/objectGraph';
 import { matchUpsOf } from '@Helpers/drawTopology/structureMembers';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import * as decision from '@Mutate/matchUps/outcome/decide';
+import * as writes from '@Mutate/matchUps/outcome/write';
 import mocks from '@Assemblies/engines/mock';
 import engine from '@Engines/syncEngine';
 
@@ -46,10 +48,24 @@ function apply(matchUpId: string, outcome: object, propagateExitStatus = false) 
   return stored(matchUpId);
 }
 
-function opening(draw: (typeof draws)[number]): MatchUp {
+const values = ['matchUpValue', 'setValue', 'scoreValue'] as const;
+function opening(draw: (typeof draws)[number], value?: (typeof values)[number]): MatchUp {
+  const tieFormat = value && {
+    winCriteria: { aggregateValue: true },
+    collectionDefinitions: [
+      {
+        collectionId: 'singles',
+        collectionName: 'Singles',
+        matchUpType: 'SINGLES',
+        matchUpCount: 3,
+        matchUpFormat: 'SET3-S:6/TB7',
+        [value]: 1,
+      },
+    ],
+  };
   const profile =
     draw === TEAM
-      ? { eventType: TEAM, drawType: SINGLE_ELIMINATION, drawSize: 4 }
+      ? { eventType: TEAM, drawType: SINGLE_ELIMINATION, drawSize: 4, ...(tieFormat && { tieFormat }) }
       : { drawType: draw, drawSize: 16, participantsCount: 16 };
   const generated = mocks.generateTournamentRecord({
     drawProfiles: [{ drawId, ...profile }],
@@ -64,11 +80,12 @@ function opening(draw: (typeof draws)[number]): MatchUp {
   const first = matchUpsOf(main)!.find((m) => m.roundNumber === 1 && m.roundPosition === 1)!;
   expect(first.matchUpStatus).toBe(TO_BE_PLAYED);
   if (draw === FIRST_MATCH_LOSER_CONSOLATION) expect(first.loserMatchUpId).toBeTruthy();
-  return draw === TEAM ? first.tieMatchUps![0] : first;
+  return first;
 }
 
 function targetFor(draw: (typeof draws)[number], status: MatchUpStatusUnion) {
-  const first = opening(draw);
+  const match = opening(draw);
+  const first = draw === TEAM ? match.tieMatchUps![0] : match;
   if (status === DOUBLE_DEFAULT || status === DOUBLE_WALKOVER) return { target: first, winningSide: undefined };
   // A line has both players. A pending award waits for the other feeder on a draw match.
   if (draw === TEAM) return { target: first, winningSide: 1 };
@@ -226,13 +243,149 @@ it.each(['native', 'old'] as const)(
     const target = played(COMPLETED);
     const before = structuredClone(target.score);
     const checkWriter = watchWriter(writer);
-    const written = apply(target.matchUpId, toEngineOutcome({ matchUpStatus: DOUBLE_DEFAULT }));
+    const { score, ...omitted } = toEngineOutcome({ matchUpStatus: DOUBLE_DEFAULT });
+    expect(score).toStrictEqual({ sets: [] });
+    const written = apply(target.matchUpId, omitted);
     checkWriter();
     expect(written.matchUpStatus).toBe(DOUBLE_DEFAULT);
     expect(written.winningSide).toBeUndefined();
     expect(written.score).toStrictEqual(before);
   },
 );
+
+const dialogEmpty = { scoreStringSide1: '', scoreStringSide2: '', sets: [] };
+const resetStrings = { scoreStringSide1: '', scoreStringSide2: '' };
+
+function twoSets(winningSide = 1) {
+  const side1Score = winningSide === 1 ? 6 : 4;
+  const side2Score = winningSide === 1 ? 4 : 6;
+  const sets = [1, 2].map((setNumber) => ({ setNumber, side1Score, side2Score, winningSide }));
+  return toEngineOutcome({ matchUpStatus: COMPLETED, winningSide, sets });
+}
+
+function tally(dual: MatchUp, side1Score: number, side2Score: number, winningSide?: number) {
+  const held = stored(dual.matchUpId);
+  expect(held.matchUpStatus).toBe(winningSide ? COMPLETED : IN_PROGRESS);
+  expect(held.winningSide).toBe(winningSide);
+  expect(held.score).toStrictEqual({
+    scoreStringSide1: `${side1Score}-${side2Score}`,
+    scoreStringSide2: `${side2Score}-${side1Score}`,
+    sets: [{ side1Score, side2Score, ...(winningSide && { winningSide }) }],
+  });
+  expect(stored(dual.winnerMatchUpId!).drawPositions!.filter(Boolean)).toStrictEqual(
+    winningSide ? [dual.drawPositions![winningSide - 1]] : [],
+  );
+}
+
+// A played line correction can be recorded on a copy. Check the native score plan on the
+// actual view as well as the final stored result, and force the old writer on the live draw separately.
+function watchCorrection(writer: 'engine' | 'old', matchUpId: string) {
+  if (writer === 'old') return watchWriter('old');
+  const plans = vi.spyOn(writes, 'planWrite');
+  const live = storedDraw();
+  const state = vi.spyOn(stateWriter, 'setMatchUpState');
+  return (submitted?: MatchUp['score']) => {
+    expect(state.mock.calls.some(([args]) => args.drawDefinition === live)).toBe(false);
+    const index = plans.mock.calls.findIndex(([request]) => request.matchUpId === matchUpId);
+    expect(index).toBeGreaterThanOrEqual(0);
+    const [request, view] = plans.mock.calls[index];
+    expect(view.existing.score?.scoreStringSide1).toBe('6-4 6-4');
+    const write = plans.mock.results[index].value;
+    expect(writtenScore(request, write)).toStrictEqual(submitted);
+  };
+}
+
+for (const writer of ['engine', 'old'] as const) {
+  describe.each(values)(`${writer} on a played line under %s`, (value) => {
+    for (const matchUpStatus of [DEFAULTED, DOUBLE_DEFAULT] as const) {
+      it.each(['empty', 'omitted'] as const)(`${matchUpStatus} with the score %s`, (submission) => {
+        const dual = opening(TEAM, value);
+        const [first, second] = dual.tieMatchUps!;
+        const before = structuredClone(apply(first.matchUpId, twoSets()).score);
+        apply(second.matchUpId, twoSets());
+        const prior = { matchUpValue: [2, 0], setValue: [4, 0], scoreValue: [24, 16] }[value];
+        tally(dual, prior[0], prior[1]);
+
+        const winningSide = matchUpStatus === DEFAULTED ? 1 : undefined;
+        const { score, ...bare } = toEngineOutcome({ matchUpStatus, winningSide });
+        const empty = submission === 'empty';
+        const check = watchCorrection(writer, first.matchUpId);
+        const line = apply(first.matchUpId, empty ? { ...bare, score } : bare);
+        check(empty ? dialogEmpty : undefined);
+        expect(line.matchUpStatus).toBe(matchUpStatus);
+        expect(line.winningSide).toBe(winningSide);
+        expect(line.score).toStrictEqual(empty ? dialogEmpty : before);
+        if (value === 'matchUpValue') tally(dual, winningSide ? 2 : 1, 0);
+        else if (!empty) tally(dual, prior[0], prior[1]);
+        else if (value === 'setValue') tally(dual, 2, 0);
+        else tally(dual, 12, 8);
+      });
+    }
+  });
+
+  it(`${writer} replaces the advanced team when a default changes the deciding line`, () => {
+    const dual = opening(TEAM, 'matchUpValue');
+    const [first, second, third] = dual.tieMatchUps!;
+    apply(first.matchUpId, twoSets());
+    apply(second.matchUpId, twoSets());
+    apply(third.matchUpId, twoSets(2));
+    tally(dual, 2, 1, 1);
+    const check = watchCorrection(writer, first.matchUpId);
+    const line = apply(first.matchUpId, toEngineOutcome({ matchUpStatus: DEFAULTED, winningSide: 2 }));
+    check(dialogEmpty);
+    expect([line.matchUpStatus, line.winningSide]).toStrictEqual([DEFAULTED, 2]);
+    expect(line.score).toStrictEqual(dialogEmpty);
+    tally(dual, 1, 2, 2);
+  });
+}
+
+for (const writer of ['native', 'old'] as const) {
+  it(`${writer} replaces stored games on a pending default with an explicit empty submission`, () => {
+    const { target, winningSide } = targetFor(SINGLE_ELIMINATION, DEFAULTED);
+    target.score = {
+      sets: [{ setNumber: 1, side1Score: 3, side2Score: 1 }],
+      scoreStringSide1: '3-1',
+      scoreStringSide2: '1-3',
+    };
+    const check = watchWriter(writer);
+    const written = apply(target.matchUpId, toEngineOutcome({ matchUpStatus: DEFAULTED, winningSide }));
+    check();
+    expect(written.matchUpStatus).toBe(DEFAULTED);
+    expect(written.score).toStrictEqual(dialogEmpty);
+  });
+
+  it.each([...statuses, TO_BE_PLAYED] as const)(
+    `${writer} replaces a completed singles score on an empty dialog %s`,
+    (matchUpStatus) => {
+      const { matchUpId } = played(COMPLETED);
+      const winningSide = matchUpStatus === WALKOVER || matchUpStatus === DEFAULTED ? 1 : undefined;
+      const outcome = toEngineOutcome(
+        matchUpStatus === TO_BE_PLAYED ? { cleared: true } : { matchUpStatus, winningSide },
+      );
+      const check = watchWriter(writer);
+      const target = apply(matchUpId, outcome);
+      check();
+      expect(target.matchUpStatus).toBe(matchUpStatus);
+      expect(target.winningSide).toBe(winningSide);
+      const walkover = matchUpStatus === WALKOVER || matchUpStatus === DOUBLE_WALKOVER;
+      expect(target.score).toStrictEqual(walkover ? resetStrings : dialogEmpty);
+    },
+  );
+
+  it(`${writer} discards submitted games on a new TEAM double walkover without creating a score`, () => {
+    const dual = opening(TEAM, 'matchUpValue');
+    const line = dual.tieMatchUps![0];
+    const sets = [{ setNumber: 1, side1Score: 3, side2Score: 1 }];
+    const outcome = toEngineOutcome({ matchUpStatus: DOUBLE_WALKOVER, sets });
+    expect(Object.hasOwn(line, 'score')).toBe(false);
+    const check = watchWriter(writer);
+    const written = apply(line.matchUpId, outcome);
+    check();
+    expect(written.matchUpStatus).toBe(DOUBLE_WALKOVER);
+    expect(Object.hasOwn(written, 'score')).toBe(false);
+    tally(dual, 0, 0);
+  });
+}
 
 it('distinguishes empty input from sets, points including zero and either nonempty string', () => {
   expect(noScoreSubmitted()).toBe(true);

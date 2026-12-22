@@ -24,7 +24,7 @@ export function pendingExitOps(args: PlanArgs, drawDefinition: DrawDefinition): 
   if (existing.hasSideExitProvenance || existing.carriedExit) return undefined;
   // A submitted default score belongs to this match whether or not the loser carries the exit onward.
   if (matchUpStatus === WALKOVER && request.score?.sets?.length) return undefined;
-  const submitted = !noScoreSubmitted(request.score);
+  const submitted = !!request.score && (!noScoreSubmitted(request.score) || !noScoreSubmitted(existing.score));
   const reset = matchUpStatus === WALKOVER && (!!existing.score || submitted);
   const exitingSideNumber = 3 - winningSide;
   // the exit waits only where the old writer makes it wait: the awarded seat holds nobody and no qualifier placeholder

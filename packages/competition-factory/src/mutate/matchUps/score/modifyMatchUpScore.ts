@@ -112,10 +112,12 @@ function omitsEmptyScore(params: ModifyMatchUpScoreArgs, matchUp: MatchUp, own?:
     matchUp.matchUpStatus === TO_BE_PLAYED &&
     !matchUp.score &&
     ((params.ownStatusWrite && isDoubleExit(matchUpStatus)) || single);
-  // A default that keeps the played score must not replace it with an empty dialog submission.
-  const keepsScore =
-    !removeScore && ((own && matchUpStatus === DOUBLE_DEFAULT) || (single && matchUpStatus === DEFAULTED));
-  return !!(freshExit || keepsScore) && !params.scoredWalkover && noScoreSubmitted(score);
+  // Only skip the dialog's empty submission when there is no played score to replace.
+  const unscoredDefault =
+    !removeScore &&
+    ((own && matchUpStatus === DOUBLE_DEFAULT) || (single && matchUpStatus === DEFAULTED)) &&
+    noScoreSubmitted(matchUp.score);
+  return !!(freshExit || unscoredDefault) && !params.scoredWalkover && noScoreSubmitted(score);
 }
 
 export function modifyMatchUpScore(params: ModifyMatchUpScoreArgs) {

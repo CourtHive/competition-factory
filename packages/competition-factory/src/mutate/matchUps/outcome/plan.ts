@@ -894,7 +894,7 @@ function firstDoubleExit(args: PlanArgs, before?: OutcomeView): OutcomePlan | un
   if (!write || !drawDefinition || !request.matchUpId || !view.targets.source.structureId) return undefined;
   // A first double exit has no play to send along either link.
   const { score, ...unscored } = request;
-  if (!noScoreSubmitted(score)) return undefined;
+  if (!noScoreSubmitted(score) || (score && !noScoreSubmitted((before ?? view).existing.score))) return undefined;
   if (score) args = { ...args, request: unscored };
   const arrivals = planDoubleExitArrivals(args);
   if (!arrivals) return undefined;

@@ -1,7 +1,7 @@
 import type { Score } from '@Types/tournamentTypes';
 
-/** A submitted score can be empty even after the engine has derived its two strings.
- * A live point of zero is still a point. This says nothing about a score already stored. */
+/** Check submitted and stored scores separately. Derived empty strings carry no play.
+ * A live point of zero is still a point. */
 export function noScoreSubmitted(score?: Score): boolean {
   return (
     !score?.sets?.length &&
