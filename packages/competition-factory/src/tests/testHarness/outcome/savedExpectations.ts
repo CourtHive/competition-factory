@@ -17,7 +17,8 @@ import path from 'node:path';
  * returns undefined and the test decides what that means (most families save only the scenarios on their shape).
  *
  * `close()` goes in `afterAll`: it writes the file when saving, and otherwise fails on an entry no scenario asked for,
- * so the file cannot keep expectations the tests stopped reading.
+ * so the file cannot keep expectations the tests stopped reading. It also puts the time zone back: the family runs in
+ * UTC from the moment its expectations are opened.
  */
 export type Observed = { results: unknown; record: string; notices: unknown };
 export type Saved<Facts> = { results: string; record: string; notices: string; facts: Facts };
@@ -62,6 +63,11 @@ export function savedExpectations<Facts = Record<string, never>>(name: string) {
   );
   const written: Record<string, Saved<Facts>> = {};
   const asked = new Set<string>();
+  // A generated tournament takes its dates from the local day, so the stored record differs by time zone. The
+  // expectations are saved and read in UTC, whatever zone the run was started in; `close()` puts the zone back,
+  // since a worker may go on to another file.
+  const zone = process.env.TZ;
+  process.env.TZ = 'UTC';
 
   return {
     /**
@@ -83,6 +89,8 @@ export function savedExpectations<Facts = Record<string, never>>(name: string) {
       return (['results', 'record', 'notices'] as const).filter((part) => own[part] !== saved[part]);
     },
     close() {
+      if (zone === undefined) delete process.env.TZ;
+      else process.env.TZ = zone;
       if (SAVING) {
         mkdirSync(SAVED_DIR, { recursive: true });
         // one entry a line, in label order, so a diff names the scenarios that moved
