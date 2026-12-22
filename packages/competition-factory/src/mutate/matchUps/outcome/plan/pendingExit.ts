@@ -21,8 +21,8 @@ export function pendingExitOps(args: PlanArgs, drawDefinition: DrawDefinition): 
   if (view.isTeam || view.line) return undefined;
   if (existing.matchUpStatus !== TO_BE_PLAYED || existing.winningSide) return undefined;
   if (existing.hasSideExitProvenance || existing.carriedExit) return undefined;
-  // an exit entered with a score: v1 keeps or drops it by the path the call takes, so it stays read off v1's write
-  if ((request.score as Score | undefined)?.sets?.length) return undefined;
+  // A submitted default score belongs to this match whether or not the loser carries the exit onward.
+  if (matchUpStatus === WALKOVER && (request.score as Score | undefined)?.sets?.length) return undefined;
   const exitingSideNumber = 3 - winningSide;
   // the exit waits only where the old writer makes it wait: the awarded seat holds nobody and no qualifier placeholder
   // (an exit awarded to a seat held for a qualifier keeps its winner), and the exiting side holds a participant
