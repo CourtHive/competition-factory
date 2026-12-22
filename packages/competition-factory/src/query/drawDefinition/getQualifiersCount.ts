@@ -44,15 +44,16 @@ export function getLinkQualifiersCount({
   if (structure?.stage !== QUALIFYING) return 0;
 
   const sourceRoundNumber: number = link.source.roundNumber as number;
+  // Placeholder link: use the stored qualifyingPositions count. Read before the groups: a round robin emptied by
+  // resetQualifyingStructure keeps an empty container, which would otherwise count 0 groups
+  if (sourceRoundNumber === 0 && link.source.qualifyingPositions) {
+    return link.source.qualifyingPositions;
+  }
   const groups = structuresOf(structure);
   if (groups) {
     const groupCount = groups.length;
     const finishingPositionsCount = link.source.finishingPositions?.length ?? 0;
     return groupCount * finishingPositionsCount;
-  }
-  if (sourceRoundNumber === 0 && link.source.qualifyingPositions) {
-    // Placeholder link: use the stored qualifyingPositions count
-    return link.source.qualifyingPositions;
   }
   const matchUps = getAllStructureMatchUps({
     matchUpFilters: { roundNumbers: [sourceRoundNumber] },

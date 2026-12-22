@@ -275,7 +275,9 @@ Since 7.7.0 anything positioning refuses is returned as a real `{ error }` — `
 into a success. Re-running on a positioned structure succeeds and returns the existing assignments;
 `automatedPlayoffPositioning` returns no entry for AD_HOC playoff structures. Qualifiers are placed in
 the structure and refused, not partially placed, when they do not fit; later-round qualifiers are placed
-before first-round ones; a standalone `PAGE_PLAYOFF` positions both entry structures.
+before first-round ones; a standalone `PAGE_PLAYOFF` positions both entry structures. A structure with no positions
+to fill, such as a qualifying placeholder or a qualifying structure emptied by `resetQualifyingStructure`, is refused
+with `MISSING_POSITION_ASSIGNMENTS` (7.52.2): generate it first.
 
 The structure's size is read from the structure, so `drawSize` need not be passed. Until this was fixed, positioning
 without it placed unseeded entrants in entry order, the same for every seed. When every outstanding qualifier
@@ -1339,6 +1341,13 @@ engine.resetDrawDefinition({
 ```js
 engine.resetQualifyingStructure({ structureId, drawId });
 ```
+
+The reset empties the structure and leaves it as a qualifying placeholder (7.52.2). The draw it feeds keeps the places
+it held for qualifiers: each link from the structure becomes a placeholder link that records how many qualifiers it
+delivered (`linkType: POSITION`, `source.roundNumber: 0`, `source.qualifyingPositions`), with its target unchanged.
+`getEventEntrySpace` still counts those qualifier positions, and positioning the main draw places qualifiers there,
+not BYEs. Generating the qualifying draw again (`generateDrawDefinition` with `qualifyingProfiles` and the `drawId`)
+replaces the placeholder, as for any placeholder.
 
 A round robin qualifying structure is read through its groups (7.7.0): the reset is refused when a group
 matchUp holds a score, every group matchUp is notified, and the container is emptied. The same reading
