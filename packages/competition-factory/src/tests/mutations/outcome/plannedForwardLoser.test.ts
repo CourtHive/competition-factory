@@ -1,8 +1,9 @@
-import { compareCrossing } from '@Tests/testHarness/outcome/compareCrossing';
+import { compareCrossingSaved } from '@Tests/testHarness/outcome/compareCrossing';
+import { savedExpectations } from '@Tests/testHarness/outcome/savedExpectations';
 import { setSubscriptions } from '@Global/state/globalState';
 import mocksEngine from '@Assemblies/engines/mock';
 import tournamentEngine from '@Engines/syncEngine';
-import { afterEach, expect, it } from 'vitest';
+import { afterAll, afterEach, expect, it } from 'vitest';
 import { setClock } from '@Tools/clock';
 
 // constants
@@ -17,6 +18,11 @@ import { COMPASS, OLYMPIC } from '@Constants/drawDefinitionConstants';
  *
  * Check the stored decisions, result notices and the fold count, including
  * when a further link takes a loser into another structure.
+ *
+ * Each call is played planned and compared with a saved expectation (`saved/plannedForwardLoser.json`): the same
+ * return, and the same stored graph once the old writer's passing stamps and blank scores are set aside. The
+ * expectation was taken from the same call with the arrival resolver withheld; that reference run is played only when
+ * the expectations are saved (`OUTCOME_SAVE_EXPECTATIONS=1`).
  */
 afterEach(() => {
   setSubscriptions({ subscriptions: {} });
@@ -24,6 +30,8 @@ afterEach(() => {
 });
 
 const drawId = 'forward-loser';
+const saved = savedExpectations<{ recorded?: number }>('plannedForwardLoser');
+afterAll(() => saved.close());
 const scored = (winningSide: number) =>
   mocksEngine.generateOutcomeFromScoreString({ scoreString: '6-3 6-4', winningSide }).outcome;
 const retired = (winningSide: number) =>
@@ -61,7 +69,7 @@ function compare(drawType: string, drawSize: number) {
       });
       expect(entered.success).toEqual(true);
       const prepared = structuredClone(tournamentEngine.getTournament().tournamentRecord);
-      for (const [label, outcome] of RESULTS)
+      for (const [at, [label, outcome]] of RESULTS.entries())
         for (const propagateExitStatus of [undefined, true])
           for (const winningSide of [1, 2]) {
             const params = {
@@ -71,7 +79,9 @@ function compare(drawType: string, drawSize: number) {
               drawId,
             };
             const context = `${exit}, then ${label} won by side ${winningSide}, propagateExitStatus ${propagateExitStatus}`;
-            const { recorded, folds } = compareCrossing({ prepared, params }, context);
+            const carried = propagateExitStatus ? ' carried' : '';
+            const scenario = `${drawType} ${drawSize} ${exit} first ${first} result ${at} side ${winningSide}${carried}`;
+            const { recorded, folds } = compareCrossingSaved(saved, scenario, { prepared, params }, context);
             if (recorded) {
               planned += 1;
               expect(folds, context).toBe(1);

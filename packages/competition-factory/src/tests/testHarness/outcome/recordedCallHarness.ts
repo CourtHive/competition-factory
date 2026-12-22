@@ -91,6 +91,51 @@ export function expectRecordedWhole(
   return unrecorded;
 }
 
+/** a return as it is compared strictly: a key holding undefined is kept, so it is told from a key that is absent */
+export const strictReturn = (value: unknown): unknown =>
+  JSON.parse(JSON.stringify(value, (_key, held) => (held === undefined ? { undefined: true } : held)) ?? 'null');
+
+const STAMPED_VERSIONS = new Set(['version', 'createdVersion', 'defaultsHash']);
+
+/** an object graph without the versions a factory stamp carries, which move with a release and not with a write */
+export function withoutStampedVersions(node: unknown): unknown {
+  if (!Array.isArray(node)) return node;
+  return node.map(([key, held]: [string, unknown]) => [
+    key,
+    key === 'factory' && Array.isArray(held)
+      ? held.filter(([stamped]: [string, unknown]) => !STAMPED_VERSIONS.has(stamped))
+      : withoutStampedVersions(held),
+  ]);
+}
+
+/** a notice (`topic payload`) without those versions in its payload */
+export function unversionedNotice(notice: string) {
+  const at = notice.indexOf(' ');
+  const payload = JSON.parse(notice.slice(at + 1), (key, value) => {
+    if (key !== 'factory' || !value || typeof value !== 'object') return value;
+    return Object.fromEntries(Object.entries(value).filter(([stamped]) => !STAMPED_VERSIONS.has(stamped)));
+  });
+  return `${notice.slice(0, at)} ${JSON.stringify(payload)}`;
+}
+
+/**
+ * A played call as `expectPlayedParity` compares it, for a saved expectation (`savedExpectations`): the return,
+ * strictly, with the stored graph object for object; the stored record; the notices. The stack's shape is not among
+ * them: that parity runs one way, so the reference's is kept as a fact (`expectStackParity`).
+ */
+export function playedObserved(run: Pick<ReturnType<typeof playCall>, 'result' | 'graph' | 'record' | 'notices'>) {
+  return {
+    results: { result: strictReturn(run.result), graph: withoutStampedVersions(run.graph) },
+    record: run.record,
+    notices: run.notices.map(unversionedNotice),
+  };
+}
+
+/** the stack parity of `expectReturnParity`, against the reference's stack shape as it was saved */
+export function expectStackParity(actual: { arrayStack: boolean }, reference: { arrayStack?: boolean }) {
+  if (reference.arrayStack) expect(actual.arrayStack).toBe(true);
+}
+
 export function expectPlayedParity(actual: ReturnType<typeof playCall>, v1: ReturnType<typeof playCall>) {
   expectReturnParity(actual, v1);
   expect(actual.record).toEqual(v1.record);

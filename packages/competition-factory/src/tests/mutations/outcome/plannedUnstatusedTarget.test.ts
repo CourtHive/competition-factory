@@ -1,6 +1,7 @@
 import { deleteNotices, setSubscriptions } from '@Global/state/globalState';
 import { TOPICS } from '@Tests/testHarness/outcome/directionFixtures';
 import { storedGraph } from '@Tests/testHarness/outcome/objectGraph';
+import { savedExpectations } from '@Tests/testHarness/outcome/savedExpectations';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import mocksEngine from '@Assemblies/engines/mock';
 import tournamentEngine from '@Engines/syncEngine';
@@ -14,9 +15,11 @@ import { ADAPTIVE, LUCKY_DRAW } from '@Constants/drawDefinitionConstants';
  * A winner arriving at a next matchUp that was generated with no status (a lucky draw's, an adaptive draw's) is planned
  * as a placement that writes the matchUp to be played (`unstatusedTarget` in `plan/planShared.ts`).
  *
- * Each such call is played twice from one prepared record: planned, and with the planner withheld, so the call is read
- * off the old writer's run on a copy of the record. Both leave the same stored record, the same return and the same
- * ordered notices. The planned call makes no recording.
+ * Each such call is played planned from a prepared record and compared with a saved expectation
+ * (`saved/plannedUnstatusedTarget.json`): the same stored record, the same return and the same ordered notices. The
+ * expectation was taken from the same call with the planner withheld, so read off the old writer's run on a copy of
+ * the record; that reference run is played only when the expectations are saved (`OUTCOME_SAVE_EXPECTATIONS=1`). The
+ * planned call makes no recording.
  */
 const planner = vi.hoisted(() => ({ withheld: false, recordings: 0 }));
 
@@ -47,6 +50,7 @@ afterEach(() => {
 
 const drawId = 'unstatused-target';
 const counts = { planned: 0, statused: 0 };
+const saved = savedExpectations<{ recordings?: number }>('plannedUnstatusedTarget');
 
 function play(prepared: any, params: any, withheld: boolean) {
   setSubscriptions({ subscriptions: {} });
@@ -92,6 +96,13 @@ const OUTCOMES: [string, (winningSide: number) => any][] = [
 ];
 
 const matchUps = () => tournamentEngine.allDrawMatchUps({ drawId, inContext: true }).matchUps ?? [];
+/** a run as it is compared: the return with its stack shape and stored-object graph, the stored record, the ordered notices */
+const observed = (run: ReturnType<typeof play>) => ({
+  results: { result: run.result, arrayStack: run.arrayStack, graph: run.graph },
+  record: run.record,
+  notices: run.notices,
+});
+
 const ready = (matchUp: any) =>
   !matchUp.winningSide && matchUp.sides?.filter((side: any) => side.participantId).length === 2;
 const stored = (matchUpId?: string) =>
@@ -120,18 +131,21 @@ describe.each([
       if (!source) break;
       const prepared = structuredClone(tournamentEngine.getTournament().tournamentRecord);
       const target = stored(source.winnerMatchUpId);
-      for (const [label, outcome] of OUTCOMES)
+      for (const [at, [label, outcome]] of OUTCOMES.entries())
         for (const winningSide of [1, 2]) {
           const params = { outcome: outcome(winningSide), matchUpId: source.matchUpId, drawId };
           const context = `${label} side ${winningSide} round ${source.roundNumber}`;
-          const read = play(prepared, params, true);
+          const saving = `${drawType} ${drawSize} ready ${guard} outcome ${at} side ${winningSide}`;
+          // the reference run, played only when the expectations are saved: the planner withheld, so the call is read
+          // off the old writer's run on a copy of the record
+          const expected = saved.expectation(saving, () => {
+            const read = play(prepared, params, true);
+            return { observed: observed(read), facts: read.recordings ? { recordings: read.recordings } : {} };
+          });
+          expect(expected, context).toBeDefined();
           const own = play(prepared, params, false);
-          expect(own.result, context).toEqual(read.result);
-          expect(own.arrayStack, context).toEqual(read.arrayStack);
-          expect(own.record === read.record, context).toEqual(true);
-          expect(own.notices, context).toStrictEqual(read.notices);
-          expect(own.graph, context).toStrictEqual(read.graph);
-          if (own.result.error || !read.recordings) continue;
+          expect(saved.differing(expected!, observed(own)), context).toEqual([]);
+          if (own.result.error || !expected!.facts.recordings) continue;
           // the only calls the withheld planner turns into recordings are arrivals at a matchUp with no status
           expect(target && target.matchUpStatus === undefined, context).toEqual(true);
           expect(own.recordings, context).toEqual(0);
@@ -146,6 +160,7 @@ describe.each([
 });
 
 it('reaches the planned shape, and passes matchUps that already hold a status', () => {
+  saved.close();
   expect(counts.planned).toBeGreaterThan(40);
   expect(counts.statused).toBeGreaterThan(0);
 });
