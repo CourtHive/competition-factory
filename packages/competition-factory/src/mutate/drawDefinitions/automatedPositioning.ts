@@ -22,7 +22,7 @@ import { makeDeepCopy } from '@Tools/makeDeepCopy';
 
 // constants and types
 import { PolicyDefinitions, SeedBlock, SeedingProfile, MatchUpsMap, ResultType } from '@Types/factoryTypes';
-import { STRUCTURE_NOT_FOUND } from '@Constants/errorConditionConstants';
+import { MISSING_POSITION_ASSIGNMENTS, STRUCTURE_NOT_FOUND } from '@Constants/errorConditionConstants';
 import { DIRECT_ENTRY_STATUSES } from '@Constants/entryStatusConstants';
 import { HydratedMatchUp, HydratedParticipant } from '@Types/hydrated';
 import { WATERFALL } from '@Constants/drawDefinitionConstants';
@@ -584,6 +584,15 @@ function positionStructureEntries(params: AutomatedPositioningArgs): AutomatedPo
   if (initialError) return handleErrorCondition({ error: initialError }, resumeNotifications);
 
   if (!entries?.length && !qualifiersCount) return handleSuccessCondition({ ...SUCCESS }, resumeNotifications);
+
+  // a structure with no positions (a qualifying placeholder, or one emptied by resetQualifyingStructure) has nothing
+  // to position into: it is generated first
+  if (!getPositionAssignments({ structure }).positionAssignments.length) {
+    return handleErrorCondition(
+      { error: MISSING_POSITION_ASSIGNMENTS, info: 'the structure has no positions; generate it before positioning' },
+      resumeNotifications,
+    );
+  }
 
   seedUnpositionedStructure({ ...params, appliedPolicies, drawDefinition, structure });
 
