@@ -1,7 +1,7 @@
 {
-"advances the arriving loser through a match already marked BYE": "678a97971f76 c311252bbfa8 9dfb302469d7",
+"advances the arriving loser through a match already marked BYE": "678a97971f76 9ad0a67690f1 06b1ac00515b",
 "awards a carried default at the end of a BYE passage without directing its winner any further": "678a97971f76 cbfd96460a53 55b259267628",
-"can plan the repeat after the first arrival has already converted the final to a BYE": "678a97971f76 98b1b8462be0 32e74fb900f3",
+"can plan the repeat after the first arrival has already converted the final to a BYE": "678a97971f76 8a5c4e46bcdb 699147059c64",
 "keeps a first-match reservation when a walkover becomes a double exit": "22250c72ddd5 227955427245 403e2490e3be",
 "keeps both team sides and their lineups on a terminal carried walkover": "678a97971f76 5f67f45e3038 35d0f35d8285",
 "resolves the fed consolation seat of a first-match loser after a double default": "22250c72ddd5 921c46f88cd0 8c5b90ffa450"

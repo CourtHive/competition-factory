@@ -193,8 +193,20 @@ export function planWrite(request: OutcomeRequest, view: OutcomeView, route: Rou
         matchUpStatus: BYE,
         scoredTime: false,
       };
-    case 'double-exit':
-      return applyScoreAndStatus({ ...asIs, removeScore: true }, request, view);
+    case 'double-exit': {
+      // Check the original route here. A completed result taken back and
+      // re-entered on an open view still needs its original score reset.
+      const write = applyScoreAndStatus({ ...asIs, removeScore: true }, request, view);
+      if (
+        matchUpStatus === DOUBLE_WALKOVER &&
+        view.existing.matchUpStatus === TO_BE_PLAYED &&
+        !view.existing.score &&
+        !score
+      ) {
+        delete write.resetsScore;
+      }
+      return write;
+    }
     // a decided matchUp turned into a double exit: what it directed is taken back (the winner goes),
     // then the double exit is written and advanced as a fresh one
     // A DOUBLE_DEFAULT KEEPS the score the matchUp had, finished or not, unless the call

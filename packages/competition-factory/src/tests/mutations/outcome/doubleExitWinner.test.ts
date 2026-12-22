@@ -9,7 +9,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 import engine from '@Engines/syncEngine';
 
 // constants and types
-import { COMPASS } from '@Constants/drawDefinitionConstants';
+import { FIRST_MATCH_LOSER_CONSOLATION, COMPASS } from '@Constants/drawDefinitionConstants';
 import {
   COMPLETED,
   DEFAULTED,
@@ -128,4 +128,40 @@ it('does not cancel the opposing carry when the new winner declines propagation'
     expect.objectContaining({ sourceMatchUpId: match('West', 1, 5).matchUpId, matchUpStatus: DEFAULTED }),
   );
   expect(whole).not.toHaveBeenCalled();
+});
+
+it('never creates a score on an unscored double walkover or its subsequent winner correction', () => {
+  const config = {
+    drawType: FIRST_MATCH_LOSER_CONSOLATION,
+    propagateExitStatus: true,
+    participantsCount: 15,
+    drawSize: 16,
+    seed: 20806518,
+  };
+  expect(prepareDraw(config, drawId, POLICY_OFF)).toBe(true);
+  enter(match('Main', 1, 7).matchUpId, { winningSide: 1 });
+  enter(match('Main', 1, 2).matchUpId, { winningSide: 1 });
+  enter(match('Main', 2, 1).matchUpId, { winningSide: 2 });
+  const source = () => match('Main', 1, 3);
+  expect(source().matchUpStatus).toBe(TO_BE_PLAYED);
+  expect(source()).not.toHaveProperty('score');
+  const whole = vi.spyOn(recording, 'recordWholeCall');
+  const writer = vi.spyOn(stateWriter, 'setMatchUpState');
+  enter(source().matchUpId, { matchUpStatus: DOUBLE_WALKOVER });
+  expect(source()).toMatchObject({ matchUpStatus: DOUBLE_WALKOVER, drawPositions: [5, 6] });
+  expect(source()).not.toHaveProperty('winningSide');
+  expect(source()).not.toHaveProperty('score');
+  expect(whole).not.toHaveBeenCalled();
+  expect(writer).not.toHaveBeenCalled();
+
+  enter(match('Consolation', 2, 1).matchUpId, { matchUpStatus: DOUBLE_WALKOVER });
+  enter(match('Main', 1, 8).matchUpId, { winningSide: 2 });
+  enter(match('Main', 1, 7).matchUpId, { matchUpStatus: DEFAULTED, winningSide: 1 });
+  whole.mockClear();
+  writer.mockClear();
+  enter(source().matchUpId, { winningSide: 2 });
+  expect(source()).toMatchObject({ matchUpStatus: COMPLETED, winningSide: 2, drawPositions: [5, 6] });
+  expect(source()).not.toHaveProperty('score');
+  expect(whole).not.toHaveBeenCalled();
+  expect(writer).not.toHaveBeenCalled();
 });

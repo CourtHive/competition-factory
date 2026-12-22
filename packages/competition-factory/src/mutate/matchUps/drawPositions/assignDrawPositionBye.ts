@@ -10,6 +10,7 @@ import { currentReceiptKey, currentSideReceipts } from '@Query/matchUps/exitRece
 import { byeTargetsHoldScheduling } from '@Query/matchUps/scheduling/byeTargetScheduling';
 import { isStructureDrawPosition } from '@Query/structure/isStructureDrawPosition';
 import { getAllStructureMatchUps } from '@Query/matchUps/getAllStructureMatchUps';
+import { relabelsClosedPath } from '@Mutate/matchUps/outcome/closedFinalRelabel';
 import { clearDrawPosition } from '@Mutate/matchUps/drawPositions/positionClear';
 import { getPositionAssignments } from '@Query/drawDefinition/positionsGetter';
 import { releaseByeScheduling } from '@Mutate/matchUps/schedule/byeScheduling';
@@ -318,7 +319,11 @@ export function assignDrawPositionBye({
       // seeds of one census window and 4 of another: the cascade now placed its BYE, and the
       // participant it displaced stayed assigned to the position. A drawPosition that is both a BYE
       // and assigned to somebody is worse than the refusal it replaced, because nothing reports it.
-      if (isPropagationPlacement) {
+      // Replacing an exit on the same empty feed has no participant to clear.
+      if (
+        isPropagationPlacement &&
+        (assignment.participantId || !relabelsClosedPath(drawDefinition, loserMatchUp?.matchUpId))
+      ) {
         assignment.participantId = undefined;
       }
 

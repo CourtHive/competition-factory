@@ -514,6 +514,7 @@ it('removes the propagated Decider BYE on an opposite-winner correction under th
   enter({ matchUpStatus: DOUBLE_WALKOVER }, true);
   expect(at('Main', 4)).toMatchObject({ matchUpStatus: WALKOVER, drawPositions: [] });
   expect(at('Decider', 1).matchUpStatus).toBe(BYE);
+  expect(at('Decider', 1)).not.toHaveProperty('score');
   expect(positionAssignmentsOf(structure('Decider'))![0]).toMatchObject({ bye: true, byeFromPropagation: true });
   enter({ winningSide: 2 }, true);
   expect(at('Main', 3)).toMatchObject({ matchUpStatus: COMPLETED, winningSide: 2 });
@@ -522,9 +523,97 @@ it('removes the propagated Decider BYE on an opposite-winner correction under th
   restoredBackdraw(true, 3);
   const rematch = at('Decider', 1);
   expect(rematch.matchUpStatus).toBe(TO_BE_PLAYED);
+  expect(rematch).not.toHaveProperty('score');
   expect(rematch).not.toHaveProperty('sideExitProvenance');
   expect(rematch.winningSide).toBeUndefined();
   expect(
     positionAssignmentsOf(structure('Decider'))!.some((s) => s.bye || s.byeFromPropagation || s.participantId),
   ).toBe(false);
 });
+
+// A result on an empty, closed rematch is still forbidden after
+// either route into the final has been relabelled.
+function refusesClosedResults() {
+  const matchUpId = at('Decider', 1).matchUpId;
+  const before = structuredClone(storedRecord());
+  const announced = listen();
+  for (const outcome of [
+    won(1),
+    { matchUpStatus: WALKOVER, winningSide: 1 },
+    { matchUpStatus: DOUBLE_WALKOVER },
+  ] as const) {
+    expect(engine.setMatchUpStatus({ drawId, matchUpId, outcome }).error).toEqual(CANNOT_CHANGE_OUTCOME);
+    expect(storedRecord()).toStrictEqual(before);
+    expect(announced).toEqual([]);
+  }
+  setSubscriptions({ subscriptions: {} });
+}
+
+// Work from the same open draw as the direct close. Only the new
+// notes and call times can distinguish the two stored results.
+function withoutCorrectionNotes() {
+  const record = structuredClone(storedRecord());
+  for (const structure of record.events![0].drawDefinitions![0].structures!) {
+    for (const match of matchUpsOf(structure) ?? []) {
+      if (match.notes === 'correction') delete match.notes;
+    }
+  }
+  return withoutTimes(record);
+}
+
+for (const first of [DOUBLE_WALKOVER, DOUBLE_DEFAULT]) {
+  const other = first === DOUBLE_DEFAULT ? DOUBLE_WALKOVER : DOUBLE_DEFAULT;
+  for (const extra of ['notes', 'reasons', 'schedule'] as const) {
+    it.each([cases[0], cases[1]])(
+      `keeps the rematch closed when changing ${first} to ${other} with ${extra} ($seed)`,
+      ({ seed, count }) => {
+        const propagateExitStatus = start(seed, count);
+        const open = structuredClone(storedRecord());
+        const native = nativeWrites();
+        enter({ matchUpStatus: other }, propagateExitStatus);
+        closedPaths(seed === 1, other);
+        const expected = withoutTimes(storedRecord());
+        expect(engine.setState(open, false).success).toBe(true);
+        enter({ matchUpStatus: first }, propagateExitStatus);
+        closedPaths(seed === 1, first);
+        native();
+        vi.restoreAllMocks();
+
+        const recorder = vi.spyOn(recording, 'recordWholeCall');
+        const code = other === DOUBLE_DEFAULT ? 'DM' : 'WOWO';
+        const sideStatusCodes = { 1: code, 2: code };
+        const schedule = { scheduledDate: '2026-10-30', scheduledTime: '10:00' };
+        setClock('2026-10-26T00:00:00.000Z');
+        const result = engine.setMatchUpStatus({
+          drawId,
+          matchUpId: at('Main', 3).matchUpId,
+          propagateExitStatus,
+          ...(extra === 'notes' && { notes: 'correction' }),
+          ...(extra === 'schedule' && { schedule }),
+          outcome: { matchUpStatus: other, ...(extra === 'reasons' && { sideStatusCodes }) },
+        });
+        expect(result.success, JSON.stringify(result.error)).toBe(true);
+        expect(recorder).toHaveBeenCalledOnce();
+        closedPaths(seed === 1, other);
+        const source = at('Main', 3);
+        const rematch = at('Decider', 1);
+        expect(rematch).not.toHaveProperty('matchUpStatusCode');
+        expect(rematch).not.toHaveProperty('sideStatusCodes');
+        if (extra === 'notes') {
+          expect(source.notes).toBe('correction');
+          expect(withoutCorrectionNotes()).toStrictEqual(expected);
+        }
+        if (extra === 'reasons') expect(source.sideStatusCodes).toStrictEqual(sideStatusCodes);
+        if (extra === 'schedule') expect(source.schedule).toMatchObject(schedule);
+        expect(source).not.toHaveProperty('score');
+        expect(drawInvariants(storedRecord())).toEqual([]);
+        refusesClosedResults();
+        enter(clear, propagateExitStatus);
+        expect(at('Main', 4)).toMatchObject({ matchUpStatus: TO_BE_PLAYED, drawPositions: [] });
+        expect(at('Main', 4)).not.toHaveProperty('sideExitProvenance');
+        restoredBackdraw(seed === 1);
+        decider(TO_BE_PLAYED);
+      },
+    );
+  }
+}

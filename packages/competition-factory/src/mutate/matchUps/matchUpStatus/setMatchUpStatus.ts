@@ -19,6 +19,7 @@ import { unstampedResults } from '@Mutate/matchUps/matchUpStatus/reconcileScored
 import { checkRequiredParameters } from '@Helpers/parameters/checkRequiredParameters';
 import { forceProvenanceWrite } from '@Mutate/matchUps/outcome/forceProvenanceWrite';
 import { getDeciderSnapshot } from '@Mutate/matchUps/matchUpStatus/reconcileDecider';
+import { withClosedFinalRelabel } from '@Mutate/matchUps/outcome/closedFinalRelabel';
 import { settleAfterWrite } from '@Mutate/matchUps/matchUpStatus/settleAfterWrite';
 import { resolveTieFormat } from '@Query/hierarchical/tieFormats/resolveTieFormat';
 import { matchUpWillNeverBePlayed } from '@Helpers/scheduling/schedulePredicates';
@@ -556,7 +557,17 @@ function setResolvedMatchUpStatus(params: SetMatchUpStatusArgs, tournamentRecord
   }
 
   function runV1(target: V1Target): ResultType {
-    return withAssignmentWrites(target.params, () => writeOutcome(target));
+    const closed = target.deciderSnapshotBefore.closedFinals;
+    const write = () => withAssignmentWrites(target.params, () => writeOutcome(target));
+    if (!closed || !outcome?.matchUpStatus || !isDoubleExit(outcome.matchUpStatus) || outcome.score) return write();
+    return withClosedFinalRelabel(
+      target.params.drawDefinition,
+      target.matchUpsMap.drawMatchUps,
+      closed,
+      matchUpId,
+      outcome.matchUpStatus,
+      write,
+    );
   }
 
   function writeOutcome(target: V1Target): ResultType {

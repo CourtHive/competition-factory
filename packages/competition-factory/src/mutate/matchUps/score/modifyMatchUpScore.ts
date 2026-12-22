@@ -8,6 +8,7 @@ import { rosterNeedsShaping, writeAdHocRoster } from '@Mutate/structures/adHocRo
 import { DUAL_TALLY_FORMAT } from '@Query/matchUps/roundRobinTally/dualTallyFormat';
 import { finishingOrderUpdates, getDualLines } from '@Query/matchUp/finishingOrder';
 import { getAllStructureMatchUps } from '@Query/matchUps/getAllStructureMatchUps';
+import { relabelsClosedPath } from '@Mutate/matchUps/outcome/closedFinalRelabel';
 import { getAppliedPolicies } from '@Query/extensions/getAppliedPolicies';
 import { checkScoreHasValue } from '@Scoring/analysis/checkScoreHasValue';
 import { clearsCollectionWinner } from '@Query/matchUp/checkStatusType';
@@ -53,6 +54,7 @@ import {
   AWAITING_RESULT,
   completedMatchUpStatuses,
   DOUBLE_WALKOVER,
+  TO_BE_PLAYED,
   SUSPENDED,
   DEFAULTED,
   WALKOVER,
@@ -70,6 +72,8 @@ import {
  */
 
 type ModifyMatchUpScoreArgs = {
+  /** The submitted status on its own source, before any advancement. */
+  ownStatusWrite?: boolean;
   matchUpStatus?: MatchUpStatusUnion;
   appliedPolicies?: PolicyDefinitions;
   tournamentRecord?: Tournament;
@@ -134,6 +138,14 @@ export function modifyMatchUpScore(params: ModifyMatchUpScoreArgs) {
   // relabel. A score reset on the way through was only temporary.
   const closure = params.reclosedDecider && matchUp.sideExitProvenance;
   applyScoreAndStatus({
+    // Both the withdrawal and the replacement can reset the same match.
+    keepUnscored:
+      !matchUp.score &&
+      (relabelsClosedPath(drawDefinition, matchUp.matchUpId) ||
+        (!!params.ownStatusWrite &&
+          matchUpStatus === DOUBLE_WALKOVER &&
+          matchUp.matchUpStatus === TO_BE_PLAYED &&
+          !score)),
     // it describes ONE matchUp: a params spread that carried it into a write elsewhere does not apply it
     retained: params.retainedStatusCodes?.matchUpId === matchUp.matchUpId ? params.retainedStatusCodes : undefined,
     own: params.statusReasons?.matchUpId === matchUp.matchUpId ? params.statusReasons : undefined,
@@ -310,6 +322,7 @@ function resolveDualMatchUpTarget({
 }
 
 function applyScoreAndStatus({
+  keepUnscored,
   keepsFinishingOrder,
   clearsStatusReasons,
   removeWinningSide,
@@ -330,7 +343,13 @@ function applyScoreAndStatus({
   | 'winningSide'
   | 'keepsFinishingOrder'
   | 'clearsStatusReasons'
-> & { own?: CallStatusReasons; retained?: RetainedStatusCodes; removeWinningSide: boolean; score?: MatchUp['score'] }) {
+> & {
+  keepUnscored: boolean;
+  own?: CallStatusReasons;
+  retained?: RetainedStatusCodes;
+  removeWinningSide: boolean;
+  score?: MatchUp['score'];
+}) {
   const walkoverStatuses = new Set([WALKOVER, DOUBLE_WALKOVER]);
   if ((matchUpStatus && walkoverStatuses.has(matchUpStatus)) || removeScore) {
     // `toBePlayed` is the UNWOUND-matchUp fixture, so it blanks `sideExitProvenance` along with the
@@ -369,7 +388,7 @@ function applyScoreAndStatus({
     // the unwound-matchUp shape, and until this line a clear erased a format a director had set on
     // one match. Measured by the corpus on real records before it was decided.
     const survivingFormat = matchUp.matchUpFormat;
-    clearResult(matchUp);
+    clearResult(matchUp, keepUnscored);
     if (survivingProvenance) matchUp.sideExitProvenance = survivingProvenance;
     if (survivingFormat) matchUp.matchUpFormat = survivingFormat;
   } else if (score) {

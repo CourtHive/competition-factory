@@ -673,8 +673,28 @@ function withdrawnAwardPosition({
 // The first link reopens the dead rubber. On the second visit the
 // stored result is already open. Require the original receipt so an
 // occupied dead rubber keeps its own reset.
-function reopensUnscoredDecider(before: HydratedMatchUp, stored: MatchUp, withdrawn: Set<string>) {
+// An empty, unscored TEAM dual with the same withdrawn receipt also
+// has no score to reset. The draw type is deliberately unrestricted.
+function reopensUnscoredDecider(
+  before: HydratedMatchUp,
+  stored: MatchUp,
+  withdrawn: Set<string>,
+  next: MatchUpStatusUnion,
+  source?: MatchUp,
+) {
   if (stored.score) return false;
+  // A propagated BYE can still be in place when the final's two
+  // links are withdrawn. Neither supplied a score on the empty rematch.
+  if (next === BYE)
+    return (
+      before.matchUpStatus === BYE &&
+      !before.winningSide &&
+      !before.sides?.some((side) => side.participantId || side.qualifier) &&
+      source?.winnerMatchUpId === before.matchUpId &&
+      source.loserMatchUpId === before.matchUpId &&
+      carriesWithdrawnOrigin(source, withdrawn)
+    );
+  if (next !== TO_BE_PLAYED) return false;
   if (stored.matchUpStatus === DEAD_RUBBER) return true;
   return (
     stored.matchUpStatus === TO_BE_PLAYED &&
@@ -924,9 +944,13 @@ export function conditionallyRemoveDrawPosition(params: ConditionallyRemoveDrawP
     targetMatchUp,
   });
 
-  const reopening =
-    reopensUnscoredDecider(targetMatchUp, noContextTargetMatchUp, withdrawnSourceIds) &&
-    unwound.matchUpStatus === TO_BE_PLAYED;
+  const reopening = reopensUnscoredDecider(
+    targetMatchUp,
+    noContextTargetMatchUp,
+    withdrawnSourceIds,
+    unwound.matchUpStatus,
+    sourceMatchUp,
+  );
   const removeScore = !pairedPreviousDoubleExit && !reopening;
   result = modifyMatchUpScore({
     ...params,
