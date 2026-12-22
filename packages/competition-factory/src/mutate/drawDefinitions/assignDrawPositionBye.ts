@@ -1,16 +1,16 @@
 import { crossByeAdvancementsAcrossLinks } from '@Mutate/drawDefinitions/positionGovernor/doubleExitAdvancement';
 import { reconcileCarriesPastByes } from '@Mutate/matchUps/matchUpStatus/reconcileCarriesPastByes';
-import {
-  holdsWaitingExit,
-  sendAwardedLosers,
-  waitingExitIds,
-} from '@Mutate/drawDefinitions/positionGovernor/sendAwardedLosers';
 import { planDrawPositionBye } from '@Mutate/matchUps/drawPositions/planDrawPositionBye';
 import { forceProvenanceWrite } from '@Mutate/matchUps/outcome/forceProvenanceWrite';
 import { withRoundRobinTallies } from '@Mutate/structures/refreshRoundRobinTallies';
 import { applyUnit, planUnit } from '@Mutate/matchUps/outcome/plan/recordedUnit';
 import { byeWalkRefusal } from '@Mutate/matchUps/drawPositions/byeWalkRefusal';
 import { composeDrawMutation } from '@Mutate/drawDefinitions/composeThenWrite';
+import {
+  holdsWaitingExit,
+  sendAwardedLosers,
+  waitingExitIds,
+} from '@Mutate/drawDefinitions/positionGovernor/sendAwardedLosers';
 import {
   assignDrawPositionBye as placeDrawPositionBye,
   AssignDrawPositionByeArgs,
@@ -69,12 +69,20 @@ export function assignDrawPositionBye(params: PublicAssignDrawPositionByeArgs): 
 function placeRequestedBye(params: PublicAssignDrawPositionByeArgs): ResultType {
   const crosses = params.drawDefinition?.links?.some((link) => link.linkType === WINNER);
   const settles = crosses || holdsWaitingExit(params.drawDefinition);
-  return settles ? composeDrawMutation(params, placeAndSettle) : placeBye(params);
+  if (!settles) return placeBye(params);
+  // A crossing or award can itself leave a new receipt. Validate the
+  // complete forced walk once, including those last writes. The inner
+  // walk needs no second rehearsal.
+  if (params.force === true)
+    return checkedExitPlacement(params, (records) => placeAndSettle(records, placeDrawPositionBye));
+  return composeDrawMutation(params, placeAndSettle);
 }
 
-function placeAndSettle(params: PublicAssignDrawPositionByeArgs): ResultType {
+type ExitWalk = typeof placeDrawPositionBye;
+
+function placeAndSettle(params: PublicAssignDrawPositionByeArgs, walk: ExitWalk = checkedExitPlacement): ResultType {
   const waiting = waitingExitIds(params.drawDefinition);
-  const placed = placeBye(params);
+  const placed = placeBye(params, walk);
   if (placed.error || !params.drawDefinition) return placed;
   const { tournamentRecord, drawDefinition, event } = params;
   if (drawDefinition.links?.some((link) => link.linkType === WINNER)) {
@@ -87,19 +95,19 @@ function placeAndSettle(params: PublicAssignDrawPositionByeArgs): ResultType {
   return carried?.error ? carried : placed;
 }
 
-function placeBye(params: PublicAssignDrawPositionByeArgs): ResultType {
+function placeBye(params: PublicAssignDrawPositionByeArgs, walk: ExitWalk = checkedExitPlacement): ResultType {
   const planned = planDrawPositionBye(params);
-  if (planned.unplanned !== undefined) return placeOnTheExitWalk(params, planned.seatHydration);
+  if (planned.unplanned !== undefined) return placeOnTheExitWalk(params, walk, planned.seatHydration);
   planned.commit?.();
   return planned.result;
 }
 
 /** An exit walk can reach several receivers. Only the matchUps the accepted placement would change are checked. */
-function checkedExitPlacement(params: AssignDrawPositionByeArgs): ResultType {
+function checkedExitPlacement(params: AssignDrawPositionByeArgs, run: ExitWalk = placeDrawPositionBye): ResultType {
   const planned = planUnit({
     records: params,
-    run: placeDrawPositionBye,
-    checkWrittenReceipts: 'all',
+    run,
+    checkWrittenReceipts: params.force === true ? 'new' : 'all',
     commitWithWriter: true,
     returnStoredObjects: true,
   });
@@ -107,11 +115,15 @@ function checkedExitPlacement(params: AssignDrawPositionByeArgs): ResultType {
 }
 
 /** the writer's placement, once nothing it could refuse after writing does (`byeWalkRefusal`) */
-function placeOnTheExitWalk(params: PublicAssignDrawPositionByeArgs, seatHydration?: HydratedMatchUp[]) {
+function placeOnTheExitWalk(
+  params: PublicAssignDrawPositionByeArgs,
+  walk: ExitWalk,
+  seatHydration?: HydratedMatchUp[],
+) {
   const checked = byeWalkRefusal({ ...params, inContextDrawMatchUps: seatHydration });
   if (checked.refusal) return checked.refusal;
   const { matchUpsMap, inContextDrawMatchUps } = checked;
   // the planner asked the seat's activity of the record as it stands, and nothing is written before the writer asks it
   const request = { ...params, matchUpsMap, inContextDrawMatchUps, activityAsked: true };
-  return params.force === true ? placeDrawPositionBye(request) : checkedExitPlacement(request);
+  return walk(request);
 }

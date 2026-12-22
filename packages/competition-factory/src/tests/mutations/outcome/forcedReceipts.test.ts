@@ -1,5 +1,9 @@
+import { holdsWaitingExit } from '@Mutate/drawDefinitions/positionGovernor/sendAwardedLosers';
+import * as carries from '@Mutate/matchUps/matchUpStatus/reconcileCarriesPastByes';
+import * as placement from '@Mutate/matchUps/drawPositions/assignDrawPositionBye';
 import * as stateWriter from '@Mutate/matchUps/matchUpStatus/setMatchUpState';
 import { captureNotices } from '../notifications/noticeConformance/harness';
+import { feederReceiptKey } from '@Helpers/drawTopology/feederReceipts';
 import * as recording from '@Mutate/matchUps/outcome/plan/recordedCall';
 import { storedRecord } from '@Tests/testHarness/outcome/objectGraph';
 import { matchUpsOf } from '@Helpers/drawTopology/structureMembers';
@@ -10,7 +14,9 @@ import engine from '@Engines/syncEngine';
 import { setClock } from '@Tools/clock';
 
 // constants
+import { INVALID_VALUES, INVALID_MATCHUP } from '@Constants/errorConditionConstants';
 import { COMPLETED, WALKOVER, BYE } from '@Constants/matchUpStatusConstants';
+import { WINNER } from '@Constants/drawDefinitionConstants';
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -136,4 +142,76 @@ it('uses the public BYE plan and restores unrelated receipts on both refusal and
   expect(Object.keys(source.sideExitProvenance ?? {})).not.toContain('1');
   unchanged();
   native();
+});
+
+// A keyed origin on the receiver takes the BYE off the plain placement
+// path. No crossing or waiting exit can supply an outer copy boundary.
+it.each(['late refusal', 'new receipt'])('keeps a forced exit walk atomic on %s', (fault) => {
+  const { drawId, structureId, at, receipt, unchanged } = prepare(false);
+  const draw = storedRecord().events![0].drawDefinitions![0];
+  const source = at(1, 1);
+  source.sideExitProvenance = receipt;
+  const receiver = at(2, 1);
+  const donor = at(1, 2);
+  receiver.sideExitProvenance = {
+    [feederReceiptKey('winner', structureId, donor.matchUpId)]: {
+      previousMatchUpStatus: COMPLETED,
+      sourceMatchUpId: donor.matchUpId,
+    },
+  };
+  expect(draw.links?.some((link) => link.linkType === WINNER) ?? false).toBe(false);
+  expect(holdsWaitingExit(draw)).toBe(false);
+  const before = structuredClone(storedRecord());
+  const original = placement.assignDrawPositionBye;
+  const writes: unknown[] = [];
+  const writer = vi.spyOn(placement, 'assignDrawPositionBye').mockImplementation((params) => {
+    const result = original(params);
+    if (result.error) return result;
+    const placed = matchUpsOf(params.drawDefinition.structures![0])!.find((m) => m.matchUpId === source.matchUpId)!;
+    writes.push([params.drawDefinition === draw, placed.matchUpStatus]);
+    if (fault === 'late refusal') return { error: INVALID_MATCHUP };
+    placed.sideExitProvenance = receipt;
+    return result;
+  });
+  const params = { drawId, structureId, drawPosition: 1, force: true };
+  const notices = captureNotices(() => {
+    const result = engine.assignDrawPositionBye(params);
+    expect(result.error).toEqual(fault === 'late refusal' ? INVALID_MATCHUP : INVALID_VALUES);
+    if (fault === 'new receipt') expect(result.info).toContain(source.matchUpId);
+  });
+  expect(writes).toEqual([[false, BYE]]);
+  expect(notices).toEqual([]);
+  expect(storedRecord()).toStrictEqual(before);
+  expect(source.sideExitProvenance).toBe(receipt);
+  unchanged();
+  writer.mockRestore();
+  expect(engine.assignDrawPositionBye(params).success).toBe(true);
+  expect(source.matchUpStatus).toBe(BYE);
+  unchanged();
+});
+
+it('checks receipts written by the last settle step of a forced placement', () => {
+  const { drawId, structureId, at, receipt, unchanged } = prepare(false);
+  const draw = storedRecord().events![0].drawDefinitions![0];
+  at(1, 3).matchUpStatus = WALKOVER;
+  expect(holdsWaitingExit(draw)).toBe(true);
+  const before = structuredClone(storedRecord());
+  const original = carries.reconcileCarriesPastByes;
+  const calls: boolean[] = [];
+  vi.spyOn(carries, 'reconcileCarriesPastByes').mockImplementation((params) => {
+    const result = original(params);
+    calls.push(params.drawDefinition === draw);
+    const target = matchUpsOf(params.drawDefinition!.structures![0])!.find((m) => m.matchUpId === at(2, 2).matchUpId)!;
+    target.sideExitProvenance = receipt;
+    return result;
+  });
+  const notices = captureNotices(() => {
+    const result = engine.assignDrawPositionBye({ drawId, structureId, drawPosition: 1, force: true });
+    expect(result.error).toEqual(INVALID_VALUES);
+    expect(result.info).toContain(at(2, 2).matchUpId);
+  });
+  expect(calls).toEqual([false]);
+  expect(notices).toEqual([]);
+  expect(storedRecord()).toStrictEqual(before);
+  unchanged();
 });
