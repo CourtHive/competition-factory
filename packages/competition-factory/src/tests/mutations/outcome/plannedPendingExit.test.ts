@@ -1,8 +1,8 @@
-import { deleteNotices, setSubscriptions } from '@Global/state/globalState';
-import { TOPICS } from '@Tests/testHarness/outcome/directionFixtures';
+import { storedGraph, storedRecord } from '@Tests/testHarness/outcome/objectGraph';
 import { savedExpectations } from '@Tests/testHarness/outcome/savedExpectations';
-import { storedGraph } from '@Tests/testHarness/outcome/objectGraph';
+import { deleteNotices, setSubscriptions } from '@Global/state/globalState';
 import { afterAll, afterEach, describe, expect, it, vi } from 'vitest';
+import { TOPICS } from '@Tests/testHarness/outcome/directionFixtures';
 import mocksEngine from '@Assemblies/engines/mock';
 import tournamentEngine from '@Engines/syncEngine';
 import { setClock } from '@Tools/clock';
@@ -29,7 +29,8 @@ import {
  * the old writer's run on a copy of the record; that reference run is played only when the expectations are saved
  * (`OUTCOME_SAVE_EXPECTATIONS=1`). The planned call makes no recording.
  *
- * An exit entered with a score stays read off the old writer, which keeps or drops the score by the path the call takes.
+ * A default keeps the submitted score even without propagation. The reference for that local write uses the
+ * scored record and notices from the propagation case, with the local return.
  */
 const planner = vi.hoisted(() => ({ withheld: false, recordings: 0 }));
 
@@ -140,17 +141,17 @@ function step(next: () => number) {
 /** the pending exits a director can enter on `matchUp`: each status, each propagation flag, each extra the call can carry */
 function pendingExitCalls(matchUp: any) {
   const winningSide = 3 - presentSide(matchUp);
-  const calls: { params: any; planned: boolean }[] = [];
+  const calls: { params: any; scored: boolean }[] = [];
   for (const matchUpStatus of [WALKOVER, DEFAULTED])
     for (const propagateExitStatus of [true, false, undefined]) {
       const base = { matchUpId: matchUp.matchUpId, propagateExitStatus, drawId };
       const outcome = { matchUpStatus, winningSide };
       calls.push(
-        { params: { ...base, outcome }, planned: true },
-        { params: { ...base, outcome, matchUpFormat: 'SET1-S:4/TB7' }, planned: true },
+        { params: { ...base, outcome }, scored: false },
+        { params: { ...base, outcome, matchUpFormat: 'SET1-S:4/TB7' }, scored: false },
         {
           params: { ...base, outcome: { ...outcome, score: { scoreStringSide1: '', scoreStringSide2: '' } } },
-          planned: true,
+          scored: false,
         },
       );
       if (matchUpStatus === DEFAULTED) {
@@ -159,7 +160,7 @@ function pendingExitCalls(matchUp: any) {
           matchUpStatus,
           winningSide,
         });
-        calls.push({ params: { ...base, outcome: scored.outcome }, planned: false });
+        calls.push({ params: { ...base, outcome: scored.outcome }, scored: true });
       }
     }
   return calls;
@@ -182,7 +183,7 @@ const DRAWS: [string, number][] = [
 // which crossed the 30 s default. Its budget is sized to the coverage run.
 const PER_DRAW_TIMEOUT = 180_000; // also the second-implementation budget in vitest.config.mts
 
-const counts = { planned: 0, recorded: 0 };
+const counts = { planned: 0, scored: 0 };
 const saved = savedExpectations('plannedPendingExit');
 
 /** a run as it is compared: the return with its stack shape and stored-object graph, the stored record, the ordered notices */
@@ -192,10 +193,10 @@ const observed = (run: ReturnType<typeof play>) => ({
   notices: run.notices,
 });
 
-describe('a pending exit is planned as the old writer writes it', () => {
+describe('a pending exit is planned with its submitted default score', () => {
   it.each(DRAWS)('%s with %s participants', { timeout: PER_DRAW_TIMEOUT }, (drawType, participantsCount) => {
     let planned = 0;
-    let recorded = 0;
+    let scored = 0;
     for (const seed of SEEDS) {
       setClock('2026-10-25T00:00:00.000Z');
       setSubscriptions({ subscriptions: {} });
@@ -219,24 +220,44 @@ describe('a pending exit is planned as the old writer writes it', () => {
             const expected = saved.expectation(label, () => {
               const read = play(prepared, call.params, true);
               if (read.result.success) expect(read.recordings, detail).toEqual(1);
+              if (read.result.success && call.scored && !call.params.propagateExitStatus) {
+                // The old local path discards the sets. Use the scored reference for the same seat and
+                // check the graph with the local success in place of the direction result.
+                const directed = play(prepared, { ...call.params, propagateExitStatus: true }, true);
+                expect(directed.recordings, detail).toEqual(1);
+                expect(directed.result.success, detail).toBe(true);
+                const result = { success: true };
+                return {
+                  observed: observed({ ...directed, arrayStack: read.arrayStack, graph: storedGraph(result), result }),
+                  facts: {},
+                };
+              }
               return { observed: observed(read), facts: {} };
             });
             expect(expected, detail).toBeDefined();
             const own = play(prepared, call.params, false);
             expect(saved.differing(expected!, observed(own)), detail).toEqual([]);
-            // a seat that is claimed and vacant refuses the exit, planned or not
-            if (!own.result.success) continue;
-            expect(own.recordings, detail).toEqual(call.planned ? 0 : 1);
-            if (call.planned) planned += 1;
-            else recorded += 1;
+            expect(own.recordings, detail).toEqual(0);
+            if (!own.result.success) {
+              expect(storedRecord(), detail).toStrictEqual(prepared);
+              continue;
+            }
+            planned += 1;
+            if (call.scored) {
+              const stored = tournamentEngine.findMatchUp({ matchUpId: matchUp.matchUpId, drawId }).matchUp;
+              expect(stored.matchUpStatus, detail).toBe(DEFAULTED);
+              expect(stored.winningSide, detail).toBeUndefined();
+              expect(stored.score, detail).toStrictEqual(call.params.outcome.score);
+              scored += 1;
+            }
           }
         expect(tournamentEngine.setState(prepared).success).toEqual(true);
       }
     }
-    // the walk reaches pending exits, and most of what it reaches is planned; the scored DEFAULTED is not
-    expect(planned).toBeGreaterThan(recorded);
+    expect(scored).toBeGreaterThan(0);
+    expect(planned).toBeGreaterThan(scored);
     counts.planned += planned;
-    counts.recorded += recorded;
+    counts.scored += scored;
   });
 
   // The winner resolver holds this award even when the pending-exit planner is withheld.
@@ -291,6 +312,7 @@ describe('a pending exit is planned as the old writer writes it', () => {
 
   it('reaches pending exits in every draw', () => {
     expect(counts.planned).toBeGreaterThan(1000);
-    expect(counts.recorded).toBeGreaterThan(100);
+    expect(counts.scored).toBeGreaterThan(100);
+    if (STEPS === 7 && SEEDS.length === 1 && SEEDS[0] === 11) expect(counts.scored).toEqual(411);
   });
 });
