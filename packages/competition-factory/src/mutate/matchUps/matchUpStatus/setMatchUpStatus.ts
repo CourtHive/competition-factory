@@ -475,7 +475,9 @@ function setResolvedMatchUpStatus(params: SetMatchUpStatusArgs, tournamentRecord
    * A route that made no recording still needs one check before its first live write. The copy run's own refusal
    * (any refusal, a settle pass's among them) is the call's: the live run would refuse the same way after writing. */
   function fallbackProvenanceRefusal() {
-    if (params.force === true || rehearsed) return rehearsalRefusal ?? copyRunRefusal;
+    // Force ignores historical receipt keys only. It must still honor a
+    // refusal discovered by the fallback before writing the stored draw.
+    if (rehearsed) return rehearsalRefusal ?? copyRunRefusal;
     const { copy } = cloneState({ tournamentRecord, drawDefinition, event, tournamentRecords });
     const before = readBefore(copy.drawDefinition);
     try {
@@ -516,9 +518,11 @@ function setResolvedMatchUpStatus(params: SetMatchUpStatusArgs, tournamentRecord
     rehearsed = true;
     const ran = runV1(target);
     if (ran.error) copyRunRefusal = ran;
-    if (ran.success && changed && params.force !== true) {
+    if (ran.success && changed) {
       const originals = new Map(matchUpsMap.drawMatchUps.map((m) => [m.matchUpId, m]));
-      rehearsalRefusal = changedProvenanceRefusal(changed(), originals, () => originals.values());
+      rehearsalRefusal = changedProvenanceRefusal(changed(), params.force === true ? undefined : originals, () =>
+        originals.values(),
+      );
     }
     return ran;
   }
