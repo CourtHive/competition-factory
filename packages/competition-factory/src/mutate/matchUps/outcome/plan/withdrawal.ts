@@ -522,6 +522,7 @@ function priorDouble(state: Withdrawal, source: HydratedMatchUp, bye: boolean) {
         carriedExitStatus(entry),
     );
   if (!received(winner)) return false;
+  state.replacedDouble = source.matchUpId;
   // An exit from the last Backdraw round can have passed a BYE
   // into the closed final without any loser link of its own.
   if (!bye && !loser && !source.loserMatchUpId && winner.matchUpStatus === BYE) {
@@ -540,7 +541,6 @@ function priorDouble(state: Withdrawal, source: HydratedMatchUp, bye: boolean) {
   if (winner.matchUpId === loser.matchUpId) return !bye && releaseDecider(state, source, winner);
   const seat = claimAssignment(state.draw, loser, position);
   if (!seat || seat.participantId || seat.qualifier || seat.disableLinks) return false;
-  state.replacedDouble = source.matchUpId;
   state.linkedRepeat = new Set();
   state.queue.push({ from: source, match: winner });
   // The last Backdraw feed arm can hold a propagated BYE beside a
