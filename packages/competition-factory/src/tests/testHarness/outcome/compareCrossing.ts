@@ -1,6 +1,6 @@
 import * as recording from '@Mutate/matchUps/outcome/plan/recordedCall';
 import { matchUpsOf } from '@Helpers/drawTopology/structureMembers';
-import { playCall, type RecordedCall } from './recordedCallHarness';
+import { playCall, strictReturn, withoutStampedVersions, type RecordedCall } from './recordedCallHarness';
 import { withoutWinnerArrivals } from './withoutWinnerArrivals';
 import * as overlay from '@Mutate/matchUps/outcome/overlay';
 import { assertResultNotices } from './assertResultNotices';
@@ -98,23 +98,6 @@ export function compareCrossing(call: RecordedCall, context?: string) {
 /** the saved expectations of a family of crossings: beside the digests, how many recordings the reference run asked for */
 export type SavedCrossings = ReturnType<typeof savedExpectations<{ recorded?: number }>>;
 
-/** a return as it is compared strictly: a key holding undefined is kept, so it is told from a key that is absent */
-const strict = (value: unknown): unknown =>
-  JSON.parse(JSON.stringify(value, (_key, held) => (held === undefined ? { undefined: true } : held)) ?? 'null');
-
-const STAMPED_VERSIONS = new Set(['version', 'createdVersion', 'defaultsHash']);
-
-/** an object graph without the versions a factory stamp carries, which move with a release and not with a write */
-function withoutStampedVersions(node: unknown): unknown {
-  if (!Array.isArray(node)) return node;
-  return node.map(([key, held]: [string, unknown]) => [
-    key,
-    key === 'factory' && Array.isArray(held)
-      ? held.filter(([stamped]: [string, unknown]) => !STAMPED_VERSIONS.has(stamped))
-      : withoutStampedVersions(held),
-  ]);
-}
-
 /**
  * A crossing as it is compared with its saved expectation, taken straight after the run. Where the reference run was
  * recorded: the return, and the stored graph as a direct placement leaves it (`graph`); its notices are not compared.
@@ -123,7 +106,7 @@ function withoutStampedVersions(node: unknown): unknown {
 function crossing(run: ReturnType<typeof playCall>, recorded: number, prepared: Tournament, reference: boolean) {
   const stored = recorded ? graph(structuredClone(storedRecord()), prepared, reference) : run.graph;
   return {
-    results: { result: strict(run.result), arrayStack: run.arrayStack },
+    results: { result: strictReturn(run.result), arrayStack: run.arrayStack },
     record: JSON.stringify(withoutStampedVersions(stored)),
     notices: recorded ? [] : run.notices,
   };
