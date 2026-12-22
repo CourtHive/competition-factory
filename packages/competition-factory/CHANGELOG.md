@@ -1,5 +1,15 @@
 # Changelog
 
+## [7.52.2](https://github.com/CourtHive/competition-factory/compare/v7.52.1...v7.52.2) (2026-12-22)
+
+
+### Bug Fixes
+
+* **draws:** resetQualifyingStructure keeps the main draw's qualifier places ([#7228](https://github.com/CourtHive/competition-factory/issues/7228)) ([67d2608](https://github.com/CourtHive/competition-factory/commit/67d26084c95d27232652182aa5577e31b91afbe3))
+  * After `resetQualifyingStructure`, the main draw's qualifier count read 0, for elimination and round robin qualifying, so `automatedPositioning` placed BYEs where the qualifiers belong. The reset now leaves the emptied structure as a qualifying placeholder: each link it feeds records the number of qualifiers it delivered (`POSITION`, source round 0, `qualifyingPositions`), with its target unchanged. Generating the qualifying draw again replaces the placeholder.
+  * `automatedPositioning` on a structure with no positions (a placeholder, or a structure the reset emptied) threw; it now returns `MISSING_POSITION_ASSIGNMENTS` and leaves the record unchanged.
+
+
 ## [7.52.1](https://github.com/CourtHive/competition-factory/compare/v7.52.0...v7.52.1) (2026-12-17)
 
 
