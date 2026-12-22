@@ -119,7 +119,7 @@ it('a Backdraw double exit awards the Main finalist a walkover across the winner
   expect(deciderStatus(DEAD_RUBBER).filter((s) => s.participantId)).toHaveLength(1);
 });
 
-it('keeps the Decider BYE reserved when the other path exits and is corrected', () => {
+it('closes the rematch when the second path exits and seats the lone champion on correction', () => {
   mocks.generateTournamentRecord({
     drawProfiles: [{ drawType: DOUBLE_ELIMINATION, drawSize: 8, participantsCount: 8, drawId }],
     policyDefinitions: POLICY_OFF,
@@ -131,22 +131,45 @@ it('keeps the Decider BYE reserved when the other path exits and is corrected', 
   for (let position = 1; position <= 4; position++)
     play(match('Main', 1, position).matchUpId, position === 3 ? exit : win);
   play(match('Main', 2).matchUpId, win);
+  // The Main final still has one open path. Planning a BYE in its
+  // conditional rematch at this point would be premature.
+  const recorder = vi.spyOn(recording, 'recordWholeCall');
   play(match('Main', 3).matchUpId, exit);
+  expect(recorder).toHaveBeenCalledOnce();
+  recorder.mockClear();
   play(match('Backdraw', 1, 2).matchUpId, win);
   play(match('Backdraw', 2).matchUpId, win);
   const donor = match('Backdraw', 3).matchUpId;
-  const recorder = vi.spyOn(recording, 'recordWholeCall');
+  const pending = structuredClone(storedRecord());
   play(donor, exit);
   expect(recorder).not.toHaveBeenCalled();
-  expect(deciderStatus(BYE).filter((s) => s.bye)).toHaveLength(1);
-  const reserved = deciderStatus(BYE).findIndex((s) => s.bye);
+  const final = match('Main', 4);
+  expect(final.matchUpStatus).toBe(DOUBLE_WALKOVER);
+  expect(final.drawPositions?.filter(Boolean) ?? []).toEqual([]);
+  const empty = deciderStatus(DEAD_RUBBER);
+  expect(empty.some((s) => s.bye || s.participantId)).toBe(false);
+  expect(empty).toHaveLength(2);
   play(donor, { ...win, matchUpStatus: WALKOVER });
-  const decider = match('Decider', 1);
-  expect(decider.matchUpStatus).toBe(BYE);
-  const contextual = engine
+  expect(recorder).not.toHaveBeenCalled();
+  const champion = engine
     .allDrawMatchUps({ drawId, inContext: true })
-    .matchUps!.find((m) => m.matchUpId === decider.matchUpId)!;
-  expect(contextual.sides![reserved].bye).toBe(true);
+    .matchUps!.find((m) => m.matchUpId === donor)!
+    .sides!.find((s) => s.sideNumber === 1)!.participantId;
+  expect(champion).toBeDefined();
+  const seated = deciderStatus(DEAD_RUBBER);
+  expect(seated.map((s) => s.participantId)).toEqual([champion, undefined]);
+  expect(seated.some((s) => s.bye)).toBe(false);
+  expect(match('Decider', 1)).not.toHaveProperty('sideExitProvenance');
+
+  // Enter the same walkover directly while the other path is open.
+  // The champion must take the same seat without a provisional BYE.
+  expect(engine.setState(pending, false).success).toBe(true);
+  play(donor, { ...win, matchUpStatus: WALKOVER });
+  expect(recorder).not.toHaveBeenCalled();
+  const direct = deciderStatus(DEAD_RUBBER);
+  expect(direct.map((s) => s.participantId)).toEqual([champion, undefined]);
+  expect(direct.some((s) => s.bye)).toBe(false);
+  expect(match('Decider', 1)).not.toHaveProperty('sideExitProvenance');
 });
 
 it('when both branches exit in the same call, the provisional Decider BYE never takes a seat', () => {
@@ -160,7 +183,7 @@ it('when both branches exit in the same call, the provisional Decider BYE never 
   play(match('Main', 3).matchUpId, { matchUpStatus: DOUBLE_WALKOVER }, false);
   expect(recorder).not.toHaveBeenCalled();
   expect(match('Main', 4).matchUpStatus).toBe(DOUBLE_WALKOVER);
-  expect(deciderStatus(WALKOVER).some((side) => side.bye)).toBe(false);
+  expect(deciderStatus(DEAD_RUBBER).some((side) => side.bye)).toBe(false);
   const draw = storedRecord().events![0].drawDefinitions![0];
   const decider = draw.structures!.find((s) => s.structureName === 'Decider')!;
   expect('positionAssignments' in decider && decider.positionAssignments).toStrictEqual([

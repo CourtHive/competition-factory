@@ -84,6 +84,7 @@ type ModifyMatchUpScoreArgs = {
   // a winner corrected: the result taken off before the new one is written keeps the line's finishing order
   keepsFinishingOrder?: boolean;
   matchUpFormat?: string;
+  reclosedDecider?: boolean;
   removeScore?: boolean;
   winningSide?: number;
   matchUpId: string;
@@ -129,6 +130,9 @@ export function modifyMatchUpScore(params: ModifyMatchUpScoreArgs) {
   // a dual's line, as it was: its finishing order in its collection follows what this write changes (v2: planner ops)
   const previousLine = matchUp?.collectionId && !params.keepsFinishingOrder ? lineSnapshot(matchUp) : undefined;
 
+  // An empty rematch retains its new withdrawal receipt across a
+  // relabel. A score reset on the way through was only temporary.
+  const closure = params.reclosedDecider && matchUp.sideExitProvenance;
   applyScoreAndStatus({
     // it describes ONE matchUp: a params spread that carried it into a write elsewhere does not apply it
     retained: params.retainedStatusCodes?.matchUpId === matchUp.matchUpId ? params.retainedStatusCodes : undefined,
@@ -144,6 +148,10 @@ export function modifyMatchUpScore(params: ModifyMatchUpScoreArgs) {
     score,
   });
 
+  if (closure) {
+    matchUp.sideExitProvenance = closure;
+    delete matchUp.score;
+  }
   if (!structure && drawDefinition) {
     ({ structure } = findDrawMatchUp({
       drawDefinition,

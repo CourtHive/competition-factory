@@ -123,6 +123,7 @@ import type { OutcomeOp } from './ops';
 import {
   ABANDONED,
   BYE,
+  DEAD_RUBBER,
   DEFAULTED,
   IN_PROGRESS,
   RETIRED,
@@ -365,6 +366,15 @@ function resultToDoubleExit(args: PlanArgs): OutcomePlan {
   const { view, request, rebuild } = args;
   const carry = carryOf(args);
   const removing = resultRemovalReason(view, carry);
+  if (
+    removing === 'loser' &&
+    view.drawType === DOUBLE_ELIMINATION &&
+    !view.draw.propagatesByeOnDoubleExit &&
+    view.targets.winnerMatchUpId &&
+    view.targets.winnerMatchUpId === view.targets.loserMatchUpId &&
+    !view.activeDownstream
+  )
+    return redirectedResult(args, removing) ?? { abstain: removing };
   if (removing) return { abstain: removing };
   // C27: a carry the result left pending is withdrawn first, as v1's removal withdraws it
   const removed = withPendingCarry(view, carry, () => removalOps(view, request.matchUpId), {
@@ -452,6 +462,15 @@ function changedPath(args: PlanArgs): OutcomePlan | undefined {
   const exiting = isAnyExit(write?.matchUpStatus);
   if (exiting && (path.carrier || heldByeCarryWithdrawal(view, request.matchUpId))) return { abstain: 'cascade' };
   const removing = resultRemovalReason(view, carryOf(args));
+  if (
+    removing === 'loser' &&
+    view.drawType === DOUBLE_ELIMINATION &&
+    !view.draw.propagatesByeOnDoubleExit &&
+    view.targets.winnerMatchUpId &&
+    view.targets.winnerMatchUpId === view.targets.loserMatchUpId &&
+    !view.activeDownstream
+  )
+    return redirectedResult(args, removing) ?? { abstain: removing };
   if (removing) return { abstain: removing };
   const removal = withPendingCarry(view, carryOf(args), () => removalOps(view, request.matchUpId));
   const undecided: OutcomeOp = {
@@ -658,36 +677,78 @@ function heldLoser({ view, route, request, write }: PlanArgs) {
     return false;
   if (view.group || draw.tallied || draw.winRatio || view.activeDownstream || targets.byeTarget || !write) return false;
   if (route !== REMOVE_DIRECTED) return route === 'winner' || route === RESULT_TO_DOUBLE_EXIT;
+  return clearsToPlay(request, write);
+}
+
+function clearsToPlay(request: PlanArgs['request'], write?: MatchUpWrite) {
   const { score: _score, ...result } = request;
-  return write.matchUpStatus === TO_BE_PLAYED && !write.winningSide && bareResultRequest(result);
+  return write?.matchUpStatus === TO_BE_PLAYED && !write.winningSide && bareResultRequest(result);
 }
 
 function redirectedResult(args: PlanArgs, reason: AbstainReason): OutcomePlan | undefined {
   const { view, route, request } = args;
   if (view.isTeam || view.line || !view.draw.storesEdges || !request.matchUpId) return;
   const finalPaths = view.drawType === DOUBLE_ELIMINATION;
-  // Replacing two empty feeds does not rewrite a played score. An exit
-  // passing through a BYE can keep an earlier award and its original clock.
+  // When the two paths meet at the final, the loser's exit can
+  // return through a structural BYE to face the winner again.
+  const final =
+    finalPaths && !view.draw.propagatesByeOnDoubleExit ? indexed(view, view.targets.winnerMatchUpId) : undefined;
+  const rematch =
+    final?.winnerMatchUpId &&
+    final.winnerMatchUpId === final.loserMatchUpId &&
+    indexed(view, view.targets.loserMatchUpId)?.winnerMatchUpId === final.matchUpId;
+  const carriesThroughBye =
+    view.targets.loserTargetSeat?.opponentBye && request.flags.propagateExitStatus && isAnyExit(request.matchUpStatus);
+  // Replacing two empty feeds does not rewrite a played score.
   const double =
     route === 'winner' &&
     reason === 'exit' &&
     isDoubleExit(view.existing.matchUpStatus) &&
     !view.activeDownstream &&
-    !request.score &&
-    !(
-      view.targets.loserTargetSeat?.opponentBye &&
-      request.flags.propagateExitStatus &&
-      isAnyExit(request.matchUpStatus)
-    );
-  if (finalPaths ? route !== 'winner' : !double && (reason !== 'cascade' || !heldLoser(args))) return;
+    (!request.score || rematch) &&
+    (!carriesThroughBye || rematch);
+  const clearing =
+    finalPaths &&
+    route === CLEAR_SCORE &&
+    reason === 'exit' &&
+    isDoubleExit(view.existing.matchUpStatus) &&
+    !view.activeDownstream &&
+    !view.draw.propagatesByeOnDoubleExit &&
+    clearsToPlay(request, args.write);
+  const relabel =
+    route === DOUBLE_EXIT &&
+    reason === 'exit' &&
+    final &&
+    isDoubleExit(view.existing.matchUpStatus) &&
+    request.matchUpStatus !== view.existing.matchUpStatus &&
+    !view.activeDownstream &&
+    bareResultRequest(request) &&
+    // Rebuild the closed rematch from both routes. The Backdraw can
+    // carry an independent exit, so the final need not change label.
+    (rematch && isDoubleExit(final.matchUpStatus)
+      ? indexed(view, final.winnerMatchUpId)?.matchUpStatus === DEAD_RUBBER
+      : final.matchUpId === view.targets.loserMatchUpId && final.matchUpStatus === DEAD_RUBBER);
+  const finalWinner = finalPaths && route === 'winner';
+  if (
+    reason !== 'loser' &&
+    !finalWinner &&
+    !clearing &&
+    !double &&
+    !relabel &&
+    (reason !== 'cascade' || !heldLoser(args))
+  )
+    return;
   if (view.existing.hasSideExitProvenance) {
     if (!finalPaths || view.activeDownstream || !repeatsAward(args)) return;
     return firstResultProgram(args, [], 'direction');
   }
-  const removal = finalPaths ? previousClaims(args) : withdrawnClaims(args);
+  // Keep the existing final and paired-BYE path first. A produced exit
+  // on each branch can also be withdrawn by its own two receipts.
+  let removal = finalWinner ? previousClaims(args) : withdrawnClaims(args);
+  if (finalWinner && !removal && double && !view.draw.propagatesByeOnDoubleExit) removal = withdrawnClaims(args);
   if (!removal?.length) return;
-  if (route === REMOVE_DIRECTED) return firstResultProgram(args, removal, 'local', view);
-  const nextRoute = route === RESULT_TO_DOUBLE_EXIT ? DOUBLE_EXIT : 'winner';
+  if (clearing || route === REMOVE_DIRECTED) return firstResultProgram(args, removal, 'local', view);
+  const nextRoute = route === RESULT_TO_DOUBLE_EXIT || relabel ? DOUBLE_EXIT : 'winner';
   const prefix: OutcomeOp[] = [
     ...removal,
     {
@@ -700,8 +761,32 @@ function redirectedResult(args: PlanArgs, reason: AbstainReason): OutcomePlan | 
   ];
   const after = args.rebuild?.(prefix, nextRoute);
   if (!after) return undefined;
+  // Bind both returning players against the new winner and count
+  // this loss when deciding whether the rematch is needed.
+  const projected: OutcomeOp[] =
+    rematch &&
+    double &&
+    carriesThroughBye &&
+    args.write?.matchUpStatus &&
+    (args.write.winningSide === 1 || args.write.winningSide === 2)
+      ? [
+          ...removal,
+          {
+            op: 'setMatchUpResult',
+            matchUpId: request.matchUpId,
+            matchUpStatus: args.write.matchUpStatus,
+            winningSide: args.write.winningSide,
+          },
+        ]
+      : prefix;
   const next = reenterPaths(
-    { ...args, ...after, route: nextRoute, project: (tail) => args.project?.([...prefix, ...tail]) },
+    {
+      ...args,
+      ...after,
+      route: nextRoute,
+      project: (tail) => args.project?.([...projected, ...tail]),
+      landing: (tail, id, status) => args.landing?.([...projected, ...tail], id, status),
+    },
     removal,
     view,
   );
@@ -1190,7 +1275,7 @@ function firstResultProgram(
     { op: 'stampUpdatedAt', entity: 'drawDefinition', id: drawDefinition.drawId },
   ];
   for (const op of ops) {
-    if (before && view.drawType !== DOUBLE_ELIMINATION) {
+    if (before && (view.drawType !== DOUBLE_ELIMINATION || args.route === DOUBLE_EXIT)) {
       if (op.op === 'assignBye') op.omitsParticipant = true;
       // Seating the winner completes a pending award. Its old reset
       // strings cannot describe the result just awarded.
