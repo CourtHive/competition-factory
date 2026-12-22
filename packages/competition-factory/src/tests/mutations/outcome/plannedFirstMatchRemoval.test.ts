@@ -1,6 +1,7 @@
 import { deleteNotices, setSubscriptions } from '@Global/state/globalState';
 import { sortedJson } from '@Tests/testHarness/outcome/objectGraph';
-import { afterEach, expect, it, vi } from 'vitest';
+import { savedExpectations } from '@Tests/testHarness/outcome/savedExpectations';
+import { afterAll, afterEach, expect, it, vi } from 'vitest';
 import mocksEngine from '@Assemblies/engines/mock';
 import tournamentEngine from '@Engines/syncEngine';
 import { setClock } from '@Tools/clock';
@@ -15,10 +16,11 @@ import { topicConstants } from '@Constants/topicConstants';
  * A second-round result of a first-match-loser consolation is taken back: cleared, or turned into a double exit.
  *
  * Its loser holds a consolation seat only where it was their first match. Then they leave it. Where they and the winner
- * had each won before, the BYE reserved in that seat stands (`firstMatchRemoval`). Each call is played twice from one
- * prepared record: planned, and with the rule withheld, so the call is read off the old writer's run on a copy of the
- * record. Both leave the same stored record, the same return and the same notices on each topic. The planned call makes
- * no recording.
+ * had each won before, the BYE reserved in that seat stands (`firstMatchRemoval`). Each call is played planned from a
+ * prepared record and compared with a saved expectation (`saved/plannedFirstMatchRemoval.json`): the same stored
+ * record, the same return and the same notices on each topic. The expectation was taken from the same call with the
+ * rule withheld, so read off the old writer's run on a copy of the record; that reference run is played only when the
+ * expectations are saved (`OUTCOME_SAVE_EXPECTATIONS=1`). The planned call makes no recording.
  */
 const planner = vi.hoisted(() => ({ withheld: false, recordings: 0 }));
 
@@ -46,6 +48,9 @@ afterEach(() => {
 });
 
 const drawId = 'first-match-removal';
+const saved = savedExpectations('plannedFirstMatchRemoval');
+
+afterAll(() => saved.close());
 
 function play(prepared: any, params: any, withheld: boolean) {
   setSubscriptions({ subscriptions: {} });
@@ -126,15 +131,26 @@ function prepare(
   return structuredClone(tournamentEngine.getTournament().tournamentRecord);
 }
 
-function compare(prepared: any, params: any, label: string) {
-  const read = play(prepared, params, true);
+/** a run as it is compared: the return with its stack shape, the stored record, the notices by topic and value */
+const observed = (run: ReturnType<typeof play>) => ({
+  results: { result: run.result, arrayStack: run.arrayStack },
+  record: run.record,
+  notices: byTopicAndValue(run.notices),
+});
+
+/** the call planned, compared with the saved expectation `scenario`: the same record, return and notices */
+function compare(prepared: any, params: any, label: string, scenario: string) {
+  // the reference run, played only when the expectations are saved: the rule withheld, so the call is read off the old
+  // writer's run on a copy of the record
+  const expected = saved.expectation(scenario, () => {
+    const read = play(prepared, params, true);
+    expect(read.recordings, label).toEqual(1);
+    return { observed: observed(read), facts: {} };
+  });
+  expect(expected, label).toBeDefined();
   const own = play(prepared, params, false);
-  expect(own.result, label).toEqual(read.result);
+  expect(saved.differing(expected!, observed(own)), label).toEqual([]);
   expect(own.result.success, label).toEqual(true);
-  expect(own.arrayStack, label).toEqual(read.arrayStack);
-  expect(own.record === read.record, label).toEqual(true);
-  expect(byTopicAndValue(own.notices), label).toEqual(byTopicAndValue(read.notices));
-  expect(read.recordings, label).toEqual(1);
   return own;
 }
 
@@ -157,8 +173,8 @@ const seats = () => {
 
 it.each([8, 16])('%s: the loser, whose first match it was, leaves the consolation seat', (drawSize) => {
   for (const policy of [true, false])
-    for (const decided of [WON_BY_FIRST, { matchUpStatus: WALKOVER, winningSide: 1 }])
-      for (const outcome of [CLEARED, ...(policy ? DOUBLE_EXITS : [])]) {
+    for (const [held, decided] of [WON_BY_FIRST, { matchUpStatus: WALKOVER, winningSide: 1 }].entries())
+      for (const [at, outcome] of [CLEARED, ...(policy ? DOUBLE_EXITS : [])].entries()) {
         const label = JSON.stringify({ policy, decided, outcome });
         const prepared = prepare(FIRST_MATCH_LOSER_CONSOLATION, drawSize, policy, [
           [[0, 1, 1], WON],
@@ -168,7 +184,8 @@ it.each([8, 16])('%s: the loser, whose first match it was, leaves the consolatio
         ]);
         const loserId = matchUpAt(...SECOND_ROUND).sides[1].participantId;
         expect(seats().participantIds, label).toContain(loserId);
-        const own = compare(prepared, calls(SECOND_ROUND, outcome), label);
+        const scenario = `leaves ${drawSize} policy ${policy} held ${held} outcome ${at}`;
+        const own = compare(prepared, calls(SECOND_ROUND, outcome), label, scenario);
         expect(own.recordings, label).toEqual(0);
         expect(seats().participantIds, label).not.toContain(loserId);
       }
@@ -177,7 +194,7 @@ it.each([8, 16])('%s: the loser, whose first match it was, leaves the consolatio
 // neither side can fill the seat, whoever won
 it.each([8, 16])('%s: the BYE reserved for two earlier winners stands', (drawSize) => {
   for (const policy of [true, false])
-    for (const outcome of [CLEARED, WON, ...(policy ? DOUBLE_EXITS : [])]) {
+    for (const [at, outcome] of [CLEARED, WON, ...(policy ? DOUBLE_EXITS : [])].entries()) {
       const label = JSON.stringify({ policy, outcome });
       const prepared = prepare(FIRST_MATCH_LOSER_CONSOLATION, drawSize, policy, [
         [[0, 1, 1], WON],
@@ -185,7 +202,8 @@ it.each([8, 16])('%s: the BYE reserved for two earlier winners stands', (drawSiz
         [SECOND_ROUND, WON_BY_FIRST],
       ]);
       expect(seats().byes.length, label).toEqual(1);
-      const own = compare(prepared, calls(SECOND_ROUND, outcome), label);
+      const scenario = `stands ${drawSize} policy ${policy} outcome ${at}`;
+      const own = compare(prepared, calls(SECOND_ROUND, outcome), label, scenario);
       expect(own.recordings, label).toEqual(0);
       expect(seats().byes.length, label).toEqual(1);
     }
@@ -201,6 +219,6 @@ it.each([
     [[0, 1, 2], WON],
     [SECOND_ROUND, WON_BY_FIRST],
   ]);
-  const own = compare(prepared, calls(SECOND_ROUND, outcome), label);
+  const own = compare(prepared, calls(SECOND_ROUND, outcome), label, label);
   expect(own.recordings).toEqual(1);
 });
