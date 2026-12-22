@@ -670,6 +670,24 @@ function withdrawnAwardPosition({
   return winner && nextWinnerMatchUp.drawPositions?.includes(winner) ? winner : undefined;
 }
 
+// The first link reopens the dead rubber. On the second visit the
+// stored result is already open. Require the original receipt so an
+// occupied dead rubber keeps its own reset.
+function reopensUnscoredDecider(before: HydratedMatchUp, stored: MatchUp, withdrawn: Set<string>) {
+  if (stored.score) return false;
+  if (stored.matchUpStatus === DEAD_RUBBER) return true;
+  return (
+    stored.matchUpStatus === TO_BE_PLAYED &&
+    before.matchUpStatus === DEAD_RUBBER &&
+    !before.winningSide &&
+    !before.score &&
+    !before.sides?.some((s) => s.participantId || s.bye || s.qualifier) &&
+    Object.values(before.sideExitProvenance ?? {}).some(
+      (r) => r.sourceMatchUpId && withdrawn.has(r.sourceMatchUpId) && isDoubleExit(r.previousMatchUpStatus),
+    )
+  );
+}
+
 export function conditionallyRemoveDrawPosition(params: ConditionallyRemoveDrawPositionArgs): ResultType {
   const {
     withdrawnSourceIds = new Set<string>(),
@@ -906,12 +924,9 @@ export function conditionallyRemoveDrawPosition(params: ConditionallyRemoveDrawP
     targetMatchUp,
   });
 
-  // A final can reopen its unplayed Decider through either link.
-  // There is no score to reset or replace on that seat.
   const reopening =
-    noContextTargetMatchUp.matchUpStatus === DEAD_RUBBER &&
-    unwound.matchUpStatus === TO_BE_PLAYED &&
-    !noContextTargetMatchUp.score;
+    reopensUnscoredDecider(targetMatchUp, noContextTargetMatchUp, withdrawnSourceIds) &&
+    unwound.matchUpStatus === TO_BE_PLAYED;
   const removeScore = !pairedPreviousDoubleExit && !reopening;
   result = modifyMatchUpScore({
     ...params,
