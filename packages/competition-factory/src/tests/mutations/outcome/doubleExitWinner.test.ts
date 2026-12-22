@@ -130,7 +130,7 @@ it('does not cancel the opposing carry when the new winner declines propagation'
   expect(whole).not.toHaveBeenCalled();
 });
 
-it('never creates a score on an unscored double walkover or its subsequent winner correction', () => {
+it.each([DOUBLE_WALKOVER, DOUBLE_DEFAULT])('leaves a fresh %s and its winner correction unscored', (status) => {
   const config = {
     drawType: FIRST_MATCH_LOSER_CONSOLATION,
     propagateExitStatus: true,
@@ -147,8 +147,8 @@ it('never creates a score on an unscored double walkover or its subsequent winne
   expect(source()).not.toHaveProperty('score');
   const whole = vi.spyOn(recording, 'recordWholeCall');
   const writer = vi.spyOn(stateWriter, 'setMatchUpState');
-  enter(source().matchUpId, { matchUpStatus: DOUBLE_WALKOVER });
-  expect(source()).toMatchObject({ matchUpStatus: DOUBLE_WALKOVER, drawPositions: [5, 6] });
+  enter(source().matchUpId, { matchUpStatus: status });
+  expect(source()).toMatchObject({ matchUpStatus: status, drawPositions: [5, 6] });
   expect(source()).not.toHaveProperty('winningSide');
   expect(source()).not.toHaveProperty('score');
   expect(whole).not.toHaveBeenCalled();

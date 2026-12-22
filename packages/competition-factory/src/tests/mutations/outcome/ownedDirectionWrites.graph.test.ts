@@ -198,12 +198,12 @@ it('clears result and direction with exact own properties and reset sharing', ()
   expect(target.score).toBeUndefined();
 });
 
-it('records a fresh double walkover without creating a score', () => {
+it.each([DOUBLE_WALKOVER, DOUBLE_DEFAULT])('records a fresh %s without creating a score', (status) => {
   const { drawId, matchUps } = fresh();
   const source = matchUps.find((m) => m.roundNumber === 1 && m.roundPosition === 1)!;
   expect(Object.hasOwn(source, 'score')).toBe(false);
-  writeNative(drawId, source.matchUpId, { matchUpStatus: DOUBLE_WALKOVER });
-  expect(source.matchUpStatus).toBe(DOUBLE_WALKOVER);
+  writeNative(drawId, source.matchUpId, { matchUpStatus: status });
+  expect(source.matchUpStatus).toBe(status);
   expect(Object.hasOwn(source, 'score')).toBe(false);
   expect(Object.hasOwn(source, 'matchUpStatusCodes')).toBe(false);
   expect(Object.hasOwn(source, 'winningSide')).toBe(false);
@@ -211,11 +211,11 @@ it('records a fresh double walkover without creating a score', () => {
   expect(Object.hasOwn(source, 'matchUpFormat')).toBe(false);
 });
 
-it('retains the reset fixture keys on a double walkover over an existing blank', () => {
+it.each([DOUBLE_WALKOVER, DOUBLE_DEFAULT])('retains the reset keys on %s over an existing blank', (status) => {
   const { drawId, matchUps } = fresh();
   const source = matchUps.find((m) => m.roundNumber === 1 && m.roundPosition === 1)!;
   source.score = { ...BLANK_SCORE };
-  writeNative(drawId, source.matchUpId, { matchUpStatus: DOUBLE_WALKOVER });
+  writeNative(drawId, source.matchUpId, { matchUpStatus: status });
   expect(source.score).toEqual(BLANK_SCORE);
   expect(source.score).not.toBe(toBePlayed.score);
   expect(Object.hasOwn(source, 'matchUpStatusCodes')).toBe(false);
@@ -223,6 +223,21 @@ it('retains the reset fixture keys on a double walkover over an existing blank',
   expect(Object.hasOwn(source, 'sideExitProvenance')).toBe(false);
   expect(Object.hasOwn(source, 'matchUpFormat')).toBe(false);
   expect(Object.keys(source.score!)).toEqual(['scoreStringSide1', 'scoreStringSide2']);
+  write(drawId, source.matchUpId, { winningSide: 2 });
+  expect(source.winningSide).toBe(2);
+  expect(source.score).toStrictEqual(BLANK_SCORE);
+});
+
+it('keeps the played sets when a winner is changed to a double default', () => {
+  const { drawId, matchUps } = fresh();
+  const source = matchUps.find((m) => m.roundNumber === 1 && m.roundPosition === 1)!;
+  write(drawId, source.matchUpId, won());
+  const played = structuredClone(source.score);
+  expect(played?.sets).toHaveLength(2);
+  writeNative(drawId, source.matchUpId, { matchUpStatus: DOUBLE_DEFAULT });
+  expect(source.matchUpStatus).toBe(DOUBLE_DEFAULT);
+  expect(source).not.toHaveProperty('winningSide');
+  expect(source.score).toStrictEqual(played);
 });
 
 it('attributes both the group tally and the result to their tournament', () => {

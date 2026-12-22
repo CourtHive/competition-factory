@@ -3,6 +3,7 @@ import { matchUpIsScored } from '@Mutate/matchUps/matchUpStatus/reconcileScoredT
 import { isCombinedPointFormat } from '@Query/matchUps/roundRobinTally/drawnResults';
 import { checkScoreHasValue } from '@Scoring/analysis/checkScoreHasValue';
 import { dualWinningSideChange, noWinnerNeeded } from './route';
+import { isDoubleExit } from '@Validators/isExit';
 
 // constants and types
 import type { MatchUpWrite, OutcomeRequest, OutcomeView, Route } from './types';
@@ -198,7 +199,7 @@ export function planWrite(request: OutcomeRequest, view: OutcomeView, route: Rou
       // re-entered on an open view still needs its original score reset.
       const write = applyScoreAndStatus({ ...asIs, removeScore: true }, request, view);
       if (
-        matchUpStatus === DOUBLE_WALKOVER &&
+        isDoubleExit(matchUpStatus) &&
         view.existing.matchUpStatus === TO_BE_PLAYED &&
         !view.existing.score &&
         !score

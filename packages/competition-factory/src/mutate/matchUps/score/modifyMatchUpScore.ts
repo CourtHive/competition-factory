@@ -15,13 +15,13 @@ import { clearsCollectionWinner } from '@Query/matchUp/checkStatusType';
 import { decorateResult } from '@Functions/global/decorateResult';
 import { getAllDrawMatchUps } from '@Query/matchUps/drawMatchUps';
 import { getMatchUpsMap } from '@Query/matchUps/getMatchUpsMap';
+import { isDoubleExit, isAnyExit } from '@Validators/isExit';
 import { findDrawMatchUp } from '@Acquire/findDrawMatchUp';
 import { isLadder } from '@Query/drawDefinition/isLadder';
 import { isAdHoc } from '@Query/drawDefinition/isAdHoc';
 import { isLucky } from '@Query/drawDefinition/isLucky';
 import { addNotes } from '@Mutate/base/addRemoveNotes';
 import { getTopics } from '@Global/state/globalState';
-import { isAnyExit } from '@Validators/isExit';
 import { unique } from '@Tools/arrays';
 import {
   modifyDrawNotice,
@@ -142,10 +142,7 @@ export function modifyMatchUpScore(params: ModifyMatchUpScoreArgs) {
     keepUnscored:
       !matchUp.score &&
       (relabelsClosedPath(drawDefinition, matchUp.matchUpId) ||
-        (!!params.ownStatusWrite &&
-          matchUpStatus === DOUBLE_WALKOVER &&
-          matchUp.matchUpStatus === TO_BE_PLAYED &&
-          !score)),
+        (!!params.ownStatusWrite && isDoubleExit(matchUpStatus) && matchUp.matchUpStatus === TO_BE_PLAYED && !score)),
     // it describes ONE matchUp: a params spread that carried it into a write elsewhere does not apply it
     retained: params.retainedStatusCodes?.matchUpId === matchUp.matchUpId ? params.retainedStatusCodes : undefined,
     own: params.statusReasons?.matchUpId === matchUp.matchUpId ? params.statusReasons : undefined,
