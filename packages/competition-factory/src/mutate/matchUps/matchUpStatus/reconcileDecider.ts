@@ -288,13 +288,20 @@ export function getDeciderSnapshot(drawDefinition?: DrawDefinition): DeciderSnap
   let closedFinals: Set<string> | undefined;
   for (const structureId of deciderStructureIds) {
     const { structure } = findStructure({ drawDefinition, structureId });
+    const assignments = getPositionAssignments({ structure }).positionAssignments ?? [];
     for (const matchUp of matchUpsOf(structure) ?? []) {
       matchUpIds.add(matchUp.matchUpId);
       if (matchUp.matchUpStatus === DEAD_RUBBER && !matchUp.score) {
-        for (const receipt of Object.values(matchUp.sideExitProvenance ?? {})) {
-          if (receipt.sourceMatchUpId && isDoubleExit(receipt.previousMatchUpStatus))
-            (closedFinals ??= new Set()).add(receipt.sourceMatchUpId);
-        }
+        const receipts = Object.values(matchUp.sideExitProvenance ?? {});
+        const [receipt] = receipts;
+        if (
+          receipts.length === 1 &&
+          receipt.sourceMatchUpId &&
+          isDoubleExit(receipt.previousMatchUpStatus) &&
+          !matchUp.winningSide &&
+          !assignments.some((s) => s.participantId || s.bye || s.qualifier)
+        )
+          (closedFinals ??= new Set()).add(receipt.sourceMatchUpId);
       }
       // a TEAM decider's lines: scoring one is a mutation OF the decider, as scoring the dual is
       for (const tieMatchUp of matchUp.tieMatchUps ?? []) matchUpIds.add(tieMatchUp.matchUpId);
@@ -304,7 +311,6 @@ export function getDeciderSnapshot(drawDefinition?: DrawDefinition): DeciderSnap
         ),
       );
     }
-    const assignments = getPositionAssignments({ structure }).positionAssignments ?? [];
     parts.push(
       JSON.stringify(assignments.map(({ drawPosition, participantId, bye }) => [drawPosition, participantId, bye])),
     );
