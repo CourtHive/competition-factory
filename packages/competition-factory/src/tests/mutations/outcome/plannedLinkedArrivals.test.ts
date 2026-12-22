@@ -1,11 +1,10 @@
-import { playCall, prepareCall, type RecordedCall } from '@Tests/testHarness/outcome/recordedCallHarness';
+import { savedExpectations } from '@Tests/testHarness/outcome/savedExpectations';
 import * as advancement from '@Mutate/drawDefinitions/positionGovernor/doubleExitAdvancement';
 import { withoutDoubleExitArrivals } from '@Tests/testHarness/outcome/withoutWinnerArrivals';
 import { matchUpsOf, positionAssignmentsOf } from '@Helpers/drawTopology/structureMembers';
 import { generateAndAttachLineUps } from '@Tests/testHarness/generateAndAttachLineUps';
 import { getDrawMatchUps } from '@Tests/testHarness/exitPropagation/transitions';
 import * as stateWriter from '@Mutate/matchUps/matchUpStatus/setMatchUpState';
-import { expectReturnParity } from '@Tests/testHarness/outcome/returnParity';
 import * as recording from '@Mutate/matchUps/outcome/plan/recordedCall';
 import * as placement from '@Mutate/matchUps/outcome/plan/directionOps';
 import * as carried from '@Mutate/matchUps/outcome/plan/carriedExit';
@@ -13,10 +12,17 @@ import { resolveTieFormat } from '@courthive/competition-catalogue';
 import * as seats from '@Mutate/matchUps/outcome/plan/byeChain';
 import { setSubscriptions } from '@Global/state/globalState';
 import { canonicalJson } from '@Tools/canonicalJson';
-import { afterEach, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, expect, it, vi } from 'vitest';
 import mocksEngine from '@Assemblies/engines/mock';
 import engine from '@Engines/syncEngine';
 import { setClock } from '@Tools/clock';
+import {
+  playCall,
+  prepareCall,
+  strictReturn,
+  unversionedNotice,
+  type RecordedCall,
+} from '@Tests/testHarness/outcome/recordedCallHarness';
 
 // constants and types
 import { MODIFY_DRAW_DEFINITION, MODIFY_MATCHUP } from '@Constants/topicConstants';
@@ -102,16 +108,34 @@ function noticesOf(play: ReturnType<typeof playCall>) {
     .toSorted((a, b) => a.localeCompare(b, 'en'));
 }
 
+// Each planned call is compared with a saved expectation (`saved/plannedLinkedArrivals.json`), taken from the same call
+// read off the old writer's run with the planner withheld. That reference run is played only when the expectations
+// are saved (`OUTCOME_SAVE_EXPECTATIONS=1`).
+const expectations = savedExpectations('plannedLinkedArrivals');
+afterAll(() => expectations.close());
+
+/** a run as it is compared: the return, strictly, with its stack shape; the stored record; the notices (`noticesOf`) */
+const observed = (run: ReturnType<typeof playCall>) => ({
+  results: { result: strictReturn(run.result), arrayStack: run.arrayStack },
+  record: run.record,
+  notices: noticesOf(run).map(unversionedNotice),
+});
+
 function compare(call: RecordedCall, withhold: () => { mockRestore(): void }) {
   const whole = vi.spyOn(recording, 'recordWholeCall');
   const writer = vi.spyOn(stateWriter, 'setMatchUpState');
   const cascade = vi.spyOn(advancement, 'doubleExitAdvancement');
-  const planner = withhold();
-  const reference = withoutDoubleExitArrivals(() => playCall(call));
-  planner.mockRestore();
-  expect(reference.result.success).toBe(true);
-  expect(whole.mock.results.filter(({ value }) => value)).toHaveLength(1);
-  expect(writer).toHaveBeenCalled();
+  // the reference run, played only when the expectations are saved; its label is the test it is played in
+  const expected = expectations.expectation(expect.getState().currentTestName ?? '', () => {
+    const planner = withhold();
+    const reference = withoutDoubleExitArrivals(() => playCall(call));
+    planner.mockRestore();
+    expect(reference.result.success).toBe(true);
+    expect(whole.mock.results.filter(({ value }) => value)).toHaveLength(1);
+    expect(writer).toHaveBeenCalled();
+    return { observed: observed(reference), facts: {} };
+  });
+  expect(expected).toBeDefined();
   whole.mockClear();
   writer.mockClear();
   cascade.mockClear();
@@ -120,10 +144,7 @@ function compare(call: RecordedCall, withhold: () => { mockRestore(): void }) {
   expect(whole).not.toHaveBeenCalled();
   expect(writer).not.toHaveBeenCalled();
   expect(cascade).not.toHaveBeenCalled();
-  expectReturnParity(actual, reference);
-  expect(actual.arrayStack).toBe(reference.arrayStack);
-  expect(actual.record).toEqual(reference.record);
-  expect(noticesOf(actual)).toStrictEqual(noticesOf(reference));
+  expect(expectations.differing(expected!, observed(actual))).toEqual([]);
 }
 
 it('advances the arriving loser through a match already marked BYE', () => {

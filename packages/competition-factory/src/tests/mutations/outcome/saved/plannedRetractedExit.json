@@ -1,0 +1,11 @@
+{
+"brings a pending carry back when the other seat loses its BYE": ["e35c7f959576 cd1386cfd337 02ef712045a3",{"arrayStack":true}],
+"clears a final whose winner and loser links meet at a BYE": ["2239bd811be7 8337385633cf e6acc4c70265",{"arrayStack":true}],
+"keeps the independent exit pending when an awardee leaves the final": ["6f7ba22617e6 82aeec843613 1ed293d12db3",{"arrayStack":true}],
+"keeps the other exit and advances only the released position in COMPASS": ["15745cacfe4b 5744401b9bad e4a2c5522545",{"arrayStack":true}],
+"keeps the other exit and advances only the released position in FEED_IN_CHAMPIONSHIP_TO_SF": ["befec6050c1c f63d4ee92a04 9ea773bceb38",{"arrayStack":true}],
+"keeps the other exit and advances only the released position in FIRST_MATCH_LOSER_CONSOLATION": ["38770f001a9d 743ad6f3649d 1a91f95c7cd5",{"arrayStack":true}],
+"keeps the other exit and advances only the released position in FIRST_ROUND_LOSER_CONSOLATION": ["0150053d6980 fad3b9acf6ec 13aeabfdec9a",{"arrayStack":true}],
+"replaces the pending double exit while the other produced exit still waits": ["103892ca04eb 78cf7c0340d4 c6af3f1548d4",{"arrayStack":true}],
+"withdraws an award beyond a convergence without losing the player who won the other half": ["a5eed3872f1c 68af0d1654e8 166f6f70ed8b",{"arrayStack":true}]
+}
