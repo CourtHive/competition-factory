@@ -821,7 +821,7 @@ function owesWinnerOrigin({ source, before }: Projection, { feed, positions, pee
 }
 
 // A score produced by the old reset has no sets or points. Leave all other score shapes alone.
-export function emptyScore(match?: HydratedMatchUp) {
+export function emptyScore(match?: Pick<HydratedMatchUp, 'score'>) {
   const score = match?.score;
   return (
     !!score &&

@@ -148,6 +148,8 @@ export type OutcomeOp =
        * `removeDirectedParticipants` returns none, nor its clear of a line still to be played)
        */
       dualTally?: {
+        /** The lines still name no winner. Preserve the dual's own decision and receipt. */
+        keepsDecision?: true;
         sides?: unknown[];
         tieFormat?: unknown;
         clearsTieFormatId?: true;
@@ -650,10 +652,23 @@ function omitUndefinedResultKeys(matchUp: MatchUp) {
   }
 }
 
-function setMatchUpResult(matchUp: MatchUp, op: Extract<OutcomeOp, { op: 'setMatchUpResult' }>, context: FoldContext) {
-  const { phase, bindResultInputs } = context;
-  const dualBefore = dualResultBefore(matchUp, op, context);
-  const ordinary = phase === 'ordinary-result';
+// An undeciding line can update the dual's last scoring time. It
+// leaves the decision, its score and its receipts in place.
+function keepDualDecision(matchUp: MatchUp, context: FoldContext) {
+  // Saved unassigned sides can still hold an own lineUp with no value.
+  // Copy only those sides, as the projection can share them with the draw.
+  if (matchUp.sides?.some((side) => side && side.lineUp === undefined && Object.hasOwn(side, 'lineUp'))) {
+    matchUp.sides = matchUp.sides.map((side) => {
+      if (!side || side.lineUp !== undefined) return side;
+      const { lineUp: _lineUp, ...unassigned } = side;
+      return unassigned;
+    });
+  }
+  if (matchUp.tieFormat === undefined) delete matchUp.tieFormat;
+  if (matchUp.schedule?.scoredTime) applyResultScoredTime(matchUp, context);
+}
+
+function applyExitReceipt(matchUp: MatchUp, op: Extract<OutcomeOp, { op: 'setMatchUpResult' }>) {
   if (op.replaysCarriedExit) {
     const provenance = matchUp.sideExitProvenance;
     clearSideExitProvenance(matchUp);
@@ -664,6 +679,14 @@ function setMatchUpResult(matchUp: MatchUp, op: Extract<OutcomeOp, { op: 'setMat
     clearSideExitProvenance(matchUp);
     delete matchUp.winningSide;
   }
+}
+
+function setMatchUpResult(matchUp: MatchUp, op: Extract<OutcomeOp, { op: 'setMatchUpResult' }>, context: FoldContext) {
+  const { phase, bindResultInputs } = context;
+  if (op.dualTally?.keepsDecision) return keepDualDecision(matchUp, context);
+  const dualBefore = dualResultBefore(matchUp, op, context);
+  const ordinary = phase === 'ordinary-result';
+  applyExitReceipt(matchUp, op);
   if (op.disableAutoCalc !== undefined)
     setFirstClassOrExtension({
       element: matchUp,

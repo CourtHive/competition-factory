@@ -239,6 +239,24 @@ function heldCarryAt(
   return held ? { entry, sideNumber } : undefined;
 }
 
+// The lines now decide the same winner as the dual's exit. Only the
+// single receipt on the losing team's seat can be taken back. An award
+// already played on from stands as a result of its own.
+export function talliedWithdrawal(view: OutcomeView, sourceId: string): OutcomeOp[] | undefined {
+  const { loserMatchUpId, loserTargetDrawPosition } = view.targets;
+  const entry = indexed(view, loserMatchUpId);
+  const loser = storedLoserId(view);
+  if (!entry || entry.loserMatchUpId || !loser || !loserTargetDrawPosition || entry.matchUpStatus === BYE) return;
+  if (!heldCarryAt(entry, loser, sourceId, loserTargetDrawPosition)) return;
+  const next = indexed(view, entry.winnerMatchUpId);
+  const awarded = entry.sides?.find((side) => side.sideNumber === entry.winningSide);
+  if (awarded?.drawPosition && next?.drawPositions?.includes(awarded.drawPosition)) {
+    if (next.matchUpStatus !== TO_BE_PLAYED || next.winningSide || !scoreless(next)) return [];
+    if (!releasedAward(view, entry, awarded.drawPosition)) return;
+  }
+  return withdrawnOps(view);
+}
+
 /** Follow the participant's already-held BYE passage to the single carried award it left. */
 function heldByeCarry(view: OutcomeView, sourceMatchUpId: string, participantId: string, drawPosition: number) {
   const { loserMatchUpId, loserStructureId } = view.targets;

@@ -2324,12 +2324,10 @@ function lineViewOf({
         dualWinningSide: dualMatchUp.winningSide,
         keepsDualDecision,
         dualLineDecided,
-        // the tally relabels the dual's own single exit a played result by the same winner, and that exit was carried to
-        // its loser: the relabel withdraws the carry (`relabelDualExitByTally`). With nothing carried, the relabel is the
-        // tally's own write, which the planners write
+        // The earlier dual's receipt, independent of this line's flag,
+        // tells us whether the losing team carried the superseded exit.
         relabelsDualExit:
           !keepsDualDecision &&
-          !!request.flags.propagateExitStatus &&
           !!dualMatchUp.winningSide &&
           projectedWinningSide === dualMatchUp.winningSide &&
           isExit(dualMatchUp.matchUpStatus) &&

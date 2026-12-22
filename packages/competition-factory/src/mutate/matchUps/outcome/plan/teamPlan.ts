@@ -124,11 +124,8 @@ export function teamReason({
   if (route === 'winner' && !lineValidToScore(view, request)) return 'team';
   // a round robin's group tally is re-read from the dual the line writes (`groupTally`, the group read off the dual)
   if (view.draw.tallied && !view.group) return 'team';
-  // a line played on a dual already decided keeps its winner: only the dual's tally changes. A fresh line cannot hand it
-  // to the other side, and one that un-decides it (a dual decided by its own call or its own exit, which v1 then projects
-  // from its lines alone) is routed `line-score` and planned with the dual's own removal (`undecidingLineOps`); a line
-  // that is itself a single exit passes `lineExitReason` first
-  // a removal or correction that changes the dual's winner: v1 takes the dual's winner back out of the next dual
+  // A winner entered directly on the dual stands until the lines decide.
+  // A changed winner needs a new direction, beyond a tally alone.
   if ((removing || correcting) && line.projectedWinningSide !== line.dualWinningSide) return 'team';
   // a line's double exit names no winner, so it is never routed `line-score` (`only-score`): on a dual decided by its
   // own call, whose lines project no winner, v1 takes the dual's winner back out of the next dual before it writes the
@@ -293,30 +290,33 @@ export function clearedLineOps({ request, view, asDual }: PlanArgs, drawDefiniti
   );
 }
 
-/**
- * the dual after its line's result, as `updateTieMatchUpScore` writes it (`modifyMatchUpScore`): a dual already
- * decided keeps its winner
- */
-export const dualTallyOps = (line?: OutcomeView['line'], route?: Route): OutcomeOp[] =>
-  line?.projectedScore && line.projectedStatus
-    ? [
-        {
-          op: 'setMatchUpResult',
-          matchUpId: line.dualMatchUpId,
-          matchUpStatus: line.projectedStatus,
-          winningSide: line.projectedWinningSide as 1 | 2 | undefined,
-          score: line.projectedScore as Score,
-          dualTally: {
-            sides: line.dualRewrite.sides,
-            tieFormat: line.dualRewrite.tieFormat,
-            ...(line.dualRewrite.clearsTieFormatId ? { clearsTieFormatId: true as const } : {}),
-            ...(line.dualRewrite.clearsInitialScore ? { clearsInitialScore: true as const } : {}),
-            ...(route === REMOVE_DIRECTED || route === CLEAR_SCORE ? { unreturned: true as const } : {}),
-          },
-        },
-        { op: 'stampUpdatedAt', entity: 'matchUp', id: line.dualMatchUpId },
-      ]
-    : [];
+// A decision entered on the dual stands until its lines decide a winner.
+// Only a tally earned on those lines replaces the result and format.
+export function dualTallyOps(line?: OutcomeView['line'], route?: Route): OutcomeOp[] {
+  const matchUpStatus = line?.keepsDualDecision ? line.dualMatchUpStatus : line?.projectedStatus;
+  if (!line?.projectedScore || !matchUpStatus) return [];
+  const { dualMatchUpId: matchUpId, dualRewrite } = line;
+  const tally = line.keepsDualDecision
+    ? { keepsDecision: true as const }
+    : {
+        sides: dualRewrite.sides,
+        tieFormat: dualRewrite.tieFormat,
+        ...(dualRewrite.clearsTieFormatId && { clearsTieFormatId: true as const }),
+        ...(dualRewrite.clearsInitialScore && { clearsInitialScore: true as const }),
+      };
+  const unreturned = route === REMOVE_DIRECTED || route === CLEAR_SCORE;
+  return [
+    {
+      op: 'setMatchUpResult',
+      matchUpId,
+      matchUpStatus,
+      ...(line.projectedWinningSide && { winningSide: line.projectedWinningSide as 1 | 2 }),
+      ...(!line.keepsDualDecision && { score: line.projectedScore as Score }),
+      dualTally: { ...tally, ...(unreturned && { unreturned: true as const }) },
+    },
+    { op: 'stampUpdatedAt', entity: 'matchUp', id: matchUpId },
+  ];
+}
 
 /**
  * The winning team's line-up on its side of the next dual, as v1's `propagateLineUp` carries it: the line-up the decided
