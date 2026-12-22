@@ -1,11 +1,12 @@
 import { matchUpsOf, positionAssignmentsOf } from '@Helpers/drawTopology/structureMembers';
 import { prepareDraw, replay } from '@Tests/testHarness/exitPropagation/sweep';
+import * as settlement from '@Mutate/matchUps/matchUpStatus/reconcileDecider';
 import * as stateWriter from '@Mutate/matchUps/matchUpStatus/setMatchUpState';
 import { deleteNotices, setSubscriptions } from '@Global/state/globalState';
+import { retired, won } from '@Tests/testHarness/outcome/directionFixtures';
 import { drawInvariants } from '@Tests/testHarness/outcome/drawInvariants';
 import * as recording from '@Mutate/matchUps/outcome/plan/recordedCall';
 import { storedRecord } from '@Tests/testHarness/outcome/objectGraph';
-import { won } from '@Tests/testHarness/outcome/directionFixtures';
 import { afterEach, expect, it, vi } from 'vitest';
 import engine from '@Engines/syncEngine';
 import { setClock } from '@Tools/clock';
@@ -14,15 +15,17 @@ import fs from 'node:fs';
 
 // constants and types
 import { CANNOT_CHANGE_OUTCOME } from '@Constants/errorConditionConstants';
+import { MODIFY_MATCHUP, topicConstants } from '@Constants/topicConstants';
 import { DOUBLE_ELIMINATION } from '@Constants/drawDefinitionConstants';
 import { POLICY_TYPE_PROGRESSION } from '@Constants/policyConstants';
-import { MODIFY_MATCHUP } from '@Constants/topicConstants';
 import {
   BYE,
   COMPLETED,
   DEAD_RUBBER,
+  DEFAULTED,
   DOUBLE_DEFAULT,
   DOUBLE_WALKOVER,
+  RETIRED,
   TO_BE_PLAYED,
   WALKOVER,
 } from '@Constants/matchUpStatusConstants';
@@ -74,7 +77,9 @@ function start(seed: number, count: number) {
     enter({ winningSide: 1 }, true);
     return true;
   }
-  const { config, steps, policyDefinitions } = schedules.find((s) => s.seed === seed);
+  const { config, steps, policyDefinitions } = schedules.find(
+    (s) => s.seed === seed && s.policyDefinitions?.progression?.doubleExitPropagateBye === false,
+  );
   const played = replay(config, steps.slice(0, count), drawId, policyDefinitions, undefined, {
     relational: false,
     stopOnFailure: true,
@@ -131,6 +136,7 @@ function listen() {
   const announced: string[] = [];
   setSubscriptions({
     subscriptions: {
+      ...Object.fromEntries(Object.values(topicConstants).map((topic) => [topic, () => announced.push(topic)])),
       [MODIFY_MATCHUP]: (payloads: any[]) => payloads.forEach((p) => announced.push(p.matchUp.matchUpId)),
     },
   });
@@ -170,6 +176,15 @@ it.each(cases)(
     );
     expect(storedRecord()).toStrictEqual(closed);
     expect(announced).toEqual([]);
+    for (const outcome of [
+      won(1),
+      { matchUpStatus: WALKOVER, winningSide: 1 },
+      { matchUpStatus: DOUBLE_WALKOVER },
+    ] as const) {
+      expect(engine.setMatchUpStatus({ drawId, matchUpId, outcome }).error).toEqual(CANNOT_CHANGE_OUTCOME);
+      expect(storedRecord()).toStrictEqual(closed);
+      expect(announced).toEqual([]);
+    }
     native();
     // No other match has two live players. Change the schedule elsewhere,
     // then run settlement again by repeating the correction.
@@ -225,6 +240,8 @@ it.each(cases)(
         });
         expect(reopened).not.toHaveProperty('sideExitProvenance');
         expect(reopened).not.toHaveProperty('winningSide');
+        const loser = 'winningSide' in outcome ? positions[2 - outcome.winningSide] : undefined;
+        restoredBackdraw(seed === 1, loser);
         decider(TO_BE_PLAYED);
       }
       if (status === original && 'winningSide' in outcome && outcome.winningSide === side)
@@ -296,4 +313,218 @@ it.each([1, 2])('takes both players out of an unplayed rematch when winner %i be
   expect(at('Main', 4)).toMatchObject({ matchUpStatus: DOUBLE_WALKOVER, drawPositions: [3, 6] });
   decider(DEAD_RUBBER);
   native();
+});
+
+function entrant(position: number) {
+  const id = positionAssignmentsOf(structure('Main'))!.find((seat) => seat.drawPosition === position)?.participantId;
+  expect(id).toBeDefined();
+  return id;
+}
+
+function key(link: 'winner' | 'loser', name: string, round: number) {
+  return JSON.stringify([link, structure(name).structureId, at(name, round).matchUpId]);
+}
+
+function origin(name: string, round: number, previousMatchUpStatus: string) {
+  return {
+    sourceMatchUpId: at(name, round).matchUpId,
+    matchUpStatus: previousMatchUpStatus === DOUBLE_DEFAULT ? DEFAULTED : WALKOVER,
+    previousMatchUpStatus,
+  };
+}
+
+function backdrawClaim() {
+  return { [key('winner', 'Backdraw', 3)]: origin('Backdraw', 3, DOUBLE_WALKOVER) };
+}
+
+function restoredBackdraw(structural: boolean, loser?: number) {
+  const home = positionAssignmentsOf(structure('Backdraw'))!.find((s) => s.drawPosition === 1)!;
+  expect(home.participantId).toBe(loser ? entrant(loser) : undefined);
+  expect(home.bye || home.byeFromPropagation).toBeFalsy();
+  const back = at('Backdraw', 4);
+  expect(back.drawPositions).toEqual(structural ? [1, 2] : [1]);
+  expect(back.matchUpStatus).toBe(structural ? BYE : WALKOVER);
+  expect(back.winningSide).toBe(!structural && loser ? 1 : undefined);
+  if (structural) expect(back).not.toHaveProperty('sideExitProvenance');
+  else expect(back.sideExitProvenance).toStrictEqual(backdrawClaim());
+}
+
+function closedPaths(structural: boolean, label: string) {
+  const status = structural ? label : DOUBLE_WALKOVER;
+  expect(at('Main', 3).matchUpStatus).toBe(label);
+  const final = at('Main', 4);
+  expect(final).toMatchObject({ matchUpStatus: status, drawPositions: [] });
+  expect(final.winningSide).toBeUndefined();
+  const main = origin('Main', 3, label);
+  expect(final.sideExitProvenance).toStrictEqual({
+    [key('winner', 'Main', 3)]: main,
+    [key('winner', 'Backdraw', 4)]: structural ? main : origin('Backdraw', 3, DOUBLE_WALKOVER),
+  });
+  const back = at('Backdraw', 4);
+  expect(back.matchUpStatus).toBe(BYE);
+  expect(back.sideExitProvenance).toStrictEqual(structural ? { [key('loser', 'Main', 3)]: main } : backdrawClaim());
+  const home = positionAssignmentsOf(structure('Backdraw'))!.find((s) => s.drawPosition === 1)!;
+  expect(home.participantId).toBeUndefined();
+  expect(!!home.bye).toBe(!structural);
+  expect(!!home.byeFromPropagation).toBe(!structural);
+  decider(DEAD_RUBBER);
+  expect(at('Decider', 1).sideExitProvenance).toStrictEqual({ [key('loser', 'Main', 4)]: origin('Main', 4, status) });
+}
+
+for (const first of [DOUBLE_WALKOVER, DOUBLE_DEFAULT]) {
+  const other = first === DOUBLE_DEFAULT ? DOUBLE_WALKOVER : DOUBLE_DEFAULT;
+  it.each(cases)(
+    `relabels ${first} in both directions and reopens after either change ($seed step $count)`,
+    ({ seed, count }) => {
+      const carry = start(seed, count);
+      const native = nativeWrites();
+      enter({ matchUpStatus: first }, carry);
+      closedPaths(seed === 1, first);
+      for (const label of [other, first]) {
+        enter({ matchUpStatus: label }, carry);
+        closedPaths(seed === 1, label);
+        const closed = structuredClone(storedRecord());
+        enter(clear, carry);
+        expect(at('Main', 4)).toMatchObject({ matchUpStatus: TO_BE_PLAYED, drawPositions: [] });
+        expect(at('Main', 4)).not.toHaveProperty('sideExitProvenance');
+        restoredBackdraw(seed === 1);
+        decider(TO_BE_PLAYED);
+        native();
+        expect(engine.setState(closed, false).success).toBe(true);
+      }
+    },
+  );
+
+  it(`keeps both original finalists when relabelling a direct ${first}`, () => {
+    start(1, 0);
+    const native = nativeWrites();
+    for (const label of [first, other, first]) {
+      enter({ matchUpStatus: label }, true, 4);
+      expect(at('Main', 4)).toMatchObject({ matchUpStatus: label, drawPositions: [3, 6] });
+      decider(DEAD_RUBBER);
+      expect(at('Decider', 1).sideExitProvenance).toStrictEqual({
+        [key('loser', 'Main', 4)]: origin('Main', 4, label),
+      });
+    }
+    enter(clear, true, 4);
+    expect(at('Main', 4)).toMatchObject({ matchUpStatus: TO_BE_PLAYED, drawPositions: [3, 6] });
+    decider(TO_BE_PLAYED);
+    native();
+  });
+}
+
+it.each([cases[0], cases[1]])(
+  'withdraws a relabelled exit before Decider settlement on a recorded clear ($seed)',
+  ({ seed, count }) => {
+    const propagateExitStatus = start(seed, count);
+    enter({ matchUpStatus: DOUBLE_WALKOVER }, propagateExitStatus);
+    const matchUpId = at('Main', 3).matchUpId;
+    const recorder = vi.spyOn(recording, 'recordWholeCall');
+    // Notes travel to the affected matches on this path, so each change
+    // exercises the complete recorded write on a copy.
+    function noted(outcome: object) {
+      recorder.mockClear();
+      expect(
+        engine.setMatchUpStatus({
+          drawId,
+          matchUpId,
+          propagateExitStatus,
+          notes: 'correction',
+          outcome: structuredClone(outcome),
+        }).success,
+      ).toBe(true);
+      expect(recorder).toHaveBeenCalledOnce();
+      expect(drawInvariants(storedRecord())).toEqual([]);
+    }
+    for (const label of [DOUBLE_DEFAULT, DOUBLE_WALKOVER]) {
+      noted({ matchUpStatus: label });
+      closedPaths(seed === 1, label);
+    }
+    const reconcile = settlement.reconcileDeciders;
+    const id = at('Decider', 1).matchUpId;
+    const finalId = at('Main', 4).matchUpId;
+    const pass = vi.spyOn(settlement, 'reconcileDeciders').mockImplementation((args) => {
+      const matches = args.drawDefinition!.structures!.flatMap((s) => matchUpsOf(s) ?? []);
+      const rematch = matches.find((m) => m.matchUpId === id)!;
+      expect(args.finalsBefore.has(finalId)).toBe(true);
+      expect(args.finalsBefore.get(finalId)).toBeUndefined();
+      expect(matches.find((m) => m.matchUpId === finalId)?.winningSide).toBeUndefined();
+      expect(rematch.matchUpStatus).toBe(TO_BE_PLAYED);
+      expect(rematch).not.toHaveProperty('sideExitProvenance');
+      expect(rematch).not.toHaveProperty('score');
+      return reconcile(args);
+    });
+    noted(clear);
+    expect(pass).toHaveBeenCalledOnce();
+    expect(at('Main', 4)).toMatchObject({ matchUpStatus: TO_BE_PLAYED, drawPositions: [] });
+    expect(at('Main', 4)).not.toHaveProperty('sideExitProvenance');
+    restoredBackdraw(seed === 1);
+    decider(TO_BE_PLAYED);
+  },
+);
+
+it('leaves the closed rematch alone when a Backdraw result changes to a scored retirement', () => {
+  const carry = start(20067292, 26);
+  enter({ matchUpStatus: DOUBLE_WALKOVER }, carry, 4);
+  decider(DEAD_RUBBER);
+  const closed = structuredClone(structure('Decider'));
+  const id = at('Decider', 1).matchUpId;
+  const other = at('Backdraw', 1);
+  expect(other.matchUpStatus).toBe(COMPLETED);
+  setClock('2026-10-26T00:00:00.000Z');
+  const announced = listen();
+  const outcome = retired(2);
+  expect(
+    engine.setMatchUpStatus({
+      drawId,
+      matchUpId: other.matchUpId,
+      propagateExitStatus: carry,
+      outcome: structuredClone(outcome),
+    }).success,
+  ).toBe(true);
+  expect(at('Backdraw', 1)).toMatchObject({ matchUpStatus: RETIRED, winningSide: 2, score: outcome.score });
+  expect(announced).toContain(other.matchUpId);
+  expect(announced).not.toContain(id);
+  expect(structure('Decider')).toStrictEqual(closed);
+  expect(drawInvariants(storedRecord())).toEqual([]);
+});
+
+it('seats only the champion after a mixed pair of double exits is reopened by a walkover', () => {
+  const carry = start(20092051, 4);
+  const native = nativeWrites();
+  enter({ matchUpStatus: DOUBLE_DEFAULT }, carry);
+  expect(at('Main', 4)).toMatchObject({ matchUpStatus: DOUBLE_WALKOVER, drawPositions: [] });
+  decider(DEAD_RUBBER);
+  enter({ matchUpStatus: WALKOVER, winningSide: 1 }, carry);
+  expect(at('Main', 4)).toMatchObject({ matchUpStatus: WALKOVER, winningSide: 2, drawPositions: [1] });
+  decider(DEAD_RUBBER, [entrant(1), undefined]);
+  native();
+});
+
+it('removes the propagated Decider BYE on an opposite-winner correction under the default policy', () => {
+  const config = {
+    drawType: DOUBLE_ELIMINATION,
+    drawSize: 8,
+    participantsCount: 2,
+    seed: 1,
+    propagateExitStatus: true,
+  };
+  expect(prepareDraw(config, drawId)).toBe(true);
+  enter({ winningSide: 1 }, true);
+  enter({ matchUpStatus: DOUBLE_WALKOVER }, true);
+  expect(at('Main', 4)).toMatchObject({ matchUpStatus: WALKOVER, drawPositions: [] });
+  expect(at('Decider', 1).matchUpStatus).toBe(BYE);
+  expect(positionAssignmentsOf(structure('Decider'))![0]).toMatchObject({ bye: true, byeFromPropagation: true });
+  enter({ winningSide: 2 }, true);
+  expect(at('Main', 3)).toMatchObject({ matchUpStatus: COMPLETED, winningSide: 2 });
+  expect(at('Main', 4)).toMatchObject({ matchUpStatus: TO_BE_PLAYED, drawPositions: [3, 6] });
+  expect(at('Main', 4)).not.toHaveProperty('sideExitProvenance');
+  restoredBackdraw(true, 3);
+  const rematch = at('Decider', 1);
+  expect(rematch.matchUpStatus).toBe(TO_BE_PLAYED);
+  expect(rematch).not.toHaveProperty('sideExitProvenance');
+  expect(rematch.winningSide).toBeUndefined();
+  expect(
+    positionAssignmentsOf(structure('Decider'))!.some((s) => s.bye || s.byeFromPropagation || s.participantId),
+  ).toBe(false);
 });

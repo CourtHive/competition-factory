@@ -123,6 +123,7 @@ import type { OutcomeOp } from './ops';
 import {
   ABANDONED,
   BYE,
+  DEAD_RUBBER,
   DEFAULTED,
   IN_PROGRESS,
   RETIRED,
@@ -714,8 +715,29 @@ function redirectedResult(args: PlanArgs, reason: AbstainReason): OutcomePlan | 
     !view.activeDownstream &&
     !view.draw.propagatesByeOnDoubleExit &&
     clearsToPlay(request, args.write);
+  const relabel =
+    route === DOUBLE_EXIT &&
+    reason === 'exit' &&
+    final &&
+    isDoubleExit(view.existing.matchUpStatus) &&
+    request.matchUpStatus !== view.existing.matchUpStatus &&
+    !view.activeDownstream &&
+    bareResultRequest(request) &&
+    // Rebuild the closed rematch from both routes. The Backdraw can
+    // carry an independent exit, so the final need not change label.
+    (rematch && isDoubleExit(final.matchUpStatus)
+      ? indexed(view, final.winnerMatchUpId)?.matchUpStatus === DEAD_RUBBER
+      : final.matchUpId === view.targets.loserMatchUpId && final.matchUpStatus === DEAD_RUBBER);
   const finalWinner = finalPaths && route === 'winner';
-  if (reason !== 'loser' && !finalWinner && !clearing && !double && (reason !== 'cascade' || !heldLoser(args))) return;
+  if (
+    reason !== 'loser' &&
+    !finalWinner &&
+    !clearing &&
+    !double &&
+    !relabel &&
+    (reason !== 'cascade' || !heldLoser(args))
+  )
+    return;
   if (view.existing.hasSideExitProvenance) {
     if (!finalPaths || view.activeDownstream || !repeatsAward(args)) return;
     return firstResultProgram(args, [], 'direction');
@@ -726,7 +748,7 @@ function redirectedResult(args: PlanArgs, reason: AbstainReason): OutcomePlan | 
   if (finalWinner && !removal && double && !view.draw.propagatesByeOnDoubleExit) removal = withdrawnClaims(args);
   if (!removal?.length) return;
   if (clearing || route === REMOVE_DIRECTED) return firstResultProgram(args, removal, 'local', view);
-  const nextRoute = route === RESULT_TO_DOUBLE_EXIT ? DOUBLE_EXIT : 'winner';
+  const nextRoute = route === RESULT_TO_DOUBLE_EXIT || relabel ? DOUBLE_EXIT : 'winner';
   const prefix: OutcomeOp[] = [
     ...removal,
     {

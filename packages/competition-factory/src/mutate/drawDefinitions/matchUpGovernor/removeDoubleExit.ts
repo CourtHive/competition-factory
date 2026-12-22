@@ -907,9 +907,11 @@ export function conditionallyRemoveDrawPosition(params: ConditionallyRemoveDrawP
   });
 
   // A final can reopen its unplayed Decider through either link.
-  // There is no score to reset or replace on that seat.
+  // The second link sees the first link's clear in the stored match.
+  // Neither visit has a score to reset on that seat.
   const reopening =
-    noContextTargetMatchUp.matchUpStatus === DEAD_RUBBER &&
+    (noContextTargetMatchUp.matchUpStatus === DEAD_RUBBER ||
+      (targetMatchUp.matchUpStatus === DEAD_RUBBER && noContextTargetMatchUp.matchUpStatus === TO_BE_PLAYED)) &&
     unwound.matchUpStatus === TO_BE_PLAYED &&
     !noContextTargetMatchUp.score;
   const removeScore = !pairedPreviousDoubleExit && !reopening;
