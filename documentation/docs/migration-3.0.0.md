@@ -31,10 +31,12 @@ The `ENTRY_PROFILE` extension on draw definitions has been removed entirely. It 
 **Migration:**
 
 - Pass `drawSize` / `qualifiersCount` directly to `generateDrawDefinition` (or `generateDrawTypeAndModifyDrawDefinition`) instead of mutating an entryProfile first
-- Read draw size via `getStageDrawPositionsCount({ stage, drawDefinition })` — it now derives from `positionAssignments.length` on the structure
-- Read qualifier count via `getQualifiersCount({ drawDefinition, structureId, stage })` — derives entirely from links, no entryProfile fallback
-- `stageAlternatesCount()` and `getStageWildcardsCount()` read from sanctioning constraints; **unsanctioned draws are unconstrained** — no composition limits apply without sanctioning
-- `getValidStage()` checks structure existence, not entryProfile existence
+- Read the MAIN draw size and qualifier count with `getEventEntrySpace({ eventId, drawId })` (7.47.0 and later): `drawPositions` is the MAIN structure's position count, and `qualifierPositions` is the number of qualifiers its qualifying links deliver. Once a draw has a MAIN structure, both come from the structures, whether the main draw or the qualifying draw was generated first. Before that, they come from the event's `entryProfile`
+- Read the position count of a structure in any other stage as `getPositionAssignments({ drawId, structureId }).positionAssignments.length`
+- Read sanctioned wildcard and alternate limits with `getDrawCompositionConstraints({ eventId })` (7.36.0 and later): `constraints.maxWildcards` and `constraints.maxAlternates`. **Unsanctioned draws are unconstrained**: without sanctioning, `constraints` is absent and no composition limits apply. `getEventEntrySpace` also returns `wildcardPositions` and `wildcardsAccepted`
+- A draw accepts entries for any of the stages `MAIN`, `QUALIFYING`, `CONSOLATION`, `PLAY_OFF` and `VOLUNTARY_CONSOLATION`, whether or not it has a structure for that stage yet; it no longer looks for an entryProfile
+
+The draw code uses internal helpers for these counts (`getStageDrawPositionsCount`, `getQualifiersCount`, `stageAlternatesCount`, `getStageWildcardsCount`, `getValidStage`). They take raw draw objects and are not part of the public API; use the engine methods above.
 
 ### `generateVoluntaryConsolation` — local attachment removed
 
@@ -135,7 +137,7 @@ A complete lifecycle engine for governing-body tournament sanctioning. Manages `
 - 2 validators (`validateProposal`, `validateStatusTransition`)
 - 3 policy fixtures: Generic, ITF, USTA
 
-When a sanctioned tournament is activated, the tier's draw composition fields (`maxWildcards`, `maxAlternates`, `maxQualifiers`) are stored as a `SANCTIONING_CONSTRAINTS` extension on the tournament record and enforced at runtime by `getStageSpace()` / `getDrawCompositionConstraints()`. **This is the replacement for the removed `entryProfile` extension.**
+When a sanctioned tournament is activated, the tier's draw composition fields (`maxWildcards`, `maxAlternates`, `maxQualifiers`) are stored as a `SANCTIONING_CONSTRAINTS` extension on the tournament record and enforced at runtime when entries are added and draws are generated. Read them with `getDrawCompositionConstraints({ eventId })`. **This is the replacement for the removed `entryProfile` extension.**
 
 ### Officiating Engine
 
