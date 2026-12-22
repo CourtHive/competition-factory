@@ -666,7 +666,20 @@ function redirectedResult(args: PlanArgs, reason: AbstainReason): OutcomePlan | 
   const { view, route, request } = args;
   if (view.isTeam || view.line || !view.draw.storesEdges || !request.matchUpId) return;
   const finalPaths = view.drawType === DOUBLE_ELIMINATION;
-  if (finalPaths ? route !== 'winner' : reason !== 'cascade' || !heldLoser(args)) return;
+  // Replacing two empty feeds does not rewrite a played score. An exit
+  // passing through a BYE can keep an earlier award and its original clock.
+  const double =
+    route === 'winner' &&
+    reason === 'exit' &&
+    isDoubleExit(view.existing.matchUpStatus) &&
+    !view.activeDownstream &&
+    !request.score &&
+    !(
+      view.targets.loserTargetSeat?.opponentBye &&
+      request.flags.propagateExitStatus &&
+      isAnyExit(request.matchUpStatus)
+    );
+  if (finalPaths ? route !== 'winner' : !double && (reason !== 'cascade' || !heldLoser(args))) return;
   if (view.existing.hasSideExitProvenance) {
     if (!finalPaths || view.activeDownstream || !repeatsAward(args)) return;
     return firstResultProgram(args, [], 'direction');
@@ -1177,7 +1190,7 @@ function firstResultProgram(
     { op: 'stampUpdatedAt', entity: 'drawDefinition', id: drawDefinition.drawId },
   ];
   for (const op of ops) {
-    if (before?.existing.winningSide && view.drawType !== DOUBLE_ELIMINATION) {
+    if (before && view.drawType !== DOUBLE_ELIMINATION) {
       if (op.op === 'assignBye') op.omitsParticipant = true;
       // Seating the winner completes a pending award. Its old reset
       // strings cannot describe the result just awarded.

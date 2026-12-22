@@ -26,6 +26,7 @@ type Withdrawal = {
   lost: Map<string, Loss>;
   ops: OutcomeOp[];
   queue: Branch[];
+  replacedDouble?: string;
   pairedBye?: string;
   linkedRepeat?: Set<string>;
 };
@@ -195,7 +196,12 @@ function loserSettled(state: Withdrawal, match: HydratedMatchUp, removingBye = f
   if (seat.bye) {
     // The losing side stays empty until its own double exit dissolves.
     const producer = emptyLoser(draw.inContextDrawMatchUps, match, !!linkedRepeat);
-    if (producer && (!linkedRepeat || !state.lost.has(producer.matchUpId))) return true;
+    if (
+      producer &&
+      producer.matchUpId !== state.replacedDouble &&
+      (!linkedRepeat || !state.lost.has(producer.matchUpId))
+    )
+      return true;
     if (!linkedRepeat || seat.participantId) return false;
     if (!seat.byeFromPropagation) return !carries;
     return (!!producer || !match.winningSide) && releaseLinkedBye(state, receiver, position, linkedRepeat);
@@ -282,7 +288,17 @@ function reopenBye(state: Withdrawal, match: HydratedMatchUp, position: number) 
     const sent = origin && Object.values(next.sideExitProvenance ?? {}).some((r) => r.sourceMatchUpId === origin);
     if (sent || advanced) state.queue.push({ from: match, match: next, position: advanced, origin });
   }
-  if (!loserSettled(state, match, true)) return false;
+  // A double exit at the opposite feeder still leaves nobody to lose,
+  // even after the BYE beside its pending exit is removed.
+  const donor =
+    state.replacedDouble && state.draw.inContextDrawMatchUps.find((m) => m.matchUpId === mark?.sourceMatchUpId);
+  const pending =
+    donor &&
+    donor.matchUpId !== state.replacedDouble &&
+    isDoubleExit(donor.matchUpStatus) &&
+    !state.lost.has(donor.matchUpId) &&
+    (donor.winnerMatchUpId === match.matchUpId || donor.loserMatchUpId === match.matchUpId);
+  if (!pending && !loserSettled(state, match, true)) return false;
   const status = carriedExitStatus(mark);
   state.ops.push({
     op: 'clearMatchUpBye',
@@ -421,6 +437,34 @@ function priorByes(state: Withdrawal, view: OutcomeView, from: HydratedMatchUp, 
   return final.matchUpId;
 }
 
+// The two empty feeds of a double exit can meet again downstream.
+// Only the exit issued by this match and its dependent advances leave.
+function priorDouble(state: Withdrawal, source: HydratedMatchUp, bye: boolean) {
+  const edges = winnerClaimEdge(state.draw, source)?.targetMatchUps;
+  const winner = edges?.winnerMatchUp;
+  const loser = edges?.loserMatchUp;
+  const position = edges?.loserTargetDrawPosition;
+  if (!winner || !loser || !position || loser.matchUpId !== source.loserMatchUpId) return false;
+  const received = (target: HydratedMatchUp) =>
+    Object.values(target.sideExitProvenance ?? {}).some(
+      (entry) =>
+        entry.sourceMatchUpId === source.matchUpId &&
+        entry.previousMatchUpStatus === source.matchUpStatus &&
+        carriedExitStatus(entry),
+    );
+  if (!received(winner)) return false;
+  const seat = claimAssignment(state.draw, loser, position);
+  if (!seat || seat.participantId || seat.qualifier || seat.disableLinks) return false;
+  state.replacedDouble = source.matchUpId;
+  state.linkedRepeat = new Set();
+  state.queue.push({ from: source, match: winner });
+  if (bye)
+    return !!seat.bye && !!seat.byeFromPropagation && releaseLinkedBye(state, loser, position, state.linkedRepeat);
+  if (seat.bye || !received(loser)) return false;
+  state.queue.push({ from: source, match: loser, position, linked: true });
+  return true;
+}
+
 export function withdrawnClaims({ view, request, drawDefinition }: PlanArgs, loserOnly = false) {
   const { inContextDrawMatchUps, existing } = view;
   const source = indexed(view, request.matchUpId);
@@ -438,6 +482,11 @@ export function withdrawnClaims({ view, request, drawDefinition }: PlanArgs, los
   let final;
   if (existing.winningSide) {
     if (!priorWinner(state, view, source, loserOnly)) return undefined;
+  } else if (isDoubleExit(existing.matchUpStatus) && view.drawType !== DOUBLE_ELIMINATION) {
+    const bye = !!view.draw.propagatesByeOnDoubleExit;
+    if (bye && indexed(view, source.winnerMatchUpId)?.winningSide && !liveWinnerAward(view, source, drawDefinition))
+      return undefined;
+    if (!priorDouble(state, source, bye)) return undefined;
   } else {
     const award = liveWinnerAward(view, source, drawDefinition);
     final = award && priorByes(state, view, source, award);
