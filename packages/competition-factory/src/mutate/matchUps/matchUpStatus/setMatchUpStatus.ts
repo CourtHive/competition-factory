@@ -28,6 +28,7 @@ import { withOutcomeWriterNotices } from '@Mutate/matchUps/outcome/resultNotices
 import { SETTLE_PASS_LIMITS } from '@Mutate/matchUps/matchUpStatus/settleBounds';
 import { collectionChoiceOutcomeRefusal } from '@Query/matchUp/collectionChoice';
 import { isAggregateFormat } from '@Helpers/matchUpFormatCode/isAggregateFormat';
+import { noScoreSubmitted } from '@Mutate/matchUps/outcome/noScoreSubmitted';
 import { lapseDeclines } from '@Mutate/drawDefinitions/resetDrawDefinition';
 import { getDeciderFinals } from '@Query/drawDefinition/deciderStructures';
 import { validateDrawTallyOptions } from '@Validators/validateTallyPolicy';
@@ -559,7 +560,8 @@ function setResolvedMatchUpStatus(params: SetMatchUpStatusArgs, tournamentRecord
   function runV1(target: V1Target): ResultType {
     const closed = target.deciderSnapshotBefore.closedFinals;
     const write = () => withAssignmentWrites(target.params, () => writeOutcome(target));
-    if (!closed || !outcome?.matchUpStatus || !isDoubleExit(outcome.matchUpStatus) || outcome.score) return write();
+    if (!closed || !outcome?.matchUpStatus || !isDoubleExit(outcome.matchUpStatus) || !noScoreSubmitted(outcome.score))
+      return write();
     return withClosedFinalRelabel(
       target.params.drawDefinition,
       target.matchUpsMap.drawMatchUps,

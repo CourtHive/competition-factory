@@ -8,8 +8,16 @@ import type { MatchUp } from '@Types/tournamentTypes';
  */
 export function clearResult(matchUp: MatchUp, keepUnscored = false): void {
   matchUp.matchUpStatus = TO_BE_PLAYED;
-  if (!keepUnscored || matchUp.score) matchUp.score = { scoreStringSide1: '', scoreStringSide2: '' };
+  if (keepUnscored && !matchUp.score) delete matchUp.score;
+  else matchUp.score = { scoreStringSide1: '', scoreStringSide2: '' };
   delete matchUp.sideExitProvenance;
   delete matchUp.matchUpFormat;
   delete matchUp.winningSide;
+}
+
+/** A result written without a reset can inherit own keys holding undefined from an older record. */
+export function omitUnsetResultFields(matchUp: MatchUp): void {
+  if (matchUp.winningSide === undefined) delete matchUp.winningSide;
+  if (matchUp.matchUpFormat === undefined) delete matchUp.matchUpFormat;
+  if (matchUp.score === undefined) delete matchUp.score;
 }

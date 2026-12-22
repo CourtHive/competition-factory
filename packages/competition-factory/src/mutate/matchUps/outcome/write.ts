@@ -3,6 +3,7 @@ import { matchUpIsScored } from '@Mutate/matchUps/matchUpStatus/reconcileScoredT
 import { isCombinedPointFormat } from '@Query/matchUps/roundRobinTally/drawnResults';
 import { checkScoreHasValue } from '@Scoring/analysis/checkScoreHasValue';
 import { dualWinningSideChange, noWinnerNeeded } from './route';
+import { noScoreSubmitted } from './noScoreSubmitted';
 import { isDoubleExit } from '@Validators/isExit';
 
 // constants and types
@@ -15,6 +16,7 @@ import {
   CANCELLED,
   COMPLETED,
   completedMatchUpStatuses,
+  DEFAULTED,
   DOUBLE_DEFAULT,
   DOUBLE_WALKOVER,
   IN_PROGRESS,
@@ -50,8 +52,18 @@ const NON_PROGRESS = new Set<string>([AWAITING_RESULT, SUSPENDED, INCOMPLETE]);
 /** § 4 rules 1, 2 and 3, then `applyInProgressStatus`, then `scoredTime` (rule 4) */
 function applyScoreAndStatus(args: WriteArgs, request: OutcomeRequest, view: OutcomeView): MatchUpWrite {
   const { existing } = view;
-  const blank = args.matchUpStatus === WALKOVER || args.matchUpStatus === DOUBLE_WALKOVER || !!args.removeScore;
-  const score = blank ? { scoreStringSide1: '', scoreStringSide2: '' } : (args.score ?? existing.score);
+  // Decide on the original view. Replanning a played result as a fresh exit must still reset it.
+  const { matchUpStatus: status } = args;
+  const freshExit =
+    existing.matchUpStatus === TO_BE_PLAYED &&
+    !existing.score &&
+    (isDoubleExit(status) || (!!view.line && (status === WALKOVER || status === DEFAULTED)));
+  const reset = status === WALKOVER || status === DOUBLE_WALKOVER || !!args.removeScore;
+  const keepsScore = !reset && (status === DOUBLE_DEFAULT || (!!view.line && status === DEFAULTED));
+  const omitScore = (freshExit || keepsScore) && noScoreSubmitted(args.score);
+  const blank = reset && !omitScore;
+  const submitted = omitScore ? undefined : args.score;
+  const score = blank ? { scoreStringSide1: '', scoreStringSide2: '' } : (submitted ?? existing.score);
   let matchUpStatus = args.matchUpStatus ?? (blank ? TO_BE_PLAYED : existing.matchUpStatus);
   // a write keeps the format stored on the matchUp (a clear included) and writes a new one if given
   const matchUpFormat = request.matchUpFormat ?? existing.ownMatchUpFormat;
@@ -70,6 +82,7 @@ function applyScoreAndStatus(args: WriteArgs, request: OutcomeRequest, view: Out
   const scored = matchUpIsScored({ winningSide, score, matchUpStatus, collectionId: existing.collectionId } as MatchUp);
   return {
     ...(blank ? { resetsScore: true as const } : {}),
+    ...(omitScore ? { omitsScore: true as const } : {}),
     ...(removeWinningSide ? { removesWinningSide: true as const } : {}),
     matchUpStatus,
     winningSide,
@@ -194,20 +207,8 @@ export function planWrite(request: OutcomeRequest, view: OutcomeView, route: Rou
         matchUpStatus: BYE,
         scoredTime: false,
       };
-    case 'double-exit': {
-      // Check the original route here. A completed result taken back and
-      // re-entered on an open view still needs its original score reset.
-      const write = applyScoreAndStatus({ ...asIs, removeScore: true }, request, view);
-      if (
-        isDoubleExit(matchUpStatus) &&
-        view.existing.matchUpStatus === TO_BE_PLAYED &&
-        !view.existing.score &&
-        !score
-      ) {
-        delete write.resetsScore;
-      }
-      return write;
-    }
+    case 'double-exit':
+      return applyScoreAndStatus({ ...asIs, removeScore: true }, request, view);
     // a decided matchUp turned into a double exit: what it directed is taken back (the winner goes),
     // then the double exit is written and advanced as a fresh one
     // A DOUBLE_DEFAULT KEEPS the score the matchUp had, finished or not, unless the call

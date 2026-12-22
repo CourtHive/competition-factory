@@ -1132,7 +1132,9 @@ export function unwoundOps(
             op: 'setMatchUpResult',
             matchUpId,
             matchUpStatus: keepsBye ? BYE : TO_BE_PLAYED,
-            ...(reopens ? {} : { resetsScore: true as const, score: blankScore() }),
+            ...(reopens
+              ? { omitUndefinedResultKeys: true as const }
+              : { resetsScore: true as const, score: blankScore() }),
             ...(produced ? {} : { announcesContext: false as const }),
           },
           ...(carried ? [{ op: 'setSideExitProvenance' as const, matchUpId }] : []),

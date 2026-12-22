@@ -5,8 +5,10 @@ import * as stateWriter from '@Mutate/matchUps/matchUpStatus/setMatchUpState';
 import { deleteNotices, setSubscriptions } from '@Global/state/globalState';
 import { retired, won } from '@Tests/testHarness/outcome/directionFixtures';
 import { drawInvariants } from '@Tests/testHarness/outcome/drawInvariants';
+import { toEngineOutcome } from '../../../scoreEntryState/engineOutcome';
 import * as recording from '@Mutate/matchUps/outcome/plan/recordedCall';
 import { storedRecord } from '@Tests/testHarness/outcome/objectGraph';
+import * as decision from '@Mutate/matchUps/outcome/decide';
 import { afterEach, expect, it, vi } from 'vitest';
 import engine from '@Engines/syncEngine';
 import { setClock } from '@Tools/clock';
@@ -501,6 +503,35 @@ it('seats only the champion after a mixed pair of double exits is reopened by a 
   native();
 });
 
+it.each(['native', 'old'] as const)('removes undefined result keys on the reopened Decider through %s', (writer) => {
+  const config = {
+    drawType: DOUBLE_ELIMINATION,
+    drawSize: 8,
+    participantsCount: 8,
+    seed: 400101,
+    propagateExitStatus: true,
+  };
+  expect(prepareDraw(config, drawId, { [POLICY_TYPE_PROGRESSION]: { doubleExitPropagateBye: true } })).toBe(true);
+  for (const position of [1, 2, 3, 4]) enter({ winningSide: 1 }, true, 1, position);
+  for (const position of [1, 2]) enter({ winningSide: 1 }, true, 2, position);
+  enter({ matchUpStatus: DOUBLE_WALKOVER }, true);
+  const rematch = at('Decider', 1);
+  expect(rematch.matchUpStatus).toBe(BYE);
+  const fields = ['winningSide', 'score', 'matchUpFormat'] as const;
+  Object.assign(rematch, { winningSide: undefined, score: undefined, matchUpFormat: undefined });
+  for (const field of fields) expect(Object.hasOwn(at('Decider', 1), field)).toBe(true);
+  const live = storedRecord().events![0].drawDefinitions![0];
+  const state = vi.spyOn(stateWriter, 'setMatchUpState');
+  const whole = vi.spyOn(recording, 'recordWholeCall');
+  if (writer === 'old') vi.spyOn(decision, 'decideOutcomeV2').mockReturnValue({});
+  enter({ matchUpStatus: TO_BE_PLAYED, score: { sets: [] } }, true);
+  expect(whole).not.toHaveBeenCalled();
+  if (writer === 'old') expect(state.mock.calls.some(([args]) => args.drawDefinition === live)).toBe(true);
+  else expect(state).not.toHaveBeenCalled();
+  decider(TO_BE_PLAYED);
+  for (const field of fields) expect(Object.hasOwn(at('Decider', 1), field), field).toBe(false);
+});
+
 it('removes the propagated Decider BYE on an opposite-winner correction under the default policy', () => {
   const config = {
     drawType: DOUBLE_ELIMINATION,
@@ -560,6 +591,36 @@ function withoutCorrectionNotes() {
   }
   return withoutTimes(record);
 }
+
+it.each(['dialog', 'strings'] as const)(
+  'keeps a closed final unscored through both recorded relabels with %s input',
+  (input) => {
+    const propagateExitStatus = start(1, 0);
+    enter({ matchUpStatus: DOUBLE_WALKOVER }, propagateExitStatus);
+    closedPaths(true, DOUBLE_WALKOVER);
+    const recorder = vi.spyOn(recording, 'recordWholeCall');
+    for (const matchUpStatus of [DOUBLE_DEFAULT, DOUBLE_WALKOVER] as const) {
+      const outcome =
+        input === 'dialog'
+          ? toEngineOutcome({ matchUpStatus })
+          : { matchUpStatus, score: { scoreStringSide1: '', scoreStringSide2: '' } };
+      recorder.mockClear();
+      const result = engine.setMatchUpStatus({
+        drawId,
+        matchUpId: at('Main', 3).matchUpId,
+        propagateExitStatus,
+        notes: 'correction',
+        outcome,
+      });
+      expect(result.success, JSON.stringify(result.error)).toBe(true);
+      expect(recorder).toHaveBeenCalledOnce();
+      closedPaths(true, matchUpStatus);
+      expect(at('Main', 3)).not.toHaveProperty('score');
+      expect(at('Main', 4)).not.toHaveProperty('score');
+      expect(at('Backdraw', 4)).not.toHaveProperty('score');
+    }
+  },
+);
 
 for (const first of [DOUBLE_WALKOVER, DOUBLE_DEFAULT]) {
   const other = first === DOUBLE_DEFAULT ? DOUBLE_WALKOVER : DOUBLE_DEFAULT;

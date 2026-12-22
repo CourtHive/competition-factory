@@ -11,6 +11,7 @@ import { getWinningSideDrawPosition } from '@Query/matchUps/getDrawPositionSides
 import { clearDrawPosition } from '@Mutate/matchUps/drawPositions/positionClear';
 import { modifyMatchUpScore } from '@Mutate/matchUps/score/modifyMatchUpScore';
 import { positionAssignmentsOf } from '@Helpers/drawTopology/structureMembers';
+import { omitUnsetResultFields } from '@Mutate/matchUps/score/clearResult';
 import { isLuckyBasedDraw } from '@Query/drawDefinition/isLuckyBasedDraw';
 import { byeSeatStands } from '@Query/drawDefinition/feederSendsNobody';
 import { seatedIn } from '@Mutate/matchUps/drawPositions/awardStands';
@@ -951,6 +952,7 @@ export function conditionallyRemoveDrawPosition(params: ConditionallyRemoveDrawP
     unwound.matchUpStatus,
     sourceMatchUp,
   );
+  if (reopening) omitUnsetResultFields(noContextTargetMatchUp);
   const removeScore = !pairedPreviousDoubleExit && !reopening;
   result = modifyMatchUpScore({
     ...params,

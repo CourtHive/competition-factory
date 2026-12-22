@@ -5,11 +5,11 @@ import { setMatchUpDrawPositions } from '@Mutate/matchUps/drawPositions/setMatch
 import { deleteScheduleAttributes } from '@Mutate/matchUps/schedule/deleteScheduleAttributes';
 import { exchangeMatchUpPositions } from '@Mutate/matchUps/drawPositions/swapWinnerLoser';
 import type { CallStatusReasons } from '@Mutate/matchUps/matchUpStatus/sideStatusCodes';
+import { clearResult, omitUnsetResultFields } from '@Mutate/matchUps/score/clearResult';
 import { setFirstClassOrExtension } from '@Mutate/extensions/setFirstClassOrExtension';
 import { commitAssignedLineUp } from '@Mutate/matchUps/lineUps/commitAssignedLineUp';
 import { getSeatedSideNumber } from '@Mutate/matchUps/lineUps/getSeatedSideNumber';
 import { dropLegacyStatusCodes } from '@Helpers/drawTopology/legacyStatusCodes';
-import { clearResult } from '@Mutate/matchUps/score/clearResult';
 import { getCapturedStamps } from '@Global/state/globalState';
 import { plannedProvenanceRefusal } from './provenanceWrite';
 import { isDrawPosition } from '@Validators/isDrawPosition';
@@ -640,12 +640,10 @@ export function stampedIn(drawDefinition: DrawDefinition | undefined, stamped: W
 // A saved result can still carry the old reset fixture. Replace its score
 // locally: an untouched receiver may share that very same object.
 function omitUndefinedResultKeys(matchUp: MatchUp) {
-  if (matchUp.winningSide === undefined) delete matchUp.winningSide;
-  if (matchUp.matchUpFormat === undefined) delete matchUp.matchUpFormat;
+  omitUnsetResultFields(matchUp);
   if (matchUp.sideExitProvenance === undefined) delete matchUp.sideExitProvenance;
   const score = matchUp.score;
-  if (score === undefined) delete matchUp.score;
-  else if (score && Object.hasOwn(score, 'sets') && score.sets === undefined) {
+  if (score && Object.hasOwn(score, 'sets') && score.sets === undefined) {
     const { sets: _sets, ...value } = score;
     if (Object.values(value).every((v) => v === '' || v === undefined)) delete matchUp.score;
     else matchUp.score = value;

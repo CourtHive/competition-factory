@@ -23,6 +23,7 @@ import { heldLoserByeClaims } from './plan/heldLoserBye';
 import { withFinishingOrder } from './finishingOrderOps';
 import { relabelledLoserElsewhere } from './direction';
 import { holdsPosition } from './plan/placementClaims';
+import { noScoreSubmitted } from './noScoreSubmitted';
 import { pendingExitOps } from './plan/pendingExit';
 import {
   talliedWithdrawal,
@@ -891,14 +892,10 @@ function enteredPlan(args: PlanArgs): OutcomePlan {
 function firstDoubleExit(args: PlanArgs, before?: OutcomeView): OutcomePlan | undefined {
   const { request, view, write, drawDefinition } = args;
   if (!write || !drawDefinition || !request.matchUpId || !view.targets.source.structureId) return undefined;
-  // Some entry points submit a pair of empty score strings with a first double exit.
-  // No points were played. Do not turn that transport value into a stored score.
+  // A first double exit has no play to send along either link.
   const { score, ...unscored } = request;
-  if (score !== undefined) {
-    if (!score || score.scoreStringSide1 !== '' || score.scoreStringSide2 !== '' || Object.keys(score).length !== 2)
-      return undefined;
-    args = { ...args, request: unscored };
-  }
+  if (!noScoreSubmitted(score)) return undefined;
+  if (score) args = { ...args, request: unscored };
   const arrivals = planDoubleExitArrivals(args);
   if (!arrivals) return undefined;
   return firstResultProgram(args, arrivals, 'local', before);
@@ -1466,6 +1463,9 @@ function ownResultOps(args: PlanArgs, write: MatchUpWrite, matchUpId: string, ar
     returnsQualifierRemoved(args),
   );
   const result = ops[0];
+  // Skipping the blank must still remove undefined keys on older records.
+  if (result.op === 'setMatchUpResult' && write.omitsScore && !view.existing.score)
+    result.omitUndefinedResultKeys = true;
   lineResult(result, view.line);
   if (
     result.op === 'setMatchUpResult' &&
