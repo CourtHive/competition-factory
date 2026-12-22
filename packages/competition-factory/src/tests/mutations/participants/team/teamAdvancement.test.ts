@@ -577,8 +577,12 @@ test('does not propagate reasons from SINGLE/DOUBLES to TEAM matchUps on DOUBLE_
       if (Array.isArray(payload)) {
         payload.forEach(({ matchUp }) => {
           const { matchUpType, sideStatusCodes, score } = matchUp;
-          if (sideStatusCodes || score)
-            matchUpModifyNotices.push([matchUpType, sideStatusCodes, score].filter(Boolean));
+          const hasScore = Object.hasOwn(matchUp, 'score');
+          if (sideStatusCodes || hasScore) {
+            const notice = [matchUpType, sideStatusCodes].filter(Boolean);
+            if (hasScore) notice.push(score);
+            matchUpModifyNotices.push(notice);
+          }
         });
       }
     },
@@ -654,16 +658,8 @@ test('does not propagate reasons from SINGLE/DOUBLES to TEAM matchUps on DOUBLE_
   expect(matchUps.map(({ sideStatusCodes }) => sideStatusCodes).filter(Boolean)).toEqual([]);
   expect(matchUps.map(({ matchUpStatus }) => matchUpStatus)).toEqual([TO_BE_PLAYED, TO_BE_PLAYED]);
 
-  expect(matchUpModifyNotices).toEqual([
-    [
-      SINGLES,
-      { 1: 'WOWO', 2: 'WOWO' },
-      {
-        scoreStringSide1: '',
-        scoreStringSide2: '',
-        sets: undefined,
-      },
-    ],
+  expect(matchUpModifyNotices).toStrictEqual([
+    [SINGLES, { 1: 'WOWO', 2: 'WOWO' }],
     [
       TEAM,
       {
