@@ -486,17 +486,19 @@ it.each(['missing', 'own-fold', 'second-fold'] as const)(
 // The failed cursor must not supply any writes to the replacement program.
 it.each(['own-fold', 'second-fold'] as const)('replans both seats after a %s error', (failure) => {
   const prepared = prepare(recipes.find(([label]) => label === 'two BYE chains join')![1]);
+  const source = () =>
+    tournamentEngine
+      .getTournament()
+      .tournamentRecord!.events![0].drawDefinitions![0].structures!.flatMap((s) => matchUpsOf(s) ?? [])
+      .find((m) => m.matchUpId === prepared.matchUpId)!;
   const reference = replay(prepared);
-  const expected: Tournament = JSON.parse(reference.record);
-  const source = expected
-    .events![0].drawDefinitions![0].structures!.flatMap((s) => matchUpsOf(s) ?? [])
-    .find((m) => m.matchUpId === prepared.matchUpId)!;
-  expect(source.score).toStrictEqual({ scoreStringSide1: '', scoreStringSide2: '' });
-  delete source.score;
+  expect(source().matchUpStatus).toBe(DOUBLE_DEFAULT);
+  expect(source()).not.toHaveProperty('score');
   const retried = replay(prepared, failure);
+  expect(source()).not.toHaveProperty('score');
   expect(retried.writes).toBe(0);
   expect(retried.result).toEqual(reference.result);
-  expect(retried.record).toEqual(canonicalJson(expected));
+  expect(retried.record).toEqual(reference.record);
   expect(drawInvariants(tournamentEngine.getTournament().tournamentRecord!)).toEqual([]);
   expect(observed.projections).toBe(2);
   expect(observed.pure).toEqual([true]);
