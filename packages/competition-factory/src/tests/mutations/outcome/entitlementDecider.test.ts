@@ -140,6 +140,7 @@ it('closes the rematch when the second path exits and seats the lone champion on
   play(match('Backdraw', 1, 2).matchUpId, win);
   play(match('Backdraw', 2).matchUpId, win);
   const donor = match('Backdraw', 3).matchUpId;
+  const pending = structuredClone(storedRecord());
   play(donor, exit);
   expect(recorder).not.toHaveBeenCalled();
   const final = match('Main', 4);
@@ -158,6 +159,16 @@ it('closes the rematch when the second path exits and seats the lone champion on
   const seated = deciderStatus(DEAD_RUBBER);
   expect(seated.map((s) => s.participantId)).toEqual([champion, undefined]);
   expect(seated.some((s) => s.bye)).toBe(false);
+  expect(match('Decider', 1)).not.toHaveProperty('sideExitProvenance');
+
+  // Enter the same walkover directly while the other path is open.
+  // The champion must take the same seat without a provisional BYE.
+  expect(engine.setState(pending, false).success).toBe(true);
+  play(donor, { ...win, matchUpStatus: WALKOVER });
+  expect(recorder).not.toHaveBeenCalled();
+  const direct = deciderStatus(DEAD_RUBBER);
+  expect(direct.map((s) => s.participantId)).toEqual([champion, undefined]);
+  expect(direct.some((s) => s.bye)).toBe(false);
   expect(match('Decider', 1)).not.toHaveProperty('sideExitProvenance');
 });
 

@@ -1065,8 +1065,9 @@ function feedsDecider(match: HydratedMatchUp) {
 type Edges = NonNullable<ReturnType<typeof winnerClaimEdge>>;
 
 // With no loser, the champion alone occupies the first Decider seat.
-// A standing BYE holds its own seat and takes precedence.
-function loneFinalist({ feed, result }: Receiver, edges: Edges): Feed[] | undefined {
+// Only a policy BYE holds its place. Reclaim a provisional seat
+// when the Backdraw actually supplies the lone champion.
+function loneFinalist({ feed, result }: Receiver, edges: Edges, propagates?: boolean): Feed[] | undefined {
   const { winnerMatchUp: match, loserTargetDrawPosition: seat } = edges.targetMatchUps;
   if (
     !edges.targetLinks.winnerTargetLink ||
@@ -1082,7 +1083,7 @@ function loneFinalist({ feed, result }: Receiver, edges: Edges): Feed[] | undefi
   const other = match.drawPositions?.find((p) => p && p !== seat);
   if (!other || match.drawPositions?.length !== 2 || !match.drawPositions.includes(seat)) return undefined;
   const common = { feeder: feed.match, match, previous: result.status, linked: true };
-  const position = match.matchUpStatus === BYE ? other : Math.min(seat, other);
+  const position = match.matchUpStatus === BYE && propagates ? other : Math.min(seat, other);
   return [{ ...common, position, claim: result.onward }];
 }
 
@@ -1129,7 +1130,8 @@ function outgoing(projection: Projection, receiver: Receiver, double: boolean): 
   if (!edges) return undefined;
   const { loserMatchUp, loserTargetDrawPosition } = edges.targetMatchUps;
   if (loserMatchUp?.matchUpId !== feeder.loserMatchUpId) return undefined;
-  if (feedsDecider(feeder) && result.onward?.kind === 'entrant') return loneFinalist(receiver, edges);
+  if (feedsDecider(feeder) && result.onward?.kind === 'entrant')
+    return loneFinalist(receiver, edges, projection.view.draw.propagatesByeOnDoubleExit);
   const feeds = winnerFeeds(projection, receiver, edges, double);
   if (!feeds) return undefined;
   if (!result.loser || pendingRelay(receiver) || (result.status === BYE && feeder.matchUpStatus === BYE)) return feeds;
@@ -1448,13 +1450,10 @@ function prepareReceiver(projection: Projection, feed: Feed) {
     if (!feed.position) return false;
   }
   const { position, claim, match } = feed;
-  if (
-    feed.linked &&
-    position &&
-    claim.kind === 'exit' &&
-    !claim.participantId &&
-    claimAssignment(projection.draw, match, position)?.bye
-  ) {
+  const closing = claim.kind === 'exit' && !claim.participantId;
+  const champion =
+    claim.kind === 'entrant' && feedsDecider(feed.feeder) && !projection.view.draw.propagatesByeOnDoubleExit;
+  if (feed.linked && position && (closing || champion) && claimAssignment(projection.draw, match, position)?.bye) {
     const release = releaseLinkedBye(projection.draw, match, position);
     if (!release || release.some((op) => 'matchUpId' in op && op.matchUpId && visited.has(op.matchUpId))) return false;
     withdrawals.push(...release);
