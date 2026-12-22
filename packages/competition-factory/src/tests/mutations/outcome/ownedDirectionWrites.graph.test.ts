@@ -198,9 +198,23 @@ it('clears result and direction with exact own properties and reset sharing', ()
   expect(target.score).toBeUndefined();
 });
 
-it('records an unplayed double exit with the reset fixture keys', () => {
+it('records a fresh double walkover without creating a score', () => {
   const { drawId, matchUps } = fresh();
   const source = matchUps.find((m) => m.roundNumber === 1 && m.roundPosition === 1)!;
+  expect(Object.hasOwn(source, 'score')).toBe(false);
+  writeNative(drawId, source.matchUpId, { matchUpStatus: DOUBLE_WALKOVER });
+  expect(source.matchUpStatus).toBe(DOUBLE_WALKOVER);
+  expect(Object.hasOwn(source, 'score')).toBe(false);
+  expect(Object.hasOwn(source, 'matchUpStatusCodes')).toBe(false);
+  expect(Object.hasOwn(source, 'winningSide')).toBe(false);
+  expect(Object.hasOwn(source, 'sideExitProvenance')).toBe(false);
+  expect(Object.hasOwn(source, 'matchUpFormat')).toBe(false);
+});
+
+it('retains the reset fixture keys on a double walkover over an existing blank', () => {
+  const { drawId, matchUps } = fresh();
+  const source = matchUps.find((m) => m.roundNumber === 1 && m.roundPosition === 1)!;
+  source.score = { ...BLANK_SCORE };
   writeNative(drawId, source.matchUpId, { matchUpStatus: DOUBLE_WALKOVER });
   expect(source.score).toEqual(BLANK_SCORE);
   expect(source.score).not.toBe(toBePlayed.score);
