@@ -6,8 +6,8 @@ import { getAllDrawMatchUps } from '@Query/matchUps/drawMatchUps';
 import { decorateResult } from '@Functions/global/decorateResult';
 import { positionTargets } from '@Query/matchUp/positionTargets';
 import { getMatchUpsMap } from '@Query/matchUps/getMatchUpsMap';
+import { isAnyExit, isDoubleExit } from '@Validators/isExit';
 import { findStructure } from '@Acquire/findStructure';
-import { isAnyExit } from '@Validators/isExit';
 
 // constants and types
 import { DrawDefinition, Event, MatchUpStatusUnion, Tournament } from '@Types/tournamentTypes';
@@ -143,12 +143,18 @@ function resolveDecider(
         ),
     ).length;
   const needed = !!loserId && lossesOutsideTheDecider(loserId) < 2;
-  const matchUpStatus: MatchUpStatusUnion = winnerId && !needed ? DEAD_RUBBER : TO_BE_PLAYED;
+  // The final's two links close together. Its receipt settles the
+  // empty rematch until that double exit is withdrawn.
+  const closed =
+    isDoubleExit(final.matchUpStatus) &&
+    decider.matchUpStatus === DEAD_RUBBER &&
+    Object.values(decider.sideExitProvenance ?? {}).some((r) => r.sourceMatchUpId === final.matchUpId);
+  const matchUpStatus: MatchUpStatusUnion = closed || (winnerId && !needed) ? DEAD_RUBBER : TO_BE_PLAYED;
 
   const holdsAResult = !!decider.winningSide || !!decider.score?.sets?.length;
   // WHAT THE CASCADE PLACED IS NOT OVERWRITTEN. A final that becomes a double exit sends the decider
-  // a BYE (the default policy) or a produced exit (the policy off), and that is the decider's whole
-  // record: nobody is coming from that final. Writing `TO_BE_PLAYED` over it said the opposite.
+  // a BYE under the default policy. Preserve a produced exit in an older record as well.
+  // Nobody is coming from that final. Writing `TO_BE_PLAYED` over it said the opposite.
   // Measured 2026-09-30 by `correctionDivergenceDeep`: a DOUBLE_ELIMINATION final corrected from a
   // WALKOVER to a DOUBLE_WALKOVER left the decider `TO_BE_PLAYED` where the direct entry left it
   // `BYE`, in four cells. A result is still destroyed, as the rule says; a placement stays.

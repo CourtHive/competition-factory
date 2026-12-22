@@ -724,6 +724,12 @@ function projectAssignment(projection: Projection, feed: Feed): boolean {
   return true;
 }
 
+function returningLoser(before?: OutcomeView) {
+  return (
+    !!before?.repeatedCarry || (before?.drawType === DOUBLE_ELIMINATION && isDoubleExit(before.existing.matchUpStatus))
+  );
+}
+
 function receipt({ draw, view, project, ops, before }: Projection, { feed, positions, side }: Receiver) {
   const { feeder, match, claim, previous, linked, position } = feed;
   const origin =
@@ -746,7 +752,7 @@ function receipt({ draw, view, project, ops, before }: Projection, { feed, posit
   }
   // In a rematch both positions came from the same Main match. The
   // receiver needs both sides to identify the winner of that match.
-  if (position && before?.repeatedCarry && feed.originId && feedsDecider(match) && positions.length === 2) {
+  if (position && returningLoser(before) && feed.originId && feedsDecider(match) && positions.length === 2) {
     const sides = positions.map((drawPosition, i) => ({ drawPosition, sideNumber: i + 1 }));
     return plannedWinnerReceipt(view, origin, { ...match, drawPositions: positions, sides }, feeder, side);
   }
@@ -837,12 +843,28 @@ function resolvesReservation({ source }: Projection, { feeder, linked }: Feed) {
   return feeder.matchUpId !== source.feeder.matchUpId && (linked || feeder.matchUpStatus === TO_BE_PLAYED);
 }
 
+function closesDecider(feed: Feed) {
+  const { claim } = feed;
+  // A double exit in the final leaves neither a winner nor a loser
+  // for the conditional rematch. Keep the link receipt for withdrawal.
+  return (
+    feed.linked &&
+    feedsDecider(feed.feeder) &&
+    isDoubleExit(feed.previous) &&
+    claim.kind === 'exit' &&
+    !claim.participantId
+  );
+}
+
 function resultWrites(projection: Projection, receiver: Receiver) {
   const { feed, positions, result } = receiver;
   const { match, claim, position } = feed;
   const { matchUpId } = match;
   const { ops } = projection;
-  const changed = result.status !== match.matchUpStatus;
+  const closed = closesDecider(feed);
+  if (closed && (receiver.peer.kind !== 'open' || result.winner || match.sideExitProvenance)) return false;
+  const status = closed ? DEAD_RUBBER : result.status;
+  const changed = status !== match.matchUpStatus;
   const awardedSide = !changed && result.winner !== match.winningSide ? result.winner : undefined;
   const needsReceipt = claim.kind === 'exit' || (awardedSide && !feed.linked && owesWinnerOrigin(projection, receiver));
   const origin = needsReceipt ? receipt(projection, receiver) : undefined;
@@ -878,7 +900,8 @@ function resultWrites(projection: Projection, receiver: Receiver) {
       op: 'setMatchUpResult',
       matchUpId,
       // A fresh exit has no points to reset. Resetting would create an empty score.
-      matchUpStatus: result.status,
+      matchUpStatus: status,
+      ...(closed && emptyScore(match) && { initializesScore: true }),
       ...(result.winner ? { winningSide: result.winner } : { removesWinningSide: true }),
     });
   if (origin && !awardedSide) ops.push({ op: 'mergeSideExitProvenance', matchUpId, provenance: origin });
@@ -1111,16 +1134,10 @@ function outgoing(projection: Projection, receiver: Receiver, double: boolean): 
   if (!feeds) return undefined;
   if (!result.loser || pendingRelay(receiver) || (result.status === BYE && feeder.matchUpStatus === BYE)) return feeds;
   if (loserMatchUp) {
-    // A second exit leaves the final without a loser. It cannot take
-    // back a BYE already held on that exact Decider seat.
-    const held =
-      feedsDecider(feeder) &&
-      loserMatchUp.matchUpStatus === BYE &&
-      loserTargetDrawPosition &&
-      claimAssignment(draw, loserMatchUp, loserTargetDrawPosition)?.bye;
+    // Only a feed arm converts the exit to a BYE here. The final's
+    // two links lead to a conditional rematch governed by the policy.
     const loser: Claim =
-      (held || loserMatchUp.hasFedDrawPosition) &&
-      (result.status === DOUBLE_DEFAULT || result.status === DOUBLE_WALKOVER)
+      isDoubleExit(result.status) && loserMatchUp.hasFedDrawPosition && !feedsDecider(feeder)
         ? { kind: 'bye' }
         : result.loser;
     const claim = earnedLoser(draw, receiver, loser, edges.targetLinks.loserTargetLink?.linkCondition);
@@ -1303,7 +1320,7 @@ export function planDoubleExitArrivals(args: PlanArgs) {
       position: edges.loserTargetDrawPosition,
       claim:
         view.draw.propagatesByeOnDoubleExit ||
-        (edges.loserMatchUp.hasFedDrawPosition && edges.loserMatchUp.matchUpStatus !== BYE)
+        (!feedsDecider(feeder) && edges.loserMatchUp.hasFedDrawPosition && edges.loserMatchUp.matchUpStatus !== BYE)
           ? { kind: 'bye' }
           : claim,
       previous: status,
@@ -1421,7 +1438,7 @@ function prepareReceiver(projection: Projection, feed: Feed) {
   // A player returning to a rematch through a BYE already has a Main
   // assignment. Never use a Backdraw position in the other structure.
   if (
-    projection.before?.repeatedCarry &&
+    returningLoser(projection.before) &&
     feed.originId &&
     feedsDecider(feed.match) &&
     feed.claim.kind === 'exit' &&
@@ -1620,6 +1637,19 @@ function returnedFinalists(projection: Projection, receiver: Receiver, landing?:
   return true;
 }
 
+// A pending exit can reserve a feed arm, but neither link to a
+// conditional rematch is a feed arm. Check the surviving claim after
+// both paths have had a chance to replace a provisional reservation.
+function prematureDeciderBye(feed: Feed, propagates?: boolean) {
+  return (
+    !propagates &&
+    feed.linked &&
+    feed.claim.kind === 'bye' &&
+    feedsDecider(feed.feeder) &&
+    (feed.previous === WALKOVER || feed.previous === DEFAULTED)
+  );
+}
+
 function projectArrivals(
   { view, project, landing }: Pick<PlanArgs, 'view' | 'project' | 'landing'>,
   draw: ClaimDraw,
@@ -1646,6 +1676,7 @@ function projectArrivals(
   let awarded = false;
   while (pending.length) {
     const feed = pending.shift()!;
+    if (prematureDeciderBye(feed, policy.doubleExitPropagateBye)) return undefined;
     if (!prepareReceiver(projection, feed)) return undefined;
     draw = projection.draw;
     const { match } = feed;
@@ -1660,7 +1691,7 @@ function projectArrivals(
     if (!receiver) return undefined;
     draw = projection.draw;
     if (receiver.result.winner && receiver.result.status === match.matchUpStatus) awarded = true;
-    if (before?.repeatedCarry && feed.originId && feedsDecider(match) && receiver.result.winner) {
+    if (returningLoser(before) && feed.originId && feedsDecider(match) && receiver.result.winner) {
       if (!returnedFinalists(projection, receiver, landing)) return undefined;
       continue;
     }

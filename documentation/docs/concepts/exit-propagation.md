@@ -705,7 +705,7 @@ withdrawal took out the Main final position numbered as the finalist's Backdraw 
 it stood before the semi-final's own release, so one position was taken out twice and the other stayed with nothing
 behind it (DOUBLE_ELIMINATION 4, found by randomized testing: `aBackdrawByeTakenBackReleasesItsFinalist`).
 
-A Backdraw that sends nobody sends a BYE. Double exits whose losers it never receives, beside the BYEs fed in from
+A Backdraw final that pairs two BYEs sends a BYE. Double exits whose losers it never receives, beside the BYEs fed in from
 the Main structure, can leave every Backdraw matchUp a BYE, so that its final is a BYE against a BYE. As a BYE beside
 a BYE sends a BYE on within a structure, the Main final's Backdraw seat becomes a BYE: the Main finalist is champion,
 and the Decider is a `DEAD_RUBBER` holding them alone, as when the Backdraw final is a double exit. Positions are
@@ -715,6 +715,12 @@ arrive behind the Backdraw final's BYEs, the BYE leaves the Main final, the seat
 with it; a Backdraw champion produced later takes that seat. Before 8.0.0 nothing crossed, and the Main finalist
 waited for an opponent who could never arrive (STALLED_POSITION; DOUBLE_ELIMINATION 8/5, found by randomized
 testing: `aBackdrawThatSendsNobodySendsABye`).
+
+With `doubleExitPropagateBye: false`, two exits meeting in the Main final close both routes into it.
+For example, a Main winner can meet the same opponent again after the loser advances through a BYE
+or a walkover in the Backdraw. Correcting their earlier result to a double exit takes both positions
+out of the Main final. It becomes a `DOUBLE_WALKOVER` or `DOUBLE_DEFAULT`. Neither link supplies a
+player for a rematch, and the two exits do not create a BYE.
 
 A carrier taken back out of the Backdraw final leaves the grand final too, with the exit they carried there. A
 walkover's loser can carry it through the Backdraw on a double exit's produced exits, across the link and into the
@@ -773,6 +779,13 @@ In DOUBLE_ELIMINATION the decider is seated from the final as it stands: its fir
 final's winner and its second the final's loser, or nobody when the final was an exit with no
 loser to seat. A participant left there from an earlier result of the final is replaced, so a
 corrected final seats its decider without refusing (seed 20477784, DOUBLE_ELIMINATION 8/4).
+
+When both routes to the final close under `doubleExitPropagateBye: false`, the Decider is an empty
+`DEAD_RUBBER`. A double exit entered directly in a populated final also leaves the Decider empty,
+with the two original positions still in the final. The Decider has no winner, score or BYE seat.
+Entering a result on it is refused. Clearing or correcting the result that closed the routes restores
+the places earned on each link. The Decider returns to `TO_BE_PLAYED` while the final is open.
+If only one finalist can arrive, that champion alone occupies the first seat of the dead rubber.
 
 ### A carry comes home with its carrier
 

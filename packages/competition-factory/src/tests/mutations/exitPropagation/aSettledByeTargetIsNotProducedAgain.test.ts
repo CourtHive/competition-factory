@@ -8,7 +8,7 @@ import mocksEngine from '@Assemblies/engines/mock';
 import { setClock } from '@Tools/clock';
 
 // constants and types
-import { BYE, COMPLETED, DOUBLE_DEFAULT, WALKOVER } from '@Constants/matchUpStatusConstants';
+import { BYE, COMPLETED, DEAD_RUBBER, DOUBLE_DEFAULT, WALKOVER } from '@Constants/matchUpStatusConstants';
 import { MODIFY_DRAW_DEFINITION, MODIFY_MATCHUP } from '@Constants/topicConstants';
 
 import type { Scenario } from '@Tests/testHarness/outcome/directionFixtures';
@@ -127,12 +127,12 @@ describe('a later call leaves the settled Decider alone', () => {
     expect(tournamentEngine.setState(structuredClone(call.prepared)).success).toEqual(true);
     score(structuredClone(call.params));
 
-    // CONTROL: the Main final converged, and its Decider is the BYE it holds, with nobody in it
+    // CONTROL: the empty Decider holds a BYE under the default policy and is a dead rubber with propagation off
     const final = at('Main', 4, 1);
     const decider = at('Decider', 1, 1);
     expect(final.winnerMatchUpId).toEqual(decider.matchUpId);
     expect(final.matchUpStatus).toEqual(call.params.outcome && (call.params.outcome as any).matchUpStatus);
-    expect(decider.matchUpStatus).toEqual(BYE);
+    expect(decider.matchUpStatus).toEqual(_label.endsWith('(ledger: cascade)') ? DEAD_RUBBER : BYE);
     expect(decider.sides.some((side: any) => side.participantId)).toEqual(false);
 
     const storedDecider = () => {
