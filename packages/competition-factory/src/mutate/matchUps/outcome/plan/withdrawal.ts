@@ -482,7 +482,10 @@ export function withdrawnClaims({ view, request, drawDefinition }: PlanArgs, los
   let final;
   if (existing.winningSide) {
     if (!priorWinner(state, view, source, loserOnly)) return undefined;
-  } else if (isDoubleExit(existing.matchUpStatus) && view.drawType !== DOUBLE_ELIMINATION) {
+  } else if (
+    isDoubleExit(existing.matchUpStatus) &&
+    (view.drawType !== DOUBLE_ELIMINATION || !view.draw.propagatesByeOnDoubleExit)
+  ) {
     const bye = !!view.draw.propagatesByeOnDoubleExit;
     if (bye && indexed(view, source.winnerMatchUpId)?.winningSide && !liveWinnerAward(view, source, drawDefinition))
       return undefined;
