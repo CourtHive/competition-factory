@@ -9,5 +9,12 @@
     "Waive only when there is no action available. 'We will get to it' is not a",
     "waiver; a version bump is."
   ],
-  "waivers": []
+  "waivers": [
+    {
+      "ghsa": "GHSA-42h4-gpjh-8xhf",
+      "module": "domutils",
+      "tree": "documentation",
+      "reason": "Build-time only, on our own pages. Patched in 4.1.0, which cheerio (latest 1.2.0) cannot load: the docs build fails on it, with or without css-select 7. Delete once cheerio supports domutils 4."
+    }
+  ]
 }
