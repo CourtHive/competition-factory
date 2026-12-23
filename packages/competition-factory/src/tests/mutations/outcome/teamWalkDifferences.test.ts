@@ -121,13 +121,11 @@ const call = (matchUpId: string, outcome: Record<string, unknown>, params: Recor
 });
 
 describe('a line of a dual scored manually (auto-calc disabled), cleared', () => {
-  // v1's removal on such a line is `attemptToModifyScore`: nothing is taken back, and the line is written as the call
-  // names it. The differential compared v1's write with a removal's (the score blanked) and threw
+  // The line's result is removed. Its parent keeps the decision entered by hand.
   it.each([
     ['a line nobody scored, cleared with no score', false, { matchUpStatus: TO_BE_PLAYED }, TO_BE_PLAYED],
     ['a scored line, cleared with an empty score', true, CLEARED, TO_BE_PLAYED],
-    // a status that keeps the score it finds: the winner goes, and the line is in progress
-    ['a scored line, cleared with no score', true, { matchUpStatus: TO_BE_PLAYED }, IN_PROGRESS],
+    ['a scored line, cleared with no score', true, { matchUpStatus: TO_BE_PLAYED }, TO_BE_PLAYED],
   ])('%s', (_label, scored, outcome, matchUpStatus) => {
     const prepared = prepareCall(() => {
       generate({ drawSize: 4 });
@@ -140,7 +138,8 @@ describe('a line of a dual scored manually (auto-calc disabled), cleared', () =>
     expect(v1.result.success).toEqual(true);
     const written = storedMatchUp(v1.record, prepared.params.matchUpId as string);
     expect(written.matchUpStatus).toEqual(matchUpStatus);
-    expect(written.winningSide).toBeUndefined();
+    expect(Object.hasOwn(written, 'score')).toBe(false);
+    expect(Object.hasOwn(written, 'winningSide')).toBe(false);
     // the dual keeps the result it was given by hand
     const held = storedMatchUp(v1.record, dual('Main', 1, 1).matchUpId);
     expect([held.matchUpStatus, held.winningSide]).toEqual([COMPLETED, 2]);
@@ -198,8 +197,11 @@ describe('a line on a dual decided by its own call leaves the line-ups the dual 
       generate({ drawSize: 8 });
       const first = dual('Main', 1, 4);
       enter(first.matchUpId, { winningSide: 2 });
-      // any call on the next dual stores its sides, the arrived team's line-up among them
-      enter(line(dual('Main', 2, 2), 1), { matchUpStatus: TO_BE_PLAYED });
+      // Preserve an existing assignment. A clear no longer chooses players on an empty dual.
+      const next = dual('Main', 2, 2);
+      const lineUp = structuredClone(storedLine(first.matchUpId).sides[1].lineUp);
+      storedLine(next.matchUpId).sides = [{ sideNumber: 1, lineUp }, {}];
+      enter(line(next, 1), { matchUpStatus: TO_BE_PLAYED });
       return call(line(first, 1), won(1));
     });
     const next = dual('Main', 2, 2).matchUpId;
@@ -238,8 +240,10 @@ describe("a team's line-up written on a dual whose sides are stored", () => {
       generate({ drawSize: 8, tieFormat: resolveTieFormat(USTA_COLLEGE) });
       const first = dual('Main', 1, 3);
       enter(first.matchUpId, { winningSide: 1 });
-      // a call on the next dual stores its sides: the arrived team's, and one for the seat nobody holds
-      enter(dual('Main', 2, 2).matchUpId, CLEARED);
+      // An imported record can have a side for an empty seat without a number.
+      const next = dual('Main', 2, 2);
+      storedLine(next.matchUpId).sides = [{ sideNumber: 1 }, {}];
+      enter(next.matchUpId, CLEARED);
       return call(first.matchUpId, { winningSide: 1 });
     });
     const next = dual('Main', 2, 2).matchUpId;

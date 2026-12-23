@@ -179,7 +179,7 @@ function observeNoticeTopics(includeDraw = false) {
   return topics;
 }
 
-it('clears result and direction with exact own properties and reset sharing', () => {
+it('clears result and direction without leaving score or winner keys', () => {
   const { drawId, matchUps } = fresh();
   const source = matchUps.find((m) => m.roundNumber === 1 && m.roundPosition === 1)!;
   const target = matchUps.find((m) => m.roundNumber === 2 && m.roundPosition === 1)!;
@@ -189,8 +189,7 @@ it('clears result and direction with exact own properties and reset sharing', ()
   expect(Object.hasOwn(source, 'winningSide')).toBe(false);
   expect(Object.hasOwn(source, 'matchUpFormat')).toBe(false);
   expect(Object.hasOwn(source, 'sideExitProvenance')).toBe(false);
-  expect(source.score).toEqual(BLANK_SCORE);
-  expect(source.score).not.toBe(toBePlayed.score);
+  expect(Object.hasOwn(source, 'score')).toBe(false);
   expect(Object.hasOwn(source, 'matchUpStatusCodes')).toBe(false);
   expect(Object.hasOwn(target, 'winningSide')).toBe(false);
   expect(Object.hasOwn(target, 'score')).toBe(false);
@@ -270,7 +269,7 @@ it('returns the undecided dual tally with explicit undefined fields', () => {
   expect(result.tieMatchUpResult.winningSide).toBeUndefined();
 });
 
-it('convergence shares the reset score while keeping its freshly derived codes distinct', () => {
+it('convergence writes neither a score nor legacy status codes', () => {
   const { drawId, matchUps } = fresh();
   const first = matchUps.find((m) => m.roundNumber === 1 && m.roundPosition === 1)!;
   const second = matchUps.find((m) => m.roundNumber === 1 && m.roundPosition === 2)!;
@@ -278,24 +277,20 @@ it('convergence shares the reset score while keeping its freshly derived codes d
   write(drawId, first.matchUpId, { matchUpStatus: DOUBLE_WALKOVER });
   writeNative(drawId, second.matchUpId, { matchUpStatus: DOUBLE_WALKOVER });
   expect(target.matchUpStatus).toBe(DOUBLE_WALKOVER);
-  expect(target.score).toEqual(BLANK_SCORE);
-  expect(target.score).not.toBe(toBePlayed.score);
+  expect(Object.hasOwn(target, 'score')).toBe(false);
   expect(Object.hasOwn(target, 'matchUpStatusCodes')).toBe(false);
 });
 
-it('clearing a double exit gives it and its unwound product a blank score each', () => {
+it('clearing a double exit leaves the source and the unwound product unscored', () => {
   const { drawId, matchUps } = fresh();
   const source = matchUps.find((m) => m.roundNumber === 1 && m.roundPosition === 1)!;
   const target = matchUps.find((m) => m.roundNumber === 2 && m.roundPosition === 1)!;
   write(drawId, source.matchUpId, { matchUpStatus: DOUBLE_WALKOVER });
   expect(target.matchUpStatus).toBe('WALKOVER');
   writeNative(drawId, source.matchUpId, { matchUpStatus: TO_BE_PLAYED });
-  expect(source.score).toEqual(BLANK_SCORE);
-  expect(source.score).not.toBe(toBePlayed.score);
+  expect(Object.hasOwn(source, 'score')).toBe(false);
   expect(target.matchUpStatus).toBe(TO_BE_PLAYED);
-  expect(target.score).toEqual(BLANK_SCORE);
-  expect(target.score).not.toBe(toBePlayed.score);
-  expect(target.score).not.toBe(source.score);
+  expect(Object.hasOwn(target, 'score')).toBe(false);
 });
 
 it('writes a TEAM line finishing order before its scored-time schedule and interleaves its notices', () => {
@@ -341,7 +336,7 @@ it('stores a new ad hoc matchUp stamp before its scored-time schedule', () => {
   expect(matchUps.find((matchUp) => matchUp === source)?.schedule?.scoredTime).toBe('2026-11-08T12:00:00.000Z');
 });
 
-it('releasing an onward seat leaves no winner and a reset score', () => {
+it('releasing an onward seat leaves no winner or score', () => {
   const { drawId, record } = fresh(
     {
       drawType: FIRST_MATCH_LOSER_CONSOLATION,
@@ -362,8 +357,7 @@ it('releasing an onward seat leaves no winner and a reset score', () => {
   writeNative(drawId, source.matchUpId, toBePlayed);
   expect(released.matchUpStatus).toBe(TO_BE_PLAYED);
   expect(released.winningSide).toBeUndefined();
-  expect(released.score).toEqual(BLANK_SCORE);
-  expect(released.score).not.toBe(toBePlayed.score);
+  expect(Object.hasOwn(released, 'score')).toBe(false);
 });
 
 it('a plain loser advanced through a BYE preserves an absent winner key', () => {
@@ -401,7 +395,7 @@ it('the dual line-up and group tally mark their tournament', () => {
   expect(observed.at(-1)).toEqual([record.tournamentId]);
 });
 
-it('a carry correction preserves raw notice interleaving and the landing reset key order', () => {
+it('a carry correction preserves raw notice interleaving and leaves its landing unscored', () => {
   const { scenario } = prepareHeldCarryCorrection(
     { drawType: CURTIS_CONSOLATION, drawSize: 16, participantsCount: 11, eventType: 'SINGLES' },
     { name: 'default becomes walkover', previous: DEFAULTED, entered: WALKOVER },
@@ -439,8 +433,7 @@ it('a carry correction preserves raw notice interleaving and the landing reset k
     { topic: UPDATE_INCONTEXT_MATCHUP, key: heldKey(record.tournamentId, landing.matchUpId) },
     { topic: MODIFY_MATCHUP, key: heldKey(record.tournamentId, landing.matchUpId) },
   ]);
-  expect(landing.score).toEqual(BLANK_SCORE);
-  expect(landing.score).not.toBe(toBePlayed.score);
+  expect(Object.hasOwn(landing, 'score')).toBe(false);
 });
 
 it('writes a manual dual override before ensuring its sides', () => {
@@ -465,7 +458,7 @@ it('removes the winning side explicitly when two produced defaults converge', ()
   expect(target.winningSide).toBeUndefined();
 });
 
-it('dissolves a default convergence with a separate unplayed score and retained format shape', () => {
+it('dissolves a default convergence without adding a score or format', () => {
   const { drawId, matchUps } = fresh({ drawSize: 16 });
   const first = matchUps.find((m) => m.roundNumber === 1 && m.roundPosition === 1)!;
   const second = matchUps.find((m) => m.roundNumber === 1 && m.roundPosition === 2)!;
@@ -475,8 +468,7 @@ it('dissolves a default convergence with a separate unplayed score and retained 
   expect(Object.hasOwn(target, 'matchUpFormat')).toBe(false);
   writeNative(drawId, first.matchUpId, { matchUpStatus: TO_BE_PLAYED });
   expect(target.matchUpStatus).toBe(DEFAULTED);
-  expect(target.score).not.toBe(toBePlayed.score);
-  expect(Object.keys(target.score!)).toEqual(['scoreStringSide1', 'scoreStringSide2']);
+  expect(Object.hasOwn(target, 'score')).toBe(false);
   expect(Object.hasOwn(target, 'matchUpFormat')).toBe(false);
 });
 
@@ -612,7 +604,7 @@ it('announces its result before withdrawing directed positions', () => {
   expect(observed.at(-1)?.slice(0, 3)).toEqual([UPDATE_INCONTEXT_MATCHUP, 'modifyDrawDefinition', MODIFY_MATCHUP]);
 });
 
-it('records an indirect winner withdrawal before the unwind score callback', () => {
+it('announces the source clear before the indirect withdrawal', () => {
   const scenario = STANDALONE_INDIRECT_CLEARS.find(
     ([label]) => label === 'C10 standalone indirect clear: DOUBLE_DEFAULT/DOUBLE_DEFAULT/DEFAULTED/DEFAULTED',
   )![1];
@@ -628,7 +620,7 @@ it('records an indirect winner withdrawal before the unwind score callback', () 
     return topics;
   });
   writeNative('d', id, step.outcome, step.params);
-  expect(observed.at(-1)?.slice(0, 3)).toEqual(['modifyDrawDefinition', MODIFY_MATCHUP, UPDATE_INCONTEXT_MATCHUP]);
+  expect(observed.at(-1)?.slice(0, 3)).toEqual([UPDATE_INCONTEXT_MATCHUP, MODIFY_DRAW_DEFINITION, MODIFY_MATCHUP]);
   const record = Object.values(getTournamentRecords())[0] as Tournament;
   const consolation = record.events![0].drawDefinitions![0].structures!.find(
     (structure) => structure.structureName === 'Consolation',
@@ -638,7 +630,8 @@ it('records an indirect winner withdrawal before the unwind score callback', () 
   expect(Object.keys(retained).indexOf('sideExitProvenance')).toBeGreaterThan(
     Object.keys(retained).indexOf('winningSide'),
   );
-  expect(Object.keys(released).indexOf('winningSide')).toBeLessThan(Object.keys(released).indexOf('score'));
+  expect(Object.hasOwn(released, 'score')).toBe(false);
+  expect(Object.hasOwn(released, 'winningSide')).toBe(false);
 });
 
 it(
@@ -681,7 +674,6 @@ it('announces a BYE assignment on return before the later carried score callback
   expect(buffers.at(-1)).toEqual([
     UPDATE_INCONTEXT_MATCHUP,
     MODIFY_MATCHUP,
-    UPDATE_INCONTEXT_MATCHUP,
     MODIFY_MATCHUP,
     UPDATE_INCONTEXT_MATCHUP,
     MODIFY_MATCHUP,
@@ -1063,7 +1055,7 @@ it('the placement and its superseding BYE both identify the affected tournament'
   expect([produced.matchUpStatus, produced.winningSide]).toEqual([DEFAULTED, 2]);
 });
 
-it('announces the winner withdrawal before resetting the produced relay', () => {
+it('announces the source clear before withdrawing the winner from the produced relay', () => {
   const scenario = CONVERGED_PRODUCED_RELAYS.find(
     ([label]) => label === 'produced relay convergence: DOUBLE_DEFAULT/DEFAULTED/DOUBLE_DEFAULT/cleared',
   )![1];
@@ -1082,7 +1074,7 @@ it('announces the winner withdrawal before resetting the produced relay', () => 
     subscriptions: { [UPDATE_INCONTEXT_MATCHUP]: () => undefined, [MODIFY_MATCHUP]: () => undefined },
   });
   writeNative('d', source, step.outcome, step.params);
-  expect(observed.at(-1)?.[0]).toBe(MODIFY_DRAW_DEFINITION);
+  expect(observed.at(-1)?.slice(0, 3)).toEqual([UPDATE_INCONTEXT_MATCHUP, MODIFY_DRAW_DEFINITION, MODIFY_MATCHUP]);
 });
 
 it('normalizes the earlier BYE winner key when withdrawing a later held seat', () => {
@@ -1246,7 +1238,7 @@ it.each(['first', 'last'] as const)('keeps the %s terminal relay notice boundary
   expect(actual).toBe(boundary === 'first' ? MODIFY_DRAW_DEFINITION : MODIFY_POSITION_ASSIGNMENTS);
 });
 
-it('creates the onward BYE score key before resetting the produced result', () => {
+it('leaves the onward BYE without a score key after the produced result', () => {
   const { drawId, record } = fresh(
     { drawType: FIRST_MATCH_LOSER_CONSOLATION, drawSize: 16, participantsCount: 13 },
     {},
@@ -1263,7 +1255,7 @@ it('creates the onward BYE score key before resetting the produced result', () =
   writeNative(drawId, source.matchUpId, { matchUpStatus: DOUBLE_DEFAULT });
   const target = matchUpsOf(consolation)!.find((entry) => entry.roundNumber === 4 && entry.roundPosition === 1)!;
   expect(target.matchUpStatus).toBe(DEFAULTED);
-  expect(Object.keys(target)).toContain('score');
+  expect(Object.hasOwn(target, 'score')).toBe(false);
   expect(Object.hasOwn(target, 'matchUpStatusCodes')).toBe(false);
 });
 

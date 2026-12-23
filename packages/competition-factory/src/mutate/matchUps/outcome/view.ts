@@ -1954,12 +1954,6 @@ export function buildOutcomeView(args: BuildViewArgs): OutcomeView {
     event,
   });
 
-  const dualClear =
-    isTeam && !request.flags.enableAutoCalc && matchUp.matchUpStatus !== BYE && isClearOutcome(request, matchUpTieId);
-  const dualSides = dualClear
-    ? undefined
-    : dualCallSides({ isTeam, inContextMatchUp, matchUpsMap, drawDefinition, structure, event });
-
   let dualProjection: OutcomeView['dualProjection'];
   if (isTeam && request.flags.enableAutoCalc) {
     dualProjection = projectTeamOutcome(
@@ -1986,9 +1980,17 @@ export function buildOutcomeView(args: BuildViewArgs): OutcomeView {
     ),
     found: true,
     isTeam,
-    dualSides,
-    ...(dualClear &&
-      inheritsTieFormat({ matchUp, drawDefinition, structure, event }) && { clearsInheritedTieFormat: true as const }),
+    ...dualCallFields({
+      request,
+      matchUp,
+      matchUpTieId,
+      isTeam,
+      inContextMatchUp,
+      matchUpsMap,
+      drawDefinition,
+      structure,
+      event,
+    }),
     matchUpTieId,
     isDeciderMatchUp: isDeciderStructure({ drawDefinition, structureId: structure?.structureId }),
     existing: {
@@ -2402,12 +2404,26 @@ function projectedDualStatus({
  * a dual's own call: the sides v1's `ensureSideLineUps` writes before its result (`handleTeamAutoCalc`'s `apply`),
  * where they change the stored ones
  */
-function dualCallSides({
+function dualCallFields({
   inContextMatchUp,
+  matchUpTieId,
+  matchUp,
+  request,
   isTeam,
   ...args
-}: Omit<Parameters<typeof dualRewrite>[0], 'dualMatchUp'> & { inContextMatchUp?: HydratedMatchUp; isTeam: boolean }) {
-  return isTeam && inContextMatchUp ? dualRewrite({ dualMatchUp: inContextMatchUp, ...args }).sides : undefined;
+}: Omit<Parameters<typeof dualRewrite>[0], 'dualMatchUp'> & {
+  inContextMatchUp?: HydratedMatchUp;
+  matchUpTieId?: string;
+  matchUp: MatchUp;
+  request: OutcomeRequest;
+  isTeam: boolean;
+}): Pick<OutcomeView, 'dualSides' | 'clearsInheritedTieFormat'> {
+  if (!isTeam) return {};
+  if (!request.flags.enableAutoCalc && matchUp.matchUpStatus !== BYE && isClearOutcome(request, matchUpTieId)) {
+    const { drawDefinition, structure, event } = args;
+    return inheritsTieFormat({ matchUp, drawDefinition, structure, event }) ? { clearsInheritedTieFormat: true } : {};
+  }
+  return inContextMatchUp ? { dualSides: dualRewrite({ dualMatchUp: inContextMatchUp, ...args }).sides } : {};
 }
 
 /**

@@ -55,14 +55,11 @@ function applyScoreAndStatus(args: WriteArgs, request: OutcomeRequest, view: Out
   const { matchUpStatus: status } = args;
   const reset = status === WALKOVER || status === DOUBLE_WALKOVER || !!args.removeScore;
   const omitScore = omitExitScore(existing.score, args);
-  const clearing = isClearOutcome(args);
+  const clearing = status === TO_BE_PLAYED && isClearOutcome(request);
   const blank = reset && !omitScore && !clearing;
   const submitted = omitScore ? undefined : args.score;
-  const score = clearing
-    ? undefined
-    : blank
-      ? { scoreStringSide1: '', scoreStringSide2: '' }
-      : (submitted ?? existing.score);
+  const replacement = blank ? { scoreStringSide1: '', scoreStringSide2: '' } : (submitted ?? existing.score);
+  const score = clearing ? undefined : replacement;
   let matchUpStatus = args.matchUpStatus ?? (blank || clearing ? TO_BE_PLAYED : existing.matchUpStatus);
   // a write keeps the format stored on the matchUp (a clear included) and writes a new one if given
   const matchUpFormat = request.matchUpFormat ?? existing.ownMatchUpFormat;

@@ -24,6 +24,19 @@ export function removeResult(matchUp: MatchUp): void {
   delete matchUp.matchUpStatusCode;
   delete matchUp.sideStatusCodes;
   omitUnsetResultFields(matchUp);
+  omitUnsetLineUps(matchUp);
+}
+
+export function omitUnsetLineUps(matchUp: MatchUp): void {
+  // Saved unassigned sides can still hold an own lineUp with no value.
+  // Copy only those sides, as the projection can share them with the draw.
+  if (matchUp.sides?.some((side) => side && side.lineUp === undefined && Object.hasOwn(side, 'lineUp'))) {
+    matchUp.sides = matchUp.sides.map((side) => {
+      if (!side || side.lineUp !== undefined) return side;
+      const { lineUp: _lineUp, ...unassigned } = side;
+      return unassigned;
+    });
+  }
 }
 
 /** A result written without a reset can inherit own keys holding undefined from an older record. */

@@ -1,3 +1,4 @@
+import { isClearOutcome } from '@Query/matchUp/isClearOutcome';
 import { blankScore } from '@Mutate/matchUps/outcome/plan/planShared';
 
 // constants and types
@@ -46,6 +47,9 @@ export function resultOps(
       op: 'setMatchUpResult',
       ...(returnsQualifierRemoved ? { returnsQualifierRemoved } : {}),
       matchUpId,
+      ...(matchUpId === request.matchUpId && write.matchUpStatus === TO_BE_PLAYED && isClearOutcome(request)
+        ? { clearsResult: true as const }
+        : {}),
       ...(write.resetsScore ? { resetsScore: true as const } : {}),
       ...(write.omitsScore ? { omitUndefinedResultKeys: 'keepScore' as const } : {}),
       ...(write.removesWinningSide ? { removesWinningSide: true as const } : {}),

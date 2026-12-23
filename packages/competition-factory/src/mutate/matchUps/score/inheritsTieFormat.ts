@@ -20,6 +20,10 @@ export function inheritsTieFormat({
   return !!current && !!inherited && JSON.stringify(current) === JSON.stringify(inherited);
 }
 
+export function clearInheritedTieFormat(params: Parameters<typeof inheritsTieFormat>[0]) {
+  if (inheritsTieFormat(params)) dropInheritedTieFormat(params.matchUp);
+}
+
 export function dropInheritedTieFormat(matchUp: MatchUp) {
   delete matchUp.tieFormatId;
   delete matchUp.tieFormat;

@@ -22,7 +22,7 @@ import { updateTieMatchUpScore } from '@Mutate/matchUps/score/updateTieMatchUpSc
 import { isClearOutcome } from '@Query/matchUp/isClearOutcome';
 import { isMatchUpEventType } from '@Helpers/matchUpEventTypes/isMatchUpEventType';
 import { resolveTieFormat } from '@Query/hierarchical/tieFormats/resolveTieFormat';
-import { dropInheritedTieFormat, inheritsTieFormat } from '@Mutate/matchUps/score/inheritsTieFormat';
+import { clearInheritedTieFormat } from '@Mutate/matchUps/score/inheritsTieFormat';
 import { clearDualLineResults } from '@Mutate/matchUps/score/clearDualLineResults';
 import { collectionChoiceOutcomeRefusal } from '@Query/matchUp/collectionChoice';
 import { swapWinnerLoser } from '@Mutate/matchUps/drawPositions/swapWinnerLoser';
@@ -182,6 +182,7 @@ type SetMatchUpStateArgs = {
   propagateRetirementAsExit?: boolean;
   /** the call's own reasons, set by `setMatchUpStatus` (`writeStatusReasons`) */
   statusReasons?: CallStatusReasons;
+  clearsResult?: boolean;
   /** set ONLY by engine writers that keep the reasons a matchUp holds — see `attributeRetainedStatusCodes` */
   retainedStatusCodes?: RetainedStatusCodes;
   tournamentRecord?: Tournament;
@@ -1048,8 +1049,7 @@ function resolveAndApplyOutcome({
   // decided with nobody on them. A BYE dual has no result to clear (`clearsABye`), and its lines hold none.
   if (dualClear && matchUp.matchUpStatus !== BYE) {
     clearDualLineResults({ context: stack, tournamentRecord, drawDefinition, dual: matchUp, event: params.event });
-    if (inheritsTieFormat({ matchUp, drawDefinition, event: params.event, structure: params.structure }))
-      dropInheritedTieFormat(matchUp);
+    clearInheritedTieFormat({ matchUp, drawDefinition, event: params.event, structure: params.structure });
   }
 
   if (

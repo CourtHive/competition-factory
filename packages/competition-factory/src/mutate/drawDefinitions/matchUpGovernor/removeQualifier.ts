@@ -6,11 +6,18 @@ import { decorateResult } from '@Functions/global/decorateResult';
 import { findStructure } from '@Acquire/findStructure';
 
 // constants and types
-import { DrawDefinition, Event, Tournament } from '@Types/tournamentTypes';
+import { DrawDefinition, Event, PositionAssignment, Structure, Tournament } from '@Types/tournamentTypes';
 import { CONTAINER, DRAW } from '@Constants/drawDefinitionConstants';
 import { TO_BE_PLAYED } from '@Constants/matchUpStatusConstants';
 import { HydratedMatchUp } from '@Types/hydrated';
 import { ResultType } from '@Types/factoryTypes';
+
+function clearGroupSeat(structure: Structure | undefined, position: PositionAssignment, participantId: string) {
+  for (const group of structuresOf(structure) ?? []) {
+    const seat = positionAssignmentsOf(group)?.find((assignment) => assignment.drawPosition === position.drawPosition);
+    if (seat?.participantId === participantId) delete seat.participantId;
+  }
+}
 
 type RemoveQualifierArgs = {
   inContextDrawMatchUps: HydratedMatchUp[];
@@ -63,14 +70,7 @@ export function removeQualifier(params: RemoveQualifierArgs): ResultType & { qua
           // update positionAssignments on structure
           if (structure && structure.structureType !== CONTAINER && structure.positionAssignments) {
             structure.positionAssignments = positionAssignments;
-          } else if (structuresOf(structure)) {
-            for (const subStructure of structuresOf(structure) ?? []) {
-              const seat = positionAssignmentsOf(subStructure)?.find(
-                (assignment) => assignment.drawPosition === positionAssignment.drawPosition,
-              );
-              if (seat?.participantId === previousWinningParticipantId) delete seat.participantId;
-            }
-          }
+          } else clearGroupSeat(structure, positionAssignment, previousWinningParticipantId);
 
           modifyPositionAssignmentsNotice({
             tournamentId: params.tournamentRecord?.tournamentId,

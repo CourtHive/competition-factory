@@ -1,3 +1,5 @@
+import { setSubscriptions } from '@Global/state/globalState';
+import { TOPICS, won } from '@Tests/testHarness/outcome/directionFixtures';
 import { generateAndAttachLineUps } from '@Tests/testHarness/generateAndAttachLineUps';
 import { firstClassOrExtension } from '@Helpers/extensions/firstClassOrExtension';
 import { feederReceiptKey } from '@Helpers/drawTopology/feederReceipts';
@@ -25,6 +27,7 @@ import { setClock } from '@Tools/clock';
 // constants and types
 import type { MatchUp, SideExitProvenance } from '@Types/tournamentTypes';
 import type { MatchUpOutcome } from '@Types/factoryTypes';
+import { DOUBLE_ELIMINATION } from '@Constants/drawDefinitionConstants';
 import { POLICY_TYPE_PROGRESSION } from '@Constants/policyConstants';
 import { LINEUPS } from '@Constants/extensionConstants';
 import { TEAM } from '@Constants/eventConstants';
@@ -72,6 +75,7 @@ const outcomes: MatchUpOutcome[] = [
 
 afterEach(() => {
   vi.restoreAllMocks();
+  setSubscriptions({ subscriptions: {} });
   engine.reset();
   setClock();
 });
@@ -144,6 +148,87 @@ describe.each(['planner', 'previous'] as const)('clear a result with the %s writ
   beforeEach(() => {
     setClock(frozenInstant);
     if (writer === 'previous') vi.spyOn(decision, 'decideOutcomeV2').mockReturnValue({});
+  });
+
+  it.each(['format', 'omitted score', 'games'] as const)(
+    'retains the applicable games without a status (%s)',
+    (kind) => {
+      const { matchUpId } = final();
+      const before = structuredClone(defined(enter(matchUpId, completed).score));
+      const params = { drawId, matchUpId };
+      const outcome = { score: kind === 'games' ? structuredClone(games) : undefined, winningSide: undefined };
+      const result =
+        kind === 'format'
+          ? engine.setMatchUpStatus({ ...params, matchUpFormat: 'SET3-S:6/TB7' })
+          : engine.setMatchUpStatus({ ...params, outcome, disableScoreValidation: kind === 'games' });
+      expect(result.success, JSON.stringify(result.error)).toBe(true);
+      const match = stored(matchUpId);
+      expect(match.matchUpStatus).toBe(IN_PROGRESS);
+      expect(Object.hasOwn(match, 'winningSide')).toBe(false);
+      if (kind === 'games') expect(match.score?.sets).toStrictEqual(games.sets);
+      else expect(match.score).toStrictEqual(before);
+    },
+  );
+
+  describe.each([
+    ['single final', 1],
+    ['beside a structural BYE', 1],
+    ['beside a structural BYE', 2],
+  ] as const)('played match %s, side %i won', (path, winningSide) => {
+    it.each([
+      [DOUBLE_WALKOVER, false],
+      [DOUBLE_WALKOVER, true],
+      [DOUBLE_DEFAULT, false],
+      [DOUBLE_DEFAULT, true],
+    ] as const)('replaces the winner with %s, empty sets submitted %s', (matchUpStatus, empty) => {
+      const linked = path !== 'single final';
+      const profile = linked
+        ? { drawId, drawType: DOUBLE_ELIMINATION, drawSize: 8, participantsCount: 3 }
+        : { drawId, drawSize: 2 };
+      expect(
+        mocks.generateTournamentRecord({
+          drawProfiles: [profile],
+          nonRandom: 1,
+          setState: true,
+        }).success,
+      ).toBe(true);
+      const policyDefinitions = { [POLICY_TYPE_PROGRESSION]: { doubleExitPropagateBye: false } };
+      expect(engine.attachPolicies({ policyDefinitions }).success).toBe(true);
+      const main = defined(draw().structures?.find((s) => s.structureName === 'Main'));
+      const { matchUpId } = defined(
+        matchUpsOf(main)?.find((m) => m.roundNumber === (linked ? 2 : 1) && m.roundPosition === 1),
+      );
+      const outcome = won(winningSide);
+      expect(engine.setMatchUpStatus({ drawId, matchUpId, outcome, propagateExitStatus: true }).success).toBe(true);
+      const before = structuredClone(defined(stored(matchUpId).score));
+      expect(before.sets).toHaveLength(2);
+      const state = vi.spyOn(stateWriter, 'setMatchUpState');
+      setSubscriptions({ subscriptions: Object.fromEntries(TOPICS.map((topic) => [topic, () => undefined])) });
+      const match = enter(matchUpId, { matchUpStatus, ...(empty && { score: { sets: [] } }) });
+      if (writer === 'previous') expect(state).toHaveBeenCalled();
+      else if (!linked) expect(state).not.toHaveBeenCalled();
+      expect(Object.hasOwn(match, 'winningSide')).toBe(false);
+      // A default after play keeps the games unless an empty score replaces them.
+      if (matchUpStatus === DOUBLE_DEFAULT && !empty) expect(match.score).toStrictEqual(before);
+      else {
+        expect(match.score?.sets ?? []).toStrictEqual([]);
+        expect(match.score?.scoreStringSide1 || '').toBe('');
+        expect(match.score?.scoreStringSide2 || '').toBe('');
+      }
+    });
+  });
+
+  it('deletes only the unset line-up when clearing a played dual', () => {
+    const { id, ids } = team();
+    for (const line of ids.slice(0, 2)) enter(line, { matchUpStatus: WALKOVER, winningSide: 1 });
+    const sides = defined(stored(id).sides);
+    const assigned = structuredClone(defined(sides[1].lineUp));
+    sides[0].lineUp = undefined;
+    expect(Object.hasOwn(sides[0], 'lineUp')).toBe(true);
+    remove(id);
+    const after = defined(stored(id).sides);
+    expect(Object.hasOwn(after[0], 'lineUp')).toBe(false);
+    expect(after[1].lineUp).toStrictEqual(assigned);
   });
 
   describe.each(['none', 'before', 'after', 'both'] as const)('arrival receipts %s', (when) => {

@@ -82,6 +82,8 @@ type ModifyMatchUpScoreArgs = {
   tournamentRecord?: Tournament;
   /** the call's own reasons, written when this is the call's matchUp (`writeStatusReasons`) */
   statusReasons?: CallStatusReasons;
+  /** Before removeDirectedParticipants supplies a fallback status. */
+  clearsResult?: boolean;
   /** an engine write that removes the reasons the matchUp holds (an unwind, a line written with no result) */
   clearsStatusReasons?: boolean;
   /** an engine write that keeps the reasons the matchUp holds, filtered by the result it writes */
@@ -112,6 +114,12 @@ function omitsEmptyScore(params: ModifyMatchUpScoreArgs, matchUp: MatchUp, own?:
     isDoubleExit(params.matchUpStatus);
   if (!own && !params.recordsPendingExit && !firstDoubleExit) return omitDerivedScore(matchUp.score, params.score);
   return omitExitScore(matchUp.score, params);
+}
+
+function removesResult(params: ModifyMatchUpScoreArgs, own?: CallStatusReasons) {
+  // An internal unwind names its target status directly. On the source, a
+  // fallback TO_BE_PLAYED during withdrawal is not the caller's instruction.
+  return own ? params.clearsResult && params.matchUpStatus === TO_BE_PLAYED : isClearOutcome(params);
 }
 
 export function modifyMatchUpScore(params: ModifyMatchUpScoreArgs) {
@@ -160,6 +168,7 @@ export function modifyMatchUpScore(params: ModifyMatchUpScoreArgs) {
     keepUnscored: omitScore || (!matchUp.score && relabelsClosedPath(drawDefinition, matchUp.matchUpId)),
     retained: params.retainedStatusCodes?.matchUpId === matchUp.matchUpId ? params.retainedStatusCodes : undefined,
     own,
+    clearsResult: removesResult(params, own),
     clearsStatusReasons: params.clearsStatusReasons,
     removeWinningSide: params.removeWinningSide || clearsCollectionWinner(matchUp, params),
     keepsFinishingOrder: params.keepsFinishingOrder,
@@ -334,6 +343,7 @@ function resolveDualMatchUpTarget({
 
 function applyScoreAndStatus({
   keepUnscored,
+  clearsResult,
   keepsFinishingOrder,
   clearsStatusReasons,
   removeWinningSide,
@@ -353,6 +363,7 @@ function applyScoreAndStatus({
   | 'removeScore'
   | 'winningSide'
   | 'keepsFinishingOrder'
+  | 'clearsResult'
   | 'clearsStatusReasons'
 > & {
   keepUnscored: boolean;
@@ -362,7 +373,7 @@ function applyScoreAndStatus({
   score?: MatchUp['score'];
 }) {
   const walkoverStatuses = new Set([WALKOVER, DOUBLE_WALKOVER]);
-  if (isClearOutcome({ matchUpStatus, winningSide, score })) {
+  if (clearsResult) {
     removeResult(matchUp);
   } else if ((matchUpStatus && walkoverStatuses.has(matchUpStatus)) || removeScore) {
     // `toBePlayed` is the UNWOUND-matchUp fixture, so it blanks `sideExitProvenance` along with the

@@ -92,7 +92,7 @@ const ONWARD: Scenario = {
   measured: ['East|1|15', { matchUpStatus: DEFAULTED, winningSide: 1 }],
 };
 
-function play({ config, setup, measured, control }: Scenario, expectedBlanks: number) {
+function play({ config, setup, measured, control }: Scenario) {
   setSubscriptions({ subscriptions: {} });
   expect(prepareDraw(config, drawId, policyDefinitions)).toEqual(true);
   setup();
@@ -118,7 +118,7 @@ function play({ config, setup, measured, control }: Scenario, expectedBlanks: nu
   });
   entries.cascades = 0;
   score(find(measured[0]).matchUpId, measured[1]);
-  // Both source walkovers discard the score. Only the receivers can still have blanks.
+  // The source and its receivers stay unscored.
   if (measured[1].matchUpStatus === WALKOVER) {
     const raw = storedRecord().events![0].drawDefinitions![0].structures!.flatMap((s) => matchUpsOf(s) ?? []);
     for (const source of ['East|2|1', 'East|2|2']) {
@@ -129,14 +129,10 @@ function play({ config, setup, measured, control }: Scenario, expectedBlanks: nu
     }
   }
   const stored = getDrawDefinition(drawId).structures.flatMap((structure: any) => structure.matchUps ?? []);
-  const blanks = new Set<string>();
-  if (expectedBlanks) {
-    for (const m of stored) {
-      if (!m.score || m.score.sets?.length || m.score.scoreStringSide1 || m.score.scoreStringSide2) continue;
-      expect(m.score).toStrictEqual({});
-      blanks.add(m.matchUpId);
+  for (const structure of storedRecord().events![0].drawDefinitions![0].structures!) {
+    for (const match of matchUpsOf(structure) ?? []) {
+      if (!match.score?.sets?.length) expect(Object.hasOwn(match, 'score'), match.matchUpId).toBe(false);
     }
-    expect(blanks.size).toBe(expectedBlanks);
   }
   const draw = getDrawMatchUps(drawId)
     .map((m: any) =>
@@ -146,7 +142,7 @@ function play({ config, setup, measured, control }: Scenario, expectedBlanks: nu
         winningSide: m.winningSide,
         drawPositions: m.drawPositions,
         sideExitProvenance: m.sideExitProvenance,
-        score: blanks.has(m.matchUpId) ? undefined : m.score,
+        score: m.score,
         matchUpStatusCodes: m.matchUpStatusCodes,
         // v1 stamps a result `setMatchUpState` writes (`applyScoredTime`); the value is the clock's, its presence is not
         scored: !!m.schedule?.scoredTime,
@@ -156,21 +152,14 @@ function play({ config, setup, measured, control }: Scenario, expectedBlanks: nu
     .sort((a, b) => a.localeCompare(b));
   // the stored matchUps' own keys, whatever order they were written in
   const keys = stored
-    .map(
-      (m: any) =>
-        `${m.matchUpId}:${Object.keys(m)
-          .filter((k) => k !== 'score' || !blanks.has(m.matchUpId))
-          .sort()
-          .join(',')}`,
-    )
+    .map((m: any) => `${m.matchUpId}:${Object.keys(m).sort().join(',')}`)
     .sort((a: string, b: string) => a.localeCompare(b));
-  return { draw, keys, blanks, notices: notices.toSorted((a, b) => a.localeCompare(b)), cascades: entries.cascades };
+  return { draw, keys, notices: notices.toSorted((a, b) => a.localeCompare(b)), cascades: entries.cascades };
 }
 
 it('a carried exit converging at a pending landing that links its loser on: nothing went on, so nothing is removed', () => {
-  const v1 = withoutWinnerArrivals(() => play(SERVED, 3));
-  const v2 = play(SERVED, 1);
-  expect([...v2.blanks].every((id) => v1.blanks.has(id))).toBe(true);
+  const v1 = withoutWinnerArrivals(() => play(SERVED));
+  const v2 = play(SERVED);
 
   // the two walkovers converge; the double walkover produces on, pending, with nobody to send
   const landing = find('North|1|1');
@@ -195,8 +184,8 @@ it('a carried exit converging at a pending landing that links its loser on: noth
 });
 
 it('a landing whose first carrier went on past its loser matchUp is planned as v1 leaves it', () => {
-  const v1 = withoutWinnerArrivals(() => play(ONWARD, 1));
-  const v2 = play(ONWARD, 0);
+  const v1 = withoutWinnerArrivals(() => play(ONWARD));
+  const v2 = play(ONWARD);
 
   expect(v2.draw).toEqual(v1.draw);
   expect(v2.keys).toEqual(v1.keys);

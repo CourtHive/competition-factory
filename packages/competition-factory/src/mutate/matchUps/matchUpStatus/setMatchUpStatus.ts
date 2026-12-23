@@ -28,6 +28,7 @@ import { withOutcomeWriterNotices } from '@Mutate/matchUps/outcome/resultNotices
 import { SETTLE_PASS_LIMITS } from '@Mutate/matchUps/matchUpStatus/settleBounds';
 import { collectionChoiceOutcomeRefusal } from '@Query/matchUp/collectionChoice';
 import { isAggregateFormat } from '@Helpers/matchUpFormatCode/isAggregateFormat';
+import { isClearOutcome } from '@Query/matchUp/isClearOutcome';
 import { noScoreSubmitted } from '@Mutate/matchUps/outcome/noScoreSubmitted';
 import { lapseDeclines } from '@Mutate/drawDefinitions/resetDrawDefinition';
 import { getDeciderFinals } from '@Query/drawDefinition/deciderStructures';
@@ -590,6 +591,7 @@ function setResolvedMatchUpStatus(params: SetMatchUpStatusArgs, tournamentRecord
     // WHY: Separation of concerns - setMatchUpStatus handles API/validation/orchestration,
     // setMatchUpState handles actual state mutations and participant progression logic
     const result = setMatchUpState({
+      clearsResult: isClearOutcome(outcome ?? {}),
       statusReasons,
       matchUpsMap,
       edgesHeld: !!heldEdges,

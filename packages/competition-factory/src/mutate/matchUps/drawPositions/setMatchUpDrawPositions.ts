@@ -64,9 +64,14 @@ export function rekeySideFacts({
   if (sideChanged) swapSideFacts(matchUp, rekeyWinningSide);
   // A later dual starts without sides. Once its last team leaves, the numbers
   // added for those positions describe nobody. Never remove line-ups or other side data.
-  if (matchUp.matchUpType === TEAM && before.length && !after.length && (matchUp.roundNumber ?? 0) > 1) {
-    if (matchUp.sides?.every((side) => Object.keys(side).every((key) => positionKeys.has(key)))) delete matchUp.sides;
-  }
+  if (
+    matchUp.matchUpType === TEAM &&
+    before.length &&
+    !after.length &&
+    (matchUp.roundNumber ?? 0) > 1 &&
+    matchUp.sides?.every((side) => Object.keys(side).every((key) => positionKeys.has(key)))
+  )
+    delete matchUp.sides;
   return { sideChanged };
 }
 
