@@ -218,7 +218,7 @@ describe('a winner taken back', () => {
 
     result = decide(source.matchUpId, cleared);
     expect(result.success).toEqual(true);
-    expect(storedNext().sides.some((side: any) => side.lineUp)).toEqual(false);
+    expect(Object.hasOwn(storedNext(), 'sides')).toBe(false);
     expect(teamlessSidesNamingPlayers()).toEqual([]);
     invariantsClean();
   });

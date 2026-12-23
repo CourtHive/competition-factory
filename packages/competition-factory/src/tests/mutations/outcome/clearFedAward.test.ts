@@ -11,7 +11,9 @@ import { setClock } from '@Tools/clock';
 // constants and types
 import { POLICY_TYPE_PROGRESSION } from '@Constants/policyConstants';
 import {
+  COMPASS,
   DOUBLE_ELIMINATION,
+  FIRST_ROUND_LOSER_CONSOLATION,
   FEED_IN_CHAMPIONSHIP,
   FEED_IN_CHAMPIONSHIP_TO_SF,
   FIRST_MATCH_LOSER_CONSOLATION,
@@ -118,6 +120,54 @@ describe.each(['planner', 'previous'] as const)('withdraw a fed award with the %
   beforeEach(() => {
     if (writer === 'previous') vi.spyOn(decision, 'decideOutcomeV2').mockReturnValue({});
   });
+
+  describe.each([FIRST_MATCH_LOSER_CONSOLATION, FIRST_ROUND_LOSER_CONSOLATION, COMPASS])(
+    'a pending exit supplied by the other loser link in %s',
+    (drawType) => {
+      beforeEach(() => {
+        engine.reset();
+        expect(
+          mocks.generateTournamentRecord({
+            drawProfiles: [{ drawId, drawType, drawSize: 8 }],
+            policyDefinitions: { [POLICY_TYPE_PROGRESSION]: { doubleExitPropagateBye: false } },
+            setState: true,
+            nonRandom: 9000230,
+          }).success,
+        ).toBe(true);
+        write(main(1, 1), { matchUpStatus: DOUBLE_WALKOVER }, false);
+      });
+
+      it.each([won, live])('protects $matchUpStatus beyond a direct double exit', (outcome) => {
+        const id = main(1, 2);
+        write(id, exits[0], false);
+        write(main(1, 3), won, false);
+        write(main(1, 4), won, false);
+        write(back(1, 2).matchUpId, won, false);
+        const beyond = drawType === FIRST_MATCH_LOSER_CONSOLATION ? 3 : 2;
+        write(back(beyond, 1).matchUpId, outcome, false);
+        remove(id, false, false);
+      });
+
+      it.each([...exits, retired])('returns to the pending award after clearing $matchUpStatus', (outcome) => {
+        const id = main(1, 2);
+        const receiver = () => stored(defined(stored(id).loserMatchUpId));
+        expect(receiver().matchUpStatus).toBe(WALKOVER);
+        expect(Object.values(receiver().sideExitProvenance ?? {})).toMatchObject([
+          { sourceMatchUpId: main(1, 1), previousMatchUpStatus: DOUBLE_WALKOVER },
+        ]);
+        const before = snapshot();
+        for (const clear of [{ matchUpStatus: TO_BE_PLAYED }, { matchUpStatus: TO_BE_PLAYED, score: { sets: [] } }]) {
+          write(id, outcome, false);
+          expect(receiver().winningSide).toBe(2);
+          expect(engine.matchUpActions({ drawId, matchUpId: id }).validActions?.map((a) => a.type)).toContain(
+            CLEAR_SCORE,
+          );
+          expect(engine.setMatchUpStatus({ drawId, matchUpId: id, outcome: clear }).success).toBe(true);
+          expectRestored(before);
+        }
+      });
+    },
+  );
 
   describe.each([
     [FEED_IN_CHAMPIONSHIP, 2],

@@ -119,14 +119,18 @@ function tookIndependentAward(source?: HydratedMatchUp, target?: HydratedMatchUp
   const winner = target.sides?.find((side) => side.sideNumber === target.winningSide)?.participantId;
   if (!loser || winner !== loser) return false;
   return !!matches?.some((feeder) => {
-    if (feeder.winnerMatchUpId !== target.matchUpId) return false;
+    // Either link can carry a double exit directly into this seat.
     if (isDoubleExit(feeder.matchUpStatus)) {
-      return exitCarriedFrom({ matchUp: target, sourceMatchUpId: feeder.matchUpId });
+      return (
+        (feeder.winnerMatchUpId === target.matchUpId || feeder.loserMatchUpId === target.matchUpId) &&
+        exitCarriedFrom({ matchUp: target, sourceMatchUpId: feeder.matchUpId })
+      );
     }
     // A BYE passes the exit on with its original source. The key at the receiver
     // identifies the link from the BYE, so compare the receipts' sources.
     return (
       feeder.matchUpStatus === BYE &&
+      feeder.winnerMatchUpId === target.matchUpId &&
       Object.values(feeder.sideExitProvenance ?? {}).some(
         (entry) =>
           !!carriedExitStatus(entry) &&

@@ -115,8 +115,8 @@ test('drawSize: 4 - Removing a DOUBLE_WALKOVER will remove produced WALKOVER in 
   expect(result.success).toEqual(true);
   tournamentEngine.devContext(false);
   expect(modifiedMatchUpLog).toEqual([
-    [2, 1],
     [1, 1],
+    [2, 1],
   ]);
   modifiedMatchUpLog = [];
 
@@ -239,9 +239,9 @@ test('drawSize: 8 - Removing a DOUBLE_WALKOVER / Removing scored outcome in WOWO
 
   // three matchUps are modified
   expect(modifiedMatchUpLog).toEqual([
+    [1, 1],
     [3, 1],
     [2, 1],
-    [1, 1],
   ]);
   modifiedMatchUpLog = [];
 
@@ -333,9 +333,9 @@ test('drawSize: 8 - Removing a DOUBLE_WALKOVER / Removing scored outcome in WOWO
 
   // three matchUps are modified
   expect(modifiedMatchUpLog).toEqual([
+    [1, 3],
     [3, 1],
     [2, 2],
-    [1, 3],
   ]);
   modifiedMatchUpLog = [];
 
@@ -609,9 +609,9 @@ test('Removing DOUBLE_WALKOVER will remove BYE-Advanced WALKOVER Winner', () => 
   expect(result.success).toEqual(true);
 
   expect(modifiedMatchUpLog).toEqual([
+    [1, 2],
     [3, 1],
     [2, 1],
-    [1, 2],
   ]);
   modifiedMatchUpLog = [];
 

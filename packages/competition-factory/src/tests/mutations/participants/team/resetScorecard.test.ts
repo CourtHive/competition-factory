@@ -23,8 +23,8 @@ const { USTA_GOLD_TEAM_CHALLENGE } = tieFormatConstants;
 test('can clear TEAM matchUp "scorecards"', () => {
   const policyDefinitions = { [POLICY_TYPE_SCORING]: { requireParticipantsForScoring: false } };
   const firstMatchUpTieMatchUpScoringLog: any[] = [];
-  const firstMatchUpScoringLog: string[] = [];
-  const modifiedMatchUpLog: any[] = [];
+  const firstMatchUpScoringLog: (string | undefined)[] = [];
+  const modifiedMatchUpLog: boolean[] = [];
 
   let trackMatchUpModifications = false;
   let matchUpId = '';
@@ -33,13 +33,13 @@ test('can clear TEAM matchUp "scorecards"', () => {
     subscriptions: {
       [MODIFY_MATCHUP]: (matchUps) => {
         if (trackMatchUpModifications) {
-          matchUps.forEach(({ matchUp }) => modifiedMatchUpLog.push({ [matchUp.matchUpId]: matchUp.score }));
+          matchUps.forEach(({ matchUp }) => modifiedMatchUpLog.push(Object.hasOwn(matchUp, 'score')));
         }
       },
       [MODIFY_DRAW_DEFINITION]: (result) => {
         const targetMatchUp = result[0].drawDefinition.structures[0].matchUps.find((m) => m.matchUpId === matchUpId);
         if (targetMatchUp) {
-          firstMatchUpScoringLog.push(targetMatchUp.score.scoreStringSide1);
+          firstMatchUpScoringLog.push(targetMatchUp.score?.scoreStringSide1);
           firstMatchUpTieMatchUpScoringLog.push(targetMatchUp.tieMatchUps.map((t) => t.score));
         }
       },
@@ -161,13 +161,8 @@ test('can clear TEAM matchUp "scorecards"', () => {
   });
   expect(result.success).toEqual(true);
 
-  modifiedMatchUpLog.forEach((log) => {
-    const values: any = Object.values(log).filter(Boolean);
-    if (values.length) {
-      expect(values.length).toEqual(1);
-      expect(values[0].scoreStringSide1).toEqual('');
-    }
-  });
+  expect(modifiedMatchUpLog.length).toBeGreaterThan(0);
+  expect(modifiedMatchUpLog).not.toContain(true);
 
   // prettier-ignore
   expect(firstMatchUpScoringLog).toEqual([
@@ -176,12 +171,12 @@ test('can clear TEAM matchUp "scorecards"', () => {
     // result of iteratively scoring tieMatchUps for roundNumber: 1, roundPosition: 2
     '9-0', '9-0', '9-0', '9-0', '9-0', '9-0', '9-0', '9-0', '9-0',
     // result of resetScoreCard
-    '',
+    undefined,
   ]);
 
   // check that after the calling resetScorecard all tieMatchUps have no score
   const finalTieMatchUpScores = firstMatchUpTieMatchUpScoringLog.pop();
-  expect(finalTieMatchUpScores.filter(({ sets }) => sets)).toEqual([]);
+  expect(finalTieMatchUpScores).toStrictEqual(Array.from({ length: 16 }, () => undefined));
 
   firstRoundDualMatchUps = tournamentEngine.allTournamentMatchUps({
     matchUpFilters: {
@@ -192,7 +187,7 @@ test('can clear TEAM matchUp "scorecards"', () => {
 
   targetMatchUp = firstRoundDualMatchUps.find((matchUp) => matchUp.matchUpId === matchUpId);
 
-  expect(targetMatchUp.score.scoreStringSide1).toBeUndefined();
+  expect(Object.hasOwn(targetMatchUp, 'score')).toBe(false);
 
   ({
     matchUps: [secondRoundDualMatchUp],
