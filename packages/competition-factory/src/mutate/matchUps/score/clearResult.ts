@@ -1,3 +1,6 @@
+import { getSideDrawPosition } from '@Query/matchUps/getDrawPositionSides';
+
+// constants and types
 import { TEAM } from '@Constants/matchUpTypes';
 import { TO_BE_PLAYED } from '@Constants/matchUpStatusConstants';
 import type { MatchUp } from '@Types/tournamentTypes';
@@ -40,6 +43,7 @@ export function restoreUnplayedDualSides(matchUp: MatchUp, occupied: boolean) {
   if (matchUp.matchUpType !== TEAM || matchUp.roundNumber !== 1 || matchUp.matchUpStatus !== TO_BE_PLAYED) return;
   if (
     sides?.length !== 2 ||
+    drawPositions?.filter(Boolean).length !== 2 ||
     !sides.every(
       (side, index) =>
         side?.sideNumber === index + 1 &&
@@ -47,7 +51,7 @@ export function restoreUnplayedDualSides(matchUp: MatchUp, occupied: boolean) {
         'drawPosition' in side &&
         side.displaySideNumber === side.sideNumber &&
         !!side.drawPosition &&
-        side.drawPosition === drawPositions?.[index] &&
+        side.drawPosition === getSideDrawPosition({ matchUp: { drawPositions }, sideNumber: side.sideNumber }) &&
         Object.keys(side).length === 3,
     )
   )
