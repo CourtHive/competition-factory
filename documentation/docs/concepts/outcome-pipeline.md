@@ -237,10 +237,11 @@ two participants, with one family of exceptions and one rule inside it:
   the call is accepted. A director's single exit awarded to an empty side is stored with no `winningSide`
   and waits for its opponent (`recordedPendingExit`), except at a QUALIFIER placeholder, where the
   `winningSide` is kept and the qualifier takes the walkover once placed.
-  The waiting exit is planned as the matchUp's own writes (`plan/pendingExit.ts`: the result, the exiting
-  side's provenance under its feeder key, the stamps) where it is first entered on an undecided, non-TEAM
-  matchUp with no sets in the score; a correction of a standing result, a TEAM dual's, one entered with a
-  score, and the QUALIFIER placeholder's are read off v1's write.
+  On an undecided matchUp the planner can store the waiting exit, the exiting side's receipt under
+  its feeder key and the timestamps (`plan/pendingExit.ts`). On a fresh TEAM dual with no score or
+  change to automatic scoring, it also stores the sides and the present team's lineup. The lines keep
+  their results. When two loser links feed that dual, the receipt identifies the match that delivered
+  the exiting team.
 - **A BYE is never the winning side.** The participant advances through the BYE and their carried
   exit occurs where they land. This was decided in two places before it was written here.
 - **A TEAM dual opposite a BYE holds one participant.** A dual stores its own sides (its line-ups), and its
