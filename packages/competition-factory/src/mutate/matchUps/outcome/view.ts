@@ -1871,7 +1871,7 @@ export function buildOutcomeView(args: BuildViewArgs): OutcomeView {
 
   // a malformed round link, the matchUp's own or downstream, is an error in v1: § 2 row 21
   const targets = getTargetsDownstream({
-    clearing: !matchUpTieId && isClearOutcome(request),
+    clearing: isClearOutcome(request, matchUpTieId),
     matchUpId: matchUpTieId || request.matchUpId,
     inContextDrawMatchUps,
     drawDefinition,

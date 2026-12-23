@@ -31,14 +31,18 @@ import {
 const APPLY_VALUES: Route = 'apply-values';
 const PRESERVE_SCORE = new Set<string | undefined>([IN_PROGRESS, SUSPENDED, CANCELLED, ABANDONED, INCOMPLETE]);
 
-/** A clear after score strings have been derived from the submitted sets. */
-export function isClearOutcome({
-  matchUpStatus,
-  score,
-  winningSide,
-}: Pick<OutcomeRequest, 'matchUpStatus' | 'score' | 'winningSide'>): boolean {
+/** A clear after score strings have been derived from the submitted sets. When walking
+ * the targets of a dual, clearing one of its lines cannot withdraw the dual’s own result. */
+export function isClearOutcome(
+  { matchUpStatus, score, winningSide }: Pick<OutcomeRequest, 'matchUpStatus' | 'score' | 'winningSide'>,
+  matchUpTieId?: string,
+): boolean {
   return (
-    matchUpStatus === TO_BE_PLAYED && score?.scoreStringSide1 === '' && score?.scoreStringSide2 === '' && !winningSide
+    !matchUpTieId &&
+    matchUpStatus === TO_BE_PLAYED &&
+    score?.scoreStringSide1 === '' &&
+    score?.scoreStringSide2 === '' &&
+    !winningSide
   );
 }
 
