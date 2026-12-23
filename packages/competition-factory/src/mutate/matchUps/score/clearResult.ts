@@ -18,7 +18,8 @@ export function clearResult(matchUp: MatchUp, keepUnscored = false): void {
 
 /** Remove a result in place. The format, schedule and incoming seats belong to the match.
  * The time writer removes scoredTime, and the receipt writer withdraws the result's own origin. */
-export function removeResult(matchUp: MatchUp): void {
+export function removeResult(matchUp: MatchUp, ownClear: boolean): void {
+  const hadResult = !!matchUp.winningSide || !!matchUp.score || matchUp.matchUpStatus !== TO_BE_PLAYED;
   matchUp.matchUpStatus = TO_BE_PLAYED;
   delete matchUp.score;
   delete matchUp.winningSide;
@@ -26,7 +27,9 @@ export function removeResult(matchUp: MatchUp): void {
   delete matchUp.sideStatusCodes;
   omitUnsetResultFields(matchUp);
   omitUnsetLineUps(matchUp);
-  restoreUnplayedDualSides(matchUp, true);
+  // A line retally can also write TO_BE_PLAYED. Only clearing the
+  // dual itself undoes its own first-round side preparation.
+  if (ownClear && hadResult) restoreUnplayedDualSides(matchUp, true);
 }
 
 // A first-round dual starts with numbered sides once a team is assigned.

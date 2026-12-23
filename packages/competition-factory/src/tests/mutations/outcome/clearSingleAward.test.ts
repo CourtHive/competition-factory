@@ -213,6 +213,22 @@ describe.each(['planner', 'previous'])('withdraw a single exit award with the %s
     });
   });
 
+  it('keeps the dual sides when scheduling a line recalculates an unplayed dual', () => {
+    const { dual, first } = carry(COMPASS, 'dual');
+    const schedule = { scheduledDate: '2026-05-01' };
+    expect(engine.setMatchUpStatus({ drawId, matchUpId: dual, schedule }).success).toBe(true);
+    const sides = structuredClone(defined(opening(2).sides));
+    expect(sides).toMatchObject([
+      { sideNumber: 1, drawPosition: 3, displaySideNumber: 1 },
+      { sideNumber: 2, drawPosition: 4, displaySideNumber: 2 },
+    ]);
+    expect(engine.setMatchUpStatus({ drawId, matchUpId: first, schedule }).success).toBe(true);
+    expect(opening(2).matchUpStatus).toBe(TO_BE_PLAYED);
+    expect(opening(2).sides).toStrictEqual(sides);
+    write(dual, { matchUpStatus: TO_BE_PLAYED });
+    expect(opening(2).sides).toStrictEqual(sides);
+  });
+
   describe.each([COMPASS, OLYMPIC] as const)('an onward carry in %s', (drawType) => {
     it('preserves assigned line-ups on the original dual', () => {
       const { origin, dual, enter, south } = carry(drawType, 'dual');
