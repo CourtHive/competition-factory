@@ -681,7 +681,8 @@ function applyExitReceipt(matchUp: MatchUp, op: Extract<OutcomeOp, { op: 'setMat
 
 function writeResultScore(matchUp: MatchUp, op: OpOf<'setMatchUpResult'>, own: boolean, bind: boolean) {
   // A projected withdrawal can temporarily name TO_BE_PLAYED without resetting the games.
-  if (op.clearsResult || (!own && op.resetsScore && isClearOutcome(op))) return removeResult(matchUp);
+  if (op.clearsResult || (!own && op.resetsScore && isClearOutcome(op)))
+    return removeResult(matchUp, !!op.clearsResult);
   const omit = !own && omitDerivedScore(matchUp.score, op.score);
   if (op.resetsScore) resetResult(matchUp, op.matchUpStatus, own, omit);
   if (op.score && !omit) matchUp.score = bind ? op.score : structuredClone(op.score);

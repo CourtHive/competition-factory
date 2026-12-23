@@ -374,7 +374,7 @@ function applyScoreAndStatus({
 }) {
   const walkoverStatuses = new Set([WALKOVER, DOUBLE_WALKOVER]);
   if (clearsResult) {
-    removeResult(matchUp);
+    removeResult(matchUp, !!own);
   } else if ((matchUpStatus && walkoverStatuses.has(matchUpStatus)) || removeScore) {
     // `toBePlayed` is the UNWOUND-matchUp fixture, so it blanks `sideExitProvenance` along with the
     // score. Here it is being used to clear the SCORE — a walkover has none — while the very next

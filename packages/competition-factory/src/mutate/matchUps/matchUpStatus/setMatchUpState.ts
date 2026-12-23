@@ -6,7 +6,7 @@ import { isDirectingMatchUpStatus, isNonDirectingMatchUpStatus } from '@Query/ma
 import { qualifierReplacementRefusal } from '@Mutate/drawDefinitions/matchUpGovernor/replaceQualifier';
 import { clearsABye, resultOppositeABye, resultOppositeAByeDetail } from '@Query/matchUp/clearsABye';
 import { resolveRotatingPartnerOutcome } from '@Query/drawDefinition/resolveRotatingPartnerOutcome';
-import { declaredWinnerPlayedOn, lineTakesPlayedOnDualWinner } from './lineTakesPlayedOnDualWinner';
+import { declaredWinnerPlayedOn, lineTakesPlayedOnDualWinner } from '@Query/matchUp/lineTakesPlayedOnDualWinner';
 import { refreshArrivals } from '@Mutate/drawDefinitions/matchUpGovernor/attemptToSetWinningSide';
 import { hasPropagatedExitDownstream } from '@Query/drawDefinition/hasPropagatedExitDownstream';
 import { getMatchUpStatusScopeViolation } from '@Query/matchUps/getMatchUpStatusScopeViolation';
@@ -46,7 +46,7 @@ import { heldSeatRefusal } from '@Query/matchUp/heldSeatRefusal';
 import { getMatchUpsMap } from '@Query/matchUps/getMatchUpsMap';
 import { validateScore } from '@Scoring/analysis/validateScore';
 import { analyzeMatchUp } from '@Query/matchUp/analyzeMatchUp';
-import { dualKeepsOwnDecision } from './dualKeepsOwnDecision';
+import { dualKeepsOwnDecision } from '@Query/matchUp/dualKeepsOwnDecision';
 import { pushGlobalLog } from '@Functions/global/globalLog';
 import { findDrawMatchUp } from '@Acquire/findDrawMatchUp';
 import { isDoubleExit, isExit } from '@Validators/isExit';
@@ -369,9 +369,10 @@ function writeMatchUpState(params: SetMatchUpStateArgs) {
   }
 
   // the matchUp's targets and what depends on it; a malformed round link in either is the answer
-  const isClearScore = isClearOutcome({ matchUpStatus, score, winningSide }, matchUpTieId);
+  const clearing = isClearOutcome({ matchUpStatus, score, winningSide });
+  const isClearScore = clearing && !matchUpTieId;
   const targets = downstreamOf({
-    clearing: isClearScore,
+    clearing,
     propagatingExit: params.propagatingExit,
     matchUpId: matchUpTieId || matchUpId,
     inContextDrawMatchUps,

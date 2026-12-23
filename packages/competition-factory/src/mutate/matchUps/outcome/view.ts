@@ -5,14 +5,14 @@ import { removalMissingDrawPositions } from '@Mutate/matchUps/drawPositions/remo
 import { fedLoserPlacementRefusal } from '@Mutate/matchUps/drawPositions/reconcileFedLoserEligibility';
 import { assignedSeatsHeld, exitAwardable, lineWinnerSeatEmpty } from '@Helpers/outcome/exitAwardable';
 import { getStructureDrawPositionProfiles } from '@Query/structure/getStructureDrawPositionProfiles';
-import { declaredWinnerPlayedOn } from '@Mutate/matchUps/matchUpStatus/lineTakesPlayedOnDualWinner';
+import { declaredWinnerPlayedOn } from '@Query/matchUp/lineTakesPlayedOnDualWinner';
 import { isValidMatchUpFormat, isWellFormedMatchUpFormat } from '@Validators/isValidMatchUpFormat';
 import { hasPropagatedExitDownstream } from '@Query/drawDefinition/hasPropagatedExitDownstream';
 import { getCompetitionPolicy } from '@Query/drawDefinition/competition/getCompetitionPolicy';
 import { resolveTieScoreSource } from '@Query/hierarchical/tieFormats/resolveTieScoreSource';
 import { getMappedStructureMatchUps, getMatchUpsMap } from '@Query/matchUps/getMatchUpsMap';
 import { propagatesByeOnDoubleExit } from '@Query/drawDefinition/propagatesByeOnDoubleExit';
-import { dualKeepsOwnDecision } from '@Mutate/matchUps/matchUpStatus/dualKeepsOwnDecision';
+import { dualKeepsOwnDecision } from '@Query/matchUp/dualKeepsOwnDecision';
 import { correctionKindChange } from '@Mutate/matchUps/matchUpStatus/correctionKindGuard';
 import { getProjectedDualWinningSide } from '@Query/matchUp/getProjectedDualWinningSide';
 import { rosterNeedsShaping, shapedAdHocRoster } from '@Mutate/structures/adHocRoster';
@@ -1872,7 +1872,7 @@ export function buildOutcomeView(args: BuildViewArgs): OutcomeView {
 
   // a malformed round link, the matchUp's own or downstream, is an error in v1: § 2 row 21
   const targets = getTargetsDownstream({
-    clearing: isClearOutcome(request, matchUpTieId),
+    clearing: isClearOutcome(request),
     matchUpId: matchUpTieId || request.matchUpId,
     inContextDrawMatchUps,
     drawDefinition,

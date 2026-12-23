@@ -5,7 +5,14 @@ import { setSubscriptions } from '@Global/state/globalState';
 import { expect, it } from 'vitest';
 
 // constants
-import { DEFAULTED, DOUBLE_DEFAULT, DOUBLE_WALKOVER, RETIRED, WALKOVER } from '@Constants/matchUpStatusConstants';
+import {
+  DEFAULTED,
+  DOUBLE_DEFAULT,
+  DOUBLE_WALKOVER,
+  RETIRED,
+  TO_BE_PLAYED,
+  WALKOVER,
+} from '@Constants/matchUpStatusConstants';
 import { COMPASS } from '@Constants/drawDefinitionConstants';
 
 /**
@@ -56,14 +63,28 @@ const CENSUS_SCHEDULE = [
   at('East|2|1', { winningSide: 2 }),
   at('East|1|11', { winningSide: 2 }),
   at('East|2|1', { winningSide: 1 }),
+  // The clear of East 1/10 now takes back the player it sent to 2/5.
+  // Restore that result before playing the next round.
+  at('East|1|10', { winningSide: 1 }),
   at('East|2|5', { winningSide: 1 }),
   at('East|1|2', { matchUpStatus: RETIRED, winningSide: 1, score: { sets: [{ side1Score: 6, side2Score: 3 }] } }),
 ];
 
 it('the census schedule and its probes leave the draw they found', () => {
   setSubscriptions({});
-  expect(replay(CONFIG, CENSUS_SCHEDULE, 'bye-fed-claim-census', POLICY_OFF)).toMatchObject({
-    verdict: 'clean',
-    complete: true,
+  const result = replay(CONFIG, CENSUS_SCHEDULE, 'bye-fed-claim-census', POLICY_OFF, undefined, {
+    onStep: ({ index, observation }) => {
+      if (index !== 21) return;
+      expect(observation?.result?.success).toBe(true);
+      const match = (key: string) =>
+        observation?.matchUps.find((m) => [m.structureName, m.roundNumber, m.roundPosition].join('|') === key);
+      expect(match('East|1|10').matchUpStatus).toBe(TO_BE_PLAYED);
+      const waiting = match('East|2|5');
+      expect(waiting.sides.filter((side: { participantId?: string }) => side.participantId)).toHaveLength(1);
+      expect(match('West|1|5').matchUpStatus).toBe(DEFAULTED);
+      expect(match('West|1|5').winningSide).toBeUndefined();
+      expect(match('South|1|3').matchUpStatus).toBe(TO_BE_PLAYED);
+    },
   });
+  expect(result).toMatchObject({ verdict: 'clean', complete: true, counts: { scheduleAttempted: 31, skipped: 0 } });
 });
