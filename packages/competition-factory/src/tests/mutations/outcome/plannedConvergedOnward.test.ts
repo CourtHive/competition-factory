@@ -206,9 +206,9 @@ function compare(params: any, label: string, blanks: number, scenario: string) {
     record!.events![0].drawDefinitions![0].structures!.flatMap((s) => s.matchUps ?? []);
   const original = new Map(matches(prepared).map((m) => [m.matchUpId, m.updatedAt] as const));
   const native = new Map<string, { updatedAt?: string }>(matches(own.record).map((m) => [m.matchUpId, m] as const));
-  // A fresh double exit has no source score on either writer.
+  // A fresh walkover or double exit has no source score on either writer.
   // Count only the remaining differences and check the source independently.
-  if ([DOUBLE_WALKOVER, DOUBLE_DEFAULT].includes(params.outcome.matchUpStatus)) {
+  if ([WALKOVER, DOUBLE_WALKOVER, DOUBLE_DEFAULT].includes(params.outcome.matchUpStatus)) {
     expect(native.get(params.matchUpId), label).toBeDefined();
     expect(native.get(params.matchUpId), label).not.toHaveProperty('score');
     expect(facts.blanks ?? [], label).not.toContain(params.matchUpId);
@@ -282,7 +282,7 @@ it.each<[string, Draw, Step[], [number, number]]>([
       [MAIN, 1, 2, WALKOVER, 2],
       [MAIN, 1, 1, WALKOVER, 1],
     ],
-    [2, 1],
+    [1, 1],
   ],
   [
     'past a BYE in a feed round',
@@ -292,7 +292,7 @@ it.each<[string, Draw, Step[], [number, number]]>([
       [MAIN, 1, 4, WALKOVER, 2],
       [MAIN, 1, 3, WALKOVER, 1],
     ],
-    [2, 1],
+    [1, 1],
   ],
   [
     'past a BYE in a feed round',
@@ -302,7 +302,7 @@ it.each<[string, Draw, Step[], [number, number]]>([
       [MAIN, 1, 2, DOUBLE_WALKOVER],
       [MAIN, 1, 3, WALKOVER, 1],
     ],
-    [2, 1],
+    [1, 1],
   ],
   [
     'past a BYE in a feed round',
@@ -312,7 +312,7 @@ it.each<[string, Draw, Step[], [number, number]]>([
       [MAIN, 1, 5, DOUBLE_WALKOVER],
       [MAIN, 1, 3, DEFAULTED, 1],
     ],
-    [3, 2],
+    [2, 2],
   ],
   [
     'past a BYE',
@@ -322,7 +322,7 @@ it.each<[string, Draw, Step[], [number, number]]>([
       [MAIN, 2, 2, DOUBLE_DEFAULT],
       [MAIN, 2, 1, WALKOVER, 1],
     ],
-    [2, 1],
+    [1, 1],
   ],
   [
     'past a BYE',
@@ -337,7 +337,7 @@ it.each<[string, Draw, Step[], [number, number]]>([
       [MAIN, 1, 5, DEFAULTED, 1],
       [MAIN, 2, 3, WALKOVER, 1],
     ],
-    [3, 2],
+    [2, 2],
   ],
   [
     'to a participant waiting',
@@ -348,7 +348,7 @@ it.each<[string, Draw, Step[], [number, number]]>([
       [MAIN, 1, 3, undefined, 1],
       [MAIN, 2, 2, WALKOVER, 2],
     ],
-    [2, 1],
+    [1, 1],
   ],
   [
     'to a participant waiting',
@@ -358,7 +358,7 @@ it.each<[string, Draw, Step[], [number, number]]>([
       [MAIN, 2, 2, undefined, 2],
       [MAIN, 2, 1, WALKOVER, 2],
     ],
-    [2, 1],
+    [1, 1],
   ],
   [
     'to a participant waiting',
@@ -369,7 +369,7 @@ it.each<[string, Draw, Step[], [number, number]]>([
       [MAIN, 1, 3, DEFAULTED, 1],
       [MAIN, 2, 2, DEFAULTED, 2],
     ],
-    [2, 1],
+    [1, 1],
   ],
   [
     'to a participant waiting',
@@ -380,7 +380,7 @@ it.each<[string, Draw, Step[], [number, number]]>([
       [MAIN, 1, 3, undefined, 2],
       [MAIN, 2, 2, WALKOVER, 2],
     ],
-    [3, 1],
+    [2, 1],
   ],
   [
     'the position sent ahead taken back, to a participant waiting',
@@ -393,7 +393,7 @@ it.each<[string, Draw, Step[], [number, number]]>([
       [MAIN, 1, 3, undefined, 2],
       [MAIN, 2, 2, DEFAULTED, 2],
     ],
-    [2, 1],
+    [1, 1],
   ],
   [
     'the position sent ahead taken back, to a participant waiting',
@@ -406,7 +406,7 @@ it.each<[string, Draw, Step[], [number, number]]>([
       [MAIN, 1, 3, WALKOVER, 1],
       [MAIN, 2, 2, WALKOVER, 1],
     ],
-    [2, 1],
+    [1, 1],
   ],
   [
     'the position sent ahead taken back, to a participant waiting',
@@ -419,7 +419,7 @@ it.each<[string, Draw, Step[], [number, number]]>([
       [MAIN, 2, 2, DOUBLE_WALKOVER],
       [MAIN, 2, 1, WALKOVER, 2],
     ],
-    [2, 1],
+    [1, 1],
   ],
   [
     'meeting another pending exit',
@@ -430,7 +430,7 @@ it.each<[string, Draw, Step[], [number, number]]>([
       [MAIN, 1, 2, WALKOVER, 2],
       [MAIN, 2, 1, WALKOVER, 2],
     ],
-    [2, 1],
+    [1, 1],
   ],
   [
     'meeting another pending exit',
@@ -442,7 +442,7 @@ it.each<[string, Draw, Step[], [number, number]]>([
       [MAIN, 1, 4, WALKOVER, 1],
       [MAIN, 2, 2, WALKOVER, 1],
     ],
-    [2, 1],
+    [1, 1],
   ],
 ])('a carried exit meets a pending one, and the double exit sends on: %s, %j', (label, draw, steps, blanks) =>
   compareMeeting(label, draw, steps, [WALKOVER, DEFAULTED], 'loserMatchUpId', blanks),
@@ -545,7 +545,7 @@ it.each<[string, Draw, Step[], [number, number]]>([
       [MAIN, 1, 2, DOUBLE_WALKOVER],
       [MAIN, 1, 1, WALKOVER, 2],
     ],
-    [2, 1],
+    [1, 1],
   ],
   [
     'past a BYE in a feed round',
@@ -555,7 +555,7 @@ it.each<[string, Draw, Step[], [number, number]]>([
       [MAIN, 1, 2, DOUBLE_DEFAULT],
       [MAIN, 1, 1, WALKOVER, 1],
     ],
-    [3, 2],
+    [2, 2],
   ],
   [
     'past a BYE in a feed round',
@@ -565,7 +565,7 @@ it.each<[string, Draw, Step[], [number, number]]>([
       [MAIN, 1, 3, WALKOVER, 2],
       [MAIN, 1, 4, DEFAULTED, 2],
     ],
-    [2, 1],
+    [1, 1],
   ],
   [
     'past a BYE in a feed round',
@@ -575,7 +575,7 @@ it.each<[string, Draw, Step[], [number, number]]>([
       [MAIN, 1, 1, DOUBLE_WALKOVER],
       [MAIN, 1, 3, WALKOVER, 2],
     ],
-    [2, 1],
+    [1, 1],
   ],
   [
     'past a BYE',
@@ -584,7 +584,7 @@ it.each<[string, Draw, Step[], [number, number]]>([
       [MAIN, 1, 3, DOUBLE_WALKOVER],
       [MAIN, 2, 1, DEFAULTED, 1],
     ],
-    [1, 0],
+    [0, 0],
   ],
   [
     'past a BYE',
@@ -593,7 +593,7 @@ it.each<[string, Draw, Step[], [number, number]]>([
       [MAIN, 1, 3, DOUBLE_WALKOVER],
       [MAIN, 2, 1, WALKOVER, 2],
     ],
-    [1, 0],
+    [0, 0],
   ],
   [
     'to a participant waiting',
@@ -605,7 +605,7 @@ it.each<[string, Draw, Step[], [number, number]]>([
       [MAIN, 1, 4, DEFAULTED, 2],
       [MAIN, 2, 2, WALKOVER, 2],
     ],
-    [3, 2],
+    [2, 2],
   ],
   [
     'to a participant waiting',
@@ -615,7 +615,7 @@ it.each<[string, Draw, Step[], [number, number]]>([
       [MAIN, 1, 3, undefined, 1],
       [MAIN, 2, 2, WALKOVER, 2],
     ],
-    [2, 0],
+    [1, 0],
   ],
   [
     'to a participant waiting',
@@ -627,7 +627,7 @@ it.each<[string, Draw, Step[], [number, number]]>([
       ['Consolation', 1, 2, undefined, 1],
       [MAIN, 2, 2, WALKOVER, 2],
     ],
-    [2, 0],
+    [1, 0],
   ],
 ])('with no BYE propagated, a carried exit meets a pending one: %s, %j', (label, draw, steps, blanks) =>
   compareMeeting(label, draw, steps, [WALKOVER, DEFAULTED], 'loserMatchUpId', blanks),

@@ -22,6 +22,7 @@ import {
   DOUBLE_DEFAULT,
   DOUBLE_WALKOVER,
   IN_PROGRESS,
+  RETIRED,
   TO_BE_PLAYED,
   WALKOVER,
 } from '@Constants/matchUpStatusConstants';
@@ -255,6 +256,236 @@ it.each(['native', 'old'] as const)(
 
 const dialogEmpty = { scoreStringSide1: '', scoreStringSide2: '', sets: [] };
 const resetStrings = { scoreStringSide1: '', scoreStringSide2: '' };
+
+const singleExits = [WALKOVER, DEFAULTED, RETIRED] as const;
+
+function ordinaryMatch() {
+  const first = opening(SINGLE_ELIMINATION);
+  const sides = engine
+    .allDrawMatchUps({ drawId, inContext: true })
+    .matchUps!.find((match) => match.matchUpId === first.matchUpId)!.sides!;
+  expect(sides.filter((side) => side.participantId)).toHaveLength(2);
+  return first;
+}
+
+const resultFields = ['score', 'winningSide', 'matchUpFormat'] as const;
+
+function seedUnsetFields(target: MatchUp) {
+  Object.assign(target, { score: target.score, matchUpFormat: undefined, winningSide: target.winningSide });
+  const raw = stored(target.matchUpId);
+  for (const field of resultFields) expect(Object.hasOwn(raw, field), field).toBe(true);
+  expect(raw.matchUpFormat).toBeUndefined();
+}
+
+function expectUnscored(target: MatchUp, winner?: number) {
+  const raw = stored(target.matchUpId);
+  expect(Object.hasOwn(raw, 'score')).toBe(false);
+  expect(Object.hasOwn(raw, 'matchUpFormat')).toBe(false);
+  expect(Object.hasOwn(raw, 'winningSide')).toBe(winner !== undefined);
+  expect(raw.winningSide).toBe(winner);
+}
+
+function expectAdvanced(source: MatchUp, winningSide: 1 | 2) {
+  expect(source.winningSide).toBe(winningSide);
+  const position = source.drawPositions![winningSide - 1];
+  expect(position).toBeDefined();
+  expect(stored(source.winnerMatchUpId!).drawPositions?.filter(Boolean)).toStrictEqual([position]);
+}
+
+for (const writer of ['native', 'old'] as const) {
+  describe.each(singleExits)(`${writer} writes an ordinary %s with both players present`, (matchUpStatus) => {
+    it.each(['dialog', 'omitted', 'strings'] as const)('advances the winner without a score key for %s', (input) => {
+      const first = ordinaryMatch();
+      expect(Object.hasOwn(first, 'score')).toBe(false);
+      const { score, ...award } = toEngineOutcome({ matchUpStatus, winningSide: 2 });
+      expect(score).toStrictEqual({ sets: [] });
+      const outcome = {
+        dialog: { ...award, score },
+        omitted: award,
+        strings: { ...award, score: { ...resetStrings } },
+      }[input];
+      const check = watchWriter(writer);
+      const written = apply(first.matchUpId, outcome);
+      check();
+      expect(written.matchUpStatus).toBe(matchUpStatus);
+      expect(Object.hasOwn(written, 'score')).toBe(false);
+      expectAdvanced(written, 2);
+    });
+
+    it('drops inherited undefined keys and writes the new winner', () => {
+      const first = ordinaryMatch();
+      seedUnsetFields(first);
+      const check = watchWriter(writer);
+      const written = apply(first.matchUpId, toEngineOutcome({ matchUpStatus, winningSide: 1 }));
+      check();
+      expect(written.matchUpStatus).toBe(matchUpStatus);
+      expectUnscored(written, 1);
+      expectAdvanced(written, 1);
+    });
+
+    it('receives 3–1 on an unplayed match and discards the games only for a walkover', () => {
+      const first = ordinaryMatch();
+      expect(Object.hasOwn(first, 'score')).toBe(false);
+      const sets = [{ setNumber: 1, side1Score: 3, side2Score: 1 }];
+      const outcome = toEngineOutcome({ matchUpStatus, winningSide: 1, sets: structuredClone(sets) });
+      const check = watchWriter(writer);
+      const written = apply(first.matchUpId, outcome);
+      check();
+      expect(written.matchUpStatus).toBe(matchUpStatus);
+      expectAdvanced(written, 1);
+      if (matchUpStatus === WALKOVER) expect(Object.hasOwn(written, 'score')).toBe(false);
+      else expect(written.score).toStrictEqual({ sets, scoreStringSide1: '3-1', scoreStringSide2: '1-3' });
+    });
+
+    it.each(['empty', 'omitted'] as const)('changes IN_PROGRESS at 3–1 with the score %s', (input) => {
+      const target = played(IN_PROGRESS);
+      const before = structuredClone(target.score);
+      const { score, ...award } = toEngineOutcome({ matchUpStatus, winningSide: 1 });
+      expect(score).toStrictEqual({ sets: [] });
+      expect(Object.hasOwn(award, 'score')).toBe(false);
+      const check = watchWriter(writer);
+      const written = apply(target.matchUpId, input === 'empty' ? { ...award, score } : award);
+      check();
+      expect(written.matchUpStatus).toBe(matchUpStatus);
+      expectAdvanced(written, 1);
+      const expected = input === 'empty' ? dialogEmpty : before;
+      expect(Object.hasOwn(written, 'score')).toBe(true);
+      expect(written.score).toStrictEqual(matchUpStatus === WALKOVER ? resetStrings : expected);
+    });
+  });
+
+  it.each([SINGLE_ELIMINATION, TEAM] as const)(
+    `${writer} sends 3–1 with a new %s double default and keeps it only on the line`,
+    (draw) => {
+      const { target } = targetFor(draw, DOUBLE_DEFAULT);
+      expect(Object.hasOwn(target, 'score')).toBe(false);
+      const sets = [{ setNumber: 1, side1Score: 3, side2Score: 1 }];
+      const outcome = toEngineOutcome({ matchUpStatus: DOUBLE_DEFAULT, sets: structuredClone(sets) });
+      const check = watchWriter(writer);
+      const written = apply(target.matchUpId, outcome);
+      check();
+      expect(written.matchUpStatus).toBe(DOUBLE_DEFAULT);
+      expect(Object.hasOwn(written, 'winningSide')).toBe(false);
+      if (draw === TEAM)
+        expect(written.score).toStrictEqual({ sets, scoreStringSide1: '3-1', scoreStringSide2: '1-3' });
+      else expect(Object.hasOwn(written, 'score')).toBe(false);
+    },
+  );
+
+  it.each([DEFAULTED, RETIRED] as const)(`${writer} keeps an older blank intact on %s`, (matchUpStatus) => {
+    const first = ordinaryMatch();
+    const blank = { ...resetStrings, sets: undefined };
+    first.score = { ...blank };
+    seedUnsetFields(first);
+    const check = watchWriter(writer);
+    const written = apply(first.matchUpId, toEngineOutcome({ matchUpStatus, winningSide: 2 }));
+    check();
+    expect(written.matchUpStatus).toBe(matchUpStatus);
+    expect(written.score).toStrictEqual(blank);
+    expect(Object.hasOwn(written, 'matchUpFormat')).toBe(false);
+    expectAdvanced(written, 2);
+  });
+
+  it(`${writer} repeats an unscored walkover after the winner has played on`, () => {
+    const first = ordinaryMatch();
+    const main = storedDraw().structures!.find((s) => s.structureName === 'Main')!;
+    const second = matchUpsOf(main)!.find(
+      (m) => m.matchUpId !== first.matchUpId && m.winnerMatchUpId === first.winnerMatchUpId,
+    )!;
+    const award = { matchUpStatus: WALKOVER, winningSide: 1 } as const;
+    const written = apply(first.matchUpId, award);
+    expect(Object.hasOwn(written, 'score')).toBe(false);
+    apply(second.matchUpId, { winningSide: 1 });
+    const next = apply(first.winnerMatchUpId!, { winningSide: 1 });
+    const positions = structuredClone(next.drawPositions);
+    seedUnsetFields(stored(first.matchUpId));
+    const check = watchWriter(writer);
+    const repeated = apply(first.matchUpId, toEngineOutcome(award));
+    check();
+    expect(repeated.matchUpStatus).toBe(WALKOVER);
+    expectUnscored(repeated, 1);
+    expect(stored(next.matchUpId)).toMatchObject({
+      matchUpStatus: COMPLETED,
+      winningSide: 1,
+      drawPositions: positions,
+    });
+  });
+
+  it.each([SINGLE_ELIMINATION, TEAM] as const)(
+    `${writer} discards submitted points on an unplayed %s walkover without storing a blank`,
+    (draw) => {
+      const { target, winningSide } = targetFor(draw, WALKOVER);
+      seedUnsetFields(target);
+      const outcome = toEngineOutcome({ matchUpStatus: WALKOVER, winningSide });
+      const score = { ...outcome.score, side1PointScore: 0, side2PointScore: '15' };
+      const check = watchWriter(writer);
+      const written = apply(target.matchUpId, { ...outcome, score });
+      check();
+      expect(written.matchUpStatus).toBe(WALKOVER);
+      expectUnscored(written, draw === TEAM ? winningSide : undefined);
+    },
+  );
+
+  it(`${writer} records a TEAM retirement without a line score and still counts the win`, () => {
+    const dual = opening(TEAM, 'matchUpValue');
+    const line = dual.tieMatchUps![0];
+    seedUnsetFields(line);
+    const check = watchWriter(writer);
+    const written = apply(line.matchUpId, toEngineOutcome({ matchUpStatus: RETIRED, winningSide: 1 }));
+    check();
+    expect(written.matchUpStatus).toBe(RETIRED);
+    expectUnscored(written, 1);
+    tally(dual, 1, 0);
+  });
+
+  it(`${writer} removes unset fields when an unscored walkover decides the dual`, () => {
+    const dual = opening(TEAM, 'matchUpValue');
+    const [first, second, third] = dual.tieMatchUps!;
+    apply(first.matchUpId, twoSets());
+    apply(second.matchUpId, twoSets(2));
+    tally(dual, 1, 1);
+    seedUnsetFields(stored(third.matchUpId));
+    const check = watchWriter(writer);
+    const line = apply(third.matchUpId, toEngineOutcome({ matchUpStatus: WALKOVER, winningSide: 1 }));
+    check();
+    expect(line.matchUpStatus).toBe(WALKOVER);
+    expectUnscored(line, 1);
+    tally(dual, 2, 1, 1);
+  });
+
+  describe.each([COMPLETED, IN_PROGRESS] as const)(`${writer} changes %s to a double walkover`, (prior) => {
+    it.each(['dialog', 'omitted'] as const)('leaves the unscored source without a score key for %s', (input) => {
+      const first = ordinaryMatch();
+      const target = apply(first.matchUpId, prior === COMPLETED ? { winningSide: 1 } : { matchUpStatus: prior });
+      expect(target.matchUpStatus).toBe(prior);
+      expect(Object.hasOwn(target, 'score')).toBe(false);
+      if (prior === COMPLETED) expectAdvanced(target, 1);
+      seedUnsetFields(target);
+      const { score, ...exit } = toEngineOutcome({ matchUpStatus: DOUBLE_WALKOVER });
+      const check = watchWriter(writer);
+      const written = apply(first.matchUpId, input === 'dialog' ? { ...exit, score } : exit);
+      check();
+      expect(written.matchUpStatus).toBe(DOUBLE_WALKOVER);
+      expectUnscored(written);
+      const next = stored(first.winnerMatchUpId!);
+      expect(next.matchUpStatus).toBe(WALKOVER);
+      expect(next.drawPositions?.filter(Boolean) ?? []).toStrictEqual([]);
+      expect(Object.values(next.sideExitProvenance ?? {})).toEqual([
+        expect.objectContaining({ sourceMatchUpId: first.matchUpId, previousMatchUpStatus: DOUBLE_WALKOVER }),
+      ]);
+    });
+
+    it('still resets a real score', () => {
+      const { matchUpId } = played(prior);
+      const check = watchWriter(writer);
+      const written = apply(matchUpId, toEngineOutcome({ matchUpStatus: DOUBLE_WALKOVER }));
+      check();
+      expect(written.matchUpStatus).toBe(DOUBLE_WALKOVER);
+      expect(Object.hasOwn(written, 'winningSide')).toBe(false);
+      expect(written.score).toStrictEqual(resetStrings);
+    });
+  });
+}
 
 function twoSets(winningSide = 1) {
   const side1Score = winningSide === 1 ? 6 : 4;

@@ -46,6 +46,7 @@ export function resultOps(
       ...(returnsQualifierRemoved ? { returnsQualifierRemoved } : {}),
       matchUpId,
       ...(write.resetsScore ? { resetsScore: true as const } : {}),
+      ...(write.omitsScore ? { omitUndefinedResultKeys: 'keepScore' as const } : {}),
       ...(write.removesWinningSide ? { removesWinningSide: true as const } : {}),
       ...(ensuredSides ? { ensuredSides } : {}),
       ...(disableAutoCalc === undefined ? {} : { disableAutoCalc }),

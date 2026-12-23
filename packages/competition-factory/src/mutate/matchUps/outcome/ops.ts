@@ -69,7 +69,8 @@ import type {
 export type OutcomeOp =
   | {
       op: 'setMatchUpResult';
-      omitUndefinedResultKeys?: true;
+      /** A skipped score write only drops unset fields. It must leave an older score object intact. */
+      omitUndefinedResultKeys?: true | 'keepScore';
       /**
        * v1 gives this result its scored time in its last pass (`reconcileScoredTimes`), after the origin written beside
        * it: the time lands at the matchUp's stamp
@@ -639,9 +640,10 @@ export function stampedIn(drawDefinition: DrawDefinition | undefined, stamped: W
 
 // A saved result can still carry the old reset fixture. Replace its score
 // locally: an untouched receiver may share that very same object.
-function omitUndefinedResultKeys(matchUp: MatchUp) {
+function omitUndefinedResultKeys(matchUp: MatchUp, keepScore = false) {
   omitUnsetResultFields(matchUp);
   if (matchUp.sideExitProvenance === undefined) delete matchUp.sideExitProvenance;
+  if (keepScore) return;
   const score = matchUp.score;
   if (score && Object.hasOwn(score, 'sets') && score.sets === undefined) {
     const { sets: _sets, ...value } = score;
@@ -901,7 +903,7 @@ function foldMatchUpWrite(
     )
       applyResultScoredTime(matchUp, context);
   }
-  if (op.omitUndefinedResultKeys) omitUndefinedResultKeys(matchUp);
+  if (op.omitUndefinedResultKeys) omitUndefinedResultKeys(matchUp, op.omitUndefinedResultKeys === 'keepScore');
   return {};
 }
 
