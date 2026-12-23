@@ -1,5 +1,10 @@
 import { getDrawMatchUps, observeMutation, clearOutcome } from '@Tests/testHarness/exitPropagation/transitions';
-import { getDrawDefinition, projectDraw, projectRoundTrip } from '@Tests/testHarness/exitPropagation/transitions';
+import {
+  checkIntegrity,
+  getDrawDefinition,
+  projectDraw,
+  projectRoundTrip,
+} from '@Tests/testHarness/exitPropagation/transitions';
 import { prepareDraw } from '@Tests/testHarness/exitPropagation/sweep';
 import { POLICY_TYPE_PROGRESSION } from '@Constants/policyConstants';
 import { setSubscriptions } from '@Global/state/globalState';
@@ -137,4 +142,6 @@ it('clearing a carry through a BYE restores the independent pending exit and its
   expect(reservation.drawPositions.filter(Boolean)).toEqual([2]);
   expect(reservation.winningSide).toBeUndefined();
   expect(projectRoundTrip(getDrawDefinition(drawId))).toStrictEqual(beforeEntry);
+  expect(cleared.invariantViolations).toEqual([]);
+  expect(checkIntegrity(drawId, matchUpId)).toEqual([]);
 });
