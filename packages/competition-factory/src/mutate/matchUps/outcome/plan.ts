@@ -658,7 +658,41 @@ function repeatsAward({ view, request, write }: PlanArgs) {
   );
 }
 
+// A double exit beside a feed BYE can close both links out of the final.
+// Replacing it must first release the rematch reservation it produced.
+function reopenedFinalClaims({ view, request, drawDefinition }: PlanArgs) {
+  if (
+    !view.draw.propagatesByeOnDoubleExit ||
+    view.targets.loserMatchUpId ||
+    view.activeDownstream ||
+    view.group ||
+    !isDoubleExit(view.existing.matchUpStatus)
+  )
+    return;
+  const feed = indexed(view, view.targets.winnerMatchUpId);
+  const final = indexed(view, feed?.winnerMatchUpId);
+  const rematch = indexed(view, final?.winnerMatchUpId);
+  if (
+    feed?.matchUpStatus !== BYE ||
+    !final ||
+    !isDoubleExit(final.matchUpStatus) ||
+    !rematch ||
+    final.loserMatchUpId !== rematch.matchUpId ||
+    rematch.matchUpStatus !== BYE
+  )
+    return;
+  const { ops, reannounced } = unwoundOps(view, request, CLEAR_SCORE, drawDefinition);
+  if (!ops.some((op) => op.op === 'clearMatchUpBye' && op.matchUpId === rematch.matchUpId)) return;
+  // Only the independent exit at the final survives. Its receipt and
+  // pending award are already in the unwind, ready for the new winner.
+  const [kept, other] = reannounced;
+  if (other || kept?.op !== 'setMatchUpResult' || kept.matchUpId !== final.matchUpId) return;
+  return enteredPastConvergence(ops, reannounced);
+}
+
 function previousClaims(args: PlanArgs) {
+  const reopened = reopenedFinalClaims(args);
+  if (reopened) return reopened;
   const { view, request } = args;
   const carry = carryOf(args);
   const reason = resultRemovalReason(view, carry);

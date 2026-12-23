@@ -631,6 +631,53 @@ for (const propagateExitStatus of [true, false]) {
   });
 }
 
+// The second double exit really closes both routes. Correcting that entry
+// must take its BYE back before the only finalist can be placed.
+for (const propagateExitStatus of [true, false]) {
+  it.each([DOUBLE_WALKOVER, DOUBLE_DEFAULT])(
+    `withdraws the rematch BYE on a Backdraw %s correction with propagation ${propagateExitStatus}`,
+    (matchUpStatus) => {
+      const config = {
+        drawType: DOUBLE_ELIMINATION,
+        drawSize: 8,
+        participantsCount: 8,
+        seed: 7000049,
+        propagateExitStatus,
+      };
+      expect(prepareDraw(config, drawId)).toBe(true);
+      const play = (round: number, position: number, outcome: object) => {
+        const matchUpId = at('Backdraw', round, position).matchUpId;
+        const result = engine.setMatchUpStatus({ drawId, matchUpId, outcome, propagateExitStatus });
+        expect(result.success, JSON.stringify(result.error)).toBe(true);
+      };
+      for (const position of [1, 2, 3, 4])
+        enter(position === 3 ? { matchUpStatus } : won(1), propagateExitStatus, 1, position);
+      enter(won(1), propagateExitStatus, 2);
+      enter({ matchUpStatus }, propagateExitStatus);
+      play(1, 2, won(1));
+      play(2, 1, won(1));
+      decider(TO_BE_PLAYED);
+      const pending = structuredClone(storedRecord());
+      const single = matchUpStatus === DOUBLE_DEFAULT ? DEFAULTED : WALKOVER;
+      const result = { matchUpStatus: single, winningSide: 1 };
+      const check = nativeWrites();
+      play(3, 1, result);
+      const direct = withoutTimes(storedRecord());
+      const champion = positionAssignmentsOf(structure('Decider'))![0].participantId;
+      expect(champion).toBeDefined();
+      decider(DEAD_RUBBER, [champion, undefined]);
+      expect(engine.setState(pending, false).success).toBe(true);
+      play(3, 1, { matchUpStatus });
+      expect(at('Decider', 1).matchUpStatus).toBe(BYE);
+      expect(positionAssignmentsOf(structure('Decider'))![0].byeFromPropagation).toBe(true);
+      play(3, 1, result);
+      check();
+      decider(DEAD_RUBBER, [champion, undefined]);
+      expect(withoutTimes(storedRecord())).toStrictEqual(direct);
+    },
+  );
+}
+
 function openBackdraw(propagateBye: boolean) {
   const config = {
     drawType: DOUBLE_ELIMINATION,
