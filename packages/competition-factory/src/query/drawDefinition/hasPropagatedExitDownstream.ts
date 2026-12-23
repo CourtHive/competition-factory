@@ -1,4 +1,5 @@
 import { carriedExitStatus, exitCarriedFrom } from '@Helpers/drawTopology/sideExitProvenance';
+import { isClearOutcome } from '@Query/matchUp/isClearOutcome';
 import { decorateResult } from '@Functions/global/decorateResult';
 import { isDoubleExit, isExit } from '@Validators/isExit';
 import type { HydratedMatchUp } from '@Types/hydrated';
@@ -92,12 +93,12 @@ export function hasPropagatedExitDownstream(params: {
   );
 
   // A fed loser who took a pending award supplied only its winning seat.
-  // The other link supplied the exit through a double exit or a BYE. That exit stays.
+  // The other feeder supplied the exit directly or through a BYE. That exit stays.
   // The activity walk still refuses any result played beyond the award.
   if (
     hasLoserMatchUpUpstreamWOMatches &&
     isLoserMatchUpWO &&
-    tookIndependentAward(targetData.matchUp, loserMatchUp, matchUpsMap?.drawMatchUps)
+    independentAward(targetData.matchUp, loserMatchUp, matchUpsMap?.drawMatchUps)
   )
     return false;
 
@@ -112,13 +113,22 @@ export function hasPropagatedExitDownstream(params: {
   );
 }
 
-function tookIndependentAward(source?: HydratedMatchUp, target?: HydratedMatchUp, matches?: MatchUp[]): boolean {
-  if (!source?.winningSide || !target?.winningSide) return false;
-  const losingSide = 3 - source.winningSide;
-  const loser = source.sides?.find((side) => side.sideNumber === losingSide)?.participantId;
-  const winner = target.sides?.find((side) => side.sideNumber === target.winningSide)?.participantId;
-  if (!loser || winner !== loser) return false;
+function independentAward(source?: HydratedMatchUp, target?: HydratedMatchUp, matches?: MatchUp[]): boolean {
+  if (!source || !target) return false;
+  // A repeated clear can arrive before anyone has taken the award. It has
+  // neither a loser to withdraw nor a winning seat to identify.
+  const pending = !target.winningSide && isClearOutcome(source);
+  if (!pending && !tookIndependentAward(source, target)) return false;
   return !!matches?.some((feeder) => {
+    // When the losing seat took an independent award, clearing its feeder
+    // leaves the other feeder's exit pending. An exit already passed on by
+    // the award's own loser link still needs to be withdrawn there first.
+    if (isExit(feeder.matchUpStatus) && feeder.loserMatchUpId === target.matchUpId) {
+      if (!exitCarriedFrom({ matchUp: target, sourceMatchUpId: feeder.matchUpId })) return false;
+      const onward = target.loserMatchUpId && matches?.find((m) => m.matchUpId === target.loserMatchUpId);
+      return !onward || !exitCarriedFrom({ matchUp: onward, sourceMatchUpId: target.matchUpId });
+    }
+    if (pending) return false;
     // Either link can carry a double exit directly into this seat.
     if (isDoubleExit(feeder.matchUpStatus)) {
       return (
@@ -139,4 +149,12 @@ function tookIndependentAward(source?: HydratedMatchUp, target?: HydratedMatchUp
       )
     );
   });
+}
+
+function tookIndependentAward(source: HydratedMatchUp, target: HydratedMatchUp): boolean {
+  if (!source.winningSide || !target.winningSide) return false;
+  const losingSide = 3 - source.winningSide;
+  const loser = source.sides?.find((side) => side.sideNumber === losingSide)?.participantId;
+  const winner = target.sides?.find((side) => side.sideNumber === target.winningSide)?.participantId;
+  return !!loser && winner === loser;
 }
