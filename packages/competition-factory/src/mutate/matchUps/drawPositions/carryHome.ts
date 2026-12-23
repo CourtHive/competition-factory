@@ -1,11 +1,11 @@
+import { matchUpsOf, positionAssignmentsOf } from '@Helpers/drawTopology/structureMembers';
 import { directLoserSeat, keyDirectLoserReceipt } from '@Query/matchUps/exitReceiptSides';
+import { getDrawPositionSideNumber } from '@Query/matchUps/getDrawPositionSides';
 import { keyWinnerFeederReceipt } from '@Helpers/drawTopology/feederReceipts';
+import { carriedExitStatus } from '@Helpers/drawTopology/sideExitProvenance';
+import { storedSideReceipts } from '@Query/matchUps/structuralIndex';
 import { getAllDrawMatchUps } from '@Query/matchUps/drawMatchUps';
 import { positionTargets } from '@Query/matchUp/positionTargets';
-import { matchUpsOf, positionAssignmentsOf } from '@Helpers/drawTopology/structureMembers';
-import { storedSideReceipts } from '@Query/matchUps/structuralIndex';
-import { getDrawPositionSideNumber } from '@Query/matchUps/getDrawPositionSides';
-import { carriedExitStatus } from '@Helpers/drawTopology/sideExitProvenance';
 import { getMatchUpsMap } from '@Query/matchUps/getMatchUpsMap';
 import { isAnyExit, isDoubleExit } from '@Validators/isExit';
 import { seatedIn } from './awardStands';
@@ -115,7 +115,9 @@ export function bringCarryHome({
   const home = matchUps
     .filter((m) => (m.roundNumber ?? 0) < (from.roundNumber ?? 0) && m.drawPositions?.includes(drawPosition))
     .sort((a, b) => (b.roundNumber ?? 0) - (a.roundNumber ?? 0))[0];
-  if (!home) return;
+  // Winner and loser can meet again in a linked final. Back in their original match the loser
+  // produced this exit and has no incoming receipt for it.
+  if (!home || home.matchUpId === source.matchUpId) return;
   const homeSide = getDrawPositionSideNumber({
     matchUp: { ...home, sides: undefined },
     drawPosition,
