@@ -1,11 +1,10 @@
 import { expectPlayedParity, playCall, prepareCall } from '@Tests/testHarness/outcome/recordedCallHarness';
-import { storedGraph, storedRecord } from '@Tests/testHarness/outcome/objectGraph';
+import { storedRecord } from '@Tests/testHarness/outcome/objectGraph';
 import * as stateWriter from '@Mutate/matchUps/matchUpStatus/setMatchUpState';
 import { drawInvariants } from '@Tests/testHarness/outcome/drawInvariants';
 import * as replacement from '@Mutate/matchUps/outcome/plan/awardedWinner';
 import * as recording from '@Mutate/matchUps/outcome/plan/recordedCall';
 import { setSubscriptions } from '@Global/state/globalState';
-import { canonicalJson } from '@Tools/canonicalJson';
 import { afterEach, expect, it, vi } from 'vitest';
 import engine from '@Engines/syncEngine';
 import { setClock } from '@Tools/clock';
@@ -62,13 +61,9 @@ function prepare(scenario: Scenario, correction: Step) {
   return { drawId: 'd', matchUpId: findTarget(correction.target), outcome: correction.outcome, ...correction.params };
 }
 
-// The control's reset of the old award and Decider creates exactly two
-// empty scores. Describe the expected record without them, including
-// those same matchUps in subscriber payloads. Keep strict alias parity.
-function reopenedFinal(control: ReturnType<typeof playCall>, round: number) {
+function expectReopenedFinal(round: number) {
   const expected = storedRecord();
   const structures = expected.events![0].drawDefinitions![0].structures!;
-  const ids = new Set<string>();
   for (const [name, level] of [
     ['Main', round + 1],
     ['Decider', 1],
@@ -76,25 +71,8 @@ function reopenedFinal(control: ReturnType<typeof playCall>, round: number) {
     const structure = structures.find((s) => s.structureName === name);
     if (!structure || !('matchUps' in structure)) throw Error('Expected ' + name);
     const match = structure.matchUps!.find((m) => m.roundNumber === level && m.roundPosition === 1)!;
-    expect(match.score).toStrictEqual({ scoreStringSide1: '', scoreStringSide2: '' });
-    ids.add(match.matchUpId);
-    delete match.score;
+    expect(Object.hasOwn(match, 'score')).toBe(false);
   }
-  const notices = control.notices.map((item) => {
-    const at = item.indexOf(' ');
-    const topic = item.slice(0, at);
-    const payload = JSON.parse(item.slice(at + 1), function (key, value) {
-      if (key === 'score' && ids.has(this.matchUpId)) {
-        expect(value).toStrictEqual(
-          topic === topicConstants.UPDATE_INCONTEXT_MATCHUP ? {} : { scoreStringSide1: '', scoreStringSide2: '' },
-        );
-        return undefined;
-      }
-      return value;
-    });
-    return item.slice(0, at + 1) + canonicalJson(payload);
-  });
-  return { ...control, record: canonicalJson(expected), graph: storedGraph(control.result), notices };
 }
 
 function check(scenario: Scenario, correction: Step = scenario.steps[0], reopenedRound?: number) {
@@ -108,13 +86,14 @@ function check(scenario: Scenario, correction: Step = scenario.steps[0], reopene
   expect(old.result.success).toBe(true);
   expect(writer).toHaveBeenCalled();
   expect(whole).toHaveReturnedWith(expect.anything());
-  const expected = reopenedRound ? reopenedFinal(old, reopenedRound) : old;
+  if (reopenedRound) expectReopenedFinal(reopenedRound);
   vi.clearAllMocks();
   const actual = playCall(call);
   expect(drawInvariants(storedRecord(), call.prepared)).toEqual([]);
   expect(writer).not.toHaveBeenCalled();
   expect(whole).not.toHaveBeenCalled();
-  expectPlayedParity(ordered(actual), ordered(expected));
+  if (reopenedRound) expectReopenedFinal(reopenedRound);
+  expectPlayedParity(ordered(actual), ordered(old));
 }
 
 it.each(UNWOUND_CONVERGENCE)('the two exits now meet at home in %s', (_, scenario) => check(scenario));

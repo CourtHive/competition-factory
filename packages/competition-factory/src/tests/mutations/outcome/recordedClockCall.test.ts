@@ -230,15 +230,13 @@ function direct(
   } finally {
     setCapturedClock(undefined);
   }
-  // Both writers leave the fresh source unscored. Only the receiver
-  // gets a blank on the reference path. Compare every other key.
+  // The source and receiver stay unscored on both writers. Compare the entire graph.
   if (referenceDouble) {
     const matches = matchUpsOf(roots.events![0].drawDefinitions![0].structures![0])!;
     const source = matches.find((match) => match.matchUpId === matchUpId)!;
     const receiver = matches.find((match) => match.matchUpId === source.winnerMatchUpId)!;
     expect(Object.hasOwn(source, 'score')).toBe(false);
-    expect(receiver.score).toStrictEqual({ scoreStringSide1: '', scoreStringSide2: '' });
-    delete receiver.score;
+    expect(Object.hasOwn(receiver, 'score')).toBe(false);
   }
   const taken = reads;
   setClock(FIXED);

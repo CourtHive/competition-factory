@@ -9,7 +9,8 @@ import { resultOppositeAByeDetail } from '@Query/matchUp/clearsABye';
 import { checkScoreHasValue } from '@Scoring/analysis/checkScoreHasValue';
 import { validateScore } from '@Scoring/analysis/validateScore';
 import { definedAttributes } from '@Tools/definedAttributes';
-import { chooseRoute, dualWinningSideChange, isClearOutcome } from './route';
+import { chooseRoute, dualWinningSideChange } from './route';
+import { isClearOutcome } from '@Query/matchUp/isClearOutcome';
 import { isDoubleExit, isExit } from '@Validators/isExit';
 
 // constants and types
@@ -161,7 +162,8 @@ function refuseAgainstExisting(request: OutcomeRequest, view: OutcomeView): Refu
   const unreadable = view.unreadableLink;
   if (unreadable) return refuse(21, unreadable.error, { info: unreadable.info, context: unreadable.context });
 
-  if (view.propagatedExitStands && isClearOutcome(request)) return refuse(10, PROPAGATED_EXITS_DOWNSTREAM);
+  if (view.propagatedExitStands && isClearOutcome(request, view.matchUpTieId))
+    return refuse(10, PROPAGATED_EXITS_DOWNSTREAM);
   return undefined;
 }
 

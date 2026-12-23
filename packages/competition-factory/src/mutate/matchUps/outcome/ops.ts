@@ -5,7 +5,10 @@ import { setMatchUpDrawPositions } from '@Mutate/matchUps/drawPositions/setMatch
 import { deleteScheduleAttributes } from '@Mutate/matchUps/schedule/deleteScheduleAttributes';
 import { exchangeMatchUpPositions } from '@Mutate/matchUps/drawPositions/swapWinnerLoser';
 import type { CallStatusReasons } from '@Mutate/matchUps/matchUpStatus/sideStatusCodes';
-import { clearResult, omitUnsetResultFields } from '@Mutate/matchUps/score/clearResult';
+import { clearResult, omitUnsetLineUps, omitUnsetResultFields, removeResult } from '@Mutate/matchUps/score/clearResult';
+import { dropInheritedTieFormat } from '@Mutate/matchUps/score/inheritsTieFormat';
+import { isClearOutcome } from '@Query/matchUp/isClearOutcome';
+import { omitDerivedScore } from './noScoreSubmitted';
 import { setFirstClassOrExtension } from '@Mutate/extensions/setFirstClassOrExtension';
 import { commitAssignedLineUp } from '@Mutate/matchUps/lineUps/commitAssignedLineUp';
 import { getSeatedSideNumber } from '@Mutate/matchUps/lineUps/getSeatedSideNumber';
@@ -76,6 +79,8 @@ export type OutcomeOp =
        * it: the time lands at the matchUp's stamp
        */
       timedAtStamp?: true;
+      /** The submitted call explicitly removes the result. A temporary undecided projection keeps its score. */
+      clearsResult?: true;
       /** The source writer clears the result first: to be played, a blank score, no winner, format or exit origin. */
       resetsScore?: true;
       /** An onward BYE placement creates the own score key before the subsequent result reset. */
@@ -163,6 +168,7 @@ export type OutcomeOp =
        * `tieMatchUpResult`
        */
       ensuredSides?: unknown[];
+      clearsInheritedTieFormat?: true;
       /** a TEAM dual's own call that disables auto-calc (`true`) or enables it (`null`, removed), as v1 stores it */
       disableAutoCalc?: true | null;
       /**
@@ -655,15 +661,7 @@ function omitUndefinedResultKeys(matchUp: MatchUp, keepScore = false) {
 // An undeciding line can update the dual's last scoring time. It
 // leaves the decision, its score and its receipts in place.
 function keepDualDecision(matchUp: MatchUp, context: FoldContext) {
-  // Saved unassigned sides can still hold an own lineUp with no value.
-  // Copy only those sides, as the projection can share them with the draw.
-  if (matchUp.sides?.some((side) => side && side.lineUp === undefined && Object.hasOwn(side, 'lineUp'))) {
-    matchUp.sides = matchUp.sides.map((side) => {
-      if (!side || side.lineUp !== undefined) return side;
-      const { lineUp: _lineUp, ...unassigned } = side;
-      return unassigned;
-    });
-  }
+  omitUnsetLineUps(matchUp);
   if (matchUp.tieFormat === undefined) delete matchUp.tieFormat;
   if (matchUp.schedule?.scoredTime) applyResultScoredTime(matchUp, context);
 }
@@ -679,6 +677,15 @@ function applyExitReceipt(matchUp: MatchUp, op: Extract<OutcomeOp, { op: 'setMat
     clearSideExitProvenance(matchUp);
     delete matchUp.winningSide;
   }
+}
+
+function writeResultScore(matchUp: MatchUp, op: OpOf<'setMatchUpResult'>, own: boolean, bind: boolean) {
+  // A projected withdrawal can temporarily name TO_BE_PLAYED without resetting the games.
+  if (op.clearsResult || (!own && op.resetsScore && isClearOutcome(op))) return removeResult(matchUp);
+  const omit = !own && omitDerivedScore(matchUp.score, op.score);
+  if (op.resetsScore) resetResult(matchUp, op.matchUpStatus, own, omit);
+  if (op.score && !omit) matchUp.score = bind ? op.score : structuredClone(op.score);
+  if (omit && (op.score || op.resetsScore)) omitUnsetResultFields(matchUp);
 }
 
 function setMatchUpResult(matchUp: MatchUp, op: Extract<OutcomeOp, { op: 'setMatchUpResult' }>, context: FoldContext) {
@@ -698,15 +705,16 @@ function setMatchUpResult(matchUp: MatchUp, op: Extract<OutcomeOp, { op: 'setMat
   if (op.dualTally?.sides) matchUp.sides = structuredClone(op.dualTally.sides) as MatchUp['sides'];
   if (op.ensuredSides) matchUp.sides = structuredClone(op.ensuredSides) as MatchUp['sides'];
   if (op.dualTally?.tieFormat) matchUp.tieFormat = structuredClone(op.dualTally.tieFormat) as MatchUp['tieFormat'];
-  if (op.dualTally?.clearsTieFormatId) matchUp.tieFormatId = undefined;
+  if (op.dualTally?.clearsTieFormatId) delete matchUp.tieFormatId;
+  if (op.clearsInheritedTieFormat) dropInheritedTieFormat(matchUp);
   if (op.dualTally?.clearsInitialScore) delete matchUp.score;
   if (op.initializesScore) delete matchUp.score;
-  if (op.resetsScore) resetResult(matchUp, op.matchUpStatus);
-  if (op.score) matchUp.score = ordinary || bindResultInputs ? op.score : structuredClone(op.score);
+  const own = op.statusReasons?.matchUpId === matchUp.matchUpId;
+  writeResultScore(matchUp, op, own, ordinary || !!bindResultInputs);
   matchUp.matchUpStatus = op.matchUpStatus;
   clearOrderOfFinishUnlessCompleted(matchUp);
   if (op.matchUpFormat) matchUp.matchUpFormat = op.matchUpFormat;
-  clearResolvedSideExitProvenance(matchUp);
+  clearResolvedSideExitProvenance(matchUp, own);
   if (op.deletesWinningSide) delete matchUp.winningSide;
   else if (op.winningSide) matchUp.winningSide = op.winningSide;
   else if (op.removesWinningSide) delete matchUp.winningSide;
@@ -718,7 +726,7 @@ function setMatchUpResult(matchUp: MatchUp, op: Extract<OutcomeOp, { op: 'setMat
   else if (bindResultInputs) {
     if (matchUp.winningSide) delete matchUp.winningSide;
   } else if (!op.resetsScore) delete matchUp.winningSide;
-  if (op.statusReasons?.matchUpId === matchUp.matchUpId) writeStatusReasons(matchUp, op.statusReasons);
+  if (op.statusReasons && own) writeStatusReasons(matchUp, op.statusReasons);
   if (op.notes) matchUp.notes = op.notes;
   // The ordinary phased writer applies its time after the arrival notice.
   if (ordinary) return;
@@ -797,10 +805,10 @@ function applyResultScoredTime(
 }
 
 /** The score-reset writer clears the result and rescues the standing format/provenance. */
-function resetResult(matchUp: MatchUp, matchUpStatus: MatchUpStatusUnion): void {
-  const provenance = isAnyExit(matchUpStatus) ? matchUp.sideExitProvenance : undefined;
+function resetResult(matchUp: MatchUp, matchUpStatus: MatchUpStatusUnion, own: boolean, keepUnscored: boolean): void {
+  const provenance = own || isAnyExit(matchUpStatus) ? matchUp.sideExitProvenance : undefined;
   const format = matchUp.matchUpFormat;
-  clearResult(matchUp);
+  clearResult(matchUp, keepUnscored);
   if (provenance) matchUp.sideExitProvenance = provenance;
   if (format) matchUp.matchUpFormat = format;
 }

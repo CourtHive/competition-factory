@@ -43,9 +43,6 @@ import {
  * its line comes out). The list only shrinks; when it is empty, every record the engine writes is free of them.
  */
 const KNOWN: Record<string, string> = {
-  // step 4: TEAM
-  'matchUp.tieFormat': 'step 4',
-  'matchUp.tieFormatId': 'step 4',
   // step 5: position assignments, round robin tallies, position-action telemetry
   'positionAssignment.participantId': 'step 5',
   'tally.ties': 'step 5',

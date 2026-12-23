@@ -221,6 +221,8 @@ export type OutcomeView = {
   };
   /** a TEAM dual's own call: the sides `ensureSideLineUps` writes before its result, present where they change */
   dualSides?: unknown[];
+  /** On a direct clear the dual drops a copy of its parent's format. */
+  clearsInheritedTieFormat?: true;
   /** a TEAM dual under `enableAutoCalc`: the winner its lines project */
   dualProjection?: { projectedWinningSide?: number; score?: OutcomeScore; missingTeams?: boolean };
   /** § 5 rule 1: where direction sends a winner, and who is on each side now */

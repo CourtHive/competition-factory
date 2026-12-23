@@ -5,7 +5,7 @@ import { linesHoldingResults } from '@Mutate/matchUps/score/clearDualLineResults
 import { ensuredDualSides } from '@Mutate/matchUps/lineUps/ensureSideLineUps';
 import { hasPositionalReceipts } from '@Helpers/drawTopology/feederReceipts';
 import { planWinnerLineUp } from '@Mutate/matchUps/lineUps/planWinnerLineUp';
-import { checkScoreHasValue } from '@Scoring/analysis/checkScoreHasValue';
+import { isClearOutcome } from '@Query/matchUp/isClearOutcome';
 import { isDoubleExit, isExit } from '@Validators/isExit';
 import { makeDeepCopy } from '@Tools/makeDeepCopy';
 
@@ -277,9 +277,7 @@ export function clearedLineOps({ request, view, asDual }: PlanArgs, drawDefiniti
     !view.line &&
     !asDual &&
     !request.flags.enableAutoCalc &&
-    request.matchUpStatus === TO_BE_PLAYED &&
-    !request.winningSide &&
-    !checkScoreHasValue({ score: request.score }) &&
+    isClearOutcome(request, view.matchUpTieId) &&
     view.existing.matchUpStatus !== BYE;
   if (!clears) return [];
   return linesHoldingResults(storedDual(drawDefinition, request.matchUpId as string)).flatMap(

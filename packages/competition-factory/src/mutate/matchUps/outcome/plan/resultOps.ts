@@ -1,6 +1,8 @@
+import { isClearOutcome } from '@Query/matchUp/isClearOutcome';
 import { blankScore } from '@Mutate/matchUps/outcome/plan/planShared';
 
 // constants and types
+import { TO_BE_PLAYED } from '@Constants/matchUpStatusConstants';
 import type { MatchUpWrite, OutcomeRequest, OutcomeView } from '../types';
 import type { MatchUpStatusUnion, Score } from '@Types/tournamentTypes';
 import type { OutcomeOp } from '../ops';
@@ -11,8 +13,8 @@ import type { OutcomeOp } from '../ops';
  */
 
 /**
- * the score as v1's write stores it (`applyScoreAndStatus`): blanked, the blank; given, the object as given (point
- * scores and all); neither, the matchUp's own is left where it is
+ * A reset projects an empty score into the group tally. An absent input there would
+ * reuse the previous games. A clear removes the score when writing the match.
  */
 export function writtenScore(request: OutcomeRequest, write: MatchUpWrite): Score | undefined {
   if (write.omitsScore) return undefined;
@@ -39,12 +41,15 @@ export function resultOps(
   disableAutoCalc?: true | null,
   returnsQualifierRemoved?: true,
 ): OutcomeOp[] {
-  const score = writtenScore(request, write);
+  const score = write.resetsScore && write.matchUpStatus === TO_BE_PLAYED ? undefined : writtenScore(request, write);
   return [
     {
       op: 'setMatchUpResult',
       ...(returnsQualifierRemoved ? { returnsQualifierRemoved } : {}),
       matchUpId,
+      ...(matchUpId === request.matchUpId && write.matchUpStatus === TO_BE_PLAYED && isClearOutcome(request)
+        ? { clearsResult: true as const }
+        : {}),
       ...(write.resetsScore ? { resetsScore: true as const } : {}),
       ...(write.omitsScore ? { omitUndefinedResultKeys: 'keepScore' as const } : {}),
       ...(write.removesWinningSide ? { removesWinningSide: true as const } : {}),

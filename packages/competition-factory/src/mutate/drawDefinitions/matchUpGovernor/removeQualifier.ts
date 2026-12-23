@@ -6,11 +6,18 @@ import { decorateResult } from '@Functions/global/decorateResult';
 import { findStructure } from '@Acquire/findStructure';
 
 // constants and types
-import { DrawDefinition, Event, Tournament } from '@Types/tournamentTypes';
+import { DrawDefinition, Event, PositionAssignment, Structure, Tournament } from '@Types/tournamentTypes';
 import { CONTAINER, DRAW } from '@Constants/drawDefinitionConstants';
 import { TO_BE_PLAYED } from '@Constants/matchUpStatusConstants';
 import { HydratedMatchUp } from '@Types/hydrated';
 import { ResultType } from '@Types/factoryTypes';
+
+function clearGroupSeat(structure: Structure | undefined, position: PositionAssignment, participantId: string) {
+  for (const group of structuresOf(structure) ?? []) {
+    const seat = positionAssignmentsOf(group)?.find((assignment) => assignment.drawPosition === position.drawPosition);
+    if (seat?.participantId === participantId) delete seat.participantId;
+  }
+}
 
 type RemoveQualifierArgs = {
   inContextDrawMatchUps: HydratedMatchUp[];
@@ -32,6 +39,7 @@ export function removeQualifier(params: RemoveQualifierArgs): ResultType & { qua
   const previousWinningParticipantId = inContextMatchUp.sides?.find(
     ({ sideNumber }) => sideNumber === inContextMatchUp.winningSide,
   )?.participantId;
+  if (!previousWinningParticipantId) return { qualifierRemoved };
   const mainDrawTargetMatchUp = inContextDrawMatchUps.find(
     (m) =>
       m.structureId === winnerTargetLink.target.structureId &&
@@ -39,7 +47,7 @@ export function removeQualifier(params: RemoveQualifierArgs): ResultType & { qua
       m.sides?.some(({ participantId }) => participantId === previousWinningParticipantId),
   );
   if (mainDrawTargetMatchUp && mainDrawTargetMatchUp.matchUpStatus === TO_BE_PLAYED) {
-    // prevoius winningSide participant was placed in MAIN
+    // The previous winner was placed in MAIN.
     const downstream = getTargetsDownstream({
       matchUpId: mainDrawTargetMatchUp.matchUpId,
       inContextDrawMatchUps,
@@ -57,25 +65,12 @@ export function removeQualifier(params: RemoveQualifierArgs): ResultType & { qua
 
       for (const positionAssignment of positionAssignments ?? []) {
         if (positionAssignment.participantId === previousWinningParticipantId) {
-          positionAssignment.participantId = undefined;
+          delete positionAssignment.participantId;
 
           // update positionAssignments on structure
           if (structure && structure.structureType !== CONTAINER && structure.positionAssignments) {
             structure.positionAssignments = positionAssignments;
-          } else if (structuresOf(structure)) {
-            const assignmentMap = Object.assign(
-              {},
-              ...(positionAssignments ?? []).map((assignment) => ({
-                [assignment.drawPosition]: assignment.participantId,
-              })),
-            );
-
-            for (const subStructure of structuresOf(structure) ?? []) {
-              positionAssignmentsOf(subStructure)?.forEach(
-                (assignment) => (assignment.participantId = assignmentMap[assignment.drawPosition]),
-              );
-            }
-          }
+          } else clearGroupSeat(structure, positionAssignment, previousWinningParticipantId);
 
           modifyPositionAssignmentsNotice({
             tournamentId: params.tournamentRecord?.tournamentId,

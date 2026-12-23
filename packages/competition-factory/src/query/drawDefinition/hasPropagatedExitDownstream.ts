@@ -1,14 +1,13 @@
 import { carriedExitStatus, exitCarriedFrom } from '@Helpers/drawTopology/sideExitProvenance';
+import { isClearOutcome } from '@Query/matchUp/isClearOutcome';
 import { decorateResult } from '@Functions/global/decorateResult';
 import { isDoubleExit, isExit } from '@Validators/isExit';
 import type { HydratedMatchUp } from '@Types/hydrated';
 import type { MatchUpsMap } from '@Types/factoryTypes';
-import type { PositionTargetLinks } from '@Query/matchUp/positionTargets';
 import type { MatchUp } from '@Types/tournamentTypes';
 
 // constants
 import { BYE } from '@Constants/matchUpStatusConstants';
-import { FIRST_MATCHUP } from '@Constants/drawDefinitionConstants';
 import { MISSING_TARGET_LINK } from '@Constants/errorConditionConstants';
 
 /**
@@ -66,9 +65,9 @@ export function hasPropagatedExitDownstream(params: {
   targetData?: {
     targetMatchUps?: { loserMatchUp?: HydratedMatchUp };
     matchUp?: HydratedMatchUp;
-    targetLinks?: PositionTargetLinks;
   };
   matchUpsMap?: Pick<MatchUpsMap, 'drawMatchUps'>;
+  activeDownstream?: boolean;
 }) {
   // relevantLink is passed in iterative calls (see below)
   const { targetData, matchUpsMap } = params;
@@ -94,14 +93,13 @@ export function hasPropagatedExitDownstream(params: {
     (m) => m.loserMatchUpId === loserMatchUp?.matchUpId && isExit(m.matchUpStatus),
   );
 
-  // A first-match loser who took a pending award supplied only its winning seat.
-  // The other link supplied the exit through a double exit or a BYE. That exit stays.
+  // A fed loser who took a pending award supplied only its winning seat.
+  // The other feeder supplied the exit directly or through a BYE. That exit stays.
   // The activity walk still refuses any result played beyond the award.
   if (
     hasLoserMatchUpUpstreamWOMatches &&
     isLoserMatchUpWO &&
-    targetData.targetLinks?.loserTargetLink?.linkCondition === FIRST_MATCHUP &&
-    tookIndependentAward(targetData.matchUp, loserMatchUp, matchUpsMap?.drawMatchUps)
+    independentAward(targetData.matchUp, loserMatchUp, matchUpsMap?.drawMatchUps, params.activeDownstream)
   )
     return false;
 
@@ -116,21 +114,37 @@ export function hasPropagatedExitDownstream(params: {
   );
 }
 
-function tookIndependentAward(source?: HydratedMatchUp, target?: HydratedMatchUp, matches?: MatchUp[]): boolean {
-  if (!source?.winningSide || !target?.winningSide) return false;
-  const losingSide = 3 - source.winningSide;
-  const loser = source.sides?.find((side) => side.sideNumber === losingSide)?.participantId;
-  const winner = target.sides?.find((side) => side.sideNumber === target.winningSide)?.participantId;
-  if (!loser || winner !== loser) return false;
+function independentAward(
+  source?: HydratedMatchUp,
+  target?: HydratedMatchUp,
+  matches?: MatchUp[],
+  activeDownstream?: boolean,
+): boolean {
+  if (!source || !target) return false;
+  // A repeated clear can arrive before anyone has taken the award. It has
+  // neither a loser to withdraw nor a winning seat to identify.
+  const pending = !target.winningSide && isClearOutcome(source);
+  if (!pending && !tookIndependentAward(source, target)) return false;
   return !!matches?.some((feeder) => {
-    if (feeder.winnerMatchUpId !== target.matchUpId) return false;
+    // A single exit stays pending when the loser leaves. If the draw has
+    // moved on, including an exit passed on by this award, the standing
+    // exit still refuses the clear here (row 10), before the activity check.
+    if (isExit(feeder.matchUpStatus) && feeder.loserMatchUpId === target.matchUpId) {
+      return !activeDownstream && exitCarriedFrom({ matchUp: target, sourceMatchUpId: feeder.matchUpId });
+    }
+    if (pending) return false;
+    // Either link can carry a double exit directly into this seat.
     if (isDoubleExit(feeder.matchUpStatus)) {
-      return exitCarriedFrom({ matchUp: target, sourceMatchUpId: feeder.matchUpId });
+      return (
+        (feeder.winnerMatchUpId === target.matchUpId || feeder.loserMatchUpId === target.matchUpId) &&
+        exitCarriedFrom({ matchUp: target, sourceMatchUpId: feeder.matchUpId })
+      );
     }
     // A BYE passes the exit on with its original source. The key at the receiver
     // identifies the link from the BYE, so compare the receipts' sources.
     return (
       feeder.matchUpStatus === BYE &&
+      feeder.winnerMatchUpId === target.matchUpId &&
       Object.values(feeder.sideExitProvenance ?? {}).some(
         (entry) =>
           !!carriedExitStatus(entry) &&
@@ -139,4 +153,12 @@ function tookIndependentAward(source?: HydratedMatchUp, target?: HydratedMatchUp
       )
     );
   });
+}
+
+function tookIndependentAward(source: HydratedMatchUp, target: HydratedMatchUp): boolean {
+  if (!source.winningSide || !target.winningSide) return false;
+  const losingSide = 3 - source.winningSide;
+  const loser = source.sides?.find((side) => side.sideNumber === losingSide)?.participantId;
+  const winner = target.sides?.find((side) => side.sideNumber === target.winningSide)?.participantId;
+  return !!loser && winner === loser;
 }

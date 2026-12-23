@@ -50,8 +50,8 @@ afterEach(() => {
 });
 
 const drawId = 'converged-onward';
-// beside the digests: the matchUps whose blank score only the reference run wrote, and the standing BYEs only it stamped
-const saved = savedExpectations<{ blanks?: string[]; restamped?: string[] }>('plannedConvergedOnward');
+// Keep the IDs of the standing BYEs stamped only by the reference run.
+const saved = savedExpectations<{ restamped?: string[] }>('plannedConvergedOnward');
 afterAll(() => saved.close());
 
 function play(prepared: any, params: any) {
@@ -113,15 +113,19 @@ function generate({ propagatesBye = true, ...drawProfile }: Draw) {
   });
 }
 
-// Only the reference writes resets as two empty strings. Check their exact shape
-// and the missing native key before comparing every other field and notice.
-function checkConvergence(
-  read: ReturnType<typeof play>,
-  own: ReturnType<typeof play>,
-  expected: number,
-  prepared: typeof own.record,
-) {
-  const missing = new Set<string>();
+// No step supplies a score. Both writers leave previously unscored matches unscored.
+function expectNoNewScores(record: ReturnType<typeof play>['record'], prepared: typeof record) {
+  const matches = (r: typeof record) => r!.events![0].drawDefinitions![0].structures!.flatMap((s) => s.matchUps ?? []);
+  const scored = new Set(
+    matches(prepared)
+      .filter((m) => Object.hasOwn(m, 'score'))
+      .map((m) => m.matchUpId),
+  );
+  expect(matches(record).filter((m) => !scored.has(m.matchUpId) && Object.hasOwn(m, 'score'))).toEqual([]);
+}
+
+function checkConvergence(read: ReturnType<typeof play>, own: ReturnType<typeof play>, prepared: typeof own.record) {
+  expectNoNewScores(read.record, prepared);
   const matches = (record: typeof own.record) =>
     record!.events![0].drawDefinitions![0].structures!.flatMap((s) => s.matchUps ?? []);
   const original = new Map(matches(prepared).map((m) => [m.matchUpId, m.updatedAt] as const));
@@ -138,21 +142,10 @@ function checkConvergence(
       unchanged.set(m.matchUpId, after.updatedAt!);
       m.updatedAt = after.updatedAt;
     }
-    if (!m.score || !after || Object.hasOwn(after, 'score')) continue;
-    expect(m.score).toStrictEqual({ scoreStringSide1: '', scoreStringSide2: '' });
-    missing.add(m.matchUpId);
-    delete m.score;
   }
-  expect(missing.size).toBe(expected);
   for (const notice of read.notices) {
     const payloads = JSON.parse(notice[1], (_, value) => {
       if (value?.updatedAt && unchanged.has(value.matchUpId)) value.updatedAt = unchanged.get(value.matchUpId);
-      if (value?.score && missing.has(value.matchUpId)) {
-        // Context notices present the same reset as an empty score object.
-        const context = notice[0] === topicConstants.UPDATE_INCONTEXT_MATCHUP;
-        expect(value.score).toStrictEqual(context ? {} : { scoreStringSide1: '', scoreStringSide2: '' });
-        delete value.score;
-      }
       return value;
     });
     // Only the reference announces that unchanged BYE.
@@ -163,7 +156,6 @@ function checkConvergence(
     notice[1] = JSON.stringify(kept);
   }
   return {
-    ...(missing.size ? { blanks: [...missing].sort((a, b) => a.localeCompare(b, 'en')) } : {}),
     ...(unchanged.size ? { restamped: [...unchanged.keys()].sort((a, b) => a.localeCompare(b, 'en')) } : {}),
   };
 }
@@ -187,35 +179,30 @@ const observed = (run: ReturnType<typeof play>) => ({
 });
 
 /** the call planned, compared with the saved expectation `scenario`: the same record, return and notices */
-function compare(params: any, label: string, blanks: number, scenario: string) {
+function compare(params: any, label: string, scenario: string) {
   const prepared = structuredClone(tournamentEngine.getTournament().tournamentRecord);
   // the reference run, played only when the expectations are saved: the plan withheld, so the call is read off the old
   // writer's run on a copy of the record. What is the old writer's alone is told from a planned run beside it
   const expected = saved.expectation(scenario, () => {
     const read = withoutDoubleExitArrivals(() => withoutWinnerArrivals(() => play(prepared, params)));
     expect(read.recordings, label).toEqual(1);
-    const facts = checkConvergence(read, play(prepared, params), blanks, prepared);
+    const facts = checkConvergence(read, play(prepared, params), prepared);
     return { observed: observed(read), facts };
   });
   expect(expected, label).toBeDefined();
   const facts = expected!.facts;
   const own = play(prepared, params);
   expect(own.result.success, label).toEqual(true);
-  // the planned call holds no score where only the reference wrote a blank one, and its standing BYEs keep their stamp
+  expectNoNewScores(own.record, prepared);
   const matches = (record: typeof own.record) =>
     record!.events![0].drawDefinitions![0].structures!.flatMap((s) => s.matchUps ?? []);
   const original = new Map(matches(prepared).map((m) => [m.matchUpId, m.updatedAt] as const));
   const native = new Map<string, { updatedAt?: string }>(matches(own.record).map((m) => [m.matchUpId, m] as const));
   // A fresh walkover or double exit has no source score on either writer.
-  // Count only the remaining differences and check the source independently.
   if ([WALKOVER, DOUBLE_WALKOVER, DOUBLE_DEFAULT].includes(params.outcome.matchUpStatus)) {
     expect(native.get(params.matchUpId), label).toBeDefined();
     expect(native.get(params.matchUpId), label).not.toHaveProperty('score');
-    expect(facts.blanks ?? [], label).not.toContain(params.matchUpId);
   }
-  expect(facts.blanks?.length ?? 0, label).toBe(blanks);
-  for (const id of facts.blanks ?? [])
-    expect(Object.hasOwn(native.get(id) ?? { score: 0 }, 'score'), label).toBe(false);
   for (const id of facts.restamped ?? []) {
     expect(native.get(id)?.updatedAt, label).toBe(original.get(id));
     expect(native.get(id)?.updatedAt, label).toBeDefined();
@@ -242,14 +229,7 @@ const call = ([structureName, roundNumber, roundPosition, matchUpStatus, winning
 };
 
 /** the steps entered, then the last one compared with each status: its target holds a pending exit, and becomes a double exit */
-function compareMeeting(
-  label: string,
-  draw: Draw,
-  steps: Step[],
-  statuses: string[],
-  target: string,
-  blanks: [number, number],
-) {
+function compareMeeting(label: string, draw: Draw, steps: Step[], statuses: string[], target: string) {
   for (const status of statuses) {
     generate(draw);
     for (const step of steps.slice(0, -1)) expect(tournamentEngine.setMatchUpStatus(call(step)).success).toEqual(true);
@@ -262,7 +242,7 @@ function compareMeeting(
 
     const drawn = `${draw.drawType} ${draw.participantsCount}/${draw.drawSize}${draw.propagatesBye === false ? ' no BYE' : ''}`;
     const scenario = `${label}, ${drawn}, ${target === 'loserMatchUpId' ? 'carried' : 'produced'} ${status}`;
-    compare(params, `${label}: ${status}`, blanks[status === statuses[0] ? 0 : 1], scenario);
+    compare(params, `${label}: ${status}`, scenario);
 
     expect([DOUBLE_WALKOVER, DOUBLE_DEFAULT], label).toContain(at(landingId).matchUpStatus);
     const sentOn = allMatchUps().filter(({ sideExitProvenance }) =>
@@ -273,7 +253,7 @@ function compareMeeting(
 }
 
 // each step entered in turn; the last one's loser carries the exit that meets the pending one
-it.each<[string, Draw, Step[], [number, number]]>([
+it.each<[string, Draw, Step[]]>([
   [
     'past a BYE in a feed round',
     { drawType: DOUBLE_ELIMINATION, drawSize: 8, participantsCount: 8 },
@@ -282,7 +262,6 @@ it.each<[string, Draw, Step[], [number, number]]>([
       [MAIN, 1, 2, WALKOVER, 2],
       [MAIN, 1, 1, WALKOVER, 1],
     ],
-    [1, 1],
   ],
   [
     'past a BYE in a feed round',
@@ -292,7 +271,6 @@ it.each<[string, Draw, Step[], [number, number]]>([
       [MAIN, 1, 4, WALKOVER, 2],
       [MAIN, 1, 3, WALKOVER, 1],
     ],
-    [1, 1],
   ],
   [
     'past a BYE in a feed round',
@@ -302,7 +280,6 @@ it.each<[string, Draw, Step[], [number, number]]>([
       [MAIN, 1, 2, DOUBLE_WALKOVER],
       [MAIN, 1, 3, WALKOVER, 1],
     ],
-    [1, 1],
   ],
   [
     'past a BYE in a feed round',
@@ -312,7 +289,6 @@ it.each<[string, Draw, Step[], [number, number]]>([
       [MAIN, 1, 5, DOUBLE_WALKOVER],
       [MAIN, 1, 3, DEFAULTED, 1],
     ],
-    [2, 2],
   ],
   [
     'past a BYE',
@@ -322,7 +298,6 @@ it.each<[string, Draw, Step[], [number, number]]>([
       [MAIN, 2, 2, DOUBLE_DEFAULT],
       [MAIN, 2, 1, WALKOVER, 1],
     ],
-    [1, 1],
   ],
   [
     'past a BYE',
@@ -337,7 +312,6 @@ it.each<[string, Draw, Step[], [number, number]]>([
       [MAIN, 1, 5, DEFAULTED, 1],
       [MAIN, 2, 3, WALKOVER, 1],
     ],
-    [2, 2],
   ],
   [
     'to a participant waiting',
@@ -348,7 +322,6 @@ it.each<[string, Draw, Step[], [number, number]]>([
       [MAIN, 1, 3, undefined, 1],
       [MAIN, 2, 2, WALKOVER, 2],
     ],
-    [1, 1],
   ],
   [
     'to a participant waiting',
@@ -358,7 +331,6 @@ it.each<[string, Draw, Step[], [number, number]]>([
       [MAIN, 2, 2, undefined, 2],
       [MAIN, 2, 1, WALKOVER, 2],
     ],
-    [1, 1],
   ],
   [
     'to a participant waiting',
@@ -369,7 +341,6 @@ it.each<[string, Draw, Step[], [number, number]]>([
       [MAIN, 1, 3, DEFAULTED, 1],
       [MAIN, 2, 2, DEFAULTED, 2],
     ],
-    [1, 1],
   ],
   [
     'to a participant waiting',
@@ -380,7 +351,6 @@ it.each<[string, Draw, Step[], [number, number]]>([
       [MAIN, 1, 3, undefined, 2],
       [MAIN, 2, 2, WALKOVER, 2],
     ],
-    [2, 1],
   ],
   [
     'the position sent ahead taken back, to a participant waiting',
@@ -393,7 +363,6 @@ it.each<[string, Draw, Step[], [number, number]]>([
       [MAIN, 1, 3, undefined, 2],
       [MAIN, 2, 2, DEFAULTED, 2],
     ],
-    [1, 1],
   ],
   [
     'the position sent ahead taken back, to a participant waiting',
@@ -406,7 +375,6 @@ it.each<[string, Draw, Step[], [number, number]]>([
       [MAIN, 1, 3, WALKOVER, 1],
       [MAIN, 2, 2, WALKOVER, 1],
     ],
-    [1, 1],
   ],
   [
     'the position sent ahead taken back, to a participant waiting',
@@ -419,7 +387,6 @@ it.each<[string, Draw, Step[], [number, number]]>([
       [MAIN, 2, 2, DOUBLE_WALKOVER],
       [MAIN, 2, 1, WALKOVER, 2],
     ],
-    [1, 1],
   ],
   [
     'meeting another pending exit',
@@ -430,7 +397,6 @@ it.each<[string, Draw, Step[], [number, number]]>([
       [MAIN, 1, 2, WALKOVER, 2],
       [MAIN, 2, 1, WALKOVER, 2],
     ],
-    [1, 1],
   ],
   [
     'meeting another pending exit',
@@ -442,16 +408,15 @@ it.each<[string, Draw, Step[], [number, number]]>([
       [MAIN, 1, 4, WALKOVER, 1],
       [MAIN, 2, 2, WALKOVER, 1],
     ],
-    [1, 1],
   ],
-])('a carried exit meets a pending one, and the double exit sends on: %s, %j', (label, draw, steps, blanks) =>
-  compareMeeting(label, draw, steps, [WALKOVER, DEFAULTED], 'loserMatchUpId', blanks),
+])('a carried exit meets a pending one, and the double exit sends on: %s, %j', (label, draw, steps) =>
+  compareMeeting(label, draw, steps, [WALKOVER, DEFAULTED], 'loserMatchUpId'),
 );
 
 const DOUBLE: [string] = [DOUBLE_WALKOVER];
 
 // the first round of the main structure, each matchUp's result in the order entered; the last is the call compared
-it.each<[string, Draw, [roundPosition: number, matchUpStatus?: string, winningSide?: number][], [number, number]]>([
+it.each<[string, Draw, [roundPosition: number, matchUpStatus?: string, winningSide?: number][]]>([
   [
     'to a participant waiting',
     { drawType: FEED_IN_CHAMPIONSHIP_TO_SF, drawSize: 8, participantsCount: 8 },
@@ -461,7 +426,6 @@ it.each<[string, Draw, [roundPosition: number, matchUpStatus?: string, winningSi
       [3, undefined, 2],
       [1, ...DOUBLE],
     ],
-    [1, 1],
   ],
   [
     'to a participant waiting',
@@ -472,7 +436,6 @@ it.each<[string, Draw, [roundPosition: number, matchUpStatus?: string, winningSi
       [2, ...DOUBLE],
       [4, ...DOUBLE],
     ],
-    [1, 1],
   ],
   [
     'to a participant waiting',
@@ -482,7 +445,6 @@ it.each<[string, Draw, [roundPosition: number, matchUpStatus?: string, winningSi
       [2, DOUBLE_DEFAULT],
       [3, ...DOUBLE],
     ],
-    [1, 1],
   ],
   [
     'into another pending exit',
@@ -493,7 +455,6 @@ it.each<[string, Draw, [roundPosition: number, matchUpStatus?: string, winningSi
       [4, ...DOUBLE],
       [3, ...DOUBLE],
     ],
-    [0, 0],
   ],
   [
     'into another pending exit',
@@ -504,7 +465,6 @@ it.each<[string, Draw, [roundPosition: number, matchUpStatus?: string, winningSi
       [2, DOUBLE_DEFAULT],
       [4, ...DOUBLE],
     ],
-    [1, 1],
   ],
   [
     'into another pending exit',
@@ -515,7 +475,6 @@ it.each<[string, Draw, [roundPosition: number, matchUpStatus?: string, winningSi
       [1, ...DOUBLE],
       [4, ...DOUBLE],
     ],
-    [1, 1],
   ],
   [
     'into another pending exit',
@@ -528,15 +487,14 @@ it.each<[string, Draw, [roundPosition: number, matchUpStatus?: string, winningSi
       [5, ...DOUBLE],
       [8, ...DOUBLE],
     ],
-    [3, 2],
   ],
-])('a produced exit meets a pending one, and the double exit sends on: %s, %j', (label, draw, results, blanks) => {
+])('a produced exit meets a pending one, and the double exit sends on: %s, %j', (label, draw, results) => {
   const steps = results.map(([roundPosition, ...result]): Step => [MAIN, 1, roundPosition, ...result]);
-  compareMeeting(label, draw, steps, [DOUBLE_WALKOVER, DOUBLE_DEFAULT], 'winnerMatchUpId', blanks);
+  compareMeeting(label, draw, steps, [DOUBLE_WALKOVER, DOUBLE_DEFAULT], 'winnerMatchUpId');
 });
 
 // with `doubleExitPropagateBye: false` a seat the double exit leaves unfillable holds a pending exit, not a BYE
-it.each<[string, Draw, Step[], [number, number]]>([
+it.each<[string, Draw, Step[]]>([
   [
     'past a BYE in a feed round',
     { drawType: DOUBLE_ELIMINATION, drawSize: 8, participantsCount: 8, propagatesBye: false },
@@ -545,7 +503,6 @@ it.each<[string, Draw, Step[], [number, number]]>([
       [MAIN, 1, 2, DOUBLE_WALKOVER],
       [MAIN, 1, 1, WALKOVER, 2],
     ],
-    [1, 1],
   ],
   [
     'past a BYE in a feed round',
@@ -555,7 +512,6 @@ it.each<[string, Draw, Step[], [number, number]]>([
       [MAIN, 1, 2, DOUBLE_DEFAULT],
       [MAIN, 1, 1, WALKOVER, 1],
     ],
-    [2, 2],
   ],
   [
     'past a BYE in a feed round',
@@ -565,7 +521,6 @@ it.each<[string, Draw, Step[], [number, number]]>([
       [MAIN, 1, 3, WALKOVER, 2],
       [MAIN, 1, 4, DEFAULTED, 2],
     ],
-    [1, 1],
   ],
   [
     'past a BYE in a feed round',
@@ -575,7 +530,6 @@ it.each<[string, Draw, Step[], [number, number]]>([
       [MAIN, 1, 1, DOUBLE_WALKOVER],
       [MAIN, 1, 3, WALKOVER, 2],
     ],
-    [1, 1],
   ],
   [
     'past a BYE',
@@ -584,7 +538,6 @@ it.each<[string, Draw, Step[], [number, number]]>([
       [MAIN, 1, 3, DOUBLE_WALKOVER],
       [MAIN, 2, 1, DEFAULTED, 1],
     ],
-    [0, 0],
   ],
   [
     'past a BYE',
@@ -593,7 +546,6 @@ it.each<[string, Draw, Step[], [number, number]]>([
       [MAIN, 1, 3, DOUBLE_WALKOVER],
       [MAIN, 2, 1, WALKOVER, 2],
     ],
-    [0, 0],
   ],
   [
     'to a participant waiting',
@@ -605,7 +557,6 @@ it.each<[string, Draw, Step[], [number, number]]>([
       [MAIN, 1, 4, DEFAULTED, 2],
       [MAIN, 2, 2, WALKOVER, 2],
     ],
-    [2, 2],
   ],
   [
     'to a participant waiting',
@@ -615,7 +566,6 @@ it.each<[string, Draw, Step[], [number, number]]>([
       [MAIN, 1, 3, undefined, 1],
       [MAIN, 2, 2, WALKOVER, 2],
     ],
-    [1, 0],
   ],
   [
     'to a participant waiting',
@@ -627,15 +577,13 @@ it.each<[string, Draw, Step[], [number, number]]>([
       ['Consolation', 1, 2, undefined, 1],
       [MAIN, 2, 2, WALKOVER, 2],
     ],
-    [1, 0],
   ],
-])('with no BYE propagated, a carried exit meets a pending one: %s, %j', (label, draw, steps, blanks) =>
-  compareMeeting(label, draw, steps, [WALKOVER, DEFAULTED], 'loserMatchUpId', blanks),
+])('with no BYE propagated, a carried exit meets a pending one: %s, %j', (label, draw, steps) =>
+  compareMeeting(label, draw, steps, [WALKOVER, DEFAULTED], 'loserMatchUpId'),
 );
 
 // in all of these the source's own loser also meets a pending exit, and both convergences are written
-// The last pair counts omitted blank scores for DOUBLE_WALKOVER and DOUBLE_DEFAULT.
-it.each<[string, Draw, Step[], [number, number]]>([
+it.each<[string, Draw, Step[]]>([
   [
     'to a participant waiting',
     { drawType: FEED_IN_CHAMPIONSHIP_TO_SF, drawSize: 8, participantsCount: 8, propagatesBye: false },
@@ -645,7 +593,6 @@ it.each<[string, Draw, Step[], [number, number]]>([
       [MAIN, 1, 2, DOUBLE_DEFAULT],
       [MAIN, 1, 1, DOUBLE_DEFAULT],
     ],
-    [4, 2],
   ],
   [
     'to a participant waiting',
@@ -656,7 +603,6 @@ it.each<[string, Draw, Step[], [number, number]]>([
       [MAIN, 1, 2, DOUBLE_WALKOVER],
       [MAIN, 1, 1, DOUBLE_DEFAULT],
     ],
-    [4, 4],
   ],
   [
     'to a participant waiting',
@@ -666,7 +612,6 @@ it.each<[string, Draw, Step[], [number, number]]>([
       [MAIN, 1, 2, DOUBLE_DEFAULT],
       [MAIN, 1, 4, DOUBLE_WALKOVER],
     ],
-    [4, 1],
   ],
   [
     'to a participant waiting',
@@ -677,7 +622,6 @@ it.each<[string, Draw, Step[], [number, number]]>([
       [MAIN, 1, 4, DOUBLE_DEFAULT],
       [MAIN, 1, 1, DOUBLE_WALKOVER],
     ],
-    [2, 2],
   ],
   [
     'to a participant waiting',
@@ -688,7 +632,6 @@ it.each<[string, Draw, Step[], [number, number]]>([
       [MAIN, 1, 5, DOUBLE_DEFAULT],
       [MAIN, 1, 4, DOUBLE_WALKOVER],
     ],
-    [2, 2],
   ],
   [
     'to a participant waiting',
@@ -698,8 +641,7 @@ it.each<[string, Draw, Step[], [number, number]]>([
       [MAIN, 1, 2, DOUBLE_DEFAULT],
       [MAIN, 1, 3, DOUBLE_WALKOVER],
     ],
-    [2, 2],
   ],
-])('with no BYE propagated, a produced exit meets a pending one: %s, %j', (label, draw, steps, blanks) =>
-  compareMeeting(label, draw, steps, [DOUBLE_WALKOVER, DOUBLE_DEFAULT], 'winnerMatchUpId', blanks),
+])('with no BYE propagated, a produced exit meets a pending one: %s, %j', (label, draw, steps) =>
+  compareMeeting(label, draw, steps, [DOUBLE_WALKOVER, DOUBLE_DEFAULT], 'winnerMatchUpId'),
 );

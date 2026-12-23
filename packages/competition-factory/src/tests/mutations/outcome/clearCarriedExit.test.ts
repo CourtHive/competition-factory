@@ -3,13 +3,20 @@ import { matchUpsOf, positionAssignmentsOf } from '@Helpers/drawTopology/structu
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import * as decision from '@Mutate/matchUps/outcome/decide';
 import * as writer from '@Mutate/matchUps/matchUpStatus/setMatchUpState';
+import { isClearOutcome } from '@Query/matchUp/isClearOutcome';
 import { defined } from '@Tests/helpers/defined';
 import mocks from '@Assemblies/engines/mock';
 import engine from '@Engines/syncEngine';
 
-// constants
+// constants and types
+import type { MatchUpOutcome } from '@Types/factoryTypes';
 import { COMPLETED, DEFAULTED, IN_PROGRESS, TO_BE_PLAYED, WALKOVER } from '@Constants/matchUpStatusConstants';
-import { INCOMPATIBLE_MATCHUP_STATUS, PROPAGATED_EXITS_DOWNSTREAM } from '@Constants/errorConditionConstants';
+import {
+  INCOMPATIBLE_MATCHUP_STATUS,
+  INVALID_VALUES,
+  NO_VALID_ACTIONS,
+  PROPAGATED_EXITS_DOWNSTREAM,
+} from '@Constants/errorConditionConstants';
 import { CLEAR_SCORE } from '@Constants/matchUpActionConstants';
 import { COMPASS } from '@Constants/drawDefinitionConstants';
 
@@ -74,7 +81,63 @@ function watch(legacy: boolean) {
   };
 }
 
+const clearInputs: [string, Pick<MatchUpOutcome, 'score' | 'winningSide'>][] = [
+  ['no score', {}],
+  ['undefined score', { score: undefined }],
+  ['undefined winner', { winningSide: undefined }],
+  ['undefined score and winner', { score: undefined, winningSide: undefined }],
+  ['an empty set list', { score: { sets: [] } }],
+  ['two empty strings', { score: { scoreStringSide1: '', scoreStringSide2: '' } }],
+];
+
+it('distinguishes a clear from a score, a winner, an unnamed status and a line of the dual', () => {
+  const matchUpStatus = TO_BE_PLAYED;
+  expect(isClearOutcome({ matchUpStatus, score: { sets: [{ setNumber: 1, side1Score: 3, side2Score: 1 }] } })).toBe(
+    false,
+  );
+  expect(isClearOutcome({ matchUpStatus, score: { side1PointScore: 0 } })).toBe(false);
+  expect(isClearOutcome({ matchUpStatus, winningSide: 1 })).toBe(false);
+  expect(isClearOutcome({ score: { sets: [] } })).toBe(false);
+  for (const [, fields] of clearInputs) {
+    expect(isClearOutcome({ matchUpStatus, ...fields })).toBe(true);
+    expect(isClearOutcome({ matchUpStatus, ...fields }, 'the-dual')).toBe(false);
+  }
+});
+
 describe.each([false, true])('clear a carried exit, force the previous writer %s', (legacy) => {
+  it('keeps the carried result when a request names games or a winner or omits the status', () => {
+    prepare(WALKOVER);
+    const origin = east(1);
+    if (legacy) vi.spyOn(decision, 'decideOutcomeV2').mockReturnValue({});
+    const before = structuredClone(storedRecord());
+    const score = { sets: [{ setNumber: 1, side1Score: 3, side2Score: 1 }] };
+    expect(enter(origin, { matchUpStatus: TO_BE_PLAYED, score }).error).toEqual(INCOMPATIBLE_MATCHUP_STATUS);
+    expect(enter(origin, { matchUpStatus: TO_BE_PLAYED, winningSide: 2 }).error).toEqual(INVALID_VALUES);
+    expect(enter(origin, { score: { sets: [] } }).error).toEqual(NO_VALID_ACTIONS);
+    expect(storedRecord()).toStrictEqual(before);
+  });
+
+  it.each(clearInputs)('agrees with the action for %s', (_, fields) => {
+    prepare(WALKOVER);
+    const origin = east(1);
+    const arrival = east(2);
+    if (legacy) vi.spyOn(decision, 'decideOutcomeV2').mockReturnValue({});
+    const outcome = { matchUpStatus: TO_BE_PLAYED, ...fields };
+    const before = structuredClone(storedRecord());
+    expect(clearAction(arrival)).toBeUndefined();
+    expect(enter(arrival, structuredClone(outcome)).error).toEqual(PROPAGATED_EXITS_DOWNSTREAM);
+    expect(storedRecord()).toStrictEqual(before);
+    const action = defined(clearAction(origin));
+    expect(action.payload).toMatchObject({ outcome: { matchUpStatus: TO_BE_PLAYED } });
+    expect(enter(origin, structuredClone(outcome)).success).toBe(true);
+    for (const target of [match('East', 1, 1), match('West', 1, 1), match('South', 1, 1)]) {
+      expect(target.matchUpStatus).toBe(TO_BE_PLAYED);
+      expect(target.winningSide).toBeUndefined();
+      expect(target.sideExitProvenance).toBeUndefined();
+    }
+    expect(clearAction(arrival)).toBeDefined();
+    expect(enter(arrival, structuredClone(outcome)).success).toBe(true);
+  });
   it.each([WALKOVER, DEFAULTED] as const)('withdraws %s through West and South in source order', (status) => {
     prepare(status);
     const origin = east(1);

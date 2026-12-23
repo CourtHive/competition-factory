@@ -19,8 +19,10 @@ import { projectTeamOutcome } from '@Query/matchUp/tieMatchUpScore/projectTeamOu
 import { setFirstClassOrExtension } from '@Mutate/extensions/setFirstClassOrExtension';
 import { ensureGoesTo, holdGoesTo, type GoesToHold } from '@Query/matchUps/addGoesTo';
 import { updateTieMatchUpScore } from '@Mutate/matchUps/score/updateTieMatchUpScore';
+import { isClearOutcome } from '@Query/matchUp/isClearOutcome';
 import { isMatchUpEventType } from '@Helpers/matchUpEventTypes/isMatchUpEventType';
 import { resolveTieFormat } from '@Query/hierarchical/tieFormats/resolveTieFormat';
+import { clearInheritedTieFormat } from '@Mutate/matchUps/score/inheritsTieFormat';
 import { clearDualLineResults } from '@Mutate/matchUps/score/clearDualLineResults';
 import { collectionChoiceOutcomeRefusal } from '@Query/matchUp/collectionChoice';
 import { swapWinnerLoser } from '@Mutate/matchUps/drawPositions/swapWinnerLoser';
@@ -28,7 +30,6 @@ import { resolveScoringFormat } from '@Query/hierarchical/resolveScoringFormat';
 import { getTargetsDownstream } from '@Query/drawDefinition/isActiveDownstream';
 import { ensureSideLineUps } from '@Mutate/matchUps/lineUps/ensureSideLineUps';
 import { modifyMatchUpScore } from '@Mutate/matchUps/score/modifyMatchUpScore';
-import { isClearOutcome } from '@Mutate/matchUps/outcome/route';
 import { getPositionAssignments } from '@Query/drawDefinition/positionsGetter';
 import { recordedExitReceiptKey } from '@Helpers/drawTopology/feederReceipts';
 import { isDeciderStructure } from '@Query/drawDefinition/deciderStructures';
@@ -181,6 +182,7 @@ type SetMatchUpStateArgs = {
   propagateRetirementAsExit?: boolean;
   /** the call's own reasons, set by `setMatchUpStatus` (`writeStatusReasons`) */
   statusReasons?: CallStatusReasons;
+  clearsResult?: boolean;
   /** set ONLY by engine writers that keep the reasons a matchUp holds — see `attributeRetainedStatusCodes` */
   retainedStatusCodes?: RetainedStatusCodes;
   tournamentRecord?: Tournament;
@@ -267,7 +269,7 @@ export type OutcomeContext = SetMatchUpStateArgs & {
   tieFormat?: TieFormat;
 } & ({ isCollectionMatchUp: true; matchUpTieId: string } | { isCollectionMatchUp?: false });
 
-type TeamPlan = { apply: () => void; refusal?: { error: typeof MISSING_ASSIGNMENTS } };
+type TeamPlan = { apply: (dualClear?: boolean) => void; refusal?: { error: typeof MISSING_ASSIGNMENTS } };
 
 function writeMatchUpState(params: SetMatchUpStateArgs) {
   const stack = 'setMatchUpStatus';
@@ -367,9 +369,9 @@ function writeMatchUpState(params: SetMatchUpStateArgs) {
   }
 
   // the matchUp's targets and what depends on it; a malformed round link in either is the answer
-  const isClearScore = isClearOutcome({ matchUpStatus, score, winningSide });
+  const isClearScore = isClearOutcome({ matchUpStatus, score, winningSide }, matchUpTieId);
   const targets = downstreamOf({
-    clearing: !matchUpTieId && isClearScore,
+    clearing: isClearScore,
     propagatingExit: params.propagatingExit,
     matchUpId: matchUpTieId || matchUpId,
     inContextDrawMatchUps,
@@ -391,14 +393,14 @@ function writeMatchUpState(params: SetMatchUpStateArgs) {
     matchUp,
   });
 
-  const propagatedExitDownStream = hasPropagatedExitDownstream(params);
+  const propagatedExitDownStream = hasPropagatedExitDownstream({ targetData, matchUpsMap, activeDownstream });
 
   if (propagatedExitDownStream && isClearScore) {
     return { error: PROPAGATED_EXITS_DOWNSTREAM };
   }
 
   // read before the dual's auto-calc rewrites the call's winner and score (`handleTeamAutoCalc`)
-  const dualClear = clearsTheDual({ ...params, isTeam, matchUpTieId });
+  const dualClear = isTeam && !params.enableAutoCalc && isClearScore;
 
   let dualWinningSideChange;
   let teamPlan: TeamPlan | undefined;
@@ -959,7 +961,7 @@ function resolveAndApplyOutcome({
   dualWinningSideChange?: boolean;
   teamPlan?: TeamPlan;
   activeDownstream?: boolean;
-  /** a clear of a TEAM dual itself: its lines lose their results with it (`clearsTheDual`) */
+  /** a clear of a TEAM dual itself: its lines lose their results with it */
   dualClear?: boolean;
   isTeam: boolean;
   stack: string;
@@ -1040,13 +1042,15 @@ function resolveAndApplyOutcome({
   }
 
   // the TEAM dual's auto-calc and lineUps, now that nothing before the outcome's own writes can refuse
-  teamPlan?.apply();
+  teamPlan?.apply(dualClear);
 
   // A CLEAR OF A DUAL CLEARS ITS LINES, in the same write and before the dual's own: a dual cleared beside decided
   // lines read as never played, so its source duals could be reset and its teams taken out, leaving those lines
   // decided with nobody on them. A BYE dual has no result to clear (`clearsABye`), and its lines hold none.
-  if (dualClear && matchUp.matchUpStatus !== BYE)
+  if (dualClear && matchUp.matchUpStatus !== BYE) {
     clearDualLineResults({ context: stack, tournamentRecord, drawDefinition, dual: matchUp, event: params.event });
+    clearInheritedTieFormat({ matchUp, drawDefinition, event: params.event, structure: params.structure });
+  }
 
   if (
     allowChangePropagation &&
@@ -1208,32 +1212,6 @@ function downstreamRefusal(params: OutcomeContext, activeDownstream: boolean) {
 }
 
 /**
- * A CLEAR OF A TEAM DUAL ITSELF: the dual's own call (not a line's), naming `TO_BE_PLAYED` with no winner and no score
- * with value, and not turning auto-calc on (that call resumes the tally from the lines, `enableAutoCalc`). Its lines
- * lose their results with the dual's (`clearDualLineResults`), whether the dual is tallied from them or scored by hand.
- */
-function clearsTheDual({
-  enableAutoCalc,
-  matchUpStatus,
-  matchUpTieId,
-  winningSide,
-  isTeam,
-  score,
-}: Pick<SetMatchUpStateArgs, 'enableAutoCalc' | 'matchUpStatus' | 'winningSide' | 'score'> & {
-  matchUpTieId?: string;
-  isTeam: boolean;
-}): boolean {
-  return (
-    isTeam &&
-    !matchUpTieId &&
-    !enableAutoCalc &&
-    matchUpStatus === TO_BE_PLAYED &&
-    !winningSide &&
-    !checkScoreHasValue({ score })
-  );
-}
-
-/**
  * A TEAM dual's auto-calc, DECIDED here and WRITTEN by the returned `apply`.
  *
  * The decision (the projected winningSide, and the refusal to change it under active downstream) reads only the draw.
@@ -1326,7 +1304,7 @@ function handleTeamAutoCalc({
     });
   }
 
-  const apply = () => {
+  const apply = (dualClear?: boolean) => {
     if (disableAutoCalc || enableAutoCalc) {
       setFirstClassOrExtension({
         element: matchUp,
@@ -1337,6 +1315,8 @@ function handleTeamAutoCalc({
     }
     // lines holding no result give the dual no score: the score it held (a hand-entered one, or a blank) is removed
     if (unscored) delete matchUp.score;
+    // Removing a result cannot select players for either team.
+    if (dualClear) return;
     ensureSideLineUps({
       tournamentId: tournamentRecord?.tournamentId,
       inContextDualMatchUp: inContextMatchUp,
@@ -1608,6 +1588,7 @@ function applyMatchUpValues(params: OutcomeContext) {
     const { matchUpTieId, drawDefinition, matchUpsMap } = params;
     const tieMatchUpResult = updateTieMatchUpScore({
       keepsDecision: params.keepsDualDecision,
+      clearsLine: isClearOutcome(params),
       appliedPolicies: params.appliedPolicies,
       matchUpId: matchUpTieId,
       tournamentRecord,

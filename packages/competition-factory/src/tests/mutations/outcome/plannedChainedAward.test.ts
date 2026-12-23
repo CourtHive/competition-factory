@@ -80,7 +80,7 @@ const saved = savedExpectations<{ recordings?: number }>('plannedChainedAward');
 // In OLYMPIC a carried exit meets another pending exit in South.
 // Build the expected graph on a detached copy of the recorded arm. Pin the
 // two recipient IDs so a blank, timestamp or missing notice elsewhere fails.
-function southCrossing(record: Tournament, notices: [string, unknown, string][], prior: string) {
+function southCrossing(record: Tournament, notices: [string, unknown, string][]) {
   const structures = record.events![0].drawDefinitions![0].structures!;
   const south = structures.find((s) => s.structureName === 'South')!;
   const west = structures.find((s) => s.structureName === 'West')!;
@@ -88,11 +88,9 @@ function southCrossing(record: Tournament, notices: [string, unknown, string][],
   const at = (round: number) => south.matchUps!.find((m) => m.roundNumber === round && m.roundPosition === 1)!;
   const first = at(1);
   const final = at(2);
-  const blank = { scoreStringSide1: '', scoreStringSide2: '' };
   const resets = [first, ...(final.matchUpStatus === WALKOVER ? [final] : [])];
   for (const m of resets) {
-    expect(m.score).toStrictEqual(blank);
-    delete m.score;
+    expect(Object.hasOwn(m, 'score')).toBe(false);
   }
   const before = '2026-10-25T00:00:00.000Z';
   const now = '2026-10-25T00:01:00.000Z';
@@ -100,12 +98,7 @@ function southCrossing(record: Tournament, notices: [string, unknown, string][],
   final.schedule!.scoredTime = now;
   for (const notice of notices) {
     const [topic, , json] = notice;
-    const context = topic === topicConstants.UPDATE_INCONTEXT_MATCHUP;
-    let items = JSON.parse(json, (_, value) => {
-      if (value?.score && resets.some((m) => m.matchUpId === value.matchUpId)) {
-        expect(value.score).toStrictEqual(context ? {} : blank);
-        delete value.score;
-      }
+    const items = JSON.parse(json, (_, value) => {
       if (value?.matchUpId === final.matchUpId && value.schedule?.scoredTime === before)
         value.schedule.scoredTime = now;
       return value;
@@ -113,14 +106,6 @@ function southCrossing(record: Tournament, notices: [string, unknown, string][],
     if (topic === topicConstants.MODIFY_DRAW_DEFINITION) {
       expect(items[0].structureId).toBe(west.structureId);
       items[0].structureId = south.structureId;
-    }
-    // Dropping a reset on a standing walkover leaves its visible result unchanged.
-    if (context && prior === WALKOVER) {
-      const kept = items.filter(
-        (item: { inContextMatchUp: { matchUpId: string } }) => item.inContextMatchUp.matchUpId !== final.matchUpId,
-      );
-      expect(kept).toHaveLength(items.length - 1);
-      items = kept;
     }
     notice[2] = JSON.stringify(items);
   }
@@ -145,7 +130,7 @@ function play(prepared: any, params: any, withheld: boolean, southPrior?: string
   const { stack, ...result } = tournamentEngine.setMatchUpStatus(structuredClone(params)) as any;
   planner.withheld = false;
   const copy = southPrior && structuredClone([toBePlayed.score, storedRecord(), result] as const);
-  if (copy) southCrossing(copy[1], notices, southPrior);
+  if (copy) southCrossing(copy[1], notices);
   return {
     record: sortedJson(copy ? copy[1] : tournamentEngine.getTournament().tournamentRecord),
     graph: copy ? objectGraph(copy) : storedGraph(result),

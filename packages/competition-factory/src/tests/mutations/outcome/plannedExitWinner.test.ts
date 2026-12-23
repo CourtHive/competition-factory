@@ -1,13 +1,11 @@
 import { expectPlayedParity, playCall, prepareCall } from '@Tests/testHarness/outcome/recordedCallHarness';
-import { objectGraph, storedRecord } from '@Tests/testHarness/outcome/objectGraph';
+import { storedRecord } from '@Tests/testHarness/outcome/objectGraph';
 import * as stateWriter from '@Mutate/matchUps/matchUpStatus/setMatchUpState';
 import * as unwind from '@Mutate/matchUps/outcome/plan/dissolvedConvergence';
 import { drawInvariants } from '@Tests/testHarness/outcome/drawInvariants';
 import * as replacement from '@Mutate/matchUps/outcome/plan/replacedExit';
 import * as recording from '@Mutate/matchUps/outcome/plan/recordedCall';
-import { toBePlayed } from '@Fixtures/scoring/outcomes/toBePlayed';
 import { setSubscriptions } from '@Global/state/globalState';
-import { canonicalJson } from '@Tools/canonicalJson';
 import { afterEach, expect, it, vi } from 'vitest';
 import engine from '@Engines/syncEngine';
 import { setClock } from '@Tools/clock';
@@ -44,41 +42,10 @@ function ordered(play: ReturnType<typeof playCall>) {
   return { ...play, notices };
 }
 
-// The recorder first clears the pending award on reentry. A default has no
-// points to store. Compare every other field and alias on a detached copy.
-function unscoredDefault(reference: ReturnType<typeof playCall>) {
-  const copy = structuredClone([toBePlayed.score, storedRecord(), reference.result] as const);
-  const targetId = match(3, 1).matchUpId;
-  const draw = copy[1].events![0].drawDefinitions![0];
-  const receiver = draw
-    .structures!.flatMap((s) => ('matchUps' in s ? (s.matchUps ?? []) : []))
-    .find((m) => m.matchUpId === targetId)!;
-  const blank = { scoreStringSide1: '', scoreStringSide2: '' };
+function expectUnscoredDefault() {
+  const receiver = match(3, 1);
   expect(receiver.matchUpStatus).toBe(DEFAULTED);
-  expect(receiver.score).toStrictEqual(blank);
-  delete receiver.score;
-  reference.record = canonicalJson(copy[1]);
-  reference.graph = objectGraph(copy);
-  const before = reference.notices.length;
-  reference.notices = reference.notices.flatMap((item) => {
-    const i = item.indexOf(' ');
-    const topic = item.slice(0, i);
-    const payload = JSON.parse(item.slice(i + 1), (_, value) => {
-      if (value?.matchUpId === targetId && value.score) {
-        expect(value.score).toStrictEqual(topic === topicConstants.UPDATE_INCONTEXT_MATCHUP ? {} : blank);
-        delete value.score;
-      }
-      return value;
-    });
-    // Only the recorder announces the cleared score on the pending default.
-    if (topic === topicConstants.UPDATE_INCONTEXT_MATCHUP && payload.inContextMatchUp.matchUpId === targetId) {
-      expect(payload.inContextMatchUp.matchUpStatus).toBe(DEFAULTED);
-      expect(payload.inContextMatchUp.winningSide).toBeUndefined();
-      return [];
-    }
-    return [topic + ' ' + canonicalJson(payload)];
-  });
-  expect(reference.notices).toHaveLength(before - 1);
+  expect(Object.hasOwn(receiver, 'score')).toBe(false);
 }
 
 function check(build: Parameters<typeof prepareCall>[0], unscored = false) {
@@ -88,7 +55,7 @@ function check(build: Parameters<typeof prepareCall>[0], unscored = false) {
   const held = vi.spyOn(replacement, 'replacementAfterExit').mockReturnValue(undefined);
   const projection = vi.spyOn(unwind, 'dissolvedConvergence').mockReturnValue(undefined);
   const old = playCall(call);
-  if (unscored) unscoredDefault(old);
+  if (unscored) expectUnscoredDefault();
   projection.mockRestore();
   expect(drawInvariants(storedRecord(), call.prepared)).toEqual([]);
   held.mockRestore();
@@ -100,6 +67,7 @@ function check(build: Parameters<typeof prepareCall>[0], unscored = false) {
   expect(drawInvariants(storedRecord(), call.prepared)).toEqual([]);
   expect(writer.mock.calls).toHaveLength(0);
   expect(whole.mock.calls).toHaveLength(0);
+  if (unscored) expectUnscoredDefault();
   expectPlayedParity(ordered(actual), ordered(old));
 }
 

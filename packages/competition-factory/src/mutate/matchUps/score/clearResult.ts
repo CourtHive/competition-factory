@@ -15,6 +15,30 @@ export function clearResult(matchUp: MatchUp, keepUnscored = false): void {
   delete matchUp.winningSide;
 }
 
+/** Remove a result in place. The format, schedule and incoming seats belong to the match.
+ * The time writer removes scoredTime, and the receipt writer withdraws the result's own origin. */
+export function removeResult(matchUp: MatchUp): void {
+  matchUp.matchUpStatus = TO_BE_PLAYED;
+  delete matchUp.score;
+  delete matchUp.winningSide;
+  delete matchUp.matchUpStatusCode;
+  delete matchUp.sideStatusCodes;
+  omitUnsetResultFields(matchUp);
+  omitUnsetLineUps(matchUp);
+}
+
+export function omitUnsetLineUps(matchUp: MatchUp): void {
+  // Saved unassigned sides can still hold an own lineUp with no value.
+  // Copy only those sides, as the projection can share them with the draw.
+  if (matchUp.sides?.some((side) => side && side.lineUp === undefined && Object.hasOwn(side, 'lineUp'))) {
+    matchUp.sides = matchUp.sides.map((side) => {
+      if (!side || side.lineUp !== undefined) return side;
+      const { lineUp: _lineUp, ...unassigned } = side;
+      return unassigned;
+    });
+  }
+}
+
 /** A result written without a reset can inherit own keys holding undefined from an older record. */
 export function omitUnsetResultFields(matchUp: MatchUp): void {
   if (matchUp.winningSide === undefined) delete matchUp.winningSide;

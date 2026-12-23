@@ -1,16 +1,14 @@
+import { noScoreSubmitted } from '@Query/matchUp/isClearOutcome';
 import { DEFAULTED, DOUBLE_DEFAULT, DOUBLE_WALKOVER, RETIRED, WALKOVER } from '@Constants/matchUpStatusConstants';
 import type { MatchUpStatusUnion, Score } from '@Types/tournamentTypes';
 
-/** Check submitted and stored scores separately. Derived empty strings carry no play.
- * A live point of zero is still a point. */
-export function noScoreSubmitted(score?: Score): boolean {
-  return (
-    !score?.sets?.length &&
-    (score?.side1PointScore === undefined || score.side1PointScore === '') &&
-    (score?.side2PointScore === undefined || score.side2PointScore === '') &&
-    !score?.scoreStringSide1 &&
-    !score?.scoreStringSide2
-  );
+export { noScoreSubmitted };
+
+/** A propagated result can change an award or reset a match, but its empty
+ * score is not a score submitted on the receiver. Real scores keep the normal
+ * replacement rules, including when a director submitted a score on this match. */
+export function omitDerivedScore(stored: Score | undefined, score: Score | undefined): boolean {
+  return !stored && noScoreSubmitted(score);
 }
 
 type ExitWrite = { matchUpStatus?: MatchUpStatusUnion; score?: Score; removeScore?: boolean };

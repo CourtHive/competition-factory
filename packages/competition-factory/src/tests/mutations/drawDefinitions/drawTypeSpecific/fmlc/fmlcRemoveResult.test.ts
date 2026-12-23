@@ -265,7 +265,7 @@ it('can remove matchUps properly in FIRST_MATCH_LOSER_CONSOLATION', () => {
   expect(result.success).toEqual(true);
   const { matchUps } = tournamentEngine.allTournamentMatchUps();
   const matchUp = matchUps.find((matchUp) => matchUp.matchUpId === matchUpId);
-  expect(matchUp.score).toEqual({});
+  expect(Object.hasOwn(matchUp, 'score')).toBe(false);
 
   ({ drawDefinition } = tournamentEngine.getEvent({ drawId }));
 
