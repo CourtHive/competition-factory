@@ -11,6 +11,7 @@ import { keyReversedWinnerPair, keyWinnerFeederReceipt } from '@Helpers/drawTopo
 import { assignMatchUpDrawPosition } from '@Mutate/matchUps/drawPositions/assignMatchUpDrawPosition';
 import { getExitWinningSide } from '@Mutate/drawDefinitions/matchUpGovernor/getExitWinningSide';
 import { removeDirectedBye } from '@Mutate/matchUps/drawPositions/removeDirectedParticipants';
+import { carryAcrossByeLink } from '@Mutate/matchUps/matchUpStatus/reconcileCarriesPastByes';
 import { propagatesByeOnDoubleExit } from '@Query/drawDefinition/propagatesByeOnDoubleExit';
 import { modifyPositionAssignmentsNotice } from '@Mutate/notifications/drawNotifications';
 import { applyWithdrawnExits } from '@Mutate/matchUps/matchUpStatus/applyWithdrawnExits';
@@ -4198,8 +4199,18 @@ function crossLinksThroughByes({
     const after = getAllDrawMatchUps({ inContext: true, drawDefinition, matchUpsMap })?.matchUps ?? [];
     const target = after.find((matchUp) => matchUp.matchUpId === crossing.winnerMatchUp.matchUpId);
     if (!target?.sides?.some((side) => side.participantId === crossing.participantId)) break;
-    // derived after this pass's write, and nothing is written before the next pass reads it
-    currentDrawMatchUps = after;
+    const carried = carryAcrossByeLink({
+      participantId: crossing.participantId,
+      feeder: crossing.matchUp,
+      inContextDrawMatchUps: after,
+      tournamentRecord,
+      drawDefinition,
+      matchUpsMap,
+      target,
+      event,
+    });
+    if (carried?.error) return carried;
+    currentDrawMatchUps = carried ? undefined : after;
   }
   // a `break` leaves the counter short of the bound. At it, refused only if a crossing is still found, and
   // recorded for the census
