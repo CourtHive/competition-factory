@@ -1,8 +1,8 @@
-import { draw, drawId, expectRestored, frozenInstant, snapshot, stored } from './clearRecord';
+import { draw, drawId, expectBlockedClear, expectRestored, frozenInstant, snapshot, stored } from './clearRecord';
 import { generateAndAttachLineUps } from '@Tests/testHarness/generateAndAttachLineUps';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { storedRecord } from '@Tests/testHarness/outcome/objectGraph';
 import { matchUpsOf } from '@Helpers/drawTopology/structureMembers';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as decision from '@Mutate/matchUps/outcome/decide';
 import { defined } from '@Tests/helpers/defined';
 import mocks from '@Assemblies/engines/mock';
@@ -10,6 +10,13 @@ import engine from '@Engines/syncEngine';
 import { setClock } from '@Tools/clock';
 
 // constants and types
+import { COMPLETED, DEFAULTED, IN_PROGRESS, RETIRED, TO_BE_PLAYED, WALKOVER } from '@Constants/matchUpStatusConstants';
+import { POLICY_TYPE_SCORING } from '@Constants/policyConstants';
+import { CLEAR_SCORE } from '@Constants/matchUpActionConstants';
+import type { MatchUpOutcome } from '@Types/factoryTypes';
+import type { MockDrawProfile } from '@Types/mocksTypes';
+import { SINGLES } from '@Constants/matchUpTypes';
+import { TEAM } from '@Constants/eventConstants';
 import {
   COMPASS,
   FEED_IN_CHAMPIONSHIP,
@@ -17,14 +24,6 @@ import {
   FIRST_ROUND_LOSER_CONSOLATION,
   OLYMPIC,
 } from '@Constants/drawDefinitionConstants';
-import { CANNOT_CHANGE_WINNING_SIDE, PROPAGATED_EXITS_DOWNSTREAM } from '@Constants/errorConditionConstants';
-import { COMPLETED, DEFAULTED, IN_PROGRESS, RETIRED, TO_BE_PLAYED, WALKOVER } from '@Constants/matchUpStatusConstants';
-import { POLICY_TYPE_SCORING } from '@Constants/policyConstants';
-import { CLEAR_SCORE } from '@Constants/matchUpActionConstants';
-import { SINGLES } from '@Constants/matchUpTypes';
-import { TEAM } from '@Constants/eventConstants';
-import type { MatchUpOutcome } from '@Types/factoryTypes';
-import type { MockDrawProfile } from '@Types/mocksTypes';
 
 const draws = [FIRST_MATCH_LOSER_CONSOLATION, FIRST_ROUND_LOSER_CONSOLATION, FEED_IN_CHAMPIONSHIP] as const;
 const forms: MatchUpOutcome[] = [
@@ -193,7 +192,7 @@ describe.each(['planner', 'previous'])('withdraw a single exit award with the %s
       expect(offered(id)).toBe(false);
       const before = structuredClone(storedRecord());
       forEachClear((form) => {
-        expect(request(id, form).error).toEqual(PROPAGATED_EXITS_DOWNSTREAM);
+        expectBlockedClear(request(id, form), beyond);
         expect(storedRecord()).toStrictEqual(before);
       });
     });
@@ -327,7 +326,7 @@ describe.each(['planner', 'previous'])('withdraw a single exit award with the %s
       });
 
       it.each([live, played, walkover])('protects a $matchUpStatus entered in South', (outcome) => {
-        const { origin, dual, id, enter, line, south } = carry(drawType, which, 16);
+        const { origin, dual, id, enter, south } = carry(drawType, which, 16);
         write(origin, walkover);
         enter(dual);
         for (const position of [3, 4, 5, 6, 7, 8]) enter(opening(position).matchUpId);
@@ -343,7 +342,7 @@ describe.each(['planner', 'previous'])('withdraw a single exit award with the %s
         expect(offered(id)).toBe(false);
         const before = structuredClone(storedRecord());
         forEachClear((form) => {
-          expect(request(id, form).error).toEqual(line ? CANNOT_CHANGE_WINNING_SIDE : PROPAGATED_EXITS_DOWNSTREAM);
+          expectBlockedClear(request(id, form), final);
           expect(storedRecord()).toStrictEqual(before);
         });
         expect(offered(final)).toBe(true);

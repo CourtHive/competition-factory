@@ -7,13 +7,21 @@ import engine from '@Engines/syncEngine';
 import { expect } from 'vitest';
 
 // constants and types
-import type { HydratedMatchUp } from '@Types/hydrated';
-import { LINEUPS } from '@Constants/extensionConstants';
 import type { DrawDefinition, MatchUp, Structure } from '@Types/tournamentTypes';
+import { RESULTS_DOWNSTREAM } from '@Constants/errorConditionConstants';
 import { TO_BE_PLAYED } from '@Constants/matchUpStatusConstants';
+import { LINEUPS } from '@Constants/extensionConstants';
+import type { HydratedMatchUp } from '@Types/hydrated';
+import type { ResultType } from '@Types/factoryTypes';
 
 export const drawId = 'undo-result';
 export const clear = { matchUpStatus: TO_BE_PLAYED, score: { sets: [] }, clearStatusCodes: true };
+
+export function expectBlockedClear(result: ResultType, blockingMatchUpId: string) {
+  expect(result.success).toBeUndefined();
+  expect(result.error).toStrictEqual(RESULTS_DOWNSTREAM);
+  expect(result.context).toStrictEqual({ blockingMatchUpId });
+}
 
 export function draw() {
   return defined(storedRecord().events?.[0]?.drawDefinitions?.[0], 'stored draw');

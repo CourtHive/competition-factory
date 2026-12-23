@@ -1,12 +1,12 @@
 import { feedEligibilityChange, lineFeedEligibilityChange } from '@Mutate/matchUps/matchUpStatus/feedEligibilityGuard';
 import { missingDrawPositionsRefusal, isUndirectedDrawnOutcome } from '@Query/matchUp/missingDrawPositionsRefusal';
 import { addMatchUpScheduleItems, scheduleRefusal } from '@Mutate/matchUps/schedule/scheduleItems/scheduleItems';
+import { declaredWinnerPlayedOn, lineTakesPlayedOnDualWinner } from '@Query/matchUp/lineTakesPlayedOnDualWinner';
 import { removalMissingDrawPositions } from '@Mutate/matchUps/drawPositions/removeDirectedParticipants';
 import { isDirectingMatchUpStatus, isNonDirectingMatchUpStatus } from '@Query/matchUp/checkStatusType';
 import { qualifierReplacementRefusal } from '@Mutate/drawDefinitions/matchUpGovernor/replaceQualifier';
 import { clearsABye, resultOppositeABye, resultOppositeAByeDetail } from '@Query/matchUp/clearsABye';
 import { resolveRotatingPartnerOutcome } from '@Query/drawDefinition/resolveRotatingPartnerOutcome';
-import { declaredWinnerPlayedOn, lineTakesPlayedOnDualWinner } from '@Query/matchUp/lineTakesPlayedOnDualWinner';
 import { refreshArrivals } from '@Mutate/drawDefinitions/matchUpGovernor/attemptToSetWinningSide';
 import { hasPropagatedExitDownstream } from '@Query/drawDefinition/hasPropagatedExitDownstream';
 import { getMatchUpStatusScopeViolation } from '@Query/matchUps/getMatchUpStatusScopeViolation';
@@ -19,7 +19,6 @@ import { projectTeamOutcome } from '@Query/matchUp/tieMatchUpScore/projectTeamOu
 import { setFirstClassOrExtension } from '@Mutate/extensions/setFirstClassOrExtension';
 import { ensureGoesTo, holdGoesTo, type GoesToHold } from '@Query/matchUps/addGoesTo';
 import { updateTieMatchUpScore } from '@Mutate/matchUps/score/updateTieMatchUpScore';
-import { isClearOutcome } from '@Query/matchUp/isClearOutcome';
 import { isMatchUpEventType } from '@Helpers/matchUpEventTypes/isMatchUpEventType';
 import { resolveTieFormat } from '@Query/hierarchical/tieFormats/resolveTieFormat';
 import { clearInheritedTieFormat } from '@Mutate/matchUps/score/inheritsTieFormat';
@@ -35,6 +34,7 @@ import { recordedExitReceiptKey } from '@Helpers/drawTopology/feederReceipts';
 import { isDeciderStructure } from '@Query/drawDefinition/deciderStructures';
 import { validateDrawTallyOptions } from '@Validators/validateTallyPolicy';
 import { modifyDrawNotice } from '@Mutate/notifications/drawNotifications';
+import { dualKeepsOwnDecision } from '@Query/matchUp/dualKeepsOwnDecision';
 import { getAppliedPolicies } from '@Query/extensions/getAppliedPolicies';
 import { checkScoreHasValue } from '@Scoring/analysis/checkScoreHasValue';
 import { isPartialDualScore } from '@Scoring/analysis/isPartialDualScore';
@@ -45,8 +45,8 @@ import { getAllDrawMatchUps } from '@Query/matchUps/drawMatchUps';
 import { heldSeatRefusal } from '@Query/matchUp/heldSeatRefusal';
 import { getMatchUpsMap } from '@Query/matchUps/getMatchUpsMap';
 import { validateScore } from '@Scoring/analysis/validateScore';
+import { isClearOutcome } from '@Query/matchUp/isClearOutcome';
 import { analyzeMatchUp } from '@Query/matchUp/analyzeMatchUp';
-import { dualKeepsOwnDecision } from '@Query/matchUp/dualKeepsOwnDecision';
 import { pushGlobalLog } from '@Functions/global/globalLog';
 import { findDrawMatchUp } from '@Acquire/findDrawMatchUp';
 import { isDoubleExit, isExit } from '@Validators/isExit';
@@ -105,6 +105,7 @@ import {
   MISSING_TOURNAMENT_RECORD,
   NO_VALID_ACTIONS,
   PROPAGATED_EXITS_DOWNSTREAM,
+  RESULTS_DOWNSTREAM,
   STRUCTURE_NOT_FOUND,
 } from '@Constants/errorConditionConstants';
 import {
@@ -253,6 +254,7 @@ export function announceGoesTo({
  * before this is built when the matchUp, its structure or its targets cannot be found.
  */
 export type OutcomeContext = SetMatchUpStateArgs & {
+  clearBlockedBy?: string;
   inContextMatchUp: HydratedMatchUp;
   inContextDrawMatchUps: HydratedMatchUp[];
   targetData: PositionTargets;
@@ -270,6 +272,10 @@ export type OutcomeContext = SetMatchUpStateArgs & {
 } & ({ isCollectionMatchUp: true; matchUpTieId: string } | { isCollectionMatchUp?: false });
 
 type TeamPlan = { apply: (dualClear?: boolean) => void; refusal?: { error: typeof MISSING_ASSIGNMENTS } };
+
+function blockedClear(blockingMatchUpId?: string) {
+  return blockingMatchUpId ? { error: RESULTS_DOWNSTREAM, context: { blockingMatchUpId } } : undefined;
+}
 
 function writeMatchUpState(params: SetMatchUpStateArgs) {
   const stack = 'setMatchUpStatus';
@@ -385,6 +391,7 @@ function writeMatchUpState(params: SetMatchUpStateArgs) {
   if (!targetData || targetData.error) return decorateResult({ result: { error: MISSING_TARGET_LINK }, stack });
 
   const context: OutcomeContext = Object.assign(params, {
+    clearBlockedBy: targets.blockingMatchUpId,
     inContextDrawMatchUps,
     inContextMatchUp,
     matchUpTieId,
@@ -397,7 +404,7 @@ function writeMatchUpState(params: SetMatchUpStateArgs) {
   const propagatedExitDownStream = hasPropagatedExitDownstream({ targetData, matchUpsMap, activeDownstream });
 
   if (propagatedExitDownStream && isClearScore) {
-    return { error: PROPAGATED_EXITS_DOWNSTREAM };
+    return blockedClear(context.clearBlockedBy) ?? { error: PROPAGATED_EXITS_DOWNSTREAM };
   }
 
   // read before the dual's auto-calc rewrites the call's winner and score (`handleTeamAutoCalc`)
@@ -418,7 +425,7 @@ function writeMatchUpState(params: SetMatchUpStateArgs) {
       matchUpsMap,
       structure,
       matchUp,
-      params,
+      params: context,
       event,
     });
     if (teamResult?.error) return teamResult;
@@ -562,7 +569,7 @@ function writeMatchUpState(params: SetMatchUpStateArgs) {
     winningSide,
     matchUp,
   });
-  if (downstreamError) return downstreamError;
+  if (downstreamError) return blockedClear(context.clearBlockedBy) ?? downstreamError;
 
   const applied = resolveAndApplyOutcome({
     dualWinningSideChange,
@@ -906,7 +913,9 @@ function downstreamOf({
   // reach: the cascade can direct a participant into any structure a link reaches, so a narrower check left the error to
   // be met after the cascade had written. With none, nothing past here can meet one (see `getMalformedRoundLink`).
   const malformed = !targets.error && getMalformedRoundLink(drawDefinition);
-  return malformed ? { ...malformed, targetData: undefined, activeDownstream: undefined } : targets;
+  return malformed
+    ? { ...malformed, targetData: undefined, activeDownstream: undefined, blockingMatchUpId: undefined }
+    : targets;
 }
 
 function checkDownstreamCompatibility({
@@ -1089,7 +1098,7 @@ function resolveAndApplyOutcome({
   const hasPropagated = !!matchUp.winningSide || isDoubleExit(matchUp.matchUpStatus);
 
   const lineRefusal = lineDualRefusal(params, !!activeDownstream, winningSide, matchUp, stack);
-  if (lineRefusal) return lineRefusal;
+  if (lineRefusal) return blockedClear(params.clearBlockedBy) ?? lineRefusal;
 
   let result;
   // A BYE has no result to clear: the call leaves it the BYE it is, and still applies its schedule (`clearsABye`)
@@ -1112,7 +1121,7 @@ function resolveAndApplyOutcome({
   } else if (directingMatchUpStatus || params.autoCalcDisabled) {
     result = applyMatchUpValues(params);
   } else {
-    result = { error: NO_VALID_ACTIONS };
+    result = blockedClear(params.clearBlockedBy) ?? { error: NO_VALID_ACTIONS };
   }
 
   // The schedule is applied only once the outcome has been accepted, and its refusals were already
@@ -1209,7 +1218,7 @@ function downstreamRefusal(params: OutcomeContext, activeDownstream: boolean) {
   const matchUpWinner = (winningSide && !params.matchUpTieId) || params.projectedWinningSide;
   if (matchUpWinner) return changedWinnerRefusal(params);
   if (isDirectingMatchUpStatus({ matchUpStatus }) || params.autoCalcDisabled) return undefined;
-  return { error: NO_VALID_ACTIONS };
+  return blockedClear(params.clearBlockedBy) ?? { error: NO_VALID_ACTIONS };
 }
 
 /**
@@ -1243,7 +1252,7 @@ function handleTeamAutoCalc({
   matchUpsMap: MatchUpsMap;
   structure?: Structure;
   matchUp: MatchUp;
-  params: SetMatchUpStateArgs;
+  params: OutcomeContext;
 }) {
   let dualWinningSideChange;
   let unprojectedExit = false;
@@ -1285,11 +1294,14 @@ function handleTeamAutoCalc({
 
     // if activeDownStream and dualWinningSideChange then disallow removal of autoCalc
     if (activeDownstream && dualWinningSideChange) {
-      return decorateResult({
-        stack: 'winningSideWithDownstreamDependencies',
-        result: { error: CANNOT_CHANGE_WINNING_SIDE },
-        context: { winningSide, matchUp },
-      });
+      return (
+        blockedClear(params.clearBlockedBy) ??
+        decorateResult({
+          stack: 'winningSideWithDownstreamDependencies',
+          result: { error: CANNOT_CHANGE_WINNING_SIDE },
+          context: { winningSide, matchUp },
+        })
+      );
     }
 
     // an exit entered with a winner where the lines project none: the call's winner is replaced by the projected one,
@@ -1528,11 +1540,14 @@ function changedWinnerRefusal(params: OutcomeContext) {
   // A double exit has no `winningSide` to change — it is the OUTCOME being changed, and naming
   // the missing field would contradict what the TD is looking at.
   const error = matchUp.winningSide ? CANNOT_CHANGE_WINNING_SIDE : CANNOT_CHANGE_OUTCOME;
-  return decorateResult({
-    stack: 'winningSideWithDownstreamDependencies',
-    result: { error },
-    context: { winningSide, matchUp },
-  });
+  return (
+    blockedClear(params.clearBlockedBy) ??
+    decorateResult({
+      stack: 'winningSideWithDownstreamDependencies',
+      result: { error },
+      context: { winningSide, matchUp },
+    })
+  );
 }
 
 function winningSideWithDownstreamDependencies(params: OutcomeContext) {

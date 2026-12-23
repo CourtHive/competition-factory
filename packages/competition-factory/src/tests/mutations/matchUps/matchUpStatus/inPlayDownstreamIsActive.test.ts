@@ -8,6 +8,7 @@ import {
   CANNOT_CHANGE_WINNING_SIDE,
   INCOMPATIBLE_MATCHUP_STATUS,
   NO_VALID_ACTIONS,
+  RESULTS_DOWNSTREAM,
 } from '@Constants/errorConditionConstants';
 
 /**
@@ -98,7 +99,7 @@ const unfinishedReScores: [string, any, any][] = [
   [
     'a clear',
     { outcome: { matchUpStatus: TO_BE_PLAYED, score: { scoreStringSide1: '', scoreStringSide2: '', sets: [] } } },
-    INCOMPATIBLE_MATCHUP_STATUS,
+    RESULTS_DOWNSTREAM,
   ],
 ];
 
@@ -113,6 +114,7 @@ function expectRefusedAndUntouched(params: any, error: any) {
   const result = tournamentEngine.setMatchUpStatus({ matchUpId: 'm-1-1', drawId, ...params });
   expect(result.success).toBeUndefined();
   expect(result.error?.code).toEqual(error.code);
+  if (error === RESULTS_DOWNSTREAM) expect(result).toMatchObject({ context: { blockingMatchUpId: 'm-2-1' } });
   expect(final()).toEqual(finalBefore);
   expect(drawState()).toEqual(before);
 }

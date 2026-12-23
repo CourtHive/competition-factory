@@ -361,6 +361,10 @@ export const INCOMPATIBLE_MATCHUP_STATUS = {
   message: 'Incompatible matchUpStatus',
   code: 'ERR_INCOMPATIBLE_MATCHUP_STATUS' as const,
 } satisfies ErrorType;
+export const RESULTS_DOWNSTREAM = {
+  message: 'A result has been entered downstream',
+  code: 'ERR_RESULTS_DOWNSTREAM' as const,
+} satisfies ErrorType;
 export const PROPAGATED_EXITS_DOWNSTREAM = {
   message: 'Propagated exits downstream',
   code: 'ERR_PROPAGATED_EXITS_DOWNSTREAM' as const,
@@ -1326,6 +1330,7 @@ export const errorConditionConstants = {
   DRAW_POSITION_OCCUPIED,
   INVALID_DRAW_TYPE,
   UNRECOGNIZED_EVENT_TYPE,
+  RESULTS_DOWNSTREAM,
   PROPAGATED_EXITS_DOWNSTREAM,
   RESULT_NOT_VALIDATED,
   MATCHUP_STATUS_OUT_OF_SCOPE,

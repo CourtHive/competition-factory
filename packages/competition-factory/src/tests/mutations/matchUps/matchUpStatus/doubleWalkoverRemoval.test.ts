@@ -7,7 +7,7 @@ import { expect, test } from 'vitest';
 import { PENALTY, REFEREE, SCHEDULE_DATE, SCHEDULE_TIME, SCORE } from '@Constants/matchUpActionConstants';
 import { COMPLETED, DOUBLE_WALKOVER, TO_BE_PLAYED, WALKOVER } from '@Constants/matchUpStatusConstants';
 import { CONSOLATION, FEED_IN_CHAMPIONSHIP_TO_SF } from '@Constants/drawDefinitionConstants';
-import { INCOMPATIBLE_MATCHUP_STATUS } from '@Constants/errorConditionConstants';
+import { RESULTS_DOWNSTREAM } from '@Constants/errorConditionConstants';
 import { toBePlayed } from '@Fixtures/scoring/outcomes/toBePlayed';
 import { MODIFY_MATCHUP } from '@Constants/topicConstants';
 
@@ -557,7 +557,7 @@ test('DOUBLE_WALKOVER cannot be removed when active downstream matchUps', () => 
     outcome,
     drawId,
   });
-  expect(result.error).toEqual(INCOMPATIBLE_MATCHUP_STATUS);
+  expect(result.error).toEqual(RESULTS_DOWNSTREAM);
 });
 
 test('Removing DOUBLE_WALKOVER will remove BYE-Advanced WALKOVER Winner', () => {

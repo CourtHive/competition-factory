@@ -5,7 +5,7 @@ import tournamentEngine from '@Engines/syncEngine';
 import { expect, test, describe } from 'vitest';
 
 // constants and fixtures
-import { INCOMPATIBLE_MATCHUP_STATUS } from '@Constants/errorConditionConstants';
+import { RESULTS_DOWNSTREAM } from '@Constants/errorConditionConstants';
 import { POLICY_TYPE_PROGRESSION } from '@Constants/policyConstants';
 import { toBePlayed } from '@Fixtures/scoring/outcomes/toBePlayed';
 import { MODIFY_MATCHUP } from '@Constants/topicConstants';
@@ -224,7 +224,7 @@ describe('Phase 1: Single Elimination exit status clearing', () => {
       outcome: toBePlayed,
       drawId,
     });
-    expect(result.error).toEqual(INCOMPATIBLE_MATCHUP_STATUS);
+    expect(result.error).toEqual(RESULTS_DOWNSTREAM);
   });
 
   test('1.5 Replace DOUBLE_WALKOVER with score (drawSize 4)', () => {
@@ -459,7 +459,7 @@ describe('Phase 2: FMLC cross-structure exit status clearing', () => {
       outcome: toBePlayed,
       drawId,
     });
-    expect(result.error).toEqual(INCOMPATIBLE_MATCHUP_STATUS);
+    expect(result.error).toEqual(RESULTS_DOWNSTREAM);
   });
 
   test('2.3 Clear one of two adjacent WOWOs — the surviving WOWO keeps its exit', () => {
@@ -878,7 +878,7 @@ describe('Phase 3: COMPASS multi-hop exit status clearing', () => {
       outcome: toBePlayed,
       drawId,
     });
-    expect(result.error).toEqual(INCOMPATIBLE_MATCHUP_STATUS);
+    expect(result.error).toEqual(RESULTS_DOWNSTREAM);
   });
 
   test('3.3 Multi-hop cascade: DOUBLE_WALKOVER clearing (drawSize 32) through East→West→South→Southeast', () => {
@@ -1569,7 +1569,7 @@ describe('Phase 5: Edge cases', () => {
       outcome: toBePlayed,
       drawId,
     });
-    expect(result.error).toEqual(INCOMPATIBLE_MATCHUP_STATUS);
+    expect(result.error).toEqual(RESULTS_DOWNSTREAM);
 
     // Step 2: Clear R3P1 to unblock the direct downstream path
     result = tournamentEngine.setMatchUpStatus({

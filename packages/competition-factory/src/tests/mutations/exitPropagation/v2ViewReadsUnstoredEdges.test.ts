@@ -1,20 +1,20 @@
 import { getDrawMatchUps, observeMutation } from '@Tests/testHarness/exitPropagation/transitions';
 import { setSubscriptions } from '@Global/state/globalState';
 
-import { defined } from '@Tests/helpers/defined';
 import { prepareDraw } from '@Tests/testHarness/exitPropagation/sweep';
-import { toBePlayed } from '@Fixtures/scoring/outcomes/toBePlayed';
 import { addGoesTo, hasStoredGoesTo } from '@Query/matchUps/addGoesTo';
+import { toBePlayed } from '@Fixtures/scoring/outcomes/toBePlayed';
 import { getAllDrawMatchUps } from '@Query/matchUps/drawMatchUps';
 import { getMatchUpsMap } from '@Query/matchUps/getMatchUpsMap';
 import { afterEach, describe, expect, it } from 'vitest';
 import mocksEngine from '@Assemblies/engines/mock';
 import tournamentEngine from '@Engines/syncEngine';
+import { defined } from '@Tests/helpers/defined';
 
 // constants
 import { DEFAULTED, RETIRED, WALKOVER } from '@Constants/matchUpStatusConstants';
 
-import { CANNOT_CHANGE_OUTCOME, PROPAGATED_EXITS_DOWNSTREAM } from '@Constants/errorConditionConstants';
+import { CANNOT_CHANGE_OUTCOME, RESULTS_DOWNSTREAM } from '@Constants/errorConditionConstants';
 import { COMPASS, FIRST_MATCH_LOSER_CONSOLATION } from '@Constants/drawDefinitionConstants';
 
 /**
@@ -161,7 +161,7 @@ describe('a clear refused by an exit downstream (row 10), on a record that store
 
     const cleared = enter(byName('Main', 1, 1), toBePlayed);
     expect(cleared.thrown).toBeUndefined();
-    expect(cleared.error?.code).toEqual(PROPAGATED_EXITS_DOWNSTREAM.code);
+    expect(cleared.error?.code).toEqual(RESULTS_DOWNSTREAM.code);
   });
 
   it('is refused the same way, with v2 agreeing, when the record stores no edges', () => {
@@ -173,6 +173,6 @@ describe('a clear refused by an exit downstream (row 10), on a record that store
 
     const cleared = enter(byName('Main', 1, 1), toBePlayed);
     expect(cleared.thrown, 'v2 and v1 disagree').toBeUndefined();
-    expect(cleared.error?.code).toEqual(PROPAGATED_EXITS_DOWNSTREAM.code);
+    expect(cleared.error?.code).toEqual(RESULTS_DOWNSTREAM.code);
   });
 });

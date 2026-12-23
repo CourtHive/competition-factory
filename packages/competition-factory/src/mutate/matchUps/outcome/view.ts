@@ -5,19 +5,18 @@ import { removalMissingDrawPositions } from '@Mutate/matchUps/drawPositions/remo
 import { fedLoserPlacementRefusal } from '@Mutate/matchUps/drawPositions/reconcileFedLoserEligibility';
 import { assignedSeatsHeld, exitAwardable, lineWinnerSeatEmpty } from '@Helpers/outcome/exitAwardable';
 import { getStructureDrawPositionProfiles } from '@Query/structure/getStructureDrawPositionProfiles';
-import { declaredWinnerPlayedOn } from '@Query/matchUp/lineTakesPlayedOnDualWinner';
 import { isValidMatchUpFormat, isWellFormedMatchUpFormat } from '@Validators/isValidMatchUpFormat';
 import { hasPropagatedExitDownstream } from '@Query/drawDefinition/hasPropagatedExitDownstream';
 import { getCompetitionPolicy } from '@Query/drawDefinition/competition/getCompetitionPolicy';
 import { resolveTieScoreSource } from '@Query/hierarchical/tieFormats/resolveTieScoreSource';
 import { getMappedStructureMatchUps, getMatchUpsMap } from '@Query/matchUps/getMatchUpsMap';
 import { propagatesByeOnDoubleExit } from '@Query/drawDefinition/propagatesByeOnDoubleExit';
-import { dualKeepsOwnDecision } from '@Query/matchUp/dualKeepsOwnDecision';
 import { correctionKindChange } from '@Mutate/matchUps/matchUpStatus/correctionKindGuard';
 import { getProjectedDualWinningSide } from '@Query/matchUp/getProjectedDualWinningSide';
 import { rosterNeedsShaping, shapedAdHocRoster } from '@Mutate/structures/adHocRoster';
 import { projectTeamOutcome } from '@Query/matchUp/tieMatchUpScore/projectTeamOutcome';
 import { currentReceiptKey, directLoserSeat } from '@Query/matchUps/exitReceiptSides';
+import { declaredWinnerPlayedOn } from '@Query/matchUp/lineTakesPlayedOnDualWinner';
 import { DUAL_TALLY_FORMAT } from '@Query/matchUps/roundRobinTally/dualTallyFormat';
 import { isMatchUpEventType } from '@Helpers/matchUpEventTypes/isMatchUpEventType';
 import { resolveTieFormat } from '@Query/hierarchical/tieFormats/resolveTieFormat';
@@ -31,7 +30,9 @@ import { getPositionAssignments } from '@Query/drawDefinition/positionsGetter';
 import { ensuredDualSides } from '@Mutate/matchUps/lineUps/ensureSideLineUps';
 import { copyTieFormat } from '@Query/hierarchical/tieFormats/copyTieFormat';
 import { isDeciderStructure } from '@Query/drawDefinition/deciderStructures';
+import { inheritsTieFormat } from '@Mutate/matchUps/score/inheritsTieFormat';
 import { getPolicyDefinitions } from '@Query/extensions/getAppliedPolicies';
+import { dualKeepsOwnDecision } from '@Query/matchUp/dualKeepsOwnDecision';
 import { lastSetFormatIsTimed } from '@Query/matchUp/lastSetFormatisTimed';
 import { isUnscoredOutcome } from '@Query/matchUp/getDrawPositionWinCount';
 import { getAppliedPolicies } from '@Query/extensions/getAppliedPolicies';
@@ -50,6 +51,7 @@ import { resultOppositeABye } from '@Query/matchUp/clearsABye';
 import { analyzeMatchUp } from '@Query/matchUp/analyzeMatchUp';
 import { teamLevelMatchUps } from '@Acquire/teamLevelMatchUps';
 import { isActiveMatchUp } from '@Query/matchUp/activeMatchUp';
+import { isClearOutcome } from '@Query/matchUp/isClearOutcome';
 import { isLadder } from '@Query/drawDefinition/isLadder';
 import { isLucky } from '@Query/drawDefinition/isLucky';
 import { isAdHoc } from '@Query/drawDefinition/isAdHoc';
@@ -57,8 +59,6 @@ import { findStructure } from '@Acquire/findStructure';
 import { canonicalJson } from '@Tools/canonicalJson';
 import { isObject } from '@Tools/objects';
 import { holdsReasons } from './reasons';
-import { inheritsTieFormat } from '@Mutate/matchUps/score/inheritsTieFormat';
-import { isClearOutcome } from '@Query/matchUp/isClearOutcome';
 import { overlap } from '@Tools/arrays';
 import {
   getSideExitProvenance,
@@ -2012,6 +2012,7 @@ export function buildOutcomeView(args: BuildViewArgs): OutcomeView {
     },
     impliedWinningSide,
     propagatedExitStands,
+    clearBlockedBy: targets.blockingMatchUpId,
     activeDownstream,
     ...(unreadableLink ? { unreadableLink } : {}),
     resultOppositeABye: resultOppositeABye({

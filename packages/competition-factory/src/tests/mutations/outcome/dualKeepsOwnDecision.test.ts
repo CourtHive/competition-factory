@@ -8,6 +8,7 @@ import * as whole from '@Mutate/matchUps/outcome/plan/recordedCall';
 import { matchUpsOf } from '@Helpers/drawTopology/structureMembers';
 import tournamentEngine from '@Engines/syncEngine';
 import mocksEngine from '@Assemblies/engines/mock';
+import { expectBlockedClear } from './clearRecord';
 import { describe, expect, it, vi } from 'vitest';
 
 // constants
@@ -241,7 +242,7 @@ describe('a dual decided by its own exit or call keeps its winner while its line
   });
 });
 
-describe('a line-decided dual: a line taking its winner away beneath a played-on downstream is refused (row 14)', () => {
+describe('a line-decided dual: a line taking its winner away beneath a played-on downstream is refused (rows 10 and 14)', () => {
   function lineDecided(handScored = false) {
     const context = setup();
     const { A, lines } = context;
@@ -267,7 +268,7 @@ describe('a line-decided dual: a line taking its winner away beneath a played-on
   it('a deciding line cleared', () => {
     const { A, final, lines } = lineDecided();
     const cleared = set(lines[0].matchUpId, { matchUpStatus: TO_BE_PLAYED, winningSide: undefined, score: undefined });
-    expect(cleared.error).toEqual(CANNOT_CHANGE_WINNING_SIDE);
+    expectBlockedClear(cleared, final.matchUpId);
     expectKept(A, final, COMPLETED);
   });
 
