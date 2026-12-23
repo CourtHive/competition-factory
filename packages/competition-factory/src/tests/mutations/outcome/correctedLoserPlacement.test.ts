@@ -9,14 +9,14 @@ import engine from '@Engines/syncEngine';
 import { setClock } from '@Tools/clock';
 
 // constants and types
-import type { MatchUp } from '@Types/tournamentTypes';
 import { DOUBLE_ELIMINATION, FEED_IN_CHAMPIONSHIP } from '@Constants/drawDefinitionConstants';
 import { COMPLETED, TO_BE_PLAYED, WALKOVER } from '@Constants/matchUpStatusConstants';
 import { SINGLES, TEAM } from '@Constants/matchUpTypes';
+import type { MatchUp } from '@Types/tournamentTypes';
 import {
   CANNOT_CHANGE_WINNING_SIDE,
   DRAW_POSITION_ASSIGNED,
-  INCOMPATIBLE_MATCHUP_STATUS,
+  RESULTS_DOWNSTREAM,
   INVALID_MATCHUP_STATUS,
   INVALID_MATCHUP,
 } from '@Constants/errorConditionConstants';
@@ -156,13 +156,16 @@ describe.each([
       label: 'clearing the other semifinal',
       id: () => at('Main', 2, 2).matchUpId,
       outcome: clear,
-      error: INCOMPATIBLE_MATCHUP_STATUS,
+      error: RESULTS_DOWNSTREAM,
     },
     { label: 'the overfull match itself', id: () => onward().matchUpId, outcome: score, error: INVALID_MATCHUP_STATUS },
   ])('refuses $label without writing to the damaged draw', ({ id, outcome, error, third }) => {
     const prepared = damaged(third);
     const { result, notices } = playCall({ prepared, params: { drawId, matchUpId: id(), outcome } });
     expect(result.error).toEqual(error);
+    if (error === RESULTS_DOWNSTREAM) {
+      expect(result.context).toStrictEqual({ blockingMatchUpId: at(name, 2, 3 - fed).matchUpId });
+    }
     expect(record()).toStrictEqual(prepared);
     expect(notices).toEqual([]);
   });

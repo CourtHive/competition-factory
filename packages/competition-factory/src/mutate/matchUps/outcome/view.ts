@@ -5,6 +5,7 @@ import { removalMissingDrawPositions } from '@Mutate/matchUps/drawPositions/remo
 import { fedLoserPlacementRefusal } from '@Mutate/matchUps/drawPositions/reconcileFedLoserEligibility';
 import { assignedSeatsHeld, exitAwardable, lineWinnerSeatEmpty } from '@Helpers/outcome/exitAwardable';
 import { getStructureDrawPositionProfiles } from '@Query/structure/getStructureDrawPositionProfiles';
+import { getTargetsDownstream, resultBlockingClear } from '@Query/drawDefinition/isActiveDownstream';
 import { isValidMatchUpFormat, isWellFormedMatchUpFormat } from '@Validators/isValidMatchUpFormat';
 import { hasPropagatedExitDownstream } from '@Query/drawDefinition/hasPropagatedExitDownstream';
 import { getCompetitionPolicy } from '@Query/drawDefinition/competition/getCompetitionPolicy';
@@ -24,7 +25,6 @@ import { firstClassOrExtension } from '@Helpers/extensions/firstClassOrExtension
 import { getDrawPositionWinCount } from '@Query/matchUp/getDrawPositionWinCount';
 import { SETTLE_PASS_LIMITS } from '@Mutate/matchUps/matchUpStatus/settleBounds';
 import { resolveScoringFormat } from '@Query/hierarchical/resolveScoringFormat';
-import { getTargetsDownstream } from '@Query/drawDefinition/isActiveDownstream';
 import { buildTargetIndex, type TargetIndex } from '@Query/matchUp/targetIndex';
 import { getPositionAssignments } from '@Query/drawDefinition/positionsGetter';
 import { ensuredDualSides } from '@Mutate/matchUps/lineUps/ensureSideLineUps';
@@ -2012,7 +2012,7 @@ export function buildOutcomeView(args: BuildViewArgs): OutcomeView {
     },
     impliedWinningSide,
     propagatedExitStands,
-    clearBlockedBy: targets.blockingMatchUpId,
+    clearBlockedBy: resultBlockingClear(targets.blockingMatchUpId, isTeam, request.flags.enableAutoCalc),
     activeDownstream,
     ...(unreadableLink ? { unreadableLink } : {}),
     resultOppositeABye: resultOppositeABye({

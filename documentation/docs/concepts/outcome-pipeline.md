@@ -116,10 +116,9 @@ stands before the write (`dualKeepsOwnDecision`):
   tally takes over as on any dual: the other side is a changed winner (row 14 where the dual's own call would be), and
   the same winner on a WALKOVER dual whose loser a `FIRST_MATCHUP` link has fed is row 12, as the dual's own
   correction to a scored win is. Where that exit was carried to the loser (`propagateExitStatus`), the tally's relabel withdraws the carry as the dual's own relabel does (`relabelDualExitByTally`). v1 writes these lines itself and v2 records v1's whole write (`team`).
-- A LINE-DECIDED dual (its winner is the one its lines projected) whose winner a line write would change or remove,
-  with the dual's downstream active, is refused row 14 before any write (`lineTakesPlayedOnDualWinner`). A dual scored
-  by hand is exempt: it is not tallied, so its lines change nothing there. Such a line is not accepted by turning the dual into a manually declared
-  winner that keeps the advanced winner.
+- When a line decides a dual and a later result depends on that winner, clearing the deciding line takes row 10.
+  Changing the winner takes row 14. Both checks run before any write (`lineTakesPlayedOnDualWinner`).
+  A manually scored dual keeps its winner when a line changes because its lines do not count toward the tally.
 
 **A clear of a TEAM dual clears its lines.** The dual's own call naming `TO_BE_PLAYED` with no winner and no score
 with value (`clearsTheDual`; not a call that turns auto-calc on, which resumes the tally) removes every line's result

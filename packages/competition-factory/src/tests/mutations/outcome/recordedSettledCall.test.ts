@@ -21,7 +21,7 @@ import { MODIFY_DRAW_DEFINITION, MODIFY_MATCHUP, UPDATE_INCONTEXT_MATCHUP } from
 import type { RecordedCall } from '@Tests/testHarness/outcome/recordedCallHarness';
 
 import { BYE, COMPLETED, TO_BE_PLAYED, WALKOVER } from '@Constants/matchUpStatusConstants';
-import { INCOMPATIBLE_MATCHUP_STATUS } from '@Constants/errorConditionConstants';
+import { RESULTS_DOWNSTREAM } from '@Constants/errorConditionConstants';
 import { POLICY_TYPE_PROGRESSION } from '@Constants/policyConstants';
 import type { AbstainReason } from '@Mutate/matchUps/outcome/types';
 import type { Tournament } from '@Types/tournamentTypes';
@@ -322,7 +322,10 @@ describe('a recording a settle predicate finds work on is kept as v1 wrote it', 
   it('a qualifier whose removal play downstream holds back is refused, the record left as it was', () => {
     const call = prepareCall(qualifierHeldBack);
     const refused = playCall(call);
-    expect(refused.result.error).toEqual(INCOMPATIBLE_MATCHUP_STATUS);
+    expect(refused.result.error).toEqual(RESULTS_DOWNSTREAM);
+    const played = matchUps().filter((match) => match.stage === MAIN && match.matchUpStatus === COMPLETED);
+    expect(played).toHaveLength(1);
+    expect(refused.result.context).toStrictEqual({ blockingMatchUpId: played[0].matchUpId });
     expect(refused.record).toEqual(canonicalJson(call.prepared));
     expect(refused.notices).toEqual([]);
     expect(issues()).toEqual([]);

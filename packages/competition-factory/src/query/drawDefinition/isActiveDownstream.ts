@@ -67,6 +67,12 @@ export function getTargetsDownstream(params: {
   return { targetData, activeDownstream, ...(blockingMatchUpId ? { blockingMatchUpId } : {}) };
 }
 
+/** Turning auto-calc back on resumes a dual's tally, even with TO_BE_PLAYED.
+ * Its refusal still describes a change of winner. */
+export function resultBlockingClear(blockingMatchUpId: string | undefined, isTeam: boolean, enableAutoCalc?: boolean) {
+  return isTeam && enableAutoCalc ? undefined : blockingMatchUpId;
+}
+
 // Name the entered result where the walk stops. A carried award or a
 // BYE between it and the source is never the match to clear first.
 function blocksClear(walk: Walk, matchUp?: HydratedMatchUp): true {

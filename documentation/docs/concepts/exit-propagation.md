@@ -682,6 +682,7 @@ award. West sends the carrier on to South. Clearing East 1/2 now leaves the walk
 West and withdraws the advances from West and South. If a director has entered a result in the
 South final that depends on the award, the refusal names that final. The same applies to a
 deciding TEAM line. A line clear that preserves the dual's winner can still succeed.
+On a dual, `enableAutoCalc: true` resumes the tally and retains the usual winner-change checks.
 
 The earlier `PROPAGATED_EXITS_DOWNSTREAM` constant remains exported for compatibility.
 

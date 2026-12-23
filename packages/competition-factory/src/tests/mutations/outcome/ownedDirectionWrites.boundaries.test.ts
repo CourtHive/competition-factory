@@ -561,9 +561,8 @@ describe('under v2, a dissolved convergence beyond the clear is v2s; given a win
   });
 });
 
-// S6 tail: a refusal v2 returns is v1's result, field for field: row 9's `activeDownstream` beside `error` (a double
-// exit cleared or re-entered over an active downstream), and rows 13 / 14's context naming the stored matchUp (a double
-// exit given a winner once its awardee has played on)
+// A refused clear identifies the result that blocks it. A winner correction
+// names the stored match. Both writers return the same fields.
 describe('under v2, a refused outcome returns exactly the result v1 returns', () => {
   const AWARDEE_WON_ON: Step[] = [
     { target: R1(1), outcome: { matchUpStatus: DOUBLE_WALKOVER } },
@@ -575,7 +574,7 @@ describe('under v2, a refused outcome returns exactly the result v1 returns', ()
   ];
   const REFUSED: [string, Scenario][] = [
     [
-      'SINGLE_ELIMINATION: a double walkover cleared once its awardee has played on (row 9, activeDownstream)',
+      'SINGLE_ELIMINATION: a double walkover cleared once its awardee has played on (row 10)',
       {
         drawProfile: { drawSize: 8, drawType: SINGLE_ELIMINATION },
         setup: AWARDEE_WON_ON,
@@ -591,7 +590,7 @@ describe('under v2, a refused outcome returns exactly the result v1 returns', ()
       },
     ],
     [
-      'FEED_IN_CHAMPIONSHIP: a double walkover cleared once its awardee has played on, beside a consolation (row 9)',
+      'FEED_IN_CHAMPIONSHIP: a double walkover cleared once its awardee has played on, beside a consolation (row 10)',
       {
         drawProfile: { drawSize: 8, drawType: FEED_IN_CHAMPIONSHIP },
         setup: AWARDEE_WON_ON.map(({ target, outcome }) => ({ target: { ...target, structureName: 'Main' }, outcome })),

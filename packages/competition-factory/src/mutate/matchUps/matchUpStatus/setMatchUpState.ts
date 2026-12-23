@@ -6,6 +6,7 @@ import { removalMissingDrawPositions } from '@Mutate/matchUps/drawPositions/remo
 import { isDirectingMatchUpStatus, isNonDirectingMatchUpStatus } from '@Query/matchUp/checkStatusType';
 import { qualifierReplacementRefusal } from '@Mutate/drawDefinitions/matchUpGovernor/replaceQualifier';
 import { clearsABye, resultOppositeABye, resultOppositeAByeDetail } from '@Query/matchUp/clearsABye';
+import { getTargetsDownstream, resultBlockingClear } from '@Query/drawDefinition/isActiveDownstream';
 import { resolveRotatingPartnerOutcome } from '@Query/drawDefinition/resolveRotatingPartnerOutcome';
 import { refreshArrivals } from '@Mutate/drawDefinitions/matchUpGovernor/attemptToSetWinningSide';
 import { hasPropagatedExitDownstream } from '@Query/drawDefinition/hasPropagatedExitDownstream';
@@ -26,7 +27,6 @@ import { clearDualLineResults } from '@Mutate/matchUps/score/clearDualLineResult
 import { collectionChoiceOutcomeRefusal } from '@Query/matchUp/collectionChoice';
 import { swapWinnerLoser } from '@Mutate/matchUps/drawPositions/swapWinnerLoser';
 import { resolveScoringFormat } from '@Query/hierarchical/resolveScoringFormat';
-import { getTargetsDownstream } from '@Query/drawDefinition/isActiveDownstream';
 import { ensureSideLineUps } from '@Mutate/matchUps/lineUps/ensureSideLineUps';
 import { modifyMatchUpScore } from '@Mutate/matchUps/score/modifyMatchUpScore';
 import { getPositionAssignments } from '@Query/drawDefinition/positionsGetter';
@@ -391,7 +391,7 @@ function writeMatchUpState(params: SetMatchUpStateArgs) {
   if (!targetData || targetData.error) return decorateResult({ result: { error: MISSING_TARGET_LINK }, stack });
 
   const context: OutcomeContext = Object.assign(params, {
-    clearBlockedBy: targets.blockingMatchUpId,
+    clearBlockedBy: resultBlockingClear(targets.blockingMatchUpId, isTeam, enableAutoCalc),
     inContextDrawMatchUps,
     inContextMatchUp,
     matchUpTieId,
@@ -425,7 +425,7 @@ function writeMatchUpState(params: SetMatchUpStateArgs) {
       matchUpsMap,
       structure,
       matchUp,
-      params: context,
+      params,
       event,
     });
     if (teamResult?.error) return teamResult;
@@ -1252,7 +1252,7 @@ function handleTeamAutoCalc({
   matchUpsMap: MatchUpsMap;
   structure?: Structure;
   matchUp: MatchUp;
-  params: OutcomeContext;
+  params: SetMatchUpStateArgs;
 }) {
   let dualWinningSideChange;
   let unprojectedExit = false;
@@ -1294,14 +1294,11 @@ function handleTeamAutoCalc({
 
     // if activeDownStream and dualWinningSideChange then disallow removal of autoCalc
     if (activeDownstream && dualWinningSideChange) {
-      return (
-        blockedClear(params.clearBlockedBy) ??
-        decorateResult({
-          stack: 'winningSideWithDownstreamDependencies',
-          result: { error: CANNOT_CHANGE_WINNING_SIDE },
-          context: { winningSide, matchUp },
-        })
-      );
+      return decorateResult({
+        stack: 'winningSideWithDownstreamDependencies',
+        result: { error: CANNOT_CHANGE_WINNING_SIDE },
+        context: { winningSide, matchUp },
+      });
     }
 
     // an exit entered with a winner where the lines project none: the call's winner is replaced by the projected one,

@@ -183,9 +183,7 @@ function refuseScore(request: OutcomeRequest, view: OutcomeView): Refusal | unde
     const projected = view.dualProjection?.projectedWinningSide;
     if (projected !== view.existing.winningSide)
       // v1 (`handleTeamAutoCalc`) names the stored dual beside the call's winningSide (`namesMatchUp`)
-      return (
-        blockedClear(view) ?? refuse(14, CANNOT_CHANGE_WINNING_SIDE, { context: { winningSide }, namesMatchUp: true })
-      );
+      return refuse(14, CANNOT_CHANGE_WINNING_SIDE, { context: { winningSide }, namesMatchUp: true });
   }
 
   if (view.isTeam && matchUpStatus === AWAITING_RESULT)
