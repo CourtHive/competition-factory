@@ -1,15 +1,23 @@
-import { matchUpsOf } from '@Helpers/drawTopology/structureMembers';
+import * as stateWriter from '@Mutate/matchUps/matchUpStatus/setMatchUpState';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { storedRecord } from '@Tests/testHarness/outcome/objectGraph';
+import { matchUpsOf } from '@Helpers/drawTopology/structureMembers';
 import * as decision from '@Mutate/matchUps/outcome/decide';
-import { afterEach, describe, expect, it, vi } from 'vitest';
 import { defined } from '@Tests/helpers/defined';
 import mocks from '@Assemblies/engines/mock';
 import engine from '@Engines/syncEngine';
 
 // constants
-import { COMPLETED, DOUBLE_DEFAULT, DOUBLE_WALKOVER, TO_BE_PLAYED, WALKOVER } from '@Constants/matchUpStatusConstants';
 import { CURTIS_CONSOLATION } from '@Constants/drawDefinitionConstants';
 import { POLICY_TYPE_PROGRESSION } from '@Constants/policyConstants';
+import {
+  BYE,
+  COMPLETED,
+  DOUBLE_DEFAULT,
+  DOUBLE_WALKOVER,
+  TO_BE_PLAYED,
+  WALKOVER,
+} from '@Constants/matchUpStatusConstants';
 
 const drawId = 'curtis';
 const main = 'Main';
@@ -63,6 +71,8 @@ const enter = (name: string, round: number, position: number, outcome: object, p
   const result = engine.setMatchUpStatus({ drawId, matchUpId, propagateExitStatus, outcome });
   expect(result.error, `${name} ${round}/${position}`).toBeUndefined();
   expect(result.success).toBe(true);
+  const semis = [...positions(2, 1), ...positions(2, 2)];
+  for (const seat of finalists()) expect(semis, `after ${name} ${round}/${position}`).toContain(seat);
 };
 
 const exits: [number, number, object][] = [
@@ -87,10 +97,27 @@ const exits: [number, number, object][] = [
   [3, 2, defaultBoth],
 ];
 
-function withdraw(propagate: boolean) {
+function closeFinal(propagate: boolean) {
+  setup();
   for (const [round, position, outcome] of exits) enter(main, round, position, outcome, propagate);
   expect(positions(2, 2)).toEqual([2, 5]);
   expect(finalists()).toEqual([4, 5]);
+  expect(match(consolation, 3, 1).matchUpStatus).toBe(BYE);
+}
+
+function expectReplaced(status: string) {
+  expect(positions(1, 2)).toStrictEqual([5, 6]);
+  expect(positions(2, 1)).toStrictEqual([1, 4]);
+  expect(positions(2, 2)).toStrictEqual([2, 6]);
+  expect(finalists()).toStrictEqual([1, 6]);
+  const final = match(consolation, 3, 1);
+  expect(final.matchUpStatus).toBe(status);
+  expect(final.winningSide).toBeUndefined();
+}
+
+function withdraw(propagate: boolean, previous: boolean) {
+  closeFinal(propagate);
+  const writer = vi.spyOn(stateWriter, 'setMatchUpState');
 
   // The last two byes originally advanced 5. Its first round still holds it,
   // but its semifinal now has 6. The final must lose 5 in this same call.
@@ -98,8 +125,9 @@ function withdraw(propagate: boolean) {
   for (const [round, position] of lastRoundFirst) {
     enter(main, round, position, clear, propagate);
     if (round === 3 && position === 4) {
-      expect(positions(1, 2)).toEqual([5, 6]);
-      expect(positions(2, 2)).toEqual([2, 6]);
+      expectReplaced(TO_BE_PLAYED);
+      if (previous) expect(writer).toHaveBeenCalled();
+      else expect(writer).not.toHaveBeenCalled();
     }
     expect(finalists(), `after clearing Main ${round}/${position}`).not.toContain(5);
   }
@@ -126,11 +154,47 @@ function playThroughSix() {
 }
 
 describe.each([false, true])('Curtis consolation, force previous writer %s', (previous) => {
-  it.each([false, true])('releases the finalist with its semifinal seat, propagate exits %s', (propagate) => {
+  beforeEach(() => {
     if (previous) vi.spyOn(decision, 'decideOutcomeV2').mockReturnValue({});
-    setup();
-    withdraw(propagate);
-    playThroughSix();
+  });
+
+  describe.each([false, true])('propagate exits %s', (propagate) => {
+    it('releases the finalist with its semifinal seat and lets the other player win through', () => {
+      withdraw(propagate, previous);
+      playThroughSix();
+    });
+
+    it('replaces both finalists on a played correction', () => {
+      closeFinal(propagate);
+      enter(main, 3, 4, played(1), propagate);
+      expectReplaced(TO_BE_PLAYED);
+    });
+
+    it('keeps only the applicable pending exit on a walkover correction', () => {
+      closeFinal(propagate);
+      enter(main, 3, 4, walkover(2), propagate);
+      expectReplaced(propagate ? WALKOVER : TO_BE_PLAYED);
+    });
+
+    it('advances the same seats when the other double exit is entered after the clear', () => {
+      setup();
+      for (const [round, position, outcome] of exits) {
+        if (round !== 3 || position !== 2) enter(main, round, position, outcome, propagate);
+      }
+      enter(main, 3, 4, clear, propagate);
+      enter(main, 3, 2, defaultBoth, propagate);
+      expectReplaced(TO_BE_PLAYED);
+    });
+
+    it('keeps both BYEs on a double exit relabel, then withdraws both paths together', () => {
+      closeFinal(propagate);
+      enter(main, 3, 4, walkoverBoth, propagate);
+      expect(positions(2, 2)).toStrictEqual([2, 5]);
+      expect(finalists()).toStrictEqual([4, 5]);
+      expect(match(consolation, 3, 1).matchUpStatus).toBe(BYE);
+      enter(main, 3, 4, clear, propagate);
+      expectReplaced(TO_BE_PLAYED);
+    });
   });
 });
 
