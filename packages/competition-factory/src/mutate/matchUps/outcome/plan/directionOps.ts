@@ -12,6 +12,7 @@ import { withPendingCarry, type CarrySource } from './pendingCarry';
 import { teamLevelMatchUps } from '@Acquire/teamLevelMatchUps';
 import { plannedWinnerReceipt } from './producedTarget';
 import { isDoubleExit } from '@Validators/isExit';
+import { unusedDecider } from '../pendingFinal';
 import { planDirection } from '../direction';
 import { directedPath } from './withdrawal';
 import {
@@ -1636,17 +1637,40 @@ function returnedFinalists(projection: Projection, receiver: Receiver, landing?:
   return true;
 }
 
-// A pending exit can reserve a feed arm, but neither link to a
-// conditional rematch is a feed arm. Check the surviving claim after
-// both paths have had a chance to replace a provisional reservation.
-function prematureDeciderBye(feed: Feed, propagates?: boolean) {
+// The two links to a rematch reserve nothing while the final is waiting.
+// Inspect the surviving feed after the other branch has had a chance to
+// close the final or supply a champion in this same call.
+function prematureDeciderBye({ arrivals, view }: Projection, feed: Feed) {
+  const { feeder, previous } = feed;
+  if (!feed.linked || feed.claim.kind !== 'bye' || !feedsDecider(feeder)) return false;
+  if (previous !== WALKOVER && previous !== DEFAULTED) return false;
+  if (!view.draw.propagatesByeOnDoubleExit) return true;
+
+  // The default policy still serves a closed route, including a pair
+  // of BYEs. A BYE facing an open Backdraw seat has no winner yet.
+  const source = arrivals.get(feeder.matchUpId)?.feed.feeder;
+  const backdraw = source?.loserMatchUpId && arrivals.get(source.loserMatchUpId);
   return (
-    !propagates &&
-    feed.linked &&
-    feed.claim.kind === 'bye' &&
-    feedsDecider(feed.feeder) &&
-    (feed.previous === WALKOVER || feed.previous === DEFAULTED)
+    !!backdraw &&
+    backdraw.feed.match.hasFedDrawPosition &&
+    backdraw.feed.match.winnerMatchUpId === feeder.matchUpId &&
+    backdraw.peer.kind === 'open'
   );
+}
+
+function prepareArrival(projection: Projection, feed: Feed) {
+  // An occupied or previously closed rematch needs its own withdrawal.
+  if (prematureDeciderBye(projection, feed)) return unusedDecider(feed.feeder, feed.match) ? 'skip' : undefined;
+  if (!prepareReceiver(projection, feed)) return undefined;
+  const { claim, position, match } = feed;
+  if (
+    claim.kind === 'bye' &&
+    position &&
+    claimAssignment(projection.draw, match, position)?.bye &&
+    match.matchUpStatus === BYE
+  )
+    return 'skip';
+  return 'receive';
 }
 
 function projectArrivals(
@@ -1675,17 +1699,11 @@ function projectArrivals(
   let awarded = false;
   while (pending.length) {
     const feed = pending.shift()!;
-    if (prematureDeciderBye(feed, policy.doubleExitPropagateBye)) return undefined;
-    if (!prepareReceiver(projection, feed)) return undefined;
+    const action = prepareArrival(projection, feed);
+    if (!action) return undefined;
     draw = projection.draw;
+    if (action === 'skip') continue;
     const { match } = feed;
-    if (
-      feed.claim.kind === 'bye' &&
-      feed.position &&
-      claimAssignment(draw, match, feed.position)?.bye &&
-      match.matchUpStatus === BYE
-    )
-      continue;
     const receiver = projectReceiver(projection, feed, policy);
     if (!receiver) return undefined;
     draw = projection.draw;

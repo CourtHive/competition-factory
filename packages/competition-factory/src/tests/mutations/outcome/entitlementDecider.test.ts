@@ -1,8 +1,8 @@
+import { matchUpsOf, positionAssignmentsOf } from '@Helpers/drawTopology/structureMembers';
 import { drawInvariants } from '@Tests/testHarness/outcome/drawInvariants';
 import { POLICY_OFF } from '@Tests/testHarness/outcome/directionFixtures';
 import * as recording from '@Mutate/matchUps/outcome/plan/recordedCall';
 import { storedRecord } from '@Tests/testHarness/outcome/objectGraph';
-import { matchUpsOf } from '@Helpers/drawTopology/structureMembers';
 import { afterEach, expect, it, vi } from 'vitest';
 import mocks from '@Assemblies/engines/mock';
 import engine from '@Engines/syncEngine';
@@ -131,14 +131,18 @@ it('closes the rematch when the second path exits and seats the lone champion on
   for (let position = 1; position <= 4; position++)
     play(match('Main', 1, position).matchUpId, position === 3 ? exit : win);
   play(match('Main', 2).matchUpId, win);
-  // The Main final still has one open path. Planning a BYE in its
-  // conditional rematch at this point would be premature.
+  const untouched = structuredClone(match('Decider', 1));
   const recorder = vi.spyOn(recording, 'recordWholeCall');
   play(match('Main', 3).matchUpId, exit);
-  expect(recorder).toHaveBeenCalledOnce();
-  recorder.mockClear();
+  expect(recorder).not.toHaveBeenCalled();
+  expect(match('Backdraw', 4).matchUpStatus).toBe(BYE);
+  expect(match('Main', 4).matchUpStatus).toBe(WALKOVER);
+  expect(match('Main', 4)).not.toHaveProperty('winningSide');
+  expect(deciderStatus(TO_BE_PLAYED).some((side) => side.bye || side.participantId)).toBe(false);
+  expect(match('Decider', 1)).toStrictEqual(untouched);
   play(match('Backdraw', 1, 2).matchUpId, win);
   play(match('Backdraw', 2).matchUpId, win);
+  expect(match('Decider', 1)).toStrictEqual(untouched);
   const donor = match('Backdraw', 3).matchUpId;
   const pending = structuredClone(storedRecord());
   play(donor, exit);
@@ -282,7 +286,7 @@ it('withdraws both final arrivals before a correction leaves a lone champion', (
   expect(seated.some((s) => s.bye)).toBe(false);
 });
 
-it('keeps the standing Decider BYE when a Backdraw correction changes the champion', () => {
+function waitingForBackdraw() {
   mocks.generateTournamentRecord({
     drawProfiles: [{ drawType: DOUBLE_ELIMINATION, drawSize: 8, participantsCount: 4, drawId }],
     nonRandom: 7001,
@@ -290,8 +294,41 @@ it('keeps the standing Decider BYE when a Backdraw correction changes the champi
   });
   play(match('Main', 2).matchUpId, { winningSide: 2 });
   play(match('Main', 2, 2).matchUpId, { winningSide: 1 });
+  const before = structuredClone(match('Decider', 1));
   play(match('Main', 3).matchUpId, { matchUpStatus: DOUBLE_DEFAULT });
-  const donor = match('Backdraw', 3).matchUpId;
+  expect(match('Decider', 1)).toStrictEqual(before);
+  expect(deciderStatus(TO_BE_PLAYED).some((s) => s.participantId || s.bye)).toBe(false);
+  expect(match('Backdraw', 4).matchUpStatus).toBe(BYE);
+  return match('Backdraw', 3).matchUpId;
+}
+
+it('seats just the returning champion on first arrival and after a Backdraw correction', () => {
+  const donor = waitingForBackdraw();
+  const sides = engine
+    .allDrawMatchUps({ drawId, inContext: true })
+    .matchUps!.find((m) => m.matchUpId === donor)!.sides!;
+  const recorder = vi.spyOn(recording, 'recordWholeCall');
+  for (const winningSide of [2, 1] as const) {
+    const champion = sides.find((s) => s.sideNumber === winningSide)!.participantId;
+    expect(champion).toBeDefined();
+    play(donor, { winningSide });
+    expect(recorder).not.toHaveBeenCalled();
+    const seats = deciderStatus(DEAD_RUBBER);
+    expect(seats.map((s) => s.participantId)).toStrictEqual([champion, undefined]);
+    expect(seats.some((s) => s.bye)).toBe(false);
+    expect(match('Decider', 1)).not.toHaveProperty('sideExitProvenance');
+  }
+});
+
+it('keeps the standing Decider BYE when a Backdraw correction changes the champion', () => {
+  const donor = waitingForBackdraw();
+  // A record saved before the first arrival can already hold the propagated BYE.
+  const structure = storedRecord().events![0].drawDefinitions![0].structures!.find(
+    (s) => s.structureName === 'Decider',
+  )!;
+  match('Decider', 1).matchUpStatus = BYE;
+  Object.assign(positionAssignmentsOf(structure)![0], { bye: true, byeFromPropagation: true });
+  expect(engine.setState(structuredClone(storedRecord()), false).success).toBe(true);
   play(donor, { winningSide: 2 });
   const before = deciderStatus(BYE);
   const held = before.find((s) => s.bye)?.drawPosition;

@@ -1,6 +1,6 @@
 {
 "brings a pending carry back when the other seat loses its BYE": ["fdb9bdd450e4 05ac9e94a6a8 eadf3e048a29",{"arrayStack":true}],
-"clears a final whose winner and loser links meet at a BYE": ["9e11971e03ab 8d170a3c0320 f03627b1124b",{"arrayStack":true}],
+"clears a final whose winner and loser links meet at a BYE": ["f174dae5c76f b46f0e6c0db4 95752087f447",{"arrayStack":true}],
 "keeps the independent exit pending when an awardee leaves the final": ["6112fdb7d90a 94b8f6cd15e1 dd78536ac0b2",{"arrayStack":true}],
 "keeps the other exit and advances only the released position in COMPASS": ["6a4c3d13f6a3 ef26703f60b0 ff19f19efbe1",{"arrayStack":true}],
 "keeps the other exit and advances only the released position in FEED_IN_CHAMPIONSHIP_TO_SF": ["8158056e2c18 bb1bfcef6f07 0a3187c964bf",{"arrayStack":true}],
