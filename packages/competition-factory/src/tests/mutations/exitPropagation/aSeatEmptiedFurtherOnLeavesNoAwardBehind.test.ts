@@ -1,5 +1,5 @@
 import { getDrawMatchUps, observeMutation, clearOutcome } from '@Tests/testHarness/exitPropagation/transitions';
-import { getDrawDefinition, projectDraw } from '@Tests/testHarness/exitPropagation/transitions';
+import { getDrawDefinition, projectDraw, projectRoundTrip } from '@Tests/testHarness/exitPropagation/transitions';
 import { prepareDraw } from '@Tests/testHarness/exitPropagation/sweep';
 import { POLICY_TYPE_PROGRESSION } from '@Constants/policyConstants';
 import { setSubscriptions } from '@Global/state/globalState';
@@ -22,11 +22,8 @@ import { COMPASS } from '@Constants/drawDefinitionConstants';
  * arrival, and the two carriers go on into `South|1|2` and converge: a double walkover, whose produced walkover waits
  * pending in `South|2|1` beside the empty dp 2, and reserves dp 2 in `South|3|1` for its arrival, awarding nobody there.
  * With `East|1|3`'s loser in `West|1|2`, the probe's carrier is beaten there at once and carried through
- * `South|1|1`'s BYE into dp 2, carrying a walkover: it meets the produced walkover and the two converge. That probe is
- * then not clearable — an origin whose carried walkover an arrival has won is not (exit-propagation.md, "A CLEAR of
- * either exit's origin") — and the refusal leaves the draw unchanged. Before pending exits each carried walkover was
- * awarded to the empty seat at once, and the probe's clear had to empty dp 2 a link further on without leaving
- * `winningSide: 1` over nobody.
+ * `South|1|1`'s BYE into dp 2, carrying a walkover. The two walkovers meet there. Clearing the probe must take the
+ * carrier back through the BYE and restore the original pending exit and its reservation. Nobody played in South.
  */
 
 type Step = { structureName: string; roundNumber: number; roundPosition: number; outcome: any };
@@ -116,9 +113,10 @@ it('the arrivals converge the carriers in South, and the produced walkover there
   expect(ahead.winningSide).toBeUndefined();
 });
 
-it('the probe carried into the produced walkover converges with it, and its clear is refused', () => {
+it('clearing a carry through a BYE restores the independent pending exit and its reservation', () => {
   const drawId = 'seat-emptied-converged';
   standing(drawId, [...ARRIVALS, OPPONENT]);
+  const beforeEntry = projectRoundTrip(getDrawDefinition(drawId));
   const matchUpId = enter(drawId, PROBE);
   // the probe's carrier is beaten by the opponent already there, who advances; the carrier goes on into dp 2
   const decided = find(drawId, 'West|1|2');
@@ -130,8 +128,13 @@ it('the probe carried into the produced walkover converges with it, and its clea
   expect(southTwo.sides.map((side: any) => side.participantId)).toContain(carrier);
   pending(drawId, 'South|3|1');
 
-  const before = structuredClone(getDrawDefinition(drawId));
   const cleared = observeMutation({ propagateExitStatus: true, matchUpId, outcome: clearOutcome, drawId });
-  expect(cleared.error).toBeDefined();
-  expect(getDrawDefinition(drawId)).toEqual(before);
+  expect(cleared.error).toBeUndefined();
+  expect(find(drawId, 'West|1|2').matchUpStatus).toBe(TO_BE_PLAYED);
+  const pendingAgain = pending(drawId, 'South|2|1');
+  expect(pendingAgain.sides.some((side: any) => side.participantId)).toBe(false);
+  const reservation = find(drawId, 'South|3|1');
+  expect(reservation.drawPositions.filter(Boolean)).toEqual([2]);
+  expect(reservation.winningSide).toBeUndefined();
+  expect(projectRoundTrip(getDrawDefinition(drawId))).toStrictEqual(beforeEntry);
 });
