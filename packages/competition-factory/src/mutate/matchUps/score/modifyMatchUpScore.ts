@@ -109,7 +109,8 @@ function omitsEmptyScore(params: ModifyMatchUpScoreArgs, matchUp: MatchUp, own?:
     !matchUp.score &&
     matchUp.matchUpStatus === TO_BE_PLAYED &&
     isDoubleExit(params.matchUpStatus);
-  return !!(own || params.recordsPendingExit || firstDoubleExit) && omitExitScore(matchUp.score, params);
+  if (!own && !params.recordsPendingExit && !firstDoubleExit) return false;
+  return omitExitScore(matchUp.score, params);
 }
 
 export function modifyMatchUpScore(params: ModifyMatchUpScoreArgs) {
