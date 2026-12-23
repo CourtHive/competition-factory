@@ -4,6 +4,7 @@ import { removeDirectedParticipants } from '@Mutate/matchUps/drawPositions/remov
 import { isDirectingMatchUpStatus, isNonDirectingMatchUpStatus } from '@Query/matchUp/checkStatusType';
 import { placeRetalliedWinner } from '@Mutate/matchUps/drawPositions/placeRetalliedWinner';
 import { updateTieMatchUpScore } from '@Mutate/matchUps/score/updateTieMatchUpScore';
+import { isClearOutcome } from '@Query/matchUp/isClearOutcome';
 import { modifyMatchUpScore } from '@Mutate/matchUps/score/modifyMatchUpScore';
 import { isDoubleExit as isDoubleExitStatus } from '@Validators/isExit';
 import { decorateResult } from '@Functions/global/decorateResult';
@@ -232,6 +233,7 @@ function scoreModification(params: OutcomeContext) {
     if (!matchUpTieId) return decorateResult({ result: { error: MISSING_MATCHUP_ID }, stack });
     const tieMatchUpResult = updateTieMatchUpScore({
       keepsDecision: params.keepsDualDecision,
+      clearsLine: isClearOutcome(params),
       tournamentRecord: params.tournamentRecord,
       appliedPolicies: params.appliedPolicies,
       matchUpId: matchUpTieId,

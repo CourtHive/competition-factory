@@ -1,6 +1,7 @@
 import { attemptToModifyScore } from '@Mutate/drawDefinitions/matchUpGovernor/attemptToModifyScore';
 import { assignDrawPositionBye } from '@Mutate/matchUps/drawPositions/assignDrawPositionBye';
 import { updateTieMatchUpScore } from '@Mutate/matchUps/score/updateTieMatchUpScore';
+import { isClearOutcome } from '@Query/matchUp/isClearOutcome';
 import { getSideDrawPosition } from '@Query/matchUps/getDrawPositionSides';
 import { isLuckyBasedDraw } from '@Query/drawDefinition/isLuckyBasedDraw';
 import { isDirectingMatchUpStatus } from '@Query/matchUp/checkStatusType';
@@ -51,6 +52,7 @@ export function directParticipants(params: DirectParticipantsArgs): ResultType {
     const { matchUpTieId, matchUpsMap } = params;
     const tieMatchUpResult = updateTieMatchUpScore({
       keepsDecision: params.keepsDualDecision,
+      clearsLine: isClearOutcome(params),
       appliedPolicies: params.appliedPolicies,
       // a line is reached with its dual's id and the draw's matchUps in context (`setMatchUpState`'s tie context)
       matchUpId: matchUpTieId!,

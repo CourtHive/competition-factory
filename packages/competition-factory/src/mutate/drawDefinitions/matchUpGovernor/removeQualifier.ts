@@ -32,6 +32,7 @@ export function removeQualifier(params: RemoveQualifierArgs): ResultType & { qua
   const previousWinningParticipantId = inContextMatchUp.sides?.find(
     ({ sideNumber }) => sideNumber === inContextMatchUp.winningSide,
   )?.participantId;
+  if (!previousWinningParticipantId) return { qualifierRemoved };
   const mainDrawTargetMatchUp = inContextDrawMatchUps.find(
     (m) =>
       m.structureId === winnerTargetLink.target.structureId &&
@@ -39,7 +40,7 @@ export function removeQualifier(params: RemoveQualifierArgs): ResultType & { qua
       m.sides?.some(({ participantId }) => participantId === previousWinningParticipantId),
   );
   if (mainDrawTargetMatchUp && mainDrawTargetMatchUp.matchUpStatus === TO_BE_PLAYED) {
-    // prevoius winningSide participant was placed in MAIN
+    // The previous winner was placed in MAIN.
     const downstream = getTargetsDownstream({
       matchUpId: mainDrawTargetMatchUp.matchUpId,
       inContextDrawMatchUps,
@@ -57,23 +58,17 @@ export function removeQualifier(params: RemoveQualifierArgs): ResultType & { qua
 
       for (const positionAssignment of positionAssignments ?? []) {
         if (positionAssignment.participantId === previousWinningParticipantId) {
-          positionAssignment.participantId = undefined;
+          delete positionAssignment.participantId;
 
           // update positionAssignments on structure
           if (structure && structure.structureType !== CONTAINER && structure.positionAssignments) {
             structure.positionAssignments = positionAssignments;
           } else if (structuresOf(structure)) {
-            const assignmentMap = Object.assign(
-              {},
-              ...(positionAssignments ?? []).map((assignment) => ({
-                [assignment.drawPosition]: assignment.participantId,
-              })),
-            );
-
             for (const subStructure of structuresOf(structure) ?? []) {
-              positionAssignmentsOf(subStructure)?.forEach(
-                (assignment) => (assignment.participantId = assignmentMap[assignment.drawPosition]),
+              const seat = positionAssignmentsOf(subStructure)?.find(
+                (assignment) => assignment.drawPosition === positionAssignment.drawPosition,
               );
+              if (seat?.participantId === previousWinningParticipantId) delete seat.participantId;
             }
           }
 

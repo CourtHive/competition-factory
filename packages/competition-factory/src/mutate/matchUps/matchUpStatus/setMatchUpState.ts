@@ -19,8 +19,10 @@ import { projectTeamOutcome } from '@Query/matchUp/tieMatchUpScore/projectTeamOu
 import { setFirstClassOrExtension } from '@Mutate/extensions/setFirstClassOrExtension';
 import { ensureGoesTo, holdGoesTo, type GoesToHold } from '@Query/matchUps/addGoesTo';
 import { updateTieMatchUpScore } from '@Mutate/matchUps/score/updateTieMatchUpScore';
+import { isClearOutcome } from '@Query/matchUp/isClearOutcome';
 import { isMatchUpEventType } from '@Helpers/matchUpEventTypes/isMatchUpEventType';
 import { resolveTieFormat } from '@Query/hierarchical/tieFormats/resolveTieFormat';
+import { dropInheritedTieFormat, inheritsTieFormat } from '@Mutate/matchUps/score/inheritsTieFormat';
 import { clearDualLineResults } from '@Mutate/matchUps/score/clearDualLineResults';
 import { collectionChoiceOutcomeRefusal } from '@Query/matchUp/collectionChoice';
 import { swapWinnerLoser } from '@Mutate/matchUps/drawPositions/swapWinnerLoser';
@@ -28,7 +30,6 @@ import { resolveScoringFormat } from '@Query/hierarchical/resolveScoringFormat';
 import { getTargetsDownstream } from '@Query/drawDefinition/isActiveDownstream';
 import { ensureSideLineUps } from '@Mutate/matchUps/lineUps/ensureSideLineUps';
 import { modifyMatchUpScore } from '@Mutate/matchUps/score/modifyMatchUpScore';
-import { isClearOutcome } from '@Query/matchUp/isClearOutcome';
 import { getPositionAssignments } from '@Query/drawDefinition/positionsGetter';
 import { recordedExitReceiptKey } from '@Helpers/drawTopology/feederReceipts';
 import { isDeciderStructure } from '@Query/drawDefinition/deciderStructures';
@@ -267,7 +268,7 @@ export type OutcomeContext = SetMatchUpStateArgs & {
   tieFormat?: TieFormat;
 } & ({ isCollectionMatchUp: true; matchUpTieId: string } | { isCollectionMatchUp?: false });
 
-type TeamPlan = { apply: () => void; refusal?: { error: typeof MISSING_ASSIGNMENTS } };
+type TeamPlan = { apply: (dualClear?: boolean) => void; refusal?: { error: typeof MISSING_ASSIGNMENTS } };
 
 function writeMatchUpState(params: SetMatchUpStateArgs) {
   const stack = 'setMatchUpStatus';
@@ -1040,13 +1041,16 @@ function resolveAndApplyOutcome({
   }
 
   // the TEAM dual's auto-calc and lineUps, now that nothing before the outcome's own writes can refuse
-  teamPlan?.apply();
+  teamPlan?.apply(dualClear);
 
   // A CLEAR OF A DUAL CLEARS ITS LINES, in the same write and before the dual's own: a dual cleared beside decided
   // lines read as never played, so its source duals could be reset and its teams taken out, leaving those lines
   // decided with nobody on them. A BYE dual has no result to clear (`clearsABye`), and its lines hold none.
-  if (dualClear && matchUp.matchUpStatus !== BYE)
+  if (dualClear && matchUp.matchUpStatus !== BYE) {
     clearDualLineResults({ context: stack, tournamentRecord, drawDefinition, dual: matchUp, event: params.event });
+    if (inheritsTieFormat({ matchUp, drawDefinition, event: params.event, structure: params.structure }))
+      dropInheritedTieFormat(matchUp);
+  }
 
   if (
     allowChangePropagation &&
@@ -1300,7 +1304,7 @@ function handleTeamAutoCalc({
     });
   }
 
-  const apply = () => {
+  const apply = (dualClear?: boolean) => {
     if (disableAutoCalc || enableAutoCalc) {
       setFirstClassOrExtension({
         element: matchUp,
@@ -1311,6 +1315,8 @@ function handleTeamAutoCalc({
     }
     // lines holding no result give the dual no score: the score it held (a hand-entered one, or a blank) is removed
     if (unscored) delete matchUp.score;
+    // Removing a result cannot select players for either team.
+    if (dualClear) return;
     ensureSideLineUps({
       tournamentId: tournamentRecord?.tournamentId,
       inContextDualMatchUp: inContextMatchUp,
@@ -1582,6 +1588,7 @@ function applyMatchUpValues(params: OutcomeContext) {
     const { matchUpTieId, drawDefinition, matchUpsMap } = params;
     const tieMatchUpResult = updateTieMatchUpScore({
       keepsDecision: params.keepsDualDecision,
+      clearsLine: isClearOutcome(params),
       appliedPolicies: params.appliedPolicies,
       matchUpId: matchUpTieId,
       tournamentRecord,

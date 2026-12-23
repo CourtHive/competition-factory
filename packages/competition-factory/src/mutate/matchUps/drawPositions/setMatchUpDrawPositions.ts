@@ -2,8 +2,11 @@ import { normalizeDrawPositions } from '@Mutate/matchUps/drawPositions/normalize
 import { getDrawPositionSideNumber } from '@Query/matchUps/getDrawPositionSides';
 import { hasPositionalReceipts } from '@Helpers/drawTopology/feederReceipts';
 
-// types
+// constants and types
+import { TEAM } from '@Constants/matchUpTypes';
 import type { DrawDefinition, MatchUp } from '@Types/tournamentTypes';
+
+const positionKeys = new Set(['sideNumber', 'drawPosition', 'displaySideNumber']);
 
 type SetMatchUpDrawPositionsArgs = {
   drawPositions: (number | undefined)[];
@@ -59,6 +62,11 @@ export function rekeySideFacts({
   // read while the position is still held, and before the sides are swapped
   releaseDepartedLineUps({ matchUp, before, after, drawDefinition, structureId });
   if (sideChanged) swapSideFacts(matchUp, rekeyWinningSide);
+  // A later dual starts without sides. Once its last team leaves, the numbers
+  // added for those positions describe nobody. Never remove line-ups or other side data.
+  if (matchUp.matchUpType === TEAM && before.length && !after.length && (matchUp.roundNumber ?? 0) > 1) {
+    if (matchUp.sides?.every((side) => Object.keys(side).every((key) => positionKeys.has(key)))) delete matchUp.sides;
+  }
   return { sideChanged };
 }
 

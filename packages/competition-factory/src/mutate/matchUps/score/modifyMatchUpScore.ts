@@ -4,12 +4,13 @@ import type { CallStatusReasons, RetainedStatusCodes } from '@Mutate/matchUps/ma
 import { processCompetitionMatchUp } from '@Mutate/drawDefinitions/competition/processCompetitionMatchUp';
 import { clearResolvedSideExitProvenance } from '@Mutate/matchUps/matchUpStatus/sideExitProvenance';
 import { getCompetitionPolicy } from '@Query/drawDefinition/competition/getCompetitionPolicy';
-import { clearResult, omitUnsetResultFields } from '@Mutate/matchUps/score/clearResult';
+import { clearResult, omitUnsetResultFields, removeResult } from '@Mutate/matchUps/score/clearResult';
 import { rosterNeedsShaping, writeAdHocRoster } from '@Mutate/structures/adHocRoster';
 import { DUAL_TALLY_FORMAT } from '@Query/matchUps/roundRobinTally/dualTallyFormat';
 import { finishingOrderUpdates, getDualLines } from '@Query/matchUp/finishingOrder';
 import { getAllStructureMatchUps } from '@Query/matchUps/getAllStructureMatchUps';
 import { relabelsClosedPath } from '@Mutate/matchUps/outcome/closedFinalRelabel';
+import { isClearOutcome } from '@Query/matchUp/isClearOutcome';
 import { omitDerivedScore, omitExitScore } from '@Mutate/matchUps/outcome/noScoreSubmitted';
 import { getAppliedPolicies } from '@Query/extensions/getAppliedPolicies';
 import { checkScoreHasValue } from '@Scoring/analysis/checkScoreHasValue';
@@ -361,7 +362,9 @@ function applyScoreAndStatus({
   score?: MatchUp['score'];
 }) {
   const walkoverStatuses = new Set([WALKOVER, DOUBLE_WALKOVER]);
-  if ((matchUpStatus && walkoverStatuses.has(matchUpStatus)) || removeScore) {
+  if (isClearOutcome({ matchUpStatus, winningSide, score })) {
+    removeResult(matchUp);
+  } else if ((matchUpStatus && walkoverStatuses.has(matchUpStatus)) || removeScore) {
     // `toBePlayed` is the UNWOUND-matchUp fixture, so it blanks `sideExitProvenance` along with the
     // score. Here it is being used to clear the SCORE — a walkover has none — while the very next
     // lines set an exit status on the same matchUp. Letting the reset take the provenance with it
@@ -392,7 +395,7 @@ function applyScoreAndStatus({
     // what that one protects. Two adjacent guards disagreeing about one status.
     //
     // It matters because the propagation writers reach here with `matchUpStatus: holdsBye ? BYE : EXIT`.
-    const survivingProvenance = isAnyExit(matchUpStatus) ? matchUp.sideExitProvenance : undefined;
+    const survivingProvenance = own || isAnyExit(matchUpStatus) ? matchUp.sideExitProvenance : undefined;
     // A matchUp-level `matchUpFormat` SURVIVES the blank: the format is a property
     // of the match, not of its result. The fixture carries `matchUpFormat: undefined` because it is
     // the unwound-matchUp shape, and until this line a clear erased a format a director had set on
@@ -439,7 +442,7 @@ function applyScoreAndStatus({
     delete matchUp.matchUpStatusCode;
     delete matchUp.sideStatusCodes;
   }
-  clearResolvedSideExitProvenance(matchUp);
+  clearResolvedSideExitProvenance(matchUp, !!own);
   if (winningSide) matchUp.winningSide = winningSide;
   if (removeWinningSide) delete matchUp.winningSide;
   if (own) writeStatusReasons(matchUp, own);

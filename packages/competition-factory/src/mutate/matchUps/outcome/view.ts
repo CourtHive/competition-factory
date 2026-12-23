@@ -57,6 +57,7 @@ import { findStructure } from '@Acquire/findStructure';
 import { canonicalJson } from '@Tools/canonicalJson';
 import { isObject } from '@Tools/objects';
 import { holdsReasons } from './reasons';
+import { inheritsTieFormat } from '@Mutate/matchUps/score/inheritsTieFormat';
 import { isClearOutcome } from '@Query/matchUp/isClearOutcome';
 import { overlap } from '@Tools/arrays';
 import {
@@ -1953,7 +1954,11 @@ export function buildOutcomeView(args: BuildViewArgs): OutcomeView {
     event,
   });
 
-  const dualSides = dualCallSides({ isTeam, inContextMatchUp, matchUpsMap, drawDefinition, structure, event });
+  const dualClear =
+    isTeam && !request.flags.enableAutoCalc && matchUp.matchUpStatus !== BYE && isClearOutcome(request, matchUpTieId);
+  const dualSides = dualClear
+    ? undefined
+    : dualCallSides({ isTeam, inContextMatchUp, matchUpsMap, drawDefinition, structure, event });
 
   let dualProjection: OutcomeView['dualProjection'];
   if (isTeam && request.flags.enableAutoCalc) {
@@ -1982,6 +1987,8 @@ export function buildOutcomeView(args: BuildViewArgs): OutcomeView {
     found: true,
     isTeam,
     dualSides,
+    ...(dualClear &&
+      inheritsTieFormat({ matchUp, drawDefinition, structure, event }) && { clearsInheritedTieFormat: true as const }),
     matchUpTieId,
     isDeciderMatchUp: isDeciderStructure({ drawDefinition, structureId: structure?.structureId }),
     existing: {
@@ -2490,8 +2497,10 @@ function lineDualRewrite(
   request: OutcomeRequest,
   projectedWinningSide?: number,
 ): NonNullable<OutcomeView['line']>['dualRewrite'] {
+  const rewrite = dualRewrite(args);
+  if (isClearOutcome(request)) delete rewrite.sides;
   return {
-    ...dualRewrite(args),
+    ...rewrite,
     ...initialEmptyDualTally({ ...args, request, projectedWinningSide }),
   };
 }

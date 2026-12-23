@@ -5,6 +5,7 @@ import { applyWithdrawnExits } from '@Mutate/matchUps/matchUpStatus/applyWithdra
 import { removeSubsequentRoundsParticipant } from './removeSubsequentRoundsParticipant';
 import { structureAssignedDrawPositions } from '@Query/drawDefinition/positionsGetter';
 import { updateTieMatchUpScore } from '@Mutate/matchUps/score/updateTieMatchUpScore';
+import { isClearOutcome } from '@Query/matchUp/isClearOutcome';
 import { getAllStructureMatchUps } from '@Query/matchUps/getAllStructureMatchUps';
 import { modifyMatchUpScore } from '@Mutate/matchUps/score/modifyMatchUpScore';
 import { withdrawAwardsToEmptiedSeats } from './withdrawAwardsToEmptiedSeats';
@@ -92,6 +93,7 @@ export function removeDirectedParticipants(params: RemoveDirectedParticipantsArg
     const { matchUpTieId, matchUpsMap } = params;
     tieMatchUpResult = updateTieMatchUpScore({
       keepsDecision: params.keepsDualDecision,
+      clearsLine: isClearOutcome(params),
       appliedPolicies: params.appliedPolicies,
       // a line is reached with its dual's id (`setMatchUpState`'s tie context)
       matchUpId: matchUpTieId!,

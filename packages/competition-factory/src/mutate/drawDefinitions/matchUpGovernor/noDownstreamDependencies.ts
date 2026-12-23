@@ -1,6 +1,7 @@
 import { placeRetalliedWinner } from '@Mutate/matchUps/drawPositions/placeRetalliedWinner';
 import { removeDirectedParticipants } from '@Mutate/matchUps/drawPositions/removeDirectedParticipants';
 import { updateTieMatchUpScore } from '@Mutate/matchUps/score/updateTieMatchUpScore';
+import { isClearOutcome } from '@Query/matchUp/isClearOutcome';
 import { modifyMatchUpScore } from '@Mutate/matchUps/score/modifyMatchUpScore';
 import { lastSetFormatIsTimed } from '@Query/matchUp/lastSetFormatisTimed';
 import { checkScoreHasValue } from '@Scoring/analysis/checkScoreHasValue';
@@ -252,6 +253,7 @@ function scoreModification(
     const { matchUpTieId, drawDefinition, event, matchUpsMap } = params;
     const tieResult = updateTieMatchUpScore({
       keepsDecision: params.keepsDualDecision,
+      clearsLine: isClearOutcome(params),
       tournamentRecord: params.tournamentRecord,
       appliedPolicies: params.appliedPolicies,
       matchUpId: matchUpTieId,

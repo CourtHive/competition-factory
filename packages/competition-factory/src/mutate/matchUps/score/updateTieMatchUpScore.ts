@@ -6,6 +6,7 @@ import { resolveTieFormat } from '@Query/hierarchical/tieFormats/resolveTieForma
 import { firstClassOrExtension } from '@Helpers/extensions/firstClassOrExtension';
 import { linesHoldResult } from '@Query/matchUp/tieMatchUpScore/linesHoldResult';
 import { ensureSideLineUps } from '@Mutate/matchUps/lineUps/ensureSideLineUps';
+import { dropInheritedTieFormat, inheritsTieFormat } from './inheritsTieFormat';
 import { copyTieFormat } from '@Query/hierarchical/tieFormats/copyTieFormat';
 import { isPropagatedExit } from '@Helpers/drawTopology/sideExitProvenance';
 import { isDrawnDual } from '@Query/matchUp/tieMatchUpScore/isDrawnDual';
@@ -48,6 +49,8 @@ type UpdateTieMatchUpScoreArgs = {
   removeScore?: boolean;
   /** the dual was decided by its own exit or call, and the line write leaves its lines projecting no winner */
   keepsDecision?: boolean;
+  /** A clear tallies the remaining lines without assigning players. */
+  clearsLine?: boolean;
   matchUpId: string;
   event?: Event;
 };
@@ -90,13 +93,14 @@ export function updateTieMatchUpScore(params: UpdateTieMatchUpScoreArgs): {
   });
   if (refusal) return refusal;
 
-  ensureSideLineUps({
-    tournamentId: tournamentRecord?.tournamentId,
-    eventId: event?.eventId,
-    dualMatchUp: matchUp,
-    drawDefinition,
-    event,
-  });
+  if (!params.clearsLine)
+    ensureSideLineUps({
+      tournamentId: tournamentRecord?.tournamentId,
+      eventId: event?.eventId,
+      dualMatchUp: matchUp,
+      drawDefinition,
+      event,
+    });
 
   if (disableAutoCalc || scoreIsReported) {
     if (!removeScore) {
@@ -188,19 +192,9 @@ export function updateTieMatchUpScore(params: UpdateTieMatchUpScoreArgs): {
 
   let tieFormatRemoved;
 
-  if (matchUp.tieFormat && !hasWinner && !hasResults) {
-    // if matchUp.tieFormat is equivalent to hierarchical tieFormat, remove
-    const inheritedTieFormat = resolveTieFormat({
-      drawDefinition,
-      structure,
-      event,
-    })?.tieFormat;
-
-    if (inheritedTieFormat && JSON.stringify(tieFormat) === JSON.stringify(inheritedTieFormat)) {
-      matchUp.tieFormatId = undefined;
-      matchUp.tieFormat = undefined;
-      tieFormatRemoved = true;
-    }
+  if (noResult && inheritsTieFormat({ matchUp, drawDefinition, structure, event })) {
+    dropInheritedTieFormat(matchUp);
+    tieFormatRemoved = true;
   }
 
   // THE DUAL'S WRITE CAN FAIL, AND THE CALLER HEARS OF IT. This call's result was discarded, so a

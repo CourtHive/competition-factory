@@ -1464,6 +1464,7 @@ function ownResultOps(args: PlanArgs, write: MatchUpWrite, matchUpId: string, ar
   );
   const result = ops[0];
   lineResult(result, view.line);
+  if (result.op === 'setMatchUpResult' && view.clearsInheritedTieFormat) result.clearsInheritedTieFormat = true;
   if (
     result.op === 'setMatchUpResult' &&
     propagatesSingleExit(request) &&

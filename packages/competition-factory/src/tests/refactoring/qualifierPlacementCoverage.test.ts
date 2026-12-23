@@ -735,7 +735,7 @@ describe('removeQualifier with subStructures', () => {
                 ],
               },
               {
-                positionAssignments: [{ drawPosition: 3, participantId: 'p3' }],
+                positionAssignments: [{ drawPosition: 3, participantId: 'p3' }, { drawPosition: 4 }],
               },
             ],
           },
@@ -758,6 +758,11 @@ describe('removeQualifier with subStructures', () => {
       (a) => a.drawPosition === 1,
     );
     expect(defined(subAssignment, 'subAssignment').participantId).toBeUndefined();
+    expect(Object.hasOwn(subAssignment, 'participantId')).toBe(false);
+    const [qualified, other] = params.drawDefinition.structures[0].structures;
+    expect(qualified.positionAssignments[1]).toStrictEqual({ drawPosition: 2, participantId: 'seeded1' });
+    expect(other.positionAssignments).toStrictEqual([{ drawPosition: 3, participantId: 'p3' }, { drawPosition: 4 }]);
+    expect(Object.hasOwn(other.positionAssignments[1], 'participantId')).toBe(false);
   });
 
   it('clears participant from direct positionAssignments on structure', () => {
