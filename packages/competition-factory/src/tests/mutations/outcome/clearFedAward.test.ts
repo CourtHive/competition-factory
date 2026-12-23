@@ -9,7 +9,13 @@ import engine from '@Engines/syncEngine';
 import { setClock } from '@Tools/clock';
 
 // constants and types
-import { FIRST_MATCH_LOSER_CONSOLATION } from '@Constants/drawDefinitionConstants';
+import { POLICY_TYPE_PROGRESSION } from '@Constants/policyConstants';
+import {
+  DOUBLE_ELIMINATION,
+  FEED_IN_CHAMPIONSHIP,
+  FEED_IN_CHAMPIONSHIP_TO_SF,
+  FIRST_MATCH_LOSER_CONSOLATION,
+} from '@Constants/drawDefinitionConstants';
 import { INCOMPATIBLE_MATCHUP_STATUS } from '@Constants/errorConditionConstants';
 import { CLEAR_SCORE } from '@Constants/matchUpActionConstants';
 import type { MatchUpOutcome } from '@Types/factoryTypes';
@@ -111,6 +117,51 @@ function convergence(pair: number) {
 describe.each(['planner', 'previous'] as const)('withdraw a fed award with the %s writer', (writer) => {
   beforeEach(() => {
     if (writer === 'previous') vi.spyOn(decision, 'decideOutcomeV2').mockReturnValue({});
+  });
+
+  describe.each([
+    [FEED_IN_CHAMPIONSHIP, 2],
+    [FEED_IN_CHAMPIONSHIP_TO_SF, 2],
+    [DOUBLE_ELIMINATION, 1],
+  ] as const)('an unconditional loser link in %s', (drawType, pair) => {
+    beforeEach(() => {
+      engine.reset();
+      expect(
+        mocks.generateTournamentRecord({
+          drawProfiles: [{ drawId, drawType, drawSize: 8 }],
+          policyDefinitions: { [POLICY_TYPE_PROGRESSION]: { doubleExitPropagateBye: false } },
+          setState: true,
+          nonRandom: 5,
+        }).success,
+      ).toBe(true);
+      for (let i = 1; i <= 4; i++) write(main(1, i), won, false);
+      write(back(1, pair).matchUpId, { matchUpStatus: DOUBLE_WALKOVER }, false);
+    });
+
+    it.each(exits)('withdraws a fed loser independently of the double exit for $matchUpStatus', (outcome) => {
+      const id = main(2, 1);
+      const before = snapshot();
+      const receiver = () => back(2, pair);
+      expect(receiver().matchUpStatus).toBe(WALKOVER);
+      expect(receiver().winningSide).toBeUndefined();
+      expect(Object.values(receiver().sideExitProvenance ?? {})).toMatchObject([
+        { sourceMatchUpId: back(1, pair).matchUpId, previousMatchUpStatus: DOUBLE_WALKOVER },
+      ]);
+      write(id, outcome, false);
+      expect(receiver().winningSide).toBe(1);
+      remove(id, true, false, true);
+      expectRestored(before);
+    });
+
+    it.each([won, live])('still protects $matchUpStatus beyond the award', (outcome) => {
+      const id = main(2, 1);
+      write(id, exits[0], false);
+      write(main(2, 2), won, false);
+      write(back(1, 3 - pair).matchUpId, won, false);
+      write(back(2, 3 - pair).matchUpId, won, false);
+      write(back(3, 1).matchUpId, outcome, false);
+      remove(id, false, false);
+    });
   });
 
   describe.each([false, true])('propagate the fed result %s', (propagate) => {

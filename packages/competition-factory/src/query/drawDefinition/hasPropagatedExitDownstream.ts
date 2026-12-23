@@ -3,12 +3,10 @@ import { decorateResult } from '@Functions/global/decorateResult';
 import { isDoubleExit, isExit } from '@Validators/isExit';
 import type { HydratedMatchUp } from '@Types/hydrated';
 import type { MatchUpsMap } from '@Types/factoryTypes';
-import type { PositionTargetLinks } from '@Query/matchUp/positionTargets';
 import type { MatchUp } from '@Types/tournamentTypes';
 
 // constants
 import { BYE } from '@Constants/matchUpStatusConstants';
-import { FIRST_MATCHUP } from '@Constants/drawDefinitionConstants';
 import { MISSING_TARGET_LINK } from '@Constants/errorConditionConstants';
 
 /**
@@ -66,7 +64,6 @@ export function hasPropagatedExitDownstream(params: {
   targetData?: {
     targetMatchUps?: { loserMatchUp?: HydratedMatchUp };
     matchUp?: HydratedMatchUp;
-    targetLinks?: PositionTargetLinks;
   };
   matchUpsMap?: Pick<MatchUpsMap, 'drawMatchUps'>;
 }) {
@@ -94,13 +91,12 @@ export function hasPropagatedExitDownstream(params: {
     (m) => m.loserMatchUpId === loserMatchUp?.matchUpId && isExit(m.matchUpStatus),
   );
 
-  // A first-match loser who took a pending award supplied only its winning seat.
+  // A fed loser who took a pending award supplied only its winning seat.
   // The other link supplied the exit through a double exit or a BYE. That exit stays.
   // The activity walk still refuses any result played beyond the award.
   if (
     hasLoserMatchUpUpstreamWOMatches &&
     isLoserMatchUpWO &&
-    targetData.targetLinks?.loserTargetLink?.linkCondition === FIRST_MATCHUP &&
     tookIndependentAward(targetData.matchUp, loserMatchUp, matchUpsMap?.drawMatchUps)
   )
     return false;
