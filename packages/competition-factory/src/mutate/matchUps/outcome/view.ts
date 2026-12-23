@@ -57,6 +57,7 @@ import { findStructure } from '@Acquire/findStructure';
 import { canonicalJson } from '@Tools/canonicalJson';
 import { isObject } from '@Tools/objects';
 import { holdsReasons } from './reasons';
+import { isClearOutcome } from './route';
 import { overlap } from '@Tools/arrays';
 import {
   getSideExitProvenance,
@@ -1870,6 +1871,7 @@ export function buildOutcomeView(args: BuildViewArgs): OutcomeView {
 
   // a malformed round link, the matchUp's own or downstream, is an error in v1: § 2 row 21
   const targets = getTargetsDownstream({
+    clearing: !matchUpTieId && isClearOutcome(request),
     matchUpId: matchUpTieId || request.matchUpId,
     inContextDrawMatchUps,
     drawDefinition,

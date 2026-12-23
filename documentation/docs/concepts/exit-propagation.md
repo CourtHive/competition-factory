@@ -666,8 +666,9 @@ result, was refused although nobody had played anything below it.
 The result is the draw that recording the two exits in the other order leaves. A convergence recorded after the first exit's carrier
 was already sent on as that matchUp's loser takes that loss back: a double exit has no loser, so the carrier leaves the
 loser seat and the seat is served as a double exit's loser target is (COMPASS 16/13 under
-`doubleExitPropagateBye: false`). A CLEAR of either exit's origin
-keeps the stricter reading: an origin whose carried walkover an unrelated arrival has since won is not clearable.
+`doubleExitPropagateBye: false`). Clearing either origin withdraws the exit it produced, even when another arrival won a carried
+walkover and the loser continued into another structure. The arriving player keeps their seat. At a meeting of two
+carried exits, the other exit remains. A result entered downstream still prevents the clear.
 
 ### A withdrawn exit releases the seat it won
 

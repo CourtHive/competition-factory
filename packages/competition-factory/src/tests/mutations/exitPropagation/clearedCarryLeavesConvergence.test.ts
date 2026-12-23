@@ -21,11 +21,7 @@ import { OLYMPIC } from '@Constants/drawDefinitionConstants';
  * who advances, and the carrier goes on over the loser link into `South|1|1`, alone there and pending.
  *
  * Without a clear, both arrivals send both carriers into `South|1|1`, where the two carried exits converge
- * into a double exit. A clear of either origin is then refused and the draw is unchanged: an origin whose
- * carried exit an unrelated arrival has since won is not clearable (see "A CLEAR of either exit's origin"
- * in `documentation/docs/concepts/exit-propagation.md`). Before pending exits, each carried exit was
- * awarded to the empty seat in West at once, both carriers reached South with no arrival, and the test
- * cleared that convergence.
+ * into a double exit. Clearing either origin restores the other carrier's pending exit in South.
  */
 const drawId = 'cleared-carry';
 const FIRST = 4;
@@ -115,8 +111,8 @@ it.each(CELLS)(
 );
 
 it.each(CELLS)(
-  '$matchUpStatus at East|1|4 and East|1|2, both arrivals converge in South, East|1|$cleared cannot be cleared',
-  ({ matchUpStatus, cleared }) => {
+  '$matchUpStatus at East|1|4 and East|1|2, both arrivals converge in South, East|1|$cleared withdrawn',
+  ({ matchUpStatus, cleared, kept }) => {
     generate();
     expect(record(FIRST, { matchUpStatus, winningSide: 1 }).success).toEqual(true);
     expect(record(SECOND, { matchUpStatus, winningSide: 1 }).success).toEqual(true);
@@ -131,8 +127,21 @@ it.each(CELLS)(
     expect(sources.toSorted()).toEqual(westIds.toSorted());
     expect(inconsistencies()).toEqual([]);
 
-    const before = structuredClone(tournamentEngine.getEvent({ drawId }).drawDefinition);
-    expect(record(cleared, CLEAR).error).toBeDefined();
-    expect(tournamentEngine.getEvent({ drawId }).drawDefinition).toEqual(before);
+    const removed = eastFirstRound(cleared).sides.find((side: any) => side.sideNumber === 2).participantId;
+    const survivor = eastFirstRound(kept).sides.find((side: any) => side.sideNumber === 2).participantId;
+    expect(record(cleared, CLEAR).success).toBe(true);
+    expect(holders('West')).not.toContain(removed);
+    expect(holders('South')).toEqual([survivor]);
+    const restored = findMatchUp('South', 1, 1);
+    expect(restored.matchUpStatus).toBe(matchUpStatus);
+    expect(restored.winningSide).toBeUndefined();
+    expect(Object.values(restored.sideExitProvenance ?? {}).map((entry: any) => entry.sourceMatchUpId)).toEqual([
+      findMatchUp('West', 1, WEST[kept].roundPosition).matchUpId,
+    ]);
+    expect(findMatchUp('West', 1, WEST[kept].roundPosition)).toMatchObject({ matchUpStatus, winningSide: 1 });
+    expect(inconsistencies()).toEqual([]);
+    expect(record(kept, CLEAR).success).toBe(true);
+    expect(holders('South')).toEqual([]);
+    expect(inconsistencies()).toEqual([]);
   },
 );

@@ -31,6 +31,17 @@ import {
 const APPLY_VALUES: Route = 'apply-values';
 const PRESERVE_SCORE = new Set<string | undefined>([IN_PROGRESS, SUSPENDED, CANCELLED, ABANDONED, INCOMPLETE]);
 
+/** A clear after score strings have been derived from the submitted sets. */
+export function isClearOutcome({
+  matchUpStatus,
+  score,
+  winningSide,
+}: Pick<OutcomeRequest, 'matchUpStatus' | 'score' | 'winningSide'>): boolean {
+  return (
+    matchUpStatus === TO_BE_PLAYED && score?.scoreStringSide1 === '' && score?.scoreStringSide2 === '' && !winningSide
+  );
+}
+
 export function dualWinningSideChange(request: OutcomeRequest, view: OutcomeView): boolean {
   if (view.isTeam)
     return !!request.flags.enableAutoCalc && view.dualProjection?.projectedWinningSide !== view.existing.winningSide;
