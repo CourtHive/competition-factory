@@ -1,6 +1,6 @@
 import { buildCarriedExitProvenance } from '@Mutate/matchUps/matchUpStatus/sideExitProvenance';
 import { recordedExitReceiptKey } from '@Helpers/drawTopology/feederReceipts';
-import { noScoreSubmitted } from '../noScoreSubmitted';
+import { omitExitScore } from '../noScoreSubmitted';
 
 // constants and types
 import { TO_BE_PLAYED, WALKOVER } from '@Constants/matchUpStatusConstants';
@@ -24,8 +24,8 @@ export function pendingExitOps(args: PlanArgs, drawDefinition: DrawDefinition): 
   if (existing.hasSideExitProvenance || existing.carriedExit) return undefined;
   // A submitted default score belongs to this match whether or not the loser carries the exit onward.
   if (matchUpStatus === WALKOVER && request.score?.sets?.length) return undefined;
-  const submitted = !!request.score && (!noScoreSubmitted(request.score) || !noScoreSubmitted(existing.score));
-  const reset = matchUpStatus === WALKOVER && (!!existing.score || submitted);
+  const omitScore = omitExitScore(existing.score, request);
+  const reset = matchUpStatus === WALKOVER && !omitScore;
   const exitingSideNumber = 3 - winningSide;
   // the exit waits only where the old writer makes it wait: the awarded seat holds nobody and no qualifier placeholder
   // (an exit awarded to a seat held for a qualifier keeps its winner), and the exiting side holds a participant
@@ -46,9 +46,9 @@ export function pendingExitOps(args: PlanArgs, drawDefinition: DrawDefinition): 
       op: 'setMatchUpResult',
       matchUpId,
       matchUpStatus,
-      ...(!submitted && !existing.score ? { omitUndefinedResultKeys: true as const } : {}),
+      ...(omitScore ? { omitUndefinedResultKeys: 'keepScore' as const } : {}),
       ...(reset ? { resetsScore: true as const } : {}),
-      ...(matchUpStatus !== WALKOVER && submitted ? { score: request.score } : {}),
+      ...(!reset && !omitScore && request.score ? { score: request.score } : {}),
       ...(request.matchUpFormat ? { matchUpFormat: request.matchUpFormat } : {}),
     },
     { op: 'stampUpdatedAt', entity: 'matchUp', id: matchUpId },

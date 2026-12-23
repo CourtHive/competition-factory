@@ -10,7 +10,7 @@ import { DUAL_TALLY_FORMAT } from '@Query/matchUps/roundRobinTally/dualTallyForm
 import { finishingOrderUpdates, getDualLines } from '@Query/matchUp/finishingOrder';
 import { getAllStructureMatchUps } from '@Query/matchUps/getAllStructureMatchUps';
 import { relabelsClosedPath } from '@Mutate/matchUps/outcome/closedFinalRelabel';
-import { noScoreSubmitted } from '@Mutate/matchUps/outcome/noScoreSubmitted';
+import { omitExitScore } from '@Mutate/matchUps/outcome/noScoreSubmitted';
 import { getAppliedPolicies } from '@Query/extensions/getAppliedPolicies';
 import { checkScoreHasValue } from '@Scoring/analysis/checkScoreHasValue';
 import { clearsCollectionWinner } from '@Query/matchUp/checkStatusType';
@@ -55,7 +55,6 @@ import {
   AWAITING_RESULT,
   completedMatchUpStatuses,
   DOUBLE_WALKOVER,
-  DOUBLE_DEFAULT,
   TO_BE_PLAYED,
   SUSPENDED,
   DEFAULTED,
@@ -77,7 +76,6 @@ type ModifyMatchUpScoreArgs = {
   /** The submitted status on its own source, before any advancement. */
   ownStatusWrite?: boolean;
   recordsPendingExit?: boolean;
-  scoredWalkover?: true;
   matchUpStatus?: MatchUpStatusUnion;
   appliedPolicies?: PolicyDefinitions;
   tournamentRecord?: Tournament;
@@ -104,20 +102,15 @@ type ModifyMatchUpScoreArgs = {
 };
 
 function omitsEmptyScore(params: ModifyMatchUpScoreArgs, matchUp: MatchUp, own?: CallStatusReasons): boolean {
-  const { matchUpStatus, removeScore, score } = params;
-  const single =
-    (params.recordsPendingExit || (own && matchUp.collectionId)) &&
-    (matchUpStatus === WALKOVER || matchUpStatus === DEFAULTED);
-  const freshExit =
-    matchUp.matchUpStatus === TO_BE_PLAYED &&
+  // A downstream write can inherit the source's parameters. Only the matching call owns
+  // an ordinary exit. Internal first double exits and pending awards also identify themselves.
+  const firstDoubleExit =
+    params.ownStatusWrite &&
     !matchUp.score &&
-    ((params.ownStatusWrite && isDoubleExit(matchUpStatus)) || single);
-  // Only skip the dialog's empty submission when there is no played score to replace.
-  const unscoredDefault =
-    !removeScore &&
-    ((own && matchUpStatus === DOUBLE_DEFAULT) || (single && matchUpStatus === DEFAULTED)) &&
-    noScoreSubmitted(matchUp.score);
-  return !!(freshExit || unscoredDefault) && !params.scoredWalkover && noScoreSubmitted(score);
+    matchUp.matchUpStatus === TO_BE_PLAYED &&
+    isDoubleExit(params.matchUpStatus);
+  if (!own && !params.recordsPendingExit && !firstDoubleExit) return false;
+  return omitExitScore(matchUp.score, params);
 }
 
 export function modifyMatchUpScore(params: ModifyMatchUpScoreArgs) {
@@ -163,7 +156,7 @@ export function modifyMatchUpScore(params: ModifyMatchUpScoreArgs) {
   const omitScore = omitsEmptyScore(params, matchUp, own);
   applyScoreAndStatus({
     // Both the withdrawal and the replacement can reset the same match.
-    keepUnscored: !matchUp.score && (relabelsClosedPath(drawDefinition, matchUp.matchUpId) || omitScore),
+    keepUnscored: omitScore || (!matchUp.score && relabelsClosedPath(drawDefinition, matchUp.matchUpId)),
     retained: params.retainedStatusCodes?.matchUpId === matchUp.matchUpId ? params.retainedStatusCodes : undefined,
     own,
     clearsStatusReasons: params.clearsStatusReasons,

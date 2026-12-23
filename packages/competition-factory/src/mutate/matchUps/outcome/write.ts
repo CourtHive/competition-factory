@@ -3,8 +3,7 @@ import { matchUpIsScored } from '@Mutate/matchUps/matchUpStatus/reconcileScoredT
 import { isCombinedPointFormat } from '@Query/matchUps/roundRobinTally/drawnResults';
 import { checkScoreHasValue } from '@Scoring/analysis/checkScoreHasValue';
 import { dualWinningSideChange, noWinnerNeeded } from './route';
-import { noScoreSubmitted } from './noScoreSubmitted';
-import { isDoubleExit } from '@Validators/isExit';
+import { omitExitScore } from './noScoreSubmitted';
 
 // constants and types
 import type { MatchUpWrite, OutcomeRequest, OutcomeView, Route } from './types';
@@ -16,7 +15,6 @@ import {
   CANCELLED,
   COMPLETED,
   completedMatchUpStatuses,
-  DEFAULTED,
   DOUBLE_DEFAULT,
   DOUBLE_WALKOVER,
   IN_PROGRESS,
@@ -54,18 +52,8 @@ function applyScoreAndStatus(args: WriteArgs, request: OutcomeRequest, view: Out
   const { existing } = view;
   // Decide on the original view. Replanning a played result as a fresh exit must still reset it.
   const { matchUpStatus: status } = args;
-  const freshExit =
-    existing.matchUpStatus === TO_BE_PLAYED &&
-    !existing.score &&
-    (isDoubleExit(status) || (!!view.line && (status === WALKOVER || status === DEFAULTED)));
   const reset = status === WALKOVER || status === DOUBLE_WALKOVER || !!args.removeScore;
-  // An empty submission replaces played sets. Only an omitted score leaves them in place.
-  const unscoredDefault =
-    !reset && (status === DOUBLE_DEFAULT || (!!view.line && status === DEFAULTED)) && noScoreSubmitted(existing.score);
-  // Walkovers discard the submitted games even when a line was sent a nonempty score.
-  const omitScore =
-    (freshExit && !!view.line && status === DOUBLE_WALKOVER) ||
-    ((freshExit || unscoredDefault) && noScoreSubmitted(args.score));
+  const omitScore = omitExitScore(existing.score, args);
   const blank = reset && !omitScore;
   const submitted = omitScore ? undefined : args.score;
   const score = blank ? { scoreStringSide1: '', scoreStringSide2: '' } : (submitted ?? existing.score);
@@ -74,7 +62,7 @@ function applyScoreAndStatus(args: WriteArgs, request: OutcomeRequest, view: Out
   const matchUpFormat = request.matchUpFormat ?? existing.ownMatchUpFormat;
   // a call's `winningSide` is 1, 2 or absent by the time it is written (row 3 refuses anything else)
   const removeWinningSide = args.removeWinningSide || clearsCollectionWinner(existing, args);
-  const winningSide = removeWinningSide ? undefined : args.winningSide || (blank ? undefined : existing.winningSide);
+  const winningSide = removeWinningSide ? undefined : args.winningSide || (reset ? undefined : existing.winningSide);
   const scoreHasValue = !!checkScoreHasValue({ score });
   if (
     args.matchUpStatus &&

@@ -1280,7 +1280,7 @@ function firstResultProgram(
         op.clearsScore = true;
     }
     if (op.op === 'setMatchUpResult' || op.op === 'mergeSideExitProvenance' || op.op === 'setMatchUpDrawPositions')
-      op.omitUndefinedResultKeys = true;
+      op.omitUndefinedResultKeys ??= true;
     // A played score survives a re-entry unless this result asks to reset it.
     if (op.op === 'setMatchUpResult' && op.matchUpId === id && resetsScore && before?.existing.scoreHasValue)
       op.initializesScore = true;
@@ -1445,7 +1445,7 @@ function assignsLoserBye({ direction, view }: PlanArgs, arrivals?: OutcomeOp[]) 
 // The reset strings inform the projected tally but have no place in storage.
 function lineResult(op: OutcomeOp, line: OutcomeView['line']) {
   if (op.op !== 'setMatchUpResult' || !(line?.keepsDualDecision || line?.relabelsDualExit)) return;
-  op.omitUndefinedResultKeys = true;
+  op.omitUndefinedResultKeys ??= true;
   if (!op.resetsScore && !emptyScore(op)) return;
   delete op.resetsScore;
   delete op.score;
@@ -1463,9 +1463,6 @@ function ownResultOps(args: PlanArgs, write: MatchUpWrite, matchUpId: string, ar
     returnsQualifierRemoved(args),
   );
   const result = ops[0];
-  // Skipping the blank must still remove undefined keys on older records.
-  if (result.op === 'setMatchUpResult' && write.omitsScore && !view.existing.score)
-    result.omitUndefinedResultKeys = true;
   lineResult(result, view.line);
   if (
     result.op === 'setMatchUpResult' &&
@@ -1476,27 +1473,10 @@ function ownResultOps(args: PlanArgs, write: MatchUpWrite, matchUpId: string, ar
   return ops;
 }
 
-// Repeating an unscored walkover updates the supplied values without
-// inventing a score to clear on the result already there.
-function existingResultWrite({ route, view, request, write }: PlanArgs): MatchUpWrite {
-  const { existing } = view;
-  if (
-    route === APPLY_VALUES &&
-    existing.matchUpStatus === WALKOVER &&
-    write?.matchUpStatus === WALKOVER &&
-    !existing.score &&
-    !request.score
-  ) {
-    const { resetsScore: _reset, ...unscored } = write;
-    return unscored;
-  }
-  return write!;
-}
-
 /** A recorded single-call plan after the shared refusal, dual and no-op gates. */
 function recordedPlanOps(args: PlanArgs, drawDefinition: DrawDefinition, seatObligation?: SeatObligation): OutcomePlan {
   const { request, view } = args;
-  const write = existingResultWrite(args);
+  const write = args.write!;
   const matchUpId = request.matchUpId as string;
   const structureId = view.targets.source.structureId;
   if (!structureId) return { abstain: 'route' };
