@@ -1,18 +1,18 @@
 import { fixtureFeederKey, storedReceiptKey } from '@Tests/testHarness/outcome/storedReceiptKey';
+import { setSubscriptions } from '@Global/state/globalState';
 import {
   expectPlayedParity,
   playCall,
   prepareCall,
   type RecordedCall,
 } from '@Tests/testHarness/outcome/recordedCallHarness';
-import { setSubscriptions } from '@Global/state/globalState';
 
-import { replayStalls } from '@Tests/testHarness/exitPropagation/stallCount';
 import * as stateWriter from '@Mutate/matchUps/matchUpStatus/setMatchUpState';
+import { replayStalls } from '@Tests/testHarness/exitPropagation/stallCount';
 import * as recording from '@Mutate/matchUps/outcome/plan/recordedCall';
 import { matchUpsOf } from '@Helpers/drawTopology/structureMembers';
-import { afterEach, expect, it, vi } from 'vitest';
 import { canonicalJson } from '@Tools/canonicalJson';
+import { afterEach, expect, it, vi } from 'vitest';
 import engine from '@Engines/syncEngine';
 import { setClock } from '@Tools/clock';
 import { readFileSync } from 'node:fs';
@@ -176,7 +176,12 @@ it('preserves the foreign donor when clearing its walkover is refused', () => {
   call.params.matchUpId = linked.sideExitProvenance![storedReceiptKey(call.prepared, linked, 2)].sourceMatchUpId;
   call.params.outcome = { matchUpStatus: TO_BE_PLAYED, score: { scoreStringSide1: '', scoreStringSide2: '' } };
   const answer = compare(call);
-  expect(answer.result).toMatchObject({ error: { code: 'ERR_INCOMPATIBLE_MATCHUP_STATUS' }, activeDownstream: true });
+  const { source, find } = claims(call);
+  const blocker = find(source.winnerMatchUpId);
+  expect(blocker).toMatchObject({ matchUpStatus: COMPLETED, roundNumber: 2, roundPosition: 1 });
+  expect(answer.result.error.code).toBe('ERR_RESULTS_DOWNSTREAM');
+  expect(answer.result.context).toStrictEqual({ blockingMatchUpId: blocker.matchUpId });
+  expect(answer.notices).toEqual([]);
   expect(answer.record).toBe(canonicalJson(call.prepared));
 });
 

@@ -1,15 +1,26 @@
 import { matchUpsOf, positionAssignmentsOf } from '@Helpers/drawTopology/structureMembers';
-import { storedRecord } from '@Tests/testHarness/outcome/objectGraph';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { storedRecord } from '@Tests/testHarness/outcome/objectGraph';
 import * as decision from '@Mutate/matchUps/outcome/decide';
-import { attemptClear, draw, drawId, expectRestored, frozenInstant, snapshot, stored } from './clearRecord';
 import { defined } from '@Tests/helpers/defined';
 import mocks from '@Assemblies/engines/mock';
 import engine from '@Engines/syncEngine';
 import { setClock } from '@Tools/clock';
+import {
+  attemptClear,
+  draw,
+  drawId,
+  expectBlockedClear,
+  expectRestored,
+  frozenInstant,
+  snapshot,
+  stored,
+} from './clearRecord';
 
 // constants and types
 import { POLICY_TYPE_PROGRESSION } from '@Constants/policyConstants';
+import { CLEAR_SCORE } from '@Constants/matchUpActionConstants';
+import type { MatchUpOutcome } from '@Types/factoryTypes';
 import {
   COMPASS,
   DOUBLE_ELIMINATION,
@@ -18,9 +29,6 @@ import {
   FEED_IN_CHAMPIONSHIP_TO_SF,
   FIRST_MATCH_LOSER_CONSOLATION,
 } from '@Constants/drawDefinitionConstants';
-import { INCOMPATIBLE_MATCHUP_STATUS } from '@Constants/errorConditionConstants';
-import { CLEAR_SCORE } from '@Constants/matchUpActionConstants';
-import type { MatchUpOutcome } from '@Types/factoryTypes';
 import {
   BYE,
   COMPLETED,
@@ -77,9 +85,14 @@ function write(matchUpId: string, outcome: MatchUpOutcome, propagateExitStatus =
   expect(stored(matchUpId).matchUpStatus).toBe(outcome.matchUpStatus);
 }
 
-function remove(matchUpId: string, allowed: boolean, propagateExitStatus = true, reserved = false) {
+function remove(
+  matchUpId: string,
+  expectedAction: true | { blockedBy: string },
+  propagateExitStatus = true,
+  reserved = false,
+) {
   const action = engine.matchUpActions({ drawId, matchUpId }).validActions?.find((a) => a.type === CLEAR_SCORE);
-  expect(!!action, matchUpId).toBe(allowed);
+  expect(!!action, matchUpId).toBe(expectedAction === true);
   const before = structuredClone(storedRecord());
   const source = stored(matchUpId);
   const moved: string[] = [];
@@ -89,8 +102,8 @@ function remove(matchUpId: string, allowed: boolean, propagateExitStatus = true,
   const result = attemptClear(matchUpId, propagateExitStatus, undefined, moved);
   expect(moved).toStrictEqual(expected);
   expect(!!result.success, JSON.stringify(result.error)).toBe(!!action);
-  if (!allowed) {
-    expect(result.error).toEqual(INCOMPATIBLE_MATCHUP_STATUS);
+  if (expectedAction !== true) {
+    expectBlockedClear(result, expectedAction.blockedBy);
     expect(storedRecord()).toStrictEqual(before);
   }
 }
@@ -145,7 +158,7 @@ describe.each(['planner', 'previous'] as const)('withdraw a fed award with the %
         write(back(1, 2).matchUpId, won, false);
         const beyond = drawType === FIRST_MATCH_LOSER_CONSOLATION ? 3 : 2;
         write(back(beyond, 1).matchUpId, outcome, false);
-        remove(id, false, false);
+        remove(id, { blockedBy: back(beyond, 1).matchUpId }, false);
       });
 
       it.each([...exits, retired])('returns to the pending award after clearing $matchUpStatus', (outcome) => {
@@ -210,7 +223,7 @@ describe.each(['planner', 'previous'] as const)('withdraw a fed award with the %
       write(back(1, 3 - pair).matchUpId, won, false);
       write(back(2, 3 - pair).matchUpId, won, false);
       write(back(3, 1).matchUpId, outcome, false);
-      remove(id, false, false);
+      remove(id, { blockedBy: back(3, 1).matchUpId }, false);
     });
   });
 
@@ -226,7 +239,7 @@ describe.each(['planner', 'previous'] as const)('withdraw a fed award with the %
       }
       if (outcome.matchUpStatus === RETIRED) {
         expect(back(2, 1).winningSide).toBe(1);
-        for (const source of sources) remove(source, false);
+        for (const source of sources) remove(source, { blockedBy: id });
       }
       const awarded = !propagate || outcome.matchUpStatus === RETIRED || outcome.matchUpStatus === COMPLETED;
       remove(id, true, propagate, awarded);
@@ -276,7 +289,7 @@ describe.each(['planner', 'previous'] as const)('withdraw a fed award with the %
     };
     write(id, { matchUpStatus: RETIRED, winningSide, score: { sets: [set] } });
     expect(back(2, 1).winningSide).toBe(1);
-    remove(source, false);
+    remove(source, { blockedBy: id });
     remove(id, true);
     expect(Object.hasOwn(stored(id), 'score')).toBe(false);
     expectRestored(before);
@@ -310,7 +323,7 @@ describe.each(['planner', 'previous'] as const)('withdraw a fed award with the %
         expect(other).toBeDefined();
         expect(assigned(1, seats[side - 1])).toBe(assigned(0, loser));
         write(final.matchUpId, outcome);
-        remove(id, false);
+        remove(id, { blockedBy: final.matchUpId });
         remove(final.matchUpId, true);
         remove(id, true, true, route === 'double exit');
         expect(back(2, side).matchUpStatus).toBe(route === 'BYE' ? DEFAULTED : WALKOVER);

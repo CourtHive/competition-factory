@@ -593,7 +593,7 @@ different KIND of outcome is invalid; changing only the winning side is not.
 A walkover or default a director records before the opponent arrives names the participant already there as the
 one who exited. That is a result recorded against them, and it stays one after the opponent arrives and is awarded
 the matchUp. So the matchUp the exited participant came from keeps its winner: a winner change there is refused
-`ERR_UNCHANGED_CANNOT_CHANGE_WINNING_SIDE` and a clear `ERR_INCOMPATIBLE_MATCHUP_STATUS`, before anything is
+`ERR_UNCHANGED_CANNOT_CHANGE_WINNING_SIDE` and a clear `ERR_RESULTS_DOWNSTREAM`, before anything is
 written, exactly as when the same exit is entered with both opponents present. The matchUp that sent the opponent
 who took the award is held the same way, since that winner has advanced. To change either, clear the exit first.
 
@@ -657,9 +657,8 @@ for the empty seat and sent its carrier on as the loser, so the convergence also
 taken onward. The rules below about what blocks a convergence date from then, and apply to records written that
 way.
 
-Whether anything downstream blocks that convergence is asked the way a clear asks it (only
-**genuinely active** downstream blocks, never **advanced active**), with one difference: a carried exit downstream
-is inert **even when its loser carried it on further**. Only a result somebody recorded below the meeting blocks it.
+Convergence and clearing both follow the winner and loser links past automatic awards.
+Only a result somebody entered below the meeting can block it, even when the loser carried the exit further.
 Until 2026-10-11 a carry that went one hop further read as a played match, and the second walkover, a main-draw
 result, was refused although nobody had played anything below it.
 
@@ -669,6 +668,23 @@ loser seat and the seat is served as a double exit's loser target is (COMPASS 16
 `doubleExitPropagateBye: false`). Clearing either origin withdraws the exit it produced, even when another arrival won a carried
 walkover and the loser continued into another structure. The arriving player keeps their seat. At a meeting of two
 carried exits, the other exit remains. A result entered downstream still prevents the clear.
+
+### Finding the result that blocks a clear
+
+A clear requests `TO_BE_PLAYED` without a winner or games. If a later result depends on it,
+the engine returns `ERR_RESULTS_DOWNSTREAM` with the message “A result has been entered downstream”.
+Use `context.blockingMatchUpId` to find that result and clear it first. The draw stays unchanged.
+A result includes a match in progress or an exit the director entered there. A BYE, a carried exit
+or an automatic award can pass the dependency on through several matches.
+
+For example, East 1/1 sends a walkover to West 1/1. East 1/2 sends the opponent who takes that
+award. West sends the carrier on to South. Clearing East 1/2 now leaves the walkover pending in
+West and withdraws the advances from West and South. If a director has entered a result in the
+South final that depends on the award, the refusal names that final. The same applies to a
+deciding TEAM line. A line clear that preserves the dual's winner can still succeed.
+On a dual, `enableAutoCalc: true` resumes the tally and retains the usual winner-change checks.
+
+The earlier `PROPAGATED_EXITS_DOWNSTREAM` constant remains exported for compatibility.
 
 ### A withdrawn exit releases the seat it won
 

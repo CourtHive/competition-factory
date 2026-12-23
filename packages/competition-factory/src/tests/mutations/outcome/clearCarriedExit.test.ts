@@ -1,24 +1,20 @@
-import { storedRecord } from '@Tests/testHarness/outcome/objectGraph';
 import { matchUpsOf, positionAssignmentsOf } from '@Helpers/drawTopology/structureMembers';
+import * as writer from '@Mutate/matchUps/matchUpStatus/setMatchUpState';
+import { storedRecord } from '@Tests/testHarness/outcome/objectGraph';
+import { isClearOutcome } from '@Query/matchUp/isClearOutcome';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import * as decision from '@Mutate/matchUps/outcome/decide';
-import * as writer from '@Mutate/matchUps/matchUpStatus/setMatchUpState';
-import { isClearOutcome } from '@Query/matchUp/isClearOutcome';
+import { expectBlockedClear } from './clearRecord';
 import { defined } from '@Tests/helpers/defined';
 import mocks from '@Assemblies/engines/mock';
 import engine from '@Engines/syncEngine';
 
 // constants and types
-import type { MatchUpOutcome } from '@Types/factoryTypes';
+import { INCOMPATIBLE_MATCHUP_STATUS, INVALID_VALUES, NO_VALID_ACTIONS } from '@Constants/errorConditionConstants';
 import { COMPLETED, DEFAULTED, IN_PROGRESS, TO_BE_PLAYED, WALKOVER } from '@Constants/matchUpStatusConstants';
-import {
-  INCOMPATIBLE_MATCHUP_STATUS,
-  INVALID_VALUES,
-  NO_VALID_ACTIONS,
-  PROPAGATED_EXITS_DOWNSTREAM,
-} from '@Constants/errorConditionConstants';
 import { CLEAR_SCORE } from '@Constants/matchUpActionConstants';
 import { COMPASS } from '@Constants/drawDefinitionConstants';
+import type { MatchUpOutcome } from '@Types/factoryTypes';
 
 const drawId = 'clear-carried-exit';
 const clear = { matchUpStatus: TO_BE_PLAYED, score: { sets: [] }, clearStatusCodes: true };
@@ -186,12 +182,17 @@ describe.each([false, true])('clear a carried exit, force the previous writer %s
     const origin = east(1);
     const before = structuredClone(storedRecord());
     expect(clearAction(east(2))).toBeUndefined();
-    expect(enter(east(2), clear).error).toEqual(PROPAGATED_EXITS_DOWNSTREAM);
+    expectBlockedClear(enter(east(2), clear), downstream);
     expect(storedRecord()).toStrictEqual(before);
     expect(clearAction(origin)).toBeUndefined();
     const check = watch(legacy);
-    expect(enter(origin, clear).error).toEqual(INCOMPATIBLE_MATCHUP_STATUS);
+    expectBlockedClear(enter(origin, clear), downstream);
     check(true);
+    expect(storedRecord()).toStrictEqual(before);
+    // Naming games makes the same target status a score correction.
+    expect(enter(origin, { matchUpStatus: TO_BE_PLAYED, score: live.score }).error).toEqual(
+      INCOMPATIBLE_MATCHUP_STATUS,
+    );
     expect(storedRecord()).toStrictEqual(before);
     expect(clearAction(downstream)).toBeDefined();
     expect(enter(downstream, clear).success).toBe(true);

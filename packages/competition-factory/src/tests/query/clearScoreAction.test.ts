@@ -4,7 +4,7 @@
  * Clearing an outcome is submitted through the same `setMatchUpStatus` method as scoring it, with
  * an empty outcome. So `SCORE` covered two operations while only one of them was refusable:
  * measured across the exit-propagation agreement matrix, SCORING a decided matchUp succeeds
- * everywhere and only the CLEAR is refused, with `ERR_PROPAGATED_EXITS_DOWNSTREAM`. Nothing in
+ * everywhere and only the CLEAR is refused, with `ERR_RESULTS_DOWNSTREAM`. Nothing in
  * `validActions` expressed that, so a consumer discovered it by being told no.
  *
  * `CLEAR_SCORE` is emitted only when the clear will succeed, so its PRESENCE is the permission.
@@ -17,8 +17,8 @@ import tournamentEngine from '@Engines/syncEngine';
 import { expect, it, describe } from 'vitest';
 
 // constants
-import { INCOMPATIBLE_MATCHUP_STATUS } from '@Constants/errorConditionConstants';
 import { TO_BE_PLAYED, WALKOVER } from '@Constants/matchUpStatusConstants';
+import { RESULTS_DOWNSTREAM } from '@Constants/errorConditionConstants';
 import { DOUBLE_ELIMINATION } from '@Constants/drawDefinitionConstants';
 import { CLEAR_SCORE, SCORE } from '@Constants/matchUpActionConstants';
 
@@ -44,7 +44,7 @@ describe('CLEAR_SCORE', () => {
     });
 
     // the FINAL: a completed matchUp with nothing downstream depending on its result. Clearing an
-    // earlier round is refused with ERR_INCOMPATIBLE_MATCHUP_STATUS because downstream rounds are
+    // earlier round is refused with ERR_RESULTS_DOWNSTREAM because downstream rounds are
     // decided — which CLEAR_SCORE correctly reflects by being absent there (asserted below).
     const { matchUps }: any = tournamentEngine.allDrawMatchUps({ inContext: true, drawId });
     const completed = matchUps
@@ -87,7 +87,13 @@ describe('CLEAR_SCORE', () => {
       outcome: clearOutcome,
       drawId,
     });
-    expect(result.error).toEqual(INCOMPATIBLE_MATCHUP_STATUS);
+    expect(firstRound.winnerMatchUpId).toBeDefined();
+    expect(result.error).toStrictEqual(RESULTS_DOWNSTREAM);
+    expect(result.error).toStrictEqual({
+      code: 'ERR_RESULTS_DOWNSTREAM',
+      message: 'A result has been entered downstream',
+    });
+    expect(result.context).toStrictEqual({ blockingMatchUpId: firstRound.winnerMatchUpId });
   });
 
   it('is NOT offered for a matchUp with no outcome to remove', () => {

@@ -128,6 +128,8 @@ export type OutcomeView = {
   impliedWinningSide?: number;
   /** a clear now would leave a propagated exit standing downstream (§ 2 row 10) */
   propagatedExitStands: boolean;
+  /** The entered result the activity walk found for this clear. */
+  clearBlockedBy?: string;
   /** something later depends on this result (§ 3) */
   activeDownstream: boolean;
   declaredWinnerPlayedOn?: boolean;

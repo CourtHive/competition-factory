@@ -1,17 +1,16 @@
+import { draw, drawId, stored, clear, expectBlockedClear } from './clearRecord';
 import { toEngineOutcome } from '../../../scoreEntryState/engineOutcome';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { storedRecord } from '@Tests/testHarness/outcome/objectGraph';
 import { matchUpsOf } from '@Helpers/drawTopology/structureMembers';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as decision from '@Mutate/matchUps/outcome/decide';
-import { draw, drawId, stored, clear } from './clearRecord';
 import { defined } from '@Tests/helpers/defined';
 import mocks from '@Assemblies/engines/mock';
 import engine from '@Engines/syncEngine';
 
 // constants and types
-import { INCOMPATIBLE_MATCHUP_STATUS } from '@Constants/errorConditionConstants';
-import { POLICY_TYPE_PROGRESSION } from '@Constants/policyConstants';
 import { DEFAULTED, DOUBLE_DEFAULT, DOUBLE_WALKOVER, TO_BE_PLAYED, WALKOVER } from '@Constants/matchUpStatusConstants';
+import { POLICY_TYPE_PROGRESSION } from '@Constants/policyConstants';
 
 function setup() {
   const [left, right] = defined(matchUpsOf(draw().structures?.[0])).filter((m) => m.roundNumber === 1);
@@ -85,7 +84,7 @@ describe.each([false, true])('receiver scores, force previous writer %s', (previ
         outcome: structuredClone(clear),
         propagateExitStatus,
       });
-      expect(result.error).toEqual(INCOMPATIBLE_MATCHUP_STATUS);
+      expectBlockedClear(result, final);
       expect(storedRecord()).toStrictEqual(before);
     };
     if (previous) vi.spyOn(decision, 'decideOutcomeV2').mockReturnValue({});

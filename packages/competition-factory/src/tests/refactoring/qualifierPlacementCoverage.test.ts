@@ -9,7 +9,7 @@ import { defined } from '@Tests/helpers/defined';
 import { expect, it, describe } from 'vitest';
 
 // constants
-import { INCOMPATIBLE_MATCHUP_STATUS, STRUCTURE_NOT_FOUND } from '@Constants/errorConditionConstants';
+import { RESULTS_DOWNSTREAM, STRUCTURE_NOT_FOUND } from '@Constants/errorConditionConstants';
 import { COMPLETED, TO_BE_PLAYED, IN_PROGRESS } from '@Constants/matchUpStatusConstants';
 import { MAIN, QUALIFYING, LOSER, DRAW } from '@Constants/drawDefinitionConstants';
 import { POLICY_TYPE_PROGRESSION } from '@Constants/policyConstants';
@@ -1048,7 +1048,8 @@ describe('removeQualifier blocked by downstream activity', () => {
       drawId,
     });
     setSubscriptions({ subscriptions: {} });
-    expect(result.error).toEqual(INCOMPATIBLE_MATCHUP_STATUS);
+    expect(result.error).toEqual(RESULTS_DOWNSTREAM);
+    expect(result.context).toStrictEqual({ blockingMatchUpId: mainMatchWithQualifier.matchUpId });
     expect(result.qualifierRemoved).toBeUndefined();
     expect(canonicalJson(tournamentEngine.getTournament().tournamentRecord)).toEqual(before);
     expect(notices).toEqual([]);
