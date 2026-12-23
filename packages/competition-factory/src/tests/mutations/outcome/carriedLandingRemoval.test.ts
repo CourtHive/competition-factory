@@ -1,5 +1,7 @@
 import { getDrawDefinition, getDrawMatchUps } from '@Tests/testHarness/exitPropagation/transitions';
 import { withoutWinnerArrivals } from '@Tests/testHarness/outcome/withoutWinnerArrivals';
+import { storedRecord } from '@Tests/testHarness/outcome/objectGraph';
+import { matchUpsOf } from '@Helpers/drawTopology/structureMembers';
 import { setSubscriptions } from '@Global/state/globalState';
 
 import { prepareDraw } from '@Tests/testHarness/exitPropagation/sweep';
@@ -116,8 +118,16 @@ function play({ config, setup, measured, control }: Scenario, expectedBlanks: nu
   });
   entries.cascades = 0;
   score(find(measured[0]).matchUpId, measured[1]);
-  // An unplayed exit in the reference can contain a blank. Check the
-  // exact stored value and require the native record to omit that key.
+  // Both source walkovers discard the score. Only the receivers can still have blanks.
+  if (measured[1].matchUpStatus === WALKOVER) {
+    const raw = storedRecord().events![0].drawDefinitions![0].structures!.flatMap((s) => matchUpsOf(s) ?? []);
+    for (const source of ['East|2|1', 'East|2|2']) {
+      const id = find(source).matchUpId;
+      const match = raw.find((m) => m.matchUpId === id)!;
+      expect(match.matchUpStatus).toBe(WALKOVER);
+      expect(Object.hasOwn(match, 'score')).toBe(false);
+    }
+  }
   const stored = getDrawDefinition(drawId).structures.flatMap((structure: any) => structure.matchUps ?? []);
   const blanks = new Set<string>();
   if (expectedBlanks) {
@@ -158,8 +168,8 @@ function play({ config, setup, measured, control }: Scenario, expectedBlanks: nu
 }
 
 it('a carried exit converging at a pending landing that links its loser on: nothing went on, so nothing is removed', () => {
-  const v1 = withoutWinnerArrivals(() => play(SERVED, 5));
-  const v2 = play(SERVED, 2);
+  const v1 = withoutWinnerArrivals(() => play(SERVED, 3));
+  const v2 = play(SERVED, 1);
   expect([...v2.blanks].every((id) => v1.blanks.has(id))).toBe(true);
 
   // the two walkovers converge; the double walkover produces on, pending, with nobody to send
