@@ -30,6 +30,7 @@ import { ensureSideLineUps } from '@Mutate/matchUps/lineUps/ensureSideLineUps';
 import { modifyMatchUpScore } from '@Mutate/matchUps/score/modifyMatchUpScore';
 import { getPositionAssignments } from '@Query/drawDefinition/positionsGetter';
 import { recordedExitReceiptKey } from '@Helpers/drawTopology/feederReceipts';
+import { noScoreSubmitted } from '@Mutate/matchUps/outcome/noScoreSubmitted';
 import { isDeciderStructure } from '@Query/drawDefinition/deciderStructures';
 import { validateDrawTallyOptions } from '@Validators/validateTallyPolicy';
 import { modifyDrawNotice } from '@Mutate/notifications/drawNotifications';
@@ -177,6 +178,8 @@ type SetMatchUpStateArgs = {
   propagatingExit?: boolean;
   /** a director's single exit beside an unreached seat, written pending (`recordedPendingExit`) */
   recordsPendingExit?: boolean;
+  /** A scored single walkover still resets the result, even when awarded to an unreached seat. */
+  scoredWalkover?: true;
   propagateRetirementAsExit?: boolean;
   /** the call's own reasons, set by `setMatchUpStatus` (`writeStatusReasons`) */
   statusReasons?: CallStatusReasons;
@@ -275,8 +278,7 @@ function writeMatchUpState(params: SetMatchUpStateArgs) {
   if (rotating.error) return rotating;
   params = { ...params, ...rotating };
 
-  // always clear score if DOUBLE_WALKOVER or WALKOVER
-  if (isWalkoverStatus(params.matchUpStatus)) params.score = undefined;
+  discardWalkoverScore(params);
 
   const {
     disableScoreValidation,
@@ -1772,8 +1774,11 @@ function lineWinnerSeatRefusal({
   });
 }
 
-function isWalkoverStatus(status?: string) {
-  return !!status && [WALKOVER, DOUBLE_WALKOVER].includes(status);
+function discardWalkoverScore(params: SetMatchUpStateArgs) {
+  if (params.matchUpStatus !== WALKOVER && params.matchUpStatus !== DOUBLE_WALKOVER) return;
+  // A pending or line walkover must distinguish discarded play from an empty dialog.
+  if (params.matchUpStatus === WALKOVER && !noScoreSubmitted(params.score)) params.scoredWalkover = true;
+  params.score = undefined;
 }
 
 function outcomePolicies(params: SetMatchUpStateArgs): PolicyDefinitions {

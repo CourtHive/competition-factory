@@ -15,6 +15,7 @@ import type { OutcomeOp } from '../ops';
  * scores and all); neither, the matchUp's own is left where it is
  */
 export function writtenScore(request: OutcomeRequest, write: MatchUpWrite): Score | undefined {
+  if (write.omitsScore) return undefined;
   return write.resetsScore ? blankScore() : (request.score as Score | undefined);
 }
 

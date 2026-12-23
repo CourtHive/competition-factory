@@ -1118,6 +1118,11 @@ export function unwoundOps(
             : !levels.some((level) =>
                 level.seatOps.some((op) => op.op === 'clearMatchUpBye' && op.matchUpId === matchUpId),
               ));
+        // The final sent both links into an empty rematch. Withdrawing
+        // its propagated BYE reopens the rematch without resetting a score.
+        const final = stored?.matchUpStatus === BYE && indexed(view, levels[levels.length - depth - 2]?.matchUpId);
+        const reopens =
+          final && !stored?.score && final.winnerMatchUpId === matchUpId && deciderLosesBye(view, final, stored);
         return [
           ...seatOps,
           ...(released
@@ -1127,8 +1132,9 @@ export function unwoundOps(
             op: 'setMatchUpResult',
             matchUpId,
             matchUpStatus: keepsBye ? BYE : TO_BE_PLAYED,
-            resetsScore: true,
-            score: blankScore(),
+            ...(reopens
+              ? { omitUndefinedResultKeys: true as const }
+              : { resetsScore: true as const, score: blankScore() }),
             ...(produced ? {} : { announcesContext: false as const }),
           },
           ...(carried ? [{ op: 'setSideExitProvenance' as const, matchUpId }] : []),

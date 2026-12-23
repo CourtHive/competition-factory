@@ -1,6 +1,6 @@
 import { withoutDoubleExitArrivals, withoutWinnerArrivals } from '@Tests/testHarness/outcome/withoutWinnerArrivals';
-import { deleteNotices, setSubscriptions } from '@Global/state/globalState';
 import { savedExpectations } from '@Tests/testHarness/outcome/savedExpectations';
+import { deleteNotices, setSubscriptions } from '@Global/state/globalState';
 import { sortedJson } from '@Tests/testHarness/outcome/objectGraph';
 import { afterAll, afterEach, expect, it, vi } from 'vitest';
 import mocksEngine from '@Assemblies/engines/mock';
@@ -206,6 +206,13 @@ function compare(params: any, label: string, blanks: number, scenario: string) {
     record!.events![0].drawDefinitions![0].structures!.flatMap((s) => s.matchUps ?? []);
   const original = new Map(matches(prepared).map((m) => [m.matchUpId, m.updatedAt] as const));
   const native = new Map<string, { updatedAt?: string }>(matches(own.record).map((m) => [m.matchUpId, m] as const));
+  // A fresh double exit has no source score on either writer.
+  // Count only the remaining differences and check the source independently.
+  if ([DOUBLE_WALKOVER, DOUBLE_DEFAULT].includes(params.outcome.matchUpStatus)) {
+    expect(native.get(params.matchUpId), label).toBeDefined();
+    expect(native.get(params.matchUpId), label).not.toHaveProperty('score');
+    expect(facts.blanks ?? [], label).not.toContain(params.matchUpId);
+  }
   expect(facts.blanks?.length ?? 0, label).toBe(blanks);
   for (const id of facts.blanks ?? [])
     expect(Object.hasOwn(native.get(id) ?? { score: 0 }, 'score'), label).toBe(false);
@@ -454,7 +461,7 @@ it.each<[string, Draw, [roundPosition: number, matchUpStatus?: string, winningSi
       [3, undefined, 2],
       [1, ...DOUBLE],
     ],
-    [2, 2],
+    [1, 1],
   ],
   [
     'to a participant waiting',
@@ -465,7 +472,7 @@ it.each<[string, Draw, [roundPosition: number, matchUpStatus?: string, winningSi
       [2, ...DOUBLE],
       [4, ...DOUBLE],
     ],
-    [2, 2],
+    [1, 1],
   ],
   [
     'to a participant waiting',
@@ -475,7 +482,7 @@ it.each<[string, Draw, [roundPosition: number, matchUpStatus?: string, winningSi
       [2, DOUBLE_DEFAULT],
       [3, ...DOUBLE],
     ],
-    [2, 2],
+    [1, 1],
   ],
   [
     'into another pending exit',
@@ -486,7 +493,7 @@ it.each<[string, Draw, [roundPosition: number, matchUpStatus?: string, winningSi
       [4, ...DOUBLE],
       [3, ...DOUBLE],
     ],
-    [1, 1],
+    [0, 0],
   ],
   [
     'into another pending exit',
@@ -497,7 +504,7 @@ it.each<[string, Draw, [roundPosition: number, matchUpStatus?: string, winningSi
       [2, DOUBLE_DEFAULT],
       [4, ...DOUBLE],
     ],
-    [2, 2],
+    [1, 1],
   ],
   [
     'into another pending exit',
@@ -508,7 +515,7 @@ it.each<[string, Draw, [roundPosition: number, matchUpStatus?: string, winningSi
       [1, ...DOUBLE],
       [4, ...DOUBLE],
     ],
-    [2, 2],
+    [1, 1],
   ],
   [
     'into another pending exit',
@@ -521,7 +528,7 @@ it.each<[string, Draw, [roundPosition: number, matchUpStatus?: string, winningSi
       [5, ...DOUBLE],
       [8, ...DOUBLE],
     ],
-    [4, 3],
+    [3, 2],
   ],
 ])('a produced exit meets a pending one, and the double exit sends on: %s, %j', (label, draw, results, blanks) => {
   const steps = results.map(([roundPosition, ...result]): Step => [MAIN, 1, roundPosition, ...result]);
@@ -638,7 +645,7 @@ it.each<[string, Draw, Step[], [number, number]]>([
       [MAIN, 1, 2, DOUBLE_DEFAULT],
       [MAIN, 1, 1, DOUBLE_DEFAULT],
     ],
-    [5, 3],
+    [4, 2],
   ],
   [
     'to a participant waiting',
@@ -649,7 +656,7 @@ it.each<[string, Draw, Step[], [number, number]]>([
       [MAIN, 1, 2, DOUBLE_WALKOVER],
       [MAIN, 1, 1, DOUBLE_DEFAULT],
     ],
-    [5, 5],
+    [4, 4],
   ],
   [
     'to a participant waiting',
@@ -659,7 +666,7 @@ it.each<[string, Draw, Step[], [number, number]]>([
       [MAIN, 1, 2, DOUBLE_DEFAULT],
       [MAIN, 1, 4, DOUBLE_WALKOVER],
     ],
-    [5, 2],
+    [4, 1],
   ],
   [
     'to a participant waiting',
@@ -670,7 +677,7 @@ it.each<[string, Draw, Step[], [number, number]]>([
       [MAIN, 1, 4, DOUBLE_DEFAULT],
       [MAIN, 1, 1, DOUBLE_WALKOVER],
     ],
-    [3, 3],
+    [2, 2],
   ],
   [
     'to a participant waiting',
@@ -681,7 +688,7 @@ it.each<[string, Draw, Step[], [number, number]]>([
       [MAIN, 1, 5, DOUBLE_DEFAULT],
       [MAIN, 1, 4, DOUBLE_WALKOVER],
     ],
-    [3, 3],
+    [2, 2],
   ],
   [
     'to a participant waiting',
@@ -691,7 +698,7 @@ it.each<[string, Draw, Step[], [number, number]]>([
       [MAIN, 1, 2, DOUBLE_DEFAULT],
       [MAIN, 1, 3, DOUBLE_WALKOVER],
     ],
-    [3, 3],
+    [2, 2],
   ],
 ])('with no BYE propagated, a produced exit meets a pending one: %s, %j', (label, draw, steps, blanks) =>
   compareMeeting(label, draw, steps, [DOUBLE_WALKOVER, DOUBLE_DEFAULT], 'winnerMatchUpId', blanks),

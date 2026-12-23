@@ -230,17 +230,15 @@ function direct(
   } finally {
     setCapturedClock(undefined);
   }
-  // The reference resets exactly these two scores. Neither match
-  // was played. Compare the complete graph with just those blanks
-  // removed so even an own undefined on the native side fails.
+  // Both writers leave the fresh source unscored. Only the receiver
+  // gets a blank on the reference path. Compare every other key.
   if (referenceDouble) {
     const matches = matchUpsOf(roots.events![0].drawDefinitions![0].structures![0])!;
     const source = matches.find((match) => match.matchUpId === matchUpId)!;
     const receiver = matches.find((match) => match.matchUpId === source.winnerMatchUpId)!;
-    for (const match of [source, receiver]) {
-      expect(match.score).toStrictEqual({ scoreStringSide1: '', scoreStringSide2: '' });
-      delete match.score;
-    }
+    expect(Object.hasOwn(source, 'score')).toBe(false);
+    expect(receiver.score).toStrictEqual({ scoreStringSide1: '', scoreStringSide2: '' });
+    delete receiver.score;
   }
   const taken = reads;
   setClock(FIXED);
