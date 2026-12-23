@@ -1,3 +1,4 @@
+import { TEAM } from '@Constants/matchUpTypes';
 import { TO_BE_PLAYED } from '@Constants/matchUpStatusConstants';
 import type { MatchUp } from '@Types/tournamentTypes';
 
@@ -25,6 +26,31 @@ export function removeResult(matchUp: MatchUp): void {
   delete matchUp.sideStatusCodes;
   omitUnsetResultFields(matchUp);
   omitUnsetLineUps(matchUp);
+  restoreUnplayedDualSides(matchUp, true);
+}
+
+// A first-round dual starts with numbered sides once a team is assigned.
+// A tally adds the two position fields even when there is no line-up.
+// Keep any director data, including line-ups and a custom display order.
+export function restoreUnplayedDualSides(matchUp: MatchUp, occupied: boolean) {
+  const { sides, drawPositions } = matchUp;
+  if (matchUp.matchUpType !== TEAM || matchUp.roundNumber !== 1 || matchUp.matchUpStatus !== TO_BE_PLAYED) return;
+  if (
+    sides?.length !== 2 ||
+    !sides.every(
+      (side, index) =>
+        side?.sideNumber === index + 1 &&
+        'displaySideNumber' in side &&
+        'drawPosition' in side &&
+        side.displaySideNumber === side.sideNumber &&
+        !!side.drawPosition &&
+        side.drawPosition === drawPositions?.[index] &&
+        Object.keys(side).length === 3,
+    )
+  )
+    return;
+  if (occupied) matchUp.sides = sides.map(({ sideNumber }) => ({ sideNumber }));
+  else delete matchUp.sides;
 }
 
 export function omitUnsetLineUps(matchUp: MatchUp): void {

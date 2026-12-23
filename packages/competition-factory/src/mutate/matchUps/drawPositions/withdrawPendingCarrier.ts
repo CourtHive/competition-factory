@@ -1,5 +1,6 @@
 import { applyWithdrawnExits } from '@Mutate/matchUps/matchUpStatus/applyWithdrawnExits';
-import { structureAssignedDrawPositions } from '@Query/drawDefinition/positionsGetter';
+import { restoreUnplayedDualSides } from '@Mutate/matchUps/score/clearResult';
+import { getPositionAssignments, structureAssignedDrawPositions } from '@Query/drawDefinition/positionsGetter';
 import { modifyMatchUpNotice } from '@Mutate/notifications/drawNotifications';
 import { storedSideReceipts } from '@Query/matchUps/structuralIndex';
 import { getAllDrawMatchUps } from '@Query/matchUps/drawMatchUps';
@@ -13,6 +14,7 @@ import {
 } from '@Mutate/matchUps/matchUpStatus/sideExitProvenance';
 
 // constants
+import { TEAM } from '@Constants/matchUpTypes';
 import { TO_BE_PLAYED } from '@Constants/matchUpStatusConstants';
 
 // types
@@ -91,6 +93,19 @@ export function withdrawPendingCarrier({
     matchUpsMap,
     event,
   });
+  // The withdrawal can cross several loser links. After all assignments
+  // have gone, leave each undecided dual as its remaining teams found it.
+  if (matchUp.matchUpType === TEAM) {
+    for (const { structureId, matchUpId } of withdrawnExits) {
+      const dual = matchUpsMap.drawMatchUps.find((m) => m.matchUpId === matchUpId);
+      if (!dual?.sides || dual.matchUpStatus !== TO_BE_PLAYED) continue;
+      const { positionAssignments } = getPositionAssignments({ drawDefinition, structureId });
+      const occupied = positionAssignments?.some(
+        (a) => a.participantId && dual.drawPositions?.includes(a.drawPosition),
+      );
+      restoreUnplayedDualSides(dual, !!occupied);
+    }
+  }
   if (!target || !isExit(target.matchUpStatus)) return;
   const structureId = loserTargetLink.target.structureId;
   const derived = deriveExitStateFromProvenance(

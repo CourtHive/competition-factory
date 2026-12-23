@@ -9,7 +9,7 @@ import { it, expect } from 'vitest';
 import { BYE, COMPLETED, DOUBLE_WALKOVER, TO_BE_PLAYED, WALKOVER } from '@Constants/matchUpStatusConstants';
 import { COMPASS, FIRST_MATCH_LOSER_CONSOLATION, PLAY_OFF } from '@Constants/drawDefinitionConstants';
 import { CLEAR_SCORE } from '@Constants/matchUpActionConstants';
-import { PROPAGATED_EXITS_DOWNSTREAM, CANNOT_CHANGE_WINNING_SIDE } from '@Constants/errorConditionConstants';
+import { CANNOT_CHANGE_WINNING_SIDE } from '@Constants/errorConditionConstants';
 
 it('will not allow winningSide change when active downstream', () => {
   mocksEngine.generateTournamentRecord({
@@ -200,8 +200,7 @@ it('clears the origin of three successive carries and preserves independent arri
   expect(southEastLoserMatchUp?.winningSide).toBeUndefined();
   expect(southEastLoserMatchUp?.sides?.map((side: any) => side.participantId).filter(Boolean)).toEqual([carrierId]);
 
-  // An independently entered result cannot be displaced by withdrawing its feeder.
-  // The other East source did not produce the exit, so it still cannot clear first.
+  // Either feeder can clear first. Only the first carries the exit.
   const origin = 'matchUp-East-RP-1-1';
   const other = 'matchUp-East-RP-1-2';
   const canClear = (id: string) =>
@@ -215,10 +214,20 @@ it('clears the origin of three successive carries and preserves independent arri
       matchUpId: id,
       drawId,
     });
-  const before = structuredClone(tournamentEngine.getEvent({ drawId }).drawDefinition);
-  expect(canClear(other)).toBe(false);
-  expect(clear(other).error).toEqual(PROPAGATED_EXITS_DOWNSTREAM);
-  expect(tournamentEngine.getEvent({ drawId }).drawDefinition).toStrictEqual(before);
+  const before = structuredClone(tournamentEngine.getTournament().tournamentRecord);
+  expect(canClear(other)).toBe(true);
+  expect(clear(other).success).toBe(true);
+  const after = defined(tournamentEngine.allDrawMatchUps({ drawId, inContext: true }).matchUps);
+  const pending = defined(after.find((m) => m.matchUpId === westLoserMatchUp?.matchUpId));
+  expect(pending.matchUpStatus).toBe(WALKOVER);
+  expect(pending.winningSide).toBeUndefined();
+  for (const id of [southLoserMatchUp?.matchUpId, southEastLoserMatchUp?.matchUpId]) {
+    const released = defined(after.find((m) => m.matchUpId === id));
+    expect(released.matchUpStatus).toBe(TO_BE_PLAYED);
+    expect(released.winningSide).toBeUndefined();
+    expect(released.sideExitProvenance).toBeUndefined();
+  }
+  expect(tournamentEngine.setState(before, false).success).toBe(true);
 
   // Removing the origin takes back all three carries, leaving the two arrivals in place.
   expect(canClear(origin)).toBe(true);

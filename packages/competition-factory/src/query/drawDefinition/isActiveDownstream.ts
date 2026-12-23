@@ -1,9 +1,4 @@
-import {
-  getSideExitProvenance,
-  exitCarriedFrom,
-  isPropagatedExit,
-  isRecordedHere,
-} from '@Helpers/drawTopology/sideExitProvenance';
+import { getSideExitProvenance, isPropagatedExit, isRecordedHere } from '@Helpers/drawTopology/sideExitProvenance';
 import { checkScoreHasValue } from '@Scoring/analysis/checkScoreHasValue';
 import { decorateResult } from '@Functions/global/decorateResult';
 import { positionTargets } from '@Query/matchUp/positionTargets';
@@ -200,14 +195,11 @@ function activeBelow(params: DownstreamArgs, walk: Walk): boolean {
    * into it.*
    */
   //
-  // An arrival can win a carried exit and send the loser on again. Convergence ignores such an
-  // award. A clear can also withdraw it when the receipt names this feeder. Check each link in
-  // turn and still visit both branches below the award to protect any result entered there.
+  // Clearing either feeder can withdraw a carried award. Continue through
+  // both links to find results entered below it, including the loser's path.
   const loserMatchUpExit =
     isLoserMatchUpWO &&
-    (walk.carriedExitsAreInert ||
-      !propagatedLoserParticipant ||
-      (walk.clearing && exitCarriedFrom({ sourceMatchUpId: targetData.matchUp?.matchUpId, matchUp: loserMatchUp }))) &&
+    (walk.carriedExitsAreInert || !propagatedLoserParticipant || (walk.clearing && !isRecordedHere(loserMatchUp))) &&
     isPropagatedExit({ matchUp: loserMatchUp });
 
   //to identify a propagated exit (WO/DEFAULT) for matches that are WO/DEFAULT, have a winning side,

@@ -1,7 +1,7 @@
-import { isClearOutcome } from '@Query/matchUp/isClearOutcome';
+import { lineClearBlocked } from '@Query/matchUp/lineClearBlocked';
 import { getPositionAssignments, structureAssignedDrawPositions } from '@Query/drawDefinition/positionsGetter';
 import { hasPropagatedExitDownstream } from '@Query/drawDefinition/hasPropagatedExitDownstream';
-import { exitCarriedFrom, isPropagatedExit, isRecordedHere } from '@Helpers/drawTopology/sideExitProvenance';
+import { isPropagatedExit, isRecordedHere } from '@Helpers/drawTopology/sideExitProvenance';
 import { getDisabledMatchUpStatuses } from '@Query/matchUps/getDisabledMatchUpStatuses';
 import { allTournamentMatchUps } from '@Query/matchUps/getAllTournamentMatchUps';
 import { getTargetsDownstream } from '@Query/drawDefinition/isActiveDownstream';
@@ -218,6 +218,7 @@ export function matchUpActions(params?: MatchUpActionsArgs): ResultType & {
   const isDoubleExit = matchUp.matchUpStatus && [DOUBLE_WALKOVER, DOUBLE_DEFAULT].includes(matchUp.matchUpStatus);
 
   const standard = addStandardActions({
+    event,
     validActions,
     policyActions,
     matchUpActionsPolicy,
@@ -335,6 +336,7 @@ function checkIsByeMatchUp({
 }
 
 function addStandardActions({
+  event,
   validActions,
   policyActions,
   matchUpActionsPolicy,
@@ -357,6 +359,7 @@ function addStandardActions({
   drawDefinition,
   side,
 }: {
+  event?: Event;
   matchUpActionsPolicy: MatchUpActionsPolicy;
   inContextDrawMatchUps?: HydratedMatchUp[];
   assignedPositions?: PositionAssignment[];
@@ -473,26 +476,27 @@ function addStandardActions({
   // these 20 cells in quarantine in the first place.
   const hasOutcomeToRemove =
     !!matchUp.winningSide || (!!matchUp.matchUpStatus && matchUp.matchUpStatus !== TO_BE_PLAYED);
-  // Keep the ordinary scoring check above. Only a source with a carried exit can take back
-  // a chain of awards that would block a change of winner.
+  // Withdrawing either side of a carried award can undo its onward placements.
   const clearOutcome = {
     matchUpStatus: TO_BE_PLAYED,
     score: { scoreStringSide1: '', scoreStringSide2: '' },
     winningSide: undefined,
   } as const;
-  const canWithdraw =
-    activeDownstream &&
-    exitCarriedFrom({ sourceMatchUpId: matchUpId, matchUp: targetData?.targetMatchUps?.loserMatchUp });
-  const clearTargets = canWithdraw
-    ? getTargetsDownstream({
+  const dualId = isCollectionMatchUp && hasOutcomeToRemove && inContextMatchUp?.matchUpTieId;
+  const clearTargets = targetsForClear(targets, drawDefinition, inContextDrawMatchUps, dualId || matchUpId);
+  if (clearTargets.error) return decorateResult({ result: clearTargets, stack: 'matchUpActions' });
+  const clearWouldBeRefused = dualId
+    ? clearTargets.activeDownstream &&
+      lineClearBlocked({
+        targetData: clearTargets.targetData,
         inContextDrawMatchUps,
         drawDefinition,
-        matchUpId,
-        clearing: isClearOutcome(clearOutcome, targetData?.matchUp?.matchUpTieId),
+        matchUpsMap,
+        structure,
+        matchUp,
+        event,
       })
-    : targets;
-  if (clearTargets.error) return decorateResult({ result: clearTargets, stack: 'matchUpActions' });
-  const clearWouldBeRefused = clearTargets.activeDownstream || hasPropagatedExitDownstream({ targetData, matchUpsMap });
+    : clearTargets.activeDownstream || hasPropagatedExitDownstream({ targetData, matchUpsMap });
   if (scoringActive && hasOutcomeToRemove && !clearWouldBeRefused && !carriedExit) {
     validActions.push({
       info: 'remove the existing outcome',
@@ -554,6 +558,20 @@ function addStandardActions({
     );
   }
   return { readyToScore: scoringActive && readyToScore, carriedExit };
+}
+
+// Reuse the scoring walk unless the line must follow the dual's links
+// or withdrawing a carried exit can change the answer.
+function targetsForClear(
+  targets: ReturnType<typeof getTargetsDownstream>,
+  drawDefinition: DrawDefinition,
+  inContextDrawMatchUps: HydratedMatchUp[] | undefined,
+  matchUpId: string,
+) {
+  const { targetData, activeDownstream } = targets;
+  const canWithdraw = activeDownstream && isPropagatedExit({ matchUp: targetData?.targetMatchUps?.loserMatchUp });
+  if (!canWithdraw && targetData?.matchUp?.matchUpId === matchUpId) return targets;
+  return getTargetsDownstream({ inContextDrawMatchUps, drawDefinition, matchUpId, clearing: true });
 }
 
 type LoneExit = {
