@@ -379,8 +379,19 @@ function unwoundLevels(
       continue;
     }
     const kept = rederived.get(path[index]);
-    // the double exit's own seat and its produced exit's took the BYEs it placed; a seat further on holds nothing yet
-    const at = { first: index === 0, placed: index === 0 || index === reset, kept: !!kept };
+    // A re-derived single exit keeps its feed reservation. When the two links
+    // meet at an empty rematch, only the double exit owned that BYE.
+    const final = kept && indexed(view, level.matchUpId);
+    const rematch = final && indexed(view, path[index + 1]);
+    const reopens = !!(
+      final &&
+      rematch &&
+      final.winnerMatchUpId === rematch.matchUpId &&
+      !positionsOf(final).length &&
+      !rematch.sides?.some((s) => s.participantId || s.qualifier) &&
+      deciderLosesBye(view, final, rematch)
+    );
+    const at = { first: index === 0, placed: index === 0 || index === reset || reopens, kept: !!kept && !reopens };
     const plain = () =>
       level.loserSeat
         ? unwoundLevelSeatOps(view, level, at, withdrawn, branched, released, relay, clearing, clearOnly)
