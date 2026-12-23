@@ -9,11 +9,7 @@ import { it, expect } from 'vitest';
 import { BYE, COMPLETED, DOUBLE_WALKOVER, TO_BE_PLAYED, WALKOVER } from '@Constants/matchUpStatusConstants';
 import { COMPASS, FIRST_MATCH_LOSER_CONSOLATION, PLAY_OFF } from '@Constants/drawDefinitionConstants';
 import { CLEAR_SCORE } from '@Constants/matchUpActionConstants';
-import {
-  PROPAGATED_EXITS_DOWNSTREAM,
-  INCOMPATIBLE_MATCHUP_STATUS,
-  CANNOT_CHANGE_WINNING_SIDE,
-} from '@Constants/errorConditionConstants';
+import { PROPAGATED_EXITS_DOWNSTREAM, CANNOT_CHANGE_WINNING_SIDE } from '@Constants/errorConditionConstants';
 
 it('will not allow winningSide change when active downstream', () => {
   mocksEngine.generateTournamentRecord({
@@ -126,7 +122,7 @@ it('will not allow winningSide change when active downstream', () => {
   expect(initialWoPropagatedParticipant.participantId).not.toEqual(walkoverPropagatedParticipant.participantId);
 });
 
-it('Does mark a downstream as active if we are trying to reset the score for one of the source matches of a propagated exit status consolation match with both players set', () => {
+it('clears the origin of three successive carries and preserves independent arrivals', () => {
   const idPrefix = 'matchUp';
   const drawId = 'drawId';
   mocksEngine.generateTournamentRecord({
@@ -204,50 +200,51 @@ it('Does mark a downstream as active if we are trying to reset the score for one
   expect(southEastLoserMatchUp?.winningSide).toBeUndefined();
   expect(southEastLoserMatchUp?.sides?.map((side: any) => side.participantId).filter(Boolean)).toEqual([carrierId]);
 
-  // Trying to clear the score on either of the first two matches in EAST must still fail — the West
-  // consolation matchUp now holds TWO participants, one of whom arrived from East-RP-1-2 and has
-  // nothing to do with the exit.
-  //
-  // The two are refused by DIFFERENT guards, and East-RP-1-1's changed when
-  // `withdrawProducedExits` landed. `hasPropagatedExitDownstream` no longer refuses a matchUp on
-  // account of an exit it PRODUCED and would itself take back, so East-RP-1-1 falls through to the
-  // active-downstream check and is refused there instead. Both the refusal and its atomicity are
-  // unchanged — measured: neither clear mutates the draw, and `matchUpActions` withholds
-  // CLEAR_SCORE for both, so the affordance and the mutation still agree. Only the code moved.
-  matchUpId = 'matchUp-East-RP-1-1';
-  result = tournamentEngine.setMatchUpStatus({
-    outcome: { score: { scoreStringSide1: '', scoreStringSide2: '' }, matchUpStatus: TO_BE_PLAYED },
-    propagateExitStatus: false,
-    matchUpId,
-    drawId,
-  });
-  expect(result.error).toEqual(INCOMPATIBLE_MATCHUP_STATUS);
-  // the affordance agrees with the refusal — this is the pairing `derivationAgreement` polices
-  expect(
-    (tournamentEngine.matchUpActions({ matchUpId, drawId })?.validActions ?? []).map((action: any) => action.type),
-  ).not.toContain(CLEAR_SCORE);
-  matchUpId = 'matchUp-East-RP-1-2';
-  result = tournamentEngine.setMatchUpStatus({
-    outcome: { score: { scoreStringSide1: '', scoreStringSide2: '' }, matchUpStatus: TO_BE_PLAYED },
-    propagateExitStatus: false,
-    matchUpId,
-    drawId,
-  });
-  expect(result.error).toEqual(PROPAGATED_EXITS_DOWNSTREAM);
+  // An independently entered result cannot be displaced by withdrawing its feeder.
+  // The other East source did not produce the exit, so it still cannot clear first.
+  const origin = 'matchUp-East-RP-1-1';
+  const other = 'matchUp-East-RP-1-2';
+  const canClear = (id: string) =>
+    (tournamentEngine.matchUpActions({ matchUpId: id, drawId })?.validActions ?? []).some(
+      (action: any) => action.type === CLEAR_SCORE,
+    );
+  const clear = (id: string) =>
+    tournamentEngine.setMatchUpStatus({
+      outcome: { score: { scoreStringSide1: '', scoreStringSide2: '' }, matchUpStatus: TO_BE_PLAYED },
+      propagateExitStatus: false,
+      matchUpId: id,
+      drawId,
+    });
+  const before = structuredClone(tournamentEngine.getEvent({ drawId }).drawDefinition);
+  expect(canClear(other)).toBe(false);
+  expect(clear(other).error).toEqual(PROPAGATED_EXITS_DOWNSTREAM);
+  expect(tournamentEngine.getEvent({ drawId }).drawDefinition).toStrictEqual(before);
 
-  //and make sure that the existing matches have not been changed
+  // Removing the origin takes back all three carries, leaving the two arrivals in place.
+  expect(canClear(origin)).toBe(true);
+  expect(clear(origin).success).toBe(true);
   matchUps = defined(tournamentEngine.allDrawMatchUps({ drawId, inContext: true }).matchUps, 'matchUps');
-  matchUp = matchUps.find((matchUp) => matchUp.matchUpId === matchUpId);
-  expect(matchUp?.matchUpStatus).toEqual(COMPLETED);
-  westLoserMatchUp = matchUps.find((mU) => mU.matchUpId === matchUp?.loserMatchUpId);
-  expect(westLoserMatchUp?.matchUpStatus).toEqual(WALKOVER);
-  expect(westLoserMatchUp?.winningSide).toEqual(2);
-  southLoserMatchUp = matchUps.find((mU) => mU.matchUpId === westLoserMatchUp?.loserMatchUpId);
-  expect(southLoserMatchUp?.matchUpStatus).toEqual(WALKOVER);
-  expect(southLoserMatchUp?.winningSide).toEqual(southWinningSide);
-  southEastLoserMatchUp = matchUps.find((mU) => mU.matchUpId === southLoserMatchUp?.loserMatchUpId);
-  expect(southEastLoserMatchUp?.matchUpStatus).toEqual(WALKOVER);
-  expect(southEastLoserMatchUp?.winningSide).toBeUndefined();
+  const current = (id?: string) =>
+    defined(
+      matchUps.find((m) => m.matchUpId === id),
+      'matchUp',
+    );
+  expect(current(other).matchUpStatus).toBe(COMPLETED);
+  expect(current('matchUp-West-RP-1-2').winningSide).toBe(1);
+  const west = current(westLoserMatchUp?.matchUpId);
+  const south = current(southLoserMatchUp?.matchUpId);
+  const southEast = current(southEastLoserMatchUp?.matchUpId);
+  for (const receiver of [west, south, southEast]) {
+    expect(receiver.matchUpStatus).toBe(TO_BE_PLAYED);
+    expect(receiver.winningSide).toBeUndefined();
+    expect(receiver.sideExitProvenance).toBeUndefined();
+  }
+  const players = (m: typeof west) => m.sides?.map((side: any) => side.participantId).filter(Boolean);
+  expect(players(west)).toEqual([westLoserMatchUp?.sides?.find((s: any) => s.sideNumber === 2)?.participantId]);
+  expect(players(south)).toEqual([southArrivalId]);
+  expect(players(southEast)).toEqual([]);
+  expect(canClear(other)).toBe(true);
+  expect(clear(other).success).toBe(true);
 });
 
 /**

@@ -1,6 +1,6 @@
 import { getPositionAssignments, structureAssignedDrawPositions } from '@Query/drawDefinition/positionsGetter';
 import { hasPropagatedExitDownstream } from '@Query/drawDefinition/hasPropagatedExitDownstream';
-import { isPropagatedExit, isRecordedHere } from '@Helpers/drawTopology/sideExitProvenance';
+import { exitCarriedFrom, isPropagatedExit, isRecordedHere } from '@Helpers/drawTopology/sideExitProvenance';
 import { getDisabledMatchUpStatuses } from '@Query/matchUps/getDisabledMatchUpStatuses';
 import { allTournamentMatchUps } from '@Query/matchUps/getAllTournamentMatchUps';
 import { getTargetsDownstream } from '@Query/drawDefinition/isActiveDownstream';
@@ -472,7 +472,16 @@ function addStandardActions({
   // these 20 cells in quarantine in the first place.
   const hasOutcomeToRemove =
     !!matchUp.winningSide || (!!matchUp.matchUpStatus && matchUp.matchUpStatus !== TO_BE_PLAYED);
-  const clearWouldBeRefused = activeDownstream || hasPropagatedExitDownstream({ targetData, matchUpsMap });
+  // Keep the ordinary scoring check above. Only a source with a carried exit can take back
+  // a chain of awards that would block a change of winner.
+  const canWithdraw =
+    activeDownstream &&
+    exitCarriedFrom({ sourceMatchUpId: matchUpId, matchUp: targetData?.targetMatchUps?.loserMatchUp });
+  const clearTargets = canWithdraw
+    ? getTargetsDownstream({ inContextDrawMatchUps, drawDefinition, matchUpId, clearing: true })
+    : targets;
+  if (clearTargets.error) return decorateResult({ result: clearTargets, stack: 'matchUpActions' });
+  const clearWouldBeRefused = clearTargets.activeDownstream || hasPropagatedExitDownstream({ targetData, matchUpsMap });
   if (scoringActive && hasOutcomeToRemove && !clearWouldBeRefused && !carriedExit) {
     validActions.push({
       info: 'remove the existing outcome',

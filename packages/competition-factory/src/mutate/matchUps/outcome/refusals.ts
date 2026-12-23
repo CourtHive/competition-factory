@@ -9,7 +9,7 @@ import { resultOppositeAByeDetail } from '@Query/matchUp/clearsABye';
 import { checkScoreHasValue } from '@Scoring/analysis/checkScoreHasValue';
 import { validateScore } from '@Scoring/analysis/validateScore';
 import { definedAttributes } from '@Tools/definedAttributes';
-import { chooseRoute, dualWinningSideChange } from './route';
+import { chooseRoute, dualWinningSideChange, isClearOutcome } from './route';
 import { isDoubleExit, isExit } from '@Validators/isExit';
 
 // constants and types
@@ -80,12 +80,6 @@ const refuse = (row: number, error: ErrorType, extra: Omit<Refusal, 'code' | 'er
   ...extra,
   ...(extra.context ? { context: definedAttributes(extra.context, false, false, true) } : {}),
 });
-
-const isClear = (request: OutcomeRequest): boolean =>
-  request.matchUpStatus === TO_BE_PLAYED &&
-  request.score?.scoreStringSide1 === '' &&
-  request.score?.scoreStringSide2 === '' &&
-  !request.winningSide;
 
 /** rows 1 to 4: the call itself */
 function refuseCall(request: OutcomeRequest, view: OutcomeView): Refusal | undefined {
@@ -167,7 +161,7 @@ function refuseAgainstExisting(request: OutcomeRequest, view: OutcomeView): Refu
   const unreadable = view.unreadableLink;
   if (unreadable) return refuse(21, unreadable.error, { info: unreadable.info, context: unreadable.context });
 
-  if (view.propagatedExitStands && isClear(request)) return refuse(10, PROPAGATED_EXITS_DOWNSTREAM);
+  if (view.propagatedExitStands && isClearOutcome(request)) return refuse(10, PROPAGATED_EXITS_DOWNSTREAM);
   return undefined;
 }
 

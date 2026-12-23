@@ -1,4 +1,9 @@
-import { getSideExitProvenance, isPropagatedExit, isRecordedHere } from '@Helpers/drawTopology/sideExitProvenance';
+import {
+  getSideExitProvenance,
+  exitCarriedFrom,
+  isPropagatedExit,
+  isRecordedHere,
+} from '@Helpers/drawTopology/sideExitProvenance';
 import { checkScoreHasValue } from '@Scoring/analysis/checkScoreHasValue';
 import { decorateResult } from '@Functions/global/decorateResult';
 import { positionTargets } from '@Query/matchUp/positionTargets';
@@ -22,7 +27,12 @@ type DownstreamArgs = {
 /**
  * `carriedExitsAreInert`: the walk asks only whether somebody PLAYED downstream. See `getTargetsDownstream`.
  */
-type Walk = { seen: Map<string, boolean>; refused?: ResultType; carriedExitsAreInert?: boolean };
+type Walk = {
+  seen: Map<string, boolean>;
+  refused?: ResultType;
+  carriedExitsAreInert?: boolean;
+  clearing?: boolean;
+};
 
 /**
  * Whether anything downstream of the matchUp is active, as a boolean. A downstream structure whose
@@ -44,11 +54,13 @@ export function getTargetsDownstream(params: {
   drawDefinition: DrawDefinition;
   /** the cascade converging two exits here: only a result somebody PLAYED downstream is active */
   convergence?: boolean;
+  /** A clear withdraws each exit the source produced, including its onward carries. */
+  clearing?: boolean;
   matchUpId: string;
 }): ResultType & { targetData?: ReturnType<typeof positionTargets>; activeDownstream?: boolean } {
   const targetData = positionTargets(params);
   if (targetData.error) return decorateResult({ result: targetData, stack: 'isActiveDownstream' });
-  const walk: Walk = { seen: new Map(), carriedExitsAreInert: !!params.convergence };
+  const walk: Walk = { seen: new Map(), carriedExitsAreInert: !!params.convergence, clearing: params.clearing };
   const activeDownstream = activeBelow({ ...params, targetData }, walk);
   if (walk.refused) return walk.refused;
   return { targetData, activeDownstream };
@@ -188,16 +200,14 @@ function activeBelow(params: DownstreamArgs, walk: Walk): boolean {
    * into it.*
    */
   //
-  // ONE EXCEPTION, for a CONVERGENCE: the cascade bringing a second carried exit into a matchUp an
-  // exit already decided. There a carried exit downstream is inert even when its loser carried it on further — a carry
-  // that went one hop further was read as a played match, and the convergence was refused although nobody had played
-  // anything below it (census F2: 24 of 25 instances, all COMPASS). The 2026-09-25 rule — only GENUINELY
-  // active downstream blocks, never ADVANCED active — applied to convergence. The walk still recurses, so a result
-  // somebody played further down still blocks. A CLEAR keeps the stricter reading (`isActiveDownstream.test.ts`: the
-  // origin of a carried walkover that an unrelated arrival has since won is not clearable).
+  // An arrival can win a carried exit and send the loser on again. Convergence ignores such an
+  // award. A clear can also withdraw it when the receipt names this feeder. Check each link in
+  // turn and still visit both branches below the award to protect any result entered there.
   const loserMatchUpExit =
     isLoserMatchUpWO &&
-    (walk.carriedExitsAreInert || !propagatedLoserParticipant) &&
+    (walk.carriedExitsAreInert ||
+      !propagatedLoserParticipant ||
+      (walk.clearing && exitCarriedFrom({ sourceMatchUpId: targetData.matchUp?.matchUpId, matchUp: loserMatchUp }))) &&
     isPropagatedExit({ matchUp: loserMatchUp });
 
   //to identify a propagated exit (WO/DEFAULT) for matches that are WO/DEFAULT, have a winning side,

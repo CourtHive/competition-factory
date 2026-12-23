@@ -28,6 +28,7 @@ import { resolveScoringFormat } from '@Query/hierarchical/resolveScoringFormat';
 import { getTargetsDownstream } from '@Query/drawDefinition/isActiveDownstream';
 import { ensureSideLineUps } from '@Mutate/matchUps/lineUps/ensureSideLineUps';
 import { modifyMatchUpScore } from '@Mutate/matchUps/score/modifyMatchUpScore';
+import { isClearOutcome } from '@Mutate/matchUps/outcome/route';
 import { getPositionAssignments } from '@Query/drawDefinition/positionsGetter';
 import { recordedExitReceiptKey } from '@Helpers/drawTopology/feederReceipts';
 import { isDeciderStructure } from '@Query/drawDefinition/deciderStructures';
@@ -366,7 +367,9 @@ function writeMatchUpState(params: SetMatchUpStateArgs) {
   }
 
   // the matchUp's targets and what depends on it; a malformed round link in either is the answer
+  const isClearScore = isClearOutcome({ matchUpStatus, score, winningSide });
   const targets = downstreamOf({
+    clearing: !matchUpTieId && isClearScore,
     propagatingExit: params.propagatingExit,
     matchUpId: matchUpTieId || matchUpId,
     inContextDrawMatchUps,
@@ -387,9 +390,6 @@ function writeMatchUpState(params: SetMatchUpStateArgs) {
     structure,
     matchUp,
   });
-
-  const isClearScore =
-    matchUpStatus === TO_BE_PLAYED && score?.scoreStringSide1 === '' && score?.scoreStringSide2 === '' && !winningSide;
 
   const propagatedExitDownStream = hasPropagatedExitDownstream(params);
 
@@ -883,6 +883,7 @@ function resolveMatchUpAndContext({
  * downstream (see `getTargetsDownstream`).
  */
 function downstreamOf({
+  clearing,
   inContextDrawMatchUps,
   propagatingExit,
   drawDefinition,
@@ -893,10 +894,11 @@ function downstreamOf({
   drawDefinition: DrawDefinition;
   propagatingExit?: boolean;
   matchUpStatus?: MatchUpStatusUnion;
+  clearing: boolean;
   matchUpId: string;
 }) {
   const convergence = !!propagatingExit && isDoubleExit(matchUpStatus);
-  const targets = getTargetsDownstream({ convergence, matchUpId, inContextDrawMatchUps, drawDefinition });
+  const targets = getTargetsDownstream({ convergence, clearing, matchUpId, inContextDrawMatchUps, drawDefinition });
   // A malformed link ANYWHERE in the draw is the answer, not only one this matchUp's targets or its downstream walk
   // reach: the cascade can direct a participant into any structure a link reaches, so a narrower check left the error to
   // be met after the cascade had written. With none, nothing past here can meet one (see `getMalformedRoundLink`).
