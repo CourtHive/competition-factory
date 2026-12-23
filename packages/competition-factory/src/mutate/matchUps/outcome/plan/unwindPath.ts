@@ -481,7 +481,7 @@ export function indirectRelayReset(
   );
 }
 
-/** what a level's seat ops leave for the levels read after them: the positions released, the matchUps cleared or reset */
+/** What earlier seats have released, cleared, reset or advanced by the time the next seat reaches them. */
 function collectUnwound(seatOps: OutcomeOp[], released: Set<number>, relay: UnwindRelay): void {
   for (const op of seatOps) {
     if (op.op === 'clearMatchUpBye') {
@@ -493,6 +493,7 @@ function collectUnwound(seatOps: OutcomeOp[], released: Set<number>, relay: Unwi
     }
     if (op.op !== 'setMatchUpDrawPositions') continue;
     if (op.releasedDrawPosition) released.add(op.releasedDrawPosition);
+    if (op.advancesThroughBye) (relay.advances ??= new Map()).set(op.matchUpId, op.drawPositions);
     if (op.clearsPendingExit) relay.reset.add(op.matchUpId);
   }
 }
