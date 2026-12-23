@@ -87,6 +87,7 @@ function convergence(pair: number) {
   ids.forEach((id, i) => write(id, exits[i]));
   const producer = back(1, pair);
   expect(producer.matchUpStatus).toBe(DOUBLE_WALKOVER);
+  expect(Object.hasOwn(producer, 'score')).toBe(false);
   expect(
     Object.values(producer.sideExitProvenance ?? {})
       .map((x) => x.sourceMatchUpId)
@@ -94,6 +95,7 @@ function convergence(pair: number) {
   ).toEqual([...ids].sort());
   const pending = back(2, pair);
   expect(pending.matchUpStatus).toBe(WALKOVER);
+  expect(Object.hasOwn(pending, 'score')).toBe(false);
   expect(Object.hasOwn(pending, 'winningSide')).toBe(false);
   expect(Object.values(pending.sideExitProvenance ?? {})).toMatchObject([
     { sourceMatchUpId: producer.matchUpId, matchUpStatus: WALKOVER, previousMatchUpStatus: DOUBLE_WALKOVER },
@@ -101,8 +103,8 @@ function convergence(pair: number) {
   return ids;
 }
 
-/** Compare every stored field except the ordering stamps. Keep even the scores that
- * were already on the consolation matches before the fed player arrived. */
+/** Compare every stored field except the ordering stamps. The independent awards must
+ * keep their receipts and remain unscored after the fed player is withdrawn. */
 function content() {
   const record = structuredClone(storedRecord());
   const d = defined(record.events?.[0].drawDefinitions?.[0]);
@@ -113,24 +115,6 @@ function content() {
     for (const match of matchUpsOf(structure) ?? []) delete match.updatedAt;
   }
   return record;
-}
-
-// A propagated single exit also puts a temporary walkover on the next round.
-// Its withdrawal leaves two empty strings there. The score removal change adds
-// strict score-key comparison for these two inputs as well.
-function positionsAndResults(record: ReturnType<typeof content>) {
-  return record.events?.[0].drawDefinitions?.[0].structures?.map((structure) => ({
-    positions: positionAssignmentsOf(structure),
-    matches: matchUpsOf(structure)?.map(
-      ({ matchUpId, drawPositions, matchUpStatus, winningSide, sideExitProvenance }) => ({
-        matchUpId,
-        drawPositions,
-        matchUpStatus,
-        winningSide,
-        sideExitProvenance,
-      }),
-    ),
-  }));
 }
 
 function expectRestored(before: ReturnType<typeof content>, id: string) {
@@ -158,14 +142,15 @@ describe.each(['planner', 'previous'] as const)('withdraw a fed award with the %
       expect(Object.hasOwn(stored(id), 'score')).toBe(false);
       const before = content();
       write(id, outcome, propagate);
+      for (const match of [back(1, 1), back(2, 1), back(3, 1)]) {
+        expect(Object.hasOwn(match, 'score')).toBe(false);
+      }
       if (outcome.matchUpStatus === RETIRED) {
         expect(back(2, 1).winningSide).toBe(1);
         for (const source of sources) remove(source, false);
       }
       remove(id, true, propagate);
-      if (propagate && (outcome.matchUpStatus === WALKOVER || outcome.matchUpStatus === DEFAULTED)) {
-        expect(positionsAndResults(content())).toStrictEqual(positionsAndResults(before));
-      } else expectRestored(before, id);
+      expectRestored(before, id);
       if (propagate) sources.reverse();
       for (const source of sources) remove(source, true);
       expect(back(1, 1).matchUpStatus).toBe(TO_BE_PLAYED);

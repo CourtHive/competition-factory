@@ -4,6 +4,13 @@ import type { MatchUpStatusUnion, Score } from '@Types/tournamentTypes';
 
 export { noScoreSubmitted };
 
+/** A propagated result can change an award or reset a match, but its empty
+ * score is not a score submitted on the receiver. Real scores keep the normal
+ * replacement rules, including when a director submitted a score on this match. */
+export function omitDerivedScore(stored: Score | undefined, score: Score | undefined): boolean {
+  return !stored && noScoreSubmitted(score);
+}
+
 type ExitWrite = { matchUpStatus?: MatchUpStatusUnion; score?: Score; removeScore?: boolean };
 
 /** Walkovers and explicit resets discard the submission. Other exits can carry play.

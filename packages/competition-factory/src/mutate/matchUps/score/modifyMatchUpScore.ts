@@ -10,7 +10,7 @@ import { DUAL_TALLY_FORMAT } from '@Query/matchUps/roundRobinTally/dualTallyForm
 import { finishingOrderUpdates, getDualLines } from '@Query/matchUp/finishingOrder';
 import { getAllStructureMatchUps } from '@Query/matchUps/getAllStructureMatchUps';
 import { relabelsClosedPath } from '@Mutate/matchUps/outcome/closedFinalRelabel';
-import { omitExitScore } from '@Mutate/matchUps/outcome/noScoreSubmitted';
+import { omitDerivedScore, omitExitScore } from '@Mutate/matchUps/outcome/noScoreSubmitted';
 import { getAppliedPolicies } from '@Query/extensions/getAppliedPolicies';
 import { checkScoreHasValue } from '@Scoring/analysis/checkScoreHasValue';
 import { clearsCollectionWinner } from '@Query/matchUp/checkStatusType';
@@ -109,7 +109,7 @@ function omitsEmptyScore(params: ModifyMatchUpScoreArgs, matchUp: MatchUp, own?:
     !matchUp.score &&
     matchUp.matchUpStatus === TO_BE_PLAYED &&
     isDoubleExit(params.matchUpStatus);
-  if (!own && !params.recordsPendingExit && !firstDoubleExit) return false;
+  if (!own && !params.recordsPendingExit && !firstDoubleExit) return omitDerivedScore(matchUp.score, params.score);
   return omitExitScore(matchUp.score, params);
 }
 

@@ -5,6 +5,7 @@ import { setMatchUpDrawPositions } from '@Mutate/matchUps/drawPositions/setMatch
 import { deleteScheduleAttributes } from '@Mutate/matchUps/schedule/deleteScheduleAttributes';
 import { exchangeMatchUpPositions } from '@Mutate/matchUps/drawPositions/swapWinnerLoser';
 import type { CallStatusReasons } from '@Mutate/matchUps/matchUpStatus/sideStatusCodes';
+import { omitDerivedScore } from './noScoreSubmitted';
 import { clearResult, omitUnsetResultFields } from '@Mutate/matchUps/score/clearResult';
 import { setFirstClassOrExtension } from '@Mutate/extensions/setFirstClassOrExtension';
 import { commitAssignedLineUp } from '@Mutate/matchUps/lineUps/commitAssignedLineUp';
@@ -701,8 +702,10 @@ function setMatchUpResult(matchUp: MatchUp, op: Extract<OutcomeOp, { op: 'setMat
   if (op.dualTally?.clearsTieFormatId) matchUp.tieFormatId = undefined;
   if (op.dualTally?.clearsInitialScore) delete matchUp.score;
   if (op.initializesScore) delete matchUp.score;
-  if (op.resetsScore) resetResult(matchUp, op.matchUpStatus);
-  if (op.score) matchUp.score = ordinary || bindResultInputs ? op.score : structuredClone(op.score);
+  const omit = op.statusReasons?.matchUpId !== matchUp.matchUpId && omitDerivedScore(matchUp.score, op.score);
+  if (op.resetsScore) resetResult(matchUp, op.matchUpStatus, omit);
+  if (op.score && !omit) matchUp.score = ordinary || bindResultInputs ? op.score : structuredClone(op.score);
+  if (omit && (op.score || op.resetsScore)) omitUnsetResultFields(matchUp);
   matchUp.matchUpStatus = op.matchUpStatus;
   clearOrderOfFinishUnlessCompleted(matchUp);
   if (op.matchUpFormat) matchUp.matchUpFormat = op.matchUpFormat;
@@ -797,10 +800,10 @@ function applyResultScoredTime(
 }
 
 /** The score-reset writer clears the result and rescues the standing format/provenance. */
-function resetResult(matchUp: MatchUp, matchUpStatus: MatchUpStatusUnion): void {
+function resetResult(matchUp: MatchUp, matchUpStatus: MatchUpStatusUnion, keepUnscored: boolean): void {
   const provenance = isAnyExit(matchUpStatus) ? matchUp.sideExitProvenance : undefined;
   const format = matchUp.matchUpFormat;
-  clearResult(matchUp);
+  clearResult(matchUp, keepUnscored);
   if (provenance) matchUp.sideExitProvenance = provenance;
   if (format) matchUp.matchUpFormat = format;
 }

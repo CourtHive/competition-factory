@@ -278,14 +278,13 @@ it('the new loser carries the walkover past the BYE', () => {
     record.events[0].drawDefinitions[0].structures[1].matchUps.find((m: any) => m.roundNumber === 2);
   const scoredTime = '2026-10-25T00:01:00.000Z';
   // the reference run, played only when the expectations are saved: the path withheld, so the call is read off the old
-  // writer's run. Its record is saved as the planned call leaves it: the award's blank score gone and its time the call's
+  // writer's run. Its record is saved as the planned call leaves it: the unscored award takes the call's time
   const expected = saved.expectation('the new loser past the BYE', () => {
     const recorded = play(prepared, params, true);
     expect(recorded.recordings).toBe(1);
     const prior = JSON.parse(recorded.record);
     const old = landing(prior);
-    expect(old.score).toEqual({ scoreStringSide1: '', scoreStringSide2: '' });
-    delete old.score;
+    expect(Object.hasOwn(old, 'score')).toBe(false);
     old.schedule.scoredTime = scoredTime;
     return {
       observed: { results: { result: recorded.result }, record: JSON.stringify(prior), notices: [] },
