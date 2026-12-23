@@ -1,14 +1,14 @@
 import { carriedExitStatus, exitCarriedFrom } from '@Helpers/drawTopology/sideExitProvenance';
-import { isClearOutcome } from '@Query/matchUp/isClearOutcome';
 import { decorateResult } from '@Functions/global/decorateResult';
+import { isClearOutcome } from '@Query/matchUp/isClearOutcome';
 import { isDoubleExit, isExit } from '@Validators/isExit';
 import type { HydratedMatchUp } from '@Types/hydrated';
 import type { MatchUpsMap } from '@Types/factoryTypes';
 import type { MatchUp } from '@Types/tournamentTypes';
 
 // constants
-import { BYE } from '@Constants/matchUpStatusConstants';
 import { MISSING_TARGET_LINK } from '@Constants/errorConditionConstants';
+import { BYE } from '@Constants/matchUpStatusConstants';
 
 /**
  * Whether a propagated exit downstream must BLOCK the clear of this matchUp.
@@ -121,10 +121,10 @@ function independentAward(
   activeDownstream?: boolean,
 ): boolean {
   if (!source || !target) return false;
-  // A repeated clear can arrive before anyone has taken the award. It has
-  // neither a loser to withdraw nor a winning seat to identify.
-  const pending = !target.winningSide && isClearOutcome(source);
-  if (!pending && !tookIndependentAward(source, target)) return false;
+  // An empty source has no loser to withdraw. An older record can name
+  // the reserved position opposite the exit as winner before anyone arrives.
+  const repeated = isClearOutcome(source);
+  if (!repeated && !tookIndependentAward(source, target)) return false;
   return !!matches?.some((feeder) => {
     // A single exit stays pending when the loser leaves. If the draw has
     // moved on, including an exit passed on by this award, the standing
@@ -132,7 +132,7 @@ function independentAward(
     if (isExit(feeder.matchUpStatus) && feeder.loserMatchUpId === target.matchUpId) {
       return !activeDownstream && exitCarriedFrom({ matchUp: target, sourceMatchUpId: feeder.matchUpId });
     }
-    if (pending) return false;
+    if (repeated) return false;
     // Either link can carry a double exit directly into this seat.
     if (isDoubleExit(feeder.matchUpStatus)) {
       return (
