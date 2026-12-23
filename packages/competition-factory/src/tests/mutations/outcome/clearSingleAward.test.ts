@@ -1,8 +1,9 @@
 import { draw, drawId, expectBlockedClear, expectRestored, frozenInstant, snapshot, stored } from './clearRecord';
+import { matchUpsOf, positionAssignmentsOf } from '@Helpers/drawTopology/structureMembers';
 import { generateAndAttachLineUps } from '@Tests/testHarness/generateAndAttachLineUps';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { storedRecord } from '@Tests/testHarness/outcome/objectGraph';
-import { matchUpsOf } from '@Helpers/drawTopology/structureMembers';
+import { setSubscriptions } from '@Global/state/globalState';
 import * as decision from '@Mutate/matchUps/outcome/decide';
 import { defined } from '@Tests/helpers/defined';
 import mocks from '@Assemblies/engines/mock';
@@ -11,6 +12,7 @@ import { setClock } from '@Tools/clock';
 
 // constants and types
 import { COMPLETED, DEFAULTED, IN_PROGRESS, RETIRED, TO_BE_PLAYED, WALKOVER } from '@Constants/matchUpStatusConstants';
+import { MODIFY_DRAW_DEFINITION, MODIFY_MATCHUP } from '@Constants/topicConstants';
 import { POLICY_TYPE_SCORING } from '@Constants/policyConstants';
 import { CLEAR_SCORE } from '@Constants/matchUpActionConstants';
 import type { MatchUpOutcome } from '@Types/factoryTypes';
@@ -117,6 +119,32 @@ function forEachClear(check: (outcome: MatchUpOutcome) => void) {
   }
 }
 
+function repeat(id: string, before: ReturnType<typeof storedRecord>, form: MatchUpOutcome) {
+  expect(engine.setState(structuredClone(before), false).success).toBe(true);
+  expect(offered(id)).toBe(false);
+  const previous = stored(id).updatedAt;
+  const modified = vi.fn();
+  const announced = vi.fn();
+  setSubscriptions({ subscriptions: { [MODIFY_DRAW_DEFINITION]: announced, [MODIFY_MATCHUP]: modified } });
+  let result: ReturnType<typeof request>;
+  try {
+    result = request(id, form);
+    expect(result.success).toBe(true);
+    expect(result.error).toBeUndefined();
+  } finally {
+    setSubscriptions({ subscriptions: {} });
+  }
+  expect(announced).toHaveBeenCalledTimes(1);
+  expect(modified).toHaveBeenCalledTimes(1);
+  expect(modified.mock.calls[0][0]).toMatchObject([{ matchUp: { matchUpId: id } }]);
+  expect(offered(id)).toBe(false);
+  const cleared = stored(id);
+  expect(cleared.updatedAt).not.toBe(previous);
+  expect(Object.hasOwn(cleared, 'score')).toBe(false);
+  expect(Object.hasOwn(cleared, 'matchUpStatusCodes')).toBe(false);
+  return { result, cleared: structuredClone(cleared) };
+}
+
 afterEach(() => {
   engine.reset();
   vi.restoreAllMocks();
@@ -211,6 +239,57 @@ describe.each(['planner', 'previous'])('withdraw a single exit award with the %s
       expectRestored(pending);
     });
   });
+
+  it.each([FIRST_MATCH_LOSER_CONSOLATION, COMPASS, OLYMPIC] as const)(
+    'clears an empty feeder normally beside an inherited award in %s',
+    (drawType) => {
+      for (const matchUpStatus of [WALKOVER, DEFAULTED] as const) {
+        prepare(drawType);
+        const other = opening(2);
+        const id = other.matchUpId;
+        if (matchUpStatus === DEFAULTED) {
+          other.score = { scoreStringSide1: '', scoreStringSide2: '' };
+          other.matchUpStatusCodes = ['W1'];
+        }
+        const untouched = structuredClone(other);
+        const ordinary = structuredClone(storedRecord());
+        const origin = opening(1).matchUpId;
+        write(origin, { matchUpStatus, winningSide: 1 });
+        const target = receiver();
+        expect(target.matchUpStatus).toBe(matchUpStatus);
+        expect(target.winningSide).toBeUndefined();
+        expect(Object.values(target.sideExitProvenance ?? {})).toMatchObject([{ sourceMatchUpId: origin }]);
+        // An older record named the reserved position opposite the exit as the winner.
+        const owner = draw().structures?.find((s) => matchUpsOf(s)?.includes(target));
+        const position = defined(target.drawPositions)[1];
+        const reserved = defined(positionAssignmentsOf(owner)?.find((a) => a.drawPosition === position));
+        expect(reserved.participantId).toBeUndefined();
+        expect(reserved.bye).toBeFalsy();
+        target.winningSide = 2;
+        // The archived draws with a further loser link already carry the exit there.
+        if (target.loserMatchUpId) {
+          write(opening(3).matchUpId, played);
+          expect(receiver().winningSide).toBe(2);
+          expect(stored(target.loserMatchUpId).matchUpStatus).toBe(matchUpStatus);
+        }
+        expect(stored(id)).toStrictEqual(untouched);
+        const inherited = structuredClone(storedRecord());
+
+        for (const form of forms) {
+          const control = repeat(id, ordinary, form);
+          expect(repeat(id, inherited, form)).toStrictEqual(control);
+          const expected = structuredClone(inherited);
+          const original = defined(expected.events?.[0]?.drawDefinitions?.[0]);
+          const source = defined(original.structures?.[0]);
+          const matches = defined(matchUpsOf(source));
+          matches[matches.findIndex((m) => m.matchUpId === id)] = control.cleared;
+          original.updatedAt = draw().updatedAt;
+          source.updatedAt = defined(draw().structures?.[0]).updatedAt;
+          expect(storedRecord()).toStrictEqual(expected);
+        }
+      }
+    },
+  );
 
   it('keeps the dual sides when scheduling a line recalculates an unplayed dual', () => {
     const { dual, first } = carry(COMPASS, 'dual');
