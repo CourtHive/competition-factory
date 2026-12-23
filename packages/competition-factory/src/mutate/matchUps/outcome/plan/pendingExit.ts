@@ -1,9 +1,10 @@
 import { buildCarriedExitProvenance } from '@Mutate/matchUps/matchUpStatus/sideExitProvenance';
 import { recordedExitReceiptKey } from '@Helpers/drawTopology/feederReceipts';
+import { emptyScore } from './directionOps';
 
 // constants and types
 import { TO_BE_PLAYED, WALKOVER } from '@Constants/matchUpStatusConstants';
-import type { DrawDefinition, Score } from '@Types/tournamentTypes';
+import type { DrawDefinition } from '@Types/tournamentTypes';
 import type { PlanArgs } from '../types';
 import type { OutcomeOp } from '../ops';
 
@@ -22,7 +23,7 @@ export function pendingExitOps(args: PlanArgs, drawDefinition: DrawDefinition): 
   if (existing.matchUpStatus !== TO_BE_PLAYED || existing.winningSide) return undefined;
   if (existing.hasSideExitProvenance || existing.carriedExit) return undefined;
   // A submitted default score belongs to this match whether or not the loser carries the exit onward.
-  if (matchUpStatus === WALKOVER && (request.score as Score | undefined)?.sets?.length) return undefined;
+  if (matchUpStatus === WALKOVER && request.score?.sets?.length) return undefined;
   const exitingSideNumber = 3 - winningSide;
   // the exit waits only where the old writer makes it wait: the awarded seat holds nobody and no qualifier placeholder
   // (an exit awarded to a seat held for a qualifier keeps its winner), and the exiting side holds a participant
@@ -44,7 +45,7 @@ export function pendingExitOps(args: PlanArgs, drawDefinition: DrawDefinition): 
       matchUpId,
       matchUpStatus,
       ...(matchUpStatus === WALKOVER ? { resetsScore: true as const } : {}),
-      ...(matchUpStatus !== WALKOVER && request.score ? { score: request.score as Score } : {}),
+      ...(matchUpStatus !== WALKOVER && request.score && !emptyScore(request) ? { score: request.score } : {}),
       ...(request.matchUpFormat ? { matchUpFormat: request.matchUpFormat } : {}),
     },
     { op: 'stampUpdatedAt', entity: 'matchUp', id: matchUpId },

@@ -30,7 +30,8 @@ import {
  * (`OUTCOME_SAVE_EXPECTATIONS=1`). The planned call makes no recording.
  *
  * A default keeps the submitted score even without propagation. The reference for that local write uses the
- * scored record and notices from the propagation case, with the local return.
+ * scored record and notices from the propagation case, with the local return. A pair of empty score
+ * strings is equivalent to omitting the score on a pending default.
  */
 const planner = vi.hoisted(() => ({ withheld: false, recordings: 0 }));
 
@@ -220,6 +221,17 @@ describe('a pending exit is planned with its submitted default score', () => {
             const expected = saved.expectation(label, () => {
               const read = play(prepared, call.params, true);
               if (read.result.success) expect(read.recordings, detail).toEqual(1);
+              const { outcome } = call.params;
+              if (read.result.success && outcome.matchUpStatus === DEFAULTED && outcome.score && !call.scored) {
+                // No points were submitted. Use the same call without the two empty strings.
+                expect(outcome.score, detail).toStrictEqual({ scoreStringSide1: '', scoreStringSide2: '' });
+                const unscored = structuredClone(call.params);
+                delete unscored.outcome.score;
+                const without = play(prepared, unscored, true);
+                expect(without.recordings, detail).toBe(1);
+                expect(without.result.success, detail).toBe(true);
+                return { observed: observed(without), facts: {} };
+              }
               if (read.result.success && call.scored && !call.params.propagateExitStatus) {
                 // The old local path discards the sets. Use the scored reference for the same seat and
                 // check the graph with the local success in place of the direction result.
