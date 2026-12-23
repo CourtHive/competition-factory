@@ -57,7 +57,7 @@ import { findStructure } from '@Acquire/findStructure';
 import { canonicalJson } from '@Tools/canonicalJson';
 import { isObject } from '@Tools/objects';
 import { holdsReasons } from './reasons';
-import { isClearOutcome } from './route';
+import { isClearOutcome } from '@Query/matchUp/isClearOutcome';
 import { overlap } from '@Tools/arrays';
 import {
   getSideExitProvenance,

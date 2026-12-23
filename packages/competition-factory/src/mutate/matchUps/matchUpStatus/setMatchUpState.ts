@@ -28,7 +28,7 @@ import { resolveScoringFormat } from '@Query/hierarchical/resolveScoringFormat';
 import { getTargetsDownstream } from '@Query/drawDefinition/isActiveDownstream';
 import { ensureSideLineUps } from '@Mutate/matchUps/lineUps/ensureSideLineUps';
 import { modifyMatchUpScore } from '@Mutate/matchUps/score/modifyMatchUpScore';
-import { isClearOutcome } from '@Mutate/matchUps/outcome/route';
+import { isClearOutcome } from '@Query/matchUp/isClearOutcome';
 import { getPositionAssignments } from '@Query/drawDefinition/positionsGetter';
 import { recordedExitReceiptKey } from '@Helpers/drawTopology/feederReceipts';
 import { isDeciderStructure } from '@Query/drawDefinition/deciderStructures';
@@ -367,9 +367,9 @@ function writeMatchUpState(params: SetMatchUpStateArgs) {
   }
 
   // the matchUp's targets and what depends on it; a malformed round link in either is the answer
-  const isClearScore = isClearOutcome({ matchUpStatus, score, winningSide });
+  const isClearScore = isClearOutcome({ matchUpStatus, score, winningSide }, matchUpTieId);
   const targets = downstreamOf({
-    clearing: !matchUpTieId && isClearScore,
+    clearing: isClearScore,
     propagatingExit: params.propagatingExit,
     matchUpId: matchUpTieId || matchUpId,
     inContextDrawMatchUps,
@@ -398,7 +398,7 @@ function writeMatchUpState(params: SetMatchUpStateArgs) {
   }
 
   // read before the dual's auto-calc rewrites the call's winner and score (`handleTeamAutoCalc`)
-  const dualClear = clearsTheDual({ ...params, isTeam, matchUpTieId });
+  const dualClear = isTeam && !params.enableAutoCalc && isClearScore;
 
   let dualWinningSideChange;
   let teamPlan: TeamPlan | undefined;
@@ -959,7 +959,7 @@ function resolveAndApplyOutcome({
   dualWinningSideChange?: boolean;
   teamPlan?: TeamPlan;
   activeDownstream?: boolean;
-  /** a clear of a TEAM dual itself: its lines lose their results with it (`clearsTheDual`) */
+  /** a clear of a TEAM dual itself: its lines lose their results with it */
   dualClear?: boolean;
   isTeam: boolean;
   stack: string;
@@ -1205,32 +1205,6 @@ function downstreamRefusal(params: OutcomeContext, activeDownstream: boolean) {
   if (matchUpWinner) return changedWinnerRefusal(params);
   if (isDirectingMatchUpStatus({ matchUpStatus }) || params.autoCalcDisabled) return undefined;
   return { error: NO_VALID_ACTIONS };
-}
-
-/**
- * A CLEAR OF A TEAM DUAL ITSELF: the dual's own call (not a line's), naming `TO_BE_PLAYED` with no winner and no score
- * with value, and not turning auto-calc on (that call resumes the tally from the lines, `enableAutoCalc`). Its lines
- * lose their results with the dual's (`clearDualLineResults`), whether the dual is tallied from them or scored by hand.
- */
-function clearsTheDual({
-  enableAutoCalc,
-  matchUpStatus,
-  matchUpTieId,
-  winningSide,
-  isTeam,
-  score,
-}: Pick<SetMatchUpStateArgs, 'enableAutoCalc' | 'matchUpStatus' | 'winningSide' | 'score'> & {
-  matchUpTieId?: string;
-  isTeam: boolean;
-}): boolean {
-  return (
-    isTeam &&
-    !matchUpTieId &&
-    !enableAutoCalc &&
-    matchUpStatus === TO_BE_PLAYED &&
-    !winningSide &&
-    !checkScoreHasValue({ score })
-  );
 }
 
 /**

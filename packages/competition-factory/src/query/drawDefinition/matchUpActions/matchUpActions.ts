@@ -1,3 +1,4 @@
+import { isClearOutcome } from '@Query/matchUp/isClearOutcome';
 import { getPositionAssignments, structureAssignedDrawPositions } from '@Query/drawDefinition/positionsGetter';
 import { hasPropagatedExitDownstream } from '@Query/drawDefinition/hasPropagatedExitDownstream';
 import { exitCarriedFrom, isPropagatedExit, isRecordedHere } from '@Helpers/drawTopology/sideExitProvenance';
@@ -474,11 +475,21 @@ function addStandardActions({
     !!matchUp.winningSide || (!!matchUp.matchUpStatus && matchUp.matchUpStatus !== TO_BE_PLAYED);
   // Keep the ordinary scoring check above. Only a source with a carried exit can take back
   // a chain of awards that would block a change of winner.
+  const clearOutcome = {
+    matchUpStatus: TO_BE_PLAYED,
+    score: { scoreStringSide1: '', scoreStringSide2: '' },
+    winningSide: undefined,
+  } as const;
   const canWithdraw =
     activeDownstream &&
     exitCarriedFrom({ sourceMatchUpId: matchUpId, matchUp: targetData?.targetMatchUps?.loserMatchUp });
   const clearTargets = canWithdraw
-    ? getTargetsDownstream({ inContextDrawMatchUps, drawDefinition, matchUpId, clearing: true })
+    ? getTargetsDownstream({
+        inContextDrawMatchUps,
+        drawDefinition,
+        matchUpId,
+        clearing: isClearOutcome(clearOutcome, targetData?.matchUp?.matchUpTieId),
+      })
     : targets;
   if (clearTargets.error) return decorateResult({ result: clearTargets, stack: 'matchUpActions' });
   const clearWouldBeRefused = clearTargets.activeDownstream || hasPropagatedExitDownstream({ targetData, matchUpsMap });
@@ -490,11 +501,7 @@ function addStandardActions({
       payload: {
         drawId,
         matchUpId,
-        outcome: {
-          matchUpStatus: TO_BE_PLAYED,
-          score: { scoreStringSide1: '', scoreStringSide2: '' },
-          winningSide: undefined,
-        },
+        outcome: clearOutcome,
       },
     });
   }
