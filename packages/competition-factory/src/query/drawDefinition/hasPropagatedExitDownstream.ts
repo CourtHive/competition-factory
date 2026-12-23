@@ -67,6 +67,7 @@ export function hasPropagatedExitDownstream(params: {
     matchUp?: HydratedMatchUp;
   };
   matchUpsMap?: Pick<MatchUpsMap, 'drawMatchUps'>;
+  activeDownstream?: boolean;
 }) {
   // relevantLink is passed in iterative calls (see below)
   const { targetData, matchUpsMap } = params;
@@ -98,7 +99,7 @@ export function hasPropagatedExitDownstream(params: {
   if (
     hasLoserMatchUpUpstreamWOMatches &&
     isLoserMatchUpWO &&
-    independentAward(targetData.matchUp, loserMatchUp, matchUpsMap?.drawMatchUps)
+    independentAward(targetData.matchUp, loserMatchUp, matchUpsMap?.drawMatchUps, params.activeDownstream)
   )
     return false;
 
@@ -113,20 +114,23 @@ export function hasPropagatedExitDownstream(params: {
   );
 }
 
-function independentAward(source?: HydratedMatchUp, target?: HydratedMatchUp, matches?: MatchUp[]): boolean {
+function independentAward(
+  source?: HydratedMatchUp,
+  target?: HydratedMatchUp,
+  matches?: MatchUp[],
+  activeDownstream?: boolean,
+): boolean {
   if (!source || !target) return false;
   // A repeated clear can arrive before anyone has taken the award. It has
   // neither a loser to withdraw nor a winning seat to identify.
   const pending = !target.winningSide && isClearOutcome(source);
   if (!pending && !tookIndependentAward(source, target)) return false;
   return !!matches?.some((feeder) => {
-    // When the losing seat took an independent award, clearing its feeder
-    // leaves the other feeder's exit pending. An exit already passed on by
-    // the award's own loser link still needs to be withdrawn there first.
+    // A single exit stays pending when the loser leaves. If the draw has
+    // moved on, including an exit passed on by this award, the standing
+    // exit still refuses the clear here (row 10), before the activity check.
     if (isExit(feeder.matchUpStatus) && feeder.loserMatchUpId === target.matchUpId) {
-      if (!exitCarriedFrom({ matchUp: target, sourceMatchUpId: feeder.matchUpId })) return false;
-      const onward = target.loserMatchUpId && matches?.find((m) => m.matchUpId === target.loserMatchUpId);
-      return !onward || !exitCarriedFrom({ matchUp: onward, sourceMatchUpId: target.matchUpId });
+      return !activeDownstream && exitCarriedFrom({ matchUp: target, sourceMatchUpId: feeder.matchUpId });
     }
     if (pending) return false;
     // Either link can carry a double exit directly into this seat.

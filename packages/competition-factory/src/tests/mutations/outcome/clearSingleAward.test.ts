@@ -16,11 +16,7 @@ import {
   FIRST_ROUND_LOSER_CONSOLATION,
   OLYMPIC,
 } from '@Constants/drawDefinitionConstants';
-import {
-  CANNOT_CHANGE_WINNING_SIDE,
-  INCOMPATIBLE_MATCHUP_STATUS,
-  PROPAGATED_EXITS_DOWNSTREAM,
-} from '@Constants/errorConditionConstants';
+import { CANNOT_CHANGE_WINNING_SIDE, PROPAGATED_EXITS_DOWNSTREAM } from '@Constants/errorConditionConstants';
 import { COMPLETED, DEFAULTED, IN_PROGRESS, RETIRED, TO_BE_PLAYED, WALKOVER } from '@Constants/matchUpStatusConstants';
 import { POLICY_TYPE_SCORING } from '@Constants/policyConstants';
 import { CLEAR_SCORE } from '@Constants/matchUpActionConstants';
@@ -46,10 +42,12 @@ const played: MatchUpOutcome = {
 };
 const live: MatchUpOutcome = { matchUpStatus: IN_PROGRESS, score: partial };
 const walkover: MatchUpOutcome = { matchUpStatus: WALKOVER, winningSide: 1 };
-const exits: MatchUpOutcome[] = [
-  walkover,
-  { matchUpStatus: DEFAULTED, winningSide: 1 },
-  { matchUpStatus: RETIRED, winningSide: 1, score: partial },
+const retirement: MatchUpOutcome = { matchUpStatus: RETIRED, winningSide: 1, score: partial };
+const exits: { exit: MatchUpOutcome; pending: string; carry: boolean }[] = [
+  { exit: walkover, pending: WALKOVER, carry: false },
+  { exit: { matchUpStatus: DEFAULTED, winningSide: 1 }, pending: DEFAULTED, carry: false },
+  { exit: retirement, pending: TO_BE_PLAYED, carry: false },
+  { exit: retirement, pending: WALKOVER, carry: true },
 ];
 
 function prepare(drawType: MockDrawProfile['drawType'], team = false) {
@@ -115,33 +113,44 @@ describe.each(['planner', 'previous'])('withdraw a single exit award with the %s
 
   describe.each(draws)('an independent loser link in %s', (drawType) => {
     describe.each([true, false])('exit first %s', (first) => {
-      it.each(exits)('restores the complete record with just $matchUpStatus entered', (exit) => {
-        prepare(drawType);
-        const origin = opening(1).matchUpId;
-        const other = opening(2).matchUpId;
-        const fresh = structuredClone(storedRecord());
-        write(origin, exit);
-        const expected = snapshot();
-        if (!first) expect(engine.setState(fresh, false).success).toBe(true);
-        write(other, played);
-        if (!first) write(origin, exit);
+      it.each(exits)(
+        'restores $pending after $exit.matchUpStatus, carry retirement $carry',
+        ({ exit, pending, carry }) => {
+          prepare(drawType);
+          const origin = opening(1).matchUpId;
+          const other = opening(2).matchUpId;
+          const fresh = structuredClone(storedRecord());
+          const enterExit = () =>
+            expect(
+              engine.setMatchUpStatus({
+                drawId,
+                matchUpId: origin,
+                outcome: structuredClone(exit),
+                propagateRetirementAsExit: carry,
+                propagateExitStatus: true,
+              }).success,
+            ).toBe(true);
+          enterExit();
+          const expected = snapshot();
+          if (!first) expect(engine.setState(fresh, false).success).toBe(true);
+          write(other, played);
+          if (!first) enterExit();
 
-        // A retirement with games leaves the loser eligible.
-        const retired = exit.matchUpStatus === RETIRED;
-        expect(receiver().matchUpStatus).toBe(retired ? TO_BE_PLAYED : exit.matchUpStatus);
-        expect(receiver().winningSide).toBe(retired ? undefined : 2);
-        expect(offered(other)).toBe(true);
-        forEachClear((form) => {
-          write(other, form);
-          expect(Object.hasOwn(receiver(), 'winningSide')).toBe(false);
-          if (!retired) {
-            expect(Object.values(receiver().sideExitProvenance ?? {})).toMatchObject([
-              { sourceMatchUpId: origin, matchUpStatus: exit.matchUpStatus },
-            ]);
-          }
-          expectRestored(expected);
-        });
-      });
+          expect(receiver().matchUpStatus).toBe(pending);
+          expect(receiver().winningSide).toBe(pending === TO_BE_PLAYED ? undefined : 2);
+          expect(offered(other)).toBe(true);
+          forEachClear((form) => {
+            write(other, form);
+            expect(Object.hasOwn(receiver(), 'winningSide')).toBe(false);
+            if (pending !== TO_BE_PLAYED) {
+              expect(Object.values(receiver().sideExitProvenance ?? {})).toMatchObject([
+                { sourceMatchUpId: origin, matchUpStatus: pending },
+              ]);
+            }
+            expectRestored(expected);
+          });
+        },
+      );
     });
 
     it.each([live, played])('still protects $matchUpStatus beyond the award', (outcome) => {
@@ -165,7 +174,7 @@ describe.each(['planner', 'previous'])('withdraw a single exit award with the %s
       expect(offered(id)).toBe(false);
       const before = structuredClone(storedRecord());
       forEachClear((form) => {
-        expect(request(id, form).error).toEqual(INCOMPATIBLE_MATCHUP_STATUS);
+        expect(request(id, form).error).toEqual(PROPAGATED_EXITS_DOWNSTREAM);
         expect(storedRecord()).toStrictEqual(before);
       });
     });
@@ -182,6 +191,29 @@ describe.each(['planner', 'previous'])('withdraw a single exit award with the %s
     forEachClear((form) => {
       write(other, form);
       expectRestored(pending);
+    });
+  });
+
+  describe.each([COMPASS, OLYMPIC])('an onward carry in %s', (drawType) => {
+    it.each([true, false])('keeps the refusal after West feeds South, exit first %s', (first) => {
+      prepare(drawType);
+      const origin = opening(1).matchUpId;
+      const other = opening(2).matchUpId;
+      if (first) write(origin, walkover);
+      write(other, played);
+      if (!first) write(origin, walkover);
+      const west = receiver();
+      const south = stored(defined(west.loserMatchUpId));
+      expect(west.winningSide).toBe(2);
+      expect(Object.values(south.sideExitProvenance ?? {})).toMatchObject([
+        { sourceMatchUpId: west.matchUpId, matchUpStatus: WALKOVER },
+      ]);
+      expect(offered(other)).toBe(false);
+      const before = structuredClone(storedRecord());
+      forEachClear((form) => {
+        expect(request(other, form).error).toEqual(PROPAGATED_EXITS_DOWNSTREAM);
+        expect(storedRecord()).toStrictEqual(before);
+      });
     });
   });
 

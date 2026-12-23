@@ -1879,6 +1879,7 @@ export function buildOutcomeView(args: BuildViewArgs): OutcomeView {
   });
   const targetData = targets.targetData;
   const drawView = {
+    activeDownstream: targets.activeDownstream,
     inContextDrawMatchUps,
     inContextMatchUp,
     matchUpTieId,

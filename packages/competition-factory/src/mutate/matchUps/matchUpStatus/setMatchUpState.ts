@@ -393,7 +393,7 @@ function writeMatchUpState(params: SetMatchUpStateArgs) {
     matchUp,
   });
 
-  const propagatedExitDownStream = hasPropagatedExitDownstream(params);
+  const propagatedExitDownStream = hasPropagatedExitDownstream({ targetData, matchUpsMap, activeDownstream });
 
   if (propagatedExitDownStream && isClearScore) {
     return { error: PROPAGATED_EXITS_DOWNSTREAM };
