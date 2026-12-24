@@ -756,9 +756,10 @@ function correctingAward({ route, view }: PlanArgs, reason: AbstainReason) {
   return !!final?.winnerMatchUpId && final.winnerMatchUpId === final.loserMatchUpId;
 }
 
-// When both paths lead back to a final with a rematch, a clear must
-// withdraw the original award and the loser's entire BYE path together.
-function linkedByeRemoval({ view, route, request, write }: PlanArgs) {
+// A double exit can send an exit down each link or send a BYE down
+// the loser link. Release the two claims together before either branch
+// decides which downstream BYEs are still owed.
+function linkedRemoval({ view, route, request, write }: PlanArgs) {
   if (route !== CLEAR_SCORE && route !== REMOVE_DIRECTED) return false;
   const { statusReasons, ...result } = request;
   if (
@@ -767,11 +768,19 @@ function linkedByeRemoval({ view, route, request, write }: PlanArgs) {
     view.activeDownstream ||
     view.group ||
     view.draw.tallied ||
-    !view.draw.propagatesByeOnDoubleExit ||
-    view.targets.loserMatchUpStatus !== BYE ||
-    !view.targets.loserMatchUpId ||
     !view.targets.winnerMatchUpId
   )
+    return false;
+  if (route === CLEAR_SCORE && isDoubleExit(view.existing.matchUpStatus) && !view.existing.scoreHasValue) {
+    // When a pair of exits has met on both links, each resulting
+    // single exit can still owe a BYE of its own. Likewise two live
+    // awards may need a missing link reconstructed from the draw.
+    const winner = indexed(view, view.targets.winnerMatchUpId);
+    const loser = indexed(view, view.targets.loserMatchUpId);
+    if (winner?.winningSide && loser?.winningSide) return false;
+    if (!isDoubleExit(winner?.matchUpStatus) || !isDoubleExit(loser?.matchUpStatus)) return true;
+  }
+  if (!view.draw.propagatesByeOnDoubleExit || view.targets.loserMatchUpStatus !== BYE || !view.targets.loserMatchUpId)
     return false;
   let next = indexed(view, view.targets.winnerMatchUpId);
   const seen = new Set<string>();
@@ -833,14 +842,20 @@ function redirectedResult(args: PlanArgs, reason: AbstainReason): OutcomePlan | 
     indexed(view, view.targets.loserMatchUpId)?.winnerMatchUpId === final.matchUpId;
   const carriesThroughBye =
     view.targets.loserTargetSeat?.opponentBye && request.flags.propagateExitStatus && isAnyExit(request.matchUpStatus);
-  // Replacing two empty feeds does not rewrite a played score.
-  const double =
+  // Replacing the exit by a played win can reopen a propagated BYE.
+  // A new exit or a carry on both links needs its own re-entry plan.
+  const replacing =
     route === 'winner' &&
     reason === 'exit' &&
     isDoubleExit(view.existing.matchUpStatus) &&
     !view.activeDownstream &&
-    (!request.score || rematch) &&
     (!carriesThroughBye || rematch);
+  const played =
+    replacing &&
+    !request.matchUpStatus &&
+    !view.existing.scoreHasValue &&
+    (!view.targets.loserMatchUpId || view.targets.loserMatchUpStatus === BYE);
+  const double = replacing && (!request.score || rematch || played);
   const clearing =
     finalPaths &&
     route === CLEAR_SCORE &&
@@ -862,7 +877,7 @@ function redirectedResult(args: PlanArgs, reason: AbstainReason): OutcomePlan | 
     (rematch && isDoubleExit(final.matchUpStatus)
       ? indexed(view, final.winnerMatchUpId)?.matchUpStatus === DEAD_RUBBER
       : final.matchUpId === view.targets.loserMatchUpId && final.matchUpStatus === DEAD_RUBBER);
-  const linkedClear = linkedByeRemoval(args);
+  const linkedClear = linkedRemoval(args);
   const finalWinner = finalPaths && route === 'winner';
   if (
     reason !== 'loser' &&
@@ -883,6 +898,7 @@ function redirectedResult(args: PlanArgs, reason: AbstainReason): OutcomePlan | 
   // on each branch can also be withdrawn by its own two receipts.
   let removal = finalWinner ? previousClaims(args) : withdrawnClaims(args, linkedClear ? 'linked-clear' : undefined);
   if (finalWinner && !removal && double && !view.draw.propagatesByeOnDoubleExit) removal = withdrawnClaims(args);
+  if (!removal && played) removal = withdrawnClaims(args, 'linked-clear');
   if (!removal?.length) return;
   if (clearing || linkedClear || route === REMOVE_DIRECTED) return firstResultProgram(args, removal, 'local', view);
   const nextRoute = route === RESULT_TO_DOUBLE_EXIT || relabel ? DOUBLE_EXIT : 'winner';
@@ -1494,7 +1510,6 @@ function manualLinePlan(args: PlanArgs, drawDefinition: DrawDefinition): Outcome
   };
 }
 
-/** the call's plan as ops, or the reason it is v1's */
 // A BYE or a line of a BYE dual has no result to clear. The route
 // already excludes scores with games. A schedule and a dual's own
 // side line-ups are independent of the result.
@@ -1527,6 +1542,7 @@ function clearByePlan(args: PlanArgs): OutcomePlan | undefined {
   return { ops, shape: 'local' };
 }
 
+/** the call's plan as ops, or the reason it is v1's */
 function planOps(args: PlanArgs): OutcomePlan {
   if (args.view.targets.winnerLink && args.route === 'winner') args = linkedLoserTarget(args);
   if (

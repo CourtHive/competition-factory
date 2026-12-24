@@ -571,6 +571,12 @@ function priorDouble(state: Withdrawal, source: HydratedMatchUp, bye: boolean) {
     );
   if (!received(winner)) return false;
   state.replacedDouble = source.matchUpId;
+  // An unlinked loser leaves no seat to free. The original exit can
+  // still have passed a BYE into another round of its own structure.
+  if (!loser && !source.loserMatchUpId && state.deferredByes && winner.structureId === source.structureId) {
+    state.queue.push({ from: source, match: winner });
+    return true;
+  }
   // An exit from the last Backdraw round can have passed a BYE
   // into the closed final without any loser link of its own.
   if (!bye && !loser && !source.loserMatchUpId && winner.matchUpStatus === BYE) {
