@@ -27,7 +27,7 @@ export type CarriedLanding = {
 };
 
 /** The origin a continuation's provenance names. */
-export type FrameLineage = { sourceMatchUpId: string; previousMatchUpStatus: MatchUpStatusUnion };
+export type FrameLineage = { sourceMatchUpId: string; previousMatchUpStatus: MatchUpStatusUnion; reason?: string };
 
 /** The loser target a seat frame serves, read once by its adapter. `at` only where the link names a whole seat. */
 export type SeatTarget = {
@@ -164,11 +164,14 @@ function carryLanding(
   const { landing: at } = frame;
   if (frame.convergence) return frame.convergence;
   if (at.ends) return [];
+  // A relay past a BYE only records the receipt. On landing the side number may have changed.
+  const code = frame.lineage?.reason;
   return [
     {
       op: 'setMatchUpResult',
       matchUpId: at.matchUpId,
       matchUpStatus: status,
+      ...(code ? { carriedReason: { sideNumber: at.sideNumber, code } } : {}),
       // awarded only to a participant standing opposite; otherwise it waits for the arrival
       ...(at.opponentHeld ? { winningSide: (3 - at.sideNumber) as 1 | 2 } : {}),
       ...(status === WALKOVER ? { resetsScore: true, score: blankScore() } : {}),

@@ -16,6 +16,7 @@ import {
   scoreless,
   sideOf,
   storedLoserId,
+  submittedExitReason,
   waitingExitArrival,
 } from './planShared';
 
@@ -607,7 +608,7 @@ function continuationFor(
       ? {
           convergence: convergenceOps(
             view,
-            { ...landing.converged, directLoserSeat: directSeat },
+            { ...landing.converged, directLoserSeat: directSeat, reason: source.reason },
             status,
             source.sourceMatchUpId,
             source.previousMatchUpStatus,
@@ -623,7 +624,7 @@ function continuationFor(
       const level = chain?.levels[index++];
       const landing = level && levelLanding(view, level, status);
       if (!level || !landing || (landing.opponentHeld && !landing.onward)) return undefined;
-      const lineage = { sourceMatchUpId: level.fromMatchUpId, previousMatchUpStatus: status };
+      const lineage = { sourceMatchUpId: level.fromMatchUpId, previousMatchUpStatus: status, reason: origin.reason };
       return {
         kind: 'carry',
         landing,
@@ -679,6 +680,7 @@ function carriedOps(
       {
         sourceMatchUpId: request.matchUpId,
         previousMatchUpStatus: write.matchUpStatus as MatchUpStatusUnion,
+        reason: submittedExitReason(request, write),
       },
       loser.participantId,
       view.targets.directLoserSeat,
