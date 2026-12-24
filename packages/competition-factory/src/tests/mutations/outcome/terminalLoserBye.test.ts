@@ -69,7 +69,7 @@ it('relabels the held carry if the terminal seat itself records this source', ()
   terminal.sideExitProvenance = {
     [key]: { sourceMatchUpId: source.matchUpId, matchUpStatus: DEFAULTED, previousMatchUpStatus: DEFAULTED },
   };
-  const after = seats(compareHeldClaims(call, false));
+  const after = seats(compareHeldClaims(call, true));
   expect(after.terminal.sideExitProvenance?.[key]).toEqual({
     sourceMatchUpId: source.matchUpId,
     matchUpStatus: WALKOVER,

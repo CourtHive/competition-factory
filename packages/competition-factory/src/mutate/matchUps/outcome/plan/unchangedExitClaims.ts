@@ -1,9 +1,10 @@
 import { claimAssignment, hasSourceOrigin, holdsPosition, winnerClaimEdge } from './placementClaims';
+import { exitCarriedFrom } from '@Helpers/drawTopology/sideExitProvenance';
 import { heldLinkedWalkover } from './heldLinkedWalkovers';
-import { APPLY_VALUES, bareResultRequest, indexed, sideDrawPosition } from './planShared';
+import { APPLY_VALUES, bareResultRequest, indexed, sideDrawPosition, storedLoserId } from './planShared';
 
 // constants and types
-import { BYE, COMPLETED, RETIRED, TO_BE_PLAYED, WALKOVER } from '@Constants/matchUpStatusConstants';
+import { BYE, COMPLETED, DEFAULTED, RETIRED, TO_BE_PLAYED, WALKOVER } from '@Constants/matchUpStatusConstants';
 import type { ExitReasonArgs } from '../types';
 import type { HydratedMatchUp } from '@Types/hydrated';
 
@@ -53,6 +54,123 @@ function lostAfterStructuralBye(args: ExitReasonArgs, linked: HydratedMatchUp, l
     !receiver.winningSide &&
     !receiver.sideExitProvenance &&
     holdsPosition(receiver, earned.participantId, earned.drawPosition)
+  );
+}
+
+// Completing or rescoring a retirement sends no new exit. The linked seat
+// stays occupied, including through a BYE. A swap exchanges its occupant
+// through the ordinary position plan. A carried exit still needs withdrawal.
+export function uncarriedRetirementEdit({ view, request, route, write }: ExitReasonArgs): boolean {
+  const { existing, targets, inContextDrawMatchUps } = view;
+  if (
+    view.isTeam ||
+    view.line ||
+    view.group ||
+    !request.matchUpId ||
+    !inContextDrawMatchUps ||
+    request.flags.propagateRetirementAsExit ||
+    existing.hasSideExitProvenance ||
+    !bareResultRequest({ ...request, score: undefined })
+  )
+    return false;
+  const wasRetired = existing.matchUpStatus === RETIRED && existing.scoreHasValue;
+  const rescored = write?.matchUpStatus === RETIRED && !!request.score?.sets?.length;
+  const bare = request.matchUpStatus === undefined && !request.score;
+  if (wasRetired) {
+    if (!rescored && !bare) return false;
+  } else if (route !== 'swap' || existing.matchUpStatus !== COMPLETED || !rescored) return false;
+
+  const loser = storedLoserId(view);
+  const seat = indexed(view, targets.loserMatchUpId);
+  if (
+    !seat ||
+    !loser ||
+    inContextDrawMatchUps.some((m) => exitCarriedFrom({ matchUp: m, sourceMatchUpId: request.matchUpId }))
+  )
+    return false;
+  // A final sends both players to the same Decider in loss order.
+  if (seat.matchUpId === targets.winnerMatchUpId) {
+    return (
+      route === APPLY_VALUES &&
+      !seat.sideExitProvenance &&
+      targets.sideParticipantIds[1] !== targets.sideParticipantIds[2] &&
+      ([1, 2] as const).every((side) =>
+        seat.sides?.some((s) => !!s.participantId && s.participantId === targets.sideParticipantIds[side]),
+      )
+    );
+  }
+  return (
+    targets.loserTargetSeat?.participantId === loser && holdsPosition(seat, loser, targets.loserTargetDrawPosition)
+  );
+}
+
+// Changing the label of an exit cannot retract an award from which the
+// winner has played on. Leave that receipt and the earned position alone.
+export function awardeePlayedOn({ view, request, write, route }: ExitReasonArgs) {
+  const { existing, targets } = view;
+  const from = existing.matchUpStatus;
+  const to = write?.matchUpStatus;
+  if (
+    (route !== APPLY_VALUES && route !== 'swap') ||
+    (to !== DEFAULTED && to !== WALKOVER) ||
+    (from !== DEFAULTED && from !== WALKOVER && from !== COMPLETED) ||
+    from === to ||
+    !request.matchUpId ||
+    view.isTeam ||
+    view.line ||
+    view.group ||
+    !request.flags.propagateExitStatus ||
+    !bareResultRequest({ ...request, score: undefined })
+  )
+    return false;
+  const seat = indexed(view, targets.loserMatchUpId);
+  const loser = storedLoserId(view);
+  const position = targets.loserTargetDrawPosition;
+  if (!seat || !loser || targets.loserTargetSeat?.participantId !== loser || !holdsPosition(seat, loser, position))
+    return false;
+  const throughBye = seat.matchUpStatus === BYE;
+  const award = throughBye ? indexed(view, seat.winnerMatchUpId) : seat;
+  if (!award?.winningSide || award.structureId !== seat.structureId) return false;
+  const winner = award.sides?.find((s) => s.sideNumber === award.winningSide);
+  if (throughBye) {
+    // The old loser won against another feeder's walkover, then played on.
+    if (
+      route !== 'swap' ||
+      from !== COMPLETED ||
+      seat.sideExitProvenance ||
+      !targets.loserTargetSeat?.opponentBye ||
+      award.matchUpStatus !== WALKOVER ||
+      winner?.participantId !== loser ||
+      winner.drawPosition !== position
+    )
+      return false;
+    const other = award.sideExitProvenance?.[3 - award.winningSide];
+    const donor = indexed(view, other?.sourceMatchUpId);
+    if (
+      other?.matchUpStatus !== WALKOVER ||
+      other.previousMatchUpStatus !== WALKOVER ||
+      donor?.matchUpStatus !== WALKOVER ||
+      donor.loserMatchUpId !== award.matchUpId
+    )
+      return false;
+  } else {
+    if (from === COMPLETED || award.matchUpStatus !== from || winner?.participantId === loser) return false;
+    const receipt = award.sideExitProvenance?.[3 - award.winningSide];
+    if (
+      receipt?.sourceMatchUpId !== request.matchUpId ||
+      receipt.matchUpStatus !== from ||
+      receipt.previousMatchUpStatus !== from
+    )
+      return false;
+  }
+  const next = indexed(view, award.winnerMatchUpId);
+  return (
+    !!winner &&
+    !!next?.winningSide &&
+    !next.sideExitProvenance &&
+    next.structureId === award.structureId &&
+    (next.matchUpStatus === COMPLETED || next.matchUpStatus === DEFAULTED) &&
+    holdsPosition(next, winner.participantId, winner.drawPosition)
   );
 }
 

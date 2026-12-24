@@ -3,7 +3,9 @@ import { blankScore } from '@Mutate/matchUps/outcome/plan/planShared';
 import { convergenceAt, convergenceOps } from './carriedConvergence';
 import { carriedContinuation } from './carriedContinuation';
 import { ensuredArrival, seatedLineUp } from './teamPlan';
-import { claimEdges } from './placementClaims';
+import { winnerPlayedOn } from '../../drawPositions/relabelLoserExit';
+import { exitCarriedFrom } from '@Helpers/drawTopology/sideExitProvenance';
+import { claimEdges, holdsPosition } from './placementClaims';
 import { freshByeCarry } from '../direction';
 import { holdsReasons } from '../reasons';
 import {
@@ -23,7 +25,15 @@ import {
 } from './planShared';
 
 // constants and types
-import { BYE, DEFAULTED, RETIRED, TO_BE_PLAYED, WALKOVER } from '@Constants/matchUpStatusConstants';
+import {
+  BYE,
+  COMPLETED,
+  DEFAULTED,
+  DOUBLE_WALKOVER,
+  RETIRED,
+  TO_BE_PLAYED,
+  WALKOVER,
+} from '@Constants/matchUpStatusConstants';
 import type { CarriedLanding, CarryFrame, FrameLineage } from './carriedContinuation';
 import type { DrawDefinition, MatchUpStatusUnion } from '@Types/tournamentTypes';
 import type { HydratedMatchUp } from '@Types/hydrated';
@@ -160,8 +170,8 @@ function releasedAward(
     : false;
 }
 
-function withdrawnOps(view: OutcomeView): OutcomeOp[] {
-  const { loserMatchUpId, loserStructureId, source } = view.targets;
+function withdrawnOps(view: OutcomeView, loserMatchUpId = view.targets.loserMatchUpId): OutcomeOp[] {
+  const { loserStructureId, source } = view.targets;
   const entry = indexed(view, loserMatchUpId);
   if (!loserMatchUpId || !entry) return [];
   // the awardee's position released first: v1 announces the matchUp they came out of before the loser's (its own write
@@ -344,9 +354,135 @@ export function heldByeCarryWithdrawal(
   ];
 }
 
-/** C25: relabel or withdraw the existing carry, keeping each BYE and its positions intact. */
-export function heldByeCarryCorrectionOps(args: ExitReasonArgs): OutcomeOp[] | undefined {
-  return args.route === APPLY_VALUES ? correctHeldCarry(args) : undefined;
+/** Relabel or withdraw the carry where it stands, keeping the occupied positions along its path. */
+export function heldCarryCorrectionOps(args: ExitReasonArgs): OutcomeOp[] | undefined {
+  if (args.route === APPLY_VALUES) {
+    const held = correctHeldCarry(args) ?? carriedPastAward(args);
+    if (held) return held;
+  }
+  return isolatedByeReceipt(args);
+}
+
+// An older record can carry a loser past a walkover they already won.
+// Withdraw at the feeder receipt one round on. The earlier award and
+// its own loser link still belong to the opposite feeder.
+function carriedPastAward({ view, request, write }: ExitReasonArgs) {
+  const { targets, existing } = view;
+  if (
+    !request.matchUpId ||
+    !request.flags.propagateExitStatus ||
+    write?.matchUpStatus !== COMPLETED ||
+    (existing.matchUpStatus !== WALKOVER && existing.matchUpStatus !== DEFAULTED) ||
+    view.isTeam ||
+    view.line ||
+    write.winningSide !== existing.winningSide ||
+    targets.loserMatchUpCarriesSourceExit
+  )
+    return;
+  const seat = indexed(view, targets.loserMatchUpId);
+  const player = storedLoserId(view);
+  const pos = targets.loserTargetDrawPosition;
+  if (
+    !seat?.winningSide ||
+    !player ||
+    !pos ||
+    seat.matchUpStatus !== WALKOVER ||
+    seat.sides?.find((s) => s.sideNumber === seat.winningSide)?.participantId !== player ||
+    seat.sideExitProvenance?.[3 - seat.winningSide]?.matchUpStatus !== WALKOVER ||
+    targets.loserTargetSeat?.participantId !== player ||
+    !holdsPosition(seat, player, pos)
+  )
+    return;
+  const onward = indexed(view, seat.winnerMatchUpId);
+  if (
+    !onward?.winningSide ||
+    onward.structureId !== seat.structureId ||
+    onward.loserMatchUpId ||
+    onward.matchUpStatus !== existing.matchUpStatus
+  )
+    return;
+  const receipt = heldCarryAt(onward, player, request.matchUpId, pos);
+  if (!receipt || !view.retainedReceiptKey?.(onward, receipt.sideNumber)) return;
+  const award = onward.sides?.find((s) => s.sideNumber === onward.winningSide);
+  if (!award?.participantId || !releasedAward(view, onward, award.drawPosition)) return;
+  return withdrawnOps(view, onward.matchUpId);
+}
+
+// A direct receipt can survive on the BYE alone. Repair it without
+// re-entering the player or changing the independent result beyond it.
+function isolatedByeReceipt(args: ExitReasonArgs): OutcomeOp[] | undefined {
+  const { view, request, route } = args;
+  if (!carriesThroughBye(args) || (route !== APPLY_VALUES && route !== 'swap') || !request.matchUpId) return;
+  const { targets, inContextDrawMatchUps } = view;
+  const loser = storedLoserId(view);
+  const pos = targets.loserTargetDrawPosition;
+  const seat = indexed(view, targets.loserMatchUpId);
+  if (
+    !seat?.structureId ||
+    !loser ||
+    !pos ||
+    !inContextDrawMatchUps ||
+    targets.loserTargetSeat?.participantId !== loser ||
+    !targets.loserTargetSeat.opponentBye
+  )
+    return;
+  const held = heldCarryAt(seat, loser, request.matchUpId, pos);
+  if (!held) return;
+  const key = view.retainedReceiptKey?.(seat, held.sideNumber);
+  const origin = seat.sideExitProvenance?.[held.sideNumber];
+  if (!origin || !key || origin.previousMatchUpStatus !== origin.matchUpStatus) return;
+  const landing = indexed(view, seat.winnerMatchUpId);
+  const status = request.matchUpStatus;
+  const remove =
+    status === RETIRED && !request.flags.propagateRetirementAsExit && view.existing.matchUpStatus === COMPLETED;
+  if (!remove && ((status !== WALKOVER && status !== DEFAULTED) || status === origin.matchUpStatus)) return;
+  const others = inContextDrawMatchUps.filter(
+    (m) => m.matchUpId !== seat.matchUpId && exitCarriedFrom({ matchUp: m, sourceMatchUpId: request.matchUpId }),
+  );
+  if (remove) {
+    if (
+      route !== APPLY_VALUES ||
+      others.length ||
+      !landing ||
+      landing.sideExitProvenance ||
+      landing.matchUpStatus !== WALKOVER ||
+      !landing.winningSide ||
+      landing.structureId !== seat.structureId ||
+      !holdsPosition(landing, loser, pos)
+    )
+      return;
+  } else if (landing) {
+    // No other relay may still need to be corrected.
+    if (
+      others.length !== 1 ||
+      others[0].matchUpId !== landing.matchUpId ||
+      landing.matchUpStatus !== DOUBLE_WALKOVER ||
+      !holdsPosition(landing, loser, pos)
+    )
+      return;
+    const side = sideOf(landing, pos);
+    const next = side && landing.sideExitProvenance?.[side];
+    if (!next || next.sourceMatchUpId !== request.matchUpId || next.previousMatchUpStatus !== next.matchUpStatus)
+      return;
+    // A recorded result past the convergence fixes that award, even
+    // when the intervening BYE now carries a different exit.
+    if (
+      next.matchUpStatus !== status &&
+      (route !== 'swap' ||
+        next.matchUpStatus !== origin.matchUpStatus ||
+        !args.drawDefinition ||
+        !winnerPlayedOn(landing, inContextDrawMatchUps, args.drawDefinition).playedOn)
+    )
+      return;
+  } else if (seat.winnerMatchUpId || seat.loserMatchUpId || others.length) return;
+  const provenance = remove
+    ? undefined
+    : { [key]: { ...origin, matchUpStatus: status, previousMatchUpStatus: status } };
+  return [
+    { op: 'setSideExitProvenance', matchUpId: seat.matchUpId, provenance, announcedAs: 'relabelLoserExit' },
+    { op: 'stampUpdatedAt', entity: 'matchUp', id: seat.matchUpId },
+    { op: 'stampUpdatedAt', entity: 'structure', id: seat.structureId },
+  ];
 }
 
 export function correctHeldCarry(args: ExitReasonArgs): OutcomeOp[] | undefined {
@@ -778,7 +914,7 @@ export function carriedFor(
   loser?: DirectionPlan['loser'],
 ): { relay: OutcomeOp[]; landing: OutcomeOp[] } {
   const write = args.write as MatchUpWrite;
-  const correctedBye = heldByeCarryCorrectionOps(args);
+  const correctedBye = heldCarryCorrectionOps(args);
   if (correctedBye) return { relay: [], landing: correctedBye };
   if (loser?.arrives) return carriedOps(view, args.request, write, loser);
   const relabelled =

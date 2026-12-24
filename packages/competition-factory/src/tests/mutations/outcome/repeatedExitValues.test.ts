@@ -1,5 +1,6 @@
 import { playCall, prepareCall, type RecordedCall } from '@Tests/testHarness/outcome/recordedCallHarness';
 import { assertResultNotices } from '@Tests/testHarness/outcome/assertResultNotices';
+import { findTarget, SWAP_CARRIED } from '@Tests/testHarness/outcome/directionFixtures';
 import { storedReceiptKey } from '@Tests/testHarness/outcome/storedReceiptKey';
 import { replay } from '@Tests/testHarness/exitPropagation/sweep';
 import { setSubscriptions } from '@Global/state/globalState';
@@ -13,10 +14,20 @@ import * as direction from '@Mutate/matchUps/outcome/direction';
 import tournamentEngine from '@Engines/syncEngine';
 import mocksEngine from '@Assemblies/engines/mock';
 import { afterEach, expect, it, vi } from 'vitest';
+import { defined } from '@Tests/helpers/defined';
 import { setClock } from '@Tools/clock';
+import { stored } from './clearRecord';
 
 // constants and types
-import { BYE, DEFAULTED, DOUBLE_WALKOVER, RETIRED, WALKOVER } from '@Constants/matchUpStatusConstants';
+import {
+  BYE,
+  COMPLETED,
+  DEFAULTED,
+  DOUBLE_DEFAULT,
+  DOUBLE_WALKOVER,
+  RETIRED,
+  WALKOVER,
+} from '@Constants/matchUpStatusConstants';
 import { DOUBLE_ELIMINATION } from '@Constants/drawDefinitionConstants';
 import type { HydratedMatchUp } from '@Types/hydrated';
 
@@ -99,7 +110,7 @@ it('records a repeat when the loser carries a different label', () => {
   compare(call, false);
 });
 
-it('records a scored retirement with a changed score under the played-on winner', () => {
+it('rescores the retirement beneath the played-on winner', () => {
   const call = repeat(RETIRED);
   call.params.outcome = {
     winningSide: 1,
@@ -110,7 +121,7 @@ it('records a scored retirement with a changed score under the played-on winner'
       sets: [{ side1Score: 6, side2Score: 2 }],
     },
   };
-  compare(call, false);
+  compare(call, true);
 });
 
 /**
@@ -174,7 +185,7 @@ it('repeats the carry through a BYE into the later convergence', () => {
   compare(byeHeldRepeat(), true);
 });
 
-it('records a stale carry on the intervening BYE even when the standing label matches', () => {
+it('repairs only the stale carry on the intervening BYE when the standing label matches', () => {
   const call = byeHeldRepeat();
   const matches = call.prepared.events![0].drawDefinitions![0].structures!.flatMap((s) => matchUpsOf(s) ?? []);
   const held = matches
@@ -184,7 +195,7 @@ it('records a stale carry on the intervening BYE even when the standing label ma
   expect(held.matchUpStatus).toBe(WALKOVER);
   held.matchUpStatus = DEFAULTED;
   held.previousMatchUpStatus = DEFAULTED;
-  const reference = compare(call, false);
+  const reference = compare(call, true);
   const after = JSON.parse(reference.record) as typeof call.prepared;
   const repaired = after
     .events![0].drawDefinitions![0].structures!.flatMap((s) => matchUpsOf(s) ?? [])
@@ -234,3 +245,59 @@ it.each(['JSON null', 'own undefined', 'absent'] as const)(
     expect(stored?.sideExitProvenance?.[second]).toEqual(kept);
   },
 );
+
+it('replaces a retirement with the same winner after both players have played on', () => {
+  const call = repeat(RETIRED);
+  const matches = call.prepared.events![0].drawDefinitions![0].structures!.flatMap((s) => matchUpsOf(s) ?? []);
+  const source = defined(matches.find((m) => m.matchUpId === call.params.matchUpId));
+  const onward = defined(matches.find((m) => m.matchUpId === source.winnerMatchUpId));
+  const linked = defined(matches.find((m) => m.matchUpId === source.loserMatchUpId));
+  expect(source.matchUpStatus).toBe(RETIRED);
+  expect(source.score?.scoreStringSide1).toBe('6-3');
+  expect(onward.matchUpStatus).toBe(COMPLETED);
+  expect(linked.matchUpStatus).toBe(COMPLETED);
+
+  call.params.outcome = { winningSide: 1 };
+  const recorder = vi.spyOn(recording, 'recordWholeCall');
+  expect(playCall(call).result.success).toBe(true);
+  expect(recorder).not.toHaveBeenCalled();
+  expect(stored(source.matchUpId)).toMatchObject({ matchUpStatus: COMPLETED, winningSide: 1 });
+  expect(stored(source.matchUpId).score).toStrictEqual(source.score);
+  expect(stored(onward.matchUpId)).toStrictEqual(onward);
+  expect(stored(linked.matchUpId)).toStrictEqual(linked);
+});
+
+it('changes the returning finalist while keeping the result entered after the walkover', () => {
+  const at = (structureName: string, roundNumber: number, roundPosition = 1) =>
+    findTarget({ structureName, roundNumber, roundPosition });
+  const call = prepareCall(() => {
+    const drawId = 'd';
+    mocksEngine.generateTournamentRecord({
+      drawProfiles: [{ drawType: DOUBLE_ELIMINATION, drawSize: 8, participantsCount: 6, drawId }],
+      setState: true,
+      nonRandom: 9100555,
+    });
+    const params = { drawId, ...SWAP_CARRIED };
+    const enter = (matchUpId: string, outcome: { winningSide?: number; matchUpStatus?: string }) =>
+      expect(tournamentEngine.setMatchUpStatus({ ...params, matchUpId, outcome }).success).toBe(true);
+    enter(at('Main', 1, 2), { winningSide: 1 });
+    const matchUpId = at('Main', 1, 3);
+    enter(matchUpId, { winningSide: 1 });
+    enter(at('Main', 2, 2), { matchUpStatus: DOUBLE_DEFAULT });
+    enter(at('Main', 2), { matchUpStatus: WALKOVER, winningSide: 2 });
+    enter(at('Backdraw', 3), { matchUpStatus: DEFAULTED, winningSide: 1 });
+    return { ...params, matchUpId, outcome: { matchUpStatus: WALKOVER, winningSide: 2 } };
+  });
+  const final = at('Main', 4);
+  const award = at('Backdraw', 2);
+  const played = at('Backdraw', 3);
+  const held = structuredClone([stored(award), stored(played)]);
+  expect(held[0]).toMatchObject({ matchUpStatus: WALKOVER, winningSide: 2 });
+  expect(held[1]).toMatchObject({ matchUpStatus: DEFAULTED, winningSide: 1 });
+  expect(stored(final).drawPositions).toEqual([3, 6]);
+  const recorder = vi.spyOn(recording, 'recordWholeCall');
+  expect(playCall(call).result.success).toBe(true);
+  expect(recorder).not.toHaveBeenCalled();
+  expect(stored(final).drawPositions).toEqual([3, 5]);
+  expect([stored(award), stored(played)]).toStrictEqual(held);
+});
