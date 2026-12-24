@@ -616,13 +616,16 @@ function planResult(shape: PlanShape, ops: OutcomeOp[], route?: Route, stored?: 
     const result = {
       ...SUCCESS,
       connectedStructures: undefined,
+      ...(ops.some((op) => op.op === 'clearPosition' && op.qualifierRemoved) && { qualifierRemoved: true }),
       ...(ops.some((op) => op.op === 'setMatchUpResult' && op.returnsQualifierRemoved)
         ? { qualifierRemoved: undefined }
         : {}),
     };
     return result;
   }
-  return shape === 'direction' ? { ...SUCCESS, ...tieMatchUpResult, context: {} } : { ...SUCCESS, ...tieMatchUpResult };
+  if (shape !== 'direction') return { ...SUCCESS, ...tieMatchUpResult };
+  const placed = ops.some((op) => op.op === 'assignPosition' && op.qualifierPlaced);
+  return { ...SUCCESS, ...tieMatchUpResult, ...(placed && { qualifierPlaced: true }), context: {} };
 }
 
 /** Final stored-order cleanup announces real context after ordinary writers and assignments. */
