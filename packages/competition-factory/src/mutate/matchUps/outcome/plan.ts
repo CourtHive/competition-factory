@@ -759,7 +759,8 @@ function correctingAward({ route, view }: PlanArgs, reason: AbstainReason) {
 // A double exit can send an exit down each link or send a BYE down
 // the loser link. Release the two claims together before either branch
 // decides which downstream BYEs are still owed.
-function linkedRemoval({ view, route, request, write }: PlanArgs) {
+function linkedRemoval(args: PlanArgs) {
+  const { view, route, request, write } = args;
   if (route !== CLEAR_SCORE && route !== REMOVE_DIRECTED) return false;
   const { statusReasons, ...result } = request;
   if (
@@ -780,6 +781,15 @@ function linkedRemoval({ view, route, request, write }: PlanArgs) {
     if (winner?.winningSide && loser?.winningSide) return false;
     if (!isDoubleExit(winner?.matchUpStatus) || !isDoubleExit(loser?.matchUpStatus)) return true;
   }
+  // The linked loser can have won an automatic award or lost to a
+  // player who advanced. Withdraw both directions of that award too.
+  // A double exit can create a fresh loser BYE when it splits.
+  if (
+    route === REMOVE_DIRECTED &&
+    !isDoubleExit(view.targets.loserMatchUpStatus) &&
+    heldLoser({ ...args, request: result })
+  )
+    return true;
   if (!view.draw.propagatesByeOnDoubleExit || view.targets.loserMatchUpStatus !== BYE || !view.targets.loserMatchUpId)
     return false;
   let next = indexed(view, view.targets.winnerMatchUpId);

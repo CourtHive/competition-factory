@@ -397,8 +397,10 @@ describe.each(['planner', 'previous'])('withdraw a single exit award with the %s
             { sourceMatchUpId: receiver().matchUpId, matchUpStatus: status },
           ]);
           expect(offered(id)).toBe(true);
+          const recorder = writer === 'planner' && !team ? vi.spyOn(recording, 'recordWholeCall') : undefined;
           forEachClear((form) => {
             write(id, form);
+            if (recorder) expect(recorder).not.toHaveBeenCalled();
             expect(opening(2).matchUpStatus).toBe(line ? IN_PROGRESS : TO_BE_PLAYED);
             expect(opening(2).winningSide).toBeUndefined();
             expect(opening(2).score?.scoreStringSide1).toBe(line ? '1-0' : undefined);
@@ -441,8 +443,11 @@ describe.each(['planner', 'previous'])('withdraw a single exit award with the %s
           ]);
         }
         expect(offered(id)).toBe(true);
+        const recorder =
+          writer === 'planner' && which === 'singles' ? vi.spyOn(recording, 'recordWholeCall') : undefined;
         forEachClear((form) => {
           write(id, form);
+          if (recorder) expect(recorder).not.toHaveBeenCalled();
           expectRestored(expected);
         });
       });
