@@ -347,8 +347,12 @@ function repeatedCarry(
 ) {
   if (team) return;
   const { matchUpStatus, winningSide, flags } = request;
-  if (!winningSide || source.winningSide !== winningSide || source.matchUpStatus !== matchUpStatus) return;
-  if (matchUpStatus !== WALKOVER && matchUpStatus !== DEFAULTED && matchUpStatus !== RETIRED) return;
+  if (!winningSide || source.winningSide !== winningSide) return;
+  const previous = source.matchUpStatus;
+  if (previous !== WALKOVER && previous !== DEFAULTED && previous !== RETIRED) return;
+  const retirement = matchUpStatus === RETIRED && flags.propagateExitStatus && flags.propagateRetirementAsExit;
+  const correcting = previous !== RETIRED && (!matchUpStatus || matchUpStatus === COMPLETED || retirement);
+  if (!correcting && previous !== matchUpStatus) return;
   if (
     !source.loserMatchUpId ||
     source.loserMatchUpId === source.winnerMatchUpId ||
@@ -360,12 +364,15 @@ function repeatedCarry(
   if (!target) return;
   if (draw.drawType !== DOUBLE_ELIMINATION && !ownsLinkedLoser(source, target, matches)) return;
   const receipt = Object.values(target.sideExitProvenance ?? {}).find((r) => r.sourceMatchUpId === source.matchUpId);
-  const label = matchUpStatus === RETIRED ? WALKOVER : matchUpStatus;
-  if (receipt && (carriedExitStatus(receipt) !== label || receipt.previousMatchUpStatus !== matchUpStatus)) return;
+  const label = previous === RETIRED ? WALKOVER : previous;
+  if (receipt && (carriedExitStatus(receipt) !== label || receipt.previousMatchUpStatus !== previous)) return;
   const carried =
     carriesExitFrom(target, source.matchUpId) ||
     (target.matchUpStatus === BYE &&
       !!matches?.some((m) => m.structureId === target.structureId && carriesExitFrom(m, source.matchUpId)));
+  // A played result cancels the old exit even if propagation was declined or
+  // omitted. The same proof lets the downstream guard check the old award.
+  if (correcting) return carried ? { carried, next: !!retirement, corrected: true as const } : undefined;
   const eligible = matchUpStatus !== RETIRED || flags.propagateRetirementAsExit;
   if (!eligible && !carried) return;
   const explicit = flags.preserveExitDecision ? undefined : flags.propagateExitStatus;
