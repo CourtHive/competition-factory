@@ -932,6 +932,8 @@ function replacedExitWinner({ view, request, route, write }: PlanArgs) {
   return true;
 }
 
+const LINKED_CLEAR = 'linked-clear';
+
 function redirectedClaims(
   args: PlanArgs,
   finalWinner: boolean,
@@ -940,15 +942,32 @@ function redirectedClaims(
 ) {
   // Keep the existing final and paired-BYE path first. A produced exit
   // on each branch can also be withdrawn by its own two receipts.
-  let removal = finalWinner ? previousClaims(args) : withdrawnClaims(args, linked ? 'linked-clear' : undefined);
+  let removal = finalWinner ? previousClaims(args) : withdrawnClaims(args, linked ? LINKED_CLEAR : undefined);
   if (finalWinner && !removal && double && !args.view.draw.propagatesByeOnDoubleExit) removal = withdrawnClaims(args);
-  if (!removal && double === 'played') removal = withdrawnClaims(args, 'linked-clear');
+  if (!removal && double === 'played') removal = withdrawnClaims(args, LINKED_CLEAR);
   return removal;
+}
+
+function clearDirectedDual(args: PlanArgs, reason: AbstainReason): OutcomePlan | undefined {
+  const { drawDefinition, view, route } = args;
+  if (reason !== 'cascade' || route !== REMOVE_DIRECTED || !drawDefinition || !linkedRemoval(args)) return;
+  const removed = withdrawnClaims(args, LINKED_CLEAR);
+  if (!removed?.length) return;
+  // The dual's own lines clear first. Read departing teams while they still hold their positions.
+  const lines = withFinishingOrder(clearedLineOps(args, drawDefinition), drawDefinition);
+  const departing = departedLineUpOps(args, drawDefinition, removed);
+  for (const op of removed) {
+    if (op.op === 'setMatchUpResult' && op.withdrawsCarry && op.matchUpStatus === TO_BE_PLAYED)
+      op.restoreDualSides = true;
+    if (op.op === 'setMatchUpDrawPositions') op.restoreDualSides = true;
+  }
+  return firstResultProgram(args, [...departing, ...removed], 'local', view, lines);
 }
 
 function redirectedResult(args: PlanArgs, reason: AbstainReason): OutcomePlan | undefined {
   const { view, route, request } = args;
-  if (view.isTeam || view.line || !view.draw.storesEdges || !request.matchUpId) return;
+  if (view.line || !view.draw.storesEdges || !request.matchUpId) return;
+  if (view.isTeam) return clearDirectedDual(args, reason);
   const finalPaths = view.drawType === DOUBLE_ELIMINATION;
   // When the two paths meet at the final, the loser's exit can
   // return through a structural BYE to face the winner again.
