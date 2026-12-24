@@ -1,5 +1,6 @@
 import { buildSideExitProvenance, buildCarriedExitProvenance } from '@Mutate/matchUps/matchUpStatus/sideExitProvenance';
 import { directLoserSeat, keyDirectLoserReceipt } from '@Query/matchUps/exitReceiptSides';
+import { linkedArrivalSeat, linkedDepartureSeat, linkedSeatOps } from './linkedWinner';
 import { matchUpsOf, structuresOf } from '@Helpers/drawTopology/structureMembers';
 import { SETTLE_PASS_LIMITS } from '@Mutate/matchUps/matchUpStatus/settleBounds';
 import { getDrawPositionWinCount } from '@Query/matchUp/getDrawPositionWinCount';
@@ -145,7 +146,10 @@ function linkedWinnerOps(
   write: MatchUpWrite,
   winner: NonNullable<DirectionPlan['winner']>,
 ): OutcomeOp[] {
-  const position = route === 'winner' ? linkedWinnerPosition(view, write) : undefined;
+  if (route !== 'winner') return [];
+  const seat = linkedArrivalSeat(view, write);
+  if (seat) return linkedSeatOps(seat, false);
+  const position = linkedWinnerPosition(view, write);
   if (!position || !view.targets.winner) return [];
   const drawPositions = [...new Set([...view.targets.winner.drawPositions, position])].sort((a, b) => a - b);
   return [
@@ -292,6 +296,8 @@ export function removedOps(
  */
 export function removalOps(view: OutcomeView, sourceMatchUpId?: string): OutcomeOp[] {
   const { targets, existing } = view;
+  const seat = targets.winnerLink && linkedDepartureSeat(view);
+  if (seat) return [...linkedSeatOps(seat, true), ...removedLoserOps(view)];
   const path = directedPath(view, sourceMatchUpId);
   if (path) return [...path.ops, ...removedLoserOps(view)];
   const position = targets.sideDrawPositions[existing.winningSide as 1 | 2];

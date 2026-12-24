@@ -291,7 +291,9 @@ export type OutcomeOp =
       op: 'clearPosition';
       /** A reserved qualifier seat keeps the reservation and the draw's seed list. */
       qualifierRemoved?: true;
-      /** a loser taken back out of the structure a link placed them in: their seat emptied */
+      /** A winner released from a linked seat also announces the receiving match. */
+      releasedWinnerMatchUpId?: string;
+      /** The structure whose seat is emptied. */
       structureId: string;
       drawPosition: number;
       /** whose seat it was: their seed entry in that structure goes with them (v1's `removeDirectedLoser`) */

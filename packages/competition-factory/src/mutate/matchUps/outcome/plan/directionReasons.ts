@@ -1,5 +1,6 @@
 import { heldByeCarryCorrectionOps, heldByeCarryWithdrawal, relabelCarryReason, withdrawnReason } from './carriedExit';
 import { admitPendingCarry, pendingCarryWithdrawal, type CarrySource } from './pendingCarry';
+import { linkedArrivalSeat, linkedDepartureSeat } from './linkedWinner';
 import { awaitsPlacement, hasSourceOrigin } from './placementClaims';
 import { relabelKeepsReservation } from './standingReservation';
 import { retirementClaimsStand } from './unchangedExitClaims';
@@ -156,15 +157,15 @@ function reservationReason(view: OutcomeView, winningSide: 1 | 2): boolean {
 // (SINGLE_ELIMINATION 8) and a loser's seat emptied under a carried award (FEED_IN_CHAMPIONSHIP 8, policy off) both
 // abstain `cascade` here; v1 drops the first award and keeps the second's `winningSide` over the empty seat.
 /**
- * A cleared result's direction taken back, planned only where all it directed is the winner's position in a clean next
- * matchUp of the same structure, and the loser, if a link took them, on the seat it fed in a matchUp they have not
- * played (`removedLoserReason`): nothing across a winner link, no FIRST_MATCHUP reservation the draw may hold, and the
- * next matchUp `TO_BE_PLAYED` with no BYE, exit, carry or result. Anything else is v1's.
+ * Prove both departures. A linked first-round seat and its onward award are released by identity.
+ * A winner within the same structure leaves the position they earned along their path. Only plans
+ * that actually withdraw the old assignment can admit the cross-structure departure.
  */
 export function removalReason(
   view: OutcomeView,
   direction?: DirectionPlan,
   carry?: CarrySource,
+  takingBack = false,
 ): AbstainReason | undefined {
   const { targets, existing } = view;
   if (direction) return 'loser';
@@ -174,6 +175,7 @@ export function removalReason(
   if (targets.byeTarget) return 'loser';
   const target = targets.winner;
   if (!target) return targets.winnerLink ? 'link' : undefined;
+  if (takingBack && targets.winnerLink && linkedDepartureSeat(view)) return undefined;
   const reason = cleanWinnerTarget(view, target, existing.winningSide as 1 | 2);
   return reason === 'cascade' && directedPath(view, carry?.matchUpId) ? undefined : reason;
 }
@@ -498,7 +500,7 @@ export function directionReason(args: {
 
 function linkedWinnerReason(view: OutcomeView, write: MatchUpWrite): AbstainReason | undefined {
   if (isDoubleExit(view.existing.matchUpStatus) || view.existing.winningSide) return 'link';
-  return linkedWinnerPosition(view, write) ? undefined : 'link';
+  return linkedWinnerPosition(view, write) || linkedArrivalSeat(view, write) ? undefined : 'link';
 }
 
 function deciderReason(view: OutcomeView, write: MatchUpWrite, direction: DirectionPlan): AbstainReason | undefined {

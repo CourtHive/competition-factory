@@ -560,6 +560,7 @@ function positionBoundaryContext(op: ArrivalOp): string {
 }
 
 function noticeMatchUpId(op: OutcomeOp): string | undefined {
+  if (op.op === 'clearPosition') return op.releasedWinnerMatchUpId;
   return op.op === 'setMatchUpResult' ||
     op.op === 'setMatchUpDrawPositions' ||
     op.op === 'setMatchUpBye' ||

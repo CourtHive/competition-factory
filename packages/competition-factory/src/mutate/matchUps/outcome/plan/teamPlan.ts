@@ -8,6 +8,7 @@ import { planWinnerLineUp } from '@Mutate/matchUps/lineUps/planWinnerLineUp';
 import { isClearOutcome } from '@Query/matchUp/isClearOutcome';
 import { isDoubleExit, isExit } from '@Validators/isExit';
 import { makeDeepCopy } from '@Tools/makeDeepCopy';
+import { linkedArrivalSeat } from './linkedWinner';
 
 import {
   APPLY_VALUES,
@@ -101,7 +102,11 @@ export function teamReason({
   asDual?: true;
   route?: Route;
 }): AbstainReason | undefined {
-  if (asDual) return undefined;
+  // A deciding line cannot supply the lineup for a second linked landing.
+  if (asDual) {
+    if (route === 'winner' && view.targets.winnerLink && write && linkedArrivalSeat(view, write)?.next) return 'team';
+    return undefined;
+  }
   if (!view.isTeam && !view.line && !view.matchUpTieId && !view.existing.collectionId) return undefined;
   if (view.isTeam && !view.line) return dualCallReason(view, route, request, drawDefinition);
   const { line, existing } = view;
@@ -460,6 +465,7 @@ export function loserLineUpCarry({
     matchUpId: loser.matchUpId,
     sideNumber,
     lineUp,
+    ...(dual.write && linkedArrivalSeat(dual.view, dual.write) && { participantId: loser.participantId }),
     announcedAs: 'directLoser' as const,
   };
 }
@@ -624,6 +630,16 @@ function winnerLineUpOps(args: PlanArgs & { drawDefinition: DrawDefinition }): O
   const { view, write, direction, drawDefinition, request } = args;
   const next = direction?.winner;
   if (!next) return [];
+  const arrival = write && !view.existing.winningSide && linkedArrivalSeat(view, write);
+  if (arrival) {
+    return [arrival.next, arrival].flatMap((seat): OutcomeOp[] => {
+      if (!seat) return [];
+      const ops = seatedLineUp(drawDefinition, indexed(view, seat.matchUpId), seat.drawPosition, seat.participantId);
+      for (const op of ops)
+        if (op.op === 'setSideLineUp' && op.announcedAs === 'updateSidLineUp') op.announcesEvent = false;
+      return [...ops, { op: 'stampUpdatedAt', entity: 'matchUp', id: seat.matchUpId }];
+    });
+  }
   const inContext = view.inContextDrawMatchUps;
   const dual = inContext?.find((matchUp) => matchUp.matchUpId === request.matchUpId);
   const drawPosition = dual?.sides?.find((side) => side.sideNumber === write?.winningSide)?.drawPosition;

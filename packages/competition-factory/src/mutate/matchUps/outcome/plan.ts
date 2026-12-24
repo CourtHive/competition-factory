@@ -10,6 +10,7 @@ import { producedExitOps, producedReason } from './plan/producedConvergence';
 import { heldExitSentOps, keepHeldScoredTime } from './plan/heldExitSentOn';
 import { autoCalcWrite, resultOps, writtenScore } from './plan/resultOps';
 import { checkScoreHasValue } from '@Scoring/analysis/checkScoreHasValue';
+import { linkedLoserTarget, linkedDepartureSeat } from './plan/linkedWinner';
 import { relabelKeepsReservation } from './plan/standingReservation';
 import { doubleExitSeatOps, keptOutByeChain } from './plan/byeChain';
 import { matchUpsOf } from '@Helpers/drawTopology/structureMembers';
@@ -316,7 +317,7 @@ function abstainReason(args: PlanArgs): AbstainReason | ArrivalProgram | SeatObl
   // a TEAM line directs nothing, its targets being its dual's: its result removed or corrected takes back and re-enters
   // nothing (no re-entered or changed winner), its dual's tally re-read (`teamReason`)
   if (removing) {
-    const removal = view.line ? undefined : removalReason(view, direction, carryOf(args));
+    const removal = view.line ? undefined : removalReason(view, direction, carryOf(args), true);
     if (removal) return arrivalDecision(args, removal);
   } else if (view.existing.winningSide && !view.line && !sameWinner && !reentered && !changing && !swapping)
     return 'winner';
@@ -465,11 +466,18 @@ function resultToDoubleExit(args: PlanArgs): OutcomePlan {
  */
 function changedPath(args: PlanArgs): OutcomePlan | undefined {
   const { view, request, route, write, rebuild } = args;
-  const path = changesWinner(view, route, write) ? directedPath(view, request.matchUpId) : undefined;
-  if (!path) return undefined;
+  if (!changesWinner(view, route, write)) return undefined;
+  const path = directedPath(view, request.matchUpId);
+  const linked =
+    view.targets.winnerLink &&
+    !view.targets.loserMatchUpId &&
+    !view.isTeam &&
+    !view.activeDownstream &&
+    linkedDepartureSeat(view);
+  if (!path && !linked) return undefined;
   const exiting = isAnyExit(write?.matchUpStatus);
-  if (exiting && (path.carrier || heldByeCarryWithdrawal(view, request.matchUpId))) return { abstain: 'cascade' };
-  const removing = resultRemovalReason(view, carryOf(args));
+  if (exiting && (path?.carrier || heldByeCarryWithdrawal(view, request.matchUpId))) return { abstain: 'cascade' };
+  const removing = resultRemovalReason(view, carryOf(args), !!linked);
   if (
     removing === 'loser' &&
     view.drawType === DOUBLE_ELIMINATION &&
@@ -502,12 +510,12 @@ function changedPath(args: PlanArgs): OutcomePlan | undefined {
  * next matchUp of the same structure, the loser, if a link took them, on the seat it fed in a matchUp they have not
  * played. Not a result in a group (its tally), a WIN_RATIO structure, nor one with side provenance or a carried exit.
  */
-function resultRemovalReason(view: OutcomeView, carry?: CarrySource): AbstainReason | undefined {
+function resultRemovalReason(view: OutcomeView, carry?: CarrySource, linked = false): AbstainReason | undefined {
   if (!view.existing.winningSide) return 'exit';
   if (view.group || view.draw.tallied) return 'tallied';
   if (view.draw.winRatio) return 'link';
   if (view.existing.hasSideExitProvenance || view.existing.carriedExit) return 'provenance';
-  return removalReason(view, undefined, carry);
+  return removalReason(view, undefined, carry, linked);
 }
 
 /** C27's carry source: the call's draw and matchUp */
@@ -1520,6 +1528,7 @@ function clearByePlan(args: PlanArgs): OutcomePlan | undefined {
 }
 
 function planOps(args: PlanArgs): OutcomePlan {
+  if (args.view.targets.winnerLink && args.route === 'winner') args = linkedLoserTarget(args);
   if (
     args.route === 'noop' &&
     (args.view.existing.matchUpStatus === BYE || args.view.line?.dualMatchUpStatus === BYE)

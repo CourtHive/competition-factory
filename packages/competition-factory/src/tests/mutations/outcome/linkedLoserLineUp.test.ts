@@ -1,10 +1,11 @@
 import { generateAndAttachLineUps } from '@Tests/testHarness/generateAndAttachLineUps';
 import { drawInvariants } from '@Tests/testHarness/outcome/drawInvariants';
+import * as recording from '@Mutate/matchUps/outcome/plan/recordedCall';
 import { resolveTieFormat } from '@courthive/competition-catalogue';
 import { getTournamentRecords } from '@Global/state/globalState';
 import mocksEngine from '@Assemblies/engines/mock';
+import { afterEach, expect, it, vi } from 'vitest';
 import engine from '@Engines/syncEngine';
-import { expect, it } from 'vitest';
 
 // constants and types
 import type { MatchUp, Tournament } from '@Types/tournamentTypes';
@@ -27,6 +28,8 @@ import {
   PLAYOFF,
   ROUND_ROBIN_WITH_PLAYOFF,
 } from '@Constants/drawDefinitionConstants';
+
+afterEach(() => vi.restoreAllMocks());
 
 const drawId = 'linked-teams';
 const stored = () => Object.values(getTournamentRecords())[0] as Tournament;
@@ -98,10 +101,12 @@ it.each([
   ['USTA_COLLEGE', 4],
 ] as const)('a deciding %s line carries the loser to the available side', (format, wins) => {
   setup(PAGE_PLAYOFF, 4, format);
+  const record = vi.spyOn(recording, 'recordWholeCall').mockClear();
   win(at('Eliminator'), 2);
   const first = structuredClone(at('Qualifier 2').sides?.find((s) => s.sideNumber === 1)?.lineUp);
   expect(first?.length).toBeGreaterThan(0);
   decide(at('Qualifier 1'), 2, wins);
+  expect(record).not.toHaveBeenCalled();
   expect(at('Qualifier 1').winningSide).toBe(2);
   bothTeams('Qualifier 2');
   expect(at('Qualifier 2').sides?.find((s) => s.sideNumber === 1)?.lineUp).toStrictEqual(first);
