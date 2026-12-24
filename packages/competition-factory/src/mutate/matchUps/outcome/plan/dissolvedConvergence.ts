@@ -89,7 +89,7 @@ function replacesAward(args: PlanArgs): boolean {
 
 /** A pending exit replaced in the same call keeps its first score time. Reopen it for
  * planning only. The position withdrawal and the old receipt's removal still run. */
-function publishedRemoval(view: PlanArgs['view'], removal: OutcomeOp[], entered: OutcomeOp[]): OutcomeOp[] {
+export function publishedRemoval(view: PlanArgs['view'], removal: OutcomeOp[], entered: OutcomeOp[]): OutcomeOp[] {
   return removal.filter((op) => {
     if (op.op !== 'setMatchUpResult' || op.matchUpStatus !== TO_BE_PLAYED) return true;
     const prior = indexed(view, op.matchUpId);
