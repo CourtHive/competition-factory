@@ -201,8 +201,10 @@ describe.each(['normal', 'previous'])('clearing an opening result through the %s
         for (const form of size === 8 ? forms : [clear]) {
           expect(engine.setState(structuredClone(full), false).success).toBe(true);
           expect(offered(id)).toBe(true);
+          record.mockClear();
           const result = undo(id, form);
           expect(result.error, id).toBeUndefined();
+          expect(record).not.toHaveBeenCalled();
           expect(result.success).toBe(true);
           expect(offered(id)).toBe(false);
           expect(stored(source)).not.toHaveProperty('sideExitProvenance');
