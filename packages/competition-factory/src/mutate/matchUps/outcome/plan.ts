@@ -842,10 +842,10 @@ function correctedByeLoser(args: PlanArgs): OutcomePlan | undefined {
   return replaceHeldCarry(args, refresh);
 }
 
-function replaceHeldCarry(args: PlanArgs, refresh: OutcomeOp[]) {
+function replaceHeldCarry(args: PlanArgs, refresh: OutcomeOp[], shape: 'local' | 'direction' = 'direction') {
   const removal = withdrawnClaims(args, 'held-loser');
   if (!removal?.length) return;
-  return replaceLoser(args, [...removal, ...refresh], 'direction', true);
+  return replaceLoser(args, [...removal, ...refresh], shape, true);
 }
 
 // Two exits met on the loser's match. The played result withdraws
@@ -1112,6 +1112,12 @@ function repeatExit(args: PlanArgs): OutcomePlan | undefined {
   const { score: _score, ...result } = request;
   if (!bareResultRequest(result)) return undefined;
   const shape = args.route === 'winner' ? 'direction' : 'local';
+  // A corrected result keeps the same loser. Retract the old award and
+  // follow that player again, including a retirement carried as a walkover.
+  if (repeat.corrected) {
+    const refresh = refreshWinnerReceipts(args);
+    return refresh && replaceHeldCarry(args, refresh, shape);
+  }
   if (repeat.next === repeat.carried) return firstResultProgram(args, [], shape);
   const removal = withdrawnClaims(args, 'loser-only');
   if (!removal?.length) return undefined;

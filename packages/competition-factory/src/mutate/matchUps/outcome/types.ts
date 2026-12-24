@@ -150,7 +150,7 @@ export type OutcomeView = {
   feedEligibilityBlockedBy?: string;
   /** § 2 row 22: a result recorded downstream fixes whether this outcome is an exit or a played result */
   correctionKindBlockedBy?: string;
-  repeatedCarry?: { carried: boolean; next: boolean };
+  repeatedCarry?: { carried: boolean; next: boolean; corrected?: true };
   /**
    * § 2 row 26: a swap over a FIRST_MATCHUP link would have to place a loser on, or take one off, a fed seat that has
    * played on (v1's `fedLoserPlacementRefusal` and `relabelledPathFeedRefusal`, asked before the swap writes)

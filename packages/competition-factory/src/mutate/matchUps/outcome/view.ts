@@ -335,6 +335,20 @@ function ownsLinkedLoser(source: MatchUp, target: HydratedMatchUp, matches?: Hyd
   return !!loser && target.sides?.some((s) => s.participantId === loser);
 }
 
+// Retract only the losing path when the winner can stand independently.
+// A winner link can meet the loser again, and a further exit can carry a
+// claim of its own. A conflicting score cannot certify a standing advance.
+function plannedCarry(repeat: OutcomeView['repeatedCarry'], targets?: PositionTargetsResult) {
+  if (!repeat?.corrected) return repeat;
+  if (targets?.targetLinks?.winnerTargetLink) return;
+  const matchUp = targets?.targetMatchUps?.winnerMatchUp;
+  if (!matchUp) return repeat;
+  if (isAnyExit(matchUp.matchUpStatus)) return;
+  if (!matchUp.winningSide || !matchUp.score?.sets?.length) return repeat;
+  const { calculatedWinningSide } = analyzeMatchUp({ matchUp });
+  return !calculatedWinningSide || calculatedWinningSide === matchUp.winningSide ? repeat : undefined;
+}
+
 // A repeated exit can change its own carry without changing the winner.
 // Read the receipt, including a carry that passed through a BYE. A final
 // sends both players to its Decider on loss count alone.
@@ -347,8 +361,12 @@ function repeatedCarry(
 ) {
   if (team) return;
   const { matchUpStatus, winningSide, flags } = request;
-  if (!winningSide || source.winningSide !== winningSide || source.matchUpStatus !== matchUpStatus) return;
-  if (matchUpStatus !== WALKOVER && matchUpStatus !== DEFAULTED && matchUpStatus !== RETIRED) return;
+  if (!winningSide || source.winningSide !== winningSide) return;
+  const previous = source.matchUpStatus;
+  if (previous !== WALKOVER && previous !== DEFAULTED && previous !== RETIRED) return;
+  const retirement = matchUpStatus === RETIRED && flags.propagateExitStatus && flags.propagateRetirementAsExit;
+  const correcting = previous !== RETIRED && (matchUpStatus === undefined || matchUpStatus === COMPLETED || retirement);
+  if (!correcting && previous !== matchUpStatus) return;
   if (
     !source.loserMatchUpId ||
     source.loserMatchUpId === source.winnerMatchUpId ||
@@ -360,12 +378,15 @@ function repeatedCarry(
   if (!target) return;
   if (draw.drawType !== DOUBLE_ELIMINATION && !ownsLinkedLoser(source, target, matches)) return;
   const receipt = Object.values(target.sideExitProvenance ?? {}).find((r) => r.sourceMatchUpId === source.matchUpId);
-  const label = matchUpStatus === RETIRED ? WALKOVER : matchUpStatus;
-  if (receipt && (carriedExitStatus(receipt) !== label || receipt.previousMatchUpStatus !== matchUpStatus)) return;
+  const label = previous === RETIRED ? WALKOVER : previous;
+  if (receipt && (carriedExitStatus(receipt) !== label || receipt.previousMatchUpStatus !== previous)) return;
   const carried =
     carriesExitFrom(target, source.matchUpId) ||
     (target.matchUpStatus === BYE &&
       !!matches?.some((m) => m.structureId === target.structureId && carriesExitFrom(m, source.matchUpId)));
+  // A played result cancels the old exit even if propagation was declined or
+  // omitted. The same proof lets the downstream guard check the old award.
+  if (correcting) return carried ? { carried, next: !!retirement, corrected: true as const } : undefined;
   const eligible = matchUpStatus !== RETIRED || flags.propagateRetirementAsExit;
   if (!eligible && !carried) return;
   const explicit = flags.preserveExitDecision ? undefined : flags.propagateExitStatus;
@@ -2049,7 +2070,7 @@ export function buildOutcomeView(args: BuildViewArgs): OutcomeView {
     },
     feedEligibilityBlockedBy: feed?.sourceRoundMatchUpId ?? lineFeed?.sourceRoundMatchUpId,
     correctionKindBlockedBy: kind?.blockingMatchUpId,
-    repeatedCarry: repeat,
+    repeatedCarry: plannedCarry(repeat, targetData),
     swapMeetsActivePosition: swapMeetsActivePosition({
       loserTargetLink: targetData?.targetLinks?.loserTargetLink,
       loserMatchUp: targetData?.targetMatchUps?.loserMatchUp,
