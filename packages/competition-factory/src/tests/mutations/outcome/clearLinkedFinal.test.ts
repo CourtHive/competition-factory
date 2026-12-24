@@ -181,7 +181,22 @@ describe.each(['normal', 'previous'])('clearing an opening result through the %s
         fill(id);
         const omitted = snapshot().record;
         // Compare re-entry with a fresh draw in the same order, with this double exit entered last.
+        const record = vi.spyOn(recording, 'recordWholeCall').mockClear();
         enter(id, double);
+        expect(record).not.toHaveBeenCalled();
+        // When the last double exit is next to the single one, the returning
+        // player was waiting in the first Backdraw round. The automatic Main
+        // winner then reaches the standing walkover in round three.
+        if (id === openings.at(-2)) {
+          const main = defined(draw().structures?.[0]?.structureId);
+          const sender = defined(round(2).at(-1));
+          const award = stored(defined(round(3).at(-1)));
+          expect(award.winningSide).toBe(2);
+          expect(award.sideExitProvenance?.[feederReceiptKey('winner', main, sender)]).toStrictEqual({
+            previousMatchUpStatus: WALKOVER,
+            sourceMatchUpId: sender,
+          });
+        }
         const enteredLast = snapshot().record;
         for (const form of size === 8 ? forms : [clear]) {
           expect(engine.setState(structuredClone(full), false).success).toBe(true);
@@ -195,7 +210,9 @@ describe.each(['normal', 'previous'])('clearing an opening result through the %s
           expect(stored(decider.matchUpId).matchUpStatus).toBe(TO_BE_PLAYED);
           expect(snapshot().record).toStrictEqual(omitted);
         }
+        record.mockClear();
         enter(id, double);
+        expect(record).not.toHaveBeenCalled();
         expect(snapshot().record).toStrictEqual(enteredLast);
       }
     });
