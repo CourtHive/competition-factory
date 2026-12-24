@@ -92,6 +92,8 @@ export type OutcomeOp =
        * (`writeStatusReasons`, as v1's `modifyMatchUpScore` writes them)
        */
       statusReasons?: CallStatusReasons;
+      /** A carried exit brings the source's reason to the participant's side at this landing. */
+      carriedReason?: { sideNumber: 1 | 2; code: string };
       /** The pending produced exit lost its winner key in the settle pass after a retained BYE relay. */
       deletesWinningSide?: true;
       /** Settle restores the retained carrier origin and removes its old winner before replaying the result. */
@@ -738,6 +740,10 @@ function setMatchUpResult(matchUp: MatchUp, op: Extract<OutcomeOp, { op: 'setMat
     if (matchUp.winningSide) delete matchUp.winningSide;
   } else if (!op.resetsScore) delete matchUp.winningSide;
   if (op.statusReasons && own) writeStatusReasons(matchUp, op.statusReasons);
+  if (op.carriedReason) {
+    const { sideNumber, code } = op.carriedReason;
+    matchUp.sideStatusCodes = { ...matchUp.sideStatusCodes, [sideNumber]: code };
+  }
   if (op.notes) matchUp.notes = op.notes;
   // The ordinary phased writer applies its time after the arrival notice.
   if (ordinary) return;

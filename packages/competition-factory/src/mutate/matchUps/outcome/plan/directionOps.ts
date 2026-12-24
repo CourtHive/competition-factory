@@ -33,6 +33,8 @@ import {
   SINGLE_EXITS,
   DIRECTED_STATUSES,
   bareResultRequest,
+  plansSubmittedReasons,
+  propagatesSingleExit,
   sideDrawPosition,
   indexed,
   changesWinner,
@@ -571,7 +573,18 @@ const winnerDraws = new Set<string | undefined>([
 // The two shortened feed-in draws also route convergences here.
 const awardDraws = new Set<string | undefined>([PLAYOFF, FEED_IN_CHAMPIONSHIP_TO_QF, FEED_IN_CHAMPIONSHIP_TO_R16]);
 
-function freshWinner({ view, request, write, route, direction }: PlanArgs) {
+/** A double exit sends no participant. Neither finalist carries an exit into a rematch.
+ * For these placements, the source result alone takes the requested format and side reasons. */
+function placementRequest({ view, request, direction }: PlanArgs) {
+  if (!request.statusReasons?.input.submitted?.sideStatusCodes || !view.targets.loserMatchUpId) return request;
+  if (!isDoubleExit(request.matchUpStatus) && !SINGLE_EXITS.has(request.matchUpStatus)) return request;
+  if (!plansSubmittedReasons(request, view, direction)) return request;
+  if (!direction?.decider && propagatesSingleExit(request) && direction?.loser?.arrives) return request;
+  return { ...request, statusReasons: undefined, matchUpFormat: undefined };
+}
+
+function freshWinner(args: PlanArgs) {
+  const { view, request, write, route, direction } = args;
   const { existing, targets } = view;
   const placement =
     awardDraws.has(view.drawType) &&
@@ -595,9 +608,10 @@ function freshWinner({ view, request, write, route, direction }: PlanArgs) {
   )
     return false;
   if (targets.carryLevels?.bounded || (targets.winnerLink && !direction?.decider)) return false;
+  const placementInput = placementRequest(args);
   return (
-    (!request.matchUpFormat || request.matchUpFormat === existing.matchUpFormat) &&
-    bareResultRequest({ ...request, score: undefined, matchUpFormat: undefined }) &&
+    (!placementInput.matchUpFormat || placementInput.matchUpFormat === existing.matchUpFormat) &&
+    bareResultRequest({ ...placementInput, score: undefined, matchUpFormat: undefined }) &&
     !request.flags.propagatingExit &&
     !tiebreakPointsWarnings(request.score?.sets, existing.matchUpFormat).length
   );
@@ -1293,7 +1307,7 @@ export function planDoubleExitArrivals(args: PlanArgs) {
     !bareResultRequest(
       request.statusReasons?.input.clear && !request.statusReasons.input.submitted && args.direction?.converged
         ? { ...request, statusReasons: undefined }
-        : request,
+        : placementRequest(args),
     ) ||
     request.matchUpStatus !== status ||
     (status !== DOUBLE_DEFAULT && status !== DOUBLE_WALKOVER)
