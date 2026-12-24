@@ -70,6 +70,7 @@ import {
   withdrawnCarryThrough,
 } from './plan/givenWinner';
 import {
+  awardedLoserOps,
   carriedDualLanding,
   clearedLineOps,
   clearedTallyLines,
@@ -1253,7 +1254,20 @@ function decidingLineOps(args: PlanArgs & { dual: DualCall; drawDefinition: Draw
   // v1 settles the Decider last (`reconcileDeciders`), after both line-ups are on it
   const settled = settledDeciderOps(ops, dual);
   ops.push(...seated);
-  if (loserCarry) ops.push(loserCarry, { op: 'stampUpdatedAt', entity: 'matchUp', id: loserCarry.matchUpId });
+  if (loserCarry) {
+    // Finish the incoming team's line-up before announcing the departure
+    // of the opponent whose exit has just been awarded.
+    const next = dual.view.targets.carryLevels?.levels[0];
+    const onward =
+      next?.fromMatchUpId === loserCarry.matchUpId
+        ? ops.findIndex((op) => op.op === 'assignPosition' && op.structureId === next.structureId)
+        : -1;
+    ops.splice(onward < 0 ? ops.length : onward, 0, loserCarry, {
+      op: 'stampUpdatedAt',
+      entity: 'matchUp',
+      id: loserCarry.matchUpId,
+    });
+  }
   ops.push(...settled);
   return { ops: [...resultOps(request, write, request.matchUpId as string), ...ops], shape: dualPlan.shape };
 }
@@ -1685,6 +1699,8 @@ function recordedPlanOps(args: PlanArgs, drawDefinition: DrawDefinition, seatObl
   const carried = unwoundCarriedFor(view, args, loser);
   const landing = dualCall ? carriedDualLanding(view, drawDefinition, carried.landing, loser) : carried.landing;
   if (!landing) return { abstain: 'team' };
+  const awardCarry = view.isTeam ? awardedLoserOps(view, drawDefinition, loser) : [];
+  if (!awardCarry) return { abstain: 'team' };
   const initialLineUps = initialRelayLineUpOps(lineUps, carried.relay);
   const plainRelays =
     plainPassage?.byes.map((matchUpId) => ({
@@ -1793,6 +1809,7 @@ function recordedPlanOps(args: PlanArgs, drawDefinition: DrawDefinition, seatObl
     ...arrivalReturns,
     ...crossing,
     ...crossingCarry,
+    ...awardCarry,
     ...carried.relay,
     ...landing,
     ...converging,
@@ -1802,7 +1819,7 @@ function recordedPlanOps(args: PlanArgs, drawDefinition: DrawDefinition, seatObl
     ...heldSent.ops,
     ...linkedStamp,
     ...structureStamps(
-      [...unwound, ...seated, ...carried.landing, ...converging, ...doubleExitSeated, ...producedExit],
+      [...unwound, ...seated, ...awardCarry, ...carried.landing, ...converging, ...doubleExitSeated, ...producedExit],
       structureId,
     ),
     ...tally,

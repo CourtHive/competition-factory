@@ -952,6 +952,22 @@ function convergedLoserSeat(
   return { ...seat, levels: linked ? carryLevels(draw, matchUpsMap, seat.matchUpId) : undefined };
 }
 
+// A completed dual can resolve an exit already waiting at its loser link.
+// In that case the losing team of the receiving dual carries the exit.
+function waitingAwardLevels(
+  team: boolean,
+  request: OutcomeRequest,
+  draw: DrawContext,
+  matchUpsMap: MatchUpsMap,
+  targetData?: PositionTargetsResult,
+) {
+  if (!team || !request.flags.propagateExitStatus) return;
+  const waiting = targetData?.targetMatchUps?.loserMatchUp;
+  if (!waiting?.loserMatchUpId || waiting.winningSide) return;
+  if (waiting.matchUpStatus !== WALKOVER && waiting.matchUpStatus !== DEFAULTED) return;
+  return carryLevels(draw, matchUpsMap, waiting.matchUpId);
+}
+
 /** a call that may carry an exit across a loser link (`propagateExitStatus`, an exit status, a loser matchUp) */
 function carriesOn(request: OutcomeRequest, targetData?: PositionTargetsResult): boolean {
   return (
@@ -2153,7 +2169,7 @@ export function buildOutcomeView(args: BuildViewArgs): OutcomeView {
       convergedLoserSeat: convergedLoserSeat(draw, matchUpsMap, request, targetData),
       carryLevels: carriesOn(request, targetData)
         ? carryLevels(draw, matchUpsMap, carryLanding(drawDefinition, targetData, draw))
-        : undefined,
+        : waitingAwardLevels(isTeam, request, draw, matchUpsMap, targetData),
       seededParticipantIds: (structure?.seedAssignments ?? []).flatMap(({ participantId }) =>
         participantId ? [participantId] : [],
       ),

@@ -152,6 +152,43 @@ afterEach(() => {
   setClock();
 });
 
+describe.each([COMPASS, OLYMPIC] as const)('a team crosses two loser links in %s', (drawType) => {
+  beforeEach(() => setClock(frozenInstant));
+
+  describe.each(['dual', 'deciding line'])('entered by the %s', (which) => {
+    it.each([WALKOVER, DEFAULTED] as const)('sends the team that lost West to South with its %s', (matchUpStatus) => {
+      const { origin, dual, first, second, south } = carry(drawType, which);
+      expect(generateAndAttachLineUps(engine, { drawId, useDefaultEventRanking: true }).success).toBe(true);
+      write(origin, { matchUpStatus, winningSide: 1 });
+      const west = receiver();
+      const source = draw().structures?.find((s) => matchUpsOf(s)?.includes(west));
+      const participantId = defined(positionAssignmentsOf(source)?.find((a) => a.drawPosition === 1)?.participantId);
+      const lineUp = structuredClone(defined(west.sides?.find((s) => s.sideNumber === 1)?.lineUp));
+      expect(lineUp.length).toBeGreaterThan(0);
+      const waiting = structuredClone(west.sideExitProvenance);
+      const lines = structuredClone(south().tieMatchUps);
+      if (which === 'deciding line') write(first, played);
+      const whole = vi.spyOn(recording, 'recordWholeCall');
+      if (which === 'deciding line') write(second, played);
+      else write(dual, { winningSide: 1 });
+      expect(whole).not.toHaveBeenCalled();
+      expect(receiver().winningSide).toBe(2);
+      expect(receiver().sideExitProvenance).toStrictEqual(waiting);
+
+      const target = south();
+      const owner = draw().structures?.find((s) => matchUpsOf(s)?.includes(target));
+      expect(positionAssignmentsOf(owner)?.find((a) => a.drawPosition === 1)?.participantId).toBe(participantId);
+      expect(target.sides?.find((s) => s.sideNumber === 1)?.lineUp).toStrictEqual(lineUp);
+      expect(target.matchUpStatus).toBe(matchUpStatus);
+      expect(target.winningSide).toBeUndefined();
+      expect(target.tieMatchUps).toStrictEqual(lines);
+      expect(Object.values(target.sideExitProvenance ?? {})).toStrictEqual([
+        { matchUpStatus, previousMatchUpStatus: matchUpStatus, sourceMatchUpId: west.matchUpId },
+      ]);
+    });
+  });
+});
+
 describe.each(['planner', 'previous'])('withdraw a single exit award with the %s writer', (writer) => {
   beforeEach(() => {
     setClock(frozenInstant);
@@ -389,7 +426,12 @@ describe.each(['planner', 'previous'])('withdraw a single exit award with the %s
         const expected = snapshot();
         expect(engine.setState(fresh, false).success).toBe(true);
 
+        const whole = writer === 'planner' && which !== 'singles' ? vi.spyOn(recording, 'recordWholeCall') : undefined;
         enter(dual);
+        if (whole) {
+          expect(whole).not.toHaveBeenCalled();
+          whole.mockRestore();
+        }
         expect(south().winningSide).toBe(2);
         expect(stored(defined(south().winnerMatchUpId)).drawPositions).toContain(2);
         if (drawType === COMPASS) {

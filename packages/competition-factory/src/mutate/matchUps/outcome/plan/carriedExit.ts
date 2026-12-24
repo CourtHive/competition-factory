@@ -641,7 +641,11 @@ function continuationFor(
 }
 
 /** where the exit lands at one further level of the walk, as the first level's landing is read; undefined where v1's */
-function levelLanding(view: OutcomeView, level: CarryLevel, carried: MatchUpStatusUnion): CarriedLanding | undefined {
+export function levelLanding(
+  view: OutcomeView,
+  level: CarryLevel,
+  carried: MatchUpStatusUnion,
+): CarriedLanding | undefined {
   if (level.linkCondition || !level.seat?.free) return undefined;
   const { matchUpId, drawPosition, record } = level;
   // RULE 1 at this level: a BYE opposite, which the carrier passes into a clean matchUp beyond, where the exit lands, or

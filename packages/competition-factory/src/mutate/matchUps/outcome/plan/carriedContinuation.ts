@@ -63,6 +63,7 @@ export type CarryFrame = {
   /** Optional: a frame with no origin builds provenance with none. */
   lineage?: Partial<FrameLineage>;
   assignment?: Omit<Extract<OutcomeOp, { op: 'assignPosition' }>, 'op'>;
+  lineUpOps?: OutcomeOp[];
   /** Existing convergence writer's terminal program, resolved with this frame's lineage. */
   convergence?: OutcomeOp[];
 };
@@ -91,6 +92,7 @@ export function carriedContinuation(
     if (maxPasses !== undefined && passes > maxPasses) return undefined;
     if (frame.assignment) {
       landing.push({ op: 'assignPosition', ...frame.assignment, announcesAssignments: false });
+      if (frame.lineUpOps) landing.push(...frame.lineUpOps);
     }
     let previousRelayId: string | undefined;
     const relays: OutcomeOp[] = [];
