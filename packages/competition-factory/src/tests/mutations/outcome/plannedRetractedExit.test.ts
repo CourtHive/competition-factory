@@ -209,7 +209,7 @@ it('replaces the pending double exit while the other produced exit still waits',
   expect(at(1, 2, 'Consolation').matchUpStatus).toBe(DEFAULTED);
   expect(at(2, 2).matchUpStatus).toBe(DEFAULTED);
 });
-it('records a second BYE after a relayed exit meets another exit', () => {
+it('preserves a second BYE after a relayed exit meets another exit', () => {
   const call = prepareCall(() => {
     setup(FEED_IN_CHAMPIONSHIP, 8, false);
     enter(1, 1, { winningSide: 2 });
@@ -227,7 +227,7 @@ it('records a second BYE after a relayed exit meets another exit', () => {
   expect(playCall(call).result.success).toBe(true);
   expect(drawInvariants(storedRecord(), call.prepared)).toEqual([]);
   expect(at(4, 1, 'Consolation').matchUpStatus).toBe(BYE);
-  expect(whole).toHaveReturnedWith(expect.anything());
+  expect(whole).not.toHaveBeenCalled();
 });
 
 it('withdraws the finalist when a semifinal with no stored winner link reopens', () => {

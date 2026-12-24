@@ -162,30 +162,12 @@ function empty(entered: Set<string>, propagateExitStatus: boolean, lastFirst: bo
 const first = (target: string) => `1/6 ${DOUBLE_WALKOVER} to ${target}`;
 const second = (target: string) => `1/7 ${DOUBLE_DEFAULT} to ${target}`;
 const finalStamps = [first('3/2'), first('4/1'), second('4/1')];
-const consolation = [...finalStamps, second('3/1')];
-const playoff = (name: string) => [first(name), first('1/1'), second(name), second('1/1')];
 const extraStamps: Record<string, string[]> = {
   [SINGLE_ELIMINATION]: finalStamps,
-  [COMPASS]: [...consolation, ...playoff('Northeast')],
-  [OLYMPIC]: consolation,
-  [FIRST_ROUND_LOSER_CONSOLATION]: consolation,
-  [CURTIS_CONSOLATION]: [...finalStamps, second('4/1'), ...playoff('Play Off')],
+  [FIRST_ROUND_LOSER_CONSOLATION]: [second('3/1'), second('4/1')],
   [FIRST_MATCH_LOSER_CONSOLATION]: [`2/2 ${DOUBLE_DEFAULT} to 4/1`],
   [FEED_IN_CHAMPIONSHIP]: [`2/2 ${DOUBLE_DEFAULT} to 4/1`, `2/2 ${DOUBLE_DEFAULT} to 6/1`],
-  [DOUBLE_ELIMINATION]: [
-    ...finalStamps,
-    first('4/1'),
-    second('4/1'),
-    first('5/1'),
-    first('5/1'),
-    second('5/1'),
-    second('5/1'),
-    first('6/1'),
-    second('6/1'),
-    ...playoff('Decider'),
-    `3/2 ${COMPLETED} to 5/1`,
-    ...['Main', '5/1', '6/1', 'Decider', '1/1'].map((target) => `3/1 ${DOUBLE_DEFAULT} to ${target}`),
-  ],
+  [DOUBLE_ELIMINATION]: [`3/2 ${COMPLETED} to 5/1`],
 };
 
 describe.each(profiles)('clear a whole %s draw', (label, profile) => {

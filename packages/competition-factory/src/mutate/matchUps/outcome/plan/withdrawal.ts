@@ -229,10 +229,20 @@ function removeClaims(view: OutcomeView, { match, positions, sources }: Loss, op
   return true;
 }
 
-// A direct double exit leaves nobody to send, even when its award
-// returns to pending. The BYE at the losing end of that link still stands.
+// A linked withdrawal can remove the opposite reservation before
+// anyone wins. The produced exit already leaves its own side empty.
+function pendingExitSide(match: HydratedMatchUp) {
+  if (match.matchUpStatus !== WALKOVER && match.matchUpStatus !== DEFAULTED) return;
+  return [1, 2].find((side) => {
+    const mark = match.sideExitProvenance?.[side];
+    return carriedExitStatus(mark) === match.matchUpStatus && isDoubleExit(mark?.previousMatchUpStatus);
+  });
+}
+
+// A double exit leaves nobody to send, including one produced by two
+// single exits. Only its immediate receiver can claim the pending BYE.
 function emptyLoser(matches: HydratedMatchUp[], match: HydratedMatchUp, linked = false) {
-  const side = match.winningSide && 3 - match.winningSide;
+  const side = match.winningSide ? 3 - match.winningSide : linked && pendingExitSide(match);
   if (!side || match.sides?.some((s) => s.sideNumber === side && s.participantId)) return false;
   const id = match.sideExitProvenance?.[side]?.sourceMatchUpId;
   const donor = matches.find((m) => m.matchUpId === id);
@@ -571,6 +581,12 @@ function priorDouble(state: Withdrawal, source: HydratedMatchUp, bye: boolean) {
     );
   if (!received(winner)) return false;
   state.replacedDouble = source.matchUpId;
+  // An unlinked loser leaves no seat to free. The original exit can
+  // still have passed a BYE into another round of its own structure.
+  if (!loser && !source.loserMatchUpId && state.deferredByes && winner.structureId === source.structureId) {
+    state.queue.push({ from: source, match: winner });
+    return true;
+  }
   // An exit from the last Backdraw round can have passed a BYE
   // into the closed final without any loser link of its own.
   if (!bye && !loser && !source.loserMatchUpId && winner.matchUpStatus === BYE) {

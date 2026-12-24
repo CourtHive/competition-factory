@@ -185,7 +185,7 @@ const TWO_ON = { exits: [1, 5, 6, 7, 8], waiting: [4, 1] as [number, number] };
 const PAST_CONVERGENCE = { exits: [1, 2, 5, 6, 7, 8], waiting: [4, 1] as [number, number] };
 const ALL = OUTCOMES.length;
 
-// how many of the outcomes are planned: a convergence given a winner is the old writer's, as is each control
+// The planned outcomes of each row start with the clear, then the two winners.
 it.each([
   ['the next round', SINGLE_ELIMINATION, true, NEXT, ALL],
   ['the next round', SINGLE_ELIMINATION, false, NEXT, ALL],
@@ -196,9 +196,9 @@ it.each([
   ['two rounds on', SINGLE_ELIMINATION, false, TWO_ON, ALL],
   ['two rounds on', FEED_IN_CHAMPIONSHIP, true, TWO_ON, ALL],
   ['two rounds on', FEED_IN_CHAMPIONSHIP, false, TWO_ON, ALL],
-  ['past a convergence', SINGLE_ELIMINATION, true, PAST_CONVERGENCE, 1],
-  ['past a convergence', SINGLE_ELIMINATION, false, PAST_CONVERGENCE, 1],
-  ['past a convergence', FEED_IN_CHAMPIONSHIP, true, PAST_CONVERGENCE, 1],
+  ['past a convergence', SINGLE_ELIMINATION, true, PAST_CONVERGENCE, ALL],
+  ['past a convergence', SINGLE_ELIMINATION, false, PAST_CONVERGENCE, ALL],
+  ['past a convergence', FEED_IN_CHAMPIONSHIP, true, PAST_CONVERGENCE, ALL],
   // A clear keeps the standing feed BYE. Giving the double exit a winner still needs the old writer.
   ['the next round', FEED_IN_CHAMPIONSHIP, false, NEXT, 1],
   ['past a convergence', FEED_IN_CHAMPIONSHIP, false, PAST_CONVERGENCE, 0],
@@ -312,7 +312,6 @@ it.each<[string, boolean, [number, any][], number, number]>([
     3,
     0,
   ],
-  // CONTROL: the produced exit's side of this unwind is not planned
   [
     FEED_IN_CHAMPIONSHIP,
     false,
@@ -323,7 +322,7 @@ it.each<[string, boolean, [number, any][], number, number]>([
       [4, WALKED_OVER],
     ],
     3,
-    1,
+    0,
   ],
 ])(
   'an award a BYE sent a participant on to: %s, doubleExitPropagateBye %s, %j',
