@@ -1,7 +1,7 @@
 import { draw, drawId, frozenInstant, snapshot, stored } from './clearRecord';
 import * as recording from '@Mutate/matchUps/outcome/plan/recordedCall';
 import { storedRecord } from '@Tests/testHarness/outcome/objectGraph';
-import { matchUpsOf } from '@Helpers/drawTopology/structureMembers';
+import { matchUpsOf, positionAssignmentsOf } from '@Helpers/drawTopology/structureMembers';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { defined } from '@Tests/helpers/defined';
 import mocks from '@Assemblies/engines/mock';
@@ -87,4 +87,40 @@ it('replacing a double exit by a played win releases the BYE and keeps the other
   write(source, played);
   expect(recorder).not.toHaveBeenCalled();
   expect(snapshot().record).toStrictEqual(forward.record);
+});
+
+it.each(['clear', 'win'])('keeps the BYE owed by two other exits after a %s', (correction) => {
+  const generated = mocks.generateTournamentRecord({
+    policyDefinitions: { [POLICY_TYPE_PROGRESSION]: { doubleExitPropagateBye: true } },
+    drawProfiles: [{ drawType: COMPASS, drawSize: 16, drawId }],
+    nonRandom: 7,
+    setState: true,
+  });
+  expect(generated.success).toBe(true);
+  const walkover = { matchUpStatus: WALKOVER, winningSide: 1 } as const;
+  write(opening(1).matchUpId, walkover);
+  write(opening(2).matchUpId, walkover);
+  const west = stored(defined(opening(1).loserMatchUpId));
+  expect(west.matchUpStatus).toBe(DOUBLE_WALKOVER);
+  const pending = defined(west.winnerMatchUpId);
+  const southwest = defined(stored(pending).loserMatchUpId);
+  const source = opening(4).matchUpId;
+  const played = defined(mocks.generateOutcomeFromScoreString({ scoreString: '6-1 6-1', winningSide: 2 }).outcome);
+  const before = structuredClone(storedRecord());
+  if (correction === 'win') write(source, played);
+  const fresh = snapshot();
+  expect(stored(southwest).matchUpStatus).toBe(BYE);
+
+  expect(engine.setState(before, false).success).toBe(true);
+  write(source, { matchUpStatus: DOUBLE_WALKOVER });
+  const recorder = vi.spyOn(recording, 'recordWholeCall');
+  const clear: MatchUpOutcome = { matchUpStatus: TO_BE_PLAYED, score: { sets: [] }, clearStatusCodes: true };
+  write(source, correction === 'win' ? played : clear);
+  expect(recorder).not.toHaveBeenCalled();
+  expect(stored(pending).matchUpStatus).toBe(WALKOVER);
+  expect(stored(pending).winningSide).toBeUndefined();
+  expect(stored(southwest).matchUpStatus).toBe(BYE);
+  const bracket = defined(draw().structures?.find((s) => s.structureName === 'Southwest'));
+  expect(positionAssignmentsOf(bracket)?.find((a) => a.drawPosition === 1)?.bye).toBe(true);
+  expect(snapshot().record).toStrictEqual(fresh.record);
 });
