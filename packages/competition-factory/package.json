@@ -395,7 +395,7 @@
     "ajv": "8.20.0",
     "ajv-formats": "3.0.1",
     "body-parser": "2.4.0",
-    "bson": "7.4.0",
+    "bson": "8.0.0",
     "chalk": "6.0.1",
     "esbuild": "0.28.2",
     "eslint": "10.17.0",
