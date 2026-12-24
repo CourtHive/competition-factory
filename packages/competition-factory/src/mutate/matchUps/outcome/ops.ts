@@ -1,3 +1,4 @@
+import { clearResult, omitUnsetLineUps, omitUnsetResultFields, removeResult } from '@Mutate/matchUps/score/clearResult';
 import { writeAssignmentResults } from '@Mutate/drawDefinitions/matchUpGovernor/updateAssignmentParticipantResults';
 import { dropStaleStatusReasons, writeStatusReasons } from '@Mutate/matchUps/matchUpStatus/sideStatusCodes';
 import { matchUpsOf, positionAssignmentsOf, structuresOf } from '@Helpers/drawTopology/structureMembers';
@@ -5,17 +6,16 @@ import { setMatchUpDrawPositions } from '@Mutate/matchUps/drawPositions/setMatch
 import { deleteScheduleAttributes } from '@Mutate/matchUps/schedule/deleteScheduleAttributes';
 import { exchangeMatchUpPositions } from '@Mutate/matchUps/drawPositions/swapWinnerLoser';
 import type { CallStatusReasons } from '@Mutate/matchUps/matchUpStatus/sideStatusCodes';
-import { clearResult, omitUnsetLineUps, omitUnsetResultFields, removeResult } from '@Mutate/matchUps/score/clearResult';
-import { dropInheritedTieFormat } from '@Mutate/matchUps/score/inheritsTieFormat';
-import { isClearOutcome } from '@Query/matchUp/isClearOutcome';
-import { omitDerivedScore } from './noScoreSubmitted';
 import { setFirstClassOrExtension } from '@Mutate/extensions/setFirstClassOrExtension';
 import { commitAssignedLineUp } from '@Mutate/matchUps/lineUps/commitAssignedLineUp';
 import { getSeatedSideNumber } from '@Mutate/matchUps/lineUps/getSeatedSideNumber';
+import { dropInheritedTieFormat } from '@Mutate/matchUps/score/inheritsTieFormat';
 import { dropLegacyStatusCodes } from '@Helpers/drawTopology/legacyStatusCodes';
+import { isClearOutcome } from '@Query/matchUp/isClearOutcome';
 import { getCapturedStamps } from '@Global/state/globalState';
 import { plannedProvenanceRefusal } from './provenanceWrite';
 import { isDrawPosition } from '@Validators/isDrawPosition';
+import { omitDerivedScore } from './noScoreSubmitted';
 import { isAnyExit } from '@Validators/isExit';
 import { cloneData } from '@Tools/cloneState';
 import { nowIso } from '@Tools/clock';
@@ -92,12 +92,16 @@ export type OutcomeOp =
        * (`writeStatusReasons`, as v1's `modifyMatchUpScore` writes them)
        */
       statusReasons?: CallStatusReasons;
+      /** A carried exit brings the source's reason to the participant's side at this landing. */
+      carriedReason?: { sideNumber: 1 | 2; code: string };
       /** The pending produced exit lost its winner key in the settle pass after a retained BYE relay. */
       deletesWinningSide?: true;
       /** Settle restores the retained carrier origin and removes its old winner before replaying the result. */
       replaysCarriedExit?: true;
       /** The unlinked qualifying-final removal returns an own undefined qualifierRemoved field. */
       returnsQualifierRemoved?: true;
+      /** The line returns the existing manual score on routes that report the dual. */
+      manualDualId?: string;
       /** A relabel first withdraws the existing carry, clearing provenance, codes and winner before re-entry. */
       withdrawsCarry?: true;
       matchUpId: string;
@@ -249,6 +253,7 @@ export type OutcomeOp =
     }
   | {
       op: 'assignPosition';
+      qualifierPlaced?: true;
       /** A Decider taking its two finalists with no separate result write. */
       matchUpId?: string;
       /** The assignment announces at an explicit return boundary after its nested arrivals. */
@@ -284,6 +289,8 @@ export type OutcomeOp =
     }
   | {
       op: 'clearPosition';
+      /** A reserved qualifier seat keeps the reservation and the draw's seed list. */
+      qualifierRemoved?: true;
       /** a loser taken back out of the structure a link placed them in: their seat emptied */
       structureId: string;
       drawPosition: number;
@@ -416,6 +423,14 @@ export type OutcomeOp =
       participantResults: { [participantId: string]: TallyResult };
       /** an ad hoc roster stored before 8.0.0: the shaped list the structure takes before its tallies are written */
       roster?: PositionAssignment[];
+    }
+  | {
+      op: 'setSideLineUp';
+      /** Refresh both sides from the line-ups without writing a dual result. */
+      matchUpId: string;
+      announcedAs: 'ensureSidLineUps';
+      sides: unknown[];
+      quiet?: true;
     }
   | {
       op: 'setSideLineUp';
@@ -728,6 +743,10 @@ function setMatchUpResult(matchUp: MatchUp, op: Extract<OutcomeOp, { op: 'setMat
     if (matchUp.winningSide) delete matchUp.winningSide;
   } else if (!op.resetsScore) delete matchUp.winningSide;
   if (op.statusReasons && own) writeStatusReasons(matchUp, op.statusReasons);
+  if (op.carriedReason) {
+    const { sideNumber, code } = op.carriedReason;
+    matchUp.sideStatusCodes = { ...matchUp.sideStatusCodes, [sideNumber]: code };
+  }
   if (op.notes) matchUp.notes = op.notes;
   // The ordinary phased writer applies its time after the arrival notice.
   if (ordinary) return;
@@ -957,6 +976,7 @@ function foldClearPosition(op: OpOf<'clearPosition'>, { structures }: DrawIndex)
   if (!structure || !assignment)
     return { error: `clearPosition: no drawPosition ${op.drawPosition} in ${op.structureId}` };
   delete assignment.participantId;
+  if (op.qualifierRemoved) return {};
   // as v1 writes it: the structure's seeds without the participant, an absent list written empty
   Object.assign(structure, {
     seedAssignments: (structure.seedAssignments ?? []).filter(
@@ -973,6 +993,10 @@ function foldSideLineUp(
 ): Folded {
   const matchUp = matchUps.get(op.matchUpId);
   if (!matchUp) return { error: `setSideLineUp: no matchUp ${op.matchUpId}` };
+  if (op.announcedAs === 'ensureSidLineUps') {
+    matchUp.sides = structuredClone(op.sides) as MatchUp['sides'];
+    return {};
+  }
   if (op.clearsLineUp) {
     const target = matchUp.sides?.find((side) => side.sideNumber === op.sideNumber);
     if (target) delete target.lineUp;

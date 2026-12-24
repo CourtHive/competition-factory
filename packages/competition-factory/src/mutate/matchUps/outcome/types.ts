@@ -134,8 +134,7 @@ export type OutcomeView = {
   activeDownstream: boolean;
   declaredWinnerPlayedOn?: boolean;
   /**
-   * a WINNER/LOSER link with no source roundNumber, met reading this matchUp's targets or what depends on
-   * it (§ 2 row 21: a malformed round link is an error)
+   * A malformed round link or a missing edge whose receiver cannot be determined (§ 2 row 21).
    */
   unreadableLink?: { error: ErrorType; info?: unknown; context?: Record<string, unknown> };
   /** § 2 row 6's BYE clause: the call writes a result on a matchUp, or a line of a TEAM dual, that is a BYE */
@@ -244,6 +243,8 @@ export type OutcomeView = {
     reservations?: { 1: Reservation; 2: Reservation };
     /** a winner link leaves the structure from this round (a qualifying final's winner is placed in the main draw) */
     winnerLink?: boolean;
+    /** A qualifying final with a round of reserved positions instead of a fixed winner match. */
+    qualifierRound?: { structureId: string; roundNumber: number };
     /** the loser link, when there is one: its condition and the round it feeds */
     loserLink?: { linkCondition?: string; targetRoundNumber?: number };
     /** a BYE-only target (a FIRST_MATCHUP feed beside a playoff link), where `directParticipants` places a BYE */
@@ -439,11 +440,12 @@ export type OutcomeView = {
     unlinkedQualifierRemoval?: boolean;
     /** the progression policy seats a qualifying final's winner in MAIN as the result is entered (`placeQualifier`) */
     autoPlacesQualifiers?: boolean;
+    autoRemovesQualifiers?: boolean;
     /** v1's score write updates a tally here (`updateTallyIfNeeded`): a round-robin container, ad hoc, or lucky */
     tallied: boolean;
     /** a lucky-based draw (LUCKY_DRAW, ADAPTIVE): a double exit there produces nothing (`doubleExitAdvancement`) */
     luckyBased?: boolean;
-    /** the draw stores its winner and loser edges; v1 writes them first on one that does not (edge repair) */
+    /** Whether the relationships on the index were already present on the stored draw. */
     storesEdges: boolean;
     /**
      * the matchUp's structure feeds its playoffs by finishing position (WIN_RATIO): v1 answers a winner cleared or
@@ -708,7 +710,6 @@ export type AbstainReason =
   | 'schedule' // the call carries a schedule (§ 3.5.8)
   | 'notes' // the call carries notes
   | 'no-record' // the draw is not held in the tournament record's events: nothing to fold the plan into
-  | 'edges' // the draw stores no edges, which v1 writes first (`ensureGoesTo`): S2's setEdges
   | 'settle'; // a settle pass has work on the working view (S2's has-work predicates, `settleWork.ts`)
 
 /** which of the allowlist's shapes a complete plan is: `local` (the matchUp's own result) or the first `direction` */
@@ -766,6 +767,7 @@ export type SeatObligation = { kind: 'double-exit-seats'; targetMatchUpId?: stri
  * for it, and the composition points a plan folds one step on another with.
  */
 export type PlanArgs = {
+  recordDraws?: RecordDraws;
   teamLine?: (plan: PlanArgs, why: 'team' | 'cascade') => OutcomePlan | undefined;
   clockFree?: boolean;
   tournamentRecord?: Tournament;

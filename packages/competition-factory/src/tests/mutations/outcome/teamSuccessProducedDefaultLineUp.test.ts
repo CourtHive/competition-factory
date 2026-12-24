@@ -1,11 +1,12 @@
 import { generateAndAttachLineUps } from '@Tests/testHarness/generateAndAttachLineUps';
+import * as recording from '@Mutate/matchUps/outcome/plan/recordedCall';
 import { matchUpsOf } from '@Helpers/drawTopology/structureMembers';
 import { getTournamentRecords } from '@Global/state/globalState';
 
 import { resolveTieFormat } from '@courthive/competition-catalogue';
 import type { Tournament } from '@Types/tournamentTypes';
+import { afterEach, expect, it, vi } from 'vitest';
 import { createSeededRandom } from '@Tools/prng';
-import { afterEach, expect, it } from 'vitest';
 import mocks from '@Assemblies/engines/mock';
 import engine from '@Engines/syncEngine';
 import { setClock } from '@Tools/clock';
@@ -66,6 +67,7 @@ function fixture(setup: Setup) {
 }
 
 afterEach(() => {
+  vi.restoreAllMocks();
   setClock();
 });
 it.each<Setup>(['produced default', 'ordinary feeder', 'no landing sides', 'no draw line-ups'])(
@@ -76,6 +78,10 @@ it.each<Setup>(['produced default', 'ordinary feeder', 'no landing sides', 'no d
       engine.setState(structuredClone(stored), true);
 
       setClock('2026-10-26T00:00:00.000Z');
+      const before = matchUpsOf(stored.events![0].drawDefinitions![0].structures![1])!.find(
+        (match) => match.roundNumber === 1 && match.roundPosition === 2,
+      )!;
+      const whole = vi.spyOn(recording, 'recordWholeCall');
       const params = { drawId, matchUpId, propagateExitStatus: true, outcome: { winningSide: 2 } };
       expect(engine.setMatchUpStatus(params).success).toBe(true);
       const draw = getRecord().events![0].drawDefinitions![0];
@@ -83,6 +89,16 @@ it.each<Setup>(['produced default', 'ordinary feeder', 'no landing sides', 'no d
       const members = next.sides?.find((side) => side.sideNumber === 2)?.lineUp?.length ?? 0;
       expect(!!next.drawPositions?.includes(7)).toBe(setup !== 'ordinary feeder');
       expect(members).toBe(setup === 'produced default' ? 6 : 0);
+      if (setup !== 'ordinary feeder') {
+        const receiver = matchUpsOf(draw.structures![1])!.find((match) => match.matchUpId === before.matchUpId)!;
+        expect(whole).not.toHaveBeenCalled();
+        expect(before.winningSide).toBeUndefined();
+        expect(receiver.matchUpStatus).toBe('DEFAULTED');
+        expect(receiver.winningSide).toBe(2);
+        expect(receiver.drawPositions).toEqual([6, 7]);
+        expect(receiver.sideExitProvenance).toStrictEqual(before.sideExitProvenance);
+        expect(receiver.tieMatchUps).toStrictEqual(before.tieMatchUps);
+      }
     }
   },
 );

@@ -1,7 +1,7 @@
+import { savedExpectations } from '@Tests/testHarness/outcome/savedExpectations';
 import { deleteNotices, setSubscriptions } from '@Global/state/globalState';
 import { TOPICS } from '@Tests/testHarness/outcome/directionFixtures';
 import { storedGraph } from '@Tests/testHarness/outcome/objectGraph';
-import { savedExpectations } from '@Tests/testHarness/outcome/savedExpectations';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import mocksEngine from '@Assemblies/engines/mock';
 import tournamentEngine from '@Engines/syncEngine';
@@ -192,8 +192,7 @@ describe.each(PROFILES)('%s', (profile, qualifyingProfiles) => {
   });
 });
 
-// CONTROL: where the policy seats the qualifier at once, the placement is the old writer's and the call is recorded
-it('a result that seats its qualifier is not planned', () => {
+it('a result that seats its qualifier is planned', () => {
   generate(PROFILES[0][1], { [POLICY_TYPE_PROGRESSION]: { autoPlaceQualifiers: true } });
   let guard = 0;
   while (guard++ < 50) {
@@ -204,7 +203,7 @@ it('a result that seats its qualifier is not planned', () => {
     expect(result.success).toEqual(true);
     if (target.finishingRound === 1) {
       expect(result.qualifierPlaced).toEqual(true);
-      expect(planner.recordings).toEqual(1);
+      expect(planner.recordings).toEqual(0);
       counts.placed += 1;
     }
   }

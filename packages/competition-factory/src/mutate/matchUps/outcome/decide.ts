@@ -74,6 +74,7 @@ function planCall(args: BuildViewArgs, view: OutcomeView, teamLedger?: TeamLedge
   }
   const allowed = planOutcome({
     settles: carrySettles(args, view),
+    recordDraws: args.recordDraws,
     clockFree: args.clockFree,
     tournamentRecord: args.tournamentRecord,
     drawDefinition: args.drawDefinition,

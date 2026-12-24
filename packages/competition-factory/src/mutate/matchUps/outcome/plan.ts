@@ -15,6 +15,7 @@ import { doubleExitSeatOps, keptOutByeChain } from './plan/byeChain';
 import { matchUpsOf } from '@Helpers/drawTopology/structureMembers';
 import { settledWinnerReentry } from './plan/settledWinnerReentry';
 import { directedPath, withdrawnClaims } from './plan/withdrawal';
+import { qualifyingArrival } from './plan/qualifyingArrival';
 import { isAnyExit, isDoubleExit } from '@Validators/isExit';
 import { convergedReason } from './plan/carriedConvergence';
 import { replacementAfterExit } from './plan/replacedExit';
@@ -273,18 +274,18 @@ function convertedShapeReason({ request, view, write, route }: PlanArgs): Abstai
   return takenBack && !view.line && winnerStandsPastUndecided(view) ? 'winner' : undefined;
 }
 
-type ArrivalProgram = { kind: 'winner-arrivals'; ops: OutcomeOp[] };
+type ArrivalProgram = { kind: 'winner-arrivals'; ops: OutcomeOp[] } | { kind: 'qualification'; ops: OutcomeOp[] };
 
 function abstainReason(args: PlanArgs): AbstainReason | ArrivalProgram | SeatObligation | Relabel | undefined {
   const { request, view, write, direction } = args;
   const team = teamReason(args);
   if (team) return team;
-  if (!view.draw.storesEdges) return 'edges';
   const converted = convertedShapeReason(args);
   if (converted) return converted;
   if (scheduleReason(args)) return 'schedule';
   if (notesReason(request, view, args.route)) return 'notes';
-  if (request.statusReasons?.input.submitted && !plansSubmittedReasons(request, view)) return 'status-codes';
+  if (request.statusReasons?.input.submitted && !plansSubmittedReasons(request, view, direction)) return 'status-codes';
+  if (view.line?.autoCalcDisabled) return lineExitReason(view, write);
   // a TEAM line's double exit (`only-score`), written as it stands: it directs nothing of its own, its targets being
   // its dual's, and its dual is tallied without it. A line's single exit still meets `exitReason` (a DEFAULTED under a
   // scoring policy's `incompleteAssignmentsOnDefault` writes `processCodes`, v1's)
@@ -312,7 +313,7 @@ function abstainReason(args: PlanArgs): AbstainReason | ArrivalProgram | SeatObl
   // nothing (no re-entered or changed winner), its dual's tally re-read (`teamReason`)
   if (removing) {
     const removal = view.line ? undefined : removalReason(view, direction, carryOf(args));
-    if (removal) return removal;
+    if (removal) return arrivalDecision(args, removal);
   } else if (view.existing.winningSide && !view.line && !sameWinner && !reentered && !changing && !swapping)
     return 'winner';
   const shape = shapeReason(args, { sameWinner, reentered, changing, swapping });
@@ -325,6 +326,8 @@ function abstainReason(args: PlanArgs): AbstainReason | ArrivalProgram | SeatObl
 }
 
 function arrivalDecision(args: PlanArgs, shape: AbstainReason): AbstainReason | ArrivalProgram {
+  const qualifier = args.route === REMOVE_DIRECTED ? shape === 'link' : shape === 'route';
+  if (qualifier && args.view.targets.qualifierRound) return qualifyingArrival(args) ?? shape;
   if (shape !== 'cascade' || args.route !== 'winner') return shape;
   const ops = planWinnerArrivals(args);
   return ops ? { kind: 'winner-arrivals', ops } : shape;
@@ -720,6 +723,54 @@ function clearsToPlay(request: PlanArgs['request'], write?: MatchUpWrite) {
   return write?.matchUpStatus === TO_BE_PLAYED && !write.winningSide && bareResultRequest(result);
 }
 
+// The previous winner advanced through the other feeder's double
+// exit. Withdraw both players before deciding whether anyone still
+// comes through the other structure to the rematch final.
+function correctingAward({ route, view }: PlanArgs, reason: AbstainReason) {
+  const { targets } = view;
+  if (
+    route !== RESULT_TO_DOUBLE_EXIT ||
+    (reason !== 'exit' && reason !== 'cascade') ||
+    view.activeDownstream ||
+    !targets.loserTargetSeat?.participantId ||
+    (targets.loserMatchUpStatus !== BYE && targets.loserMatchUpStatus !== TO_BE_PLAYED)
+  )
+    return false;
+  const award = indexed(view, targets.winnerMatchUpId);
+  if (!award?.winningSide || !award.winnerMatchUpId) return false;
+  const opposite = award.sideExitProvenance?.[3 - award.winningSide];
+  if (!isDoubleExit(opposite?.previousMatchUpStatus)) return false;
+  const final = indexed(view, award.winnerMatchUpId);
+  return !!final?.winnerMatchUpId && final.winnerMatchUpId === final.loserMatchUpId;
+}
+
+// When both paths lead back to a final with a rematch, a clear must
+// withdraw the original award and the loser's entire BYE path together.
+function linkedByeRemoval({ view, route, request, write }: PlanArgs) {
+  if (route !== CLEAR_SCORE && route !== REMOVE_DIRECTED) return false;
+  const { statusReasons, ...result } = request;
+  if (
+    statusReasons?.input.submitted ||
+    !clearsToPlay(result, write) ||
+    view.activeDownstream ||
+    view.group ||
+    view.draw.tallied ||
+    !view.draw.propagatesByeOnDoubleExit ||
+    view.targets.loserMatchUpStatus !== BYE ||
+    !view.targets.loserMatchUpId ||
+    !view.targets.winnerMatchUpId
+  )
+    return false;
+  let next = indexed(view, view.targets.winnerMatchUpId);
+  const seen = new Set<string>();
+  while (next?.winnerMatchUpId && next.winnerMatchUpId !== next.loserMatchUpId) {
+    if (seen.has(next.matchUpId)) return false;
+    seen.add(next.matchUpId);
+    next = indexed(view, next.winnerMatchUpId);
+  }
+  return !!next?.winnerMatchUpId;
+}
+
 function redirectedResult(args: PlanArgs, reason: AbstainReason): OutcomePlan | undefined {
   const { view, route, request } = args;
   if (view.isTeam || view.line || !view.draw.storesEdges || !request.matchUpId) return;
@@ -763,9 +814,12 @@ function redirectedResult(args: PlanArgs, reason: AbstainReason): OutcomePlan | 
     (rematch && isDoubleExit(final.matchUpStatus)
       ? indexed(view, final.winnerMatchUpId)?.matchUpStatus === DEAD_RUBBER
       : final.matchUpId === view.targets.loserMatchUpId && final.matchUpStatus === DEAD_RUBBER);
+  const linkedClear = linkedByeRemoval(args);
   const finalWinner = finalPaths && route === 'winner';
   if (
     reason !== 'loser' &&
+    !linkedClear &&
+    !correctingAward(args, reason) &&
     !finalWinner &&
     !clearing &&
     !double &&
@@ -779,10 +833,10 @@ function redirectedResult(args: PlanArgs, reason: AbstainReason): OutcomePlan | 
   }
   // Keep the existing final and paired-BYE path first. A produced exit
   // on each branch can also be withdrawn by its own two receipts.
-  let removal = finalWinner ? previousClaims(args) : withdrawnClaims(args);
+  let removal = finalWinner ? previousClaims(args) : withdrawnClaims(args, linkedClear ? 'linked-clear' : undefined);
   if (finalWinner && !removal && double && !view.draw.propagatesByeOnDoubleExit) removal = withdrawnClaims(args);
   if (!removal?.length) return;
-  if (clearing || route === REMOVE_DIRECTED) return firstResultProgram(args, removal, 'local', view);
+  if (clearing || linkedClear || route === REMOVE_DIRECTED) return firstResultProgram(args, removal, 'local', view);
   const nextRoute = route === RESULT_TO_DOUBLE_EXIT || relabel ? DOUBLE_EXIT : 'winner';
   const prefix: OutcomeOp[] = [
     ...removal,
@@ -869,7 +923,7 @@ function relabelResult(args: PlanArgs, refresh: OutcomeOp[]) {
   // The projected draw no longer contains the receipts we withdrew.
   // Check the original feed keys before trusting that projection.
   if (args.drawDefinition?.structures?.some((s) => matchUpsOf(s)?.some(hasPositionalReceipts))) return undefined;
-  const removal = withdrawnClaims(args, true);
+  const removal = withdrawnClaims(args, 'loser-only');
   if (!removal?.length) return undefined;
   const swap = swaps.filter(
     (op) =>
@@ -889,7 +943,7 @@ function repeatExit(args: PlanArgs): OutcomePlan | undefined {
   if (!bareResultRequest(result)) return undefined;
   const shape = args.route === 'winner' ? 'direction' : 'local';
   if (repeat.next === repeat.carried) return firstResultProgram(args, [], shape);
-  const removal = withdrawnClaims(args, true);
+  const removal = withdrawnClaims(args, 'loser-only');
   if (!removal?.length) return undefined;
   return replaceLoser(args, removal, shape);
 }
@@ -959,9 +1013,7 @@ function wholeCarry(args: PlanArgs, plan: OutcomePlan): OutcomePlan {
  * the abstentions a whole-call recording answers: an exit, a cascade or a loser seat the planners do not write; a route
  * or a link they do not plan; the client's positional codes; provenance on the matchUp; LEGACY or BRIDGE write mode; a
  * tally the planners do not write (a group's is among the group's own fields, which a recording carries); a TEAM dual
- * or line the planners do not write (a line's result, and the dual it decides, are planned); a draw stored without its edges,
- * which v1 writes first
- * (`edges`: they are among the matchUps the copy's run changed);
+ * or line the planners do not write (a line's result, and the dual it decides, are planned);
  * a stored winner taken away by a call that names none (`winner`: what the correction planner does not plan);
  * a schedule `scheduleOps` does not plan (`schedule`: timeItems, the matchUp's own field);
  * notes the planners do not write (`notes`: a matchUp's own field wherever v1 writes them)
@@ -976,7 +1028,6 @@ const RECORDED_WHOLE = new Set<AbstainReason>([
   'provenance',
   'tallied',
   'team',
-  'edges',
   'winner',
   'schedule',
   'notes',
@@ -1333,6 +1384,33 @@ function firstResultProgram(
   return args.settles?.(ops) ? undefined : { ops, shape };
 }
 
+/** Changing a line under manual scoring neither retallies the dual nor changes what it directed. */
+function manualLinePlan(args: PlanArgs, drawDefinition: DrawDefinition): OutcomePlan {
+  const { request, view, write } = args;
+  const matchUpId = request.matchUpId;
+  const structureId = view.group?.containerStructureId ?? view.targets.source.structureId;
+  if (!write || !view.line || !matchUpId || !structureId) return { abstain: 'route' };
+  const result = ownResultOps(args, write, matchUpId);
+  const { dualMatchUpId, dualRewrite } = view.line;
+  if (result[0].op === 'setMatchUpResult') result[0].manualDualId = dualMatchUpId;
+  const refresh = args.route === APPLY_VALUES || args.route === LINE_SCORE || args.route === 'only-score';
+  if (refresh && dualRewrite.sides) {
+    result.push(
+      { op: 'setSideLineUp', matchUpId: dualMatchUpId, announcedAs: 'ensureSidLineUps', sides: dualRewrite.sides },
+      { op: 'stampUpdatedAt', entity: 'matchUp', id: dualMatchUpId },
+    );
+  }
+  return {
+    ops: [
+      ...scheduleOps(args, matchUpId),
+      ...result,
+      { op: 'stampUpdatedAt', entity: 'structure', id: structureId },
+      { op: 'stampUpdatedAt', entity: 'drawDefinition', id: drawDefinition.drawId },
+    ],
+    shape: 'local',
+  };
+}
+
 /** the call's plan as ops, or the reason it is v1's */
 function planOps(args: PlanArgs): OutcomePlan {
   // a director's single exit beside an unreached seat lands pending, v1's to write
@@ -1341,6 +1419,7 @@ function planOps(args: PlanArgs): OutcomePlan {
   if (typeof reason === 'string') return { abstain: reason };
   const { request, view, drawDefinition } = args;
   if (!drawDefinition) return { abstain: 'no-record' };
+  if (view.line?.autoCalcDisabled) return manualLinePlan(args, drawDefinition);
   // The two-team final has its own detached delivery and pre-read stamp ledger.
   if (view.line?.keepsDualDecision && args.teamLine) return { abstain: 'team' };
   if (view.line?.relabelsDualExit) return lineEndingCarry(args, drawDefinition);
@@ -1354,6 +1433,20 @@ function planOps(args: PlanArgs): OutcomePlan {
   if (reason?.kind === 'linked-relabel') return relabelResult(args, reason.refresh) ?? { abstain: 'exit' };
   if (reason?.kind === 'winner-arrivals')
     return firstResultProgram(args, reason.ops, 'direction') ?? { abstain: 'cascade' };
+  if (reason?.kind === 'qualification') {
+    const { matchUpId } = request;
+    const { structureId } = view.targets.source;
+    if (!matchUpId || !structureId) return { abstain: 'link' };
+    const ops: OutcomeOp[] = [
+      ...scheduleOps(args, matchUpId),
+      ...ownResultOps(args, args.write, matchUpId),
+      ...reason.ops,
+      ...structureStamps(reason.ops, structureId),
+      { op: 'stampUpdatedAt', entity: 'structure', id: structureId },
+      { op: 'stampUpdatedAt', entity: 'drawDefinition', id: drawDefinition.drawId },
+    ];
+    return { shape: args.route === 'winner' ? 'direction' : 'local', ops };
+  }
   const planned = recordedPlanOps(args, drawDefinition, reason);
   // a team an award sends on into a dual that already sides its position takes its line-up there (`quietOnwardLineUps`)
   return view.isTeam && planned.ops

@@ -1,3 +1,5 @@
+import { winnerFeedWidth } from '@Helpers/drawTopology/winnerFeedWidth';
+
 import { HydratedMatchUp } from '@Types/hydrated';
 
 type GetNextRoundMatchUpArgs = {
@@ -19,10 +21,11 @@ export function getNextRoundMatchUp({ structureMatchUps, roundMatchUps, matchUp 
   const nextRoundMatchUps = roundOf((roundNumber as number) + 1);
 
   if (nextRoundMatchUps.length) {
+    const width = winnerFeedWidth(currentRoundMatchUps.length, nextRoundMatchUps.length);
     let nextMatchUp;
-    if (nextRoundMatchUps.length === currentRoundMatchUps.length) {
+    if (width === 1) {
       nextMatchUp = nextRoundMatchUps.find((matchUp) => matchUp.roundPosition === roundPosition);
-    } else if (nextRoundMatchUps.length === currentRoundMatchUps.length / 2) {
+    } else if (width === 2) {
       nextMatchUp = nextRoundMatchUps.find(
         (matchUp) => matchUp.roundPosition === Math.ceil((roundPosition as number) / 2),
       );

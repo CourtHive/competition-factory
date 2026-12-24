@@ -1,4 +1,3 @@
-import { blankScore, SINGLE_EXITS, carriedStatus, indexed, isSettleWrite, sideOf } from './planShared';
 import { producedTarget, producedTargetOps, producedTargetReason } from './producedTarget';
 import { commitAssignedLineUp } from '@Mutate/matchUps/lineUps/commitAssignedLineUp';
 import { firstClassOrExtension } from '@Helpers/extensions/firstClassOrExtension';
@@ -8,6 +7,15 @@ import { keyDirectLoserReceipt } from '@Query/matchUps/exitReceiptSides';
 import { matchUpsOf } from '@Helpers/drawTopology/structureMembers';
 import { releaseWalk } from '../unwindWalk';
 import { walkChain } from './byeChain';
+import {
+  blankScore,
+  SINGLE_EXITS,
+  carriedStatus,
+  indexed,
+  isSettleWrite,
+  sideOf,
+  submittedExitReason,
+} from './planShared';
 import {
   buildCarriedExitProvenance,
   collapseDoubleExitStatus,
@@ -62,6 +70,8 @@ export function convergedReason(
 
 /** RULE 4 where a carrier lands: the matchUp, the carrier's side there, the double exit, and where it produces its exit */
 export type Convergence = {
+  /** Only the incoming carrier's own reason travels to this side. */
+  reason?: string;
   /** The current carry was observed coming directly through this loser link. */
   directLoserSeat?: OutcomeView['targets']['directLoserSeat'];
   matchUpId: string;
@@ -246,6 +256,7 @@ export function convergenceOps(
       matchUpId,
       matchUpStatus,
       removesWinningSide: true,
+      ...(convergence.reason ? { carriedReason: { sideNumber, code: convergence.reason } } : {}),
       // a DOUBLE_WALKOVER says nothing was played, so its score is blanked; a DOUBLE_DEFAULT keeps what stood
       ...(score ? { score, ...(score === blankScore() ? { resetsScore: true as const } : {}) } : {}),
     },
@@ -295,7 +306,7 @@ export function convergedOps(
   if (!convergence) return [];
   const ops = convergenceOps(
     view,
-    { ...convergence, directLoserSeat: view.targets.directLoserSeat },
+    { ...convergence, directLoserSeat: view.targets.directLoserSeat, reason: submittedExitReason(request, write) },
     carried,
     request.matchUpId,
     write.matchUpStatus as MatchUpStatusUnion,

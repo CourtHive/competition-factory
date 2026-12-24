@@ -53,18 +53,43 @@ export const feedsOnStandings = (view: OutcomeView): boolean =>
   !!view.draw.winRatio &&
   !(view.draw.standsAlone && !view.isTeam && !view.line && !view.matchUpTieId && !view.existing.collectionId);
 
-/**
- * The reasons a call submits are written with its result (`resultOps`), wherever the rest of the call is planned.
- * Not where the result is an exit and a loser link leaves the matchUp: a side's reason can travel with the exit it
- * explains.
- */
-export const plansSubmittedReasons = (request: OutcomeRequest, view: OutcomeView): boolean =>
-  !!request.statusReasons?.input.submitted &&
-  !(
-    request.statusReasons.input.submitted.sideStatusCodes &&
-    isAnyExit(request.matchUpStatus) &&
-    (view.targets.loserMatchUpId || view.targets.loserLink)
-  );
+/** An exit reason belongs to its side. Only an actual loser carrying
+ * that exit can take the reason to another match. */
+export function plansSubmittedReasons(request: OutcomeRequest, view: OutcomeView, direction?: DirectionPlan): boolean {
+  const submitted = request.statusReasons?.input.submitted;
+  if (!submitted) return false;
+  if (!submitted.sideStatusCodes || !isAnyExit(request.matchUpStatus)) return true;
+  if (!view.targets.loserMatchUpId && !view.targets.loserLink) return true;
+  const { existing } = view;
+  if (
+    view.isTeam ||
+    view.line ||
+    view.group ||
+    existing.matchUpStatus !== TO_BE_PLAYED ||
+    existing.winningSide ||
+    existing.hasSideExitProvenance ||
+    existing.carriedExit ||
+    existing.scoreHasValue
+  )
+    return false;
+  // A BYE relaying another side's exit can bring two earlier reasons together.
+  // That requires both input receipts, not the source's submitted codes.
+  if (isDoubleExit(request.matchUpStatus)) {
+    const target = indexed(view, view.targets.loserMatchUpId);
+    if (target?.matchUpStatus === BYE) {
+      const next = indexed(view, target.winnerMatchUpId);
+      if (target.sideExitProvenance || next?.sideStatusCodes) return false;
+    }
+  }
+  // Both finalists go to one receiver. Its need for a rematch is decided by their loss counts.
+  if (direction?.decider || isDoubleExit(request.matchUpStatus) || !propagatesSingleExit(request)) return true;
+  const loser = direction?.loser;
+  return !!loser && (!loser.arrives || !!loser.exit || !!loser.converged);
+}
+
+export function submittedExitReason(request: OutcomeRequest, { winningSide }: MatchUpWrite): string | undefined {
+  return winningSide ? request.statusReasons?.input.submitted?.sideStatusCodes?.[3 - winningSide] : undefined;
+}
 
 export const LOCAL_ROUTES = new Set<Route>(['clear', CLEAR_SCORE, REMOVE_DIRECTED, 'only-score']);
 /** the statuses written where the matchUp stands, sending nobody on: COMPLETED only where the write has no winner */
@@ -323,6 +348,7 @@ function waitingLoserArrival(view: OutcomeView, entry: HydratedMatchUp, drawPosi
   const origins = Object.values(entry.sideExitProvenance ?? {});
   if (origins.length !== 1 || origins[0]?.matchUpStatus !== entry.matchUpStatus) return undefined;
   if (isDoubleExit(origins[0].previousMatchUpStatus)) return undefined;
+  if (view.isTeam && !entry.sideExitProvenance?.[opposite.sideNumber]) return undefined;
   const standing = positions.includes(drawPosition) ? positions : [others[0], drawPosition].sort((a, b) => a - b);
   const award = {
     entry,
@@ -357,20 +383,15 @@ export function producedLoserArrival(
   | undefined {
   const { targets, existing } = view;
   const { loserMatchUpId, loserTargetDrawPosition: drawPosition, loserTargetSeat: seat } = targets;
-  if (
-    view.isTeam ||
-    !loser?.arrives ||
-    loser.exit ||
-    loser.converged ||
-    loser.carriedPast ||
-    loser.bye ||
-    loser.withdrawn
-  )
+  if (!loser?.arrives || loser.exit || loser.converged || loser.carriedPast || loser.bye || loser.withdrawn)
     return undefined;
   if (isDoubleExit(existing.matchUpStatus) || targets.loserLink?.linkCondition) return undefined;
   const entry = indexed(view, loserMatchUpId);
   if (!entry || !drawPosition || !seat?.free || seat.opponentBye) return undefined;
+  // A TEAM award requires the waiting participant and their receipt.
+  // A vacant seat left by a double exit cannot supply either.
   if (seat.opponentHeld) return waitingLoserArrival(view, entry, drawPosition);
+  if (view.isTeam) return undefined;
   if (entry.matchUpStatus !== WALKOVER && entry.matchUpStatus !== DEFAULTED) return undefined;
   if (entry.winningSide || !scoreless(entry) || holdsReasons(entry)) return undefined;
   if (entry.sides?.some((side) => side.bye)) return undefined;

@@ -1701,9 +1701,13 @@ every line is played is itself drawn. The line directs nothing, so
 nothing is taken back from the next dual, and a correction is neither a re-entered nor a changed winner. v1 clears it through `removeDirectedParticipants`, which returns no
 `tieMatchUpResult`, and neither does v2 (`dualTally.unreturned`). In a round robin the group is tallied with the line
 as the call leaves it: a call that brings no score and blanks none leaves the line the score it holds (a winner named
-again, alone), and its games and sets are counted (`writtenLine`'s `kept`). A line of a dual scored manually
-(auto-calc off) stays v1's, and its removal there is `attemptToModifyScore`'s write, not a removal's: nothing is taken
-back and the line keeps its score unless the call brings one, which is what `planWrite` states for the differential.
+again, alone), and its games and sets are counted (`writtenLine`'s `kept`).
+
+**A line under a manually scored dual** can be entered, corrected or cleared without changing the dual's
+score, winner or advancement. The planner writes the line and its order of finish. Where the call refreshes
+the dual's two sides, `setSideLineUp` carries both line-ups and the dual receives its usual stamp and notice.
+A clear skips that refresh. The `only-score` and `apply-values` routes return the existing manual score in
+`tieMatchUpResult`. A later request to enable automatic scoring still takes its decision from the lines.
 
 **A dual's own call that disables or enables auto-calc** writes `disableAutoCalc` on the dual, or removes it, as v1's
 `handleTeamAutoCalc` does (through `setFirstClassOrExtension`, a field of the dual's `setMatchUpResult`). Enabling also
@@ -1721,7 +1725,6 @@ Not planned (each is read off v1's whole write: "Recorded calls: round robin gro
   a scoring policy's process codes (v1 writes the codes on the line, `exitReason`);
 - a removal that leaves the dual holding no line's result: `updateTieMatchUpScore` removes the dual's score, and its
   tieFormat where it equals the inherited one;
-- auto-calc off;
 - a line on a dual decided by its own exit or call that keeps its winner, its lines projecting none (§ 1, A TEAM line on a decided dual);
 - a line given a winner whose own sides do not both hold a participant (no line-up assigned): v1 refuses it
   `ERR_MISSING_ASSIGNMENTS` before any write (`directParticipants`, `attemptToModifyScore`'s `validToScore`, which lets

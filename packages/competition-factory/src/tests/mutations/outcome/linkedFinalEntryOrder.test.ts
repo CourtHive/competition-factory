@@ -1,6 +1,7 @@
 import { matchUpsOf, positionAssignmentsOf } from '@Helpers/drawTopology/structureMembers';
 import { clear, draw, drawId, frozenInstant, snapshot } from './clearRecord';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import * as recording from '@Mutate/matchUps/outcome/plan/recordedCall';
 import { storedRecord } from '@Tests/testHarness/outcome/objectGraph';
 import * as decision from '@Mutate/matchUps/outcome/decide';
 import { defined } from '@Tests/helpers/defined';
@@ -156,7 +157,9 @@ describe.each(['normal', 'previous'])('a late BYE crosses a winner link on the %
               const omitted = state();
               restore(full);
               expect(offered(id)).toBe(true);
+              const record = path === 'normal' ? vi.spyOn(recording, 'recordWholeCall').mockClear() : undefined;
               write(id, true);
+              if (record) expect(record).not.toHaveBeenCalled();
               expect(state().play).toStrictEqual(omitted.play);
               write(id);
               const reentered = state();
