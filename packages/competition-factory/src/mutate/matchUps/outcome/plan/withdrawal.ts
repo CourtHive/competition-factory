@@ -185,7 +185,10 @@ function followClaim(state: Withdrawal, feed: Branch) {
   // When the arrival makes a pair of BYEs, the position already reserved
   // in the next round becomes the advancing BYE. Remove only the old award.
   if (position && !linked && !feed.reserved) {
-    if (from.matchUpId !== state.pairedBye) loss.positions.add(position);
+    // A BYE can retain the advancing position only inside its own
+    // structure. Across a winner link the position belongs to the
+    // returning player and must leave with that player.
+    if (from.matchUpId !== state.pairedBye || from.structureId !== match.structureId) loss.positions.add(position);
     else if (match.matchUpStatus === BYE) state.pairedBye = id;
   }
   if (previous) return true;

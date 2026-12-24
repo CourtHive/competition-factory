@@ -740,19 +740,13 @@ function projectAssignment(projection: Projection, feed: Feed): boolean {
   return true;
 }
 
-// A double exit can complete the BYE chain that brings a losing player
-// back to the Main winner. Both entry and correction use the Main positions.
-function returningLoser({ before, source, view }: Projection, feed: Feed) {
+// A carried exit can reach the final before or after the opposite
+// double exit. Its player returns on their own position in this structure.
+function returningLoser({ before }: Projection, feed: Feed) {
   if (!feed.originId || !feedsDecider(feed.match)) return false;
   if (before?.repeatedCarry || (before?.drawType === DOUBLE_ELIMINATION && isDoubleExit(before.existing.matchUpStatus)))
     return true;
-  return (
-    view.drawType === DOUBLE_ELIMINATION &&
-    isDoubleExit(source.previous) &&
-    feed.claim.kind === 'exit' &&
-    !!feed.claim.participantId &&
-    feed.feeder.structureId !== feed.match.structureId
-  );
+  return feed.claim.kind === 'exit' && !!feed.claim.participantId && feed.feeder.structureId !== feed.match.structureId;
 }
 
 function receipt(projection: Projection, { feed, positions, side }: Receiver) {
