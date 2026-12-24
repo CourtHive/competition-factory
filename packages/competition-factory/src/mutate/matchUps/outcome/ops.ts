@@ -1,3 +1,4 @@
+import { clearResult, omitUnsetLineUps, omitUnsetResultFields, removeResult } from '@Mutate/matchUps/score/clearResult';
 import { writeAssignmentResults } from '@Mutate/drawDefinitions/matchUpGovernor/updateAssignmentParticipantResults';
 import { dropStaleStatusReasons, writeStatusReasons } from '@Mutate/matchUps/matchUpStatus/sideStatusCodes';
 import { matchUpsOf, positionAssignmentsOf, structuresOf } from '@Helpers/drawTopology/structureMembers';
@@ -5,17 +6,16 @@ import { setMatchUpDrawPositions } from '@Mutate/matchUps/drawPositions/setMatch
 import { deleteScheduleAttributes } from '@Mutate/matchUps/schedule/deleteScheduleAttributes';
 import { exchangeMatchUpPositions } from '@Mutate/matchUps/drawPositions/swapWinnerLoser';
 import type { CallStatusReasons } from '@Mutate/matchUps/matchUpStatus/sideStatusCodes';
-import { clearResult, omitUnsetLineUps, omitUnsetResultFields, removeResult } from '@Mutate/matchUps/score/clearResult';
-import { dropInheritedTieFormat } from '@Mutate/matchUps/score/inheritsTieFormat';
-import { isClearOutcome } from '@Query/matchUp/isClearOutcome';
-import { omitDerivedScore } from './noScoreSubmitted';
 import { setFirstClassOrExtension } from '@Mutate/extensions/setFirstClassOrExtension';
 import { commitAssignedLineUp } from '@Mutate/matchUps/lineUps/commitAssignedLineUp';
 import { getSeatedSideNumber } from '@Mutate/matchUps/lineUps/getSeatedSideNumber';
+import { dropInheritedTieFormat } from '@Mutate/matchUps/score/inheritsTieFormat';
 import { dropLegacyStatusCodes } from '@Helpers/drawTopology/legacyStatusCodes';
+import { isClearOutcome } from '@Query/matchUp/isClearOutcome';
 import { getCapturedStamps } from '@Global/state/globalState';
 import { plannedProvenanceRefusal } from './provenanceWrite';
 import { isDrawPosition } from '@Validators/isDrawPosition';
+import { omitDerivedScore } from './noScoreSubmitted';
 import { isAnyExit } from '@Validators/isExit';
 import { cloneData } from '@Tools/cloneState';
 import { nowIso } from '@Tools/clock';
@@ -98,6 +98,8 @@ export type OutcomeOp =
       replaysCarriedExit?: true;
       /** The unlinked qualifying-final removal returns an own undefined qualifierRemoved field. */
       returnsQualifierRemoved?: true;
+      /** The line returns the existing manual score on routes that report the dual. */
+      manualDualId?: string;
       /** A relabel first withdraws the existing carry, clearing provenance, codes and winner before re-entry. */
       withdrawsCarry?: true;
       matchUpId: string;
@@ -416,6 +418,14 @@ export type OutcomeOp =
       participantResults: { [participantId: string]: TallyResult };
       /** an ad hoc roster stored before 8.0.0: the shaped list the structure takes before its tallies are written */
       roster?: PositionAssignment[];
+    }
+  | {
+      op: 'setSideLineUp';
+      /** Refresh both sides from the line-ups without writing a dual result. */
+      matchUpId: string;
+      announcedAs: 'ensureSidLineUps';
+      sides: unknown[];
+      quiet?: true;
     }
   | {
       op: 'setSideLineUp';
@@ -973,6 +983,10 @@ function foldSideLineUp(
 ): Folded {
   const matchUp = matchUps.get(op.matchUpId);
   if (!matchUp) return { error: `setSideLineUp: no matchUp ${op.matchUpId}` };
+  if (op.announcedAs === 'ensureSidLineUps') {
+    matchUp.sides = structuredClone(op.sides) as MatchUp['sides'];
+    return {};
+  }
   if (op.clearsLineUp) {
     const target = matchUp.sides?.find((side) => side.sideNumber === op.sideNumber);
     if (target) delete target.lineUp;

@@ -80,7 +80,7 @@ export function lineExitReason(view: OutcomeView, write?: MatchUpWrite): Abstain
  * it a re-entered or changed winner). A line that un-decides its dual (`line-score`) is planned with the dual's own
  * removal (`undecidingLineOps`). Stay v1's: a removal or correction that un-decides its dual by its own route, a removal
  * that leaves the dual holding no result (`updateTieMatchUpScore` removes its score and an inherited tieFormat), a
- * REPORTED score, and auto-calc off. A line in a round robin takes its dual's group tally (`groupTally`), and one that
+ * REPORTED score. A line in a round robin takes its dual's group tally (`groupTally`), and one that
  * ends level there is planned as any other line's result (`entersDrawnResult`).
  */
 export function teamReason({
@@ -106,6 +106,13 @@ export function teamReason({
   const { line, existing } = view;
   // a line's result with a winner, or its double exit (written as it stands, `only-score`, its dual tallied without it)
   if (!line || view.isTeam) return 'team';
+  // A manually scored dual keeps its decision even when the lines would name the other side.
+  if (line.autoCalcDisabled) {
+    if (request.flags.disableAutoCalc === false || request.flags.enableAutoCalc || dual) return 'team';
+    if (route === 'winner' || route === REMOVE_DIRECTED) return lineValidToScore(view, request) ? undefined : 'team';
+    if (route === CLEAR_SCORE) return undefined;
+    return route === LINE_SCORE || route === APPLY_VALUES || route === 'only-score' ? undefined : 'team';
+  }
   // a line's result removed, or a line cleared: v1 clears it and re-reads its dual's tally (`removeDirectedParticipants`)
   const removing = route === REMOVE_DIRECTED || route === CLEAR_SCORE;
   // a line that un-decides its dual: the dual's own removal is planned with it (`undecidingLineOps`)
@@ -117,7 +124,7 @@ export function teamReason({
   const correcting = (route === 'winner' || undeciding) && !!existing.winningSide;
   if (!removing && !correcting && !undeciding && (existing.matchUpStatus !== TO_BE_PLAYED || existing.winningSide))
     return 'team';
-  if (line.autoCalcDisabled || line.dualRewrite.scoreReported || !line.projectedScore) return 'team';
+  if (line.dualRewrite.scoreReported || !line.projectedScore) return 'team';
   if (reDirectsOrUnwinds(view, { removing, correcting })) return 'team';
   // a line given a winner whose own sides do not both hold a participant (no line-up assigned): v1 refuses it before
   // its first write (`directParticipants` → `attemptToModifyScore`'s `validToScore`, MISSING_ASSIGNMENTS)
