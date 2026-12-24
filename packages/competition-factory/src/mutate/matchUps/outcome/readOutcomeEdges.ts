@@ -1,4 +1,5 @@
 import { indexedRound, indexedStructure, type TargetIndex } from '@Query/matchUp/targetIndex';
+import { winnerFeedWidth } from '@Helpers/drawTopology/winnerFeedWidth';
 import { traversesByRound } from '@Helpers/drawTopology/linkTraversal';
 import { isAdHoc } from '@Query/drawDefinition/isAdHoc';
 
@@ -64,9 +65,9 @@ function uncertainFeed(read: Read, source: HydratedMatchUp) {
   if (!agrees(links.winner, winner)) return 'Winner link has no unique receiver';
   if (!agrees(links.loser, loser)) return 'Loser link has no unique receiver';
   if (!winner && !links.winner) {
-    const rounds = targetIndex.roundsByStructureId.get(structureId);
-    const later = [...(rounds?.keys() ?? [])].some((round) => (round ?? 0) > (roundNumber ?? 0));
-    if (later) return 'Cannot identify the next round match';
+    const current = indexedRound(targetIndex, structureId, roundNumber);
+    const next = indexedRound(targetIndex, structureId, (roundNumber ?? 0) + 1);
+    if (winnerFeedWidth(current.length, next.length)) return 'Cannot identify the next round match';
   }
   if ((winner || loser) && !uniquePosition(targetIndex, source)) return 'Cannot identify the feeder position';
   if (winner && !uniquePosition(targetIndex, winner)) return 'Ambiguous winner position';

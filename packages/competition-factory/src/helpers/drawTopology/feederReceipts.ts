@@ -1,5 +1,6 @@
 import { COMPLETED, DEFAULTED, RETIRED, WALKOVER } from '@Constants/matchUpStatusConstants';
 import { matchUpsOf, structuresOf } from './structureMembers';
+import { winnerFeedWidth } from './winnerFeedWidth';
 
 import type { DrawDefinition, MatchUp, SideExitProvenance, Structure } from '@Types/tournamentTypes';
 import type { HydratedMatchUp } from '@Types/hydrated';
@@ -249,8 +250,8 @@ function winnerFeeders(target: HydratedMatchUp, members?: MatchUp[]) {
   const receiving = members.filter((m) => m.roundNumber === roundNumber);
   const previous = members.filter((m) => m.roundNumber === roundNumber - 1);
   if (receiving.filter((m) => m.roundPosition === roundPosition).length !== 1) return;
-  const width = feedRound ? 1 : 2;
-  if (previous.length !== receiving.length * width) return;
+  const width = winnerFeedWidth(previous.length, receiving.length);
+  if (width !== (feedRound ? 1 : 2)) return;
   const feeders = previous.filter((m) => m.roundPosition && Math.ceil(m.roundPosition / width) === roundPosition);
   if (feeders.length !== width || feeders.some((m) => m.winnerMatchUpId)) return;
   return feeders;
