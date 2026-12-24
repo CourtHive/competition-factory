@@ -78,6 +78,11 @@ function play(cell: MatrixCell, policy: any, strip: boolean) {
       matchUpId: target.matchUpId,
       drawId,
     });
+    // No result in the sequence should fill the optional target IDs.
+    if (strip) {
+      const { drawDefinition } = tournamentEngine.getEvent({ drawId });
+      expect(hasStoredGoesTo({ drawDefinition })).toBe(false);
+    }
     if (!result.success) {
       skip.add(target.matchUpId);
       refusals.push(result.error?.code);
@@ -115,8 +120,7 @@ it.each([
       // CONTROL: there were edges, they were deleted, and the play was not empty
       expect(bare.stripped).toBeGreaterThan(0);
       expect(intact.signature.length).toBeGreaterThan(0);
-      // the first score stores them again, and they stay
-      expect(hasStoredGoesTo({ drawDefinition: bare.drawDefinition })).toEqual(true);
+      expect(hasStoredGoesTo({ drawDefinition: bare.drawDefinition })).toBe(false);
 
       const moved = intact.signature.filter((line, index) => line !== bare.signature[index]);
       if (moved.length || intact.refusals.join() !== bare.refusals.join()) {
@@ -128,17 +132,7 @@ it.each([
   180_000,
 );
 
-/**
- * A REFUSED CALL STORES NONE OF THE MISSING EDGES.
- *
- * A refused call does not store a draw's missing edges, and v1 no longer does so. A case of the broader rule:
- * in setMatchUpStatus nothing is changed if an error is returned.
- *
- * v1 writes a draw's missing edges once, before anything is decided on them (#5086), because the cascade decides on
- * the STORED ids. What that write touched is held, and written back on any error the call returns, so a refusal
- * leaves the record exactly as it was, edges included. A call that succeeds keeps them, and the draw stores its edges
- * from then on. Asked through every engine entry that reaches `setMatchUpStatus`.
- */
+/** A refusal leaves the draw untouched, including absent target IDs. */
 describe('a call that is refused stores none of the missing edges', () => {
   const NINE_ALL = { winningSide: 1, score: { sets: [{ side1Score: 9, side2Score: 9 }] } };
 
@@ -182,7 +176,7 @@ describe('a call that is refused stores none of the missing edges', () => {
     expect(stored.score?.sets ?? []).toEqual([]);
     expect(recordNow()).toEqual(before);
 
-    // POSITIVE CONTROL: the same matchUp scored as it can be scored stores the edges, and they stay
+    // A valid result advances the winner without populating missing target IDs.
     const { outcome } = mocksEngine.generateOutcomeFromScoreString({ scoreString: '6-1 6-1', winningSide: 1 });
     result = tournamentEngine.setMatchUpStatus({
       outcome,
@@ -190,7 +184,7 @@ describe('a call that is refused stores none of the missing edges', () => {
       drawId: 'refused',
     });
     expect(result.success).toEqual(true);
-    expect(storesEdges()).toEqual(true);
+    expect(storesEdges()).toEqual(false);
   });
 
   for (const rollbackOnError of [true, false]) {

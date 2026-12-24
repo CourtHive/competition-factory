@@ -50,7 +50,7 @@ vi.mock('@Mutate/matchUps/matchUpStatus/setMatchUpState', async (importOriginal)
 });
 
 /** Outside an engine a native write may share one instant across all of its stamps.
- * A stored draw missing its edges is a control for the independent edges guard. */
+ * The same rule applies when the planner reads missing target IDs from the structure. */
 const EPOCH = Date.parse('2026-11-17T00:00:00.000Z');
 const FIXED = '2026-11-01T00:00:00.000Z';
 
@@ -62,7 +62,7 @@ type Row = {
   scope?: Scope;
   /** a TEAM draw's line-ups are generated, so its lines can be scored */
   lineUps?: boolean;
-  /** the draw is stored without its edges, which v1 writes first (`recordedEdgesCall.test.ts`) */
+  /** the draw is stored without its optional target IDs */
   edgeless?: boolean;
 };
 
@@ -251,6 +251,7 @@ function direct(
     record: canonicalJson(roots),
     // which objects are one object, the call's result among them (it can hold objects of the record)
     graph: objectGraph(withoutStamps([toBePlayed.score, roots, result])),
+    roots,
   };
 }
 
@@ -282,28 +283,38 @@ describe('an uncaptured clock is independent of native admission', () => {
   it.each(ROWS)('%s', (_label, row) => {
     const fixture = prepare(row);
     const scope = row.scope;
-    const live = vi.spyOn(decision, 'decideOutcomeV2').mockReturnValue({});
+    const ordinary = row.edgeless ? prepare({ ...row, edgeless: false }) : undefined;
+    const live = ordinary ? undefined : vi.spyOn(decision, 'decideOutcomeV2').mockReturnValue({});
     const referenceDouble = row.step.outcome?.matchUpStatus === DOUBLE_WALKOVER;
-    const reference = direct(fixture, { scope, constant: true, referenceDouble });
-    live.mockRestore();
+    const reference = direct(ordinary ?? fixture, { scope, constant: true, referenceDouble });
+    live?.mockRestore();
     expect(reference.result.success).toBe(true);
-    expect(reference.v1Writes).toBeGreaterThan(0);
+    if (ordinary) expect(reference.v1Writes).toBe(0);
+    else expect(reference.v1Writes).toBeGreaterThan(0);
 
     const record = vi.spyOn(recording, 'recordWholeCall');
     const native = direct(fixture, { scope, constant: true });
     expect(native.thrown).toBeUndefined();
     expect(native.v1Writes).toBe(0);
     expect(native.result).toEqual(reference.result);
-    expect(withoutStamps(JSON.parse(native.record))).toEqual(withoutStamps(JSON.parse(reference.record)));
-    expect(native.graph).toEqual(reference.graph);
-    // Initialising absent edges still needs the recorder.
-    const recorded = row.edgeless;
-    expect(record).toHaveBeenCalledTimes(recorded ? 1 : 0);
+    // Compare the intact drawing without its optional target IDs.
+    const expected = withoutStamps([toBePlayed.score, reference.roots, reference.result] as const);
+    if (row.edgeless) {
+      for (const structure of expected[1].events![0].drawDefinitions![0].structures!) {
+        for (const match of matchUpsOf(structure) ?? []) {
+          delete match.winnerMatchUpId;
+          delete match.loserMatchUpId;
+        }
+      }
+    }
+    expect(withoutStamps(JSON.parse(native.record))).toEqual(JSON.parse(canonicalJson(expected[1])));
+    expect(native.graph).toEqual(objectGraph(expected));
+    expect(record).not.toHaveBeenCalled();
     const ticking = direct(fixture, { scope });
     expect(ticking.result).toEqual(native.result);
     expect(ticking.v1Writes).toBe(0);
     if (scope === 'no-ledger') expect(ticking.reads).toBe(0);
-    else if (recorded) expect(ticking.reads).toBe(reference.reads);
+    else if (ordinary) expect(ticking.reads).toBe(reference.reads);
     else expect(ticking.reads).toBe(1);
   });
 });

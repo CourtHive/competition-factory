@@ -246,6 +246,7 @@ export function createWorkingView({
         if (!affected.has(matchUp.matchUpId)) continue;
         const index = indexOf.get(matchUp.matchUpId);
         if (index === undefined) continue;
+        retainTargets(matchUp, base[index]);
         inContextDrawMatchUps[index] = matchUp;
         work.rederived += 1;
       }
@@ -253,4 +254,10 @@ export function createWorkingView({
     },
   };
   return view;
+}
+
+// A reindexed record still needs the target IDs inferred from round positions on the private projection.
+function retainTargets(matchUp: HydratedMatchUp, source: HydratedMatchUp) {
+  if (!matchUp.winnerMatchUpId && source.winnerMatchUpId) matchUp.winnerMatchUpId = source.winnerMatchUpId;
+  if (!matchUp.loserMatchUpId && source.loserMatchUpId) matchUp.loserMatchUpId = source.loserMatchUpId;
 }

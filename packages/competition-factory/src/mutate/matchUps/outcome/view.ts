@@ -57,6 +57,7 @@ import { isLucky } from '@Query/drawDefinition/isLucky';
 import { isAdHoc } from '@Query/drawDefinition/isAdHoc';
 import { findStructure } from '@Acquire/findStructure';
 import { canonicalJson } from '@Tools/canonicalJson';
+import { unreadableFeed } from './readOutcomeEdges';
 import { isObject } from '@Tools/objects';
 import { holdsReasons } from './reasons';
 import { overlap } from '@Tools/arrays';
@@ -1815,33 +1816,17 @@ export function buildOutcomeView(args: BuildViewArgs): OutcomeView {
   if (!drawDefinition || !request.matchUpId) return empty;
 
   const matchUpsMap = args.matchUpsMap ?? getMatchUpsMap({ drawDefinition });
-  const { inContextDrawMatchUps, structural } = drawToDecideOn({ ...args, drawDefinition }, matchUpsMap);
+  const { inContextDrawMatchUps: base, structural } = drawToDecideOn({ ...args, drawDefinition }, matchUpsMap);
+  const { inContextDrawMatchUps, storesEdges, storedView, derived, goesTo } = decisionIndex(
+    drawDefinition,
+    matchUpsMap,
+    base,
+  );
   const matchUp = matchUpsMap.drawMatchUps.find((m) => m.matchUpId === request.matchUpId);
   const inContextMatchUp = inContextDrawMatchUps?.find((m) => m.matchUpId === request.matchUpId);
   if (!matchUp || !inContextDrawMatchUps) return empty;
-  // A DRAW STORED WITHOUT ITS EDGES: v1 writes them before it decides anything (`ensureGoesTo`, onto its view too),
-  // and its guards read `winnerMatchUpId` on that view (`relabelLoserExit`). The view takes the same edges onto its own
-  // copy and writes nothing. A draw the factory generated stores them, and pays only the `hasStoredGoesTo` walk.
-  // `hasPropagatedExitDownstream` (§ 2 row 10) reads `loserMatchUpId` off the STORED matchUps, so on such a draw it is
-  // handed an overlay of the stored map carrying the derived edges (review of #5741); the stored objects are not touched.
-  const goesTo = hasStoredGoesTo({ drawDefinition })
-    ? undefined
-    : addGoesTo({ inContextDrawMatchUps, drawDefinition, matchUpsMap, inContextOnly: true }).goesToMap;
-  const storedView = goesTo
-    ? {
-        ...matchUpsMap,
-        drawMatchUps: matchUpsMap.drawMatchUps.map((stored) => ({
-          ...stored,
-          winnerMatchUpId: stored.winnerMatchUpId ?? goesTo.winnerMatchUpIds[stored.matchUpId],
-          loserMatchUpId: stored.loserMatchUpId ?? goesTo.loserMatchUpIds[stored.matchUpId],
-        })),
-      }
-    : matchUpsMap;
-  const draw: DrawContext = {
-    inContextDrawMatchUps,
-    drawDefinition,
-    targetIndex: buildTargetIndex(inContextDrawMatchUps),
-  };
+  const targetIndex = buildTargetIndex(inContextDrawMatchUps);
+  const draw: DrawContext = { inContextDrawMatchUps, drawDefinition, targetIndex };
 
   const { structure } = findStructure({ drawDefinition, structureId: inContextMatchUp?.structureId });
   const isTeam = isMatchUpEventType(TEAM)(matchUp.matchUpType);
@@ -1891,9 +1876,11 @@ export function buildOutcomeView(args: BuildViewArgs): OutcomeView {
   };
   // and a malformed link anywhere in the draw, which the cascade could otherwise meet only after it had written
   const malformed = targets.error ? targets : getMalformedRoundLink(drawDefinition);
-  const unreadableLink = malformed?.error
-    ? { error: malformed.error, info: malformed.info, context: malformed.context }
-    : undefined;
+  const invalid = malformed?.error ? malformed : derived;
+  const unreadableLink = invalid?.error
+    ? { error: invalid.error, info: invalid.info, context: invalid.context }
+    : goesTo &&
+      unreadableFeed(matchUpTieId ?? request.matchUpId, drawDefinition, targetIndex, matchUpsMap.drawMatchUps, goesTo);
   const propagatedExitStands = !unreadableLink && !!hasPropagatedExitDownstream(drawView);
   const activeDownstream = !!targets.activeDownstream;
 
@@ -2236,8 +2223,7 @@ export function buildOutcomeView(args: BuildViewArgs): OutcomeView {
       luckyBased: isLuckyBasedDraw(drawDefinition?.drawType),
       // v1 propagates a BYE into a first-match feed a loser can no longer reach (`propagateUnfillableLoserBye`), set
       // going by a winner filling the round that feeds it
-      // v1 writes a draw's missing edges before deciding (`ensureGoesTo`): edge repair is v2's `setEdges`
-      storesEdges: !goesTo,
+      storesEdges,
       isAdHoc: !!isAdHoc({ structure }),
       perMatchUpCompetition:
         getCompetitionPolicy({ tournamentRecord, drawDefinition, event }).competitionPolicy?.processingGranularity ===
@@ -2521,4 +2507,27 @@ function lineDualRewrite(
     ...rewrite,
     ...initialEmptyDualTally({ ...args, request, projectedWinningSide }),
   };
+}
+
+function decisionIndex(drawDefinition: DrawDefinition, matchUpsMap: MatchUpsMap, base?: HydratedMatchUp[]) {
+  const storesEdges = hasStoredGoesTo({ drawDefinition });
+  // A caller may supply the index. Keep derived IDs local to this decision.
+  const inContextDrawMatchUps = storesEdges ? base : base?.map((entry) => ({ ...entry }));
+  // Row 10 reads the stored map. Give it the same relationships the planner reads on the private index.
+  const derived =
+    storesEdges || !inContextDrawMatchUps
+      ? undefined
+      : addGoesTo({ inContextDrawMatchUps, drawDefinition, matchUpsMap, inContextOnly: true });
+  const goesTo = derived?.goesToMap;
+  const storedView = goesTo
+    ? {
+        ...matchUpsMap,
+        drawMatchUps: matchUpsMap.drawMatchUps.map((stored) => ({
+          ...stored,
+          winnerMatchUpId: stored.winnerMatchUpId ?? goesTo.winnerMatchUpIds[stored.matchUpId],
+          loserMatchUpId: stored.loserMatchUpId ?? goesTo.loserMatchUpIds[stored.matchUpId],
+        })),
+      }
+    : matchUpsMap;
+  return { inContextDrawMatchUps, storesEdges, storedView, derived, goesTo };
 }

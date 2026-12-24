@@ -279,7 +279,6 @@ function abstainReason(args: PlanArgs): AbstainReason | ArrivalProgram | SeatObl
   const { request, view, write, direction } = args;
   const team = teamReason(args);
   if (team) return team;
-  if (!view.draw.storesEdges) return 'edges';
   const converted = convertedShapeReason(args);
   if (converted) return converted;
   if (scheduleReason(args)) return 'schedule';
@@ -960,9 +959,7 @@ function wholeCarry(args: PlanArgs, plan: OutcomePlan): OutcomePlan {
  * the abstentions a whole-call recording answers: an exit, a cascade or a loser seat the planners do not write; a route
  * or a link they do not plan; the client's positional codes; provenance on the matchUp; LEGACY or BRIDGE write mode; a
  * tally the planners do not write (a group's is among the group's own fields, which a recording carries); a TEAM dual
- * or line the planners do not write (a line's result, and the dual it decides, are planned); a draw stored without its edges,
- * which v1 writes first
- * (`edges`: they are among the matchUps the copy's run changed);
+ * or line the planners do not write (a line's result, and the dual it decides, are planned);
  * a stored winner taken away by a call that names none (`winner`: what the correction planner does not plan);
  * a schedule `scheduleOps` does not plan (`schedule`: timeItems, the matchUp's own field);
  * notes the planners do not write (`notes`: a matchUp's own field wherever v1 writes them)
@@ -977,7 +974,6 @@ const RECORDED_WHOLE = new Set<AbstainReason>([
   'provenance',
   'tallied',
   'team',
-  'edges',
   'winner',
   'schedule',
   'notes',
