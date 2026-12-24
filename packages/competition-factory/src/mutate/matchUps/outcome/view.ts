@@ -627,9 +627,9 @@ export function unwindLoserSeats(
       loserSeat: entry.loserMatchUpId ? loserSeatOf(draw, entry.matchUpId) : undefined,
     });
   }
-  // A Backdraw clear can reach the Main final over its winner link, then the Decider over both links.
+  // A clear or correction can reach a closed final over its winner link, then the Decider over both links.
   if (
-    request.matchUpStatus === TO_BE_PLAYED &&
+    (request.matchUpStatus === TO_BE_PLAYED || isDoubleExit(entry?.matchUpStatus)) &&
     entry?.winnerMatchUpId &&
     entry.winnerMatchUpId === entry.loserMatchUpId
   ) {

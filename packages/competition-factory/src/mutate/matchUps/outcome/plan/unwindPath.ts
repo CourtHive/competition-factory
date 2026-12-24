@@ -6,6 +6,7 @@ import { isDoubleExit, isExit } from '@Validators/isExit';
 import { retractStandingAward } from './standingAward';
 import { liveWinnerAward } from './awardedWinner';
 import { producedTarget } from './producedTarget';
+import { pendingFinal } from '../pendingFinal';
 import { unwindWalk } from '../unwindWalk';
 import { holdsReasons } from '../reasons';
 import {
@@ -368,13 +369,29 @@ function unwoundLevels(
   for (const index of order) {
     const level = seats[index];
     if (level?.matchUpId !== path[index]) return undefined;
-    if (pendingRemovals.has(path[index])) {
+    // Neither the winner nor the loser link of a waiting final sent anything.
+    const terminal = index === path.length - 1 && level.loserSeat;
+    if (
+      pendingRemovals.has(path[index]) ||
+      (terminal && pendingFinal(indexed(view, level.matchUpId), indexed(view, terminal.matchUpId)))
+    ) {
       seatOpsAt.set(index, []);
       continue;
     }
     const kept = rederived.get(path[index]);
-    // the double exit's own seat and its produced exit's took the BYEs it placed; a seat further on holds nothing yet
-    const at = { first: index === 0, placed: index === 0 || index === reset, kept: !!kept };
+    // A re-derived single exit keeps its feed reservation. When the two links
+    // meet at an empty rematch, only the double exit owned that BYE.
+    const final = kept && indexed(view, level.matchUpId);
+    const rematch = final && indexed(view, path[index + 1]);
+    const reopens = !!(
+      final &&
+      rematch &&
+      final.winnerMatchUpId === rematch.matchUpId &&
+      !positionsOf(final).length &&
+      !rematch.sides?.some((s) => s.participantId || s.qualifier) &&
+      deciderLosesBye(view, final, rematch)
+    );
+    const at = { first: index === 0, placed: index === 0 || index === reset || reopens, kept: !!kept && !reopens };
     const plain = () =>
       level.loserSeat
         ? unwoundLevelSeatOps(view, level, at, withdrawn, branched, released, relay, clearing, clearOnly)
@@ -656,6 +673,7 @@ function unwoundWinnerPath(
       next = indexed(view, release.onward?.matchUpId);
       continue;
     }
+    if (crossed && pendingFinal(before, next)) return { path, takenBack };
     if (standingForeignExit(view, next, path)) return { path, takenBack };
     if (pendingRemovals && crossed && !view.isTeam && deciderLosesBye(view, before, next))
       return { path: [...path, next.matchUpId], takenBack };

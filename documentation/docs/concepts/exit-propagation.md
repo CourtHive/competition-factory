@@ -797,6 +797,11 @@ final's winner and its second the final's loser, or nobody when the final was an
 loser to seat. A participant left there from an earlier result of the final is replaced, so a
 corrected final seats its decider without refusing (seed 20477784, DOUBLE_ELIMINATION 8/4).
 
+A double exit can leave a pending walkover or default in the Main final and a BYE on the Backdraw
+feed arm. While the Backdraw can still supply a finalist, the Decider stays empty and `TO_BE_PLAYED`.
+If the Backdraw supplies the only finalist, that champion takes the first seat of a `DEAD_RUBBER`
+in either order of entry.
+
 When both routes to the final close under `doubleExitPropagateBye: false`, the Decider is an empty
 `DEAD_RUBBER`. A double exit entered directly in a populated final also leaves the Decider empty,
 with the two original positions still in the final. The Decider has no winner, score or BYE seat.
