@@ -285,6 +285,7 @@ function abstainReason(args: PlanArgs): AbstainReason | ArrivalProgram | SeatObl
   if (scheduleReason(args)) return 'schedule';
   if (notesReason(request, view, args.route)) return 'notes';
   if (request.statusReasons?.input.submitted && !plansSubmittedReasons(request, view)) return 'status-codes';
+  if (view.line?.autoCalcDisabled) return lineExitReason(view, write);
   // a TEAM line's double exit (`only-score`), written as it stands: it directs nothing of its own, its targets being
   // its dual's, and its dual is tallied without it. A line's single exit still meets `exitReason` (a DEFAULTED under a
   // scoring policy's `incompleteAssignmentsOnDefault` writes `processCodes`, v1's)
@@ -1333,6 +1334,33 @@ function firstResultProgram(
   return args.settles?.(ops) ? undefined : { ops, shape };
 }
 
+/** Changing a line under manual scoring neither retallies the dual nor changes what it directed. */
+function manualLinePlan(args: PlanArgs, drawDefinition: DrawDefinition): OutcomePlan {
+  const { request, view, write } = args;
+  const matchUpId = request.matchUpId;
+  const structureId = view.group?.containerStructureId ?? view.targets.source.structureId;
+  if (!write || !view.line || !matchUpId || !structureId) return { abstain: 'route' };
+  const result = ownResultOps(args, write, matchUpId);
+  const { dualMatchUpId, dualRewrite } = view.line;
+  if (result[0].op === 'setMatchUpResult') result[0].manualDualId = dualMatchUpId;
+  const refresh = args.route === APPLY_VALUES || args.route === LINE_SCORE || args.route === 'only-score';
+  if (refresh && dualRewrite.sides) {
+    result.push(
+      { op: 'setSideLineUp', matchUpId: dualMatchUpId, announcedAs: 'ensureSidLineUps', sides: dualRewrite.sides },
+      { op: 'stampUpdatedAt', entity: 'matchUp', id: dualMatchUpId },
+    );
+  }
+  return {
+    ops: [
+      ...scheduleOps(args, matchUpId),
+      ...result,
+      { op: 'stampUpdatedAt', entity: 'structure', id: structureId },
+      { op: 'stampUpdatedAt', entity: 'drawDefinition', id: drawDefinition.drawId },
+    ],
+    shape: 'local',
+  };
+}
+
 /** the call's plan as ops, or the reason it is v1's */
 function planOps(args: PlanArgs): OutcomePlan {
   // a director's single exit beside an unreached seat lands pending, v1's to write
@@ -1341,6 +1369,7 @@ function planOps(args: PlanArgs): OutcomePlan {
   if (typeof reason === 'string') return { abstain: reason };
   const { request, view, drawDefinition } = args;
   if (!drawDefinition) return { abstain: 'no-record' };
+  if (view.line?.autoCalcDisabled) return manualLinePlan(args, drawDefinition);
   // The two-team final has its own detached delivery and pre-read stamp ledger.
   if (view.line?.keepsDualDecision && args.teamLine) return { abstain: 'team' };
   if (view.line?.relabelsDualExit) return lineEndingCarry(args, drawDefinition);
