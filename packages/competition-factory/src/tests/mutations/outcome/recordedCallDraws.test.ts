@@ -1,9 +1,9 @@
-import { randomSource, setRandomSource } from '@Tools/prng';
+import { createSeededRandom, randomSource, setRandomSource } from '@Tools/prng';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { replayedDraws } from '@Tools/replayedDraws';
 import { canonicalJson } from '@Tools/canonicalJson';
 import mocksEngine from '@Assemblies/engines/mock';
 import tournamentEngine from '@Engines/syncEngine';
-import { afterEach, describe, expect, it, vi } from 'vitest';
 import { setClock } from '@Tools/clock';
 
 // constants and types
@@ -11,7 +11,7 @@ import { MAIN, QUALIFYING } from '@Constants/drawDefinitionConstants';
 import { POLICY_TYPE_PROGRESSION } from '@Constants/policyConstants';
 import { TO_BE_PLAYED } from '@Constants/matchUpStatusConstants';
 
-// CONTROL: with `refuse` set, v1 still runs on the copy (and draws there) and its recording is then thrown away
+// No qualifying winner here needs a recording, even with recording refused.
 const recorder = vi.hoisted(() => ({ refuse: false, ran: 0 }));
 vi.mock('@Mutate/matchUps/outcome/plan/recordedCall', async (original) => {
   const actual = await original<typeof import('@Mutate/matchUps/outcome/plan/recordedCall')>();
@@ -82,6 +82,8 @@ function play(seeds: { configured?: number; nonRandom?: number }, refuse = false
   recorder.refuse = refuse;
   recorder.ran = 0;
   if (seeds.configured !== undefined) setRandomSource(seeds.configured);
+  const predictions =
+    seeds.nonRandom === undefined && seeds.configured !== undefined ? createSeededRandom(seeds.configured) : undefined;
   const seeded = (step: number) => (seeds.nonRandom === undefined ? {} : { nonRandom: seeds.nonRandom + step });
   const results: any[] = [];
   const seats: string[][] = [];
@@ -89,7 +91,22 @@ function play(seeds: { configured?: number; nonRandom?: number }, refuse = false
     results.push(result);
     seats.push(seated());
   };
-  finals.forEach((final: any, at: number) => call(win(final.matchUpId, { policyDefinitions: PLACE, ...seeded(at) })));
+  const place = (matchUpId: string, step: number) => {
+    // The draw selects a match. If both sides are reserved, the first free one is used.
+    const candidates = tournamentEngine
+      .allTournamentMatchUps({ contextFilters: { stages: [MAIN] } })
+      .matchUps.map((m: any) => m.sides?.find((s: any) => s.qualifier && !s.participantId)?.drawPosition)
+      .filter(Boolean);
+    const expected = predictions && candidates[Math.floor(predictions() * candidates.length)];
+    const before = seated();
+    call(win(matchUpId, { policyDefinitions: PLACE, ...seeded(step) }));
+    if (predictions) {
+      const added = seated().filter((seat: string) => !before.includes(seat));
+      expect(added).toHaveLength(1);
+      expect(added[0].split(':')[0]).toBe(String(expected));
+    }
+  };
+  finals.forEach((final: any, at: number) => place(final.matchUpId, at));
   call(
     tournamentEngine.setMatchUpStatus({
       matchUpId: finals[0].matchUpId,
@@ -99,7 +116,7 @@ function play(seeds: { configured?: number; nonRandom?: number }, refuse = false
       ...seeded(4),
     }),
   );
-  call(win(finals[0].matchUpId, { policyDefinitions: PLACE, ...seeded(5) }));
+  place(finals[0].matchUpId, 5);
   const next = randomSource()();
   recorder.refuse = false;
   return {
@@ -119,7 +136,16 @@ function expectRecordedAndRefusedDraws(seeds: { configured?: number; nonRandom?:
   for (const run of [recorded, refused]) {
     expect(run.results.map((result) => result.error)).toEqual(run.results.map(() => undefined));
     expect(run.seats.map((seats) => seats.length)).toEqual([1, 2, 3, 4, 3, 4]);
-    expect(run.recordings).toBe(6);
+    expect(run.recordings).toBe(0);
+    expect(run.results.map((result) => result.qualifierPlaced)).toEqual([true, true, true, true, undefined, true]);
+    expect(run.results[4].qualifierRemoved).toBe(true);
+    expect(run.seats[4]).toEqual(run.seats[3].filter((seat) => seat !== run.seats[0][0]));
+    if (seeds.configured !== undefined) {
+      // Four awards and a re-entry each draw once. A per-call seed leaves the configured stream untouched.
+      const stream = createSeededRandom(seeds.configured);
+      if (seeds.nonRandom === undefined) for (let i = 0; i < 5; i++) stream();
+      expect(run.next).toBe(stream());
+    }
   }
   expect(refused.seats).toEqual(recorded.seats);
   expect(refused.results).toEqual(recorded.results);
@@ -127,7 +153,7 @@ function expectRecordedAndRefusedDraws(seeds: { configured?: number; nonRandom?:
   expect(refused.next).toEqual(recorded.next);
 }
 
-describe('a recorded call takes its random draws once', () => {
+describe('a qualifying award takes its random draw once', () => {
   it.each(SEEDS)(
     'configured seed %i preserves the seats and the random stream when recording is refused',
     (configured) => {

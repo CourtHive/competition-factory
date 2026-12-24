@@ -253,6 +253,7 @@ export type OutcomeOp =
     }
   | {
       op: 'assignPosition';
+      qualifierPlaced?: true;
       /** A Decider taking its two finalists with no separate result write. */
       matchUpId?: string;
       /** The assignment announces at an explicit return boundary after its nested arrivals. */
@@ -288,6 +289,8 @@ export type OutcomeOp =
     }
   | {
       op: 'clearPosition';
+      /** A reserved qualifier seat keeps the reservation and the draw's seed list. */
+      qualifierRemoved?: true;
       /** a loser taken back out of the structure a link placed them in: their seat emptied */
       structureId: string;
       drawPosition: number;
@@ -973,6 +976,7 @@ function foldClearPosition(op: OpOf<'clearPosition'>, { structures }: DrawIndex)
   if (!structure || !assignment)
     return { error: `clearPosition: no drawPosition ${op.drawPosition} in ${op.structureId}` };
   delete assignment.participantId;
+  if (op.qualifierRemoved) return {};
   // as v1 writes it: the structure's seeds without the participant, an absent list written empty
   Object.assign(structure, {
     seedAssignments: (structure.seedAssignments ?? []).filter(

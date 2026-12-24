@@ -1770,6 +1770,14 @@ function missingDrawPositions({
   return !!missingDrawPositionsRefusal({ params, activeDownstream });
 }
 
+function qualifyingTarget(structure?: Structure, match?: HydratedMatchUp, link?: DrawLink) {
+  if (structure?.stage !== QUALIFYING || match?.finishingRound !== 1) return;
+  const target = link?.target;
+  if (target?.feedProfile !== DRAW) return { unlinked: true };
+  if (!target.structureId || !target.roundNumber) return;
+  return { round: { structureId: target.structureId, roundNumber: target.roundNumber } };
+}
+
 export function buildOutcomeView(args: BuildViewArgs): OutcomeView {
   const { tournamentRecord, drawDefinition, event, request, policyDefinitions } = args;
   const empty: OutcomeView = {
@@ -1863,6 +1871,7 @@ export function buildOutcomeView(args: BuildViewArgs): OutcomeView {
     drawDefinition,
   });
   const targetData = targets.targetData;
+  const qualifying = qualifyingTarget(structure, inContextMatchUp, targetData?.targetLinks?.winnerTargetLink);
   const drawView = {
     activeDownstream: targets.activeDownstream,
     inContextDrawMatchUps,
@@ -2100,6 +2109,7 @@ export function buildOutcomeView(args: BuildViewArgs): OutcomeView {
       // a winner link out of the structure, with or without a winner matchUp (a qualifying final places its winner by
       // position in the main structure): a final whose winner goes nowhere has none
       winnerLink: !!targetData?.targetLinks?.winnerTargetLink,
+      qualifierRound: qualifying?.round,
       directLoserSeat:
         carriesOn(request, targetData) || isDoubleExit(request.matchUpStatus)
           ? directLoserSeat(
@@ -2230,12 +2240,11 @@ export function buildOutcomeView(args: BuildViewArgs): OutcomeView {
         'PER_MATCHUP',
       propagatesByeOnDoubleExit: propagatesByeOnDoubleExit(appliedPolicies),
       autoPlacesQualifiers: !!appliedPolicies?.[POLICY_TYPE_PROGRESSION]?.autoPlaceQualifiers,
+      autoRemovesQualifiers: !!appliedPolicies?.[POLICY_TYPE_PROGRESSION]?.autoRemoveQualifiers,
       unlinkedQualifierRemoval:
-        structure?.stage === QUALIFYING &&
-        inContextMatchUp?.finishingRound === 1 &&
+        !!qualifying?.unlinked &&
         !!matchUp.winningSide &&
-        !!appliedPolicies?.[POLICY_TYPE_PROGRESSION]?.autoRemoveQualifiers &&
-        targetData?.targetLinks?.winnerTargetLink?.target.feedProfile !== DRAW,
+        !!appliedPolicies?.[POLICY_TYPE_PROGRESSION]?.autoRemoveQualifiers,
       defaultProcessCodes: Array.isArray(
         appliedPolicies?.[POLICY_TYPE_SCORING]?.processCodes?.incompleteAssignmentsOnDefault,
       ),
