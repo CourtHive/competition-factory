@@ -335,6 +335,20 @@ function ownsLinkedLoser(source: MatchUp, target: HydratedMatchUp, matches?: Hyd
   return !!loser && target.sides?.some((s) => s.participantId === loser);
 }
 
+// Retract only the losing path when the winner can stand independently.
+// A winner link can meet the loser again, and a further exit can carry a
+// claim of its own. A conflicting score cannot certify a standing advance.
+function plannedCarry(repeat: OutcomeView['repeatedCarry'], targets?: PositionTargetsResult) {
+  if (!repeat?.corrected) return repeat;
+  if (targets?.targetLinks?.winnerTargetLink) return;
+  const matchUp = targets?.targetMatchUps?.winnerMatchUp;
+  if (!matchUp) return repeat;
+  if (isAnyExit(matchUp.matchUpStatus)) return;
+  if (!matchUp.winningSide || !matchUp.score?.sets?.length) return repeat;
+  const { calculatedWinningSide } = analyzeMatchUp({ matchUp });
+  return !calculatedWinningSide || calculatedWinningSide === matchUp.winningSide ? repeat : undefined;
+}
+
 // A repeated exit can change its own carry without changing the winner.
 // Read the receipt, including a carry that passed through a BYE. A final
 // sends both players to its Decider on loss count alone.
@@ -351,7 +365,7 @@ function repeatedCarry(
   const previous = source.matchUpStatus;
   if (previous !== WALKOVER && previous !== DEFAULTED && previous !== RETIRED) return;
   const retirement = matchUpStatus === RETIRED && flags.propagateExitStatus && flags.propagateRetirementAsExit;
-  const correcting = previous !== RETIRED && (!matchUpStatus || matchUpStatus === COMPLETED || retirement);
+  const correcting = previous !== RETIRED && (matchUpStatus === undefined || matchUpStatus === COMPLETED || retirement);
   if (!correcting && previous !== matchUpStatus) return;
   if (
     !source.loserMatchUpId ||
@@ -2056,7 +2070,7 @@ export function buildOutcomeView(args: BuildViewArgs): OutcomeView {
     },
     feedEligibilityBlockedBy: feed?.sourceRoundMatchUpId ?? lineFeed?.sourceRoundMatchUpId,
     correctionKindBlockedBy: kind?.blockingMatchUpId,
-    repeatedCarry: repeat,
+    repeatedCarry: plannedCarry(repeat, targetData),
     swapMeetsActivePosition: swapMeetsActivePosition({
       loserTargetLink: targetData?.targetLinks?.loserTargetLink,
       loserMatchUp: targetData?.targetMatchUps?.loserMatchUp,

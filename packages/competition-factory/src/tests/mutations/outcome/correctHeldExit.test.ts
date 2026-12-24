@@ -1,4 +1,5 @@
 import { findTarget, TOPICS, won } from '@Tests/testHarness/outcome/directionFixtures';
+import { positionAssignmentsOf } from '@Helpers/drawTopology/structureMembers';
 import * as recording from '@Mutate/matchUps/outcome/plan/recordedCall';
 import { setSubscriptions } from '@Global/state/globalState';
 import { frozenInstant, snapshot, stored } from './clearRecord';
@@ -11,7 +12,7 @@ import { setClock } from '@Tools/clock';
 // constants and types
 import { BYE, COMPLETED, DEFAULTED, RETIRED, TO_BE_PLAYED, WALKOVER } from '@Constants/matchUpStatusConstants';
 import { CANNOT_CHANGE_OUTCOME } from '@Constants/errorConditionConstants';
-import { COMPASS } from '@Constants/drawDefinitionConstants';
+import { COMPASS, PAGE_PLAYOFF } from '@Constants/drawDefinitionConstants';
 import type { MatchUpOutcome } from '@Types/factoryTypes';
 
 const drawId = 'd';
@@ -138,4 +139,26 @@ it.each(flags)('a played West final blocks the correction before any write with 
   expect(recorder).not.toHaveBeenCalled();
   expect(notify).not.toHaveBeenCalled();
   expect(engine.getTournament().tournamentRecord).toStrictEqual(before);
+});
+
+it('a linked Qualifier winner keeps the final positions while the other finalist is withdrawn', () => {
+  setClock(frozenInstant);
+  mocks.generateTournamentRecord({
+    drawProfiles: [{ drawId, drawType: PAGE_PLAYOFF, drawSize: 4 }],
+    nonRandom: 816040,
+    setState: true,
+  });
+  const source = id('Qualifier 1', 1);
+  const propagate = { propagateExitStatus: true };
+  enter(source, { matchUpStatus: WALKOVER, winningSide: 1 }, propagate);
+  enter(id('Eliminator', 1), { matchUpStatus: WALKOVER, winningSide: 2 }, propagate);
+  const final = id('Final', 1);
+  const seats = () => positionAssignmentsOf(wholeDraw().structures?.find((s) => s.structureName === 'Final'));
+  const winner = defined(seats()?.[0].participantId);
+  expect(seats()?.[1].participantId).toBeDefined();
+
+  enter(source, defined(won(1)), propagate);
+  expect(stored(final).drawPositions).toEqual([1, 2]);
+  expect(seats()?.[0].participantId).toBe(winner);
+  expect(seats()?.[1].participantId).toBeUndefined();
 });
