@@ -2,6 +2,7 @@ import { SETTLE_PASS_LIMITS } from '@Mutate/matchUps/matchUpStatus/settleBounds'
 import { blankScore } from '@Mutate/matchUps/outcome/plan/planShared';
 import { convergenceAt, convergenceOps } from './carriedConvergence';
 import { carriedContinuation } from './carriedContinuation';
+import { ensuredArrival, seatedLineUp } from './teamPlan';
 import { claimEdges } from './placementClaims';
 import { freshByeCarry } from '../direction';
 import { holdsReasons } from '../reasons';
@@ -11,6 +12,7 @@ import {
   carriedStatus,
   indexed,
   onwardFrom,
+  producedLoserArrival,
   reentersWinner,
   relabelsWhereWinnerStands,
   scoreless,
@@ -23,7 +25,7 @@ import {
 // constants and types
 import { BYE, DEFAULTED, RETIRED, TO_BE_PLAYED, WALKOVER } from '@Constants/matchUpStatusConstants';
 import type { CarriedLanding, CarryFrame, FrameLineage } from './carriedContinuation';
-import type { MatchUpStatusUnion } from '@Types/tournamentTypes';
+import type { DrawDefinition, MatchUpStatusUnion } from '@Types/tournamentTypes';
 import type { HydratedMatchUp } from '@Types/hydrated';
 import type { OutcomeOp } from '../ops';
 import type {
@@ -640,12 +642,54 @@ function continuationFor(
   );
 }
 
-/** where the exit lands at one further level of the walk, as the first level's landing is read; undefined where v1's */
-export function levelLanding(
+// The loser of a standing award crosses the receiver's link. Its
+// receipt names that receiver. The source dual's own loser is now
+// the winner here, so neither its identity nor its lineup travels on.
+export function awardedLoserOps(
   view: OutcomeView,
-  level: CarryLevel,
-  carried: MatchUpStatusUnion,
-): CarriedLanding | undefined {
+  drawDefinition: DrawDefinition,
+  loser?: DirectionPlan['loser'],
+): OutcomeOp[] | undefined {
+  if (!view.isTeam || !view.targets.carryLevels?.levels.length) return [];
+  const award = producedLoserArrival(view, loser);
+  if (!award || !award.entry.loserMatchUpId) return [];
+  const participantId = award.entry.sides?.find((side) => side.sideNumber === 3 - award.side)?.participantId;
+  const chain = view.targets.carryLevels;
+  if (!participantId || chain.bounded) return undefined;
+  let index = 0;
+  const next = (sourceMatchUpId: string): CarryFrame | undefined => {
+    const level = chain.levels[index++];
+    if (!level?.directLoserSeat || level.fromMatchUpId !== sourceMatchUpId) return;
+    const { matchUpId, structureId, drawPosition } = level;
+    const landing = levelLanding(view, level, award.matchUpStatus);
+    const match = indexed(view, matchUpId);
+    if (
+      !landing ||
+      !match ||
+      landing.matchUpId !== matchUpId ||
+      landing.converged ||
+      (landing.opponentHeld && match.winnerMatchUpId && !landing.onward) ||
+      match.sides?.filter((side) => side.drawPosition).length !== 2
+    )
+      return;
+    if (!landing.ends) landing.ensuredSides = ensuredArrival(drawDefinition, match, drawPosition, participantId);
+    return {
+      kind: 'carry',
+      landing,
+      directLoserSeat: level.directLoserSeat,
+      lineage: { sourceMatchUpId, previousMatchUpStatus: award.matchUpStatus },
+      assignment: { structureId, drawPosition, participantId },
+      lineUpOps: seatedLineUp(drawDefinition, match, drawPosition, participantId),
+    };
+  };
+  const first = next(award.entry.matchUpId);
+  if (!first) return undefined;
+  const carried = carriedContinuation(view, award.matchUpStatus, first, (frame) => next(frame.landing.matchUpId));
+  return carried?.landing;
+}
+
+/** where the exit lands at one further level of the walk, as the first level's landing is read; undefined where v1's */
+function levelLanding(view: OutcomeView, level: CarryLevel, carried: MatchUpStatusUnion): CarriedLanding | undefined {
   if (level.linkCondition || !level.seat?.free) return undefined;
   const { matchUpId, drawPosition, record } = level;
   // RULE 1 at this level: a BYE opposite, which the carrier passes into a clean matchUp beyond, where the exit lands, or

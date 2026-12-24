@@ -27,6 +27,7 @@ import { holdsPosition } from './plan/placementClaims';
 import { noScoreSubmitted } from './noScoreSubmitted';
 import { pendingExitOps } from './plan/pendingExit';
 import {
+  awardedLoserOps,
   talliedWithdrawal,
   carriedReason,
   crossingCarryOps,
@@ -70,7 +71,6 @@ import {
   withdrawnCarryThrough,
 } from './plan/givenWinner';
 import {
-  awardedLoserOps,
   carriedDualLanding,
   clearedLineOps,
   clearedTallyLines,
