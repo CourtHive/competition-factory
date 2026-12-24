@@ -1,7 +1,9 @@
 import { draw, drawId, expectBlockedClear, frozenInstant, snapshot, stored } from './clearRecord';
+import { matchUpsOf, positionAssignmentsOf } from '@Helpers/drawTopology/structureMembers';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import * as recording from '@Mutate/matchUps/outcome/plan/recordedCall';
+import { feederReceiptKey } from '@Helpers/drawTopology/feederReceipts';
 import { storedRecord } from '@Tests/testHarness/outcome/objectGraph';
-import { matchUpsOf } from '@Helpers/drawTopology/structureMembers';
 import * as decision from '@Mutate/matchUps/outcome/decide';
 import { defined } from '@Tests/helpers/defined';
 import mocks from '@Assemblies/engines/mock';
@@ -79,6 +81,67 @@ it('does not attach the exit to its source when that match itself has a feeder',
   enter(first, { matchUpStatus: WALKOVER, winningSide: 2 });
   expect(stored(source)).toStrictEqual(original);
 });
+
+it.each([
+  [WALKOVER, 1],
+  [DEFAULTED, 2],
+] as const)(
+  'a late double exit returns the %s loser through the Backdraw after side %i advances',
+  (matchUpStatus, winningSide) => {
+    prepare(16);
+    const openings = round(1);
+    const last = openings[4];
+    const source = openings[7];
+    for (const id of openings) {
+      if (id !== last) enter(id, id === source ? { matchUpStatus, winningSide } : double);
+    }
+    const before = snapshot().record;
+    const [first, second] = round(3);
+    const [award] = round(4);
+    const [final] = round(5);
+    const mainId = defined(draw().structures?.[0]?.structureId);
+    const rematch = () => draw().structures?.find((s) => s.structureName === 'Decider');
+    const decider = defined(matchUpsOf(rematch())?.[0]).matchUpId;
+    const players = defined(positionAssignmentsOf(draw().structures?.[0]));
+    const participantAt = (position: number) =>
+      defined(players.find((a) => a.drawPosition === position)?.participantId);
+    expect(stored(award).matchUpStatus).toBe(WALKOVER);
+    expect(stored(award).winningSide).toBeUndefined();
+    expect(stored(decider).matchUpStatus).toBe(TO_BE_PLAYED);
+
+    const record = vi.spyOn(recording, 'recordWholeCall');
+    enter(last, double);
+    expect(record).not.toHaveBeenCalled();
+    // The winner reaches a pending walkover through a second automatic award.
+    // Each decided third-round feeder identifies its own side in the fourth.
+    expect(stored(award).winningSide).toBe(2);
+    expect(stored(award).sideExitProvenance).toStrictEqual({
+      [feederReceiptKey('winner', mainId, first)]: {
+        matchUpStatus: WALKOVER,
+        previousMatchUpStatus: DOUBLE_WALKOVER,
+        sourceMatchUpId: first,
+      },
+      [feederReceiptKey('winner', mainId, second)]: { previousMatchUpStatus: WALKOVER, sourceMatchUpId: second },
+    });
+    expect(stored(final).drawPositions).toStrictEqual([15, 16]);
+    expect(stored(final).matchUpStatus).toBe(matchUpStatus);
+    expect(stored(final).winningSide).toBe(winningSide);
+    expect(Object.values(stored(final).sideExitProvenance ?? {})).toStrictEqual([
+      { matchUpStatus, previousMatchUpStatus: matchUpStatus, sourceMatchUpId: source },
+    ]);
+    expect(stored(decider).matchUpStatus).toBe(DEAD_RUBBER);
+    const seats = defined(positionAssignmentsOf(rematch()));
+    expect(seats.find((a) => a.drawPosition === 1)?.participantId).toBe(participantAt(winningSide === 1 ? 15 : 16));
+    expect(seats.find((a) => a.drawPosition === 2)?.participantId).toBe(participantAt(winningSide === 1 ? 16 : 15));
+    const full = snapshot().record;
+    enter(last, clear);
+    expect(snapshot().record).toStrictEqual(before);
+    record.mockClear();
+    enter(last, double);
+    expect(record).not.toHaveBeenCalled();
+    expect(snapshot().record).toStrictEqual(full);
+  },
+);
 
 describe.each(['normal', 'previous'])('clearing an opening result through the %s path', (path) => {
   function undo(id: string, outcome: MatchUpOutcome) {
