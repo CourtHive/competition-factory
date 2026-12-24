@@ -348,6 +348,7 @@ function waitingLoserArrival(view: OutcomeView, entry: HydratedMatchUp, drawPosi
   const origins = Object.values(entry.sideExitProvenance ?? {});
   if (origins.length !== 1 || origins[0]?.matchUpStatus !== entry.matchUpStatus) return undefined;
   if (isDoubleExit(origins[0].previousMatchUpStatus)) return undefined;
+  if (view.isTeam && !entry.sideExitProvenance?.[opposite.sideNumber]) return undefined;
   const standing = positions.includes(drawPosition) ? positions : [others[0], drawPosition].sort((a, b) => a - b);
   const award = {
     entry,
@@ -382,20 +383,15 @@ export function producedLoserArrival(
   | undefined {
   const { targets, existing } = view;
   const { loserMatchUpId, loserTargetDrawPosition: drawPosition, loserTargetSeat: seat } = targets;
-  if (
-    view.isTeam ||
-    !loser?.arrives ||
-    loser.exit ||
-    loser.converged ||
-    loser.carriedPast ||
-    loser.bye ||
-    loser.withdrawn
-  )
+  if (!loser?.arrives || loser.exit || loser.converged || loser.carriedPast || loser.bye || loser.withdrawn)
     return undefined;
   if (isDoubleExit(existing.matchUpStatus) || targets.loserLink?.linkCondition) return undefined;
   const entry = indexed(view, loserMatchUpId);
   if (!entry || !drawPosition || !seat?.free || seat.opponentBye) return undefined;
+  // A TEAM award requires the waiting participant and their receipt.
+  // A vacant seat left by a double exit cannot supply either.
   if (seat.opponentHeld) return waitingLoserArrival(view, entry, drawPosition);
+  if (view.isTeam) return undefined;
   if (entry.matchUpStatus !== WALKOVER && entry.matchUpStatus !== DEFAULTED) return undefined;
   if (entry.winningSide || !scoreless(entry) || holdsReasons(entry)) return undefined;
   if (entry.sides?.some((side) => side.bye)) return undefined;

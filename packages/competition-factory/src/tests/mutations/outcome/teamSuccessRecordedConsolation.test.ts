@@ -80,7 +80,19 @@ function fixture(status: typeof WALKOVER | typeof RETIRED | typeof DEFAULTED, wi
     });
     expect(pending.sides?.[1].lineUp?.length).toBeGreaterThan(0);
     expect(pending.sides?.[0].lineUp).toBeUndefined();
+    const receipt = structuredClone(pending.sideExitProvenance);
+    const lines = structuredClone(pending.tieMatchUps);
+    const waiting = structuredClone(pending.sides?.[1]);
     apply(adjacent.matchUpId, { winningSide: 1 });
+    expect(whole).not.toHaveBeenCalled();
+    const awarded = draw();
+    expect(awarded.consolation.matchUpStatus).toBe(status);
+    expect(awarded.consolation.winningSide).toBe(1);
+    expect(awarded.consolation.sideExitProvenance).toStrictEqual(receipt);
+    expect(awarded.consolation.sides?.[1]).toStrictEqual(waiting);
+    expect(awarded.consolation.sides?.[0].lineUp?.length).toBeGreaterThan(0);
+    expect(awarded.consolation.tieMatchUps).toStrictEqual(lines);
+    expect(awarded.onward.drawPositions).toContain(awarded.consolation.drawPositions![0]);
   }
   return { drawId, matchUpId: source.tieMatchUps![1].matchUpId, outcome: retired(1), propagateExitStatus: true };
 }

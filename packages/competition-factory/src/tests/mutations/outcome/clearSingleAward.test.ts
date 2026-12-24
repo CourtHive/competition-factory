@@ -2,6 +2,7 @@ import { draw, drawId, expectBlockedClear, expectRestored, frozenInstant, snapsh
 import { matchUpsOf, positionAssignmentsOf } from '@Helpers/drawTopology/structureMembers';
 import { generateAndAttachLineUps } from '@Tests/testHarness/generateAndAttachLineUps';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import * as recording from '@Mutate/matchUps/outcome/plan/recordedCall';
 import { storedRecord } from '@Tests/testHarness/outcome/objectGraph';
 import { setSubscriptions } from '@Global/state/globalState';
 import * as decision from '@Mutate/matchUps/outcome/decide';
@@ -443,7 +444,14 @@ describe.each(['planner', 'previous'])('withdraw a single exit award with the %s
       write(origin, walkover);
       const pending = structuredClone(receiver().sideExitProvenance);
       write(first, played);
+      const whole = writer === 'planner' ? vi.spyOn(recording, 'recordWholeCall') : undefined;
       write(second, played);
+      if (whole) {
+        expect(whole).not.toHaveBeenCalled();
+        whole.mockRestore();
+        expect(receiver().sideExitProvenance).toStrictEqual(pending);
+        expect(receiver().sides?.some((side) => side.lineUp?.length)).toBeFalsy();
+      }
       expect(opening(2).winningSide).toBe(1);
       expect(receiver().winningSide).toBe(2);
       const line = which === 'deciding line';

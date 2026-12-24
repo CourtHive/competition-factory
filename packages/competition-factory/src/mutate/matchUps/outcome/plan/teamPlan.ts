@@ -20,6 +20,7 @@ import {
   indexed,
   heldByeLoser,
   loserByeArrival,
+  producedLoserArrival,
   sideOf,
   storedLoserId,
 } from './planShared';
@@ -441,6 +442,9 @@ export function loserLineUpCarry({
   // assignment wrote stand (`updateSideLineUp`, from the draw's line-ups): v1's
   const sides = line.dualRewrite.sidesInContext as { sideNumber?: number; lineUp?: LineUp }[] | undefined;
   const held = sides?.find((side) => side.sideNumber === 3 - winningSide)?.lineUp;
+  // The waiting award already assigns both sides. Without a source
+  // line-up the assignment stands and there is no substitution to carry.
+  if (held === undefined && producedLoserArrival(dual.view, loser)) return undefined;
   if (!Array.isArray(held)) return false;
   const inContext = dual.view.inContextDrawMatchUps;
   const source = inContext?.find((matchUp) => matchUp.matchUpId === line.dualMatchUpId)?.roundPosition;
@@ -469,6 +473,12 @@ export function loserLineUpCarry({
  */
 export function loserLineUpBeyond({ dual, drawDefinition }: { dual: DualCall; drawDefinition: DrawDefinition }) {
   const loser = dual.direction?.loser;
+  const award = loser?.arrives ? producedLoserArrival(dual.view, loser) : undefined;
+  if (award && loser)
+    return [
+      ...awardedLineUp(dual.view, drawDefinition, loser, award),
+      ...seatedLineUp(drawDefinition, award.entry, award.drawPosition, loser.participantId),
+    ];
   const { loserThroughBye, loserTargetDrawPosition } = dual.view.targets;
   const passage = loserByeArrival(dual.view, loser, dual.route, dual.write);
   const through = loser?.arrives ? (loserThroughBye ?? passage?.through) : undefined;
@@ -586,7 +596,21 @@ export function dualLineUpOps(
   const arrived = loser?.arrives
     ? assignedLineUpOps(view, drawDefinition, loser, loserThrough, loserByeArrival(view, loser, args.route, args.write))
     : [];
-  return arrived && [...winnerLineUpOps(args), ...arrived];
+  if (!arrived) return false;
+  return [...winnerLineUpOps(args), ...awardedLineUp(view, drawDefinition, loser), ...arrived];
+}
+
+// An award can send the newly assigned team straight through to another
+// dual. Only an existing side for that position receives its line-up.
+function awardedLineUp(
+  view: OutcomeView,
+  drawDefinition: DrawDefinition,
+  loser?: DirectionPlan['loser'],
+  award = loser?.arrives ? producedLoserArrival(view, loser) : undefined,
+) {
+  return award?.onward && loser
+    ? seatedLineUp(drawDefinition, indexed(view, award.onward.matchUpId), award.drawPosition, loser.participantId)
+    : [];
 }
 
 /**
