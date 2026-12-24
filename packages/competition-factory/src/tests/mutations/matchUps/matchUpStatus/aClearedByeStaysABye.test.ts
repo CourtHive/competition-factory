@@ -1,9 +1,10 @@
 import { getDrawMatchUps, observeMutation } from '@Tests/testHarness/exitPropagation/transitions';
+import * as recording from '@Mutate/matchUps/outcome/plan/recordedCall';
 import { prepareDraw } from '@Tests/testHarness/exitPropagation/sweep';
 import { setSubscriptions } from '@Global/state/globalState';
 import tournamentEngine from '@Engines/syncEngine';
 import mocksEngine from '@Assemblies/engines/mock';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 // constants
 import { BYE, DEFAULTED, DOUBLE_DEFAULT, DOUBLE_WALKOVER, TO_BE_PLAYED } from '@Constants/matchUpStatusConstants';
@@ -43,7 +44,10 @@ describe('a clear of a BYE matchUp', () => {
   it('succeeds and changes nothing', () => {
     const bye = firstRoundBye();
     const before = record();
+    const whole = vi.spyOn(recording, 'recordWholeCall');
     const result: any = tournamentEngine.setMatchUpStatus({ drawId: 'd', matchUpId: bye.matchUpId, outcome: CLEAR });
+    expect(whole).not.toHaveBeenCalled();
+    whole.mockRestore();
     expect(result.success).toEqual(true);
     expect(stored(bye.matchUpId).matchUpStatus).toEqual(BYE);
     expect(record()).toEqual(before);
@@ -53,6 +57,7 @@ describe('a clear of a BYE matchUp', () => {
     const bye = firstRoundBye();
     // a date within the tournament: mocksEngine dates it from today, so a literal date is refused once it has passed
     const { startDate } = tournamentEngine.getTournament().tournamentRecord;
+    const whole = vi.spyOn(recording, 'recordWholeCall');
     const result: any = tournamentEngine.setMatchUpStatus({
       schedule: { scheduledDate: startDate },
       matchUpId: bye.matchUpId,
@@ -62,6 +67,8 @@ describe('a clear of a BYE matchUp', () => {
     expect(result.success).toEqual(true);
     expect(stored(bye.matchUpId).matchUpStatus).toEqual(BYE);
     const { matchUp } = tournamentEngine.findMatchUp({ drawId: 'd', matchUpId: bye.matchUpId, inContext: true });
+    expect(whole).not.toHaveBeenCalled();
+    whole.mockRestore();
     expect(matchUp.schedule?.scheduledDate).toEqual(startDate);
   });
 

@@ -15,6 +15,7 @@ import { doubleExitSeatOps, keptOutByeChain } from './plan/byeChain';
 import { matchUpsOf } from '@Helpers/drawTopology/structureMembers';
 import { settledWinnerReentry } from './plan/settledWinnerReentry';
 import { directedPath, withdrawnClaims } from './plan/withdrawal';
+import { isClearOutcome } from '@Query/matchUp/isClearOutcome';
 import { qualifyingArrival } from './plan/qualifyingArrival';
 import { isAnyExit, isDoubleExit } from '@Validators/isExit';
 import { convergedReason } from './plan/carriedConvergence';
@@ -1486,7 +1487,46 @@ function manualLinePlan(args: PlanArgs, drawDefinition: DrawDefinition): Outcome
 }
 
 /** the call's plan as ops, or the reason it is v1's */
+// A BYE or a line of a BYE dual has no result to clear. The route
+// already excludes scores with games. A schedule and a dual's own
+// side line-ups are independent of the result.
+function clearByePlan(args: PlanArgs): OutcomePlan | undefined {
+  const { request, view } = args;
+  const { matchUpId, flags } = request;
+  if (
+    !matchUpId ||
+    !args.drawDefinition ||
+    request.matchUpFormat ||
+    request.carries?.notes !== undefined ||
+    request.statusReasons?.input.submitted ||
+    request.statusReasons?.input.clear ||
+    flags.enableAutoCalc ||
+    flags.disableAutoCalc !== undefined ||
+    scheduleReason(args)
+  )
+    return;
+  const ops: OutcomeOp[] = scheduleOps(args, matchUpId);
+  if (view.dualSides && !isClearOutcome(request, view.matchUpTieId)) {
+    const id = view.targets.source.structureId;
+    if (!id) return;
+    ops.push(
+      { op: 'setSideLineUp', matchUpId, announcedAs: 'ensureSidLineUps', sides: view.dualSides },
+      { op: 'stampUpdatedAt', entity: 'matchUp', id: matchUpId },
+      { op: 'stampUpdatedAt', entity: 'structure', id },
+      { op: 'stampUpdatedAt', entity: 'drawDefinition', id: args.drawDefinition.drawId },
+    );
+  }
+  return { ops, shape: 'local' };
+}
+
 function planOps(args: PlanArgs): OutcomePlan {
+  if (
+    args.route === 'noop' &&
+    (args.view.existing.matchUpStatus === BYE || args.view.line?.dualMatchUpStatus === BYE)
+  ) {
+    const clear = clearByePlan(args);
+    if (clear) return clear;
+  }
   // a director's single exit beside an unreached seat lands pending, v1's to write
   if (recordsPendingExit(args)) return pendingExitPlan(args);
   const reason = abstainReason(args);

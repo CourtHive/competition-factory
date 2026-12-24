@@ -30,6 +30,7 @@ import {
   SINGLE_ELIMINATION,
 } from '@Constants/drawDefinitionConstants';
 import {
+  BYE,
   DEFAULTED,
   DOUBLE_DEFAULT,
   DOUBLE_WALKOVER,
@@ -425,7 +426,7 @@ const WALKS: [string, Record<string, unknown>, number][] = [
 const CLEARED = { matchUpStatus: TO_BE_PLAYED, score: { scoreStringSide1: '', scoreStringSide2: '' } };
 
 /** the walk's next call, on the draw as it stands */
-function nextCall(random: () => number): Call & { manualLine?: boolean } {
+function nextCall(random: () => number): Call & { manualLine?: boolean; byeClear?: boolean } {
   const pick = <T>(items: T[]) => items[Math.floor(random() * items.length)];
   const side = pick([1, 2]);
   const all = duals();
@@ -443,7 +444,8 @@ function nextCall(random: () => number): Call & { manualLine?: boolean } {
   if (random() < 0.55) {
     const outcome = pick([won(side), won(side), won(side), won(side), { winningSide: side }, CLEARED, ...exits]);
     const manualLine = !!(dual.disableAutoCalc ?? dual._disableAutoCalc);
-    return { matchUpId: pick<any>(dual.tieMatchUps).matchUpId, outcome, params: carried, manualLine };
+    const byeClear = dual.matchUpStatus === BYE && outcome === CLEARED;
+    return { matchUpId: pick<any>(dual.tieMatchUps).matchUpId, outcome, params: carried, manualLine, byeClear };
   }
   const outcome = pick([
     { winningSide: side },
@@ -460,7 +462,8 @@ function nextCall(random: () => number): Call & { manualLine?: boolean } {
     { enableAutoCalc: true },
     { allowChangePropagation: true },
   ]);
-  return { matchUpId: dual.matchUpId, outcome, params: { ...carried, ...flags } };
+  const byeClear = dual.matchUpStatus === BYE && 'matchUpStatus' in outcome && outcome.matchUpStatus === TO_BE_PLAYED;
+  return { matchUpId: dual.matchUpId, outcome, params: { ...carried, ...flags }, byeClear };
 }
 
 // Each walk is played twice per step: about 4s alone, and 16-31s under CI's coverage instrumentation, where
@@ -472,7 +475,7 @@ describe('recorded calls and manual lines agree on a seeded walk of a TEAM draw'
     generate(drawProfile, { nonRandom: seed });
     const random = createSeededRandom(seed);
     let record = stored();
-    const total = { manual: 0, made: 0, owned: 0 };
+    const total = { native: 0, made: 0, owned: 0 };
     // Native line tallies left just 18 recorded COMPASS calls in 160
     // steps. Extend that seeded walk to retain the same recording coverage.
     const steps = drawProfile.drawType === COMPASS ? 200 : 160;
@@ -483,7 +486,7 @@ describe('recorded calls and manual lines agree on a seeded walk of a TEAM draw'
       const next = stored();
       const v2 = play(record, [call]);
       record = next;
-      if (!v2.asked && !call.manualLine) continue;
+      if (!v2.asked && !call.manualLine && !call.byeClear) continue;
       const context = `step ${step}: ${JSON.stringify(call)}`;
       expect(v2.results, context).toEqual(v1.results);
       expect(v2.record, context).toEqual(v1.record);
@@ -491,14 +494,14 @@ describe('recorded calls and manual lines agree on a seeded walk of a TEAM draw'
       expect(v2.graph, context).toEqual(v1.graph);
       if (!v2.asked && v2.succeeded) {
         expect(v2.v1Writes, context).toEqual(0);
-        total.manual += 1;
+        total.native += 1;
       }
       total.made += v2.made;
       if (v2.made && !v2.v1Writes) total.owned += 1;
     }
-    // Count each successful manual line once, whether recorded or planned.
-    expect(total.made + total.manual).toBeGreaterThanOrEqual(20);
-    expect(total.owned + total.manual).toBeGreaterThanOrEqual(20);
+    // Keep checking the manual lines and BYE clears after they move off the recorder.
+    expect(total.made + total.native).toBeGreaterThanOrEqual(20);
+    expect(total.owned + total.native).toBeGreaterThanOrEqual(20);
   });
 });
 
