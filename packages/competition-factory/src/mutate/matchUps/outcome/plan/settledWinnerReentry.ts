@@ -1,17 +1,18 @@
+import { positionTargets, type PositionTargets } from '@Query/matchUp/positionTargets';
 import { getPositionAssignments } from '@Query/drawDefinition/positionsGetter';
 import { bareResultRequest, indexed, sideDrawPosition } from './planShared';
-import { positionTargets, type PositionTargets } from '@Query/matchUp/positionTargets';
-import { matchUpsOf } from '@Helpers/drawTopology/structureMembers';
 import { firstRoundFeedersWon } from '@Query/matchUp/firstRoundFeedersWon';
+import { matchUpsOf } from '@Helpers/drawTopology/structureMembers';
+import { hasSourceOrigin, holdsPosition } from './placementClaims';
 import { isDoubleExit } from '@Validators/isExit';
 
 // constants and types
 import { BYE, COMPLETED, DEFAULTED, TO_BE_PLAYED, WALKOVER } from '@Constants/matchUpStatusConstants';
 import { FIRST_MATCHUP, QUALIFYING } from '@Constants/drawDefinitionConstants';
-import { TEAM } from '@Constants/matchUpTypes';
-import type { PlanArgs } from '../types';
-import type { HydratedMatchUp } from '@Types/hydrated';
 import type { DrawDefinition, MatchUp } from '@Types/tournamentTypes';
+import type { PlanArgs, OutcomeView, DirectionPlan } from '../types';
+import type { HydratedMatchUp } from '@Types/hydrated';
+import { TEAM } from '@Constants/matchUpTypes';
 
 /** On a completed re-entry directLoser leaves a seated loser alone unless this source has a carry to withdraw. */
 function loserStands({ view, direction }: PlanArgs): boolean {
@@ -126,13 +127,16 @@ export function settledWinnerReentry(args: PlanArgs): boolean {
   const { targets, existing } = view;
   const side = request.winningSide;
   if ((side !== 1 && side !== 2) || side !== existing.winningSide || side !== write?.winningSide) return false;
-  if (
-    existing.matchUpStatus !== COMPLETED ||
-    write.matchUpStatus !== COMPLETED ||
-    request.matchUpStatus !== undefined ||
-    !bareResultRequest(request)
-  )
-    return false;
+  const played = existing.matchUpStatus === COMPLETED && write.matchUpStatus === COMPLETED && !request.matchUpStatus;
+  // With no loser link a change of exit status cannot move a loser.
+  // Check the winning path and every outstanding origin below.
+  const winnerOnly =
+    !targets.loserMatchUpId &&
+    !targets.loserLink &&
+    !existing.scoreHasValue &&
+    !args.direction?.loser &&
+    !!targets.winnerMatchUpId;
+  if ((!played && !winnerOnly) || !bareResultRequest(request)) return false;
   if (
     !drawDefinition ||
     view.isTeam ||
@@ -151,7 +155,7 @@ export function settledWinnerReentry(args: PlanArgs): boolean {
   const matches = view.inContextDrawMatchUps;
   const structure = drawDefinition.structures?.find((s) => s.structureId === source?.structureId);
   if (!source || !matches || !structure || structure.stage === QUALIFYING || !loserStands(args)) return false;
-  // A normal winner arrival already labelled COMPLETED needs no refresh. A BYE-held or carried-past
+  // A normal winner arrival already carrying the requested label needs no refresh. A BYE-held or carried-past
   // loser origin can require withdrawal even when the nominal landing has no provenance from this source.
   if (
     matches.some((m) =>
@@ -161,7 +165,7 @@ export function settledWinnerReentry(args: PlanArgs): boolean {
           (m.matchUpId !== targets.winnerMatchUpId ||
             m.structureId === targets.loserStructureId ||
             e.matchUpStatus !== undefined ||
-            e.previousMatchUpStatus !== COMPLETED),
+            e.previousMatchUpStatus !== write.matchUpStatus),
       ),
     )
   )
@@ -179,5 +183,104 @@ export function settledWinnerReentry(args: PlanArgs): boolean {
   return (
     !!storedMatchUps &&
     winnerPathSettled({ drawDefinition, matches, participantId, position, storedMatchUps }, first, source)
+  );
+}
+
+// The opposite feeder owns this award. The same losing player still
+// occupies the winning side, and there is no label from this result to undo.
+export function standingLoserAward(view: OutcomeView, loser: NonNullable<DirectionPlan['loser']>, sourceId?: string) {
+  // A scored correction still needs its score reset. FIRST_MATCHUP
+  // also needs its reservation checked against both feeder results.
+  if (view.existing.scoreHasValue || view.targets.reservations) return false;
+  const match = indexed(view, loser.matchUpId);
+  if (
+    !sourceId ||
+    !match?.winningSide ||
+    loser.exit ||
+    !view.inContextDrawMatchUps ||
+    hasSourceOrigin(view.inContextDrawMatchUps, sourceId)
+  )
+    return false;
+  if (match.matchUpStatus !== WALKOVER && match.matchUpStatus !== DEFAULTED) return false;
+  const [origin, ...rest] = Object.values(match.sideExitProvenance ?? {});
+  const side = match.sides?.find((s) => s.sideNumber === match.winningSide);
+  return (
+    !!origin?.sourceMatchUpId &&
+    !rest.length &&
+    origin.matchUpStatus === match.matchUpStatus &&
+    !!loser.participantId &&
+    side?.participantId === loser.participantId &&
+    side.drawPosition === view.targets.loserTargetDrawPosition
+  );
+}
+
+// A first-match feed keeps the loser out after an earlier win. The
+// reserved BYE must be the one that already occupies this linked seat.
+export function standingReservation(view: OutcomeView, loser: NonNullable<DirectionPlan['loser']>, sourceId?: string) {
+  const { targets, inContextDrawMatchUps } = view;
+  const seat = targets.loserTargetSeat;
+  return (
+    !view.existing.scoreHasValue &&
+    !!loser.bye &&
+    !loser.arrives &&
+    targets.loserLink?.linkCondition === FIRST_MATCHUP &&
+    !!seat?.bye &&
+    !!seat.byeFromPropagation &&
+    !seat.participantId &&
+    targets.loserMatchUpStatus === BYE &&
+    targets.loserStructureId === loser.bye.structureId &&
+    targets.loserTargetDrawPosition === loser.bye.drawPosition &&
+    !!sourceId &&
+    !!inContextDrawMatchUps &&
+    !hasSourceOrigin(inContextDrawMatchUps, sourceId)
+  );
+}
+
+// A returning winner occupies a position in the receiving structure
+// that can be different from their original position.
+export function standingLinkedWinner(view: OutcomeView, side: 1 | 2, sourceId?: string) {
+  const { targets, drawDefinition, inContextDrawMatchUps } = view;
+  const target = targets.winner;
+  if (
+    view.existing.scoreHasValue ||
+    !targets.winnerLink ||
+    !target ||
+    target.structureId === targets.source.structureId ||
+    view.isTeam ||
+    view.line ||
+    targets.loserMatchUpId ||
+    targets.loserLink ||
+    !sourceId ||
+    !inContextDrawMatchUps ||
+    !drawDefinition ||
+    target.hasBye ||
+    target.carriesExit ||
+    target.carriedStatuses.length ||
+    target.holdsResult ||
+    target.matchUpStatus !== TO_BE_PLAYED ||
+    targets.byeTarget ||
+    targets.qualifierRound ||
+    hasSourceOrigin(inContextDrawMatchUps, sourceId)
+  )
+    return false;
+  const player = targets.sideParticipantIds[side];
+  const match = indexed(view, targets.winnerMatchUpId);
+  if (
+    !player ||
+    !match ||
+    match.structureId !== target.structureId ||
+    match.sideExitProvenance ||
+    targets.seededParticipantIds?.includes(player)
+  )
+    return false;
+  const { positionAssignments } = getPositionAssignments({ drawDefinition, structureId: match.structureId });
+  const [seat, ...others] = positionAssignments.filter((s) => s.participantId === player);
+  return (
+    !!seat &&
+    !others.length &&
+    !seat.bye &&
+    !seat.qualifier &&
+    target.drawPositions.includes(seat.drawPosition) &&
+    holdsPosition(match, player, seat.drawPosition)
   );
 }

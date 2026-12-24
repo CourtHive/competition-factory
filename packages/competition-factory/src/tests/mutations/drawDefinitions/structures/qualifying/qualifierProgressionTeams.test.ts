@@ -1,8 +1,9 @@
 import { getRandomQualifierList } from '@Query/drawDefinition/getRandomQualifierList';
-import { defined } from '@Tests/helpers/defined';
+import * as recording from '@Mutate/matchUps/outcome/plan/recordedCall';
 import mocksEngine from '@Assemblies/engines/mock';
 import tournamentEngine from '@Engines/syncEngine';
-import { expect, it } from 'vitest';
+import { defined } from '@Tests/helpers/defined';
+import { expect, it, vi } from 'vitest';
 
 // constants
 import { MAIN, QUALIFYING } from '@Constants/drawDefinitionConstants';
@@ -127,8 +128,10 @@ it('can assign all available qualified participants to the main structure qualif
 
   expect(noQualifiersProgressionResult.error).toEqual(MISSING_QUALIFIED_PARTICIPANTS);
 
+  const record = vi.spyOn(recording, 'recordWholeCall');
   // assign players and score tieMatchUps
   newQualifyingStructure.matchUps.forEach((matchUp) => {
+    let decided = false;
     matchUp.sides.forEach((side) => {
       matchUp.tieMatchUps.forEach((tieMatchUp, tieMatchIndex) => {
         const isDoubles = tieMatchUp.matchUpType === DOUBLES;
@@ -153,7 +156,8 @@ it('can assign all available qualified participants to the main structure qualif
               drawId: drawDefinition.drawId,
             });
 
-        tournamentEngine.setMatchUpStatus({
+        record.mockClear();
+        const result = tournamentEngine.setMatchUpStatus({
           tournamentId: tournamentRecord.tournamentId,
           drawId: drawDefinition.drawId,
           matchUpId: matchUp.matchUpId,
@@ -161,9 +165,13 @@ it('can assign all available qualified participants to the main structure qualif
           matchUpStatus: COMPLETED,
           outcome: { winningSide: 1 },
         });
+        expect(result.success).toBe(true);
+        if (decided) expect(record).not.toHaveBeenCalled();
+        decided = true;
       });
     });
   });
+  record.mockRestore();
 
   const progressQualifiersResult = tournamentEngine.qualifierProgression({
     drawId: drawDefinition.drawId,

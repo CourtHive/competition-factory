@@ -346,7 +346,7 @@ function shapeReason(
   const { request, view, write, direction } = args;
   if (shape.sameWinner) return applyValuesReason(args);
   if (shape.reentered) {
-    const reason = reenteredReason(view, write, direction, request.matchUpId);
+    const reason = reenteredReason(args);
     return reason === 'cascade' && settledWinnerReentry(args) ? undefined : reason;
   }
   if (shape.changing) return changedWinnerReason(view, write, direction, carryOf(args));

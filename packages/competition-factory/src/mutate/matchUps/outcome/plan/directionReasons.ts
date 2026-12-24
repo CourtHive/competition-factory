@@ -1,4 +1,5 @@
 import { heldByeCarryCorrectionOps, heldByeCarryWithdrawal, relabelCarryReason, withdrawnReason } from './carriedExit';
+import { standingLoserAward, standingLinkedWinner, standingReservation } from './settledWinnerReentry';
 import { admitPendingCarry, pendingCarryWithdrawal, type CarrySource } from './pendingCarry';
 import { linkedArrivalSeat, linkedDepartureSeat } from './linkedWinner';
 import { awaitsPlacement, hasSourceOrigin } from './placementClaims';
@@ -35,7 +36,7 @@ import {
 } from './planShared';
 
 // constants and types
-import { BYE, IN_PROGRESS, RETIRED, TO_BE_PLAYED } from '@Constants/matchUpStatusConstants';
+import { BYE, IN_PROGRESS, RETIRED, TO_BE_PLAYED, COMPLETED } from '@Constants/matchUpStatusConstants';
 import { keptOutByeChain } from './byeChain';
 import type {
   ExitReasonArgs,
@@ -216,18 +217,12 @@ function removedLoserReason(view: OutcomeView, carry?: CarrySource): AbstainReas
 }
 
 /**
- * The same winner entered again where nothing downstream is active. v1 runs its direction once more
- * (`attemptToSetWinningSide` → `directParticipants`), and each placement finds its participant where the first entry put
- * them. Planned only where that is all there is: the winner held in a clean next matchUp of the same structure (or a
- * final), and the loser, if the link takes one, on the seat it feeds, in a matchUp holding no result or exit. Anything
- * else is v1's.
+ * Re-entering the same winner keeps both placements. Check the loser's
+ * feed or reservation and any change to the exit it took there, then
+ * check that the winner has no new seat to take.
  */
-export function reenteredReason(
-  view: OutcomeView,
-  write?: MatchUpWrite,
-  direction?: DirectionPlan,
-  sourceId?: string,
-): AbstainReason | undefined {
+export function reenteredReason({ view, write, direction, request }: ExitReasonArgs): AbstainReason | undefined {
+  const { matchUpId: sourceId } = request;
   const { targets } = view;
   // a single exit that carried nothing is re-entered as a played result is. A status that changes is refreshed on
   // the arrivals the first entry sent on (v1's `refreshArrivals`), and an arrival records it only beside a double
@@ -235,38 +230,70 @@ export function reenteredReason(
   if (!directedBothSides(view, write)) return 'route';
   if (directsElsewhere(direction)) return 'route';
   const loser = direction?.loser;
-  if (loser || targets.loserMatchUpId) {
-    const seat = targets.loserTargetSeat;
-    if (!loser?.arrives || loser.bye || loser.carriedPast || loser.converged) return 'loser';
-    if (!seat || seat.participantId !== loser.participantId) return 'loser';
-    // The same loser can keep a seat beside a BYE. An exit issued by this source can have
-    // travelled beyond that BYE and still need withdrawal, even if the seat itself is unchanged.
-    if (
-      seat.opponentBye &&
-      (!loser.participantId ||
-        loser.exit ||
-        loser.withdrawn ||
-        loser.retainedCarry ||
-        !sourceId ||
-        !view.inContextDrawMatchUps ||
-        hasSourceOrigin(view.inContextDrawMatchUps, sourceId))
-    )
-      return 'loser';
-    if (loser.withdrawn) {
-      const withdrawn = withdrawnReason(view, loser.withdrawn);
-      if (withdrawn) return withdrawn;
-    } else if (
-      (targets.loserMatchUpHasResult || targets.loserMatchUpCarriesExit) &&
-      !targets.loserMatchUpCarryHeld &&
-      !loser.retainedCarry
-    )
-      return 'cascade'; // but this matchUp's own carry, standing alone, which `relabelCarryReason` vets (S6 tail)
-    const carry = loser.exit && write ? relabelCarryReason(view, write) : undefined;
-    if (carry) return carry;
+  if (loser?.bye && standingReservation(view, loser, sourceId)) {
+    const target = targets.winner;
+    return target ? cleanWinnerTarget(view, target, write.winningSide as 1 | 2) : 'link';
   }
+  const reason = reenteredLoserReason(view, write, loser, request);
+  if (reason) return reason;
   const target = targets.winner;
+  // A qualifying winner advanced by a separate progression call cannot draw a seat on re-entry.
+  if (
+    !target &&
+    view.existing.matchUpStatus === COMPLETED &&
+    write.matchUpStatus === COMPLETED &&
+    targets.qualifierRound &&
+    !targets.winnerMatchUpId &&
+    !view.draw.autoPlacesQualifiers &&
+    !targets.loserLink &&
+    !direction?.winner &&
+    !loser &&
+    !targets.byeTarget
+  )
+    return undefined;
   if (!target) return targets.winnerLink || direction?.winner ? 'link' : undefined;
+  if (!loser && targets.winnerLink && standingLinkedWinner(view, write.winningSide as 1 | 2, sourceId))
+    return undefined;
   return cleanWinnerTarget(view, target, write.winningSide as 1 | 2);
+}
+
+function reenteredLoserReason(
+  view: OutcomeView,
+  write: MatchUpWrite,
+  loser: DirectionPlan['loser'],
+  request: OutcomeRequest,
+): AbstainReason | undefined {
+  const { matchUpId: sourceId } = request;
+  const { targets } = view;
+  if (!loser && !targets.loserMatchUpId) return undefined;
+  const seat = targets.loserTargetSeat;
+  if (!loser?.arrives || loser.bye || loser.carriedPast || loser.converged) return 'loser';
+  if (!seat || seat.participantId !== loser.participantId) return 'loser';
+  // The same loser can keep a seat beside a BYE. An exit issued by this source can have
+  // travelled beyond that BYE and still need withdrawal, even if the seat itself is unchanged.
+  if (
+    seat.opponentBye &&
+    (!loser.participantId ||
+      loser.exit ||
+      loser.withdrawn ||
+      loser.retainedCarry ||
+      !sourceId ||
+      !view.inContextDrawMatchUps ||
+      hasSourceOrigin(view.inContextDrawMatchUps, sourceId))
+  )
+    return 'loser';
+  if (loser.withdrawn) {
+    const withdrawn = withdrawnReason(view, loser.withdrawn);
+    if (withdrawn) return withdrawn;
+  } else if (
+    (targets.loserMatchUpHasResult || targets.loserMatchUpCarriesExit) &&
+    !targets.loserMatchUpCarryHeld &&
+    !loser.retainedCarry &&
+    // An exit sent down this same path must still meet the other feeder's exit.
+    (propagatesSingleExit(request) || !standingLoserAward(view, loser, sourceId))
+  )
+    return 'cascade'; // but this matchUp's own carry, standing alone, which `relabelCarryReason` vets (S6 tail)
+  return loser.exit ? relabelCarryReason(view, write) : undefined;
 }
 
 /**
