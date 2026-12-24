@@ -1,12 +1,14 @@
 import { COMPLETED, DEFAULTED, RETIRED, WALKOVER } from '@Constants/matchUpStatusConstants';
 import { generateAndAttachLineUps } from '@Tests/testHarness/generateAndAttachLineUps';
 import { generateOutcomeFromScoreString } from '@Scoring/parse/outcomeFromScoreString';
+import { feederReceiptKey } from '@Helpers/drawTopology/feederReceipts';
+import * as recording from '@Mutate/matchUps/outcome/plan/recordedCall';
 import { matchUpsOf } from '@Helpers/drawTopology/structureMembers';
 import { getTournamentRecords } from '@Global/state/globalState';
 
 import { resolveTieFormat } from '@courthive/competition-catalogue';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Tournament } from '@Types/tournamentTypes';
-import { afterEach, describe, expect, it } from 'vitest';
 import { createSeededRandom } from '@Tools/prng';
 import mocks from '@Assemblies/engines/mock';
 import engine from '@Engines/syncEngine';
@@ -14,6 +16,7 @@ import engine from '@Engines/syncEngine';
 const drawId = 'recorded-consolation';
 const originalRandom = Math.random;
 afterEach(() => {
+  vi.restoreAllMocks();
   Math.random = originalRandom;
 });
 
@@ -63,8 +66,22 @@ function fixture(status: typeof WALKOVER | typeof RETIRED | typeof DEFAULTED, wi
   apply(source.matchUpId, retired(2));
   apply(source.tieMatchUps![2].matchUpId, { matchUpStatus: DEFAULTED, winningSide: 1 }, true);
   if (status === RETIRED) apply(adjacent.matchUpId, { winningSide: 1 });
+  const whole = vi.spyOn(recording, 'recordWholeCall');
   apply(consolation.matchUpId, status === RETIRED ? retired(winningSide) : { matchUpStatus: status, winningSide });
-  if (status !== RETIRED) apply(adjacent.matchUpId, { winningSide: 1 });
+  if (status !== RETIRED) {
+    // The second feeder delivered this team. The first has yet to play.
+    expect(whole).not.toHaveBeenCalled();
+    const main = record().events![0].drawDefinitions![0].structures![0];
+    const key = feederReceiptKey('loser', main.structureId, source.matchUpId);
+    const pending = draw().consolation;
+    expect(pending.winningSide).toBeUndefined();
+    expect(pending.sideExitProvenance).toStrictEqual({
+      [key]: { matchUpStatus: status, previousMatchUpStatus: status, sourceMatchUpId: pending.matchUpId },
+    });
+    expect(pending.sides?.[1].lineUp?.length).toBeGreaterThan(0);
+    expect(pending.sides?.[0].lineUp).toBeUndefined();
+    apply(adjacent.matchUpId, { winningSide: 1 });
+  }
   return { drawId, matchUpId: source.tieMatchUps![1].matchUpId, outcome: retired(1), propagateExitStatus: true };
 }
 
