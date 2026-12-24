@@ -10,7 +10,7 @@ import tournamentEngine from '@Engines/syncEngine';
 import { setClock } from '@Tools/clock';
 
 // constants
-import { DEFAULTED, WALKOVER, RETIRED, TO_BE_PLAYED } from '@Constants/matchUpStatusConstants';
+import { DEFAULTED, WALKOVER, RETIRED, TO_BE_PLAYED, COMPLETED } from '@Constants/matchUpStatusConstants';
 import { topicConstants } from '@Constants/topicConstants';
 import {
   FIRST_ROUND_LOSER_CONSOLATION,
@@ -38,8 +38,7 @@ import {
  * Where the call's own loser carries an exit across their link, the planned call sends the same notices on every
  * topic with each batch in another order, which no subscriber is promised: those calls are compared by topic and value.
  *
- * One control stays with the old writer: an exit recorded with nobody awarded, which it takes back as the opponent
- * arrives.
+ * An exit recorded with nobody awarded opens again when the second player arrives. Neither player advances.
  */
 const planner = vi.hoisted(() => ({ withheld: false, recordings: 0 }));
 
@@ -273,7 +272,7 @@ function compareDirectAward(prepared: any, params: any, context: string, differi
   assertDirectAward(prepared, previous, own, context);
 }
 
-function compareCall(prepared: any, params: any, context: string, label: string, relayed: boolean, reordered = false) {
+function compareCall(prepared: any, params: any, context: string, label: string, reopenId?: string, reordered = false) {
   // the reference run, played only when the expectations are saved: the planner withheld, so the call is read off the
   // old writer's run on a copy of the record
   const expected = saved.expectation(label, () => {
@@ -298,10 +297,23 @@ function compareCall(prepared: any, params: any, context: string, label: string,
   if (!own.recordings) expect(own.restamped, context).toEqual(0);
   counts.restamped += facts.restamped ?? 0;
   const differing = saved.differing(expected!, observed(own, reordered));
-  if (differing.includes('record')) compareDirectAward(prepared, params, context, differing);
+  if (!reopenId && differing.includes('record')) compareDirectAward(prepared, params, context, differing);
   else expect(differing, context).toEqual([]);
-  // CONTROL: the call is still read off the old writer's run
-  if (relayed) expect(own.recordings, context).toEqual(1);
+  if (reopenId) {
+    expect(facts.recordings, context).toBe(1);
+    expect(own.recordings, context).toBe(0);
+    const matches = storedMatchUps(storedRecord());
+    const reopened = matches.get(reopenId);
+    expect(reopened.matchUpStatus, context).toBe(TO_BE_PLAYED);
+    expect(reopened.drawPositions.filter(Boolean), context).toHaveLength(2);
+    expect(reopened, context).not.toHaveProperty('winningSide');
+    expect(Object.values(reopened.sideExitProvenance), context).toStrictEqual([
+      { sourceMatchUpId: params.matchUpId, previousMatchUpStatus: params.outcome.matchUpStatus ?? COMPLETED },
+    ]);
+    expect(reopened.schedule?.scoredTime, context).toBeUndefined();
+    const next = matches.get(reopened.winnerMatchUpId);
+    expect(next.drawPositions?.filter(Boolean) ?? [], context).toEqual([]);
+  }
   if (!facts.recordings) return;
   if (own.recordings) counts.relayed += 1;
   else counts.planned += 1;
@@ -311,7 +323,7 @@ function compareCall(prepared: any, params: any, context: string, label: string,
 const labelled = (drawn: string, at: number, winningSide: number, propagateExitStatus?: boolean) =>
   `${drawn} result ${at} side ${winningSide}${propagateExitStatus ? ' carried' : ''}`;
 
-function compare(drawType: string, drawSize: number, awarded: boolean, relayed: boolean) {
+function compare(drawType: string, drawSize: number, awarded: boolean) {
   const draw = `${drawType} ${drawSize} ${awarded ? 'awarded' : 'nobody awarded'}`;
   for (const exit of [WALKOVER, DEFAULTED])
     for (const first of [0, 1]) {
@@ -351,7 +363,8 @@ function compare(drawType: string, drawSize: number, awarded: boolean, relayed: 
             const context = `${exit}, then ${label} won by side ${winningSide}, propagateExitStatus ${propagateExitStatus}`;
             const carried = !!propagateExitStatus && [WALKOVER, DEFAULTED].includes(params.outcome.matchUpStatus);
             const saving = labelled(`${draw} ${exit} first ${first}`, at, winningSide, propagateExitStatus);
-            compareCall(prepared, params, context, saving, relayed, carried || drawType === COMPASS);
+            const reopenId = awarded ? undefined : nextId;
+            compareCall(prepared, params, context, saving, reopenId, carried || drawType === COMPASS);
           }
     }
 }
@@ -362,9 +375,9 @@ describe.each([
   [SINGLE_ELIMINATION, 32],
 ])('%s of %s', (drawType, drawSize) => {
   it('the waiting exit awarded to the arriving winner is planned as the recorded call writes it', () =>
-    compare(drawType, drawSize, true, false));
+    compare(drawType, drawSize, true));
 
-  it('an exit recorded with nobody awarded is not planned', () => compare(drawType, drawSize, false, true));
+  it('reopens an unawarded exit without advancing either player', () => compare(drawType, drawSize, false));
 });
 
 it.each([
@@ -372,7 +385,7 @@ it.each([
   [FEED_IN_CHAMPIONSHIP, 32],
 ])('%s of %s: the exit awarded and its loser sent across the link are planned', (drawType, drawSize) => {
   const before = counts.planned;
-  compare(drawType, drawSize, true, false);
+  compare(drawType, drawSize, true);
   // under propagateExitStatus the loser carries the exit across with them, written where they land
   expect(counts.planned - before).toBeGreaterThanOrEqual(48);
 });
@@ -382,20 +395,20 @@ it.each([16, 32])(
   'COMPASS of %s, where the seat the loser crosses to has a loser link of its own, is planned as one placement',
   (drawSize) => {
     const before = counts.planned;
-    compare(COMPASS, drawSize, true, false);
+    compare(COMPASS, drawSize, true);
     expect(counts.planned - before).toBeGreaterThanOrEqual(24);
   },
   120_000,
 );
 
 it('FIRST_ROUND_LOSER_CONSOLATION is planned, an exit its own loser carries across the link included', () => {
-  compare(FIRST_ROUND_LOSER_CONSOLATION, 16, true, false);
+  compare(FIRST_ROUND_LOSER_CONSOLATION, 16, true);
 });
 
 it('reaches the planned shape and the controls', () => {
   saved.close();
-  expect(counts.planned).toBeGreaterThanOrEqual(388);
-  expect(counts.relayed).toBe(192);
+  expect(counts.planned).toBeGreaterThanOrEqual(580);
+  expect(counts.relayed).toBe(0);
   // CONTROL: the declared difference is met
   expect(counts.restamped).toBeGreaterThan(48);
 });

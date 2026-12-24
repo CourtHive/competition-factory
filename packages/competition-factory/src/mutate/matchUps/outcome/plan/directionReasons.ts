@@ -510,9 +510,7 @@ export function directionReason(args: {
   const target = targets.winner;
   if (!target || target.structureId !== targets.source.structureId) return linkedWinnerReason(view, write);
   if (reservationReason(view, write.winningSide as 1 | 2)) return 'cascade';
-  // C19: the produced exit pending in this winner's target is awarded as the winner arrives (a carried exit standing
-  // there waits, pending, with no award to take: a winner is set only where a seat is held)
-  // (`pendingProducedArrival`), as is the exit recorded before anybody stood opposite (`waitingExitArrival`)
+  // C19: the arrival can take a produced or recorded award. An unawarded exit with no receipt reopens instead.
   if (!unwound && awardedArrival(view, write)) return undefined;
   // a target holding a BYE sends the winner on past it: planned when where they go is clean (`winnerThroughBye`)
   const through = target.hasBye ? targets.winnerThroughBye?.[write.winningSide as 1 | 2] : undefined;

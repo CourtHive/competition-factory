@@ -208,7 +208,7 @@ export type OutcomeOp =
        * awarded to, sent on by `doubleExitAdvancement`. The write is the same; only the notice's ids differ
        */
       announcesContext?: false;
-      /** The matchUp was generated with no status: it is written to be played as the position arrives. */
+      /** The arrival opens a match with no status or an exit that awarded nobody. */
       opensToBePlayed?: true;
       /** A position advanced through a BYE, announced as `advanceWinner`. */
       advancesThroughBye?: true;

@@ -1,4 +1,6 @@
 import { topLevelStructureId } from '@Mutate/notifications/drawNotifications';
+import { feederReceiptKey } from '@Helpers/drawTopology/feederReceipts';
+import { matchUpsOf } from '@Helpers/drawTopology/structureMembers';
 import { isAnyExit, isDoubleExit } from '@Validators/isExit';
 import { holdsReasons } from '../reasons';
 
@@ -486,11 +488,9 @@ export function pendingProducedArrival(view: OutcomeView, write: MatchUpWrite, c
 }
 
 /**
- * A winner arriving opposite a participant whose exit was recorded before anybody stood beside them: the exit waits
- * with no winner, and v1's `assignDrawPosition` awards it to the arrival and sends their position on. Only the one
- * participant standing there, exactly one provenance entry that is not a double exit's, no result, score, codes or
- * BYE, no loser link, and a clean onward arrival (or the last round). Where the call's own loser carries an exit
- * across a link, v1 announces the same notices with each topic's batch in another order.
+ * An exit entered before the second player arrives. A receipt identifies the player who exited, so their opponent
+ * takes the award and advances. Without a receipt or a winner the status alone grants no award. The two players
+ * meet here and neither advances.
  */
 export function waitingExitArrival(view: OutcomeView, write: MatchUpWrite) {
   if (view.isTeam || view.existing.winningSide || isDoubleExit(view.existing.matchUpStatus)) return undefined;
@@ -510,15 +510,28 @@ export function waitingExitArrival(view: OutcomeView, write: MatchUpWrite) {
   if (positions.length !== 1 || positions[0] === drawPosition) return undefined;
   if (opposite?.drawPosition !== positions[0] || !opposite.participantId) return undefined;
   const origins = Object.values(entry.sideExitProvenance ?? {});
-  // an exit recorded with nobody awarded holds no origin, and v1 takes it back as the opponent arrives
-  if (origins.length !== 1 || origins[0]?.matchUpStatus !== entry.matchUpStatus) return undefined;
-  if (isDoubleExit(origins[0].previousMatchUpStatus)) return undefined;
   const award = {
     entry,
     matchUpStatus: entry.matchUpStatus,
     side,
     drawPositions: [positions[0], drawPosition].sort((a, b) => a - b),
   };
+  if (!origins.length && view.draw.standsAlone && paired.winningSide && !entry.loserMatchUpId) {
+    // The index may omit an unresolved receipt. Check the stored match before reopening it.
+    const stored = matchUpsOf(view.drawDefinition?.structures?.[0])?.find((m) => m.matchUpId === entry.matchUpId);
+    const winner = paired.sides?.find((candidate) => candidate.sideNumber === paired.winningSide);
+    const feeder = pairedFeeder(view, paired);
+    if (!stored || stored.sideExitProvenance || winner?.drawPosition !== positions[0]) return undefined;
+    if (!feeder || feeder.winnerMatchUpId !== entry.matchUpId || !write.matchUpStatus) return undefined;
+    // Remember how the winner arrived. The receipt carries no exit into the reopened match.
+    const key = feederReceiptKey('winner', feeder.structureId, feeder.matchUpId);
+    const placementOrigin = {
+      [key]: { sourceMatchUpId: feeder.matchUpId, previousMatchUpStatus: write.matchUpStatus },
+    };
+    return { ...award, side: undefined, loser: undefined, onward: undefined, placementOrigin };
+  }
+  if (origins.length !== 1 || origins[0]?.matchUpStatus !== entry.matchUpStatus) return undefined;
+  if (isDoubleExit(origins[0].previousMatchUpStatus)) return undefined;
   // the exit's loser crosses the matchUp's loser link as the award is made
   const loser = entry.loserMatchUpId ? waitingLoser(view, opposite.participantId) : undefined;
   if (entry.loserMatchUpId && !loser) return undefined;
@@ -543,7 +556,7 @@ function waitingLoser(view: OutcomeView, participantId: string) {
   return { structureId: seat.structureId, matchUpId: seat.matchUpId, drawPosition: seat.drawPosition, participantId };
 }
 
-/** the winner's arrival takes an exit standing in their next matchUp: a double exit's produced one, or one recorded */
+/** The winner's arrival resolves a produced or recorded exit in their next match. */
 export const awardedArrival = (view: OutcomeView, write: MatchUpWrite): boolean =>
   !!pendingProducedArrival(view, write) || !!waitingExitArrival(view, write);
 

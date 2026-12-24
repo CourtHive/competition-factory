@@ -121,7 +121,8 @@ export function winnerPlacementOps(
   const award = route === 'winner' ? pendingProducedArrival(view, write, admitsWaiting) : undefined;
   if (award) return pendingProducedArrivalOps(view, write, award);
   const waiting = route === 'winner' && admitsWaiting ? waitingExitArrival(view, write) : undefined;
-  if (waiting) return waitingExitArrivalOps(waiting);
+  if (waiting?.side) return waitingExitArrivalOps(waiting);
+  const opens = route === 'winner' && (!!waiting || unstatusedTarget(target));
   const replaced = changesWinner(view, route, write)
     ? view.targets.sideDrawPositions[view.existing.winningSide as 1 | 2]
     : undefined;
@@ -133,7 +134,8 @@ export function winnerPlacementOps(
       matchUpId: winner.matchUpId,
       drawPositions,
       ...(replaced ? { removedDrawPosition: replaced, placedDrawPosition: position } : {}),
-      ...(route === 'winner' && !replaced && unstatusedTarget(target) ? { opensToBePlayed: true as const } : {}),
+      ...(waiting && { placementOrigin: waiting.placementOrigin }),
+      ...(opens && !replaced ? { opensToBePlayed: true as const } : {}),
     },
     { op: 'stampUpdatedAt', entity: 'matchUp', id: winner.matchUpId },
   ];
