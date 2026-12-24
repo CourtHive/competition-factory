@@ -828,6 +828,26 @@ function correctedByeLoser(args: PlanArgs): OutcomePlan | undefined {
   return replaceLoser(args, [...removal, ...refresh], 'direction', true);
 }
 
+// A played win can reopen a propagated BYE. A new exit or a carry
+// on both links needs its own re-entry plan.
+function doubleReplacement(
+  { route, view, request }: PlanArgs,
+  reason: AbstainReason,
+  rematch: boolean,
+  carriesThroughBye?: boolean,
+) {
+  if (carriesThroughBye && !rematch) return;
+  if (route !== 'winner' || reason !== 'exit' || !isDoubleExit(view.existing.matchUpStatus) || view.activeDownstream)
+    return;
+  if (
+    !request.matchUpStatus &&
+    !view.existing.scoreHasValue &&
+    (!view.targets.loserMatchUpId || view.targets.loserMatchUpStatus === BYE)
+  )
+    return 'played';
+  return rematch || !request.score ? 'winner' : undefined;
+}
+
 function redirectedResult(args: PlanArgs, reason: AbstainReason): OutcomePlan | undefined {
   const { view, route, request } = args;
   if (view.isTeam || view.line || !view.draw.storesEdges || !request.matchUpId) return;
@@ -842,20 +862,7 @@ function redirectedResult(args: PlanArgs, reason: AbstainReason): OutcomePlan | 
     indexed(view, view.targets.loserMatchUpId)?.winnerMatchUpId === final.matchUpId;
   const carriesThroughBye =
     view.targets.loserTargetSeat?.opponentBye && request.flags.propagateExitStatus && isAnyExit(request.matchUpStatus);
-  // Replacing the exit by a played win can reopen a propagated BYE.
-  // A new exit or a carry on both links needs its own re-entry plan.
-  const replacing =
-    route === 'winner' &&
-    reason === 'exit' &&
-    isDoubleExit(view.existing.matchUpStatus) &&
-    !view.activeDownstream &&
-    (!carriesThroughBye || rematch);
-  const played =
-    replacing &&
-    !request.matchUpStatus &&
-    !view.existing.scoreHasValue &&
-    (!view.targets.loserMatchUpId || view.targets.loserMatchUpStatus === BYE);
-  const double = replacing && (!request.score || rematch || played);
+  const double = doubleReplacement(args, reason, !!rematch, carriesThroughBye);
   const clearing =
     finalPaths &&
     route === CLEAR_SCORE &&
@@ -898,7 +905,7 @@ function redirectedResult(args: PlanArgs, reason: AbstainReason): OutcomePlan | 
   // on each branch can also be withdrawn by its own two receipts.
   let removal = finalWinner ? previousClaims(args) : withdrawnClaims(args, linkedClear ? 'linked-clear' : undefined);
   if (finalWinner && !removal && double && !view.draw.propagatesByeOnDoubleExit) removal = withdrawnClaims(args);
-  if (!removal && played) removal = withdrawnClaims(args, 'linked-clear');
+  if (!removal && double === 'played') removal = withdrawnClaims(args, 'linked-clear');
   if (!removal?.length) return;
   if (clearing || linkedClear || route === REMOVE_DIRECTED) return firstResultProgram(args, removal, 'local', view);
   const nextRoute = route === RESULT_TO_DOUBLE_EXIT || relabel ? DOUBLE_EXIT : 'winner';
