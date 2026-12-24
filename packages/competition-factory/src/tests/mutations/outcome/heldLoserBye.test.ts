@@ -74,7 +74,7 @@ it('withdraws the source carry on the intervening BYE while the independent walk
   bye.sideExitProvenance = {
     [key]: { sourceMatchUpId: source.matchUpId, previousMatchUpStatus: WALKOVER, matchUpStatus: WALKOVER },
   };
-  const after = seats(compareHeldClaims(call, false));
+  const after = seats(compareHeldClaims(call, true));
   expect(after.bye.sideExitProvenance?.[key]).toBeUndefined();
   expect(after.award).toEqual(award);
   expect(after.receiver.drawPositions).toEqual([3]);

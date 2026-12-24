@@ -27,6 +27,7 @@ import { isAnyExit, isDoubleExit } from '@Validators/isExit';
 import { convergedReason } from './plan/carriedConvergence';
 import { replacementAfterExit } from './plan/replacedExit';
 import { groupTally, writtenLine } from './plan/tallyOps';
+import { awardeePlayedOn } from './plan/unchangedExitClaims';
 import { heldLoserByeClaims } from './plan/heldLoserBye';
 import { withFinishingOrder } from './finishingOrderOps';
 import { relabelledLoserElsewhere } from './direction';
@@ -1087,7 +1088,7 @@ function relabelResult(args: PlanArgs, refresh: OutcomeOp[]) {
   if (!write || !bareResultRequest(result)) return undefined;
   // An explicitly cleared played score leaves no blank score object.
   const source = score && !checkScoreHasValue({ score }) ? { ...write, resetsScore: true as const } : write;
-  const effect = relabelEffect(args);
+  const effect = awardeePlayedOn(args) ? 'held' : relabelEffect(args);
   const swaps = swapOps(view, args.route);
   if (effect === 'held') return firstResultProgram({ ...args, write: source }, [...swaps, ...refresh], 'local', view);
   // The projected draw no longer contains the receipts we withdrew.
@@ -1712,6 +1713,12 @@ function planOps(args: PlanArgs): OutcomePlan {
 
 /** A propagated relabel returns the direction context even when its source previously held a played result. */
 function carriedDirectionContext(args: PlanArgs, landing: OutcomeOp[]): boolean {
+  // Repairing a BYE receipt alone does not send the loser anywhere.
+  if (
+    landing.some((op) => op.op === 'setSideExitProvenance' && op.announcedAs === 'relabelLoserExit' && op.provenance) &&
+    !landing.some((op) => op.op === 'setMatchUpResult')
+  )
+    return false;
   return (
     (args.route === APPLY_VALUES || args.route === 'swap') &&
     (!!args.direction?.loser?.exit ||
@@ -1851,7 +1858,10 @@ function ownResultOps(args: PlanArgs, write: MatchUpWrite, matchUpId: string, ar
   if (
     result.op === 'setMatchUpResult' &&
     propagatesSingleExit(request) &&
-    (heldLoserByeClaims(args) || relabelKeepsReservation(args) || assignsLoserBye(args, arrivals))
+    (heldLoserByeClaims(args) ||
+      awardeePlayedOn(args) ||
+      relabelKeepsReservation(args) ||
+      assignsLoserBye(args, arrivals))
   )
     result.keepsLoserClaim = true;
   return ops;

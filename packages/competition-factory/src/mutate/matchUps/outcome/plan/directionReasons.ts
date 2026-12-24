@@ -1,10 +1,10 @@
-import { heldByeCarryCorrectionOps, heldByeCarryWithdrawal, relabelCarryReason, withdrawnReason } from './carriedExit';
+import { heldCarryCorrectionOps, heldByeCarryWithdrawal, relabelCarryReason, withdrawnReason } from './carriedExit';
 import { standingLoserAward, standingLinkedWinner, standingReservation } from './settledWinnerReentry';
 import { admitPendingCarry, pendingCarryWithdrawal, type CarrySource } from './pendingCarry';
 import { linkedArrivalSeat, linkedDepartureSeat } from './linkedWinner';
 import { awaitsPlacement, hasSourceOrigin } from './placementClaims';
 import { relabelKeepsReservation } from './standingReservation';
-import { retirementClaimsStand } from './unchangedExitClaims';
+import { awardeePlayedOn, retirementClaimsStand, uncarriedRetirementEdit } from './unchangedExitClaims';
 import { firstMatchRemoval } from './firstMatchRemoval';
 import { heldLoserByeClaims } from './heldLoserBye';
 import { isDoubleExit } from '@Validators/isExit';
@@ -395,7 +395,7 @@ export function relabelledExit(args: ExitReasonArgs): boolean | 'project' {
   if (!previous || !directedBothSides(view, write) || exitWriteIsV1s(request, view, write)) return false;
   if ((route === 'swap') !== (write.winningSide !== previous)) return false;
   if (directsElsewhere(direction) || (direction?.winner && route !== 'swap')) return false;
-  if (heldByeCarryCorrectionOps(args) || !direction?.loser) return true;
+  if (heldCarryCorrectionOps(args) || !direction?.loser) return true;
   const { loser } = direction;
   if (loser.bye) return relabelKeepsReservation(args);
   if (!loser.arrives) return false;
@@ -426,7 +426,8 @@ function directRelabel(args: ExitReasonArgs, write: MatchUpWrite, loser: NonNull
     freshByeCarry(view)
   )
     return true;
-  if (retirementClaimsStand(args) || heldLoserByeClaims(args)) return true;
+  if (uncarriedRetirementEdit(args) || awardeePlayedOn(args) || retirementClaimsStand(args) || heldLoserByeClaims(args))
+    return true;
   // a swap that carries nothing (a played result, or a retirement that is not propagated), its new loser taking the
   // old loser's place past a BYE into a clean matchUp: the exchange of positions is all there is (`swapOps`)
   if (args.route === 'swap' && !propagatesSingleExit(request) && passedByeIsClean(view)) return true;
