@@ -1,4 +1,9 @@
-import { dissolvedConvergence, enteredPastConvergence, publishedReentry } from './plan/dissolvedConvergence';
+import {
+  dissolvedConvergence,
+  enteredPastConvergence,
+  publishedReentry,
+  publishedRemoval,
+} from './plan/dissolvedConvergence';
 import { producedRelayAfterOps, unwoundOps, unwoundPath, unwoundView } from './plan/unwindPath';
 import { standaloneBareWinnerOps, standaloneCarriedWinnerOps } from './plan/standaloneIndirect';
 import { takeAdmittedCarry, withPendingCarry, type CarrySource } from './plan/pendingCarry';
@@ -130,6 +135,7 @@ import type { OutcomeOp } from './ops';
 import {
   ABANDONED,
   BYE,
+  COMPLETED,
   DEAD_RUBBER,
   DEFAULTED,
   IN_PROGRESS,
@@ -833,9 +839,50 @@ function correctedByeLoser(args: PlanArgs): OutcomePlan | undefined {
   // A terminal BYE has just a receipt. Beyond it a relabel must keep
   // the original award time, so require an in-place correction above.
   if (carries && propagatesSingleExit(request) && indexed(view, targets.loserMatchUpId)?.winnerMatchUpId) return;
+  return replaceHeldCarry(args, refresh);
+}
+
+function replaceHeldCarry(args: PlanArgs, refresh: OutcomeOp[]) {
   const removal = withdrawnClaims(args, 'held-loser');
   if (!removal?.length) return;
   return replaceLoser(args, [...removal, ...refresh], 'direction', true);
+}
+
+// Two exits met on the loser's match. The played result withdraws
+// just this feeder's exit. Its loser keeps the same seat and now wins
+// against the surviving exit, including one relayed through a BYE.
+function withdrawConvergedCarry(args: PlanArgs): OutcomePlan | undefined {
+  const { view, request, route, write, direction } = args;
+  const { targets, existing } = view;
+  const loser = direction?.loser;
+  const side = request.winningSide;
+  if (
+    !loser?.withdrawn?.loserWins ||
+    request.matchUpStatus !== undefined ||
+    !reentersWinner(view, route, write) ||
+    write?.matchUpStatus !== COMPLETED ||
+    (existing.matchUpStatus !== WALKOVER && existing.matchUpStatus !== DEFAULTED) ||
+    !heldLoser(args) ||
+    view.isTeam ||
+    !view.draw.storesEdges ||
+    existing.hasSideExitProvenance ||
+    existing.carriedExit ||
+    direction?.decider ||
+    targets.winnerLink ||
+    targets.loserTargetSeat?.participantId !== loser.participantId ||
+    (side !== 1 && side !== 2)
+  )
+    return;
+  const { score, ...result } = request;
+  if (!bareResultRequest(result) || (score && !checkScoreHasValue({ score }))) return;
+  if (targets.winnerMatchUpId) {
+    const winner = indexed(view, targets.winnerMatchUpId);
+    if (!holdsPosition(winner, targets.sideParticipantIds[side], sideDrawPosition(view, side))) return;
+  }
+  if (args.drawDefinition?.structures?.some((s) => matchUpsOf(s)?.some(hasPositionalReceipts))) return;
+
+  const refresh = refreshWinnerReceipts(args);
+  return refresh && replaceHeldCarry(args, refresh);
 }
 
 // A played win can reopen a propagated BYE. A new exit or a carry
@@ -1059,7 +1106,8 @@ function replaceLoser(args: PlanArgs, prefix: OutcomeOp[], shape: 'local' | 'dir
     // The projection vacated the loser seat to prove its replacement.
     // The same player still owns it, so publish only the changed path.
     const changed = arrivals.filter((op) => op !== placement && op !== returns[0]);
-    return firstResultProgram(next, changed, shape, args.view, prefix.slice(1));
+    const removal = publishedRemoval(args.view, prefix.slice(1), changed);
+    return firstResultProgram(next, changed, shape, args.view, removal);
   }
   return firstResultProgram(next, arrivals, shape, args.view, prefix);
 }
@@ -1167,6 +1215,10 @@ function recordedWhole(args: PlanArgs, plan: OutcomePlan): OutcomePlan {
   if (!plan.ops && (plan.abstain === 'exit' || plan.abstain === 'cascade' || plan.abstain === 'provenance')) {
     const redirected = redirectedResult(args, plan.abstain);
     if (redirected) return redirected;
+    if (plan.abstain === 'exit') {
+      const correction = withdrawConvergedCarry(args);
+      if (correction) return correction;
+    }
   }
   const recorded = args.recordWhole?.();
   if (!recorded) return plan;

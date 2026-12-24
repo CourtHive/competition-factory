@@ -83,3 +83,16 @@ it('re-entering East|1|4 as RETIRED ends where forward play ends', () => {
   expect(corrected['West|2|1']).toMatchObject({ matchUpStatus: 'WALKOVER', winningSide: 2 });
   expect(corrected).toEqual(forward);
 });
+
+// East 1/2 and East 1/5 have both been corrected at this point.
+// Enter just their standing results in a fresh draw.
+it('records the player arriving from West 2/2 when the opposing walkover remains', () => {
+  const corrected = play(steps.slice(0, 8), 'withdrawn-carry');
+  const fresh = play([steps[0], steps[2], ...steps.slice(4, 8)], 'standing-results');
+  const final = corrected['West|3|1'];
+  expect(final).toMatchObject({ matchUpStatus: 'WALKOVER', winningSide: 2, drawPositions: [5] });
+  expect(Object.values(final.provenance)).toContainEqual(
+    expect.objectContaining({ sourceMatchUpId: 'West|2|2', previousMatchUpStatus: 'WALKOVER' }),
+  );
+  expect(corrected).toStrictEqual(fresh);
+});
