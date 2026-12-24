@@ -720,6 +720,27 @@ function clearsToPlay(request: PlanArgs['request'], write?: MatchUpWrite) {
   return write?.matchUpStatus === TO_BE_PLAYED && !write.winningSide && bareResultRequest(result);
 }
 
+// The previous winner advanced through the other feeder's double
+// exit. Withdraw both players before deciding whether anyone still
+// comes through the other structure to the rematch final.
+function correctingAward({ route, view }: PlanArgs, reason: AbstainReason) {
+  const { targets } = view;
+  if (
+    route !== RESULT_TO_DOUBLE_EXIT ||
+    (reason !== 'exit' && reason !== 'cascade') ||
+    view.activeDownstream ||
+    !targets.loserTargetSeat?.participantId ||
+    (targets.loserMatchUpStatus !== BYE && targets.loserMatchUpStatus !== TO_BE_PLAYED)
+  )
+    return false;
+  const award = indexed(view, targets.winnerMatchUpId);
+  if (!award?.winningSide || !award.winnerMatchUpId) return false;
+  const opposite = award.sideExitProvenance?.[3 - award.winningSide];
+  if (!isDoubleExit(opposite?.previousMatchUpStatus)) return false;
+  const final = indexed(view, award.winnerMatchUpId);
+  return !!final?.winnerMatchUpId && final.winnerMatchUpId === final.loserMatchUpId;
+}
+
 function redirectedResult(args: PlanArgs, reason: AbstainReason): OutcomePlan | undefined {
   const { view, route, request } = args;
   if (view.isTeam || view.line || !view.draw.storesEdges || !request.matchUpId) return;
@@ -766,6 +787,7 @@ function redirectedResult(args: PlanArgs, reason: AbstainReason): OutcomePlan | 
   const finalWinner = finalPaths && route === 'winner';
   if (
     reason !== 'loser' &&
+    !correctingAward(args, reason) &&
     !finalWinner &&
     !clearing &&
     !double &&
