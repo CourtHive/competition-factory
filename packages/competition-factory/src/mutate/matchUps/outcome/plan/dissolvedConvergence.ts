@@ -87,18 +87,25 @@ function replacesAward(args: PlanArgs): boolean {
   return !!award?.winningSide && (award.matchUpStatus === WALKOVER || award.matchUpStatus === DEFAULTED);
 }
 
-/** A pending exit replaced in the same call keeps its first score time. Reopen it for
- * planning only. The position withdrawal and the old receipt's removal still run. */
-export function publishedRemoval(view: PlanArgs['view'], removal: OutcomeOp[], entered: OutcomeOp[]): OutcomeOp[] {
+/** A pending exit replaced in the same call keeps its first score time.
+ * So does an award to the same opponent when only the carrier changes.
+ * Reopen it for planning only. The position and receipt operations still run. */
+export function publishedRemoval(
+  view: PlanArgs['view'],
+  removal: OutcomeOp[],
+  entered: OutcomeOp[],
+  continuingReceiver?: string,
+): OutcomeOp[] {
   return removal.filter((op) => {
     if (op.op !== 'setMatchUpResult' || op.matchUpStatus !== TO_BE_PLAYED) return true;
     const prior = indexed(view, op.matchUpId);
-    if (!prior || prior.winningSide || (prior.matchUpStatus !== WALKOVER && prior.matchUpStatus !== DEFAULTED))
-      return true;
+    if (!prior || (prior.matchUpStatus !== WALKOVER && prior.matchUpStatus !== DEFAULTED)) return true;
+    if (prior.winningSide && op.matchUpId !== continuingReceiver) return true;
     return !entered.some(
       (entry) =>
         entry.op === 'setMatchUpResult' &&
         entry.matchUpId === op.matchUpId &&
+        (!prior.winningSide || prior.winningSide === entry.winningSide) &&
         (entry.matchUpStatus === WALKOVER || entry.matchUpStatus === DEFAULTED),
     );
   });

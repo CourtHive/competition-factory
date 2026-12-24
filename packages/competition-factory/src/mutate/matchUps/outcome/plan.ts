@@ -905,6 +905,32 @@ function doubleReplacement(
   return rematch || !request.score ? 'winner' : undefined;
 }
 
+// A different winner also changes who carries the new exit. Release both
+// old paths before seating either player. An independent result blocks it.
+function replacedExitWinner({ view, request, route, write }: PlanArgs) {
+  if (!changesWinner(view, route, write)) return false;
+  const { existing, targets, draw } = view;
+  const { score, ...result } = request;
+  if (
+    (request.matchUpStatus !== WALKOVER && request.matchUpStatus !== DEFAULTED) ||
+    !request.flags.propagateExitStatus ||
+    !bareResultRequest(result) ||
+    (score && checkScoreHasValue({ score })) ||
+    view.group ||
+    draw.tallied ||
+    draw.winRatio ||
+    view.activeDownstream ||
+    existing.hasSideExitProvenance ||
+    existing.carriedExit ||
+    targets.byeTarget ||
+    targets.winnerLink ||
+    targets.winner?.matchUpStatus !== TO_BE_PLAYED ||
+    !targets.loserTargetSeat?.participantId
+  )
+    return false;
+  return true;
+}
+
 function redirectedResult(args: PlanArgs, reason: AbstainReason): OutcomePlan | undefined {
   const { view, route, request } = args;
   if (view.isTeam || view.line || !view.draw.storesEdges || !request.matchUpId) return;
@@ -943,9 +969,11 @@ function redirectedResult(args: PlanArgs, reason: AbstainReason): OutcomePlan | 
       : final.matchUpId === view.targets.loserMatchUpId && final.matchUpStatus === DEAD_RUBBER);
   const linkedClear = linkedRemoval(args);
   const finalWinner = finalPaths && route === 'winner';
+  const changed = !finalWinner && reason === 'exit' && replacedExitWinner(args);
   if (
     reason !== 'loser' &&
     !linkedClear &&
+    !changed &&
     !correctingAward(args, reason) &&
     !finalWinner &&
     !clearing &&
@@ -960,7 +988,9 @@ function redirectedResult(args: PlanArgs, reason: AbstainReason): OutcomePlan | 
   }
   // Keep the existing final and paired-BYE path first. A produced exit
   // on each branch can also be withdrawn by its own two receipts.
-  let removal = finalWinner ? previousClaims(args) : withdrawnClaims(args, linkedClear ? 'linked-clear' : undefined);
+  let removal = finalWinner
+    ? previousClaims(args)
+    : withdrawnClaims(args, linkedClear || changed ? 'linked-clear' : undefined);
   if (finalWinner && !removal && double && !view.draw.propagatesByeOnDoubleExit) removal = withdrawnClaims(args);
   if (!removal && double === 'played') removal = withdrawnClaims(args, 'linked-clear');
   if (!removal?.length) return;
@@ -1007,7 +1037,11 @@ function redirectedResult(args: PlanArgs, reason: AbstainReason): OutcomePlan | 
     removal,
     view,
   );
-  return next?.ops ? { ...next, ops: [...removal, ...next.ops] } : undefined;
+  if (!next?.ops) return;
+  // The new loser can take over a pending exit. The provisional opening
+  // must not restart its score clock.
+  const published = changed ? publishedRemoval(view, removal, next.ops, view.targets.loserMatchUpId) : removal;
+  return { ...next, ops: [...published, ...next.ops] };
 }
 
 // The swap exchanges participants, not the feeder or the winner of
