@@ -155,6 +155,36 @@ afterEach(() => {
 describe.each([COMPASS, OLYMPIC] as const)('a team crosses two loser links in %s', (drawType) => {
   beforeEach(() => setClock(frozenInstant));
 
+  it.each(['none', 'source', 'landing'])('a deciding line with a losing line-up on %s', (where) => {
+    const { first, second } = carry(drawType, 'deciding line');
+    if (where === 'source') {
+      expect(generateAndAttachLineUps(engine, { drawId, useDefaultEventRanking: true }).success).toBe(true);
+    }
+    write(first, played);
+    const source = opening(2).sides?.find((s) => s.sideNumber === 2)?.lineUp;
+    expect(!!source?.length).toBe(where === 'source');
+    const team = defined(
+      positionAssignmentsOf(draw().structures?.[0])?.find((a) => a.drawPosition === 4)?.participantId,
+    );
+    if (where === 'landing') {
+      // A stored line-up for the incoming team can already be on its side of West.
+      const generated = engine.generateLineUps({ drawId, useDefaultEventRanking: true });
+      const lineUp = defined(generated.lineUps?.[team]);
+      expect(lineUp.length).toBeGreaterThan(0);
+      receiver().sides = [{ sideNumber: 1 }, { sideNumber: 2, lineUp }];
+    }
+    const landing = () => receiver().sides?.find((s) => s.sideNumber === 2);
+    const expected = structuredClone(source ?? landing()?.lineUp);
+    const whole = vi.spyOn(recording, 'recordWholeCall');
+    write(second, played);
+    expect(whole).not.toHaveBeenCalled();
+    expect(opening(2).winningSide).toBe(1);
+    const west = draw().structures?.find((s) => matchUpsOf(s)?.includes(receiver()));
+    expect(positionAssignmentsOf(west)?.find((a) => a.drawPosition === 2)?.participantId).toBe(team);
+    if (expected) expect(landing()?.lineUp).toStrictEqual(expected);
+    else expect(landing()).toStrictEqual({ sideNumber: 2 });
+  });
+
   describe.each(['dual', 'deciding line'])('entered by the %s', (which) => {
     it.each([WALKOVER, DEFAULTED] as const)('sends the team that lost West to South with its %s', (matchUpStatus) => {
       const { origin, dual, first, second, south } = carry(drawType, which);
