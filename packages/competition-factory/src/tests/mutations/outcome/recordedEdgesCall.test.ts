@@ -1,4 +1,5 @@
 import { matchUpsOf, structuresOf } from '@Helpers/drawTopology/structureMembers';
+import { setSubscriptions } from '@Global/state/globalState';
 import {
   CARRIED,
   findTarget,
@@ -9,20 +10,21 @@ import {
   walkover,
   won,
 } from '@Tests/testHarness/outcome/directionFixtures';
-import { setSubscriptions } from '@Global/state/globalState';
 
-import { storedGraph, storedRecord } from '@Tests/testHarness/outcome/objectGraph';
-import { hasStoredGoesTo } from '@Query/matchUps/addGoesTo';
+import { objectGraph, storedGraph, storedRecord } from '@Tests/testHarness/outcome/objectGraph';
+import * as recording from '@Mutate/matchUps/outcome/plan/recordedCall';
+import { toBePlayed } from '@Fixtures/scoring/outcomes/toBePlayed';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import tournamentEngine from '@Engines/syncEngine';
 import mocksEngine from '@Assemblies/engines/mock';
 import { setClock } from '@Tools/clock';
 
 // constants and types
-import type { Scenario, Step } from '@Tests/testHarness/outcome/directionFixtures';
 import { DEFAULTED, DOUBLE_DEFAULT, DOUBLE_WALKOVER, RETIRED } from '@Constants/matchUpStatusConstants';
+import type { Scenario, Step } from '@Tests/testHarness/outcome/directionFixtures';
 import type { DrawDefinition, Tournament } from '@Types/tournamentTypes';
-import { MODIFY_DRAW_DEFINITION, MODIFY_MATCHUP } from '@Constants/topicConstants';
+import { INVALID_STRUCTURE } from '@Constants/errorConditionConstants';
+import { MODIFY_MATCHUP } from '@Constants/topicConstants';
 import {
   COMPASS,
   CURTIS_CONSOLATION,
@@ -44,41 +46,10 @@ vi.mock('@Mutate/matchUps/matchUpStatus/setMatchUpState', async (importOriginal)
   };
 });
 
-// CONTROL: with `refuse` set no recording is made, and the call's answer is the planners' abstention (`edges`);
-// `ops` is the last recording made, `made` every one
-const recorder = vi.hoisted(() => ({ refuse: false, ops: [] as { op: string }[], made: [] as { op: string }[][] }));
-vi.mock('@Mutate/matchUps/outcome/plan/recordedCall', async (original) => {
-  const actual = await original<typeof import('@Mutate/matchUps/outcome/plan/recordedCall')>();
-  const recordWholeCall: typeof actual.recordWholeCall = (args) => {
-    const recorded = recorder.refuse ? undefined : actual.recordWholeCall(args);
-    if (recorded) recorder.ops = recorded.ops;
-    if (recorded) recorder.made.push(recorded.ops);
-    return recorded;
-  };
-  return { ...actual, recordWholeCall };
-});
-
-/**
- * A CALL ON A DRAW STORED WITHOUT ITS EDGES IS RECORDED WHOLE (`edges`, `outcome/plan.ts` `RECORDED_WHOLE`).
- *
- * A draw assembled by hand may store no `winnerMatchUpId` / `loserMatchUpId`. v1 writes them onto every matchUp before
- * it decides anything (`ensureGoesTo`), with the finishing rounds and ranges `addGoesTo` adds, and a call that succeeds
- * announces the draw once for them (`announceGoesTo`: one `modifyDrawDefinition`, which stamps the draw and each of its
- * structures, and no `modifyMatchUp` for a matchUp whose only change is an edge). The planners abstained `edges` ahead
- * of everything else. Read off v1's whole write on a copy, the edges are part of what the copy's run changed: a
- * `replaceMatchUp` for each matchUp given an edge, which keeps its own `updatedAt` as v1 leaves it, and the draw notice
- * among the recorded notices.
- *
- * Each row is played with no recording first (CONTROL: `differential` counts the abstention, and under `v2` v1 writes
- * the stored record), then recorded: `differential` applies and compares the shadow, and under `v2` v1 is not asked to
- * write the stored record, which stores its edges and is left as v1 leaves it object for object (`storedGraph`), with
- * v1's notices and v1's result.
- */
-
 afterEach(() => {
-  recorder.refuse = false;
-  recorder.ops = [];
-  recorder.made = [];
+  vi.restoreAllMocks();
+  setSubscriptions({ subscriptions: {} });
+  setClock();
 });
 
 type Row = Scenario & { setup?: Step[] };
@@ -188,92 +159,103 @@ function prepare({ drawProfile, setup = [], policyDefinitions }: Row) {
     expect(result.success, JSON.stringify(result)).toEqual(true);
   }
   const prepared: Tournament = structuredClone(tournamentEngine.getTournament().tournamentRecord);
+  const intact = structuredClone(prepared);
   let edged = 0;
   for (const matchUp of drawMatchUps(prepared)) {
     if (EDGES.some((edge) => matchUp[edge])) edged += 1;
     for (const edge of EDGES) delete matchUp[edge];
   }
-  return { prepared, edged };
+  return { prepared, edged, intact };
 }
 
-const storesEdges = () =>
-  hasStoredGoesTo({ drawDefinition: storedRecord().events?.[0].drawDefinitions?.[0] as DrawDefinition });
-const noticed = (notices: string[], topic: string) => notices.filter((notice) => notice.startsWith(`${topic} `));
+/** Strip just the optional target IDs on a copy of the intact result. All other own keys,
+ * shared references, stamps, assignments and receipts must survive unchanged. */
+function expectedGraph() {
+  const [fixture, record] = structuredClone([toBePlayed.score, storedRecord()] as const);
+  for (const match of drawMatchUps(record)) for (const edge of EDGES) delete match[edge];
+  return objectGraph([fixture, record]);
+}
 
-describe('a call on a draw stored without its edges, which the planners abstain from, is recorded whole', () => {
-  it.each(ROWS)('%s', (_label, row) => {
-    const { prepared, edged } = prepare(row);
-    // CONTROL: there were edges, and the prepared draw stores none
-    expect(edged).toBeGreaterThan(0);
-    const scenario: Scenario = { ...row, setup: [] };
-
-    const v1 = play(scenario, { prepared });
-    const graph = storedGraph();
-    expect(v1.results.every((result: any) => result.success)).toEqual(true);
-    // v1 stores the edges, and announces the draw for them
-    expect(storesEdges()).toEqual(true);
-    expect(noticed(v1.notices, MODIFY_DRAW_DEFINITION).length).toBeGreaterThan(0);
-    // ...and no matchUp whose only change is an edge: fewer matchUps are announced than were given one
-    expect(noticed(v1.notices, MODIFY_MATCHUP).length).toBeLessThan(edged);
-
-    recorder.refuse = true;
-    play(scenario, { prepared });
-    expect(play(scenario, { prepared }).v1Writes).toBeGreaterThan(0);
-    recorder.refuse = false;
-
-    const compared = play(scenario, { prepared });
-    expect(storedGraph()).toEqual(graph);
-
-    expect(storedGraph()).toEqual(graph);
-    expect(storesEdges()).toEqual(true);
-    expect(compared.v1Writes).toEqual(0);
-
-    expect(compared.results).toEqual(v1.results);
-    expect(compared.record).toEqual(v1.record);
-    expect(compared.notices).toEqual(v1.notices);
-
-    // the recording is one op for each matchUp, structure or draw the run changed, and its notices: no more
-    const matchUps = drawMatchUps(prepared).length;
-    const replaced = recorder.ops.filter(({ op }) => op === 'replaceMatchUp').length;
-    expect(replaced).toBeGreaterThanOrEqual(edged);
-    expect(replaced).toBeLessThanOrEqual(matchUps);
-    expect(recorder.ops.filter(({ op }) => op === 'announceRecorded')).toHaveLength(1);
+function comparableNotices(notices: string[]) {
+  return notices.map((notice) => {
+    const space = notice.indexOf(' ');
+    const payload = JSON.parse(notice.slice(space + 1), (key, value) =>
+      key === 'winnerMatchUpId' || key === 'loserMatchUpId' ? undefined : value,
+    );
+    return [notice.slice(0, space), payload];
   });
-});
+}
 
-describe('a large draw stored without its edges', () => {
-  it.each([64, 128])(
-    'a first result in a draw of %s is one op a matchUp at most, and its edges are stored once',
-    (drawSize) => {
-      const row: Row = {
-        drawProfile: { drawType: FIRST_MATCH_LOSER_CONSOLATION, drawSize },
-        steps: [
-          { target: R1(1, 'Main'), outcome: won(1) },
-          { target: R1(2, 'Main'), outcome: won(2) },
-        ],
-      };
-      const { prepared, edged } = prepare(row);
-      const v1 = play(row, { prepared });
-      const graph = storedGraph();
-      recorder.made = [];
-      const v2 = play(row, { prepared });
-      expect(storedGraph()).toEqual(graph);
-      expect(v2.v1Writes).toEqual(0);
-      expect(v2.results).toEqual(v1.results);
-      expect(v2.record).toEqual(v1.record);
-      expect(v2.notices).toEqual(v1.notices);
-      const matchUps = drawMatchUps(prepared).length;
-      const replaced = recorder.made.map((ops) => ops.filter(({ op }) => op === 'replaceMatchUp').length);
-      // the first call's recording carries each matchUp given an edge, once, and little else
-      expect(replaced[0]).toBeGreaterThanOrEqual(edged);
-      expect(replaced[0]).toBeLessThanOrEqual(matchUps);
-      expect(recorder.made[0].length).toBeLessThanOrEqual(matchUps + 8);
-      // the second call finds the edges stored: a recording of it, if one is made, carries only what it wrote
-      for (const later of replaced.slice(1)) expect(later).toBeLessThan(8);
-      const compared = play(row, { prepared });
-      expect(storedGraph()).toEqual(graph);
-      expect(compared.results).toEqual(v1.results);
-      expect(compared.record).toEqual(v1.record);
-    },
-  );
+function playWithoutEdges(row: Row) {
+  const { prepared, edged, intact } = prepare(row);
+  expect(edged).toBeGreaterThan(0);
+  const scenario: Scenario = { ...row, setup: [] };
+  const full = play(scenario, { prepared: intact });
+  expect(full.results.every((result: any) => result.success)).toBe(true);
+  const expected = expectedGraph();
+
+  const recorder = vi.spyOn(recording, 'recordWholeCall');
+  const bare = play(scenario, { prepared });
+  expect(recorder).not.toHaveBeenCalled();
+  expect(bare.v1Writes).toBe(0);
+  expect(bare.results).toStrictEqual(full.results);
+  expect(storedGraph()).toStrictEqual(expected);
+  expect(comparableNotices(bare.notices)).toStrictEqual(comparableNotices(full.notices));
+  expect(bare.notices.filter((notice) => notice.startsWith(`${MODIFY_MATCHUP} `)).length).toBeLessThan(edged);
+  for (const match of drawMatchUps(storedRecord())) {
+    for (const edge of EDGES) expect(Object.hasOwn(match, edge)).toBe(false);
+  }
+}
+
+describe('the planner reads missing edges without storing them', () => {
+  it.each(ROWS)('%s', (_label, row) => playWithoutEdges(row));
+
+  it.each([64, 128])('reads the links again for a second result in a draw of %i', (drawSize) => {
+    playWithoutEdges({
+      drawProfile: { drawType: FIRST_MATCH_LOSER_CONSOLATION, drawSize },
+      steps: [
+        { target: R1(1, 'Main'), outcome: won(1) },
+        { target: R1(2, 'Main'), outcome: won(2) },
+      ],
+    });
+  });
+
+  it('refuses conflicting stored and derived targets without overwriting either link', () => {
+    const row: Row = {
+      drawProfile: { drawType: FIRST_MATCH_LOSER_CONSOLATION, drawSize: 16 },
+      steps: [{ target: R1(1, 'Main'), outcome: won(1) }],
+    };
+    const { prepared } = prepare(row);
+    const main = prepared.events![0].drawDefinitions![0].structures!.find((s) => s.structureName === 'Main');
+    const matches = matchUpsOf(main)!;
+    const source = matches.find((match) => match.roundNumber === 1 && match.roundPosition === 1)!;
+    const wrong = matches.find((match) => match.roundNumber === 2 && match.roundPosition === 2)!;
+    source.winnerMatchUpId = wrong.matchUpId;
+    const recorder = vi.spyOn(recording, 'recordWholeCall');
+    const refused = play(row, { prepared });
+    expect(refused.results[0].error).toEqual(INVALID_STRUCTURE);
+    expect(refused.results[0].context.matchUpId).toBe(source.matchUpId);
+    expect(storedRecord()).toStrictEqual(prepared);
+    expect(refused.notices).toEqual([]);
+    expect(refused.v1Writes).toBe(0);
+    expect(recorder).not.toHaveBeenCalled();
+  });
+
+  it.each(['missing', 'duplicate'])('refuses a %s receiving position without changing the draw', (kind) => {
+    const row: Row = { drawProfile: SE_16, steps: [{ target: R1(1), outcome: won(1) }] };
+    const { prepared } = prepare(row);
+    const secondRound = drawMatchUps(prepared).filter((match) => match.roundNumber === 2);
+    const first = secondRound.find((match) => match.roundPosition === 1)!;
+    const second = secondRound.find((match) => match.roundPosition === 2)!;
+    if (kind === 'duplicate') second.roundPosition = 1;
+    else delete first.roundPosition;
+    const recorder = vi.spyOn(recording, 'recordWholeCall');
+    const refused = play(row, { prepared });
+    expect(refused.results[0].error).toEqual(INVALID_STRUCTURE);
+    expect(refused.record).toEqual(refused.recordBefore);
+    expect(storedRecord()).toStrictEqual(prepared);
+    expect(refused.notices).toEqual([]);
+    expect(refused.v1Writes).toBe(0);
+    expect(recorder).not.toHaveBeenCalled();
+  });
 });

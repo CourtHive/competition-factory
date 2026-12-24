@@ -14,6 +14,7 @@ import asyncEngine from '@Engines/asyncEngine';
 import { describe, expect, it } from 'vitest';
 
 // constants
+import { ADAPTIVE, LUCKY_DRAW } from '@Constants/drawDefinitionConstants';
 import { INVALID_WINNING_SIDE } from '@Constants/errorConditionConstants';
 
 /**
@@ -41,12 +42,12 @@ it(`the ${matrixTier} tier keeps every draw type and exit status`, () => {
   expect(sliceMissingValues(CELLS, TIERED, ['drawType', 'exitStatus'])).toEqual([]);
 });
 
-function stripEdges(tournamentRecord: any): number {
+function stripEdges(tournamentRecord: any, keepWinners = false): number {
   let stripped = 0;
   for (const structure of tournamentRecord.events[0].drawDefinitions[0].structures) {
     for (const matchUp of structure.matchUps ?? []) {
-      if (matchUp.winnerMatchUpId || matchUp.loserMatchUpId) stripped += 1;
-      delete matchUp.winnerMatchUpId;
+      if ((!keepWinners && matchUp.winnerMatchUpId) || matchUp.loserMatchUpId) stripped += 1;
+      if (!keepWinners) delete matchUp.winnerMatchUpId;
       delete matchUp.loserMatchUpId;
     }
   }
@@ -78,6 +79,11 @@ function play(cell: MatrixCell, policy: any, strip: boolean) {
       matchUpId: target.matchUpId,
       drawId,
     });
+    // No result in the sequence should fill the optional target IDs.
+    if (strip) {
+      const { drawDefinition } = tournamentEngine.getEvent({ drawId });
+      expect(hasStoredGoesTo({ drawDefinition })).toBe(false);
+    }
     if (!result.success) {
       skip.add(target.matchUpId);
       refusals.push(result.error?.code);
@@ -115,8 +121,7 @@ it.each([
       // CONTROL: there were edges, they were deleted, and the play was not empty
       expect(bare.stripped).toBeGreaterThan(0);
       expect(intact.signature.length).toBeGreaterThan(0);
-      // the first score stores them again, and they stay
-      expect(hasStoredGoesTo({ drawDefinition: bare.drawDefinition })).toEqual(true);
+      expect(hasStoredGoesTo({ drawDefinition: bare.drawDefinition })).toBe(false);
 
       const moved = intact.signature.filter((line, index) => line !== bare.signature[index]);
       if (moved.length || intact.refusals.join() !== bare.refusals.join()) {
@@ -128,17 +133,70 @@ it.each([
   180_000,
 );
 
-/**
- * A REFUSED CALL STORES NONE OF THE MISSING EDGES.
- *
- * A refused call does not store a draw's missing edges, and v1 no longer does so. A case of the broader rule:
- * in setMatchUpStatus nothing is changed if an error is returned.
- *
- * v1 writes a draw's missing edges once, before anything is decided on them (#5086), because the cascade decides on
- * the STORED ids. What that write touched is held, and written back on any error the call returns, so a refusal
- * leaves the record exactly as it was, edges included. A call that succeeds keeps them, and the draw stores its edges
- * from then on. Asked through every engine entry that reaches `setMatchUpStatus`.
- */
+// An odd round has no fixed winner destinations. Play through the separate placement
+// step as well, so a missed advancement cannot make both versions pass by stopping early.
+function playLuckyDraw(record: any) {
+  const drawId = 'edges';
+  tournamentEngine.setState(structuredClone(record));
+  const states: unknown[] = [];
+  const { drawDefinition } = tournamentEngine.getEvent({ drawId });
+  const structureIds: string[] = drawDefinition.structures.map((s: any) => s.structureId);
+  for (let step = 0; step < 60; step++) {
+    const target = nextPlayable(drawId);
+    if (target) {
+      const result = tournamentEngine.setMatchUpStatus({
+        matchUpId: target.matchUpId,
+        outcome: { winningSide: 1 },
+        drawId,
+      });
+      expect(result.success, JSON.stringify(result)).toBe(true);
+    } else {
+      const placement = structureIds.flatMap((structureId) => {
+        const status = tournamentEngine.getLuckyDrawRoundStatus({ drawId, structureId });
+        return (status.rounds ?? [])
+          .filter((r: any) => r.needsLuckySelection && r.eligibleLosers?.length)
+          .map((r: any) => ({
+            structureId,
+            roundNumber: r.roundNumber,
+            participantId: r.eligibleLosers[0].participantId,
+          }));
+      })[0];
+      if (!placement) return states;
+      expect(tournamentEngine.luckyDrawAdvancement({ drawId, ...placement, nonRandom: 1 }).success).toBe(true);
+    }
+    const { matchUps } = tournamentEngine.allDrawMatchUps({ drawId, inContext: true });
+    states.push(
+      matchUps.map((m: any) => [
+        m.matchUpId,
+        m.matchUpStatus,
+        m.winningSide,
+        m.drawPositions,
+        m.sides?.map((s: any) => s.participantId),
+      ]),
+    );
+  }
+  throw new Error('Lucky draw did not finish');
+}
+
+for (const drawType of [LUCKY_DRAW, ADAPTIVE]) {
+  it.each([5, 6, 11, 12])(`${drawType} %i matches the intact draw after every result and placement`, (drawSize) => {
+    const { tournamentRecord } = mocksEngine.generateTournamentRecord({
+      drawProfiles: [{ drawId: 'edges', drawType, drawSize }],
+      nonRandom: 1,
+    });
+    const intact = playLuckyDraw(tournamentRecord);
+    expect(intact.length).toBeGreaterThanOrEqual(drawSize - 1);
+    if (drawType === ADAPTIVE) {
+      const partial = structuredClone(tournamentRecord);
+      expect(stripEdges(partial, true)).toBeGreaterThan(0);
+      expect(playLuckyDraw(partial)).toStrictEqual(intact);
+    }
+    expect(stripEdges(tournamentRecord)).toBeGreaterThan(0);
+    expect(playLuckyDraw(tournamentRecord)).toStrictEqual(intact);
+  });
+}
+
+/** A refusal leaves the draw untouched, including absent target IDs. */
 describe('a call that is refused stores none of the missing edges', () => {
   const NINE_ALL = { winningSide: 1, score: { sets: [{ side1Score: 9, side2Score: 9 }] } };
 
@@ -182,7 +240,7 @@ describe('a call that is refused stores none of the missing edges', () => {
     expect(stored.score?.sets ?? []).toEqual([]);
     expect(recordNow()).toEqual(before);
 
-    // POSITIVE CONTROL: the same matchUp scored as it can be scored stores the edges, and they stay
+    // A valid result advances the winner without populating missing target IDs.
     const { outcome } = mocksEngine.generateOutcomeFromScoreString({ scoreString: '6-1 6-1', winningSide: 1 });
     result = tournamentEngine.setMatchUpStatus({
       outcome,
@@ -190,7 +248,7 @@ describe('a call that is refused stores none of the missing edges', () => {
       drawId: 'refused',
     });
     expect(result.success).toEqual(true);
-    expect(storesEdges()).toEqual(true);
+    expect(storesEdges()).toEqual(false);
   });
 
   for (const rollbackOnError of [true, false]) {

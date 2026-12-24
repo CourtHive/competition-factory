@@ -15,15 +15,8 @@ import { CURTIS_CONSOLATION } from '@Constants/drawDefinitionConstants';
 import { COMPLETED } from '@Constants/matchUpStatusConstants';
 
 /**
- * A CALL THAT REPAIRS A DRAW'S MISSING EDGES ANNOUNCES THE DRAW ONCE, NOT EACH MATCHUP.
- *
- * Missing edges are most likely from hand-assembled draws and are themselves an edge case, so a repair is announced
- * at the draw's grain.
- *
- * A draw stored without `winnerMatchUpId` / `loserMatchUpId` is given them by the first `setMatchUpStatus` that reads
- * it (#5086), and a refused call writes them back (#5606). A call that succeeds sends one `MODIFY_DRAW_DEFINITION` for
- * the draw and no `MODIFY_MATCHUP` for a matchUp whose only change is an edge; the notice-coverage oracle counts that
- * draw notice as covering those edge-only changes, and nothing else.
+ * Scoring announces the result and its placements. The separate, explicit edge writer
+ * owes a draw notice only when the stored relationships actually changed.
  */
 
 const DRAW_ID = 'edgeRepair';
@@ -89,7 +82,7 @@ function edgeOnlyChanges(before: any, after: any): string[] {
 }
 
 describe('a call that repairs a draw’s missing edges', () => {
-  it('announces the draw once, and no matchUp whose only change is an edge', () => {
+  it('announces the score and its placements without a repair notice', () => {
     strippedDraw();
     const before = recordNow();
     const { outcome } = mocksEngine.generateOutcomeFromScoreString({ scoreString: '6-1 6-1', winningSide: 1 });
@@ -100,23 +93,15 @@ describe('a call that repairs a draw’s missing edges', () => {
       result = tournamentEngine.setMatchUpStatus({ outcome, matchUpId, drawId: DRAW_ID });
     });
     expect(result.success).toEqual(true);
-    expect(storesEdges()).toEqual(true);
+    expect(storesEdges()).toEqual(false);
     const after = recordNow();
-
-    // CONTROL: the call wrote edges onto matchUps it did not otherwise change
-    const edgeOnly = edgeOnlyChanges(before, after);
-    expect(edgeOnly.length).toBeGreaterThan(10);
-    expect(edgeOnly).not.toContain(matchUpId);
-
+    expect(edgeOnlyChanges(before, after)).toEqual([]);
+    // The score's own draw notice still covers the structures changed by the result.
     expect(drawNotices(notices)).toHaveLength(1);
     const announcedMatchUpIds = notices
       .filter(({ topic }) => topic === MODIFY_MATCHUP)
       .map(({ payload }) => payload?.matchUp?.matchUpId);
-    // the scored matchUp is announced as itself; the edge-only ones are not
     expect(announcedMatchUpIds).toContain(matchUpId);
-    expect(announcedMatchUpIds.filter((id) => edgeOnly.includes(id))).toEqual([]);
-
-    // the coverage oracle counts the draw notice as covering the edge-only changes
     expect(conformanceViolations(before, after, notices)).toEqual([]);
   });
 

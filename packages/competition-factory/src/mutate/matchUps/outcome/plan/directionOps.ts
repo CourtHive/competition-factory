@@ -8,6 +8,7 @@ import { hasPositionalReceipts } from '@Helpers/drawTopology/feederReceipts';
 import { carriedExitStatus } from '@Helpers/drawTopology/sideExitProvenance';
 import { checkScoreHasValue } from '@Scoring/analysis/checkScoreHasValue';
 import { tiebreakPointsWarnings } from '@Scoring/analysis/validateScore';
+import { winnerFeedWidth } from '@Helpers/drawTopology/winnerFeedWidth';
 import { withPendingCarry, type CarrySource } from './pendingCarry';
 import { teamLevelMatchUps } from '@Acquire/teamLevelMatchUps';
 import { plannedWinnerReceipt } from './producedTarget';
@@ -1177,10 +1178,18 @@ function certifiedAssignments({ assignments, draw, visited }: Projection) {
   );
 }
 
-// A final has no local winner target. An earlier round without one is a gap,
-// even when that round is reached only by a loser crossing or the settle pass.
-function intactFeeds({ drawDefinition }: ClaimDraw, first: Feed, visited: Set<string>) {
+// A local winner target is required only for a fixed progression. Other rounds
+// may hold their winners until placement, even when reached by a loser crossing.
+function intactFeeds(
+  { drawDefinition, inContextDrawMatchUps }: ClaimDraw,
+  first: Feed,
+  visited: Set<string>,
+  storesEdges: boolean,
+) {
   const { links } = drawDefinition;
+  // Check reachability on the same index that placed the arrivals. Receipts
+  // and played results must still be checked on the stored matches.
+  const inferred = storesEdges ? undefined : new Map(inContextDrawMatchUps.map((match) => [match.matchUpId, match]));
   // A voluntary consolation shell with no matches supplies no claim.
   const structures = drawDefinition.structures?.filter((structure) => matchUpsOf(structure)?.length);
   if (!structures?.length || (structures.length > 1 && !links?.length)) return false;
@@ -1188,13 +1197,22 @@ function intactFeeds({ drawDefinition }: ClaimDraw, first: Feed, visited: Set<st
     const matches = matchUpsOf(structure);
     if (!matches?.length) return false;
     const touched = matches.some((m) => visited.has(m.matchUpId));
-    const last = matches.reduce((n, m) => Math.max(n, m.roundNumber ?? 0), 0);
+    const sizes = new Map<number, number>();
+    for (const { roundNumber } of matches) {
+      if (roundNumber) sizes.set(roundNumber, (sizes.get(roundNumber) ?? 0) + 1);
+    }
     const outgoing = links?.filter((link) => link.source.structureId === structure.structureId);
     return matches.every((m) => {
       if (!m.roundNumber || !m.matchUpStatus || hasPositionalReceipts(m)) return false;
       // An unplayed match in an independent structure supplies no winner.
       // Its missing pointer is neither followed nor filled in by this plan.
-      if (m.roundNumber < last && !m.winnerMatchUpId && (touched || m.matchUpStatus !== TO_BE_PLAYED)) return false;
+      const targets = inferred?.get(m.matchUpId) ?? m;
+      if (
+        !targets.winnerMatchUpId &&
+        (touched || m.matchUpStatus !== TO_BE_PLAYED) &&
+        winnerFeedWidth(sizes.get(m.roundNumber) ?? 0, sizes.get(m.roundNumber + 1) ?? 0)
+      )
+        return false;
       if (m.matchUpId !== first.match.matchUpId && pendingWithoutOrigin(m)) return false;
       // An undecided match away from both paths sends no loser. Missing
       // pointers there are left alone. A traversed link still has to agree.
@@ -1202,8 +1220,8 @@ function intactFeeds({ drawDefinition }: ClaimDraw, first: Feed, visited: Set<st
       return !outgoing?.some(
         (link) =>
           link.source.roundNumber === m.roundNumber &&
-          ((link.linkType === LOSER && owesLoser && !m.loserMatchUpId) ||
-            (link.linkType === WINNER && !m.winnerMatchUpId)),
+          ((link.linkType === LOSER && owesLoser && !targets.loserMatchUpId) ||
+            (link.linkType === WINNER && !targets.winnerMatchUpId)),
       );
     });
   });
@@ -1740,7 +1758,7 @@ function projectArrivals(
     (!awarded || (view.drawType !== PLAYOFF && ops.some((op) => op.op === 'setMatchUpResult' || op.op === 'assignBye')))
   )
     return undefined;
-  if (!intactFeeds(draw, first, visited) || !certifiedAssignments(projection)) return undefined;
+  if (!intactFeeds(draw, first, visited, view.draw.storesEdges) || !certifiedAssignments(projection)) return undefined;
   return ops;
 }
 
