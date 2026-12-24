@@ -134,7 +134,9 @@ it.each([
     expect(seats.find((a) => a.drawPosition === 1)?.participantId).toBe(participantAt(winningSide === 1 ? 15 : 16));
     expect(seats.find((a) => a.drawPosition === 2)?.participantId).toBe(participantAt(winningSide === 1 ? 16 : 15));
     const full = snapshot().record;
+    record.mockClear();
     enter(last, clear);
+    expect(record).not.toHaveBeenCalled();
     expect(snapshot().record).toStrictEqual(before);
     record.mockClear();
     enter(last, double);
