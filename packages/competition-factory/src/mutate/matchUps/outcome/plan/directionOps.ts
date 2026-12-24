@@ -8,6 +8,7 @@ import { hasPositionalReceipts } from '@Helpers/drawTopology/feederReceipts';
 import { carriedExitStatus } from '@Helpers/drawTopology/sideExitProvenance';
 import { checkScoreHasValue } from '@Scoring/analysis/checkScoreHasValue';
 import { tiebreakPointsWarnings } from '@Scoring/analysis/validateScore';
+import { winnerFeedWidth } from '@Helpers/drawTopology/winnerFeedWidth';
 import { withPendingCarry, type CarrySource } from './pendingCarry';
 import { teamLevelMatchUps } from '@Acquire/teamLevelMatchUps';
 import { plannedWinnerReceipt } from './producedTarget';
@@ -1177,8 +1178,8 @@ function certifiedAssignments({ assignments, draw, visited }: Projection) {
   );
 }
 
-// A final has no local winner target. An earlier round without one is a gap,
-// even when that round is reached only by a loser crossing or the settle pass.
+// A local winner target is required only for a fixed progression. Other rounds
+// may hold their winners until placement, even when reached by a loser crossing.
 function intactFeeds(
   { drawDefinition, inContextDrawMatchUps }: ClaimDraw,
   first: Feed,
@@ -1196,14 +1197,21 @@ function intactFeeds(
     const matches = matchUpsOf(structure);
     if (!matches?.length) return false;
     const touched = matches.some((m) => visited.has(m.matchUpId));
-    const last = matches.reduce((n, m) => Math.max(n, m.roundNumber ?? 0), 0);
+    const sizes = new Map<number, number>();
+    for (const { roundNumber } of matches) {
+      if (roundNumber) sizes.set(roundNumber, (sizes.get(roundNumber) ?? 0) + 1);
+    }
     const outgoing = links?.filter((link) => link.source.structureId === structure.structureId);
     return matches.every((m) => {
       if (!m.roundNumber || !m.matchUpStatus || hasPositionalReceipts(m)) return false;
       // An unplayed match in an independent structure supplies no winner.
       // Its missing pointer is neither followed nor filled in by this plan.
       const targets = inferred?.get(m.matchUpId) ?? m;
-      if (m.roundNumber < last && !targets.winnerMatchUpId && (touched || m.matchUpStatus !== TO_BE_PLAYED))
+      if (
+        !targets.winnerMatchUpId &&
+        (touched || m.matchUpStatus !== TO_BE_PLAYED) &&
+        winnerFeedWidth(sizes.get(m.roundNumber) ?? 0, sizes.get(m.roundNumber + 1) ?? 0)
+      )
         return false;
       if (m.matchUpId !== first.match.matchUpId && pendingWithoutOrigin(m)) return false;
       // An undecided match away from both paths sends no loser. Missing

@@ -14,6 +14,7 @@ import asyncEngine from '@Engines/asyncEngine';
 import { describe, expect, it } from 'vitest';
 
 // constants
+import { ADAPTIVE, LUCKY_DRAW } from '@Constants/drawDefinitionConstants';
 import { INVALID_WINNING_SIDE } from '@Constants/errorConditionConstants';
 
 /**
@@ -41,12 +42,12 @@ it(`the ${matrixTier} tier keeps every draw type and exit status`, () => {
   expect(sliceMissingValues(CELLS, TIERED, ['drawType', 'exitStatus'])).toEqual([]);
 });
 
-function stripEdges(tournamentRecord: any): number {
+function stripEdges(tournamentRecord: any, keepWinners = false): number {
   let stripped = 0;
   for (const structure of tournamentRecord.events[0].drawDefinitions[0].structures) {
     for (const matchUp of structure.matchUps ?? []) {
-      if (matchUp.winnerMatchUpId || matchUp.loserMatchUpId) stripped += 1;
-      delete matchUp.winnerMatchUpId;
+      if ((!keepWinners && matchUp.winnerMatchUpId) || matchUp.loserMatchUpId) stripped += 1;
+      if (!keepWinners) delete matchUp.winnerMatchUpId;
       delete matchUp.loserMatchUpId;
     }
   }
@@ -131,6 +132,69 @@ it.each([
   },
   180_000,
 );
+
+// An odd round has no fixed winner destinations. Play through the separate placement
+// step as well, so a missed advancement cannot make both versions pass by stopping early.
+function playLuckyDraw(record: any) {
+  const drawId = 'edges';
+  tournamentEngine.setState(structuredClone(record));
+  const states: unknown[] = [];
+  const { drawDefinition } = tournamentEngine.getEvent({ drawId });
+  const structureIds: string[] = drawDefinition.structures.map((s: any) => s.structureId);
+  for (let step = 0; step < 60; step++) {
+    const target = nextPlayable(drawId);
+    if (target) {
+      const result = tournamentEngine.setMatchUpStatus({
+        matchUpId: target.matchUpId,
+        outcome: { winningSide: 1 },
+        drawId,
+      });
+      expect(result.success, JSON.stringify(result)).toBe(true);
+    } else {
+      const placement = structureIds.flatMap((structureId) => {
+        const status = tournamentEngine.getLuckyDrawRoundStatus({ drawId, structureId });
+        return (status.rounds ?? [])
+          .filter((r: any) => r.needsLuckySelection && r.eligibleLosers?.length)
+          .map((r: any) => ({
+            structureId,
+            roundNumber: r.roundNumber,
+            participantId: r.eligibleLosers[0].participantId,
+          }));
+      })[0];
+      if (!placement) return states;
+      expect(tournamentEngine.luckyDrawAdvancement({ drawId, ...placement, nonRandom: 1 }).success).toBe(true);
+    }
+    const { matchUps } = tournamentEngine.allDrawMatchUps({ drawId, inContext: true });
+    states.push(
+      matchUps.map((m: any) => [
+        m.matchUpId,
+        m.matchUpStatus,
+        m.winningSide,
+        m.drawPositions,
+        m.sides?.map((s: any) => s.participantId),
+      ]),
+    );
+  }
+  throw new Error('Lucky draw did not finish');
+}
+
+for (const drawType of [LUCKY_DRAW, ADAPTIVE]) {
+  it.each([5, 6, 11, 12])(`${drawType} %i matches the intact draw after every result and placement`, (drawSize) => {
+    const { tournamentRecord } = mocksEngine.generateTournamentRecord({
+      drawProfiles: [{ drawId: 'edges', drawType, drawSize }],
+      nonRandom: 1,
+    });
+    const intact = playLuckyDraw(tournamentRecord);
+    expect(intact.length).toBeGreaterThanOrEqual(drawSize - 1);
+    if (drawType === ADAPTIVE) {
+      const partial = structuredClone(tournamentRecord);
+      expect(stripEdges(partial, true)).toBeGreaterThan(0);
+      expect(playLuckyDraw(partial)).toStrictEqual(intact);
+    }
+    expect(stripEdges(tournamentRecord)).toBeGreaterThan(0);
+    expect(playLuckyDraw(tournamentRecord)).toStrictEqual(intact);
+  });
+}
 
 /** A refusal leaves the draw untouched, including absent target IDs. */
 describe('a call that is refused stores none of the missing edges', () => {
