@@ -744,6 +744,33 @@ function correctingAward({ route, view }: PlanArgs, reason: AbstainReason) {
   return !!final?.winnerMatchUpId && final.winnerMatchUpId === final.loserMatchUpId;
 }
 
+// When both paths lead back to a final with a rematch, a clear must
+// withdraw the original award and the loser's entire BYE path together.
+function linkedByeRemoval({ view, route, request, write }: PlanArgs) {
+  if (route !== CLEAR_SCORE && route !== REMOVE_DIRECTED) return false;
+  const { statusReasons, ...result } = request;
+  if (
+    statusReasons?.input.submitted ||
+    !clearsToPlay(result, write) ||
+    view.activeDownstream ||
+    view.group ||
+    view.draw.tallied ||
+    !view.draw.propagatesByeOnDoubleExit ||
+    view.targets.loserMatchUpStatus !== BYE ||
+    !view.targets.loserMatchUpId ||
+    !view.targets.winnerMatchUpId
+  )
+    return false;
+  let next = indexed(view, view.targets.winnerMatchUpId);
+  const seen = new Set<string>();
+  while (next?.winnerMatchUpId && next.winnerMatchUpId !== next.loserMatchUpId) {
+    if (seen.has(next.matchUpId)) return false;
+    seen.add(next.matchUpId);
+    next = indexed(view, next.winnerMatchUpId);
+  }
+  return !!next?.winnerMatchUpId;
+}
+
 function redirectedResult(args: PlanArgs, reason: AbstainReason): OutcomePlan | undefined {
   const { view, route, request } = args;
   if (view.isTeam || view.line || !view.draw.storesEdges || !request.matchUpId) return;
@@ -787,9 +814,11 @@ function redirectedResult(args: PlanArgs, reason: AbstainReason): OutcomePlan | 
     (rematch && isDoubleExit(final.matchUpStatus)
       ? indexed(view, final.winnerMatchUpId)?.matchUpStatus === DEAD_RUBBER
       : final.matchUpId === view.targets.loserMatchUpId && final.matchUpStatus === DEAD_RUBBER);
+  const linkedClear = linkedByeRemoval(args);
   const finalWinner = finalPaths && route === 'winner';
   if (
     reason !== 'loser' &&
+    !linkedClear &&
     !correctingAward(args, reason) &&
     !finalWinner &&
     !clearing &&
@@ -804,10 +833,10 @@ function redirectedResult(args: PlanArgs, reason: AbstainReason): OutcomePlan | 
   }
   // Keep the existing final and paired-BYE path first. A produced exit
   // on each branch can also be withdrawn by its own two receipts.
-  let removal = finalWinner ? previousClaims(args) : withdrawnClaims(args);
+  let removal = finalWinner ? previousClaims(args) : withdrawnClaims(args, linkedClear ? 'linked-clear' : undefined);
   if (finalWinner && !removal && double && !view.draw.propagatesByeOnDoubleExit) removal = withdrawnClaims(args);
   if (!removal?.length) return;
-  if (clearing || route === REMOVE_DIRECTED) return firstResultProgram(args, removal, 'local', view);
+  if (clearing || linkedClear || route === REMOVE_DIRECTED) return firstResultProgram(args, removal, 'local', view);
   const nextRoute = route === RESULT_TO_DOUBLE_EXIT || relabel ? DOUBLE_EXIT : 'winner';
   const prefix: OutcomeOp[] = [
     ...removal,
@@ -894,7 +923,7 @@ function relabelResult(args: PlanArgs, refresh: OutcomeOp[]) {
   // The projected draw no longer contains the receipts we withdrew.
   // Check the original feed keys before trusting that projection.
   if (args.drawDefinition?.structures?.some((s) => matchUpsOf(s)?.some(hasPositionalReceipts))) return undefined;
-  const removal = withdrawnClaims(args, true);
+  const removal = withdrawnClaims(args, 'loser-only');
   if (!removal?.length) return undefined;
   const swap = swaps.filter(
     (op) =>
@@ -914,7 +943,7 @@ function repeatExit(args: PlanArgs): OutcomePlan | undefined {
   if (!bareResultRequest(result)) return undefined;
   const shape = args.route === 'winner' ? 'direction' : 'local';
   if (repeat.next === repeat.carried) return firstResultProgram(args, [], shape);
-  const removal = withdrawnClaims(args, true);
+  const removal = withdrawnClaims(args, 'loser-only');
   if (!removal?.length) return undefined;
   return replaceLoser(args, removal, shape);
 }
