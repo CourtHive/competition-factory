@@ -1,9 +1,10 @@
 import { generateAndAttachLineUps } from '@Tests/testHarness/generateAndAttachLineUps';
+import * as recording from '@Mutate/matchUps/outcome/plan/recordedCall';
 import { resolveTieFormat } from '@courthive/competition-catalogue';
 import { setSubscriptions } from '@Global/state/globalState';
 import tournamentEngine from '@Engines/syncEngine';
 import mocksEngine from '@Assemblies/engines/mock';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 // constants
 import { BYE, COMPLETED, DOUBLE_WALKOVER, TO_BE_PLAYED } from '@Constants/matchUpStatusConstants';
@@ -70,6 +71,7 @@ describe('a clear of a line of a BYE dual', () => {
   it('succeeds, and the dual and all its lines stay BYE', () => {
     const playOff = byeDual();
     const before = drawRecord();
+    const whole = vi.spyOn(recording, 'recordWholeCall');
     for (const line of playOff.tieMatchUps) {
       const result = tournamentEngine.setMatchUpStatus({ drawId: 'd', matchUpId: line.matchUpId, outcome: CLEAR });
       expect(result.success).toEqual(true);
@@ -78,6 +80,8 @@ describe('a clear of a line of a BYE dual', () => {
       expect(stored(playOff.matchUpId).matchUpStatus).toEqual(BYE);
       expect(after.tieMatchUps.map((l: any) => l.matchUpStatus)).toEqual(after.tieMatchUps.map(() => BYE));
     }
+    expect(whole).not.toHaveBeenCalled();
+    whole.mockRestore();
     expect(drawRecord()).toEqual(before);
   });
 
@@ -86,6 +90,7 @@ describe('a clear of a line of a BYE dual', () => {
     const line = playOff.tieMatchUps[0];
     // a date within the tournament: mocksEngine dates it from today, so a literal date is refused once it has passed
     const { startDate } = tournamentEngine.getTournament().tournamentRecord;
+    const whole = vi.spyOn(recording, 'recordWholeCall');
     const result = tournamentEngine.setMatchUpStatus({
       schedule: { scheduledDate: startDate },
       matchUpId: line.matchUpId,
@@ -97,6 +102,8 @@ describe('a clear of a line of a BYE dual', () => {
     expect(after.matchUpStatus).toEqual(BYE);
     expect(after.tieMatchUps.every((l: any) => l.matchUpStatus === BYE)).toEqual(true);
     const { matchUp } = tournamentEngine.findMatchUp({ drawId: 'd', matchUpId: line.matchUpId, inContext: true });
+    expect(whole).not.toHaveBeenCalled();
+    whole.mockRestore();
     expect(matchUp.schedule?.scheduledDate).toEqual(startDate);
   });
 

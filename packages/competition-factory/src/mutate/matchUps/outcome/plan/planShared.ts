@@ -330,10 +330,12 @@ export const standingOpposite = (entry: HydratedMatchUp, drawPosition: number): 
  * A loser fed across a link onto the seat opposite a participant whose exit was recorded before anybody stood beside
  * them (`waitingExitArrival`, on the loser's link): v1's `assignDrawPosition` awards the waiting exit to the arrival
  * and sends their position on. Only the one participant standing there, exactly one provenance entry that is not a
- * double exit's, no result, score, codes or BYE, no loser link, and a clean onward arrival (or the last round).
+ * double exit's, no result, score, codes or BYE, and a clean onward arrival (or the last round). A further loser
+ * link needs the losing team's full continuation.
  */
 function waitingLoserArrival(view: OutcomeView, entry: HydratedMatchUp, drawPosition: number) {
-  if (entry.loserMatchUpId) return undefined;
+  if (entry.loserMatchUpId && (!view.isTeam || view.targets.carryLevels?.levels[0]?.fromMatchUpId !== entry.matchUpId))
+    return undefined;
   if (entry.matchUpStatus !== WALKOVER && entry.matchUpStatus !== DEFAULTED) return undefined;
   if (entry.winningSide || !scoreless(entry) || holdsReasons(entry)) return undefined;
   if (entry.sides?.some((side) => side.bye)) return undefined;
@@ -358,7 +360,11 @@ function waitingLoserArrival(view: OutcomeView, entry: HydratedMatchUp, drawPosi
     standing,
   };
   if (!entry.winnerMatchUpId) return award;
-  const onward = onwardFrom(view, entry, drawPosition);
+  // While the exiting team travels down its own link, the winner
+  // may also take the pending award of an independent double exit.
+  const onward =
+    onwardFrom(view, entry, drawPosition) ??
+    (entry.loserMatchUpId && view.isTeam ? onwardAward(view, entry, drawPosition) : undefined);
   return onward ? { ...award, onward } : undefined;
 }
 

@@ -1,7 +1,8 @@
 import { getInvariantViolations } from '@Tests/testHarness/exitPropagation/invariants';
 import { byeWalkRefusal } from '@Mutate/matchUps/drawPositions/byeWalkRefusal';
+import * as recording from '@Mutate/matchUps/outcome/plan/recordedCall';
 import { setSubscriptions } from '@Global/state/globalState';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import mocksEngine from '@Assemblies/engines/mock';
 import tournamentEngine from '@Engines/syncEngine';
 
@@ -229,6 +230,7 @@ describe('the BYE Qualifier 1 sends to Qualifier 2 takes the seat the Eliminator
 
 describe('whoever crossed beside a BYE comes back when somebody else takes their place', () => {
   it('a corrected Eliminator result sends its new winner to the Final in place of the old', () => {
+    const record = vi.spyOn(recording, 'recordWholeCall').mockClear();
     run({
       seed: 2436,
       prepare: [byeReplacement(1), scoreEliminator(1)],
@@ -239,6 +241,8 @@ describe('whoever crossed beside a BYE comes back when somebody else takes their
       }),
       expected: ({ q1Seat }) => ({ final: [q1Seat(2), sides('Eliminator')[1]] }),
     });
+    expect(record).not.toHaveBeenCalled();
+    record.mockRestore();
   });
 
   it('a corrected Eliminator result leaves the Final open for the Qualifier 1 seat still to be filled', () => {

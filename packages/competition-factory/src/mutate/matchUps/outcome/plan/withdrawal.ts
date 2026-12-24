@@ -28,6 +28,7 @@ type Withdrawal = {
   queue: Branch[];
   clearing?: boolean;
   replacedDouble?: string;
+  replacedCarry?: string;
   pairedBye?: string;
   linkedRepeat?: Set<string>;
   deferredByes?: { match: HydratedMatchUp; position: number }[];
@@ -242,9 +243,12 @@ function emptyLoser(matches: HydratedMatchUp[], match: HydratedMatchUp, linked =
 // Releasing one of two exits leaves the other pending. That feeder
 // still supplies no loser, so the BYE on the loser link remains.
 function keepsLoserBye(state: Withdrawal, match: HydratedMatchUp) {
-  if (!state.deferredByes || !state.replacedDouble || !isDoubleExit(match.matchUpStatus)) return false;
-  const other = Object.values(match.sideExitProvenance ?? {}).find(
-    (m) => m.sourceMatchUpId && m.sourceMatchUpId !== state.replacedDouble && !state.lost.has(m.sourceMatchUpId),
+  const removed = state.replacedCarry ?? (state.deferredByes && state.replacedDouble);
+  if (!removed || !isDoubleExit(match.matchUpStatus)) return false;
+  const receipts = Object.values(match.sideExitProvenance ?? {});
+  if (state.replacedCarry && !receipts.some((m) => m.sourceMatchUpId === removed)) return false;
+  const other = receipts.find(
+    (m) => m.sourceMatchUpId && m.sourceMatchUpId !== removed && !state.lost.has(m.sourceMatchUpId),
   );
   const owner = state.draw.inContextDrawMatchUps.find((m) => m.matchUpId === other?.sourceMatchUpId);
   return owner?.winnerMatchUpId === match.matchUpId && isDoubleExit(owner.matchUpStatus);
@@ -617,9 +621,9 @@ function followWithdrawals(state: Withdrawal) {
 
 export function withdrawnClaims(
   { view, request, drawDefinition, write }: PlanArgs,
-  mode?: 'loser-only' | 'linked-clear',
+  mode?: 'loser-only' | 'held-loser' | 'linked-clear',
 ) {
-  const loserOnly = mode === 'loser-only';
+  const loserOnly = mode === 'loser-only' || mode === 'held-loser';
   const linkedClear = mode === 'linked-clear';
   const { inContextDrawMatchUps, existing } = view;
   const source = indexed(view, request.matchUpId);
@@ -630,6 +634,7 @@ export function withdrawnClaims(
   state.clearing = write?.matchUpStatus === TO_BE_PLAYED && !write.winningSide;
   if (linkedOnly || linkedClear) state.linkedRepeat = new Set();
   if (linkedClear) state.deferredByes = [];
+  if (mode === 'held-loser') state.replacedCarry = source.matchUpId;
   if (
     view.draw.propagatesByeOnDoubleExit &&
     isDoubleExit(request.matchUpStatus) &&

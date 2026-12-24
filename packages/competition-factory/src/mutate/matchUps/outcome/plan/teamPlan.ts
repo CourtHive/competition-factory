@@ -8,6 +8,7 @@ import { planWinnerLineUp } from '@Mutate/matchUps/lineUps/planWinnerLineUp';
 import { isClearOutcome } from '@Query/matchUp/isClearOutcome';
 import { isDoubleExit, isExit } from '@Validators/isExit';
 import { makeDeepCopy } from '@Tools/makeDeepCopy';
+import { linkedArrivalSeat } from './linkedWinner';
 
 import {
   APPLY_VALUES,
@@ -101,7 +102,11 @@ export function teamReason({
   asDual?: true;
   route?: Route;
 }): AbstainReason | undefined {
-  if (asDual) return undefined;
+  // A deciding line cannot supply the lineup for a second linked landing.
+  if (asDual) {
+    if (route === 'winner' && view.targets.winnerLink && write && linkedArrivalSeat(view, write)?.next) return 'team';
+    return undefined;
+  }
   if (!view.isTeam && !view.line && !view.matchUpTieId && !view.existing.collectionId) return undefined;
   if (view.isTeam && !view.line) return dualCallReason(view, route, request, drawDefinition);
   const { line, existing } = view;
@@ -398,7 +403,7 @@ export function winnerAssignmentLineUps(
   });
 }
 
-function seatedLineUp(
+export function seatedLineUp(
   drawDefinition: DrawDefinition,
   target: HydratedMatchUp | undefined,
   position: number,
@@ -460,6 +465,7 @@ export function loserLineUpCarry({
     matchUpId: loser.matchUpId,
     sideNumber,
     lineUp,
+    ...(dual.write && linkedArrivalSeat(dual.view, dual.write) && { participantId: loser.participantId }),
     announcedAs: 'directLoser' as const,
   };
 }
@@ -624,6 +630,16 @@ function winnerLineUpOps(args: PlanArgs & { drawDefinition: DrawDefinition }): O
   const { view, write, direction, drawDefinition, request } = args;
   const next = direction?.winner;
   if (!next) return [];
+  const arrival = write && !view.existing.winningSide && linkedArrivalSeat(view, write);
+  if (arrival) {
+    return [arrival.next, arrival].flatMap((seat): OutcomeOp[] => {
+      if (!seat) return [];
+      const ops = seatedLineUp(drawDefinition, indexed(view, seat.matchUpId), seat.drawPosition, seat.participantId);
+      for (const op of ops)
+        if (op.op === 'setSideLineUp' && op.announcedAs === 'updateSidLineUp') op.announcesEvent = false;
+      return [...ops, { op: 'stampUpdatedAt', entity: 'matchUp', id: seat.matchUpId }];
+    });
+  }
   const inContext = view.inContextDrawMatchUps;
   const dual = inContext?.find((matchUp) => matchUp.matchUpId === request.matchUpId);
   const drawPosition = dual?.sides?.find((side) => side.sideNumber === write?.winningSide)?.drawPosition;
@@ -681,12 +697,24 @@ export function carriedDualLanding(
   // planned where both the dual's sides hold their drawPositions (the loser's is one of them): a side holding none (a
   // DOUBLE_ELIMINATION losers' round, half placed) is hydrated unnumbered, and v1 reads it numbered after the arrival
   const seated = reached?.sides?.filter((side) => side.drawPosition) ?? [];
-  if (seated.length !== 2) return undefined;
-  const rawSides = storedSides(drawDefinition, landedOn);
+  if (!reached || seated.length !== 2) return undefined;
+  const ensuredSides = ensuredArrival(drawDefinition, reached, loserTargetDrawPosition, participantId);
+  return landing.map((op) =>
+    op.op === 'setMatchUpResult' && op.matchUpId === landedOn ? { ...op, ensuredSides } : op,
+  );
+}
+
+export function ensuredArrival(
+  drawDefinition: DrawDefinition,
+  reached: HydratedMatchUp,
+  loserTargetDrawPosition: number | undefined,
+  participantId: string,
+) {
+  const rawSides = storedSides(drawDefinition, reached.matchUpId);
   const lineUps = firstClassOrExtension({ element: drawDefinition, attribute: 'lineUps', name: LINEUPS });
-  const loserSideNumber = reached?.sides?.find((side) => side.drawPosition === loserTargetDrawPosition)?.sideNumber;
-  const ensuredSides = ensuredDualSides({
-    contextSides: reached?.sides?.map((side) =>
+  const loserSideNumber = reached.sides?.find((side) => side.drawPosition === loserTargetDrawPosition)?.sideNumber;
+  return ensuredDualSides({
+    contextSides: reached.sides?.map((side) =>
       side.drawPosition === loserTargetDrawPosition ? { ...side, participantId } : side,
     ),
     // The loser's assignment has already called updateSideLineUp, numbering both stored sides and writing the team's
@@ -701,9 +729,6 @@ export function carriedDualLanding(
     })),
     lineUps,
   });
-  return landing.map((op) =>
-    op.op === 'setMatchUpResult' && op.matchUpId === landedOn ? { ...op, ensuredSides } : op,
-  );
 }
 
 /** whether the stored side at the index of the hydrated side holding `drawPosition` holds a line-up */

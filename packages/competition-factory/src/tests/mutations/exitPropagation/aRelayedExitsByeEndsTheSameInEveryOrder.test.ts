@@ -1,7 +1,8 @@
+import * as recording from '@Mutate/matchUps/outcome/plan/recordedCall';
 import { checkLoserSeatsDerived } from '@Tests/testHarness/exitPropagation/properties';
 import { prepareDraw } from '@Tests/testHarness/exitPropagation/sweep';
 import { setSubscriptions } from '@Global/state/globalState';
-import { expect, it } from 'vitest';
+import { expect, it, vi } from 'vitest';
 import {
   getDrawDefinition,
   getDrawMatchUps,
@@ -43,9 +44,21 @@ function drawAfter(drawId: string, steps: [string, any][]) {
   expect(prepareDraw(CONFIG, drawId, POLICY)).toEqual(true);
   for (const [key, outcome] of steps) {
     const target = find(getDrawMatchUps(drawId), key);
-    const result = observeMutation({ propagateExitStatus: true, matchUpId: target.matchUpId, outcome, drawId });
-    expect(result.thrown).toBeUndefined();
-    expect(result.error).toBeUndefined();
+    const correction = target.matchUpStatus === WALKOVER && !outcome.matchUpStatus && outcome.winningSide;
+    const record = correction && vi.spyOn(recording, 'recordWholeCall');
+    try {
+      const result = observeMutation({ propagateExitStatus: true, matchUpId: target.matchUpId, outcome, drawId });
+      expect(result.thrown).toBeUndefined();
+      expect(result.error).toBeUndefined();
+      if (record) {
+        expect(record).not.toHaveBeenCalled();
+        const home = getDrawDefinition(drawId).structures.find((s: any) => s.structureName === 'Southwest');
+        const seat = home.positionAssignments.find((p: any) => p.drawPosition === 2);
+        expect(seat).toStrictEqual({ drawPosition: 2, bye: true, byeFromPropagation: true });
+      }
+    } finally {
+      if (record) record.mockRestore();
+    }
   }
   return normalize(projectRoundTrip(getDrawDefinition(drawId)));
 }
