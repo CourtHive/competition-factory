@@ -931,6 +931,20 @@ function replacedExitWinner({ view, request, route, write }: PlanArgs) {
   return true;
 }
 
+function redirectedClaims(
+  args: PlanArgs,
+  finalWinner: boolean,
+  linked: boolean,
+  double: ReturnType<typeof doubleReplacement>,
+) {
+  // Keep the existing final and paired-BYE path first. A produced exit
+  // on each branch can also be withdrawn by its own two receipts.
+  let removal = finalWinner ? previousClaims(args) : withdrawnClaims(args, linked ? 'linked-clear' : undefined);
+  if (finalWinner && !removal && double && !args.view.draw.propagatesByeOnDoubleExit) removal = withdrawnClaims(args);
+  if (!removal && double === 'played') removal = withdrawnClaims(args, 'linked-clear');
+  return removal;
+}
+
 function redirectedResult(args: PlanArgs, reason: AbstainReason): OutcomePlan | undefined {
   const { view, route, request } = args;
   if (view.isTeam || view.line || !view.draw.storesEdges || !request.matchUpId) return;
@@ -986,13 +1000,7 @@ function redirectedResult(args: PlanArgs, reason: AbstainReason): OutcomePlan | 
     if (!finalPaths || view.activeDownstream || !repeatsAward(args)) return;
     return firstResultProgram(args, [], 'direction');
   }
-  // Keep the existing final and paired-BYE path first. A produced exit
-  // on each branch can also be withdrawn by its own two receipts.
-  let removal = finalWinner
-    ? previousClaims(args)
-    : withdrawnClaims(args, linkedClear || changed ? 'linked-clear' : undefined);
-  if (finalWinner && !removal && double && !view.draw.propagatesByeOnDoubleExit) removal = withdrawnClaims(args);
-  if (!removal && double === 'played') removal = withdrawnClaims(args, 'linked-clear');
+  const removal = redirectedClaims(args, finalWinner, linkedClear || changed, double);
   if (!removal?.length) return;
   if (clearing || linkedClear || route === REMOVE_DIRECTED) return firstResultProgram(args, removal, 'local', view);
   const nextRoute = route === RESULT_TO_DOUBLE_EXIT || relabel ? DOUBLE_EXIT : 'winner';
