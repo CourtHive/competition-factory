@@ -740,13 +740,24 @@ function projectAssignment(projection: Projection, feed: Feed): boolean {
   return true;
 }
 
-function returningLoser(before?: OutcomeView) {
+// A double exit can complete the BYE chain that brings a losing player
+// back to the Main winner. Both entry and correction use the Main positions.
+function returningLoser({ before, source, view }: Projection, feed: Feed) {
+  if (!feed.originId || !feedsDecider(feed.match)) return false;
+  if (before?.repeatedCarry || (before?.drawType === DOUBLE_ELIMINATION && isDoubleExit(before.existing.matchUpStatus)))
+    return true;
   return (
-    !!before?.repeatedCarry || (before?.drawType === DOUBLE_ELIMINATION && isDoubleExit(before.existing.matchUpStatus))
+    view.drawType === DOUBLE_ELIMINATION &&
+    isDoubleExit(source.previous) &&
+    feed.claim.kind === 'exit' &&
+    !!feed.claim.participantId &&
+    feed.feeder.structureId !== feed.match.structureId
   );
 }
 
-function receipt({ draw, view, project, ops, before }: Projection, { feed, positions, side }: Receiver) {
+function receipt(projection: Projection, { feed, positions, side }: Receiver) {
+  const { draw, project, ops } = projection;
+  let { view } = projection;
   const { feeder, match, claim, previous, linked, position } = feed;
   const origin =
     claim.kind === 'exit'
@@ -768,7 +779,7 @@ function receipt({ draw, view, project, ops, before }: Projection, { feed, posit
   }
   // In a rematch both positions came from the same Main match. The
   // receiver needs both sides to identify the winner of that match.
-  if (position && returningLoser(before) && feed.originId && feedsDecider(match) && positions.length === 2) {
+  if (position && returningLoser(projection, feed) && positions.length === 2) {
     const sides = positions.map((drawPosition, i) => ({ drawPosition, sideNumber: i + 1 }));
     return plannedWinnerReceipt(view, origin, { ...match, drawPositions: positions, sides }, feeder, side);
   }
@@ -1472,13 +1483,7 @@ function prepareReceiver(projection: Projection, feed: Feed) {
   const { withdrawals, project, ops, visited } = projection;
   // A player returning to a rematch through a BYE already has a Main
   // assignment. Never use a Backdraw position in the other structure.
-  if (
-    returningLoser(projection.before) &&
-    feed.originId &&
-    feedsDecider(feed.match) &&
-    feed.claim.kind === 'exit' &&
-    feed.claim.participantId
-  ) {
+  if (returningLoser(projection, feed) && feed.claim.kind === 'exit' && feed.claim.participantId) {
     feed.position = crossStructurePosition(projection.draw, feed.feeder, feed.match, feed.claim.participantId);
     if (!feed.position) return false;
   }
@@ -1740,7 +1745,7 @@ function projectArrivals(
     if (!receiver) return undefined;
     draw = projection.draw;
     if (receiver.result.winner && receiver.result.status === match.matchUpStatus) awarded = true;
-    if (returningLoser(before) && feed.originId && feedsDecider(match) && receiver.result.winner) {
+    if (returningLoser(projection, feed) && receiver.result.winner) {
       if (!returnedFinalists(projection, receiver, landing)) return undefined;
       continue;
     }
