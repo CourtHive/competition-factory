@@ -32,6 +32,7 @@ import {
   carriedReason,
   crossingCarryOps,
   heldByeCarryWithdrawal,
+  correctHeldCarry,
   retainedByeCarry,
 } from './plan/carriedExit';
 import {
@@ -102,6 +103,7 @@ import {
 import {
   deciderSettleOps,
   refreshedArrivalOps,
+  refreshWinnerReceipts,
   linkedArrivalOps,
   linkedWinnerStamp,
   producedLoserArrivalOps,
@@ -772,6 +774,42 @@ function linkedByeRemoval({ view, route, request, write }: PlanArgs) {
   return !!next?.winnerMatchUpId;
 }
 
+// Re-entering with the same winner keeps both positions. Refresh the
+// winner's receipt and follow the losing player's carry through the BYEs.
+function correctedByeLoser(args: PlanArgs): OutcomePlan | undefined {
+  const { view, request, write, route } = args;
+  const { targets, existing } = view;
+  if (
+    !reentersWinner(view, route, write) ||
+    !heldLoser(args) ||
+    view.isTeam ||
+    !view.draw.storesEdges ||
+    existing.hasSideExitProvenance ||
+    targets.loserMatchUpStatus !== BYE ||
+    !targets.loserTargetSeat?.opponentBye ||
+    !args.direction?.loser?.arrives ||
+    args.direction.loser.participantId !== targets.loserTargetSeat.participantId ||
+    request.statusReasons?.input.submitted
+  )
+    return;
+  const refresh = refreshWinnerReceipts(args);
+  if (!refresh) return;
+  const held = correctHeldCarry(args);
+  if (held) return firstResultProgram(args, [...refresh, ...held], 'direction', view);
+  const carries = view.inContextDrawMatchUps?.some((m) =>
+    Object.values(m.sideExitProvenance ?? {}).some(
+      (r) => r.sourceMatchUpId === request.matchUpId && carriedExitStatus(r),
+    ),
+  );
+  if (!carries && !propagatesSingleExit(request)) return firstResultProgram(args, refresh, 'direction', view);
+  // A terminal BYE has just a receipt. Beyond it a relabel must keep
+  // the original award time, so require an in-place correction above.
+  if (carries && propagatesSingleExit(request) && indexed(view, targets.loserMatchUpId)?.winnerMatchUpId) return;
+  const removal = withdrawnClaims(args, 'held-loser');
+  if (!removal?.length) return;
+  return replaceLoser(args, [...removal, ...refresh], 'direction', true);
+}
+
 function redirectedResult(args: PlanArgs, reason: AbstainReason): OutcomePlan | undefined {
   const { view, route, request } = args;
   if (view.isTeam || view.line || !view.draw.storesEdges || !request.matchUpId) return;
@@ -951,7 +989,7 @@ function repeatExit(args: PlanArgs): OutcomePlan | undefined {
 
 // Keep the winning path. Resolve the loser against the vacated seat,
 // then certify and return the same complete program on the original draw.
-function replaceLoser(args: PlanArgs, prefix: OutcomeOp[], shape: 'local' | 'direction') {
+function replaceLoser(args: PlanArgs, prefix: OutcomeOp[], shape: 'local' | 'direction', keepSeat = false) {
   const after = args.rebuild?.(prefix, 'winner');
   if (!after) return undefined;
   const next: PlanArgs = {
@@ -963,6 +1001,24 @@ function replaceLoser(args: PlanArgs, prefix: OutcomeOp[], shape: 'local' | 'dir
   };
   const arrivals = repeatedLoserArrival(next, args.view);
   if (!arrivals || !releaseUnneededBye(next, prefix, arrivals)) return undefined;
+  if (keepSeat) {
+    const release = prefix[0];
+    if (release?.op !== 'clearPosition') return;
+    const { structureId, drawPosition, participantId } = release;
+    const placement = arrivals.find(
+      (op) =>
+        op.op === 'assignPosition' &&
+        op.structureId === structureId &&
+        op.drawPosition === drawPosition &&
+        op.participantId === participantId,
+    );
+    const returns = arrivals.filter((op) => op.op === 'announcePositionAssignments' && op.structureId === structureId);
+    if (!placement || returns.length !== 1) return;
+    // The projection vacated the loser seat to prove its replacement.
+    // The same player still owns it, so publish only the changed path.
+    const changed = arrivals.filter((op) => op !== placement && op !== returns[0]);
+    return firstResultProgram(next, changed, shape, args.view, prefix.slice(1));
+  }
   return firstResultProgram(next, arrivals, shape, args.view, prefix);
 }
 
@@ -1061,6 +1117,10 @@ function recordedWhole(args: PlanArgs, plan: OutcomePlan): OutcomePlan {
   ) {
     const planned = args.teamLine?.(args, plan.abstain);
     if (planned) return planned;
+  }
+  if (!plan.ops && plan.abstain === 'loser') {
+    const correction = correctedByeLoser(args);
+    if (correction) return correction;
   }
   if (!plan.ops && (plan.abstain === 'exit' || plan.abstain === 'cascade' || plan.abstain === 'provenance')) {
     const redirected = redirectedResult(args, plan.abstain);

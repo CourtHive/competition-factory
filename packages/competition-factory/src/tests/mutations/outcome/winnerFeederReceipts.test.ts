@@ -1,45 +1,50 @@
-import { captureNotices } from '../notifications/noticeConformance/harness';
-import { INVALID_VALUES } from '@Constants/errorConditionConstants';
-import { applyOwnedPlan } from '@Mutate/matchUps/outcome/apply';
 import { dropStaleStatusReasons, dropWithdrawnExitReasons } from '@Mutate/matchUps/matchUpStatus/sideStatusCodes';
+import { FIRST_MATCH_LOSER_CONSOLATION, MODIFIED_FEED_IN_CHAMPIONSHIP } from '@Constants/drawDefinitionConstants';
+import { keyReversedWinnerPair, keyWinnerFeederReceipt } from '@Helpers/drawTopology/feederReceipts';
 import { withdrawArrivalsByResult } from '@Mutate/matchUps/drawPositions/assignDrawPositionBye';
+import { exitCarriedFrom, isPropagatedExit } from '@Helpers/drawTopology/sideExitProvenance';
+import { swapSideFacts } from '@Mutate/matchUps/drawPositions/setMatchUpDrawPositions';
+import type { DrawLink, SideExitProvenance, Structure } from '@Types/tournamentTypes';
+import { clearOutcome } from '@Tests/testHarness/exitPropagation/transitions';
+import { captureNotices } from '../notifications/noticeConformance/harness';
+import * as recording from '@Mutate/matchUps/outcome/plan/recordedCall';
+import { prepareDraw } from '@Tests/testHarness/exitPropagation/sweep';
+import { POLICY_TYPE_PROGRESSION } from '@Constants/policyConstants';
+import { INVALID_VALUES } from '@Constants/errorConditionConstants';
+import { matchUpsOf } from '@Helpers/drawTopology/structureMembers';
+import { applyOwnedPlan } from '@Mutate/matchUps/outcome/apply';
+import type { HydratedMatchUp } from '@Types/hydrated';
+import mocksEngine from '@Assemblies/engines/mock';
+import { afterEach, expect, it, vi } from 'vitest';
+import { defined } from '@Tests/helpers/defined';
+import engine from '@Engines/syncEngine';
+import { readFileSync } from 'node:fs';
+import Ajv from 'ajv';
 import {
   refreshArrivalsFrom,
   withdrawArrivalFrom,
   withdrawRelayedExit,
 } from '@Mutate/matchUps/matchUpStatus/sideExitProvenance';
-import { swapSideFacts } from '@Mutate/matchUps/drawPositions/setMatchUpDrawPositions';
-import { readFileSync } from 'node:fs';
-import Ajv from 'ajv';
-import { clearOutcome } from '@Tests/testHarness/exitPropagation/transitions';
-import { prepareDraw } from '@Tests/testHarness/exitPropagation/sweep';
-import { matchUpsOf } from '@Helpers/drawTopology/structureMembers';
-import { FIRST_MATCH_LOSER_CONSOLATION, MODIFIED_FEED_IN_CHAMPIONSHIP } from '@Constants/drawDefinitionConstants';
-import { POLICY_TYPE_PROGRESSION } from '@Constants/policyConstants';
-import { defined } from '@Tests/helpers/defined';
-import mocksEngine from '@Assemblies/engines/mock';
-import engine from '@Engines/syncEngine';
 import {
   currentReceiptKey,
   currentSideReceipts,
   directLoserSeat,
   projectExitReceiptSides,
 } from '@Query/matchUps/exitReceiptSides';
-import { exitCarriedFrom, isPropagatedExit } from '@Helpers/drawTopology/sideExitProvenance';
-import { keyReversedWinnerPair, keyWinnerFeederReceipt } from '@Helpers/drawTopology/feederReceipts';
 import {
   BYE,
   COMPLETED,
   DEFAULTED,
   DOUBLE_DEFAULT,
   DOUBLE_WALKOVER,
+  TO_BE_PLAYED,
   WALKOVER,
 } from '@Constants/matchUpStatusConstants';
-import type { DrawLink, SideExitProvenance, Structure } from '@Types/tournamentTypes';
-import type { HydratedMatchUp } from '@Types/hydrated';
-import { afterEach, expect, it } from 'vitest';
 
-afterEach(() => engine.reset());
+afterEach(() => {
+  vi.restoreAllMocks();
+  engine.reset();
+});
 
 const context = { structureId: 'Consolation', tournamentId: 't', eventId: 'e', drawId: 'd' };
 const receiver: HydratedMatchUp = {
@@ -624,6 +629,7 @@ it('a first-match loser carried past a BYE records both the admitted loser edge 
   const loserKey = JSON.stringify(['loser', source.structureId, source.matchUpId]);
   const relayKey = JSON.stringify(['winner', relay.structureId, relay.matchUpId]);
   for (const status of [WALKOVER, DEFAULTED]) {
+    const record = status === DEFAULTED ? vi.spyOn(recording, 'recordWholeCall') : undefined;
     const result = engine.setMatchUpStatus({
       drawId,
       matchUpId: source.matchUpId,
@@ -642,7 +648,33 @@ it('a first-match loser carried past a BYE records both the admitted loser edge 
     );
     expect(seated.sideExitProvenance).toEqual({ 1: receipt });
     expect(stored?.find((m) => m.matchUpId === onward.matchUpId)?.sideExitProvenance).toEqual({ [relayKey]: receipt });
+    if (record) {
+      expect(record).not.toHaveBeenCalled();
+      record.mockRestore();
+    }
   }
+
+  const before = defined(engine.getEvent({ drawId }).drawDefinition, 'draw');
+  const assignments = structuredClone(before.structures?.map((s) => s.positionAssignments));
+  const record = vi.spyOn(recording, 'recordWholeCall');
+  const corrected = engine.setMatchUpStatus({
+    drawId,
+    matchUpId: source.matchUpId,
+    propagateExitStatus: true,
+    outcome: { winningSide: 2 },
+  });
+  expect(corrected.success).toBe(true);
+  expect(record).not.toHaveBeenCalled();
+  const after = defined(engine.getEvent({ drawId }).drawDefinition, 'draw');
+  expect(after.structures?.map((s) => s.positionAssignments)).toStrictEqual(assignments);
+  const seen = after.structures?.flatMap((s) => matchUpsOf(s) ?? []);
+  const besideBye = defined(seen?.find((m) => m.matchUpId === relay.matchUpId));
+  const beyond = defined(seen?.find((m) => m.matchUpId === onward.matchUpId));
+  expect(besideBye.matchUpStatus).toBe(BYE);
+  expect(besideBye.sideExitProvenance).toBeUndefined();
+  expect(beyond.matchUpStatus).toBe(TO_BE_PLAYED);
+  expect(beyond.sideExitProvenance).toBeUndefined();
+  expect(beyond.winningSide).toBeUndefined();
 });
 
 it('a direct loser seat verifies its position and requires a witnessed placement on a first-match link', () => {

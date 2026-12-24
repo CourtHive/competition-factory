@@ -195,9 +195,12 @@ function withdrawnOps(view: OutcomeView): OutcomeOp[] {
 }
 
 /** A carry can remain after a non-propagating completion; its origin, not the source's status, identifies it. */
-export function retainedByeCarry({ view, request, route }: ExitReasonArgs): boolean {
+export function retainedByeCarry(args: ExitReasonArgs): boolean {
+  return args.route === APPLY_VALUES && carriesThroughBye(args);
+}
+
+function carriesThroughBye({ view, request }: ExitReasonArgs) {
   return !!(
-    route === APPLY_VALUES &&
     !view.isTeam &&
     !view.line &&
     !view.matchUpTieId &&
@@ -343,12 +346,16 @@ export function heldByeCarryWithdrawal(
 
 /** C25: relabel or withdraw the existing carry, keeping each BYE and its positions intact. */
 export function heldByeCarryCorrectionOps(args: ExitReasonArgs): OutcomeOp[] | undefined {
+  return args.route === APPLY_VALUES ? correctHeldCarry(args) : undefined;
+}
+
+export function correctHeldCarry(args: ExitReasonArgs): OutcomeOp[] | undefined {
   const { view, request, write, direction } = args;
   const { targets, existing } = view;
   const participantId = direction?.loser?.participantId;
   const drawPosition = targets.loserTargetDrawPosition;
   if (
-    !retainedByeCarry(args) ||
+    !carriesThroughBye(args) ||
     !request.matchUpId ||
     !write?.winningSide ||
     write.winningSide !== existing.winningSide ||

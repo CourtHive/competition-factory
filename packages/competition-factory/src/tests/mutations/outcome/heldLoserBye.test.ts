@@ -96,7 +96,7 @@ it('retracts the walkover and its advancement when the standing loss came from t
   award.sideExitProvenance = {
     [key]: { sourceMatchUpId: source.matchUpId, previousMatchUpStatus: WALKOVER, matchUpStatus: WALKOVER },
   };
-  const after = seats(compareHeldClaims(call, false));
+  const after = seats(compareHeldClaims(call, true));
   expect(after.award.sideExitProvenance?.[key]).toBeUndefined();
   expect(after.award.winningSide).toBeUndefined();
   expect(after.receiver.drawPositions).toEqual([]);

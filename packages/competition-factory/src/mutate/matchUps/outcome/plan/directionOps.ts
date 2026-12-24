@@ -174,8 +174,12 @@ export function swapOps(view: OutcomeView, route: Route | undefined): OutcomeOp[
 // An origin records how this position arrived. A new source label
 // refreshes the origin, never a carried exit from a different result.
 export function refreshedArrivalOps(args: ExitReasonArgs): OutcomeOp[] | undefined {
+  if (args.route !== APPLY_VALUES && args.route !== 'swap') return [];
+  return refreshWinnerReceipts(args);
+}
+
+export function refreshWinnerReceipts(args: ExitReasonArgs): OutcomeOp[] | undefined {
   const { view, request, write, route, drawDefinition } = args;
-  if (route !== APPLY_VALUES && route !== 'swap') return [];
   if (!write?.matchUpStatus || !request.matchUpId) return [];
   if (!SINGLE_EXITS.has(write.matchUpStatus) && !SINGLE_EXITS.has(view.existing.matchUpStatus)) return [];
   const arrivals = (view.inContextDrawMatchUps ?? []).filter((matchUp) =>
