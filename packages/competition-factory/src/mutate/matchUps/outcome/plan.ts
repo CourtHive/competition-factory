@@ -1588,7 +1588,7 @@ function clearedResult(args: PlanArgs): OutcomePlan | undefined {
   const { existing } = view;
   if (view.line || !drawDefinition || !write || (route !== CLEAR_SCORE && route !== REMOVE_DIRECTED)) return;
   const { statusReasons, ...result } = request;
-  if (statusReasons?.input.submitted || !(args.asDual || clearsToPlay(result, write))) return;
+  if (statusReasons?.input.submitted || !clearsToPlay(result, write)) return;
   if (view.activeDownstream || existing.hasSideExitProvenance || existing.carriedExit) return;
   if (view.group || view.draw.tallied || !view.draw.storesEdges || request.flags.enableAutoCalc) return;
   if (drawDefinition.structures?.some((s) => matchUpsOf(s)?.some(hasPositionalReceipts))) return;
