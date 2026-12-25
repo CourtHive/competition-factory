@@ -638,6 +638,29 @@ export function arrivedLineUpOps(
   });
 }
 
+/** A team that is still in a dual after the correction keeps the line-up stored for it there. */
+export function withKeptLineUps({ project, view }: PlanArgs, drawDefinition: DrawDefinition, ops: OutcomeOp[]) {
+  if (!view.isTeam) return ops;
+  const after = project?.(ops);
+  const reached = after?.drawDefinition;
+  if (!reached) return undefined;
+  const kept = (after.inContextDrawMatchUps ?? []).flatMap(({ matchUpId, sides }) =>
+    (sides ?? []).flatMap(({ participantId, sideNumber }): OutcomeOp[] => {
+      if (!participantId || !sideNumber) return [];
+      const before = indexed(view, matchUpId)?.sides?.find((side) => side.participantId === participantId);
+      const lineUp = before && storedSide(drawDefinition, matchUpId, before.sideNumber)?.lineUp;
+      if (!lineUp?.length) return [];
+      const now = storedSide(reached, matchUpId, sideNumber)?.lineUp;
+      if (JSON.stringify(now) === JSON.stringify(lineUp)) return [];
+      return [{ op: 'setSideLineUp', announcedAs: 'updateSidLineUp', matchUpId, sideNumber, participantId, lineUp }];
+    }),
+  );
+  return [...ops, ...kept];
+}
+
+const storedSide = (drawDefinition: DrawDefinition, matchUpId: string, sideNumber?: number) =>
+  storedDual(drawDefinition, matchUpId)?.sides?.find((side) => side.sideNumber === sideNumber);
+
 export function dualLineUpOps(
   args: PlanArgs & { drawDefinition: DrawDefinition },
   loser?: DirectionPlan['loser'],
