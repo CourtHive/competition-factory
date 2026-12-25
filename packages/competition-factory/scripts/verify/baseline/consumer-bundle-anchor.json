@@ -1,31 +1,31 @@
 {
-  "release": "v8.1.2",
-  "commit": "e25036c4948ba0ca208dcd9b1de3c83b531bce58",
-  "measured": "2026-12-13",
+  "release": "v8.7.0",
+  "commit": "f904e47cbac9c4eb72e8dba16aaf8bb8ac823c0a",
+  "measured": "2026-12-25",
   "fixtures": {
     "syncEngine + governors.queryGovernor": {
-      "raw": 2831300,
-      "gzip": 800227
+      "raw": 2993457,
+      "gzip": 845350
     },
     "tournamentEngine": {
-      "raw": 2831303,
-      "gzip": 800169
+      "raw": 2993459,
+      "gzip": 845319
     },
     "syncEngine": {
-      "raw": 78281,
-      "gzip": 25069
+      "raw": 80014,
+      "gzip": 25601
     },
     "syncEngine + queryGovernor": {
-      "raw": 909554,
-      "gzip": 277089
+      "raw": 927543,
+      "gzip": 283153
     },
     "scoreGovernor + tools + fixtures": {
-      "raw": 694424,
-      "gzip": 218931
+      "raw": 699835,
+      "gzip": 220645
     },
     "scoreGovernor + tools/scoring subpath + fixtures": {
-      "raw": 464459,
-      "gzip": 145537
+      "raw": 468823,
+      "gzip": 147008
     },
     "finishing-rounds subpath": {
       "raw": 6294,
@@ -33,19 +33,19 @@
     },
     "tools/draws subpath": {
       "raw": 10169,
-      "gzip": 4024
+      "gzip": 4025
     },
     "tools/entries subpath": {
       "raw": 11367,
-      "gzip": 4272
+      "gzip": 4274
     },
     "tools/formats subpath": {
-      "raw": 37302,
-      "gzip": 12843
+      "raw": 39184,
+      "gzip": 13536
     },
     "tools/matchUps subpath": {
-      "raw": 284211,
-      "gzip": 88830
+      "raw": 287850,
+      "gzip": 90155
     },
     "tools/officiating subpath": {
       "raw": 1376,
@@ -56,32 +56,32 @@
       "gzip": 721
     },
     "tools/rankings subpath": {
-      "raw": 65458,
-      "gzip": 22825
+      "raw": 67650,
+      "gzip": 23649
     },
     "tools/sanctioning subpath": {
       "raw": 2947,
       "gzip": 1366
     },
     "tools/scoring subpath": {
-      "raw": 159848,
-      "gzip": 50782
+      "raw": 159920,
+      "gzip": 50796
     },
     "tools/seasons subpath": {
-      "raw": 113282,
-      "gzip": 38347
+      "raw": 114404,
+      "gzip": 38611
     },
     "tools/standings subpath": {
       "raw": 8727,
       "gzip": 3237
     },
     "TMX import union": {
-      "raw": 2986031,
-      "gzip": 850742
+      "raw": 3148497,
+      "gzip": 895771
     },
     "syncEngine + governors subpath namespace": {
-      "raw": 909556,
-      "gzip": 277089
+      "raw": 927543,
+      "gzip": 283155
     }
   }
 }
