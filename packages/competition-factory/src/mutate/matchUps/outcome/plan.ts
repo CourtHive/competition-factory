@@ -1224,8 +1224,9 @@ export function planOutcome(args: PlanArgs): OutcomePlan {
     args.route === RESULT_TO_DOUBLE_EXIT
       ? resultToDoubleExit(args)
       : (repeatExit(args) ?? changedPath(args) ?? enteredPlan(args));
-  // a TEAM line's result numbers it in its collection's finishing order (a deciding line's dual is planned in its plan)
-  const ordered = !plan.ops || args.asDual ? plan : { ...plan, ops: withFinishingOrder(plan.ops, args.drawDefinition) };
+  // The outer line owns both finishing order and whole-call recording.
+  if (args.asDual) return carriedWhole(args, plan);
+  const ordered = plan.ops ? { ...plan, ops: withFinishingOrder(plan.ops, args.drawDefinition) } : plan;
   return wholeCarry(args, ordered);
 }
 
@@ -1270,7 +1271,6 @@ const RECORDED_WHOLE = new Set<AbstainReason>([
  * line's plan.
  */
 function recordedWhole(args: PlanArgs, plan: OutcomePlan): OutcomePlan {
-  if (args.asDual) return plan;
   // a refused call has no route: the refusal is its answer, and v1 on a copy would only return the same error
   if (!args.route) return plan;
   // planned ops that settle clean are the call's plan; the fold that asks is the one `finalizePlan` then takes
