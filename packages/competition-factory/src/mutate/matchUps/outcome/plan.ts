@@ -1302,6 +1302,8 @@ function recordedWhole(args: PlanArgs, plan: OutcomePlan): OutcomePlan {
       if (correction) return correction;
     }
   }
+  const replaced = replacedDual(args);
+  if (replaced) return replaced;
   const recorded = args.recordWhole?.();
   if (!recorded) return plan;
   return { ops: writtenProgram(recorded.ops), shape: 'local', recordedResult: recorded.written };
@@ -1469,31 +1471,17 @@ function lineEndingCarry(args: PlanArgs, drawDefinition: DrawDefinition): Outcom
   return plan;
 }
 
-/** A line can undo the decision, make the first decision, or replace it with the opposite winner. */
-function lineDualOps(args: PlanArgs & { dual: DualCall; drawDefinition: DrawDefinition }): OutcomePlan {
-  const { dual, drawDefinition } = args;
-  if (dual.route === REMOVE_DIRECTED) return undecidingLineOps(args);
-  const { view, request } = dual;
-  const { existing, targets } = view;
-  if (!existing.winningSide && !isDoubleExit(existing.matchUpStatus)) return decidingLineOps(args);
-  if (dual.route !== 'winner' || !request.matchUpId || view.activeDownstream || existing.hasSideExitProvenance)
-    return { abstain: 'team' };
-
-  const directed = targets.winnerMatchUpId || targets.loserMatchUpId || targets.winnerLink || targets.loserLink;
-  const removal = directed
-    ? withdrawnClaims(
-        {
-          ...dual,
-          route: REMOVE_DIRECTED,
-          write: { matchUpStatus: TO_BE_PLAYED, removesWinningSide: true, scoredTime: false },
-          drawDefinition,
-        },
-        LINKED_CLEAR,
-      )
-    : [];
-  if (!removal) return { abstain: 'team' };
-
-  // Only the private view needs the interim reset. The stored dual gets its new tally once.
+// Take back what a dual's earlier decision sent on, then read the draw as if
+// the dual were open. The interim reset stays private to that reading.
+function releasedDual(dual: PlanArgs) {
+  const { drawDefinition, request, view } = dual;
+  const { winnerMatchUpId, loserMatchUpId, winnerLink, loserLink } = view.targets;
+  if (!drawDefinition || !request.matchUpId) return;
+  const write = { matchUpStatus: TO_BE_PLAYED, removesWinningSide: true, scoredTime: false } as const;
+  const directed = winnerMatchUpId || loserMatchUpId || winnerLink || loserLink;
+  const removal = directed ? withdrawnClaims({ ...dual, route: REMOVE_DIRECTED, write }, LINKED_CLEAR) : [];
+  if (!removal) return;
+  const departing = dualDepartures(dual, drawDefinition, removal);
   const reset: OutcomeOp = {
     op: 'setMatchUpResult',
     matchUpId: request.matchUpId,
@@ -1501,20 +1489,66 @@ function lineDualOps(args: PlanArgs & { dual: DualCall; drawDefinition: DrawDefi
     removesWinningSide: true,
     initializesScore: true,
   };
-  const departing = dualDepartures(dual, drawDefinition, removal);
   const after = dual.rebuild?.([...departing, reset], 'winner');
-  if (!after?.view.drawDefinition) return { abstain: 'team' };
-  const entered = decidingLineOps({ ...args, dual: { ...dual, ...after }, drawDefinition: after.view.drawDefinition });
+  const stored = after?.view.drawDefinition;
+  return stored && { departing, reset, after, stored };
+}
+
+// The other team is entered as the winner, or a double exit is given one. Both
+// teams leave the places the old result earned before either is placed again.
+function replacedDual(args: PlanArgs): OutcomePlan | undefined {
+  const { view, route, request, drawDefinition } = args;
+  const { existing } = view;
+  const { winningSide } = request;
+  if (!view.isTeam || view.line || args.asDual || route !== 'winner' || !drawDefinition) return;
+  if (winningSide !== 1 && winningSide !== 2) return;
+  if (existing.winningSide ? existing.winningSide === winningSide : !isDoubleExit(existing.matchUpStatus)) return;
+  if (view.activeDownstream || existing.hasSideExitProvenance || existing.carriedExit) return;
+  if (view.group || view.draw.tallied || !view.draw.storesEdges || request.flags.enableAutoCalc) return;
+  if (drawDefinition.structures?.some((s) => matchUpsOf(s)?.some(hasPositionalReceipts))) return;
+
+  const released = releasedDual(args);
+  if (!released) return;
+  const { departing, reset, after, stored } = released;
+  const projected = [...departing, reset];
+  const entered = planOps({
+    ...args,
+    ...after,
+    drawDefinition: stored,
+    project: (tail) => args.project?.([...projected, ...tail]),
+    landing: (tail, id, status) => args.landing?.([...projected, ...tail], id, status),
+    settles: (tail) => args.settles?.([...departing, ...tail]) ?? false,
+  });
+  if (!entered.ops) return;
+  const ops = [...departing, ...replacesDoubleExit(entered.ops, view, request.matchUpId!)];
+  return args.settles?.(ops) ? undefined : { ops, shape: entered.shape };
+}
+
+// The dual's previous double exit has already been unwound on both
+// paths. The new decision replaces that origin.
+function replacesDoubleExit(ops: OutcomeOp[], view: OutcomeView, matchUpId: string) {
+  if (isDoubleExit(view.existing.matchUpStatus))
+    for (const op of ops) if (op.op === 'setMatchUpResult' && op.matchUpId === matchUpId) op.retainedExitPlanned = true;
+  return ops;
+}
+
+/** A line can undo the decision, make the first decision, or replace it with the opposite winner. */
+function lineDualOps(args: PlanArgs & { dual: DualCall; drawDefinition: DrawDefinition }): OutcomePlan {
+  const { dual, drawDefinition } = args;
+  if (dual.route === REMOVE_DIRECTED) return undecidingLineOps(args);
+  const { view, request } = dual;
+  const { existing } = view;
+  if (!existing.winningSide && !isDoubleExit(existing.matchUpStatus)) return decidingLineOps(args);
+  if (dual.route !== 'winner' || !request.matchUpId || view.activeDownstream || existing.hasSideExitProvenance)
+    return { abstain: 'team' };
+
+  const released = releasedDual({ ...dual, drawDefinition });
+  if (!released) return { abstain: 'team' };
+  const { departing, after, stored } = released;
+  const entered = decidingLineOps({ ...args, dual: { ...dual, ...after }, drawDefinition: stored });
   if (!entered.ops) return entered;
-  // The dual's previous double exit has already been unwound on both
-  // paths. Its new tally is the decision that replaces that origin.
-  if (isDoubleExit(existing.matchUpStatus)) {
-    for (const op of entered.ops) {
-      if (op.op === 'setMatchUpResult' && op.matchUpId === request.matchUpId) op.retainedExitPlanned = true;
-    }
-  }
   return {
-    ops: [...departing, ...entered.ops],
+    ops: [...departing, ...replacesDoubleExit(entered.ops, view, request.matchUpId)],
     shape: args.route === CLEAR_SCORE ? 'local' : entered.shape,
   };
 }

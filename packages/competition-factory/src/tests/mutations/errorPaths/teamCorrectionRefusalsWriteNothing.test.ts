@@ -7,7 +7,7 @@ import tournamentEngine from '@Engines/syncEngine';
 import mocksEngine from '@Assemblies/engines/mock';
 
 // constants
-import { RETIRED } from '@Constants/matchUpStatusConstants';
+import { RETIRED, WALKOVER } from '@Constants/matchUpStatusConstants';
 import { TEAM } from '@Constants/eventConstants';
 import {
   COMPASS,
@@ -62,7 +62,7 @@ const recordNow = () => JSON.stringify(tournamentEngine.getTournament().tourname
 const matchUps = (drawId: string): any[] =>
   tournamentEngine.allDrawMatchUps({ drawId, inContext: true }).matchUps ?? [];
 
-type Shape = 'line correction' | 'award correction';
+type Shape = 'line correction' | 'award correction' | 'carried correction';
 
 /** A TEAM draw with a decided first dual; returns the correction to refuse. */
 function prepare(drawType: string, shape: Shape) {
@@ -82,7 +82,19 @@ function prepare(drawType: string, shape: Shape) {
       drawId,
     });
     expect(awarded.success).toBe(true);
-    return { drawId, matchUpId: dual.matchUpId, outcome: { matchUpStatus: RETIRED, winningSide: 2 } };
+    // Turning the tally back on with the correction keeps it on the copied write.
+    return { drawId, matchUpId: dual.matchUpId, outcome: { winningSide: 2 }, flags: { enableAutoCalc: true } };
+  }
+
+  if (shape === 'carried correction') {
+    // Both duals feed one consolation dual, so the corrected exit lands beside a team already seated there.
+    const flags = { propagateExitStatus: true };
+    const beside = matchUps(drawId).find((m) => !m.collectionId && m.roundNumber === 1 && m.roundPosition === 2);
+    for (const matchUpId of [beside.matchUpId, dual.matchUpId]) {
+      const won = tournamentEngine.setMatchUpStatus({ outcome: { winningSide: 1 }, matchUpId, drawId, ...flags });
+      expect(won.success).toBe(true);
+    }
+    return { drawId, matchUpId: dual.matchUpId, outcome: { matchUpStatus: WALKOVER, winningSide: 2 }, flags };
   }
 
   const lines = matchUps(drawId).filter((m) => m.matchUpTieId === dual.matchUpId);
@@ -94,7 +106,7 @@ function prepare(drawType: string, shape: Shape) {
     });
     expect(decided.success).toBe(true);
   }
-  return { drawId, matchUpId: lines[0].matchUpId, outcome: { winningSide: 2 } };
+  return { drawId, matchUpId: lines[0].matchUpId, outcome: { winningSide: 2 }, flags: {} };
 }
 
 const CASES: { drawType: string; shape: Shape; context: string }[] = [
@@ -103,10 +115,16 @@ const CASES: { drawType: string; shape: Shape; context: string }[] = [
   { drawType: FIRST_MATCH_LOSER_CONSOLATION, shape: 'line correction', context: 'updateTieMatchUpScore' },
   { drawType: FIRST_MATCH_LOSER_CONSOLATION, shape: 'line correction', context: 'attemptToModifyScore' },
   { drawType: FIRST_MATCH_LOSER_CONSOLATION, shape: 'line correction', context: 'removeDirectedParticipants' },
-  // a dual's award corrected: the removal of what the dual directed, then its replacement result
-  ...[FIRST_MATCH_LOSER_CONSOLATION, FEED_IN_CHAMPIONSHIP, DOUBLE_ELIMINATION, COMPASS].flatMap((drawType) =>
+  // a dual's award corrected as its tally is turned back on: the removal of what the dual directed
+  ...[FIRST_MATCH_LOSER_CONSOLATION, FEED_IN_CHAMPIONSHIP, DOUBLE_ELIMINATION, COMPASS].map((drawType) => ({
+    context: 'removeDirectedParticipants',
+    shape: 'award correction' as Shape,
+    drawType,
+  })),
+  // a dual's winner replaced by the other team's walkover: that removal, then the replacement result
+  ...[FIRST_MATCH_LOSER_CONSOLATION, COMPASS].flatMap((drawType) =>
     ['removeDirectedParticipants', 'attemptToModifyScore'].map((context) => ({
-      shape: 'award correction' as Shape,
+      shape: 'carried correction' as Shape,
       drawType,
       context,
     })),
@@ -115,13 +133,13 @@ const CASES: { drawType: string; shape: Shape; context: string }[] = [
 
 describe('a TEAM correction refused part-way returns its error with nothing written', () => {
   it.each(CASES)('$drawType $shape: a failed write at $context', ({ drawType, shape, context }) => {
-    const { drawId, matchUpId, outcome } = prepare(drawType, shape);
+    const { drawId, matchUpId, outcome, flags } = prepare(drawType, shape);
     const before = recordNow();
     forced.context = context;
 
     let result: any;
     const notices = captureNotices(() => {
-      result = tournamentEngine.setMatchUpStatus({ matchUpId, outcome, drawId });
+      result = tournamentEngine.setMatchUpStatus({ matchUpId, outcome, drawId, ...flags });
     });
 
     // the dual's retally is reached twice in one run: once as the line's result is removed, once as the new one lands
