@@ -87,6 +87,7 @@ import {
   reopenTeamAward,
   confirmedWinnerLineUp,
   arrivedLineUpOps,
+  clearsBeneathDoubleExit,
   dualLineUpOps,
   initialRelayLineUpOps,
   dualTallyOps,
@@ -1522,6 +1523,13 @@ function releasedResult(args: PlanArgs, next: NonNullable<PlanArgs['route']> = '
   return stored && { departing, reset, after, stored };
 }
 
+/** The same winner by another kind of result: an exit the loser carries comes, goes or changes its label. */
+function changesExit({ view, write }: PlanArgs) {
+  const before = view.existing.matchUpStatus;
+  const after = write?.matchUpStatus;
+  return !!before && !!after && before !== after && (SINGLE_EXITS.has(before) || SINGLE_EXITS.has(after));
+}
+
 /** A BYE placed in the rematch of a final, which both of the final's links reach. */
 function closesRematch(view: OutcomeView, ops: OutcomeOp[]) {
   const final = view.inContextDrawMatchUps?.find((m) => m.winnerMatchUpId && m.winnerMatchUpId === m.loserMatchUpId);
@@ -1544,7 +1552,8 @@ function replacedResult(args: PlanArgs): OutcomePlan | undefined {
   if (view.line || !drawDefinition || !(double || route === 'winner')) return;
   if (double && !view.isTeam && (view.matchUpTieId || !view.targets.winnerMatchUpId || !existing.winningSide)) return;
   if (!double && winningSide !== 1 && winningSide !== 2) return;
-  if (existing.winningSide ? existing.winningSide === winningSide : !isDoubleExit(existing.matchUpStatus)) return;
+  if (!existing.winningSide && !isDoubleExit(existing.matchUpStatus)) return;
+  if (existing.winningSide === winningSide && !(view.isTeam && changesExit(args))) return;
   if (view.activeDownstream || existing.hasSideExitProvenance || existing.carriedExit) return;
   if (holdsEnteredAward(indexed(view, view.targets.loserMatchUpId))) return;
   if (view.group || view.draw.tallied || !view.draw.storesEdges || request.flags.enableAutoCalc) return;
@@ -1909,7 +1918,8 @@ function planOps(args: PlanArgs): OutcomePlan {
   if (typeof reason === 'string') return { abstain: reason };
   const { request, view, drawDefinition } = args;
   if (!drawDefinition) return { abstain: 'no-record' };
-  if (view.line?.autoCalcDisabled) return manualLinePlan(args, drawDefinition);
+  if (view.line?.autoCalcDisabled || clearsBeneathDoubleExit(view, args.route, args.dual))
+    return manualLinePlan(args, drawDefinition);
   // The two-team final has its own detached delivery and pre-read stamp ledger.
   if (view.line?.keepsDualDecision && args.teamLine) return { abstain: 'team' };
   if (view.line?.relabelsDualExit) return lineEndingCarry(args, drawDefinition);
@@ -2184,7 +2194,8 @@ function recordedPlanOps(args: PlanArgs, drawDefinition: DrawDefinition, seatObl
   // The carrier's assignment returns before progressExitStatus announces its provenance beside the BYE.
   const carried = unwoundCarriedFor(view, args, loser);
   const landing = dualCall ? carriedDualLanding(view, drawDefinition, carried.landing, loser) : carried.landing;
-  if (!landing) return { abstain: 'team' };
+  // a carry this writer cannot place on a dual: the arrivals of the draw place it
+  if (!landing) return { abstain: 'exit' };
   const awardCarry = view.isTeam ? awardedLoserOps(view, drawDefinition, loser) : [];
   if (!awardCarry) return { abstain: 'team' };
   const initialLineUps = initialRelayLineUpOps(lineUps, carried.relay);

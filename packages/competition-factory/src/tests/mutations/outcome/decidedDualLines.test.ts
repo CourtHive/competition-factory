@@ -79,6 +79,20 @@ const rows: [string, Entry[], Entry, Expected][] = [
   ],
 ];
 
+const lines = {
+  winCriteria: { valueGoal: 2 },
+  collectionDefinitions: [
+    {
+      matchUpFormat: 'SET3-S:6/TB7',
+      collectionName: 'Singles',
+      collectionId: 'singles',
+      matchUpType: SINGLES,
+      matchUpCount: 3,
+      matchUpValue: 1,
+    },
+  ],
+};
+
 afterEach(() => {
   vi.restoreAllMocks();
   setClock();
@@ -87,21 +101,8 @@ afterEach(() => {
 describe.each([SINGLE_ELIMINATION, COMPASS])('a line changes under a decided dual in %s', (drawType) => {
   it.each(rows)('%s', (_name, before, last, expected) => {
     setClock(frozenInstant);
-    const tieFormat = {
-      winCriteria: { valueGoal: 2 },
-      collectionDefinitions: [
-        {
-          matchUpFormat: 'SET3-S:6/TB7',
-          collectionName: 'Singles',
-          collectionId: 'singles',
-          matchUpType: SINGLES,
-          matchUpCount: 3,
-          matchUpValue: 1,
-        },
-      ],
-    };
     const generated = mocks.generateTournamentRecord({
-      drawProfiles: [{ drawId, drawType, drawSize: 4, eventType: TEAM, tieFormat }],
+      drawProfiles: [{ drawId, drawType, drawSize: 4, eventType: TEAM, tieFormat: lines }],
       nonRandom: 400102,
       setState: true,
     });
@@ -138,5 +139,49 @@ describe.each([SINGLE_ELIMINATION, COMPASS])('a line changes under a decided dua
     // no exit of an earlier result is left on the duals beyond
     for (const matchUpId of [dual.winnerMatchUpId, dual.loserMatchUpId])
       if (matchUpId) expect(stored(matchUpId).matchUpStatus).toBe(TO_BE_PLAYED);
+  });
+});
+
+// What is entered on the dual itself was entered after its lines. A line changed below it leaves it alone.
+describe.each<[string, MatchUpOutcome, MatchUpOutcome]>([
+  ['a line cleared under a double walkover', doubleExit, { matchUpStatus: TO_BE_PLAYED, winningSide: undefined }],
+  ['a line cleared under a declared win', { winningSide: 2 }, { matchUpStatus: TO_BE_PLAYED, winningSide: undefined }],
+  ['a line given to the other side under a declared win', { winningSide: 1 }, played(2)],
+])('%s', (_name, declared, change) => {
+  it.each([false, true])('leaves the dual and the draw as they stood, next dual played: %s', (playedOn) => {
+    setClock(frozenInstant);
+    const generated = mocks.generateTournamentRecord({
+      drawProfiles: [{ drawId, drawType: COMPASS, drawSize: 4, eventType: TEAM, tieFormat: lines }],
+      nonRandom: 400102,
+      setState: true,
+    });
+    expect(generated.success).toBe(true);
+    engine.attachPolicies({ policyDefinitions: { [POLICY_TYPE_SCORING]: { requireParticipantsForScoring: false } } });
+    const duals = () =>
+      (engine.allDrawMatchUps({ drawId, inContext: true }).matchUps ?? []).filter((m) => m.tieMatchUps);
+    const dual = defined(duals().find((m) => m.roundNumber === 1 && m.roundPosition === 1));
+    const other = defined(duals().find((m) => m.roundNumber === 1 && m.roundPosition === 2));
+    const line = defined(dual.tieMatchUps)[0].matchUpId;
+    const write = (matchUpId: string, outcome: MatchUpOutcome) => {
+      const result = engine.setMatchUpStatus({ drawId, matchUpId, outcome: structuredClone(outcome) });
+      expect(result.success, JSON.stringify(result.error)).toBe(true);
+    };
+    write(line, played(1));
+    write(dual.matchUpId, declared);
+    write(other.matchUpId, { winningSide: 1 });
+    if (playedOn && declared.winningSide) write(defined(dual.winnerMatchUpId), { winningSide: 1 });
+    const standing = () =>
+      duals().map(({ matchUpId, matchUpStatus, winningSide, sides }) => ({
+        teams: sides?.map((side) => side.participantId),
+        matchUpStatus,
+        winningSide,
+        matchUpId,
+      }));
+    const before = standing();
+    const recorder = vi.spyOn(recording, 'recordWholeCall');
+    write(line, change);
+    expect(recorder).not.toHaveBeenCalled();
+    expect(standing()).toStrictEqual(before);
+    expect(stored(line).winningSide).toBe(change.winningSide);
   });
 });

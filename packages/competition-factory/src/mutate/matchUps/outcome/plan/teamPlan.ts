@@ -142,8 +142,14 @@ export function teamReason({
   const directed = !!(view.targets.winnerMatchUpId || view.targets.loserMatchUpId);
   if (directed && isDoubleExit(request.matchUpStatus) && line.dualWinningSide && !line.projectedWinningSide && !dual)
     return 'team';
-  if (line.dualWinningSide) return undefined;
+  if (line.dualWinningSide || clearsBeneathDoubleExit(view, route, dual)) return undefined;
   return projectedDualReason(line, !!view.group, dual);
+}
+
+/** A dual's double exit was entered after the lines it holds. Clearing one of them leaves it as it was entered,
+ * unless the lines that remain decide the dual. */
+export function clearsBeneathDoubleExit({ line }: OutcomeView, route?: Route, dual?: DualCall) {
+  return !dual && isDoubleExit(line?.dualMatchUpStatus) && (route === REMOVE_DIRECTED || route === CLEAR_SCORE);
 }
 
 // Two double exits on a line are still written on a copy. The same one entered again gets a scored time where an

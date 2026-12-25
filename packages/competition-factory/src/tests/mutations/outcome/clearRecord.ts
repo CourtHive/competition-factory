@@ -47,7 +47,7 @@ type Stamped = { content: Entity; stamp: (Date | string | undefined)[] };
 
 /** Compare the record as stored. Test the clock separately, including the presence of the key.
  * A changed child also changes the content of the structure and draw containing it. */
-export function snapshot() {
+export function snapshot(withoutSeats = false) {
   const record = structuredClone(storedRecord());
   const entities = new Map<string, Stamped>();
   function keep(id: string, content: Entity) {
@@ -59,6 +59,11 @@ export function snapshot() {
     keep('structure ' + structure.structureId, structure);
     for (const m of matchUpsOf(structure) ?? []) {
       keep('match ' + m.matchUpId, m);
+      // where a side sits is read from the draw: a copy of it stored with a line-up says nothing
+      for (const side of ((withoutSeats && m.sides) || []) as Record<string, unknown>[]) {
+        delete side.displaySideNumber;
+        delete side.drawPosition;
+      }
       for (const line of m.tieMatchUps ?? []) keep('line ' + line.matchUpId, line);
     }
     structuresOf(structure)?.forEach(visit);
@@ -76,8 +81,8 @@ export const frozenInstant = '2026-05-01T12:00:00.000Z';
 
 /** A mutation must name the factory version and the record clock instant even on the
  * first write to a draw. Preserve all other keys, including the tournament's creation data. */
-export function expectRestored(before: ReturnType<typeof snapshot>) {
-  const actual = snapshot().record;
+export function expectRestored(before: ReturnType<typeof snapshot>, withoutSeats = false) {
+  const actual = snapshot(withoutSeats).record;
   const expected = before.record;
   const stamp = { version: engine.version(), timeStamp: Date.parse(frozenInstant) };
   const original = defined(expected.events?.[0]?.drawDefinitions?.[0]);

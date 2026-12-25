@@ -864,7 +864,7 @@ describe.each(['planner', 'previous'])('withdraw a single exit award with the %s
           const fresh = structuredClone(storedRecord());
           write(origin, exit);
           if (line) write(first, played);
-          const expected = snapshot();
+          const expected = snapshot(true);
           const pending = structuredClone(receiver().sideExitProvenance);
           expect(engine.setState(fresh, false).success).toBe(true);
 
@@ -894,7 +894,7 @@ describe.each(['planner', 'previous'])('withdraw a single exit award with the %s
             expect(receiver().sideExitProvenance).toStrictEqual(pending);
             expect(south().matchUpStatus).toBe(TO_BE_PLAYED);
             expect(south().sideExitProvenance).toBeUndefined();
-            expectRestored(expected);
+            expectRestored(expected, true);
           });
         });
       });
