@@ -199,12 +199,13 @@ it.each([
   ['past a convergence', SINGLE_ELIMINATION, true, PAST_CONVERGENCE, ALL],
   ['past a convergence', SINGLE_ELIMINATION, false, PAST_CONVERGENCE, ALL],
   ['past a convergence', FEED_IN_CHAMPIONSHIP, true, PAST_CONVERGENCE, ALL],
-  // A clear keeps the standing feed BYE. Giving the double exit a winner still needs the old writer.
+  // The clear alone: changedWinner.test.ts holds a winner given here to the fresh draw.
   ['the next round', FEED_IN_CHAMPIONSHIP, false, NEXT, 1],
   ['past a convergence', FEED_IN_CHAMPIONSHIP, false, PAST_CONVERGENCE, 0],
 ])('a waiting exit %s: %s, doubleExitPropagateBye %s', (where, drawType, policy, { exits, waiting }, planned) => {
   for (const doubleExit of [DOUBLE_WALKOVER, DOUBLE_DEFAULT])
     for (const [index, [label, outcome]] of OUTCOMES.entries()) {
+      if (index > 0 && drawType === FEED_IN_CHAMPIONSHIP && !policy && where !== 'two rounds on') continue;
       const context = `${doubleExit} ${label}`;
       const prepared = prepare({ drawType, drawSize: 32, policy, exits }, doubleExit);
       const before = mainMatchUp(...waiting);

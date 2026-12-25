@@ -172,7 +172,7 @@ it('leaves the new carried exit on the recording path when the Decider would reo
   expect(whole).toHaveReturnedWith(expect.anything());
 });
 
-it('leaves a second award at the carrier landing to the recording path', () => {
+it('plans a second award at the carrier landing', () => {
   const params = { propagateExitStatus: true, allowChangePropagation: false };
   const scenario: Scenario = {
     drawProfile: { drawType: MODIFIED_FEED_IN_CHAMPIONSHIP, drawSize: 8 },
@@ -189,7 +189,7 @@ it('leaves a second award at the carrier landing to the recording path', () => {
   const actual = playCall(call);
   expect(actual.result.success).toBe(true);
   expect(drawInvariants(storedRecord(), call.prepared)).toEqual([]);
-  expect(whole).toHaveReturnedWith(expect.anything());
+  expect(whole).not.toHaveBeenCalled();
 });
 
 const reopenedRelays = AWARDED_PRODUCED_RELAY.filter(

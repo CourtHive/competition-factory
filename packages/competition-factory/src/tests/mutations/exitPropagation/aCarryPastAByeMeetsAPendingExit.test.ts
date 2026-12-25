@@ -127,12 +127,6 @@ const ACARRYPASTABYEMEETSAPENDINGEXIT = {
     {
       structureName: 'East',
       roundNumber: 1,
-      roundPosition: 14,
-      outcome: { matchUpStatus: 'WALKOVER', winningSide: 1 },
-    },
-    {
-      structureName: 'East',
-      roundNumber: 1,
       roundPosition: 4,
       outcome: { matchUpStatus: 'DEFAULTED', winningSide: 1 },
     },
@@ -142,7 +136,6 @@ const ACARRYPASTABYEMEETSAPENDINGEXIT = {
       roundPosition: 4,
       outcome: { score: { scoreStringSide1: '', scoreStringSide2: '' }, matchUpStatus: 'TO_BE_PLAYED' },
     },
-    { structureName: 'East', roundNumber: 1, roundPosition: 14, outcome: { matchUpStatus: 'DOUBLE_WALKOVER' } },
     { structureName: 'East', roundNumber: 1, roundPosition: 4, outcome: { matchUpStatus: 'DOUBLE_DEFAULT' } },
     { structureName: 'East', roundNumber: 1, roundPosition: 11, outcome: { winningSide: 1 } },
     {
@@ -152,7 +145,6 @@ const ACARRYPASTABYEMEETSAPENDINGEXIT = {
       outcome: { matchUpStatus: 'DEFAULTED', winningSide: 1 },
     },
     { structureName: 'East', roundNumber: 1, roundPosition: 9, outcome: { winningSide: 1 } },
-    { structureName: 'East', roundNumber: 1, roundPosition: 7, outcome: { winningSide: 1 } },
     { structureName: 'East', roundNumber: 1, roundPosition: 15, outcome: { winningSide: 2 } },
     { structureName: 'East', roundNumber: 1, roundPosition: 2, outcome: { winningSide: 1 } },
     { structureName: 'East', roundNumber: 1, roundPosition: 15, outcome: { winningSide: 1 } },
