@@ -17,6 +17,7 @@ import { withCapturedClock } from '@Tools/clock';
 import { planDirection } from './direction';
 import { buildOutcomeView } from './view';
 import { chooseRoute } from './route';
+import { APPLY_VALUES, CLEAR_SCORE, REMOVE_DIRECTED } from './plan/planShared';
 import { planOutcome } from './plan';
 import { planWrite } from './write';
 import { stampedIn } from './ops';
@@ -241,10 +242,14 @@ function dualCallFor(route: Route | undefined, args: BuildViewArgs, view: Outcom
   const line = view.line;
   // Removing a line can also reveal a different winner under the remaining tally.
   const replacing = line?.projectedWinningSide && (line.dualWinningSide || isDoubleExit(line.dualMatchUpStatus));
-  if (route === 'winner' || (replacing && (route === 'remove-directed' || route === 'clear-score')))
+  const decided = !!line?.projectedWinningSide || !isDoubleExit(line?.dualMatchUpStatus);
+  if ((route === 'winner' && decided) || (replacing && (route === REMOVE_DIRECTED || route === CLEAR_SCORE)))
     return decidedDualCall(args, view);
+  const entered = args.request.matchUpStatus !== TO_BE_PLAYED && route !== REMOVE_DIRECTED && route !== CLEAR_SCORE;
+  if (line && entered && !line.projectedWinningSide && isDoubleExit(line.dualMatchUpStatus))
+    return reopenedDualCall(args, view, line.dualMatchUpId);
   // A line removed, left unfinished or given a double exit can take back the decision the lines had made.
-  const takesBack = route === 'remove-directed' || route === 'only-score' || route === 'apply-values';
+  const takesBack = route === REMOVE_DIRECTED || route === 'only-score' || route === APPLY_VALUES;
   if (route === 'line-score' || (takesBack && line?.dualLineDecided)) return undecidedDualCall(args, view);
   return undefined;
 }
@@ -292,6 +297,29 @@ function undecidedDualCall(args: BuildViewArgs, view: OutcomeView): DualCall | u
  * view of the dual taken on the line's own index (no hydration), the dual's request is its projected winner, COMPLETED,
  * with its projected score. Routed, written and directed by the same functions a singles result is.
  */
+/** The double exit a dual held, cleared because one of its lines has been played. */
+function reopenedDualCall(args: BuildViewArgs, view: OutcomeView, matchUpId: string): DualCall {
+  const request: OutcomeRequest = {
+    flags: { ...args.request.flags, enableAutoCalc: false },
+    matchUpStatus: TO_BE_PLAYED,
+    matchUpId,
+  };
+  const dualView = buildOutcomeView({
+    ...args,
+    request,
+    inContextDrawMatchUps: view.inContextDrawMatchUps,
+    structural: view.structural,
+  });
+  const route = chooseRoute(request, dualView);
+  return {
+    write: route ? planWrite(request, dualView, route) : undefined,
+    rebuild: rebuildView({ ...args, request }, dualView, request),
+    view: dualView,
+    request,
+    route,
+  };
+}
+
 function decidedDualCall(args: BuildViewArgs, view: OutcomeView): DualCall | undefined {
   const line = view.line;
   const winningSide = line?.projectedWinningSide;

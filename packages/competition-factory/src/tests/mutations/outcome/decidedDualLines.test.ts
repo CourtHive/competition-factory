@@ -8,7 +8,7 @@ import engine from '@Engines/syncEngine';
 import { setClock } from '@Tools/clock';
 
 // constants and types
-import { COMPLETED, DOUBLE_WALKOVER, IN_PROGRESS, WALKOVER } from '@Constants/matchUpStatusConstants';
+import { COMPLETED, DOUBLE_WALKOVER, IN_PROGRESS, TO_BE_PLAYED, WALKOVER } from '@Constants/matchUpStatusConstants';
 import { COMPASS, SINGLE_ELIMINATION } from '@Constants/drawDefinitionConstants';
 import { POLICY_TYPE_SCORING } from '@Constants/policyConstants';
 import { SINGLES } from '@Constants/matchUpTypes';
@@ -61,6 +61,21 @@ const rows: [string, Entry[], Entry, Expected][] = [
     ],
     [1, played(2)],
     { status: COMPLETED, winner: 2, tally: '0-2', advances: 2 },
+  ],
+  [
+    'a line played after a double walkover reopens the dual',
+    [[undefined, doubleExit]],
+    [0, played(2)],
+    { status: IN_PROGRESS, tally: '0-1' },
+  ],
+  [
+    'an unfinished line after a double walkover reopens the dual',
+    [
+      [0, played(1)],
+      [undefined, doubleExit],
+    ],
+    [1, unfinished],
+    { status: IN_PROGRESS, tally: '1-0' },
   ],
 ];
 
@@ -120,5 +135,8 @@ describe.each([SINGLE_ELIMINATION, COMPASS])('a line changes under a decided dua
     const loser = expected.advances === 2 ? first : second;
     expect(seated(dual.winnerMatchUpId)).toEqual(expected.advances ? [winner] : []);
     if (dual.loserMatchUpId) expect(seated(dual.loserMatchUpId)).toEqual(expected.advances ? [loser] : []);
+    // no exit of an earlier result is left on the duals beyond
+    for (const matchUpId of [dual.winnerMatchUpId, dual.loserMatchUpId])
+      if (matchUpId) expect(stored(matchUpId).matchUpStatus).toBe(TO_BE_PLAYED);
   });
 });

@@ -1546,12 +1546,26 @@ function replacesDoubleExit(ops: OutcomeOp[], view: OutcomeView, matchUpId: stri
   return ops;
 }
 
+// A line is played after its dual was given a double exit. The exits it sent
+// on are taken back, and the dual goes on from the tally of its lines.
+function reopeningLineOps(args: PlanArgs & { dual: DualCall; drawDefinition: DrawDefinition }): OutcomePlan {
+  const { dual, drawDefinition } = args;
+  const { activeDownstream, existing } = dual.view;
+  if (dual.route !== CLEAR_SCORE || activeDownstream || existing.hasSideExitProvenance) return { abstain: 'team' };
+  const released = releasedDual({ ...dual, drawDefinition });
+  const plan = released && recordedPlanOps(args, drawDefinition);
+  if (!plan) return { abstain: 'team' };
+  if (plan.ops) plan.ops = [...released.departing, ...replacesDoubleExit(plan.ops, dual.view, dual.request.matchUpId!)];
+  return plan;
+}
+
 /** A line can undo the decision, make the first decision, or replace it with the opposite winner. */
 function lineDualOps(args: PlanArgs & { dual: DualCall; drawDefinition: DrawDefinition }): OutcomePlan {
   const { dual, drawDefinition } = args;
   if (dual.route === REMOVE_DIRECTED) return undecidingLineOps(args);
   const { view, request } = dual;
   const { existing } = view;
+  if (request.matchUpStatus === TO_BE_PLAYED) return reopeningLineOps(args);
   if (!existing.winningSide && !isDoubleExit(existing.matchUpStatus)) return decidingLineOps(args);
   if (dual.route !== 'winner' || !request.matchUpId || view.activeDownstream || existing.hasSideExitProvenance)
     return { abstain: 'team' };
