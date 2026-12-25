@@ -12,6 +12,7 @@ import { blockedCorrection, refuseOutcome } from './refusals';
 import { getCapturedClock } from '@Global/state/globalState';
 import { recordWholeCall } from './plan/recordedCall';
 import { replayableEffectScope } from './effectScope';
+import { isDoubleExit } from '@Validators/isExit';
 import { withCapturedClock } from '@Tools/clock';
 import { planDirection } from './direction';
 import { buildOutcomeView } from './view';
@@ -237,7 +238,11 @@ function refreshCompetition({ matchUpsMap, request, tournamentRecord, drawDefini
 
 /** A line can decide its dual, or withdraw a direction its earlier tally earned. */
 function dualCallFor(route: Route | undefined, args: BuildViewArgs, view: OutcomeView): DualCall | undefined {
-  if (route === 'winner') return decidedDualCall(args, view);
+  const line = view.line;
+  // Removing a line can also reveal a different winner under the remaining tally.
+  const replacing = line?.projectedWinningSide && (line.dualWinningSide || isDoubleExit(line.dualMatchUpStatus));
+  if (route === 'winner' || (replacing && (route === 'remove-directed' || route === 'clear-score')))
+    return decidedDualCall(args, view);
   if (route === 'line-score' || (route === 'remove-directed' && view.line?.dualLineDecided))
     return undecidedDualCall(args, view);
   return undefined;
@@ -292,7 +297,7 @@ function decidedDualCall(args: BuildViewArgs, view: OutcomeView): DualCall | und
   if (
     !line ||
     line.autoCalcDisabled ||
-    (line.dualWinningSide && !line.relabelsDualExit) ||
+    (line.dualWinningSide === winningSide && !line.relabelsDualExit) ||
     (winningSide !== 1 && winningSide !== 2)
   )
     return undefined;
@@ -313,7 +318,8 @@ function decidedDualCall(args: BuildViewArgs, view: OutcomeView): DualCall | und
   return {
     write: route ? planWrite(request, dualView, route) : undefined,
     direction: route ? planDirection(request, dualView, route) : undefined,
-    rebuild: rebuildView(args, dualView, request),
+    // Following a reversal this rebuild must read the dual, not the edited line.
+    rebuild: rebuildView({ ...args, request }, dualView, request),
     view: dualView,
     request,
     route,
