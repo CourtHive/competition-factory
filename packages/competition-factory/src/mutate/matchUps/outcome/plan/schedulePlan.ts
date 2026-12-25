@@ -6,7 +6,7 @@ import { isDoubleExit } from '@Validators/isExit';
 // constants and types
 import type { OutcomeRequest, OutcomeView, PlanArgs, Route } from '../types';
 import type { MatchUpSchedule, Structure } from '@Types/tournamentTypes';
-import { BYE } from '@Constants/matchUpStatusConstants';
+import { BYE, IN_PROGRESS } from '@Constants/matchUpStatusConstants';
 import type { OutcomeOp } from '../ops';
 
 /**
@@ -17,9 +17,8 @@ import type { OutcomeOp } from '../ops';
 /**
  * the call's notes. v1 writes them inside `modifyMatchUpScore` (`addNotes`), on every matchUp a writer reaches with
  * the call's params: the call's own on the winner, score-only, removal and clear routes (`attemptToModifyScore`,
- * `removeDirectedParticipants`), which v2 plans (`resultOps`). Deferred: a TEAM call (the dual's tally write), a double
- * exit before or after (`doubleExitAdvancement` and `removeDoubleExit` forward the params to the exits they write), and
- * every other route
+ * `removeDirectedParticipants`). This includes entering an in-progress score. A double exit can forward notes to
+ * other matches, so `notedDoubleExit` must first prove which matches get the note. A TEAM tally stays deferred.
  */
 const NOTED_ROUTES = new Set<Route | undefined>(['winner', 'only-score', REMOVE_DIRECTED, CLEAR_SCORE]);
 export function notesReason(request: OutcomeRequest, view: OutcomeView, route?: Route): boolean {
@@ -28,6 +27,7 @@ export function notesReason(request: OutcomeRequest, view: OutcomeView, route?: 
   if (typeof request.carries.notes !== 'string') return true;
   if (view.isTeam || view.line || view.matchUpTieId) return true;
   if (isDoubleExit(request.matchUpStatus) || isDoubleExit(view.existing.matchUpStatus)) return true;
+  if (route === 'clear' && request.matchUpStatus === IN_PROGRESS) return false;
   return !NOTED_ROUTES.has(route);
 }
 

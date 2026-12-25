@@ -1,6 +1,8 @@
 import { expectRecordedWhole, playCall, prepareCall } from '@Tests/testHarness/outcome/recordedCallHarness';
 import { objectGraph, storedGraph, storedRecord } from '@Tests/testHarness/outcome/objectGraph';
 import { findTarget, R1, won } from '@Tests/testHarness/outcome/directionFixtures';
+import * as notesPlan from '@Mutate/matchUps/outcome/plan/notedDoubleExit';
+import * as scheduled from '@Mutate/matchUps/outcome/plan/schedulePlan';
 import { matchUpsOf } from '@Helpers/drawTopology/structureMembers';
 import { setSubscriptions } from '@Global/state/globalState';
 
@@ -27,15 +29,19 @@ vi.mock('@Mutate/matchUps/matchUpStatus/setMatchUpState', async (importOriginal)
 });
 
 // CONTROL: with `refuse` set no recording is made, and the call's answer is the abstention its planners returned
-const recorder = vi.hoisted(() => ({ refuse: false }));
+const recorder = vi.hoisted(() => ({ refuse: false, recorded: 0 }));
 vi.mock('@Mutate/matchUps/outcome/plan/recordedCall', async (original) => {
   const actual = await original<typeof import('@Mutate/matchUps/outcome/plan/recordedCall')>();
-  const recordWholeCall: typeof actual.recordWholeCall = (args) =>
-    recorder.refuse ? undefined : actual.recordWholeCall(args);
+  const recordWholeCall: typeof actual.recordWholeCall = (args) => {
+    if (recorder.refuse) return;
+    recorder.recorded++;
+    return actual.recordWholeCall(args);
+  };
   return { ...actual, recordWholeCall };
 });
 
 afterEach(() => {
+  vi.restoreAllMocks();
   recorder.refuse = false;
 
   setSubscriptions({ subscriptions: {} });
@@ -43,12 +49,8 @@ afterEach(() => {
 });
 
 /**
- * A CALL THAT CARRIES NOTES THE PLANNERS DO NOT WRITE IS RECORDED WHOLE (`notes`, `outcome/plan.ts` `RECORDED_WHOLE`).
- *
- * v1 writes a call's notes onto its matchUp inside the score write (`addNotes`), and forwards the call's parameters,
- * notes among them, to the exits a double exit writes. The planners write notes on the call's own matchUp on the clean
- * routes and abstain `notes` from the rest. The notes are a matchUp's own field wherever v1 writes them, so they are
- * in the recording.
+ * An in-progress match holds its own note. A double exit here
+ * also writes that note to the pending exit it produces.
  *
  * Notes that are not data are recorded too (below): `addNotes` also stores the `{ testing: true }` object a test hands
  * it, as it is, a function among its fields included.
@@ -79,10 +81,16 @@ const notesOf = (record: string) =>
     .events[0].drawDefinitions[0].structures[0].matchUps.filter((matchUp: any) => matchUp.notes !== undefined)
     .map((matchUp: any) => matchUp.notes);
 
-describe('a call that carries notes the planners do not write is recorded whole', () => {
+describe('string notes are planned on the matches the score writer reaches', () => {
   it.each(ROWS)('%s', (_label, build) => {
     const prepared = prepareCall(build);
+    // Withhold the note plan only for the control play. The second
+    // play must match its record, return, object graph and notices.
+    vi.spyOn(notesPlan, 'notedDoubleExit').mockReturnValueOnce(undefined);
+    vi.spyOn(scheduled, 'notesReason').mockReturnValueOnce(true);
+    recorder.recorded = 0;
     const v1 = expectRecordedWhole(prepared, 'notes', recorder);
+    expect(recorder.recorded).toBe(0);
     // CONTROL: v1 wrote the call's notes
     expect(notesOf(v1.record)).toContain(prepared.params.notes);
   });
