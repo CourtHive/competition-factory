@@ -1153,7 +1153,7 @@ function repeatExit(args: PlanArgs): OutcomePlan | undefined {
     const refresh = refreshWinnerReceipts(args);
     if (view.isTeam) {
       const removal = refresh && teamExitWithdrawal(args, refresh);
-      return removal && firstResultProgram(args, [], shape, view, removal);
+      if (removal) return firstResultProgram(args, [], shape, view, removal);
     }
     return refresh && replaceHeldCarry(args, refresh, shape);
   }
@@ -1177,6 +1177,9 @@ function replaceLoser(args: PlanArgs, prefix: OutcomeOp[], shape: 'local' | 'dir
   };
   const arrivals = repeatedLoserArrival(next, args.view);
   if (!arrivals || !releaseUnneededBye(next, prefix, arrivals)) return undefined;
+  // a team leaving a dual takes its line-up along
+  const departing = (removal: OutcomeOp[]) =>
+    args.view.isTeam && args.drawDefinition ? dualDepartures(args, args.drawDefinition, removal) : removal;
   if (keepSeat) {
     const release = prefix[0];
     if (release?.op !== 'clearPosition') return;
@@ -1193,10 +1196,11 @@ function replaceLoser(args: PlanArgs, prefix: OutcomeOp[], shape: 'local' | 'dir
     // The projection vacated the loser seat to prove its replacement.
     // The same player still owns it, so publish only the changed path.
     const changed = arrivals.filter((op) => op !== placement && op !== returns[0]);
-    const removal = publishedRemoval(args.view, prefix.slice(1), changed);
-    return firstResultProgram(next, changed, shape, args.view, removal);
+    const removal = publishedRemoval(args.view, departing(prefix.slice(1)), changed);
+    return withLineUps({ ...next, corrected: args.view }, firstResultProgram(next, changed, shape, args.view, removal));
   }
-  return firstResultProgram(next, arrivals, shape, args.view, prefix);
+  const entered = firstResultProgram(next, arrivals, shape, args.view, departing(prefix));
+  return withLineUps({ ...next, corrected: args.view }, entered);
 }
 
 /** Project both paths from one entry when the local writer cannot decide a landing alone. */
@@ -1757,13 +1761,16 @@ function pendingExitPlan(args: PlanArgs): OutcomePlan {
 
 /** A result entered on an open draw. Teams take their line-ups to the duals they reach. */
 function arrivalProgram(args: PlanArgs, arrivals: OutcomeOp[], shape: 'direction' | 'local', before?: OutcomeView) {
+  return withLineUps(args, firstResultProgram(args, arrivals, shape, before));
+}
+
+function withLineUps(args: PlanArgs, entered: OutcomePlan | undefined): OutcomePlan | undefined {
   const { view, drawDefinition } = args;
-  const entered = firstResultProgram(args, arrivals, shape, before);
   if (!entered?.ops || !view.isTeam || !drawDefinition) return entered;
   const lineUps = arrivedLineUpOps(args, drawDefinition, entered.ops);
   if (!lineUps) return undefined;
   const ops = [...entered.ops, ...lineUps];
-  return args.settles?.(ops) ? undefined : { ops, shape };
+  return args.settles?.(ops) ? undefined : { ops, shape: entered.shape };
 }
 
 function firstResultProgram(
