@@ -24,6 +24,7 @@ import { convergedReason } from './plan/carriedConvergence';
 import { newlyCarriedLoss } from './plan/newlyCarriedLoss';
 import { replacementAfterExit } from './plan/replacedExit';
 import { groupTally, writtenLine } from './plan/tallyOps';
+import { plansSourceReceipt } from './plan/sourceReceipt';
 import { heldLoserByeClaims } from './plan/heldLoserBye';
 import { withFinishingOrder } from './finishingOrderOps';
 import { reportStandingsLinks } from './plan/standings';
@@ -343,7 +344,8 @@ function abstainReason(args: PlanArgs): AbstainReason | ArrivalProgram | SeatObl
     return 'winner';
   const shape = shapeReason(args, { sameWinner, reentered, changing, swapping });
   if (shape) return arrivalDecision(args, shape);
-  if (view.existing.hasSideExitProvenance || view.existing.carriedExit) return 'provenance';
+  if ((view.existing.hasSideExitProvenance || view.existing.carriedExit) && !plansSourceReceipt(args))
+    return 'provenance';
   // a round robin group's tally is planned (`setParticipantResults`; a TEAM group's); an ad hoc or lucky tally
   // that `view.group` does not hold is not yet
   if (view.draw.tallied && !view.group) return 'tallied';
