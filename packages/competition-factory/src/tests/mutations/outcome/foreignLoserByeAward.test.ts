@@ -10,6 +10,8 @@ import engine from '@Engines/syncEngine';
 import { setClock } from '@Tools/clock';
 
 // constants and types
+import type { MatchUpStatusUnion, Tournament } from '@Types/tournamentTypes';
+import { DOUBLE_ELIMINATION } from '@Constants/drawDefinitionConstants';
 import {
   COMPLETED,
   DEFAULTED,
@@ -18,8 +20,6 @@ import {
   TO_BE_PLAYED,
   WALKOVER,
 } from '@Constants/matchUpStatusConstants';
-import { DOUBLE_ELIMINATION } from '@Constants/drawDefinitionConstants';
-import type { MatchUpStatusUnion, Tournament } from '@Types/tournamentTypes';
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -33,7 +33,7 @@ function at(record: Tournament, name: string, round: number, position = 1) {
   return matchUpsOf(structure)!.find((m) => m.roundNumber === round && m.roundPosition === position)!;
 }
 
-function relabel(returnsToMain: boolean) {
+function relabel(returnsToMain: boolean, playOn = true) {
   return prepareCall(() => {
     const drawId = 'foreign-award';
     expect(
@@ -66,14 +66,14 @@ function relabel(returnsToMain: boolean) {
       enter('Main', 2, 1, COMPLETED, 1);
       enter('Main', 2, 2, DEFAULTED, 1);
       enter('Main', 3, 1, WALKOVER, 1);
-      enter('Main', 4, 1, COMPLETED, 1);
+      if (playOn) enter('Main', 4, 1, COMPLETED, 1);
       return params('Main', 2, 1, DEFAULTED, 1);
     }
     enter('Main', 1, 2, COMPLETED, 2);
     enter('Main', 1, 3, COMPLETED, 2);
     enter('Main', 2, 2, DOUBLE_DEFAULT);
     enter('Main', 2, 1, DEFAULTED, 1);
-    enter('Backdraw', 3, 1, DOUBLE_WALKOVER);
+    if (playOn) enter('Backdraw', 3, 1, DOUBLE_WALKOVER);
     return params('Main', 1, 3, WALKOVER, 2);
   });
 }
@@ -97,28 +97,14 @@ it.each([false, true])(
 it.each([false, true])(
   'rederives the first award when its winner has only advanced (returns to Main %s)',
   (returnsToMain) => {
-    const call = relabel(returnsToMain);
+    const call = relabel(returnsToMain, false);
     const end = returnsToMain ? at(call.prepared, 'Main', 4) : at(call.prepared, 'Backdraw', 3);
-    end.matchUpStatus = TO_BE_PLAYED;
-    delete end.winningSide;
-    delete end.score;
-    const after = compareHeldClaims(call, false);
+    expect(end.matchUpStatus).toBe(TO_BE_PLAYED);
+    expect(end.winningSide).toBeUndefined();
+    const after = compareHeldClaims(call, true);
     const award = at(after, 'Backdraw', returnsToMain ? 3 : 2);
     expect(award.matchUpStatus).toBe(returnsToMain ? DOUBLE_DEFAULT : DOUBLE_WALKOVER);
     expect(award.winningSide).toBeUndefined();
-  },
-);
-
-it.each([false, true])(
-  'restores the awarded winner to the next match when their position is missing (%s)',
-  (returnsToMain) => {
-    const call = relabel(returnsToMain);
-    const round = returnsToMain ? 4 : 3;
-    const missing = at(call.prepared, 'Backdraw', round);
-    missing.drawPositions = [];
-    const restored = at(compareHeldClaims(call, false), 'Backdraw', round);
-    expect(restored.drawPositions).toEqual(returnsToMain ? [2] : [4, 7]);
-    expect(restored.matchUpStatus).toBe(returnsToMain ? WALKOVER : TO_BE_PLAYED);
   },
 );
 

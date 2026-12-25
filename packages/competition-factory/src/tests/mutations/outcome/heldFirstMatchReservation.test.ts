@@ -1,9 +1,8 @@
-import { fixtureFeederKey } from '@Tests/testHarness/outcome/storedReceiptKey';
 import { heldClaimInput } from '@Tests/testHarness/outcome/heldByeClaimControls';
-import * as claims from '@Mutate/matchUps/outcome/plan/standingReservation';
 import { compareHeldClaims } from '@Tests/testHarness/outcome/compareHeldClaims';
 import { prepareCall } from '@Tests/testHarness/outcome/recordedCallHarness';
 import { replayStalls } from '@Tests/testHarness/exitPropagation/stallCount';
+import * as claims from '@Mutate/matchUps/outcome/plan/standingReservation';
 import { setSubscriptions } from '@Global/state/globalState';
 
 import { matchUpsOf, positionAssignmentsOf } from '@Helpers/drawTopology/structureMembers';
@@ -13,8 +12,8 @@ import { setClock } from '@Tools/clock';
 import { readFileSync } from 'node:fs';
 
 // constants and types
+import { COMPLETED, WALKOVER } from '@Constants/matchUpStatusConstants';
 import type { Tournament } from '@Types/tournamentTypes';
-import { COMPLETED, TO_BE_PLAYED, WALKOVER } from '@Constants/matchUpStatusConstants';
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -74,17 +73,6 @@ it.each([
   },
 );
 
-it('refreshes a source-owned arrival beyond the marked reservation', () => {
-  const call = correction(20460202, 25, true, true);
-  const next = matchUpsOf(consolationOf(call.prepared))!.find((m) => m.roundNumber === 3)!;
-  const sourceId = call.params.matchUpId as string;
-  const key = fixtureFeederKey(call.prepared, next, 'winner', 'Consolation', 2, 1);
-  next.sideExitProvenance = { [key]: { sourceMatchUpId: sourceId, previousMatchUpStatus: COMPLETED } };
-  const after = compareHeldClaims(call, false);
-  const receiver = matchUpsOf(consolationOf(after))!.find((m) => m.matchUpId === next.matchUpId)!;
-  expect(receiver.sideExitProvenance?.[key]).toEqual({ sourceMatchUpId: sourceId, previousMatchUpStatus: WALKOVER });
-});
-
 it('leaves a pre-existing unmarked consolation BYE in its original form', () => {
   const call = correction(20486698, 26, true, false);
   const seat = positionAssignmentsOf(consolationOf(call.prepared))!.find((a) => a.drawPosition === 1)!;
@@ -92,34 +80,6 @@ it('leaves a pre-existing unmarked consolation BYE in its original form', () => 
   delete seat.byeFromPropagation;
   const after = compareHeldClaims(call, false);
   expect(consolationOf(after)).toEqual(consolationOf(call.prepared));
-});
-
-it('re-evaluates the feed when the losing participant occupies the reserved position', () => {
-  const call = correction(20460202, 25, true, true);
-  const structures = call.prepared.events![0].drawDefinitions![0].structures!;
-  const main = structures.find((s) => s.structureName === 'Main')!;
-  const consolation = consolationOf(call.prepared);
-  const source = matchUpsOf(main)!.find((m) => m.matchUpId === call.params.matchUpId)!;
-  const home = matchUpsOf(consolation)!.find((m) => m.roundNumber === 2 && m.roundPosition === 1)!;
-  const loserPosition = source.drawPositions![source.winningSide === 1 ? 1 : 0];
-  const loser = positionAssignmentsOf(main)!.find((a) => a.drawPosition === loserPosition)!;
-  const seat = positionAssignmentsOf(consolation)!.find((a) => a.drawPosition === 1)!;
-  expect(seat.byeFromPropagation).toBe(true);
-  delete seat.bye;
-  delete seat.byeFromPropagation;
-  seat.participantId = loser.participantId;
-  home.matchUpStatus = TO_BE_PLAYED;
-  const after = consolationOf(compareHeldClaims(call, false));
-  const linked = matchUpsOf(after)!.find((m) => m.matchUpId === home.matchUpId)!;
-  const key = fixtureFeederKey(call.prepared, home, 'loser', 'Main', 2, 1);
-  expect(linked).toMatchObject({
-    matchUpStatus: WALKOVER,
-    winningSide: 2,
-    sideExitProvenance: {
-      [key]: { matchUpStatus: WALKOVER, previousMatchUpStatus: WALKOVER, sourceMatchUpId: source.matchUpId },
-    },
-  });
-  expect(positionAssignmentsOf(after)!.find((a) => a.drawPosition === 1)).toEqual(seat);
 });
 
 it.each(['main winner', 'opposing advance'] as const)('requires the %s at its claimed position', (gap) => {

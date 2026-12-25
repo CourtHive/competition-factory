@@ -21,7 +21,7 @@ import { DOUBLE_ELIMINATION } from '@Constants/drawDefinitionConstants';
  * the production limit, succeeds; and at limit 0 a step with nothing for that loop to do still succeeds, which is the
  * recheck working (measured: of 358 exitPropagation files at each limit 0, 133 to 332 still pass).
  *
- * The forward settle keeps its `FORWARD_SETTLE_EXHAUSTED` warning (`aForwardSettleStoppedAtItsBoundSaysSo`), F9's one
+ * The forward settle keeps its `FORWARD_SETTLE_EXHAUSTED` warning, F9's one
  * exception.
  */
 type Site = keyof typeof SETTLE_PASS_LIMITS;

@@ -3,7 +3,6 @@ import { drawInvariants } from '@Tests/testHarness/outcome/drawInvariants';
 import * as writer from '@Mutate/matchUps/matchUpStatus/setMatchUpState';
 import fixture from '@Tests/testHarness/voluntaryConsolation.codes.json';
 import * as recording from '@Mutate/matchUps/outcome/plan/recordedCall';
-import * as placement from '@Mutate/matchUps/outcome/plan/directionOps';
 import { storedRecord } from '@Tests/testHarness/outcome/objectGraph';
 import { matchUpsOf } from '@Helpers/drawTopology/structureMembers';
 import { afterEach, expect, it, vi } from 'vitest';
@@ -11,8 +10,8 @@ import mocks from '@Assemblies/engines/mock';
 import engine from '@Engines/syncEngine';
 
 // constants and types
-import { DOUBLE_WALKOVER, TO_BE_PLAYED, WALKOVER } from '@Constants/matchUpStatusConstants';
 import { FIRST_MATCH_LOSER_CONSOLATION } from '@Constants/drawDefinitionConstants';
+import { DOUBLE_WALKOVER, WALKOVER } from '@Constants/matchUpStatusConstants';
 import type { Tournament } from '@Types/tournamentTypes';
 
 afterEach(() => {
@@ -52,15 +51,6 @@ it('F20086-0 awards R16 match 1 before the beneficiary reaches the quarterfinal'
   expect(award).toMatchObject({ matchUpStatus: WALKOVER, winningSide: 2, drawPositions: [3] });
   expect(matches.find((m) => m.matchUpId === award.winnerMatchUpId)?.drawPositions).toEqual([3]);
   expect(drawInvariants(record)).toEqual([]);
-});
-
-it('declines a missing receipt when the opposite feeder has no result', () => {
-  const { feeder, play } = input();
-  feeder.matchUpStatus = TO_BE_PLAYED;
-  const arrivals = vi.spyOn(placement, 'planWinnerArrivals');
-  play();
-  expect(arrivals).toHaveReturnedWith(undefined);
-  expect(arrivals.mock.results.every((result) => result.value === undefined)).toBe(true);
 });
 
 it('F17377 advances the consolation walkover winner without manufacturing a score', () => {

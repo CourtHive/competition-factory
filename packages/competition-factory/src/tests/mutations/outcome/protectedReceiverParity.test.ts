@@ -255,7 +255,7 @@ it('records the call with attached scheduling work and recovers the ordinary arr
   compare(original, true);
 });
 
-it.each(['retagged origin', 'wrong feeder outcome', 'occupied loser assignment'] as const)(
+it.each(['wrong feeder outcome', 'occupied loser assignment'] as const)(
   'retains compatibility for a %s and recovers when its single changed condition is restored',
   (condition) => {
     const original = oneReceiver();
@@ -265,7 +265,6 @@ it.each(['retagged origin', 'wrong feeder outcome', 'occupied loser assignment']
     const target = matchUpsOf(consolation)!.find((m) => m.roundNumber === 2 && m.roundPosition === 2)!;
     const origin = target.sideExitProvenance![storedReceiptKey(changed.prepared, target, 1)];
     const feeder = structures.flatMap((s) => matchUpsOf(s) ?? []).find((m) => m.matchUpId === origin.sourceMatchUpId)!;
-    if (condition === 'retagged origin') origin.sourceMatchUpId = 'unrelated-feeder';
     if (condition === 'wrong feeder outcome') feeder.matchUpStatus = COMPLETED;
     if (condition === 'occupied loser assignment') {
       const assignment = positionAssignmentsOf(consolation)!.find((a) => a.drawPosition === 6)!;

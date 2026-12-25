@@ -1,11 +1,17 @@
-import { setSubscriptions } from '@Global/state/globalState';
-import { TOPICS, won } from '@Tests/testHarness/outcome/directionFixtures';
 import { generateAndAttachLineUps } from '@Tests/testHarness/generateAndAttachLineUps';
 import { firstClassOrExtension } from '@Helpers/extensions/firstClassOrExtension';
+import * as stateWriter from '@Mutate/matchUps/matchUpStatus/setMatchUpState';
+import { TOPICS, won } from '@Tests/testHarness/outcome/directionFixtures';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { feederReceiptKey } from '@Helpers/drawTopology/feederReceipts';
 import { matchUpsOf } from '@Helpers/drawTopology/structureMembers';
-import * as stateWriter from '@Mutate/matchUps/matchUpStatus/setMatchUpState';
 import { resolveTieFormat } from '@courthive/competition-catalogue';
+import { setSubscriptions } from '@Global/state/globalState';
+import * as decision from '@Mutate/matchUps/outcome/decide';
+import { defined } from '@Tests/helpers/defined';
+import mocks from '@Assemblies/engines/mock';
+import engine from '@Engines/syncEngine';
+import { setClock } from '@Tools/clock';
 import {
   attemptClear,
   clear,
@@ -17,18 +23,12 @@ import {
   snapshot,
   stored,
 } from './clearRecord';
-import * as decision from '@Mutate/matchUps/outcome/decide';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { defined } from '@Tests/helpers/defined';
-import mocks from '@Assemblies/engines/mock';
-import engine from '@Engines/syncEngine';
-import { setClock } from '@Tools/clock';
 
 // constants and types
 import type { MatchUp, SideExitProvenance } from '@Types/tournamentTypes';
-import type { MatchUpOutcome } from '@Types/factoryTypes';
 import { DOUBLE_ELIMINATION } from '@Constants/drawDefinitionConstants';
 import { POLICY_TYPE_PROGRESSION } from '@Constants/policyConstants';
+import type { MatchUpOutcome } from '@Types/factoryTypes';
 import { LINEUPS } from '@Constants/extensionConstants';
 import { TEAM } from '@Constants/eventConstants';
 import {
@@ -99,17 +99,26 @@ function remove(matchUpId: string, outcome: object = clear) {
   }
 }
 
-function final() {
+function reserveCourt(matchUpId: string, scheduledDate?: string) {
+  const court = defined(engine.getVenuesAndCourts().courts[0]);
+  const schedule = { ...(scheduledDate && { scheduledDate }), scheduledTime: '10:00', courtId: court.courtId };
+  const result = engine.addMatchUpScheduleItems({ drawId, matchUpId, schedule });
+  expect(result.success, JSON.stringify(result.error)).toBe(true);
+  expect(stored(matchUpId).schedule).toMatchObject(schedule);
+}
+
+function final(arrival?: 0 | 1) {
   expect(
     mocks.generateTournamentRecord({
       drawProfiles: [{ drawId, drawSize: 4 }],
+      startDate: '2026-05-01',
+      venueProfiles: [{ courtsCount: 1 }],
       nonRandom: 1,
       setState: true,
     }).success,
   ).toBe(true);
   const structure = defined(draw().structures?.[0]);
   const feeders = defined(matchUpsOf(structure)).filter((m) => m.roundNumber === 1);
-  for (const m of feeders) enter(m.matchUpId, completed);
   const receipt = (index: number): SideExitProvenance => {
     const sourceMatchUpId = feeders[index].matchUpId;
     return {
@@ -120,11 +129,26 @@ function final() {
     };
   };
   const matchUpId = defined(feeders[0].winnerMatchUpId);
-  Object.assign(stored(matchUpId), {
-    matchUpFormat: 'SET3-S:6/TB7',
-    schedule: { scheduledDate: '2026-05-01', scheduledTime: '10:00', courtId: 'court-1' },
-    notes: 'Court reserved',
+  // An exit before the second arrival leaves a placement receipt, without an award.
+  const last = arrival ?? 1;
+  enter(feeders[1 - last].matchUpId, completed);
+  const notes = 'Court reserved';
+  const pending = engine.setMatchUpStatus({
+    drawId,
+    matchUpId,
+    outcome: { matchUpStatus: arrival === undefined ? TO_BE_PLAYED : WALKOVER },
+    propagateExitStatus: true,
+    notes,
   });
+  expect(pending.success, JSON.stringify(pending.error)).toBe(true);
+  expect(stored(matchUpId).winningSide).toBeUndefined();
+  enter(feeders[last].matchUpId, completed);
+  expect(stored(matchUpId).matchUpStatus).toBe(TO_BE_PLAYED);
+  if (arrival !== undefined) expect(stored(matchUpId).sideExitProvenance).toStrictEqual(receipt(arrival));
+  const matchUpFormat = 'SET3-S:6/TB7';
+  expect(engine.setMatchUpFormat({ drawId, matchUpId, matchUpFormat }).success).toBe(true);
+  expect(stored(matchUpId)).toMatchObject({ matchUpFormat, notes });
+  reserveCourt(matchUpId, '2026-05-01');
   return { matchUpId, receipt };
 }
 
@@ -132,6 +156,8 @@ function team() {
   expect(
     mocks.generateTournamentRecord({
       drawProfiles: [{ drawId, drawSize: 2, eventType: TEAM, tieFormat: resolveTieFormat('DOMINANT_DUO') }],
+      venueProfiles: [{ courtsCount: 1 }],
+      startDate: '2026-05-01',
       nonRandom: 1,
       setState: true,
     }).success,
@@ -231,22 +257,17 @@ describe.each(['planner', 'previous'] as const)('clear a result with the %s writ
     expect(after[1].lineUp).toStrictEqual(assigned);
   });
 
-  describe.each(['none', 'before', 'after', 'both'] as const)('arrival receipts %s', (when) => {
+  describe.each([undefined, 0, 1] as const)('arrival receipt from feeder %s', (arrival) => {
     it.each(outcomes)('$matchUpStatus returns to the stored record ($score)', (outcome) => {
-      const { matchUpId, receipt } = final();
-      if (when === 'before' || when === 'both') stored(matchUpId).sideExitProvenance = receipt(0);
+      const { matchUpId, receipt } = final(arrival);
+      if (arrival !== undefined) expect(stored(matchUpId).sideExitProvenance).toStrictEqual(receipt(arrival));
       const expected = snapshot();
       const prior = defined(expected.entities.get('match ' + matchUpId)).content as MatchUp;
       const written = enter(matchUpId, outcome);
       expect(written.sideExitProvenance).toStrictEqual(prior.sideExitProvenance);
-      if (when === 'after' || when === 'both') {
-        // A second feeder can report its arrival independently of this call.
-        written.sideExitProvenance = { ...written.sideExitProvenance, ...receipt(1) };
-        prior.sideExitProvenance = { ...prior.sideExitProvenance, ...receipt(1) };
-      }
       const state = vi.spyOn(stateWriter, 'setMatchUpState');
       remove(matchUpId);
-      if (when === 'none' && outcome.matchUpStatus === COMPLETED) {
+      if (arrival === undefined && outcome.matchUpStatus === COMPLETED) {
         if (writer === 'previous') expect(state).toHaveBeenCalled();
         else expect(state).not.toHaveBeenCalled();
       }
@@ -319,7 +340,7 @@ describe.each(['planner', 'previous'] as const)('clear a result with the %s writ
 
   it.each(['line', 'dual'] as const)('clears a TEAM %s, keeping line-ups and schedules', (target) => {
     const { id, ids } = team();
-    stored(ids[0]).schedule = { scheduledTime: '10:00', courtId: 'court-1' };
+    reserveCourt(ids[0], '2026-05-01');
     const before = snapshot();
     enter(ids[0], {
       matchUpStatus: COMPLETED,

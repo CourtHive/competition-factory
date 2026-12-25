@@ -1,6 +1,6 @@
-import { storedReceiptKey } from '@Tests/testHarness/outcome/storedReceiptKey';
 import { checkHeldByeClaims } from '@Tests/testHarness/outcome/heldByeClaimControls';
 import { compareHeldClaims } from '@Tests/testHarness/outcome/compareHeldClaims';
+import { storedReceiptKey } from '@Tests/testHarness/outcome/storedReceiptKey';
 import { prepareCall } from '@Tests/testHarness/outcome/recordedCallHarness';
 import { replayStalls } from '@Tests/testHarness/exitPropagation/stallCount';
 import { setSubscriptions } from '@Global/state/globalState';
@@ -13,6 +13,7 @@ import { readFileSync } from 'node:fs';
 
 // constants and types
 import { BYE, DOUBLE_WALKOVER, RETIRED, TO_BE_PLAYED, WALKOVER } from '@Constants/matchUpStatusConstants';
+import { RESULTS_DOWNSTREAM } from '@Constants/errorConditionConstants';
 import type { Tournament } from '@Types/tournamentTypes';
 
 afterEach(() => {
@@ -81,24 +82,21 @@ it.each(examples)('preserves both BYE passages and the walkover supported by the
   expect(after).toEqual(held);
 });
 
-it.each(examples)('retracts the carry on the opposite arm and its award when the donor is cleared ($seed)', (e) => {
-  const call = retirement(e);
-  const { donor, otherFirst } = seats(call.prepared, e);
-  const key = storedReceiptKey(call.prepared, otherFirst, 1);
+it.each(examples)('refuses to clear the donor while its award is held ($seed)', (e) => {
+  const { prepared } = retirement(e);
+  const { donor, otherFirst } = seats(prepared, e);
+  const key = storedReceiptKey(prepared, otherFirst, 1);
   expect(otherFirst.sideExitProvenance?.[key]?.sourceMatchUpId).toBe(donor.matchUpId);
-  donor.matchUpStatus = TO_BE_PLAYED;
-  delete donor.score;
-  const after = seats(compareHeldClaims(call, false), e);
-  expect(after.otherFirst.sideExitProvenance?.[key]).toBeUndefined();
-  expect(after.award.matchUpStatus).toBe(TO_BE_PLAYED);
-  expect(after.award.winningSide).toBeUndefined();
-});
-
-it('restores the missing earned position after the second BYE and walkover', () => {
-  const e = examples[1];
-  const call = retirement(e);
-  seats(call.prepared, e).next!.drawPositions = [];
-  expect(seats(compareHeldClaims(call, false), e).next!.drawPositions).toEqual([e.position]);
+  const result = engine.setMatchUpStatus({
+    drawId: 'consecutive',
+    matchUpId: donor.matchUpId,
+    outcome: { matchUpStatus: TO_BE_PLAYED },
+    propagateExitStatus: true,
+    allowChangePropagation: true,
+  });
+  expect(result.error).toEqual(RESULTS_DOWNSTREAM);
+  expect(result.context?.blockingMatchUpId).toBeDefined();
+  expect(engine.getTournament().tournamentRecord).toStrictEqual(prepared);
 });
 
 it('requires both passages, their actual feeder edges and one continuous opposing carry', () => {

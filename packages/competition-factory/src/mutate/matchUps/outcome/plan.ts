@@ -16,10 +16,12 @@ import { matchUpsOf } from '@Helpers/drawTopology/structureMembers';
 import { settledWinnerReentry } from './plan/settledWinnerReentry';
 import { directedPath, withdrawnClaims } from './plan/withdrawal';
 import { isClearOutcome } from '@Query/matchUp/isClearOutcome';
+import { relabelsDoubleExit } from './plan/relabelDoubleExit';
 import { qualifyingArrival } from './plan/qualifyingArrival';
 import { isAnyExit, isDoubleExit } from '@Validators/isExit';
 import { awardeePlayedOn } from './plan/unchangedExitClaims';
 import { convergedReason } from './plan/carriedConvergence';
+import { newlyCarriedLoss } from './plan/newlyCarriedLoss';
 import { replacementAfterExit } from './plan/replacedExit';
 import { groupTally, writtenLine } from './plan/tallyOps';
 import { heldLoserByeClaims } from './plan/heldLoserBye';
@@ -1317,6 +1319,9 @@ function recordedWhole(args: PlanArgs, plan: OutcomePlan): OutcomePlan {
       if (correction) return correction;
     }
   }
+  const refresh = newlyCarriedLoss(args);
+  const carry = refresh && replaceHeldCarry(args, refresh);
+  if (carry) return carry;
   const replaced = replacedResult(args);
   if (replaced) return replaced;
   const recorded = args.recordWhole?.();
@@ -1548,12 +1553,18 @@ function replacedResult(args: PlanArgs): OutcomePlan | undefined {
   const { view, route, request, drawDefinition } = args;
   const { existing } = view;
   const { winningSide } = request;
-  const double = route === RESULT_TO_DOUBLE_EXIT;
+  const relabel = route === DOUBLE_EXIT && relabelsDoubleExit(args);
+  const double = route === RESULT_TO_DOUBLE_EXIT || relabel;
   if (view.line || !drawDefinition || !(double || route === 'winner')) return;
-  if (double && !view.isTeam && (view.matchUpTieId || !view.targets.winnerMatchUpId || !existing.winningSide)) return;
+  if (
+    double &&
+    !view.isTeam &&
+    (view.matchUpTieId || !view.targets.winnerMatchUpId || (!existing.winningSide && !relabel))
+  )
+    return;
   if (!double && winningSide !== 1 && winningSide !== 2) return;
   if (!existing.winningSide && !isDoubleExit(existing.matchUpStatus)) return;
-  if (existing.winningSide === winningSide && !(view.isTeam && changesExit(args))) return;
+  if (!relabel && existing.winningSide === winningSide && !(view.isTeam && changesExit(args))) return;
   if (view.activeDownstream || existing.hasSideExitProvenance || existing.carriedExit) return;
   if (holdsEnteredAward(indexed(view, view.targets.loserMatchUpId))) return;
   if (view.group || view.draw.tallied || !view.draw.storesEdges || request.flags.enableAutoCalc) return;
