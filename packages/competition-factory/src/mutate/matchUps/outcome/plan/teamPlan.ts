@@ -592,6 +592,34 @@ export function initialRelayLineUpOps(lineUps: OutcomeOp[], relay: OutcomeOp[]):
  * (`winnerLineUpOps`), then the loser's where it lands (`assignedLineUpOps`). False where a dual does not side the
  * drawPosition (v1's).
  */
+/** Every team these ops seat takes the line-up stored for it onto the duals it reaches. */
+export function arrivedLineUpOps(
+  { project, view }: PlanArgs,
+  drawDefinition: DrawDefinition,
+  ops: OutcomeOp[],
+): OutcomeOp[] | undefined {
+  const reached = project?.(ops)?.inContextDrawMatchUps;
+  if (!reached) return undefined;
+  const lineUps = firstClassOrExtension({ element: drawDefinition, attribute: 'lineUps', name: LINEUPS }) ?? {};
+  return reached.flatMap((dual) => {
+    const before = indexed(view, dual.matchUpId);
+    return (dual.sides ?? []).flatMap(({ participantId, sideNumber }): OutcomeOp[] => {
+      if (!participantId || !sideNumber || !lineUps[participantId]) return [];
+      if (before?.sides?.some((side) => side.participantId === participantId)) return [];
+      return [
+        {
+          lineUp: lineUps[participantId],
+          announcedAs: 'updateSidLineUp',
+          matchUpId: dual.matchUpId,
+          op: 'setSideLineUp',
+          participantId,
+          sideNumber,
+        },
+      ];
+    });
+  });
+}
+
 export function dualLineUpOps(
   args: PlanArgs & { drawDefinition: DrawDefinition },
   loser?: DirectionPlan['loser'],

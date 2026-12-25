@@ -74,6 +74,7 @@ import {
   DOUBLE_DEFAULT,
   DOUBLE_WALKOVER,
   RETIRED,
+  IN_PROGRESS,
   TO_BE_PLAYED,
   DEAD_RUBBER,
   WALKOVER,
@@ -596,6 +597,13 @@ function placementRequest({ view, request, direction }: PlanArgs) {
   return { ...request, statusReasons: undefined, matchUpFormat: undefined };
 }
 
+/** Nothing decided yet. A dual's score is the tally of its lines, and stands while they are played. */
+function undecided(view: OutcomeView) {
+  const { matchUpStatus, scoreHasValue } = view.existing;
+  if (view.isTeam) return matchUpStatus === TO_BE_PLAYED || matchUpStatus === IN_PROGRESS;
+  return matchUpStatus === TO_BE_PLAYED && !scoreHasValue;
+}
+
 function freshWinner(args: PlanArgs) {
   const { view, request, write, route, direction } = args;
   const { existing, targets } = view;
@@ -610,16 +618,8 @@ function freshWinner(args: PlanArgs) {
     return false;
   if (write?.matchUpStatus === DEFAULTED && view.draw.defaultProcessCodes) return false;
   if (request.matchUpStatus && request.matchUpStatus !== write?.matchUpStatus) return false;
-  if (view.isTeam || view.line || view.group || view.isDeciderMatchUp || view.draw.tallied || view.activeDownstream)
-    return false;
-  if (
-    existing.matchUpStatus !== TO_BE_PLAYED ||
-    existing.winningSide ||
-    existing.scoreHasValue ||
-    existing.hasSideExitProvenance ||
-    existing.carriedExit
-  )
-    return false;
+  if (view.line || view.group || view.isDeciderMatchUp || view.draw.tallied || view.activeDownstream) return false;
+  if (!undecided(view) || existing.winningSide || existing.hasSideExitProvenance || existing.carriedExit) return false;
   if (targets.carryLevels?.bounded || (targets.winnerLink && !direction?.decider)) return false;
   const placementInput = placementRequest(args);
   return (
@@ -671,7 +671,13 @@ function firstFeeds(args: PlanArgs, draw: ClaimDraw): Feed[] | undefined {
   const side = request.winningSide;
   const status = write?.matchUpStatus;
   const source = indexed(view, request.matchUpId);
-  if (!source || source.matchUpType !== SINGLES || !status || (side !== 1 && side !== 2) || write.winningSide !== side)
+  if (
+    !source ||
+    (source.matchUpType !== SINGLES && !view.isTeam) ||
+    !status ||
+    (side !== 1 && side !== 2) ||
+    write.winningSide !== side
+  )
     return undefined;
   const winner = player(draw, view, source, side);
   const loser = player(draw, view, source, side === 1 ? 2 : 1);
@@ -1331,10 +1337,9 @@ export function planDoubleExitArrivals(args: PlanArgs) {
     view.group ||
     view.activeDownstream ||
     view.draw.tallied ||
-    existing.matchUpStatus !== TO_BE_PLAYED ||
+    !undecided(view) ||
     existing.winningSide ||
     existing.hasSideExitProvenance ||
-    existing.scoreHasValue ||
     existing.carriedExit ||
     request.winningSide ||
     // A clear is applied by the source result. It sends no codes across the link.

@@ -86,6 +86,7 @@ import {
   departedLineUpOps,
   reopenTeamAward,
   confirmedWinnerLineUp,
+  arrivedLineUpOps,
   dualLineUpOps,
   initialRelayLineUpOps,
   dualTallyOps,
@@ -1773,6 +1774,11 @@ function firstResultProgram(
       op.retainedExitPlanned = true;
   }
   if (prefix) ops.unshift(...prefix);
+  if (view.isTeam) {
+    const lineUps = arrivedLineUpOps(args, drawDefinition, ops);
+    if (!lineUps) return undefined;
+    ops.push(...lineUps);
+  }
   // A standing result can still owe independent settlement.
   return args.settles?.(ops) ? undefined : { ops, shape };
 }
