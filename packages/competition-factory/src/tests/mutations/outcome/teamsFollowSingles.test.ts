@@ -122,6 +122,28 @@ describe('teams advance as players do', () => {
       { byes: true, carries: true },
     ],
     [
+      "a default corrected to a win takes its exit back from the other player's",
+      COMPASS,
+      [
+        [1, 1, exit(WALKOVER, 1)],
+        [1, 2, exit(DEFAULTED, 1)],
+        [2, 1, won(1)],
+        [1, 2, won(1)],
+      ],
+      { byes: true, carries: true },
+    ],
+    [
+      'a walkover corrected to a win beside an exit',
+      FEED_IN_CHAMPIONSHIP,
+      [
+        [1, 1, exit(WALKOVER, 1)],
+        [1, 2, exit(WALKOVER, 2)],
+        [2, 1, doubleWalkover],
+        [1, 1, won(1)],
+      ],
+      { byes: false, carries: true },
+    ],
+    [
       'a walkover meets a double walkover',
       COMPASS,
       [
