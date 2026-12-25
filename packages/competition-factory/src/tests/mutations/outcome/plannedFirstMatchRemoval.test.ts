@@ -1,6 +1,6 @@
+import { savedExpectations } from '@Tests/testHarness/outcome/savedExpectations';
 import { deleteNotices, setSubscriptions } from '@Global/state/globalState';
 import { sortedJson } from '@Tests/testHarness/outcome/objectGraph';
-import { savedExpectations } from '@Tests/testHarness/outcome/savedExpectations';
 import { afterAll, afterEach, expect, it, vi } from 'vitest';
 import mocksEngine from '@Assemblies/engines/mock';
 import tournamentEngine from '@Engines/syncEngine';
@@ -39,6 +39,12 @@ vi.mock('@Mutate/matchUps/outcome/plan/recordedCall', async (original) => {
     return recording;
   };
   return { ...actual, recordWholeCall };
+});
+
+vi.mock('@Mutate/matchUps/outcome/plan/firstMatchBye', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@Mutate/matchUps/outcome/plan/firstMatchBye')>();
+  const firstMatchBye: typeof actual.firstMatchBye = (view) => !planner.withheld && actual.firstMatchBye(view);
+  return { ...actual, firstMatchBye };
 });
 
 afterEach(() => {
@@ -209,16 +215,16 @@ it.each([8, 16])('%s: the BYE reserved for two earlier winners stands', (drawSiz
     }
 });
 
-// CONTROLS: what the old writer clears the seat for itself
+// Clearing after a free pass and changing a played result to a free pass are different operations.
 it.each([
-  ['a winner who arrived by a walkover', WALKED_OVER, CLEARED],
-  ['a result changed to a walkover', WON, { matchUpStatus: WALKOVER, winningSide: 2 }],
-])('%s is not planned', (label, firstRound, outcome) => {
+  ['a winner who arrived by a walkover', WALKED_OVER, CLEARED, 0],
+  ['a result changed to a walkover', WON, { matchUpStatus: WALKOVER, winningSide: 2 }, 1],
+] as const)('%s', (label, firstRound, outcome, recordings) => {
   const prepared = prepare(FIRST_MATCH_LOSER_CONSOLATION, 8, true, [
     [[0, 1, 1], firstRound],
     [[0, 1, 2], WON],
     [SECOND_ROUND, WON_BY_FIRST],
   ]);
   const own = compare(prepared, calls(SECOND_ROUND, outcome), label, label);
-  expect(own.recordings).toEqual(1);
+  expect(own.recordings).toEqual(recordings);
 });

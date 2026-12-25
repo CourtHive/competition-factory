@@ -26,6 +26,7 @@ import { replacementAfterExit } from './plan/replacedExit';
 import { groupTally, writtenLine } from './plan/tallyOps';
 import { heldLoserByeClaims } from './plan/heldLoserBye';
 import { withFinishingOrder } from './finishingOrderOps';
+import { pairedCarriers } from './plan/pairedCarriers';
 import { relabelledLoserElsewhere } from './direction';
 import { holdsPosition } from './plan/placementClaims';
 import { noScoreSubmitted } from './noScoreSubmitted';
@@ -1551,10 +1552,10 @@ function holdsEnteredAward(match?: HydratedMatchUp) {
 }
 
 // Two exits had met here and one stays. It can owe its own loser link a BYE, which this withdrawal does not place.
-function splitsDoubleExit(view: OutcomeView, op: OutcomeOp) {
+function splitsDoubleExit({ view, request }: PlanArgs, op: OutcomeOp) {
   if (op.op !== 'setMatchUpResult' || !SINGLE_EXITS.has(op.matchUpStatus!)) return false;
   const met = indexed(view, op.matchUpId);
-  return !!met?.loserMatchUpId && isDoubleExit(met.matchUpStatus);
+  return !!met?.loserMatchUpId && isDoubleExit(met.matchUpStatus) && !pairedCarriers(view, met, request.matchUpId);
 }
 
 // The round sends its losers to two structures, a link further on is not stored, or a position stands further on than
@@ -1593,7 +1594,7 @@ function clearedResult(args: PlanArgs): OutcomePlan | undefined {
   if (view.group || view.draw.tallied || !view.draw.storesEdges || request.flags.enableAutoCalc) return;
   if (drawDefinition.structures?.some((s) => matchUpsOf(s)?.some(hasPositionalReceipts))) return;
   const removed = withdrawnClaims({ ...args, write: { ...write, matchUpStatus: TO_BE_PLAYED } }, LINKED_CLEAR);
-  if (!removed || removed.some((op) => splitsDoubleExit(view, op)) || leavesClaim(args, removed)) return;
+  if (!removed || removed.some((op) => splitsDoubleExit(args, op)) || leavesClaim(args, removed)) return;
   if (!view.isTeam) return firstResultProgram(args, removed, 'local', view);
   const lines = withFinishingOrder(clearedLineOps(args, drawDefinition), drawDefinition);
   return firstResultProgram(args, dualDepartures(args, drawDefinition, removed), 'local', view, lines);

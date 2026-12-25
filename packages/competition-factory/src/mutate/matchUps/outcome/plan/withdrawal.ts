@@ -3,6 +3,7 @@ import { claimAssignment, holdsPosition, winnerClaimEdge, type ClaimDraw } from 
 import { carriedExitStatus } from '@Helpers/drawTopology/sideExitProvenance';
 import { liveWinnerAward, type LiveAward } from './awardedWinner';
 import { isDoubleExit } from '@Validators/isExit';
+import { firstMatchBye } from './firstMatchBye';
 import { holdsReasons } from '../reasons';
 
 // constants and types
@@ -499,7 +500,12 @@ function releasePositions(match: HydratedMatchUp, positions: Set<number>, waitin
   };
 }
 
-function priorWinner(state: Withdrawal, view: OutcomeView, from: HydratedMatchUp, loserOnly: boolean) {
+function priorWinner(
+  state: Withdrawal,
+  { view, request }: Pick<PlanArgs, 'view' | 'request'>,
+  from: HydratedMatchUp,
+  loserOnly: boolean,
+) {
   const { targets, existing } = view;
   const side = existing.winningSide as 1 | 2;
   const edges = winnerClaimEdge(state.draw, from)?.targetMatchUps;
@@ -532,6 +538,14 @@ function priorWinner(state: Withdrawal, view: OutcomeView, from: HydratedMatchUp
   const position = edges.loserTargetDrawPosition;
   const participantId = targets.sideParticipantIds[side === 1 ? 2 : 1];
   if (!position || !participantId || match.matchUpId !== from.loserMatchUpId) return false;
+  if (!loserOnly && state.deferredByes && firstMatchBye(view)) {
+    if (position !== targets.loserTargetDrawPosition) return false;
+    // Replacing this BYE can re-seat the opponent of a carried exit.
+    // Leave an existing award in place until the replacement can prove it too.
+    if (isDoubleExit(request.matchUpStatus) && indexed(view, match.winnerMatchUpId)?.winningSide) return false;
+    state.deferredByes.push({ match, position });
+    return true;
+  }
   if (claimAssignment(state.draw, match, position)?.participantId !== participantId) return false;
   // The linked seat can carry the old loser's exit. Its status belongs
   // to the old result, independently of the new propagation request.
@@ -674,7 +688,7 @@ export function withdrawnClaims(
     state.pairedBye = view.targets.loserMatchUpId;
   let final;
   if (existing.winningSide) {
-    if (!priorWinner(state, view, source, loserOnly)) return undefined;
+    if (!priorWinner(state, { view, request }, source, loserOnly)) return undefined;
   } else if (
     isDoubleExit(existing.matchUpStatus) &&
     (linkedClear || view.drawType !== DOUBLE_ELIMINATION || !view.draw.propagatesByeOnDoubleExit)
