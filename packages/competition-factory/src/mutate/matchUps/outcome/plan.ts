@@ -1518,6 +1518,13 @@ function releasedDual(dual: PlanArgs, next: NonNullable<PlanArgs['route']> = 'wi
   return stored && { departing, reset, after, stored };
 }
 
+/** A BYE placed in the rematch of a final, which both of the final's links reach. */
+function closesRematch(view: OutcomeView, ops: OutcomeOp[]) {
+  const final = view.inContextDrawMatchUps?.find((m) => m.winnerMatchUpId && m.winnerMatchUpId === m.loserMatchUpId);
+  const structureId = indexed(view, final?.winnerMatchUpId)?.structureId;
+  return !!structureId && ops.some((op) => op.op === 'assignBye' && op.structureId === structureId);
+}
+
 /** An exit entered on this match, and already awarded. Whoever arrives later cannot take it. */
 function holdsEnteredAward(match?: HydratedMatchUp) {
   const origins = Object.values(match?.sideExitProvenance ?? {});
@@ -1558,7 +1565,7 @@ function replacedDual(args: PlanArgs): OutcomePlan | undefined {
   const waiting = indexed(after.view, after.view.targets.winnerMatchUpId)?.sideExitProvenance;
   const settled = waiting && Object.keys(waiting).length ? enteredArrivals(next) : undefined;
   const entered = settled?.ops ? settled : enteredPlan(next);
-  if (!entered.ops) return;
+  if (!entered.ops || (double && closesRematch(view, entered.ops))) return;
   const ops = [...departing, ...replacesDoubleExit(entered.ops, view, request.matchUpId!)];
   return args.settles?.(ops) ? undefined : { ops, shape: entered.shape };
 }

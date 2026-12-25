@@ -35,7 +35,7 @@ const tieFormat = {
   ],
 };
 
-type Step = [round: number, position: number, outcome: MatchUpOutcome];
+type Step = [round: number, position: number, outcome: MatchUpOutcome, structureIndex?: number];
 type Options = { byes: boolean; carries: boolean };
 const won = (winningSide: 1 | 2): MatchUpOutcome => ({ winningSide });
 const exit = (matchUpStatus: typeof WALKOVER | typeof DEFAULTED, winningSide: 1 | 2): MatchUpOutcome => ({
@@ -54,10 +54,12 @@ function play(drawType: string, steps: Step[], { byes, carries }: Options, team:
   });
   engine.attachPolicies({ policyDefinitions: { [POLICY_TYPE_SCORING]: { requireParticipantsForScoring: false } } });
   const record = Object.values(getTournamentRecords())[0] as Tournament;
-  const main = record.events?.[0].drawDefinitions?.[0].structures?.[0];
-  for (const [roundNumber, roundPosition, outcome] of steps) {
+  const structures = record.events?.[0].drawDefinitions?.[0].structures;
+  for (const [roundNumber, roundPosition, outcome, structureIndex = 0] of steps) {
     const { matchUpId } = defined(
-      matchUpsOf(defined(main))?.find((m) => m.roundNumber === roundNumber && m.roundPosition === roundPosition),
+      matchUpsOf(defined(structures?.[structureIndex]))?.find(
+        (m) => m.roundNumber === roundNumber && m.roundPosition === roundPosition,
+      ),
     );
     const result = engine.setMatchUpStatus({
       policyDefinitions: { [POLICY_TYPE_PROGRESSION]: { doubleExitPropagateBye: byes } },
@@ -101,6 +103,21 @@ describe('teams advance as players do', () => {
         [2, 1, won(1)],
         [2, 2, won(2)],
         [3, 1, doubleDefault],
+      ],
+      { byes: true, carries: true },
+    ],
+    [
+      'a corrected Backdraw result leaves no finalist',
+      DOUBLE_ELIMINATION,
+      [
+        [1, 2, won(2)],
+        [1, 1, exit(WALKOVER, 1)],
+        [1, 4, won(2)],
+        [1, 3, doubleWalkover],
+        [2, 1, exit(WALKOVER, 1)],
+        [3, 1, exit(WALKOVER, 1), 1],
+        [3, 1, doubleWalkover],
+        [3, 1, doubleDefault, 1],
       ],
       { byes: true, carries: true },
     ],
