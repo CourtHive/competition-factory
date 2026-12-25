@@ -1,4 +1,4 @@
-import { FIRST_MATCHUP, FIRST_MATCH_LOSER_CONSOLATION } from '@Constants/drawDefinitionConstants';
+import { FIRST_MATCHUP } from '@Constants/drawDefinitionConstants';
 import { BYE } from '@Constants/matchUpStatusConstants';
 import type { OutcomeView } from '../types';
 
@@ -12,7 +12,6 @@ export function firstMatchBye(view: OutcomeView) {
   return (
     !view.isTeam &&
     !view.line &&
-    view.drawType === FIRST_MATCH_LOSER_CONSOLATION &&
     targets.source.roundNumber === 2 &&
     targets.loserLink?.linkCondition === FIRST_MATCHUP &&
     (side === 1 || side === 2) &&
