@@ -6,6 +6,7 @@ import { seatBye } from './planShared';
 // constants and types
 import type { ReservationSeat } from '@Query/drawDefinition/consolationReservations';
 import { BYE, TO_BE_PLAYED } from '@Constants/matchUpStatusConstants';
+import type { MatchUp } from '@Types/tournamentTypes';
 import type { WorkingView } from '../overlay';
 import type { OutcomeOp } from '../ops';
 
@@ -59,11 +60,14 @@ export function withoutOwnSeatWrite(working: WorkingView, planned: OutcomeOp[]):
   if (planned.filter(own).length !== 2) return undefined;
   // a release that went on into the next matchUp is more than the seat's own write: left to v1
   if (planned.filter((op) => op.op === matchUpOp).length !== 1) return undefined;
-  const nextId = matchUpsMap.drawMatchUps.find((matchUp) => matchUp.matchUpId === matchUpId)?.winnerMatchUpId;
+  const target = matchUpsMap.drawMatchUps.find((matchUp) => matchUp.matchUpId === matchUpId);
+  if (!target) return undefined;
+  const nextId = target.winnerMatchUpId;
   const next = nextId ? matchUpsMap.drawMatchUps.find((matchUp) => matchUp.matchUpId === nextId) : undefined;
   if (
     next &&
-    (holdsPosition(next) || planned.some((op) => op.op === 'setMatchUpDrawPositions' && op.matchUpId === nextId))
+    (holdsAdvance(working, structureId, target, next) ||
+      planned.some((op) => op.op === 'setMatchUpDrawPositions' && op.matchUpId === nextId))
   )
     return undefined;
   // the stamp that follows the matchUp's write is the write's own
@@ -87,9 +91,19 @@ export function withoutOwnSeatWrite(working: WorkingView, planned: OutcomeOp[]):
 
 const ASSIGNMENT_OPS = new Set<OutcomeOp['op']>(['assignPosition', 'assignBye', 'withdrawBye', 'clearPosition']);
 
-// v1's BYE service rewrites a next matchUp that already holds a position (stamped, announced, an empty
-// `matchUpStatusCodes` dropped), whether or not anything there changes: left to v1
-const holdsPosition = (matchUp: { drawPositions?: (number | undefined)[] }) => !!matchUp.drawPositions?.some(Boolean);
+// A position from the other feeder does not depend on this reservation.
+function holdsAdvance(working: WorkingView, structureId: string, target: MatchUp, next: MatchUp) {
+  if (!next.drawPositions?.some(Boolean)) return false;
+  const local = working.matchUpsMap.mappedMatchUps[structureId]?.matchUps;
+  if (
+    !local?.some((m) => m.matchUpId === next.matchUpId) ||
+    next.winningSide ||
+    next.drawPositions.filter(Boolean).length !== 1 ||
+    !target.drawPositions?.length
+  )
+    return true;
+  return next.drawPositions.some((position) => position && target.drawPositions?.includes(position));
+}
 
 const writesSeatBye = (op: OutcomeOp): op is Extract<OutcomeOp, { op: 'setMatchUpBye' | 'clearMatchUpBye' }> =>
   op.op === 'setMatchUpBye' || op.op === 'clearMatchUpBye';
@@ -113,7 +127,8 @@ function seatOps(working: WorkingView, seat: ReservationSeat): OutcomeOp[] | und
   const next = target.winnerMatchUpId
     ? working.matchUpsMap.drawMatchUps.find((matchUp) => matchUp.matchUpId === target.winnerMatchUpId)
     : undefined;
-  if (next && (next.matchUpStatus !== TO_BE_PLAYED || holdsPosition(next))) return undefined;
+  if (next && (next.matchUpStatus !== TO_BE_PLAYED || holdsAdvance(working, structureId, target, next)))
+    return undefined;
   if (seat.expected === 'BYE') {
     // v1's reservation leaves a score the matchUp still holds (an exit once produced there); `setMatchUpBye` clears it
     if (target.matchUpStatus !== TO_BE_PLAYED || target.score || occupied(drawPosition)) return undefined;
