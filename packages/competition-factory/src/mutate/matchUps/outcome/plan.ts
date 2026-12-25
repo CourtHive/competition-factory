@@ -29,6 +29,7 @@ import { plansSourceReceipt } from './plan/sourceReceipt';
 import { heldLoserByeClaims } from './plan/heldLoserBye';
 import { withFinishingOrder } from './finishingOrderOps';
 import { reportStandingsLinks } from './plan/standings';
+import { clearedMeeting } from './plan/clearedMeeting';
 import { pairedCarriers } from './plan/pairedCarriers';
 import { relabelledLoserElsewhere } from './direction';
 import { holdsPosition } from './plan/placementClaims';
@@ -1603,7 +1604,11 @@ function clearedResult(args: PlanArgs): OutcomePlan | undefined {
   if (view.group || view.draw.tallied || !view.draw.storesEdges || request.flags.enableAutoCalc) return;
   if (drawDefinition.structures?.some((s) => matchUpsOf(s)?.some(hasPositionalReceipts))) return;
   const removed = withdrawnClaims({ ...args, write: { ...write, matchUpStatus: TO_BE_PLAYED } }, LINKED_CLEAR);
-  if (!removed || removed.some((op) => splitsDoubleExit(args, op)) || leavesClaim(args, removed)) return;
+  if (!removed || leavesClaim(args, removed)) return;
+  if (removed.some((op) => splitsDoubleExit(args, op))) {
+    const steps = clearedMeeting(args, removed);
+    return steps && firstResultProgram(args, steps, 'local');
+  }
   if (!view.isTeam) return firstResultProgram(args, removed, 'local', view);
   const lines = withFinishingOrder(clearedLineOps(args, drawDefinition), drawDefinition);
   return firstResultProgram(args, dualDepartures(args, drawDefinition, removed), 'local', view, lines);

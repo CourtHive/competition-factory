@@ -1649,6 +1649,15 @@ function pendingLoserByes(draw: ClaimDraw, view: OutcomeView, before: OutcomeVie
   return feeds;
 }
 
+export function clearedLoserByes(args: PlanArgs, before: OutcomeView) {
+  const { view, drawDefinition } = args;
+  if (!drawDefinition || !view.inContextDrawMatchUps) return;
+  const draw = { drawDefinition, inContextDrawMatchUps: view.inContextDrawMatchUps };
+  const feeds = pendingLoserByes(draw, view, before);
+  if (!feeds?.length) return;
+  return projectArrivals(args, draw, feeds, args.request.flags.propagateExitStatus, before);
+}
+
 // The winning player keeps every earned seat. Only the loser arrives
 // again, following the same rule used when the result was first entered.
 export function repeatedLoserArrival(args: PlanArgs, before: OutcomeView) {
