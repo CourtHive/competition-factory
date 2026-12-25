@@ -120,21 +120,18 @@ function prepare(recipe: Recipe) {
     expect(tournamentEngine.setMatchUpStatus({ drawId: 'd', matchUpId, outcome: targetOutcome() }).success).toEqual(
       true,
     );
+  // The draw notice must stamp a structure that has no match results.
+  const structureId = 'untouched-sibling';
+  expect(tournamentEngine.addVoluntaryConsolationStructure({ drawId: 'd', structureId }).success).toBe(true);
   const prepared = structuredClone(tournamentEngine.getTournament().tournamentRecord);
   const draw = prepared.events[0].drawDefinitions[0];
+  expect(draw.structures.some((s) => s.structureId === structureId)).toBe(true);
   if (recipe.reversed) {
     for (const structure of draw.structures) {
       structure.matchUps?.reverse();
       for (const group of structure.structures ?? []) group.matchUps?.reverse();
     }
   }
-  // A sibling which the tally's draw notice must stamp even though no result is written there.
-  draw.structures.push({
-    structureId: 'untouched-sibling',
-    structureType: 'ITEM',
-    matchUps: [],
-    positionAssignments: [],
-  });
   let outcome: any = targetOutcome();
   if (recipe.action === 'clear') outcome = { matchUpStatus: TO_BE_PLAYED };
   if (recipe.action === 'correct') outcome = { matchUpStatus: WALKOVER, winningSide: 2 };
@@ -288,15 +285,22 @@ it('legacy lucky rounds retain assignments and clear stale subOrder through the 
 it('multi-round tally excludes a scored sibling structure from its inputs', () => {
   const fixture = prepare(singles);
   const draw = fixture.prepared.events[0].drawDefinitions[0];
-  const sibling = structuredClone(draw.structures[0]);
-  sibling.structureId = 'scored-sibling';
+  const structureId = 'scored-sibling';
   const outcome = generateOutcomeFromScoreString({ scoreString: '1-6 1-6', winningSide: 2 }).outcome;
-  sibling.matchUps = sibling.matchUps.map((matchUp) => ({
+  const matchUps = draw.structures[0].matchUps.map((matchUp) => ({
     ...matchUp,
     ...outcome,
     matchUpId: `sibling-${matchUp.matchUpId}`,
   }));
-  draw.structures.push(sibling);
+  const added = tournamentEngine.attachStructures({
+    drawId: 'd',
+    structures: [{ ...draw.structures[0], structureId, matchUps }],
+  });
+  expect(added.success, JSON.stringify(added)).toBe(true);
+  fixture.prepared = structuredClone(tournamentEngine.getTournament().tournamentRecord);
+  const sibling = fixture.prepared.events[0].drawDefinitions[0].structures.find((s) => s.structureId === structureId);
+  expect(sibling.matchUps).toHaveLength(matchUps.length);
+  expect(sibling.matchUps[0].winningSide).toBe(2);
   const v1 = play(fixture, NATIVE);
   const v2 = play(fixture, NATIVE);
   expect(v1.result.success).toEqual(true);
