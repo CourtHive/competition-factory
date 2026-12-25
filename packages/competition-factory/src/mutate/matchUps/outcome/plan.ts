@@ -1517,6 +1517,30 @@ function lineEndingCarry(args: PlanArgs, drawDefinition: DrawDefinition): Outcom
   return plan;
 }
 
+/** What clearing a team's double exit takes back, where it has given the next match an award. */
+function clearedDouble(args: PlanArgs): OutcomeOp[] | undefined {
+  const { request, view } = args;
+  const { matchUpId, flags } = request;
+  if (!view.isTeam || !isDoubleExit(view.existing.matchUpStatus) || view.existing.hasSideExitProvenance) return;
+  const cleared = planOps({
+    ...args,
+    write: { matchUpStatus: TO_BE_PLAYED, removesWinningSide: true, resetsScore: true, scoredTime: false },
+    request: { matchUpId, flags: { ...flags, enableAutoCalc: false }, matchUpStatus: TO_BE_PLAYED },
+    direction: undefined,
+    route: CLEAR_SCORE,
+    dual: undefined,
+  });
+  // Clearing the dual would clear its lines. They keep what they hold.
+  const lines = new Set(
+    view.inContextDrawMatchUps?.flatMap((m) => (m.matchUpTieId === matchUpId ? [m.matchUpId] : [])),
+  );
+  return cleared.ops?.filter((op) => {
+    if (op.op === 'stampUpdatedAt') return !lines.has(op.id);
+    if (!('matchUpId' in op) || !op.matchUpId) return true;
+    return !lines.has(op.matchUpId) && !(op.op === 'setMatchUpResult' && op.matchUpId === matchUpId);
+  });
+}
+
 /** Each side came with an exit of its own, and the two made this double exit. Playing the match sets both aside. */
 function bothBroughtExits({ existing, targets }: OutcomeView) {
   const [first, second] = [targets.sideParticipantIds[1], targets.sideParticipantIds[2]];
@@ -1533,7 +1557,9 @@ function releasedResult(args: PlanArgs, next: NonNullable<PlanArgs['route']> = '
   const directed = winnerMatchUpId || loserMatchUpId || winnerLink || loserLink;
   const brought = bothBroughtExits(view);
   const own = brought ? { ...view, existing: { ...view.existing, hasSideExitProvenance: false } } : view;
-  const claims = directed ? withdrawnClaims({ ...args, view: own, route: REMOVE_DIRECTED, write }, LINKED_CLEAR) : [];
+  const claims = directed
+    ? (withdrawnClaims({ ...args, view: own, route: REMOVE_DIRECTED, write }, LINKED_CLEAR) ?? clearedDouble(args))
+    : [];
   if (!claims) return;
   const removal: OutcomeOp[] = brought
     ? [...claims, { op: 'setSideExitProvenance', matchUpId: request.matchUpId }]
