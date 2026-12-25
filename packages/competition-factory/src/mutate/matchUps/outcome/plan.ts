@@ -35,6 +35,7 @@ import { relabelledLoserElsewhere } from './direction';
 import { holdsPosition } from './plan/placementClaims';
 import { noScoreSubmitted } from './noScoreSubmitted';
 import { pendingExitOps } from './plan/pendingExit';
+import { swappedFeed } from './plan/swappedFeed';
 import {
   dissolvedConvergence,
   enteredPastConvergence,
@@ -1342,7 +1343,7 @@ function recordedWhole(args: PlanArgs, plan: OutcomePlan): OutcomePlan {
   const refresh = newlyCarriedLoss(args);
   const carry = refresh && replaceHeldCarry(args, refresh);
   if (carry) return carry;
-  const replaced = replacedResult(args) ?? clearedResult(args);
+  const replaced = replacedResult(args) ?? clearedResult(args) ?? swappedFeed(args, planOps);
   if (replaced) return replaced;
   const recorded = args.recordWhole?.();
   if (!recorded) return plan;

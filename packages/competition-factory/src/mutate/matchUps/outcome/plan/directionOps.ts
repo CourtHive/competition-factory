@@ -1741,7 +1741,7 @@ function prepareArrival(projection: Projection, feed: Feed) {
   return 'receive';
 }
 
-function projectArrivals(
+export function projectArrivals(
   { view, project, landing }: Pick<PlanArgs, 'view' | 'project' | 'landing'>,
   draw: ClaimDraw,
   pending: Feed[],
