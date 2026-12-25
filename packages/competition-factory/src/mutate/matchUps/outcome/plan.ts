@@ -1155,7 +1155,8 @@ function relabelResult(args: PlanArgs, refresh: OutcomeOp[]) {
         (c) => c.op === 'clearPosition' && c.structureId === op.structureId && c.drawPosition === op.drawPosition,
       ),
   );
-  return replaceLoser({ ...args, write: source }, [...removal, ...swap, ...refresh], effect);
+  const stays = args.route === APPLY_VALUES && view.targets.loserMatchUpStatus === TO_BE_PLAYED;
+  return replaceLoser({ ...args, write: source }, [...removal, ...swap, ...refresh], effect, stays);
 }
 
 /** A team's exit entered again with a word on carrying it: whatever it carried before, the word now decides. */
