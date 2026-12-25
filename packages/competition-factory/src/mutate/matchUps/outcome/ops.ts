@@ -1204,14 +1204,11 @@ function clearOrderOfFinishUnlessCompleted(matchUp: MatchUp): void {
 
 function foldParticipantResults(op: OpOf<'setParticipantResults'>, { groups, structures }: DrawIndex): Folded {
   const structure = groups.get(op.structureId) ?? structures.get(op.structureId);
-  const positionAssignments = positionAssignmentsOf(structure);
-  if (!positionAssignments) return { error: `setParticipantResults: no group ${op.structureId}` };
-  if (op.roster) {
-    const roster = cloneData(op.roster);
-    Object.assign(structure as Structure, { positionAssignments: roster });
-    writeAssignmentResults({ positionAssignments: roster, participantResults: op.participantResults });
-    return {};
-  }
+  // A first score can supply the entire roster to a structure that has
+  // never stored one. Only an in-place tally needs the previous list.
+  const positionAssignments = op.roster ? cloneData(op.roster) : positionAssignmentsOf(structure);
+  if (!structure || !positionAssignments) return { error: `setParticipantResults: no group ${op.structureId}` };
+  if (op.roster) Object.assign(structure, { positionAssignments });
   writeAssignmentResults({ positionAssignments, participantResults: op.participantResults });
   return {};
 }
