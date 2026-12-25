@@ -381,12 +381,27 @@ function moveReservation(
   return reopenBye(state, next, position);
 }
 
+// A seat facing a structural BYE stays advanced when its exit leaves.
+// Once that BYE is withdrawn as well, the seat has to win its own match,
+// so every place it held beyond the BYE is given back.
+function releaseBeyondBye(state: Withdrawal, match: HydratedMatchUp, position: number) {
+  const peer = match.sides?.find((s) => s.drawPosition !== position)?.drawPosition;
+  let next = winnerClaimEdge(state.draw, match)?.targetMatchUps.winnerMatchUp;
+  while (peer && next?.structureId === match.structureId && positionsOf(next).includes(peer)) {
+    const loss = state.lost.get(next.matchUpId);
+    if (!loss || loss.positions.has(peer)) return;
+    loss.positions.add(peer);
+    next = winnerClaimEdge(state.draw, next)?.targetMatchUps.winnerMatchUp;
+  }
+}
+
 // At the first non-BYE opponent the automatic advance and any
 // exit carried through it cease. The opponent's own receipt stays.
 function reopenBye(state: Withdrawal, match: HydratedMatchUp, position: number) {
-  // The other branch already accounts for the advance from this match.
-  // Take back its BYE once, without advancing or removing the peer twice.
+  // The other branch already accounts for the award from this match.
+  // Take back its BYE once, with any seat that branch kept beyond it.
   if (state.deferredByes && state.lost.has(match.matchUpId)) {
+    releaseBeyondBye(state, match, position);
     state.ops.push({ op: 'clearMatchUpBye', matchUpId: match.matchUpId, drawPosition: position });
     return true;
   }
