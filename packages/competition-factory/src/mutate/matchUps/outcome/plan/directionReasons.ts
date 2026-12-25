@@ -64,7 +64,9 @@ export function localReason({
   route?: Route;
 }): AbstainReason | undefined {
   if (entersDrawnResult(view, route, write)) return undefined;
-  if (!route || !write || !LOCAL_ROUTES.has(route)) return 'route';
+  // a line sends nobody on: its values are applied where it stands, whatever its dual has directed
+  const local = LOCAL_ROUTES.has(route!) || (!!view.line && route === APPLY_VALUES);
+  if (!route || !write || !local) return 'route';
   if (!LOCAL_STATUSES.has(write.matchUpStatus)) return 'route';
   return undefined;
 }
@@ -483,7 +485,9 @@ export function directionReason(args: {
   // a TEAM line that un-decides its dual (`line-score`) directs nothing of its own either: the dual's removal is its
   // dual call's (`undecidingLineOps`)
   if (route === LINE_SCORE && view.line && !direction) return undefined;
-  if (route !== 'winner' || !write || !DIRECTED_STATUSES.has(write.matchUpStatus) || !write.winningSide) return 'route';
+  const stays = route === APPLY_VALUES && !!view.line && !direction;
+  if (!(route === 'winner' || stays) || !write?.winningSide || !DIRECTED_STATUSES.has(write.matchUpStatus))
+    return 'route';
   // a final: the winner has nowhere to go (no winner target or winner link, so no winner direction); only a loser
   // link may take the loser
   const final =
