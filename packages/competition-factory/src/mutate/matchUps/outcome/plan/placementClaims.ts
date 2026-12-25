@@ -392,7 +392,7 @@ function opposite(draw: ClaimDraw, feed: Feed, side: Side, other?: number): Clai
 }
 
 function acceptsSeat({ match, position, claim, feeder, linked, released }: Feed, projected: boolean) {
-  if (match.collectionId || match.matchUpType === 'TEAM') return false;
+  if (match.collectionId) return false;
   if (
     !linked &&
     match.structureId === feeder.structureId &&

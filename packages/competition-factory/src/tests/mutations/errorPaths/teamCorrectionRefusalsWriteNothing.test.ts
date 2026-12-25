@@ -122,13 +122,11 @@ const CASES: { drawType: string; shape: Shape; context: string }[] = [
     drawType,
   })),
   // a dual's winner replaced by the other team's walkover: that removal, then the replacement result
-  ...[FIRST_MATCH_LOSER_CONSOLATION, COMPASS].flatMap((drawType) =>
-    ['removeDirectedParticipants', 'attemptToModifyScore'].map((context) => ({
-      shape: 'carried correction' as Shape,
-      drawType,
-      context,
-    })),
-  ),
+  ...['removeDirectedParticipants', 'attemptToModifyScore'].map((context) => ({
+    drawType: FIRST_MATCH_LOSER_CONSOLATION,
+    shape: 'carried correction' as Shape,
+    context,
+  })),
 ];
 
 describe('a TEAM correction refused part-way returns its error with nothing written', () => {

@@ -28,6 +28,7 @@ import {
 } from './planShared';
 
 // constants and types
+import { holdsPosition } from './placementClaims';
 import type { DrawDefinition, MatchUp, Score, Side } from '@Types/tournamentTypes';
 import { LINEUPS } from '@Constants/extensionConstants';
 import type { HydratedMatchUp } from '@Types/hydrated';
@@ -214,6 +215,8 @@ function dualCallReason(
   const { existing } = view;
   if (route === REMOVE_DIRECTED || route === CLEAR_SCORE || route === APPLY_VALUES)
     return dualRewriteReason({ drawDefinition, request, view });
+  // the double exit it already holds, entered again
+  if (route === 'noop' && isDoubleExit(existing.matchUpStatus)) return undefined;
   if (route !== 'winner' && route !== DOUBLE_EXIT) return 'team';
   // C22 control: v1's late assignment check refuses this bare half-arrived dual after ensuring its sides.
   // Keep its side/stamp prefix and error in v1; the scoring-policy override still permits the call.
@@ -592,6 +595,42 @@ export function initialRelayLineUpOps(lineUps: OutcomeOp[], relay: OutcomeOp[]):
  * (`winnerLineUpOps`), then the loser's where it lands (`assignedLineUpOps`). False where a dual does not side the
  * drawPosition (v1's).
  */
+/**
+ * Every team these ops seat takes the line-up stored for it onto the duals it reaches. A winner going on in its own
+ * structure brings it only to a dual that already sides its drawPosition, as `winnerLineUpOps` does, or to one the team was
+ * already in before its result was corrected.
+ */
+export function arrivedLineUpOps(
+  { corrected, project, view }: PlanArgs,
+  drawDefinition: DrawDefinition,
+  ops: OutcomeOp[],
+): OutcomeOp[] | undefined {
+  const reached = project?.(ops)?.inContextDrawMatchUps;
+  if (!reached) return undefined;
+  const lineUps = firstClassOrExtension({ element: drawDefinition, attribute: 'lineUps', name: LINEUPS }) ?? {};
+  const seated = new Set(ops.flatMap((op) => (op.op === 'assignPosition' ? [op.participantId] : [])));
+  return reached.flatMap(({ matchUpId, sides }) => {
+    const before = indexed(view, matchUpId)?.sides;
+    return (sides ?? []).flatMap(({ participantId, drawPosition, sideNumber }): OutcomeOp[] => {
+      if (!participantId || !sideNumber || !lineUps[participantId]) return [];
+      if (before?.some((side) => side.participantId === participantId)) return [];
+      const sided = before?.some((side) => side.sideNumber && side.drawPosition === drawPosition);
+      const stays = corrected && holdsPosition(indexed(corrected, matchUpId), participantId, drawPosition);
+      if (!seated.has(participantId) && !sided && !stays) return [];
+      return [
+        {
+          lineUp: lineUps[participantId],
+          announcedAs: 'updateSidLineUp',
+          op: 'setSideLineUp',
+          participantId,
+          sideNumber,
+          matchUpId,
+        },
+      ];
+    });
+  });
+}
+
 export function dualLineUpOps(
   args: PlanArgs & { drawDefinition: DrawDefinition },
   loser?: DirectionPlan['loser'],

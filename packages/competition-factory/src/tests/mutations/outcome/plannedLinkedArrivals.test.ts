@@ -243,7 +243,7 @@ it('keeps a first-match reservation when a walkover becomes a double exit', () =
   compare(call, () => vi.spyOn(seats, 'doubleExitSeatOps').mockReturnValue(undefined));
 });
 
-it('records the removal of a departed team lineup when a walkover becomes a double exit', () => {
+it('removes a departed team lineup when a walkover becomes a double exit', () => {
   const call = prepare(
     {
       drawType: FIRST_MATCH_LOSER_CONSOLATION,
@@ -269,7 +269,7 @@ it('records the removal of a departed team lineup when a walkover becomes a doub
 
   const whole = vi.spyOn(recording, 'recordWholeCall');
   const result = playCall(call);
-  expect(whole.mock.results.filter(({ value }) => value)).toHaveLength(1);
+  expect(whole.mock.results.filter(({ value }) => value)).toHaveLength(0);
   expect(result.result.success).toBe(true);
   const after = target(JSON.parse(result.record));
   expect(after.matchUpId).toBe(before.matchUpId);
