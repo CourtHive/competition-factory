@@ -27,6 +27,7 @@ import { awardeePlayedOn } from './plan/unchangedExitClaims';
 import { convergedReason } from './plan/carriedConvergence';
 import { newlyCarriedLoss } from './plan/newlyCarriedLoss';
 import { replacementAfterExit } from './plan/replacedExit';
+import { openSwap, swappedFeed } from './plan/swappedFeed';
 import { groupTally, writtenLine } from './plan/tallyOps';
 import { plansSourceReceipt } from './plan/sourceReceipt';
 import { notedDoubleExit } from './plan/notedDoubleExit';
@@ -38,7 +39,6 @@ import { pairedCarriers } from './plan/pairedCarriers';
 import { relabelledLoserElsewhere } from './direction';
 import { holdsPosition } from './plan/placementClaims';
 import { noScoreSubmitted } from './noScoreSubmitted';
-import { swappedFeed } from './plan/swappedFeed';
 import {
   dissolvedConvergence,
   enteredPastConvergence,
@@ -1353,7 +1353,11 @@ function recordedWhole(args: PlanArgs, plan: OutcomePlan): OutcomePlan {
   const refresh = newlyCarriedLoss(args) ?? changedCarriedExit(args);
   const carry = refresh && replaceHeldCarry(args, refresh);
   if (carry) return carry;
-  const replaced = replacedResult(args) ?? clearedResult(args) ?? swappedFeed(args, planOps);
+  const replaced =
+    replacedResult(args) ??
+    clearedResult(args) ??
+    swappedFeed(args, planOps) ??
+    openSwap(args, replacedResult, relabelEffect);
   if (replaced) return replaced;
   const award = relabelledAward(args);
   const changed = award && firstResultProgram(args, award, 'local');
