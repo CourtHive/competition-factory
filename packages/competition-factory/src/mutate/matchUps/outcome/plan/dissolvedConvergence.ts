@@ -96,7 +96,7 @@ export function publishedRemoval(
   entered: OutcomeOp[],
   continuingReceiver?: string,
 ): OutcomeOp[] {
-  return removal.filter((op) => {
+  const published = removal.filter((op) => {
     if (op.op !== 'setMatchUpResult' || op.matchUpStatus !== TO_BE_PLAYED) return true;
     const prior = indexed(view, op.matchUpId);
     if (!prior || (prior.matchUpStatus !== WALKOVER && prior.matchUpStatus !== DEFAULTED)) return true;
@@ -108,6 +108,40 @@ export function publishedRemoval(
         (!prior.winningSide || prior.winningSide === entry.winningSide) &&
         (entry.matchUpStatus === WALKOVER || entry.matchUpStatus === DEFAULTED),
     );
+  });
+  // Replacing a double exit can send the same award to the same
+  // seat. Withdraw the old receipt without restarting the score clock.
+  if (view.isTeam || view.line || view.draw.propagatesByeOnDoubleExit || !isDoubleExit(view.existing.matchUpStatus))
+    return published;
+  const feed = indexed(view, view.targets.loserMatchUpId);
+  if (!feed?.hasFedDrawPosition || !feed.sides?.some((side) => side.bye)) return published;
+  const writes = [...removal, ...entered];
+  return published.map((op) => {
+    if (op.op !== 'setMatchUpResult' || !op.withdrawsCarry || op.matchUpStatus !== TO_BE_PLAYED) return op;
+    const { matchUpId } = op;
+    const prior = indexed(view, matchUpId);
+    if (!prior?.winningSide || (prior.matchUpStatus !== WALKOVER && prior.matchUpStatus !== DEFAULTED)) return op;
+    const same = entered.some(
+      (entry) =>
+        entry.op === 'setMatchUpResult' &&
+        entry.matchUpId === matchUpId &&
+        entry.matchUpStatus === prior.matchUpStatus &&
+        entry.winningSide === prior.winningSide,
+    );
+    if (!same || prior.structureId !== feed.structureId) return op;
+    const winner = prior.sides?.find((side) => side.sideNumber === prior.winningSide);
+    if (
+      !winner?.participantId ||
+      writes.some(
+        (write) =>
+          (write.op === 'setMatchUpDrawPositions' && write.matchUpId === matchUpId) ||
+          (write.op === 'clearPosition' &&
+            write.participantId === winner.participantId &&
+            write.structureId === prior.structureId),
+      )
+    )
+      return op;
+    return { op: 'setSideExitProvenance', matchUpId };
   });
 }
 
