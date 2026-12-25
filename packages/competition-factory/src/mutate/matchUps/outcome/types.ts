@@ -496,6 +496,8 @@ export type MatchUpWrite = {
 };
 
 export type BuildViewArgs = {
+  /** A line clear withdraws the dual's direction even when other lines leave a tally. */
+  clearingDirection?: boolean;
   force?: boolean;
   /** Private planning mode; it grants no runtime ownership. */
   clockFree?: boolean;

@@ -35,6 +35,7 @@ import {
   FIRST_MATCH_LOSER_CONSOLATION,
   FIRST_ROUND_LOSER_CONSOLATION,
   OLYMPIC,
+  SINGLE_ELIMINATION,
 } from '@Constants/drawDefinitionConstants';
 
 const draws = [FIRST_MATCH_LOSER_CONSOLATION, FIRST_ROUND_LOSER_CONSOLATION, FEED_IN_CHAMPIONSHIP] as const;
@@ -52,6 +53,11 @@ const played: MatchUpOutcome = {
   winningSide: 1,
   score: { sets: [1, 2].map((setNumber) => ({ setNumber, side1Score: 6, side2Score: 3, winningSide: 1 })) },
 };
+const opposite: MatchUpOutcome = {
+  matchUpStatus: COMPLETED,
+  winningSide: 2,
+  score: { sets: [1, 2].map((setNumber) => ({ setNumber, side1Score: 3, side2Score: 6, winningSide: 2 })) },
+};
 const live: MatchUpOutcome = { matchUpStatus: IN_PROGRESS, score: partial };
 const walkover: MatchUpOutcome = { matchUpStatus: WALKOVER, winningSide: 1 };
 const retirement: MatchUpOutcome = { matchUpStatus: RETIRED, winningSide: 1, score: partial };
@@ -62,16 +68,22 @@ const exits: { exit: MatchUpOutcome; pending: string; carry: boolean }[] = [
   { exit: retirement, pending: WALKOVER, carry: true },
 ];
 
-function prepare(drawType: MockDrawProfile['drawType'], team = false, drawSize = 8, participantsCount?: number) {
+function prepare(
+  drawType: MockDrawProfile['drawType'],
+  team = false,
+  drawSize = 8,
+  participantsCount?: number,
+  valueGoal = 2,
+) {
   const tieFormat: MockDrawProfile['tieFormat'] = {
-    winCriteria: { valueGoal: 2 },
+    winCriteria: { valueGoal },
     collectionDefinitions: [
       {
         collectionName: 'Singles',
         collectionId: 'singles',
         matchUpType: SINGLES,
         matchUpFormat: 'SET3-S:6/TB7',
-        matchUpCount: 3,
+        matchUpCount: 2 * valueGoal - 1,
         matchUpValue: 1,
       },
     ],
@@ -180,6 +192,44 @@ afterEach(() => {
   setClock();
 });
 
+it('keeps the finishing order when the first of three wins is corrected in place', () => {
+  setClock(frozenInstant);
+  prepare(SINGLE_ELIMINATION, true, 4, 4, 3);
+  const dual = opening(1);
+  const [first, second, third] = defined(dual.tieMatchUps).map((line) => line.matchUpId);
+  const initial = structuredClone(storedRecord());
+  write(first, opposite);
+  write(second, played);
+  write(third, played);
+  const fresh = snapshot();
+
+  expect(engine.setState(initial, false).success).toBe(true);
+  for (const id of [first, second, third]) write(id, played);
+  expect(stored(dual.matchUpId).winningSide).toBe(1);
+  const recorder = vi.spyOn(recording, 'recordWholeCall');
+  write(first, opposite);
+  expect(recorder).not.toHaveBeenCalled();
+  expect([first, second, third].map((id) => stored(id).orderOfFinish)).toEqual([1, 2, 3]);
+  expect(stored(dual.matchUpId).score?.scoreStringSide1).toBe('2-1');
+  expectRestored(fresh);
+});
+
+it('returns a one-line dual to its unplayed state when its only result is cleared', () => {
+  setClock(frozenInstant);
+  prepare(SINGLE_ELIMINATION, true, 4, 4, 1);
+  const dual = opening(1);
+  const id = defined(dual.tieMatchUps?.[0]).matchUpId;
+  const fresh = snapshot();
+  write(id, played);
+  expect(stored(dual.matchUpId).winningSide).toBe(1);
+  const recorder = vi.spyOn(recording, 'recordWholeCall');
+  write(id, forms[4]);
+  expect(recorder).not.toHaveBeenCalled();
+  expect(stored(dual.matchUpId).matchUpStatus).toBe(TO_BE_PLAYED);
+  expect(Object.hasOwn(stored(dual.matchUpId), 'score')).toBe(false);
+  expectRestored(fresh);
+});
+
 it('withdraws one of two automatic walkovers without losing the other team’s exit', () => {
   prepare(FEED_IN_CHAMPIONSHIP, true, 8, 5);
   expect(generateAndAttachLineUps(engine, { drawId, useDefaultEventRanking: true }).success).toBe(true);
@@ -250,6 +300,43 @@ describe.each([COMPASS, OLYMPIC, FIRST_ROUND_LOSER_CONSOLATION, FEED_IN_CHAMPION
 
 describe.each([COMPASS, OLYMPIC] as const)('a team crosses two loser links in %s', (drawType) => {
   beforeEach(() => setClock(frozenInstant));
+
+  it.each(['clear', 'empty score', 'correct'])('reopens a dual on a line %s and retains the other result', (action) => {
+    const { first, second, dual, origin } = carry(drawType, 'deciding line');
+    write(origin, action === 'clear' ? walkover : { winningSide: 1 });
+    const initial = structuredClone(storedRecord());
+    // Replay just the standing lines. Clearing the earlier one renumbers its sibling.
+    if (action === 'correct') write(first, played);
+    write(second, action === 'correct' ? opposite : played);
+    const fresh = snapshot();
+
+    expect(engine.setState(initial, false).success).toBe(true);
+    write(first, played);
+    write(second, played);
+    expect(stored(dual).winningSide).toBe(1);
+    const recorder = vi.spyOn(recording, 'recordWholeCall');
+    const notified = vi.fn();
+    setSubscriptions({ subscriptions: { [MODIFY_MATCHUP]: notified } });
+    try {
+      if (action === 'clear') write(first, forms[4]);
+      else if (action === 'empty score') write(first, { score: { scoreStringSide1: '', scoreStringSide2: '' } });
+      else write(second, opposite);
+    } finally {
+      setSubscriptions({ subscriptions: {} });
+    }
+    expect(recorder).not.toHaveBeenCalled();
+    expect(stored(dual).winningSide).toBeUndefined();
+    expect(stored(dual).matchUpStatus).toBe(IN_PROGRESS);
+    expect(stored(dual).score?.scoreStringSide1).toBe(action === 'correct' ? '1-1' : '1-0');
+    const notices = notified.mock.calls.flatMap(([batch]) => batch).map(({ matchUp }) => matchUp.matchUpId);
+    expect(notices).toEqual(expect.arrayContaining([dual, second]));
+    if (action !== 'correct') {
+      expect(Object.hasOwn(stored(first), 'score')).toBe(false);
+      expect(notices).toContain(first);
+      expect(stored(second).orderOfFinish).toBe(1);
+    }
+    expectRestored(fresh);
+  });
 
   it('removes the vacated position when the next dual has already been cleared', () => {
     prepare(drawType, true);
@@ -680,7 +767,7 @@ describe.each(['planner', 'previous'])('withdraw a single exit award with the %s
             { sourceMatchUpId: receiver().matchUpId, matchUpStatus: status },
           ]);
           expect(offered(id)).toBe(true);
-          const recorder = writer === 'planner' && !line ? vi.spyOn(recording, 'recordWholeCall') : undefined;
+          const recorder = writer === 'planner' ? vi.spyOn(recording, 'recordWholeCall') : undefined;
           forEachClear((form) => {
             if (team && !line) checkLineClears(first, second, () => write(id, form));
             else write(id, form);
@@ -727,7 +814,7 @@ describe.each(['planner', 'previous'])('withdraw a single exit award with the %s
           ]);
         }
         expect(offered(id)).toBe(true);
-        const recorder = writer === 'planner' && !line ? vi.spyOn(recording, 'recordWholeCall') : undefined;
+        const recorder = writer === 'planner' ? vi.spyOn(recording, 'recordWholeCall') : undefined;
         forEachClear((form) => {
           write(id, form);
           if (recorder) expect(recorder).not.toHaveBeenCalled();
@@ -773,8 +860,10 @@ describe.each(['planner', 'previous'])('withdraw a single exit award with the %s
       const [first, second] = defined(opening(2).tieMatchUps).map((m) => m.matchUpId);
       write(origin, walkover);
       const pending = structuredClone(receiver().sideExitProvenance);
-      const fresh = snapshot();
+      const line = which === 'deciding line';
+      const beforeLines = snapshot();
       write(first, played);
+      const fresh = line ? snapshot() : beforeLines;
       const whole = writer === 'planner' ? vi.spyOn(recording, 'recordWholeCall') : undefined;
       write(second, played);
       if (whole) {
@@ -785,14 +874,13 @@ describe.each(['planner', 'previous'])('withdraw a single exit award with the %s
       }
       expect(opening(2).winningSide).toBe(1);
       expect(receiver().winningSide).toBe(2);
-      const line = which === 'deciding line';
       expect(offered(line ? second : dual)).toBe(true);
-      const recorder = writer === 'planner' && !line ? vi.spyOn(recording, 'recordWholeCall') : undefined;
+      const recorder = writer === 'planner' ? vi.spyOn(recording, 'recordWholeCall') : undefined;
       forEachClear((form) => {
         const result = request(line ? second : dual, form);
         expect(result.success).toBe(true);
         if (recorder) expect(recorder).not.toHaveBeenCalled();
-        if (!line) expectRestored(fresh);
+        expectRestored(fresh);
         expect(opening(2).matchUpStatus).toBe(line ? IN_PROGRESS : TO_BE_PLAYED);
         expect(opening(2).winningSide).toBeUndefined();
         expect(opening(2).score?.scoreStringSide1).toBe(line ? '1-0' : undefined);
