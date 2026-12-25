@@ -8,6 +8,7 @@ import { relabelKeepsReservation } from './standingReservation';
 import { firstMatchRemoval } from './firstMatchRemoval';
 import { heldLoserByeClaims } from './heldLoserBye';
 import { isDoubleExit } from '@Validators/isExit';
+import { arrivalSeed } from './seededArrival';
 import { freshByeCarry } from '../direction';
 import { directedPath } from './withdrawal';
 import {
@@ -90,8 +91,7 @@ export function plainLoserReason(
   if (!loser?.arrives || loser.converged || loser.carriedPast || loser.bye || loser.withdrawn) return 'loser';
   if (targets.byeTarget) return 'loser';
   if (!targets.loserStructureId || !targets.loserTargetDrawPosition || !targets.loserTargetSeat?.free) return 'loser';
-  // v1's `propagateLoserSeed` writes a seeded loser's seed into the structure they are placed in: not an op yet
-  if (loser.participantId && targets.seededParticipantIds?.includes(loser.participantId)) return 'loser';
+  if (targets.seededParticipantIds?.includes(loser.participantId) && !arrivalSeed(view, loser)) return 'loser';
   if (targets.loserMatchUpHasResult || targets.loserMatchUpCarriesExit)
     // C29: a double exit's produced exit pending beside the free seat is awarded to the arrival (`producedLoserArrival`).
     // A produced exit is never awarded to a free seat before its arrival: it waits there, pending

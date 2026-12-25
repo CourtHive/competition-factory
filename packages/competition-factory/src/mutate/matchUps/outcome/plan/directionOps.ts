@@ -17,6 +17,7 @@ import { plannedWinnerReceipt } from './producedTarget';
 import { scheduleArrivals } from './scheduleArrivals';
 import { isDoubleExit } from '@Validators/isExit';
 import { unusedDecider } from '../pendingFinal';
+import { arrivalSeed } from './seededArrival';
 import { withFirstWin } from './withFirstWin';
 import { planDirection } from '../direction';
 import { directedPath } from './withdrawal';
@@ -335,6 +336,7 @@ export function removedLoserOps(view: OutcomeView): OutcomeOp[] {
 /** a plain loser arrival: the loser on the seat the link feeds */
 export function arrivalOps(view: OutcomeView, loser?: DirectionPlan['loser']): OutcomeOp[] {
   const { loserStructureId, loserTargetDrawPosition } = view.targets;
+  const seed = loser?.arrives && arrivalSeed(view, loser);
   return loser?.arrives && loserStructureId && loserTargetDrawPosition
     ? [
         {
@@ -343,6 +345,7 @@ export function arrivalOps(view: OutcomeView, loser?: DirectionPlan['loser']): O
           structureId: loserStructureId,
           drawPosition: loserTargetDrawPosition,
           participantId: loser.participantId,
+          ...(seed && { seed }),
         },
       ]
     : [];
@@ -351,7 +354,15 @@ export function arrivalOps(view: OutcomeView, loser?: DirectionPlan['loser']): O
 /** The structure assignment is announced only after the participant's nested arrivals have returned. */
 export const arrivalReturnOps = (arrival: OutcomeOp[]): OutcomeOp[] =>
   arrival.flatMap((op) =>
-    op.op === 'assignPosition' ? [{ op: 'announcePositionAssignments', structureId: op.structureId }] : [],
+    op.op === 'assignPosition'
+      ? [
+          {
+            op: 'announcePositionAssignments',
+            structureId: op.structureId,
+            ...(op.seed && { announcesSeed: true as const }),
+          },
+        ]
+      : [],
   );
 
 /** C19: applyPositionToMatchUp's award, source origin, placement and advanceIntoWinnerMatchUp. */

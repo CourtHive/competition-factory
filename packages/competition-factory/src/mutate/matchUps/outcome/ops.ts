@@ -53,6 +53,7 @@ import type {
   MatchUpStatusUnion,
   PositionAssignment,
   Score,
+  SeedAssignment,
   SideExitProvenance,
   Structure,
   TallyResult,
@@ -265,6 +266,7 @@ export type OutcomeOp =
     }
   | {
       op: 'assignPosition';
+      seed?: SeedAssignment;
       qualifierPlaced?: true;
       /** A Decider taking its two finalists with no separate result write. */
       matchUpId?: string;
@@ -339,6 +341,7 @@ export type OutcomeOp =
     }
   | {
       op: 'announcePositionAssignments';
+      announcesSeed?: true;
       /** Recursive withdrawal returns without tournament context. */
       announcesTournament?: false;
       /** Return-time notice: nested BYE assignments announce before their parent. No state write. */
@@ -988,6 +991,12 @@ function foldAssignPosition(
     if (!receiver) return { error: `assignPosition: no matchUp ${op.matchUpId}` };
     omitUndefinedResultKeys(receiver);
     dropLegacyStatusCodes(receiver);
+  }
+  if (op.op === 'assignPosition' && op.seed) {
+    const structure = structures.get(op.structureId);
+    if (!structure?.seedAssignments) return { error: 'assignPosition: missing seed assignments' };
+    // The projected draw shares its original seed list with the live structure.
+    structure.seedAssignments = [...structure.seedAssignments, { ...op.seed }];
   }
   assignment.participantId = op.participantId;
   return {};
