@@ -12,7 +12,7 @@ export function relabelsDoubleExit({ view, request, write }: PlanArgs) {
   // Re-entering a later round cannot take ownership of that reservation.
   if (view.targets.loserLink?.linkCondition === FIRST_MATCHUP && view.targets.source.roundNumber !== 1) return false;
   return (
-    !view.isTeam &&
+    !view.line &&
     !view.existing.winningSide &&
     isDoubleExit(view.existing.matchUpStatus) &&
     isDoubleExit(request.matchUpStatus) &&

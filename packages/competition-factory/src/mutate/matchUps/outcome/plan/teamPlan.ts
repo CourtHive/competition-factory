@@ -156,7 +156,8 @@ export function clearsBeneathDoubleExit({ line }: OutcomeView, route?: Route, du
 // older record holds none, and a tally of sets or games still counts the score the line keeps.
 function copiesDoubleExit({ existing, line }: OutcomeView, { matchUpStatus }: OutcomeRequest) {
   if (!isDoubleExit(matchUpStatus)) return false;
-  return matchUpStatus === existing.matchUpStatus || (!!line?.talliedByScore && existing.scoreHasValue);
+  const unstamped = matchUpStatus === existing.matchUpStatus && !existing.scoredTime;
+  return unstamped || (!!line?.talliedByScore && existing.scoreHasValue);
 }
 
 function projectedDualReason(
