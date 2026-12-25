@@ -20,6 +20,7 @@ import { pendingExitOps, unawardedExit } from './plan/pendingExit';
 import { directedPath, withdrawnClaims } from './plan/withdrawal';
 import { restoredReservation } from './plan/restoredReservation';
 import { isClearOutcome } from '@Query/matchUp/isClearOutcome';
+import { changedCarriedExit } from './plan/changedCarriedExit';
 import { qualifyingArrival } from './plan/qualifyingArrival';
 import { isAnyExit, isDoubleExit } from '@Validators/isExit';
 import { awardeePlayedOn } from './plan/unchangedExitClaims';
@@ -1342,7 +1343,7 @@ function recordedWhole(args: PlanArgs, plan: OutcomePlan): OutcomePlan {
       if (correction) return correction;
     }
   }
-  const refresh = newlyCarriedLoss(args);
+  const refresh = newlyCarriedLoss(args) ?? changedCarriedExit(args);
   const carry = refresh && replaceHeldCarry(args, refresh);
   if (carry) return carry;
   const replaced = replacedResult(args) ?? clearedResult(args) ?? swappedFeed(args, planOps);
