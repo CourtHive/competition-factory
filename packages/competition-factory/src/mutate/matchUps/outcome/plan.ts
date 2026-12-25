@@ -20,6 +20,7 @@ import { qualifyingArrival } from './plan/qualifyingArrival';
 import { isAnyExit, isDoubleExit } from '@Validators/isExit';
 import { awardeePlayedOn } from './plan/unchangedExitClaims';
 import { convergedReason } from './plan/carriedConvergence';
+import { newlyCarriedLoss } from './plan/newlyCarriedLoss';
 import { replacementAfterExit } from './plan/replacedExit';
 import { groupTally, writtenLine } from './plan/tallyOps';
 import { heldLoserByeClaims } from './plan/heldLoserBye';
@@ -1317,6 +1318,9 @@ function recordedWhole(args: PlanArgs, plan: OutcomePlan): OutcomePlan {
       if (correction) return correction;
     }
   }
+  const refresh = newlyCarriedLoss(args);
+  const carry = refresh && replaceHeldCarry(args, refresh);
+  if (carry) return carry;
   const replaced = replacedResult(args);
   if (replaced) return replaced;
   const recorded = args.recordWhole?.();

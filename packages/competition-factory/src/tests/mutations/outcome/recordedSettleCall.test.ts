@@ -57,21 +57,20 @@ afterEach(() => {
   recorder.refuse = false;
 });
 
-// a carried exit converges in a full draw of thirteen: the held-exit pass has work on the draw the planners' ops leave
-// (`predictSettleWork`)
+// The same-winner correction in the setup now settles the carried exit as part of the plan.
 const [, SETTLED] = STANDALONE_CARRIED_CONVERGENCES.find(([label]) => label.includes('full thirteen'))!;
 
-describe('a call whose planned ops leave settle work', () => {
-  it("is read off v1's whole write, and is v2s", () => {
+describe('a carried exit whose plan settles the convergence', () => {
+  it('plans the setup and the correction without a recording', () => {
     const v1 = play(SETTLED);
     expect(v1.results.every((result: any) => result.success)).toEqual(true);
 
-    // CONTROL: with no recording the planners' ops are the plan, and a settle pass has work on what they leave
+    // Disable recording throughout the setup as well as the final correction.
     recorder.refuse = true;
     recorder.asked = 0;
     play(SETTLED);
     recorder.refuse = false;
-    expect(recorder.asked).toBeGreaterThan(0);
+    expect(recorder.asked).toEqual(0);
 
     const compared = play(SETTLED);
 
@@ -82,7 +81,7 @@ describe('a call whose planned ops leave settle work', () => {
     expect(compared.notices).toEqual(v1.notices);
   });
 
-  it('stays the call it was where the recording is not made: no fold more, and v1 writes it', () => {
+  it('leaves the same results, record and notices with recording disabled', () => {
     const v1 = play(SETTLED);
     recorder.refuse = true;
     folds.count = 0;
