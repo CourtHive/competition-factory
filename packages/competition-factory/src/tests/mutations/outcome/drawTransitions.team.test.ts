@@ -249,17 +249,17 @@ it('replacing a double walkover releases the Decider lineup', () => {
   fresh(DOUBLE_ELIMINATION, 3, true, d3);
   enter(['Main', 1, 2]);
   enter(main, double);
-  expect(lineUpAt(decider, 2)?.length).toBeGreaterThan(0);
+  expect(lineUpAt(decider, 1)?.length).toBeGreaterThan(0);
   enter(main);
-  expect(lineUpAt(decider, 2)).toBeUndefined();
+  expect(lineUpAt(decider, 1)).toBeUndefined();
 });
 it('replacing a Backdraw double walkover releases the Decider lineup', () => {
   reachFinal();
   const back: Address = ['Backdraw', 2, 1];
   enter(back, double);
-  expect(lineUpAt(decider, 2)?.length).toBeGreaterThan(0);
+  expect(lineUpAt(decider, 1)?.length).toBeGreaterThan(0);
   enter(back);
-  expect(lineUpAt(decider, 2)).toBeUndefined();
+  expect(lineUpAt(decider, 1)).toBeUndefined();
 });
 it('clearing the final releases the winning lineup in the Decider', () => {
   reachFinal();

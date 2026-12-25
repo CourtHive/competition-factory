@@ -1197,7 +1197,11 @@ function outgoing(projection: Projection, receiver: Receiver, double: boolean): 
 
 function certifiedAssignments({ assignments, draw, visited }: Projection) {
   return draw.inContextDrawMatchUps.every(
-    (m) => visited.has(m.matchUpId) || !m.drawPositions?.some((p) => p && assignments.get(m.structureId)?.has(p)),
+    (m) =>
+      // the lines of a dual repeat its positions
+      !!m.matchUpTieId ||
+      visited.has(m.matchUpId) ||
+      !m.drawPositions?.some((p) => p && assignments.get(m.structureId)?.has(p)),
   );
 }
 

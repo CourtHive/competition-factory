@@ -108,9 +108,10 @@ it.each([DOUBLE_WALKOVER, DOUBLE_DEFAULT] as const)(
       put(at('Main', 1, 2));
       if (structure === 'Backdraw') put(at('Main', 2));
       put(at(structure, 2), { matchUpStatus });
-      expect(line('Decider', 2)?.length).toBeGreaterThan(0);
+      // the remaining finalist takes the open side, as a player does in singles
+      expect(line('Decider', 1)?.length).toBeGreaterThan(0);
       put(at(structure, 2));
-      expect(line('Decider', 2)).toBeUndefined();
+      expect(line('Decider', 1)).toBeUndefined();
     }
   },
 );

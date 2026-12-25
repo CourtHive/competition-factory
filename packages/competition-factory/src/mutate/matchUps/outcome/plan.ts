@@ -134,6 +134,7 @@ import {
 
 // constants and types
 import { DOUBLE_ELIMINATION, LUCKY_DRAW } from '@Constants/drawDefinitionConstants';
+import type { HydratedMatchUp } from '@Types/hydrated';
 import type { DrawDefinition, Score } from '@Types/tournamentTypes';
 import type { OutcomeOp } from './ops';
 import {
@@ -223,7 +224,9 @@ function exitReason(args: ExitReasonArgs): AbstainReason | SeatObligation | Rela
       landing: args.landing,
     });
   if (satisfiedDoubleExit(view, request, route)) return undefined;
-  if (route === 'winner' && isDoubleExit(existing.matchUpStatus)) return givenWinnerReason(args);
+  // a line's double exit sent nobody anywhere
+  if (route === 'winner' && isDoubleExit(existing.matchUpStatus))
+    return view.line ? lineExitReason(view, write) : givenWinnerReason(args);
   if (route === CLEAR_SCORE && isDoubleExit(existing.matchUpStatus))
     return write?.matchUpStatus === TO_BE_PLAYED &&
       !direction &&
@@ -634,7 +637,7 @@ function reenterPaths(args: PlanArgs, removal: OutcomeOp[], before?: OutcomeView
   if (args.route === DOUBLE_EXIT) return firstDoubleExit(next, before);
   const arrivals = planWinnerArrivals(next, before);
   if (!arrivals || !releaseUnneededBye(args, removal, arrivals)) return undefined;
-  return firstResultProgram(next, arrivals, 'direction', before);
+  return arrivalProgram(next, arrivals, 'direction', before);
 }
 
 // The champion can change without disturbing the Decider's existing BYE.
@@ -1205,7 +1208,7 @@ function enteredPlan(args: PlanArgs): OutcomePlan {
   if (args.route === DOUBLE_EXIT) return firstDoubleExit(args) ?? plan;
   if (args.route !== 'winner' || !args.write || !args.drawDefinition) return plan;
   const arrivals = planWinnerArrivals(args);
-  return arrivals ? (firstResultProgram(args, arrivals, 'direction') ?? plan) : plan;
+  return arrivals ? (arrivalProgram(args, arrivals, 'direction') ?? plan) : plan;
 }
 
 function firstDoubleExit(args: PlanArgs, before?: OutcomeView): OutcomePlan | undefined {
@@ -1217,7 +1220,7 @@ function firstDoubleExit(args: PlanArgs, before?: OutcomeView): OutcomePlan | un
   if (score) args = { ...args, request: unscored };
   const arrivals = planDoubleExitArrivals(args);
   if (!arrivals) return undefined;
-  return firstResultProgram(args, arrivals, 'local', before);
+  return arrivalProgram(args, arrivals, 'local', before);
 }
 
 export function planOutcome(args: PlanArgs): OutcomePlan {
@@ -1489,7 +1492,7 @@ function lineEndingCarry(args: PlanArgs, drawDefinition: DrawDefinition): Outcom
 
 // Take back what a dual's earlier decision sent on, then read the draw as if
 // the dual were open. The interim reset stays private to that reading.
-function releasedDual(dual: PlanArgs) {
+function releasedDual(dual: PlanArgs, next: NonNullable<PlanArgs['route']> = 'winner') {
   const { drawDefinition, request, view } = dual;
   const { winnerMatchUpId, loserMatchUpId, winnerLink, loserLink } = view.targets;
   if (!drawDefinition || !request.matchUpId) return;
@@ -1505,9 +1508,15 @@ function releasedDual(dual: PlanArgs) {
     removesWinningSide: true,
     initializesScore: true,
   };
-  const after = dual.rebuild?.([...departing, reset], 'winner');
+  const after = dual.rebuild?.([...departing, reset], next);
   const stored = after?.view.drawDefinition;
   return stored && { departing, reset, after, stored };
+}
+
+/** An exit entered on this match, and already awarded. Whoever arrives later cannot take it. */
+function holdsEnteredAward(match?: HydratedMatchUp) {
+  const origins = Object.values(match?.sideExitProvenance ?? {});
+  return !!match?.winningSide && origins.some((origin) => origin.sourceMatchUpId === match.matchUpId);
 }
 
 // The other team is entered as the winner, or a double exit is given one. Both
@@ -1516,20 +1525,24 @@ function replacedDual(args: PlanArgs): OutcomePlan | undefined {
   const { view, route, request, drawDefinition } = args;
   const { existing } = view;
   const { winningSide } = request;
-  if (!view.isTeam || view.line || route !== 'winner' || !drawDefinition) return;
-  if (winningSide !== 1 && winningSide !== 2) return;
+  const double = route === RESULT_TO_DOUBLE_EXIT;
+  if (!view.isTeam || view.line || !(double || route === 'winner') || !drawDefinition) return;
+  if (!double && winningSide !== 1 && winningSide !== 2) return;
   if (existing.winningSide ? existing.winningSide === winningSide : !isDoubleExit(existing.matchUpStatus)) return;
   if (view.activeDownstream || existing.hasSideExitProvenance || existing.carriedExit) return;
+  if (holdsEnteredAward(indexed(view, view.targets.loserMatchUpId))) return;
   if (view.group || view.draw.tallied || !view.draw.storesEdges || request.flags.enableAutoCalc) return;
   if (drawDefinition.structures?.some((s) => matchUpsOf(s)?.some(hasPositionalReceipts))) return;
 
-  const released = releasedDual(args);
+  const nextRoute = double ? DOUBLE_EXIT : 'winner';
+  const released = releasedDual(args, nextRoute);
   if (!released) return;
   const { departing, reset, after, stored } = released;
   const projected = [...departing, reset];
-  const entered = planOps({
+  const entered = enteredPlan({
     ...args,
     ...after,
+    route: nextRoute,
     drawDefinition: stored,
     project: (tail) => args.project?.([...projected, ...tail]),
     landing: (tail, id, status) => args.landing?.([...projected, ...tail], id, status),
@@ -1725,6 +1738,17 @@ function pendingExitPlan(args: PlanArgs): OutcomePlan {
   return ops ? { ops, shape: request.flags.propagateExitStatus ? 'direction' : 'local' } : { abstain: 'exit' };
 }
 
+/** A result entered on an open draw. Teams take their line-ups to the duals they reach. */
+function arrivalProgram(args: PlanArgs, arrivals: OutcomeOp[], shape: 'direction' | 'local', before?: OutcomeView) {
+  const { view, drawDefinition } = args;
+  const entered = firstResultProgram(args, arrivals, shape, before);
+  if (!entered?.ops || !view.isTeam || !drawDefinition) return entered;
+  const lineUps = arrivedLineUpOps(args, drawDefinition, entered.ops);
+  if (!lineUps) return undefined;
+  const ops = [...entered.ops, ...lineUps];
+  return args.settles?.(ops) ? undefined : { ops, shape };
+}
+
 function firstResultProgram(
   args: PlanArgs,
   arrivals: OutcomeOp[],
@@ -1774,11 +1798,6 @@ function firstResultProgram(
       op.retainedExitPlanned = true;
   }
   if (prefix) ops.unshift(...prefix);
-  if (view.isTeam) {
-    const lineUps = arrivedLineUpOps(args, drawDefinition, ops);
-    if (!lineUps) return undefined;
-    ops.push(...lineUps);
-  }
   // A standing result can still owe independent settlement.
   return args.settles?.(ops) ? undefined : { ops, shape };
 }
@@ -1871,7 +1890,7 @@ function planOps(args: PlanArgs): OutcomePlan {
   if (!args.route || !args.write) return { abstain: 'route' };
   if (reason?.kind === 'linked-relabel') return relabelResult(args, reason.refresh) ?? { abstain: 'exit' };
   if (reason?.kind === 'winner-arrivals')
-    return firstResultProgram(args, reason.ops, 'direction') ?? { abstain: 'cascade' };
+    return arrivalProgram(args, reason.ops, 'direction') ?? { abstain: 'cascade' };
   if (reason?.kind === 'qualification') {
     const { matchUpId } = request;
     const { structureId } = view.targets.source;

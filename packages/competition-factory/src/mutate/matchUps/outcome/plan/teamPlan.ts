@@ -214,6 +214,8 @@ function dualCallReason(
   const { existing } = view;
   if (route === REMOVE_DIRECTED || route === CLEAR_SCORE || route === APPLY_VALUES)
     return dualRewriteReason({ drawDefinition, request, view });
+  // the double exit it already holds, entered again
+  if (route === 'noop' && isDoubleExit(existing.matchUpStatus)) return undefined;
   if (route !== 'winner' && route !== DOUBLE_EXIT) return 'team';
   // C22 control: v1's late assignment check refuses this bare half-arrived dual after ensuring its sides.
   // Keep its side/stamp prefix and error in v1; the scoring-policy override still permits the call.
