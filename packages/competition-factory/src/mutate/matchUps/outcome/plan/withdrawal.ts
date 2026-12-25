@@ -612,7 +612,8 @@ function priorByes(state: Withdrawal, view: OutcomeView, from: HydratedMatchUp, 
 
 // The two empty feeds of a double exit can meet again downstream.
 // Only the exit issued by this match and its dependent advances leave.
-function priorDouble(state: Withdrawal, source: HydratedMatchUp, bye: boolean, replacing: boolean) {
+function priorDouble(state: Withdrawal, source: HydratedMatchUp, view: OutcomeView, replacing: boolean) {
+  const bye = !!view.draw.propagatesByeOnDoubleExit;
   const edges = winnerClaimEdge(state.draw, source)?.targetMatchUps;
   const winner = edges?.winnerMatchUp;
   const loser = edges?.loserMatchUp;
@@ -627,12 +628,25 @@ function priorDouble(state: Withdrawal, source: HydratedMatchUp, bye: boolean, r
     );
   if (!received(winner)) return false;
   state.replacedDouble = source.matchUpId;
-  // An unlinked loser leaves no seat to free. The original exit can
-  // still have passed a BYE into another round of its own structure.
-  if (!loser && !source.loserMatchUpId && state.deferredByes && winner.structureId === source.structureId) {
-    state.queue.push({ from: source, match: winner });
-    return true;
+  // With no loser seat there is only one advance to take back.
+  // Its origin must be on the side opposite the awarded player.
+  if (!loser && !source.loserMatchUpId && state.deferredByes) {
+    const side = winner.winningSide;
+    const award = side ? winner.sideExitProvenance?.[3 - side] : undefined;
+    const ownAward =
+      !view.isTeam &&
+      !view.line &&
+      unplayed(source) &&
+      unplayed(winner) &&
+      award?.sourceMatchUpId === source.matchUpId &&
+      award.previousMatchUpStatus === source.matchUpStatus &&
+      carriedExitStatus(award) === winner.matchUpStatus;
+    if (ownAward || (winner.structureId === source.structureId && !(bye && side))) {
+      state.queue.push({ from: source, match: winner });
+      return true;
+    }
   }
+  if (bye && winner.winningSide && !liveWinnerAward(view, source, state.draw.drawDefinition)) return false;
   // An exit from the last Backdraw round can have passed a BYE
   // into the closed final without any loser link of its own.
   if (!bye && !loser && !source.loserMatchUpId && winner.matchUpStatus === BYE) {
@@ -713,11 +727,8 @@ export function withdrawnClaims(
     isDoubleExit(existing.matchUpStatus) &&
     (linkedClear || view.drawType !== DOUBLE_ELIMINATION || !view.draw.propagatesByeOnDoubleExit)
   ) {
-    const bye = !!view.draw.propagatesByeOnDoubleExit;
-    if (bye && indexed(view, source.winnerMatchUpId)?.winningSide && !liveWinnerAward(view, source, drawDefinition))
-      return undefined;
     const replacing = linkedClear && !view.isTeam && !view.line && !!request.winningSide;
-    if (!priorDouble(state, source, bye, replacing)) return undefined;
+    if (!priorDouble(state, source, view, replacing)) return undefined;
   } else {
     const award = liveWinnerAward(view, source, drawDefinition);
     final = award && priorByes(state, view, source, award);
