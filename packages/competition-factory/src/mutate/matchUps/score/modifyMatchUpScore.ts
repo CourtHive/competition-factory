@@ -4,23 +4,27 @@ import type { CallStatusReasons, RetainedStatusCodes } from '@Mutate/matchUps/ma
 import { processCompetitionMatchUp } from '@Mutate/drawDefinitions/competition/processCompetitionMatchUp';
 import { clearResolvedSideExitProvenance } from '@Mutate/matchUps/matchUpStatus/sideExitProvenance';
 import { getCompetitionPolicy } from '@Query/drawDefinition/competition/getCompetitionPolicy';
+import { clearResult, omitUnsetResultFields, removeResult } from '@Mutate/matchUps/score/clearResult';
 import { rosterNeedsShaping, writeAdHocRoster } from '@Mutate/structures/adHocRoster';
 import { DUAL_TALLY_FORMAT } from '@Query/matchUps/roundRobinTally/dualTallyFormat';
 import { finishingOrderUpdates, getDualLines } from '@Query/matchUp/finishingOrder';
 import { getAllStructureMatchUps } from '@Query/matchUps/getAllStructureMatchUps';
+import { relabelsClosedPath } from '@Mutate/matchUps/outcome/closedFinalRelabel';
+import { isClearOutcome } from '@Query/matchUp/isClearOutcome';
+import { omitDerivedScore, omitExitScore } from '@Mutate/matchUps/outcome/noScoreSubmitted';
 import { getAppliedPolicies } from '@Query/extensions/getAppliedPolicies';
 import { checkScoreHasValue } from '@Scoring/analysis/checkScoreHasValue';
 import { clearsCollectionWinner } from '@Query/matchUp/checkStatusType';
 import { decorateResult } from '@Functions/global/decorateResult';
 import { getAllDrawMatchUps } from '@Query/matchUps/drawMatchUps';
 import { getMatchUpsMap } from '@Query/matchUps/getMatchUpsMap';
+import { isDoubleExit, isAnyExit } from '@Validators/isExit';
 import { findDrawMatchUp } from '@Acquire/findDrawMatchUp';
 import { isLadder } from '@Query/drawDefinition/isLadder';
 import { isAdHoc } from '@Query/drawDefinition/isAdHoc';
 import { isLucky } from '@Query/drawDefinition/isLucky';
 import { addNotes } from '@Mutate/base/addRemoveNotes';
 import { getTopics } from '@Global/state/globalState';
-import { isAnyExit } from '@Validators/isExit';
 import { unique } from '@Tools/arrays';
 import {
   modifyDrawNotice,
@@ -34,7 +38,6 @@ import {
 import { MATCHUP_NOT_FOUND } from '@Constants/errorConditionConstants';
 import { UPDATE_INCONTEXT_MATCHUP } from '@Constants/topicConstants';
 import { PolicyDefinitions, ResultType } from '@Types/factoryTypes';
-import { clearResult } from '@Mutate/matchUps/score/clearResult';
 import { POLICY_TYPE_SCORING } from '@Constants/policyConstants';
 import { CONTAINER } from '@Constants/drawDefinitionConstants';
 import type { HydratedMatchUp } from '@Types/hydrated';
@@ -53,6 +56,7 @@ import {
   AWAITING_RESULT,
   completedMatchUpStatuses,
   DOUBLE_WALKOVER,
+  TO_BE_PLAYED,
   SUSPENDED,
   DEFAULTED,
   WALKOVER,
@@ -70,11 +74,16 @@ import {
  */
 
 type ModifyMatchUpScoreArgs = {
+  /** The submitted status on its own source, before any advancement. */
+  ownStatusWrite?: boolean;
+  recordsPendingExit?: boolean;
   matchUpStatus?: MatchUpStatusUnion;
   appliedPolicies?: PolicyDefinitions;
   tournamentRecord?: Tournament;
   /** the call's own reasons, written when this is the call's matchUp (`writeStatusReasons`) */
   statusReasons?: CallStatusReasons;
+  /** Before removeDirectedParticipants supplies a fallback status. */
+  clearsResult?: boolean;
   /** an engine write that removes the reasons the matchUp holds (an unwind, a line written with no result) */
   clearsStatusReasons?: boolean;
   /** an engine write that keeps the reasons the matchUp holds, filtered by the result it writes */
@@ -84,6 +93,7 @@ type ModifyMatchUpScoreArgs = {
   // a winner corrected: the result taken off before the new one is written keeps the line's finishing order
   keepsFinishingOrder?: boolean;
   matchUpFormat?: string;
+  reclosedDecider?: boolean;
   removeScore?: boolean;
   winningSide?: number;
   matchUpId: string;
@@ -93,6 +103,24 @@ type ModifyMatchUpScoreArgs = {
   event?: Event;
   score?: any;
 };
+
+function omitsEmptyScore(params: ModifyMatchUpScoreArgs, matchUp: MatchUp, own?: CallStatusReasons): boolean {
+  // A downstream write can inherit the source's parameters. Only the matching call owns
+  // an ordinary exit. Internal first double exits and pending awards also identify themselves.
+  const firstDoubleExit =
+    params.ownStatusWrite &&
+    !matchUp.score &&
+    matchUp.matchUpStatus === TO_BE_PLAYED &&
+    isDoubleExit(params.matchUpStatus);
+  if (!own && !params.recordsPendingExit && !firstDoubleExit) return omitDerivedScore(matchUp.score, params.score);
+  return omitExitScore(matchUp.score, params);
+}
+
+function removesResult(params: ModifyMatchUpScoreArgs, own?: CallStatusReasons) {
+  // An internal unwind names its target status directly. On the source, a
+  // fallback TO_BE_PLAYED during withdrawal is not the caller's instruction.
+  return own ? params.clearsResult && params.matchUpStatus === TO_BE_PLAYED : isClearOutcome(params);
+}
 
 export function modifyMatchUpScore(params: ModifyMatchUpScoreArgs) {
   const stack = 'modifyMatchUpScore';
@@ -129,10 +157,18 @@ export function modifyMatchUpScore(params: ModifyMatchUpScoreArgs) {
   // a dual's line, as it was: its finishing order in its collection follows what this write changes (v2: planner ops)
   const previousLine = matchUp?.collectionId && !params.keepsFinishingOrder ? lineSnapshot(matchUp) : undefined;
 
+  // An empty rematch retains its new withdrawal receipt across a
+  // relabel. A score reset on the way through was only temporary.
+  const closure = params.reclosedDecider && matchUp.sideExitProvenance;
+  // A cascade can pass the call's reasons on to another match. They identify the original source.
+  const own = params.statusReasons?.matchUpId === matchUp.matchUpId ? params.statusReasons : undefined;
+  const omitScore = omitsEmptyScore(params, matchUp, own);
   applyScoreAndStatus({
-    // it describes ONE matchUp: a params spread that carried it into a write elsewhere does not apply it
+    // Both the withdrawal and the replacement can reset the same match.
+    keepUnscored: omitScore || (!matchUp.score && relabelsClosedPath(drawDefinition, matchUp.matchUpId)),
     retained: params.retainedStatusCodes?.matchUpId === matchUp.matchUpId ? params.retainedStatusCodes : undefined,
-    own: params.statusReasons?.matchUpId === matchUp.matchUpId ? params.statusReasons : undefined,
+    own,
+    clearsResult: removesResult(params, own),
     clearsStatusReasons: params.clearsStatusReasons,
     removeWinningSide: params.removeWinningSide || clearsCollectionWinner(matchUp, params),
     keepsFinishingOrder: params.keepsFinishingOrder,
@@ -141,9 +177,13 @@ export function modifyMatchUpScore(params: ModifyMatchUpScoreArgs) {
     removeScore,
     winningSide,
     matchUp,
-    score,
+    score: omitScore ? undefined : score,
   });
 
+  if (closure) {
+    matchUp.sideExitProvenance = closure;
+    delete matchUp.score;
+  }
   if (!structure && drawDefinition) {
     ({ structure } = findDrawMatchUp({
       drawDefinition,
@@ -302,6 +342,8 @@ function resolveDualMatchUpTarget({
 }
 
 function applyScoreAndStatus({
+  keepUnscored,
+  clearsResult,
   keepsFinishingOrder,
   clearsStatusReasons,
   removeWinningSide,
@@ -321,10 +363,19 @@ function applyScoreAndStatus({
   | 'removeScore'
   | 'winningSide'
   | 'keepsFinishingOrder'
+  | 'clearsResult'
   | 'clearsStatusReasons'
-> & { own?: CallStatusReasons; retained?: RetainedStatusCodes; removeWinningSide: boolean; score?: MatchUp['score'] }) {
+> & {
+  keepUnscored: boolean;
+  own?: CallStatusReasons;
+  retained?: RetainedStatusCodes;
+  removeWinningSide: boolean;
+  score?: MatchUp['score'];
+}) {
   const walkoverStatuses = new Set([WALKOVER, DOUBLE_WALKOVER]);
-  if ((matchUpStatus && walkoverStatuses.has(matchUpStatus)) || removeScore) {
+  if (clearsResult) {
+    removeResult(matchUp, !!own);
+  } else if ((matchUpStatus && walkoverStatuses.has(matchUpStatus)) || removeScore) {
     // `toBePlayed` is the UNWOUND-matchUp fixture, so it blanks `sideExitProvenance` along with the
     // score. Here it is being used to clear the SCORE — a walkover has none — while the very next
     // lines set an exit status on the same matchUp. Letting the reset take the provenance with it
@@ -355,17 +406,19 @@ function applyScoreAndStatus({
     // what that one protects. Two adjacent guards disagreeing about one status.
     //
     // It matters because the propagation writers reach here with `matchUpStatus: holdsBye ? BYE : EXIT`.
-    const survivingProvenance = isAnyExit(matchUpStatus) ? matchUp.sideExitProvenance : undefined;
+    const survivingProvenance = own || isAnyExit(matchUpStatus) ? matchUp.sideExitProvenance : undefined;
     // A matchUp-level `matchUpFormat` SURVIVES the blank: the format is a property
     // of the match, not of its result. The fixture carries `matchUpFormat: undefined` because it is
     // the unwound-matchUp shape, and until this line a clear erased a format a director had set on
     // one match. Measured by the corpus on real records before it was decided.
     const survivingFormat = matchUp.matchUpFormat;
-    clearResult(matchUp);
+    clearResult(matchUp, keepUnscored);
     if (survivingProvenance) matchUp.sideExitProvenance = survivingProvenance;
     if (survivingFormat) matchUp.matchUpFormat = survivingFormat;
   } else if (score) {
     matchUp.score = score;
+  } else if (keepUnscored) {
+    omitUnsetResultFields(matchUp);
   }
 
   if (matchUpStatus) matchUp.matchUpStatus = matchUpStatus;
@@ -400,7 +453,7 @@ function applyScoreAndStatus({
     delete matchUp.matchUpStatusCode;
     delete matchUp.sideStatusCodes;
   }
-  clearResolvedSideExitProvenance(matchUp);
+  clearResolvedSideExitProvenance(matchUp, !!own);
   if (winningSide) matchUp.winningSide = winningSide;
   if (removeWinningSide) delete matchUp.winningSide;
   if (own) writeStatusReasons(matchUp, own);

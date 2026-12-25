@@ -1,10 +1,11 @@
 import { getDrawDefinition, getDrawMatchUps } from '@Tests/testHarness/exitPropagation/transitions';
+import * as recording from '@Mutate/matchUps/outcome/plan/recordedCall';
 import { getDrawInconsistencies } from '@Query/drawDefinition/getDrawInconsistencies';
 import { captureNotices } from '../notifications/noticeConformance/harness';
 import { prepareDraw } from '@Tests/testHarness/exitPropagation/sweep';
 import { setSubscriptions } from '@Global/state/globalState';
 import tournamentEngine from '@Engines/syncEngine';
-import { expect, it } from 'vitest';
+import { expect, it, vi } from 'vitest';
 
 // constants
 import { INCOMPATIBLE_MATCHUP_STATUS, INVALID_VALUES } from '@Constants/errorConditionConstants';
@@ -171,7 +172,13 @@ it('a carry 7.x wrote past a decided seat is withdrawn where it was written when
   expect(at('West|2|2')).toMatchObject({ matchUpStatus: WALKOVER });
   expect(participantIds(at('West|3|1'))).toHaveLength(1);
 
-  expect(apply(['East|1|8', { winningSide: 1 }]).error).toBeUndefined();
+  const recorder = vi.spyOn(recording, 'recordWholeCall');
+  try {
+    expect(apply(['East|1|8', { winningSide: 1 }]).error).toBeUndefined();
+    expect(recorder).not.toHaveBeenCalled();
+  } finally {
+    recorder.mockRestore();
+  }
   const twoTwo = at('West|2|2');
   expect(twoTwo.matchUpStatus).toEqual(TO_BE_PLAYED);
   expect(twoTwo.winningSide).toBeUndefined();

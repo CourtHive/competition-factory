@@ -19,6 +19,15 @@ function fixedLoserLink(link: DrawLink | undefined, witnessed: boolean): boolean
   );
 }
 
+export type DirectLoserSeat = { sideNumber: 1 | 2; matchUpId: string; key: string };
+
+/** A side number as the literal a seat carries; anything else is no seat. */
+export function seatSide(sideNumber?: number): 1 | 2 | undefined {
+  if (sideNumber === 1) return 1;
+  if (sideNumber === 2) return 2;
+  return undefined;
+}
+
 /** A FIRST_MATCHUP link chooses whether the loser arrives. Once a placement is admitted (or its receipt
  * stored), the fixed link still identifies the seat. Geometry alone cannot establish a historical arrival. */
 export function directLoserSeat(
@@ -27,7 +36,7 @@ export function directLoserSeat(
   link?: DrawLink,
   drawPosition?: number,
   witnessed = false,
-) {
+): DirectLoserSeat | undefined {
   if (!feeder || !target || !link || !drawPosition || !fixedLoserLink(link, witnessed)) return undefined;
   if (
     target.roundNumber !== link.target.roundNumber ||
@@ -41,8 +50,8 @@ export function directLoserSeat(
   )
     return undefined;
   const sides = target.sides?.filter((side) => side.drawPosition === drawPosition);
-  const sideNumber = sides?.length === 1 ? sides[0].sideNumber : undefined;
-  if (sideNumber !== 1 && sideNumber !== 2) return undefined;
+  const sideNumber = sides?.length === 1 ? seatSide(sides[0].sideNumber) : undefined;
+  if (!sideNumber) return undefined;
   if (target.sides?.some((side) => side.sideNumber === sideNumber && side.drawPosition !== drawPosition))
     return undefined;
   if (
@@ -59,7 +68,7 @@ export function directLoserSeat(
 
 export function keyDirectLoserReceipt(
   provenance: SideExitProvenance | undefined,
-  seat: ReturnType<typeof directLoserSeat>,
+  seat: DirectLoserSeat | undefined,
   receiverId: string,
   sideNumber?: number,
 ) {

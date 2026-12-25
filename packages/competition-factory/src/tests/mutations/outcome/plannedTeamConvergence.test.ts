@@ -118,6 +118,6 @@ it('clears the old winner key when a BYE sends an opponent on', () => {
   final(call.prepared).winningSide = undefined;
   const writer = vi.spyOn(stateWriter, 'setMatchUpState');
   expect(playCall(call).result.success).toBe(true);
-  expect(writer).toHaveBeenCalled();
+  expect(writer).not.toHaveBeenCalled();
   expect(Object.hasOwn(final(storedRecord()), 'winningSide')).toBe(false);
 });

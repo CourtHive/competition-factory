@@ -1,5 +1,6 @@
 import { nextPlayable } from '@Tests/testHarness/exitPropagation/driver';
 import { matchUpsOf } from '@Helpers/drawTopology/structureMembers';
+import { positionTargets } from '@Query/matchUp/positionTargets';
 import { hasStoredGoesTo } from '@Query/matchUps/addGoesTo';
 import tournamentEngine from '@Engines/syncEngine';
 import mocksEngine from '@Assemblies/engines/mock';
@@ -8,17 +9,11 @@ import { expect, it } from 'vitest';
 
 // constants
 import { FIRST_MATCH_LOSER_CONSOLATION, ROUND_ROBIN } from '@Constants/drawDefinitionConstants';
-import { DOUBLE_WALKOVER } from '@Constants/matchUpStatusConstants';
+import { BYE, DOUBLE_WALKOVER } from '@Constants/matchUpStatusConstants';
 
 /**
- * A DRAW STORED WITHOUT `winnerMatchUpId` / `loserMatchUpId` IS GIVEN THEM BY THE FIRST BYE A CASCADE
- * PLACES — and the rest of the cascade, which reads the stored ids, then decides as it would have.
- *
- * Draws the factory generates store those edges. A record from elsewhere may not: an older record,
- * or a file the factory did not produce. `assignDrawPositionBye` used to restore them as a side
- * effect of asking a question it did not need answered; when that question stopped being asked
- * (assessment G15), the restoration went with it, and a hundred matrix cells played on stripped
- * draws ended in a different draw 44 times instead of 14. It is restored by name: `ensureGoesTo`.
+ * The consolation seat that receives a BYE comes from the loser link. Both target IDs
+ * can be absent throughout that placement.
  */
 
 const storedMatchUps = (drawId: string): any[] =>
@@ -57,7 +52,7 @@ it('a generated draw stores its edges, and a round robin has none to store', () 
   expect(hasStoredGoesTo({ drawDefinition: drawOf('groups') })).toEqual(true);
 });
 
-it('a draw stored without its edges has them after a double exit places a BYE', () => {
+it('a double exit places a BYE without storing the two target IDs', () => {
   const drawId = 'stripped';
   // CONTROL: there was something to strip, and it is gone
   expect(generate(FIRST_MATCH_LOSER_CONSOLATION, drawId, true)).toBeGreaterThan(0);
@@ -65,6 +60,14 @@ it('a draw stored without its edges has them after a double exit places a BYE', 
   expect(hasStoredGoesTo({ drawDefinition: drawOf(drawId) })).toEqual(false);
 
   const target = nextPlayable(drawId);
+  const { matchUps } = tournamentEngine.allDrawMatchUps({ drawId, inContext: true });
+  const links = positionTargets({
+    inContextDrawMatchUps: matchUps,
+    drawDefinition: drawOf(drawId),
+    matchUpId: target.matchUpId,
+  });
+  const loserId = links.targetMatchUps?.loserMatchUp?.matchUpId;
+  expect(loserId).toBeDefined();
   const result: any = tournamentEngine.setMatchUpStatus({
     outcome: { matchUpStatus: DOUBLE_WALKOVER },
     matchUpId: target.matchUpId,
@@ -72,9 +75,11 @@ it('a draw stored without its edges has them after a double exit places a BYE', 
   });
   expect(result.success).toEqual(true);
 
-  // the double exit's loser seat became a BYE in the consolation, and placing it restored the edges
-  expect(hasStoredGoesTo({ drawDefinition: drawOf(drawId) })).toEqual(true);
-  const first = storedMatchUps(drawId).find((matchUp) => matchUp.matchUpId === target.matchUpId);
-  expect(first.winnerMatchUpId).toBeDefined();
-  expect(first.loserMatchUpId).toBeDefined();
+  expect(hasStoredGoesTo({ drawDefinition: drawOf(drawId) })).toEqual(false);
+  const matches = storedMatchUps(drawId);
+  expect(matches.find((match) => match.matchUpId === loserId)?.matchUpStatus).toBe(BYE);
+  for (const match of matches) {
+    expect(Object.hasOwn(match, 'winnerMatchUpId')).toBe(false);
+    expect(Object.hasOwn(match, 'loserMatchUpId')).toBe(false);
+  }
 });

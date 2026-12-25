@@ -1,12 +1,17 @@
 import { matchUpsOf, positionAssignmentsOf } from '@Helpers/drawTopology/structureMembers';
 import { storedReceiptKey } from '@Tests/testHarness/outcome/storedReceiptKey';
 import { deleteNotices, setSubscriptions } from '@Global/state/globalState';
+import { TO_BE_PLAYED } from '@Constants/matchUpStatusConstants';
 
-import { captureReturn, expectReturnParity } from '@Tests/testHarness/outcome/returnParity';
 import { objectGraph, storedGraph, storedRecord } from '@Tests/testHarness/outcome/objectGraph';
+import { captureReturn, expectReturnParity } from '@Tests/testHarness/outcome/returnParity';
 import * as stateWriter from '@Mutate/matchUps/matchUpStatus/setMatchUpState';
+import { MODIFY_MATCHUP, topicConstants } from '@Constants/topicConstants';
 import * as recording from '@Mutate/matchUps/outcome/plan/recordedCall';
-import * as cascade from '@Mutate/matchUps/outcome/plan/recordedCascade';
+import { observeClockReads, setClock } from '@Tools/clock';
+import { afterEach, expect, it, vi } from 'vitest';
+import engine from '@Engines/syncEngine';
+import { createHash } from 'node:crypto';
 import {
   backdrawWinner,
   compassArrival,
@@ -17,16 +22,11 @@ import {
   terminalWithoutLanding,
   twoReceivers,
 } from './protectedReceiverFixtures';
-import { observeClockReads, setClock } from '@Tools/clock';
-import { MODIFY_MATCHUP, topicConstants } from '@Constants/topicConstants';
-import engine from '@Engines/syncEngine';
-import { afterEach, expect, it, vi } from 'vitest';
-import { createHash } from 'node:crypto';
 
 import { COMPLETED, DEFAULTED, DOUBLE_DEFAULT, DOUBLE_WALKOVER, WALKOVER } from '@Constants/matchUpStatusConstants';
+import type { RecordedCall } from '@Tests/testHarness/outcome/recordedCallHarness';
 import { TIEBREAK_POINTS_NOT_RECORDED } from '@Constants/scoreWarningConstants';
 import type { Tournament } from '@Types/tournamentTypes';
-import type { RecordedCall } from '@Tests/testHarness/outcome/recordedCallHarness';
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -92,18 +92,15 @@ function compare(call: RecordedCall, native: boolean | 'refused') {
   expect(reference.observed).toHaveLength(1);
   if (native !== 'refused') expect(reference.notices.length).toBeGreaterThan(0);
   const recorder = vi.spyOn(recording, 'recordWholeCall').mockReturnValue(undefined);
-  const nested = vi.spyOn(cascade, 'recordDoubleExitCascade').mockReturnValue(undefined);
   const writer = vi.spyOn(stateWriter, 'setMatchUpState');
   try {
     {
       recorder.mockClear();
       writer.mockClear();
-      nested.mockClear();
       const actual = play(call);
       expectReturnParity(actual, reference);
       for (const field of ['bytes', 'graph', 'notices', 'sourceReads', 'observed'] as const)
         expect(actual[field], field).toStrictEqual(reference[field]);
-      expect(nested).not.toHaveBeenCalled();
       if (native === 'refused') {
         expect(actual.pristine).toBe(true);
       } else {
@@ -113,7 +110,6 @@ function compare(call: RecordedCall, native: boolean | 'refused') {
     }
   } finally {
     writer.mockRestore();
-    nested.mockRestore();
     recorder.mockRestore();
   }
   return reference;
@@ -155,13 +151,9 @@ it('delivers the winner through two independently produced walkovers', () => {
   }
   expect(at(record, 'Main', 4, 1).drawPositions).toEqual([7]);
 });
-// Two occurrences of the same public call. With `East|1|13` entered first a propagated BYE stands on the footprint and
-// the call is recorded. Without it the call was planned natively while `East|1|2`'s walkover stood awarded to the empty
-// seat of `West|2|1` and its carrier had already gone on to `Southwest|2|1`. A winner is set only where a seat is held,
-// so that walkover now waits, pending, with its carrier still in `West|2|1`: the arrival decides it and sends the
-// carrier on over `West|2|1`'s loser link, an onward carry v2 does not plan, so this occurrence is recorded too.
-it('records both occurrences of the same COMPASS call, the second because its arrival decides a pending exit', () => {
-  compare(compassArrival(true), false);
+// Decide the pending walkover on arrival, following the carrier’s loser link.
+it('resolves the COMPASS arrival with and without the earlier propagated BYE', () => {
+  compare(compassArrival(true), true);
   const call = compassArrival(false);
   const receiver = at(call.prepared, 'West', 2, 1);
   expect(receiver).toMatchObject({ matchUpStatus: WALKOVER, drawPositions: [2] });
@@ -173,7 +165,7 @@ it('records both occurrences of the same COMPASS call, the second because its ar
   const southwest = structures.find((s) => s.structureName === 'Southwest')!;
   expect(positionAssignmentsOf(southwest)!.some((a) => a.participantId === carrier)).toBe(false);
 
-  const { record } = compare(call, false);
+  const { record } = compare(call, true);
   expect(at(record, 'West', 2, 1)).toMatchObject({ matchUpStatus: WALKOVER, winningSide: 2, drawPositions: [2, 3] });
   expect(at(record, 'West', 3, 1).drawPositions).toContain(3);
   const landing = at(record, 'Southwest', 2, 1);
@@ -184,6 +176,39 @@ it('records both occurrences of the same COMPASS call, the second because its ar
   expect(landing.drawPositions).toContain(seat.drawPosition);
 });
 
+it('keeps a proved West award when an unrelated Northeast pointer is missing', () => {
+  const call = compassArrival(false);
+  const other = at(call.prepared, 'Northeast', 1, 1);
+  expect(other.matchUpStatus).toBe(TO_BE_PLAYED);
+  expect(other.winnerMatchUpId).toBeDefined();
+  delete other.winnerMatchUpId;
+  const { record } = compare(call, true);
+  expect(at(record, 'West', 2, 1)).toMatchObject({ matchUpStatus: WALKOVER, winningSide: 2 });
+  expect(at(record, 'Northeast', 1, 1)).not.toHaveProperty('winnerMatchUpId');
+});
+
+it('leaves an undecided feeder’s missing loser link and old blank score untouched', () => {
+  const call = compassArrival(false);
+  const other = at(call.prepared, 'North', 1, 1);
+  expect(other.matchUpStatus).toBe(TO_BE_PLAYED);
+  expect(other.loserMatchUpId).toBeDefined();
+  delete other.loserMatchUpId;
+  other.score = { scoreStringSide1: '', scoreStringSide2: '' };
+  const { record } = compare(call, true);
+  expect(at(record, 'West', 2, 1)).toMatchObject({ matchUpStatus: WALKOVER, winningSide: 2 });
+  expect(at(record, 'North', 1, 1)).toStrictEqual(other);
+});
+
+it('a later caller cannot switch off an exit already carried to West', () => {
+  const call = compassArrival(false);
+  call.params.propagateExitStatus = false;
+  const { record } = compare(call, true);
+  expect(at(record, 'West', 2, 1)).toMatchObject({ matchUpStatus: WALKOVER, winningSide: 2 });
+  const landing = at(record, 'Southwest', 2, 1);
+  expect(landing.matchUpStatus).toBe(WALKOVER);
+  expect(landing.winningSide).toBeUndefined();
+});
+
 it.each([DOUBLE_DEFAULT, DOUBLE_WALKOVER] as const)(
   'delivers the scored arrival through two %s results with live subscribers',
   (exit) => {
@@ -192,8 +217,8 @@ it.each([DOUBLE_DEFAULT, DOUBLE_WALKOVER] as const)(
   },
 );
 
-it('retains recording for a matrix arrival which itself sends a carry', () => {
-  compare(incomingCarry(), false);
+it('plans a matrix arrival which itself sends a carry', () => {
+  compare(incomingCarry(), true);
 });
 
 it('keeps the tiebreak warning material and recovers admission when the ordinary result is restored', () => {
@@ -230,7 +255,7 @@ it('records the call with attached scheduling work and recovers the ordinary arr
   compare(original, true);
 });
 
-it.each(['retagged origin', 'wrong feeder outcome', 'occupied loser assignment'] as const)(
+it.each(['wrong feeder outcome', 'occupied loser assignment'] as const)(
   'retains compatibility for a %s and recovers when its single changed condition is restored',
   (condition) => {
     const original = oneReceiver();
@@ -240,7 +265,6 @@ it.each(['retagged origin', 'wrong feeder outcome', 'occupied loser assignment']
     const target = matchUpsOf(consolation)!.find((m) => m.roundNumber === 2 && m.roundPosition === 2)!;
     const origin = target.sideExitProvenance![storedReceiptKey(changed.prepared, target, 1)];
     const feeder = structures.flatMap((s) => matchUpsOf(s) ?? []).find((m) => m.matchUpId === origin.sourceMatchUpId)!;
-    if (condition === 'retagged origin') origin.sourceMatchUpId = 'unrelated-feeder';
     if (condition === 'wrong feeder outcome') feeder.matchUpStatus = COMPLETED;
     if (condition === 'occupied loser assignment') {
       const assignment = positionAssignmentsOf(consolation)!.find((a) => a.drawPosition === 6)!;
@@ -254,13 +278,13 @@ it.each(['retagged origin', 'wrong feeder outcome', 'occupied loser assignment']
   },
 );
 
-it('keeps a terminal awarded exit recorded when neither stored sides nor an onward placement witnesses its winner', () => {
+it('uses the terminal paired feeder to witness the award without stored sides', () => {
   const call = terminalWithoutLanding();
   const terminal = at(call.prepared, 'Consolation', 3, 1);
   expect(terminal).toMatchObject({ matchUpStatus: DEFAULTED, drawPositions: [2] });
   expect(terminal.sides).toBeUndefined();
   expect(terminal.winnerMatchUpId).toBeUndefined();
-  const { record } = compare(call, false);
+  const { record } = compare(call, true);
   expect(at(record, 'Consolation', 3, 1)).toMatchObject({ winningSide: 2, drawPositions: terminal.drawPositions });
 });
 

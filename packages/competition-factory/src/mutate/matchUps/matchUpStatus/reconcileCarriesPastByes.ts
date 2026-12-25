@@ -1,7 +1,7 @@
-import { currentSideReceipts } from '@Query/matchUps/exitReceiptSides';
 import { carriedExitStatus, exitReceiptSides, isPropagatedExit } from '@Helpers/drawTopology/sideExitProvenance';
 import { carryExitOnward } from '@Mutate/matchUps/matchUpStatus/settleRederivedDoubleExits';
 import { matchUpHoldsBye } from '@Query/drawDefinition/getByeCrossings';
+import { currentSideReceipts } from '@Query/matchUps/exitReceiptSides';
 import { getAllDrawMatchUps } from '@Query/matchUps/drawMatchUps';
 import { getMatchUpsMap } from '@Query/matchUps/getMatchUpsMap';
 import { isAnyExit, isExit } from '@Validators/isExit';
@@ -9,9 +9,10 @@ import { settleUnlessIdle } from './indexPrecheck';
 
 // constants and types
 import type { DrawDefinition, Event, MatchUp, Tournament } from '@Types/tournamentTypes';
+import { BYE, TO_BE_PLAYED } from '@Constants/matchUpStatusConstants';
 import type { MatchUpsMap, ResultType } from '@Types/factoryTypes';
-import { BYE } from '@Constants/matchUpStatusConstants';
 import type { HydratedMatchUp } from '@Types/hydrated';
+import { SUCCESS } from '@Constants/resultConstants';
 
 /**
  * AN EXIT CARRIED PAST A LATE BYE IS WRITTEN WHERE THE CARRIER LANDS: a propagated exit encountering a BYE is
@@ -197,4 +198,74 @@ function byeLeftByAHolder({
     const [first] = exitReceiptSides(receipts);
     return !!first && isExit(receipts?.[first]?.matchUpStatus);
   });
+}
+
+/** The winner link can seat the carrier only after the ordinary late-BYE pass has run.
+ * Walk their BYEs back to the last receipt, then use the same forward path as an exit entered last. */
+export function carryAcrossByeLink({
+  inContextDrawMatchUps,
+  tournamentRecord,
+  drawDefinition,
+  matchUpsMap,
+  participantId,
+  target,
+  feeder,
+  event,
+}: {
+  inContextDrawMatchUps: HydratedMatchUp[];
+  tournamentRecord?: Tournament;
+  drawDefinition: DrawDefinition;
+  matchUpsMap: MatchUpsMap;
+  participantId?: string;
+  target: HydratedMatchUp;
+  feeder: HydratedMatchUp;
+  event?: Event;
+}): ResultType | undefined {
+  if (!participantId || target.matchUpStatus !== TO_BE_PLAYED || target.winningSide) return undefined;
+  const seen = new Set<string>();
+  let step: HydratedMatchUp | undefined = feeder;
+  while (step?.matchUpStatus === BYE && !seen.has(step.matchUpId)) {
+    const id: string = step.matchUpId;
+    seen.add(id);
+    const side = step.sides?.find((s) => s.participantId === participantId)?.sideNumber;
+    if (!side || !step.sides?.some((s) => s.bye)) return undefined;
+    const stored = matchUpsMap.drawMatchUps.find((m) => m.matchUpId === id);
+    const entry = currentSideReceipts(stored, step, drawDefinition)?.[side];
+    const status = carriedExitStatus(entry);
+    if (status && entry?.sourceMatchUpId) {
+      const source = inContextDrawMatchUps.find((m) => m.matchUpId === entry.sourceMatchUpId);
+      // The winner and loser of the same exit have met again.
+      const winner = source?.sides?.find((s) => s.sideNumber === source.winningSide)?.participantId;
+      if (
+        !winner ||
+        !source?.winningSide ||
+        !isExit(source.matchUpStatus) ||
+        !source.sides?.some((s) => s.participantId === participantId && s.sideNumber !== source.winningSide) ||
+        !target.sides?.some((s) => s.participantId === winner)
+      )
+        return undefined;
+      const result = carryExitOnward({
+        context: {
+          sourceMatchUpStatus: status,
+          sourceWinningSide: source.winningSide,
+          sourceMatchUpId: source.matchUpId,
+          loserParticipantId: participantId,
+          loserMatchUp: stored,
+          matchUpsMap,
+        },
+        propagateExitStatus: true,
+        tournamentRecord,
+        drawDefinition,
+        event,
+      });
+      return result ?? SUCCESS;
+    }
+    step = inContextDrawMatchUps.find(
+      (m) =>
+        m.structureId === feeder.structureId &&
+        m.winnerMatchUpId === id &&
+        m.sides?.some((s) => s.participantId === participantId),
+    );
+  }
+  return undefined;
 }

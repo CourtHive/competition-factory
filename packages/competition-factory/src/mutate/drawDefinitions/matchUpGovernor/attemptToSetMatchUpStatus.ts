@@ -1,9 +1,10 @@
-import { placeRetalliedWinner } from '@Mutate/matchUps/drawPositions/placeRetalliedWinner';
 import { attemptToSetMatchUpStatusBYE } from '@Mutate/matchUps/matchUpStatus/attemptToSetMatchUpStatusBYE';
 import { doubleExitAdvancement } from '@Mutate/drawDefinitions/positionGovernor/doubleExitAdvancement';
 import { removeDirectedParticipants } from '@Mutate/matchUps/drawPositions/removeDirectedParticipants';
 import { isDirectingMatchUpStatus, isNonDirectingMatchUpStatus } from '@Query/matchUp/checkStatusType';
+import { placeRetalliedWinner } from '@Mutate/matchUps/drawPositions/placeRetalliedWinner';
 import { updateTieMatchUpScore } from '@Mutate/matchUps/score/updateTieMatchUpScore';
+import { isClearOutcome } from '@Query/matchUp/isClearOutcome';
 import { modifyMatchUpScore } from '@Mutate/matchUps/score/modifyMatchUpScore';
 import { isDoubleExit as isDoubleExitStatus } from '@Validators/isExit';
 import { decorateResult } from '@Functions/global/decorateResult';
@@ -11,8 +12,8 @@ import { pushGlobalLog } from '@Functions/global/globalLog';
 import { rereadTargets } from './rereadTargets';
 
 // constants and types
-import type { OutcomeContext } from '@Mutate/matchUps/matchUpStatus/setMatchUpState';
 import { BYE, CANCELLED, TO_BE_PLAYED, WALKOVER } from '@Constants/matchUpStatusConstants';
+import type { OutcomeContext } from '@Mutate/matchUps/matchUpStatus/setMatchUpState';
 import type { MatchUp, MatchUpStatusUnion } from '@Types/tournamentTypes';
 import type { HydratedMatchUp } from '@Types/hydrated';
 import { SUCCESS } from '@Constants/resultConstants';
@@ -221,7 +222,7 @@ function scoreModification(params: OutcomeContext) {
     if (result.error) return decorateResult({ result, stack });
   }
   const isCollectionMatchUp = Boolean(params.matchUp.collectionId);
-  const result = modifyMatchUpScore({ ...params, context: stack });
+  const result = modifyMatchUpScore({ ...params, ownStatusWrite: true, context: stack });
   // a failed line write is the answer: the dual is not retallied over it
   if (result.error) return decorateResult({ result, stack });
 
@@ -232,6 +233,7 @@ function scoreModification(params: OutcomeContext) {
     if (!matchUpTieId) return decorateResult({ result: { error: MISSING_MATCHUP_ID }, stack });
     const tieMatchUpResult = updateTieMatchUpScore({
       keepsDecision: params.keepsDualDecision,
+      clearsLine: isClearOutcome(params),
       tournamentRecord: params.tournamentRecord,
       appliedPolicies: params.appliedPolicies,
       matchUpId: matchUpTieId,

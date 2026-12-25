@@ -28,7 +28,7 @@ export function withFinishingOrder(ops: OutcomeOp[], drawDefinition?: DrawDefini
     return copies;
   };
 
-  return ops.flatMap((op): OutcomeOp[] => {
+  const ordered = ops.flatMap((op): OutcomeOp[] => {
     if (op.op !== 'setMatchUpResult') return [op];
     const lines = linesOf(op.matchUpId);
     const line = lines?.find((candidate) => candidate.matchUpId === op.matchUpId);
@@ -56,6 +56,9 @@ export function withFinishingOrder(ops: OutcomeOp[], drawDefinition?: DrawDefini
       ]),
     ];
   });
+  // Every original op is retained. If no line added an update, keep the array
+  // that owns the settlement fold so the same program is not simulated twice.
+  return ordered.length === ops.length ? ops : ordered;
 }
 
 function snapshot({ matchUpId, matchUpStatus, score, orderOfFinish, collectionId, collectionPosition }: Line): Line {

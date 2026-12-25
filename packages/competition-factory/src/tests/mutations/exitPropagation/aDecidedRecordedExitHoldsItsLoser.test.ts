@@ -6,7 +6,7 @@ import mocksEngine from '@Assemblies/engines/mock';
 import { afterEach, expect, it } from 'vitest';
 
 // constants
-import { CANNOT_CHANGE_WINNING_SIDE, INCOMPATIBLE_MATCHUP_STATUS } from '@Constants/errorConditionConstants';
+import { CANNOT_CHANGE_WINNING_SIDE, RESULTS_DOWNSTREAM } from '@Constants/errorConditionConstants';
 import { DEFAULTED, TO_BE_PLAYED, WALKOVER } from '@Constants/matchUpStatusConstants';
 import { topicConstants } from '@Constants/topicConstants';
 import {
@@ -34,7 +34,7 @@ import {
  *
  * Entered after the arrival, the same walkover holds `Main|1|4`: its winner change is refused
  * `ERR_UNCHANGED_CANNOT_CHANGE_WINNING_SIDE` (row 14 of the outcome pipeline) and its clear
- * `ERR_INCOMPATIBLE_MATCHUP_STATUS` (row 9). A recorded exit is a result a director entered, whichever order the
+ * `ERR_RESULTS_DOWNSTREAM` (row 10). A recorded exit is a result a director entered, whichever order the
  * opponent arrived in, so both orders now refuse alike, before any write (the predicate is `carriedHere` in
  * `isActiveDownstream`). `Main|1|3`, whose winner took the award and advanced, is held in both orders too. The opponent
  * may arrive by a played win or by an exit of their own.
@@ -103,6 +103,7 @@ function refused(propagateExitStatus: boolean, position: number[], outcome: any,
   const before = JSON.stringify(tournamentEngine.getTournament().tournamentRecord);
   const result = call(propagateExitStatus, position, outcome);
   expect(result.error?.code).toEqual(code);
+  if (outcome === CLEAR) expect(result.context?.blockingMatchUpId).toEqual(mainMatchUp(2, 2).matchUpId);
   expect(JSON.stringify(tournamentEngine.getTournament().tournamentRecord)).toEqual(before);
   expect(notices).toEqual([]);
 }
@@ -142,20 +143,15 @@ it.each(scenarios)(
   },
 );
 
-// An exit arrival that carries its loser into a consolation `Main|1|4`'s loser also feeds is awarded there to that
-// loser, so `Main|1|4` is not clearable on that account alone (`ERR_PROPAGATED_EXITS_DOWNSTREAM`, row 10)
-const clearable = scenarios.filter(
-  ({ drawType, propagateExitStatus, arrival }) =>
-    drawType === SINGLE_ELIMINATION || !propagateExitStatus || arrival === PLAYED,
-);
-
-it.each(clearable)(
+// The result entered in Main 2/2 holds both sources. Once removed, a
+// consolation award produced by the other feeder can be withdrawn too.
+it.each(scenarios)(
   "the walked-over participant's source is not cleared under it: $drawType $exitStatus propagate=$propagateExitStatus arrival=$arrival.matchUpStatus",
   (scenario) => {
     for (const record of [recordBeforeArrival, recordAfterArrival]) {
       const propagate = generate(scenario);
       record(propagate, scenario.exitStatus, scenario.arrival);
-      refused(propagate, [1, 4], CLEAR, INCOMPATIBLE_MATCHUP_STATUS.code);
+      refused(propagate, [1, 4], CLEAR, RESULTS_DOWNSTREAM.code);
 
       // the exit cleared first, its winner leaves the next round; then its loser's source clears too
       expect(call(propagate, [2, 2], CLEAR).success).toEqual(true);
@@ -173,7 +169,7 @@ it.each(scenarios)(
       const propagate = generate(scenario);
       record(propagate, scenario.exitStatus, scenario.arrival);
       refused(propagate, [1, 3], { winningSide: 2 }, CANNOT_CHANGE_WINNING_SIDE.code);
-      refused(propagate, [1, 3], CLEAR, INCOMPATIBLE_MATCHUP_STATUS.code);
+      refused(propagate, [1, 3], CLEAR, RESULTS_DOWNSTREAM.code);
     }
   },
 );

@@ -1,8 +1,9 @@
 import { clearOutcome, getDrawMatchUps, observeMutation } from '@Tests/testHarness/exitPropagation/transitions';
 import { prepareDraw, replay } from '@Tests/testHarness/exitPropagation/sweep';
+import * as recording from '@Mutate/matchUps/outcome/plan/recordedCall';
 import { POLICY_TYPE_PROGRESSION } from '@Constants/policyConstants';
 import { setSubscriptions } from '@Global/state/globalState';
-import { expect, it } from 'vitest';
+import { expect, it, vi } from 'vitest';
 
 // constants
 import { BYE, DEFAULTED, DOUBLE_DEFAULT, DOUBLE_WALKOVER, RETIRED, WALKOVER } from '@Constants/matchUpStatusConstants';
@@ -87,13 +88,17 @@ function playOff(steps: Step[], drawId: string) {
   expect(prepareDraw(CONFIG, drawId, POLICY_OFF)).toEqual(true);
   for (const step of steps) {
     const target = getDrawMatchUps(drawId).find((matchUp: any) => coordinate(matchUp) === coordinate(step));
+    const record = step === RELABEL ? vi.spyOn(recording, 'recordWholeCall') : undefined;
     const observed = observeMutation({
       propagateExitStatus: true,
       matchUpId: target.matchUpId,
       outcome: step.outcome,
       drawId,
     });
+    const recordings = record?.mock.calls.length;
+    record?.mockRestore();
     expect(observed.error).toBeUndefined();
+    if (step === RELABEL) expect(recordings).toBe(0);
   }
   const matchUp = getDrawMatchUps(drawId).find((candidate: any) => coordinate(candidate) === 'Play Off|1|1');
   return {

@@ -1,10 +1,9 @@
 import { expectPlayedParity, playCall, prepareCall } from '@Tests/testHarness/outcome/recordedCallHarness';
+import { storedRecord } from '@Tests/testHarness/outcome/objectGraph';
 import * as stateWriter from '@Mutate/matchUps/matchUpStatus/setMatchUpState';
 import { drawInvariants } from '@Tests/testHarness/outcome/drawInvariants';
 import * as replacement from '@Mutate/matchUps/outcome/plan/awardedWinner';
-import * as cascade from '@Mutate/matchUps/outcome/plan/recordedCascade';
 import * as recording from '@Mutate/matchUps/outcome/plan/recordedCall';
-import { storedRecord } from '@Tests/testHarness/outcome/objectGraph';
 import { setSubscriptions } from '@Global/state/globalState';
 import { afterEach, expect, it, vi } from 'vitest';
 import engine from '@Engines/syncEngine';
@@ -62,11 +61,24 @@ function prepare(scenario: Scenario, correction: Step) {
   return { drawId: 'd', matchUpId: findTarget(correction.target), outcome: correction.outcome, ...correction.params };
 }
 
-function check(scenario: Scenario, correction: Step = scenario.steps[0]) {
+function expectReopenedFinal(round: number) {
+  const expected = storedRecord();
+  const structures = expected.events![0].drawDefinitions![0].structures!;
+  for (const [name, level] of [
+    ['Main', round + 1],
+    ['Decider', 1],
+  ] as const) {
+    const structure = structures.find((s) => s.structureName === name);
+    if (!structure || !('matchUps' in structure)) throw Error('Expected ' + name);
+    const match = structure.matchUps!.find((m) => m.roundNumber === level && m.roundPosition === 1)!;
+    expect(Object.hasOwn(match, 'score')).toBe(false);
+  }
+}
+
+function check(scenario: Scenario, correction: Step = scenario.steps[0], reopenedRound?: number) {
   const call = prepareCall(() => prepare(scenario, correction));
   const writer = vi.spyOn(stateWriter, 'setMatchUpState');
   const whole = vi.spyOn(recording, 'recordWholeCall');
-  const nested = vi.spyOn(cascade, 'recordDoubleExitCascade');
   const held = vi.spyOn(replacement, 'liveWinnerAward').mockReturnValue(undefined);
   const old = playCall(call);
   held.mockRestore();
@@ -74,12 +86,13 @@ function check(scenario: Scenario, correction: Step = scenario.steps[0]) {
   expect(old.result.success).toBe(true);
   expect(writer).toHaveBeenCalled();
   expect(whole).toHaveReturnedWith(expect.anything());
+  if (reopenedRound) expectReopenedFinal(reopenedRound);
   vi.clearAllMocks();
   const actual = playCall(call);
   expect(drawInvariants(storedRecord(), call.prepared)).toEqual([]);
   expect(writer).not.toHaveBeenCalled();
   expect(whole).not.toHaveBeenCalled();
-  expect(nested).not.toHaveBeenCalled();
+  if (reopenedRound) expectReopenedFinal(reopenedRound);
   expectPlayedParity(ordered(actual), ordered(old));
 }
 
@@ -135,7 +148,7 @@ function decider(): Scenario {
 }
 
 it.each([1, 2])('reopens the Main final and the unused Decider when round %i gets a winner', (round) => {
-  check(decider(), { target: main(round, 2), outcome: win });
+  check(decider(), { target: main(round, 2), outcome: win }, round);
   const structure = storedRecord().events![0].drawDefinitions![0].structures!.find(
     (s) => s.structureName === 'Decider',
   );
@@ -159,7 +172,7 @@ it('leaves the new carried exit on the recording path when the Decider would reo
   expect(whole).toHaveReturnedWith(expect.anything());
 });
 
-it('leaves a second award at the carrier landing to the recording path', () => {
+it('plans a second award at the carrier landing', () => {
   const params = { propagateExitStatus: true, allowChangePropagation: false };
   const scenario: Scenario = {
     drawProfile: { drawType: MODIFIED_FEED_IN_CHAMPIONSHIP, drawSize: 8 },
@@ -176,7 +189,7 @@ it('leaves a second award at the carrier landing to the recording path', () => {
   const actual = playCall(call);
   expect(actual.result.success).toBe(true);
   expect(drawInvariants(storedRecord(), call.prepared)).toEqual([]);
-  expect(whole).toHaveReturnedWith(expect.anything());
+  expect(whole).not.toHaveBeenCalled();
 });
 
 const reopenedRelays = AWARDED_PRODUCED_RELAY.filter(

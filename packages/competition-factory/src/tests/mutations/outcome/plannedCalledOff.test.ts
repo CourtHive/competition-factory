@@ -1,5 +1,6 @@
 import { generateAndAttachLineUps } from '@Tests/testHarness/generateAndAttachLineUps';
 import { cleared, play, won } from '@Tests/testHarness/outcome/directionFixtures';
+import { savedExpectations } from '@Tests/testHarness/outcome/savedExpectations';
 import { afterAll, afterEach, describe, expect, it, vi } from 'vitest';
 import { tieFormats } from '@courthive/competition-catalogue';
 import { setSubscriptions } from '@Global/state/globalState';
@@ -30,9 +31,11 @@ import {
  * nobody on: the matchUp is written where it stands (`LOCAL_STATUSES`). So is a drawn result where no winner advances
  * (`entersDrawnResult`).
  *
- * Each scenario is played twice: planned, and with that plan withheld, so the call is read off the old writer's run on a
- * copy of the record. Both leave the same stored record and the same return. The old writer may stamp an entity it
- * writes and restores, so modification stamps are set aside, and notices are compared by the matchUps they name.
+ * Each scenario is played planned and compared with a saved expectation (`saved/plannedCalledOff.json`): the same
+ * stored record and the same return. The expectation was taken from the same scenario played with that plan withheld,
+ * so the call was read off the old writer's run on a copy of the record; that reference run is played only when the
+ * expectations are saved (`OUTCOME_SAVE_EXPECTATIONS=1`). The old writer may stamp an entity it writes and restores, so
+ * modification stamps are set aside, and notices are compared by the matchUps they name.
  */
 const planner = vi.hoisted(() => ({ withheld: false, recordings: 0, planned: 0 }));
 
@@ -76,6 +79,8 @@ function teamDraw({ drawProfile }: Scenario): Tournament | undefined {
   const drawn = JSON.stringify(drawProfile);
   const held = prepared.get(drawn);
   if (held) return held;
+  // the clock is fixed while the draw is made, so the record is the same on every run and can be compared when saved
+  setClock('2026-10-25T00:00:00.000Z');
   setSubscriptions({ subscriptions: {} });
   mocksEngine.generateTournamentRecord({
     drawProfiles: [{ ...drawProfile, drawId: 'd' }],
@@ -253,19 +258,32 @@ const TEAMS: [string, Scenario][] = [SINGLE_ELIMINATION, FEED_IN_CHAMPIONSHIP, R
 });
 
 const counts = { planned: 0, elsewhere: 0 };
+const saved = savedExpectations<{ recordings: number }>('plannedCalledOff');
+
+/** a run as it is compared: the returns, the stored record without its stamps, the set of matchUps its notices name */
+const observed = (run: ReturnType<typeof played>) => ({
+  results: run.results,
+  record: JSON.stringify(run.record),
+  notices: [...run.notices].sort(),
+});
 
 describe('a matchUp called off is planned as the old writer writes it', () => {
-  it.each([...SINGLES, ...DRAWN, ...TEAMS])('%s', (_, scenario) => {
-    const old = played(scenario, true);
+  it.each([...SINGLES, ...DRAWN, ...TEAMS])('%s', (label, scenario) => {
+    // the reference run, played only when the expectations are saved: the plan withheld, so the call is read off the
+    // old writer's run on a copy of the record
+    const expected = saved.expectation(label, () => {
+      const old = played(scenario, true);
+      expect(old.results.every((result: any) => result.success)).toEqual(true);
+      return { observed: observed(old), facts: { recordings: old.recordings } };
+    });
+    expect(expected).toBeDefined();
     const planned = played(scenario, false);
 
-    expect(old.results.every((result: any) => result.success)).toEqual(true);
-    expect(planned.results).toEqual(old.results);
-    expect(planned.record).toEqual(old.record);
-    expect(planned.notices).toEqual(old.notices);
+    expect(planned.results.every((result: any) => result.success)).toEqual(true);
+    expect(saved.differing(expected!, observed(planned))).toEqual([]);
 
     // the calls withheld are the ones no longer read off the old writer
-    if (planned.planned) expect(old.recordings - planned.recordings).toBeGreaterThanOrEqual(1);
+    if (planned.planned) expect(expected!.facts.recordings - planned.recordings).toBeGreaterThanOrEqual(1);
     counts[planned.planned ? 'planned' : 'elsewhere'] += 1;
   });
 
@@ -291,6 +309,7 @@ describe('a matchUp called off is planned as the old writer writes it', () => {
   });
 
   afterAll(() => {
+    saved.close();
     // CONTROL: every scenario reaches the plan
     expect(counts.planned).toBeGreaterThanOrEqual(650);
     expect(counts.elsewhere).toEqual(0);

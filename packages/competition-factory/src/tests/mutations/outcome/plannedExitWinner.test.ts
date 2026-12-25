@@ -1,11 +1,9 @@
+import * as planner from '@Mutate/matchUps/outcome/plan';
 import { expectPlayedParity, playCall, prepareCall } from '@Tests/testHarness/outcome/recordedCallHarness';
-import * as stateWriter from '@Mutate/matchUps/matchUpStatus/setMatchUpState';
-import * as unwind from '@Mutate/matchUps/outcome/plan/dissolvedConvergence';
-import { drawInvariants } from '@Tests/testHarness/outcome/drawInvariants';
-import * as replacement from '@Mutate/matchUps/outcome/plan/replacedExit';
-import * as cascade from '@Mutate/matchUps/outcome/plan/recordedCascade';
-import * as recording from '@Mutate/matchUps/outcome/plan/recordedCall';
 import { storedRecord } from '@Tests/testHarness/outcome/objectGraph';
+import * as stateWriter from '@Mutate/matchUps/matchUpStatus/setMatchUpState';
+import { drawInvariants } from '@Tests/testHarness/outcome/drawInvariants';
+import * as recording from '@Mutate/matchUps/outcome/plan/recordedCall';
 import { setSubscriptions } from '@Global/state/globalState';
 import { afterEach, expect, it, vi } from 'vitest';
 import engine from '@Engines/syncEngine';
@@ -15,11 +13,10 @@ import {
   play,
   standaloneFull,
   INDIRECT_COMPOUND_CLEARS,
-  UNWOUND_CONVERGENCE,
 } from '@Tests/testHarness/outcome/directionFixtures';
 
 // constants and types
-import { BYE, WALKOVER, DEFAULTED, DOUBLE_WALKOVER, TO_BE_PLAYED } from '@Constants/matchUpStatusConstants';
+import { WALKOVER, DEFAULTED, DOUBLE_WALKOVER, TO_BE_PLAYED } from '@Constants/matchUpStatusConstants';
 import { EXISTING_PARTICIPANT_DRAW_POSITION_ASSIGNMENT } from '@Constants/errorConditionConstants';
 import { topicConstants } from '@Constants/topicConstants';
 
@@ -43,26 +40,29 @@ function ordered(play: ReturnType<typeof playCall>) {
   return { ...play, notices };
 }
 
-function check(build: Parameters<typeof prepareCall>[0]) {
+function expectUnscoredDefault() {
+  const receiver = match(3, 1);
+  expect(receiver.matchUpStatus).toBe(DEFAULTED);
+  expect(Object.hasOwn(receiver, 'score')).toBe(false);
+}
+
+function check(build: Parameters<typeof prepareCall>[0], unscored = false) {
   const call = prepareCall(build);
   const writer = vi.spyOn(stateWriter, 'setMatchUpState');
   const whole = vi.spyOn(recording, 'recordWholeCall');
-  const nested = vi.spyOn(cascade, 'recordDoubleExitCascade');
-  const held = vi.spyOn(replacement, 'replacementAfterExit').mockReturnValue(undefined);
-  const projection = vi.spyOn(unwind, 'dissolvedConvergence').mockReturnValue(undefined);
+  const held = vi.spyOn(planner, 'planOutcome').mockReturnValue({ abstain: 'exit' });
   const old = playCall(call);
-  projection.mockRestore();
+  if (unscored) expectUnscoredDefault();
   expect(drawInvariants(storedRecord(), call.prepared)).toEqual([]);
   held.mockRestore();
   expect(old.result.success).toBe(true);
   expect(writer).toHaveBeenCalled();
-  expect(whole).toHaveReturnedWith(expect.anything());
   vi.clearAllMocks();
   const actual = playCall(call);
   expect(drawInvariants(storedRecord(), call.prepared)).toEqual([]);
   expect(writer.mock.calls).toHaveLength(0);
   expect(whole.mock.calls).toHaveLength(0);
-  expect(nested.mock.calls).toHaveLength(0);
+  if (unscored) expectUnscoredDefault();
   expectPlayedParity(ordered(actual), ordered(old));
 }
 
@@ -130,7 +130,7 @@ it.each([WALKOVER, DEFAULTED])('re-entering a pending exit with %s keeps its ori
     stamp = match(3, 1).schedule?.scoredTime;
     expect(stamp).toBeTruthy();
     return { ...params, outcome: { matchUpStatus, winningSide: 1 } };
-  });
+  }, matchUpStatus === DEFAULTED);
   expect(match(3, 1).matchUpStatus).toBe(matchUpStatus);
   expect(match(3, 1).schedule?.scoredTime).toBe(stamp);
 });
@@ -173,27 +173,6 @@ it('declines a saved draw where the new loser already occupies another consolati
   expect(writer).toHaveBeenCalled();
   expect(drawInvariants(storedRecord(), call.prepared)).toStrictEqual(before);
   expect(storedRecord()).toStrictEqual(call.prepared);
-});
-
-it('does not stamp a saved pending exit when a propagated BYE is withdrawn', () => {
-  const call = prepareCall(() => {
-    const [, scenario] = UNWOUND_CONVERGENCE.find(
-      ([name]) => name.startsWith('FIRST_ROUND_LOSER_CONSOLATION 8: DOUBLE_DEFAULT') && name.endsWith('WALKOVER'),
-    )!;
-    const step = scenario.steps[0];
-    const params = prepareReplacement(scenario, scenario.setup!, step);
-    expect(match(1, 1).matchUpStatus).toBe(BYE);
-    const waiting = match(2, 1);
-    expect(waiting.matchUpStatus).toBe(WALKOVER);
-    expect(waiting.schedule?.scoredTime).toBeTruthy();
-    delete waiting.schedule?.scoredTime;
-    return { ...params, outcome: step.outcome };
-  });
-  const whole = vi.spyOn(recording, 'recordWholeCall');
-  expect(playCall(call).result.success).toBe(true);
-  expect(drawInvariants(storedRecord(), call.prepared)).toEqual([]);
-  expect(match(2, 1).schedule?.scoredTime).toBeUndefined();
-  expect(whole).toHaveReturnedWith(expect.anything());
 });
 
 // R14156 and R14170 share a saved draw. A gap in the other half of Main

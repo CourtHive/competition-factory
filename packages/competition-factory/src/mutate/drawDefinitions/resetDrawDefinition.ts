@@ -5,6 +5,7 @@ import { clearSideExitProvenance } from '@Mutate/matchUps/matchUpStatus/sideExit
 import { modifyDrawEntriesNotice } from '@Mutate/notifications/entriesNotifications';
 import { getAllStructureMatchUps } from '@Query/matchUps/getAllStructureMatchUps';
 import { getDeclinedSeats } from '@Query/drawDefinition/positionActionRefusal';
+import { isRoundWinnerLink } from '@Helpers/drawTopology/linkTraversal';
 import { isLuckyBasedDraw } from '@Query/drawDefinition/isLuckyBasedDraw';
 import { removeExtension } from '@Mutate/extensions/removeExtension';
 import { getMatchUpsMap } from '@Query/matchUps/getMatchUpsMap';
@@ -93,6 +94,7 @@ export function resetDrawDefinition({
     resetStructureAssignments({ structure, isLuckyDraw, removeAssignments });
 
     resetStructureMatchUps({
+      resetsLinkedArrivals: true,
       removeScheduling,
       tournamentRecord,
       drawDefinition,
@@ -364,7 +366,58 @@ function getPlayedPositionsByTargetMatchUp(
   return playedPositions;
 }
 
+/**
+ * Add the drawPositions that reached a matchUp across a WINNER link from another structure.
+ *
+ * A structure that keeps its assignments through a reset receives a linked winner under the position
+ * they already hold in it: DOUBLE_ELIMINATION's Backdraw winner re-enters the Main final as the Main
+ * position they started from. That position was delivered by the source structure's results, and the
+ * reset clears them, so it goes with them. The in-structure feeders cannot say so when the participant
+ * left the structure before the round that feeds the linked one: their position is in no feeder there.
+ *
+ * So a position in a linked round is an arrival when it started in an earlier round of this structure
+ * and no feeder of the matchUp holds it. A position that first appears in the linked round is a slot
+ * the structure reserves for the link, and stays; its participant is the assignment's to keep or clear.
+ */
+function addLinkedArrivals({
+  removablePositions,
+  inContextMatchUps,
+  drawDefinition,
+  structure,
+}: {
+  removablePositions: Map<string, Set<number>>;
+  inContextMatchUps: MatchUp[];
+  drawDefinition: DrawDefinition;
+  structure: Structure;
+}) {
+  const linkedRounds = new Set(
+    (drawDefinition.links ?? [])
+      .filter(
+        (link) =>
+          isRoundWinnerLink(link, drawDefinition) &&
+          link.target.structureId === structure.structureId &&
+          link.source.structureId !== structure.structureId,
+      )
+      .map((link) => link.target.roundNumber),
+  );
+  if (!linkedRounds.size) return;
+
+  for (const matchUp of inContextMatchUps) {
+    const { matchUpId, roundNumber } = matchUp;
+    if (!roundNumber || roundNumber <= 1 || !linkedRounds.has(roundNumber)) continue;
+    const held = (candidates: MatchUp[]) => new Set(candidates.flatMap((candidate) => candidate.drawPositions ?? []));
+    const fedBy = held(inContextMatchUps.filter((candidate) => candidate.winnerMatchUpId === matchUpId));
+    const startedEarlier = held(inContextMatchUps.filter((candidate) => (candidate.roundNumber ?? 0) < roundNumber));
+    for (const drawPosition of matchUp.drawPositions ?? []) {
+      if (typeof drawPosition !== 'number' || fedBy.has(drawPosition) || !startedEarlier.has(drawPosition)) continue;
+      const arrivals = removablePositions.get(matchUpId) ?? new Set<number>();
+      removablePositions.set(matchUpId, arrivals.add(drawPosition));
+    }
+  }
+}
+
 export function resetStructureMatchUps({
+  resetsLinkedArrivals,
   removeScheduling,
   tournamentRecord,
   removeAssignments,
@@ -376,6 +429,7 @@ export function resetStructureMatchUps({
   event,
 }: {
   getRawMatchUp: (matchUpId: string) => MatchUp | undefined;
+  resetsLinkedArrivals?: boolean;
   removeAssignments?: boolean;
   tournamentRecord?: Tournament;
   drawDefinition: DrawDefinition;
@@ -393,6 +447,9 @@ export function resetStructureMatchUps({
   });
 
   const playedPositions = getPlayedPositionsByTargetMatchUp(structure, inContextMatchUps);
+  // only when every structure is reset: a single structure's reset leaves the source structure's results standing
+  if (resetsLinkedArrivals)
+    addLinkedArrivals({ removablePositions: playedPositions, inContextMatchUps, drawDefinition, structure });
 
   for (const inContextMatchUp of inContextMatchUps) {
     const { matchUpId, roundNumber } = inContextMatchUp;
@@ -476,9 +533,10 @@ function resetMatchUpScore({
 
   if (!roundNumber || roundNumber <= 1 || isRoundRobin || !matchUp.drawPositions?.length) return;
 
-  // Remove ONLY the positions a played feeder delivered. Anything else in this matchUp got here
-  // without a match being played — a BYE advancement, or a slot reserved by a feed link — and reset
-  // undoes RESULTS, so it must survive. See `getPlayedPositionsByTargetMatchUp` for how the two are
+  // Remove ONLY the positions a played feeder delivered, here or across a WINNER link from another
+  // structure (`addLinkedArrivals`). Anything else in this matchUp got here without a match being
+  // played — a BYE advancement, or a slot reserved by a feed link — and reset undoes RESULTS, so it
+  // must survive. See `getPlayedPositionsByTargetMatchUp` for how the two are
   // told apart, and why this is not the `participantFed` test it replaces.
   //
   // Removal, not substitution: preserves ascending order. See `getOrderedDrawPositions`. Settled

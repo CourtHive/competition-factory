@@ -30,6 +30,7 @@ import {
   SINGLE_ELIMINATION,
 } from '@Constants/drawDefinitionConstants';
 import {
+  BYE,
   DEFAULTED,
   DOUBLE_DEFAULT,
   DOUBLE_WALKOVER,
@@ -143,6 +144,7 @@ function play(prepared: Tournament, calls: Call[], queued = false) {
     // the stored record and the results object for object: a result can hold objects of the record
     graph: storedGraph(queued ? undefined : returned),
     results: canonicalJson(returned),
+    succeeded: !!returned[0]?.success,
     v1Writes: v1Writes.count,
     asked: recorder.asked,
     made: recorder.made,
@@ -151,11 +153,8 @@ function play(prepared: Tournament, calls: Call[], queued = false) {
 }
 
 describe('a recorded line tells the ledger of its own stamp', () => {
-  // The first call clears the dual's only line result: the planners abstain (`team`: the dual is left holding no
-  // result), and the call is recorded, the line and its dual each by an op of its own. The second call, in the same
-  // engine call, scores that line again: a stamp is once per entity per engine call, so the line keeps the stamp the
-  // first call gave it. A dual's op that carried its lines with it stamped the line unseen, and the line was stamped
-  // twice
+  // The first call clears the dual's only line result and returns the dual to unplayed. The second, in the same engine
+  // call, scores that line again: a stamp is once per entity per engine call, so the line keeps the first one.
   it('one engine call writing a line twice stamps it once', () => {
     generate({ drawSize: 4, drawType: SINGLE_ELIMINATION, tieFormat: resolveTieFormat(USTA_COLLEGE) });
     const line = singles(duals()[0])[0];
@@ -171,8 +170,7 @@ describe('a recorded line tells the ledger of its own stamp', () => {
     expect(JSON.parse(v1.results)[0].results.map((result: any) => result.success)).toEqual([true, true]);
     {
       const actual = play(prepared, calls, true);
-      // the clear is recorded; the line's first result is one the planners write
-      expect([actual.asked, actual.made]).toEqual([1, 1]);
+      expect([actual.asked, actual.made]).toEqual([0, 0]);
       expect(actual.v1Writes).toEqual(0);
       expect(actual.results).toEqual(v1.results);
       expect(actual.record).toEqual(v1.record);
@@ -320,12 +318,8 @@ describe("a TEAM call v1 refuses on the copy is not recorded, and is v1's", () =
   });
 });
 
-/**
- * A line's double exit names no winner, so it is never routed `line-score`. On a dual decided by its own call (an exit,
- * or a winner alone) the lines then project no winner, and the dual keeps its winner (class 4): v1
- * writes the line and leaves the dual, and what it directed, as they stand. The planners abstain (`team`); the call is
- * recorded whole. (Before this rule v1 took the dual's winner back out of the next dual and tallied it in progress.)
- */
+// Keep the historical corpus title. Both exits now take the native
+// line path. The dual keeps its own winner and everything that winner earned.
 describe("a line's double exit on a dual decided by its own call is recorded, and the dual keeps its winner", () => {
   const nextDual = (record: string, matchUpId: string) =>
     JSON.parse(record).events[0].drawDefinitions[0].structures[0].matchUps.find(
@@ -349,8 +343,7 @@ describe("a line's double exit on a dual decided by its own call is recorded, an
     expect(JSON.parse(v1.results)[0].success).toEqual(true);
     {
       const actual = play(prepared, calls);
-      expect([actual.asked, actual.made]).toEqual([1, 1]);
-      expect(actual.v1Writes).toEqual(0);
+      expect([actual.asked, actual.made, actual.v1Writes]).toEqual([0, 0, 0]);
       expect(actual.results).toEqual(v1.results);
       expect(actual.record).toEqual(v1.record);
       expect(actual.notices).toEqual(v1.notices);
@@ -379,7 +372,7 @@ describe("a line's double exit on a dual decided by its own call is recorded, an
     expect((nextDual(v1.record, fourth.winnerMatchUpId).drawPositions ?? []).filter(Boolean).length).toEqual(1);
     {
       const actual = play(prepared, calls);
-      expect([actual.asked, actual.made]).toEqual([1, 1]);
+      expect([actual.asked, actual.made, actual.v1Writes]).toEqual([0, 0, 0]);
       expect(actual.results).toEqual(v1.results);
       expect(actual.record).toEqual(v1.record);
       expect(actual.notices).toEqual(v1.notices);
@@ -390,11 +383,9 @@ describe("a line's double exit on a dual decided by its own call is recorded, an
 
 /**
  * A SEEDED WALK. Calls on duals and on lines, one after another: scores, bare winners, clears, single and double
- * exits, retirements, auto-calc switched off and on, exits carried or not. Each call is played from the record v1
- * leaves before it, under v1 and under v2. Wherever a recording was asked for (the planners abstained, or planned ops
- * that leave settle work), v2 leaves what v1 leaves: the stored record object for object (which objects are one object,
- * a dual's sides and line-ups, its lines, the draw's line-ups among them), the result, with the objects of the record
- * it holds, and the notices. A call the planners write whole is not this file's.
+ * exits, retirements, auto-calc switched off and on, exits carried or not. Each call is played twice from the same
+ * stored record. Compare the results, notices and stored object graph on every call that asks for a recording.
+ * Keep comparing lines under manual scoring when the planner takes them directly.
  */
 const WALKS: [string, Record<string, unknown>, number][] = [
   ['SINGLE_ELIMINATION 8, USTA_COLLEGE', { drawSize: 8, tieFormat: resolveTieFormat(USTA_COLLEGE) }, 1],
@@ -431,7 +422,7 @@ const WALKS: [string, Record<string, unknown>, number][] = [
 const CLEARED = { matchUpStatus: TO_BE_PLAYED, score: { scoreStringSide1: '', scoreStringSide2: '' } };
 
 /** the walk's next call, on the draw as it stands */
-function nextCall(random: () => number): Call {
+function nextCall(random: () => number): Call & { manualLine?: boolean; byeClear?: boolean } {
   const pick = <T>(items: T[]) => items[Math.floor(random() * items.length)];
   const side = pick([1, 2]);
   const all = duals();
@@ -448,7 +439,9 @@ function nextCall(random: () => number): Call {
   ];
   if (random() < 0.55) {
     const outcome = pick([won(side), won(side), won(side), won(side), { winningSide: side }, CLEARED, ...exits]);
-    return { matchUpId: pick<any>(dual.tieMatchUps).matchUpId, outcome, params: carried };
+    const manualLine = !!(dual.disableAutoCalc ?? dual._disableAutoCalc);
+    const byeClear = dual.matchUpStatus === BYE && outcome === CLEARED;
+    return { matchUpId: pick<any>(dual.tieMatchUps).matchUpId, outcome, params: carried, manualLine, byeClear };
   }
   const outcome = pick([
     { winningSide: side },
@@ -465,41 +458,45 @@ function nextCall(random: () => number): Call {
     { enableAutoCalc: true },
     { allowChangePropagation: true },
   ]);
-  return { matchUpId: dual.matchUpId, outcome, params: { ...carried, ...flags } };
+  const byeClear = dual.matchUpStatus === BYE && 'matchUpStatus' in outcome && outcome.matchUpStatus === TO_BE_PLAYED;
+  return { matchUpId: dual.matchUpId, outcome, params: { ...carried, ...flags }, byeClear };
 }
 
-// A walk is 160 engine calls, each played twice: about 4s alone, and 16-31s under CI's coverage instrumentation, where
+// Each walk is played twice per step: about 4s alone, and 16-31s under CI's coverage instrumentation, where
 // the default 30s limit timed one out with nothing wrong. The walk's length is what it tests; its limit is set to fit.
 const WALK_TIMEOUT = 120_000;
 
-describe("along a seeded walk of a TEAM draw, a call a recording is asked for leaves what v1's write leaves", () => {
+describe('recorded calls and manual lines agree on a seeded walk of a TEAM draw', () => {
   it.each(WALKS)('%s', { timeout: WALK_TIMEOUT }, (_label, drawProfile, seed) => {
     generate(drawProfile, { nonRandom: seed });
     const random = createSeededRandom(seed);
     let record = stored();
-    const total = { asked: 0, made: 0, owned: 0 };
-    // 160 steps (was 120): a dual's exit awarded to its present team against a claimed empty seat is now refused
-    // (option D), which shortened the DOUBLE_ELIMINATION 8 walk to 19 recordings made, under its floor of 20
-    for (let step = 0; step < 160; step++) {
+    const total = { native: 0, made: 0, owned: 0 };
+    // Most line tallies are planned now. Longer walks still meet twenty calls that are not.
+    const steps = 320;
+    for (let step = 0; step < steps; step++) {
       tournamentEngine.setState(structuredClone(record));
       const call = nextCall(random);
       const v1 = play(record, [call]);
       const next = stored();
       const v2 = play(record, [call]);
       record = next;
-      if (!v2.asked) continue;
+      if (!v2.asked && !call.manualLine && !call.byeClear) continue;
       const context = `step ${step}: ${JSON.stringify(call)}`;
       expect(v2.results, context).toEqual(v1.results);
       expect(v2.record, context).toEqual(v1.record);
       expect(v2.notices, context).toEqual(v1.notices);
       expect(v2.graph, context).toEqual(v1.graph);
-      total.asked += 1;
+      if (!v2.asked && v2.succeeded) {
+        expect(v2.v1Writes, context).toEqual(0);
+        total.native += 1;
+      }
       total.made += v2.made;
       if (v2.made && !v2.v1Writes) total.owned += 1;
     }
-    // the walk reaches what it is for: recordings asked for, made, and applied with v1 not asked
-    expect(total.made).toBeGreaterThanOrEqual(20);
-    expect(total.owned).toBeGreaterThanOrEqual(20);
+    // Keep checking the manual lines and BYE clears after they move off the recorder.
+    expect(total.made + total.native).toBeGreaterThanOrEqual(20);
+    expect(total.owned + total.native).toBeGreaterThanOrEqual(20);
   });
 });
 

@@ -1,16 +1,21 @@
-import { expectPlayedParity, playCall, prepareCall } from '@Tests/testHarness/outcome/recordedCallHarness';
+import { savedExpectations } from '@Tests/testHarness/outcome/savedExpectations';
 import { matchUpsOf, positionAssignmentsOf } from '@Helpers/drawTopology/structureMembers';
 import * as stateWriter from '@Mutate/matchUps/matchUpStatus/setMatchUpState';
 import { drawInvariants } from '@Tests/testHarness/outcome/drawInvariants';
-import * as cascade from '@Mutate/matchUps/outcome/plan/recordedCascade';
 import * as recording from '@Mutate/matchUps/outcome/plan/recordedCall';
 import { prepareDraw } from '@Tests/testHarness/exitPropagation/sweep';
 import { storedRecord } from '@Tests/testHarness/outcome/objectGraph';
 import * as unwind from '@Mutate/matchUps/outcome/plan/unwindPath';
 import { setSubscriptions } from '@Global/state/globalState';
-import { afterEach, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, expect, it, vi } from 'vitest';
 import engine from '@Engines/syncEngine';
 import { setClock } from '@Tools/clock';
+import {
+  expectStackParity,
+  playCall,
+  playedObserved,
+  prepareCall,
+} from '@Tests/testHarness/outcome/recordedCallHarness';
 
 // constants and types
 import { POLICY_TYPE_PROGRESSION } from '@Constants/policyConstants';
@@ -77,6 +82,14 @@ function enter(...args: Parameters<typeof step>) {
   expect(drawInvariants(storedRecord(), before)).toEqual([]);
 }
 
+// Each planned call is compared with a saved expectation (`saved/plannedRetractedExit.json`), taken from the same call read off the old
+// writer's run with the planner withheld. That reference run is played only when the expectations are saved
+// (`OUTCOME_SAVE_EXPECTATIONS=1`). Beside the digests: whether the reference's stack was an array.
+const expectations = savedExpectations<{ arrayStack?: boolean }>('plannedRetractedExit');
+afterAll(() => expectations.close());
+/** the label a call's saved expectation is kept under: the test it is played in */
+const scenarioLabel = () => expect.getState().currentTestName ?? '';
+
 // Compare every payload and its multiplicity. Keyed notices may arrive in a different order.
 // A matchUp's announcing writer and the first structure on a draw notice depend on that order.
 function ordered(play: ReturnType<typeof playCall>) {
@@ -97,21 +110,26 @@ function check(build: Parameters<typeof prepareCall>[0]) {
   const call = prepareCall(build);
   const writer = vi.spyOn(stateWriter, 'setMatchUpState');
   const whole = vi.spyOn(recording, 'recordWholeCall');
-  const nested = vi.spyOn(cascade, 'recordDoubleExitCascade');
-  const held = vi.spyOn(unwind, 'unwoundPath').mockReturnValue(undefined);
-  const old = playCall(call);
-  expect(drawInvariants(storedRecord(), call.prepared)).toEqual([]);
-  held.mockRestore();
-  expect(old.result.success).toBe(true);
-  expect(writer).toHaveBeenCalled();
-  expect(whole).toHaveReturnedWith(expect.anything());
+  // the reference run, played only when the expectations are saved: the unwound path withheld, so the call is read
+  // off the old writer's run on a copy of the record
+  const expected = expectations.expectation(scenarioLabel(), () => {
+    const held = vi.spyOn(unwind, 'unwoundPath').mockReturnValue(undefined);
+    const old = playCall(call);
+    expect(drawInvariants(storedRecord(), call.prepared)).toEqual([]);
+    held.mockRestore();
+    expect(old.result.success).toBe(true);
+    expect(writer).toHaveBeenCalled();
+    expect(whole).toHaveReturnedWith(expect.anything());
+    return { observed: playedObserved(ordered(old)), facts: old.arrayStack ? { arrayStack: true } : {} };
+  });
+  expect(expected).toBeDefined();
   vi.clearAllMocks();
   const actual = playCall(call);
   expect(drawInvariants(storedRecord(), call.prepared)).toEqual([]);
   expect(writer).not.toHaveBeenCalled();
   expect(whole).not.toHaveBeenCalled();
-  expect(nested).not.toHaveBeenCalled();
-  expectPlayedParity(ordered(actual), ordered(old));
+  expectStackParity(actual, expected!.facts);
+  expect(expectations.differing(expected!, playedObserved(ordered(actual)))).toEqual([]);
 }
 
 it.each([FIRST_MATCH_LOSER_CONSOLATION, FIRST_ROUND_LOSER_CONSOLATION, FEED_IN_CHAMPIONSHIP_TO_SF, COMPASS])(
@@ -191,7 +209,7 @@ it('replaces the pending double exit while the other produced exit still waits',
   expect(at(1, 2, 'Consolation').matchUpStatus).toBe(DEFAULTED);
   expect(at(2, 2).matchUpStatus).toBe(DEFAULTED);
 });
-it('records a second BYE after a relayed exit meets another exit', () => {
+it('preserves a second BYE after a relayed exit meets another exit', () => {
   const call = prepareCall(() => {
     setup(FEED_IN_CHAMPIONSHIP, 8, false);
     enter(1, 1, { winningSide: 2 });
@@ -209,7 +227,7 @@ it('records a second BYE after a relayed exit meets another exit', () => {
   expect(playCall(call).result.success).toBe(true);
   expect(drawInvariants(storedRecord(), call.prepared)).toEqual([]);
   expect(at(4, 1, 'Consolation').matchUpStatus).toBe(BYE);
-  expect(whole).toHaveReturnedWith(expect.anything());
+  expect(whole).not.toHaveBeenCalled();
 });
 
 it('withdraws the finalist when a semifinal with no stored winner link reopens', () => {

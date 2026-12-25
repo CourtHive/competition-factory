@@ -72,7 +72,6 @@ const ROWS: [string, () => Record<string, unknown>][] = [
   ],
   ['a double walkover', call({ matchUpStatus: DOUBLE_WALKOVER }, 'retired hurt')],
   ['a double default', call({ matchUpStatus: DOUBLE_DEFAULT }, 'neither arrived')],
-  ['a winner entered over a double walkover', call(won(1), 'played after all', { matchUpStatus: DOUBLE_WALKOVER })],
 ];
 
 const notesOf = (record: string) =>

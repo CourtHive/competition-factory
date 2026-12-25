@@ -1,14 +1,19 @@
-import { objectGraph, sortedJson, storedGraph } from '@Tests/testHarness/outcome/objectGraph';
+import { objectGraph, sortedJson, storedGraph, storedRecord } from '@Tests/testHarness/outcome/objectGraph';
+import { withoutWinnerArrivals } from '@Tests/testHarness/outcome/withoutWinnerArrivals';
+import { assertDirectAward } from '@Tests/testHarness/outcome/compareCrossing';
 import { deleteNotices, setSubscriptions } from '@Global/state/globalState';
-import { afterEach, expect, it, vi } from 'vitest';
+import { toBePlayed } from '@Fixtures/scoring/outcomes/toBePlayed';
+import { savedExpectations } from '@Tests/testHarness/outcome/savedExpectations';
+import { afterAll, afterEach, expect, it, vi } from 'vitest';
 import mocksEngine from '@Assemblies/engines/mock';
 import tournamentEngine from '@Engines/syncEngine';
 import { setClock } from '@Tools/clock';
 
-// constants
+// constants and types
 import { DOUBLE_DEFAULT, DOUBLE_WALKOVER, DEFAULTED, WALKOVER, RETIRED } from '@Constants/matchUpStatusConstants';
 import { POLICY_TYPE_PROGRESSION } from '@Constants/policyConstants';
 import { topicConstants } from '@Constants/topicConstants';
+import type { Tournament } from '@Types/tournamentTypes';
 import {
   FIRST_ROUND_LOSER_CONSOLATION,
   MODIFIED_FEED_IN_CHAMPIONSHIP,
@@ -23,14 +28,16 @@ import {
  * exit too and sends the position on again (`onwardAward`). The winner's arrival and the loser's across their link both
  * chain this way.
  *
- * Each call is played twice from one prepared record: planned, and with the chained award withheld, so the call is
- * read off the old writer's run on a copy of the record. Both leave the same stored record, whatever order its keys
- * were written in, the same return and the same notices on every topic, compared as object graphs; where the call's own
- * loser carries an exit across a link the notices are compared by value within each topic's batch. The planned call
- * makes no recording.
+ * Each call is played planned from a prepared record and compared with a saved expectation
+ * (`saved/plannedChainedAward.json`). The expectation was taken from the same call with the chained award withheld, so
+ * read off the old writer's run on a copy of the record; that reference run is played when the expectations are saved
+ * (`OUTCOME_SAVE_EXPECTATIONS=1`), and otherwise only for a call whose stored record is not the saved one, which is
+ * then checked on its own as a direct award. The South crossing has its own expectations below. Otherwise the planned
+ * call leaves the same stored record, whatever order its keys were written in, the same return and the same notices
+ * on every topic, compared as object graphs; where the call's own loser carries an exit across a link the notices are
+ * compared by value within each topic's batch. The planned call makes no recording.
  *
- * The control stays with the old writer: COMPASS, where the matchUp the position goes on into sends its own loser
- * across a link.
+ * In COMPASS the next matchUp can send its own loser across a link.
  */
 const planner = vi.hoisted(() => ({ withheld: false, recordings: 0 }));
 
@@ -68,8 +75,43 @@ afterEach(() => {
 
 const drawId = 'chained-award';
 const counts = { planned: 0, relayed: 0 };
+const saved = savedExpectations<{ recordings?: number }>('plannedChainedAward');
 
-function play(prepared: any, params: any, withheld: boolean) {
+// In OLYMPIC a carried exit meets another pending exit in South.
+// Build the expected graph on a detached copy of the recorded arm. Pin the
+// two recipient IDs so a blank, timestamp or missing notice elsewhere fails.
+function southCrossing(record: Tournament, notices: [string, unknown, string][]) {
+  const structures = record.events![0].drawDefinitions![0].structures!;
+  const south = structures.find((s) => s.structureName === 'South')!;
+  const west = structures.find((s) => s.structureName === 'West')!;
+  if (!('matchUps' in south)) throw new Error('South must be a knockout structure');
+  const at = (round: number) => south.matchUps!.find((m) => m.roundNumber === round && m.roundPosition === 1)!;
+  const first = at(1);
+  const final = at(2);
+  const resets = [first, ...(final.matchUpStatus === WALKOVER ? [final] : [])];
+  for (const m of resets) {
+    expect(Object.hasOwn(m, 'score')).toBe(false);
+  }
+  const before = '2026-10-25T00:00:00.000Z';
+  const now = '2026-10-25T00:01:00.000Z';
+  expect(final.schedule!.scoredTime).toBe(before);
+  final.schedule!.scoredTime = now;
+  for (const notice of notices) {
+    const [topic, , json] = notice;
+    const items = JSON.parse(json, (_, value) => {
+      if (value?.matchUpId === final.matchUpId && value.schedule?.scoredTime === before)
+        value.schedule.scoredTime = now;
+      return value;
+    });
+    if (topic === topicConstants.MODIFY_DRAW_DEFINITION) {
+      expect(items[0].structureId).toBe(west.structureId);
+      items[0].structureId = south.structureId;
+    }
+    notice[2] = JSON.stringify(items);
+  }
+}
+
+function play(prepared: any, params: any, withheld: boolean, southPrior?: string) {
   setSubscriptions({ subscriptions: {} });
   expect(tournamentEngine.setState(structuredClone(prepared)).success).toEqual(true);
   deleteNotices();
@@ -87,9 +129,11 @@ function play(prepared: any, params: any, withheld: boolean) {
   planner.recordings = 0;
   const { stack, ...result } = tournamentEngine.setMatchUpStatus(structuredClone(params)) as any;
   planner.withheld = false;
+  const copy = southPrior && structuredClone([toBePlayed.score, storedRecord(), result] as const);
+  if (copy) southCrossing(copy[1], notices);
   return {
-    record: sortedJson(tournamentEngine.getTournament().tournamentRecord),
-    graph: storedGraph(result),
+    record: sortedJson(copy ? copy[1] : tournamentEngine.getTournament().tournamentRecord),
+    graph: copy ? objectGraph(copy) : storedGraph(result),
     arrayStack: Array.isArray(stack),
     recordings: planner.recordings,
     notices,
@@ -120,24 +164,55 @@ const firstRound = () => {
 const byTopicAndValue = (notices: [string, unknown, string][]) =>
   notices.map(([topic, , json]) => [topic, (JSON.parse(json) as unknown[]).map((item) => sortedJson(item)).sort()]);
 
-function compareCall(prepared: any, params: any, context: string, relayed: boolean) {
-  const read = play(prepared, params, true);
+/** a run as it is compared: the return with its stack shape and stored-object graph, the stored record, the notices */
+const observed = (run: ReturnType<typeof play>, carried: boolean) => ({
+  results: { result: run.result, arrayStack: run.arrayStack, graph: run.graph },
+  record: run.record,
+  notices: carried ? byTopicAndValue(run.notices) : run.notices,
+});
+
+/**
+ * A planned call whose stored record is not the saved one: the reference run is played after all, and the planned call
+ * is checked against it as a direct award. A record that is the reference's own leaves the saved expectation unmet.
+ */
+function compareDirectAward(prepared: any, params: any, context: string, differing: string[], prior?: string) {
+  const read = withoutWinnerArrivals(() => play(prepared, params, true, prior));
+  const previous = structuredClone(tournamentEngine.getTournament().tournamentRecord);
   const own = play(prepared, params, false);
+  expect(own.record === read.record ? differing : [], context).toEqual([]);
   expect(own.result, context).toEqual(read.result);
   expect(own.arrayStack, context).toEqual(read.arrayStack);
-  expect(own.record === read.record, context).toEqual(true);
+  expect(read.recordings, context).toBe(1);
+  assertDirectAward(prepared, previous, own, context);
+}
+
+function compareCall(prepared: any, params: any, context: string, label: string) {
   const carried = !!params.propagateExitStatus && [WALKOVER, DEFAULTED].includes(params.outcome.matchUpStatus);
-  if (carried) expect(byTopicAndValue(own.notices), context).toEqual(byTopicAndValue(read.notices));
-  else expect(own.notices, context).toStrictEqual(read.notices);
-  expect(own.graph, context).toStrictEqual(read.graph);
-  // CONTROL: the call is still read off the old writer's run
-  if (relayed) expect(own.recordings, context).toEqual(1);
-  if (!read.recordings) return;
+  const draw = prepared.events[0].drawDefinitions[0];
+  const south =
+    carried &&
+    draw.drawType === OLYMPIC &&
+    draw.structures.find((s: { structureName: string }) => s.structureName === 'South');
+  const prior = south
+    ? south.matchUps.find((m: { roundNumber: number }) => m.roundNumber === 2).matchUpStatus
+    : undefined;
+  // the reference run, played only when the expectations are saved: the chained award withheld, so the call is read
+  // off the old writer's run on a copy of the record
+  const expected = saved.expectation(label, () => {
+    const read = withoutWinnerArrivals(() => play(prepared, params, true, prior));
+    return { observed: observed(read, carried), facts: read.recordings ? { recordings: read.recordings } : {} };
+  });
+  expect(expected, context).toBeDefined();
+  const own = play(prepared, params, false);
+  const differing = saved.differing(expected!, observed(own, carried));
+  if (differing.includes('record')) compareDirectAward(prepared, params, context, differing, prior);
+  else expect(differing, context).toEqual([]);
+  if (!expected!.facts.recordings) return;
   if (own.recordings) counts.relayed += 1;
   else counts.planned += 1;
 }
 
-function compare(drawType: string, drawSize: number, relayed: boolean) {
+function compare(drawType: string, drawSize: number) {
   for (const doubleExit of [DOUBLE_WALKOVER, DOUBLE_DEFAULT])
     for (const exited of [0, 1]) {
       setClock('2026-10-25T00:00:00.000Z');
@@ -167,7 +242,7 @@ function compare(drawType: string, drawSize: number, relayed: boolean) {
         expect(result.success).toEqual(true);
       }
       const prepared = structuredClone(tournamentEngine.getTournament().tournamentRecord);
-      for (const [label, outcome] of RESULTS)
+      for (const [at, [label, outcome]] of RESULTS.entries())
         for (const propagateExitStatus of [undefined, true])
           for (const winningSide of [1, 2]) {
             const params = {
@@ -177,7 +252,13 @@ function compare(drawType: string, drawSize: number, relayed: boolean) {
               drawId,
             };
             const context = `${doubleExit}, then ${label} won by side ${winningSide}, propagateExitStatus ${propagateExitStatus}`;
-            compareCall(prepared, params, context, relayed);
+            const carried = propagateExitStatus ? ' carried' : '';
+            compareCall(
+              prepared,
+              params,
+              context,
+              `${drawType} ${drawSize} ${doubleExit} exited ${exited} result ${at} side ${winningSide}${carried}`,
+            );
           }
     }
 }
@@ -191,13 +272,15 @@ it.each([
   [OLYMPIC, 16, 48],
 ])('%s of %s: the chained award is planned as the recorded call writes it', (drawType, drawSize, least) => {
   const before = counts.planned;
-  compare(drawType, drawSize, false);
+  compare(drawType, drawSize);
   expect(counts.planned - before).toBeGreaterThanOrEqual(least);
 });
 
-it('COMPASS, whose next matchUp sends its loser across a link, is not planned', () => {
+afterAll(() => saved.close());
+
+it('COMPASS plans the chained awards with a proved loser crossing', () => {
   const before = { ...counts };
-  compare(COMPASS, 16, true);
-  expect(counts.planned).toEqual(before.planned);
-  expect(counts.relayed - before.relayed).toEqual(64);
+  compare(COMPASS, 16);
+  expect(counts.planned - before.planned).toEqual(64);
+  expect(counts.relayed - before.relayed).toEqual(0);
 });

@@ -5,7 +5,6 @@ import { findTarget, POLICY_OFF, won } from '@Tests/testHarness/outcome/directio
 import { generateAndAttachLineUps } from '@Tests/testHarness/generateAndAttachLineUps';
 import { getSideDrawPosition } from '@Query/matchUps/getDrawPositionSides';
 import * as legacy from '@Mutate/matchUps/matchUpStatus/setMatchUpState';
-import * as nested from '@Mutate/matchUps/outcome/plan/recordedCascade';
 import * as lineUps from '@Mutate/matchUps/lineUps/ensureSideLineUps';
 import * as family from '@Mutate/matchUps/outcome/plan/teamFinalLine';
 import { storedRecord } from '@Tests/testHarness/outcome/objectGraph';
@@ -87,13 +86,11 @@ it.each([
     const referenceAlias = scoreAlias(reference, call.params.matchUpId);
     expect(program).toHaveBeenCalledTimes(1);
     const wholeWriter = vi.spyOn(whole, 'recordWholeCall').mockReturnValue(undefined);
-    const nestedWriter = vi.spyOn(nested, 'recordDoubleExitCascade').mockReturnValue(undefined);
     const oldWriter = vi.spyOn(legacy, 'setMatchUpState');
     program.mockClear();
     const native = playCall(call);
     expect(program.mock.results.map(({ value }) => !!value?.ops)).toEqual([true]);
     expect(wholeWriter).not.toHaveBeenCalled();
-    expect(nestedWriter).not.toHaveBeenCalled();
     expect(oldWriter).not.toHaveBeenCalled();
     expect(scoreAlias(native, call.params.matchUpId)).toBe(referenceAlias);
     expectPlayedParity(native, reference);

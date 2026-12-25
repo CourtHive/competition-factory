@@ -29,6 +29,8 @@ import type {
 export type OutcomeFlags = {
   allowChangePropagation?: boolean;
   propagateExitStatus?: boolean;
+  /** Only an explicit choice allowed by policy can change a stored receipt. */
+  preserveExitDecision?: true;
   propagateRetirementAsExit: boolean;
   disableScoreValidation?: boolean;
   /** the values a score may take, resolved from the draw's competitionProfile or the scoring policy */
@@ -126,12 +128,13 @@ export type OutcomeView = {
   impliedWinningSide?: number;
   /** a clear now would leave a propagated exit standing downstream (§ 2 row 10) */
   propagatedExitStands: boolean;
+  /** The entered result the activity walk found for this clear. */
+  clearBlockedBy?: string;
   /** something later depends on this result (§ 3) */
   activeDownstream: boolean;
   declaredWinnerPlayedOn?: boolean;
   /**
-   * a WINNER/LOSER link with no source roundNumber, met reading this matchUp's targets or what depends on
-   * it (§ 2 row 21: a malformed round link is an error)
+   * A malformed round link or a missing edge whose receiver cannot be determined (§ 2 row 21).
    */
   unreadableLink?: { error: ErrorType; info?: unknown; context?: Record<string, unknown> };
   /** § 2 row 6's BYE clause: the call writes a result on a matchUp, or a line of a TEAM dual, that is a BYE */
@@ -147,6 +150,7 @@ export type OutcomeView = {
   feedEligibilityBlockedBy?: string;
   /** § 2 row 22: a result recorded downstream fixes whether this outcome is an exit or a played result */
   correctionKindBlockedBy?: string;
+  repeatedCarry?: { carried: boolean; next: boolean; corrected?: true };
   /**
    * § 2 row 26: a swap over a FIRST_MATCHUP link would have to place a loser on, or take one off, a fed seat that has
    * played on (v1's `fedLoserPlacementRefusal` and `relabelledPathFeedRefusal`, asked before the swap writes)
@@ -211,6 +215,8 @@ export type OutcomeView = {
       clearsTieFormatId?: true;
       /** The initial tally with the line cleared removes its old aggregate score before the final tally. */
       clearsInitialScore?: true;
+      /** the dual holds a copy of the tieFormat it would inherit; an unplayed dual keeps none */
+      inheritsTieFormat?: true;
       scoreReported: boolean;
       /** Source sides held when directWinner and directLoser plan the team's line-up carry. */
       sidesInContext?: unknown[];
@@ -218,13 +224,17 @@ export type OutcomeView = {
   };
   /** a TEAM dual's own call: the sides `ensureSideLineUps` writes before its result, present where they change */
   dualSides?: unknown[];
+  /** Surviving lines of a dual whose automatic award is being withdrawn. */
+  reopenedTally?: (target: HydratedMatchUp) => { score: Score; sides?: unknown[]; tieFormat?: unknown } | undefined;
+  /** On a direct clear the dual drops a copy of its parent's format. */
+  clearsInheritedTieFormat?: true;
   /** a TEAM dual under `enableAutoCalc`: the winner its lines project */
   dualProjection?: { projectedWinningSide?: number; score?: OutcomeScore; missingTeams?: boolean };
   /** § 5 rule 1: where direction sends a winner, and who is on each side now */
   targets: {
     winnerMatchUpId?: string;
     loserMatchUpId?: string;
-    directLoserSeat?: { matchUpId: string; sideNumber: number; key: string };
+    directLoserSeat?: { matchUpId: string; sideNumber: 1 | 2; key: string };
     /** a lucky draw's pre-feed round: nobody advances from it */
     luckyPreFeed: boolean;
     sideParticipantIds: { 1?: string; 2?: string };
@@ -237,6 +247,8 @@ export type OutcomeView = {
     reservations?: { 1: Reservation; 2: Reservation };
     /** a winner link leaves the structure from this round (a qualifying final's winner is placed in the main draw) */
     winnerLink?: boolean;
+    /** A qualifying final with a round of reserved positions instead of a fixed winner match. */
+    qualifierRound?: { structureId: string; roundNumber: number };
     /** the loser link, when there is one: its condition and the round it feeds */
     loserLink?: { linkCondition?: string; targetRoundNumber?: number };
     /** a BYE-only target (a FIRST_MATCHUP feed beside a playoff link), where `directParticipants` places a BYE */
@@ -282,11 +294,7 @@ export type OutcomeView = {
      */
     winnerLoserSeat?: WinnerLoserSeat;
     /** the seat the winner's next matchUp feeds its loser to, read where that matchUp holds an exit awaiting an award */
-    waitingLoserSeat?: WinnerLoserSeat & { direct?: { matchUpId: string; sideNumber: number; key: string } };
-    /** the same seat, read from the matchUp the call's loser is fed to across their link (`forwardCrossingOps`) */
-    linkedWaitingLoserSeat?: CrossingSeat;
-    /** the same seat again, read from the matchUp after that one, where an exit waits for the same arrival */
-    linkedOnwardLoserSeat?: CrossingSeat;
+    waitingLoserSeat?: WinnerLoserSeat & { direct?: { matchUpId: string; sideNumber: 1 | 2; key: string } };
     /**
      * a stored double exit the call leaves (`removeDoubleExit`): the call's matchUp and each matchUp on its winner path
      * in its structure, to the final, with the seat each one's loser link feeds, which v1's unwind visits
@@ -436,11 +444,12 @@ export type OutcomeView = {
     unlinkedQualifierRemoval?: boolean;
     /** the progression policy seats a qualifying final's winner in MAIN as the result is entered (`placeQualifier`) */
     autoPlacesQualifiers?: boolean;
+    autoRemovesQualifiers?: boolean;
     /** v1's score write updates a tally here (`updateTallyIfNeeded`): a round-robin container, ad hoc, or lucky */
     tallied: boolean;
     /** a lucky-based draw (LUCKY_DRAW, ADAPTIVE): a double exit there produces nothing (`doubleExitAdvancement`) */
     luckyBased?: boolean;
-    /** the draw stores its winner and loser edges; v1 writes them first on one that does not (edge repair) */
+    /** Whether the relationships on the index were already present on the stored draw. */
     storesEdges: boolean;
     /**
      * the matchUp's structure feeds its playoffs by finishing position (WIN_RATIO): v1 answers a winner cleared or
@@ -475,6 +484,8 @@ export type Route =
 export type MatchUpWrite = {
   /** The v1 write resets the result through the shared fixture. */
   resetsScore?: true;
+  /** Ignore the submitted empty object even when no reset is due. */
+  omitsScore?: true;
   /** The v1 write removes the winner. */
   removesWinningSide?: true;
   matchUpStatus?: MatchUpStatusUnion;
@@ -487,6 +498,8 @@ export type MatchUpWrite = {
 };
 
 export type BuildViewArgs = {
+  /** A line clear withdraws the dual's direction even when other lines leave a tally. */
+  clearingDirection?: boolean;
   force?: boolean;
   /** Private planning mode; it grants no runtime ownership. */
   clockFree?: boolean;
@@ -556,8 +569,6 @@ export type DirectionPlan = {
   converged?: {
     matchUpId: string;
     matchUpStatus: MatchUpStatusUnion;
-    /** what that double exit then sends on, where it is planned as that matchUp's own call (`convergedOnward`) */
-    onward?: OutcomeOp[];
   };
   /** the loser stands in `matchUpId` (`arrives`), or must not (a first-match-loser feed with prior wins) */
   loser?: {
@@ -572,8 +583,6 @@ export type DirectionPlan = {
     exit?: MatchUpStatusUnion;
     /** the double exit the carried exit makes where an exit already stands */
     converged?: MatchUpStatusUnion;
-    /** what that double exit then sends on, where it is planned as the landing's own call (`convergedOnward`) */
-    onward?: OutcomeOp[];
     /** the exit the loser carries past a matchUp already decided for their seat, onward */
     carriedPast?: MatchUpStatusUnion;
     /**
@@ -663,14 +672,6 @@ export type WinnerLoserSeat = {
   beyond?: WinnerLoserSeat;
 };
 
-/** the seat an awarded exit's loser crosses to (`forwardCrossingOps`) */
-export type CrossingSeat = WinnerLoserSeat & {
-  direct?: { matchUpId: string; sideNumber: number; key: string };
-  /** a BYE opposite the seat: where the loser goes on through it (RULE 1), as a carried exit's level reads it */
-  through?: ThroughBye;
-  passage?: ByePassage;
-};
-
 /** one further level of a carried exit: the seat the carrier is placed on across the landing's loser link */
 export type CarryLevel = {
   directLoserSeat?: OutcomeView['targets']['directLoserSeat'];
@@ -715,10 +716,7 @@ export type AbstainReason =
   | 'schedule' // the call carries a schedule (§ 3.5.8)
   | 'notes' // the call carries notes
   | 'no-record' // the draw is not held in the tournament record's events: nothing to fold the plan into
-  | 'edges' // the draw stores no edges, which v1 writes first (`ensureGoesTo`): S2's setEdges
-  | 'clock' // no captured instant (a call outside the engine): the timestamps a write takes cannot be reproduced
-  | 'settle' // a settle pass has work on the working view (S2's has-work predicates, `settleWork.ts`)
-  | 'competition'; // a per-matchUp competition policy: v1 processes ratings on a result (`processCompetitionMatchUp`)
+  | 'settle'; // a settle pass has work on the working view (S2's has-work predicates, `settleWork.ts`)
 
 /** which of the allowlist's shapes a complete plan is: `local` (the matchUp's own result) or the first `direction` */
 export type PlanShape = 'local' | 'direction';
@@ -757,9 +755,6 @@ export type RebuildView = (
 /** A fresh private cursor rooted at this planning call's entry; the supplied prefix is folded once. */
 export type ProjectOutcome = (prefix: OutcomeOp[]) => WorkingView | undefined;
 
-/** Another matchUp's own call, once `prefix` is folded: what v1's recursion plans there (`setMatchUpState` called again). */
-export type NestedCall = (prefix: OutcomeOp[], request: OutcomeRequest) => PlanArgs | undefined;
-
 /**
  * Another matchUp of the draw read as a double exit's call at `matchUpStatus`, once `prefix` is folded: a converged
  * landing's own targets as v1 reads them after its writes (`serveConvergedLoserLink`'s refresh), and that cursor.
@@ -778,6 +773,7 @@ export type SeatObligation = { kind: 'double-exit-seats'; targetMatchUpId?: stri
  * for it, and the composition points a plan folds one step on another with.
  */
 export type PlanArgs = {
+  recordDraws?: RecordDraws;
   teamLine?: (plan: PlanArgs, why: 'team' | 'cascade') => OutcomePlan | undefined;
   clockFree?: boolean;
   tournamentRecord?: Tournament;
@@ -792,17 +788,14 @@ export type PlanArgs = {
   project?: ProjectOutcome;
   /** A converged landing's view on the cursor (1b, L2). */
   landing?: LandingView;
-  nested?: NestedCall;
-  /** RECORDED: the double-exit module's cascade after `prefix`, read on a copy of the record. */
-  record?: (prefix: OutcomeOp[]) => OutcomeOp[] | undefined;
   /** RECORDED: v1's whole write for the call, read on a copy of the record (`plan/recordedCall.ts`). */
   recordWhole?: () => { ops: OutcomeOp[]; written: ResultType } | undefined;
-  /** with no captured instant: whether `ops` is a program the ordered temporal executor certifies (`compileTemporalPhases`) */
-  certifiesPhases?: (ops: OutcomeOp[]) => boolean;
   /** the dual's call a deciding line makes */
   dual?: DualCall;
   /** this call is a deciding line's dual, planned as part of the line's plan: its TEAM shape is the line's to vet */
   asDual?: true;
+  /** the dual as it stood before the result this call replaces was withdrawn */
+  corrected?: OutcomeView;
   /**
    * whether ops leave a settle pass work on the view they leave (`decide.ts` `carrySettles`): C27's whole-or-nothing, and
    * what a whole-call recording is asked for and held to

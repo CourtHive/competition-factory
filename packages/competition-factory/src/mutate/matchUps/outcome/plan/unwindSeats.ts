@@ -283,11 +283,16 @@ function indirectProducedRelaySeatOps(
 }
 
 /**
- * Under `doubleExitPropagateBye: false`, what the deeper seats' withdrawals leave for the own seat's passage to read
- * (`unwoundPassage`): the BYE matchUps they wrote back to be played (`cleared`), and the matchUps whose pending exit
- * went with the position taken out (`reset`), as v1's chain finds them once the unfillable seat's BYE has gone
+ * What the next withdrawal reads from an earlier one. The passage reads the matchUps cleared or reset. Where two
+ * freed seats advance through standing BYEs into the same final, the second must keep the first one's new position.
  */
-export type UnwindRelay = { sourceId: string; cleared: Set<string>; reset: Set<string>; retained: Map<string, string> };
+export type UnwindRelay = {
+  sourceId: string;
+  cleared: Set<string>;
+  reset: Set<string>;
+  retained: Map<string, string>;
+  advances?: Map<string, number[]>;
+};
 
 // `carriedBesideBye` with `carriedOpposite` and `carrierSentOn` read a participant's carried exit beside the
 // withdrawn BYE; `producedBesideBye` reads a double exit's produced copy there. They share seven predicates and the
@@ -967,7 +972,7 @@ function unwoundSeatProgram(
   if (seat.opponentBye)
     return (
       doubleByeSeatOps(view, loserSeat, byeMatchUp, withdraw) ??
-      relayedDoubleByeSeatOps(view, loserSeat, byeMatchUp, withdraw, withdrawn, singleClear)
+      relayedDoubleByeSeatOps(view, loserSeat, byeMatchUp, withdraw, withdrawn, singleClear, relay?.advances)
     );
   if (byeMatchUp.matchUpStatus !== BYE) return undefined;
   // the BYE matchUp links its own loser on: to be played again, it takes back the BYE it had sent to that seat
@@ -1234,6 +1239,7 @@ function relayedDoubleByeSeatOps(
   withdraw: OutcomeOp,
   withdrawn: Set<string>,
   clearing: boolean,
+  advances?: ReadonlyMap<string, number[]>,
 ): OutcomeOp[] | undefined {
   const { drawPosition, structureId } = loserSeat;
   if (byeMatchUp.matchUpStatus !== BYE) return undefined;
@@ -1248,9 +1254,19 @@ function relayedDoubleByeSeatOps(
     if (!at || at.structureId !== structureId || sent.length !== 1 || sent[0] === drawPosition) return undefined;
     if (at.matchUpStatus !== BYE || at.winningSide || !scoreless(at) || holdsReasons(at)) return undefined;
     if (Object.keys(at.sideExitProvenance ?? {}).length) return undefined;
-    const kept = positionsOf(at).filter((position) => position !== sent[0]);
-    // In the last matchUp the freed position can replace a BYE beside a second BYE or an empty seat.
+    // The stored positions identify what this feeder sent. A sibling may already have replaced the other
+    // position in the same final. Keep its replacement, which is no longer a BYE.
     const terminal = clearing && !at.winnerMatchUpId && !at.loserMatchUpId;
+    const advanced = advances?.get(at.matchUpId);
+    if (
+      advanced &&
+      (!terminal ||
+        !view.draw.propagatesByeOnDoubleExit ||
+        !advanced.includes(sent[0]) ||
+        advanced.includes(drawPosition))
+    )
+      return undefined;
+    const kept = (advanced ?? positionsOf(at)).filter((position) => position !== sent[0]);
     const opens = kept.some((position) => !standing(at, position));
     if (
       opens &&

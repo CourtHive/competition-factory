@@ -1,6 +1,6 @@
 import { indexed, onwardFrom, scoreless, sideOf } from './planShared';
 import { blankScore } from '@Mutate/matchUps/outcome/plan/planShared';
-import { producedAwardWriteOps } from './producedExit';
+import { producedAwardWriteOps } from './producedTarget';
 import { isDoubleExit } from '@Validators/isExit';
 import { holdsReasons } from '../reasons';
 

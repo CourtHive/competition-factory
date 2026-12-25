@@ -6,7 +6,7 @@ import tournamentEngine from '@Engines/syncEngine';
 import { expect, it } from 'vitest';
 
 // constants
-import { CANNOT_CHANGE_WINNING_SIDE, INCOMPATIBLE_MATCHUP_STATUS } from '@Constants/errorConditionConstants';
+import { CANNOT_CHANGE_WINNING_SIDE, RESULTS_DOWNSTREAM } from '@Constants/errorConditionConstants';
 import { TO_BE_PLAYED, WALKOVER } from '@Constants/matchUpStatusConstants';
 import { SINGLE_ELIMINATION } from '@Constants/drawDefinitionConstants';
 import { CLEAR_SCORE } from '@Constants/matchUpActionConstants';
@@ -117,18 +117,18 @@ function placeTheLuckyLoser(): { luckyLoserId: string; mainKey: string } {
  * clearing `Qualifying|1|1` is not offered, and neither clearing it nor giving it to the lucky loser is accepted: each
  * writes nothing and announces nothing
  */
-function expectClearRefused() {
+function expectClearRefused(mainKey: string) {
   const matchUpId = find('Qualifying|1|1').matchUpId;
   const offered = tournamentEngine
     .matchUpActions({ matchUpId, drawId })
     .validActions?.map((action: any) => action.type);
   expect(offered).not.toContain(CLEAR_SCORE);
 
-  expectRefused({ matchUpId, outcome: CLEAR }, INCOMPATIBLE_MATCHUP_STATUS.code);
+  expectRefused({ matchUpId, outcome: CLEAR }, RESULTS_DOWNSTREAM.code, find(mainKey).matchUpId);
   expectRefused({ matchUpId, outcome: { winningSide: 2 } }, CANNOT_CHANGE_WINNING_SIDE.code);
 }
 
-function expectRefused(params: any, code: string) {
+function expectRefused(params: any, code: string, blockingMatchUpId?: string) {
   const before = canonicalJson(record());
   deleteNotices();
   const notices: string[] = [];
@@ -144,6 +144,7 @@ function expectRefused(params: any, code: string) {
   setSubscriptions({ subscriptions: {} });
 
   expect(refused.error?.code).toEqual(code);
+  if (blockingMatchUpId) expect(refused.context?.blockingMatchUpId).toBe(blockingMatchUpId);
   expect(canonicalJson(record())).toEqual(before);
   expect(notices).toEqual([]);
   expect(issues()).toEqual([]);
@@ -158,7 +159,7 @@ it('the qualifying result is not cleared once the lucky loser has won in MAIN', 
   });
   expect(played.success).toEqual(true);
   expect(issues()).toEqual([]);
-  expectClearRefused();
+  expectClearRefused(mainKey);
 });
 
 it('the qualifying result is not cleared once the lucky loser has lost in MAIN', () => {
@@ -170,7 +171,7 @@ it('the qualifying result is not cleared once the lucky loser has lost in MAIN',
   });
   expect(played.success).toEqual(true);
   expect(issues()).toEqual([]);
-  expectClearRefused();
+  expectClearRefused(mainKey);
 });
 
 it('the qualifying result is not cleared once a walkover is recorded against the lucky loser in MAIN', () => {
@@ -184,7 +185,7 @@ it('the qualifying result is not cleared once a walkover is recorded against the
   });
   expect(exited.success).toEqual(true);
   expect(issues()).toEqual([]);
-  expectClearRefused();
+  expectClearRefused(mainKey);
 });
 
 it('before the lucky loser plays in MAIN, clearing the qualifying result takes them back out', () => {

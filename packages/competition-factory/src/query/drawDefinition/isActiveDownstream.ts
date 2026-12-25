@@ -22,7 +22,13 @@ type DownstreamArgs = {
 /**
  * `carriedExitsAreInert`: the walk asks only whether somebody PLAYED downstream. See `getTargetsDownstream`.
  */
-type Walk = { seen: Map<string, boolean>; refused?: ResultType; carriedExitsAreInert?: boolean };
+type Walk = {
+  seen: Map<string, boolean>;
+  refused?: ResultType;
+  blockingMatchUpId?: string;
+  carriedExitsAreInert?: boolean;
+  clearing?: boolean;
+};
 
 /**
  * Whether anything downstream of the matchUp is active, as a boolean. A downstream structure whose
@@ -44,14 +50,34 @@ export function getTargetsDownstream(params: {
   drawDefinition: DrawDefinition;
   /** the cascade converging two exits here: only a result somebody PLAYED downstream is active */
   convergence?: boolean;
+  /** A clear withdraws each exit the source produced, including its onward carries. */
+  clearing?: boolean;
   matchUpId: string;
-}): ResultType & { targetData?: ReturnType<typeof positionTargets>; activeDownstream?: boolean } {
+}): ResultType & {
+  targetData?: ReturnType<typeof positionTargets>;
+  activeDownstream?: boolean;
+  blockingMatchUpId?: string;
+} {
   const targetData = positionTargets(params);
   if (targetData.error) return decorateResult({ result: targetData, stack: 'isActiveDownstream' });
-  const walk: Walk = { seen: new Map(), carriedExitsAreInert: !!params.convergence };
+  const walk: Walk = { seen: new Map(), carriedExitsAreInert: !!params.convergence, clearing: params.clearing };
   const activeDownstream = activeBelow({ ...params, targetData }, walk);
   if (walk.refused) return walk.refused;
-  return { targetData, activeDownstream };
+  const { blockingMatchUpId } = walk;
+  return { targetData, activeDownstream, ...(blockingMatchUpId ? { blockingMatchUpId } : {}) };
+}
+
+/** Turning auto-calc back on resumes a dual's tally, even with TO_BE_PLAYED.
+ * Its refusal still describes a change of winner. */
+export function resultBlockingClear(blockingMatchUpId: string | undefined, isTeam: boolean, enableAutoCalc?: boolean) {
+  return isTeam && enableAutoCalc ? undefined : blockingMatchUpId;
+}
+
+// Name the entered result where the walk stops. A carried award or a
+// BYE between it and the source is never the match to clear first.
+function blocksClear(walk: Walk, matchUp?: HydratedMatchUp): true {
+  if (walk.clearing) walk.blockingMatchUpId ??= matchUp?.matchUpId;
+  return true;
 }
 
 function refuse(walk: Walk, targetData: ResultType): boolean {
@@ -188,16 +214,11 @@ function activeBelow(params: DownstreamArgs, walk: Walk): boolean {
    * into it.*
    */
   //
-  // ONE EXCEPTION, for a CONVERGENCE: the cascade bringing a second carried exit into a matchUp an
-  // exit already decided. There a carried exit downstream is inert even when its loser carried it on further — a carry
-  // that went one hop further was read as a played match, and the convergence was refused although nobody had played
-  // anything below it (census F2: 24 of 25 instances, all COMPASS). The 2026-09-25 rule — only GENUINELY
-  // active downstream blocks, never ADVANCED active — applied to convergence. The walk still recurses, so a result
-  // somebody played further down still blocks. A CLEAR keeps the stricter reading (`isActiveDownstream.test.ts`: the
-  // origin of a carried walkover that an unrelated arrival has since won is not clearable).
+  // Clearing either feeder can withdraw a carried award. Continue through
+  // both links to find results entered below it, including the loser's path.
   const loserMatchUpExit =
     isLoserMatchUpWO &&
-    (walk.carriedExitsAreInert || !propagatedLoserParticipant) &&
+    (walk.carriedExitsAreInert || !propagatedLoserParticipant || (walk.clearing && !isRecordedHere(loserMatchUp))) &&
     isPropagatedExit({ matchUp: loserMatchUp });
 
   //to identify a propagated exit (WO/DEFAULT) for matches that are WO/DEFAULT, have a winning side,
@@ -290,9 +311,8 @@ function activeBelow(params: DownstreamArgs, walk: Walk): boolean {
 
   // if a winnerMatchUp contains a WALKOVER and its source matchUps have no winningSides it cannot be considered active
   // unless one of its downstream matchUps is active
-  if (contestedDoubleExit(loserMatchUp) || contestedDoubleExit(winnerMatchUp)) {
-    return true;
-  }
+  if (contestedDoubleExit(loserMatchUp)) return blocksClear(walk, loserMatchUp);
+  if (contestedDoubleExit(winnerMatchUp)) return blocksClear(walk, winnerMatchUp);
 
   // THE ONE-PLAYER WALKOVER IS A LOSER-SIDE CARVE-OUT, and excuses only the loser target. It negated the whole test, so
   // a source whose loser stood alone in a produced walkover read as inactive whatever its winner had played since.
@@ -308,9 +328,8 @@ function activeBelow(params: DownstreamArgs, walk: Walk): boolean {
       winnerDrawPositionsCount === 2 &&
       (!isExit(winnerMatchUp?.matchUpStatus) || winnerSideResolved)) ||
     inPlay(winnerMatchUp);
-  if (loserSideActive || recordedWinnerExit || winnerSideActive) {
-    return true;
-  }
+  if (loserSideActive) return blocksClear(walk, loserMatchUp);
+  if (recordedWinnerExit || winnerSideActive) return blocksClear(walk, winnerMatchUp);
 
   // the loser's targets are already in hand — the checks above read them. The walk is a pure read,
   // so an active loser branch answers the question and the winner branch is not walked at all; the

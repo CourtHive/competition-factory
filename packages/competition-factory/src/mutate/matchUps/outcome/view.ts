@@ -5,19 +5,19 @@ import { removalMissingDrawPositions } from '@Mutate/matchUps/drawPositions/remo
 import { fedLoserPlacementRefusal } from '@Mutate/matchUps/drawPositions/reconcileFedLoserEligibility';
 import { assignedSeatsHeld, exitAwardable, lineWinnerSeatEmpty } from '@Helpers/outcome/exitAwardable';
 import { getStructureDrawPositionProfiles } from '@Query/structure/getStructureDrawPositionProfiles';
-import { declaredWinnerPlayedOn } from '@Mutate/matchUps/matchUpStatus/lineTakesPlayedOnDualWinner';
+import { getTargetsDownstream, resultBlockingClear } from '@Query/drawDefinition/isActiveDownstream';
 import { isValidMatchUpFormat, isWellFormedMatchUpFormat } from '@Validators/isValidMatchUpFormat';
 import { hasPropagatedExitDownstream } from '@Query/drawDefinition/hasPropagatedExitDownstream';
 import { getCompetitionPolicy } from '@Query/drawDefinition/competition/getCompetitionPolicy';
 import { resolveTieScoreSource } from '@Query/hierarchical/tieFormats/resolveTieScoreSource';
 import { getMappedStructureMatchUps, getMatchUpsMap } from '@Query/matchUps/getMatchUpsMap';
 import { propagatesByeOnDoubleExit } from '@Query/drawDefinition/propagatesByeOnDoubleExit';
-import { dualKeepsOwnDecision } from '@Mutate/matchUps/matchUpStatus/dualKeepsOwnDecision';
 import { correctionKindChange } from '@Mutate/matchUps/matchUpStatus/correctionKindGuard';
 import { getProjectedDualWinningSide } from '@Query/matchUp/getProjectedDualWinningSide';
 import { rosterNeedsShaping, shapedAdHocRoster } from '@Mutate/structures/adHocRoster';
 import { projectTeamOutcome } from '@Query/matchUp/tieMatchUpScore/projectTeamOutcome';
 import { currentReceiptKey, directLoserSeat } from '@Query/matchUps/exitReceiptSides';
+import { declaredWinnerPlayedOn } from '@Query/matchUp/lineTakesPlayedOnDualWinner';
 import { DUAL_TALLY_FORMAT } from '@Query/matchUps/roundRobinTally/dualTallyFormat';
 import { isMatchUpEventType } from '@Helpers/matchUpEventTypes/isMatchUpEventType';
 import { resolveTieFormat } from '@Query/hierarchical/tieFormats/resolveTieFormat';
@@ -25,13 +25,14 @@ import { firstClassOrExtension } from '@Helpers/extensions/firstClassOrExtension
 import { getDrawPositionWinCount } from '@Query/matchUp/getDrawPositionWinCount';
 import { SETTLE_PASS_LIMITS } from '@Mutate/matchUps/matchUpStatus/settleBounds';
 import { resolveScoringFormat } from '@Query/hierarchical/resolveScoringFormat';
-import { getTargetsDownstream } from '@Query/drawDefinition/isActiveDownstream';
 import { buildTargetIndex, type TargetIndex } from '@Query/matchUp/targetIndex';
 import { getPositionAssignments } from '@Query/drawDefinition/positionsGetter';
 import { ensuredDualSides } from '@Mutate/matchUps/lineUps/ensureSideLineUps';
 import { copyTieFormat } from '@Query/hierarchical/tieFormats/copyTieFormat';
 import { isDeciderStructure } from '@Query/drawDefinition/deciderStructures';
+import { inheritsTieFormat } from '@Mutate/matchUps/score/inheritsTieFormat';
 import { getPolicyDefinitions } from '@Query/extensions/getAppliedPolicies';
+import { dualKeepsOwnDecision } from '@Query/matchUp/dualKeepsOwnDecision';
 import { lastSetFormatIsTimed } from '@Query/matchUp/lastSetFormatisTimed';
 import { isUnscoredOutcome } from '@Query/matchUp/getDrawPositionWinCount';
 import { getAppliedPolicies } from '@Query/extensions/getAppliedPolicies';
@@ -50,11 +51,13 @@ import { resultOppositeABye } from '@Query/matchUp/clearsABye';
 import { analyzeMatchUp } from '@Query/matchUp/analyzeMatchUp';
 import { teamLevelMatchUps } from '@Acquire/teamLevelMatchUps';
 import { isActiveMatchUp } from '@Query/matchUp/activeMatchUp';
+import { isClearOutcome } from '@Query/matchUp/isClearOutcome';
 import { isLadder } from '@Query/drawDefinition/isLadder';
 import { isLucky } from '@Query/drawDefinition/isLucky';
 import { isAdHoc } from '@Query/drawDefinition/isAdHoc';
 import { findStructure } from '@Acquire/findStructure';
 import { canonicalJson } from '@Tools/canonicalJson';
+import { unreadableFeed } from './readOutcomeEdges';
 import { isObject } from '@Tools/objects';
 import { holdsReasons } from './reasons';
 import { overlap } from '@Tools/arrays';
@@ -76,18 +79,26 @@ import {
 
 // constants and types
 import { BYE, COMPLETED, IN_PROGRESS, TO_BE_PLAYED, completedMatchUpStatuses } from '@Constants/matchUpStatusConstants';
-import { FIRST_MATCHUP, CONTAINER, LOSER, WIN_RATIO, QUALIFYING, DRAW } from '@Constants/drawDefinitionConstants';
 import type { BuildViewArgs, OutcomeRequest, OutcomeScore, OutcomeView, Reservation, ThroughBye } from './types';
-import type { ByePassage, ByeWalk, CarryLevel, CrossingSeat, WinnerLinkSeat, WinnerLoserSeat } from './types';
+import type { ByePassage, ByeWalk, CarryLevel, WinnerLinkSeat, WinnerLoserSeat } from './types';
+import { DEFAULTED, WALKOVER, RETIRED } from '@Constants/matchUpStatusConstants';
 import type { PositionTargetsResult } from '@Query/matchUp/positionTargets';
 import { getSideDrawPosition } from '@Query/matchUps/getDrawPositionSides';
-import { DEFAULTED, WALKOVER } from '@Constants/matchUpStatusConstants';
 import type { ErrorType } from '@Constants/errorConditionConstants';
 import { TieScoreSourceEnum } from '@Types/tournamentTypes';
 import { LINEUPS } from '@Constants/extensionConstants';
 import type { MatchUpsMap } from '@Types/factoryTypes';
 import type { HydratedMatchUp } from '@Types/hydrated';
 import { TEAM } from '@Constants/matchUpTypes';
+import {
+  DOUBLE_ELIMINATION,
+  FIRST_MATCHUP,
+  CONTAINER,
+  LOSER,
+  WIN_RATIO,
+  QUALIFYING,
+  DRAW,
+} from '@Constants/drawDefinitionConstants';
 import type {
   DrawDefinition,
   DrawLink,
@@ -315,6 +326,80 @@ function carriesExitFrom(matchUp?: HydratedMatchUp, sourceMatchUpId?: string): b
   );
 }
 
+// A self receipt records a director's decision. A result produced
+// by an upstream exit cannot change that donor's choice on re-entry.
+function ownsLinkedLoser(source: MatchUp, target: HydratedMatchUp, matches?: HydratedMatchUp[]) {
+  if (Object.values(source.sideExitProvenance ?? {}).some((r) => r.sourceMatchUpId !== source.matchUpId)) return false;
+  const held = matches?.find((m) => m.matchUpId === source.matchUpId);
+  const loser = held?.sides?.find((s) => s.sideNumber === 3 - source.winningSide!)?.participantId;
+  return !!loser && target.sides?.some((s) => s.participantId === loser);
+}
+
+// Retract only the losing path when the winner can stand independently.
+// A winner link can meet the loser again, and a further exit can carry a
+// claim of its own. A conflicting score cannot certify a standing advance.
+function plannedCarry(repeat: OutcomeView['repeatedCarry'], targets?: PositionTargetsResult, team?: boolean) {
+  if (!repeat?.corrected) return repeat;
+  if (targets?.targetLinks?.winnerTargetLink) return;
+  const matchUp = targets?.targetMatchUps?.winnerMatchUp;
+  if (!matchUp) return repeat;
+  // A TEAM correction never re-enters the winner. Its next dual can
+  // have an independent result, including its own walkover.
+  if (isAnyExit(matchUp.matchUpStatus)) return team ? repeat : undefined;
+  if (!matchUp.winningSide || !matchUp.score?.sets?.length) return repeat;
+  const { calculatedWinningSide } = analyzeMatchUp({ matchUp });
+  return !calculatedWinningSide || calculatedWinningSide === matchUp.winningSide ? repeat : undefined;
+}
+
+// A repeated exit can change its own carry without changing the winner.
+// Read the receipt, including a carry that passed through a BYE. A final
+// sends both players to its Decider on loss count alone.
+function repeatedCarry(
+  request: OutcomeRequest,
+  source: MatchUp,
+  matches: HydratedMatchUp[] | undefined,
+  draw: DrawDefinition,
+  team: boolean,
+) {
+  const { matchUpStatus, winningSide, flags } = request;
+  if (!winningSide || source.winningSide !== winningSide) return;
+  const previous = source.matchUpStatus;
+  if (previous !== WALKOVER && previous !== DEFAULTED && previous !== RETIRED) return;
+  const retirement = matchUpStatus === RETIRED && flags.propagateExitStatus && flags.propagateRetirementAsExit;
+  const played = matchUpStatus === undefined || matchUpStatus === COMPLETED;
+  const correcting = previous !== RETIRED && (played || (team ? matchUpStatus === RETIRED && !retirement : retirement));
+  // A dual played to the same winner retracts its former exit. Repeating
+  // the exit or carrying a new one is a different call.
+  if (team && (!correcting || flags.enableAutoCalc)) return;
+  if (!correcting && previous !== matchUpStatus) return;
+  if (
+    !source.loserMatchUpId ||
+    source.loserMatchUpId === source.winnerMatchUpId ||
+    source.collectionId ||
+    flags.propagatingExit
+  )
+    return;
+  const target = matches?.find((m) => m.matchUpId === source.loserMatchUpId);
+  if (!target) return;
+  if (draw.drawType !== DOUBLE_ELIMINATION && !ownsLinkedLoser(source, target, matches)) return;
+  const receipt = Object.values(target.sideExitProvenance ?? {}).find((r) => r.sourceMatchUpId === source.matchUpId);
+  const label = previous === RETIRED ? WALKOVER : previous;
+  if (receipt && (carriedExitStatus(receipt) !== label || receipt.previousMatchUpStatus !== previous)) return;
+  const carried =
+    carriesExitFrom(target, source.matchUpId) ||
+    (target.matchUpStatus === BYE &&
+      !!matches?.some((m) => m.structureId === target.structureId && carriesExitFrom(m, source.matchUpId)));
+  // A played result cancels the old exit even if propagation was declined or
+  // omitted. The same proof lets the downstream guard check the old award.
+  if (correcting) return carried ? { carried, next: !!retirement, corrected: true as const } : undefined;
+  const eligible = matchUpStatus !== RETIRED || flags.propagateRetirementAsExit;
+  if (!eligible && !carried) return;
+  const explicit = flags.preserveExitDecision ? undefined : flags.propagateExitStatus;
+  // A retirement that was already carried stands until explicitly withdrawn.
+  const next = explicit !== false && (carried || (explicit === true && eligible));
+  return { carried, next };
+}
+
 /**
  * the loser's matchUp holds the carry THIS matchUp made there and nothing else: the carried exit, awarded to the
  * side opposite the carrier (somebody, or nobody yet), this matchUp's entry its only provenance, no loser link out of it
@@ -521,7 +606,7 @@ function waitingLoserSeat(
   draw: DrawContext,
   request: OutcomeRequest,
   next?: HydratedMatchUp,
-): CrossingSeat | undefined {
+): OutcomeView['targets']['waitingLoserSeat'] {
   if (!next?.loserMatchUpId || next.winningSide) return undefined;
   if (isDoubleExit(request.matchUpStatus)) return undefined;
   if (next.matchUpStatus !== WALKOVER && next.matchUpStatus !== DEFAULTED) return undefined;
@@ -536,22 +621,7 @@ function waitingLoserSeat(
     seat.drawPosition,
     true,
   );
-  const byeMatchUp = seat.seat?.opponentBye ? targetMatchUps?.loserMatchUp : undefined;
-  const through = throughBye(byeMatchUp, seat.drawPosition, draw);
-  const passage = through ? undefined : byePassage(byeMatchUp, seat.drawPosition, draw);
-  return { ...seat, direct, ...(through ? { through } : {}), ...(passage ? { passage } : {}) };
-}
-
-/** the same seat for the matchUp after `waiting`, where the arrival awarded there meets a second waiting exit */
-function onwardWaitingLoserSeat(
-  draw: DrawContext,
-  request: OutcomeRequest,
-  waiting?: HydratedMatchUp,
-): CrossingSeat | undefined {
-  if (!waiting?.winnerMatchUpId || (waiting.matchUpStatus !== WALKOVER && waiting.matchUpStatus !== DEFAULTED))
-    return undefined;
-  const next = draw.inContextDrawMatchUps.find((matchUp) => matchUp.matchUpId === waiting.winnerMatchUpId);
-  return next?.structureId === waiting.structureId ? waitingLoserSeat(draw, request, next) : undefined;
+  return { ...seat, direct };
 }
 
 /**
@@ -584,9 +654,9 @@ export function unwindLoserSeats(
       loserSeat: entry.loserMatchUpId ? loserSeatOf(draw, entry.matchUpId) : undefined,
     });
   }
-  // A Backdraw clear can reach the Main final over its winner link, then the Decider over both links.
+  // A clear or correction can reach a closed final over its winner link, then the Decider over both links.
   if (
-    request.matchUpStatus === TO_BE_PLAYED &&
+    (request.matchUpStatus === TO_BE_PLAYED || isDoubleExit(entry?.matchUpStatus)) &&
     entry?.winnerMatchUpId &&
     entry.winnerMatchUpId === entry.loserMatchUpId
   ) {
@@ -906,6 +976,22 @@ function convergedLoserSeat(
   if (!seat) return undefined;
   const linked = draw.inContextDrawMatchUps.find((matchUp) => matchUp.matchUpId === seat.matchUpId)?.loserMatchUpId;
   return { ...seat, levels: linked ? carryLevels(draw, matchUpsMap, seat.matchUpId) : undefined };
+}
+
+// A completed dual can resolve an exit already waiting at its loser link.
+// In that case the losing team of the receiving dual carries the exit.
+function waitingAwardLevels(
+  team: boolean,
+  request: OutcomeRequest,
+  draw: DrawContext,
+  matchUpsMap: MatchUpsMap,
+  targetData?: PositionTargetsResult,
+) {
+  if (!team || !request.flags.propagateExitStatus) return;
+  const waiting = targetData?.targetMatchUps?.loserMatchUp;
+  if (!waiting?.loserMatchUpId || waiting.winningSide) return;
+  if (waiting.matchUpStatus !== WALKOVER && waiting.matchUpStatus !== DEFAULTED) return;
+  return carryLevels(draw, matchUpsMap, waiting.matchUpId);
 }
 
 /** a call that may carry an exit across a loser link (`propagateExitStatus`, an exit status, a loser matchUp) */
@@ -1726,6 +1812,30 @@ function missingDrawPositions({
   return !!missingDrawPositionsRefusal({ params, activeDownstream });
 }
 
+function qualifyingTarget(structure?: Structure, match?: HydratedMatchUp, link?: DrawLink) {
+  if (structure?.stage !== QUALIFYING || match?.finishingRound !== 1) return;
+  const target = link?.target;
+  if (target?.feedProfile !== DRAW) return { unlinked: true };
+  if (!target.structureId || !target.roundNumber) return;
+  return { round: { structureId: target.structureId, roundNumber: target.roundNumber } };
+}
+
+/**
+ * The matchUp's targets, and whether anything is played on beyond them. Another winner takes the old result back
+ * first, as a clear does, and nobody entered an award which only its exit made.
+ */
+function downstreamTargets(
+  { request, clearingDirection }: BuildViewArgs,
+  { winningSide }: MatchUp,
+  walked: Parameters<typeof getTargetsDownstream>[0],
+) {
+  const asked = getTargetsDownstream({ ...walked, clearing: clearingDirection || isClearOutcome(request) });
+  const own = walked.matchUpId === request.matchUpId;
+  const replaces = own && !!winningSide && !!request.winningSide && winningSide !== request.winningSide;
+  if (!replaces || !asked.activeDownstream) return asked;
+  return { ...asked, activeDownstream: getTargetsDownstream({ ...walked, clearing: true }).activeDownstream };
+}
+
 export function buildOutcomeView(args: BuildViewArgs): OutcomeView {
   const { tournamentRecord, drawDefinition, event, request, policyDefinitions } = args;
   const empty: OutcomeView = {
@@ -1772,33 +1882,17 @@ export function buildOutcomeView(args: BuildViewArgs): OutcomeView {
   if (!drawDefinition || !request.matchUpId) return empty;
 
   const matchUpsMap = args.matchUpsMap ?? getMatchUpsMap({ drawDefinition });
-  const { inContextDrawMatchUps, structural } = drawToDecideOn({ ...args, drawDefinition }, matchUpsMap);
+  const { inContextDrawMatchUps: base, structural } = drawToDecideOn({ ...args, drawDefinition }, matchUpsMap);
+  const { inContextDrawMatchUps, storesEdges, storedView, derived, goesTo } = decisionIndex(
+    drawDefinition,
+    matchUpsMap,
+    base,
+  );
   const matchUp = matchUpsMap.drawMatchUps.find((m) => m.matchUpId === request.matchUpId);
   const inContextMatchUp = inContextDrawMatchUps?.find((m) => m.matchUpId === request.matchUpId);
   if (!matchUp || !inContextDrawMatchUps) return empty;
-  // A DRAW STORED WITHOUT ITS EDGES: v1 writes them before it decides anything (`ensureGoesTo`, onto its view too),
-  // and its guards read `winnerMatchUpId` on that view (`relabelLoserExit`). The view takes the same edges onto its own
-  // copy and writes nothing. A draw the factory generated stores them, and pays only the `hasStoredGoesTo` walk.
-  // `hasPropagatedExitDownstream` (§ 2 row 10) reads `loserMatchUpId` off the STORED matchUps, so on such a draw it is
-  // handed an overlay of the stored map carrying the derived edges (review of #5741); the stored objects are not touched.
-  const goesTo = hasStoredGoesTo({ drawDefinition })
-    ? undefined
-    : addGoesTo({ inContextDrawMatchUps, drawDefinition, matchUpsMap, inContextOnly: true }).goesToMap;
-  const storedView = goesTo
-    ? {
-        ...matchUpsMap,
-        drawMatchUps: matchUpsMap.drawMatchUps.map((stored) => ({
-          ...stored,
-          winnerMatchUpId: stored.winnerMatchUpId ?? goesTo.winnerMatchUpIds[stored.matchUpId],
-          loserMatchUpId: stored.loserMatchUpId ?? goesTo.loserMatchUpIds[stored.matchUpId],
-        })),
-      }
-    : matchUpsMap;
-  const draw: DrawContext = {
-    inContextDrawMatchUps,
-    drawDefinition,
-    targetIndex: buildTargetIndex(inContextDrawMatchUps),
-  };
+  const targetIndex = buildTargetIndex(inContextDrawMatchUps);
+  const draw: DrawContext = { inContextDrawMatchUps, drawDefinition, targetIndex };
 
   const { structure } = findStructure({ drawDefinition, structureId: inContextMatchUp?.structureId });
   const isTeam = isMatchUpEventType(TEAM)(matchUp.matchUpType);
@@ -1828,13 +1922,15 @@ export function buildOutcomeView(args: BuildViewArgs): OutcomeView {
       : undefined;
 
   // a malformed round link, the matchUp's own or downstream, is an error in v1: § 2 row 21
-  const targets = getTargetsDownstream({
+  const targets = downstreamTargets(args, matchUp, {
     matchUpId: matchUpTieId || request.matchUpId,
     inContextDrawMatchUps,
     drawDefinition,
   });
   const targetData = targets.targetData;
+  const qualifying = qualifyingTarget(structure, inContextMatchUp, targetData?.targetLinks?.winnerTargetLink);
   const drawView = {
+    activeDownstream: targets.activeDownstream,
     inContextDrawMatchUps,
     inContextMatchUp,
     matchUpTieId,
@@ -1846,9 +1942,11 @@ export function buildOutcomeView(args: BuildViewArgs): OutcomeView {
   };
   // and a malformed link anywhere in the draw, which the cascade could otherwise meet only after it had written
   const malformed = targets.error ? targets : getMalformedRoundLink(drawDefinition);
-  const unreadableLink = malformed?.error
-    ? { error: malformed.error, info: malformed.info, context: malformed.context }
-    : undefined;
+  const invalid = malformed?.error ? malformed : derived;
+  const unreadableLink = invalid?.error
+    ? { error: invalid.error, info: invalid.info, context: invalid.context }
+    : goesTo &&
+      unreadableFeed(matchUpTieId ?? request.matchUpId, drawDefinition, targetIndex, matchUpsMap.drawMatchUps, goesTo);
   const propagatedExitStands = !unreadableLink && !!hasPropagatedExitDownstream(drawView);
   const activeDownstream = !!targets.activeDownstream;
 
@@ -1882,10 +1980,12 @@ export function buildOutcomeView(args: BuildViewArgs): OutcomeView {
     score: request.score,
   });
 
-  // the same predicate v1 asks: one rule, read by both pipelines
+  const repeat = repeatedCarry(request, matchUp, inContextDrawMatchUps, drawDefinition, isTeam);
+  // The same earned-result proof protects a switch in carry policy.
   const kind = request.flags.propagatingExit
     ? undefined
     : correctionKindChange({
+        repeat,
         propagateRetirementAsExit: request.flags.propagateRetirementAsExit,
         propagateExitStatus: request.flags.propagateExitStatus,
         loserTargetLink: targetData?.targetLinks?.loserTargetLink,
@@ -1907,8 +2007,6 @@ export function buildOutcomeView(args: BuildViewArgs): OutcomeView {
     matchUp,
     event,
   });
-
-  const dualSides = dualCallSides({ isTeam, inContextMatchUp, matchUpsMap, drawDefinition, structure, event });
 
   let dualProjection: OutcomeView['dualProjection'];
   if (isTeam && request.flags.enableAutoCalc) {
@@ -1936,7 +2034,17 @@ export function buildOutcomeView(args: BuildViewArgs): OutcomeView {
     ),
     found: true,
     isTeam,
-    dualSides,
+    ...dualCallFields({
+      request,
+      matchUp,
+      matchUpTieId,
+      isTeam,
+      inContextMatchUp,
+      matchUpsMap,
+      drawDefinition,
+      structure,
+      event,
+    }),
     matchUpTieId,
     isDeciderMatchUp: isDeciderStructure({ drawDefinition, structureId: structure?.structureId }),
     existing: {
@@ -1957,6 +2065,7 @@ export function buildOutcomeView(args: BuildViewArgs): OutcomeView {
     },
     impliedWinningSide,
     propagatedExitStands,
+    clearBlockedBy: resultBlockingClear(targets.blockingMatchUpId, isTeam, request.flags.enableAutoCalc),
     activeDownstream,
     ...(unreadableLink ? { unreadableLink } : {}),
     resultOppositeABye: resultOppositeABye({
@@ -1981,6 +2090,16 @@ export function buildOutcomeView(args: BuildViewArgs): OutcomeView {
     },
     feedEligibilityBlockedBy: feed?.sourceRoundMatchUpId ?? lineFeed?.sourceRoundMatchUpId,
     correctionKindBlockedBy: kind?.blockingMatchUpId,
+    repeatedCarry: plannedCarry(repeat, targetData, isTeam),
+    reopenedTally: (target) => {
+      const structure = drawDefinition.structures?.find((s) => s.structureId === target.structureId);
+      const context = { drawDefinition, matchUpsMap, structure, event };
+      const { scoreReported, sides, tieFormat } = dualRewrite({ ...context, dualMatchUp: target });
+      if (scoreReported || target.disableAutoCalc || target._disableAutoCalc) return;
+      const tally = projectTeamOutcome({ ...context, matchUp: target }, {});
+      if (tally.missingTeams || tally.projectedWinningSide || !tally.score?.sets?.length) return;
+      return { score: tally.score, sides, tieFormat };
+    },
     swapMeetsActivePosition: swapMeetsActivePosition({
       loserTargetLink: targetData?.targetLinks?.loserTargetLink,
       loserMatchUp: targetData?.targetMatchUps?.loserMatchUp,
@@ -2056,6 +2175,7 @@ export function buildOutcomeView(args: BuildViewArgs): OutcomeView {
       // a winner link out of the structure, with or without a winner matchUp (a qualifying final places its winner by
       // position in the main structure): a final whose winner goes nowhere has none
       winnerLink: !!targetData?.targetLinks?.winnerTargetLink,
+      qualifierRound: qualifying?.round,
       directLoserSeat:
         carriesOn(request, targetData) || isDoubleExit(request.matchUpStatus)
           ? directLoserSeat(
@@ -2091,8 +2211,6 @@ export function buildOutcomeView(args: BuildViewArgs): OutcomeView {
       loserByeTraversal: loserByeTraversal(drawDefinition, targetData, draw),
       winnerLoserSeat: winnerLoserSeat(draw, request, targetData?.targetMatchUps?.winnerMatchUp?.matchUpId),
       waitingLoserSeat: waitingLoserSeat(draw, request, targetData?.targetMatchUps?.winnerMatchUp),
-      linkedWaitingLoserSeat: waitingLoserSeat(draw, request, targetData?.targetMatchUps?.loserMatchUp),
-      linkedOnwardLoserSeat: onwardWaitingLoserSeat(draw, request, targetData?.targetMatchUps?.loserMatchUp),
       unwindLoserSeats: unwindLoserSeats(draw, request, matchUp),
       byeLevels: byeLevels(draw, matchUpsMap, request, targetData),
       byeWalk: byeWalk(draw, request, targetData),
@@ -2101,7 +2219,7 @@ export function buildOutcomeView(args: BuildViewArgs): OutcomeView {
       convergedLoserSeat: convergedLoserSeat(draw, matchUpsMap, request, targetData),
       carryLevels: carriesOn(request, targetData)
         ? carryLevels(draw, matchUpsMap, carryLanding(drawDefinition, targetData, draw))
-        : undefined,
+        : waitingAwardLevels(isTeam, request, draw, matchUpsMap, targetData),
       seededParticipantIds: (structure?.seedAssignments ?? []).flatMap(({ participantId }) =>
         participantId ? [participantId] : [],
       ),
@@ -2181,20 +2299,18 @@ export function buildOutcomeView(args: BuildViewArgs): OutcomeView {
       luckyBased: isLuckyBasedDraw(drawDefinition?.drawType),
       // v1 propagates a BYE into a first-match feed a loser can no longer reach (`propagateUnfillableLoserBye`), set
       // going by a winner filling the round that feeds it
-      // v1 writes a draw's missing edges before deciding (`ensureGoesTo`): edge repair is v2's `setEdges`
-      storesEdges: !goesTo,
+      storesEdges,
       isAdHoc: !!isAdHoc({ structure }),
       perMatchUpCompetition:
         getCompetitionPolicy({ tournamentRecord, drawDefinition, event }).competitionPolicy?.processingGranularity ===
         'PER_MATCHUP',
       propagatesByeOnDoubleExit: propagatesByeOnDoubleExit(appliedPolicies),
       autoPlacesQualifiers: !!appliedPolicies?.[POLICY_TYPE_PROGRESSION]?.autoPlaceQualifiers,
+      autoRemovesQualifiers: !!appliedPolicies?.[POLICY_TYPE_PROGRESSION]?.autoRemoveQualifiers,
       unlinkedQualifierRemoval:
-        structure?.stage === QUALIFYING &&
-        inContextMatchUp?.finishingRound === 1 &&
+        !!qualifying?.unlinked &&
         !!matchUp.winningSide &&
-        !!appliedPolicies?.[POLICY_TYPE_PROGRESSION]?.autoRemoveQualifiers &&
-        targetData?.targetLinks?.winnerTargetLink?.target.feedProfile !== DRAW,
+        !!appliedPolicies?.[POLICY_TYPE_PROGRESSION]?.autoRemoveQualifiers,
       defaultProcessCodes: Array.isArray(
         appliedPolicies?.[POLICY_TYPE_SCORING]?.processCodes?.incompleteAssignmentsOnDefault,
       ),
@@ -2282,12 +2398,10 @@ function lineViewOf({
         dualWinningSide: dualMatchUp.winningSide,
         keepsDualDecision,
         dualLineDecided,
-        // the tally relabels the dual's own single exit a played result by the same winner, and that exit was carried to
-        // its loser: the relabel withdraws the carry (`relabelDualExitByTally`). With nothing carried, the relabel is the
-        // tally's own write, which the planners write
+        // The earlier dual's receipt, independent of this line's flag,
+        // tells us whether the losing team carried the superseded exit.
         relabelsDualExit:
           !keepsDualDecision &&
-          !!request.flags.propagateExitStatus &&
           !!dualMatchUp.winningSide &&
           projectedWinningSide === dualMatchUp.winningSide &&
           isExit(dualMatchUp.matchUpStatus) &&
@@ -2353,12 +2467,26 @@ function projectedDualStatus({
  * a dual's own call: the sides v1's `ensureSideLineUps` writes before its result (`handleTeamAutoCalc`'s `apply`),
  * where they change the stored ones
  */
-function dualCallSides({
+function dualCallFields({
   inContextMatchUp,
+  matchUpTieId,
+  matchUp,
+  request,
   isTeam,
   ...args
-}: Omit<Parameters<typeof dualRewrite>[0], 'dualMatchUp'> & { inContextMatchUp?: HydratedMatchUp; isTeam: boolean }) {
-  return isTeam && inContextMatchUp ? dualRewrite({ dualMatchUp: inContextMatchUp, ...args }).sides : undefined;
+}: Omit<Parameters<typeof dualRewrite>[0], 'dualMatchUp'> & {
+  inContextMatchUp?: HydratedMatchUp;
+  matchUpTieId?: string;
+  matchUp: MatchUp;
+  request: OutcomeRequest;
+  isTeam: boolean;
+}): Pick<OutcomeView, 'dualSides' | 'clearsInheritedTieFormat'> {
+  if (!isTeam) return {};
+  if (!request.flags.enableAutoCalc && matchUp.matchUpStatus !== BYE && isClearOutcome(request, matchUpTieId)) {
+    const { drawDefinition, structure, event } = args;
+    return inheritsTieFormat({ matchUp, drawDefinition, structure, event }) ? { clearsInheritedTieFormat: true } : {};
+  }
+  return inContextMatchUp ? { dualSides: dualRewrite({ dualMatchUp: inContextMatchUp, ...args }).sides } : {};
 }
 
 /**
@@ -2399,6 +2527,9 @@ function dualRewrite({
     ...(same(tieFormat, stored.tieFormat) ? {} : { tieFormat }),
     sidesInContext: dualMatchUp.sides,
     scoreReported,
+    ...(inheritsTieFormat({ matchUp: stored, drawDefinition, structure, event }) && {
+      inheritsTieFormat: true as const,
+    }),
   };
 }
 
@@ -2448,8 +2579,33 @@ function lineDualRewrite(
   request: OutcomeRequest,
   projectedWinningSide?: number,
 ): NonNullable<OutcomeView['line']>['dualRewrite'] {
+  const rewrite = dualRewrite(args);
+  if (isClearOutcome(request)) delete rewrite.sides;
   return {
-    ...dualRewrite(args),
+    ...rewrite,
     ...initialEmptyDualTally({ ...args, request, projectedWinningSide }),
   };
+}
+
+function decisionIndex(drawDefinition: DrawDefinition, matchUpsMap: MatchUpsMap, base?: HydratedMatchUp[]) {
+  const storesEdges = hasStoredGoesTo({ drawDefinition });
+  // A caller may supply the index. Keep derived IDs local to this decision.
+  const inContextDrawMatchUps = storesEdges ? base : base?.map((entry) => ({ ...entry }));
+  // Row 10 reads the stored map. Give it the same relationships the planner reads on the private index.
+  const derived =
+    storesEdges || !inContextDrawMatchUps
+      ? undefined
+      : addGoesTo({ inContextDrawMatchUps, drawDefinition, matchUpsMap, inContextOnly: true });
+  const goesTo = derived?.goesToMap;
+  const storedView = goesTo
+    ? {
+        ...matchUpsMap,
+        drawMatchUps: matchUpsMap.drawMatchUps.map((stored) => ({
+          ...stored,
+          winnerMatchUpId: stored.winnerMatchUpId ?? goesTo.winnerMatchUpIds[stored.matchUpId],
+          loserMatchUpId: stored.loserMatchUpId ?? goesTo.loserMatchUpIds[stored.matchUpId],
+        })),
+      }
+    : matchUpsMap;
+  return { inContextDrawMatchUps, storesEdges, storedView, derived, goesTo };
 }

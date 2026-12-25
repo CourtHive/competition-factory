@@ -311,24 +311,24 @@ export function authoredScenarios(): Authored[] {
     });
   }
 
-  // § 2 rows 9 and 10: clearing either source of a propagated exit, once the exit has been played on
+  // § 2 row 10: both feeders have a later result that depends on them.
   {
     const { tournamentRecord, at } = generate({ drawSize: 16, drawType: FIRST_MATCH_LOSER_CONSOLATION });
     const m1 = at(MAIN, 1, 1);
     const m2 = at(MAIN, 1, 2);
     out.push({
       scenarioId: 'authored/outcome-pipeline/clear-blocked-by-propagated-exit',
-      ref: 'spec § 2 rows 9 and 10: the origin of the exit is refused as an active downstream (row 9), the other source as PROPAGATED_EXITS_DOWNSTREAM (row 10)',
+      ref: 'spec § 2 row 10: a result has been entered downstream of both feeders',
       initialRecord: tournamentRecord,
       directives: [
         sms(m1, { matchUpStatus: WALKOVER, winningSide: 1 }, { propagateExitStatus: true }), // the loser carries a walkover into the consolation
         sms(m2, win('6-1 6-1', 1)), // the other loser arrives: the consolation matchUp is a produced walkover; its winner advances
         sms(at(MAIN, 2, 1), win('6-2 6-2', 2)), // the walkover's winner loses their first played match and is fed to the consolation
         sms(at(CONSOLATION, 2, 1), win('6-3 6-3', 1)), // the produced exit's winner has now played on
-        sms(m1, clearOutcome), // row 9: the exit m1 produced would be withdrawn, but the downstream is active
-        sms(m2, clearOutcome), // row 10: clearing m2 would leave the propagated exit standing
+        sms(m1, clearOutcome),
+        sms(m2, clearOutcome),
       ],
-      expected: ['ok', 'ok', 'ok', 'ok', 'ERR_INCOMPATIBLE_MATCHUP_STATUS', 'ERR_PROPAGATED_EXITS_DOWNSTREAM'],
+      expected: ['ok', 'ok', 'ok', 'ok', 'ERR_RESULTS_DOWNSTREAM', 'ERR_RESULTS_DOWNSTREAM'],
     });
   }
 

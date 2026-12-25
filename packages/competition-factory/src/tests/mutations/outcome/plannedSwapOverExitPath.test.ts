@@ -1,5 +1,6 @@
 import { sortedJson, storedGraph } from '@Tests/testHarness/outcome/objectGraph';
 import { deleteNotices, setSubscriptions } from '@Global/state/globalState';
+import { savedExpectations } from '@Tests/testHarness/outcome/savedExpectations';
 import { afterAll, afterEach, describe, expect, it, vi } from 'vitest';
 import { TOPICS } from '@Tests/testHarness/outcome/directionFixtures';
 import mocksEngine from '@Assemblies/engines/mock';
@@ -20,10 +21,12 @@ import {
  * A swap (`allowChangePropagation` with the other side winning) is planned where the path the old winner took holds an
  * exit or an exit's receipt (`swapReason`).
  *
- * Every swap met along a seeded walk is played twice from one prepared record: planned, and with the planner withheld
- * on such a path, so the call is read off the old writer's run on a copy of the record. Both leave the same stored
- * record, the same return and the same notices on every topic, whatever order an object's keys were written in or a
- * topic's batch was announced in. The planned call makes no recording.
+ * Every swap over such a path met along a seeded walk is played planned from a prepared record and compared with a
+ * saved expectation (`saved/plannedSwapOverExitPath.json`): the same stored record, the same return and the same
+ * notices on every topic, whatever order an object's keys were written in or a topic's batch was announced in. The
+ * expectation was taken from the same call with the planner withheld on such a path, so read off the old writer's run
+ * on a copy of the record; that reference run is played only when the expectations are saved
+ * (`OUTCOME_SAVE_EXPECTATIONS=1`), with the default seeds and steps. The planned call makes no recording.
  */
 const planner = vi.hoisted(() => ({ withheld: false, recordings: 0, overExit: 0 }));
 
@@ -146,6 +149,14 @@ const DRAWS: [string, number][] = [
 const PER_DRAW_TIMEOUT = 180_000;
 
 const counts = { planned: 0, recorded: 0 };
+const saved = savedExpectations('plannedSwapOverExitPath');
+
+/** a run as it is compared: the return with its stack shape and stored-object graph, the stored record, the notices */
+const observed = (run: ReturnType<typeof play>) => ({
+  results: { result: run.result, arrayStack: run.arrayStack, graph: run.graph },
+  record: run.record,
+  notices: run.notices,
+});
 
 describe('a swap over a path holding an exit is planned as the old writer writes it', () => {
   it.each(DRAWS)('%s with %s participants', { timeout: PER_DRAW_TIMEOUT }, (drawType, participantsCount) => {
@@ -161,28 +172,36 @@ describe('a swap over a path holding an exit is planned as the old writer writes
       const next = () => (state = (state * 1103515245 + 12345) % 2147483648) / 2147483648;
       for (let taken = 0; taken < STEPS && step(next); taken++) {
         const prepared = structuredClone(tournamentEngine.getTournament().tournamentRecord);
-        for (const matchUp of all().filter(decided))
-          for (const params of swapCalls(matchUp)) {
+        const swapped = all().filter(decided);
+        for (const [at, matchUp] of swapped.entries())
+          for (const [call, params] of swapCalls(matchUp).entries()) {
             const context = `${drawType} ${participantsCount} seed ${seed} step ${taken}: ${JSON.stringify(params.outcome)}`;
-            const read = play(prepared, params, true);
-            // only a swap the wall used to stop is compared: the withheld run is the one that reaches it
-            if (!read.overExit) continue;
+            const label = `${drawType} ${participantsCount} s${seed} t${taken} m${at} c${call}`;
+            // the reference run is played only when the expectations are saved: the planner withheld on such a path,
+            // so the call is read off the old writer. Only a swap the wall used to stop has an expectation: the
+            // withheld run is the one that reaches it
+            const expected = saved.expectation(label, () => {
+              const read = play(prepared, params, true);
+              if (!read.overExit) return undefined;
+              expect(read.recordings, context).toEqual(1);
+              return { observed: observed(read), facts: {} };
+            });
+            if (!expected) continue;
             const own = play(prepared, params, false);
-            expect(read.recordings, context).toEqual(1);
-            expect(own.result, context).toEqual(read.result);
-            expect(own.arrayStack, context).toEqual(read.arrayStack);
-            expect(own.record === read.record, context).toEqual(true);
-            expect(own.notices, context).toEqual(read.notices);
-            expect(own.graph, context).toStrictEqual(read.graph);
+            expect(saved.differing(expected, observed(own)), context).toEqual([]);
             if (own.recordings) counts.recorded += 1;
             else counts.planned += 1;
           }
+        // a swap played leaves the clock a minute on, and the walk's next step is written under it: the clock is put
+        // there whether or not a swap here was on the shape, so the walk does not turn on which runs were played
+        if (swapped.length) setClock('2026-10-25T00:01:00.000Z');
         expect(tournamentEngine.setState(prepared).success).toEqual(true);
       }
     }
   });
 
   afterAll(() => {
+    saved.close();
     // CONTROL: the walk meets such swaps, and they are planned
     if (!process.env.SWAP_OVER_EXIT_SEEDS) expect(counts.planned).toBeGreaterThan(200);
   });

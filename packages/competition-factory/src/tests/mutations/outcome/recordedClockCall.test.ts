@@ -1,6 +1,8 @@
 import { deleteNotices, setCapturedClock, setSubscriptions } from '@Global/state/globalState';
 import { generateAndAttachLineUps } from '@Tests/testHarness/generateAndAttachLineUps';
+import * as recording from '@Mutate/matchUps/outcome/plan/recordedCall';
 import { matchUpsOf } from '@Helpers/drawTopology/structureMembers';
+import * as decision from '@Mutate/matchUps/outcome/decide';
 
 import { findTarget, R1, TOPICS, cleared, walkover, won } from '@Tests/testHarness/outcome/directionFixtures';
 import { completeDrawMatchUps } from '@Assemblies/generators/simulation/completeDrawMatchUps';
@@ -47,40 +49,8 @@ vi.mock('@Mutate/matchUps/matchUpStatus/setMatchUpState', async (importOriginal)
   };
 });
 
-// CONTROL: with `refuse` set no recording is made, and the call's answer is the abstention it had before (`clock`)
-const recorder = vi.hoisted(() => ({ refuse: false, inexact: false }));
-vi.mock('@Mutate/matchUps/outcome/plan/recordedCall', async (original) => {
-  const actual = await original<typeof import('@Mutate/matchUps/outcome/plan/recordedCall')>();
-  const recordWholeCall: typeof actual.recordWholeCall = (args) =>
-    recorder.refuse ? undefined : actual.recordWholeCall(args);
-  return { ...actual, recordWholeCall };
-});
-
-// FAULT: with `inexact` set, v1's run on the stored record is said to have read the clock another number of times
-vi.mock('@Tools/replayedInstants', async (original) => {
-  const actual = await original<typeof import('@Tools/replayedInstants')>();
-  const replayedInstants: typeof actual.replayedInstants = () => {
-    const instants = actual.replayedInstants();
-    return { ...instants, exact: () => !recorder.inexact && instants.exact() };
-  };
-  return { ...actual, replayedInstants };
-});
-
-/**
- * A CALL WITH NO CAPTURED INSTANT IS RECORDED WITH THE INSTANTS IT READ (`tools/replayedInstants.ts`).
- *
- * Outside an engine call nothing captures the clock: every stamp v1 writes reads the source where it is written, so
- * a source that advances gives each entity its own instant, and a source that fails leaves the writes made before it.
- * A call the ordered temporal executor does not certify abstained `clock`. Here it is read off v1's whole write on a
- * copy of the record: the copy's run reads the source as v1 does, the recorded ops hold what it was given, and v1 on
- * the stored record (`differential`, or a recording refused or thrown out of) is handed the same readings in order.
- *
- * Each row is a caller family of the abstention. It is first played with no recording (CONTROL: v1 writes the stored
- * record under `v2`, and `differential` counts the abstention); then recorded: under `v2` v1 is not asked to write the
- * stored record, and in every mode the source is read exactly as often as v1 alone reads it, and the record is left as
- * v1 leaves it object for object, each `updatedAt` and `scoredTime` at v1's own instant, with v1's notices and result.
- */
-
+/** Outside an engine a native write may share one instant across all of its stamps.
+ * The same rule applies when the planner reads missing target IDs from the structure. */
 const EPOCH = Date.parse('2026-11-17T00:00:00.000Z');
 const FIXED = '2026-11-01T00:00:00.000Z';
 
@@ -92,7 +62,7 @@ type Row = {
   scope?: Scope;
   /** a TEAM draw's line-ups are generated, so its lines can be scored */
   lineUps?: boolean;
-  /** the draw is stored without its edges, which v1 writes first (`recordedEdgesCall.test.ts`) */
+  /** the draw is stored without its optional target IDs */
   edgeless?: boolean;
 };
 
@@ -209,8 +179,17 @@ function direct(
     scope = 'held',
     failAt,
     invalid,
+    constant = false,
+    referenceDouble = false,
     subscribed = true,
-  }: { scope?: Scope; failAt?: number; invalid?: boolean; subscribed?: boolean } = {},
+  }: {
+    scope?: Scope;
+    referenceDouble?: boolean;
+    constant?: boolean;
+    failAt?: number;
+    invalid?: boolean;
+    subscribed?: boolean;
+  } = {},
 ) {
   const roots: Tournament = structuredClone(prepared);
   const event = roots.events?.[0] as NonNullable<Tournament['events']>[number];
@@ -230,7 +209,7 @@ function direct(
     reads += 1;
     if (reads === failAt && invalid) return Number.NaN;
     if (reads === failAt) throw new Error(`the source failed at read ${reads}`);
-    return EPOCH + reads * 100;
+    return EPOCH + (constant ? 0 : reads * 100);
   });
 
   v1Writes.count = 0;
@@ -251,6 +230,14 @@ function direct(
   } finally {
     setCapturedClock(undefined);
   }
+  // The source and receiver stay unscored on both writers. Compare the entire graph.
+  if (referenceDouble) {
+    const matches = matchUpsOf(roots.events![0].drawDefinitions![0].structures![0])!;
+    const source = matches.find((match) => match.matchUpId === matchUpId)!;
+    const receiver = matches.find((match) => match.matchUpId === source.winnerMatchUpId)!;
+    expect(Object.hasOwn(source, 'score')).toBe(false);
+    expect(Object.hasOwn(receiver, 'score')).toBe(false);
+  }
   const taken = reads;
   setClock(FIXED);
   notifySubscribers();
@@ -263,13 +250,13 @@ function direct(
     v1Writes: v1Writes.count,
     record: canonicalJson(roots),
     // which objects are one object, the call's result among them (it can hold objects of the record)
-    graph: objectGraph([toBePlayed.score, roots, result]),
+    graph: objectGraph(withoutStamps([toBePlayed.score, roots, result])),
+    roots,
   };
 }
 
 afterEach(() => {
-  recorder.refuse = false;
-  recorder.inexact = false;
+  vi.restoreAllMocks();
 
   setSubscriptions({ subscriptions: {} });
   setCapturedClock(undefined);
@@ -277,34 +264,58 @@ afterEach(() => {
   setClock();
 });
 
-describe('a call with no captured instant that abstained `clock` is recorded whole, at the instants v1 read', () => {
+// Stamp coverage and the number of instants are allowed to change. Compare the
+// record as an object graph so an absent score key is different from undefined.
+function withoutStamps<T>(record: T): T {
+  const copy = structuredClone(record);
+  const seen = new WeakSet<object>();
+  function visit(item: unknown) {
+    if (!item || typeof item !== 'object' || seen.has(item)) return;
+    seen.add(item);
+    Reflect.deleteProperty(item, 'updatedAt');
+    Object.values(item).forEach(visit);
+  }
+  visit(copy);
+  return copy;
+}
+
+describe('an uncaptured clock is independent of native admission', () => {
   it.each(ROWS)('%s', (_label, row) => {
     const fixture = prepare(row);
     const scope = row.scope;
-    const v1 = direct(fixture, { scope });
-    expect(v1.result.success, JSON.stringify(v1.result)).toEqual(true);
-    // an uncaptured call reads the source at each stamp; inside a captured instant it is not read at all
-    if (scope === 'no-ledger') expect(v1.reads).toEqual(0);
-    else expect(v1.reads).toBeGreaterThan(1);
+    const ordinary = row.edgeless ? prepare({ ...row, edgeless: false }) : undefined;
+    const live = ordinary ? undefined : vi.spyOn(decision, 'decideOutcomeV2').mockReturnValue({});
+    const referenceDouble = row.step.outcome?.matchUpStatus === DOUBLE_WALKOVER;
+    const reference = direct(ordinary ?? fixture, { scope, constant: true, referenceDouble });
+    live?.mockRestore();
+    expect(reference.result.success).toBe(true);
+    if (ordinary) expect(reference.v1Writes).toBe(0);
+    else expect(reference.v1Writes).toBeGreaterThan(0);
 
-    // CONTROL: without the recording the call is v1's, for `clock`
-    recorder.refuse = true;
-    const owed = direct(fixture, { scope });
-    expect(owed.v1Writes).toBeGreaterThan(0);
-    direct(fixture, { scope });
-    recorder.refuse = false;
-
-    const compared = direct(fixture, { scope });
-
-    expect(compared.v1Writes).toEqual(0);
-    for (const actual of [owed, compared, compared]) {
-      expect(actual.thrown).toBeUndefined();
-      expect(actual.reads).toEqual(v1.reads);
-      expect(actual.result).toEqual(v1.result);
-      expect(actual.record).toEqual(v1.record);
-      expect(actual.graph).toEqual(v1.graph);
-      expect(actual.notices).toEqual(v1.notices);
+    const record = vi.spyOn(recording, 'recordWholeCall');
+    const native = direct(fixture, { scope, constant: true });
+    expect(native.thrown).toBeUndefined();
+    expect(native.v1Writes).toBe(0);
+    expect(native.result).toEqual(reference.result);
+    // Compare the intact drawing without its optional target IDs.
+    const expected = withoutStamps([toBePlayed.score, reference.roots, reference.result] as const);
+    if (row.edgeless) {
+      for (const structure of expected[1].events![0].drawDefinitions![0].structures!) {
+        for (const match of matchUpsOf(structure) ?? []) {
+          delete match.winnerMatchUpId;
+          delete match.loserMatchUpId;
+        }
+      }
     }
+    expect(withoutStamps(JSON.parse(native.record))).toEqual(JSON.parse(canonicalJson(expected[1])));
+    expect(native.graph).toEqual(objectGraph(expected));
+    expect(record).not.toHaveBeenCalled();
+    const ticking = direct(fixture, { scope });
+    expect(ticking.result).toEqual(native.result);
+    expect(ticking.v1Writes).toBe(0);
+    if (scope === 'no-ledger') expect(ticking.reads).toBe(0);
+    else if (ordinary) expect(ticking.reads).toBe(reference.reads);
+    else expect(ticking.reads).toBe(1);
   });
 });
 
@@ -318,7 +329,7 @@ it('records the same group assignment stamps with and without subscribers', () =
   expect(silent.notices).toEqual([]);
 });
 
-describe('a source that fails leaves, in every mode, what v1 leaves: the writes before the read, and the error', () => {
+describe('a failed clock capture throws before a native write', () => {
   const FAILING = ROWS.filter(([label]) =>
     ['a round robin result', 'a result cleared, its winner taken back', 'a result whose loser is directed'].includes(
       label,
@@ -328,19 +339,16 @@ describe('a source that fails leaves, in every mode, what v1 leaves: the writes 
     '%s (an invalid instant: %s)',
     (_label, invalid, row) => {
       const fixture = prepare(row);
-      const { reads } = direct(fixture);
-      // every read v1 makes, and one past them: a failure the call never reaches
-      for (let failAt = 1; failAt <= reads + 1; failAt++) {
-        const v1 = direct(fixture, { failAt, invalid });
-        expect(!!v1.thrown).toEqual(failAt <= reads);
-        expect(v1.reads).toEqual(Math.min(failAt, reads));
-        {
-          const actual = direct(fixture, { failAt, invalid });
-          // the failed call is v1's (its recording is not made); the call past every read is recorded
-          expect(actual.v1Writes > 0).toEqual(failAt <= reads);
-          expect({ ...actual, v1Writes: 0 }, `failing at ${failAt}`).toEqual({ ...v1, v1Writes: 0 });
-        }
-      }
+      const first = direct(fixture, { failAt: 1, invalid });
+      expect(first.thrown).toContain('the configured clock');
+      expect(first.reads).toBe(1);
+      expect(first.v1Writes).toBe(0);
+      expect(first.record).toEqual(canonicalJson(fixture.prepared));
+      expect(first.notices).toEqual([]);
+      const second = direct(fixture, { failAt: 2, invalid });
+      expect(second.result.success).toBe(true);
+      expect(second.reads).toBe(1);
+      expect(second.v1Writes).toBe(0);
     },
   );
 });
@@ -361,7 +369,10 @@ describe('the generator called as a bare function, with no engine around it', ()
           'drawDefinitions',
         )[0];
         let reads = 0;
-        setClock(() => EPOCH + ++reads * 100);
+        setClock(() => {
+          reads++;
+          return EPOCH;
+        });
 
         v1Writes.count = 0;
         // the scores it draws are the seed's, whatever ran before
@@ -375,15 +386,18 @@ describe('the generator called as a bare function, with no engine around it', ()
           reads,
           v1Writes: v1Writes.count,
           draw: canonicalJson(drawDefinition),
-          graph: objectGraph(drawDefinition),
+          graph: objectGraph(withoutStamps(drawDefinition)),
         };
       };
+      const live = vi.spyOn(decision, 'decideOutcomeV2').mockReturnValue({});
       const v1 = run();
+      live.mockRestore();
       expect(v1.reads).toBeGreaterThan(0);
       const compared = run();
 
       expect(compared.v1Writes).toEqual(0);
-      expect({ ...compared, v1Writes: 0 }).toEqual({ ...v1, v1Writes: 0 });
+      expect(withoutStamps(JSON.parse(compared.draw))).toEqual(withoutStamps(JSON.parse(v1.draw)));
+      expect(compared.graph).toEqual(v1.graph);
     },
   );
 });

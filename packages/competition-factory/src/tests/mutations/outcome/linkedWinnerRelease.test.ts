@@ -1,16 +1,19 @@
 import { generateAndAttachLineUps } from '@Tests/testHarness/generateAndAttachLineUps';
 import { drawInvariants } from '@Tests/testHarness/outcome/drawInvariants';
+import * as recording from '@Mutate/matchUps/outcome/plan/recordedCall';
 import { resolveTieFormat } from '@courthive/competition-catalogue';
 import { getTournamentRecords } from '@Global/state/globalState';
 import mocksEngine from '@Assemblies/engines/mock';
+import { afterEach, expect, it, vi } from 'vitest';
 import engine from '@Engines/syncEngine';
-import { expect, it } from 'vitest';
 
 // constants and types
 import { DOUBLE_WALKOVER, DOUBLE_DEFAULT, TO_BE_PLAYED, WALKOVER } from '@Constants/matchUpStatusConstants';
 import { CONTAINER, DOUBLE_ELIMINATION, PAGE_PLAYOFF } from '@Constants/drawDefinitionConstants';
 import type { MatchUp, Tournament } from '@Types/tournamentTypes';
 import { TEAM } from '@Constants/eventConstants';
+
+afterEach(() => vi.restoreAllMocks());
 
 const drawId = 'linked-teams';
 const stored = () => Object.values(getTournamentRecords())[0] as Tournament;
@@ -71,9 +74,11 @@ it.each([
   ['Qualifier 1', 'Final', 1],
 ] as const)('clearing %s releases the only team on the linked dual', (source, target, winningSide) => {
   setup(PAGE_PLAYOFF);
+  const record = vi.spyOn(recording, 'recordWholeCall').mockClear();
   put(at(source), { winningSide });
   expect(line(target, 1)?.length).toBeGreaterThan(0);
   put(at(source), clear);
+  expect(record).not.toHaveBeenCalled();
   expect(line(target, 1)).toBeUndefined();
 });
 
@@ -82,6 +87,7 @@ it.each([
   ['Qualifier 2', 'Final'],
 ])('clearing the second arrival from %s keeps the other lineup', (source, target) => {
   setup(PAGE_PLAYOFF);
+  const record = vi.spyOn(recording, 'recordWholeCall').mockClear();
   put(at('Qualifier 1'));
   put(at('Eliminator'));
   if (source === 'Qualifier 2') put(at(source));
@@ -89,6 +95,7 @@ it.each([
   expect(first?.length).toBeGreaterThan(0);
   expect(line(target, 2)?.length).toBeGreaterThan(0);
   put(at(source), clear);
+  expect(record).not.toHaveBeenCalled();
   expect(line(target, 2)).toBeUndefined();
   expect(line(target, 1)).toStrictEqual(first);
 });
@@ -101,9 +108,10 @@ it.each([DOUBLE_WALKOVER, DOUBLE_DEFAULT] as const)(
       put(at('Main', 1, 2));
       if (structure === 'Backdraw') put(at('Main', 2));
       put(at(structure, 2), { matchUpStatus });
-      expect(line('Decider', 2)?.length).toBeGreaterThan(0);
+      // the remaining finalist takes the open side, as a player does in singles
+      expect(line('Decider', 1)?.length).toBeGreaterThan(0);
       put(at(structure, 2));
-      expect(line('Decider', 2)).toBeUndefined();
+      expect(line('Decider', 1)).toBeUndefined();
     }
   },
 );

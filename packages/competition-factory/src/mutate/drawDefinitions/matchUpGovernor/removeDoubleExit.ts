@@ -3,19 +3,20 @@ import { propagateUnfillableLoserBye } from '@Mutate/matchUps/drawPositions/prop
 import { getSideExitProvenance, carriedExitStatus } from '@Helpers/drawTopology/sideExitProvenance';
 import { firstRoundFeedersWon } from '@Mutate/matchUps/drawPositions/drawPositionPlacement';
 import { propagatesByeOnDoubleExit } from '@Query/drawDefinition/propagatesByeOnDoubleExit';
+import { currentReceiptKey, currentSideReceipts } from '@Query/matchUps/exitReceiptSides';
 import { structureAssignedDrawPositions } from '@Query/drawDefinition/positionsGetter';
 import { getPairedPreviousMatchUp } from '@Query/matchUps/getPairedPreviousMatchup';
-import { getWinningSideDrawPosition } from '@Query/matchUps/getDrawPositionSides';
-import { isLuckyBasedDraw } from '@Query/drawDefinition/isLuckyBasedDraw';
 import { withdrawByeSeats } from '@Mutate/matchUps/matchUpStatus/withdrawByeSeats';
+import { getWinningSideDrawPosition } from '@Query/matchUps/getDrawPositionSides';
 import { clearDrawPosition } from '@Mutate/matchUps/drawPositions/positionClear';
 import { modifyMatchUpScore } from '@Mutate/matchUps/score/modifyMatchUpScore';
 import { positionAssignmentsOf } from '@Helpers/drawTopology/structureMembers';
+import { omitUnsetResultFields } from '@Mutate/matchUps/score/clearResult';
+import { isLuckyBasedDraw } from '@Query/drawDefinition/isLuckyBasedDraw';
 import { byeSeatStands } from '@Query/drawDefinition/feederSendsNobody';
 import { seatedIn } from '@Mutate/matchUps/drawPositions/awardStands';
 import { isAnyExit, isDoubleExit, isExit } from '@Validators/isExit';
 import { decorateResult } from '@Functions/global/decorateResult';
-import { currentReceiptKey, currentSideReceipts } from '@Query/matchUps/exitReceiptSides';
 import { positionTargets } from '@Query/matchUp/positionTargets';
 import { pushGlobalLog } from '@Functions/global/globalLog';
 import { findStructure } from '@Acquire/findStructure';
@@ -27,9 +28,9 @@ import {
 } from '@Mutate/matchUps/matchUpStatus/sideExitProvenance';
 
 // constants and types
+import { MATCHUP_NOT_FOUND, STRUCTURE_NOT_FOUND } from '@Constants/errorConditionConstants';
 import type { MatchUpsMap, PolicyDefinitions, ResultType } from '@Types/factoryTypes';
 import type { PositionTargets } from '@Query/matchUp/positionTargets';
-import { MATCHUP_NOT_FOUND, STRUCTURE_NOT_FOUND } from '@Constants/errorConditionConstants';
 import { FIRST_MATCHUP } from '@Constants/drawDefinitionConstants';
 import type { HydratedMatchUp } from '@Types/hydrated';
 import { SUCCESS } from '@Constants/resultConstants';
@@ -47,6 +48,7 @@ import type {
 import {
   BYE,
   completedMatchUpStatuses,
+  DEAD_RUBBER,
   DEFAULTED,
   DOUBLE_DEFAULT,
   DOUBLE_WALKOVER,
@@ -669,6 +671,44 @@ function withdrawnAwardPosition({
   return winner && nextWinnerMatchUp.drawPositions?.includes(winner) ? winner : undefined;
 }
 
+// The first link reopens the dead rubber. On the second visit the
+// stored result is already open. Require the original receipt so an
+// occupied dead rubber keeps its own reset.
+// An empty, unscored TEAM dual with the same withdrawn receipt also
+// has no score to reset. The draw type is deliberately unrestricted.
+function reopensUnscoredDecider(
+  before: HydratedMatchUp,
+  stored: MatchUp,
+  withdrawn: Set<string>,
+  next: MatchUpStatusUnion,
+  source?: MatchUp,
+) {
+  if (stored.score) return false;
+  // A propagated BYE can still be in place when the final's two
+  // links are withdrawn. Neither supplied a score on the empty rematch.
+  if (next === BYE)
+    return (
+      before.matchUpStatus === BYE &&
+      !before.winningSide &&
+      !before.sides?.some((side) => side.participantId || side.qualifier) &&
+      source?.winnerMatchUpId === before.matchUpId &&
+      source.loserMatchUpId === before.matchUpId &&
+      carriesWithdrawnOrigin(source, withdrawn)
+    );
+  if (next !== TO_BE_PLAYED) return false;
+  if (stored.matchUpStatus === DEAD_RUBBER) return true;
+  return (
+    stored.matchUpStatus === TO_BE_PLAYED &&
+    before.matchUpStatus === DEAD_RUBBER &&
+    !before.winningSide &&
+    !before.score &&
+    !before.sides?.some((s) => s.participantId || s.bye || s.qualifier) &&
+    Object.values(before.sideExitProvenance ?? {}).some(
+      (r) => r.sourceMatchUpId && withdrawn.has(r.sourceMatchUpId) && isDoubleExit(r.previousMatchUpStatus),
+    )
+  );
+}
+
 export function conditionallyRemoveDrawPosition(params: ConditionallyRemoveDrawPositionArgs): ResultType {
   const {
     withdrawnSourceIds = new Set<string>(),
@@ -905,7 +945,15 @@ export function conditionallyRemoveDrawPosition(params: ConditionallyRemoveDrawP
     targetMatchUp,
   });
 
-  const removeScore = !pairedPreviousDoubleExit;
+  const reopening = reopensUnscoredDecider(
+    targetMatchUp,
+    noContextTargetMatchUp,
+    withdrawnSourceIds,
+    unwound.matchUpStatus,
+    sourceMatchUp,
+  );
+  if (reopening) omitUnsetResultFields(noContextTargetMatchUp);
+  const removeScore = !pairedPreviousDoubleExit && !reopening;
   result = modifyMatchUpScore({
     ...params,
     retainedStatusCodes: { matchUpId: noContextTargetMatchUp.matchUpId },
@@ -916,10 +964,7 @@ export function conditionallyRemoveDrawPosition(params: ConditionallyRemoveDrawP
     winningSide: unwound.winningSide,
     context: stack,
     removeScore,
-    score: {
-      scoreStringSide1: '',
-      scoreStringSide2: '',
-    },
+    score: reopening ? undefined : { scoreStringSide1: '', scoreStringSide2: '' },
   });
 
   if (result.error) return decorateResult({ result, stack });

@@ -1,10 +1,10 @@
-import { playCall, prepareCall, type RecordedCall } from '@Tests/testHarness/outcome/recordedCallHarness';
+import { savedExpectations } from '@Tests/testHarness/outcome/savedExpectations';
 import * as advancement from '@Mutate/drawDefinitions/positionGovernor/doubleExitAdvancement';
+import { withoutDoubleExitArrivals } from '@Tests/testHarness/outcome/withoutWinnerArrivals';
 import { matchUpsOf, positionAssignmentsOf } from '@Helpers/drawTopology/structureMembers';
 import { generateAndAttachLineUps } from '@Tests/testHarness/generateAndAttachLineUps';
 import { getDrawMatchUps } from '@Tests/testHarness/exitPropagation/transitions';
 import * as stateWriter from '@Mutate/matchUps/matchUpStatus/setMatchUpState';
-import { expectReturnParity } from '@Tests/testHarness/outcome/returnParity';
 import * as recording from '@Mutate/matchUps/outcome/plan/recordedCall';
 import * as placement from '@Mutate/matchUps/outcome/plan/directionOps';
 import * as carried from '@Mutate/matchUps/outcome/plan/carriedExit';
@@ -12,10 +12,17 @@ import { resolveTieFormat } from '@courthive/competition-catalogue';
 import * as seats from '@Mutate/matchUps/outcome/plan/byeChain';
 import { setSubscriptions } from '@Global/state/globalState';
 import { canonicalJson } from '@Tools/canonicalJson';
-import { afterEach, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, expect, it, vi } from 'vitest';
 import mocksEngine from '@Assemblies/engines/mock';
 import engine from '@Engines/syncEngine';
 import { setClock } from '@Tools/clock';
+import {
+  playCall,
+  prepareCall,
+  strictReturn,
+  unversionedNotice,
+  type RecordedCall,
+} from '@Tests/testHarness/outcome/recordedCallHarness';
 
 // constants and types
 import { MODIFY_DRAW_DEFINITION, MODIFY_MATCHUP } from '@Constants/topicConstants';
@@ -101,21 +108,34 @@ function noticesOf(play: ReturnType<typeof playCall>) {
     .toSorted((a, b) => a.localeCompare(b, 'en'));
 }
 
-function compare(call: RecordedCall, withhold: () => { mockRestore(): void }, legacy: 'whole' | 'cascade' = 'whole') {
+// Each planned call is compared with a saved expectation (`saved/plannedLinkedArrivals.json`), taken from the same call
+// read off the old writer's run with the planner withheld. That reference run is played only when the expectations
+// are saved (`OUTCOME_SAVE_EXPECTATIONS=1`).
+const expectations = savedExpectations('plannedLinkedArrivals');
+afterAll(() => expectations.close());
+
+/** a run as it is compared: the return, strictly, with its stack shape; the stored record; the notices (`noticesOf`) */
+const observed = (run: ReturnType<typeof playCall>) => ({
+  results: { result: strictReturn(run.result), arrayStack: run.arrayStack },
+  record: run.record,
+  notices: noticesOf(run).map(unversionedNotice),
+});
+
+function compare(call: RecordedCall, withhold: () => { mockRestore(): void }) {
   const whole = vi.spyOn(recording, 'recordWholeCall');
   const writer = vi.spyOn(stateWriter, 'setMatchUpState');
   const cascade = vi.spyOn(advancement, 'doubleExitAdvancement');
-  const planner = withhold();
-  const reference = playCall(call);
-  planner.mockRestore();
-  expect(reference.result.success).toBe(true);
-  if (legacy === 'cascade') {
-    expect(whole).not.toHaveBeenCalled();
-    expect(cascade).toHaveBeenCalledTimes(1);
-  } else {
+  // the reference run, played only when the expectations are saved; its label is the test it is played in
+  const expected = expectations.expectation(expect.getState().currentTestName ?? '', () => {
+    const planner = withhold();
+    const reference = withoutDoubleExitArrivals(() => playCall(call));
+    planner.mockRestore();
+    expect(reference.result.success).toBe(true);
     expect(whole.mock.results.filter(({ value }) => value)).toHaveLength(1);
     expect(writer).toHaveBeenCalled();
-  }
+    return { observed: observed(reference), facts: {} };
+  });
+  expect(expected).toBeDefined();
   whole.mockClear();
   writer.mockClear();
   cascade.mockClear();
@@ -124,10 +144,7 @@ function compare(call: RecordedCall, withhold: () => { mockRestore(): void }, le
   expect(whole).not.toHaveBeenCalled();
   expect(writer).not.toHaveBeenCalled();
   expect(cascade).not.toHaveBeenCalled();
-  expectReturnParity(actual, reference);
-  expect(actual.arrayStack).toBe(reference.arrayStack);
-  expect(actual.record).toEqual(reference.record);
-  expect(noticesOf(actual)).toStrictEqual(noticesOf(reference));
+  expect(expectations.differing(expected!, observed(actual))).toEqual([]);
 }
 
 it('advances the arriving loser through a match already marked BYE', () => {
@@ -162,7 +179,16 @@ it('awards a carried default at the end of a BYE passage without directing its w
     [['East|1|3', { winningSide: 1 }]],
     ['East|1|2', { matchUpStatus: DEFAULTED, winningSide: 1 }],
   );
-  compare(call, () => vi.spyOn(carried, 'carriedReason').mockReturnValue('exit'));
+  compare(call, () => {
+    const reason = vi.spyOn(carried, 'carriedReason').mockReturnValue('exit');
+    const arrivals = vi.spyOn(placement, 'planWinnerArrivals').mockReturnValue(undefined);
+    return {
+      mockRestore: () => {
+        reason.mockRestore();
+        arrivals.mockRestore();
+      },
+    };
+  });
 });
 
 it('keeps both team sides and their lineups on a terminal carried walkover', () => {
@@ -194,7 +220,7 @@ it('resolves the fed consolation seat of a first-match loser after a double defa
     [['Main|1|3', { winningSide: 1 }]],
     ['Main|2|2', { matchUpStatus: DOUBLE_DEFAULT }],
   );
-  compare(call, () => vi.spyOn(seats, 'doubleExitSeatOps').mockReturnValue(undefined), 'cascade');
+  compare(call, () => vi.spyOn(seats, 'doubleExitSeatOps').mockReturnValue(undefined));
 });
 
 it('keeps a first-match reservation when a walkover becomes a double exit', () => {
@@ -217,7 +243,7 @@ it('keeps a first-match reservation when a walkover becomes a double exit', () =
   compare(call, () => vi.spyOn(seats, 'doubleExitSeatOps').mockReturnValue(undefined));
 });
 
-it('records the removal of a departed team lineup when a walkover becomes a double exit', () => {
+it('removes a departed team lineup when a walkover becomes a double exit', () => {
   const call = prepare(
     {
       drawType: FIRST_MATCH_LOSER_CONSOLATION,
@@ -243,7 +269,7 @@ it('records the removal of a departed team lineup when a walkover becomes a doub
 
   const whole = vi.spyOn(recording, 'recordWholeCall');
   const result = playCall(call);
-  expect(whole.mock.results.filter(({ value }) => value)).toHaveLength(1);
+  expect(whole.mock.results.filter(({ value }) => value)).toHaveLength(0);
   expect(result.result.success).toBe(true);
   const after = target(JSON.parse(result.record));
   expect(after.matchUpId).toBe(before.matchUpId);
@@ -306,7 +332,7 @@ function finalOf(call: RecordedCall) {
 }
 
 it.each(['first entry', 're-entry'])(
-  'records the conversion of a playable final holding a propagated BYE on %s',
+  'plans the conversion of a playable final holding a propagated BYE on %s',
   (entry) => {
     let call = openFinal();
     if (entry === 're-entry') {
@@ -321,7 +347,7 @@ it.each(['first entry', 're-entry'])(
     expect(final.matchUpStatus).toBe(TO_BE_PLAYED);
     const whole = vi.spyOn(recording, 'recordWholeCall');
     const result = playCall(call);
-    expect(whole.mock.results.filter(({ value }) => value)).toHaveLength(1);
+    expect(whole).not.toHaveBeenCalled();
     expect(result.result.success).toBe(true);
     expect(at(finalAddress).matchUpStatus).toBe(BYE);
     expect(matchUpUpdates(result)).toContainEqual(

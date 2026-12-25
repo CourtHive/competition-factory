@@ -1,19 +1,19 @@
 import { oweDissolvedConvergencesTheirByes } from '@Mutate/matchUps/matchUpStatus/oweDissolvedConvergencesTheirByes';
 import { reconcileConsolationReservations } from '@Mutate/matchUps/matchUpStatus/reconcileConsolationReservations';
 import { reconcileMissedLinkAdvancements } from '@Mutate/matchUps/matchUpStatus/reconcileMissedLinkAdvancements';
+import { reconcileByeDualLines, reconcileDepartedTeamLines } from '@Mutate/matchUps/score/clearDualLineResults';
 import { settleRederivedDoubleExits } from '@Mutate/matchUps/matchUpStatus/settleRederivedDoubleExits';
 import { settleForwardConsequences } from '@Mutate/matchUps/matchUpStatus/settleForwardConsequences';
 import { reconcileStaleExitOrigins } from '@Mutate/matchUps/matchUpStatus/reconcileStaleExitOrigins';
 import { reconcileLinkAdvancements } from '@Mutate/matchUps/matchUpStatus/reconcileLinkAdvancements';
 import { reconcileByeAdvancements } from '@Mutate/matchUps/matchUpStatus/reconcileByeAdvancements';
-import { reconcileCarriesPastByes } from '@Mutate/matchUps/matchUpStatus/reconcileCarriesPastByes';
 import { reconcileProvenanceSides } from '@Mutate/matchUps/matchUpStatus/reconcileProvenanceSides';
 import { settleHeldExits } from '@Mutate/drawDefinitions/positionGovernor/doubleExitAdvancement';
 import { reconcileScoredTimes } from '@Mutate/matchUps/matchUpStatus/reconcileScoredTimes';
+import { carryAcrossByeLink, reconcileCarriesPastByes } from './reconcileCarriesPastByes';
+import { reconcileByeResults } from '@Mutate/matchUps/matchUpStatus/reconcileByeResults';
 import type { DeciderSnapshot } from '@Mutate/matchUps/matchUpStatus/reconcileDecider';
 import { reconcileDeciders } from '@Mutate/matchUps/matchUpStatus/reconcileDecider';
-import { reconcileByeResults } from '@Mutate/matchUps/matchUpStatus/reconcileByeResults';
-import { reconcileByeDualLines, reconcileDepartedTeamLines } from '@Mutate/matchUps/score/clearDualLineResults';
 import type { DualTeams } from '@Mutate/matchUps/score/clearDualLineResults';
 import { observePass } from '@Mutate/matchUps/matchUpStatus/settleTelemetry';
 import { getAppliedPolicies } from '@Query/extensions/getAppliedPolicies';
@@ -145,7 +145,7 @@ function settleDraw({
   // an exit held where nobody can play it is sent on, now that the draw it is decided on is settled
   const { appliedPolicies } = getAppliedPolicies({ tournamentRecord, drawDefinition, event });
   const settled = observePass('settleHeldExits', drawDefinition, () =>
-    settleHeldExits({ tournamentRecord, appliedPolicies, drawDefinition, event }),
+    settleHeldExits({ onByeCrossing: carryAcrossByeLink, tournamentRecord, appliedPolicies, drawDefinition, event }),
   );
   if (settled.error) return settled;
   // A convergence produced there serves its loser link, and the BYE it can place there stands in front of a carrier: the
@@ -194,9 +194,8 @@ function settleDraw({
 
 /**
  * EVERYTHING A CALL SETTLES once its own write, its directions and its exit propagation are done: `setMatchUpStatus`
- * runs it on the stored draw, and outcome v2 runs the same passes on its working copy for a cascade it records
- * (`outcome/plan/recordedCascade.ts`), so the two cannot drift. The first error is returned as the pass
- * returned it; `exhausted` names the matchUp the forward settle stopped at.
+ * runs the same passes on the stored draw and on the whole-call recorder's private copy. The first error is
+ * returned unchanged. `exhausted` names the matchUp the forward settle stopped at.
  */
 export function settleAfterWrite({
   deciderSnapshotBefore,

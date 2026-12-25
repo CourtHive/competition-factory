@@ -1,7 +1,9 @@
 import { changedProvenanceRefusal, unmigratedProvenanceRefusal } from '@Mutate/matchUps/outcome/provenanceWrite';
+import { progressExitStatus, type CarriedExitContext } from '@Mutate/matchUps/drawPositions/progressExitStatus';
 import { callStatusReasons, readStatusReasonsInput } from '@Mutate/matchUps/matchUpStatus/sideStatusCodes';
 import { recordSettleEvent, withoutSettleTelemetry } from '@Mutate/matchUps/matchUpStatus/settleTelemetry';
 import { inheritedMatchUpFormat, inheritedMatchUpType } from '@Query/hierarchical/inheritedMatchUpFormat';
+import { missingRoundNumberRefusal } from '@Mutate/matchUps/matchUpStatus/missingRoundNumberRefusal';
 import { FORWARD_SETTLE_EXHAUSTED } from '@Mutate/matchUps/matchUpStatus/settleForwardConsequences';
 import { resolveRotatingPartnerOutcome } from '@Query/drawDefinition/resolveRotatingPartnerOutcome';
 import { checkMatchUpFormatApplication } from '@Mutate/matchUps/matchUpFormat/applyMatchUpFormat';
@@ -13,12 +15,11 @@ import { changedMatchUps, readBefore } from '@Mutate/matchUps/outcome/plan/recor
 import { removeAssignment } from '@Mutate/drawDefinitions/removeDrawPositionAssignment';
 import { resolveTournamentRecords } from '@Helpers/parameters/resolveTournamentRecords';
 import { matchUpHoldsScheduling } from '@Query/matchUps/scheduling/byeTargetScheduling';
-import { progressExitStatus, type CarriedExitContext } from '@Mutate/matchUps/drawPositions/progressExitStatus';
 import { unstampedResults } from '@Mutate/matchUps/matchUpStatus/reconcileScoredTimes';
 import { checkRequiredParameters } from '@Helpers/parameters/checkRequiredParameters';
 import { forceProvenanceWrite } from '@Mutate/matchUps/outcome/forceProvenanceWrite';
 import { getDeciderSnapshot } from '@Mutate/matchUps/matchUpStatus/reconcileDecider';
-import { missingRoundNumberRefusal } from '@Mutate/matchUps/matchUpStatus/missingRoundNumberRefusal';
+import { withClosedFinalRelabel } from '@Mutate/matchUps/outcome/closedFinalRelabel';
 import { settleAfterWrite } from '@Mutate/matchUps/matchUpStatus/settleAfterWrite';
 import { resolveTieFormat } from '@Query/hierarchical/tieFormats/resolveTieFormat';
 import { matchUpWillNeverBePlayed } from '@Helpers/scheduling/schedulePredicates';
@@ -27,6 +28,8 @@ import { withOutcomeWriterNotices } from '@Mutate/matchUps/outcome/resultNotices
 import { SETTLE_PASS_LIMITS } from '@Mutate/matchUps/matchUpStatus/settleBounds';
 import { collectionChoiceOutcomeRefusal } from '@Query/matchUp/collectionChoice';
 import { isAggregateFormat } from '@Helpers/matchUpFormatCode/isAggregateFormat';
+import { isClearOutcome } from '@Query/matchUp/isClearOutcome';
+import { noScoreSubmitted } from '@Mutate/matchUps/outcome/noScoreSubmitted';
 import { lapseDeclines } from '@Mutate/drawDefinitions/resetDrawDefinition';
 import { getDeciderFinals } from '@Query/drawDefinition/deciderStructures';
 import { validateDrawTallyOptions } from '@Validators/validateTallyPolicy';
@@ -45,13 +48,13 @@ import { withDraftWrites } from '@Global/state/withDraftWrites';
 import { findDrawMatchUp } from '@Acquire/findDrawMatchUp';
 import { matchUpScore } from '@Scoring/views/matchUpScore';
 import { replayedInstants } from '@Tools/replayedInstants';
+import { cloneData, cloneState } from '@Tools/cloneState';
 import { parse } from '@Helpers/matchUpFormatCode/parse';
 import { holdGoesTo } from '@Query/matchUps/addGoesTo';
 import { replayedDraws } from '@Tools/replayedDraws';
 import { makeDeepCopy } from '@Tools/makeDeepCopy';
 import { isDoubleExit } from '@Validators/isExit';
 import { findPolicy } from '@Acquire/findPolicy';
-import { cloneData, cloneState } from '@Tools/cloneState';
 import { findEvent } from '@Acquire/findEvent';
 import { isString } from '@Tools/objects';
 import {
@@ -65,20 +68,20 @@ import {
 } from '@Global/state/globalState';
 
 // constants and types
+import { DrawDefinition, Event, MatchUp, Set as SetType, Structure, Tournament } from '@Types/tournamentTypes';
+import { POLICY_TYPE_SCORING, POLICY_TYPE_ROUND_ROBIN_TALLY } from '@Constants/policyConstants';
 import { resolveScoreDomain, scoreDomainViolation } from '@Scoring/analysis/scoreDomain';
+import type { CopyFinish, RecordCopy } from '@Mutate/matchUps/outcome/types';
+import { DRAW_DEFINITION, MATCHUP_ID } from '@Constants/attributeConstants';
+import { SCHEDULE_PRESERVED_ON_EXIT } from '@Constants/scheduleConstants';
+import { COMPLETED } from '@Constants/matchUpStatusConstants';
+import { TEAM } from '@Constants/matchUpTypes';
 import {
   INVALID_SCORE,
   INVALID_VALUES,
   INVALID_WINNING_SIDE,
   SETTLE_BOUND_REACHED,
 } from '@Constants/errorConditionConstants';
-import { DrawDefinition, Event, MatchUp, Set as SetType, Structure, Tournament } from '@Types/tournamentTypes';
-import { POLICY_TYPE_SCORING, POLICY_TYPE_ROUND_ROBIN_TALLY } from '@Constants/policyConstants';
-import type { CopyFinish, RecordCopy } from '@Mutate/matchUps/outcome/types';
-import { DRAW_DEFINITION, MATCHUP_ID } from '@Constants/attributeConstants';
-import { SCHEDULE_PRESERVED_ON_EXIT } from '@Constants/scheduleConstants';
-import { COMPLETED } from '@Constants/matchUpStatusConstants';
-import { TEAM } from '@Constants/matchUpTypes';
 import {
   MatchUpOutcome,
   MatchUpsMap,
@@ -426,6 +429,8 @@ function setResolvedMatchUpStatus(params: SetMatchUpStatusArgs, tournamentRecord
       flags: {
         allowChangePropagation,
         propagateExitStatus,
+        ...(propagateExitStatus !== undefined &&
+          params.propagateExitStatus !== propagateExitStatus && { preserveExitDecision: true as const }),
         propagateRetirementAsExit,
         disableScoreValidation,
         scoreDomain: callScoreDomain(params),
@@ -473,7 +478,9 @@ function setResolvedMatchUpStatus(params: SetMatchUpStatusArgs, tournamentRecord
    * A route that made no recording still needs one check before its first live write. The copy run's own refusal
    * (any refusal, a settle pass's among them) is the call's: the live run would refuse the same way after writing. */
   function fallbackProvenanceRefusal() {
-    if (params.force === true || rehearsed) return rehearsalRefusal ?? copyRunRefusal;
+    // Force ignores historical receipt keys only. It must still honor a
+    // refusal discovered by the fallback before writing the stored draw.
+    if (rehearsed) return rehearsalRefusal ?? copyRunRefusal;
     const { copy } = cloneState({ tournamentRecord, drawDefinition, event, tournamentRecords });
     const before = readBefore(copy.drawDefinition);
     try {
@@ -514,9 +521,11 @@ function setResolvedMatchUpStatus(params: SetMatchUpStatusArgs, tournamentRecord
     rehearsed = true;
     const ran = runV1(target);
     if (ran.error) copyRunRefusal = ran;
-    if (ran.success && changed && params.force !== true) {
+    if (ran.success && changed) {
       const originals = new Map(matchUpsMap.drawMatchUps.map((m) => [m.matchUpId, m]));
-      rehearsalRefusal = changedProvenanceRefusal(changed(), originals, () => originals.values());
+      rehearsalRefusal = changedProvenanceRefusal(changed(), params.force === true ? undefined : originals, () =>
+        originals.values(),
+      );
     }
     return ran;
   }
@@ -550,7 +559,18 @@ function setResolvedMatchUpStatus(params: SetMatchUpStatusArgs, tournamentRecord
   }
 
   function runV1(target: V1Target): ResultType {
-    return withAssignmentWrites(target.params, () => writeOutcome(target));
+    const closed = target.deciderSnapshotBefore.closedFinals;
+    const write = () => withAssignmentWrites(target.params, () => writeOutcome(target));
+    if (!closed || !outcome?.matchUpStatus || !isDoubleExit(outcome.matchUpStatus) || !noScoreSubmitted(outcome.score))
+      return write();
+    return withClosedFinalRelabel(
+      target.params.drawDefinition,
+      target.matchUpsMap.drawMatchUps,
+      closed,
+      matchUpId,
+      outcome.matchUpStatus,
+      write,
+    );
   }
 
   function writeOutcome(target: V1Target): ResultType {
@@ -571,6 +591,7 @@ function setResolvedMatchUpStatus(params: SetMatchUpStatusArgs, tournamentRecord
     // WHY: Separation of concerns - setMatchUpStatus handles API/validation/orchestration,
     // setMatchUpState handles actual state mutations and participant progression logic
     const result = setMatchUpState({
+      clearsResult: isClearOutcome(outcome ?? {}),
       statusReasons,
       matchUpsMap,
       edgesHeld: !!heldEdges,

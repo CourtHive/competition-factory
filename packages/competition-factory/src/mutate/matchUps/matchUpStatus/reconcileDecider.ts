@@ -6,15 +6,15 @@ import { getAllDrawMatchUps } from '@Query/matchUps/drawMatchUps';
 import { decorateResult } from '@Functions/global/decorateResult';
 import { positionTargets } from '@Query/matchUp/positionTargets';
 import { getMatchUpsMap } from '@Query/matchUps/getMatchUpsMap';
+import { isAnyExit, isDoubleExit } from '@Validators/isExit';
 import { findStructure } from '@Acquire/findStructure';
-import { isAnyExit } from '@Validators/isExit';
 
 // constants and types
-import { BYE, DEAD_RUBBER, TO_BE_PLAYED } from '@Constants/matchUpStatusConstants';
 import { DrawDefinition, Event, MatchUpStatusUnion, Tournament } from '@Types/tournamentTypes';
+import { BYE, DEAD_RUBBER, TO_BE_PLAYED } from '@Constants/matchUpStatusConstants';
 import type { MatchUpsMap, ResultType } from '@Types/factoryTypes';
-import { SUCCESS } from '@Constants/resultConstants';
 import type { HydratedMatchUp } from '@Types/hydrated';
+import { SUCCESS } from '@Constants/resultConstants';
 
 /**
  * A DECIDER IS PLAYED ONLY IF IT IS NEEDED, and says so when it is not.
@@ -78,6 +78,7 @@ type DeciderArgs = {
   drawDefinition?: DrawDefinition;
   winningSideBefore?: number;
   deciderChanged?: boolean;
+  wasClosed?: boolean;
   matchUpId?: string;
   event?: Event;
 };
@@ -93,7 +94,7 @@ type DeciderReading = { inContextDrawMatchUps?: HydratedMatchUp[]; matchUpsMap?:
  * cannot drift.
  */
 function resolveDecider(
-  { winningSideBefore, deciderChanged, drawDefinition, matchUpId }: DeciderArgs,
+  { winningSideBefore, deciderChanged, wasClosed, drawDefinition, matchUpId }: DeciderArgs,
   reading?: DeciderReading,
 ) {
   if (!drawDefinition || !matchUpId) return undefined;
@@ -143,19 +144,37 @@ function resolveDecider(
         ),
     ).length;
   const needed = !!loserId && lossesOutsideTheDecider(loserId) < 2;
-  const matchUpStatus: MatchUpStatusUnion = winnerId && !needed ? DEAD_RUBBER : TO_BE_PLAYED;
+  // Replacing one double exit with another can visit the rematch
+  // twice. Only a new receipt from the same final can close it again.
+  const receipt = Object.values(decider.sideExitProvenance ?? {}).find((r) => r.sourceMatchUpId === final.matchUpId);
+  const reclosed =
+    wasClosed &&
+    Object.keys(decider.sideExitProvenance ?? {}).length === 1 &&
+    isDoubleExit(final.matchUpStatus) &&
+    receipt?.previousMatchUpStatus === final.matchUpStatus &&
+    receipt?.matchUpStatus === decider.matchUpStatus &&
+    isAnyExit(decider.matchUpStatus) &&
+    !decider.winningSide &&
+    (!decider.score ||
+      Object.entries(decider.score).every(
+        ([key, value]) => (key === 'scoreStringSide1' || key === 'scoreStringSide2') && value === '',
+      )) &&
+    !winnerMatchUp.sides?.some((side) => side.participantId || side.bye || side.qualifier);
+  const closed = isDoubleExit(final.matchUpStatus) && decider.matchUpStatus === DEAD_RUBBER && !!receipt;
+  const matchUpStatus: MatchUpStatusUnion = reclosed || closed || (winnerId && !needed) ? DEAD_RUBBER : TO_BE_PLAYED;
 
   const holdsAResult = !!decider.winningSide || !!decider.score?.sets?.length;
   // WHAT THE CASCADE PLACED IS NOT OVERWRITTEN. A final that becomes a double exit sends the decider
-  // a BYE (the default policy) or a produced exit (the policy off), and that is the decider's whole
-  // record: nobody is coming from that final. Writing `TO_BE_PLAYED` over it said the opposite.
+  // a BYE under the default policy. Preserve a produced exit in an older record as well.
+  // Nobody is coming from that final. Writing `TO_BE_PLAYED` over it said the opposite.
   // Measured 2026-09-30 by `correctionDivergenceDeep`: a DOUBLE_ELIMINATION final corrected from a
   // WALKOVER to a DOUBLE_WALKOVER left the decider `TO_BE_PLAYED` where the direct entry left it
   // `BYE`, in four cells. A result is still destroyed, as the rule says; a placement stays.
   const stands =
+    !reclosed &&
     !holdsAResult &&
     (decider.matchUpStatus === matchUpStatus || decider.matchUpStatus === BYE || isAnyExit(decider.matchUpStatus));
-  return { decider, seats, matchUpStatus: stands ? undefined : matchUpStatus };
+  return { decider, seats, reclosed, matchUpStatus: stands ? undefined : matchUpStatus };
 }
 
 /**
@@ -181,7 +200,10 @@ export function reconcileDecider(args: DeciderArgs): ResultType {
     matchUpId: resolved.decider.matchUpId,
     removeWinningSide: true,
     context: 'reconcileDecider',
-    removeScore: true,
+    // An unplayed Decider can reopen on a correction. Resetting a
+    // score it never had would create empty score strings.
+    removeScore: !resolved.reclosed && (resolved.decider.matchUpStatus !== DEAD_RUBBER || !!resolved.decider.score),
+    reclosedDecider: resolved.reclosed,
     matchUp: resolved.decider,
     tournamentRecord,
     drawDefinition,
@@ -236,11 +258,18 @@ export function getDeciderTriggers({ finalsBefore, ...args }: DeciderTriggerArgs
   return [...getDeciderFinals(args.drawDefinition)].flatMap(([matchUpId, winningSide]) =>
     winningSide === finalsBefore.get(matchUpId) && !deciderChanged
       ? []
-      : [{ matchUpId, winningSideBefore: finalsBefore.get(matchUpId), deciderChanged }],
+      : [
+          {
+            matchUpId,
+            winningSideBefore: finalsBefore.get(matchUpId),
+            deciderChanged,
+            ...(args.deciderSnapshotBefore?.closedFinals?.has(matchUpId) && { wasClosed: true }),
+          },
+        ],
   );
 }
 
-export type DeciderSnapshot = { matchUpIds: Set<string>; state: string };
+export type DeciderSnapshot = { matchUpIds: Set<string>; state: string; closedFinals?: Set<string> };
 
 /**
  * The decider structures as they stand: the matchUps a final's winner and loser are both sent to.
@@ -256,10 +285,24 @@ export function getDeciderSnapshot(drawDefinition?: DrawDefinition): DeciderSnap
 
   const matchUpIds = new Set<string>();
   const parts: string[] = [];
+  let closedFinals: Set<string> | undefined;
   for (const structureId of deciderStructureIds) {
     const { structure } = findStructure({ drawDefinition, structureId });
+    const assignments = getPositionAssignments({ structure }).positionAssignments ?? [];
     for (const matchUp of matchUpsOf(structure) ?? []) {
       matchUpIds.add(matchUp.matchUpId);
+      if (matchUp.matchUpStatus === DEAD_RUBBER && !matchUp.score) {
+        const receipts = Object.values(matchUp.sideExitProvenance ?? {});
+        const [receipt] = receipts;
+        if (
+          receipts.length === 1 &&
+          receipt.sourceMatchUpId &&
+          isDoubleExit(receipt.previousMatchUpStatus) &&
+          !matchUp.winningSide &&
+          !assignments.some((s) => s.participantId || s.bye || s.qualifier)
+        )
+          (closedFinals ??= new Set()).add(receipt.sourceMatchUpId);
+      }
       // a TEAM decider's lines: scoring one is a mutation OF the decider, as scoring the dual is
       for (const tieMatchUp of matchUp.tieMatchUps ?? []) matchUpIds.add(tieMatchUp.matchUpId);
       parts.push(
@@ -268,12 +311,11 @@ export function getDeciderSnapshot(drawDefinition?: DrawDefinition): DeciderSnap
         ),
       );
     }
-    const assignments = getPositionAssignments({ structure }).positionAssignments ?? [];
     parts.push(
       JSON.stringify(assignments.map(({ drawPosition, participantId, bye }) => [drawPosition, participantId, bye])),
     );
   }
-  return { matchUpIds, state: parts.join(';') };
+  return { matchUpIds, state: parts.join(';'), ...(closedFinals && { closedFinals }) };
 }
 
 /**

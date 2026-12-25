@@ -17,7 +17,7 @@ export type CarriedLanding = {
   carriesOn: boolean;
   opponentHeld: boolean;
   onward?: { matchUpId: string; drawPositions: number[] };
-  relays?: { matchUpId: string; sideNumber: number | undefined }[];
+  relays?: { matchUpId: string; sideNumber: 1 | 2 | undefined }[];
   beyond?: ThroughBye;
   ends?: boolean;
   /** Immediate propagation counts each BYE passed and each landing written. */
@@ -27,7 +27,7 @@ export type CarriedLanding = {
 };
 
 /** The origin a continuation's provenance names. */
-export type FrameLineage = { sourceMatchUpId: string; previousMatchUpStatus: MatchUpStatusUnion };
+export type FrameLineage = { sourceMatchUpId: string; previousMatchUpStatus: MatchUpStatusUnion; reason?: string };
 
 /** The loser target a seat frame serves, read once by its adapter. `at` only where the link names a whole seat. */
 export type SeatTarget = {
@@ -59,10 +59,11 @@ export type CarryFrame = {
   kind: 'carry';
   landing: CarriedLanding;
   /** The direct loser placement the caller has resolved, before any BYE is relayed. */
-  directLoserSeat?: { matchUpId: string; sideNumber: number; key: string };
+  directLoserSeat?: { matchUpId: string; sideNumber: 1 | 2; key: string };
   /** Optional: a frame with no origin builds provenance with none. */
   lineage?: Partial<FrameLineage>;
   assignment?: Omit<Extract<OutcomeOp, { op: 'assignPosition' }>, 'op'>;
+  lineUpOps?: OutcomeOp[];
   /** Existing convergence writer's terminal program, resolved with this frame's lineage. */
   convergence?: OutcomeOp[];
 };
@@ -91,6 +92,7 @@ export function carriedContinuation(
     if (maxPasses !== undefined && passes > maxPasses) return undefined;
     if (frame.assignment) {
       landing.push({ op: 'assignPosition', ...frame.assignment, announcesAssignments: false });
+      if (frame.lineUpOps) landing.push(...frame.lineUpOps);
     }
     let previousRelayId: string | undefined;
     const relays: OutcomeOp[] = [];
@@ -164,11 +166,14 @@ function carryLanding(
   const { landing: at } = frame;
   if (frame.convergence) return frame.convergence;
   if (at.ends) return [];
+  // A relay past a BYE only records the receipt. On landing the side number may have changed.
+  const code = frame.lineage?.reason;
   return [
     {
       op: 'setMatchUpResult',
       matchUpId: at.matchUpId,
       matchUpStatus: status,
+      ...(code ? { carriedReason: { sideNumber: at.sideNumber, code } } : {}),
       // awarded only to a participant standing opposite; otherwise it waits for the arrival
       ...(at.opponentHeld ? { winningSide: (3 - at.sideNumber) as 1 | 2 } : {}),
       ...(status === WALKOVER ? { resetsScore: true, score: blankScore() } : {}),

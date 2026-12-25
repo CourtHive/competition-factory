@@ -1,12 +1,13 @@
 import { playCall, prepareCall, type RecordedCall } from '@Tests/testHarness/outcome/recordedCallHarness';
 import * as advancement from '@Mutate/drawDefinitions/positionGovernor/doubleExitAdvancement';
 import { generateAndAttachLineUps } from '@Tests/testHarness/generateAndAttachLineUps';
+import { objectGraph, storedRecord } from '@Tests/testHarness/outcome/objectGraph';
 import * as stateWriter from '@Mutate/matchUps/matchUpStatus/setMatchUpState';
 import { expectReturnParity } from '@Tests/testHarness/outcome/returnParity';
 import * as recording from '@Mutate/matchUps/outcome/plan/recordedCall';
-import { storedRecord } from '@Tests/testHarness/outcome/objectGraph';
 import { matchUpsOf } from '@Helpers/drawTopology/structureMembers';
 import { resolveTieFormat } from '@courthive/competition-catalogue';
+import { toBePlayed } from '@Fixtures/scoring/outcomes/toBePlayed';
 import { setSubscriptions } from '@Global/state/globalState';
 import * as planner from '@Mutate/matchUps/outcome/plan';
 import { canonicalJson } from '@Tools/canonicalJson';
@@ -142,11 +143,35 @@ it('leaves a lucky draw winner after a double default to the recorded writer', (
   compare(prepare(LUCKY_DRAW, 8, [[1, 1, doubleDefault]], [1, 1, { matchUpStatus: DEFAULTED, winningSide: 1 }]), false);
 });
 
-it.each(['winnerMatchUpId', 'loserMatchUpId'] as const)('retains the writer on a saved draw without %s', (link) => {
-  const call = prepare(COMPASS, 6, [[1, 2, won]], [1, 2, won]);
-  const draw = call.prepared.events![0].drawDefinitions![0];
-  const matches = draw.structures!.flatMap((structure) => matchUpsOf(structure) ?? []);
-  expect(matches.some((match) => match[link])).toBe(true);
-  for (const match of matches) delete match[link];
-  compare(call, false);
-});
+it.each(['winnerMatchUpId', 'loserMatchUpId'] as const)(
+  're-enters a winner on a saved draw without storing %s',
+  (link) => {
+    const call = prepare(COMPASS, 6, [[1, 2, won]], [1, 2, won]);
+    const draw = call.prepared.events![0].drawDefinitions![0];
+    const matches = draw.structures!.flatMap((structure) => matchUpsOf(structure) ?? []);
+    expect(matches.some((match) => match[link])).toBe(true);
+    const reference = playCall(call);
+    expect(reference.result.success).toBe(true);
+    const [score, expected, result] = structuredClone([toBePlayed.score, storedRecord(), reference.result] as const);
+    for (const structure of expected.events![0].drawDefinitions![0].structures!) {
+      for (const match of matchUpsOf(structure) ?? []) delete match[link];
+    }
+
+    for (const match of matches) delete match[link];
+    const whole = vi.spyOn(recording, 'recordWholeCall');
+    const writer = vi.spyOn(stateWriter, 'setMatchUpState');
+    const actual = playCall(call);
+    expect(whole).not.toHaveBeenCalled();
+    expect(writer).not.toHaveBeenCalled();
+    expectReturnParity(actual, reference);
+    expect(actual.arrayStack).toBe(reference.arrayStack);
+    expect(actual.graph).toStrictEqual(objectGraph([score, expected, result]));
+    expect(actual.record).toEqual(canonicalJson(expected));
+    const notices = noticesOf(reference).map((notice) => {
+      const space = notice.indexOf(' ');
+      const payload = JSON.parse(notice.slice(space + 1), (key, value) => (key === link ? undefined : value));
+      return notice.slice(0, space + 1) + canonicalJson(payload);
+    });
+    expect(noticesOf(actual)).toStrictEqual(notices.sort());
+  },
+);

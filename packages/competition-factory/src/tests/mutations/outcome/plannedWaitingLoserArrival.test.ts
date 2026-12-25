@@ -1,6 +1,9 @@
+import { withoutWinnerArrivals } from '@Tests/testHarness/outcome/withoutWinnerArrivals';
 import { objectGraph, storedGraph } from '@Tests/testHarness/outcome/objectGraph';
+import { assertDirectAward } from '@Tests/testHarness/outcome/compareCrossing';
 import { deleteNotices, setSubscriptions } from '@Global/state/globalState';
-import { afterEach, expect, it, vi } from 'vitest';
+import { savedExpectations } from '@Tests/testHarness/outcome/savedExpectations';
+import { afterAll, afterEach, expect, it, vi } from 'vitest';
 import mocksEngine from '@Assemblies/engines/mock';
 import tournamentEngine from '@Engines/syncEngine';
 import { setClock } from '@Tools/clock';
@@ -15,11 +18,14 @@ import { topicConstants } from '@Constants/topicConstants';
  * anybody stood beside them: the exit waits with no winner until the arrival takes it and their position goes on
  * (`producedLoserArrival`'s waiting case).
  *
- * Each call is played twice from one prepared record: planned, and with the planner withheld, so the call is read off
- * the old writer's run on a copy of the record. Both leave the same stored record, the same return and the same
- * notices on every topic, compared as object graphs. The planned call makes no recording.
+ * Each call is played planned from a prepared record and compared with a saved expectation
+ * (`saved/plannedWaitingLoserArrival.json`): the same stored record, the same return and the same notices on every
+ * topic, compared as object graphs. The expectation was taken from the same call with the planner withheld, so read
+ * off the old writer's run on a copy of the record; that reference run is played when the expectations are saved
+ * (`OUTCOME_SAVE_EXPECTATIONS=1`), and otherwise only for a call whose stored record is not the saved one, which is
+ * then checked on its own as a direct award. The planned call makes no recording.
  *
- * The control stays with the old writer: a matchUp whose own loser crosses a link (COMPASS).
+ * A COMPASS receiver also sends its own loser across a link.
  */
 const planner = vi.hoisted(() => ({ withheld: false, recordings: 0 }));
 
@@ -54,6 +60,7 @@ afterEach(() => {
 
 const drawId = 'waiting-loser-arrival';
 const counts = { planned: 0, relayed: 0 };
+const saved = savedExpectations<{ recordings?: number }>('plannedWaitingLoserArrival');
 
 function play(prepared: any, params: any, withheld: boolean) {
   setSubscriptions({ subscriptions: {} });
@@ -104,17 +111,41 @@ const feeders = () => {
   return { pair, nextId: pair[0]?.loserMatchUpId };
 };
 
-function compareCall(prepared: any, params: any, context: string, relayed: boolean) {
-  const read = play(prepared, params, true);
+/** a run as it is compared: the return with its stack shape and stored-object graph, the stored record, the notices */
+const observed = (run: ReturnType<typeof play>) => ({
+  results: { result: run.result, arrayStack: run.arrayStack, graph: run.graph },
+  record: run.record,
+  notices: run.notices,
+});
+
+/**
+ * A planned call whose stored record is not the saved one: the reference run is played after all, and the planned call
+ * is checked against it as a direct award. A record that is the reference's own leaves the saved expectation unmet.
+ */
+function compareDirectAward(prepared: any, params: any, context: string, differing: string[]) {
+  const read = withoutWinnerArrivals(() => play(prepared, params, true));
+  const previous = structuredClone(tournamentEngine.getTournament().tournamentRecord);
   const own = play(prepared, params, false);
+  expect(own.record === read.record ? differing : [], context).toEqual([]);
   expect(own.result, context).toEqual(read.result);
   expect(own.arrayStack, context).toEqual(read.arrayStack);
-  expect(own.record === read.record, context).toEqual(true);
-  expect(own.notices, context).toStrictEqual(read.notices);
-  expect(own.graph, context).toStrictEqual(read.graph);
-  // CONTROL: the call is still read off the old writer's run
-  if (relayed) expect(own.recordings, context).toEqual(1);
-  if (!read.recordings) return;
+  expect(read.recordings, context).toBe(1);
+  assertDirectAward(prepared, previous, own, context);
+}
+
+function compareCall(prepared: any, params: any, context: string, label: string) {
+  // the reference run, played only when the expectations are saved: the planner withheld, so the call is read off the
+  // old writer's run on a copy of the record
+  const expected = saved.expectation(label, () => {
+    const read = withoutWinnerArrivals(() => play(prepared, params, true));
+    return { observed: observed(read), facts: read.recordings ? { recordings: read.recordings } : {} };
+  });
+  expect(expected, context).toBeDefined();
+  const own = play(prepared, params, false);
+  const differing = saved.differing(expected!, observed(own));
+  if (differing.includes('record')) compareDirectAward(prepared, params, context, differing);
+  else expect(differing, context).toEqual([]);
+  if (!expected!.facts.recordings) return;
   if (own.recordings) counts.relayed += 1;
   else counts.planned += 1;
 }
@@ -143,7 +174,7 @@ function compare(drawType: string, drawSize: number) {
         .matchUps.find((matchUp: any) => matchUp.matchUpId === nextId);
       expect(landed.sides.filter((side: any) => side.participantId).length).toEqual(1);
       const prepared = structuredClone(tournamentEngine.getTournament().tournamentRecord);
-      for (const [label, outcome] of RESULTS)
+      for (const [at, [label, outcome]] of RESULTS.entries())
         for (const propagateExitStatus of [undefined, true])
           for (const winningSide of [1, 2]) {
             const params = {
@@ -153,7 +184,13 @@ function compare(drawType: string, drawSize: number) {
               drawId,
             };
             const context = `${drawType} ${exit}, first ${first}, then ${label} won by side ${winningSide}, propagateExitStatus ${propagateExitStatus}`;
-            compareCall(prepared, params, context, false);
+            const carried = propagateExitStatus ? ' carried' : '';
+            compareCall(
+              prepared,
+              params,
+              context,
+              `${drawType} ${drawSize} ${exit} first ${first} result ${at} side ${winningSide}${carried}`,
+            );
           }
     }
 }
@@ -171,9 +208,11 @@ it.each([
   },
 );
 
-it('COMPASS, whose consolation matchUp sends its own loser across a link, is not planned', () => {
+afterAll(() => saved.close());
+
+it('COMPASS plans the waiting award and the consolation loser link', () => {
   const before = { ...counts };
   compare(COMPASS, 16);
-  expect(counts.planned).toEqual(before.planned);
-  expect(counts.relayed - before.relayed).toBeGreaterThanOrEqual(32);
+  expect(counts.planned - before.planned).toEqual(48);
+  expect(counts.relayed).toEqual(before.relayed);
 });

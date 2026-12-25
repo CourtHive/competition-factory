@@ -1,16 +1,31 @@
 import { resolveTieFormat, tieFormatConstants } from '@courthive/competition-catalogue';
 import { generateAndAttachLineUps } from '@Tests/testHarness/generateAndAttachLineUps';
 
+import { drawInvariants } from '@Tests/testHarness/outcome/drawInvariants';
+import * as legacy from '@Mutate/matchUps/matchUpStatus/setMatchUpState';
+import { storedRecord } from '@Tests/testHarness/outcome/objectGraph';
+import * as whole from '@Mutate/matchUps/outcome/plan/recordedCall';
+import { matchUpsOf } from '@Helpers/drawTopology/structureMembers';
 import tournamentEngine from '@Engines/syncEngine';
 import mocksEngine from '@Assemblies/engines/mock';
-import { describe, expect, it } from 'vitest';
+import { expectBlockedClear } from './clearRecord';
+import { describe, expect, it, vi } from 'vitest';
 
 // constants
-import { COMPLETED, DEFAULTED, IN_PROGRESS, RETIRED, TO_BE_PLAYED, WALKOVER } from '@Constants/matchUpStatusConstants';
 import { CONSOLATION, FEED_IN_CHAMPIONSHIP, SINGLE_ELIMINATION } from '@Constants/drawDefinitionConstants';
-import { CANNOT_CHANGE_WINNING_SIDE } from '@Constants/errorConditionConstants';
+import { CANNOT_CHANGE_OUTCOME, CANNOT_CHANGE_WINNING_SIDE } from '@Constants/errorConditionConstants';
+import { POLICY_TYPE_SCORING } from '@Constants/policyConstants';
 import { TEAM_MATCHUP } from '@Constants/matchUpTypes';
 import { TEAM_EVENT } from '@Constants/eventConstants';
+import {
+  COMPLETED,
+  DEFAULTED,
+  DOUBLE_WALKOVER,
+  IN_PROGRESS,
+  RETIRED,
+  TO_BE_PLAYED,
+  WALKOVER,
+} from '@Constants/matchUpStatusConstants';
 
 const { DOMINANT_DUO } = tieFormatConstants;
 
@@ -37,6 +52,21 @@ const lineOutcome = (line: any, winningSide: number, matchUpStatus?: string) => 
   const { outcome } = mocksEngine.generateOutcomeFromScoreString({ scoreString, winningSide });
   return matchUpStatus ? { ...outcome, matchUpStatus } : outcome;
 };
+
+function playedNatively<T>(call: () => T): T {
+  const recorder = vi.spyOn(whole, 'recordWholeCall');
+  const oldWriter = vi.spyOn(legacy, 'setMatchUpState');
+  try {
+    const result = call();
+    expect(recorder).not.toHaveBeenCalled();
+    expect(oldWriter).not.toHaveBeenCalled();
+    expect(drawInvariants(storedRecord())).toEqual([]);
+    return result;
+  } finally {
+    recorder.mockRestore();
+    oldWriter.mockRestore();
+  }
+}
 
 function setup() {
   const {
@@ -85,10 +115,67 @@ describe('a dual decided by its own exit or call keeps its winner while its line
     expect(set(A.matchUpId, { matchUpStatus: WALKOVER, winningSide: 1 }).success).toEqual(true);
     decideRest();
     begin();
-    let result: any = set(lines[1].matchUpId, lineOutcome(lines[1], 2));
+    const draw = storedRecord().events![0].drawDefinitions![0];
+    const held = matchUpsOf(draw.structures![0])!.find((m) => m.matchUpId === A.matchUpId)!;
+    Object.defineProperty(held, 'tieFormat', {
+      value: undefined,
+      configurable: true,
+      enumerable: true,
+      writable: true,
+    });
+    const score = structuredClone(held.score);
+    const result = playedNatively(() => set(lines[1].matchUpId, lineOutcome(lines[1], 2)));
+    expect(result.tieMatchUpResult?.score).toStrictEqual(score);
+    expect(held.score).toStrictEqual(score);
+    expect(Object.hasOwn(held, 'tieFormat')).toBe(false);
     expect(result.success, JSON.stringify(result.error)).toEqual(true);
     expect(find(lines[1].matchUpId).winningSide).toEqual(2);
     expectKept(A, final, WALKOVER);
+  });
+
+  it.each([
+    { matchUpStatus: WALKOVER, winningSide: 2 },
+    { matchUpStatus: DOUBLE_WALKOVER },
+    { matchUpStatus: TO_BE_PLAYED, score: { scoreStringSide1: '', scoreStringSide2: '' } },
+  ])('writes no blank line score for $matchUpStatus under a held winner', (request) => {
+    const { A, lines } = setup();
+    expect(set(A.matchUpId, { matchUpStatus: WALKOVER, winningSide: 1 }).success).toBe(true);
+    const line = lines[1];
+    if (request.matchUpStatus === TO_BE_PLAYED) {
+      expect(set(line.matchUpId, lineOutcome(line, 1)).success).toBe(true);
+    }
+    expect(playedNatively(() => set(line.matchUpId, request)).success).toBe(true);
+    const draw = storedRecord().events![0].drawDefinitions![0];
+    const dual = matchUpsOf(draw.structures![0])!.find((m) => m.matchUpId === A.matchUpId)!;
+    const stored = dual.tieMatchUps!.find((m) => m.matchUpId === line.matchUpId)!;
+    expect(stored.matchUpStatus).toBe(request.matchUpStatus);
+    expect(Object.hasOwn(stored, 'score')).toBe(false);
+    expect([dual.matchUpStatus, dual.winningSide]).toEqual([WALKOVER, 1]);
+  });
+
+  it('omits unassigned line-ups on a saved dual and returns a detached copy of its score', () => {
+    mocksEngine.generateTournamentRecord({
+      drawProfiles: [{ drawSize: 8, eventType: TEAM_EVENT, drawId: 'd' }],
+      policyDefinitions: { [POLICY_TYPE_SCORING]: { requireParticipantsForScoring: false } },
+      nonRandom: 1,
+      setState: true,
+    });
+    const dual = matchUps().find((m) => m.matchUpType === TEAM_MATCHUP && m.roundNumber === 1);
+    const lines = matchUps().filter((m) => m.matchUpTieId === dual.matchUpId && m.matchUpFormat.startsWith('SET3'));
+    const outcome = lineOutcome(lines[0], 1);
+    expect(set(lines[0].matchUpId, outcome).success).toBe(true);
+    expect(set(dual.matchUpId, outcome).success).toBe(true);
+    const draw = storedRecord().events![0].drawDefinitions![0];
+    const held = matchUpsOf(draw.structures![0])!.find((m) => m.matchUpId === dual.matchUpId)!;
+    expect(held.sides).toHaveLength(2);
+    for (const side of held.sides!) {
+      Object.defineProperty(side, 'lineUp', { value: undefined, configurable: true, writable: true, enumerable: true });
+    }
+    const result = playedNatively(() => set(lines[1].matchUpId, outcome));
+    expect(result.success).toBe(true);
+    expect(result.tieMatchUpResult?.score).toStrictEqual(held.score);
+    expect(result.tieMatchUpResult?.score).not.toBe(held.score);
+    for (const side of held.sides!) expect(Object.hasOwn(side, 'lineUp')).toBe(false);
   });
 
   it('preserves a one-seat default recorded against the declared winner', () => {
@@ -155,7 +242,7 @@ describe('a dual decided by its own exit or call keeps its winner while its line
   });
 });
 
-describe('a line-decided dual: a line taking its winner away beneath a played-on downstream is refused (row 14)', () => {
+describe('a line-decided dual: a line taking its winner away beneath a played-on downstream is refused (rows 10 and 14)', () => {
   function lineDecided(handScored = false) {
     const context = setup();
     const { A, lines } = context;
@@ -181,7 +268,7 @@ describe('a line-decided dual: a line taking its winner away beneath a played-on
   it('a deciding line cleared', () => {
     const { A, final, lines } = lineDecided();
     const cleared = set(lines[0].matchUpId, { matchUpStatus: TO_BE_PLAYED, winningSide: undefined, score: undefined });
-    expect(cleared.error).toEqual(CANNOT_CHANGE_WINNING_SIDE);
+    expectBlockedClear(cleared, final.matchUpId);
     expectKept(A, final, COMPLETED);
   });
 
@@ -204,7 +291,21 @@ describe('a line-decided dual: a line taking its winner away beneath a played-on
 // (`propagateExitStatus`): the carry is withdrawn, as the dual's own relabel withdraws it (`relabelDualExitByTally`;
 // walk FIC8 duo seed 16, 2026-11-20)
 describe("a line whose tally relabels its dual's carried exit settles the carry", () => {
-  it('the consolation matchUp the default was carried to is left to be played', () => {
+  it.each([
+    {
+      state: 'pending',
+      propagate: true,
+      name: 'the consolation matchUp the default was carried to is left to be played',
+    },
+    { state: 'pending', propagate: false, name: 'a pending default ends with propagation off on the deciding line' },
+    { state: 'pending', propagate: undefined, name: 'a pending default ends when the deciding line omits propagation' },
+    { state: 'awarded', propagate: false, name: 'an unplayed advance is released when the lines decide the dual' },
+    {
+      state: 'played on',
+      propagate: undefined,
+      name: 'a line cannot withdraw an award once the opponent has played on',
+    },
+  ])('$name', ({ state, propagate }) => {
     const {
       eventIds: [eventId],
     } = mocksEngine.generateTournamentRecord({
@@ -247,9 +348,47 @@ describe("a line whose tally relabels its dual's carried exit settles the carry"
     expect(set(singles.matchUpId, lineOutcome(singles, 1)).success).toEqual(true);
     expect(find(dual.matchUpId).matchUpStatus).toEqual(DEFAULTED);
 
-    let result: any = set(doubles.matchUpId, { winningSide: 1 }, { propagateExitStatus: true });
-    expect(result.success, JSON.stringify(result.error)).toEqual(true);
-    expect([find(dual.matchUpId).matchUpStatus, find(dual.matchUpId).winningSide]).toEqual([COMPLETED, 1]);
-    expect([find(carriedId).matchUpStatus, find(carriedId).winningSide]).toEqual([TO_BE_PLAYED, undefined]);
+    const main = (roundNumber: number, roundPosition: number) =>
+      matchUps().find(
+        (m) =>
+          m.matchUpType === TEAM_MATCHUP &&
+          m.stage !== CONSOLATION &&
+          m.roundNumber === roundNumber &&
+          m.roundPosition === roundPosition,
+      );
+    const advance = () => find(find(carriedId).winnerMatchUpId);
+    const reserved = advance().drawPositions.filter(Boolean);
+    if (state !== 'pending') {
+      expect(set(main(1, 2).matchUpId, { winningSide: 1 }).success).toBe(true);
+      expect(find(carriedId).winningSide).toBeTruthy();
+      expect(advance().drawPositions.filter(Boolean)).toHaveLength(reserved.length + 1);
+    }
+    if (state === 'played on') {
+      for (const match of [main(1, 3), main(1, 4), main(2, 2)]) {
+        expect(set(match.matchUpId, { winningSide: 1 }).success).toBe(true);
+      }
+      const started = matchUps().find((m) => m.matchUpTieId === advance().matchUpId);
+      expect(set(started.matchUpId, { winningSide: 1 }).success).toBe(true);
+      expect(advance().matchUpStatus).toBe(IN_PROGRESS);
+    }
+
+    const flags = propagate === undefined ? {} : { propagateExitStatus: propagate };
+    const before = structuredClone(storedRecord());
+    const result = playedNatively(() => set(doubles.matchUpId, { winningSide: 1 }, flags));
+    if (state === 'played on') {
+      expect(result.error).toEqual(CANNOT_CHANGE_OUTCOME);
+      expect(result.context).toMatchObject({ blockingMatchUpId: carriedId });
+      expect(storedRecord()).toStrictEqual(before);
+      expect(find(carriedId).matchUpStatus).toBe(DEFAULTED);
+      expect(find(carriedId).winningSide).toBeTruthy();
+      expect(advance().matchUpStatus).toBe(IN_PROGRESS);
+      expect(advance().drawPositions.filter(Boolean)).toHaveLength(2);
+    } else {
+      expect(result.success, JSON.stringify(result.error)).toEqual(true);
+      expect([find(dual.matchUpId).matchUpStatus, find(dual.matchUpId).winningSide]).toEqual([COMPLETED, 1]);
+      expect([find(carriedId).matchUpStatus, find(carriedId).winningSide]).toEqual([TO_BE_PLAYED, undefined]);
+      expect(find(carriedId).sideExitProvenance).toBeUndefined();
+      expect(advance().drawPositions.filter(Boolean)).toEqual(reserved);
+    }
   });
 });

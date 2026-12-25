@@ -304,7 +304,7 @@ export function applyOwnedPlan({
   if (assignments) announceChangedAssignments(assignments, args);
   announceScoredTimeCleanup(cleanupTargets, args);
   if (before) for (const id of before.keys()) deferChangedResult(id);
-  return planResult(shape, ops, route);
+  return planResult(shape, ops, route, stored);
 }
 
 /**
@@ -560,6 +560,7 @@ function positionBoundaryContext(op: ArrivalOp): string {
 }
 
 function noticeMatchUpId(op: OutcomeOp): string | undefined {
+  if (op.op === 'clearPosition') return op.releasedWinnerMatchUpId;
   return op.op === 'setMatchUpResult' ||
     op.op === 'setMatchUpDrawPositions' ||
     op.op === 'setMatchUpBye' ||
@@ -604,21 +605,28 @@ function announceWriteBoundary(
   });
 }
 
-function planResult(shape: PlanShape, ops: OutcomeOp[], route?: Route): ResultType {
-  const tieMatchUpResult = dualTallyResult(ops);
+function planResult(shape: PlanShape, ops: OutcomeOp[], route?: Route, stored?: Map<string, MatchUp>): ResultType {
+  const tally = ops.find((op): op is ResultOp => op.op === 'setMatchUpResult' && !!(op.dualTally ?? op.manualDualId));
+  // A manual line takes nothing back from the next dual. The score and
+  // values routes still report the score entered directly on this dual.
+  if (tally?.manualDualId && route !== 'only-score' && route !== 'apply-values') return { ...SUCCESS };
+  const tieMatchUpResult = dualTallyResult(tally, stored);
   // a winner's route returns the context `directParticipants` builds, a final's included, which carries something only
   // for an exit: empty
   if (route === 'remove-directed') {
     const result = {
       ...SUCCESS,
       connectedStructures: undefined,
+      ...(ops.some((op) => op.op === 'clearPosition' && op.qualifierRemoved) && { qualifierRemoved: true }),
       ...(ops.some((op) => op.op === 'setMatchUpResult' && op.returnsQualifierRemoved)
         ? { qualifierRemoved: undefined }
         : {}),
     };
     return result;
   }
-  return shape === 'direction' ? { ...SUCCESS, ...tieMatchUpResult, context: {} } : { ...SUCCESS, ...tieMatchUpResult };
+  if (shape !== 'direction') return { ...SUCCESS, ...tieMatchUpResult };
+  const placed = ops.some((op) => op.op === 'assignPosition' && op.qualifierPlaced);
+  return { ...SUCCESS, ...tieMatchUpResult, ...(placed && { qualifierPlaced: true }), context: {} };
 }
 
 /** Final stored-order cleanup announces real context after ordinary writers and assignments. */
@@ -692,9 +700,10 @@ function releasedNotices(ops: OutcomeOp[]): Set<string> {
  * A TEAM line's call returns its dual's tally as v1's `directParticipants` annotates it (`tieMatchUpResult`): the
  * dual's score and the winner it decides, if it decides one; no winner removed, no tieFormat removed
  */
-function dualTallyResult(ops: OutcomeOp[]) {
-  const tally = ops.find((op): op is ResultOp => op.op === 'setMatchUpResult' && !!op.dualTally);
-  if (tally?.op !== 'setMatchUpResult' || tally.dualTally?.unreturned) return {};
+function dualTallyResult(tally?: ResultOp, stored?: Map<string, MatchUp>) {
+  if (!tally || tally.dualTally?.unreturned) return {};
+  const kept = tally.manualDualId ?? (tally.dualTally?.keepsDecision ? tally.matchUpId : undefined);
+  if (kept) return { tieMatchUpResult: { ...SUCCESS, score: structuredClone(stored?.get(kept)?.score) } };
   return {
     tieMatchUpResult: {
       ...SUCCESS,

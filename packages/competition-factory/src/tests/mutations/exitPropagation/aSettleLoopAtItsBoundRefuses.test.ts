@@ -1,17 +1,15 @@
-import { setSubscriptions } from '@Global/state/globalState';
-
 import { getDrawMatchUps, observeMutation } from '@Tests/testHarness/exitPropagation/transitions';
+import { withoutDoubleExitArrivals } from '@Tests/testHarness/outcome/withoutWinnerArrivals';
 import { SETTLE_PASS_LIMITS } from '@Mutate/matchUps/matchUpStatus/settleBounds';
 import { prepareDraw } from '@Tests/testHarness/exitPropagation/sweep';
+import { setSubscriptions } from '@Global/state/globalState';
 import tournamentEngine from '@Engines/syncEngine';
 import { describe, expect, it } from 'vitest';
 
 // constants
-
-import { DOUBLE_ELIMINATION } from '@Constants/drawDefinitionConstants';
 import { DEFAULTED, DOUBLE_WALKOVER, WALKOVER } from '@Constants/matchUpStatusConstants';
-
 import { SETTLE_BOUND_REACHED } from '@Constants/errorConditionConstants';
+import { DOUBLE_ELIMINATION } from '@Constants/drawDefinitionConstants';
 
 /**
  * A SETTLE LOOP AT ITS BOUND REFUSES (F9 (i)).
@@ -23,22 +21,20 @@ import { SETTLE_BOUND_REACHED } from '@Constants/errorConditionConstants';
  * the production limit, succeeds; and at limit 0 a step with nothing for that loop to do still succeeds, which is the
  * recheck working (measured: of 358 exitPropagation files at each limit 0, 133 to 332 still pass).
  *
- * The forward settle keeps its `FORWARD_SETTLE_EXHAUSTED` warning (`aForwardSettleStoppedAtItsBoundSaysSo`), F9's one
+ * The forward settle keeps its `FORWARD_SETTLE_EXHAUSTED` warning, F9's one
  * exception.
  */
 type Site = keyof typeof SETTLE_PASS_LIMITS;
 
-/**
- * One call at `site`'s lowered limit, under v1 by default: under `differential` the planted refusal is a divergence (v1
- * refused, v2 planned the success) and the call throws, which the last case below asserts once.
- */
+// The native resolver settles these arrivals before the bounded loops.
+// Withhold it for the planted call so the loop actually sees the work.
 function atLimitZero(site: Site, enter: () => any) {
   const saved = SETTLE_PASS_LIMITS[site];
 
   SETTLE_PASS_LIMITS[site] = 0;
 
   try {
-    return enter();
+    return withoutDoubleExitArrivals(enter);
   } finally {
     SETTLE_PASS_LIMITS[site] = saved;
   }

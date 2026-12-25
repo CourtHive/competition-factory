@@ -1,5 +1,7 @@
+import { matchUpsOf, positionAssignmentsOf } from '@Helpers/drawTopology/structureMembers';
 import { heldClaimInput } from '@Tests/testHarness/outcome/heldByeClaimControls';
-import { positionAssignmentsOf } from '@Helpers/drawTopology/structureMembers';
+import { createWorkingView } from '@Mutate/matchUps/outcome/overlay';
+import { getMatchUpsMap } from '@Query/matchUps/getMatchUpsMap';
 import { setSubscriptions } from '@Global/state/globalState';
 
 import { oneReceiver, twoReceivers, compassArrival } from './protectedReceiverFixtures';
@@ -11,6 +13,7 @@ import { setClock } from '@Tools/clock';
 
 import type { RecordedCall } from '@Tests/testHarness/outcome/recordedCallHarness';
 import { WALKOVER, DEFAULTED } from '@Constants/matchUpStatusConstants';
+import type { ProjectOutcome } from '@Mutate/matchUps/outcome/types';
 import type { HydratedMatchUp } from '@Types/hydrated';
 
 afterEach(() => {
@@ -22,7 +25,19 @@ function input(call: RecordedCall) {
   const args = heldClaimInput(call);
   const write = planWrite(args.request, args.view, args.route);
   const recorder = vi.fn(() => undefined);
-  const plan = () => planWinnerArrivals({ ...args, write, recordWhole: recorder, record: () => undefined });
+  // The winner-edge key for a second award is bound to the feeder as
+  // placed by the first. Project on a private overlay, as the caller does.
+  const project: ProjectOutcome = (prefix) => {
+    const { drawDefinition, view } = args;
+    const working = createWorkingView({
+      drawDefinition,
+      matchUpsMap: getMatchUpsMap({ drawDefinition }),
+      inContextDrawMatchUps: view.inContextDrawMatchUps!,
+      structural: view.structural,
+    });
+    return working.apply(prefix).error ? undefined : working;
+  };
+  const plan = () => planWinnerArrivals({ ...args, write, project, recordWhole: recorder });
   const at = (name: string, round: number, position: number): HydratedMatchUp => {
     const structure = args.drawDefinition.structures!.find((s) => s.structureName === name)!;
     return args.view.inContextDrawMatchUps!.find(
@@ -51,6 +66,25 @@ function check(call: RecordedCall, breakClaim: (ctx: Input) => void) {
 }
 
 const oneFailures: [string, (ctx: Input) => void][] = [
+  [
+    'an unmigrated positional receipt in the stored draw',
+    ({ args }) => {
+      const receiver = args.drawDefinition.structures!.find((s) => s.structureName === 'Consolation')!;
+      const match = matchUpsOf(receiver)!.find((m) => m.roundNumber === 2 && m.roundPosition === 2)!;
+      const origin = Object.values(match.sideExitProvenance!)[0];
+      expect(origin).toBeDefined();
+      match.sideExitProvenance = { 1: origin };
+    },
+  ],
+  [
+    'a missing onward pointer in the receiving structure',
+    ({ args }) => {
+      const receiver = args.drawDefinition.structures!.find((s) => s.structureName === 'Consolation')!;
+      const match = matchUpsOf(receiver)!.find((m) => m.roundNumber === 2 && m.roundPosition === 1)!;
+      expect(match.winnerMatchUpId).toBeDefined();
+      delete match.winnerMatchUpId;
+    },
+  ],
   [
     'a collection-line projection',
     ({ args }) => {
@@ -152,4 +186,11 @@ it('leaves a protected placement untouched when the participant assignment no lo
     const assigned = positionAssignmentsOf(structure)!.find((a) => a.drawPosition === winner.drawPosition)!;
     expect(assigned.participantId).toBe(winner.participantId);
     assigned.participantId = 'someone-else';
+  }));
+
+it('P9 declines a one-position double exit whose two origins were stripped', () =>
+  check(twoReceivers(), ({ at }) => {
+    const donor = at('Main', 2, 1);
+    donor.drawPositions = donor.drawPositions!.slice(0, 1);
+    delete donor.sideExitProvenance;
   }));

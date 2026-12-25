@@ -6,6 +6,7 @@ import { isDoubleExit, isExit } from '@Validators/isExit';
 import { retractStandingAward } from './standingAward';
 import { liveWinnerAward } from './awardedWinner';
 import { producedTarget } from './producedTarget';
+import { pendingFinal } from '../pendingFinal';
 import { unwindWalk } from '../unwindWalk';
 import { holdsReasons } from '../reasons';
 import {
@@ -312,7 +313,8 @@ function readUnwind(
   if (walk) return unwoundLevels(view, context, walk);
   if (clearing || clearOnly || !award || !view.draw.propagatesByeOnDoubleExit || !drawDefinition) return undefined;
   // Only a replacement can reuse a withdrawn seat for the arriving loser. A clear has no such arrival.
-  const live = liveWinnerAward(view, source, drawDefinition);
+  // A dual withdraws its award with its line-ups (`releasedDual`), not on this path.
+  const live = view.isTeam ? undefined : liveWinnerAward(view, source, drawDefinition);
   if (!live) return undefined;
   const programs = awardedSeats(view, drawDefinition, live, withdrawn);
   return programs && unwoundLevels(view, context, programs);
@@ -368,13 +370,29 @@ function unwoundLevels(
   for (const index of order) {
     const level = seats[index];
     if (level?.matchUpId !== path[index]) return undefined;
-    if (pendingRemovals.has(path[index])) {
+    // Neither the winner nor the loser link of a waiting final sent anything.
+    const terminal = index === path.length - 1 && level.loserSeat;
+    if (
+      pendingRemovals.has(path[index]) ||
+      (terminal && pendingFinal(indexed(view, level.matchUpId), indexed(view, terminal.matchUpId)))
+    ) {
       seatOpsAt.set(index, []);
       continue;
     }
     const kept = rederived.get(path[index]);
-    // the double exit's own seat and its produced exit's took the BYEs it placed; a seat further on holds nothing yet
-    const at = { first: index === 0, placed: index === 0 || index === reset, kept: !!kept };
+    // A re-derived single exit keeps its feed reservation. When the two links
+    // meet at an empty rematch, only the double exit owned that BYE.
+    const final = kept && indexed(view, level.matchUpId);
+    const rematch = final && indexed(view, path[index + 1]);
+    const reopens = !!(
+      final &&
+      rematch &&
+      final.winnerMatchUpId === rematch.matchUpId &&
+      !positionsOf(final).length &&
+      !rematch.sides?.some((s) => s.participantId || s.qualifier) &&
+      deciderLosesBye(view, final, rematch)
+    );
+    const at = { first: index === 0, placed: index === 0 || index === reset || reopens, kept: !!kept && !reopens };
     const plain = () =>
       level.loserSeat
         ? unwoundLevelSeatOps(view, level, at, withdrawn, branched, released, relay, clearing, clearOnly)
@@ -481,7 +499,7 @@ export function indirectRelayReset(
   );
 }
 
-/** what a level's seat ops leave for the levels read after them: the positions released, the matchUps cleared or reset */
+/** What earlier seats have released, cleared, reset or advanced by the time the next seat reaches them. */
 function collectUnwound(seatOps: OutcomeOp[], released: Set<number>, relay: UnwindRelay): void {
   for (const op of seatOps) {
     if (op.op === 'clearMatchUpBye') {
@@ -493,6 +511,7 @@ function collectUnwound(seatOps: OutcomeOp[], released: Set<number>, relay: Unwi
     }
     if (op.op !== 'setMatchUpDrawPositions') continue;
     if (op.releasedDrawPosition) released.add(op.releasedDrawPosition);
+    if (op.advancesThroughBye) (relay.advances ??= new Map()).set(op.matchUpId, op.drawPositions);
     if (op.clearsPendingExit) relay.reset.add(op.matchUpId);
   }
 }
@@ -655,6 +674,7 @@ function unwoundWinnerPath(
       next = indexed(view, release.onward?.matchUpId);
       continue;
     }
+    if (crossed && pendingFinal(before, next)) return { path, takenBack };
     if (standingForeignExit(view, next, path)) return { path, takenBack };
     if (pendingRemovals && crossed && !view.isTeam && deciderLosesBye(view, before, next))
       return { path: [...path, next.matchUpId], takenBack };
@@ -1118,6 +1138,11 @@ export function unwoundOps(
             : !levels.some((level) =>
                 level.seatOps.some((op) => op.op === 'clearMatchUpBye' && op.matchUpId === matchUpId),
               ));
+        // The final sent both links into an empty rematch. Withdrawing
+        // its propagated BYE reopens the rematch without resetting a score.
+        const final = stored?.matchUpStatus === BYE && indexed(view, levels[levels.length - depth - 2]?.matchUpId);
+        const reopens =
+          final && !stored?.score && final.winnerMatchUpId === matchUpId && deciderLosesBye(view, final, stored);
         return [
           ...seatOps,
           ...(released
@@ -1127,8 +1152,9 @@ export function unwoundOps(
             op: 'setMatchUpResult',
             matchUpId,
             matchUpStatus: keepsBye ? BYE : TO_BE_PLAYED,
-            resetsScore: true,
-            score: blankScore(),
+            ...(reopens
+              ? { omitUndefinedResultKeys: true as const }
+              : { resetsScore: true as const, score: blankScore() }),
             ...(produced ? {} : { announcesContext: false as const }),
           },
           ...(carried ? [{ op: 'setSideExitProvenance' as const, matchUpId }] : []),

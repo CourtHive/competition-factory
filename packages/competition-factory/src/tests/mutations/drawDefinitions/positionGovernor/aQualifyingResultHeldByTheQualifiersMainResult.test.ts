@@ -6,7 +6,7 @@ import tournamentEngine from '@Engines/syncEngine';
 import { expect, it } from 'vitest';
 
 // constants
-import { INCOMPATIBLE_MATCHUP_STATUS } from '@Constants/errorConditionConstants';
+import { RESULTS_DOWNSTREAM } from '@Constants/errorConditionConstants';
 import { SINGLE_ELIMINATION } from '@Constants/drawDefinitionConstants';
 import { TO_BE_PLAYED } from '@Constants/matchUpStatusConstants';
 import { CLEAR_SCORE } from '@Constants/matchUpActionConstants';
@@ -117,7 +117,10 @@ it('the qualifying result is not cleared once the qualifier has played in MAIN',
   const cleared: any = tournamentEngine.setMatchUpStatus({ matchUpId, outcome: CLEAR, drawId });
   setSubscriptions({ subscriptions: {} });
 
-  expect(cleared.error?.code).toEqual(INCOMPATIBLE_MATCHUP_STATUS.code);
+  expect(cleared).toMatchObject({
+    error: RESULTS_DOWNSTREAM,
+    context: { blockingMatchUpId: find('Main|1|1').matchUpId },
+  });
   expect(canonicalJson(record())).toEqual(before);
   expect(notices).toEqual([]);
   expect(issues()).toEqual([]);

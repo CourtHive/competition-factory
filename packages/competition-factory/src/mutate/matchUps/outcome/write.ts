@@ -3,6 +3,8 @@ import { matchUpIsScored } from '@Mutate/matchUps/matchUpStatus/reconcileScoredT
 import { isCombinedPointFormat } from '@Query/matchUps/roundRobinTally/drawnResults';
 import { checkScoreHasValue } from '@Scoring/analysis/checkScoreHasValue';
 import { dualWinningSideChange, noWinnerNeeded } from './route';
+import { isClearOutcome } from '@Query/matchUp/isClearOutcome';
+import { omitExitScore } from './noScoreSubmitted';
 
 // constants and types
 import type { MatchUpWrite, OutcomeRequest, OutcomeView, Route } from './types';
@@ -49,14 +51,21 @@ const NON_PROGRESS = new Set<string>([AWAITING_RESULT, SUSPENDED, INCOMPLETE]);
 /** § 4 rules 1, 2 and 3, then `applyInProgressStatus`, then `scoredTime` (rule 4) */
 function applyScoreAndStatus(args: WriteArgs, request: OutcomeRequest, view: OutcomeView): MatchUpWrite {
   const { existing } = view;
-  const blank = args.matchUpStatus === WALKOVER || args.matchUpStatus === DOUBLE_WALKOVER || !!args.removeScore;
-  const score = blank ? { scoreStringSide1: '', scoreStringSide2: '' } : (args.score ?? existing.score);
-  let matchUpStatus = args.matchUpStatus ?? (blank ? TO_BE_PLAYED : existing.matchUpStatus);
+  // Decide on the original view. Replanning a played result as a fresh exit must still reset it.
+  const { matchUpStatus: status } = args;
+  const reset = status === WALKOVER || status === DOUBLE_WALKOVER || !!args.removeScore;
+  const omitScore = omitExitScore(existing.score, args);
+  const clearing = status === TO_BE_PLAYED && isClearOutcome(request);
+  const blank = reset && !omitScore && !clearing;
+  const submitted = omitScore ? undefined : args.score;
+  const replacement = blank ? { scoreStringSide1: '', scoreStringSide2: '' } : (submitted ?? existing.score);
+  const score = clearing ? undefined : replacement;
+  let matchUpStatus = args.matchUpStatus ?? (blank || clearing ? TO_BE_PLAYED : existing.matchUpStatus);
   // a write keeps the format stored on the matchUp (a clear included) and writes a new one if given
   const matchUpFormat = request.matchUpFormat ?? existing.ownMatchUpFormat;
   // a call's `winningSide` is 1, 2 or absent by the time it is written (row 3 refuses anything else)
-  const removeWinningSide = args.removeWinningSide || clearsCollectionWinner(existing, args);
-  const winningSide = removeWinningSide ? undefined : args.winningSide || (blank ? undefined : existing.winningSide);
+  const removeWinningSide = clearing || args.removeWinningSide || clearsCollectionWinner(existing, args);
+  const winningSide = removeWinningSide ? undefined : args.winningSide || (reset ? undefined : existing.winningSide);
   const scoreHasValue = !!checkScoreHasValue({ score });
   if (
     args.matchUpStatus &&
@@ -68,7 +77,8 @@ function applyScoreAndStatus(args: WriteArgs, request: OutcomeRequest, view: Out
     matchUpStatus = IN_PROGRESS;
   const scored = matchUpIsScored({ winningSide, score, matchUpStatus, collectionId: existing.collectionId } as MatchUp);
   return {
-    ...(blank ? { resetsScore: true as const } : {}),
+    ...(blank || clearing ? { resetsScore: true as const } : {}),
+    ...(omitScore ? { omitsScore: true as const } : {}),
     ...(removeWinningSide ? { removesWinningSide: true as const } : {}),
     matchUpStatus,
     winningSide,

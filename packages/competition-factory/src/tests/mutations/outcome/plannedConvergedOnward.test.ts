@@ -1,12 +1,14 @@
+import { withoutDoubleExitArrivals, withoutWinnerArrivals } from '@Tests/testHarness/outcome/withoutWinnerArrivals';
+import { savedExpectations } from '@Tests/testHarness/outcome/savedExpectations';
 import { deleteNotices, setSubscriptions } from '@Global/state/globalState';
 import { sortedJson } from '@Tests/testHarness/outcome/objectGraph';
-import { afterEach, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, expect, it, vi } from 'vitest';
 import mocksEngine from '@Assemblies/engines/mock';
 import tournamentEngine from '@Engines/syncEngine';
 import { setClock } from '@Tools/clock';
 
 // constants
-import { DEFAULTED, DOUBLE_DEFAULT, DOUBLE_WALKOVER, WALKOVER } from '@Constants/matchUpStatusConstants';
+import { BYE, DEFAULTED, DOUBLE_DEFAULT, DOUBLE_WALKOVER, WALKOVER } from '@Constants/matchUpStatusConstants';
 import { POLICY_TYPE_PROGRESSION } from '@Constants/policyConstants';
 import { topicConstants } from '@Constants/topicConstants';
 import {
@@ -19,21 +21,17 @@ import {
 /**
  * Two exits meet and make a double exit of the matchUp they meet in: a loser's carried exit beside a pending one, or the
  * exit a double exit produces beside one produced there before. That double exit sends an exit on: into the next matchUp,
- * past a BYE there, to a participant waiting there, or into another pending exit (`convergedOnward`).
+ * past a BYE there, to a participant waiting there, or into another pending exit (the arrival resolver).
  *
- * Each call is played twice from one prepared record: planned, and with that plan withheld, so the call is read off the
- * old writer's run on a copy of the record. Both leave the same stored record, the same return and the same notices on
- * each topic. The planned call makes no recording.
+ * Each call is played planned from a prepared record and compared with a saved expectation
+ * (`saved/plannedConvergedOnward.json`): the same stored record, the same return and the same notices on each topic.
+ * The expectation was taken from the same call with that plan withheld, so read off the old writer's run on a copy of
+ * the record, once the resets and stamps that are the old writer's alone were checked and set aside
+ * (`checkConvergence`); the matchUps they were found on are saved beside it, and the planned call is checked on each.
+ * That reference run is played only when the expectations are saved (`OUTCOME_SAVE_EXPECTATIONS=1`). The planned call
+ * makes no recording.
  */
-const planner = vi.hoisted(() => ({ withheld: false, recordings: 0 }));
-
-vi.mock('@Mutate/matchUps/outcome/plan/convergedOnward', async (importOriginal) => {
-  const actual: any = await importOriginal();
-  return {
-    ...actual,
-    convergedOnward: (...args: any[]) => (planner.withheld ? undefined : actual.convergedOnward(...args)),
-  };
-});
+const planner = vi.hoisted(() => ({ recordings: 0 }));
 
 // counts the calls read off the old writer's run on a copy
 vi.mock('@Mutate/matchUps/outcome/plan/recordedCall', async (original) => {
@@ -47,14 +45,16 @@ vi.mock('@Mutate/matchUps/outcome/plan/recordedCall', async (original) => {
 });
 
 afterEach(() => {
-  planner.withheld = false;
   setSubscriptions({ subscriptions: {} });
   setClock();
 });
 
 const drawId = 'converged-onward';
+// Keep the IDs of the standing BYEs stamped only by the reference run.
+const saved = savedExpectations<{ restamped?: string[] }>('plannedConvergedOnward');
+afterAll(() => saved.close());
 
-function play(prepared: any, params: any, withheld: boolean) {
+function play(prepared: any, params: any) {
   setSubscriptions({ subscriptions: {} });
   expect(tournamentEngine.setState(structuredClone(prepared)).success).toEqual(true);
   deleteNotices();
@@ -68,12 +68,10 @@ function play(prepared: any, params: any, withheld: boolean) {
     ),
   });
   setClock('2026-10-25T00:01:00.000Z');
-  planner.withheld = withheld;
   planner.recordings = 0;
   const { stack, ...result } = tournamentEngine.setMatchUpStatus(structuredClone(params)) as any;
-  planner.withheld = false;
   return {
-    record: sortedJson(tournamentEngine.getTournament().tournamentRecord),
+    record: structuredClone(tournamentEngine.getTournament().tournamentRecord),
     arrayStack: Array.isArray(stack),
     recordings: planner.recordings,
     notices,
@@ -115,17 +113,101 @@ function generate({ propagatesBye = true, ...drawProfile }: Draw) {
   });
 }
 
-/** the call planned and read off the old writer's run: the same record, return and notices */
-function compare(params: any, label: string) {
+// No step supplies a score. Both writers leave previously unscored matches unscored.
+function expectNoNewScores(record: ReturnType<typeof play>['record'], prepared: typeof record) {
+  const matches = (r: typeof record) => r!.events![0].drawDefinitions![0].structures!.flatMap((s) => s.matchUps ?? []);
+  const scored = new Set(
+    matches(prepared)
+      .filter((m) => Object.hasOwn(m, 'score'))
+      .map((m) => m.matchUpId),
+  );
+  expect(matches(record).filter((m) => !scored.has(m.matchUpId) && Object.hasOwn(m, 'score'))).toEqual([]);
+}
+
+function checkConvergence(read: ReturnType<typeof play>, own: ReturnType<typeof play>, prepared: typeof own.record) {
+  expectNoNewScores(read.record, prepared);
+  const matches = (record: typeof own.record) =>
+    record!.events![0].drawDefinitions![0].structures!.flatMap((s) => s.matchUps ?? []);
+  const original = new Map(matches(prepared).map((m) => [m.matchUpId, m.updatedAt] as const));
+  const native = new Map<string, { updatedAt?: string }>(matches(own.record).map((m) => [m.matchUpId, m] as const));
+  const unchanged = new Map<string, string>();
+  for (const m of matches(read.record)) {
+    const after = native.get(m.matchUpId);
+    // A standing BYE reached on both paths is already resolved. The old
+    // writer stamps it again. Its position and all other fields must agree.
+    if (after && m.matchUpStatus === BYE && m.updatedAt !== after.updatedAt) {
+      expect(m.updatedAt).toBe('2026-10-25T00:01:00.000Z');
+      expect(after.updatedAt).toBe(original.get(m.matchUpId));
+      expect(after.updatedAt).toBeDefined();
+      unchanged.set(m.matchUpId, after.updatedAt!);
+      m.updatedAt = after.updatedAt;
+    }
+  }
+  for (const notice of read.notices) {
+    const payloads = JSON.parse(notice[1], (_, value) => {
+      if (value?.updatedAt && unchanged.has(value.matchUpId)) value.updatedAt = unchanged.get(value.matchUpId);
+      return value;
+    });
+    // Only the reference announces that unchanged BYE.
+    const kept =
+      notice[0] === topicConstants.MODIFY_MATCHUP
+        ? payloads.filter((item: { matchUp: { matchUpId: string } }) => !unchanged.has(item.matchUp.matchUpId))
+        : payloads;
+    notice[1] = JSON.stringify(kept);
+  }
+  return {
+    ...(unchanged.size ? { restamped: [...unchanged.keys()].sort((a, b) => a.localeCompare(b, 'en')) } : {}),
+  };
+}
+
+/** a compared notice without the versions a factory stamp carries, which move with a release and not with a write */
+function unversioned(notice: string) {
+  const at = notice.indexOf(' ');
+  const payload = JSON.parse(notice.slice(at + 1), (key, value) => {
+    if (key !== 'factory' || !value || typeof value !== 'object') return value;
+    const { version: _version, createdVersion: _createdVersion, defaultsHash: _defaultsHash, ...stamp } = value;
+    return stamp;
+  });
+  return `${notice.slice(0, at)} ${JSON.stringify(payload)}`;
+}
+
+/** a run as it is compared: the return with its stack shape, the stored record, the notices by topic and value */
+const observed = (run: ReturnType<typeof play>) => ({
+  results: { result: run.result, arrayStack: run.arrayStack },
+  record: sortedJson(run.record),
+  notices: byTopicAndValue(run.notices).map(unversioned),
+});
+
+/** the call planned, compared with the saved expectation `scenario`: the same record, return and notices */
+function compare(params: any, label: string, scenario: string) {
   const prepared = structuredClone(tournamentEngine.getTournament().tournamentRecord);
-  const read = play(prepared, params, true);
-  const own = play(prepared, params, false);
-  expect(own.result, label).toEqual(read.result);
+  // the reference run, played only when the expectations are saved: the plan withheld, so the call is read off the old
+  // writer's run on a copy of the record. What is the old writer's alone is told from a planned run beside it
+  const expected = saved.expectation(scenario, () => {
+    const read = withoutDoubleExitArrivals(() => withoutWinnerArrivals(() => play(prepared, params)));
+    expect(read.recordings, label).toEqual(1);
+    const facts = checkConvergence(read, play(prepared, params), prepared);
+    return { observed: observed(read), facts };
+  });
+  expect(expected, label).toBeDefined();
+  const facts = expected!.facts;
+  const own = play(prepared, params);
   expect(own.result.success, label).toEqual(true);
-  expect(own.arrayStack, label).toEqual(read.arrayStack);
-  expect(own.record === read.record, label).toEqual(true);
-  expect(byTopicAndValue(own.notices), label).toEqual(byTopicAndValue(read.notices));
-  expect(read.recordings, label).toEqual(1);
+  expectNoNewScores(own.record, prepared);
+  const matches = (record: typeof own.record) =>
+    record!.events![0].drawDefinitions![0].structures!.flatMap((s) => s.matchUps ?? []);
+  const original = new Map(matches(prepared).map((m) => [m.matchUpId, m.updatedAt] as const));
+  const native = new Map<string, { updatedAt?: string }>(matches(own.record).map((m) => [m.matchUpId, m] as const));
+  // A fresh walkover or double exit has no source score on either writer.
+  if ([WALKOVER, DOUBLE_WALKOVER, DOUBLE_DEFAULT].includes(params.outcome.matchUpStatus)) {
+    expect(native.get(params.matchUpId), label).toBeDefined();
+    expect(native.get(params.matchUpId), label).not.toHaveProperty('score');
+  }
+  for (const id of facts.restamped ?? []) {
+    expect(native.get(id)?.updatedAt, label).toBe(original.get(id));
+    expect(native.get(id)?.updatedAt, label).toBeDefined();
+  }
+  expect(saved.differing(expected!, observed(own)), label).toEqual([]);
   expect(own.recordings, label).toEqual(0);
 }
 
@@ -158,7 +240,9 @@ function compareMeeting(label: string, draw: Draw, steps: Step[], statuses: stri
     expect([WALKOVER, DEFAULTED], label).toContain(at(landingId).matchUpStatus);
     expect(at(landingId).winningSide, label).toBeUndefined();
 
-    compare(params, `${label}: ${status}`);
+    const drawn = `${draw.drawType} ${draw.participantsCount}/${draw.drawSize}${draw.propagatesBye === false ? ' no BYE' : ''}`;
+    const scenario = `${label}, ${drawn}, ${target === 'loserMatchUpId' ? 'carried' : 'produced'} ${status}`;
+    compare(params, `${label}: ${status}`, scenario);
 
     expect([DOUBLE_WALKOVER, DOUBLE_DEFAULT], label).toContain(at(landingId).matchUpStatus);
     const sentOn = allMatchUps().filter(({ sideExitProvenance }) =>

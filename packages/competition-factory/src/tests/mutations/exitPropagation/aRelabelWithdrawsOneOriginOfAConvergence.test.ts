@@ -1,10 +1,11 @@
+import * as recording from '@Mutate/matchUps/outcome/plan/recordedCall';
 import { getDrawInconsistencies } from '@Query/drawDefinition/getDrawInconsistencies';
 import { setSubscriptions } from '@Global/state/globalState';
 
 import { prepareDraw } from '@Tests/testHarness/exitPropagation/sweep';
 import tournamentEngine from '@Engines/syncEngine';
 import mocksEngine from '@Assemblies/engines/mock';
-import { expect, it } from 'vitest';
+import { expect, it, vi } from 'vitest';
 
 // constants
 import { DEFAULTED, DOUBLE_DEFAULT, DOUBLE_WALKOVER, TO_BE_PLAYED, WALKOVER } from '@Constants/matchUpStatusConstants';
@@ -82,7 +83,13 @@ it('re-derives the convergence to the kept exit, which the relabelled loser wins
   expect(at(CONSOLATION, 1, 1).matchUpStatus).toEqual(DOUBLE_WALKOVER);
   expect(at(CONSOLATION, 2, 1).matchUpStatus).toEqual(WALKOVER);
 
-  enter(at(MAIN, 1, 1), played(1));
+  const recorder = vi.spyOn(recording, 'recordWholeCall');
+  try {
+    enter(at(MAIN, 1, 1), played(1));
+    expect(recorder).not.toHaveBeenCalled();
+  } finally {
+    recorder.mockRestore();
+  }
 
   const meeting = at(CONSOLATION, 1, 1);
   expect(meeting.matchUpStatus).toEqual(WALKOVER);
@@ -97,7 +104,6 @@ it('re-derives the convergence to the kept exit, which the relabelled loser wins
   expect(next.matchUpStatus).toEqual(TO_BE_PLAYED);
   expect(occupants(next)).toEqual([relabelled]);
   expect(errors()).toEqual([]);
-  // the call is recorded whole: its direction is deferred, not checked
 });
 
 it('the reverse label follows on a convergence: DOUBLE_DEFAULT becomes a DOUBLE_WALKOVER, and so does its product', () => {

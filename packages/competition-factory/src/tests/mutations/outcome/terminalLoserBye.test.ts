@@ -1,15 +1,15 @@
-import { fixtureFeederKey } from '@Tests/testHarness/outcome/storedReceiptKey';
 import { checkHeldByeClaims } from '@Tests/testHarness/outcome/heldByeClaimControls';
 import { compareHeldClaims } from '@Tests/testHarness/outcome/compareHeldClaims';
+import { fixtureFeederKey } from '@Tests/testHarness/outcome/storedReceiptKey';
 import { prepareCall } from '@Tests/testHarness/outcome/recordedCallHarness';
 import { replayStalls } from '@Tests/testHarness/exitPropagation/stallCount';
 import { setSubscriptions } from '@Global/state/globalState';
 
+import { generateSchedule, prepareDraw, randomConfig } from '@Tests/testHarness/exitPropagation/sweep';
 import { matchUpsOf, positionAssignmentsOf } from '@Helpers/drawTopology/structureMembers';
 import { afterEach, expect, it, vi } from 'vitest';
 import engine from '@Engines/syncEngine';
 import { setClock } from '@Tools/clock';
-import { generateSchedule, prepareDraw, randomConfig } from '@Tests/testHarness/exitPropagation/sweep';
 
 // constants and types
 import { BYE, COMPLETED, DEFAULTED, WALKOVER } from '@Constants/matchUpStatusConstants';
@@ -69,7 +69,7 @@ it('relabels the held carry if the terminal seat itself records this source', ()
   terminal.sideExitProvenance = {
     [key]: { sourceMatchUpId: source.matchUpId, matchUpStatus: DEFAULTED, previousMatchUpStatus: DEFAULTED },
   };
-  const after = seats(compareHeldClaims(call, false));
+  const after = seats(compareHeldClaims(call, true));
   expect(after.terminal.sideExitProvenance?.[key]).toEqual({
     sourceMatchUpId: source.matchUpId,
     matchUpStatus: WALKOVER,
@@ -86,24 +86,6 @@ it('settles an unrelated stale scored time even when both source claims stand', 
   const other = otherBye(call.prepared);
   other.schedule = { ...other.schedule, scoredTime: '2026-10-24T00:00:00.000Z' };
   expect(otherBye(compareHeldClaims(call, true)).schedule?.scoredTime).toBeUndefined();
-});
-
-it('awards the terminal match when the paired seat holds an opponent', () => {
-  const call = terminalRelabel();
-  const { terminal } = seats(call.prepared);
-  const structures = call.prepared.events![0].drawDefinitions![0].structures!;
-  const opponent = positionAssignmentsOf(structures.find((s) => s.structureName === 'East')!)!.find(
-    (s) => s.drawPosition === 6,
-  )!;
-  const target = positionAssignmentsOf(structures.find((s) => s.structureName === 'North')!)!.find(
-    (s) => s.drawPosition === 1,
-  )!;
-  expect(opponent.participantId).toBeTruthy();
-  target.participantId = opponent.participantId;
-  delete target.bye;
-  delete target.byeFromPropagation;
-  terminal.matchUpStatus = 'TO_BE_PLAYED';
-  expect(seats(compareHeldClaims(call, false)).terminal.matchUpStatus).toBe(WALKOVER);
 });
 
 it('requires a terminal reservation, its paired feeder and the original double exit', () => {

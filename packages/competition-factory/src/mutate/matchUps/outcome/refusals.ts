@@ -1,13 +1,14 @@
-import { isBracketWinnerSwap } from '@Query/matchUp/isBracketWinnerSwap';
-import { lineTakesPlayedOnDualWinner } from '@Mutate/matchUps/matchUpStatus/lineTakesPlayedOnDualWinner';
 import { isDirectingMatchUpStatus, isNonDirectingMatchUpStatus } from '@Query/matchUp/checkStatusType';
 import { getMatchUpStatusScopeViolation } from '@Query/matchUps/getMatchUpStatusScopeViolation';
+import { lineTakesPlayedOnDualWinner } from '@Query/matchUp/lineTakesPlayedOnDualWinner';
 import { rewritesCarriedExit } from '@Mutate/matchUps/matchUpStatus/sideExitProvenance';
 import { lineDirectsUnfedDual } from '@Query/matchUp/lineDirectsUnfedDual';
 import { lineWinnerSeatEmptyDetail } from '@Helpers/outcome/exitAwardable';
-import { resultOppositeAByeDetail } from '@Query/matchUp/clearsABye';
 import { checkScoreHasValue } from '@Scoring/analysis/checkScoreHasValue';
+import { isBracketWinnerSwap } from '@Query/matchUp/isBracketWinnerSwap';
+import { resultOppositeAByeDetail } from '@Query/matchUp/clearsABye';
 import { validateScore } from '@Scoring/analysis/validateScore';
+import { isClearOutcome } from '@Query/matchUp/isClearOutcome';
 import { definedAttributes } from '@Tools/definedAttributes';
 import { chooseRoute, dualWinningSideChange } from './route';
 import { isDoubleExit, isExit } from '@Validators/isExit';
@@ -36,6 +37,7 @@ import {
   MISSING_MATCHUP_ID,
   NO_VALID_ACTIONS,
   PROPAGATED_EXITS_DOWNSTREAM,
+  RESULTS_DOWNSTREAM,
   UNRECOGNIZED_MATCHUP_FORMAT,
 } from '@Constants/errorConditionConstants';
 import {
@@ -81,12 +83,6 @@ const refuse = (row: number, error: ErrorType, extra: Omit<Refusal, 'code' | 'er
   ...(extra.context ? { context: definedAttributes(extra.context, false, false, true) } : {}),
 });
 
-const isClear = (request: OutcomeRequest): boolean =>
-  request.matchUpStatus === TO_BE_PLAYED &&
-  request.score?.scoreStringSide1 === '' &&
-  request.score?.scoreStringSide2 === '' &&
-  !request.winningSide;
-
 /** rows 1 to 4: the call itself */
 function refuseCall(request: OutcomeRequest, view: OutcomeView): Refusal | undefined {
   if (!request.matchUpId) return refuse(1, MISSING_MATCHUP_ID);
@@ -114,6 +110,13 @@ function refuseStatus(request: OutcomeRequest, view: OutcomeView): Refusal | und
   if (scope) return refuse(7, MATCHUP_STATUS_OUT_OF_SCOPE, { info: scope });
   if (!view.found) return refuse(8, MATCHUP_NOT_FOUND);
   return undefined;
+}
+
+/** The same entered result can block the source, the opposite feeder or
+ * a deciding line of its dual. Preserve the order of the checks below. */
+function blockedClear(view: OutcomeView): Refusal | undefined {
+  const blockingMatchUpId = view.clearBlockedBy;
+  return blockingMatchUpId ? refuse(10, RESULTS_DOWNSTREAM, { context: { blockingMatchUpId } }) : undefined;
 }
 
 /** row 9, the three conditions asked before the draw is consulted, then row 10 */
@@ -167,7 +170,8 @@ function refuseAgainstExisting(request: OutcomeRequest, view: OutcomeView): Refu
   const unreadable = view.unreadableLink;
   if (unreadable) return refuse(21, unreadable.error, { info: unreadable.info, context: unreadable.context });
 
-  if (view.propagatedExitStands && isClear(request)) return refuse(10, PROPAGATED_EXITS_DOWNSTREAM);
+  if (view.propagatedExitStands && isClearOutcome(request, view.matchUpTieId))
+    return blockedClear(view) ?? refuse(10, PROPAGATED_EXITS_DOWNSTREAM);
   return undefined;
 }
 
@@ -197,6 +201,18 @@ function refuseScore(request: OutcomeRequest, view: OutcomeView): Refusal | unde
     if (result.error) return refuse(11, result.error, { info: result.info });
   }
   return undefined;
+}
+
+/** The deciding line and the dual it decides must refuse the same correction. */
+export function blockedCorrection(request: OutcomeRequest, view: OutcomeView): Refusal {
+  return refuse(22, CANNOT_CHANGE_OUTCOME, {
+    info: 'a result recorded downstream fixes whether this outcome is an exit or a played result',
+    context: {
+      currentMatchUpStatus: view.existing.matchUpStatus,
+      blockingMatchUpId: view.correctionKindBlockedBy,
+      matchUpStatus: request.matchUpStatus,
+    },
+  });
 }
 
 /** § 2.1 (row 6's second clause), row 12, and row 9's two downstream conditions */
@@ -229,15 +245,7 @@ function refuseAgainstDraw(request: OutcomeRequest, view: OutcomeView): Refusal 
     return refuse(33, MISSING_ASSIGNMENTS, lineWinnerSeatEmptyDetail(winningSide));
 
   // row 22, asked where v1 asks it: just before row 12
-  if (view.correctionKindBlockedBy)
-    return refuse(22, CANNOT_CHANGE_OUTCOME, {
-      info: 'a result recorded downstream fixes whether this outcome is an exit or a played result',
-      context: {
-        currentMatchUpStatus: view.existing.matchUpStatus,
-        blockingMatchUpId: view.correctionKindBlockedBy,
-        matchUpStatus,
-      },
-    });
+  if (view.correctionKindBlockedBy) return blockedCorrection(request, view);
 
   if (view.feedEligibilityBlockedBy)
     return refuse(12, CANNOT_CHANGE_FEED_ELIGIBILITY, {
@@ -255,7 +263,9 @@ function refuseAgainstDraw(request: OutcomeRequest, view: OutcomeView): Refusal 
     const nonDirecting = !!matchUpStatus && isNonDirectingMatchUpStatus({ matchUpStatus });
     // v1 (`checkDownstreamCompatibility`) returns `activeDownstream` and `winningSide` beside `error`, not in a context
     if (view.activeDownstream && !winningSide && (nonDirecting || isDoubleExit(matchUpStatus)))
-      return refuse(9, INCOMPATIBLE_MATCHUP_STATUS, { extra: { activeDownstream: true, winningSide } });
+      return (
+        blockedClear(view) ?? refuse(9, INCOMPATIBLE_MATCHUP_STATUS, { extra: { activeDownstream: true, winningSide } })
+      );
     const directing = isDirectingMatchUpStatus({ matchUpStatus });
     if (winningSide && winningSide === view.existing.winningSide && matchUpStatus && !directing)
       return refuse(9, INCOMPATIBLE_MATCHUP_STATUS, {
@@ -308,10 +318,13 @@ function refuseDispatch(request: OutcomeRequest, view: OutcomeView): Refusal | u
   }
 
   if (line && isDoubleExit(line.dualMatchUpStatus) && view.activeDownstream)
-    return refuse(13, CANNOT_CHANGE_OUTCOME, {
-      info: 'the dual holds a double exit whose produced result has been played on',
-      context: { dualMatchUpId: line.dualMatchUpId, dualMatchUpStatus: line.dualMatchUpStatus },
-    });
+    return (
+      blockedClear(view) ??
+      refuse(13, CANNOT_CHANGE_OUTCOME, {
+        info: 'the dual holds a double exit whose produced result has been played on',
+        context: { dualMatchUpId: line.dualMatchUpId, dualMatchUpStatus: line.dualMatchUpStatus },
+      })
+    );
 
   // row 14 (and line-decided duals): a line whose tally would take away its dual's winner, sent on
   // to a played-on downstream
@@ -326,11 +339,14 @@ function refuseDispatch(request: OutcomeRequest, view: OutcomeView): Refusal | u
       isLine: !!line,
     })
   )
-    return refuse(14, CANNOT_CHANGE_WINNING_SIDE, {
-      info: "the line would take away its dual's winner, whose downstream has been played on",
-      context: { winningSide },
-      namesMatchUp: true,
-    });
+    return (
+      blockedClear(view) ??
+      refuse(14, CANNOT_CHANGE_WINNING_SIDE, {
+        info: "the line would take away its dual's winner, whose downstream has been played on",
+        context: { winningSide },
+        namesMatchUp: true,
+      })
+    );
 
   const hasPropagated = !!existing.winningSide || isDoubleExit(existing.matchUpStatus);
   if (!view.activeDownstream || !hasPropagated) return undefined;
@@ -350,6 +366,8 @@ function refuseDispatch(request: OutcomeRequest, view: OutcomeView): Refusal | u
       (view.matchUpTieId && !dualWinningSideChange)
     )
       return undefined;
+    const blocked = blockedClear(view);
+    if (blocked) return blocked;
     // rows 14 and 13, each written as its literal so `verify:outcome-spec` reads both. v1
     // (`winningSideWithDownstreamDependencies`) names the stored matchUp beside the winningSide (`namesMatchUp`)
     const extra = { context: { winningSide: effectiveWinningSide }, namesMatchUp: true as const };
@@ -358,7 +376,7 @@ function refuseDispatch(request: OutcomeRequest, view: OutcomeView): Refusal | u
       : refuse(13, CANNOT_CHANGE_OUTCOME, extra);
   }
   if (isDirectingMatchUpStatus({ matchUpStatus }) || line?.autoCalcDisabled) return undefined;
-  return refuse(15, NO_VALID_ACTIONS);
+  return blockedClear(view) ?? refuse(15, NO_VALID_ACTIONS);
 }
 
 /**

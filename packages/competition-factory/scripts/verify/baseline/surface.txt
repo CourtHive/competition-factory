@@ -230,6 +230,7 @@ DayPlan
 DayState
 DecidedBy
 DeepCopyAttributes
+DeepReadonly
 DelegatedOutcome
 DeleteNoticeArgs
 DeleteParticipantsPayload
@@ -426,6 +427,8 @@ GroupInfo
 GroupedMatchUp
 GroupsMatchUpsResult
 HandleCaughtErrorArgs
+HeldMatchUp
+HeldParticipant
 HomeParticipantBasis
 HydratedCourt
 HydratedFlight
@@ -878,10 +881,12 @@ QueueDirectives
 QueueMethod
 READ_MODEL_COLUMNS
 READ_MODEL_TABLES
+REGISTRATION_ID_EXISTS
 REGISTRATION_NOT_FOUND
 REJECTED
 REPORT_CATEGORIES
 REPORT_SOURCE
+RESULTS_DOWNSTREAM
 RESULT_NOT_VALIDATED
 ROLLBACK_UNAVAILABLE
 RailSegment
@@ -917,6 +922,7 @@ ReadinessKind
 ReadinessResult
 ReadinessSeverity
 ReadinessSkipReason
+ReadonlyTournament
 RecognitionEnum
 RecognitionUnion
 RecordFootprint
@@ -1208,6 +1214,7 @@ TemplateOperation
 TieFormat
 TieScoreSourceEnum
 TieScoreSourceUnion
+TieTallyDirective
 TieWinPoints
 TiebreakCriterion
 TiebreakFormatStructure
@@ -1545,6 +1552,7 @@ deleteVenue
 deleteVenues
 deriveRailSegments
 deriveRankingList
+describeOutcome
 destroyPairEntries
 destroyPairEntry
 detectLegacyShape
@@ -2061,6 +2069,7 @@ nonDirectingMatchUpStatuses
 normalizeTeamPalette
 normalizeTeamPresentation
 noticeModifies
+notificationsDisabled
 now
 nowIso
 numericSort
@@ -2070,6 +2079,9 @@ officiatingConstants
 officiatingEngine
 officiatingGovernor
 openProposalRegistration
+operatorArrival
+operatorDispatch
+operatorPlacementOptions
 orderCollectionDefinitions
 orderOfPlayRow
 overlap
@@ -2108,6 +2120,7 @@ proColumnResolve
 proConflicts
 processCompetitionMatchUp
 processCompetitionRound
+projectedTournamentRow
 promoteAlternate
 promoteAlternates
 proposeAmendment
@@ -2353,6 +2366,7 @@ submitResult
 substituteParticipant
 suggestFormatPlans
 surfaceConstants
+suspendNotifications
 swapAdHocRounds
 swapDrawPositionAssignments
 swissConstants

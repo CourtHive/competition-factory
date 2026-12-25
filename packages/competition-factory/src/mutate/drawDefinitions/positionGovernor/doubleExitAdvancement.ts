@@ -77,6 +77,7 @@ import {
 } from '@Constants/errorConditionConstants';
 
 // types
+import type { carryAcrossByeLink } from '@Mutate/matchUps/matchUpStatus/reconcileCarriesPastByes';
 import type { PositionTargetLinks, PositionTargets } from '@Query/matchUp/positionTargets';
 import type { MatchUpsMap, PolicyDefinitions, ResultType } from '@Types/factoryTypes';
 import type { HydratedMatchUp, HydratedSide } from '@Types/hydrated';
@@ -3646,11 +3647,13 @@ function advanceByeToLoserMatchUp(
  * The exit travels as ITSELF — its own status and the origin it already carries.
  */
 export function settleHeldExits({
+  onByeCrossing,
   tournamentRecord,
   appliedPolicies,
   drawDefinition,
   event,
 }: {
+  onByeCrossing: typeof carryAcrossByeLink;
   appliedPolicies?: PolicyDefinitions;
   drawDefinition?: DrawDefinition;
   tournamentRecord?: Tournament;
@@ -3661,7 +3664,8 @@ export function settleHeldExits({
   // nothing held, stranded, crossing or beside a BYE on the structural index: the pass's hydrations would find the
   // same, and write nothing
   return settleUnlessIdle({
-    run: () => settleHeldExitsPass({ tournamentRecord, appliedPolicies, drawDefinition, matchUpsMap, event }),
+    run: () =>
+      settleHeldExitsPass({ onByeCrossing, tournamentRecord, appliedPolicies, drawDefinition, matchUpsMap, event }),
     detect: (inContextDrawMatchUps) =>
       hasHeldExitWork({
         context: { tournamentRecord, appliedPolicies, event },
@@ -3676,12 +3680,14 @@ export function settleHeldExits({
 }
 
 function settleHeldExitsPass({
+  onByeCrossing,
   tournamentRecord,
   appliedPolicies,
   drawDefinition,
   matchUpsMap,
   event,
 }: {
+  onByeCrossing: typeof carryAcrossByeLink;
   appliedPolicies?: PolicyDefinitions;
   tournamentRecord?: Tournament;
   drawDefinition: DrawDefinition;
@@ -3691,7 +3697,15 @@ function settleHeldExitsPass({
   const stack = 'settleHeldExits';
   // under EITHER policy: a produced exit can come to rest beside a seat that becomes a BYE only later, whichever policy
   // placed it ("BYE holder, exit sent on"; matrix cell 337)
-  const sent = sendHeldExitsOn({ tournamentRecord, appliedPolicies, drawDefinition, matchUpsMap, event, stack });
+  const sent = sendHeldExitsOn({
+    onByeCrossing,
+    tournamentRecord,
+    appliedPolicies,
+    drawDefinition,
+    matchUpsMap,
+    event,
+    stack,
+  });
   if (sent.error) return sent;
 
   // a convergence written by an arrival produces onward as one written by a carried exit does
@@ -3706,7 +3720,14 @@ function settleHeldExitsPass({
   // a production advances whoever stood in its winner target, through BYEs, possibly to a link's source round: the
   // crossing asked above was asked of the draw before it (census DOUBLE_ELIMINATION 16/11, 21138954)
   if (produced?.produced) {
-    const crossed = crossLinksThroughByes({ tournamentRecord, drawDefinition, matchUpsMap, event, stack });
+    const crossed = crossLinksThroughByes({
+      onByeCrossing,
+      tournamentRecord,
+      drawDefinition,
+      matchUpsMap,
+      event,
+      stack,
+    });
     if (crossed.error) return decorateResult({ result: crossed, stack });
   }
 
@@ -3953,6 +3974,7 @@ function awardedToFedSeat({
 }
 
 function sendHeldExitsOn({
+  onByeCrossing,
   tournamentRecord,
   appliedPolicies,
   drawDefinition,
@@ -3960,6 +3982,7 @@ function sendHeldExitsOn({
   event,
   stack,
 }: {
+  onByeCrossing: typeof carryAcrossByeLink;
   appliedPolicies?: PolicyDefinitions;
   tournamentRecord?: Tournament;
   drawDefinition: DrawDefinition;
@@ -4025,6 +4048,7 @@ function sendHeldExitsOn({
   }
 
   const crossed = crossLinksThroughByes({
+    onByeCrossing,
     settledDrawMatchUps,
     tournamentRecord,
     drawDefinition,
@@ -4080,6 +4104,7 @@ export function crossByeAdvancementsAcrossLinks({
 }
 
 function crossLinksThroughByes({
+  onByeCrossing,
   settledDrawMatchUps,
   tournamentRecord,
   drawDefinition,
@@ -4087,6 +4112,7 @@ function crossLinksThroughByes({
   event,
   stack,
 }: {
+  onByeCrossing?: typeof carryAcrossByeLink;
   settledDrawMatchUps?: HydratedMatchUp[];
   tournamentRecord?: Tournament;
   drawDefinition: DrawDefinition;
@@ -4198,8 +4224,18 @@ function crossLinksThroughByes({
     const after = getAllDrawMatchUps({ inContext: true, drawDefinition, matchUpsMap })?.matchUps ?? [];
     const target = after.find((matchUp) => matchUp.matchUpId === crossing.winnerMatchUp.matchUpId);
     if (!target?.sides?.some((side) => side.participantId === crossing.participantId)) break;
-    // derived after this pass's write, and nothing is written before the next pass reads it
-    currentDrawMatchUps = after;
+    const carried = onByeCrossing?.({
+      participantId: crossing.participantId,
+      feeder: crossing.matchUp,
+      inContextDrawMatchUps: after,
+      tournamentRecord,
+      drawDefinition,
+      matchUpsMap,
+      target,
+      event,
+    });
+    if (carried?.error) return carried;
+    currentDrawMatchUps = carried ? undefined : after;
   }
   // a `break` leaves the counter short of the bound. At it, refused only if a crossing is still found, and
   // recorded for the census

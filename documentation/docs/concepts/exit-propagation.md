@@ -593,7 +593,7 @@ different KIND of outcome is invalid; changing only the winning side is not.
 A walkover or default a director records before the opponent arrives names the participant already there as the
 one who exited. That is a result recorded against them, and it stays one after the opponent arrives and is awarded
 the matchUp. So the matchUp the exited participant came from keeps its winner: a winner change there is refused
-`ERR_UNCHANGED_CANNOT_CHANGE_WINNING_SIDE` and a clear `ERR_INCOMPATIBLE_MATCHUP_STATUS`, before anything is
+`ERR_UNCHANGED_CANNOT_CHANGE_WINNING_SIDE` and a clear `ERR_RESULTS_DOWNSTREAM`, before anything is
 written, exactly as when the same exit is entered with both opponents present. The matchUp that sent the opponent
 who took the award is held the same way, since that winner has advanced. To change either, clear the exit first.
 
@@ -657,17 +657,34 @@ for the empty seat and sent its carrier on as the loser, so the convergence also
 taken onward. The rules below about what blocks a convergence date from then, and apply to records written that
 way.
 
-Whether anything downstream blocks that convergence is asked the way a clear asks it (only
-**genuinely active** downstream blocks, never **advanced active**), with one difference: a carried exit downstream
-is inert **even when its loser carried it on further**. Only a result somebody recorded below the meeting blocks it.
+Convergence and clearing both follow the winner and loser links past automatic awards.
+Only a result somebody entered below the meeting can block it, even when the loser carried the exit further.
 Until 2026-10-11 a carry that went one hop further read as a played match, and the second walkover, a main-draw
 result, was refused although nobody had played anything below it.
 
 The result is the draw that recording the two exits in the other order leaves. A convergence recorded after the first exit's carrier
 was already sent on as that matchUp's loser takes that loss back: a double exit has no loser, so the carrier leaves the
 loser seat and the seat is served as a double exit's loser target is (COMPASS 16/13 under
-`doubleExitPropagateBye: false`). A CLEAR of either exit's origin
-keeps the stricter reading: an origin whose carried walkover an unrelated arrival has since won is not clearable.
+`doubleExitPropagateBye: false`). Clearing either origin withdraws the exit it produced, even when another arrival won a carried
+walkover and the loser continued into another structure. The arriving player keeps their seat. At a meeting of two
+carried exits, the other exit remains. A result entered downstream still prevents the clear.
+
+### Finding the result that blocks a clear
+
+A clear requests `TO_BE_PLAYED` without a winner or games. If a later result depends on it,
+the engine returns `ERR_RESULTS_DOWNSTREAM` with the message “A result has been entered downstream”.
+Use `context.blockingMatchUpId` to find that result and clear it first. The draw stays unchanged.
+A result includes a match in progress or an exit the director entered there. A BYE, a carried exit
+or an automatic award can pass the dependency on through several matches.
+
+For example, East 1/1 sends a walkover to West 1/1. East 1/2 sends the opponent who takes that
+award. West sends the carrier on to South. Clearing East 1/2 now leaves the walkover pending in
+West and withdraws the advances from West and South. If a director has entered a result in the
+South final that depends on the award, the refusal names that final. The same applies to a
+deciding TEAM line. A line clear that preserves the dual's winner can still succeed.
+On a dual, `enableAutoCalc: true` resumes the tally and retains the usual winner-change checks.
+
+The earlier `PROPAGATED_EXITS_DOWNSTREAM` constant remains exported for compatibility.
 
 ### A withdrawn exit releases the seat it won
 
@@ -705,7 +722,7 @@ withdrawal took out the Main final position numbered as the finalist's Backdraw 
 it stood before the semi-final's own release, so one position was taken out twice and the other stayed with nothing
 behind it (DOUBLE_ELIMINATION 4, found by randomized testing: `aBackdrawByeTakenBackReleasesItsFinalist`).
 
-A Backdraw that sends nobody sends a BYE. Double exits whose losers it never receives, beside the BYEs fed in from
+A Backdraw final that pairs two BYEs sends a BYE. Double exits whose losers it never receives, beside the BYEs fed in from
 the Main structure, can leave every Backdraw matchUp a BYE, so that its final is a BYE against a BYE. As a BYE beside
 a BYE sends a BYE on within a structure, the Main final's Backdraw seat becomes a BYE: the Main finalist is champion,
 and the Decider is a `DEAD_RUBBER` holding them alone, as when the Backdraw final is a double exit. Positions are
@@ -715,6 +732,12 @@ arrive behind the Backdraw final's BYEs, the BYE leaves the Main final, the seat
 with it; a Backdraw champion produced later takes that seat. Before 8.0.0 nothing crossed, and the Main finalist
 waited for an opponent who could never arrive (STALLED_POSITION; DOUBLE_ELIMINATION 8/5, found by randomized
 testing: `aBackdrawThatSendsNobodySendsABye`).
+
+With `doubleExitPropagateBye: false`, two exits meeting in the Main final close both routes into it.
+For example, a Main winner can meet the same opponent again after the loser advances through a BYE
+or a walkover in the Backdraw. Correcting their earlier result to a double exit takes both positions
+out of the Main final. It becomes a `DOUBLE_WALKOVER` or `DOUBLE_DEFAULT`. Neither link supplies a
+player for a rematch, and the two exits do not create a BYE.
 
 A carrier taken back out of the Backdraw final leaves the grand final too, with the exit they carried there. A
 walkover's loser can carry it through the Backdraw on a double exit's produced exits, across the link and into the
@@ -773,6 +796,18 @@ In DOUBLE_ELIMINATION the decider is seated from the final as it stands: its fir
 final's winner and its second the final's loser, or nobody when the final was an exit with no
 loser to seat. A participant left there from an earlier result of the final is replaced, so a
 corrected final seats its decider without refusing (seed 20477784, DOUBLE_ELIMINATION 8/4).
+
+A double exit can leave a pending walkover or default in the Main final and a BYE on the Backdraw
+feed arm. While the Backdraw can still supply a finalist, the Decider stays empty and `TO_BE_PLAYED`.
+If the Backdraw supplies the only finalist, that champion takes the first seat of a `DEAD_RUBBER`
+in either order of entry.
+
+When both routes to the final close under `doubleExitPropagateBye: false`, the Decider is an empty
+`DEAD_RUBBER`. A double exit entered directly in a populated final also leaves the Decider empty,
+with the two original positions still in the final. The Decider has no winner, score or BYE seat.
+Entering a result on it is refused. Clearing or correcting the result that closed the routes restores
+the places earned on each link. The Decider returns to `TO_BE_PLAYED` while the final is open.
+If only one finalist can arrive, that champion alone occupies the first seat of the dead rubber.
 
 ### A carry comes home with its carrier
 

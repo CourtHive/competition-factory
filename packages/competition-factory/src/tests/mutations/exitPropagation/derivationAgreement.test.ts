@@ -58,7 +58,11 @@ const EXIT_STATUSES = [WALKOVER, DOUBLE_WALKOVER, DOUBLE_DEFAULT];
 
 // Refusals that mean "something downstream forbids this". A refusal for any OTHER reason is not
 // this property's business — the engine may decline for reasons the action list does not model.
-const DOWNSTREAM_REFUSALS = ['ERR_PROPAGATED_EXITS_DOWNSTREAM', 'ERR_UNCHANGED_CANNOT_CHANGE_WINNING_SIDE'];
+const DOWNSTREAM_REFUSALS = [
+  'ERR_RESULTS_DOWNSTREAM',
+  'ERR_PROPAGATED_EXITS_DOWNSTREAM',
+  'ERR_UNCHANGED_CANNOT_CHANGE_WINNING_SIDE',
+];
 
 const exitOutcome = (exitStatus: string) =>
   exitStatus === WALKOVER ? { matchUpStatus: WALKOVER, winningSide: 1 } : { matchUpStatus: exitStatus };
@@ -110,8 +114,7 @@ test.for(MATRIX)('agreement: $drawType $drawSize/$participantsCount $exitStatus'
   // cannot contaminate each other the way the relational properties initially did.
   const baseline = snapshotRecord();
   // Candidates are DECIDED matchUps, and the probe is a CLEAR rather than a score.
-  // `PROPAGATED_EXITS_DOWNSTREAM` is raised only on the `isClearScore` branch
-  // (setMatchUpState.ts:186-193), so probing with a scored outcome cannot reach the divergence —
+  // A scored outcome cannot reach the downstream refusal specific to a clear —
   // a first version of this test did exactly that and passed vacuously across all 96 cells.
   const candidates = getDrawMatchUps(drawId).filter(
     (matchUp: any) => matchUp.winningSide || (matchUp.matchUpStatus && matchUp.matchUpStatus !== TO_BE_PLAYED),

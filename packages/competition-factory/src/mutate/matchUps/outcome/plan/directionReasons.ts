@@ -1,10 +1,20 @@
+import { heldCarryCorrectionOps, heldByeCarryWithdrawal, relabelCarryReason, withdrawnReason } from './carriedExit';
+import { standingLoserAward, standingLinkedWinner, standingReservation } from './settledWinnerReentry';
 import { admitPendingCarry, pendingCarryWithdrawal, type CarrySource } from './pendingCarry';
-import { heldByeCarryWithdrawal, relabelCarryReason, withdrawnReason } from './carriedExit';
+import { linkedArrivalSeat, linkedDepartureSeat } from './linkedWinner';
+import { awaitsPlacement, hasSourceOrigin } from './placementClaims';
+import { relabelKeepsReservation } from './standingReservation';
+import { awardeePlayedOn, retirementClaimsStand, uncarriedRetirementEdit } from './unchangedExitClaims';
 import { firstMatchRemoval } from './firstMatchRemoval';
-import { hasSourceOrigin } from './placementClaims';
+import { heldLoserByeClaims } from './heldLoserBye';
 import { isDoubleExit } from '@Validators/isExit';
-import { directedPath } from './directedPath';
+import { freshByeCarry } from '../direction';
+import { directedPath } from './withdrawal';
 import {
+  APPLY_VALUES,
+  REMOVE_DIRECTED,
+  SINGLE_EXITS,
+  exitWriteIsV1s,
   DIRECTED_STATUSES,
   LINE_SCORE,
   LOCAL_ROUTES,
@@ -26,10 +36,17 @@ import {
 } from './planShared';
 
 // constants and types
-import type { AbstainReason, DirectionPlan, MatchUpWrite, OutcomeRequest, OutcomeView, Route } from '../types';
-import { TO_BE_PLAYED } from '@Constants/matchUpStatusConstants';
-import { winnerHeldAtLink } from './winnerHeldAtLink';
+import { BYE, IN_PROGRESS, RETIRED, TO_BE_PLAYED, COMPLETED } from '@Constants/matchUpStatusConstants';
 import { keptOutByeChain } from './byeChain';
+import type {
+  ExitReasonArgs,
+  AbstainReason,
+  DirectionPlan,
+  MatchUpWrite,
+  OutcomeRequest,
+  OutcomeView,
+  Route,
+} from '../types';
 
 /**
  * The detectors of the plain shapes: a first direction, a plain loser arrival, a FIRST_MATCHUP reservation or
@@ -47,7 +64,9 @@ export function localReason({
   route?: Route;
 }): AbstainReason | undefined {
   if (entersDrawnResult(view, route, write)) return undefined;
-  if (!route || !write || !LOCAL_ROUTES.has(route)) return 'route';
+  // a line sends nobody on: its values are applied where it stands, whatever its dual has directed
+  const local = LOCAL_ROUTES.has(route!) || (!!view.line && route === APPLY_VALUES);
+  if (!route || !write || !local) return 'route';
   if (!LOCAL_STATUSES.has(write.matchUpStatus)) return 'route';
   return undefined;
 }
@@ -141,15 +160,15 @@ function reservationReason(view: OutcomeView, winningSide: 1 | 2): boolean {
 // (SINGLE_ELIMINATION 8) and a loser's seat emptied under a carried award (FEED_IN_CHAMPIONSHIP 8, policy off) both
 // abstain `cascade` here; v1 drops the first award and keeps the second's `winningSide` over the empty seat.
 /**
- * A cleared result's direction taken back, planned only where all it directed is the winner's position in a clean next
- * matchUp of the same structure, and the loser, if a link took them, on the seat it fed in a matchUp they have not
- * played (`removedLoserReason`): nothing across a winner link, no FIRST_MATCHUP reservation the draw may hold, and the
- * next matchUp `TO_BE_PLAYED` with no BYE, exit, carry or result. Anything else is v1's.
+ * Prove both departures. A linked first-round seat and its onward award are released by identity.
+ * A winner within the same structure leaves the position they earned along their path. Only plans
+ * that actually withdraw the old assignment can admit the cross-structure departure.
  */
 export function removalReason(
   view: OutcomeView,
   direction?: DirectionPlan,
   carry?: CarrySource,
+  takingBack = false,
 ): AbstainReason | undefined {
   const { targets, existing } = view;
   if (direction) return 'loser';
@@ -159,6 +178,7 @@ export function removalReason(
   if (targets.byeTarget) return 'loser';
   const target = targets.winner;
   if (!target) return targets.winnerLink ? 'link' : undefined;
+  if (takingBack && targets.winnerLink && linkedDepartureSeat(view)) return undefined;
   const reason = cleanWinnerTarget(view, target, existing.winningSide as 1 | 2);
   return reason === 'cascade' && directedPath(view, carry?.matchUpId) ? undefined : reason;
 }
@@ -199,18 +219,12 @@ function removedLoserReason(view: OutcomeView, carry?: CarrySource): AbstainReas
 }
 
 /**
- * The same winner entered again where nothing downstream is active. v1 runs its direction once more
- * (`attemptToSetWinningSide` → `directParticipants`), and each placement finds its participant where the first entry put
- * them. Planned only where that is all there is: the winner held in a clean next matchUp of the same structure (or a
- * final), and the loser, if the link takes one, on the seat it feeds, in a matchUp holding no result or exit. Anything
- * else is v1's.
+ * Re-entering the same winner keeps both placements. Check the loser's
+ * feed or reservation and any change to the exit it took there, then
+ * check that the winner has no new seat to take.
  */
-export function reenteredReason(
-  view: OutcomeView,
-  write?: MatchUpWrite,
-  direction?: DirectionPlan,
-  sourceId?: string,
-): AbstainReason | undefined {
+export function reenteredReason({ view, write, direction, request }: ExitReasonArgs): AbstainReason | undefined {
+  const { matchUpId: sourceId } = request;
   const { targets } = view;
   // a single exit that carried nothing is re-entered as a played result is. A status that changes is refreshed on
   // the arrivals the first entry sent on (v1's `refreshArrivals`), and an arrival records it only beside a double
@@ -218,38 +232,70 @@ export function reenteredReason(
   if (!directedBothSides(view, write)) return 'route';
   if (directsElsewhere(direction)) return 'route';
   const loser = direction?.loser;
-  if (loser || targets.loserMatchUpId) {
-    const seat = targets.loserTargetSeat;
-    if (!loser?.arrives || loser.bye || loser.carriedPast || loser.converged) return 'loser';
-    if (!seat || seat.participantId !== loser.participantId) return 'loser';
-    // The same loser can keep a seat beside a BYE. An exit issued by this source can have
-    // travelled beyond that BYE and still need withdrawal, even if the seat itself is unchanged.
-    if (
-      seat.opponentBye &&
-      (!loser.participantId ||
-        loser.exit ||
-        loser.withdrawn ||
-        loser.retainedCarry ||
-        !sourceId ||
-        !view.inContextDrawMatchUps ||
-        hasSourceOrigin(view.inContextDrawMatchUps, sourceId))
-    )
-      return 'loser';
-    if (loser.withdrawn) {
-      const withdrawn = withdrawnReason(view, loser.withdrawn);
-      if (withdrawn) return withdrawn;
-    } else if (
-      (targets.loserMatchUpHasResult || targets.loserMatchUpCarriesExit) &&
-      !targets.loserMatchUpCarryHeld &&
-      !loser.retainedCarry
-    )
-      return 'cascade'; // but this matchUp's own carry, standing alone, which `relabelCarryReason` vets (S6 tail)
-    const carry = loser.exit && write ? relabelCarryReason(view, write) : undefined;
-    if (carry) return carry;
+  if (loser?.bye && standingReservation(view, loser, sourceId)) {
+    const target = targets.winner;
+    return target ? cleanWinnerTarget(view, target, write.winningSide as 1 | 2) : 'link';
   }
+  const reason = reenteredLoserReason(view, write, loser, request);
+  if (reason) return reason;
   const target = targets.winner;
+  // A qualifying winner advanced by a separate progression call cannot draw a seat on re-entry.
+  if (
+    !target &&
+    view.existing.matchUpStatus === COMPLETED &&
+    write.matchUpStatus === COMPLETED &&
+    targets.qualifierRound &&
+    !targets.winnerMatchUpId &&
+    !view.draw.autoPlacesQualifiers &&
+    !targets.loserLink &&
+    !direction?.winner &&
+    !loser &&
+    !targets.byeTarget
+  )
+    return undefined;
   if (!target) return targets.winnerLink || direction?.winner ? 'link' : undefined;
+  if (!loser && targets.winnerLink && standingLinkedWinner(view, write.winningSide as 1 | 2, sourceId))
+    return undefined;
   return cleanWinnerTarget(view, target, write.winningSide as 1 | 2);
+}
+
+function reenteredLoserReason(
+  view: OutcomeView,
+  write: MatchUpWrite,
+  loser: DirectionPlan['loser'],
+  request: OutcomeRequest,
+): AbstainReason | undefined {
+  const { matchUpId: sourceId } = request;
+  const { targets } = view;
+  if (!loser && !targets.loserMatchUpId) return undefined;
+  const seat = targets.loserTargetSeat;
+  if (!loser?.arrives || loser.bye || loser.carriedPast || loser.converged) return 'loser';
+  if (!seat || seat.participantId !== loser.participantId) return 'loser';
+  // The same loser can keep a seat beside a BYE. An exit issued by this source can have
+  // travelled beyond that BYE and still need withdrawal, even if the seat itself is unchanged.
+  if (
+    seat.opponentBye &&
+    (!loser.participantId ||
+      loser.exit ||
+      loser.withdrawn ||
+      loser.retainedCarry ||
+      !sourceId ||
+      !view.inContextDrawMatchUps ||
+      hasSourceOrigin(view.inContextDrawMatchUps, sourceId))
+  )
+    return 'loser';
+  if (loser.withdrawn) {
+    const withdrawn = withdrawnReason(view, loser.withdrawn);
+    if (withdrawn) return withdrawn;
+  } else if (
+    (targets.loserMatchUpHasResult || targets.loserMatchUpCarriesExit) &&
+    !targets.loserMatchUpCarryHeld &&
+    !loser.retainedCarry &&
+    // An exit sent down this same path must still meet the other feeder's exit.
+    (propagatesSingleExit(request) || !standingLoserAward(view, loser, sourceId))
+  )
+    return 'cascade'; // but this matchUp's own carry, standing alone, which `relabelCarryReason` vets (S6 tail)
+  return loser.exit ? relabelCarryReason(view, write) : undefined;
 }
 
 /**
@@ -300,6 +346,115 @@ export function swapReason(view: OutcomeView, write?: MatchUpWrite): AbstainReas
   return undefined;
 }
 
+// A correction of a single exit still needs the ordinary removal or
+// changed-winner proof after its own claims have been checked.
+export function clearedSingleExit(view: OutcomeView, route?: Route, write?: MatchUpWrite): boolean {
+  const { existing } = view;
+  // a dual decided by its own exit, un-decided by a line (`undecidingLineOps`): v1's tally writes the dual as its
+  // lines leave it, in progress or to be played, the winner removed (`updateTieMatchUpScore`); only a dual's tally
+  // writes IN_PROGRESS here
+  const cleared = write?.matchUpStatus === TO_BE_PLAYED || write?.matchUpStatus === IN_PROGRESS;
+  return (
+    route === REMOVE_DIRECTED &&
+    SINGLE_EXITS.has(existing.matchUpStatus) &&
+    !!existing.winningSide &&
+    cleared &&
+    !write?.winningSide
+  );
+}
+
+// A re-entered winner can direct a carry onto the loser's seat or
+// release a single award. A changed winner cannot reuse that carry.
+export function correctedSingleExit(args: ExitReasonArgs): boolean {
+  const { request, view, route, write, direction } = args;
+  const { existing } = view;
+  if (route !== 'winner' || !existing.winningSide || !directedBothSides(view, write)) return false;
+  if (exitWriteIsV1s(request, view, write)) return false;
+  if (directsElsewhere(direction)) return false;
+  const loser = direction?.loser;
+  // the same winner relabelled an exit its loser carries across their link: the carry lands where they stand
+  // (`relabelCarryReason`)
+  const relabelCarry = !!loser?.exit && write.winningSide === existing.winningSide;
+  // ...or relabelled a played result, the carry withdrawn off the loser's matchUp (F2, `withdrawnReason`)
+  const withdrawal =
+    !!loser?.withdrawn &&
+    !loser.withdrawn.loserWins &&
+    !SINGLE_EXITS.has(write.matchUpStatus) &&
+    write.winningSide === existing.winningSide;
+  return !(
+    (loser?.exit && !relabelCarry) ||
+    (loser?.withdrawn && !withdrawal) ||
+    loser?.carriedPast ||
+    loser?.converged
+  );
+}
+
+// Only the identity on the winning path can change. A loser already
+// seated under a result may need their entire linked path projected.
+export function relabelledExit(args: ExitReasonArgs): boolean | 'project' {
+  const { request, view, write, direction, route } = args;
+  const previous = view.existing.winningSide;
+  if (!previous || !directedBothSides(view, write) || exitWriteIsV1s(request, view, write)) return false;
+  if ((route === 'swap') !== (write.winningSide !== previous)) return false;
+  if (directsElsewhere(direction) || (direction?.winner && route !== 'swap')) return false;
+  if (heldCarryCorrectionOps(args) || !direction?.loser) return true;
+  const { loser } = direction;
+  if (loser.bye) return relabelKeepsReservation(args);
+  if (!loser.arrives) return false;
+  if (directRelabel(args, write, loser)) return true;
+  if (view.isTeam || view.line || view.group || view.repeatedCarry || !view.targets.loserMatchUpId) return false;
+  // Only replace a standing award or BYE. An open receiver that
+  // failed the direct proof can have an unsupported opposing seat.
+  const status = view.targets.loserMatchUpStatus;
+  return status && status !== TO_BE_PLAYED ? 'project' : false;
+}
+
+function directRelabel(args: ExitReasonArgs, write: MatchUpWrite, loser: NonNullable<DirectionPlan['loser']>) {
+  const { view, request } = args;
+  if (loser.carriedPast || loser.converged) return false;
+  if (loser.exit) return !relabelCarryReason(view, write);
+  if (loser.withdrawn)
+    return (
+      !loser.withdrawn.loserWins && !SINGLE_EXITS.has(write.matchUpStatus) && !withdrawnReason(view, loser.withdrawn)
+    );
+  // A BYE or a standing award can require a projection even without a new direction.
+  const { targets } = view;
+  if (!request.flags.propagateExitStatus) return true;
+  // C24: a non-propagating retirement of a played source has no carry to withdraw past the BYE.
+  if (
+    args.route === APPLY_VALUES &&
+    write.matchUpStatus === RETIRED &&
+    !request.flags.propagateRetirementAsExit &&
+    freshByeCarry(view)
+  )
+    return true;
+  if (uncarriedRetirementEdit(args) || awardeePlayedOn(args) || retirementClaimsStand(args) || heldLoserByeClaims(args))
+    return true;
+  // a swap that carries nothing (a played result, or a retirement that is not propagated), its new loser taking the
+  // old loser's place past a BYE into a clean matchUp: the exchange of positions is all there is (`swapOps`)
+  if (args.route === 'swap' && !propagatesSingleExit(request) && passedByeIsClean(view)) return true;
+  return (
+    targets.loserMatchUpStatus === TO_BE_PLAYED &&
+    !targets.loserMatchUpHasResult &&
+    !targets.loserMatchUpCarriesExit &&
+    !targets.loserMatchUpCarriesSourceExit &&
+    !targets.loserTargetSeat?.opponentBye &&
+    !targets.loserMatchUpRecord?.provenance
+  );
+}
+
+/** the loser's seat is beside a BYE they passed into a clean matchUp, and their BYE-held matchUp holds nothing else */
+function passedByeIsClean({ targets }: OutcomeView): boolean {
+  return (
+    targets.loserMatchUpStatus === BYE &&
+    !!targets.loserTargetSeat?.opponentBye &&
+    !targets.loserMatchUpHasResult &&
+    !targets.loserMatchUpCarriesExit &&
+    !targets.loserMatchUpRecord?.provenance &&
+    !!(targets.loserThroughBye ?? targets.loserByePassage?.through)
+  );
+}
+
 /**
  * The values written beneath an active downstream: a played result, nothing directed; or a single exit, the
  * loser's carry settled where they stand (`relabelledExit`), nobody placed
@@ -330,12 +485,14 @@ export function directionReason(args: {
   // a TEAM line that un-decides its dual (`line-score`) directs nothing of its own either: the dual's removal is its
   // dual call's (`undecidingLineOps`)
   if (route === LINE_SCORE && view.line && !direction) return undefined;
-  if (route !== 'winner' || !write || !DIRECTED_STATUSES.has(write.matchUpStatus) || !write.winningSide) return 'route';
+  const stays = route === APPLY_VALUES && !!view.line && !direction;
+  if (!(route === 'winner' || stays) || !write?.winningSide || !DIRECTED_STATUSES.has(write.matchUpStatus))
+    return 'route';
   // a final: the winner has nowhere to go (no winner target or winner link, so no winner direction); only a loser
   // link may take the loser
   const final =
     (!targets.winner && !targets.winnerLink && !!direction && !direction.winner) ||
-    winnerHeldAtLink(view, write, direction);
+    awaitsPlacement(view, direction, 'link');
   // an ad hoc matchUp directs nothing: its winner goes nowhere and it has no loser link (planDirection plans none)
   if (view.draw.isAdHoc && !direction && !targets.winner && !targets.loserMatchUpId) return undefined;
   // nor does a lucky draw's pre-feed round: v1 advances no one from it (`directParticipants`), the advancement is chosen
@@ -357,9 +514,7 @@ export function directionReason(args: {
   const target = targets.winner;
   if (!target || target.structureId !== targets.source.structureId) return linkedWinnerReason(view, write);
   if (reservationReason(view, write.winningSide as 1 | 2)) return 'cascade';
-  // C19: the produced exit pending in this winner's target is awarded as the winner arrives (a carried exit standing
-  // there waits, pending, with no award to take: a winner is set only where a seat is held)
-  // (`pendingProducedArrival`), as is the exit recorded before anybody stood opposite (`waitingExitArrival`)
+  // C19: the arrival can take a produced or recorded award. An unawarded exit with no receipt reopens instead.
   if (!unwound && awardedArrival(view, write)) return undefined;
   // a target holding a BYE sends the winner on past it: planned when where they go is clean (`winnerThroughBye`)
   const through = target.hasBye ? targets.winnerThroughBye?.[write.winningSide as 1 | 2] : undefined;
@@ -375,7 +530,7 @@ export function directionReason(args: {
 
 function linkedWinnerReason(view: OutcomeView, write: MatchUpWrite): AbstainReason | undefined {
   if (isDoubleExit(view.existing.matchUpStatus) || view.existing.winningSide) return 'link';
-  return linkedWinnerPosition(view, write) ? undefined : 'link';
+  return linkedWinnerPosition(view, write) || linkedArrivalSeat(view, write) ? undefined : 'link';
 }
 
 function deciderReason(view: OutcomeView, write: MatchUpWrite, direction: DirectionPlan): AbstainReason | undefined {

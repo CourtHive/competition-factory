@@ -9,7 +9,7 @@ import { defined } from '@Tests/helpers/defined';
 import { expect, it, describe } from 'vitest';
 
 // constants
-import { INCOMPATIBLE_MATCHUP_STATUS, STRUCTURE_NOT_FOUND } from '@Constants/errorConditionConstants';
+import { RESULTS_DOWNSTREAM, STRUCTURE_NOT_FOUND } from '@Constants/errorConditionConstants';
 import { COMPLETED, TO_BE_PLAYED, IN_PROGRESS } from '@Constants/matchUpStatusConstants';
 import { MAIN, QUALIFYING, LOSER, DRAW } from '@Constants/drawDefinitionConstants';
 import { POLICY_TYPE_PROGRESSION } from '@Constants/policyConstants';
@@ -735,7 +735,7 @@ describe('removeQualifier with subStructures', () => {
                 ],
               },
               {
-                positionAssignments: [{ drawPosition: 3, participantId: 'p3' }],
+                positionAssignments: [{ drawPosition: 3, participantId: 'p3' }, { drawPosition: 4 }],
               },
             ],
           },
@@ -758,6 +758,11 @@ describe('removeQualifier with subStructures', () => {
       (a) => a.drawPosition === 1,
     );
     expect(defined(subAssignment, 'subAssignment').participantId).toBeUndefined();
+    expect(Object.hasOwn(subAssignment, 'participantId')).toBe(false);
+    const [qualified, other] = params.drawDefinition.structures[0].structures;
+    expect(qualified.positionAssignments[1]).toStrictEqual({ drawPosition: 2, participantId: 'seeded1' });
+    expect(other.positionAssignments).toStrictEqual([{ drawPosition: 3, participantId: 'p3' }, { drawPosition: 4 }]);
+    expect(Object.hasOwn(other.positionAssignments[1], 'participantId')).toBe(false);
   });
 
   it('clears participant from direct positionAssignments on structure', () => {
@@ -1043,7 +1048,8 @@ describe('removeQualifier blocked by downstream activity', () => {
       drawId,
     });
     setSubscriptions({ subscriptions: {} });
-    expect(result.error).toEqual(INCOMPATIBLE_MATCHUP_STATUS);
+    expect(result.error).toEqual(RESULTS_DOWNSTREAM);
+    expect(result.context).toStrictEqual({ blockingMatchUpId: mainMatchWithQualifier.matchUpId });
     expect(result.qualifierRemoved).toBeUndefined();
     expect(canonicalJson(tournamentEngine.getTournament().tournamentRecord)).toEqual(before);
     expect(notices).toEqual([]);

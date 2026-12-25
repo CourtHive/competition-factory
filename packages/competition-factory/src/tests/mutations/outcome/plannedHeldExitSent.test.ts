@@ -1,7 +1,9 @@
 import { MATRIX_CELLS, MATRIX_EXTENSION_CELLS, playMatrixCell } from '@Tests/testHarness/exitPropagation/matrixCells';
 import { objectGraph, sortedJson, storedGraph } from '@Tests/testHarness/outcome/objectGraph';
+import { withoutDoubleExitArrivals } from '@Tests/testHarness/outcome/withoutWinnerArrivals';
 import { deleteNotices, setSubscriptions } from '@Global/state/globalState';
-import { afterEach, expect, it, vi } from 'vitest';
+import { savedExpectations } from '@Tests/testHarness/outcome/savedExpectations';
+import { afterAll, afterEach, expect, it, vi } from 'vitest';
 import mocksEngine from '@Assemblies/engines/mock';
 import tournamentEngine from '@Engines/syncEngine';
 import { setClock } from '@Tools/clock';
@@ -21,10 +23,12 @@ import {
  * exit stood pending beside that seat, the BYE sends the exit's position on, and the old writer's settle pass sends the
  * exit on with it: the participant standing alone in the next matchUp is awarded it and goes on (`heldExitSentOps`).
  *
- * Each call is played twice from one prepared record: planned, and with the planner withheld, so the call is read off
- * the old writer's run on a copy of the record. Both leave the same stored record, the same return and the same
- * notices on every topic, compared as object graphs. The order a matchUp's keys were written in is not compared.
- * The planned call makes no recording.
+ * Each call is played planned from a prepared record and compared with a saved expectation
+ * (`saved/plannedHeldExitSent.json`): the same stored record, the same return and the same notices on every topic,
+ * compared as object graphs. The order a matchUp's keys were written in is not compared. The expectation was taken
+ * from the same call with the planner withheld, so read off the old writer's run on a copy of the record; that
+ * reference run is played only when the expectations are saved (`OUTCOME_SAVE_EXPECTATIONS=1`). The planned call
+ * makes no recording.
  *
  * A DOUBLE_DEFAULT is planned the same way: its own produced exit takes its scored time after its origin, as the old
  * writer's last pass gives it.
@@ -57,6 +61,9 @@ afterEach(() => {
 });
 
 const drawId = 'held-exit-sent';
+const saved = savedExpectations('plannedHeldExitSent');
+
+afterAll(() => saved.close());
 
 function play(prepared: any, params: any, withheld: boolean) {
   setSubscriptions({ subscriptions: {} });
@@ -85,6 +92,13 @@ function play(prepared: any, params: any, withheld: boolean) {
     result,
   };
 }
+
+/** a run as it is compared: the return with its stack shape and stored-object graph, the stored record, the notices */
+const observed = (run: ReturnType<typeof play>) => ({
+  results: { result: run.result, arrayStack: run.arrayStack, graph: run.graph },
+  record: run.record,
+  notices: run.notices,
+});
 
 const POLICY_OFF = { [POLICY_TYPE_PROGRESSION]: { doubleExitPropagateBye: false } };
 const CARRIED = { propagateExitStatus: true };
@@ -128,15 +142,17 @@ function compare(doubleExit: string) {
         const prepared = structuredClone(tournamentEngine.getTournament().tournamentRecord);
         const params = { ...CARRIED, matchUpId: target('Main', 2, 1), outcome: { matchUpStatus: doubleExit }, drawId };
         const context = `${doubleExit} after ${producer}, ${paired}, ${upstream}`;
-        const read = play(prepared, params, true);
+        // the reference run, played only when the expectations are saved: the planner withheld, so the call is read
+        // off the old writer's run on a copy of the record
+        const expected = saved.expectation(context, () => {
+          const read = withoutDoubleExitArrivals(() => play(prepared, params, true));
+          expect(read.recordings, context).toEqual(1);
+          return { observed: observed(read), facts: {} };
+        });
+        expect(expected, context).toBeDefined();
         const own = play(prepared, params, false);
         expect(own.result.success, context).toEqual(true);
-        expect(own.result, context).toEqual(read.result);
-        expect(own.arrayStack, context).toEqual(read.arrayStack);
-        expect(own.record === read.record, context).toEqual(true);
-        expect(own.notices, context).toStrictEqual(read.notices);
-        expect(own.graph, context).toStrictEqual(read.graph);
-        expect(read.recordings, context).toEqual(1);
+        expect(saved.differing(expected!, observed(own)), context).toEqual([]);
         if (own.recordings) counts.relayed += 1;
         else counts.planned += 1;
       }
@@ -153,7 +169,8 @@ it('a produced exit sent on beside the BYE a DOUBLE_DEFAULT places is planned', 
 
 /**
  * Control: in these matrix cells the participant standing alone is read on side 2 and is on side 1 once the exit's
- * position arrives beside them. The award is the old writer's there, and the whole walk ends in the same draw.
+ * position arrives beside them. The award is the old writer's there, and the whole walk ends in the same draw: the
+ * structures it leaves are compared, as text, with those saved from the walk played with the planner withheld.
  */
 it.each([CURTIS_CONSOLATION, FEED_IN_CHAMPIONSHIP_TO_QF])(
   '%s: a side that changes on arrival is not planned',
@@ -167,15 +184,19 @@ it.each([CURTIS_CONSOLATION, FEED_IN_CHAMPIONSHIP_TO_QF])(
         candidate.drawSize === 16,
     );
     expect(cell).toBeDefined();
-    const walked = [true, false].map((withheld) => {
+    const walked = (withheld: boolean) => {
       setSubscriptions({ subscriptions: {} });
       setClock('2026-10-25T00:00:00.000Z');
       planner.withheld = withheld;
       expect(playMatrixCell(cell!, drawId, 'exits', POLICY_OFF)).toEqual(true);
       planner.withheld = false;
       const { drawDefinition } = tournamentEngine.getEvent({ drawId });
-      return JSON.stringify(drawDefinition.structures);
-    });
-    expect(walked[1] === walked[0]).toEqual(true);
+      // the structures as text, so the order their keys were written in is compared with them
+      return { results: { structures: JSON.stringify(drawDefinition.structures) }, record: '{}', notices: [] };
+    };
+    // the reference walk, played only when the expectations are saved: the planner withheld
+    const expected = saved.expectation(`${drawType}: the walk`, () => ({ observed: walked(true), facts: {} }));
+    expect(expected).toBeDefined();
+    expect(saved.differing(expected!, walked(false))).toEqual([]);
   },
 );

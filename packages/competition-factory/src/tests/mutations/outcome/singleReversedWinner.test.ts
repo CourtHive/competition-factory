@@ -219,9 +219,8 @@ it('each double-elimination final owns its incoming winner receipt when the back
     ).toBe(true);
     const after = finals(engine.getTournament().tournamentRecord);
     expect(after.first.sideExitProvenance).toEqual(first.sideExitProvenance);
-    expect(Object.entries(after.second.sideExitProvenance ?? {})).toEqual(
-      matchUpStatus === 'RETIRED' ? Object.entries(defined(second.sideExitProvenance)) : [],
-    );
+    // Scoring the Decider cannot withdraw the Main final's incoming winner.
+    expect(after.second.sideExitProvenance).toStrictEqual(second.sideExitProvenance);
     expect(after.second.matchUpStatus).toBe(matchUpStatus);
     expect(after.second.winningSide).toBe(2);
   }

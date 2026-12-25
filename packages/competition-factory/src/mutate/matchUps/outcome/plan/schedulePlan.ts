@@ -6,6 +6,7 @@ import { isDoubleExit } from '@Validators/isExit';
 // constants and types
 import type { OutcomeRequest, OutcomeView, PlanArgs, Route } from '../types';
 import type { MatchUpSchedule, Structure } from '@Types/tournamentTypes';
+import { BYE } from '@Constants/matchUpStatusConstants';
 import type { OutcomeOp } from '../ops';
 
 /**
@@ -60,7 +61,9 @@ function scheduledFor({
   tournamentRecord,
   drawDefinition,
   request,
-}: Pick<PlanArgs, 'tournamentRecord' | 'drawDefinition' | 'request'>): MatchUpSchedule | undefined {
+  view,
+  route,
+}: PlanArgs): MatchUpSchedule | undefined {
   if (scheduled.has(request)) return scheduled.get(request);
   const schedule = request.carries?.schedule;
   const matchUpId = request.matchUpId;
@@ -68,12 +71,17 @@ function scheduledFor({
   if (schedule && drawDefinition && tournamentRecord && matchUpId) {
     const args = { tournamentRecord, matchUpId, schedule, disableNotice: true };
     const check = addMatchUpScheduleItems({ ...args, drawDefinition, validateOnly: true });
-    const structure = check.error ? undefined : holdingStructure(drawDefinition.structures, matchUpId);
-    const stored = matchUpsOf(structure)?.find((matchUp) => matchUp.matchUpId === matchUpId);
+    // The schedule on a cleared BYE line belongs to the line. Keep the
+    // dual as its container while resolving the nested schedule.
+    const dual = route === 'noop' && view.line?.dualMatchUpStatus === BYE ? view.line.dualMatchUpId : undefined;
+    const structure = check.error ? undefined : holdingStructure(drawDefinition.structures, dual ?? matchUpId);
+    const stored = matchUpsOf(structure)?.find((matchUp) => matchUp.matchUpId === (dual ?? matchUpId));
     if (structure && stored) {
       const copy = structuredClone(stored);
       const scratch = { ...drawDefinition, structures: [{ ...structure, matchUps: [copy] } as Structure] };
-      written = addMatchUpScheduleItems({ ...args, drawDefinition: scratch }).error ? undefined : (copy.schedule ?? {});
+      const result = addMatchUpScheduleItems({ ...args, drawDefinition: scratch });
+      const target = dual ? copy.tieMatchUps?.find((line) => line.matchUpId === matchUpId) : copy;
+      if (!result.error && target) written = target.schedule ?? {};
     }
   }
   scheduled.set(request, written);

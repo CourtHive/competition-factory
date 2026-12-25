@@ -218,8 +218,8 @@ test('A produced WALKOVER encountering a produced WALKOVER winningSide will not 
   });
   expect(result.success).toEqual(true);
   expect(modifiedMatchUpLog).toEqual([
-    [4, 1],
     [3, 1],
+    [4, 1],
   ]);
   modifiedMatchUpLog = [];
 

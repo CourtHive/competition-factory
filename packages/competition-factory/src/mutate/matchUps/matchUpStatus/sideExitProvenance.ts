@@ -389,12 +389,21 @@ export function blankSideExitCode(matchUp: MatchUp, sideNumber: number): void {
  * that stays green is not evidence that a propagation compensation is inert — the census is the
  * instrument that answers this, and it disagreed.
  */
-export function clearResolvedSideExitProvenance(matchUp?: MatchUp): void {
+export function clearResolvedSideExitProvenance(matchUp?: MatchUp, ownResult = false): void {
   // A BYE is not a RESOLVED result, so its record is not stale — the rule that a BYE is never
   // won and that in both cases the BYE remains a BYE, applied to the record rather than
   // the status. `isAnyExit` excludes BYE, so without this the BYE claim ledger below is wiped by the
   // next placement or score to touch the matchUp, and the unwind is blind again.
   if (!matchUp || isAnyExit(matchUp.matchUpStatus) || matchUp.matchUpStatus === BYE) return;
+  // A result entered or cleared here cannot withdraw a different match's arrival.
+  // A pending exit recorded here names this match as its own source.
+  if (ownResult && matchUp.sideExitProvenance) {
+    const retained = retainForeignProvenance(matchUp.sideExitProvenance, new Set([matchUp.matchUpId]));
+    if (retained) {
+      matchUp.sideExitProvenance = retained;
+      return;
+    }
+  }
   clearSideExitProvenance(matchUp);
 }
 

@@ -1,3 +1,5 @@
+import { storedRecord } from '@Tests/testHarness/outcome/objectGraph';
+import { matchUpsOf } from '@Helpers/drawTopology/structureMembers';
 import mocksEngine from '@Assemblies/engines/mock';
 import tournamentEngine from '@Engines/syncEngine';
 import { expect, it } from 'vitest';
@@ -114,7 +116,11 @@ it('removes scores for CANCELLED and WALKOVER outcomes', () => {
   const abandoned = matchUps.find(({ matchUpStatus }) => matchUpStatus === ABANDONED);
   expect(abandoned.score.scoreStringSide1).toEqual('6-1');
   const walkover = matchUps.find(({ matchUpStatus }) => matchUpStatus === WALKOVER);
-  expect(walkover.score).toEqual({});
+  expect(walkover).not.toHaveProperty('score');
+  const raw = matchUpsOf(storedRecord().events![0].drawDefinitions![0].structures![0])!.find(
+    (m) => m.matchUpId === walkover.matchUpId,
+  )!;
+  expect(Object.hasOwn(raw, 'score')).toBe(false);
 
   const cancelled = matchUps.find(({ matchUpStatus }) => matchUpStatus === CANCELLED);
   expect(cancelled.score).toEqual({});

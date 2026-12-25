@@ -44,7 +44,7 @@ type Correction = {
 const scenarios: Correction[] = [
   { name: 'live', outcome: { matchUpStatus: 'IN_PROGRESS', score: liveScore }, tally: '0-0' },
   { name: 'suspended', outcome: { matchUpStatus: 'SUSPENDED', score: liveScore }, tally: '0-0' },
-  { name: 'clear', outcome: { matchUpStatus: 'TO_BE_PLAYED' }, tally: '22-30' },
+  { name: 'clear', outcome: { matchUpStatus: 'TO_BE_PLAYED' }, tally: '0-0' },
   { name: 'opposite winner', outcome: completed(1), winner: 1, tally: '30-22' },
   { name: 'same winner', outcome: completed(2), winner: 2, tally: '22-30' },
   { name: 'score only', outcome: { score: liveScore }, error: 'ERR_INVALID_SCORE' },
@@ -111,8 +111,8 @@ describe('timed TEAM line correction', () => {
         const tally = generateTieMatchUpScore({ matchUp: parent, drawDefinition, event });
         expect(parent).toMatchObject({ matchUpStatus: 'WALKOVER', winningSide: 2 });
         expect(line.winningSide).toBe(scenario.winner);
-        if (scenario.name === 'clear') expect(line.matchUpStatus).toBe('IN_PROGRESS');
-        else expect(line.matchUpStatus).toBe(scenario.outcome.matchUpStatus);
+        expect(line.matchUpStatus).toBe(scenario.outcome.matchUpStatus);
+        if (scenario.name === 'clear') expect(Object.hasOwn(line, 'score')).toBe(false);
         if ('score' in scenario.outcome) expect(line.score).toEqual(scenario.outcome.score);
         expect(tally.scoreStringSide1).toBe(scenario.tally);
       }

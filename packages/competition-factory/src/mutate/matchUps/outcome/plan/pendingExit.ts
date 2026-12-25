@@ -1,11 +1,25 @@
+import { feederReceiptKey, recordedExitReceiptKey } from '@Helpers/drawTopology/feederReceipts';
 import { buildCarriedExitProvenance } from '@Mutate/matchUps/matchUpStatus/sideExitProvenance';
-import { recordedExitReceiptKey } from '@Helpers/drawTopology/feederReceipts';
+import { noScoreSubmitted, omitExitScore } from '../noScoreSubmitted';
 
 // constants and types
 import { TO_BE_PLAYED, WALKOVER } from '@Constants/matchUpStatusConstants';
-import type { DrawDefinition, Score } from '@Types/tournamentTypes';
+import type { DrawDefinition } from '@Types/tournamentTypes';
+import type { HydratedMatchUp } from '@Types/hydrated';
 import type { PlanArgs } from '../types';
 import type { OutcomeOp } from '../ops';
+
+// Two losers can feed the same dual. Only the team already there can own the exit.
+// The order of matches in the structural index does not identify its feeder.
+function dualReceiptKey(matches: HydratedMatchUp[], id: string, side: number, team: string) {
+  const feeders = matches.filter((m) => m.loserMatchUpId === id);
+  if (feeders.length < 2) return recordedExitReceiptKey(matches, id, side);
+  const delivered = feeders.filter(
+    (m) => m.winningSide && m.sides?.some((s) => s.sideNumber !== m.winningSide && s.participantId === team),
+  );
+  const source = delivered.length === 1 ? delivered[0] : undefined;
+  return source?.structureId ? feederReceiptKey('loser', source.structureId, source.matchUpId) : undefined;
+}
 
 /**
  * A director's WALKOVER or DEFAULTED awarded to a side nobody holds yet, on a matchUp still to be played: the exit
@@ -18,11 +32,22 @@ export function pendingExitOps(args: PlanArgs, drawDefinition: DrawDefinition): 
   const structureId = view.targets.source.structureId;
   const { existing } = view;
   if (!matchUpId || !matchUpStatus || !winningSide || !structureId || !view.inContextDrawMatchUps) return undefined;
-  if (view.isTeam || view.line) return undefined;
+  // The award belongs to the dual. A line can only contribute to its tally.
+  if (view.line) return undefined;
+  if (
+    view.isTeam &&
+    (existing.score ||
+      !noScoreSubmitted(request.score) ||
+      request.flags.enableAutoCalc ||
+      request.flags.disableAutoCalc)
+  )
+    return undefined;
   if (existing.matchUpStatus !== TO_BE_PLAYED || existing.winningSide) return undefined;
   if (existing.hasSideExitProvenance || existing.carriedExit) return undefined;
-  // an exit entered with a score: v1 keeps or drops it by the path the call takes, so it stays read off v1's write
-  if ((request.score as Score | undefined)?.sets?.length) return undefined;
+  // A submitted default score belongs to this match whether or not the loser carries the exit onward.
+  if (matchUpStatus === WALKOVER && request.score?.sets?.length) return undefined;
+  const omitScore = omitExitScore(existing.score, request);
+  const reset = matchUpStatus === WALKOVER && !omitScore;
   const exitingSideNumber = 3 - winningSide;
   // the exit waits only where the old writer makes it wait: the awarded seat holds nobody and no qualifier placeholder
   // (an exit awarded to a seat held for a qualifier keeps its winner), and the exiting side holds a participant
@@ -37,14 +62,19 @@ export function pendingExitOps(args: PlanArgs, drawDefinition: DrawDefinition): 
     matchUpStatus,
   })?.[exitingSideNumber as 1 | 2];
   if (!entry) return undefined;
-  const key = recordedExitReceiptKey(view.inContextDrawMatchUps, matchUpId, exitingSideNumber);
+  const key = view.isTeam
+    ? dualReceiptKey(view.inContextDrawMatchUps, matchUpId, exitingSideNumber, exiting.participantId)
+    : recordedExitReceiptKey(view.inContextDrawMatchUps, matchUpId, exitingSideNumber);
+  if (!key) return undefined;
   return [
     {
       op: 'setMatchUpResult',
       matchUpId,
       matchUpStatus,
-      ...(matchUpStatus === WALKOVER ? { resetsScore: true as const } : {}),
-      ...(matchUpStatus !== WALKOVER && request.score ? { score: request.score as Score } : {}),
+      ...(view.dualSides ? { ensuredSides: view.dualSides } : {}),
+      ...(omitScore ? { omitUndefinedResultKeys: 'keepScore' as const } : {}),
+      ...(reset ? { resetsScore: true as const } : {}),
+      ...(!reset && !omitScore && request.score ? { score: request.score } : {}),
       ...(request.matchUpFormat ? { matchUpFormat: request.matchUpFormat } : {}),
     },
     { op: 'stampUpdatedAt', entity: 'matchUp', id: matchUpId },

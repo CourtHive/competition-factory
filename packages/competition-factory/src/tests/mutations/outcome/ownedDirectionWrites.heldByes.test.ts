@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import tournamentEngine from '@Engines/syncEngine';
 import mocksEngine from '@Assemblies/engines/mock';
 import { setClock } from '@Tools/clock';
+import { stored } from './clearRecord';
 import {
   won,
   cleared,
@@ -17,6 +18,8 @@ import {
 } from '@Tests/testHarness/outcome/directionFixtures';
 
 // constants and types
+import { DOUBLE_ELIMINATION } from '@Constants/drawDefinitionConstants';
+import { BYE } from '@Constants/matchUpStatusConstants';
 import type { Scenario } from '@Tests/testHarness/outcome/directionFixtures';
 
 vi.mock('@Mutate/matchUps/matchUpStatus/setMatchUpState', async (importOriginal) => {
@@ -76,6 +79,17 @@ describe('C21 TEAM correction and a fresh line undoing a decided dual', () => {
           outcome: { winningSide: side },
         }).success,
       ).toEqual(true);
+      const heldByeClear =
+        action === 'clear control' &&
+        drawProfile.drawType === DOUBLE_ELIMINATION &&
+        drawProfile.participantsCount === 2;
+      const source = heldByeClear ? stored(findTarget(target)) : undefined;
+      const lineUps = source?.sides?.map((s) => s.lineUp);
+      const landingId = source?.loserMatchUpId;
+      if (heldByeClear) {
+        expect(lineUps?.filter((lineUp) => lineUp?.length)).toHaveLength(2);
+        expect(stored(landingId!).sides?.filter((s) => s.lineUp?.length)).toHaveLength(1);
+      }
       const prepared = structuredClone(tournamentEngine.getTournament().tournamentRecord);
       let outcome: Record<string, unknown> = cleared;
       if (action === 'undecide') outcome = won(side);
@@ -95,7 +109,12 @@ describe('C21 TEAM correction and a fresh line undoing a decided dual', () => {
 
       expect(storedLineUpFields()).toEqual(v1LineUpFields);
       expect(v1.results.every((result: any) => result.success)).toEqual(true);
-      // what the planners do not write (the clear control, DOUBLE_ELIMINATION 2) is read off v1's whole write (batch 4b)
+      if (heldByeClear) {
+        expect(stored(source!.matchUpId).sides?.map((s) => s.lineUp)).toStrictEqual(lineUps);
+        const landing = stored(landingId!);
+        expect(landing.matchUpStatus).toBe(BYE);
+        expect(landing.sides?.some((s) => Object.hasOwn(s, 'lineUp'))).toBe(false);
+      }
       expect(compared.v1Writes).toEqual(0);
 
       expect(compared.results).toEqual(v1.results);

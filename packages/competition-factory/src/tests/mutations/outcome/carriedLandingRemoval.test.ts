@@ -1,4 +1,7 @@
 import { getDrawDefinition, getDrawMatchUps } from '@Tests/testHarness/exitPropagation/transitions';
+import { withoutWinnerArrivals } from '@Tests/testHarness/outcome/withoutWinnerArrivals';
+import { storedRecord } from '@Tests/testHarness/outcome/objectGraph';
+import { matchUpsOf } from '@Helpers/drawTopology/structureMembers';
 import { setSubscriptions } from '@Global/state/globalState';
 
 import { prepareDraw } from '@Tests/testHarness/exitPropagation/sweep';
@@ -22,20 +25,11 @@ import { COMPASS } from '@Constants/drawDefinitionConstants';
  * `Northwest|1|1`: there is no directed participant left for the convergence to remove (the removal v2 once planned
  * here, after v1's `removeDirectedParticipants`, has no landing to act on). The second carrier's arrival converges the
  * two walkovers into a double walkover, which produces on, pending, into `North|2|1` and over the loser link into
- * `Northwest|1|1`, both with nobody in them. The call is planned as that double exit's own (`convergedOnward`), and leaves
+ * `Northwest|1|1`, both with nobody in them. The call is planned as that double exit's own (the arrival resolver), and leaves
  * the draw v1's run on a copy leaves.
  */
 
-const entries = vi.hoisted(() => ({ cascades: 0, withheld: false }));
-
-// withheld, what the convergence sends on is not planned, and the call is read off v1's run on a copy of the record
-vi.mock('@Mutate/matchUps/outcome/plan/convergedOnward', async (importOriginal) => {
-  const actual: any = await importOriginal();
-  return {
-    ...actual,
-    convergedOnward: (...args: any[]) => (entries.withheld ? undefined : actual.convergedOnward(...args)),
-  };
-});
+const entries = vi.hoisted(() => ({ cascades: 0 }));
 
 vi.mock('@Mutate/drawDefinitions/positionGovernor/doubleExitAdvancement', async (importOriginal) => {
   const actual: any = await importOriginal();
@@ -54,7 +48,6 @@ const find = (k: string) => getDrawMatchUps(drawId).find((m: any) => key(m) === 
 const policyDefinitions = { [POLICY_TYPE_PROGRESSION]: { doubleExitPropagateBye: false } };
 
 afterEach(() => {
-  entries.withheld = false;
   setSubscriptions({ subscriptions: {} });
 });
 
@@ -91,7 +84,7 @@ const SERVED: Scenario = {
 /**
  * COMPASS 32/31 (seed 20551581, `anExitThatDeliveredNobodyIsNoOrigin` entered last to first): `East|1|16`'s DEFAULTED
  * carries its loser into West and on; `East|1|15`'s then converges at that landing, whose first carrier was placed past
- * the loser matchUp, in a further structure. The call is planned (`convergedOnward`), and leaves the draw v1 leaves
+ * the loser matchUp, in a further structure. The call is planned (the arrival resolver), and leaves the draw v1 leaves
  */
 const ONWARD: Scenario = {
   config: { participantsCount: 31, propagateExitStatus: true, drawSize: 32, drawType: COMPASS, seed: 20551581 },
@@ -99,8 +92,7 @@ const ONWARD: Scenario = {
   measured: ['East|1|15', { matchUpStatus: DEFAULTED, winningSide: 1 }],
 };
 
-function play({ config, setup, measured, control }: Scenario, withheld = false) {
-  entries.withheld = withheld;
+function play({ config, setup, measured, control }: Scenario) {
   setSubscriptions({ subscriptions: {} });
   expect(prepareDraw(config, drawId, policyDefinitions)).toEqual(true);
   setup();
@@ -126,6 +118,22 @@ function play({ config, setup, measured, control }: Scenario, withheld = false) 
   });
   entries.cascades = 0;
   score(find(measured[0]).matchUpId, measured[1]);
+  // The source and its receivers stay unscored.
+  if (measured[1].matchUpStatus === WALKOVER) {
+    const raw = storedRecord().events![0].drawDefinitions![0].structures!.flatMap((s) => matchUpsOf(s) ?? []);
+    for (const source of ['East|2|1', 'East|2|2']) {
+      const id = find(source).matchUpId;
+      const match = raw.find((m) => m.matchUpId === id)!;
+      expect(match.matchUpStatus).toBe(WALKOVER);
+      expect(Object.hasOwn(match, 'score')).toBe(false);
+    }
+  }
+  const stored = getDrawDefinition(drawId).structures.flatMap((structure: any) => structure.matchUps ?? []);
+  for (const structure of storedRecord().events![0].drawDefinitions![0].structures!) {
+    for (const match of matchUpsOf(structure) ?? []) {
+      if (!match.score?.sets?.length) expect(Object.hasOwn(match, 'score'), match.matchUpId).toBe(false);
+    }
+  }
   const draw = getDrawMatchUps(drawId)
     .map((m: any) =>
       JSON.stringify({
@@ -143,15 +151,14 @@ function play({ config, setup, measured, control }: Scenario, withheld = false) 
     )
     .sort((a, b) => a.localeCompare(b));
   // the stored matchUps' own keys, whatever order they were written in
-  const keys = getDrawDefinition(drawId)
-    .structures.flatMap((structure: any) => structure.matchUps ?? [])
+  const keys = stored
     .map((m: any) => `${m.matchUpId}:${Object.keys(m).sort().join(',')}`)
     .sort((a: string, b: string) => a.localeCompare(b));
   return { draw, keys, notices: notices.toSorted((a, b) => a.localeCompare(b)), cascades: entries.cascades };
 }
 
 it('a carried exit converging at a pending landing that links its loser on: nothing went on, so nothing is removed', () => {
-  const v1 = play(SERVED, true);
+  const v1 = withoutWinnerArrivals(() => play(SERVED));
   const v2 = play(SERVED);
 
   // the two walkovers converge; the double walkover produces on, pending, with nobody to send
@@ -177,7 +184,7 @@ it('a carried exit converging at a pending landing that links its loser on: noth
 });
 
 it('a landing whose first carrier went on past its loser matchUp is planned as v1 leaves it', () => {
-  const v1 = play(ONWARD, true);
+  const v1 = withoutWinnerArrivals(() => play(ONWARD));
   const v2 = play(ONWARD);
 
   expect(v2.draw).toEqual(v1.draw);
