@@ -40,6 +40,7 @@ import {
   DIRECTED_STATUSES,
   bareResultRequest,
   plansSubmittedReasons,
+  submittedExitReason,
   propagatesSingleExit,
   sideDrawPosition,
   indexed,
@@ -601,8 +602,8 @@ const winnerDraws = new Set<string | undefined>([
 // The two shortened feed-in draws also route convergences here.
 const awardDraws = new Set<string | undefined>([PLAYOFF, FEED_IN_CHAMPIONSHIP_TO_QF, FEED_IN_CHAMPIONSHIP_TO_R16]);
 
-/** A double exit sends no participant. Neither finalist carries an exit into a rematch.
- * For these placements, the source result alone takes the requested format and side reasons. */
+/** Only the loser carrying an exit into another exit takes a reason with them.
+ * A double exit sends nobody and a rematch is decided by loss counts. */
 function placementRequest({ view, request, direction }: PlanArgs) {
   if (!request.statusReasons?.input.submitted?.sideStatusCodes) return request;
   if (
@@ -612,7 +613,8 @@ function placementRequest({ view, request, direction }: PlanArgs) {
     return request;
   if (!isDoubleExit(request.matchUpStatus) && !SINGLE_EXITS.has(request.matchUpStatus)) return request;
   if (!plansSubmittedReasons(request, view, direction)) return request;
-  if (!direction?.decider && propagatesSingleExit(request) && direction?.loser?.arrives) return request;
+  if (!direction?.decider && propagatesSingleExit(request) && direction?.loser?.arrives && !direction.loser.converged)
+    return request;
   return { ...request, statusReasons: undefined, matchUpFormat: undefined };
 }
 
@@ -740,6 +742,7 @@ function firstFeeds(args: PlanArgs, draw: ClaimDraw): Feed[] | undefined {
     return undefined;
   if (!entrant.arrives && !entrant.bye) return undefined;
   const claim: Claim = entrant.arrives ? loserClaim(status, loser.participantId, request.flags) : { kind: 'bye' };
+  if (entrant.converged && claim.kind === 'exit') claim.reason = submittedExitReason(request, write);
   feeds.push({ feeder: source, match: dest, linked: true, position, claim, previous: status });
   return feeds;
 }
@@ -960,6 +963,7 @@ function resultWrites(projection: Projection, receiver: Receiver) {
       // A fresh exit has no points to reset. Resetting would create an empty score.
       matchUpStatus: status,
       ...(closed && emptyScore(match) && { initializesScore: true }),
+      carriedReason: receiver.carriedReason,
       ...(result.winner ? { winningSide: result.winner } : { removesWinningSide: true }),
     });
   if (origin && !awardedSide) ops.push({ op: 'mergeSideExitProvenance', matchUpId, provenance: origin });
