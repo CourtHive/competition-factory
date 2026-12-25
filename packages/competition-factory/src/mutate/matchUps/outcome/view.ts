@@ -1826,12 +1826,19 @@ function qualifyingTarget(structure?: Structure, match?: HydratedMatchUp, link?:
  */
 function downstreamTargets(
   { request, clearingDirection }: BuildViewArgs,
-  { winningSide }: MatchUp,
+  { matchUpStatus, winningSide, tieMatchUps }: MatchUp,
   walked: Parameters<typeof getTargetsDownstream>[0],
 ) {
   const asked = getTargetsDownstream({ ...walked, clearing: clearingDirection || isClearOutcome(request) });
   const own = walked.matchUpId === request.matchUpId;
-  const replaces = own && !!winningSide && !!request.winningSide && winningSide !== request.winningSide;
+  const decided = own && !!winningSide && !!request.winningSide;
+  // a team's exit entered again, saying whether it is carried
+  const repeats =
+    !!tieMatchUps &&
+    matchUpStatus === request.matchUpStatus &&
+    isExit(matchUpStatus) &&
+    typeof request.flags.propagateExitStatus === 'boolean';
+  const replaces = decided && (winningSide !== request.winningSide || repeats);
   if (!replaces || !asked.activeDownstream) return asked;
   return { ...asked, activeDownstream: getTargetsDownstream({ ...walked, clearing: true }).activeDownstream };
 }
