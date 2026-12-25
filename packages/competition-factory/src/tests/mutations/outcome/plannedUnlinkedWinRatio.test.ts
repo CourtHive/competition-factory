@@ -1,7 +1,7 @@
 import { sortedJson, storedGraph } from '@Tests/testHarness/outcome/objectGraph';
+import { savedExpectations } from '@Tests/testHarness/outcome/savedExpectations';
 import { deleteNotices, setSubscriptions } from '@Global/state/globalState';
 import { TOPICS } from '@Tests/testHarness/outcome/directionFixtures';
-import { savedExpectations } from '@Tests/testHarness/outcome/savedExpectations';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import mocksEngine from '@Assemblies/engines/mock';
 import tournamentEngine from '@Engines/syncEngine';
@@ -13,8 +13,8 @@ import { DEFAULTED, TO_BE_PLAYED, WALKOVER } from '@Constants/matchUpStatusConst
 import { DOUBLES_EVENT } from '@Constants/eventConstants';
 
 /**
- * A winner cleared or changed in a structure ranked by win ratio is planned where the draw has no links, so the
- * structure's standings feed nothing and the result carries no connected-structures flag (`feedsOnStandings`).
+ * A winner cleared or changed in a structure ranked by win ratio reports whether its previous
+ * standings fed a playoff. A standalone structure feeds nothing.
  *
  * Each call is played planned from a prepared record and compared with a saved expectation
  * (`saved/plannedUnlinkedWinRatio.json`): the same stored record, the same return and the same ordered notices. The
@@ -136,7 +136,7 @@ function compare(profile: any, linked: boolean) {
         expect(expected, context).toBeDefined();
         const own = play(prepared, change, false);
         expect(saved.differing(expected!, observed(own)), context).toEqual([]);
-        expect(own.recordings, context).toEqual(linked ? 1 : 0);
+        expect(own.recordings, context).toEqual(0);
         if (linked) counts.linked += 1;
         else counts.planned += 1;
       }
@@ -156,12 +156,11 @@ describe.each([
   it('a winner cleared or changed is planned as the recorded call writes it', () => compare(profile, false));
 });
 
-// CONTROL: a round robin with a playoff has links, and its calls are still read off the old writer's run
-it('a round robin that feeds a playoff is not planned', () => {
+it('a round robin that feeds a playoff is planned', () => {
   compare({ drawType: ROUND_ROBIN_WITH_PLAYOFF, drawSize: 8 }, true);
 });
 
-it('reaches the planned shape and the control', () => {
+it('covers both standalone and linked standings', () => {
   saved.close();
   expect(counts.planned).toEqual(162);
   expect(counts.linked).toEqual(54);

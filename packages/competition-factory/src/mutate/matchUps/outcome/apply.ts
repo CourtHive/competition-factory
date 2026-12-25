@@ -611,12 +611,13 @@ function planResult(shape: PlanShape, ops: OutcomeOp[], route?: Route, stored?: 
   // values routes still report the score entered directly on this dual.
   if (tally?.manualDualId && route !== 'only-score' && route !== 'apply-values') return { ...SUCCESS };
   const tieMatchUpResult = dualTallyResult(tally, stored);
+  const connectedStructures = ops.some((op) => op.op === 'setMatchUpResult' && op.connectedStructures) || undefined;
   // a winner's route returns the context `directParticipants` builds, a final's included, which carries something only
   // for an exit: empty
   if (route === 'remove-directed') {
     const result = {
       ...SUCCESS,
-      connectedStructures: undefined,
+      connectedStructures,
       ...(ops.some((op) => op.op === 'clearPosition' && op.qualifierRemoved) && { qualifierRemoved: true }),
       ...(ops.some((op) => op.op === 'setMatchUpResult' && op.returnsQualifierRemoved)
         ? { qualifierRemoved: undefined }
@@ -626,7 +627,13 @@ function planResult(shape: PlanShape, ops: OutcomeOp[], route?: Route, stored?: 
   }
   if (shape !== 'direction') return { ...SUCCESS, ...tieMatchUpResult };
   const placed = ops.some((op) => op.op === 'assignPosition' && op.qualifierPlaced);
-  return { ...SUCCESS, ...tieMatchUpResult, ...(placed && { qualifierPlaced: true }), context: {} };
+  return {
+    ...SUCCESS,
+    ...tieMatchUpResult,
+    ...(connectedStructures && { connectedStructures }),
+    ...(placed && { qualifierPlaced: true }),
+    context: {},
+  };
 }
 
 /** Final stored-order cleanup announces real context after ordinary writers and assignments. */

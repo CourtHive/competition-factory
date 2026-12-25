@@ -149,10 +149,11 @@ describe.each([5, 7, 8, 11, 12])('LUCKY_DRAW %i: a first-round double exit', (dr
     const recorder = vi.spyOn(recording, 'recordWholeCall').mockReturnValue(undefined);
     const again = alike(entered, doubleExit, undefined, true);
     expect(recorder).not.toHaveBeenCalled();
-    recorder.mockRestore();
     expect(JSON.parse(again.result)).toEqual({ success: true });
     expect(storedMatchUps(again.record)).toEqual(storedMatchUps(canonicalJson(entered)));
     const cleared = alike(entered, { matchUpId, outcome: { matchUpStatus: TO_BE_PLAYED } });
+    expect(recorder).not.toHaveBeenCalled();
+    recorder.mockRestore();
     expect(JSON.parse(cleared.result)).toEqual({ success: true });
     const after = storedMatchUps(cleared.record);
     expect(after.find((matchUp) => matchUp.matchUpId === matchUpId)?.matchUpStatus).toEqual(TO_BE_PLAYED);
@@ -179,6 +180,42 @@ it('records a lucky double exit with notes and plans a correction from a played 
     if (native) expect(recorder).not.toHaveBeenCalled();
     else expect(recorder).toHaveBeenCalled();
   }
+});
+
+it.each([DOUBLE_WALKOVER, DOUBLE_DEFAULT])('the first winner after %s takes a waiting award', (matchUpStatus) => {
+  generate(8);
+  const fresh = stored();
+  const matches = drawMatchUps();
+  const at = (round: number, position: number) =>
+    matches.find((m) => m.roundNumber === round && m.roundPosition === position).matchUpId;
+  const enter = (matchUpId: string, outcome: Record<string, unknown>) =>
+    expect(tournamentEngine.setMatchUpStatus({ drawId: 'd', matchUpId, outcome }).success).toBe(true);
+  const play = (correct: boolean) => {
+    setClock('2026-10-25T00:01:00.000Z');
+    tournamentEngine.setState(structuredClone(fresh));
+    enter(at(1, 1), won(1));
+    if (correct) enter(at(1, 2), { matchUpStatus });
+    setClock('2026-10-25T00:02:00.000Z');
+    enter(at(2, 1), { matchUpStatus: WALKOVER, winningSide: 2 });
+    setClock('2026-10-25T00:03:00.000Z');
+    const recorder = vi.spyOn(recording, 'recordWholeCall');
+    enter(at(1, 2), won(1));
+    if (correct) expect(recorder).not.toHaveBeenCalled();
+    recorder.mockRestore();
+    return stored();
+  };
+  const corrected = play(true);
+  const after = storedMatchUps(canonicalJson(corrected));
+  expect(after.find((m) => m.matchUpId === at(2, 1))).toMatchObject({ matchUpStatus: WALKOVER, winningSide: 2 });
+  expect(after.find((m) => m.matchUpId === at(3, 1))?.drawPositions).toContain(3);
+  // A correction keeps the source's original scoring time. All other fields, including the award, match fresh play.
+  const expected = play(false);
+  const source = expected.events[0].drawDefinitions[0].structures[0].matchUps.find(
+    (m: MatchUp) => m.matchUpId === at(1, 2),
+  );
+  expect(source.schedule.scoredTime).toBe('2026-10-25T00:03:00.000Z');
+  source.schedule.scoredTime = '2026-10-25T00:01:00.000Z';
+  expect(corrected).toStrictEqual(expected);
 });
 
 // a double exit stored with no `scoredTime` (an older record's, or one a failed write left): v1 stamps it when the same
