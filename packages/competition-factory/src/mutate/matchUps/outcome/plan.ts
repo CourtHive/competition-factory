@@ -1146,6 +1146,15 @@ function relabelResult(args: PlanArgs, refresh: OutcomeOp[]) {
   return replaceLoser({ ...args, write: source }, [...removal, ...swap, ...refresh], effect);
 }
 
+/** A team's exit entered again with a word on carrying it: whatever it carried before, the word now decides. */
+function repeatedTeamExit(args: PlanArgs): OutcomePlan | undefined {
+  const { view, request, write } = args;
+  const { matchUpStatus, winningSide } = view.existing;
+  if (!view.isTeam || typeof request.flags.propagateExitStatus !== 'boolean') return undefined;
+  if (!winningSide || winningSide !== request.winningSide || matchUpStatus !== write?.matchUpStatus) return undefined;
+  return SINGLE_EXITS.has(matchUpStatus) ? replacedResult(args) : undefined;
+}
+
 function repeatExit(args: PlanArgs): OutcomePlan | undefined {
   const { view, request } = args;
   const repeat = view.repeatedCarry;
@@ -1243,7 +1252,7 @@ export function planOutcome(args: PlanArgs): OutcomePlan {
   const plan =
     args.route === RESULT_TO_DOUBLE_EXIT
       ? resultToDoubleExit(args)
-      : (repeatExit(args) ?? changedPath(args) ?? enteredPlan(args));
+      : (repeatedTeamExit(args) ?? repeatExit(args) ?? changedPath(args) ?? enteredPlan(args));
   // The outer line owns both finishing order and whole-call recording.
   if (args.asDual) return carriedWhole(args, plan);
   const ordered = plan.ops ? { ...plan, ops: withFinishingOrder(plan.ops, args.drawDefinition) } : plan;
@@ -1508,6 +1517,12 @@ function lineEndingCarry(args: PlanArgs, drawDefinition: DrawDefinition): Outcom
   return plan;
 }
 
+/** Each side came with an exit of its own, and the two made this double exit. Playing the match sets both aside. */
+function bothBroughtExits({ existing, targets }: OutcomeView) {
+  const [first, second] = [targets.sideParticipantIds[1], targets.sideParticipantIds[2]];
+  return existing.hasSideExitProvenance && isDoubleExit(existing.matchUpStatus) && !!first && !!second;
+}
+
 // Take back what an earlier decision sent on, then read the draw as if
 // the match were open. The interim reset stays private to that reading.
 function releasedResult(args: PlanArgs, next: NonNullable<PlanArgs['route']> = 'winner') {
@@ -1516,8 +1531,13 @@ function releasedResult(args: PlanArgs, next: NonNullable<PlanArgs['route']> = '
   if (!drawDefinition || !request.matchUpId) return;
   const write = { matchUpStatus: TO_BE_PLAYED, removesWinningSide: true, scoredTime: false } as const;
   const directed = winnerMatchUpId || loserMatchUpId || winnerLink || loserLink;
-  const removal = directed ? withdrawnClaims({ ...args, route: REMOVE_DIRECTED, write }, LINKED_CLEAR) : [];
-  if (!removal) return;
+  const brought = bothBroughtExits(view);
+  const own = brought ? { ...view, existing: { ...view.existing, hasSideExitProvenance: false } } : view;
+  const claims = directed ? withdrawnClaims({ ...args, view: own, route: REMOVE_DIRECTED, write }, LINKED_CLEAR) : [];
+  if (!claims) return;
+  const removal: OutcomeOp[] = brought
+    ? [...claims, { op: 'setSideExitProvenance', matchUpId: request.matchUpId }]
+    : claims;
   const departing = args.view.isTeam ? dualDepartures(args, drawDefinition, removal) : removal;
   const reset: OutcomeOp = {
     op: 'setMatchUpResult',
@@ -1532,10 +1552,13 @@ function releasedResult(args: PlanArgs, next: NonNullable<PlanArgs['route']> = '
 }
 
 /** The same winner by another kind of result: an exit the loser carries comes, goes or changes its label. */
-function changesExit({ view, write }: PlanArgs) {
+function changesExit({ request, view, write }: PlanArgs) {
   const before = view.existing.matchUpStatus;
   const after = write?.matchUpStatus;
-  return !!before && !!after && before !== after && (SINGLE_EXITS.has(before) || SINGLE_EXITS.has(after));
+  if (!before || !after) return false;
+  // the same exit again, saying whether it is carried: what was carried before goes, and is decided anew
+  const decides = typeof request.flags.propagateExitStatus === 'boolean' && SINGLE_EXITS.has(after);
+  return before === after ? decides : SINGLE_EXITS.has(before) || SINGLE_EXITS.has(after);
 }
 
 /** A BYE placed in the rematch of a final, which both of the final's links reach. */
@@ -1667,7 +1690,8 @@ function replacesDoubleExit(ops: OutcomeOp[], view: OutcomeView, matchUpId: stri
 function reopeningLineOps(args: PlanArgs & { dual: DualCall; drawDefinition: DrawDefinition }): OutcomePlan {
   const { dual, drawDefinition } = args;
   const { activeDownstream, existing } = dual.view;
-  if (dual.route !== CLEAR_SCORE || activeDownstream || existing.hasSideExitProvenance) return { abstain: 'team' };
+  const carried = existing.hasSideExitProvenance && !bothBroughtExits(dual.view);
+  if (dual.route !== CLEAR_SCORE || activeDownstream || carried) return { abstain: 'team' };
   const released = releasedResult({ ...dual, drawDefinition });
   const plan = released && recordedPlanOps(args, drawDefinition);
   if (!plan) return { abstain: 'team' };
@@ -1683,8 +1707,8 @@ function lineDualOps(args: PlanArgs & { dual: DualCall; drawDefinition: DrawDefi
   const { existing } = view;
   if (request.matchUpStatus === TO_BE_PLAYED) return reopeningLineOps(args);
   if (!existing.winningSide && !isDoubleExit(existing.matchUpStatus)) return decidingLineOps(args);
-  if (dual.route !== 'winner' || !request.matchUpId || view.activeDownstream || existing.hasSideExitProvenance)
-    return { abstain: 'team' };
+  const carried = existing.hasSideExitProvenance && !bothBroughtExits(view);
+  if (dual.route !== 'winner' || !request.matchUpId || view.activeDownstream || carried) return { abstain: 'team' };
 
   const released = releasedResult({ ...dual, drawDefinition });
   if (!released) return { abstain: 'team' };
