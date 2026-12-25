@@ -153,11 +153,8 @@ function play(prepared: Tournament, calls: Call[], queued = false) {
 }
 
 describe('a recorded line tells the ledger of its own stamp', () => {
-  // The first call clears the dual's only line result: the planners abstain (`team`: the dual is left holding no
-  // result), and the call is recorded, the line and its dual each by an op of its own. The second call, in the same
-  // engine call, scores that line again: a stamp is once per entity per engine call, so the line keeps the stamp the
-  // first call gave it. A dual's op that carried its lines with it stamped the line unseen, and the line was stamped
-  // twice
+  // The first call clears the dual's only line result and returns the dual to unplayed. The second, in the same engine
+  // call, scores that line again: a stamp is once per entity per engine call, so the line keeps the first one.
   it('one engine call writing a line twice stamps it once', () => {
     generate({ drawSize: 4, drawType: SINGLE_ELIMINATION, tieFormat: resolveTieFormat(USTA_COLLEGE) });
     const line = singles(duals()[0])[0];
@@ -173,8 +170,7 @@ describe('a recorded line tells the ledger of its own stamp', () => {
     expect(JSON.parse(v1.results)[0].results.map((result: any) => result.success)).toEqual([true, true]);
     {
       const actual = play(prepared, calls, true);
-      // the clear is recorded; the line's first result is one the planners write
-      expect([actual.asked, actual.made]).toEqual([1, 1]);
+      expect([actual.asked, actual.made]).toEqual([0, 0]);
       expect(actual.v1Writes).toEqual(0);
       expect(actual.results).toEqual(v1.results);
       expect(actual.record).toEqual(v1.record);
@@ -476,9 +472,8 @@ describe('recorded calls and manual lines agree on a seeded walk of a TEAM draw'
     const random = createSeededRandom(seed);
     let record = stored();
     const total = { native: 0, made: 0, owned: 0 };
-    // Native line tallies left just 18 recorded COMPASS calls in 160
-    // steps. Extend that seeded walk to retain the same recording coverage.
-    const steps = drawProfile.drawType === COMPASS ? 200 : 160;
+    // Most line tallies are planned now. Longer walks still meet twenty calls that are not.
+    const steps = 320;
     for (let step = 0; step < steps; step++) {
       tournamentEngine.setState(structuredClone(record));
       const call = nextCall(random);

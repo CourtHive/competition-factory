@@ -112,6 +112,8 @@ export function teamReason({
   const { line, existing } = view;
   // a line's result with a winner, or its double exit (written as it stands, `only-score`, its dual tallied without it)
   if (!line || view.isTeam) return 'team';
+  // A default can have put the scoring policy's process codes on the line. They leave with it.
+  if (existing.matchUpStatus === DEFAULTED && view.draw.defaultProcessCodes) return 'team';
   if (line.autoCalcDisabled) return manualLineReason(view, request, route, dual);
   // a line's result removed, or a line cleared: v1 clears it and re-reads its dual's tally (`removeDirectedParticipants`)
   const removing = route === REMOVE_DIRECTED || route === CLEAR_SCORE;
@@ -119,13 +121,13 @@ export function teamReason({
   const undeciding = route === LINE_SCORE && !!dual;
   // a line that ends level in a round robin: written as it stands, its dual and its group tallied with it
   const drawn = entersDrawnResult(view, route, write);
-  if (!removing && !undeciding && !drawn && route !== 'winner' && !isDoubleExit(request.matchUpStatus)) return 'team';
+  const unfinished = (route === APPLY_VALUES || route === 'only-score') && !request.winningSide;
+  if (!removing && !undeciding && !drawn && route !== 'winner' && !unfinished) return 'team';
   // a line's stored result corrected (`winner` over a winner)
   const correcting = (route === 'winner' || undeciding) && !!existing.winningSide;
-  if (!removing && !correcting && !undeciding && (existing.matchUpStatus !== TO_BE_PLAYED || existing.winningSide))
-    return 'team';
+  if (!removing && !correcting && !undeciding && existing.winningSide) return 'team';
   if (line.dualRewrite.scoreReported || !line.projectedScore) return 'team';
-  if (reDirectsOrUnwinds(view, { removing, correcting })) return 'team';
+  if (reDirectsOrUnwinds(view, correcting)) return 'team';
   // a line given a winner whose own sides do not both hold a participant (no line-up assigned): v1 refuses it before
   // its first write (`directParticipants` → `attemptToModifyScore`'s `validToScore`, MISSING_ASSIGNMENTS)
   if (route === 'winner' && !lineValidToScore(view, request)) return 'team';
@@ -157,7 +159,8 @@ function projectedDualReason(
   if (line.projectedWinningSide) return dual && line.projectedStatus === COMPLETED ? undefined : 'team';
   // a round robin dual level once every line is played is itself drawn: COMPLETED, no winner (`projectedDualStatus`)
   const drawnDual = inGroup && line.projectedStatus === COMPLETED;
-  return drawnDual || line.projectedStatus === IN_PROGRESS ? undefined : 'team';
+  const open = line.projectedStatus === IN_PROGRESS || line.projectedStatus === TO_BE_PLAYED;
+  return drawnDual || open ? undefined : 'team';
 }
 
 // A manually scored dual keeps its decision even when the lines would name the other side.
@@ -183,7 +186,7 @@ function manualLineReason(
  *  - a line's own double exit cleared or replaced by a score with no winner: it produced nothing, so there is no
  *    unwind to plan as a draw matchUp's double exit has one (`unwoundOps`).
  */
-function reDirectsOrUnwinds(view: OutcomeView, { removing, correcting }: { removing: boolean; correcting: boolean }) {
+function reDirectsOrUnwinds(view: OutcomeView, correcting: boolean) {
   const { line, existing } = view;
   if (!line) return false;
   const projectsDualWinner = line.projectedWinningSide === line.dualWinningSide;
@@ -191,8 +194,7 @@ function reDirectsOrUnwinds(view: OutcomeView, { removing, correcting }: { remov
   // ...and from the dual's winner to the other side under a tally that still names that winner (games or sets
   // aggregated: the line keeps its score): the same clear, un-deciding and directing again
   if (correcting && !!line.dualWinningSide && projectsDualWinner && line.talliedByScore) return true;
-  if (!existing.winningSide && line.dualWinningSide && line.projectedWinningSide && !projectsDualWinner) return true;
-  return removing && isDoubleExit(existing.matchUpStatus);
+  return !existing.winningSide && !!line.dualWinningSide && !!line.projectedWinningSide && !projectsDualWinner;
 }
 
 /**
@@ -323,11 +325,13 @@ export function dualTallyOps(line?: OutcomeView['line'], route?: Route): Outcome
   const matchUpStatus = line?.keepsDualDecision ? line.dualMatchUpStatus : line?.projectedStatus;
   if (!line?.projectedScore || !matchUpStatus) return [];
   const { dualMatchUpId: matchUpId, dualRewrite } = line;
+  // With no line left holding a result the dual is unplayed. It keeps no 0-0 and no copy of its inherited format.
+  const unplayed = matchUpStatus === TO_BE_PLAYED;
   const tally = line.keepsDualDecision
     ? { keepsDecision: true as const }
     : {
         sides: dualRewrite.sides,
-        tieFormat: dualRewrite.tieFormat,
+        ...(!unplayed && { tieFormat: dualRewrite.tieFormat }),
         ...(dualRewrite.clearsTieFormatId && { clearsTieFormatId: true as const }),
         ...(dualRewrite.clearsInitialScore && { clearsInitialScore: true as const }),
       };
@@ -337,8 +341,10 @@ export function dualTallyOps(line?: OutcomeView['line'], route?: Route): Outcome
       op: 'setMatchUpResult',
       matchUpId,
       matchUpStatus,
+      ...(unplayed && { initializesScore: true as const, restoreDualSides: true as const }),
+      ...(unplayed && dualRewrite.inheritsTieFormat && { clearsInheritedTieFormat: true as const }),
       ...(line.projectedWinningSide && { winningSide: line.projectedWinningSide as 1 | 2 }),
-      ...(!line.keepsDualDecision && { score: line.projectedScore as Score }),
+      ...(!line.keepsDualDecision && !unplayed && { score: line.projectedScore as Score }),
       dualTally: { ...tally, ...(unreturned && { unreturned: true as const }) },
     },
     { op: 'stampUpdatedAt', entity: 'matchUp', id: matchUpId },

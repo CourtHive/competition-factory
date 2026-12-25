@@ -2001,6 +2001,12 @@ function ownResultOps(args: PlanArgs, write: MatchUpWrite, matchUpId: string, ar
   );
   const result = ops[0];
   lineResult(result, view.line);
+  // A line that becomes an unscored exit drops its old score, and leaves no blank one.
+  if (view.line && result.op === 'setMatchUpResult' && result.resetsScore && isAnyExit(result.matchUpStatus)) {
+    delete result.resetsScore;
+    delete result.score;
+    result.initializesScore = true;
+  }
   if (result.op === 'setMatchUpResult' && view.clearsInheritedTieFormat) result.clearsInheritedTieFormat = true;
   if (
     result.op === 'setMatchUpResult' &&
