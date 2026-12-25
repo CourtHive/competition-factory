@@ -313,7 +313,8 @@ function readUnwind(
   if (walk) return unwoundLevels(view, context, walk);
   if (clearing || clearOnly || !award || !view.draw.propagatesByeOnDoubleExit || !drawDefinition) return undefined;
   // Only a replacement can reuse a withdrawn seat for the arriving loser. A clear has no such arrival.
-  const live = liveWinnerAward(view, source, drawDefinition);
+  // A dual withdraws its award with its line-ups (`releasedDual`), not on this path.
+  const live = view.isTeam ? undefined : liveWinnerAward(view, source, drawDefinition);
   if (!live) return undefined;
   const programs = awardedSeats(view, drawDefinition, live, withdrawn);
   return programs && unwoundLevels(view, context, programs);

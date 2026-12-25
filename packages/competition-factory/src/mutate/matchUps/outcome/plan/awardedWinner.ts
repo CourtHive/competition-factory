@@ -15,7 +15,7 @@ import type { OutcomeView } from '../types';
  * in place. The withdrawn seat must not already have sent either into the other structure. */
 export function liveWinnerAward(view: OutcomeView, source: HydratedMatchUp, drawDefinition?: DrawDefinition) {
   const { inContextDrawMatchUps, targets } = view;
-  if (!drawDefinition || !inContextDrawMatchUps || view.isTeam || view.line || view.group) return undefined;
+  if (!drawDefinition || !inContextDrawMatchUps || view.line || view.group) return undefined;
   if (
     !isDoubleExit(source.matchUpStatus) ||
     source.winningSide ||
