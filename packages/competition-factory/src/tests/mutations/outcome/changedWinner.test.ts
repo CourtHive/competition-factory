@@ -6,7 +6,7 @@ import engine from '@Engines/syncEngine';
 
 // constants and types
 import { POLICY_TYPE_PROGRESSION, POLICY_TYPE_SCORING } from '@Constants/policyConstants';
-import { DEFAULTED, DOUBLE_WALKOVER, WALKOVER } from '@Constants/matchUpStatusConstants';
+import { DEFAULTED, DOUBLE_DEFAULT, DOUBLE_WALKOVER, TO_BE_PLAYED, WALKOVER } from '@Constants/matchUpStatusConstants';
 import { SINGLES } from '@Constants/matchUpTypes';
 import { TEAM } from '@Constants/eventConstants';
 import {
@@ -106,3 +106,37 @@ describe.each([
     );
   });
 });
+
+// A cleared result was never played. What its neighbours sent on stays.
+describe.each([COMPASS, OLYMPIC, FEED_IN_CHAMPIONSHIP, FIRST_MATCH_LOSER_CONSOLATION, CURTIS_CONSOLATION])(
+  'a result cleared between two exits in %s',
+  (drawType) => {
+    it.each([
+      ['singles', false],
+      ['teams', true],
+    ])('leaves the draw of %s as the exits made it', (_type, team) => {
+      const cleared: MatchUpOutcome = { matchUpStatus: TO_BE_PLAYED, winningSide: undefined, score: { sets: [] } };
+      const exits: MatchUpOutcome[] = [
+        { matchUpStatus: WALKOVER, winningSide: 1 },
+        { matchUpStatus: DOUBLE_WALKOVER },
+        { matchUpStatus: DOUBLE_DEFAULT },
+      ];
+      for (const byes of [true, false])
+        for (const [index, before] of exits.entries())
+          for (const after of [exits[(index + 1) % exits.length]])
+            for (const [, result] of replaced) {
+              const standing = play(drawType, team, byes, [
+                [1, before],
+                [3, after],
+              ]);
+              const steps: Step[] = [
+                [1, before],
+                [2, result],
+                [3, after],
+                [2, cleared],
+              ];
+              expect(play(drawType, team, byes, steps)).toStrictEqual(standing);
+            }
+    });
+  },
+);

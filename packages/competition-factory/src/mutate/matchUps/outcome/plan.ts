@@ -136,7 +136,7 @@ import {
 } from './plan/directionOps';
 
 // constants and types
-import { DOUBLE_ELIMINATION, LUCKY_DRAW } from '@Constants/drawDefinitionConstants';
+import { DOUBLE_ELIMINATION, LOSER, LUCKY_DRAW } from '@Constants/drawDefinitionConstants';
 import type { DrawDefinition, Score } from '@Types/tournamentTypes';
 import type { HydratedMatchUp } from '@Types/hydrated';
 import type { OutcomeOp } from './ops';
@@ -236,6 +236,8 @@ function exitReason(args: ExitReasonArgs): AbstainReason | SeatObligation | Rela
       unwoundPath(view, request.matchUpId, args.drawDefinition, true, true)
       ? undefined
       : 'exit';
+  // a line's own exit is written where it stands, whatever its dual has directed
+  if (view.line && route === APPLY_VALUES) return lineExitReason(view, write);
   if (clearedSingleExit(view, route, write)) return undefined;
   if (correctedSingleExit(args)) return undefined;
   if (route === APPLY_VALUES || route === 'swap') return relabelDecision(args);
@@ -1322,7 +1324,7 @@ function recordedWhole(args: PlanArgs, plan: OutcomePlan): OutcomePlan {
   const refresh = newlyCarriedLoss(args);
   const carry = refresh && replaceHeldCarry(args, refresh);
   if (carry) return carry;
-  const replaced = replacedResult(args);
+  const replaced = replacedResult(args) ?? clearedResult(args);
   if (replaced) return replaced;
   const recorded = args.recordWhole?.();
   if (!recorded) return plan;
@@ -1546,6 +1548,55 @@ function closesRematch(view: OutcomeView, ops: OutcomeOp[]) {
 function holdsEnteredAward(match?: HydratedMatchUp) {
   const origins = Object.values(match?.sideExitProvenance ?? {});
   return !!match?.winningSide && origins.some((origin) => origin.sourceMatchUpId === match.matchUpId);
+}
+
+// Two exits had met here and one stays. It can owe its own loser link a BYE, which this withdrawal does not place.
+function splitsDoubleExit(view: OutcomeView, op: OutcomeOp) {
+  if (op.op !== 'setMatchUpResult' || !SINGLE_EXITS.has(op.matchUpStatus!)) return false;
+  const met = indexed(view, op.matchUpId);
+  return !!met?.loserMatchUpId && isDoubleExit(met.matchUpStatus);
+}
+
+// The round sends its losers to two structures, a link further on is not stored, or a position stands further on than
+// the next match can have sent it. One withdrawal follows none of these.
+function leavesClaim({ drawDefinition, request, view }: PlanArgs, removed: OutcomeOp[]) {
+  const source = indexed(view, request.matchUpId);
+  const { drawPositions = [], roundNumber = 0, structureId } = source ?? {};
+  const links = drawDefinition?.links?.filter(
+    (link) => link.linkType === LOSER && link.source.structureId === structureId,
+  );
+  const sends = (round?: number) => links?.filter((link) => link.source.roundNumber === round).length ?? 0;
+  if (sends(roundNumber) > 1) return true;
+  const structure = drawDefinition?.structures?.find((candidate) => candidate.structureId === structureId);
+  const later = (matchUpsOf(structure) ?? []).filter((m) => (m.roundNumber ?? 0) >= roundNumber);
+  const last = Math.max(...later.map((m) => m.roundNumber ?? 0));
+  const unlinked = (m: (typeof later)[number]) =>
+    (sends(m.roundNumber) && !m.loserMatchUpId) || (m.roundNumber !== last && !m.winnerMatchUpId);
+  if (later.some(unlinked)) return true;
+  const written = new Set(removed.flatMap((op) => ('matchUpId' in op && op.matchUpId ? [op.matchUpId] : [])));
+  return later.some(
+    (m) =>
+      m.roundNumber !== roundNumber &&
+      !written.has(m.matchUpId) &&
+      m.drawPositions?.some((position) => position && drawPositions.includes(position)),
+  );
+}
+
+// A cleared result was never played. Everything it sent on is taken back, on both links.
+function clearedResult(args: PlanArgs): OutcomePlan | undefined {
+  const { drawDefinition, request, route, view, write } = args;
+  const { existing } = view;
+  if (view.line || !drawDefinition || !write || (route !== CLEAR_SCORE && route !== REMOVE_DIRECTED)) return;
+  const { statusReasons, ...result } = request;
+  if (statusReasons?.input.submitted || !clearsToPlay(result, write)) return;
+  if (view.activeDownstream || existing.hasSideExitProvenance || existing.carriedExit) return;
+  if (view.group || view.draw.tallied || !view.draw.storesEdges || request.flags.enableAutoCalc) return;
+  if (drawDefinition.structures?.some((s) => matchUpsOf(s)?.some(hasPositionalReceipts))) return;
+  const removed = withdrawnClaims({ ...args, write: { ...write, matchUpStatus: TO_BE_PLAYED } }, LINKED_CLEAR);
+  if (!removed || removed.some((op) => splitsDoubleExit(view, op)) || leavesClaim(args, removed)) return;
+  if (!view.isTeam) return firstResultProgram(args, removed, 'local', view);
+  const lines = withFinishingOrder(clearedLineOps(args, drawDefinition), drawDefinition);
+  return firstResultProgram(args, dualDepartures(args, drawDefinition, removed), 'local', view, lines);
 }
 
 // Withdraw both placements before replacing the decision. An independent result still blocks it.
