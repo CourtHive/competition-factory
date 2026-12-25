@@ -1,5 +1,82 @@
 # Changelog
 
+## [8.7.0](https://github.com/CourtHive/competition-factory/compare/v8.6.0...v8.7.0) (2026-12-25)
+
+
+### Features
+
+* **outcome:** follow first winners across loser links and standing awards ([#7212](https://github.com/CourtHive/competition-factory/issues/7212)) ([6fe2c9f](https://github.com/CourtHive/competition-factory/commit/6fe2c9fa3634dafc6536d0caef2596d493db91e2))
+* **outcome:** follow standing BYEs and reservations through double exits ([#7206](https://github.com/CourtHive/competition-factory/issues/7206)) ([db87415](https://github.com/CourtHive/competition-factory/commit/db87415b6beebac2410f97712baf081bc444ceaa))
+* **outcome:** plan corrections through occupied loser seats ([#7216](https://github.com/CourtHive/competition-factory/issues/7216)) ([647cdbb](https://github.com/CourtHive/competition-factory/commit/647cdbbca4cb3e12707b8d24d56f5238bb6db70a))
+* **outcome:** plan double exits without a recorded cascade ([#7211](https://github.com/CourtHive/competition-factory/issues/7211)) ([1fac81b](https://github.com/CourtHive/competition-factory/commit/1fac81b6e6e24d365391a10cfb035790b0312e1e))
+* **outcome:** plan exit relabels across linked loser seats ([#7217](https://github.com/CourtHive/competition-factory/issues/7217)) ([17688db](https://github.com/CourtHive/competition-factory/commit/17688db8f60cb04b7c1f133e2abe7fd7623946f8))
+* **outcome:** plan first winners from both incoming claims ([#7201](https://github.com/CourtHive/competition-factory/issues/7201)) ([13d01eb](https://github.com/CourtHive/competition-factory/commit/13d01eb0af099aae1250d61195fe81ccef4a8534))
+* **outcome:** plan line results under a standing team decision ([#7219](https://github.com/CourtHive/competition-factory/issues/7219)) ([42d6213](https://github.com/CourtHive/competition-factory/commit/42d6213b321447aeec6765f3b57abb105f65df6d))
+* **outcome:** resolve double exits where the two feeds meet ([#7210](https://github.com/CourtHive/competition-factory/issues/7210)) ([2297395](https://github.com/CourtHive/competition-factory/commit/229739597bd49fb6d2de1be76bdbf894cb515e72))
+* **outcome:** resolve first double exits from feeder claims and receipts ([#7204](https://github.com/CourtHive/competition-factory/issues/7204)) ([32aa728](https://github.com/CourtHive/competition-factory/commit/32aa72879ff54435505c85c068603d21cf1bdde7))
+
+
+### Bug Fixes
+
+* **draws:** resetQualifyingStructure keeps the main draw's qualifier places ([#7227](https://github.com/CourtHive/competition-factory/issues/7227)) ([3585ba6](https://github.com/CourtHive/competition-factory/commit/3585ba67a26cea2e1ee8604b6a7ea61942ce6df2))
+* **outcome:** advance teams by the same rules as players ([#7275](https://github.com/CourtHive/competition-factory/issues/7275)) ([392279b](https://github.com/CourtHive/competition-factory/commit/392279b1ae1302c6952e60465fd16a10b6edd33b))
+* **outcome:** allow a repeated clear beside an inherited award ([#7240](https://github.com/CourtHive/competition-factory/issues/7240)) ([2229229](https://github.com/CourtHive/competition-factory/commit/22292291658eb4d9752e8e08fd5272ca4556150a))
+* **outcome:** carry corrected exits and resolve linked finals ([#7280](https://github.com/CourtHive/competition-factory/issues/7280)) ([1dc5ff4](https://github.com/CourtHive/competition-factory/commit/1dc5ff477496a9c6d329463716cf14393fd4956d))
+* **outcome:** carry submitted exit reasons to the receiving side ([#7249](https://github.com/CourtHive/competition-factory/issues/7249)) ([6b3fedd](https://github.com/CourtHive/competition-factory/commit/6b3fedd1c2e1c6accbc012d6344c0c75fa82514e))
+* **outcome:** carry the exit across a late bye into the final ([#7244](https://github.com/CourtHive/competition-factory/issues/7244)) ([9f2a9a2](https://github.com/CourtHive/competition-factory/commit/9f2a9a20d938c18c0a49869cd4beb9ed5b588af3))
+* **outcome:** clear a result by taking back everything it sent on ([#7281](https://github.com/CourtHive/competition-factory/issues/7281)) ([5b12b67](https://github.com/CourtHive/competition-factory/commit/5b12b67016aec0759a8955c3d562ccc83bd08de2))
+* **outcome:** describe corrected awards from their original seats and rulings ([#7205](https://github.com/CourtHive/competition-factory/issues/7205)) ([805e433](https://github.com/CourtHive/competition-factory/commit/805e4337772e27466710c4421d886ca5d487e2a8))
+* **outcome:** give back the seat beyond a bye when its double exit is cleared ([#7270](https://github.com/CourtHive/competition-factory/issues/7270)) ([2b6fe01](https://github.com/CourtHive/competition-factory/commit/2b6fe01c6ec2acc4b09117629296cddcd722872c))
+* **outcome:** keep a returning exit off its source when a linked final reopens ([#7242](https://github.com/CourtHive/competition-factory/issues/7242)) ([398eb9e](https://github.com/CourtHive/competition-factory/commit/398eb9e097c2c321bec15dfec91bd7fc64638089))
+* **outcome:** keep both replacements when two bye withdrawals reach the same final ([#7241](https://github.com/CourtHive/competition-factory/issues/7241)) ([f00d880](https://github.com/CourtHive/competition-factory/commit/f00d8807cbf9221041068e6126791c0d9cbb1ad1))
+* **outcome:** keep both winner receipts when a double exit completes the Backdraw ([#7252](https://github.com/CourtHive/competition-factory/issues/7252)) ([80d736e](https://github.com/CourtHive/competition-factory/commit/80d736e9202ac01173dd5610d936fd0041ace5b6))
+* **outcome:** keep the score on a pending default without propagation ([#7223](https://github.com/CourtHive/competition-factory/issues/7223)) ([90d13b0](https://github.com/CourtHive/competition-factory/commit/90d13b0feab695d22d29ce99049a57e1544aeab8))
+* **outcome:** leave the Decider open until the Backdraw resolves ([#7245](https://github.com/CourtHive/competition-factory/issues/7245)) ([74f00d2](https://github.com/CourtHive/competition-factory/commit/74f00d23bbee76db49dbfd890bc9cc39c06986e8))
+* **outcome:** let a fed loser give back a consolation award on clear ([#7236](https://github.com/CourtHive/competition-factory/issues/7236)) ([e1139b5](https://github.com/CourtHive/competition-factory/commit/e1139b535ff215a7c76087d0b6e672dadb5c1d65))
+* **outcome:** let directors clear an exit carried across linked draws ([#7235](https://github.com/CourtHive/competition-factory/issues/7235)) ([e66b43f](https://github.com/CourtHive/competition-factory/commit/e66b43f29a5c5120ddf8a9dd013563e6ba270796))
+* **outcome:** let either feeder withdraw a carried award until a later result depends on it ([#7238](https://github.com/CourtHive/competition-factory/issues/7238)) ([b503220](https://github.com/CourtHive/competition-factory/commit/b5032201ac35b499e156e8a970dbccf45e3b2daa))
+* **outcome:** name the later result that blocks a clear ([#7239](https://github.com/CourtHive/competition-factory/issues/7239)) ([d155dbd](https://github.com/CourtHive/competition-factory/commit/d155dbd56d30b086da3aeee1c124cbc50fc628e7))
+* **outcome:** omit blank scores on unscored exits ([#7233](https://github.com/CourtHive/competition-factory/issues/7233)) ([047a6f3](https://github.com/CourtHive/competition-factory/commit/047a6f35bf30eff427de533e286b54c31b6dda8a))
+* **outcome:** omit empty scores and unset result keys on exits and closed-final relabels ([#7230](https://github.com/CourtHive/competition-factory/issues/7230)) ([8c96610](https://github.com/CourtHive/competition-factory/commit/8c966109112fffd89ad46416aaa0c891981b7d85))
+* **outcome:** omit empty scores on pending defaults ([#7229](https://github.com/CourtHive/competition-factory/issues/7229)) ([a0aec00](https://github.com/CourtHive/competition-factory/commit/a0aec002d166de1c2202f9ea5eeacef30f36eb77))
+* **outcome:** plan line changes under a decided dual ([#7273](https://github.com/CourtHive/competition-factory/issues/7273)) ([d387fcd](https://github.com/CourtHive/competition-factory/commit/d387fcdd01a01dc7a2443c615da706edb7fb9211))
+* **outcome:** plan team loser links, corrections beside a bye, bye clears and linked winners ([#7257](https://github.com/CourtHive/competition-factory/issues/7257)) ([c8b92b0](https://github.com/CourtHive/competition-factory/commit/c8b92b0d8b77573194f3c31a02217e9fbb7d8e10))
+* **outcome:** plan the lines and exits of a decided team matchUp ([#7279](https://github.com/CourtHive/competition-factory/issues/7279)) ([5389cea](https://github.com/CourtHive/competition-factory/commit/5389ceaebc189ff27e432ba74551a58ee93335df))
+* **outcome:** preserve team line-ups on deciding lines and clear withdrawn duals ([#7266](https://github.com/CourtHive/competition-factory/issues/7266)) ([8c212d0](https://github.com/CourtHive/competition-factory/commit/8c212d062c42a900cd864c82c9d20bbd4703c2fa))
+* **outcome:** read missing targets without writing them into the draw ([#7250](https://github.com/CourtHive/competition-factory/issues/7250)) ([42cbf3f](https://github.com/CourtHive/competition-factory/commit/42cbf3f3927ef6a18ec9d7ad1062b0a7f6daf877))
+* **outcome:** redirect both players when the other side wins by walkover or default ([#7261](https://github.com/CourtHive/competition-factory/issues/7261)) ([1f119ac](https://github.com/CourtHive/competition-factory/commit/1f119aca26dab332f367b5fdebb4da0ff1edfaad))
+* **outcome:** release one of two carried exits when the same side wins in play ([#7260](https://github.com/CourtHive/competition-factory/issues/7260)) ([aabda17](https://github.com/CourtHive/competition-factory/commit/aabda173cac8ea1b198125ec772f3f5eb3ea2489))
+* **outcome:** remove cleared results and keep incoming positions and receipts ([#7237](https://github.com/CourtHive/competition-factory/issues/7237)) ([34fe3b9](https://github.com/CourtHive/competition-factory/commit/34fe3b9a69629e623af5aff54b3a3495e60d41f3))
+* **outcome:** reopen a team matchUp when a line is played after its double exit ([#7274](https://github.com/CourtHive/competition-factory/issues/7274)) ([1cfd1ea](https://github.com/CourtHive/competition-factory/commit/1cfd1ea2044034b3345441bda5ac8f6d454118f8))
+* **outcome:** reopen dependent awards and settle an empty Decider ([#7224](https://github.com/CourtHive/competition-factory/issues/7224)) ([d180a9c](https://github.com/CourtHive/competition-factory/commit/d180a9cb5cd79478173e35dd892f6fb188d31bfd))
+* **outcome:** replace a decided result from the open draw ([#7277](https://github.com/CourtHive/competition-factory/issues/7277)) ([7050cfb](https://github.com/CourtHive/competition-factory/commit/7050cfba76e38fcee7fb6074529b424e62df13bb))
+* **outcome:** replace double exits across both linked feeds ([#7222](https://github.com/CourtHive/competition-factory/issues/7222)) ([488b961](https://github.com/CourtHive/competition-factory/commit/488b96151545c654be72f324a68db3bf8c4c4846))
+* **outcome:** replace the advancing team when a dual is given another winner ([#7271](https://github.com/CourtHive/competition-factory/issues/7271)) ([51fad41](https://github.com/CourtHive/competition-factory/commit/51fad4128c3fb2411c86939e175b97728e76afcd))
+* **outcome:** replace the advancing team when a line changes the winner ([#7269](https://github.com/CourtHive/competition-factory/issues/7269)) ([a935751](https://github.com/CourtHive/competition-factory/commit/a9357511205a80869c3c6ce35f5eb3df227bc48f))
+* **outcome:** resolve linked finals and their Decider from both feeds ([#7213](https://github.com/CourtHive/competition-factory/issues/7213)) ([78d648b](https://github.com/CourtHive/competition-factory/commit/78d648b0e3c60e83c74a0dc42125aef42ee2b30c))
+* **outcome:** return a dual to unplayed when no line holds a result ([#7272](https://github.com/CourtHive/competition-factory/issues/7272)) ([f2db44f](https://github.com/CourtHive/competition-factory/commit/f2db44f63e5b19cc13adf646438dbb9daf9e9c70))
+* **outcome:** take back a team's exit when it is corrected to a win ([#7276](https://github.com/CourtHive/competition-factory/issues/7276)) ([e9d0535](https://github.com/CourtHive/competition-factory/commit/e9d0535984dcbe022a1948d1145a2d2252342eb4))
+* **outcome:** type a loser seat's side as 1 or 2 ([#7215](https://github.com/CourtHive/competition-factory/issues/7215)) ([0af03a3](https://github.com/CourtHive/competition-factory/commit/0af03a396529e8b1942ef4280d2489adfc45ea9e))
+* **outcome:** withdraw a carried exit when its source becomes a played win ([#7262](https://github.com/CourtHive/competition-factory/issues/7262)) ([be71612](https://github.com/CourtHive/competition-factory/commit/be716127fe9ed54a062f46e17b563ded5463774a))
+* **outcome:** withdraw a carried team exit on a played correction ([#7267](https://github.com/CourtHive/competition-factory/issues/7267)) ([b0570b4](https://github.com/CourtHive/competition-factory/commit/b0570b43177cd849e7439c1cb9ac620750cbf242))
+* **outcome:** withdraw a team decision when a line no longer settles the dual ([#7268](https://github.com/CourtHive/competition-factory/issues/7268)) ([dbc8379](https://github.com/CourtHive/competition-factory/commit/dbc8379497d2de337df592c71d8634160cb83572))
+* **outcome:** withdraw both linked advances through paired byes ([#7255](https://github.com/CourtHive/competition-factory/issues/7255)) ([c2c60d6](https://github.com/CourtHive/competition-factory/commit/c2c60d6d70e545a88e99f6b9ccb63ef10c609970))
+* **outcome:** withdraw both paths when a win becomes a double exit ([#7253](https://github.com/CourtHive/competition-factory/issues/7253)) ([7a87b0c](https://github.com/CourtHive/competition-factory/commit/7a87b0c9746a857c4a35c47ae9452d7298359b08))
+* **outcome:** withdraw dependent awards before correcting a double-elimination winner ([#7214](https://github.com/CourtHive/competition-factory/issues/7214)) ([363bb7d](https://github.com/CourtHive/competition-factory/commit/363bb7d37633f7a45408605306bd4625c7a4643b))
+* **outcome:** withdraw double exits without stamping unchanged matches ([#7258](https://github.com/CourtHive/competition-factory/issues/7258)) ([1451008](https://github.com/CourtHive/competition-factory/commit/145100819cdc7ca1dd3ce83c120b3666ef6d8afe))
+* **outcome:** withdraw first-match consolation byes and plan paired exit clears ([#7282](https://github.com/CourtHive/competition-factory/issues/7282)) ([808fbd3](https://github.com/CourtHive/competition-factory/commit/808fbd3ebdce76b52f3b8ec2b65440204df86ca4))
+* **reset:** remove a linked winner from the round they were delivered to ([#7221](https://github.com/CourtHive/competition-factory/issues/7221)) ([7669460](https://github.com/CourtHive/competition-factory/commit/7669460bfb9b665747d3620d5da6ae78c8baa1dc))
+
+
+### Performance
+
+* **outcome:** plan results without clock or competition guards ([#7202](https://github.com/CourtHive/competition-factory/issues/7202)) ([b188c78](https://github.com/CourtHive/competition-factory/commit/b188c78c06e45b3e5dab5c62bae73cffb1c9aeeb))
+
+
+### Documentation
+
+* name public methods in the 3.0 entryProfile migration steps ([#7226](https://github.com/CourtHive/competition-factory/issues/7226)) ([53fd47a](https://github.com/CourtHive/competition-factory/commit/53fd47ab1fa91cb47a9ceed016789a599b330a3c))
+
 ## [8.6.0](https://github.com/CourtHive/competition-factory/compare/v8.5.0...v8.6.0) (2026-12-20)
 
 
