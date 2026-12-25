@@ -1,9 +1,10 @@
 import { deleteNotices, getTournamentRecords, setSubscriptions } from '@Global/state/globalState';
 import { getInvariantViolations } from '@Tests/testHarness/exitPropagation/invariants';
+import * as recording from '@Mutate/matchUps/outcome/plan/recordedCall';
 import { canonicalJson } from '@Tools/canonicalJson';
 import mocksEngine from '@Assemblies/engines/mock';
 import tournamentEngine from '@Engines/syncEngine';
-import { expect, it } from 'vitest';
+import { expect, it, vi } from 'vitest';
 
 // constants
 import { RESULTS_DOWNSTREAM } from '@Constants/errorConditionConstants';
@@ -134,8 +135,15 @@ it('before the qualifier plays in MAIN, clearing the qualifying result takes the
     .validActions?.map((action: any) => action.type);
   expect(offered).toContain(CLEAR_SCORE);
 
-  const cleared: any = tournamentEngine.setMatchUpStatus({ matchUpId, outcome: CLEAR, drawId });
-  expect(cleared.success).toEqual(true);
+  const recorder = vi.spyOn(recording, 'recordWholeCall');
+  try {
+    const cleared = tournamentEngine.setMatchUpStatus({ matchUpId, outcome: CLEAR, drawId });
+    expect(cleared.success).toEqual(true);
+    expect(cleared).not.toHaveProperty('qualifierRemoved');
+    expect(recorder).not.toHaveBeenCalled();
+  } finally {
+    recorder.mockRestore();
+  }
   expect(find('Main|1|1').sides.map((side: any) => side.participantId)).not.toContain(qualifierId);
   expect(issues()).toEqual([]);
 });
