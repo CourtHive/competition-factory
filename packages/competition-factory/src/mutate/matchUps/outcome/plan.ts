@@ -626,7 +626,8 @@ function switchedExit(args: PlanArgs): OutcomePlan | undefined {
 // the draw with those seats vacated. Certify the combined program on
 // the original record. The intermediate undecided state is never written.
 function reenterPaths(args: PlanArgs, removal: OutcomeOp[], before?: OutcomeView) {
-  if ((!before && args.view.drawType !== DOUBLE_ELIMINATION) || args.view.isTeam || args.view.line) return undefined;
+  if ((!before && args.view.drawType !== DOUBLE_ELIMINATION) || args.view.line) return undefined;
+  if (args.view.isTeam && args.route !== DOUBLE_EXIT) return undefined;
   const settles = (tail: OutcomeOp[]) => args.settles?.([...removal, ...tail]) ?? false;
   const next = { ...args, drawDefinition: args.view.drawDefinition, settles };
   if (args.route === DOUBLE_EXIT) return firstDoubleExit(next, before);

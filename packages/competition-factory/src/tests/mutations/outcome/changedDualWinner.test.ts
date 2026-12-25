@@ -34,6 +34,10 @@ const later: [string, MatchUpOutcome][] = [
   ['default', { matchUpStatus: DEFAULTED, winningSide: 2 }],
   ['retirement', { matchUpStatus: RETIRED, winningSide: 2 }],
 ];
+const doubleExits: [string, MatchUpOutcome][] = [
+  ['double walkover', { matchUpStatus: DOUBLE_WALKOVER }],
+  ['double default', { matchUpStatus: DOUBLE_DEFAULT }],
+];
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -85,39 +89,54 @@ function standing() {
     }));
 }
 
-describe.each([
+const draws: [string, number][] = [
   [SINGLE_ELIMINATION, 8],
   [COMPASS, 8],
   [CURTIS_CONSOLATION, 8],
   [FEED_IN_CHAMPIONSHIP, 7],
   [FIRST_MATCH_LOSER_CONSOLATION, 8],
   [DOUBLE_ELIMINATION, 7],
-])('the other team wins a decided dual in %s with %i of 8 teams', (drawType, teams) => {
+];
+
+/** The draw after the later result alone, and after it replaces the earlier one. */
+function replaced(drawType: string, teams: number, first: MatchUpOutcome, last: MatchUpOutcome) {
+  prepare(drawType, teams);
+  const source = defined([2, 3].map(opening).find((m) => m.drawPositions?.length === 2 && m.matchUpStatus !== BYE));
+  const write = (outcome: MatchUpOutcome) => {
+    const result = engine.setMatchUpStatus({
+      policyDefinitions: { [POLICY_TYPE_PROGRESSION]: { doubleExitPropagateBye: true } },
+      matchUpId: source.matchUpId,
+      propagateExitStatus: false,
+      outcome: structuredClone(outcome),
+      drawId,
+    });
+    expect(result.success, JSON.stringify(result.error)).toBe(true);
+  };
+  const recorder = vi.spyOn(recording, 'recordWholeCall');
+  const unplayed = structuredClone(snapshot().record);
+  write(last);
+  const fresh = standing();
+
+  expect(engine.setState(unplayed, false).success).toBe(true);
+  write(first);
+  write(last);
+  expect(recorder).not.toHaveBeenCalled();
+  expect(stored(source.matchUpId).winningSide).toBe(last.winningSide);
+  expect(standing()).toStrictEqual(fresh);
+}
+
+describe.each(draws)('the other team wins a decided dual in %s with %i of 8 teams', (drawType, teams) => {
   describe.each(earlier)('after a %s', (_earlier, first) => {
     it.each(later)('a %s leaves the draw as if it were the first result', (_later, last) => {
-      prepare(drawType, teams);
-      const source = defined([2, 3].map(opening).find((m) => m.drawPositions?.length === 2 && m.matchUpStatus !== BYE));
-      const write = (outcome: MatchUpOutcome) => {
-        const result = engine.setMatchUpStatus({
-          policyDefinitions: { [POLICY_TYPE_PROGRESSION]: { doubleExitPropagateBye: true } },
-          matchUpId: source.matchUpId,
-          propagateExitStatus: false,
-          outcome: structuredClone(outcome),
-          drawId,
-        });
-        expect(result.success, JSON.stringify(result.error)).toBe(true);
-      };
-      const unplayed = structuredClone(snapshot().record);
-      write(last);
-      const fresh = standing();
+      replaced(drawType, teams, first, last);
+    });
+  });
+});
 
-      expect(engine.setState(unplayed, false).success).toBe(true);
-      write(first);
-      const recorder = vi.spyOn(recording, 'recordWholeCall');
-      write(last);
-      expect(recorder).not.toHaveBeenCalled();
-      expect(stored(source.matchUpId).winningSide).toBe(2);
-      expect(standing()).toStrictEqual(fresh);
+describe.each(draws)('neither team wins a decided dual in %s with %i of 8 teams', (drawType, teams) => {
+  describe.each(earlier.slice(0, 2))('after a %s', (_earlier, first) => {
+    it.each(doubleExits)('a %s leaves the draw as if it were the first result', (_later, last) => {
+      replaced(drawType, teams, first, last);
     });
   });
 });

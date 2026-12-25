@@ -1327,7 +1327,6 @@ export function planDoubleExitArrivals(args: PlanArgs) {
       winnerDraws.has(view.drawType) ||
       (args.direction?.converged && awardDraws.has(view.drawType) && view.drawType !== PLAYOFF)
     ) ||
-    view.isTeam ||
     view.line ||
     view.group ||
     view.activeDownstream ||
@@ -1351,7 +1350,7 @@ export function planDoubleExitArrivals(args: PlanArgs) {
   const draw = { drawDefinition, inContextDrawMatchUps };
   const feeder = indexed(view, request.matchUpId);
   // Both members of a pair share one draw position and one exit.
-  if (!feeder || (feeder.matchUpType !== SINGLES && feeder.matchUpType !== DOUBLES)) return undefined;
+  if (!feeder || (feeder.matchUpType !== SINGLES && feeder.matchUpType !== DOUBLES && !view.isTeam)) return undefined;
   if (!player(draw, view, feeder, 1) || !player(draw, view, feeder, 2)) return undefined;
   const edges = winnerClaimEdge(draw, feeder)?.targetMatchUps;
   if (!edges || edges.loserMatchUp?.matchUpId !== feeder.loserMatchUpId) return undefined;
