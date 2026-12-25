@@ -11,7 +11,7 @@ import { setClock } from '@Tools/clock';
 // constants and types
 import { DOUBLE_DEFAULT, DOUBLE_WALKOVER, BYE, WALKOVER, TO_BE_PLAYED } from '@Constants/matchUpStatusConstants';
 import { POLICY_TYPE_PROGRESSION } from '@Constants/policyConstants';
-import { COMPASS } from '@Constants/drawDefinitionConstants';
+import { COMPASS, FIRST_MATCH_LOSER_CONSOLATION } from '@Constants/drawDefinitionConstants';
 import type { MatchUpOutcome } from '@Types/factoryTypes';
 
 beforeEach(() => {
@@ -124,3 +124,45 @@ it.each(['clear', 'win'])('keeps the BYE owed by two other exits after a %s', (c
   expect(positionAssignmentsOf(bracket)?.find((a) => a.drawPosition === 1)?.bye).toBe(true);
   expect(snapshot().record).toStrictEqual(fresh.record);
 });
+
+// The double exit leaves two BYEs in the consolation, one structural and one it
+// placed itself. Its own award carries the empty seat past both of them.
+it.each([
+  [6, 3],
+  [5, 2],
+])(
+  'clearing a double walkover gives back the seat beyond its BYE with %i of 8 players',
+  (participantsCount, position) => {
+    const generated = mocks.generateTournamentRecord({
+      policyDefinitions: { [POLICY_TYPE_PROGRESSION]: { doubleExitPropagateBye: false } },
+      drawProfiles: [{ drawType: FIRST_MATCH_LOSER_CONSOLATION, drawSize: 8, participantsCount, drawId }],
+      nonRandom: 7,
+      setState: true,
+    });
+    expect(generated.success).toBe(true);
+    const source = opening(position);
+    const main = () => defined(matchUpsOf(draw().structures?.[0]));
+    // The other half plays on, so its loser already waits in the consolation final.
+    for (const match of main().filter((m) => m.roundNumber === 1 && m.matchUpId !== source.matchUpId)) {
+      if (match.matchUpStatus !== BYE) write(match.matchUpId, { winningSide: 1 });
+    }
+    const other = defined(main().find((m) => m.roundNumber === 2 && m.matchUpId !== source.winnerMatchUpId));
+    write(other.matchUpId, { winningSide: 1 });
+    const final = () => {
+      const matches = defined(matchUpsOf(draw().structures?.find((s) => s.structureName === 'Consolation')));
+      return defined(matches.find((m) => m.roundNumber === 3));
+    };
+    const seats = structuredClone(final().drawPositions);
+    const before = snapshot();
+
+    write(source.matchUpId, { matchUpStatus: DOUBLE_WALKOVER });
+    expect(final().matchUpStatus).toBe(WALKOVER);
+    expect(final().drawPositions?.filter(Boolean)).toHaveLength(2);
+    const recorder = vi.spyOn(recording, 'recordWholeCall');
+    write(source.matchUpId, { matchUpStatus: TO_BE_PLAYED, score: { sets: [] }, clearStatusCodes: true });
+    expect(recorder).not.toHaveBeenCalled();
+    expect(final().matchUpStatus).toBe(TO_BE_PLAYED);
+    expect(final().drawPositions).toStrictEqual(seats);
+    expect(snapshot().record).toStrictEqual(before.record);
+  },
+);
