@@ -28,6 +28,7 @@ import {
 } from './planShared';
 
 // constants and types
+import { holdsPosition } from './placementClaims';
 import type { DrawDefinition, MatchUp, Score, Side } from '@Types/tournamentTypes';
 import { LINEUPS } from '@Constants/extensionConstants';
 import type { HydratedMatchUp } from '@Types/hydrated';
@@ -594,28 +595,36 @@ export function initialRelayLineUpOps(lineUps: OutcomeOp[], relay: OutcomeOp[]):
  * (`winnerLineUpOps`), then the loser's where it lands (`assignedLineUpOps`). False where a dual does not side the
  * drawPosition (v1's).
  */
-/** Every team these ops seat takes the line-up stored for it onto the duals it reaches. */
+/**
+ * Every team these ops seat takes the line-up stored for it onto the duals it reaches. A winner going on in its own
+ * structure brings it only to a dual that already sides its drawPosition, as `winnerLineUpOps` does, or to one the team was
+ * already in before its result was corrected.
+ */
 export function arrivedLineUpOps(
-  { project, view }: PlanArgs,
+  { corrected, project, view }: PlanArgs,
   drawDefinition: DrawDefinition,
   ops: OutcomeOp[],
 ): OutcomeOp[] | undefined {
   const reached = project?.(ops)?.inContextDrawMatchUps;
   if (!reached) return undefined;
   const lineUps = firstClassOrExtension({ element: drawDefinition, attribute: 'lineUps', name: LINEUPS }) ?? {};
-  return reached.flatMap((dual) => {
-    const before = indexed(view, dual.matchUpId);
-    return (dual.sides ?? []).flatMap(({ participantId, sideNumber }): OutcomeOp[] => {
+  const seated = new Set(ops.flatMap((op) => (op.op === 'assignPosition' ? [op.participantId] : [])));
+  return reached.flatMap(({ matchUpId, sides }) => {
+    const before = indexed(view, matchUpId)?.sides;
+    return (sides ?? []).flatMap(({ participantId, drawPosition, sideNumber }): OutcomeOp[] => {
       if (!participantId || !sideNumber || !lineUps[participantId]) return [];
-      if (before?.sides?.some((side) => side.participantId === participantId)) return [];
+      if (before?.some((side) => side.participantId === participantId)) return [];
+      const sided = before?.some((side) => side.sideNumber && side.drawPosition === drawPosition);
+      const stays = corrected && holdsPosition(indexed(corrected, matchUpId), participantId, drawPosition);
+      if (!seated.has(participantId) && !sided && !stays) return [];
       return [
         {
           lineUp: lineUps[participantId],
           announcedAs: 'updateSidLineUp',
-          matchUpId: dual.matchUpId,
           op: 'setSideLineUp',
           participantId,
           sideNumber,
+          matchUpId,
         },
       ];
     });

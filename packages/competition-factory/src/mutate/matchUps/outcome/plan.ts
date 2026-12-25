@@ -1205,10 +1205,15 @@ function enteredPlan(args: PlanArgs): OutcomePlan {
   if (plan.abstain !== 'exit') return plan;
   const existing = switchedExit(args) ?? pastDissolvedConvergence(args);
   if (existing) return existing;
-  if (args.route === DOUBLE_EXIT) return firstDoubleExit(args) ?? plan;
-  if (args.route !== 'winner' || !args.write || !args.drawDefinition) return plan;
+  return enteredArrivals(args) ?? plan;
+}
+
+/** A result on an open draw, sent along both of its links. */
+function enteredArrivals(args: PlanArgs): OutcomePlan | undefined {
+  if (args.route === DOUBLE_EXIT) return firstDoubleExit(args);
+  if (args.route !== 'winner' || !args.write || !args.drawDefinition) return undefined;
   const arrivals = planWinnerArrivals(args);
-  return arrivals ? (arrivalProgram(args, arrivals, 'direction') ?? plan) : plan;
+  return arrivals && arrivalProgram(args, arrivals, 'direction');
 }
 
 function firstDoubleExit(args: PlanArgs, before?: OutcomeView): OutcomePlan | undefined {
@@ -1539,15 +1544,20 @@ function replacedDual(args: PlanArgs): OutcomePlan | undefined {
   if (!released) return;
   const { departing, reset, after, stored } = released;
   const projected = [...departing, reset];
-  const entered = enteredPlan({
+  const next: PlanArgs = {
     ...args,
     ...after,
     route: nextRoute,
+    corrected: view,
     drawDefinition: stored,
     project: (tail) => args.project?.([...projected, ...tail]),
     landing: (tail, id, status) => args.landing?.([...projected, ...tail], id, status),
     settles: (tail) => args.settles?.([...departing, ...tail]) ?? false,
-  });
+  };
+  // An exit waiting in the next dual is settled by this result, and its own loser link with it.
+  const waiting = indexed(after.view, after.view.targets.winnerMatchUpId)?.sideExitProvenance;
+  const settled = waiting && Object.keys(waiting).length ? enteredArrivals(next) : undefined;
+  const entered = settled?.ops ? settled : enteredPlan(next);
   if (!entered.ops) return;
   const ops = [...departing, ...replacesDoubleExit(entered.ops, view, request.matchUpId!)];
   return args.settles?.(ops) ? undefined : { ops, shape: entered.shape };
@@ -1785,7 +1795,7 @@ function firstResultProgram(
     if (op.op === 'setMatchUpResult' || op.op === 'mergeSideExitProvenance' || op.op === 'setMatchUpDrawPositions')
       op.omitUndefinedResultKeys ??= true;
     // A played score survives a re-entry unless this result asks to reset it.
-    if (op.op === 'setMatchUpResult' && op.matchUpId === id && resetsScore && before?.existing.scoreHasValue)
+    if (op.op === 'setMatchUpResult' && op.matchUpId === id && resetsScore && (before ?? view).existing.scoreHasValue)
       op.initializesScore = true;
     // The final's linked seats and status are explicit. No independent
     // carry is due on top of those assignments.
