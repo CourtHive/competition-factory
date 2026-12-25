@@ -14,6 +14,7 @@ import { withPendingCarry, type CarrySource } from './pendingCarry';
 import { teamLevelMatchUps } from '@Acquire/teamLevelMatchUps';
 import { projectedByeCrossing } from './projectedByeCrossing';
 import { plannedWinnerReceipt } from './producedTarget';
+import { scheduleArrivals } from './scheduleArrivals';
 import { isDoubleExit } from '@Validators/isExit';
 import { unusedDecider } from '../pendingFinal';
 import { withFirstWin } from './withFirstWin';
@@ -592,7 +593,12 @@ const awardDraws = new Set<string | undefined>([PLAYOFF, FEED_IN_CHAMPIONSHIP_TO
 /** A double exit sends no participant. Neither finalist carries an exit into a rematch.
  * For these placements, the source result alone takes the requested format and side reasons. */
 function placementRequest({ view, request, direction }: PlanArgs) {
-  if (!request.statusReasons?.input.submitted?.sideStatusCodes || !view.targets.loserMatchUpId) return request;
+  if (!request.statusReasons?.input.submitted?.sideStatusCodes) return request;
+  if (
+    !view.targets.loserMatchUpId &&
+    (view.targets.winnerLink || view.isTeam || view.line || !isDoubleExit(request.matchUpStatus))
+  )
+    return request;
   if (!isDoubleExit(request.matchUpStatus) && !SINGLE_EXITS.has(request.matchUpStatus)) return request;
   if (!plansSubmittedReasons(request, view, direction)) return request;
   if (!direction?.decider && propagatesSingleExit(request) && direction?.loser?.arrives) return request;
@@ -982,7 +988,12 @@ function reservedBye(next: HydratedMatchUp, position: number, before?: OutcomeVi
 /** Follow a reservation only when its position is known. A second BYE can
  * close a reserved position already present downstream. A BYE facing an
  * unfilled slot sends that slot on without declaring a winner. */
-function reservation(receiver: Receiver, next: HydratedMatchUp, before?: OutcomeView): Feed | undefined {
+function reservation(
+  receiver: Receiver,
+  next: HydratedMatchUp,
+  before: OutcomeView | undefined,
+  carryOpen: boolean,
+): Feed | undefined {
   const { feed, result, peer, positions } = receiver;
   const { match: feeder, claim, position } = feed;
   const open = (p: number): Feed => ({
@@ -993,6 +1004,18 @@ function reservation(receiver: Receiver, next: HydratedMatchUp, before?: Outcome
     claim: { kind: 'open' },
   });
   if (result.onward) return undefined;
+  // A second pending exit still reserves the arriving empty position.
+  // Neither exit has a player to advance.
+  if (
+    carryOpen &&
+    claim.kind === 'open' &&
+    position &&
+    peer.kind === 'exit' &&
+    !peer.participantId &&
+    feed.previous === result.status &&
+    next.matchUpStatus === TO_BE_PLAYED
+  )
+    return open(position);
   if (result.status === BYE) {
     if (claim.kind === 'bye' && peer.kind === 'bye' && position && reservedBye(next, position, before))
       return { feeder, match: next, previous: BYE, position, claim };
@@ -1143,7 +1166,7 @@ function winnerFeeds(projection: Projection, receiver: Receiver, edges: Edges, d
     const crossing = projectedByeCrossing(projection, receiver);
     if (crossing) return [crossing];
   }
-  const reserved = reservation(receiver, target, before);
+  const reserved = reservation(receiver, target, before, !crossed && !projection.view.isTeam && !projection.view.line);
   if (reserved) {
     if (!crossed) return [reserved];
     return edges.targetLinks.winnerTargetLink && feedsDecider(target) ? [] : undefined;
@@ -1613,22 +1636,6 @@ function projectReceiver(projection: Projection, feed: Feed, policy: Parameters<
   return receiver;
 }
 
-// An arrival at a feeder replaces only its provisional BYE. A standing
-// reservation belongs to its seat until its own producer is withdrawn.
-function scheduleArrivals(pending: Feed[], receiver: Receiver, next: Feed[]) {
-  const final = receiver.feed.match;
-  const decider = feedsDecider(final);
-  const provisional = pending.findIndex(
-    (f) => (decider || f.provisional) && f.feeder.matchUpId === final.matchUpId && f.claim.kind === 'bye',
-  );
-  if (provisional >= 0) pending.splice(provisional, 1);
-  if (decider && receiver.peer.kind === 'open' && next.length === 1 && next[0].claim.kind === 'bye') {
-    pending.push(...next);
-    return;
-  }
-  pending.unshift(...next);
-}
-
 // A dissolved convergence may still hold an exit straight from a double
 // exit. Even pending, it has no loser to send. A relay past a BYE waits.
 function pendingLoserByes(draw: ClaimDraw, view: OutcomeView, before: OutcomeView) {
@@ -1737,7 +1744,9 @@ function prepareArrival(projection: Projection, feed: Feed) {
     claim.kind === 'bye' &&
     position &&
     claimAssignment(projection.draw, match, position)?.bye &&
-    match.matchUpStatus === BYE
+    match.matchUpStatus === BYE &&
+    // A provisional open seat can become the BYE of the other path.
+    (feed.linked || !feed.provisional)
   )
     return 'skip';
   return 'receive';
@@ -1785,7 +1794,7 @@ export function projectArrivals(
     const next = outgoing(projection, receiver, double);
     if (!next) return undefined;
     if (!withinCarryLimit(feed, next)) return undefined;
-    scheduleArrivals(pending, receiver, next);
+    scheduleArrivals(pending, receiver, next, view, feedsDecider(receiver.feed.match));
     if (feed.linked && (feed.claim.kind !== 'exit' || feed.claim.participantId))
       ops.push({ op: 'announcePositionAssignments', structureId: match.structureId });
   }

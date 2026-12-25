@@ -69,3 +69,62 @@ it.each(scenarios)('advances the lone finalist after side $side is replaced by $
   expect(stored(final).matchUpStatus).toBe(TO_BE_PLAYED);
   expect(stored(decider).matchUpStatus).toBe(TO_BE_PLAYED);
 });
+
+it.each([false, true])('closes a temporary reservation when the second BYE arrives, propagation %s', (propagate) => {
+  setClock(frozenInstant);
+  mocks.generateTournamentRecord({
+    drawProfiles: [{ drawId, drawType: DOUBLE_ELIMINATION, drawSize: 8, participantsCount: 5 }],
+    nonRandom: 18,
+    setState: true,
+  });
+  const main = (roundNumber: number, roundPosition: number) =>
+    findTarget({ structureName: 'Main', roundNumber, roundPosition });
+  const left = () => enter(main(2, 1), { matchUpStatus: DOUBLE_DEFAULT }, propagate);
+  const right = () => enter(main(1, 3), { matchUpStatus: DOUBLE_WALKOVER }, propagate);
+  const back = (roundNumber: number) => findTarget({ structureName: 'Backdraw', roundNumber, roundPosition: 1 });
+  // The first pair of BYEs to close supplies the empty position in the next round.
+  // Keep the exact positions for each order and compare every other result and receipt.
+  const completed = (third: number[], fourth: number[]) => {
+    const state = snapshot();
+    for (const [round, positions] of [
+      [3, third],
+      [4, fourth],
+    ] as const) {
+      const match = state.entities.get('match ' + back(round))!.content;
+      expect(match).toMatchObject({ matchUpStatus: BYE, drawPositions: positions });
+      if ('drawPositions' in match) delete match.drawPositions;
+    }
+    const structures = state.record.events![0].drawDefinitions![0].structures!;
+    const empty = structures.find((s) => s.structureName === 'Backdraw')!;
+    if ('positionAssignments' in empty) {
+      expect(empty.positionAssignments).toHaveLength(7);
+      for (const seat of empty.positionAssignments!) {
+        expect(seat.bye).toBe(true);
+        expect(seat.participantId).toBeUndefined();
+        delete seat.participantId;
+      }
+    }
+    return state.record;
+  };
+  const start = structuredClone(storedRecord());
+  right();
+  left();
+  const fresh = completed([2, 3], [1, 2]);
+  expect(engine.setState(start, false).success).toBe(true);
+  left();
+  const recorder = vi.spyOn(recording, 'recordWholeCall');
+  right();
+  expect(recorder).not.toHaveBeenCalled();
+  expect(stored(main(4, 1)).matchUpStatus).toBe(BYE);
+  expect(stored(findTarget({ structureName: 'Decider', roundNumber: 1, roundPosition: 1 })).matchUpStatus).toBe(
+    DEAD_RUBBER,
+  );
+  const donors = Object.values(stored(main(3, 1)).sideExitProvenance ?? {}).map((r) => r.sourceMatchUpId);
+  expect(donors.sort()).toStrictEqual([main(2, 1), main(2, 2)].sort());
+  expect(completed([3, 4], [1, 3])).toStrictEqual(fresh);
+  enter(main(1, 3), { matchUpStatus: TO_BE_PLAYED });
+  expect(stored(main(4, 1)).matchUpStatus).toBe(TO_BE_PLAYED);
+  expect(stored(findTarget({ structureName: 'Decider', roundNumber: 1, roundPosition: 1 })).matchUpStatus).toBe(
+    TO_BE_PLAYED,
+  );
+});
