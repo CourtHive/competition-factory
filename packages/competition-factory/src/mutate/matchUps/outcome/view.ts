@@ -1820,6 +1820,22 @@ function qualifyingTarget(structure?: Structure, match?: HydratedMatchUp, link?:
   return { round: { structureId: target.structureId, roundNumber: target.roundNumber } };
 }
 
+/**
+ * The matchUp's targets, and whether anything is played on beyond them. Another winner takes the old result back
+ * first, as a clear does, and nobody entered an award which only its exit made.
+ */
+function downstreamTargets(
+  { request, clearingDirection }: BuildViewArgs,
+  { winningSide }: MatchUp,
+  walked: Parameters<typeof getTargetsDownstream>[0],
+) {
+  const asked = getTargetsDownstream({ ...walked, clearing: clearingDirection || isClearOutcome(request) });
+  const own = walked.matchUpId === request.matchUpId;
+  const replaces = own && !!winningSide && !!request.winningSide && winningSide !== request.winningSide;
+  if (!replaces || !asked.activeDownstream) return asked;
+  return { ...asked, activeDownstream: getTargetsDownstream({ ...walked, clearing: true }).activeDownstream };
+}
+
 export function buildOutcomeView(args: BuildViewArgs): OutcomeView {
   const { tournamentRecord, drawDefinition, event, request, policyDefinitions } = args;
   const empty: OutcomeView = {
@@ -1906,8 +1922,7 @@ export function buildOutcomeView(args: BuildViewArgs): OutcomeView {
       : undefined;
 
   // a malformed round link, the matchUp's own or downstream, is an error in v1: § 2 row 21
-  const targets = getTargetsDownstream({
-    clearing: args.clearingDirection || isClearOutcome(request),
+  const targets = downstreamTargets(args, matchUp, {
     matchUpId: matchUpTieId || request.matchUpId,
     inContextDrawMatchUps,
     drawDefinition,
