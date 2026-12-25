@@ -4,6 +4,7 @@ import { takeAdmittedCarry, withPendingCarry, type CarrySource } from './plan/pe
 import { retainedCarriedAwardOps, terminalOccupiedWinnerOps } from './plan/terminalAward';
 import { needsTallyWithdrawal, unadvancedDoubleExit } from './plan/unadvancedDoubleExit';
 import { notesReason, scheduleOps, scheduleReason } from './plan/schedulePlan';
+import { relabelsDoubleExit, relabelledAward } from './plan/relabelDoubleExit';
 import { hasPositionalReceipts } from '@Helpers/drawTopology/feederReceipts';
 import { carriedExitStatus } from '@Helpers/drawTopology/sideExitProvenance';
 import { producedExitOps, producedReason } from './plan/producedConvergence';
@@ -18,7 +19,6 @@ import { settledWinnerReentry } from './plan/settledWinnerReentry';
 import { pendingExitOps, unawardedExit } from './plan/pendingExit';
 import { directedPath, withdrawnClaims } from './plan/withdrawal';
 import { isClearOutcome } from '@Query/matchUp/isClearOutcome';
-import { relabelsDoubleExit } from './plan/relabelDoubleExit';
 import { qualifyingArrival } from './plan/qualifyingArrival';
 import { isAnyExit, isDoubleExit } from '@Validators/isExit';
 import { awardeePlayedOn } from './plan/unchangedExitClaims';
@@ -1346,6 +1346,9 @@ function recordedWhole(args: PlanArgs, plan: OutcomePlan): OutcomePlan {
   if (carry) return carry;
   const replaced = replacedResult(args) ?? clearedResult(args) ?? swappedFeed(args, planOps);
   if (replaced) return replaced;
+  const award = relabelledAward(args);
+  const changed = award && firstResultProgram(args, award, 'local');
+  if (changed) return changed;
   const recorded = args.recordWhole?.();
   if (!recorded) return plan;
   return { ops: writtenProgram(recorded.ops), shape: 'local', recordedResult: recorded.written };
