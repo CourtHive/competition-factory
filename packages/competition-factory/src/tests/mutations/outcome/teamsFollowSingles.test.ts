@@ -144,6 +144,25 @@ describe('teams advance as players do', () => {
       { byes: false, carries: true },
     ],
     [
+      'a win corrected to a walkover carries into the other draw',
+      FEED_IN_CHAMPIONSHIP,
+      [
+        [1, 1, won(1)],
+        [1, 2, won(2)],
+        [1, 1, exit(WALKOVER, 1)],
+      ],
+      { byes: true, carries: true },
+    ],
+    [
+      'a walkover carried onto a match whose player arrived first',
+      COMPASS,
+      [
+        [1, 2, won(1)],
+        [1, 1, exit(DEFAULTED, 2)],
+      ],
+      { byes: false, carries: true },
+    ],
+    [
       'a walkover meets a double walkover',
       COMPASS,
       [
