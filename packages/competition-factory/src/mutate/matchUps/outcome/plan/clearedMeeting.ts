@@ -8,7 +8,13 @@ import type { OutcomeOp } from '../ops';
 
 export function clearedMeeting(args: PlanArgs, removed: OutcomeOp[]) {
   const { view, request } = args;
-  if (view.isTeam || view.line || !isDoubleExit(view.existing.matchUpStatus) || !request.matchUpId) return;
+  if (
+    view.isTeam ||
+    view.line ||
+    (!isDoubleExit(view.existing.matchUpStatus) && !view.existing.winningSide) ||
+    !request.matchUpId
+  )
+    return;
   const prefix: OutcomeOp[] = [
     ...removed,
     {
