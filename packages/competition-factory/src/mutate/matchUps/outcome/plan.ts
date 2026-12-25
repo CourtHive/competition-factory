@@ -18,6 +18,7 @@ import { matchUpsOf } from '@Helpers/drawTopology/structureMembers';
 import { settledWinnerReentry } from './plan/settledWinnerReentry';
 import { pendingExitOps, unawardedExit } from './plan/pendingExit';
 import { directedPath, withdrawnClaims } from './plan/withdrawal';
+import { restoredReservation } from './plan/restoredReservation';
 import { isClearOutcome } from '@Query/matchUp/isClearOutcome';
 import { qualifyingArrival } from './plan/qualifyingArrival';
 import { isAnyExit, isDoubleExit } from '@Validators/isExit';
@@ -1644,7 +1645,12 @@ function clearedResult(args: PlanArgs): OutcomePlan | undefined {
     const steps = clearedMeeting(args, removed);
     return steps && firstResultProgram(args, steps, 'local');
   }
-  if (!view.isTeam) return firstResultProgram(args, removed, 'local', view);
+  if (!view.isTeam) {
+    const cleared = firstResultProgram(args, removed, 'local', view);
+    if (cleared) return cleared;
+    const restored = restoredReservation(args, removed);
+    return restored && firstResultProgram(args, [...removed, ...restored], 'local', view);
+  }
   const lines = withFinishingOrder(clearedLineOps(args, drawDefinition), drawDefinition);
   return firstResultProgram(args, dualDepartures(args, drawDefinition, removed), 'local', view, lines);
 }
