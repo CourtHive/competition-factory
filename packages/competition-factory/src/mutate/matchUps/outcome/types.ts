@@ -222,6 +222,8 @@ export type OutcomeView = {
   };
   /** a TEAM dual's own call: the sides `ensureSideLineUps` writes before its result, present where they change */
   dualSides?: unknown[];
+  /** Surviving lines of a dual whose automatic award is being withdrawn. */
+  reopenedTally?: (target: HydratedMatchUp) => { score: Score; sides?: unknown[]; tieFormat?: unknown } | undefined;
   /** On a direct clear the dual drops a copy of its parent's format. */
   clearsInheritedTieFormat?: true;
   /** a TEAM dual under `enableAutoCalc`: the winner its lines project */

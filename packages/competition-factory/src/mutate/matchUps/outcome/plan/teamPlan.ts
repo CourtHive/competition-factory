@@ -2,6 +2,7 @@ import { matchUpsOf, positionAssignmentsOf, structuresOf } from '@Helpers/drawTo
 import { removeLineUpSubstitutions } from '@Mutate/drawDefinitions/removeLineUpSubstitutions';
 import { firstClassOrExtension } from '@Helpers/extensions/firstClassOrExtension';
 import { linesHoldingResults } from '@Mutate/matchUps/score/clearDualLineResults';
+import { linesHoldResult } from '@Query/matchUp/tieMatchUpScore/linesHoldResult';
 import { ensuredDualSides } from '@Mutate/matchUps/lineUps/ensureSideLineUps';
 import { hasPositionalReceipts } from '@Helpers/drawTopology/feederReceipts';
 import { planWinnerLineUp } from '@Mutate/matchUps/lineUps/planWinnerLineUp';
@@ -355,12 +356,13 @@ export function lineUpCarry({
   line,
   winningSide,
   dual,
+  next = dual.direction?.winner?.matchUpId,
 }: {
+  next?: string;
   line: NonNullable<OutcomeView['line']>;
   winningSide: 1 | 2;
   dual: DualCall;
 }) {
-  const next = dual.direction?.winner?.matchUpId;
   if (!next) return undefined;
   const sides = line.dualRewrite.sidesInContext as { sideNumber?: number; lineUp?: LineUp }[] | undefined;
   const held = sides?.find((side) => side.sideNumber === winningSide)?.lineUp;
@@ -822,6 +824,50 @@ const clearedLineUpOp = (matchUpId: string, sideNumber: number, quiet?: true): O
   announcedAs: 'removeDirectedLoser',
   ...(quiet ? { quiet } : {}),
 });
+
+// A line played by the two teams at the landing still counts when their
+// automatic result is withdrawn. The teams themselves have not changed.
+export function reopenTeamAward(
+  view: OutcomeView,
+  target: HydratedMatchUp,
+  op: Extract<OutcomeOp, { op: 'setMatchUpResult' }>,
+) {
+  if (op.matchUpStatus !== TO_BE_PLAYED) return false;
+  if (linesHoldResult(target.tieMatchUps)) {
+    const tally = view.reopenedTally?.(target);
+    if (!tally) return false;
+    op.matchUpStatus = IN_PROGRESS;
+    op.score = tally.score;
+    op.dualTally = { sides: tally.sides, tieFormat: tally.tieFormat, unreturned: true };
+  } else if (view.drawDefinition) {
+    const sides = reopenedTeamSides(view.drawDefinition, target.matchUpId);
+    if (sides) op.ensuredSides = sides;
+  }
+  return true;
+}
+
+/** Undo the automatic dual's side preparation without discarding either seated team's line-up. */
+function reopenedTeamSides(draw: DrawDefinition, id: string) {
+  const match = storedDual(draw, id);
+  if (match?.roundNumber !== 1 || !match.sides?.some((side) => side.lineUp)) return;
+  return match.sides.map((side) => {
+    if (!('drawPosition' in side) || !('displaySideNumber' in side) || side.displaySideNumber !== side.sideNumber)
+      return side;
+    const { drawPosition: _position, displaySideNumber: _display, ...stored } = side;
+    return stored;
+  });
+}
+
+/** The deciding line now supplies the winner's line-up, unless that team already has one on its next dual. */
+export function confirmedWinnerLineUp(line: NonNullable<OutcomeView['line']>, dual: DualCall, draw: DrawDefinition) {
+  const next = dual.view.targets.winnerMatchUpId;
+  const winningSide = dual.request.winningSide;
+  if (!next || (winningSide !== 1 && winningSide !== 2)) return;
+  const winner = dual.view.targets.sideParticipantIds[winningSide];
+  const seat = indexed(dual.view, next)?.sides?.find((s) => s.participantId === winner);
+  if (!winner || !seat || storedSides(draw, next)?.some((s) => s.sideNumber === seat.sideNumber && s.lineUp)) return;
+  return lineUpCarry({ line, winningSide, dual, next });
+}
 
 /** C26: the carrier has just advanced through a BYE; ensure the landing dual's stored sides. */
 export function carriedByeDualSides(drawDefinition: DrawDefinition, entry: HydratedMatchUp) {

@@ -8,12 +8,12 @@ import { PREDICTED_CALL, predictSettleWork, type SettleSite } from './settleWork
 import { topLevelStructureId } from '@Mutate/notifications/drawNotifications';
 import { unmigratedProvenanceRefusal } from './provenanceWrite';
 import { createWorkingView, type WorkingView } from './overlay';
+import { blockedCorrection, refuseOutcome } from './refusals';
 import { getCapturedClock } from '@Global/state/globalState';
 import { recordWholeCall } from './plan/recordedCall';
 import { replayableEffectScope } from './effectScope';
 import { withCapturedClock } from '@Tools/clock';
 import { planDirection } from './direction';
-import { refuseOutcome } from './refusals';
 import { buildOutcomeView } from './view';
 import { chooseRoute } from './route';
 import { planOutcome } from './plan';
@@ -72,6 +72,11 @@ function planCall(args: BuildViewArgs, view: OutcomeView, teamLedger?: TeamLedge
     const refused = unmigratedProvenanceRefusal(args.matchUpsMap?.drawMatchUps.find((m) => m.matchUpId === matchUpId));
     if (refused) return { refused };
   }
+  const dual = dualCallFor(route, args, view);
+  // The line has no loser link of its own. Check the projected dual before
+  // planning either write, including a call that would otherwise record.
+  if (view.line?.relabelsDualExit && dual?.view.correctionKindBlockedBy)
+    return { refused: toResult(blockedCorrection(dual.request, dual.view), args) };
   const allowed = planOutcome({
     settles: carrySettles(args, view),
     recordDraws: args.recordDraws,
@@ -92,7 +97,7 @@ function planCall(args: BuildViewArgs, view: OutcomeView, teamLedger?: TeamLedge
         teamStamps ?? (teamLedger && stampedIn(args.drawDefinition, teamLedger.stamps)),
         (refusal) => (refusedOnCopy = refusal),
       ),
-    dual: dualCallFor(route, args, view),
+    dual,
     request: planned,
     write: plan,
     direction,

@@ -12,6 +12,14 @@ import engine from '@Engines/syncEngine';
 import { setClock } from '@Tools/clock';
 
 // constants and types
+import { MODIFY_DRAW_DEFINITION, MODIFY_MATCHUP } from '@Constants/topicConstants';
+import { CANNOT_CHANGE_OUTCOME } from '@Constants/errorConditionConstants';
+import { POLICY_TYPE_SCORING } from '@Constants/policyConstants';
+import { CLEAR_SCORE } from '@Constants/matchUpActionConstants';
+import type { MatchUpOutcome } from '@Types/factoryTypes';
+import type { MockDrawProfile } from '@Types/mocksTypes';
+import { SINGLES } from '@Constants/matchUpTypes';
+import { TEAM } from '@Constants/eventConstants';
 import {
   COMPLETED,
   DEFAULTED,
@@ -21,13 +29,6 @@ import {
   TO_BE_PLAYED,
   WALKOVER,
 } from '@Constants/matchUpStatusConstants';
-import { MODIFY_DRAW_DEFINITION, MODIFY_MATCHUP } from '@Constants/topicConstants';
-import { POLICY_TYPE_SCORING } from '@Constants/policyConstants';
-import { CLEAR_SCORE } from '@Constants/matchUpActionConstants';
-import type { MatchUpOutcome } from '@Types/factoryTypes';
-import type { MockDrawProfile } from '@Types/mocksTypes';
-import { SINGLES } from '@Constants/matchUpTypes';
-import { TEAM } from '@Constants/eventConstants';
 import {
   COMPASS,
   FEED_IN_CHAMPIONSHIP,
@@ -210,6 +211,43 @@ it('withdraws one of two automatic walkovers without losing the other team’s e
   expect(stored(defined(pending.winnerMatchUpId)).matchUpStatus).toBe(TO_BE_PLAYED);
 });
 
+describe.each([COMPASS, OLYMPIC, FIRST_ROUND_LOSER_CONSOLATION, FEED_IN_CHAMPIONSHIP] as const)(
+  'a pending TEAM exit in %s',
+  (drawType) => {
+    it.each(['dual', 'deciding line'])('ends when the %s confirms the winner by play', (which) => {
+      setClock(frozenInstant);
+      prepare(drawType, true);
+      expect(generateAndAttachLineUps(engine, { drawId, useDefaultEventRanking: true }).success).toBe(true);
+      const source = opening(1);
+      const landing = defined(source.loserMatchUpId);
+      const [first, second] = defined(source.tieMatchUps);
+      const line = which === 'deciding line';
+      const initial = structuredClone(storedRecord());
+      const finish = () => {
+        if (line) write(first.matchUpId, played);
+        const result = engine.setMatchUpStatus({
+          drawId,
+          matchUpId: line ? second.matchUpId : source.matchUpId,
+          outcome: line ? structuredClone(played) : { winningSide: 1 },
+        });
+        expect(result.success, JSON.stringify(result.error)).toBe(true);
+      };
+      finish();
+      const fresh = snapshot();
+      expect(engine.setState(initial, false).success).toBe(true);
+      write(source.matchUpId, walkover);
+      expect(stored(landing).matchUpStatus).toBe(WALKOVER);
+      expect(stored(landing).winningSide).toBeUndefined();
+      const whole = vi.spyOn(recording, 'recordWholeCall');
+      finish();
+      expect(whole).not.toHaveBeenCalled();
+      expect(stored(landing).matchUpStatus).toBe(TO_BE_PLAYED);
+      expect(stored(landing).sideExitProvenance).toBeUndefined();
+      expectRestored(fresh);
+    });
+  },
+);
+
 describe.each([COMPASS, OLYMPIC] as const)('a team crosses two loser links in %s', (drawType) => {
   beforeEach(() => setClock(frozenInstant));
 
@@ -262,7 +300,139 @@ describe.each([COMPASS, OLYMPIC] as const)('a team crosses two loser links in %s
     else expect(landing()).toStrictEqual({ sideNumber: 2 });
   });
 
+  it('retallies an independent West line when its award is withdrawn', () => {
+    const { origin, dual, first, second } = carry(drawType, 'deciding line');
+    const west = receiver().matchUpId;
+    const rubber = defined(receiver().tieMatchUps?.[0]).matchUpId;
+    write(origin, { winningSide: 1 });
+    const initial = structuredClone(storedRecord());
+    write(first, played);
+    write(second, played);
+    write(rubber, walkover);
+    const fresh = snapshot();
+
+    expect(engine.setState(initial, false).success).toBe(true);
+    write(dual, walkover);
+    write(first, played);
+    write(rubber, walkover);
+    expect(stored(west).matchUpStatus).toBe(WALKOVER);
+    const recorder = vi.spyOn(recording, 'recordWholeCall');
+    write(second, played);
+    expect(recorder).not.toHaveBeenCalled();
+    expect(stored(west).matchUpStatus).toBe(IN_PROGRESS);
+    expect(stored(west).score?.scoreStringSide1).toBe('1-0');
+    expect(stored(west).winningSide).toBeUndefined();
+    expectRestored(fresh);
+  });
+
+  it('keeps a later East default and withdraws only the West award', () => {
+    const { origin, dual } = carry(drawType, 'dual');
+    const next = defined(opening(2).winnerMatchUpId);
+    write(origin, { winningSide: 1 });
+    const initial = structuredClone(storedRecord());
+    const later: MatchUpOutcome = { winningSide: 1, matchUpStatus: DEFAULTED };
+    write(dual, { winningSide: 1 });
+    write(next, later);
+    const fresh = snapshot();
+
+    expect(engine.setState(initial, false).success).toBe(true);
+    write(dual, walkover);
+    write(next, later);
+    const recorder = vi.spyOn(recording, 'recordWholeCall');
+    write(dual, { winningSide: 1 });
+    expect(recorder).not.toHaveBeenCalled();
+    expect(stored(next).matchUpStatus).toBe(DEFAULTED);
+    expect(receiver().matchUpStatus).toBe(TO_BE_PLAYED);
+    expectRestored(fresh);
+  });
+
+  it('withdraws an automatic West award without creating team line-ups', () => {
+    const { origin, dual } = carry(drawType, 'dual');
+    const initial = structuredClone(storedRecord());
+    write(origin, { winningSide: 1 });
+    write(dual, { winningSide: 1 });
+    const fresh = snapshot();
+
+    expect(engine.setState(initial, false).success).toBe(true);
+    write(dual, walkover);
+    write(origin, { winningSide: 1 });
+    expect(receiver().winningSide).toBe(1);
+    const recorder = vi.spyOn(recording, 'recordWholeCall');
+    write(dual, { winningSide: 1, matchUpStatus: COMPLETED });
+    expect(recorder).not.toHaveBeenCalled();
+    expectRestored(fresh);
+  });
+
   describe.each(['dual', 'deciding line'])('entered by the %s', (which) => {
+    describe.each([WALKOVER, DEFAULTED] as const)('correcting an East %s', (matchUpStatus) => {
+      it.each([true, false, undefined])('withdraws the West award with propagation %s', (flag) => {
+        const { origin, dual, first, id, line, south } = carry(drawType, which);
+        expect(generateAndAttachLineUps(engine, { drawId, useDefaultEventRanking: true }).success).toBe(true);
+        const initial = structuredClone(storedRecord());
+        const finish = () => {
+          const result = engine.setMatchUpStatus({
+            drawId,
+            matchUpId: id,
+            outcome: line ? structuredClone(played) : { winningSide: 1 },
+            ...(flag === undefined ? {} : { propagateExitStatus: flag }),
+          });
+          expect(result.success, JSON.stringify(result.error)).toBe(true);
+        };
+        // Only standing results in the reference draw, with the very same teams.
+        if (line) write(first, played);
+        write(origin, { winningSide: 1 });
+        finish();
+        const fresh = snapshot();
+
+        expect(engine.setState(structuredClone(initial), false).success).toBe(true);
+        write(dual, { matchUpStatus, winningSide: 1 });
+        if (line) write(first, played);
+        write(origin, { winningSide: 1 });
+        expect(receiver().winningSide).toBe(1);
+        expect(south().matchUpStatus).toBe(matchUpStatus);
+        const west = structuredClone(receiver().sides?.map((side) => side.lineUp));
+        const whole = vi.spyOn(recording, 'recordWholeCall');
+        finish();
+        expect(whole).not.toHaveBeenCalled();
+        expect(stored(dual).matchUpStatus).toBe(COMPLETED);
+        expect(receiver().matchUpStatus).toBe(TO_BE_PLAYED);
+        expect(receiver().sides?.map((side) => side.lineUp)).toStrictEqual(west);
+        expect(south().sideExitProvenance).toBeUndefined();
+        expectRestored(fresh);
+      });
+    });
+
+    it('refuses before changing the line or dual once the West final has been played', () => {
+      const { origin, dual, first, id, line } = carry(drawType, which);
+      write(dual, walkover);
+      if (line) write(first, played);
+      for (const opener of [origin, opening(3).matchUpId, opening(4).matchUpId]) write(opener, { winningSide: 1 });
+      const blockingMatchUpId = receiver().matchUpId;
+      const final = defined(receiver().winnerMatchUpId);
+      const other = stored(defined(opening(3).loserMatchUpId));
+      write(other.matchUpId, { winningSide: 1 });
+      write(final, { winningSide: 1 });
+      const before = structuredClone(storedRecord());
+      const whole = vi.spyOn(recording, 'recordWholeCall');
+      const notify = vi.fn();
+      setSubscriptions({ subscriptions: { [MODIFY_MATCHUP]: notify, [MODIFY_DRAW_DEFINITION]: notify } });
+      try {
+        const result = engine.setMatchUpStatus({
+          drawId,
+          matchUpId: id,
+          outcome: line ? structuredClone(played) : { winningSide: 1 },
+          propagateExitStatus: false,
+        });
+        expect(result.error).toEqual(CANNOT_CHANGE_OUTCOME);
+        expect(result.context).toMatchObject({ blockingMatchUpId });
+        expect(whole).not.toHaveBeenCalled();
+        expect(notify).not.toHaveBeenCalled();
+        expect(storedRecord()).toStrictEqual(before);
+      } finally {
+        setSubscriptions({ subscriptions: {} });
+      }
+    });
+
     it.each([WALKOVER, DEFAULTED] as const)('sends the team that lost West to South with its %s', (matchUpStatus) => {
       const { origin, dual, first, second, south } = carry(drawType, which);
       expect(generateAndAttachLineUps(engine, { drawId, useDefaultEventRanking: true }).success).toBe(true);

@@ -13,7 +13,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 // constants
 import { CONSOLATION, FEED_IN_CHAMPIONSHIP, SINGLE_ELIMINATION } from '@Constants/drawDefinitionConstants';
-import { CANNOT_CHANGE_WINNING_SIDE } from '@Constants/errorConditionConstants';
+import { CANNOT_CHANGE_OUTCOME, CANNOT_CHANGE_WINNING_SIDE } from '@Constants/errorConditionConstants';
 import { POLICY_TYPE_SCORING } from '@Constants/policyConstants';
 import { TEAM_MATCHUP } from '@Constants/matchUpTypes';
 import { TEAM_EVENT } from '@Constants/eventConstants';
@@ -300,7 +300,11 @@ describe("a line whose tally relabels its dual's carried exit settles the carry"
     { state: 'pending', propagate: false, name: 'a pending default ends with propagation off on the deciding line' },
     { state: 'pending', propagate: undefined, name: 'a pending default ends when the deciding line omits propagation' },
     { state: 'awarded', propagate: false, name: 'an unplayed advance is released when the lines decide the dual' },
-    { state: 'played on', propagate: undefined, name: 'an award stands once the opponent has played on' },
+    {
+      state: 'played on',
+      propagate: undefined,
+      name: 'a line cannot withdraw an award once the opponent has played on',
+    },
   ])('$name', ({ state, propagate }) => {
     const {
       eventIds: [eventId],
@@ -369,15 +373,19 @@ describe("a line whose tally relabels its dual's carried exit settles the carry"
     }
 
     const flags = propagate === undefined ? {} : { propagateExitStatus: propagate };
+    const before = structuredClone(storedRecord());
     const result = playedNatively(() => set(doubles.matchUpId, { winningSide: 1 }, flags));
-    expect(result.success, JSON.stringify(result.error)).toEqual(true);
-    expect([find(dual.matchUpId).matchUpStatus, find(dual.matchUpId).winningSide]).toEqual([COMPLETED, 1]);
     if (state === 'played on') {
+      expect(result.error).toEqual(CANNOT_CHANGE_OUTCOME);
+      expect(result.context).toMatchObject({ blockingMatchUpId: carriedId });
+      expect(storedRecord()).toStrictEqual(before);
       expect(find(carriedId).matchUpStatus).toBe(DEFAULTED);
       expect(find(carriedId).winningSide).toBeTruthy();
       expect(advance().matchUpStatus).toBe(IN_PROGRESS);
       expect(advance().drawPositions.filter(Boolean)).toHaveLength(2);
     } else {
+      expect(result.success, JSON.stringify(result.error)).toEqual(true);
+      expect([find(dual.matchUpId).matchUpStatus, find(dual.matchUpId).winningSide]).toEqual([COMPLETED, 1]);
       expect([find(carriedId).matchUpStatus, find(carriedId).winningSide]).toEqual([TO_BE_PLAYED, undefined]);
       expect(find(carriedId).sideExitProvenance).toBeUndefined();
       expect(advance().drawPositions.filter(Boolean)).toEqual(reserved);
