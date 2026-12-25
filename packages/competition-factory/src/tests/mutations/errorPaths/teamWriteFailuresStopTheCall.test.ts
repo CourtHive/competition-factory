@@ -8,7 +8,7 @@ import mocksEngine from '@Assemblies/engines/mock';
 
 // constants
 import { FIRST_MATCH_LOSER_CONSOLATION, SINGLE_ELIMINATION } from '@Constants/drawDefinitionConstants';
-import { DOUBLE_WALKOVER } from '@Constants/matchUpStatusConstants';
+import { DOUBLE_DEFAULT } from '@Constants/matchUpStatusConstants';
 import { TEAM } from '@Constants/eventConstants';
 
 const { DOMINANT_DUO } = tieFormatConstants;
@@ -57,10 +57,21 @@ const matchUps = (drawId: string): any[] =>
   tournamentEngine.allDrawMatchUps({ drawId, inContext: true }).matchUps ?? [];
 
 /** A TEAM draw whose first dual is decided by its lines; returns the dual's first line. */
-function decidedDual(drawType: string) {
+/** A dual won by its first side on every line. Counted in sets, its tally still reads the score of a defaulted line. */
+function decidedDual(drawType: string, countsSets = false) {
+  const resolved = resolveTieFormat(DOMINANT_DUO);
+  const collectionDefinitions = resolved?.collectionDefinitions.map(({ matchUpValue, ...rest }) => ({
+    ...rest,
+    ...(countsSets ? { setValue: 1 } : { matchUpValue }),
+  }));
+  const tieFormat = {
+    ...resolved,
+    collectionDefinitions,
+    ...(countsSets && { winCriteria: { aggregateValue: true } }),
+  };
   const drawId = 'team-write-failure';
   mocksEngine.generateTournamentRecord({
-    drawProfiles: [{ drawId, drawType, drawSize: 8, eventType: TEAM, tieFormat: resolveTieFormat(DOMINANT_DUO) }],
+    drawProfiles: [{ drawId, drawType, drawSize: 8, eventType: TEAM, tieFormat }],
     nonRandom: 300001,
     setState: true,
   });
@@ -68,9 +79,11 @@ function decidedDual(drawType: string) {
   const dual = matchUps(drawId).find((m) => !m.collectionId && m.roundNumber === 1 && m.roundPosition === 1);
   const lines = matchUps(drawId).filter((m) => m.matchUpTieId === dual.matchUpId);
   for (const line of lines) {
+    const scoreString = line.matchUpFormat.startsWith('SET3') ? '6-1 6-1' : '8-1';
+    const { outcome } = mocksEngine.generateOutcomeFromScoreString({ scoreString, winningSide: 1 });
     const decided = tournamentEngine.setMatchUpStatus({
+      outcome: countsSets ? outcome : { winningSide: 1 },
       matchUpId: line.matchUpId,
-      outcome: { winningSide: 1 },
       drawId,
     });
     expect(decided.success).toBe(true);
@@ -105,9 +118,9 @@ it('a failed retally while a corrected line is removed ends the correction', () 
 it.each([FIRST_MATCH_LOSER_CONSOLATION, SINGLE_ELIMINATION])(
   '%s: a failed line status write is not followed by a retally of its dual',
   (drawType) => {
-    const { drawId, matchUpId } = decidedDual(drawType);
+    const { drawId, matchUpId } = decidedDual(drawType, true);
     refusedOnce('scoreModification', () =>
-      tournamentEngine.setMatchUpStatus({ matchUpId, outcome: { matchUpStatus: DOUBLE_WALKOVER }, drawId }),
+      tournamentEngine.setMatchUpStatus({ matchUpId, outcome: { matchUpStatus: DOUBLE_DEFAULT }, drawId }),
     );
   },
 );

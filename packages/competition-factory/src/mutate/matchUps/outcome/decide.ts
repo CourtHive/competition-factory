@@ -243,8 +243,9 @@ function dualCallFor(route: Route | undefined, args: BuildViewArgs, view: Outcom
   const replacing = line?.projectedWinningSide && (line.dualWinningSide || isDoubleExit(line.dualMatchUpStatus));
   if (route === 'winner' || (replacing && (route === 'remove-directed' || route === 'clear-score')))
     return decidedDualCall(args, view);
-  if (route === 'line-score' || (route === 'remove-directed' && view.line?.dualLineDecided))
-    return undecidedDualCall(args, view);
+  // A line removed, left unfinished or given a double exit can take back the decision the lines had made.
+  const takesBack = route === 'remove-directed' || route === 'only-score' || route === 'apply-values';
+  if (route === 'line-score' || (takesBack && line?.dualLineDecided)) return undecidedDualCall(args, view);
   return undefined;
 }
 

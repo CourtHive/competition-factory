@@ -1426,11 +1426,25 @@ function undecidingLineOps(args: PlanArgs & { dual: DualCall; drawDefinition: Dr
   return {
     ops: [
       ...dualOps.filter((op) => !ownsDual(op)),
-      ...resultOps(lineRequest, write, request.matchUpId as string),
+      ...lineResultOps(lineRequest, write, request.matchUpId as string),
       ...dualOps.filter(ownsDual),
     ],
     shape: dualPlan.shape,
   };
+}
+
+// A line that becomes an unscored exit drops its old score, and leaves no blank one.
+function dropsLineScore(op: OutcomeOp) {
+  if (op.op !== 'setMatchUpResult' || !op.resetsScore || !isAnyExit(op.matchUpStatus)) return;
+  delete op.resetsScore;
+  delete op.score;
+  op.initializesScore = true;
+}
+
+function lineResultOps(...args: Parameters<typeof resultOps>): OutcomeOp[] {
+  const ops = resultOps(...args);
+  dropsLineScore(ops[0]);
+  return ops;
 }
 
 // A played result sends the very same team to the loser seat. The first
@@ -1619,7 +1633,7 @@ function decidingLineOps(args: PlanArgs & { dual: DualCall; drawDefinition: Draw
     });
   }
   ops.push(...settled);
-  return { ops: [...resultOps(request, write, request.matchUpId as string), ...ops], shape: dualPlan.shape };
+  return { ops: [...lineResultOps(request, write, request.matchUpId as string), ...ops], shape: dualPlan.shape };
 }
 
 /**
@@ -2001,12 +2015,7 @@ function ownResultOps(args: PlanArgs, write: MatchUpWrite, matchUpId: string, ar
   );
   const result = ops[0];
   lineResult(result, view.line);
-  // A line that becomes an unscored exit drops its old score, and leaves no blank one.
-  if (view.line && result.op === 'setMatchUpResult' && result.resetsScore && isAnyExit(result.matchUpStatus)) {
-    delete result.resetsScore;
-    delete result.score;
-    result.initializesScore = true;
-  }
+  if (view.line) dropsLineScore(result);
   if (result.op === 'setMatchUpResult' && view.clearsInheritedTieFormat) result.clearsInheritedTieFormat = true;
   if (
     result.op === 'setMatchUpResult' &&
