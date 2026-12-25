@@ -81,9 +81,8 @@ export function lineExitReason(view: OutcomeView, write?: MatchUpWrite): Abstain
  * line cleared, or its result corrected, is planned where its dual's winner does not change and the dual still holds a
  * line's result: the line rewritten, the dual's tally re-read (it directs nothing: `removalReason` is not asked, nor is
  * it a re-entered or changed winner). A line that un-decides its dual (`line-score`) is planned with the dual's own
- * removal (`undecidingLineOps`). Stay v1's: a removal or correction that un-decides its dual by its own route, a removal
- * that leaves the dual holding no result (`updateTieMatchUpScore` removes its score and an inherited tieFormat), a
- * REPORTED score. A line in a round robin takes its dual's group tally (`groupTally`), and one that
+ * removal (`undecidingLineOps`). A REPORTED score stays on its existing path.
+ * A line in a round robin takes its dual's group tally (`groupTally`), and one that
  * ends level there is planned as any other line's result (`entersDrawnResult`).
  */
 export function teamReason({
@@ -133,8 +132,9 @@ export function teamReason({
   // a round robin's group tally is re-read from the dual the line writes (`groupTally`, the group read off the dual)
   if (view.draw.tallied && !view.group) return 'team';
   // A winner entered directly on the dual stands until the lines decide.
-  // A changed winner needs a new direction, beyond a tally alone.
-  if ((removing || correcting) && line.projectedWinningSide !== line.dualWinningSide) return 'team';
+  // A reversal needs the dual's own withdrawal, beyond a tally alone.
+  if ((removing || correcting) && line.projectedWinningSide !== line.dualWinningSide && dual?.route !== REMOVE_DIRECTED)
+    return 'team';
   // a line's double exit names no winner, so it is never routed `line-score` (`only-score`): on a dual decided by its
   // own call, whose lines project no winner, v1 takes the dual's winner back out of the next dual before it writes the
   // line (`attemptToSetMatchUpStatus`'s `scoreModification`, `removeDirectedParticipants`). Where the dual directed

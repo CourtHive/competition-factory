@@ -235,10 +235,12 @@ function refreshCompetition({ matchUpsMap, request, tournamentRecord, drawDefini
     processCompetitionMatchUp({ tournamentRecord, drawDefinition, matchUp, event });
 }
 
-/** the dual's own call a line's result makes: deciding it (`winner`), or un-deciding it (`line-score`) */
+/** A line can decide its dual, or withdraw a direction its earlier tally earned. */
 function dualCallFor(route: Route | undefined, args: BuildViewArgs, view: OutcomeView): DualCall | undefined {
   if (route === 'winner') return decidedDualCall(args, view);
-  return route === 'line-score' ? undecidedDualCall(args, view) : undefined;
+  if (route === 'line-score' || (route === 'remove-directed' && view.line?.dualLineDecided))
+    return undecidedDualCall(args, view);
+  return undefined;
 }
 
 /**
@@ -250,15 +252,20 @@ function dualCallFor(route: Route | undefined, args: BuildViewArgs, view: Outcom
 function undecidedDualCall(args: BuildViewArgs, view: OutcomeView): DualCall | undefined {
   const line = view.line;
   if (!line || line.autoCalcDisabled || !line.dualWinningSide || line.projectedWinningSide) return undefined;
+  // A saved match with positions from both sides of the same feeder
+  // needs the existing placement repair before a line can withdraw it.
+  if (args.matchUpsMap?.drawMatchUps.some((m) => (m.drawPositions?.length ?? 0) > 2)) return undefined;
   const request: OutcomeRequest = {
     flags: { ...args.request.flags, enableAutoCalc: false },
     matchUpId: line.dualMatchUpId,
-    // no status: v1 takes the dual's direction back as a removal (`removeDirectedParticipants`), then its tally writes
-    // the status (`undecidingLineOps`)
-    score: line.projectedScore,
+    // Withdraw the direction with the surviving tally. Clearing the last result also removes its inherited format.
+    ...(line.dualRewrite.clearsInitialScore && !args.request.winningSide
+      ? { matchUpStatus: TO_BE_PLAYED }
+      : { score: line.projectedScore }),
   };
   const dualView = buildOutcomeView({
     ...args,
+    clearingDirection: args.request.matchUpStatus === TO_BE_PLAYED,
     request,
     inContextDrawMatchUps: view.inContextDrawMatchUps,
     structural: view.structural,

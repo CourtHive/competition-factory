@@ -952,8 +952,11 @@ function redirectedClaims(
 
 function clearDirectedDual(args: PlanArgs, reason: AbstainReason): OutcomePlan | undefined {
   const { drawDefinition, view, route } = args;
-  if (reason !== 'cascade' || route !== REMOVE_DIRECTED || !drawDefinition || !linkedRemoval(args)) return;
-  const removed = withdrawnClaims(args, LINKED_CLEAR);
+  if (reason !== 'cascade' || route !== REMOVE_DIRECTED || !drawDefinition || !args.write) return;
+  // The seats are withdrawn as on a clear, even when other lines leave the dual in progress.
+  const withdrawal: PlanArgs = args.asDual ? { ...args, write: { ...args.write, matchUpStatus: TO_BE_PLAYED } } : args;
+  if (!linkedRemoval(withdrawal)) return;
+  const removed = withdrawnClaims(withdrawal, LINKED_CLEAR);
   if (!removed?.length) return;
   const lines = withFinishingOrder(clearedLineOps(args, drawDefinition), drawDefinition);
   return firstResultProgram(args, dualDepartures(args, drawDefinition, removed), 'local', view, lines);
@@ -1221,8 +1224,9 @@ export function planOutcome(args: PlanArgs): OutcomePlan {
     args.route === RESULT_TO_DOUBLE_EXIT
       ? resultToDoubleExit(args)
       : (repeatExit(args) ?? changedPath(args) ?? enteredPlan(args));
-  // a TEAM line's result numbers it in its collection's finishing order (a deciding line's dual is planned in its plan)
-  const ordered = !plan.ops || args.asDual ? plan : { ...plan, ops: withFinishingOrder(plan.ops, args.drawDefinition) };
+  // The outer line owns both finishing order and whole-call recording.
+  if (args.asDual) return carriedWhole(args, plan);
+  const ordered = plan.ops ? { ...plan, ops: withFinishingOrder(plan.ops, args.drawDefinition) } : plan;
   return wholeCarry(args, ordered);
 }
 
@@ -1267,7 +1271,6 @@ const RECORDED_WHOLE = new Set<AbstainReason>([
  * line's plan.
  */
 function recordedWhole(args: PlanArgs, plan: OutcomePlan): OutcomePlan {
-  if (args.asDual) return plan;
   // a refused call has no route: the refusal is its answer, and v1 on a copy would only return the same error
   if (!args.route) return plan;
   // planned ops that settle clean are the call's plan; the fold that asks is the one `finalizePlan` then takes
@@ -1349,7 +1352,7 @@ function lineDualPlan(
         : matchUp,
     ),
   };
-  const dualPlan = planOps({
+  const nested: PlanArgs = {
     clockFree: args.clockFree,
     tournamentRecord: args.tournamentRecord,
     direction: dual.direction,
@@ -1360,7 +1363,9 @@ function lineDualPlan(
     view: group ? { ...dual.view, group } : dual.view,
     drawDefinition,
     asDual: true,
-  });
+  };
+  const plan = planOps(nested);
+  const dualPlan = plan.abstain === 'cascade' ? (clearDirectedDual(nested, plan.abstain) ?? plan) : plan;
   if (!dualPlan.ops) return dualPlan;
   const ops = dualPlan.ops.map((op): OutcomeOp => {
     if (op.op !== 'setMatchUpResult' || op.matchUpId !== line.dualMatchUpId) return op;
@@ -1400,7 +1405,7 @@ function undecidingLineOps(args: PlanArgs & { dual: DualCall; drawDefinition: Dr
           ...op,
           // the status is the tally's (`updateTieMatchUpScore`), not the removal's: a dual holding a line's result is in
           // progress though its score reads 0-0 (a doubles line that does not yet win its collection's point)
-          ...(line.projectedStatus ? { matchUpStatus: line.projectedStatus } : {}),
+          ...(line.projectedStatus && !op.clearsResult ? { matchUpStatus: line.projectedStatus } : {}),
           dualTally: { ...op.dualTally, unreturned: true },
         }
       : op,
@@ -1408,13 +1413,17 @@ function undecidingLineOps(args: PlanArgs & { dual: DualCall; drawDefinition: Dr
 
   // v1 takes the dual's direction back first (`removeDirectedParticipants`, through the line), then writes the line and
   // the dual: the next dual is announced before them
+  // A line cleared by removing its winner may carry only the empty score strings.
+  // Its resolved TO_BE_PLAYED status makes this the same clear as an explicit reset.
+  const cleared = args.route === REMOVE_DIRECTED && write.matchUpStatus === TO_BE_PLAYED && !request.matchUpStatus;
+  const lineRequest = cleared ? { ...request, matchUpStatus: write.matchUpStatus } : request;
   const ownsDual = (op: OutcomeOp) =>
     (op.op === 'setMatchUpResult' && op.matchUpId === line.dualMatchUpId) ||
     (op.op === 'stampUpdatedAt' && op.entity === 'matchUp' && op.id === line.dualMatchUpId);
   return {
     ops: [
       ...dualOps.filter((op) => !ownsDual(op)),
-      ...resultOps(request, write, request.matchUpId as string),
+      ...resultOps(lineRequest, write, request.matchUpId as string),
       ...dualOps.filter(ownsDual),
     ],
     shape: dualPlan.shape,
@@ -1461,7 +1470,7 @@ function lineEndingCarry(args: PlanArgs, drawDefinition: DrawDefinition): Outcom
 
 /** a line's result that makes its dual's own call: deciding it, or un-deciding it (`line-score`) */
 function lineDualOps(args: PlanArgs & { dual: DualCall; drawDefinition: DrawDefinition }): OutcomePlan {
-  return args.route === LINE_SCORE ? undecidingLineOps(args) : decidingLineOps(args);
+  return args.dual.route === REMOVE_DIRECTED ? undecidingLineOps(args) : decidingLineOps(args);
 }
 
 /** takes the dual plan's Decider settle (`deciderSettleOps`, its last ops) out of `ops`, to be written after the line-ups */
