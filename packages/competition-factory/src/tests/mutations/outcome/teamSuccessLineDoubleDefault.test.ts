@@ -64,15 +64,15 @@ describe.each(['DOUBLE_DEFAULT', 'DOUBLE_WALKOVER'] as const)('%s', (matchUpStat
         expect(result.success).toBe(true);
         expect(line().matchUpStatus).toBe(matchUpStatus);
         expect(line().winningSide).toBeUndefined();
-        if (matchUpStatus === 'DOUBLE_WALKOVER' && lineIndex === 0) {
-          expect(originalScore).toBeUndefined();
+        if (matchUpStatus === 'DOUBLE_WALKOVER') {
+          if (lineIndex === 0) expect(originalScore).toBeUndefined();
           expect(line()).not.toHaveProperty('score');
           const raw = matchUpsOf(storedRecord().events![0].drawDefinitions![0].structures![0])!
             .flatMap((m) => m.tieMatchUps ?? [])
             .find((m) => m.matchUpId === lineId)!;
           expect(Object.hasOwn(raw, 'score')).toBe(false);
         } else {
-          expect(line().score).toEqual(matchUpStatus === 'DOUBLE_DEFAULT' ? originalScore : {});
+          expect(line().score).toEqual(originalScore);
         }
         expect(firstDual()).toMatchObject({ matchUpStatus: 'WALKOVER', winningSide: 2 });
       }
