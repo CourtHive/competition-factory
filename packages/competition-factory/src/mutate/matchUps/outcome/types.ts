@@ -215,6 +215,8 @@ export type OutcomeView = {
       clearsTieFormatId?: true;
       /** The initial tally with the line cleared removes its old aggregate score before the final tally. */
       clearsInitialScore?: true;
+      /** the dual holds a copy of the tieFormat it would inherit; an unplayed dual keeps none */
+      inheritsTieFormat?: true;
       scoreReported: boolean;
       /** Source sides held when directWinner and directLoser plan the team's line-up carry. */
       sidesInContext?: unknown[];

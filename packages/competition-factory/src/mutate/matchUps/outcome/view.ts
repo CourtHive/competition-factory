@@ -2512,6 +2512,9 @@ function dualRewrite({
     ...(same(tieFormat, stored.tieFormat) ? {} : { tieFormat }),
     sidesInContext: dualMatchUp.sides,
     scoreReported,
+    ...(inheritsTieFormat({ matchUp: stored, drawDefinition, structure, event }) && {
+      inheritsTieFormat: true as const,
+    }),
   };
 }
 
