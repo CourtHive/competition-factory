@@ -443,13 +443,23 @@ export function loserLineUpCarry({
 }) {
   const loser = dual.direction?.loser;
   if (!loser?.arrives) return undefined;
-  // as the losing side held it before the line's write; holding none, v1 carries nothing, and the sides the loser's
-  // assignment wrote stand (`updateSideLineUp`, from the draw's line-ups): v1's
+  // Read the losing side before the deciding line rewrites the dual.
   const sides = line.dualRewrite.sidesInContext as { sideNumber?: number; lineUp?: LineUp }[] | undefined;
   const held = sides?.find((side) => side.sideNumber === 3 - winningSide)?.lineUp;
-  // The waiting award already assigns both sides. Without a source
-  // line-up the assignment stands and there is no substitution to carry.
-  if (held === undefined && producedLoserArrival(dual.view, loser)) return undefined;
+  if (held === undefined) {
+    // A waiting award already assigns both sides. Otherwise a team with no line-up
+    // needs only the assignment, preserving any line-up already on its landing side.
+    if (producedLoserArrival(dual.view, loser)) return undefined;
+    const { drawDefinition, targets } = dual.view;
+    const position = targets.loserTargetDrawPosition;
+    if (!drawDefinition || !position) return false;
+    const target = indexed(dual.view, loser.matchUpId);
+    const [assignment] = seatedLineUp(drawDefinition, target, position, loser.participantId);
+    if (assignment?.op !== 'setSideLineUp' || assignment.announcedAs !== 'updateSidLineUp' || assignment.lineUp)
+      return false;
+    const side = storedSides(drawDefinition, loser.matchUpId)?.find((s) => s.sideNumber === assignment.sideNumber);
+    return side?.lineUp ? undefined : assignment;
+  }
   if (!Array.isArray(held)) return false;
   const inContext = dual.view.inContextDrawMatchUps;
   const source = inContext?.find((matchUp) => matchUp.matchUpId === line.dualMatchUpId)?.roundPosition;

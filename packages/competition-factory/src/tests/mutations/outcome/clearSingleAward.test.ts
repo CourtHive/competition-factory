@@ -12,7 +12,15 @@ import engine from '@Engines/syncEngine';
 import { setClock } from '@Tools/clock';
 
 // constants and types
-import { COMPLETED, DEFAULTED, IN_PROGRESS, RETIRED, TO_BE_PLAYED, WALKOVER } from '@Constants/matchUpStatusConstants';
+import {
+  COMPLETED,
+  DEFAULTED,
+  DOUBLE_WALKOVER,
+  IN_PROGRESS,
+  RETIRED,
+  TO_BE_PLAYED,
+  WALKOVER,
+} from '@Constants/matchUpStatusConstants';
 import { MODIFY_DRAW_DEFINITION, MODIFY_MATCHUP } from '@Constants/topicConstants';
 import { POLICY_TYPE_SCORING } from '@Constants/policyConstants';
 import { CLEAR_SCORE } from '@Constants/matchUpActionConstants';
@@ -53,7 +61,7 @@ const exits: { exit: MatchUpOutcome; pending: string; carry: boolean }[] = [
   { exit: retirement, pending: WALKOVER, carry: true },
 ];
 
-function prepare(drawType: MockDrawProfile['drawType'], team = false, drawSize = 8) {
+function prepare(drawType: MockDrawProfile['drawType'], team = false, drawSize = 8, participantsCount?: number) {
   const tieFormat: MockDrawProfile['tieFormat'] = {
     winCriteria: { valueGoal: 2 },
     collectionDefinitions: [
@@ -67,7 +75,7 @@ function prepare(drawType: MockDrawProfile['drawType'], team = false, drawSize =
       },
     ],
   };
-  const profile = team ? { eventType: TEAM, tieFormat } : {};
+  const profile = team ? { eventType: TEAM, tieFormat, ...(participantsCount && { participantsCount }) } : {};
   expect(
     mocks.generateTournamentRecord({
       drawProfiles: [{ drawId, drawType, drawSize, ...profile }],
@@ -120,6 +128,25 @@ function forEachClear(check: (outcome: MatchUpOutcome) => void) {
   }
 }
 
+// A dual clear also writes each decided line. Check the stored lines and their individual notifications.
+function checkLineClears(first: string, second: string, clear: () => void) {
+  const notified = vi.fn();
+  setSubscriptions({ subscriptions: { [MODIFY_MATCHUP]: notified } });
+  try {
+    clear();
+  } finally {
+    setSubscriptions({ subscriptions: {} });
+  }
+  const items = notified.mock.calls.flatMap(([batch]) => batch);
+  for (const matchUpId of [first, second]) {
+    const line = stored(matchUpId);
+    expect(line.matchUpStatus).toBe(TO_BE_PLAYED);
+    for (const key of ['winningSide', 'score', 'orderOfFinish']) expect(Object.hasOwn(line, key)).toBe(false);
+    expect(line.schedule?.scoredTime).toBeUndefined();
+    expect(items.filter(({ matchUp }) => matchUp?.matchUpId === matchUpId)).toHaveLength(1);
+  }
+}
+
 function repeat(id: string, before: ReturnType<typeof storedRecord>, form: MatchUpOutcome) {
   expect(engine.setState(structuredClone(before), false).success).toBe(true);
   expect(offered(id)).toBe(false);
@@ -152,8 +179,88 @@ afterEach(() => {
   setClock();
 });
 
+it('withdraws one of two automatic walkovers without losing the other team’s exit', () => {
+  prepare(FEED_IN_CHAMPIONSHIP, true, 8, 5);
+  expect(generateAndAttachLineUps(engine, { drawId, useDefaultEventRanking: true }).success).toBe(true);
+  const source = opening(2);
+  const other = defined(opening(4).winnerMatchUpId);
+  const target = defined(receiver().winnerMatchUpId);
+  write(other, { matchUpStatus: WALKOVER, winningSide: 2 });
+  const pending = structuredClone(stored(target));
+  expect(pending.matchUpStatus).toBe(WALKOVER);
+  expect(pending.winningSide).toBeUndefined();
+  write(defined(source.tieMatchUps?.[0]).matchUpId, played);
+  write(source.matchUpId, { winningSide: 1 });
+  write(source.matchUpId, walkover);
+  expect(stored(target).matchUpStatus).toBe(DOUBLE_WALKOVER);
+  const whole = vi.spyOn(recording, 'recordWholeCall');
+  expect(
+    engine.setMatchUpStatus({
+      drawId,
+      matchUpId: source.matchUpId,
+      outcome: forms[4],
+      propagateExitStatus: false,
+    }).success,
+  ).toBe(true);
+  expect(whole).not.toHaveBeenCalled();
+  expect(stored(target).matchUpStatus).toBe(WALKOVER);
+  expect(stored(target).winningSide).toBeUndefined();
+  expect(stored(target).sideExitProvenance).toStrictEqual(pending.sideExitProvenance);
+  expect(stored(target).sides).toStrictEqual(pending.sides);
+  expect(stored(defined(pending.winnerMatchUpId)).matchUpStatus).toBe(TO_BE_PLAYED);
+});
+
 describe.each([COMPASS, OLYMPIC] as const)('a team crosses two loser links in %s', (drawType) => {
   beforeEach(() => setClock(frozenInstant));
+
+  it('removes the vacated position when the next dual has already been cleared', () => {
+    prepare(drawType, true);
+    expect(generateAndAttachLineUps(engine, { drawId, useDefaultEventRanking: true }).success).toBe(true);
+    const source = opening(3).matchUpId;
+    const next = defined(opening(3).winnerMatchUpId);
+    write(opening(4).matchUpId, { winningSide: 2 });
+    write(source, { matchUpStatus: DEFAULTED, winningSide: 2 });
+    write(next, { matchUpStatus: DEFAULTED, winningSide: 1 });
+    write(next, forms[4]);
+    write(opening(2).matchUpId, { matchUpStatus: DOUBLE_WALKOVER });
+    const staying = structuredClone(defined(stored(next).sides?.find((s) => s.sideNumber === 2)?.lineUp));
+    const whole = vi.spyOn(recording, 'recordWholeCall');
+    write(source, forms[4]);
+    expect(whole).not.toHaveBeenCalled();
+    expect(stored(next).drawPositions).toEqual([8]);
+    expect(stored(next).sides?.find((s) => s.sideNumber === 1)).toStrictEqual({ sideNumber: 1 });
+    expect(stored(next).sides?.find((s) => s.sideNumber === 2)?.lineUp).toStrictEqual(staying);
+  });
+
+  it.each(['none', 'source', 'landing'])('a deciding line with a losing line-up on %s', (where) => {
+    const { first, second } = carry(drawType, 'deciding line');
+    if (where === 'source') {
+      expect(generateAndAttachLineUps(engine, { drawId, useDefaultEventRanking: true }).success).toBe(true);
+    }
+    write(first, played);
+    const source = opening(2).sides?.find((s) => s.sideNumber === 2)?.lineUp;
+    expect(!!source?.length).toBe(where === 'source');
+    const team = defined(
+      positionAssignmentsOf(draw().structures?.[0])?.find((a) => a.drawPosition === 4)?.participantId,
+    );
+    if (where === 'landing') {
+      // A stored line-up for the incoming team can already be on its side of West.
+      const generated = engine.generateLineUps({ drawId, useDefaultEventRanking: true });
+      const lineUp = defined(generated.lineUps?.[team]);
+      expect(lineUp.length).toBeGreaterThan(0);
+      receiver().sides = [{ sideNumber: 1 }, { sideNumber: 2, lineUp }];
+    }
+    const landing = () => receiver().sides?.find((s) => s.sideNumber === 2);
+    const expected = structuredClone(source ?? landing()?.lineUp);
+    const whole = vi.spyOn(recording, 'recordWholeCall');
+    write(second, played);
+    expect(whole).not.toHaveBeenCalled();
+    expect(opening(2).winningSide).toBe(1);
+    const west = draw().structures?.find((s) => matchUpsOf(s)?.includes(receiver()));
+    expect(positionAssignmentsOf(west)?.find((a) => a.drawPosition === 2)?.participantId).toBe(team);
+    if (expected) expect(landing()?.lineUp).toStrictEqual(expected);
+    else expect(landing()).toStrictEqual({ sideNumber: 2 });
+  });
 
   describe.each(['dual', 'deciding line'])('entered by the %s', (which) => {
     it.each([WALKOVER, DEFAULTED] as const)('sends the team that lost West to South with its %s', (matchUpStatus) => {
@@ -353,8 +460,14 @@ describe.each(['planner', 'previous'])('withdraw a single exit award with the %s
       enter(dual);
       const sides = structuredClone(defined(opening(2).sides));
       for (const side of sides) expect(side.lineUp?.length).toBeGreaterThan(0);
+      const staying = structuredClone(defined(receiver().sides?.find((s) => s.sideNumber === 1)?.lineUp));
+      expect(receiver().sides?.find((s) => s.sideNumber === 2)?.lineUp?.length).toBeGreaterThan(0);
       expect(offered(dual)).toBe(true);
+      const recorder = writer === 'planner' ? vi.spyOn(recording, 'recordWholeCall') : undefined;
       write(dual, { matchUpStatus: TO_BE_PLAYED });
+      if (recorder) expect(recorder).not.toHaveBeenCalled();
+      expect(receiver().sides?.find((s) => s.sideNumber === 1)?.lineUp).toStrictEqual(staying);
+      expect(receiver().sides?.find((s) => s.sideNumber === 2)).not.toHaveProperty('lineUp');
       expect(opening(2).sides).toStrictEqual(sides);
       expect(south().sides).toBeUndefined();
     });
@@ -397,9 +510,10 @@ describe.each(['planner', 'previous'])('withdraw a single exit award with the %s
             { sourceMatchUpId: receiver().matchUpId, matchUpStatus: status },
           ]);
           expect(offered(id)).toBe(true);
-          const recorder = writer === 'planner' && !team ? vi.spyOn(recording, 'recordWholeCall') : undefined;
+          const recorder = writer === 'planner' && !line ? vi.spyOn(recording, 'recordWholeCall') : undefined;
           forEachClear((form) => {
-            write(id, form);
+            if (team && !line) checkLineClears(first, second, () => write(id, form));
+            else write(id, form);
             if (recorder) expect(recorder).not.toHaveBeenCalled();
             expect(opening(2).matchUpStatus).toBe(line ? IN_PROGRESS : TO_BE_PLAYED);
             expect(opening(2).winningSide).toBeUndefined();
@@ -443,8 +557,7 @@ describe.each(['planner', 'previous'])('withdraw a single exit award with the %s
           ]);
         }
         expect(offered(id)).toBe(true);
-        const recorder =
-          writer === 'planner' && which === 'singles' ? vi.spyOn(recording, 'recordWholeCall') : undefined;
+        const recorder = writer === 'planner' && !line ? vi.spyOn(recording, 'recordWholeCall') : undefined;
         forEachClear((form) => {
           write(id, form);
           if (recorder) expect(recorder).not.toHaveBeenCalled();
@@ -490,6 +603,7 @@ describe.each(['planner', 'previous'])('withdraw a single exit award with the %s
       const [first, second] = defined(opening(2).tieMatchUps).map((m) => m.matchUpId);
       write(origin, walkover);
       const pending = structuredClone(receiver().sideExitProvenance);
+      const fresh = snapshot();
       write(first, played);
       const whole = writer === 'planner' ? vi.spyOn(recording, 'recordWholeCall') : undefined;
       write(second, played);
@@ -503,9 +617,12 @@ describe.each(['planner', 'previous'])('withdraw a single exit award with the %s
       expect(receiver().winningSide).toBe(2);
       const line = which === 'deciding line';
       expect(offered(line ? second : dual)).toBe(true);
+      const recorder = writer === 'planner' && !line ? vi.spyOn(recording, 'recordWholeCall') : undefined;
       forEachClear((form) => {
         const result = request(line ? second : dual, form);
         expect(result.success).toBe(true);
+        if (recorder) expect(recorder).not.toHaveBeenCalled();
+        if (!line) expectRestored(fresh);
         expect(opening(2).matchUpStatus).toBe(line ? IN_PROGRESS : TO_BE_PLAYED);
         expect(opening(2).winningSide).toBeUndefined();
         expect(opening(2).score?.scoreStringSide1).toBe(line ? '1-0' : undefined);

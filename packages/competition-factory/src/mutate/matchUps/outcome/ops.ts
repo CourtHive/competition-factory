@@ -1,4 +1,10 @@
-import { clearResult, omitUnsetLineUps, omitUnsetResultFields, removeResult } from '@Mutate/matchUps/score/clearResult';
+import {
+  clearResult,
+  omitUnsetLineUps,
+  omitUnsetResultFields,
+  removeResult,
+  restoreUnplayedDualSides,
+} from '@Mutate/matchUps/score/clearResult';
 import { writeAssignmentResults } from '@Mutate/drawDefinitions/matchUpGovernor/updateAssignmentParticipantResults';
 import { dropStaleStatusReasons, writeStatusReasons } from '@Mutate/matchUps/matchUpStatus/sideStatusCodes';
 import { matchUpsOf, positionAssignmentsOf, structuresOf } from '@Helpers/drawTopology/structureMembers';
@@ -104,6 +110,8 @@ export type OutcomeOp =
       manualDualId?: string;
       /** A relabel first withdraws the existing carry, clearing provenance, codes and winner before re-entry. */
       withdrawsCarry?: true;
+      /** A withdrawn award reopens this dual after the departing teams have left their seats. */
+      restoreDualSides?: true;
       matchUpId: string;
       matchUpStatus: MatchUpStatusUnion;
       winningSide?: 1 | 2;
@@ -183,6 +191,8 @@ export type OutcomeOp =
     }
   | {
       op: 'setMatchUpDrawPositions';
+      /** Drop the position fields a previous tally wrote for the departing team. */
+      restoreDualSides?: true;
       omitUndefinedResultKeys?: true;
       /** A re-key before the score write leaves the winner's own key alone. */
       preservesWinningSide?: true;
@@ -870,9 +880,42 @@ type DrawIndex = ReturnType<typeof indexDraw>;
 type OpOf<K extends OutcomeOp['op']> = Extract<OutcomeOp, { op: K }>;
 type Folded = { error?: string };
 
+function writeDrawPositions(
+  op: OpOf<'setMatchUpDrawPositions'>,
+  matchUp: MatchUp,
+  drawDefinition: DrawDefinition,
+  structureId?: string,
+) {
+  // A RELEASE TAKES A POSITION OUT; IT NEVER PUTS ONE BACK. Its positions are read from the view the plan was made
+  // from, and an earlier write in the same call can already have taken another position out of the matchUp: written
+  // as read, the release restored it (census FEED_IN_CHAMPIONSHIP_TO_SF 8/7 21070468: clearing `Main|1|4`'s double
+  // walkover withdrew the BYE beside `Consolation|2|1`, which took dp 4 back out of `Consolation|3|1`; releasing
+  // `Consolation|2|2`'s awardee then wrote [4] there, and dp 4 stood in a matchUp its feeder had not decided)
+  const held = matchUp.drawPositions ?? [];
+  const drawPositions = op.releasedDrawPosition
+    ? op.drawPositions.filter((position) => !position || held.includes(position))
+    : op.drawPositions;
+  // A dual cleared before its feeder can still have both positions on its sides.
+  // Drop the departed position before re-keying the other team's line-up.
+  if (op.restoreDualSides) {
+    for (const side of matchUp.sides ?? []) {
+      if (!('drawPosition' in side) || typeof side.drawPosition !== 'number') continue;
+      if (!held.includes(side.drawPosition) || drawPositions.includes(side.drawPosition)) continue;
+      delete side.drawPosition;
+      if ('displaySideNumber' in side && side.displaySideNumber === side.sideNumber) delete side.displaySideNumber;
+    }
+  }
+  setMatchUpDrawPositions({
+    structureId,
+    drawDefinition,
+    drawPositions,
+    matchUp,
+  });
+}
+
 function foldMatchUpWrite(
   op: OpOf<'setMatchUpResult'> | OpOf<'setMatchUpDrawPositions'>,
-  { matchUps, structureOf }: DrawIndex,
+  { matchUps, structures, structureOf }: DrawIndex,
   drawDefinition: DrawDefinition,
   context: FoldContext,
 ): Folded {
@@ -880,24 +923,17 @@ function foldMatchUpWrite(
   if (!matchUp) return { error: `${op.op}: no matchUp ${op.matchUpId}` };
   if (op.op === 'setMatchUpResult') {
     setMatchUpResult(matchUp, op, context);
+    if (op.restoreDualSides) {
+      const structure = structures.get(structureOf.get(op.matchUpId)!);
+      const occupied = positionAssignmentsOf(structure)?.some(
+        (a) => a.participantId && matchUp.drawPositions?.includes(a.drawPosition),
+      );
+      restoreUnplayedDualSides(matchUp, !!occupied);
+    }
   }
   // through the one writer, which normalises the positions and re-keys a side's facts if an occupant changes side
   else {
-    // A RELEASE TAKES A POSITION OUT; IT NEVER PUTS ONE BACK. Its positions are read from the view the plan was made
-    // from, and an earlier write in the same call can already have taken another position out of the matchUp: written
-    // as read, the release restored it (census FEED_IN_CHAMPIONSHIP_TO_SF 8/7 21070468: clearing `Main|1|4`'s double
-    // walkover withdrew the BYE beside `Consolation|2|1`, which took dp 4 back out of `Consolation|3|1`; releasing
-    // `Consolation|2|2`'s awardee then wrote [4] there, and dp 4 stood in a matchUp its feeder had not decided)
-    const held = matchUp.drawPositions ?? [];
-    const drawPositions = op.releasedDrawPosition
-      ? op.drawPositions.filter((position) => !position || held.includes(position))
-      : op.drawPositions;
-    setMatchUpDrawPositions({
-      structureId: structureOf.get(op.matchUpId),
-      drawDefinition,
-      drawPositions,
-      matchUp,
-    });
+    writeDrawPositions(op, matchUp, drawDefinition, structureOf.get(op.matchUpId));
     // the pending exit the matchUp held goes with the position (v1's `updateMatchUpStatusAfterRemoval`); a pending
     // exit has no winner, score or codes to take (`ownCarryAlone`)
     if (op.clearsPendingExit) {
