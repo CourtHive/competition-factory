@@ -132,9 +132,8 @@ export function teamReason({
   // a round robin's group tally is re-read from the dual the line writes (`groupTally`, the group read off the dual)
   if (view.draw.tallied && !view.group) return 'team';
   // A winner entered directly on the dual stands until the lines decide.
-  // A reversal needs the dual's own withdrawal, beyond a tally alone.
-  if ((removing || correcting) && line.projectedWinningSide !== line.dualWinningSide && dual?.route !== REMOVE_DIRECTED)
-    return 'team';
+  // A changed decision needs the dual's own direction plan, beyond a tally alone.
+  if ((removing || correcting) && line.projectedWinningSide !== line.dualWinningSide && !dual) return 'team';
   // a line's double exit names no winner, so it is never routed `line-score` (`only-score`): on a dual decided by its
   // own call, whose lines project no winner, v1 takes the dual's winner back out of the next dual before it writes the
   // line (`attemptToSetMatchUpStatus`'s `scoreModification`, `removeDirectedParticipants`). Where the dual directed
@@ -152,7 +151,8 @@ function projectedDualReason(
   dual?: DualCall,
 ): AbstainReason | undefined {
   const dualStatuses = new Set<string | undefined>([TO_BE_PLAYED, IN_PROGRESS, DEAD_RUBBER]);
-  if (!dualStatuses.has(line.dualMatchUpStatus)) return 'team';
+  if (!dualStatuses.has(line.dualMatchUpStatus) && !(isDoubleExit(line.dualMatchUpStatus) && dual?.route === 'winner'))
+    return 'team';
   // a line that decides its dual: the dual's own call is planned with it (`decidingLineOps`)
   if (line.projectedWinningSide) return dual && line.projectedStatus === COMPLETED ? undefined : 'team';
   // a round robin dual level once every line is played is itself drawn: COMPLETED, no winner (`projectedDualStatus`)
