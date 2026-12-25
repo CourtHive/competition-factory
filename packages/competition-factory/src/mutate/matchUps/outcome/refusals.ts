@@ -203,6 +203,18 @@ function refuseScore(request: OutcomeRequest, view: OutcomeView): Refusal | unde
   return undefined;
 }
 
+/** The deciding line and the dual it decides must refuse the same correction. */
+export function blockedCorrection(request: OutcomeRequest, view: OutcomeView): Refusal {
+  return refuse(22, CANNOT_CHANGE_OUTCOME, {
+    info: 'a result recorded downstream fixes whether this outcome is an exit or a played result',
+    context: {
+      currentMatchUpStatus: view.existing.matchUpStatus,
+      blockingMatchUpId: view.correctionKindBlockedBy,
+      matchUpStatus: request.matchUpStatus,
+    },
+  });
+}
+
 /** § 2.1 (row 6's second clause), row 12, and row 9's two downstream conditions */
 function refuseAgainstDraw(request: OutcomeRequest, view: OutcomeView): Refusal | undefined {
   const { matchUpStatus, winningSide, flags } = request;
@@ -233,15 +245,7 @@ function refuseAgainstDraw(request: OutcomeRequest, view: OutcomeView): Refusal 
     return refuse(33, MISSING_ASSIGNMENTS, lineWinnerSeatEmptyDetail(winningSide));
 
   // row 22, asked where v1 asks it: just before row 12
-  if (view.correctionKindBlockedBy)
-    return refuse(22, CANNOT_CHANGE_OUTCOME, {
-      info: 'a result recorded downstream fixes whether this outcome is an exit or a played result',
-      context: {
-        currentMatchUpStatus: view.existing.matchUpStatus,
-        blockingMatchUpId: view.correctionKindBlockedBy,
-        matchUpStatus,
-      },
-    });
+  if (view.correctionKindBlockedBy) return blockedCorrection(request, view);
 
   if (view.feedEligibilityBlockedBy)
     return refuse(12, CANNOT_CHANGE_FEED_ELIGIBILITY, {

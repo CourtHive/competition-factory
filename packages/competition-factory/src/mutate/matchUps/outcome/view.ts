@@ -338,12 +338,14 @@ function ownsLinkedLoser(source: MatchUp, target: HydratedMatchUp, matches?: Hyd
 // Retract only the losing path when the winner can stand independently.
 // A winner link can meet the loser again, and a further exit can carry a
 // claim of its own. A conflicting score cannot certify a standing advance.
-function plannedCarry(repeat: OutcomeView['repeatedCarry'], targets?: PositionTargetsResult) {
+function plannedCarry(repeat: OutcomeView['repeatedCarry'], targets?: PositionTargetsResult, team?: boolean) {
   if (!repeat?.corrected) return repeat;
   if (targets?.targetLinks?.winnerTargetLink) return;
   const matchUp = targets?.targetMatchUps?.winnerMatchUp;
   if (!matchUp) return repeat;
-  if (isAnyExit(matchUp.matchUpStatus)) return;
+  // A TEAM correction never re-enters the winner. Its next dual can
+  // have an independent result, including its own walkover.
+  if (isAnyExit(matchUp.matchUpStatus)) return team ? repeat : undefined;
   if (!matchUp.winningSide || !matchUp.score?.sets?.length) return repeat;
   const { calculatedWinningSide } = analyzeMatchUp({ matchUp });
   return !calculatedWinningSide || calculatedWinningSide === matchUp.winningSide ? repeat : undefined;
@@ -359,13 +361,16 @@ function repeatedCarry(
   draw: DrawDefinition,
   team: boolean,
 ) {
-  if (team) return;
   const { matchUpStatus, winningSide, flags } = request;
   if (!winningSide || source.winningSide !== winningSide) return;
   const previous = source.matchUpStatus;
   if (previous !== WALKOVER && previous !== DEFAULTED && previous !== RETIRED) return;
   const retirement = matchUpStatus === RETIRED && flags.propagateExitStatus && flags.propagateRetirementAsExit;
-  const correcting = previous !== RETIRED && (matchUpStatus === undefined || matchUpStatus === COMPLETED || retirement);
+  const played = matchUpStatus === undefined || matchUpStatus === COMPLETED;
+  const correcting = previous !== RETIRED && (played || (team ? matchUpStatus === RETIRED && !retirement : retirement));
+  // A dual played to the same winner retracts its former exit. Repeating
+  // the exit or carrying a new one is a different call.
+  if (team && (!correcting || flags.enableAutoCalc)) return;
   if (!correcting && previous !== matchUpStatus) return;
   if (
     !source.loserMatchUpId ||
@@ -2070,7 +2075,16 @@ export function buildOutcomeView(args: BuildViewArgs): OutcomeView {
     },
     feedEligibilityBlockedBy: feed?.sourceRoundMatchUpId ?? lineFeed?.sourceRoundMatchUpId,
     correctionKindBlockedBy: kind?.blockingMatchUpId,
-    repeatedCarry: plannedCarry(repeat, targetData),
+    repeatedCarry: plannedCarry(repeat, targetData, isTeam),
+    reopenedTally: (target) => {
+      const structure = drawDefinition.structures?.find((s) => s.structureId === target.structureId);
+      const context = { drawDefinition, matchUpsMap, structure, event };
+      const { scoreReported, sides, tieFormat } = dualRewrite({ ...context, dualMatchUp: target });
+      if (scoreReported || target.disableAutoCalc || target._disableAutoCalc) return;
+      const tally = projectTeamOutcome({ ...context, matchUp: target }, {});
+      if (tally.missingTeams || tally.projectedWinningSide || !tally.score?.sets?.length) return;
+      return { score: tally.score, sides, tieFormat };
+    },
     swapMeetsActivePosition: swapMeetsActivePosition({
       loserTargetLink: targetData?.targetLinks?.loserTargetLink,
       loserMatchUp: targetData?.targetMatchUps?.loserMatchUp,
