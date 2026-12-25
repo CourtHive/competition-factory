@@ -689,7 +689,15 @@ function priorByes(state: Withdrawal, view: OutcomeView, from: HydratedMatchUp, 
 
 // The two empty feeds of a double exit can meet again downstream.
 // Only the exit issued by this match and its dependent advances leave.
-function priorDouble(state: Withdrawal, source: HydratedMatchUp, view: OutcomeView, replacing: boolean) {
+function priorDouble(
+  state: Withdrawal,
+  source: HydratedMatchUp,
+  { view, request }: Pick<PlanArgs, 'view' | 'request'>,
+) {
+  const ordinary = state.deferredByes && !view.isTeam && !view.line;
+  // Relabelling retains the original award time and the seats it reserved.
+  const reopening = ordinary && !isDoubleExit(request.matchUpStatus);
+  if (reopening) state.crossed = new Set();
   const bye = !!view.draw.propagatesByeOnDoubleExit;
   const edges = winnerClaimEdge(state.draw, source)?.targetMatchUps;
   const winner = edges?.winnerMatchUp;
@@ -711,8 +719,7 @@ function priorDouble(state: Withdrawal, source: HydratedMatchUp, view: OutcomeVi
     const side = winner.winningSide;
     const award = side ? winner.sideExitProvenance?.[3 - side] : undefined;
     const ownAward =
-      !view.isTeam &&
-      !view.line &&
+      reopening &&
       unplayed(source) &&
       unplayed(winner) &&
       award?.sourceMatchUpId === source.matchUpId &&
@@ -753,7 +760,7 @@ function priorDouble(state: Withdrawal, source: HydratedMatchUp, view: OutcomeVi
     winner.winnerMatchUpId === winner.loserMatchUpId;
   // A feed arm takes a BYE even with propagation off. Re-enter
   // the winner and loser only after releasing that same seat.
-  const fed = replacing && loser.hasFedDrawPosition && !received(loser);
+  const fed = ordinary && !!request.winningSide && loser.hasFedDrawPosition && !received(loser);
   if (bye || (seat.bye && (returnsToFinal || fed)))
     return !!seat.bye && !!seat.byeFromPropagation && releaseLinkedBye(state, loser, position, state.linkedRepeat);
   if (seat.bye || !received(loser)) return false;
@@ -805,10 +812,7 @@ export function withdrawnClaims(
     isDoubleExit(existing.matchUpStatus) &&
     (linkedClear || view.drawType !== DOUBLE_ELIMINATION || !view.draw.propagatesByeOnDoubleExit)
   ) {
-    const ordinary = linkedClear && !view.isTeam && !view.line;
-    // Relabelling the same double exit keeps its reservations.
-    if (ordinary && !isDoubleExit(request.matchUpStatus)) state.crossed = new Set();
-    if (!priorDouble(state, source, view, ordinary && !!request.winningSide)) return undefined;
+    if (!priorDouble(state, source, { view, request })) return undefined;
   } else {
     const award = liveWinnerAward(view, source, drawDefinition);
     final = award && priorByes(state, view, source, award);
