@@ -15,6 +15,7 @@ import { relabelKeepsReservation } from './plan/standingReservation';
 import { doubleExitSeatOps, keptOutByeChain } from './plan/byeChain';
 import { matchUpsOf } from '@Helpers/drawTopology/structureMembers';
 import { settledWinnerReentry } from './plan/settledWinnerReentry';
+import { pendingExitOps, unawardedExit } from './plan/pendingExit';
 import { directedPath, withdrawnClaims } from './plan/withdrawal';
 import { isClearOutcome } from '@Query/matchUp/isClearOutcome';
 import { relabelsDoubleExit } from './plan/relabelDoubleExit';
@@ -34,7 +35,6 @@ import { pairedCarriers } from './plan/pairedCarriers';
 import { relabelledLoserElsewhere } from './direction';
 import { holdsPosition } from './plan/placementClaims';
 import { noScoreSubmitted } from './noScoreSubmitted';
-import { pendingExitOps } from './plan/pendingExit';
 import { swappedFeed } from './plan/swappedFeed';
 import {
   dissolvedConvergence,
@@ -322,6 +322,7 @@ function abstainReason(args: PlanArgs): AbstainReason | ArrivalProgram | SeatObl
   // its dual's, and its dual is tallied without it. A line's single exit still meets `exitReason` (a DEFAULTED under a
   // scoring policy's `incompleteAssignmentsOnDefault` writes `processCodes`, v1's)
   if (view.line && isDoubleExit(request.matchUpStatus)) return undefined;
+  if (unawardedExit(args)) return undefined;
   if (unstampedDoubleExit(args)) return 'exit';
   const exit = plannedExitReason(args);
   if (typeof exit === 'string') return exit;

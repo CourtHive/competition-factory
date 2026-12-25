@@ -1,9 +1,9 @@
 import { objectGraph, sortedJson, storedRecord } from '@Tests/testHarness/outcome/objectGraph';
 import { withoutWinnerArrivals } from '@Tests/testHarness/outcome/withoutWinnerArrivals';
+import { savedExpectations } from '@Tests/testHarness/outcome/savedExpectations';
 import { assertDirectAward } from '@Tests/testHarness/outcome/compareCrossing';
 import { deleteNotices, setSubscriptions } from '@Global/state/globalState';
 import { toBePlayed } from '@Fixtures/scoring/outcomes/toBePlayed';
-import { savedExpectations } from '@Tests/testHarness/outcome/savedExpectations';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import mocksEngine from '@Assemblies/engines/mock';
 import tournamentEngine from '@Engines/syncEngine';
@@ -323,6 +323,15 @@ function compareCall(prepared: any, params: any, context: string, label: string,
 const labelled = (drawn: string, at: number, winningSide: number, propagateExitStatus?: boolean) =>
   `${drawn} result ${at} side ${winningSide}${propagateExitStatus ? ' carried' : ''}`;
 
+function checkUnawardedEntry(awarded: boolean, nextId: string, exit: string, beforeExit: number) {
+  if (awarded) return;
+  expect(planner.recordings).toBe(beforeExit);
+  const waiting = storedMatchUps(storedRecord()).get(nextId);
+  expect(waiting?.matchUpStatus).toBe(exit);
+  expect(waiting?.winningSide).toBeUndefined();
+  expect(waiting?.sideExitProvenance).toBeUndefined();
+}
+
 function compare(drawType: string, drawSize: number, awarded: boolean) {
   const draw = `${drawType} ${drawSize} ${awarded ? 'awarded' : 'nobody awarded'}`;
   for (const exit of [WALKOVER, DEFAULTED])
@@ -340,6 +349,7 @@ function compare(drawType: string, drawSize: number, awarded: boolean) {
         drawId,
       });
       expect(reached.success).toEqual(true);
+      const beforeExit = planner.recordings;
       // the side nobody has reached takes the exit: side 2 when the first feeder was played, side 1 otherwise
       const entered = tournamentEngine.setMatchUpStatus({
         outcome: { matchUpStatus: exit, winningSide: awarded ? 2 - first : undefined },
@@ -350,6 +360,7 @@ function compare(drawType: string, drawSize: number, awarded: boolean) {
       // an exit with nobody awarded is accepted only where the engine offers it
       if (!awarded && !entered.success) continue;
       expect(entered.success).toEqual(true);
+      checkUnawardedEntry(awarded, nextId, exit, beforeExit);
       const prepared = structuredClone(tournamentEngine.getTournament().tournamentRecord);
       for (const [at, [label, outcome]] of RESULTS.entries())
         for (const propagateExitStatus of [undefined, true])
