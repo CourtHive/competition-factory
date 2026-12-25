@@ -1,10 +1,3 @@
-import {
-  clearResult,
-  omitUnsetLineUps,
-  omitUnsetResultFields,
-  removeResult,
-  restoreUnplayedDualSides,
-} from '@Mutate/matchUps/score/clearResult';
 import { writeAssignmentResults } from '@Mutate/drawDefinitions/matchUpGovernor/updateAssignmentParticipantResults';
 import { dropStaleStatusReasons, writeStatusReasons } from '@Mutate/matchUps/matchUpStatus/sideStatusCodes';
 import { matchUpsOf, positionAssignmentsOf, structuresOf } from '@Helpers/drawTopology/structureMembers';
@@ -25,6 +18,13 @@ import { omitDerivedScore } from './noScoreSubmitted';
 import { isAnyExit } from '@Validators/isExit';
 import { cloneData } from '@Tools/cloneState';
 import { nowIso } from '@Tools/clock';
+import {
+  clearResult,
+  omitUnsetLineUps,
+  omitUnsetResultFields,
+  removeResult,
+  restoreUnplayedDualSides,
+} from '@Mutate/matchUps/score/clearResult';
 import {
   mergeSideExitProvenance,
   setSideExitProvenance,
@@ -106,6 +106,8 @@ export type OutcomeOp =
       replaysCarriedExit?: true;
       /** The unlinked qualifying-final removal returns an own undefined qualifierRemoved field. */
       returnsQualifierRemoved?: true;
+      /** A correction affects a finishing position that feeds another structure. */
+      connectedStructures?: true;
       /** The line returns the existing manual score on routes that report the dual. */
       manualDualId?: string;
       /** A relabel first withdraws the existing carry, clearing provenance, codes and winner before re-entry. */
