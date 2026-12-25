@@ -15,6 +15,7 @@ import { teamLevelMatchUps } from '@Acquire/teamLevelMatchUps';
 import { plannedWinnerReceipt } from './producedTarget';
 import { isDoubleExit } from '@Validators/isExit';
 import { unusedDecider } from '../pendingFinal';
+import { withFirstWin } from './withFirstWin';
 import { planDirection } from '../direction';
 import { directedPath } from './withdrawal';
 import {
@@ -1323,7 +1324,14 @@ export function planWinnerArrivals(args: PlanArgs, before?: OutcomeView): Outcom
   if (heldQualifier(args, draw)) return [];
   const pending = firstFeeds(args, draw);
   if (!pending) return undefined;
-  return projectArrivals(args, draw, pending, args.request.flags.propagateExitStatus, before);
+  const first = !before && !view.isTeam && view.drawType === DOUBLE_ELIMINATION;
+  return projectArrivals(
+    first ? withFirstWin(args) : args,
+    draw,
+    pending,
+    args.request.flags.propagateExitStatus,
+    before,
+  );
 }
 
 export function planDoubleExitArrivals(args: PlanArgs) {

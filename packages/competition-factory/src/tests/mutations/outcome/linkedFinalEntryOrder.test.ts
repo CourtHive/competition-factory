@@ -141,7 +141,12 @@ describe.each(['normal', 'previous'])('a late BYE crosses a winner link on the %
           let reference: Pick<ReturnType<typeof state>, 'final' | 'decider' | 'play'> | undefined;
           for (const order of orders(openings)) {
             restore(initial);
-            for (const id of order) write(id);
+            for (const id of order) {
+              const carriedWin = path === 'normal' && propagateExitStatus && id === source;
+              const recorder = carriedWin ? vi.spyOn(recording, 'recordWholeCall').mockClear() : undefined;
+              write(id);
+              if (recorder) expect(recorder).not.toHaveBeenCalled();
+            }
             const current = state();
             checkFinal(current, size, source, propagateExitStatus, matchUpStatus, winningSide);
             const { final, decider, play } = current;
