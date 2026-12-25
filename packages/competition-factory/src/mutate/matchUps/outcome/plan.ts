@@ -1514,7 +1514,7 @@ function replacedDual(args: PlanArgs): OutcomePlan | undefined {
   const { view, route, request, drawDefinition } = args;
   const { existing } = view;
   const { winningSide } = request;
-  if (!view.isTeam || view.line || args.asDual || route !== 'winner' || !drawDefinition) return;
+  if (!view.isTeam || view.line || route !== 'winner' || !drawDefinition) return;
   if (winningSide !== 1 && winningSide !== 2) return;
   if (existing.winningSide ? existing.winningSide === winningSide : !isDoubleExit(existing.matchUpStatus)) return;
   if (view.activeDownstream || existing.hasSideExitProvenance || existing.carriedExit) return;
