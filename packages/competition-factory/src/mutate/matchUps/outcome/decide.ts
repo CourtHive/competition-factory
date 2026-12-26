@@ -479,7 +479,7 @@ function settledFold(
     (matchUpStatus === TO_BE_PLAYED || isDoubleExit(matchUpStatus));
   if (!advance && !reservation && owed[0] !== 'reconcileConsolationReservations') return unsettled;
   const clean = (found: SettleSite[]) => !found.some((site) => site !== 'reconcileScoredTimes');
-  const plan = owed[0] === 'reconcileConsolationReservations' ? withoutOwnSeatWrite(working, ops) : undefined;
+  const plan = owed[0] === 'reconcileConsolationReservations' ? withoutOwnSeatWrite(working, ops, view) : undefined;
   if (plan) {
     const rewritten = fresh();
     if (rewritten.apply(plan).error) return unsettled;
@@ -487,7 +487,7 @@ function settledFold(
     return clean(after) ? { working: rewritten, sites: after, settled: [], plan } : unsettled;
   }
   const advancePosition = reservation ? reservePendingSeat : advanceAfterBye;
-  const settled = advance || reservation ? advancePosition(working, view) : reservationSettleOps(working, ops);
+  const settled = advance || reservation ? advancePosition(working, view) : reservationSettleOps(working, ops, view);
   if (!settled || working.apply(settled).error) return unsettled;
   const after = settleSites(args, view, working, [...ops, ...settled]);
   return clean(after) ? { working, sites: after, settled } : unsettled;
