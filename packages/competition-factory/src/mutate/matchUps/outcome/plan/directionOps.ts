@@ -203,7 +203,7 @@ export function refreshWinnerReceipts(args: ExitReasonArgs): OutcomeOp[] | undef
   const structureId = view.targets.source.structureId;
   const structure = drawDefinition?.structures?.find((candidate) => candidate.structureId === structureId);
   if (
-    (view.isTeam && !view.repeatedCarry?.corrected) ||
+    (view.isTeam && !view.repeatedCarry?.corrected && view.existing.matchUpStatus !== COMPLETED) ||
     view.line ||
     !structure ||
     structuresOf(structure)?.length ||

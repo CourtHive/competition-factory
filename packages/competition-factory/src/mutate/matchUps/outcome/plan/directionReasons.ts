@@ -401,8 +401,9 @@ export function relabelledExit(args: ExitReasonArgs): boolean | 'project' {
   const { loser } = direction;
   if (loser.bye) return relabelKeepsReservation(args);
   if (!loser.arrives) return false;
-  if (directRelabel(args, write, loser)) return true;
-  if (view.isTeam || view.line || view.group || view.repeatedCarry || !view.targets.loserMatchUpId) return false;
+  // A team's loser takes the whole path again, line-ups included.
+  if (!view.isTeam && directRelabel(args, write, loser)) return true;
+  if (view.line || view.group || view.repeatedCarry || !view.targets.loserMatchUpId) return false;
   // Only replace a standing award or BYE. An open receiver that
   // failed the direct proof can have an unsupported opposing seat.
   const status = view.targets.loserMatchUpStatus;

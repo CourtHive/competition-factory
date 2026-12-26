@@ -1,3 +1,4 @@
+import * as recording from '@Mutate/matchUps/outcome/plan/recordedCall';
 import { setSubscriptions } from '@Global/state/globalState';
 
 import { registerTestSeedIdentity } from '@Tests/testHarness/seedMathRandom';
@@ -50,8 +51,11 @@ describe('C25 existing carries corrected past held BYEs preserve records, return
         expect(actual.notices).toEqual(v1.notices);
       }
     } else {
-      // the deeper controls are recorded whole (batch 3), a TEAM draw's too (batch 4b)
+      // the deeper controls are recorded whole. A team's correction is planned.
+      const recorder = vi.spyOn(recording, 'recordWholeCall');
       expect(compareUndirectedWinner(scenario, true, prepared).v1.results[0].success).toEqual(true);
+      if (profile.eventType === 'TEAM') expect(recorder).not.toHaveBeenCalled();
+      recorder.mockRestore();
     }
   });
 
