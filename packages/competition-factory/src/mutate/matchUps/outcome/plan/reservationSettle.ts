@@ -20,7 +20,11 @@ import type { OutcomeOp } from '../ops';
  * The player opposite the reserved seat follows its BYE into the next unplayed match. Releasing the seat
  * takes that position back, leaving the other feeder's position in place.
  */
-export function reservationSettleOps(working: WorkingView, planned: OutcomeOp[]): OutcomeOp[] | undefined {
+export function reservationSettleOps(
+  working: WorkingView,
+  planned: OutcomeOp[],
+  original: OutcomeView,
+): OutcomeOp[] | undefined {
   const seats = findReservationSeats(working);
   if (!seats.length) return undefined;
   const ops: OutcomeOp[] = [];
@@ -28,7 +32,7 @@ export function reservationSettleOps(working: WorkingView, planned: OutcomeOp[])
     // a seat the plan itself reserved or released is not written back here: the two would leave the seat as it began,
     // which v1 neither stamps nor announces, and they do not cancel exactly
     if (planned.some((op) => writesSeatBye(op) && op.matchUpId === seat.targetMatchUpId)) return undefined;
-    const settled = seatOps(working, seat);
+    const settled = seatOps(working, seat, original);
     if (!settled || (seats.length > 1 && settled.onward)) return;
     ops.push(...settled.reservation);
     if (settled.onward)
@@ -81,7 +85,7 @@ export function withoutOwnSeatWrite(
       !unwoundClean(before, new Set())
     )
       return;
-    const correction = seatOps(working, seats[0]);
+    const correction = seatOps(working, seats[0], original);
     const onward = correction?.onward;
     if (!onward || onward.matchUpId !== before.matchUpId || positionsOf(before).join() !== onward.drawPositions.join())
       return;
@@ -125,7 +129,7 @@ const writesSeatBye = (op: OutcomeOp): op is Extract<OutcomeOp, { op: 'setMatchU
   op.op === 'setMatchUpBye' || op.op === 'clearMatchUpBye';
 
 type Move = Extract<OutcomeOp, { op: 'setMatchUpDrawPositions' }>;
-function seatOps(working: WorkingView, seat: ReservationSeat) {
+function seatOps(working: WorkingView, seat: ReservationSeat, original: OutcomeView) {
   const { targetStructureId: structureId, targetDrawPosition: drawPosition, targetMatchUpId: matchUpId } = seat;
   if (!matchUpId) return undefined;
   const target = working.matchUpsMap.drawMatchUps.find((matchUp) => matchUp.matchUpId === matchUpId);
@@ -142,6 +146,9 @@ function seatOps(working: WorkingView, seat: ReservationSeat) {
     : undefined;
   let onward: Move | undefined;
   if (others.some(occupied)) {
+    // A prior carry may have awarded this position. Its withdrawal must be
+    // planned before a new reservation can send the player on.
+    if (original.targets.loserMatchUpCarriesSourceExit) return;
     const [position, extra] = others;
     const receiver = next && working.inContextDrawMatchUps.find((m) => m.matchUpId === next.matchUpId);
     if (
