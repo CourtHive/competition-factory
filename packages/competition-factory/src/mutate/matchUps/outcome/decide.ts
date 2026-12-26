@@ -12,7 +12,7 @@ import { reservePendingSeat } from './plan/restoredReservation';
 import { blockedCorrection, refuseOutcome } from './refusals';
 import { getCapturedClock } from '@Global/state/globalState';
 import { freshByeCarry, planDirection } from './direction';
-import { arrivedLineUpOps, keptLineUpOps, storedSide } from './plan/teamPlan';
+import { arrivedLineUpOps, keptLineUpOps, reopenedTallyOps, storedSide } from './plan/teamPlan';
 import { advanceAfterBye } from './plan/advanceAfterBye';
 import { recordWholeCall } from './plan/recordedCall';
 import { replayableEffectScope } from './effectScope';
@@ -547,7 +547,12 @@ function finalizePlan({
     });
   const applied: { error?: string } = shared ? {} : working.apply(ops);
   if (applied.error) return { error: applied.error };
-  const cleanup: OutcomeOp[] = [];
+  const cleanup: OutcomeOp[] = reopenedTallyOps(
+    view,
+    [...(shared?.plan ?? ops), ...(shared?.settled ?? [])],
+    { matchUps: working.matchUpsMap.drawMatchUps, drawDefinition: working.drawDefinition },
+    [args.request.matchUpId, view.matchUpTieId],
+  );
   const staleTimes = working.matchUpsMap.drawMatchUps.filter(hasStaleScoredTime);
   for (const matchUp of staleTimes) {
     const structureId = topLevelStructureId(working.drawDefinition, matchUp.matchUpId);
