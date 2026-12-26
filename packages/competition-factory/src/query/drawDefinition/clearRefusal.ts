@@ -29,8 +29,7 @@ export function clearRefusal({
   propagatedExit?: boolean;
 }): ClearRefusal | undefined {
   const decided = !!matchUp.winningSide || isDoubleExit(matchUp.matchUpStatus);
-  const held = !!activeDownstream && decided;
-  if (!held && !propagatedExit) return undefined;
+  if (!decided || (!activeDownstream && !propagatedExit)) return undefined;
   if (blockingMatchUpId) return { error: RESULTS_DOWNSTREAM, context: { blockingMatchUpId } };
   return { error: propagatedExit ? PROPAGATED_EXITS_DOWNSTREAM : NO_VALID_ACTIONS };
 }
