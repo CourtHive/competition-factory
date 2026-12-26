@@ -633,7 +633,11 @@ function freshWinner(args: PlanArgs) {
     (write?.matchUpStatus === COMPLETED || (!!direction?.loser?.converged && view.drawType !== PLAYOFF));
   if (
     route !== 'winner' ||
-    !(placement || winnerDraws.has(view.drawType)) ||
+    !(
+      placement ||
+      winnerDraws.has(view.drawType) ||
+      (!view.isTeam && view.draw.storesEdges && !targets.luckyPreFeed)
+    ) ||
     !DIRECTED_STATUSES.has(write?.matchUpStatus)
   )
     return false;
@@ -694,7 +698,7 @@ function firstFeeds(args: PlanArgs, draw: ClaimDraw): Feed[] | undefined {
   const source = indexed(view, request.matchUpId);
   if (
     !source ||
-    (source.matchUpType !== SINGLES && !view.isTeam) ||
+    (source.matchUpType !== SINGLES && source.matchUpType !== DOUBLES && !view.isTeam) ||
     !status ||
     (side !== 1 && side !== 2) ||
     write.winningSide !== side
@@ -1377,10 +1381,18 @@ export function planDoubleExitArrivals(args: PlanArgs) {
   const { view, request, drawDefinition, write } = args;
   const { existing, inContextDrawMatchUps } = view;
   const status = write?.matchUpStatus;
+  // When both linked matches are BYEs, neither has a standing exit that can switch sides on arrival.
+  const linkedByes =
+    !view.isTeam &&
+    view.draw.storesEdges &&
+    !view.draw.luckyBased &&
+    view.targets.winner?.matchUpStatus === BYE &&
+    view.targets.loserMatchUpStatus === BYE;
   if (
     !drawDefinition ||
     !inContextDrawMatchUps ||
     !(
+      linkedByes ||
       winnerDraws.has(view.drawType) ||
       (args.direction?.converged && awardDraws.has(view.drawType) && view.drawType !== PLAYOFF)
     ) ||
