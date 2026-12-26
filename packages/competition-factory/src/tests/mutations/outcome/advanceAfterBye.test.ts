@@ -1,3 +1,7 @@
+import { positionAssignmentsOf } from '@Helpers/drawTopology/structureMembers';
+import { expectPlayedParity, playCall, prepareCall } from '@Tests/testHarness/outcome/recordedCallHarness';
+import * as decision from '@Mutate/matchUps/outcome/decide';
+import { setSubscriptions } from '@Global/state/globalState';
 import { prepareDraw } from '@Tests/testHarness/exitPropagation/sweep';
 import { clearOutcome } from '@Tests/testHarness/exitPropagation/transitions';
 import { findTarget } from '@Tests/testHarness/outcome/directionFixtures';
@@ -15,12 +19,14 @@ import {
   DOUBLE_ELIMINATION,
   FEED_IN_CHAMPIONSHIP,
   MODIFIED_FEED_IN_CHAMPIONSHIP,
+  PLAYOFF,
 } from '@Constants/drawDefinitionConstants';
 import { POLICY_TYPE_PROGRESSION } from '@Constants/policyConstants';
 
 afterEach(() => {
   setClock();
   vi.restoreAllMocks();
+  setSubscriptions({ subscriptions: {} });
   engine.reset();
 });
 
@@ -188,3 +194,45 @@ it.each([DOUBLE_DEFAULT, DOUBLE_WALKOVER] as const)(
     expect(snapshot().record).toStrictEqual(fresh);
   },
 );
+
+it.each([1, 2] as const)('places side %i and its opponent into separate terminal BYEs', (winningSide) => {
+  const drawId = 'd';
+  const at = (structureName: string, roundNumber: number, roundPosition = 1) =>
+    findTarget({ structureName, roundNumber, roundPosition });
+  const call = prepareCall(() => {
+    mocks.generateTournamentRecord({
+      drawProfiles: [{ drawId, drawSize: 8, participantsCount: 7, drawType: PLAYOFF }],
+      nonRandom: 100377,
+      setState: true,
+    });
+    const submit = (roundNumber: number, roundPosition: number, exit = false) => {
+      const matchUpId = at('1-8', roundNumber, roundPosition);
+      const outcome = exit ? ({ matchUpStatus: DOUBLE_WALKOVER } as const) : { winningSide: 1 };
+      expect(engine.setMatchUpStatus({ drawId, matchUpId, outcome, propagateExitStatus: true }).success).toBe(true);
+    };
+    submit(1, 2, true);
+    submit(1, 3);
+    submit(1, 4);
+    submit(2, 2, true);
+    expect(stored(at('5-8', 2))).toMatchObject({ matchUpStatus: BYE, drawPositions: [2] });
+    expect(stored(at('7-8', 1)).matchUpStatus).toBe(BYE);
+    return { drawId, matchUpId: at('5-8', 1, 2), outcome: { winningSide }, propagateExitStatus: true };
+  });
+  const old = vi.spyOn(decision, 'decideOutcomeV2').mockReturnValue({});
+  const reference = playCall(call);
+  old.mockRestore();
+  const recorder = vi.spyOn(recording, 'recordWholeCall');
+  const actual = playCall(call);
+  expect(actual.result.success).toBe(true);
+  expect(recorder).not.toHaveBeenCalled();
+  expectPlayedParity(actual, reference);
+  expect(stored(at('5-8', 2))).toMatchObject({ matchUpStatus: BYE, drawPositions: [2, winningSide + 2] });
+  const structures = storedRecord().events![0].drawDefinitions![0].structures!;
+  const participantAt = (name: string, position: number) =>
+    positionAssignmentsOf(structures.find((s) => s.structureName === name)!)!.find((p) => p.drawPosition === position)
+      ?.participantId;
+  const loser = participantAt('5-8', winningSide === 1 ? 4 : 3);
+  expect(loser).toBeTruthy();
+  expect(participantAt('7-8', 2)).toBe(loser);
+  expect(stored(at('7-8', 1)).matchUpStatus).toBe(BYE);
+});

@@ -41,6 +41,7 @@ import {
   bareResultRequest,
   plansSubmittedReasons,
   submittedExitReason,
+  cleanByeHome,
   propagatesSingleExit,
   sideDrawPosition,
   indexed,
@@ -1814,6 +1815,13 @@ export function projectArrivals(
   };
   const { ops, visited } = projection;
   const policy = { propagateExitStatus, doubleExitPropagateBye: view.draw.propagatesByeOnDoubleExit };
+  // If both finish at a BYE, the two placements settle the result
+  // without awarding a match or sending either player any further.
+  const terminalByes =
+    !view.isTeam &&
+    !view.line &&
+    pending.length === 2 &&
+    pending.every(({ claim, match }) => claim.kind === 'entrant' && !match.winnerMatchUpId && cleanByeHome(match));
   let awarded = false;
   while (pending.length) {
     const feed = pending.shift()!;
@@ -1839,6 +1847,7 @@ export function projectArrivals(
   }
   if (
     !double &&
+    !terminalByes &&
     awardDraws.has(view.drawType) &&
     first.previous === COMPLETED &&
     (!awarded || (view.drawType !== PLAYOFF && ops.some((op) => op.op === 'setMatchUpResult' || op.op === 'assignBye')))
