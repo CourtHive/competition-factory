@@ -54,6 +54,7 @@ type Withdrawal = {
   ops: OutcomeOp[];
   queue: Branch[];
   clearing?: boolean;
+  clearWinner?: boolean;
   replacedDouble?: string;
   replacedCarry?: string;
   pairedBye?: string;
@@ -376,7 +377,24 @@ function loserSettled(state: Withdrawal, match: HydratedMatchUp, removingBye = f
       return true;
     if (!linkedRepeat || seat.participantId) return false;
     if (!seat.byeFromPropagation) return !carries;
-    if (!producer && match.winningSide) return false;
+    if (!producer && match.winningSide) {
+      // A double exit carried through a BYE gave its opponent the award.
+      // Without that opponent the relay is pending, with no loser to send.
+      const donor = match.sideExitProvenance?.[3 - match.winningSide]?.sourceMatchUpId;
+      const previous = draw.inContextDrawMatchUps.find((m) => m.matchUpId === donor);
+      const relay = draw.inContextDrawMatchUps.find((m) => m.matchUpId === previous?.loserMatchUpId);
+      if (
+        !state.clearWinner ||
+        match.sides?.some((s) => s.sideNumber !== match.winningSide && s.participantId) ||
+        !previous ||
+        !isDoubleExit(previous.matchUpStatus) ||
+        !relay ||
+        relay.matchUpStatus !== BYE ||
+        relay.winnerMatchUpId !== match.matchUpId ||
+        !Object.values(relay.sideExitProvenance ?? {}).some((r) => r.sourceMatchUpId === donor)
+      )
+        return false;
+    }
     if (!state.deferredByes) return releaseLinkedBye(state, receiver, position, linkedRepeat);
     // Let both primary advances reach their destinations before
     // releasing the dependent BYEs, which may meet the same carrier.
@@ -949,6 +967,8 @@ export function withdrawnClaims(
   state.clearing = write?.matchUpStatus === TO_BE_PLAYED && !write.winningSide;
   if (linkedOnly || linkedClear) state.linkedRepeat = new Map();
   if (linkedClear) state.deferredByes = [];
+  state.clearWinner =
+    linkedClear && !view.isTeam && !view.line && !!existing.winningSide && request.matchUpStatus === TO_BE_PLAYED;
   if (mode === 'held-loser') state.replacedCarry = source.matchUpId;
   if (
     view.draw.propagatesByeOnDoubleExit &&
@@ -971,7 +991,9 @@ export function withdrawnClaims(
   }
   if (!followWithdrawals(state, final)) return undefined;
   // During a replacement the surviving reasons must remain available to the new decision.
-  const clearing = !view.isTeam && isDoubleExit(existing.matchUpStatus) && request.matchUpStatus === TO_BE_PLAYED;
+  const clearing =
+    state.clearWinner ||
+    (!view.isTeam && isDoubleExit(existing.matchUpStatus) && request.matchUpStatus === TO_BE_PLAYED);
   for (const loss of state.lost.values()) if (!removeClaims(view, loss, state.ops, clearing)) return undefined;
   return state.ops;
 }

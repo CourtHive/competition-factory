@@ -1703,7 +1703,13 @@ export function clearedLoserByes(args: PlanArgs, before: OutcomeView) {
   if (!drawDefinition || !view.inContextDrawMatchUps) return;
   const draw = { drawDefinition, inContextDrawMatchUps: view.inContextDrawMatchUps };
   const feeds = pendingLoserByes(draw, view, before);
-  if (!feeds?.length) return;
+  if (!feeds) return;
+  // A cleared winner can leave just one carried exit. There is no
+  // replacement BYE unless that exit comes directly from a double exit.
+  if (!feeds.length)
+    return before.existing.winningSide && !before.isTeam && !before.line && args.request.matchUpStatus === TO_BE_PLAYED
+      ? []
+      : undefined;
   return projectArrivals(args, draw, feeds, args.request.flags.propagateExitStatus, before);
 }
 

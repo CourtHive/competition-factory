@@ -85,7 +85,14 @@ export function reservePendingSeat(working: WorkingView, original: OutcomeView, 
     const seat = claimAssignment(working, feeder, position);
     if (!seat || seat.participantId || seat.bye || seat.qualifier) continue;
     const prior = indexed(original, feeder.matchUpId);
-    if (!prior || holdsReasons(prior) || pendingSeat(original, prior)?.position === position) return;
+    if (!prior || pendingSeat(original, prior)?.position === position) return;
+    // A clear already removed the reason for the withdrawn exit. Advancing
+    // its empty seat must keep the opposite receipt and reason in place.
+    if (
+      holdsReasons(prior) &&
+      !planned.some((op) => op.op === 'setSideExitProvenance' && op.matchUpId === feeder.matchUpId && op.blankExitSide)
+    )
+      return;
     if (prior.matchUpStatus === BYE) {
       // A BYE can still belong to the other feeder. Only release its position
       // once that feeder can send a player again.

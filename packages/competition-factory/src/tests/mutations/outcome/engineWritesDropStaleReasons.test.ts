@@ -572,7 +572,7 @@ const REDUCTION_ROWS: [string, Row][] = [
         { at: 'Main|1|8', outcome: walkover(2) },
         { at: 'Main|2|1', outcome: walkover(1) },
         { at: 'Main|1|7', outcome: defaulted(2), planned: true },
-        { at: 'Main|2|1', outcome: { matchUpStatus: TO_BE_PLAYED, score: blank } },
+        { at: 'Main|2|1', outcome: { matchUpStatus: TO_BE_PLAYED, score: blank }, planned: true },
       ],
       then: ['Consolation|2|4', WALKOVER],
       kept: { 2: 'W1' },
