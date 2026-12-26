@@ -5,13 +5,12 @@ import type { PlanArgs } from '../types';
 import type { OutcomeOp } from '../ops';
 
 /** The return describes the finishing positions affected before the new tally.
- * No playoff position moves as part of this result. */
+ * No playoff position moves as part of this result. A line's result reports nothing, nor does the dual it decides or reopens. */
 export function reportStandingsLinks({ view, route, write, request, drawDefinition }: PlanArgs, result: OutcomeOp) {
   if (
     !view.draw.winRatio ||
     view.draw.standsAlone ||
     !view.group ||
-    view.isTeam ||
     view.line ||
     !drawDefinition ||
     !write ||
