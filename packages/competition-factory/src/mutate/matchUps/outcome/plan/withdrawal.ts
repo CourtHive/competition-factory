@@ -643,12 +643,12 @@ function priorWinner(
   const { targets, existing } = view;
   const side = existing.winningSide as 1 | 2;
   const edges = winnerClaimEdge(state.draw, from)?.targetMatchUps;
-  const win = edges?.winnerMatchUp;
-  const pos = sideDrawPosition(view, side);
+  const win = !loserOnly && edges?.winnerMatchUp;
+  let pos = sideDrawPosition(view, side);
   if (!edges) return false;
   // A played final sent both entrants to the same rematch. Take
   // them back together, provided the rematch is still unplayed.
-  if (!loserOnly && win && win.matchUpId === edges.loserMatchUp?.matchUpId && view.drawType === DOUBLE_ELIMINATION) {
+  if (win && win.matchUpId === edges.loserMatchUp?.matchUpId && view.drawType === DOUBLE_ELIMINATION) {
     const players = win.sides?.map((s) => s.participantId) ?? [];
     if (
       players.length !== 2 ||
@@ -660,37 +660,24 @@ function priorWinner(
       return false;
     return releaseDecider(state, from, win, true);
   }
-  if (!loserOnly) {
-    if (win) {
-      const player = targets.sideParticipantIds[side];
-      let position = pos;
-      if (win.structureId !== from.structureId) {
-        // The winner already played here. Take back the advance into this match, never their original assignment.
-        if (
-          !player ||
-          view.isTeam ||
-          view.line ||
-          !targets.winnerLink ||
-          from.winnerMatchUpId !== win.matchUpId ||
-          win.matchUpStatus !== TO_BE_PLAYED
-        )
-          return false;
-        position = crossStructurePosition(state.draw, from, win, player);
-        if (
-          !position ||
-          !state.draw.inContextDrawMatchUps.some(
-            (m) =>
-              m.structureId === win.structureId &&
-              (m.roundNumber ?? 0) < (win.roundNumber ?? 0) &&
-              holdsPosition(m, player, position),
-          )
-        )
-          return false;
-      }
-      if (!holdsPosition(win, player, position)) return false;
-      state.queue.push({ from, match: win, position });
-    } else if (from.winnerMatchUpId || targets.winnerLink) return false;
+  const player = targets.sideParticipantIds[side];
+  if (win && win.structureId !== from.structureId) {
+    // The winner already played here. Take back only the advance into this match.
+    if (
+      !player ||
+      view.isTeam ||
+      view.line ||
+      !targets.winnerLink ||
+      from.winnerMatchUpId !== win.matchUpId ||
+      win.matchUpStatus !== TO_BE_PLAYED
+    )
+      return false;
+    pos = crossStructurePosition(state.draw, from, win, player, { requirePriorMatch: true });
   }
+  if (win) {
+    if (!holdsPosition(win, player, pos)) return false;
+    state.queue.push({ from, match: win, position: pos });
+  } else if (!loserOnly && (from.winnerMatchUpId || targets.winnerLink)) return false;
   const match = edges.loserMatchUp;
   if (!match) return !from.loserMatchUpId;
   const position = edges.loserTargetDrawPosition;
