@@ -97,6 +97,7 @@ import {
   dualTallyOps,
   lineExitReason,
   lineUpCarry,
+  withKeptLineUps,
   winnerAssignmentLineUps,
   deciderLineUpOps,
   loserLineUpBeyond,
@@ -1651,8 +1652,9 @@ function replacedResult(args: PlanArgs): OutcomePlan | undefined {
   if (!entered?.ops || (double && closesRematch(view, entered.ops))) return;
   // an exit that waits as it did before is not written again, and keeps its time
   const removal = publishedRemoval(view, departing, entered.ops);
-  const ops = [...removal, ...replacesDoubleExit(entered.ops, view, request.matchUpId!)];
-  return args.settles?.(ops) ? undefined : { ops, shape: entered.shape };
+  const replaced = [...removal, ...replacesDoubleExit(entered.ops, view, request.matchUpId!)];
+  const ops = withKeptLineUps(args, drawDefinition, replaced);
+  return !ops || args.settles?.(ops) ? undefined : { ops, shape: entered.shape };
 }
 
 // The previous double exit has already been unwound on both
