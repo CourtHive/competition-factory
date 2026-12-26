@@ -7,12 +7,26 @@ import { withdrawnExitReset } from './unwindPath';
 
 // constants and types
 import type { DrawDefinition, MatchUpStatusUnion, SideExitProvenanceEntry } from '@Types/tournamentTypes';
-import { DEFAULTED, WALKOVER } from '@Constants/matchUpStatusConstants';
-import type { OutcomeView } from '../types';
+import { BYE, COMPLETED, DEFAULTED, WALKOVER } from '@Constants/matchUpStatusConstants';
+import type { OutcomeRequest, OutcomeView } from '../types';
 import type { OutcomeOp } from '../ops';
 
 /** the call's matchUp, the draw it stands in, and the status asked for */
 export type CarrySource = { drawDefinition?: DrawDefinition; matchUpId?: string; matchUpStatus?: MatchUpStatusUnion };
+
+// A saved correction to a played win can still have the former exit
+// on the linked bye. Omission does not ask to withdraw it.
+export function withdrawsEarlierCarry({ existing, targets, isTeam }: OutcomeView, request: OutcomeRequest) {
+  return (
+    !isTeam &&
+    existing.matchUpStatus === COMPLETED &&
+    targets.loserMatchUpStatus === BYE &&
+    targets.loserMatchUpCarriesSourceExit &&
+    (request.matchUpStatus === WALKOVER || request.matchUpStatus === DEFAULTED) &&
+    request.flags.propagateExitStatus === false &&
+    !request.flags.preserveExitDecision
+  );
+}
 
 /**
  * C27: a cleared single exit whose loser carried it across the link, the carry still pending there: the loser matchUp
