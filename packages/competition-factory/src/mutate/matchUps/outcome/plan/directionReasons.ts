@@ -37,7 +37,7 @@ import {
 } from './planShared';
 
 // constants and types
-import { BYE, IN_PROGRESS, RETIRED, TO_BE_PLAYED, COMPLETED } from '@Constants/matchUpStatusConstants';
+import { DEAD_RUBBER, BYE, IN_PROGRESS, RETIRED, TO_BE_PLAYED, COMPLETED } from '@Constants/matchUpStatusConstants';
 import { keptOutByeChain } from './byeChain';
 import type {
   ExitReasonArgs,
@@ -68,7 +68,9 @@ export function localReason({
   // a line sends nobody on: its values are applied where it stands, whatever its dual has directed
   const local = LOCAL_ROUTES.has(route!) || (!!view.line && route === APPLY_VALUES);
   if (!route || !write || !local) return 'route';
-  if (!LOCAL_STATUSES.has(write.matchUpStatus)) return 'route';
+  // a line that is not needed any more is written where it stands, and its dual counted without it
+  const unneeded = !!view.line && write.matchUpStatus === DEAD_RUBBER;
+  if (!unneeded && !LOCAL_STATUSES.has(write.matchUpStatus)) return 'route';
   return undefined;
 }
 

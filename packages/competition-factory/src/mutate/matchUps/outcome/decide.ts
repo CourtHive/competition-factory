@@ -251,6 +251,13 @@ function refreshCompetition({ matchUpsMap, request, tournamentRecord, drawDefini
     processCompetitionMatchUp({ tournamentRecord, drawDefinition, matchUp, event });
 }
 
+/** Automatic scoring is switched on the dual itself. A line's call does neither, whatever it does to its dual. */
+const lineFlags = ({ flags }: OutcomeRequest): OutcomeRequest['flags'] => ({
+  ...flags,
+  disableAutoCalc: undefined,
+  enableAutoCalc: false,
+});
+
 /** A line can decide its dual, or withdraw a direction its earlier tally earned. */
 function dualCallFor(route: Route | undefined, args: BuildViewArgs, view: OutcomeView): DualCall | undefined {
   const line = view.line;
@@ -289,7 +296,7 @@ function undecidedDualCall(args: BuildViewArgs, view: OutcomeView): DualCall | u
   // needs the existing placement repair before a line can withdraw it.
   if (args.matchUpsMap?.drawMatchUps.some((m) => (m.drawPositions?.length ?? 0) > 2)) return undefined;
   const request: OutcomeRequest = {
-    flags: { ...args.request.flags, enableAutoCalc: false },
+    flags: lineFlags(args.request),
     matchUpId: line.dualMatchUpId,
     // Withdraw the direction with the surviving tally. Clearing the last result also removes its inherited format.
     ...(line.dualRewrite.clearsInitialScore && !args.request.winningSide
@@ -322,7 +329,7 @@ function undecidedDualCall(args: BuildViewArgs, view: OutcomeView): DualCall | u
 /** The double exit a dual held, cleared because one of its lines has been played. */
 function reopenedDualCall(args: BuildViewArgs, view: OutcomeView, matchUpId: string): DualCall {
   const request: OutcomeRequest = {
-    flags: { ...args.request.flags, enableAutoCalc: false },
+    flags: lineFlags(args.request),
     matchUpStatus: TO_BE_PLAYED,
     matchUpId,
   };
@@ -353,7 +360,7 @@ function decidedDualCall(args: BuildViewArgs, view: OutcomeView): DualCall | und
   )
     return undefined;
   const request: OutcomeRequest = {
-    flags: { ...args.request.flags, enableAutoCalc: false },
+    flags: lineFlags(args.request),
     matchUpId: line.dualMatchUpId,
     matchUpStatus: COMPLETED,
     score: line.projectedScore,
