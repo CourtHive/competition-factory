@@ -407,12 +407,8 @@ export type OutcomeOp =
        */
       matchUpId: string;
       drawPosition: number;
-      /**
-       * a carried exit standing on the other side once the BYE goes: the matchUp is re-derived to it as v1's
-       * `updateMatchUpStatusAfterRemoval` re-derives it, the exit's status, its provenance kept, awarded to the side
-       * without it only where that seat is held; otherwise it waits, pending, with no winningSide
-       */
-      rederived?: { matchUpStatus: MatchUpStatusUnion; winningSide?: 1 | 2 };
+      /** A carried exit waits when the BYE goes. A later award writes its own result. */
+      rederived?: { matchUpStatus: MatchUpStatusUnion };
       /** the relayed copy converged onward: its surviving origin is retained by the unwind's separate ops */
       retainedOnwardMatchUpId?: string;
       /**
@@ -1184,8 +1180,7 @@ function foldClearMatchUpBye(op: OpOf<'clearMatchUpBye'>, { matchUps }: DrawInde
   const matchUp = matchUps.get(op.matchUpId);
   if (!matchUp) return { error: `clearMatchUpBye: no matchUp ${op.matchUpId}` };
   matchUp.matchUpStatus = op.rederived?.matchUpStatus ?? TO_BE_PLAYED;
-  if (op.rederived?.winningSide) matchUp.winningSide = op.rederived.winningSide;
-  else delete matchUp.winningSide;
+  delete matchUp.winningSide;
   // positionClear clears the side record before restoring the retained entry, so its own key moves last.
   const retained = op.rederived && matchUp.sideExitProvenance ? { ...matchUp.sideExitProvenance } : undefined;
   clearSideExitProvenance(matchUp);
