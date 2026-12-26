@@ -1,13 +1,13 @@
+import { takeAdmittedCarry, withPendingCarry, withdrawsEarlierCarry, type CarrySource } from './plan/pendingCarry';
 import { obsoleteOpponentExit, settledWinnerReentry, standingWinnerClaims } from './plan/settledWinnerReentry';
 import { carriedExitStatus, exitCarriedFrom, isRecordedHere } from '@Helpers/drawTopology/sideExitProvenance';
+import { relabelsDoubleExit, relabelledAward, retainedReservation } from './plan/relabelDoubleExit';
 import { notesReason, scheduleOps, scheduleReason, schedulesUnplayed } from './plan/schedulePlan';
 import { producedRelayAfterOps, unwoundOps, unwoundPath, unwoundView } from './plan/unwindPath';
 import { standaloneBareWinnerOps, standaloneCarriedWinnerOps } from './plan/standaloneIndirect';
-import { takeAdmittedCarry, withPendingCarry, type CarrySource } from './plan/pendingCarry';
 import { producedExitOps, producedReason, staysInGroup } from './plan/producedConvergence';
 import { retainedCarriedAwardOps, terminalOccupiedWinnerOps } from './plan/terminalAward';
 import { needsTallyWithdrawal, unadvancedDoubleExit } from './plan/unadvancedDoubleExit';
-import { relabelsDoubleExit, relabelledAward } from './plan/relabelDoubleExit';
 import { directedPath, reopensPlay, withdrawnClaims } from './plan/withdrawal';
 import { hasPositionalReceipts } from '@Helpers/drawTopology/feederReceipts';
 import { linkedLoserTarget, linkedDepartureSeat } from './plan/linkedWinner';
@@ -138,6 +138,7 @@ import {
   planDoubleExitArrivals,
   planWinnerArrivals,
   repeatedLoserArrival,
+  seatedDecider,
   placedDirection,
   removalOps,
   removedOps,
@@ -237,6 +238,7 @@ function exitReason(args: ExitReasonArgs): AbstainReason | SeatObligation | Rela
   if (retainedByeCarry(args)) return relabelDecision(args);
   if (!isAnyExit(request.matchUpStatus) && !isAnyExit(existing.matchUpStatus) && !isAnyExit(write?.matchUpStatus))
     return undefined;
+  if (seatedDecider(args)) return undefined;
   if (route === DOUBLE_EXIT)
     return producedReason(view, request, direction, write, {
       drawDefinition: args.drawDefinition,
@@ -1228,12 +1230,9 @@ function individualReentry(args: PlanArgs) {
 // The losing player can still return to play when the exit is withdrawn.
 function withdrawRepeatedExit(args: PlanArgs) {
   const { view, request, route, write } = args;
-  if (
-    route !== APPLY_VALUES ||
-    write?.matchUpStatus === view.existing.matchUpStatus ||
-    !SINGLE_EXITS.has(view.existing.matchUpStatus)
-  )
-    return;
+  if (route !== APPLY_VALUES || write?.matchUpStatus === view.existing.matchUpStatus) return;
+  const pastBye = view.targets.loserMatchUpStatus === BYE && view.targets.loserMatchUpCarriesSourceExit;
+  if (!SINGLE_EXITS.has(view.existing.matchUpStatus) && !withdrawsEarlierCarry(view, request)) return;
   const side = individualReentry(args);
   const { existing, targets } = view;
   if (
@@ -1246,7 +1245,7 @@ function withdrawRepeatedExit(args: PlanArgs) {
   const winner = indexed(view, targets.winnerMatchUpId);
   if (
     !winner ||
-    !SINGLE_EXITS.has(winner.matchUpStatus) ||
+    !(SINGLE_EXITS.has(winner.matchUpStatus) || (pastBye && isDoubleExit(winner.matchUpStatus))) ||
     !holdsPosition(winner, targets.sideParticipantIds[side], sideDrawPosition(view, side))
   )
     return;
@@ -1882,7 +1881,8 @@ function replacedResult(args: PlanArgs): OutcomePlan | undefined {
   const sameWinner = !view.isTeam && !!winningSide && winningSide === existing.winningSide;
   const removal = publishedRemoval(view, departing, entered.ops, { sameWinner });
   const replaced = [...removal, ...replacesDoubleExit(entered.ops, view, request.matchUpId!)];
-  const ops = withKeptLineUps(args, drawDefinition, replaced);
+  const changes = retainedReservation(view, replaced, relabel);
+  const ops = changes && withKeptLineUps(args, drawDefinition, changes);
   return !ops || args.settles?.(ops) ? undefined : { ops, shape: entered.shape };
 }
 
