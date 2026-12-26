@@ -6,6 +6,7 @@ import { takeAdmittedCarry, withPendingCarry, type CarrySource } from './plan/pe
 import { retainedCarriedAwardOps, terminalOccupiedWinnerOps } from './plan/terminalAward';
 import { needsTallyWithdrawal, unadvancedDoubleExit } from './plan/unadvancedDoubleExit';
 import { relabelsDoubleExit, relabelledAward } from './plan/relabelDoubleExit';
+import { directedPath, reopensPlay, withdrawnClaims } from './plan/withdrawal';
 import { hasPositionalReceipts } from '@Helpers/drawTopology/feederReceipts';
 import { producedExitOps, producedReason } from './plan/producedConvergence';
 import { linkedLoserTarget, linkedDepartureSeat } from './plan/linkedWinner';
@@ -17,7 +18,6 @@ import { doubleExitSeatOps, keptOutByeChain } from './plan/byeChain';
 import { matchUpsOf } from '@Helpers/drawTopology/structureMembers';
 import { settledWinnerReentry } from './plan/settledWinnerReentry';
 import { pendingExitOps, unawardedExit } from './plan/pendingExit';
-import { directedPath, withdrawnClaims } from './plan/withdrawal';
 import { restoredReservation } from './plan/restoredReservation';
 import { isClearOutcome } from '@Query/matchUp/isClearOutcome';
 import { changedCarriedExit } from './plan/changedCarriedExit';
@@ -1100,7 +1100,9 @@ function redirectedResult(args: PlanArgs, reason: AbstainReason): OutcomePlan | 
   if (!next?.ops) return;
   // The new loser can take over a pending exit. The provisional opening
   // must not restart its score clock.
-  const published = changed ? publishedRemoval(view, removal, next.ops, view.targets.loserMatchUpId) : removal;
+  const published = changed
+    ? publishedRemoval(view, removal, next.ops, { continuingReceiver: view.targets.loserMatchUpId })
+    : removal;
   return { ...next, ops: [...published, ...next.ops] };
 }
 
@@ -1667,9 +1669,11 @@ function leavesClaim({ drawDefinition, request, view }: PlanArgs, removed: Outco
 function clearedResult(args: PlanArgs): OutcomePlan | undefined {
   const { drawDefinition, request, route, view, write } = args;
   const { existing } = view;
-  if (view.line || !drawDefinition || !write || (route !== CLEAR_SCORE && route !== REMOVE_DIRECTED)) return;
+  if (view.line || !drawDefinition || !write) return;
   const { statusReasons, ...result } = request;
-  if (statusReasons?.input.submitted || !clearsToPlay(result, write)) return;
+  if (route === CLEAR_SCORE || route === REMOVE_DIRECTED) {
+    if (statusReasons?.input.submitted || !clearsToPlay(result, write)) return;
+  } else if (!reopensPlay(args)) return;
   if (view.activeDownstream) return;
   const local =
     existing.hasSideExitProvenance && isRecordedHere(indexed(view, request.matchUpId)) && plansSourceReceipt(args);
@@ -1712,7 +1716,7 @@ function replacedResult(args: PlanArgs): OutcomePlan | undefined {
     return;
   if (!double && winningSide !== 1 && winningSide !== 2) return;
   if (!existing.winningSide && !isDoubleExit(existing.matchUpStatus)) return;
-  if (!relabel && existing.winningSide === winningSide && !(view.isTeam && changesExit(args))) return;
+  if (!relabel && existing.winningSide === winningSide && !changesExit(args)) return;
   if (view.activeDownstream || existing.hasSideExitProvenance || existing.carriedExit) return;
   if (holdsEnteredAward(indexed(view, view.targets.loserMatchUpId))) return;
   if (needsTallyWithdrawal(args) || !view.draw.storesEdges || request.flags.enableAutoCalc) return;
@@ -1745,7 +1749,8 @@ function replacedResult(args: PlanArgs): OutcomePlan | undefined {
   }
   if (!entered?.ops || (double && closesRematch(view, entered.ops))) return;
   // an exit that waits as it did before is not written again, and keeps its time
-  const removal = publishedRemoval(view, departing, entered.ops);
+  const sameWinner = !view.isTeam && !!winningSide && winningSide === existing.winningSide;
+  const removal = publishedRemoval(view, departing, entered.ops, { sameWinner });
   const replaced = [...removal, ...replacesDoubleExit(entered.ops, view, request.matchUpId!)];
   const ops = withKeptLineUps(args, drawDefinition, replaced);
   return !ops || args.settles?.(ops) ? undefined : { ops, shape: entered.shape };

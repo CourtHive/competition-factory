@@ -246,7 +246,9 @@ describe.each(['planner', 'previous'] as const)('withdraw a fed award with the %
         for (const source of sources) remove(source, { blockedBy: id });
       }
       const awarded = !propagate || outcome.matchUpStatus === RETIRED || outcome.matchUpStatus === COMPLETED;
+      const recorder = vi.spyOn(recording, 'recordWholeCall');
       remove(id, true, propagate, awarded);
+      if (!awarded) expect(recorder).not.toHaveBeenCalled();
       expect(Object.hasOwn(stored(id), 'score')).toBe(false);
       expectRestored(before);
       if (propagate) sources.reverse();

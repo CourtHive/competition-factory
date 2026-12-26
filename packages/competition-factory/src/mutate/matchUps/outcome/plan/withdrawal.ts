@@ -1,17 +1,37 @@
-import { cleanByeHome, indexed, positionsOf, scoreless, sideDrawPosition, sideOf, unwoundClean } from './planShared';
 import { claimAssignment, holdsPosition, winnerClaimEdge, type ClaimDraw } from './placementClaims';
 import { carriedExitStatus } from '@Helpers/drawTopology/sideExitProvenance';
+import { checkScoreHasValue } from '@Scoring/analysis/checkScoreHasValue';
 import { liveWinnerAward, type LiveAward } from './awardedWinner';
 import { isDoubleExit } from '@Validators/isExit';
 import { firstMatchBye } from './firstMatchBye';
 import { holdsReasons } from '../reasons';
+import {
+  bareResultRequest,
+  cleanByeHome,
+  indexed,
+  positionsOf,
+  scoreless,
+  sideDrawPosition,
+  sideOf,
+  unwoundClean,
+} from './planShared';
 
 // constants and types
-import { BYE, DEAD_RUBBER, DEFAULTED, RETIRED, TO_BE_PLAYED, WALKOVER } from '@Constants/matchUpStatusConstants';
 import { DOUBLE_ELIMINATION } from '@Constants/drawDefinitionConstants';
 import type { HydratedMatchUp } from '@Types/hydrated';
 import type { OutcomeView, PlanArgs } from '../types';
 import type { OutcomeOp } from '../ops';
+import {
+  AWAITING_RESULT,
+  BYE,
+  DEAD_RUBBER,
+  DEFAULTED,
+  IN_PROGRESS,
+  INCOMPLETE,
+  RETIRED,
+  TO_BE_PLAYED,
+  WALKOVER,
+} from '@Constants/matchUpStatusConstants';
 
 type Loss = { match: HydratedMatchUp; positions: Set<number>; sources: Set<string> };
 type Branch = {
@@ -35,6 +55,20 @@ type Withdrawal = {
   crossed?: Set<string>;
   deferredByes?: { match: HydratedMatchUp; position: number }[];
 };
+
+// Reopening a result undoes its direction just like a clear. The source
+// keeps its unfinished score and the next match loses the old winner.
+export function reopensPlay({ route, request, view, write }: PlanArgs) {
+  if (view.isTeam || view.line || !write || write.winningSide) return false;
+  if (route !== 'existing-winner-removed' && !(route === 'clear' && isDoubleExit(view.existing.matchUpStatus)))
+    return false;
+  const { score, ...rest } = request;
+  if (!bareResultRequest(rest) || (score && !checkScoreHasValue({ score }))) return false;
+  const status = write.matchUpStatus;
+  return (
+    status === request.matchUpStatus && (status === IN_PROGRESS || status === INCOMPLETE || status === AWAITING_RESULT)
+  );
+}
 
 const unplayed = (m: HydratedMatchUp) => scoreless(m) && !holdsReasons(m) && !m.collectionId;
 

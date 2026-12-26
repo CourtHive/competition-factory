@@ -1,8 +1,9 @@
 import { getDrawInconsistencies } from '@Query/drawDefinition/getDrawInconsistencies';
+import * as recording from '@Mutate/matchUps/outcome/plan/recordedCall';
 import { setSubscriptions } from '@Global/state/globalState';
 import mocksEngine from '@Assemblies/engines/mock';
 import tournamentEngine from '@Engines/syncEngine';
-import { expect, it } from 'vitest';
+import { expect, it, vi } from 'vitest';
 
 // constants
 import { DEFAULTED, TO_BE_PLAYED, WALKOVER } from '@Constants/matchUpStatusConstants';
@@ -93,11 +94,18 @@ it.each(CELLS)(
     expect(inconsistencies()).toEqual([]);
 
     // cleared while pending: nothing was sent, so nothing comes back
-    result = tournamentEngine.setMatchUpStatus({
-      outcome: { matchUpStatus: TO_BE_PLAYED, score: { scoreStringSide1: '', scoreStringSide2: '' } },
-      matchUpId: target.matchUpId,
-      drawId,
-    });
+    const recorder = vi.spyOn(recording, 'recordWholeCall');
+    try {
+      result = tournamentEngine.setMatchUpStatus({
+        outcome: { matchUpStatus: TO_BE_PLAYED, score: { scoreStringSide1: '', scoreStringSide2: '' } },
+        matchUpId: target.matchUpId,
+        drawId,
+      });
+      expect(recorder).not.toHaveBeenCalled();
+    } finally {
+      recorder.mockRestore();
+    }
+    expect(current().sideExitProvenance).toBeUndefined();
     expect(result.success).toEqual(true);
     expect(current().matchUpStatus).toEqual(TO_BE_PLAYED);
     expect(north()).not.toContain(occupantId);

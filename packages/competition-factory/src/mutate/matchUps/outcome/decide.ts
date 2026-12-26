@@ -9,6 +9,7 @@ import { APPLY_VALUES, CLEAR_SCORE, REMOVE_DIRECTED } from './plan/planShared';
 import { topLevelStructureId } from '@Mutate/notifications/drawNotifications';
 import { unmigratedProvenanceRefusal } from './provenanceWrite';
 import { createWorkingView, type WorkingView } from './overlay';
+import { reservePendingSeat } from './plan/restoredReservation';
 import { blockedCorrection, refuseOutcome } from './refusals';
 import { getCapturedClock } from '@Global/state/globalState';
 import { advanceAfterBye } from './plan/advanceAfterBye';
@@ -473,16 +474,22 @@ function settledFold(
   if (view.isTeam || view.line) return unsettled;
   if (owed.length !== 1) return unsettled;
   const advance = owed[0] === 'reconcileByeAdvancements';
-  if (!advance && owed[0] !== 'reconcileConsolationReservations') return unsettled;
+  const { matchUpStatus, winningSide } = args.request;
+  const reservation =
+    owed[0] === 'settleForwardConsequences' &&
+    !winningSide &&
+    (matchUpStatus === TO_BE_PLAYED || isDoubleExit(matchUpStatus));
+  if (!advance && !reservation && owed[0] !== 'reconcileConsolationReservations') return unsettled;
   const clean = (found: SettleSite[]) => !found.some((site) => site !== 'reconcileScoredTimes');
-  const plan = advance ? undefined : withoutOwnSeatWrite(working, ops);
+  const plan = owed[0] === 'reconcileConsolationReservations' ? withoutOwnSeatWrite(working, ops, view) : undefined;
   if (plan) {
     const rewritten = fresh();
     if (rewritten.apply(plan).error) return unsettled;
     const after = settleSites(args, view, rewritten, plan);
     return clean(after) ? { working: rewritten, sites: after, settled: [], plan } : unsettled;
   }
-  const settled = advance ? advanceAfterBye(working, view) : reservationSettleOps(working, ops);
+  const advancePosition = reservation ? reservePendingSeat : advanceAfterBye;
+  const settled = advance || reservation ? advancePosition(working, view) : reservationSettleOps(working, ops, view);
   if (!settled || working.apply(settled).error) return unsettled;
   const after = settleSites(args, view, working, [...ops, ...settled]);
   return clean(after) ? { working, sites: after, settled } : unsettled;

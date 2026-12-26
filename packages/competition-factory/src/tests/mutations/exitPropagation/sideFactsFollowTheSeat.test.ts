@@ -1,9 +1,11 @@
 import { prepareDraw, replayFailure as replay } from '@Tests/testHarness/exitPropagation/sweep';
 import { getDrawMatchUps } from '@Tests/testHarness/exitPropagation/transitions';
 import { carriedExitStatus } from '@Helpers/drawTopology/sideExitProvenance';
+import * as recording from '@Mutate/matchUps/outcome/plan/recordedCall';
 import { setSubscriptions } from '@Global/state/globalState';
 import tournamentEngine from '@Engines/syncEngine';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import { setClock } from '@Tools/clock';
 
 // constants
 import { DEFAULTED, TO_BE_PLAYED, WALKOVER } from '@Constants/matchUpStatusConstants';
@@ -190,6 +192,41 @@ describe('a relabel at the source reaches the carry', () => {
     expect(find(testCase.carriedTo).matchUpStatus).toEqual(relabelled);
   });
 });
+
+it.each(CASES.filter(({ config }) => [9100491, 9304690].includes(config.seed)))(
+  'keeps the first award time after a relabel through a BYE in $name',
+  (testCase) => {
+    const first = '2026-10-25T10:00:00.000Z';
+    const drawId = 'seat-relabel-time';
+    setClock(first);
+    try {
+      const find = play(testCase, drawId);
+      const { origin, target } = sides(find, testCase);
+      const { winningSide, drawPositions } = target;
+      expect(target).toMatchObject({ winningSide: 2, schedule: { scoredTime: first } });
+      const matchUpStatus = origin.matchUpStatus === WALKOVER ? DEFAULTED : WALKOVER;
+      setClock('2026-10-25T11:00:00.000Z');
+      const recorder = vi.spyOn(recording, 'recordWholeCall');
+      const result = tournamentEngine.setMatchUpStatus({
+        outcome: exit(matchUpStatus, origin.winningSide),
+        matchUpId: origin.matchUpId,
+        propagateExitStatus,
+        drawId,
+      });
+      expect(result.success).toBe(true);
+      expect(recorder).not.toHaveBeenCalled();
+      expect(find(testCase.carriedTo)).toMatchObject({
+        winningSide,
+        drawPositions,
+        matchUpStatus,
+        schedule: { scoredTime: first },
+      });
+    } finally {
+      vi.restoreAllMocks();
+      setClock();
+    }
+  },
+);
 
 describe('a source re-scored as a played win withdraws the carry', () => {
   it.each(CASES)('$name', (testCase) => {
