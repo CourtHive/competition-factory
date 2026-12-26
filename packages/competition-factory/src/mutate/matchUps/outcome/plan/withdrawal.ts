@@ -258,7 +258,7 @@ function followClaim(state: Withdrawal, feed: Branch) {
 
 // Withdraw once per receiver, after the two paths have met. The opposite
 // receipt stays keyed by its feeder, independently of this request's flags.
-function removeClaims(view: OutcomeView, { match, positions, sources }: Loss, ops: OutcomeOp[]) {
+function removeClaims(view: OutcomeView, { match, positions, sources }: Loss, ops: OutcomeOp[], clearing: boolean) {
   const { matchUpId, matchUpStatus, sideExitProvenance: receipts } = match;
   if (positions.size) {
     // When the two arms meet, keep the reservation already restored on the other arm.
@@ -287,8 +287,13 @@ function removeClaims(view: OutcomeView, { match, positions, sources }: Loss, op
       initializesScore: true,
       retainedExitPlanned: true,
     });
-  if (key) ops.push({ op: 'setSideExitProvenance', matchUpId, provenance: { [key]: entry } });
-  else if (matchUpStatus === BYE) ops.push({ op: 'setSideExitProvenance', matchUpId });
+  if (key) {
+    // The dropped exit takes its reason with it. Keep the reason on the surviving receipt.
+    const opposite = side === '1' ? 2 : 1;
+    const dropped = receipts[opposite]?.sourceMatchUpId;
+    const blankExitSide = clearing && dropped && sources.has(dropped) ? opposite : undefined;
+    ops.push({ op: 'setSideExitProvenance', matchUpId, provenance: { [key]: entry }, blankExitSide });
+  } else if (matchUpStatus === BYE) ops.push({ op: 'setSideExitProvenance', matchUpId });
   ops.push({ op: 'stampUpdatedAt', entity: 'matchUp', id: matchUpId });
   return true;
 }
@@ -835,6 +840,9 @@ function priorDouble(
   if (winner.matchUpId === loser.matchUpId) return !bye && releaseDecider(state, source, winner);
   const fed = ordinary && !!request.winningSide && loser.hasFedDrawPosition;
   return withdrawDoubleFeeds(state, source, view, winner, loser, position, {
+    // The source write owns a clear or an explicit set of replacement reasons.
+    replacesDetails:
+      request.matchUpStatus === TO_BE_PLAYED || (scoreless(source) && !!request.statusReasons?.input.submitted),
     carries: received(loser),
     reopening: !!reopening,
     fed: !!fed,
@@ -849,7 +857,12 @@ function withdrawDoubleFeeds(
   winner: HydratedMatchUp,
   loser: HydratedMatchUp,
   position: number,
-  { carries, reopening, fed }: { carries: boolean; reopening: boolean; fed: boolean },
+  {
+    carries,
+    reopening,
+    fed,
+    replacesDetails,
+  }: { carries: boolean; reopening: boolean; fed: boolean; replacesDetails: boolean },
 ) {
   const bye = view.draw.propagatesByeOnDoubleExit;
   const seat = claimAssignment(state.draw, loser, position);
@@ -865,7 +878,11 @@ function withdrawDoubleFeeds(
   // The loser BYE can send the other player back to win the award.
   // On withdrawal the final loses that advance as well as the exit.
   let returned: number | undefined;
-  if (bye && winner.winningSide && !liveWinnerAward(view, source, state.draw.drawDefinition)) {
+  if (
+    bye &&
+    winner.winningSide &&
+    !liveWinnerAward(view, source, state.draw.drawDefinition, reopening && replacesDetails)
+  ) {
     const receipt = winner.sideExitProvenance?.[3 - winner.winningSide];
     if (
       !reopening ||
@@ -945,6 +962,8 @@ export function withdrawnClaims(
     if (!final) return undefined;
   }
   if (!followWithdrawals(state, final)) return undefined;
-  for (const loss of state.lost.values()) if (!removeClaims(view, loss, state.ops)) return undefined;
+  // During a replacement the surviving reasons must remain available to the new decision.
+  const clearing = !view.isTeam && isDoubleExit(existing.matchUpStatus) && request.matchUpStatus === TO_BE_PLAYED;
+  for (const loss of state.lost.values()) if (!removeClaims(view, loss, state.ops, clearing)) return undefined;
   return state.ops;
 }
