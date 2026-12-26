@@ -1100,7 +1100,9 @@ function redirectedResult(args: PlanArgs, reason: AbstainReason): OutcomePlan | 
   if (!next?.ops) return;
   // The new loser can take over a pending exit. The provisional opening
   // must not restart its score clock.
-  const published = changed ? publishedRemoval(view, removal, next.ops, view.targets.loserMatchUpId) : removal;
+  const published = changed
+    ? publishedRemoval(view, removal, next.ops, { continuingReceiver: view.targets.loserMatchUpId })
+    : removal;
   return { ...next, ops: [...published, ...next.ops] };
 }
 
@@ -1707,7 +1709,7 @@ function replacedResult(args: PlanArgs): OutcomePlan | undefined {
     return;
   if (!double && winningSide !== 1 && winningSide !== 2) return;
   if (!existing.winningSide && !isDoubleExit(existing.matchUpStatus)) return;
-  if (!relabel && existing.winningSide === winningSide && !(view.isTeam && changesExit(args))) return;
+  if (!relabel && existing.winningSide === winningSide && !changesExit(args)) return;
   if (view.activeDownstream || existing.hasSideExitProvenance || existing.carriedExit) return;
   if (holdsEnteredAward(indexed(view, view.targets.loserMatchUpId))) return;
   if (needsTallyWithdrawal(args) || !view.draw.storesEdges || request.flags.enableAutoCalc) return;
@@ -1740,7 +1742,8 @@ function replacedResult(args: PlanArgs): OutcomePlan | undefined {
   }
   if (!entered?.ops || (double && closesRematch(view, entered.ops))) return;
   // an exit that waits as it did before is not written again, and keeps its time
-  const removal = publishedRemoval(view, departing, entered.ops);
+  const sameWinner = !view.isTeam && !!winningSide && winningSide === existing.winningSide;
+  const removal = publishedRemoval(view, departing, entered.ops, { sameWinner });
   const replaced = [...removal, ...replacesDoubleExit(entered.ops, view, request.matchUpId!)];
   const ops = withKeptLineUps(args, drawDefinition, replaced);
   return !ops || args.settles?.(ops) ? undefined : { ops, shape: entered.shape };

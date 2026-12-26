@@ -94,13 +94,15 @@ export function publishedRemoval(
   view: PlanArgs['view'],
   removal: OutcomeOp[],
   entered: OutcomeOp[],
-  continuingReceiver?: string,
+  { continuingReceiver, sameWinner }: { continuingReceiver?: string; sameWinner?: boolean } = {},
 ): OutcomeOp[] {
   const published = removal.filter((op) => {
     if (op.op !== 'setMatchUpResult' || op.matchUpStatus !== TO_BE_PLAYED) return true;
     const prior = indexed(view, op.matchUpId);
     if (!prior || (prior.matchUpStatus !== WALKOVER && prior.matchUpStatus !== DEFAULTED)) return true;
-    if (prior.winningSide && op.matchUpId !== continuingReceiver) return true;
+    // A correction keeping both players can change the exit label through
+    // a BYE without changing who won the award or when it was earned.
+    if (prior.winningSide && !sameWinner && op.matchUpId !== continuingReceiver) return true;
     return !entered.some(
       (entry) =>
         entry.op === 'setMatchUpResult' &&
