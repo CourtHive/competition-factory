@@ -1468,7 +1468,8 @@ function undecidingLineOps(args: PlanArgs & { dual: DualCall; drawDefinition: Dr
           // the status is the tally's (`updateTieMatchUpScore`), not the removal's: a dual holding a line's result is in
           // progress though its score reads 0-0 (a doubles line that does not yet win its collection's point)
           ...(line.projectedStatus && !op.clearsResult ? { matchUpStatus: line.projectedStatus } : {}),
-          dualTally: { ...op.dualTally, unreturned: true },
+          // a line's double exit returns the tally it leaves. A corrected or cleared line returns none
+          dualTally: { ...op.dualTally, ...(args.route !== 'only-score' && { unreturned: true as const }) },
         }
       : op,
   );
