@@ -3,11 +3,31 @@ import { buildCarriedExitProvenance } from '@Mutate/matchUps/matchUpStatus/sideE
 import { noScoreSubmitted, omitExitScore } from '../noScoreSubmitted';
 
 // constants and types
-import { TO_BE_PLAYED, WALKOVER } from '@Constants/matchUpStatusConstants';
+import { TO_BE_PLAYED, WALKOVER, DEFAULTED } from '@Constants/matchUpStatusConstants';
 import type { DrawDefinition } from '@Types/tournamentTypes';
 import type { HydratedMatchUp } from '@Types/hydrated';
 import type { PlanArgs } from '../types';
 import type { OutcomeOp } from '../ops';
+
+/** With no award the exit waits on this match. The next entrant reopens it. */
+export function unawardedExit({ request, route, view, write, direction }: PlanArgs): boolean {
+  const { existing, participants } = view;
+  if (view.isTeam || view.line || participants.count !== 1 || route !== 'winner') return false;
+  if (
+    existing.matchUpStatus !== TO_BE_PLAYED ||
+    existing.winningSide ||
+    existing.hasSideExitProvenance ||
+    existing.carriedExit
+  )
+    return false;
+  if (!write || direction || request.flags.propagatingExit || request.winningSide || write.winningSide) return false;
+  if (existing.score || !noScoreSubmitted(request.score)) return false;
+  const status = write.matchUpStatus;
+  return (
+    request.matchUpStatus === status &&
+    (status === WALKOVER || (status === DEFAULTED && !view.draw.defaultProcessCodes))
+  );
+}
 
 // Two losers can feed the same dual. Only the team already there can own the exit.
 // The order of matches in the structural index does not identify its feeder.

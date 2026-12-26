@@ -4,6 +4,7 @@ import { takeAdmittedCarry, withPendingCarry, type CarrySource } from './plan/pe
 import { retainedCarriedAwardOps, terminalOccupiedWinnerOps } from './plan/terminalAward';
 import { needsTallyWithdrawal, unadvancedDoubleExit } from './plan/unadvancedDoubleExit';
 import { notesReason, scheduleOps, scheduleReason } from './plan/schedulePlan';
+import { relabelsDoubleExit, relabelledAward } from './plan/relabelDoubleExit';
 import { hasPositionalReceipts } from '@Helpers/drawTopology/feederReceipts';
 import { carriedExitStatus } from '@Helpers/drawTopology/sideExitProvenance';
 import { producedExitOps, producedReason } from './plan/producedConvergence';
@@ -15,9 +16,9 @@ import { relabelKeepsReservation } from './plan/standingReservation';
 import { doubleExitSeatOps, keptOutByeChain } from './plan/byeChain';
 import { matchUpsOf } from '@Helpers/drawTopology/structureMembers';
 import { settledWinnerReentry } from './plan/settledWinnerReentry';
+import { pendingExitOps, unawardedExit } from './plan/pendingExit';
 import { directedPath, withdrawnClaims } from './plan/withdrawal';
 import { isClearOutcome } from '@Query/matchUp/isClearOutcome';
-import { relabelsDoubleExit } from './plan/relabelDoubleExit';
 import { qualifyingArrival } from './plan/qualifyingArrival';
 import { isAnyExit, isDoubleExit } from '@Validators/isExit';
 import { awardeePlayedOn } from './plan/unchangedExitClaims';
@@ -34,7 +35,6 @@ import { pairedCarriers } from './plan/pairedCarriers';
 import { relabelledLoserElsewhere } from './direction';
 import { holdsPosition } from './plan/placementClaims';
 import { noScoreSubmitted } from './noScoreSubmitted';
-import { pendingExitOps } from './plan/pendingExit';
 import { swappedFeed } from './plan/swappedFeed';
 import {
   dissolvedConvergence,
@@ -323,6 +323,7 @@ function abstainReason(args: PlanArgs): AbstainReason | ArrivalProgram | SeatObl
   // its dual's, and its dual is tallied without it. A line's single exit still meets `exitReason` (a DEFAULTED under a
   // scoring policy's `incompleteAssignmentsOnDefault` writes `processCodes`, v1's)
   if (view.line && isDoubleExit(request.matchUpStatus)) return undefined;
+  if (unawardedExit(args)) return undefined;
   if (unstampedDoubleExit(args)) return 'exit';
   const exit = plannedExitReason(args);
   if (typeof exit === 'string') return exit;
@@ -1346,6 +1347,9 @@ function recordedWhole(args: PlanArgs, plan: OutcomePlan): OutcomePlan {
   if (carry) return carry;
   const replaced = replacedResult(args) ?? clearedResult(args) ?? swappedFeed(args, planOps);
   if (replaced) return replaced;
+  const award = relabelledAward(args);
+  const changed = award && firstResultProgram(args, award, 'local');
+  if (changed) return changed;
   const recorded = args.recordWhole?.();
   if (!recorded) return plan;
   return { ops: writtenProgram(recorded.ops), shape: 'local', recordedResult: recorded.written };

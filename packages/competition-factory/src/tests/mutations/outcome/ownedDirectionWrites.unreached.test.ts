@@ -1,4 +1,5 @@
 import { generateAndAttachLineUps } from '@Tests/testHarness/generateAndAttachLineUps';
+import * as recording from '@Mutate/matchUps/outcome/plan/recordedCall';
 import { setSubscriptions } from '@Global/state/globalState';
 
 import { registerTestSeedIdentity } from '@Tests/testHarness/seedMathRandom';
@@ -84,8 +85,10 @@ describe('C22 lucky pre-feed defers its loser link with its winner', () => {
       drawProfile: { drawType: ADAPTIVE, drawSize, participantsCount: drawSize },
       steps: [{ target: R1(position, 'East'), outcome, params: { propagateExitStatus: carry } }],
     };
-    // a carried exit's planned ops leave settle work: the call is read off v1's whole write (`plan/recordedCall.ts`)
+    const recorder = vi.spyOn(recording, 'recordWholeCall');
     expect(compareUndirectedWinner(scenario, true).v1.results[0].success).toEqual(true);
+    expect(recorder).not.toHaveBeenCalled();
+    recorder.mockRestore();
   });
   it.each(
     [6, 10].flatMap((size) =>
