@@ -248,8 +248,10 @@ function dualCallReason(
   )
     return 'team';
   // a dual decided is planned as any decided matchUp is (its winner entered again or changed); one holding another
-  // status (a double exit, or neither to be played nor in progress) stays v1's
-  const open = existing.matchUpStatus === TO_BE_PLAYED || existing.matchUpStatus === IN_PROGRESS;
+  // status stays v1's. One double exit replaced by the other sends on what a first one does, and in a group nothing
+  // was sent.
+  const replaces = isDoubleExit(existing.matchUpStatus) && (route === DOUBLE_EXIT || !!view.group);
+  const open = replaces || existing.matchUpStatus === TO_BE_PLAYED || existing.matchUpStatus === IN_PROGRESS;
   if (!open && !existing.winningSide) return 'team';
   // a dual in a round robin: its group's tally re-read with its result in place (`groupTally`)
   return view.draw.tallied && !view.group ? 'team' : undefined;
