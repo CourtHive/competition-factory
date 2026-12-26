@@ -1068,7 +1068,12 @@ function closedReservation(draw: ClaimDraw, { feed, result }: Receiver) {
   return seat && !seat.bye && !seat.qualifier && !seat.participantId ? feed.position : undefined;
 }
 
-function forwardClaim(draw: ClaimDraw, receiver: Receiver, winnerMatchUp: HydratedMatchUp, position?: number): Feed {
+function forwardClaim(
+  { draw, view }: Projection,
+  receiver: Receiver,
+  winnerMatchUp: HydratedMatchUp,
+  position?: number,
+): Feed {
   const { feed, result } = receiver;
   const feeder = feed.match;
   const relay = result.status === BYE && result.onward!.kind === 'exit';
@@ -1088,11 +1093,22 @@ function forwardClaim(draw: ClaimDraw, receiver: Receiver, winnerMatchUp: Hydrat
   if (original && !position) position = structuralSeat(draw, receiver);
   // An unfilled feed position can reserve a place beyond a pending exit.
   // When that exact slot becomes a BYE only the exit goes on.
+  // The next round may already hold the only open position beside the exit.
+  // Once a BYE fills it, the exit travels on without that position.
+  const reserved =
+    !view.isTeam &&
+    !view.line &&
+    !feed.linked &&
+    !feeder.hasFedDrawPosition &&
+    feeder.structureId === winnerMatchUp.structureId &&
+    feeder.winnerMatchUpId === winnerMatchUp.matchUpId &&
+    feeder.drawPositions?.length === 1 &&
+    feeder.drawPositions[0] === feed.position &&
+    !feeder.sides?.some((s) => s.participantId || s.qualifier);
   const released =
     original &&
-    feed.linked &&
     feed.claim.kind === 'bye' &&
-    feeder.hasFedDrawPosition &&
+    ((feed.linked && feeder.hasFedDrawPosition) || reserved) &&
     !position &&
     feed.position &&
     winnerMatchUp.drawPositions?.includes(feed.position)
@@ -1177,14 +1193,14 @@ function winnerFeeds(projection: Projection, receiver: Receiver, edges: Edges, d
   let position = onwardPosition(receiver);
   if (crossed) {
     if (!edges.targetLinks.winnerTargetLink) return undefined;
-    if (onward.kind === 'exit' && feedsDecider(target)) return [forwardClaim(draw, receiver, target)];
+    if (onward.kind === 'exit' && feedsDecider(target)) return [forwardClaim(projection, receiver, target)];
     if (onward.kind !== 'entrant') return undefined;
     position = crossStructurePosition(draw, feeder, target, onward.participantId);
     if (!position) return undefined;
   }
   // The same entrant who passed a BYE now wins the award.
   if (double && onward.kind === 'entrant' && holdsPosition(target, onward.participantId, position)) return [];
-  return [forwardClaim(draw, receiver, target, position)];
+  return [forwardClaim(projection, receiver, target, position)];
 }
 
 function outgoing(projection: Projection, receiver: Receiver, double: boolean): Feed[] | undefined {
