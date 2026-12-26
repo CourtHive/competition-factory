@@ -1,7 +1,7 @@
+import { POLICY_TYPE_PROGRESSION, POLICY_TYPE_SCORING } from '@Constants/policyConstants';
 import { observeMutation } from '@Tests/testHarness/exitPropagation/transitions';
 import * as recording from '@Mutate/matchUps/outcome/plan/recordedCall';
 import { prepareDraw } from '@Tests/testHarness/exitPropagation/sweep';
-import { POLICY_TYPE_PROGRESSION } from '@Constants/policyConstants';
 import { setSubscriptions } from '@Global/state/globalState';
 import tournamentEngine from '@Engines/syncEngine';
 import { setClock } from '@Tools/clock';
@@ -33,9 +33,11 @@ const coordinate = (matchUp: any) => `${matchUp.structureName}|${matchUp.roundNu
 
 const POLICY_OFF = { [POLICY_TYPE_PROGRESSION]: { doubleExitPropagateBye: false } };
 
-function play(schedule: any[], drawId: string) {
+function play(schedule: any[], drawId: string, propagateRetirementAsExit = false) {
   setSubscriptions({});
-  expect(prepareDraw(config, drawId, POLICY_OFF)).toBe(true);
+  expect(prepareDraw(config, drawId, { ...POLICY_OFF, [POLICY_TYPE_SCORING]: { propagateRetirementAsExit } })).toBe(
+    true,
+  );
   const matchUps = (): any[] => tournamentEngine.allDrawMatchUps({ drawId, inContext: true }).matchUps ?? [];
   for (const step of schedule) {
     const target = matchUps().find(
@@ -76,15 +78,28 @@ function play(schedule: any[], drawId: string) {
   );
 }
 
-it('re-entering East|1|4 as RETIRED ends where forward play ends', () => {
-  expect(config.seed).toEqual(20586104);
-  const corrected = play(steps, 'dissolved-double-exit-corrected');
-  // forward: the same results, East|1|4 RETIRED from the first, its walkover never entered
-  const forward = play([...steps.slice(0, 5), steps[8], ...steps.slice(6, 8)], 'dissolved-double-exit-forward');
+it.each([false, true])(
+  're-entering East|1|4 as RETIRED matches forward play with retirement propagation %s',
+  (carry) => {
+    expect(config.seed).toEqual(20586104);
+    const corrected = play(steps, 'dissolved-double-exit-corrected', carry);
+    // The same results, with the retirement entered directly.
+    const forward = play(
+      [...steps.slice(0, 5), steps[8], ...steps.slice(6, 8)],
+      'dissolved-double-exit-forward',
+      carry,
+    );
 
-  expect(corrected['West|2|1']).toMatchObject({ matchUpStatus: 'WALKOVER', winningSide: 2 });
-  expect(corrected).toEqual(forward);
-});
+    const award = corrected['West|2|1'];
+    if (carry) {
+      expect(award).toMatchObject({ matchUpStatus: 'DOUBLE_WALKOVER', drawPositions: [2] });
+      expect(award.winningSide).toBeUndefined();
+    } else {
+      expect(award).toMatchObject({ matchUpStatus: 'WALKOVER', winningSide: 2, drawPositions: [2, 4] });
+    }
+    expect(corrected).toEqual(forward);
+  },
+);
 
 it('keeps the first time of the award through a BYE when the exit changes', () => {
   const drawId = 'relabel-through-bye';

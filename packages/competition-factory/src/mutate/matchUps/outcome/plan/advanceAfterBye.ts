@@ -4,7 +4,7 @@ import { indexed } from './planShared';
 
 // constants and types
 import { BYE, TO_BE_PLAYED } from '@Constants/matchUpStatusConstants';
-import type { Claim } from './placementClaims';
+import type { Claim, Feed } from './placementClaims';
 import type { WorkingView } from '../overlay';
 import type { OutcomeView } from '../types';
 import type { OutcomeOp } from '../ops';
@@ -36,11 +36,15 @@ export function advanceAfterBye(working: WorkingView, original: OutcomeView): Ou
   )
     return;
   const claim: Claim = seat.participantId ? { kind: 'entrant', participantId: seat.participantId } : { kind: 'open' };
-  const arrival = projectArrivals({ view }, working, [{ feeder, match, position, previous: BYE, claim }]);
+  return advanceSeat(working, view, { feeder, match, position, previous: BYE, claim });
+}
+
+export function advanceSeat(working: WorkingView, view: OutcomeView, feed: Feed): OutcomeOp[] | undefined {
+  const arrival = projectArrivals({ view }, working, [feed]);
   if (!arrival?.length) return;
   return [
     ...arrival,
-    { op: 'stampUpdatedAt', entity: 'structure', id: match.structureId },
-    { op: 'stampUpdatedAt', entity: 'drawDefinition', id: drawDefinition.drawId },
+    { op: 'stampUpdatedAt', entity: 'structure', id: feed.match.structureId },
+    { op: 'stampUpdatedAt', entity: 'drawDefinition', id: working.drawDefinition.drawId },
   ];
 }

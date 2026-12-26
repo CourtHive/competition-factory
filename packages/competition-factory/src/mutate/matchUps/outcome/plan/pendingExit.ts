@@ -1,6 +1,8 @@
 import { feederReceiptKey, recordedExitReceiptKey } from '@Helpers/drawTopology/feederReceipts';
 import { buildCarriedExitProvenance } from '@Mutate/matchUps/matchUpStatus/sideExitProvenance';
+import { isRecordedHere } from '@Helpers/drawTopology/sideExitProvenance';
 import { noScoreSubmitted, omitExitScore } from '../noScoreSubmitted';
+import { CLEAR_SCORE, indexed } from './planShared';
 
 // constants and types
 import { TO_BE_PLAYED, WALKOVER, DEFAULTED } from '@Constants/matchUpStatusConstants';
@@ -12,7 +14,23 @@ import type { OutcomeOp } from '../ops';
 /** With no award the exit waits on this match. The next entrant reopens it. */
 export function unawardedExit({ request, route, view, write, direction }: PlanArgs): boolean {
   const { existing, participants } = view;
-  if (view.isTeam || view.line || participants.count !== 1 || route !== 'winner') return false;
+  if (view.isTeam || view.line || participants.count !== 1) return false;
+  if (route === CLEAR_SCORE) {
+    // With no award, a locally entered exit has sent nobody along either link.
+    // A receipt from another match still needs its feeder.
+    return (
+      !existing.winningSide &&
+      !view.activeDownstream &&
+      !direction &&
+      (existing.matchUpStatus === WALKOVER || existing.matchUpStatus === DEFAULTED) &&
+      write?.matchUpStatus === TO_BE_PLAYED &&
+      !write.winningSide &&
+      noScoreSubmitted(existing.score) &&
+      noScoreSubmitted(request.score) &&
+      isRecordedHere(indexed(view, request.matchUpId))
+    );
+  }
+  if (route !== 'winner') return false;
   if (
     existing.matchUpStatus !== TO_BE_PLAYED ||
     existing.winningSide ||
