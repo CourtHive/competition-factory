@@ -1193,7 +1193,7 @@ export function producedRelayAfterOps(
   superseded?: Convergence,
 ): OutcomeOp[] {
   return unwound.flatMap((op): OutcomeOp[] => {
-    if (op.op !== 'clearMatchUpBye' || !op.rederived || op.rederived.winningSide) return [];
+    if (op.op !== 'clearMatchUpBye' || !op.rederived) return [];
     // The relay reader certified its retained producer and any onward copy before emitting this pending exit.
     const home = indexed(view, op.matchUpId) as HydratedMatchUp;
     const next = indexed(view, home.winnerMatchUpId) as HydratedMatchUp;
