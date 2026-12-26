@@ -31,8 +31,8 @@ function replacesDoubleExit({ view, request, write }: PlanArgs) {
   );
 }
 
-/** The other link still owes the same BYE. Only the pending exit or
- * the award it decided changes, with the receipt that proves its source. */
+/** A relabel sends no new player along either link. Keep any existing
+ * loser BYE and change only the exit or award owed by the winner link. */
 export function relabelledAward(args: PlanArgs): OutcomeOp[] | undefined {
   const { view, request, route } = args;
   if (route !== DOUBLE_EXIT || view.isTeam || !view.drawDefinition || !replacesDoubleExit(args)) return;
@@ -46,10 +46,16 @@ export function relabelledAward(args: PlanArgs): OutcomeOp[] | undefined {
   )
     return;
   const seat = targets.loserTargetSeat;
-  if (targets.loserMatchUpStatus !== BYE || !seat?.bye || !seat.byeFromPropagation || seat.opponentBye) return;
+  const feedsLoser = targets.loserMatchUpId || targets.loserLink;
+  if (feedsLoser && (targets.loserMatchUpStatus !== BYE || !seat?.bye || !seat.byeFromPropagation)) return;
   const source = indexed(view, request.matchUpId);
   const next = indexed(view, targets.winnerMatchUpId);
-  if (!source || !next || !scoreless(source) || !scoreless(next) || holdsReasons(source) || holdsReasons(next)) return;
+  if (!source || !scoreless(source) || holdsReasons(source)) return;
+  if (!targets.winnerMatchUpId && !targets.winnerLink && !feedsLoser) return [];
+  if (!next || !scoreless(next) || holdsReasons(next)) return;
+  // A second award may itself hold a receipt naming the old result.
+  if (next.winningSide && seat?.opponentBye) return;
+  if (!feedsLoser && (next.loserMatchUpId || indexed(view, next.winnerMatchUpId)?.sideExitProvenance)) return;
   const previous = producedExitStatus(existing.matchUpStatus);
   const matchUpStatus = producedExitStatus(request.matchUpStatus);
   if (!matchUpStatus || !previous || next.matchUpStatus !== previous) return;

@@ -192,7 +192,9 @@ describe.each([false, true])('Curtis consolation, force previous writer %s', (pr
 
     it('keeps both BYEs on a double exit relabel, then withdraws both paths together', () => {
       closeFinal(propagate);
+      const writer = vi.spyOn(stateWriter, 'setMatchUpState');
       enter(main, 3, 4, walkoverBoth, propagate);
+      if (!previous) expect(writer).not.toHaveBeenCalled();
       expect(positions(2, 2)).toStrictEqual([2, 5]);
       expect(finalists()).toStrictEqual([4, 5]);
       expect(match(consolation, 3, 1).matchUpStatus).toBe(BYE);

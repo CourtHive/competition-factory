@@ -114,3 +114,31 @@ it('keeps an independent walkover awarded to the player who advances past the re
   expect(stored(final)).toMatchObject({ matchUpStatus: WALKOVER, winningSide: 2 });
   expect(snapshot().record).toStrictEqual(fresh);
 });
+
+it.each([DOUBLE_DEFAULT, DOUBLE_WALKOVER] as const)(
+  'relabels the last consolation match as %s in place',
+  (matchUpStatus) => {
+    setClock(frozenInstant);
+    expect(
+      mocks.generateTournamentRecord({
+        drawProfiles: [{ drawType: FIRST_MATCH_LOSER_CONSOLATION, drawId, drawSize: 8 }],
+        nonRandom: 20463468,
+        setState: true,
+      }).success,
+    ).toBe(true);
+    const consolation = (roundNumber: number, roundPosition: number) =>
+      findTarget({ structureName: 'Consolation', roundNumber, roundPosition });
+    for (const position of [1, 2, 3, 4]) enter(findTarget(MAIN(1, position)), { winningSide: 1 });
+    for (const position of [1, 2]) enter(consolation(1, position), { winningSide: 1 });
+    const id = consolation(3, 1);
+    const initial = structuredClone(storedRecord());
+    enter(id, { matchUpStatus });
+    const fresh = snapshot().record;
+    expect(engine.setState(initial, false).success).toBe(true);
+    enter(id, { matchUpStatus: matchUpStatus === DOUBLE_DEFAULT ? DOUBLE_WALKOVER : DOUBLE_DEFAULT });
+    const writer = vi.spyOn(recording, 'recordWholeCall');
+    enter(id, { matchUpStatus });
+    expect(writer).not.toHaveBeenCalled();
+    expect(snapshot().record).toStrictEqual(fresh);
+  },
+);
