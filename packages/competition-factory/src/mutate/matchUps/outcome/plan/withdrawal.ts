@@ -1,4 +1,10 @@
-import { claimAssignment, holdsPosition, winnerClaimEdge, type ClaimDraw } from './placementClaims';
+import {
+  claimAssignment,
+  crossStructurePosition,
+  holdsPosition,
+  winnerClaimEdge,
+  type ClaimDraw,
+} from './placementClaims';
 import { carriedExitStatus } from '@Helpers/drawTopology/sideExitProvenance';
 import { checkScoreHasValue } from '@Scoring/analysis/checkScoreHasValue';
 import { liveWinnerAward, type LiveAward } from './awardedWinner';
@@ -656,9 +662,33 @@ function priorWinner(
   }
   if (!loserOnly) {
     if (win) {
-      if (win.structureId !== from.structureId || !holdsPosition(win, targets.sideParticipantIds[side], pos))
-        return false;
-      state.queue.push({ from, match: win, position: pos });
+      const player = targets.sideParticipantIds[side];
+      let position = pos;
+      if (win.structureId !== from.structureId) {
+        // The winner already played here. Take back the advance into this match, never their original assignment.
+        if (
+          !player ||
+          view.isTeam ||
+          view.line ||
+          !targets.winnerLink ||
+          from.winnerMatchUpId !== win.matchUpId ||
+          win.matchUpStatus !== TO_BE_PLAYED
+        )
+          return false;
+        position = crossStructurePosition(state.draw, from, win, player);
+        if (
+          !position ||
+          !state.draw.inContextDrawMatchUps.some(
+            (m) =>
+              m.structureId === win.structureId &&
+              (m.roundNumber ?? 0) < (win.roundNumber ?? 0) &&
+              holdsPosition(m, player, position),
+          )
+        )
+          return false;
+      }
+      if (!holdsPosition(win, player, position)) return false;
+      state.queue.push({ from, match: win, position });
     } else if (from.winnerMatchUpId || targets.winnerLink) return false;
   }
   const match = edges.loserMatchUp;

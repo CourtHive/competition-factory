@@ -1,0 +1,64 @@
+import { findTarget, MAIN, won } from '@Tests/testHarness/outcome/directionFixtures';
+import * as recording from '@Mutate/matchUps/outcome/plan/recordedCall';
+import { storedRecord } from '@Tests/testHarness/outcome/objectGraph';
+import { frozenInstant, snapshot, stored } from './clearRecord';
+import { afterEach, expect, it, vi } from 'vitest';
+import mocks from '@Assemblies/engines/mock';
+import engine from '@Engines/syncEngine';
+import { setClock } from '@Tools/clock';
+
+import { DEAD_RUBBER, DOUBLE_DEFAULT, DOUBLE_WALKOVER, TO_BE_PLAYED } from '@Constants/matchUpStatusConstants';
+import { DOUBLE_ELIMINATION } from '@Constants/drawDefinitionConstants';
+import { POLICY_TYPE_PROGRESSION } from '@Constants/policyConstants';
+import type { MatchUpOutcome } from '@Types/factoryTypes';
+
+afterEach(() => {
+  vi.restoreAllMocks();
+  setClock();
+  engine.reset();
+});
+
+const drawId = 'd';
+const enter = (matchUpId: string, outcome: MatchUpOutcome) => {
+  expect(engine.setMatchUpStatus({ drawId, matchUpId, outcome, propagateExitStatus: true }).success).toBe(true);
+};
+
+// Both Backdraw finalists already have a Main position. Only one can advance into the Main final.
+it.each([TO_BE_PLAYED, 'other winner', DOUBLE_WALKOVER, DOUBLE_DEFAULT] as const)(
+  'takes back the returning winner on a correction to %s',
+  (change) => {
+    setClock(frozenInstant);
+    mocks.generateTournamentRecord({
+      drawProfiles: [{ drawId, drawType: DOUBLE_ELIMINATION, drawSize: 4 }],
+      policyDefinitions: { [POLICY_TYPE_PROGRESSION]: { doubleExitPropagateBye: false } },
+      nonRandom: 20522496,
+      setState: true,
+    });
+    const back = (roundNumber: number) => findTarget({ structureName: 'Backdraw', roundNumber, roundPosition: 1 });
+    enter(findTarget(MAIN(1, 1)), won(1));
+    enter(findTarget(MAIN(1, 2)), won(1));
+    enter(findTarget(MAIN(2, 1)), won(1));
+    enter(back(1), won(1));
+    const id = back(2);
+    const initial = structuredClone(storedRecord());
+    const outcome = change === 'other winner' ? won(2) : { matchUpStatus: change };
+    if (change !== TO_BE_PLAYED) enter(id, outcome);
+    const fresh = snapshot().record;
+
+    expect(engine.setState(initial, false).success).toBe(true);
+    // The two corrections to a double exit replace an unscored decision.
+    enter(id, change === DOUBLE_DEFAULT || change === DOUBLE_WALKOVER ? { winningSide: 1 } : won(1));
+    const finalId = findTarget(MAIN(3, 1));
+    expect(stored(finalId).drawPositions).toHaveLength(2);
+    const recorder = vi.spyOn(recording, 'recordWholeCall');
+    enter(id, outcome);
+    expect(recorder).not.toHaveBeenCalled();
+    expect(snapshot().record).toStrictEqual(fresh);
+    if (change === DOUBLE_DEFAULT || change === DOUBLE_WALKOVER) {
+      expect(stored(finalId).drawPositions).toHaveLength(1);
+      expect(stored(findTarget({ structureName: 'Decider', roundNumber: 1, roundPosition: 1 })).matchUpStatus).toBe(
+        DEAD_RUBBER,
+      );
+    }
+  },
+);
