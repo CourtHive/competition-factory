@@ -15,6 +15,7 @@ import { setClock } from '@Tools/clock';
 import { DOUBLES, SINGLES } from '@Constants/eventConstants';
 import type { MatchUpOutcome } from '@Types/factoryTypes';
 import {
+  FEED_IN_CHAMPIONSHIP,
   COMPASS,
   DOUBLE_ELIMINATION,
   FIRST_MATCH_LOSER_CONSOLATION,
@@ -44,16 +45,21 @@ afterEach(() => {
 
 function open(
   drawType:
-    typeof COMPASS | typeof DOUBLE_ELIMINATION | typeof SINGLE_ELIMINATION | typeof FIRST_MATCH_LOSER_CONSOLATION,
+    | typeof FEED_IN_CHAMPIONSHIP
+    | typeof COMPASS
+    | typeof DOUBLE_ELIMINATION
+    | typeof SINGLE_ELIMINATION
+    | typeof FIRST_MATCH_LOSER_CONSOLATION,
   drawSize: number,
   participantsCount: number,
   eventType: typeof SINGLES | typeof DOUBLES = SINGLES,
+  nonRandom = 1,
 ) {
   policy = POLICY_OFF;
   setClock('2026-10-25T00:01:00.000Z');
   mocks.generateTournamentRecord({
     drawProfiles: [{ drawId, drawType, drawSize, participantsCount, eventType }],
-    nonRandom: 1,
+    nonRandom,
     setState: true,
   });
   return structuredClone(storedRecord());
@@ -213,3 +219,63 @@ it('drops the points of a double default when corrected to a double walkover', (
   expect(Object.hasOwn(stored(source), 'score')).toBe(false);
   expect(snapshot().record).toStrictEqual(fresh);
 });
+
+it.each([
+  [SINGLES, DOUBLE_DEFAULT, DOUBLE_WALKOVER, false],
+  [DOUBLES, DOUBLE_WALKOVER, DOUBLE_DEFAULT, true],
+] as const)(
+  '%s records both finalists when the opposite exit changes from %s to %s',
+  (eventType, prior, next, doubleExitPropagateBye) => {
+    open(FEED_IN_CHAMPIONSHIP, 8, 8, eventType);
+    policy = { progression: { doubleExitPropagateBye } };
+    const source = at('Main', 2, 2);
+    const other = at('Main', 2);
+    const final = at('Main', 3);
+    const change = { matchUpStatus: next };
+    enter(at('Main', 1), { matchUpStatus: DOUBLE_WALKOVER });
+    enter(at('Main', 1, 3), won(2));
+    enter(at('Main', 1, 4), won(1));
+    const start = structuredClone(storedRecord());
+    const advance = () => enter(at('Main', 1, 2), { winningSide: 2, matchUpStatus: WALKOVER });
+
+    advance();
+    enter(source, change);
+    const fresh = snapshot().record;
+    expect(engine.setState(start, false).success).toBe(true);
+    enter(source, { matchUpStatus: prior });
+    advance();
+    expect(stored(final).winningSide).toBe(1);
+    expect(correct(source, change)).toStrictEqual({ success: true });
+    expect(Object.values(stored(final).sideExitProvenance ?? {})).toContainEqual({
+      sourceMatchUpId: other,
+      previousMatchUpStatus: WALKOVER,
+    });
+    expect(snapshot().record).toStrictEqual(fresh);
+  },
+);
+
+it.each([SINGLES, DOUBLES] as const)(
+  '%s seats the champion alone when a corrected exit closes the rematch',
+  (eventType) => {
+    open(DOUBLE_ELIMINATION, 8, 5, eventType, 3);
+    policy = { progression: { doubleExitPropagateBye: true } };
+    const source = at('Main', 2, 2);
+    const rematch = at('Decider', 1);
+    const change = { matchUpStatus: DEFAULTED, winningSide: 2 } as const;
+    enter(at('Main', 2), change);
+    enter(at('Main', 1, 3), change);
+    const start = structuredClone(storedRecord());
+    const close = () => enter(at('Main', 3), { matchUpStatus: DOUBLE_WALKOVER });
+    correct(source, change);
+    close();
+    const fresh = snapshot().record;
+
+    expect(engine.setState(start, false).success).toBe(true);
+    enter(source, { matchUpStatus: WALKOVER, winningSide: 2 });
+    close();
+    expect(stored(rematch).matchUpStatus).toBe(BYE);
+    expect(correct(source, change)).toStrictEqual({ success: true });
+    expect(stored(rematch).matchUpStatus).toBe(DEAD_RUBBER);
+    expect(snapshot().record).toStrictEqual(fresh);
+  },
+);

@@ -1,6 +1,7 @@
 import { producedExitStatus } from '@Mutate/matchUps/matchUpStatus/sideExitProvenance';
 import { bareResultRequest, DOUBLE_EXIT, indexed, scoreless } from './planShared';
 import { carriedExitStatus } from '@Helpers/drawTopology/sideExitProvenance';
+import { pairedWinnerReceipt } from './directionOps';
 import { hasSourceOrigin } from './placementClaims';
 import { isDoubleExit } from '@Validators/isExit';
 import { holdsReasons } from '../reasons';
@@ -99,12 +100,24 @@ export function relabelledAward(args: PlanArgs): OutcomeOp[] | undefined {
   if (!key) return;
   const { matchUpId, winningSide } = next;
   if (winningSide !== undefined && winningSide !== 1 && winningSide !== 2) return;
+  // The other finalist may have advanced after the original exit.
+  // Record its standing result just as a first double exit would.
+  const provenance = { [key]: { ...receipt, matchUpStatus, previousMatchUpStatus: request.matchUpStatus } };
+  if (winningSide && !peer) {
+    const others = matches.filter((m) => m.winnerMatchUpId === matchUpId && m.matchUpId !== source.matchUpId);
+    const [other] = others;
+    if (other?.winningSide) {
+      const paired = pairedWinnerReceipt(view, next, other, winningSide);
+      if (others.length !== 1 || !paired) return;
+      Object.assign(provenance, paired);
+    }
+  }
   return [
     { op: 'setMatchUpResult', matchUpId, matchUpStatus, winningSide, retainedExitPlanned: true },
     {
       op: 'mergeSideExitProvenance',
       matchUpId,
-      provenance: { [key]: { ...receipt, matchUpStatus, previousMatchUpStatus: request.matchUpStatus } },
+      provenance,
     },
     { op: 'stampUpdatedAt', entity: 'matchUp', id: matchUpId },
   ];

@@ -138,7 +138,10 @@ function releaseDecider(
   if (matchUpStatus !== TO_BE_PLAYED && matchUpStatus !== DEAD_RUBBER && matchUpStatus !== BYE) return false;
   // A clear has no arrival pass to withdraw a propagated BYE. Do not
   // remove the champion alone and strand the BYE on the other seat.
-  if (matchUpStatus === BYE && (clearing || replacedDouble)) return releaseClosedBye(draw, ops, final, match, crossed);
+  // A double exit closed both routes. Its propagated vacancy belongs
+  // to that closure, even when the correction comes from further back.
+  if (matchUpStatus === BYE && (clearing || replacedDouble || isDoubleExit(final.matchUpStatus)))
+    return releaseClosedBye(draw, ops, final, match, crossed);
   const winner = final.winningSide;
   const champion = final.sides?.find((s) => (winner ? s.sideNumber === winner : !!s.participantId))?.participantId;
   for (const drawPosition of positionsOf(match)) {
