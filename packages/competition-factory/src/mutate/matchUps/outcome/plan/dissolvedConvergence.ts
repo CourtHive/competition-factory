@@ -140,9 +140,7 @@ export function publishedRemoval(
         (write) =>
           (write.op === 'setMatchUpDrawPositions' &&
             write.matchUpId === matchUpId &&
-            (!throughBye ||
-              write.drawPositions.length !== prior.drawPositions?.length ||
-              write.drawPositions.some((position, index) => position !== prior.drawPositions?.[index]))) ||
+            (!throughBye || JSON.stringify(write.drawPositions) !== JSON.stringify(prior.drawPositions))) ||
           (write.op === 'clearPosition' &&
             write.participantId === winner.participantId &&
             write.structureId === prior.structureId),
