@@ -255,14 +255,24 @@ function pendingExitSide(match: HydratedMatchUp) {
 }
 
 // A double exit leaves nobody to send, including one produced by two
-// single exits. Only its immediate receiver can claim the pending BYE.
-function emptyLoser(matches: HydratedMatchUp[], match: HydratedMatchUp, linked = false) {
+// single exits. A BYE can pass its receipt on to the next receiver.
+function emptyLoser(matches: HydratedMatchUp[], match: HydratedMatchUp, linked = false, state?: Withdrawal) {
   const side = match.winningSide ? 3 - match.winningSide : linked && pendingExitSide(match);
   if (!side || match.sides?.some((s) => s.sideNumber === side && s.participantId)) return false;
   const id = match.sideExitProvenance?.[side]?.sourceMatchUpId;
   const donor = matches.find((m) => m.matchUpId === id);
   if (!donor || !isDoubleExit(donor.matchUpStatus)) return false;
-  return (donor.winnerMatchUpId === match.matchUpId || (linked && donor.loserMatchUpId === match.matchUpId)) && donor;
+  if (donor.winnerMatchUpId === match.matchUpId || (linked && donor.loserMatchUpId === match.matchUpId)) return donor;
+  // Only follow the BYE we just withdrew on the donor's own loser link.
+  if (!state?.crossed || !match.winningSide || donor.matchUpId !== state.replacedDouble || !donor.loserMatchUpId)
+    return false;
+  const relay = state.lost.get(donor.loserMatchUpId);
+  return (
+    relay?.match.matchUpStatus === BYE &&
+    relay.match.winnerMatchUpId === match.matchUpId &&
+    relay.sources.has(donor.matchUpId) &&
+    donor
+  );
 }
 
 // Releasing one of two exits leaves the other pending. That feeder
@@ -295,7 +305,7 @@ function loserSettled(state: Withdrawal, match: HydratedMatchUp, removingBye = f
   if (seat.bye) {
     if (keepsLoserBye(state, match)) return true;
     // The losing side stays empty until its own double exit dissolves.
-    const producer = emptyLoser(draw.inContextDrawMatchUps, match, !!linkedRepeat);
+    const producer = emptyLoser(draw.inContextDrawMatchUps, match, !!linkedRepeat, state);
     if (
       producer &&
       producer.matchUpId !== state.replacedDouble &&
