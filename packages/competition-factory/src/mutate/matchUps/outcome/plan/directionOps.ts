@@ -1007,12 +1007,7 @@ function reservedBye(next: HydratedMatchUp, position: number, before?: OutcomeVi
 /** Follow a reservation only when its position is known. A second BYE can
  * close a reserved position already present downstream. A BYE facing an
  * unfilled slot sends that slot on without declaring a winner. */
-function reservation(
-  receiver: Receiver,
-  next: HydratedMatchUp,
-  before: OutcomeView | undefined,
-  carryOpen: boolean,
-): Feed | undefined {
+function reservation(receiver: Receiver, next: HydratedMatchUp, before?: OutcomeView): Feed | undefined {
   const { feed, result, peer, positions } = receiver;
   const { match: feeder, claim, position } = feed;
   const open = (p: number): Feed => ({
@@ -1023,18 +1018,6 @@ function reservation(
     claim: { kind: 'open' },
   });
   if (result.onward) return undefined;
-  // A second pending exit still reserves the arriving empty position.
-  // Neither exit has a player to advance.
-  if (
-    carryOpen &&
-    claim.kind === 'open' &&
-    position &&
-    peer.kind === 'exit' &&
-    !peer.participantId &&
-    feed.previous === result.status &&
-    next.matchUpStatus === TO_BE_PLAYED
-  )
-    return open(position);
   if (result.status === BYE) {
     if (claim.kind === 'bye' && peer.kind === 'bye' && position && reservedBye(next, position, before))
       return { feeder, match: next, previous: BYE, position, claim };
@@ -1185,7 +1168,7 @@ function winnerFeeds(projection: Projection, receiver: Receiver, edges: Edges, d
     const crossing = projectedByeCrossing(projection, receiver);
     if (crossing) return [crossing];
   }
-  const reserved = reservation(receiver, target, before, !crossed && !projection.view.isTeam && !projection.view.line);
+  const reserved = reservation(receiver, target, before);
   if (reserved) {
     if (!crossed) return [reserved];
     return edges.targetLinks.winnerTargetLink && feedsDecider(target) ? [] : undefined;
@@ -1661,7 +1644,13 @@ function projectReceiver(projection: Projection, feed: Feed, policy: Parameters<
   let projected = !!placed && feed.claim.kind !== 'bye';
   if (placed && feed.claim.kind === 'bye' && !projection.view.isTeam && !projection.view.line) {
     const target = indexed(projection.view, feed.match.winnerMatchUpId);
-    projected = !!target && target.structureId !== feed.match.structureId && feedsDecider(target);
+    // A provisional reservation can meet the second BYE one round
+    // before the crossing. Both arrivals belong to this same projection.
+    const final =
+      target?.matchUpStatus === BYE && target.structureId === feed.match.structureId
+        ? indexed(projection.view, target.winnerMatchUpId)
+        : target;
+    projected = !!final && final.structureId !== feed.match.structureId && feedsDecider(final);
   }
   const receiver = receive(projection.draw, feed, policy, projected);
   if (!receiver || !resultWrites(projection, receiver)) return undefined;
