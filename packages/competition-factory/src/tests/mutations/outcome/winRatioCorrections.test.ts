@@ -85,7 +85,7 @@ it('does not report a playoff when the doubles group is still incomplete', () =>
   expect(recorder).not.toHaveBeenCalled();
 });
 
-// A team group is read the same way. Clearing the dual names the playoff it affects; clearing one of its lines does not.
+// A team group is read the same way, whether the dual or one of its lines is cleared.
 it.each<[string, boolean]>([
   ['the dual', true],
   ['a line', false],
@@ -134,7 +134,7 @@ it.each<[string, boolean]>([
   });
   expect(result.success, JSON.stringify(result.error)).toBe(true);
   expect(recorder).not.toHaveBeenCalled();
-  expect(result.connectedStructures).toBe(whole || undefined);
+  expect(result.connectedStructures).toBe(true);
 
   const after = duals().find(({ matchUpId }: any) => matchUpId === dual.matchUpId).tieMatchUps;
   const cleared = after.filter(

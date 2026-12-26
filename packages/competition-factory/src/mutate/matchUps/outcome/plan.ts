@@ -33,7 +33,7 @@ import { plansSourceReceipt } from './plan/sourceReceipt';
 import { notedDoubleExit } from './plan/notedDoubleExit';
 import { heldLoserByeClaims } from './plan/heldLoserBye';
 import { withFinishingOrder } from './finishingOrderOps';
-import { reportStandingsLinks } from './plan/standings';
+import { reportClearedLine, reportStandingsLinks } from './plan/standings';
 import { clearedMeeting } from './plan/clearedMeeting';
 import { pairedCarriers } from './plan/pairedCarriers';
 import { relabelledLoserElsewhere } from './direction';
@@ -1268,7 +1268,9 @@ function firstDoubleExit(args: PlanArgs, before?: OutcomeView): OutcomePlan | un
 export function planOutcome(args: PlanArgs): OutcomePlan {
   takeAdmittedCarry(); // nothing an earlier call's plan left is this call's
   const noted = args.route === DOUBLE_EXIT ? notedDoubleExit(args, planResult) : undefined;
-  return noted ?? planResult(args);
+  const plan = noted ?? planResult(args);
+  reportClearedLine(args, plan.ops);
+  return plan;
 }
 
 function planResult(args: PlanArgs): OutcomePlan {
