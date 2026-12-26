@@ -1,4 +1,5 @@
-import { claimAssignment, winnerClaimEdge } from './placementClaims';
+import { claimAssignment, claimEdges, winnerClaimEdge } from './placementClaims';
+import { feederSendsNobody } from '@Query/drawDefinition/feederSendsNobody';
 import { indexed, positionsOf, SINGLE_EXITS } from './planShared';
 import { isDoubleExit } from '@Validators/isExit';
 import { projectArrivals } from './directionOps';
@@ -73,7 +74,7 @@ function pendingSeat(view: OutcomeView, feeder: HydratedMatchUp) {
     : undefined;
 }
 
-export function reservePendingSeat(working: WorkingView, original: OutcomeView) {
+export function reservePendingSeat(working: WorkingView, original: OutcomeView, planned: OutcomeOp[]) {
   const { drawDefinition, inContextDrawMatchUps } = working;
   if (!original.inContextDrawMatchUps) return;
   const view = { ...original, drawDefinition, inContextDrawMatchUps };
@@ -83,16 +84,31 @@ export function reservePendingSeat(working: WorkingView, original: OutcomeView) 
     const { position } = feed;
     const seat = claimAssignment(working, feeder, position);
     if (!seat || seat.participantId || seat.bye || seat.qualifier) continue;
-    // A relayed BYE, an existing gap or side codes on the old seat
-    // need a withdrawal of their own before another position can arrive.
     const prior = indexed(original, feeder.matchUpId);
-    if (
-      !prior ||
-      prior.matchUpStatus === BYE ||
-      holdsReasons(prior) ||
-      pendingSeat(original, prior)?.position === position
-    )
-      return;
+    if (!prior || holdsReasons(prior) || pendingSeat(original, prior)?.position === position) return;
+    if (prior.matchUpStatus === BYE) {
+      // A BYE can still belong to the other feeder. Only release its position
+      // once that feeder can send a player again.
+      const reserved = inContextDrawMatchUps.some((other) => {
+        if (other.loserMatchUpId !== feeder.matchUpId) return false;
+        const { targetMatchUps, targetLinks } = claimEdges({ drawDefinition, inContextDrawMatchUps }, other);
+        if (targetMatchUps?.loserTargetDrawPosition !== position) return false;
+        return !!feederSendsNobody({
+          drawDefinition,
+          inContextDrawMatchUps,
+          feeder: other,
+          loserTargetLink: targetLinks?.loserTargetLink,
+        });
+      });
+      if (reserved) return;
+      // Re-entering an award for the same winner must preserve the original scoring time.
+      const relabelled = planned.some((op) => {
+        if (op.op !== 'setMatchUpResult' || !op.winningSide) return false;
+        const before = indexed(original, op.matchUpId);
+        return before?.winningSide === op.winningSide && before.matchUpStatus !== op.matchUpStatus;
+      });
+      if (relabelled) return;
+    }
     return advanceSeat(working, view, feed);
   }
   return undefined;
