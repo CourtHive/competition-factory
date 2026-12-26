@@ -47,18 +47,11 @@ export const bareResultRequest = (request: OutcomeRequest): boolean =>
   request.carries?.schedule === undefined;
 
 /**
- * A singles or doubles correction can read the group's standings before the new tally is written.
- * A standalone structure cannot feed a playoff. Keep the existing path for teams and missing groups.
+ * A correction can read the group's standings before the new tally is written. A standalone structure
+ * cannot feed a playoff. Keep the existing path for missing groups.
  */
 export const feedsOnStandings = (view: OutcomeView): boolean =>
-  !!view.draw.winRatio &&
-  !(
-    (view.draw.standsAlone || view.group) &&
-    !view.isTeam &&
-    !view.line &&
-    !view.matchUpTieId &&
-    !view.existing.collectionId
-  );
+  !!view.draw.winRatio && !(view.draw.standsAlone || view.group);
 
 /** An exit reason belongs to its side. Only an actual loser carrying
  * that exit can take the reason to another match. */

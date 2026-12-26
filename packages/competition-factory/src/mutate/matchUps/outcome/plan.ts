@@ -1,12 +1,12 @@
 import { producedRelayAfterOps, unwoundOps, unwoundPath, unwoundView } from './plan/unwindPath';
 import { standaloneBareWinnerOps, standaloneCarriedWinnerOps } from './plan/standaloneIndirect';
+import { carriedExitStatus, isRecordedHere } from '@Helpers/drawTopology/sideExitProvenance';
 import { takeAdmittedCarry, withPendingCarry, type CarrySource } from './plan/pendingCarry';
 import { retainedCarriedAwardOps, terminalOccupiedWinnerOps } from './plan/terminalAward';
 import { needsTallyWithdrawal, unadvancedDoubleExit } from './plan/unadvancedDoubleExit';
 import { notesReason, scheduleOps, scheduleReason } from './plan/schedulePlan';
 import { relabelsDoubleExit, relabelledAward } from './plan/relabelDoubleExit';
 import { hasPositionalReceipts } from '@Helpers/drawTopology/feederReceipts';
-import { carriedExitStatus } from '@Helpers/drawTopology/sideExitProvenance';
 import { producedExitOps, producedReason } from './plan/producedConvergence';
 import { linkedLoserTarget, linkedDepartureSeat } from './plan/linkedWinner';
 import { heldExitSentOps, keepHeldScoredTime } from './plan/heldExitSentOn';
@@ -339,10 +339,7 @@ function abstainReason(args: PlanArgs): AbstainReason | ArrivalProgram | SeatObl
   const swapping = args.route === 'swap';
   // a decided result cleared while its downstream is untouched takes back what it directed (`remove-directed`)
   const removing = args.route === REMOVE_DIRECTED && !!view.existing.winningSide && !write?.winningSide;
-  // A line in a standalone group has no playoff to report. Its dual's tally is re-read below.
-  // A linked correction can return connectedStructures, and a manual dual correction can change the group tally.
-  const standaloneLine = view.draw.standsAlone && !!view.line && !!view.group;
-  if ((removing || changing) && feedsOnStandings(view) && !args.asDual && !standaloneLine) return 'link';
+  if ((removing || changing) && feedsOnStandings(view) && !args.asDual) return 'link';
   // a TEAM line directs nothing, its targets being its dual's: its result removed or corrected takes back and re-enters
   // nothing (no re-entered or changed winner), its dual's tally re-read (`teamReason`)
   if (removing) {
@@ -1417,8 +1414,9 @@ function lineDualPlan(
   if (!dualPlan.ops) return dualPlan;
   const ops = dualPlan.ops.map((op): OutcomeOp => {
     if (op.op !== 'setMatchUpResult' || op.matchUpId !== line.dualMatchUpId) return op;
-    // the tally write is handed no reasons (`updateTieMatchUpScore`): none written, no kept reason deleted
-    const { statusReasons: _reasons, ...result } = op;
+    // the tally write is handed no reasons (`updateTieMatchUpScore`): none written, no kept reason deleted. A line's
+    // call does not name the playoff its dual's group feeds
+    const { statusReasons: _reasons, connectedStructures: _connected, ...result } = op;
     return {
       ...result,
       dualTally: {
@@ -1655,10 +1653,17 @@ function clearedResult(args: PlanArgs): OutcomePlan | undefined {
   if (view.line || !drawDefinition || !write || (route !== CLEAR_SCORE && route !== REMOVE_DIRECTED)) return;
   const { statusReasons, ...result } = request;
   if (statusReasons?.input.submitted || !clearsToPlay(result, write)) return;
-  if (view.activeDownstream || existing.hasSideExitProvenance || existing.carriedExit) return;
+  if (view.activeDownstream) return;
+  const local =
+    existing.hasSideExitProvenance && isRecordedHere(indexed(view, request.matchUpId)) && plansSourceReceipt(args);
+  if (!local && (existing.hasSideExitProvenance || existing.carriedExit)) return;
   if (view.group || view.draw.tallied || !view.draw.storesEdges || request.flags.enableAutoCalc) return;
   if (drawDefinition.structures?.some((s) => matchUpsOf(s)?.some(hasPositionalReceipts))) return;
-  const removed = withdrawnClaims({ ...args, write: { ...write, matchUpStatus: TO_BE_PLAYED } }, LINKED_CLEAR);
+  const own = local ? { ...view, existing: { ...existing, hasSideExitProvenance: false } } : view;
+  const removed = withdrawnClaims(
+    { ...args, view: own, write: { ...write, matchUpStatus: TO_BE_PLAYED } },
+    LINKED_CLEAR,
+  );
   if (!removed || leavesClaim(args, removed)) return;
   if (removed.some((op) => splitsDoubleExit(args, op))) {
     const steps = clearedMeeting(args, removed);

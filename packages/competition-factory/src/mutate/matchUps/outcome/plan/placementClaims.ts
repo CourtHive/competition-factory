@@ -399,6 +399,13 @@ function acceptsSeat({ match, position, claim, feeder, linked, released }: Feed,
     match.drawPositions?.some((p) => p && p !== position && p !== released && feeder.drawPositions?.includes(p))
   )
     return false;
+  // A second path can see a BYE already placed by this projection.
+  if (
+    projected &&
+    claim.kind === 'bye' &&
+    match.sides?.some((s) => s.drawPosition === position && s.bye && !s.participantId && !s.qualifier)
+  )
+    return true;
   if (projected && 'participantId' in claim && holdsPosition(match, claim.participantId, position)) return true;
   if (
     'participantId' in claim &&

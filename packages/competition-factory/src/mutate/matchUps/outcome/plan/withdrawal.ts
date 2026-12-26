@@ -158,8 +158,15 @@ function followAward(state: Withdrawal, feed: Branch, loss: Loss) {
   if (position && !positionsOf(next).includes(position)) return false;
   // A structural seat facing a BYE stays advanced even when its
   // occupant and the exit they carried are both withdrawn.
+  const pending = feed.linked && feed.reserved && feed.position === position && next.matchUpStatus === TO_BE_PLAYED;
   const reserved =
-    !!state.linkedRepeat && status === BYE && next.structureId === match.structureId && (feed.linked || feed.reserved);
+    !!state.linkedRepeat &&
+    next.structureId === match.structureId &&
+    ((status === BYE && (feed.linked || feed.reserved)) || pending);
+  // The position still advances, but its occupant has left. Publish
+  // that change on the receiver just as a fresh reservation would.
+  if (reserved && pending)
+    ops.push({ op: 'setMatchUpDrawPositions', matchUpId: next.matchUpId, drawPositions: positionsOf(next) });
   state.queue.push({ from: match, match: next, position, origin: donor, reserved });
   return true;
 }
@@ -554,7 +561,17 @@ function priorWinner(
   if (receipt && (receipt.previousMatchUpStatus !== from.matchUpStatus || carriedExitStatus(receipt) !== status))
     return false;
   state.ops.push({ op: 'clearPosition', structureId: match.structureId, drawPosition: position, participantId });
-  state.queue.push({ from, match, position, linked: true });
+  // Withdrawing the player who received an automatic award leaves a
+  // pending exit opposite the same seat. That seat is still advanced.
+  const reserved =
+    !view.isTeam &&
+    !view.line &&
+    !!state.deferredByes &&
+    request.matchUpStatus === TO_BE_PLAYED &&
+    !!match.winningSide &&
+    positionsOf(match).length === 1 &&
+    !!emptyLoser(state.draw.inContextDrawMatchUps, match, true);
+  state.queue.push({ from, match, position, linked: true, reserved });
   return true;
 }
 

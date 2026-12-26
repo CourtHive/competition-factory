@@ -12,6 +12,7 @@ import { tiebreakPointsWarnings } from '@Scoring/analysis/validateScore';
 import { winnerFeedWidth } from '@Helpers/drawTopology/winnerFeedWidth';
 import { withPendingCarry, type CarrySource } from './pendingCarry';
 import { teamLevelMatchUps } from '@Acquire/teamLevelMatchUps';
+import { projectedByeCrossing } from './projectedByeCrossing';
 import { plannedWinnerReceipt } from './producedTarget';
 import { isDoubleExit } from '@Validators/isExit';
 import { unusedDecider } from '../pendingFinal';
@@ -1129,12 +1130,8 @@ function loneFinalist({ feed, result }: Receiver, edges: Edges, propagates?: boo
 
 // A position belongs to its structure. A Backdraw winner returns by
 // identity to the Main draw. A produced exit crosses with no position.
-function winnerFeeds(
-  { draw, before }: Projection,
-  receiver: Receiver,
-  edges: Edges,
-  double: boolean,
-): Feed[] | undefined {
+function winnerFeeds(projection: Projection, receiver: Receiver, edges: Edges, double: boolean): Feed[] | undefined {
+  const { draw, before } = projection;
   const { winnerMatchUp: target } = edges.targetMatchUps;
   const {
     feed: { match: feeder },
@@ -1142,6 +1139,10 @@ function winnerFeeds(
   } = receiver;
   if (!target || feedsDecider(feeder)) return [];
   const crossed = target.structureId !== feeder.structureId;
+  if (crossed && feedsDecider(target) && edges.targetLinks.winnerTargetLink) {
+    const crossing = projectedByeCrossing(projection, receiver);
+    if (crossing) return [crossing];
+  }
   const reserved = reservation(receiver, target, before);
   if (reserved) {
     if (!crossed) return [reserved];
@@ -1605,7 +1606,14 @@ function projectReceiver(projection: Projection, feed: Feed, policy: Parameters<
   // this call. Its claim still has to be resolved against the first arrival.
   const placed =
     revisit && !feed.linked && feed.position && projection.assignments.get(feed.match.structureId)?.has(feed.position);
-  const receiver = receive(projection.draw, feed, policy, !!placed);
+  // A paired BYE entering the final takes a position from the receiving
+  // structure. Within a structure the earlier BYE must retain its own position.
+  let projected = !!placed && feed.claim.kind !== 'bye';
+  if (placed && feed.claim.kind === 'bye' && !projection.view.isTeam && !projection.view.line) {
+    const target = indexed(projection.view, feed.match.winnerMatchUpId);
+    projected = !!target && target.structureId !== feed.match.structureId && feedsDecider(target);
+  }
+  const receiver = receive(projection.draw, feed, policy, projected);
   if (!receiver || !resultWrites(projection, receiver)) return undefined;
   if (!revisit && !receiver.result.winner && !receiver.result.onward) arrivals.set(id, receiver);
   return receiver;

@@ -1,5 +1,6 @@
 import { matchUpsOf, positionAssignmentsOf } from '@Helpers/drawTopology/structureMembers';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import * as recording from '@Mutate/matchUps/outcome/plan/recordedCall';
 import { storedRecord } from '@Tests/testHarness/outcome/objectGraph';
 import * as decision from '@Mutate/matchUps/outcome/decide';
 import { defined } from '@Tests/helpers/defined';
@@ -212,7 +213,10 @@ describe.each(['planner', 'previous'] as const)('withdraw a fed award with the %
       ]);
       write(id, outcome, false);
       expect(receiver().winningSide).toBe(1);
+      const recorder = vi.spyOn(recording, 'recordWholeCall');
       remove(id, true, false, true);
+      if (writer === 'planner') expect(recorder).not.toHaveBeenCalled();
+      recorder.mockRestore();
       expectRestored(before);
     });
 
