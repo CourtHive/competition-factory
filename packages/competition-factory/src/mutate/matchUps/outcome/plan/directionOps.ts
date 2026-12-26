@@ -1656,7 +1656,13 @@ function projectReceiver(projection: Projection, feed: Feed, policy: Parameters<
   // this call. Its claim still has to be resolved against the first arrival.
   const placed =
     revisit && !feed.linked && feed.position && projection.assignments.get(feed.match.structureId)?.has(feed.position);
-  const projected = !!placed && (feed.claim.kind !== 'bye' || (!projection.view.isTeam && !projection.view.line));
+  // A paired BYE entering the final takes a position from the receiving
+  // structure. Within a structure the earlier BYE must retain its own position.
+  let projected = !!placed && feed.claim.kind !== 'bye';
+  if (placed && feed.claim.kind === 'bye' && !projection.view.isTeam && !projection.view.line) {
+    const target = indexed(projection.view, feed.match.winnerMatchUpId);
+    projected = !!target && target.structureId !== feed.match.structureId && feedsDecider(target);
+  }
   const receiver = receive(projection.draw, feed, policy, projected);
   if (!receiver || !resultWrites(projection, receiver)) return undefined;
   if (!revisit && !receiver.result.winner && !receiver.result.onward) arrivals.set(id, receiver);
