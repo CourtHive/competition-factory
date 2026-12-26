@@ -27,7 +27,8 @@ function replacesDoubleExit({ view, request, write }: PlanArgs) {
     isDoubleExit(request.matchUpStatus) &&
     write?.matchUpStatus === request.matchUpStatus &&
     request.matchUpStatus !== view.existing.matchUpStatus &&
-    bareResultRequest(request)
+    // a double default can bring the points that were played
+    bareResultRequest({ ...request, score: undefined })
   );
 }
 
