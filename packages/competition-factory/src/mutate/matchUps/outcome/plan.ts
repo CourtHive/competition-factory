@@ -147,7 +147,7 @@ import {
 
 // constants and types
 import { DOUBLE_ELIMINATION, LOSER } from '@Constants/drawDefinitionConstants';
-import type { DrawDefinition, Score } from '@Types/tournamentTypes';
+import type { DrawDefinition, MatchUpStatusUnion, Score } from '@Types/tournamentTypes';
 import type { HydratedMatchUp } from '@Types/hydrated';
 import type { OutcomeOp } from './ops';
 import {
@@ -189,7 +189,7 @@ import type {
  *    drawPosition in the next matchUp of the same structure (no loser link, nothing waiting there to send them on).
  */
 
-const openOrDoubleExit = (matchUpStatus?: string) =>
+const openOrDoubleExit = (matchUpStatus?: MatchUpStatusUnion) =>
   matchUpStatus === TO_BE_PLAYED || matchUpStatus === IN_PROGRESS || isDoubleExit(matchUpStatus);
 
 /**
