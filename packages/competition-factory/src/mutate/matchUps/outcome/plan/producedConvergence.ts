@@ -191,6 +191,10 @@ export function producedConvergedOps(
   ];
 }
 
+/** A result in a group sends nobody anywhere. Whatever it was before, a double exit only changes the standings. */
+export const staysInGroup = ({ group, targets }: OutcomeView) =>
+  !!group && !group.adHoc && !targets.winnerMatchUpId && !targets.loserMatchUpId;
+
 /** A result already in progress, a rebuilt correction or a dual can require
  * the existing seat and release writers. Resolve the receiving claim once
  * before admitting that route. */
@@ -203,14 +207,13 @@ export function producedReason(
 ): AbstainReason | SeatObligation | undefined {
   const { existing, targets } = view;
   if (!write || !isDoubleExit(write.matchUpStatus) || request.matchUpStatus !== write.matchUpStatus) return 'exit';
+  if (!direction && staysInGroup(view)) return undefined;
   if (
     existing.winningSide ||
     targets.byeTarget ||
     (existing.matchUpStatus !== TO_BE_PLAYED && existing.matchUpStatus !== IN_PROGRESS)
   )
     return 'exit';
-  if (view.group && !view.group.adHoc && !direction && !targets.winnerMatchUpId && !targets.loserMatchUpId)
-    return undefined;
   if (direction?.converged)
     return producedConvergedReason(view, request, write, direction, context) ? undefined : 'exit';
   if (direction?.decider) return 'exit';

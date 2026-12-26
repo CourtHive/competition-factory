@@ -13,6 +13,7 @@ import { reservePendingSeat } from './plan/restoredReservation';
 import { blockedCorrection, refuseOutcome } from './refusals';
 import { getCapturedClock } from '@Global/state/globalState';
 import { freshByeCarry, planDirection } from './direction';
+import { arrivedLineUpOps, keptLineUpOps, storedSide } from './plan/teamPlan';
 import { advanceAfterBye } from './plan/advanceAfterBye';
 import { recordWholeCall } from './plan/recordedCall';
 import { replayableEffectScope } from './effectScope';
@@ -263,7 +264,10 @@ function dualCallFor(route: Route | undefined, args: BuildViewArgs, view: Outcom
   if (levels) return decidedDualCall(args, view);
   if ((route === 'winner' && decided) || (replacing && (route === REMOVE_DIRECTED || route === CLEAR_SCORE)))
     return decidedDualCall(args, view);
-  const entered = args.request.matchUpStatus !== TO_BE_PLAYED && route !== REMOVE_DIRECTED && route !== CLEAR_SCORE;
+  // The double exit a line already has changes nothing when it is entered again.
+  const { matchUpStatus } = args.request;
+  const unchanged = isDoubleExit(matchUpStatus) && matchUpStatus === view.existing.matchUpStatus;
+  const entered = !unchanged && matchUpStatus !== TO_BE_PLAYED && route !== REMOVE_DIRECTED && route !== CLEAR_SCORE;
   if (line && entered && !line.projectedWinningSide && isDoubleExit(line.dualMatchUpStatus))
     return reopenedDualCall(args, view, line.dualMatchUpId);
   // A line removed, left unfinished or given a double exit can take back the decision the lines had made.
@@ -481,8 +485,6 @@ function settledFold(
   const sites = settleSites(args, view, working, ops);
   const unsettled: SettleFold = { working, sites, settled: [] };
   const owed = sites.filter((site) => site !== 'reconcileScoredTimes');
-  // a TEAM call, a dual's or a line's, is read off the old writer: a dual's seat is not settled here
-  if (view.isTeam || view.line) return unsettled;
   if (owed.length !== 1) return unsettled;
   const advance = owed[0] === 'reconcileByeAdvancements';
   const { matchUpStatus, winningSide } = args.request;
@@ -495,15 +497,38 @@ function settledFold(
   if (plan) {
     const rewritten = fresh();
     if (rewritten.apply(plan).error) return unsettled;
-    const after = settleSites(args, view, rewritten, plan);
-    return clean(after) ? { working: rewritten, sites: after, settled: [], plan } : unsettled;
+    const lineUps = settledLineUps(args, view, rewritten, plan);
+    if (rewritten.apply(lineUps).error) return unsettled;
+    const after = settleSites(args, view, rewritten, [...plan, ...lineUps]);
+    return clean(after) ? { working: rewritten, sites: after, settled: lineUps, plan } : unsettled;
   }
   const advancePosition = reservation ? reservePendingSeat : advanceAfterBye;
   const settled =
     advance || reservation ? advancePosition(working, view, ops) : reservationSettleOps(working, ops, view);
   if (!settled || working.apply(settled).error) return unsettled;
-  const after = settleSites(args, view, working, [...ops, ...settled]);
-  return clean(after) ? { working, sites: after, settled } : unsettled;
+  const lineUps = settledLineUps(args, view, working, [...ops, ...settled]);
+  if (working.apply(lineUps).error) return unsettled;
+  const placed = [...settled, ...lineUps];
+  const after = settleSites(args, view, working, [...ops, ...placed]);
+  return clean(after) ? { working, sites: after, settled: placed } : unsettled;
+}
+
+/** A team settled into a dual takes its line-up there, and one that is still in its dual keeps the one it had. */
+function settledLineUps(
+  { drawDefinition }: BuildViewArgs,
+  view: OutcomeView,
+  working: WorkingView,
+  ops: OutcomeOp[],
+): OutcomeOp[] {
+  if (!drawDefinition || (!view.isTeam && !view.line)) return [];
+  const arrived = arrivedLineUpOps({ project: () => working, view }, working.drawDefinition, ops) ?? [];
+  const missing = arrived.filter(
+    (op) =>
+      op.op === 'setSideLineUp' &&
+      'sideNumber' in op &&
+      !storedSide(working.drawDefinition, op.matchUpId, op.sideNumber)?.lineUp?.length,
+  );
+  return [...missing, ...keptLineUpOps(view, drawDefinition, working)];
 }
 
 function finalizePlan({

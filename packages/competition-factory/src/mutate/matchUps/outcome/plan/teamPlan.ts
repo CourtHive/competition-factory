@@ -142,13 +142,13 @@ export function teamReason({
   const directed = !!(view.targets.winnerMatchUpId || view.targets.loserMatchUpId);
   if (directed && isDoubleExit(request.matchUpStatus) && line.dualWinningSide && !line.projectedWinningSide && !dual)
     return 'team';
-  if (line.dualWinningSide || leavesDualAlone(view, route, dual)) return undefined;
+  if (line.dualWinningSide || leavesDualAlone(view, route, dual, request.matchUpStatus)) return undefined;
   return projectedDualReason(line, !!view.group, dual);
 }
 
 /** The line is written and its dual stays as it is. */
-export const leavesDualAlone = (view: OutcomeView, route?: Route, dual?: DualCall) =>
-  clearsBeneathDoubleExit(view, route, dual) || waitsBeneathExit(view, dual);
+export const leavesDualAlone = (view: OutcomeView, route?: Route, dual?: DualCall, status?: string) =>
+  standsBeneathDoubleExit(view, route, dual, status) || waitsBeneathExit(view, dual);
 
 /** An exit waits on the dual for the team still to come. Its lines take it away only by deciding the dual. */
 function waitsBeneathExit({ line }: OutcomeView, dual?: DualCall) {
@@ -157,9 +157,11 @@ function waitsBeneathExit({ line }: OutcomeView, dual?: DualCall) {
 }
 
 /** A dual's double exit was entered after the lines it holds. Clearing one of them leaves it as it was entered,
- * unless the lines that remain decide the dual. */
-function clearsBeneathDoubleExit({ line }: OutcomeView, route?: Route, dual?: DualCall) {
-  return !dual && isDoubleExit(line?.dualMatchUpStatus) && (route === REMOVE_DIRECTED || route === CLEAR_SCORE);
+ * unless the lines that remain decide the dual. So does entering the double exit a line already has. */
+function standsBeneathDoubleExit({ existing, line }: OutcomeView, route?: Route, dual?: DualCall, status?: string) {
+  if (dual || !isDoubleExit(line?.dualMatchUpStatus)) return false;
+  const unchanged = isDoubleExit(status) && status === existing.matchUpStatus;
+  return unchanged || route === REMOVE_DIRECTED || route === CLEAR_SCORE;
 }
 
 // A double exit entered again gets a scored time where an older record holds none. That is still written on a copy.
@@ -248,8 +250,12 @@ function dualCallReason(
   )
     return 'team';
   // a dual decided is planned as any decided matchUp is (its winner entered again or changed); one holding another
-  // status (a double exit, or neither to be played nor in progress) stays v1's
-  const open = existing.matchUpStatus === TO_BE_PLAYED || existing.matchUpStatus === IN_PROGRESS;
+  // status stays v1's. One double exit replaced by the other sends on what a first one does, and in a group nothing
+  // was sent.
+  // A group's dual that ended level is decided the same way.
+  const drawn = !!view.group && existing.matchUpStatus === COMPLETED;
+  const replaces = drawn || (isDoubleExit(existing.matchUpStatus) && (route === DOUBLE_EXIT || !!view.group));
+  const open = replaces || existing.matchUpStatus === TO_BE_PLAYED || existing.matchUpStatus === IN_PROGRESS;
   if (!open && !existing.winningSide) return 'team';
   // a dual in a round robin: its group's tally re-read with its result in place (`groupTally`)
   return view.draw.tallied && !view.group ? 'team' : undefined;
@@ -604,6 +610,10 @@ export function initialRelayLineUpOps(lineUps: OutcomeOp[], relay: OutcomeOp[]):
   );
 }
 
+type ArrivedLineUpArgs = Pick<PlanArgs, 'corrected' | 'view'> & {
+  project?: (ops: OutcomeOp[]) => Pick<OutcomeView, 'inContextDrawMatchUps'> | undefined;
+};
+
 /**
  * the line-ups a dual's own call writes through its assignments: a re-entered winner's on the next dual
  * (`winnerLineUpOps`), then the loser's where it lands (`assignedLineUpOps`). False where a dual does not side the
@@ -615,7 +625,7 @@ export function initialRelayLineUpOps(lineUps: OutcomeOp[], relay: OutcomeOp[]):
  * already in before its result was corrected.
  */
 export function arrivedLineUpOps(
-  { corrected, project, view }: PlanArgs,
+  { corrected, project, view }: ArrivedLineUpArgs,
   drawDefinition: DrawDefinition,
   ops: OutcomeOp[],
 ): OutcomeOp[] | undefined {
@@ -648,24 +658,30 @@ export function arrivedLineUpOps(
 /** A team that is still in a dual after the correction keeps the line-up stored for it there. */
 export function withKeptLineUps({ project, view }: PlanArgs, drawDefinition: DrawDefinition, ops: OutcomeOp[]) {
   if (!view.isTeam) return ops;
-  const after = project?.(ops);
-  const reached = after?.drawDefinition;
+  const { drawDefinition: reached, inContextDrawMatchUps } = project?.(ops) ?? {};
   if (!reached) return undefined;
-  const kept = (after.inContextDrawMatchUps ?? []).flatMap(({ matchUpId, sides }) =>
+  return [...ops, ...keptLineUpOps(view, drawDefinition, { drawDefinition: reached, inContextDrawMatchUps })];
+}
+
+export function keptLineUpOps(
+  view: OutcomeView,
+  drawDefinition: DrawDefinition,
+  after: { drawDefinition: DrawDefinition } & Pick<OutcomeView, 'inContextDrawMatchUps'>,
+): OutcomeOp[] {
+  return (after.inContextDrawMatchUps ?? []).flatMap(({ matchUpId, sides }) =>
     (sides ?? []).flatMap(({ participantId, sideNumber }): OutcomeOp[] => {
       if (!participantId || !sideNumber) return [];
       const before = indexed(view, matchUpId)?.sides?.find((side) => side.participantId === participantId);
       const lineUp = before && storedSide(drawDefinition, matchUpId, before.sideNumber)?.lineUp;
       if (!lineUp?.length) return [];
-      const now = storedSide(reached, matchUpId, sideNumber)?.lineUp;
+      const now = storedSide(after.drawDefinition, matchUpId, sideNumber)?.lineUp;
       if (JSON.stringify(now) === JSON.stringify(lineUp)) return [];
       return [{ op: 'setSideLineUp', announcedAs: 'updateSidLineUp', matchUpId, sideNumber, participantId, lineUp }];
     }),
   );
-  return [...ops, ...kept];
 }
 
-const storedSide = (drawDefinition: DrawDefinition, matchUpId: string, sideNumber?: number) =>
+export const storedSide = (drawDefinition: DrawDefinition, matchUpId: string, sideNumber?: number) =>
   storedDual(drawDefinition, matchUpId)?.sides?.find((side) => side.sideNumber === sideNumber);
 
 export function dualLineUpOps(

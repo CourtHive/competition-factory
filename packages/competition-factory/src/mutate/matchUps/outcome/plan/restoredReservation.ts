@@ -17,7 +17,7 @@ import type { OutcomeOp } from '../ops';
 // When that exit arrived directly, it still reserves its open seat ahead.
 // A relay past a BYE has no reservation of its own.
 export function restoredReservation(args: PlanArgs, removed: OutcomeOp[]) {
-  if (args.view.isTeam || args.view.line || !isDoubleExit(args.view.existing.matchUpStatus)) return;
+  if (args.view.line || !isDoubleExit(args.view.existing.matchUpStatus)) return;
   const cleared = removed.filter((op) => op.op === 'clearMatchUpBye');
   const [op] = cleared;
   if (cleared.length !== 1 || !op.rederived) return;

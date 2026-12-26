@@ -462,6 +462,7 @@ export function crossStructurePosition(
   match: HydratedMatchUp,
   next: HydratedMatchUp,
   participantId: string,
+  { requirePriorMatch = false }: { requirePriorMatch?: boolean } = {},
 ) {
   const source = findStructure({ drawDefinition: draw.drawDefinition, structureId: match.structureId }).structure;
   const seats = getPositionAssignments({
@@ -481,5 +482,17 @@ export function crossStructurePosition(
     source?.seedAssignments?.some((a) => a.participantId === participantId)
   )
     return undefined;
-  return own[0].drawPosition;
+  const position = own[0].drawPosition;
+  // Withdrawing a returning player must leave the position they held before this advance.
+  if (
+    requirePriorMatch &&
+    !draw.inContextDrawMatchUps.some(
+      (m) =>
+        m.structureId === next.structureId &&
+        (m.roundNumber ?? 0) < (next.roundNumber ?? 0) &&
+        holdsPosition(m, participantId, position),
+    )
+  )
+    return undefined;
+  return position;
 }

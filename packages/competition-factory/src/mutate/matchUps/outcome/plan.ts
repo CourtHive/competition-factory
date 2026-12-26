@@ -8,7 +8,7 @@ import { needsTallyWithdrawal, unadvancedDoubleExit } from './plan/unadvancedDou
 import { relabelsDoubleExit, relabelledAward } from './plan/relabelDoubleExit';
 import { directedPath, reopensPlay, withdrawnClaims } from './plan/withdrawal';
 import { hasPositionalReceipts } from '@Helpers/drawTopology/feederReceipts';
-import { producedExitOps, producedReason } from './plan/producedConvergence';
+import { producedExitOps, producedReason, staysInGroup } from './plan/producedConvergence';
 import { linkedLoserTarget, linkedDepartureSeat } from './plan/linkedWinner';
 import { heldExitSentOps, keepHeldScoredTime } from './plan/heldExitSentOn';
 import { autoCalcWrite, resultOps, writtenScore } from './plan/resultOps';
@@ -33,7 +33,7 @@ import { plansSourceReceipt } from './plan/sourceReceipt';
 import { notedDoubleExit } from './plan/notedDoubleExit';
 import { heldLoserByeClaims } from './plan/heldLoserBye';
 import { withFinishingOrder } from './finishingOrderOps';
-import { reportStandingsLinks } from './plan/standings';
+import { reportClearedLine, reportStandingsLinks } from './plan/standings';
 import { clearedMeeting } from './plan/clearedMeeting';
 import { pairedCarriers } from './plan/pairedCarriers';
 import { relabelledLoserElsewhere } from './direction';
@@ -312,6 +312,9 @@ function convertedShapeReason({ request, view, write, route }: PlanArgs): Abstai
 
 type ArrivalProgram = { kind: 'winner-arrivals'; ops: OutcomeOp[] } | { kind: 'qualification'; ops: OutcomeOp[] };
 
+/** A stored winner this call takes away. In a group no direction goes with them. */
+const heldWinner = ({ route, view }: PlanArgs) => (route === DOUBLE_EXIT && staysInGroup(view) ? undefined : 'winner');
+
 function abstainReason(args: PlanArgs): AbstainReason | ArrivalProgram | SeatObligation | Relabel | undefined {
   const { request, view, write, direction } = args;
   const team = teamReason(args);
@@ -349,7 +352,7 @@ function abstainReason(args: PlanArgs): AbstainReason | ArrivalProgram | SeatObl
     const removal = view.line ? undefined : removalReason(view, direction, carryOf(args), true);
     if (removal) return arrivalDecision(args, removal);
   } else if (view.existing.winningSide && !view.line && !sameWinner && !reentered && !changing && !swapping)
-    return 'winner';
+    return heldWinner(args);
   const shape = shapeReason(args, { sameWinner, reentered, changing, swapping });
   if (shape) return arrivalDecision(args, shape);
   if ((view.existing.hasSideExitProvenance || view.existing.carriedExit) && !plansSourceReceipt(args))
@@ -403,6 +406,7 @@ function shapeReason(
  */
 function resultToDoubleExit(args: PlanArgs): OutcomePlan {
   const { view, request, rebuild } = args;
+  if (staysInGroup(view)) return planOps({ ...args, route: DOUBLE_EXIT });
   const carry = carryOf(args);
   const removing = resultRemovalReason(view, carry);
   if (
@@ -1264,7 +1268,9 @@ function firstDoubleExit(args: PlanArgs, before?: OutcomeView): OutcomePlan | un
 export function planOutcome(args: PlanArgs): OutcomePlan {
   takeAdmittedCarry(); // nothing an earlier call's plan left is this call's
   const noted = args.route === DOUBLE_EXIT ? notedDoubleExit(args, planResult) : undefined;
-  return noted ?? planResult(args);
+  const plan = noted ?? planResult(args);
+  reportClearedLine(args, plan.ops);
+  return plan;
 }
 
 function planResult(args: PlanArgs): OutcomePlan {
@@ -1686,18 +1692,19 @@ function clearedResult(args: PlanArgs): OutcomePlan | undefined {
     LINKED_CLEAR,
   );
   if (!removed || leavesClaim(args, removed)) return;
+  const program = (steps: OutcomeOp[], before?: OutcomeView) => {
+    if (!view.isTeam) return firstResultProgram(args, steps, 'local', before);
+    const lines = withFinishingOrder(clearedLineOps(args, drawDefinition), drawDefinition);
+    return firstResultProgram(args, dualDepartures(args, drawDefinition, steps), 'local', view, lines);
+  };
   if (removed.some((op) => splitsDoubleExit(args, op))) {
     const steps = clearedMeeting(args, removed);
-    return steps && firstResultProgram(args, steps, 'local');
+    return steps && program(steps);
   }
-  if (!view.isTeam) {
-    const cleared = firstResultProgram(args, removed, 'local', view);
-    if (cleared) return cleared;
-    const restored = restoredReservation(args, removed);
-    return restored && firstResultProgram(args, [...removed, ...restored], 'local', view);
-  }
-  const lines = withFinishingOrder(clearedLineOps(args, drawDefinition), drawDefinition);
-  return firstResultProgram(args, dualDepartures(args, drawDefinition, removed), 'local', view, lines);
+  const cleared = program(removed, view);
+  if (cleared) return cleared;
+  const restored = restoredReservation(args, removed);
+  return restored && program([...removed, ...restored], view);
 }
 
 // Withdraw both placements before replacing the decision. An independent result still blocks it.
@@ -2103,7 +2110,7 @@ function planOps(args: PlanArgs): OutcomePlan {
   if (typeof reason === 'string') return { abstain: reason };
   const { request, view, drawDefinition } = args;
   if (!drawDefinition) return { abstain: 'no-record' };
-  if (view.line?.autoCalcDisabled || leavesDualAlone(view, args.route, args.dual))
+  if (view.line?.autoCalcDisabled || leavesDualAlone(view, args.route, args.dual, request.matchUpStatus))
     return manualLinePlan(args, drawDefinition);
   // The two-team final has its own detached delivery and pre-read stamp ledger.
   if (view.line?.keepsDualDecision && args.teamLine) return { abstain: 'team' };
