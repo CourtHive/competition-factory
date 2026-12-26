@@ -109,6 +109,24 @@ describe('a write to a held court row moves to the first free row after it', () 
     expect(result.courtRowMoves).toEqual([{ matchUpId: b.matchUpId, courtId: 'c-1', scheduledDate, from: 1, to: 2 }]);
   });
 
+  it('moves a schedule carried by a score onto a held row (the outcome pipeline writes it)', () => {
+    const { matchUps } = setup();
+    const [a, b] = matchUps;
+    let result: any = tournamentEngine.addMatchUpScheduleItems(place(a, 1).params);
+    expect(result.success).toEqual(true);
+
+    const { outcome } = mocksEngine.generateOutcomeFromScoreString({ scoreString: '6-1 6-1', winningSide: 1 });
+    result = tournamentEngine.setMatchUpStatus({
+      schedule: { scheduledDate, courtId: 'c-1', courtOrder: 1 },
+      matchUpId: b.matchUpId,
+      drawId: b.drawId,
+      outcome,
+    });
+    expect(result.success).toEqual(true);
+    expect(result.courtRowMoves).toEqual([{ matchUpId: b.matchUpId, courtId: 'c-1', scheduledDate, from: 1, to: 2 }]);
+    expect(courtRows()).toEqual({ [a.matchUpId]: 1, [b.matchUpId]: 2 });
+  });
+
   it('moves a write onto a row held by a matchUp of another draw', () => {
     setup({
       drawProfiles: [
