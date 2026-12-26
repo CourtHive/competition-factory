@@ -17,6 +17,7 @@ import {
   DEFAULTED,
   DOUBLE_DEFAULT,
   DOUBLE_WALKOVER,
+  IN_PROGRESS,
   RETIRED,
   TO_BE_PLAYED,
   WALKOVER,
@@ -26,14 +27,9 @@ import {
  * name both stop here. Neither may consume an automatic or a second direction. */
 export function awaitsPlacement(view: OutcomeView, direction: DirectionPlan | undefined, place: 'link' | 'qualifier') {
   const { targets, existing } = view;
-  if (
-    view.isTeam ||
-    view.line ||
-    targets.loserMatchUpId ||
-    existing.winningSide ||
-    existing.matchUpStatus !== TO_BE_PLAYED
-  )
-    return false;
+  // the lines played before the deciding one leave their dual in progress
+  const open = existing.matchUpStatus === TO_BE_PLAYED || (view.isTeam && existing.matchUpStatus === IN_PROGRESS);
+  if (targets.loserMatchUpId || existing.winningSide || !open) return false;
   if (direction?.winner || direction?.loser || direction?.produced || direction?.converged || direction?.decider)
     return false;
   if (place === 'qualifier') return !targets.winnerLink;

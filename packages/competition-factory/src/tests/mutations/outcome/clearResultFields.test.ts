@@ -1,3 +1,4 @@
+import { storedRecord } from '@Tests/testHarness/outcome/objectGraph';
 import { generateAndAttachLineUps } from '@Tests/testHarness/generateAndAttachLineUps';
 import { firstClassOrExtension } from '@Helpers/extensions/firstClassOrExtension';
 import * as stateWriter from '@Mutate/matchUps/matchUpStatus/setMatchUpState';
@@ -225,15 +226,20 @@ describe.each(['planner', 'previous'] as const)('clear a result with the %s writ
       const { matchUpId } = defined(
         matchUpsOf(main)?.find((m) => m.roundNumber === (linked ? 2 : 1) && m.roundPosition === 1),
       );
+      const initial = structuredClone(storedRecord());
       const outcome = won(winningSide);
       expect(engine.setMatchUpStatus({ drawId, matchUpId, outcome, propagateExitStatus: true }).success).toBe(true);
       const before = structuredClone(defined(stored(matchUpId).score));
       expect(before.sets).toHaveLength(2);
+      const recorder = vi.spyOn(recording, 'recordWholeCall');
       const state = vi.spyOn(stateWriter, 'setMatchUpState');
       setSubscriptions({ subscriptions: Object.fromEntries(TOPICS.map((topic) => [topic, () => undefined])) });
       const match = enter(matchUpId, { matchUpStatus, ...(empty && { score: { sets: [] } }) });
       if (writer === 'previous') expect(state).toHaveBeenCalled();
-      else if (!linked) expect(state).not.toHaveBeenCalled();
+      else {
+        expect(state).not.toHaveBeenCalled();
+        if (linked) expect(recorder).not.toHaveBeenCalled();
+      }
       expect(Object.hasOwn(match, 'winningSide')).toBe(false);
       // A default after play keeps the games unless an empty score replaces them.
       if (matchUpStatus === DOUBLE_DEFAULT && !empty) expect(match.score).toStrictEqual(before);
@@ -241,6 +247,24 @@ describe.each(['planner', 'previous'] as const)('clear a result with the %s writ
         expect(match.score?.sets ?? []).toStrictEqual([]);
         expect(match.score?.scoreStringSide1 || '').toBe('');
         expect(match.score?.scoreStringSide2 || '').toBe('');
+      }
+      if (writer === 'planner' && linked && empty) {
+        expect(Object.hasOwn(match, 'score')).toBe(false);
+        const actual = snapshot().record;
+        expect(engine.setState(initial, false).success).toBe(true);
+        enter(matchUpId, { matchUpStatus });
+        const fresh = snapshot().record;
+        // Direct entry can leave an own undefined key on its propagated BYE.
+        // The correction must remove the former participant altogether.
+        const propagated = (record: typeof fresh) =>
+          record.events?.[0].drawDefinitions?.[0].structures
+            ?.flatMap((s) => ('positionAssignments' in s ? (s.positionAssignments ?? []) : []))
+            .filter((seat) => seat.byeFromPropagation);
+        const seat = defined(propagated(fresh)?.[0]);
+        expect(seat.participantId).toBeUndefined();
+        delete seat.participantId;
+        expect(Object.hasOwn(defined(propagated(actual)?.[0]), 'participantId')).toBe(false);
+        expect(actual).toStrictEqual(fresh);
       }
     });
   });

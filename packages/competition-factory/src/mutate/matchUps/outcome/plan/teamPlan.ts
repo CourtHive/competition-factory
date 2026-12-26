@@ -150,6 +150,29 @@ export function teamReason({
 export const leavesDualAlone = (view: OutcomeView, route?: Route, dual?: DualCall, status?: string) =>
   standsBeneathDoubleExit(view, route, dual, status) || waitsBeneathExit(view, dual);
 
+/** A dual called off during play keeps the points its lines had earned. A line cleared afterwards takes its points
+ * with it, and with none left the dual stores no score. */
+export function calledOffPointsOps({ line }: OutcomeView, drawDefinition: DrawDefinition): OutcomeOp[] {
+  if (!line?.projectedScore || line.autoCalcDisabled || !isDoubleExit(line.dualMatchUpStatus)) return [];
+  const { dualMatchUpId: matchUpId, dualMatchUpStatus: matchUpStatus } = line;
+  const held = storedDual(drawDefinition, matchUpId)?.score;
+  const score = line.projectedScore as Score;
+  if (!matchUpStatus || !held || held.scoreStringSide1 === score.scoreStringSide1) return [];
+  const played = score.sets?.some(({ side1Score, side2Score }) => side1Score || side2Score);
+  return [
+    {
+      op: 'setMatchUpResult',
+      matchUpId,
+      matchUpStatus,
+      // the double exit stands as it was entered, and sends nothing more on
+      retainedExitPlanned: true,
+      initializesScore: true,
+      ...(played && { score }),
+    },
+    { op: 'stampUpdatedAt', entity: 'matchUp', id: matchUpId },
+  ];
+}
+
 /** An exit waits on the dual for the team still to come. Its lines take it away only by deciding the dual. */
 function waitsBeneathExit({ line }: OutcomeView, dual?: DualCall) {
   const waiting = isExit(line?.dualMatchUpStatus) && !isDoubleExit(line?.dualMatchUpStatus);

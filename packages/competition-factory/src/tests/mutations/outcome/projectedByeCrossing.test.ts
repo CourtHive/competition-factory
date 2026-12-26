@@ -101,7 +101,9 @@ it.each(scenarios)('advances the lone finalist after side $side is replaced by $
   const result = actual.entities.get('match ' + source)?.content;
   if (score && result && 'score' in result) delete result.score;
   expect(actual.record).toStrictEqual(fresh);
+  recorder.mockClear();
   enter(source, { matchUpStatus: TO_BE_PLAYED });
+  expect(recorder).not.toHaveBeenCalled();
   expect(stored(final).matchUpStatus).toBe(TO_BE_PLAYED);
   expect(stored(decider).matchUpStatus).toBe(TO_BE_PLAYED);
 });

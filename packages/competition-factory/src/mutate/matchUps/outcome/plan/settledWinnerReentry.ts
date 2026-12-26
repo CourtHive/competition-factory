@@ -4,6 +4,7 @@ import { bareResultRequest, indexed, sideDrawPosition } from './planShared';
 import { firstRoundFeedersWon } from '@Query/matchUp/firstRoundFeedersWon';
 import { matchUpsOf } from '@Helpers/drawTopology/structureMembers';
 import { hasSourceOrigin, holdsPosition } from './placementClaims';
+import { plansSourceReceipt } from './sourceReceipt';
 import { isDoubleExit } from '@Validators/isExit';
 
 // constants and types
@@ -21,8 +22,8 @@ function loserStands({ view, direction }: PlanArgs): boolean {
   if (!targets.loserMatchUpId) return !targets.loserLink && !loser;
   if (!loser?.arrives || loser.bye || loser.exit || loser.converged || loser.withdrawn || loser.carriedPast)
     return false;
-  if (targets.loserTargetSeat?.participantId !== loser.participantId || targets.loserTargetSeat.opponentBye)
-    return false;
+  // A BYE alongside this player does not move them. The caller checks for an outstanding carry on every match.
+  if (targets.loserTargetSeat?.participantId !== loser.participantId) return false;
   const target = indexed(view, loser.matchUpId);
   if (!targets.loserTargetDrawPosition || !target?.drawPositions?.includes(targets.loserTargetDrawPosition))
     return false;
@@ -113,8 +114,8 @@ function winnerPathSettled(path: WinnerPath, first: HydratedMatchUp, source: Hyd
       const seat = landedLoserSeat(drawDefinition, next);
       if (!seat?.participantId && !seat?.bye) return false;
     }
-    // The qualified repeats cross at most one relay. A second onward placement needs its own proof.
-    if (next.targetMatchUps.winnerMatchUp && (holder !== first || next.targetLinks.winnerTargetLink)) return false;
+    // The same position must stand in every later round. A link needs a separate placement proof.
+    if (next.targetMatchUps.winnerMatchUp && next.targetLinks.winnerTargetLink) return false;
     previousRound = holder.roundNumber;
     holder = next.targetMatchUps.winnerMatchUp;
   }
@@ -143,8 +144,8 @@ export function settledWinnerReentry(args: PlanArgs): boolean {
     view.group ||
     view.draw.luckyBased ||
     view.draw.tallied ||
-    existing.hasSideExitProvenance ||
-    existing.carriedExit ||
+    ((existing.hasSideExitProvenance || existing.carriedExit) &&
+      (write.matchUpStatus !== existing.matchUpStatus || !plansSourceReceipt(args))) ||
     view.line ||
     targets.byeTarget ||
     targets.winnerLink ||

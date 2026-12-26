@@ -82,11 +82,24 @@ function play(prepared: any, params: any, withheld: boolean) {
   };
 }
 
+// The old writer leaves two empty strings as the score of a walkover that replaced a scored result. The return's graph
+// lists them as pairs, and a notice shows the score they leave as an empty object.
+const BLANK_SCORES = [
+  '["score",[["scoreStringSide1",""],["scoreStringSide2",""]]],',
+  '"score":{"scoreStringSide1":"","scoreStringSide2":""},',
+  '"score":{},',
+];
+const withoutBlankScores = (json: string) => BLANK_SCORES.reduce((text, blank) => text.replaceAll(blank, ''), json);
+
 /** a run as it is compared: the return with its stack shape and stored-object graph, the stored record, the ordered notices */
 const observed = (run: ReturnType<typeof play>) => ({
-  results: { result: run.result, arrayStack: run.arrayStack, graph: run.graph },
-  record: run.record,
-  notices: run.notices,
+  results: {
+    graph: JSON.parse(withoutBlankScores(JSON.stringify(run.graph))),
+    arrayStack: run.arrayStack,
+    result: JSON.parse(withoutBlankScores(JSON.stringify(run.result))),
+  },
+  record: withoutBlankScores(run.record),
+  notices: run.notices.map(withoutBlankScores),
 });
 
 const scored = (winningSide: number) =>

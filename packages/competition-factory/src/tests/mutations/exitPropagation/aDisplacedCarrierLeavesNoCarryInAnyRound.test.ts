@@ -1,7 +1,8 @@
 import { getDrawMatchUps, observeMutation } from '@Tests/testHarness/exitPropagation/transitions';
 import { prepareDraw } from '@Tests/testHarness/exitPropagation/sweep';
 import { setSubscriptions } from '@Global/state/globalState';
-import { expect, it } from 'vitest';
+import * as recording from '@Mutate/matchUps/outcome/plan/recordedCall';
+import { expect, it, vi } from 'vitest';
 
 /**
  * A DISPLACED CARRIER LEAVES NO CARRY IN ANY ROUND (census A1 wave 4, G6; COMPASS 32/31 seed 21079296,
@@ -72,7 +73,11 @@ function roundTrip(row: any, drawId: string) {
   });
   expect(applied.error).toBeUndefined();
   const forward = view(drawId, row.watch);
+  const recorder = vi.spyOn(recording, 'recordWholeCall');
   const cleared = observeMutation({ propagateExitStatus, matchUpId: probe.matchUpId, outcome: CLEAR, drawId });
+  const recorded = recorder.mock.calls.length;
+  recorder.mockRestore();
+  expect(recorded).toBe(0);
   expect(cleared.error).toBeUndefined();
   return { before, forward, after: view(drawId, row.watch) };
 }

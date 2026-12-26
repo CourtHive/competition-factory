@@ -206,8 +206,9 @@ export function planWrite(request: OutcomeRequest, view: OutcomeView, route: Rou
         matchUpStatus: BYE,
         scoredTime: false,
       };
+    // both players can be defaulted during play, and the points they had played stay on record
     case 'double-exit':
-      return applyScoreAndStatus({ ...asIs, removeScore: true }, request, view);
+      return applyScoreAndStatus({ ...asIs, removeScore: matchUpStatus !== DOUBLE_DEFAULT }, request, view);
     // a decided matchUp turned into a double exit: what it directed is taken back (the winner goes),
     // then the double exit is written and advanced as a fresh one
     // A DOUBLE_DEFAULT KEEPS the score the matchUp had, finished or not, unless the call

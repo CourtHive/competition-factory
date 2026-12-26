@@ -39,8 +39,10 @@ import {
   SINGLE_EXITS,
   DIRECTED_STATUSES,
   bareResultRequest,
+  exitWriteIsV1s,
   plansSubmittedReasons,
   submittedExitReason,
+  cleanByeHome,
   propagatesSingleExit,
   sideDrawPosition,
   indexed,
@@ -641,8 +643,7 @@ function freshWinner(args: PlanArgs) {
     !DIRECTED_STATUSES.has(write?.matchUpStatus)
   )
     return false;
-  if (write?.matchUpStatus === DEFAULTED && view.draw.defaultProcessCodes) return false;
-  if (request.matchUpStatus && request.matchUpStatus !== write?.matchUpStatus) return false;
+  if (!write || exitWriteIsV1s(request, view, write)) return false;
   if (view.line || view.group || view.isDeciderMatchUp || view.draw.tallied || view.activeDownstream) return false;
   if (!undecided(view) || existing.winningSide || existing.hasSideExitProvenance || existing.carriedExit) return false;
   if (targets.carryLevels?.bounded || (targets.winnerLink && !direction?.decider)) return false;
@@ -1702,7 +1703,13 @@ export function clearedLoserByes(args: PlanArgs, before: OutcomeView) {
   if (!drawDefinition || !view.inContextDrawMatchUps) return;
   const draw = { drawDefinition, inContextDrawMatchUps: view.inContextDrawMatchUps };
   const feeds = pendingLoserByes(draw, view, before);
-  if (!feeds?.length) return;
+  if (!feeds) return;
+  // A cleared winner can leave just one carried exit. There is no
+  // replacement BYE unless that exit comes directly from a double exit.
+  if (!feeds.length)
+    return before.existing.winningSide && !before.isTeam && !before.line && args.request.matchUpStatus === TO_BE_PLAYED
+      ? []
+      : undefined;
   return projectArrivals(args, draw, feeds, args.request.flags.propagateExitStatus, before);
 }
 
@@ -1814,6 +1821,13 @@ export function projectArrivals(
   };
   const { ops, visited } = projection;
   const policy = { propagateExitStatus, doubleExitPropagateBye: view.draw.propagatesByeOnDoubleExit };
+  // If both finish at a BYE, the two placements settle the result
+  // without awarding a match or sending either player any further.
+  const terminalByes =
+    !view.isTeam &&
+    !view.line &&
+    pending.length === 2 &&
+    pending.every(({ claim, match }) => claim.kind === 'entrant' && !match.winnerMatchUpId && cleanByeHome(match));
   let awarded = false;
   while (pending.length) {
     const feed = pending.shift()!;
@@ -1839,6 +1853,7 @@ export function projectArrivals(
   }
   if (
     !double &&
+    !terminalByes &&
     awardDraws.has(view.drawType) &&
     first.previous === COMPLETED &&
     (!awarded || (view.drawType !== PLAYOFF && ops.some((op) => op.op === 'setMatchUpResult' || op.op === 'assignBye')))

@@ -12,9 +12,9 @@ import { firstRoundFeedersWon } from '@Query/matchUp/firstRoundFeedersWon';
 import { isDoubleExit } from '@Validators/isExit';
 
 // constants and types
-import { FIRST_MATCH_LOSER_CONSOLATION, FIRST_MATCHUP } from '@Constants/drawDefinitionConstants';
+import { FIRST_MATCHUP } from '@Constants/drawDefinitionConstants';
 import type { ExitReasonArgs, OutcomeView, PlanArgs, WinnerLoserSeat } from '../types';
-import { COMPLETED, TO_BE_PLAYED, WALKOVER } from '@Constants/matchUpStatusConstants';
+import { COMPLETED, TO_BE_PLAYED } from '@Constants/matchUpStatusConstants';
 import type { HydratedMatchUp } from '@Types/hydrated';
 import type { OutcomeOp } from '../ops';
 
@@ -34,7 +34,7 @@ export function standingReservationPrograms({
     (request.winningSide !== 1 && request.winningSide !== 2) ||
     view.isTeam ||
     view.group ||
-    view.drawType !== FIRST_MATCH_LOSER_CONSOLATION
+    view.targets.loserLink?.linkCondition !== FIRST_MATCHUP
   )
     return undefined;
   const source = indexed(view, request.matchUpId);
@@ -98,7 +98,6 @@ function standingReservationSeat(view: OutcomeView, source: HydratedMatchUp, sea
   const home = indexed(view, seat.matchUpId);
   const { targets } = view;
   if (
-    targets.loserLink?.linkCondition !== FIRST_MATCHUP ||
     targets.loserMatchUpRoundNumber !== 2 ||
     source.loserMatchUpId !== seat.matchUpId ||
     targets.loserMatchUpId !== seat.matchUpId ||
@@ -130,23 +129,24 @@ function standingReservationSeat(view: OutcomeView, source: HydratedMatchUp, sea
   );
 }
 
-/** The first-match feed has already denied this loser. The marked reservation and the
- * other player's advance through it stand when the same main-draw winner is relabelled. */
+/** The reservation stays if the same player loses again. A swap can
+ * keep it too when neither player is eligible for a first-match feed. */
 export function relabelKeepsReservation({ direction, request, route, view }: ExitReasonArgs): boolean {
   const loser = direction?.loser;
   const winner = request.winningSide;
   const { existing, targets } = view;
+  const previous = existing.winningSide;
+  const swap = route === 'swap';
   if (
-    route !== APPLY_VALUES ||
-    view.drawType !== FIRST_MATCH_LOSER_CONSOLATION ||
+    (route !== APPLY_VALUES && !swap) ||
+    (previous !== 1 && previous !== 2) ||
+    (swap && (!targets.priorWinsBefore[1] || !targets.priorWinsBefore[2])) ||
     view.isTeam ||
     view.line ||
     view.group ||
-    existing.matchUpStatus !== COMPLETED ||
-    request.matchUpStatus !== WALKOVER ||
     !bareResultRequest(request) ||
     (winner !== 1 && winner !== 2) ||
-    existing.winningSide !== winner ||
+    swap !== (winner !== previous) ||
     !loser?.bye ||
     loser.arrives ||
     loser.exit ||
@@ -162,16 +162,18 @@ export function relabelKeepsReservation({ direction, request, route, view }: Exi
 
   const source = indexed(view, request.matchUpId);
   const main = indexed(view, targets.winnerMatchUpId);
-  const winnerId = targets.sideParticipantIds[winner];
-  const position = sideDrawPosition(view, winner);
+  const previousId = targets.sideParticipantIds[previous];
+  const position = sideDrawPosition(view, previous);
   if (
     !source ||
     source.loserMatchUpId !== loser.matchUpId ||
     targets.winnerLink ||
     !main ||
     main.structureId !== source.structureId ||
-    winnerId === loser.participantId ||
-    !holdsPosition(main, winnerId, position)
+    (swap && (main.matchUpStatus !== TO_BE_PLAYED || main.winningSide)) ||
+    !targets.sideParticipantIds[winner] ||
+    targets.sideParticipantIds[winner] === loser.participantId ||
+    !holdsPosition(main, previousId, position)
   )
     return false;
 
@@ -205,7 +207,9 @@ export function relabelKeepsReservation({ direction, request, route, view }: Exi
     !next ||
     next.structureId !== home.structureId ||
     next.roundNumber !== 3 ||
-    (next.matchUpStatus !== COMPLETED && next.matchUpStatus !== TO_BE_PLAYED) ||
+    (next.matchUpStatus !== COMPLETED &&
+      next.matchUpStatus !== TO_BE_PLAYED &&
+      !(isDoubleExit(next.matchUpStatus) && !next.winnerMatchUpId && !next.loserMatchUpId)) ||
     !holdsPosition(next, opposite.participantId, opposite.drawPosition)
   )
     return false;
