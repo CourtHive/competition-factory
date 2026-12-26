@@ -1,7 +1,7 @@
-import { standingMatchUp } from '../drawPositions/relabelLoserExit';
 import { bareResultRequest, cleanWinnerTarget, indexed, sideDrawPosition } from './plan/planShared';
-import { objShallowEqual } from '@Tools/objects';
 import { isAnyExit, isDoubleExit, isExit } from '@Validators/isExit';
+import { standingMatchUp } from '../drawPositions/relabelLoserExit';
+import { objShallowEqual } from '@Tools/objects';
 
 // constants and types
 import { FIRST_MATCHUP } from '@Constants/drawDefinitionConstants';
@@ -297,12 +297,16 @@ export function relabelledLoserElsewhere(request: OutcomeRequest, view: OutcomeV
   return !!loser.bye && !seat?.bye;
 }
 
-/** C24: a played result's loser already passed a BYE into a clean same-structure passage. */
+/** C24: the original loser already passed a BYE into a clean same-structure passage. */
 export function freshByeCarry(view: OutcomeView): boolean {
   const { targets, existing } = view;
   const participantId = targets.sideParticipantIds[existing.winningSide === 1 ? 2 : 1];
   return (
-    existing.matchUpStatus === COMPLETED &&
+    (existing.matchUpStatus === COMPLETED ||
+      (!view.isTeam &&
+        !view.line &&
+        !!targets.swap &&
+        (existing.matchUpStatus === WALKOVER || existing.matchUpStatus === DEFAULTED))) &&
     !!existing.winningSide &&
     !!participantId &&
     targets.loserTargetSeat?.participantId === participantId &&

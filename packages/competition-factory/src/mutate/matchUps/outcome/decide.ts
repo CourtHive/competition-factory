@@ -12,12 +12,12 @@ import { createWorkingView, type WorkingView } from './overlay';
 import { reservePendingSeat } from './plan/restoredReservation';
 import { blockedCorrection, refuseOutcome } from './refusals';
 import { getCapturedClock } from '@Global/state/globalState';
+import { freshByeCarry, planDirection } from './direction';
 import { advanceAfterBye } from './plan/advanceAfterBye';
 import { recordWholeCall } from './plan/recordedCall';
 import { replayableEffectScope } from './effectScope';
 import { isDoubleExit } from '@Validators/isExit';
 import { withCapturedClock } from '@Tools/clock';
-import { planDirection } from './direction';
 import { buildOutcomeView } from './view';
 import { chooseRoute } from './route';
 import { planOutcome } from './plan';
@@ -25,7 +25,7 @@ import { planWrite } from './write';
 import { stampedIn } from './ops';
 
 // constants and types
-import { COMPLETED, TO_BE_PLAYED } from '@Constants/matchUpStatusConstants';
+import { COMPLETED, DEFAULTED, TO_BE_PLAYED, WALKOVER } from '@Constants/matchUpStatusConstants';
 import type { ResultType } from '@Types/factoryTypes';
 import type { OutcomeOp } from './ops';
 import type {
@@ -62,7 +62,18 @@ function planCall(args: BuildViewArgs, view: OutcomeView, teamLedger?: TeamLedge
   const planned = autoCalculated(args.request, view);
   const route = chooseRoute(planned, view);
   const plan = route ? planWrite(planned, view, route) : undefined;
-  const direction = route ? planDirection(planned, view, route) : undefined;
+  // A swap naming just the other winner keeps the original walkover or default.
+  // Read its path through the BYE as for an explicit exit, including the links beyond it.
+  const inherited =
+    route === 'swap' &&
+    !planned.matchUpStatus &&
+    !planned.score &&
+    planned.flags.propagateExitStatus &&
+    (plan?.matchUpStatus === WALKOVER || plan?.matchUpStatus === DEFAULTED) &&
+    freshByeCarry(view);
+  const effective = inherited ? { ...planned, matchUpStatus: plan.matchUpStatus } : planned;
+  if (inherited) view = buildOutcomeView({ ...args, request: effective });
+  const direction = route ? planDirection(effective, view, route) : undefined;
   // Two exits converging in the next round must replace the standing single
   // exit. Check that receiver's stored keys before asking for any writes.
   if (
@@ -87,7 +98,7 @@ function planCall(args: BuildViewArgs, view: OutcomeView, teamLedger?: TeamLedge
     clockFree: args.clockFree,
     tournamentRecord: args.tournamentRecord,
     drawDefinition: args.drawDefinition,
-    rebuild: rebuildView(args, view, planned),
+    rebuild: rebuildView(args, view, effective),
     project: projectOutcome(args, view),
     landing: landingView(args, view),
     teamLine:
@@ -102,7 +113,7 @@ function planCall(args: BuildViewArgs, view: OutcomeView, teamLedger?: TeamLedge
         (refusal) => (refusedOnCopy = refusal),
       ),
     dual,
-    request: planned,
+    request: effective,
     write: plan,
     direction,
     route,
