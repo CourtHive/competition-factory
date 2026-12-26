@@ -6,10 +6,8 @@ import { qualifierProgression } from '@Mutate/drawDefinitions/positionGovernor/q
 import mocksEngine from '@Assemblies/engines/mock';
 import tournamentEngine from '@Engines/syncEngine';
 import { expect, it } from 'vitest';
-import {
-  advanceByeAdvancedDrawPosition,
-  getExitArrivalSideNumber,
-} from '@Mutate/drawDefinitions/positionGovernor/doubleExitAdvancement';
+import { advanceByeAdvancedDrawPosition } from '@Mutate/drawDefinitions/positionGovernor/doubleExitAdvancement';
+import { getExitArrivalSideNumber } from '@Mutate/drawDefinitions/positionGovernor/heldExitWork';
 
 // constants
 import { MISSING_MATCHUP, MISSING_QUALIFIED_PARTICIPANTS } from '@Constants/errorConditionConstants';

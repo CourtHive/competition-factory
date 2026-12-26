@@ -2,7 +2,7 @@ import { byeDualsHoldingLineResults, departedTeamDuals, dualTeams } from '@Mutat
 import { hasStaleDualScoredTime, hasStaleScoredTime } from '@Mutate/matchUps/matchUpStatus/reconcileScoredTimes';
 import { findMissedLinkAdvancements } from '@Mutate/matchUps/matchUpStatus/reconcileMissedLinkAdvancements';
 import { findMisplacedProvenance } from '@Mutate/matchUps/matchUpStatus/reconcileProvenanceSides';
-import { hasHeldExitWork } from '@Mutate/drawDefinitions/positionGovernor/doubleExitAdvancement';
+import { hasHeldExitWork } from '@Mutate/drawDefinitions/positionGovernor/heldExitWork';
 import { getUnearnedLinkAdvancements } from '@Query/drawDefinition/getUnearnedLinkAdvancements';
 import { hasStaleExitOrigins } from '@Mutate/matchUps/matchUpStatus/reconcileStaleExitOrigins';
 import { byeMatchUpsHoldingResults } from '@Mutate/matchUps/matchUpStatus/reconcileByeResults';
@@ -12,7 +12,6 @@ import { findOwedCarry } from '@Mutate/matchUps/matchUpStatus/reconcileCarriesPa
 import { findReservationWork } from '@Query/drawDefinition/consolationReservations';
 import { carriedExitStatus } from '@Helpers/drawTopology/sideExitProvenance';
 import { getDeciderFinals } from '@Query/drawDefinition/deciderStructures';
-import { getAppliedPolicies } from '@Query/extensions/getAppliedPolicies';
 import { isDoubleExit, isExit } from '@Validators/isExit';
 import {
   deciderHasWork,
@@ -124,16 +123,6 @@ export function predictSettleWork(args: SettleWorkArgs): SettleSite[] {
       !!findOwedCarry({ inContextDrawMatchUps: view, drawDefinition: draw, matchUpsMap: map }),
     settleHeldExits: () =>
       hasHeldExitWork({
-        // what the pass's own detector is handed (`settleAfterWrite`): a production it asks about is made with these
-        context: {
-          appliedPolicies: getAppliedPolicies({
-            tournamentRecord: args.tournamentRecord,
-            drawDefinition: draw,
-            event: args.event,
-          }).appliedPolicies,
-          tournamentRecord: args.tournamentRecord,
-          event: args.event,
-        },
         inContextDrawMatchUps: view,
         drawDefinition: draw,
         matchUpsMap: map,
