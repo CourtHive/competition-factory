@@ -4,7 +4,7 @@ import { unwoundOps, unwoundPath } from './unwindPath';
 import { isDoubleExit } from '@Validators/isExit';
 
 // constants and types
-import { TO_BE_PLAYED, WALKOVER, DEFAULTED } from '@Constants/matchUpStatusConstants';
+import { TO_BE_PLAYED, WALKOVER, DEFAULTED, BYE } from '@Constants/matchUpStatusConstants';
 import type { PlanArgs } from '../types';
 import type { OutcomeOp } from '../ops';
 
@@ -114,18 +114,22 @@ export function publishedRemoval(
   if (view.isTeam || view.line || view.draw.propagatesByeOnDoubleExit || !isDoubleExit(view.existing.matchUpStatus))
     return published;
   const feed = indexed(view, view.targets.loserMatchUpId);
-  if (!feed?.hasFedDrawPosition || !feed.sides?.some((side) => side.bye)) return published;
+  if (!feed?.sides?.some((side) => side.bye)) return published;
   const writes = [...removal, ...entered];
   return published.map((op) => {
     if (op.op !== 'setMatchUpResult' || !op.withdrawsCarry || op.matchUpStatus !== TO_BE_PLAYED) return op;
     const { matchUpId } = op;
     const prior = indexed(view, matchUpId);
     if (!prior?.winningSide || (prior.matchUpStatus !== WALKOVER && prior.matchUpStatus !== DEFAULTED)) return op;
+    // The first award time also survives a relabel through the same BYE.
+    const throughBye = feed.matchUpStatus === BYE && feed.winnerMatchUpId === matchUpId;
+    if (!feed.hasFedDrawPosition && !throughBye) return op;
     const same = entered.some(
       (entry) =>
         entry.op === 'setMatchUpResult' &&
         entry.matchUpId === matchUpId &&
-        entry.matchUpStatus === prior.matchUpStatus &&
+        (entry.matchUpStatus === prior.matchUpStatus ||
+          (throughBye && (entry.matchUpStatus === WALKOVER || entry.matchUpStatus === DEFAULTED))) &&
         entry.winningSide === prior.winningSide,
     );
     if (!same || prior.structureId !== feed.structureId) return op;
@@ -134,7 +138,9 @@ export function publishedRemoval(
       !winner?.participantId ||
       writes.some(
         (write) =>
-          (write.op === 'setMatchUpDrawPositions' && write.matchUpId === matchUpId) ||
+          (write.op === 'setMatchUpDrawPositions' &&
+            write.matchUpId === matchUpId &&
+            (!throughBye || JSON.stringify(write.drawPositions) !== JSON.stringify(prior.drawPositions))) ||
           (write.op === 'clearPosition' &&
             write.participantId === winner.participantId &&
             write.structureId === prior.structureId),

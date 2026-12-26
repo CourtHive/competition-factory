@@ -9,6 +9,22 @@ import { FIRST_MATCHUP } from '@Constants/drawDefinitionConstants';
 import type { OutcomePlan, PlanArgs } from '../types';
 import type { OutcomeOp } from '../ops';
 
+// With no played dependency we can withdraw and re-enter the result.
+// A BYE opposite the loser may already have carried their exit beyond that seat.
+export function openSwap(
+  args: PlanArgs,
+  replace: (input: PlanArgs) => OutcomePlan | undefined,
+  effect: (input: PlanArgs) => 'direction' | 'local' | 'held',
+): OutcomePlan | undefined {
+  const { view, route, direction } = args;
+  if (route !== 'swap' || view.isTeam || view.line || view.targets.loserTargetSeat?.opponentBye) return;
+  const replaced = replace({ ...args, route: 'winner' });
+  if (!replaced?.ops) return;
+  // Only a carry returns a direction context on the original swap.
+  const carries = direction?.loser?.arrives && effect(args) === 'direction';
+  return { ops: replaced.ops, shape: carries ? 'direction' : 'local' };
+}
+
 function projected(args: PlanArgs, prefix: OutcomeOp[]): PlanArgs | undefined {
   const after = args.rebuild?.(prefix, 'swap');
   if (!after?.view.drawDefinition) return;

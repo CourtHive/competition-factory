@@ -194,7 +194,7 @@ type Exit = typeof WALKOVER | typeof DEFAULTED;
 
 export type Claim =
   | { kind: 'entrant'; participantId: string }
-  | { kind: 'exit'; status: Exit; participantId?: string }
+  | { kind: 'exit'; status: Exit; participantId?: string; reason?: string }
   | { kind: 'open' | 'bye' | 'qualifier' };
 
 export type Resolution = {
@@ -291,6 +291,7 @@ export type Receiver = {
   side: Side;
   peer: Claim;
   result: Resolution;
+  carriedReason?: { sideNumber: Side; code: string };
 };
 
 function receivedSide(draw: ClaimDraw, feed: Feed, positions: number[]) {
@@ -446,7 +447,14 @@ export function receive(draw: ClaimDraw, feed: Feed, policy: Policy, projected =
   const effective = { ...policy, propagateExitStatus: incomingCarry || carriesOn(match, policy.propagateExitStatus) };
   const result =
     side === 1 ? resolveReceiver(claim, peer, stored, effective) : resolveReceiver(peer, claim, stored, effective);
-  return result && { feed, positions, side, peer, result };
+  if (!result) return undefined;
+  const receiver: Receiver = { feed, positions, side, peer, result };
+  // A side code comes from the losing player, but their seat here decides the key.
+  if (claim.kind === 'exit' && claim.reason) {
+    if (peer.kind !== 'exit' || stored.matchUpStatus === result.status) return undefined;
+    receiver.carriedReason = { sideNumber: side, code: claim.reason };
+  }
+  return receiver;
 }
 
 export function crossStructurePosition(

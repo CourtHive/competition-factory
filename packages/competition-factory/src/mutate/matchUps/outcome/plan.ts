@@ -1,10 +1,10 @@
+import { notesReason, scheduleOps, scheduleReason, schedulesUnplayed } from './plan/schedulePlan';
 import { producedRelayAfterOps, unwoundOps, unwoundPath, unwoundView } from './plan/unwindPath';
 import { standaloneBareWinnerOps, standaloneCarriedWinnerOps } from './plan/standaloneIndirect';
 import { carriedExitStatus, isRecordedHere } from '@Helpers/drawTopology/sideExitProvenance';
 import { takeAdmittedCarry, withPendingCarry, type CarrySource } from './plan/pendingCarry';
 import { retainedCarriedAwardOps, terminalOccupiedWinnerOps } from './plan/terminalAward';
 import { needsTallyWithdrawal, unadvancedDoubleExit } from './plan/unadvancedDoubleExit';
-import { notesReason, scheduleOps, scheduleReason, schedulesUnplayed } from './plan/schedulePlan';
 import { relabelsDoubleExit, relabelledAward } from './plan/relabelDoubleExit';
 import { hasPositionalReceipts } from '@Helpers/drawTopology/feederReceipts';
 import { producedExitOps, producedReason } from './plan/producedConvergence';
@@ -27,6 +27,7 @@ import { awardeePlayedOn } from './plan/unchangedExitClaims';
 import { convergedReason } from './plan/carriedConvergence';
 import { newlyCarriedLoss } from './plan/newlyCarriedLoss';
 import { replacementAfterExit } from './plan/replacedExit';
+import { openSwap, swappedFeed } from './plan/swappedFeed';
 import { groupTally, writtenLine } from './plan/tallyOps';
 import { plansSourceReceipt } from './plan/sourceReceipt';
 import { notedDoubleExit } from './plan/notedDoubleExit';
@@ -38,7 +39,6 @@ import { pairedCarriers } from './plan/pairedCarriers';
 import { relabelledLoserElsewhere } from './direction';
 import { holdsPosition } from './plan/placementClaims';
 import { noScoreSubmitted } from './noScoreSubmitted';
-import { swappedFeed } from './plan/swappedFeed';
 import {
   dissolvedConvergence,
   enteredPastConvergence,
@@ -1261,7 +1261,8 @@ function firstDoubleExit(args: PlanArgs, before?: OutcomeView): OutcomePlan | un
 
 export function planOutcome(args: PlanArgs): OutcomePlan {
   takeAdmittedCarry(); // nothing an earlier call's plan left is this call's
-  return notedDoubleExit(args, planResult) ?? planResult(args);
+  const noted = args.route === DOUBLE_EXIT ? notedDoubleExit(args, planResult) : undefined;
+  return noted ?? planResult(args);
 }
 
 function planResult(args: PlanArgs): OutcomePlan {
@@ -1350,7 +1351,11 @@ function recordedWhole(args: PlanArgs, plan: OutcomePlan): OutcomePlan {
   const refresh = newlyCarriedLoss(args) ?? changedCarriedExit(args);
   const carry = refresh && replaceHeldCarry(args, refresh);
   if (carry) return carry;
-  const replaced = replacedResult(args) ?? clearedResult(args) ?? swappedFeed(args, planOps);
+  const replaced =
+    replacedResult(args) ??
+    clearedResult(args) ??
+    swappedFeed(args, planOps) ??
+    openSwap(args, replacedResult, relabelEffect);
   if (replaced) return replaced;
   const award = relabelledAward(args);
   const changed = award && firstResultProgram(args, award, 'local');
@@ -2002,6 +2007,19 @@ function firstResultProgram(
   return args.settles?.(ops) ? undefined : { ops, shape };
 }
 
+/** The same double exit entered again, saying who scores the dual from now on. Nothing else about it changes. */
+function autoCalcOps({ request, view, drawDefinition }: PlanArgs): OutcomeOp[] {
+  const disableAutoCalc = autoCalcWrite(request, view);
+  const { matchUpStatus } = view.existing;
+  const matchUpId = request.matchUpId;
+  if (disableAutoCalc === undefined || !matchUpId || !matchUpStatus || !drawDefinition) return [];
+  return [
+    { op: 'setMatchUpResult', matchUpId, matchUpStatus, disableAutoCalc },
+    { op: 'stampUpdatedAt', entity: 'matchUp', id: matchUpId },
+    { op: 'stampUpdatedAt', entity: 'drawDefinition', id: drawDefinition.drawId },
+  ];
+}
+
 /** Changing a line under manual scoring neither retallies the dual nor changes what it directed. */
 function manualLinePlan(args: PlanArgs, drawDefinition: DrawDefinition): OutcomePlan {
   const { request, view, write } = args;
@@ -2085,7 +2103,10 @@ function planOps(args: PlanArgs): OutcomePlan {
   if (args.dual) return lineDualOps({ ...args, dual: args.dual, drawDefinition });
   // a double exit asked for again: v1 writes nothing (`satisfiedDoubleExit`)
   if (satisfiedDoubleExit(view, request, args.route))
-    return { ops: request.matchUpId ? scheduleOps(args, request.matchUpId) : [], shape: 'local' };
+    return {
+      ops: request.matchUpId ? [...autoCalcOps(args), ...scheduleOps(args, request.matchUpId)] : [],
+      shape: 'local',
+    };
   // a refused call has no route and no write (the differential plans it beside its refusal): nothing to state as ops,
   // as `recordedWhole` records nothing for it. A line's double exit is the one shape no reason above stops without one
   if (!args.route || !args.write) return { abstain: 'route' };

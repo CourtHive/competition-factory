@@ -770,7 +770,9 @@ it('removes the propagated Decider BYE on an opposite-winner correction under th
   expect(at('Decider', 1).matchUpStatus).toBe(BYE);
   expect(at('Decider', 1)).not.toHaveProperty('score');
   expect(positionAssignmentsOf(structure('Decider'))![0]).toMatchObject({ bye: true, byeFromPropagation: true });
+  const recorder = vi.spyOn(recording, 'recordWholeCall');
   enter({ winningSide: 2 }, true);
+  expect(recorder).not.toHaveBeenCalled();
   expect(at('Main', 3)).toMatchObject({ matchUpStatus: COMPLETED, winningSide: 2 });
   expect(at('Main', 4)).toMatchObject({ matchUpStatus: TO_BE_PLAYED, drawPositions: [3, 6] });
   expect(at('Main', 4)).not.toHaveProperty('sideExitProvenance');
