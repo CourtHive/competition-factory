@@ -1,8 +1,8 @@
-import { TO_BE_PLAYED } from '@Constants/matchUpStatusConstants';
+import { BYE, TO_BE_PLAYED } from '@Constants/matchUpStatusConstants';
 import { publishedRemoval } from './dissolvedConvergence';
 import { clearedLoserByes } from './directionOps';
 import { isDoubleExit } from '@Validators/isExit';
-import { CLEAR_SCORE } from './planShared';
+import { CLEAR_SCORE, positionsOf } from './planShared';
 import type { PlanArgs } from '../types';
 import type { OutcomeOp } from '../ops';
 
@@ -37,8 +37,21 @@ export function clearedMeeting(args: PlanArgs, removed: OutcomeOp[]) {
   if (!after) return;
   const { view } = args;
   const byes = clearedLoserByes(after, view);
-  // A pure withdrawal of a BYE can still affect reservations further down its chain.
-  if (!byes || (!byes.length && removed.some((op) => op.op === 'withdrawBye'))) return;
+  if (!byes) return;
+  // A lone BYE at the end of a path has no advance to take back.
+  // A further link can still have a reservation or a notice of its own.
+  if (!byes.length) {
+    for (const op of removed) {
+      if (op.op !== 'withdrawBye') continue;
+      const seats = view.inContextDrawMatchUps?.filter(
+        (m) => m.structureId === op.structureId && positionsOf(m).includes(op.drawPosition),
+      );
+      if (seats?.length !== 1) return;
+      const [seat] = seats;
+      if (seat.matchUpStatus !== BYE || positionsOf(seat).length !== 1 || seat.winnerMatchUpId || seat.loserMatchUpId)
+        return;
+    }
+  }
   // Two BYEs can already have reserved either position in their next match.
   // Reapplying the BYE does not authorize swapping that reservation.
   const restored = new Set(byes.flatMap((op) => (op.op === 'setMatchUpBye' ? [op.matchUpId] : [])));

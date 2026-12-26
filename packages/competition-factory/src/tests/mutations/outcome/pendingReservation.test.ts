@@ -51,9 +51,13 @@ it('restores the open position when a double walkover is cleared', () => {
   expect(stored(next).drawPositions).toContain(8);
   expect(stored(linked).matchUpStatus).toBe(BYE);
   expect(engine.setState(start, false).success).toBe(true);
+  const recorder = vi.spyOn(recording, 'recordWholeCall');
   enter(source, closed);
   expect(stored(holder).matchUpStatus).toBe(BYE);
-  const recorder = vi.spyOn(recording, 'recordWholeCall');
+  expect(stored(next).matchUpStatus).toBe(WALKOVER);
+  expect(stored(next).drawPositions).not.toContain(8);
+  expect(stored(next).winningSide).toBeUndefined();
+  expect(recorder).not.toHaveBeenCalled();
   enter(source, { matchUpStatus: TO_BE_PLAYED, score: { sets: [] } });
   expect(snapshot().record).toStrictEqual(fresh);
   expect(recorder).not.toHaveBeenCalled();
