@@ -829,7 +829,7 @@ function priorDouble(
   source: HydratedMatchUp,
   { view, request }: Pick<PlanArgs, 'view' | 'request'>,
 ) {
-  const ordinary = state.deferredByes && !view.isTeam && !view.line;
+  const ordinary = state.deferredByes && !view.line;
   // Relabelling retains the original award time and the seats it reserved.
   const reopening = ordinary && !isDoubleExit(request.matchUpStatus);
   if (reopening) state.crossed = new Set();

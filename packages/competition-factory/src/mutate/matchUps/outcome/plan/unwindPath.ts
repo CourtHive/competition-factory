@@ -579,10 +579,9 @@ function unwoundProducedPath(
   clearOnly = false,
 ): ProducedUnwind | undefined {
   const target = producedTarget(view, source, source.matchUpStatus as MatchUpStatusUnion);
-  const clearing = clearOnly && !view.isTeam;
   if (
     !target &&
-    clearing &&
+    clearOnly &&
     source.winnerMatchUpId &&
     deciderLosesBye(view, source, indexed(view, source.winnerMatchUpId))
   ) {
@@ -597,9 +596,9 @@ function unwoundProducedPath(
   const { entry } = target;
   // the produced exit met its paired matchUp's there: a convergence this unwind dissolves (`convergedChain`)
   const converged =
-    entry.matchUpStatus === target.matchUpStatus ? undefined : convergedChain(view, source, target, clearing);
+    entry.matchUpStatus === target.matchUpStatus ? undefined : convergedChain(view, source, target, clearOnly);
   if (entry.matchUpStatus !== target.matchUpStatus && !converged) return undefined;
-  const occupied = clearing && awardedToOccupant(source, target);
+  const occupied = clearOnly && awardedToOccupant(source, target);
   const awardee = converged || occupied ? undefined : awardedReason(view, source, target);
   if (awardee === false) return undefined;
   // in a feed round the produced exit lands beside the fed seat (family 7): pending, it stands with that seat's
