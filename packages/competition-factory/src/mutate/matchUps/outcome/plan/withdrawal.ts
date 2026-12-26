@@ -887,7 +887,7 @@ function withdrawDoubleFeeds(
   // On withdrawal the final loses that advance as well as the exit.
   let returned: number | undefined;
   if (
-    bye &&
+    (bye || (seat.bye && returnsToFinal && reopening)) &&
     winner.winningSide &&
     !liveWinnerAward(view, source, state.draw.drawDefinition, reopening && replacesDetails)
   ) {
