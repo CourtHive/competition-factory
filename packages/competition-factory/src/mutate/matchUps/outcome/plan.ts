@@ -339,10 +339,7 @@ function abstainReason(args: PlanArgs): AbstainReason | ArrivalProgram | SeatObl
   const swapping = args.route === 'swap';
   // a decided result cleared while its downstream is untouched takes back what it directed (`remove-directed`)
   const removing = args.route === REMOVE_DIRECTED && !!view.existing.winningSide && !write?.winningSide;
-  // A line in a standalone group has no playoff to report. Its dual's tally is re-read below.
-  // A linked correction can return connectedStructures, and a manual dual correction can change the group tally.
-  const standaloneLine = view.draw.standsAlone && !!view.line && !!view.group;
-  if ((removing || changing) && feedsOnStandings(view) && !args.asDual && !standaloneLine) return 'link';
+  if ((removing || changing) && feedsOnStandings(view) && !args.asDual) return 'link';
   // a TEAM line directs nothing, its targets being its dual's: its result removed or corrected takes back and re-enters
   // nothing (no re-entered or changed winner), its dual's tally re-read (`teamReason`)
   if (removing) {
@@ -1417,8 +1414,9 @@ function lineDualPlan(
   if (!dualPlan.ops) return dualPlan;
   const ops = dualPlan.ops.map((op): OutcomeOp => {
     if (op.op !== 'setMatchUpResult' || op.matchUpId !== line.dualMatchUpId) return op;
-    // the tally write is handed no reasons (`updateTieMatchUpScore`): none written, no kept reason deleted
-    const { statusReasons: _reasons, ...result } = op;
+    // the tally write is handed no reasons (`updateTieMatchUpScore`): none written, no kept reason deleted. A line's
+    // call does not name the playoff its dual's group feeds
+    const { statusReasons: _reasons, connectedStructures: _connected, ...result } = op;
     return {
       ...result,
       dualTally: {
