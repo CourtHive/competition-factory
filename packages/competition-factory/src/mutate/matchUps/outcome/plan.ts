@@ -29,6 +29,7 @@ import { newlyCarriedLoss } from './plan/newlyCarriedLoss';
 import { replacementAfterExit } from './plan/replacedExit';
 import { groupTally, writtenLine } from './plan/tallyOps';
 import { plansSourceReceipt } from './plan/sourceReceipt';
+import { notedDoubleExit } from './plan/notedDoubleExit';
 import { heldLoserByeClaims } from './plan/heldLoserBye';
 import { withFinishingOrder } from './finishingOrderOps';
 import { reportStandingsLinks } from './plan/standings';
@@ -1260,6 +1261,10 @@ function firstDoubleExit(args: PlanArgs, before?: OutcomeView): OutcomePlan | un
 
 export function planOutcome(args: PlanArgs): OutcomePlan {
   takeAdmittedCarry(); // nothing an earlier call's plan left is this call's
+  return notedDoubleExit(args, planResult) ?? planResult(args);
+}
+
+function planResult(args: PlanArgs): OutcomePlan {
   const plan =
     args.route === RESULT_TO_DOUBLE_EXIT
       ? resultToDoubleExit(args)

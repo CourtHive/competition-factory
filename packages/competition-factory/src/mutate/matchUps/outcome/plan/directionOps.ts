@@ -14,8 +14,10 @@ import { withPendingCarry, type CarrySource } from './pendingCarry';
 import { teamLevelMatchUps } from '@Acquire/teamLevelMatchUps';
 import { projectedByeCrossing } from './projectedByeCrossing';
 import { plannedWinnerReceipt } from './producedTarget';
+import { scheduleArrivals } from './scheduleArrivals';
 import { isDoubleExit } from '@Validators/isExit';
 import { unusedDecider } from '../pendingFinal';
+import { arrivalSeed } from './seededArrival';
 import { withFirstWin } from './withFirstWin';
 import { planDirection } from '../direction';
 import { directedPath } from './withdrawal';
@@ -334,6 +336,7 @@ export function removedLoserOps(view: OutcomeView): OutcomeOp[] {
 /** a plain loser arrival: the loser on the seat the link feeds */
 export function arrivalOps(view: OutcomeView, loser?: DirectionPlan['loser']): OutcomeOp[] {
   const { loserStructureId, loserTargetDrawPosition } = view.targets;
+  const seed = loser?.arrives && arrivalSeed(view, loser);
   return loser?.arrives && loserStructureId && loserTargetDrawPosition
     ? [
         {
@@ -342,6 +345,7 @@ export function arrivalOps(view: OutcomeView, loser?: DirectionPlan['loser']): O
           structureId: loserStructureId,
           drawPosition: loserTargetDrawPosition,
           participantId: loser.participantId,
+          ...(seed && { seed }),
         },
       ]
     : [];
@@ -350,7 +354,15 @@ export function arrivalOps(view: OutcomeView, loser?: DirectionPlan['loser']): O
 /** The structure assignment is announced only after the participant's nested arrivals have returned. */
 export const arrivalReturnOps = (arrival: OutcomeOp[]): OutcomeOp[] =>
   arrival.flatMap((op) =>
-    op.op === 'assignPosition' ? [{ op: 'announcePositionAssignments', structureId: op.structureId }] : [],
+    op.op === 'assignPosition'
+      ? [
+          {
+            op: 'announcePositionAssignments',
+            structureId: op.structureId,
+            ...(op.seed && { announcesSeed: true as const }),
+          },
+        ]
+      : [],
   );
 
 /** C19: applyPositionToMatchUp's award, source origin, placement and advanceIntoWinnerMatchUp. */
@@ -592,7 +604,12 @@ const awardDraws = new Set<string | undefined>([PLAYOFF, FEED_IN_CHAMPIONSHIP_TO
 /** A double exit sends no participant. Neither finalist carries an exit into a rematch.
  * For these placements, the source result alone takes the requested format and side reasons. */
 function placementRequest({ view, request, direction }: PlanArgs) {
-  if (!request.statusReasons?.input.submitted?.sideStatusCodes || !view.targets.loserMatchUpId) return request;
+  if (!request.statusReasons?.input.submitted?.sideStatusCodes) return request;
+  if (
+    !view.targets.loserMatchUpId &&
+    (view.targets.winnerLink || view.isTeam || view.line || !isDoubleExit(request.matchUpStatus))
+  )
+    return request;
   if (!isDoubleExit(request.matchUpStatus) && !SINGLE_EXITS.has(request.matchUpStatus)) return request;
   if (!plansSubmittedReasons(request, view, direction)) return request;
   if (!direction?.decider && propagatesSingleExit(request) && direction?.loser?.arrives) return request;
@@ -1611,28 +1628,18 @@ function projectReceiver(projection: Projection, feed: Feed, policy: Parameters<
   let projected = !!placed && feed.claim.kind !== 'bye';
   if (placed && feed.claim.kind === 'bye' && !projection.view.isTeam && !projection.view.line) {
     const target = indexed(projection.view, feed.match.winnerMatchUpId);
-    projected = !!target && target.structureId !== feed.match.structureId && feedsDecider(target);
+    // A provisional reservation can meet the second BYE one round
+    // before the crossing. Both arrivals belong to this same projection.
+    const final =
+      target?.matchUpStatus === BYE && target.structureId === feed.match.structureId
+        ? indexed(projection.view, target.winnerMatchUpId)
+        : target;
+    projected = !!final && final.structureId !== feed.match.structureId && feedsDecider(final);
   }
   const receiver = receive(projection.draw, feed, policy, projected);
   if (!receiver || !resultWrites(projection, receiver)) return undefined;
   if (!revisit && !receiver.result.winner && !receiver.result.onward) arrivals.set(id, receiver);
   return receiver;
-}
-
-// An arrival at a feeder replaces only its provisional BYE. A standing
-// reservation belongs to its seat until its own producer is withdrawn.
-function scheduleArrivals(pending: Feed[], receiver: Receiver, next: Feed[]) {
-  const final = receiver.feed.match;
-  const decider = feedsDecider(final);
-  const provisional = pending.findIndex(
-    (f) => (decider || f.provisional) && f.feeder.matchUpId === final.matchUpId && f.claim.kind === 'bye',
-  );
-  if (provisional >= 0) pending.splice(provisional, 1);
-  if (decider && receiver.peer.kind === 'open' && next.length === 1 && next[0].claim.kind === 'bye') {
-    pending.push(...next);
-    return;
-  }
-  pending.unshift(...next);
 }
 
 // A dissolved convergence may still hold an exit straight from a double
@@ -1743,7 +1750,9 @@ function prepareArrival(projection: Projection, feed: Feed) {
     claim.kind === 'bye' &&
     position &&
     claimAssignment(projection.draw, match, position)?.bye &&
-    match.matchUpStatus === BYE
+    match.matchUpStatus === BYE &&
+    // A provisional open seat can become the BYE of the other path.
+    (feed.linked || !feed.provisional)
   )
     return 'skip';
   return 'receive';
@@ -1791,7 +1800,7 @@ export function projectArrivals(
     const next = outgoing(projection, receiver, double);
     if (!next) return undefined;
     if (!withinCarryLimit(feed, next)) return undefined;
-    scheduleArrivals(pending, receiver, next);
+    scheduleArrivals(pending, receiver, next, view, feedsDecider(receiver.feed.match));
     if (feed.linked && (feed.claim.kind !== 'exit' || feed.claim.participantId))
       ops.push({ op: 'announcePositionAssignments', structureId: match.structureId });
   }
