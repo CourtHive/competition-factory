@@ -1,14 +1,13 @@
 import { noScoreSubmitted } from '../noScoreSubmitted';
-import { indexed, DOUBLE_EXIT } from './planShared';
 import { isDoubleExit } from '@Validators/isExit';
+import { indexed } from './planShared';
 
 import { DEAD_RUBBER, TO_BE_PLAYED, WALKOVER, DEFAULTED } from '@Constants/matchUpStatusConstants';
 import type { OutcomePlan, PlanArgs } from '../types';
 import type { OutcomeOp } from '../ops';
 
-function supportsNotes({ view, request, route }: PlanArgs): boolean {
+function supportsNotes({ view, request }: PlanArgs): boolean {
   return (
-    route === DOUBLE_EXIT &&
     !view.isTeam &&
     !view.line &&
     !view.matchUpTieId &&
