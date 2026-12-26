@@ -1400,13 +1400,15 @@ function lineDualPlan(
         : matchUp,
     ),
   };
+  // Lines that leave a group's dual level have drawn it, and its standings are read from that.
+  const drawn = dual.write && !dual.write.winningSide && line.projectedStatus === COMPLETED;
   const nested: PlanArgs = {
     clockFree: args.clockFree,
     tournamentRecord: args.tournamentRecord,
     direction: dual.direction,
     request: dual.request,
     rebuild: dual.rebuild,
-    write: dual.write,
+    write: drawn && dual.write ? { ...dual.write, matchUpStatus: COMPLETED } : dual.write,
     route: dual.route,
     view: group ? { ...dual.view, group } : dual.view,
     drawDefinition,
