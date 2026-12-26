@@ -201,7 +201,10 @@ export type Resolution = {
   loser?: Claim;
 };
 
-type Policy = Pick<OutcomeFlags, 'propagateExitStatus'> & { doubleExitPropagateBye?: boolean };
+type Policy = Pick<OutcomeFlags, 'propagateExitStatus'> & {
+  doubleExitPropagateBye?: boolean;
+  carryReasonPastBye?: boolean;
+};
 type Stored = { matchUpStatus?: MatchUpStatusUnion; winningSide?: number; scoreHasValue?: boolean };
 
 function throughBye(other: Claim): Resolution {
@@ -446,7 +449,7 @@ export function receive(draw: ClaimDraw, feed: Feed, policy: Policy, projected =
   if (!result) return undefined;
   const receiver: Receiver = { feed, positions, side, peer, result };
   // A side code comes from the losing player, but their seat here decides the key.
-  if (claim.kind === 'exit' && claim.reason) {
+  if (claim.kind === 'exit' && claim.reason && (result.status !== BYE || !policy.carryReasonPastBye)) {
     if (peer.kind !== 'exit' || stored.matchUpStatus === result.status) return undefined;
     receiver.carriedReason = { sideNumber: side, code: claim.reason };
   }
