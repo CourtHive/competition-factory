@@ -260,7 +260,16 @@ function followClaim(state: Withdrawal, feed: Branch) {
 // receipt stays keyed by its feeder, independently of this request's flags.
 function removeClaims(view: OutcomeView, { match, positions, sources }: Loss, ops: OutcomeOp[]) {
   const { matchUpId, matchUpStatus, sideExitProvenance: receipts } = match;
-  if (positions.size) ops.push(releasePositions(match, positions));
+  if (positions.size) {
+    // When the two arms meet, keep the reservation already restored on the other arm.
+    const restored =
+      !view.isTeam && !view.line && isDoubleExit(view.existing.matchUpStatus)
+        ? ops.findLast((op) => op.op === 'setMatchUpDrawPositions' && op.matchUpId === matchUpId)
+        : undefined;
+    const current =
+      restored?.op === 'setMatchUpDrawPositions' ? { ...match, drawPositions: restored.drawPositions } : match;
+    ops.push(releasePositions(current, positions));
+  }
   if (!receipts) return true;
   const kept = Object.entries(receipts).filter(
     ([, entry]) => carriedExitStatus(entry) && !sources.has(entry.sourceMatchUpId ?? ''),
