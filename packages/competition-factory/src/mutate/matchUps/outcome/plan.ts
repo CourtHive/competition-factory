@@ -99,6 +99,7 @@ import {
   reopenTeamAward,
   confirmedWinnerLineUp,
   arrivedLineUpOps,
+  calledOffPointsOps,
   leavesDualAlone,
   dualLineUpOps,
   initialRelayLineUpOps,
@@ -2065,6 +2066,7 @@ function manualLinePlan(args: PlanArgs, drawDefinition: DrawDefinition): Outcome
       { op: 'stampUpdatedAt', entity: 'matchUp', id: dualMatchUpId },
     );
   }
+  result.push(...calledOffPointsOps(view, drawDefinition));
   return {
     ops: [
       ...scheduleOps(args, matchUpId),
