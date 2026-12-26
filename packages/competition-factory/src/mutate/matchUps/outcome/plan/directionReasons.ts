@@ -1,10 +1,10 @@
 import { heldCarryCorrectionOps, heldByeCarryWithdrawal, relabelCarryReason, withdrawnReason } from './carriedExit';
+import { awardeePlayedOn, retirementClaimsStand, uncarriedRetirementEdit } from './unchangedExitClaims';
 import { standingLoserAward, standingLinkedWinner, standingReservation } from './settledWinnerReentry';
 import { admitPendingCarry, pendingCarryWithdrawal, type CarrySource } from './pendingCarry';
 import { linkedArrivalSeat, linkedDepartureSeat } from './linkedWinner';
 import { awaitsPlacement, hasSourceOrigin } from './placementClaims';
 import { relabelKeepsReservation } from './standingReservation';
-import { awardeePlayedOn, retirementClaimsStand, uncarriedRetirementEdit } from './unchangedExitClaims';
 import { firstMatchRemoval } from './firstMatchRemoval';
 import { heldLoserByeClaims } from './heldLoserBye';
 import { isDoubleExit } from '@Validators/isExit';
@@ -401,12 +401,18 @@ export function relabelledExit(args: ExitReasonArgs): boolean | 'project' {
   const { loser } = direction;
   if (loser.bye) return relabelKeepsReservation(args);
   if (!loser.arrives) return false;
-  if (directRelabel(args, write, loser)) return true;
-  if (view.isTeam || view.line || view.group || view.repeatedCarry || !view.targets.loserMatchUpId) return false;
-  // Only replace a standing award or BYE. An open receiver that
-  // failed the direct proof can have an unsupported opposing seat.
-  const status = view.targets.loserMatchUpStatus;
-  return status && status !== TO_BE_PLAYED ? 'project' : false;
+  // A team's loser takes the whole path again, line-ups included.
+  if (!view.isTeam && directRelabel(args, write, loser)) return true;
+  if (view.line || view.group || view.repeatedCarry || !view.targets.loserMatchUpId) return false;
+  // A loser already facing a player on an open match can carry the
+  // new exit there. Project the award and both of its directions.
+  const { loserMatchUpStatus, loserTargetSeat, loserMatchUpRecord } = view.targets;
+  if (loserMatchUpStatus === TO_BE_PLAYED) {
+    if (view.isTeam) return false;
+    if (!loser.exit || !loserTargetSeat?.participantId || !loserTargetSeat.opponentHeld) return false;
+    if (!loserMatchUpRecord || loserMatchUpRecord.provenance || loserMatchUpRecord.reasons) return false;
+  }
+  return loserMatchUpStatus ? 'project' : false;
 }
 
 function directRelabel(args: ExitReasonArgs, write: MatchUpWrite, loser: NonNullable<DirectionPlan['loser']>) {

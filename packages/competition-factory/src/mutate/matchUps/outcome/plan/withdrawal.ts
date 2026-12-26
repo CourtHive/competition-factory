@@ -612,7 +612,7 @@ function priorByes(state: Withdrawal, view: OutcomeView, from: HydratedMatchUp, 
 
 // The two empty feeds of a double exit can meet again downstream.
 // Only the exit issued by this match and its dependent advances leave.
-function priorDouble(state: Withdrawal, source: HydratedMatchUp, bye: boolean) {
+function priorDouble(state: Withdrawal, source: HydratedMatchUp, bye: boolean, replacing: boolean) {
   const edges = winnerClaimEdge(state.draw, source)?.targetMatchUps;
   const winner = edges?.winnerMatchUp;
   const loser = edges?.loserMatchUp;
@@ -660,7 +660,10 @@ function priorDouble(state: Withdrawal, source: HydratedMatchUp, bye: boolean) {
     loser.winnerMatchUpId === winner.matchUpId &&
     winner.winnerMatchUpId &&
     winner.winnerMatchUpId === winner.loserMatchUpId;
-  if (bye || (seat.bye && returnsToFinal))
+  // A feed arm takes a BYE even with propagation off. Re-enter
+  // the winner and loser only after releasing that same seat.
+  const fed = replacing && loser.hasFedDrawPosition && !received(loser);
+  if (bye || (seat.bye && (returnsToFinal || fed)))
     return !!seat.bye && !!seat.byeFromPropagation && releaseLinkedBye(state, loser, position, state.linkedRepeat);
   if (seat.bye || !received(loser)) return false;
   state.queue.push({ from: source, match: loser, position, linked: true });
@@ -713,7 +716,8 @@ export function withdrawnClaims(
     const bye = !!view.draw.propagatesByeOnDoubleExit;
     if (bye && indexed(view, source.winnerMatchUpId)?.winningSide && !liveWinnerAward(view, source, drawDefinition))
       return undefined;
-    if (!priorDouble(state, source, bye)) return undefined;
+    const replacing = linkedClear && !view.isTeam && !view.line && !!request.winningSide;
+    if (!priorDouble(state, source, bye, replacing)) return undefined;
   } else {
     const award = liveWinnerAward(view, source, drawDefinition);
     final = award && priorByes(state, view, source, award);

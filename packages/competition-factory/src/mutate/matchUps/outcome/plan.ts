@@ -18,7 +18,9 @@ import { matchUpsOf } from '@Helpers/drawTopology/structureMembers';
 import { settledWinnerReentry } from './plan/settledWinnerReentry';
 import { pendingExitOps, unawardedExit } from './plan/pendingExit';
 import { directedPath, withdrawnClaims } from './plan/withdrawal';
+import { restoredReservation } from './plan/restoredReservation';
 import { isClearOutcome } from '@Query/matchUp/isClearOutcome';
+import { changedCarriedExit } from './plan/changedCarriedExit';
 import { qualifyingArrival } from './plan/qualifyingArrival';
 import { isAnyExit, isDoubleExit } from '@Validators/isExit';
 import { awardeePlayedOn } from './plan/unchangedExitClaims';
@@ -1151,7 +1153,8 @@ function relabelResult(args: PlanArgs, refresh: OutcomeOp[]) {
         (c) => c.op === 'clearPosition' && c.structureId === op.structureId && c.drawPosition === op.drawPosition,
       ),
   );
-  return replaceLoser({ ...args, write: source }, [...removal, ...swap, ...refresh], effect);
+  const stays = args.route === APPLY_VALUES && view.targets.loserMatchUpStatus === TO_BE_PLAYED;
+  return replaceLoser({ ...args, write: source }, [...removal, ...swap, ...refresh], effect, stays);
 }
 
 /** A team's exit entered again with a word on carrying it: whatever it carried before, the word now decides. */
@@ -1339,7 +1342,7 @@ function recordedWhole(args: PlanArgs, plan: OutcomePlan): OutcomePlan {
       if (correction) return correction;
     }
   }
-  const refresh = newlyCarriedLoss(args);
+  const refresh = newlyCarriedLoss(args) ?? changedCarriedExit(args);
   const carry = refresh && replaceHeldCarry(args, refresh);
   if (carry) return carry;
   const replaced = replacedResult(args) ?? clearedResult(args) ?? swappedFeed(args, planOps);
@@ -1669,7 +1672,12 @@ function clearedResult(args: PlanArgs): OutcomePlan | undefined {
     const steps = clearedMeeting(args, removed);
     return steps && firstResultProgram(args, steps, 'local');
   }
-  if (!view.isTeam) return firstResultProgram(args, removed, 'local', view);
+  if (!view.isTeam) {
+    const cleared = firstResultProgram(args, removed, 'local', view);
+    if (cleared) return cleared;
+    const restored = restoredReservation(args, removed);
+    return restored && firstResultProgram(args, [...removed, ...restored], 'local', view);
+  }
   const lines = withFinishingOrder(clearedLineOps(args, drawDefinition), drawDefinition);
   return firstResultProgram(args, dualDepartures(args, drawDefinition, removed), 'local', view, lines);
 }

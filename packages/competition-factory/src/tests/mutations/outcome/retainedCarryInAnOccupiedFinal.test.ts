@@ -1,15 +1,17 @@
 import { OCCUPIED_FINAL_CLEARS, play } from '@Tests/testHarness/outcome/directionFixtures';
 import { retainedCarriedAwardOps } from '@Mutate/matchUps/outcome/plan/terminalAward';
 import { heldClaimInput } from '@Tests/testHarness/outcome/heldByeClaimControls';
+import * as recording from '@Mutate/matchUps/outcome/plan/recordedCall';
 import { getMatchUpsMap } from '@Query/matchUps/getMatchUpsMap';
-import { defined } from '@Tests/helpers/defined';
-import { WALKOVER } from '@Constants/matchUpStatusConstants';
 import type { OutcomeOp } from '@Mutate/matchUps/outcome/ops';
+import { WALKOVER } from '@Constants/matchUpStatusConstants';
 import { setSubscriptions } from '@Global/state/globalState';
+import { afterEach, expect, it, vi } from 'vitest';
+import { defined } from '@Tests/helpers/defined';
 import engine from '@Engines/syncEngine';
-import { afterEach, expect, it } from 'vitest';
 
 afterEach(() => {
+  vi.restoreAllMocks();
   engine.reset();
   setSubscriptions({ subscriptions: {} });
 });
@@ -27,7 +29,9 @@ it('a reserved final keeps the certified winner receipt and awards the exit only
     ),
     'occupied final',
   );
+  const recorder = vi.spyOn(recording, 'recordWholeCall');
   expect(play(scenario).results[0].success).toBe(true);
+  expect(recorder).not.toHaveBeenCalled();
   const prepared = defined(engine.getTournament().tournamentRecord, 'tournament');
   const draw = defined(defined(prepared.events, 'events')[0].drawDefinitions, 'draws')[0];
   const final = defined(
