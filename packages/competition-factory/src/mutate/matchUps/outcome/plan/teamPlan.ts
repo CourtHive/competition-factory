@@ -1,9 +1,9 @@
+import { isActiveMatchUp } from '@Query/matchUp/activeMatchUp';
 import { getPositionAssignments } from '@Query/drawDefinition/positionsGetter';
 import { matchUpsOf, positionAssignmentsOf, structuresOf } from '@Helpers/drawTopology/structureMembers';
 import { removeLineUpSubstitutions } from '@Mutate/drawDefinitions/removeLineUpSubstitutions';
 import { firstClassOrExtension } from '@Helpers/extensions/firstClassOrExtension';
 import { linesHoldingResults } from '@Mutate/matchUps/score/clearDualLineResults';
-import { linesHoldResult } from '@Query/matchUp/tieMatchUpScore/linesHoldResult';
 import { ensuredDualSides } from '@Mutate/matchUps/lineUps/ensureSideLineUps';
 import { hasPositionalReceipts } from '@Helpers/drawTopology/feederReceipts';
 import { planWinnerLineUp } from '@Mutate/matchUps/lineUps/planWinnerLineUp';
@@ -938,7 +938,7 @@ export function reopenTeamAward(
   op: Extract<OutcomeOp, { op: 'setMatchUpResult' }>,
 ) {
   if (op.matchUpStatus !== TO_BE_PLAYED) return false;
-  if (linesHoldResult(target.tieMatchUps)) {
+  if (linesInPlay(target.tieMatchUps)) {
     const tally = view.reopenedTally?.(target);
     if (!tally) return false;
     op.matchUpStatus = IN_PROGRESS;
@@ -969,7 +969,7 @@ export function reopenedTallyOps(
     const target = indexed(view, matchUpId);
     const opened = after.matchUps.find((matchUp) => matchUp.matchUpId === matchUpId);
     if (!target?.tieMatchUps || !opened || opened.winningSide || opened.matchUpStatus !== TO_BE_PLAYED) return [];
-    if (target.matchUpStatus === TO_BE_PLAYED || !linesHoldResult(opened.tieMatchUps)) return [];
+    if (target.matchUpStatus === TO_BE_PLAYED || !linesInPlay(opened.tieMatchUps)) return [];
     if (!sameTeams(target, opened, after.drawDefinition)) return [];
     const tally = view.reopenedTally?.(target);
     if (!tally) return [];
@@ -985,6 +985,9 @@ export function reopenedTallyOps(
     ];
   });
 }
+
+/** whether the lines put an undecided team match in progress: a cancelled line or a dead rubber alone does not */
+const linesInPlay = (tieMatchUps?: MatchUp[]) => !!isActiveMatchUp({ matchUpStatus: TO_BE_PLAYED, tieMatchUps });
 
 /** whether the positions of the opened match still hold the two teams it had */
 function sameTeams(target: HydratedMatchUp, opened: MatchUp, drawDefinition: DrawDefinition) {
