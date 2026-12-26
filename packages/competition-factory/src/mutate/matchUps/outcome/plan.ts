@@ -1266,8 +1266,14 @@ function firstDoubleExit(args: PlanArgs, before?: OutcomeView): OutcomePlan | un
   const { score, ...unscored } = request;
   const points = !noScoreSubmitted(score);
   if (points && request.matchUpStatus !== DOUBLE_DEFAULT) return undefined;
-  if (!points && score && !noScoreSubmitted((before ?? view).existing.score)) return undefined;
-  if (!points && score) args = { ...args, request: unscored };
+  if (!points && score) {
+    const played = !noScoreSubmitted((before ?? view).existing.score);
+    if (played && (!before?.existing.winningSide || before.isTeam || before.line || !before.existing.scoreHasValue))
+      return undefined;
+    // An explicit empty score replaces played games, including on a double
+    // default. With no score supplied the ordinary reset rule still applies.
+    args = { ...args, request: unscored, write: played ? { ...write, resetsScore: true } : write };
+  }
   const arrivals = planDoubleExitArrivals(args);
   if (!arrivals) return undefined;
   return arrivalProgram(args, arrivals, 'local', before);
