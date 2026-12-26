@@ -62,3 +62,37 @@ it.each([TO_BE_PLAYED, 'other winner', DOUBLE_WALKOVER, DOUBLE_DEFAULT] as const
     }
   },
 );
+
+it.each([
+  [DOUBLE_DEFAULT, TO_BE_PLAYED],
+  [DOUBLE_WALKOVER, TO_BE_PLAYED],
+  [DOUBLE_DEFAULT, 'winner'],
+  [DOUBLE_WALKOVER, 'winner'],
+] as const)('withdraws the winner who returned through the loser BYE on %s → %s', (status, change) => {
+  setClock(frozenInstant);
+  mocks.generateTournamentRecord({
+    drawProfiles: [{ drawId, drawType: DOUBLE_ELIMINATION, drawSize: 4 }],
+    policyDefinitions: { [POLICY_TYPE_PROGRESSION]: { doubleExitPropagateBye: true } },
+    nonRandom: 20522496,
+    setState: true,
+  });
+  enter(findTarget(MAIN(1, 1)), won(1));
+  enter(findTarget(MAIN(1, 2)), won(1));
+  enter(findTarget({ structureName: 'Backdraw', roundNumber: 1, roundPosition: 1 }), won(1));
+  const id = findTarget(MAIN(2, 1));
+  const final = findTarget(MAIN(3, 1));
+  const decider = findTarget({ structureName: 'Decider', roundNumber: 1, roundPosition: 1 });
+  const initial = structuredClone(storedRecord());
+  const outcome: MatchUpOutcome = change === 'winner' ? won(2) : { matchUpStatus: TO_BE_PLAYED };
+  if (change === 'winner') enter(id, outcome);
+  const fresh = snapshot().record;
+  expect(engine.setState(initial, false).success).toBe(true);
+  enter(id, { matchUpStatus: status });
+  expect(stored(final).drawPositions).toHaveLength(1);
+  expect(stored(decider).matchUpStatus).toBe(DEAD_RUBBER);
+  const recorder = vi.spyOn(recording, 'recordWholeCall');
+  enter(id, outcome);
+  expect(recorder).not.toHaveBeenCalled();
+  expect(stored(decider).matchUpStatus).toBe(TO_BE_PLAYED);
+  expect(snapshot().record).toStrictEqual(fresh);
+});
