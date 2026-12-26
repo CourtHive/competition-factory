@@ -20,7 +20,7 @@ import {
 import type { DrawDefinition, Event, MatchUpStatusUnion, Tournament } from '@Types/tournamentTypes';
 import { RETIRED, WALKOVER } from '@Constants/matchUpStatusConstants';
 import { MISSING_MATCHUP } from '@Constants/errorConditionConstants';
-import type { MatchUpsMap } from '@Types/factoryTypes';
+import type { MatchUpsMap, ResultType } from '@Types/factoryTypes';
 import type { HydratedMatchUp } from '@Types/hydrated';
 import { SUCCESS } from '@Constants/resultConstants';
 
@@ -75,6 +75,9 @@ export type CarriedExitContext = {
   sourceMatchUpId?: string;
 };
 
+/** what records an exit on the matchUp it arrives in, and sends on whoever that decides */
+export type ExitWriter = (params: Parameters<typeof setMatchUpState>[0]) => ResultType;
+
 export function progressExitStatus({
   immediateFeederId = '',
   directLoser = false,
@@ -88,6 +91,7 @@ export function progressExitStatus({
   loserMatchUp,
   matchUpsMap,
   event,
+  write = setMatchUpState,
 }: CarriedExitContext & {
   propagateExitStatus?: boolean;
   drawDefinition: DrawDefinition;
@@ -95,6 +99,7 @@ export function progressExitStatus({
   immediateFeederId?: string;
   directLoser?: boolean;
   event?: Event;
+  write?: ExitWriter;
 }) {
   const stack = 'progressExitStatus';
 
@@ -368,7 +373,7 @@ export function progressExitStatus({
     matchUpId: updatedLoserMatchUp.matchUpId,
   };
 
-  const result = setMatchUpState({
+  const result = write({
     matchUpStatus: loserMatchUpStatus,
     matchUpId: updatedLoserMatchUp.matchUpId,
     allowChangePropagation: true,

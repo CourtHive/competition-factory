@@ -1,3 +1,4 @@
+import { plannedExitWrite } from '@Mutate/matchUps/matchUpStatus/plannedExitWrite';
 import { crossByeAdvancementsAcrossLinks } from '@Mutate/drawDefinitions/positionGovernor/crossLinksThroughByes';
 import { reconcileCarriesPastByes } from '@Mutate/matchUps/matchUpStatus/reconcileCarriesPastByes';
 import { planDrawPositionBye } from '@Mutate/matchUps/drawPositions/planDrawPositionBye';
@@ -91,7 +92,7 @@ function placeAndSettle(params: PublicAssignDrawPositionByeArgs, walk: ExitWalk 
   }
   const sent = sendAwardedLosers({ tournamentRecord, drawDefinition, waiting, event });
   if (sent) return sent;
-  const carried = reconcileCarriesPastByes({ tournamentRecord, drawDefinition, event });
+  const carried = reconcileCarriesPastByes({ writeExit: plannedExitWrite, tournamentRecord, drawDefinition, event });
   return carried?.error ? carried : placed;
 }
 

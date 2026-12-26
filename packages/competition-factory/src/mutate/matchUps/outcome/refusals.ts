@@ -151,7 +151,7 @@ function refuseAgainstExisting(request: OutcomeRequest, view: OutcomeView): Refu
       });
   }
 
-  // row 20, checked here: a carried or produced exit is changed at its ORIGIN
+  // row 20, checked here: a carried or produced exit is changed at its ORIGIN, which is where another arriving exit comes from
   const rewrite = rewritesCarriedExit({
     existingWinningSide: existing.winningSide,
     existingStatus: existing.matchUpStatus,
@@ -160,7 +160,7 @@ function refuseAgainstExisting(request: OutcomeRequest, view: OutcomeView): Refu
     winningSide,
     score,
   });
-  if (rewrite)
+  if (rewrite && !request.flags.propagatingExit)
     return refuse(20, CANNOT_CHANGE_OUTCOME, {
       info: 'a carried exit is changed at its origin',
       context: { matchUpStatus: existing.matchUpStatus },
