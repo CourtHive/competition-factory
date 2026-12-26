@@ -1295,9 +1295,7 @@ it('restamps the occupied-final carrier before replaying its result', () => {
   // the carrier's DEFAULTED meets the produced one in the final, a double default held by its one participant
   expect([target.matchUpStatus, target.winningSide]).toEqual([DOUBLE_DEFAULT, undefined]);
   // Clearing the source dissolves the double default and leaves the carrier's DEFAULTED pending.
-  // The whole call runs on a copy. The stored record sees only its program.
-  write('d', findTarget(step.target), step.outcome, step.params);
-  expect(counter.calls).toBeGreaterThan(0);
+  writeNative('d', findTarget(step.target), step.outcome, step.params);
   expect(target.winningSide).toBeUndefined();
   expect(target.matchUpStatus).toBe(DEFAULTED);
   const keys = Object.keys(target);

@@ -6,9 +6,15 @@ import { CLEAR_SCORE } from './planShared';
 import type { PlanArgs } from '../types';
 import type { OutcomeOp } from '../ops';
 
-export function clearedMeeting(args: PlanArgs, removed: OutcomeOp[]) {
+export function afterClear(args: PlanArgs, removed: OutcomeOp[]) {
   const { view, request } = args;
-  if (view.isTeam || view.line || !isDoubleExit(view.existing.matchUpStatus) || !request.matchUpId) return;
+  if (
+    view.isTeam ||
+    view.line ||
+    (!isDoubleExit(view.existing.matchUpStatus) && !view.existing.winningSide) ||
+    !request.matchUpId
+  )
+    return;
   const prefix: OutcomeOp[] = [
     ...removed,
     {
@@ -21,16 +27,21 @@ export function clearedMeeting(args: PlanArgs, removed: OutcomeOp[]) {
   ];
   const after = args.rebuild?.(prefix, CLEAR_SCORE);
   if (!after?.view.drawDefinition) return;
-  const byes = clearedLoserByes(
-    {
-      ...args,
-      ...after,
-      drawDefinition: after.view.drawDefinition,
-      project: (ops) => args.project?.([...prefix, ...ops]),
-      landing: (ops, id, status) => args.landing?.([...prefix, ...ops], id, status),
-    },
-    view,
-  );
+  const rebuilt: PlanArgs = {
+    ...args,
+    ...after,
+    drawDefinition: after.view.drawDefinition,
+    project: (ops) => args.project?.([...prefix, ...ops]),
+    landing: (ops, id, status) => args.landing?.([...prefix, ...ops], id, status),
+  };
+  return rebuilt;
+}
+
+export function clearedMeeting(args: PlanArgs, removed: OutcomeOp[]) {
+  const after = afterClear(args, removed);
+  if (!after) return;
+  const { view } = args;
+  const byes = clearedLoserByes(after, view);
   // A pure withdrawal of a BYE can still affect reservations further down its chain.
   if (!byes || (!byes.length && removed.some((op) => op.op === 'withdrawBye'))) return;
   // Two BYEs can already have reserved either position in their next match.

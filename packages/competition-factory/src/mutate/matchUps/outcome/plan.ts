@@ -1,11 +1,12 @@
 import { producedRelayAfterOps, unwoundOps, unwoundPath, unwoundView } from './plan/unwindPath';
 import { standaloneBareWinnerOps, standaloneCarriedWinnerOps } from './plan/standaloneIndirect';
+import { carriedExitStatus, isRecordedHere } from '@Helpers/drawTopology/sideExitProvenance';
 import { takeAdmittedCarry, withPendingCarry, type CarrySource } from './plan/pendingCarry';
 import { retainedCarriedAwardOps, terminalOccupiedWinnerOps } from './plan/terminalAward';
 import { needsTallyWithdrawal, unadvancedDoubleExit } from './plan/unadvancedDoubleExit';
 import { notesReason, scheduleOps, scheduleReason, schedulesUnplayed } from './plan/schedulePlan';
+import { relabelsDoubleExit, relabelledAward } from './plan/relabelDoubleExit';
 import { hasPositionalReceipts } from '@Helpers/drawTopology/feederReceipts';
-import { carriedExitStatus } from '@Helpers/drawTopology/sideExitProvenance';
 import { producedExitOps, producedReason } from './plan/producedConvergence';
 import { linkedLoserTarget, linkedDepartureSeat } from './plan/linkedWinner';
 import { heldExitSentOps, keepHeldScoredTime } from './plan/heldExitSentOn';
@@ -15,9 +16,11 @@ import { relabelKeepsReservation } from './plan/standingReservation';
 import { doubleExitSeatOps, keptOutByeChain } from './plan/byeChain';
 import { matchUpsOf } from '@Helpers/drawTopology/structureMembers';
 import { settledWinnerReentry } from './plan/settledWinnerReentry';
+import { pendingExitOps, unawardedExit } from './plan/pendingExit';
 import { directedPath, withdrawnClaims } from './plan/withdrawal';
+import { restoredReservation } from './plan/restoredReservation';
 import { isClearOutcome } from '@Query/matchUp/isClearOutcome';
-import { relabelsDoubleExit } from './plan/relabelDoubleExit';
+import { changedCarriedExit } from './plan/changedCarriedExit';
 import { qualifyingArrival } from './plan/qualifyingArrival';
 import { isAnyExit, isDoubleExit } from '@Validators/isExit';
 import { awardeePlayedOn } from './plan/unchangedExitClaims';
@@ -34,7 +37,7 @@ import { pairedCarriers } from './plan/pairedCarriers';
 import { relabelledLoserElsewhere } from './direction';
 import { holdsPosition } from './plan/placementClaims';
 import { noScoreSubmitted } from './noScoreSubmitted';
-import { pendingExitOps } from './plan/pendingExit';
+import { swappedFeed } from './plan/swappedFeed';
 import {
   dissolvedConvergence,
   enteredPastConvergence,
@@ -322,6 +325,7 @@ function abstainReason(args: PlanArgs): AbstainReason | ArrivalProgram | SeatObl
   // its dual's, and its dual is tallied without it. A line's single exit still meets `exitReason` (a DEFAULTED under a
   // scoring policy's `incompleteAssignmentsOnDefault` writes `processCodes`, v1's)
   if (view.line && isDoubleExit(request.matchUpStatus)) return undefined;
+  if (unawardedExit(args)) return undefined;
   if (unstampedDoubleExit(args)) return 'exit';
   const exit = plannedExitReason(args);
   if (typeof exit === 'string') return exit;
@@ -1149,7 +1153,8 @@ function relabelResult(args: PlanArgs, refresh: OutcomeOp[]) {
         (c) => c.op === 'clearPosition' && c.structureId === op.structureId && c.drawPosition === op.drawPosition,
       ),
   );
-  return replaceLoser({ ...args, write: source }, [...removal, ...swap, ...refresh], effect);
+  const stays = args.route === APPLY_VALUES && view.targets.loserMatchUpStatus === TO_BE_PLAYED;
+  return replaceLoser({ ...args, write: source }, [...removal, ...swap, ...refresh], effect, stays);
 }
 
 /** A team's exit entered again with a word on carrying it: whatever it carried before, the word now decides. */
@@ -1337,11 +1342,14 @@ function recordedWhole(args: PlanArgs, plan: OutcomePlan): OutcomePlan {
       if (correction) return correction;
     }
   }
-  const refresh = newlyCarriedLoss(args);
+  const refresh = newlyCarriedLoss(args) ?? changedCarriedExit(args);
   const carry = refresh && replaceHeldCarry(args, refresh);
   if (carry) return carry;
-  const replaced = replacedResult(args) ?? clearedResult(args);
+  const replaced = replacedResult(args) ?? clearedResult(args) ?? swappedFeed(args, planOps);
   if (replaced) return replaced;
+  const award = relabelledAward(args);
+  const changed = award && firstResultProgram(args, award, 'local');
+  if (changed) return changed;
   const recorded = args.recordWhole?.();
   if (!recorded) return plan;
   return { ops: writtenProgram(recorded.ops), shape: 'local', recordedResult: recorded.written };
@@ -1649,16 +1657,28 @@ function clearedResult(args: PlanArgs): OutcomePlan | undefined {
   if (view.line || !drawDefinition || !write || (route !== CLEAR_SCORE && route !== REMOVE_DIRECTED)) return;
   const { statusReasons, ...result } = request;
   if (statusReasons?.input.submitted || !clearsToPlay(result, write)) return;
-  if (view.activeDownstream || existing.hasSideExitProvenance || existing.carriedExit) return;
+  if (view.activeDownstream) return;
+  const local =
+    existing.hasSideExitProvenance && isRecordedHere(indexed(view, request.matchUpId)) && plansSourceReceipt(args);
+  if (!local && (existing.hasSideExitProvenance || existing.carriedExit)) return;
   if (view.group || view.draw.tallied || !view.draw.storesEdges || request.flags.enableAutoCalc) return;
   if (drawDefinition.structures?.some((s) => matchUpsOf(s)?.some(hasPositionalReceipts))) return;
-  const removed = withdrawnClaims({ ...args, write: { ...write, matchUpStatus: TO_BE_PLAYED } }, LINKED_CLEAR);
+  const own = local ? { ...view, existing: { ...existing, hasSideExitProvenance: false } } : view;
+  const removed = withdrawnClaims(
+    { ...args, view: own, write: { ...write, matchUpStatus: TO_BE_PLAYED } },
+    LINKED_CLEAR,
+  );
   if (!removed || leavesClaim(args, removed)) return;
   if (removed.some((op) => splitsDoubleExit(args, op))) {
     const steps = clearedMeeting(args, removed);
     return steps && firstResultProgram(args, steps, 'local');
   }
-  if (!view.isTeam) return firstResultProgram(args, removed, 'local', view);
+  if (!view.isTeam) {
+    const cleared = firstResultProgram(args, removed, 'local', view);
+    if (cleared) return cleared;
+    const restored = restoredReservation(args, removed);
+    return restored && firstResultProgram(args, [...removed, ...restored], 'local', view);
+  }
   const lines = withFinishingOrder(clearedLineOps(args, drawDefinition), drawDefinition);
   return firstResultProgram(args, dualDepartures(args, drawDefinition, removed), 'local', view, lines);
 }

@@ -5,6 +5,7 @@ import { reservationSettleOps, withoutOwnSeatWrite } from './plan/reservationSet
 import { applyOwnedPlan, applyTemporalPhases, compileTemporalPhases } from './apply';
 import { recordSettleEvent } from '@Mutate/matchUps/matchUpStatus/settleTelemetry';
 import { PREDICTED_CALL, predictSettleWork, type SettleSite } from './settleWork';
+import { APPLY_VALUES, CLEAR_SCORE, REMOVE_DIRECTED } from './plan/planShared';
 import { topLevelStructureId } from '@Mutate/notifications/drawNotifications';
 import { unmigratedProvenanceRefusal } from './provenanceWrite';
 import { createWorkingView, type WorkingView } from './overlay';
@@ -17,7 +18,6 @@ import { withCapturedClock } from '@Tools/clock';
 import { planDirection } from './direction';
 import { buildOutcomeView } from './view';
 import { chooseRoute } from './route';
-import { APPLY_VALUES, CLEAR_SCORE, REMOVE_DIRECTED } from './plan/planShared';
 import { planOutcome } from './plan';
 import { planWrite } from './write';
 import { stampedIn } from './ops';
@@ -384,7 +384,8 @@ function settleSites(args: BuildViewArgs, view: OutcomeView, working: WorkingVie
   return predictSettleWork({
     propagateRetirementAsExit: args.request.flags.propagateRetirementAsExit,
     propagateExitStatus: args.request.flags.propagateExitStatus,
-    loserLinked: !!view.targets.loserLink,
+    // In a pre-feed round neither route sends a participant until advancement is chosen.
+    loserLinked: !!view.targets.loserLink && (view.isTeam || !!view.line || !view.targets.luckyPreFeed),
     loserSeatStandsAsBye: !!view.targets.loserTargetSeat?.bye && !!view.targets.loserTargetSeat?.byeFromPropagation,
     // doubleExitAdvancement stops in a lucky-based draw or a group. A line's targets belong
     // to its dual, and a final without a winner target has nowhere to produce an exit.
