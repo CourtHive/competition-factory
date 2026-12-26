@@ -242,6 +242,8 @@ function refreshCompetition({ matchUpsMap, request, tournamentRecord, drawDefini
 /** A line can decide its dual, or withdraw a direction its earlier tally earned. */
 function dualCallFor(route: Route | undefined, args: BuildViewArgs, view: OutcomeView): DualCall | undefined {
   const line = view.line;
+  // With automatic scoring off, no line decides or reopens its dual.
+  if (line?.autoCalcDisabled) return undefined;
   // Removing a line can also reveal a different winner under the remaining tally.
   const replacing = line?.projectedWinningSide && (line.dualWinningSide || isDoubleExit(line.dualMatchUpStatus));
   const decided = !!line?.projectedWinningSide || !isDoubleExit(line?.dualMatchUpStatus);

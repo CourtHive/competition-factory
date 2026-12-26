@@ -4,7 +4,7 @@ import { checkScoreHasValue } from '@Scoring/analysis/checkScoreHasValue';
 import { makeDeepCopy } from '@Tools/makeDeepCopy';
 
 // constants types and fixtures
-import { COMPLETED, WALKOVER } from '@Constants/matchUpStatusConstants';
+import { COMPLETED, DOUBLE_DEFAULT, WALKOVER } from '@Constants/matchUpStatusConstants';
 import { toBePlayed } from '@Fixtures/scoring/outcomes/toBePlayed';
 import { MatchUpsMap } from '@Types/factoryTypes';
 import { HydratedMatchUp } from '@Types/hydrated';
@@ -57,7 +57,8 @@ export function getProjectedDualWinningSide({
        * winner entered again on a line of a decided dual projected the dual level or lost (found by the record soak,
        * 2026-11-18: a dual stored 29-43 projected 26-37).
        */
-      const keepsScore = !!winningSide && !score && matchUpStatus !== WALKOVER;
+      // Two players defaulted after play keep what they had played, too. An empty score sent with it takes that away.
+      const keepsScore = !score && (matchUpStatus === DOUBLE_DEFAULT || (!!winningSide && matchUpStatus !== WALKOVER));
       tieMatchUp.score = keepsScore ? tieMatchUp.score : score;
       /**
        * THE PROJECTION MIRRORS THE WRITE. A line entered as a bare `{ winningSide }` — no score, no
