@@ -1103,7 +1103,8 @@ function forwardClaim(
     feeder.structureId === winnerMatchUp.structureId &&
     feeder.winnerMatchUpId === winnerMatchUp.matchUpId &&
     feeder.drawPositions?.length === 1 &&
-    feeder.drawPositions[0] === feed.position &&
+    feed.position &&
+    feeder.drawPositions.includes(feed.position) &&
     !feeder.sides?.some((s) => s.participantId || s.qualifier);
   const released =
     original &&
