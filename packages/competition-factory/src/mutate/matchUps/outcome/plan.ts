@@ -8,7 +8,7 @@ import { needsTallyWithdrawal, unadvancedDoubleExit } from './plan/unadvancedDou
 import { relabelsDoubleExit, relabelledAward } from './plan/relabelDoubleExit';
 import { directedPath, reopensPlay, withdrawnClaims } from './plan/withdrawal';
 import { hasPositionalReceipts } from '@Helpers/drawTopology/feederReceipts';
-import { producedExitOps, producedReason } from './plan/producedConvergence';
+import { producedExitOps, producedReason, staysInGroup } from './plan/producedConvergence';
 import { linkedLoserTarget, linkedDepartureSeat } from './plan/linkedWinner';
 import { heldExitSentOps, keepHeldScoredTime } from './plan/heldExitSentOn';
 import { autoCalcWrite, resultOps, writtenScore } from './plan/resultOps';
@@ -312,6 +312,9 @@ function convertedShapeReason({ request, view, write, route }: PlanArgs): Abstai
 
 type ArrivalProgram = { kind: 'winner-arrivals'; ops: OutcomeOp[] } | { kind: 'qualification'; ops: OutcomeOp[] };
 
+/** A stored winner this call takes away. In a group no direction goes with them. */
+const heldWinner = ({ route, view }: PlanArgs) => (route === DOUBLE_EXIT && staysInGroup(view) ? undefined : 'winner');
+
 function abstainReason(args: PlanArgs): AbstainReason | ArrivalProgram | SeatObligation | Relabel | undefined {
   const { request, view, write, direction } = args;
   const team = teamReason(args);
@@ -349,7 +352,7 @@ function abstainReason(args: PlanArgs): AbstainReason | ArrivalProgram | SeatObl
     const removal = view.line ? undefined : removalReason(view, direction, carryOf(args), true);
     if (removal) return arrivalDecision(args, removal);
   } else if (view.existing.winningSide && !view.line && !sameWinner && !reentered && !changing && !swapping)
-    return 'winner';
+    return heldWinner(args);
   const shape = shapeReason(args, { sameWinner, reentered, changing, swapping });
   if (shape) return arrivalDecision(args, shape);
   if ((view.existing.hasSideExitProvenance || view.existing.carriedExit) && !plansSourceReceipt(args))
@@ -403,6 +406,7 @@ function shapeReason(
  */
 function resultToDoubleExit(args: PlanArgs): OutcomePlan {
   const { view, request, rebuild } = args;
+  if (staysInGroup(view)) return planOps({ ...args, route: DOUBLE_EXIT });
   const carry = carryOf(args);
   const removing = resultRemovalReason(view, carry);
   if (
