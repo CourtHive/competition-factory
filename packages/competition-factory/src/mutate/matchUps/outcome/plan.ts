@@ -2107,7 +2107,7 @@ function planOps(args: PlanArgs): OutcomePlan {
   if (typeof reason === 'string') return { abstain: reason };
   const { request, view, drawDefinition } = args;
   if (!drawDefinition) return { abstain: 'no-record' };
-  if (view.line?.autoCalcDisabled || leavesDualAlone(view, args.route, args.dual))
+  if (view.line?.autoCalcDisabled || leavesDualAlone(view, args.route, args.dual, request.matchUpStatus))
     return manualLinePlan(args, drawDefinition);
   // The two-team final has its own detached delivery and pre-read stamp ledger.
   if (view.line?.keepsDualDecision && args.teamLine) return { abstain: 'team' };

@@ -264,7 +264,10 @@ function dualCallFor(route: Route | undefined, args: BuildViewArgs, view: Outcom
   if (levels) return decidedDualCall(args, view);
   if ((route === 'winner' && decided) || (replacing && (route === REMOVE_DIRECTED || route === CLEAR_SCORE)))
     return decidedDualCall(args, view);
-  const entered = args.request.matchUpStatus !== TO_BE_PLAYED && route !== REMOVE_DIRECTED && route !== CLEAR_SCORE;
+  // The double exit a line already has changes nothing when it is entered again.
+  const { matchUpStatus } = args.request;
+  const unchanged = isDoubleExit(matchUpStatus) && matchUpStatus === view.existing.matchUpStatus;
+  const entered = !unchanged && matchUpStatus !== TO_BE_PLAYED && route !== REMOVE_DIRECTED && route !== CLEAR_SCORE;
   if (line && entered && !line.projectedWinningSide && isDoubleExit(line.dualMatchUpStatus))
     return reopenedDualCall(args, view, line.dualMatchUpId);
   // A line removed, left unfinished or given a double exit can take back the decision the lines had made.

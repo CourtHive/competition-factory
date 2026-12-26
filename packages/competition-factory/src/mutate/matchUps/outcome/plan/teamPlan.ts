@@ -142,13 +142,13 @@ export function teamReason({
   const directed = !!(view.targets.winnerMatchUpId || view.targets.loserMatchUpId);
   if (directed && isDoubleExit(request.matchUpStatus) && line.dualWinningSide && !line.projectedWinningSide && !dual)
     return 'team';
-  if (line.dualWinningSide || leavesDualAlone(view, route, dual)) return undefined;
+  if (line.dualWinningSide || leavesDualAlone(view, route, dual, request.matchUpStatus)) return undefined;
   return projectedDualReason(line, !!view.group, dual);
 }
 
 /** The line is written and its dual stays as it is. */
-export const leavesDualAlone = (view: OutcomeView, route?: Route, dual?: DualCall) =>
-  clearsBeneathDoubleExit(view, route, dual) || waitsBeneathExit(view, dual);
+export const leavesDualAlone = (view: OutcomeView, route?: Route, dual?: DualCall, status?: string) =>
+  standsBeneathDoubleExit(view, route, dual, status) || waitsBeneathExit(view, dual);
 
 /** An exit waits on the dual for the team still to come. Its lines take it away only by deciding the dual. */
 function waitsBeneathExit({ line }: OutcomeView, dual?: DualCall) {
@@ -157,9 +157,11 @@ function waitsBeneathExit({ line }: OutcomeView, dual?: DualCall) {
 }
 
 /** A dual's double exit was entered after the lines it holds. Clearing one of them leaves it as it was entered,
- * unless the lines that remain decide the dual. */
-function clearsBeneathDoubleExit({ line }: OutcomeView, route?: Route, dual?: DualCall) {
-  return !dual && isDoubleExit(line?.dualMatchUpStatus) && (route === REMOVE_DIRECTED || route === CLEAR_SCORE);
+ * unless the lines that remain decide the dual. So does entering the double exit a line already has. */
+function standsBeneathDoubleExit({ existing, line }: OutcomeView, route?: Route, dual?: DualCall, status?: string) {
+  if (dual || !isDoubleExit(line?.dualMatchUpStatus)) return false;
+  const unchanged = isDoubleExit(status) && status === existing.matchUpStatus;
+  return unchanged || route === REMOVE_DIRECTED || route === CLEAR_SCORE;
 }
 
 // A double exit entered again gets a scored time where an older record holds none. That is still written on a copy.
@@ -250,7 +252,9 @@ function dualCallReason(
   // a dual decided is planned as any decided matchUp is (its winner entered again or changed); one holding another
   // status stays v1's. One double exit replaced by the other sends on what a first one does, and in a group nothing
   // was sent.
-  const replaces = isDoubleExit(existing.matchUpStatus) && (route === DOUBLE_EXIT || !!view.group);
+  // A group's dual that ended level is decided the same way.
+  const drawn = !!view.group && existing.matchUpStatus === COMPLETED;
+  const replaces = drawn || (isDoubleExit(existing.matchUpStatus) && (route === DOUBLE_EXIT || !!view.group));
   const open = replaces || existing.matchUpStatus === TO_BE_PLAYED || existing.matchUpStatus === IN_PROGRESS;
   if (!open && !existing.winningSide) return 'team';
   // a dual in a round robin: its group's tally re-read with its result in place (`groupTally`)

@@ -1,4 +1,5 @@
 import * as recording from '@Mutate/matchUps/outcome/plan/recordedCall';
+import { firstClassOrExtension } from '@Helpers/extensions/firstClassOrExtension';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { defined } from '@Tests/helpers/defined';
 import mocks from '@Assemblies/engines/mock';
@@ -7,6 +8,7 @@ import engine from '@Engines/syncEngine';
 // constants and types
 import { DEFAULTED, DOUBLE_DEFAULT, DOUBLE_WALKOVER, RETIRED, WALKOVER } from '@Constants/matchUpStatusConstants';
 import { ROUND_ROBIN, ROUND_ROBIN_WITH_PLAYOFF } from '@Constants/drawDefinitionConstants';
+import { TALLY } from '@Constants/extensionConstants';
 import type { MatchUpOutcome } from '@Types/factoryTypes';
 import { SINGLES, TEAM } from '@Constants/eventConstants';
 
@@ -33,11 +35,12 @@ function outcomeOf(drawType: string, eventType: string, outcomes: MatchUpOutcome
   const { drawDefinition } = engine.getEvent({ drawId });
   const groups = defined(drawDefinition.structures).flatMap(({ structures }) => structures ?? []);
   const standings = groups.flatMap(({ positionAssignments }) =>
-    defined(positionAssignments).map(({ drawPosition, extensions }) => {
-      const tally = extensions?.find(({ name }) => name === 'tally')?.value;
-      return [drawPosition, tally?.matchUpsWon ?? 0, tally?.matchUpsLost ?? 0, tally?.groupOrder];
-    }),
+    defined(positionAssignments).map((element) => [
+      element.drawPosition,
+      firstClassOrExtension({ attribute: 'tally', name: TALLY, element }),
+    ]),
   );
+  expect(standings.some(([, tally]) => tally)).toBe(true);
   return { scoreStringSide1: score?.scoreStringSide1 || undefined, matchUpStatus, winningSide, standings };
 }
 
