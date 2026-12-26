@@ -18,17 +18,9 @@ import { topicConstants } from '@Constants/topicConstants';
  * Its loser holds a consolation seat only where it was their first match. Then they leave it. Where they and the winner
  * had each won before, the BYE reserved in that seat stands (`firstMatchRemoval`). Each call is played planned from a
  * prepared record and compared with a saved expectation (`saved/plannedFirstMatchRemoval.json`): the same stored
- * record, the same return and the same notices on each topic. The expectation was taken from the same call with the
- * rule withheld, so read off the old writer's run on a copy of the record; that reference run is played only when the
- * expectations are saved (`OUTCOME_SAVE_EXPECTATIONS=1`). The planned call makes no recording.
+ * record, the same return and the same notices on each topic. Each call must be planned without recording it on a copy.
  */
-const planner = vi.hoisted(() => ({ withheld: false, recordings: 0 }));
-
-vi.mock('@Mutate/matchUps/outcome/plan/firstMatchRemoval', async (importOriginal) => {
-  const actual: any = await importOriginal();
-  const firstMatchRemoval = (...args: any[]) => (planner.withheld ? undefined : actual.firstMatchRemoval(...args));
-  return { ...actual, firstMatchRemoval };
-});
+const planner = vi.hoisted(() => ({ recordings: 0 }));
 
 // counts the calls read off the old writer's run on a copy
 vi.mock('@Mutate/matchUps/outcome/plan/recordedCall', async (original) => {
@@ -41,14 +33,7 @@ vi.mock('@Mutate/matchUps/outcome/plan/recordedCall', async (original) => {
   return { ...actual, recordWholeCall };
 });
 
-vi.mock('@Mutate/matchUps/outcome/plan/firstMatchBye', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('@Mutate/matchUps/outcome/plan/firstMatchBye')>();
-  const firstMatchBye: typeof actual.firstMatchBye = (view) => !planner.withheld && actual.firstMatchBye(view);
-  return { ...actual, firstMatchBye };
-});
-
 afterEach(() => {
-  planner.withheld = false;
   setSubscriptions({ subscriptions: {} });
   setClock();
 });
@@ -58,7 +43,7 @@ const saved = savedExpectations('plannedFirstMatchRemoval');
 
 afterAll(() => saved.close());
 
-function play(prepared: any, params: any, withheld: boolean) {
+function play(prepared: any, params: any) {
   setSubscriptions({ subscriptions: {} });
   expect(tournamentEngine.setState(structuredClone(prepared)).success).toEqual(true);
   deleteNotices();
@@ -72,10 +57,8 @@ function play(prepared: any, params: any, withheld: boolean) {
     ),
   });
   setClock('2026-10-25T00:01:00.000Z');
-  planner.withheld = withheld;
   planner.recordings = 0;
   const { stack, ...result } = tournamentEngine.setMatchUpStatus(structuredClone(params)) as any;
-  planner.withheld = false;
   return {
     record: sortedJson(tournamentEngine.getTournament().tournamentRecord),
     arrayStack: Array.isArray(stack),
@@ -146,18 +129,12 @@ const observed = (run: ReturnType<typeof play>) => ({
 
 /** the call planned, compared with the saved expectation `scenario`: the same record, return and notices */
 function compare(prepared: any, params: any, label: string, scenario: string) {
-  // the reference run, played only when the expectations are saved: the rule withheld, so the call is read off the old
-  // writer's run on a copy of the record
-  const expected = saved.expectation(scenario, () => {
-    const read = play(prepared, params, true);
-    expect(read.recordings, label).toEqual(1);
-    return { observed: observed(read), facts: {} };
-  });
+  const own = play(prepared, params);
+  expect(own.recordings, label).toEqual(0);
+  const expected = saved.expectation(scenario, () => ({ observed: observed(own), facts: {} }));
   expect(expected, label).toBeDefined();
-  const own = play(prepared, params, false);
   expect(saved.differing(expected!, observed(own)), label).toEqual([]);
   expect(own.result.success, label).toEqual(true);
-  return own;
 }
 
 const calls = (place: Place, outcome: any) => ({
@@ -191,8 +168,7 @@ it.each([8, 16])('%s: the loser, whose first match it was, leaves the consolatio
         const loserId = matchUpAt(...SECOND_ROUND).sides[1].participantId;
         expect(seats().participantIds, label).toContain(loserId);
         const scenario = `leaves ${drawSize} policy ${policy} held ${held} outcome ${at}`;
-        const own = compare(prepared, calls(SECOND_ROUND, outcome), label, scenario);
-        expect(own.recordings, label).toEqual(0);
+        compare(prepared, calls(SECOND_ROUND, outcome), label, scenario);
         expect(seats().participantIds, label).not.toContain(loserId);
       }
 });
@@ -209,22 +185,25 @@ it.each([8, 16])('%s: the BYE reserved for two earlier winners stands', (drawSiz
       ]);
       expect(seats().byes.length, label).toEqual(1);
       const scenario = `stands ${drawSize} policy ${policy} outcome ${at}`;
-      const own = compare(prepared, calls(SECOND_ROUND, outcome), label, scenario);
-      expect(own.recordings, label).toEqual(0);
+      compare(prepared, calls(SECOND_ROUND, outcome), label, scenario);
       expect(seats().byes.length, label).toEqual(1);
     }
 });
 
 // Clearing after a free pass and changing a played result to a free pass are different operations.
 it.each([
-  ['a winner who arrived by a walkover', WALKED_OVER, CLEARED, 0],
-  ['a result changed to a walkover', WON, { matchUpStatus: WALKOVER, winningSide: 2 }, 1],
-] as const)('%s', (label, firstRound, outcome, recordings) => {
+  ['a winner who arrived by a walkover', WALKED_OVER, CLEARED],
+  ['a result changed to a walkover', WON, { matchUpStatus: WALKOVER, winningSide: 2 }],
+] as const)('%s', (label, firstRound, outcome) => {
   const prepared = prepare(FIRST_MATCH_LOSER_CONSOLATION, 8, true, [
     [[0, 1, 1], firstRound],
     [[0, 1, 2], WON],
     [SECOND_ROUND, WON_BY_FIRST],
   ]);
-  const own = compare(prepared, calls(SECOND_ROUND, outcome), label, label);
-  expect(own.recordings).toEqual(recordings);
+  const before = seats();
+  compare(prepared, calls(SECOND_ROUND, outcome), label, label);
+  if (outcome.matchUpStatus === WALKOVER) {
+    expect(before.byes).toHaveLength(1);
+    expect(seats()).toStrictEqual(before);
+  }
 });

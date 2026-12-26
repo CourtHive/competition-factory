@@ -73,7 +73,7 @@ it.each([false, true])('replaces only the pending exit and its side code, propag
     pending = at(2);
   const next = { winningSide: 2, matchUpStatus: DEFAULTED, sideStatusCodes: { 1: 'DM' } } as const;
   enter(feeder, { winningSide: 1 }, carry);
-  enter(pending, next, carry);
+  expect(check(pending, next, carry)).toStrictEqual(carry ? { success: true, context: {} } : { success: true });
   const fresh = snapshot().record;
   engine.setState(start, false);
   enter(feeder, { winningSide: 1 }, carry);

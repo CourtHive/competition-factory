@@ -2110,7 +2110,7 @@ function pendingExitPlan(args: PlanArgs): OutcomePlan {
     convertedShapeReason(args) ||
     scheduleReason(args) ||
     notesReason(request, view, args.route) ||
-    (request.statusReasons?.input.submitted && (view.isTeam || !view.existing.hasSideExitProvenance)) ||
+    (request.statusReasons?.input.submitted && view.isTeam) ||
     (request.matchUpStatus === DEFAULTED && view.draw.defaultProcessCodes);
   const ops = walled || !drawDefinition ? undefined : pendingExitOps(args, drawDefinition);
   // with exit propagation on, v1 reaches the same write through `directParticipants`, whose return carries a context

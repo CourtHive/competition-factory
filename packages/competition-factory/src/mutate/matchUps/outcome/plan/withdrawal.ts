@@ -617,7 +617,10 @@ function reopenBye(state: Withdrawal, match: HydratedMatchUp, position: number) 
       marks.length !== 2 ||
       !bye ||
       !seat ||
-      (state.crossed ? seat.former !== position : seat.position !== seat.former) ||
+      (seat.position !== seat.former &&
+        (!state.crossed ||
+          seat.former !== position ||
+          state.linkedRepeat?.get(match.matchUpId)?.position !== seat.position)) ||
       match.tieMatchUps ||
       match.collectionId
     )
