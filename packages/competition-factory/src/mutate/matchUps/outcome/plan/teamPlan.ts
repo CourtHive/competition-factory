@@ -152,13 +152,9 @@ export function clearsBeneathDoubleExit({ line }: OutcomeView, route?: Route, du
   return !dual && isDoubleExit(line?.dualMatchUpStatus) && (route === REMOVE_DIRECTED || route === CLEAR_SCORE);
 }
 
-// Two double exits on a line are still written on a copy. The same one entered again gets a scored time where an
-// older record holds none, and a tally of sets or games still counts the score the line keeps.
-function copiesDoubleExit({ existing, line }: OutcomeView, { matchUpStatus }: OutcomeRequest) {
-  if (!isDoubleExit(matchUpStatus)) return false;
-  const unstamped = matchUpStatus === existing.matchUpStatus && !existing.scoredTime;
-  return unstamped || (!!line?.talliedByScore && existing.scoreHasValue);
-}
+// A double exit entered again gets a scored time where an older record holds none. That is still written on a copy.
+const copiesDoubleExit = ({ existing }: OutcomeView, { matchUpStatus }: OutcomeRequest) =>
+  isDoubleExit(matchUpStatus) && matchUpStatus === existing.matchUpStatus && !existing.scoredTime;
 
 function projectedDualReason(
   line: NonNullable<OutcomeView['line']>,
