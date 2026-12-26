@@ -1351,14 +1351,6 @@ function recordedWhole(args: PlanArgs, plan: OutcomePlan): OutcomePlan {
     const complete = firstDoubleExit(args);
     if (complete) return complete;
   }
-  if (
-    args.view.line &&
-    args.view.drawType === DOUBLE_ELIMINATION &&
-    (plan.abstain === 'team' || plan.abstain === 'cascade')
-  ) {
-    const planned = args.teamLine?.(args, plan.abstain);
-    if (planned) return planned;
-  }
   if (!plan.ops && plan.abstain === 'loser') {
     const correction = correctedByeLoser(args);
     if (correction) return correction;
@@ -1441,6 +1433,7 @@ function lineDualPlan(
     direction: dual.direction,
     request: dual.request,
     rebuild: dual.rebuild,
+    project: args.project,
     write: drawn && dual.write ? { ...dual.write, matchUpStatus: COMPLETED } : dual.write,
     route: dual.route,
     view: group ? { ...dual.view, group } : dual.view,
@@ -1814,7 +1807,9 @@ function lineDualOps(args: PlanArgs & { dual: DualCall; drawDefinition: DrawDefi
   const released = releasedResult({ ...dual, drawDefinition });
   if (!released) return { abstain: 'team' };
   const { departing, after, stored } = released;
-  const entered = decidingLineOps({ ...args, dual: { ...dual, ...after }, drawDefinition: stored });
+  // a correction leaves an exit entered further on with the team it was entered for, which arrivals alone cannot tell
+  const corrected = { ...args, project: undefined, dual: { ...dual, ...after }, drawDefinition: stored };
+  const entered = decidingLineOps(corrected);
   if (!entered.ops) return entered;
   return {
     ops: [...departing, ...replacesDoubleExit(entered.ops, view, request.matchUpId)],
@@ -1834,6 +1829,12 @@ function settledDeciderOps(ops: OutcomeOp[], dual: DualCall): OutcomeOp[] {
   return at < 0 ? [] : ops.splice(at, settle.length);
 }
 
+/** A team arriving beside an exit takes the draw's line-up for it, unless the line's own carry brings the one it played. */
+function withoutCarried(ops: OutcomeOp[], carried: (OutcomeOp | undefined)[], dualMatchUpId: string): OutcomeOp[] {
+  const brings = new Set(carried.flatMap((op) => (op?.op === 'setSideLineUp' ? [op.matchUpId] : [])));
+  return ops.filter((op) => op.op !== 'setSideLineUp' || op.matchUpId === dualMatchUpId || !brings.has(op.matchUpId));
+}
+
 function decidingLineOps(args: PlanArgs & { dual: DualCall; drawDefinition: DrawDefinition }): OutcomePlan {
   const { dual, view, request, drawDefinition } = args;
   const line = view.line;
@@ -1847,12 +1848,12 @@ function decidingLineOps(args: PlanArgs & { dual: DualCall; drawDefinition: Draw
   const loserCarry = loserLineUpCarry({ line, winningSide, dual });
   const beyond = loserLineUpBeyond({ dual, drawDefinition });
   if (carry === false || loserCarry === false || beyond === false) return { abstain: 'team' };
-  const ops = [...dualOps];
+  const assignments = winnerAssignmentLineUps(dual, drawDefinition, winningSide);
+  const ops = withoutCarried(dualOps, [carry, loserCarry, ...(beyond ?? []), ...assignments], line.dualMatchUpId);
   // after the winner's placement, as v1 carries it once the position has joined the next dual
   const placement = ops.findIndex(
     (op) => op.op === 'setMatchUpDrawPositions' && op.matchUpId === dual.direction?.winner?.matchUpId,
   );
-  const assignments = winnerAssignmentLineUps(dual, drawDefinition, winningSide);
   if (carry || assignments.length) {
     const afterPlacement = placement < 0 ? ops.length : carriedAfter(ops, placement, dual);
     // The carry follows the assignment and any reservation it made.
@@ -2128,8 +2129,6 @@ function planOps(args: PlanArgs): OutcomePlan {
   if (!drawDefinition) return { abstain: 'no-record' };
   if (view.line?.autoCalcDisabled || leavesDualAlone(view, args.route, args.dual, request.matchUpStatus))
     return manualLinePlan(args, drawDefinition);
-  // The two-team final has its own detached delivery and pre-read stamp ledger.
-  if (view.line?.keepsDualDecision && args.teamLine) return { abstain: 'team' };
   if (view.line?.relabelsDualExit) return lineEndingCarry(args, drawDefinition);
   if (args.dual) return lineDualOps({ ...args, dual: args.dual, drawDefinition });
   // a double exit asked for again: v1 writes nothing (`satisfiedDoubleExit`)
