@@ -1995,6 +1995,19 @@ function firstResultProgram(
   return args.settles?.(ops) ? undefined : { ops, shape };
 }
 
+/** The same double exit entered again, saying who scores the dual from now on. Nothing else about it changes. */
+function autoCalcOps({ request, view, drawDefinition }: PlanArgs): OutcomeOp[] {
+  const disableAutoCalc = autoCalcWrite(request, view);
+  const { matchUpStatus } = view.existing;
+  const matchUpId = request.matchUpId;
+  if (disableAutoCalc === undefined || !matchUpId || !matchUpStatus || !drawDefinition) return [];
+  return [
+    { op: 'setMatchUpResult', matchUpId, matchUpStatus, disableAutoCalc },
+    { op: 'stampUpdatedAt', entity: 'matchUp', id: matchUpId },
+    { op: 'stampUpdatedAt', entity: 'drawDefinition', id: drawDefinition.drawId },
+  ];
+}
+
 /** Changing a line under manual scoring neither retallies the dual nor changes what it directed. */
 function manualLinePlan(args: PlanArgs, drawDefinition: DrawDefinition): OutcomePlan {
   const { request, view, write } = args;
@@ -2078,7 +2091,10 @@ function planOps(args: PlanArgs): OutcomePlan {
   if (args.dual) return lineDualOps({ ...args, dual: args.dual, drawDefinition });
   // a double exit asked for again: v1 writes nothing (`satisfiedDoubleExit`)
   if (satisfiedDoubleExit(view, request, args.route))
-    return { ops: request.matchUpId ? scheduleOps(args, request.matchUpId) : [], shape: 'local' };
+    return {
+      ops: request.matchUpId ? [...autoCalcOps(args), ...scheduleOps(args, request.matchUpId)] : [],
+      shape: 'local',
+    };
   // a refused call has no route and no write (the differential plans it beside its refusal): nothing to state as ops,
   // as `recordedWhole` records nothing for it. A line's double exit is the one shape no reason above stops without one
   if (!args.route || !args.write) return { abstain: 'route' };

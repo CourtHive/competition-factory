@@ -55,6 +55,7 @@ export function resultOps(
       ...(write.removesWinningSide ? { removesWinningSide: true as const } : {}),
       ...(ensuredSides ? { ensuredSides } : {}),
       ...(disableAutoCalc === undefined ? {} : { disableAutoCalc }),
+      ...(write.dropsScore ? { initializesScore: true as const } : {}),
       matchUpStatus: write.matchUpStatus as MatchUpStatusUnion,
       ...(score ? { score } : {}),
       ...(request.matchUpFormat ? { matchUpFormat: request.matchUpFormat } : {}),

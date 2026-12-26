@@ -221,7 +221,7 @@ function dualCallReason(
 ): AbstainReason | undefined {
   const { existing } = view;
   if (route === REMOVE_DIRECTED || route === CLEAR_SCORE || route === APPLY_VALUES)
-    return dualRewriteReason({ drawDefinition, request, view });
+    return dualRewriteReason({ drawDefinition, view });
   // the double exit it already holds, entered again
   if (route === 'noop' && isDoubleExit(existing.matchUpStatus)) return undefined;
   if (route !== 'winner' && route !== DOUBLE_EXIT) return 'team';
@@ -251,21 +251,18 @@ function dualCallReason(
  * a dual's own result removed, cleared or relabelled by its own call: planned as any matchUp's is, its lines cleared with
  * it where the call clears the dual (`clearedLineOps`) and a team taken back taking its line-ups (`departedLineUpOps`).
  * Stay v1's:
- *  - a call that turns auto-calc on (the dual is tallied from its lines again), and a round robin dual whose group is not
- *    read;
+ *  - a round robin dual whose group is not read;
  *  - a draw holding any receipt in the old positional form: v1's write there is refused and undone
  *    (`unmigratedProvenanceRefusal`), and a plan that leaves that matchUp alone would correct half of the exit.
  */
 function dualRewriteReason({
   drawDefinition,
-  request,
   view,
 }: {
   drawDefinition?: DrawDefinition;
-  request: OutcomeRequest;
   view: OutcomeView;
 }): AbstainReason | undefined {
-  if (request.flags.enableAutoCalc || !drawDefinition) return 'team';
+  if (!drawDefinition) return 'team';
   if (view.draw.tallied && !view.group) return 'team';
   return storedMatchUps(drawDefinition).some(hasPositionalReceipts) ? 'team' : undefined;
 }

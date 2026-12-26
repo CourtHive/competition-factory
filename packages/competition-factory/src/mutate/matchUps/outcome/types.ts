@@ -229,7 +229,13 @@ export type OutcomeView = {
   /** On a direct clear the dual drops a copy of its parent's format. */
   clearsInheritedTieFormat?: true;
   /** a TEAM dual under `enableAutoCalc`: the winner its lines project */
-  dualProjection?: { projectedWinningSide?: number; score?: OutcomeScore; missingTeams?: boolean };
+  dualProjection?: {
+    projectedWinningSide?: number;
+    missingTeams?: boolean;
+    score?: OutcomeScore;
+    /** no line holds a result: the dual gets no score, and one entered by hand goes */
+    unscored?: boolean;
+  };
   /** § 5 rule 1: where direction sends a winner, and who is on each side now */
   targets: {
     winnerMatchUpId?: string;
@@ -492,6 +498,8 @@ export type MatchUpWrite = {
   resetsScore?: true;
   /** Ignore the submitted empty object even when no reset is due. */
   omitsScore?: true;
+  /** A dual's lines take over again and hold no result. The score it held goes. */
+  dropsScore?: true;
   /** The v1 write removes the winner. */
   removesWinningSide?: true;
   matchUpStatus?: MatchUpStatusUnion;
