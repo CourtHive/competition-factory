@@ -415,8 +415,9 @@ the last ball (post-match misconduct at the net, for example), and the score is 
 was played. The reason belongs in a penalty, `addPenalty` with each player's `participantId` and the
 `matchUpId`. A `DOUBLE_WALKOVER` says the match was not played, so it stores no score; one entered
 over a completed result is taken at its word, and correcting a mistaken one is the director's re-entry.
-Neither has a winner. Pinned by `authored/outcome-pipeline/double-exit-over-a-completed-result`. A `DOUBLE_DEFAULT`
-entered during play (over an IN_PROGRESS score) stores no score, whether or not the call brings one.
+Neither has a winner. Pinned by `authored/outcome-pipeline/double-exit-over-a-completed-result`. The same holds for
+a `DOUBLE_DEFAULT` entered during play: the points stay, or the ones the call brings are stored. Pinned by
+`defaultedPlayersKeepTheirScore.test.ts`.
 
 **An exit with no points has no `score`.** This holds for an exit entered first and for one that replaces a result:
 a `WALKOVER` or `DOUBLE_WALKOVER`, and a default or retirement sent with an empty score. The planner removes the key.

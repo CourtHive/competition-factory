@@ -156,6 +156,7 @@ import {
   BYE,
   COMPLETED,
   DEAD_RUBBER,
+  DOUBLE_DEFAULT,
   DEFAULTED,
   IN_PROGRESS,
   RETIRED,
@@ -188,6 +189,9 @@ import type {
  *  - the FIRST DIRECTION: a played result naming a winner where none stood, whose only consequence is the winner's
  *    drawPosition in the next matchUp of the same structure (no loser link, nothing waiting there to send them on).
  */
+
+const openOrDoubleExit = (matchUpStatus?: string) =>
+  matchUpStatus === TO_BE_PLAYED || matchUpStatus === IN_PROGRESS || isDoubleExit(matchUpStatus);
 
 /**
  * A lucky draw's double exit produces no downstream entrant (`doubleExitAdvancement`).
@@ -282,13 +286,14 @@ function plannedExitReason(args: PlanArgs): ReturnType<typeof exitReason> {
   // No entrant to withdraw. A new winner still needs replacedResult to settle any waiting award.
   if (route === CLEAR_SCORE && unadvancedDoubleExit(view) && !args.direction && clearsToPlay(request, args.write))
     return undefined;
-  if (view.isTeam || view.line || !bareResultRequest(request)) return 'exit';
+  // the points played go with the exit, and change nothing else
+  if (view.line || !bareResultRequest({ ...request, score: undefined })) return 'exit';
   if (satisfiedDoubleExit(view, request, route)) return undefined;
   // A lucky draw advances nobody on a double exit. This includes changing the exit and
   // scoring it on the open match left by a removal. Giving the match a winner still owes direction.
   const doubleExitOnly =
     route === DOUBLE_EXIT &&
-    (view.existing.matchUpStatus === TO_BE_PLAYED || isDoubleExit(view.existing.matchUpStatus)) &&
+    openOrDoubleExit(view.existing.matchUpStatus) &&
     !view.existing.winningSide &&
     !request.winningSide &&
     isDoubleExit(request.matchUpStatus) &&
@@ -1257,10 +1262,12 @@ function enteredArrivals(args: PlanArgs): OutcomePlan | undefined {
 function firstDoubleExit(args: PlanArgs, before?: OutcomeView): OutcomePlan | undefined {
   const { request, view, write, drawDefinition } = args;
   if (!write || !drawDefinition || !request.matchUpId || !view.targets.source.structureId) return undefined;
-  // A first double exit has no play to send along either link.
+  // A first double exit has no play to send along either link. Points sent with a double default stay on the match.
   const { score, ...unscored } = request;
-  if (!noScoreSubmitted(score) || (score && !noScoreSubmitted((before ?? view).existing.score))) return undefined;
-  if (score) args = { ...args, request: unscored };
+  const points = !noScoreSubmitted(score);
+  if (points && request.matchUpStatus !== DOUBLE_DEFAULT) return undefined;
+  if (!points && score && !noScoreSubmitted((before ?? view).existing.score)) return undefined;
+  if (!points && score) args = { ...args, request: unscored };
   const arrivals = planDoubleExitArrivals(args);
   if (!arrivals) return undefined;
   return arrivalProgram(args, arrivals, 'local', before);

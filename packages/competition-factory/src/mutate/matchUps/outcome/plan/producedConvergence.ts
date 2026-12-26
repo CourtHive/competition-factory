@@ -193,7 +193,7 @@ export function producedConvergedOps(
 
 /** A result in a group sends nobody anywhere. Whatever it was before, a double exit only changes the standings. */
 export const staysInGroup = ({ group, targets }: OutcomeView) =>
-  !!group && !group.adHoc && !targets.winnerMatchUpId && !targets.loserMatchUpId;
+  !!group && !targets.winnerMatchUpId && !targets.loserMatchUpId;
 
 /** A result already in progress, a rebuilt correction or a dual can require
  * the existing seat and release writers. Resolve the receiving claim once

@@ -358,23 +358,20 @@ for (const writer of ['native', 'old'] as const) {
     });
   });
 
-  it.each([SINGLE_ELIMINATION, TEAM] as const)(
-    `${writer} sends 3–1 with a new %s double default and keeps it only on the line`,
-    (draw) => {
-      const { target } = targetFor(draw, DOUBLE_DEFAULT);
-      expect(Object.hasOwn(target, 'score')).toBe(false);
-      const sets = [{ setNumber: 1, side1Score: 3, side2Score: 1 }];
-      const outcome = toEngineOutcome({ matchUpStatus: DOUBLE_DEFAULT, sets: structuredClone(sets) });
-      const check = watchWriter(writer);
-      const written = apply(target.matchUpId, outcome);
-      check();
-      expect(written.matchUpStatus).toBe(DOUBLE_DEFAULT);
-      expect(Object.hasOwn(written, 'winningSide')).toBe(false);
-      if (draw === TEAM)
-        expect(written.score).toStrictEqual({ sets, scoreStringSide1: '3-1', scoreStringSide2: '1-3' });
-      else expect(Object.hasOwn(written, 'score')).toBe(false);
-    },
-  );
+  it.each([SINGLE_ELIMINATION, TEAM] as const)(`${writer} sends 3–1 with a new %s double default`, (draw) => {
+    const { target } = targetFor(draw, DOUBLE_DEFAULT);
+    expect(Object.hasOwn(target, 'score')).toBe(false);
+    const sets = [{ setNumber: 1, side1Score: 3, side2Score: 1 }];
+    const outcome = toEngineOutcome({ matchUpStatus: DOUBLE_DEFAULT, sets: structuredClone(sets) });
+    const check = watchWriter(writer);
+    const written = apply(target.matchUpId, outcome);
+    check();
+    expect(written.matchUpStatus).toBe(DOUBLE_DEFAULT);
+    expect(Object.hasOwn(written, 'winningSide')).toBe(false);
+    // the older writer keeps the points only on a line
+    const kept = writer === 'native' || draw === TEAM;
+    expect(written.score).toStrictEqual(kept ? { sets, scoreStringSide1: '3-1', scoreStringSide2: '1-3' } : undefined);
+  });
 
   it.each([DEFAULTED, RETIRED] as const)(`${writer} meets an older blank with unset sets on %s`, (matchUpStatus) => {
     const first = ordinaryMatch();
