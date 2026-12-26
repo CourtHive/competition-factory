@@ -1465,6 +1465,7 @@ function undecidingLineOps(args: PlanArgs & { dual: DualCall; drawDefinition: Dr
   return {
     ops: [
       ...dualOps.filter((op) => !ownsDual(op)),
+      ...scheduleOps(args, request.matchUpId as string),
       ...lineResultOps(lineRequest, write, request.matchUpId as string),
       ...dualOps.filter(ownsDual),
     ],
@@ -1827,7 +1828,11 @@ function decidingLineOps(args: PlanArgs & { dual: DualCall; drawDefinition: Draw
     });
   }
   ops.push(...settled);
-  return { ops: [...lineResultOps(request, write, request.matchUpId as string), ...ops], shape: dualPlan.shape };
+  const lineId = request.matchUpId as string;
+  return {
+    ops: [...scheduleOps(args, lineId), ...lineResultOps(request, write, lineId), ...ops],
+    shape: dualPlan.shape,
+  };
 }
 
 /**
