@@ -211,13 +211,15 @@ function carriedExit(request: OutcomeRequest, view: OutcomeView, relabelled: boo
  * result, rewritten for the other exit. So the plan is the loser's half alone, and no placement.
  */
 function planRelabelled(request: OutcomeRequest, view: OutcomeView): DirectionPlan | undefined {
-  if (!isRelabel(request, view) || view.line || view.matchUpTieId || view.isTeam) return undefined;
+  if (!isRelabel(request, view) || view.line || view.matchUpTieId) return undefined;
   const winningSide = request.winningSide;
   if (winningSide !== 1 && winningSide !== 2) return undefined;
   if (relabelledLoserElsewhere(request, view)) return undefined;
   const loserSide = winningSide === 1 ? 2 : 1;
   if (repeatedRelabelStands(request, view, loserSide)) return undefined;
   const loser = planLoser(request, view, loserSide, true);
+  // A team's played win now sends an exit on. Its other relabels keep their own path.
+  if (view.isTeam && (!loser?.exit || view.existing.matchUpStatus !== COMPLETED)) return undefined;
   return loser ? { loser } : undefined;
 }
 
