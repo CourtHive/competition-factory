@@ -1,5 +1,4 @@
 import { processCompetitionMatchUp } from '@Mutate/drawDefinitions/competition/processCompetitionMatchUp';
-import { readTeamLineLedger, teamFinalLine, type TeamLedger } from './plan/teamFinalLine';
 import { hasStaleScoredTime } from '@Mutate/matchUps/matchUpStatus/reconcileScoredTimes';
 import { reservationSettleOps, withoutOwnSeatWrite } from './plan/reservationSettle';
 import { applyOwnedPlan, applyTemporalPhases, compileTemporalPhases } from './apply';
@@ -23,7 +22,6 @@ import { buildOutcomeView } from './view';
 import { chooseRoute } from './route';
 import { planOutcome } from './plan';
 import { planWrite } from './write';
-import { stampedIn } from './ops';
 
 // constants and types
 import { COMPLETED, DEFAULTED, TO_BE_PLAYED, WALKOVER } from '@Constants/matchUpStatusConstants';
@@ -53,8 +51,7 @@ const OWNED_SHAPES = new Set<PlanShape>(['local', 'direction']);
  * The call planned against the view (§ 3.1 step 3): the route, the write on the matchUp and the direction, then the plan as ops behind the fail-closed allowlist, then the working view after them and
  * the settle passes' has-work predicates. A plan that leaves a pass work abstains `settle`.
  */
-function planCall(args: BuildViewArgs, view: OutcomeView, teamLedger?: TeamLedger) {
-  let teamStamps: Set<string> | undefined;
+function planCall(args: BuildViewArgs, view: OutcomeView) {
   // v1's refusal of the call on a copy, where the recorder ran it whole and v1 refused
   let refusedOnCopy: ResultType | undefined;
   args = { ...args, clockFree: getCapturedClock() === undefined };
@@ -102,17 +99,7 @@ function planCall(args: BuildViewArgs, view: OutcomeView, teamLedger?: TeamLedge
     rebuild: rebuildView(args, view, effective),
     project: projectOutcome(args, view),
     landing: landingView(args, view),
-    teamLine:
-      teamLedger &&
-      ((plan, why) =>
-        teamFinalLine(args, plan, why, () => (teamStamps = stampedIn(args.drawDefinition, teamLedger.stamps)))),
-    // a call whose ledger was read before the view is recorded with that reading, never a second one
-    recordWhole: () =>
-      recordWholeCall(
-        args,
-        teamStamps ?? (teamLedger && stampedIn(args.drawDefinition, teamLedger.stamps)),
-        (refusal) => (refusedOnCopy = refusal),
-      ),
+    recordWhole: () => recordWholeCall(args, (refusal) => (refusedOnCopy = refusal)),
     dual,
     request: effective,
     write: plan,
@@ -205,18 +192,14 @@ export function decideOutcomeV2(args: BuildViewArgs): {
   owned?: ResultType;
   /** `owned` is v1's whole answer for a call recorded on a copy (`plan/recordedCall.ts`) */
   recorded?: boolean;
-  /** A native line phase completed its warnings and return before replay. */
-  finished?: boolean;
   /** v1's refusal of the call, met on a copy before any write (`plan/recordedCall.ts`), returned as it stands */
   refusedOnCopy?: ResultType;
 } {
-  // handed to the plan alone: the view and the refusals read the arguments every call passes
-  const teamLedger = readTeamLineLedger(args);
   const view = buildOutcomeView(args);
   const refusal: Refusal | undefined = refuseOutcome(args.request, view);
   if (refusal) return { refused: toResult(refusal, args) };
   // a call whose complete plan is a shape v2 owns is written by v2, and v1 is not asked (fail-closed)
-  const decision = planCall(args, view, teamLedger);
+  const decision = planCall(args, view);
   if (decision.refused) return { refused: decision.refused };
   const { outcome, phases, route, refusedOnCopy } = decision;
   // A REFUSAL CHANGES NOTHING: v1 on the copy refused the call, as v1 on the stored record would, after its writes
@@ -231,7 +214,6 @@ export function decideOutcomeV2(args: BuildViewArgs): {
   };
   const applied: ResultType = phases ? applyTemporalPhases(args, phases, shape) : applyWithClock(write, native);
   // a call recorded whole returns what v1 returned for it
-  if (!applied.error && outcome.phaseResult) return { owned: outcome.phaseResult, finished: true };
   if (applied.error || !outcome.recordedResult) return { owned: applied };
   return { owned: outcome.recordedResult, recorded: true };
 }

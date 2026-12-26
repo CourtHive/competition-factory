@@ -1,10 +1,8 @@
-import { updateTieMatchUpScore } from '@Mutate/matchUps/score/updateTieMatchUpScore';
 import { compareTieFormats } from '@Query/hierarchical/tieFormats/compareTieFormats';
 import { resolveTieFormat } from '@Query/hierarchical/tieFormats/resolveTieFormat';
 import { getTargetsDownstream } from '@Query/drawDefinition/isActiveDownstream';
-import { getAppliedPolicies } from '@Query/extensions/getAppliedPolicies';
 import { NOT_IMPLEMENTED } from '@Constants/errorConditionConstants';
-import { setMatchUpState } from './matchUpStatus/setMatchUpState';
+import { setMatchUpStatus } from './matchUpStatus/setMatchUpStatus';
 import { decorateResult } from '@Functions/global/decorateResult';
 import { resetTieFormat } from '@Mutate/tieFormat/resetTieFormat';
 import { getAllDrawMatchUps } from '@Query/matchUps/drawMatchUps';
@@ -13,6 +11,7 @@ import { findStructure } from '@Acquire/findStructure';
 import { isString } from '@Tools/objects';
 
 // constants and types
+import { toBePlayed } from '@Fixtures/scoring/outcomes/toBePlayed';
 import { DrawDefinition, Event, TieFormat, Tournament } from '@Types/tournamentTypes';
 import { TEAM_EVENT } from '@Constants/eventConstants';
 import { SUCCESS } from '@Constants/resultConstants';
@@ -70,8 +69,8 @@ export function resetScorecard(params: ResetScoreCardArgs): ResultType {
 
   if (!matchUp || !inContextDrawMatchUps) return { error: MATCHUP_NOT_FOUND };
 
-  // only accept matchUpType: TEAM
-  if (matchUp.matchUpType !== TEAM_EVENT) return { error: INVALID_MATCHUP };
+  // only accept matchUpType: TEAM, with its lines
+  if (matchUp.matchUpType !== TEAM_EVENT || !matchUp.tieMatchUps) return { error: INVALID_MATCHUP };
 
   // Get winner/loser position targets ----------------------------------------
   const targets = getTargetsDownstream({ inContextDrawMatchUps, drawDefinition, matchUpId });
@@ -93,35 +92,13 @@ export function resetScorecard(params: ResetScoreCardArgs): ResultType {
   // with propagating winningSide changes, activeDownstream only applies to eventType: TEAM
   if (activeDownstream) return { error: CANNOT_CHANGE_WINNING_SIDE };
 
-  if (matchUp.tieMatchUps?.length) {
-    for (const tieMatchUp of matchUp.tieMatchUps) {
-      const result = setMatchUpState({
-        matchUpId: tieMatchUp.matchUpId,
-        matchUpTieId: matchUpId,
-        winningSide: undefined,
-        removeScore: true,
-        tournamentRecord,
-        drawDefinition,
-        event,
-      });
-      if (result.error) return decorateResult({ result, stack });
-    }
-  }
-
-  const appliedPolicies = getAppliedPolicies({
+  // clearing the dual clears its lines with it, planned whole before anything is written
+  const result: ResultType & { tieFormatRemoved?: boolean } = setMatchUpStatus({
+    outcome: toBePlayed,
     tournamentRecord,
     drawDefinition,
-    event,
-  })?.appliedPolicies;
-
-  const result = updateTieMatchUpScore({
-    event: params.event,
-    removeScore: true,
-    tournamentRecord,
-    appliedPolicies,
-    drawDefinition,
-    matchUpsMap,
     matchUpId,
+    event,
   });
   if (result.error) return decorateResult({ result, stack });
 

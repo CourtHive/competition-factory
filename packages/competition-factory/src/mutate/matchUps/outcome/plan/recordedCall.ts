@@ -142,12 +142,11 @@ export function returnedOnStored(
 
 export function recordWholeCall(
   args: BuildViewArgs,
-  sampledStamps?: Set<string>,
   refused?: (refusal: ResultType) => void,
 ): RecordedCall | undefined {
   const { writeOnCopy, request } = args;
   if (!args.drawDefinition || !writeOnCopy) return undefined;
-  const stampedBefore = sampledStamps ?? stampedInThisCall(args.drawDefinition);
+  const stampedBefore = stampedInThisCall(args.drawDefinition);
   const requested = JSON.stringify(request);
   const kept = cloneState(request);
   // A CALL NAMING SEVERAL RECORDS (the engine hands a call every record it holds) is run on a copy of each: v1 is

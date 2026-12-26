@@ -2,7 +2,6 @@ import { getTournamentRecords, setSubscriptions, deleteNotices, getPayloads } fr
 import { positionAssignmentsOf, structuresOf } from '@Helpers/drawTopology/structureMembers';
 import { generateAndAttachLineUps } from '@Tests/testHarness/generateAndAttachLineUps';
 import { findTarget } from '@Tests/testHarness/outcome/directionFixtures';
-import * as family from '@Mutate/matchUps/outcome/plan/teamFinalLine';
 import { resolveTieFormat } from '@courthive/competition-catalogue';
 import { applyOwnedPlan } from '@Mutate/matchUps/outcome/apply';
 import { getMatchUpsMap } from '@Query/matchUps/getMatchUpsMap';
@@ -170,10 +169,7 @@ it.each([
   },
 );
 
-it.each([
-  { recorded: false, native: [true] },
-  { recorded: true, native: [false] },
-])('announces the backdraw a deciding TEAM line places its loser into (recorded $recorded)', ({ recorded, native }) => {
+it('announces the backdraw a deciding TEAM line places its loser into', () => {
   const drawId = 'd';
   const { tournamentRecord } = mocksEngine.generateTournamentRecord({
     drawProfiles: [
@@ -205,12 +201,8 @@ it.each([
   const oldStamp = back.updatedAt;
   const notices: unknown[] = [];
   setSubscriptions({ subscriptions: { [MODIFY_POSITION_ASSIGNMENTS]: (items) => notices.push(...items) } });
-  const planner = vi.spyOn(family, 'teamFinalLine');
-  if (recorded) planner.mockReturnValue(undefined);
   const matchUpId = findTarget({ ...target, singlesLine: 3 });
   expect(tournamentEngine.setMatchUpStatus({ drawId, matchUpId, outcome }).success).toBe(true);
-  // the native program wrote the call, or it abstained to the recorder
-  expect(planner.mock.results.map(({ value }) => !!value?.ops)).toEqual(native);
   expect(positionAssignmentsOf(back)).not.toEqual(previous);
   expect(others()).toBe(otherAssignments);
   expect(notices).toEqual([
