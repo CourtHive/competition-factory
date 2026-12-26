@@ -29,6 +29,9 @@ export function advanceAfterBye(working: WorkingView, original: OutcomeView): Ou
     feeder.matchUpStatus !== BYE ||
     feeder.structureId !== match.structureId ||
     match.matchUpStatus !== TO_BE_PLAYED ||
+    // A BYE still present in a reopened match can be the previous
+    // advance of this feeder. Adding a position cannot withdraw it.
+    match.sides?.some((side) => side.bye) ||
     match.winningSide
   )
     return;

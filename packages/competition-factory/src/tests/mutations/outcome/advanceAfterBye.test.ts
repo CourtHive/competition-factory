@@ -1,3 +1,4 @@
+import { clearOutcome } from '@Tests/testHarness/exitPropagation/transitions';
 import { findTarget } from '@Tests/testHarness/outcome/directionFixtures';
 import * as recording from '@Mutate/matchUps/outcome/plan/recordedCall';
 import { storedRecord } from '@Tests/testHarness/outcome/objectGraph';
@@ -47,6 +48,37 @@ it.each([DOUBLE_DEFAULT, DOUBLE_WALKOVER])(
     expect(back(1).matchUpStatus).toBe(BYE);
     expect(back(2)).toMatchObject({ matchUpStatus: TO_BE_PLAYED, drawPositions: [2, 4] });
     expect(back(2).winningSide).toBeUndefined();
+    expect(snapshot().record).toStrictEqual(fresh);
+  },
+);
+
+it.each([DOUBLE_DEFAULT, DOUBLE_WALKOVER])(
+  'releases the former BYE when both opening matches are cleared after %s',
+  (matchUpStatus) => {
+    setClock(frozenInstant);
+    const drawId = 'd';
+    mocks.generateTournamentRecord({
+      drawProfiles: [{ drawId, drawSize: 16, participantsCount: 16, drawType: DOUBLE_ELIMINATION }],
+      nonRandom: 10,
+      setState: true,
+    });
+    const enter = (roundPosition: number, clear = false) => {
+      const matchUpId = findTarget({ structureName: 'Main', roundNumber: 1, roundPosition });
+      const outcome = clear ? clearOutcome : { matchUpStatus };
+      expect(engine.setMatchUpStatus({ drawId, matchUpId, outcome }).success).toBe(true);
+    };
+    const back = (roundNumber: number) =>
+      stored(findTarget({ structureName: 'Backdraw', roundNumber, roundPosition: 1 }));
+    const initial = structuredClone(storedRecord());
+    for (const position of [3, 4, 5, 6, 7, 8]) enter(position);
+    const fresh = snapshot().record;
+    expect(engine.setState(initial, false).success).toBe(true);
+    for (const position of [1, 2, 3, 4, 5, 6, 7, 8]) enter(position);
+    enter(1, true);
+    expect(back(5)).toMatchObject({ matchUpStatus: BYE, drawPositions: [9, 14] });
+    enter(2, true);
+    expect(back(5)).toMatchObject({ matchUpStatus: TO_BE_PLAYED, drawPositions: [4] });
+    expect(back(6)).toMatchObject({ matchUpStatus: BYE, drawPositions: [1] });
     expect(snapshot().record).toStrictEqual(fresh);
   },
 );
