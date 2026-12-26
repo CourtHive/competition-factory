@@ -278,3 +278,37 @@ describe('checkAndFinalizeMatch — exactly non-aggregate branch (lines 570-572)
     expect(result.winningSide).toBe(1);
   });
 });
+
+describe('a timed set level at time is decided by the tiebreak it declares', () => {
+  const levelAtTime = (sets: object[] = []) => {
+    const matchUp = createMatchUp({ matchUpFormat: 'SET3-S:T10/TB7' });
+    const level = { side1Score: 3, side2Score: 3, side1TiebreakScore: 0, side2TiebreakScore: 0 };
+    matchUp.score.sets = [...sets, { setNumber: sets.length + 1, ...level }] as typeof matchUp.score.sets;
+    return matchUp;
+  };
+  const play = (matchUp: ReturnType<typeof createMatchUp>, winners: (0 | 1)[]) =>
+    winners.reduce((played, winner) => addPoint(played, { winner }), matchUp);
+
+  it.each([0, 1] as const)('side %s wins it 7-5 and takes the set by one game', (winner) => {
+    const loser = winner === 0 ? 1 : 0;
+    const even = Array.from({ length: 10 }, (_, index) => (index % 2 ? loser : winner));
+    const level = play(levelAtTime(), even);
+    expect(level.score.sets[0]).toMatchObject({ side1Score: 3, side2Score: 3, side1TiebreakScore: 5 });
+    expect(level.score.sets[0].winningSide).toBeUndefined();
+
+    // one point ahead at 6-5 does not win a tiebreak to seven
+    const ahead = play(level, [winner]);
+    expect(ahead.score.sets[0].winningSide).toBeUndefined();
+
+    const [set] = play(ahead, [winner]).score.sets;
+    expect(set.winningSide).toBe(winner + 1);
+    expect([set.side1Score, set.side2Score]).toEqual(winner === 0 ? [4, 3] : [3, 4]);
+    expect([set.side1TiebreakScore, set.side2TiebreakScore]).toEqual(winner === 0 ? [7, 5] : [5, 7]);
+  });
+
+  it('winning it in the second set wins the match', () => {
+    const first = { setNumber: 1, side1Score: 5, side2Score: 2, winningSide: 1, segmentComplete: true };
+    const finished = play(levelAtTime([first]), [0, 0, 0, 0, 0, 0, 0]);
+    expect(finished).toMatchObject({ matchUpStatus: COMPLETED, winningSide: 1 });
+  });
+});
