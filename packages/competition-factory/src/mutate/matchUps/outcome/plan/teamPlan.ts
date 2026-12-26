@@ -142,13 +142,23 @@ export function teamReason({
   const directed = !!(view.targets.winnerMatchUpId || view.targets.loserMatchUpId);
   if (directed && isDoubleExit(request.matchUpStatus) && line.dualWinningSide && !line.projectedWinningSide && !dual)
     return 'team';
-  if (line.dualWinningSide || clearsBeneathDoubleExit(view, route, dual)) return undefined;
+  if (line.dualWinningSide || leavesDualAlone(view, route, dual)) return undefined;
   return projectedDualReason(line, !!view.group, dual);
+}
+
+/** The line is written and its dual stays as it is. */
+export const leavesDualAlone = (view: OutcomeView, route?: Route, dual?: DualCall) =>
+  clearsBeneathDoubleExit(view, route, dual) || waitsBeneathExit(view, dual);
+
+/** An exit waits on the dual for the team still to come. Its lines take it away only by deciding the dual. */
+function waitsBeneathExit({ line }: OutcomeView, dual?: DualCall) {
+  const waiting = isExit(line?.dualMatchUpStatus) && !isDoubleExit(line?.dualMatchUpStatus);
+  return waiting && !dual && !line?.dualWinningSide && !line?.projectedWinningSide;
 }
 
 /** A dual's double exit was entered after the lines it holds. Clearing one of them leaves it as it was entered,
  * unless the lines that remain decide the dual. */
-export function clearsBeneathDoubleExit({ line }: OutcomeView, route?: Route, dual?: DualCall) {
+function clearsBeneathDoubleExit({ line }: OutcomeView, route?: Route, dual?: DualCall) {
   return !dual && isDoubleExit(line?.dualMatchUpStatus) && (route === REMOVE_DIRECTED || route === CLEAR_SCORE);
 }
 
