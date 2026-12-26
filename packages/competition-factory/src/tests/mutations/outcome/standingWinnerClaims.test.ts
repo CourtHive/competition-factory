@@ -12,8 +12,8 @@ import engine from '@Engines/syncEngine';
 import { setClock } from '@Tools/clock';
 
 // constants and types
-import { DEFAULTED, DOUBLE_WALKOVER, RETIRED, TO_BE_PLAYED, WALKOVER } from '@Constants/matchUpStatusConstants';
-import { COMPASS, FIRST_ROUND_LOSER_CONSOLATION } from '@Constants/drawDefinitionConstants';
+import { BYE, DEFAULTED, DOUBLE_WALKOVER, RETIRED, TO_BE_PLAYED, WALKOVER } from '@Constants/matchUpStatusConstants';
+import { COMPASS, FIRST_ROUND_LOSER_CONSOLATION, OLYMPIC } from '@Constants/drawDefinitionConstants';
 import { POLICY_TYPE_SCORING } from '@Constants/policyConstants';
 import { DOUBLES, SINGLES } from '@Constants/eventConstants';
 import type { MatchUpOutcome } from '@Types/factoryTypes';
@@ -254,3 +254,32 @@ it.each([RETIRED, DEFAULTED] as const)(
     expect(snapshot().record).toStrictEqual(fresh);
   },
 );
+
+it('follows the loser through a bye to an entered result before carrying a new default', () => {
+  setClock('2026-10-25T00:01:00.000Z');
+  mocks.generateTournamentRecord({
+    drawProfiles: [{ drawId, drawType: OLYMPIC, drawSize: 8, participantsCount: 7 }],
+    setState: true,
+    nonRandom: 1,
+  });
+  const start = structuredClone(storedRecord());
+  const east = (roundPosition: number) => findTarget({ structureName: 'East', roundNumber: 1, roundPosition });
+  const source = east(2);
+  const receiver = findTarget({ structureName: 'West', roundNumber: 2, roundPosition: 1 });
+  const change = { matchUpStatus: DEFAULTED, winningSide: 2 } as const;
+  function play(outcome: MatchUpOutcome) {
+    expect(engine.setState(structuredClone(start), false).success).toBe(true);
+    enter(source, outcome, false);
+    enter(east(3), won(2));
+    enter(east(4), { matchUpStatus: WALKOVER, winningSide: 2 });
+    enter(receiver, change, false);
+    return snapshot().record;
+  }
+  const fresh = play(change);
+  play({ matchUpStatus: WALKOVER, winningSide: 2 });
+  const bye = findTarget({ structureName: 'West', roundNumber: 1, roundPosition: 1 });
+  expect(stored(bye).matchUpStatus).toBe(BYE);
+  expect(stored(receiver).winningSide).toBe(2);
+  expect(reenter(source, change, true)).toStrictEqual({ success: true });
+  expect(snapshot().record).toStrictEqual(fresh);
+});
