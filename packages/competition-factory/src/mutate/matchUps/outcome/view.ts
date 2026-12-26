@@ -95,6 +95,7 @@ import {
   FIRST_MATCHUP,
   CONTAINER,
   LOSER,
+  WINNER,
   WIN_RATIO,
   QUALIFYING,
   DRAW,
@@ -1085,6 +1086,7 @@ function swapPath({
   );
   return {
     ...swapRelabels({
+      inContextDrawMatchUps,
       feedEligibility: () =>
         !!structure &&
         swapFeedEligibility({
@@ -1269,6 +1271,7 @@ function downstreamOf(drawDefinition: DrawDefinition, structureId: string, round
  * Backdraw champion into the Main final) re-enters on the participant's own position here, which the path exchange covers.
  */
 function swapRelabels({
+  inContextDrawMatchUps,
   inContextMatchUp,
   drawDefinition,
   structureId,
@@ -1279,6 +1282,7 @@ function swapRelabels({
   drawDefinition: DrawDefinition;
   structureId: string;
   winningSide: 1 | 2;
+  inContextDrawMatchUps: HydratedMatchUp[];
   feedEligibility: () => ReturnType<typeof swapFeedEligibility>;
 }): Pick<NonNullable<OutcomeView['targets']['swap']>, 'relabels' | 'changedFeed'> {
   const { reached, walked } = downstreamOf(drawDefinition, structureId, inContextMatchUp.roundNumber ?? 0);
@@ -1292,7 +1296,26 @@ function swapRelabels({
     (link) =>
       link.linkType === LOSER && link.target?.structureId === structureId && reached.has(link.source?.structureId),
   );
-  if (origin) return {};
+  if (origin) {
+    // Both players are out here if the old winner subsequently lost before any outgoing feed.
+    // Their original places in the structure that sent them here must stay put.
+    if (inContextMatchUp.matchUpType === TEAM || inContextMatchUp.collectionId) return {};
+    const position = sideDrawPosition(inContextMatchUp, winningSide);
+    if (!position) return {};
+    const lossRound = inContextDrawMatchUps.find(
+      (match) =>
+        match.structureId === structureId &&
+        (match.roundNumber ?? 0) > (inContextMatchUp.roundNumber ?? 0) &&
+        match.drawPositions?.includes(position) &&
+        (isDoubleExit(match.matchUpStatus) ||
+          (match.winningSide && sideDrawPosition(match, match.winningSide === 1 ? 2 : 1) === position)),
+    )?.roundNumber;
+    if (!lossRound) return {};
+    const feeds = walked.filter((link) => link.source?.structureId === structureId);
+    if (feeds.every((link) => link.linkType === WINNER && (link.source?.roundNumber ?? 0) >= lossRound))
+      return { relabels: [] };
+    return {};
+  }
   const winnerId = inContextMatchUp.sides?.find((side) => side.sideNumber === winningSide)?.participantId;
   const loserId = inContextMatchUp.sides?.find((side) => side.sideNumber === 3 - winningSide)?.participantId;
   const relabels: { structureId: string; drawPosition: number; participantId: string }[] = [];
