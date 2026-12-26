@@ -1409,8 +1409,9 @@ function lineDualPlan(
   if (!dualPlan.ops) return dualPlan;
   const ops = dualPlan.ops.map((op): OutcomeOp => {
     if (op.op !== 'setMatchUpResult' || op.matchUpId !== line.dualMatchUpId) return op;
-    // the tally write is handed no reasons (`updateTieMatchUpScore`): none written, no kept reason deleted
-    const { statusReasons: _reasons, ...result } = op;
+    // the tally write is handed no reasons (`updateTieMatchUpScore`): none written, no kept reason deleted. A line's
+    // call does not name the playoff its dual's group feeds
+    const { statusReasons: _reasons, connectedStructures: _connected, ...result } = op;
     return {
       ...result,
       dualTally: {
