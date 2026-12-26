@@ -50,7 +50,9 @@ const NON_PROGRESS = new Set<string>([AWAITING_RESULT, SUSPENDED, INCOMPLETE]);
 
 /** § 4 rules 1, 2 and 3, then `applyInProgressStatus`, then `scoredTime` (rule 4) */
 function applyScoreAndStatus(args: WriteArgs, request: OutcomeRequest, view: OutcomeView): MatchUpWrite {
-  const { existing } = view;
+  // Lines holding no result give their dual no score. One entered by hand goes when they take over again.
+  const unscored = !!view.dualProjection?.unscored;
+  const existing = unscored ? { ...view.existing, score: undefined } : view.existing;
   // Decide on the original view. Replanning a played result as a fresh exit must still reset it.
   const { matchUpStatus: status } = args;
   const reset = status === WALKOVER || status === DOUBLE_WALKOVER || !!args.removeScore;
@@ -79,6 +81,7 @@ function applyScoreAndStatus(args: WriteArgs, request: OutcomeRequest, view: Out
   return {
     ...(blank || clearing ? { resetsScore: true as const } : {}),
     ...(omitScore ? { omitsScore: true as const } : {}),
+    ...(unscored ? { dropsScore: true as const } : {}),
     ...(removeWinningSide ? { removesWinningSide: true as const } : {}),
     matchUpStatus,
     winningSide,

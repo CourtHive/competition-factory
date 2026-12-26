@@ -221,7 +221,7 @@ function dualCallReason(
 ): AbstainReason | undefined {
   const { existing } = view;
   if (route === REMOVE_DIRECTED || route === CLEAR_SCORE || route === APPLY_VALUES)
-    return dualRewriteReason({ drawDefinition, request, view });
+    return dualRewriteReason({ drawDefinition, view });
   // the double exit it already holds, entered again
   if (route === 'noop' && isDoubleExit(existing.matchUpStatus)) return undefined;
   if (route !== 'winner' && route !== DOUBLE_EXIT) return 'team';
@@ -251,21 +251,18 @@ function dualCallReason(
  * a dual's own result removed, cleared or relabelled by its own call: planned as any matchUp's is, its lines cleared with
  * it where the call clears the dual (`clearedLineOps`) and a team taken back taking its line-ups (`departedLineUpOps`).
  * Stay v1's:
- *  - a call that turns auto-calc on (the dual is tallied from its lines again), and a round robin dual whose group is not
- *    read;
+ *  - a round robin dual whose group is not read;
  *  - a draw holding any receipt in the old positional form: v1's write there is refused and undone
  *    (`unmigratedProvenanceRefusal`), and a plan that leaves that matchUp alone would correct half of the exit.
  */
 function dualRewriteReason({
   drawDefinition,
-  request,
   view,
 }: {
   drawDefinition?: DrawDefinition;
-  request: OutcomeRequest;
   view: OutcomeView;
 }): AbstainReason | undefined {
-  if (request.flags.enableAutoCalc || !drawDefinition) return 'team';
+  if (!drawDefinition) return 'team';
   if (view.draw.tallied && !view.group) return 'team';
   return storedMatchUps(drawDefinition).some(hasPositionalReceipts) ? 'team' : undefined;
 }
@@ -314,7 +311,7 @@ export function clearedLineOps({ request, view, asDual }: PlanArgs, drawDefiniti
 
 // A decision entered on the dual stands until its lines decide a winner.
 // Only a tally earned on those lines replaces the result and format.
-export function dualTallyOps(line?: OutcomeView['line'], route?: Route): OutcomeOp[] {
+export function dualTallyOps(line?: OutcomeView['line'], route?: Route, schedulesOnly = false): OutcomeOp[] {
   const matchUpStatus = line?.keepsDualDecision ? line.dualMatchUpStatus : line?.projectedStatus;
   if (!line?.projectedScore || !matchUpStatus) return [];
   const { dualMatchUpId: matchUpId, dualRewrite } = line;
@@ -334,7 +331,9 @@ export function dualTallyOps(line?: OutcomeView['line'], route?: Route): Outcome
       op: 'setMatchUpResult',
       matchUpId,
       matchUpStatus,
-      ...(unplayed && { initializesScore: true as const, restoreDualSides: true as const }),
+      ...(unplayed && { initializesScore: true as const }),
+      // a schedule on a line that held no result takes nothing from its dual
+      ...(unplayed && !schedulesOnly && { restoreDualSides: true as const }),
       ...(unplayed && dualRewrite.inheritsTieFormat && { clearsInheritedTieFormat: true as const }),
       ...(line.projectedWinningSide && { winningSide: line.projectedWinningSide as 1 | 2 }),
       ...(!line.keepsDualDecision && !unplayed && { score: line.projectedScore as Score }),
