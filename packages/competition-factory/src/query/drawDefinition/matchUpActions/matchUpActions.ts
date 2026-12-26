@@ -5,6 +5,7 @@ import { isPropagatedExit, isRecordedHere } from '@Helpers/drawTopology/sideExit
 import { getDisabledMatchUpStatuses } from '@Query/matchUps/getDisabledMatchUpStatuses';
 import { allTournamentMatchUps } from '@Query/matchUps/getAllTournamentMatchUps';
 import { getTargetsDownstream } from '@Query/drawDefinition/isActiveDownstream';
+import { clearRefusal, type ClearRefusal } from '@Query/drawDefinition/clearRefusal';
 import { getEventScopedRecord } from '@Query/participants/getEventScopedRecord';
 import { isCompletedStructure } from '@Query/drawDefinition/structureActions';
 import { getAppliedPolicies } from '@Query/extensions/getAppliedPolicies';
@@ -76,6 +77,8 @@ import {
   STATUS,
 } from '@Constants/matchUpActionConstants';
 
+export type WithheldAction = { context?: { blockingMatchUpId: string }; code: string; type: string };
+
 type MatchUpActionsArgs = {
   operatorAudience?: 'recorder' | 'director';
   includeCheckIn?: boolean;
@@ -101,6 +104,8 @@ export function matchUpActions(params?: MatchUpActionsArgs): ResultType & {
   isDoubleExit?: boolean;
   isByeMatchUp?: boolean;
   validActions?: MatchUpAction[];
+  /** an action not offered because of a later result: why, and the matchUp that holds it */
+  withheldActions?: WithheldAction[];
 } {
   if (!params) return { error: INVALID_VALUES };
   let { drawDefinition, event } = params;
@@ -177,6 +182,7 @@ export function matchUpActions(params?: MatchUpActionsArgs): ResultType & {
   const { assignedPositions, allPositionsAssigned } = structureAssignedDrawPositions({ structure });
   const { structureId } = structure ?? {};
 
+  const withheldActions: WithheldAction[] = [];
   const validActions: MatchUpAction[] = [];
   if (!structureId) return params.operatorAudience !== undefined ? { error: INVALID_VALUES } : { validActions };
 
@@ -220,6 +226,7 @@ export function matchUpActions(params?: MatchUpActionsArgs): ResultType & {
   const standard = addStandardActions({
     event,
     validActions,
+    withheldActions,
     policyActions,
     matchUpActionsPolicy,
     inContextDrawMatchUps,
@@ -266,7 +273,13 @@ export function matchUpActions(params?: MatchUpActionsArgs): ResultType & {
       tournamentRecord.venues,
       params.includeCheckIn,
     );
-  return { structureIsComplete, validActions, isDoubleExit, ...SUCCESS };
+  return {
+    ...(withheldActions.length && { withheldActions }),
+    structureIsComplete,
+    validActions,
+    isDoubleExit,
+    ...SUCCESS,
+  };
 }
 
 function resolveDrawDefinition({ tournamentRecord, matchUpId }: { tournamentRecord: Tournament; matchUpId: string }) {
@@ -338,6 +351,7 @@ function checkIsByeMatchUp({
 function addStandardActions({
   event,
   validActions,
+  withheldActions,
   policyActions,
   matchUpActionsPolicy,
   inContextDrawMatchUps,
@@ -368,6 +382,7 @@ function addStandardActions({
   inContextMatchUp?: HydratedMatchUp;
   matchUpParticipantIds: string[];
   drawDefinition: DrawDefinition;
+  withheldActions: WithheldAction[];
   validActions: MatchUpAction[];
   allPositionsAssigned?: boolean;
   isCollectionMatchUp: boolean;
@@ -485,19 +500,20 @@ function addStandardActions({
   const dualId = isCollectionMatchUp && hasOutcomeToRemove && inContextMatchUp?.matchUpTieId;
   const clearTargets = targetsForClear(targets, drawDefinition, inContextDrawMatchUps, dualId || matchUpId);
   if (clearTargets.error) return decorateResult({ result: clearTargets, stack: 'matchUpActions' });
-  const clearWouldBeRefused = dualId
-    ? clearTargets.activeDownstream &&
-      lineClearBlocked({
-        targetData: clearTargets.targetData,
-        inContextDrawMatchUps,
-        drawDefinition,
-        matchUpsMap,
-        structure,
-        matchUp,
-        event,
-      })
-    : clearTargets.activeDownstream || hasPropagatedExitDownstream({ targetData, matchUpsMap });
-  if (scoringActive && hasOutcomeToRemove && !clearWouldBeRefused && !carriedExit) {
+  const held = heldClear({
+    isLine: !!dualId,
+    inContextDrawMatchUps,
+    drawDefinition,
+    clearTargets,
+    matchUpsMap,
+    targetData,
+    structure,
+    matchUp,
+    event,
+  });
+  const clearable = scoringActive && hasOutcomeToRemove && !carriedExit;
+  if (clearable && held) withheldActions.push(withheldClear(held));
+  else if (clearable) {
     validActions.push({
       info: 'remove the existing outcome',
       method: SCORE_METHOD,
@@ -560,17 +576,43 @@ function addStandardActions({
   return { readyToScore: scoringActive && readyToScore, carriedExit };
 }
 
-// Reuse the scoring walk unless the line must follow the dual's links
-// or withdrawing a carried exit can change the answer.
+/** The later result, or the carried exit, that holds a clear. A line is held through its dual. */
+function heldClear({
+  isLine,
+  targetData,
+  clearTargets,
+  ...params
+}: Omit<Parameters<typeof lineClearBlocked>[0], 'targetData'> & {
+  targetData: ReturnType<typeof getTargetsDownstream>['targetData'];
+  clearTargets: ReturnType<typeof getTargetsDownstream>;
+  isLine: boolean;
+}): ClearRefusal | undefined {
+  const { activeDownstream, blockingMatchUpId, targetData: clearTarget } = clearTargets;
+  const lineHeld = isLine && !!activeDownstream && lineClearBlocked({ ...params, targetData: clearTarget });
+  return clearRefusal({
+    propagatedExit:
+      !isLine && !!hasPropagatedExitDownstream({ matchUpsMap: params.matchUpsMap, activeDownstream, targetData }),
+    matchUp: (isLine && clearTarget?.matchUp) || params.matchUp,
+    activeDownstream: isLine ? lineHeld : activeDownstream,
+    blockingMatchUpId,
+  });
+}
+
+const withheldClear = ({ error, context }: ClearRefusal): WithheldAction => ({
+  ...(context && { context }),
+  code: error.code,
+  type: CLEAR_SCORE,
+});
+
+// Reuse the scoring walk when nothing further on is active. Otherwise ask as a clear does: it can withdraw an exit the
+// source sent on, and it names the result that holds it.
 function targetsForClear(
   targets: ReturnType<typeof getTargetsDownstream>,
   drawDefinition: DrawDefinition,
   inContextDrawMatchUps: HydratedMatchUp[] | undefined,
   matchUpId: string,
 ) {
-  const { targetData, activeDownstream } = targets;
-  const canWithdraw = activeDownstream && isPropagatedExit({ matchUp: targetData?.targetMatchUps?.loserMatchUp });
-  if (!canWithdraw && targetData?.matchUp?.matchUpId === matchUpId) return targets;
+  if (!targets.activeDownstream && targets.targetData?.matchUp?.matchUpId === matchUpId) return targets;
   return getTargetsDownstream({ inContextDrawMatchUps, drawDefinition, matchUpId, clearing: true });
 }
 

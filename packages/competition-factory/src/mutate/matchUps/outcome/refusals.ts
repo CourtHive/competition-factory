@@ -1,3 +1,4 @@
+import { clearRefusal } from '@Query/drawDefinition/clearRefusal';
 import { isDirectingMatchUpStatus, isNonDirectingMatchUpStatus } from '@Query/matchUp/checkStatusType';
 import { getMatchUpStatusScopeViolation } from '@Query/matchUps/getMatchUpStatusScopeViolation';
 import { lineTakesPlayedOnDualWinner } from '@Query/matchUp/lineTakesPlayedOnDualWinner';
@@ -36,7 +37,6 @@ import {
   MISSING_DRAW_POSITIONS,
   MISSING_MATCHUP_ID,
   NO_VALID_ACTIONS,
-  PROPAGATED_EXITS_DOWNSTREAM,
   RESULTS_DOWNSTREAM,
   UNRECOGNIZED_MATCHUP_FORMAT,
 } from '@Constants/errorConditionConstants';
@@ -170,9 +170,21 @@ function refuseAgainstExisting(request: OutcomeRequest, view: OutcomeView): Refu
   const unreadable = view.unreadableLink;
   if (unreadable) return refuse(21, unreadable.error, { info: unreadable.info, context: unreadable.context });
 
-  if (view.propagatedExitStands && isClearOutcome(request, view.matchUpTieId))
-    return blockedClear(view) ?? refuse(10, PROPAGATED_EXITS_DOWNSTREAM);
-  return undefined;
+  return refuseClear(request, view);
+}
+
+/** `matchUpActions` asks the same function whether to offer the clear. A dual that hands its scoring back to its lines
+ * is a change of winner (`resultBlockingClear`), refused as one below. */
+function refuseClear(request: OutcomeRequest, view: OutcomeView): Refusal | undefined {
+  if (!isClearOutcome(request, view.matchUpTieId)) return undefined;
+  const resumesTally = view.isTeam && request.flags.enableAutoCalc;
+  const refusal = clearRefusal({
+    activeDownstream: view.activeDownstream && !resumesTally,
+    propagatedExit: view.propagatedExitStands,
+    blockingMatchUpId: view.clearBlockedBy,
+    matchUp: view.existing,
+  });
+  return refusal && refuse(10, refusal.error, refusal.context && { context: refusal.context });
 }
 
 /** the TEAM dual under auto-calc, row 5's TEAM clause, row 11 */
