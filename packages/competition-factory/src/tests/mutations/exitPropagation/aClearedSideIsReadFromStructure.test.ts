@@ -1,12 +1,17 @@
 import { prepareDraw, replayFailure as replay } from '@Tests/testHarness/exitPropagation/sweep';
 import { getDrawMatchUps } from '@Tests/testHarness/exitPropagation/transitions';
+import * as recording from '@Mutate/matchUps/outcome/plan/recordedCall';
 import { setSubscriptions } from '@Global/state/globalState';
 import tournamentEngine from '@Engines/syncEngine';
-import { expect, it } from 'vitest';
+import { expect, it, vi, afterEach } from 'vitest';
 
 // constants
 import { DEFAULTED, DOUBLE_DEFAULT, DOUBLE_WALKOVER, WALKOVER } from '@Constants/matchUpStatusConstants';
 import { DOUBLE_ELIMINATION } from '@Constants/drawDefinitionConstants';
+
+afterEach(() => {
+  vi.restoreAllMocks();
+});
 
 /**
  * A CLEARED POSITION'S SIDE IS READ FROM THE STRUCTURE, AND A PRODUCED EXIT IT LEAVES BEHIND IS NOT WON BY AN EMPTY SEAT.
@@ -64,7 +69,9 @@ it('the census replay holds every property', () => {
 });
 
 it("the produced exit on the side NOT cleared stands, pending, and the cleared side's entry goes", () => {
+  const recorder = vi.spyOn(recording, 'recordWholeCall');
   const matchUp = play('cleared-side', steps);
+  expect(recorder).not.toHaveBeenCalled();
   // CONTROL: the shape is reached; dp 7 sits alone on side 2 and nobody holds it
   expect(matchUp.drawPositions).toEqual([7]);
   expect(matchUp.sides.find((side: any) => side.drawPosition === 7)?.sideNumber).toEqual(2);

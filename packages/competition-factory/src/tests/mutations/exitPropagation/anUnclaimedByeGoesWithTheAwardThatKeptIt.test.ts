@@ -1,8 +1,13 @@
 import { getDrawDefinition, getDrawMatchUps, observeMutation } from '@Tests/testHarness/exitPropagation/transitions';
 import { checkLoserSeatsDerived } from '@Tests/testHarness/exitPropagation/properties';
 import { prepareDraw } from '@Tests/testHarness/exitPropagation/sweep';
+import * as recording from '@Mutate/matchUps/outcome/plan/recordedCall';
 import { setSubscriptions } from '@Global/state/globalState';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi, afterEach } from 'vitest';
+
+afterEach(() => {
+  vi.restoreAllMocks();
+});
 
 /**
  * AN UNCLAIMED BYE GOES WITH THE AWARD THAT KEPT IT (census, the ledger retirement's step 3b, openings: COMPASS 16/13
@@ -61,7 +66,9 @@ describe('an unclaimed BYE goes with the award that kept it', () => {
     setSubscriptions({});
     const drawId = `unclaimed-bye-${allowChangePropagation}`;
     expect(prepareDraw(config, drawId)).toEqual(true);
+    const recorder = vi.spyOn(recording, 'recordWholeCall');
     for (const step of steps) apply(drawId, step, allowChangePropagation);
+    expect(recorder).not.toHaveBeenCalled();
 
     // the award over the produced walkover keeps the loser seat's BYE, unclaimed
     expect(matchUpAt(drawId, 'West|1|2').matchUpStatus).toEqual('DOUBLE_WALKOVER');

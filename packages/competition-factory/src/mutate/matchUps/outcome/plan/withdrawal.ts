@@ -550,9 +550,8 @@ function reopenBye(state: Withdrawal, match: HydratedMatchUp, position: number) 
     return true;
   }
   const marks = Object.values(match.sideExitProvenance ?? {});
-  if (marks.length > 1) return false;
+  const mark = marks.length > 1 ? marks.find((entry) => carriedExitStatus(entry)) : marks[0];
   const next = winnerClaimEdge(state.draw, match)?.targetMatchUps.winnerMatchUp;
-  const [mark] = marks;
   if (next) {
     const peer = match.sides?.find((s) => s.drawPosition !== position);
     const advanced = positionsOf(next).find((p) => p === peer?.drawPosition);
@@ -570,6 +569,24 @@ function reopenBye(state: Withdrawal, match: HydratedMatchUp, position: number) 
     isDoubleExit(donor.matchUpStatus) &&
     !state.lost.has(donor.matchUpId) &&
     (donor.winnerMatchUpId === match.matchUpId || donor.loserMatchUpId === match.matchUpId);
+  if (marks.length > 1) {
+    // Only the BYE sent along this same seat goes. The double exit
+    // on the opposite arm still supplies its own pending receipt.
+    const bye = marks.find((entry) => entry.matchUpStatus === BYE)?.sourceMatchUpId;
+    const seat = bye && state.linkedRepeat?.get(bye);
+    if (
+      !pending ||
+      mark?.previousMatchUpStatus !== donor.matchUpStatus ||
+      marks.length !== 2 ||
+      !bye ||
+      !seat ||
+      seat.position !== seat.former ||
+      match.tieMatchUps ||
+      match.collectionId
+    )
+      return false;
+    state.lost.set(match.matchUpId, { match, sources: new Set([bye]), positions: new Set() });
+  }
   if (!pending && !loserSettled(state, match, true)) return false;
   const status = carriedExitStatus(mark);
   state.ops.push({
