@@ -483,7 +483,8 @@ function settledFold(
     return clean(after) ? { working: rewritten, sites: after, settled: [], plan } : unsettled;
   }
   const advancePosition = reservation ? reservePendingSeat : advanceAfterBye;
-  const settled = advance || reservation ? advancePosition(working, view, ops) : reservationSettleOps(working, ops);
+  const settled =
+    advance || reservation ? advancePosition(working, view, ops) : reservationSettleOps(working, ops, view);
   if (!settled || working.apply(settled).error) return unsettled;
   const after = settleSites(args, view, working, [...ops, ...settled]);
   return clean(after) ? { working, sites: after, settled } : unsettled;
