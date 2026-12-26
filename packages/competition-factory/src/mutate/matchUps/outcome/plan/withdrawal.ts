@@ -236,7 +236,15 @@ function followClaim(state: Withdrawal, feed: Branch) {
   const id = match.matchUpId;
   const previous = state.lost.get(id);
   const loss = previous ?? { match, positions: new Set<number>(), sources: new Set<string>() };
-  if (loss.sources.has(from.matchUpId)) return false;
+  // Both BYE withdrawals can reach the same onward seat. Take the position
+  // back once, but include the second feeder when removing its receipts.
+  const sameBye =
+    state.replacedDouble &&
+    state.deferredByes &&
+    from.matchUpStatus === BYE &&
+    position &&
+    loss.positions.has(position);
+  if (loss.sources.has(from.matchUpId) && !sameBye) return false;
   loss.sources.add(from.matchUpId);
   if (origin) loss.sources.add(origin);
   // When the arrival makes a pair of BYEs, the position already reserved

@@ -1,3 +1,4 @@
+import { prepareDraw } from '@Tests/testHarness/exitPropagation/sweep';
 import { clearOutcome } from '@Tests/testHarness/exitPropagation/transitions';
 import { findTarget } from '@Tests/testHarness/outcome/directionFixtures';
 import * as recording from '@Mutate/matchUps/outcome/plan/recordedCall';
@@ -116,6 +117,40 @@ it.each([DOUBLE_DEFAULT, DOUBLE_WALKOVER] as const)(
     enter(1, true);
     expect(recorder).not.toHaveBeenCalled();
     expect(stored(final)).toMatchObject({ matchUpStatus: TO_BE_PLAYED, drawPositions: [1] });
+    expect(snapshot().record).toStrictEqual(fresh);
+  },
+);
+
+it.each([DOUBLE_DEFAULT, DOUBLE_WALKOVER] as const)(
+  'withdraws the same consolation position only once when a winner replaces %s',
+  (matchUpStatus) => {
+    setClock(frozenInstant);
+    const drawId = 'd';
+    const config = {
+      drawType: FEED_IN_CHAMPIONSHIP,
+      drawSize: 8,
+      participantsCount: 7,
+      propagateExitStatus: true,
+      seed: 20178071,
+    };
+    expect(prepareDraw(config, drawId)).toBe(true);
+    const source = findTarget({ structureName: 'Main', roundNumber: 1, roundPosition: 2 });
+    const win = () =>
+      expect(
+        engine.setMatchUpStatus({ drawId, matchUpId: source, propagateExitStatus: true, outcome: { winningSide: 1 } })
+          .success,
+      ).toBe(true);
+    const other = openingEntries(drawId, matchUpStatus === DOUBLE_WALKOVER ? DOUBLE_DEFAULT : DOUBLE_WALKOVER);
+    const initial = structuredClone(storedRecord());
+    other(3);
+    win();
+    const fresh = snapshot().record;
+    expect(engine.setState(initial, false).success).toBe(true);
+    openingEntries(drawId, matchUpStatus)(2);
+    other(3);
+    const recorder = vi.spyOn(recording, 'recordWholeCall');
+    win();
+    expect(recorder).not.toHaveBeenCalled();
     expect(snapshot().record).toStrictEqual(fresh);
   },
 );
