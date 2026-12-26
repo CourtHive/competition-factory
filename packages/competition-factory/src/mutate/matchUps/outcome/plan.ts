@@ -1690,18 +1690,19 @@ function clearedResult(args: PlanArgs): OutcomePlan | undefined {
     LINKED_CLEAR,
   );
   if (!removed || leavesClaim(args, removed)) return;
+  const program = (steps: OutcomeOp[], before?: OutcomeView) => {
+    if (!view.isTeam) return firstResultProgram(args, steps, 'local', before);
+    const lines = withFinishingOrder(clearedLineOps(args, drawDefinition), drawDefinition);
+    return firstResultProgram(args, dualDepartures(args, drawDefinition, steps), 'local', view, lines);
+  };
   if (removed.some((op) => splitsDoubleExit(args, op))) {
     const steps = clearedMeeting(args, removed);
-    return steps && firstResultProgram(args, steps, 'local');
+    return steps && program(steps);
   }
-  if (!view.isTeam) {
-    const cleared = firstResultProgram(args, removed, 'local', view);
-    if (cleared) return cleared;
-    const restored = restoredReservation(args, removed);
-    return restored && firstResultProgram(args, [...removed, ...restored], 'local', view);
-  }
-  const lines = withFinishingOrder(clearedLineOps(args, drawDefinition), drawDefinition);
-  return firstResultProgram(args, dualDepartures(args, drawDefinition, removed), 'local', view, lines);
+  const cleared = program(removed, view);
+  if (cleared) return cleared;
+  const restored = restoredReservation(args, removed);
+  return restored && program([...removed, ...restored], view);
 }
 
 // Withdraw both placements before replacing the decision. An independent result still blocks it.

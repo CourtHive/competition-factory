@@ -8,12 +8,7 @@ import type { OutcomeOp } from '../ops';
 
 export function afterClear(args: PlanArgs, removed: OutcomeOp[]) {
   const { view, request } = args;
-  if (
-    view.isTeam ||
-    view.line ||
-    (!isDoubleExit(view.existing.matchUpStatus) && !view.existing.winningSide) ||
-    !request.matchUpId
-  )
+  if (view.line || (!isDoubleExit(view.existing.matchUpStatus) && !view.existing.winningSide) || !request.matchUpId)
     return;
   const prefix: OutcomeOp[] = [
     ...removed,
