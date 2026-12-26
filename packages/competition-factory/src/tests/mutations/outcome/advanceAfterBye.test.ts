@@ -10,7 +10,8 @@ import { setClock } from '@Tools/clock';
 
 // constants and types
 import { BYE, DOUBLE_DEFAULT, DOUBLE_WALKOVER, TO_BE_PLAYED } from '@Constants/matchUpStatusConstants';
-import { DOUBLE_ELIMINATION } from '@Constants/drawDefinitionConstants';
+import { DOUBLE_ELIMINATION, FEED_IN_CHAMPIONSHIP } from '@Constants/drawDefinitionConstants';
+import { POLICY_TYPE_PROGRESSION } from '@Constants/policyConstants';
 
 afterEach(() => {
   setClock();
@@ -18,7 +19,15 @@ afterEach(() => {
   engine.reset();
 });
 
-it.each([DOUBLE_DEFAULT, DOUBLE_WALKOVER])(
+const openingEntries =
+  (drawId: string, matchUpStatus: typeof DOUBLE_DEFAULT | typeof DOUBLE_WALKOVER) =>
+  (roundPosition: number, clear = false) => {
+    const matchUpId = findTarget({ structureName: 'Main', roundNumber: 1, roundPosition });
+    const outcome = clear ? clearOutcome : { matchUpStatus };
+    expect(engine.setMatchUpStatus({ drawId, matchUpId, outcome }).success).toBe(true);
+  };
+
+it.each([DOUBLE_DEFAULT, DOUBLE_WALKOVER] as const)(
   'restores the opposite empty seat after clearing one %s',
   (matchUpStatus) => {
     setClock(frozenInstant);
@@ -67,11 +76,7 @@ it.each([
       nonRandom: 10,
       setState: true,
     });
-    const enter = (roundPosition: number, clear = false) => {
-      const matchUpId = findTarget({ structureName: 'Main', roundNumber: 1, roundPosition });
-      const outcome = clear ? clearOutcome : { matchUpStatus };
-      expect(engine.setMatchUpStatus({ drawId, matchUpId, outcome }).success).toBe(true);
-    };
+    const enter = openingEntries(drawId, matchUpStatus);
     const back = (roundNumber: number) =>
       stored(findTarget({ structureName: 'Backdraw', roundNumber, roundPosition: 1 }));
     const initial = structuredClone(storedRecord());
@@ -86,6 +91,31 @@ it.each([
     expect(recorder).not.toHaveBeenCalled();
     expect(back(round)).toMatchObject({ matchUpStatus: TO_BE_PLAYED, drawPositions: [reserved] });
     expect(back(round + 1)).toMatchObject({ matchUpStatus: BYE, drawPositions: [1] });
+    expect(snapshot().record).toStrictEqual(fresh);
+  },
+);
+
+it.each([DOUBLE_DEFAULT, DOUBLE_WALKOVER] as const)(
+  'withdraws a lone final BYE when one of two %s results is cleared',
+  (matchUpStatus) => {
+    setClock(frozenInstant);
+    const drawId = 'd';
+    mocks.generateTournamentRecord({
+      drawProfiles: [{ drawId, drawSize: 8, drawType: FEED_IN_CHAMPIONSHIP }],
+      policyDefinitions: { [POLICY_TYPE_PROGRESSION]: { doubleExitPropagateBye: false } },
+      nonRandom: 8,
+      setState: true,
+    });
+    const enter = openingEntries(drawId, matchUpStatus);
+    const final = findTarget({ structureName: 'Consolation', roundNumber: 4, roundPosition: 1 });
+    enter(2);
+    const fresh = snapshot().record;
+    enter(1);
+    expect(stored(final)).toMatchObject({ matchUpStatus: BYE, drawPositions: [1] });
+    const recorder = vi.spyOn(recording, 'recordWholeCall');
+    enter(1, true);
+    expect(recorder).not.toHaveBeenCalled();
+    expect(stored(final)).toMatchObject({ matchUpStatus: TO_BE_PLAYED, drawPositions: [1] });
     expect(snapshot().record).toStrictEqual(fresh);
   },
 );
