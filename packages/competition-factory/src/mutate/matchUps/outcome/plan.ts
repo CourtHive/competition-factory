@@ -1863,7 +1863,8 @@ function decidingLineOps(args: PlanArgs & { dual: DualCall; drawDefinition: Draw
   const lineId = request.matchUpId as string;
   return {
     ops: [...scheduleOps(args, lineId), ...lineResultOps(request, write, lineId), ...ops],
-    shape: dualPlan.shape,
+    // a drawn line directs nobody, whatever its dual does
+    shape: args.route === APPLY_VALUES ? 'local' : dualPlan.shape,
   };
 }
 
