@@ -3,7 +3,7 @@ import { standaloneBareWinnerOps, standaloneCarriedWinnerOps } from './plan/stan
 import { takeAdmittedCarry, withPendingCarry, type CarrySource } from './plan/pendingCarry';
 import { retainedCarriedAwardOps, terminalOccupiedWinnerOps } from './plan/terminalAward';
 import { needsTallyWithdrawal, unadvancedDoubleExit } from './plan/unadvancedDoubleExit';
-import { notesReason, scheduleOps, scheduleReason } from './plan/schedulePlan';
+import { notesReason, scheduleOps, scheduleReason, schedulesUnplayed } from './plan/schedulePlan';
 import { hasPositionalReceipts } from '@Helpers/drawTopology/feederReceipts';
 import { carriedExitStatus } from '@Helpers/drawTopology/sideExitProvenance';
 import { producedExitOps, producedReason } from './plan/producedConvergence';
@@ -2275,7 +2275,7 @@ function recordedPlanOps(args: PlanArgs, drawDefinition: DrawDefinition, seatObl
     ...(refreshedArrivalOps(args) ?? []),
     // a convergence the unwind dissolved, re-announced by v1's settle pass after the call's own write
     ...reannounced,
-    ...dualTallyOps(view.line, args.route),
+    ...dualTallyOps(view.line, args.route, schedulesUnplayed(args)),
   ];
   // the first direction: the winner's position joins the next matchUp's, which v1 stores ascending
   const placing = placedDirection(view, args.route, write, retainedRelayDirection(args, unwound));

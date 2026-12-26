@@ -91,6 +91,10 @@ function holdingStructure(structures: Structure[] | undefined, matchUpId: string
   return undefined;
 }
 
+/** a schedule given to a matchUp that held no result */
+export const schedulesUnplayed = ({ request, view }: PlanArgs): boolean =>
+  !!request.carries?.schedule && !view.existing.winningSide;
+
 export function scheduleOps(args: PlanArgs, matchUpId: string): OutcomeOp[] {
   const schedule = args.request.carries?.schedule && scheduledFor(args);
   return schedule ? [{ op: 'setMatchUpSchedule', matchUpId, schedule }] : [];

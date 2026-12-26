@@ -314,7 +314,7 @@ export function clearedLineOps({ request, view, asDual }: PlanArgs, drawDefiniti
 
 // A decision entered on the dual stands until its lines decide a winner.
 // Only a tally earned on those lines replaces the result and format.
-export function dualTallyOps(line?: OutcomeView['line'], route?: Route): OutcomeOp[] {
+export function dualTallyOps(line?: OutcomeView['line'], route?: Route, schedulesOnly = false): OutcomeOp[] {
   const matchUpStatus = line?.keepsDualDecision ? line.dualMatchUpStatus : line?.projectedStatus;
   if (!line?.projectedScore || !matchUpStatus) return [];
   const { dualMatchUpId: matchUpId, dualRewrite } = line;
@@ -334,7 +334,9 @@ export function dualTallyOps(line?: OutcomeView['line'], route?: Route): Outcome
       op: 'setMatchUpResult',
       matchUpId,
       matchUpStatus,
-      ...(unplayed && { initializesScore: true as const, restoreDualSides: true as const }),
+      ...(unplayed && { initializesScore: true as const }),
+      // a schedule on a line that held no result takes nothing from its dual
+      ...(unplayed && !schedulesOnly && { restoreDualSides: true as const }),
       ...(unplayed && dualRewrite.inheritsTieFormat && { clearsInheritedTieFormat: true as const }),
       ...(line.projectedWinningSide && { winningSide: line.projectedWinningSide as 1 | 2 }),
       ...(!line.keepsDualDecision && !unplayed && { score: line.projectedScore as Score }),
