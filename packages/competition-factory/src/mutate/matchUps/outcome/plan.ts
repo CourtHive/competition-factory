@@ -1412,13 +1412,15 @@ function lineDualPlan(
         : matchUp,
     ),
   };
+  // Lines that leave a group's dual level have drawn it, and its standings are read from that.
+  const drawn = dual.write && !dual.write.winningSide && line.projectedStatus === COMPLETED;
   const nested: PlanArgs = {
     clockFree: args.clockFree,
     tournamentRecord: args.tournamentRecord,
     direction: dual.direction,
     request: dual.request,
     rebuild: dual.rebuild,
-    write: dual.write,
+    write: drawn && dual.write ? { ...dual.write, matchUpStatus: COMPLETED } : dual.write,
     route: dual.route,
     view: group ? { ...dual.view, group } : dual.view,
     drawDefinition,
@@ -1468,7 +1470,8 @@ function undecidingLineOps(args: PlanArgs & { dual: DualCall; drawDefinition: Dr
           // the status is the tally's (`updateTieMatchUpScore`), not the removal's: a dual holding a line's result is in
           // progress though its score reads 0-0 (a doubles line that does not yet win its collection's point)
           ...(line.projectedStatus && !op.clearsResult ? { matchUpStatus: line.projectedStatus } : {}),
-          dualTally: { ...op.dualTally, unreturned: true },
+          // a line's double exit returns the tally it leaves. A corrected or cleared line returns none
+          dualTally: { ...op.dualTally, ...(args.route !== 'only-score' && { unreturned: true as const }) },
         }
       : op,
   );
@@ -1866,7 +1869,8 @@ function decidingLineOps(args: PlanArgs & { dual: DualCall; drawDefinition: Draw
   const lineId = request.matchUpId as string;
   return {
     ops: [...scheduleOps(args, lineId), ...lineResultOps(request, write, lineId), ...ops],
-    shape: dualPlan.shape,
+    // a drawn line directs nobody, whatever its dual does
+    shape: args.route === APPLY_VALUES ? 'local' : dualPlan.shape,
   };
 }
 
@@ -1993,8 +1997,9 @@ function firstResultProgram(
     if (op.op === 'setMatchUpResult' || op.op === 'mergeSideExitProvenance' || op.op === 'setMatchUpDrawPositions')
       op.omitUndefinedResultKeys ??= true;
     // A played score survives a re-entry unless this result asks to reset it.
-    if (op.op === 'setMatchUpResult' && op.matchUpId === id && resetsScore && (before ?? view).existing.scoreHasValue)
-      op.initializesScore = true;
+    // A correction plans on the reopened draw, where that score is already gone.
+    const scored = (before ?? args.corrected ?? view).existing.scoreHasValue;
+    if (op.op === 'setMatchUpResult' && op.matchUpId === id && resetsScore && scored) op.initializesScore = true;
     // The final's linked seats and status are explicit. No independent
     // carry is due on top of those assignments.
     if (
