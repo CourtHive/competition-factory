@@ -357,6 +357,12 @@ export type OutcomeView = {
        * anywhere else
        */
       relabels?: { structureId: string; drawPosition: number; participantId: string }[];
+      /** One later loss on the swapped path must be seated or replaced by a BYE as part of the swap. */
+      changedFeed?: {
+        feederId: string;
+        eligibleAfter: boolean;
+        relabels: { structureId: string; drawPosition: number; participantId: string }[];
+      };
     };
     /**
      * The loserMatchUp is a single exit already decided for the seat the loser arrives in, with a result
