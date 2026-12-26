@@ -717,6 +717,14 @@ function writeResultScore(matchUp: MatchUp, op: OpOf<'setMatchUpResult'>, own: b
   if (omit && (op.score || op.resetsScore)) omitUnsetResultFields(matchUp);
 }
 
+/** An exit with no points played stores no score, whether it was entered first or replaced a result. */
+function dropBlankExitScore(matchUp: MatchUp) {
+  const { matchUpStatus, score } = matchUp;
+  if (!score || !isAnyExit(matchUpStatus)) return;
+  const blank = Object.values(score).every((value) => !value || (Array.isArray(value) && !value.length));
+  if (blank) delete matchUp.score;
+}
+
 function setMatchUpResult(matchUp: MatchUp, op: Extract<OutcomeOp, { op: 'setMatchUpResult' }>, context: FoldContext) {
   const { phase, bindResultInputs } = context;
   if (op.dualTally?.keepsDecision) return keepDualDecision(matchUp, context);
@@ -741,6 +749,7 @@ function setMatchUpResult(matchUp: MatchUp, op: Extract<OutcomeOp, { op: 'setMat
   const own = op.statusReasons?.matchUpId === matchUp.matchUpId;
   writeResultScore(matchUp, op, own, ordinary || !!bindResultInputs);
   matchUp.matchUpStatus = op.matchUpStatus;
+  dropBlankExitScore(matchUp);
   clearOrderOfFinishUnlessCompleted(matchUp);
   if (op.matchUpFormat) matchUp.matchUpFormat = op.matchUpFormat;
   clearResolvedSideExitProvenance(matchUp, own);

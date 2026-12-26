@@ -177,7 +177,7 @@ for (const writer of ['native', 'old'] as const) {
   );
 
   it.each([DOUBLE_WALKOVER, DOUBLE_DEFAULT] as const)(
-    `${writer} keeps an older blank on a dialog %s`,
+    `${writer} meets an older blank on a dialog %s`,
     (matchUpStatus) => {
       const target = opening(SINGLE_ELIMINATION);
       const blank = { scoreStringSide1: '', scoreStringSide2: '' };
@@ -186,7 +186,7 @@ for (const writer of ['native', 'old'] as const) {
       const written = apply(target.matchUpId, toEngineOutcome({ matchUpStatus }));
       checkWriter();
       expect(written.matchUpStatus).toBe(matchUpStatus);
-      expect(written.score).toStrictEqual(blank);
+      expect(written.score).toStrictEqual(emptied(writer, blank));
     },
   );
 }
@@ -258,6 +258,9 @@ const dialogEmpty = { scoreStringSide1: '', scoreStringSide2: '', sets: [] };
 const resetStrings = { scoreStringSide1: '', scoreStringSide2: '' };
 
 const singleExits = [WALKOVER, DEFAULTED, RETIRED] as const;
+
+// The older writer leaves its reset strings on an exit that replaced a score. The planner stores no score there.
+const emptied = (writer: string, left: object) => (writer === 'old' ? left : undefined);
 
 function ordinaryMatch() {
   const first = opening(SINGLE_ELIMINATION);
@@ -348,9 +351,10 @@ for (const writer of ['native', 'old'] as const) {
       check();
       expect(written.matchUpStatus).toBe(matchUpStatus);
       expectAdvanced(written, 1);
-      const expected = input === 'empty' ? dialogEmpty : before;
-      expect(Object.hasOwn(written, 'score')).toBe(true);
-      expect(written.score).toStrictEqual(matchUpStatus === WALKOVER ? resetStrings : expected);
+      const reset = matchUpStatus === WALKOVER ? resetStrings : input === 'empty' && dialogEmpty;
+      const expected = reset ? emptied(writer, reset) : before;
+      expect(Object.hasOwn(written, 'score')).toBe(!!expected);
+      expect(written.score).toStrictEqual(expected);
     });
   });
 
@@ -372,7 +376,7 @@ for (const writer of ['native', 'old'] as const) {
     },
   );
 
-  it.each([DEFAULTED, RETIRED] as const)(`${writer} keeps an older blank intact on %s`, (matchUpStatus) => {
+  it.each([DEFAULTED, RETIRED] as const)(`${writer} meets an older blank with unset sets on %s`, (matchUpStatus) => {
     const first = ordinaryMatch();
     const blank = { ...resetStrings, sets: undefined };
     first.score = { ...blank };
@@ -381,7 +385,7 @@ for (const writer of ['native', 'old'] as const) {
     const written = apply(first.matchUpId, toEngineOutcome({ matchUpStatus, winningSide: 2 }));
     check();
     expect(written.matchUpStatus).toBe(matchUpStatus);
-    expect(written.score).toStrictEqual(blank);
+    expect(written.score).toStrictEqual(emptied(writer, blank));
     expect(Object.hasOwn(written, 'matchUpFormat')).toBe(false);
     expectAdvanced(written, 2);
   });
@@ -482,7 +486,7 @@ for (const writer of ['native', 'old'] as const) {
       check();
       expect(written.matchUpStatus).toBe(DOUBLE_WALKOVER);
       expect(Object.hasOwn(written, 'winningSide')).toBe(false);
-      expect(written.score).toStrictEqual(resetStrings);
+      expect(written.score).toStrictEqual(emptied(writer, resetStrings));
     });
   });
 }
@@ -545,7 +549,7 @@ for (const writer of ['engine', 'old'] as const) {
         check(empty ? dialogEmpty : undefined);
         expect(line.matchUpStatus).toBe(matchUpStatus);
         expect(line.winningSide).toBe(winningSide);
-        expect(line.score).toStrictEqual(empty ? dialogEmpty : before);
+        expect(line.score).toStrictEqual(empty ? emptied(writer, dialogEmpty) : before);
         if (value === 'matchUpValue') tally(dual, winningSide ? 2 : 1, 0);
         else if (!empty) tally(dual, prior[0], prior[1]);
         else if (value === 'setValue') tally(dual, 2, 0);
@@ -565,7 +569,7 @@ for (const writer of ['engine', 'old'] as const) {
     const line = apply(first.matchUpId, toEngineOutcome({ matchUpStatus: DEFAULTED, winningSide: 2 }));
     check(dialogEmpty);
     expect([line.matchUpStatus, line.winningSide]).toStrictEqual([DEFAULTED, 2]);
-    expect(line.score).toStrictEqual(dialogEmpty);
+    expect(line.score).toStrictEqual(emptied(writer, dialogEmpty));
     tally(dual, 1, 2, 2);
   });
 }
@@ -582,7 +586,7 @@ for (const writer of ['native', 'old'] as const) {
     const written = apply(target.matchUpId, toEngineOutcome({ matchUpStatus: DEFAULTED, winningSide }));
     check();
     expect(written.matchUpStatus).toBe(DEFAULTED);
-    expect(written.score).toStrictEqual(dialogEmpty);
+    expect(written.score).toStrictEqual(emptied(writer, dialogEmpty));
   });
 
   it.each([...statuses, TO_BE_PLAYED] as const)(
@@ -599,7 +603,8 @@ for (const writer of ['native', 'old'] as const) {
       expect(target.matchUpStatus).toBe(matchUpStatus);
       expect(target.winningSide).toBe(winningSide);
       const walkover = matchUpStatus === WALKOVER || matchUpStatus === DOUBLE_WALKOVER;
-      expect(target.score).toStrictEqual(walkover ? resetStrings : dialogEmpty);
+      const left = walkover ? resetStrings : dialogEmpty;
+      expect(target.score).toStrictEqual(matchUpStatus === TO_BE_PLAYED ? left : emptied(writer, left));
     },
   );
 
