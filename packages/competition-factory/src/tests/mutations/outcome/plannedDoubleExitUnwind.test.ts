@@ -233,8 +233,8 @@ it.each([
   [FIRST_MATCH_LOSER_CONSOLATION, 32, [1, 2, 3, 4, 5, 6, 7, 8], true],
   [MODIFIED_FEED_IN_CHAMPIONSHIP, 16, [1, 2, 7, 8], true],
   [COMPASS, 16, [1, 2], true],
-  // A participant's position stands where the BYE went.
-  [MODIFIED_FEED_IN_CHAMPIONSHIP, 16, [1, 2, 3, 4], false],
+  // The open position replaces the BYE and stops at the next match.
+  [MODIFIED_FEED_IN_CHAMPIONSHIP, 16, [1, 2, 3, 4], true],
 ])('a seat freed beside a BYE: %s of %s, double exits at %j', (drawType, drawSize, exits, planned) => {
   for (const doubleExit of [DOUBLE_WALKOVER, DOUBLE_DEFAULT]) {
     const prepared = prepare({ drawType, drawSize, policy: true, exits }, doubleExit);

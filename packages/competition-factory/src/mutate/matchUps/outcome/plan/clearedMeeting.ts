@@ -2,7 +2,7 @@ import { BYE, TO_BE_PLAYED } from '@Constants/matchUpStatusConstants';
 import { publishedRemoval } from './dissolvedConvergence';
 import { clearedLoserByes } from './directionOps';
 import { isDoubleExit } from '@Validators/isExit';
-import { CLEAR_SCORE, positionsOf } from './planShared';
+import { CLEAR_SCORE, indexed, positionsOf } from './planShared';
 import type { PlanArgs } from '../types';
 import type { OutcomeOp } from '../ops';
 
@@ -38,17 +38,32 @@ export function clearedMeeting(args: PlanArgs, removed: OutcomeOp[]) {
   const { view } = args;
   const byes = clearedLoserByes(after, view);
   if (!byes) return;
-  // A lone BYE at the end of a path has no advance to take back.
-  // A further link can still have a reservation or a notice of its own.
+  // A lone terminal BYE releases no advance. Where two BYEs met,
+  // the freed seat can pass the other BYE and stop at the next match.
   if (!byes.length) {
     for (const op of removed) {
       if (op.op !== 'withdrawBye') continue;
       const seats = view.inContextDrawMatchUps?.filter(
         (m) => m.structureId === op.structureId && positionsOf(m).includes(op.drawPosition),
       );
-      if (seats?.length !== 1) return;
-      const [seat] = seats;
-      if (seat.matchUpStatus !== BYE || positionsOf(seat).length !== 1 || seat.winnerMatchUpId || seat.loserMatchUpId)
+      if (!seats?.length || seats.some((m) => m.matchUpStatus !== BYE || m.loserMatchUpId)) return;
+      if (seats.length === 1 && positionsOf(seats[0]).length === 1 && !seats[0].winnerMatchUpId) continue;
+      if (view.isTeam) return;
+      const held = after.view.inContextDrawMatchUps?.filter(
+        (m) => m.structureId === op.structureId && positionsOf(m).includes(op.drawPosition),
+      );
+      if (held?.length !== 2) return;
+      const bye = held.find((m) => m.matchUpStatus === BYE);
+      const open = held.find((m) => m.matchUpStatus === TO_BE_PLAYED);
+      if (!bye || !open || bye.winnerMatchUpId !== open.matchUpId || open.winningSide || open.loserMatchUpId) return;
+      const next = indexed(after.view, open.winnerMatchUpId);
+      if (
+        !next ||
+        next.structureId !== op.structureId ||
+        next.matchUpStatus !== TO_BE_PLAYED ||
+        next.winningSide ||
+        positionsOf(next).some((p) => positionsOf(open).includes(p))
+      )
         return;
     }
   }

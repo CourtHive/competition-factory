@@ -11,7 +11,11 @@ import { setClock } from '@Tools/clock';
 
 // constants and types
 import { BYE, DOUBLE_DEFAULT, DOUBLE_WALKOVER, TO_BE_PLAYED } from '@Constants/matchUpStatusConstants';
-import { DOUBLE_ELIMINATION, FEED_IN_CHAMPIONSHIP } from '@Constants/drawDefinitionConstants';
+import {
+  DOUBLE_ELIMINATION,
+  FEED_IN_CHAMPIONSHIP,
+  MODIFIED_FEED_IN_CHAMPIONSHIP,
+} from '@Constants/drawDefinitionConstants';
 import { POLICY_TYPE_PROGRESSION } from '@Constants/policyConstants';
 
 afterEach(() => {
@@ -151,6 +155,36 @@ it.each([DOUBLE_DEFAULT, DOUBLE_WALKOVER] as const)(
     const recorder = vi.spyOn(recording, 'recordWholeCall');
     win();
     expect(recorder).not.toHaveBeenCalled();
+    expect(snapshot().record).toStrictEqual(fresh);
+  },
+);
+
+it.each([DOUBLE_DEFAULT, DOUBLE_WALKOVER] as const)(
+  'stops the position freed by clearing a %s at the open match after the BYE',
+  (status) => {
+    setClock(frozenInstant);
+    const drawId = 'd';
+    mocks.generateTournamentRecord({
+      drawProfiles: [{ drawId, drawSize: 16, drawType: MODIFIED_FEED_IN_CHAMPIONSHIP }],
+      policyDefinitions: { [POLICY_TYPE_PROGRESSION]: { doubleExitPropagateBye: true } },
+      nonRandom: 400101,
+      setState: true,
+    });
+    const enter = openingEntries(drawId, status);
+    const receiving = (roundNumber: number) =>
+      stored(findTarget({ structureName: 'Consolation', roundNumber, roundPosition: 1 }));
+    const initial = structuredClone(storedRecord());
+    for (const position of [2, 3, 4]) enter(position);
+    const fresh = snapshot().record;
+    expect(engine.setState(initial, false).success).toBe(true);
+    for (const position of [1, 2, 3, 4]) enter(position);
+    expect(receiving(2)).toMatchObject({ matchUpStatus: BYE, drawPositions: [1, 6] });
+    const recorder = vi.spyOn(recording, 'recordWholeCall');
+    enter(1, true);
+    expect(recorder).not.toHaveBeenCalled();
+    expect(receiving(1)).toMatchObject({ matchUpStatus: BYE, drawPositions: [5, 6] });
+    expect(receiving(2)).toMatchObject({ matchUpStatus: TO_BE_PLAYED, drawPositions: [1, 5] });
+    expect(receiving(3)).toMatchObject({ matchUpStatus: TO_BE_PLAYED, drawPositions: [2] });
     expect(snapshot().record).toStrictEqual(fresh);
   },
 );
