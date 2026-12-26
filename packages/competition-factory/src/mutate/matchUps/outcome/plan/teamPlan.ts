@@ -606,6 +606,10 @@ export function initialRelayLineUpOps(lineUps: OutcomeOp[], relay: OutcomeOp[]):
   );
 }
 
+type ArrivedLineUpArgs = Pick<PlanArgs, 'corrected' | 'view'> & {
+  project?: (ops: OutcomeOp[]) => Pick<OutcomeView, 'inContextDrawMatchUps'> | undefined;
+};
+
 /**
  * the line-ups a dual's own call writes through its assignments: a re-entered winner's on the next dual
  * (`winnerLineUpOps`), then the loser's where it lands (`assignedLineUpOps`). False where a dual does not side the
@@ -617,7 +621,7 @@ export function initialRelayLineUpOps(lineUps: OutcomeOp[], relay: OutcomeOp[]):
  * already in before its result was corrected.
  */
 export function arrivedLineUpOps(
-  { corrected, project, view }: PlanArgs,
+  { corrected, project, view }: ArrivedLineUpArgs,
   drawDefinition: DrawDefinition,
   ops: OutcomeOp[],
 ): OutcomeOp[] | undefined {
@@ -650,24 +654,30 @@ export function arrivedLineUpOps(
 /** A team that is still in a dual after the correction keeps the line-up stored for it there. */
 export function withKeptLineUps({ project, view }: PlanArgs, drawDefinition: DrawDefinition, ops: OutcomeOp[]) {
   if (!view.isTeam) return ops;
-  const after = project?.(ops);
-  const reached = after?.drawDefinition;
+  const { drawDefinition: reached, inContextDrawMatchUps } = project?.(ops) ?? {};
   if (!reached) return undefined;
-  const kept = (after.inContextDrawMatchUps ?? []).flatMap(({ matchUpId, sides }) =>
+  return [...ops, ...keptLineUpOps(view, drawDefinition, { drawDefinition: reached, inContextDrawMatchUps })];
+}
+
+export function keptLineUpOps(
+  view: OutcomeView,
+  drawDefinition: DrawDefinition,
+  after: { drawDefinition: DrawDefinition } & Pick<OutcomeView, 'inContextDrawMatchUps'>,
+): OutcomeOp[] {
+  return (after.inContextDrawMatchUps ?? []).flatMap(({ matchUpId, sides }) =>
     (sides ?? []).flatMap(({ participantId, sideNumber }): OutcomeOp[] => {
       if (!participantId || !sideNumber) return [];
       const before = indexed(view, matchUpId)?.sides?.find((side) => side.participantId === participantId);
       const lineUp = before && storedSide(drawDefinition, matchUpId, before.sideNumber)?.lineUp;
       if (!lineUp?.length) return [];
-      const now = storedSide(reached, matchUpId, sideNumber)?.lineUp;
+      const now = storedSide(after.drawDefinition, matchUpId, sideNumber)?.lineUp;
       if (JSON.stringify(now) === JSON.stringify(lineUp)) return [];
       return [{ op: 'setSideLineUp', announcedAs: 'updateSidLineUp', matchUpId, sideNumber, participantId, lineUp }];
     }),
   );
-  return [...ops, ...kept];
 }
 
-const storedSide = (drawDefinition: DrawDefinition, matchUpId: string, sideNumber?: number) =>
+export const storedSide = (drawDefinition: DrawDefinition, matchUpId: string, sideNumber?: number) =>
   storedDual(drawDefinition, matchUpId)?.sides?.find((side) => side.sideNumber === sideNumber);
 
 export function dualLineUpOps(
