@@ -86,11 +86,9 @@ export function relabelledAward(args: PlanArgs): OutcomeOp[] | undefined {
   )
     return;
   if (!targets.winnerMatchUpId && !targets.winnerLink) return [];
-  if (!next || !scoreless(next) || holdsReasons(next)) return;
-  if (isDoubleExit(next.matchUpStatus) || hasSourceOrigin(matches, next.matchUpId)) {
-    if (!request.matchUpStatus) return;
+  if (!next || !request.matchUpStatus || !scoreless(next) || holdsReasons(next)) return;
+  if (isDoubleExit(next.matchUpStatus) || hasSourceOrigin(matches, next.matchUpId))
     return relabelFeed(view, source, next, request.matchUpStatus, new Set());
-  }
   const previous = producedExitStatus(existing.matchUpStatus);
   const matchUpStatus = producedExitStatus(request.matchUpStatus);
   if (!matchUpStatus || !previous || next.matchUpStatus !== previous) return;
