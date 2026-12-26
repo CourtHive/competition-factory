@@ -11,7 +11,9 @@ import engine from '@Engines/syncEngine';
 import { setClock } from '@Tools/clock';
 
 import { DEFAULTED, RETIRED, TO_BE_PLAYED, WALKOVER } from '@Constants/matchUpStatusConstants';
-import { COMPASS } from '@Constants/drawDefinitionConstants';
+import { COMPASS, FIRST_MATCH_LOSER_CONSOLATION } from '@Constants/drawDefinitionConstants';
+import { CANNOT_CHANGE_OUTCOME } from '@Constants/errorConditionConstants';
+import { POLICY_TYPE_PROGRESSION } from '@Constants/policyConstants';
 import type { MatchUpOutcome } from '@Types/factoryTypes';
 
 const drawId = 'd';
@@ -20,6 +22,53 @@ afterEach(() => {
   vi.restoreAllMocks();
   setClock();
   engine.reset();
+});
+
+// 931198/5. The walkovers meet. After one becomes a played win, the
+// other still owns the award until its source is changed to a retirement.
+it('withdraws the remaining walkover and its advance on an unscored retirement with propagation omitted', () => {
+  setClock(frozenInstant);
+  mocks.generateTournamentRecord({
+    drawProfiles: [{ drawId, drawType: FIRST_MATCH_LOSER_CONSOLATION, drawSize: 8, participantsCount: 8 }],
+    nonRandom: 931199,
+    setState: true,
+  });
+  const first = (structureName: string, roundPosition: number) =>
+    findTarget({ structureName, roundNumber: 1, roundPosition });
+  const source = first('Main', 3);
+  const other = first('Main', 4);
+  const receiver = first('Consolation', 2);
+  const enter = (matchUpId: string, outcome: MatchUpOutcome, propagateExitStatus?: boolean) =>
+    engine.setMatchUpStatus({
+      policyDefinitions: { [POLICY_TYPE_PROGRESSION]: { doubleExitPropagateBye: false } },
+      ...(propagateExitStatus === undefined ? {} : { propagateExitStatus }),
+      matchUpId,
+      outcome,
+      drawId,
+    });
+  const retired = { matchUpStatus: RETIRED, winningSide: 2 } as const;
+  const exit = { matchUpStatus: WALKOVER, winningSide: 2 } as const;
+  const start = structuredClone(storedRecord());
+  expect(enter(other, { winningSide: 2 }).success).toBe(true);
+  expect(enter(source, retired).success).toBe(true);
+  const fresh = snapshot().record;
+  expect(engine.setState(start, false).success).toBe(true);
+
+  expect(enter(source, exit, true).success).toBe(true);
+  expect(enter(other, exit, true).success).toBe(true);
+  expect(enter(receiver, { matchUpStatus: WALKOVER, winningSide: 1 }, false).error).toEqual(CANNOT_CHANGE_OUTCOME);
+  expect(
+    enter(receiver, { matchUpStatus: TO_BE_PLAYED, score: { sets: [] }, clearStatusCodes: true }, false).error,
+  ).toEqual(CANNOT_CHANGE_OUTCOME);
+  expect(enter(other, { winningSide: 2 }).success).toBe(true);
+  expect(stored(receiver)).toMatchObject({ matchUpStatus: WALKOVER, winningSide: 2 });
+  const recorder = vi.spyOn(recording, 'recordWholeCall');
+  expect(enter(source, retired).success).toBe(true);
+  expect(recorder).not.toHaveBeenCalled();
+  expect(stored(receiver)).toMatchObject({ matchUpStatus: TO_BE_PLAYED, drawPositions: [5, 6] });
+  expect(stored(receiver).winningSide).toBeUndefined();
+  expect(stored(receiver).sideExitProvenance).toBeUndefined();
+  expect(snapshot().record).toStrictEqual(fresh);
 });
 
 const changes = ([WALKOVER, DEFAULTED] as const).flatMap((previous) =>
