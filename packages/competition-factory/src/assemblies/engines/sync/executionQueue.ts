@@ -1,22 +1,27 @@
 import { captureRollback, queueCannotPartlyCommit } from '@Assemblies/engines/parts/rollbackSnapshot';
+import { prepareDirective, validateDirectives } from '@Assemblies/engines/parts/directives';
 import { executeFunction, isThrownResult } from '@Assemblies/engines/parts/executeMethod';
+import { engineBoundaryObservers } from '@Assemblies/engines/parts/boundaryObservers';
+import { getQueueMethods } from '@Assemblies/engines/parts/engineMethodRegistry';
+import { getMutationStatus } from '@Assemblies/engines/parts/getMutationStatus';
+import { deleteNotices, getInvokeObserver } from '@Global/state/globalState';
 import { restoreOperation } from '@Assemblies/engines/parts/operationState';
 import { rolledBackResult } from '@Assemblies/engines/parts/rolledBack';
-import { engineBoundaryObservers } from '@Assemblies/engines/parts/boundaryObservers';
-import { ownMethod } from '@Tools/ownMethod';
-import { prepareDirective, validateDirectives } from '@Assemblies/engines/parts/directives';
-import { getQueueMethods } from '@Assemblies/engines/parts/engineMethodRegistry';
-import { deleteNotices, getInvokeObserver } from '@Global/state/globalState';
-import { getMutationStatus } from '@Assemblies/engines/parts/getMutationStatus';
 import { notifySubscribers } from '@Global/state/notifySubscribers';
 import { keepWrites } from '@Assemblies/engines/parts/keepWrites';
 import { withCallRandomSource } from '@Tools/prng';
 import { withCapturedClock } from '@Tools/clock';
+import { ownMethod } from '@Tools/ownMethod';
+import {
+  opensEngineCall,
+  settleEngineCall,
+  withCourtRowMoves,
+} from '@Mutate/matchUps/schedule/courtRows/settleCourtRows';
 
 // constants and types
-import { FactoryEngine } from '@Types/factoryTypes';
 import type { Directives } from '@Assemblies/engines/types/engineTypes';
 import { PARTIAL_COMMIT } from '@Constants/resultConstants';
+import { FactoryEngine } from '@Types/factoryTypes';
 
 let queueReentry = false;
 
@@ -38,6 +43,7 @@ export function executionQueue(engine: FactoryEngine, directives: Directives<str
   const invalid = validateDirectives(directives, methods, start);
   if (invalid) return invalid;
 
+  const outermost = opensEngineCall();
   // one instant for the whole queue, captured before any directive runs; see tools/clock.ts
   return withCapturedClock((timeStamp) => {
     // a queue of one directive that cannot partly commit takes no snapshot of the records (rollbackSnapshot.ts)
@@ -80,7 +86,10 @@ export function executionQueue(engine: FactoryEngine, directives: Directives<str
       // a refusing directive that committed part of its work. A method that threw announces nothing
       const partly = refusal[PARTIAL_COMMIT] === true;
       const ran = results.length + (partly ? 1 : 0);
+      let courtRowMoves: ReturnType<typeof settleEngineCall> = [];
       if (ran && !isThrownResult(refusal)) {
+        // the committed writes keep the court rows unshared, like a whole queue (settleCourtRows.ts)
+        courtRowMoves = settleEngineCall(outermost);
         const mutationStatus = getMutationStatus({ timeStamp });
         notifySubscribers({ directives: directives.slice(0, ran), mutationStatus, timeStamp });
         deleteNotices();
@@ -89,15 +98,17 @@ export function executionQueue(engine: FactoryEngine, directives: Directives<str
       const listed = Array.isArray(refusal.results)
         ? [...results, { ...refusal, methodName: directives[results.length].method }]
         : results;
-      return { ...refusal, rolledBack: false, results: listed };
+      return withCourtRowMoves({ ...refusal, rolledBack: false, results: listed }, courtRowMoves);
     }
 
+    // no two matchUps end the queue on one court row; the moves are written before subscribers hear of the queue
+    const courtRowMoves = settleEngineCall(outermost);
     const mutationStatus = getMutationStatus({ timeStamp }); // timeStamp reaches the record via the factory extension
     notifySubscribers({ directives, mutationStatus, timeStamp });
     deleteNotices();
 
     const success = results.every((r) => r.success);
 
-    return { success, results };
+    return withCourtRowMoves({ success, results }, courtRowMoves);
   });
 }

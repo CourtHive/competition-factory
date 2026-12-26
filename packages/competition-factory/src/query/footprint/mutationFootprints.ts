@@ -33,13 +33,24 @@ const drawScoped =
   (params) =>
     params?.drawId ? { shards: ['shell', 'draw', ...extra], drawIds: [params.drawId] } : TOURNAMENT;
 
-// court-slot double booking is checked against every matchUp of the tournament
+// A write to a matchUp's date, court or court order is settled at the end of the engine call against every matchUp on
+// that court that day, in any draw, and may move one of them (settleCourtRows.ts): the whole record is read and written
+const GRID_PLACEMENT = ['scheduledDate', 'courtId', 'courtOrder'];
+// a date-time given to a matchUp with no date dates it (scheduledTime.ts), which can put it on a court row
+const timeCarriesDate = (scheduledTime: unknown) =>
+  typeof scheduledTime === 'string' && /^\d{4}-\d{2}-\d{2}/.test(scheduledTime);
+const placesOnGrid = (schedule: unknown) =>
+  !!schedule &&
+  typeof schedule === 'object' &&
+  (GRID_PLACEMENT.some((key) => key in schedule) ||
+    timeCarriesDate((schedule as { scheduledTime?: unknown }).scheduledTime));
+
 const scheduleRule: FootprintRule = (params, context) =>
-  params?.proConflictDetection ? TOURNAMENT : drawScoped()(params, context);
+  placesOnGrid(params?.schedule) ? TOURNAMENT : drawScoped()(params, context);
 
 const scoreRule: FootprintRule = (params, context) => {
-  // a score that also schedules is checked as a schedule
-  if (params?.schedule && params?.proConflictDetection) return TOURNAMENT;
+  // a score that also schedules is settled as a schedule
+  if (placesOnGrid(params?.schedule)) return TOURNAMENT;
   // decided from the draw and the participants it references: a TEAM line given a winner is asked whether its own sides
   // hold a participant (`teamReason`, `lineValidToScore`)
   return drawScoped(['drawParticipants'])(params, context);
@@ -139,14 +150,13 @@ export const mutationFootprints: Record<string, FootprintRule> = {
 
   // scheduling: the schedule lives on the matchUp; courts and venues resolve from the shell
   addMatchUpScheduleItems: scheduleRule,
-  addMatchUpScheduledDate: drawScoped(),
-  addMatchUpScheduledTime: drawScoped(),
-  addMatchUpCourtOrder: drawScoped(),
+  // the date, the court and the court order place a matchUp on a court row: settled against the whole record
+  addMatchUpScheduledTime: (params, context) =>
+    timeCarriesDate(params?.scheduledTime) ? TOURNAMENT : drawScoped()(params, context),
   addMatchUpStartTime: drawScoped(),
   addMatchUpEndTime: drawScoped(),
   addMatchUpStopTime: drawScoped(),
   addMatchUpResumeTime: drawScoped(),
-  assignMatchUpCourt: drawScoped(),
   assignMatchUpVenue: drawScoped(),
   // officials are participants (role OFFICIAL); the conflict-of-interest gate reads their groupings
   addMatchUpOfficial: drawScoped(['participants']),

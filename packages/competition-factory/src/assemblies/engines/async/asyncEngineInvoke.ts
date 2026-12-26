@@ -1,18 +1,23 @@
-import { deleteNotices, getDevContext, getInvokeObserver, getMethods } from '@Global/state/globalState';
-import { engineBoundaryObservers } from '@Assemblies/engines/parts/boundaryObservers';
-import { ownMethod, ownRegisteredMethod } from '@Tools/ownMethod';
 import { caughtErrorResult, executeFunction, isThrownResult } from '@Assemblies/engines/parts/executeMethod';
+import { deleteNotices, getDevContext, getInvokeObserver, getMethods } from '@Global/state/globalState';
 import { cannotPartlyCommit, captureRollback } from '@Assemblies/engines/parts/rollbackSnapshot';
-import { restoreOperation } from '@Assemblies/engines/parts/operationState';
-import { rolledBackResult } from '@Assemblies/engines/parts/rolledBack';
+import { engineBoundaryObservers } from '@Assemblies/engines/parts/boundaryObservers';
 import { getMutationStatus } from '@Assemblies/engines/parts/getMutationStatus';
 import { logMethodNotFound } from '@Assemblies/engines/parts/logMethodNotFound';
+import { restoreOperation } from '@Assemblies/engines/parts/operationState';
 import { isPartialCommit } from '@Assemblies/engines/parts/partialCommit';
 import { notifySubscribersAsync } from '@Global/state/notifySubscribers';
+import { rolledBackResult } from '@Assemblies/engines/parts/rolledBack';
 import { seedCall } from '@Assemblies/engines/parts/seedRandomParam';
+import { ownMethod, ownRegisteredMethod } from '@Tools/ownMethod';
 import { isFunction, isObject, isString } from '@Tools/objects';
 import { withCallRandomSourceAsync } from '@Tools/prng';
 import { withCapturedClockAsync } from '@Tools/clock';
+import {
+  opensEngineCall,
+  settleEngineCall,
+  withCourtRowMoves,
+} from '@Mutate/matchUps/schedule/courtRows/settleCourtRows';
 
 // constants
 import { INVALID_VALUES, METHOD_NOT_FOUND } from '@Constants/errorConditionConstants';
@@ -54,6 +59,7 @@ export async function asyncEngineInvoke(engine: { [key: string]: any }, args: an
     ownMethod(args, methodName) ?? ownMethod(engine, methodName) ?? ownRegisteredMethod(getMethods(), methodName);
   if (!method) return logMethodNotFound({ methodName, params });
 
+  const outermost = opensEngineCall();
   // one instant for the whole call, captured before anything is written; see tools/clock.ts
   return withCapturedClockAsync(async (timeStamp) => {
     // a call that cannot partly commit takes no snapshot of the records (rollbackSnapshot.ts)
@@ -89,10 +95,11 @@ export async function asyncEngineInvoke(engine: { [key: string]: any }, args: an
       return rolledBackResult(result);
     }
 
-    const mutationStatus = getMutationStatus({ timeStamp }); // timeStamp reaches the record via the factory extension
-
     // a bulk call that committed some items before refusing one announces what it committed
     const committed = result?.success || isPartialCommit(result);
+    // no two matchUps end the call on one court row; the moves are written before subscribers hear of the call
+    const courtRowMoves = committed ? settleEngineCall(outermost) : [];
+    const mutationStatus = getMutationStatus({ timeStamp }); // timeStamp reaches the record via the factory extension
     const notify = committed && params?.delayNotify !== true && params?.doNotNotify !== true;
 
     if (notify)
@@ -106,6 +113,6 @@ export async function asyncEngineInvoke(engine: { [key: string]: any }, args: an
     getInvokeObserver()?.({ phase: 'after', methodName, engineType: 'async', params, result });
 
     // a requested rollback that restored nothing says so
-    return captured && result?.error ? { ...result, rolledBack: false } : result;
+    return withCourtRowMoves(captured && result?.error ? { ...result, rolledBack: false } : result, courtRowMoves);
   });
 }

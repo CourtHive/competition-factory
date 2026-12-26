@@ -11,7 +11,6 @@ import { addMatchUpTimeOrder, TIME_ORDER_INVALID, validTimeOrder } from './timeO
 import { assignMatchUpCourt } from '@Mutate/matchUps/schedule/assignMatchUpCourt';
 import { assignMatchUpVenue } from '@Mutate/matchUps/schedule/assignMatchUpVenue';
 import { addMatchUpTimeItem } from '@Mutate/timeItems/matchUps/matchUpTimeItems';
-import { allTournamentMatchUps } from '@Query/matchUps/getAllTournamentMatchUps';
 import { getMatchUpDependencies } from '@Query/matchUps/getMatchUpDependencies';
 import { recordedOrderRefusal } from '@Query/matchUps/scheduling/recordedOrder';
 import { modifyMatchUpNotice } from '@Mutate/notifications/drawNotifications';
@@ -46,15 +45,6 @@ import {
 } from '@Mutate/matchUps/schedule/scheduledTime';
 
 // constants and types
-import {
-  AddScheduleAttributeArgs,
-  PolicyDefinitions,
-  ResultType,
-  ResultWarning,
-  TournamentRecords,
-  MatchUpDependencies,
-  MatchUpScheduleRequest,
-} from '@Types/factoryTypes';
 import { DrawDefinition, Event, MatchUp, MatchUpScheduleItems, Tournament } from '@Types/tournamentTypes';
 import { OFFICIAL_CONFLICT_OF_INTEREST } from '@Constants/officiatingConstants';
 import { POLICY_TYPE_OFFICIATING_CONFLICT } from '@Constants/policyConstants';
@@ -66,7 +56,15 @@ import { OFFICIAL } from '@Constants/participantRoles';
 import { SUCCESS } from '@Constants/resultConstants';
 import { GroupedMatchUp } from '@Types/hydrated';
 import {
-  SCHEDULE_CONFLICT_DOUBLE_BOOKING,
+  AddScheduleAttributeArgs,
+  PolicyDefinitions,
+  ResultType,
+  ResultWarning,
+  TournamentRecords,
+  MatchUpDependencies,
+  MatchUpScheduleRequest,
+} from '@Types/factoryTypes';
+import {
   SCHEDULE_LOCKED,
   MISSING_MATCHUP_ID,
   INVALID_RESUME_TIME,
@@ -261,7 +259,6 @@ function applyScheduleTiming({
 function applyScheduleAssignments({
   workingMatchUp,
   deferVenueCopy,
-  proConflictDetection,
   removePriorValues,
   tournamentRecords,
   tournamentRecord,
@@ -279,7 +276,8 @@ function applyScheduleAssignments({
   matchUp,
   stack,
 }: ScheduleWrite &
-  Pick<AddMatchUpScheduleItemsArgs, 'tournamentRecords'> & { proConflictDetection: boolean } & Pick<
+  Pick<AddMatchUpScheduleItemsArgs, 'tournamentRecords'> &
+  Pick<
     MatchUpScheduleRequest,
     | 'homeParticipantId'
     | 'timeModifiers'
@@ -303,17 +301,6 @@ function applyScheduleAssignments({
     });
     if (result?.error) return decorateResult({ result, stack, context: { courtIds } });
   }
-
-  const conflictResult = checkScheduleConflicts({
-    proConflictDetection,
-    tournamentRecord,
-    scheduledDate,
-    courtOrder,
-    matchUpId,
-    courtId,
-    stack,
-  });
-  if (conflictResult) return conflictResult;
 
   // A court is ASSIGNED for a day, so an assignment needs the date. A CLEAR needs no day: without this it was silently
   // skipped while the venue and court order (applied unconditionally below) were cleared, leaving a matchUp with a court
@@ -638,6 +625,10 @@ type AddMatchUpScheduleItemsArgs = {
   inContextMatchUps?: GroupedMatchUp[];
   drawMatchUps?: MatchUp[];
   overrideScheduleLock?: boolean;
+  /**
+   * @deprecated Ignored. A write to a court row another matchUp holds is not refused: at the end of the engine call the
+   * write moves to the first free row after it (settleCourtRows.ts), and the move is reported as `courtRowMoves`.
+   */
   proConflictDetection?: boolean;
   drawDefinition: DrawDefinition;
   errorOnUnknownAttributes?: boolean;
@@ -706,7 +697,6 @@ export function planScheduleItems(params: AddMatchUpScheduleItemsArgs): Schedule
   let { matchUpDependencies, inContextMatchUps } = params;
   const {
     errorOnUnknownAttributes = false,
-    proConflictDetection = false,
     errorOnAnachronism = false,
     checkChronology = true,
     playedOrderChecked,
@@ -865,7 +855,6 @@ export function planScheduleItems(params: AddMatchUpScheduleItemsArgs): Schedule
   const assignmentResult = applyScheduleAssignments({
     workingMatchUp,
     deferVenueCopy,
-    proConflictDetection,
     removePriorValues,
     tournamentRecords,
     tournamentRecord,
@@ -1154,60 +1143,6 @@ function checkTournamentDate({ tournamentRecord, date }: { tournamentRecord?: To
     if (scheduleTime < start || scheduleTime > end)
       return { error: INVALID_DATE, info: 'scheduledDate must be within tournament start and end dates' };
   }
-  return undefined;
-}
-
-function checkScheduleConflicts({
-  proConflictDetection,
-  tournamentRecord,
-  scheduledDate,
-  courtOrder,
-  matchUpId,
-  courtId,
-  stack,
-}: {
-  proConflictDetection: boolean;
-  tournamentRecord: Tournament;
-  scheduledDate?: string;
-  courtOrder?: MatchUpScheduleRequest['courtOrder'];
-  matchUpId: string;
-  courtId?: string;
-  stack: string;
-}) {
-  if (
-    !proConflictDetection ||
-    courtId === undefined ||
-    scheduledDate === undefined ||
-    courtOrder === undefined ||
-    !isConvertableInteger(courtOrder)
-  ) {
-    return undefined;
-  }
-
-  const targetCourtOrder = ensureInt(courtOrder);
-  const allMatchUps = allTournamentMatchUps({ tournamentRecord })?.matchUps ?? [];
-
-  const conflictingMatchUp = allMatchUps.find((m) => {
-    if (m.matchUpId === matchUpId) return false;
-    const matchUpCourtOrder = m.schedule?.courtOrder ? ensureInt(m.schedule.courtOrder) : undefined;
-    return (
-      m.schedule?.courtId === courtId &&
-      matchUpCourtOrder === targetCourtOrder &&
-      m.schedule?.scheduledDate === scheduledDate
-    );
-  });
-
-  if (conflictingMatchUp) {
-    return decorateResult({
-      result: {
-        error: SCHEDULE_CONFLICT_DOUBLE_BOOKING,
-        info: `Court slot already occupied by matchUp ${conflictingMatchUp.matchUpId}`,
-      },
-      stack,
-      context: { courtId, courtOrder, scheduledDate },
-    });
-  }
-
   return undefined;
 }
 

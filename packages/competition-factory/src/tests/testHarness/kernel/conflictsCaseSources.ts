@@ -1,3 +1,10 @@
+import { POLICY_SCHEDULING_DEFAULT } from '@Fixtures/policies/POLICY_SCHEDULING_DEFAULT';
+import { conflictsViewOf, conflictsViewV1, overTheWire } from './kernel';
+import { storeCourtRow } from '@Tests/helpers/storeCourtRow';
+import tournamentEngine from '@Engines/syncEngine';
+import mocksEngine from '@Assemblies/engines/mock';
+import { setRandomSource } from '@Tools/prng';
+import { setClock } from '@Tools/clock';
 import {
   buildConflictsView,
   checkConflicts,
@@ -5,12 +12,6 @@ import {
   conflictsViewFromData,
   ConflictsResult,
 } from '@Mutate/matchUps/schedule/pipeline/gridConflicts';
-import { POLICY_SCHEDULING_DEFAULT } from '@Fixtures/policies/POLICY_SCHEDULING_DEFAULT';
-import tournamentEngine from '@Engines/syncEngine';
-import mocksEngine from '@Assemblies/engines/mock';
-import { conflictsViewOf, conflictsViewV1, overTheWire } from './kernel';
-import { setRandomSource } from '@Tools/prng';
-import { setClock } from '@Tools/clock';
 
 // constants and types
 import { IN_PROGRESS } from '@Constants/matchUpStatusConstants';
@@ -179,7 +180,10 @@ export const conflictsCaseSources: Source[] = [
     note: 'Both semifinals on court 1, order 1: a double booking, a CONFLICT on each.',
     build: (ids) => {
       tournament([{ drawSize: 4 }]);
-      place({ 'R1.1': { court: 1, order: 1 }, 'R1.2': { court: 1, order: 1 } }, ids());
+      const labelled = ids();
+      place({ 'R1.1': { court: 1, order: 1 }, 'R1.2': { court: 1, order: 2 } }, labelled);
+      // a record that already holds the row twice: the engine moves a write to a held row, so it is stored directly
+      storeCourtRow(labelled['R1.2'], { scheduledDate: DAY, courtId: labelled.C1, venueId: VENUE, courtOrder: 1 });
     },
     claims: (issues, ids) =>
       expectEqual(

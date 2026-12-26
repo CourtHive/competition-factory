@@ -1,3 +1,4 @@
+import { storeCourtRow } from '@Tests/helpers/storeCourtRow';
 /**
  * Coverage tests for proConflicts.ts — targets uncovered lines:
  *   - ~281-282: insufficient gap (SCHEDULE_ISSUE) between non-adjacent source matchUps
@@ -150,17 +151,9 @@ describe('proConflicts coverage — participant and court conflicts', () => {
 
     const targetCourtId = match1.schedule.courtId;
     const targetRow = match1.schedule.courtOrder;
-    const drawId = match2.drawId;
 
-    // Force double booking by disabling conflict detection
-    result = tournamentEngine.addMatchUpScheduleItems({
-      matchUpId: match2.matchUpId,
-      drawId,
-      schedule: { courtId: targetCourtId, courtOrder: targetRow, scheduledDate: startDate },
-      removePriorValues: true,
-      proConflictDetection: false,
-    });
-    expect(result.success).toEqual(true);
+    // a record that already shares a row: the engine moves a write to a held row, so the row is stored directly
+    storeCourtRow(match2.matchUpId, { courtId: targetCourtId, courtOrder: targetRow, scheduledDate: startDate });
 
     ({ matchUps } = tournamentEngine.allCompetitionMatchUps({
       matchUpFilters: { scheduledDate: startDate },

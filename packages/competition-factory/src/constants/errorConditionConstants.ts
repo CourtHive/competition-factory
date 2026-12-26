@@ -134,6 +134,10 @@ export const MATCHUPS_COMPLETED_OUTSIDE_DATES = {
   message: 'Completed matchUps were played outside the new tournament dates',
   code: 'ERR_MATCHUPS_COMPLETED_OUTSIDE_DATES' as const,
 } satisfies ErrorType;
+/**
+ * @deprecated No longer returned. A write to a court row another matchUp holds moves to the first free row after it at
+ * the end of the engine call, reported as `courtRowMoves`. Removal is listed for 9.0.
+ */
 export const SCHEDULE_CONFLICT_DOUBLE_BOOKING = {
   message: 'Schedule conflict: court slot already occupied',
   code: 'ERR_SCHEDULE_CONFLICT_DOUBLE_BOOKING' as const,

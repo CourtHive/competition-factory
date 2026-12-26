@@ -1,3 +1,4 @@
+import { storeCourtRow } from '@Tests/helpers/storeCourtRow';
 /**
  * Coverage tests for proConflicts.ts — targets specific uncovered lines:
  *   - Lines 281-282: insufficient gap (SCHEDULE_ISSUE) when sourceDistance > 1
@@ -367,21 +368,13 @@ describe('proConflicts coverage — court double booking with courtOrder', () =>
 
     const targetCourtId = match1.schedule.courtId;
     const targetRow = match1.schedule.courtOrder;
-    const drawId = match2.drawId;
 
-    // Force double booking by disabling proConflictDetection
-    let result: any = tournamentEngine.addMatchUpScheduleItems({
-      matchUpId: match2.matchUpId,
-      drawId,
-      schedule: { courtId: targetCourtId, courtOrder: targetRow, scheduledDate: startDate },
-      removePriorValues: true,
-      proConflictDetection: false,
-    });
-    expect(result.success).toEqual(true);
+    // a record that already shares a row: the engine moves a write to a held row, so the row is stored directly
+    storeCourtRow(match2.matchUpId, { courtId: targetCourtId, courtOrder: targetRow, scheduledDate: startDate });
 
     matchUps = refetchMatchUps();
 
-    result = tournamentEngine.proConflicts({ matchUps });
+    let result: any = tournamentEngine.proConflicts({ matchUps });
     let allIssues = Object.values(result.rowIssues).flat() as any[];
     const doubleBookings = allIssues.filter((issue: any) => issue.issueType === CONFLICT_COURT_DOUBLE_BOOKING);
     expect(doubleBookings.length).toBeGreaterThan(0);

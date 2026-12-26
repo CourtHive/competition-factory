@@ -13,7 +13,7 @@
  * - `participants`      every participant.
  * - `tournament`        the whole record.
  *
- * A footprint is a function of the method AND its params: `entryStatus`, `proConflictDetection`, and a `drawId`
+ * A footprint is a function of the method AND its params: `entryStatus`, a schedule's grid placement, and a `drawId`
  * versus an `eventId` move one method between draw, event and tournament scope. A method with no entry here is the
  * whole record, so the map grows one method at a time and an unknown method is never under-loaded: a missing entry
  * costs speed, never a wrong answer.

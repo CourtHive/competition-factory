@@ -4,7 +4,6 @@ import { expect, it, describe } from 'vitest';
 
 // constants
 import { ROUND_ROBIN_WITH_PLAYOFF, PLAY_OFF } from '@Constants/drawDefinitionConstants';
-import { SCHEDULE_CONFLICT_DOUBLE_BOOKING } from '@Constants/errorConditionConstants';
 import { DOUBLES, SINGLES } from '@Constants/eventConstants';
 import { INDIVIDUAL } from '@Constants/participantConstants';
 import {
@@ -339,124 +338,56 @@ describe('proConflicts - Comprehensive Conflict Detection', () => {
     expect(conflictsResult.rowIssues).toBeDefined();
   });
 
-  it.each([
-    { proConflictDetection: true, expectation: true },
-    { proConflictDetection: false, expectation: false },
-  ])(
-    'prevents double booking of same court slot (courtId, courtOrder, scheduledDate)',
-    ({ proConflictDetection, expectation }) => {
-      // Create tournament with singles draw
+  // CA 2026-12-26: a write to a held court row is never refused. It moves to the first free row after it at the end of
+  // the engine call, whether or not proConflictDetection is set (it no longer changes the outcome)
+  it.each([{ proConflictDetection: true }, { proConflictDetection: false }])(
+    'moves a write to a held court slot to the next free row (proConflictDetection: $proConflictDetection)',
+    ({ proConflictDetection }) => {
       const { tournamentRecord } = mocksEngine.generateTournamentRecord({
-        venueProfiles: [
-          {
-            venueName: 'Test Venue',
-            venueAbbreviation: 'TV',
-            idPrefix: 'court',
-            courtsCount: 5,
-          },
-        ],
-        drawProfiles: [
-          {
-            eventType: SINGLES,
-            idPrefix: 'singles',
-            drawSize: 16,
-          },
-        ],
+        venueProfiles: [{ venueName: 'Test Venue', venueAbbreviation: 'TV', idPrefix: 'court', courtsCount: 5 }],
+        drawProfiles: [{ eventType: SINGLES, idPrefix: 'singles', drawSize: 16 }],
         startDate,
         endDate,
       });
 
-      let result = tournamentEngine.setState(tournamentRecord);
+      let result: any = tournamentEngine.setState(tournamentRecord);
       expect(result.success).toEqual(true);
 
-      // Get all matchUps
-      const { matchUps } = tournamentEngine.allCompetitionMatchUps({
-        nextMatchUps: true,
-        inContext: true,
-      });
-
-      expect(matchUps.length).toBeGreaterThan(2);
-
-      // Get first two matchUps from the draw
-      const firstMatchUp = matchUps[0];
-      const secondMatchUp = matchUps[1];
+      const { matchUps } = tournamentEngine.allCompetitionMatchUps({ inContext: true });
+      const [firstMatchUp, secondMatchUp] = matchUps;
       const drawId = firstMatchUp.drawId;
+      const courtId = tournamentEngine.getCourts().courts[0].courtId;
+      const slot = { courtId, courtOrder: 1, scheduledDate: startDate };
 
-      expect(firstMatchUp.matchUpId).not.toEqual(secondMatchUp.matchUpId);
-
-      // Get a court from the venue
-      const { courts } = tournamentEngine.getCourts();
-      expect(courts.length).toBeGreaterThan(0);
-
-      const targetCourtId = courts[0].courtId;
-      const targetCourtOrder = 1;
-      const targetScheduledDate = startDate;
-
-      // Schedule first matchUp to specific court slot
       result = tournamentEngine.addMatchUpScheduleItems({
         matchUpId: firstMatchUp.matchUpId,
-        drawId,
-        schedule: {
-          courtId: targetCourtId,
-          courtOrder: targetCourtOrder,
-          scheduledDate: targetScheduledDate,
-        },
         removePriorValues: true,
+        schedule: slot,
+        drawId,
       });
       expect(result.success).toEqual(true);
+      expect(result.courtRowMoves).toBeUndefined();
 
-      // Attempt to schedule second matchUp to the same court slot - should fail
       result = tournamentEngine.addMatchUpScheduleItems({
         matchUpId: secondMatchUp.matchUpId,
-        proConflictDetection,
-        drawId,
-        schedule: {
-          courtId: targetCourtId,
-          courtOrder: targetCourtOrder,
-          scheduledDate: targetScheduledDate,
-        },
         removePriorValues: true,
+        proConflictDetection,
+        schedule: slot,
+        drawId,
       });
+      expect(result.error).toBeUndefined();
+      expect(result.success).toEqual(true);
+      expect(result.courtRowMoves).toEqual([
+        { matchUpId: secondMatchUp.matchUpId, courtId, scheduledDate: startDate, from: 1, to: 2 },
+      ]);
 
-      // Should return error for double booking
-      if (expectation) {
-        expect(result.error).toEqual(SCHEDULE_CONFLICT_DOUBLE_BOOKING);
-        expect(result.success).toBeUndefined();
-      }
-
-      // Verify that only the first matchUp was scheduled to that slot
-      const { matchUps: scheduledMatchUps } = tournamentEngine.allCompetitionMatchUps({
-        matchUpFilters: { scheduledDate: targetScheduledDate },
-        nextMatchUps: true,
-        inContext: true,
-      });
-
-      const matchUpsInTargetSlot = scheduledMatchUps.filter(
-        (m) =>
-          m.schedule?.courtId === targetCourtId &&
-          m.schedule?.courtOrder === targetCourtOrder &&
-          m.schedule?.scheduledDate === targetScheduledDate,
+      const orders = Object.fromEntries(
+        tournamentEngine
+          .allCompetitionMatchUps({ inContext: true })
+          .matchUps.filter((m) => m.schedule?.courtId === courtId)
+          .map((m) => [m.matchUpId, m.schedule.courtOrder]),
       );
-
-      if (expectation) {
-        // Should only have one matchUp in this slot
-        expect(matchUpsInTargetSlot.length).toEqual(1);
-        expect(matchUpsInTargetSlot[0].matchUpId).toEqual(firstMatchUp.matchUpId);
-
-        // Verify that scheduling to a different court slot works
-        const differentCourtId = courts[1].courtId;
-        result = tournamentEngine.addMatchUpScheduleItems({
-          matchUpId: secondMatchUp.matchUpId,
-          drawId,
-          schedule: {
-            courtId: differentCourtId,
-            courtOrder: targetCourtOrder,
-            scheduledDate: targetScheduledDate,
-          },
-          removePriorValues: true,
-        });
-        expect(result.success).toEqual(true);
-      }
+      expect(orders).toEqual({ [firstMatchUp.matchUpId]: 1, [secondMatchUp.matchUpId]: 2 });
     },
   );
 

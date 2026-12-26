@@ -1,12 +1,13 @@
 import { storePlacement } from '@Tests/helpers/storedPlacement';
-import { describe, expect, it } from 'vitest';
+import { storeCourtRow } from '@Tests/helpers/storeCourtRow';
 import mocksEngine from '@Assemblies/engines/mock';
 import tournamentEngine from '@Engines/syncEngine';
+import { describe, expect, it } from 'vitest';
 
 // constants
 import { CONFLICT_BYE_SCHEDULED, CONFLICT_COURT_DOUBLE_BOOKING, SCHEDULE_WARNING } from '@Constants/scheduleConstants';
-import { MATCHUP_HAS_SCHEDULING } from '@Constants/errorConditionConstants';
 import { LEGACY, NATIVE, type SchemaWriteMode } from '@Constants/schemaWriteModeConstants';
+import { MATCHUP_HAS_SCHEDULING } from '@Constants/errorConditionConstants';
 import { BYE } from '@Constants/matchUpStatusConstants';
 
 /**
@@ -252,9 +253,16 @@ describe('a court-holding BYE is visible and flagged, not hidden', () => {
       drawId,
     });
 
-    // The operator can now SEE the BYE on Court 12 — but if they place over it anyway,
-    // the double booking is real and must win the annotation.
-    place(drawId, other.matchUpId, courts[0], 1);
+    // The operator can now SEE the BYE on Court 12. A record that shares its row anyway (the engine would move a write
+    // to the next free row, so the row is stored directly) holds a real double booking, which must win the annotation.
+    const [court] = courts;
+    storeCourtRow(other.matchUpId, {
+      scheduledDate: START_DATE,
+      courtId: court.courtId,
+      venueId: court.venueId,
+      scheduledTime: '07:45',
+      courtOrder: 1,
+    });
 
     expect(issuesOfType(CONFLICT_COURT_DOUBLE_BOOKING).length).toBeGreaterThan(0);
     expect(issuesOfType(CONFLICT_BYE_SCHEDULED)).toEqual([]);

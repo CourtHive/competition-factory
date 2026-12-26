@@ -1,3 +1,4 @@
+import { noteCourtRowWrite } from '@Mutate/matchUps/schedule/courtRows/courtRowLedger';
 import { decorateResult } from '@Functions/global/decorateResult';
 
 // constants
@@ -64,6 +65,8 @@ export function setFirstClassOrTimeItem(params?: SetFirstClassOrTimeItemArgs): {
 
   const { element, scheduleObject = 'schedule', attribute, itemType, value } = params as SetFirstClassOrTimeItemArgs;
 
+  // a court row written is settled at the end of the engine call (settleCourtRows.ts)
+  noteCourtRowWrite(element, scheduleObject, attribute);
   writeNativeFirstClass(element, scheduleObject, attribute, value);
   stripTimeItemsByType(element, itemType);
   return { ...SUCCESS };

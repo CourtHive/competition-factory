@@ -14,6 +14,11 @@ import { getFactoryBackend } from '@Global/state/factoryBackend';
 import { isFunction, isObject, isString } from '@Tools/objects';
 import { withCallRandomSource } from '@Tools/prng';
 import { withCapturedClock } from '@Tools/clock';
+import {
+  opensEngineCall,
+  settleEngineCall,
+  withCourtRowMoves,
+} from '@Mutate/matchUps/schedule/courtRows/settleCourtRows';
 
 // constants
 import { INVALID_VALUES, METHOD_NOT_FOUND } from '@Constants/errorConditionConstants';
@@ -57,6 +62,7 @@ export function engineInvoke(engine: { [key: string]: any }, args: any) {
     ownMethod(args, methodName) ?? ownMethod(engine, methodName) ?? ownRegisteredMethod(getMethods(), methodName);
   if (!method) return logMethodNotFound({ methodName, params });
 
+  const outermost = opensEngineCall();
   // one instant for the whole call, captured before anything is written; see tools/clock.ts
   return withCapturedClock((timeStamp) => {
     // a call that cannot partly commit takes no snapshot of the records (rollbackSnapshot.ts)
@@ -92,10 +98,11 @@ export function engineInvoke(engine: { [key: string]: any }, args: any) {
       return rolledBackResult(result);
     }
 
-    const mutationStatus = getMutationStatus({ timeStamp }); // timeStamp reaches the record via the factory extension
-
     // a bulk call that committed some items before refusing one announces what it committed
     const committed = result?.success || isPartialCommit(result);
+    // no two matchUps end the call on one court row; the moves are written before subscribers hear of the call
+    const courtRowMoves = committed ? settleEngineCall(outermost) : [];
+    const mutationStatus = getMutationStatus({ timeStamp }); // timeStamp reaches the record via the factory extension
     const notify = committed && params?.delayNotify !== true && params?.doNotNotify !== true;
     if (notify)
       notifySubscribers({
@@ -108,6 +115,6 @@ export function engineInvoke(engine: { [key: string]: any }, args: any) {
     getInvokeObserver()?.({ phase: 'after', methodName, engineType: 'sync', params, result });
 
     // a requested rollback that restored nothing says so
-    return captured && result?.error ? { ...result, rolledBack: false } : result;
+    return withCourtRowMoves(captured && result?.error ? { ...result, rolledBack: false } : result, courtRowMoves);
   });
 }

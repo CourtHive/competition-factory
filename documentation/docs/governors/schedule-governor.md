@@ -1861,10 +1861,18 @@ engine.addMatchUpScheduleItems({
   errorOnAnachronism: false, // optional boolean — return error on chronological violations
   plannedOrder: true, // optional boolean — default true; false: only a played matchUp orders (see Schedule order below)
   errorOnUnknownAttributes: false, // optional boolean — error instead of warning on attributes that will not be written
-  proConflictDetection: false, // optional boolean — detect pro scheduling conflicts
+  proConflictDetection: false, // deprecated, ignored: a held court row moves the write (see below)
   disableNotice: false, // optional boolean — suppress modification notices
 });
 ```
+
+### A held court row moves the write
+
+A write that places the matchUp on a court row another matchUp holds, or a grid booking blocks, is not refused. At the
+end of the engine call it moves to the first free row after the one asked for. The result reports the move as
+`courtRowMoves: [{ matchUpId, courtId, scheduledDate, from, to }]`. Rows are judged on the call's end state, so two
+writes in one `executionQueue` that trade rows move nothing. See
+[A held court row moves the write](../concepts/pro-scheduling.md#a-held-court-row-moves-the-write).
 
 ### A day the event does not play is warned, never refused
 

@@ -25,7 +25,6 @@ import {
   MISSING_VALUE,
   NO_VALID_DATES,
   PARTICIPANT_NOT_FOUND,
-  SCHEDULE_CONFLICT_DOUBLE_BOOKING,
   INVALID_TIME,
   MISSING_DRAW_DEFINITION,
   MISSING_TOURNAMENT_RECORD,
@@ -1379,7 +1378,8 @@ describe('matchUpScheduleChange coverage', () => {
 
 // ===== proConflictDetection =====
 describe('proConflictDetection in addMatchUpScheduleItems', () => {
-  it('detects double-booking when proConflictDetection is true', () => {
+  // CA 2026-12-26: a held court row is never refused; the flag no longer changes the outcome
+  it('moves a write to a held court row to the next free row when proConflictDetection is true', () => {
     const { matchUps, drawId, startDate, courtId } = setupTournament();
 
     tournamentEngine.addMatchUpScheduleItems({
@@ -1394,7 +1394,10 @@ describe('proConflictDetection in addMatchUpScheduleItems', () => {
       schedule: { scheduledDate: startDate, scheduledTime: '10:00', courtId, courtOrder: 1 },
       proConflictDetection: true,
     });
-    expect(result.error).toEqual(SCHEDULE_CONFLICT_DOUBLE_BOOKING);
+    expect(result.success).toEqual(true);
+    expect(result.courtRowMoves).toEqual([
+      { matchUpId: matchUps[1].matchUpId, courtId, scheduledDate: startDate, from: 1, to: 2 },
+    ]);
   });
 });
 

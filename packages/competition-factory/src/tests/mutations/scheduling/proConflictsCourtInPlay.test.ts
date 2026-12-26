@@ -1,10 +1,11 @@
+import { storeCourtRow } from '@Tests/helpers/storeCourtRow';
 import tournamentEngine from '@Engines/syncEngine';
 import mocksEngine from '@Assemblies/engines/mock';
 import { describe, expect, it } from 'vitest';
 
 // constants
-import { COMPLETED, IN_PROGRESS, INCOMPLETE, SUSPENDED, TO_BE_PLAYED } from '@Constants/matchUpStatusConstants';
 import { CONFLICT_COURT_DOUBLE_BOOKING, CONFLICT_COURT_IN_PLAY, SCHEDULE_CONFLICT } from '@Constants/scheduleConstants';
+import { COMPLETED, IN_PROGRESS, INCOMPLETE, SUSPENDED, TO_BE_PLAYED } from '@Constants/matchUpStatusConstants';
 
 /**
  * A court plays one matchUp at a time: two or more LIVE matchUps on one court and date are a
@@ -68,7 +69,11 @@ function setup() {
     return (roundPosition: number) => issues.find((issue) => issue.matchUpId === idOf(roundPosition));
   };
 
-  return { idOf, setLive, hydrated, issuesOf, place };
+  // a record that already shares a row: the engine moves a write to a held row, so the row is stored directly
+  const storeRow = (roundPosition: number, court: number, row: number) =>
+    storeCourtRow(idOf(roundPosition), { venueId, courtId: courtIds[court - 1], courtOrder: row, scheduledDate: DATE });
+
+  return { idOf, setLive, hydrated, issuesOf, place, storeRow };
 }
 
 describe('proConflicts: two live matchUps on one court', () => {
@@ -124,8 +129,8 @@ describe('proConflicts: two live matchUps on one court', () => {
   });
 
   it('stands in front of a row double booking on the same court', () => {
-    const { idOf, setLive, hydrated, issuesOf, place } = setup();
-    place(2, 1, 1); // R1 #2 onto court 1, row 1, beside R1 #1
+    const { idOf, setLive, hydrated, issuesOf, storeRow } = setup();
+    storeRow(2, 1, 1); // R1 #2 onto court 1, row 1, beside R1 #1
     setLive(1);
     setLive(2);
     const issueOf = issuesOf(hydrated());

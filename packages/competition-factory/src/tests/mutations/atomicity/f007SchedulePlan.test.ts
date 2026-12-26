@@ -1,12 +1,12 @@
-import { expectRefusalLeavesRecord } from './refusalGate';
 import asyncGlobalState from '@Server/providers/factory/engines/asyncGlobalState';
 import { setSchemaWriteMode, setStateProvider } from '@Global/state/globalState';
 import { captureNotices } from '../notifications/noticeConformance/harness';
 import syncGlobalState from '@Global/state/syncGlobalState';
-import { describe, expect, it } from 'vitest';
+import { expectRefusalLeavesRecord } from './refusalGate';
 import mocksEngine from '@Assemblies/engines/mock';
 import tournamentEngine from '@Engines/syncEngine';
 import asyncEngine from '@Engines/asyncEngine';
+import { describe, expect, it } from 'vitest';
 
 // constants
 import { ADD_VENUE, MODIFY_DRAW_DEFINITION, MODIFY_MATCHUP, MUTATIONS } from '@Constants/topicConstants';
@@ -65,7 +65,6 @@ const lateRefusals = () => {
     call({ venueId: 'v1', courtOrder: 2, startTime: '10:15', endTime: '10:00' }, INVALID_END_TIME.code),
     call({ courtId: 'c-2', courtAnnotation: 'show', timeModifiers: 'NB' }, INVALID_VALUES.code),
     call({ courtOrder: 4, venueId: 'nowhere' }, VENUE_NOT_FOUND.code),
-    call({ courtId: 'c-1', courtOrder: 1 }, 'ERR_SCHEDULE_CONFLICT_DOUBLE_BOOKING', { proConflictDetection: true }),
     {
       directive: {
         method: 'addMatchUpScheduleItems',

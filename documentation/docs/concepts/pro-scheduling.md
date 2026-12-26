@@ -490,84 +490,47 @@ if (validation.conflicts.length > 0) {
 
 ## Conflict Detection and Prevention
 
-### Double Booking Prevention
+### A held court row moves the write
 
-When manually scheduling matchUps to specific court slots, the system can automatically prevent double-booking conflicts. This validation ensures that no two matchUps are assigned to the same `{ courtId, courtOrder, scheduledDate }` combination.
-
-#### How It Works
-
-Detection is off unless asked for: when calling `addMatchUpScheduleItems()` with `proConflictDetection: true`, the
-system:
-
-1. Checks all existing matchUps in the tournament
-2. Identifies any matchUp already scheduled to the target court slot
-3. Returns an error if a conflict is detected
-4. Allows the operation if the slot is available
+No two matchUps share a court row: the same `{ courtId, courtOrder, scheduledDate }`. A row that a grid booking blocks
+is held too. A schedule write that places a matchUp on a held row is never refused. At the end of the engine call (one
+method, or a whole `executionQueue`), the write moves to the first free row after the one it asked for. A row is
+free when no matchUp holds it and no grid booking blocks it.
 
 ```ts
-const [booked, other] = matchUps
+const [held, other] = matchUps
   .filter((m) => m.drawId === drawId && m.matchUpStatus === 'TO_BE_PLAYED')
   .map(({ matchUpId }) => matchUpId);
 const slot = { courtId, courtOrder: 2, scheduledDate: startDate };
 
-// the slot is taken
-engine.addMatchUpScheduleItems({ matchUpId: booked, drawId, schedule: slot });
+engine.addMatchUpScheduleItems({ matchUpId: held, drawId, schedule: slot });
 
-// Attempt to schedule another matchUp to the same slot
-const result = engine.addMatchUpScheduleItems({
-  matchUpId: other,
-  drawId,
-  schedule: slot,
-  proConflictDetection: true, // validate no conflicts (off by default)
-});
-// result.error -> SCHEDULE_CONFLICT_DOUBLE_BOOKING
-
-// Handle double booking error
-if (result.error?.code === 'ERR_SCHEDULE_CONFLICT_DOUBLE_BOOKING') {
-  console.error('Court slot already occupied');
-  // Suggest alternative: different court or different time
-}
+// row 2 is held: the second matchUp goes to row 3, the first free row after it
+const result = engine.addMatchUpScheduleItems({ matchUpId: other, drawId, schedule: slot });
+// result.success -> true
+// result.courtRowMoves -> [{ matchUpId: other, courtId, scheduledDate: startDate, from: 2, to: 3 }]
 ```
 
-#### Performance Considerations
+#### How it works
 
-For large tournaments (1000+ matchUps), conflict detection adds processing overhead by querying all tournament matchUps. It is off by default; leave it off when:
+- **Judged on the end state.** Rows are compared when the engine call ends, so writes in one queue that trade two
+  matchUps' rows end traded, with no move.
+- **Who keeps the row.** If several matchUps hold a row at the end of a call, one keeps it. The matchUp that held the
+  row before the call keeps it. Otherwise it goes to the first one written in the call. Every other matchUp moves to the
+  first free row after it, in the order they were written, and no two of them land on one row.
+- **Any draw, any status.** A matchUp of another draw on the same court holds its row, and so does a completed one. A
+  schedule write that names a date, court or court order needs the whole tournament record: its
+  [footprint](../tools/tools-api.md) is the whole record.
+- **Reported and announced.** Each move is written as the matchUp's new `courtOrder`, with its `MODIFY_MATCHUP` notice,
+  before subscribers hear of the call. The result lists the moves as `courtRowMoves`
+  (`{ matchUpId, courtId, scheduledDate, from, to }`). The list is absent when nothing moved.
+- **Deterministic.** The same calls on the same records always make the same moves, so a client that replays a server's
+  calls ends with the same grid.
+- **Only rows a call wrote.** A row is settled only when a write in the call placed a matchUp on it. A `validateOnly`
+  call, or a refused call that rolls back, moves nothing.
 
-- **Client-side validation exists**: UI already prevents conflicts before submission
-- **Bulk operations**: Scheduling hundreds of matchUps at once
-- **Multi-user environments**: Optimistic UI updates with server-side rollback
-- **Automated scheduling**: Using algorithms that guarantee no conflicts
-
-```ts
-// your assignments: one court order per matchUp, each to its own slot
-const matchAssignments = matchUps
-  .filter((m) => m.drawId === drawId && m.roundNumber === 1)
-  .map(({ matchUpId }, index) => ({
-    matchUpId,
-    schedule: { courtId, courtOrder: index + 1, scheduledDate: startDate },
-  }));
-
-// High-performance bulk scheduling
-matchAssignments.forEach(({ matchUpId, schedule }) => {
-  engine.addMatchUpScheduleItems({
-    matchUpId,
-    drawId,
-    schedule,
-    proConflictDetection: false, // the default: no validation, for speed
-    disableNotice: true, // Batch notifications
-  });
-});
-```
-
-#### When to Enable Detection
-
-Pass `proConflictDetection: true` when:
-
-- **Interactive scheduling**: Tournament directors manually dragging/dropping matches
-- **Single-user applications**: No concurrent scheduling conflicts possible
-- **Critical operations**: Scheduling that must not fail silently
-- **Small tournaments**: Performance impact negligible (fewer than 500 matchUps)
-- **No client validation**: Server is the source of truth
+`proConflictDetection` no longer changes the outcome. It used to refuse a write to a held row with
+`SCHEDULE_CONFLICT_DOUBLE_BOOKING`; that error is no longer returned.
 
 ### Using proConflicts() for Analysis
 

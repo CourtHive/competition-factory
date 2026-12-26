@@ -1,9 +1,9 @@
+import { POLICY_OFFICIATING_CONFLICT_OF_INTEREST } from '@Fixtures/policies/POLICY_OFFICIATING_CONFLICT_OF_INTEREST';
 import { generateAndAttachLineUps } from '@Tests/testHarness/generateAndAttachLineUps';
 import { reduceRecordToFootprint } from '@Query/footprint/reduceRecordToFootprint';
 import { getMutationFootprint } from '@Query/footprint/getMutationFootprint';
 import methodKinds from '@Tests/testHarness/queryPurity/methodKinds.json';
 import { mutationFootprints } from '@Query/footprint/mutationFootprints';
-import { POLICY_OFFICIATING_CONFLICT_OF_INTEREST } from '@Fixtures/policies/POLICY_OFFICIATING_CONFLICT_OF_INTEREST';
 import { mocksEngine } from '@Assemblies/engines/mock';
 import tournamentEngine from '@Engines/syncEngine';
 import { setRandomSource } from '@Tools/prng';
@@ -14,8 +14,8 @@ import { setClock } from '@Tools/clock';
 import { EXISTING_PARTICIPANT_DRAW_POSITION_ASSIGNMENT } from '@Constants/errorConditionConstants';
 import { DOUBLES, SINGLES, TEAM } from '@Constants/eventConstants';
 import { INDIVIDUAL } from '@Constants/participantConstants';
-import { OFFICIAL } from '@Constants/participantRoles';
 import { WITHDRAWN } from '@Constants/entryStatusConstants';
+import { OFFICIAL } from '@Constants/participantRoles';
 
 /**
  * The footprint map, checked against the engine. Each scenario runs one method twice from the same record: on the
@@ -250,11 +250,7 @@ const SCENARIOS: Scenario[] = [
       return { matchUpId, lineUps, eventId: 'E3', drawId: 'D4' };
     },
   },
-  {
-    name: 'score with a schedule',
-    method: 'setMatchUpStatus',
-    params: (r) => ({ ...scheduled(r, { scheduledDate: START_DATE }), outcome }),
-  },
+
   { name: 'assign a position', method: 'assignDrawPosition', params: unassignedPosition },
   {
     name: 'assign a bye',
@@ -271,40 +267,9 @@ const SCENARIOS: Scenario[] = [
     method: 'removeDrawPositionAssignment',
     params: (r) => ({ ...assignmentIn(r, 'D3', 'E2'), entryStatus: WITHDRAWN }),
   },
-  {
-    name: 'schedule items: date, court, order, time',
-    method: 'addMatchUpScheduleItems',
-    params: (r) =>
-      scheduled(r, {
-        scheduledDate: START_DATE,
-        courtId: 'court-1',
-        venueId: 'V1',
-        courtOrder: 2,
-        scheduledTime: '10:00',
-      }),
-  },
-  {
-    name: 'schedule items: start and end times',
-    method: 'addMatchUpScheduleItems',
-    params: (r) => scheduled(r, { scheduledDate: START_DATE, startTime: '10:05', endTime: '11:30' }),
-  },
-  {
-    name: 'scheduled date',
-    method: 'addMatchUpScheduledDate',
-    params: (r) => ({ ...scheduled(r, {}), scheduledDate: START_DATE }),
-  },
-  {
-    name: 'scheduled time',
-    method: 'addMatchUpScheduledTime',
-    params: (r) => ({ ...scheduled(r, {}), scheduledTime: `${START_DATE}T10:00` }),
-  },
-  { name: 'court order', method: 'addMatchUpCourtOrder', params: (r) => ({ ...scheduled(r, {}), courtOrder: 3 }) },
+
   { name: 'start time', method: 'addMatchUpStartTime', params: (r) => ({ ...scheduled(r, {}), startTime: '10:05' }) },
-  {
-    name: 'assign court',
-    method: 'assignMatchUpCourt',
-    params: (r) => ({ ...scheduled(r, {}), courtId: 'court-1', courtDayDate: START_DATE }),
-  },
+
   { name: 'assign venue', method: 'assignMatchUpVenue', params: (r) => ({ ...scheduled(r, {}), venueId: 'V1' }) },
   {
     name: 'check in, doubles individual',
@@ -348,6 +313,50 @@ const SCENARIOS: Scenario[] = [
   },
 ];
 
+// A write that can place a matchUp on a court row (a date, a court, a court order, or a dated time) is settled at the
+// end of the engine call against every matchUp on that court that day, in any draw, and may move one of them
+// (settleCourtRows.ts): its footprint is the whole record. The record does the same with any footprint.
+const GRID_PLACING: Scenario[] = [
+  {
+    name: 'score with a schedule',
+    method: 'setMatchUpStatus',
+    params: (r) => ({ ...scheduled(r, { scheduledDate: START_DATE }), outcome }),
+  },
+  {
+    name: 'schedule items: date, court, order, time',
+    method: 'addMatchUpScheduleItems',
+    params: (r) =>
+      scheduled(r, {
+        scheduledDate: START_DATE,
+        courtId: 'court-1',
+        venueId: 'V1',
+        courtOrder: 2,
+        scheduledTime: '10:00',
+      }),
+  },
+  {
+    name: 'schedule items: start and end times',
+    method: 'addMatchUpScheduleItems',
+    params: (r) => scheduled(r, { scheduledDate: START_DATE, startTime: '10:05', endTime: '11:30' }),
+  },
+  {
+    name: 'scheduled date',
+    method: 'addMatchUpScheduledDate',
+    params: (r) => ({ ...scheduled(r, {}), scheduledDate: START_DATE }),
+  },
+  {
+    name: 'scheduled time',
+    method: 'addMatchUpScheduledTime',
+    params: (r) => ({ ...scheduled(r, {}), scheduledTime: `${START_DATE}T10:00` }),
+  },
+  { name: 'court order', method: 'addMatchUpCourtOrder', params: (r) => ({ ...scheduled(r, {}), courtOrder: 3 }) },
+  {
+    name: 'assign court',
+    method: 'assignMatchUpCourt',
+    params: (r) => ({ ...scheduled(r, {}), courtId: 'court-1', courtDayDate: START_DATE }),
+  },
+];
+
 describe('mutation footprints', () => {
   const record = fixture();
 
@@ -357,6 +366,15 @@ describe('mutation footprints', () => {
   });
 
   const cases = SCENARIOS.map((scenario) => [scenario.name, scenario] as const);
+
+  it.each(GRID_PLACING.map((scenario) => [scenario.name, scenario] as const))(
+    '%s: places a matchUp on a court row, so its footprint is the whole record',
+    (_name, scenario) => {
+      const params = scenario.params(record);
+      expect(getMutationFootprint({ methods: [{ method: scenario.method, params }] }).tournament).toEqual(true);
+      expect(run(record, scenario.method, params).result.error).toBeUndefined();
+    },
+  );
 
   it.each(cases)('%s: same answer on its footprint, no write outside it', (_name, scenario) => {
     const params = scenario.params(record);

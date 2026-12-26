@@ -58,7 +58,7 @@ describe('getMutationFootprint', () => {
     let result: any = getMutationFootprint({
       methods: [
         score,
-        { method: 'addMatchUpCourtOrder', params: { drawId: 'D2', matchUpId: 'M2', courtOrder: 1 } },
+        { method: 'addMatchUpStartTime', params: { drawId: 'D2', matchUpId: 'M2', startTime: '10:00' } },
         { method: 'checkInParticipant', params: { drawId: 'D2', matchUpId: 'M2', participantId: 'P1' } },
       ],
     });
@@ -66,12 +66,20 @@ describe('getMutationFootprint', () => {
     expect(result.drawIds).toEqual(['D1', 'D2']);
 
     result = getMutationFootprint({
-      methods: [{ method: 'addMatchUpScheduleItems', params: { drawId: 'D1', proConflictDetection: true } }],
+      methods: [{ method: 'addMatchUpScheduleItems', params: { drawId: 'D1', schedule: { courtOrder: 1 } } }],
     });
     expect(result.tournament).toEqual(true);
 
+    // proConflictDetection no longer widens: only a schedule that can place a matchUp on a court row does
     result = getMutationFootprint({
-      methods: [{ method: 'setMatchUpStatus', params: { drawId: 'D1', schedule: {}, proConflictDetection: true } }],
+      methods: [
+        { method: 'addMatchUpScheduleItems', params: { drawId: 'D1', schedule: {}, proConflictDetection: true } },
+      ],
+    });
+    expect(result.tournament).toEqual(false);
+
+    result = getMutationFootprint({
+      methods: [{ method: 'setMatchUpStatus', params: { drawId: 'D1', schedule: { courtId: 'C1' } } }],
     });
     expect(result.tournament).toEqual(true);
 

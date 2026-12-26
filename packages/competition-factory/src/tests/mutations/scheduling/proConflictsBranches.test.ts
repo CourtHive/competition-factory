@@ -1,3 +1,4 @@
+import { storeCourtRow } from '@Tests/helpers/storeCourtRow';
 import { mocksEngine } from '@Assemblies/engines/mock';
 import tournamentEngine from '@Engines/syncEngine';
 import { expect, it, describe } from 'vitest';
@@ -67,22 +68,16 @@ describe('proConflicts - input validation and uncovered branches', () => {
     // Find two matchUps on different courts in the same row
     const match1 = matchUps[0];
     const match2 = matchUps[1];
-    const drawId = match1.drawId;
     const targetCourtId = match1.schedule?.courtId;
     const targetCourtOrder = match1.schedule?.courtOrder;
 
     if (targetCourtId && targetCourtOrder && match2) {
-      // Move match2 to the SAME court + same courtOrder + same date => double booking
-      tournamentEngine.addMatchUpScheduleItems({
-        matchUpId: match2.matchUpId,
-        drawId,
-        schedule: {
-          courtId: targetCourtId,
-          courtOrder: targetCourtOrder,
-          scheduledDate: startDate,
-        },
-        removePriorValues: true,
-        proConflictDetection: false, // disable detection to force the double booking
+      // match2 on the SAME court + same courtOrder + same date => double booking. The engine moves a write to a held
+      // row, so a record that already shares the row is stored directly
+      storeCourtRow(match2.matchUpId, {
+        courtId: targetCourtId,
+        courtOrder: targetCourtOrder,
+        scheduledDate: startDate,
       });
 
       // Re-fetch matchUps
