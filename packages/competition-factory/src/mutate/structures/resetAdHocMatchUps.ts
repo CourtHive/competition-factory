@@ -92,6 +92,7 @@ type ResetMatchUpArgs = { params: ResetAdHocMatchUps; records: UnitRecords; matc
 function resetMatchUp({ params, records, matchUpId, isTeam }: ResetMatchUpArgs): ResultType {
   const { tournamentRecord, drawDefinition, event } = records;
   if (isTeam) {
+    // the team match is cleared with its lines
     const result = resetScorecard({
       tiebreakReset: true,
       tournamentRecord,
@@ -109,17 +110,17 @@ function resetMatchUp({ params, records, matchUpId, isTeam }: ResetMatchUpArgs):
       });
       if (resetLineUpResult.error) return resetLineUpResult;
     }
+  } else {
+    const result = setMatchUpStatus({
+      tournamentRecord,
+      drawDefinition,
+      matchUpId,
+      event: event as Event,
+      // the canonical blank: status, score, codes and exit provenance together (as removeMatchUpOutcome does)
+      outcome: toBePlayed,
+    });
+    if (result.error) return result;
   }
-
-  const result = setMatchUpStatus({
-    tournamentRecord,
-    drawDefinition,
-    matchUpId,
-    event: event as Event,
-    // the canonical blank: status, score, codes and exit provenance together (as removeMatchUpOutcome does)
-    outcome: toBePlayed,
-  });
-  if (result.error) return result;
 
   // a matchUp with nobody assigned has nothing to remove, and the removal refuses it
   const { matchUp } = findDrawMatchUp({ drawDefinition, matchUpId, event });
