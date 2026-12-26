@@ -125,6 +125,16 @@ describe('combined season tables', () => {
     expect(order(result.standings.CONF)).toEqual(['A1', 'C2', 'B3', 'D4', 'E5', 'F6']);
   });
 
+  it('divisions without a policy are ranked by wins, sets and games won, and level leaders both stand for theirs', () => {
+    // EAST over every combined game: A and B both 2 wins, 4 sets and 32 games. WEST: C, then E on games (10 to 4).
+    // Tied at 2, both A and B are EAST's best, so games difference alone decides: A, C, B. Tied at 0: E before F.
+    const plain = season();
+    const tiers = plain.tiers.map((tier) => (tier.parentTierId ? { ...tier, tallyPolicy: undefined } : tier));
+    let result: any = getSeasonStandings({ season: { ...plain, tiers }, matchUps: MATCH_UPS, combine: true });
+    expect(result.error).toBeUndefined();
+    expect(order(result.standings.CONF)).toEqual(['A1', 'C2', 'B3', 'D4', 'E5', 'F6']);
+  });
+
   it("the divisions' own tables do not change", () => {
     const plain: any = getSeasonStandings({ season: season(), matchUps: MATCH_UPS });
     const combined: any = getSeasonStandings({ season: season(), matchUps: MATCH_UPS, combine: true });
