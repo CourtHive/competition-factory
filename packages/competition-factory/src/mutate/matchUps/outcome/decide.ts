@@ -11,6 +11,7 @@ import { unmigratedProvenanceRefusal } from './provenanceWrite';
 import { createWorkingView, type WorkingView } from './overlay';
 import { blockedCorrection, refuseOutcome } from './refusals';
 import { getCapturedClock } from '@Global/state/globalState';
+import { advanceAfterBye } from './plan/advanceAfterBye';
 import { recordWholeCall } from './plan/recordedCall';
 import { replayableEffectScope } from './effectScope';
 import { isDoubleExit } from '@Validators/isExit';
@@ -449,10 +450,9 @@ function settleFold(args: BuildViewArgs, view: OutcomeView, ops: OutcomeOp[]): S
 }
 
 /**
- * THE RESERVED SEAT, SETTLED BY THE PLAN. Where the one pass with work on what a plan leaves is the consolation
- * reservation, the seat is put right here: by leaving out the plan's own write of it where the plan wrote it the other
- * way (`withoutOwnSeatWrite`), or by ops after the plan's (`reservationSettleOps`). Kept only where the predicates,
- * asked again, find nothing more owed; otherwise the plan stands as it was and the call is read off the old writer.
+ * Settle one outstanding placement on the projected draw. A consolation
+ * reservation can cancel a write. An advance past a BYE only appends
+ * placements. Both must leave the whole draw settled on a second read.
  */
 function settledFold(
   args: BuildViewArgs,
@@ -466,16 +466,18 @@ function settledFold(
   const owed = sites.filter((site) => site !== 'reconcileScoredTimes');
   // a TEAM call, a dual's or a line's, is read off the old writer: a dual's seat is not settled here
   if (view.isTeam || view.line) return unsettled;
-  if (owed.length !== 1 || owed[0] !== 'reconcileConsolationReservations') return unsettled;
+  if (owed.length !== 1) return unsettled;
+  const advance = owed[0] === 'reconcileByeAdvancements';
+  if (!advance && owed[0] !== 'reconcileConsolationReservations') return unsettled;
   const clean = (found: SettleSite[]) => !found.some((site) => site !== 'reconcileScoredTimes');
-  const plan = withoutOwnSeatWrite(working, ops);
+  const plan = advance ? undefined : withoutOwnSeatWrite(working, ops);
   if (plan) {
     const rewritten = fresh();
     if (rewritten.apply(plan).error) return unsettled;
     const after = settleSites(args, view, rewritten, plan);
     return clean(after) ? { working: rewritten, sites: after, settled: [], plan } : unsettled;
   }
-  const settled = reservationSettleOps(working, ops);
+  const settled = advance ? advanceAfterBye(working, view) : reservationSettleOps(working, ops);
   if (!settled || working.apply(settled).error) return unsettled;
   const after = settleSites(args, view, working, [...ops, ...settled]);
   return clean(after) ? { working, sites: after, settled } : unsettled;
