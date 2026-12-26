@@ -2,66 +2,58 @@ import { addMatchUpScheduleItems } from '@Mutate/matchUps/schedule/scheduleItems
 import { matchUpsOf, structuresOf } from '@Helpers/drawTopology/structureMembers';
 import { CLEAR_SCORE, REMOVE_DIRECTED } from './planShared';
 import { isDoubleExit } from '@Validators/isExit';
+import { cloneData } from '@Tools/cloneState';
 
 // constants and types
+import type { MatchUp, MatchUpSchedule, Structure } from '@Types/tournamentTypes';
 import type { OutcomeRequest, OutcomeView, PlanArgs, Route } from '../types';
-import type { MatchUpSchedule, Structure } from '@Types/tournamentTypes';
 import { IN_PROGRESS } from '@Constants/matchUpStatusConstants';
 import type { OutcomeOp } from '../ops';
 
-/**
- * A schedule or notes the call carries: planned where v1's own writer leaves them on the matchUp alone, abstained
- * otherwise.
- */
-
-/**
- * the call's notes. v1 writes them inside `modifyMatchUpScore` (`addNotes`), on every matchUp a writer reaches with
- * the call's params: the call's own on the winner, score-only, removal and clear routes (`attemptToModifyScore`,
- * `removeDirectedParticipants`). This includes entering an in-progress score. A double exit can forward notes to
- * other matches, so `notedDoubleExit` must first prove which matches get the note. A TEAM tally stays deferred.
- */
+// A double exit can forward notes. In that case notedDoubleExit
+// must prove which other matches should get the note.
 const NOTED_ROUTES = new Set<Route | undefined>(['winner', 'only-score', REMOVE_DIRECTED, CLEAR_SCORE]);
 export function notesReason(request: OutcomeRequest, view: OutcomeView, route?: Route): boolean {
   if (!request.carries?.notes) return false;
-  // the test fixture `{ testing: true }`, written by `addNotes` as given: not planned (deferred)
-  if (typeof request.carries.notes !== 'string') return true;
+
   if (view.isTeam || view.line || view.matchUpTieId) return true;
+  // The note-only test input can hold functions. Keep the object itself.
+  if (typeof request.carries.notes !== 'string')
+    return !(
+      request.carries.notes.testing === true &&
+      route === CLEAR_SCORE &&
+      !request.matchUpStatus &&
+      !view.existing.winningSide
+    );
   if (isDoubleExit(request.matchUpStatus) || isDoubleExit(view.existing.matchUpStatus)) return true;
   if (route === 'clear' && request.matchUpStatus === IN_PROGRESS) return false;
   return !NOTED_ROUTES.has(route);
 }
 
-/** the schedule attributes v2 plans: those v1's writer writes on the matchUp alone */
 const PLANNED_SCHEDULE = new Set(['scheduledDate', 'scheduledTime', 'courtId', 'venueId', 'courtOrder', 'timeOrder']);
 
-/**
- * a call carrying a schedule. v1 asks its writer's refusals before the outcome (`addMatchUpScheduleItems`,
- * `validateOnly`) and writes it after (`disableNotice`), before `applyScoredTime` stamps onto it. v2 plans it where the
- * write lands on the matchUp alone, a date, a time, a court, a venue, a court order or a time order, as v1's own writer leaves it on a
- * copy of the matchUp (`scheduledFor`). Stays v1's: a schedule v1 refuses (an apply-stage refusal), any other attribute
- * (start, stop, resume and end times, officials, ...). Both a new double exit and an idempotent double exit carry
- * schedules, and so does a TEAM line, read through the dual that holds it.
- */
+// Start, stop, resume and end are stored as time items. Apply them
+// together with the schedule before the result receives its scored time.
+const PLAY_TIMES = new Set(['startTime', 'stopTime', 'resumeTime', 'endTime']);
 export function scheduleReason(args: PlanArgs): boolean {
   const schedule = args.request.carries?.schedule;
   if (!schedule) return false;
-  if (Object.keys(schedule).some((key) => !PLANNED_SCHEDULE.has(key))) return true;
+  const timing = !args.view.isTeam && !args.view.line && args.route === 'winner';
+  if (Object.keys(schedule).some((key) => !PLANNED_SCHEDULE.has(key) && !(timing && PLAY_TIMES.has(key)))) return true;
   return !scheduledFor(args);
 }
 
 /** the schedule the plan writes, once per request: the reason and the ops both read it */
-const scheduled = new WeakMap<OutcomeRequest, MatchUpSchedule | undefined>();
+type ScheduleWrite = { schedule: MatchUpSchedule; timeItems?: MatchUp['timeItems'] };
+const scheduled = new WeakMap<OutcomeRequest, ScheduleWrite | undefined>();
 
-/**
- * The matchUp's whole stored `schedule` after v1's writer has written the call's schedule on it, read by running that
- * writer, refusals first against the stored draw (nothing written), then on a copy of the matchUp in a draw holding it
- * alone. Undefined where v1 refuses it or the matchUp is not stored.
- */
-function scheduledFor({ tournamentRecord, drawDefinition, request, view }: PlanArgs): MatchUpSchedule | undefined {
+/** Validate against the linked draw, then use the scheduling module on
+ * the one match to collect its schedule and ordered time items. */
+function scheduledFor({ tournamentRecord, drawDefinition, request, view }: PlanArgs): ScheduleWrite | undefined {
   if (scheduled.has(request)) return scheduled.get(request);
   const schedule = request.carries?.schedule;
   const matchUpId = request.matchUpId;
-  let written: MatchUpSchedule | undefined;
+  let written: ScheduleWrite | undefined;
   if (schedule && drawDefinition && tournamentRecord && matchUpId) {
     const args = { tournamentRecord, matchUpId, schedule, disableNotice: true };
     const check = addMatchUpScheduleItems({ ...args, drawDefinition, validateOnly: true });
@@ -71,11 +63,17 @@ function scheduledFor({ tournamentRecord, drawDefinition, request, view }: PlanA
     const structure = check.error ? undefined : holdingStructure(drawDefinition.structures, dual ?? matchUpId);
     const stored = matchUpsOf(structure)?.find((matchUp) => matchUp.matchUpId === (dual ?? matchUpId));
     if (structure && stored) {
-      const copy = structuredClone(stored);
+      const copy = cloneData(stored);
       const scratch = { ...drawDefinition, structures: [{ ...structure, matchUps: [copy] } as Structure] };
       const result = addMatchUpScheduleItems({ ...args, drawDefinition: scratch });
       const target = dual ? copy.tieMatchUps?.find((line) => line.matchUpId === matchUpId) : copy;
-      if (!result.error && target) written = target.schedule ?? {};
+      if (!result.error && target) {
+        const timed = Object.keys(schedule).some((key) => PLAY_TIMES.has(key));
+        written = {
+          schedule: target.schedule ?? {},
+          ...(timed && target.timeItems ? { timeItems: target.timeItems } : {}),
+        };
+      }
     }
   }
   scheduled.set(request, written);
@@ -98,5 +96,5 @@ export const schedulesUnplayed = ({ request, view }: PlanArgs): boolean =>
 
 export function scheduleOps(args: PlanArgs, matchUpId: string): OutcomeOp[] {
   const schedule = args.request.carries?.schedule && scheduledFor(args);
-  return schedule ? [{ op: 'setMatchUpSchedule', matchUpId, schedule }] : [];
+  return schedule ? [{ op: 'setMatchUpSchedule', matchUpId, ...schedule }] : [];
 }

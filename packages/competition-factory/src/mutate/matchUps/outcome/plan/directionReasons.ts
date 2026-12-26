@@ -37,8 +37,17 @@ import {
 } from './planShared';
 
 // constants and types
-import { DEAD_RUBBER, BYE, IN_PROGRESS, RETIRED, TO_BE_PLAYED, COMPLETED } from '@Constants/matchUpStatusConstants';
 import { keptOutByeChain } from './byeChain';
+import {
+  NOT_PLAYED,
+  CHALLENGED,
+  DEAD_RUBBER,
+  BYE,
+  IN_PROGRESS,
+  RETIRED,
+  TO_BE_PLAYED,
+  COMPLETED,
+} from '@Constants/matchUpStatusConstants';
 import type {
   ExitReasonArgs,
   AbstainReason,
@@ -68,6 +77,17 @@ export function localReason({
   // a line sends nobody on: its values are applied where it stands, whatever its dual has directed
   const local = LOCAL_ROUTES.has(route!) || (!!view.line && route === APPLY_VALUES);
   if (!route || !write || !local) return 'route';
+  // These statuses belong to the match itself. Only a decider can be
+  // marked unnecessary outside a dual.
+  if (
+    route === 'clear' &&
+    !view.isTeam &&
+    !view.line &&
+    (write.matchUpStatus === NOT_PLAYED ||
+      (write.matchUpStatus === DEAD_RUBBER && view.isDeciderMatchUp) ||
+      (write.matchUpStatus === CHALLENGED && view.existing.matchUpStatus === CHALLENGED))
+  )
+    return;
   // a line that is not needed any more is written where it stands, and its dual counted without it
   const unneeded = !!view.line && write.matchUpStatus === DEAD_RUBBER;
   if (!unneeded && !LOCAL_STATUSES.has(write.matchUpStatus)) return 'route';

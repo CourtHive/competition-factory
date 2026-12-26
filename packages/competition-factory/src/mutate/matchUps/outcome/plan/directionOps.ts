@@ -13,6 +13,7 @@ import { winnerFeedWidth } from '@Helpers/drawTopology/winnerFeedWidth';
 import { withPendingCarry, type CarrySource } from './pendingCarry';
 import { teamLevelMatchUps } from '@Acquire/teamLevelMatchUps';
 import { projectedByeCrossing } from './projectedByeCrossing';
+import { notesReason, scheduleReason } from './schedulePlan';
 import { plannedWinnerReceipt } from './producedTarget';
 import { scheduleArrivals } from './scheduleArrivals';
 import { isDoubleExit } from '@Validators/isExit';
@@ -648,12 +649,20 @@ function freshWinner(args: PlanArgs) {
   if (view.line || view.group || view.isDeciderMatchUp || view.draw.tallied || view.activeDownstream) return false;
   if (!undecided(view) || existing.winningSide || existing.hasSideExitProvenance || existing.carriedExit) return false;
   if (targets.carryLevels?.bounded || (targets.winnerLink && !direction?.decider)) return false;
-  const placementInput = placementRequest(args);
+  // Only the source gets the requested format, notes and times. A
+  // replacement can enter here directly on the reopened draw.
+  const input = placementRequest(args);
+  if (view.isTeam) {
+    if (input.matchUpFormat && input.matchUpFormat !== existing.matchUpFormat) return false;
+    if (tiebreakPointsWarnings(request.score?.sets, existing.matchUpFormat).length) return false;
+  } else if (scheduleReason(args) || notesReason(request, view, route)) return false;
   return (
-    (!placementInput.matchUpFormat || placementInput.matchUpFormat === existing.matchUpFormat) &&
-    bareResultRequest({ ...placementInput, score: undefined, matchUpFormat: undefined }) &&
-    !request.flags.propagatingExit &&
-    !tiebreakPointsWarnings(request.score?.sets, existing.matchUpFormat).length
+    bareResultRequest({
+      ...input,
+      score: undefined,
+      matchUpFormat: undefined,
+      carries: view.isTeam ? input.carries : undefined,
+    }) && !request.flags.propagatingExit
   );
 }
 

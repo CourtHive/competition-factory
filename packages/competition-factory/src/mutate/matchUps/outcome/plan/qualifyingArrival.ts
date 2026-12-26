@@ -66,7 +66,7 @@ export function qualifyingArrival(args: PlanArgs): Place | undefined {
   const target = drawDefinition.structures?.find((s) => s.structureId === structureId);
   const seats = positionAssignmentsOf(target);
   if (!seats || structureId === targets.source.structureId) return;
-  const clearing = route === 'remove-directed';
+  const clearing = route === 'remove-directed' || route === 'existing-winner-removed';
   const side = clearing ? existing.winningSide : write.winningSide;
   if (side !== 1 && side !== 2) return;
   const participantId = targets.sideParticipantIds[side];

@@ -221,14 +221,14 @@ it('plans a matrix arrival which itself sends a carry', () => {
   compare(incomingCarry(), true);
 });
 
-it('keeps the tiebreak warning material and recovers admission when the ordinary result is restored', () => {
+it('reports missing tiebreak points on arrival and drops the warning once supplied', () => {
   const original = oneReceiver();
   const withWarning = structuredClone(original);
   withWarning.params.outcome = {
     winningSide: 2,
     score: { sets: [1, 2].map((setNumber) => ({ setNumber, side1Score: 6, side2Score: 7, winningSide: 2 })) },
   };
-  const answer = compare(withWarning, false);
+  const answer = compare(withWarning, true);
   expect(answer.result.warnings).toEqual([{ code: TIEBREAK_POINTS_NOT_RECORDED, setNumbers: [1, 2] }]);
   const recovered = structuredClone(withWarning);
   recovered.params.outcome = {
@@ -247,11 +247,11 @@ it('keeps the tiebreak warning material and recovers admission when the ordinary
   expect(compare(recovered, true).result.warnings).toBeUndefined();
 });
 
-it('records the call with attached scheduling work and recovers the ordinary arrival', () => {
+it('plans the arrival with and without a scheduled time', () => {
   const original = oneReceiver();
   const scheduled = structuredClone(original);
   scheduled.params.schedule = { scheduledTime: '16:00' };
-  compare(scheduled, false);
+  compare(scheduled, true);
   compare(original, true);
 });
 
