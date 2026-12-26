@@ -4,7 +4,7 @@ import { clearDrawPosition, collectReducedExits } from '@Mutate/matchUps/drawPos
 import { carryEmptiedSeatsPastByes } from '@Mutate/matchUps/drawPositions/carryEmptiedSeatsPastByes';
 import { reconcileCarriesPastByes } from '@Mutate/matchUps/matchUpStatus/reconcileCarriesPastByes';
 import { assignDrawPositionBye } from '@Mutate/matchUps/drawPositions/assignDrawPositionBye';
-import { crossByeAdvancementsAcrossLinks } from './positionGovernor/doubleExitAdvancement';
+import { crossByeAdvancementsAcrossLinks } from './positionGovernor/crossLinksThroughByes';
 import { addPositionActionTelemetry } from './positionGovernor/addPositionActionTelemetry';
 import { isEmptySeat, seatRemovalRefusal } from '@Query/drawDefinition/seatRemovalRefusal';
 import { placementStructureId } from '@Query/drawDefinition/drawPositionAssignmentRefusal';

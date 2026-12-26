@@ -1,4 +1,4 @@
-import { crossByeAdvancementsAcrossLinks } from '@Mutate/drawDefinitions/positionGovernor/doubleExitAdvancement';
+import { crossByeAdvancementsAcrossLinks } from '@Mutate/drawDefinitions/positionGovernor/crossLinksThroughByes';
 import { withRoundRobinTallies } from '@Mutate/structures/refreshRoundRobinTallies';
 import { composeDrawMutation } from '@Mutate/drawDefinitions/composeThenWrite';
 import { getPositionAssignments } from '@Query/drawDefinition/positionsGetter';
