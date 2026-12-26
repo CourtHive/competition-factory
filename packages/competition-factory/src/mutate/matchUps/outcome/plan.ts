@@ -4,7 +4,7 @@ import { carriedExitStatus, isRecordedHere } from '@Helpers/drawTopology/sideExi
 import { takeAdmittedCarry, withPendingCarry, type CarrySource } from './plan/pendingCarry';
 import { retainedCarriedAwardOps, terminalOccupiedWinnerOps } from './plan/terminalAward';
 import { needsTallyWithdrawal, unadvancedDoubleExit } from './plan/unadvancedDoubleExit';
-import { notesReason, scheduleOps, scheduleReason } from './plan/schedulePlan';
+import { notesReason, scheduleOps, scheduleReason, schedulesUnplayed } from './plan/schedulePlan';
 import { relabelsDoubleExit, relabelledAward } from './plan/relabelDoubleExit';
 import { hasPositionalReceipts } from '@Helpers/drawTopology/feederReceipts';
 import { producedExitOps, producedReason } from './plan/producedConvergence';
@@ -325,7 +325,7 @@ function abstainReason(args: PlanArgs): AbstainReason | ArrivalProgram | SeatObl
   // its dual's, and its dual is tallied without it. A line's single exit still meets `exitReason` (a DEFAULTED under a
   // scoring policy's `incompleteAssignmentsOnDefault` writes `processCodes`, v1's)
   if (view.line && isDoubleExit(request.matchUpStatus)) return undefined;
-  if (unawardedExit(args)) return undefined;
+  if (!request.winningSide && unawardedExit(args)) return undefined;
   if (unstampedDoubleExit(args)) return 'exit';
   const exit = plannedExitReason(args);
   if (typeof exit === 'string') return exit;
@@ -1473,6 +1473,7 @@ function undecidingLineOps(args: PlanArgs & { dual: DualCall; drawDefinition: Dr
   return {
     ops: [
       ...dualOps.filter((op) => !ownsDual(op)),
+      ...scheduleOps(args, request.matchUpId as string),
       ...lineResultOps(lineRequest, write, request.matchUpId as string),
       ...dualOps.filter(ownsDual),
     ],
@@ -1847,7 +1848,11 @@ function decidingLineOps(args: PlanArgs & { dual: DualCall; drawDefinition: Draw
     });
   }
   ops.push(...settled);
-  return { ops: [...lineResultOps(request, write, request.matchUpId as string), ...ops], shape: dualPlan.shape };
+  const lineId = request.matchUpId as string;
+  return {
+    ops: [...scheduleOps(args, lineId), ...lineResultOps(request, write, lineId), ...ops],
+    shape: dualPlan.shape,
+  };
 }
 
 /**
@@ -2259,6 +2264,10 @@ function ownResultOps(args: PlanArgs, write: MatchUpWrite, matchUpId: string, ar
   return ops;
 }
 
+/** the dual tallied again with the line's result in it */
+const lineTallyOps = (args: PlanArgs) =>
+  args.view.line ? dualTallyOps(args.view.line, args.route, schedulesUnplayed(args)) : [];
+
 /** A recorded single-call plan after the shared refusal, dual and no-op gates. */
 function recordedPlanOps(args: PlanArgs, drawDefinition: DrawDefinition, seatObligation?: SeatObligation): OutcomePlan {
   const { request, view } = args;
@@ -2290,7 +2299,7 @@ function recordedPlanOps(args: PlanArgs, drawDefinition: DrawDefinition, seatObl
     ...(refreshedArrivalOps(args) ?? []),
     // a convergence the unwind dissolved, re-announced by v1's settle pass after the call's own write
     ...reannounced,
-    ...dualTallyOps(view.line, args.route),
+    ...lineTallyOps(args),
   ];
   // the first direction: the winner's position joins the next matchUp's, which v1 stores ascending
   const placing = placedDirection(view, args.route, write, retainedRelayDirection(args, unwound));
