@@ -401,12 +401,14 @@ export function relabelledExit(args: ExitReasonArgs): boolean | 'project' {
   const { loser } = direction;
   if (loser.bye) return relabelKeepsReservation(args);
   if (!loser.arrives) return false;
-  if (directRelabel(args, write, loser)) return true;
-  if (view.isTeam || view.line || view.group || view.repeatedCarry || !view.targets.loserMatchUpId) return false;
+  // A team's loser takes the whole path again, line-ups included.
+  if (!view.isTeam && directRelabel(args, write, loser)) return true;
+  if (view.line || view.group || view.repeatedCarry || !view.targets.loserMatchUpId) return false;
   // A loser already facing a player on an open match can carry the
   // new exit there. Project the award and both of its directions.
   const { loserMatchUpStatus, loserTargetSeat, loserMatchUpRecord } = view.targets;
   if (loserMatchUpStatus === TO_BE_PLAYED) {
+    if (view.isTeam) return false;
     if (!loser.exit || !loserTargetSeat?.participantId || !loserTargetSeat.opponentHeld) return false;
     if (!loserMatchUpRecord || loserMatchUpRecord.provenance || loserMatchUpRecord.reasons) return false;
   }
