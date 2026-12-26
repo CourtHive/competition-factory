@@ -1228,7 +1228,11 @@ function individualReentry(args: PlanArgs) {
 // The losing player can still return to play when the exit is withdrawn.
 function withdrawRepeatedExit(args: PlanArgs) {
   const { view, request, route, write } = args;
-  if (route !== APPLY_VALUES || write?.matchUpStatus !== COMPLETED || !SINGLE_EXITS.has(view.existing.matchUpStatus))
+  if (
+    route !== APPLY_VALUES ||
+    write?.matchUpStatus === view.existing.matchUpStatus ||
+    !SINGLE_EXITS.has(view.existing.matchUpStatus)
+  )
     return;
   const side = individualReentry(args);
   const { existing, targets } = view;
@@ -1248,6 +1252,7 @@ function withdrawRepeatedExit(args: PlanArgs) {
     return;
   const receiver = indexed(view, targets.loserMatchUpId);
   if (!exitCarriedFrom({ matchUp: receiver, sourceMatchUpId: request.matchUpId })) return;
+  if (propagatesSingleExit(request)) return standingReentry(args);
   const refresh = refreshWinnerReceipts(args);
   return refresh && replaceHeldCarry(args, refresh, 'local');
 }

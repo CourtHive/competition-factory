@@ -231,3 +231,26 @@ it('relabels a carried award after its winner retired in the next round', () => 
   expect(stored(receiver).matchUpStatus).toBe(DEFAULTED);
   expect(snapshot().record).toStrictEqual(fresh);
 });
+
+it.each([RETIRED, DEFAULTED] as const)(
+  'withdraws the old walkover on a non-carrying %s beside a retirement',
+  (matchUpStatus) => {
+    const { source, other, receiver } = opening(DOUBLES, false);
+    const next = findTarget({ structureName: 'Main', roundNumber: 2, roundPosition: 1 });
+    const start = structuredClone(storedRecord());
+    const change = { winningSide: 1, matchUpStatus };
+    function play(outcome: MatchUpOutcome, propagate: boolean) {
+      expect(engine.setState(structuredClone(start), false).success).toBe(true);
+      enter(source, outcome, propagate);
+      enter(other, won(1));
+      enter(next, { winningSide: 1, matchUpStatus: RETIRED }, false);
+      return snapshot().record;
+    }
+    const fresh = play(change, false);
+    play({ winningSide: 1, matchUpStatus: WALKOVER }, true);
+    expect(stored(receiver).matchUpStatus).toBe(WALKOVER);
+    expect(reenter(source, change)).toStrictEqual({ success: true });
+    expect(stored(receiver).matchUpStatus).toBe(TO_BE_PLAYED);
+    expect(snapshot().record).toStrictEqual(fresh);
+  },
+);
