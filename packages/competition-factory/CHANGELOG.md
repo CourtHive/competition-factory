@@ -1,5 +1,12 @@
 # Changelog
 
+## [8.7.1](https://github.com/CourtHive/competition-factory/compare/v8.7.0...v8.7.1) (2026-12-25)
+
+
+### Bug Fixes
+
+* **outcome:** keep a team's line-up in the next dual when its win is corrected ([#7289](https://github.com/CourtHive/competition-factory/issues/7289)) ([074da6c](https://github.com/CourtHive/competition-factory/commit/074da6c566be9aedbed15e7978fde667cca14859))
+
 ## [8.7.0](https://github.com/CourtHive/competition-factory/compare/v8.6.0...v8.7.0) (2026-12-25)
 
 
