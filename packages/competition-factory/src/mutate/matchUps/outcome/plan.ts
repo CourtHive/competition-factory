@@ -6,6 +6,7 @@ import { takeAdmittedCarry, withPendingCarry, type CarrySource } from './plan/pe
 import { retainedCarriedAwardOps, terminalOccupiedWinnerOps } from './plan/terminalAward';
 import { needsTallyWithdrawal, unadvancedDoubleExit } from './plan/unadvancedDoubleExit';
 import { relabelsDoubleExit, relabelledAward } from './plan/relabelDoubleExit';
+import { directedPath, reopensPlay, withdrawnClaims } from './plan/withdrawal';
 import { hasPositionalReceipts } from '@Helpers/drawTopology/feederReceipts';
 import { producedExitOps, producedReason } from './plan/producedConvergence';
 import { linkedLoserTarget, linkedDepartureSeat } from './plan/linkedWinner';
@@ -17,7 +18,6 @@ import { doubleExitSeatOps, keptOutByeChain } from './plan/byeChain';
 import { matchUpsOf } from '@Helpers/drawTopology/structureMembers';
 import { settledWinnerReentry } from './plan/settledWinnerReentry';
 import { pendingExitOps, unawardedExit } from './plan/pendingExit';
-import { directedPath, withdrawnClaims } from './plan/withdrawal';
 import { restoredReservation } from './plan/restoredReservation';
 import { isClearOutcome } from '@Query/matchUp/isClearOutcome';
 import { changedCarriedExit } from './plan/changedCarriedExit';
@@ -1666,9 +1666,11 @@ function leavesClaim({ drawDefinition, request, view }: PlanArgs, removed: Outco
 function clearedResult(args: PlanArgs): OutcomePlan | undefined {
   const { drawDefinition, request, route, view, write } = args;
   const { existing } = view;
-  if (view.line || !drawDefinition || !write || (route !== CLEAR_SCORE && route !== REMOVE_DIRECTED)) return;
+  if (view.line || !drawDefinition || !write) return;
   const { statusReasons, ...result } = request;
-  if (statusReasons?.input.submitted || !clearsToPlay(result, write)) return;
+  if (route === CLEAR_SCORE || route === REMOVE_DIRECTED) {
+    if (statusReasons?.input.submitted || !clearsToPlay(result, write)) return;
+  } else if (!reopensPlay(args)) return;
   if (view.activeDownstream) return;
   const local =
     existing.hasSideExitProvenance && isRecordedHere(indexed(view, request.matchUpId)) && plansSourceReceipt(args);
