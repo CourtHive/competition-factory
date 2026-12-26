@@ -1,3 +1,10 @@
+import { carriedExitStatus } from '@Helpers/drawTopology/sideExitProvenance';
+import { checkScoreHasValue } from '@Scoring/analysis/checkScoreHasValue';
+import { liveWinnerAward, type LiveAward } from './awardedWinner';
+import { withdrawsEarlierCarry } from './pendingCarry';
+import { isDoubleExit } from '@Validators/isExit';
+import { firstMatchBye } from './firstMatchBye';
+import { holdsReasons } from '../reasons';
 import {
   claimAssignment,
   crossStructurePosition,
@@ -5,12 +12,6 @@ import {
   winnerClaimEdge,
   type ClaimDraw,
 } from './placementClaims';
-import { carriedExitStatus } from '@Helpers/drawTopology/sideExitProvenance';
-import { checkScoreHasValue } from '@Scoring/analysis/checkScoreHasValue';
-import { liveWinnerAward, type LiveAward } from './awardedWinner';
-import { isDoubleExit } from '@Validators/isExit';
-import { firstMatchBye } from './firstMatchBye';
-import { holdsReasons } from '../reasons';
 import {
   bareResultRequest,
   cleanByeHome,
@@ -691,6 +692,24 @@ function releasePositions(match: HydratedMatchUp, positions: Set<number>, waitin
   };
 }
 
+// A linked seat may still carry the loser's earlier exit. Check the
+// donor and the label before giving the seat back.
+function matchesLoserReceipt(
+  view: OutcomeView,
+  request: PlanArgs['request'],
+  from: HydratedMatchUp,
+  match: HydratedMatchUp,
+  loserOnly: boolean,
+) {
+  const receipt = Object.values(match.sideExitProvenance ?? {}).find((r) => r.sourceMatchUpId === from.matchUpId);
+  if (!receipt) return true;
+  const previous = loserOnly && withdrawsEarlierCarry(view, request) ? request.matchUpStatus : from.matchUpStatus;
+  return (
+    receipt.previousMatchUpStatus === previous &&
+    carriedExitStatus(receipt) === (previous === RETIRED ? WALKOVER : previous)
+  );
+}
+
 function priorWinner(
   state: Withdrawal,
   { view, request }: Pick<PlanArgs, 'view' | 'request'>,
@@ -749,12 +768,7 @@ function priorWinner(
     return true;
   }
   if (claimAssignment(state.draw, match, position)?.participantId !== participantId) return false;
-  // The linked seat can carry the old loser's exit. Its status belongs
-  // to the old result, independently of the new propagation request.
-  const receipt = Object.values(match.sideExitProvenance ?? {}).find((r) => r.sourceMatchUpId === from.matchUpId);
-  const status = from.matchUpStatus === RETIRED ? WALKOVER : from.matchUpStatus;
-  if (receipt && (receipt.previousMatchUpStatus !== from.matchUpStatus || carriedExitStatus(receipt) !== status))
-    return false;
+  if (!matchesLoserReceipt(view, request, from, match, loserOnly)) return false;
   state.ops.push({ op: 'clearPosition', structureId: match.structureId, drawPosition: position, participantId });
   // Withdrawing the player who received an automatic award leaves a
   // pending exit opposite the same seat. That seat is still advanced.

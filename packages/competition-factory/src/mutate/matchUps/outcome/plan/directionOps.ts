@@ -36,6 +36,7 @@ import {
 } from './placementClaims';
 import {
   APPLY_VALUES,
+  DOUBLE_EXIT,
   SINGLE_EXITS,
   DIRECTED_STATUSES,
   bareResultRequest,
@@ -654,6 +655,37 @@ function freshWinner(args: PlanArgs) {
     !request.flags.propagatingExit &&
     !tiebreakPointsWarnings(request.score?.sets, existing.matchUpFormat).length
   );
+}
+
+// Closing a rematch leaves both finalists seated. An entered result
+// belongs to that match alone when neither player has a further link.
+export function seatedDecider({ view, request, write, drawDefinition, route }: ExitReasonArgs) {
+  const { targets, existing, inContextDrawMatchUps } = view;
+  if (
+    !view.isDeciderMatchUp ||
+    (route !== 'winner' && route !== DOUBLE_EXIT) ||
+    existing.matchUpStatus !== DEAD_RUBBER ||
+    view.isTeam ||
+    view.line ||
+    existing.hasSideExitProvenance ||
+    existing.winningSide ||
+    existing.scoreHasValue ||
+    targets.winnerMatchUpId ||
+    targets.loserMatchUpId ||
+    targets.winnerLink ||
+    targets.loserLink ||
+    !write ||
+    write.matchUpStatus !== request.matchUpStatus ||
+    !drawDefinition ||
+    !inContextDrawMatchUps
+  )
+    return false;
+  const source = indexed(view, request.matchUpId);
+  if (!source) return false;
+  const draw = { drawDefinition, inContextDrawMatchUps };
+  const first = player(draw, view, source, 1);
+  const second = player(draw, view, source, 2);
+  return !!first && !!second && first.participantId !== second.participantId;
 }
 
 function player(draw: ClaimDraw, view: OutcomeView, source: HydratedMatchUp, side: 1 | 2) {

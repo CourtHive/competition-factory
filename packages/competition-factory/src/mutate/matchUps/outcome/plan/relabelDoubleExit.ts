@@ -1,5 +1,7 @@
 import { producedExitStatus } from '@Mutate/matchUps/matchUpStatus/sideExitProvenance';
 import { bareResultRequest, DOUBLE_EXIT, indexed, scoreless } from './planShared';
+import { carriedExitStatus } from '@Helpers/drawTopology/sideExitProvenance';
+import { hasSourceOrigin } from './placementClaims';
 import { isDoubleExit } from '@Validators/isExit';
 import { holdsReasons } from '../reasons';
 
@@ -13,10 +15,27 @@ import type { OutcomeOp } from '../ops';
  * still depend on the old status and must be released before re-entry. */
 export function relabelsDoubleExit(args: PlanArgs) {
   const { view } = args;
-  // An earlier winner may already have reserved the consolation BYE.
-  // Re-entering a later round cannot take ownership of that reservation.
-  if (view.targets.loserLink?.linkCondition === FIRST_MATCHUP && view.targets.source.roundNumber !== 1) return false;
-  return replacesDoubleExit(args);
+  if (!replacesDoubleExit(args)) return false;
+  // A single award beside a reserved consolation place can change
+  // directly. Two exits meeting need the ordinary replacement path.
+  if (view.targets.loserLink?.linkCondition !== FIRST_MATCHUP || view.targets.source.roundNumber === 1) return true;
+  return !view.isTeam && isDoubleExit(indexed(view, view.targets.winnerMatchUpId)?.matchUpStatus);
+}
+
+// Project both feeds to settle the meeting exits. If the very same
+// consolation place comes back as a BYE, leave its original keys intact.
+export function retainedReservation(view: PlanArgs['view'], ops: OutcomeOp[], relabel: boolean) {
+  const { targets } = view;
+  if (!relabel || view.isTeam || targets.loserLink?.linkCondition !== FIRST_MATCHUP || targets.source.roundNumber === 1)
+    return ops;
+  const structureId = indexed(view, targets.loserMatchUpId)?.structureId;
+  const place = (op: OutcomeOp) =>
+    (op.op === 'withdrawBye' || op.op === 'assignBye') &&
+    op.structureId === structureId &&
+    op.drawPosition === targets.loserTargetDrawPosition;
+  const pair = ops.filter(place);
+  if (pair.length !== 2 || pair[0].op !== 'withdrawBye' || pair[1].op !== 'assignBye') return;
+  return ops.filter((op) => !place(op));
 }
 
 function replacesDoubleExit({ view, request, write }: PlanArgs) {
@@ -51,12 +70,20 @@ export function relabelledAward(args: PlanArgs): OutcomeOp[] | undefined {
   if (feedsLoser && (targets.loserMatchUpStatus !== BYE || !seat?.bye || !seat.byeFromPropagation)) return;
   const source = indexed(view, request.matchUpId);
   const next = indexed(view, targets.winnerMatchUpId);
-  if (!source || !scoreless(source) || holdsReasons(source)) return;
-  if (!targets.winnerMatchUpId && !targets.winnerLink && !feedsLoser) return [];
-  if (!next || !scoreless(next) || holdsReasons(next)) return;
-  // A second award may itself hold a receipt naming the old result.
-  if (next.winningSide && seat?.opponentBye) return;
-  if (!feedsLoser && (next.loserMatchUpId || indexed(view, next.winnerMatchUpId)?.sideExitProvenance)) return;
+  if (!source || holdsReasons(source)) return;
+  // The linked BYE and any earned places stay. A further receipt naming
+  // this source or the award would need a change of its own.
+  const matches = view.inContextDrawMatchUps;
+  if (
+    !matches ||
+    hasSourceOrigin(
+      matches.filter((m) => m.matchUpId !== next?.matchUpId),
+      source.matchUpId,
+    )
+  )
+    return;
+  if (!targets.winnerMatchUpId && !targets.winnerLink) return [];
+  if (!next || !scoreless(next) || holdsReasons(next) || hasSourceOrigin(matches, next.matchUpId)) return;
   const previous = producedExitStatus(existing.matchUpStatus);
   const matchUpStatus = producedExitStatus(request.matchUpStatus);
   if (!matchUpStatus || !previous || next.matchUpStatus !== previous) return;
@@ -65,7 +92,8 @@ export function relabelledAward(args: PlanArgs): OutcomeOp[] | undefined {
   const receipt = next.sideExitProvenance?.[side];
   if (receipt?.matchUpStatus !== previous || receipt.previousMatchUpStatus !== existing.matchUpStatus) return;
   const peer = next.sideExitProvenance?.[3 - side];
-  if (peer?.matchUpStatus || !!peer !== !!next.winningSide) return;
+  if (carriedExitStatus(peer) || (peer && !next.winningSide)) return;
+  if (next.winningSide && !next.sides?.some((s) => s.sideNumber === next.winningSide && s.participantId)) return;
   if (peer && !view.retainedReceiptKey?.(next, 3 - side)) return;
   const key = view.retainedReceiptKey?.(next, side);
   if (!key) return;
