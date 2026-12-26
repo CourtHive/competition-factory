@@ -609,8 +609,8 @@ describe('under v2, a refused outcome returns exactly the result v1 returns', ()
   });
 });
 
-describe('under v2, notes on a double exit are recorded (batch 5: v1 forwards the calls params to the exits it writes)', () => {
-  it('a double walkover with notes is read off v1s whole write, and v2 leaves exactly what v1 leaves', () => {
+describe('a note on a double exit follows the result', () => {
+  it('a double walkover writes its note to the pending exit too', () => {
     const scenario: Scenario = {
       drawProfile: { drawSize: 8, drawType: SINGLE_ELIMINATION },
       steps: [{ target: R1(1), outcome: { matchUpStatus: DOUBLE_WALKOVER }, params: NOTED }],
@@ -620,7 +620,8 @@ describe('under v2, notes on a double exit are recorded (batch 5: v1 forwards th
     expect(compared.results).toEqual(v1.results);
 
     expect(compared.v1Writes).toEqual(0);
-
+    const matches = JSON.parse(compared.record).events[0].drawDefinitions[0].structures[0].matchUps;
+    expect(matches.filter((match: { notes?: string }) => match.notes === NOTED.notes)).toHaveLength(2);
     expect(compared.record).toEqual(v1.record);
   });
 });

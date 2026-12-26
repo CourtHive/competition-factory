@@ -1,10 +1,10 @@
+import { notesReason, scheduleOps, scheduleReason, schedulesUnplayed } from './plan/schedulePlan';
 import { producedRelayAfterOps, unwoundOps, unwoundPath, unwoundView } from './plan/unwindPath';
 import { standaloneBareWinnerOps, standaloneCarriedWinnerOps } from './plan/standaloneIndirect';
 import { carriedExitStatus, isRecordedHere } from '@Helpers/drawTopology/sideExitProvenance';
 import { takeAdmittedCarry, withPendingCarry, type CarrySource } from './plan/pendingCarry';
 import { retainedCarriedAwardOps, terminalOccupiedWinnerOps } from './plan/terminalAward';
 import { needsTallyWithdrawal, unadvancedDoubleExit } from './plan/unadvancedDoubleExit';
-import { notesReason, scheduleOps, scheduleReason, schedulesUnplayed } from './plan/schedulePlan';
 import { relabelsDoubleExit, relabelledAward } from './plan/relabelDoubleExit';
 import { hasPositionalReceipts } from '@Helpers/drawTopology/feederReceipts';
 import { producedExitOps, producedReason } from './plan/producedConvergence';
@@ -27,8 +27,10 @@ import { awardeePlayedOn } from './plan/unchangedExitClaims';
 import { convergedReason } from './plan/carriedConvergence';
 import { newlyCarriedLoss } from './plan/newlyCarriedLoss';
 import { replacementAfterExit } from './plan/replacedExit';
+import { openSwap, swappedFeed } from './plan/swappedFeed';
 import { groupTally, writtenLine } from './plan/tallyOps';
 import { plansSourceReceipt } from './plan/sourceReceipt';
+import { notedDoubleExit } from './plan/notedDoubleExit';
 import { heldLoserByeClaims } from './plan/heldLoserBye';
 import { withFinishingOrder } from './finishingOrderOps';
 import { reportStandingsLinks } from './plan/standings';
@@ -37,7 +39,6 @@ import { pairedCarriers } from './plan/pairedCarriers';
 import { relabelledLoserElsewhere } from './direction';
 import { holdsPosition } from './plan/placementClaims';
 import { noScoreSubmitted } from './noScoreSubmitted';
-import { swappedFeed } from './plan/swappedFeed';
 import {
   dissolvedConvergence,
   enteredPastConvergence,
@@ -1260,6 +1261,11 @@ function firstDoubleExit(args: PlanArgs, before?: OutcomeView): OutcomePlan | un
 
 export function planOutcome(args: PlanArgs): OutcomePlan {
   takeAdmittedCarry(); // nothing an earlier call's plan left is this call's
+  const noted = args.route === DOUBLE_EXIT ? notedDoubleExit(args, planResult) : undefined;
+  return noted ?? planResult(args);
+}
+
+function planResult(args: PlanArgs): OutcomePlan {
   const plan =
     args.route === RESULT_TO_DOUBLE_EXIT
       ? resultToDoubleExit(args)
@@ -1345,7 +1351,11 @@ function recordedWhole(args: PlanArgs, plan: OutcomePlan): OutcomePlan {
   const refresh = newlyCarriedLoss(args) ?? changedCarriedExit(args);
   const carry = refresh && replaceHeldCarry(args, refresh);
   if (carry) return carry;
-  const replaced = replacedResult(args) ?? clearedResult(args) ?? swappedFeed(args, planOps);
+  const replaced =
+    replacedResult(args) ??
+    clearedResult(args) ??
+    swappedFeed(args, planOps) ??
+    openSwap(args, replacedResult, relabelEffect);
   if (replaced) return replaced;
   const award = relabelledAward(args);
   const changed = award && firstResultProgram(args, award, 'local');

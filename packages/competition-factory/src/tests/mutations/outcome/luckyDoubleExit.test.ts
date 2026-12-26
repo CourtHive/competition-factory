@@ -163,22 +163,21 @@ describe.each([5, 7, 8, 11, 12])('LUCKY_DRAW %i: a first-round double exit', (dr
   });
 });
 
-it('records a lucky double exit with notes and plans a correction from a played result', () => {
+it('plans a noted double exit and a correction from a played result', () => {
   generate(8);
   const { matchUpId } = drawMatchUps().find((matchUp) => matchUp.roundNumber === 1);
   const before = stored();
   expect(tournamentEngine.setMatchUpStatus({ drawId: 'd', matchUpId, outcome: won(1) }).success).toBe(true);
   const decided = stored();
   const recorder = vi.spyOn(recording, 'recordWholeCall');
-  for (const [prepared, params, native] of [
-    [before, { notes: 'director entry' }, false],
-    [decided, {}, true],
+  for (const [prepared, params] of [
+    [before, { notes: 'director entry' }],
+    [decided, {}],
   ] as const) {
     recorder.mockClear();
-    const v1 = alike(prepared, { matchUpId, outcome: { matchUpStatus: DOUBLE_DEFAULT }, params }, undefined, native);
+    const v1 = alike(prepared, { matchUpId, outcome: { matchUpStatus: DOUBLE_DEFAULT }, params }, undefined, true);
     expect(v1.returned.result.success).toBe(true);
-    if (native) expect(recorder).not.toHaveBeenCalled();
-    else expect(recorder).toHaveBeenCalled();
+    expect(recorder).not.toHaveBeenCalled();
   }
 });
 

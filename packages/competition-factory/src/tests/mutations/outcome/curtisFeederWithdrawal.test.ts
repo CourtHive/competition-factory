@@ -166,13 +166,17 @@ describe.each([false, true])('Curtis consolation, force previous writer %s', (pr
 
     it('replaces both finalists on a played correction', () => {
       closeFinal(propagate);
+      const writer = vi.spyOn(stateWriter, 'setMatchUpState');
       enter(main, 3, 4, played(1), propagate);
+      if (!previous) expect(writer).not.toHaveBeenCalled();
       expectReplaced(TO_BE_PLAYED);
     });
 
     it('keeps only the applicable pending exit on a walkover correction', () => {
       closeFinal(propagate);
+      const writer = vi.spyOn(stateWriter, 'setMatchUpState');
       enter(main, 3, 4, walkover(2), propagate);
+      if (!previous) expect(writer).not.toHaveBeenCalled();
       expectReplaced(propagate ? WALKOVER : TO_BE_PLAYED);
     });
 

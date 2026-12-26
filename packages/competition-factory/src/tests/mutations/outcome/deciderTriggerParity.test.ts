@@ -2,6 +2,7 @@ import { getDeciderSnapshot, getDeciderTriggers } from '@Mutate/matchUps/matchUp
 import { deleteNotices, setSubscriptions } from '@Global/state/globalState';
 
 import { getDeciderFinals } from '@Query/drawDefinition/deciderStructures';
+import * as recording from '@Mutate/matchUps/outcome/plan/recordedCall';
 import { prepareDraw } from '@Tests/testHarness/exitPropagation/sweep';
 import { canonicalJson } from '@Tools/canonicalJson';
 import { afterEach, expect, it, vi } from 'vitest';
@@ -47,6 +48,7 @@ const score = {
   ],
 };
 afterEach(() => {
+  vi.restoreAllMocks();
   setSubscriptions({ subscriptions: {} });
   setClock();
 });
@@ -142,8 +144,9 @@ for (const action of ['enable-needed', 'disable-unneeded', 'destroy-played']) {
     const outcome = { winningSide: action === 'enable-needed' ? 2 : 1 };
     const reference = replay(prepared.record, prepared.final.matchUpId, outcome);
     expect(reference.result.success).toBe(true);
-    // recorded whole: v1's write is read on a copy, and the stored record is written by v2
+    const recorder = vi.spyOn(recording, 'recordWholeCall');
     expect(replay(prepared.record, prepared.final.matchUpId, outcome)).toEqual({ ...reference, writes: 0 });
+    if (action !== 'destroy-played') expect(recorder).not.toHaveBeenCalled();
     expect(replay(prepared.record, prepared.final.matchUpId, outcome)).toEqual(reference);
     const stored = JSON.parse(reference.record)
       .events[0].drawDefinitions[0].structures.flatMap((s: any) => s.matchUps ?? [])

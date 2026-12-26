@@ -53,6 +53,7 @@ import type {
   MatchUpStatusUnion,
   PositionAssignment,
   Score,
+  SeedAssignment,
   SideExitProvenance,
   Structure,
   TallyResult,
@@ -265,6 +266,7 @@ export type OutcomeOp =
     }
   | {
       op: 'assignPosition';
+      seed?: SeedAssignment;
       qualifierPlaced?: true;
       /** A Decider taking its two finalists with no separate result write. */
       matchUpId?: string;
@@ -339,6 +341,7 @@ export type OutcomeOp =
     }
   | {
       op: 'announcePositionAssignments';
+      announcesSeed?: true;
       /** Recursive withdrawal returns without tournament context. */
       announcesTournament?: false;
       /** Return-time notice: nested BYE assignments announce before their parent. No state write. */
@@ -989,6 +992,12 @@ function foldAssignPosition(
     omitUndefinedResultKeys(receiver);
     dropLegacyStatusCodes(receiver);
   }
+  if (op.op === 'assignPosition' && op.seed) {
+    const structure = structures.get(op.structureId);
+    if (!structure?.seedAssignments) return { error: 'assignPosition: missing seed assignments' };
+    // The projected draw shares its original seed list with the live structure.
+    structure.seedAssignments = [...structure.seedAssignments, { ...op.seed }];
+  }
   assignment.participantId = op.participantId;
   return {};
 }
@@ -1195,14 +1204,11 @@ function clearOrderOfFinishUnlessCompleted(matchUp: MatchUp): void {
 
 function foldParticipantResults(op: OpOf<'setParticipantResults'>, { groups, structures }: DrawIndex): Folded {
   const structure = groups.get(op.structureId) ?? structures.get(op.structureId);
-  const positionAssignments = positionAssignmentsOf(structure);
-  if (!positionAssignments) return { error: `setParticipantResults: no group ${op.structureId}` };
-  if (op.roster) {
-    const roster = cloneData(op.roster);
-    Object.assign(structure as Structure, { positionAssignments: roster });
-    writeAssignmentResults({ positionAssignments: roster, participantResults: op.participantResults });
-    return {};
-  }
+  // A first score can supply the entire roster to a structure that has
+  // never stored one. Only an in-place tally needs the previous list.
+  const positionAssignments = op.roster ? cloneData(op.roster) : positionAssignmentsOf(structure);
+  if (!structure || !positionAssignments) return { error: `setParticipantResults: no group ${op.structureId}` };
+  if (op.roster) Object.assign(structure, { positionAssignments });
   writeAssignmentResults({ positionAssignments, participantResults: op.participantResults });
   return {};
 }

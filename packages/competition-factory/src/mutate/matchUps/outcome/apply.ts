@@ -16,6 +16,7 @@ import {
   modifyMatchUpNotice,
   modifyDrawNotice,
   modifyPositionAssignmentsNotice,
+  modifySeedAssignmentsNotice,
   recordAssignmentNotice,
 } from '@Mutate/notifications/drawNotifications';
 
@@ -378,6 +379,7 @@ type NativeNoticeStep =
   | { kind: 'position'; matchUpId: string; rank: number; position: ArrivalOp }
   | {
       kind: 'assignments';
+      announcesSeed?: boolean;
       matchUpId?: never;
       structureId: string;
       rank: number;
@@ -530,6 +532,7 @@ function assignmentNoticeSteps(ops: OutcomeOp[]): NativeNoticeStep[] {
     return [
       {
         kind: 'assignments',
+        ...(op.op === 'announcePositionAssignments' && op.announcesSeed && { announcesSeed: true }),
         structureId: op.structureId,
         rank: boundary * 3 + 2.5,
       },
@@ -727,7 +730,7 @@ function dualTallyResult(tally?: ResultOp, stored?: Map<string, MatchUp>) {
  * (v1's `directLoser`, `assignDrawPositionBye`); and a seat an unwind visits
  */
 function announceAssignmentBoundary(
-  { structureId }: Extract<NativeNoticeStep, { kind: 'assignments' }>,
+  { structureId, announcesSeed }: Extract<NativeNoticeStep, { kind: 'assignments' }>,
   { drawDefinition, tournamentRecord, event }: BuildViewArgs,
 ): void {
   if (!drawDefinition) return;
@@ -740,6 +743,13 @@ function announceAssignmentBoundary(
     tournamentId: tournamentRecord?.tournamentId,
     event,
   });
+  if (announcesSeed)
+    modifySeedAssignmentsNotice({
+      drawDefinition,
+      structure,
+      tournamentId: tournamentRecord?.tournamentId,
+      eventId: event?.eventId,
+    });
 }
 
 /**

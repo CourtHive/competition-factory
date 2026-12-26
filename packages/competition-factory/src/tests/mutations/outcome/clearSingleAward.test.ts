@@ -12,9 +12,9 @@ import engine from '@Engines/syncEngine';
 import { setClock } from '@Tools/clock';
 
 // constants and types
+import { POLICY_TYPE_PROGRESSION, POLICY_TYPE_SCORING } from '@Constants/policyConstants';
 import { MODIFY_DRAW_DEFINITION, MODIFY_MATCHUP } from '@Constants/topicConstants';
 import { CANNOT_CHANGE_OUTCOME } from '@Constants/errorConditionConstants';
-import { POLICY_TYPE_PROGRESSION, POLICY_TYPE_SCORING } from '@Constants/policyConstants';
 import { CLEAR_SCORE } from '@Constants/matchUpActionConstants';
 import type { MatchUpOutcome } from '@Types/factoryTypes';
 import type { MockDrawProfile } from '@Types/mocksTypes';
@@ -691,8 +691,18 @@ describe.each(['planner', 'previous'])('withdraw a single exit award with the %s
           enterExit();
           const expected = snapshot();
           if (!first) expect(engine.setState(fresh, false).success).toBe(true);
+          const pass =
+            writer === 'planner' &&
+            drawType === FIRST_MATCH_LOSER_CONSOLATION &&
+            exit.matchUpStatus === RETIRED &&
+            carry;
+          const planned = pass ? vi.spyOn(recording, 'recordWholeCall') : undefined;
           write(other, played);
           if (!first) enterExit();
+          if (planned) {
+            expect(planned).not.toHaveBeenCalled();
+            planned.mockRestore();
+          }
 
           expect(receiver().matchUpStatus).toBe(pending);
           expect(receiver().winningSide).toBe(pending === TO_BE_PLAYED ? undefined : 2);

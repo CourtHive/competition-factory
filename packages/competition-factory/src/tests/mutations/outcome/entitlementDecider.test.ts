@@ -202,7 +202,13 @@ it('reopening the final leaves its unplayed Decider without a score', () => {
   const donor = match('Backdraw', 4).matchUpId;
   play(donor, { matchUpStatus: DOUBLE_WALKOVER }, false);
   deciderStatus(DEAD_RUBBER);
+  const recorder = vi.spyOn(recording, 'recordWholeCall');
   play(donor, { winningSide: 1 }, false);
+  expect(recorder).not.toHaveBeenCalled();
+  const final = match('Main', 4);
+  expect(final.matchUpStatus).toBe(TO_BE_PLAYED);
+  expect(final.drawPositions).toHaveLength(2);
+  expect(final.sideExitProvenance).toBeUndefined();
   deciderStatus(TO_BE_PLAYED);
 });
 

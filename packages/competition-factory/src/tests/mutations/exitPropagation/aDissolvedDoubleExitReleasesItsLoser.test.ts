@@ -1,9 +1,11 @@
 import { observeMutation } from '@Tests/testHarness/exitPropagation/transitions';
+import * as recording from '@Mutate/matchUps/outcome/plan/recordedCall';
 import { prepareDraw } from '@Tests/testHarness/exitPropagation/sweep';
 import { POLICY_TYPE_PROGRESSION } from '@Constants/policyConstants';
 import { setSubscriptions } from '@Global/state/globalState';
 import tournamentEngine from '@Engines/syncEngine';
-import { expect, it } from 'vitest';
+import { setClock } from '@Tools/clock';
+import { expect, it, vi } from 'vitest';
 import path from 'path';
 import fs from 'fs';
 
@@ -82,6 +84,41 @@ it('re-entering East|1|4 as RETIRED ends where forward play ends', () => {
 
   expect(corrected['West|2|1']).toMatchObject({ matchUpStatus: 'WALKOVER', winningSide: 2 });
   expect(corrected).toEqual(forward);
+});
+
+it('keeps the first time of the award through a BYE when the exit changes', () => {
+  const drawId = 'relabel-through-bye';
+  const first = '2026-10-25T10:00:00.000Z';
+  const read = (name: string) =>
+    tournamentEngine.allDrawMatchUps({ drawId, inContext: true }).matchUps.find((m) => coordinate(m) === name)!;
+  setClock(first);
+  try {
+    play([steps[1], steps[2], steps[8]], drawId);
+    expect(read('West|1|1').matchUpStatus).toBe('BYE');
+    expect(read('West|2|1')).toMatchObject({
+      matchUpStatus: 'DEFAULTED',
+      winningSide: 2,
+      schedule: { scoredTime: first },
+    });
+    setClock('2026-10-25T11:00:00.000Z');
+    const recorder = vi.spyOn(recording, 'recordWholeCall');
+    const result = tournamentEngine.setMatchUpStatus({
+      matchUpId: read('East|1|2').matchUpId,
+      propagateExitStatus: true,
+      outcome: steps[6].outcome,
+      drawId,
+    });
+    expect(result.success).toBe(true);
+    expect(recorder).not.toHaveBeenCalled();
+    expect(read('West|2|1')).toMatchObject({
+      matchUpStatus: 'WALKOVER',
+      winningSide: 2,
+      schedule: { scoredTime: first },
+    });
+  } finally {
+    vi.restoreAllMocks();
+    setClock();
+  }
 });
 
 // East 1/2 and East 1/5 have both been corrected at this point.
