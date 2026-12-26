@@ -674,6 +674,7 @@ carried exits, the other exit remains. A result entered downstream still prevent
 A clear requests `TO_BE_PLAYED` without a winner or games. If a later result depends on it,
 the engine returns `ERR_RESULTS_DOWNSTREAM` with the message “A result has been entered downstream”.
 Use `context.blockingMatchUpId` to find that result and clear it first. The draw stays unchanged.
+`matchUpActions` names the same result in `withheldActions` before the clear is tried.
 A result includes a match in progress or an exit the director entered there. A BYE, a carried exit
 or an automatic award can pass the dependency on through several matches.
 

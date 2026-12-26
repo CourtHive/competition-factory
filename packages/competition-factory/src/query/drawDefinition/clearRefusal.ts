@@ -1,0 +1,36 @@
+import { NO_VALID_ACTIONS, PROPAGATED_EXITS_DOWNSTREAM, RESULTS_DOWNSTREAM } from '@Constants/errorConditionConstants';
+import { isDoubleExit } from '@Validators/isExit';
+
+// types
+import type { MatchUp } from '@Types/tournamentTypes';
+import type { ErrorType } from '@Constants/errorConditionConstants';
+
+export type ClearRefusal = { context?: { blockingMatchUpId: string }; error: ErrorType };
+
+/**
+ * WHY A RESULT CANNOT BE CLEARED, asked by `matchUpActions` before it offers CLEAR_SCORE and by `setMatchUpStatus`
+ * before it writes. Both give the same answer because both ask here.
+ *
+ * An entered result further on holds the clear, and is named. An exit that another match sent on, standing where this
+ * match's loser goes, holds it with nothing to name. A match that decided nobody has sent nothing on, so nothing further
+ * on depends on it.
+ */
+export function clearRefusal({
+  blockingMatchUpId,
+  activeDownstream,
+  propagatedExit,
+  matchUp,
+}: {
+  matchUp: Pick<MatchUp, 'matchUpStatus' | 'winningSide'>;
+  /** the answer of the walk made for a clear (`getTargetsDownstream`, `clearing`) */
+  activeDownstream?: boolean;
+  blockingMatchUpId?: string;
+  /** `hasPropagatedExitDownstream` */
+  propagatedExit?: boolean;
+}): ClearRefusal | undefined {
+  const decided = !!matchUp.winningSide || isDoubleExit(matchUp.matchUpStatus);
+  const held = !!activeDownstream && decided;
+  if (!held && !propagatedExit) return undefined;
+  if (blockingMatchUpId) return { error: RESULTS_DOWNSTREAM, context: { blockingMatchUpId } };
+  return { error: propagatedExit ? PROPAGATED_EXITS_DOWNSTREAM : NO_VALID_ACTIONS };
+}
