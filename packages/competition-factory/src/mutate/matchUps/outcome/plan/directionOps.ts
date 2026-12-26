@@ -39,6 +39,7 @@ import {
   SINGLE_EXITS,
   DIRECTED_STATUSES,
   bareResultRequest,
+  exitWriteIsV1s,
   plansSubmittedReasons,
   submittedExitReason,
   cleanByeHome,
@@ -642,8 +643,7 @@ function freshWinner(args: PlanArgs) {
     !DIRECTED_STATUSES.has(write?.matchUpStatus)
   )
     return false;
-  if (write?.matchUpStatus === DEFAULTED && view.draw.defaultProcessCodes) return false;
-  if (request.matchUpStatus && request.matchUpStatus !== write?.matchUpStatus) return false;
+  if (!write || exitWriteIsV1s(request, view, write)) return false;
   if (view.line || view.group || view.isDeciderMatchUp || view.draw.tallied || view.activeDownstream) return false;
   if (!undecided(view) || existing.winningSide || existing.hasSideExitProvenance || existing.carriedExit) return false;
   if (targets.carryLevels?.bounded || (targets.winnerLink && !direction?.decider)) return false;

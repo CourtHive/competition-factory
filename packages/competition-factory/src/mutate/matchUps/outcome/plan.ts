@@ -63,6 +63,7 @@ import {
   RESULT_TO_DOUBLE_EXIT,
   SINGLE_EXITS,
   bareResultRequest,
+  exitWriteIsV1s,
   changesWinner,
   deciderSeats,
   directsElsewhere,
@@ -257,7 +258,7 @@ function exitReason(args: ExitReasonArgs): AbstainReason | SeatObligation | Rela
   if (route !== 'winner' || !write?.winningSide || !SINGLE_EXITS.has(write.matchUpStatus)) return 'exit';
   if (request.matchUpStatus !== write.matchUpStatus) return 'exit';
   if (!openForSingleExit(args)) return 'exit';
-  if (write.matchUpStatus === DEFAULTED && view.draw.defaultProcessCodes) return 'exit';
+  if (exitWriteIsV1s(request, view, write)) return 'exit';
   const loser = direction?.loser;
   // a final's exit that does not propagate is directed into its Decider as a played result is (BATCH 1, A2); one that
   // would propagate puts every settle pass in reach (`predictSettleWork`), and stays v1's

@@ -160,13 +160,15 @@ export const directedBothSides = (
   DIRECTED_STATUSES.has(write.matchUpStatus) &&
   DIRECTED_STATUSES.has(view.existing.matchUpStatus);
 
-/**
- * An exit write that stays v1's: the request names a status other than the write's, or the write is a DEFAULTED under a
- * scoring policy's `incompleteAssignmentsOnDefault` (v1 writes the process codes).
- */
-export const exitWriteIsV1s = (request: OutcomeRequest, view: OutcomeView, write: MatchUpWrite): boolean =>
-  (!!request.matchUpStatus && request.matchUpStatus !== write.matchUpStatus) ||
-  (write.matchUpStatus === DEFAULTED && !!view.draw.defaultProcessCodes);
+// With two participants the incomplete-assignment policy has no work
+// to do. A TEAM result may also change who occupies its lines.
+export function exitWriteIsV1s(request: OutcomeRequest, view: OutcomeView, write: MatchUpWrite): boolean {
+  if (request.matchUpStatus && request.matchUpStatus !== write.matchUpStatus) return true;
+  if (write.matchUpStatus !== DEFAULTED || !view.draw.defaultProcessCodes) return false;
+  if (view.isTeam || view.line || view.matchUpTieId) return true;
+  const sides = indexed(view, request.matchUpId)?.sides;
+  return sides?.length !== 2 || !sides.every((side) => side.participantId);
+}
 
 /** the direction names a decider, a produced exit or a convergence: more than a winner and a loser to place. */
 export const directsElsewhere = (direction?: DirectionPlan): boolean =>
