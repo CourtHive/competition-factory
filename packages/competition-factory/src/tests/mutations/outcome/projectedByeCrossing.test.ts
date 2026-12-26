@@ -8,9 +8,17 @@ import engine from '@Engines/syncEngine';
 import { setClock } from '@Tools/clock';
 
 // constants and types
-import { DOUBLE_DEFAULT, DOUBLE_WALKOVER, BYE, DEAD_RUBBER, TO_BE_PLAYED } from '@Constants/matchUpStatusConstants';
-import { DOUBLE_ELIMINATION } from '@Constants/drawDefinitionConstants';
+import { DOUBLE_ELIMINATION, FIRST_MATCH_LOSER_CONSOLATION } from '@Constants/drawDefinitionConstants';
 import type { MatchUpOutcome } from '@Types/factoryTypes';
+import {
+  DOUBLE_DEFAULT,
+  DOUBLE_WALKOVER,
+  BYE,
+  DEAD_RUBBER,
+  TO_BE_PLAYED,
+  WALKOVER,
+  DEFAULTED,
+} from '@Constants/matchUpStatusConstants';
 
 const drawId = 'd';
 afterEach(() => {
@@ -23,6 +31,34 @@ function enter(matchUpId: string, outcome: MatchUpOutcome, propagateExitStatus?:
   const result = engine.setMatchUpStatus({ drawId, matchUpId, outcome, propagateExitStatus });
   expect(result.success, JSON.stringify(result.error)).toBe(true);
 }
+
+it('keeps the earlier BYE position when the winner link stays within the structure', () => {
+  mocks.generateTournamentRecord({
+    drawProfiles: [{ drawId, drawType: FIRST_MATCH_LOSER_CONSOLATION, drawSize: 16, participantsCount: 13 }],
+    nonRandom: 20474808,
+    setState: true,
+  });
+  const source = findTarget({ structureName: 'Main', roundNumber: 1, roundPosition: 4 });
+  const receiver = findTarget({ structureName: 'Consolation', roundNumber: 3, roundPosition: 1 });
+  enter(
+    findTarget({ structureName: 'Main', roundNumber: 1, roundPosition: 2 }),
+    { matchUpStatus: DEFAULTED, winningSide: 1 },
+    true,
+  );
+  enter(
+    findTarget({ structureName: 'Main', roundNumber: 2, roundPosition: 1 }),
+    { matchUpStatus: WALKOVER, winningSide: 2 },
+    true,
+  );
+  enter(source, { matchUpStatus: DOUBLE_WALKOVER }, true);
+  expect(stored(receiver)).toMatchObject({ matchUpStatus: BYE, drawPositions: [2] });
+
+  const recorder = vi.spyOn(recording, 'recordWholeCall');
+  enter(source, { matchUpStatus: WALKOVER, winningSide: 1 }, true);
+  expect(recorder).not.toHaveBeenCalled();
+  expect(stored(receiver).matchUpStatus).toBe(WALKOVER);
+  expect(stored(receiver).winningSide).toBeUndefined();
+});
 
 const scenarios = ([1, 2] as const).flatMap((side) =>
   ([DOUBLE_WALKOVER, DOUBLE_DEFAULT] as const).map((status) => ({ side, status })),
