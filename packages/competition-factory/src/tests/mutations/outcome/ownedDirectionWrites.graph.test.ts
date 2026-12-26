@@ -210,21 +210,19 @@ it.each([DOUBLE_WALKOVER, DOUBLE_DEFAULT])('records a fresh %s without creating 
   expect(Object.hasOwn(source, 'matchUpFormat')).toBe(false);
 });
 
-it.each([DOUBLE_WALKOVER, DOUBLE_DEFAULT])('retains the reset keys on %s over an existing blank', (status) => {
+it.each([DOUBLE_WALKOVER, DOUBLE_DEFAULT])('drops an existing blank score on %s', (status) => {
   const { drawId, matchUps } = fresh();
   const source = matchUps.find((m) => m.roundNumber === 1 && m.roundPosition === 1)!;
   source.score = { ...BLANK_SCORE };
   writeNative(drawId, source.matchUpId, { matchUpStatus: status });
-  expect(source.score).toEqual(BLANK_SCORE);
-  expect(source.score).not.toBe(toBePlayed.score);
+  expect(Object.hasOwn(source, 'score')).toBe(false);
   expect(Object.hasOwn(source, 'matchUpStatusCodes')).toBe(false);
   expect(Object.hasOwn(source, 'winningSide')).toBe(false);
   expect(Object.hasOwn(source, 'sideExitProvenance')).toBe(false);
   expect(Object.hasOwn(source, 'matchUpFormat')).toBe(false);
-  expect(Object.keys(source.score!)).toEqual(['scoreStringSide1', 'scoreStringSide2']);
   write(drawId, source.matchUpId, { winningSide: 2 });
   expect(source.winningSide).toBe(2);
-  expect(source.score).toStrictEqual(BLANK_SCORE);
+  expect(Object.hasOwn(source, 'score')).toBe(false);
 });
 
 it('keeps the played sets when a winner is changed to a double default', () => {
@@ -1295,9 +1293,7 @@ it('restamps the occupied-final carrier before replaying its result', () => {
   // the carrier's DEFAULTED meets the produced one in the final, a double default held by its one participant
   expect([target.matchUpStatus, target.winningSide]).toEqual([DOUBLE_DEFAULT, undefined]);
   // Clearing the source dissolves the double default and leaves the carrier's DEFAULTED pending.
-  // The whole call runs on a copy. The stored record sees only its program.
-  write('d', findTarget(step.target), step.outcome, step.params);
-  expect(counter.calls).toBeGreaterThan(0);
+  writeNative('d', findTarget(step.target), step.outcome, step.params);
   expect(target.winningSide).toBeUndefined();
   expect(target.matchUpStatus).toBe(DEFAULTED);
   const keys = Object.keys(target);

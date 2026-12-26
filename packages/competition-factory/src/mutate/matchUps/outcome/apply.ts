@@ -16,6 +16,7 @@ import {
   modifyMatchUpNotice,
   modifyDrawNotice,
   modifyPositionAssignmentsNotice,
+  modifySeedAssignmentsNotice,
   recordAssignmentNotice,
 } from '@Mutate/notifications/drawNotifications';
 
@@ -378,6 +379,7 @@ type NativeNoticeStep =
   | { kind: 'position'; matchUpId: string; rank: number; position: ArrivalOp }
   | {
       kind: 'assignments';
+      announcesSeed?: boolean;
       matchUpId?: never;
       structureId: string;
       rank: number;
@@ -530,6 +532,7 @@ function assignmentNoticeSteps(ops: OutcomeOp[]): NativeNoticeStep[] {
     return [
       {
         kind: 'assignments',
+        ...(op.op === 'announcePositionAssignments' && op.announcesSeed && { announcesSeed: true }),
         structureId: op.structureId,
         rank: boundary * 3 + 2.5,
       },
@@ -611,12 +614,13 @@ function planResult(shape: PlanShape, ops: OutcomeOp[], route?: Route, stored?: 
   // values routes still report the score entered directly on this dual.
   if (tally?.manualDualId && route !== 'only-score' && route !== 'apply-values') return { ...SUCCESS };
   const tieMatchUpResult = dualTallyResult(tally, stored);
+  const connectedStructures = ops.some((op) => op.op === 'setMatchUpResult' && op.connectedStructures) || undefined;
   // a winner's route returns the context `directParticipants` builds, a final's included, which carries something only
   // for an exit: empty
   if (route === 'remove-directed') {
     const result = {
       ...SUCCESS,
-      connectedStructures: undefined,
+      connectedStructures,
       ...(ops.some((op) => op.op === 'clearPosition' && op.qualifierRemoved) && { qualifierRemoved: true }),
       ...(ops.some((op) => op.op === 'setMatchUpResult' && op.returnsQualifierRemoved)
         ? { qualifierRemoved: undefined }
@@ -626,7 +630,13 @@ function planResult(shape: PlanShape, ops: OutcomeOp[], route?: Route, stored?: 
   }
   if (shape !== 'direction') return { ...SUCCESS, ...tieMatchUpResult };
   const placed = ops.some((op) => op.op === 'assignPosition' && op.qualifierPlaced);
-  return { ...SUCCESS, ...tieMatchUpResult, ...(placed && { qualifierPlaced: true }), context: {} };
+  return {
+    ...SUCCESS,
+    ...tieMatchUpResult,
+    ...(connectedStructures && { connectedStructures }),
+    ...(placed && { qualifierPlaced: true }),
+    context: {},
+  };
 }
 
 /** Final stored-order cleanup announces real context after ordinary writers and assignments. */
@@ -720,7 +730,7 @@ function dualTallyResult(tally?: ResultOp, stored?: Map<string, MatchUp>) {
  * (v1's `directLoser`, `assignDrawPositionBye`); and a seat an unwind visits
  */
 function announceAssignmentBoundary(
-  { structureId }: Extract<NativeNoticeStep, { kind: 'assignments' }>,
+  { structureId, announcesSeed }: Extract<NativeNoticeStep, { kind: 'assignments' }>,
   { drawDefinition, tournamentRecord, event }: BuildViewArgs,
 ): void {
   if (!drawDefinition) return;
@@ -733,6 +743,13 @@ function announceAssignmentBoundary(
     tournamentId: tournamentRecord?.tournamentId,
     event,
   });
+  if (announcesSeed)
+    modifySeedAssignmentsNotice({
+      drawDefinition,
+      structure,
+      tournamentId: tournamentRecord?.tournamentId,
+      eventId: event?.eventId,
+    });
 }
 
 /**

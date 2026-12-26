@@ -1,12 +1,13 @@
 import { checkDoUndoIdentity, checkLoserSeatsDerived } from '@Tests/testHarness/exitPropagation/properties';
 import { getInvariantViolations } from '@Tests/testHarness/exitPropagation/invariants';
+import * as recording from '@Mutate/matchUps/outcome/plan/recordedCall';
 import mocksEngine from '@Assemblies/engines/mock';
 import tournamentEngine from '@Engines/syncEngine';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 // constants
-import { ADAPTIVE, COMPASS } from '@Constants/drawDefinitionConstants';
 import { DEFAULTED, WALKOVER } from '@Constants/matchUpStatusConstants';
+import { ADAPTIVE, COMPASS } from '@Constants/drawDefinitionConstants';
 
 // An ADAPTIVE draw has a COMPASS topology. A WALKOVER or DEFAULTED recorded in East round 2 before the opponent has
 // arrived must end the same as one recorded after: the participant who exited goes to North. Found by randomized
@@ -111,9 +112,15 @@ describe('an exit recorded before the opponent arrives sends the exiting partici
     const { roundTwo, side, feeder } = waitingMatchUp(drawId);
     const outcome = { matchUpStatus: WALKOVER, winningSide: 3 - side.sideNumber };
     expect(tournamentEngine.setMatchUpStatus({ drawId, matchUpId: roundTwo.matchUpId, outcome }).success).toEqual(true);
-    expect(tournamentEngine.setMatchUpStatus({ drawId, matchUpId: feeder.matchUpId, outcome: score }).success).toEqual(
-      true,
-    );
+    const recorder = vi.spyOn(recording, 'recordWholeCall');
+    try {
+      expect(
+        tournamentEngine.setMatchUpStatus({ drawId, matchUpId: feeder.matchUpId, outcome: score }).success,
+      ).toEqual(true);
+      expect(recorder).not.toHaveBeenCalled();
+    } finally {
+      recorder.mockRestore();
+    }
     expect(
       tournamentEngine.setMatchUpStatus({ drawId, matchUpId: roundTwo.matchUpId, outcome: clear }).success,
     ).toEqual(true);

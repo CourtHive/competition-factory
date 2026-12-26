@@ -229,7 +229,13 @@ export type OutcomeView = {
   /** On a direct clear the dual drops a copy of its parent's format. */
   clearsInheritedTieFormat?: true;
   /** a TEAM dual under `enableAutoCalc`: the winner its lines project */
-  dualProjection?: { projectedWinningSide?: number; score?: OutcomeScore; missingTeams?: boolean };
+  dualProjection?: {
+    projectedWinningSide?: number;
+    missingTeams?: boolean;
+    score?: OutcomeScore;
+    /** no line holds a result: the dual gets no score, and one entered by hand goes */
+    unscored?: boolean;
+  };
   /** § 5 rule 1: where direction sends a winner, and who is on each side now */
   targets: {
     winnerMatchUpId?: string;
@@ -357,6 +363,12 @@ export type OutcomeView = {
        * anywhere else
        */
       relabels?: { structureId: string; drawPosition: number; participantId: string }[];
+      /** One later loss on the swapped path must be seated or replaced by a BYE as part of the swap. */
+      changedFeed?: {
+        feederId: string;
+        eligibleAfter: boolean;
+        relabels: { structureId: string; drawPosition: number; participantId: string }[];
+      };
     };
     /**
      * The loserMatchUp is a single exit already decided for the seat the loser arrives in, with a result
@@ -486,6 +498,8 @@ export type MatchUpWrite = {
   resetsScore?: true;
   /** Ignore the submitted empty object even when no reset is due. */
   omitsScore?: true;
+  /** A dual's lines take over again and hold no result. The score it held goes. */
+  dropsScore?: true;
   /** The v1 write removes the winner. */
   removesWinningSide?: true;
   matchUpStatus?: MatchUpStatusUnion;
@@ -519,8 +533,6 @@ export type BuildViewArgs = {
   request: OutcomeRequest;
   /** RECORDED: v1's whole write for this call, run on a copy of the record (`plan/recordedCall.ts`) */
   writeOnCopy?: WriteOnCopy;
-  /** a native TEAM line's detached write completes its public return on its copy (`plan/teamFinalLine.ts`) */
-  settleOnCopy?: (copy: RecordCopy, finish: CopyFinish) => ResultType | undefined;
   /**
    * RECORDED: runs the cascade recorder's write on a copy with its random draws kept, so that v1's run on the stored
    * record, where it follows, is handed the same draws (`tools/replayedDraws.ts`); not given it, it records nothing.
@@ -551,8 +563,6 @@ export type RecordCopy = {
  * not in the copy).
  */
 export type WriteOnCopy = (copy: RecordCopy, changed?: () => Iterable<MatchUp>) => ResultType | undefined;
-/** Complete a detached native write's public return on its copy, before replay onto storage. */
-export type CopyFinish = { owned: ResultType; matchUpsMap: MatchUpsMap };
 
 /** § 5 rule 1: what direction must have done once the route has written */
 /** F2: what the loser's matchUp holds once a relabel withdraws the exit carried there */
@@ -727,8 +737,6 @@ export type OutcomePlan =
       abstain?: undefined;
       /** RECORDED: what v1 returned for the whole call it wrote on a copy, which the owned call returns */
       recordedResult?: ResultType;
-      /** The public return from a native sequence that writes a line and keeps or decides its dual. */
-      phaseResult?: ResultType;
     }
   | { abstain: AbstainReason; ops?: undefined; shape?: undefined };
 
@@ -774,7 +782,6 @@ export type SeatObligation = { kind: 'double-exit-seats'; targetMatchUpId?: stri
  */
 export type PlanArgs = {
   recordDraws?: RecordDraws;
-  teamLine?: (plan: PlanArgs, why: 'team' | 'cascade') => OutcomePlan | undefined;
   clockFree?: boolean;
   tournamentRecord?: Tournament;
   drawDefinition?: DrawDefinition;

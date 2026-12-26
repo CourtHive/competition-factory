@@ -1,6 +1,7 @@
 import { deleteNotices, setSubscriptions } from '@Global/state/globalState';
 
-import { afterEach, describe, expect, it } from 'vitest';
+import * as recording from '@Mutate/matchUps/outcome/plan/recordedCall';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { canonicalJson } from '@Tools/canonicalJson';
 import tournamentEngine from '@Engines/syncEngine';
 import mocksEngine from '@Assemblies/engines/mock';
@@ -54,7 +55,7 @@ afterEach(() => {
 
 type Outcome = Record<string, unknown>;
 type Step =
-  | { at: string; outcome: Outcome }
+  | { at: string; outcome: Outcome; planned?: true }
   | { removeWithBye: [string, number] }
   | { remove: [string, number] }
   | { swap: [string, number, number] }
@@ -316,6 +317,7 @@ function play(row: Row) {
     let result: any;
     if ('at' in step) {
       const target = matchUps.find((m) => m.key === step.at);
+      const recorder = step.planned && vi.spyOn(recording, 'recordWholeCall');
       result = tournamentEngine.setMatchUpStatus({
         allowChangePropagation: row.allowChangePropagation,
         propagateExitStatus: row.propagateExitStatus,
@@ -323,6 +325,11 @@ function play(row: Row) {
         outcome: step.outcome,
         drawId: 'd',
       });
+      if (recorder) {
+        const recorded = recorder.mock.calls.length;
+        recorder.mockRestore();
+        expect(recorded).toBe(0);
+      }
     } else if ('removeWithBye' in step) {
       const [structureName, drawPosition] = step.removeWithBye;
       const { structures } = tournamentEngine.getEvent({ drawId: 'd' }).drawDefinition;
@@ -564,8 +571,8 @@ const REDUCTION_ROWS: [string, Row][] = [
         { at: 'Main|1|2', outcome: defaulted(1) },
         { at: 'Main|1|8', outcome: walkover(2) },
         { at: 'Main|2|1', outcome: walkover(1) },
-        { at: 'Main|1|7', outcome: defaulted(2) },
-        { at: 'Main|2|1', outcome: { matchUpStatus: TO_BE_PLAYED, score: blank } },
+        { at: 'Main|1|7', outcome: defaulted(2), planned: true },
+        { at: 'Main|2|1', outcome: { matchUpStatus: TO_BE_PLAYED, score: blank }, planned: true },
       ],
       then: ['Consolation|2|4', WALKOVER],
       kept: { 2: 'W1' },
@@ -584,8 +591,12 @@ const REDUCTION_ROWS: [string, Row][] = [
         { at: 'East|1|4', outcome: doubleDefault },
         { at: 'East|1|3', outcome: defaulted(1) },
         { at: 'East|1|2', outcome: defaulted(2) },
-        { at: 'East|1|4', outcome: walkover(2) },
-        { at: 'East|1|1', outcome: { matchUpStatus: TO_BE_PLAYED, score: blank, clearStatusCodes: true } },
+        { at: 'East|1|4', outcome: walkover(2), planned: true },
+        {
+          at: 'East|1|1',
+          planned: true,
+          outcome: { matchUpStatus: TO_BE_PLAYED, score: blank, clearStatusCodes: true },
+        },
       ],
       then: ['West|2|1', WALKOVER],
       kept: { 2: 'DM' },

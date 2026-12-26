@@ -1,4 +1,3 @@
-import { holdsReasons } from '../reasons';
 import { earlyReleasedLandings, unwoundOps, unwoundPath, unwoundView } from './unwindPath';
 import { standaloneBareWinnerOps, standaloneCarriedWinnerOps } from './standaloneIndirect';
 import { convergedOps, convergedReason, convergenceOps } from './carriedConvergence';
@@ -10,6 +9,7 @@ import { plainLoserReason } from './directionReasons';
 import { convergedRelayCopy } from './unwindSeats';
 import { isDoubleExit } from '@Validators/isExit';
 import { producedTarget } from './producedTarget';
+import { holdsReasons } from '../reasons';
 import {
   DIRECTED_STATUSES,
   carriedStatus,
@@ -509,14 +509,8 @@ function unwoundLanding(
   );
 }
 
-/**
- * A loser arriving on the seat an unwind freed beside a carried exit, whose carrier the unwind released back
- * (`carrierSentOn`): the BYE matchUp, re-derived to the carry as the BYE went, is awarded to the loser as they are seated,
- * and v1's `assignDrawPosition` announces it and sends them on, through each relay (a BYE still, announced as it leaves
- * it) into the landing the release left to be played. Read off the unwind's own ops: the matchUps the BYE matchUp
- * leads on to, each written by the unwind for the withdrawn BYE (a relay) or released (the landing). Nothing where the
- * unwind freed the seat any other way (the loser arrives plainly, `arrivalOps`)
- */
+/** A retained exit is awarded to the loser arriving on the freed seat.
+ * Its award is a separate result. A BYE withdrawal alone advances nobody. */
 export function unwoundArrivalOps(
   view: OutcomeView,
   unwound: OutcomeOp[],
@@ -541,46 +535,6 @@ export function unwoundArrivalOps(
       { op: 'stampUpdatedAt', entity: 'matchUp', id: next.matchUpId },
       retained,
     ];
-  }
-  const cleared = unwound.some(
-    (op) =>
-      op.op === 'clearMatchUpBye' &&
-      op.matchUpId === byeMatchUp.matchUpId &&
-      op.drawPosition === drawPosition &&
-      !!op.rederived?.winningSide,
-  );
-  const writtenBy = (matchUpId: string) =>
-    unwound.find(
-      (op): op is Extract<OutcomeOp, { op: 'setMatchUpDrawPositions' }> =>
-        op.op === 'setMatchUpDrawPositions' && op.matchUpId === matchUpId,
-    );
-  const onward: OutcomeOp[] = [];
-  let at = cleared ? indexed(view, byeMatchUp.winnerMatchUpId) : undefined;
-  for (let hop = 0; at && hop < 9; hop += 1) {
-    const write = writtenBy(at.matchUpId);
-    if (!write || (!write.releasedDrawPosition && write.withdrawnByePosition !== drawPosition)) return [];
-    const drawPositions = [...write.drawPositions, drawPosition].sort((a, b) => a - b);
-    onward.push(
-      {
-        op: 'setMatchUpDrawPositions',
-        matchUpId: at.matchUpId,
-        drawPositions,
-        ...(write.releasedDrawPosition ? {} : { placedDrawPosition: drawPosition }),
-      },
-      { op: 'stampUpdatedAt', entity: 'matchUp', id: at.matchUpId },
-    );
-    if (write.releasedDrawPosition) {
-      return [
-        {
-          op: 'setMatchUpDrawPositions',
-          matchUpId: byeMatchUp.matchUpId,
-          drawPositions: positionsOf(byeMatchUp),
-          placedDrawPosition: drawPosition,
-        },
-        ...onward,
-      ];
-    }
-    at = indexed(view, at.winnerMatchUpId);
   }
   return [];
 }

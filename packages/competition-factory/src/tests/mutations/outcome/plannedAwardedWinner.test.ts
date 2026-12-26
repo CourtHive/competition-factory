@@ -1,9 +1,9 @@
 import { expectPlayedParity, playCall, prepareCall } from '@Tests/testHarness/outcome/recordedCallHarness';
-import { storedRecord } from '@Tests/testHarness/outcome/objectGraph';
 import * as stateWriter from '@Mutate/matchUps/matchUpStatus/setMatchUpState';
 import { drawInvariants } from '@Tests/testHarness/outcome/drawInvariants';
 import * as replacement from '@Mutate/matchUps/outcome/plan/awardedWinner';
 import * as recording from '@Mutate/matchUps/outcome/plan/recordedCall';
+import { storedRecord } from '@Tests/testHarness/outcome/objectGraph';
 import { setSubscriptions } from '@Global/state/globalState';
 import { afterEach, expect, it, vi } from 'vitest';
 import engine from '@Engines/syncEngine';
@@ -157,7 +157,7 @@ it.each([1, 2])('reopens the Main final and the unused Decider when round %i get
   expect(structure.positionAssignments?.some((p) => p.participantId)).toBe(false);
 });
 
-it('leaves the new carried exit on the recording path when the Decider would reopen', () => {
+it('plans a carried exit as the Decider reopens', () => {
   const call = prepareCall(() =>
     prepare(decider(), {
       target: main(2, 2),
@@ -169,7 +169,11 @@ it('leaves the new carried exit on the recording path when the Decider would reo
   const actual = playCall(call);
   expect(actual.result.success).toBe(true);
   expect(drawInvariants(storedRecord(), call.prepared)).toEqual([]);
-  expect(whole).toHaveReturnedWith(expect.anything());
+  expect(whole).not.toHaveBeenCalled();
+  const rematch = storedRecord().events![0].drawDefinitions![0].structures!.find((s) => s.structureName === 'Decider');
+  if (!rematch || !('matchUps' in rematch)) throw Error('expected the Decider');
+  expect(rematch.matchUps![0].matchUpStatus).toBe(TO_BE_PLAYED);
+  expect(rematch.positionAssignments?.some((p) => p.participantId || p.bye)).toBe(false);
 });
 
 it('plans a second award at the carrier landing', () => {

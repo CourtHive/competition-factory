@@ -139,8 +139,8 @@ it('switches between double exits when no lucky draw winner advances', () => {
   compare(prepare(LUCKY_DRAW, 8, [[1, 1, doubleDefault]], [1, 1, doubleWalkover]));
 });
 
-it('leaves a lucky draw winner after a double default to the recorded writer', () => {
-  compare(prepare(LUCKY_DRAW, 8, [[1, 1, doubleDefault]], [1, 1, { matchUpStatus: DEFAULTED, winningSide: 1 }]), false);
+it('plans a lucky draw winner after a double default', () => {
+  compare(prepare(LUCKY_DRAW, 8, [[1, 1, doubleDefault]], [1, 1, { matchUpStatus: DEFAULTED, winningSide: 1 }]));
 });
 
 it.each(['winnerMatchUpId', 'loserMatchUpId'] as const)(

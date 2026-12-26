@@ -71,7 +71,7 @@ import {
 import { DrawDefinition, Event, MatchUp, Set as SetType, Structure, Tournament } from '@Types/tournamentTypes';
 import { POLICY_TYPE_SCORING, POLICY_TYPE_ROUND_ROBIN_TALLY } from '@Constants/policyConstants';
 import { resolveScoreDomain, scoreDomainViolation } from '@Scoring/analysis/scoreDomain';
-import type { CopyFinish, RecordCopy } from '@Mutate/matchUps/outcome/types';
+import type { RecordCopy } from '@Mutate/matchUps/outcome/types';
 import { DRAW_DEFINITION, MATCHUP_ID } from '@Constants/attributeConstants';
 import { SCHEDULE_PRESERVED_ON_EXIT } from '@Constants/scheduleConstants';
 import { COMPLETED } from '@Constants/matchUpStatusConstants';
@@ -439,7 +439,6 @@ function setResolvedMatchUpStatus(params: SetMatchUpStatusArgs, tournamentRecord
       },
     },
     writeOnCopy: (copy, changed) => draws.record(() => instants.record(() => writeOnCopy(copy, changed))),
-    settleOnCopy,
     instantsExact: instants.exact,
     recordDraws: draws.record,
     policyDefinitions,
@@ -455,9 +454,7 @@ function setResolvedMatchUpStatus(params: SetMatchUpStatusArgs, tournamentRecord
   // a call v2 owns has been written by it (`outcome/apply.ts`); v1 is not asked, and the warnings are v1's own
   // a call recorded whole returns what v1 returned for it on the copy, its warnings among them
   if (v2.owned)
-    return v2.recorded || v2.finished
-      ? v2.owned
-      : ownedResult({ owned: v2.owned, params, matchUpsMap, neverPlayedBefore, stack });
+    return v2.recorded ? v2.owned : ownedResult({ owned: v2.owned, params, matchUpsMap, neverPlayedBefore, stack });
   // ONE UNIT OF A BULK CALL: a call v2 neither refuses nor owns is handed back unwritten, and the bulk
   // writer plans it whole on a copy (`outcome/plan/recordedUnit.ts`), so v1 never writes the stored record here
   if (params.bound) return params.bound.unowned;
@@ -528,17 +525,6 @@ function setResolvedMatchUpStatus(params: SetMatchUpStatusArgs, tournamentRecord
       );
     }
     return ran;
-  }
-
-  /**
-   * A native TEAM line's detached write (`outcome/plan/teamFinalLine.ts`) completes its public return on its copy: the
-   * warnings v1 adds, from the copy's own map. Undefined where the copy does not hold every record the call names
-   * (that copy holds only the call's own), as `writeOnCopy` refuses it. It reuses this closure so the decision's
-   * arguments stay those of every call.
-   */
-  function settleOnCopy(copy: RecordCopy, { owned, matchUpsMap: map }: CopyFinish) {
-    if (!copiedRecords(copy)) return undefined;
-    return ownedResult({ owned, params: { ...params, ...copy }, matchUpsMap: map, neverPlayedBefore, stack });
   }
 
   /**

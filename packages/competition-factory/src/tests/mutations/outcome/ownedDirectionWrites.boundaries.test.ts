@@ -1,3 +1,5 @@
+import * as decision from '@Mutate/matchUps/outcome/decide';
+import * as recording from '@Mutate/matchUps/outcome/plan/recordedCall';
 import { setSubscriptions } from '@Global/state/globalState';
 
 import { SETTLE_PASS_LIMITS } from '@Mutate/matchUps/matchUpStatus/settleBounds';
@@ -437,29 +439,47 @@ describe('under v2, an exit v2 does not plan is v1s, whole', () => {
     expect(v2.notices).toEqual(v1.notices);
   });
 
-  it('a default under a scoring policy naming incompleteAssignmentsOnDefault: v1 may write processCodes', () => {
+  it('a default between assigned players leaves incomplete-assignment codes alone', () => {
     const scenario: Scenario = {
       drawProfile: { drawSize: 8, drawType: SINGLE_ELIMINATION },
       policyDefinitions: POLICY_SCORING_DEFAULT,
       steps: [{ target: R1(1), outcome: exited(DEFAULTED, 1) }],
     };
+    const previous = vi.spyOn(decision, 'decideOutcomeV2').mockReturnValue({});
     const v1 = play(scenario);
+    previous.mockRestore();
+    const recorder = vi.spyOn(recording, 'recordWholeCall');
     const v2 = play(scenario);
+    expect(recorder).not.toHaveBeenCalled();
+    recorder.mockRestore();
     expect(v2.v1Writes).toEqual(0);
+    expect(v2.results[0].success).toBe(true);
+    const source = JSON.parse(v2.record).events[0].drawDefinitions[0].structures[0].matchUps[0];
+    expect(source.matchUpStatus).toBe(DEFAULTED);
+    expect(source.processCodes).toBeUndefined();
     expect(v2.results).toEqual(v1.results);
     expect(v2.record).toEqual(v1.record);
   });
 
-  it('S6: a walkover relabelled a default under that policy is v1s too', () => {
+  it('a walkover changed to a default between assigned players needs no process code', () => {
     const scenario: Scenario = {
       drawProfile: { drawSize: 8, drawType: SINGLE_ELIMINATION },
       policyDefinitions: POLICY_SCORING_DEFAULT,
       setup: [{ target: R1(1), outcome: walkover(1) }],
       steps: [{ target: R1(1), outcome: exited(DEFAULTED, 1) }],
     };
+    const previous = vi.spyOn(decision, 'decideOutcomeV2').mockReturnValue({});
     const v1 = play(scenario);
+    previous.mockRestore();
+    const recorder = vi.spyOn(recording, 'recordWholeCall');
     const v2 = play(scenario);
+    expect(recorder).not.toHaveBeenCalled();
+    recorder.mockRestore();
     expect(v2.v1Writes).toEqual(0);
+    expect(v2.results[0].success).toBe(true);
+    const source = JSON.parse(v2.record).events[0].drawDefinitions[0].structures[0].matchUps[0];
+    expect(source.matchUpStatus).toBe(DEFAULTED);
+    expect(source.processCodes).toBeUndefined();
     expect(v2.results).toEqual(v1.results);
     expect(v2.record).toEqual(v1.record);
   });
@@ -609,8 +629,8 @@ describe('under v2, a refused outcome returns exactly the result v1 returns', ()
   });
 });
 
-describe('under v2, notes on a double exit are recorded (batch 5: v1 forwards the calls params to the exits it writes)', () => {
-  it('a double walkover with notes is read off v1s whole write, and v2 leaves exactly what v1 leaves', () => {
+describe('a note on a double exit follows the result', () => {
+  it('a double walkover writes its note to the pending exit too', () => {
     const scenario: Scenario = {
       drawProfile: { drawSize: 8, drawType: SINGLE_ELIMINATION },
       steps: [{ target: R1(1), outcome: { matchUpStatus: DOUBLE_WALKOVER }, params: NOTED }],
@@ -620,7 +640,8 @@ describe('under v2, notes on a double exit are recorded (batch 5: v1 forwards th
     expect(compared.results).toEqual(v1.results);
 
     expect(compared.v1Writes).toEqual(0);
-
+    const matches = JSON.parse(compared.record).events[0].drawDefinitions[0].structures[0].matchUps;
+    expect(matches.filter((match: { notes?: string }) => match.notes === NOTED.notes)).toHaveLength(2);
     expect(compared.record).toEqual(v1.record);
   });
 });

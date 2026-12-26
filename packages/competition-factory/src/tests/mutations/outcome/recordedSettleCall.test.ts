@@ -1,7 +1,9 @@
 import { STANDALONE_CARRIED_CONVERGENCES, R1, cleared, play, won } from '@Tests/testHarness/outcome/directionFixtures';
 import { storedGraph, storedRecord } from '@Tests/testHarness/outcome/objectGraph';
+import * as reservations from '@Mutate/matchUps/outcome/plan/reservationSettle';
 import { matchUpsOf } from '@Helpers/drawTopology/structureMembers';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { canonicalJson } from '@Tools/canonicalJson';
 
 // constants and types
 import { FIRST_MATCH_LOSER_CONSOLATION } from '@Constants/drawDefinitionConstants';
@@ -55,6 +57,7 @@ vi.mock('@Mutate/matchUps/outcome/overlay', async (original) => {
 
 afterEach(() => {
   recorder.refuse = false;
+  vi.restoreAllMocks();
 });
 
 // The same-winner correction in the setup now settles the carried exit as part of the plan.
@@ -92,14 +95,12 @@ describe('a carried exit whose plan settles the convergence', () => {
   });
 });
 
-const consolation = (roundPosition: number) =>
+const consolation = (roundPosition: number, roundNumber = 1, record = storedRecord()) =>
   matchUpsOf(
-    storedRecord().events![0].drawDefinitions![0].structures!.find(
-      (structure) => structure.structureName === 'Consolation',
-    )!,
-  )!.find((matchUp) => matchUp.roundNumber === 1 && matchUp.roundPosition === roundPosition) as MatchUp;
+    record.events![0].drawDefinitions![0].structures!.find((structure) => structure.structureName === 'Consolation')!,
+  )!.find((matchUp) => matchUp.roundNumber === roundNumber && matchUp.roundPosition === roundPosition) as MatchUp;
 
-describe("a call recorded whole leaves the objects v1's write leaves", () => {
+describe('a reservation with a position from the other feeder', () => {
   // Main 1/1 is a double exit, so a BYE waits in the consolation. Consolation 1/2 is played and cleared. Main 1/4 is then
   // cleared: its loser leaves Consolation 1/2, and nothing Consolation 1/2 says is changed
   const SHARED_CODES: Scenario = {
@@ -118,13 +119,16 @@ describe("a call recorded whole leaves the objects v1's write leaves", () => {
   it('a matchUp the call leaves as it was is stored as it was', () => {
     play({ ...SHARED_CODES, steps: [] });
     const before = JSON.stringify(consolation(2));
+    const final = structuredClone(consolation(1, 3));
 
-    const v1 = play(SHARED_CODES);
-    expect(v1.results.every((result: any) => result.success)).toEqual(true);
+    const planned = play(SHARED_CODES);
+    expect(consolation(1, 3)).toStrictEqual(final);
+    expect(planned.results.every((result: any) => result.success)).toEqual(true);
     const graph = storedGraph();
     expect(JSON.stringify(consolation(2))).toEqual(before);
 
-    // CONTROL: the call is one the planners plan and a settle pass has work on, so it is recorded
+    // With the seat planner withheld, this same clear still owes the reservation and asks for recording.
+    const withheld = vi.spyOn(reservations, 'reservationSettleOps').mockReturnValue(undefined);
     recorder.refuse = true;
     recorder.asked = 0;
     play(SHARED_CODES);
@@ -134,10 +138,14 @@ describe("a call recorded whole leaves the objects v1's write leaves", () => {
     // CONTROL: v1 writes the stored record of the call itself, and leaves what the recording is compared with
     recorder.refuse = true;
     const written = play(SHARED_CODES);
+    withheld.mockRestore();
     recorder.refuse = false;
     expect(written.v1Writes).toBeGreaterThan(0);
-    expect(written.results).toEqual(v1.results);
-    expect(written.record).toEqual(v1.record);
+    expect(written.results).toEqual(planned.results);
+    // Only the old writer restamps the unchanged final when the other feeder is cleared.
+    const expected = JSON.parse(planned.record);
+    consolation(1, 3, expected).updatedAt = '2026-10-25T00:01:00.000Z';
+    expect(written.record).toEqual(canonicalJson(expected));
 
     {
       recorder.asked = 0;
@@ -145,12 +153,12 @@ describe("a call recorded whole leaves the objects v1's write leaves", () => {
       const askedBySetup = recorder.asked;
       recorder.asked = 0;
       const actual = play(SHARED_CODES);
-      // one more than the setup's own calls ask for: the call itself
-      expect(recorder.asked - askedBySetup).toEqual(1);
+      // The clear settles without recording when the seat planner is enabled.
+      expect(recorder.asked - askedBySetup).toEqual(0);
       expect(actual.v1Writes).toEqual(0);
-      expect(actual.results).toEqual(v1.results);
-      expect(actual.record).toEqual(v1.record);
-      expect(actual.notices).toEqual(v1.notices);
+      expect(actual.results).toEqual(planned.results);
+      expect(actual.record).toEqual(planned.record);
+      expect(actual.notices).toEqual(planned.notices);
       expect(storedGraph()).toEqual(graph);
     }
   });

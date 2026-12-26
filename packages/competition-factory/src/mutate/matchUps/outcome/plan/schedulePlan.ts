@@ -6,7 +6,7 @@ import { isDoubleExit } from '@Validators/isExit';
 // constants and types
 import type { OutcomeRequest, OutcomeView, PlanArgs, Route } from '../types';
 import type { MatchUpSchedule, Structure } from '@Types/tournamentTypes';
-import { BYE } from '@Constants/matchUpStatusConstants';
+import { IN_PROGRESS } from '@Constants/matchUpStatusConstants';
 import type { OutcomeOp } from '../ops';
 
 /**
@@ -17,9 +17,8 @@ import type { OutcomeOp } from '../ops';
 /**
  * the call's notes. v1 writes them inside `modifyMatchUpScore` (`addNotes`), on every matchUp a writer reaches with
  * the call's params: the call's own on the winner, score-only, removal and clear routes (`attemptToModifyScore`,
- * `removeDirectedParticipants`), which v2 plans (`resultOps`). Deferred: a TEAM call (the dual's tally write), a double
- * exit before or after (`doubleExitAdvancement` and `removeDoubleExit` forward the params to the exits they write), and
- * every other route
+ * `removeDirectedParticipants`). This includes entering an in-progress score. A double exit can forward notes to
+ * other matches, so `notedDoubleExit` must first prove which matches get the note. A TEAM tally stays deferred.
  */
 const NOTED_ROUTES = new Set<Route | undefined>(['winner', 'only-score', REMOVE_DIRECTED, CLEAR_SCORE]);
 export function notesReason(request: OutcomeRequest, view: OutcomeView, route?: Route): boolean {
@@ -28,6 +27,7 @@ export function notesReason(request: OutcomeRequest, view: OutcomeView, route?: 
   if (typeof request.carries.notes !== 'string') return true;
   if (view.isTeam || view.line || view.matchUpTieId) return true;
   if (isDoubleExit(request.matchUpStatus) || isDoubleExit(view.existing.matchUpStatus)) return true;
+  if (route === 'clear' && request.matchUpStatus === IN_PROGRESS) return false;
   return !NOTED_ROUTES.has(route);
 }
 
@@ -39,8 +39,8 @@ const PLANNED_SCHEDULE = new Set(['scheduledDate', 'scheduledTime', 'courtId', '
  * `validateOnly`) and writes it after (`disableNotice`), before `applyScoredTime` stamps onto it. v2 plans it where the
  * write lands on the matchUp alone, a date, a time, a court, a venue, a court order or a time order, as v1's own writer leaves it on a
  * copy of the matchUp (`scheduledFor`). Stays v1's: a schedule v1 refuses (an apply-stage refusal), any other attribute
- * (start, stop, resume and end times, officials, ...). Both a new double exit and an idempotent double exit carry schedules. A TEAM line is held in its dual's `tieMatchUps`, not
- * a structure's matchUps, so `scheduledFor` finds none and it stays v1's.
+ * (start, stop, resume and end times, officials, ...). Both a new double exit and an idempotent double exit carry
+ * schedules, and so does a TEAM line, read through the dual that holds it.
  */
 export function scheduleReason(args: PlanArgs): boolean {
   const schedule = args.request.carries?.schedule;
@@ -57,13 +57,7 @@ const scheduled = new WeakMap<OutcomeRequest, MatchUpSchedule | undefined>();
  * writer, refusals first against the stored draw (nothing written), then on a copy of the matchUp in a draw holding it
  * alone. Undefined where v1 refuses it or the matchUp is not stored.
  */
-function scheduledFor({
-  tournamentRecord,
-  drawDefinition,
-  request,
-  view,
-  route,
-}: PlanArgs): MatchUpSchedule | undefined {
+function scheduledFor({ tournamentRecord, drawDefinition, request, view }: PlanArgs): MatchUpSchedule | undefined {
   if (scheduled.has(request)) return scheduled.get(request);
   const schedule = request.carries?.schedule;
   const matchUpId = request.matchUpId;
@@ -71,9 +65,9 @@ function scheduledFor({
   if (schedule && drawDefinition && tournamentRecord && matchUpId) {
     const args = { tournamentRecord, matchUpId, schedule, disableNotice: true };
     const check = addMatchUpScheduleItems({ ...args, drawDefinition, validateOnly: true });
-    // The schedule on a cleared BYE line belongs to the line. Keep the
-    // dual as its container while resolving the nested schedule.
-    const dual = route === 'noop' && view.line?.dualMatchUpStatus === BYE ? view.line.dualMatchUpId : undefined;
+    // A line's schedule belongs to the line. Keep the dual as its
+    // container while resolving the nested schedule.
+    const dual = view.line?.dualMatchUpId;
     const structure = check.error ? undefined : holdingStructure(drawDefinition.structures, dual ?? matchUpId);
     const stored = matchUpsOf(structure)?.find((matchUp) => matchUp.matchUpId === (dual ?? matchUpId));
     if (structure && stored) {
@@ -97,6 +91,10 @@ function holdingStructure(structures: Structure[] | undefined, matchUpId: string
   }
   return undefined;
 }
+
+/** a schedule given to a matchUp that held no result */
+export const schedulesUnplayed = ({ request, view }: PlanArgs): boolean =>
+  !!request.carries?.schedule && !view.existing.winningSide;
 
 export function scheduleOps(args: PlanArgs, matchUpId: string): OutcomeOp[] {
   const schedule = args.request.carries?.schedule && scheduledFor(args);

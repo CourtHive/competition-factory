@@ -1,29 +1,30 @@
 import { processCompetitionMatchUp } from '@Mutate/drawDefinitions/competition/processCompetitionMatchUp';
-import { readTeamLineLedger, teamFinalLine, type TeamLedger } from './plan/teamFinalLine';
 import { hasStaleScoredTime } from '@Mutate/matchUps/matchUpStatus/reconcileScoredTimes';
 import { reservationSettleOps, withoutOwnSeatWrite } from './plan/reservationSettle';
 import { applyOwnedPlan, applyTemporalPhases, compileTemporalPhases } from './apply';
 import { recordSettleEvent } from '@Mutate/matchUps/matchUpStatus/settleTelemetry';
 import { PREDICTED_CALL, predictSettleWork, type SettleSite } from './settleWork';
+import { APPLY_VALUES, CLEAR_SCORE, REMOVE_DIRECTED } from './plan/planShared';
 import { topLevelStructureId } from '@Mutate/notifications/drawNotifications';
 import { unmigratedProvenanceRefusal } from './provenanceWrite';
 import { createWorkingView, type WorkingView } from './overlay';
+import { reservePendingSeat } from './plan/restoredReservation';
 import { blockedCorrection, refuseOutcome } from './refusals';
 import { getCapturedClock } from '@Global/state/globalState';
+import { freshByeCarry, planDirection } from './direction';
+import { arrivedLineUpOps, keptLineUpOps, storedSide } from './plan/teamPlan';
+import { advanceAfterBye } from './plan/advanceAfterBye';
 import { recordWholeCall } from './plan/recordedCall';
 import { replayableEffectScope } from './effectScope';
 import { isDoubleExit } from '@Validators/isExit';
 import { withCapturedClock } from '@Tools/clock';
-import { planDirection } from './direction';
 import { buildOutcomeView } from './view';
 import { chooseRoute } from './route';
-import { APPLY_VALUES, CLEAR_SCORE, REMOVE_DIRECTED } from './plan/planShared';
 import { planOutcome } from './plan';
 import { planWrite } from './write';
-import { stampedIn } from './ops';
 
 // constants and types
-import { COMPLETED, TO_BE_PLAYED } from '@Constants/matchUpStatusConstants';
+import { COMPLETED, DEFAULTED, TO_BE_PLAYED, WALKOVER } from '@Constants/matchUpStatusConstants';
 import type { ResultType } from '@Types/factoryTypes';
 import type { OutcomeOp } from './ops';
 import type {
@@ -50,8 +51,7 @@ const OWNED_SHAPES = new Set<PlanShape>(['local', 'direction']);
  * The call planned against the view (§ 3.1 step 3): the route, the write on the matchUp and the direction, then the plan as ops behind the fail-closed allowlist, then the working view after them and
  * the settle passes' has-work predicates. A plan that leaves a pass work abstains `settle`.
  */
-function planCall(args: BuildViewArgs, view: OutcomeView, teamLedger?: TeamLedger) {
-  let teamStamps: Set<string> | undefined;
+function planCall(args: BuildViewArgs, view: OutcomeView) {
   // v1's refusal of the call on a copy, where the recorder ran it whole and v1 refused
   let refusedOnCopy: ResultType | undefined;
   args = { ...args, clockFree: getCapturedClock() === undefined };
@@ -60,7 +60,18 @@ function planCall(args: BuildViewArgs, view: OutcomeView, teamLedger?: TeamLedge
   const planned = autoCalculated(args.request, view);
   const route = chooseRoute(planned, view);
   const plan = route ? planWrite(planned, view, route) : undefined;
-  const direction = route ? planDirection(planned, view, route) : undefined;
+  // A swap naming just the other winner keeps the original walkover or default.
+  // Read its path through the BYE as for an explicit exit, including the links beyond it.
+  const inherited =
+    route === 'swap' &&
+    !planned.matchUpStatus &&
+    !planned.score &&
+    planned.flags.propagateExitStatus &&
+    (plan?.matchUpStatus === WALKOVER || plan?.matchUpStatus === DEFAULTED) &&
+    freshByeCarry(view);
+  const effective = inherited ? { ...planned, matchUpStatus: plan.matchUpStatus } : planned;
+  if (inherited) view = buildOutcomeView({ ...args, request: effective });
+  const direction = route ? planDirection(effective, view, route) : undefined;
   // Two exits converging in the next round must replace the standing single
   // exit. Check that receiver's stored keys before asking for any writes.
   if (
@@ -85,22 +96,12 @@ function planCall(args: BuildViewArgs, view: OutcomeView, teamLedger?: TeamLedge
     clockFree: args.clockFree,
     tournamentRecord: args.tournamentRecord,
     drawDefinition: args.drawDefinition,
-    rebuild: rebuildView(args, view, planned),
+    rebuild: rebuildView(args, view, effective),
     project: projectOutcome(args, view),
     landing: landingView(args, view),
-    teamLine:
-      teamLedger &&
-      ((plan, why) =>
-        teamFinalLine(args, plan, why, () => (teamStamps = stampedIn(args.drawDefinition, teamLedger.stamps)))),
-    // a call whose ledger was read before the view is recorded with that reading, never a second one
-    recordWhole: () =>
-      recordWholeCall(
-        args,
-        teamStamps ?? (teamLedger && stampedIn(args.drawDefinition, teamLedger.stamps)),
-        (refusal) => (refusedOnCopy = refusal),
-      ),
+    recordWhole: () => recordWholeCall(args, (refusal) => (refusedOnCopy = refusal)),
     dual,
-    request: planned,
+    request: effective,
     write: plan,
     direction,
     route,
@@ -191,18 +192,14 @@ export function decideOutcomeV2(args: BuildViewArgs): {
   owned?: ResultType;
   /** `owned` is v1's whole answer for a call recorded on a copy (`plan/recordedCall.ts`) */
   recorded?: boolean;
-  /** A native line phase completed its warnings and return before replay. */
-  finished?: boolean;
   /** v1's refusal of the call, met on a copy before any write (`plan/recordedCall.ts`), returned as it stands */
   refusedOnCopy?: ResultType;
 } {
-  // handed to the plan alone: the view and the refusals read the arguments every call passes
-  const teamLedger = readTeamLineLedger(args);
   const view = buildOutcomeView(args);
   const refusal: Refusal | undefined = refuseOutcome(args.request, view);
   if (refusal) return { refused: toResult(refusal, args) };
   // a call whose complete plan is a shape v2 owns is written by v2, and v1 is not asked (fail-closed)
-  const decision = planCall(args, view, teamLedger);
+  const decision = planCall(args, view);
   if (decision.refused) return { refused: decision.refused };
   const { outcome, phases, route, refusedOnCopy } = decision;
   // A REFUSAL CHANGES NOTHING: v1 on the copy refused the call, as v1 on the stored record would, after its writes
@@ -217,7 +214,6 @@ export function decideOutcomeV2(args: BuildViewArgs): {
   };
   const applied: ResultType = phases ? applyTemporalPhases(args, phases, shape) : applyWithClock(write, native);
   // a call recorded whole returns what v1 returned for it
-  if (!applied.error && outcome.phaseResult) return { owned: outcome.phaseResult, finished: true };
   if (applied.error || !outcome.recordedResult) return { owned: applied };
   return { owned: outcome.recordedResult, recorded: true };
 }
@@ -237,15 +233,30 @@ function refreshCompetition({ matchUpsMap, request, tournamentRecord, drawDefini
     processCompetitionMatchUp({ tournamentRecord, drawDefinition, matchUp, event });
 }
 
+/** Automatic scoring is switched on the dual itself. A line's call does neither, whatever it does to its dual. */
+const lineFlags = ({ flags }: OutcomeRequest): OutcomeRequest['flags'] => ({
+  ...flags,
+  disableAutoCalc: undefined,
+  enableAutoCalc: false,
+});
+
 /** A line can decide its dual, or withdraw a direction its earlier tally earned. */
 function dualCallFor(route: Route | undefined, args: BuildViewArgs, view: OutcomeView): DualCall | undefined {
   const line = view.line;
+  // With automatic scoring off, no line decides or reopens its dual.
+  if (line?.autoCalcDisabled) return undefined;
   // Removing a line can also reveal a different winner under the remaining tally.
   const replacing = line?.projectedWinningSide && (line.dualWinningSide || isDoubleExit(line.dualMatchUpStatus));
   const decided = !!line?.projectedWinningSide || !isDoubleExit(line?.dualMatchUpStatus);
+  // The last line can end level and still complete a dual that its total decides.
+  const levels = !!line?.projectedWinningSide && !replacing && (route === REMOVE_DIRECTED || route === APPLY_VALUES);
+  if (levels) return decidedDualCall(args, view);
   if ((route === 'winner' && decided) || (replacing && (route === REMOVE_DIRECTED || route === CLEAR_SCORE)))
     return decidedDualCall(args, view);
-  const entered = args.request.matchUpStatus !== TO_BE_PLAYED && route !== REMOVE_DIRECTED && route !== CLEAR_SCORE;
+  // The double exit a line already has changes nothing when it is entered again.
+  const { matchUpStatus } = args.request;
+  const unchanged = isDoubleExit(matchUpStatus) && matchUpStatus === view.existing.matchUpStatus;
+  const entered = !unchanged && matchUpStatus !== TO_BE_PLAYED && route !== REMOVE_DIRECTED && route !== CLEAR_SCORE;
   if (line && entered && !line.projectedWinningSide && isDoubleExit(line.dualMatchUpStatus))
     return reopenedDualCall(args, view, line.dualMatchUpId);
   // A line removed, left unfinished or given a double exit can take back the decision the lines had made.
@@ -267,7 +278,7 @@ function undecidedDualCall(args: BuildViewArgs, view: OutcomeView): DualCall | u
   // needs the existing placement repair before a line can withdraw it.
   if (args.matchUpsMap?.drawMatchUps.some((m) => (m.drawPositions?.length ?? 0) > 2)) return undefined;
   const request: OutcomeRequest = {
-    flags: { ...args.request.flags, enableAutoCalc: false },
+    flags: lineFlags(args.request),
     matchUpId: line.dualMatchUpId,
     // Withdraw the direction with the surviving tally. Clearing the last result also removes its inherited format.
     ...(line.dualRewrite.clearsInitialScore && !args.request.winningSide
@@ -300,7 +311,7 @@ function undecidedDualCall(args: BuildViewArgs, view: OutcomeView): DualCall | u
 /** The double exit a dual held, cleared because one of its lines has been played. */
 function reopenedDualCall(args: BuildViewArgs, view: OutcomeView, matchUpId: string): DualCall {
   const request: OutcomeRequest = {
-    flags: { ...args.request.flags, enableAutoCalc: false },
+    flags: lineFlags(args.request),
     matchUpStatus: TO_BE_PLAYED,
     matchUpId,
   };
@@ -331,7 +342,7 @@ function decidedDualCall(args: BuildViewArgs, view: OutcomeView): DualCall | und
   )
     return undefined;
   const request: OutcomeRequest = {
-    flags: { ...args.request.flags, enableAutoCalc: false },
+    flags: lineFlags(args.request),
     matchUpId: line.dualMatchUpId,
     matchUpStatus: COMPLETED,
     score: line.projectedScore,
@@ -384,7 +395,8 @@ function settleSites(args: BuildViewArgs, view: OutcomeView, working: WorkingVie
   return predictSettleWork({
     propagateRetirementAsExit: args.request.flags.propagateRetirementAsExit,
     propagateExitStatus: args.request.flags.propagateExitStatus,
-    loserLinked: !!view.targets.loserLink,
+    // In a pre-feed round neither route sends a participant until advancement is chosen.
+    loserLinked: !!view.targets.loserLink && (view.isTeam || !!view.line || !view.targets.luckyPreFeed),
     loserSeatStandsAsBye: !!view.targets.loserTargetSeat?.bye && !!view.targets.loserTargetSeat?.byeFromPropagation,
     // doubleExitAdvancement stops in a lucky-based draw or a group. A line's targets belong
     // to its dual, and a final without a winner target has nowhere to produce an exit.
@@ -448,10 +460,9 @@ function settleFold(args: BuildViewArgs, view: OutcomeView, ops: OutcomeOp[]): S
 }
 
 /**
- * THE RESERVED SEAT, SETTLED BY THE PLAN. Where the one pass with work on what a plan leaves is the consolation
- * reservation, the seat is put right here: by leaving out the plan's own write of it where the plan wrote it the other
- * way (`withoutOwnSeatWrite`), or by ops after the plan's (`reservationSettleOps`). Kept only where the predicates,
- * asked again, find nothing more owed; otherwise the plan stands as it was and the call is read off the old writer.
+ * Settle one outstanding placement on the projected draw. A consolation
+ * reservation can cancel a write. An advance past a BYE only appends
+ * placements. Both must leave the whole draw settled on a second read.
  */
 function settledFold(
   args: BuildViewArgs,
@@ -463,21 +474,50 @@ function settledFold(
   const sites = settleSites(args, view, working, ops);
   const unsettled: SettleFold = { working, sites, settled: [] };
   const owed = sites.filter((site) => site !== 'reconcileScoredTimes');
-  // a TEAM call, a dual's or a line's, is read off the old writer: a dual's seat is not settled here
-  if (view.isTeam || view.line) return unsettled;
-  if (owed.length !== 1 || owed[0] !== 'reconcileConsolationReservations') return unsettled;
+  if (owed.length !== 1) return unsettled;
+  const advance = owed[0] === 'reconcileByeAdvancements';
+  const { matchUpStatus, winningSide } = args.request;
+  const reservation =
+    owed[0] === 'settleForwardConsequences' &&
+    (!!winningSide || matchUpStatus === TO_BE_PLAYED || isDoubleExit(matchUpStatus));
+  if (!advance && !reservation && owed[0] !== 'reconcileConsolationReservations') return unsettled;
   const clean = (found: SettleSite[]) => !found.some((site) => site !== 'reconcileScoredTimes');
-  const plan = withoutOwnSeatWrite(working, ops);
+  const plan = owed[0] === 'reconcileConsolationReservations' ? withoutOwnSeatWrite(working, ops, view) : undefined;
   if (plan) {
     const rewritten = fresh();
     if (rewritten.apply(plan).error) return unsettled;
-    const after = settleSites(args, view, rewritten, plan);
-    return clean(after) ? { working: rewritten, sites: after, settled: [], plan } : unsettled;
+    const lineUps = settledLineUps(args, view, rewritten, plan);
+    if (rewritten.apply(lineUps).error) return unsettled;
+    const after = settleSites(args, view, rewritten, [...plan, ...lineUps]);
+    return clean(after) ? { working: rewritten, sites: after, settled: lineUps, plan } : unsettled;
   }
-  const settled = reservationSettleOps(working, ops);
+  const advancePosition = reservation ? reservePendingSeat : advanceAfterBye;
+  const settled =
+    advance || reservation ? advancePosition(working, view, ops) : reservationSettleOps(working, ops, view);
   if (!settled || working.apply(settled).error) return unsettled;
-  const after = settleSites(args, view, working, [...ops, ...settled]);
-  return clean(after) ? { working, sites: after, settled } : unsettled;
+  const lineUps = settledLineUps(args, view, working, [...ops, ...settled]);
+  if (working.apply(lineUps).error) return unsettled;
+  const placed = [...settled, ...lineUps];
+  const after = settleSites(args, view, working, [...ops, ...placed]);
+  return clean(after) ? { working, sites: after, settled: placed } : unsettled;
+}
+
+/** A team settled into a dual takes its line-up there, and one that is still in its dual keeps the one it had. */
+function settledLineUps(
+  { drawDefinition }: BuildViewArgs,
+  view: OutcomeView,
+  working: WorkingView,
+  ops: OutcomeOp[],
+): OutcomeOp[] {
+  if (!drawDefinition || (!view.isTeam && !view.line)) return [];
+  const arrived = arrivedLineUpOps({ project: () => working, view }, working.drawDefinition, ops) ?? [];
+  const missing = arrived.filter(
+    (op) =>
+      op.op === 'setSideLineUp' &&
+      'sideNumber' in op &&
+      !storedSide(working.drawDefinition, op.matchUpId, op.sideNumber)?.lineUp?.length,
+  );
+  return [...missing, ...keptLineUpOps(view, drawDefinition, working)];
 }
 
 function finalizePlan({

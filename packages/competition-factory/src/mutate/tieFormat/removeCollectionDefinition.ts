@@ -7,7 +7,9 @@ import { updateTieMatchUpScore } from '@Mutate/matchUps/score/updateTieMatchUpSc
 import { compareTieFormats } from '@Query/hierarchical/tieFormats/compareTieFormats';
 import { requiredForkIds, writeTieFormat } from '@Mutate/tieFormat/writeTieFormat';
 import { getAllStructureMatchUps } from '@Query/matchUps/getAllStructureMatchUps';
-import { setMatchUpState } from '@Mutate/matchUps/matchUpStatus/setMatchUpState';
+import { setMatchUpStatus } from '@Mutate/matchUps/matchUpStatus/setMatchUpStatus';
+import { ensureSideLineUps } from '@Mutate/matchUps/lineUps/ensureSideLineUps';
+import { linesHoldingResults } from '@Mutate/matchUps/score/clearDualLineResults';
 import { calculateWinCriteria } from '@Helpers/tieFormats/calculateWinCriteria';
 import { copyTieFormat } from '@Query/hierarchical/tieFormats/copyTieFormat';
 import { getTieFormat } from '@Query/hierarchical/tieFormats/getTieFormat';
@@ -20,12 +22,14 @@ import { definedAttributes } from '@Tools/definedAttributes';
 import { findDrawMatchUp } from '@Acquire/findDrawMatchUp';
 
 // constants and types
+import { toBePlayed } from '@Fixtures/scoring/outcomes/toBePlayed';
 import type { DrawDefinition, Event, MatchUp, Structure, TieFormat, Tournament } from '@Types/tournamentTypes';
 import { COMPLETED, IN_PROGRESS } from '@Constants/matchUpStatusConstants';
 import type { PolicyDefinitions, ResultType } from '@Types/factoryTypes';
 import { decorateResult } from '@Functions/global/decorateResult';
 import { SUCCESS } from '@Constants/resultConstants';
 import { TEAM } from '@Constants/matchUpTypes';
+import { isDoubleExit } from '@Validators/isExit';
 import {
   ErrorType,
   INSUFFICIENT_UUIDS,
@@ -117,7 +121,6 @@ function removeDefinition({
   if (matchUpId && matchUp && updateInProgressMatchUps) {
     const clearResult = clearCollectionScores({
       tournamentRecord,
-      appliedPolicies,
       drawDefinition,
       collectionId,
       matchUpId,
@@ -268,38 +271,38 @@ type CollectionScoreArgs = Pick<RemoveCollectionDefinitionArgs, 'tournamentRecor
   matchUp: MatchUp;
 };
 
+/** The lines about to be removed lose their results first, each cleared as its own call, so the dual is tallied without them. */
 function clearCollectionScores({
   tournamentRecord,
-  appliedPolicies,
   drawDefinition,
   collectionId,
   matchUpId,
   matchUp,
   event,
-}: CollectionScoreArgs & { collectionId: string; matchUpId: string }) {
-  const collectionMatchUps = matchUp.tieMatchUps?.filter((tieMatchUp) => tieMatchUp.collectionId === collectionId);
-  let currentMatchUp = matchUp;
-  for (const collectionMatchUp of collectionMatchUps ?? []) {
-    let result: any = setMatchUpState({
-      matchUpId: collectionMatchUp.matchUpId,
-      tieMatchUpId: currentMatchUp?.matchUpId,
-      winningSide: undefined,
-      removeScore: true,
+}: CollectionScoreArgs & { collectionId: string; matchUpId: string }): ResultType & { matchUp?: MatchUp } {
+  const scored = linesHoldingResults(matchUp).filter((line) => line.collectionId === collectionId);
+  if (!drawDefinition) return { matchUp };
+  for (const line of scored) {
+    const result = setMatchUpStatus({
+      matchUpId: line.matchUpId,
+      outcome: toBePlayed,
       tournamentRecord,
-      appliedPolicies,
       drawDefinition,
       event,
     });
     if (result.error) return result;
-
-    result = findDrawMatchUp({
-      drawDefinition,
-      matchUpId,
-    });
-    if (result.error) return result;
-    currentMatchUp = result?.matchUp;
   }
-  return { matchUp: currentMatchUp };
+  const found = findDrawMatchUp({ drawDefinition, matchUpId });
+  if (found.error) return found;
+  // the line-ups the dual takes from its draw are stored on it, so the removed collection leaves them too
+  ensureSideLineUps({
+    tournamentId: tournamentRecord?.tournamentId,
+    eventId: event?.eventId,
+    dualMatchUp: found.matchUp,
+    drawDefinition,
+    event,
+  });
+  return found;
 }
 
 type ProcessTargetMatchUpsArgs = Pick<
@@ -432,7 +435,8 @@ function updateTargetMatchUpScore({
   matchUp,
   event,
 }: CollectionScoreArgs & { updateInProgressMatchUps: boolean }) {
-  if (!updateInProgressMatchUps) return undefined;
+  // a dual called off keeps its double exit, and what that sent on; its cleared lines have taken their points
+  if (!updateInProgressMatchUps || isDoubleExit(matchUp.matchUpStatus)) return undefined;
 
   return updateTieMatchUpScore({
     matchUpId: matchUp.matchUpId,

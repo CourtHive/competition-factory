@@ -98,7 +98,9 @@ it('retains the consolation BYE when the remaining exit has no losing player', (
   apply(4, { matchUpStatus: DOUBLE_DEFAULT }, true);
   const west = findTarget({ structureName: 'West', roundNumber: 1, roundPosition: 2 });
   expect(stored(west).matchUpStatus).toBe(DOUBLE_DEFAULT);
+  const recorder = vi.spyOn(recording, 'recordWholeCall');
   apply(3, { matchUpStatus: TO_BE_PLAYED, score: { sets: [] }, clearStatusCodes: true }, true);
+  expect(recorder).not.toHaveBeenCalled();
   expect(stored(west).matchUpStatus).toBe(DEFAULTED);
   const south = draw().structures?.find((s) => s.structureName === 'South');
   expect(positionAssignmentsOf(south)?.find((a) => a.drawPosition === 2)).toMatchObject({

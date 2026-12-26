@@ -4,6 +4,7 @@ import { generateAndAttachLineUps } from '@Tests/testHarness/generateAndAttachLi
 import { drawInvariants } from '@Tests/testHarness/outcome/drawInvariants';
 import * as legacy from '@Mutate/matchUps/matchUpStatus/setMatchUpState';
 import { storedRecord } from '@Tests/testHarness/outcome/objectGraph';
+import * as decision from '@Mutate/matchUps/outcome/decide';
 import * as whole from '@Mutate/matchUps/outcome/plan/recordedCall';
 import { matchUpsOf } from '@Helpers/drawTopology/structureMembers';
 import tournamentEngine from '@Engines/syncEngine';
@@ -47,6 +48,14 @@ const matchUps = () => tournamentEngine.allDrawMatchUps({ drawId: 'd', inContext
 const find = (matchUpId: string) => matchUps().find((m) => m.matchUpId === matchUpId);
 const set = (matchUpId: string, outcome: any, extra: Record<string, unknown> = {}) =>
   tournamentEngine.setMatchUpStatus({ drawId: 'd', matchUpId, outcome, ...extra });
+const standing = () =>
+  matchUps().map(({ matchUpId, matchUpStatus, winningSide, drawPositions, sideExitProvenance }) => ({
+    sideExitProvenance,
+    matchUpStatus,
+    drawPositions,
+    winningSide,
+    matchUpId,
+  }));
 const lineOutcome = (line: any, winningSide: number, matchUpStatus?: string) => {
   const scoreString = line.matchUpFormat.startsWith('SET3') ? '6-1 6-1' : '8-1';
   const { outcome } = mocksEngine.generateOutcomeFromScoreString({ scoreString, winningSide });
@@ -390,5 +399,15 @@ describe("a line whose tally relabels its dual's carried exit settles the carry"
       expect(find(carriedId).sideExitProvenance).toBeUndefined();
       expect(advance().drawPositions.filter(Boolean)).toEqual(reserved);
     }
+    if (!propagate) return;
+
+    // the older writer settles the same draw where the call carries exits
+    const planned = standing();
+    tournamentEngine.setState(before);
+    const held = vi.spyOn(decision, 'decideOutcomeV2').mockReturnValue({});
+    const replayed = set(doubles.matchUpId, { winningSide: 1 }, flags);
+    held.mockRestore();
+    expect(replayed.success, JSON.stringify(replayed.error)).toEqual(true);
+    expect(standing()).toEqual(planned);
   });
 });

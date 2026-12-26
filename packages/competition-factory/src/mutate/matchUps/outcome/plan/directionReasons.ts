@@ -1,13 +1,14 @@
 import { heldCarryCorrectionOps, heldByeCarryWithdrawal, relabelCarryReason, withdrawnReason } from './carriedExit';
+import { awardeePlayedOn, retirementClaimsStand, uncarriedRetirementEdit } from './unchangedExitClaims';
 import { standingLoserAward, standingLinkedWinner, standingReservation } from './settledWinnerReentry';
 import { admitPendingCarry, pendingCarryWithdrawal, type CarrySource } from './pendingCarry';
 import { linkedArrivalSeat, linkedDepartureSeat } from './linkedWinner';
 import { awaitsPlacement, hasSourceOrigin } from './placementClaims';
 import { relabelKeepsReservation } from './standingReservation';
-import { awardeePlayedOn, retirementClaimsStand, uncarriedRetirementEdit } from './unchangedExitClaims';
 import { firstMatchRemoval } from './firstMatchRemoval';
 import { heldLoserByeClaims } from './heldLoserBye';
 import { isDoubleExit } from '@Validators/isExit';
+import { arrivalSeed } from './seededArrival';
 import { freshByeCarry } from '../direction';
 import { directedPath } from './withdrawal';
 import {
@@ -36,7 +37,7 @@ import {
 } from './planShared';
 
 // constants and types
-import { BYE, IN_PROGRESS, RETIRED, TO_BE_PLAYED, COMPLETED } from '@Constants/matchUpStatusConstants';
+import { DEAD_RUBBER, BYE, IN_PROGRESS, RETIRED, TO_BE_PLAYED, COMPLETED } from '@Constants/matchUpStatusConstants';
 import { keptOutByeChain } from './byeChain';
 import type {
   ExitReasonArgs,
@@ -67,7 +68,9 @@ export function localReason({
   // a line sends nobody on: its values are applied where it stands, whatever its dual has directed
   const local = LOCAL_ROUTES.has(route!) || (!!view.line && route === APPLY_VALUES);
   if (!route || !write || !local) return 'route';
-  if (!LOCAL_STATUSES.has(write.matchUpStatus)) return 'route';
+  // a line that is not needed any more is written where it stands, and its dual counted without it
+  const unneeded = !!view.line && write.matchUpStatus === DEAD_RUBBER;
+  if (!unneeded && !LOCAL_STATUSES.has(write.matchUpStatus)) return 'route';
   return undefined;
 }
 
@@ -90,8 +93,7 @@ export function plainLoserReason(
   if (!loser?.arrives || loser.converged || loser.carriedPast || loser.bye || loser.withdrawn) return 'loser';
   if (targets.byeTarget) return 'loser';
   if (!targets.loserStructureId || !targets.loserTargetDrawPosition || !targets.loserTargetSeat?.free) return 'loser';
-  // v1's `propagateLoserSeed` writes a seeded loser's seed into the structure they are placed in: not an op yet
-  if (loser.participantId && targets.seededParticipantIds?.includes(loser.participantId)) return 'loser';
+  if (targets.seededParticipantIds?.includes(loser.participantId) && !arrivalSeed(view, loser)) return 'loser';
   if (targets.loserMatchUpHasResult || targets.loserMatchUpCarriesExit)
     // C29: a double exit's produced exit pending beside the free seat is awarded to the arrival (`producedLoserArrival`).
     // A produced exit is never awarded to a free seat before its arrival: it waits there, pending
@@ -401,12 +403,18 @@ export function relabelledExit(args: ExitReasonArgs): boolean | 'project' {
   const { loser } = direction;
   if (loser.bye) return relabelKeepsReservation(args);
   if (!loser.arrives) return false;
-  if (directRelabel(args, write, loser)) return true;
-  if (view.isTeam || view.line || view.group || view.repeatedCarry || !view.targets.loserMatchUpId) return false;
-  // Only replace a standing award or BYE. An open receiver that
-  // failed the direct proof can have an unsupported opposing seat.
-  const status = view.targets.loserMatchUpStatus;
-  return status && status !== TO_BE_PLAYED ? 'project' : false;
+  // A team's loser takes the whole path again, line-ups included.
+  if (!view.isTeam && directRelabel(args, write, loser)) return true;
+  if (view.line || view.group || view.repeatedCarry || !view.targets.loserMatchUpId) return false;
+  // A loser already facing a player on an open match can carry the
+  // new exit there. Project the award and both of its directions.
+  const { loserMatchUpStatus, loserTargetSeat, loserMatchUpRecord } = view.targets;
+  if (loserMatchUpStatus === TO_BE_PLAYED) {
+    if (view.isTeam) return false;
+    if (!loser.exit || !loserTargetSeat?.participantId || !loserTargetSeat.opponentHeld) return false;
+    if (!loserMatchUpRecord || loserMatchUpRecord.provenance || loserMatchUpRecord.reasons) return false;
+  }
+  return loserMatchUpStatus ? 'project' : false;
 }
 
 function directRelabel(args: ExitReasonArgs, write: MatchUpWrite, loser: NonNullable<DirectionPlan['loser']>) {

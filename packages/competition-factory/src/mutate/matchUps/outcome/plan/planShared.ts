@@ -47,13 +47,11 @@ export const bareResultRequest = (request: OutcomeRequest): boolean =>
   request.carries?.schedule === undefined;
 
 /**
- * A winner cleared or changed in a WIN_RATIO structure reports the structures its standings feed, a flag on the
- * result. A draw of one structure with no links feeds nothing, and the flag is absent. A TEAM matchUp or one of its
- * lines stays with the old writer, as does a draw with a second structure, which the old writer stamps.
+ * A correction can read the group's standings before the new tally is written. A standalone structure
+ * cannot feed a playoff. Keep the existing path for missing groups.
  */
 export const feedsOnStandings = (view: OutcomeView): boolean =>
-  !!view.draw.winRatio &&
-  !(view.draw.standsAlone && !view.isTeam && !view.line && !view.matchUpTieId && !view.existing.collectionId);
+  !!view.draw.winRatio && !(view.draw.standsAlone || view.group);
 
 /** An exit reason belongs to its side. Only an actual loser carrying
  * that exit can take the reason to another match. */
@@ -162,13 +160,15 @@ export const directedBothSides = (
   DIRECTED_STATUSES.has(write.matchUpStatus) &&
   DIRECTED_STATUSES.has(view.existing.matchUpStatus);
 
-/**
- * An exit write that stays v1's: the request names a status other than the write's, or the write is a DEFAULTED under a
- * scoring policy's `incompleteAssignmentsOnDefault` (v1 writes the process codes).
- */
-export const exitWriteIsV1s = (request: OutcomeRequest, view: OutcomeView, write: MatchUpWrite): boolean =>
-  (!!request.matchUpStatus && request.matchUpStatus !== write.matchUpStatus) ||
-  (write.matchUpStatus === DEFAULTED && !!view.draw.defaultProcessCodes);
+// With two participants the incomplete-assignment policy has no work
+// to do. A TEAM result may also change who occupies its lines.
+export function exitWriteIsV1s(request: OutcomeRequest, view: OutcomeView, write: MatchUpWrite): boolean {
+  if (request.matchUpStatus && request.matchUpStatus !== write.matchUpStatus) return true;
+  if (write.matchUpStatus !== DEFAULTED || !view.draw.defaultProcessCodes) return false;
+  if (view.isTeam || view.line || view.matchUpTieId) return true;
+  const sides = indexed(view, request.matchUpId)?.sides;
+  return sides?.length !== 2 || !sides.every((side) => side.participantId);
+}
 
 /** the direction names a decider, a produced exit or a convergence: more than a winner and a loser to place. */
 export const directsElsewhere = (direction?: DirectionPlan): boolean =>

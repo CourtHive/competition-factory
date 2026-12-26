@@ -1,7 +1,8 @@
 import POLICY_POSITION_ACTIONS_UNRESTRICTED from '@Fixtures/policies/POLICY_POSITION_ACTIONS_UNRESTRICTED';
+import * as recording from '@Mutate/matchUps/outcome/plan/recordedCall';
 import mocksEngine from '@Assemblies/engines/mock';
 import tournamentEngine from '@Engines/syncEngine';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 // constants
 import { AWAITING_RESULT, IN_PROGRESS, NOT_PLAYED, TO_BE_PLAYED } from '@Constants/matchUpStatusConstants';
@@ -76,8 +77,12 @@ function placedQualifier() {
 describe('a call that removes a placed qualifier while carrying a score', () => {
   // these statuses keep no score: the winner and the score are both cleared, so the call is a removal and reports it
   for (const matchUpStatus of [TO_BE_PLAYED, NOT_PLAYED, AWAITING_RESULT]) {
-    it(`reports the qualifier removed for ${matchUpStatus}`, () => {
+    it(`reports the qualifier removed for ${matchUpStatus}`, ({ onTestFinished }) => {
       const { drawId, matchUpId, inMain } = placedQualifier();
+      const recorder = vi.spyOn(recording, 'recordWholeCall');
+      onTestFinished(() => {
+        recorder.mockRestore();
+      });
       const result: any = tournamentEngine.setMatchUpStatus({
         policyDefinitions: autoRemoveQualifiers,
         outcome: { matchUpStatus, score },
@@ -86,6 +91,7 @@ describe('a call that removes a placed qualifier while carrying a score', () => 
       });
       expect(result.success).toEqual(true);
       expect(result.qualifierRemoved).toEqual(true);
+      expect(recorder).not.toHaveBeenCalled();
       expect(inMain()).toEqual(false);
 
       const { matchUp } = tournamentEngine.findMatchUp({ matchUpId, drawId });

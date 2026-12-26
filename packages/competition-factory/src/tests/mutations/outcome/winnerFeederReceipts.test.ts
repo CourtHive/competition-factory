@@ -901,6 +901,7 @@ it.each([1, 2])('stores and clears a carried walkover when side %i wins before a
       'matchUp',
     );
   const source = at('Main', 3);
+  const record = vi.spyOn(recording, 'recordWholeCall');
   expect(
     engine.setMatchUpStatus({
       drawId,
@@ -909,6 +910,7 @@ it.each([1, 2])('stores and clears a carried walkover when side %i wins before a
       outcome: { matchUpStatus: WALKOVER, winningSide },
     }).success,
   ).toBe(true);
+  expect(record).not.toHaveBeenCalled();
   const donor = at('Backdraw', 4);
   const final = at('Main', 4);
   const stored = () =>

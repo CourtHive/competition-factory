@@ -95,6 +95,7 @@ import {
   FIRST_MATCHUP,
   CONTAINER,
   LOSER,
+  WINNER,
   WIN_RATIO,
   QUALIFYING,
   DRAW,
@@ -1084,10 +1085,11 @@ function swapPath({
       (candidate.drawPositions?.includes(positionA) || (!!positionB && candidate.drawPositions?.includes(positionB))),
   );
   return {
-    relabels: swapRelabels({
-      settled: () =>
+    ...swapRelabels({
+      inContextDrawMatchUps,
+      feedEligibility: () =>
         !!structure &&
-        swapFeedsSettled({
+        swapFeedEligibility({
           inContextDrawMatchUps,
           inContextMatchUp,
           loserTargetLink,
@@ -1176,12 +1178,11 @@ function swapMeetsActivePosition({
 }
 
 /**
- * Whether a swap's `FIRST_MATCHUP` reconciliations write nothing, so the relabel is v1's whole write for them: the
- * flipped matchUp's own feed (`reconcileFedLoserEligibility`: the new loser is eligible exactly when the old one held the
- * fed seat the relabel hands over) and every later loss on the path (`relabelledPathFeedChanges` empty). Read on the
- * view's own base.
+ * A swap can exchange occupants directly if eligibility stays unchanged.
+ * A single later loss can be reseated separately. A change on the original
+ * match or several affected feeders still needs a wider reconciliation.
  */
-function swapFeedsSettled({
+function swapFeedEligibility({
   inContextDrawMatchUps,
   inContextMatchUp,
   loserTargetLink,
@@ -1203,7 +1204,7 @@ function swapFeedsSettled({
   request: OutcomeRequest;
   matchUp: MatchUp;
   event?: Event;
-}): boolean {
+}): boolean | { feederId: string; eligibleAfter: boolean } {
   const flippedRoundNumber = inContextMatchUp.roundNumber ?? 0;
   if (loserTargetLink?.linkCondition === FIRST_MATCHUP) {
     const before = teamLevelMatchUps(
@@ -1231,7 +1232,9 @@ function swapFeedsSettled({
     matchUp,
     event,
   });
-  return !changes.length;
+  if (changes.length !== 1) return !changes.length;
+  const [{ feed, eligibleAfter }] = changes;
+  return { feederId: feed.inContextMatchUp.matchUpId, eligibleAfter };
 }
 
 /**
@@ -1268,30 +1271,51 @@ function downstreamOf(drawDefinition: DrawDefinition, structureId: string, round
  * Backdraw champion into the Main final) re-enters on the participant's own position here, which the path exchange covers.
  */
 function swapRelabels({
+  inContextDrawMatchUps,
   inContextMatchUp,
   drawDefinition,
   structureId,
   winningSide,
-  settled,
+  feedEligibility,
 }: {
   inContextMatchUp: HydratedMatchUp;
   drawDefinition: DrawDefinition;
   structureId: string;
   winningSide: 1 | 2;
-  /** no FIRST_MATCHUP feed of the source structure changes eligibility (`swapFeedsSettled`), asked only when one is walked */
-  settled: () => boolean;
-}): { structureId: string; drawPosition: number; participantId: string }[] | undefined {
+  inContextDrawMatchUps: HydratedMatchUp[];
+  feedEligibility: () => ReturnType<typeof swapFeedEligibility>;
+}): Pick<NonNullable<OutcomeView['targets']['swap']>, 'relabels' | 'changedFeed'> {
   const { reached, walked } = downstreamOf(drawDefinition, structureId, inContextMatchUp.roundNumber ?? 0);
   const conditioned = walked.filter((link) => link.linkCondition);
   // v1 reconciles the source structure's own FIRST_MATCHUP feeds after the flip; a condition anywhere else is v1's
   if (conditioned.some((link) => link.source?.structureId !== structureId || link.linkCondition !== FIRST_MATCHUP))
-    return undefined;
-  if (conditioned.length && !settled()) return undefined;
+    return {};
+  const eligibility = !conditioned.length || feedEligibility();
+  if (!eligibility) return {};
   const origin = (drawDefinition.links ?? []).some(
     (link) =>
       link.linkType === LOSER && link.target?.structureId === structureId && reached.has(link.source?.structureId),
   );
-  if (origin) return undefined;
+  if (origin) {
+    // Both players are out here if the old winner subsequently lost before any outgoing feed.
+    // Their original places in the structure that sent them here must stay put.
+    if (inContextMatchUp.matchUpType === TEAM || inContextMatchUp.collectionId) return {};
+    const position = sideDrawPosition(inContextMatchUp, winningSide);
+    if (!position) return {};
+    const lossRound = inContextDrawMatchUps.find(
+      (match) =>
+        match.structureId === structureId &&
+        (match.roundNumber ?? 0) > (inContextMatchUp.roundNumber ?? 0) &&
+        match.drawPositions?.includes(position) &&
+        (isDoubleExit(match.matchUpStatus) ||
+          (match.winningSide && sideDrawPosition(match, match.winningSide === 1 ? 2 : 1) === position)),
+    )?.roundNumber;
+    if (!lossRound) return {};
+    const feeds = walked.filter((link) => link.source?.structureId === structureId);
+    if (feeds.every((link) => link.linkType === WINNER && (link.source?.roundNumber ?? 0) >= lossRound))
+      return { relabels: [] };
+    return {};
+  }
   const winnerId = inContextMatchUp.sides?.find((side) => side.sideNumber === winningSide)?.participantId;
   const loserId = inContextMatchUp.sides?.find((side) => side.sideNumber === 3 - winningSide)?.participantId;
   const relabels: { structureId: string; drawPosition: number; participantId: string }[] = [];
@@ -1305,7 +1329,7 @@ function swapRelabels({
         relabels.push({ structureId: structure.structureId, drawPosition: assignment.drawPosition, participantId });
     }
   }
-  return relabels;
+  return eligibility === true ? { relabels } : { changedFeed: { ...eligibility, relabels } };
 }
 
 /** whether a stored matchUp holds reasons and exit provenance */
@@ -1826,12 +1850,19 @@ function qualifyingTarget(structure?: Structure, match?: HydratedMatchUp, link?:
  */
 function downstreamTargets(
   { request, clearingDirection }: BuildViewArgs,
-  { winningSide }: MatchUp,
+  { matchUpStatus, winningSide, tieMatchUps }: MatchUp,
   walked: Parameters<typeof getTargetsDownstream>[0],
 ) {
   const asked = getTargetsDownstream({ ...walked, clearing: clearingDirection || isClearOutcome(request) });
   const own = walked.matchUpId === request.matchUpId;
-  const replaces = own && !!winningSide && !!request.winningSide && winningSide !== request.winningSide;
+  const decided = own && !!winningSide && !!request.winningSide;
+  // a team's exit entered again, saying whether it is carried
+  const repeats =
+    !!tieMatchUps &&
+    matchUpStatus === request.matchUpStatus &&
+    isExit(matchUpStatus) &&
+    typeof request.flags.propagateExitStatus === 'boolean';
+  const replaces = decided && (winningSide !== request.winningSide || repeats);
   if (!replaces || !asked.activeDownstream) return asked;
   return { ...asked, activeDownstream: getTargetsDownstream({ ...walked, clearing: true }).activeDownstream };
 }

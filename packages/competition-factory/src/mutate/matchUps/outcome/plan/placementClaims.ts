@@ -17,6 +17,7 @@ import {
   DEFAULTED,
   DOUBLE_DEFAULT,
   DOUBLE_WALKOVER,
+  IN_PROGRESS,
   RETIRED,
   TO_BE_PLAYED,
   WALKOVER,
@@ -26,14 +27,9 @@ import {
  * name both stop here. Neither may consume an automatic or a second direction. */
 export function awaitsPlacement(view: OutcomeView, direction: DirectionPlan | undefined, place: 'link' | 'qualifier') {
   const { targets, existing } = view;
-  if (
-    view.isTeam ||
-    view.line ||
-    targets.loserMatchUpId ||
-    existing.winningSide ||
-    existing.matchUpStatus !== TO_BE_PLAYED
-  )
-    return false;
+  // the lines played before the deciding one leave their dual in progress
+  const open = existing.matchUpStatus === TO_BE_PLAYED || (view.isTeam && existing.matchUpStatus === IN_PROGRESS);
+  if (targets.loserMatchUpId || existing.winningSide || !open) return false;
   if (direction?.winner || direction?.loser || direction?.produced || direction?.converged || direction?.decider)
     return false;
   if (place === 'qualifier') return !targets.winnerLink;
@@ -194,7 +190,7 @@ type Exit = typeof WALKOVER | typeof DEFAULTED;
 
 export type Claim =
   | { kind: 'entrant'; participantId: string }
-  | { kind: 'exit'; status: Exit; participantId?: string }
+  | { kind: 'exit'; status: Exit; participantId?: string; reason?: string }
   | { kind: 'open' | 'bye' | 'qualifier' };
 
 export type Resolution = {
@@ -291,6 +287,7 @@ export type Receiver = {
   side: Side;
   peer: Claim;
   result: Resolution;
+  carriedReason?: { sideNumber: Side; code: string };
 };
 
 function receivedSide(draw: ClaimDraw, feed: Feed, positions: number[]) {
@@ -399,6 +396,13 @@ function acceptsSeat({ match, position, claim, feeder, linked, released }: Feed,
     match.drawPositions?.some((p) => p && p !== position && p !== released && feeder.drawPositions?.includes(p))
   )
     return false;
+  // A second path can see a BYE already placed by this projection.
+  if (
+    projected &&
+    claim.kind === 'bye' &&
+    match.sides?.some((s) => s.drawPosition === position && s.bye && !s.participantId && !s.qualifier)
+  )
+    return true;
   if (projected && 'participantId' in claim && holdsPosition(match, claim.participantId, position)) return true;
   if (
     'participantId' in claim &&
@@ -439,7 +443,14 @@ export function receive(draw: ClaimDraw, feed: Feed, policy: Policy, projected =
   const effective = { ...policy, propagateExitStatus: incomingCarry || carriesOn(match, policy.propagateExitStatus) };
   const result =
     side === 1 ? resolveReceiver(claim, peer, stored, effective) : resolveReceiver(peer, claim, stored, effective);
-  return result && { feed, positions, side, peer, result };
+  if (!result) return undefined;
+  const receiver: Receiver = { feed, positions, side, peer, result };
+  // A side code comes from the losing player, but their seat here decides the key.
+  if (claim.kind === 'exit' && claim.reason) {
+    if (peer.kind !== 'exit' || stored.matchUpStatus === result.status) return undefined;
+    receiver.carriedReason = { sideNumber: side, code: claim.reason };
+  }
+  return receiver;
 }
 
 export function crossStructurePosition(
@@ -447,6 +458,7 @@ export function crossStructurePosition(
   match: HydratedMatchUp,
   next: HydratedMatchUp,
   participantId: string,
+  { requirePriorMatch = false }: { requirePriorMatch?: boolean } = {},
 ) {
   const source = findStructure({ drawDefinition: draw.drawDefinition, structureId: match.structureId }).structure;
   const seats = getPositionAssignments({
@@ -466,5 +478,17 @@ export function crossStructurePosition(
     source?.seedAssignments?.some((a) => a.participantId === participantId)
   )
     return undefined;
-  return own[0].drawPosition;
+  const position = own[0].drawPosition;
+  // Withdrawing a returning player must leave the position they held before this advance.
+  if (
+    requirePriorMatch &&
+    !draw.inContextDrawMatchUps.some(
+      (m) =>
+        m.structureId === next.structureId &&
+        (m.roundNumber ?? 0) < (next.roundNumber ?? 0) &&
+        holdsPosition(m, participantId, position),
+    )
+  )
+    return undefined;
+  return position;
 }

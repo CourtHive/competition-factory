@@ -122,9 +122,7 @@ it('returns the refusal where v1 returns an error, holding the stored objects, a
     return { error: { code: 'ERR', message: 'refused' }, context: { matchUp: first(copy) } };
   };
   const refusals: any[] = [];
-  const recorded = recordWholeCall({ ...args, writeOnCopy } as BuildViewArgs, undefined, (refusal) =>
-    refusals.push(refusal),
-  );
+  const recorded = recordWholeCall({ ...args, writeOnCopy } as BuildViewArgs, (refusal) => refusals.push(refusal));
   expect(recorded).toBeUndefined();
   expect(refusals).toHaveLength(1);
   expect(refusals[0].error).toEqual({ code: 'ERR', message: 'refused' });

@@ -1,4 +1,5 @@
 import { deepCorrectionScenario } from '@Tests/testHarness/exitPropagation/correctionDivergence';
+import * as reentry from '@Mutate/matchUps/outcome/plan/settledWinnerReentry';
 import { captureNotices } from '../notifications/noticeConformance/harness';
 import * as recording from '@Mutate/matchUps/outcome/plan/recordedCall';
 import * as withdrawal from '@Mutate/matchUps/outcome/plan/withdrawal';
@@ -24,8 +25,8 @@ import {
  * initial result or part-way through a BYE chain must reach the caller before any
  * stored change or notice. The hit count proves the injected failure ran.
  *
- * The withdrawal now has a native plan. Withhold just that proof to exercise the
- * previous writer on its copy, then replay the same request with the proof restored.
+ * Withhold only the placement proof needed by this correction to reach the
+ * failing write. Then restore it and replay the same request with the fault still armed.
  */
 const forced = vi.hoisted(() => ({ context: undefined as string | undefined, hits: 0 }));
 const FORCED_ERROR = { code: 'ERR_FORCED', message: 'forced by the test' };
@@ -163,12 +164,11 @@ it.each(CORRECTION_SITES)(
         outcome: correction.outcome,
       });
 
-    // Withhold only the withdrawal proof for this fault. The correction
-    // otherwise takes both claims back without calling the score writer.
+    // The same winner keeps both claims. The other correction takes them back.
     const held =
       context === 'withdrawExitFromByeChain'
         ? vi.spyOn(withdrawal, 'withdrawnClaims').mockReturnValue(undefined)
-        : undefined;
+        : vi.spyOn(reentry, 'standingWinnerClaims').mockReturnValue(undefined);
     const notices = captureNotices(() => {
       expect(correct().error?.code).toEqual(FORCED_ERROR.code);
     });
@@ -176,17 +176,20 @@ it.each(CORRECTION_SITES)(
     expect(notices).toEqual([]);
     expect(recordNow(), 'a failed write changes nothing').toStrictEqual(before);
 
-    if (held) {
-      expect(held).toHaveBeenCalled();
-      held.mockRestore();
-      const recorder = vi.spyOn(recording, 'recordWholeCall');
-      expect(correct().success).toBe(true);
-      expect(recorder).not.toHaveBeenCalled();
-      expect(forced.hits).toBe(1);
-      const after = matchUps(drawId);
-      expect(after.find((m) => m.matchUpId === target.matchUpId)).toMatchObject(correction.outcome);
-      const next = (structureName: string) =>
-        after.find((m) => m.structureName === structureName && m.roundNumber === 3 && m.roundPosition === 1);
+    expect(held).toHaveBeenCalled();
+    held.mockRestore();
+    const recorder = vi.spyOn(recording, 'recordWholeCall');
+    expect(correct().success).toBe(true);
+    expect(recorder).not.toHaveBeenCalled();
+    expect(forced.hits).toBe(1);
+    const after = matchUps(drawId);
+    expect(after.find((m) => m.matchUpId === target.matchUpId)).toMatchObject(correction.outcome);
+    const next = (structureName: string) =>
+      after.find((m) => m.structureName === structureName && m.roundNumber === 3 && m.roundPosition === 1);
+    if (context === 'sms') {
+      expect(next('Main')).toMatchObject({ matchUpStatus: TO_BE_PLAYED, drawPositions: [1, 7] });
+      expect(next('Consolation')).toMatchObject({ matchUpStatus: COMPLETED, winningSide: 1, drawPositions: [4, 6] });
+    } else {
       expect(next('Main')).toMatchObject({ matchUpStatus: TO_BE_PLAYED, drawPositions: [1, 5] });
       expect(next('Backdraw')).toMatchObject({ matchUpStatus: TO_BE_PLAYED, drawPositions: [2, 3] });
     }

@@ -1,19 +1,21 @@
-import { describe, expect, it } from 'vitest';
+import * as recording from '@Mutate/matchUps/outcome/plan/recordedCall';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import tournamentEngine from '@Engines/syncEngine';
 import mocksEngine from '@Assemblies/engines/mock';
 
 // constants
-
 import { MAIN, ROUND_ROBIN_WITH_PLAYOFF } from '@Constants/drawDefinitionConstants';
-
 import { TO_BE_PLAYED } from '@Constants/matchUpStatusConstants';
 
 /**
- * A WIN_RATIO structure feeds its playoffs by finishing position, so v1 answers a correction there with the playoff
- * structures it reaches (`checkConnectedStructures`: `connectedStructures` on the result) once the structure is complete.
- * Reading that is a read of the whole structure, which v2 does not take: a winner cleared or changed in a WIN_RATIO
- * structure stays v1's (`link`), and the result is v1's under either pipeline.
+ * Corrections report which standings fed the playoff before the result changed.
+ * In particular, clearing a completed group leaves it incomplete after the call.
  */
+
+afterEach(() => {
+  vi.restoreAllMocks();
+  tournamentEngine.reset();
+});
 
 const CLEARED = { matchUpStatus: TO_BE_PLAYED, score: { scoreStringSide1: '', scoreStringSide2: '' } };
 
@@ -28,11 +30,14 @@ function correct(outcomeOf: (winningSide: number) => any) {
   });
   const [matchUp] = tournamentEngine.allTournamentMatchUps({ contextFilters: { stages: [MAIN] } }).matchUps;
 
+  const recorder = vi.spyOn(recording, 'recordWholeCall');
+  recorder.mockClear();
   const { stack: _stack, ...result } = tournamentEngine.setMatchUpStatus({
     outcome: outcomeOf(matchUp.winningSide),
     matchUpId: matchUp.matchUpId,
     drawId: 'd',
   });
+  expect(recorder).not.toHaveBeenCalled();
   return result;
 }
 
@@ -45,10 +50,96 @@ describe('a correction in a completed WIN_RATIO structure returns the playoff st
         mocksEngine.generateOutcomeFromScoreString({ scoreString: '7-5 7-5', winningSide: 3 - winningSide }).outcome,
     ],
   ])('%s', (_label, outcomeOf) => {
-    const v1 = correct(outcomeOf);
-    // CONTROL: v1 reports the playoff structures, so the call exercises the connected structures
-    expect(v1.success).toEqual(true);
-    expect(v1.connectedStructures).toEqual(true);
-    expect(correct(outcomeOf)).toEqual(v1);
+    const result = correct(outcomeOf);
+    expect(result.success).toEqual(true);
+    expect(result.connectedStructures).toEqual(true);
+    expect(correct(outcomeOf)).toEqual(result);
   });
+});
+
+it('does not report a playoff when the doubles group is still incomplete', () => {
+  const drawId = 'linked-doubles';
+  expect(
+    mocksEngine.generateTournamentRecord({
+      drawProfiles: [{ drawType: ROUND_ROBIN_WITH_PLAYOFF, drawSize: 8, eventType: 'DOUBLES', drawId }],
+      nonRandom: 400101,
+      setState: true,
+    }).success,
+  ).toBe(true);
+  const [match] = tournamentEngine.allTournamentMatchUps({ contextFilters: { stages: [MAIN] } }).matchUps;
+  const play = (winningSide: number) =>
+    tournamentEngine.setMatchUpStatus({
+      drawId,
+      matchUpId: match.matchUpId,
+      outcome: mocksEngine.generateOutcomeFromScoreString({ scoreString: '6-2 6-2', winningSide }).outcome,
+    });
+  expect(play(1).success).toBe(true);
+  const recorder = vi.spyOn(recording, 'recordWholeCall');
+  const corrected = play(2);
+  expect(corrected.success).toBe(true);
+  expect(Object.hasOwn(corrected, 'connectedStructures')).toBe(false);
+  const cleared = tournamentEngine.setMatchUpStatus({ drawId, matchUpId: match.matchUpId, outcome: CLEARED });
+  expect(cleared.success).toBe(true);
+  expect(Object.hasOwn(cleared, 'connectedStructures')).toBe(true);
+  expect(cleared.connectedStructures).toBeUndefined();
+  expect(recorder).not.toHaveBeenCalled();
+});
+
+// A team group is read the same way, whether the dual or one of its lines is cleared.
+it.each<[string, boolean]>([
+  ['the dual', true],
+  ['a line', false],
+])('plans clearing %s in a completed team group that feeds a playoff', (_label, whole) => {
+  const drawId = 'linked-duals';
+  const tieFormat = {
+    winCriteria: { valueGoal: 2 },
+    collectionDefinitions: [
+      {
+        matchUpFormat: 'SET3-S:6/TB7',
+        collectionName: 'Singles',
+        collectionId: 'singles',
+        matchUpType: 'SINGLES' as const,
+        matchUpCount: 3,
+        matchUpValue: 1,
+      },
+    ],
+  };
+  expect(
+    mocksEngine.generateTournamentRecord({
+      drawProfiles: [
+        {
+          tieFormat,
+          drawType: ROUND_ROBIN_WITH_PLAYOFF,
+          eventType: 'TEAM',
+          drawSize: 4,
+          drawId,
+        },
+      ],
+      completeAllMatchUps: true,
+      nonRandom: 400102,
+      setState: true,
+    }).success,
+  ).toBe(true);
+  const duals = () =>
+    tournamentEngine
+      .allTournamentMatchUps({ contextFilters: { stages: [MAIN] } })
+      .matchUps.filter(({ tieMatchUps }: any) => tieMatchUps);
+  const [dual] = duals();
+  const line = dual.tieMatchUps.find(({ winningSide }: any) => winningSide === dual.winningSide);
+  const recorder = vi.spyOn(recording, 'recordWholeCall');
+  const result = tournamentEngine.setMatchUpStatus({
+    matchUpId: whole ? dual.matchUpId : line.matchUpId,
+    outcome: CLEARED,
+    drawId,
+  });
+  expect(result.success, JSON.stringify(result.error)).toBe(true);
+  expect(recorder).not.toHaveBeenCalled();
+  expect(result.connectedStructures).toBe(true);
+
+  const after = duals().find(({ matchUpId }: any) => matchUpId === dual.matchUpId).tieMatchUps;
+  const cleared = after.filter(
+    ({ matchUpId, winningSide }: any) => !winningSide && (whole || matchUpId === line.matchUpId),
+  );
+  expect(cleared).toHaveLength(whole ? after.length : 1);
+  expect(tournamentEngine.getDrawInconsistencies({ drawId }).inconsistencies).toEqual([]);
 });

@@ -1,6 +1,12 @@
-import { expectRecordedWhole, prepareCall } from '@Tests/testHarness/outcome/recordedCallHarness';
 import { findTarget, MAIN, R1, won } from '@Tests/testHarness/outcome/directionFixtures';
 import { setSubscriptions } from '@Global/state/globalState';
+import * as decision from '@Mutate/matchUps/outcome/decide';
+import {
+  expectPlayedParity,
+  expectRecordedWhole,
+  playCall,
+  prepareCall,
+} from '@Tests/testHarness/outcome/recordedCallHarness';
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import tournamentEngine from '@Engines/syncEngine';
@@ -41,16 +47,7 @@ afterEach(() => {
   setClock();
 });
 
-/**
- * A STORED WINNER TAKEN AWAY BY A CALL THAT NAMES NONE IS RECORDED WHOLE (`winner`, `outcome/plan.ts` `RECORDED_WHOLE`).
- *
- * The planners plan a winner entered again, changed, swapped, or cleared with its status (`remove-directed`). What is
- * left abstains `winner`: a decided result re-scored as unfinished (IN_PROGRESS, INCOMPLETE, AWAITING_RESULT: v1 takes
- * the winner back out of the next matchUp, `existing-winner-removed`), and a decided result corrected to a tie its
- * format permits (COMPLETED with no winner, `apply-values`). All of it is v1's write in the draw: the matchUp's own
- * fields, the next matchUp's position, a group's tally.
- */
-
+// A reopened elimination result withdraws its winner. A group tie also needs the group's tally.
 const partial = { sets: [{ setNumber: 1, side1Score: 3, side2Score: 2 }] };
 const draw = (drawProfile: Record<string, unknown>) =>
   mocksEngine.generateTournamentRecord({
@@ -71,7 +68,7 @@ const decided = (outcome: Record<string, unknown>) => () => {
   return { drawId: 'd', matchUpId: findTarget(R1(1)), outcome };
 };
 
-const ROWS: [string, () => Record<string, unknown>][] = [
+const REOPENED: [string, () => Record<string, unknown>][] = [
   ['re-scored as in progress', decided({ matchUpStatus: IN_PROGRESS, score: partial })],
   ['re-scored as incomplete', decided({ matchUpStatus: INCOMPLETE, score: partial })],
   ['set back to awaiting its result', decided({ matchUpStatus: AWAITING_RESULT })],
@@ -83,6 +80,9 @@ const ROWS: [string, () => Record<string, unknown>][] = [
       return { drawId: 'd', matchUpId: findTarget(MAIN(2, 1)), outcome: { matchUpStatus: INCOMPLETE, score: partial } };
     },
   ],
+];
+
+const GROUP: typeof REOPENED = [
   [
     'a round robin result corrected to a tie its format permits',
     () => {
@@ -102,17 +102,36 @@ const ROWS: [string, () => Record<string, unknown>][] = [
   ],
 ];
 
-describe('a stored winner taken away by a call that names none is recorded whole', () => {
-  it.each(ROWS)('a decided result %s', (_label, build) => {
+function expectNoWinner(record: string, matchUpId: unknown) {
+  expect(matchUpId).toBeTypeOf('string');
+  const stored = JSON.parse(record)
+    .events[0].drawDefinitions[0].structures.flatMap((structure: any) => [
+      ...(structure.matchUps ?? []),
+      ...(structure.structures ?? []).flatMap((group: any) => group.matchUps ?? []),
+    ])
+    .find((matchUp: any) => matchUp.matchUpId === matchUpId);
+  expect(stored.winningSide).toBeUndefined();
+}
+
+describe('a decided result reopened without a winner', () => {
+  it.each(REOPENED)('plans a result %s', (_label, build) => {
+    const call = prepareCall(build);
+    const previous = vi.spyOn(decision, 'decideOutcomeV2').mockReturnValue({});
+    const original = playCall(call);
+    previous.mockRestore();
+    expect(original.v1Writes).toBeGreaterThan(0);
+
+    recorder.refuse = true;
+    const planned = playCall(call);
+    expect(planned.result.success).toBe(true);
+    expect(planned.v1Writes).toBe(0);
+    expectPlayedParity(planned, original);
+    expectNoWinner(planned.record, call.params.matchUpId);
+  });
+
+  it.each(GROUP)('still records %s', (_label, build) => {
     const call = prepareCall(build);
     const v1 = expectRecordedWhole(call, 'winner', recorder);
-    // the winner is gone from the stored matchUp
-    const stored = JSON.parse(v1.record)
-      .events[0].drawDefinitions[0].structures.flatMap((structure: any) => [
-        ...(structure.matchUps ?? []),
-        ...(structure.structures ?? []).flatMap((group: any) => group.matchUps ?? []),
-      ])
-      .find((matchUp: any) => matchUp.matchUpId === call.params.matchUpId);
-    expect(stored.winningSide).toBeUndefined();
+    expectNoWinner(v1.record, call.params.matchUpId);
   });
 });

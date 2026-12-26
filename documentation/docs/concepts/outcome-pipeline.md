@@ -32,7 +32,7 @@ setMatchUpStatus                 validate params, resolve the draw, read policy,
 
 A walkover or double walkover records an unplayed match and clears the score. A default preserves the score
 already played. For example, changing a completed 6-1 6-1 result to a double default retains both sets.
-Entering a double default during play currently clears the partial score. This distinction concerns the stored
+Entering a double default during play keeps the partial score. This distinction concerns the stored
 result, which subscribers receive with the matchUp.
 
 ## 1. The inputs
@@ -413,10 +413,16 @@ a call that brings a new format still writes the new one. Pinned by
 the score the matchUp had, unless the call brings one: both players can be defaulted after
 the last ball (post-match misconduct at the net, for example), and the score is the record of what
 was played. The reason belongs in a penalty, `addPenalty` with each player's `participantId` and the
-`matchUpId`. A `DOUBLE_WALKOVER` says the match was not played, so it blanks the score; one entered
+`matchUpId`. A `DOUBLE_WALKOVER` says the match was not played, so it stores no score; one entered
 over a completed result is taken at its word, and correcting a mistaken one is the director's re-entry.
-Neither has a winner. Pinned by `authored/outcome-pipeline/double-exit-over-a-completed-result`. A `DOUBLE_DEFAULT`
-entered during play (over an IN_PROGRESS score) stores an empty score (`{}`), as the overview above says.
+Neither has a winner. Pinned by `authored/outcome-pipeline/double-exit-over-a-completed-result`. The same holds for
+a `DOUBLE_DEFAULT` entered during play: the points stay, or the ones the call brings are stored. Pinned by
+`defaultedPlayersKeepTheirScore.test.ts`. A team match defaulted this way keeps the points of its lines. When one of those lines is cleared, its
+points go too, and with none left the team match stores no score. Checked by `calledOffTeamPoints.test.ts`.
+
+**An exit with no points has no `score`.** This holds for an exit entered first and for one that replaces a result:
+a `WALKOVER` or `DOUBLE_WALKOVER`, and a default or retirement sent with an empty score. The planner removes the key.
+Pinned by `emptyExitScores.test.ts`.
 
 ## 5. The side effects, in order
 

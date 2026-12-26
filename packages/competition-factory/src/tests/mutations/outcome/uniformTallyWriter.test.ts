@@ -460,8 +460,7 @@ describe.each([NATIVE, BRIDGE] as const)('uniform tally writer %s', (schema) => 
     expect(v2.result).toEqual(v1.result);
     expect(JSON.parse(v2.record)).toEqual(JSON.parse(v1.record));
     expect(v2.notices).toEqual(v1.notices);
-    // BRIDGE abstains `write-mode`, and a winner corrected or cleared in a WIN_RATIO structure `link`: both are read
-    // off v1's whole write, a TEAM dual's or line's too (batch 4b)
+    // A planned result and a result recorded on a copy both leave the live score writer untouched.
     expect(v2.writes).toEqual(0);
   });
 });

@@ -50,7 +50,9 @@ const NON_PROGRESS = new Set<string>([AWAITING_RESULT, SUSPENDED, INCOMPLETE]);
 
 /** § 4 rules 1, 2 and 3, then `applyInProgressStatus`, then `scoredTime` (rule 4) */
 function applyScoreAndStatus(args: WriteArgs, request: OutcomeRequest, view: OutcomeView): MatchUpWrite {
-  const { existing } = view;
+  // Lines holding no result give their dual no score. One entered by hand goes when they take over again.
+  const unscored = !!view.dualProjection?.unscored;
+  const existing = unscored ? { ...view.existing, score: undefined } : view.existing;
   // Decide on the original view. Replanning a played result as a fresh exit must still reset it.
   const { matchUpStatus: status } = args;
   const reset = status === WALKOVER || status === DOUBLE_WALKOVER || !!args.removeScore;
@@ -79,6 +81,7 @@ function applyScoreAndStatus(args: WriteArgs, request: OutcomeRequest, view: Out
   return {
     ...(blank || clearing ? { resetsScore: true as const } : {}),
     ...(omitScore ? { omitsScore: true as const } : {}),
+    ...(unscored ? { dropsScore: true as const } : {}),
     ...(removeWinningSide ? { removesWinningSide: true as const } : {}),
     matchUpStatus,
     winningSide,
@@ -203,8 +206,9 @@ export function planWrite(request: OutcomeRequest, view: OutcomeView, route: Rou
         matchUpStatus: BYE,
         scoredTime: false,
       };
+    // both players can be defaulted during play, and the points they had played stay on record
     case 'double-exit':
-      return applyScoreAndStatus({ ...asIs, removeScore: true }, request, view);
+      return applyScoreAndStatus({ ...asIs, removeScore: matchUpStatus !== DOUBLE_DEFAULT }, request, view);
     // a decided matchUp turned into a double exit: what it directed is taken back (the winner goes),
     // then the double exit is written and advanced as a fresh one
     // A DOUBLE_DEFAULT KEEPS the score the matchUp had, finished or not, unless the call

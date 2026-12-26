@@ -1,11 +1,12 @@
 import { PRODUCED_EXIT_POLICY } from '@Tests/testHarness/exitPropagation/producedExitPolicy';
+import * as recording from '@Mutate/matchUps/outcome/plan/recordedCall';
 import tournamentEngine from '@Engines/syncEngine';
 import mocksEngine from '@Assemblies/engines/mock';
-import { expect, it } from 'vitest';
+import { afterEach, expect, it, vi } from 'vitest';
 
 // constants
-import { FIRST_MATCH_LOSER_CONSOLATION } from '@Constants/drawDefinitionConstants';
 import { ABANDONED, CANCELLED, DEFAULTED, DOUBLE_WALKOVER, INCOMPLETE } from '@Constants/matchUpStatusConstants';
+import { FIRST_MATCH_LOSER_CONSOLATION } from '@Constants/drawDefinitionConstants';
 
 /**
  * A SCORING REASON CODE BELONGS TO A SIDE, and it must reach the carried exit whichever side exited.
@@ -36,6 +37,10 @@ import { ABANDONED, CANCELLED, DEFAULTED, DOUBLE_WALKOVER, INCOMPLETE } from '@C
  * clients actually render stayed empty. Each side of the pair can regress alone, so each is pinned alone.
  */
 
+afterEach(() => {
+  vi.restoreAllMocks();
+});
+
 const CASES = [
   { label: 'side 1 exits', winningSide: 2, exitingSide: 1 },
   { label: 'side 2 exits', winningSide: 1, exitingSide: 2 },
@@ -57,6 +62,7 @@ it.each(CASES)('carries the reason code when $label', ({ winningSide, exitingSid
   });
   expect(result.success).toEqual(true);
 
+  const recorder = vi.spyOn(recording, 'recordWholeCall');
   // the exit under test: a DEFAULTED whose reason is recorded against the side that actually exited
   result = tournamentEngine.setMatchUpStatus({
     outcome: { matchUpStatus: DEFAULTED, winningSide, sideStatusCodes: { [exitingSide]: 'DM' } },
@@ -84,6 +90,10 @@ it.each(CASES)('carries the reason code when $label', ({ winningSide, exitingSid
   const [arrivingSideNumber]: any = arrivingSide as any;
   expect(consolation?.sideStatusCodes?.[Number(arrivingSideNumber)], 'the reason rides with the side').toEqual('DM');
   expect(consolation?.matchUpStatusCodes).toBeUndefined();
+  const next = matchUps.find((matchUp) => matchUp.matchUpId === consolation.winnerMatchUpId);
+  expect(next).toBeDefined();
+  expect(next.sideStatusCodes).toBeUndefined();
+  expect(recorder).not.toHaveBeenCalled();
 });
 
 /**

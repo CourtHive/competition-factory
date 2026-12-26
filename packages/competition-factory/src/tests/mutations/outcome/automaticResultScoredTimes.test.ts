@@ -123,6 +123,8 @@ it.each([false, true])('keeps the first time of an award its origin corrects (re
   const outcome = { matchUpStatus: DOUBLE_DEFAULT };
   expect(tournamentEngine.setMatchUpStatus({ drawId, matchUpId: origin.matchUpId, outcome }).success).toBe(true);
   expect(route).toHaveBeenCalledTimes(1);
+  if (!replay)
+    expect(route.mock.results.map(({ value }) => [!!value.owned, !!value.recorded])).toEqual([[true, false]]);
   expect(matchUp(award.matchUpId)).toMatchObject({
     matchUpStatus: DEFAULTED,
     winningSide: 2,

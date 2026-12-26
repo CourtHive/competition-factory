@@ -1,7 +1,7 @@
+import { matchUpsOf, positionAssignmentsOf } from '@Helpers/drawTopology/structureMembers';
 import { draw, drawId, frozenInstant, snapshot, stored } from './clearRecord';
 import * as recording from '@Mutate/matchUps/outcome/plan/recordedCall';
 import { storedRecord } from '@Tests/testHarness/outcome/objectGraph';
-import { matchUpsOf, positionAssignmentsOf } from '@Helpers/drawTopology/structureMembers';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { defined } from '@Tests/helpers/defined';
 import mocks from '@Assemblies/engines/mock';
@@ -10,8 +10,8 @@ import { setClock } from '@Tools/clock';
 
 // constants and types
 import { DOUBLE_DEFAULT, DOUBLE_WALKOVER, BYE, WALKOVER, TO_BE_PLAYED } from '@Constants/matchUpStatusConstants';
-import { POLICY_TYPE_PROGRESSION } from '@Constants/policyConstants';
 import { COMPASS, FIRST_MATCH_LOSER_CONSOLATION } from '@Constants/drawDefinitionConstants';
+import { POLICY_TYPE_PROGRESSION } from '@Constants/policyConstants';
 import type { MatchUpOutcome } from '@Types/factoryTypes';
 
 beforeEach(() => {
@@ -112,8 +112,12 @@ it.each(['clear', 'win'])('keeps the BYE owed by two other exits after a %s', (c
   expect(stored(southwest).matchUpStatus).toBe(BYE);
 
   expect(engine.setState(before, false).success).toBe(true);
-  write(source, { matchUpStatus: DOUBLE_WALKOVER });
   const recorder = vi.spyOn(recording, 'recordWholeCall');
+  write(source, { matchUpStatus: DOUBLE_WALKOVER });
+  expect(recorder).not.toHaveBeenCalled();
+  const next = defined(stored(pending).winnerMatchUpId);
+  expect(stored(pending).drawPositions).toEqual([3]);
+  expect(stored(next).drawPositions).toEqual([3]);
   const clear: MatchUpOutcome = { matchUpStatus: TO_BE_PLAYED, score: { sets: [] }, clearStatusCodes: true };
   write(source, correction === 'win' ? played : clear);
   expect(recorder).not.toHaveBeenCalled();

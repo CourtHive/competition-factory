@@ -958,6 +958,7 @@ Returns available actions for a matchUp. The returned `validActions` array conta
 ```ts
 const {
   validActions, // array of action objects
+  withheldActions, // optional — actions a later result does not allow, and why
   structureIsComplete, // boolean — all matchUps in the structure are complete
   isDoubleExit, // boolean — matchUp has DOUBLE_WALKOVER or DOUBLE_DEFAULT
   isByeMatchUp, // boolean — matchUp involves a BYE
@@ -973,6 +974,18 @@ const {
   // matchUpsMap — optional — pre-fetched matchUps map (optimization)
 });
 ```
+
+`CLEAR_SCORE` is in `validActions` exactly where the clear would succeed. Where the matchUp has a result that a later
+one holds, it is in `withheldActions` instead:
+
+```js
+[{ type: 'CLEAR_SCORE', code: 'ERR_RESULTS_DOWNSTREAM', context: { blockingMatchUpId } }];
+```
+
+The code and `blockingMatchUpId` are the ones `setMatchUpStatus` returns when the clear is tried. The blocking matchUp is
+the result to clear first. For a line of a TEAM matchUp it is the result that depends on the TEAM matchUp. Without a
+`context`, a carried exit holds the clear and no single result can be named. An exit carried to this matchUp is changed
+where it was entered, so nothing is listed for it. `withheldActions` is absent when nothing is withheld.
 
 ---
 

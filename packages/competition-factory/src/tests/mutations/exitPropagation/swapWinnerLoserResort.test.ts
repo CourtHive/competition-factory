@@ -1,8 +1,9 @@
 import { getDrawDefinition, hash } from '@Tests/testHarness/exitPropagation/transitions';
+import * as recording from '@Mutate/matchUps/outcome/plan/recordedCall';
 import { setSubscriptions } from '@Global/state/globalState';
 import tournamentEngine from '@Engines/syncEngine';
 import mocksEngine from '@Assemblies/engines/mock';
-import { expect, it } from 'vitest';
+import { expect, it, vi } from 'vitest';
 
 // constants
 import { DOUBLE_ELIMINATION, FEED_IN_CHAMPIONSHIP } from '@Constants/drawDefinitionConstants';
@@ -30,6 +31,7 @@ const CASES: {
   propagateExitStatus: boolean;
   submissions: Submission[];
   scoredMatchUp?: string;
+  endsInLoss?: true;
 }[] = [
   {
     name: 'census 9100583 — FEED_IN_CHAMPIONSHIP consolation flip',
@@ -83,6 +85,7 @@ const CASES: {
     drawType: DOUBLE_ELIMINATION,
     participantsCount: 5,
     nonRandom: 9305122,
+    endsInLoss: true,
     propagateExitStatus: false,
     submissions: [
       ['Main', 1, 3, { matchUpStatus: RETIRED, winningSide: 1, score: RETIRED_6_3 }],
@@ -97,7 +100,7 @@ const CASES: {
 
 it.each(CASES)(
   '$name',
-  ({ drawType, participantsCount, nonRandom, propagateExitStatus, submissions, scoredMatchUp }) => {
+  ({ drawType, participantsCount, nonRandom, propagateExitStatus, submissions, scoredMatchUp, endsInLoss }) => {
     setSubscriptions({});
     mocksEngine.generateTournamentRecord({
       drawProfiles: [{ drawType, drawSize: 8, participantsCount, drawId }],
@@ -107,10 +110,19 @@ it.each(CASES)(
     const key = (m: any) => `${m.structureName}|${m.roundNumber}|${m.roundPosition}`;
     const matchUps = () => tournamentEngine.allDrawMatchUps({ drawId, inContext: true }).matchUps;
 
+    const main = () =>
+      getDrawDefinition(drawId).structures?.find((structure: any) => structure.structureName === 'Main');
     let scoredWinnerId;
     for (const [index, [structureName, roundNumber, roundPosition, outcome]] of submissions.entries()) {
       const step = `step ${index + 1} ${structureName}|${roundNumber}|${roundPosition}`;
       const matchUp = matchUps().find((m: any) => key(m) === `${structureName}|${roundNumber}|${roundPosition}`);
+      const swap = endsInLoss && index === submissions.length - 1;
+      const original = swap && structuredClone(main());
+      const recorder = swap && vi.spyOn(recording, 'recordWholeCall');
+      const laterWinner = swap && matchUps().find((m: any) => key(m) === 'Backdraw|3|1');
+      const winnerId =
+        laterWinner &&
+        laterWinner.sides.find((side: any) => side.sideNumber === laterWinner.winningSide)?.participantId;
       const before = hash(getDrawDefinition(drawId));
       const result: any = tournamentEngine.setMatchUpStatus({
         matchUpId: matchUp.matchUpId,
@@ -119,6 +131,18 @@ it.each(CASES)(
         outcome,
         drawId,
       });
+      if (recorder) {
+        const calls = recorder.mock.calls.length;
+        recorder.mockRestore();
+        expect(result.success).toBe(true);
+        expect(calls).toBe(0);
+        expect(original).toBeDefined();
+        expect(main()).toStrictEqual(original);
+        expect(winnerId).toBeDefined();
+        const after = matchUps().find((m: any) => key(m) === 'Backdraw|3|1');
+        expect(after.winningSide).toBe(1);
+        expect(after.sides.find((side: any) => side.sideNumber === after.winningSide)?.participantId).toBe(winnerId);
+      }
       if (result.error) expect(hash(getDrawDefinition(drawId)), `${step} ${result.error.code}`).toEqual(before);
       expect(tournamentEngine.getDrawInconsistencies({ drawId }).inconsistencies ?? [], step).toEqual([]);
 
