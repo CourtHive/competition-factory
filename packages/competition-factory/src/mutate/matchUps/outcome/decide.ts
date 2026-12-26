@@ -245,6 +245,9 @@ function dualCallFor(route: Route | undefined, args: BuildViewArgs, view: Outcom
   // Removing a line can also reveal a different winner under the remaining tally.
   const replacing = line?.projectedWinningSide && (line.dualWinningSide || isDoubleExit(line.dualMatchUpStatus));
   const decided = !!line?.projectedWinningSide || !isDoubleExit(line?.dualMatchUpStatus);
+  // The last line can end level and still complete a dual that its total decides.
+  const levels = !!line?.projectedWinningSide && !replacing && (route === REMOVE_DIRECTED || route === APPLY_VALUES);
+  if (levels) return decidedDualCall(args, view);
   if ((route === 'winner' && decided) || (replacing && (route === REMOVE_DIRECTED || route === CLEAR_SCORE)))
     return decidedDualCall(args, view);
   const entered = args.request.matchUpStatus !== TO_BE_PLAYED && route !== REMOVE_DIRECTED && route !== CLEAR_SCORE;
