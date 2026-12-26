@@ -19,13 +19,21 @@ afterEach(() => {
   engine.reset();
 });
 
-it.each([true, false])(
-  'keeps both receipts on an automatic award after reopening a feed arm, retirement entered first on fresh draw %s',
-  (first) => {
+it.each([
+  [true, false],
+  [false, false],
+  [true, true],
+  [false, true],
+])(
+  'keeps both receipts on an automatic award after reopening a feed arm, retirement entered first on fresh draw %s, retirement policy %s',
+  (first, propagateRetirementAsExit) => {
     setClock(frozenInstant);
     mocks.generateTournamentRecord({
       drawProfiles: [{ drawId, drawType: DOUBLE_ELIMINATION, drawSize: 8, participantsCount: 6 }],
-      policyDefinitions: { [POLICY_TYPE_PROGRESSION]: { doubleExitPropagateBye: false } },
+      policyDefinitions: {
+        [POLICY_TYPE_PROGRESSION]: { doubleExitPropagateBye: false },
+        scoring: { propagateRetirementAsExit },
+      },
       nonRandom: 20701264,
       setState: true,
     });
@@ -67,7 +75,10 @@ it.each([true, false])(
     const recorder = vi.spyOn(recording, 'recordWholeCall');
     enter(source, retired);
     expect(recorder.mock.calls).toHaveLength(0);
-    expect(stored(later)).toMatchObject({ winningSide: 1, matchUpStatus: WALKOVER, drawPositions: [2] });
+    if (propagateRetirementAsExit) {
+      expect(stored(later)).toMatchObject({ matchUpStatus: DOUBLE_WALKOVER, drawPositions: [] });
+      expect(stored(later).winningSide).toBeUndefined();
+    } else expect(stored(later)).toMatchObject({ winningSide: 1, matchUpStatus: WALKOVER, drawPositions: [2] });
     const donors = Object.values(stored(later).sideExitProvenance ?? {}).map((r) => r.sourceMatchUpId);
     expect(donors.sort()).toEqual([receiving, paired].sort());
     expect(snapshot().record).toStrictEqual(fresh);

@@ -34,16 +34,26 @@ function enter(
 }
 
 const swaps = ([WALKOVER, DEFAULTED] as const).flatMap((status) =>
-  [true, false].flatMap((unscored) => [true, false].map((propagate) => ({ status, unscored, propagate }))),
+  [true, false].flatMap((unscored) =>
+    [true, false].flatMap((propagate) =>
+      (unscored ? [false] : [true, false]).map((propagateRetirementAsExit) => ({
+        status,
+        unscored,
+        propagate,
+        propagateRetirementAsExit,
+      })),
+    ),
+  ),
 );
 
 it.each(swaps)(
-  'rechecks the next loss after a $status swap, unscored $unscored, propagate $propagate',
-  ({ status, unscored, propagate }) => {
+  'rechecks the next loss after a $status swap, unscored $unscored, propagate $propagate, retirement policy $propagateRetirementAsExit',
+  ({ status, unscored, propagate, propagateRetirementAsExit }) => {
     setClock(frozenInstant);
     mocks.generateTournamentRecord({
       drawProfiles: [{ drawId, drawType: FIRST_MATCH_LOSER_CONSOLATION, drawSize: 8 }],
       nonRandom: 1,
+      policyDefinitions: { scoring: { propagateRetirementAsExit } },
       setState: true,
     });
     const main = (roundNumber: number, roundPosition: number) =>
