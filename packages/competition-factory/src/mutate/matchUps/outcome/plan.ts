@@ -325,7 +325,7 @@ function abstainReason(args: PlanArgs): AbstainReason | ArrivalProgram | SeatObl
   // its dual's, and its dual is tallied without it. A line's single exit still meets `exitReason` (a DEFAULTED under a
   // scoring policy's `incompleteAssignmentsOnDefault` writes `processCodes`, v1's)
   if (view.line && isDoubleExit(request.matchUpStatus)) return undefined;
-  if (unawardedExit(args)) return undefined;
+  if (!request.winningSide && unawardedExit(args)) return undefined;
   if (unstampedDoubleExit(args)) return 'exit';
   const exit = plannedExitReason(args);
   if (typeof exit === 'string') return exit;
@@ -2264,6 +2264,10 @@ function ownResultOps(args: PlanArgs, write: MatchUpWrite, matchUpId: string, ar
   return ops;
 }
 
+/** the dual tallied again with the line's result in it */
+const lineTallyOps = (args: PlanArgs) =>
+  args.view.line ? dualTallyOps(args.view.line, args.route, schedulesUnplayed(args)) : [];
+
 /** A recorded single-call plan after the shared refusal, dual and no-op gates. */
 function recordedPlanOps(args: PlanArgs, drawDefinition: DrawDefinition, seatObligation?: SeatObligation): OutcomePlan {
   const { request, view } = args;
@@ -2295,7 +2299,7 @@ function recordedPlanOps(args: PlanArgs, drawDefinition: DrawDefinition, seatObl
     ...(refreshedArrivalOps(args) ?? []),
     // a convergence the unwind dissolved, re-announced by v1's settle pass after the call's own write
     ...reannounced,
-    ...dualTallyOps(view.line, args.route, schedulesUnplayed(args)),
+    ...lineTallyOps(args),
   ];
   // the first direction: the winner's position joins the next matchUp's, which v1 stores ascending
   const placing = placedDirection(view, args.route, write, retainedRelayDirection(args, unwound));
