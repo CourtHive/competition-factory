@@ -36,6 +36,7 @@ import {
 } from './placementClaims';
 import {
   APPLY_VALUES,
+  DOUBLE_EXIT,
   SINGLE_EXITS,
   DIRECTED_STATUSES,
   bareResultRequest,
@@ -656,6 +657,37 @@ function freshWinner(args: PlanArgs) {
   );
 }
 
+// Closing a rematch leaves both finalists seated. An entered result
+// belongs to that match alone when neither player has a further link.
+export function seatedDecider({ view, request, write, drawDefinition, route }: ExitReasonArgs) {
+  const { targets, existing, inContextDrawMatchUps } = view;
+  if (
+    !view.isDeciderMatchUp ||
+    (route !== 'winner' && route !== DOUBLE_EXIT) ||
+    existing.matchUpStatus !== DEAD_RUBBER ||
+    view.isTeam ||
+    view.line ||
+    existing.hasSideExitProvenance ||
+    existing.winningSide ||
+    existing.scoreHasValue ||
+    targets.winnerMatchUpId ||
+    targets.loserMatchUpId ||
+    targets.winnerLink ||
+    targets.loserLink ||
+    !write ||
+    write.matchUpStatus !== request.matchUpStatus ||
+    !drawDefinition ||
+    !inContextDrawMatchUps
+  )
+    return false;
+  const source = indexed(view, request.matchUpId);
+  if (!source) return false;
+  const draw = { drawDefinition, inContextDrawMatchUps };
+  const first = player(draw, view, source, 1);
+  const second = player(draw, view, source, 2);
+  return !!first && !!second && first.participantId !== second.participantId;
+}
+
 function player(draw: ClaimDraw, view: OutcomeView, source: HydratedMatchUp, side: 1 | 2) {
   const position = sideDrawPosition(view, side);
   const participantId = view.targets.sideParticipantIds[side];
@@ -859,18 +891,29 @@ function addPairedReceipt(
     ops.some((op) => op.op === 'setMatchUpBye' && op.matchUpId === other.matchUpId)
   )
     return true;
-  const opposite = 3 - side;
-  const paired = buildSideExitProvenance({
-    sourceSideNumber: opposite,
-    // When both paths end in this final, the source's own result has
-    // been decided but has not yet been written into the projection.
-    sourceMatchUpStatus: other.matchUpId === source.feeder.matchUpId ? source.previous : other.matchUpStatus,
-    sourceMatchUpId: other.matchUpId,
-  });
-  const keyed = plannedWinnerReceipt(view, paired, feed.match, other, opposite);
-  if (!keyed || Object.hasOwn(keyed, opposite)) return false;
+  // The other path may come from this same call, before the
+  // source's result is written into the projection.
+  const status = other.matchUpId === source.feeder.matchUpId ? source.previous : other.matchUpStatus;
+  const keyed = pairedWinnerReceipt(view, feed.match, other, 3 - side, status);
+  if (!keyed) return false;
   Object.assign(origin, keyed);
   return true;
+}
+
+export function pairedWinnerReceipt(
+  view: OutcomeView,
+  match: HydratedMatchUp,
+  other: HydratedMatchUp,
+  opposite: number,
+  status = other.matchUpStatus,
+) {
+  const paired = buildSideExitProvenance({
+    sourceSideNumber: opposite,
+    sourceMatchUpStatus: status,
+    sourceMatchUpId: other.matchUpId,
+  });
+  const keyed = plannedWinnerReceipt(view, paired, match, other, opposite);
+  return keyed && !Object.hasOwn(keyed, opposite) ? keyed : undefined;
 }
 
 /** A directly submitted exit has an origin even when the opposite double

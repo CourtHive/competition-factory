@@ -1,7 +1,7 @@
 import { getSideExitProvenance, carriedExitStatus, exitReceiptSides } from '@Helpers/drawTopology/sideExitProvenance';
 import { propagateUnfillableLoserBye } from '@Mutate/matchUps/drawPositions/propagateUnfillableLoserBye';
 import { arrivedOverLoserLink } from '@Mutate/drawDefinitions/matchUpGovernor/removeDoubleExit';
-import { progressExitStatus } from '@Mutate/matchUps/drawPositions/progressExitStatus';
+import { carryExitOnward } from './carryExitOnward';
 import { clearDrawPosition } from '@Mutate/matchUps/drawPositions/positionClear';
 import { modifyMatchUpNotice } from '@Mutate/notifications/drawNotifications';
 import { directWinner } from '@Mutate/matchUps/drawPositions/directWinner';
@@ -21,7 +21,7 @@ import {
 } from './sideExitProvenance';
 
 // constants and types
-import type { MatchUpStatusUnion, DrawDefinition, Tournament, MatchUp, Event } from '@Types/tournamentTypes';
+import type { DrawDefinition, Tournament, MatchUp, Event } from '@Types/tournamentTypes';
 import { BYE, TO_BE_PLAYED } from '@Constants/matchUpStatusConstants';
 import type { MatchUpsMap, ResultType } from '@Types/factoryTypes';
 import type { HydratedMatchUp } from '@Types/hydrated';
@@ -32,16 +32,6 @@ type SettleArgs = {
   propagateExitStatus?: boolean;
   matchUpsMap?: MatchUpsMap;
   event?: Event;
-};
-
-/** What `carryExitOnward` carries from one loser matchUp to the next. */
-type CarriedExit = {
-  sourceMatchUpStatus?: MatchUpStatusUnion;
-  loserParticipantId?: string;
-  matchUpsMap?: MatchUpsMap;
-  sourceWinningSide?: number;
-  sourceMatchUpId?: string;
-  loserMatchUp?: MatchUp;
 };
 
 /**
@@ -419,46 +409,4 @@ function advanceStandingWinner({
     matchUpsMap,
     event,
   });
-}
-
-/**
- * The exit-carrying loop `setMatchUpStatus` runs after a direction: set the loser's matchUp from the
- * carried exit, and keep going while that produces a further loser (COMPASS: East → West → South →
- * Southeast). Bounded, as there.
- */
-export function carryExitOnward({
-  context,
-  propagateExitStatus,
-  tournamentRecord,
-  drawDefinition,
-  event,
-}: {
-  tournamentRecord?: Tournament;
-  drawDefinition: DrawDefinition;
-  propagateExitStatus?: boolean;
-  context?: CarriedExit;
-  event?: Event;
-}): ResultType | undefined {
-  let current: CarriedExit | undefined = context;
-  let immediateFeederId: string | undefined;
-  for (let failsafe = 0; current?.loserMatchUp && failsafe < 10; failsafe += 1) {
-    const progressResult = progressExitStatus({
-      immediateFeederId,
-      sourceMatchUpStatus: current.sourceMatchUpStatus,
-      sourceWinningSide: current.sourceWinningSide,
-      loserParticipantId: current.loserParticipantId,
-      sourceMatchUpId: current.sourceMatchUpId,
-      loserMatchUp: current.loserMatchUp,
-      matchUpsMap: current.matchUpsMap,
-      propagateExitStatus,
-      tournamentRecord,
-      drawDefinition,
-      event,
-    });
-    // a refused write is returned, never dropped, exactly as `setMatchUpStatus`'s own loop returns it
-    if (progressResult?.error) return progressResult;
-    immediateFeederId = current.loserMatchUp.matchUpId;
-    current = progressResult?.context?.loserMatchUp ? { ...current, ...progressResult.context } : undefined;
-  }
-  return undefined;
 }

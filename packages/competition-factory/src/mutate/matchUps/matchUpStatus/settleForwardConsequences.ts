@@ -1,5 +1,5 @@
 import { withdrawPendingCarrier } from '@Mutate/matchUps/drawPositions/withdrawPendingCarrier';
-import { carryExitOnward } from '@Mutate/matchUps/matchUpStatus/settleRederivedDoubleExits';
+import { carryExitOnward } from '@Mutate/matchUps/matchUpStatus/carryExitOnward';
 import { isPropagatedExit, isRecordedHere } from '@Helpers/drawTopology/sideExitProvenance';
 import { advanceDrawPosition } from '@Mutate/matchUps/drawPositions/assignDrawPositionBye';
 import { removeDirectedLoser } from '@Mutate/matchUps/drawPositions/removeDirectedLoser';

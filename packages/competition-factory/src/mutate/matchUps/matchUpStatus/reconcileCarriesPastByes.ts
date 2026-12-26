@@ -1,5 +1,5 @@
 import { carriedExitStatus, exitReceiptSides, isPropagatedExit } from '@Helpers/drawTopology/sideExitProvenance';
-import { carryExitOnward } from '@Mutate/matchUps/matchUpStatus/settleRederivedDoubleExits';
+import { carryExitOnward } from '@Mutate/matchUps/matchUpStatus/carryExitOnward';
 import { matchUpHoldsBye } from '@Query/drawDefinition/getByeCrossings';
 import { currentSideReceipts } from '@Query/matchUps/exitReceiptSides';
 import { getAllDrawMatchUps } from '@Query/matchUps/drawMatchUps';
