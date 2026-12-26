@@ -80,8 +80,15 @@ export function pendingExitOps(args: PlanArgs, drawDefinition: DrawDefinition): 
       request.flags.disableAutoCalc)
   )
     return undefined;
-  if (existing.matchUpStatus !== TO_BE_PLAYED || existing.winningSide) return undefined;
-  if (existing.hasSideExitProvenance || existing.carriedExit) return undefined;
+  const match = indexed(view, matchUpId);
+  if (!match) return;
+  const pending =
+    !view.isTeam &&
+    (existing.matchUpStatus === WALKOVER || existing.matchUpStatus === DEFAULTED) &&
+    isRecordedHere(match) &&
+    !existing.scoreHasValue;
+  if (!pending && (existing.matchUpStatus !== TO_BE_PLAYED || existing.hasSideExitProvenance)) return undefined;
+  if (existing.winningSide || existing.carriedExit) return undefined;
   // A submitted default score belongs to this match whether or not the loser carries the exit onward.
   if (matchUpStatus === WALKOVER && request.score?.sets?.length) return undefined;
   const omitScore = omitExitScore(existing.score, request);
@@ -89,7 +96,7 @@ export function pendingExitOps(args: PlanArgs, drawDefinition: DrawDefinition): 
   const exitingSideNumber = 3 - winningSide;
   // the exit waits only where the old writer makes it wait: the awarded seat holds nobody and no qualifier placeholder
   // (an exit awarded to a seat held for a qualifier keeps its winner), and the exiting side holds a participant
-  const sides = view.inContextDrawMatchUps.find((matchUp) => matchUp.matchUpId === matchUpId)?.sides ?? [];
+  const sides = match.sides ?? [];
   const awarded = sides.find((side) => side?.sideNumber === winningSide);
   const exiting = sides.find((side) => side?.sideNumber === exitingSideNumber);
   if (awarded?.participantId || awarded?.qualifier || awarded?.bye || !exiting?.participantId) return undefined;
@@ -104,11 +111,13 @@ export function pendingExitOps(args: PlanArgs, drawDefinition: DrawDefinition): 
     ? dualReceiptKey(view.inContextDrawMatchUps, matchUpId, exitingSideNumber, exiting.participantId)
     : recordedExitReceiptKey(view.inContextDrawMatchUps, matchUpId, exitingSideNumber);
   if (!key) return undefined;
+  if (pending && view.retainedReceiptKey?.(match, exitingSideNumber) !== key) return undefined;
   return [
     {
       op: 'setMatchUpResult',
       matchUpId,
       matchUpStatus,
+      ...(pending ? { retainedExitPlanned: true, statusReasons: request.statusReasons } : {}),
       ...(view.dualSides ? { ensuredSides: view.dualSides } : {}),
       ...(omitScore ? { omitUndefinedResultKeys: 'keepScore' as const } : {}),
       ...(reset ? { resetsScore: true as const } : {}),

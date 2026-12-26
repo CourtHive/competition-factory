@@ -1,4 +1,4 @@
-import { producedExitStatus } from '@Mutate/matchUps/matchUpStatus/sideExitProvenance';
+import { producedExitStatus, collapseDoubleExitStatus } from '@Mutate/matchUps/matchUpStatus/sideExitProvenance';
 import { bareResultRequest, DOUBLE_EXIT, indexed, scoreless } from './planShared';
 import { carriedExitStatus } from '@Helpers/drawTopology/sideExitProvenance';
 import { hasSourceOrigin } from './placementClaims';
@@ -7,7 +7,9 @@ import { holdsReasons } from '../reasons';
 
 // constants and types
 import { FIRST_MATCHUP } from '@Constants/drawDefinitionConstants';
+import type { MatchUpStatusUnion } from '@Types/tournamentTypes';
 import { BYE } from '@Constants/matchUpStatusConstants';
+import type { HydratedMatchUp } from '@Types/hydrated';
 import type { PlanArgs } from '../types';
 import type { OutcomeOp } from '../ops';
 
@@ -71,8 +73,8 @@ export function relabelledAward(args: PlanArgs): OutcomeOp[] | undefined {
   const source = indexed(view, request.matchUpId);
   const next = indexed(view, targets.winnerMatchUpId);
   if (!source || holdsReasons(source)) return;
-  // The linked BYE and any earned places stay. A further receipt naming
-  // this source or the award would need a change of its own.
+  // A receipt beyond the winner link must come from the award.
+  // A second direct receipt from the source needs the two-path plan.
   const matches = view.inContextDrawMatchUps;
   if (
     !matches ||
@@ -83,7 +85,11 @@ export function relabelledAward(args: PlanArgs): OutcomeOp[] | undefined {
   )
     return;
   if (!targets.winnerMatchUpId && !targets.winnerLink) return [];
-  if (!next || !scoreless(next) || holdsReasons(next) || hasSourceOrigin(matches, next.matchUpId)) return;
+  if (!next || !scoreless(next) || holdsReasons(next)) return;
+  if (isDoubleExit(next.matchUpStatus) || hasSourceOrigin(matches, next.matchUpId)) {
+    if (!request.matchUpStatus) return;
+    return relabelFeed(view, source, next, request.matchUpStatus, new Set());
+  }
   const previous = producedExitStatus(existing.matchUpStatus);
   const matchUpStatus = producedExitStatus(request.matchUpStatus);
   if (!matchUpStatus || !previous || next.matchUpStatus !== previous) return;
@@ -108,4 +114,57 @@ export function relabelledAward(args: PlanArgs): OutcomeOp[] | undefined {
     },
     { op: 'stampUpdatedAt', entity: 'matchUp', id: matchUpId },
   ];
+}
+
+// A changed exit can meet another one, or award a player who then
+// advances. Only a receipt naming the changed result follows it.
+function relabelFeed(
+  view: PlanArgs['view'],
+  from: HydratedMatchUp,
+  match: HydratedMatchUp,
+  status: MatchUpStatusUnion,
+  seen: Set<string>,
+): OutcomeOp[] | undefined {
+  const { matchUpId, winningSide, sideExitProvenance: marks } = match;
+  if (winningSide !== undefined && winningSide !== 1 && winningSide !== 2) return;
+  if (seen.has(matchUpId) || !scoreless(match) || holdsReasons(match)) return;
+  seen.add(matchUpId);
+  const side = [1, 2].find((n) => marks?.[n]?.sourceMatchUpId === from.matchUpId);
+  if (side && marks?.[3 - side]?.sourceMatchUpId === from.matchUpId) return;
+  const entry = side && marks?.[side];
+  if (!side || !entry || entry.previousMatchUpStatus !== from.matchUpStatus) return;
+  const key = view.retainedReceiptKey?.(match, side);
+  if (!key) return;
+  const receipt = { ...entry, previousMatchUpStatus: status };
+  const ops: OutcomeOp[] = [
+    { op: 'mergeSideExitProvenance', matchUpId, provenance: { [key]: receipt } },
+    { op: 'stampUpdatedAt', entity: 'matchUp', id: matchUpId },
+  ];
+  if (!entry.matchUpStatus) return winningSide === side && from.winningSide ? ops : undefined;
+  if (
+    winningSide === side ||
+    !isDoubleExit(from.matchUpStatus) ||
+    entry.matchUpStatus !== producedExitStatus(from.matchUpStatus)
+  )
+    return;
+  if (marks?.[3 - side] && !view.retainedReceiptKey?.(match, 3 - side)) return;
+  const other = carriedExitStatus(marks?.[3 - side]);
+  const previous = other ? collapseDoubleExitStatus([entry.matchUpStatus, other]) : entry.matchUpStatus;
+  if (match.matchUpStatus !== previous || (other && winningSide)) return;
+  receipt.matchUpStatus = producedExitStatus(status);
+  const updated = other ? collapseDoubleExitStatus([receipt.matchUpStatus, other]) : receipt.matchUpStatus;
+  if (!updated) return;
+  if (updated === previous) return ops;
+  ops.unshift({ op: 'setMatchUpResult', matchUpId, matchUpStatus: updated, winningSide, retainedExitPlanned: true });
+  const next = indexed(view, match.winnerMatchUpId);
+  if (
+    hasSourceOrigin(
+      (view.inContextDrawMatchUps ?? []).filter((m) => m.matchUpId !== next?.matchUpId),
+      matchUpId,
+    )
+  )
+    return;
+  if (!next || !hasSourceOrigin([next], matchUpId)) return ops;
+  const onward = relabelFeed(view, match, next, updated, seen);
+  return onward && [...ops, ...onward];
 }

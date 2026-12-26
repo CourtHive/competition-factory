@@ -1,7 +1,10 @@
 import { findReservationSeats } from '@Query/drawDefinition/consolationReservations';
 import { getPositionAssignments } from '@Query/drawDefinition/positionsGetter';
 import { topLevelStructureId } from '@Mutate/notifications/drawNotifications';
+import { carriedExitStatus } from '@Helpers/drawTopology/sideExitProvenance';
 import { indexed, positionsOf, seatBye, unwoundClean } from './planShared';
+import { isDoubleExit } from '@Validators/isExit';
+import { projectArrivals } from './directionOps';
 
 // constants and types
 import type { ReservationSeat } from '@Query/drawDefinition/consolationReservations';
@@ -32,6 +35,8 @@ export function reservationSettleOps(
     // a seat the plan itself reserved or released is not written back here: the two would leave the seat as it began,
     // which v1 neither stamps nor announces, and they do not cancel exactly
     if (planned.some((op) => writesSeatBye(op) && op.matchUpId === seat.targetMatchUpId)) return undefined;
+    const relay = seats.length === 1 && reservationBesideExit(working, seat, original);
+    if (relay) return relay;
     const settled = seatOps(working, seat, original);
     if (!settled || (seats.length > 1 && settled.onward)) return;
     ops.push(...settled.reservation);
@@ -193,4 +198,74 @@ function seatOps(working: WorkingView, seat: ReservationSeat, original: OutcomeV
     { op: 'stampUpdatedAt', entity: 'drawDefinition', id: working.drawDefinition.drawId },
   );
   return { reservation, onward };
+}
+
+// A change of winner can open or close a first-match reservation.
+// A double exit beside it stays decided. Only the copy beyond the BYE
+// depends on that reservation.
+function reservationBesideExit(
+  working: WorkingView,
+  seat: ReservationSeat,
+  original: OutcomeView,
+): OutcomeOp[] | undefined {
+  if (original.line || original.isTeam || !original.targets.swap) return;
+  const { targetStructureId: structureId, targetDrawPosition: position, targetMatchUpId: matchUpId } = seat;
+  const view = {
+    ...original,
+    drawDefinition: working.drawDefinition,
+    inContextDrawMatchUps: working.inContextDrawMatchUps,
+  };
+  const match = indexed(view, matchUpId);
+  if (
+    !match ||
+    match.winningSide ||
+    !matchUpId ||
+    match.structureId !== structureId ||
+    positionsOf(match).length !== 1 ||
+    !positionsOf(match).includes(position)
+  )
+    return;
+  const [mark, extra] = Object.values(match.sideExitProvenance ?? {});
+  const status = carriedExitStatus(mark);
+  const donor = indexed(view, mark?.sourceMatchUpId);
+  if (
+    !status ||
+    extra ||
+    !donor ||
+    !isDoubleExit(donor.matchUpStatus) ||
+    donor.winnerMatchUpId !== matchUpId ||
+    donor.matchUpStatus !== mark.previousMatchUpStatus
+  )
+    return;
+  const next = indexed(view, match.winnerMatchUpId);
+  if (!next || next.winningSide || next.structureId !== structureId) return;
+  if (seat.expected === 'BYE') {
+    const feeder = indexed(view, original.targets.winnerMatchUpId);
+    if (!feeder || feeder.loserMatchUpId !== matchUpId || match.matchUpStatus !== status) return;
+    return projectArrivals({ view }, working, [
+      { feeder, match, position, linked: true, claim: { kind: 'bye' }, previous: TO_BE_PLAYED },
+    ]);
+  }
+  const [copy, other] = Object.values(next.sideExitProvenance ?? {});
+  if (
+    match.matchUpStatus !== BYE ||
+    other ||
+    copy?.sourceMatchUpId !== donor.matchUpId ||
+    carriedExitStatus(copy) !== status ||
+    copy.previousMatchUpStatus !== donor.matchUpStatus ||
+    next.matchUpStatus !== status ||
+    positionsOf(next).length ||
+    next.score ||
+    next.loserMatchUpId
+  )
+    return;
+  return [
+    { op: 'withdrawBye', structureId, drawPosition: position },
+    { op: 'clearMatchUpBye', matchUpId, drawPosition: position, rederived: { matchUpStatus: status } },
+    { op: 'stampUpdatedAt', entity: 'matchUp', id: matchUpId },
+    { op: 'setMatchUpDrawPositions', matchUpId: next.matchUpId, drawPositions: [position], clearsPendingExit: true },
+    { op: 'stampUpdatedAt', entity: 'matchUp', id: next.matchUpId },
+    { op: 'stampUpdatedAt', entity: 'structure', id: structureId },
+    { op: 'stampUpdatedAt', entity: 'drawDefinition', id: working.drawDefinition.drawId },
+  ];
 }
