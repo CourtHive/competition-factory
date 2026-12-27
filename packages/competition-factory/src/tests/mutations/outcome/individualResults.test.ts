@@ -1,7 +1,8 @@
 import { deleteNotices, setSubscriptions } from '@Global/state/globalState';
 import { matchUpsOf, positionAssignmentsOf } from '@Helpers/drawTopology/structureMembers';
 import { storedRecord } from '@Tests/testHarness/outcome/objectGraph';
-import { afterEach, expect, it } from 'vitest';
+import * as recording from '@Mutate/matchUps/outcome/plan/recordedCall';
+import { afterEach, expect, it, vi } from 'vitest';
 import mocks from '@Assemblies/engines/mock';
 import engine from '@Engines/syncEngine';
 import { setClock } from '@Tools/clock';
@@ -10,7 +11,14 @@ import { clear, draw, drawId, frozenInstant, stored } from './clearRecord';
 // constants and types
 import { CANNOT_CHANGE_WINNING_SIDE, RESULTS_DOWNSTREAM } from '@Constants/errorConditionConstants';
 import { POLICY_TYPE_PROGRESSION, POLICY_TYPE_SCORING } from '@Constants/policyConstants';
-import { BYE, DOUBLE_DEFAULT, DOUBLE_WALKOVER, TO_BE_PLAYED, WALKOVER } from '@Constants/matchUpStatusConstants';
+import {
+  BYE,
+  DOUBLE_DEFAULT,
+  DOUBLE_WALKOVER,
+  RETIRED,
+  TO_BE_PLAYED,
+  WALKOVER,
+} from '@Constants/matchUpStatusConstants';
 import { MODIFY_DRAW_DEFINITION, MODIFY_MATCHUP } from '@Constants/topicConstants';
 import {
   COMPASS,
@@ -24,6 +32,7 @@ import type { MatchUp } from '@Types/tournamentTypes';
 import { DOUBLES, SINGLES } from '@Constants/eventConstants';
 
 afterEach(() => {
+  vi.restoreAllMocks();
   setSubscriptions({ subscriptions: {} });
   engine.reset();
   setClock();
@@ -223,3 +232,33 @@ for (const drawType of changeCases) {
     },
   );
 }
+
+it.each([SINGLES, DOUBLES])('a %s retirement supplied alone keeps the winner and points', (eventType) => {
+  setClock(frozenInstant);
+  expect(
+    mocks.generateTournamentRecord({
+      drawProfiles: [{ eventType, drawId, drawSize: 4 }],
+      setState: true,
+      nonRandom: 401940,
+    }).success,
+  ).toBe(true);
+  const start = structuredClone(storedRecord());
+  const matchUpId = matchUpsOf(draw().structures![0])!.find((m) => m.roundNumber === 1)!.matchUpId;
+  const { score } = mocks.generateOutcomeFromScoreString({ scoreString: '6-3 6-3', winningSide: 1 }).outcome;
+  const play = (outcome: MatchUpOutcome) => {
+    const { stack, ...result } = engine.setMatchUpStatus({ drawId, matchUpId, outcome });
+    expect(result.success, JSON.stringify(result.error)).toBe(true);
+    return result;
+  };
+  const fresh = play({ matchUpStatus: RETIRED, winningSide: 1, score: structuredClone(score) });
+  const expected = state();
+  expect(engine.setState(start).success).toBe(true);
+  play({ winningSide: 1, score });
+  const check = watchChanges();
+  const record = vi.spyOn(recording, 'recordWholeCall');
+  const result = play({ matchUpStatus: RETIRED });
+  expect(fresh).toStrictEqual({ success: true, context: {} });
+  expect(result).toStrictEqual({ success: true });
+  check(expected);
+  expect(record).not.toHaveBeenCalled();
+});
