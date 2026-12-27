@@ -375,6 +375,37 @@ describe('the new domains hold only the confirmed stateless queries', () => {
     expect(refused.error).toEqual(INVALID_VALUES);
     expect(refused.context.errors).toEqual(['unknown groupOrderKey: unknownKey']);
   });
+  it('tools.projection holds the finish projection, the governor function itself', () => {
+    expect(Object.keys(tools.projection)).toEqual(['projectMatchUpsFinish']);
+    expect(tools.projection.projectMatchUpsFinish).toBe(governors.queryGovernor.projectMatchUpsFinish);
+    expect(tools.projection.projectMatchUpsFinish).toBe(governors.matchUpGovernor.projectMatchUpsFinish);
+  });
+  it('tools.projection projects matchUps the caller holds, with no engine state', () => {
+    const set = (setNumber: number, side1Score: number, side2Score: number, winningSide?: number) => ({
+      ...{ setNumber, side1Score, side2Score },
+      ...(winningSide && { winningSide }),
+    });
+    const matchUps: any[] = [
+      {
+        matchUpId: 'early',
+        matchUpFormat: 'SET3-S:6/TB7',
+        matchUpStatus: 'IN_PROGRESS',
+        score: { sets: [set(1, 1, 1)] },
+      },
+      {
+        matchUpId: 'late',
+        matchUpFormat: 'SET3-S:6/TB7',
+        matchUpStatus: 'IN_PROGRESS',
+        score: { sets: [set(1, 6, 3, 1), set(2, 5, 1)] },
+      },
+    ];
+    const result: any = tools.projection.projectMatchUpsFinish({ matchUps, now: '2026-12-27T15:00:00Z' });
+    expect(result.success).toEqual(true);
+    expect(result.order).toEqual(['late', 'early']);
+    const late = result.projections.find((p) => p.matchUpId === 'late');
+    expect(late.winProbability[0]).toBeGreaterThan(0.5);
+    expect(Date.parse(late.expectedEnd)).toBeGreaterThan(Date.parse('2026-12-27T15:00:00Z'));
+  });
   it('tools.sanctioning retains its two standalone helpers', () => {
     expect(Object.keys(tools.sanctioning).sort()).toEqual(['querySanctioningRecord', 'validateStatusTransition']);
   });

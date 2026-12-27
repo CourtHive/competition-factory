@@ -113,6 +113,16 @@
         "default": "./dist/tools/officiating.js"
       }
     },
+    "./tools/projection": {
+      "import": {
+        "types": "./dist/tools/projection.d.mts",
+        "default": "./dist/esm/assemblies/tools/projection.mjs"
+      },
+      "require": {
+        "types": "./dist/tools/projection.d.cts",
+        "default": "./dist/tools/projection.js"
+      }
+    },
     "./tools/publishing": {
       "import": {
         "types": "./dist/tools/publishing.d.mts",

@@ -82,6 +82,11 @@
     "syncEngine + governors subpath namespace": {
       "raw": 927543,
       "gzip": 283155
+    },
+    "tools/projection subpath": {
+      "raw": 44357,
+      "gzip": 15410,
+      "seeded": "2026-12-27"
     }
   }
 }

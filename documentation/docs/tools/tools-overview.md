@@ -15,7 +15,8 @@ import { generateRankingList } from 'competition-factory/tools/rankings';
 ```
 
 Each domain has one: `tools/scoring`, `tools/formats`, `tools/matchUps`, `tools/draws`, `tools/entries`,
-`tools/rankings`, `tools/publishing`, `tools/seasons`, `tools/standings`, `tools/sanctioning` and `tools/officiating`. A subpath holds
+`tools/rankings`, `tools/publishing`, `tools/seasons`, `tools/standings`, `tools/sanctioning`, `tools/officiating` and
+`tools/projection`. A subpath holds
 the same functions as `tools.<domain>`, under ESM, CommonJS and TypeScript (including `moduleResolution: node10`).
 Bundlers read the ESM build, where a subpath loads only that domain's own modules. The CommonJS subpath reads its
 domain from the main bundle, so global state such as the competition clock is shared with the rest of the package.
@@ -29,6 +30,10 @@ import { tools } from 'competition-factory';
 
 A scoring client that needs no engine pairs `scoreGovernor` with `tools/scoring`: it bundles to about the size of
 `scoreGovernor` alone, where the aggregate `tools` adds every other domain.
+
+A client that holds matchUps but runs no engine, such as a court board fed by a server, imports the
+[finish projection](../concepts/finish-projection) from `tools/projection`. It bundles to about 15 KB gzipped, where
+reaching the same function through `queryGovernor` loads the whole governor.
 
 ## Domains: stateless functions by subject
 
