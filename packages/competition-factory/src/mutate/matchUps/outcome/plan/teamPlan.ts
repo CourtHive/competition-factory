@@ -953,7 +953,7 @@ export function reopenTeamAward(
 }
 
 /**
- * A team match an exit had decided, or was waiting on, is open again with its teams still in it, or the one there. The lines they have
+ * A team match an exit had decided, or was waiting on, is open again with both teams still in it. The lines they have
  * played count: it is in progress with their points, as it would be had the exit never arrived. The match the call
  * itself names, and the one its line belongs to, have their own tally.
  */
@@ -1004,7 +1004,7 @@ export function strandedPlayedLine(
   })?.matchUpId;
 }
 
-/** whether every team the match had is still there; one may be waiting for its opponent */
+/** whether the positions of the opened match still hold the two teams it had */
 function sameTeams(target: HydratedMatchUp, opened: MatchUp, drawDefinition: DrawDefinition) {
   // a round robin group is held inside its structure
   const { structure } = findStructure({ structureId: target.structureId, drawDefinition });
@@ -1012,8 +1012,8 @@ function sameTeams(target: HydratedMatchUp, opened: MatchUp, drawDefinition: Dra
   const now = (opened.drawPositions ?? []).map(
     (position) => positionAssignments.find((seat) => seat.drawPosition === position)?.participantId,
   );
-  const teams = (target.sides ?? []).flatMap((side) => side.participantId ?? []);
-  return !!teams.length && teams.every((team) => now.includes(team));
+  const teams = (target.sides ?? []).map((side) => side.participantId);
+  return teams.length === 2 && now.length === 2 && teams.every((team) => !!team && now.includes(team));
 }
 
 /** Undo the automatic dual's side preparation without discarding either seated team's line-up. */
