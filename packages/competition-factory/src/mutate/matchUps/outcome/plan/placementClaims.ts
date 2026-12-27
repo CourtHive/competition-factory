@@ -12,6 +12,7 @@ import { findStructure } from '@Acquire/findStructure';
 import type { DrawDefinition, MatchUpStatusUnion } from '@Types/tournamentTypes';
 import type { DirectionPlan, OutcomeFlags, OutcomeView } from '../types';
 import { SINGLE_ELIMINATION } from '@Constants/drawDefinitionConstants';
+import type { OutcomeOp } from '../ops';
 import type { HydratedMatchUp } from '@Types/hydrated';
 import {
   BYE,
@@ -314,6 +315,8 @@ export type Feed = {
   originId?: string;
   released?: number;
   awarded?: boolean;
+  /** A loss awarded to the still vacant side. Take back only the loser that award sent on. */
+  awardWithdrawal?: OutcomeOp[];
   passes?: number;
 };
 
@@ -367,6 +370,7 @@ function standingExit(draw: ClaimDraw, feed: Feed, side: Side, peer: Claim) {
       entries.length === 1
     );
   if (entries.length) return supportedExit(draw, match, side, feeder.matchUpId);
+  if (feed.awardWithdrawal) return peer.kind === 'entrant' && match.winningSide !== side;
   return peer.kind === 'open' && bracketWalkover(draw, feed);
 }
 
@@ -482,7 +486,8 @@ export function receive(draw: ClaimDraw, feed: Feed, policy: Policy, projected =
     isRecordedHere(match);
   const stored = {
     matchUpStatus: match.matchUpStatus,
-    winningSide: match.winningSide,
+    // No winner went on from the vacant seat. The two losses now decide the match together.
+    winningSide: feed.awardWithdrawal && match.winningSide === side ? undefined : match.winningSide,
     scoreHasValue: !completesDefault && checkScoreHasValue({ score: match.score }),
   };
   // A carried claim keeps its origin through intervening BYEs and further crossings.
