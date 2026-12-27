@@ -91,6 +91,17 @@ export function clearedMeeting(args: PlanArgs, removed: OutcomeOp[]) {
         )
       )
         return true;
+      // One of two terminal BYEs is now an open seat. The opposite
+      // BYE still stands and there is no further seat to withdraw.
+      if (
+        seats.length === 1 &&
+        held?.length === 1 &&
+        !held[0].winnerMatchUpId &&
+        held[0].matchUpStatus === BYE &&
+        !held[0].winningSide &&
+        held[0].sides?.some((side) => side.bye && side.drawPosition !== op.drawPosition)
+      )
+        return true;
       if (held?.length !== 2) return false;
       const bye = held.find((m) => m.matchUpStatus === BYE);
       const open = held.find((m) => m.matchUpStatus === TO_BE_PLAYED);

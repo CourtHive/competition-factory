@@ -11,7 +11,7 @@ import { isDoubleExit } from '@Validators/isExit';
 import { carriedByeDualSides } from './teamPlan';
 
 // constants and types
-import { BYE, DEFAULTED, TO_BE_PLAYED, WALKOVER } from '@Constants/matchUpStatusConstants';
+import { BYE, DEFAULTED, RETIRED, TO_BE_PLAYED, WALKOVER } from '@Constants/matchUpStatusConstants';
 import type { CarriedLanding } from './carriedContinuation';
 import type { WorkingView } from '../overlay';
 import type { OutcomeView } from '../types';
@@ -53,13 +53,19 @@ export function carriedByeReplay(view: OutcomeView, working: WorkingView): Outco
       first?.sideNumber && receiver
         ? currentReceiptKey(carry.byeMatchUp, receiver, working.drawDefinition, first.sideNumber)
         : undefined;
+    // The carrier takes a walkover past the BYE. Its receipt still
+    // names the retirement on the match that sent the player here.
+    const previousMatchUpStatus =
+      !view.isTeam && source.matchUpStatus === RETIRED && carry.matchUpStatus === WALKOVER
+        ? RETIRED
+        : carry.matchUpStatus;
     const replay = carriedContinuation(current, carry.matchUpStatus, {
       kind: 'carry',
       directLoserSeat:
         first?.sideNumber && key && key.startsWith('["')
           ? { matchUpId: first.matchUpId, sideNumber: first.sideNumber, key }
           : undefined,
-      lineage: { sourceMatchUpId: carry.sourceMatchUpId, previousMatchUpStatus: carry.matchUpStatus },
+      lineage: { sourceMatchUpId: carry.sourceMatchUpId, previousMatchUpStatus },
       landing,
     });
     if (!replay) return undefined;
