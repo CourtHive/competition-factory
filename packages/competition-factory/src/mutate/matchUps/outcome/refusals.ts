@@ -2,13 +2,13 @@ import { isDirectingMatchUpStatus, isNonDirectingMatchUpStatus } from '@Query/ma
 import { getMatchUpStatusScopeViolation } from '@Query/matchUps/getMatchUpStatusScopeViolation';
 import { lineTakesPlayedOnDualWinner } from '@Query/matchUp/lineTakesPlayedOnDualWinner';
 import { rewritesCarriedExit } from '@Mutate/matchUps/matchUpStatus/sideExitProvenance';
+import { indexed, positionsOf, propagatesSingleExit } from './plan/planShared';
 import { lineDirectsUnfedDual } from '@Query/matchUp/lineDirectsUnfedDual';
 import { lineWinnerSeatEmptyDetail } from '@Helpers/outcome/exitAwardable';
 import { isRecordedHere } from '@Helpers/drawTopology/sideExitProvenance';
 import { checkScoreHasValue } from '@Scoring/analysis/checkScoreHasValue';
 import { isBracketWinnerSwap } from '@Query/matchUp/isBracketWinnerSwap';
 import { resultOppositeAByeDetail } from '@Query/matchUp/clearsABye';
-import { propagatesSingleExit, indexed } from './plan/planShared';
 import { clearRefusal } from '@Query/drawDefinition/clearRefusal';
 import { validateScore } from '@Scoring/analysis/validateScore';
 import { isClearOutcome } from '@Query/matchUp/isClearOutcome';
@@ -452,13 +452,13 @@ function refuseRoute(given: OutcomeRequest, view: OutcomeView): Refusal | undefi
 // different seat. Two winners claiming the same occupied seat cannot
 // identify the exit receipt, even when the caller permits old keys.
 function sharedWinnerSeat(receiver: HydratedMatchUp, matches: HydratedMatchUp[]) {
-  const seats = receiver.drawPositions;
-  if (seats?.length !== 2 || seats[0] === seats[1]) return false;
+  const seats = positionsOf(receiver);
+  if (seats.length !== 2 || new Set(seats).size !== 2) return false;
   const incoming = matches.filter(
     (m) => m.structureId === receiver.structureId && m.winnerMatchUpId === receiver.matchUpId,
   );
   if (incoming.length !== 2 || incoming[0].matchUpId === incoming[1].matchUpId) return false;
-  return seats.some((position) => position && incoming.every((m) => m.drawPositions?.includes(position)));
+  return seats.some((position) => incoming.every((m) => m.drawPositions?.includes(position)));
 }
 
 // Only follow the path of the carried loser. A BYE or an awarded
