@@ -1,7 +1,8 @@
 import { matchUpsOf, structuresOf, positionAssignmentsOf } from '@Helpers/drawTopology/structureMembers';
+import { applyOutcomeOps, type OutcomeOp } from '@Mutate/matchUps/outcome/ops';
 import * as recording from '@Mutate/matchUps/outcome/plan/recordedCall';
+import type { DrawDefinition, Structure } from '@Types/tournamentTypes';
 import { setSubscriptions } from '@Global/state/globalState';
-import type { Structure } from '@Types/tournamentTypes';
 
 import { SETTLE_PASS_LIMITS } from '@Mutate/matchUps/matchUpStatus/settleBounds';
 import { registerTestSeedIdentity } from '@Tests/testHarness/seedMathRandom';
@@ -34,8 +35,16 @@ import {
 } from '@Tests/testHarness/outcome/directionFixtures';
 
 // constants and types
-import { COMPLETED, DEFAULTED, DOUBLE_DEFAULT, DOUBLE_WALKOVER, WALKOVER } from '@Constants/matchUpStatusConstants';
 import type { Step, Scenario } from '@Tests/testHarness/outcome/directionFixtures';
+import {
+  BYE,
+  COMPLETED,
+  DEFAULTED,
+  DOUBLE_DEFAULT,
+  DOUBLE_WALKOVER,
+  TO_BE_PLAYED,
+  WALKOVER,
+} from '@Constants/matchUpStatusConstants';
 
 import { CANNOT_CHANGE_OUTCOME, RESULTS_DOWNSTREAM, SETTLE_BOUND_REACHED } from '@Constants/errorConditionConstants';
 import {
@@ -591,5 +600,74 @@ describe('an exit relayed across a feed', () => {
       steps: [{ target: MAIN(2, 3), outcome: cleared, params: CARRIED }],
     };
     expectStanding(scenario);
+  });
+});
+
+// Check the boundary between a planned correction and its individual writes.
+// Replacing a stale derived award removes the previous winner before the BYE
+// status is written. Withdrawing it cannot bring that winner back.
+describe('a propagated BYE replacing an earlier loser', () => {
+  const structureId = 'receiving';
+  const matchUpId = 'landing';
+  const seat = { structureId, drawPosition: 1 };
+  const placement = { op: 'assignBye', ...seat, byeFromPropagation: true } as const;
+
+  function landing() {
+    const assignment = { drawPosition: 1, participantId: 'prior' };
+    const other = { drawPosition: 2, participantId: 'waiting' };
+    const match = { matchUpId, matchUpStatus: DEFAULTED, winningSide: 1 } as const;
+    const draw: DrawDefinition = {
+      drawId: 'd',
+      structures: [
+        {
+          structureId,
+          positionAssignments: [assignment, other],
+          matchUps: [{ ...match, drawPositions: [1, 2] }],
+        },
+      ],
+    };
+    return { draw, assignment, other, landing: matchUpsOf(draw.structures![0])![0] };
+  }
+
+  it('withdraws the displaced position, then removes the BYE without restoring the displaced player', () => {
+    const { draw, assignment, other, landing: match } = landing();
+    expect(
+      applyOutcomeOps(draw, [{ ...placement, matchUpId, clearsDisplacedPosition: true, omitsParticipant: true }]),
+    ).toEqual({});
+    expect(assignment).toStrictEqual({ drawPosition: 1, bye: true, byeFromPropagation: true });
+    expect(match).not.toHaveProperty('winningSide');
+    expect(applyOutcomeOps(draw, [{ op: 'setMatchUpBye', matchUpId }])).toEqual({});
+    expect(match.matchUpStatus).toBe(BYE);
+    expect(
+      applyOutcomeOps(draw, [
+        { op: 'withdrawBye', ...seat },
+        { op: 'clearMatchUpBye', matchUpId, drawPosition: 1 },
+      ]),
+    ).toEqual({});
+    expect(assignment).toStrictEqual({ drawPosition: 1 });
+    expect(other).toStrictEqual({ drawPosition: 2, participantId: 'waiting' });
+    expect(match.matchUpStatus).toBe(TO_BE_PLAYED);
+    expect(match).not.toHaveProperty('winningSide');
+    expect(match).not.toHaveProperty('score');
+  });
+
+  const missing = { matchUpId: 'missing' };
+  const stale: [OutcomeOp, string][] = [
+    [{ ...placement, structureId: 'missing' }, 'no structure missing'],
+    [{ ...placement, drawPosition: 0 }, 'no drawPosition in structure receiving'],
+    [{ op: 'setMatchUpBye', ...missing }, 'no matchUp missing'],
+    [{ op: 'withdrawBye', structureId, drawPosition: 3 }, 'no drawPosition 3 in receiving'],
+    [{ op: 'withdrawBye', ...seat, clearedWinnerIds: ['missing'] }, 'no matchUp missing'],
+    [{ op: 'clearMatchUpBye', ...missing, drawPosition: 1 }, 'no matchUp missing'],
+    [{ op: 'clearPosition', structureId, drawPosition: 3, participantId: 'prior' }, 'no drawPosition 3 in receiving'],
+    [{ op: 'exchangeDrawPositions', structureId, ...missing, positionA: 1, positionB: 2 }, 'no matchUp missing'],
+    [{ op: 'setSideExitProvenance', ...missing }, 'no matchUp missing'],
+    [{ op: 'mergeSideExitProvenance', ...missing, provenance: {} }, 'no matchUp missing'],
+  ];
+  it.each(stale)('rejects a stale target before writing (%j)', (operation, reason) => {
+    const { draw } = landing();
+    const before = structuredClone(draw);
+    expect(applyOutcomeOps(draw, [operation])).toEqual({ error: operation.op + ': ' + reason });
+    expect(draw).toStrictEqual(before);
   });
 });
