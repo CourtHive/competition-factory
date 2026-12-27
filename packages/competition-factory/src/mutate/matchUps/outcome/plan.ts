@@ -2393,12 +2393,35 @@ function unassignedDefault(args: PlanArgs) {
 
 function standingReentry(args: PlanArgs) {
   const { view, route, request } = args;
-  if (!individualReentry(args)) return;
+  const winner = individualReentry(args);
+  if (!winner) return;
   const shape = route === 'winner' ? 'direction' : 'local';
+  // The receipt records an exit entered before the winner arrived.
+  // Once both players are present a fresh submission spends it. Plan
+  // that submission with all the later results and loser receipts intact.
+  const source = indexed(view, request.matchUpId);
+  if (!view.isTeam && source && isRecordedHere(source)) {
+    const side = 3 - winner;
+    const mark = source.sideExitProvenance?.[side];
+    if (
+      !mark ||
+      Object.keys(source.sideExitProvenance ?? {}).length !== 1 ||
+      mark.matchUpStatus !== view.existing.matchUpStatus ||
+      mark.previousMatchUpStatus !== mark.matchUpStatus ||
+      !view.retainedReceiptKey?.(source, side) ||
+      !view.targets.sideParticipantIds[1] ||
+      !view.targets.sideParticipantIds[2]
+    )
+      return;
+    const spent: OutcomeOp = { op: 'setSideExitProvenance', matchUpId: source.matchUpId };
+    const entered = args.step?.([spent], request);
+    if (!entered?.ops) return;
+    return { ops: [spent, ...entered.ops], shape } satisfies OutcomePlan;
+  }
   const refresh = refreshWinnerReceipts(args);
   if (!refresh) return;
   if (view.existing.hasSideExitProvenance) {
-    if (isRecordedHere(indexed(view, request.matchUpId)) || !repeatsAward(args, true)) return;
+    if (isRecordedHere(source) || !repeatsAward(args, true)) return;
   } else {
     const claims = standingWinnerClaims(args);
     if (!claims) return;
