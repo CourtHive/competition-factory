@@ -212,6 +212,7 @@ import type {
  */
 
 const HELD_LOSER = 'held-loser';
+const ONLY_SCORE = 'only-score';
 
 const openOrDoubleExit = (matchUpStatus?: MatchUpStatusUnion) =>
   matchUpStatus === TO_BE_PLAYED || matchUpStatus === IN_PROGRESS || isDoubleExit(matchUpStatus);
@@ -263,6 +264,28 @@ function supersededArrival({ view, drawDefinition, direction }: ExitReasonArgs) 
   );
 }
 
+// A retirement supplied without a winner keeps the completed
+// match's winner and points. Neither player is directed again.
+function retirementInPlace({ route, view, request }: ExitReasonArgs) {
+  return (
+    route === ONLY_SCORE &&
+    !view.isTeam &&
+    !view.line &&
+    view.existing.matchUpStatus === COMPLETED &&
+    request.matchUpStatus === RETIRED &&
+    !propagatesSingleExit(request)
+  );
+}
+
+function keepsWinnerInPlace(args: ExitReasonArgs) {
+  const { route, write, view } = args;
+  return (
+    (route === APPLY_VALUES || retirementInPlace(args)) &&
+    !!write?.winningSide &&
+    write.winningSide === view.existing.winningSide
+  );
+}
+
 function exitReason(args: ExitReasonArgs): AbstainReason | SeatObligation | Relabel | undefined {
   const { request, view, route, write, direction } = args;
   const { existing } = view;
@@ -290,7 +313,7 @@ function exitReason(args: ExitReasonArgs): AbstainReason | SeatObligation | Rela
   if (view.line && route === APPLY_VALUES) return lineExitReason(view, write);
   if (clearedSingleExit(view, route, write)) return undefined;
   if (correctedSingleExit(args)) return undefined;
-  if (route === APPLY_VALUES || route === 'swap') return relabelDecision(args);
+  if (route === APPLY_VALUES || route === 'swap' || retirementInPlace(args)) return relabelDecision(args);
   // a TEAM line's own single exit: the line directs nothing of the draw's; v1 writes it as a line result, and what
   // it does to the dual is the dual's own call (`decidingLineOps`, `undecidingLineOps`)
   if (view.line) return lineExitReason(view, write);
@@ -391,8 +414,7 @@ function abstainReason(args: PlanArgs): AbstainReason | ArrivalProgram | SeatObl
   if (typeof exit === 'string' || exit?.kind === 'qualification') return exit;
   if (satisfiedDoubleExit(view, request, args.route)) return undefined;
   // a score changed beneath an active downstream keeps its winner and re-directs nothing (`apply-values`)
-  const sameWinner =
-    args.route === 'apply-values' && !!write?.winningSide && write.winningSide === view.existing.winningSide;
+  const sameWinner = keepsWinnerInPlace(args);
   // the same winner entered again with nothing downstream active, re-directed where they already stand
   const reentered = reentersWinner(view, args.route, write);
   // another winner with nothing downstream active: the old direction taken back, the new one made
@@ -3218,7 +3240,7 @@ function manualLinePlan(args: PlanArgs, drawDefinition: DrawDefinition): Outcome
   const result = ownResultOps(args, write, matchUpId);
   const { dualMatchUpId, dualRewrite } = view.line;
   if (result[0].op === 'setMatchUpResult') result[0].manualDualId = dualMatchUpId;
-  const refresh = args.route === APPLY_VALUES || args.route === LINE_SCORE || args.route === 'only-score';
+  const refresh = args.route === APPLY_VALUES || args.route === LINE_SCORE || args.route === ONLY_SCORE;
   if (refresh && dualRewrite.sides) {
     result.push(
       { op: 'setSideLineUp', matchUpId: dualMatchUpId, announcedAs: 'ensureSidLineUps', sides: dualRewrite.sides },
