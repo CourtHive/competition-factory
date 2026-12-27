@@ -52,8 +52,8 @@ const OWNED_SHAPES = new Set<PlanShape>(['local', 'direction']);
  * a match still to be played, and wins there where an exit already waits.
  */
 function afterNobodySentOn(view: OutcomeView): OutcomeView {
-  const { existing, isTeam, line, draw } = view;
-  if (!draw.luckyBased || isTeam || line || existing.winningSide || !isDoubleExit(existing.matchUpStatus)) return view;
+  const { existing, line, draw } = view;
+  if (!draw.luckyBased || line || existing.winningSide || !isDoubleExit(existing.matchUpStatus)) return view;
   return { ...view, existing: { ...existing, matchUpStatus: TO_BE_PLAYED } };
 }
 

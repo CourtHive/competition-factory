@@ -290,8 +290,7 @@ function plannedExitReason(args: PlanArgs): ReturnType<typeof exitReason> {
   // Clearing the codes with it changes nothing: they leave with the exit.
   const { statusReasons, ...cleared } = request;
   const plain = statusReasons?.input.submitted ? request : cleared;
-  if (route === CLEAR_SCORE && !view.line && !view.isTeam && !args.direction && clearsToPlay(plain, args.write))
-    return undefined;
+  if (route === CLEAR_SCORE && !view.line && !args.direction && clearsToPlay(plain, args.write)) return undefined;
   // the points played go with the exit, and change nothing else
   if (view.line || !bareResultRequest({ ...request, score: undefined })) return 'exit';
   if (satisfiedDoubleExit(view, request, route)) return undefined;
@@ -304,8 +303,7 @@ function plannedExitReason(args: PlanArgs): ReturnType<typeof exitReason> {
     !request.winningSide &&
     isDoubleExit(request.matchUpStatus) &&
     !args.direction &&
-    ((!view.targets.loserMatchUpId && !view.targets.loserLink) ||
-      (!view.isTeam && view.targets.loserTargetSeat?.free)) &&
+    ((!view.targets.loserMatchUpId && !view.targets.loserLink) || view.targets.loserTargetSeat?.free) &&
     !view.targets.byeTarget;
   return doubleExitOnly ? undefined : 'exit';
 }

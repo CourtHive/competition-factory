@@ -1,4 +1,5 @@
 import * as recording from '@Mutate/matchUps/outcome/plan/recordedCall';
+import { generateAndAttachLineUps } from '@Tests/testHarness/generateAndAttachLineUps';
 import { describe, expect, it, vi } from 'vitest';
 import { defined } from '@Tests/helpers/defined';
 import mocks from '@Assemblies/engines/mock';
@@ -6,6 +7,7 @@ import engine from '@Engines/syncEngine';
 
 // constants and types
 import { ADAPTIVE, LUCKY_DRAW } from '@Constants/drawDefinitionConstants';
+import { SINGLES, TEAM } from '@Constants/eventConstants';
 import type { MatchUpOutcome } from '@Types/factoryTypes';
 import {
   DEFAULTED,
@@ -17,7 +19,14 @@ import {
 } from '@Constants/matchUpStatusConstants';
 
 const drawId = 'lucky-draw-double-exits';
-const matchUps = () => engine.allDrawMatchUps({ drawId, inContext: true }).matchUps ?? [];
+const tieFormat = {
+  collectionDefinitions: [
+    { collectionId: 'singles', collectionName: 'Singles', matchUpType: 'SINGLES', matchUpCount: 3, matchUpValue: 1 },
+  ],
+  winCriteria: { valueGoal: 2 },
+};
+const matchUps = () =>
+  (engine.allDrawMatchUps({ drawId, inContext: true }).matchUps ?? []).filter(({ collectionId }) => !collectionId);
 const first = (roundPosition: number) =>
   defined(
     matchUps().find(
@@ -40,12 +49,13 @@ const enter = (roundPosition: number, outcome: MatchUpOutcome) =>
   ).toBe(true);
 
 type Entry = [number, MatchUpOutcome];
-function play(drawType: string, entries: Entry[]) {
+function play(drawType: string, eventType: string, entries: Entry[]) {
   mocks.generateTournamentRecord({
-    drawProfiles: [{ drawSize: 8, drawType, drawId } as any],
+    drawProfiles: [{ drawSize: 8, drawType, drawId, eventType, ...(eventType === TEAM && { tieFormat }) } as any],
     nonRandom: 1,
     setState: true,
   });
+  if (eventType === TEAM) generateAndAttachLineUps(engine, { useDefaultEventRanking: true, drawId } as any);
   for (const [roundPosition, outcome] of entries) enter(roundPosition, outcome);
 }
 
@@ -56,7 +66,12 @@ const CLEAR = {
 } as MatchUpOutcome;
 
 // match 4 plays the loser of match 3 next, in a draw where losers play on
-describe.each([ADAPTIVE, LUCKY_DRAW])('%s: a double exit sends nobody on', (drawType) => {
+describe.each([
+  [ADAPTIVE, SINGLES],
+  [LUCKY_DRAW, SINGLES],
+  [ADAPTIVE, TEAM],
+  [LUCKY_DRAW, TEAM],
+])('%s %s: a double exit sends nobody on', (drawType, eventType) => {
   describe.each([
     ['nobody waits for the loser', []],
     ['a beaten opponent waits', [[4, { winningSide: 1 }]]],
@@ -71,16 +86,19 @@ describe.each([ADAPTIVE, LUCKY_DRAW])('%s: a double exit sends nobody on', (draw
         CLEAR,
       ];
       for (const result of results) {
-        play(drawType, result === CLEAR ? beside : [...beside, [3, result]]);
+        play(drawType, eventType, result === CLEAR ? beside : [...beside, [3, result]]);
         const fresh = standing();
-        play(drawType, beside);
+        play(drawType, eventType, beside);
         const recorded = vi.spyOn(recording, 'recordWholeCall');
         enter(3, { matchUpStatus });
         enter(3, result);
         const calls = recorded.mock.calls.length;
         recorded.mockRestore();
         expect(standing(), JSON.stringify(result)).toEqual(fresh);
-        expect(calls, JSON.stringify(result)).toBe(0);
+        // two teams' exits that meet are still written on a copy
+        const meets =
+          eventType === TEAM && drawType === ADAPTIVE && beside.some(([, { matchUpStatus: m }]) => m === WALKOVER);
+        if (!meets) expect(calls, JSON.stringify(result)).toBe(0);
       }
     });
   });
