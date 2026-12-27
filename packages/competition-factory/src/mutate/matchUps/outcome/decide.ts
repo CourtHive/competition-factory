@@ -1,3 +1,6 @@
+import { validMatchUps } from '@Validators/validMatchUp';
+import { enteredFrom } from './plan/heldByEnteredResult';
+
 import { processCompetitionMatchUp } from '@Mutate/drawDefinitions/competition/processCompetitionMatchUp';
 import { arrivedLineUpOps, keptLineUpOps, reopenedTallyOps, storedSide, strandedPlayedLine } from './plan/teamPlan';
 import { hasStaleScoredTime } from '@Mutate/matchUps/matchUpStatus/reconcileScoredTimes';
@@ -7,7 +10,7 @@ import { applyOwnedPlan, applyTemporalPhases, compileTemporalPhases } from './ap
 import { blockedCorrection, carriedFeederRefusal, refuseOutcome, heldTeams, refuse } from './refusals';
 import { recordSettleEvent } from '@Mutate/matchUps/matchUpStatus/settleTelemetry';
 import { PREDICTED_CALL, predictSettleWork, type SettleSite } from './settleWork';
-import { APPLY_VALUES, CLEAR_SCORE, REMOVE_DIRECTED } from './plan/planShared';
+import { APPLY_VALUES, CLEAR_SCORE, REMOVE_DIRECTED, indexed } from './plan/planShared';
 import { topLevelStructureId } from '@Mutate/notifications/drawNotifications';
 import { createWorkingView, type WorkingView } from './overlay';
 import { heldByEnteredResult, heldByWithdrawnAward } from './plan/heldByEnteredResult';
@@ -34,8 +37,11 @@ import {
   EXISTING_PARTICIPANT_DRAW_POSITION_ASSIGNMENT,
   MISSING_ASSIGNMENTS,
   RESULTS_DOWNSTREAM,
+  INVALID_VALUES,
+  MISSING_DRAW_POSITION,
+  INCOMPATIBLE_MATCHUP_STATUS,
 } from '@Constants/errorConditionConstants';
-import { COMPLETED, DEFAULTED, TO_BE_PLAYED, WALKOVER } from '@Constants/matchUpStatusConstants';
+import { BYE, COMPLETED, DEFAULTED, TO_BE_PLAYED, WALKOVER } from '@Constants/matchUpStatusConstants';
 import type { ResultType } from '@Types/factoryTypes';
 import type { OutcomeOp } from './ops';
 import type {
@@ -57,6 +63,7 @@ import type {
  * THE SHAPES v2 OWNS (§ 3.7: one place, so reverting a slice's PR takes its shapes out). The local write, the
  * matchUp's own result with no winner before or after, no exit, nothing directed, no tally and no settle work.
  */
+const DOUBLE_EXIT_ROUTE = 'double-exit';
 const OWNED_SHAPES = new Set<PlanShape>(['local', 'direction']);
 
 /**
@@ -132,7 +139,7 @@ function planSubmitted(args: BuildViewArgs, view: OutcomeView, composing?: Pick<
     !args.force &&
     !view.isTeam &&
     view.existing.matchUpStatus === TO_BE_PLAYED &&
-    route === 'double-exit' &&
+    route === DOUBLE_EXIT_ROUTE &&
     direction?.converged
   ) {
     const { matchUpId } = direction.converged;
@@ -163,7 +170,9 @@ function planSubmitted(args: BuildViewArgs, view: OutcomeView, composing?: Pick<
       ? undefined
       : () => {
           refusedBeforeRecording =
-            changedReceiptRefusal(args, view, direction, plan) ?? heldTeamMatchRefusal(args, view);
+            changedReceiptRefusal(args, view, direction, plan) ??
+            heldTeamMatchRefusal(args, view) ??
+            damagedArrival(view, effective, route, direction);
           if (refusedBeforeRecording) return;
           return args.writeOnCopy && recordWholeCall(args, (refusal) => (refusedOnCopy = refusal));
         },
@@ -195,6 +204,56 @@ function planSubmitted(args: BuildViewArgs, view: OutcomeView, composing?: Pick<
   // Keep an exact phase program when available. Other native plans can use one
   // captured instant, just as they do inside an engine call.
   return { outcome, phases: phases && replayableEffectScope(args, phases) ? phases : undefined, route, refusedOnCopy };
+}
+
+// The planner has already tried to establish a single placement. A
+// clear, or saving the source of a stale receipt, need not rely on it.
+function damagedArrival(
+  view: OutcomeView,
+  request: OutcomeRequest,
+  route?: Route,
+  direction?: ReturnType<typeof planDirection>,
+): ResultType | undefined {
+  if (view.isTeam || view.line || (route !== 'winner' && route !== DOUBLE_EXIT_ROUTE)) return;
+  if (view.group && !validMatchUps(view.group.matchUps)) return { error: INVALID_VALUES };
+  const { loserMatchUpId, loserTargetDrawPosition } = view.targets;
+  if (!loserMatchUpId) return;
+  let target = indexed(view, loserMatchUpId);
+  if (!target) return;
+  if (route === DOUBLE_EXIT_ROUTE) {
+    // A vacant position may lack an assignment. Without the position
+    // itself there is nowhere to put a BYE across this link.
+    if (
+      view.targets.loserLink &&
+      !loserTargetDrawPosition &&
+      target.drawPositions?.length === 1 &&
+      target.sides?.some((s) => s.participantId)
+    )
+      return { error: MISSING_DRAW_POSITION };
+    return;
+  }
+  if (!direction?.loser?.arrives) return;
+  // Older draws could award an empty seat and send its opponent on.
+  // An incoming exit would undo that second path.
+  if (direction.loser.carriedPast && target.winningSide && enteredFrom(view, indexed(view, target.loserMatchUpId)))
+    return { error: INCOMPATIBLE_MATCHUP_STATUS };
+  const seen = new Set<string>();
+  while (target?.matchUpStatus === BYE && !seen.has(target.matchUpId)) {
+    seen.add(target.matchUpId);
+    target = indexed(view, target.winnerMatchUpId);
+  }
+  if (!target || target.winningSide || (target.matchUpStatus !== DEFAULTED && target.matchUpStatus !== WALKOVER))
+    return;
+  for (const receipt of Object.values(target.sideExitProvenance ?? {})) {
+    if (receipt.matchUpStatus !== target.matchUpStatus || receipt.sourceMatchUpId === request.matchUpId) continue;
+    const source = indexed(view, receipt.sourceMatchUpId);
+    if (source?.matchUpStatus === COMPLETED && source.loserMatchUpId === target.matchUpId)
+      return {
+        error: INVALID_VALUES,
+        info: `The exit on matchUp ${target.matchUpId} contradicts source matchUp ${source.matchUpId}.`,
+      };
+  }
+  return undefined;
 }
 
 function conflictingArrival(
