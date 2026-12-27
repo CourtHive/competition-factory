@@ -1,3 +1,4 @@
+import { expectExit, expectExitNotices } from '@Tests/testHarness/outcome/directionFixtures';
 import { getDrawMatchUps } from '@Tests/testHarness/exitPropagation/transitions';
 import { setSubscriptions } from '@Global/state/globalState';
 
@@ -8,21 +9,13 @@ import { afterEach, expect, it, vi } from 'vitest';
 // constants and types
 import { MODIFY_MATCHUP, MODIFY_POSITION_ASSIGNMENTS } from '@Constants/topicConstants';
 
-import { DOUBLE_WALKOVER } from '@Constants/matchUpStatusConstants';
+import { BYE, DOUBLE_WALKOVER, WALKOVER } from '@Constants/matchUpStatusConstants';
 import { POLICY_TYPE_PROGRESSION } from '@Constants/policyConstants';
 import { COMPASS } from '@Constants/drawDefinitionConstants';
 
 /**
- * PR-B (outcome v2, 2026-11-13 L2 ruling §§2–4): under `doubleExitPropagateBye: false`, two first-round double walkovers
- * in COMPASS 16 (seed 9000230). The second converges in West, whose winner produces on into a matchUp linking its loser
- * (F3: the onward loser-seat BYE, `advanceByeToLoserMatchUp`); the convergence's loser seat holds a propagated BYE, which
- * gives way (`removeDirectedBye`, DEA:3076) and the link is served again (L2), its exit dispatched on the caller's
- * channel (F2). The reclaim reaches past the seat's matchUp: v1's round-1 loser cascade (`handleLoserMatchUpRemoval`,
- * positionClear.ts:1239) is handed no event, so it announces the matchUp it clears with none, and F3 announces it again
- * later in the call, with none either.
- *
- * Owned only with the reclaimed channel's certificate, the walk's event scope and F3 together; while the walk named every
- * visit its removal made, v2 named that matchUp's notice with the event (the subscribe-all differential's divergence).
+ * Two double walkovers meet in West. Reclaiming its loser link replaces a
+ * propagated BYE with a pending walkover and affects the next round too.
  */
 
 const entries = vi.hoisted(() => ({ cascades: 0 }));
@@ -47,7 +40,7 @@ afterEach(() => {
   setSubscriptions({ subscriptions: {} });
 });
 
-function play() {
+it('reclaims the loser links and announces all affected matches and positions', () => {
   setSubscriptions({ subscriptions: {} });
   const config = { participantsCount: 16, propagateExitStatus: true, drawSize: 16, drawType: COMPASS };
   expect(prepareDraw({ ...config, seed: 9000230 } as any, drawId, policyDefinitions)).toEqual(true);
@@ -85,31 +78,36 @@ function play() {
     drawId,
   });
   expect(result.error).toBeUndefined();
-  const draw = getDrawMatchUps(drawId)
-    .map((m: any) =>
-      JSON.stringify({
-        matchUpId: m.matchUpId,
-        matchUpStatus: m.matchUpStatus,
-        winningSide: m.winningSide,
-        drawPositions: m.drawPositions,
-        sideExitProvenance: m.sideExitProvenance,
-        score: m.score,
-        matchUpStatusCodes: m.matchUpStatusCodes,
-        sides: m.sides?.map((side: any) => [side.sideNumber, side.participantId, side.drawPosition, side.bye]),
-      }),
-    )
-    .sort((a, b) => a.localeCompare(b));
-  return { draw, notices: notices.toSorted((a, b) => a.localeCompare(b)), cascades: entries.cascades };
-}
-
-it('a convergence whose reclaim reaches past its seat is planned by v2 as v1 writes and announces it', () => {
-  const v1 = play();
-  const v2 = play();
-
-  expect(v2.draw).toEqual(v1.draw);
-  expect(v1.notices.length).toBeGreaterThan(0);
-  // every notice v1 makes, with the event and the tournament each names
-  expect(v2.notices).toEqual(v1.notices);
-  // v1 cascades through `doubleExitAdvancement`; under v2 the call is planned and v1 never runs
-  expect(v2.cascades).toEqual(0);
+  const sources = { 1: find('East|1|1'), 2: find('East|1|2') };
+  const east = find('East|2|1');
+  const west = find('West|1|1');
+  const north = find('North|1|1');
+  const south = find('South|1|1');
+  const northeast = find('Northeast|1|1');
+  const southwest = find('Southwest|1|1');
+  expectExit(east, DOUBLE_WALKOVER, [], sources);
+  expectExit(west, DOUBLE_WALKOVER, [1, 2], sources);
+  expectExit(find('East|3|1'), WALKOVER, [], { 1: east });
+  expectExit(find('West|2|1'), WALKOVER, [], { 1: west });
+  expectExit(north, WALKOVER, [1, 2], { 1: east });
+  expectExit(south, WALKOVER, [1, 2], { 1: west });
+  for (const bye of [northeast, southwest]) expectExit(bye, BYE, [1, 2], {});
+  expectExitNotices(
+    notices,
+    [
+      sources[2],
+      east,
+      west,
+      north,
+      south,
+      northeast,
+      southwest,
+      find('East|3|1'),
+      find('West|2|1'),
+      find('South|2|1'),
+      find('North|2|1'),
+    ],
+    [northeast, southwest, north, south],
+  );
+  expect(entries.cascades).toBe(0);
 });

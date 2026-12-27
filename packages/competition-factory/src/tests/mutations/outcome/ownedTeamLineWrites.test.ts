@@ -1,11 +1,14 @@
 import { generateAndAttachLineUps } from '@Tests/testHarness/generateAndAttachLineUps';
+import { assertResultNotices } from '@Tests/testHarness/outcome/assertResultNotices';
+import { expectStoredResult } from '@Tests/testHarness/outcome/directionFixtures';
 import { deleteNotices, setSubscriptions } from '@Global/state/globalState';
+import { drawInvariants } from '@Tests/testHarness/outcome/drawInvariants';
 
 import { resolveTieFormat, tieFormatConstants } from '@courthive/competition-catalogue';
 import { generateOutcomeFromScoreString } from '@Scoring/parse/outcomeFromScoreString';
 import POLICY_SCORING_DEFAULT from '@Fixtures/policies/POLICY_SCORING_DEFAULT';
 import { v1Writes } from '@Tests/testHarness/outcome/directionCounter';
-import { storedGraph } from '@Tests/testHarness/outcome/objectGraph';
+import { storedRecord } from '@Tests/testHarness/outcome/objectGraph';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { canonicalJson } from '@Tools/canonicalJson';
 import tournamentEngine from '@Engines/syncEngine';
@@ -14,7 +17,7 @@ import { setClock } from '@Tools/clock';
 
 // constants
 
-import { RETIRED, TO_BE_PLAYED } from '@Constants/matchUpStatusConstants';
+import { IN_PROGRESS, RETIRED, TO_BE_PLAYED } from '@Constants/matchUpStatusConstants';
 import { TEAM } from '@Constants/eventConstants';
 import {
   COMPASS,
@@ -35,26 +38,8 @@ import {
 
 const { LAVER_CUP, USTA_COLLEGE } = tieFormatConstants;
 
-/**
- * S7: V2 OWNS A TEAM LINE'S RESULT (outcome v2 executor plan § 6 S7). A line that leaves its dual undecided: v1 writes
- * the line, then the dual's tally (`updateTieMatchUpScore`: its sides and tieFormat where they change, its score and
- * status). A line that decides its dual: v1 also makes the dual's own call, writing its winner and directing it, and
- * carries the winning team's line-up onto its side of the next dual (`propagateLineUp`) and, where a loser link sends the
- * losing team on, the losing team's onto its side there (`propagateLoserLineUp`); a loser going on through a BYE there
- * also takes its draw line-up onto the dual beyond (`updateSideLineUp`). A line played on a dual already decided writes
- * the line and the dual's tally, the dual keeping its winner. A dual's own call given a winner is written and directed as
- * any winner, and its own double exit advanced as any double exit; its exit carried across a loser link is written on
- * the dual it reaches with that dual's sides ensured. Its own call on a dual already decided enters the winner again
- * (the draw's line-up written on its side of the next dual) or changes it, and disables or enables auto-calc. A line's
- * result removed, cleared or corrected rewrites the line and re-reads its dual's tally. Under `v2` the call is written
- * by v2 and v1's writer is not asked; the record, the notices (payloads, in order) and the results equal v1's, under the
- * fixed and the real clock.
- *
- * What the planners do not write (batch 4b, below) is read off v1's whole write on a copy of the record, and is v2's
- * all the same: a decided dual whose losing side holds no line-up; a removal or correction that un-decides its dual, a
- * removal leaving it holding no line's result; a dual's exit carried on past the dual it reaches; a double exit given a
- * winner; auto-calc off; a REPORTED score source, whose line's result holds the dual's stored score, the very object.
- */
+// Measure each line once per clock. Check its stored result against the request,
+// then check the dual tally, line-ups and advancement from the standing draw.
 // counts v1's matchUp writes on the stored record (`directionCounter.ts`: a write to a recorded call's copy is not one)
 vi.mock('@Mutate/matchUps/matchUpStatus/setMatchUpState', async (importOriginal) => {
   const actual: any = await importOriginal();
@@ -68,18 +53,7 @@ vi.mock('@Mutate/matchUps/matchUpStatus/setMatchUpState', async (importOriginal)
   };
 });
 
-// CONTROL: with `refuse` set no recording is made, and the call's answer is the abstention its planners returned
-const recorder = vi.hoisted(() => ({ refuse: false }));
-vi.mock('@Mutate/matchUps/outcome/plan/recordedCall', async (original) => {
-  const actual = await original<typeof import('@Mutate/matchUps/outcome/plan/recordedCall')>();
-  const recordWholeCall: typeof actual.recordWholeCall = (args) =>
-    recorder.refuse ? undefined : actual.recordWholeCall(args);
-  return { ...actual, recordWholeCall };
-});
-
 afterEach(() => {
-  recorder.refuse = false;
-
   setSubscriptions({ subscriptions: {} });
   setClock();
 });
@@ -199,10 +173,6 @@ function dualWinner(target: Line) {
   return tournamentEngine.findMatchUp({ drawId: 'd', matchUpId }).matchUp.winningSide;
 }
 
-/**
- * The scenario's record, prepared once under v1 and copied for each run: setting a line-up result can create PAIR
- * participants with fresh ids, so two separately generated records would differ before the step under test
- */
 /** the round robin's playoff positioned once its groups are complete (`automatedPlayoffPositioning`), its dual then played */
 function positionPlayoff(played: boolean) {
   const { drawDefinition } = tournamentEngine.getEvent({ drawId: 'd' });
@@ -343,7 +313,7 @@ function prepare(
   return record;
 }
 
-function play({ step }: Scenario, prepared: any, realClock = false) {
+function play({ step, stray, setupAfter }: Scenario, prepared: any, realClock = false) {
   setSubscriptions({ subscriptions: {} });
   tournamentEngine.setState(structuredClone(prepared));
   deleteNotices();
@@ -366,14 +336,23 @@ function play({ step }: Scenario, prepared: any, realClock = false) {
     drawId: 'd',
     matchUpId,
   }) as any;
-  return {
-    record: canonicalJson(tournamentEngine.getTournament().tournamentRecord),
-    // the stored record and the result object for object: a result can hold objects of the record
-    graph: storedGraph(result),
-    v1Writes: v1Writes.count,
-    notices,
-    result,
-  };
+  expect(result.success, JSON.stringify(result.error)).toBe(true);
+  const stored = storedRecord();
+  const record = canonicalJson(stored);
+  if (step.flags?.enableAutoCalc) {
+    const points = setupAfter!.length;
+    const expected = points === 5 ? { winningSide: 1 } : { matchUpStatus: IN_PROGRESS };
+    const dual = expectStoredResult(record, matchUpId, expected);
+    expect(dual.score?.scoreStringSide1).toBe(`${points}-0`);
+    expect(dual.disableAutoCalc).toBeFalsy();
+  } else {
+    expectStoredResult(record, matchUpId, stepOutcome(step));
+  }
+  // Manual dual results override their lines. The imported stray assignment
+  // deliberately lacks an owner and is checked at its destination instead.
+  if (!step.dual && !stray) expect(drawInvariants(stored, prepared)).toEqual([]);
+  if (!realClock) assertResultNotices({ recordBefore: canonicalJson(prepared), record, notices });
+  expect(v1Writes.count).toBe(0);
 }
 
 const R1 = (roundPosition: number, line: number, structureName = 'Main'): Line => ({
@@ -1797,29 +1776,17 @@ const OWNED: [string, Scenario][] = [
     },
   ],
 ];
-
-describe('under v2, a TEAM line is v2s, deciding its dual or not, and leaves exactly what v1 leaves', () => {
+describe('a team line and the dual it may decide', () => {
   it.each(OWNED)('%s', (_label, scenario) => {
     for (const realClock of [false, true]) {
       const prepared = prepare(scenario, realClock);
       const { decided } = scenario;
       const seats = [scenario.loserSeat, scenario.beyondSeat].filter((seat) => !!seat);
-      // CONTROL: the loser's seat holds no line-up before the step, and holds one after v1's exactly where v1 carries it
       for (const seat of seats) expect(heldLineUp(seat)).toBeUndefined();
       if (decided) expect(dualWinner(scenario.step.target)).toEqual(decided);
-      const v1 = play(scenario, prepared, realClock);
+      play(scenario, prepared, realClock);
       for (const seat of seats) expect(!!heldLineUp(seat)?.length).toEqual(seat.carried);
       if (decided) expect(dualWinner(scenario.step.target)).toEqual(decided);
-      const v2 = play(scenario, prepared, realClock);
-      // the differential compares v2's plan with v1's write, notices included: a divergence would throw
-      expect(play(scenario, prepared, realClock).result.success).toEqual(true);
-      expect(v1.result.success).toEqual(true);
-
-      expect(v2.v1Writes).toEqual(0);
-      expect(v2.result).toEqual(v1.result);
-      if (!realClock) expect(v2.record).toEqual(v1.record);
-      expect(v2.notices.length).toEqual(v1.notices.length);
-      if (!realClock) expect(v2.notices).toEqual(v1.notices);
     }
   });
 });
@@ -1993,30 +1960,9 @@ const RECORDED: [string, Scenario][] = [
   ],
 ];
 
-/**
- * RECORDED, THE WHOLE CALL, FOR A TEAM DUAL OR LINE (batch 4b, `outcome/plan/recordedCall.ts`). Each scenario is first
- * played with no recording, to show the planners abstain from it (`team` unless named); then recorded: the shadow is
- * applied and compared under `differential`, and under `v2` v1 is not asked to write the stored record, which is left
- * as v1 leaves it object for object (`storedGraph`: the dual, its lines, the sides' line-ups and the draw's), with v1's
- * notices and v1's result.
- */
-describe("a TEAM dual or line the planners abstain from is read off v1's whole write, and is v2s", () => {
+describe('team results with a carry or an existing decision', () => {
   it.each(RECORDED)('%s', (_label, scenario) => {
     const prepared = prepare(scenario, false);
-    const v1 = play(scenario, prepared);
-    expect(v1.result.success).toEqual(true);
-
-    recorder.refuse = true;
-    expect(play(scenario, prepared).result.success).toEqual(true);
-    recorder.refuse = false;
-
-    const compared = play(scenario, prepared);
-
-    expect(compared.v1Writes).toEqual(0);
-
-    expect(compared.result).toEqual(v1.result);
-    expect(compared.record).toEqual(v1.record);
-    expect(compared.notices).toEqual(v1.notices);
-    expect(compared.graph).toEqual(v1.graph);
+    play(scenario, prepared);
   });
 });

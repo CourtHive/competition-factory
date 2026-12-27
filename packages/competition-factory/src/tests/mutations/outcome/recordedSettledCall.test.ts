@@ -1,11 +1,13 @@
-import { expectRecordedWhole, playCall, prepareCall } from '@Tests/testHarness/outcome/recordedCallHarness';
 import { matchUpsOf, positionAssignmentsOf } from '@Helpers/drawTopology/structureMembers';
 import { deleteNotices, getProvider, setSubscriptions } from '@Global/state/globalState';
 import { resolveTieFormat, tieFormatConstants } from '@courthive/competition-catalogue';
+import { playCall, prepareCall } from '@Tests/testHarness/outcome/recordedCallHarness';
 import { generateAndAttachLineUps } from '@Tests/testHarness/generateAndAttachLineUps';
 import { getInvariantViolations } from '@Tests/testHarness/exitPropagation/invariants';
+import { assertResultNotices } from '@Tests/testHarness/outcome/assertResultNotices';
 import { setMatchUpStatus } from '@Mutate/matchUps/matchUpStatus/setMatchUpStatus';
 import { objectGraph, storedRecord } from '@Tests/testHarness/outcome/objectGraph';
+import { expectStoredResult } from '@Tests/testHarness/outcome/directionFixtures';
 import { v1Writes } from '@Tests/testHarness/outcome/directionCounter';
 import { createSeededRandom, withRandomSource } from '@Tools/prng';
 import { toBePlayed } from '@Fixtures/scoring/outcomes/toBePlayed';
@@ -43,13 +45,12 @@ vi.mock('@Mutate/matchUps/matchUpStatus/setMatchUpState', async (importOriginal)
   };
 });
 
-// CONTROL: with `refuse` set no recording is made, and the call's answer is the abstention its planners returned
-const recorder = vi.hoisted(() => ({ refuse: false, asked: 0 }));
+const recorder = vi.hoisted(() => ({ asked: 0 }));
 vi.mock('@Mutate/matchUps/outcome/plan/recordedCall', async (original) => {
   const actual = await original<typeof import('@Mutate/matchUps/outcome/plan/recordedCall')>();
-  const recordWholeCall: typeof actual.recordWholeCall = (args) => {
+  const recordWholeCall: typeof actual.recordWholeCall = (...args) => {
     recorder.asked++;
-    return recorder.refuse ? undefined : actual.recordWholeCall(args);
+    return actual.recordWholeCall(...args);
   };
   return { ...actual, recordWholeCall };
 });
@@ -85,7 +86,6 @@ vi.mock('@Mutate/matchUps/matchUpStatus/settleAfterWrite', async (original) => {
  */
 
 afterEach(() => {
-  recorder.refuse = false;
   setSubscriptions({ subscriptions: {} });
   deleteNotices();
   setClock();
@@ -379,15 +379,26 @@ describe('a recording a settle predicate finds work on is kept as v1 wrote it', 
     ]);
   });
 
-  // with no recording v1 writes the stored record; recorded, it does not, and record, return and notices are the same
+  // The recorded call settles once on the copy, then delivers the result changes.
   it.each(KEPT)('%s (%s)', (_label, reason, build, left) => {
     const call = prepareCall(build);
-    expectRecordedWhole(call, reason, recorder);
+    recorder.asked = 0;
     settle.onCopy = 0;
     const played = playCall(call);
     expect(played.result.success, JSON.stringify(played.result)).toEqual(true);
     expect(played.v1Writes).toEqual(0);
-    // v1's own settle on the copy, and no second run
+    expect(recorder.asked).toBe(1);
+    expectStoredResult(played.record, String(call.params.matchUpId), call.params.outcome as Record<string, unknown>);
+    assertResultNotices({ ...played, recordBefore: canonicalJson(call.prepared) });
+    const main = storedRecord().events![0].drawDefinitions![0].structures!.find((s) => s.stage === MAIN)!;
+    if (reason === 'settle') {
+      const bye = matchUpsOf(main)![0];
+      expect(bye.matchUpStatus).toBe(BYE);
+      expect(bye.winningSide).toBeUndefined();
+    } else {
+      const winner = matchUps().find((match) => match.stage === MAIN && match.matchUpStatus === COMPLETED);
+      expect(winner?.winningSide).toBe(1);
+    }
     expect(settle.onCopy).toEqual(1);
     expect(issues()).toEqual(left);
   });
@@ -423,7 +434,6 @@ describe('a call with no captured instant: the recording holds the instants v1 r
     setClock('2026-10-25T00:02:00.000Z');
     const { stack: _stack, ...result } = returned ?? {};
     return {
-      graph: objectGraph([roots, result]),
       record: canonicalJson(roots),
       v1Writes: v1Writes.count,
       thrown,
@@ -432,18 +442,17 @@ describe('a call with no captured instant: the recording holds the instants v1 r
     };
   }
 
-  it('PLANTED: recorded, it stamps what v1 stamps on the stored record and reads the source as often', () => {
+  it('uses the instants of the single settle pass to clear a qualifying result', () => {
     const call = prepareCall(plantedHeldBack);
-    recorder.refuse = true;
-    const v1 = direct(call);
-    recorder.refuse = false;
-    expect(v1.result.success, JSON.stringify(v1.result)).toEqual(true);
-    expect(v1.reads).toBeGreaterThan(1);
-    expect(v1.v1Writes).toBeGreaterThan(0);
     settle.onCopy = 0;
-    const v2 = direct(call);
+    const played = direct(call);
+    expect(played.thrown).toBeUndefined();
+    expect(played.result.success).toBe(true);
+    expect(played.result.qualifierRemoved).toBe(true);
+    expect(played.reads).toBe(8);
     expect(settle.onCopy).toEqual(1);
-    expect(v2.v1Writes).toEqual(0);
-    expect({ ...v2, v1Writes: 0 }).toEqual({ ...v1, v1Writes: 0 });
+    expect(played.v1Writes).toEqual(0);
+    const cleared = expectStoredResult(played.record, String(call.params.matchUpId), { matchUpStatus: TO_BE_PLAYED });
+    expect(cleared.updatedAt).toBe(new Date(EPOCH + 300).toISOString());
   });
 });

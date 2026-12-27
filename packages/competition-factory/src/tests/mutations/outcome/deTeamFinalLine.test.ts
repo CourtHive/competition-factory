@@ -1,9 +1,10 @@
-import { prepareCall, playCall } from '@Tests/testHarness/outcome/recordedCallHarness';
 import { findTarget, POLICY_OFF, won } from '@Tests/testHarness/outcome/directionFixtures';
+import { prepareCall, playCall } from '@Tests/testHarness/outcome/recordedCallHarness';
 import { generateAndAttachLineUps } from '@Tests/testHarness/generateAndAttachLineUps';
+import { assertResultNotices } from '@Tests/testHarness/outcome/assertResultNotices';
 import * as recording from '@Mutate/matchUps/outcome/plan/recordedCall';
 import { resolveTieFormat } from '@courthive/competition-catalogue';
-import * as decision from '@Mutate/matchUps/outcome/decide';
+import { COMPLETED } from '@Constants/matchUpStatusConstants';
 import { afterEach, expect, it, vi } from 'vitest';
 import mocks from '@Assemblies/engines/mock';
 import engine from '@Engines/syncEngine';
@@ -48,16 +49,6 @@ function prepare(side: 1 | 2, policyOff = false, held = false) {
   });
 }
 
-/** each notice's topic and payload, whatever writer it names and in whatever order */
-const announced = (notices: string[]) =>
-  notices
-    .map((notice) => {
-      const [topic, ...payload] = notice.split(' ');
-      const { context: _context, ...value } = JSON.parse(payload.join(' '));
-      return `${topic} ${JSON.stringify(value)}`;
-    })
-    .sort((a, b) => a.localeCompare(b));
-
 it.each([
   [1, false, false],
   [2, false, false],
@@ -68,15 +59,19 @@ it.each([
   'a line of the final between the last two teams is planned (side %i, policy off %s, dual already decided %s)',
   (side, off, held) => {
     const call = prepare(side, off, held);
-    const older = vi.spyOn(decision, 'decideOutcomeV2').mockReturnValue({});
-    const reference = playCall(call);
-    older.mockRestore();
-    expect(reference.result.success).toBe(true);
+    const dualId = findTarget(target);
     const recorder = vi.spyOn(recording, 'recordWholeCall');
     const planned = playCall(call);
     expect(recorder).not.toHaveBeenCalled();
-    expect(planned.result).toEqual(reference.result);
-    expect(planned.record).toEqual(reference.record);
-    expect(announced(planned.notices)).toEqual(announced(reference.notices));
+    expect(planned.result.success).toBe(true);
+    expect(planned.v1Writes).toBe(0);
+    const { matchUp } = engine.findMatchUp({ drawId, matchUpId: dualId, inContext: false });
+    expect(matchUp).toMatchObject({ matchUpStatus: COMPLETED, winningSide: side });
+    if (!held) expect(matchUp.score?.scoreStringSide1).toBe(side === 1 ? '4-0' : '0-4');
+    const completed = matchUp.tieMatchUps?.filter((line) => line.winningSide !== undefined) ?? [];
+    expect(completed).toHaveLength(held ? 1 : 4);
+    expect(completed.every((line) => line.winningSide === side)).toBe(true);
+    expect(completed.find((line) => line.matchUpId === call.params.matchUpId)?.matchUpStatus).toBe(COMPLETED);
+    assertResultNotices({ ...planned, recordBefore: JSON.stringify(call.prepared) });
   },
 );
