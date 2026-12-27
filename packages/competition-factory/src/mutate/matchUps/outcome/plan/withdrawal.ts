@@ -821,6 +821,7 @@ function matchesLoserReceipt(
     !view.isTeam &&
     side &&
     match.sideExitProvenance?.[side] === receipt &&
+    view.retainedReceiptKey?.(match, side) &&
     (label === RETIRED || label === DEFAULTED || label === WALKOVER) &&
     status === (label === RETIRED ? WALKOVER : label) &&
     match.matchUpStatus === status &&
