@@ -48,6 +48,16 @@ import type {
 const OWNED_SHAPES = new Set<PlanShape>(['local', 'direction']);
 
 /**
+ * A double exit in a lucky or adaptive draw sends nobody on (`luckyBased`). A winner entered after it is directed as from
+ * a match still to be played, and wins there where an exit already waits.
+ */
+function afterNobodySentOn(view: OutcomeView): OutcomeView {
+  const { existing, isTeam, line, draw } = view;
+  if (!draw.luckyBased || isTeam || line || existing.winningSide || !isDoubleExit(existing.matchUpStatus)) return view;
+  return { ...view, existing: { ...existing, matchUpStatus: TO_BE_PLAYED } };
+}
+
+/**
  * A score with the other winner over a walkover, default or retirement is a match that was played, also where the call
  * names no status. Naming the other winner alone keeps the exit and changes who receives it.
  */
@@ -71,6 +81,7 @@ function planCall(args: BuildViewArgs, view: OutcomeView) {
   // place of the call's before anything is routed, as `handleTeamAutoCalc` rewrites v1's parameters
   const planned = autoCalculated(args.request, view);
   const route = chooseRoute(planned, view);
+  if (route === 'winner') view = afterNobodySentOn(view);
   const plan = route ? planWrite(planned, view, route) : undefined;
   // A swap naming just the other winner keeps the original walkover or default.
   // Read its path through the BYE as for an explicit exit, including the links beyond it.
