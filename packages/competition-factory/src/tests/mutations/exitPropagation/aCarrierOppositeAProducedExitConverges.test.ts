@@ -1,3 +1,4 @@
+import { itWithBothExitWriters } from '@Tests/testHarness/outcome/previousExitWriter';
 import { getDrawInconsistencies } from '@Query/drawDefinition/getDrawInconsistencies';
 import { STALLED_POSITION } from '@Query/drawDefinition/getStructureInconsistencies';
 import { getDrawDefinition } from '@Tests/testHarness/exitPropagation/transitions';
@@ -81,7 +82,7 @@ it('re-scored to a double default, the produced DEFAULTED converges with the car
   expect(corrected.issues).toEqual([]);
 });
 
-it('census 20099689: the later results leave nobody waiting', () => {
+itWithBothExitWriters('census 20099689: the later results leave nobody waiting', () => {
   const result = play([
     ...BEFORE,
     ['Main|1|4', { winningSide: 2 }],

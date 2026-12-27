@@ -1,3 +1,4 @@
+import { itWithBothExitWriters } from '@Tests/testHarness/outcome/previousExitWriter';
 import { getDrawDefinition, getDrawMatchUps } from '@Tests/testHarness/exitPropagation/transitions';
 import { prepareDraw, replayFailure as replay } from '@Tests/testHarness/exitPropagation/sweep';
 import { getDrawInconsistencies } from '@Query/drawDefinition/getDrawInconsistencies';
@@ -164,7 +165,7 @@ describe.each(cases)('$name', ({ config, origin, throughRelabel, schedule, direc
     expect(byCoordinate(viaCorrection)).toEqual(byCoordinate(directly));
   });
 
-  it('the schedule replays clean', () => {
+  itWithBothExitWriters('the schedule replays clean', () => {
     setSubscriptions({});
     expect(replay(config, toSteps(schedule), 'every-bye-held-replay')).toBeNull();
   });

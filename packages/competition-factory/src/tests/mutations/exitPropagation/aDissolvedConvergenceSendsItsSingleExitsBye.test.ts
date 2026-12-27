@@ -1,9 +1,10 @@
+import { itWithBothExitWriters } from '@Tests/testHarness/outcome/previousExitWriter';
 import { getDrawDefinition, getDrawMatchUps, observeMutation } from '@Tests/testHarness/exitPropagation/transitions';
 import { byeSeatsOwedTo, feederSendsNobody } from '@Query/drawDefinition/feederSendsNobody';
 import { prepareDraw } from '@Tests/testHarness/exitPropagation/sweep';
 import { positionTargets } from '@Query/matchUp/positionTargets';
 import { setSubscriptions } from '@Global/state/globalState';
-import { expect, it } from 'vitest';
+import { expect } from 'vitest';
 
 /**
  * A DISSOLVED CONVERGENCE SENDS ITS SINGLE EXIT'S BYE (census A1 wave 4, R12c; COMPASS 32/27 seed 21034527 under
@@ -186,42 +187,45 @@ const ADISSOLVEDCONVERGENCESENDSITSSINGLEEXITSBYE = {
   ],
 };
 
-it('an unwound convergence re-derived to a pending single exit keeps its loser seat a BYE until the arrival and after', () => {
-  const { before, forward, after, readBefore, readAfter, arrived, readArrived } = roundTrip(
-    ADISSOLVEDCONVERGENCESENDSITSSINGLEEXITSBYE,
-    'aDissolvedConvergenceSendsItsSingleExitsBye',
-  );
-  // the scheduled draw, as every entry order of its standing results leaves it
-  expect(before['South|1|2']).toEqual({
-    matchUpStatus: 'BYE',
-    winningSide: null,
-    sides: ['BYE', 'BYE'],
-    provenance: null,
-  });
-  // the produced exit in West|1|4 is pending: no winningSide, nobody seated
-  expect(before['West|1|4']).toMatchObject({ matchUpStatus: 'WALKOVER', winningSide: null, sides: ['-', '-'] });
-  // its side 2 BYE is owed to East|1|8: the seat's feeder West|1|4 is a pending exit with nobody for a loser
-  expect(readBefore.reason).toEqual('EXIT_PENDING');
-  expect(readBefore.owed).toContain('South|1|2');
-  // what the probe changed there
-  expect(forward['South|1|2']).toEqual({
-    matchUpStatus: 'BYE',
-    winningSide: null,
-    sides: ['BYE', '-'],
-    provenance: {
-      '2': {
-        matchUpStatus: 'WALKOVER',
-        previousMatchUpStatus: 'DOUBLE_WALKOVER',
-        sourceMatchUpId: 'West|1|4',
+itWithBothExitWriters(
+  'an unwound convergence re-derived to a pending single exit keeps its loser seat a BYE until the arrival and after',
+  () => {
+    const { before, forward, after, readBefore, readAfter, arrived, readArrived } = roundTrip(
+      ADISSOLVEDCONVERGENCESENDSITSSINGLEEXITSBYE,
+      'aDissolvedConvergenceSendsItsSingleExitsBye',
+    );
+    // the scheduled draw, as every entry order of its standing results leaves it
+    expect(before['South|1|2']).toEqual({
+      matchUpStatus: 'BYE',
+      winningSide: null,
+      sides: ['BYE', 'BYE'],
+      provenance: null,
+    });
+    // the produced exit in West|1|4 is pending: no winningSide, nobody seated
+    expect(before['West|1|4']).toMatchObject({ matchUpStatus: 'WALKOVER', winningSide: null, sides: ['-', '-'] });
+    // its side 2 BYE is owed to East|1|8: the seat's feeder West|1|4 is a pending exit with nobody for a loser
+    expect(readBefore.reason).toEqual('EXIT_PENDING');
+    expect(readBefore.owed).toContain('South|1|2');
+    // what the probe changed there
+    expect(forward['South|1|2']).toEqual({
+      matchUpStatus: 'BYE',
+      winningSide: null,
+      sides: ['BYE', '-'],
+      provenance: {
+        '2': {
+          matchUpStatus: 'WALKOVER',
+          previousMatchUpStatus: 'DOUBLE_WALKOVER',
+          sourceMatchUpId: 'West|1|4',
+        },
       },
-    },
-  });
-  // and the clear puts it back
-  expect(after).toEqual(before);
-  expect(readAfter).toEqual(readBefore);
-  // the arrival is decided for and goes on; the loser seat keeps its BYE
-  expect(arrived['West|1|4']).toMatchObject({ matchUpStatus: 'WALKOVER', winningSide: 1, sides: ['P', '-'] });
-  expect(arrived['West|2|2'].sides).toEqual(['P', 'P']);
-  expect(arrived['South|1|2']).toEqual(before['South|1|2']);
-  expect(readArrived).toEqual({ ...readBefore, reason: 'NOBODY_LOST' });
-});
+    });
+    // and the clear puts it back
+    expect(after).toEqual(before);
+    expect(readAfter).toEqual(readBefore);
+    // the arrival is decided for and goes on; the loser seat keeps its BYE
+    expect(arrived['West|1|4']).toMatchObject({ matchUpStatus: 'WALKOVER', winningSide: 1, sides: ['P', '-'] });
+    expect(arrived['West|2|2'].sides).toEqual(['P', 'P']);
+    expect(arrived['South|1|2']).toEqual(before['South|1|2']);
+    expect(readArrived).toEqual({ ...readBefore, reason: 'NOBODY_LOST' });
+  },
+);

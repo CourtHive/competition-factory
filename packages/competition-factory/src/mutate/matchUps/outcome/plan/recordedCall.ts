@@ -10,7 +10,7 @@ import {
   stampCopies,
   withNoticeMarks,
 } from './recordedDiff';
-import { FORWARD_SETTLE_EXHAUSTED } from '@Mutate/matchUps/matchUpStatus/settleForwardConsequences';
+import { FORWARD_SETTLE_EXHAUSTED } from '@Mutate/matchUps/matchUpStatus/forwardWork';
 import { hasStaleScoredTime } from '@Mutate/matchUps/matchUpStatus/reconcileScoredTimes';
 import { withDraftWrites } from '@Global/state/withDraftWrites';
 import { cloneState, restoreState } from '@Tools/cloneState';
