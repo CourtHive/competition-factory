@@ -322,7 +322,13 @@ function convertedShapeReason({ request, view, write, route }: PlanArgs): Abstai
 type ArrivalProgram = { kind: 'winner-arrivals'; ops: OutcomeOp[] } | { kind: 'qualification'; ops: OutcomeOp[] };
 
 /** A stored winner this call takes away. In a group no direction goes with them. */
-const heldWinner = ({ route, view }: PlanArgs) => (route === DOUBLE_EXIT && staysInGroup(view) ? undefined : 'winner');
+function heldWinner(args: PlanArgs): AbstainReason | ArrivalProgram | undefined {
+  const { route, view } = args;
+  // An unfinished score withdraws the qualifier just like a clear, but
+  // the source retains the points already played.
+  if (route === 'existing-winner-removed' && view.targets.qualifierRound) return qualifyingArrival(args) ?? 'winner';
+  return route === DOUBLE_EXIT && staysInGroup(view) ? undefined : 'winner';
+}
 
 function abstainReason(args: PlanArgs): AbstainReason | ArrivalProgram | SeatObligation | Relabel | undefined {
   const { request, view, write, direction } = args;
@@ -2162,6 +2168,7 @@ function firstResultProgram(
     args = { ...args, request: unscored };
   }
   const ops: OutcomeOp[] = [
+    ...(args.route === 'winner' && !view.isTeam ? scheduleOps(args, id) : []),
     ...ownResultOps(args, write, id, shape === 'direction' ? arrivals : undefined),
     ...arrivals,
     ...structureStamps(arrivals, structureId, drawDefinition),

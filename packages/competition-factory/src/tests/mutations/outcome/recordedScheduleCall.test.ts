@@ -1,16 +1,11 @@
 import { findTarget, R1, won } from '@Tests/testHarness/outcome/directionFixtures';
 import { setSubscriptions } from '@Global/state/globalState';
 
+import { expectPlayedParity, playCall, prepareCall } from '@Tests/testHarness/outcome/recordedCallHarness';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import tournamentEngine from '@Engines/syncEngine';
 import mocksEngine from '@Assemblies/engines/mock';
 import { setClock } from '@Tools/clock';
-import {
-  expectPlayedParity,
-  expectRecordedWhole,
-  playCall,
-  prepareCall,
-} from '@Tests/testHarness/outcome/recordedCallHarness';
 
 // constants
 import { DOUBLE_WALKOVER } from '@Constants/matchUpStatusConstants';
@@ -28,32 +23,18 @@ vi.mock('@Mutate/matchUps/matchUpStatus/setMatchUpState', async (importOriginal)
   };
 });
 
-// CONTROL: with `refuse` set no recording is made, and the call's answer is the abstention its planners returned
-const recorder = vi.hoisted(() => ({ refuse: false }));
-vi.mock('@Mutate/matchUps/outcome/plan/recordedCall', async (original) => {
-  const actual = await original<typeof import('@Mutate/matchUps/outcome/plan/recordedCall')>();
-  const recordWholeCall: typeof actual.recordWholeCall = (args) =>
-    recorder.refuse ? undefined : actual.recordWholeCall(args);
-  return { ...actual, recordWholeCall };
-});
+const recorder = vi.hoisted(() => vi.fn());
+vi.mock('@Mutate/matchUps/outcome/plan/recordedCall', async (original) => ({
+  ...(await original<typeof import('@Mutate/matchUps/outcome/plan/recordedCall')>()),
+  recordWholeCall: recorder,
+}));
 
 afterEach(() => {
-  recorder.refuse = false;
+  recorder.mockClear();
 
   setSubscriptions({ subscriptions: {} });
   setClock();
 });
-
-/**
- * A CALL THAT CARRIES A SCHEDULE THE PLANNERS DO NOT WRITE IS RECORDED WHOLE (`schedule`, `outcome/plan.ts`
- * `RECORDED_WHOLE`).
- *
- * v1 writes a call's schedule onto its matchUp as timeItems after the result (`setMatchUpState`'s schedule step), each
- * stamped with the call's instant. The planners write the schedules `scheduleOps` plans and abstain `schedule` from
- * the rest, including a start and an end time. A repeated double exit can carry a native date update. The timeItems are the matchUp's own
- * field, so they are in the recording. A schedule v1 refuses (an end before its start, a time out of order with a
- * linked matchUp) is refused before any plan, as it was (`scheduleRefusedBeforeTheOutcome.test.ts`).
- */
 
 const draw = () =>
   mocksEngine.generateTournamentRecord({ drawProfiles: [{ drawSize: 8, drawId: 'd' }], nonRandom: 1, setState: true });
@@ -89,25 +70,18 @@ const timeItems = (record: string, matchUpId: unknown) =>
     .events[0].drawDefinitions[0].structures[0].matchUps.find((matchUp: any) => matchUp.matchUpId === matchUpId)
     .timeItems?.map((item: any) => item.itemType) ?? [];
 
-describe('a call that carries a schedule the planners do not write is recorded whole', () => {
+describe('the schedule is planned with the result', () => {
   it.each(ROWS)('%s', (_label, build) => {
     const call = prepareCall(build);
-    if (call.params.schedule && 'scheduledDate' in Object(call.params.schedule)) {
-      // The date is planned even when the recorder is unavailable. Compare ordered notices and all stored stamps.
-      recorder.refuse = true;
-      const v1 = playCall(call);
-      expect(v1.result.success).toBe(true);
-      {
-        const actual = playCall(call);
-        expect(actual.v1Writes).toBe(0);
-        expectPlayedParity(actual, v1);
-      }
-      return;
+    const played = playCall(call);
+    expect(played.result.success).toBe(true);
+    expect(played.v1Writes).toBe(0);
+    expectPlayedParity(playCall(call), played);
+    expect(recorder).not.toHaveBeenCalled();
+    if ('startTime' in Object(call.params.schedule)) {
+      const before = timeItems(JSON.stringify(call.prepared), call.params.matchUpId);
+      const written = timeItems(played.record, call.params.matchUpId);
+      expect(written.length - before.length).toEqual(2);
     }
-    const v1 = expectRecordedWhole(call, 'schedule', recorder);
-    // CONTROL: v1 wrote the start and the end, a timeItem for each
-    const before = timeItems(JSON.stringify(call.prepared), call.params.matchUpId);
-    const written = timeItems(v1.record, call.params.matchUpId);
-    if ((call.params.schedule as any).startTime) expect(written.length - before.length).toEqual(2);
   });
 });
