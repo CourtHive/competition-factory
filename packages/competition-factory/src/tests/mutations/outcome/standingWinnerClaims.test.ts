@@ -12,6 +12,7 @@ import engine from '@Engines/syncEngine';
 import { setClock } from '@Tools/clock';
 
 // constants and types
+import { CANNOT_CHANGE_OUTCOME } from '@Constants/errorConditionConstants';
 import { BYE, DEFAULTED, DOUBLE_WALKOVER, RETIRED, TO_BE_PLAYED, WALKOVER } from '@Constants/matchUpStatusConstants';
 import { COMPASS, FIRST_ROUND_LOSER_CONSOLATION, OLYMPIC } from '@Constants/drawDefinitionConstants';
 import { POLICY_TYPE_SCORING } from '@Constants/policyConstants';
@@ -49,6 +50,14 @@ function opening(
 function enter(matchUpId: string, outcome: MatchUpOutcome, propagateExitStatus = true) {
   const result = engine.setMatchUpStatus({ drawId, matchUpId, outcome: structuredClone(outcome), propagateExitStatus });
   expect(result.success, JSON.stringify(result.error)).toBe(true);
+}
+
+/** the loser has an entered result further on: an exit carried there now would take them out of it */
+function expectHeld(matchUpId: string, outcome: MatchUpOutcome) {
+  const before = structuredClone(storedRecord());
+  const { error } = engine.setMatchUpStatus({ propagateExitStatus: true, matchUpId, outcome, drawId });
+  expect(error).toEqual(CANNOT_CHANGE_OUTCOME);
+  expect(storedRecord()).toEqual(before);
 }
 
 function reenter(matchUpId: string, outcome: MatchUpOutcome, propagateExitStatus?: boolean) {
@@ -118,7 +127,8 @@ it('drops the default score without replacing an independently entered walkover'
   expect(engine.setState(empty, false).success).toBe(true);
   play({ ...won(1), matchUpStatus: DEFAULTED });
   expect(stored(source).score?.sets).toHaveLength(2);
-  expect(reenter(source, walkover, true)).toStrictEqual({ success: true });
+  expectHeld(source, walkover);
+  expect(reenter(source, walkover, false)).toStrictEqual({ success: true });
   expect(Object.hasOwn(stored(source), 'score')).toBe(false);
   expect(snapshot().record).toStrictEqual(fresh);
 });
@@ -280,6 +290,7 @@ it('follows the loser through a bye to an entered result before carrying a new d
   const bye = findTarget({ structureName: 'West', roundNumber: 1, roundPosition: 1 });
   expect(stored(bye).matchUpStatus).toBe(BYE);
   expect(stored(receiver).winningSide).toBe(2);
-  expect(reenter(source, change, true)).toStrictEqual({ success: true });
+  expectHeld(source, change);
+  expect(reenter(source, change, false)).toStrictEqual({ success: true });
   expect(snapshot().record).toStrictEqual(fresh);
 });

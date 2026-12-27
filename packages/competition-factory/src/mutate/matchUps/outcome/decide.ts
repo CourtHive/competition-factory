@@ -10,6 +10,7 @@ import { PREDICTED_CALL, predictSettleWork, type SettleSite } from './settleWork
 import { APPLY_VALUES, CLEAR_SCORE, REMOVE_DIRECTED } from './plan/planShared';
 import { topLevelStructureId } from '@Mutate/notifications/drawNotifications';
 import { createWorkingView, type WorkingView } from './overlay';
+import { heldByEnteredResult } from './plan/heldByEnteredResult';
 import { reservePendingSeat } from './plan/restoredReservation';
 import { getCapturedClock } from '@Global/state/globalState';
 import { freshByeCarry, planDirection } from './direction';
@@ -143,6 +144,10 @@ function planCall(args: BuildViewArgs, view: OutcomeView) {
   if (refusedBeforeRecording) return { refused: refusedBeforeRecording };
   const folded = allowed.ops ? finalizePlan({ args, view, ops: allowed.ops }) : undefined;
   if (folded && 'stranded' in folded) return { refused: toResult(heldTeams(effective, view, folded.stranded), args) };
+  if (folded && 'held' in folded) {
+    const blocked = { ...view, correctionKindBlockedBy: folded.held };
+    return { refused: toResult(blockedCorrection(effective, blocked), args) };
+  }
   let outcome: OutcomePlan = allowed;
   if (allowed.ops)
     outcome =
@@ -581,7 +586,8 @@ function finalizePlan({
   args: BuildViewArgs;
   view: OutcomeView;
   ops?: OutcomeOp[];
-}): { ops: OutcomeOp[]; sites: SettleSite[] } | { error: string } | { stranded: string } | undefined {
+}):
+  { ops: OutcomeOp[]; sites: SettleSite[] } | { error: string } | { stranded: string } | { held: string } | undefined {
   if (!ops || !args.drawDefinition || !args.matchUpsMap || !view.inContextDrawMatchUps) return undefined;
   // the fold `settles` made of these very ops, if it asked: taken once, the cleanup below is folded into it
   const shared = settleFolds.get(ops);
@@ -604,6 +610,8 @@ function finalizePlan({
   const own = [args.request.matchUpId, view.matchUpTieId];
   const stranded = !args.request.flags.propagatingExit && strandedPlayedLine(view, after, own);
   if (stranded) return { stranded };
+  const held = !args.request.flags.propagatingExit && heldByEnteredResult(args.request, view, after.matchUps);
+  if (held) return { held };
   const cleanup: OutcomeOp[] = reopenedTallyOps(
     view,
     [...(shared?.plan ?? ops), ...(shared?.settled ?? [])],
