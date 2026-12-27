@@ -63,6 +63,7 @@ import {
   storedLoserId,
   unstatusedTarget,
   type Onward,
+  teamWaits,
 } from './planShared';
 
 // constants and types
@@ -675,7 +676,9 @@ function freshWinner(args: PlanArgs) {
   )
     return false;
   if (!write || exitWriteIsV1s(request, view, write)) return false;
-  if (view.line || view.group || view.isDeciderMatchUp || view.draw.tallied || view.activeDownstream) return false;
+  if (view.line || view.group || view.isDeciderMatchUp || view.draw.tallied) return false;
+  // a team that waits further on with a line decided has not played on: this winner is the opponent it waits for
+  if (view.activeDownstream && !teamWaits(indexed(view, targets.winnerMatchUpId))) return false;
   if (!undecided(view) || existing.winningSide || existing.hasSideExitProvenance || existing.carriedExit) return false;
   if (targets.carryLevels?.bounded) return false;
   if (

@@ -1,3 +1,4 @@
+import { teamWaits } from './planShared';
 import { getTargetMatchUp } from '@Query/matchUps/getTargetMatchUp';
 import { feederReceiptKey, sideOfWinnerFeederKey } from '@Helpers/drawTopology/feederReceipts';
 import { collapseDoubleExitStatus } from '@Mutate/matchUps/matchUpStatus/sideExitProvenance';
@@ -484,18 +485,24 @@ export function receive(draw: ClaimDraw, feed: Feed, policy: Policy, projected =
     !!peer.participantId &&
     !match.winningSide &&
     isRecordedHere(match);
+  // The opponent a team was waiting for takes the empty seat. The lines decided there stand, and the match goes on.
+  const waits = claim.kind === 'entrant' && teamWaits(match);
   const stored = {
-    matchUpStatus: match.matchUpStatus,
+    matchUpStatus: waits ? TO_BE_PLAYED : match.matchUpStatus,
     // No winner went on from the vacant seat. The two losses now decide the match together.
     winningSide: feed.awardWithdrawal && match.winningSide === side ? undefined : match.winningSide,
-    scoreHasValue: !completesDefault && checkScoreHasValue({ score: match.score }),
+    scoreHasValue: !completesDefault && !waits && checkScoreHasValue({ score: match.score }),
   };
   // A carried claim keeps its origin through intervening BYEs and further crossings.
   const incomingCarry = claim.kind === 'exit' && !!claim.participantId;
   const effective = { ...policy, propagateExitStatus: incomingCarry || carriesOn(match, policy.propagateExitStatus) };
-  const result =
+  const resolved =
     side === 1 ? resolveReceiver(claim, peer, stored, effective) : resolveReceiver(peer, claim, stored, effective);
-  if (!result) return undefined;
+  if (!resolved) return undefined;
+  const result =
+    waits && resolved.status === TO_BE_PLAYED
+      ? { ...resolved, status: IN_PROGRESS as typeof resolved.status }
+      : resolved;
   const receiver: Receiver = { feed, positions, side, peer, result };
   // A side code comes from the losing player, but their seat here decides the key.
   if (claim.kind === 'exit' && claim.reason && (result.status !== BYE || !policy.carryReasonPastBye)) {
