@@ -1,3 +1,4 @@
+import { indexed } from './planShared';
 import { FIRST_MATCHUP } from '@Constants/drawDefinitionConstants';
 import { BYE } from '@Constants/matchUpStatusConstants';
 import type { OutcomeView } from '../types';
@@ -22,4 +23,10 @@ export function firstMatchBye(view: OutcomeView) {
     !!seat.byeFromPropagation &&
     !seat.participantId
   );
+}
+
+// A double exit sends nobody to a feed arm. The existing first-loss
+// reservation stays there even when other double exits travel as exits.
+export function doubleExitKeepsFirstMatchBye(view: OutcomeView) {
+  return view.draw.propagatesByeOnDoubleExit || !!indexed(view, view.targets.loserMatchUpId)?.hasFedDrawPosition;
 }

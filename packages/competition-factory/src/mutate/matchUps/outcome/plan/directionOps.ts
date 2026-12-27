@@ -19,7 +19,7 @@ import { notesReason, scheduleReason } from './schedulePlan';
 import { plannedWinnerReceipt } from './producedTarget';
 import { scheduleArrivals } from './scheduleArrivals';
 import { isDoubleExit } from '@Validators/isExit';
-import { firstMatchBye } from './firstMatchBye';
+import { doubleExitKeepsFirstMatchBye, firstMatchBye } from './firstMatchBye';
 import { unusedDecider } from '../pendingFinal';
 import { arrivalSeed } from './seededArrival';
 import { withFirstWin } from './withFirstWin';
@@ -1585,7 +1585,10 @@ function retainsFirstMatchBye({ corrected, view }: PlanArgs) {
   )
     return true;
   return (
-    corrected && firstMatchBye(corrected) && view.draw.propagatesByeOnDoubleExit && view.targets.loserTargetSeat?.bye
+    corrected &&
+    firstMatchBye(corrected) &&
+    doubleExitKeepsFirstMatchBye(corrected) &&
+    view.targets.loserTargetSeat?.bye
   );
 }
 
