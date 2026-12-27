@@ -86,19 +86,21 @@ describe.each([
         CLEAR,
       ];
       for (const result of results) {
-        play(drawType, eventType, result === CLEAR ? beside : [...beside, [3, result]]);
+        const recorded = vi.spyOn(recording, 'recordWholeCall');
+        play(drawType, eventType, beside);
+        recorded.mockClear();
+        if (result !== CLEAR) enter(3, result);
+        const firstCalls = recorded.mock.calls.length;
         const fresh = standing();
         play(drawType, eventType, beside);
-        const recorded = vi.spyOn(recording, 'recordWholeCall');
+        recorded.mockClear();
         enter(3, { matchUpStatus });
         enter(3, result);
         const calls = recorded.mock.calls.length;
         recorded.mockRestore();
         expect(standing(), JSON.stringify(result)).toEqual(fresh);
-        // two teams' exits that meet are still written on a copy
-        const meets =
-          eventType === TEAM && drawType === ADAPTIVE && beside.some(([, { matchUpStatus: m }]) => m === WALKOVER);
-        if (!meets) expect(calls, JSON.stringify(result)).toBe(0);
+        // no more work than the same result entered first
+        expect(calls, JSON.stringify(result)).toBe(firstCalls);
       }
     });
   });
