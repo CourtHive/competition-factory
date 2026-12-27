@@ -1652,7 +1652,8 @@ function recordedWhole(args: PlanArgs, plan: OutcomePlan): OutcomePlan {
   // planned ops that settle clean are the call's plan; the fold that asks is the one `finalizePlan` then takes
   const needsRecording = plan.ops ? args.settles?.(plan.ops) : RECORDED_WHOLE.has(plan.abstain);
   if (!needsRecording) return plan;
-  const corrected = correctedResult(args, plan) ?? movedAsPlayers(args) ?? correctedDual(args);
+  const corrected =
+    correctedResult(args, plan) ?? movedAsPlayers(args) ?? correctedDual(args) ?? enteredOnReopenedMatch(args);
   if (corrected) return corrected;
   const recorded = args.recordWhole?.();
   if (!recorded) return plan;
@@ -1777,6 +1778,44 @@ function enteredAfterClear(args: PlanArgs): OutcomePlan | undefined {
 }
 
 /**
+ * A decided team match is opened again with its lines as they are, and the call is then planned on the draw that leaves:
+ * a result on the match, or on one of its lines. What the match had sent on is taken back once, and sent on once.
+ */
+function enteredOnReopenedMatch(args: PlanArgs): OutcomePlan | undefined {
+  const { view, request, write, route, step } = args;
+  const { line, existing } = view;
+  if (!step || !write || !request.matchUpId || (!view.isTeam && !line) || line?.autoCalcDisabled) return;
+  const decided = line
+    ? line.dualWinningSide || isDoubleExit(line.dualMatchUpStatus)
+    : existing.winningSide || isDoubleExit(existing.matchUpStatus);
+  // a match that holds a third position is damaged: what belongs there is not read from this call
+  if (view.inContextDrawMatchUps?.some((m) => (m.drawPositions?.filter(Boolean).length ?? 0) > 2)) return;
+  // the match's own clear is the first step already
+  if (!decided || (!line && (route === CLEAR_SCORE || route === REMOVE_DIRECTED || route === 'noop'))) return;
+  const { flags } = request;
+  const opened = step(
+    [],
+    {
+      flags: { propagateRetirementAsExit: flags.propagateRetirementAsExit },
+      matchUpId: line ? line.dualMatchUpId : request.matchUpId,
+      matchUpStatus: TO_BE_PLAYED,
+      score: { sets: [] },
+    },
+    { outerDual: true },
+  );
+  if (!opened?.ops?.length) return;
+  const entered = step(
+    opened.ops,
+    line
+      ? request
+      : { ...request, matchUpStatus: write.matchUpStatus, flags: { ...flags, allowChangePropagation: false } },
+  );
+  if (!entered?.ops) return;
+  const ops = [...opened.ops, ...entered.ops];
+  return args.settles?.(ops) ? undefined : { ops, shape: entered.shape };
+}
+
+/**
  * A team moves through the draw as a player does. What a player's result would send on and take back is planned by the
  * same rules, and what only a team has is added: the lines of a cleared match, and the line-ups of the teams moved.
  */
@@ -1842,6 +1881,21 @@ function playedExitOps({ view, write, request }: DualCall): OutcomeOp[] {
   });
 }
 
+/**
+ * The lines of a match entered as a walkover or default are played after all, and the same team wins. It stays where it
+ * is, whatever it has met since. The other team is not out: the exit it had carried on is taken back.
+ */
+function playedOutWalkover(args: PlanArgs): OutcomePlan | undefined {
+  const { view, request, write } = args;
+  const { winningSide, matchUpStatus } = view.existing;
+  if (!write?.winningSide || write.winningSide !== winningSide) return;
+  if (!SINGLE_EXITS.has(matchUpStatus) || SINGLE_EXITS.has(write.matchUpStatus)) return;
+  const { matchUpId } = request;
+  if (!view.inContextDrawMatchUps?.some((m) => exitCarriedFrom({ sourceMatchUpId: matchUpId, matchUp: m }))) return;
+  const refresh = refreshWinnerReceipts(args);
+  return refresh && replaceHeldCarry(args, refresh, 'local');
+}
+
 /** What a match had sent on when its lines leave it undecided: taken back as on a clear, its lines kept as they are. */
 function reopenedByLine(args: PlanArgs): OutcomePlan | undefined {
   const { request, route, write } = args;
@@ -1869,7 +1923,7 @@ function correctedDual(args: PlanArgs): OutcomePlan | undefined {
   const plan =
     correctedResult(nested, planOps(nested)) ??
     movedAsPlayers(nested) ??
-    (undecided ? reopenedByLine(nested) : undefined);
+    (undecided ? reopenedByLine(nested) : playedOutWalkover(nested));
   if (!plan?.ops) return;
   const ops = [
     ...scheduleOps(args, request.matchUpId),

@@ -139,7 +139,8 @@ function planCall(args: BuildViewArgs, view: OutcomeView, composing?: Pick<PlanA
     recordWhole: composing
       ? undefined
       : () => {
-          refusedBeforeRecording = changedReceiptRefusal(args, view, direction, plan);
+          refusedBeforeRecording =
+            changedReceiptRefusal(args, view, direction, plan) ?? heldTeamMatchRefusal(args, view);
           if (refusedBeforeRecording) return;
           return recordWholeCall(args, (refusal) => (refusedOnCopy = refusal));
         },
@@ -391,6 +392,33 @@ function undecidedDualCall(args: BuildViewArgs, view: OutcomeView): DualCall | u
     request,
     route,
   };
+}
+
+/**
+ * A team match that a later result holds cannot be opened again. Nor can its winner be changed or taken away, by a call
+ * on the match or on one of its lines: that would put a team out of the later match, or another in its place.
+ */
+function heldTeamMatchRefusal(args: BuildViewArgs, view: OutcomeView): ResultType | undefined {
+  const { line, existing, isTeam } = view;
+  if ((!isTeam && !line) || line?.autoCalcDisabled) return undefined;
+  const winner = line ? line.dualWinningSide : existing.winningSide;
+  const decided = winner || isDoubleExit(line ? line.dualMatchUpStatus : existing.matchUpStatus);
+  if (!decided || (winner && winner === (line ? line.projectedWinningSide : args.request.winningSide)))
+    return undefined;
+  const request: OutcomeRequest = {
+    matchUpId: line ? line.dualMatchUpId : args.request.matchUpId,
+    matchUpStatus: TO_BE_PLAYED,
+    score: { sets: [] },
+    flags: { propagateRetirementAsExit: args.request.flags.propagateRetirementAsExit },
+  };
+  const opened = buildOutcomeView({
+    ...args,
+    request,
+    inContextDrawMatchUps: view.inContextDrawMatchUps,
+    structural: view.structural,
+  });
+  const refusal = refuseOutcome(request, opened);
+  return refusal?.error === RESULTS_DOWNSTREAM ? toResult(refusal, args) : undefined;
 }
 
 /**
