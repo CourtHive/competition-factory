@@ -477,8 +477,7 @@ export function carriedFeederRefusal(
     !propagatesSingleExit(request)
   )
     return;
-  const matches = view.inContextDrawMatchUps;
-  if (!matches) return;
+  const matches = view.inContextDrawMatchUps ?? [];
   let feeder = indexed(view, loser.matchUpId);
   const visited = new Set<string>();
   while (feeder?.winnerMatchUpId && !visited.has(feeder.matchUpId)) {
