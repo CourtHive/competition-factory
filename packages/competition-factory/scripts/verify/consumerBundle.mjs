@@ -138,6 +138,7 @@ const TOOLS_DOMAINS = [
   'formats',
   'matchUps',
   'officiating',
+  'projection',
   'publishing',
   'rankings',
   'sanctioning',
@@ -218,6 +219,10 @@ const SHAKE_CEILINGS = {
   'scoreGovernor + tools/scoring subpath + fixtures': 0.4,
   // one tools domain alone: a domain near this ceiling is loading another domain's or the engine's code
   ...Object.fromEntries(TOOLS_DOMAINS.map((domain) => [`tools/${domain} subpath`, 0.15])),
+  // finish projection for a client that holds matchUps but runs no engine: the function and its point model only,
+  // about 1.9 % at 2026-12-27. Through queryGovernor it costs a third of the engine; past 3 % this subpath has
+  // started to load a governor, the engine or another domain.
+  'tools/projection subpath': 0.03,
   'syncEngine + governors subpath namespace': 0.5,
 };
 

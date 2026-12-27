@@ -396,6 +396,9 @@ FactoryError
 FactoryErrorOptions
 FeedInPolicy
 FilteredAttributes
+FinishAssumptions
+FinishProjectionMatchUp
+FinishProjectionSchedule
 FinishingPositionEnum
 FinishingPositionUnion
 FixAction
@@ -663,6 +666,7 @@ MatchUpConstraintStructure
 MatchUpContextIds
 MatchUpDependencies
 MatchUpFilters
+MatchUpFinishProjection
 MatchUpFinishingPositionRange
 MatchUpHistory
 MatchUpNotFoundError
@@ -863,6 +867,9 @@ PrizeMoney
 PrizeMoneyAward
 ProfileBands
 ProgressionPolicy
+ProjectMatchUpsFinishArgs
+ProjectMatchUpsFinishResult
+ProjectionBasis
 ProposalChange
 PublicParticipant
 PublicParticipantDocument
@@ -1212,6 +1219,7 @@ Template
 TemplateId
 TemplateOperation
 TieFormat
+TieProjection
 TieScoreSourceEnum
 TieScoreSourceUnion
 TieTallyDirective
@@ -2120,7 +2128,9 @@ proColumnResolve
 proConflicts
 processCompetitionMatchUp
 processCompetitionRound
+projectMatchUpsFinish
 projectedTournamentRow
+projection
 promoteAlternate
 promoteAlternates
 proposeAmendment
