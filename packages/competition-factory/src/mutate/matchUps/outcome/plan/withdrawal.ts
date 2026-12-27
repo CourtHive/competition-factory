@@ -1027,6 +1027,26 @@ function priorDouble(
   });
 }
 
+// Only the winner feed changes when a double exit is relabelled.
+// The same first-round bye still sends the same player on. Taking
+// that player back would undo an award in the next round.
+function retainsPairedBye(
+  state: Withdrawal,
+  view: OutcomeView,
+  source: HydratedMatchUp,
+  loser: HydratedMatchUp,
+  position: number,
+) {
+  return (
+    !view.isTeam &&
+    !view.line &&
+    state.pairedBye === loser.matchUpId &&
+    source.roundNumber === 1 &&
+    loser.roundNumber === 1 &&
+    loser.sides?.some((side) => side.drawPosition !== position && side.participantId)
+  );
+}
+
 // Both receivers must give back the advances they got from this double exit.
 function withdrawDoubleFeeds(
   state: Withdrawal,
@@ -1105,6 +1125,7 @@ function withdrawDoubleFeeds(
     returned = old;
   }
   state.queue.push({ from: source, match: winner, position: returned });
+  if (seat.bye && seat.byeFromPropagation && retainsPairedBye(state, view, source, loser, position)) return true;
   // A feed arm takes a BYE even with propagation off. Re-enter
   // the winner and loser only after releasing that same seat.
   const firstMatchReservation = view.targets.loserLink?.linkCondition === FIRST_MATCHUP && reopening && !carries;
