@@ -6,9 +6,16 @@ import engine from '@Engines/syncEngine';
 
 // constants and types
 import { FIRST_MATCH_LOSER_CONSOLATION, FIRST_ROUND_LOSER_CONSOLATION } from '@Constants/drawDefinitionConstants';
-import { CANCELLED, DEAD_RUBBER, IN_PROGRESS, TO_BE_PLAYED, WALKOVER } from '@Constants/matchUpStatusConstants';
+import {
+  CANCELLED,
+  DEAD_RUBBER,
+  DEFAULTED,
+  IN_PROGRESS,
+  TO_BE_PLAYED,
+  WALKOVER,
+} from '@Constants/matchUpStatusConstants';
 import { POLICY_TYPE_SCORING } from '@Constants/policyConstants';
-import { CANNOT_CHANGE_WINNING_SIDE } from '@Constants/errorConditionConstants';
+import { CANNOT_CHANGE_WINNING_SIDE, RESULTS_DOWNSTREAM } from '@Constants/errorConditionConstants';
 import type { DrawTypeUnion } from '@Types/tournamentTypes';
 import type { MatchUpOutcome } from '@Types/factoryTypes';
 import { TEAM } from '@Constants/eventConstants';
@@ -24,8 +31,7 @@ const duals = () => (engine.allDrawMatchUps({ drawId, inContext: true }).matchUp
 const dual = (stage: string, roundPosition: number) =>
   defined(duals().find((m) => m.stage === stage && m.roundNumber === 1 && m.roundPosition === roundPosition));
 
-/** a walkover carried to a consolation match, one of its lines entered, then the walkover withdrawn */
-function withdrawnWalkover(drawType: DrawTypeUnion, lineOutcome: MatchUpOutcome) {
+function generateDraw(drawType: DrawTypeUnion) {
   mocks.generateTournamentRecord({
     drawProfiles: [{ drawSize: 8, drawType, drawId, tieFormat, eventType: TEAM } as any],
     nonRandom: 1,
@@ -33,9 +39,14 @@ function withdrawnWalkover(drawType: DrawTypeUnion, lineOutcome: MatchUpOutcome)
   });
   engine.attachPolicies({ policyDefinitions: { [POLICY_TYPE_SCORING]: { requireParticipantsForScoring: false } } });
   generateAndAttachLineUps(engine, { useDefaultEventRanking: true, drawId } as any);
-  const call = (matchUpId: string, outcome: MatchUpOutcome, propagateExitStatus?: boolean) =>
-    engine.setMatchUpStatus({ matchUpId, outcome, drawId, propagateExitStatus });
-  const enter = (...args: Parameters<typeof call>) => expect(call(...args).success).toBe(true);
+}
+const call = (matchUpId: string, outcome: MatchUpOutcome, propagateExitStatus?: boolean) =>
+  engine.setMatchUpStatus({ matchUpId, outcome, drawId, propagateExitStatus });
+const enter = (...args: Parameters<typeof call>) => expect(call(...args).success).toBe(true);
+
+/** a walkover carried to a consolation match, one of its lines entered, then the walkover withdrawn */
+function withdrawnWalkover(drawType: DrawTypeUnion, lineOutcome: MatchUpOutcome) {
+  generateDraw(drawType);
   const first = dual('MAIN', 1).matchUpId;
   const second = dual('MAIN', 2).matchUpId;
   enter(first, { matchUpStatus: WALKOVER, winningSide: 1 }, true);
@@ -44,12 +55,12 @@ function withdrawnWalkover(drawType: DrawTypeUnion, lineOutcome: MatchUpOutcome)
   const line = defined(dual('CONSOLATION', 1).tieMatchUps?.[0]).matchUpId;
   enter(line, lineOutcome);
   enter(first, { matchUpStatus: WALKOVER, winningSide: 1 }, false);
-  return { call, enter, first, second, line };
+  return { first, second, line };
 }
 
 describe.each([FIRST_MATCH_LOSER_CONSOLATION, FIRST_ROUND_LOSER_CONSOLATION] as const)('%s', (drawType) => {
   it('a team match with a played line is in progress again once the walkover carried to it is withdrawn', () => {
-    const { call, enter, second, line } = withdrawnWalkover(drawType, { winningSide: 1 });
+    const { second, line } = withdrawnWalkover(drawType, { winningSide: 1 });
     const reopened = dual('CONSOLATION', 1);
     expect(reopened.winningSide).toBeUndefined();
     expect(reopened.matchUpStatus).toBe(IN_PROGRESS);
@@ -64,7 +75,7 @@ describe.each([FIRST_MATCH_LOSER_CONSOLATION, FIRST_ROUND_LOSER_CONSOLATION] as 
   });
 
   it.each([CANCELLED, DEAD_RUBBER] as const)('a line entered as %s does not put it in progress', (matchUpStatus) => {
-    const { enter, first, second } = withdrawnWalkover(drawType, { matchUpStatus });
+    const { first, second } = withdrawnWalkover(drawType, { matchUpStatus });
     const reopened = dual('CONSOLATION', 1);
     expect(reopened.matchUpStatus).toBe(TO_BE_PLAYED);
     expect(reopened.score?.sets?.length ?? 0).toBe(0);
@@ -72,5 +83,32 @@ describe.each([FIRST_MATCH_LOSER_CONSOLATION, FIRST_ROUND_LOSER_CONSOLATION] as 
     // nothing was played, so both matches that feed it can still change
     enter(second, { winningSide: 2 });
     enter(first, { matchUpStatus: TO_BE_PLAYED });
+  });
+
+  it.each([WALKOVER, DEFAULTED] as const)('a line entered as %s for a team still waiting counts', (matchUpStatus) => {
+    generateDraw(drawType);
+    const first = dual('MAIN', 1).matchUpId;
+    enter(first, { matchUpStatus: WALKOVER, winningSide: 1 }, true);
+    const waiting = dual('CONSOLATION', 1);
+    const winningSide = defined(waiting.sides?.find((side) => side.participantId)).sideNumber;
+    enter(defined(waiting.tieMatchUps?.[0]).matchUpId, { matchUpStatus, winningSide });
+    enter(first, { matchUpStatus: WALKOVER, winningSide: 1 }, false);
+    const points = { [`side${winningSide}Score`]: 1 };
+    expect(dual('CONSOLATION', 1).matchUpStatus).toBe(IN_PROGRESS);
+    expect(dual('CONSOLATION', 1).score?.sets?.[0]).toMatchObject(points);
+
+    // it holds the team there until it is cleared
+    const line = defined(waiting.tieMatchUps?.[0]).matchUpId;
+    expect(call(first, { matchUpStatus: TO_BE_PLAYED }).error).toEqual(RESULTS_DOWNSTREAM);
+    expect(call(first, { matchUpStatus: WALKOVER, winningSide: 2 }).error).toEqual(CANNOT_CHANGE_WINNING_SIDE);
+    enter(line, { matchUpStatus: TO_BE_PLAYED });
+    enter(first, { matchUpStatus: WALKOVER, winningSide: 2 });
+    enter(first, { matchUpStatus: WALKOVER, winningSide: 1 });
+    enter(line, { matchUpStatus, winningSide });
+
+    // and still counts when the opponent arrives
+    enter(dual('MAIN', 2).matchUpId, { matchUpStatus: WALKOVER, winningSide: 1 }, false);
+    expect(dual('CONSOLATION', 1).matchUpStatus).toBe(IN_PROGRESS);
+    expect(dual('CONSOLATION', 1).score?.sets?.[0]).toMatchObject(points);
   });
 });
