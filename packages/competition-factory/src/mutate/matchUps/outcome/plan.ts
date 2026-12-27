@@ -11,19 +11,20 @@ import { producedExitOps, producedReason, staysInGroup } from './plan/producedCo
 import { matchUpsOf, positionAssignmentsOf } from '@Helpers/drawTopology/structureMembers';
 import { retainedCarriedAwardOps, terminalOccupiedWinnerOps } from './plan/terminalAward';
 import { needsTallyWithdrawal, unadvancedDoubleExit } from './plan/unadvancedDoubleExit';
+import { qualifyingArrival, qualifyingDoubleExit } from './plan/qualifyingArrival';
 import { hasPositionalReceipts } from '@Helpers/drawTopology/feederReceipts';
 import { linkedLoserTarget, linkedDepartureSeat } from './plan/linkedWinner';
 import { heldExitSentOps, keepHeldScoredTime } from './plan/heldExitSentOn';
 import { reportClearedLine, reportStandingsLinks } from './plan/standings';
 import { autoCalcWrite, resultOps, writtenScore } from './plan/resultOps';
 import { checkScoreHasValue } from '@Scoring/analysis/checkScoreHasValue';
+import { planDirection, relabelledLoserElsewhere } from './direction';
 import { relabelKeepsReservation } from './plan/standingReservation';
 import { doubleExitSeatOps, keptOutByeChain } from './plan/byeChain';
 import { pendingExitOps, unawardedExit } from './plan/pendingExit';
 import { restoredReservation } from './plan/restoredReservation';
 import { isClearOutcome } from '@Query/matchUp/isClearOutcome';
 import { changedCarriedExit } from './plan/changedCarriedExit';
-import { qualifyingArrival, qualifyingDoubleExit } from './plan/qualifyingArrival';
 import { isAnyExit, isDoubleExit } from '@Validators/isExit';
 import { awardeePlayedOn } from './plan/unchangedExitClaims';
 import { convergedReason } from './plan/carriedConvergence';
@@ -37,7 +38,6 @@ import { heldLoserByeClaims } from './plan/heldLoserBye';
 import { withFinishingOrder } from './finishingOrderOps';
 import { clearedMeeting } from './plan/clearedMeeting';
 import { pairedCarriers } from './plan/pairedCarriers';
-import { planDirection, relabelledLoserElsewhere } from './direction';
 import { holdsPosition } from './plan/placementClaims';
 import { noScoreSubmitted } from './noScoreSubmitted';
 import {
@@ -1356,7 +1356,7 @@ function withdrawRepeatedExit(args: PlanArgs) {
   const winner = indexed(view, targets.winnerMatchUpId);
   if (
     !winner ||
-    !(SINGLE_EXITS.has(winner.matchUpStatus) || (pastBye && isDoubleExit(winner.matchUpStatus))) ||
+    !(SINGLE_EXITS.has(winner.matchUpStatus) || ((!view.isTeam || pastBye) && isDoubleExit(winner.matchUpStatus))) ||
     !holdsPosition(winner, targets.sideParticipantIds[side], sideDrawPosition(view, side))
   )
     return;
