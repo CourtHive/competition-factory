@@ -12,6 +12,7 @@ import { unearnedLinkedSeats } from '@Query/matchUps/exitReceiptSides';
 import { resultOppositeAByeDetail } from '@Query/matchUp/clearsABye';
 import { clearRefusal } from '@Query/drawDefinition/clearRefusal';
 import { validateScore } from '@Scoring/analysis/validateScore';
+import { linkedAwardBlocker } from './plan/linkedRoundResults';
 import { isClearOutcome } from '@Query/matchUp/isClearOutcome';
 import { definedAttributes } from '@Tools/definedAttributes';
 import { chooseRoute, dualWinningSideChange } from './route';
@@ -270,7 +271,17 @@ function refuseAgainstDraw(request: OutcomeRequest, view: OutcomeView): Refusal 
     return refuse(33, MISSING_ASSIGNMENTS, lineWinnerSeatEmptyDetail(winningSide));
 
   // row 22, asked where v1 asks it: just before row 12
-  if (view.correctionKindBlockedBy) return blockedCorrection(request, view);
+  const linked = linkedAwardBlocker(request, view);
+  if (linked?.blockingMatchUpId) {
+    if (winningSide !== view.existing.winningSide)
+      return refuse(14, CANNOT_CHANGE_WINNING_SIDE, {
+        context: { winningSide, blockingMatchUpId: linked.blockingMatchUpId },
+        namesMatchUp: true,
+      });
+    return blockedCorrection(request, { ...view, correctionKindBlockedBy: linked.blockingMatchUpId });
+  }
+  if (view.correctionKindBlockedBy && (!linked || view.correctionKindBlockedBy !== view.targets.loserMatchUpId))
+    return blockedCorrection(request, view);
 
   if (view.feedEligibilityBlockedBy)
     return refuse(12, CANNOT_CHANGE_FEED_ELIGIBILITY, {
