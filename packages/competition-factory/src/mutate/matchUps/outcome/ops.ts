@@ -298,6 +298,8 @@ export type OutcomeOp =
        * a swap's relabel downstream: the seat's occupant changes identity, nothing else; v1 announces and stamps
        * nothing for it (`swapWinnerLoser`)
        */
+      /** the seat is a qualifier's, taken over by the new winner of their final */
+      qualifierReplaced?: true;
       structureId: string;
       drawPosition: number;
       participantId: string;

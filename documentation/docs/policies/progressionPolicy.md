@@ -36,7 +36,7 @@ The **Progression Policy** (`POLICY_TYPE_PROGRESSION`) controls automated behavi
 
 - **autoPlaceQualifiers**: When `true`, qualifiers are randomly assigned to qualifier positions in the main draw when qualifying completes.
 
-- **autoReplaceQualifiers**: When `true`, placed qualifiers will be replaced in target structures if the qualifying matchUp's `winningSide` is changed.
+- **autoReplaceQualifiers**: When `true`, placed qualifiers will be replaced in target structures if the qualifying matchUp's `winningSide` is changed. When `false`, the qualifier already placed keeps the position, and the new winner is not placed automatically, also when `autoPlaceQualifiers` is `true`.
 
 - **autoRemoveQualifiers**: When `true`, placed qualifiers will be removed from target structures if the qualifying matchUp's `winningSide` is removed.
 

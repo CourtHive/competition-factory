@@ -219,7 +219,7 @@ function planRelabelled(request: OutcomeRequest, view: OutcomeView): DirectionPl
   if (repeatedRelabelStands(request, view, loserSide)) return undefined;
   const loser = planLoser(request, view, loserSide, true);
   // A team's played win now sends an exit on. Its other relabels keep their own path.
-  if (view.isTeam && (!loser?.exit || view.existing.matchUpStatus !== COMPLETED)) return undefined;
+  if (view.isTeam && !loser?.exit) return undefined;
   return loser ? { loser } : undefined;
 }
 

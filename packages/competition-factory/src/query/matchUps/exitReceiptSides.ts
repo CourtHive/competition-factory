@@ -1,13 +1,15 @@
 import { feederReceiptKey, sideOfFedSeatKey, sideOfWinnerFeederKey } from '@Helpers/drawTopology/feederReceipts';
+import { matchUpsOf, positionAssignmentsOf } from '@Helpers/drawTopology/structureMembers';
 import { getDrawPositionSides } from '@Query/matchUps/getDrawPositionSides';
-import { getRoundLinks } from '@Query/drawDefinition/linkGetter';
-import { matchUpsOf } from '@Helpers/drawTopology/structureMembers';
 import { getTargetMatchUp } from '@Query/matchUps/getTargetMatchUp';
+import { getRoundLinks } from '@Query/drawDefinition/linkGetter';
 import { findStructure } from '@Acquire/findStructure';
 
-import { TOP_DOWN, BOTTOM_UP, FIRST_MATCHUP } from '@Constants/drawDefinitionConstants';
 import type { DrawDefinition, DrawLink, MatchUp, SideExitProvenance, Structure } from '@Types/tournamentTypes';
+import { WINNER, LOSER, TOP_DOWN, BOTTOM_UP, FIRST_MATCHUP } from '@Constants/drawDefinitionConstants';
+import { BYE } from '@Constants/matchUpStatusConstants';
 import type { HydratedMatchUp } from '@Types/hydrated';
+import { TEAM } from '@Constants/matchUpTypes';
 
 function fixedLoserLink(link: DrawLink | undefined, witnessed: boolean): boolean {
   return (
@@ -189,6 +191,104 @@ export function projectExitReceiptSides(
   target.sideExitProvenance = projected;
 }
 
+// First-round matches in separate structures can share an initial
+// destination. A position number in a feeder belongs to that structure.
+// Recover each incoming edge from its own player and the receiving seats.
+export type LinkedRoundFeed = {
+  key: string;
+  loser: boolean;
+  feeder: MatchUp;
+  player?: string;
+  position?: number;
+};
+
+function roundFeed(
+  draw: DrawDefinition,
+  structure: Structure,
+  target: MatchUp,
+  link: DrawLink,
+): LinkedRoundFeed | undefined {
+  const { linkType, source } = link;
+  if (
+    (linkType !== WINNER && linkType !== LOSER) ||
+    link.linkCondition ||
+    source.structureId === structure.structureId ||
+    source.roundNumber !== 1 ||
+    link.target.roundNumber !== 1 ||
+    link.target.feedProfile !== TOP_DOWN ||
+    link.target.positionInterleave ||
+    link.target.groupedOrder?.length
+  )
+    return;
+  const from = draw.structures?.find((s) => s.structureId === source.structureId);
+  const matches = matchUpsOf(from);
+  const feeder = matches?.[0];
+  const loser = linkType === LOSER;
+  if (
+    !from ||
+    matches?.length !== 1 ||
+    !feeder ||
+    feeder.roundNumber !== 1 ||
+    (loser ? feeder.loserMatchUpId : feeder.winnerMatchUpId) !== target.matchUpId ||
+    feeder.drawPositions?.length !== 2
+  )
+    return;
+  const key = feederReceiptKey(loser ? 'loser' : 'winner', from.structureId, feeder.matchUpId);
+  const places = feeder.drawPositions
+    .toSorted((a, b) => (a ?? 0) - (b ?? 0))
+    .map((p) => positionAssignmentsOf(from)?.find((s) => s.drawPosition === p));
+  const side = feeder.winningSide;
+  const placed = side ? places[loser ? 2 - side : side - 1]?.participantId : undefined;
+  const player =
+    !side && !loser && feeder.matchUpStatus === BYE ? places.find((s) => s?.participantId)?.participantId : placed;
+  const occupied = positionAssignmentsOf(structure)?.find((s) =>
+    player ? s.participantId === player : loser && s.byeFromPropagation,
+  );
+  return { key, loser, feeder, player, position: occupied?.drawPosition };
+}
+
+export function linkedRoundFeeds(draw: DrawDefinition, structure: Structure) {
+  const members = matchUpsOf(structure);
+  const target = members?.[0];
+  if (
+    members?.length !== 1 ||
+    !target ||
+    target.roundNumber !== 1 ||
+    target.matchUpType === TEAM ||
+    structure.matchUpType === TEAM ||
+    positionAssignmentsOf(structure)?.length !== 2
+  )
+    return;
+  const links = draw.links?.filter((link) => link.target.structureId === structure.structureId);
+  if (links?.length !== 2 || links[0].source.structureId === links[1].source.structureId) return;
+  const a = roundFeed(draw, structure, target, links[0]);
+  const b = roundFeed(draw, structure, target, links[1]);
+  return a && b ? [a, b] : undefined;
+}
+
+export function unearnedLinkedSeats(draw: DrawDefinition, structure: Structure) {
+  const feeds = linkedRoundFeeds(draw, structure);
+  if (!feeds) return;
+  return positionAssignmentsOf(structure)?.filter(
+    (seat) => seat.participantId && !feeds.some((feed) => feed.player === seat.participantId),
+  );
+}
+
+function linkedRoundSides(target: HydratedMatchUp, structure: Structure, draw: DrawDefinition) {
+  const feeds = linkedRoundFeeds(draw, structure);
+  if (!feeds) return;
+  const [a, b] = feeds;
+  const side = (position?: number) => position && target.sides?.find((s) => s.drawPosition === position)?.sideNumber;
+  const first = side(a.position),
+    second = side(b.position);
+  if (first && second && first === second) return;
+  const placed = first || (second ? 3 - second : 1);
+  return new Map([
+    [a.key, placed],
+    [b.key, 3 - placed],
+  ]);
+}
+
 function resolvedFeederKeys(
   stored: SideExitProvenance,
   target: HydratedMatchUp,
@@ -196,12 +296,15 @@ function resolvedFeederKeys(
   drawDefinition?: DrawDefinition,
 ) {
   let sides: Map<number, string | undefined> | undefined;
+  const paired = drawDefinition && target.roundNumber === 1 && linkedRoundSides(target, structure, drawDefinition);
   for (const key of Object.keys(stored)) {
-    let side: number | undefined;
-    if (key.startsWith('["winner",')) side = sideOfWinnerFeederKey(key, target, structure, drawDefinition);
-    else if (key.startsWith('["fed",')) side = sideOfFedSeatKey(key, target, structure);
-    else if (key.startsWith('["loser",') && (target.roundNumber === 1 || target.hasFedDrawPosition) && drawDefinition)
-      side = linkedSide(key, target, structure, drawDefinition);
+    let side: number | undefined = paired ? paired.get(key) : undefined;
+    if (!side) {
+      if (key.startsWith('["winner",')) side = sideOfWinnerFeederKey(key, target, structure, drawDefinition);
+      else if (key.startsWith('["fed",')) side = sideOfFedSeatKey(key, target, structure);
+      else if (key.startsWith('["loser",') && (target.roundNumber === 1 || target.hasFedDrawPosition) && drawDefinition)
+        side = linkedSide(key, target, structure, drawDefinition);
+    }
     if (!side || Object.hasOwn(stored, side)) continue;
     sides ??= new Map();
     sides.set(side, sides.has(side) ? undefined : key);

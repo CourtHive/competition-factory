@@ -1,5 +1,6 @@
 import { generateAndAttachLineUps } from '@Tests/testHarness/generateAndAttachLineUps';
-import { describe, expect, it } from 'vitest';
+import * as recording from '@Mutate/matchUps/outcome/plan/recordedCall';
+import { describe, expect, it, vi } from 'vitest';
 import { defined } from '@Tests/helpers/defined';
 import mocks from '@Assemblies/engines/mock';
 import engine from '@Engines/syncEngine';
@@ -107,7 +108,11 @@ describe.each([FIRST_MATCH_LOSER_CONSOLATION, FIRST_ROUND_LOSER_CONSOLATION] as 
     enter(line, { matchUpStatus, winningSide });
 
     // and still counts when the opponent arrives
+    const recorded = vi.spyOn(recording, 'recordWholeCall');
     enter(dual('MAIN', 2).matchUpId, { matchUpStatus: WALKOVER, winningSide: 1 }, false);
+    expect(recorded).not.toHaveBeenCalled();
+    recorded.mockRestore();
+    expect(dual('CONSOLATION', 1).sides?.filter((side) => side.participantId).length).toBe(2);
     expect(dual('CONSOLATION', 1).matchUpStatus).toBe(IN_PROGRESS);
     expect(dual('CONSOLATION', 1).score?.sets?.[0]).toMatchObject(points);
   });

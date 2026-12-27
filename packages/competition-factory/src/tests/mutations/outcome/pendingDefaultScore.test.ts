@@ -7,7 +7,16 @@ import engine from '@Engines/syncEngine';
 
 // constants
 import { DEFAULTED, TO_BE_PLAYED } from '@Constants/matchUpStatusConstants';
-import { SINGLE_ELIMINATION } from '@Constants/drawDefinitionConstants';
+import {
+  FIRST_MATCH_LOSER_CONSOLATION,
+  FEED_IN_CHAMPIONSHIP,
+  DOUBLE_ELIMINATION,
+  SINGLE_ELIMINATION,
+  CURTIS_CONSOLATION,
+  COMPASS,
+  FEED_IN,
+  OLYMPIC,
+} from '@Constants/drawDefinitionConstants';
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -61,3 +70,35 @@ it.each([true, false, undefined])(
     expect(recorder).not.toHaveBeenCalled();
   },
 );
+
+const draws = [
+  SINGLE_ELIMINATION,
+  DOUBLE_ELIMINATION,
+  FEED_IN,
+  FEED_IN_CHAMPIONSHIP,
+  FIRST_MATCH_LOSER_CONSOLATION,
+  CURTIS_CONSOLATION,
+  COMPASS,
+  OLYMPIC,
+];
+for (const flags of [{ propagateExitStatus: false }, {}]) {
+  it.each(draws)(
+    `keeps the points on a pending %s default with propagation ${'propagateExitStatus' in flags ? 'false' : 'omitted'}`,
+    (drawType) => {
+      const { target, winningSide } = pending(drawType);
+      const { outcome } = mocks.generateOutcomeFromScoreString({
+        scoreString: '6-1 2-0',
+        matchUpStatus: DEFAULTED,
+        winningSide,
+      });
+      const score = structuredClone(outcome.score);
+      expect(score?.sets).toHaveLength(2);
+      const recorder = vi.spyOn(recording, 'recordWholeCall');
+      expect(engine.setMatchUpStatus({ drawId, matchUpId: target.matchUpId, outcome, ...flags }).success).toBe(true);
+      expect(target.matchUpStatus).toBe(DEFAULTED);
+      expect(target).not.toHaveProperty('winningSide');
+      expect(target.score).toStrictEqual(score);
+      expect(recorder).not.toHaveBeenCalled();
+    },
+  );
+}

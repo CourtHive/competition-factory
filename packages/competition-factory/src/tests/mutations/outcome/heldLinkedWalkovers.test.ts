@@ -141,7 +141,7 @@ it('withdraws a source-owned walkover and its mapped cross-structure winner', ()
       previousMatchUpStatus: WALKOVER,
     },
   };
-  const answer = compare(call, false);
+  const answer = compare(call, true);
   expect(answer.result.success).toBe(true);
   const after = matches(JSON.parse(answer.record));
   expect(after.find((m) => m.matchUpId === next.matchUpId)?.drawPositions).toEqual([1]);

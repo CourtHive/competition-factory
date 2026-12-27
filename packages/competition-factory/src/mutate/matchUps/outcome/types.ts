@@ -457,6 +457,8 @@ export type OutcomeView = {
     /** the progression policy seats a qualifying final's winner in MAIN as the result is entered (`placeQualifier`) */
     autoPlacesQualifiers?: boolean;
     autoRemovesQualifiers?: boolean;
+    /** a changed winner takes the main draw place of the winner they replace (`replaceQualifier`) */
+    autoReplacesQualifiers?: boolean;
     /** v1's score write updates a tally here (`updateTallyIfNeeded`): a round-robin container, ad hoc, or lucky */
     tallied: boolean;
     /** a lucky-based draw (LUCKY_DRAW, ADAPTIVE): a double exit there produces nothing (`doubleExitAdvancement`) */
@@ -802,7 +804,7 @@ export type PlanArgs = {
   /** the dual's call a deciding line makes */
   dual?: DualCall;
   /** this call is a deciding line's dual, planned as part of the line's plan: its TEAM shape is the line's to vet */
-  asDual?: true;
+  outerDual?: true;
   /** the dual as it stood before the result this call replaces was withdrawn */
   corrected?: OutcomeView;
   /**
@@ -815,7 +817,7 @@ export type PlanArgs = {
 /** the arguments the exit shapes read (plan.ts `exitReason`): a plan's, without the record and the dual */
 export type ExitReasonArgs = Pick<
   PlanArgs,
-  'drawDefinition' | 'request' | 'view' | 'route' | 'write' | 'direction' | 'rebuild' | 'asDual' | 'landing'
+  'drawDefinition' | 'request' | 'view' | 'route' | 'write' | 'direction' | 'rebuild' | 'outerDual' | 'landing'
 >;
 
 /** a seat across a winner link; `unfilled` counts the target matchUp's unfilled seats, this one among them */

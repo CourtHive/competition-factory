@@ -91,7 +91,7 @@ export function lineExitReason(view: OutcomeView, write?: MatchUpWrite): Abstain
 export function teamReason({
   drawDefinition,
   request,
-  asDual,
+  outerDual,
   route,
   write,
   view,
@@ -102,11 +102,11 @@ export function teamReason({
   view: OutcomeView;
   write?: MatchUpWrite;
   dual?: DualCall;
-  asDual?: true;
+  outerDual?: true;
   route?: Route;
 }): AbstainReason | undefined {
   // A deciding line cannot supply the lineup for a second linked landing.
-  if (asDual) {
+  if (outerDual) {
     if (route === 'winner' && view.targets.winnerLink && write && linkedArrivalSeat(view, write)?.next) return 'team';
     return undefined;
   }
@@ -226,7 +226,7 @@ function manualLineReason(
  * its sides hold a participant; or the scoring policy does not require participants; or one side does and the line is
  * ad hoc, DEFAULTED, or a single exit.
  */
-function lineValidToScore(view: OutcomeView, request: OutcomeRequest): boolean {
+export function lineValidToScore(view: OutcomeView, request: OutcomeRequest): boolean {
   const { count, requireForScoring } = view.participants;
   if (count === 2 || !requireForScoring) return true;
   if (count !== 1) return false;
@@ -331,11 +331,11 @@ export function clearedTallyLines(
  * and no score of value. Each line holding anything of a result is written as a line's own clear writes it, before the
  * dual's own result. A BYE dual has no result to clear, and its lines hold none.
  */
-export function clearedLineOps({ request, view, asDual }: PlanArgs, drawDefinition: DrawDefinition): OutcomeOp[] {
+export function clearedLineOps({ request, view, outerDual }: PlanArgs, drawDefinition: DrawDefinition): OutcomeOp[] {
   const clears =
     view.isTeam &&
     !view.line &&
-    !asDual &&
+    !outerDual &&
     !request.flags.enableAutoCalc &&
     isClearOutcome(request, view.matchUpTieId) &&
     view.existing.matchUpStatus !== BYE;
@@ -653,11 +653,13 @@ export function arrivedLineUpOps(
   { corrected, project, view }: ArrivedLineUpArgs,
   drawDefinition: DrawDefinition,
   ops: OutcomeOp[],
+  winner?: string,
 ): OutcomeOp[] | undefined {
   const reached = project?.(ops)?.inContextDrawMatchUps;
   if (!reached) return undefined;
   const lineUps = firstClassOrExtension({ element: drawDefinition, attribute: 'lineUps', name: LINEUPS }) ?? {};
   const seated = new Set(ops.flatMap((op) => (op.op === 'assignPosition' ? [op.participantId] : [])));
+  if (winner) seated.add(winner);
   return reached.flatMap(({ matchUpId, sides }) => {
     const before = indexed(view, matchUpId)?.sides;
     return (sides ?? []).flatMap(({ participantId, drawPosition, sideNumber }): OutcomeOp[] => {

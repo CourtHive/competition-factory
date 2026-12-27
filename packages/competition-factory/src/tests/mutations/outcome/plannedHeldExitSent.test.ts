@@ -1,8 +1,8 @@
 import { MATRIX_CELLS, MATRIX_EXTENSION_CELLS, playMatrixCell } from '@Tests/testHarness/exitPropagation/matrixCells';
 import { objectGraph, sortedJson, storedGraph } from '@Tests/testHarness/outcome/objectGraph';
 import { withoutDoubleExitArrivals } from '@Tests/testHarness/outcome/withoutWinnerArrivals';
-import { deleteNotices, setSubscriptions } from '@Global/state/globalState';
 import { savedExpectations } from '@Tests/testHarness/outcome/savedExpectations';
+import { deleteNotices, setSubscriptions } from '@Global/state/globalState';
 import { afterAll, afterEach, expect, it, vi } from 'vitest';
 import mocksEngine from '@Assemblies/engines/mock';
 import tournamentEngine from '@Engines/syncEngine';
@@ -167,13 +167,10 @@ it('a produced exit sent on beside the BYE a DOUBLE_DEFAULT places is planned', 
   expect(compare(DOUBLE_DEFAULT)).toEqual({ planned: 8, relayed: 0 });
 });
 
-/**
- * Control: in these matrix cells the participant standing alone is read on side 2 and is on side 1 once the exit's
- * position arrives beside them. The award is the old writer's there, and the whole walk ends in the same draw: the
- * structures it leaves are compared, as text, with those saved from the walk played with the planner withheld.
- */
+// The waiting player changes sides when the other seat arrives.
+// Compare the entire walk, including receipt keys, in either insertion order.
 it.each([CURTIS_CONSOLATION, FEED_IN_CHAMPIONSHIP_TO_QF])(
-  '%s: a side that changes on arrival is not planned',
+  '%s: a player changes sides when the other seat arrives',
   (drawType) => {
     const cell = [...MATRIX_CELLS, ...MATRIX_EXTENSION_CELLS].find(
       (candidate) =>
@@ -191,8 +188,7 @@ it.each([CURTIS_CONSOLATION, FEED_IN_CHAMPIONSHIP_TO_QF])(
       expect(playMatrixCell(cell!, drawId, 'exits', POLICY_OFF)).toEqual(true);
       planner.withheld = false;
       const { drawDefinition } = tournamentEngine.getEvent({ drawId });
-      // the structures as text, so the order their keys were written in is compared with them
-      return { results: { structures: JSON.stringify(drawDefinition.structures) }, record: '{}', notices: [] };
+      return { results: { structures: sortedJson(drawDefinition.structures) }, record: '{}', notices: [] };
     };
     // the reference walk, played only when the expectations are saved: the planner withheld
     const expected = saved.expectation(`${drawType}: the walk`, () => ({ observed: walked(true), facts: {} }));

@@ -10,6 +10,7 @@ import { PREDICTED_CALL, predictSettleWork, type SettleSite } from './settleWork
 import { APPLY_VALUES, CLEAR_SCORE, REMOVE_DIRECTED } from './plan/planShared';
 import { topLevelStructureId } from '@Mutate/notifications/drawNotifications';
 import { createWorkingView, type WorkingView } from './overlay';
+import { heldByEnteredResult } from './plan/heldByEnteredResult';
 import { reservePendingSeat } from './plan/restoredReservation';
 import { getCapturedClock } from '@Global/state/globalState';
 import { freshByeCarry, planDirection } from './direction';
@@ -17,6 +18,7 @@ import { advanceAfterBye } from './plan/advanceAfterBye';
 import { recordWholeCall } from './plan/recordedCall';
 import { replayableEffectScope } from './effectScope';
 import { isDoubleExit, isExit } from '@Validators/isExit';
+import { exitCarriedFrom } from '@Helpers/drawTopology/sideExitProvenance';
 import { withCapturedClock } from '@Tools/clock';
 import { buildOutcomeView } from './view';
 import { chooseRoute } from './route';
@@ -142,6 +144,10 @@ function planCall(args: BuildViewArgs, view: OutcomeView) {
   if (refusedBeforeRecording) return { refused: refusedBeforeRecording };
   const folded = allowed.ops ? finalizePlan({ args, view, ops: allowed.ops }) : undefined;
   if (folded && 'stranded' in folded) return { refused: toResult(heldTeams(effective, view, folded.stranded), args) };
+  if (folded && 'held' in folded) {
+    const blocked = { ...view, correctionKindBlockedBy: folded.held };
+    return { refused: toResult(blockedCorrection(effective, blocked), args) };
+  }
   let outcome: OutcomePlan = allowed;
   if (allowed.ops)
     outcome =
@@ -220,6 +226,18 @@ function landingView(args: BuildViewArgs, view: OutcomeView): LandingView {
  * (`error`, `info`, `context`). A call whose complete plan is a shape v2 owns is written by v2; any other is handed back
  * (`{}`), and the entry runs v1's writers on it.
  */
+/**
+ * A walkover changed to a default, or a default to a walkover, for the same winner, without a word on carrying it: an
+ * exit that was carried on stays carried, under its new status.
+ */
+function changesCarriedExit({ matchUpId, matchUpStatus, winningSide, flags }: OutcomeRequest, view: OutcomeView) {
+  const { existing } = view;
+  if (flags.propagateExitStatus !== undefined || !winningSide || winningSide !== existing.winningSide) return false;
+  if (matchUpStatus !== WALKOVER && matchUpStatus !== DEFAULTED) return false;
+  if (existing.matchUpStatus !== (matchUpStatus === WALKOVER ? DEFAULTED : WALKOVER)) return false;
+  return !!view.inContextDrawMatchUps?.some((m) => exitCarriedFrom({ sourceMatchUpId: matchUpId, matchUp: m }));
+}
+
 export function decideOutcomeV2(args: BuildViewArgs): {
   refused?: ResultType;
   owned?: ResultType;
@@ -228,7 +246,12 @@ export function decideOutcomeV2(args: BuildViewArgs): {
   /** v1's refusal of the call, met on a copy before any write (`plan/recordedCall.ts`), returned as it stands */
   refusedOnCopy?: ResultType;
 } {
-  const view = buildOutcomeView(args);
+  let view = buildOutcomeView(args);
+  if (changesCarriedExit(args.request, view)) {
+    const flags = { ...args.request.flags, propagateExitStatus: true };
+    args = { ...args, request: { ...args.request, flags } };
+    view = buildOutcomeView(args);
+  }
   const refusal: Refusal | undefined = refuseOutcome(args.request, view);
   if (refusal) return { refused: toResult(refusal, args) };
   // a call whose complete plan is a shape v2 owns is written by v2, and v1 is not asked (fail-closed)
@@ -563,7 +586,8 @@ function finalizePlan({
   args: BuildViewArgs;
   view: OutcomeView;
   ops?: OutcomeOp[];
-}): { ops: OutcomeOp[]; sites: SettleSite[] } | { error: string } | { stranded: string } | undefined {
+}):
+  { ops: OutcomeOp[]; sites: SettleSite[] } | { error: string } | { stranded: string } | { held: string } | undefined {
   if (!ops || !args.drawDefinition || !args.matchUpsMap || !view.inContextDrawMatchUps) return undefined;
   // the fold `settles` made of these very ops, if it asked: taken once, the cleanup below is folded into it
   const shared = settleFolds.get(ops);
@@ -586,6 +610,8 @@ function finalizePlan({
   const own = [args.request.matchUpId, view.matchUpTieId];
   const stranded = !args.request.flags.propagatingExit && strandedPlayedLine(view, after, own);
   if (stranded) return { stranded };
+  const held = !args.request.flags.propagatingExit && heldByEnteredResult(args.request, view, after.matchUps);
+  if (held) return { held };
   const cleanup: OutcomeOp[] = reopenedTallyOps(
     view,
     [...(shared?.plan ?? ops), ...(shared?.settled ?? [])],
