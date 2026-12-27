@@ -1,3 +1,4 @@
+import { plannedExitWrite } from '@Mutate/matchUps/matchUpStatus/plannedExitWrite';
 import { conditionallyDisableLinkPositioning } from '@Mutate/drawDefinitions/positionGovernor/conditionallyDisableLinkPositioning';
 import { crossByeAdvancementsAcrossLinks } from '@Mutate/drawDefinitions/positionGovernor/crossLinksThroughByes';
 import { addPositionActionTelemetry } from '@Mutate/drawDefinitions/positionGovernor/addPositionActionTelemetry';
@@ -296,7 +297,7 @@ function settleAcrossTheDraw({
 }): ResultType | undefined {
   const crossed = crossByeAdvancementsAcrossLinks({ tournamentRecord, drawDefinition, event });
   if (crossed.error) return crossed;
-  return settleForwardConsequences({ tournamentRecord, drawDefinition, event });
+  return settleForwardConsequences({ writeExit: plannedExitWrite, tournamentRecord, drawDefinition, event });
 }
 
 /**

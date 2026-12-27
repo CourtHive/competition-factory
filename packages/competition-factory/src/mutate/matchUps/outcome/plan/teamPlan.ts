@@ -1,8 +1,9 @@
+import { isActiveMatchUp } from '@Query/matchUp/activeMatchUp';
+import { getPositionAssignments } from '@Query/drawDefinition/positionsGetter';
 import { matchUpsOf, positionAssignmentsOf, structuresOf } from '@Helpers/drawTopology/structureMembers';
 import { removeLineUpSubstitutions } from '@Mutate/drawDefinitions/removeLineUpSubstitutions';
 import { firstClassOrExtension } from '@Helpers/extensions/firstClassOrExtension';
 import { linesHoldingResults } from '@Mutate/matchUps/score/clearDualLineResults';
-import { linesHoldResult } from '@Query/matchUp/tieMatchUpScore/linesHoldResult';
 import { ensuredDualSides } from '@Mutate/matchUps/lineUps/ensureSideLineUps';
 import { hasPositionalReceipts } from '@Helpers/drawTopology/feederReceipts';
 import { planWinnerLineUp } from '@Mutate/matchUps/lineUps/planWinnerLineUp';
@@ -937,7 +938,7 @@ export function reopenTeamAward(
   op: Extract<OutcomeOp, { op: 'setMatchUpResult' }>,
 ) {
   if (op.matchUpStatus !== TO_BE_PLAYED) return false;
-  if (linesHoldResult(target.tieMatchUps)) {
+  if (linesInPlay(target.tieMatchUps)) {
     const tally = view.reopenedTally?.(target);
     if (!tally) return false;
     op.matchUpStatus = IN_PROGRESS;
@@ -948,6 +949,55 @@ export function reopenTeamAward(
     if (sides) op.ensuredSides = sides;
   }
   return true;
+}
+
+/**
+ * A team match an exit had decided, or was waiting on, is open again with both teams still in it. The lines they have
+ * played count: it is in progress with their points, as it would be had the exit never arrived. The match the call
+ * itself names, and the one its line belongs to, have their own tally.
+ */
+export function reopenedTallyOps(
+  view: OutcomeView,
+  ops: OutcomeOp[],
+  after: { matchUps: MatchUp[]; drawDefinition: DrawDefinition },
+  own: (string | undefined)[],
+): OutcomeOp[] {
+  if (!view.isTeam && !view.line) return [];
+  const touched = new Set(ops.flatMap((op) => ('matchUpId' in op && op.matchUpId ? [op.matchUpId] : [])));
+  return [...touched].flatMap((matchUpId): OutcomeOp[] => {
+    if (own.includes(matchUpId)) return [];
+    const target = indexed(view, matchUpId);
+    const opened = after.matchUps.find((matchUp) => matchUp.matchUpId === matchUpId);
+    if (!target?.tieMatchUps || !opened || opened.winningSide || opened.matchUpStatus !== TO_BE_PLAYED) return [];
+    if (target.matchUpStatus === TO_BE_PLAYED || !linesInPlay(opened.tieMatchUps)) return [];
+    if (!sameTeams(target, opened, after.drawDefinition)) return [];
+    const tally = view.reopenedTally?.(target);
+    if (!tally) return [];
+    return [
+      {
+        op: 'setMatchUpResult',
+        matchUpId,
+        matchUpStatus: IN_PROGRESS,
+        score: tally.score,
+        dualTally: { tieFormat: tally.tieFormat, unreturned: true },
+      },
+      { op: 'stampUpdatedAt', entity: 'matchUp', id: matchUpId },
+    ];
+  });
+}
+
+/** whether the lines put an undecided team match in progress: a cancelled line or a dead rubber alone does not */
+const linesInPlay = (tieMatchUps?: MatchUp[]) => !!isActiveMatchUp({ matchUpStatus: TO_BE_PLAYED, tieMatchUps });
+
+/** whether the positions of the opened match still hold the two teams it had */
+function sameTeams(target: HydratedMatchUp, opened: MatchUp, drawDefinition: DrawDefinition) {
+  const structure = drawDefinition.structures?.find((s) => s.structureId === target.structureId);
+  const { positionAssignments } = getPositionAssignments({ drawDefinition, structure });
+  const now = (opened.drawPositions ?? []).map(
+    (position) => positionAssignments.find((seat) => seat.drawPosition === position)?.participantId,
+  );
+  const teams = (target.sides ?? []).map((side) => side.participantId);
+  return teams.length === 2 && now.length === 2 && teams.every((team) => !!team && now.includes(team));
 }
 
 /** Undo the automatic dual's side preparation without discarding either seated team's line-up. */

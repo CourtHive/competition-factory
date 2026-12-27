@@ -1,3 +1,4 @@
+import type { ExitWriter } from '@Mutate/matchUps/drawPositions/progressExitStatus';
 import { withdrawPendingCarrier } from '@Mutate/matchUps/drawPositions/withdrawPendingCarrier';
 import { carryExitOnward } from '@Mutate/matchUps/matchUpStatus/carryExitOnward';
 import { isPropagatedExit, isRecordedHere } from '@Helpers/drawTopology/sideExitProvenance';
@@ -35,6 +36,7 @@ type SettleArgs = {
   tournamentRecord?: Tournament;
   drawDefinition?: DrawDefinition;
   propagateExitStatus?: boolean;
+  writeExit?: ExitWriter;
   event?: Event;
 };
 
@@ -465,6 +467,7 @@ function owedLoser(reading: Reading, matchUp: HydratedMatchUp): Owed | undefined
         loserParticipantId,
       },
       propagateExitStatus,
+      writeExit: reading.writeExit,
       tournamentRecord: reading.tournamentRecord,
       drawDefinition,
       event: reading.event,

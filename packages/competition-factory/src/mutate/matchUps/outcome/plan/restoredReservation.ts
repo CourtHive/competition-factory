@@ -114,7 +114,7 @@ export function reservePendingSeat(working: WorkingView, original: OutcomeView, 
         const before = indexed(original, op.matchUpId);
         return before?.winningSide === op.winningSide && before.matchUpStatus !== op.matchUpStatus;
       });
-      if (relabelled) return;
+      if (relabelled && (original.isTeam || original.line || !isDoubleExit(original.existing.matchUpStatus))) return;
     }
     return advanceSeat(working, view, feed);
   }

@@ -1,8 +1,8 @@
 import { BYE, TO_BE_PLAYED } from '@Constants/matchUpStatusConstants';
+import { CLEAR_SCORE, indexed, positionsOf } from './planShared';
 import { publishedRemoval } from './dissolvedConvergence';
 import { clearedLoserByes } from './directionOps';
 import { isDoubleExit } from '@Validators/isExit';
-import { CLEAR_SCORE, indexed, positionsOf } from './planShared';
 import type { PlanArgs } from '../types';
 import type { OutcomeOp } from '../ops';
 
@@ -77,6 +77,20 @@ export function clearedMeeting(args: PlanArgs, removed: OutcomeOp[]) {
       const held = after.view.inContextDrawMatchUps?.filter(
         (m) => m.structureId === op.structureId && positionsOf(m).includes(op.drawPosition),
       );
+      if (
+        held?.length === 1 &&
+        held[0].matchUpStatus === TO_BE_PLAYED &&
+        !held[0].winningSide &&
+        !held[0].sideExitProvenance &&
+        seats.length === 1 &&
+        removed.some(
+          (step) =>
+            step.op === 'clearMatchUpBye' &&
+            step.matchUpId === held[0].matchUpId &&
+            step.drawPosition === op.drawPosition,
+        )
+      )
+        return true;
       if (held?.length !== 2) return false;
       const bye = held.find((m) => m.matchUpStatus === BYE);
       const open = held.find((m) => m.matchUpStatus === TO_BE_PLAYED);
@@ -95,7 +109,9 @@ export function clearedMeeting(args: PlanArgs, removed: OutcomeOp[]) {
   // Two BYEs can already have reserved either position in their next match.
   // Reapplying the BYE does not authorize swapping that reservation.
   const restored = new Set(byes.flatMap((op) => (op.op === 'setMatchUpBye' ? [op.matchUpId] : [])));
-  if (removed.some((op) => op.op === 'setMatchUpDrawPositions' && op.removedDrawPosition && restored.has(op.matchUpId)))
-    return;
-  return [...publishedRemoval(view, removed, byes), ...byes];
+  const changes = removed.filter(
+    (op) => op.op !== 'setMatchUpDrawPositions' || !op.removedDrawPosition || !restored.has(op.matchUpId),
+  );
+  if (changes.length !== removed.length && view.isTeam) return;
+  return [...publishedRemoval(view, changes, byes), ...byes];
 }

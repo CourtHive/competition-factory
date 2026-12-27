@@ -1,4 +1,4 @@
-import { progressExitStatus } from '@Mutate/matchUps/drawPositions/progressExitStatus';
+import { progressExitStatus, type ExitWriter } from '@Mutate/matchUps/drawPositions/progressExitStatus';
 
 // types
 import type { MatchUpStatusUnion, DrawDefinition, Tournament, MatchUp, Event } from '@Types/tournamentTypes';
@@ -24,11 +24,14 @@ export function carryExitOnward({
   propagateExitStatus,
   tournamentRecord,
   drawDefinition,
+  writeExit,
   event,
 }: {
   tournamentRecord?: Tournament;
   drawDefinition: DrawDefinition;
   propagateExitStatus?: boolean;
+  /** a position change hands the planner's; the older writer's own settling keeps its own */
+  writeExit?: ExitWriter;
   context?: CarriedExit;
   event?: Event;
 }): ResultType | undefined {
@@ -36,6 +39,7 @@ export function carryExitOnward({
   let immediateFeederId: string | undefined;
   for (let failsafe = 0; current?.loserMatchUp && failsafe < 10; failsafe += 1) {
     const progressResult = progressExitStatus({
+      write: writeExit,
       immediateFeederId,
       sourceMatchUpStatus: current.sourceMatchUpStatus,
       sourceWinningSide: current.sourceWinningSide,

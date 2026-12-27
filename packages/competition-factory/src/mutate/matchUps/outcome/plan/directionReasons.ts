@@ -410,7 +410,6 @@ export function relabelledExit(args: ExitReasonArgs): boolean | 'project' {
   // new exit there. Project the award and both of its directions.
   const { loserMatchUpStatus, loserTargetSeat, loserMatchUpRecord } = view.targets;
   if (loserMatchUpStatus === TO_BE_PLAYED) {
-    if (view.isTeam) return false;
     if (!loser.exit || !loserTargetSeat?.participantId || !loserTargetSeat.opponentHeld) return false;
     if (!loserMatchUpRecord || loserMatchUpRecord.provenance || loserMatchUpRecord.reasons) return false;
   }

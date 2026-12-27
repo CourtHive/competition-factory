@@ -301,8 +301,8 @@ function plannedExitReason(args: PlanArgs): ReturnType<typeof exitReason> {
     !request.winningSide &&
     isDoubleExit(request.matchUpStatus) &&
     !args.direction &&
-    !view.targets.loserMatchUpId &&
-    !view.targets.loserLink &&
+    ((!view.targets.loserMatchUpId && !view.targets.loserLink) ||
+      (!view.isTeam && view.targets.loserTargetSeat?.free && !view.targets.loserTargetSeat.opponentHeld)) &&
     !view.targets.byeTarget;
   return doubleExitOnly ? undefined : 'exit';
 }
@@ -875,7 +875,6 @@ function correctedByeLoser(args: PlanArgs): OutcomePlan | undefined {
   if (
     !reentersWinner(view, route, write) ||
     !heldLoser(args) ||
-    view.isTeam ||
     !view.draw.storesEdges ||
     existing.hasSideExitProvenance ||
     targets.loserMatchUpStatus !== BYE ||
@@ -1212,7 +1211,6 @@ function individualReentry(args: PlanArgs) {
     side !== view.existing.winningSide ||
     side !== write?.winningSide ||
     (write.matchUpStatus !== COMPLETED && !SINGLE_EXITS.has(write.matchUpStatus)) ||
-    view.isTeam ||
     view.line ||
     view.group ||
     view.draw.tallied ||
@@ -1224,6 +1222,20 @@ function individualReentry(args: PlanArgs) {
   )
     return;
   return side;
+}
+
+/** A team match entered again with its winner writes both teams' line-ups where they stand, as its first entry of the
+ * same winner does. */
+function withTeamsLineUps(args: PlanArgs, entered: OutcomePlan | undefined): OutcomePlan | undefined {
+  const { view, direction, drawDefinition } = args;
+  if (!entered?.ops || !view.isTeam || !drawDefinition) return entered;
+  // an exit entered again without saying whether it is carried stays carried, which these programs do not read for a team
+  const { matchUpStatus, flags, matchUpId } = args.request;
+  const undecided = flags.propagateExitStatus === undefined && !!matchUpStatus && SINGLE_EXITS.has(matchUpStatus);
+  const carries = view.inContextDrawMatchUps?.some((m) => exitCarriedFrom({ sourceMatchUpId: matchUpId, matchUp: m }));
+  if (undecided && carries) return undefined;
+  const lineUps = dualLineUpOps({ ...args, drawDefinition }, direction?.loser);
+  return lineUps ? { ...entered, ops: [...entered.ops, ...lineUps] } : undefined;
 }
 
 // A result entered on the winner's path keeps that path in place.
@@ -1259,7 +1271,7 @@ function withdrawRepeatedExit(args: PlanArgs) {
 function repeatExit(args: PlanArgs): OutcomePlan | undefined {
   const { view, request } = args;
   const repeat = view.repeatedCarry;
-  if (!repeat) return withdrawRepeatedExit(args);
+  if (!repeat) return withTeamsLineUps(args, withdrawRepeatedExit(args));
   const { score: _score, ...result } = request;
   if (!bareResultRequest(result)) return undefined;
   const shape = args.route === 'winner' ? 'direction' : 'local';
@@ -1344,6 +1356,13 @@ function replaceLoser(args: PlanArgs, prefix: OutcomeOp[], shape: 'local' | 'dir
 /** Project both paths from one entry when the local writer cannot decide a landing alone. */
 function enteredPlan(args: PlanArgs): OutcomePlan {
   const plan = planOps(args);
+  if (
+    plan.abstain === 'link' &&
+    !args.view.isTeam &&
+    args.view.targets.winnerLink &&
+    isRecordedHere(indexed(args.view, args.view.targets.winnerMatchUpId))
+  )
+    return enteredArrivals(args) ?? plan;
   if (plan.abstain !== 'exit') return plan;
   const existing = switchedExit(args) ?? pastDissolvedConvergence(args);
   if (existing) return existing;
@@ -1450,7 +1469,7 @@ function recordedWhole(args: PlanArgs, plan: OutcomePlan): OutcomePlan {
     if (complete) return complete;
   }
   if (!plan.ops && plan.abstain === 'loser') {
-    const correction = correctedByeLoser(args);
+    const correction = withTeamsLineUps(args, correctedByeLoser(args));
     if (correction) return correction;
   }
   if (!plan.ops && (plan.abstain === 'exit' || plan.abstain === 'cascade' || plan.abstain === 'provenance')) {
@@ -1471,7 +1490,7 @@ function recordedWhole(args: PlanArgs, plan: OutcomePlan): OutcomePlan {
     openSwap(args, replacedResult, relabelEffect);
   if (replaced) return replaced;
   const award = relabelledAward(args);
-  const changed = (award && firstResultProgram(args, award, 'local')) ?? standingReentry(args);
+  const changed = (award && firstResultProgram(args, award, 'local')) ?? withTeamsLineUps(args, standingReentry(args));
   if (changed) return changed;
   const recorded = args.recordWhole?.();
   if (!recorded) return plan;
@@ -1716,7 +1735,7 @@ function releasedResult(args: PlanArgs, next: NonNullable<PlanArgs['route']> = '
   const directed =
     !(args.route === 'winner' && unadvancedDoubleExit(view)) &&
     (winnerMatchUpId || loserMatchUpId || winnerLink || loserLink);
-  const brought = bothBroughtExits(view);
+  const brought = bothBroughtExits(view) || replacesOwnAward(args);
   const own = brought ? { ...view, existing: { ...view.existing, hasSideExitProvenance: false } } : view;
   const claims = directed
     ? (withdrawnClaims({ ...args, view: own, route: REMOVE_DIRECTED, write }, LINKED_CLEAR) ?? clearedDouble(args))
@@ -1829,6 +1848,37 @@ function clearedResult(args: PlanArgs): OutcomePlan | undefined {
   return restored && program([...removed, ...restored], view);
 }
 
+function replacesOwnAward({ view, route, request }: PlanArgs) {
+  return (
+    route === RESULT_TO_DOUBLE_EXIT &&
+    !view.isTeam &&
+    !view.line &&
+    !!view.draw.luckyBased &&
+    !view.targets.loserMatchUpId &&
+    !view.targets.loserLink &&
+    isRecordedHere(indexed(view, request.matchUpId))
+  );
+}
+
+function canWithdrawResult(args: PlanArgs, localAward: boolean) {
+  const { view, request } = args;
+  if (view.activeDownstream || (view.existing.hasSideExitProvenance && !localAward) || view.existing.carriedExit)
+    return false;
+  return (
+    !holdsEnteredAward(indexed(view, view.targets.loserMatchUpId)) &&
+    !needsTallyWithdrawal(args) &&
+    view.draw.storesEdges &&
+    !request.flags.enableAutoCalc
+  );
+}
+
+function canReplaceDouble(view: OutcomeView, localAward: boolean, relabel: boolean) {
+  return (
+    view.isTeam ||
+    (!view.matchUpTieId && (view.targets.winnerMatchUpId || localAward) && (view.existing.winningSide || relabel))
+  );
+}
+
 // Withdraw both placements before replacing the decision. An independent result still blocks it.
 function replacedResult(args: PlanArgs): OutcomePlan | undefined {
   const { view, route, request, drawDefinition } = args;
@@ -1836,19 +1886,13 @@ function replacedResult(args: PlanArgs): OutcomePlan | undefined {
   const { winningSide } = request;
   const relabel = route === DOUBLE_EXIT && relabelsDoubleExit(args);
   const double = route === RESULT_TO_DOUBLE_EXIT || relabel;
+  const localAward = replacesOwnAward(args);
   if (view.line || !drawDefinition || !(double || route === 'winner')) return;
-  if (
-    double &&
-    !view.isTeam &&
-    (view.matchUpTieId || !view.targets.winnerMatchUpId || (!existing.winningSide && !relabel))
-  )
-    return;
+  if (double && !canReplaceDouble(view, localAward, relabel)) return;
   if (!double && winningSide !== 1 && winningSide !== 2) return;
   if (!existing.winningSide && !isDoubleExit(existing.matchUpStatus)) return;
   if (!relabel && existing.winningSide === winningSide && !changesExit(args)) return;
-  if (view.activeDownstream || existing.hasSideExitProvenance || existing.carriedExit) return;
-  if (holdsEnteredAward(indexed(view, view.targets.loserMatchUpId))) return;
-  if (needsTallyWithdrawal(args) || !view.draw.storesEdges || request.flags.enableAutoCalc) return;
+  if (!canWithdrawResult(args, localAward)) return;
   if (drawDefinition.structures?.some((s) => matchUpsOf(s)?.some(hasPositionalReceipts))) return;
 
   const nextRoute = double ? DOUBLE_EXIT : 'winner';
@@ -1869,7 +1913,7 @@ function replacedResult(args: PlanArgs): OutcomePlan | undefined {
   let entered: OutcomePlan | undefined;
   if (double && !view.isTeam) {
     // Only the original view can tell us whether the double exit must discard a played score.
-    entered = firstDoubleExit(next, view);
+    entered = localAward ? planOps(next) : firstDoubleExit(next, view);
   } else {
     // An exit waiting in the next match is settled by this result, and its own loser link with it.
     const waiting = indexed(after.view, after.view.targets.winnerMatchUpId)?.sideExitProvenance;
@@ -2078,7 +2122,7 @@ function pendingExitPlan(args: PlanArgs): OutcomePlan {
     convertedShapeReason(args) ||
     scheduleReason(args) ||
     notesReason(request, view, args.route) ||
-    request.statusReasons?.input.submitted ||
+    (request.statusReasons?.input.submitted && view.isTeam) ||
     (request.matchUpStatus === DEFAULTED && view.draw.defaultProcessCodes);
   const ops = walled || !drawDefinition ? undefined : pendingExitOps(args, drawDefinition);
   // with exit propagation on, v1 reaches the same write through `directParticipants`, whose return carries a context
