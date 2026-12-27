@@ -1424,13 +1424,14 @@ export function planOutcome(args: PlanArgs): OutcomePlan {
 }
 
 function planResult(args: PlanArgs): OutcomePlan {
+  const asDual = args.asDual;
   const plan =
-    linkedRoundProgram(args) ??
+    (asDual ? undefined : linkedRoundProgram(args)) ??
     (args.route === RESULT_TO_DOUBLE_EXIT
       ? resultToDoubleExit(args)
       : (repeatedTeamExit(args) ?? repeatExit(args) ?? changedPath(args) ?? enteredPlan(args)));
   // The outer line owns both finishing order and whole-call recording.
-  if (args.asDual) return carriedWhole(args, plan);
+  if (asDual) return carriedWhole(args, plan);
   const ordered = plan.ops ? { ...plan, ops: withFinishingOrder(plan.ops, args.drawDefinition) } : plan;
   return wholeCarry(args, ordered);
 }
@@ -1883,7 +1884,6 @@ function linkedRoundProgram(args: PlanArgs) {
   if (
     !route ||
     !view.targets.winnerLink ||
-    args.asDual ||
     request.carries?.notes !== undefined ||
     request.carries?.schedule ||
     request.matchUpFormat
