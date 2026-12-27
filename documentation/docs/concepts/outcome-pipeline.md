@@ -274,6 +274,11 @@ two participants, with one family of exceptions and one rule inside it:
 - On a line of a TEAM matchUp, switching it off lets a line be scored before its players are named. Both teams must be
   known: a win, a retirement or a score on a line of a matchUp short of a team is refused with
   `ERR_MISSING_ASSIGNMENTS`. A walkover or default is not play, and is accepted for the team that is there.
+- **A result needs a known opponent, under any policy.** While an opponent still has to come from another matchUp, a
+  score, a win, a walkover, a default, a retirement or a double exit is refused with `ERR_MISSING_ASSIGNMENTS`. The
+  participant who is there can be out: a walkover or default awarded to the empty side goes to whoever arrives, and one
+  that names no winner opens again on the arrival. A place that nobody has been named for is not awaited: with the
+  requirement off it can be scored. Nor is an opponent who will never come, as after a double walkover.
 - **No request flag is involved.** The waiver is how a director records a walkover or default before
   the second opponent arrives, and `propagateExitStatus` has nothing to do with that ability: it decides only whether the exit is then carried into the loser's
   next matchUp. `matchUpActions` offers it as `EXIT`.

@@ -130,7 +130,7 @@ describe('automatic qualifier placement', () => {
       drawId,
     });
     expect(result.qualifierPlaced).toBeUndefined();
-    expect(result.error).toEqual(MISSING_PARTICIPANT_ID);
+    expect(result.error).toEqual(MISSING_ASSIGNMENTS);
 
     const after = drawMatchUps(drawId).find((m: any) => m.matchUpId === final.matchUpId);
     expect(after.matchUpStatus).toEqual(TO_BE_PLAYED);
