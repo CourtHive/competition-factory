@@ -8,6 +8,9 @@ import { COMPLETED, IN_PROGRESS } from '@Constants/matchUpStatusConstants';
 import { DOUBLES, SINGLES } from '@Constants/matchUpTypes';
 import { TEAM } from '@Constants/eventConstants';
 
+/** one matchUp's projection, or the value of one line in a keyed list, by matchUpId */
+const byId = (list: any[] | undefined, matchUpId: string) => list?.find((item: any) => item.matchUpId === matchUpId);
+
 const SINGLES_FORMAT = 'SET3-S:6/TB7';
 const DOUBLES_FORMAT = 'SET1-S:6/TB7';
 
@@ -89,7 +92,7 @@ describe('projectMatchUpsFinish: team matchUps on the clock', () => {
   it('projects a college dual with every singles line on court together', () => {
     const tie = withLines(teamMatchUp(), [1, 1, undefined], LIVE_SINGLES);
     const result: any = projectMatchUpsFinish({ matchUps: [tie], assumptions: { averageMinutes: 110 } });
-    const projection = result.projections[tie.matchUpId];
+    const projection = byId(result.projections, tie.matchUpId);
     expect(projection.basis).toEqual('tie');
     expect(projection.tie.valueGoal).toEqual(4);
     expect(projection.tie.banked).toEqual([1, 0]);
@@ -97,7 +100,7 @@ describe('projectMatchUpsFinish: team matchUps on the clock', () => {
     const singlesIds = tie.tieMatchUps
       .filter((line: any) => line.collectionId === 'singles')
       .map((l: any) => l.matchUpId);
-    const slowest = Math.max(...singlesIds.map((id: string) => projection.tie.lines[id].expectedMinutesLeft));
+    const slowest = Math.max(...singlesIds.map((id: string) => byId(projection.tie.lines, id).expectedMinutesLeft));
     expect(projection.expectedMinutesLeft).toBeGreaterThan(0);
     // the tie is decided before its slowest line ends
     expect(projection.expectedMinutesLeft).toBeLessThan(slowest);
@@ -112,29 +115,29 @@ describe('projectMatchUpsFinish: team matchUps on the clock', () => {
     // the doubles point is decided, so the third doubles line can no longer change the tie
     const openDoubles = tie.tieMatchUps.find((line: any) => line.collectionId === 'doubles' && !line.winningSide);
     expect(projection.tie.deadMatchUpIds).toEqual([openDoubles.matchUpId]);
-    const deciding: number[] = Object.values(projection.tie.decidingProbability);
+    const deciding: number[] = projection.tie.decidingProbability.map(({ probability }: any) => probability);
     const total = deciding.reduce((a, b) => a + b, 0);
     expect(total).toBeGreaterThan(0.9);
     expect(total).toBeLessThan(1.1);
-    expect(projection.tie.decidingProbability[openDoubles.matchUpId]).toBeUndefined();
+    expect(byId(projection.tie.decidingProbability, openDoubles.matchUpId)?.probability).toBeUndefined();
   });
 
   it('values a doubles collection still in play by the side that wins most of it', () => {
     const tie = withLines(teamMatchUp(), [1, undefined, undefined], [1, 1, 2, 2, '', '']);
     const result: any = projectMatchUpsFinish({ matchUps: [tie] });
-    const projection = result.projections[tie.matchUpId];
+    const projection = byId(result.projections, tie.matchUpId);
     expect(projection.tie.banked).toEqual([2, 2]);
     expect(projection.tie.deadMatchUpIds).toEqual([]);
     const doublesIds = tie.tieMatchUps
       .filter((line: any) => line.collectionId === 'doubles' && !line.winningSide)
       .map((line: any) => line.matchUpId);
-    for (const id of doublesIds) expect(projection.tie.decidingProbability[id]).toBeGreaterThan(0);
+    for (const id of doublesIds) expect(byId(projection.tie.decidingProbability, id)?.probability).toBeGreaterThan(0);
   });
 
   it('marks every line still to play as dead once a side has clinched', () => {
     const tie = withLines(teamMatchUp(), [1, 1, undefined], [1, 1, 1, '6-3 2-1', '', '']);
     const result: any = projectMatchUpsFinish({ matchUps: [tie] });
-    const projection = result.projections[tie.matchUpId];
+    const projection = byId(result.projections, tie.matchUpId);
     expect(projection.expectedMinutesLeft).toEqual(0);
     expect(projection.winProbability).toEqual([1, 0]);
     expect(projection.tie.deadMatchUpIds.length).toEqual(4);
@@ -145,8 +148,8 @@ describe('projectMatchUpsFinish: team matchUps on the clock', () => {
     const goal = withLines(teamMatchUp(), [1, 1, undefined], LIVE_SINGLES);
     const aggregate = withLines(teamMatchUp(true), [1, 1, undefined], LIVE_SINGLES);
     const result: any = projectMatchUpsFinish({ matchUps: [goal, aggregate] });
-    const byGoal = result.projections[goal.matchUpId];
-    const byTotal = result.projections[aggregate.matchUpId];
+    const byGoal = byId(result.projections, goal.matchUpId);
+    const byTotal = byId(result.projections, aggregate.matchUpId);
     expect(byTotal.tie.aggregateValue).toEqual(true);
     expect(byTotal.tie.valueGoal).toBeUndefined();
     expect(byTotal.expectedMinutesLeft).toBeGreaterThan(byGoal.expectedMinutesLeft);
@@ -163,8 +166,8 @@ describe('projectMatchUpsFinish: team matchUps on the clock', () => {
       })),
     };
     const result: any = projectMatchUpsFinish({ matchUps: [tie, { ...later, matchUpId: 'later' }], now });
-    const atOnce = result.projections[tie.matchUpId];
-    const delayed = result.projections.later;
+    const atOnce = byId(result.projections, tie.matchUpId);
+    const delayed = byId(result.projections, 'later');
     expect(delayed.expectedMinutesLeft - atOnce.expectedMinutesLeft).toBeCloseTo(30, 0);
     expect(Date.parse(delayed.expectedEnd)).toBeGreaterThan(Date.parse(atOnce.expectedEnd));
     expect(result.order[0]).toEqual(tie.matchUpId);
@@ -173,7 +176,7 @@ describe('projectMatchUpsFinish: team matchUps on the clock', () => {
   it('falls back to the average for a team matchUp with no tieFormat', () => {
     const tie = { ...teamMatchUp(), tieFormat: undefined };
     const result: any = projectMatchUpsFinish({ matchUps: [tie] });
-    expect(result.projections[tie.matchUpId].basis).toEqual('average');
+    expect(byId(result.projections, tie.matchUpId).basis).toEqual('average');
   });
 
   it('is deterministic', () => {

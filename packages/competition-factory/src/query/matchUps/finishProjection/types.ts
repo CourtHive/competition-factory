@@ -1,5 +1,32 @@
-import type { Tournament } from '@Types/tournamentTypes';
-import type { HydratedMatchUp } from '@Types/hydrated';
+import type { HydratedMatchUpSchedule, MatchUp, Tournament } from '@Types/tournamentTypes';
+import type { ErrorType } from '@Constants/errorConditionConstants';
+
+/** the schedule fields a projection reads */
+export type FinishProjectionSchedule = Pick<
+  HydratedMatchUpSchedule,
+  'averageMinutes' | 'courtId' | 'courtOrder' | 'isoDateString' | 'milliseconds' | 'startTime'
+>;
+
+/**
+ * The matchUp fields a projection reads. A hydrated matchUp (or a raw one) satisfies it; nothing else on the matchUp
+ * is read.
+ */
+export type FinishProjectionMatchUp = Pick<
+  MatchUp,
+  | 'collectionId'
+  | 'collectionPosition'
+  | 'matchUpFormat'
+  | 'matchUpId'
+  | 'matchUpStatus'
+  | 'matchUpType'
+  | 'score'
+  | 'tieFormat'
+  | 'winningSide'
+> & {
+  eventId?: string;
+  schedule?: FinishProjectionSchedule;
+  tieMatchUps?: FinishProjectionMatchUp[];
+};
 
 /** what an estimate came from */
 export type ProjectionBasis = 'points' | 'games' | 'clock' | 'average' | 'tie';
@@ -18,12 +45,12 @@ export type TieProjection = {
   banked: [number, number];
   /** the chance the tie is decided by each point in time, in minutes from now, every five minutes */
   decidedBy: { minutes: number; probability: number }[];
-  /** for each line still to finish, the chance its result is the one that decides the tie */
-  decidingProbability: Record<string, number>;
+  /** for each line still to finish, the chance its result is the one that decides the tie, sorted by matchUpId */
+  decidingProbability: { matchUpId: string; probability: number }[];
   /** lines still to be played whose result can no longer change the tie */
   deadMatchUpIds: string[];
-  /** the projection of each line still to finish */
-  lines: Record<string, MatchUpFinishProjection>;
+  /** the projection of each line still to finish, sorted by matchUpId */
+  lines: MatchUpFinishProjection[];
 };
 
 export type MatchUpFinishProjection = {
@@ -49,7 +76,7 @@ export type MatchUpFinishProjection = {
 };
 
 export type ProjectMatchUpsFinishArgs = {
-  matchUps: HydratedMatchUp[];
+  matchUps: FinishProjectionMatchUp[];
   /** the moment to project from: an ISO string or epoch milliseconds */
   now?: string | number;
   assumptions?: FinishAssumptions;
@@ -63,5 +90,14 @@ export type ByWinner = { p: number; mean: number; sd: number }[];
 export type ProjectOptions = {
   s: number;
   now?: number;
-  averageMinutes: (matchUp: HydratedMatchUp) => number;
+  averageMinutes: (matchUp: FinishProjectionMatchUp) => number;
+};
+
+export type ProjectMatchUpsFinishResult = {
+  success?: boolean;
+  error?: ErrorType;
+  /** each matchUp still to finish, in the order they are expected to end */
+  projections?: MatchUpFinishProjection[];
+  /** the same matchUpIds, in the same order */
+  order?: string[];
 };

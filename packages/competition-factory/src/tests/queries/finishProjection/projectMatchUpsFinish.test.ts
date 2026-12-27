@@ -8,6 +8,9 @@ import { INVALID_VALUES } from '@Constants/errorConditionConstants';
 import { COMPLETED } from '@Constants/matchUpStatusConstants';
 import { SINGLES } from '@Constants/matchUpTypes';
 
+/** one matchUp's projection, or the value of one line in a keyed list, by matchUpId */
+const byId = (list: any[] | undefined, matchUpId: string) => list?.find((item: any) => item.matchUpId === matchUpId);
+
 const STANDARD = 'SET3-S:6/TB7';
 const MATCH_TIEBREAK = 'SET3-S:6/TB7-F:TB10';
 
@@ -35,7 +38,7 @@ function project(matchUpFormat: string, scoreStrings: string[], averageMinutes =
   const matchUps = scored(matchUpFormat, scoreStrings);
   const result: any = projectMatchUpsFinish({ matchUps, assumptions: { averageMinutes } });
   expect(result.success).toEqual(true);
-  return matchUps.map((matchUp) => result.projections[matchUp.matchUpId]);
+  return matchUps.map((matchUp) => byId(result.projections, matchUp.matchUpId));
 }
 
 describe('projectMatchUpsFinish: one match', () => {
@@ -104,10 +107,10 @@ describe('projectMatchUpsFinish: one match', () => {
   it('uses the point score when one is recorded', () => {
     const [matchUp] = scored(STANDARD, ['6-3 5-2']);
     let result: any = projectMatchUpsFinish({ matchUps: [matchUp] });
-    const games = result.projections[matchUp.matchUpId];
+    const games = byId(result.projections, matchUp.matchUpId);
     const withPoints = { ...matchUp, score: { ...matchUp.score, side1PointScore: '40', side2PointScore: '0' } };
     result = projectMatchUpsFinish({ matchUps: [withPoints] });
-    const points = result.projections[matchUp.matchUpId];
+    const points = byId(result.projections, matchUp.matchUpId);
     expect(points.basis).toEqual('points');
     expect(points.minPointsLeft).toEqual(1);
     expect(points.expectedPointsLeft).toBeLessThan(games.expectedPointsLeft);
@@ -119,7 +122,7 @@ describe('projectMatchUpsFinish: one match', () => {
     const set = { ...matchUp.score.sets[1], side1TiebreakScore: 6, side2TiebreakScore: 2, winningSide: undefined };
     const inTiebreak = { ...matchUp, score: { sets: [matchUp.score.sets[0], set] } };
     const result: any = projectMatchUpsFinish({ matchUps: [inTiebreak] });
-    const projection = result.projections[matchUp.matchUpId];
+    const projection = byId(result.projections, matchUp.matchUpId);
     expect(projection.minPointsLeft).toEqual(1);
     expect(projection.winProbability[0]).toBeGreaterThan(0.9);
   });
@@ -154,14 +157,14 @@ describe('projectMatchUpsFinish: one match', () => {
     const now = Date.parse('2026-12-26T15:00:00Z');
     const slow = { ...matchUp, schedule: { ...matchUp.schedule, startTime: '2026-12-26T13:30:00Z' } };
     let result: any = projectMatchUpsFinish({ matchUps: [matchUp], now });
-    const policyPace = result.projections[matchUp.matchUpId];
+    const policyPace = byId(result.projections, matchUp.matchUpId);
     result = projectMatchUpsFinish({ matchUps: [slow], now: '2026-12-26T15:00:00Z' });
-    const ownPace = result.projections[matchUp.matchUpId];
+    const ownPace = byId(result.projections, matchUp.matchUpId);
     expect(ownPace.expectedMinutesLeft).toBeGreaterThan(policyPace.expectedMinutesLeft);
     expect(Date.parse(ownPace.expectedEnd)).toBeCloseTo(now + ownPace.expectedMinutesLeft * 60000, -3);
     const measured = { ...matchUp, schedule: { ...matchUp.schedule, milliseconds: 90 * 60000 } };
     result = projectMatchUpsFinish({ matchUps: [measured] });
-    expect(result.projections[matchUp.matchUpId].expectedMinutesLeft).toEqual(ownPace.expectedMinutesLeft);
+    expect(byId(result.projections, matchUp.matchUpId).expectedMinutesLeft).toEqual(ownPace.expectedMinutesLeft);
   });
 
   it('orders by expected end, leaves out finished matchUps, and is deterministic', () => {
@@ -170,8 +173,10 @@ describe('projectMatchUpsFinish: one match', () => {
     const first: any = projectMatchUpsFinish({ matchUps: [...matchUps, done] });
     const second: any = projectMatchUpsFinish({ matchUps: [...matchUps, done] });
     expect(first).toEqual(second);
-    expect(first.projections.done).toBeUndefined();
+    expect(byId(first.projections, 'done')).toBeUndefined();
     expect(first.order).toEqual([1, 3, 0, 2].map((index) => matchUps[index].matchUpId));
+    // the projections come in the same order
+    expect(first.projections.map(({ matchUpId }: any) => matchUpId)).toEqual(first.order);
   });
 
   it('is an engine method that resolves the average from the record', () => {
@@ -181,7 +186,7 @@ describe('projectMatchUpsFinish: one match', () => {
       matchUps: [{ ...matchUp, matchUpFormat: STANDARD, score: scoreOf(STANDARD, '6-3') }],
     });
     expect(result.success).toEqual(true);
-    expect(result.projections[matchUp.matchUpId].expectedMinutesLeft).toBeGreaterThan(0);
+    expect(byId(result.projections, matchUp.matchUpId).expectedMinutesLeft).toBeGreaterThan(0);
   });
 
   it('refuses what it cannot project from', () => {
@@ -198,7 +203,9 @@ describe('projectMatchUpsFinish: one match', () => {
     const even: any = projectMatchUpsFinish({ matchUps, assumptions: { serverPointWin: 0.5 } });
     const strong: any = projectMatchUpsFinish({ matchUps, assumptions: { serverPointWin: 0.7 } });
     const id = matchUps[0].matchUpId;
-    expect(strong.projections[id].expectedPointsLeft).toBeGreaterThan(even.projections[id].expectedPointsLeft);
+    expect(byId(strong.projections, id).expectedPointsLeft).toBeGreaterThan(
+      byId(even.projections, id).expectedPointsLeft,
+    );
   });
 });
 
@@ -209,15 +216,15 @@ describe('projectMatchUpsFinish: inputs at the edges', () => {
       (matchUp: any) => ({ ...matchUp, eventId: tournamentRecord.events![0].eventId, matchUpFormat: STANDARD }),
     );
     let result: any = projectMatchUpsFinish({ matchUps: [first, second], tournamentRecord });
-    expect(result.projections[first.matchUpId].expectedMinutesLeft).toBeGreaterThan(0);
-    expect(result.projections[second.matchUpId].expectedMinutesLeft).toEqual(
-      result.projections[first.matchUpId].expectedMinutesLeft,
+    expect(byId(result.projections, first.matchUpId).expectedMinutesLeft).toBeGreaterThan(0);
+    expect(byId(result.projections, second.matchUpId).expectedMinutesLeft).toEqual(
+      byId(result.projections, first.matchUpId).expectedMinutesLeft,
     );
     const unformatted = { ...first, matchUpFormat: undefined };
     result = projectMatchUpsFinish({ matchUps: [unformatted], tournamentRecord });
-    expect(result.projections[first.matchUpId]).toMatchObject({ basis: 'average', expectedMinutesLeft: 90 });
+    expect(byId(result.projections, first.matchUpId)).toMatchObject({ basis: 'average', expectedMinutesLeft: 90 });
     result = projectMatchUpsFinish({ matchUps: [first], now: 'not a time' });
-    expect(result.projections[first.matchUpId].expectedEnd).toBeUndefined();
+    expect(byId(result.projections, first.matchUpId).expectedEnd).toBeUndefined();
   });
 
   it('reads numeric and unreadable point scores', () => {
@@ -227,13 +234,13 @@ describe('projectMatchUpsFinish: inputs at the edges', () => {
       score: { ...matchUp.score, side1PointScore, side2PointScore },
     });
     let result: any = projectMatchUpsFinish({ matchUps: [withScore(3, 1)] });
-    expect(result.projections[matchUp.matchUpId].basis).toEqual('points');
+    expect(byId(result.projections, matchUp.matchUpId).basis).toEqual('points');
     result = projectMatchUpsFinish({ matchUps: [withScore('x', '15')] });
-    expect(result.projections[matchUp.matchUpId].basis).toEqual('games');
+    expect(byId(result.projections, matchUp.matchUpId).basis).toEqual('games');
     result = projectMatchUpsFinish({ matchUps: [withScore('', '15')] });
-    expect(result.projections[matchUp.matchUpId].basis).toEqual('games');
+    expect(byId(result.projections, matchUp.matchUpId).basis).toEqual('games');
     result = projectMatchUpsFinish({ matchUps: [withScore('A', '40')] });
-    expect(result.projections[matchUp.matchUpId].minPointsLeft).toEqual(1);
+    expect(byId(result.projections, matchUp.matchUpId).minPointsLeft).toEqual(1);
   });
 
   it('ends an exactly-N match on its last set, level or not, and an aggregate one with no winner', () => {
@@ -247,18 +254,18 @@ describe('projectMatchUpsFinish: inputs at the edges', () => {
     const [base] = singlesMatchUps();
     const exactlyTwo = { ...base, matchUpFormat: 'SET2X-S:6/TB7', score: level };
     let result: any = projectMatchUpsFinish({ matchUps: [exactlyTwo] });
-    expect(result.projections[base.matchUpId]).toMatchObject({ expectedPointsLeft: 0, endsThisSet: 1 });
-    expect(result.projections[base.matchUpId].winProbability).toEqual([0, 0]);
+    expect(byId(result.projections, base.matchUpId)).toMatchObject({ expectedPointsLeft: 0, endsThisSet: 1 });
+    expect(byId(result.projections, base.matchUpId).winProbability).toEqual([0, 0]);
     const aggregate = { ...base, matchUpFormat: 'SET3XA-S:T10' };
     result = projectMatchUpsFinish({ matchUps: [aggregate] });
-    expect(result.projections[base.matchUpId].basis).toEqual('clock');
+    expect(byId(result.projections, base.matchUpId).basis).toEqual('clock');
     const outsScored = {
       ...base,
       matchUpFormat: 'SET1-S:O3',
       score: { sets: [{ setNumber: 1, side1Score: 2, side2Score: 1 }] },
     };
     result = projectMatchUpsFinish({ matchUps: [outsScored] });
-    expect(result.projections[base.matchUpId].basis).toEqual('average');
+    expect(byId(result.projections, base.matchUpId).basis).toEqual('average');
   });
 
   it('breaks an equal expectation by court, then row, then matchUpId', () => {

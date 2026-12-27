@@ -3,26 +3,22 @@ import { isComplete, projectSingle } from './projectMatchUp';
 import { projectTie } from './projectTie';
 
 // constants and types
-import type { MatchUpFinishProjection, ProjectMatchUpsFinishArgs, ProjectOptions } from './types';
-import { INVALID_VALUES, type ErrorType } from '@Constants/errorConditionConstants';
+import type {
+  FinishProjectionMatchUp,
+  MatchUpFinishProjection,
+  ProjectMatchUpsFinishArgs,
+  ProjectMatchUpsFinishResult,
+  ProjectOptions,
+} from './types';
+import { INVALID_VALUES } from '@Constants/errorConditionConstants';
 import type { EventTypeUnion } from '@Types/tournamentTypes';
-import type { HydratedMatchUp } from '@Types/hydrated';
 import { SUCCESS } from '@Constants/resultConstants';
 import { TEAM } from '@Constants/matchUpTypes';
 
-/** the chance a player wins a point on their own serve: a hold of about 0.78 (CA, 2026-12-26) */
+/** the chance a player wins a point on their own serve: a hold of about 0.78 */
 export const DEFAULT_SERVER_POINT_WIN = 0.62;
 /** the factory's default average, used when neither the matchUp nor a timing policy gives one */
 const DEFAULT_AVERAGE_MINUTES = 90;
-
-export type ProjectMatchUpsFinishResult = {
-  success?: boolean;
-  error?: ErrorType;
-  /** each matchUp still to finish, by matchUpId */
-  projections?: Record<string, MatchUpFinishProjection>;
-  /** the matchUpIds still to finish, in the order they are expected to end */
-  order?: string[];
-};
 
 function nowOf(now: string | number | undefined): number | undefined {
   if (now === undefined) return undefined;
@@ -34,7 +30,7 @@ function nowOf(now: string | number | undefined): number | undefined {
 function averageMinutesResolver(args: ProjectMatchUpsFinishArgs) {
   const fixed = args.assumptions?.averageMinutes;
   const cache = new Map<string, number>();
-  return (matchUp: HydratedMatchUp): number => {
+  return (matchUp: FinishProjectionMatchUp): number => {
     if (typeof fixed === 'number' && fixed > 0) return fixed;
     const scheduled = matchUp.schedule?.averageMinutes;
     if (typeof scheduled === 'number' && scheduled > 0) return scheduled;
@@ -57,7 +53,11 @@ function averageMinutesResolver(args: ProjectMatchUpsFinishArgs) {
   };
 }
 
-function compare(a: HydratedMatchUp, b: HydratedMatchUp, projections: Record<string, MatchUpFinishProjection>): number {
+function compare(
+  a: FinishProjectionMatchUp,
+  b: FinishProjectionMatchUp,
+  projections: Record<string, MatchUpFinishProjection>,
+): number {
   const x = projections[a.matchUpId];
   const y = projections[b.matchUpId];
   return (
@@ -89,5 +89,5 @@ export function projectMatchUpsFinish(args: ProjectMatchUpsFinishArgs): ProjectM
     projections[matchUp.matchUpId] = tie ?? projectSingle(matchUp, options).projection;
   }
   const order = [...open].sort((a, b) => compare(a, b, projections)).map((matchUp) => matchUp.matchUpId);
-  return { ...SUCCESS, projections, order };
+  return { ...SUCCESS, projections: order.map((matchUpId) => projections[matchUpId]), order };
 }

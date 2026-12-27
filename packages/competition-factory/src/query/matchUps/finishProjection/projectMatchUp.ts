@@ -6,8 +6,7 @@ import { parse } from '@Helpers/matchUpFormatCode/parse';
 import { readScorePosition } from './scorePosition';
 
 // types
-import type { ByWinner, MatchUpFinishProjection, ProjectOptions } from './types';
-import type { HydratedMatchUp } from '@Types/hydrated';
+import type { ByWinner, FinishProjectionMatchUp, MatchUpFinishProjection, ProjectOptions } from './types';
 
 /** the spread that holds about 80% of a normal distribution: 1.2816 standard deviations each side */
 const Z80 = 1.2816;
@@ -17,11 +16,11 @@ const PACE_WEIGHT = 40;
 const round = (value: number) => Math.round(value * 100) / 100;
 
 /** a matchUp with a winner, or a status that ends it */
-export const isComplete = (matchUp: HydratedMatchUp) =>
+export const isComplete = (matchUp: FinishProjectionMatchUp) =>
   !!matchUp.winningSide || (!!matchUp.matchUpStatus && completedMatchUpStatuses.includes(matchUp.matchUpStatus));
 
 /** minutes played: the schedule's measured time, else the time since the start */
-export function elapsedMinutes(matchUp: HydratedMatchUp, now?: number): number {
+export function elapsedMinutes(matchUp: FinishProjectionMatchUp, now?: number): number {
   const milliseconds = matchUp.schedule?.milliseconds;
   if (typeof milliseconds === 'number' && milliseconds > 0) return milliseconds / 60000;
   const start = matchUp.schedule?.startTime ? Date.parse(matchUp.schedule.startTime) : NaN;
@@ -37,7 +36,7 @@ function rangeOf(mean: number, sd: number, floor: number): [number, number] {
 }
 
 /** a format the point model does not cover: the elapsed time against the format's average */
-function averageProjection(matchUp: HydratedMatchUp, options: ProjectOptions): MatchUpFinishProjection {
+function averageProjection(matchUp: FinishProjectionMatchUp, options: ProjectOptions): MatchUpFinishProjection {
   const averageMinutes = options.averageMinutes(matchUp);
   const elapsed = elapsedMinutes(matchUp, options.now);
   const left = Math.max(0, averageMinutes - elapsed);
@@ -52,7 +51,11 @@ function averageProjection(matchUp: HydratedMatchUp, options: ProjectOptions): M
 }
 
 /** timed segments: the clock decides; the segments still to play plus what is left of the one in play */
-function clockProjection(matchUp: HydratedMatchUp, match: MatchRule, options: ProjectOptions): MatchUpFinishProjection {
+function clockProjection(
+  matchUp: FinishProjectionMatchUp,
+  match: MatchRule,
+  options: ProjectOptions,
+): MatchUpFinishProjection {
   const parsed = parse(match.code);
   const minutes = parsed?.setFormat?.minutes ?? options.averageMinutes(matchUp) / Math.max(1, match.n);
   const finalMinutes = parsed?.finalSetFormat?.minutes ?? minutes;
@@ -88,7 +91,7 @@ function endsThisSet(match: MatchRule, setsWon: [number, number], setOutcomes: O
 }
 
 /** the point model applied to a matchUp's score */
-function modelled(matchUp: HydratedMatchUp, match: MatchRule, options: ProjectOptions): Modelled {
+function modelled(matchUp: FinishProjectionMatchUp, match: MatchRule, options: ProjectOptions): Modelled {
   const context: ModelContext = { s: options.s };
   const play = matchPlay(match, context);
   const reading = readScorePosition(match, matchUp.score, context);
@@ -133,7 +136,7 @@ function modelled(matchUp: HydratedMatchUp, match: MatchRule, options: ProjectOp
 }
 
 /** one matchUp's projection, with its remaining minutes by winner for a tie that holds it */
-export function projectSingle(matchUp: HydratedMatchUp, options: ProjectOptions): Modelled {
+export function projectSingle(matchUp: FinishProjectionMatchUp, options: ProjectOptions): Modelled {
   const match = resolveFormat(matchUp.matchUpFormat);
   const even = (projection: MatchUpFinishProjection): Modelled => {
     const sd = (projection.range[1] - projection.range[0]) / (2 * Z80);

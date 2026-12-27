@@ -2,9 +2,14 @@ import { elapsedMinutes, isComplete, projectSingle } from './projectMatchUp';
 import { resolveFormat } from '@Helpers/matchUpFormatCode/matchRule';
 
 // types
-import type { ByWinner, MatchUpFinishProjection, ProjectOptions, TieProjection } from './types';
+import type {
+  ByWinner,
+  FinishProjectionMatchUp,
+  MatchUpFinishProjection,
+  ProjectOptions,
+  TieProjection,
+} from './types';
 import type { CollectionDefinition, TieFormat } from '@Types/tournamentTypes';
-import type { HydratedMatchUp } from '@Types/hydrated';
 
 /**
  * A tie (a dual or team matchUp) on a clock. Its lines can run at the same time, and often do: every singles line of
@@ -176,13 +181,13 @@ function lineValue(definition: CollectionDefinition | undefined, position?: numb
 }
 
 /** sets each side has won in a line, from its stored sets */
-function setsWonOf(matchUp: HydratedMatchUp): Pair {
+function setsWonOf(matchUp: FinishProjectionMatchUp): Pair {
   const won: Pair = [0, 0];
   for (const set of matchUp.score?.sets ?? []) if (set.winningSide) won[set.winningSide - 1] += 1;
   return won;
 }
 
-function gamesWonOf(matchUp: HydratedMatchUp): Pair {
+function gamesWonOf(matchUp: FinishProjectionMatchUp): Pair {
   const won: Pair = [0, 0];
   for (const set of matchUp.score?.sets ?? []) {
     won[0] += set.side1Score ?? 0;
@@ -192,7 +197,7 @@ function gamesWonOf(matchUp: HydratedMatchUp): Pair {
 }
 
 /** what a line holds now and what it adds when it finishes, for a matchUp, set or score value */
-function lineValues(definition: CollectionDefinition | undefined, line: HydratedMatchUp, setsToWin: number) {
+function lineValues(definition: CollectionDefinition | undefined, line: FinishProjectionMatchUp, setsToWin: number) {
   const banked: Pair = [0, 0];
   const value = lineValue(definition, line.collectionPosition);
   const setValue = definition?.setValue ?? 0;
@@ -215,7 +220,7 @@ function lineValues(definition: CollectionDefinition | undefined, line: Hydrated
 
 const setsToWinOf = (matchUpFormat?: string) => resolveFormat(matchUpFormat)?.setsToWin ?? 1;
 
-function startOffset(line: HydratedMatchUp, now?: number): number {
+function startOffset(line: FinishProjectionMatchUp, now?: number): number {
   if (now === undefined || line.score?.sets?.length) return 0;
   const start = line.schedule?.isoDateString ? Date.parse(line.schedule.isoDateString) : NaN;
   return Number.isNaN(start) || start <= now ? 0 : (start - now) / 60000;
@@ -223,7 +228,7 @@ function startOffset(line: HydratedMatchUp, now?: number): number {
 
 type Assembled = { tie: TieState; lines: Record<string, MatchUpFinishProjection>; decidedIds: string[] };
 
-function assemble(matchUp: HydratedMatchUp, tieFormat: TieFormat, options: ProjectOptions): Assembled {
+function assemble(matchUp: FinishProjectionMatchUp, tieFormat: TieFormat, options: ProjectOptions): Assembled {
   const banked: Pair = [0, 0];
   const lines: Record<string, MatchUpFinishProjection> = {};
   const groups = new Map<string, Unit>();
@@ -325,7 +330,7 @@ function decidingProbability(tie: TieState, horizon: number): Record<string, num
   return result;
 }
 
-const finished = (matchUp: HydratedMatchUp, tie: TieState): MatchUpFinishProjection => ({
+const finished = (matchUp: FinishProjectionMatchUp, tie: TieState): MatchUpFinishProjection => ({
   matchUpId: matchUp.matchUpId,
   basis: 'tie',
   expectedMinutesLeft: 0,
@@ -335,8 +340,11 @@ const finished = (matchUp: HydratedMatchUp, tie: TieState): MatchUpFinishProject
 });
 
 /** a tie's projection, or undefined when it has no tieFormat to read values from */
-export function projectTie(matchUp: HydratedMatchUp, options: ProjectOptions): MatchUpFinishProjection | undefined {
-  const { tieFormat } = matchUp as HydratedMatchUp & { tieFormat?: TieFormat };
+export function projectTie(
+  matchUp: FinishProjectionMatchUp,
+  options: ProjectOptions,
+): MatchUpFinishProjection | undefined {
+  const { tieFormat } = matchUp;
   if (!tieFormat?.collectionDefinitions?.length) return undefined;
   const { tie, lines, decidedIds } = assemble(matchUp, tieFormat, options);
   const openIds = Object.keys(lines).sort();
@@ -346,9 +354,11 @@ export function projectTie(matchUp: HydratedMatchUp, options: ProjectOptions): M
     ...(tie.aggregate ? { aggregateValue: true } : {}),
     banked: [round(tie.banked[0]), round(tie.banked[1])],
     decidedBy,
-    decidingProbability: deciding,
+    decidingProbability: Object.keys(deciding)
+      .sort()
+      .map((matchUpId) => ({ matchUpId, probability: deciding[matchUpId] })),
     deadMatchUpIds: clinched ? openIds : [...decidedIds].sort(),
-    lines,
+    lines: openIds.map((matchUpId) => lines[matchUpId]),
   });
   if (clinched || !tie.units.length)
     return { ...finished(matchUp, tie), tie: tieDetails([{ minutes: 0, probability: 1 }], {}) };

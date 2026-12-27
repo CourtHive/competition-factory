@@ -81,9 +81,9 @@ The tie's projection has `basis: 'tie'`, and `tie` holds:
 | --------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
 | `banked`              | The value each side holds now                                                                                                |
 | `decidedBy`           | The chance the tie is decided by each point in time, every five minutes                                                      |
-| `decidingProbability` | For each line still to finish, the chance its result is the one that decides the tie                                         |
+| `decidingProbability` | `{ matchUpId, probability }` for each line still to finish: the chance its result decides the tie                            |
 | `deadMatchUpIds`      | Lines still to be played whose result can no longer change the tie. They are still projected, since a tie may play them out. |
-| `lines`               | Each open line's own projection                                                                                              |
+| `lines`               | Each open line's own projection, sorted by matchUpId                                                                         |
 
 `expectedMinutesLeft` is the expected time until the tie is decided, and `range` holds the 10th and 90th percentiles of that time.
 
@@ -100,4 +100,6 @@ The tie's projection has `basis: 'tie'`, and `tie` holds:
 | `winProbability`                         | Each side's chance of winning                             |
 | `expectedEnd`                            | An ISO time, when `now` is given                          |
 
-`order` lists the matchUpIds by expected minutes left. Ties fall to the fewest points left, then to the court, then the court row, then the matchUpId.
+`projections` is a list in the order the matchUps are expected to finish, and `order` holds their matchUpIds in the same order. The order is by expected minutes left. Ties fall to the fewest points left, then to the court, then the court row, then the matchUpId.
+
+`matchUps` may be hydrated or raw. A projection reads only `matchUpId`, `matchUpFormat`, `score`, `schedule` (start time, duration, average minutes, scheduled time, court and court row), `winningSide`, `matchUpStatus`, `matchUpType`, `eventId`, and for a team matchUp its `tieFormat` and `tieMatchUps` (with their `collectionId` and `collectionPosition`).
