@@ -342,7 +342,9 @@ function dualCallFor(route: Route | undefined, args: BuildViewArgs, view: Outcom
   // The last line can end level and still complete a dual that its total decides.
   const levels = !!line?.projectedWinningSide && !replacing && (route === REMOVE_DIRECTED || route === APPLY_VALUES);
   if (levels) return decidedDualCall(args, view);
-  if ((route === 'winner' && decided) || (replacing && (route === REMOVE_DIRECTED || route === CLEAR_SCORE)))
+  // Lines played in a match entered as a walkover replace it, also where the winner has played on.
+  const replays = !!line?.relabelsDualExit && route === APPLY_VALUES;
+  if ((route === 'winner' && decided) || replays || (replacing && (route === REMOVE_DIRECTED || route === CLEAR_SCORE)))
     return decidedDualCall(args, view);
   // The double exit a line already has changes nothing when it is entered again.
   const { matchUpStatus } = args.request;
