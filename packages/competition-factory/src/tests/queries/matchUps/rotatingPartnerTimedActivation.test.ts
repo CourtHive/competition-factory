@@ -1,10 +1,11 @@
+import { matchUpsOf, positionAssignmentsOf } from '@Helpers/drawTopology/structureMembers';
 import { setSubscriptions, deleteNotices, getPayloads } from '@Global/state/globalState';
-import { ScoringEngine } from '@Scoring/engine/ScoringEngine';
 import { settlementOutcome } from '@Validators/rotatingPartnerSettlement';
+import * as recording from '@Mutate/matchUps/outcome/plan/recordedCall';
 import { isCompetitionProfile } from '@Validators/competitionProfile';
-import { matchUpsOf } from '@Helpers/drawTopology/structureMembers';
+import { ScoringEngine } from '@Scoring/engine/ScoringEngine';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import schema from '@Global/schema/tournament.schema.json';
-import { afterEach, describe, expect, it } from 'vitest';
 import tournamentEngine from '@Engines/syncEngine';
 import addFormats from 'ajv-formats';
 import Ajv from 'ajv';
@@ -420,6 +421,29 @@ it.each(['minutes', 'format', 'both'] as const)(
     }
   },
 );
+
+it.each(['AMERICANO', 'MEXICANO'] as const)('builds the first %s roster and tally in the score plan', (format) => {
+  setup(format);
+  generate();
+  const roster = () => positionAssignmentsOf(draw().structures![0]);
+  expect(roster()).toBeUndefined();
+  const pairIds = match().sides!.map((side) => side.participantId);
+  const recorder = vi.spyOn(recording, 'recordWholeCall');
+  try {
+    expect(write('setMatchUpStatus', { score: score(11, 8), matchUpStatus: COMPLETED, winningSide: 1 }).success).toBe(
+      true,
+    );
+    expect(recorder).not.toHaveBeenCalled();
+  } finally {
+    recorder.mockRestore();
+  }
+  const assignments = roster()!;
+  expect(assignments.map((a) => a.participantId)).toStrictEqual(['p0', 'p1', 'p2', 'p3', ...pairIds]);
+  for (const assignment of assignments) {
+    expect(assignment.tally).toBeDefined();
+    expect(assignment).not.toHaveProperty('drawPosition');
+  }
+});
 
 it('does not infer timed completion from an untied score without an explicit status', () => {
   setup('AMERICANO');

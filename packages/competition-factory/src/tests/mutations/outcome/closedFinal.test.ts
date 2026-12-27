@@ -422,8 +422,8 @@ it.each([cases[0], cases[1]])(
     enter({ matchUpStatus: DOUBLE_WALKOVER }, propagateExitStatus);
     const matchUpId = at('Main', 3).matchUpId;
     const recorder = vi.spyOn(recording, 'recordWholeCall');
-    // Notes travel to the affected matches on this path, so each change
-    // exercises the complete recorded write on a copy.
+    // The relabels carry notes natively. The clear still exercises
+    // the recorded write before Decider settlement.
     function noted(outcome: object) {
       recorder.mockClear();
       expect(
@@ -435,7 +435,7 @@ it.each([cases[0], cases[1]])(
           outcome: structuredClone(outcome),
         }).success,
       ).toBe(true);
-      expect(recorder).toHaveBeenCalledOnce();
+      expect(recorder).toHaveBeenCalledTimes(outcome === clear ? 1 : 0);
       expect(drawInvariants(storedRecord())).toEqual([]);
     }
     for (const label of [DOUBLE_DEFAULT, DOUBLE_WALKOVER]) {
@@ -770,7 +770,9 @@ it('removes the propagated Decider BYE on an opposite-winner correction under th
   expect(at('Decider', 1).matchUpStatus).toBe(BYE);
   expect(at('Decider', 1)).not.toHaveProperty('score');
   expect(positionAssignmentsOf(structure('Decider'))![0]).toMatchObject({ bye: true, byeFromPropagation: true });
+  const recorder = vi.spyOn(recording, 'recordWholeCall');
   enter({ winningSide: 2 }, true);
+  expect(recorder).not.toHaveBeenCalled();
   expect(at('Main', 3)).toMatchObject({ matchUpStatus: COMPLETED, winningSide: 2 });
   expect(at('Main', 4)).toMatchObject({ matchUpStatus: TO_BE_PLAYED, drawPositions: [3, 6] });
   expect(at('Main', 4)).not.toHaveProperty('sideExitProvenance');
@@ -816,7 +818,7 @@ function withoutCorrectionNotes() {
 }
 
 it.each(['dialog', 'strings'] as const)(
-  'keeps a closed final unscored through both recorded relabels with %s input',
+  'keeps a closed final unscored through both noted relabels with %s input',
   (input) => {
     const propagateExitStatus = start(1, 0);
     enter({ matchUpStatus: DOUBLE_WALKOVER }, propagateExitStatus);
@@ -836,7 +838,7 @@ it.each(['dialog', 'strings'] as const)(
         outcome,
       });
       expect(result.success, JSON.stringify(result.error)).toBe(true);
-      expect(recorder).toHaveBeenCalledOnce();
+      expect(recorder).not.toHaveBeenCalled();
       closedPaths(true, matchUpStatus);
       expect(at('Main', 3)).not.toHaveProperty('score');
       expect(at('Main', 4)).not.toHaveProperty('score');
@@ -877,7 +879,7 @@ for (const first of [DOUBLE_WALKOVER, DOUBLE_DEFAULT]) {
           outcome: { matchUpStatus: other, ...(extra === 'reasons' && { sideStatusCodes }) },
         });
         expect(result.success, JSON.stringify(result.error)).toBe(true);
-        expect(recorder).toHaveBeenCalledOnce();
+        expect(recorder).toHaveBeenCalledTimes(extra === 'notes' ? 0 : 1);
         closedPaths(seed === 1, other);
         const source = at('Main', 3);
         const rematch = at('Decider', 1);
@@ -885,6 +887,9 @@ for (const first of [DOUBLE_WALKOVER, DOUBLE_DEFAULT]) {
         expect(rematch).not.toHaveProperty('sideStatusCodes');
         if (extra === 'notes') {
           expect(source.notes).toBe('correction');
+          expect(at('Main', 4).notes).toBe('correction');
+          expect(rematch.notes).toBe('correction');
+          expect(at('Backdraw', 4).notes).toBeUndefined();
           expect(withoutCorrectionNotes()).toStrictEqual(expected);
         }
         if (extra === 'reasons') expect(source.sideStatusCodes).toStrictEqual(sideStatusCodes);

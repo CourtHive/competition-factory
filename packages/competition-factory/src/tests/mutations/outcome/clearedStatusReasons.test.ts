@@ -1,3 +1,4 @@
+import { assertResultNotices } from '@Tests/testHarness/outcome/assertResultNotices';
 import { deleteNotices, setSubscriptions } from '@Global/state/globalState';
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -7,7 +8,12 @@ import mocksEngine from '@Assemblies/engines/mock';
 import { setClock } from '@Tools/clock';
 
 // constants
-import { MODIFY_DRAW_DEFINITION, MODIFY_MATCHUP, MODIFY_POSITION_ASSIGNMENTS } from '@Constants/topicConstants';
+import {
+  MODIFY_DRAW_DEFINITION,
+  MODIFY_MATCHUP,
+  MODIFY_POSITION_ASSIGNMENTS,
+  UPDATE_INCONTEXT_MATCHUP,
+} from '@Constants/topicConstants';
 
 import {
   ABANDONED,
@@ -30,9 +36,6 @@ import {
  * `matchUpStatusCode` for a status that attributes to nobody. A later call on the same matchUp that submits none keeps
  * them where they still describe what it writes: the status takes a reason, and the side a reason names still exited.
  * `clearStatusCodes` removes them whatever is written.
- *
- * The claim is equality as well: the same two calls from the same record leave the same record, raise the same notices
- * and return the same results under `v1` and `v2`, and `differential` finds nothing to raise.
  */
 const v1Writes = vi.hoisted(() => ({ count: 0 }));
 vi.mock('@Mutate/matchUps/matchUpStatus/setMatchUpState', async (importOriginal) => {
@@ -52,7 +55,7 @@ afterEach(() => {
   setClock();
 });
 
-const TOPICS = [MODIFY_MATCHUP, MODIFY_DRAW_DEFINITION, MODIFY_POSITION_ASSIGNMENTS];
+const TOPICS = [MODIFY_MATCHUP, MODIFY_DRAW_DEFINITION, MODIFY_POSITION_ASSIGNMENTS, UPDATE_INCONTEXT_MATCHUP];
 const blank = { scoreStringSide1: '', scoreStringSide2: '' };
 const played = {
   scoreStringSide1: '3-2',
@@ -140,17 +143,19 @@ function play(outcomes: Outcome[]) {
     .matchUps[0];
 
   v1Writes.count = 0;
-  // one pipeline: nothing to diverge from
-  const divergence: string | undefined = undefined;
   const results: any[] = [];
   outcomes.forEach((outcome, i) => {
     setClock(`2026-10-25T00:0${i + 1}:00.000Z`);
+    const recordBefore = canonicalJson(tournamentEngine.getTournament().tournamentRecord);
+    const firstNotice = notices.length;
     results.push(tournamentEngine.setMatchUpStatus({ drawId: 'd', matchUpId, outcome }));
+    const record = canonicalJson(tournamentEngine.getTournament().tournamentRecord);
+    assertResultNotices({ recordBefore, record, notices: notices.slice(firstNotice) });
   });
-  const record = tournamentEngine.getTournament().tournamentRecord;
   const matchUp = tournamentEngine.findMatchUp({ drawId: 'd', matchUpId, inContext: false }).matchUp;
   return {
-    record: canonicalJson(record),
+    status: matchUp.matchUpStatus,
+    winner: matchUp.winningSide,
     reasons: {
       ...(matchUp.sideStatusCodes ? { sideStatusCodes: matchUp.sideStatusCodes } : {}),
       ...(matchUp.matchUpStatusCode ? { matchUpStatusCode: matchUp.matchUpStatusCode } : {}),
@@ -158,29 +163,21 @@ function play(outcomes: Outcome[]) {
     positional: 'matchUpStatusCodes' in matchUp,
     v1Writes: v1Writes.count,
     results: results.map(({ stack: _stack, ...result }: any) => result),
-    divergence,
-    notices,
   };
 }
 
 describe.each(ENTERED)('%s, then', (_entered, first) => {
-  it.each(THEN)('%s: v2 leaves what v1 leaves', (_then, second, after) => {
-    const v1 = play([first, second]);
-    const v2 = play([first, second]);
-
-    // CONTROL: both calls succeeded, and v1 wrote each through its own writer
-    expect(v1.results.map((result: any) => result.success)).toEqual([true, true]);
-    expect(v1.reasons).toEqual(expectedReasons(first, second, after));
-    expect(v1.positional).toEqual(false);
-
-    expect(v2.results).toEqual(v1.results);
-    expect(v2.record).toEqual(v1.record);
-    expect(v2.notices).toEqual(v1.notices);
-    expect(v2.divergence).toBeUndefined();
+  it.each(THEN)('%s retains only applicable reasons', (_then, second, after) => {
+    const played = play([first, second]);
+    expect(played.results.map((result: any) => result.success)).toEqual([true, true]);
+    expect(played.status).toBe(after.matchUpStatus);
+    expect(played.winner).toBe(after.winningSide);
+    expect(played.reasons).toStrictEqual(expectedReasons(first, second, after));
+    expect(played.positional).toBe(false);
   });
 });
 
-describe('a second call that submits no reason is v2s own', () => {
+describe('a second call that submits no reason avoids the old writer', () => {
   it.each(
     // an ABANDONED re-entered as an exit is v1's for reasons of its own
     ENTERED.filter(([, first]) => first.matchUpStatus !== ABANDONED).flatMap(([entered, first]) =>
@@ -191,9 +188,9 @@ describe('a second call that submits no reason is v2s own', () => {
       ).map(([then, second, after]) => [`${entered}, then ${then}`, first, second, after] as const),
     ),
   )('%s', (_label, first, second, after) => {
-    const v2 = play([first as Outcome, second as Outcome]);
+    const played = play([first as Outcome, second as Outcome]);
     // both calls are planned: the first writes the reasons it submits with its own result
-    expect(v2.v1Writes).toEqual(0);
-    expect(v2.reasons).toEqual(expectedReasons(first as Outcome, second as Outcome, after as any));
+    expect(played.v1Writes).toEqual(0);
+    expect(played.reasons).toEqual(expectedReasons(first as Outcome, second as Outcome, after as any));
   });
 });

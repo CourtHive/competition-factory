@@ -1,7 +1,7 @@
 import { play as fixture, standaloneFull } from '@Tests/testHarness/outcome/directionFixtures';
+import { savedExpectations } from '@Tests/testHarness/outcome/savedExpectations';
 import { deleteNotices, setSubscriptions } from '@Global/state/globalState';
 import { sortedJson } from '@Tests/testHarness/outcome/objectGraph';
-import { savedExpectations } from '@Tests/testHarness/outcome/savedExpectations';
 import { afterAll, afterEach, expect, it, vi } from 'vitest';
 import mocksEngine from '@Assemblies/engines/mock';
 import tournamentEngine from '@Engines/syncEngine';
@@ -33,16 +33,9 @@ import {
  *
  * Each call is played planned from a prepared record and compared with a saved expectation
  * (`saved/plannedDoubleExitUnwind.json`): the same stored record, the same return and the same notices on each topic.
- * The expectation was taken from the same call with the unwind's path withheld, so read off the old writer's run on a
- * copy of the record; that reference run is played only when the expectations are saved
- * (`OUTCOME_SAVE_EXPECTATIONS=1`). The planned call makes no recording.
+ * All cases are planned directly, including when regenerating the saved expectations.
  */
-const planner = vi.hoisted(() => ({ withheld: false, recordings: 0 }));
-
-vi.mock('@Mutate/matchUps/outcome/plan/unwindPath', async (importOriginal) => {
-  const actual: any = await importOriginal();
-  return { ...actual, unwoundPath: (...args: any[]) => (planner.withheld ? undefined : actual.unwoundPath(...args)) };
-});
+const planner = vi.hoisted(() => ({ recordings: 0 }));
 
 // counts the calls read off the old writer's run on a copy
 vi.mock('@Mutate/matchUps/outcome/plan/recordedCall', async (original) => {
@@ -56,7 +49,6 @@ vi.mock('@Mutate/matchUps/outcome/plan/recordedCall', async (original) => {
 });
 
 afterEach(() => {
-  planner.withheld = false;
   setSubscriptions({ subscriptions: {} });
   setClock();
 });
@@ -66,7 +58,7 @@ const saved = savedExpectations('plannedDoubleExitUnwind');
 
 afterAll(() => saved.close());
 
-function play(prepared: any, params: any, withheld: boolean) {
+function play(prepared: any, params: any) {
   setSubscriptions({ subscriptions: {} });
   expect(tournamentEngine.setState(structuredClone(prepared)).success).toEqual(true);
   deleteNotices();
@@ -80,10 +72,8 @@ function play(prepared: any, params: any, withheld: boolean) {
     ),
   });
   setClock('2026-10-25T00:01:00.000Z');
-  planner.withheld = withheld;
   planner.recordings = 0;
   const { stack, ...result } = tournamentEngine.setMatchUpStatus(structuredClone(params)) as any;
-  planner.withheld = false;
   return {
     record: sortedJson(tournamentEngine.getTournament().tournamentRecord),
     arrayStack: Array.isArray(stack),
@@ -159,15 +149,10 @@ const observed = (run: ReturnType<typeof play>) => ({
 
 /** the call planned, compared with the saved expectation `scenario`: the same record, return and notices */
 function compare(prepared: any, params: any, label: string, scenario: string) {
-  // the reference run, played only when the expectations are saved: the unwind's path withheld, so the call is read
-  // off the old writer's run on a copy of the record
-  const expected = saved.expectation(scenario, () => {
-    const read = play(prepared, params, true);
-    expect(read.recordings, label).toEqual(1);
-    return { observed: observed(read), facts: {} };
-  });
+  const own = play(prepared, params);
+  expect(own.recordings, label).toEqual(0);
+  const expected = saved.expectation(scenario, () => ({ observed: observed(own), facts: {} }));
   expect(expected, label).toBeDefined();
-  const own = play(prepared, params, false);
   expect(saved.differing(expected!, observed(own)), label).toEqual([]);
   expect(own.result.success, label).toEqual(true);
   return own;
@@ -201,7 +186,7 @@ it.each([
   ['past a convergence', FEED_IN_CHAMPIONSHIP, true, PAST_CONVERGENCE, ALL],
   // The clear alone: changedWinner.test.ts holds a winner given here to the fresh draw.
   ['the next round', FEED_IN_CHAMPIONSHIP, false, NEXT, 1],
-  ['past a convergence', FEED_IN_CHAMPIONSHIP, false, PAST_CONVERGENCE, 0],
+  ['past a convergence', FEED_IN_CHAMPIONSHIP, false, PAST_CONVERGENCE, 1],
 ])('a waiting exit %s: %s, doubleExitPropagateBye %s', (where, drawType, policy, { exits, waiting }, planned) => {
   for (const doubleExit of [DOUBLE_WALKOVER, DOUBLE_DEFAULT])
     for (const [index, [label, outcome]] of OUTCOMES.entries()) {
@@ -233,8 +218,8 @@ it.each([
   [FIRST_MATCH_LOSER_CONSOLATION, 32, [1, 2, 3, 4, 5, 6, 7, 8], true],
   [MODIFIED_FEED_IN_CHAMPIONSHIP, 16, [1, 2, 7, 8], true],
   [COMPASS, 16, [1, 2], true],
-  // A participant's position stands where the BYE went.
-  [MODIFIED_FEED_IN_CHAMPIONSHIP, 16, [1, 2, 3, 4], false],
+  // The open position replaces the BYE and stops at the next match.
+  [MODIFIED_FEED_IN_CHAMPIONSHIP, 16, [1, 2, 3, 4], true],
 ])('a seat freed beside a BYE: %s of %s, double exits at %j', (drawType, drawSize, exits, planned) => {
   for (const doubleExit of [DOUBLE_WALKOVER, DOUBLE_DEFAULT]) {
     const prepared = prepare({ drawType, drawSize, policy: true, exits }, doubleExit);

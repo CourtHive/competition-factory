@@ -1,5 +1,6 @@
+import * as recording from '@Mutate/matchUps/outcome/plan/recordedCall';
 import { generateAndAttachLineUps } from '@Tests/testHarness/generateAndAttachLineUps';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { defined } from '@Tests/helpers/defined';
 import mocks from '@Assemblies/engines/mock';
 import engine from '@Engines/syncEngine';
@@ -115,6 +116,8 @@ describe.each([COMPASS, OLYMPIC, FEED_IN_CHAMPIONSHIP, FIRST_MATCH_LOSER_CONSOLA
       ['singles', false],
       ['teams', true],
     ])('leaves the draw of %s as the exits made it', (_type, team) => {
+      const planned = team && [FIRST_MATCH_LOSER_CONSOLATION, CURTIS_CONSOLATION].includes(drawType);
+      const recorder = vi.spyOn(recording, 'recordWholeCall').mockClear();
       const cleared: MatchUpOutcome = { matchUpStatus: TO_BE_PLAYED, winningSide: undefined, score: { sets: [] } };
       const exits: MatchUpOutcome[] = [
         { matchUpStatus: WALKOVER, winningSide: 1 },
@@ -136,6 +139,7 @@ describe.each([COMPASS, OLYMPIC, FEED_IN_CHAMPIONSHIP, FIRST_MATCH_LOSER_CONSOLA
                 [2, cleared],
               ];
               expect(play(drawType, team, byes, steps)).toStrictEqual(standing);
+              if (planned) expect(recorder).not.toHaveBeenCalled();
             }
     });
   },

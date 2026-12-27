@@ -10,7 +10,7 @@ import type { OutcomeView } from '../types';
  * a loser BYE. Leave that meeting, including one further on, alone.
  */
 export function pairedCarriers(view: OutcomeView, match: HydratedMatchUp, sourceId?: string) {
-  if (view.isTeam || view.line || !sourceId || match.matchUpId !== view.targets.loserMatchUpId) return false;
+  if (view.line || !sourceId || match.matchUpId !== view.targets.loserMatchUpId) return false;
   if (match.sides?.length !== 2 || !match.sides.every((side) => side.participantId)) return false;
   const receipts = Object.values(match.sideExitProvenance ?? {});
   if (receipts.length !== 2 || !receipts.some((r) => r.sourceMatchUpId === sourceId)) return false;

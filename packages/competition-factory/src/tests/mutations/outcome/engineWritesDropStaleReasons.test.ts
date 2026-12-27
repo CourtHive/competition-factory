@@ -1,15 +1,22 @@
+import { assertResultNotices } from '@Tests/testHarness/outcome/assertResultNotices';
 import { deleteNotices, setSubscriptions } from '@Global/state/globalState';
 
-import { afterEach, describe, expect, it } from 'vitest';
+import * as recording from '@Mutate/matchUps/outcome/plan/recordedCall';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { canonicalJson } from '@Tools/canonicalJson';
 import tournamentEngine from '@Engines/syncEngine';
 import mocksEngine from '@Assemblies/engines/mock';
 import { setClock } from '@Tools/clock';
 
 // constants
-import { MODIFY_DRAW_DEFINITION, MODIFY_MATCHUP, MODIFY_POSITION_ASSIGNMENTS } from '@Constants/topicConstants';
 import { CONTRADICTORY_POSITION_ACTION, DRAW_POSITION_ACTIVE } from '@Constants/errorConditionConstants';
 import { ARRIVED_FROM_RESULT } from '@Query/drawDefinition/positionActionRefusal';
+import {
+  MODIFY_DRAW_DEFINITION,
+  MODIFY_MATCHUP,
+  MODIFY_POSITION_ASSIGNMENTS,
+  UPDATE_INCONTEXT_MATCHUP,
+} from '@Constants/topicConstants';
 import {
   DOUBLE_ELIMINATION,
   FEED_IN_CHAMPIONSHIP,
@@ -43,8 +50,7 @@ import {
  * walkover's `W1`). The check is independent of the engine: after every step, every matchUp's reasons are described
  * by its status and winner, a side reason naming a side that exited and a match reason on a status that belongs to
  * the match. A BYE standing over an exit its provenance still records may keep that exit's reason, and so may a single
- * exit still pending its opponent. v1 and v2 leave the same record and raise the same notices, and `differential` finds
- * nothing to raise.
+ * exit still pending its opponent.
  */
 
 afterEach(() => {
@@ -54,7 +60,7 @@ afterEach(() => {
 
 type Outcome = Record<string, unknown>;
 type Step =
-  | { at: string; outcome: Outcome }
+  | { at: string; outcome: Outcome; planned?: true }
   | { removeWithBye: [string, number] }
   | { remove: [string, number] }
   | { swap: [string, number, number] }
@@ -73,7 +79,7 @@ type Row = {
   kept?: Record<number, string>;
 };
 
-const TOPICS = [MODIFY_MATCHUP, MODIFY_DRAW_DEFINITION, MODIFY_POSITION_ASSIGNMENTS];
+const TOPICS = [MODIFY_MATCHUP, MODIFY_DRAW_DEFINITION, MODIFY_POSITION_ASSIGNMENTS, UPDATE_INCONTEXT_MATCHUP];
 const REASON_STATUSES = [
   ABANDONED,
   CANCELLED,
@@ -308,14 +314,15 @@ function play(row: Row) {
 
   const results: any[] = [];
   const undescribedAfter: string[][] = [];
-  // one pipeline: nothing to diverge from
-  const divergence: string | undefined = undefined;
   row.steps.forEach((step, i) => {
     setClock(`2026-11-26T00:0${i + 1}:00.000Z`);
     const matchUps = drawMatchUps();
     let result: any;
     if ('at' in step) {
       const target = matchUps.find((m) => m.key === step.at);
+      const recordBefore = canonicalJson(tournamentEngine.getTournament().tournamentRecord);
+      const firstNotice = notices.length;
+      const recorder = step.planned && vi.spyOn(recording, 'recordWholeCall');
       result = tournamentEngine.setMatchUpStatus({
         allowChangePropagation: row.allowChangePropagation,
         propagateExitStatus: row.propagateExitStatus,
@@ -323,6 +330,13 @@ function play(row: Row) {
         outcome: step.outcome,
         drawId: 'd',
       });
+      if (recorder) {
+        const recorded = recorder.mock.calls.length;
+        recorder.mockRestore();
+        expect(recorded).toBe(0);
+      }
+      const record = canonicalJson(tournamentEngine.getTournament().tournamentRecord);
+      assertResultNotices({ recordBefore, record, notices: notices.slice(firstNotice) });
     } else if ('removeWithBye' in step) {
       const [structureName, drawPosition] = step.removeWithBye;
       const { structures } = tournamentEngine.getEvent({ drawId: 'd' }).drawDefinition;
@@ -376,29 +390,20 @@ function play(row: Row) {
       matchUpStatusCode: last.matchUpStatusCode,
     },
     undescribedAfter,
-    divergence,
-    notices,
   };
 }
 
 describe('an engine write drops the reasons its result no longer has', () => {
   it.each(ROWS)('%s', (_label, row) => {
-    const v1 = play(row);
-    const v2 = play(row);
+    const playedRow = play(row);
 
     // CONTROL: every step is accepted, and the last moves the named matchUp off the result its reasons were for
-    expect(v1.results.map((result: any) => result.success)).toEqual(row.steps.map(() => true));
-    expect(v1.then?.matchUpStatus).toEqual(row.then[1]);
+    expect(playedRow.results.map((result: any) => result.success)).toEqual(row.steps.map(() => true));
+    expect(playedRow.then?.matchUpStatus).toEqual(row.then[1]);
 
-    expect(v1.then?.sideStatusCodes).toEqual(row.kept);
-    expect(v1.then?.matchUpStatusCode).toBeUndefined();
-    expect(v1.undescribedAfter).toEqual(row.steps.map(() => []));
-
-    expect(v2.results).toEqual(v1.results);
-    expect(v2.undescribedAfter).toEqual(v1.undescribedAfter);
-    expect(v2.record).toEqual(v1.record);
-    expect(v2.notices).toEqual(v1.notices);
-    expect(v2.divergence).toBeUndefined();
+    expect(playedRow.then?.sideStatusCodes).toEqual(row.kept);
+    expect(playedRow.then?.matchUpStatusCode).toBeUndefined();
+    expect(playedRow.undescribedAfter).toEqual(row.steps.map(() => []));
   });
 });
 
@@ -505,26 +510,19 @@ function recordWithoutReasons(record: string, matchUpId?: string) {
 
 describe('a re-sort under the winner keeps the reason on the side that exited', () => {
   it.each(RESORT_ROWS)('%s', (_label, row) => {
-    const v1 = play(row);
-    const v2 = play(row);
+    const playedRow = play(row);
 
     const bare = play(withoutReasons(row));
 
-    expect(v1.results.map((result: any) => result.success)).toEqual(row.steps.map(() => true));
-    expect(v1.then?.matchUpStatus).toEqual(row.then[1]);
+    expect(playedRow.results.map((result: any) => result.success)).toEqual(row.steps.map(() => true));
+    expect(playedRow.then?.matchUpStatus).toEqual(row.then[1]);
 
     // the reason is on the side that exited, under the code it was given
-    expect(v1.then?.sideStatusCodes).toEqual(row.kept);
-    expect(v1.undescribedAfter).toEqual(row.steps.map(() => []));
+    expect(playedRow.then?.sideStatusCodes).toEqual(row.kept);
+    expect(playedRow.undescribedAfter).toEqual(row.steps.map(() => []));
     // ...and nothing else in the record depends on it
     expect(bare.then?.sideStatusCodes).toBeUndefined();
-    expect(recordWithoutReasons(v1.record, v1.thenMatchUpId)).toEqual(bare.record);
-
-    expect(v2.results).toEqual(v1.results);
-    expect(v2.undescribedAfter).toEqual(v1.undescribedAfter);
-    expect(v2.record).toEqual(v1.record);
-    expect(v2.notices).toEqual(v1.notices);
-    expect(v2.divergence).toBeUndefined();
+    expect(recordWithoutReasons(playedRow.record, playedRow.thenMatchUpId)).toEqual(bare.record);
   });
 });
 
@@ -564,8 +562,8 @@ const REDUCTION_ROWS: [string, Row][] = [
         { at: 'Main|1|2', outcome: defaulted(1) },
         { at: 'Main|1|8', outcome: walkover(2) },
         { at: 'Main|2|1', outcome: walkover(1) },
-        { at: 'Main|1|7', outcome: defaulted(2) },
-        { at: 'Main|2|1', outcome: { matchUpStatus: TO_BE_PLAYED, score: blank } },
+        { at: 'Main|1|7', outcome: defaulted(2), planned: true },
+        { at: 'Main|2|1', outcome: { matchUpStatus: TO_BE_PLAYED, score: blank }, planned: true },
       ],
       then: ['Consolation|2|4', WALKOVER],
       kept: { 2: 'W1' },
@@ -584,8 +582,12 @@ const REDUCTION_ROWS: [string, Row][] = [
         { at: 'East|1|4', outcome: doubleDefault },
         { at: 'East|1|3', outcome: defaulted(1) },
         { at: 'East|1|2', outcome: defaulted(2) },
-        { at: 'East|1|4', outcome: walkover(2) },
-        { at: 'East|1|1', outcome: { matchUpStatus: TO_BE_PLAYED, score: blank, clearStatusCodes: true } },
+        { at: 'East|1|4', outcome: walkover(2), planned: true },
+        {
+          at: 'East|1|1',
+          planned: true,
+          outcome: { matchUpStatus: TO_BE_PLAYED, score: blank, clearStatusCodes: true },
+        },
       ],
       then: ['West|2|1', WALKOVER],
       kept: { 2: 'DM' },
@@ -612,21 +614,14 @@ const REDUCTION_ROWS: [string, Row][] = [
 
 describe('an exit reduced or relabelled keeps only the reasons that describe it', () => {
   it.each(REDUCTION_ROWS)('%s', (_label, row) => {
-    const v1 = play(row);
-    const v2 = play(row);
+    const playedRow = play(row);
 
-    expect(v1.results.map((result: any) => result.success)).toEqual(row.steps.map(() => true));
-    expect(v1.then?.matchUpStatus).toEqual(row.then[1]);
+    expect(playedRow.results.map((result: any) => result.success)).toEqual(row.steps.map(() => true));
+    expect(playedRow.then?.matchUpStatus).toEqual(row.then[1]);
 
-    expect(v1.then?.sideStatusCodes).toEqual(row.kept);
-    expect(v1.then?.matchUpStatusCode).toBeUndefined();
-    expect(v1.undescribedAfter).toEqual(row.steps.map(() => []));
-
-    expect(v2.results).toEqual(v1.results);
-    expect(v2.undescribedAfter).toEqual(v1.undescribedAfter);
-    expect(v2.record).toEqual(v1.record);
-    expect(v2.notices).toEqual(v1.notices);
-    expect(v2.divergence).toBeUndefined();
+    expect(playedRow.then?.sideStatusCodes).toEqual(row.kept);
+    expect(playedRow.then?.matchUpStatusCode).toBeUndefined();
+    expect(playedRow.undescribedAfter).toEqual(row.steps.map(() => []));
   });
 });
 
@@ -674,20 +669,15 @@ const HELD_BYE_REDUCTIONS: [string, Row][] = [
 
 describe('a removal that would reduce an exit by clearing a BYE its opponent played on from is refused', () => {
   it.each(HELD_BYE_REDUCTIONS)('%s', (_label, row) => {
-    const v1 = play(row);
-    const v2 = play(row);
+    const playedRow = play(row);
     const before = play({ ...row, steps: row.steps.slice(0, -1) });
 
-    expect(v1.results.at(-1).error).toEqual(DRAW_POSITION_ACTIVE);
-    expect(v1.results.slice(0, -1).map((result: any) => result.success)).toEqual(
+    expect(playedRow.results.at(-1).error).toEqual(DRAW_POSITION_ACTIVE);
+    expect(playedRow.results.slice(0, -1).map((result: any) => result.success)).toEqual(
       row.steps.slice(0, -1).map(() => true),
     );
-    expect(v1.record).toEqual(before.record);
-    expect(v1.then?.matchUpStatus).toEqual(before.then?.matchUpStatus);
-
-    expect(v2.results).toEqual(v1.results);
-    expect(v2.record).toEqual(v1.record);
-    expect(v2.divergence).toBeUndefined();
+    expect(playedRow.record).toEqual(before.record);
+    expect(playedRow.then?.matchUpStatus).toEqual(before.then?.matchUpStatus);
   });
 });
 
@@ -714,20 +704,15 @@ const REFUSED_REDUCTION: Row = {
 
 describe('a removal that would reduce an exit by withdrawing an arrival is refused', () => {
   it("a double walkover reduced to a pending walkover when one exit's position is removed", () => {
-    const v1 = play(REFUSED_REDUCTION);
-    const v2 = play(REFUSED_REDUCTION);
+    const playedRow = play(REFUSED_REDUCTION);
 
     const before = play({ ...REFUSED_REDUCTION, steps: REFUSED_REDUCTION.steps.slice(0, -1) });
 
-    const refused: any = v1.results[v1.results.length - 1];
+    const refused: any = playedRow.results[playedRow.results.length - 1];
     expect(refused.error).toEqual(CONTRADICTORY_POSITION_ACTION);
     expect(refused.context.mustClear.map(({ reason }: any) => reason)).toContain(ARRIVED_FROM_RESULT);
-    expect(v1.results.slice(0, -1).map((result: any) => result.success)).toEqual([true, true, true]);
-    expect(v1.record).toEqual(before.record);
-    expect(v1.then?.matchUpStatus).toEqual(DOUBLE_WALKOVER);
-
-    expect(v2.results).toEqual(v1.results);
-    expect(v2.record).toEqual(v1.record);
-    expect(v2.divergence).toBeUndefined();
+    expect(playedRow.results.slice(0, -1).map((result: any) => result.success)).toEqual([true, true, true]);
+    expect(playedRow.record).toEqual(before.record);
+    expect(playedRow.then?.matchUpStatus).toEqual(DOUBLE_WALKOVER);
   });
 });

@@ -3,6 +3,7 @@ export { getEventMatchUpFormatTiming } from '@Query/extensions/matchUpFormatTimi
 export { getModifiedMatchUpFormatTiming } from '@Query/extensions/matchUpFormatTiming/getModifiedMatchUpTiming';
 export { getMatchUpFormatTiming } from '@Query/extensions/matchUpFormatTiming/getMatchUpFormatTiming';
 export { tallyParticipantResults } from '@Query/matchUps/roundRobinTally/tallyParticipantResults';
+export { projectMatchUpsFinish } from '@Query/matchUps/finishProjection/projectMatchUpsFinish';
 export { getParticipantResults } from '@Query/matchUps/roundRobinTally/getParticipantResults';
 export { getMatchUpDailyLimitsUpdate } from '@Query/extensions/getMatchUpDailyLimitsUpdate';
 export { competitionScheduleMatchUps } from '@Query/matchUps/competitionScheduleMatchUps';

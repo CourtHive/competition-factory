@@ -1,5 +1,6 @@
 import { generateOutcomeFromScoreString } from '@Scoring/parse/outcomeFromScoreString';
 
+import * as recording from '@Mutate/matchUps/outcome/plan/recordedCall';
 import { canonicalJson } from '@Tools/canonicalJson';
 import { afterEach, expect, it, vi } from 'vitest';
 import tournamentEngine from '@Engines/syncEngine';
@@ -9,17 +10,11 @@ import { setClock } from '@Tools/clock';
 // constants
 import { FIRST_MATCH_LOSER_CONSOLATION } from '@Constants/drawDefinitionConstants';
 
-/**
- * A SWAP THAT CHANGES WHO MAY ENTER A FIRST_MATCHUP-FED SEAT IS NOT PLANNED (S4). The planners write a swap over a
- * FIRST_MATCHUP link only where the flip leaves every feed's eligibility as it was, so the relabel is v1's whole write;
- * where it does not, v1's `reconcileFedLoserEligibility` places the newly eligible loser or reverts the seat to a BYE
- * after the flip, which they do not plan (`swapFeedsSettled`): they abstain `link`, and the call is read off v1's whole
- * write on a copy of the record (`plan/recordedCall.ts`).
- *
- * FIRST_MATCH_LOSER_CONSOLATION 8 with 7 participants: drawPosition 2 is the BYE, so the round 2 winner from that half
- * reached it without a scored win. Their opponent won round 1 and, losing round 2, was kept out. The flip makes the BYE's
- * beneficiary the loser, who may enter: the seat changes from a BYE to a participant.
- */
+import { BYE } from '@Constants/matchUpStatusConstants';
+
+// Position 1 reached round two on a BYE. When it wins on correction,
+// the new loser already won in round one. Its consolation seat becomes
+// a BYE and the opponent in position 4 advances.
 const v1Writes = vi.hoisted(() => ({ count: 0 }));
 vi.mock('@Mutate/matchUps/matchUpStatus/setMatchUpState', async (importOriginal) => {
   const actual: any = await importOriginal();
@@ -35,6 +30,7 @@ vi.mock('@Mutate/matchUps/matchUpStatus/setMatchUpState', async (importOriginal)
 });
 
 afterEach(() => {
+  vi.restoreAllMocks();
   setClock();
 });
 
@@ -62,16 +58,23 @@ function flipped() {
 
   setClock('2026-10-26T00:01:00.000Z');
   v1Writes.count = 0;
+  const recorder = vi.spyOn(recording, 'recordWholeCall').mockClear();
   const { stack: _stack, ...result } = tournamentEngine.setMatchUpStatus({
     allowChangePropagation: true,
     matchUpId: final.matchUpId,
     outcome: won(1),
     drawId: 'd',
   });
+  expect(recorder).not.toHaveBeenCalled();
+  expect(result).not.toHaveProperty('context');
+  const matches = tournamentEngine.allDrawMatchUps({ drawId: 'd', inContext: true }).matchUps;
+  const seat = matches.find((m) => m.matchUpId === final.loserMatchUpId);
+  expect(seat?.matchUpStatus).toBe(BYE);
+  expect(matches.find((m) => m.matchUpId === seat?.winnerMatchUpId)?.drawPositions).toEqual([4]);
   return { result, v1Writes: v1Writes.count, record: canonicalJson(tournamentEngine.getTournament().tournamentRecord) };
 }
 
-it('is compared under differential with no divergence, and recorded whole under v2', () => {
+it("reserves the ineligible loser's seat and advances the waiting player", () => {
   const v1 = flipped();
   expect(v1.result.success).toEqual(true);
 
@@ -79,6 +82,5 @@ it('is compared under differential with no divergence, and recorded whole under 
   expect(differential.result).toEqual(v1.result);
   expect(differential.record).toEqual(v1.record);
 
-  // the reconciliation is read off v1's write on the copy: v1 is not asked to write the stored record
   expect(differential.v1Writes).toEqual(0);
 });

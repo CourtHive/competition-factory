@@ -1,5 +1,6 @@
+import type { ExitWriter } from '@Mutate/matchUps/drawPositions/progressExitStatus';
 import { carriedExitStatus, exitReceiptSides, isPropagatedExit } from '@Helpers/drawTopology/sideExitProvenance';
-import { carryExitOnward } from '@Mutate/matchUps/matchUpStatus/settleRederivedDoubleExits';
+import { carryExitOnward } from '@Mutate/matchUps/matchUpStatus/carryExitOnward';
 import { matchUpHoldsBye } from '@Query/drawDefinition/getByeCrossings';
 import { currentSideReceipts } from '@Query/matchUps/exitReceiptSides';
 import { getAllDrawMatchUps } from '@Query/matchUps/drawMatchUps';
@@ -37,10 +38,12 @@ import { SUCCESS } from '@Constants/resultConstants';
 export function reconcileCarriesPastByes({
   tournamentRecord,
   drawDefinition,
+  writeExit,
   event,
 }: {
   tournamentRecord?: Tournament;
   drawDefinition?: DrawDefinition;
+  writeExit?: ExitWriter;
   event?: Event;
 }): ResultType | undefined {
   if (!drawDefinition) return undefined;
@@ -50,7 +53,7 @@ export function reconcileCarriesPastByes({
   // no carry owed on the structural index: the pass's hydration would find the same, and write nothing
   return settleUnlessIdle({
     detect: (inContextDrawMatchUps) => findOwedCarry({ inContextDrawMatchUps, drawDefinition, matchUpsMap }),
-    run: () => carryPastByes({ tournamentRecord, drawDefinition, event }),
+    run: () => carryPastByes({ tournamentRecord, drawDefinition, writeExit, event }),
     site: 'reconcileCarriesPastByes',
     idle: undefined,
     drawDefinition,
@@ -60,10 +63,12 @@ export function reconcileCarriesPastByes({
 function carryPastByes({
   tournamentRecord,
   drawDefinition,
+  writeExit,
   event,
 }: {
   tournamentRecord?: Tournament;
   drawDefinition: DrawDefinition;
+  writeExit?: ExitWriter;
   event?: Event;
 }): ResultType | undefined {
   const carriedOn = new Set<string>();
@@ -89,6 +94,7 @@ function carryPastByes({
         matchUpsMap,
       },
       propagateExitStatus: true,
+      writeExit,
       tournamentRecord,
       drawDefinition,
       event,

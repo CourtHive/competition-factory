@@ -1,12 +1,17 @@
 import { findReservationSeats } from '@Query/drawDefinition/consolationReservations';
 import { getPositionAssignments } from '@Query/drawDefinition/positionsGetter';
 import { topLevelStructureId } from '@Mutate/notifications/drawNotifications';
-import { seatBye } from './planShared';
+import { carriedExitStatus } from '@Helpers/drawTopology/sideExitProvenance';
+import { indexed, positionsOf, seatBye, unwoundClean } from './planShared';
+import { isDoubleExit } from '@Validators/isExit';
+import { projectArrivals } from './directionOps';
 
 // constants and types
 import type { ReservationSeat } from '@Query/drawDefinition/consolationReservations';
 import { BYE, TO_BE_PLAYED } from '@Constants/matchUpStatusConstants';
+import type { MatchUp } from '@Types/tournamentTypes';
 import type { WorkingView } from '../overlay';
+import type { OutcomeView } from '../types';
 import type { OutcomeOp } from '../ops';
 
 /**
@@ -15,38 +20,49 @@ import type { OutcomeOp } from '../ops';
  * BYE there. `findReservationSeats` is that pass's own detector and names each seat and what it should hold, so the
  * same answer is read off the working view the call's ops leave and written as ops after them.
  *
- * Only a seat that moves nobody is written here: the matchUp it is in holds no other occupant, so a BYE placed there
- * advances no one and a BYE withdrawn takes no one back. Any other seat, and the call is left as it was (undefined).
+ * The player opposite the reserved seat follows its BYE into the next unplayed match. Releasing the seat
+ * takes that position back, leaving the other feeder's position in place.
  */
-export function reservationSettleOps(working: WorkingView, planned: OutcomeOp[]): OutcomeOp[] | undefined {
-  const { inContextDrawMatchUps, drawDefinition, matchUpsMap } = working;
-  const seats = findReservationSeats({ inContextDrawMatchUps, drawDefinition, matchUpsMap });
+export function reservationSettleOps(
+  working: WorkingView,
+  planned: OutcomeOp[],
+  original: OutcomeView,
+): OutcomeOp[] | undefined {
+  const seats = findReservationSeats(working);
   if (!seats.length) return undefined;
   const ops: OutcomeOp[] = [];
   for (const seat of seats) {
     // a seat the plan itself reserved or released is not written back here: the two would leave the seat as it began,
     // which v1 neither stamps nor announces, and they do not cancel exactly
     if (planned.some((op) => writesSeatBye(op) && op.matchUpId === seat.targetMatchUpId)) return undefined;
-    const settled = seatOps(working, seat);
-    if (!settled) return undefined;
-    ops.push(
-      ...settled,
-      { op: 'stampUpdatedAt', entity: 'structure', id: seat.targetStructureId },
-      { op: 'stampUpdatedAt', entity: 'drawDefinition', id: drawDefinition.drawId },
-    );
+    const relay = seats.length === 1 && reservationBesideExit(working, seat, original);
+    if (relay) return relay;
+    const settled = seatOps(working, seat, original);
+    if (!settled || (seats.length > 1 && settled.onward)) return;
+    ops.push(...settled.reservation);
+    if (settled.onward)
+      ops.push(settled.onward, { op: 'stampUpdatedAt', entity: 'matchUp', id: settled.onward.matchUpId });
   }
   return ops;
 }
 
-/**
- * A plan that wrote the reserved seat the other way, without that write. The plan placed a BYE the reservation takes
- * back, or released one it puts back: the old writer leaves such a seat as it began, unstamped and unannounced, so the
- * plan's write is left out where appending its reverse would stamp and announce a seat that did not change.
- * Undefined where the plan wrote no such seat, or more than one seat is owed.
- */
-export function withoutOwnSeatWrite(working: WorkingView, planned: OutcomeOp[]): OutcomeOp[] | undefined {
-  const { inContextDrawMatchUps, drawDefinition, matchUpsMap } = working;
-  const seats = findReservationSeats({ inContextDrawMatchUps, drawDefinition, matchUpsMap });
+// Drop a write and its own match stamp together.
+function withoutStampedWrite(ops: OutcomeOp[], write: OutcomeOp, matchUpId: string) {
+  const stamp = ops.indexOf(write) + 1;
+  return ops.filter(
+    (op, i) =>
+      op !== write && !(i === stamp && op.op === 'stampUpdatedAt' && op.entity === 'matchUp' && op.id === matchUpId),
+  );
+}
+
+/** A provisional BYE or advance that the reservation reverses leaves no change to announce. */
+export function withoutOwnSeatWrite(
+  working: WorkingView,
+  planned: OutcomeOp[],
+  original: OutcomeView,
+): OutcomeOp[] | undefined {
+  const { drawDefinition, matchUpsMap } = working;
+  const seats = findReservationSeats(working);
   if (seats.length !== 1) return undefined;
   const [{ targetMatchUpId: matchUpId, targetStructureId: structureId, targetDrawPosition: drawPosition, expected }] =
     seats;
@@ -56,21 +72,34 @@ export function withoutOwnSeatWrite(working: WorkingView, planned: OutcomeOp[]):
   const own = (op: OutcomeOp) =>
     (op.op === seatOp && op.structureId === structureId && op.drawPosition === drawPosition) ||
     (op.op === matchUpOp && op.matchUpId === matchUpId);
-  if (planned.filter(own).length !== 2) return undefined;
-  // a release that went on into the next matchUp is more than the seat's own write: left to v1
-  if (planned.filter((op) => op.op === matchUpOp).length !== 1) return undefined;
-  const nextId = matchUpsMap.drawMatchUps.find((matchUp) => matchUp.matchUpId === matchUpId)?.winnerMatchUpId;
+  const writes = planned.filter(own).length;
+  const target = matchUpsMap.drawMatchUps.find((matchUp) => matchUp.matchUpId === matchUpId);
+  if (!target) return undefined;
+  const nextId = target.winnerMatchUpId;
   const next = nextId ? matchUpsMap.drawMatchUps.find((matchUp) => matchUp.matchUpId === nextId) : undefined;
-  if (
-    next &&
-    (holdsPosition(next) || planned.some((op) => op.op === 'setMatchUpDrawPositions' && op.matchUpId === nextId))
-  )
-    return undefined;
-  // the stamp that follows the matchUp's write is the write's own
-  const at = planned.findIndex((op) => op.op === matchUpOp && op.matchUpId === matchUpId);
-  const stamp = planned[at + 1];
-  const stamped = stamp?.op === 'stampUpdatedAt' && stamp.entity === 'matchUp' && stamp.id === matchUpId;
-  const kept = planned.filter((op, index) => !own(op) && !(stamped && index === at + 1));
+  const moves = planned.filter((op) => op.op === 'setMatchUpDrawPositions' && op.matchUpId === nextId);
+  if (moves.length) {
+    // The projected change of the BYE can also send its opponent on or take them back.
+    // Cancel the provisional move only when the reservation restores the original positions.
+    const before = indexed(original, nextId);
+    if (
+      !before ||
+      moves.length !== 1 ||
+      before.winningSide ||
+      before.matchUpStatus !== TO_BE_PLAYED ||
+      !unwoundClean(before, new Set())
+    )
+      return;
+    const correction = seatOps(working, seats[0], original);
+    const onward = correction?.onward;
+    if (!onward || onward.matchUpId !== before.matchUpId || positionsOf(before).join() !== onward.drawPositions.join())
+      return;
+    planned = withoutStampedWrite(planned, moves[0], before.matchUpId);
+    if (!writes) return [...planned, ...correction.reservation];
+  } else if (next && holdsAdvance(working, structureId, target, next)) return;
+  const [change, extra] = planned.filter((op) => op.op === matchUpOp);
+  if (writes !== 2 || !change || extra) return;
+  const kept = withoutStampedWrite(planned, change, matchUpId).filter((op) => !own(op));
   // the structure's assignments are announced only where another of the plan's writes still changes them, and the
   // structure is stamped only where one of them still writes in it
   const assigns = kept.some((op) => ASSIGNMENT_OPS.has(op.op) && 'structureId' in op && op.structureId === structureId);
@@ -87,14 +116,25 @@ export function withoutOwnSeatWrite(working: WorkingView, planned: OutcomeOp[]):
 
 const ASSIGNMENT_OPS = new Set<OutcomeOp['op']>(['assignPosition', 'assignBye', 'withdrawBye', 'clearPosition']);
 
-// v1's BYE service rewrites a next matchUp that already holds a position (stamped, announced, an empty
-// `matchUpStatusCodes` dropped), whether or not anything there changes: left to v1
-const holdsPosition = (matchUp: { drawPositions?: (number | undefined)[] }) => !!matchUp.drawPositions?.some(Boolean);
+// A position from the other feeder does not depend on this reservation.
+function holdsAdvance(working: WorkingView, structureId: string, target: MatchUp, next: MatchUp) {
+  if (!next.drawPositions?.some(Boolean)) return false;
+  const local = working.matchUpsMap.mappedMatchUps[structureId]?.matchUps;
+  if (
+    !local?.some((m) => m.matchUpId === next.matchUpId) ||
+    next.winningSide ||
+    next.drawPositions.filter(Boolean).length !== 1 ||
+    !target.drawPositions?.length
+  )
+    return true;
+  return next.drawPositions.some((position) => position && target.drawPositions?.includes(position));
+}
 
 const writesSeatBye = (op: OutcomeOp): op is Extract<OutcomeOp, { op: 'setMatchUpBye' | 'clearMatchUpBye' }> =>
   op.op === 'setMatchUpBye' || op.op === 'clearMatchUpBye';
 
-function seatOps(working: WorkingView, seat: ReservationSeat): OutcomeOp[] | undefined {
+type Move = Extract<OutcomeOp, { op: 'setMatchUpDrawPositions' }>;
+function seatOps(working: WorkingView, seat: ReservationSeat, original: OutcomeView) {
   const { targetStructureId: structureId, targetDrawPosition: drawPosition, targetMatchUpId: matchUpId } = seat;
   if (!matchUpId) return undefined;
   const target = working.matchUpsMap.drawMatchUps.find((matchUp) => matchUp.matchUpId === matchUpId);
@@ -106,23 +146,130 @@ function seatOps(working: WorkingView, seat: ReservationSeat): OutcomeOp[] | und
       (assignment) => assignment.drawPosition === position && (assignment.participantId || assignment.bye),
     );
   const others = (target.drawPositions ?? []).filter((position) => position && position !== drawPosition);
-  // an occupant beside the seat goes on through a BYE placed there, and comes back when it is withdrawn
-  if (others.some(occupied)) return undefined;
-  // the matchUp the seat's own feeds is written by v1's BYE service where it holds anything but a result to come (an
-  // exit produced there, a BYE): left to v1
   const next = target.winnerMatchUpId
     ? working.matchUpsMap.drawMatchUps.find((matchUp) => matchUp.matchUpId === target.winnerMatchUpId)
     : undefined;
-  if (next && (next.matchUpStatus !== TO_BE_PLAYED || holdsPosition(next))) return undefined;
+  let onward: Move | undefined;
+  if (others.some(occupied)) {
+    // A prior carry may have awarded this position. Its withdrawal must be
+    // planned before a new reservation can send the player on.
+    if (original.targets.loserMatchUpCarriesSourceExit) return;
+    const [position, extra] = others;
+    const receiver = next && working.inContextDrawMatchUps.find((m) => m.matchUpId === next.matchUpId);
+    if (
+      !position ||
+      extra ||
+      !target.drawPositions?.includes(drawPosition) ||
+      target.score ||
+      target.sideExitProvenance ||
+      !assignments.some((a) => a.drawPosition === position && a.participantId && !a.bye && !a.qualifier) ||
+      !receiver ||
+      receiver.structureId !== structureId ||
+      receiver.matchUpStatus !== TO_BE_PLAYED ||
+      receiver.winningSide ||
+      !unwoundClean(receiver, new Set())
+    )
+      return;
+    const held = positionsOf(receiver);
+    const placing = seat.expected === 'BYE';
+    if (placing ? held.includes(position) || held.length > 1 : !held.includes(position)) return;
+    const drawPositions = placing ? [...held, position].sort((a, b) => a - b) : held.filter((p) => p !== position);
+    onward = {
+      op: 'setMatchUpDrawPositions',
+      matchUpId: receiver.matchUpId,
+      drawPositions,
+      ...(placing ? { advancesThroughBye: true as const } : { withdrawnByePosition: drawPosition }),
+    };
+  } else if (next && (next.matchUpStatus !== TO_BE_PLAYED || holdsAdvance(working, structureId, target, next))) return;
+  const reservation: OutcomeOp[] = [];
   if (seat.expected === 'BYE') {
-    // v1's reservation leaves a score the matchUp still holds (an exit once produced there); `setMatchUpBye` clears it
-    if (target.matchUpStatus !== TO_BE_PLAYED || target.score || occupied(drawPosition)) return undefined;
-    return seatBye({ structureId, drawPosition, matchUpId });
+    if (target.score || occupied(drawPosition)) return;
+    // A missing assignment still changes the sides in context when
+    // the target already holds its BYE. Announce that match as well.
+    if (target.matchUpStatus !== TO_BE_PLAYED && (original.isTeam || target.matchUpStatus !== BYE || others.length))
+      return;
+    reservation.push(...seatBye({ structureId, drawPosition, matchUpId }));
+  } else {
+    if (target.matchUpStatus !== BYE) return;
+    reservation.push(
+      { op: 'withdrawBye', structureId, drawPosition },
+      { op: 'clearMatchUpBye', matchUpId, drawPosition },
+      { op: 'stampUpdatedAt', entity: 'matchUp', id: matchUpId },
+    );
   }
-  if (target.matchUpStatus !== BYE) return undefined;
+  reservation.push(
+    { op: 'stampUpdatedAt', entity: 'structure', id: structureId },
+    { op: 'stampUpdatedAt', entity: 'drawDefinition', id: working.drawDefinition.drawId },
+  );
+  return { reservation, onward };
+}
+
+// A change of winner can open or close a first-match reservation.
+// A double exit beside it stays decided. Only the copy beyond the BYE
+// depends on that reservation.
+function reservationBesideExit(
+  working: WorkingView,
+  seat: ReservationSeat,
+  original: OutcomeView,
+): OutcomeOp[] | undefined {
+  if (original.line || original.isTeam || !original.targets.swap) return;
+  const { targetStructureId: structureId, targetDrawPosition: position, targetMatchUpId: matchUpId } = seat;
+  const view = {
+    ...original,
+    drawDefinition: working.drawDefinition,
+    inContextDrawMatchUps: working.inContextDrawMatchUps,
+  };
+  const match = indexed(view, matchUpId);
+  if (
+    !match ||
+    match.winningSide ||
+    !matchUpId ||
+    match.structureId !== structureId ||
+    positionsOf(match).length !== 1 ||
+    !positionsOf(match).includes(position)
+  )
+    return;
+  const [mark, extra] = Object.values(match.sideExitProvenance ?? {});
+  const status = carriedExitStatus(mark);
+  const donor = indexed(view, mark?.sourceMatchUpId);
+  if (
+    !status ||
+    extra ||
+    !donor ||
+    !isDoubleExit(donor.matchUpStatus) ||
+    donor.winnerMatchUpId !== matchUpId ||
+    donor.matchUpStatus !== mark.previousMatchUpStatus
+  )
+    return;
+  const next = indexed(view, match.winnerMatchUpId);
+  if (!next || next.winningSide || next.structureId !== structureId) return;
+  if (seat.expected === 'BYE') {
+    const feeder = indexed(view, original.targets.winnerMatchUpId);
+    if (!feeder || feeder.loserMatchUpId !== matchUpId || match.matchUpStatus !== status) return;
+    return projectArrivals({ view }, working, [
+      { feeder, match, position, linked: true, claim: { kind: 'bye' }, previous: TO_BE_PLAYED },
+    ]);
+  }
+  const [copy, other] = Object.values(next.sideExitProvenance ?? {});
+  if (
+    match.matchUpStatus !== BYE ||
+    other ||
+    copy?.sourceMatchUpId !== donor.matchUpId ||
+    carriedExitStatus(copy) !== status ||
+    copy.previousMatchUpStatus !== donor.matchUpStatus ||
+    next.matchUpStatus !== status ||
+    positionsOf(next).length ||
+    next.score ||
+    next.loserMatchUpId
+  )
+    return;
   return [
-    { op: 'withdrawBye', structureId, drawPosition },
-    { op: 'clearMatchUpBye', matchUpId, drawPosition },
+    { op: 'withdrawBye', structureId, drawPosition: position },
+    { op: 'clearMatchUpBye', matchUpId, drawPosition: position, rederived: { matchUpStatus: status } },
     { op: 'stampUpdatedAt', entity: 'matchUp', id: matchUpId },
+    { op: 'setMatchUpDrawPositions', matchUpId: next.matchUpId, drawPositions: [position], clearsPendingExit: true },
+    { op: 'stampUpdatedAt', entity: 'matchUp', id: next.matchUpId },
+    { op: 'stampUpdatedAt', entity: 'structure', id: structureId },
+    { op: 'stampUpdatedAt', entity: 'drawDefinition', id: working.drawDefinition.drawId },
   ];
 }

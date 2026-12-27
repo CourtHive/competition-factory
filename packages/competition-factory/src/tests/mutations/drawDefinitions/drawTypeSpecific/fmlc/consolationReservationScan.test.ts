@@ -3,6 +3,7 @@ import { positionAssignmentsOf, matchUpsOf } from '@Helpers/drawTopology/structu
 import { checkMergeConsistency } from '@Query/participants/individualMerge/integrity';
 import { getEventInconsistencies } from '@Query/event/getEventInconsistencies';
 import * as reservations from '@Query/drawDefinition/consolationReservations';
+import * as recording from '@Mutate/matchUps/outcome/plan/recordedCall';
 import { makeDeepCopy } from '@Tools/makeDeepCopy';
 import mocksEngine from '@Assemblies/engines/mock';
 import tournamentEngine from '@Engines/syncEngine';
@@ -146,8 +147,11 @@ describe('reported', () => {
     // the scan repairs nothing: the stored record still carries the finding
     expect(findingsOf(stored(drawId))).toHaveLength(1);
 
+    const recorder = vi.spyOn(recording, 'recordWholeCall');
     score(drawId, 'Main|1|3', played);
     expect(findingsOf(stored(drawId))).toEqual([]);
+    expect(recorder).not.toHaveBeenCalled();
+    recorder.mockRestore();
   });
 });
 

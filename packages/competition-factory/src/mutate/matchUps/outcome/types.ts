@@ -58,7 +58,7 @@ export type OutcomeRequest = {
    * what else the call carries: a schedule, which v2 plans where v1's own writer can write it on the matchUp alone
    * (`scheduleReason`), and notes, which v2 writes onto the call's own matchUp with its result on the clean routes
    * (`notesReason`), as v1's `addNotes` writes them inside `modifyMatchUpScore`. Notes are a string, or the test
-   * fixture `{ testing: true }` that `addNotes` also writes, which v2 does not plan (deferred, `notesReason`)
+   * fixture `{ testing: true }` that `addNotes` stores by reference
    */
   carries?: { schedule?: MatchUpScheduleRequest; notes?: string | { testing?: boolean } };
 };
@@ -229,7 +229,13 @@ export type OutcomeView = {
   /** On a direct clear the dual drops a copy of its parent's format. */
   clearsInheritedTieFormat?: true;
   /** a TEAM dual under `enableAutoCalc`: the winner its lines project */
-  dualProjection?: { projectedWinningSide?: number; score?: OutcomeScore; missingTeams?: boolean };
+  dualProjection?: {
+    projectedWinningSide?: number;
+    missingTeams?: boolean;
+    score?: OutcomeScore;
+    /** no line holds a result: the dual gets no score, and one entered by hand goes */
+    unscored?: boolean;
+  };
   /** § 5 rule 1: where direction sends a winner, and who is on each side now */
   targets: {
     winnerMatchUpId?: string;
@@ -357,6 +363,12 @@ export type OutcomeView = {
        * anywhere else
        */
       relabels?: { structureId: string; drawPosition: number; participantId: string }[];
+      /** One later loss on the swapped path must be seated or replaced by a BYE as part of the swap. */
+      changedFeed?: {
+        feederId: string;
+        eligibleAfter: boolean;
+        relabels: { structureId: string; drawPosition: number; participantId: string }[];
+      };
     };
     /**
      * The loserMatchUp is a single exit already decided for the seat the loser arrives in, with a result
@@ -431,10 +443,10 @@ export type OutcomeView = {
     /** a competition policy processed per matchUp: v1 updates ratings on a result (`processCompetitionMatchUp`) */
     perMatchUpCompetition?: boolean;
     /**
-     * the scoring policy names `processCodes.incompleteAssignmentsOnDefault`: v1 writes them onto a DEFAULTED matchUp
-     * missing a participant (`modifyMatchUpScore`'s `applyDefaultedProcessCodes`), not an op
+     * Policy codes for defaulted matches with an incomplete assignment.
      */
     defaultProcessCodes?: boolean;
+    incompleteAssignmentCodes?: string[];
     /**
      * the progression policy's `doubleExitPropagateBye` as v1 reads it (`propagatesByeOnDoubleExit`): off, a double
      * exit's loser seat shows its produced exit instead of a BYE (`seatShowsBye`)
@@ -445,6 +457,8 @@ export type OutcomeView = {
     /** the progression policy seats a qualifying final's winner in MAIN as the result is entered (`placeQualifier`) */
     autoPlacesQualifiers?: boolean;
     autoRemovesQualifiers?: boolean;
+    /** a changed winner takes the main draw place of the winner they replace (`replaceQualifier`) */
+    autoReplacesQualifiers?: boolean;
     /** v1's score write updates a tally here (`updateTallyIfNeeded`): a round-robin container, ad hoc, or lucky */
     tallied: boolean;
     /** a lucky-based draw (LUCKY_DRAW, ADAPTIVE): a double exit there produces nothing (`doubleExitAdvancement`) */
@@ -482,10 +496,13 @@ export type Route =
 
 /** § 4: what the matchUp itself holds once the write has landed */
 export type MatchUpWrite = {
+  processCodes?: string[];
   /** The v1 write resets the result through the shared fixture. */
   resetsScore?: true;
   /** Ignore the submitted empty object even when no reset is due. */
   omitsScore?: true;
+  /** A dual's lines take over again and hold no result. The score it held goes. */
+  dropsScore?: true;
   /** The v1 write removes the winner. */
   removesWinningSide?: true;
   matchUpStatus?: MatchUpStatusUnion;
@@ -519,8 +536,6 @@ export type BuildViewArgs = {
   request: OutcomeRequest;
   /** RECORDED: v1's whole write for this call, run on a copy of the record (`plan/recordedCall.ts`) */
   writeOnCopy?: WriteOnCopy;
-  /** a native TEAM line's detached write completes its public return on its copy (`plan/teamFinalLine.ts`) */
-  settleOnCopy?: (copy: RecordCopy, finish: CopyFinish) => ResultType | undefined;
   /**
    * RECORDED: runs the cascade recorder's write on a copy with its random draws kept, so that v1's run on the stored
    * record, where it follows, is handed the same draws (`tools/replayedDraws.ts`); not given it, it records nothing.
@@ -551,8 +566,6 @@ export type RecordCopy = {
  * not in the copy).
  */
 export type WriteOnCopy = (copy: RecordCopy, changed?: () => Iterable<MatchUp>) => ResultType | undefined;
-/** Complete a detached native write's public return on its copy, before replay onto storage. */
-export type CopyFinish = { owned: ResultType; matchUpsMap: MatchUpsMap };
 
 /** § 5 rule 1: what direction must have done once the route has written */
 /** F2: what the loser's matchUp holds once a relabel withdraws the exit carried there */
@@ -727,8 +740,6 @@ export type OutcomePlan =
       abstain?: undefined;
       /** RECORDED: what v1 returned for the whole call it wrote on a copy, which the owned call returns */
       recordedResult?: ResultType;
-      /** The public return from a native sequence that writes a line and keeps or decides its dual. */
-      phaseResult?: ResultType;
     }
   | { abstain: AbstainReason; ops?: undefined; shape?: undefined };
 
@@ -773,8 +784,8 @@ export type SeatObligation = { kind: 'double-exit-seats'; targetMatchUpId?: stri
  * for it, and the composition points a plan folds one step on another with.
  */
 export type PlanArgs = {
+  force?: boolean;
   recordDraws?: RecordDraws;
-  teamLine?: (plan: PlanArgs, why: 'team' | 'cascade') => OutcomePlan | undefined;
   clockFree?: boolean;
   tournamentRecord?: Tournament;
   drawDefinition?: DrawDefinition;
@@ -793,7 +804,7 @@ export type PlanArgs = {
   /** the dual's call a deciding line makes */
   dual?: DualCall;
   /** this call is a deciding line's dual, planned as part of the line's plan: its TEAM shape is the line's to vet */
-  asDual?: true;
+  outerDual?: true;
   /** the dual as it stood before the result this call replaces was withdrawn */
   corrected?: OutcomeView;
   /**
@@ -806,7 +817,7 @@ export type PlanArgs = {
 /** the arguments the exit shapes read (plan.ts `exitReason`): a plan's, without the record and the dual */
 export type ExitReasonArgs = Pick<
   PlanArgs,
-  'drawDefinition' | 'request' | 'view' | 'route' | 'write' | 'direction' | 'rebuild' | 'asDual' | 'landing'
+  'drawDefinition' | 'request' | 'view' | 'route' | 'write' | 'direction' | 'rebuild' | 'outerDual' | 'landing'
 >;
 
 /** a seat across a winner link; `unfilled` counts the target matchUp's unfilled seats, this one among them */

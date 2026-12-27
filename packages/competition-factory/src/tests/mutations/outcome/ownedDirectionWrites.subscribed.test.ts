@@ -187,7 +187,7 @@ describe('S7 occupied-final results compare subscribed differential notices', ()
   });
 });
 
-describe('S7 occupied-final winner scope controls are recorded whole', () => {
+describe('a correction into an occupied final carries its own result details', () => {
   const controls: [string, Record<string, unknown>, Record<string, unknown>][] = [
     ['reported score', won(1), CARRIED],
     ['requested format', { winningSide: 1 }, { ...CARRIED, matchUpFormat: 'SET1-S:6/TB7' }],
@@ -207,8 +207,7 @@ describe('S7 occupied-final winner scope controls are recorded whole', () => {
     expect(v1.results.every((result: any) => result.success)).toEqual(true);
     {
       const compared = play(scenario);
-      // recorded whole (batch 3; the carried notes, which the planners refuse apart, since batch 5)
-
+      assertResultNotices(compared);
       expect(compared.v1Writes).toEqual(0);
       expect(compared.results).toEqual(v1.results);
       expect(compared.record).toEqual(v1.record);

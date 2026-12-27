@@ -1,5 +1,12 @@
-import { playCall, prepareCall, type RecordedCall } from '@Tests/testHarness/outcome/recordedCallHarness';
+import {
+  expectPlayedParity,
+  playCall,
+  prepareCall,
+  type RecordedCall,
+} from '@Tests/testHarness/outcome/recordedCallHarness';
 import { matchUpsOf, positionAssignmentsOf } from '@Helpers/drawTopology/structureMembers';
+import { prepareDraw } from '@Tests/testHarness/exitPropagation/sweep';
+import * as decision from '@Mutate/matchUps/outcome/decide';
 import { setSubscriptions } from '@Global/state/globalState';
 
 import * as stateWriter from '@Mutate/matchUps/matchUpStatus/setMatchUpState';
@@ -13,6 +20,8 @@ import { setClock } from '@Tools/clock';
 // constants and types
 import { COMPLETED, DEFAULTED, DOUBLE_WALKOVER, WALKOVER } from '@Constants/matchUpStatusConstants';
 import {
+  COMPASS,
+  CURTIS_CONSOLATION,
   DOUBLE_ELIMINATION,
   SINGLE_ELIMINATION,
   FIRST_MATCH_LOSER_CONSOLATION,
@@ -161,3 +170,71 @@ it('records the re-entry when a stored arrival label needs refreshing', () => {
   entry!.previousMatchUpStatus = WALKOVER;
   compare(call, false);
 });
+
+it.each([COMPASS, CURTIS_CONSOLATION] as const)(
+  '%s keeps both paths when a winner is repeated past an automatic award',
+  (drawType) => {
+    const call = prepareCall(() => {
+      const drawId = 'd';
+      const compass = drawType === COMPASS;
+      const config = {
+        drawType,
+        drawSize: 16,
+        propagateExitStatus: true,
+        participantsCount: compass ? 13 : 15,
+        seed: compass ? 6141834 : 20460127,
+      };
+      expect(prepareDraw(config, drawId, { progression: { doubleExitPropagateBye: false } })).toBe(true);
+      const find = (name: string, round: number, position: number): HydratedMatchUp =>
+        tournamentEngine
+          .allDrawMatchUps({ drawId, inContext: true })
+          .matchUps.find(
+            (m: HydratedMatchUp) => m.structureName === name && m.roundNumber === round && m.roundPosition === position,
+          )!;
+      const enter = (position: number, outcome: Record<string, unknown>) => {
+        const matchUpId = find(compass ? 'East' : 'Main', 1, position).matchUpId;
+        expect(
+          tournamentEngine.setMatchUpStatus({ drawId, matchUpId, propagateExitStatus: true, outcome }).success,
+        ).toBe(true);
+      };
+      if (compass) {
+        enter(2, { matchUpStatus: WALKOVER, winningSide: 2 });
+        enter(3, { winningSide: 1 });
+        enter(4, { winningSide: 1 });
+        const params = {
+          drawId,
+          matchUpId: find('West', 1, 2).matchUpId,
+          propagateExitStatus: true,
+          outcome: { winningSide: 2 },
+        };
+        expect(tournamentEngine.setMatchUpStatus(params).success).toBe(true);
+        expect(find('West', 2, 1).matchUpStatus).toBe(WALKOVER);
+        return params;
+      }
+      enter(2, { matchUpStatus: DEFAULTED, winningSide: 1 });
+      enter(3, { matchUpStatus: WALKOVER, winningSide: 1 });
+      enter(4, { winningSide: 1 });
+      enter(5, { matchUpStatus: DOUBLE_WALKOVER });
+      enter(6, { winningSide: 1 });
+      enter(7, { matchUpStatus: DOUBLE_WALKOVER });
+      enter(8, { matchUpStatus: WALKOVER, winningSide: 1 });
+      const source = find('Consolation 1', 1, 2);
+      expect(source.matchUpStatus).toBe(WALKOVER);
+      expect(find('Consolation 1', 3, 1).matchUpStatus).toBe(DEFAULTED);
+      return {
+        drawId,
+        matchUpId: source.matchUpId,
+        propagateExitStatus: true,
+        outcome: { matchUpStatus: WALKOVER, winningSide: 2 },
+      };
+    });
+    const previous = vi.spyOn(decision, 'decideOutcomeV2').mockReturnValue({});
+    const reference = playCall(call);
+    previous.mockRestore();
+    const recorder = vi.spyOn(recording, 'recordWholeCall');
+    const actual = playCall(call);
+    expect(actual.result.success).toBe(true);
+    expect(recorder).not.toHaveBeenCalled();
+    expectPlayedParity(actual, reference);
+  },
+);

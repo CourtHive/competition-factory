@@ -1,10 +1,11 @@
+import { plannedExitWrite } from '@Mutate/matchUps/matchUpStatus/plannedExitWrite';
 import { conditionallyDisableLinkPositioning } from './positionGovernor/conditionallyDisableLinkPositioning';
 import { byeBesideByeRefusal } from '@Query/drawDefinition/positionActions/byeBesideByeAcrossWinnerLink';
 import { clearDrawPosition, collectReducedExits } from '@Mutate/matchUps/drawPositions/positionClear';
 import { carryEmptiedSeatsPastByes } from '@Mutate/matchUps/drawPositions/carryEmptiedSeatsPastByes';
 import { reconcileCarriesPastByes } from '@Mutate/matchUps/matchUpStatus/reconcileCarriesPastByes';
 import { assignDrawPositionBye } from '@Mutate/matchUps/drawPositions/assignDrawPositionBye';
-import { crossByeAdvancementsAcrossLinks } from './positionGovernor/doubleExitAdvancement';
+import { crossByeAdvancementsAcrossLinks } from './positionGovernor/crossLinksThroughByes';
 import { addPositionActionTelemetry } from './positionGovernor/addPositionActionTelemetry';
 import { isEmptySeat, seatRemovalRefusal } from '@Query/drawDefinition/seatRemovalRefusal';
 import { placementStructureId } from '@Query/drawDefinition/drawPositionAssignmentRefusal';
@@ -359,7 +360,7 @@ function clearAndReplace(
   const sent = sendAwardedLosers({ tournamentRecord, drawDefinition, waiting, event });
   if (sent) return decorateResult({ result: sent, stack });
   // and an exit the BYE now stands beside goes on with the participant who exited (`reconcileCarriesPastByes`)
-  const carriedOn = reconcileCarriesPastByes({ tournamentRecord, drawDefinition, event });
+  const carriedOn = reconcileCarriesPastByes({ writeExit: plannedExitWrite, tournamentRecord, drawDefinition, event });
   if (carriedOn?.error) return decorateResult({ result: carriedOn, stack });
 
   const { structure } = findStructure({ drawDefinition, structureId });

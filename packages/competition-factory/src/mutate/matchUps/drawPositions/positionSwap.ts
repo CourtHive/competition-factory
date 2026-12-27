@@ -1,5 +1,6 @@
+import { plannedExitWrite } from '@Mutate/matchUps/matchUpStatus/plannedExitWrite';
 import { conditionallyDisableLinkPositioning } from '@Mutate/drawDefinitions/positionGovernor/conditionallyDisableLinkPositioning';
-import { crossByeAdvancementsAcrossLinks } from '@Mutate/drawDefinitions/positionGovernor/doubleExitAdvancement';
+import { crossByeAdvancementsAcrossLinks } from '@Mutate/drawDefinitions/positionGovernor/crossLinksThroughByes';
 import { addPositionActionTelemetry } from '@Mutate/drawDefinitions/positionGovernor/addPositionActionTelemetry';
 import { modifyDrawNotice, modifyPositionAssignmentsNotice } from '@Mutate/notifications/drawNotifications';
 import { matchUpsOf, positionAssignmentsOf, structuresOf } from '@Helpers/drawTopology/structureMembers';
@@ -296,7 +297,7 @@ function settleAcrossTheDraw({
 }): ResultType | undefined {
   const crossed = crossByeAdvancementsAcrossLinks({ tournamentRecord, drawDefinition, event });
   if (crossed.error) return crossed;
-  return settleForwardConsequences({ tournamentRecord, drawDefinition, event });
+  return settleForwardConsequences({ writeExit: plannedExitWrite, tournamentRecord, drawDefinition, event });
 }
 
 /**

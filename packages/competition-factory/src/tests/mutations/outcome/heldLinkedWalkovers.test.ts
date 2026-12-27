@@ -141,7 +141,7 @@ it('withdraws a source-owned walkover and its mapped cross-structure winner', ()
       previousMatchUpStatus: WALKOVER,
     },
   };
-  const answer = compare(call, false);
+  const answer = compare(call, true);
   expect(answer.result.success).toBe(true);
   const after = matches(JSON.parse(answer.record));
   expect(after.find((m) => m.matchUpId === next.matchUpId)?.drawPositions).toEqual([1]);
@@ -206,7 +206,9 @@ it.each(['direct loser', 'winner relay'] as const)(
         2: { sourceMatchUpId: source.matchUpId, previousMatchUpStatus: COMPLETED },
       };
     }
+    const recorder = vi.spyOn(recording, 'recordWholeCall');
     const result = playCall(call);
+    expect(recorder).not.toHaveBeenCalled();
     expect(result.result.error.code).toBe('ERR_INVALID_VALUES');
     expect(result.result.info).toContain('unmigrated');
     expect(result.record).toBe(canonicalJson(call.prepared));
@@ -231,5 +233,9 @@ it('preserves compatibility for an additional linked-owner mark outside the doub
   find(source.winnerMatchUpId).sideExitProvenance = {
     1: { sourceMatchUpId: linked.matchUpId, previousMatchUpStatus: DOUBLE_WALKOVER, matchUpStatus: WALKOVER },
   };
-  compare(call, false);
+  const answer = compare(call, true);
+  expect(answer.result.error.code).toBe('ERR_INVALID_VALUES');
+  expect(answer.result.info).toContain('unmigrated');
+  expect(answer.notices).toEqual([]);
+  expect(answer.record).toBe(canonicalJson(call.prepared));
 });

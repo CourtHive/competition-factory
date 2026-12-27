@@ -1,7 +1,7 @@
-import { standingMatchUp } from '../drawPositions/relabelLoserExit';
 import { bareResultRequest, cleanWinnerTarget, indexed, sideDrawPosition } from './plan/planShared';
-import { objShallowEqual } from '@Tools/objects';
 import { isAnyExit, isDoubleExit, isExit } from '@Validators/isExit';
+import { standingMatchUp } from '../drawPositions/relabelLoserExit';
+import { objShallowEqual } from '@Tools/objects';
 
 // constants and types
 import { FIRST_MATCHUP } from '@Constants/drawDefinitionConstants';
@@ -211,13 +211,15 @@ function carriedExit(request: OutcomeRequest, view: OutcomeView, relabelled: boo
  * result, rewritten for the other exit. So the plan is the loser's half alone, and no placement.
  */
 function planRelabelled(request: OutcomeRequest, view: OutcomeView): DirectionPlan | undefined {
-  if (!isRelabel(request, view) || view.line || view.matchUpTieId || view.isTeam) return undefined;
+  if (!isRelabel(request, view) || view.line || view.matchUpTieId) return undefined;
   const winningSide = request.winningSide;
   if (winningSide !== 1 && winningSide !== 2) return undefined;
   if (relabelledLoserElsewhere(request, view)) return undefined;
   const loserSide = winningSide === 1 ? 2 : 1;
   if (repeatedRelabelStands(request, view, loserSide)) return undefined;
   const loser = planLoser(request, view, loserSide, true);
+  // A team's played win now sends an exit on. Its other relabels keep their own path.
+  if (view.isTeam && !loser?.exit) return undefined;
   return loser ? { loser } : undefined;
 }
 
@@ -295,12 +297,16 @@ export function relabelledLoserElsewhere(request: OutcomeRequest, view: OutcomeV
   return !!loser.bye && !seat?.bye;
 }
 
-/** C24: a played result's loser already passed a BYE into a clean same-structure passage. */
+/** C24: the original loser already passed a BYE into a clean same-structure passage. */
 export function freshByeCarry(view: OutcomeView): boolean {
   const { targets, existing } = view;
   const participantId = targets.sideParticipantIds[existing.winningSide === 1 ? 2 : 1];
   return (
-    existing.matchUpStatus === COMPLETED &&
+    (existing.matchUpStatus === COMPLETED ||
+      (!view.isTeam &&
+        !view.line &&
+        !!targets.swap &&
+        (existing.matchUpStatus === WALKOVER || existing.matchUpStatus === DEFAULTED))) &&
     !!existing.winningSide &&
     !!participantId &&
     targets.loserTargetSeat?.participantId === participantId &&

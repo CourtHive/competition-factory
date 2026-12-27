@@ -1,3 +1,4 @@
+import { plannedExitWrite } from '@Mutate/matchUps/matchUpStatus/plannedExitWrite';
 import { directAwardedLosers } from '@Mutate/matchUps/matchUpStatus/settleForwardConsequences';
 import { composeDrawMutation } from '@Mutate/drawDefinitions/composeThenWrite';
 import { getAllDrawMatchUps } from '@Query/matchUps/drawMatchUps';
@@ -60,7 +61,13 @@ export function sendAwardedLosers({
       .filter((matchUp) => waiting.has(matchUp.matchUpId) && matchUp.winningSide)
       .map(({ matchUpId }) => matchUpId),
   );
-  const directed = directAwardedLosers({ tournamentRecord, drawDefinition, matchUpIds, event });
+  const directed = directAwardedLosers({
+    writeExit: plannedExitWrite,
+    tournamentRecord,
+    drawDefinition,
+    matchUpIds,
+    event,
+  });
   return directed?.error ? directed : undefined;
 }
 

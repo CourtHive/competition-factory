@@ -1,10 +1,11 @@
+import * as recording from '@Mutate/matchUps/outcome/plan/recordedCall';
 import { resolveTieFormat, tieFormatConstants } from '@courthive/competition-catalogue';
 import { allDrawMatchUps } from '@Query/matchUps/getAllDrawMatchUps';
 import { setSubscriptions } from '@Global/state/globalState';
 import mocksEngine from '@Assemblies/engines/mock';
 import tournamentEngine from '@Engines/syncEngine';
 import { unique } from '@Tools/arrays';
-import { expect, it } from 'vitest';
+import { expect, it, vi } from 'vitest';
 
 // constants
 import { DRAW_ID_EXISTS, INVALID_DRAW_SIZE } from '@Constants/errorConditionConstants';
@@ -245,6 +246,7 @@ it.each([
 );
 
 it('can generate only qualifying structure for eventType: TEAM', () => {
+  const recorder = vi.spyOn(recording, 'recordWholeCall');
   const policyDefinitions = { [POLICY_TYPE_SCORING]: { requireParticipantsForScoring: false } };
   let result = mocksEngine.generateTournamentRecord({
     completeAllMatchUps: true,
@@ -289,4 +291,7 @@ it('can generate only qualifying structure for eventType: TEAM', () => {
   expect(individualParticipants.length).toEqual(32);
   const pairParticipants = participants.filter(({ participantType }) => participantType === PAIR);
   expect(pairParticipants.length).toEqual(16);
+  // the winning teams wait to be placed, and no call to the older writer is needed for that
+  expect(recorder).not.toHaveBeenCalled();
+  recorder.mockRestore();
 });

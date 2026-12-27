@@ -203,6 +203,7 @@ it('refuses a positional receipt on the converging winner path before recording 
   expect(drawInvariants(storedRecord())).toEqual([]);
   expect(recorded).not.toHaveBeenCalled();
   expect(engine.setMatchUpStatus({ ...params, force: true }).success).toBe(true);
+  expect(recorded).not.toHaveBeenCalled();
   expect(drawInvariants(storedRecord())).toEqual([]);
   expect(match('Main', 2, 1).matchUpStatus).toBe(DOUBLE_WALKOVER);
 });

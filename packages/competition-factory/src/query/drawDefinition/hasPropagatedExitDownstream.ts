@@ -88,6 +88,9 @@ export function hasPropagatedExitDownstream(params: {
   // the draw where that origin alone puts it (see `exitCarriedFrom`).
   if (exitCarriedFrom({ sourceMatchUpId: targetData?.matchUp?.matchUpId, matchUp: loserMatchUp })) return false;
 
+  // A double exit had no loser to send there. An exit that waits there came from another match and stays.
+  if (isDoubleExit(targetData.matchUp?.matchUpStatus)) return false;
+
   const isLoserMatchUpWO = isExit(loserMatchUp?.matchUpStatus);
   const hasLoserMatchUpUpstreamWOMatches = !!matchUpsMap?.drawMatchUps.find(
     (m) => m.loserMatchUpId === loserMatchUp?.matchUpId && isExit(m.matchUpStatus),

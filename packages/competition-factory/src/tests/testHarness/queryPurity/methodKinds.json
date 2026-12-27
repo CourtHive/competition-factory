@@ -581,6 +581,7 @@
   "processCompetitionRound": "mutation",
   "proColumnResolve": "mutation",
   "proConflicts": "mutation",
+  "projectMatchUpsFinish": "query",
   "promoteAlternate": "mutation",
   "promoteAlternates": "mutation",
   "proposeAmendment": "mutation",

@@ -1,5 +1,7 @@
 import { deleteNotices, setSchemaWriteMode, setSubscriptions } from '@Global/state/globalState';
 import { generateAndAttachLineUps } from '@Tests/testHarness/generateAndAttachLineUps';
+import { assertResultNotices } from '@Tests/testHarness/outcome/assertResultNotices';
+import { expectStoredResult } from '@Tests/testHarness/outcome/directionFixtures';
 
 import { addNotice, setCapturedClock, setCapturedStamps, setDeepCopy } from '@Global/state/globalState';
 import { resolveTieFormat, tieFormatConstants } from '@courthive/competition-catalogue';
@@ -135,10 +137,67 @@ function prepare(recipe: Recipe) {
   let outcome: any = targetOutcome();
   if (recipe.action === 'clear') outcome = { matchUpStatus: TO_BE_PLAYED };
   if (recipe.action === 'correct') outcome = { matchUpStatus: WALKOVER, winningSide: 2 };
-  return { prepared, matchUpId, outcome };
+  return { prepared, matchUpId, outcome, deciding: recipe.action === 'deciding', line };
 }
 
 type Context = 'engine' | 'buffered' | 'draw-only' | 'no-ledger' | 'uncaptured';
+
+function expectTallyScore(
+  tally: any,
+  side: number,
+  { line, deciding, outcome }: ReturnType<typeof prepare>,
+  team: boolean,
+) {
+  if (line) {
+    const lines = deciding ? 2 : 1;
+    expect(tally.tieMatchUpsWon).toBe(side === 1 ? lines : 0);
+    expect(tally.tieMatchUpsLost).toBe(side === 2 ? lines : 0);
+  }
+  if (!side || !outcome.winningSide) {
+    expect(tally).toMatchObject({ setsWon: 0, gamesWon: 0, pointsWon: 0 });
+  } else if (outcome.score?.scoreStringSide1 === '[10-7]') {
+    if (line) expect(tally.gamesWon).toBe(side === 1 ? 1 : 0);
+    else expect(tally.pointsWon).toBe(side === 1 ? 10 : 7);
+    if (!line) expect(tally.standingsPoints).toBe(side === 1 ? 11 : 2);
+  } else if (outcome.score?.scoreStringSide1 === '6-1 6-1' && !team) {
+    expect(tally.gamesWon).toBe(side === 1 ? 12 : 2);
+    expect(tally.setsWon).toBe(side === 1 ? 2 : 0);
+  }
+}
+
+// These fixtures contain at most one match that can count in this group.
+// A first line counts toward the tie but cannot yet decide it.
+function expectStandings(fixture: ReturnType<typeof prepare>, record: string) {
+  const { outcome, matchUpId, deciding, line } = fixture;
+  const draw = fixture.prepared.events[0].drawDefinitions[0];
+  const initial = draw.structures[0].structures?.[0] ?? draw.structures[0];
+  const parent = initial.matchUps.find(
+    (m) => m.matchUpId === matchUpId || m.tieMatchUps?.some((l) => l.matchUpId === matchUpId),
+  );
+  const root = JSON.parse(record).events[0].drawDefinitions[0].structures[0];
+  const assignments = (root.structures?.[0] ?? root).positionAssignments;
+  const roster = (rows: any[]) => rows.map((a) => [a.participantId, a.drawPosition, a.marker]);
+  expect(roster(assignments)).toEqual(roster(initial.positionAssignments));
+  if (draw.drawType === LUCKY_DRAW) {
+    expect(assignments).toEqual(initial.positionAssignments);
+    return;
+  }
+  const players = [1, 2].map(
+    (side) =>
+      parent.sides?.find((s) => s.sideNumber === side)?.participantId ??
+      initial.positionAssignments.find((a) => a.drawPosition === parent.drawPositions[side - 1])?.participantId,
+  );
+  expect(players.every(Boolean)).toBe(true);
+  const winner = line && !deciding ? undefined : outcome.winningSide;
+  for (const { participantId, tally } of assignments) {
+    const side = players.indexOf(participantId) + 1;
+    if (!side && !tally && parent.drawPositions) continue;
+    const wonMatch = !!winner && side === winner;
+    const lostMatch = !!winner && side === 3 - winner;
+    expect(tally).toMatchObject({ matchUpsWon: Number(wonMatch), matchUpsLost: Number(lostMatch) });
+    expectTallyScore(tally, side, fixture, !!parent.tieMatchUps);
+  }
+}
 
 function play(
   fixture: ReturnType<typeof prepare>,
@@ -198,12 +257,28 @@ function play(
     setCapturedClock(undefined);
   }
   const { stack: _stack, ...result } = returned;
+  const record = canonicalJson(
+    context === 'engine' || context === 'buffered' ? tournamentEngine.getTournament().tournamentRecord : roots,
+  );
+  if (result.success) {
+    expectStoredResult(record, fixture.matchUpId, fixture.outcome);
+    expectStandings(fixture, record);
+    const fresh = notices.filter((n) => !JSON.parse(n.slice(n.indexOf(' ') + 1)).prior);
+    if (context === 'buffered') expect(notices.length - fresh.length).toBe(2 * topics.length);
+    expect(
+      fresh.some(
+        (n) =>
+          n.startsWith(MODIFY_MATCHUP + ' ') &&
+          JSON.parse(n.slice(MODIFY_MATCHUP.length + 1)).matchUp.matchUpId === fixture.matchUpId,
+      ),
+    ).toBe(true);
+    if (context !== 'draw-only')
+      assertResultNotices({ recordBefore: canonicalJson(fixture.prepared), record, notices: fresh });
+  }
   return {
     result,
     notices,
-    record: canonicalJson(
-      context === 'engine' || context === 'buffered' ? tournamentEngine.getTournament().tournamentRecord : roots,
-    ),
+    record,
     writes: writes.count,
     tallyFormats: [...writes.tallyFormats],
   };
@@ -223,15 +298,11 @@ it.each(['buffered', 'draw-only', 'no-ledger', 'uncaptured'] as const)(
   'multi-round tally preserves %s context, records and delivered notices',
   (context) => {
     const fixture = prepare(singles);
-    const v1 = play(fixture, NATIVE, context);
-    const v2 = play(fixture, NATIVE, context);
-    expect(v1.result.success).toEqual(true);
-    expect(v2.result).toEqual(v1.result);
-    expect(JSON.parse(v2.record)).toEqual(JSON.parse(v1.record));
-    expect(v2.notices).toEqual(v1.notices);
+    const played = play(fixture, NATIVE, context);
+    expect(played.result.success).toEqual(true);
     // with no stamp ledger (no captured instant, or one captured without it) the call is recorded off v1's whole
     // write on a copy, at the instants v1 read (`recordedClockCall.test.ts`): v1 is not asked to write the record
-    expect(v2.writes).toEqual(0);
+    expect(played.writes).toEqual(0);
   },
 );
 
@@ -244,15 +315,10 @@ it.each([ROUND_ROBIN, LUCKY_DRAW] as const)('%s preserves assignment writes and 
     assignment.subOrder = 71;
     assignment.marker = 'retained assignment';
   }
-  const v1 = play(fixture, NATIVE);
-  const v2 = play(fixture, NATIVE);
-  expect(v1.result.success).toEqual(true);
-  expect(v2.result).toEqual(v1.result);
-  expect(JSON.parse(v2.record)).toEqual(JSON.parse(v1.record));
-  expect(v2.notices).toEqual(v1.notices);
-  expect(v2.writes).toEqual(0);
-  expect(v1.tallyFormats).toHaveLength(drawType === ROUND_ROBIN ? 1 : 0);
-  expect(v2.tallyFormats).toEqual(v1.tallyFormats);
+  const played = play(fixture, NATIVE);
+  expect(played.result.success).toEqual(true);
+  expect(played.writes).toEqual(0);
+  expect(played.tallyFormats).toHaveLength(drawType === ROUND_ROBIN ? 1 : 0);
 });
 
 it('legacy lucky rounds retain assignments and clear stale subOrder through the tally writer', () => {
@@ -265,21 +331,16 @@ it('legacy lucky rounds retain assignments and clear stale subOrder through the 
     assignment.subOrder = 71;
     assignment.marker = 'retained lucky assignment';
   }
-  const v1 = play(fixture, NATIVE);
-  const v2 = play(fixture, NATIVE);
-  expect(v1.result.success).toEqual(true);
-  expect(v1.tallyFormats).toHaveLength(1);
-  expect(v2.result).toEqual(v1.result);
-  expect(JSON.parse(v2.record)).toEqual(JSON.parse(v1.record));
-  expect(v2.notices).toEqual(v1.notices);
-  const assignments = JSON.parse(v1.record).events[0].drawDefinitions[0].structures[0].positionAssignments;
+  const played = play(fixture, NATIVE);
+  expect(played.result.success).toEqual(true);
+  expect(played.tallyFormats).toHaveLength(1);
+  const assignments = JSON.parse(played.record).events[0].drawDefinitions[0].structures[0].positionAssignments;
   expect(assignments.map(({ participantId }) => participantId)).toEqual(
     structure.positionAssignments.map(({ participantId }) => participantId),
   );
   expect(assignments.every(({ marker }) => marker === 'retained lucky assignment')).toEqual(true);
   expect(assignments.some(({ subOrder }) => subOrder === undefined)).toEqual(true);
-  expect(v2.writes).toEqual(0);
-  expect(v2.tallyFormats).toEqual(v1.tallyFormats);
+  expect(played.writes).toEqual(0);
 });
 
 it('multi-round tally excludes a scored sibling structure from its inputs', () => {
@@ -301,15 +362,10 @@ it('multi-round tally excludes a scored sibling structure from its inputs', () =
   const sibling = fixture.prepared.events[0].drawDefinitions[0].structures.find((s) => s.structureId === structureId);
   expect(sibling.matchUps).toHaveLength(matchUps.length);
   expect(sibling.matchUps[0].winningSide).toBe(2);
-  const v1 = play(fixture, NATIVE);
-  const v2 = play(fixture, NATIVE);
-  expect(v1.result.success).toEqual(true);
-  expect(v1.tallyFormats).toHaveLength(1);
-  expect(v2.result).toEqual(v1.result);
-  expect(JSON.parse(v2.record)).toEqual(JSON.parse(v1.record));
-  expect(v2.notices).toEqual(v1.notices);
-  expect(v2.writes).toEqual(0);
-  expect(v2.tallyFormats).toEqual(v1.tallyFormats);
+  const played = play(fixture, NATIVE);
+  expect(played.result.success).toEqual(true);
+  expect(played.tallyFormats).toHaveLength(1);
+  expect(played.writes).toEqual(0);
 });
 
 it.each([true, false])('tally composes with final scored-time cleanup with deepCopy=%s', (deepCopy) => {
@@ -322,21 +378,16 @@ it.each([true, false])('tally composes with final scored-time cleanup with deepC
   other.score = { sets: [], scoreStringSide1: '', scoreStringSide2: '' };
   setDeepCopy(deepCopy, {});
   try {
-    const v1 = play(fixture, NATIVE);
-    const v2 = play(fixture, NATIVE);
-    expect(v1.result.success).toEqual(true);
-    expect(v1.tallyFormats).toHaveLength(1);
-    expect(v2.result).toEqual(v1.result);
-    expect(JSON.parse(v2.record)).toEqual(JSON.parse(v1.record));
-    expect(v2.notices).toEqual(v1.notices);
-    const matches = JSON.parse(v1.record).events[0].drawDefinitions[0].structures[0].matchUps;
+    const played = play(fixture, NATIVE);
+    expect(played.result.success).toEqual(true);
+    expect(played.tallyFormats).toHaveLength(1);
+    const matches = JSON.parse(played.record).events[0].drawDefinitions[0].structures[0].matchUps;
     // the stale time was the schedule's only attribute, so the schedule goes with it
     expect(matches.find((matchUp) => matchUp.matchUpId === other.matchUpId)).not.toHaveProperty('schedule');
     expect(matches.find((matchUp) => matchUp.matchUpId === source.matchUpId).schedule.scoredTime).toEqual(
       '2026-11-08T00:01:00.000Z',
     );
-    expect(v2.writes).toEqual(0);
-    expect(v2.tallyFormats).toEqual(v1.tallyFormats);
+    expect(played.writes).toEqual(0);
   } finally {
     setDeepCopy(true, {});
   }
@@ -351,14 +402,11 @@ it('an invalid tally is refused on the copy, and the draw is left as it was', ()
     ...assignment,
     marker: 'obsolete assignment annotation',
   }));
-  const v1 = play(fixture, NATIVE, 'draw-only');
-  const v2 = play(fixture, NATIVE, 'draw-only');
-  expect(v1.result.error).toBeDefined();
-  // v2 runs v1 whole on a copy, where the same refusal is met: it is returned, and the draw is left as it was
-  expect(v2.result).toEqual(v1.result);
-  expect(JSON.parse(v2.record)).toEqual(JSON.parse(canonicalJson(fixture.prepared)));
-  expect(v2.notices).toEqual(v1.notices);
-  expect(v2.writes).toEqual(0);
+  const played = play(fixture, NATIVE, 'draw-only');
+  expect(played.result.error.code).toBe('ERR_INVALID_VALUES');
+  expect(played.notices).toEqual([]);
+  expect(JSON.parse(played.record)).toEqual(JSON.parse(canonicalJson(fixture.prepared)));
+  expect(played.writes).toEqual(0);
 });
 
 it('multi-round tally reads root policy while the call supplies another policy and format', () => {
@@ -373,15 +421,10 @@ it('multi-round tally reads root policy while the call supplies another policy a
     scoreString: '10-7',
     winningSide: 1,
   }).outcome;
-  const v1 = play(fixture, NATIVE, 'engine', request);
-  const v2 = play(fixture, NATIVE, 'engine', request);
-  expect(v1.result.success).toEqual(true);
-  expect(v2.result).toEqual(v1.result);
-  expect(JSON.parse(v2.record)).toEqual(JSON.parse(v1.record));
-  expect(v2.notices).toEqual(v1.notices);
-  expect(v2.writes).toEqual(0);
-  expect(v1.tallyFormats).toEqual([request.matchUpFormat]);
-  expect(v2.tallyFormats).toEqual(v1.tallyFormats);
+  const played = play(fixture, NATIVE, 'engine', request);
+  expect(played.result.success).toEqual(true);
+  expect(played.writes).toEqual(0);
+  expect(played.tallyFormats).toEqual([request.matchUpFormat]);
 });
 
 it('an ad hoc TEAM line uses its tiebreak-only format inside the dual tally', () => {
@@ -393,27 +436,18 @@ it('an ad hoc TEAM line uses its tiebreak-only format inside the dual tally', ()
     scoreString: '10-7',
     winningSide: 1,
   }).outcome;
-  const v1 = play(fixture, NATIVE);
-  const v2 = play(fixture, NATIVE);
-  expect(v1.result.success).toEqual(true);
-  expect(v2.result).toEqual(v1.result);
-  expect(JSON.parse(v2.record)).toEqual(JSON.parse(v1.record));
-  expect(v2.notices).toEqual(v1.notices);
-  expect(v2.writes).toEqual(0);
-  expect(v1.tallyFormats).toEqual(['SET1-S:T100']);
-  expect(v2.tallyFormats).toEqual(v1.tallyFormats);
+  const played = play(fixture, NATIVE);
+  expect(played.result.success).toEqual(true);
+  expect(played.writes).toEqual(0);
+  expect(played.tallyFormats).toEqual(['SET1-S:T100']);
 });
 
 it('an unplayed ad hoc reset keeps the roster and writes every entrant the empty tally', () => {
   const fixture = prepare(singles);
   fixture.outcome = { matchUpStatus: TO_BE_PLAYED };
-  const v1 = play(fixture, NATIVE);
-  const v2 = play(fixture, NATIVE);
-  expect(v1.result.success).toEqual(true);
-  expect(v2.result).toEqual(v1.result);
-  expect(JSON.parse(v2.record)).toEqual(JSON.parse(v1.record));
-  expect(v2.notices).toEqual(v1.notices);
-  expect(v2.writes).toEqual(0);
+  const played = play(fixture, NATIVE);
+  expect(played.result.success).toEqual(true);
+  expect(played.writes).toEqual(0);
 });
 
 it('a TEAM tally excludes a stored singles match in the same ad hoc scope', () => {
@@ -427,13 +461,9 @@ it('a TEAM tally excludes a stored singles match in the same ad hoc scope', () =
     tieMatchUps: undefined,
     tieFormat: undefined,
   });
-  const v1 = play(fixture, NATIVE);
-  const v2 = play(fixture, NATIVE);
-  expect(v1.result.success).toEqual(true);
-  expect(v2.result).toEqual(v1.result);
-  expect(JSON.parse(v2.record)).toEqual(JSON.parse(v1.record));
-  expect(v2.notices).toEqual(v1.notices);
-  expect(v2.writes).toEqual(0);
+  const played = play(fixture, NATIVE);
+  expect(played.result.success).toEqual(true);
+  expect(played.writes).toEqual(0);
 });
 
 const recipes: Recipe[] = (['SINGLES', 'DOUBLES', 'TEAM'] as const).flatMap((eventType) =>
@@ -453,15 +483,10 @@ describe.each([NATIVE, BRIDGE] as const)('uniform tally writer %s', (schema) => 
   it.each(recipes)('$eventType $roundsCount rounds $action', (recipe) => {
     setSchemaWriteMode(schema);
     const fixture = prepare(recipe);
-    const v1 = play(fixture, schema);
-    const v2 = play(fixture, schema);
-    expect(v1.result.success, JSON.stringify(v1.result)).toEqual(true);
-    expect(v1.notices.length).toBeGreaterThan(0);
-    expect(v2.result).toEqual(v1.result);
-    expect(JSON.parse(v2.record)).toEqual(JSON.parse(v1.record));
-    expect(v2.notices).toEqual(v1.notices);
-    // BRIDGE abstains `write-mode`, and a winner corrected or cleared in a WIN_RATIO structure `link`: both are read
-    // off v1's whole write, a TEAM dual's or line's too (batch 4b)
-    expect(v2.writes).toEqual(0);
+    const played = play(fixture, schema);
+    expect(played.result.success, JSON.stringify(played.result)).toEqual(true);
+    expect(played.notices.length).toBeGreaterThan(0);
+    // A planned result and a result recorded on a copy both leave the live score writer untouched.
+    expect(played.writes).toEqual(0);
   });
 });

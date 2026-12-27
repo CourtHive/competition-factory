@@ -1,6 +1,5 @@
 import { dropStaleStatusReasons, dropWithdrawnExitReasons } from '@Mutate/matchUps/matchUpStatus/sideStatusCodes';
 import { FIRST_MATCH_LOSER_CONSOLATION, MODIFIED_FEED_IN_CHAMPIONSHIP } from '@Constants/drawDefinitionConstants';
-import { keyReversedWinnerPair, keyWinnerFeederReceipt } from '@Helpers/drawTopology/feederReceipts';
 import { withdrawArrivalsByResult } from '@Mutate/matchUps/drawPositions/assignDrawPositionBye';
 import { exitCarriedFrom, isPropagatedExit } from '@Helpers/drawTopology/sideExitProvenance';
 import { swapSideFacts } from '@Mutate/matchUps/drawPositions/setMatchUpDrawPositions';
@@ -20,6 +19,11 @@ import { defined } from '@Tests/helpers/defined';
 import engine from '@Engines/syncEngine';
 import { readFileSync } from 'node:fs';
 import Ajv from 'ajv';
+import {
+  keyReversedWinnerPair,
+  keyWinnerFeederReceipt,
+  sideOfWinnerFeederKey,
+} from '@Helpers/drawTopology/feederReceipts';
 import {
   refreshArrivalsFrom,
   withdrawArrivalFrom,
@@ -167,7 +171,7 @@ it('one actual advancing feeder keeps its key through an empty, singly occupied,
   expect(ambiguous.sideExitProvenance).toBe(stored);
 });
 
-it('a final reached by a unique winner link keeps the external feeder distinct from the domestic winner', () => {
+function linkedFinal() {
   const final = {
     ...receiver,
     feedRound: true,
@@ -186,6 +190,11 @@ it('a final reached by a unique winner link keeps the external feeder distinct f
   };
   const key = JSON.stringify(['winner', source.structureId, external.matchUpId]);
   const drawDefinition = { drawId: 'draw', structures: [source, destination], links: [link] };
+  return { final, domestic, external, destination, source, link, key, drawDefinition };
+}
+
+it('a final reached by a unique winner link keeps the external feeder distinct from the domestic winner', () => {
+  const { final, external, destination, link, key, drawDefinition } = linkedFinal();
   const keyed = keyWinnerFeederReceipt({
     drawDefinition,
     structure: destination,
@@ -203,6 +212,66 @@ it('a final reached by a unique winner link keeps the external feeder distinct f
     const unresolved = { ...final, sideExitProvenance: keyed };
     projectExitReceiptSides(unresolved, destination, { ...drawDefinition, links });
     expect(unresolved.sideExitProvenance).toEqual({ [key]: receipt });
+  }
+});
+
+it('a reversed receipt crossing a structure follows its source through the linked winner', () => {
+  const { final, external, destination, key, drawDefinition } = linkedFinal();
+  const arrival = { ...receipt, sourceMatchUpId: external.matchUpId };
+  const reversed = { 2: arrival };
+  const mark = (provenance: SideExitProvenance) =>
+    keyWinnerFeederReceipt({
+      drawDefinition,
+      structure: destination,
+      receiver: final,
+      feeder: external,
+      provenance,
+      sideNumber: 2,
+    });
+  const stored = mark(reversed);
+  expect(stored).toEqual({ [key]: arrival });
+  expect(reversed).toEqual({ 2: arrival });
+  const target = { ...final, sideExitProvenance: stored };
+  projectExitReceiptSides(target, destination, drawDefinition);
+  expect(target.sideExitProvenance).toEqual({ 1: arrival });
+  const unrelated = { 2: receipt };
+  expect(mark(unrelated)).toBe(unrelated);
+});
+
+it('a linked final needs one domestic winner and a matching external donor', () => {
+  const { final, domestic, external, destination, source, key, drawDefinition } = linkedFinal();
+  const away = { ...source, matchUps: [{ ...external, winnerMatchUpId: 'elsewhere' }] };
+  const missing = { ...destination, matchUps: [final] };
+  const unrelated = JSON.stringify(['winner', source.structureId, domestic.matchUpId]);
+  expect(sideOfWinnerFeederKey(key, final, destination, drawDefinition)).toBe(1);
+  expect(sideOfWinnerFeederKey(key, final, source, drawDefinition)).toBeUndefined();
+  expect(sideOfWinnerFeederKey(unrelated, final, destination, drawDefinition)).toBeUndefined();
+  expect(
+    sideOfWinnerFeederKey(key, final, destination, { ...drawDefinition, structures: [away, destination] }),
+  ).toBeUndefined();
+  expect(
+    sideOfWinnerFeederKey(key, final, missing, { ...drawDefinition, structures: [source, missing] }),
+  ).toBeUndefined();
+});
+
+it('a missing feeder ID can be inferred for reading a unique pair but cannot certify a reversed write', () => {
+  const final = { ...receiver, roundNumber: 3, roundPosition: 4 };
+  const a = { ...feeder, roundNumber: 2, winnerMatchUpId: undefined };
+  const b = { ...other, roundNumber: 2, winnerMatchUpId: undefined };
+  const key = JSON.stringify(['winner', final.structureId, feeder.matchUpId]);
+  const legacy = { ...structure, matchUps: [a, b, final] };
+  expect(sideOfWinnerFeederKey(key, final, legacy)).toBe(2);
+  const pair = {
+    1: { ...receipt, sourceMatchUpId: feeder.matchUpId },
+    2: { ...receipt, sourceMatchUpId: other.matchUpId },
+  };
+  expect(keyReversedWinnerPair(pair, final, legacy, feeder, other, 1)).toBe(pair);
+  for (const matchUps of [
+    [a, final],
+    [a, b, final, { ...final, matchUpId: 'duplicate' }],
+    [a, { ...b, winnerMatchUpId: 'elsewhere' }, final],
+  ]) {
+    expect(sideOfWinnerFeederKey(key, final, { ...structure, matchUps })).toBeUndefined();
   }
 });
 
@@ -901,6 +970,7 @@ it.each([1, 2])('stores and clears a carried walkover when side %i wins before a
       'matchUp',
     );
   const source = at('Main', 3);
+  const record = vi.spyOn(recording, 'recordWholeCall');
   expect(
     engine.setMatchUpStatus({
       drawId,
@@ -909,6 +979,7 @@ it.each([1, 2])('stores and clears a carried walkover when side %i wins before a
       outcome: { matchUpStatus: WALKOVER, winningSide },
     }).success,
   ).toBe(true);
+  expect(record).not.toHaveBeenCalled();
   const donor = at('Backdraw', 4);
   const final = at('Main', 4);
   const stored = () =>

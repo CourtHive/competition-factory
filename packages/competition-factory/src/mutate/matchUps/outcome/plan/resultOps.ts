@@ -1,10 +1,10 @@
-import { isClearOutcome } from '@Query/matchUp/isClearOutcome';
 import { blankScore } from '@Mutate/matchUps/outcome/plan/planShared';
+import { isClearOutcome } from '@Query/matchUp/isClearOutcome';
 
 // constants and types
-import { TO_BE_PLAYED } from '@Constants/matchUpStatusConstants';
 import type { MatchUpWrite, OutcomeRequest, OutcomeView } from '../types';
 import type { MatchUpStatusUnion, Score } from '@Types/tournamentTypes';
+import { TO_BE_PLAYED } from '@Constants/matchUpStatusConstants';
 import type { OutcomeOp } from '../ops';
 
 /**
@@ -55,6 +55,7 @@ export function resultOps(
       ...(write.removesWinningSide ? { removesWinningSide: true as const } : {}),
       ...(ensuredSides ? { ensuredSides } : {}),
       ...(disableAutoCalc === undefined ? {} : { disableAutoCalc }),
+      ...(write.dropsScore ? { initializesScore: true as const } : {}),
       matchUpStatus: write.matchUpStatus as MatchUpStatusUnion,
       ...(score ? { score } : {}),
       ...(request.matchUpFormat ? { matchUpFormat: request.matchUpFormat } : {}),
@@ -62,9 +63,7 @@ export function resultOps(
       // the call's own reasons land on its own matchUp, from the status and winner the op writes
       ...(request.statusReasons && matchUpId === request.matchUpId ? { statusReasons: request.statusReasons } : {}),
       // the call's notes land on its own matchUp (a deciding line's dual, planned through here too, takes none)
-      ...(typeof request.carries?.notes === 'string' && matchUpId === request.matchUpId
-        ? { notes: request.carries.notes }
-        : {}),
+      ...(request.carries?.notes && matchUpId === request.matchUpId ? { notes: request.carries.notes } : {}),
     },
     { op: 'stampUpdatedAt', entity: 'matchUp', id: matchUpId },
   ];

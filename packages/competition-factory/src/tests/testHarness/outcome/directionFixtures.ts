@@ -1,5 +1,7 @@
 import { generateAndAttachLineUps } from '@Tests/testHarness/generateAndAttachLineUps';
 import { deleteNotices, setSubscriptions } from '@Global/state/globalState';
+import { getMatchUpsMap } from '@Query/matchUps/getMatchUpsMap';
+import { assertResultNotices } from './assertResultNotices';
 
 import { resolveTieFormat, tieFormatConstants } from '@courthive/competition-catalogue';
 import { generateOutcomeFromScoreString } from '@Scoring/parse/outcomeFromScoreString';
@@ -56,6 +58,43 @@ const { DOMINANT_DUO, USTA_COLLEGE } = tieFormatConstants;
 
 export const TOPICS = [MODIFY_MATCHUP, MODIFY_DRAW_DEFINITION, MODIFY_POSITION_ASSIGNMENTS, UPDATE_INCONTEXT_MATCHUP];
 
+// A produced exit retains the status of its immediate source, including
+// which of two different double exits arrived on each side.
+export function expectExit(
+  target: HydratedMatchUp,
+  status: string,
+  positions: number[],
+  sources: Partial<Record<1 | 2, { matchUpId: string; matchUpStatus: string }>>,
+) {
+  expect(target.matchUpStatus).toBe(status);
+  expect(target.drawPositions ?? []).toEqual(positions);
+  expect(target.winningSide).toBeUndefined();
+  expect(target.score?.scoreStringSide1 || target.score?.scoreStringSide2).toBeFalsy();
+  expect(Object.keys(target.sideExitProvenance ?? {})).toEqual(Object.keys(sources));
+  for (const [side, source] of Object.entries(sources)) {
+    expect(target.sideExitProvenance?.[Number(side) as 1 | 2]).toMatchObject({
+      sourceMatchUpId: source.matchUpId,
+      previousMatchUpStatus: source.matchUpStatus,
+      matchUpStatus: source.matchUpStatus === DOUBLE_WALKOVER ? WALKOVER : DEFAULTED,
+    });
+  }
+}
+
+export function expectExitNotices(
+  notices: string[],
+  matches: HydratedMatchUp[],
+  changedPositions: HydratedMatchUp[] = [],
+) {
+  const tournamentId = tournamentEngine.getTournamentId();
+  const expected = [
+    ...matches.map((m) => JSON.stringify([MODIFY_MATCHUP, m.matchUpId, m.eventId, tournamentId])),
+    ...changedPositions.map((m) =>
+      JSON.stringify([MODIFY_POSITION_ASSIGNMENTS, m.structureId, m.eventId, tournamentId]),
+    ),
+  ];
+  expect(notices).toEqual(expect.arrayContaining(expected));
+}
+
 export const won = (winningSide: 1 | 2) =>
   generateOutcomeFromScoreString({ scoreString: '6-1 6-1', winningSide }).outcome;
 
@@ -84,7 +123,7 @@ export type Target = {
 // `params`: further setMatchUpStatus arguments (a swap's `allowChangePropagation`)
 export type Step = { target: Target; outcome: Record<string, unknown>; params?: Record<string, unknown> };
 
-// `setup`: steps played under v1 before the comparison starts, for a state the owned steps need but do not own;
+// `setup` prepares the standing results before the measured steps.
 // `policyDefinitions`: attached to the tournament before the setup
 export type Scenario = {
   drawProfile: Record<string, unknown>;
@@ -5730,6 +5769,33 @@ export const FMLC_RESERVATION: Scenario = {
   ],
 };
 
+function storedMatch(record: string | Tournament, matchUpId: string) {
+  const tournament: Tournament = typeof record === 'string' ? JSON.parse(record) : record;
+  const match = tournament.events
+    ?.flatMap(
+      (event) =>
+        event.drawDefinitions?.flatMap((drawDefinition) => getMatchUpsMap({ drawDefinition }).drawMatchUps) ?? [],
+    )
+    .find((m) => m.matchUpId === matchUpId);
+  if (!match) throw new Error(`Missing stored match ${matchUpId}`);
+  return match;
+}
+
+export function expectStoredResult(record: string | Tournament, matchUpId: string, outcome: Record<string, unknown>) {
+  const match = storedMatch(record, matchUpId);
+  const status = outcome.matchUpStatus ?? (outcome.winningSide ? COMPLETED : undefined);
+  expect(match.matchUpStatus).toBe(status);
+  expect(match.winningSide).toBe(outcome.winningSide);
+  const score = outcome.score as { scoreStringSide1?: string; sets?: unknown[] } | undefined;
+  if (score?.scoreStringSide1 || score?.sets?.length) expect(match.score).toMatchObject(score);
+  else if (status === WALKOVER || status === DEFAULTED) expect(match.score?.sets ?? []).toHaveLength(0);
+  if (status === TO_BE_PLAYED) {
+    expect(match.score?.sets ?? []).toHaveLength(0);
+    expect(match.score?.scoreStringSide1 || match.score?.scoreStringSide2).toBeFalsy();
+  }
+  return match;
+}
+
 export function findTarget(target: Target): string {
   const matchUps = tournamentEngine.allDrawMatchUps({ drawId: 'd', inContext: true }).matchUps;
   const candidates = matchUps.filter(
@@ -5747,7 +5813,7 @@ export function findTarget(target: Target): string {
 /** the steps from a fresh record, every topic subscribed and the clock fixed */
 export function play(
   { drawProfile, steps, setup = [], policyDefinitions, nonRandom = 1, randomSeed }: Scenario,
-  { realClock, prepared }: { realClock?: boolean; prepared?: Tournament } = {},
+  { realClock, prepared, checkSteps }: { realClock?: boolean; prepared?: Tournament; checkSteps?: boolean } = {},
 ) {
   // Pin the capture RNG and restore it even when setup or comparison throws; absent seeds leave old behavior alone.
   const previousRandom = randomSeed === undefined ? undefined : Math.random;
@@ -5784,14 +5850,39 @@ export function play(
         ]),
       ),
     });
-    // the targets are found before the pipeline is set, so finding them is not part of what is compared
+    // Resolve every target against the starting draw before any step moves a participant.
     const matchUpIds = steps.map(({ target }) => findTarget(target));
     const recordBefore = canonicalJson(tournamentEngine.getTournament().tournamentRecord);
 
     v1Writes.count = 0;
     const results = steps.map(({ outcome, params }, i) => {
       if (!realClock) setClock(`2026-10-25T00:0${i + 1}:00.000Z`);
-      return tournamentEngine.setMatchUpStatus({ drawId: 'd', matchUpId: matchUpIds[i], outcome, ...params });
+      const matchUpId = matchUpIds[i];
+      const firstNotice = notices.length;
+      const before = checkSteps && i ? canonicalJson(tournamentEngine.getTournament().tournamentRecord) : recordBefore;
+      const expected = checkSteps && structuredClone(outcome);
+      if (expected && (expected.matchUpStatus === WALKOVER || expected.matchUpStatus === DEFAULTED)) {
+        const { matchUp } = tournamentEngine.findMatchUp({ drawId: 'd', matchUpId, inContext: true });
+        // The exit stands pending if only the losing player has arrived.
+        if (
+          matchUp.sides?.some((s: Side) => s.participantId) &&
+          !matchUp.sides.some((s: Side) => s.sideNumber === expected.winningSide && s.participantId)
+        )
+          expected.winningSide = undefined;
+      }
+      if (expected && !expected.score && (expected.matchUpStatus === DEFAULTED || expected.matchUpStatus === RETIRED)) {
+        // Changing the reason a scored match ended preserves points already played.
+        const previous = storedMatch(before, matchUpId);
+        if (previous.score?.sets?.length) expected.score = previous.score;
+      }
+      const result = tournamentEngine.setMatchUpStatus({ drawId: 'd', matchUpId, outcome, ...params });
+      if (expected) {
+        expect(result.success, JSON.stringify(result.error)).toBe(true);
+        const record = canonicalJson(tournamentEngine.getTournament().tournamentRecord);
+        expectStoredResult(record, matchUpId, expected);
+        assertResultNotices({ recordBefore: before, record, notices: notices.slice(firstNotice) });
+      }
+      return result;
     });
     return {
       recordBefore,
@@ -6238,15 +6329,10 @@ export function prepareUnreachedWinner(
 }
 
 export function compareUndirectedWinner(scenario: Scenario, owned: boolean, prepared?: Tournament) {
-  const v1 = play(scenario, { prepared });
-  const v2 = play(scenario, { prepared });
-  expect(v2.v1Writes === 0).toEqual(owned);
-  for (const actual of [v2]) {
-    expect(actual.results).toEqual(v1.results);
-    expect(actual.record).toEqual(v1.record);
-    expect(actual.notices).toEqual(v1.notices);
-  }
-  return { v1, v2 };
+  const played = play(scenario, { prepared, checkSteps: true });
+  expect(played.v1Writes === 0).toBe(owned);
+  // Existing callers read the measured result under this key.
+  return { v1: played };
 }
 
 export const UNREACHED_WINNERS = UNREACHED_WINNER_RECIPES.flatMap((recipe) =>
