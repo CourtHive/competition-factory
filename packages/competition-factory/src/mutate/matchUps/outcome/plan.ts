@@ -2019,16 +2019,19 @@ function enteredOnReopenedMatch(args: PlanArgs): OutcomePlan | undefined {
   // the match's own clear is the first step already
   if (!decided || (!line && (route === CLEAR_SCORE || route === REMOVE_DIRECTED || route === 'noop'))) return;
   const { flags } = request;
-  const opened = step(
-    [],
-    {
-      flags: { propagateRetirementAsExit: flags.propagateRetirementAsExit },
-      matchUpId: line ? line.dualMatchUpId : request.matchUpId,
-      matchUpStatus: TO_BE_PLAYED,
-      score: { sets: [] },
-    },
-    { outerDual: true },
-  );
+  const matchUpId = line ? line.dualMatchUpId : request.matchUpId;
+  const cleared = step([], {
+    flags: { propagateRetirementAsExit: flags.propagateRetirementAsExit },
+    matchUpStatus: TO_BE_PLAYED,
+    score: { sets: [] },
+    matchUpId,
+  });
+  // the match is opened, not reset: what a clear takes from its lines they keep
+  const lines = new Set(indexed(view, matchUpId)?.tieMatchUps?.map((tieMatchUp) => tieMatchUp.matchUpId));
+  const ofLine = (op: OutcomeOp) =>
+    ('matchUpId' in op && !!op.matchUpId && lines.has(op.matchUpId)) ||
+    (op.op === 'stampUpdatedAt' && op.entity === 'matchUp' && lines.has(op.id));
+  const opened = cleared?.ops && { ops: cleared.ops.filter((op) => !ofLine(op)) };
   if (!opened?.ops?.length) return;
   const entered = step(
     opened.ops,
