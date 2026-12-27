@@ -18,7 +18,7 @@ import {
 
 // Constants and types
 import { BYE, RETIRED, COMPLETED, TO_BE_PLAYED, DEFAULTED, SUSPENDED } from '@Constants/matchUpStatusConstants';
-import { setMatchUpState } from '@Mutate/matchUps/matchUpStatus/setMatchUpState';
+import { setMatchUpStatus } from '@Mutate/matchUps/matchUpStatus/setMatchUpStatus';
 import { DIRECT_ACCEPTANCE, WILDCARD } from '@Constants/entryStatusConstants';
 import { EntryStatusUnion, Score, StageTypeUnion } from '@Types/tournamentTypes';
 import { FORMAT_STANDARD } from '@Fixtures/scoring/matchUpFormats';
@@ -138,10 +138,12 @@ it('advances paired drawPositions when BYE is assigned first', () => {
     structureId,
   }));
   let { matchUpId } = matchUp;
-  let { error } = setMatchUpState({
-    matchUpStatus: RETIRED,
+  let { error } = setMatchUpStatus({
     drawDefinition: defined(drawDefinition, 'drawDefinition'),
     matchUpId,
+    outcome: {
+      matchUpStatus: RETIRED,
+    },
   });
   expect(error).not.toBeUndefined();
 
@@ -154,11 +156,13 @@ it('advances paired drawPositions when BYE is assigned first', () => {
   let { matchUpStatus } = matchUp;
   expect(matchUpStatus).toEqual(BYE);
 
-  ({ error } = setMatchUpState({
-    // @ts-expect-error invalid matchUpStatus
-    matchUpStatus: 'BOGUS',
+  ({ error } = setMatchUpStatus({
     drawDefinition: defined(drawDefinition, 'drawDefinition'),
     matchUpId,
+    outcome: {
+      // @ts-expect-error invalid matchUpStatus
+      matchUpStatus: 'BOGUS',
+    },
   }));
   expect(error).not.toBeUndefined();
 
@@ -169,10 +173,12 @@ it('advances paired drawPositions when BYE is assigned first', () => {
     structureId,
   }));
   ({ matchUpId } = matchUp);
-  ({ error } = setMatchUpState({
-    matchUpStatus: BYE,
+  ({ error } = setMatchUpStatus({
     drawDefinition: defined(drawDefinition, 'drawDefinition'),
     matchUpId,
+    outcome: {
+      matchUpStatus: BYE,
+    },
   }));
   expect(error).not.toBeUndefined();
 
@@ -233,11 +239,13 @@ it('advances paired drawPositions when BYE is assigned first', () => {
   const { drawPositions } = matchUp;
   expect(drawPositions).toMatchObject([1, 3]);
 
-  setMatchUpState({
-    matchUpStatus: RETIRED,
-    drawDefinition: defined(drawDefinition, 'drawDefinition'),
-    matchUpId,
-  });
+  expect(
+    setMatchUpStatus({
+      drawDefinition: defined(drawDefinition, 'drawDefinition'),
+      matchUpId,
+      outcome: { matchUpStatus: RETIRED },
+    }).success,
+  ).toBe(true);
   ({ matchUp } = findMatchUpByRoundNumberAndPosition({
     roundPosition: 2,
     roundNumber: 1,
@@ -249,11 +257,13 @@ it('advances paired drawPositions when BYE is assigned first', () => {
   expect(score?.sets).toEqual(sets);
 
   // change winning side; score must be included when changing winning side
-  result = setMatchUpState({
-    matchUpStatus: DEFAULTED,
-    winningSide: 2,
+  result = setMatchUpStatus({
     drawDefinition: defined(drawDefinition, 'drawDefinition'),
     matchUpId,
+    outcome: {
+      matchUpStatus: DEFAULTED,
+      winningSide: 2,
+    },
   });
   expect(result.success).toEqual(true);
 
@@ -267,10 +277,12 @@ it('advances paired drawPositions when BYE is assigned first', () => {
   expect(matchUpStatus).toEqual(DEFAULTED);
   expect(winningSide).toEqual(2);
 
-  result = setMatchUpState({
-    matchUpStatus: TO_BE_PLAYED,
+  result = setMatchUpStatus({
     drawDefinition: defined(drawDefinition, 'drawDefinition'),
     matchUpId,
+    outcome: {
+      matchUpStatus: TO_BE_PLAYED,
+    },
   });
   expect(result).toMatchObject(SUCCESS);
 
@@ -577,11 +589,13 @@ it('can change a FMLC first round matchUp winner and update consolation', () => 
     roundNumber: 1,
     drawDefinition,
   }));
-  ({ error } = setMatchUpState({
-    matchUpStatus: BYE,
+  ({ error } = setMatchUpStatus({
     drawDefinition,
-    score: '6-1' as unknown as Score,
     matchUpId,
+    outcome: {
+      matchUpStatus: BYE,
+      score: '6-1' as unknown as Score,
+    },
   }));
   expect(error).not.toBeUndefined();
 
@@ -596,44 +610,54 @@ it('can change a FMLC first round matchUp winner and update consolation', () => 
     drawDefinition,
   }));
 
-  ({ error } = setMatchUpState({
-    matchUpStatus: TO_BE_PLAYED,
+  ({ error } = setMatchUpStatus({
     drawDefinition,
     matchUpId,
+    outcome: {
+      matchUpStatus: TO_BE_PLAYED,
+    },
   }));
   expect(error).not.toBeUndefined();
 
   // Now attempt to change a 1st round matchUpStatus, but not winner...
-  result = setMatchUpState({
-    matchUpStatus: RETIRED,
+  result = setMatchUpStatus({
     drawDefinition,
-    score: '6-1' as unknown as Score,
     matchUpId,
+    outcome: {
+      matchUpStatus: RETIRED,
+      score: '6-1' as unknown as Score,
+    },
   });
   expect(result.error).toEqual(INVALID_VALUES);
-  result = setMatchUpState({
-    matchUpStatus: RETIRED,
+  result = setMatchUpStatus({
     drawDefinition,
     matchUpId,
+    outcome: {
+      matchUpStatus: RETIRED,
+    },
   });
   expect(result.success).toEqual(true);
 
   // Now attempt to change a 1st round matchUpStatus to nonDirecting outcome, same winningSide...
-  result = setMatchUpState({
-    matchUpStatus: SUSPENDED,
-    winningSide: 1,
+  result = setMatchUpStatus({
     drawDefinition,
     matchUpId,
+    outcome: {
+      matchUpStatus: SUSPENDED,
+      winningSide: 1,
+    },
   });
   expect(result.error).toEqual(INCOMPATIBLE_MATCHUP_STATUS);
 
   // Now attempt to change a 1st round matchUp outcome, including winner...
   // when { allowChangePropagation: false } which is the default behavior
-  ({ error } = setMatchUpState({
-    matchUpStatus: COMPLETED,
-    winningSide: 2,
+  ({ error } = setMatchUpStatus({
     drawDefinition,
     matchUpId,
+    outcome: {
+      matchUpStatus: COMPLETED,
+      winningSide: 2,
+    },
   }));
   expect(error).toEqual(CANNOT_CHANGE_WINNING_SIDE);
 
