@@ -266,6 +266,14 @@ export function linkedRoundFeeds(draw: DrawDefinition, structure: Structure) {
   return a && b ? [a, b] : undefined;
 }
 
+export function unearnedLinkedSeats(draw: DrawDefinition, structure: Structure) {
+  const feeds = linkedRoundFeeds(draw, structure);
+  if (!feeds) return;
+  return positionAssignmentsOf(structure)?.filter(
+    (seat) => seat.participantId && !feeds.some((feed) => feed.player === seat.participantId),
+  );
+}
+
 function linkedRoundSides(target: HydratedMatchUp, structure: Structure, draw: DrawDefinition) {
   const feeds = linkedRoundFeeds(draw, structure);
   if (!feeds) return;

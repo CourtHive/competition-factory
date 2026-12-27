@@ -8,6 +8,7 @@ import { standaloneBareWinnerOps, standaloneCarriedWinnerOps } from './plan/stan
 import { producedExitOps, producedReason, staysInGroup } from './plan/producedConvergence';
 import { retainedCarriedAwardOps, terminalOccupiedWinnerOps } from './plan/terminalAward';
 import { needsTallyWithdrawal, unadvancedDoubleExit } from './plan/unadvancedDoubleExit';
+import { linkedRoundResults, releaseUnearnedSeats } from './plan/linkedRoundResults';
 import { directedPath, reopensPlay, withdrawnClaims } from './plan/withdrawal';
 import { hasPositionalReceipts } from '@Helpers/drawTopology/feederReceipts';
 import { linkedLoserTarget, linkedDepartureSeat } from './plan/linkedWinner';
@@ -20,7 +21,6 @@ import { doubleExitSeatOps, keptOutByeChain } from './plan/byeChain';
 import { matchUpsOf } from '@Helpers/drawTopology/structureMembers';
 import { pendingExitOps, unawardedExit } from './plan/pendingExit';
 import { restoredReservation } from './plan/restoredReservation';
-import { linkedRoundResults } from './plan/linkedRoundResults';
 import { isClearOutcome } from '@Query/matchUp/isClearOutcome';
 import { changedCarriedExit } from './plan/changedCarriedExit';
 import { qualifyingArrival } from './plan/qualifyingArrival';
@@ -1881,16 +1881,16 @@ function leavesClaim({ drawDefinition, request, view }: PlanArgs, removed: Outco
 // other arrival. Resolve them together before taking a local plan.
 function linkedRoundProgram(args: PlanArgs) {
   const { route, request, view } = args;
-  if (
-    !route ||
-    !view.targets.winnerLink ||
-    request.carries?.notes !== undefined ||
-    request.carries?.schedule ||
-    request.matchUpFormat
-  )
-    return;
+  if (!route || request.carries?.notes !== undefined || request.carries?.schedule || request.matchUpFormat) return;
+  const clearing =
+    args.drawDefinition?.links?.length &&
+    view.targets.source.roundNumber === 1 &&
+    isClearOutcome(request, view.matchUpTieId);
+  const release = clearing ? releaseUnearnedSeats(args) : undefined;
+  if (!view.targets.winnerLink) return release && linkedEntry(args, release);
   const arrivals = linkedRoundResults(args);
   if (!arrivals || args.drawDefinition?.structures?.some((s) => matchUpsOf(s)?.some(hasPositionalReceipts))) return;
+  if (release) return linkedEntry(args, [...release, ...arrivals]);
   if (route === CLEAR_SCORE || route === REMOVE_DIRECTED) return clearedResult(args, arrivals);
   if (
     route === RESULT_TO_DOUBLE_EXIT ||

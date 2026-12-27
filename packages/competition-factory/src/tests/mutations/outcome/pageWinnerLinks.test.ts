@@ -294,7 +294,7 @@ it.each([true, false])('combines two exits from different winner links and withd
   expect(enter(q, clear).record).toStrictEqual(alone.record);
 });
 
-it('releases the earlier unplayed finalist if a prior clear left the seat behind', () => {
+it('requires an explicit clear to release an unearned player from an unplayed final', () => {
   const { at, enter, reset } = open();
   const e = at(other),
     q = at(first);
@@ -308,6 +308,116 @@ it('releases the earlier unplayed finalist if a prior clear left the seat behind
   // An older clear could leave this participant and lose the other draw position.
   const last = draw().structures!.find((s) => s.structureName === final)!;
   Object.assign(positionAssignmentsOf(last)![0], earlier);
+  // The old writer left the label without a feeder receipt.
+  delete stored(at(final)).sideExitProvenance;
   stored(at(final)).drawPositions = [1];
+  expectUnearned(q, { ...walk, winningSide: 2 });
+  enter(at(final), clear);
   expect(enter(q, { ...walk, winningSide: 2 }, false)).toStrictEqual(fresh);
 });
+
+// An earlier correction could leave a player in a linked final
+// before the match that sends that player had a winner.
+function expectUnearned(matchUpId: string, outcome: MatchUpOutcome) {
+  const prepared = structuredClone(storedRecord());
+  const rec = vi.spyOn(recording, 'recordWholeCall').mockClear();
+  const old = vi.spyOn(writer, 'setMatchUpState').mockClear();
+  const call = playCall({ prepared, params: { drawId, matchUpId, outcome } });
+  expect(call.result.error?.code).toBe('ERR_INVALID_VALUES');
+  expect(call.result.info).toContain('has not earned');
+  expect(call.notices).toStrictEqual([]);
+  expect(storedRecord()).toStrictEqual(prepared);
+  expect(rec).not.toHaveBeenCalled();
+  expect(old).not.toHaveBeenCalled();
+}
+
+it.each([true, false])('does not replace an unearned finalist, with a final result %s', (played) => {
+  const { at, enter, reset } = open();
+  const q = at(first),
+    e = at(other),
+    q2 = at(second),
+    last = at(final);
+  enter(q, win);
+  const waiting = enter(e, win);
+  const standing = enter(q2, win);
+  if (played) enter(last, win);
+  const previous = structuredClone(draw().structures!.find((s) => s.structureName === final)!);
+  reset();
+  enter(q, win);
+  enter(e, win);
+  Object.assign(
+    draw().structures!.find((s) => s.structureName === final)!,
+    previous,
+  );
+  expectUnearned(q2, { winningSide: 2 });
+  if (!played) expectUnearned(last, walk);
+  expect(enter(last, clear).record).toStrictEqual(waiting.record);
+  expect(enter(q2, win)).toStrictEqual(standing);
+});
+
+it('checks the later winner link before admitting an earlier result', () => {
+  const { at, enter, reset } = open(false);
+  const q = at(first),
+    e = at(other),
+    q2 = at(second),
+    last = at(final);
+  enter(q, win);
+  enter(e, win);
+  enter(q2, { winningSide: 2 });
+  enter(last, walk);
+  const previous = structuredClone(draw().structures!.find((s) => s.structureName === final)!);
+  reset();
+  const waiting = enter(q, win);
+  Object.assign(
+    draw().structures!.find((s) => s.structureName === final)!,
+    previous,
+  );
+  expectUnearned(e, walk);
+  expect(enter(last, clear).record).toStrictEqual(waiting.record);
+  enter(e, walk);
+});
+
+it('refuses a result in a linked match holding a different player, leaving both positions untouched', () => {
+  const { at, enter, placed } = open();
+  enter(at(first), win);
+  enter(at(other), win);
+  const next = draw().structures!.find((s) => s.structureName === second)!;
+  positionAssignmentsOf(next)![1].participantId = placed(other)[1];
+  expectUnearned(at(second), win);
+  // Clear the feeder's decision before sending its winner again.
+  enter(at(other), clear);
+  expect(placed(second)).toStrictEqual([placed(first)[1], undefined]);
+  enter(at(other), win);
+  expect(placed(second)).toStrictEqual([placed(first)[1], placed(other)[0]]);
+});
+
+it.each([first, other])('leaves the remaining player in the first open position on clearing %s', (name) => {
+  const { at, enter, reset, placed } = open(false);
+  const departed = at(name),
+    waiting = at(name === first ? other : first);
+  const fresh = enter(waiting, win);
+  reset();
+  enter(departed, win);
+  enter(waiting, win);
+  expect(placed(second).every(Boolean)).toBe(true);
+  expect(enter(departed, clear).record).toStrictEqual(fresh.record);
+});
+
+it.each([first, other])(
+  'uses the standing winner’s position after an entered double exit replaces the win in %s',
+  (name) => {
+    const { at, enter, reset, placed } = open(false);
+    const departed = at(name),
+      waiting = at(name === first ? other : first);
+    enter(waiting, win);
+    const fresh = enter(departed, exit, null);
+    reset();
+    enter(departed, exit, null);
+    expect(enter(waiting, win).record).toStrictEqual(fresh.record);
+    reset();
+    enter(departed, walk);
+    enter(waiting, win);
+    expect(enter(departed, exit, null).record).toStrictEqual(fresh.record);
+    expect(placed(second)[0]).toBeTruthy();
+  },
+);

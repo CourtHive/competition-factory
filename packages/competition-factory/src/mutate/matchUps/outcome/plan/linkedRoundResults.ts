@@ -1,4 +1,4 @@
-import { linkedRoundFeeds, type LinkedRoundFeed as Feed } from '@Query/matchUps/exitReceiptSides';
+import { unearnedLinkedSeats, linkedRoundFeeds, type LinkedRoundFeed as Feed } from '@Query/matchUps/exitReceiptSides';
 import { positionAssignmentsOf } from '@Helpers/drawTopology/structureMembers';
 import { indexed, propagatesSingleExit, scoreless } from './planShared';
 import { resolveReceiver, type Claim } from './placementClaims';
@@ -81,9 +81,11 @@ function occupant(claim: Claim) {
   return 'participantId' in claim ? claim.participantId : undefined;
 }
 
-// Keep an entrant in the seat they already hold. With both places
-// open, an arriving player takes the first free seat before an empty claim.
+// A single arrival takes the first free seat in either order.
+// When both places are taken, retain the standing player's side.
 function places([a, b]: Input[], positions: number[]) {
+  const seated = (input: Input) => !!occupant(input.claim) || input.claim.kind === 'bye';
+  if (seated(a) !== seated(b)) return seated(a) ? [a, b] : [b, a];
   // When a direct win and the award it produces reach the same final,
   // the direct winner arrives first, as on an empty draw.
   if (!a.loser && !b.loser && occupant(a.claim) && occupant(b.claim)) {
@@ -94,7 +96,7 @@ function places([a, b]: Input[], positions: number[]) {
     return a.position === positions[0] ? [a, b] : [b, a];
   if (b.position && (b.player ? occupant(b.claim) : b.claim.kind === 'bye'))
     return b.position === positions[0] ? [b, a] : [a, b];
-  return !occupant(a.claim) && a.claim.kind !== 'bye' && occupant(b.claim) ? [b, a] : [a, b];
+  return [a, b];
 }
 
 function receipts(inputs: Input[]) {
@@ -294,4 +296,22 @@ export function linkedRoundResults(args: PlanArgs): OutcomeOp[] | undefined {
     if (!settle(args, match, changes, ops)) return;
   }
   return ops;
+}
+
+// A clear of the affected match can release its unearned places.
+// It never supplies a replacement participant.
+export function releaseUnearnedSeats({ drawDefinition, view, request }: PlanArgs) {
+  const match = indexed(view, request.matchUpId);
+  if (!drawDefinition || view.isTeam || view.line || !match || view.activeDownstream) return;
+  const structure = drawDefinition.structures?.find((s) => s.structureId === match.structureId);
+  if (!structure) return;
+  const seats = unearnedLinkedSeats(drawDefinition, structure);
+  if (!seats?.length) return;
+  return seats.map(({ drawPosition, participantId }): OutcomeOp => ({
+    op: 'clearPosition',
+    structureId: structure.structureId,
+    drawPosition,
+    participantId: participantId!,
+    releasedWinnerMatchUpId: match.matchUpId,
+  }));
 }
