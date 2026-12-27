@@ -271,6 +271,9 @@ two participants, with one family of exceptions and one rule inside it:
   a swallowed error; a bare winner was refused `ERR_MISSING_ASSIGNMENTS` only after v1's writes
   (`teamExitAgainstEmptySeatRefused.test.ts`).
 - A policy may switch the requirement off: `requireParticipantsForScoring: false`.
+- On a line of a TEAM matchUp, switching it off lets a line be scored before its players are named. Both teams must be
+  known: a win, a retirement or a score on a line of a matchUp short of a team is refused with
+  `ERR_MISSING_ASSIGNMENTS`. A walkover or default is not play, and is accepted for the team that is there.
 - **No request flag is involved.** The waiver is how a director records a walkover or default before
   the second opponent arrives, and `propagateExitStatus` has nothing to do with that ability: it decides only whether the exit is then carried into the loser's
   next matchUp. `matchUpActions` offers it as `EXIT`.

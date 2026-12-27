@@ -168,6 +168,16 @@ export function lineWinnerSeatEmpty({
   return !side?.participantId && !side?.qualifier;
 }
 
+/**
+ * Whether a TEAM line's dual is short of a team: a side holds no participant and no QUALIFIER placeholder. A line can be
+ * scored before its players are known, but not before both teams are.
+ */
+export function lineMissesTeam(dualMatchUp?: {
+  sides?: { sideNumber?: number; participantId?: string; qualifier?: boolean }[];
+}): boolean {
+  return !!dualMatchUp && [1, 2].some((winningSide) => lineWinnerSeatEmpty({ dualMatchUp, winningSide }));
+}
+
 /** the refusal's detail, the same from both pipelines (`lineWinnerSeatEmpty`) */
 export function lineWinnerSeatEmptyDetail(winningSide?: number) {
   return {

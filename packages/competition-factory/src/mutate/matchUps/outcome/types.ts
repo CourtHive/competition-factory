@@ -183,6 +183,8 @@ export type OutcomeView = {
     projectsByeWinner?: boolean;
     /** § 2 row 33: the call's `winningSide` names a side of the dual holding no team (`lineWinnerSeatEmpty`) */
     winnerSeatEmpty?: boolean;
+    /** the dual is short of a team: no play on the line, whatever the scoring policy requires */
+    missesTeam?: boolean;
     dualMatchUpId: string;
     dualMatchUpStatus?: MatchUpStatusUnion;
     dualWinningSide?: number;

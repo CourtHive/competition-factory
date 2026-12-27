@@ -551,6 +551,16 @@ function refuseUnearnedPlace(request: OutcomeRequest, view: OutcomeView): Refusa
   return undefined;
 }
 
+// A line is played between two teams. Its players may still be unknown where the policy allows it, a team may not.
+function refuseLineWithoutTeams(request: OutcomeRequest, view: OutcomeView): Refusal | undefined {
+  const { matchUpStatus, winningSide, score, flags } = request;
+  if (!view.line?.missesTeam || flags.propagatingExit) return undefined;
+  // a retirement is play, a walkover or a default is not
+  if (matchUpStatus && EXITS.has(matchUpStatus)) return undefined;
+  if (!winningSide && !checkScoreHasValue({ score })) return undefined;
+  return refuse(33, MISSING_ASSIGNMENTS, { info: 'a TEAM line is played between two teams: its dual is short of one' });
+}
+
 export function refuseOutcome(request: OutcomeRequest, view: OutcomeView): Refusal | undefined {
   return (
     refuseCall(request, view) ??
@@ -564,6 +574,7 @@ export function refuseOutcome(request: OutcomeRequest, view: OutcomeView): Refus
     refuseDispatch(request, view) ??
     refuseRoute(request, view) ??
     refuseUnearnedPlace(request, view) ??
+    refuseLineWithoutTeams(request, view) ??
     (view.dualProjection?.missingTeams ? refuse(32, MISSING_ASSIGNMENTS) : undefined)
   );
 }
