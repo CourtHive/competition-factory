@@ -340,20 +340,56 @@ function standingAward(args: PlanArgs, draw: ClaimDraw, loser: HydratedMatchUp):
   const matchUpStatus = write?.matchUpStatus;
   if (
     (matchUpStatus !== WALKOVER && matchUpStatus !== DEFAULTED) ||
-    loser.loserMatchUpId ||
     loser.score ||
     receipt.previousMatchUpStatus !== view.existing.matchUpStatus
   )
     return;
-  return [
-    { op: 'setMatchUpResult', matchUpId, matchUpStatus, winningSide, retainedExitPlanned: true },
-    {
-      op: 'mergeSideExitProvenance',
-      matchUpId,
-      provenance: { [key]: { ...receipt, matchUpStatus, previousMatchUpStatus: matchUpStatus } },
-    },
-    { op: 'stampUpdatedAt', entity: 'matchUp', id: matchUpId },
-  ];
+
+  const ops: OutcomeOp[] = [];
+  const relabel = (matchUpId: string, winningSide: 1 | 2, side: string, origin: NonNullable<typeof receipt>) => {
+    ops.push(
+      { op: 'setMatchUpResult', matchUpId, matchUpStatus, winningSide, retainedExitPlanned: true },
+      {
+        op: 'mergeSideExitProvenance',
+        matchUpId,
+        provenance: { [side]: { ...origin, matchUpStatus, previousMatchUpStatus: matchUpStatus } },
+      },
+      { op: 'stampUpdatedAt', entity: 'matchUp', id: matchUpId },
+    );
+  };
+  relabel(matchUpId, winningSide, key, receipt);
+  if (!loser.loserMatchUpId) return ops;
+
+  // The same loss can decide a second match even after the winner
+  // has played on. Follow only that player's receipt to the final.
+  const edges = winnerClaimEdge(draw, loser)?.targetMatchUps;
+  const next = edges?.loserMatchUp;
+  const player = loser.sides?.find((s) => s.sideNumber === 3 - winningSide)?.participantId;
+  if (
+    view.isTeam ||
+    (next?.winningSide !== 1 && next?.winningSide !== 2) ||
+    next.matchUpId !== loser.loserMatchUpId ||
+    next.winnerMatchUpId ||
+    next.loserMatchUpId ||
+    next.score ||
+    !player ||
+    !holdsPosition(next, player, edges?.loserTargetDrawPosition) ||
+    next.sides?.find((s) => s.sideNumber === 3 - next.winningSide!)?.participantId !== player
+  )
+    return;
+  const other = 3 - next.winningSide;
+  const carried = next.sideExitProvenance?.[other];
+  const nextKey = view.retainedReceiptKey?.(next, other);
+  if (
+    !nextKey ||
+    next.matchUpStatus !== loser.matchUpStatus ||
+    carried?.sourceMatchUpId !== loser.matchUpId ||
+    carried.previousMatchUpStatus !== loser.matchUpStatus ||
+    carriedExitStatus(carried) !== next.matchUpStatus
+  )
+    return;
+  relabel(next.matchUpId, next.winningSide, nextKey, carried);
+  return ops;
 }
 
 // A receipt past a BYE can still need withdrawal even when the

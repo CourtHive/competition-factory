@@ -85,7 +85,7 @@ it('retires the source while its winner and independently played loser keep thei
   expect(after.loser).toEqual(before.loser);
 });
 
-it('withdraws a source-owned carry from the linked loser seat on the compatibility route', () => {
+it('withdraws a source-owned carry from the linked loser seat without replaying the result', () => {
   const call = scoredRetirement();
   const { source, loser } = seats(call.prepared);
   loser.matchUpStatus = WALKOVER;
@@ -93,7 +93,7 @@ it('withdraws a source-owned carry from the linked loser seat on the compatibili
   loser.sideExitProvenance = {
     [key]: { sourceMatchUpId: source.matchUpId, matchUpStatus: WALKOVER, previousMatchUpStatus: WALKOVER },
   };
-  const after = compare(call, false);
+  const after = compare(call, true);
   expect(after.loser.sideExitProvenance?.[key]).toBeUndefined();
   expect(after.loser.winningSide).toBeUndefined();
 });

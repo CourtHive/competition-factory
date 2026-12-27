@@ -15,6 +15,7 @@ import { withPendingCarry, type CarrySource } from './pendingCarry';
 import { teamLevelMatchUps } from '@Acquire/teamLevelMatchUps';
 import { projectedByeCrossing } from './projectedByeCrossing';
 import { notesReason, scheduleReason } from './schedulePlan';
+import { directedPath, supersededLoss } from './withdrawal';
 import { plannedWinnerReceipt } from './producedTarget';
 import { scheduleArrivals } from './scheduleArrivals';
 import { isDoubleExit } from '@Validators/isExit';
@@ -22,7 +23,6 @@ import { unusedDecider } from '../pendingFinal';
 import { arrivalSeed } from './seededArrival';
 import { withFirstWin } from './withFirstWin';
 import { planDirection } from '../direction';
-import { directedPath } from './withdrawal';
 import {
   awaitsPlacement,
   claimEdges,
@@ -1528,17 +1528,14 @@ export function planDoubleExitArrivals(args: PlanArgs): OutcomeOp[] | undefined 
   const { existing, inContextDrawMatchUps } = view;
   const status = write?.matchUpStatus;
   // When both linked matches are BYEs, neither has a standing exit that can switch sides on arrival.
-  const linkedByes =
-    !view.isTeam &&
-    view.draw.storesEdges &&
-    !view.draw.luckyBased &&
-    view.targets.winner?.matchUpStatus === BYE &&
-    view.targets.loserMatchUpStatus === BYE;
+  const fixed = !view.isTeam && view.draw.storesEdges && !view.draw.luckyBased;
+  const linkedByes = fixed && view.targets.winner?.matchUpStatus === BYE && view.targets.loserMatchUpStatus === BYE;
   if (
     !drawDefinition ||
     !inContextDrawMatchUps ||
     !(
       linkedByes ||
+      (fixed && !view.targets.winnerLink && (view.targets.loserLink || view.targets.winnerMatchUpId)) ||
       winnerDraws.has(view.drawType) ||
       (args.direction?.converged && awardDraws.has(view.drawType) && view.drawType !== PLAYOFF)
     ) ||
@@ -1762,9 +1759,15 @@ function prepareReceiver(projection: Projection, feed: Feed) {
   const closing = claim.kind === 'exit' && !claim.participantId;
   const champion =
     claim.kind === 'entrant' && feedsDecider(feed.feeder) && !projection.view.draw.propagatesByeOnDoubleExit;
+  let release: OutcomeOp[] | undefined;
   if (feed.linked && position && (closing || champion) && claimAssignment(projection.draw, match, position)?.bye) {
-    const release = releaseLinkedBye(projection.draw, match, position);
-    if (!release || release.some((op) => 'matchUpId' in op && op.matchUpId && visited.has(op.matchUpId))) return false;
+    release = releaseLinkedBye(projection.draw, match, position);
+    if (!release) return false;
+  } else {
+    release = supersededLoss(projection.draw, projection.view, match);
+  }
+  if (release) {
+    if (release.some((op) => 'matchUpId' in op && op.matchUpId && visited.has(op.matchUpId))) return false;
     withdrawals.push(...release);
     const working = project?.(withdrawals);
     if (!working) return false;
@@ -2114,6 +2117,7 @@ export function projectArrivals(
   if (
     !double &&
     !terminalByes &&
+    (view.isTeam || !view.draw.storesEdges || view.draw.luckyBased) &&
     awardDraws.has(view.drawType) &&
     first.previous === COMPLETED &&
     (!awarded || (view.drawType !== PLAYOFF && ops.some((op) => op.op === 'setMatchUpResult' || op.op === 'assignBye')))
