@@ -304,3 +304,30 @@ it('keeps the winner of a fed match in the next round after a double exit change
   expect(changed.result).toStrictEqual({ success: true });
   expect(changed.record).toStrictEqual(fresh.record);
 });
+
+it.each([2, 3, 4])(
+  'keeps the waiting winner when an entered double walkover in round %i becomes a double default',
+  (round) => {
+    const { at, enter, reset } = open(PLAYOFF, true, 2 ** (round + 2), 2 ** (round + 1));
+    const source = at(3, round);
+    const award = at(1, 2, '5-8');
+    function play(double: MatchUpOutcome) {
+      for (let earlier = 2; earlier < round; earlier++) {
+        for (let position = 1; position <= 4 * 2 ** (round - earlier); position++)
+          enter(at(position, earlier), { winningSide: 1 });
+      }
+      enter(at(1, round), { winningSide: 2 });
+      enter(at(4, round), { winningSide: 2 });
+      enter(at(2, round), walk, false);
+      enter(at(1, 1, '5-8'), bothDefaulted);
+      return enter(source, double, null);
+    }
+    const fresh = play(bothDefaulted);
+    reset();
+    play(exit);
+    expect(stored(award)).toMatchObject({ matchUpStatus: DEFAULTED, winningSide: 2, drawPositions: [4] });
+    const changed = enter(source, bothDefaulted, null);
+    expect(changed.result).toStrictEqual({ success: true });
+    expect(changed.record).toStrictEqual(fresh.record);
+  },
+);
