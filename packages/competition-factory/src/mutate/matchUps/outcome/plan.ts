@@ -102,6 +102,7 @@ import {
   calledOffPointsOps,
   leavesDualAlone,
   dualLineUpOps,
+  seatedLineUp,
   initialRelayLineUpOps,
   dualTallyOps,
   lineExitReason,
@@ -1244,15 +1245,62 @@ function individualReentry(args: PlanArgs) {
 /** A team match entered again with its winner writes both teams' line-ups where they stand, as its first entry of the
  * same winner does. */
 function withTeamsLineUps(args: PlanArgs, entered: OutcomePlan | undefined): OutcomePlan | undefined {
-  const { view, direction, drawDefinition } = args;
-  if (!entered?.ops || !view.isTeam || !drawDefinition) return entered;
+  const { view } = args;
+  if (!entered?.ops || !view.isTeam) return entered;
   // an exit entered again without saying whether it is carried stays carried, which these programs do not read for a team
   const { matchUpStatus, flags, matchUpId } = args.request;
   const undecided = flags.propagateExitStatus === undefined && !!matchUpStatus && SINGLE_EXITS.has(matchUpStatus);
   const carries = view.inContextDrawMatchUps?.some((m) => exitCarriedFrom({ sourceMatchUpId: matchUpId, matchUp: m }));
-  if (undecided && carries) return undefined;
-  const lineUps = dualLineUpOps({ ...args, drawDefinition }, direction?.loser);
-  return lineUps ? { ...entered, ops: [...entered.ops, ...lineUps] } : undefined;
+  return undecided && carries ? undefined : addLineUps(args, entered);
+}
+
+function addLineUps(args: PlanArgs, entered: OutcomePlan | undefined): OutcomePlan | undefined {
+  const { direction, drawDefinition } = args;
+  const lineUps = entered?.ops && drawDefinition && dualLineUpOps({ ...args, drawDefinition }, direction?.loser);
+  return entered?.ops && lineUps ? { ...entered, ops: [...entered.ops, ...lineUps] } : undefined;
+}
+
+/** The team is where the result sent them: across the link in the seat it feeds, or kept out of that seat by a BYE. */
+function losingTeamStands({ view, direction }: PlanArgs, id?: string) {
+  const { targets } = view;
+  if (!targets.loserMatchUpId) return !targets.loserLink && !direction?.loser;
+  if (targets.loserTargetSeat?.participantId === id)
+    return holdsPosition(indexed(view, targets.loserMatchUpId), id, targets.loserTargetDrawPosition);
+  return !!direction?.loser?.bye && !!targets.loserTargetSeat?.bye;
+}
+
+/** A team already sent on past its next match has its line-up, where it has one, in every match it stands in. */
+function onwardLineUps({ view, drawDefinition }: PlanArgs, next?: HydratedMatchUp, id?: string, position?: number) {
+  if (!drawDefinition || !next || !id || !position) return [];
+  return (view.inContextDrawMatchUps ?? [])
+    .filter((m) => m.structureId === next.structureId && m.matchUpId !== next.matchUpId)
+    .filter((m) => (m.roundNumber ?? 0) > (next.roundNumber ?? 0) && holdsPosition(m, id, position))
+    .flatMap((m) => seatedLineUp(drawDefinition, m, position, id))
+    .filter((op) => op.op === 'setSideLineUp' && 'lineUp' in op && !!op.lineUp);
+}
+
+/**
+ * A team result entered again as it stands: the same winner and status, both teams where it sent them, and an exit
+ * that is carried still carried. Nothing moves, whatever has met the two teams there since.
+ */
+function repeatedTeamResult(args: PlanArgs): OutcomePlan | undefined {
+  const { view, request, write } = args;
+  const { existing, targets } = view;
+  const side = individualReentry(args);
+  if (!side || !view.isTeam || write?.matchUpStatus !== existing.matchUpStatus) return;
+  if (existing.hasSideExitProvenance || existing.carriedExit) return;
+  const carried = view.inContextDrawMatchUps?.some((matchUp) =>
+    exitCarriedFrom({ sourceMatchUpId: request.matchUpId, matchUp }),
+  );
+  const seated = !!targets.loserTargetSeat?.participantId;
+  if (carried ? request.flags.propagateExitStatus === false : seated && propagatesSingleExit(request)) return;
+  const { [side]: winner, [side === 1 ? 2 : 1]: loser } = targets.sideParticipantIds;
+  const next = indexed(view, targets.winnerMatchUpId);
+  if (next && !holdsPosition(next, winner, sideDrawPosition(view, side))) return;
+  if (!losingTeamStands(args, loser)) return;
+  const repeated = addLineUps(args, firstResultProgram(args, [], 'local'));
+  if (!repeated?.ops) return;
+  return { ...repeated, ops: [...repeated.ops, ...onwardLineUps(args, next, winner, sideDrawPosition(view, side))] };
 }
 
 // A result entered on the winner's path keeps that path in place.
@@ -1507,7 +1555,10 @@ function recordedWhole(args: PlanArgs, plan: OutcomePlan): OutcomePlan {
     openSwap(args, replacedResult, relabelEffect);
   if (replaced) return replaced;
   const award = relabelledAward(args);
-  const changed = (award && firstResultProgram(args, award, 'local')) ?? withTeamsLineUps(args, standingReentry(args));
+  const changed =
+    (award && firstResultProgram(args, award, 'local')) ??
+    withTeamsLineUps(args, standingReentry(args)) ??
+    repeatedTeamResult(args);
   if (changed) return changed;
   const incomplete = unassignedDefault(args);
   if (incomplete) return incomplete;
