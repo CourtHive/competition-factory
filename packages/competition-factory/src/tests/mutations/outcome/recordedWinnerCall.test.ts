@@ -1,12 +1,7 @@
+import { expectPlayedParity, playCall, prepareCall } from '@Tests/testHarness/outcome/recordedCallHarness';
 import { findTarget, MAIN, R1, won } from '@Tests/testHarness/outcome/directionFixtures';
 import { setSubscriptions } from '@Global/state/globalState';
 import * as decision from '@Mutate/matchUps/outcome/decide';
-import {
-  expectPlayedParity,
-  expectRecordedWhole,
-  playCall,
-  prepareCall,
-} from '@Tests/testHarness/outcome/recordedCallHarness';
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import tournamentEngine from '@Engines/syncEngine';
@@ -114,7 +109,7 @@ function expectNoWinner(record: string, matchUpId: unknown) {
 }
 
 describe('a decided result reopened without a winner', () => {
-  it.each(REOPENED)('plans a result %s', (_label, build) => {
+  it.each([...REOPENED, ...GROUP])('plans a result %s', (_label, build) => {
     const call = prepareCall(build);
     const previous = vi.spyOn(decision, 'decideOutcomeV2').mockReturnValue({});
     const original = playCall(call);
@@ -127,11 +122,5 @@ describe('a decided result reopened without a winner', () => {
     expect(planned.v1Writes).toBe(0);
     expectPlayedParity(planned, original);
     expectNoWinner(planned.record, call.params.matchUpId);
-  });
-
-  it.each(GROUP)('still records %s', (_label, build) => {
-    const call = prepareCall(build);
-    const v1 = expectRecordedWhole(call, 'winner', recorder);
-    expectNoWinner(v1.record, call.params.matchUpId);
   });
 });
