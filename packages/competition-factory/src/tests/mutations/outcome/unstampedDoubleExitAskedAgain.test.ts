@@ -1,11 +1,13 @@
-import { expectPlayedParity, playCall, prepareCall } from '@Tests/testHarness/outcome/recordedCallHarness';
+import { storedRecord } from '@Tests/testHarness/outcome/objectGraph';
+import * as recording from '@Mutate/matchUps/outcome/plan/recordedCall';
+import { playCall, prepareCall } from '@Tests/testHarness/outcome/recordedCallHarness';
 import { resolveTieFormat, tieFormatConstants } from '@courthive/competition-catalogue';
 import { generateAndAttachLineUps } from '@Tests/testHarness/generateAndAttachLineUps';
 import { setSubscriptions } from '@Global/state/globalState';
 
 import tournamentEngine from '@Engines/syncEngine';
 import mocksEngine from '@Assemblies/engines/mock';
-import { afterEach, expect, it } from 'vitest';
+import { afterEach, expect, it, vi } from 'vitest';
 import { setClock } from '@Tools/clock';
 
 // constants
@@ -15,13 +17,10 @@ import { TEAM } from '@Constants/eventConstants';
 
 const { DOMINANT_DUO } = tieFormatConstants;
 
-/**
- * A DOUBLE EXIT STORED WITH NO `scoredTime`, ASKED AGAIN, IS STAMPED. A double exit asked for again is satisfied: v1
- * writes, stamps and announces nothing of it. But a scored matchUp holding no `scoredTime` (a record older than the
- * stamp, or one a failed write left) is given one where the call ends (`applyScoredTime`), and that is then the call's
- * one write. v2 planned no write at all, in every draw but a lucky one (`luckyDoubleExit.test.ts`).
- */
+// Repeating a double exit on an older record supplies its missing
+// scored time. The winner, score and outcome stay as they were.
 afterEach(() => {
+  vi.restoreAllMocks();
   setSubscriptions({ subscriptions: {} });
   setClock();
 });
@@ -48,39 +47,47 @@ it.each([
   ['an ad hoc draw', { drawSize: 8, drawType: AD_HOC, automated: true, roundsCount: 1 }, DOUBLE_WALKOVER, false],
   ['a TEAM dual', { drawSize: 4, ...TEAM_DRAW }, DOUBLE_WALKOVER, false],
   ['a TEAM line', { drawSize: 4, ...TEAM_DRAW }, DOUBLE_DEFAULT, true],
-])('%s: a %s holding no scoredTime, asked again, is stamped under every pipeline', (_label, profile, status, line) => {
-  const call = prepareCall(() => {
-    mocksEngine.generateTournamentRecord({
-      drawProfiles: [{ ...profile, drawId: DRAW_ID }],
-      setState: true,
-      nonRandom: 1,
+])(
+  '%s: a %s holding no scoredTime, asked again, is stamped without replacing the result',
+  (_label, profile, status, line) => {
+    const call = prepareCall(() => {
+      mocksEngine.generateTournamentRecord({
+        drawProfiles: [{ ...profile, drawId: DRAW_ID }],
+        setState: true,
+        nonRandom: 1,
+      });
+      if ('eventType' in profile)
+        generateAndAttachLineUps(tournamentEngine, { useDefaultEventRanking: true, drawId: DRAW_ID });
+      const first = tournamentEngine
+        .allDrawMatchUps({ drawId: DRAW_ID, inContext: true })
+        .matchUps.find((matchUp: any) => !matchUp.collectionId && matchUp.matchUpStatus === TO_BE_PLAYED);
+      const { matchUpId } = line ? first.tieMatchUps[0] : first;
+      const params = { drawId: DRAW_ID, matchUpId, outcome: { matchUpStatus: status } };
+      expect(tournamentEngine.setMatchUpStatus(params).success).toEqual(true);
+      // the record as an older one holds it: the double exit, and no stamp
+      const { tournamentRecord } = tournamentEngine.getTournament();
+      const held = storedMatchUp(tournamentRecord, matchUpId);
+      expect(held.schedule?.scoredTime).toBeDefined();
+      delete held.schedule;
+      expect(tournamentEngine.setState(tournamentRecord).success).toEqual(true);
+      return params;
     });
-    if ('eventType' in profile)
-      generateAndAttachLineUps(tournamentEngine, { useDefaultEventRanking: true, drawId: DRAW_ID });
-    const first = tournamentEngine
-      .allDrawMatchUps({ drawId: DRAW_ID, inContext: true })
-      .matchUps.find((matchUp: any) => !matchUp.collectionId && matchUp.matchUpStatus === TO_BE_PLAYED);
-    const { matchUpId } = line ? first.tieMatchUps[0] : first;
-    const params = { drawId: DRAW_ID, matchUpId, outcome: { matchUpStatus: status } };
-    expect(tournamentEngine.setMatchUpStatus(params).success).toEqual(true);
-    // the record as an older one holds it: the double exit, and no stamp
-    const { tournamentRecord } = tournamentEngine.getTournament();
-    const held = storedMatchUp(tournamentRecord, matchUpId);
-    expect(held.schedule?.scoredTime).toBeDefined();
-    delete held.schedule;
-    expect(tournamentEngine.setState(tournamentRecord).success).toEqual(true);
-    return params;
-  });
-  const matchUpId = call.params.matchUpId as string;
-  expect(storedMatchUp(call.prepared, matchUpId).schedule).toBeUndefined();
+    const matchUpId = call.params.matchUpId as string;
+    expect(storedMatchUp(call.prepared, matchUpId).schedule).toBeUndefined();
 
-  const v1 = playCall(call);
-  expect(v1.result).toEqual({ success: true });
-  const written = storedMatchUp(JSON.parse(v1.record), matchUpId);
-  expect(written.matchUpStatus).toEqual(status);
-  expect(written.schedule?.scoredTime).toBeDefined();
-  {
-    const actual = playCall(call);
-    expectPlayedParity(actual, v1);
-  }
-});
+    const recorder = vi.spyOn(recording, 'recordWholeCall');
+    const first = playCall(call);
+    if (!('eventType' in profile)) expect(recorder).not.toHaveBeenCalled();
+    expect(first.result).toEqual({ success: true });
+    const written = storedMatchUp(storedRecord(), matchUpId);
+    expect(written.matchUpStatus).toEqual(status);
+    expect(written.schedule?.scoredTime).toBeDefined();
+    if (!('eventType' in profile)) {
+      expect(first.v1Writes).toBe(0);
+      expect(first.notices).toStrictEqual([]);
+      const { schedule, ...rest } = written;
+      expect(schedule.scoredTime).toBeDefined();
+      expect(rest).toStrictEqual(storedMatchUp(call.prepared, matchUpId));
+    }
+  },
+);

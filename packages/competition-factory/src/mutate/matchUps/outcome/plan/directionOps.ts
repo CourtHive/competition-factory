@@ -899,7 +899,12 @@ function projectAssignment(projection: Projection, feed: Feed): boolean {
   if (!position) return false;
   const { structureId } = match;
   const seat = claimAssignment(draw, match, position);
-  if (!seat || seat.participantId || seat.qualifier || seat.bye || seat.disableLinks) return false;
+  if (
+    seat
+      ? seat.participantId || seat.qualifier || seat.bye || seat.disableLinks
+      : view.isTeam || !match.drawPositions?.includes(position)
+  )
+    return false;
   const placed = assignments.get(structureId) ?? new Set<number>();
   if (placed.has(position)) return false;
   placed.add(position);
