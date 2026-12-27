@@ -188,7 +188,7 @@ export function relabelKeepsReservation({ direction, request, route, view }: Exi
     home.matchUpId !== targets.loserMatchUpId ||
     reservation.drawPosition !== targets.loserTargetDrawPosition ||
     !seat?.bye ||
-    !seat.byeFromPropagation ||
+    (swap && !seat.byeFromPropagation) ||
     seat.participantId ||
     !seat.opponentHeld ||
     seat.opponentBye ||

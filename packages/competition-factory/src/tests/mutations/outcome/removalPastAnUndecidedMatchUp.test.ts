@@ -1,4 +1,13 @@
-import { describe, expect, it } from 'vitest';
+import { expectReturnParity } from '@Tests/testHarness/outcome/returnParity';
+import { matchUpsOf, positionAssignmentsOf } from '@Helpers/drawTopology/structureMembers';
+import { storedRecord } from '@Tests/testHarness/outcome/objectGraph';
+import { playCall } from '@Tests/testHarness/outcome/recordedCallHarness';
+import { setSubscriptions } from '@Global/state/globalState';
+import { setClock } from '@Tools/clock';
+import { MODIFY_MATCHUP } from '@Constants/topicConstants';
+import { SINGLES, DOUBLES } from '@Constants/eventConstants';
+import * as recording from '@Mutate/matchUps/outcome/plan/recordedCall';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import tournamentEngine from '@Engines/syncEngine';
 import mocksEngine from '@Assemblies/engines/mock';
 
@@ -6,19 +15,21 @@ import mocksEngine from '@Assemblies/engines/mock';
 import { COMPLETED, TO_BE_PLAYED } from '@Constants/matchUpStatusConstants';
 import { SINGLE_ELIMINATION } from '@Constants/drawDefinitionConstants';
 
-/**
- * A WINNER TAKEN BACK IS TAKEN OUT OF EVERY LATER ROUND THAT HOLDS THEM (record soak 2026-11-18, classes D6 and D7:
- * six calls on ingested draws, each inconsistent as loaded, ADVANCED_FROM_UNDECIDED).
- *
- * A converted record may hold a winner's drawPosition beyond a matchUp that is not decided: in the matchUp after it
- * (D7), or, in a structure whose later rounds are not halvings, in a matchUp off the winner's path that holds a result
- * (D6). Nothing downstream of the source is active, so its result may be removed or replaced. v1's removal
- * (`removeDirectedParticipants`) takes the drawPosition out of every later round of the structure and resets a result
- * it finds there; v2's planned removal took back the next matchUp's position alone. The two WROTE differently.
- *
- * Where the winner's drawPosition stands in a later round than an undecided next matchUp, the removal is not planned
- * and the call is read off v1's whole write (`winner`).
- */
+// A converted record can hold a winner past a semifinal nobody played.
+// Follow the winner links only. The lower finalist still earned their place.
+afterEach(() => {
+  setSubscriptions({ subscriptions: {} });
+  setClock();
+  vi.restoreAllMocks();
+});
+
+function standing() {
+  const structure = storedRecord().events![0].drawDefinitions![0].structures![0];
+  return structuredClone({
+    places: positionAssignmentsOf(structure),
+    matches: matchUpsOf(structure)!.map(({ updatedAt, schedule, ...match }) => match),
+  });
+}
 
 const clear = {
   score: { scoreStringSide1: '', scoreStringSide2: '' },
@@ -31,23 +42,24 @@ const CALLS: [string, object, number | undefined][] = [
   ['given to the other side', { matchUpStatus: COMPLETED, winningSide: 2 }, 2],
 ];
 
-describe('outcome pipeline', () => {
+describe.each([SINGLES, DOUBLES])('%s outcome pipeline', (eventType) => {
   it.each(CALLS)(
     'a result %s takes its winner out of the round after the undecided matchUp',
     (_name, outcome, side) => {
       const {
         tournamentRecord,
         drawIds: [drawId],
-      } = mocksEngine.generateTournamentRecord({ drawProfiles: [{ drawType: SINGLE_ELIMINATION, drawSize: 8 }] });
-      tournamentEngine.setState(tournamentRecord);
+      } = mocksEngine.generateTournamentRecord({
+        drawProfiles: [{ drawType: SINGLE_ELIMINATION, drawSize: 8, eventType }],
+      });
+      tournamentEngine.setState(structuredClone(tournamentRecord));
       const at = (roundNumber: number, roundPosition: number) =>
         tournamentEngine
           .allDrawMatchUps({ drawId })
           .matchUps.find((matchUp) => matchUp.roundNumber === roundNumber && matchUp.roundPosition === roundPosition);
       const won = { matchUpStatus: COMPLETED, winningSide: 1 };
-      // the first matchUp and the whole lower half: the final awaits the upper half's finalist
+      // the final awaits the upper finalist
       for (const [roundNumber, roundPosition] of [
-        [1, 1],
         [1, 3],
         [1, 4],
         [2, 2],
@@ -56,6 +68,13 @@ describe('outcome pipeline', () => {
         expect(tournamentEngine.setMatchUpStatus({ drawId, matchUpId, outcome: won }).success).toEqual(true);
       }
 
+      const lower = structuredClone(tournamentEngine.getTournament().tournamentRecord);
+      const matchUpId = at(1, 1).matchUpId;
+      if (side) expect(tournamentEngine.setMatchUpStatus({ drawId, matchUpId, outcome }).success).toBe(true);
+      const fresh = standing();
+      tournamentEngine.setState(lower);
+      expect(tournamentEngine.setMatchUpStatus({ drawId, matchUpId, outcome: won }).success).toBe(true);
+
       // the converter's shape: the first matchUp's winner stands in the final, past a semifinal nobody has played
       const record = tournamentEngine.getTournament().tournamentRecord;
       const matchUps = record.events[0].drawDefinitions[0].structures[0].matchUps;
@@ -63,12 +82,21 @@ describe('outcome pipeline', () => {
       const final = matchUps.find((matchUp) => matchUp.roundNumber === 3);
       const [winnerPosition, loserPosition] = source.drawPositions;
       const lowerFinalist = final.drawPositions.find(Boolean);
+      const params = { drawId, matchUpId, outcome };
+      const expected = playCall({ prepared: record, params });
+      expect(expected.result.success).toBe(true);
+      expect(standing()).toStrictEqual(fresh);
       final.drawPositions = [winnerPosition, lowerFinalist];
       tournamentEngine.setState(record);
       expect(tournamentEngine.getDrawInconsistencies({ drawId }).valid).toEqual(false);
 
-      let result: any = tournamentEngine.setMatchUpStatus({ drawId, matchUpId: source.matchUpId, outcome });
-      expect(result.success).toEqual(true);
+      const recorder = vi.spyOn(recording, 'recordWholeCall');
+      const actual = playCall({ prepared: record, params });
+      expectReturnParity(actual, expected);
+      expect(actual.notices.some((n) => n.startsWith(MODIFY_MATCHUP) && n.includes(matchUpId))).toBe(true);
+      expect(recorder).not.toHaveBeenCalled();
+      expect(actual.v1Writes).toBe(0);
+      expect(standing()).toStrictEqual(fresh);
 
       const stored = (roundNumber: number) =>
         tournamentEngine

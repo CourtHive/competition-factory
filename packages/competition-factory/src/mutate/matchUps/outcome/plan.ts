@@ -1,3 +1,6 @@
+import { addFinishingRounds } from '@Query/structure/addFinishingRounds';
+import { byeMatchUpsHoldingResults } from '@Mutate/matchUps/matchUpStatus/reconcileByeResults';
+import { getMatchUpsMap } from '@Query/matchUps/getMatchUpsMap';
 import { takeAdmittedCarry, withPendingCarry, withdrawsEarlierCarry, type CarrySource } from './plan/pendingCarry';
 import { obsoleteOpponentExit, settledWinnerReentry, standingWinnerClaims } from './plan/settledWinnerReentry';
 import { carriedExitStatus, exitCarriedFrom, isRecordedHere } from '@Helpers/drawTopology/sideExitProvenance';
@@ -86,6 +89,7 @@ import {
   seatBye,
   sideDrawPosition,
   structureStamps,
+  positionsOf,
   winnerStandsPastUndecided,
   plansSubmittedReasons,
   feedsOnStandings,
@@ -220,14 +224,8 @@ const luckyDoubleExit = ({ view, request }: Pick<PlanArgs, 'view' | 'request'>):
   !view.line &&
   (isDoubleExit(request.matchUpStatus) || isDoubleExit(view.existing.matchUpStatus));
 
-/**
- * A double exit asked for again is satisfied, and v1 writes nothing of it (`satisfiedDoubleExit`). One stored with no
- * `scoredTime` (a record older than the stamp, or one a failed write left) is still stamped by v1 where the call ends
- * (`applyScoredTime`: a scored matchUp holding none is given one, with no notice and no `updatedAt`). That one write is
- * read off v1's whole write.
- */
-const unstampedDoubleExit = ({ view, request, route }: Pick<PlanArgs, 'view' | 'request' | 'route'>): boolean =>
-  satisfiedDoubleExit(view, request, route) && !view.existing.scoredTime;
+const unstampedTeamExit = ({ view, request, route }: Pick<PlanArgs, 'view' | 'request' | 'route'>): boolean =>
+  !!(view.isTeam || view.line) && satisfiedDoubleExit(view, request, route) && !view.existing.scoredTime;
 
 function openForSingleExit({ view, direction }: ExitReasonArgs): boolean {
   const { matchUpStatus, winningSide } = view.existing;
@@ -388,7 +386,7 @@ function abstainReason(args: PlanArgs): AbstainReason | ArrivalProgram | SeatObl
   // scoring policy's `incompleteAssignmentsOnDefault` writes `processCodes`, v1's)
   if (view.line && isDoubleExit(request.matchUpStatus)) return undefined;
   if (!request.winningSide && unawardedExit(args)) return undefined;
-  if (unstampedDoubleExit(args)) return 'exit';
+  if (unstampedTeamExit(args)) return 'exit';
   const exit = qualifyingDoubleExit(args) ?? plannedExitReason(args);
   if (typeof exit === 'string' || exit?.kind === 'qualification') return exit;
   if (satisfiedDoubleExit(view, request, args.route)) return undefined;
@@ -1777,6 +1775,17 @@ function correctedResult(args: PlanArgs, plan: OutcomePlan): OutcomePlan | undef
   if (!plan.ops && plan.abstain === 'loser') {
     const correction = correctedLoser(args);
     if (correction) return correction;
+    // An imported consolation can use a different mapping. A played
+    // result with the same winner directs neither player a second time.
+    if (
+      args.route === APPLY_VALUES &&
+      args.write?.winningSide === args.view.existing.winningSide &&
+      args.view.existing.matchUpStatus === COMPLETED &&
+      !propagatesSingleExit(args.request) &&
+      relabelledLoserElsewhere(args.request, args.view)
+    ) {
+      return firstResultProgram(args, [], 'local');
+    }
   }
   if (!plan.ops && (plan.abstain === 'exit' || plan.abstain === 'cascade' || plan.abstain === 'provenance')) {
     const redirected = redirectedResult(args, plan.abstain);
@@ -1807,8 +1816,93 @@ function correctedResult(args: PlanArgs, plan: OutcomePlan): OutcomePlan | undef
     changedLossLabel(args) ??
     standingSwap(args) ??
     repeatedAward(args) ??
-    releasedArrival(args)
+    releasedArrival(args) ??
+    olderRecord(args, plan)
   );
+}
+
+function importedFinishingRounds(args: PlanArgs, source: HydratedMatchUp) {
+  const { view, route, drawDefinition } = args;
+  if (
+    drawDefinition &&
+    !view.group &&
+    !source.roundNumber &&
+    !source.drawPositions?.length &&
+    route === 'winner' &&
+    source.winningSide &&
+    args.write?.winningSide === source.winningSide &&
+    source.matchUpStatus === COMPLETED &&
+    args.write.matchUpStatus === COMPLETED &&
+    !view.targets.winnerMatchUpId &&
+    !view.targets.loserMatchUpId
+  ) {
+    // Results-only imports can have a numbered final and no bracket.
+    // Keep the finishing round the numbered results establish.
+    const structure = drawDefinition.structures?.find((s) => s.structureId === source.structureId);
+    const matches = matchUpsOf(structure);
+    if (!matches?.length || matches.some((m) => m.drawPositions?.length || m.winnerMatchUpId || m.loserMatchUpId))
+      return;
+    const derived = addFinishingRounds({ matchUps: matches.map((m) => ({ ...m })) });
+    if (!Array.isArray(derived)) return;
+    const rounds: OutcomeOp[] = [];
+    for (const m of derived)
+      if (m.finishingRound)
+        rounds.push({
+          op: 'setFinishingRound',
+          matchUpId: m.matchUpId,
+          finishingRound: m.finishingRound,
+          range: m.finishingPositionRange,
+        });
+    return firstResultProgram(args, rounds, 'local');
+  }
+  return undefined;
+}
+
+// A result imported beside a BYE cannot stand. A position beyond
+// an unplayed round did not earn its place. Remove only the proven
+// leftovers and reconsider the original request on that projection.
+function olderRecord(args: PlanArgs, plan: OutcomePlan): OutcomePlan | undefined {
+  const { view, request, route, step, drawDefinition } = args;
+  if (view.isTeam || view.line || !drawDefinition || !step || !view.inContextDrawMatchUps) return;
+  const source = indexed(view, request.matchUpId);
+  if (!source) return;
+  if (!plan.ops && plan.abstain === 'tallied') return importedFinishingRounds(args, source);
+  const prefix: OutcomeOp[] = [];
+  if (route === REMOVE_DIRECTED && source.winningSide && winnerStandsPastUndecided(view)) {
+    const pos = view.targets.sideDrawPositions[source.winningSide === 1 ? 1 : 2];
+    let next = indexed(view, source.winnerMatchUpId);
+    const seen = new Set<string>();
+    while (pos && next?.winnerMatchUpId && next.structureId === source.structureId && !seen.has(next.matchUpId)) {
+      seen.add(next.matchUpId);
+      next = indexed(view, next.winnerMatchUpId);
+      if (!next || next.structureId !== source.structureId || next.matchUpStatus !== TO_BE_PLAYED || next.winningSide)
+        break;
+      if (!next.drawPositions?.includes(pos)) continue;
+      prefix.push(
+        {
+          op: 'setMatchUpDrawPositions',
+          matchUpId: next.matchUpId,
+          drawPositions: positionsOf(next).filter((p) => p !== pos),
+          removedDrawPosition: pos,
+        },
+        { op: 'stampUpdatedAt', entity: 'matchUp', id: next.matchUpId },
+      );
+    }
+  }
+  if (route === 'winner' && (plan.ops || plan.abstain === 'cascade')) {
+    const byes = byeMatchUpsHoldingResults({
+      inContextDrawMatchUps: view.inContextDrawMatchUps,
+      matchUpsMap: getMatchUpsMap({ drawDefinition }),
+    });
+    for (const m of byes)
+      if (!m.tieMatchUps && m.matchUpId !== request.matchUpId)
+        prefix.push({ op: 'setMatchUpBye', matchUpId: m.matchUpId, restoresBye: true });
+  }
+  if (!prefix.length) return;
+  const entered = step(prefix, request);
+  if (!entered?.ops) return;
+  const ops = [...prefix, ...entered.ops];
+  return args.settles?.(ops) ? undefined : { ops, shape: entered.shape };
 }
 
 // An earlier exchange can leave an exit in a seat its loser no
@@ -3198,12 +3292,14 @@ function planOps(args: PlanArgs): OutcomePlan {
     const plan = lineDualOps({ ...args, dual: args.dual, drawDefinition });
     return plan.ops ? { ...plan, ops: [...plan.ops, ...playedExitOps(args.dual)] } : plan;
   }
-  // a double exit asked for again: v1 writes nothing (`satisfiedDoubleExit`)
-  if (satisfiedDoubleExit(view, request, args.route))
-    return {
-      ops: request.matchUpId ? [...autoCalcOps(args), ...scheduleOps(args, request.matchUpId)] : [],
-      shape: 'local',
-    };
+  // A repeat preserves the stored result. An older record may lack
+  // only its scored time. Supply that without announcing another result.
+  if (satisfiedDoubleExit(view, request, args.route)) {
+    const id = request.matchUpId;
+    const ops: OutcomeOp[] = id ? [...autoCalcOps(args), ...scheduleOps(args, id)] : [];
+    if (id && !view.existing.scoredTime) ops.push({ op: 'initializeMatchUpScoredTime', matchUpId: id });
+    return { ops, shape: 'local' };
+  }
   // a refused call has no route and no write (the differential plans it beside its refusal): nothing to state as ops,
   // as `recordedWhole` records nothing for it. A line's double exit is the one shape no reason above stops without one
   if (!args.route || !args.write) return { abstain: 'route' };

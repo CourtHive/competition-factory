@@ -1,6 +1,7 @@
+import * as recording from '@Mutate/matchUps/outcome/plan/recordedCall';
 import { requireItemStructure } from '@Tests/helpers/structureKind';
 import { defined } from '@Tests/helpers/defined';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import tournamentEngine from '@Engines/syncEngine';
 import mocksEngine from '@Assemblies/engines/mock';
 
@@ -57,13 +58,21 @@ describe('outcome pipeline', () => {
 
     const [{ matchUpId, winningSide }] = structure.matchUps;
     const outcome = { matchUpStatus: COMPLETED, winningSide };
-    expect(tournamentEngine.setMatchUpStatus({ drawId, matchUpId, outcome }).success).toEqual(true);
+    const record = vi.spyOn(recording, 'recordWholeCall');
+    try {
+      expect(tournamentEngine.setMatchUpStatus({ drawId, matchUpId, outcome }).success).toEqual(true);
+
+      expect(record).not.toHaveBeenCalled();
+    } finally {
+      record.mockRestore();
+    }
 
     const stored = tournamentEngine.getEvent({ drawId }).drawDefinition.structures[0].matchUps;
     const ranges = stored.flatMap((matchUp) => Object.values(matchUp.finishingPositionRange ?? {}).flat());
     expect(ranges.every((value) => Number.isFinite(value))).toEqual(true);
     // the numbered matchUp keeps the round that was derived for it, and holds no range
     const numbered = stored.find((matchUp) => matchUp.roundNumber);
-    expect([numbered.finishingRound, numbered.finishingPositionRange]).toEqual([1, undefined]);
+    expect(numbered.finishingRound).toEqual(1);
+    expect(numbered).not.toHaveProperty('finishingPositionRange');
   });
 });

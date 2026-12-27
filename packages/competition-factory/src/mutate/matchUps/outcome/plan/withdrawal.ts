@@ -8,6 +8,7 @@ import { doubleExitKeepsFirstMatchBye, firstMatchBye } from './firstMatchBye';
 import { holdsReasons } from '../reasons';
 import {
   claimAssignment,
+  pairedExit,
   closedLoss,
   exitOriginRelays,
   crossStructurePosition,
@@ -176,7 +177,7 @@ function releaseDecider(
 
 // A pending exit can advance the opposite empty seat. The seat remains
 // in the receiver, but its reservation in the next round must disappear.
-function priorAdvance(draw: ClaimDraw, { match, position }: Branch, next: HydratedMatchUp) {
+function priorAdvance(draw: ClaimDraw, { match, position }: Branch, next: HydratedMatchUp, paired: boolean) {
   if (match.matchUpStatus === BYE) {
     // A carried exit crosses from the Backdraw with no participant.
     if (match.structureId !== next.structureId && position && !claimAssignment(draw, match, position)?.participantId)
@@ -184,6 +185,10 @@ function priorAdvance(draw: ClaimDraw, { match, position }: Branch, next: Hydrat
     return position;
   }
   if (match.winningSide) return match.sides?.find((s) => s.sideNumber === match.winningSide)?.drawPosition;
+  // A paired double exit proves this seat advanced even on an older
+  // record missing both the receipt and the winning side.
+  if (paired && position && next.structureId === match.structureId && positionsOf(next).includes(position))
+    return position;
   if (isDoubleExit(match.matchUpStatus) || next.structureId !== match.structureId) return;
   return positionsOf(match).find((p) => {
     const seat = claimAssignment(draw, match, p);
@@ -198,7 +203,7 @@ function priorAdvance(draw: ClaimDraw, { match, position }: Branch, next: Hydrat
   });
 }
 
-function followAward(state: Withdrawal, feed: Branch, loss: Loss) {
+function followAward(state: Withdrawal, feed: Branch, loss: Loss, paired: boolean) {
   const { match, origin, from } = feed;
   const { draw, ops } = state;
   const { matchUpId, matchUpStatus: status } = match;
@@ -213,7 +218,7 @@ function followAward(state: Withdrawal, feed: Branch, loss: Loss) {
     }
     return releaseDecider(state, match, next);
   }
-  let position = priorAdvance(draw, feed, next);
+  let position = priorAdvance(draw, feed, next, paired);
   if (position && next.structureId !== match.structureId) {
     const player = claimAssignment(draw, match, position)?.participantId;
     if (!player) return false;
@@ -288,9 +293,23 @@ function followClaim(state: Withdrawal, feed: Branch) {
   if (previous) return true;
   // Replacing the automatic result also drops its stale reasons on stamp.
   const open = state.linkedRepeat ? scoreless(match) && !match.collectionId : unplayed(match);
-  if (!open || !automatic(match) || !loserSettled(state, match)) return false;
+  const paired =
+    state.clearing &&
+    !linked &&
+    !match.winningSide &&
+    position &&
+    match.drawPositions?.includes(position) &&
+    Object.values(match.sideExitProvenance ?? {}).every(
+      (r) => r.sourceMatchUpId === from.matchUpId && !carriedExitStatus(r),
+    ) &&
+    pairedExit(state.draw, from, match);
+  if (!open || (!automatic(match) && !paired) || !loserSettled(state, match)) return false;
+  if (paired) {
+    state.ops.push({ op: 'setSideExitProvenance', matchUpId: id });
+    loss.match = { ...match, sideExitProvenance: undefined };
+  }
   state.lost.set(id, loss);
-  return match.matchUpStatus === TO_BE_PLAYED || !match.winnerMatchUpId || followAward(state, feed, loss);
+  return match.matchUpStatus === TO_BE_PLAYED || !match.winnerMatchUpId || followAward(state, feed, loss, !!paired);
 }
 
 // Withdraw once per receiver, after the two paths have met. The opposite
