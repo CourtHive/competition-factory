@@ -1,9 +1,12 @@
 import { setSubscriptions } from '@Global/state/globalState';
+import { BYE } from '@Constants/matchUpStatusConstants';
+import tournamentEngine from '@Engines/syncEngine';
 
 import { registerTestSeedIdentity } from '@Tests/testHarness/seedMathRandom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { setClock } from '@Tools/clock';
 import {
+  findTarget,
   retired,
   CARRIED,
   R1,
@@ -39,50 +42,43 @@ afterEach(() => {
   setClock();
 });
 
-describe('C20 a plain loser goes on through a BYE chain or a last-round BYE', () => {
-  it.each(PLAIN_BYE_ARRIVALS)('%s', (_label, scenario) => {
-    const v1 = play(scenario);
-    expect(v1.results.every((result: any) => result.success)).toEqual(true);
-    const compared = play(scenario);
-    expect(compared.results).toEqual(v1.results);
-    expect(compared.record).toEqual(v1.record);
-    expect(compared.notices).toEqual(v1.notices);
-    // the linked-winner control is recorded whole (batch 3), a TEAM one too (batch 4b)
+function expectLoserThroughByes(scenario: Scenario, minimum = 1) {
+  const played = play(scenario, { checkSteps: true });
+  expect(played.v1Writes).toBe(0);
+  const [step] = scenario.steps;
+  const sourceId = findTarget(step.target);
+  const matches = tournamentEngine.allDrawMatchUps({ drawId: 'd', inContext: true }).matchUps;
+  const source = matches.find((match) => match.matchUpId === sourceId)!;
+  const loser = source.sides?.find((side) => side.sideNumber !== step.outcome.winningSide)?.participantId;
+  expect(loser).toBeTruthy();
+  let id = source.loserMatchUpId;
+  const visited = new Set<string>();
+  while (id) {
+    expect(visited.has(id)).toBe(false);
+    const match = matches.find((candidate) => candidate.matchUpId === id)!;
+    expect(match.sides?.map((side) => side.participantId)).toContain(loser);
+    if (match.matchUpStatus !== BYE) break;
+    visited.add(id);
+    id = match.winnerMatchUpId;
+  }
+  expect(visited.size).toBeGreaterThanOrEqual(minimum);
+}
 
-    expect(compared.v1Writes).toEqual(0);
+describe('a plain loser advances through each linked BYE', () => {
+  it.each(PLAIN_BYE_ARRIVALS)('%s', (_label, scenario) => expectLoserThroughByes(scenario));
+
+  it('a retirement carrying no exit sends its loser through two BYEs', () => {
+    expectLoserThroughByes(
+      {
+        drawProfile: { drawSize: 16, participantsCount: 10, drawType: COMPASS },
+        steps: [{ target: R1(2, 'East'), outcome: retired(1), params: CARRIED }],
+      },
+      2,
+    );
   });
-});
 
-describe('C20 previously deferred BYE arrivals', () => {
-  it('C20: a retirement carrying no exit sends its loser through two BYEs', () => {
-    // COMPASS 16/10: a retirement the policy does not propagate is directed as played; its loser goes on through two BYEs
-    const scenario: Scenario = {
-      drawProfile: { drawSize: 16, participantsCount: 10, drawType: COMPASS },
-      steps: [{ target: R1(2, 'East'), outcome: retired(1), params: CARRIED }],
-    };
-    const v1 = play(scenario);
-    const v2 = play(scenario);
-    expect(v1.results[0].success).toEqual(true);
-    expect(v2.v1Writes).toEqual(0);
-    expect(v2.results).toEqual(v1.results);
-    expect(v2.record).toEqual(v1.record);
-    expect(v2.notices).toEqual(v1.notices);
-  });
-});
-
-describe('C20 the pending-exit winner whose loser passes a last-round BYE', () => {
   it.each(PENDING_WINNERS.filter(([, scenario]) => !pendingWinnerIsOwned(scenario) && !scenario.policyDefinitions))(
     '%s',
-    (_label, scenario) => {
-      const v1 = play(scenario);
-      const compared = play(scenario);
-
-      expect(v1.results.every((result: any) => result.success)).toEqual(true);
-      expect(compared.v1Writes).toEqual(0);
-
-      expect(compared.results).toEqual(v1.results);
-      expect(compared.record).toEqual(v1.record);
-      expect(compared.notices).toEqual(v1.notices);
-    },
+    (_label, scenario) => expectLoserThroughByes(scenario),
   );
 });

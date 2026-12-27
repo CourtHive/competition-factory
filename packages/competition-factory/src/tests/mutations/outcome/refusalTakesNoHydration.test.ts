@@ -1,3 +1,5 @@
+import { MODIFY_DRAW_DEFINITION, MODIFY_MATCHUP } from '@Constants/topicConstants';
+import { INVALID_MATCHUP_STATUS } from '@Constants/errorConditionConstants';
 import { setSubscriptions } from '@Global/state/globalState';
 
 import tournamentEngine from '@Engines/syncEngine';
@@ -44,30 +46,30 @@ function refusedCall(drawProfile: Record<string, unknown> = { drawSize: 8 }) {
     matchUpFilters: { roundNumbers: [2], matchUpTypes: [SINGLES_MATCHUP, TEAM_MATCHUP] },
   }).matchUps[0];
 
+  const before = structuredClone(tournamentEngine.getTournament().tournamentRecord);
+  const notices: unknown[] = [];
+  setSubscriptions({
+    subscriptions: {
+      [MODIFY_MATCHUP]: (payloads: unknown[]) => notices.push(...payloads),
+      [MODIFY_DRAW_DEFINITION]: (payloads: unknown[]) => notices.push(...payloads),
+    },
+  });
   hydrations.count = 0;
   const result: any = tournamentEngine.setMatchUpStatus({
     outcome: { matchUpStatus: COMPLETED, winningSide: 1 },
     matchUpId,
     drawId,
   });
-  return { result, hydrations: hydrations.count };
+  expect(result.error).toEqual(INVALID_MATCHUP_STATUS);
+  expect(result.context).toStrictEqual({ matchUpStatus: COMPLETED, requiredParticipants: false });
+  expect(hydrations.count).toBe(0);
+  expect(notices).toEqual([]);
+  expect(tournamentEngine.getTournament().tournamentRecord).toStrictEqual(before);
+
+  // Positive control for the counter, independent of how a refusal is decided.
+  tournamentEngine.allDrawMatchUps({ drawId, inContext: true });
+  expect(hydrations.count).toBeGreaterThan(0);
 }
 
-it('under v2, a refusal the draw decides is returned with no hydration', () => {
-  const v2 = refusedCall();
-  expect(v2.result.error).toBeDefined();
-  expect(v2.hydrations).toEqual(0);
-});
-
-it('CONTROL: the counter counts. v1 refuses the same call, and hydrates to do it', () => {
-  const v1 = refusedCall();
-  const v2 = refusedCall();
-  expect(v1.result.error?.code).toEqual(v2.result.error?.code);
-});
-
-// S7: the index covers a TEAM draw, so the exception this pinned is gone
-it('under v2, a refusal on a TEAM draw is returned with no hydration too', () => {
-  const team = refusedCall({ drawSize: 4, eventType: TEAM_EVENT });
-  expect(team.result.error).toBeDefined();
-  expect(team.hydrations).toEqual(0);
-});
+it('refuses an empty singles match without hydration', () => refusedCall());
+it('refuses an empty team match without hydration', () => refusedCall({ drawSize: 4, eventType: TEAM_EVENT }));

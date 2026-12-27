@@ -3,11 +3,11 @@ import { deleteNotices, getTournamentRecord, setSubscriptions } from '@Global/st
 import { enableTieAutoCalc as directEnable } from '@Mutate/drawDefinitions/matchUpGovernor/enableTieAutoCalc';
 import { generateOutcomeFromScoreString } from '@Scoring/parse/outcomeFromScoreString';
 import { findDrawMatchUp } from '@Acquire/findDrawMatchUp';
-import { afterEach, expect, it, vi } from 'vitest';
 import { canonicalJson } from '@Tools/canonicalJson';
-import { createSeededRandom } from '@Tools/prng';
+import { afterEach, expect, it, vi } from 'vitest';
 import tournamentEngine from '@Engines/syncEngine';
 import mocksEngine from '@Assemblies/engines/mock';
+import { createSeededRandom } from '@Tools/prng';
 import { setClock } from '@Tools/clock';
 
 // constants and types
@@ -23,8 +23,8 @@ import {
   UPDATE_INCONTEXT_MATCHUP,
 } from '@Constants/topicConstants';
 
+import { COMPLETED, IN_PROGRESS, TO_BE_PLAYED } from '@Constants/matchUpStatusConstants';
 import { ROUND_ROBIN } from '@Constants/drawDefinitionConstants';
-import { IN_PROGRESS } from '@Constants/matchUpStatusConstants';
 import { TEAM_EVENT } from '@Constants/eventConstants';
 
 const writes = vi.hoisted(() => ({ count: 0 }));
@@ -134,7 +134,6 @@ function setup(kind: string) {
   return { matchUpId };
 }
 
-const owned = new Set(['completed-auto', 'completed-disabled', 'completed-manual-opposite', 'completed-reenabled']);
 const guards = new Set(['line-id', 'unknown-id', 'missing-draw-direct']);
 afterEach(() => {
   setClock();
@@ -177,10 +176,11 @@ function play(kind: string) {
       const { stack: _stack, ...answer } = result;
       results.push(answer);
     }
+    const dual = findDrawMatchUp({ drawDefinition, matchUpId: target.matchUpId }).matchUp;
     return {
+      dual,
       before,
       record: canonicalJson(getTournamentRecord(tournamentEngine.getTournamentId())),
-      results: canonicalJson(results),
       answers: results,
       notices,
       writes: writes.count,
@@ -199,30 +199,37 @@ function refusalFor(kind: string) {
 }
 
 it.each(cases)('enableTieAutoCalc enters the outcome pipeline: %s', (kind) => {
-  const v1 = play(kind);
-  const v2 = play(kind);
-
-  expect(v2.record).toEqual(v1.record);
-  expect(v2.results).toEqual(v1.results);
-  expect(v2.notices).toEqual(v1.notices);
-
+  const measured = play(kind);
+  expect(measured.writes).toBe(0);
   const error = refusalFor(kind);
   if (error) {
-    for (const measured of [v1, v2, v2]) {
-      expect(measured.record).toEqual(measured.before);
-      expect(measured.notices).toEqual([]);
-      for (const answer of measured.answers) {
-        expect(answer.error).toEqual(error);
-        if (error === CANNOT_CHANGE_WINNING_SIDE) {
-          expect(Object.keys(answer.context)).toEqual(['matchUp']);
-          expect(canonicalJson(answer.context.matchUp)).toEqual(measured.storedBefore);
-        }
+    expect(measured.record).toEqual(measured.before);
+    expect(measured.notices).toEqual([]);
+    for (const answer of measured.answers) {
+      expect(answer.error).toEqual(error);
+      if (error === CANNOT_CHANGE_WINNING_SIDE) {
+        expect(Object.keys(answer.context)).toEqual(['matchUp']);
+        expect(canonicalJson(answer.context.matchUp)).toEqual(measured.storedBefore);
       }
     }
-  } else {
-    for (const answer of v1.answers) expect(answer.success).toBe(true);
+    return;
   }
-  const isOwned = owned.has(kind);
-  const refusalOwned = error === CANNOT_CHANGE_WINNING_SIDE;
-  expect(v2.writes).toBe(isOwned || refusalOwned ? 0 : v1.writes);
+  for (const answer of measured.answers) expect(answer.success).toBe(true);
+  const { dual } = measured;
+  const lines = JSON.parse(measured.storedBefore).tieMatchUps;
+  const points = [1, 2].map((side) => lines.filter((line: any) => line.winningSide === side).length);
+  const winner = points.indexOf(5) + 1;
+  const started = points.some(Boolean);
+  expect(dual?.disableAutoCalc).toBeUndefined();
+  expect(dual?.winningSide).toBe(winner || undefined);
+  const undecided = started ? IN_PROGRESS : TO_BE_PLAYED;
+  expect(dual?.matchUpStatus).toBe(winner ? COMPLETED : undecided);
+  expect(dual?.score?.scoreStringSide1 ?? '').toBe(started ? points.join('-') : '');
+  expect(dual?.score?.scoreStringSide2 ?? '').toBe(started ? [...points].reverse().join('-') : '');
+  const modified = measured.notices
+    .filter((entry) => entry.startsWith(MODIFY_MATCHUP + ' '))
+    .map((entry) => JSON.parse(entry.slice(MODIFY_MATCHUP.length + 1)).matchUp);
+  expect(modified).toContainEqual(
+    expect.objectContaining({ matchUpId: dual?.matchUpId, matchUpStatus: dual?.matchUpStatus }),
+  );
 });

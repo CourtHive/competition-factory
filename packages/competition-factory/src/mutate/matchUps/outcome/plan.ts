@@ -196,10 +196,12 @@ const openOrDoubleExit = (matchUpStatus?: MatchUpStatusUnion) =>
   matchUpStatus === TO_BE_PLAYED || matchUpStatus === IN_PROGRESS || isDoubleExit(matchUpStatus);
 
 /**
- * A lucky draw's double exit produces no downstream entrant (`doubleExitAdvancement`).
+ * A lucky draw's double exit produces no downstream entrant (`doubleExitAdvancement`). A line sends nobody on in any draw.
  */
 const luckyDoubleExit = ({ view, request }: Pick<PlanArgs, 'view' | 'request'>): boolean =>
-  !!view.draw.luckyBased && (isDoubleExit(request.matchUpStatus) || isDoubleExit(view.existing.matchUpStatus));
+  !!view.draw.luckyBased &&
+  !view.line &&
+  (isDoubleExit(request.matchUpStatus) || isDoubleExit(view.existing.matchUpStatus));
 
 /**
  * A double exit asked for again is satisfied, and v1 writes nothing of it (`satisfiedDoubleExit`). One stored with no
@@ -287,8 +289,10 @@ function plannedExitReason(args: PlanArgs): ReturnType<typeof exitReason> {
   if (projectsBothExits(args) && (view.targets.loserLink || view.targets.loserMatchUpId)) return 'exit';
   if (!luckyDoubleExit(args)) return exitReason(args);
   // No entrant to withdraw. A new winner still needs replacedResult to settle any waiting award.
-  if (route === CLEAR_SCORE && unadvancedDoubleExit(view) && !args.direction && clearsToPlay(request, args.write))
-    return undefined;
+  // Clearing the codes with it changes nothing: they leave with the exit.
+  const { statusReasons, ...cleared } = request;
+  const plain = statusReasons?.input.submitted ? request : cleared;
+  if (route === CLEAR_SCORE && !view.line && !args.direction && clearsToPlay(plain, args.write)) return undefined;
   // the points played go with the exit, and change nothing else
   if (view.line || !bareResultRequest({ ...request, score: undefined })) return 'exit';
   if (satisfiedDoubleExit(view, request, route)) return undefined;
@@ -301,8 +305,7 @@ function plannedExitReason(args: PlanArgs): ReturnType<typeof exitReason> {
     !request.winningSide &&
     isDoubleExit(request.matchUpStatus) &&
     !args.direction &&
-    ((!view.targets.loserMatchUpId && !view.targets.loserLink) ||
-      (!view.isTeam && view.targets.loserTargetSeat?.free && !view.targets.loserTargetSeat.opponentHeld)) &&
+    ((!view.targets.loserMatchUpId && !view.targets.loserLink) || view.targets.loserTargetSeat?.free) &&
     !view.targets.byeTarget;
   return doubleExitOnly ? undefined : 'exit';
 }
@@ -387,7 +390,7 @@ function abstainReason(args: PlanArgs): AbstainReason | ArrivalProgram | SeatObl
 }
 
 function arrivalDecision(args: PlanArgs, shape: AbstainReason): AbstainReason | ArrivalProgram {
-  const qualifier = args.route === REMOVE_DIRECTED ? shape === 'link' : shape === 'route';
+  const qualifier = shape === 'link' || (shape === 'route' && args.route !== REMOVE_DIRECTED);
   if (qualifier && args.view.targets.qualifierRound) return qualifyingArrival(args) ?? shape;
   if (shape !== 'cascade' || args.route !== 'winner') return shape;
   const ops = planWinnerArrivals(args);
@@ -1495,7 +1498,7 @@ function recordedWhole(args: PlanArgs, plan: OutcomePlan): OutcomePlan {
     }
   }
   const refresh = newlyCarriedLoss(args) ?? changedCarriedExit(args);
-  const carry = refresh && replaceHeldCarry(args, refresh);
+  const carry = refresh && replaceHeldCarry(args, refresh, args.route === APPLY_VALUES ? 'local' : 'direction');
   if (carry) return carry;
   const replaced =
     replacedResult(args) ??

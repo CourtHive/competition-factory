@@ -1,3 +1,4 @@
+import { SINGLE_EXITS } from './planShared';
 import { getTargetsDownstream } from '@Query/drawDefinition/isActiveDownstream';
 import { positionAssignmentsOf } from '@Helpers/drawTopology/structureMembers';
 import { randomMember } from '@Tools/arrays';
@@ -83,17 +84,17 @@ export function qualifyingArrival(args: PlanArgs): Place | undefined {
     return qualifyingDeparture(args, round, seats, participantId, opponent);
   }
 
-  if (
-    route !== 'winner' ||
-    !recordDraws ||
-    !view.draw.autoPlacesQualifiers ||
-    existing.matchUpStatus !== TO_BE_PLAYED ||
-    existing.winningSide ||
-    existing.scoreHasValue ||
-    write.matchUpStatus !== COMPLETED ||
-    seats.some((s) => s.participantId === participantId)
-  )
-    return;
+  if (route !== 'winner') return;
+  const placed = seats.some((s) => s.participantId === participantId);
+  const automatic = view.draw.autoPlacesQualifiers;
+  if (existing.winningSide) {
+    // the same winner entered again keeps the place in the main draw, and takes no second one
+    return existing.winningSide === side && (placed || !automatic) ? { kind: 'qualification', ops: [] } : undefined;
+  }
+  // no loser link leaves a qualifying final, so an exit there is a result like any other
+  if (write.matchUpStatus !== COMPLETED && !SINGLE_EXITS.has(write.matchUpStatus)) return;
+  if (!automatic) return { kind: 'qualification', ops: [] };
+  if (!recordDraws || placed) return;
   const positions = availablePositions(round, seats, drawDefinition, inContextDrawMatchUps);
   if (!positions) return;
   // Record even an empty draw. A later decline must replay the same stream.

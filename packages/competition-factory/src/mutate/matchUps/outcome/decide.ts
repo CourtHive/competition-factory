@@ -16,7 +16,7 @@ import { freshByeCarry, planDirection } from './direction';
 import { advanceAfterBye } from './plan/advanceAfterBye';
 import { recordWholeCall } from './plan/recordedCall';
 import { replayableEffectScope } from './effectScope';
-import { isDoubleExit } from '@Validators/isExit';
+import { isDoubleExit, isExit } from '@Validators/isExit';
 import { withCapturedClock } from '@Tools/clock';
 import { buildOutcomeView } from './view';
 import { chooseRoute } from './route';
@@ -48,17 +48,40 @@ import type {
 const OWNED_SHAPES = new Set<PlanShape>(['local', 'direction']);
 
 /**
+ * A double exit in a lucky or adaptive draw sends nobody on (`luckyBased`). A winner entered after it is directed as from
+ * a match still to be played, and wins there where an exit already waits.
+ */
+function afterNobodySentOn(view: OutcomeView): OutcomeView {
+  const { existing, line, draw } = view;
+  if (!draw.luckyBased || line || existing.winningSide || !isDoubleExit(existing.matchUpStatus)) return view;
+  return { ...view, existing: { ...existing, matchUpStatus: TO_BE_PLAYED } };
+}
+
+/**
+ * A score with the other winner over a walkover, default or retirement is a match that was played, also where the call
+ * names no status. Naming the other winner alone keeps the exit and changes who receives it.
+ */
+function playedWin(request: OutcomeRequest, view: OutcomeView): OutcomeRequest {
+  const { matchUpStatus, winningSide, score } = request;
+  const { existing } = view;
+  const changes = !!winningSide && !!existing.winningSide && winningSide !== existing.winningSide;
+  if (matchUpStatus || !changes || !score?.sets?.length || !isExit(existing.matchUpStatus)) return request;
+  return { ...request, matchUpStatus: COMPLETED };
+}
+
+/**
  * The call planned against the view (§ 3.1 step 3): the route, the write on the matchUp and the direction, then the plan as ops behind the fail-closed allowlist, then the working view after them and
  * the settle passes' has-work predicates. A plan that leaves a pass work abstains `settle`.
  */
 function planCall(args: BuildViewArgs, view: OutcomeView) {
   // v1's refusal of the call on a copy, where the recorder ran it whole and v1 refused
   let refusedOnCopy: ResultType | undefined;
-  args = { ...args, clockFree: getCapturedClock() === undefined };
+  args = { ...args, clockFree: getCapturedClock() === undefined, request: playedWin(args.request, view) };
   // TEAM auto-calc: a dual whose result is computed from its lines takes the PROJECTED winner and score in
   // place of the call's before anything is routed, as `handleTeamAutoCalc` rewrites v1's parameters
   const planned = autoCalculated(args.request, view);
   const route = chooseRoute(planned, view);
+  if (route === 'winner') view = afterNobodySentOn(view);
   const plan = route ? planWrite(planned, view, route) : undefined;
   // A swap naming just the other winner keeps the original walkover or default.
   // Read its path through the BYE as for an explicit exit, including the links beyond it.

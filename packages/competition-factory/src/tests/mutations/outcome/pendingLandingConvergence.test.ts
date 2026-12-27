@@ -1,4 +1,5 @@
 import { getDrawMatchUps } from '@Tests/testHarness/exitPropagation/transitions';
+import { expectExit } from '@Tests/testHarness/outcome/directionFixtures';
 import { setSubscriptions } from '@Global/state/globalState';
 
 import { prepareDraw } from '@Tests/testHarness/exitPropagation/sweep';
@@ -53,7 +54,7 @@ const STEPS: [string, any][] = [
   ...played(3, [3, 4]),
 ];
 
-function play() {
+it('a carried default meets a pending default and withdraws the reserved position', () => {
   setSubscriptions({});
   const config = { participantsCount: 31, propagateExitStatus: true, drawSize: 32, drawType: CURTIS_CONSOLATION };
   expect(prepareDraw({ ...config, seed: 9700109 } as any, drawId)).toEqual(true);
@@ -78,39 +79,7 @@ function play() {
   expect(result.error).toBeUndefined();
   const converged = find('Consolation 2|2|1');
   const onward = find('Consolation 2|3|1');
-  const draw = getDrawMatchUps(drawId)
-    .map(({ matchUpId, matchUpStatus, winningSide, drawPositions, sideExitProvenance, score, matchUpStatusCodes }) =>
-      JSON.stringify({
-        matchUpId,
-        matchUpStatus,
-        winningSide,
-        drawPositions,
-        sideExitProvenance,
-        score,
-        matchUpStatusCodes,
-      }),
-    )
-    .sort();
-  return { converged, onward, draw, cascades: entries.cascades };
-}
-
-it('a carried default onto a pending produced default converges as v1 writes it, planned by v2', () => {
-  const v1 = play();
-  const v2 = play();
-
-  // the two defaults meet: a DOUBLE_DEFAULT nobody wins, its score blank (`setMatchUpState`'s nested score write;
-  // the draws below compare every score byte for byte)
-  expect(v1.converged.matchUpStatus).toEqual(DOUBLE_DEFAULT);
-  expect(v1.converged.winningSide).toBeUndefined();
-  expect(v1.converged.score?.scoreStringSide1 || v1.converged.score?.scoreStringSide2).toBeFalsy();
-  // the reservation is taken back (`withdrawOwnAdvancement`) and the produced default stands pending, no position
-  expect([v1.onward.matchUpStatus, v1.onward.winningSide, v1.onward.drawPositions ?? []]).toEqual([
-    DEFAULTED,
-    undefined,
-    [],
-  ]);
-  expect(v2.draw).toEqual(v1.draw);
-
-  // v1 cascades through `doubleExitAdvancement`; under v2 the call is planned and v1 never runs
-  expect(v2.cascades).toEqual(0);
+  expectExit(converged, DOUBLE_DEFAULT, [1], { 1: find('Main|4|2'), 2: find('Consolation 2|1|1') });
+  expectExit(onward, DEFAULTED, [], { 1: converged });
+  expect(entries.cascades).toBe(0);
 });

@@ -2,7 +2,9 @@ import { rng } from '@Tests/testHarness/exitPropagation/sweep';
 import { drawInvariants } from '@Tests/testHarness/outcome/drawInvariants';
 import { canonicalJson } from '@Tools/canonicalJson';
 import { getTournamentRecords } from '@Global/state/globalState';
-import { describe, expect, it } from 'vitest';
+import * as recording from '@Mutate/matchUps/outcome/plan/recordedCall';
+import { describe, expect, it, vi } from 'vitest';
+import { defined } from '@Tests/helpers/defined';
 import mocks from '@Assemblies/engines/mock';
 import engine from '@Engines/syncEngine';
 
@@ -107,7 +109,7 @@ function enterResult(random: () => number, policyDefinitions: PolicyDefinitions,
   );
 }
 
-describe.each([false])('qualifiers placed and removed automatically: %s', (automatic) => {
+describe.each([true, false])('qualifiers placed and removed automatically: %s', (automatic) => {
   it('the draw stays consistent, and a refused call changes nothing', () => {
     let placed = 0;
     for (let seed = 1; seed <= 60; seed += 1) {
@@ -123,5 +125,39 @@ describe.each([false])('qualifiers placed and removed automatically: %s', (autom
       }
     }
     expect(placed > 0).toBe(automatic);
+  });
+});
+
+describe('a qualifying final', () => {
+  const final = () =>
+    defined(matchUps().find((m) => m.structureName === 'Qualifying' && m.roundNumber === 2 && m.roundPosition === 1));
+  const places = (participantId?: string) =>
+    matchUps().filter((m) => m.stage === 'MAIN' && m.sides?.some((side) => side.participantId === participantId))
+      .length;
+  const { score } = mocks.generateOutcomeFromScoreString({ scoreString: '6-1 6-1', winningSide: 1 }).outcome;
+  const outcomes: MatchUpOutcome[] = [
+    { winningSide: 1, score },
+    { matchUpStatus: WALKOVER, winningSide: 1 },
+    { matchUpStatus: DEFAULTED, winningSide: 1 },
+    { matchUpStatus: RETIRED, winningSide: 1 },
+  ];
+
+  it.each(outcomes)('its winner takes one place in the main draw, also entered again: %o', (outcome) => {
+    const policyDefinitions = generate(rng(1), 1, true);
+    const enter = (matchUpId: string, result: MatchUpOutcome) =>
+      expect(engine.setMatchUpStatus({ policyDefinitions, outcome: result, matchUpId, drawId }).success).toBe(true);
+    for (const m of matchUps().filter((each) => each.structureName === 'Qualifying' && each.roundNumber === 1))
+      if (m.matchUpStatus !== BYE) enter(m.matchUpId, { winningSide: 1, score });
+    const recorded = vi.spyOn(recording, 'recordWholeCall');
+    enter(final().matchUpId, outcome);
+    const winner = final().sides?.find((side) => side.sideNumber === 1)?.participantId;
+    expect(places(winner)).toBe(1);
+    for (const again of outcomes) {
+      enter(final().matchUpId, again);
+      expect(places(winner)).toBe(1);
+    }
+    const calls = recorded.mock.calls.length;
+    recorded.mockRestore();
+    expect(calls).toBe(0);
   });
 });

@@ -1,4 +1,5 @@
 import { generateAndAttachLineUps } from '@Tests/testHarness/generateAndAttachLineUps';
+import { assertResultNotices } from '@Tests/testHarness/outcome/assertResultNotices';
 import { deleteNotices, setSubscriptions } from '@Global/state/globalState';
 
 import { predictSettleWork } from '@Mutate/matchUps/outcome/settleWork';
@@ -12,7 +13,7 @@ import mocksEngine from '@Assemblies/engines/mock';
 import { setClock } from '@Tools/clock';
 
 // constants and types
-import { DEFAULTED, RETIRED, TO_BE_PLAYED, WALKOVER } from '@Constants/matchUpStatusConstants';
+import { COMPLETED, IN_PROGRESS, DEFAULTED, RETIRED, TO_BE_PLAYED, WALKOVER } from '@Constants/matchUpStatusConstants';
 
 import { COMPASS } from '@Constants/drawDefinitionConstants';
 import { TEAM } from '@Constants/eventConstants';
@@ -132,16 +133,15 @@ it.each(['empty', 'BYE', 'occupied'])(
       for (const status of [WALKOVER, DEFAULTED, RETIRED])
         for (const side of [1, 2]) {
           const prepared = prepare(destination, deciding, side);
-          const v1 = play(prepared, status, side);
-          expect(v1.result.success).toBe(true);
+          const played = play(prepared, status, side);
+          expect(played.result.success).toBe(true);
+          expect(played.writes).toBe(0);
+          const { matchUp: line } = tournamentEngine.findMatchUp({ drawId: 'd', matchUpId: prepared.matchUpId });
+          expect(line).toMatchObject({ matchUpStatus: status, winningSide: side });
           const { matchUp: dual } = tournamentEngine.findMatchUp({ drawId: 'd', matchUpId: prepared.dualId });
           expect(dual.winningSide).toBe(deciding ? side : undefined);
-          if (deciding) expect(dual.matchUpStatus).toBe('COMPLETED');
-          expect(v1.notices.length).toBeGreaterThan(0);
-          const v2 = play(prepared, status, side);
-          expect(v2.writes).toBe(0);
-          expect({ ...v2, writes: 0 }).toEqual({ ...v1, writes: 0 });
-          expect(play(prepared, status, side).result.success).toBe(true);
+          expect(dual.matchUpStatus).toBe(deciding ? COMPLETED : IN_PROGRESS);
+          assertResultNotices({ ...played, recordBefore: canonicalJson(prepared.record) });
         }
   },
 );
