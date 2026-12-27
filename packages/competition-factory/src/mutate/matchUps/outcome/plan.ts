@@ -6,7 +6,14 @@ import { notesReason, scheduleOps, scheduleReason, schedulesUnplayed } from './p
 import { producedRelayAfterOps, unwoundOps, unwoundPath, unwoundView } from './plan/unwindPath';
 import { standaloneBareWinnerOps, standaloneCarriedWinnerOps } from './plan/standaloneIndirect';
 import { linkedRoundResults, releaseUnearnedSeats } from './plan/linkedRoundResults';
-import { directedPath, removeClaims, reopensPlay, supersededLoss, withdrawnClaims } from './plan/withdrawal';
+import {
+  directedPath,
+  removeClaims,
+  reopensPlay,
+  supersededLoss,
+  vacantAward,
+  withdrawnClaims,
+} from './plan/withdrawal';
 import { producedExitOps, producedReason, staysInGroup } from './plan/producedConvergence';
 import { matchUpsOf, positionAssignmentsOf } from '@Helpers/drawTopology/structureMembers';
 import { retainedCarriedAwardOps, terminalOccupiedWinnerOps } from './plan/terminalAward';
@@ -1986,6 +1993,9 @@ function enteredAfterClear(args: PlanArgs): OutcomePlan | undefined {
   )
     return;
   if (route === CLEAR_SCORE || route === REMOVE_DIRECTED || route === 'noop') return;
+  // A replacement that still sends a player to this seat must account
+  // for the existing award. A standalone clear would discard it.
+  if (write.winningSide && vacantAward(view)) return;
   const cleared = step([], {
     matchUpId: request.matchUpId,
     matchUpStatus: TO_BE_PLAYED,
@@ -2950,6 +2960,13 @@ function retainsByeKey(view: OutcomeView, before: OutcomeView, op: Extract<Outco
     Object.values(landing?.sideExitProvenance ?? {}).some(
       (r) => r.previousMatchUpStatus === RETIRED && carriedExitStatus(r) === WALKOVER,
     )
+  )
+    return true;
+  // Releasing an award to an empty seat leaves the other links
+  // untouched. Their new BYEs have the keys of a first placement.
+  if (
+    vacantAward(before) &&
+    (op.structureId !== landing?.structureId || op.drawPosition !== before.targets.loserTargetDrawPosition)
   )
     return true;
   if (!isDoubleExit(before.existing.matchUpStatus)) return false;

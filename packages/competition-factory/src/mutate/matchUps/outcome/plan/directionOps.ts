@@ -9,7 +9,7 @@ import { getDrawPositionWinCount } from '@Query/matchUp/getDrawPositionWinCount'
 import { getPositionAssignments } from '@Query/drawDefinition/positionsGetter';
 import { hasPositionalReceipts } from '@Helpers/drawTopology/feederReceipts';
 import { checkScoreHasValue } from '@Scoring/analysis/checkScoreHasValue';
-import { directedPath, removeClaims, supersededLoss } from './withdrawal';
+import { directedPath, removeClaims, supersededLoss, withdrawnClaims } from './withdrawal';
 import { tiebreakPointsWarnings } from '@Scoring/analysis/validateScore';
 import { winnerFeedWidth } from '@Helpers/drawTopology/winnerFeedWidth';
 import { withPendingCarry, type CarrySource } from './pendingCarry';
@@ -845,8 +845,30 @@ function firstFeeds(args: PlanArgs, draw: ClaimDraw): Feed[] | undefined {
   const claim: Claim = entrant.arrives ? loserClaim(status, loser.participantId, request.flags) : { kind: 'bye' };
   if ((entrant.converged || (!view.isTeam && dest.matchUpStatus === BYE)) && claim.kind === 'exit')
     claim.reason = submittedExitReason(request, write);
-  feeds.push({ feeder: source, match: dest, linked: true, position, claim, previous: status });
+  const feed: Feed = { feeder: source, match: dest, linked: true, position, claim, previous: status };
+  if (
+    !view.isTeam &&
+    entrant.converged &&
+    carriesLoser(claim) &&
+    !dest.sideExitProvenance &&
+    (dest.matchUpStatus === WALKOVER || dest.matchUpStatus === DEFAULTED)
+  ) {
+    feed.awardWithdrawal = awardWithdrawal(args, dest, entrant.converged);
+    if (!feed.awardWithdrawal) return;
+  }
+  feeds.push(feed);
   return feeds;
+}
+
+// The vacant side has not advanced, but the player who lost here can
+// already have travelled down the loser link, even through a BYE.
+function awardWithdrawal(args: PlanArgs, match: HydratedMatchUp, matchUpStatus: MatchUpStatusUnion) {
+  if (!match.loserMatchUpId) return [];
+  const { matchUpId } = match;
+  const current = args.landing?.([], matchUpId, matchUpStatus);
+  if (!current || current.view.activeDownstream) return;
+  const request = { flags: args.request.flags, matchUpId, matchUpStatus };
+  return withdrawnClaims({ view: current.view, request, drawDefinition: current.working.drawDefinition }, 'loser-only');
 }
 
 function projectAssignment(projection: Projection, feed: Feed): boolean {
@@ -1414,6 +1436,7 @@ function certifiedAssignments({ assignments, draw, visited }: Projection) {
 // A local winner target is required only for a fixed progression. Other rounds
 // may hold their winners until placement, even when reached by a loser crossing.
 function intactFeeds(
+  meeting: string | undefined,
   { drawDefinition, inContextDrawMatchUps }: ClaimDraw,
   first: Feed,
   visited: Set<string>,
@@ -1463,7 +1486,7 @@ function intactFeeds(
         winnerFeedWidth(sizes.get(m.roundNumber) ?? 0, sizes.get(m.roundNumber + 1) ?? 0)
       )
         return false;
-      if (m.matchUpId !== first.match.matchUpId && pendingWithoutOrigin(m)) return false;
+      if (m.matchUpId !== first.match.matchUpId && m.matchUpId !== meeting && pendingWithoutOrigin(m)) return false;
       // An undecided match away from both paths sends no loser. Missing
       // pointers there are left alone. A traversed link still has to agree.
       // An independent qualifying final draws a place in a round. It has
@@ -1903,7 +1926,9 @@ function prepareReceiver(projection: Projection, feed: Feed) {
     release = releaseLinkedBye(projection, match, position);
     if (!release) return false;
   } else {
-    release = supersededLoss(projection.draw, projection.view, match);
+    release = feed.awardWithdrawal?.length
+      ? feed.awardWithdrawal
+      : supersededLoss(projection.draw, projection.view, match);
   }
   if (release) {
     if (release.some((op) => 'matchUpId' in op && op.matchUpId && visited.has(op.matchUpId))) return false;
@@ -2217,6 +2242,7 @@ export function projectArrivals(
   before?: OutcomeView,
 ): OutcomeOp[] | undefined {
   const first = pending[0];
+  const meeting = pending.find((feed) => feed.awardWithdrawal)?.match.matchUpId;
   const double = first.previous === DOUBLE_WALKOVER || first.previous === DOUBLE_DEFAULT;
   const projection: Projection = {
     before,
@@ -2276,7 +2302,7 @@ export function projectArrivals(
   )
     return undefined;
   if (
-    !intactFeeds(draw, first, visited, view.draw.storesEdges, !!view.draw.luckyBased && !view.isTeam) ||
+    !intactFeeds(meeting, draw, first, visited, view.draw.storesEdges, !!view.draw.luckyBased && !view.isTeam) ||
     !certifiedAssignments(projection)
   )
     return undefined;

@@ -937,6 +937,31 @@ function releasedSeat(
   );
 }
 
+export function vacantAward(view: OutcomeView) {
+  const { loserMatchUpId, loserTargetDrawPosition: position } = view.targets;
+  const match = indexed(view, loserMatchUpId);
+  if (!match || !position || view.isTeam || view.line) return false;
+  const side = match.winningSide;
+  if (
+    !side ||
+    !unplayed(match) ||
+    match.loserMatchUpId ||
+    match.sideExitProvenance ||
+    (match.matchUpStatus !== WALKOVER && match.matchUpStatus !== DEFAULTED) ||
+    sideOf(match, position) !== 3 - side
+  )
+    return false;
+  const empty = match.sides?.find((s) => s.sideNumber === side);
+  if (!empty || empty.participantId || empty.bye || empty.qualifier) return false;
+  const next = indexed(view, match.winnerMatchUpId);
+  return (
+    !match.winnerMatchUpId ||
+    (!!next &&
+      !positionsOf(next).some((p) => match.drawPositions?.includes(p)) &&
+      !Object.values(next.sideExitProvenance ?? {}).some((entry) => entry.sourceMatchUpId === match.matchUpId))
+  );
+}
+
 function priorWinner(
   state: Withdrawal,
   { view, request }: Pick<PlanArgs, 'view' | 'request'>,
@@ -1019,6 +1044,26 @@ function priorWinner(
   if (assigned?.participantId !== participantId) return false;
   if (!matchesLoserReceipt(view, request, from, match, loserOnly)) return false;
   state.ops.push({ op: 'clearPosition', structureId: match.structureId, drawPosition: position, participantId });
+  return releaseLoser(state, view, request, { from, match, position, linked: true });
+}
+
+function releaseLoser(state: Withdrawal, view: OutcomeView, request: PlanArgs['request'], feed: Branch) {
+  const { match } = feed;
+  // If the only player lost here to the vacant seat, the award ends
+  // with that player. Neither a clear nor a double exit sends a replacement.
+  if (
+    state.deferredByes &&
+    (request.matchUpStatus === TO_BE_PLAYED || isDoubleExit(request.matchUpStatus)) &&
+    vacantAward(view)
+  ) {
+    state.ops.push({
+      op: 'setMatchUpResult',
+      matchUpId: match.matchUpId,
+      matchUpStatus: TO_BE_PLAYED,
+      removesWinningSide: true,
+    });
+    return true;
+  }
   // Withdrawing the player who received an automatic award leaves a
   // pending exit opposite the same seat. That seat is still advanced.
   const reserved =
@@ -1029,7 +1074,7 @@ function priorWinner(
     !!match.winningSide &&
     positionsOf(match).length === 1 &&
     !!emptyLoser(state.draw.inContextDrawMatchUps, match, true);
-  state.queue.push({ from, match, position, linked: true, reserved });
+  state.queue.push({ ...feed, reserved });
   return true;
 }
 
