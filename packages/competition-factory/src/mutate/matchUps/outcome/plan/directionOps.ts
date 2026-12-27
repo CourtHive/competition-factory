@@ -1537,19 +1537,22 @@ function forcedWinnerReceipt(args: PlanArgs, match: HydratedMatchUp, feeder: Hyd
   return undefined;
 }
 
+function fixedDoubleFeeds({ isTeam, draw, targets }: OutcomeView) {
+  if (isTeam || !draw.storesEdges || draw.luckyBased) return false;
+  // When both linked matches are BYEs, neither has a standing exit that can switch sides on arrival.
+  if (targets.winner?.matchUpStatus === BYE && targets.loserMatchUpStatus === BYE) return true;
+  return !targets.winnerLink && !!(targets.loserLink ?? targets.winnerMatchUpId);
+}
+
 export function planDoubleExitArrivals(args: PlanArgs): OutcomeOp[] | undefined {
   const { view, request, drawDefinition, write } = args;
   const { existing, inContextDrawMatchUps } = view;
   const status = write?.matchUpStatus;
-  // When both linked matches are BYEs, neither has a standing exit that can switch sides on arrival.
-  const fixed = !view.isTeam && view.draw.storesEdges && !view.draw.luckyBased;
-  const linkedByes = fixed && view.targets.winner?.matchUpStatus === BYE && view.targets.loserMatchUpStatus === BYE;
   if (
     !drawDefinition ||
     !inContextDrawMatchUps ||
     !(
-      linkedByes ||
-      (fixed && !view.targets.winnerLink && (view.targets.loserLink || view.targets.winnerMatchUpId)) ||
+      fixedDoubleFeeds(view) ||
       winnerDraws.has(view.drawType) ||
       (args.direction?.converged && awardDraws.has(view.drawType) && view.drawType !== PLAYOFF)
     ) ||

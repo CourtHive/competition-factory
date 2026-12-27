@@ -236,6 +236,21 @@ function relabelDecision(args: ExitReasonArgs): AbstainReason | Relabel | undefi
   return mode === 'project' ? { kind: 'linked-relabel', refresh } : undefined;
 }
 
+// Project the arrival again if the waiting player has since completed
+// their match. Two exits no longer meet in that seat.
+function supersededArrival({ view, drawDefinition, direction }: ExitReasonArgs) {
+  const loser = direction?.loser;
+  if (!loser?.converged) return;
+  const match = indexed(view, loser.matchUpId);
+  const { inContextDrawMatchUps } = view;
+  return (
+    match &&
+    drawDefinition &&
+    inContextDrawMatchUps &&
+    supersededLoss({ drawDefinition, inContextDrawMatchUps }, view, match)
+  );
+}
+
 function exitReason(args: ExitReasonArgs): AbstainReason | SeatObligation | Relabel | undefined {
   const { request, view, route, write, direction } = args;
   const { existing } = view;
@@ -276,22 +291,8 @@ function exitReason(args: ExitReasonArgs): AbstainReason | SeatObligation | Rela
   // would propagate puts every settle pass in reach (`predictSettleWork`), and stays v1's
   if (directsElsewhere(direction) && (propagatesSingleExit(request) || !deciderSeats(view, write, direction)))
     return 'exit';
-  if (loser?.carriedPast || loser?.withdrawn) return 'exit';
-  if (loser?.converged) {
-    // Project the arrival again if the waiting player has since completed
-    // their match. Two exits no longer meet in that seat.
-    const match = indexed(view, loser.matchUpId);
-    const { inContextDrawMatchUps } = view;
-    const { drawDefinition } = args;
-    if (
-      match &&
-      drawDefinition &&
-      inContextDrawMatchUps &&
-      supersededLoss({ drawDefinition, inContextDrawMatchUps }, view, match)
-    )
-      return 'exit';
-    return convergedReason(view, request, write, loser, undefined, drawDefinition);
-  }
+  if (loser?.carriedPast || loser?.withdrawn || supersededArrival(args)) return 'exit';
+  if (loser?.converged) return convergedReason(view, request, write, loser, undefined, args.drawDefinition);
   if (loser?.exit) return carriedReason(view, write);
   return undefined;
 }
