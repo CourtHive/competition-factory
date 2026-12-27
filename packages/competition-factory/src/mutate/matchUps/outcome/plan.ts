@@ -1582,6 +1582,26 @@ function correctedResult(args: PlanArgs, plan: OutcomePlan): OutcomePlan | undef
   return unassignedDefault(args);
 }
 
+/**
+ * Lines played in a match that carried exits had decided take those exits back. Where an exit passed a BYE on its way
+ * there its record goes from the BYE's match too: left standing, it would be carried on again over the lines.
+ */
+function playedExitOps({ view, write, request }: DualCall): OutcomeOp[] {
+  if (!view.existing.hasSideExitProvenance || !write || isAnyExit(write.matchUpStatus)) return [];
+  const dual = indexed(view, request.matchUpId);
+  const sources = Object.values(dual?.sideExitProvenance ?? {}).flatMap((receipt) =>
+    carriedExitStatus(receipt) && receipt.sourceMatchUpId ? [receipt.sourceMatchUpId] : [],
+  );
+  return (view.inContextDrawMatchUps ?? []).flatMap((m): OutcomeOp[] => {
+    if (m.matchUpStatus !== BYE || m.structureId !== dual?.structureId) return [];
+    if (!sources.some((sourceMatchUpId) => exitCarriedFrom({ matchUp: m, sourceMatchUpId }))) return [];
+    return [
+      { op: 'setSideExitProvenance', matchUpId: m.matchUpId },
+      { op: 'stampUpdatedAt', entity: 'matchUp', id: m.matchUpId },
+    ];
+  });
+}
+
 /** A line changes its team match as a call on that match would: the match's own correction, and the line's result. */
 function correctedDual(args: PlanArgs): OutcomePlan | undefined {
   const { dual, view, write, request, drawDefinition } = args;
@@ -1611,7 +1631,7 @@ function correctedDual(args: PlanArgs): OutcomePlan | undefined {
     winner || undefined,
   );
   if (!lineUps) return;
-  ops.push(...lineUps);
+  ops.push(...lineUps, ...playedExitOps(dual));
   return args.settles?.(ops) ? undefined : { ops, shape: args.route === APPLY_VALUES ? 'local' : plan.shape };
 }
 
@@ -2471,7 +2491,10 @@ function planOps(args: PlanArgs): OutcomePlan {
   if (view.line?.autoCalcDisabled || leavesDualAlone(view, args.route, args.dual, request.matchUpStatus))
     return manualLinePlan(args, drawDefinition);
   if (view.line?.relabelsDualExit) return lineEndingCarry(args, drawDefinition);
-  if (args.dual) return lineDualOps({ ...args, dual: args.dual, drawDefinition });
+  if (args.dual) {
+    const plan = lineDualOps({ ...args, dual: args.dual, drawDefinition });
+    return plan.ops ? { ...plan, ops: [...plan.ops, ...playedExitOps(args.dual)] } : plan;
+  }
   // a double exit asked for again: v1 writes nothing (`satisfiedDoubleExit`)
   if (satisfiedDoubleExit(view, request, args.route))
     return {

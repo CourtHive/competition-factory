@@ -10,7 +10,14 @@ import {
   FIRST_MATCH_LOSER_CONSOLATION,
   FIRST_ROUND_LOSER_CONSOLATION,
 } from '@Constants/drawDefinitionConstants';
-import { CANCELLED, DEAD_RUBBER, DOUBLE_WALKOVER, TO_BE_PLAYED, WALKOVER } from '@Constants/matchUpStatusConstants';
+import {
+  CANCELLED,
+  DEAD_RUBBER,
+  DOUBLE_WALKOVER,
+  TO_BE_PLAYED,
+  WALKOVER,
+  IN_PROGRESS,
+} from '@Constants/matchUpStatusConstants';
 import { CANNOT_CHANGE_WINNING_SIDE, RESULTS_DOWNSTREAM } from '@Constants/errorConditionConstants';
 import { CLEAR_SCORE } from '@Constants/matchUpActionConstants';
 import { POLICY_TYPE_SCORING } from '@Constants/policyConstants';
@@ -112,7 +119,7 @@ describe.each([FIRST_MATCH_LOSER_CONSOLATION, FIRST_ROUND_LOSER_CONSOLATION, COM
   );
 });
 
-it('a match another carried walkover decides keeps its winner when the first one is withdrawn', () => {
+it('a line played where two carried walkovers met past byes stands when either is withdrawn', () => {
   mocks.generateTournamentRecord({
     drawProfiles: [
       {
@@ -135,9 +142,13 @@ it('a match another carried walkover decides keeps its winner when the first one
   enter(upper, { matchUpStatus: WALKOVER, winningSide: 1 }, true);
   expect(met().matchUpStatus).toBe(DOUBLE_WALKOVER);
   enter(defined(met().tieMatchUps?.[2]).matchUpId, { winningSide: 1 }, true);
-  const { winningSide, matchUpStatus } = met();
-  expect([matchUpStatus, winningSide]).toEqual([WALKOVER, 2]);
-
+  const teams = met().sides?.map((side) => side.participantId);
+  const inProgress = () => {
+    expect([met().matchUpStatus, met().winningSide]).toEqual([IN_PROGRESS, undefined]);
+    expect(met().score?.sets?.[0]).toMatchObject({ side1Score: 1, side2Score: 0 });
+    expect(met().sides?.map((side) => side.participantId)).toEqual(teams);
+  };
+  inProgress();
   enter(lower, { winningSide: 1 });
-  expect([met().matchUpStatus, met().winningSide]).toEqual([WALKOVER, 2]);
+  inProgress();
 });
