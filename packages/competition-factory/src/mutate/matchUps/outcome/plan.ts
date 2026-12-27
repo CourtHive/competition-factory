@@ -1679,6 +1679,10 @@ function teamExitWithdrawal(args: PlanArgs, refresh: OutcomeOp[]) {
       (r) => r.sourceMatchUpId === args.request.matchUpId && carriedExitStatus(r),
     );
     if (target && holdsExit && !reopenTeamAward(args.view, target, op)) return;
+    // Another match's exit already decides this one, and both teams stay: so does its winner.
+    const leaves = removed.some((o) => o.op === 'setMatchUpDrawPositions' && o.matchUpId === op.matchUpId);
+    if (target?.winningSide && !holdsExit && !leaves && SINGLE_EXITS.has(op.matchUpStatus ?? ''))
+      op.winningSide = target.winningSide === 1 ? 1 : 2;
   }
   return [...dualDepartures(args, args.drawDefinition, removed.slice(1)), ...refresh];
 }

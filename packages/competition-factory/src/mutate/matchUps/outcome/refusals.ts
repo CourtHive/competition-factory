@@ -112,6 +112,14 @@ function refuseStatus(request: OutcomeRequest, view: OutcomeView): Refusal | und
   return undefined;
 }
 
+/** a played line of a team match further on holds both teams there: the call would take one of them out */
+export function heldTeams(request: OutcomeRequest, view: OutcomeView, blockingMatchUpId: string): Refusal {
+  const winningSide = view.line ? view.line.projectedWinningSide : request.winningSide;
+  if (!winningSide || !view.existing.winningSide)
+    return refuse(10, RESULTS_DOWNSTREAM, { context: { blockingMatchUpId } });
+  return refuse(14, CANNOT_CHANGE_WINNING_SIDE, { context: { winningSide, blockingMatchUpId }, namesMatchUp: true });
+}
+
 /** The same entered result can block the source, the opposite feeder or
  * a deciding line of its dual. Preserve the order of the checks below. */
 function blockedClear(view: OutcomeView): Refusal | undefined {

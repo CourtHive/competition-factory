@@ -612,7 +612,9 @@ function targetsForClear(
   inContextDrawMatchUps: HydratedMatchUp[] | undefined,
   matchUpId: string,
 ) {
-  if (!targets.activeDownstream && targets.targetData?.matchUp?.matchUpId === matchUpId) return targets;
+  const source = targets.targetData?.matchUp;
+  // a line played further on holds a team match's clear while its score can still change
+  if (!targets.activeDownstream && source?.matchUpId === matchUpId && !source.tieMatchUps) return targets;
   return getTargetsDownstream({ inContextDrawMatchUps, drawDefinition, matchUpId, clearing: true });
 }
 
