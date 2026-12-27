@@ -34,6 +34,7 @@ import {
   SINGLE_ELIMINATION,
   PLAYOFF,
 } from '@Constants/drawDefinitionConstants';
+import { CANNOT_CHANGE_OUTCOME } from '@Constants/errorConditionConstants';
 import { DIRECT_ACCEPTANCE } from '@Constants/entryStatusConstants';
 import { DOUBLES, SINGLES } from '@Constants/eventConstants';
 import type { DrawTypeUnion } from '@Types/tournamentTypes';
@@ -498,22 +499,64 @@ describe.each([SINGLES, DOUBLES])('standing claims in %s', (eventType) => {
     expect(state()).toStrictEqual({ record: actual.record, standings: actual.standings });
   });
 
-  it('protects an entered result after the carried walkover', () => {
-    const { play, at } = bracket(COMPASS, 8, 8, 1);
-    play(1, 1, first);
-    play(1, 2, first);
-    play(1, 3, first);
-    play(1, 4, walkedSecond);
-    play(1, 1, first, true, 'West');
+  function playedFinal(exit: MatchUpOutcome) {
+    const { play, at, restore } = bracket(COMPASS, 8, 8, 1);
+    function standing() {
+      play(1, 1, first);
+      play(1, 2, first);
+      play(1, 3, first);
+      play(1, 1, first, true, 'West');
+    }
+    standing();
+    play(1, 4, exit);
     play(2, 1, win, true, 'West');
-    const before = state();
-    const answer = play(1, 4, retired, null);
-    const donor = matchUpsOf(before.record.events![0].drawDefinitions![0].structures![0])!.find(
-      (m) => m.matchUpId === at(4),
-    )!;
-    expect(donor.matchUpStatus).toBe(WALKOVER);
-    donor.matchUpStatus = RETIRED;
-    expect(answer.record).toStrictEqual(before.record);
+    const blockingMatchUpId = findTarget({ structureName: 'West', roundNumber: 2, roundPosition: 1 });
+    return { play, source: at(4), blockingMatchUpId, restore, standing };
+  }
+
+  it.each([WALKOVER, DEFAULTED] as const)('refuses to withdraw a %s under an entered final', (matchUpStatus) => {
+    const { play, restore, source, blockingMatchUpId, standing } = playedFinal({ matchUpStatus, winningSide: 2 });
+    const before = structuredClone(storedRecord());
+    const notify = vi.fn();
+    deleteNotices();
+    setSubscriptions({ subscriptions: Object.fromEntries(TOPICS.map((topic) => [topic, notify])) });
+    const recorder = vi.spyOn(recording, 'recordWholeCall').mockClear();
+    const old = vi.spyOn(writer, 'setMatchUpState').mockClear();
+    for (const propagateRetirementAsExit of [false, true]) {
+      const answer = engine.setMatchUpStatus({
+        drawId,
+        matchUpId: source,
+        outcome: structuredClone(retired),
+        propagateRetirementAsExit,
+      });
+      expect(answer.success).toBeUndefined();
+      expect(answer.error).toStrictEqual(CANNOT_CHANGE_OUTCOME);
+      expect(answer.context).toMatchObject({ blockingMatchUpId });
+      expect(storedRecord()).toStrictEqual(before);
+    }
+    expect(notify).not.toHaveBeenCalled();
+    expect(recorder).not.toHaveBeenCalled();
+    expect(old).not.toHaveBeenCalled();
+    setSubscriptions({ subscriptions: {} });
+
+    play(2, 1, clear, true, 'West');
+    const actual = play(1, 4, retired, null);
+    restore();
+    standing();
+    play(1, 4, retired, null);
+    expect(state()).toStrictEqual({ record: actual.record, standings: actual.standings });
+  });
+
+  it('clears an older saved retirement starting with the entered final', () => {
+    const { play, source, restore, standing } = playedFinal(walkedSecond);
+    // Before the guard, a correction changed only the source and left the award.
+    stored(source).matchUpStatus = RETIRED;
+    expect(engine.setState(structuredClone(storedRecord())).success).toBe(true);
+    play(2, 1, clear, true, 'West');
+    const actual = play(1, 4, clear);
+    restore();
+    standing();
+    expect(state()).toStrictEqual({ record: actual.record, standings: actual.standings });
   });
 
   it('leaves the same finalists in place when the final is entered again', () => {
