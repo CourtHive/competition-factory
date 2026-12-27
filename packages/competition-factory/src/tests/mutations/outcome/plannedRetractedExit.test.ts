@@ -411,7 +411,8 @@ it('does not infer a second missing edge after finding a lost loser feed', () =>
 
   const whole = vi.spyOn(recording, 'recordWholeCall');
   enter(1, 8, { matchUpStatus: TO_BE_PLAYED, score: { scoreStringSide1: '', scoreStringSide2: '' } });
-  expect(whole).toHaveReturnedWith(expect.anything());
+  expect(whole).not.toHaveBeenCalled();
+  expect(at(3, 2, 'Main')).not.toHaveProperty('winnerMatchUpId');
   expect(at(2, 1, 'Consolation').matchUpStatus).toBe(TO_BE_PLAYED);
   expect(at(3, 1, 'Consolation').drawPositions ?? []).toEqual([]);
 });

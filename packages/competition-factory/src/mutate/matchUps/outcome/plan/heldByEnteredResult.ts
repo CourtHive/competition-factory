@@ -20,7 +20,7 @@ const entered = (matchUp: HydratedMatchUp) =>
   (matchUp.matchUpStatus !== BYE && hasEarnedResult(matchUp));
 
 /** the first entered result met from `matchUp` on, past what was only awarded */
-function enteredFrom(view: OutcomeView, matchUp?: HydratedMatchUp): string | undefined {
+export function enteredFrom(view: OutcomeView, matchUp?: HydratedMatchUp): string | undefined {
   const seen = new Set<string>();
   while (matchUp && !seen.has(matchUp.matchUpId)) {
     if (entered(matchUp)) return matchUp.matchUpId;

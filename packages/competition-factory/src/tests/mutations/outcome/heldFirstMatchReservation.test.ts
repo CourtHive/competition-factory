@@ -78,7 +78,7 @@ it('leaves a pre-existing unmarked consolation BYE in its original form', () => 
   const seat = positionAssignmentsOf(consolationOf(call.prepared))!.find((a) => a.drawPosition === 1)!;
   expect(seat.byeFromPropagation).toBe(true);
   delete seat.byeFromPropagation;
-  const after = compareHeldClaims(call, false);
+  const after = compareHeldClaims(call, true);
   expect(consolationOf(after)).toEqual(consolationOf(call.prepared));
 });
 

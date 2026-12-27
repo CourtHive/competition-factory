@@ -378,6 +378,8 @@ export type OutcomeOp =
       op: 'setMatchUpBye';
       /** The reasons of the exits standing here, in place of what the matchUp holds. */
       sideReasons?: Record<number, string>;
+      /** Drop reasons that belong only to a result entered opposite a BYE. */
+      restoresBye?: true;
       /** The direct BYE service preserves this field; result-writer paths clear it. */
       preservesOrderOfFinish?: true;
       /** the matchUp the reserved seat is in: BYE, its score and winner removed (v1's `setMatchUpStatusBYE`) */
@@ -496,6 +498,8 @@ export type OutcomeOp =
       matchUpId: string;
       orderOfFinish?: number;
     }
+  | { op: 'setFinishingRound'; matchUpId: string; finishingRound: number; range?: MatchUp['finishingPositionRange'] }
+  | { op: 'initializeMatchUpScoredTime'; matchUpId: string }
   | { op: 'clearMatchUpScoredTime'; matchUpId: string }
   | {
       op: 'replaceMatchUp';
@@ -591,7 +595,9 @@ export type OutcomeOpName =
   | 'setParticipantResults'
   | 'setSideLineUp'
   | 'setMatchUpSchedule'
+  | 'initializeMatchUpScoredTime'
   | 'clearMatchUpScoredTime'
+  | 'setFinishingRound'
   | 'setOrderOfFinish'
   | 'replaceMatchUp'
   | 'replaceStructureState'
@@ -996,9 +1002,21 @@ function foldAssignPosition(
   op: OpOf<'assignPosition'> | OpOf<'relabelPosition'>,
   { structures, matchUps }: DrawIndex,
 ): Folded {
-  const assignment = positionAssignmentsOf(structures.get(op.structureId))?.find(
-    (candidate) => candidate.drawPosition === op.drawPosition,
-  );
+  const holder = structures.get(op.structureId);
+  const assignments = positionAssignmentsOf(holder);
+  let assignment = assignments?.find((candidate) => candidate.drawPosition === op.drawPosition);
+  // A stored match can name a vacant position without an assignment.
+  // Only a new arrival can occupy it. A relabel needs an existing seat.
+  if (
+    !assignment &&
+    op.op === 'assignPosition' &&
+    assignments &&
+    isDrawPosition(op.drawPosition) &&
+    matchUpsOf(holder)?.some((m) => m.drawPositions?.includes(op.drawPosition))
+  ) {
+    assignment = { drawPosition: op.drawPosition };
+    assignments.push(assignment);
+  }
   if (!assignment) return { error: `assignPosition: no drawPosition ${op.drawPosition} in ${op.structureId}` };
   if (op.op === 'assignPosition' && op.matchUpId) {
     const receiver = matchUps.get(op.matchUpId);
@@ -1098,12 +1116,17 @@ function foldOrderOfFinish(op: OpOf<'setOrderOfFinish'>, { matchUps }: DrawIndex
 }
 
 function foldSchedule(
-  op: OpOf<'setMatchUpSchedule'> | OpOf<'clearMatchUpScoredTime'>,
+  op: OpOf<'setMatchUpSchedule'> | OpOf<'initializeMatchUpScoredTime'> | OpOf<'clearMatchUpScoredTime'>,
   { matchUps }: DrawIndex,
-  { temporal, pendingSchedules }: FoldContext,
+  context: FoldContext,
 ): Folded {
   const matchUp = matchUps.get(op.matchUpId);
   if (!matchUp) return { error: `${op.op}: no matchUp ${op.matchUpId}` };
+  if (op.op === 'initializeMatchUpScoredTime') {
+    applyResultScoredTime(matchUp, context);
+    return {};
+  }
+  const { temporal, pendingSchedules } = context;
   temporal?.scoredTimes.delete(op.matchUpId);
   if (op.op === 'setMatchUpSchedule') {
     const schedule = structuredClone(op.schedule);
@@ -1168,6 +1191,10 @@ function foldSetMatchUpBye(op: OpOf<'setMatchUpBye'>, { matchUps }: DrawIndex, c
   if (matchUp.matchUpFormat === undefined) delete matchUp.matchUpFormat;
   delete matchUp.score;
   delete matchUp.winningSide;
+  if (op.restoresBye) {
+    delete matchUp.matchUpStatusCode;
+    delete matchUp.sideStatusCodes;
+  }
   if (!op.preservesOrderOfFinish) clearOrderOfFinishUnlessCompleted(matchUp);
   if (!op.leavesScoredTime) applyResultScoredTime(matchUp, context);
   return {};
@@ -1326,8 +1353,17 @@ function foldWrite(op: OutcomeOp, index: DrawIndex, drawDefinition: DrawDefiniti
     case 'setSideLineUp':
       return foldSideLineUp(op, index, drawDefinition);
     case 'setMatchUpSchedule':
+    case 'initializeMatchUpScoredTime':
     case 'clearMatchUpScoredTime':
       return foldSchedule(op, index, context);
+    case 'setFinishingRound': {
+      const match = index.matchUps.get(op.matchUpId);
+      if (!match) return { error: `setFinishingRound: no matchUp ${op.matchUpId}` };
+      match.finishingRound = op.finishingRound;
+      if (op.range) match.finishingPositionRange = op.range;
+      else delete match.finishingPositionRange;
+      return {};
+    }
     case 'setOrderOfFinish':
       return foldOrderOfFinish(op, index);
     case 'replaceMatchUp':
