@@ -3,7 +3,9 @@ import { generateAndPopulateRRplayoffStructures } from './generateAndPopulateRRp
 import { getAvailablePlayoffProfiles } from '@Query/drawDefinition/getAvailablePlayoffProfiles';
 import { assignDrawPositionBye } from '@Mutate/matchUps/drawPositions/assignDrawPositionBye';
 import { NamingEntry, generatePlayoffStructures } from './drawTypes/playoffStructures';
-import { directParticipants } from '@Mutate/matchUps/drawPositions/directParticipants';
+import { directWinner } from '@Mutate/matchUps/drawPositions/directWinner';
+import { directLoser } from '@Mutate/matchUps/drawPositions/directLoser';
+import { luckyPreFeed } from '@Mutate/matchUps/outcome/view';
 import { resolveTieFormat } from '@Query/hierarchical/tieFormats/resolveTieFormat';
 import { getAllStructureMatchUps } from '@Query/matchUps/getAllStructureMatchUps';
 import { generateTieMatchUps } from '@Helpers/drawTopology/templates/tieMatchUps';
@@ -273,6 +275,7 @@ function generateAndPopulatePlayoffStructuresDraft(params: GenerateAndPopulateAr
   }
 
   const advanced = advanceCompletedMatchUps({
+    added: newStructureIds,
     inContextDrawMatchUps,
     sourceStructureId,
     tournamentRecord,
@@ -470,6 +473,7 @@ function generatePositionBasedPlayoffs({
   });
 
   const advanced = advanceCompletedMatchUps({
+    added: new Set(playoffStructures.map(({ structureId }) => structureId)),
     inContextDrawMatchUps,
     sourceStructureId,
     tournamentRecord,
@@ -529,41 +533,77 @@ function computePlayoffDrawSize({
   return drawSize;
 }
 
-function advanceCompletedMatchUps({
-  inContextDrawMatchUps,
-  sourceStructureId,
-  tournamentRecord,
-  drawDefinition,
-  matchUpsMap,
-  structure,
-  event,
-}: PlayoffMatchUps & { matchUpsMap?: MatchUpsMap; structure: Structure }) {
-  const completedMatchUps = inContextDrawMatchUps?.filter(
-    (matchUp) => matchUpCompletion(matchUp) && matchUp.structureId === sourceStructureId,
-  );
+// The standings already include the source results. Only newly linked
+// structures can be owed an arrival. Resolve all links before placement.
+function advanceCompletedMatchUps(
+  params: PlayoffMatchUps & {
+    matchUpsMap?: MatchUpsMap;
+    structure: Structure;
+    added: Set<string>;
+  },
+) {
+  const {
+    inContextDrawMatchUps,
+    sourceStructureId,
+    tournamentRecord,
+    drawDefinition,
+    matchUpsMap,
+    structure,
+    event,
+    added,
+  } = params;
+  const arrivals: (() => ResultType)[] = [];
+  for (const matchUp of inContextDrawMatchUps ?? []) {
+    if (matchUp.structureId !== sourceStructureId || matchUp.collectionId || !matchUpCompletion(matchUp)) continue;
+    const { matchUpId, winningSide, matchUpStatus } = matchUp;
+    const targets = positionTargets({ inContextDrawMatchUps, drawDefinition, matchUpId });
+    if (targets.error) return targets;
+    if (!winningSide || luckyPreFeed(drawDefinition, matchUp, structure)) continue;
 
-  for (const matchUp of completedMatchUps ?? []) {
-    const { matchUpId, score, winningSide } = matchUp;
-    const targetData = positionTargets({
-      inContextDrawMatchUps,
-      drawDefinition,
-      matchUpId,
-    });
-    // a malformed round link is returned; the other errors here are logged, as they were
-    if (targetData.error) return targetData;
-    const result = directParticipants({
+    const { winnerTargetLink, loserTargetLink } = targets.targetLinks;
+    const { winnerMatchUp, winnerMatchUpDrawPositionIndex, loserMatchUp, loserMatchUpDrawPositionIndex } =
+      targets.targetMatchUps;
+    const position = (sideNumber: number) =>
+      getSideDrawPosition({ drawDefinition, matchUp, structureId: sourceStructureId, sideNumber });
+    const source = {
+      sourceMatchUpStatus: matchUpStatus,
+      sourceMatchUpId: matchUpId,
       inContextDrawMatchUps,
       tournamentRecord,
       drawDefinition,
       matchUpsMap,
-      winningSide,
-      targetData,
-      matchUpId,
-      structure,
-      matchUp,
-      score,
       event,
-    });
+    };
+    if (winnerTargetLink && winnerMatchUp && added.has(winnerTargetLink.target.structureId)) {
+      const winningDrawPosition = position(winningSide);
+      arrivals.push(() =>
+        directWinner({
+          ...source,
+          winnerTargetLink,
+          winnerMatchUp,
+          winnerMatchUpDrawPositionIndex,
+          winningDrawPosition,
+        }),
+      );
+    }
+    if (loserTargetLink && loserMatchUp && added.has(loserTargetLink.target.structureId)) {
+      const loserDrawPosition = position(3 - winningSide);
+      arrivals.push(() =>
+        directLoser({
+          ...source,
+          loserTargetLink,
+          loserMatchUp,
+          loserMatchUpDrawPositionIndex,
+          loserDrawPosition,
+          winningSide,
+          sourceWinningSide: winningSide,
+        }),
+      );
+    }
+  }
+
+  for (const arrive of arrivals) {
+    const result = arrive();
     if (result.error) pushGlobalLog({ method: 'generateAndPopulatePlayoffStructures', error: result.error });
   }
   return undefined;
