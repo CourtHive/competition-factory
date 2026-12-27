@@ -587,6 +587,7 @@ export type FactoryEngineMethod =
   | 'processCompetitionRound'
   | 'proColumnResolve'
   | 'proConflicts'
+  | 'projectMatchUpsFinish'
   | 'promoteAlternate'
   | 'promoteAlternates'
   | 'proposeAmendment'
@@ -1408,6 +1409,7 @@ export const FACTORY_ENGINE_METHODS: readonly FactoryEngineMethod[] = [
   'processCompetitionRound',
   'proColumnResolve',
   'proConflicts',
+  'projectMatchUpsFinish',
   'promoteAlternate',
   'promoteAlternates',
   'proposeAmendment',

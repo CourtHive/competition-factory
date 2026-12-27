@@ -222,6 +222,16 @@ export type { InferDrawLinksResult, InferredLink } from './query/drawDefinition/
 export type { AgeRejectionDetails, RatingRejectionDetails, RejectionReason } from './query/entries/categoryValidation';
 export type { EventEligibility, ParticipantEligibility } from './query/entries/getParticipantEligibility';
 export type { EntryFeeRange, IndeterminateEntryFee, ResolvedEntryFee } from './query/entries/resolveEntryFee';
+export type {
+  FinishAssumptions,
+  FinishProjectionMatchUp,
+  FinishProjectionSchedule,
+  MatchUpFinishProjection,
+  ProjectionBasis,
+  ProjectMatchUpsFinishArgs,
+  ProjectMatchUpsFinishResult,
+  TieProjection,
+} from './query/matchUps/finishProjection/types';
 export type { EvaluationSummary } from './query/officiating/getEvaluationSummary';
 export type { ParticipantScaleItemArgs } from './query/participant/participantScaleItem';
 export type { RoundVisibility } from './query/publishing/getRoundVisibilityState';

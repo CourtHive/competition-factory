@@ -2838,6 +2838,20 @@ const {
 
 ---
 
+## projectMatchUpsFinish
+
+How close each matchUp is to its end, from its score alone: the points and minutes expected to be left, a range, the chance it ends in the set in play, how complete it is, each side's chance of winning, and the order the matchUps are expected to finish in. Team matchUps are projected through their tieFormat's values. See [Finish Projection](../concepts/finish-projection).
+
+```ts
+const { projections, order } = engine.projectMatchUpsFinish({
+  matchUps, // required - hydrated matchUps; completed ones are left out
+  now: '2026-12-26T15:00:00Z', // optional - ISO string or epoch milliseconds
+  assumptions: { serverPointWin: 0.62 }, // optional - also averageMinutes
+});
+```
+
+---
+
 ## resolveHomeParticipantId
 
 Which side of a matchUp is at home, and on what basis. Read-only: it infers at read time and never writes, so the
