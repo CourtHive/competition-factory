@@ -196,10 +196,12 @@ const openOrDoubleExit = (matchUpStatus?: MatchUpStatusUnion) =>
   matchUpStatus === TO_BE_PLAYED || matchUpStatus === IN_PROGRESS || isDoubleExit(matchUpStatus);
 
 /**
- * A lucky draw's double exit produces no downstream entrant (`doubleExitAdvancement`).
+ * A lucky draw's double exit produces no downstream entrant (`doubleExitAdvancement`). A line sends nobody on in any draw.
  */
 const luckyDoubleExit = ({ view, request }: Pick<PlanArgs, 'view' | 'request'>): boolean =>
-  !!view.draw.luckyBased && (isDoubleExit(request.matchUpStatus) || isDoubleExit(view.existing.matchUpStatus));
+  !!view.draw.luckyBased &&
+  !view.line &&
+  (isDoubleExit(request.matchUpStatus) || isDoubleExit(view.existing.matchUpStatus));
 
 /**
  * A double exit asked for again is satisfied, and v1 writes nothing of it (`satisfiedDoubleExit`). One stored with no
