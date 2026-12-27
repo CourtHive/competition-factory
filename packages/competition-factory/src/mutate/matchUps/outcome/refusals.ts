@@ -1,22 +1,28 @@
-import { clearRefusal } from '@Query/drawDefinition/clearRefusal';
 import { isDirectingMatchUpStatus, isNonDirectingMatchUpStatus } from '@Query/matchUp/checkStatusType';
 import { getMatchUpStatusScopeViolation } from '@Query/matchUps/getMatchUpStatusScopeViolation';
 import { lineTakesPlayedOnDualWinner } from '@Query/matchUp/lineTakesPlayedOnDualWinner';
 import { rewritesCarriedExit } from '@Mutate/matchUps/matchUpStatus/sideExitProvenance';
+import { indexed, positionsOf, propagatesSingleExit } from './plan/planShared';
 import { lineDirectsUnfedDual } from '@Query/matchUp/lineDirectsUnfedDual';
 import { lineWinnerSeatEmptyDetail } from '@Helpers/outcome/exitAwardable';
+import { isRecordedHere } from '@Helpers/drawTopology/sideExitProvenance';
 import { checkScoreHasValue } from '@Scoring/analysis/checkScoreHasValue';
 import { isBracketWinnerSwap } from '@Query/matchUp/isBracketWinnerSwap';
+import { unearnedLinkedSeats } from '@Query/matchUps/exitReceiptSides';
 import { resultOppositeAByeDetail } from '@Query/matchUp/clearsABye';
+import { clearRefusal } from '@Query/drawDefinition/clearRefusal';
 import { validateScore } from '@Scoring/analysis/validateScore';
+import { linkedAwardBlocker } from './plan/linkedRoundResults';
 import { isClearOutcome } from '@Query/matchUp/isClearOutcome';
 import { definedAttributes } from '@Tools/definedAttributes';
 import { chooseRoute, dualWinningSideChange } from './route';
 import { isDoubleExit, isExit } from '@Validators/isExit';
+import { feederConflict } from './provenanceWrite';
 
 // constants and types
-import type { OutcomeRequest, OutcomeView, Refusal } from './types';
+import type { DirectionPlan, OutcomeRequest, OutcomeView, Refusal, Route } from './types';
 import type { ErrorType } from '@Constants/errorConditionConstants';
+import type { HydratedMatchUp } from '@Types/hydrated';
 import {
   ANACHRONISM,
   CANNOT_CHANGE_FEED_ELIGIBILITY,
@@ -110,6 +116,14 @@ function refuseStatus(request: OutcomeRequest, view: OutcomeView): Refusal | und
   if (scope) return refuse(7, MATCHUP_STATUS_OUT_OF_SCOPE, { info: scope });
   if (!view.found) return refuse(8, MATCHUP_NOT_FOUND);
   return undefined;
+}
+
+/** a played line of a team match further on holds both teams there: the call would take one of them out */
+export function heldTeams(request: OutcomeRequest, view: OutcomeView, blockingMatchUpId: string): Refusal {
+  const winningSide = view.line ? view.line.projectedWinningSide : request.winningSide;
+  if (!winningSide || !view.existing.winningSide)
+    return refuse(10, RESULTS_DOWNSTREAM, { context: { blockingMatchUpId } });
+  return refuse(14, CANNOT_CHANGE_WINNING_SIDE, { context: { winningSide, blockingMatchUpId }, namesMatchUp: true });
 }
 
 /** The same entered result can block the source, the opposite feeder or
@@ -257,7 +271,17 @@ function refuseAgainstDraw(request: OutcomeRequest, view: OutcomeView): Refusal 
     return refuse(33, MISSING_ASSIGNMENTS, lineWinnerSeatEmptyDetail(winningSide));
 
   // row 22, asked where v1 asks it: just before row 12
-  if (view.correctionKindBlockedBy) return blockedCorrection(request, view);
+  const linked = linkedAwardBlocker(request, view);
+  if (linked?.blockingMatchUpId) {
+    if (winningSide !== view.existing.winningSide)
+      return refuse(14, CANNOT_CHANGE_WINNING_SIDE, {
+        context: { winningSide, blockingMatchUpId: linked.blockingMatchUpId },
+        namesMatchUp: true,
+      });
+    return blockedCorrection(request, { ...view, correctionKindBlockedBy: linked.blockingMatchUpId });
+  }
+  if (view.correctionKindBlockedBy && (!linked || view.correctionKindBlockedBy !== view.targets.loserMatchUpId))
+    return blockedCorrection(request, view);
 
   if (view.feedEligibilityBlockedBy)
     return refuse(12, CANNOT_CHANGE_FEED_ELIGIBILITY, {
@@ -444,6 +468,89 @@ function refuseRoute(given: OutcomeRequest, view: OutcomeView): Refusal | undefi
   return refuse(6, INVALID_MATCHUP_STATUS, { info: 'matchUpStatus: ' + matchUpStatus });
 }
 
+// A reversed pair is valid when each incoming winner accounts for a
+// different seat. Two winners claiming the same occupied seat cannot
+// identify the exit receipt, even when the caller permits old keys.
+function sharedWinnerSeat(receiver: HydratedMatchUp, matches: HydratedMatchUp[]) {
+  const seats = positionsOf(receiver);
+  if (seats.length !== 2 || new Set(seats).size !== 2) return false;
+  const incoming = matches.filter(
+    (m) => m.structureId === receiver.structureId && m.winnerMatchUpId === receiver.matchUpId,
+  );
+  if (incoming.length !== 2 || incoming[0].matchUpId === incoming[1].matchUpId) return false;
+  return seats.some((position) => incoming.every((m) => m.drawPositions?.includes(position)));
+}
+
+// Only follow the path of the carried loser. A BYE or an awarded
+// walkover can carry the exit onward through more than one round.
+export function carriedFeederRefusal(
+  request: OutcomeRequest,
+  view: OutcomeView,
+  route: Route | undefined,
+  loser: DirectionPlan['loser'],
+) {
+  if (
+    view.isTeam ||
+    !loser?.arrives ||
+    loser.retainedCarry ||
+    (route !== 'winner' && route !== 'swap') ||
+    !propagatesSingleExit(request)
+  )
+    return;
+  const matches = view.inContextDrawMatchUps ?? [];
+  let feeder = indexed(view, loser.matchUpId);
+  const visited = new Set<string>();
+  while (feeder?.winnerMatchUpId && !visited.has(feeder.matchUpId)) {
+    const award = feeder.matchUpStatus === WALKOVER || feeder.matchUpStatus === DEFAULTED;
+    if (feeder.matchUpStatus !== BYE && (!award || isRecordedHere(feeder))) return;
+    visited.add(feeder.matchUpId);
+    const receiver = indexed(view, feeder.winnerMatchUpId);
+    if (!receiver || receiver.structureId !== feeder.structureId) return;
+    if (sharedWinnerSeat(receiver, matches)) return feederConflict(receiver.matchUpId, matches);
+    feeder = receiver;
+  }
+  return undefined;
+}
+
+// A round can receive both its players through outside links. A
+// result here or on either path leading to it must not rely on a
+// player who has not come through one of those links.
+function refuseUnearnedPlace(request: OutcomeRequest, view: OutcomeView): Refusal | undefined {
+  const { drawDefinition: draw } = view;
+  if (
+    view.isTeam ||
+    view.line ||
+    view.group ||
+    view.targets.qualifierRound ||
+    !draw?.links?.length ||
+    view.targets.source.roundNumber !== 1 ||
+    isClearOutcome(request) ||
+    !(request.winningSide || isDoubleExit(request.matchUpStatus) || checkScoreHasValue({ score: request.score }))
+  )
+    return;
+  const source = view.targets.source.structureId;
+  if (
+    !view.targets.winnerLink &&
+    !draw.links.some((link) => link.target.structureId === source && link.target.roundNumber === 1)
+  )
+    return;
+  const pending = new Set([request.matchUpId]);
+  for (const id of pending) {
+    const match = indexed(view, id);
+    if (!match || match.roundNumber !== 1) continue;
+    const structure = draw.structures?.find((s) => s.structureId === match.structureId);
+    if (!structure) continue;
+    const wrong = unearnedLinkedSeats(draw, structure);
+    if (wrong?.length)
+      return refuse(5, INVALID_VALUES, {
+        info: `A player in matchUp ${id} has not earned that place from either feeder.`,
+      });
+    if (match.winnerMatchUpId) pending.add(match.winnerMatchUpId);
+    if (match.loserMatchUpId) pending.add(match.loserMatchUpId);
+  }
+  return undefined;
+}
+
 export function refuseOutcome(request: OutcomeRequest, view: OutcomeView): Refusal | undefined {
   return (
     refuseCall(request, view) ??
@@ -456,6 +563,7 @@ export function refuseOutcome(request: OutcomeRequest, view: OutcomeView): Refus
     (view.heldSeat ? refuse(31, view.heldSeat.error, { context: view.heldSeat.context }) : undefined) ??
     refuseDispatch(request, view) ??
     refuseRoute(request, view) ??
+    refuseUnearnedPlace(request, view) ??
     (view.dualProjection?.missingTeams ? refuse(32, MISSING_ASSIGNMENTS) : undefined)
   );
 }

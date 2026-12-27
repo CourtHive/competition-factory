@@ -79,6 +79,7 @@ import type {
 export type OutcomeOp =
   | {
       op: 'setMatchUpResult';
+      processCodes?: string[];
       /** A skipped score write only drops unset fields. It must leave an older score object intact. */
       omitUndefinedResultKeys?: true | 'keepScore';
       /**
@@ -190,7 +191,7 @@ export type OutcomeOp =
        * the call's notes, written onto its own matchUp with the result as v1's `addNotes` writes them inside
        * `modifyMatchUpScore` (`notesReason`: the clean routes only; a double exit's or a TEAM call's are deferred)
        */
-      notes?: string;
+      notes?: string | { testing?: boolean };
     }
   | {
       op: 'setMatchUpDrawPositions';
@@ -297,6 +298,8 @@ export type OutcomeOp =
        * a swap's relabel downstream: the seat's occupant changes identity, nothing else; v1 announces and stamps
        * nothing for it (`swapWinnerLoser`)
        */
+      /** the seat is a qualifier's, taken over by the new winner of their final */
+      qualifierReplaced?: true;
       structureId: string;
       drawPosition: number;
       participantId: string;
@@ -471,12 +474,11 @@ export type OutcomeOp =
   | {
       op: 'setMatchUpSchedule';
       /**
-       * the schedule a call carries, as v1's `addMatchUpScheduleItems` writes it on the matchUp: the whole stored
-       * `schedule` after the write, which the plan reads by running that writer on a copy of the matchUp. Ordered before
-       * the call's result, as v1 writes the schedule before `applyScoredTime` stamps onto it
+       * Schedule and play times from the scheduling module. The result stamps scoredTime last.
        */
       matchUpId: string;
       schedule: MatchUpSchedule;
+      timeItems?: MatchUp['timeItems'];
     }
   | {
       op: 'setOrderOfFinish';
@@ -731,6 +733,7 @@ function setMatchUpResult(matchUp: MatchUp, op: Extract<OutcomeOp, { op: 'setMat
   const dualBefore = dualResultBefore(matchUp, op, context);
   const ordinary = phase === 'ordinary-result';
   applyExitReceipt(matchUp, op);
+  if (op.processCodes) matchUp.processCodes = [...op.processCodes];
   if (op.disableAutoCalc !== undefined)
     setFirstClassOrExtension({
       element: matchUp,
@@ -769,7 +772,7 @@ function setMatchUpResult(matchUp: MatchUp, op: Extract<OutcomeOp, { op: 'setMat
     const { sideNumber, code } = op.carriedReason;
     matchUp.sideStatusCodes = { ...matchUp.sideStatusCodes, [sideNumber]: code };
   }
-  if (op.notes) matchUp.notes = op.notes;
+  if (op.notes) Object.assign(matchUp, { notes: op.notes });
   // The ordinary phased writer applies its time after the arrival notice.
   if (ordinary) return;
   if (dualBefore?.tally && dualBefore.unstamped && dualBefore.result === storedResult(matchUp)) return;
@@ -1098,6 +1101,7 @@ function foldSchedule(
   temporal?.scoredTimes.delete(op.matchUpId);
   if (op.op === 'setMatchUpSchedule') {
     const schedule = structuredClone(op.schedule);
+    if (op.timeItems) matchUp.timeItems = structuredClone(op.timeItems);
     // The public writer adds a new schedule after its outcome, before the scored-time write.
     if (pendingSchedules && !Object.hasOwn(matchUp, 'schedule')) pendingSchedules.set(matchUp, schedule);
     else matchUp.schedule = schedule;

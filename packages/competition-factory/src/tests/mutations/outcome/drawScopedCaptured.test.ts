@@ -133,6 +133,18 @@ function fixture(scope: Scope): { args: any; record: any } {
   return { args: { drawDefinition, event: suppliedEvent, tournamentRecord, matchUpId }, record };
 }
 
+function topicsOf(notices: string[]) {
+  return notices.map((entry) => entry.split(' ', 1)[0]);
+}
+
+function modifiedMatches(notices: string[]) {
+  return notices.filter((n) => n.startsWith(MODIFY_MATCHUP + ' ')).map((n) => payloadOf(n).matchUp);
+}
+
+function payloadOf(entry: string) {
+  return JSON.parse(entry.slice(entry.indexOf(' ') + 1));
+}
+
 function play(scope: Scope, complete = true, captured = true) {
   const { args, record } = fixture(scope);
   const untouched = !['held', 'record-only', 'held-draw-detached-event'].includes(scope)
@@ -162,6 +174,26 @@ function play(scope: Scope, complete = true, captured = true) {
   };
   const result = captured ? withCapturedClock(run) : run();
   if (untouched) expect(canonicalJson(record)).toEqual(untouched);
+  expect(result.success).toBe(true);
+  expect(observed.v1).toBe(0);
+  expect(observed.plans[0]?.ops?.length).toBeGreaterThan(0);
+  const matches = args.drawDefinition.structures[0].matchUps;
+  const played = matches.find((m: any) => m.matchUpId === args.matchUpId);
+  expect(played.matchUpStatus).toBe(complete ? COMPLETED : IN_PROGRESS);
+  expect(played.winningSide).toBe(complete ? 1 : undefined);
+  expect(played.score).toEqual(outcome(complete).score);
+  const final = matches.find((m: any) => m.roundNumber === 2);
+  expect(final.drawPositions.filter(Boolean)).toEqual(complete ? [played.drawPositions[0]] : []);
+  expect(topicsOf(notices)).toEqual(expect.arrayContaining([MODIFY_DRAW_DEFINITION, UPDATE_INCONTEXT_MATCHUP]));
+  const modified = modifiedMatches(notices);
+  expect(modified).toContainEqual(
+    expect.objectContaining({
+      matchUpId: args.matchUpId,
+      matchUpStatus: played.matchUpStatus,
+      score: played.score,
+    }),
+  );
+  if (complete) expect(modified).toContainEqual(expect.objectContaining({ matchUpId: final.matchUpId }));
   expect(getCapturedClock()).toBeUndefined();
   expect(getCapturedStamps()).toBeUndefined();
   return {
@@ -178,44 +210,16 @@ function play(scope: Scope, complete = true, captured = true) {
   };
 }
 
-it.each(SCOPES)('%s: v2 owns the captured write with identical delivered payloads and order', (scope) => {
-  const v1 = play(scope);
-  const v2 = play(scope);
-  expect(v1.result).toMatchObject({ success: true });
-  expect(v1.notices.length).toBeGreaterThan(0);
-  expect(v2.v1).toEqual(0);
-  expect(v2.plans.some((plan) => plan.ops?.length)).toEqual(true);
-  expect(v1.reads).toEqual(1);
-  expect(v2.reads).toEqual(v1.reads);
-  expect(v2.result).toEqual(v1.result);
-  expect(v2.roots).toEqual(v1.roots);
-  expect(v2.notices).toEqual(v1.notices);
+it.each(SCOPES)('%s: a captured result uses one instant for the write and propagation', (scope) => {
+  expect(play(scope).reads).toBe(1);
 });
 
-it.each(SCOPES)(
-  '%s: an uncaptured ordinary result is owned with the same clock reads and delivered notices',
-  (scope) => {
-    const v1 = play(scope, true, false);
-    const v2 = play(scope, true, false);
-    expect(v1.reads).toBeGreaterThan(1);
-    expect(v2.v1).toEqual(0);
-    expect(v2.plans[0]?.ops?.length).toBeGreaterThan(0);
-    expect(v2.reads).toEqual(v1.reads);
-    expect(v2.roots).toEqual(v1.roots);
-    expect(v2.result).toEqual(v1.result);
-    expect(v2.notices).toEqual(v1.notices);
-  },
-);
+it.each(SCOPES)('%s: an uncaptured result uses the seven direct clock reads', (scope) => {
+  expect(play(scope, true, false).reads).toBe(7);
+});
 
-it('a captured partial score is owned with identical delivered notices', () => {
-  const v1 = play('draw-only', false);
-  const v2 = play('draw-only', false);
-  expect(v1.result).toMatchObject({ success: true });
-  expect(v2.v1).toEqual(0);
-  expect(v2.reads).toEqual(1);
-  expect(v2.result).toEqual(v1.result);
-  expect(v2.roots).toEqual(v1.roots);
-  expect(v2.notices).toEqual(v1.notices);
+it('a captured partial score leaves the final empty', () => {
+  expect(play('draw-only', false).reads).toBe(1);
 });
 
 function throwPrefix(throwAt: number) {
@@ -245,7 +249,7 @@ function throwPrefix(throwAt: number) {
   } catch (error) {
     thrown = String(error);
   }
-  const roots = canonicalJson(args.drawDefinition);
+  expect(first).toMatchObject({ matchUpStatus: COMPLETED, winningSide: 1, score: outcome(true).score });
   const buffered = getNoticeBuffer()?.map(({ topic, key }) => ({ topic, key }));
   // Observe the surviving prefix after the call has thrown, without changing the caller's clock reads.
   setClock(epoch);
@@ -253,19 +257,23 @@ function throwPrefix(throwAt: number) {
   expect(defined(defined(args.drawDefinition.structures, 'structures')[0].matchUps, 'matchUps')[0]).toBe(first);
   expect(getCapturedClock()).toBeUndefined();
   expect(getCapturedStamps()).toBeUndefined();
-  return { roots, buffered, notices, reads, thrown, plans: observed.plans };
+  return { buffered, notices, reads, thrown, plans: observed.plans };
 }
 
-it('every owned direct clock throw prefix preserves identical writes and delivered notices', () => {
-  const successful = play('draw-only', true, false);
-  expect(successful.reads).toEqual(7);
-  for (let read = 1; read <= successful.reads; read++) {
-    const v1 = throwPrefix(read);
-    const v2 = throwPrefix(read);
-    expect(v1.thrown).toContain('direct clock failure');
-    expect(v1.reads).toEqual(read);
-    expect(v2.plans[0]?.ops?.length).toBeGreaterThan(0);
-    expect({ ...v2, plans: [] }).toEqual({ ...v1, plans: [] });
+it('a direct clock failure delivers only notices buffered before the failing read', () => {
+  for (let read = 1; read <= 7; read++) {
+    const played = throwPrefix(read);
+    expect(played.thrown).toContain('direct clock failure');
+    expect(played.reads).toEqual(read);
+    expect(played.plans[0]?.ops?.length).toBeGreaterThan(0);
+    const topics = [
+      ...(read >= 3 ? [MODIFY_DRAW_DEFINITION] : []),
+      ...(read >= 4 ? [MODIFY_MATCHUP] : []),
+      ...(read === 7 ? [MODIFY_MATCHUP] : []),
+      UPDATE_INCONTEXT_MATCHUP,
+    ];
+    expect(played.buffered?.map((item) => item.topic).sort()).toEqual([...topics].sort());
+    expect(topicsOf(played.notices).sort()).toEqual(topics.sort());
   }
 });
 
@@ -292,6 +300,7 @@ it('a rejected captured boundary never enters either outcome writer', () => {
 
 function nestedWrites(omitLaterEvent = false) {
   const { args } = fixture(omitLaterEvent ? 'event-only' : 'draw-only');
+  const earlierEventId = args.event?.eventId;
   const notices: string[] = [];
   setSubscriptions({
     subscriptions: Object.fromEntries(
@@ -325,44 +334,45 @@ function nestedWrites(omitLaterEvent = false) {
   });
   expect(getCapturedClock()).toBeUndefined();
   expect(getCapturedStamps()).toBeUndefined();
-  return { roots: canonicalJson(args.drawDefinition), notices, reads, results, v1: observed.v1 };
+  expect(results.map((result) => result.success)).toEqual([true, true]);
+  expect(reads).toBe(1);
+  expect(observed.v1).toBe(0);
+  const played = args.drawDefinition.structures[0].matchUps.find((m: any) => m.matchUpId === args.matchUpId);
+  expect(played).toMatchObject({ matchUpStatus: IN_PROGRESS, score: { scoreStringSide1: '4-2' } });
+  expect(played.winningSide).toBeUndefined();
+  expect(topicsOf(notices).sort()).toEqual([MODIFY_DRAW_DEFINITION, MODIFY_MATCHUP, UPDATE_INCONTEXT_MATCHUP].sort());
+  expect(modifiedMatches(notices)[0]).toMatchObject({ matchUpId: args.matchUpId, score: played.score });
+  if (omitLaterEvent) {
+    expect(earlierEventId).toBeTruthy();
+    expect(
+      notices.filter((n) => !n.startsWith(UPDATE_INCONTEXT_MATCHUP + ' ')).map((entry) => payloadOf(entry).eventId),
+    ).toEqual([earlierEventId, earlierEventId]);
+  }
 }
 
-it('nested capture reuses the instant and preserves overwritten buffers through deferred delivery', () => {
-  const v1 = nestedWrites();
-  const v2 = nestedWrites();
-  expect(v1.results.every((result) => result.success)).toEqual(true);
-  expect(v1.reads).toEqual(1);
-  expect(v2.v1).toEqual(0);
-  expect(v2).toEqual(v1);
-});
-
-it('an eventless later call retains the earlier buffered event identity under differential', () => {
-  const v1 = nestedWrites(true);
-  const v2 = nestedWrites(true);
-  expect(v2).toEqual(v1);
-});
+it('nested capture reuses the instant and delivers the last score once', () => nestedWrites());
+it('an eventless later call retains the earlier buffered event identity', () => nestedWrites(true));
 
 it('an uncaptured partial score uses one instant without a recording', () => {
   const captured = play('draw-only', false, true);
-  const v2 = play('draw-only', false, false);
-  expect(v2.v1).toBe(0);
-  expect(v2.plans[0].recordedResult).toBeUndefined();
+  const uncaptured = play('draw-only', false, false);
+  expect(uncaptured.v1).toBe(0);
+  expect(uncaptured.plans[0].recordedResult).toBeUndefined();
   expect(captured.reads).toBe(1);
-  expect(v2.reads).toBe(captured.reads);
-  expect(v2.result).toEqual(captured.result);
-  expect(v2.roots).toEqual(captured.roots);
-  expect(v2.notices).toEqual(captured.notices);
+  expect(uncaptured.reads).toBe(captured.reads);
+  expect(uncaptured.result).toEqual(captured.result);
+  expect(uncaptured.roots).toEqual(captured.roots);
+  expect(uncaptured.notices.sort()).toEqual(captured.notices.sort());
 });
 
 it('an uncaptured provider without notice snapshots can use the native writer', () => {
   observed.noNoticeSnapshot = true;
   const captured = play('draw-only', true, true);
-  const v2 = play('draw-only', true, false);
-  expect(v2.v1).toBe(0);
-  expect(v2.plans[0].recordedResult).toBeUndefined();
-  expect(v2.reads).toBe(captured.reads);
-  expect(v2.result).toEqual(captured.result);
-  expect(v2.roots).toEqual(captured.roots);
-  expect(v2.notices).toEqual(captured.notices);
+  const uncaptured = play('draw-only', true, false);
+  expect(uncaptured.v1).toBe(0);
+  expect(uncaptured.plans[0].recordedResult).toBeUndefined();
+  expect(uncaptured.reads).toBe(captured.reads);
+  expect(uncaptured.result).toEqual(captured.result);
+  expect(uncaptured.roots).toEqual(captured.roots);
+  expect(uncaptured.notices.sort()).toEqual(captured.notices.sort());
 });

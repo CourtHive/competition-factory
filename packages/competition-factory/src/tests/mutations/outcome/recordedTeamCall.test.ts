@@ -1,3 +1,5 @@
+import { heldByPlayedLine } from '@Query/matchUp/tieMatchUpScore/playedLines';
+import * as decision from '@Mutate/matchUps/outcome/decide';
 import { generateAndAttachLineUps } from '@Tests/testHarness/generateAndAttachLineUps';
 import { deleteNotices, setSubscriptions } from '@Global/state/globalState';
 import { matchUpsOf } from '@Helpers/drawTopology/structureMembers';
@@ -37,6 +39,7 @@ import {
   RETIRED,
   TO_BE_PLAYED,
   WALKOVER,
+  IN_PROGRESS,
 } from '@Constants/matchUpStatusConstants';
 
 const { DOMINANT_DUO, LAVER_CUP, USTA_COLLEGE } = tieFormatConstants;
@@ -422,7 +425,7 @@ const WALKS: [string, Record<string, unknown>, number][] = [
 const CLEARED = { matchUpStatus: TO_BE_PLAYED, score: { scoreStringSide1: '', scoreStringSide2: '' } };
 
 /** the walk's next call, on the draw as it stands */
-function nextCall(random: () => number): Call & { manualLine?: boolean; byeClear?: boolean } {
+function nextCall(random: () => number): Call & { manualLine?: boolean; byeClear?: boolean; exitLineClear?: boolean } {
   const pick = <T>(items: T[]) => items[Math.floor(random() * items.length)];
   const side = pick([1, 2]);
   const all = duals();
@@ -459,10 +462,67 @@ function nextCall(random: () => number): Call & { manualLine?: boolean; byeClear
     { allowChangePropagation: true },
   ]);
   const byeClear = dual.matchUpStatus === BYE && 'matchUpStatus' in outcome && outcome.matchUpStatus === TO_BE_PLAYED;
-  return { matchUpId: dual.matchUpId, outcome, params: { ...carried, ...flags }, byeClear };
+  // a clear that takes a line's double exit with it
+  const exitLineClear =
+    'matchUpStatus' in outcome &&
+    outcome.matchUpStatus === TO_BE_PLAYED &&
+    dual.tieMatchUps.some((line: any) => [DOUBLE_WALKOVER, DOUBLE_DEFAULT].includes(line.matchUpStatus));
+  return { matchUpId: dual.matchUpId, outcome, params: { ...carried, ...flags }, byeClear, exitLineClear };
 }
 
-// Each walk is played twice per step: about 4s alone, and 16-31s under CI's coverage instrumentation, where
+const blank = (value: any): boolean =>
+  value === undefined ||
+  value === null ||
+  value === '' ||
+  (typeof value === 'object' && Object.values(value).every(blank));
+
+/** the seats of a stored draw, and each match's positions, status, winner, score, line-ups and exit receipts */
+function standing(record: string) {
+  const rows: Record<string, unknown> = {};
+  const visit = (value: any) => {
+    if (!value || typeof value !== 'object') return;
+    if (Array.isArray(value)) return value.forEach(visit);
+    if (value.structureId && value.positionAssignments)
+      rows[value.structureId] = value.positionAssignments.map((seat: any) => [
+        seat.drawPosition,
+        seat.participantId ?? null,
+        !!seat.bye,
+      ]);
+    if (value.matchUpId) {
+      const score = blank(value.score) ? null : value.score;
+      // the older writer can leave a team match with points to be played
+      const matchUpStatus =
+        value.tieMatchUps && score && value.matchUpStatus === TO_BE_PLAYED ? IN_PROGRESS : value.matchUpStatus;
+      const lineUps = (value.sides ?? [])
+        .filter((side: any) => side.lineUp)
+        .map((side: any) => [side.sideNumber, side.lineUp]);
+      const receipts = blank(value.sideExitProvenance) ? null : value.sideExitProvenance;
+      rows[value.matchUpId] = [
+        matchUpStatus,
+        value.winningSide ?? null,
+        value.drawPositions ?? null,
+        score,
+        lineUps,
+        receipts,
+      ];
+    }
+    for (const key of ['events', 'drawDefinitions', 'structures', 'matchUps', 'tieMatchUps']) visit(value[key]);
+  };
+  visit(JSON.parse(record));
+  return rows;
+}
+
+/** the call written by the older writer alone, whatever the planner makes of it */
+function playOlder(prepared: Tournament, call: Call) {
+  const planner = vi.spyOn(decision, 'decideOutcomeV2').mockReturnValue({});
+  try {
+    return play(prepared, [call]);
+  } finally {
+    planner.mockRestore();
+  }
+}
+
+// Each walk is played three times per step: about 4s alone, and 16-31s under CI's coverage instrumentation, where
 // the default 30s limit timed one out with nothing wrong. The walk's length is what it tests; its limit is set to fit.
 const WALK_TIMEOUT = 120_000;
 
@@ -471,22 +531,36 @@ describe('recorded calls and manual lines agree on a seeded walk of a TEAM draw'
     generate(drawProfile, { nonRandom: seed });
     const random = createSeededRandom(seed);
     let record = stored();
-    const total = { native: 0, made: 0, owned: 0 };
+    const total = { native: 0, made: 0, owned: 0, agreed: 0 };
     // Most line tallies are planned now. Longer walks still meet twenty calls that are not.
     const steps = 320;
     for (let step = 0; step < steps; step++) {
       tournamentEngine.setState(structuredClone(record));
       const call = nextCall(random);
-      const v1 = play(record, [call]);
+      const once = play(record, [call]);
       const next = stored();
       const v2 = play(record, [call]);
+      const prior = record;
       record = next;
-      if (!v2.asked && !call.manualLine && !call.byeClear) continue;
+      if (!v2.asked && !call.manualLine && !call.byeClear && !call.exitLineClear) continue;
       const context = `step ${step}: ${JSON.stringify(call)}`;
-      expect(v2.results, context).toEqual(v1.results);
-      expect(v2.record, context).toEqual(v1.record);
-      expect(v2.notices, context).toEqual(v1.notices);
-      expect(v2.graph, context).toEqual(v1.graph);
+      expect(v2.results, context).toEqual(once.results);
+      expect(v2.record, context).toEqual(once.record);
+      expect(v2.notices, context).toEqual(once.notices);
+      expect(v2.graph, context).toEqual(once.graph);
+      const older = playOlder(prior, call);
+      if (older.succeeded && v2.succeeded) {
+        expect(standing(v2.record), context).toEqual(standing(older.record));
+        total.agreed += 1;
+      } else if (older.succeeded) {
+        // the older writer erases a line two teams have played, or leaves it with a team that did not play it
+        expect(v2.results, context).toMatch(/ERR_RESULTS_DOWNSTREAM|ERR_UNCHANGED_CANNOT_CHANGE_WINNING_SIDE/);
+        tournamentEngine.setState(structuredClone(prior));
+        expect(
+          duals().some((each: any) => heldByPlayedLine(each) && each.matchUpId !== call.matchUpId),
+          context,
+        ).toBe(true);
+      }
       if (!v2.asked && v2.succeeded) {
         expect(v2.v1Writes, context).toEqual(0);
         total.native += 1;
@@ -494,9 +568,10 @@ describe('recorded calls and manual lines agree on a seeded walk of a TEAM draw'
       total.made += v2.made;
       if (v2.made && !v2.v1Writes) total.owned += 1;
     }
-    // Keep checking the manual lines and BYE clears after they move off the recorder.
+    // Keep checking the manual lines and these clears after they move off the recorder.
     expect(total.made + total.native).toBeGreaterThanOrEqual(20);
     expect(total.owned + total.native).toBeGreaterThanOrEqual(20);
+    expect(total.agreed).toBeGreaterThanOrEqual(15);
   });
 });
 

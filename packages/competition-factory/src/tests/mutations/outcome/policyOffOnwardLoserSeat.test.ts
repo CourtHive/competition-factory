@@ -1,3 +1,4 @@
+import { expectExit, expectExitNotices } from '@Tests/testHarness/outcome/directionFixtures';
 import { getDrawMatchUps } from '@Tests/testHarness/exitPropagation/transitions';
 import { setSubscriptions } from '@Global/state/globalState';
 
@@ -6,8 +7,8 @@ import tournamentEngine from '@Engines/syncEngine';
 import { afterEach, expect, it, vi } from 'vitest';
 
 // constants and types
+import { BYE, DOUBLE_DEFAULT, DOUBLE_WALKOVER, TO_BE_PLAYED, WALKOVER } from '@Constants/matchUpStatusConstants';
 import { MODIFY_MATCHUP, MODIFY_POSITION_ASSIGNMENTS } from '@Constants/topicConstants';
-import { DOUBLE_DEFAULT, DOUBLE_WALKOVER } from '@Constants/matchUpStatusConstants';
 
 import { FEED_IN_CHAMPIONSHIP } from '@Constants/drawDefinitionConstants';
 import { POLICY_TYPE_PROGRESSION } from '@Constants/policyConstants';
@@ -52,7 +53,7 @@ afterEach(() => {
   setSubscriptions({ subscriptions: {} });
 });
 
-function play() {
+it('the onward loser gets a BYE even with double-exit BYE propagation off', () => {
   setSubscriptions({ subscriptions: {} });
   const config = { participantsCount: 31, propagateExitStatus: true, drawSize: 32, drawType: FEED_IN_CHAMPIONSHIP };
   expect(prepareDraw({ ...config, seed: 103 } as any, drawId, policyDefinitions)).toEqual(true);
@@ -85,40 +86,29 @@ function play() {
     drawId,
   });
   expect(result.error).toBeUndefined();
-  const draw = getDrawMatchUps(drawId)
-    .map(
-      ({
-        matchUpId,
-        matchUpStatus,
-        winningSide,
-        drawPositions,
-        sideExitProvenance,
-        score,
-        matchUpStatusCodes,
-        sides,
-      }) =>
-        JSON.stringify({
-          matchUpId,
-          matchUpStatus,
-          winningSide,
-          drawPositions,
-          sideExitProvenance,
-          score,
-          matchUpStatusCodes,
-          sides: sides?.map((side: any) => [side.sideNumber, side.participantId, side.drawPosition, side.bye]),
-        }),
-    )
-    .sort((a, b) => a.localeCompare(b));
-  return { draw, notices: notices.toSorted((a, b) => a.localeCompare(b)), cascades: entries.cascades };
-}
-
-it('a policy-off produced convergence places its onward loser-seat BYE as v1 does, planned by v2', () => {
-  const v1 = play();
-  const v2 = play();
-
-  expect(v2.draw).toEqual(v1.draw);
-  expect(v1.notices.length).toBeGreaterThan(0);
-  expect(v2.notices).toEqual(v1.notices);
-  // v1 cascades through `doubleExitAdvancement`; under v2 the call is planned and v1 never runs
-  expect(v2.cascades).toEqual(0);
+  const sources = { 1: find('Main|1|7'), 2: find('Main|1|8') };
+  expect(sources[1].matchUpStatus).toBe(DOUBLE_DEFAULT);
+  expect(sources[2].matchUpStatus).toBe(DOUBLE_WALKOVER);
+  const main = find('Main|2|4');
+  const consolation = find('Consolation|1|4');
+  expectExit(main, DOUBLE_WALKOVER, [], sources);
+  expectExit(consolation, DOUBLE_WALKOVER, [22, 23], sources);
+  expectExit(find('Main|3|2'), WALKOVER, [], { 2: main });
+  expectExit(find('Consolation|2|4'), WALKOVER, [11], { 2: consolation });
+  expect(find('Consolation|3|2')).toMatchObject({ matchUpStatus: TO_BE_PLAYED, drawPositions: [11] });
+  expectExit(find('Consolation|4|2'), BYE, [5], {});
+  expectExitNotices(
+    notices,
+    [
+      sources[1],
+      main,
+      consolation,
+      find('Main|3|2'),
+      find('Consolation|2|4'),
+      find('Consolation|3|2'),
+      find('Consolation|4|2'),
+    ],
+    [consolation],
+  );
+  expect(entries.cascades).toBe(0);
 });

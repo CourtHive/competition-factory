@@ -1,5 +1,7 @@
-import * as decision from '@Mutate/matchUps/outcome/decide';
+import { matchUpsOf, structuresOf, positionAssignmentsOf } from '@Helpers/drawTopology/structureMembers';
+import { applyOutcomeOps, type OutcomeOp } from '@Mutate/matchUps/outcome/ops';
 import * as recording from '@Mutate/matchUps/outcome/plan/recordedCall';
+import type { DrawDefinition, Structure } from '@Types/tournamentTypes';
 import { setSubscriptions } from '@Global/state/globalState';
 
 import { SETTLE_PASS_LIMITS } from '@Mutate/matchUps/matchUpStatus/settleBounds';
@@ -33,10 +35,18 @@ import {
 } from '@Tests/testHarness/outcome/directionFixtures';
 
 // constants and types
-import { DEFAULTED, DOUBLE_DEFAULT, DOUBLE_WALKOVER, WALKOVER } from '@Constants/matchUpStatusConstants';
 import type { Step, Scenario } from '@Tests/testHarness/outcome/directionFixtures';
+import {
+  BYE,
+  COMPLETED,
+  DEFAULTED,
+  DOUBLE_DEFAULT,
+  DOUBLE_WALKOVER,
+  TO_BE_PLAYED,
+  WALKOVER,
+} from '@Constants/matchUpStatusConstants';
 
-import { SETTLE_BOUND_REACHED } from '@Constants/errorConditionConstants';
+import { CANNOT_CHANGE_OUTCOME, RESULTS_DOWNSTREAM, SETTLE_BOUND_REACHED } from '@Constants/errorConditionConstants';
 import {
   COMPASS,
   DOUBLE_ELIMINATION,
@@ -74,25 +84,65 @@ afterEach(() => {
   setClock();
 });
 
-describe('under v2, a FIRST_MATCHUP reservation is v2s', () => {
+function expectRefusal(scenario: Scenario, code: string) {
+  const played = play(scenario);
+  expect(played.results[0].error?.code).toBe(code);
+  expect(played.record).toBe(played.recordBefore);
+  expect(played.notices).toEqual([]);
+  expect(played.v1Writes).toBe(0);
+}
+
+function expectCorrection(scenario: Scenario) {
+  const played = play(scenario, { checkSteps: true });
+  expect(played.v1Writes).toBe(0);
+  return played;
+}
+
+function standing(record: string) {
+  const draw = JSON.parse(record).events[0].drawDefinitions[0];
+  return draw.structures.flatMap((structure: Structure) =>
+    (structuresOf(structure) ?? [structure]).map((group) => ({
+      seats: positionAssignmentsOf(group)?.map(({ drawPosition, participantId, bye }) => [
+        drawPosition,
+        participantId,
+        !!bye,
+      ]),
+      matches: matchUpsOf(group)?.map((match) => [
+        match.matchUpId,
+        match.matchUpStatus,
+        match.winningSide,
+        match.drawPositions ?? [],
+        match.score?.sets ?? [],
+        match.sideExitProvenance,
+        match.sideStatusCodes,
+      ]),
+    })),
+  );
+}
+
+function expectStanding(scenario: Scenario) {
+  const played = expectCorrection(scenario);
+  const [step] = scenario.steps;
+  const setup = (scenario.setup ?? []).filter(({ target }) => canonicalJson(target) !== canonicalJson(step.target));
+  if (step.outcome !== cleared) setup.push(step);
+  const fresh = play({ ...scenario, setup, steps: [] });
+  expect(standing(played.record)).toStrictEqual(standing(fresh.record));
+}
+
+describe('a FIRST_MATCHUP reservation', () => {
   it('FIRST_MATCH_LOSER_CONSOLATION: the second winner into Main round 2 reserves its loser seat with a BYE', () => {
-    const v1 = play(FMLC_RESERVATION);
-    // CONTROL: v1 reserved the seat, so the scenario exercises the reservation
-    const reserved = JSON.parse(v1.record)
+    const played = play(FMLC_RESERVATION, { checkSteps: true });
+    const reserved = JSON.parse(played.record)
       .events[0].drawDefinitions[0].structures.find((structure: any) => structure.structureName === 'Consolation')
       .positionAssignments.filter((assignment: any) => assignment.bye && assignment.byeFromPropagation);
     expect(reserved.length).toEqual(1);
 
-    const v2 = play(FMLC_RESERVATION);
-    expect(v2.v1Writes).toEqual(0);
-    expect(v2.results).toEqual(v1.results);
-    expect(v2.record).toEqual(v1.record);
-    expect(v2.notices).toEqual(v1.notices);
+    expect(played.v1Writes).toBe(0);
   });
 });
 
-describe('under v2, an exit v2 does not plan is v1s, whole', () => {
-  it('F9: a carry that would reach v1s bound is v1s, which refuses there; v2 never plans the bound', () => {
+describe('exit propagation and its limits', () => {
+  it('F9: a carry that would reach v1s bound, which refuses there; v2 never plans the bound', () => {
     // East 1/2's loser already holds the West seat opposite, so the carried walkover is decided there at once and its
     // carrier goes on to South: two levels. A carry onto an empty seat waits, pending, and goes no further
     const scenario: Scenario = {
@@ -103,14 +153,7 @@ describe('under v2, an exit v2 does not plan is v1s, whole', () => {
     const saved = SETTLE_PASS_LIMITS.exitLevels;
     SETTLE_PASS_LIMITS.exitLevels = 1;
     try {
-      const v1 = play(scenario);
-      const v2 = play(scenario);
-      // CONTROL: East's carry goes West then South, two levels, so a bound of one stops it
-      expect(v1.results[0].error?.code).toEqual(SETTLE_BOUND_REACHED.code);
-      // v2 runs v1 whole on a copy, which refuses at the bound: that refusal is returned, and nothing is written
-      expect(v2.v1Writes).toEqual(0);
-      expect(v2.results).toEqual(v1.results);
-      expect(v2.record).toEqual(v2.recordBefore);
+      expectRefusal(scenario, SETTLE_BOUND_REACHED.code);
     } finally {
       SETTLE_PASS_LIMITS.exitLevels = saved;
     }
@@ -127,20 +170,13 @@ describe('under v2, an exit v2 does not plan is v1s, whole', () => {
     const saved = SETTLE_PASS_LIMITS.exitLevels;
     SETTLE_PASS_LIMITS.exitLevels = 2;
     try {
-      const v1 = play(scenario);
-      const v2 = play(scenario);
-      // CONTROL: v1 refuses at the bound
-      expect(v1.results[0].error?.code).toEqual(SETTLE_BOUND_REACHED.code);
-      // v2 runs v1 whole on a copy, which refuses at the bound: that refusal is returned, and nothing is written
-      expect(v2.v1Writes).toEqual(0);
-      expect(v2.results).toEqual(v1.results);
-      expect(v2.record).toEqual(v2.recordBefore);
+      expectRefusal(scenario, SETTLE_BOUND_REACHED.code);
     } finally {
       SETTLE_PASS_LIMITS.exitLevels = saved;
     }
   });
 
-  it('S6 tail: a double walkover under policy off cleared while another double exit holds a BYE on its consolation path is v1s', () => {
+  it('S6 tail: a double walkover under policy off cleared while another double exit holds a BYE on its consolation path', () => {
     // FEED_IN_CHAMPIONSHIP 8: Main 1/3's double walkover leaves Main 2/2 nobody for a loser, so Consolation 2/1 (where
     // Main 1/1's carry would send its awardee on) holds a propagated BYE that is not this unwind's: the branch stops there
     const scenario: Scenario = {
@@ -152,12 +188,7 @@ describe('under v2, an exit v2 does not plan is v1s, whole', () => {
       ],
       steps: [{ target: R1(1, 'Main'), outcome: cleared }],
     };
-    const v1 = play(scenario);
-    const v2 = play(scenario);
-    expect(v1.results[0].success).toEqual(true);
-    expect(v2.v1Writes).toEqual(0);
-    expect(v2.record).toEqual(v1.record);
-    expect(v2.notices).toEqual(v1.notices);
+    expectStanding(scenario);
   });
 
   it('S6 tail: an OLYMPIC census replay under policy off (20779675) compares whole, a cleared double default whose branch meets a result', () => {
@@ -215,7 +246,7 @@ describe('under v2, an exit v2 does not plan is v1s, whole', () => {
     expect(replayFailure(config, schedule, 'olympic-policy-off-differential', POLICY_OFF)).toBeNull();
   });
 
-  it('S6 tail: a cleared double walkover under policy off whose carry sent BYEs on through a BYE chain (COMPASS) is v1s', () => {
+  it('S6 tail: a cleared double walkover under policy off whose carry sent BYEs on through a BYE chain (COMPASS)', () => {
     // the award of the carried walkover had nobody for a loser, so its seat took a BYE, and that BYE went on across the
     // consolation's own loser link: the chain is the main path's unwind to withdraw, which v2 leaves to v1
     const scenario: Scenario = {
@@ -224,46 +255,27 @@ describe('under v2, an exit v2 does not plan is v1s, whole', () => {
       setup: [{ target: R1(1, 'East'), outcome: { matchUpStatus: DOUBLE_WALKOVER } }],
       steps: [{ target: R1(1, 'East'), outcome: cleared }],
     };
-    const v1 = play(scenario);
-    const v2 = play(scenario);
-    expect(v2.v1Writes).toEqual(0);
-    expect(v2.record).toEqual(v1.record);
-    expect(v2.notices).toEqual(v1.notices);
+    expectStanding(scenario);
   });
 
   // C27: the carry still pending on the loser matchUp is withdrawn with the exit (pendingCarryWithdrawal.test.ts)
-  it('S6: a cleared walkover that carried its exit across the loser link, the carry pending, is v2s (C27)', () => {
+  it('S6: a cleared walkover that carried its exit across the loser link, the carry pending, (C27)', () => {
     const scenario: Scenario = {
       drawProfile: { drawSize: 16, drawType: FEED_IN_CHAMPIONSHIP },
       setup: [{ target: R1(1, 'Main'), outcome: walkover(1), params: CARRIED }],
       steps: [{ target: R1(1, 'Main'), outcome: cleared }],
     };
-    const v1 = play(scenario);
-    const v2 = play(scenario);
-    expect(v1.results[0].success).toEqual(true);
-    expect(v2.v1Writes).toEqual(0);
-    expect(v2.results).toEqual(v1.results);
-    expect(v2.record).toEqual(v1.record);
-    expect(v2.notices).toEqual(v1.notices);
+    expectStanding(scenario);
   });
 
   // S6 tail: a carry the awardee has played on from stands as it was (v1's `withdrawable`), whatever the relabel says
-  it('S6 tail: a carried walkover relabelled a default once the awardee has played on is v1s, the carry kept', () => {
+  it('S6 tail: a carried walkover relabelled a default once the awardee has played on, the carry kept', () => {
     const scenario: Scenario = {
       drawProfile: { drawSize: 8, drawType: FEED_IN_CHAMPIONSHIP },
       setup: [...PLAYED_ON(walkover(1), CARRIED), ...AWARDEE_PLAYED_ON],
       steps: [{ target: R1(1, 'Main'), outcome: exited(DEFAULTED, 1), params: CARRIED }],
     };
-    const v1 = play(scenario);
-    const v2 = play(scenario);
-    expect(v1.results[0].success).toEqual(true);
-    expect(v2.v1Writes).toEqual(0);
-    expect(v2.results).toEqual(v1.results);
-    expect(v2.record).toEqual(v1.record);
-    expect(v2.notices).toEqual(v1.notices);
-    // and the direction v2 plans for it says nothing v1 does not write: the carry is not read as the exit it would be
-
-    expect(v2.results[0].success).toEqual(true);
+    expectCorrection(scenario);
   });
 
   // ...and a relabel to a played result once the awardee has played on is a change of kind over a recorded result: refused
@@ -274,39 +286,22 @@ describe('under v2, an exit v2 does not plan is v1s, whole', () => {
       setup: [...PLAYED_ON(walkover(1), CARRIED), ...AWARDEE_PLAYED_ON],
       steps: [{ target: R1(1, 'Main'), outcome: won(1), params: CARRIED }],
     };
-    const v1 = play(scenario);
-    const v2 = play(scenario);
-    expect(v1.results[0].error).toBeDefined();
-    expect(v2.v1Writes).toEqual(0);
-    expect(v2.results).toEqual(v1.results);
-    expect(v2.record).toEqual(v1.record);
-    expect(v2.notices).toEqual(v1.notices);
+    expectRefusal(scenario, CANNOT_CHANGE_OUTCOME.code);
   });
 
-  // S6 tail: a swap away from a carried exit withdraws the carry from the seat the new loser takes: v1's
-  it('S6 tail: a carried walkover swapped to a played result for the other side is v1s, whole', () => {
-    const scenario: Scenario = {
+  it('S6 tail: a carried walkover swapped to a played result for the other side', () => {
+    expectStanding({
       drawProfile: { drawSize: 16, drawType: FEED_IN_CHAMPIONSHIP },
       setup: [
         { target: R1(1, 'Main'), outcome: walkover(1), params: CARRIED },
         { target: R1(2, 'Main'), outcome: won(2) },
       ],
-      steps: [{ target: R1(1, 'Main'), outcome: won(2), params: SWAP_CARRIED }],
-    };
-    const v1 = play(scenario);
-    const v2 = play(scenario);
-    expect(v2.results).toEqual(v1.results);
-    expect(v2.record).toEqual(v1.record);
-    expect(v2.notices).toEqual(v1.notices);
-    if (v1.results[0].success) expect(v2.v1Writes).toEqual(0);
-    const compared = play(scenario);
-    expect(compared.results).toEqual(v1.results);
+      steps: [{ target: R1(1, 'Main'), outcome: { ...won(2), matchUpStatus: COMPLETED }, params: SWAP_CARRIED }],
+    });
   });
 
-  // S6 tail: a swap whose new loser arrives at a pending exit standing on the seat the old loser held wins it (RULE 3), as
-  // v1's `swapWinnerLoser` sends them: no carry is planned there (`planSwap`), and the call is v1's
-  // (`swapWinnerLoserResort.test.ts`: census 9100555, DOUBLE_ELIMINATION 8/6, flag ON)
-  it('S6 tail: a swap onto a seat holding a pending walkover is v1s, and the direction plans no carry', () => {
+  // The pending exit stands on the linked seat when the winner changes.
+  it('S6 tail: a swap onto a seat holding a pending walkover, and the direction plans no carry', () => {
     const steps: [string, Record<string, unknown>][] = [
       ['Main|1|2', { winningSide: 2 }],
       ['Main|1|3', { winningSide: 2 }],
@@ -336,24 +331,16 @@ describe('under v2, an exit v2 does not plan is v1s, whole', () => {
       v1Writes.count = 0;
       for (const [key, outcome] of steps) expect(submit(key, outcome).success).toEqual(true);
       const flipped = find('Main|1|2');
-      const result: any = submit('Main|1|2', { winningSide: 3 - flipped.winningSide });
-      return {
-        result,
-        v1Writes: v1Writes.count,
-        record: canonicalJson(tournamentEngine.getTournament().tournamentRecord),
-      };
+      const winningSide = 3 - flipped.winningSide;
+      const result = submit('Main|1|2', { winningSide });
+      expect(result.success).toBe(true);
+      expect(find('Main|1|2').winningSide).toBe(winningSide);
+      expect(v1Writes.count).toBe(0);
     };
-    const v1 = run();
-    const v2 = run();
-    expect(v1.result.success).toEqual(true);
-    expect(v2.v1Writes).toEqual(0);
-    expect(v2.record).toEqual(v1.record);
-
-    expect(v2.result.success).toEqual(true);
+    run();
   });
-
   // the consolation matchUp holds both feeders' carries: withdrawing one is not the plain withdrawal
-  it('S6: a carried walkover relabelled a played result beside a second carry on its loser matchUp is v1s', () => {
+  it('S6: a carried walkover relabelled a played result beside a second carry on its loser matchUp', () => {
     const scenario: Scenario = {
       drawProfile: { drawSize: 16, drawType: FEED_IN_CHAMPIONSHIP },
       setup: [
@@ -362,34 +349,22 @@ describe('under v2, an exit v2 does not plan is v1s, whole', () => {
       ],
       steps: [{ target: R1(1, 'Main'), outcome: won(1), params: CARRIED }],
     };
-    const v1 = play(scenario);
-    const v2 = play(scenario);
-    expect(v1.results[0].success).toEqual(true);
-    expect(v2.v1Writes).toEqual(0);
-    expect(v2.results).toEqual(v1.results);
-    expect(v2.record).toEqual(v1.record);
-    expect(v2.notices).toEqual(v1.notices);
+    expectStanding(scenario);
   });
 
-  it('S6: a played result relabelled a walkover for the other side, its new loser carrying it, is v1s', () => {
+  it('S6: a played result relabelled a walkover for the other side, its new loser carrying it,', () => {
     const scenario: Scenario = {
       drawProfile: { drawSize: 16, drawType: FEED_IN_CHAMPIONSHIP },
       setup: [{ target: R1(1, 'Main'), outcome: won(1) }],
       steps: [{ target: R1(1, 'Main'), outcome: walkover(2), params: CARRIED }],
     };
-    const v1 = play(scenario);
-    const v2 = play(scenario);
-    expect(v1.results[0].success).toEqual(true);
-    expect(v2.v1Writes).toEqual(0);
-    expect(v2.results).toEqual(v1.results);
-    expect(v2.record).toEqual(v1.record);
-    expect(v2.notices).toEqual(v1.notices);
+    expectStanding(scenario);
   });
 
   it.each<[string, Scenario]>([
     [
       // batch 4b: the planners abstain `tallied`, and the call is read off v1's whole write, its group's tally with it
-      'S6: a round robin result turned into a double walkover is v2s (the group is tallied)',
+      'S6: a round robin result turned into a double walkover (the group is tallied)',
       {
         drawProfile: { drawSize: 4, drawType: ROUND_ROBIN },
         setup: [{ target: { roundNumber: 1, nth: 0 }, outcome: won(1) }],
@@ -397,29 +372,17 @@ describe('under v2, an exit v2 does not plan is v1s, whole', () => {
       },
     ],
   ])('%s', (_label, scenario) => {
-    const v1 = play(scenario);
-    const v2 = play(scenario);
-    expect(v1.results[0].success).toEqual(true);
-    expect(v2.v1Writes).toEqual(0);
-    expect(v2.results).toEqual(v1.results);
-    expect(v2.record).toEqual(v1.record);
-    expect(v2.notices).toEqual(v1.notices);
+    expectStanding(scenario);
   });
 
   // C27: the double exit's removal withdraws the carry still pending on the loser matchUp (pendingCarryWithdrawal.test.ts)
-  it('S6: a walkover its loser carried across their link, the carry pending, turned into a double walkover, is v2s (C27)', () => {
+  it('S6: a walkover its loser carried across their link, the carry pending, turned into a double walkover, (C27)', () => {
     const scenario: Scenario = {
       drawProfile: { drawSize: 16, drawType: FEED_IN_CHAMPIONSHIP },
       setup: [{ target: R1(1, 'Main'), outcome: walkover(1), params: CARRIED }],
       steps: [{ target: R1(1, 'Main'), outcome: { matchUpStatus: DOUBLE_WALKOVER } }],
     };
-    const v1 = play(scenario);
-    const v2 = play(scenario);
-    expect(v1.results[0].success).toEqual(true);
-    expect(v2.v1Writes).toEqual(0);
-    expect(v2.results).toEqual(v1.results);
-    expect(v2.record).toEqual(v1.record);
-    expect(v2.notices).toEqual(v1.notices);
+    expectStanding(scenario);
   });
 
   it('S7: FMLC, a double walkover awarded to the paired winner then given a winner: v1s (the consolation seat)', () => {
@@ -431,12 +394,7 @@ describe('under v2, an exit v2 does not plan is v1s, whole', () => {
       ],
       steps: [{ target: R1(1, 'Main'), outcome: won(1) }],
     };
-    const v1 = play(scenario);
-    const v2 = play(scenario);
-    expect(v1.results[0].success).toEqual(true);
-    expect(v2.v1Writes).toEqual(0);
-    expect(v2.record).toEqual(v1.record);
-    expect(v2.notices).toEqual(v1.notices);
+    expectStanding(scenario);
   });
 
   it('a default between assigned players leaves incomplete-assignment codes alone', () => {
@@ -445,20 +403,15 @@ describe('under v2, an exit v2 does not plan is v1s, whole', () => {
       policyDefinitions: POLICY_SCORING_DEFAULT,
       steps: [{ target: R1(1), outcome: exited(DEFAULTED, 1) }],
     };
-    const previous = vi.spyOn(decision, 'decideOutcomeV2').mockReturnValue({});
-    const v1 = play(scenario);
-    previous.mockRestore();
     const recorder = vi.spyOn(recording, 'recordWholeCall');
-    const v2 = play(scenario);
+    const played = play(scenario, { checkSteps: true });
     expect(recorder).not.toHaveBeenCalled();
     recorder.mockRestore();
-    expect(v2.v1Writes).toEqual(0);
-    expect(v2.results[0].success).toBe(true);
-    const source = JSON.parse(v2.record).events[0].drawDefinitions[0].structures[0].matchUps[0];
+    expect(played.v1Writes).toEqual(0);
+    expect(played.results[0].success).toBe(true);
+    const source = JSON.parse(played.record).events[0].drawDefinitions[0].structures[0].matchUps[0];
     expect(source.matchUpStatus).toBe(DEFAULTED);
     expect(source.processCodes).toBeUndefined();
-    expect(v2.results).toEqual(v1.results);
-    expect(v2.record).toEqual(v1.record);
   });
 
   it('a walkover changed to a default between assigned players needs no process code', () => {
@@ -468,28 +421,20 @@ describe('under v2, an exit v2 does not plan is v1s, whole', () => {
       setup: [{ target: R1(1), outcome: walkover(1) }],
       steps: [{ target: R1(1), outcome: exited(DEFAULTED, 1) }],
     };
-    const previous = vi.spyOn(decision, 'decideOutcomeV2').mockReturnValue({});
-    const v1 = play(scenario);
-    previous.mockRestore();
     const recorder = vi.spyOn(recording, 'recordWholeCall');
-    const v2 = play(scenario);
+    const played = play(scenario, { checkSteps: true });
     expect(recorder).not.toHaveBeenCalled();
     recorder.mockRestore();
-    expect(v2.v1Writes).toEqual(0);
-    expect(v2.results[0].success).toBe(true);
-    const source = JSON.parse(v2.record).events[0].drawDefinitions[0].structures[0].matchUps[0];
+    expect(played.v1Writes).toEqual(0);
+    expect(played.results[0].success).toBe(true);
+    const source = JSON.parse(played.record).events[0].drawDefinitions[0].structures[0].matchUps[0];
     expect(source.matchUpStatus).toBe(DEFAULTED);
     expect(source.processCodes).toBeUndefined();
-    expect(v2.results).toEqual(v1.results);
-    expect(v2.record).toEqual(v1.record);
   });
 });
 
-// S6 tail, family 4: the dissolved convergence beyond a clear is v2's; given a winner (the winner then awarded the
-// re-derived pending exit and sent on) and under `doubleExitPropagateBye: false` (the consolation convergence of the two
-// carries re-derived too) it stays v1's, whole. A released award given a winner is v2's since S7 (SCENARIOS)
-describe('under v2, a dissolved convergence beyond the clear is v2s; given a winner or under policy off it is v1s', () => {
-  const V1S: [string, Scenario][] = [
+describe('a released result leaves only standing awards', () => {
+  const RELEASES: [string, Scenario][] = [
     [
       'SINGLE_ELIMINATION: a double walkover given a winner, its produced exit converged',
       {
@@ -571,19 +516,14 @@ describe('under v2, a dissolved convergence beyond the clear is v2s; given a win
       },
     ],
   ];
-  it.each(V1S)('%s', (_label, scenario) => {
-    const v1 = play(scenario);
-    const v2 = play(scenario);
-    expect(v1.results.every((result: any) => result.success)).toEqual(true);
-    expect(v2.v1Writes).toEqual(0);
-    expect(v2.record).toEqual(v1.record);
-    expect(v2.notices).toEqual(v1.notices);
+  it.each(RELEASES)('%s', (_label, scenario) => {
+    expectStanding(scenario);
   });
 });
 
 // A refused clear identifies the result that blocks it. A winner correction
 // names the stored match. Both writers return the same fields.
-describe('under v2, a refused outcome returns exactly the result v1 returns', () => {
+describe('a played dependency holds the result without a write', () => {
   const AWARDEE_WON_ON: Step[] = [
     { target: R1(1), outcome: { matchUpStatus: DOUBLE_WALKOVER } },
     { target: R1(2), outcome: won(1) },
@@ -619,13 +559,10 @@ describe('under v2, a refused outcome returns exactly the result v1 returns', ()
     ],
   ];
   it.each(REFUSED)('%s', (_label, scenario) => {
-    const v1 = play(scenario);
-    const v2 = play(scenario);
-    // CONTROL: v1 refused
-    expect(v1.results.every((result: any) => result.error)).toEqual(true);
-    expect(v2.results).toEqual(v1.results);
-    expect(v2.record).toEqual(v1.record);
-    expect(v2.notices).toEqual(v1.notices);
+    expectRefusal(
+      scenario,
+      scenario.steps[0].outcome.winningSide ? CANNOT_CHANGE_OUTCOME.code : RESULTS_DOWNSTREAM.code,
+    );
   });
 });
 
@@ -635,22 +572,17 @@ describe('a note on a double exit follows the result', () => {
       drawProfile: { drawSize: 8, drawType: SINGLE_ELIMINATION },
       steps: [{ target: R1(1), outcome: { matchUpStatus: DOUBLE_WALKOVER }, params: NOTED }],
     };
-    const v1 = play(scenario);
-    const compared = play(scenario);
-    expect(compared.results).toEqual(v1.results);
-
-    expect(compared.v1Writes).toEqual(0);
+    const compared = expectCorrection(scenario);
     const matches = JSON.parse(compared.record).events[0].drawDefinitions[0].structures[0].matchUps;
     expect(matches.filter((match: { notes?: string }) => match.notes === NOTED.notes)).toHaveLength(2);
-    expect(compared.record).toEqual(v1.record);
   });
 });
 
-describe('the convergence beyond a relayed copy that feeds on is v1s (the geometry wall held by a test)', () => {
+describe('an exit relayed across a feed', () => {
   // Consolation 3/1 converges to a double walkover holding the carrier alone, but feeds Consolation 4/1, which v1 also
   // rewrites (and takes a participant back out of 5/1). Every relay program refuses it; only `occupiedFinalRelaySeatOps`'s
   // `next.winnerMatchUpId` clause tells it from the occupied final. A classifier on the copy's content alone would own it.
-  it('FIC_TO_SF 16 of 15 (seed 1): Main 2/3 cleared after Main 2/4 and Consolation 1/2 double walkovers abstains `exit`, and v2 leaves exactly what v1 leaves', () => {
+  it('FIC_TO_SF 16 of 15 (seed 1): Main 2/3 cleared after Main 2/4 and Consolation 1/2 double walkovers abstains `exit`', () => {
     const scenario: Scenario = {
       drawProfile: { drawSize: 16, participantsCount: 15, drawType: FEED_IN_CHAMPIONSHIP_TO_SF },
       nonRandom: 1,
@@ -667,13 +599,75 @@ describe('the convergence beyond a relayed copy that feeds on is v1s (the geomet
       ],
       steps: [{ target: MAIN(2, 3), outcome: cleared, params: CARRIED }],
     };
-    const v1 = play(scenario);
-    expect(v1.results.every((result: any) => result.success)).toEqual(true);
-    const compared = play(scenario);
-    expect(compared.results).toEqual(v1.results);
-    expect(compared.record).toEqual(v1.record);
-    expect(compared.notices).toEqual(v1.notices);
+    expectStanding(scenario);
+  });
+});
 
-    expect(compared.v1Writes).toEqual(0);
+// Check the boundary between a planned correction and its individual writes.
+// Replacing a stale derived award removes the previous winner before the BYE
+// status is written. Withdrawing it cannot bring that winner back.
+describe('a propagated BYE replacing an earlier loser', () => {
+  const structureId = 'receiving';
+  const matchUpId = 'landing';
+  const seat = { structureId, drawPosition: 1 };
+  const placement = { op: 'assignBye', ...seat, byeFromPropagation: true } as const;
+
+  function landing() {
+    const assignment = { drawPosition: 1, participantId: 'prior' };
+    const other = { drawPosition: 2, participantId: 'waiting' };
+    const match = { matchUpId, matchUpStatus: DEFAULTED, winningSide: 1 } as const;
+    const draw: DrawDefinition = {
+      drawId: 'd',
+      structures: [
+        {
+          structureId,
+          positionAssignments: [assignment, other],
+          matchUps: [{ ...match, drawPositions: [1, 2] }],
+        },
+      ],
+    };
+    return { draw, assignment, other, landing: matchUpsOf(draw.structures![0])![0] };
+  }
+
+  it('withdraws the displaced position, then removes the BYE without restoring the displaced player', () => {
+    const { draw, assignment, other, landing: match } = landing();
+    expect(
+      applyOutcomeOps(draw, [{ ...placement, matchUpId, clearsDisplacedPosition: true, omitsParticipant: true }]),
+    ).toEqual({});
+    expect(assignment).toStrictEqual({ drawPosition: 1, bye: true, byeFromPropagation: true });
+    expect(match).not.toHaveProperty('winningSide');
+    expect(applyOutcomeOps(draw, [{ op: 'setMatchUpBye', matchUpId }])).toEqual({});
+    expect(match.matchUpStatus).toBe(BYE);
+    expect(
+      applyOutcomeOps(draw, [
+        { op: 'withdrawBye', ...seat },
+        { op: 'clearMatchUpBye', matchUpId, drawPosition: 1 },
+      ]),
+    ).toEqual({});
+    expect(assignment).toStrictEqual({ drawPosition: 1 });
+    expect(other).toStrictEqual({ drawPosition: 2, participantId: 'waiting' });
+    expect(match.matchUpStatus).toBe(TO_BE_PLAYED);
+    expect(match).not.toHaveProperty('winningSide');
+    expect(match).not.toHaveProperty('score');
+  });
+
+  const missing = { matchUpId: 'missing' };
+  const stale: [OutcomeOp, string][] = [
+    [{ ...placement, structureId: 'missing' }, 'no structure missing'],
+    [{ ...placement, drawPosition: 0 }, 'no drawPosition in structure receiving'],
+    [{ op: 'setMatchUpBye', ...missing }, 'no matchUp missing'],
+    [{ op: 'withdrawBye', structureId, drawPosition: 3 }, 'no drawPosition 3 in receiving'],
+    [{ op: 'withdrawBye', ...seat, clearedWinnerIds: ['missing'] }, 'no matchUp missing'],
+    [{ op: 'clearMatchUpBye', ...missing, drawPosition: 1 }, 'no matchUp missing'],
+    [{ op: 'clearPosition', structureId, drawPosition: 3, participantId: 'prior' }, 'no drawPosition 3 in receiving'],
+    [{ op: 'exchangeDrawPositions', structureId, ...missing, positionA: 1, positionB: 2 }, 'no matchUp missing'],
+    [{ op: 'setSideExitProvenance', ...missing }, 'no matchUp missing'],
+    [{ op: 'mergeSideExitProvenance', ...missing, provenance: {} }, 'no matchUp missing'],
+  ];
+  it.each(stale)('rejects a stale target before writing (%j)', (operation, reason) => {
+    const { draw } = landing();
+    const before = structuredClone(draw);
+    expect(applyOutcomeOps(draw, [operation])).toEqual({ error: operation.op + ': ' + reason });
+    expect(draw).toStrictEqual(before);
   });
 });

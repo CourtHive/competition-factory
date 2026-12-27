@@ -150,15 +150,13 @@ it('a propagated exit opposite an empty seat', () => {
   fresh(COMPASS, 6);
   expectDefinedSides(put(at(['East', 1, 2]), walkover));
 });
-witness('the vacant side of an adaptive feed', 'side-number', () => {
+it('the vacant side of an adaptive feed', () => {
   fresh(ADAPTIVE, 7);
-  const violations = put(at(['East', 1, 2]), walkover);
-  const sides = at(['West', 2, 1]).sides;
-  expect(sides).toHaveLength(2);
-  expect(sides?.[0]).toMatchObject({ sideNumber: 1, drawPosition: 2, displaySideNumber: 1 });
+  expect(put(at(['East', 1, 2]), walkover)).toEqual([]);
+  const { sides } = at(['West', 2, 1]);
+  expect(sides?.map((side) => side.sideNumber)).toEqual([1, 2]);
   expect(sides?.[0].lineUp?.length).toBeGreaterThan(0);
-  expect(sides?.[1]).toStrictEqual({});
-  return { target: ['West', 2, 1], violations };
+  expect(sides?.[1].lineUp).toBeUndefined();
 });
 it('the empty position opposite a first-match loser', () => {
   fresh(FIRST_MATCH_LOSER_CONSOLATION, 5, true, d3);

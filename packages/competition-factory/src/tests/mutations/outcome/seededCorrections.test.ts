@@ -24,7 +24,8 @@ import {
 } from '@Constants/matchUpStatusConstants';
 
 /**
- * RESULTS ENTERED, CHANGED AND CLEARED AT RANDOM, from fixed seeds, also between position changes. A refused call
+ * RESULTS ENTERED, CHANGED AND CLEARED AT RANDOM, from fixed seeds, also between position changes and with changes
+ * allowed to spread. A refused call
  * has changed nothing, and results alone always leave a consistent draw.
  */
 const drawId = 'seeded-corrections';
@@ -85,7 +86,12 @@ function generate(random: () => number, drawType: string, seed: number, team?: b
 }
 
 /** a result entered, changed or cleared, half of the time on a line where the matchUp is a team's */
-function enterResult(random: () => number, policyDefinitions: PolicyDefinitions, at: string) {
+function enterResult(
+  random: () => number,
+  policyDefinitions: PolicyDefinitions,
+  at: string,
+  allowChangePropagation?: true,
+) {
   const all = matchUps().filter(({ collectionId }) => !collectionId);
   const decided = all.filter((m) => m.matchUpStatus !== BYE && (m.winningSide || isDouble(m.matchUpStatus)));
   const open = all.filter((m) => !m.winningSide && m.sides?.filter((side) => side.participantId).length === 2);
@@ -102,6 +108,7 @@ function enterResult(random: () => number, policyDefinitions: PolicyDefinitions,
   make(`${at} ${matchUp.structureName} ${matchUp.roundNumber}/${matchUp.roundPosition}`, () =>
     engine.setMatchUpStatus({
       matchUpId: target.matchUpId,
+      allowChangePropagation,
       propagateExitStatus,
       policyDefinitions,
       outcome,
@@ -140,19 +147,36 @@ describe.each(SWEEP_DRAW_TYPES)('%s', (drawType) => {
     }
   });
 
-  // a position changed by hand can leave a seat empty that a result would fill, so only the refusals are held here
-  it.each([
-    ['results between position changes', false, 0.35, 40],
-    ['team matches and their lines', true, 0, 16],
-  ])('%s: a refused call changes nothing', (_name, team, positions, seeds) => {
-    for (let seed = 1; seed <= seeds; seed += 1) {
-      const random = rng(seed * 7919);
-      const policyDefinitions = generate(random, drawType, seed, team);
+  it('a changed winner may change the matches that follow: the draw stays consistent', () => {
+    for (let seed = 1; seed <= 30; seed += 1) {
+      const random = rng(seed * 104729);
+      const policyDefinitions = generate(random, drawType, seed);
       for (let step = 0; step < STEPS; step += 1) {
         const at = `${drawType} seed ${seed} step ${step}`;
-        if (random() < positions) changePosition(random, at);
-        else enterResult(random, policyDefinitions, at);
+        enterResult(random, policyDefinitions, at, true);
+        expect(drawInvariants(record()), at).toEqual([]);
       }
     }
   });
+
+  // a position changed by hand can leave a seat empty that a result would fill, so only the refusals are held here
+  it.each([
+    ['results between position changes', false, 0.35, 40, undefined],
+    ['changes that spread, between position changes', false, 0.35, 20, true],
+    ['team matches and their lines', true, 0, 16, undefined],
+    ['team matches with changes that spread', true, 0.15, 16, true],
+  ] as [string, boolean, number, number, true | undefined][])(
+    '%s: a refused call changes nothing',
+    (_name, team, positions, seeds, spreads) => {
+      for (let seed = 1; seed <= seeds; seed += 1) {
+        const random = rng(seed * 7919);
+        const policyDefinitions = generate(random, drawType, seed, team);
+        for (let step = 0; step < STEPS; step += 1) {
+          const at = `${drawType} seed ${seed} step ${step}`;
+          if (random() < positions) changePosition(random, at);
+          else enterResult(random, policyDefinitions, at, spreads);
+        }
+      }
+    },
+  );
 });

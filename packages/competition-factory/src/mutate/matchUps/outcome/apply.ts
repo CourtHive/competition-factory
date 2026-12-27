@@ -635,6 +635,7 @@ function planResult(shape: PlanShape, ops: OutcomeOp[], route?: Route, stored?: 
     ...tieMatchUpResult,
     ...(connectedStructures && { connectedStructures }),
     ...(placed && { qualifierPlaced: true }),
+    ...(ops.some((op) => op.op === 'relabelPosition' && op.qualifierReplaced) && { qualifierReplaced: true }),
     context: {},
   };
 }

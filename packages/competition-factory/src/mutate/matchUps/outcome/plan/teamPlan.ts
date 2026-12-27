@@ -1,4 +1,5 @@
-import { isActiveMatchUp } from '@Query/matchUp/activeMatchUp';
+import { findStructure } from '@Acquire/findStructure';
+import { heldByPlayedLine, linesInPlay } from '@Query/matchUp/tieMatchUpScore/playedLines';
 import { getPositionAssignments } from '@Query/drawDefinition/positionsGetter';
 import { matchUpsOf, positionAssignmentsOf, structuresOf } from '@Helpers/drawTopology/structureMembers';
 import { removeLineUpSubstitutions } from '@Mutate/drawDefinitions/removeLineUpSubstitutions';
@@ -90,7 +91,7 @@ export function lineExitReason(view: OutcomeView, write?: MatchUpWrite): Abstain
 export function teamReason({
   drawDefinition,
   request,
-  asDual,
+  outerDual,
   route,
   write,
   view,
@@ -101,11 +102,11 @@ export function teamReason({
   view: OutcomeView;
   write?: MatchUpWrite;
   dual?: DualCall;
-  asDual?: true;
+  outerDual?: true;
   route?: Route;
 }): AbstainReason | undefined {
   // A deciding line cannot supply the lineup for a second linked landing.
-  if (asDual) {
+  if (outerDual) {
     if (route === 'winner' && view.targets.winnerLink && write && linkedArrivalSeat(view, write)?.next) return 'team';
     return undefined;
   }
@@ -225,7 +226,7 @@ function manualLineReason(
  * its sides hold a participant; or the scoring policy does not require participants; or one side does and the line is
  * ad hoc, DEFAULTED, or a single exit.
  */
-function lineValidToScore(view: OutcomeView, request: OutcomeRequest): boolean {
+export function lineValidToScore(view: OutcomeView, request: OutcomeRequest): boolean {
   const { count, requireForScoring } = view.participants;
   if (count === 2 || !requireForScoring) return true;
   if (count !== 1) return false;
@@ -330,11 +331,11 @@ export function clearedTallyLines(
  * and no score of value. Each line holding anything of a result is written as a line's own clear writes it, before the
  * dual's own result. A BYE dual has no result to clear, and its lines hold none.
  */
-export function clearedLineOps({ request, view, asDual }: PlanArgs, drawDefinition: DrawDefinition): OutcomeOp[] {
+export function clearedLineOps({ request, view, outerDual }: PlanArgs, drawDefinition: DrawDefinition): OutcomeOp[] {
   const clears =
     view.isTeam &&
     !view.line &&
-    !asDual &&
+    !outerDual &&
     !request.flags.enableAutoCalc &&
     isClearOutcome(request, view.matchUpTieId) &&
     view.existing.matchUpStatus !== BYE;
@@ -652,11 +653,13 @@ export function arrivedLineUpOps(
   { corrected, project, view }: ArrivedLineUpArgs,
   drawDefinition: DrawDefinition,
   ops: OutcomeOp[],
+  winner?: string,
 ): OutcomeOp[] | undefined {
   const reached = project?.(ops)?.inContextDrawMatchUps;
   if (!reached) return undefined;
   const lineUps = firstClassOrExtension({ element: drawDefinition, attribute: 'lineUps', name: LINEUPS }) ?? {};
   const seated = new Set(ops.flatMap((op) => (op.op === 'assignPosition' ? [op.participantId] : [])));
+  if (winner) seated.add(winner);
   return reached.flatMap(({ matchUpId, sides }) => {
     const before = indexed(view, matchUpId)?.sides;
     return (sides ?? []).flatMap(({ participantId, drawPosition, sideNumber }): OutcomeOp[] => {
@@ -804,22 +807,39 @@ export function carriedDualLanding(
   // call still ensures its sides first, which the landing as planned for an arrival does not state
   if (!loser?.arrives) return undefined;
   const { participantId } = loser;
-  // the carry lands on one dual: the one the loser reaches, or past a BYE the dual beyond it (RULE 1, its passage); a
-  // carry on past that dual (its own loser link: the carrier placed again, whose assignment writes the team's line-up
-  // there) is v1's
+  // the carry lands on the dual the loser reaches, or past a BYE the dual beyond it (RULE 1, its passage). From there
+  // the dual's own loser link can take the team on again, and its line-up goes along to each place it is given
   const landedOn = written[0].matchUpId;
-  if (written.some((op) => op.matchUpId !== landedOn) || landing.some((op) => op.op === 'assignPosition'))
-    return undefined;
   const reached = indexed(view, landedOn);
   // planned where both the dual's sides hold their drawPositions (the loser's is one of them): a side holding none (a
   // DOUBLE_ELIMINATION losers' round, half placed) is hydrated unnumbered, and v1 reads it numbered after the arrival
   const seated = reached?.sides?.filter((side) => side.drawPosition) ?? [];
   if (!reached || seated.length !== 2) return undefined;
   const ensuredSides = ensuredArrival(drawDefinition, reached, loserTargetDrawPosition, participantId);
-  return landing.map((op) =>
-    op.op === 'setMatchUpResult' && op.matchUpId === landedOn ? { ...op, ensuredSides } : op,
-  );
+  // a team without a line-up brings none, and leaves the sides there as they are
+  const placed = landing
+    .flatMap((op) =>
+      op.op === 'assignPosition' && op.participantId
+        ? seatedLineUp(
+            drawDefinition,
+            seatedMatch(view, op.structureId, op.drawPosition),
+            op.drawPosition,
+            op.participantId,
+          )
+        : [],
+    )
+    .filter((op) => op.op === 'setSideLineUp' && 'lineUp' in op && !!op.lineUp);
+  return [
+    ...landing.map((op) => (op.op === 'setMatchUpResult' && op.matchUpId === landedOn ? { ...op, ensuredSides } : op)),
+    ...placed,
+  ];
 }
+
+/** the first match of a structure that holds a draw position */
+const seatedMatch = (view: OutcomeView, structureId: string, drawPosition: number) =>
+  view.inContextDrawMatchUps
+    ?.filter((matchUp) => matchUp.structureId === structureId && matchUp.drawPositions?.includes(drawPosition))
+    .sort((a, b) => (a.roundNumber ?? 0) - (b.roundNumber ?? 0))[0];
 
 export function ensuredArrival(
   drawDefinition: DrawDefinition,
@@ -952,7 +972,7 @@ export function reopenTeamAward(
 }
 
 /**
- * A team match an exit had decided, or was waiting on, is open again with both teams still in it. The lines they have
+ * A team match an exit had decided, or was waiting on, is open again with its teams still in it, or the one there. The lines they have
  * played count: it is in progress with their points, as it would be had the exit never arrived. The match the call
  * itself names, and the one its line belongs to, have their own tally.
  */
@@ -986,18 +1006,33 @@ export function reopenedTallyOps(
   });
 }
 
-/** whether the lines put an undecided team match in progress: a cancelled line or a dead rubber alone does not */
-const linesInPlay = (tieMatchUps?: MatchUp[]) => !!isActiveMatchUp({ matchUpStatus: TO_BE_PLAYED, tieMatchUps });
+/**
+ * The team match whose played line the program would erase or hand to another team: one of its two teams is no longer
+ * there. The match the call names, and the one its line belongs to, are the caller's own.
+ */
+export function strandedPlayedLine(
+  view: OutcomeView,
+  after: { matchUps: MatchUp[]; drawDefinition: DrawDefinition },
+  own: (string | undefined)[],
+): string | undefined {
+  if (!view.isTeam && !view.line) return undefined;
+  return view.inContextDrawMatchUps?.find((matchUp) => {
+    if (own.includes(matchUp.matchUpId) || !heldByPlayedLine(matchUp)) return false;
+    const stored = after.matchUps.find((m) => m.matchUpId === matchUp.matchUpId);
+    return !!stored?.drawPositions && !sameTeams(matchUp, stored, after.drawDefinition);
+  })?.matchUpId;
+}
 
-/** whether the positions of the opened match still hold the two teams it had */
+/** whether every team the match had is still there; one may be waiting for its opponent */
 function sameTeams(target: HydratedMatchUp, opened: MatchUp, drawDefinition: DrawDefinition) {
-  const structure = drawDefinition.structures?.find((s) => s.structureId === target.structureId);
+  // a round robin group is held inside its structure
+  const { structure } = findStructure({ structureId: target.structureId, drawDefinition });
   const { positionAssignments } = getPositionAssignments({ drawDefinition, structure });
   const now = (opened.drawPositions ?? []).map(
     (position) => positionAssignments.find((seat) => seat.drawPosition === position)?.participantId,
   );
-  const teams = (target.sides ?? []).map((side) => side.participantId);
-  return teams.length === 2 && now.length === 2 && teams.every((team) => !!team && now.includes(team));
+  const teams = (target.sides ?? []).flatMap((side) => side.participantId ?? []);
+  return !!teams.length && teams.every((team) => now.includes(team));
 }
 
 /** Undo the automatic dual's side preparation without discarding either seated team's line-up. */

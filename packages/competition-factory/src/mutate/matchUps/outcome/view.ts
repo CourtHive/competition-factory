@@ -2128,7 +2128,7 @@ export function buildOutcomeView(args: BuildViewArgs): OutcomeView {
       const { scoreReported, sides, tieFormat } = dualRewrite({ ...context, dualMatchUp: target });
       if (scoreReported || target.disableAutoCalc || target._disableAutoCalc) return;
       const tally = projectTeamOutcome({ ...context, matchUp: target }, {});
-      if (tally.missingTeams || tally.projectedWinningSide || !tally.score?.sets?.length) return;
+      if (tally.projectedWinningSide || !tally.score?.sets?.length) return;
       return { score: tally.score, sides, tieFormat };
     },
     swapMeetsActivePosition: swapMeetsActivePosition({
@@ -2338,10 +2338,12 @@ export function buildOutcomeView(args: BuildViewArgs): OutcomeView {
       propagatesByeOnDoubleExit: propagatesByeOnDoubleExit(appliedPolicies),
       autoPlacesQualifiers: !!appliedPolicies?.[POLICY_TYPE_PROGRESSION]?.autoPlaceQualifiers,
       autoRemovesQualifiers: !!appliedPolicies?.[POLICY_TYPE_PROGRESSION]?.autoRemoveQualifiers,
+      autoReplacesQualifiers: !!appliedPolicies?.[POLICY_TYPE_PROGRESSION]?.autoReplaceQualifiers,
       unlinkedQualifierRemoval:
         !!qualifying?.unlinked &&
         !!matchUp.winningSide &&
         !!appliedPolicies?.[POLICY_TYPE_PROGRESSION]?.autoRemoveQualifiers,
+      incompleteAssignmentCodes: appliedPolicies?.[POLICY_TYPE_SCORING]?.processCodes?.incompleteAssignmentsOnDefault,
       defaultProcessCodes: Array.isArray(
         appliedPolicies?.[POLICY_TYPE_SCORING]?.processCodes?.incompleteAssignmentsOnDefault,
       ),

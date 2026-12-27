@@ -1,11 +1,10 @@
 import { prepareDraw, type ScenarioConfig, type Step } from '@Tests/testHarness/exitPropagation/sweep';
-import { captureNotices } from '../notifications/noticeConformance/harness';
 import { matchUpsOf } from '@Helpers/drawTopology/structureMembers';
+import { expectFeederRefusal } from './expectFeederRefusal';
 import { defined } from '@Tests/helpers/defined';
-import { INVALID_VALUES } from '@Constants/errorConditionConstants';
-import { readFileSync } from 'node:fs';
 import { afterEach, expect, it } from 'vitest';
 import engine from '@Engines/syncEngine';
+import { readFileSync } from 'node:fs';
 
 const cases = [
   {
@@ -120,20 +119,11 @@ it.each(cases)('a single reversed winner in double elimination preserves the oth
 
 it.each(cases)('an ambiguous incoming seat refuses the double-elimination score atomically, seed $seed', (f) => {
   const { params, record, getGeometry } = prepareSingle(f);
-  const { receiver, other } = getGeometry(record);
+  const { receiver, donor, other } = getGeometry(record);
   const occupied = f.seed === 20062607 ? [3, 8] : [7, 10];
   other.drawPositions = occupied;
   engine.setState(record);
-  const before = structuredClone(engine.getTournament().tournamentRecord);
-  for (const force of [false, true]) {
-    const notices = captureNotices(() => {
-      const result = engine.setMatchUpStatus({ ...params, force });
-      expect(result.error).toEqual(INVALID_VALUES);
-      expect(result.info).toContain(receiver.matchUpId);
-    });
-    expect(notices).toEqual([]);
-    expect(engine.getTournament().tournamentRecord).toEqual(before);
-  }
+  expectFeederRefusal(params, receiver.matchUpId, [donor.matchUpId, other.matchUpId]);
 });
 
 it('each double-elimination final owns its incoming winner receipt when the backdraw champion forces a decider', () => {

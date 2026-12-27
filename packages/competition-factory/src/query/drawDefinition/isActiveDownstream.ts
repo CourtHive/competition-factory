@@ -2,6 +2,7 @@ import { getSideExitProvenance, isPropagatedExit, isRecordedHere } from '@Helper
 import { checkScoreHasValue } from '@Scoring/analysis/checkScoreHasValue';
 import { decorateResult } from '@Functions/global/decorateResult';
 import { positionTargets } from '@Query/matchUp/positionTargets';
+import { heldByPlayedLine } from '@Query/matchUp/tieMatchUpScore/playedLines';
 import { isDoubleExit, isExit } from '@Validators/isExit';
 
 // constants and types
@@ -311,6 +312,9 @@ function activeBelow(params: DownstreamArgs, walk: Walk): boolean {
 
   // if a winnerMatchUp contains a WALKOVER and its source matchUps have no winningSides it cannot be considered active
   // unless one of its downstream matchUps is active
+  // a clear takes this match's teams out of the next ones, where a line they played holds them, exit or not
+  const held = walk.clearing && [loserMatchUp, winnerMatchUp].find(heldByPlayedLine);
+  if (held) return blocksClear(walk, held);
   if (contestedDoubleExit(loserMatchUp)) return blocksClear(walk, loserMatchUp);
   if (contestedDoubleExit(winnerMatchUp)) return blocksClear(walk, winnerMatchUp);
 

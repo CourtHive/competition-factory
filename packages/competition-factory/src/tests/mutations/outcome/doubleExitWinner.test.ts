@@ -4,13 +4,15 @@ import { drawInvariants } from '@Tests/testHarness/outcome/drawInvariants';
 import { POLICY_OFF } from '@Tests/testHarness/outcome/directionFixtures';
 import * as recording from '@Mutate/matchUps/outcome/plan/recordedCall';
 import { prepareDraw } from '@Tests/testHarness/exitPropagation/sweep';
+import * as awards from '@Mutate/matchUps/outcome/plan/awardedWinner';
 import { storedRecord } from '@Tests/testHarness/outcome/objectGraph';
 import { afterEach, expect, it, vi } from 'vitest';
 import engine from '@Engines/syncEngine';
 
 // constants and types
-import { FIRST_MATCH_LOSER_CONSOLATION, COMPASS } from '@Constants/drawDefinitionConstants';
+import { FIRST_MATCH_LOSER_CONSOLATION, FEED_IN_CHAMPIONSHIP, COMPASS } from '@Constants/drawDefinitionConstants';
 import {
+  BYE,
   COMPLETED,
   DEFAULTED,
   DOUBLE_DEFAULT,
@@ -164,4 +166,77 @@ it.each([DOUBLE_WALKOVER, DOUBLE_DEFAULT])('leaves a fresh %s and its winner cor
   expect(source()).not.toHaveProperty('score');
   expect(whole).not.toHaveBeenCalled();
   expect(writer).not.toHaveBeenCalled();
+
+  const onward = match('Main', 2, 2);
+  const consolation = match('Consolation', 1, 2);
+  expect(onward.drawPositions).toStrictEqual([6]);
+  expect(consolation.drawPositions).toStrictEqual([7, 8]);
+  for (const receiver of [onward, consolation]) {
+    expect(receiver.matchUpStatus).toBe(TO_BE_PLAYED);
+    expect(receiver).not.toHaveProperty('score');
+    expect(receiver).not.toHaveProperty('winningSide');
+    expect(receiver).not.toHaveProperty('sideExitProvenance');
+  }
+  const seats = (name: string) =>
+    positionAssignmentsOf(
+      storedRecord().events![0].drawDefinitions![0].structures!.find((s) => s.structureName === name)!,
+    )!;
+  const loser = seats('Main').find((a) => a.drawPosition === 5)!.participantId;
+  expect(loser).toBeDefined();
+  const fed = seats('Consolation').find((a) => a.drawPosition === 7)!;
+  expect(fed.participantId).toBe(loser);
+  expect(fed.bye || fed.byeFromPropagation).toBeFalsy();
 });
+
+it.each([
+  { drawType: COMPASS, home: 'East', linked: 'West', position: 1, propagateBye: true },
+  { drawType: FEED_IN_CHAMPIONSHIP, home: 'Main', linked: 'Consolation', position: 8, propagateBye: false },
+])(
+  'replaces both $drawType claims and preserves the other walkover',
+  ({ drawType, home, linked, position, propagateBye }) => {
+    const config = { drawType, drawSize: 16, participantsCount: 16, seed: 17, propagateExitStatus: true };
+    expect(prepareDraw(config, drawId, propagateBye ? undefined : POLICY_OFF)).toBe(true);
+    function seat(name: string, drawPosition: number) {
+      const structure = storedRecord().events![0].drawDefinitions![0].structures!.find(
+        (s) => s.structureName === name,
+      )!;
+      return positionAssignmentsOf(structure)!.find((a) => a.drawPosition === drawPosition)!;
+    }
+    const source = match(home, 1, 1).matchUpId;
+    const other = match(home, 1, 2).matchUpId;
+    enter(other, { matchUpStatus: WALKOVER, winningSide: 1 });
+    enter(source, { matchUpStatus: DOUBLE_WALKOVER });
+    const target = () => match(linked, 1, 1);
+    const receipts = () => Object.values(target().sideExitProvenance ?? {});
+    const held = structuredClone(receipts().find((r) => r.sourceMatchUpId === other));
+    expect(held).toBeDefined();
+    expect(target().matchUpStatus).toBe(propagateBye ? BYE : DOUBLE_WALKOVER);
+    expect(receipts().some((r) => r.sourceMatchUpId === source)).toBe(!propagateBye);
+    if (propagateBye) expect(seat(linked, position)).toMatchObject({ bye: true, byeFromPropagation: true });
+    expect(match(home, 2, 1)).toMatchObject({ matchUpStatus: WALKOVER, winningSide: 2, drawPositions: [3] });
+    expect(match(home, 3, 1).drawPositions).toEqual([3]);
+
+    const proof = vi.spyOn(awards, 'liveWinnerAward');
+    const whole = vi.spyOn(recording, 'recordWholeCall');
+    const writer = vi.spyOn(stateWriter, 'setMatchUpState');
+    enter(source, { winningSide: 2 });
+    if (propagateBye) expect(proof.mock.results.some((r) => r.type === 'return' && r.value)).toBe(true);
+    expect(whole).not.toHaveBeenCalled();
+    expect(writer).not.toHaveBeenCalled();
+    expect(match(home, 1, 1)).toMatchObject({ matchUpStatus: COMPLETED, winningSide: 2 });
+    expect(match(home, 1, 1)).not.toHaveProperty('score');
+    expect(match(home, 2, 1)).toMatchObject({ matchUpStatus: TO_BE_PLAYED, drawPositions: [2, 3] });
+    expect(match(home, 2, 1)).not.toHaveProperty('winningSide');
+    expect(match(home, 2, 1)).not.toHaveProperty('sideExitProvenance');
+    expect(match(home, 3, 1).drawPositions).toEqual([]);
+    expect(target()).toMatchObject({
+      matchUpStatus: WALKOVER,
+      winningSide: 1,
+      drawPositions: [position, position + 1],
+    });
+    expect(seat(home, 1).participantId).toBeDefined();
+    expect(seat(linked, position).participantId).toBe(seat(home, 1).participantId);
+    expect(seat(linked, position).bye || seat(linked, position).byeFromPropagation).toBeFalsy();
+    expect(receipts()).toStrictEqual([held]);
+  },
+);

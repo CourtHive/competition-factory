@@ -7,6 +7,7 @@ import { firstMatchBye } from './firstMatchBye';
 import { holdsReasons } from '../reasons';
 import {
   claimAssignment,
+  exitOriginRelays,
   crossStructurePosition,
   holdsPosition,
   winnerClaimEdge,
@@ -27,12 +28,16 @@ import {
 import { DOUBLE_ELIMINATION, FIRST_MATCHUP } from '@Constants/drawDefinitionConstants';
 import type { HydratedMatchUp } from '@Types/hydrated';
 import type { OutcomeView, PlanArgs } from '../types';
+import { TEAM } from '@Constants/matchUpTypes';
 import type { OutcomeOp } from '../ops';
 import {
   AWAITING_RESULT,
   BYE,
   DEAD_RUBBER,
   DEFAULTED,
+  COMPLETED,
+  DOUBLE_DEFAULT,
+  DOUBLE_WALKOVER,
   IN_PROGRESS,
   INCOMPLETE,
   RETIRED,
@@ -178,7 +183,14 @@ function priorAdvance(draw: ClaimDraw, { match, position }: Branch, next: Hydrat
   if (isDoubleExit(match.matchUpStatus) || next.structureId !== match.structureId) return;
   return positionsOf(match).find((p) => {
     const seat = claimAssignment(draw, match, p);
-    return positionsOf(next).includes(p) && seat && !seat.participantId && !seat.bye && !seat.qualifier;
+    // A place reserved for a qualifier can also have advanced past a pending exit.
+    return (
+      positionsOf(next).includes(p) &&
+      seat &&
+      !seat.participantId &&
+      !seat.bye &&
+      (!seat.qualifier || match.matchUpType !== TEAM)
+    );
   });
 }
 
@@ -315,6 +327,97 @@ function removeClaims(view: OutcomeView, { match, positions, sources }: Loss, op
   }
   ops.push({ op: 'stampUpdatedAt', entity: 'matchUp', id: matchUpId });
   return true;
+}
+
+// Earlier results could leave an obsolete exit waiting opposite an
+// arriving player. Reopen only an unawarded seat whose original loss
+// is proved all the way from the donor, including any intervening BYE.
+export function supersededLoss(draw: ClaimDraw, view: OutcomeView, match: HydratedMatchUp): OutcomeOp[] | undefined {
+  if (
+    !match.sideExitProvenance ||
+    match.winningSide ||
+    view.isTeam ||
+    view.line ||
+    (match.matchUpStatus !== WALKOVER && match.matchUpStatus !== DEFAULTED) ||
+    !unplayed(match)
+  )
+    return;
+  const entries = Object.entries(match.sideExitProvenance);
+  if (entries.length !== 1) return;
+  const [[side, mark]] = entries;
+  const donor = indexed(view, mark.sourceMatchUpId);
+  if (!donor || donor.matchUpStatus === mark.previousMatchUpStatus || carriedExitStatus(mark) !== match.matchUpStatus)
+    return;
+  const key = view.retainedReceiptKey?.(match, Number(side));
+  const edges = winnerClaimEdge(draw, donor)?.targetMatchUps;
+  const landing = edges?.loserMatchUp;
+  const targetPosition = edges?.loserTargetDrawPosition;
+  if (!key || !landing || landing.matchUpId !== donor.loserMatchUpId || !targetPosition) return;
+
+  // Two different double exits meet. Their common result is a double
+  // walkover even when the last loss to arrive was a double default.
+  if (
+    donor.matchUpStatus === DOUBLE_WALKOVER &&
+    mark.previousMatchUpStatus === DOUBLE_DEFAULT &&
+    match.matchUpStatus === DEFAULTED &&
+    landing.matchUpId === match.matchUpId &&
+    !donor.winningSide
+  ) {
+    const origins = Object.values(donor.sideExitProvenance ?? {});
+    if (
+      !unplayed(donor) ||
+      origins.length !== 2 ||
+      match.sides?.some((s) => s.sideNumber === Number(side) && s.participantId) ||
+      !origins.some((r) => r.previousMatchUpStatus === DOUBLE_DEFAULT && r.matchUpStatus === DEFAULTED) ||
+      !origins.some((r) => r.previousMatchUpStatus === DOUBLE_WALKOVER && r.matchUpStatus === WALKOVER) ||
+      !origins.every((r) => {
+        const source = indexed(view, r.sourceMatchUpId);
+        return source && source.matchUpStatus === r.previousMatchUpStatus && source.loserMatchUpId === donor.matchUpId;
+      })
+    )
+      return;
+    const { matchUpId } = match;
+    return [
+      { op: 'setMatchUpResult', matchUpId, matchUpStatus: WALKOVER, retainedExitPlanned: true },
+      {
+        op: 'setSideExitProvenance',
+        matchUpId,
+        provenance: { [key]: { ...mark, matchUpStatus: WALKOVER, previousMatchUpStatus: DOUBLE_WALKOVER } },
+      },
+      { op: 'stampUpdatedAt', entity: 'matchUp', id: matchUpId },
+    ];
+  }
+
+  // The old receipt belongs to a first-round seat in the linked structure.
+  // A later feed has its own history, which this assignment cannot prove.
+  if (
+    landing.structureId === donor.structureId ||
+    landing.roundNumber !== 1 ||
+    donor.matchUpStatus !== COMPLETED ||
+    !donor.winningSide ||
+    mark.previousMatchUpStatus !== match.matchUpStatus
+  )
+    return;
+  const player = donor.sides?.find((s) => s.sideNumber === 3 - donor.winningSide!)?.participantId;
+  if (
+    !player ||
+    !holdsPosition(match, player, targetPosition) ||
+    match.sides?.find((s) => s.sideNumber === Number(side))?.participantId !== player ||
+    claimAssignment(draw, landing, targetPosition)?.participantId !== player
+  )
+    return;
+  const relays = exitOriginRelays(draw, { donor, landing, mark, targetPosition }, match, player);
+  if (!relays) return;
+  const ops: OutcomeOp[] = [];
+  for (const entry of [...relays.map((r) => r.match), match]) {
+    if (
+      !unplayed(entry) ||
+      Object.keys(entry.sideExitProvenance ?? {}).length !== 1 ||
+      !removeClaims(view, { match: entry, positions: new Set(), sources: new Set([donor.matchUpId]) }, ops, false)
+    )
+      return;
+  }
+  return ops;
 }
 
 // A linked withdrawal can remove the opposite reservation before
@@ -715,9 +818,22 @@ function matchesLoserReceipt(
   const receipt = Object.values(match.sideExitProvenance ?? {}).find((r) => r.sourceMatchUpId === from.matchUpId);
   if (!receipt) return true;
   const previous = loserOnly && withdrawsEarlierCarry(view, request) ? request.matchUpStatus : from.matchUpStatus;
-  return (
-    receipt.previousMatchUpStatus === previous &&
-    carriedExitStatus(receipt) === (previous === RETIRED ? WALKOVER : previous)
+  const label = receipt.previousMatchUpStatus;
+  const status = carriedExitStatus(receipt);
+  if (label === previous) return status === (previous === RETIRED ? WALKOVER : previous);
+  // An omitted propagation flag can leave an earlier exit on the same
+  // loser's seat. Only release the receipt on that player's actual side.
+  const position = view.targets.loserTargetDrawPosition;
+  const side = position && sideOf(match, position);
+  return !!(
+    !view.isTeam &&
+    side &&
+    match.sideExitProvenance?.[side] === receipt &&
+    view.retainedReceiptKey?.(match, side) &&
+    (label === RETIRED || label === DEFAULTED || label === WALKOVER) &&
+    status === (label === RETIRED ? WALKOVER : label) &&
+    match.matchUpStatus === status &&
+    match.winningSide !== side
   );
 }
 
@@ -908,16 +1024,33 @@ function priorDouble(
   if (winner.matchUpId === loser.matchUpId) return !bye && releaseDecider(state, source, winner);
   const fed = ordinary && !!request.winningSide && loser.hasFedDrawPosition;
   return withdrawDoubleFeeds(state, source, view, winner, loser, position, {
-    // The source write owns a clear or an explicit set of replacement reasons.
+    // The source write handles points on a new winner, a clear or an explicit set of replacement reasons.
     replacesDetails:
-      request.matchUpStatus === TO_BE_PLAYED || (scoreless(source) && !!request.statusReasons?.input.submitted),
+      request.matchUpStatus === TO_BE_PLAYED ||
+      (!view.isTeam && !!request.winningSide && !holdsReasons(source)) ||
+      (scoreless(source) && !!request.statusReasons?.input.submitted),
     carries: received(loser),
     reopening: !!reopening,
     fed: !!fed,
   });
 }
 
-// Both receivers must give back the advances they got from this double exit.
+// The loser link still supplies the same bye when a double exit
+// changes label. Two byes may exchange places, but once a player
+// has come through, taking them back can undo a later award.
+function advancesPlayer(view: OutcomeView, loser: HydratedMatchUp) {
+  const visited = new Set<string>();
+  let match: HydratedMatchUp | undefined = loser;
+  while (match?.matchUpStatus === BYE && match.structureId === loser.structureId && !visited.has(match.matchUpId)) {
+    visited.add(match.matchUpId);
+    if (match.sides?.some((side) => side.participantId)) return true;
+    if (match.sides?.filter((side) => side.bye).length !== 2) return false;
+    match = indexed(view, match.winnerMatchUpId);
+  }
+  return false;
+}
+
+// Give back only advances that depend on the old result.
 function withdrawDoubleFeeds(
   state: Withdrawal,
   source: HydratedMatchUp,
@@ -995,6 +1128,15 @@ function withdrawDoubleFeeds(
     returned = old;
   }
   state.queue.push({ from: source, match: winner, position: returned });
+  if (
+    !view.isTeam &&
+    !view.line &&
+    seat.bye &&
+    seat.byeFromPropagation &&
+    state.pairedBye === loser.matchUpId &&
+    advancesPlayer(view, loser)
+  )
+    return true;
   // A feed arm takes a BYE even with propagation off. Re-enter
   // the winner and loser only after releasing that same seat.
   const firstMatchReservation = view.targets.loserLink?.linkCondition === FIRST_MATCHUP && reopening && !carries;

@@ -1,7 +1,7 @@
 import { getDrawDefinition, getDrawMatchUps } from '@Tests/testHarness/exitPropagation/transitions';
-import * as recording from '@Mutate/matchUps/outcome/plan/recordedCall';
 import { getDrawInconsistencies } from '@Query/drawDefinition/getDrawInconsistencies';
 import { captureNotices } from '../notifications/noticeConformance/harness';
+import * as recording from '@Mutate/matchUps/outcome/plan/recordedCall';
 import { prepareDraw } from '@Tests/testHarness/exitPropagation/sweep';
 import { setSubscriptions } from '@Global/state/globalState';
 import tournamentEngine from '@Engines/syncEngine';
@@ -190,11 +190,13 @@ it('a carry 7.x wrote past a decided seat is withdrawn where it was written when
 
 it('a carry 7.x wrote past a decided seat, its receipt keyed by side, refuses the played origin as unmigrated', () => {
   carriedPast(true);
+  const recorder = vi.spyOn(recording, 'recordWholeCall');
   const before = stored();
   const notices = captureNotices(() => {
     const refused = apply(['East|1|8', { winningSide: 1 }]);
     expect(refused.error).toEqual(INVALID_VALUES);
     expect(refused.info).toContain('unmigrated sideExitProvenance');
+    expect(recorder).not.toHaveBeenCalled();
   });
   expect(notices).toEqual([]);
   expect(stored()).toEqual(before);

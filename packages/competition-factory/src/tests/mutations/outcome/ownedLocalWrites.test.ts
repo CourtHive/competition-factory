@@ -1,4 +1,7 @@
 import { deleteNotices, setSchemaWriteMode, setSubscriptions } from '@Global/state/globalState';
+import { assertResultNotices } from '@Tests/testHarness/outcome/assertResultNotices';
+import { expectStoredResult } from '@Tests/testHarness/outcome/directionFixtures';
+import { storedRecord } from '@Tests/testHarness/outcome/objectGraph';
 import { matchUpsOf } from '@Helpers/drawTopology/structureMembers';
 
 import { generateOutcomeFromScoreString } from '@Scoring/parse/outcomeFromScoreString';
@@ -21,15 +24,7 @@ import {
   UPDATE_INCONTEXT_MATCHUP,
 } from '@Constants/topicConstants';
 
-/**
- * S2: v2 OWNS THE LOCAL WRITE (outcome v2 executor plan § 6 S2; F1 (a), fail-closed). Under `v2`, a call whose complete
- * plan touches only its own matchUp, with no winner before or after, no exit, nothing directed, no tally and no settle
- * work, is written by v2 (`outcome/apply.ts`) and v1's writer is not asked.
- *
- * The claim is equality: the same steps from the same record, under a fixed clock, leave the same record, raise the same
- * notices (payloads included) and return the same results under `v1` and under `v2`. Ownership is asserted separately,
- * by counting v1's writer, so a `v2` that quietly fell back to v1 cannot pass as owning.
- */
+// Count writes to the live match separately from the stored result checks.
 const v1Writes = vi.hoisted(() => ({ count: 0 }));
 vi.mock('@Mutate/matchUps/matchUpStatus/setMatchUpState', async (importOriginal) => {
   const actual: any = await importOriginal();
@@ -71,7 +66,11 @@ const TOPICS = [MODIFY_MATCHUP, MODIFY_DRAW_DEFINITION, MODIFY_POSITION_ASSIGNME
 const inProgress = (scoreString: string) =>
   generateOutcomeFromScoreString({ scoreString, matchUpStatus: IN_PROGRESS }).outcome;
 
-type Step = (matchUpId: string) => Record<string, unknown>;
+type Step = (matchUpId: string) => {
+  outcome: Record<string, unknown>;
+  matchUpFormat?: string;
+  schedule?: Record<string, unknown>;
+};
 const SHAPES: [string, Step[]][] = [
   ['an in-progress score', [() => ({ outcome: inProgress('3-2') })]],
   ['an in-progress score, corrected', [() => ({ outcome: inProgress('3-2') }), () => ({ outcome: inProgress('4-2') })]],
@@ -114,7 +113,7 @@ function startDate() {
 }
 
 /** the steps on a first-round matchUp, from a fresh record, every topic subscribed and the clock fixed */
-function play(steps: Step[], writeMode: SchemaWriteMode = NATIVE) {
+function play(steps: Step[], writeMode: SchemaWriteMode = NATIVE, refusal?: string) {
   setSchemaWriteMode(writeMode);
 
   setClock('2026-10-25T00:00:00.000Z');
@@ -135,216 +134,158 @@ function play(steps: Step[], writeMode: SchemaWriteMode = NATIVE) {
     .matchUps[0];
 
   v1Writes.count = 0;
-  const results = steps.map((step, i) => {
+  steps.forEach((step, i) => {
     setClock(`2026-10-25T00:0${i + 1}:00.000Z`);
-    return tournamentEngine.setMatchUpStatus({ drawId: 'd', matchUpId, ...step(matchUpId) });
+    const request = step(matchUpId);
+    const recordBefore = canonicalJson(tournamentEngine.getTournament().tournamentRecord);
+    const firstNotice = notices.length;
+    const result = tournamentEngine.setMatchUpStatus({ drawId: 'd', matchUpId, ...structuredClone(request) });
+    const record = canonicalJson(tournamentEngine.getTournament().tournamentRecord);
+    const delivered = notices.slice(firstNotice);
+    if (refusal) {
+      expect(result.error?.code).toBe(refusal);
+      expect(record).toBe(recordBefore);
+      expect(delivered).toEqual([]);
+      return;
+    }
+    expect(result.success).toBe(true);
+    const match = expectStoredResult(storedRecord(), matchUpId, request.outcome);
+    if ([TO_BE_PLAYED, WALKOVER, DOUBLE_WALKOVER].includes(match.matchUpStatus!))
+      expect(match).not.toHaveProperty('score');
+    if (request.matchUpFormat) expect(match.matchUpFormat).toBe(request.matchUpFormat);
+    if (request.schedule) {
+      if ('startTime' in request.schedule) {
+        expect(match.timeItems?.map((item) => [item.itemType, item.itemValue])).toEqual([
+          ['SCHEDULE.TIME.START', request.schedule.startTime],
+          ['SCHEDULE.TIME.END', request.schedule.endTime],
+        ]);
+      } else expect(match.schedule).toMatchObject(request.schedule);
+    }
+    assertResultNotices({ recordBefore, record, notices: delivered });
   });
-  return {
-    // canonical: key order is not part of a record, and the reducer writes a matchUp's fields in its own order
-    record: canonicalJson(tournamentEngine.getTournament().tournamentRecord),
-    v1Writes: v1Writes.count,
-    notices,
-    // a result's `stack` is the trail of the functions that answered it, which differ by construction
-    results: results.map(({ stack: _stack, ...result }: any) => result),
-  };
+  expect(v1Writes.count).toBe(0);
 }
 
-describe('under v2, a local write is v2s, and leaves exactly what v1 leaves', () => {
-  it.each(SHAPES)('%s', (_label, steps) => {
-    const v1 = play(steps);
-    const v2 = play(steps);
-    expect(v1.results.every((result: any) => result.success)).toEqual(true);
-    expect(v1.notices.length).toBeGreaterThan(0);
-
-    expect(v2.v1Writes).toEqual(0);
-    expect(v2.results).toEqual(v1.results);
-    expect(v2.record).toEqual(v1.record);
-    expect(v2.notices).toEqual(v1.notices);
+describe('local results and schedules', () => {
+  it.each(SHAPES)('%s', (_label, steps) => play(steps));
+  it('an exit corrected to a double exit loses its winner', () => {
+    play([
+      () => ({ outcome: { matchUpStatus: WALKOVER, winningSide: 1 } }),
+      () => ({ outcome: { matchUpStatus: DOUBLE_WALKOVER } }),
+    ]);
   });
-});
-
-describe('a result turned into a double exit is v2s (S6)', () => {
-  it('an exit corrected to a double exit: v2 writes the correction, and leaves what v1 leaves', () => {
-    const walkover = { matchUpStatus: WALKOVER, winningSide: 1 };
-    const doubleWalkover = { matchUpStatus: DOUBLE_WALKOVER };
-    const steps = [() => ({ outcome: walkover }), () => ({ outcome: doubleWalkover })];
-    const v1 = play(steps);
-    const v2 = play(steps);
-    expect(v2.results.every((result: any) => result.success)).toEqual(true);
-    // the walkover is v2's (S5) and so is the correction (`completed-to-double-exit`)
-    expect(v2.v1Writes).toEqual(0);
-    expect(v2.record).toEqual(v1.record);
-    expect(v2.notices).toEqual(v1.notices);
-    expect(v2.results).toEqual(v1.results);
+  it('a time that does not parse prevents the result', () => {
+    play(
+      [() => ({ outcome: { winningSide: 1 }, schedule: { scheduledTime: 'not a time' } })],
+      NATIVE,
+      'ERR_INVALID_TIME',
+    );
   });
-});
-
-describe('what v2 does not own goes to v1, whole', () => {
-  it('a schedule v1 refuses (a time that does not parse): v2 refuses it as v1 does, row 16 (S7)', () => {
-    const steps: Step[] = [() => ({ outcome: { winningSide: 1 }, schedule: { scheduledTime: 'not a time' } })];
-    const v1 = play(steps);
-    const v2 = play(steps);
-    expect(v1.results[0].error).toBeDefined();
-    expect(v2.v1Writes).toEqual(0);
-    expect(v2.results).toEqual(v1.results);
-    expect(v2.record).toEqual(v1.record);
-  });
-
-  it('a double exit asked for again, carrying a schedule: v1 writes the schedule alone, and v2 records it (batch 5)', () => {
-    const steps: Step[] = [
+  it('a repeated double exit takes a schedule', () => {
+    play([
       () => ({ outcome: { matchUpStatus: DOUBLE_WALKOVER } }),
       () => ({ outcome: { matchUpStatus: DOUBLE_WALKOVER }, schedule: { scheduledDate: startDate() } }),
-    ];
-    const v1 = play(steps);
-    const v2 = play(steps);
-    expect(v2.v1Writes).toEqual(0);
-    expect(v2.results).toEqual(v1.results);
-    expect(v2.record).toEqual(v1.record);
+    ]);
   });
-
-  it('a schedule carrying a start and an end time: v1 writes them as timeItems, and v2 records them (batch 5)', () => {
-    const steps: Step[] = [() => ({ outcome: { winningSide: 1 }, schedule: { startTime: '10:00', endTime: '11:00' } })];
-    const v1 = play(steps);
-    const v2 = play(steps);
-    expect(v2.v1Writes).toEqual(0);
-    expect(v2.results).toEqual(v1.results);
-    expect(v2.record).toEqual(v1.record);
+  it('a start and end time survive the result', () => {
+    play([() => ({ outcome: { winningSide: 1 }, schedule: { startTime: '10:00', endTime: '11:00' } })]);
   });
-
-  it.each([BRIDGE, LEGACY] as const)(
-    "%s: the planners abstain `write-mode`, and the call is read off v1's whole write and is v2s",
-    (writeMode) => {
-      const v1 = play(SHAPES[0][1], writeMode);
-      const v2 = play(SHAPES[0][1], writeMode);
-      expect(v2.v1Writes).toEqual(0);
-      expect(v2.results).toEqual(v1.results);
-      expect(v2.record).toEqual(v1.record);
-      expect(v2.notices).toEqual(v1.notices);
-    },
-  );
+  it.each([BRIDGE, LEGACY] as const)('%s stores the live score', (mode) => play(SHAPES[0][1], mode));
 });
 
-it('a schedule out of played order with the next matchUp: v2 refuses it as v1 does, against the stored draw (S7)', () => {
-  const run = () => {
-    setClock('2026-10-25T00:00:00.000Z');
-    mocksEngine.generateTournamentRecord({
-      drawProfiles: [{ drawSize: 8, drawId: 'd' }],
-      nonRandom: 1,
-      setState: true,
-    });
-    const { matchUps } = tournamentEngine.allDrawMatchUps({ drawId: 'd', inContext: true });
-    const feeder = matchUps.find((matchUp: any) => matchUp.roundNumber === 1);
-    const next = matchUps.find((matchUp: any) => matchUp.matchUpId === feeder.winnerMatchUpId);
-    const scheduledDate = startDate();
-    tournamentEngine.addMatchUpScheduleItems({
-      schedule: { scheduledDate, scheduledTime: '10:00' },
-      matchUpId: next.matchUpId,
-      drawId: 'd',
-    });
+it('a match cannot be scheduled after its next match', () => {
+  setClock('2026-10-25T00:00:00.000Z');
+  mocksEngine.generateTournamentRecord({
+    drawProfiles: [{ drawSize: 8, drawId: 'd' }],
+    nonRandom: 1,
+    setState: true,
+  });
+  const { matchUps } = tournamentEngine.allDrawMatchUps({ drawId: 'd', inContext: true });
+  const feeder = matchUps.find((matchUp: any) => matchUp.roundNumber === 1);
+  const next = matchUps.find((matchUp: any) => matchUp.matchUpId === feeder.winnerMatchUpId);
+  const scheduledDate = startDate();
+  tournamentEngine.addMatchUpScheduleItems({
+    schedule: { scheduledDate, scheduledTime: '10:00' },
+    matchUpId: next.matchUpId,
+    drawId: 'd',
+  });
 
-    v1Writes.count = 0;
-    const result: any = tournamentEngine.setMatchUpStatus({
-      schedule: { scheduledDate, scheduledTime: '12:00' },
-      matchUpId: feeder.matchUpId,
-      outcome: { winningSide: 1 },
-      drawId: 'd',
-    });
-    const { stack: _stack, ...answer } = result;
-    return {
-      answer,
-      v1Writes: v1Writes.count,
-      record: canonicalJson(tournamentEngine.getTournament().tournamentRecord),
-    };
-  };
-  const v1 = run();
-  const v2 = run();
-  expect(v1.answer.error).toBeDefined();
-  expect(v2.v1Writes).toEqual(0);
-  expect(v2.answer).toEqual(v1.answer);
-  expect(v2.record).toEqual(v1.record);
+  const before = canonicalJson(tournamentEngine.getTournament().tournamentRecord);
+  v1Writes.count = 0;
+  const result: any = tournamentEngine.setMatchUpStatus({
+    schedule: { scheduledDate, scheduledTime: '12:00' },
+    matchUpId: feeder.matchUpId,
+    outcome: { winningSide: 1 },
+    drawId: 'd',
+  });
+  expect(result.error?.code).toBe('ANACHRONISM');
+  expect(v1Writes.count).toBe(0);
+  expect(canonicalJson(tournamentEngine.getTournament().tournamentRecord)).toBe(before);
 });
 
 it.each([
   ['a date outside the tournament, row 25', { scheduledDate: '1999-01-01' }],
   ['a time that does not parse, asked before the dispatch refuses the changed winner, row 16', { scheduledTime: 'x' }],
-])('a schedule v1 refuses: %s (S7)', (_label, schedule) => {
-  const run = () => {
-    setClock('2026-10-25T00:00:00.000Z');
-    mocksEngine.generateTournamentRecord({
-      drawProfiles: [{ drawSize: 8, drawId: 'd' }],
-      nonRandom: 1,
-      setState: true,
-    });
-    const { matchUps } = tournamentEngine.allDrawMatchUps({ drawId: 'd', inContext: true });
-    const first = matchUps.filter((matchUp: any) => matchUp.roundNumber === 1);
-    // the first matchUp decided and its winner played on in the next round: its winner cannot change (row 14)
-    const [feeder, other] = first.filter((matchUp: any) => matchUp.winnerMatchUpId === first[0].winnerMatchUpId);
-    for (const { matchUpId } of [feeder, other])
-      tournamentEngine.setMatchUpStatus({ drawId: 'd', matchUpId, outcome: { winningSide: 1 } });
-    tournamentEngine.setMatchUpStatus({ drawId: 'd', matchUpId: feeder.winnerMatchUpId, outcome: inProgress('3-2') });
+])('invalid schedule: %s', (_label, schedule) => {
+  setClock('2026-10-25T00:00:00.000Z');
+  mocksEngine.generateTournamentRecord({
+    drawProfiles: [{ drawSize: 8, drawId: 'd' }],
+    nonRandom: 1,
+    setState: true,
+  });
+  const { matchUps } = tournamentEngine.allDrawMatchUps({ drawId: 'd', inContext: true });
+  const first = matchUps.filter((matchUp: any) => matchUp.roundNumber === 1);
+  // the first matchUp decided and its winner played on in the next round: its winner cannot change (row 14)
+  const [feeder, other] = first.filter((matchUp: any) => matchUp.winnerMatchUpId === first[0].winnerMatchUpId);
+  for (const { matchUpId } of [feeder, other])
+    tournamentEngine.setMatchUpStatus({ drawId: 'd', matchUpId, outcome: { winningSide: 1 } });
+  tournamentEngine.setMatchUpStatus({ drawId: 'd', matchUpId: feeder.winnerMatchUpId, outcome: inProgress('3-2') });
 
-    v1Writes.count = 0;
-    const result: any = tournamentEngine.setMatchUpStatus({
-      matchUpId: feeder.matchUpId,
-      outcome: { winningSide: 2 },
-      drawId: 'd',
-      schedule,
-    });
-    const { stack: _stack, ...answer } = result;
-    return {
-      answer,
-      v1Writes: v1Writes.count,
-      record: canonicalJson(tournamentEngine.getTournament().tournamentRecord),
-    };
-  };
-  const v1 = run();
-  const v2 = run();
-  expect(v1.answer.error).toBeDefined();
-  expect(v2.v1Writes).toEqual(0);
-  expect(v2.answer).toEqual(v1.answer);
-  expect(v2.record).toEqual(v1.record);
+  const before = canonicalJson(tournamentEngine.getTournament().tournamentRecord);
+  v1Writes.count = 0;
+  const result: any = tournamentEngine.setMatchUpStatus({
+    matchUpId: feeder.matchUpId,
+    outcome: { winningSide: 2 },
+    drawId: 'd',
+    schedule,
+  });
+  expect(result.error?.code).toBe(
+    typeof schedule === 'object' && 'scheduledDate' in schedule ? 'ERR_INVALID_DATE' : 'ERR_INVALID_TIME',
+  );
+  expect(v1Writes.count).toBe(0);
+  expect(canonicalJson(tournamentEngine.getTournament().tournamentRecord)).toBe(before);
 });
 
-it('a winner on a matchUp stored with no drawPositions: v2 refuses it as v1 does, row 24 (S7)', () => {
-  const run = () => {
-    setClock('2026-10-25T00:00:00.000Z');
-    const { tournamentRecord } = mocksEngine.generateTournamentRecord({
-      drawProfiles: [{ drawSize: 8, drawId: 'd' }],
-      nonRandom: 1,
-    });
-    // a record the factory did not produce: a first-round matchUp stored without its drawPositions
-    const matchUp = defined(
-      matchUpsOf(
-        defined(
-          defined(defined(tournamentRecord.events, 'events')[0].drawDefinitions, 'drawDefinitions')[0].structures,
-          'structures',
-        )[0],
-      ),
-      'matchUps',
-    ).find((candidate: any) => candidate.roundNumber === 1 && candidate.roundPosition === 1);
-    Reflect.deleteProperty(defined(matchUp, 'matchUp'), 'drawPositions');
-    tournamentEngine.setState(tournamentRecord);
+it('a missing draw position prevents a winner', () => {
+  setClock('2026-10-25T00:00:00.000Z');
+  const { tournamentRecord } = mocksEngine.generateTournamentRecord({
+    drawProfiles: [{ drawSize: 8, drawId: 'd' }],
+    nonRandom: 1,
+  });
+  // a record the factory did not produce: a first-round matchUp stored without its drawPositions
+  const matchUp = defined(
+    matchUpsOf(
+      defined(
+        defined(defined(tournamentRecord.events, 'events')[0].drawDefinitions, 'drawDefinitions')[0].structures,
+        'structures',
+      )[0],
+    ),
+    'matchUps',
+  ).find((candidate: any) => candidate.roundNumber === 1 && candidate.roundPosition === 1);
+  Reflect.deleteProperty(defined(matchUp, 'matchUp'), 'drawPositions');
+  tournamentEngine.setState(tournamentRecord);
 
-    v1Writes.count = 0;
-    const result: any = tournamentEngine.setMatchUpStatus({
-      policyDefinitions: { scoring: { requireParticipantsForScoring: false } },
-      matchUpId: defined(matchUp, 'matchUp').matchUpId,
-      outcome: { winningSide: 1 },
-      drawId: 'd',
-    });
-    const { stack: _stack, ...answer } = result;
-    return {
-      answer,
-      v1Writes: v1Writes.count,
-      record: canonicalJson(tournamentEngine.getTournament().tournamentRecord),
-    };
-  };
-  const v1 = run();
-  const v2 = run();
-  expect(v1.answer.error?.code).toEqual('ERR_MISSING_DRAW_POSITIONS');
-  expect(v2.v1Writes).toEqual(0);
-  expect(v2.answer).toEqual(v1.answer);
-  expect(v2.record).toEqual(v1.record);
+  const before = canonicalJson(tournamentEngine.getTournament().tournamentRecord);
+  v1Writes.count = 0;
+  const result: any = tournamentEngine.setMatchUpStatus({
+    policyDefinitions: { scoring: { requireParticipantsForScoring: false } },
+    matchUpId: defined(matchUp, 'matchUp').matchUpId,
+    outcome: { winningSide: 1 },
+    drawId: 'd',
+  });
+  expect(result.error?.code).toBe('ERR_MISSING_DRAW_POSITIONS');
+  expect(v1Writes.count).toBe(0);
+  expect(canonicalJson(tournamentEngine.getTournament().tournamentRecord)).toBe(before);
 });
 
 it('an owned write takes no hydration when no one subscribes to the in-context matchUp', () => {

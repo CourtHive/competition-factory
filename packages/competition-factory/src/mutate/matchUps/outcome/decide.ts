@@ -1,22 +1,24 @@
 import { processCompetitionMatchUp } from '@Mutate/drawDefinitions/competition/processCompetitionMatchUp';
+import { arrivedLineUpOps, keptLineUpOps, reopenedTallyOps, storedSide, strandedPlayedLine } from './plan/teamPlan';
 import { hasStaleScoredTime } from '@Mutate/matchUps/matchUpStatus/reconcileScoredTimes';
+import { changedReceiptRefusal, unmigratedProvenanceRefusal } from './provenanceWrite';
 import { reservationSettleOps, withoutOwnSeatWrite } from './plan/reservationSettle';
 import { applyOwnedPlan, applyTemporalPhases, compileTemporalPhases } from './apply';
+import { blockedCorrection, carriedFeederRefusal, refuseOutcome, heldTeams } from './refusals';
 import { recordSettleEvent } from '@Mutate/matchUps/matchUpStatus/settleTelemetry';
 import { PREDICTED_CALL, predictSettleWork, type SettleSite } from './settleWork';
 import { APPLY_VALUES, CLEAR_SCORE, REMOVE_DIRECTED } from './plan/planShared';
 import { topLevelStructureId } from '@Mutate/notifications/drawNotifications';
-import { unmigratedProvenanceRefusal } from './provenanceWrite';
 import { createWorkingView, type WorkingView } from './overlay';
+import { heldByEnteredResult } from './plan/heldByEnteredResult';
 import { reservePendingSeat } from './plan/restoredReservation';
-import { blockedCorrection, refuseOutcome } from './refusals';
 import { getCapturedClock } from '@Global/state/globalState';
 import { freshByeCarry, planDirection } from './direction';
-import { arrivedLineUpOps, keptLineUpOps, reopenedTallyOps, storedSide } from './plan/teamPlan';
 import { advanceAfterBye } from './plan/advanceAfterBye';
 import { recordWholeCall } from './plan/recordedCall';
 import { replayableEffectScope } from './effectScope';
-import { isDoubleExit } from '@Validators/isExit';
+import { isDoubleExit, isExit } from '@Validators/isExit';
+import { exitCarriedFrom } from '@Helpers/drawTopology/sideExitProvenance';
 import { withCapturedClock } from '@Tools/clock';
 import { buildOutcomeView } from './view';
 import { chooseRoute } from './route';
@@ -48,17 +50,40 @@ import type {
 const OWNED_SHAPES = new Set<PlanShape>(['local', 'direction']);
 
 /**
+ * A double exit in a lucky or adaptive draw sends nobody on (`luckyBased`). A winner entered after it is directed as from
+ * a match still to be played, and wins there where an exit already waits.
+ */
+function afterNobodySentOn(view: OutcomeView): OutcomeView {
+  const { existing, line, draw } = view;
+  if (!draw.luckyBased || line || existing.winningSide || !isDoubleExit(existing.matchUpStatus)) return view;
+  return { ...view, existing: { ...existing, matchUpStatus: TO_BE_PLAYED } };
+}
+
+/**
+ * A score with the other winner over a walkover, default or retirement is a match that was played, also where the call
+ * names no status. Naming the other winner alone keeps the exit and changes who receives it.
+ */
+function playedWin(request: OutcomeRequest, view: OutcomeView): OutcomeRequest {
+  const { matchUpStatus, winningSide, score } = request;
+  const { existing } = view;
+  const changes = !!winningSide && !!existing.winningSide && winningSide !== existing.winningSide;
+  if (matchUpStatus || !changes || !score?.sets?.length || !isExit(existing.matchUpStatus)) return request;
+  return { ...request, matchUpStatus: COMPLETED };
+}
+
+/**
  * The call planned against the view (§ 3.1 step 3): the route, the write on the matchUp and the direction, then the plan as ops behind the fail-closed allowlist, then the working view after them and
  * the settle passes' has-work predicates. A plan that leaves a pass work abstains `settle`.
  */
 function planCall(args: BuildViewArgs, view: OutcomeView) {
   // v1's refusal of the call on a copy, where the recorder ran it whole and v1 refused
   let refusedOnCopy: ResultType | undefined;
-  args = { ...args, clockFree: getCapturedClock() === undefined };
+  args = { ...args, clockFree: getCapturedClock() === undefined, request: playedWin(args.request, view) };
   // TEAM auto-calc: a dual whose result is computed from its lines takes the PROJECTED winner and score in
   // place of the call's before anything is routed, as `handleTeamAutoCalc` rewrites v1's parameters
   const planned = autoCalculated(args.request, view);
   const route = chooseRoute(planned, view);
+  if (route === 'winner') view = afterNobodySentOn(view);
   const plan = route ? planWrite(planned, view, route) : undefined;
   // A swap naming just the other winner keeps the original walkover or default.
   // Read its path through the BYE as for an explicit exit, including the links beyond it.
@@ -72,6 +97,8 @@ function planCall(args: BuildViewArgs, view: OutcomeView) {
   const effective = inherited ? { ...planned, matchUpStatus: plan.matchUpStatus } : planned;
   if (inherited) view = buildOutcomeView({ ...args, request: effective });
   const direction = route ? planDirection(effective, view, route) : undefined;
+  const conflict = carriedFeederRefusal(effective, view, route, direction?.loser);
+  if (conflict) return { refused: conflict };
   // Two exits converging in the next round must replace the standing single
   // exit. Check that receiver's stored keys before asking for any writes.
   if (
@@ -90,7 +117,9 @@ function planCall(args: BuildViewArgs, view: OutcomeView) {
   // planning either write, including a call that would otherwise record.
   if (view.line?.relabelsDualExit && dual?.view.correctionKindBlockedBy)
     return { refused: toResult(blockedCorrection(dual.request, dual.view), args) };
+  let refusedBeforeRecording: ResultType | undefined;
   const allowed = planOutcome({
+    force: args.force,
     settles: carrySettles(args, view),
     recordDraws: args.recordDraws,
     clockFree: args.clockFree,
@@ -99,7 +128,11 @@ function planCall(args: BuildViewArgs, view: OutcomeView) {
     rebuild: rebuildView(args, view, effective),
     project: projectOutcome(args, view),
     landing: landingView(args, view),
-    recordWhole: () => recordWholeCall(args, (refusal) => (refusedOnCopy = refusal)),
+    recordWhole: () => {
+      refusedBeforeRecording = changedReceiptRefusal(args, view, direction, plan);
+      if (refusedBeforeRecording) return;
+      return recordWholeCall(args, (refusal) => (refusedOnCopy = refusal));
+    },
     dual,
     request: effective,
     write: plan,
@@ -108,7 +141,13 @@ function planCall(args: BuildViewArgs, view: OutcomeView) {
     view,
   });
   // the working view after the plan (§ 3.2), folded before anything is written to the stored objects it reads
+  if (refusedBeforeRecording) return { refused: refusedBeforeRecording };
   const folded = allowed.ops ? finalizePlan({ args, view, ops: allowed.ops }) : undefined;
+  if (folded && 'stranded' in folded) return { refused: toResult(heldTeams(effective, view, folded.stranded), args) };
+  if (folded && 'held' in folded) {
+    const blocked = { ...view, correctionKindBlockedBy: folded.held };
+    return { refused: toResult(blockedCorrection(effective, blocked), args) };
+  }
   let outcome: OutcomePlan = allowed;
   if (allowed.ops)
     outcome =
@@ -187,6 +226,18 @@ function landingView(args: BuildViewArgs, view: OutcomeView): LandingView {
  * (`error`, `info`, `context`). A call whose complete plan is a shape v2 owns is written by v2; any other is handed back
  * (`{}`), and the entry runs v1's writers on it.
  */
+/**
+ * A walkover changed to a default, or a default to a walkover, for the same winner, without a word on carrying it: an
+ * exit that was carried on stays carried, under its new status.
+ */
+function changesCarriedExit({ matchUpId, matchUpStatus, winningSide, flags }: OutcomeRequest, view: OutcomeView) {
+  const { existing } = view;
+  if (flags.propagateExitStatus !== undefined || !winningSide || winningSide !== existing.winningSide) return false;
+  if (matchUpStatus !== WALKOVER && matchUpStatus !== DEFAULTED) return false;
+  if (existing.matchUpStatus !== (matchUpStatus === WALKOVER ? DEFAULTED : WALKOVER)) return false;
+  return !!view.inContextDrawMatchUps?.some((m) => exitCarriedFrom({ sourceMatchUpId: matchUpId, matchUp: m }));
+}
+
 export function decideOutcomeV2(args: BuildViewArgs): {
   refused?: ResultType;
   owned?: ResultType;
@@ -195,7 +246,12 @@ export function decideOutcomeV2(args: BuildViewArgs): {
   /** v1's refusal of the call, met on a copy before any write (`plan/recordedCall.ts`), returned as it stands */
   refusedOnCopy?: ResultType;
 } {
-  const view = buildOutcomeView(args);
+  let view = buildOutcomeView(args);
+  if (changesCarriedExit(args.request, view)) {
+    const flags = { ...args.request.flags, propagateExitStatus: true };
+    args = { ...args, request: { ...args.request, flags } };
+    view = buildOutcomeView(args);
+  }
   const refusal: Refusal | undefined = refuseOutcome(args.request, view);
   if (refusal) return { refused: toResult(refusal, args) };
   // a call whose complete plan is a shape v2 owns is written by v2, and v1 is not asked (fail-closed)
@@ -493,7 +549,9 @@ function settledFold(
   }
   const advancePosition = reservation ? reservePendingSeat : advanceAfterBye;
   const settled =
-    advance || reservation ? advancePosition(working, view, ops) : reservationSettleOps(working, ops, view);
+    advance || reservation
+      ? advancePosition(working, view, ops, args.request.flags.propagateExitStatus)
+      : reservationSettleOps(working, ops, view);
   if (!settled || working.apply(settled).error) return unsettled;
   const lineUps = settledLineUps(args, view, working, [...ops, ...settled]);
   if (working.apply(lineUps).error) return unsettled;
@@ -528,7 +586,8 @@ function finalizePlan({
   args: BuildViewArgs;
   view: OutcomeView;
   ops?: OutcomeOp[];
-}): { ops: OutcomeOp[]; sites: SettleSite[] } | { error: string } | undefined {
+}):
+  { ops: OutcomeOp[]; sites: SettleSite[] } | { error: string } | { stranded: string } | { held: string } | undefined {
   if (!ops || !args.drawDefinition || !args.matchUpsMap || !view.inContextDrawMatchUps) return undefined;
   // the fold `settles` made of these very ops, if it asked: taken once, the cleanup below is folded into it
   const shared = settleFolds.get(ops);
@@ -547,11 +606,17 @@ function finalizePlan({
     });
   const applied: { error?: string } = shared ? {} : working.apply(ops);
   if (applied.error) return { error: applied.error };
+  const after = { matchUps: working.matchUpsMap.drawMatchUps, drawDefinition: working.drawDefinition };
+  const own = [args.request.matchUpId, view.matchUpTieId];
+  const stranded = !args.request.flags.propagatingExit && strandedPlayedLine(view, after, own);
+  if (stranded) return { stranded };
+  const held = !args.request.flags.propagatingExit && heldByEnteredResult(args.request, view, after.matchUps);
+  if (held) return { held };
   const cleanup: OutcomeOp[] = reopenedTallyOps(
     view,
     [...(shared?.plan ?? ops), ...(shared?.settled ?? [])],
-    { matchUps: working.matchUpsMap.drawMatchUps, drawDefinition: working.drawDefinition },
-    [args.request.matchUpId, view.matchUpTieId],
+    after,
+    own,
   );
   const staleTimes = working.matchUpsMap.drawMatchUps.filter(hasStaleScoredTime);
   for (const matchUp of staleTimes) {

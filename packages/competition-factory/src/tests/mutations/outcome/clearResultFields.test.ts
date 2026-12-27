@@ -1,4 +1,3 @@
-import { storedRecord } from '@Tests/testHarness/outcome/objectGraph';
 import { generateAndAttachLineUps } from '@Tests/testHarness/generateAndAttachLineUps';
 import { firstClassOrExtension } from '@Helpers/extensions/firstClassOrExtension';
 import * as stateWriter from '@Mutate/matchUps/matchUpStatus/setMatchUpState';
@@ -6,6 +5,7 @@ import { TOPICS, won } from '@Tests/testHarness/outcome/directionFixtures';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as recording from '@Mutate/matchUps/outcome/plan/recordedCall';
 import { feederReceiptKey } from '@Helpers/drawTopology/feederReceipts';
+import { storedRecord } from '@Tests/testHarness/outcome/objectGraph';
 import { matchUpsOf } from '@Helpers/drawTopology/structureMembers';
 import { resolveTieFormat } from '@courthive/competition-catalogue';
 import { setSubscriptions } from '@Global/state/globalState';
@@ -293,9 +293,7 @@ describe.each(['planner', 'previous'] as const)('clear a result with the %s writ
       expect(written.sideExitProvenance).toStrictEqual(prior.sideExitProvenance);
       const state = vi.spyOn(stateWriter, 'setMatchUpState');
       remove(matchUpId);
-      // NOT_PLAYED still needs the separate local-status route on entry. Clearing it preserves this receipt too.
-      if (writer === 'planner' && arrival !== undefined)
-        expect(recorder).toHaveBeenCalledTimes(outcome.matchUpStatus === NOT_PLAYED ? 1 : 0);
+      if (writer === 'planner' && arrival !== undefined) expect(recorder).not.toHaveBeenCalled();
       if (arrival === undefined && outcome.matchUpStatus === COMPLETED) {
         if (writer === 'previous') expect(state).toHaveBeenCalled();
         else expect(state).not.toHaveBeenCalled();

@@ -1,3 +1,4 @@
+import { expectExit, expectExitNotices } from '@Tests/testHarness/outcome/directionFixtures';
 import { getDrawMatchUps } from '@Tests/testHarness/exitPropagation/transitions';
 import { setSubscriptions } from '@Global/state/globalState';
 
@@ -6,20 +7,11 @@ import tournamentEngine from '@Engines/syncEngine';
 import { afterEach, expect, it, vi } from 'vitest';
 
 // constants and types
-import { DOUBLE_WALKOVER } from '@Constants/matchUpStatusConstants';
+import { DOUBLE_WALKOVER, WALKOVER } from '@Constants/matchUpStatusConstants';
 
-import { MODIFY_MATCHUP } from '@Constants/topicConstants';
 import { POLICY_TYPE_PROGRESSION } from '@Constants/policyConstants';
 import { OLYMPIC } from '@Constants/drawDefinitionConstants';
-
-/**
- * PR-B refusal (outcome v2, 2026-11-13 L2 ruling §2): a reclaimed loser link whose stale channel reads otherwise than the
- * cursor, and whose loser matchUp gives the walkover's side only through its sides (no feed round, and no structural side
- * for the loser target position once its sides are set aside). v1 resolves that side on the stale channel (DEA:522–530);
- * v2 cannot read it there, so the call stays v1's (OLYMPIC 32 under `doubleExitPropagateBye: false`, seed 21036479:
- * `East|1|10` then `East|1|9`, both double walkovers, from `aByeAdvanceIsAskedOfTheMatchUpAsItStands`'s first order).
- * Of the reclaimed channel's refusals, this is the only one the suite, the double-exit sweep and the TEAM arms reach.
- */
+import { MODIFY_MATCHUP } from '@Constants/topicConstants';
 
 const entries = vi.hoisted(() => ({ cascades: 0 }));
 
@@ -58,7 +50,7 @@ function apply([k, outcome]: Step) {
   expect(result.error).toBeUndefined();
 }
 
-function play() {
+it('the earlier round position feeds side one even when entered second', () => {
   setSubscriptions({ subscriptions: {} });
   expect(prepareDraw(CONFIG as any, drawId, POLICY)).toEqual(true);
   apply(FIRST);
@@ -66,24 +58,32 @@ function play() {
   setSubscriptions({
     subscriptions: {
       [MODIFY_MATCHUP]: (payloads: any[]) =>
-        notices.push(...payloads.map((p) => JSON.stringify([p.matchUp?.matchUpId, p.eventId, p.tournamentId]))),
+        notices.push(
+          ...payloads.map((p) => JSON.stringify([MODIFY_MATCHUP, p.matchUp?.matchUpId, p.eventId, p.tournamentId])),
+        ),
     },
   });
   entries.cascades = 0;
   apply(MEASURED);
-  const draw = getDrawMatchUps(drawId)
-    .map((m: any) =>
-      JSON.stringify([m.matchUpId, m.matchUpStatus, m.winningSide, m.drawPositions, m.sideExitProvenance]),
-    )
-    .sort((a, b) => a.localeCompare(b));
-  return { draw, notices: notices.toSorted((a, b) => a.localeCompare(b)), cascades: entries.cascades };
-}
-
-it('a reclaimed loser link whose walkover side reads only on the stale channel stays v1s', () => {
-  const v1 = play();
-  const v2 = play();
-  expect(v2.draw).toEqual(v1.draw);
-  expect(v2.notices).toEqual(v1.notices);
-  // v2 refuses the call, so v1's cascade runs under v2 too
-  expect(v2.cascades).toEqual(v1.cascades);
+  const sources = { 1: find(MEASURED[0]), 2: find(FIRST[0]) };
+  const east = find('East|2|5');
+  const west = find('West|1|5');
+  expectExit(east, DOUBLE_WALKOVER, [], sources);
+  expectExit(west, DOUBLE_WALKOVER, [9, 10], sources);
+  expectExit(find('East|3|3'), WALKOVER, [], { 1: east });
+  expectExit(find('West|2|3'), WALKOVER, [], { 1: west });
+  expectExit(find('North|1|3'), WALKOVER, [5, 6], { 1: east });
+  expectExit(find('South|1|3'), WALKOVER, [5, 6], { 1: west });
+  expectExitNotices(notices, [
+    sources[1],
+    east,
+    west,
+    find('East|3|3'),
+    find('West|2|3'),
+    find('South|1|3'),
+    find('North|1|3'),
+    find('South|2|2'),
+    find('North|2|2'),
+  ]);
+  expect(entries.cascades).toBe(0);
 });

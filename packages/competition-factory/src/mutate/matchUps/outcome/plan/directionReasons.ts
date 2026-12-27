@@ -7,6 +7,7 @@ import { awaitsPlacement, hasSourceOrigin } from './placementClaims';
 import { relabelKeepsReservation } from './standingReservation';
 import { firstMatchRemoval } from './firstMatchRemoval';
 import { heldLoserByeClaims } from './heldLoserBye';
+import { exitCarriedFrom } from '@Helpers/drawTopology/sideExitProvenance';
 import { isDoubleExit } from '@Validators/isExit';
 import { arrivalSeed } from './seededArrival';
 import { freshByeCarry } from '../direction';
@@ -34,11 +35,22 @@ import {
   propagatesSingleExit,
   deciderSeats,
   unstatusedTarget,
+  teamWaits,
+  indexed,
 } from './planShared';
 
 // constants and types
-import { DEAD_RUBBER, BYE, IN_PROGRESS, RETIRED, TO_BE_PLAYED, COMPLETED } from '@Constants/matchUpStatusConstants';
 import { keptOutByeChain } from './byeChain';
+import {
+  NOT_PLAYED,
+  CHALLENGED,
+  DEAD_RUBBER,
+  BYE,
+  IN_PROGRESS,
+  RETIRED,
+  TO_BE_PLAYED,
+  COMPLETED,
+} from '@Constants/matchUpStatusConstants';
 import type {
   ExitReasonArgs,
   AbstainReason,
@@ -68,6 +80,17 @@ export function localReason({
   // a line sends nobody on: its values are applied where it stands, whatever its dual has directed
   const local = LOCAL_ROUTES.has(route!) || (!!view.line && route === APPLY_VALUES);
   if (!route || !write || !local) return 'route';
+  // These statuses belong to the match itself. Only a decider can be
+  // marked unnecessary outside a dual.
+  if (
+    route === 'clear' &&
+    !view.isTeam &&
+    !view.line &&
+    (write.matchUpStatus === NOT_PLAYED ||
+      (write.matchUpStatus === DEAD_RUBBER && view.isDeciderMatchUp) ||
+      (write.matchUpStatus === CHALLENGED && view.existing.matchUpStatus === CHALLENGED))
+  )
+    return;
   // a line that is not needed any more is written where it stands, and its dual counted without it
   const unneeded = !!view.line && write.matchUpStatus === DEAD_RUBBER;
   if (!unneeded && !LOCAL_STATUSES.has(write.matchUpStatus)) return 'route';
@@ -94,7 +117,8 @@ export function plainLoserReason(
   if (targets.byeTarget) return 'loser';
   if (!targets.loserStructureId || !targets.loserTargetDrawPosition || !targets.loserTargetSeat?.free) return 'loser';
   if (targets.seededParticipantIds?.includes(loser.participantId) && !arrivalSeed(view, loser)) return 'loser';
-  if (targets.loserMatchUpHasResult || targets.loserMatchUpCarriesExit)
+  const waits = !loser.exit && teamWaits(indexed(view, targets.loserMatchUpId));
+  if ((targets.loserMatchUpHasResult && !waits) || targets.loserMatchUpCarriesExit)
     // C29: a double exit's produced exit pending beside the free seat is awarded to the arrival (`producedLoserArrival`).
     // A produced exit is never awarded to a free seat before its arrival: it waits there, pending
     return producedLoserArrival(view, loser) ? undefined : 'cascade';
@@ -371,6 +395,7 @@ export function correctedSingleExit(args: ExitReasonArgs): boolean {
   const { request, view, route, write, direction } = args;
   const { existing } = view;
   if (route !== 'winner' || !existing.winningSide || !directedBothSides(view, write)) return false;
+  if (withdrawsCarriedExit(args) && SINGLE_EXITS.has(write.matchUpStatus)) return false;
   if (exitWriteIsV1s(request, view, write)) return false;
   if (directsElsewhere(direction)) return false;
   const loser = direction?.loser;
@@ -393,13 +418,29 @@ export function correctedSingleExit(args: ExitReasonArgs): boolean {
 
 // Only the identity on the winning path can change. A loser already
 // seated under a result may need their entire linked path projected.
+/** The exit still stands where its loser carried it, under the status this call replaces. */
+function leavesCarriedExit({ view, request, write }: ExitReasonArgs): boolean {
+  const { matchUpStatus } = view.existing;
+  if (!view.isTeam && !SINGLE_EXITS.has(write?.matchUpStatus)) return false;
+  if (write?.matchUpStatus === matchUpStatus || !SINGLE_EXITS.has(matchUpStatus)) return false;
+  return !!view.inContextDrawMatchUps?.some((matchUp) =>
+    exitCarriedFrom({ sourceMatchUpId: request.matchUpId, matchUp }),
+  );
+}
+
+/** Entered as not carried, a changed exit takes back the one its loser carried. */
+const withdrawsCarriedExit = (args: ExitReasonArgs): boolean =>
+  args.request.flags.propagateExitStatus === false && leavesCarriedExit(args);
+
 export function relabelledExit(args: ExitReasonArgs): boolean | 'project' {
   const { request, view, write, direction, route } = args;
   const previous = view.existing.winningSide;
   if (!previous || !directedBothSides(view, write) || exitWriteIsV1s(request, view, write)) return false;
   if ((route === 'swap') !== (write.winningSide !== previous)) return false;
   if (directsElsewhere(direction) || (direction?.winner && route !== 'swap')) return false;
-  if (heldCarryCorrectionOps(args) || !direction?.loser) return true;
+  if (heldCarryCorrectionOps(args)) return true;
+  if (withdrawsCarriedExit(args)) return false;
+  if (!direction?.loser) return !leavesCarriedExit(args);
   const { loser } = direction;
   if (loser.bye) return relabelKeepsReservation(args);
   if (!loser.arrives) return false;
@@ -527,10 +568,12 @@ export function directionReason(args: {
   const through = target.hasBye ? targets.winnerThroughBye?.[write.winningSide as 1 | 2] : undefined;
   // an unwound call's next matchUp is on the unwind's path, written back to be played before the winner arrives: a
   // result it holds (an award the unwind releases) is taken back with it
-  if ((target.hasBye && !through) || (target.holdsResult && !unwound)) return 'cascade';
+  const waits = teamWaits(indexed(view, targets.winnerMatchUpId));
+  if ((target.hasBye && !through) || (target.holdsResult && !unwound && !waits)) return 'cascade';
   if (!unwound && (target.carriesExit || target.carriedStatuses.length)) return 'cascade';
   // a target generated with no status (LUCKY_DRAW, adaptive) is written TO_BE_PLAYED by v1 as the winner arrives
-  if (target.matchUpStatus !== TO_BE_PLAYED && !unstatusedTarget(target) && !through && !unwound) return 'route';
+  if (target.matchUpStatus !== TO_BE_PLAYED && !unstatusedTarget(target) && !through && !unwound && !waits)
+    return 'route';
   if (!targets.sideDrawPositions[write.winningSide as 1 | 2]) return 'route';
   return undefined;
 }
