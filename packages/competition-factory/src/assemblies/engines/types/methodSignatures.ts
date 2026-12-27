@@ -137,6 +137,7 @@ import type { getApplicableAwardProfileLevels } from '@Query/scales/getApplicabl
 import type { scheduleMatchUps } from '@Mutate/matchUps/schedule/scheduleMatchUps/scheduleMatchUps';
 import type { addIndividualParticipantIds } from '@Mutate/participants/addIndividualParticipantIds';
 import type { mergeIndividualParticipants } from '@Mutate/participants/mergeIndividualParticipants';
+import type { projectMatchUpsFinish } from '@Query/matchUps/finishProjection/projectMatchUpsFinish';
 import type { getEventStructures, getTournamentStructures } from '@Query/structure/structureGetter';
 import type { getTournamentInconsistencies } from '@Query/tournaments/getTournamentInconsistencies';
 import type { getCompetitionVenues, getVenuesAndCourts } from '@Query/venues/venuesAndCourtsGetter';
@@ -1115,6 +1116,7 @@ export interface MethodSignatures {
   processCompetitionRound: EngineMethod<typeof processCompetitionRound>;
   proColumnResolve: EngineMethod<typeof proColumnResolve>;
   proConflicts: EngineMethod<typeof proConflicts>;
+  projectMatchUpsFinish: EngineMethod<typeof projectMatchUpsFinish>;
   promoteAlternate: EngineMethod<typeof promoteAlternate>;
   promoteAlternates: EngineMethod<typeof promoteAlternates>;
   proposeAmendment: EngineMethod<typeof proposeAmendment>;

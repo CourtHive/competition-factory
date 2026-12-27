@@ -150,6 +150,7 @@ module.exports = {
             'concepts/automated-scheduling',
             'concepts/pro-scheduling',
             'concepts/scheduling-conflicts',
+            'concepts/finish-projection',
             'concepts/date-time-handling',
             'concepts/competition-clock',
             'concepts/randomness',
