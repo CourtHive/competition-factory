@@ -5,10 +5,10 @@ import { relabelsDoubleExit, relabelledAward, retainedReservation } from './plan
 import { notesReason, scheduleOps, scheduleReason, schedulesUnplayed } from './plan/schedulePlan';
 import { producedRelayAfterOps, unwoundOps, unwoundPath, unwoundView } from './plan/unwindPath';
 import { standaloneBareWinnerOps, standaloneCarriedWinnerOps } from './plan/standaloneIndirect';
+import { directedPath, reopensPlay, supersededLoss, withdrawnClaims } from './plan/withdrawal';
 import { producedExitOps, producedReason, staysInGroup } from './plan/producedConvergence';
 import { retainedCarriedAwardOps, terminalOccupiedWinnerOps } from './plan/terminalAward';
 import { needsTallyWithdrawal, unadvancedDoubleExit } from './plan/unadvancedDoubleExit';
-import { directedPath, reopensPlay, withdrawnClaims } from './plan/withdrawal';
 import { hasPositionalReceipts } from '@Helpers/drawTopology/feederReceipts';
 import { linkedLoserTarget, linkedDepartureSeat } from './plan/linkedWinner';
 import { heldExitSentOps, keepHeldScoredTime } from './plan/heldExitSentOn';
@@ -277,7 +277,21 @@ function exitReason(args: ExitReasonArgs): AbstainReason | SeatObligation | Rela
   if (directsElsewhere(direction) && (propagatesSingleExit(request) || !deciderSeats(view, write, direction)))
     return 'exit';
   if (loser?.carriedPast || loser?.withdrawn) return 'exit';
-  if (loser?.converged) return convergedReason(view, request, write, loser, undefined, args.drawDefinition);
+  if (loser?.converged) {
+    // Project the arrival again if the waiting player has since completed
+    // their match. Two exits no longer meet in that seat.
+    const match = indexed(view, loser.matchUpId);
+    const { inContextDrawMatchUps } = view;
+    const { drawDefinition } = args;
+    if (
+      match &&
+      drawDefinition &&
+      inContextDrawMatchUps &&
+      supersededLoss({ drawDefinition, inContextDrawMatchUps }, view, match)
+    )
+      return 'exit';
+    return convergedReason(view, request, write, loser, undefined, drawDefinition);
+  }
   if (loser?.exit) return carriedReason(view, write);
   return undefined;
 }
@@ -1194,7 +1208,13 @@ function relabelResult(args: PlanArgs, refresh: OutcomeOp[]) {
   if (!write || !bareResultRequest(result)) return undefined;
   // An explicitly cleared played score leaves no blank score object.
   const source = score && !checkScoreHasValue({ score }) ? { ...write, resetsScore: true as const } : write;
-  const effect = awardeePlayedOn(args) ? 'held' : relabelEffect(args);
+  const playedOn = awardeePlayedOn(args);
+  // Keeping the earned position does not freeze the label of a carried loss.
+  if (playedOn && args.route === APPLY_VALUES) {
+    const retained = standingReentry(args);
+    if (retained) return retained;
+  }
+  const effect = playedOn ? 'held' : relabelEffect(args);
   const swaps = swapOps(view, args.route);
   if (effect === 'held') return firstResultProgram({ ...args, write: source }, [...swaps, ...refresh], 'local', view);
   // The projected draw no longer contains the receipts we withdrew.
@@ -2372,7 +2392,13 @@ function firstResultProgram(
   ];
   for (const op of ops) {
     if (before && (view.drawType !== DOUBLE_ELIMINATION || args.route === DOUBLE_EXIT)) {
-      if (op.op === 'assignBye') op.omitsParticipant = true;
+      // A propagated vacancy on a continuing loser link has the
+      // same explicit empty seat as the original two-way placement.
+      if (
+        op.op === 'assignBye' &&
+        (view.isTeam || args.route !== DOUBLE_EXIT || !indexed(view, view.targets.loserMatchUpId)?.loserMatchUpId)
+      )
+        op.omitsParticipant = true;
       // Seating the winner completes a pending award. Its old reset
       // strings cannot describe the result just awarded.
       if (op.op === 'setMatchUpDrawPositions' && op.awardedSide && emptyScore(indexed(view, op.matchUpId)))
