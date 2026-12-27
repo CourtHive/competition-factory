@@ -79,6 +79,7 @@ import type {
 export type OutcomeOp =
   | {
       op: 'setMatchUpResult';
+      processCodes?: string[];
       /** A skipped score write only drops unset fields. It must leave an older score object intact. */
       omitUndefinedResultKeys?: true | 'keepScore';
       /**
@@ -730,6 +731,7 @@ function setMatchUpResult(matchUp: MatchUp, op: Extract<OutcomeOp, { op: 'setMat
   const dualBefore = dualResultBefore(matchUp, op, context);
   const ordinary = phase === 'ordinary-result';
   applyExitReceipt(matchUp, op);
+  if (op.processCodes) matchUp.processCodes = [...op.processCodes];
   if (op.disableAutoCalc !== undefined)
     setFirstClassOrExtension({
       element: matchUp,

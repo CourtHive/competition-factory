@@ -1,18 +1,18 @@
 import { processCompetitionMatchUp } from '@Mutate/drawDefinitions/competition/processCompetitionMatchUp';
+import { arrivedLineUpOps, keptLineUpOps, reopenedTallyOps, storedSide, strandedPlayedLine } from './plan/teamPlan';
 import { hasStaleScoredTime } from '@Mutate/matchUps/matchUpStatus/reconcileScoredTimes';
+import { changedReceiptRefusal, unmigratedProvenanceRefusal } from './provenanceWrite';
 import { reservationSettleOps, withoutOwnSeatWrite } from './plan/reservationSettle';
 import { applyOwnedPlan, applyTemporalPhases, compileTemporalPhases } from './apply';
+import { blockedCorrection, carriedFeederRefusal, refuseOutcome, heldTeams } from './refusals';
 import { recordSettleEvent } from '@Mutate/matchUps/matchUpStatus/settleTelemetry';
 import { PREDICTED_CALL, predictSettleWork, type SettleSite } from './settleWork';
 import { APPLY_VALUES, CLEAR_SCORE, REMOVE_DIRECTED } from './plan/planShared';
 import { topLevelStructureId } from '@Mutate/notifications/drawNotifications';
-import { unmigratedProvenanceRefusal } from './provenanceWrite';
 import { createWorkingView, type WorkingView } from './overlay';
 import { reservePendingSeat } from './plan/restoredReservation';
-import { blockedCorrection, heldTeams, refuseOutcome } from './refusals';
 import { getCapturedClock } from '@Global/state/globalState';
 import { freshByeCarry, planDirection } from './direction';
-import { arrivedLineUpOps, keptLineUpOps, reopenedTallyOps, storedSide, strandedPlayedLine } from './plan/teamPlan';
 import { advanceAfterBye } from './plan/advanceAfterBye';
 import { recordWholeCall } from './plan/recordedCall';
 import { replayableEffectScope } from './effectScope';
@@ -72,6 +72,8 @@ function planCall(args: BuildViewArgs, view: OutcomeView) {
   const effective = inherited ? { ...planned, matchUpStatus: plan.matchUpStatus } : planned;
   if (inherited) view = buildOutcomeView({ ...args, request: effective });
   const direction = route ? planDirection(effective, view, route) : undefined;
+  const conflict = carriedFeederRefusal(effective, view, route, direction?.loser);
+  if (conflict) return { refused: conflict };
   // Two exits converging in the next round must replace the standing single
   // exit. Check that receiver's stored keys before asking for any writes.
   if (
@@ -90,7 +92,9 @@ function planCall(args: BuildViewArgs, view: OutcomeView) {
   // planning either write, including a call that would otherwise record.
   if (view.line?.relabelsDualExit && dual?.view.correctionKindBlockedBy)
     return { refused: toResult(blockedCorrection(dual.request, dual.view), args) };
+  let refusedBeforeRecording: ResultType | undefined;
   const allowed = planOutcome({
+    force: args.force,
     settles: carrySettles(args, view),
     recordDraws: args.recordDraws,
     clockFree: args.clockFree,
@@ -99,7 +103,11 @@ function planCall(args: BuildViewArgs, view: OutcomeView) {
     rebuild: rebuildView(args, view, effective),
     project: projectOutcome(args, view),
     landing: landingView(args, view),
-    recordWhole: () => recordWholeCall(args, (refusal) => (refusedOnCopy = refusal)),
+    recordWhole: () => {
+      refusedBeforeRecording = changedReceiptRefusal(args, view, direction, plan);
+      if (refusedBeforeRecording) return;
+      return recordWholeCall(args, (refusal) => (refusedOnCopy = refusal));
+    },
     dual,
     request: effective,
     write: plan,
@@ -108,6 +116,7 @@ function planCall(args: BuildViewArgs, view: OutcomeView) {
     view,
   });
   // the working view after the plan (§ 3.2), folded before anything is written to the stored objects it reads
+  if (refusedBeforeRecording) return { refused: refusedBeforeRecording };
   const folded = allowed.ops ? finalizePlan({ args, view, ops: allowed.ops }) : undefined;
   if (folded && 'stranded' in folded) return { refused: toResult(heldTeams(effective, view, folded.stranded), args) };
   let outcome: OutcomePlan = allowed;
@@ -494,7 +503,9 @@ function settledFold(
   }
   const advancePosition = reservation ? reservePendingSeat : advanceAfterBye;
   const settled =
-    advance || reservation ? advancePosition(working, view, ops) : reservationSettleOps(working, ops, view);
+    advance || reservation
+      ? advancePosition(working, view, ops, args.request.flags.propagateExitStatus)
+      : reservationSettleOps(working, ops, view);
   if (!settled || working.apply(settled).error) return unsettled;
   const lineUps = settledLineUps(args, view, working, [...ops, ...settled]);
   if (working.apply(lineUps).error) return unsettled;

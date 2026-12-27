@@ -2,12 +2,13 @@ import { PRODUCED_EXIT_POLICY } from '@Tests/testHarness/exitPropagation/produce
 import { removeAssignment } from '@Tests/mutations/drawDefinitions/testingUtilities';
 import POLICY_SCORING_DEFAULT from '@Fixtures/policies/POLICY_SCORING_DEFAULT';
 import { TEMPLATE_SCORING_USTA } from '@courthive/competition-catalogue';
+import * as recording from '@Mutate/matchUps/outcome/plan/recordedCall';
 import { setSubscriptions } from '@Global/state/globalState';
 import type { PolicyDefinitions } from '@Types/factoryTypes';
 import tournamentEngine from '@Engines/syncEngine';
 import mocksEngine from '@Assemblies/engines/mock';
+import { expect, test, vi } from 'vitest';
 import { unique } from '@Tools/arrays';
-import { expect, test } from 'vitest';
 
 // constants
 import { COMPASS, CURTIS_CONSOLATION, FIRST_MATCH_LOSER_CONSOLATION } from '@Constants/drawDefinitionConstants';
@@ -990,7 +991,10 @@ test('FMLC: resetting the fall-through source is ALLOWED while the consolation e
 
   // …but pAdv did not PLAY it — they fell through a walkover the cascade produced, which is
   // ADVANCED active rather than genuinely active, so the source may be reset.
+  const recorder = vi.spyOn(recording, 'recordWholeCall');
   const result = resetToTBP(drawId, mainMatchUp(2, 1).matchUpId);
+  expect(recorder).not.toHaveBeenCalled();
+  recorder.mockRestore();
   expect(result.error).toBeUndefined();
 
   // The fall-through is taken back and the matchUp returns to the state forward play left it in before `Main|2|1`

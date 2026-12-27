@@ -206,7 +206,9 @@ it.each(['direct loser', 'winner relay'] as const)(
         2: { sourceMatchUpId: source.matchUpId, previousMatchUpStatus: COMPLETED },
       };
     }
+    const recorder = vi.spyOn(recording, 'recordWholeCall');
     const result = playCall(call);
+    expect(recorder).not.toHaveBeenCalled();
     expect(result.result.error.code).toBe('ERR_INVALID_VALUES');
     expect(result.result.info).toContain('unmigrated');
     expect(result.record).toBe(canonicalJson(call.prepared));
@@ -231,5 +233,9 @@ it('preserves compatibility for an additional linked-owner mark outside the doub
   find(source.winnerMatchUpId).sideExitProvenance = {
     1: { sourceMatchUpId: linked.matchUpId, previousMatchUpStatus: DOUBLE_WALKOVER, matchUpStatus: WALKOVER },
   };
-  compare(call, false);
+  const answer = compare(call, true);
+  expect(answer.result.error.code).toBe('ERR_INVALID_VALUES');
+  expect(answer.result.info).toContain('unmigrated');
+  expect(answer.notices).toEqual([]);
+  expect(answer.record).toBe(canonicalJson(call.prepared));
 });
