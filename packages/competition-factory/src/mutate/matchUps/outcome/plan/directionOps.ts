@@ -19,7 +19,7 @@ import { notesReason, scheduleReason } from './schedulePlan';
 import { plannedWinnerReceipt } from './producedTarget';
 import { scheduleArrivals } from './scheduleArrivals';
 import { isDoubleExit } from '@Validators/isExit';
-import { firstMatchBye } from './firstMatchBye';
+import { doubleExitKeepsFirstMatchBye, firstMatchBye } from './firstMatchBye';
 import { unusedDecider } from '../pendingFinal';
 import { arrivalSeed } from './seededArrival';
 import { withFirstWin } from './withFirstWin';
@@ -896,7 +896,7 @@ function receipt(projection: Projection, { feed, positions, side }: Receiver) {
     : match;
   // A previous BYE may have acquired this position
   // during this call. Bind the winner key against the feeder that delivered it.
-  if (position && !feeder.drawPositions?.includes(position)) {
+  if (position && !indexed(view, feeder.matchUpId)?.drawPositions?.includes(position)) {
     const working = project?.(ops);
     if (!working) return undefined;
     view = { ...view, inContextDrawMatchUps: working.inContextDrawMatchUps };
@@ -1397,10 +1397,14 @@ function intactFeeds(
   const inferred = storesEdges ? undefined : new Map(inContextDrawMatchUps.map((match) => [match.matchUpId, match]));
   // A voluntary consolation shell with no matches supplies no claim.
   const structures = drawDefinition.structures?.filter((structure) => matchUpsOf(structure)?.length);
-  if (!structures?.length || (structures.length > 1 && !links?.length)) return false;
+  if (!structures?.length) return false;
+  // Independent brackets can share a draw. Without links every stored
+  // target must belong to the same bracket as its feeder.
+  const separate = structures.length > 1 && !links?.length;
   return structures.every((structure) => {
     const matches = matchUpsOf(structure);
     if (!matches?.length) return false;
+    const local = separate && new Set(matches.map((m) => m.matchUpId));
     const touched = matches.some((m) => visited.has(m.matchUpId));
     const sizes = new Map<number, number>();
     for (const { roundNumber } of matches) {
@@ -1414,6 +1418,8 @@ function intactFeeds(
       // An unplayed match in an independent structure supplies no winner.
       // Its missing pointer is neither followed nor filled in by this plan.
       const targets = inferred?.get(m.matchUpId) ?? m;
+      if (local && (targets.loserMatchUpId || (targets.winnerMatchUpId && !local.has(targets.winnerMatchUpId))))
+        return false;
       // In a round held for later selection, neither outgoing place is due yet.
       if (
         holdsOddRound &&
@@ -1564,8 +1570,25 @@ function fixedDoubleFeeds({ isTeam, draw, targets }: OutcomeView) {
 }
 
 function retainsFirstMatchBye({ corrected, view }: PlanArgs) {
+  const { targets } = view;
+  // Neither player can lose a first match here. The reserved place
+  // was a BYE before this result and still has no eligible loser.
+  if (
+    !view.isTeam &&
+    !view.line &&
+    targets.loserLink?.linkCondition === FIRST_MATCHUP &&
+    targets.priorWinsBefore[1] > 0 &&
+    targets.priorWinsBefore[2] > 0 &&
+    targets.loserMatchUpStatus === BYE &&
+    targets.loserTargetSeat?.bye &&
+    targets.loserTargetSeat.byeFromPropagation
+  )
+    return true;
   return (
-    corrected && firstMatchBye(corrected) && view.draw.propagatesByeOnDoubleExit && view.targets.loserTargetSeat?.bye
+    corrected &&
+    firstMatchBye(corrected) &&
+    doubleExitKeepsFirstMatchBye(corrected) &&
+    view.targets.loserTargetSeat?.bye
   );
 }
 

@@ -1,4 +1,6 @@
 import * as recording from '@Mutate/matchUps/outcome/plan/recordedCall';
+import { getTournamentRecords } from '@Global/state/globalState';
+import { canonicalJson } from '@Tools/canonicalJson';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { defined } from '@Tests/helpers/defined';
 import mocks from '@Assemblies/engines/mock';
@@ -6,6 +8,7 @@ import engine from '@Engines/syncEngine';
 
 // constants and types
 import { COMPLETED, DEFAULTED, DOUBLE_WALKOVER, TO_BE_PLAYED, WALKOVER } from '@Constants/matchUpStatusConstants';
+import { MISSING_ASSIGNMENTS } from '@Constants/errorConditionConstants';
 import { FIRST_ROUND_LOSER_CONSOLATION } from '@Constants/drawDefinitionConstants';
 import { POLICY_TYPE_SCORING } from '@Constants/policyConstants';
 import type { MatchUpOutcome } from '@Types/factoryTypes';
@@ -63,7 +66,6 @@ describe.each([WALKOVER, DEFAULTED] as const)('a team arrives in the consolation
   });
 
   it.each<[string, MatchUpOutcome]>([
-    ['won', { winningSide: 1 }],
     ['walked over', { matchUpStatus: WALKOVER, winningSide: 2 }],
     ['called off for both', { matchUpStatus: DOUBLE_WALKOVER }],
   ])('a line %s and cleared again leaves the exit waiting for the opponent', (_name, outcome) => {
@@ -80,5 +82,14 @@ describe.each([WALKOVER, DEFAULTED] as const)('a team arrives in the consolation
 
     enter(sources[1], { winningSide: 1 });
     expect(dual()).toMatchObject({ matchUpStatus, winningSide: 2 });
+  });
+
+  it('a line is not played before the opponent is there', () => {
+    const before = canonicalJson(getTournamentRecords());
+    for (const winningSide of [1, 2]) {
+      const result = engine.setMatchUpStatus({ outcome: { winningSide }, matchUpId: lines[0], drawId });
+      expect(result.error).toEqual(MISSING_ASSIGNMENTS);
+    }
+    expect(canonicalJson(getTournamentRecords())).toEqual(before);
   });
 });

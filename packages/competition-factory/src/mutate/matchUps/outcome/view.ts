@@ -3,7 +3,7 @@ import { scheduleRefusal as scheduleWriteRefusal } from '@Mutate/matchUps/schedu
 import { matchUpsOf, positionAssignmentsOf, structuresOf } from '@Helpers/drawTopology/structureMembers';
 import { removalMissingDrawPositions } from '@Mutate/matchUps/drawPositions/removeDirectedParticipants';
 import { fedLoserPlacementRefusal } from '@Mutate/matchUps/drawPositions/reconcileFedLoserEligibility';
-import { assignedSeatsHeld, exitAwardable, lineWinnerSeatEmpty } from '@Helpers/outcome/exitAwardable';
+import { assignedSeatsHeld, exitAwardable, lineMissesTeam, lineWinnerSeatEmpty } from '@Helpers/outcome/exitAwardable';
 import { getStructureDrawPositionProfiles } from '@Query/structure/getStructureDrawPositionProfiles';
 import { getTargetsDownstream, resultBlockingClear } from '@Query/drawDefinition/isActiveDownstream';
 import { isValidMatchUpFormat, isWellFormedMatchUpFormat } from '@Validators/isValidMatchUpFormat';
@@ -2425,6 +2425,7 @@ function lineViewOf({
       line = {
         projectsByeWinner: !autoCalcDisabled && projectsByeWinner,
         winnerSeatEmpty: lineWinnerSeatEmpty({ dualMatchUp, winningSide: request.winningSide }),
+        missesTeam: lineMissesTeam(dualMatchUp),
         projectedWinningSide: keepsDualDecision ? dualMatchUp.winningSide : projectedWinningSide,
         dualMatchUpId: matchUpTieId,
         dualMatchUpStatus: dualMatchUp.matchUpStatus,

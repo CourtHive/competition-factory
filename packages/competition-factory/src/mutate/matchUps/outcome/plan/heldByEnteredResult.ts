@@ -5,7 +5,7 @@ import { indexed, SINGLE_EXITS } from './planShared';
 import { isAnyExit } from '@Validators/isExit';
 
 // constants and types
-import { BYE, DEFAULTED, IN_PROGRESS, WALKOVER } from '@Constants/matchUpStatusConstants';
+import { BYE, DEFAULTED, IN_PROGRESS, RETIRED, WALKOVER } from '@Constants/matchUpStatusConstants';
 import type { OutcomeRequest, OutcomeView } from '../types';
 import type { HydratedMatchUp } from '@Types/hydrated';
 import type { MatchUp } from '@Types/tournamentTypes';
@@ -45,7 +45,14 @@ export function heldByEnteredResult(request: OutcomeRequest, view: OutcomeView, 
   const carriedTo = after.filter((matchUp) => exitCarriedFrom({ sourceMatchUpId, matchUp }));
   if (carriedTo.length) {
     // a line's call says nothing of the exit its matchUp carried on
-    const withdraws = !view.line && request.flags.propagateExitStatus === false;
+    // Without a carry request a retirement replaces the earlier exit.
+    // The award cannot be withdrawn beneath an entered result.
+    const replacesExit =
+      !view.isTeam &&
+      request.flags.propagateExitStatus === undefined &&
+      status === RETIRED &&
+      (source.matchUpStatus === WALKOVER || source.matchUpStatus === DEFAULTED);
+    const withdraws = !view.line && (request.flags.propagateExitStatus === false || replacesExit);
     if (SINGLE_EXITS.has(status) && !withdraws) return undefined;
     return enteredFrom(view, indexed(view, carriedTo[0].matchUpId));
   }

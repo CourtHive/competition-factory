@@ -100,7 +100,6 @@ describe('a line result won by a side of the dual that holds no team', () => {
 
 describe('what the line rule accepts stands', () => {
   it.each<[string, (present: number) => any]>([
-    ['RETIRED', (present) => retired(present)],
     ['WALKOVER', (present) => ({ matchUpStatus: WALKOVER, winningSide: present })],
     ['DOUBLE_WALKOVER', () => ({ matchUpStatus: DOUBLE_WALKOVER })],
   ])('a %s won by the team present, or naming no winner', (status, outcome) => {
@@ -109,6 +108,14 @@ describe('what the line rule accepts stands', () => {
     expect(result.success).toEqual(true);
     const line = dualAt('Consolation', 1, 2).tieMatchUps.find((tieMatchUp: any) => tieMatchUp.matchUpId === lineId);
     expect(line.matchUpStatus).toEqual(status);
+  });
+
+  it.each([true, false])('a retirement is play, and needs both teams (participants required: %s)', (required) => {
+    const policyDefinitions = { [POLICY_TYPE_SCORING]: { requireParticipantsForScoring: required } };
+    const { lineId, present } = halfFilledDual({ carried: true, policyDefinitions });
+    const before = stored();
+    expect(decide(lineId, retired(present)).error?.code).toEqual(MISSING_ASSIGNMENTS.code);
+    expect(stored()).toEqual(before);
   });
 
   it('a scoring policy that does not require participants lets the result through', () => {

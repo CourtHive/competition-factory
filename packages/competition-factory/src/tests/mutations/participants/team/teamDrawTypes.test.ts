@@ -6,6 +6,7 @@ import { expect, it } from 'vitest';
 
 // constants
 import { COMPLETED, IN_PROGRESS } from '@Constants/matchUpStatusConstants';
+import { MISSING_ASSIGNMENTS } from '@Constants/errorConditionConstants';
 import { POLICY_TYPE_SCORING } from '@Constants/policyConstants';
 import { DOUBLES, SINGLES } from '@Constants/matchUpTypes';
 import { TALLY } from '@Constants/extensionConstants';
@@ -87,6 +88,15 @@ it.each(scenarios)('can generate all drawTypes for eventType: TEAM', (scenario) 
 
   // for all first round dualMatchUps complete all singles/doubles matchUps
   firstRoundDualMatchUps.forEach((dualMatchUp) => {
+    // a first round fed by other matchUps can still be waiting for its teams: no line is played there yet
+    const { sides } = getMatchUp(dualMatchUp.matchUpId, true);
+    if (sides.filter(({ participantId }) => participantId).length < 2) {
+      const { matchUpId } = dualMatchUp.tieMatchUps[0];
+      const result = tournamentEngine.setMatchUpStatus({ matchUpId, outcome, drawId });
+      expect(result.error).toEqual(MISSING_ASSIGNMENTS);
+      return;
+    }
+
     const singlesMatchUps = dualMatchUp.tieMatchUps.filter(({ matchUpType }) => matchUpType === SINGLES);
     singlesMatchUps.forEach((singlesMatchUp, i) => {
       const { matchUpId } = singlesMatchUp;

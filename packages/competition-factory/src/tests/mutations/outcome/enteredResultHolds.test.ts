@@ -97,15 +97,18 @@ describe.each([COMPASS, FEED_IN_CHAMPIONSHIP] as const)('%s', (drawType) => {
       accept(first(4).matchUpId, won, true);
       accept(first(2).matchUpId, carried, true);
       const other = drawn().find(
-        (m) => m.winnerMatchUpId === next().matchUpId && m.matchUpId !== consolation().matchUpId,
+        (m) =>
+          m.loserMatchUpId === next().matchUpId ||
+          (m.winnerMatchUpId === next().matchUpId && m.matchUpId !== consolation().matchUpId),
       );
-      if (drawType === COMPASS) accept(defined(other).matchUpId, won, true);
+      // both teams are there before a line is played
+      accept(defined(other).matchUpId, won, true);
       const line = defined(next().tieMatchUps?.[2]).matchUpId;
       accept(line, outcome, true);
       refuse(first(2).matchUpId, correction, carry);
 
       accept(line, { matchUpStatus: TO_BE_PLAYED });
-      if (drawType === COMPASS) accept(defined(other).matchUpId, cleared);
+      accept(defined(other).matchUpId, cleared);
       accept(first(2).matchUpId, correction, carry);
       expect(standing()).toEqual(fresh);
     }
