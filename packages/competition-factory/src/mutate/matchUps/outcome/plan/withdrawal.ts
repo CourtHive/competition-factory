@@ -380,7 +380,15 @@ export function supersededLoss(draw: ClaimDraw, view: OutcomeView, match: Hydrat
     ];
   }
 
-  if (donor.matchUpStatus !== COMPLETED || !donor.winningSide || mark.previousMatchUpStatus !== match.matchUpStatus)
+  // The old receipt belongs to a first-round seat in the linked structure.
+  // A later feed has its own history, which this assignment cannot prove.
+  if (
+    landing.structureId === donor.structureId ||
+    landing.roundNumber !== 1 ||
+    donor.matchUpStatus !== COMPLETED ||
+    !donor.winningSide ||
+    mark.previousMatchUpStatus !== match.matchUpStatus
+  )
     return;
   const player = donor.sides?.find((s) => s.sideNumber === 3 - donor.winningSide!)?.participantId;
   if (
