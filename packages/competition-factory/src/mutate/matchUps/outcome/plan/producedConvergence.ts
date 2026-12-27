@@ -248,7 +248,16 @@ function directAward(
     return undefined;
   const paired = entry.feedRound ? undefined : pairedFeeder(view, source);
   const other = entry.sides?.find((s) => s.sideNumber === produced.winningSide);
-  if (other?.bye || !eligiblePeer(entry, paired, other)) return undefined;
+  // A qualifier can pass a bye before anyone holds the place. Reserve it onward
+  // without recording an arrival or awarding the exit to an absent player.
+  const waiting =
+    !view.isTeam &&
+    other?.qualifier &&
+    !other.participantId &&
+    other.drawPosition &&
+    paired?.matchUpStatus === BYE &&
+    paired.drawPositions?.includes(other.drawPosition);
+  if (other?.bye || (!waiting && !eligiblePeer(entry, paired, other))) return undefined;
   const side = produced.winningSide === 1 ? 2 : 1;
   const result = resolveProduced(
     entry,
@@ -264,7 +273,7 @@ function directAward(
     sourceMatchUpStatus: status,
     sourceMatchUpId: source.matchUpId,
     sourceSideNumber: side,
-    pairedMatchUpStatus: paired?.matchUpStatus,
+    pairedMatchUpStatus: waiting ? undefined : paired?.matchUpStatus,
     pairedMatchUpId: paired?.matchUpId,
   });
   const own = plannedWinnerReceipt(view, built, entry, source, side);

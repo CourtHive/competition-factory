@@ -101,6 +101,8 @@ import {
   OLYMPIC,
   FIRST_MATCHUP,
   WINNER,
+  DRAW,
+  QUALIFYING,
   LOSER,
   FEED_IN_CHAMPIONSHIP,
   MODIFIED_FEED_IN_CHAMPIONSHIP,
@@ -391,6 +393,10 @@ function pendingProducedArrivalOps(
     sourceSideNumber: side,
   });
   const provenance = plannedWinnerReceipt(view, built, entry, indexed(view, sourceMatchUpId), side);
+  // When the second award ends the path, record the winning feeder in
+  // the final just as when the opposite exit is entered last.
+  const final = onward?.award && !onward.beyond && !view.isTeam && indexed(view, onward.matchUpId);
+  const arrival = final && onward?.award ? pairedWinnerReceipt(view, final, entry, onward.award.side) : undefined;
   return [
     {
       op: 'setMatchUpResult',
@@ -402,7 +408,7 @@ function pendingProducedArrivalOps(
     ...(provenance ? [{ op: 'mergeSideExitProvenance' as const, matchUpId: entry.matchUpId, provenance }] : []),
     { op: 'setMatchUpDrawPositions', matchUpId: entry.matchUpId, drawPositions: [drawPosition] },
     { op: 'stampUpdatedAt', entity: 'matchUp', id: entry.matchUpId },
-    ...onwardOps(onward),
+    ...onwardOps(onward, arrival),
   ];
 }
 
@@ -410,7 +416,7 @@ function pendingProducedArrivalOps(
  * An awarded position sent on (`Onward`): where the next matchUp holds another pending exit it is awarded that too,
  * announced as the assignment; the position joins the matchUp, and goes on into the matchUp beyond where there is one
  */
-function onwardOps(onward?: Onward): OutcomeOp[] {
+function onwardOps(onward?: Onward, arrival?: SideExitProvenance): OutcomeOp[] {
   if (!onward) return [];
   const { matchUpId, drawPositions, award, beyond } = onward;
   return [
@@ -426,6 +432,7 @@ function onwardOps(onward?: Onward): OutcomeOp[] {
           },
         ]
       : []),
+    ...(arrival ? [{ op: 'mergeSideExitProvenance' as const, matchUpId, provenance: arrival }] : []),
     { op: 'setMatchUpDrawPositions', matchUpId, drawPositions },
     { op: 'stampUpdatedAt', entity: 'matchUp', id: matchUpId },
     ...(beyond
@@ -1402,12 +1409,16 @@ function intactFeeds(
       if (m.matchUpId !== first.match.matchUpId && pendingWithoutOrigin(m)) return false;
       // An undecided match away from both paths sends no loser. Missing
       // pointers there are left alone. A traversed link still has to agree.
+      // An independent qualifying final draws a place in a round. It has
+      // no individual winner target for the current path to follow.
+      const placement =
+        !touched && first.feeder.matchUpType === SINGLES && structure.stage === QUALIFYING && m.finishingRound === 1;
       const owesLoser = m.matchUpStatus !== TO_BE_PLAYED || visited.has(m.matchUpId);
       return !outgoing?.some(
         (link) =>
           link.source.roundNumber === m.roundNumber &&
           ((link.linkType === LOSER && owesLoser && !targets.loserMatchUpId) ||
-            (link.linkType === WINNER && !targets.winnerMatchUpId)),
+            (link.linkType === WINNER && !targets.winnerMatchUpId && !(placement && link.target.feedProfile === DRAW))),
       );
     });
   });

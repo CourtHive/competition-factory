@@ -27,6 +27,7 @@ import {
 import { DOUBLE_ELIMINATION, FIRST_MATCHUP } from '@Constants/drawDefinitionConstants';
 import type { HydratedMatchUp } from '@Types/hydrated';
 import type { OutcomeView, PlanArgs } from '../types';
+import { TEAM } from '@Constants/matchUpTypes';
 import type { OutcomeOp } from '../ops';
 import {
   AWAITING_RESULT,
@@ -178,7 +179,14 @@ function priorAdvance(draw: ClaimDraw, { match, position }: Branch, next: Hydrat
   if (isDoubleExit(match.matchUpStatus) || next.structureId !== match.structureId) return;
   return positionsOf(match).find((p) => {
     const seat = claimAssignment(draw, match, p);
-    return positionsOf(next).includes(p) && seat && !seat.participantId && !seat.bye && !seat.qualifier;
+    // A place reserved for a qualifier can also have advanced past a pending exit.
+    return (
+      positionsOf(next).includes(p) &&
+      seat &&
+      !seat.participantId &&
+      !seat.bye &&
+      (!seat.qualifier || match.matchUpType !== TEAM)
+    );
   });
 }
 

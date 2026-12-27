@@ -159,7 +159,14 @@ export function settledWinnerReentry(args: PlanArgs): boolean {
   const source = indexed(view, request.matchUpId);
   const matches = view.inContextDrawMatchUps;
   const structure = drawDefinition.structures?.find((s) => s.structureId === source?.structureId);
-  if (!source || !matches || !structure || structure.stage === QUALIFYING || !loserStands(args)) return false;
+  if (
+    !source ||
+    !matches ||
+    !structure ||
+    (structure.stage === QUALIFYING && !targets.winnerMatchUpId) ||
+    !loserStands(args)
+  )
+    return false;
   // A normal winner arrival already carrying the requested label needs no refresh. A BYE-held or carried-past
   // loser origin can require withdrawal even when the nominal landing has no provenance from this source.
   if (
