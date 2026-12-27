@@ -387,7 +387,7 @@ function abstainReason(args: PlanArgs): AbstainReason | ArrivalProgram | SeatObl
 }
 
 function arrivalDecision(args: PlanArgs, shape: AbstainReason): AbstainReason | ArrivalProgram {
-  const qualifier = args.route === REMOVE_DIRECTED ? shape === 'link' : shape === 'route';
+  const qualifier = shape === 'link' || (shape === 'route' && args.route !== REMOVE_DIRECTED);
   if (qualifier && args.view.targets.qualifierRound) return qualifyingArrival(args) ?? shape;
   if (shape !== 'cascade' || args.route !== 'winner') return shape;
   const ops = planWinnerArrivals(args);
