@@ -457,6 +457,8 @@ export type OutcomeView = {
     /** the progression policy seats a qualifying final's winner in MAIN as the result is entered (`placeQualifier`) */
     autoPlacesQualifiers?: boolean;
     autoRemovesQualifiers?: boolean;
+    /** a changed winner takes the main draw place of the winner they replace (`replaceQualifier`) */
+    autoReplacesQualifiers?: boolean;
     /** v1's score write updates a tally here (`updateTallyIfNeeded`): a round-robin container, ad hoc, or lucky */
     tallied: boolean;
     /** a lucky-based draw (LUCKY_DRAW, ADAPTIVE): a double exit there produces nothing (`doubleExitAdvancement`) */

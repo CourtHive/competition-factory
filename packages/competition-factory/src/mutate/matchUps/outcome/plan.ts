@@ -22,7 +22,7 @@ import { pendingExitOps, unawardedExit } from './plan/pendingExit';
 import { restoredReservation } from './plan/restoredReservation';
 import { isClearOutcome } from '@Query/matchUp/isClearOutcome';
 import { changedCarriedExit } from './plan/changedCarriedExit';
-import { qualifyingArrival } from './plan/qualifyingArrival';
+import { qualifyingArrival, qualifyingDoubleExit } from './plan/qualifyingArrival';
 import { isAnyExit, isDoubleExit } from '@Validators/isExit';
 import { awardeePlayedOn } from './plan/unchangedExitClaims';
 import { convergedReason } from './plan/carriedConvergence';
@@ -358,8 +358,8 @@ function abstainReason(args: PlanArgs): AbstainReason | ArrivalProgram | SeatObl
   if (view.line && isDoubleExit(request.matchUpStatus)) return undefined;
   if (!request.winningSide && unawardedExit(args)) return undefined;
   if (unstampedDoubleExit(args)) return 'exit';
-  const exit = plannedExitReason(args);
-  if (typeof exit === 'string') return exit;
+  const exit = qualifyingDoubleExit(args) ?? plannedExitReason(args);
+  if (typeof exit === 'string' || exit?.kind === 'qualification') return exit;
   if (satisfiedDoubleExit(view, request, args.route)) return undefined;
   // a score changed beneath an active downstream keeps its winner and re-directs nothing (`apply-values`)
   const sameWinner =
@@ -1472,7 +1472,7 @@ export function planOutcome(args: PlanArgs): OutcomePlan {
 
 function planResult(args: PlanArgs): OutcomePlan {
   const plan =
-    args.route === RESULT_TO_DOUBLE_EXIT
+    args.route === RESULT_TO_DOUBLE_EXIT && !args.view.targets.qualifierRound
       ? resultToDoubleExit(args)
       : (repeatedTeamExit(args) ?? repeatExit(args) ?? changedPath(args) ?? enteredPlan(args));
   // The outer line owns both finishing order and whole-call recording.

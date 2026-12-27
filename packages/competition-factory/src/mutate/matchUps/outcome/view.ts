@@ -2338,6 +2338,7 @@ export function buildOutcomeView(args: BuildViewArgs): OutcomeView {
       propagatesByeOnDoubleExit: propagatesByeOnDoubleExit(appliedPolicies),
       autoPlacesQualifiers: !!appliedPolicies?.[POLICY_TYPE_PROGRESSION]?.autoPlaceQualifiers,
       autoRemovesQualifiers: !!appliedPolicies?.[POLICY_TYPE_PROGRESSION]?.autoRemoveQualifiers,
+      autoReplacesQualifiers: !!appliedPolicies?.[POLICY_TYPE_PROGRESSION]?.autoReplaceQualifiers,
       unlinkedQualifierRemoval:
         !!qualifying?.unlinked &&
         !!matchUp.winningSide &&
