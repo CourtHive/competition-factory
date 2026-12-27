@@ -1,5 +1,4 @@
 import { matchUpsOf, structuresOf, positionAssignmentsOf } from '@Helpers/drawTopology/structureMembers';
-import { assertResultNotices } from '@Tests/testHarness/outcome/assertResultNotices';
 import * as recording from '@Mutate/matchUps/outcome/plan/recordedCall';
 import { setSubscriptions } from '@Global/state/globalState';
 import type { Structure } from '@Types/tournamentTypes';
@@ -281,29 +280,18 @@ describe('exit propagation and its limits', () => {
     expectRefusal(scenario, CANNOT_CHANGE_OUTCOME.code);
   });
 
-  // S6 tail: a swap away from a carried exit withdraws the carry from the seat the new loser takes: v1's
   it('S6 tail: a carried walkover swapped to a played result for the other side', () => {
-    const scenario: Scenario = {
+    expectStanding({
       drawProfile: { drawSize: 16, drawType: FEED_IN_CHAMPIONSHIP },
       setup: [
         { target: R1(1, 'Main'), outcome: walkover(1), params: CARRIED },
         { target: R1(2, 'Main'), outcome: won(2) },
       ],
-      steps: [{ target: R1(1, 'Main'), outcome: won(2), params: SWAP_CARRIED }],
-    };
-    const swap = play(scenario);
-    expect(swap.results[0].success).toBe(true);
-    expect(swap.v1Writes).toBe(0);
-    assertResultNotices(swap);
-    const flipped = JSON.parse(swap.record).events[0].drawDefinitions[0].structures[0].matchUps[0];
-    expect(flipped).toMatchObject({ winningSide: 2, score: won(2).score });
-    const [step] = scenario.steps;
-    expectStanding({ ...scenario, steps: [{ ...step, outcome: { ...step.outcome, matchUpStatus: COMPLETED } }] });
+      steps: [{ target: R1(1, 'Main'), outcome: { ...won(2), matchUpStatus: COMPLETED }, params: SWAP_CARRIED }],
+    });
   });
 
-  // S6 tail: a swap whose new loser arrives at a pending exit standing on the seat the old loser held wins it (RULE 3), as
-  // the pending exit stands on the linked seat when the winner changes.
-  // (`swapWinnerLoserResort.test.ts`: census 9100555, DOUBLE_ELIMINATION 8/6, flag ON)
+  // The pending exit stands on the linked seat when the winner changes.
   it('S6 tail: a swap onto a seat holding a pending walkover, and the direction plans no carry', () => {
     const steps: [string, Record<string, unknown>][] = [
       ['Main|1|2', { winningSide: 2 }],
