@@ -391,16 +391,17 @@ it('refuses a result in a linked match holding a different player, leaving both 
   expect(placed(second)).toStrictEqual([placed(first)[1], placed(other)[0]]);
 });
 
-it.each([first, other])('leaves the remaining player in the first open position on clearing %s', (name) => {
-  const { at, enter, reset, placed } = open(false);
+it.each([first, other])('opens only the vacated side on clearing %s and restores it on reentry', (name) => {
+  const { at, enter, placed } = open(false);
   const departed = at(name),
     waiting = at(name === first ? other : first);
-  const fresh = enter(waiting, win);
-  reset();
   enter(departed, win);
-  enter(waiting, win);
-  expect(placed(second).every(Boolean)).toBe(true);
-  expect(enter(departed, clear).record).toStrictEqual(fresh.record);
+  const fresh = enter(waiting, win);
+  const seats = placed(second);
+  expect(seats.every(Boolean)).toBe(true);
+  enter(departed, clear);
+  expect(placed(second)).toStrictEqual([undefined, seats[1]]);
+  expect(enter(departed, win).record).toStrictEqual(fresh.record);
 });
 
 it.each([first, other])(
@@ -421,3 +422,131 @@ it.each([first, other])(
     expect(placed(second)[0]).toBeTruthy();
   },
 );
+
+function heldCorrection(
+  matchUpId: string,
+  outcome: MatchUpOutcome,
+  blockingMatchUpId: string,
+  code = 'ERR_UNCHANGED_CANNOT_CHANGE_OUTCOME',
+) {
+  const prepared = structuredClone(storedRecord());
+  const rec = vi.spyOn(recording, 'recordWholeCall').mockClear();
+  const old = vi.spyOn(writer, 'setMatchUpState').mockClear();
+  const call = playCall({
+    prepared,
+    params: {
+      drawId,
+      matchUpId,
+      outcome,
+      propagateExitStatus: true,
+      policyDefinitions: { progression: { doubleExitPropagateBye: false } },
+    },
+  });
+  expect(call.result.error?.code).toBe(code);
+  expect(call.result.context).toMatchObject({ blockingMatchUpId });
+  expect(call.notices).toStrictEqual([]);
+  expect(storedRecord()).toStrictEqual(prepared);
+  expect(rec).not.toHaveBeenCalled();
+  expect(old).not.toHaveBeenCalled();
+}
+
+it.each([win, exit])(
+  'protects a finalist from a new carried walkover until the entered result %o is cleared',
+  (result) => {
+    const { at, enter, reset } = open(false);
+    const q = at(first),
+      e = at(other),
+      last = at(final);
+    enter(q, walk);
+    const fresh = enter(e, exit);
+    reset();
+    enter(q, win);
+    const waiting = enter(e, exit);
+    enter(last, result);
+    heldCorrection(q, walk, last);
+    expect(enter(last, clear).record).toStrictEqual(waiting.record);
+    const corrected = enter(q, walk);
+    expect(corrected.record).toStrictEqual(fresh.record);
+    expect(corrected.result).toStrictEqual({ success: true, context: {} });
+  },
+);
+
+it.each([win, exit])(
+  'holds an awarded place while the final has an entered result %o and releases it on clear',
+  (result) => {
+    const { at, enter, reset } = open(false);
+    const q = at(first),
+      e = at(other),
+      last = at(final);
+    const retirement = { matchUpStatus: RETIRED, winningSide: 1 } as const;
+    enter(q, retirement);
+    const fresh = enter(e, win);
+    reset();
+    enter(q, walk);
+    const waiting = enter(e, win);
+    enter(last, result);
+    heldCorrection(q, retirement, last);
+    expect(enter(last, clear).record).toStrictEqual(waiting.record);
+    const corrected = enter(q, retirement);
+    expect(corrected.record).toStrictEqual(fresh.record);
+    expect(corrected.result).toStrictEqual({ success: true, context: {} });
+  },
+);
+
+it('distinguishes a correction that keeps both finalists from one that changes a finalist', () => {
+  const { at, enter, reset } = open(false);
+  const q = at(first),
+    e = at(other),
+    last = at(final);
+  const swapped = { winningSide: 2, matchUpStatus: DEFAULTED } as const;
+  const same = { winningSide: 1, matchUpStatus: DEFAULTED } as const;
+  enter(q, swapped);
+  const fresh = enter(e, win);
+  reset();
+  enter(q, same);
+  enter(e, win);
+  const standing = enter(last, win);
+  reset();
+  enter(q, walk);
+  enter(e, win);
+  enter(last, win);
+  expect(enter(q, same, null).record).toStrictEqual(standing.record);
+  heldCorrection(q, swapped, last, 'ERR_UNCHANGED_CANNOT_CHANGE_WINNING_SIDE');
+  enter(last, clear);
+  expect(enter(q, swapped).record).toStrictEqual(fresh.record);
+});
+
+it('allows a correction to withdraw a produced final walkover and its award', () => {
+  const { at, enter, reset } = open(false);
+  const q = at(first),
+    e = at(other),
+    last = at(final);
+  enter(q, win);
+  const fresh = enter(e, exit);
+  reset();
+  enter(q, walk);
+  enter(e, exit);
+  expect(stored(at(second))).toMatchObject({ matchUpStatus: DOUBLE_WALKOVER });
+  expect(stored(last).matchUpStatus).toBe(WALKOVER);
+  expect(enter(q, win).record).toStrictEqual(fresh.record);
+});
+
+it('does not turn an automatic walkover into an entered one when the award is repeated', () => {
+  const { at, enter, reset } = open(false);
+  const q = at(first),
+    e = at(other),
+    q2 = at(second),
+    last = at(final);
+  const retired = { matchUpStatus: RETIRED, winningSide: 1 } as const;
+  enter(q, retired);
+  const fresh = enter(e, win);
+  reset();
+  enter(q, walk);
+  enter(e, win);
+  const before = enter(last, win);
+  const repeat = enter(q2, { matchUpStatus: WALKOVER, winningSide: 2 }, false);
+  expect(repeat.record).toStrictEqual(before.record);
+  heldCorrection(q, retired, last);
+  enter(last, clear);
+  expect(enter(q, retired).record).toStrictEqual(fresh.record);
+});

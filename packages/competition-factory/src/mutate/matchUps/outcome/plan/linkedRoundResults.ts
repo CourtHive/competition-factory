@@ -1,9 +1,12 @@
 import { unearnedLinkedSeats, linkedRoundFeeds, type LinkedRoundFeed as Feed } from '@Query/matchUps/exitReceiptSides';
 import { positionAssignmentsOf } from '@Helpers/drawTopology/structureMembers';
+import { isRecordedHere } from '@Helpers/drawTopology/sideExitProvenance';
 import { indexed, propagatesSingleExit, scoreless } from './planShared';
 import { resolveReceiver, type Claim } from './placementClaims';
 import { isDoubleExit } from '@Validators/isExit';
 import { holdsReasons } from '../reasons';
+import { chooseRoute } from '../route';
+import { planWrite } from '../write';
 
 // constants and types
 import { BYE, DEFAULTED, DOUBLE_DEFAULT, RETIRED, TO_BE_PLAYED, WALKOVER } from '@Constants/matchUpStatusConstants';
@@ -81,11 +84,12 @@ function occupant(claim: Claim) {
   return 'participantId' in claim ? claim.participantId : undefined;
 }
 
-// A single arrival takes the first free seat in either order.
-// When both places are taken, retain the standing player's side.
+// An award with one entrant puts that player first in either order.
+// A clear opens one place and leaves the other player's side alone.
 function places([a, b]: Input[], positions: number[]) {
   const seated = (input: Input) => !!occupant(input.claim) || input.claim.kind === 'bye';
-  if (seated(a) !== seated(b)) return seated(a) ? [a, b] : [b, a];
+  const waiting = a.claim.kind === 'open' || b.claim.kind === 'open';
+  if (!waiting && seated(a) !== seated(b)) return seated(a) ? [a, b] : [b, a];
   // When a direct win and the award it produces reach the same final,
   // the direct winner arrives first, as on an empty draw.
   if (!a.loser && !b.loser && occupant(a.claim) && occupant(b.claim)) {
@@ -96,7 +100,7 @@ function places([a, b]: Input[], positions: number[]) {
     return a.position === positions[0] ? [a, b] : [b, a];
   if (b.position && (b.player ? occupant(b.claim) : b.claim.kind === 'bye'))
     return b.position === positions[0] ? [b, a] : [a, b];
-  return [a, b];
+  return !seated(a) && seated(b) ? [b, a] : [a, b];
 }
 
 function receipts(inputs: Input[]) {
@@ -168,6 +172,77 @@ function priorPlayers(view: PlanArgs['view'], feeds: Feed[]) {
   return players;
 }
 
+function enteredResult(match: HydratedMatchUp, structure: Structure) {
+  return (
+    (!match.sideExitProvenance || isRecordedHere(match)) &&
+    (isDoubleExit(match.matchUpStatus) ||
+      (match.winningSide && positionAssignmentsOf(structure)?.every((s) => s.participantId)))
+  );
+}
+
+function resolveInputs(view: PlanArgs['view'], [left, right]: Input[]) {
+  return resolveReceiver(
+    left.claim,
+    right.claim,
+    { matchUpStatus: TO_BE_PLAYED },
+    { doubleExitPropagateBye: view.draw.propagatesByeOnDoubleExit },
+  );
+}
+
+// When a winner and a loser take different paths to the same match,
+// changing the loser's exit can take away the winner of an award.
+// Only an entered result beyond that award can hold the player there.
+export function linkedAwardBlocker(request: PlanArgs['request'], view: PlanArgs['view']) {
+  const draw = view.drawDefinition;
+  if (
+    !view.targets.winnerLink ||
+    !view.targets.loserMatchUpId ||
+    view.isTeam ||
+    view.line ||
+    view.group ||
+    !draw ||
+    view.targets.qualifierRound ||
+    !request.winningSide ||
+    !view.existing.winningSide
+  )
+    return;
+  const source = indexed(view, request.matchUpId);
+  const award = indexed(view, source?.loserMatchUpId);
+  const next = indexed(view, source?.winnerMatchUpId);
+  if (
+    !source ||
+    !award ||
+    !next ||
+    award.winnerMatchUpId !== next.matchUpId ||
+    !award.sideExitProvenance ||
+    isRecordedHere(award) ||
+    !award.winningSide
+  )
+    return;
+  const structure = draw.structures?.find((s) => s.structureId === award.structureId);
+  const target = draw.structures?.find((s) => s.structureId === next.structureId);
+  if (!structure || !target) return;
+  const feeds = linkedRoundFeeds(draw, structure);
+  const finalists = linkedRoundFeeds(draw, target);
+  if (!feeds?.some((f) => f.loser && f.feeder.matchUpId === source.matchUpId) || !finalists) return;
+  const prior = finalists.find((f) => !f.loser && f.feeder.matchUpId === award.matchUpId);
+  if (!prior?.player || !prior.position) return;
+  if (!enteredResult(next, target)) return {};
+  const route = chooseRoute(request, view);
+  const write = route ? planWrite(request, view, route) : undefined;
+  const result = decision({ view, request, write }, source);
+  if (!result) return;
+  const changes = new Map([[source.matchUpId, result]]);
+  const resolution = resolveInputs(
+    view,
+    feeds.map((f) => arriving(f, award, changes)),
+  );
+  if (!resolution) return;
+  if (request.winningSide !== source.winningSide || occupant(resolution.onward ?? open) !== prior.player)
+    return { blockingMatchUpId: next.matchUpId };
+  return {};
+}
+
 function settle(args: PlanArgs, match: HydratedMatchUp, changes: Map<string, Advance>, ops: OutcomeOp[]) {
   const { drawDefinition, view } = args;
   const { matchUpId, structureId } = match;
@@ -194,18 +269,9 @@ function settle(args: PlanArgs, match: HydratedMatchUp, changes: Map<string, Adv
     feeds.map((f) => arriving(f, match, changes)),
     positions,
   );
-  const [left, right] = inputs;
-  const resolution = resolveReceiver(
-    left.claim,
-    right.claim,
-    { matchUpStatus: TO_BE_PLAYED },
-    { doubleExitPropagateBye: view.draw.propagatesByeOnDoubleExit },
-  );
+  const resolution = resolveInputs(view, inputs);
   if (!resolution) return false;
-  const entered =
-    !match.sideExitProvenance &&
-    (isDoubleExit(match.matchUpStatus) ||
-      (match.winningSide && positionAssignmentsOf(structure)?.every((s) => s.participantId)));
+  const entered = enteredResult(match, structure);
   if (entered) return inputs.every((input) => !input.player || occupant(input.claim) === input.player);
   if (holdsReasons(match) || !scoreless(match)) return false;
   const current = match.matchUpStatus;
