@@ -1,11 +1,11 @@
 import { SETTLE_PASS_LIMITS } from '@Mutate/matchUps/matchUpStatus/settleBounds';
+import { exitCarriedFrom } from '@Helpers/drawTopology/sideExitProvenance';
 import { blankScore } from '@Mutate/matchUps/outcome/plan/planShared';
+import { winnerPlayedOn } from '../../drawPositions/relabelLoserExit';
 import { convergenceAt, convergenceOps } from './carriedConvergence';
+import { claimEdges, holdsPosition } from './placementClaims';
 import { carriedContinuation } from './carriedContinuation';
 import { ensuredArrival, seatedLineUp } from './teamPlan';
-import { winnerPlayedOn } from '../../drawPositions/relabelLoserExit';
-import { exitCarriedFrom } from '@Helpers/drawTopology/sideExitProvenance';
-import { claimEdges, holdsPosition } from './placementClaims';
 import { freshByeCarry } from '../direction';
 import { holdsReasons } from '../reasons';
 import {
@@ -25,6 +25,10 @@ import {
 } from './planShared';
 
 // constants and types
+import type { CarriedLanding, CarryFrame, FrameLineage } from './carriedContinuation';
+import type { DrawDefinition, MatchUpStatusUnion } from '@Types/tournamentTypes';
+import type { HydratedMatchUp } from '@Types/hydrated';
+import type { OutcomeOp } from '../ops';
 import {
   BYE,
   COMPLETED,
@@ -34,10 +38,6 @@ import {
   TO_BE_PLAYED,
   WALKOVER,
 } from '@Constants/matchUpStatusConstants';
-import type { CarriedLanding, CarryFrame, FrameLineage } from './carriedContinuation';
-import type { DrawDefinition, MatchUpStatusUnion } from '@Types/tournamentTypes';
-import type { HydratedMatchUp } from '@Types/hydrated';
-import type { OutcomeOp } from '../ops';
 import type {
   AbstainReason,
   ByePassage,
@@ -513,9 +513,17 @@ export function correctHeldCarry(args: ExitReasonArgs): OutcomeOp[] | undefined 
   // A carry across another loser link, or an award played on from, needs its complete onward program.
   if (landing.entry.loserMatchUpId) return undefined;
   const awarded = landing.entry.sides?.find((side) => side.sideNumber === landing.entry.winningSide);
-  const release = awarded?.participantId ? releasedAward(view, landing.entry, awarded.drawPosition) : undefined;
-  if (release === false) return undefined;
   const relabel = entered === WALKOVER || entered === DEFAULTED;
+  // An award with a receipt of its own needs the onward label refreshed too.
+  const downstream = indexed(view, landing.entry.winnerMatchUpId);
+  const onward = Object.values(downstream?.sideExitProvenance ?? {}).some(
+    (r) => r.sourceMatchUpId === landing.entry.matchUpId,
+  );
+  const release =
+    (!relabel || onward) && awarded?.participantId
+      ? releasedAward(view, landing.entry, awarded.drawPosition)
+      : undefined;
+  if (release === false) return undefined;
   const keys = new Map<string, string>();
   if (relabel) {
     for (const { entry, sideNumber } of [...relays, landing]) {
