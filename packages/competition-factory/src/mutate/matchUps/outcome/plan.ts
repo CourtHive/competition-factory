@@ -2237,6 +2237,11 @@ function withLineUps(args: PlanArgs, entered: OutcomePlan | undefined): OutcomeP
 
 function retainsByeKey(before: OutcomeView, op: Extract<OutcomeOp, { op: 'assignBye' }>) {
   if (!isDoubleExit(before.existing.matchUpStatus)) return false;
+  // Replacing the direct reservation drops the empty key. A later
+  // award can put back its own separate vacancy without changing it.
+  const { loserMatchUpId, loserTargetDrawPosition } = before.targets;
+  if (op.drawPosition === loserTargetDrawPosition && indexed(before, loserMatchUpId)?.structureId === op.structureId)
+    return false;
   const structure = before.drawDefinition?.structures?.find((s) => s.structureId === op.structureId);
   const seat = positionAssignmentsOf(structure)?.find((s) => s.drawPosition === op.drawPosition);
   return seat?.byeFromPropagation && Object.hasOwn(seat, 'participantId');
