@@ -242,3 +242,65 @@ it('uses both origins when the waiting loss still names the last default', () =>
   Object.assign(stored(final), earlier);
   expect(enter(source, exit)).toStrictEqual(expected);
 });
+
+const bothDefaulted = { matchUpStatus: DOUBLE_DEFAULT } as const;
+const secondWalk = { matchUpStatus: WALKOVER, winningSide: 2 } as const;
+
+it('keeps a playoff winner who came through the same bye when a double walkover becomes a double default', () => {
+  const { at, enter, reset } = open(PLAYOFF, true, 16);
+  const award = at(2, 2, '9-16');
+  const next = at(1, 3, '9-16');
+  function play(double: MatchUpOutcome) {
+    enter(at(6), walk, false);
+    enter(at(5), double, null);
+    enter(at(8), { matchUpStatus: DEFAULTED, winningSide: 2 });
+    return enter(at(7), secondWalk);
+  }
+  const fresh = play(bothDefaulted);
+  reset();
+  play(exit);
+  expect(stored(award)).toMatchObject({ matchUpStatus: WALKOVER, winningSide: 1, drawPositions: [6] });
+  expect(stored(next).drawPositions).toStrictEqual([6]);
+  const changed = enter(at(5), bothDefaulted, null);
+  expect(changed.result).toStrictEqual({ success: true });
+  expect(changed.record).toStrictEqual(fresh.record);
+});
+
+it('keeps the award opposite two carried walkovers when a double default becomes a double walkover', () => {
+  const { at, enter, reset } = open(FEED_IN_CHAMPIONSHIP_TO_QF, true);
+  const award = at(1, 2, 'Consolation');
+  function play(double: MatchUpOutcome) {
+    enter(at(4), double);
+    enter(at(1), walk);
+    enter(at(2), secondWalk);
+    return enter(at(3), { matchUpStatus: RETIRED, winningSide: 1 });
+  }
+  const fresh = play(exit);
+  reset();
+  play(bothDefaulted);
+  expect(stored(award)).toMatchObject({ matchUpStatus: WALKOVER, winningSide: 2, drawPositions: [3] });
+  const changed = enter(at(4), exit);
+  expect(changed.result).toStrictEqual({ success: true });
+  expect(changed.record).toStrictEqual(fresh.record);
+});
+
+it('keeps the winner of a fed match in the next round after a double exit changes', () => {
+  const { at, enter, reset } = open(FEED_IN_CHAMPIONSHIP_TO_QF, true, 16);
+  const award = at(2, 2, 'Consolation');
+  const next = at(1, 3, 'Consolation');
+  function play(double: MatchUpOutcome) {
+    enter(at(5), { matchUpStatus: DEFAULTED, winningSide: 1 }, false);
+    enter(at(4), { winningSide: 2 });
+    enter(at(6), { matchUpStatus: DEFAULTED, winningSide: 1 });
+    enter(at(3), double);
+    return enter(at(3, 2), secondWalk);
+  }
+  const fresh = play(exit);
+  reset();
+  play(bothDefaulted);
+  expect(stored(award)).toMatchObject({ matchUpStatus: WALKOVER, winningSide: 2, drawPositions: [2, 8] });
+  expect(stored(next).drawPositions).toStrictEqual([8]);
+  const changed = enter(at(3), exit);
+  expect(changed.result).toStrictEqual({ success: true });
+  expect(changed.record).toStrictEqual(fresh.record);
+});

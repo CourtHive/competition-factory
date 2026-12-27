@@ -7,6 +7,7 @@ import { producedRelayAfterOps, unwoundOps, unwoundPath, unwoundView } from './p
 import { standaloneBareWinnerOps, standaloneCarriedWinnerOps } from './plan/standaloneIndirect';
 import { directedPath, reopensPlay, supersededLoss, withdrawnClaims } from './plan/withdrawal';
 import { producedExitOps, producedReason, staysInGroup } from './plan/producedConvergence';
+import { matchUpsOf, positionAssignmentsOf } from '@Helpers/drawTopology/structureMembers';
 import { retainedCarriedAwardOps, terminalOccupiedWinnerOps } from './plan/terminalAward';
 import { needsTallyWithdrawal, unadvancedDoubleExit } from './plan/unadvancedDoubleExit';
 import { hasPositionalReceipts } from '@Helpers/drawTopology/feederReceipts';
@@ -17,7 +18,6 @@ import { autoCalcWrite, resultOps, writtenScore } from './plan/resultOps';
 import { checkScoreHasValue } from '@Scoring/analysis/checkScoreHasValue';
 import { relabelKeepsReservation } from './plan/standingReservation';
 import { doubleExitSeatOps, keptOutByeChain } from './plan/byeChain';
-import { matchUpsOf } from '@Helpers/drawTopology/structureMembers';
 import { pendingExitOps, unawardedExit } from './plan/pendingExit';
 import { restoredReservation } from './plan/restoredReservation';
 import { isClearOutcome } from '@Query/matchUp/isClearOutcome';
@@ -2365,6 +2365,13 @@ function withLineUps(args: PlanArgs, entered: OutcomePlan | undefined): OutcomeP
   return args.settles?.(ops) ? undefined : { ops, shape: entered.shape };
 }
 
+function retainsByeKey(before: OutcomeView, op: Extract<OutcomeOp, { op: 'assignBye' }>) {
+  if (!isDoubleExit(before.existing.matchUpStatus)) return false;
+  const structure = before.drawDefinition?.structures?.find((s) => s.structureId === op.structureId);
+  const seat = positionAssignmentsOf(structure)?.find((s) => s.drawPosition === op.drawPosition);
+  return seat?.byeFromPropagation && Object.hasOwn(seat, 'participantId');
+}
+
 function firstResultProgram(
   args: PlanArgs & { keepsLoserClaim?: true },
   arrivals: OutcomeOp[],
@@ -2397,7 +2404,9 @@ function firstResultProgram(
       // same explicit empty seat as the original two-way placement.
       if (
         op.op === 'assignBye' &&
-        (view.isTeam || args.route !== DOUBLE_EXIT || !indexed(view, view.targets.loserMatchUpId)?.loserMatchUpId)
+        (view.isTeam ||
+          args.route !== DOUBLE_EXIT ||
+          (!indexed(view, view.targets.loserMatchUpId)?.loserMatchUpId && !retainsByeKey(before, op)))
       )
         op.omitsParticipant = true;
       // Seating the winner completes a pending award. Its old reset
