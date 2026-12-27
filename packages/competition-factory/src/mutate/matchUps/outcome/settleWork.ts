@@ -113,6 +113,8 @@ export function predictSettleWork(args: SettleWorkArgs): SettleSite[] {
       resultOn(
         (matchUp) =>
           isDoubleExit(matchUp?.matchUpStatus) &&
+          // a line's double exit sends nothing on
+          !matchUp?.collectionId &&
           matchUp?.matchUpId !== args.matchUpId &&
           !rederived.has(matchUp?.matchUpId ?? ''),
       ) || staleOrigins(),
