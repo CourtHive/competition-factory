@@ -443,10 +443,10 @@ export type OutcomeView = {
     /** a competition policy processed per matchUp: v1 updates ratings on a result (`processCompetitionMatchUp`) */
     perMatchUpCompetition?: boolean;
     /**
-     * the scoring policy names `processCodes.incompleteAssignmentsOnDefault`: v1 writes them onto a DEFAULTED matchUp
-     * missing a participant (`modifyMatchUpScore`'s `applyDefaultedProcessCodes`), not an op
+     * Policy codes for defaulted matches with an incomplete assignment.
      */
     defaultProcessCodes?: boolean;
+    incompleteAssignmentCodes?: string[];
     /**
      * the progression policy's `doubleExitPropagateBye` as v1 reads it (`propagatesByeOnDoubleExit`): off, a double
      * exit's loser seat shows its produced exit instead of a BYE (`seatShowsBye`)
@@ -494,6 +494,7 @@ export type Route =
 
 /** § 4: what the matchUp itself holds once the write has landed */
 export type MatchUpWrite = {
+  processCodes?: string[];
   /** The v1 write resets the result through the shared fixture. */
   resetsScore?: true;
   /** Ignore the submitted empty object even when no reset is due. */
@@ -781,6 +782,7 @@ export type SeatObligation = { kind: 'double-exit-seats'; targetMatchUpId?: stri
  * for it, and the composition points a plan folds one step on another with.
  */
 export type PlanArgs = {
+  force?: boolean;
   recordDraws?: RecordDraws;
   clockFree?: boolean;
   tournamentRecord?: Tournament;

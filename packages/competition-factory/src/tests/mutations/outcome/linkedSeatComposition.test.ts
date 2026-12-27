@@ -593,15 +593,18 @@ it('a foreign positional receipt refuses a native carry atomically, and a forced
   const clean = structuredClone(prepared);
   foreign.sideExitProvenance = { 1: receipt };
   const refused = replay(prepared);
+  expect(observed.v1Entry).toEqual([]);
   expect(refused.result.error).toEqual(INVALID_VALUES);
   expect(refused.result.info).toContain('unmigrated sideExitProvenance');
   expect(refused.record).toBe(canonicalJson(prepared.record));
   expect(refused.notices).toEqual([]);
 
   const ordinary = replay(clean);
+  expect(observed.v1Entry).toEqual([]);
   expect(ordinary.result.success).toBe(true);
   expect(ordinary.notices.length).toBeGreaterThan(0);
   const forced = replay(prepared, '', true);
+  expect(observed.v1Entry).toEqual([]);
   expect(forced.result).toEqual(ordinary.result);
   const noticeWithoutForeignReceipt = (notice: string) => {
     const firstSpace = notice.indexOf(' ');

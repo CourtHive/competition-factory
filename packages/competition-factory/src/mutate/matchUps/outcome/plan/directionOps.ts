@@ -2,6 +2,7 @@ import { buildSideExitProvenance, buildCarriedExitProvenance } from '@Mutate/mat
 import { carriedExitStatus, isRecordedHere } from '@Helpers/drawTopology/sideExitProvenance';
 import { directLoserSeat, keyDirectLoserReceipt } from '@Query/matchUps/exitReceiptSides';
 import { linkedArrivalSeat, linkedDepartureSeat, linkedSeatOps } from './linkedWinner';
+import { producedExitStatus } from '@Mutate/matchUps/matchUpStatus/sideExitProvenance';
 import { matchUpsOf, structuresOf } from '@Helpers/drawTopology/structureMembers';
 import { SETTLE_PASS_LIMITS } from '@Mutate/matchUps/matchUpStatus/settleBounds';
 import { getDrawPositionWinCount } from '@Query/matchUp/getDrawPositionWinCount';
@@ -48,6 +49,7 @@ import {
   propagatesSingleExit,
   sideDrawPosition,
   indexed,
+  positionsOf,
   changesWinner,
   linkedWinnerPosition,
   deciderSeats,
@@ -944,9 +946,21 @@ export function pairedWinnerReceipt(
 /** A directly submitted exit has an origin even when the opposite double
  * exit left a reserved position. An ordinary placement into two positions
  * does not itself decide a side. */
-function owesWinnerOrigin({ source, before }: Projection, { feed, positions, peer }: Receiver) {
+function owesWinnerOrigin({ source, before, view }: Projection, { feed, positions, peer, side }: Receiver) {
   const direct = feed.feeder.matchUpId === source.feeder.matchUpId;
   if (positions.length === 1) {
+    // A standing BYE delivers the winning position without a winningSide
+    // of its own. Pair it just as when the double exit arrives last.
+    if (
+      !view.isTeam &&
+      feed.previous === BYE &&
+      !feed.originId &&
+      peer.kind === 'exit' &&
+      !peer.participantId &&
+      isDoubleExit(feed.match.sideExitProvenance?.[3 - side]?.previousMatchUpStatus) &&
+      indexed(before ?? view, feed.feeder.matchUpId)?.matchUpStatus === BYE
+    )
+      return true;
     if (direct || feed.awarded || !before) return direct || feed.awarded;
     // A BYE passes a position, but no longer supplies a winner's result.
     if (feed.previous === BYE && indexed(before, feed.feeder.matchUpId)?.matchUpStatus !== BYE) return false;
@@ -1478,7 +1492,38 @@ export function planWinnerArrivals(args: PlanArgs, before?: OutcomeView): Outcom
   );
 }
 
-export function planDoubleExitArrivals(args: PlanArgs) {
+// Force hides numeric keys. An empty pending award can still be
+// proved by the opposite winner edge. Project its qualified receipt
+// before resolving the two exits together.
+function forcedWinnerReceipt(args: PlanArgs, match: HydratedMatchUp, feeder: HydratedMatchUp): OutcomeOp | undefined {
+  if (
+    !args.force ||
+    args.view.isTeam ||
+    match.sideExitProvenance ||
+    match.winningSide ||
+    positionsOf(match).length ||
+    match.structureId !== feeder.structureId
+  )
+    return;
+  const pair = args.view.inContextDrawMatchUps?.filter(
+    (m) => m.structureId === match.structureId && m.winnerMatchUpId === match.matchUpId,
+  );
+  const other = pair?.find((m) => m.matchUpId !== feeder.matchUpId);
+  if (
+    pair?.length !== 2 ||
+    !other?.roundPosition ||
+    !feeder.roundPosition ||
+    !isDoubleExit(other.matchUpStatus) ||
+    producedExitStatus(other.matchUpStatus) !== match.matchUpStatus
+  )
+    return;
+  const side = other.roundPosition < feeder.roundPosition ? 1 : 2;
+  const provenance = pairedWinnerReceipt(args.view, match, other, side);
+  if (provenance) return { op: 'mergeSideExitProvenance', matchUpId: match.matchUpId, provenance };
+  return undefined;
+}
+
+export function planDoubleExitArrivals(args: PlanArgs): OutcomeOp[] | undefined {
   const { view, request, drawDefinition, write } = args;
   const { existing, inContextDrawMatchUps } = view;
   const status = write?.matchUpStatus;
@@ -1550,6 +1595,25 @@ export function planDoubleExitArrivals(args: PlanArgs) {
   // on the loser link before the winner path's consequences.
   if (args.direction?.converged && !view.draw.propagatesByeOnDoubleExit && edges.loserMatchUp?.sideExitProvenance)
     pending.reverse();
+  const winner = edges.winnerMatchUp;
+  const receipt = winner && args.direction?.converged && forcedWinnerReceipt(args, winner, feeder);
+  if (receipt) {
+    const working = args.project?.([receipt]);
+    if (!working) return;
+    const projected = {
+      ...args.view,
+      drawDefinition: working.drawDefinition,
+      inContextDrawMatchUps: working.inContextDrawMatchUps,
+    };
+    const arrivals = planDoubleExitArrivals({
+      ...args,
+      view: projected,
+      drawDefinition: working.drawDefinition,
+      project: (tail) => args.project?.([receipt, ...tail]),
+      force: false,
+    });
+    return arrivals && [receipt, ...arrivals];
+  }
   return pending.length ? projectArrivals(args, draw, pending, args.request.flags.propagateExitStatus) : undefined;
 }
 
