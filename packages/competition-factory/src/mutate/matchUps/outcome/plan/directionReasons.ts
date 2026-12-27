@@ -7,6 +7,7 @@ import { awaitsPlacement, hasSourceOrigin } from './placementClaims';
 import { relabelKeepsReservation } from './standingReservation';
 import { firstMatchRemoval } from './firstMatchRemoval';
 import { heldLoserByeClaims } from './heldLoserBye';
+import { exitCarriedFrom } from '@Helpers/drawTopology/sideExitProvenance';
 import { isDoubleExit } from '@Validators/isExit';
 import { arrivalSeed } from './seededArrival';
 import { freshByeCarry } from '../direction';
@@ -416,13 +417,25 @@ export function correctedSingleExit(args: ExitReasonArgs): boolean {
 
 // Only the identity on the winning path can change. A loser already
 // seated under a result may need their entire linked path projected.
+/** A team's exit still stands where its loser carried it, under the status this call replaces. */
+function leavesCarriedExit({ view, request, write }: ExitReasonArgs): boolean {
+  const { matchUpStatus } = view.existing;
+  if (!view.isTeam || write?.matchUpStatus === matchUpStatus || !SINGLE_EXITS.has(matchUpStatus)) return false;
+  // an exit entered over another without a word on carrying it leaves the carried one as it is
+  if (request.flags.propagateExitStatus === undefined && SINGLE_EXITS.has(write?.matchUpStatus)) return false;
+  return !!view.inContextDrawMatchUps?.some((matchUp) =>
+    exitCarriedFrom({ sourceMatchUpId: request.matchUpId, matchUp }),
+  );
+}
+
 export function relabelledExit(args: ExitReasonArgs): boolean | 'project' {
   const { request, view, write, direction, route } = args;
   const previous = view.existing.winningSide;
   if (!previous || !directedBothSides(view, write) || exitWriteIsV1s(request, view, write)) return false;
   if ((route === 'swap') !== (write.winningSide !== previous)) return false;
   if (directsElsewhere(direction) || (direction?.winner && route !== 'swap')) return false;
-  if (heldCarryCorrectionOps(args) || !direction?.loser) return true;
+  if (heldCarryCorrectionOps(args)) return true;
+  if (!direction?.loser) return !leavesCarriedExit(args);
   const { loser } = direction;
   if (loser.bye) return relabelKeepsReservation(args);
   if (!loser.arrives) return false;

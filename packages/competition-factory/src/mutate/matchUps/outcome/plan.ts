@@ -73,6 +73,7 @@ import {
   loserByeArrival,
   heldByeLoser,
   reentersWinner,
+  relabelsWhereWinnerStands,
   satisfiedDoubleExit,
   seatBye,
   sideDrawPosition,
@@ -1218,7 +1219,15 @@ function repeatedTeamExit(args: PlanArgs): OutcomePlan | undefined {
   const { matchUpStatus, winningSide } = view.existing;
   if (!view.isTeam || typeof request.flags.propagateExitStatus !== 'boolean') return undefined;
   if (!winningSide || winningSide !== request.winningSide || matchUpStatus !== write?.matchUpStatus) return undefined;
-  return SINGLE_EXITS.has(matchUpStatus) ? replacedResult(args) : undefined;
+  if (!SINGLE_EXITS.has(matchUpStatus)) return undefined;
+  const replaced = replacedResult(args);
+  if (replaced) return replaced;
+  // Where the winner has played on, only the loser's exit is taken back.
+  const { matchUpId, flags } = request;
+  const carries = view.inContextDrawMatchUps?.some((m) => exitCarriedFrom({ sourceMatchUpId: matchUpId, matchUp: m }));
+  if (flags.propagateExitStatus || !carries || !relabelsWhereWinnerStands(view, args.route, write)) return undefined;
+  const refresh = refreshWinnerReceipts(args);
+  return refresh && replaceHeldCarry(args, refresh, 'local');
 }
 
 function individualReentry(args: PlanArgs) {
