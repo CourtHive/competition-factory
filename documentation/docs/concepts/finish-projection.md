@@ -27,6 +27,18 @@ const { projections, order } = engine.projectMatchUpsFinish({
 });
 ```
 
+Without an engine, import it from its own subpath. It loads only the projection, about 15 KB gzipped, and reads
+nothing but the matchUps you pass:
+
+```ts
+import { projectMatchUpsFinish } from 'competition-factory/tools/projection';
+
+const { projections, order } = projectMatchUpsFinish({ matchUps, now: Date.now() });
+```
+
+Called this way, a matchUp's average minutes come from `assumptions.averageMinutes`, else the matchUp's own
+`schedule.averageMinutes`, else the factory default. An engine call can also read the tournament's timing policies.
+
 ## The model
 
 Play is counted in points. Games, tiebreaks, match tiebreaks, no-ad games, consecutive-point games and tiebreak-only (race) sets all reduce to points, read from the parsed `matchUpFormat`.

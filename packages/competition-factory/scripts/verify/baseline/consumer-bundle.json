@@ -2354,5 +2354,46 @@
       "assemblies/tools": 42,
       "constants/resultConstants.mjs": 19
     }
+  },
+  "tools/projection subpath": {
+    "raw": 44357,
+    "gzip": 15410,
+    "modules": 52,
+    "acknowledged": {
+      "date": "2026-12-27",
+      "reason": "tools/projection: new subpath carrying projectMatchUpsFinish alone, for clients that hold matchUps but run no engine",
+      "previousGzip": null
+    },
+    "areas": {
+      "query/matchUps": 15095,
+      "helpers/matchUpFormatCode": 14643,
+      "query/extensions": 5037,
+      "fixtures/policies": 2832,
+      "tools/makeDeepCopy.mjs": 1259,
+      "helpers/extensions": 772,
+      "acquire/findMatchUpFormatTimes.mjs": 695,
+      "tools/runtime.mjs": 465,
+      "tools/definedAttributes.mjs": 433,
+      "acquire/findCategoryTiming.mjs": 428,
+      "constants/errorConditionConstants.mjs": 375,
+      "functions/global": 349,
+      "query/event": 322,
+      "acquire/findPolicy.mjs": 239,
+      "helpers/matchUpEventTypes": 223,
+      "constants/matchUpFormatConstants.mjs": 204,
+      "constants/matchUpStatusValues.mjs": 165,
+      "tools/objects.mjs": 151,
+      "tools/dateTimeInternals.mjs": 114,
+      "tools/numeric.mjs": 94,
+      "constants/matchUpTypes.mjs": 60,
+      "constants/extensionConstants.mjs": 49,
+      "assemblies/tools": 48,
+      "constants/scheduleConstants.mjs": 46,
+      "constants/matchUpStatusConstants.mjs": 36,
+      "constants/eventConstants.mjs": 31,
+      "fixtures/scoring": 22,
+      "constants/resultConstants.mjs": 19,
+      "constants/policyConstants.mjs": 19
+    }
   }
 }

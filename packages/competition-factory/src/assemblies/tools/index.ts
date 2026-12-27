@@ -110,6 +110,7 @@ export {
 // 8.0.0 its engine route is unchanged; where 8.0.0 removed the governor placement, an engine returns METHOD_REMOVED.
 export * as officiating from './officiating';
 export * as sanctioning from './sanctioning';
+export * as projection from './projection';
 export * as publishing from './publishing';
 export * as standings from './standings';
 export * as rankings from './rankings';
