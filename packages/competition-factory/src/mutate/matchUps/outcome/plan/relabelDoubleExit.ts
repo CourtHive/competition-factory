@@ -22,14 +22,24 @@ export function relabelsDoubleExit(args: PlanArgs) {
   // A single award beside a reserved consolation place can change
   // directly. Two exits meeting need the ordinary replacement path.
   if (view.targets.loserLink?.linkCondition !== FIRST_MATCHUP || view.targets.source.roundNumber === 1) return true;
-  return !view.isTeam && isDoubleExit(indexed(view, view.targets.winnerMatchUpId)?.matchUpStatus);
+  return (
+    !view.isTeam &&
+    (isDoubleExit(indexed(view, view.targets.winnerMatchUpId)?.matchUpStatus) ||
+      view.targets.loserMatchUpCarriesSourceExit)
+  );
 }
 
 // Project both feeds to settle the meeting exits. If the very same
 // consolation place comes back as a BYE, leave its original keys intact.
 export function retainedReservation(view: PlanArgs['view'], ops: OutcomeOp[], relabel: boolean) {
   const { targets } = view;
-  if (!relabel || view.isTeam || targets.loserLink?.linkCondition !== FIRST_MATCHUP || targets.source.roundNumber === 1)
+  if (
+    !relabel ||
+    view.isTeam ||
+    (!targets.loserTargetSeat?.bye && targets.loserMatchUpCarriesSourceExit) ||
+    targets.loserLink?.linkCondition !== FIRST_MATCHUP ||
+    targets.source.roundNumber === 1
+  )
     return ops;
   const structureId = indexed(view, targets.loserMatchUpId)?.structureId;
   const place = (op: OutcomeOp) =>

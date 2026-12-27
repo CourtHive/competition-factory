@@ -140,7 +140,8 @@ export function settledWinnerReentry(args: PlanArgs): boolean {
     !existing.scoreHasValue &&
     !args.direction?.loser &&
     !!targets.winnerMatchUpId;
-  if (!played && !winnerOnly) return false;
+  if (!played && !winnerOnly && !(existing.matchUpStatus === write.matchUpStatus && !propagatesSingleExit(request)))
+    return false;
   if (!bareResultRequest(played ? { ...request, score: undefined } : request)) return false;
   if (
     !drawDefinition ||
@@ -233,7 +234,7 @@ export function standingReservation(view: OutcomeView, loser: NonNullable<Direct
   return (
     !!sourceId &&
     !!inContextDrawMatchUps &&
-    !view.existing.scoreHasValue &&
+    (!view.isTeam || !view.existing.scoreHasValue) &&
     !hasSourceOrigin(inContextDrawMatchUps, sourceId) &&
     reservedSeat(targets, loser)
   );
@@ -309,13 +310,15 @@ export function standingLinkedWinner(view: OutcomeView, side: 1 | 2, sourceId?: 
 function playedLoss(draw: ClaimDraw, match: HydratedMatchUp, id: string, position: number): boolean {
   while (match.matchUpStatus === BYE) {
     const next = winnerClaimEdge(draw, match)?.targetMatchUps.winnerMatchUp;
-    if (
-      !next ||
-      next.structureId !== match.structureId ||
-      next.roundNumber !== (match.roundNumber ?? 0) + 1 ||
-      !holdsPosition(next, id, position)
-    )
-      return false;
+    if (next && next.structureId !== match.structureId) {
+      if (match.matchUpType === TEAM || match.collectionId) return false;
+      const seat = next.sides?.find((side) => side.participantId === id);
+      if (!seat?.drawPosition || !holdsPosition(next, id, seat.drawPosition) || next.matchUpStatus === BYE)
+        return false;
+      match = next;
+      break;
+    }
+    if (!next || next.roundNumber !== (match.roundNumber ?? 0) + 1 || !holdsPosition(next, id, position)) return false;
     match = next;
   }
   if (!match.winningSide && !isDoubleExit(match.matchUpStatus)) return false;
@@ -447,11 +450,22 @@ export function standingWinnerClaims(args: PlanArgs): OutcomeOp[] | undefined {
     !holdsPosition(winner, targets.sideParticipantIds[side], sideDrawPosition(view, side))
   )
     return;
+  const position = edges.loserTargetDrawPosition;
+  const id = targets.sideParticipantIds[side === 1 ? 2 : 1];
+  if (
+    loser.matchUpStatus === BYE &&
+    !view.isTeam &&
+    !request.flags.propagateExitStatus &&
+    targets.loserMatchUpCarriesSourceExit &&
+    id &&
+    position &&
+    holdsPosition(loser, id, position) &&
+    playedLoss(draw, loser, id, position)
+  )
+    return [];
   const claims = standingOrigins(args, draw, winner, loser);
   if (!claims) return;
   if (direction?.loser?.bye) return reservedSeat(targets, direction.loser) ? claims : undefined;
-  const id = targets.sideParticipantIds[side === 1 ? 2 : 1];
-  const position = edges.loserTargetDrawPosition;
   if (!id || !position || targets.loserTargetSeat?.participantId !== id || !holdsPosition(loser, id, position)) return;
   if (!propagatesSingleExit(request) || targets.loserMatchUpCarriesSourceExit || playedLoss(draw, loser, id, position))
     return claims;
