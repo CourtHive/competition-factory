@@ -48,15 +48,20 @@ describe.each([SINGLE_ELIMINATION, FIRST_MATCH_LOSER_CONSOLATION, FEED_IN_CHAMPI
     (matchUpStatus) => {
       generateDraw(drawType);
       const match = () => dual('MAIN', 1);
+      const next = () =>
+        defined(duals().find((m) => m.stage === 'MAIN' && m.roundNumber === 2 && m.roundPosition === 1));
       const { matchUpId } = match();
       enter(matchUpId, { matchUpStatus: WALKOVER, winningSide: 2 }, false);
       enter(defined(match().tieMatchUps?.[1]).matchUpId, { matchUpStatus });
+      expect(next().sides?.filter((side) => side.participantId)).toHaveLength(1);
       const recorded = vi.spyOn(recording, 'recordWholeCall');
       const outcome = { matchUpStatus: TO_BE_PLAYED, score: { scoreStringSide1: '', scoreStringSide2: '' } } as const;
       const result = engine.setMatchUpStatus({ matchUpId, outcome, drawId });
       const calls = recorded.mock.calls.length;
       recorded.mockRestore();
       expect([result.success, calls]).toEqual([true, 0]);
+      // the winner leaves the next match too
+      expect(next().sides?.filter((side) => side.participantId)).toHaveLength(0);
       expect(match().winningSide).toBeUndefined();
       expect(match().tieMatchUps?.[1].matchUpStatus).toBe(TO_BE_PLAYED);
     },
