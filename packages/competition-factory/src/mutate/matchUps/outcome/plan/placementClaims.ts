@@ -12,7 +12,6 @@ import { findStructure } from '@Acquire/findStructure';
 // constants and types
 import type { DrawDefinition, MatchUpStatusUnion } from '@Types/tournamentTypes';
 import type { DirectionPlan, OutcomeFlags, OutcomeView } from '../types';
-import { SINGLE_ELIMINATION } from '@Constants/drawDefinitionConstants';
 import type { OutcomeOp } from '../ops';
 import type { HydratedMatchUp } from '@Types/hydrated';
 import {
@@ -375,21 +374,24 @@ function standingExit(draw: ClaimDraw, feed: Feed, side: Side, peer: Claim) {
     );
   if (entries.length) return supportedExit(draw, match, side, feeder.matchUpId);
   if (feed.awardWithdrawal) return peer.kind === 'entrant' && match.winningSide !== side;
-  return peer.kind === 'open' && bracketWalkover(draw, feed);
+  return (
+    peer.kind === 'open' &&
+    !match.sideExitProvenance &&
+    !match.drawPositions?.some(Boolean) &&
+    pairedExit(draw, feeder, match)
+  );
 }
 
-/** Old single-elimination draws can store a pending walkover without receipts. Only the
- * paired double walkover proves which of two empty seats has exited. Never invent its receipt. */
-function bracketWalkover(draw: ClaimDraw, { feeder, match, linked }: Feed) {
+// The other feeder's double exit can prove the origin and the
+// pending status on an older draw. Never supply a missing receipt.
+export function pairedExit(draw: ClaimDraw, feeder: HydratedMatchUp, match: HydratedMatchUp) {
   if (
-    linked ||
-    draw.drawDefinition.drawType !== SINGLE_ELIMINATION ||
-    match.sideExitProvenance ||
-    match.matchUpStatus !== WALKOVER ||
+    feeder.structureId !== match.structureId ||
     match.winningSide ||
-    match.drawPositions?.some(Boolean) ||
-    match.hasFedDrawPosition ||
-    match.loserMatchUpId
+    match.tieMatchUps ||
+    match.collectionId ||
+    (match.matchUpStatus !== WALKOVER && match.matchUpStatus !== DEFAULTED) ||
+    match.hasFedDrawPosition
   )
     return false;
   const pair = draw.inContextDrawMatchUps.filter((m) => m.winnerMatchUpId === match.matchUpId);
@@ -397,7 +399,7 @@ function bracketWalkover(draw: ClaimDraw, { feeder, match, linked }: Feed) {
   return (
     pair.length === 2 &&
     !!other &&
-    other.matchUpStatus === DOUBLE_WALKOVER &&
+    other.matchUpStatus === (match.matchUpStatus === DEFAULTED ? DOUBLE_DEFAULT : DOUBLE_WALKOVER) &&
     !other.winningSide &&
     other.structureId === feeder.structureId &&
     other.roundNumber === feeder.roundNumber &&

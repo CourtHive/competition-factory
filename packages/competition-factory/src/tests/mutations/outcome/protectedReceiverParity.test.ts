@@ -255,26 +255,59 @@ it('plans the arrival with and without a scheduled time', () => {
   compare(original, true);
 });
 
-it.each(['wrong feeder outcome', 'occupied loser assignment'] as const)(
-  'retains compatibility for a %s and recovers when its single changed condition is restored',
-  (condition) => {
-    const original = oneReceiver();
-    const changed = structuredClone(original);
-    const structures = changed.prepared.events![0].drawDefinitions![0].structures!;
-    const consolation = structures.find((s) => s.structureName === 'Consolation')!;
-    const target = matchUpsOf(consolation)!.find((m) => m.roundNumber === 2 && m.roundPosition === 2)!;
-    const origin = target.sideExitProvenance![storedReceiptKey(changed.prepared, target, 1)];
-    const feeder = structures.flatMap((s) => matchUpsOf(s) ?? []).find((m) => m.matchUpId === origin.sourceMatchUpId)!;
-    if (condition === 'wrong feeder outcome') feeder.matchUpStatus = COMPLETED;
-    if (condition === 'occupied loser assignment') {
-      const assignment = positionAssignmentsOf(consolation)!.find((a) => a.drawPosition === 6)!;
-      expect(assignment.participantId).toBeUndefined();
-      assignment.participantId = positionAssignmentsOf(structures.find((s) => s.structureName === 'Main')!)!.find(
-        (a) => a.drawPosition === 8,
-      )!.participantId;
-    }
-    compare(changed, condition === 'occupied loser assignment' ? 'refused' : false);
-    compare(original, true);
+it('refuses an occupied loser assignment and recovers when that place is released', () => {
+  const original = oneReceiver();
+  const changed = structuredClone(original);
+  const structures = changed.prepared.events![0].drawDefinitions![0].structures!;
+  const consolation = structures.find((s) => s.structureName === 'Consolation')!;
+  const assignment = positionAssignmentsOf(consolation)!.find((a) => a.drawPosition === 6)!;
+  expect(assignment.participantId).toBeUndefined();
+  assignment.participantId = positionAssignmentsOf(structures.find((s) => s.structureName === 'Main')!)!.find(
+    (a) => a.drawPosition === 8,
+  )!.participantId;
+  compare(changed, 'refused');
+  compare(original, true);
+});
+
+function standingPlaces(record: Tournament) {
+  return record.events![0].drawDefinitions![0].structures!.map((structure) => ({
+    seats: positionAssignmentsOf(structure),
+    matches: matchUpsOf(structure)?.map(({ updatedAt, schedule, ...m }) => m),
+  }));
+}
+
+it.each(['clear', 'played'] as const)(
+  'a contradictory exit blocks an arrival until its source is saved as %s',
+  (status) => {
+    const call = oneReceiver();
+    const receiver = at(call.prepared, 'Consolation', 2, 2);
+    const feeder = at(call.prepared, 'Main', 2, 1);
+    const receipt = receiver.sideExitProvenance![storedReceiptKey(call.prepared, receiver, 1)];
+    expect(receipt).toMatchObject({ sourceMatchUpId: feeder.matchUpId, matchUpStatus: DEFAULTED });
+    feeder.matchUpStatus = COMPLETED;
+    const first = play(call);
+    expect(first.result.error?.code).toBe('ERR_INVALID_VALUES');
+    expect(first.result.info).toContain(receiver.matchUpId);
+    expect(first.result.info).toContain(feeder.matchUpId);
+    expect(first.pristine).toBe(true);
+    expect(first.notices).toStrictEqual([]);
+
+    const fresh = oneReceiver(status);
+    const recorder = vi.spyOn(recording, 'recordWholeCall');
+    const writer = vi.spyOn(stateWriter, 'setMatchUpState');
+    const outcome = status === 'clear' ? { matchUpStatus: TO_BE_PLAYED, score: { sets: [] } } : { winningSide: 2 };
+    const saved = play({ prepared: call.prepared, params: { ...call.params, matchUpId: feeder.matchUpId, outcome } });
+    expect(saved.result.success).toBe(true);
+    expect(saved.notices.length).toBeGreaterThan(0);
+    expect(standingPlaces(saved.record)).toStrictEqual(standingPlaces(fresh.prepared));
+    const actual = play({ ...call, prepared: saved.record });
+    expect(actual.result.success).toBe(true);
+    expect(actual.notices.length).toBeGreaterThan(0);
+    expect(writer).not.toHaveBeenCalled();
+    expect(recorder).not.toHaveBeenCalled();
+    const expected = play(fresh);
+    expectReturnParity(actual, expected);
+    expect(standingPlaces(actual.record)).toStrictEqual(standingPlaces(expected.record));
   },
 );
 
