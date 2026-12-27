@@ -805,22 +805,39 @@ export function carriedDualLanding(
   // call still ensures its sides first, which the landing as planned for an arrival does not state
   if (!loser?.arrives) return undefined;
   const { participantId } = loser;
-  // the carry lands on one dual: the one the loser reaches, or past a BYE the dual beyond it (RULE 1, its passage); a
-  // carry on past that dual (its own loser link: the carrier placed again, whose assignment writes the team's line-up
-  // there) is v1's
+  // the carry lands on the dual the loser reaches, or past a BYE the dual beyond it (RULE 1, its passage). From there
+  // the dual's own loser link can take the team on again, and its line-up goes along to each place it is given
   const landedOn = written[0].matchUpId;
-  if (written.some((op) => op.matchUpId !== landedOn) || landing.some((op) => op.op === 'assignPosition'))
-    return undefined;
   const reached = indexed(view, landedOn);
   // planned where both the dual's sides hold their drawPositions (the loser's is one of them): a side holding none (a
   // DOUBLE_ELIMINATION losers' round, half placed) is hydrated unnumbered, and v1 reads it numbered after the arrival
   const seated = reached?.sides?.filter((side) => side.drawPosition) ?? [];
   if (!reached || seated.length !== 2) return undefined;
   const ensuredSides = ensuredArrival(drawDefinition, reached, loserTargetDrawPosition, participantId);
-  return landing.map((op) =>
-    op.op === 'setMatchUpResult' && op.matchUpId === landedOn ? { ...op, ensuredSides } : op,
-  );
+  // a team without a line-up brings none, and leaves the sides there as they are
+  const placed = landing
+    .flatMap((op) =>
+      op.op === 'assignPosition' && op.participantId
+        ? seatedLineUp(
+            drawDefinition,
+            seatedMatch(view, op.structureId, op.drawPosition),
+            op.drawPosition,
+            op.participantId,
+          )
+        : [],
+    )
+    .filter((op) => op.op === 'setSideLineUp' && 'lineUp' in op && !!op.lineUp);
+  return [
+    ...landing.map((op) => (op.op === 'setMatchUpResult' && op.matchUpId === landedOn ? { ...op, ensuredSides } : op)),
+    ...placed,
+  ];
 }
+
+/** the first match of a structure that holds a draw position */
+const seatedMatch = (view: OutcomeView, structureId: string, drawPosition: number) =>
+  view.inContextDrawMatchUps
+    ?.filter((matchUp) => matchUp.structureId === structureId && matchUp.drawPositions?.includes(drawPosition))
+    .sort((a, b) => (a.roundNumber ?? 0) - (b.roundNumber ?? 0))[0];
 
 export function ensuredArrival(
   drawDefinition: DrawDefinition,
