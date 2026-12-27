@@ -40,10 +40,14 @@ function beforeLast(config: ScenarioConfig, drawId: string, steps: Step[], polic
 // set only where a seat is held, so `Main|2|1`'s default stands (and sends its defaulted loser on into
 // `Consolation|2|2`) only once `Main|1|2` has seated its winner opposite; entered against the empty side it waits, and
 // nothing reaches the consolation receiver.
-export function oneReceiver() {
+export function oneReceiver(standing: 'default' | 'played' | 'clear' = 'default') {
+  const middle: Step[] =
+    standing === 'clear'
+      ? []
+      : [['Main|2|1', standing === 'default' ? { matchUpStatus: DEFAULTED, winningSide: 2 } : { winningSide: 2 }]];
   return beforeLast(randomConfig(9700086), 'early-census-9700086', [
     ['Main|1|2', { winningSide: 1 }],
-    ['Main|2|1', { matchUpStatus: DEFAULTED, winningSide: 2 }],
+    ...middle,
     ['Main|1|3', { winningSide: 2 }],
   ]);
 }
