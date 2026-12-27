@@ -1,7 +1,7 @@
 import { hasPositionalReceipts } from '@Helpers/drawTopology/feederReceipts';
+import type { MatchUp, SideExitProvenance } from '@Types/tournamentTypes';
 import { INVALID_VALUES } from '@Constants/errorConditionConstants';
 import type { OutcomeOp } from './ops';
-import type { MatchUp, SideExitProvenance } from '@Types/tournamentTypes';
 
 export function unmigratedProvenanceRefusal(matchUp?: MatchUp) {
   if (hasPositionalReceipts(matchUp)) {
@@ -19,8 +19,12 @@ export function unverifiedFeederRefusal(
   matchUps: () => Iterable<MatchUp>,
 ) {
   if (!receipts || (!Object.hasOwn(receipts, '1') && !Object.hasOwn(receipts, '2'))) return undefined;
+  return feederConflict(receiverId, matchUps());
+}
+
+export function feederConflict(receiverId: string, matches: Iterable<MatchUp>) {
   const feeders: string[] = [];
-  for (const matchUp of matchUps()) {
+  for (const matchUp of matches) {
     if (matchUp.winnerMatchUpId === receiverId || matchUp.loserMatchUpId === receiverId)
       feeders.push(matchUp.matchUpId);
   }

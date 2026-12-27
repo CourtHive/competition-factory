@@ -1,17 +1,25 @@
-import { captureNotices } from '../notifications/noticeConformance/harness';
+import { assertResultNotices } from '@Tests/testHarness/outcome/assertResultNotices';
 import { FIRST_MATCH_LOSER_CONSOLATION } from '@Constants/drawDefinitionConstants';
-import { INVALID_VALUES } from '@Constants/errorConditionConstants';
+import { playCall } from '@Tests/testHarness/outcome/recordedCallHarness';
+import { RETIRED, WALKOVER } from '@Constants/matchUpStatusConstants';
 import { POLICY_TYPE_PROGRESSION } from '@Constants/policyConstants';
-import { WALKOVER } from '@Constants/matchUpStatusConstants';
 import { matchUpsOf } from '@Helpers/drawTopology/structureMembers';
+import { setSubscriptions } from '@Global/state/globalState';
+import { expectFeederRefusal } from './expectFeederRefusal';
 import mocksEngine from '@Assemblies/engines/mock';
 import { defined } from '@Tests/helpers/defined';
-import engine from '@Engines/syncEngine';
 import { afterEach, expect, it } from 'vitest';
+import { snapshot } from './clearRecord';
+import engine from '@Engines/syncEngine';
+import { setClock } from '@Tools/clock';
 
-afterEach(() => engine.reset());
+afterEach(() => {
+  setSubscriptions({ subscriptions: {} });
+  setClock();
+  engine.reset();
+});
 
-function consolationFinal() {
+function consolationFinal(scoreOpening = true) {
   const drawId = 'reversed-consolation-final';
   const { tournamentRecord } = mocksEngine.generateTournamentRecord({
     nonRandom: 9000242,
@@ -39,7 +47,7 @@ function consolationFinal() {
   score('Main', 1, 1, 1);
   score('Main', 1, 4, 2);
   score('Main', 1, 2, 1, false);
-  score('Consolation', 1, 1, 2);
+  if (scoreOpening) score('Consolation', 1, 1, 2);
   score('Main', 2, 1, 2);
   score('Main', 1, 3, 1);
   const record = structuredClone(engine.getTournament().tournamentRecord);
@@ -93,14 +101,24 @@ it.each([
   first.drawPositions = a;
   second.drawPositions = b;
   engine.setState(record);
-  const before = structuredClone(engine.getTournament().tournamentRecord);
-  for (const force of [false, true]) {
-    const notices = captureNotices(() => {
-      const result = engine.setMatchUpStatus({ ...params, force });
-      expect(result.error).toEqual(INVALID_VALUES);
-      for (const id of [receiver.matchUpId, first.matchUpId, second.matchUpId]) expect(result.info).toContain(id);
-    });
-    expect(notices).toEqual([]);
-    expect(engine.getTournament().tournamentRecord).toEqual(before);
-  }
+  expectFeederRefusal(params, receiver.matchUpId, [first.matchUpId, second.matchUpId]);
+});
+
+it('accepts a carried retirement again once each winner has its own seat', () => {
+  setClock('2026-10-25T00:01:00.000Z');
+  const { record, params, receiver, first, second } = consolationFinal(false);
+  const request = { ...params, outcome: { winningSide: 1, matchUpStatus: RETIRED }, propagateRetirementAsExit: true };
+  const seats = second.drawPositions;
+  second.drawPositions = [2, 4];
+  engine.setState(structuredClone(record));
+  expectFeederRefusal(request, receiver.matchUpId, [first.matchUpId, second.matchUpId]);
+  second.drawPositions = seats;
+  const score = (prepared: typeof record) => {
+    const played = playCall({ prepared, params: request });
+    expect(played.result.success).toBe(true);
+    assertResultNotices({ ...played, recordBefore: JSON.stringify(prepared) });
+    return { result: played.result, record: snapshot().record };
+  };
+  const restored = score(record);
+  expect(restored).toStrictEqual(score(consolationFinal(false).record));
 });

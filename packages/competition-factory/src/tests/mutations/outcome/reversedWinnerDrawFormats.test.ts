@@ -1,14 +1,13 @@
 import { CURTIS_CONSOLATION, DOUBLE_ELIMINATION, FEED_IN_CHAMPIONSHIP_TO_SF } from '@Constants/drawDefinitionConstants';
 import { keyReversedWinnerPair, keyWinnerFeederReceipt } from '@Helpers/drawTopology/feederReceipts';
 import { DOUBLE_DEFAULT, DOUBLE_WALKOVER, WALKOVER } from '@Constants/matchUpStatusConstants';
-import { captureNotices } from '../notifications/noticeConformance/harness';
-import { prepareDraw } from '@Tests/testHarness/exitPropagation/sweep';
-import { defined } from '@Tests/helpers/defined';
-import { INVALID_VALUES } from '@Constants/errorConditionConstants';
-import { matchUpsOf } from '@Helpers/drawTopology/structureMembers';
-import engine from '@Engines/syncEngine';
-import { afterEach, expect, it } from 'vitest';
 import type { MatchUpStatusUnion, SideExitProvenance } from '@Types/tournamentTypes';
+import { prepareDraw } from '@Tests/testHarness/exitPropagation/sweep';
+import { matchUpsOf } from '@Helpers/drawTopology/structureMembers';
+import { expectFeederRefusal } from './expectFeederRefusal';
+import { defined } from '@Tests/helpers/defined';
+import { afterEach, expect, it } from 'vitest';
+import engine from '@Engines/syncEngine';
 
 type Step = [structure: string, round: number, position: number, winningSide?: number, status?: MatchUpStatusUnion];
 type Fixture = {
@@ -239,15 +238,10 @@ for (const fixture of fixtures) {
     if (variant === 'the second donor occupies both seats' || variant === 'both donors occupy both seats')
       donors[1].drawPositions = [...fixture.seats];
     engine.setState(record);
-    const before = structuredClone(engine.getTournament().tournamentRecord);
-    for (const force of [false, true]) {
-      const notices = captureNotices(() => {
-        const result = engine.setMatchUpStatus({ ...params, force });
-        expect(result.error).toEqual(INVALID_VALUES);
-        for (const id of [receiver.matchUpId, ...donors.map((d) => d.matchUpId)]) expect(result.info).toContain(id);
-      });
-      expect(notices).toEqual([]);
-      expect(engine.getTournament().tournamentRecord).toEqual(before);
-    }
+    expectFeederRefusal(
+      params,
+      receiver.matchUpId,
+      donors.map((donor) => donor.matchUpId),
+    );
   });
 }

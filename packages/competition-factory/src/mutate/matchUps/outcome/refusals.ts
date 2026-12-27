@@ -1,22 +1,26 @@
-import { clearRefusal } from '@Query/drawDefinition/clearRefusal';
 import { isDirectingMatchUpStatus, isNonDirectingMatchUpStatus } from '@Query/matchUp/checkStatusType';
 import { getMatchUpStatusScopeViolation } from '@Query/matchUps/getMatchUpStatusScopeViolation';
 import { lineTakesPlayedOnDualWinner } from '@Query/matchUp/lineTakesPlayedOnDualWinner';
 import { rewritesCarriedExit } from '@Mutate/matchUps/matchUpStatus/sideExitProvenance';
+import { indexed, positionsOf, propagatesSingleExit } from './plan/planShared';
 import { lineDirectsUnfedDual } from '@Query/matchUp/lineDirectsUnfedDual';
 import { lineWinnerSeatEmptyDetail } from '@Helpers/outcome/exitAwardable';
+import { isRecordedHere } from '@Helpers/drawTopology/sideExitProvenance';
 import { checkScoreHasValue } from '@Scoring/analysis/checkScoreHasValue';
 import { isBracketWinnerSwap } from '@Query/matchUp/isBracketWinnerSwap';
 import { resultOppositeAByeDetail } from '@Query/matchUp/clearsABye';
+import { clearRefusal } from '@Query/drawDefinition/clearRefusal';
 import { validateScore } from '@Scoring/analysis/validateScore';
 import { isClearOutcome } from '@Query/matchUp/isClearOutcome';
 import { definedAttributes } from '@Tools/definedAttributes';
 import { chooseRoute, dualWinningSideChange } from './route';
 import { isDoubleExit, isExit } from '@Validators/isExit';
+import { feederConflict } from './provenanceWrite';
 
 // constants and types
-import type { OutcomeRequest, OutcomeView, Refusal } from './types';
+import type { DirectionPlan, OutcomeRequest, OutcomeView, Refusal, Route } from './types';
 import type { ErrorType } from '@Constants/errorConditionConstants';
+import type { HydratedMatchUp } from '@Types/hydrated';
 import {
   ANACHRONISM,
   CANNOT_CHANGE_FEED_ELIGIBILITY,
@@ -450,6 +454,50 @@ function refuseRoute(given: OutcomeRequest, view: OutcomeView): Refusal | undefi
   const { matchUpStatus } = request;
   if (matchUpStatus === BYE) return refuse(28, INVALID_MATCHUP_STATUS_BYE, { info: 'matchUp does not include BYE' });
   return refuse(6, INVALID_MATCHUP_STATUS, { info: 'matchUpStatus: ' + matchUpStatus });
+}
+
+// A reversed pair is valid when each incoming winner accounts for a
+// different seat. Two winners claiming the same occupied seat cannot
+// identify the exit receipt, even when the caller permits old keys.
+function sharedWinnerSeat(receiver: HydratedMatchUp, matches: HydratedMatchUp[]) {
+  const seats = positionsOf(receiver);
+  if (seats.length !== 2 || new Set(seats).size !== 2) return false;
+  const incoming = matches.filter(
+    (m) => m.structureId === receiver.structureId && m.winnerMatchUpId === receiver.matchUpId,
+  );
+  if (incoming.length !== 2 || incoming[0].matchUpId === incoming[1].matchUpId) return false;
+  return seats.some((position) => incoming.every((m) => m.drawPositions?.includes(position)));
+}
+
+// Only follow the path of the carried loser. A BYE or an awarded
+// walkover can carry the exit onward through more than one round.
+export function carriedFeederRefusal(
+  request: OutcomeRequest,
+  view: OutcomeView,
+  route: Route | undefined,
+  loser: DirectionPlan['loser'],
+) {
+  if (
+    view.isTeam ||
+    !loser?.arrives ||
+    loser.retainedCarry ||
+    (route !== 'winner' && route !== 'swap') ||
+    !propagatesSingleExit(request)
+  )
+    return;
+  const matches = view.inContextDrawMatchUps ?? [];
+  let feeder = indexed(view, loser.matchUpId);
+  const visited = new Set<string>();
+  while (feeder?.winnerMatchUpId && !visited.has(feeder.matchUpId)) {
+    const award = feeder.matchUpStatus === WALKOVER || feeder.matchUpStatus === DEFAULTED;
+    if (feeder.matchUpStatus !== BYE && (!award || isRecordedHere(feeder))) return;
+    visited.add(feeder.matchUpId);
+    const receiver = indexed(view, feeder.winnerMatchUpId);
+    if (!receiver || receiver.structureId !== feeder.structureId) return;
+    if (sharedWinnerSeat(receiver, matches)) return feederConflict(receiver.matchUpId, matches);
+    feeder = receiver;
+  }
+  return undefined;
 }
 
 export function refuseOutcome(request: OutcomeRequest, view: OutcomeView): Refusal | undefined {
