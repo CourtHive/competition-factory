@@ -1182,8 +1182,8 @@ The shards are:
 whose params leave its scope open (a `matchUpId` without its `drawId`), and for an empty queue; `wholeRecordMethods`
 names the methods responsible. A footprint depends on params as well as the method: `entryStatus: WITHDRAWN` on
 `removeDrawPositionAssignment` widens it to the event's draws and every participant, and a schedule
-write that names a date, court or court order widens it to the whole record: the court rows it writes are settled
-against every matchUp on that court that day.
+write that names a date, court or court order widens it to the whole record: to find a free row for the matchUp it
+writes, it reads every matchUp on that court that day, in any draw.
 
 Score entry includes `drawParticipants`: before it gives a TEAM collection line a winner, the outcome pipeline asks
 whether the line's own sides hold a participant. The `outcomePipeline` option of 7.x is removed in 8.0.0: given a

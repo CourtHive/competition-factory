@@ -33,8 +33,9 @@ const drawScoped =
   (params) =>
     params?.drawId ? { shards: ['shell', 'draw', ...extra], drawIds: [params.drawId] } : TOURNAMENT;
 
-// A write to a matchUp's date, court or court order is settled at the end of the engine call against every matchUp on
-// that court that day, in any draw, and may move one of them (settleCourtRows.ts): the whole record is read and written
+// A write to a matchUp's date, court or court order is settled at the end of the engine call: to find the written
+// matchUp a free row, every matchUp on that court that day is read, in any draw (settleCourtRows.ts), so the whole
+// record is read. Only the written matchUp moves
 const GRID_PLACEMENT = ['scheduledDate', 'courtId', 'courtOrder'];
 // a date-time given to a matchUp with no date dates it (scheduledTime.ts), which can put it on a court row
 const timeCarriesDate = (scheduledTime: unknown) =>

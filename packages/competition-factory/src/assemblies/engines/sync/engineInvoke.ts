@@ -100,7 +100,7 @@ export function engineInvoke(engine: { [key: string]: any }, args: any) {
 
     // a bulk call that committed some items before refusing one announces what it committed
     const committed = result?.success || isPartialCommit(result);
-    // no two matchUps end the call on one court row; the moves are written before subscribers hear of the call
+    // a matchUp the call wrote onto a held court row moves to a free one, before subscribers hear of the call
     const courtRowMoves = committed ? settleEngineCall(outermost) : [];
     const mutationStatus = getMutationStatus({ timeStamp }); // timeStamp reaches the record via the factory extension
     const notify = committed && params?.delayNotify !== true && params?.doNotNotify !== true;

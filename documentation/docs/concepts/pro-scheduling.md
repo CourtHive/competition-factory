@@ -492,8 +492,8 @@ if (validation.conflicts.length > 0) {
 
 ### A held court row moves the write
 
-No two matchUps share a court row: the same `{ courtId, courtOrder, scheduledDate }`. A row that a grid booking blocks
-is held too. A schedule write that places a matchUp on a held row is never refused. At the end of the engine call (one
+A schedule write never leaves its matchUp on a court row (the same `{ courtId, courtOrder, scheduledDate }`) that
+another matchUp holds, or that a grid booking blocks. Such a write is never refused. At the end of the engine call (one
 method, or a whole `executionQueue`), the write moves to the first free row after the one it asked for. A row is
 free when no matchUp holds it and no grid booking blocks it.
 
@@ -515,12 +515,13 @@ const result = engine.addMatchUpScheduleItems({ matchUpId: other, drawId, schedu
 
 - **Judged on the end state.** Rows are compared when the engine call ends, so writes in one queue that trade two
   matchUps' rows end traded, with no move.
-- **Who keeps the row.** If several matchUps hold a row at the end of a call, one keeps it. The matchUp that held the
-  row before the call keeps it. Otherwise it goes to the first one written in the call. Every other matchUp moves to the
-  first free row after it, in the order they were written, and no two of them land on one row.
-- **Any draw, any status.** A matchUp of another draw on the same court holds its row, and so does a completed one. A
-  schedule write that names a date, court or court order needs the whole tournament record: its
-  [footprint](../tools/tools-api.md) is the whole record.
+- **Only the written matchUp moves.** A matchUp the call did not write stays where it is. That includes two matchUps
+  that already shared a row before the call: a clash already in the record is left alone. When several matchUps written
+  in the same call land on one free row, the first written stays and the others move, in the order they were written,
+  and no two of them land on one row.
+- **Any draw, any status.** A matchUp of another draw on the same court holds its row, and so does a completed one.
+  To find a free row, the court's rows are read across every draw, so a schedule write that names a date, court or
+  court order needs the whole tournament record: its [footprint](../tools/tools-api.md) is the whole record.
 - **Reported and announced.** Each move is written as the matchUp's new `courtOrder`, with its `MODIFY_MATCHUP` notice,
   before subscribers hear of the call. The result lists the moves as `courtRowMoves`
   (`{ matchUpId, courtId, scheduledDate, from, to }`). The list is absent when nothing moved.

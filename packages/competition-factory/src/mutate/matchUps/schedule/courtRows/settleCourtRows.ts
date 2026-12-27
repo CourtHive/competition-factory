@@ -8,7 +8,7 @@ import { getGridBookings } from '@Helpers/scheduling/getGridBookings';
 import type { DrawDefinition, Event, MatchUp, Structure, Tournament } from '@Types/tournamentTypes';
 import { COURT_ORDER } from '@Constants/timeItemConstants';
 
-/** A matchUp an engine call moved off a court row another matchUp held, to the first free row after it. */
+/** A matchUp an engine call wrote onto a held court row, moved to the first free row after it. */
 export type CourtRowMove = { matchUpId: string; courtId: string; scheduledDate: string; from: number; to: number };
 
 type Placed = {
@@ -56,18 +56,22 @@ const changed = (placed: Placed, scheduledDate: string, courtId: string) => {
 };
 
 /**
- * Who keeps a row that several matchUps hold: one that did not change position in this call (it held the row before),
- * else the one whose position was written first. Ties fall to the matchUpId, so every engine that replays the same
- * calls on the same records keeps the same one.
+ * Who stays on a row that several matchUps hold, and who moves. Only a matchUp whose position this call wrote can move:
+ * every holder the call did not move stays, even two that already shared the row (a clash already in the record is
+ * left alone). When every holder was written in this call, the first written stays. Ties fall to the matchUpId, so
+ * every engine that replays the same calls on the same records makes the same moves.
  */
-function rankHolders(holders: Placed[], scheduledDate: string, courtId: string): Placed[] {
-  const rank = (placed: Placed) => (changed(placed, scheduledDate, courtId) ? 1 : 0);
-  return [...holders].sort(
-    (a, b) =>
-      rank(a) - rank(b) ||
-      (a.written?.seq ?? -1) - (b.written?.seq ?? -1) ||
-      a.matchUp.matchUpId.localeCompare(b.matchUp.matchUpId),
-  );
+function splitHolders(holders: Placed[], scheduledDate: string, courtId: string) {
+  const stayed = holders.filter((placed) => !changed(placed, scheduledDate, courtId));
+  const written = holders
+    .filter((placed) => changed(placed, scheduledDate, courtId))
+    .sort(
+      (a, b) =>
+        (a.written?.seq ?? -1) - (b.written?.seq ?? -1) || a.matchUp.matchUpId.localeCompare(b.matchUp.matchUpId),
+    );
+  if (stayed.length) return { stay: stayed, movers: written };
+  const [first, ...movers] = written;
+  return { stay: [first], movers };
 }
 
 type CourtDay = { scheduledDate: string; courtId: string; rows: Map<number, Placed[]> };
@@ -81,8 +85,8 @@ function settleCourtDay(tournamentRecord: Tournament, day: CourtDay, settleRows:
   for (const row of [...settleRows].sort((a, b) => a - b)) {
     const holders = rows.get(row) ?? [];
     if (holders.length < 2) continue;
-    const [keeper, ...movers] = rankHolders(holders, scheduledDate, courtId);
-    rows.set(row, [keeper]);
+    const { stay, movers } = splitHolders(holders, scheduledDate, courtId);
+    rows.set(row, stay);
     for (const mover of movers) {
       let to = row + 1;
       while (!isFree(to)) to += 1;
@@ -135,11 +139,11 @@ function settleTournament(tournamentRecord: Tournament, ledger: Map<string, Cour
 }
 
 /**
- * The end of an engine call: no two matchUps may share a court row (scheduledDate, courtId, courtOrder), and a row a
- * grid booking blocks is held too. Each row a write in this call placed a matchUp on, and that two or more matchUps
- * now hold, keeps one of them (rankHolders); every other moves to the first free row after it. Judged on the call's
- * end state, so writes that trade two matchUps' rows move nothing. Each move is written as a court order, with its
- * notice, before the call's subscribers are notified.
+ * The end of an engine call: a matchUp the call placed on a court row (scheduledDate, courtId, courtOrder) that another
+ * matchUp holds, or that a grid booking blocks, moves to the first free row after it. Only matchUps the call wrote move
+ * (splitHolders); the rows of every draw on that court are read only to find a free one. Judged on the call's end
+ * state, so writes that trade two matchUps' rows move nothing. Each move is written as a court order, with its notice,
+ * before the call's subscribers are notified.
  */
 export function settleCourtRows(): CourtRowMove[] {
   const ledger = takeCourtRowLedger();

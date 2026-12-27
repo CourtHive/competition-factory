@@ -101,7 +101,7 @@ export async function asyncExecutionQueue(
       const ran = results.length + (partly ? 1 : 0);
       let courtRowMoves: ReturnType<typeof settleEngineCall> = [];
       if (ran && !isThrownResult(refusal)) {
-        // the committed writes keep the court rows unshared, like a whole queue (settleCourtRows.ts)
+        // a committed write onto a held court row moves, as in a whole queue (settleCourtRows.ts)
         courtRowMoves = settleEngineCall(outermost);
         const mutationStatus = getMutationStatus({ timeStamp });
         await notifySubscribersAsync({ directives: directives.slice(0, ran), mutationStatus, timeStamp });
@@ -114,7 +114,7 @@ export async function asyncExecutionQueue(
       return withCourtRowMoves({ ...refusal, rolledBack: false, results: listed }, courtRowMoves);
     }
 
-    // no two matchUps end the queue on one court row; the moves are written before subscribers hear of the queue
+    // a matchUp the queue wrote onto a held court row moves to a free one, before subscribers hear of the queue
     const courtRowMoves = settleEngineCall(outermost);
     const mutationStatus = getMutationStatus({ timeStamp }); // timeStamp reaches the record via the factory extension
     await notifySubscribersAsync({ directives, mutationStatus, timeStamp });

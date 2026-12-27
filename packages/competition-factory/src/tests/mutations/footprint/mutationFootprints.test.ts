@@ -314,8 +314,8 @@ const SCENARIOS: Scenario[] = [
 ];
 
 // A write that can place a matchUp on a court row (a date, a court, a court order, or a dated time) is settled at the
-// end of the engine call against every matchUp on that court that day, in any draw, and may move one of them
-// (settleCourtRows.ts): its footprint is the whole record. The record does the same with any footprint.
+// end of the engine call: to find the written matchUp a free row, every matchUp on that court that day is read, in any
+// draw (settleCourtRows.ts), so its footprint is the whole record. The record does the same with any footprint.
 const GRID_PLACING: Scenario[] = [
   {
     name: 'score with a schedule',

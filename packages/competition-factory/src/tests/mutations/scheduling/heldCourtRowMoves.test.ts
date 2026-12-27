@@ -1,6 +1,7 @@
 import asyncGlobalState from '@Server/providers/factory/engines/asyncGlobalState';
 import { captureNotices } from '../notifications/noticeConformance/harness';
 import { getMethodFootprint } from '@Query/footprint/mutationFootprints';
+import { storeCourtRow } from '@Tests/helpers/storeCourtRow';
 import { setStateProvider } from '@Global/state/globalState';
 import syncGlobalState from '@Global/state/syncGlobalState';
 import mocksEngine from '@Assemblies/engines/mock';
@@ -14,8 +15,10 @@ import { BLOCKED } from '@Constants/scheduleConstants';
 
 /**
  * CA 2026-12-26: "every schedule write to a grid row/court combination that is held should move to a grid row with a
- * greater index". No two matchUps end an engine call on one court row (scheduledDate, courtId, courtOrder), and a row a
- * grid booking blocks is held too. Occupancy is judged on the call's end state, so writes that trade rows move nothing.
+ * greater index". A matchUp an engine call writes onto a court row (scheduledDate, courtId, courtOrder) another matchUp
+ * holds, or a grid booking blocks, moves to the first free row after it; only the matchUp written moves (CA 2026-12-26:
+ * "moving other matchUps was never part of the intent"). Occupancy is judged on the call's end state, so writes that
+ * trade rows move nothing.
  */
 const scheduledDate = '2024-01-15';
 
@@ -142,6 +145,32 @@ describe('a write to a held court row moves to the first free row after it', () 
 
     result = tournamentEngine.addMatchUpScheduleItems(place(b, 1).params);
     expect(result.courtRowMoves).toEqual([{ matchUpId: b.matchUpId, courtId: 'c-1', scheduledDate, from: 1, to: 2 }]);
+  });
+});
+
+describe('only the matchUp the call wrote moves', () => {
+  it('a row two matchUps already share keeps both; a third written to it moves', () => {
+    const { matchUps } = setup();
+    const [a, b, c] = matchUps;
+    storeCourtRow(a.matchUpId, { scheduledDate, courtId: 'c-1', courtOrder: 1 });
+    storeCourtRow(b.matchUpId, { scheduledDate, courtId: 'c-1', courtOrder: 1 });
+
+    let result: any = tournamentEngine.addMatchUpScheduleItems(place(c, 1).params);
+    expect(result.success).toEqual(true);
+    expect(result.courtRowMoves).toEqual([{ matchUpId: c.matchUpId, courtId: 'c-1', scheduledDate, from: 1, to: 2 }]);
+    expect(courtRows()).toEqual({ [a.matchUpId]: 1, [b.matchUpId]: 1, [c.matchUpId]: 2 });
+  });
+
+  it('a write elsewhere on the same court moves nothing', () => {
+    const { matchUps } = setup();
+    const [a, b, c] = matchUps;
+    storeCourtRow(a.matchUpId, { scheduledDate, courtId: 'c-1', courtOrder: 1 });
+    storeCourtRow(b.matchUpId, { scheduledDate, courtId: 'c-1', courtOrder: 1 });
+
+    let result: any = tournamentEngine.addMatchUpScheduleItems(place(c, 4).params);
+    expect(result.success).toEqual(true);
+    expect(result.courtRowMoves).toBeUndefined();
+    expect(courtRows()).toEqual({ [a.matchUpId]: 1, [b.matchUpId]: 1, [c.matchUpId]: 4 });
   });
 });
 
