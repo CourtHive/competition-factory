@@ -1,7 +1,8 @@
 import * as recording from '@Mutate/matchUps/outcome/plan/recordedCall';
+import * as decision from '@Mutate/matchUps/outcome/decide';
 import { positionAssignmentsOf } from '@Helpers/drawTopology/structureMembers';
 import { getTournamentRecords } from '@Global/state/globalState';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { defined } from '@Tests/helpers/defined';
 import mocks from '@Assemblies/engines/mock';
 import engine from '@Engines/syncEngine';
@@ -69,6 +70,39 @@ const otherWinner: [string, MatchUpOutcome][] = [
   ['a win', { winningSide: 2 }],
   ['a walkover', { matchUpStatus: WALKOVER, winningSide: 2 }],
 ];
+
+afterEach(() => {
+  vi.restoreAllMocks();
+});
+
+/** the main draw's first match of the qualifier given */
+const mainMatchOf = (participantId: string) =>
+  defined(
+    engine
+      .allDrawMatchUps({ drawId, inContext: true })
+      .matchUps?.find((m) => m.stage === MAIN && m.sides?.some((side) => side.participantId === participantId)),
+  );
+
+describe.each(['planned', 'written directly'])('a replaced qualifier, %s', (writer) => {
+  const replace = () => {
+    if (writer !== 'planned') vi.spyOn(decision, 'decideOutcomeV2').mockReturnValue({});
+    return enter(2, 1, { winningSide: 2 }, { autoReplaceQualifiers: true });
+  };
+
+  it('gives the place to the new winner while the main draw match is unplayed', () => {
+    const { winner, loser } = decidedFinal({ autoPlaceQualifiers: true });
+    const { matchUpId, drawPositions } = mainMatchOf(winner);
+    expect(replace().qualifierReplaced).toBe(true);
+    expect(places()).toEqual([loser]);
+    expect(mainMatchOf(loser)).toMatchObject({ matchUpId, drawPositions });
+  });
+
+  it('has nothing to replace where the first winner was never placed', () => {
+    decidedFinal({});
+    expect(replace().qualifierReplaced).toBeUndefined();
+    expect(places()).toEqual([]);
+  });
+});
 
 describe('a decided qualifying final is changed', () => {
   it.each(otherWinner)('%s for the other side takes the one place, where qualifiers are replaced', (_name, outcome) => {
