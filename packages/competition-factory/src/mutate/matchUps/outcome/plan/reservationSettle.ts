@@ -183,7 +183,11 @@ function seatOps(working: WorkingView, seat: ReservationSeat, original: OutcomeV
   } else if (next && (next.matchUpStatus !== TO_BE_PLAYED || holdsAdvance(working, structureId, target, next))) return;
   const reservation: OutcomeOp[] = [];
   if (seat.expected === 'BYE') {
-    if (target.matchUpStatus !== TO_BE_PLAYED || target.score || occupied(drawPosition)) return;
+    if (target.score || occupied(drawPosition)) return;
+    // A missing assignment still changes the sides in context when
+    // the target already holds its BYE. Announce that match as well.
+    if (target.matchUpStatus !== TO_BE_PLAYED && (original.isTeam || target.matchUpStatus !== BYE || others.length))
+      return;
     reservation.push(...seatBye({ structureId, drawPosition, matchUpId }));
   } else {
     if (target.matchUpStatus !== BYE) return;

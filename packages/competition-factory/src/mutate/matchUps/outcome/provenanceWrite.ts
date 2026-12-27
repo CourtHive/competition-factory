@@ -1,7 +1,11 @@
+import type { BuildViewArgs, DirectionPlan, MatchUpWrite, OutcomeView } from './types';
 import { hasPositionalReceipts } from '@Helpers/drawTopology/feederReceipts';
-import { INVALID_VALUES } from '@Constants/errorConditionConstants';
-import type { OutcomeOp } from './ops';
 import type { MatchUp, SideExitProvenance } from '@Types/tournamentTypes';
+import { BYE, TO_BE_PLAYED } from '@Constants/matchUpStatusConstants';
+import { INVALID_VALUES } from '@Constants/errorConditionConstants';
+import { indexed, propagatesSingleExit } from './plan/planShared';
+import { isDoubleExit } from '@Validators/isExit';
+import type { OutcomeOp } from './ops';
 
 export function unmigratedProvenanceRefusal(matchUp?: MatchUp) {
   if (hasPositionalReceipts(matchUp)) {
@@ -9,6 +13,63 @@ export function unmigratedProvenanceRefusal(matchUp?: MatchUp) {
       error: INVALID_VALUES,
       info: 'The matchUp has unmigrated sideExitProvenance. Migrate it or pass force: true.',
     };
+  }
+  return undefined;
+}
+
+// A changed result withdraws the loser's old exit and refreshes its
+// arrival on the next winner edge. Check stored keys, not projected sides.
+export function changedReceiptRefusal(
+  args: BuildViewArgs,
+  view: OutcomeView,
+  direction?: DirectionPlan,
+  write?: MatchUpWrite,
+) {
+  if (args.force || view.isTeam || view.line || !write) return;
+  const { existing, targets } = view;
+  const correction =
+    direction?.loser?.arrives &&
+    existing.winningSide &&
+    existing.winningSide === write.winningSide &&
+    existing.matchUpStatus !== write.matchUpStatus &&
+    !propagatesSingleExit(args.request);
+  const produced = direction?.produced && existing.matchUpStatus === TO_BE_PLAYED;
+  if (!correction && !produced) return;
+  const source = args.request.matchUpId;
+  for (const match of args.matchUpsMap?.drawMatchUps ?? []) {
+    if (!hasPositionalReceipts(match)) continue;
+    const marks = match.sideExitProvenance;
+    for (const mark of [marks?.[1], marks?.[2]]) {
+      if (!mark?.sourceMatchUpId) continue;
+      const id = match.matchUpId;
+      if (correction) {
+        const loser = indexed(view, targets.loserMatchUpId);
+        if (mark.sourceMatchUpId === source && (id === loser?.matchUpId || id === loser?.winnerMatchUpId))
+          return unmigratedProvenanceRefusal(match);
+        // An exit from the loser link cannot also arrive at the winner's
+        // match when both of its outgoing edges lead elsewhere.
+        if (
+          loser &&
+          mark.sourceMatchUpId === loser.matchUpId &&
+          isDoubleExit(loser.matchUpStatus) &&
+          isDoubleExit(mark.previousMatchUpStatus) &&
+          id === targets.winnerMatchUpId &&
+          [loser.winnerMatchUpId, loser.loserMatchUpId].every(
+            (edge) => !edge || (edge !== id && indexed(view, edge)?.matchUpStatus !== BYE),
+          )
+        )
+          return unmigratedProvenanceRefusal(match);
+      }
+      // Settlement retracts a standing award whose donor has no result.
+      if (
+        produced &&
+        isDoubleExit(mark.previousMatchUpStatus) &&
+        mark.sourceMatchUpId !== source &&
+        match.winningSide &&
+        indexed(view, mark.sourceMatchUpId)?.matchUpStatus === TO_BE_PLAYED
+      )
+        return unmigratedProvenanceRefusal(match);
+    }
   }
   return undefined;
 }

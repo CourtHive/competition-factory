@@ -110,7 +110,7 @@ export function relabelledAward(args: PlanArgs): OutcomeOp[] | undefined {
   if (winningSide && !peer) {
     const others = matches.filter((m) => m.winnerMatchUpId === matchUpId && m.matchUpId !== source.matchUpId);
     const [other] = others;
-    if (other?.winningSide) {
+    if (other?.winningSide || other?.matchUpStatus === BYE) {
       const paired = pairedWinnerReceipt(view, next, other, winningSide);
       if (others.length !== 1 || !paired) return;
       Object.assign(provenance, paired);

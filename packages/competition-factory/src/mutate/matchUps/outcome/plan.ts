@@ -327,6 +327,14 @@ function heldWinner(args: PlanArgs): AbstainReason | ArrivalProgram | undefined 
   // An unfinished score withdraws the qualifier just like a clear, but
   // the source retains the points already played.
   if (route === 'existing-winner-removed' && view.targets.qualifierRound) return qualifyingArrival(args) ?? 'winner';
+  if (
+    route === APPLY_VALUES &&
+    !view.isTeam &&
+    staysInGroup(view) &&
+    args.write?.matchUpStatus === COMPLETED &&
+    args.write.removesWinningSide
+  )
+    return undefined;
   return route === DOUBLE_EXIT && staysInGroup(view) ? undefined : 'winner';
 }
 
@@ -1498,9 +1506,50 @@ function recordedWhole(args: PlanArgs, plan: OutcomePlan): OutcomePlan {
   const award = relabelledAward(args);
   const changed = (award && firstResultProgram(args, award, 'local')) ?? withTeamsLineUps(args, standingReentry(args));
   if (changed) return changed;
+  const incomplete = unassignedDefault(args);
+  if (incomplete) return incomplete;
   const recorded = args.recordWhole?.();
   if (!recorded) return plan;
   return { ops: writtenProgram(recorded.ops), shape: 'local', recordedResult: recorded.written };
+}
+
+// With both assignments empty no participant can travel along either edge.
+// A default can still carry codes supplied by the scoring policy.
+function unassignedDefault(args: PlanArgs) {
+  const { view, request, write, route } = args;
+  const codes = view.draw.incompleteAssignmentCodes;
+  const { targets, existing } = view;
+  if (
+    !Array.isArray(codes) ||
+    view.isTeam ||
+    view.line ||
+    !write ||
+    !view.draw.standsAlone ||
+    view.group ||
+    targets.winnerLink ||
+    targets.loserMatchUpId ||
+    targets.sideParticipantIds[1] ||
+    targets.sideParticipantIds[2] ||
+    existing.hasSideExitProvenance ||
+    !bareResultRequest(request)
+  )
+    return;
+  const source = indexed(view, request.matchUpId);
+  const next = indexed(view, targets.winnerMatchUpId);
+  if (!source || next?.drawPositions?.some((p) => p && source.drawPositions?.includes(p))) return;
+  const current = source.processCodes;
+  const entering = route === 'winner' && write.matchUpStatus === DEFAULTED && existing.matchUpStatus === TO_BE_PLAYED;
+  const reopening =
+    route === REMOVE_DIRECTED && write.matchUpStatus === TO_BE_PLAYED && existing.matchUpStatus === DEFAULTED;
+  if (!entering && !reopening) return;
+  const processCodes = entering ? [...new Set([...(current ?? []), ...codes])] : current?.slice();
+  if (reopening && processCodes) {
+    for (const code of codes) {
+      const index = code ? processCodes.lastIndexOf(code) : -1;
+      if (index >= 0) processCodes.splice(index, 1);
+    }
+  }
+  return firstResultProgram({ ...args, write: { ...write, processCodes } }, [], entering ? 'direction' : 'local');
 }
 
 function standingReentry(args: PlanArgs) {
@@ -1825,7 +1874,16 @@ function clearedResult(args: PlanArgs): OutcomePlan | undefined {
   if (view.line || !drawDefinition || !write) return;
   const { statusReasons, ...result } = request;
   if (route === CLEAR_SCORE || route === REMOVE_DIRECTED) {
-    if (statusReasons?.input.submitted || !clearsToPlay(result, write)) return;
+    // Removing only the winner keeps the existing score in progress.
+    const keepsPoints =
+      route === REMOVE_DIRECTED &&
+      !view.isTeam &&
+      write.matchUpStatus === IN_PROGRESS &&
+      !request.matchUpStatus &&
+      !request.score &&
+      !write.winningSide &&
+      bareResultRequest(result);
+    if (statusReasons?.input.submitted || !(keepsPoints || clearsToPlay(result, write))) return;
   } else if (!reopensPlay(args)) return;
   if (view.activeDownstream) return;
   const local =
@@ -2477,6 +2535,7 @@ function ownResultOps(
     returnsQualifierRemoved(args),
   );
   const result = ops[0];
+  if (result.op === 'setMatchUpResult' && write.processCodes) result.processCodes = write.processCodes;
   reportStandingsLinks(args, result);
   lineResult(result, view.line);
   if (view.line) dropsLineScore(result);

@@ -7,7 +7,7 @@ import { advanceSeat } from './advanceAfterBye';
 import { afterClear } from './clearedMeeting';
 import { holdsReasons } from '../reasons';
 
-import { BYE } from '@Constants/matchUpStatusConstants';
+import { BYE, DEFAULTED, TO_BE_PLAYED, WALKOVER } from '@Constants/matchUpStatusConstants';
 import type { HydratedMatchUp } from '@Types/hydrated';
 import type { PlanArgs, OutcomeView } from '../types';
 import type { WorkingView } from '../overlay';
@@ -74,7 +74,12 @@ function pendingSeat(view: OutcomeView, feeder: HydratedMatchUp) {
     : undefined;
 }
 
-export function reservePendingSeat(working: WorkingView, original: OutcomeView, planned: OutcomeOp[]) {
+export function reservePendingSeat(
+  working: WorkingView,
+  original: OutcomeView,
+  planned: OutcomeOp[],
+  propagate?: boolean,
+) {
   const { drawDefinition, inContextDrawMatchUps } = working;
   if (!original.inContextDrawMatchUps) return;
   const view = { ...original, drawDefinition, inContextDrawMatchUps };
@@ -117,6 +122,67 @@ export function reservePendingSeat(working: WorkingView, original: OutcomeView, 
       if (relabelled && (original.isTeam || original.line || !isDoubleExit(original.existing.matchUpStatus))) return;
     }
     return advanceSeat(working, view, feed);
+  }
+  return propagate && !view.isTeam && !view.line ? unplacedAward(working, view) : undefined;
+}
+
+// A standing exit can still owe both of its outgoing placements.
+// Settle the winner and the carried loser together on the same draw.
+function unplacedAward(working: WorkingView, view: OutcomeView) {
+  for (const feeder of working.inContextDrawMatchUps) {
+    const { matchUpStatus: status, winningSide } = feeder;
+    if (
+      !winningSide ||
+      (status !== WALKOVER && status !== DEFAULTED) ||
+      feeder.sideExitProvenance ||
+      !feeder.loserMatchUpId ||
+      !feeder.winnerMatchUpId ||
+      holdsReasons(feeder)
+    )
+      continue;
+    const won = feeder.sides?.find((side) => side.sideNumber === winningSide);
+    const lost = feeder.sides?.find((side) => side.sideNumber !== winningSide);
+    if (!won?.drawPosition || !won.participantId || !lost?.participantId) continue;
+    const edges = winnerClaimEdge(working, feeder);
+    const {
+      winnerMatchUp: winner,
+      loserMatchUp: loser,
+      loserTargetDrawPosition: position,
+    } = edges?.targetMatchUps ?? {};
+    if (
+      !winner ||
+      winner.structureId !== feeder.structureId ||
+      winner.matchUpStatus !== TO_BE_PLAYED ||
+      positionsOf(winner).includes(won.drawPosition) ||
+      !loser ||
+      loser.matchUpId !== feeder.loserMatchUpId ||
+      loser.matchUpStatus !== TO_BE_PLAYED ||
+      !position ||
+      edges?.targetLinks.loserTargetLink?.linkCondition
+    )
+      continue;
+    return projectArrivals(
+      { view },
+      working,
+      [
+        {
+          feeder,
+          match: winner,
+          position: won.drawPosition,
+          previous: status,
+          claim: { kind: 'entrant', participantId: won.participantId },
+        },
+        {
+          feeder,
+          match: loser,
+          position,
+          previous: status,
+          linked: true,
+          claim: { kind: 'exit', status, participantId: lost.participantId },
+        },
+      ],
+      true,
+    );
   }
   return undefined;
 }

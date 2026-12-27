@@ -1,6 +1,8 @@
 import { analyzeCombinedPointSet } from '@Helpers/matchUpFormatCode/combinedPointFormat';
 import { checkSetIsComplete } from '@Helpers/matchUpFormatCode/setRules/setCompletion';
+import { positionAssignmentsOf } from '@Helpers/drawTopology/structureMembers';
 import { validateMatchUpScore } from '@Scoring/analysis/validateMatchUpScore';
+import * as recording from '@Mutate/matchUps/outcome/plan/recordedCall';
 import { ScoringEngine } from '@Assemblies/governors/scoreGovernor';
 import { stringify } from '@Helpers/matchUpFormatCode/stringify';
 import { analyzeMatchUp } from '@Query/matchUp/analyzeMatchUp';
@@ -8,7 +10,7 @@ import { analyzeMatchUp } from '@Query/matchUp/analyzeMatchUp';
 import { analyzeScore } from '@Scoring/analysis/analyzeScore';
 import { parse } from '@Helpers/matchUpFormatCode/parse';
 import tournamentEngine from '@Engines/syncEngine';
-import { expect, it } from 'vitest';
+import { expect, it, vi } from 'vitest';
 
 // constants and types
 import { COMPLETED, IN_PROGRESS, TO_BE_PLAYED, DEFAULTED, RETIRED, WALKOVER } from '@Constants/matchUpStatusConstants';
@@ -157,6 +159,7 @@ it('winner-to-tie correction removes the former winner', () => {
       },
     }).error,
   ).toBeUndefined();
+  const recorder = vi.spyOn(recording, 'recordWholeCall');
   expect(
     tournamentEngine.setMatchUpStatus({
       ...context,
@@ -165,8 +168,24 @@ it('winner-to-tie correction removes the former winner', () => {
   ).toBeUndefined();
   const { matchUps } = tournamentEngine.allTournamentMatchUps();
   const corrected = matchUps.find((matchUp) => matchUp.matchUpId === context.matchUpId);
+  expect(recorder).not.toHaveBeenCalled();
+  recorder.mockRestore();
   expect(corrected.winningSide).toBeUndefined();
   expect(corrected.score.sets).toMatchObject([{ side1Score: 16, side2Score: 16 }]);
+  const standings = () => {
+    const { drawDefinition } = tournamentEngine.getEvent({ drawId: context.drawId });
+    return positionAssignmentsOf(drawDefinition?.structures?.[0])?.map((seat) => seat.tally);
+  };
+  const after = standings();
+  expect(after?.length).toBeGreaterThan(0);
+  const fresh = setup();
+  expect(
+    tournamentEngine.setMatchUpStatus({
+      ...fresh,
+      outcome: { matchUpStatus: COMPLETED, score: { sets: [{ setNumber: 1, side1Score: 16, side2Score: 16 }] } },
+    }).success,
+  ).toBe(true);
+  expect(after).toStrictEqual(standings());
 });
 
 it('saved rules refuse tied completion and format overrides even with validation disabled', () => {
