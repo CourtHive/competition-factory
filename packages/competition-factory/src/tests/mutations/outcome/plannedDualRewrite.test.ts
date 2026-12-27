@@ -45,7 +45,7 @@ vi.mock('@Mutate/matchUps/outcome/plan/teamPlan', async (original) => {
   const teamReason: typeof actual.teamReason = (args) => {
     const reason = actual.teamReason(args);
     // the dual's own call, or the removal a line makes of the dual it un-decides
-    const ownRewrite = args.asDual
+    const ownRewrite = args.outerDual
       ? args.route === 'remove-directed'
       : args.view.isTeam && !args.view.line && REWRITES.has(args.route as string);
     if (reason || !ownRewrite) return reason;

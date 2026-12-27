@@ -390,7 +390,7 @@ function abstainReason(args: PlanArgs): AbstainReason | ArrivalProgram | SeatObl
   const swapping = args.route === 'swap';
   // a decided result cleared while its downstream is untouched takes back what it directed (`remove-directed`)
   const removing = args.route === REMOVE_DIRECTED && !!view.existing.winningSide && !write?.winningSide;
-  if ((removing || changing) && feedsOnStandings(view) && !args.asDual) return 'link';
+  if ((removing || changing) && feedsOnStandings(view) && !args.outerDual) return 'link';
   // a TEAM line directs nothing, its targets being its dual's: its result removed or corrected takes back and re-enters
   // nothing (no re-entered or changed winner), its dual's tally re-read (`teamReason`)
   if (removing) {
@@ -1045,7 +1045,9 @@ function clearDirectedDual(args: PlanArgs, reason: AbstainReason): OutcomePlan |
   const { drawDefinition, view, route } = args;
   if (reason !== 'cascade' || route !== REMOVE_DIRECTED || !drawDefinition || !args.write) return;
   // The seats are withdrawn as on a clear, even when other lines leave the dual in progress.
-  const withdrawal: PlanArgs = args.asDual ? { ...args, write: { ...args.write, matchUpStatus: TO_BE_PLAYED } } : args;
+  const withdrawal: PlanArgs = args.outerDual
+    ? { ...args, write: { ...args.write, matchUpStatus: TO_BE_PLAYED } }
+    : args;
   if (!linkedRemoval(withdrawal)) return;
   const removed = withdrawnClaims(withdrawal, LINKED_CLEAR);
   if (!removed?.length) return;
@@ -1514,14 +1516,14 @@ function keepsLineUps(args: PlanArgs, plan: OutcomePlan): OutcomePlan {
 }
 
 function planResult(args: PlanArgs): OutcomePlan {
-  const asDual = args.asDual;
+  const outerDual = args.outerDual;
   const plan =
-    (asDual ? undefined : linkedRoundProgram(args)) ??
+    (outerDual ? undefined : linkedRoundProgram(args)) ??
     (args.route === RESULT_TO_DOUBLE_EXIT && !args.view.targets.qualifierRound
       ? resultToDoubleExit(args)
       : (repeatedTeamExit(args) ?? repeatExit(args) ?? changedPath(args) ?? enteredPlan(args)));
   // The outer line owns both finishing order and whole-call recording.
-  if (asDual) return carriedWhole(args, plan);
+  if (outerDual) return carriedWhole(args, plan);
   const ordered = plan.ops ? { ...plan, ops: withFinishingOrder(plan.ops, args.drawDefinition) } : plan;
   return keepsLineUps(args, wholeCarry(args, ordered));
 }
@@ -1630,7 +1632,7 @@ function movedAsPlayers(args: PlanArgs): OutcomePlan | undefined {
     ...args,
     view: individual(view),
     direction: route && planDirection(args.request, individual(view), route),
-    asDual: undefined,
+    outerDual: undefined,
     rebuild:
       rebuild &&
       ((ops, to) => {
@@ -1690,7 +1692,7 @@ function correctedDual(args: PlanArgs): OutcomePlan | undefined {
   if (!dual || !line || !write || !drawDefinition || !request.matchUpId || line.autoCalcDisabled) return;
   if (!lineValidToScore(view, request)) return;
   // read as the match's own call, which writes both teams' line-ups where they stand
-  const nested: PlanArgs = { ...nestedDual({ ...args, dual, drawDefinition }, line, write), asDual: undefined };
+  const nested: PlanArgs = { ...nestedDual({ ...args, dual, drawDefinition }, line, write), outerDual: undefined };
   const plan = correctedResult(nested, planOps(nested)) ?? movedAsPlayers(nested);
   if (!plan?.ops) return;
   const undecided = !nested.write?.winningSide && line.projectedStatus;
@@ -1712,8 +1714,11 @@ function correctedDual(args: PlanArgs): OutcomePlan | undefined {
     winner || undefined,
   );
   if (!lineUps) return;
-  ops.push(...lineUps, ...playedExitOps(dual));
-  return args.settles?.(ops) ? undefined : { ops, shape: args.route === APPLY_VALUES ? 'local' : plan.shape };
+  // this plan is made after the call's own was numbered, so its line takes its place in the order here
+  const ordered = withFinishingOrder([...ops, ...lineUps, ...playedExitOps(dual)], drawDefinition);
+  return args.settles?.(ordered)
+    ? undefined
+    : { ops: ordered, shape: args.route === APPLY_VALUES ? 'local' : plan.shape };
 }
 
 // With both assignments empty no participant can travel along either edge.
@@ -1829,7 +1834,7 @@ function nestedDual(
     route: dual.route,
     view: group ? { ...dual.view, group } : dual.view,
     drawDefinition,
-    asDual: true,
+    outerDual: true,
   };
 }
 
@@ -2910,7 +2915,7 @@ function recordedPlanOps(args: PlanArgs, drawDefinition: DrawDefinition, seatObl
   const winnerThrough =
     winner && view.targets.winner?.hasBye ? view.targets.winnerThroughBye?.[write.winningSide as 1 | 2] : undefined;
   // a dual's own call: its loser's assignment writes the team's line-up where it lands
-  const dualCall = view.isTeam && !view.line && !args.asDual;
+  const dualCall = view.isTeam && !view.line && !args.outerDual;
   const lineUps = dualCall
     ? quietUnderReconcile(dualLineUpOps({ ...args, drawDefinition }, loser, loserThrough), withdrawnThrough, ops)
     : [];
