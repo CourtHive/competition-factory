@@ -1,5 +1,34 @@
 # Changelog
 
+## [8.8.0](https://github.com/CourtHive/competition-factory/compare/v8.7.1...v8.8.0) (2026-12-27)
+
+
+### Features
+
+* **outcome:** name the result that holds a clear, and correct scores on exits ([#7317](https://github.com/CourtHive/competition-factory/issues/7317)) ([ab342c3](https://github.com/CourtHive/competition-factory/commit/ab342c3bf7a1bb508539a087d75f42917d6a0f4a))
+* **query:** project when matchUps finish from their scores ([#7329](https://github.com/CourtHive/competition-factory/issues/7329)) ([b5598d6](https://github.com/CourtHive/competition-factory/commit/b5598d68c26f9fcb89df1849eda69b677ce57256))
+
+
+### Bug Fixes
+
+* **outcome:** carry team exits through structures and count a played score over a walkover ([#7333](https://github.com/CourtHive/competition-factory/issues/7333)) ([684445f](https://github.com/CourtHive/competition-factory/commit/684445fb5e30d9dd104139d68a626e13403b7673))
+* **outcome:** clear unfinished matches, take back reset results and keep earned positions ([#7319](https://github.com/CourtHive/competition-factory/issues/7319)) ([a20091b](https://github.com/CourtHive/competition-factory/commit/a20091b6bd03564903692c39a39ddda8a0c5fab3))
+* **outcome:** correct linked double exits and results on closed rematches ([#7322](https://github.com/CourtHive/competition-factory/issues/7322)) ([17c34f8](https://github.com/CourtHive/competition-factory/commit/17c34f872538d6dcf870c9306b3f531ff5766dec))
+* **outcome:** correct team exits that have already moved on ([#7290](https://github.com/CourtHive/competition-factory/issues/7290)) ([2622c0d](https://github.com/CourtHive/competition-factory/commit/2622c0d9c314de835e89ec4bbe30df498826e0f6))
+* **outcome:** correct team results, returning winners and exits that meet ([#7315](https://github.com/CourtHive/competition-factory/issues/7315)) ([91cf89a](https://github.com/CourtHive/competition-factory/commit/91cf89ab09e19b04ff035e08b6e4057cd25cec9f))
+* **outcome:** count a dual left level by a double exit as drawn in its group ([#7305](https://github.com/CourtHive/competition-factory/issues/7305)) ([962d74e](https://github.com/CourtHive/competition-factory/commit/962d74e43620e4618e3acbe2f7007de4469dddb7))
+* **outcome:** keep a team in the next round when a defaulted line keeps its points ([#7310](https://github.com/CourtHive/competition-factory/issues/7310)) ([bf8c1e5](https://github.com/CourtHive/competition-factory/commit/bf8c1e5f3f81075ae4e795df2fe1795ecaa7ffe9))
+* **outcome:** keep a waiting team's line points and records of advances through a bye ([#7331](https://github.com/CourtHive/competition-factory/issues/7331)) ([df15383](https://github.com/CourtHive/competition-factory/commit/df15383f6bd9ea5308a2853badb7aab50f9dcdd4))
+* **outcome:** keep later results when a result is entered again and carry changed exits ([#7338](https://github.com/CourtHive/competition-factory/issues/7338)) ([4e1920e](https://github.com/CourtHive/competition-factory/commit/4e1920e3ca53c9ead04c9e5ca32dba9cab70387e))
+* **outcome:** keep played lines and waiting awards when an exit is withdrawn ([#7326](https://github.com/CourtHive/competition-factory/issues/7326)) ([a03e114](https://github.com/CourtHive/competition-factory/commit/a03e11433e38a1ad68c2e8241afd02e7d7473191))
+* **outcome:** keep played lines with the teams that played them ([#7328](https://github.com/CourtHive/competition-factory/issues/7328)) ([f7f0447](https://github.com/CourtHive/competition-factory/commit/f7f0447edd62876c968d2f5cba4cf8a20035566d))
+* **outcome:** replan corrected exits and reopen unfinished results ([#7307](https://github.com/CourtHive/competition-factory/issues/7307)) ([bc62d74](https://github.com/CourtHive/competition-factory/commit/bc62d74ff5cf9e10fe6f0201d0b690dafd9da4c1))
+* **outcome:** restore loser reservations and carry paired byes across winner links ([#7297](https://github.com/CourtHive/competition-factory/issues/7297)) ([7b8338f](https://github.com/CourtHive/competition-factory/commit/7b8338f871f11a723e73a200bbd5901a96e654de))
+* **outcome:** restore the surviving exit and its receipts after a correction ([#7300](https://github.com/CourtHive/competition-factory/issues/7300)) ([e1ca1f2](https://github.com/CourtHive/competition-factory/commit/e1ca1f2ef50832f09b652c317161cdc8dc62b6c2))
+* **outcome:** retain both feeder receipts when two paths close a reservation ([#7302](https://github.com/CourtHive/competition-factory/issues/7302)) ([979ba52](https://github.com/CourtHive/competition-factory/commit/979ba528a88229e05743f46dc4ec74dee26714fa))
+* **outcome:** turn a team match's automatic scoring back on under a standing double exit ([#7306](https://github.com/CourtHive/competition-factory/issues/7306)) ([734e487](https://github.com/CourtHive/competition-factory/commit/734e487203475218633056e7c30c3b62121b8cbd))
+* **outcome:** withdraw a stale exit when a winner swap changes consolation eligibility ([#7294](https://github.com/CourtHive/competition-factory/issues/7294)) ([0cd8ac2](https://github.com/CourtHive/competition-factory/commit/0cd8ac220d574ee2cbca35a2f6b05c442743af0f))
+
 ## [8.7.1](https://github.com/CourtHive/competition-factory/compare/v8.7.0...v8.7.1) (2026-12-25)
 
 
