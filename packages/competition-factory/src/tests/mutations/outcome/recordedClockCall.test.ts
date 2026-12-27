@@ -1,3 +1,5 @@
+import { orderedAssignments, orderedNotices } from '@Tests/testHarness/outcome/standingOutcomes';
+import { savedExpectations } from '@Tests/testHarness/outcome/savedExpectations';
 import { deleteNotices, setCapturedClock, setSubscriptions } from '@Global/state/globalState';
 import { generateAndAttachLineUps } from '@Tests/testHarness/generateAndAttachLineUps';
 import * as recording from '@Mutate/matchUps/outcome/plan/recordedCall';
@@ -14,7 +16,7 @@ import { notifySubscribers } from '@Global/state/notifySubscribers';
 import { createSeededRandom, withRandomSource } from '@Tools/prng';
 import { toBePlayed } from '@Fixtures/scoring/outcomes/toBePlayed';
 import { nowMs, setClock, withCapturedClock } from '@Tools/clock';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, describe, expect, it, vi } from 'vitest';
 import { replayedInstants } from '@Tools/replayedInstants';
 import { canonicalJson } from '@Tools/canonicalJson';
 import mocksEngine from '@Assemblies/engines/mock';
@@ -52,6 +54,8 @@ vi.mock('@Mutate/matchUps/matchUpStatus/setMatchUpState', async (importOriginal)
 /** Outside an engine a native write may share one instant across all of its stamps.
  * The same rule applies when the planner reads missing target IDs from the structure. */
 const EPOCH = Date.parse('2026-11-17T00:00:00.000Z');
+const clockResults = savedExpectations('savedClock');
+afterAll(() => clockResults.close());
 const FIXED = '2026-11-01T00:00:00.000Z';
 
 type Scope = 'held' | 'draw-only' | 'no-ledger' | 'generator';
@@ -180,12 +184,14 @@ function direct(
     failAt,
     invalid,
     constant = false,
+    epoch = EPOCH,
     referenceDouble = false,
     subscribed = true,
   }: {
     scope?: Scope;
     referenceDouble?: boolean;
     constant?: boolean;
+    epoch?: number;
     failAt?: number;
     invalid?: boolean;
     subscribed?: boolean;
@@ -209,7 +215,7 @@ function direct(
     reads += 1;
     if (reads === failAt && invalid) return Number.NaN;
     if (reads === failAt) throw new Error(`the source failed at read ${reads}`);
-    return EPOCH + (constant ? 0 : reads * 100);
+    return epoch + (constant ? 0 : reads * 100);
   });
 
   v1Writes.count = 0;
@@ -316,6 +322,38 @@ describe('an uncaptured clock is independent of native admission', () => {
     if (scope === 'no-ledger') expect(ticking.reads).toBe(0);
     else if (ordinary) expect(ticking.reads).toBe(reference.reads);
     else expect(ticking.reads).toBe(1);
+
+    const roots = orderedAssignments([toBePlayed.score, ticking.roots, ticking.result] as const);
+    const observed = {
+      results: { result: roots[2], graph: objectGraph(withoutStamps(roots)), reads: ticking.reads },
+      record: canonicalJson(roots[1]),
+      notices: orderedNotices(ticking.notices),
+    };
+    const saved = defined(
+      clockResults.expectation(_label, () => {
+        // The standing winner (including a correction) scored at the first entry's time.
+        // The cleared match has no standing result at all.
+        const fresh = prepare({ ...row, setup: [] });
+        const base =
+          row.step.outcome === cleared
+            ? fresh.prepared
+            : direct(fresh, {
+                scope,
+                constant: !!row.setup?.length,
+                epoch: row.setup?.length ? Date.parse(FIXED) : EPOCH,
+              }).roots;
+        // Only setup used the engine, which stamped its draw at the fixed instant.
+        if (row.setup?.length)
+          defined(base.events?.[0].drawDefinitions?.[0]).factory = {
+            timeStamp: Date.parse(FIXED),
+            version: tournamentEngine.version(),
+          };
+        expect(withoutStamps(roots[1])).toStrictEqual(orderedAssignments(withoutStamps(base)));
+        expect(record).not.toHaveBeenCalled();
+        return { observed, facts: {} };
+      }),
+    );
+    expect(clockResults.differing(saved, observed)).toEqual([]);
   });
 });
 
@@ -398,6 +436,21 @@ describe('the generator called as a bare function, with no engine around it', ()
       expect(compared.v1Writes).toEqual(0);
       expect(withoutStamps(JSON.parse(compared.draw))).toEqual(withoutStamps(JSON.parse(v1.draw)));
       expect(compared.graph).toEqual(v1.graph);
+      const observed = {
+        record: compared.draw,
+        results: { reads: compared.reads, graph: compared.graph },
+        notices: [],
+      };
+      const saved = defined(
+        clockResults.expectation('completion ' + drawType, () => {
+          // Only completions, no withdrawals. Rebuild from an empty draw and the fixed seed.
+          const fresh = run();
+          expect(fresh.v1Writes).toBe(0);
+          expect(fresh.graph).toStrictEqual(compared.graph);
+          return { observed, facts: {} };
+        }),
+      );
+      expect(clockResults.differing(saved, observed)).toEqual([]);
     },
   );
 });

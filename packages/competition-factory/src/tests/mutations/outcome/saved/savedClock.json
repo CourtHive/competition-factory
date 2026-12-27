@@ -1,0 +1,17 @@
+{
+"a double walkover": "6c2cd7447d6b 96004da83931 7c5655b769e7",
+"a partial score": "66bad9fe75b1 ae50c2fe274a 71c631de7501",
+"a partial score, the draw alone": "66bad9fe75b1 ae50c2fe274a 78af3d3fd5ff",
+"a result cleared, its winner taken back": "eafe2eb6d74e 0f49ea759f27 0bd37f1bb8c2",
+"a result on a draw stored without its edges": "a65ce5ab75c3 f38ce0e94564 2c9e6a8ec8c6",
+"a result whose loser is directed": "115f89d59a39 59ec1acfd612 79b81d499ff8",
+"a round robin result": "c9140218a3fb a3c9cec7cd11 08d4c33ca59b",
+"a round robin result, a captured instant with no stamp ledger": "e752aa53fc18 3b7c1a64fd90 e9d455f0874d",
+"a TEAM line": "002bfed434c4 d33d4450506c 152aa47aa13f",
+"a walkover": "3beb1a9c6b90 2a9121706e51 fc3b18301f59",
+"a winner changed": "a0a6f86d3f30 3818074421a5 bd4c9a1b47f2",
+"an ad hoc result": "b4baf86c7224 7fd2928f205b 57cdc9cc57b5",
+"completion FIRST_MATCH_LOSER_CONSOLATION": "a863c8843bb3 81698dd3ee90 4f53cda18c2b",
+"completion ROUND_ROBIN": "7c87092874d6 aa74d1972c16 4f53cda18c2b",
+"completion SINGLE_ELIMINATION": "d253ffbfd186 1cfac2b99f4f 4f53cda18c2b"
+}
