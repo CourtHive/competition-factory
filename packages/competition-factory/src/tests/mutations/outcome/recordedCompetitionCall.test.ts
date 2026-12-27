@@ -1,9 +1,10 @@
 import { POLICY_COMPETITION_PRESSURE } from '@Fixtures/policies/POLICY_COMPETITION_PRESSURE';
 import { playCall, prepareCall } from '@Tests/testHarness/outcome/recordedCallHarness';
+import { assertResultNotices } from '@Tests/testHarness/outcome/assertResultNotices';
 import { setMatchUpStatus } from '@Mutate/matchUps/matchUpStatus/setMatchUpStatus';
+import { expectStoredResult } from '@Tests/testHarness/outcome/directionFixtures';
 import * as recording from '@Mutate/matchUps/outcome/plan/recordedCall';
 import { setSubscriptions } from '@Global/state/globalState';
-import * as decision from '@Mutate/matchUps/outcome/decide';
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import tournamentEngine from '@Engines/syncEngine';
@@ -76,12 +77,35 @@ const states = (record: string) => {
   return draw.competitionState ?? draw.extensions;
 };
 
+function expectRatings(record: string, matchUpId: string, winner: 1 | 2) {
+  const match = expectStoredResult(record, matchUpId, won(winner));
+  expect(match.updatedAt).toBe('2026-10-25T00:01:00.000Z');
+  const ratings = states(record).participantStates;
+  const sides = match.sides!;
+  expect(sides).toHaveLength(2);
+  for (const side of sides) {
+    const wonMatch = side.sideNumber === winner;
+    const standing = ratings[side.participantId!];
+    expect(standing).toMatchObject({
+      wins: wonMatch ? 1 : 0,
+      losses: wonMatch ? 0 : 1,
+      roundsPlayed: 1,
+      totalPointsWon: wonMatch ? 6 : 1,
+      totalPointsLost: wonMatch ? 1 : 6,
+    });
+    // Both players start level. Pressure is the share won minus the expected half.
+    const delta = (wonMatch ? 6 : 1) / 7 - 0.5;
+    expect(standing.pressureRating).toBeCloseTo(delta);
+    expect(standing.ratingHistory).toHaveLength(1);
+    expect(standing.ratingHistory[0].pressureDelta).toBeCloseTo(delta);
+    expect(standing.ratingHistory[0].opponentParticipantId).toBe(sides.find((other) => other !== side)?.participantId);
+  }
+  expect(Object.values(ratings).filter((player: any) => player.roundsPlayed)).toHaveLength(2);
+}
+
 describe('native results under a per-matchUp competition policy', () => {
   it('a direct correction uses one instant for the result and ratings', () => {
     const call = prepareCall(competition([1], 2));
-    const live = vi.spyOn(decision, 'decideOutcomeV2').mockReturnValue({});
-    const reference = playCall(call);
-    live.mockRestore();
     setSubscriptions({ subscriptions: {} });
 
     const { prepared: tournamentRecord, params } = call;
@@ -101,7 +125,7 @@ describe('native results under a per-matchUp competition policy', () => {
     expect(result.success).toBe(true);
     expect(record).not.toHaveBeenCalled();
     expect(clock).toHaveBeenCalledTimes(1);
-    expect(states(JSON.stringify(tournamentRecord))).toStrictEqual(states(reference.record));
+    expectRatings(JSON.stringify(tournamentRecord), String(params.matchUpId), 2);
   });
 
   it.each([
@@ -110,19 +134,14 @@ describe('native results under a per-matchUp competition policy', () => {
     ['a result corrected to the other side', [1], 2],
   ] as [string, (1 | 2)[], 1 | 2][])('%s', (_label, before, call) => {
     const prepared = prepareCall(competition(before, call));
-    const live = vi.spyOn(decision, 'decideOutcomeV2').mockReturnValue({});
-    const reference = playCall(prepared);
-    live.mockRestore();
-    expect(reference.v1Writes).toBeGreaterThan(0);
-    const initial = states(JSON.stringify(prepared.prepared));
-    if (before.at(-1) === call) expect(states(reference.record)).toStrictEqual(initial);
-    else expect(states(reference.record)).not.toEqual(initial);
 
     const record = vi.spyOn(recording, 'recordWholeCall');
     const native = playCall(prepared);
     expect(native.result.success).toBe(true);
     expect(native.v1Writes).toBe(0);
     expect(record).not.toHaveBeenCalled();
-    expect(states(native.record)).toEqual(states(reference.record));
+    expectRatings(native.record, String(prepared.params.matchUpId), call);
+    assertResultNotices({ ...native, recordBefore: JSON.stringify(prepared.prepared) });
+    if (before.at(-1) === call) expect(states(native.record)).toStrictEqual(states(JSON.stringify(prepared.prepared)));
   });
 });
