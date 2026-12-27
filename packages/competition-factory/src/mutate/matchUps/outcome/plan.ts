@@ -36,7 +36,7 @@ import { heldLoserByeClaims } from './plan/heldLoserBye';
 import { withFinishingOrder } from './finishingOrderOps';
 import { clearedMeeting } from './plan/clearedMeeting';
 import { pairedCarriers } from './plan/pairedCarriers';
-import { relabelledLoserElsewhere } from './direction';
+import { planDirection, relabelledLoserElsewhere } from './direction';
 import { holdsPosition } from './plan/placementClaims';
 import { noScoreSubmitted } from './noScoreSubmitted';
 import {
@@ -1569,7 +1569,7 @@ function recordedWhole(args: PlanArgs, plan: OutcomePlan): OutcomePlan {
   // planned ops that settle clean are the call's plan; the fold that asks is the one `finalizePlan` then takes
   const needsRecording = plan.ops ? args.settles?.(plan.ops) : RECORDED_WHOLE.has(plan.abstain);
   if (!needsRecording) return plan;
-  const corrected = correctedResult(args, plan) ?? correctedDual(args);
+  const corrected = correctedResult(args, plan) ?? movedAsPlayers(args) ?? correctedDual(args);
   if (corrected) return corrected;
   const recorded = args.recordWhole?.();
   if (!recorded) return plan;
@@ -1615,6 +1615,52 @@ function correctedResult(args: PlanArgs, plan: OutcomePlan): OutcomePlan | undef
 }
 
 /**
+ * A team moves through the draw as a player does. What a player's result would send on and take back is planned by the
+ * same rules, and what only a team has is added: the lines of a cleared match, and the line-ups of the teams moved.
+ */
+function movedAsPlayers(args: PlanArgs): OutcomePlan | undefined {
+  const { view, drawDefinition, route, write } = args;
+  if (!view.isTeam || view.line || view.group || view.draw.tallied || !drawDefinition || !write) return;
+  const { rebuild, landing } = args;
+  const individual = (after: OutcomeView): OutcomeView => ({ ...after, isTeam: false });
+  const next: PlanArgs = {
+    ...args,
+    view: individual(view),
+    direction: route && planDirection(args.request, individual(view), route),
+    asDual: undefined,
+    rebuild:
+      rebuild &&
+      ((ops, to) => {
+        const after = rebuild(ops, to);
+        const opened = after && individual(after.view);
+        return opened && { view: opened, direction: planDirection(args.request, opened, to) };
+      }),
+    landing:
+      landing &&
+      ((...params) => {
+        const after = landing(...params);
+        return after && { ...after, view: individual(after.view) };
+      }),
+  };
+  const plan =
+    route === RESULT_TO_DOUBLE_EXIT
+      ? resultToDoubleExit(next)
+      : (repeatExit(next) ?? changedPath(next) ?? enteredPlan(next));
+  const moved = plan.ops && !args.settles?.(plan.ops) ? plan : correctedResult(next, plan);
+  if (!moved?.ops) return;
+  const clears = clearsToPlay({ ...args.request, statusReasons: undefined }, write);
+  const lines = clears ? withFinishingOrder(clearedLineOps(args, drawDefinition), drawDefinition) : [];
+  const departing = departedLineUpOps({ ...args, route: REMOVE_DIRECTED }, drawDefinition, moved.ops);
+  const kept = withKeptLineUps(args, drawDefinition, [...lines, ...departing, ...moved.ops]);
+  if (!kept) return;
+  const { winningSide } = write;
+  const winner = winningSide && view.targets.sideParticipantIds[winningSide as 1 | 2];
+  const arrived = arrivedLineUpOps(args, drawDefinition, kept, winner || undefined);
+  const ops = arrived && [...kept, ...arrived];
+  return !ops || args.settles?.(ops) ? undefined : { ops, shape: moved.shape };
+}
+
+/**
  * Lines played in a match that carried exits had decided take those exits back. Where an exit passed a BYE on its way
  * there its record goes from the BYE's match too: left standing, it would be carried on again over the lines.
  */
@@ -1642,7 +1688,7 @@ function correctedDual(args: PlanArgs): OutcomePlan | undefined {
   if (!lineValidToScore(view, request)) return;
   // read as the match's own call, which writes both teams' line-ups where they stand
   const nested: PlanArgs = { ...nestedDual({ ...args, dual, drawDefinition }, line, write), asDual: undefined };
-  const plan = correctedResult(nested, planOps(nested));
+  const plan = correctedResult(nested, planOps(nested)) ?? movedAsPlayers(nested);
   if (!plan?.ops) return;
   const undecided = !nested.write?.winningSide && line.projectedStatus;
   const ops = [
