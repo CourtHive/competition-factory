@@ -9,10 +9,10 @@ import { topLevelStructureId } from '@Mutate/notifications/drawNotifications';
 import { unmigratedProvenanceRefusal } from './provenanceWrite';
 import { createWorkingView, type WorkingView } from './overlay';
 import { reservePendingSeat } from './plan/restoredReservation';
-import { blockedCorrection, refuseOutcome } from './refusals';
+import { blockedCorrection, heldTeams, refuseOutcome } from './refusals';
 import { getCapturedClock } from '@Global/state/globalState';
 import { freshByeCarry, planDirection } from './direction';
-import { arrivedLineUpOps, keptLineUpOps, reopenedTallyOps, storedSide } from './plan/teamPlan';
+import { arrivedLineUpOps, keptLineUpOps, reopenedTallyOps, storedSide, strandedPlayedLine } from './plan/teamPlan';
 import { advanceAfterBye } from './plan/advanceAfterBye';
 import { recordWholeCall } from './plan/recordedCall';
 import { replayableEffectScope } from './effectScope';
@@ -109,6 +109,7 @@ function planCall(args: BuildViewArgs, view: OutcomeView) {
   });
   // the working view after the plan (§ 3.2), folded before anything is written to the stored objects it reads
   const folded = allowed.ops ? finalizePlan({ args, view, ops: allowed.ops }) : undefined;
+  if (folded && 'stranded' in folded) return { refused: toResult(heldTeams(effective, view, folded.stranded), args) };
   let outcome: OutcomePlan = allowed;
   if (allowed.ops)
     outcome =
@@ -528,7 +529,7 @@ function finalizePlan({
   args: BuildViewArgs;
   view: OutcomeView;
   ops?: OutcomeOp[];
-}): { ops: OutcomeOp[]; sites: SettleSite[] } | { error: string } | undefined {
+}): { ops: OutcomeOp[]; sites: SettleSite[] } | { error: string } | { stranded: string } | undefined {
   if (!ops || !args.drawDefinition || !args.matchUpsMap || !view.inContextDrawMatchUps) return undefined;
   // the fold `settles` made of these very ops, if it asked: taken once, the cleanup below is folded into it
   const shared = settleFolds.get(ops);
@@ -547,11 +548,15 @@ function finalizePlan({
     });
   const applied: { error?: string } = shared ? {} : working.apply(ops);
   if (applied.error) return { error: applied.error };
+  const after = { matchUps: working.matchUpsMap.drawMatchUps, drawDefinition: working.drawDefinition };
+  const own = [args.request.matchUpId, view.matchUpTieId];
+  const stranded = !args.request.flags.propagatingExit && strandedPlayedLine(view, after, own);
+  if (stranded) return { stranded };
   const cleanup: OutcomeOp[] = reopenedTallyOps(
     view,
     [...(shared?.plan ?? ops), ...(shared?.settled ?? [])],
-    { matchUps: working.matchUpsMap.drawMatchUps, drawDefinition: working.drawDefinition },
-    [args.request.matchUpId, view.matchUpTieId],
+    after,
+    own,
   );
   const staleTimes = working.matchUpsMap.drawMatchUps.filter(hasStaleScoredTime);
   for (const matchUp of staleTimes) {

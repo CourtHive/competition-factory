@@ -1,4 +1,5 @@
-import { isActiveMatchUp } from '@Query/matchUp/activeMatchUp';
+import { findStructure } from '@Acquire/findStructure';
+import { heldByPlayedLine, linesInPlay } from '@Query/matchUp/tieMatchUpScore/playedLines';
 import { getPositionAssignments } from '@Query/drawDefinition/positionsGetter';
 import { matchUpsOf, positionAssignmentsOf, structuresOf } from '@Helpers/drawTopology/structureMembers';
 import { removeLineUpSubstitutions } from '@Mutate/drawDefinitions/removeLineUpSubstitutions';
@@ -986,12 +987,27 @@ export function reopenedTallyOps(
   });
 }
 
-/** whether the lines put an undecided team match in progress: a cancelled line or a dead rubber alone does not */
-const linesInPlay = (tieMatchUps?: MatchUp[]) => !!isActiveMatchUp({ matchUpStatus: TO_BE_PLAYED, tieMatchUps });
+/**
+ * The team match whose played line the program would erase or hand to another team: one of its two teams is no longer
+ * there. The match the call names, and the one its line belongs to, are the caller's own.
+ */
+export function strandedPlayedLine(
+  view: OutcomeView,
+  after: { matchUps: MatchUp[]; drawDefinition: DrawDefinition },
+  own: (string | undefined)[],
+): string | undefined {
+  if (!view.isTeam && !view.line) return undefined;
+  return view.inContextDrawMatchUps?.find((matchUp) => {
+    if (own.includes(matchUp.matchUpId) || !heldByPlayedLine(matchUp)) return false;
+    const stored = after.matchUps.find((m) => m.matchUpId === matchUp.matchUpId);
+    return !!stored?.drawPositions && !sameTeams(matchUp, stored, after.drawDefinition);
+  })?.matchUpId;
+}
 
 /** whether the positions of the opened match still hold the two teams it had */
 function sameTeams(target: HydratedMatchUp, opened: MatchUp, drawDefinition: DrawDefinition) {
-  const structure = drawDefinition.structures?.find((s) => s.structureId === target.structureId);
+  // a round robin group is held inside its structure
+  const { structure } = findStructure({ structureId: target.structureId, drawDefinition });
   const { positionAssignments } = getPositionAssignments({ drawDefinition, structure });
   const now = (opened.drawPositions ?? []).map(
     (position) => positionAssignments.find((seat) => seat.drawPosition === position)?.participantId,

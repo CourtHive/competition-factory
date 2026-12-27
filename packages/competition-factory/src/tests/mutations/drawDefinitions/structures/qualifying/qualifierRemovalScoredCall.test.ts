@@ -100,15 +100,21 @@ describe('a call that removes a placed qualifier while carrying a score', () => 
     });
   }
 
-  it('takes the qualifier out of MAIN when the call keeps its score', () => {
+  it('takes the qualifier out of MAIN when the call keeps its score', ({ onTestFinished }) => {
     const { drawId, matchUpId, inMain } = placedQualifier();
+    const recorder = vi.spyOn(recording, 'recordWholeCall');
+    onTestFinished(() => {
+      recorder.mockRestore();
+    });
     const result: any = tournamentEngine.setMatchUpStatus({
       policyDefinitions: autoRemoveQualifiers,
       outcome: { matchUpStatus: IN_PROGRESS, score },
       matchUpId,
       drawId,
     });
-    expect(result.success).toEqual(true);
+    const { stack: _stack, ...answer } = result;
+    expect(answer).toStrictEqual({ success: true });
+    expect(recorder).not.toHaveBeenCalled();
     expect(inMain()).toEqual(false);
 
     const { matchUp } = tournamentEngine.findMatchUp({ matchUpId, drawId });

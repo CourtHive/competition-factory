@@ -58,7 +58,7 @@ export type OutcomeRequest = {
    * what else the call carries: a schedule, which v2 plans where v1's own writer can write it on the matchUp alone
    * (`scheduleReason`), and notes, which v2 writes onto the call's own matchUp with its result on the clean routes
    * (`notesReason`), as v1's `addNotes` writes them inside `modifyMatchUpScore`. Notes are a string, or the test
-   * fixture `{ testing: true }` that `addNotes` also writes, which v2 does not plan (deferred, `notesReason`)
+   * fixture `{ testing: true }` that `addNotes` stores by reference
    */
   carries?: { schedule?: MatchUpScheduleRequest; notes?: string | { testing?: boolean } };
 };
