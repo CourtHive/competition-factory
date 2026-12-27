@@ -81,7 +81,11 @@ const EXITS = new Set<string>([WALKOVER, DEFAULTED, DOUBLE_WALKOVER, DOUBLE_DEFA
  * A refusal's context holds the attributes that are defined, as v1's `decorateResult` leaves it (shallow: a context
  * carries references): a call naming no status is refused with no `matchUpStatus` key, not an undefined one
  */
-const refuse = (row: number, error: ErrorType, extra: Omit<Refusal, 'code' | 'error' | 'row'> = {}): Refusal => ({
+export const refuse = (
+  row: number,
+  error: ErrorType,
+  extra: Omit<Refusal, 'code' | 'error' | 'row'> = {},
+): Refusal => ({
   code: error.code,
   error,
   row,

@@ -4,7 +4,7 @@ import { hasStaleScoredTime } from '@Mutate/matchUps/matchUpStatus/reconcileScor
 import { changedReceiptRefusal, unmigratedProvenanceRefusal } from './provenanceWrite';
 import { reservationSettleOps, withoutOwnSeatWrite } from './plan/reservationSettle';
 import { applyOwnedPlan, applyTemporalPhases, compileTemporalPhases } from './apply';
-import { blockedCorrection, carriedFeederRefusal, refuseOutcome, heldTeams } from './refusals';
+import { blockedCorrection, carriedFeederRefusal, refuseOutcome, heldTeams, refuse } from './refusals';
 import { recordSettleEvent } from '@Mutate/matchUps/matchUpStatus/settleTelemetry';
 import { PREDICTED_CALL, predictSettleWork, type SettleSite } from './settleWork';
 import { APPLY_VALUES, CLEAR_SCORE, REMOVE_DIRECTED } from './plan/planShared';
@@ -20,6 +20,7 @@ import { replayableEffectScope } from './effectScope';
 import { isClearOutcome } from '@Query/matchUp/isClearOutcome';
 import { isDoubleExit, isExit } from '@Validators/isExit';
 import { exitCarriedFrom } from '@Helpers/drawTopology/sideExitProvenance';
+import { lineValidToScore } from './plan/teamPlan';
 import { withCapturedClock } from '@Tools/clock';
 import { buildOutcomeView } from './view';
 import { chooseRoute } from './route';
@@ -27,7 +28,7 @@ import { planOutcome } from './plan';
 import { planWrite } from './write';
 
 // constants and types
-import { RESULTS_DOWNSTREAM } from '@Constants/errorConditionConstants';
+import { MISSING_ASSIGNMENTS, RESULTS_DOWNSTREAM } from '@Constants/errorConditionConstants';
 import { COMPLETED, DEFAULTED, TO_BE_PLAYED, WALKOVER } from '@Constants/matchUpStatusConstants';
 import type { ResultType } from '@Types/factoryTypes';
 import type { OutcomeOp } from './ops';
@@ -119,8 +120,8 @@ function planCall(args: BuildViewArgs, view: OutcomeView) {
   // planning either write, including a call that would otherwise record.
   if (view.line?.relabelsDualExit && dual?.view.correctionKindBlockedBy)
     return { refused: toResult(blockedCorrection(dual.request, dual.view), args) };
-  const heldDual = reopenedDualRefusal(view, dual);
-  if (heldDual) return { refused: toResult(heldDual, args) };
+  const heldLine = lineRefusal(effective, view, route, dual);
+  if (heldLine) return { refused: toResult(heldLine, args) };
   let refusedBeforeRecording: ResultType | undefined;
   const allowed = planOutcome({
     force: args.force,
@@ -364,13 +365,18 @@ function undecidedDualCall(args: BuildViewArgs, view: OutcomeView): DualCall | u
 }
 
 /**
- * A line played in a match that ended in a double exit reopens it first. Where a later result holds the match, it holds
- * its lines too. A double exit that was only carried there gives way to the line.
+ * What refuses a line's call before it is planned. A line played in a match that ended in a double exit reopens it first:
+ * where a later result holds the match, it holds its lines too, while a double exit that was only carried there gives way
+ * to the line. And a line cannot be won with nobody named for it, where the policy requires participants.
  */
-function reopenedDualRefusal(view: OutcomeView, dual?: DualCall): Refusal | undefined {
-  if (!dual || !isDoubleExit(view.line?.dualMatchUpStatus) || !isClearOutcome(dual.request)) return undefined;
-  const refusal = refuseOutcome(dual.request, dual.view);
-  return refusal?.error === RESULTS_DOWNSTREAM ? refusal : undefined;
+function lineRefusal(request: OutcomeRequest, view: OutcomeView, route?: Route, dual?: DualCall): Refusal | undefined {
+  const { line } = view;
+  if (!line || line.autoCalcDisabled) return undefined;
+  if (dual && isDoubleExit(line.dualMatchUpStatus) && isClearOutcome(dual.request)) {
+    const refusal = refuseOutcome(dual.request, dual.view);
+    if (refusal?.error === RESULTS_DOWNSTREAM) return refusal;
+  }
+  return route === 'winner' && !lineValidToScore(view, request) ? refuse(33, MISSING_ASSIGNMENTS) : undefined;
 }
 
 /**
