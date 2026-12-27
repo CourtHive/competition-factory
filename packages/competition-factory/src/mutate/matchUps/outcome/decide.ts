@@ -17,6 +17,7 @@ import { freshByeCarry, planDirection } from './direction';
 import { advanceAfterBye } from './plan/advanceAfterBye';
 import { recordWholeCall } from './plan/recordedCall';
 import { replayableEffectScope } from './effectScope';
+import { isClearOutcome } from '@Query/matchUp/isClearOutcome';
 import { isDoubleExit, isExit } from '@Validators/isExit';
 import { exitCarriedFrom } from '@Helpers/drawTopology/sideExitProvenance';
 import { withCapturedClock } from '@Tools/clock';
@@ -26,6 +27,7 @@ import { planOutcome } from './plan';
 import { planWrite } from './write';
 
 // constants and types
+import { RESULTS_DOWNSTREAM } from '@Constants/errorConditionConstants';
 import { COMPLETED, DEFAULTED, TO_BE_PLAYED, WALKOVER } from '@Constants/matchUpStatusConstants';
 import type { ResultType } from '@Types/factoryTypes';
 import type { OutcomeOp } from './ops';
@@ -117,6 +119,8 @@ function planCall(args: BuildViewArgs, view: OutcomeView) {
   // planning either write, including a call that would otherwise record.
   if (view.line?.relabelsDualExit && dual?.view.correctionKindBlockedBy)
     return { refused: toResult(blockedCorrection(dual.request, dual.view), args) };
+  const heldDual = reopenedDualRefusal(view, dual);
+  if (heldDual) return { refused: toResult(heldDual, args) };
   let refusedBeforeRecording: ResultType | undefined;
   const allowed = planOutcome({
     force: args.force,
@@ -357,6 +361,16 @@ function undecidedDualCall(args: BuildViewArgs, view: OutcomeView): DualCall | u
     request,
     route,
   };
+}
+
+/**
+ * A line played in a match that ended in a double exit reopens it first. Where a later result holds the match, it holds
+ * its lines too. A double exit that was only carried there gives way to the line.
+ */
+function reopenedDualRefusal(view: OutcomeView, dual?: DualCall): Refusal | undefined {
+  if (!dual || !isDoubleExit(view.line?.dualMatchUpStatus) || !isClearOutcome(dual.request)) return undefined;
+  const refusal = refuseOutcome(dual.request, dual.view);
+  return refusal?.error === RESULTS_DOWNSTREAM ? refusal : undefined;
 }
 
 /**
