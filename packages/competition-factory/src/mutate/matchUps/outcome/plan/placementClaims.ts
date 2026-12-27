@@ -103,7 +103,16 @@ export function exitOriginLanding(
   const mark = receiver.sideExitProvenance?.[side];
   if (!mark?.sourceMatchUpId || !mark.matchUpStatus || mark.matchUpStatus !== receiver.matchUpStatus) return undefined;
   const donor = draw.inContextDrawMatchUps.find((match) => match.matchUpId === mark.sourceMatchUpId);
-  if (!donor || donor.matchUpStatus !== mark.previousMatchUpStatus) return undefined;
+  // Older BYE relays repeated the carried walkover in both fields.
+  // The named retirement must still prove the losing player's path.
+  const retired =
+    branch === 'loser' &&
+    !receiver.tieMatchUps &&
+    !receiver.collectionId &&
+    donor?.matchUpStatus === RETIRED &&
+    mark.previousMatchUpStatus === WALKOVER &&
+    mark.matchUpStatus === WALKOVER;
+  if (!donor || (!retired && donor.matchUpStatus !== mark.previousMatchUpStatus)) return undefined;
   const edges = claimEdges(draw, donor).targetMatchUps;
   const landing = branch === 'winner' ? edges?.winnerMatchUp : edges?.loserMatchUp;
   if (!landing || landing.matchUpId !== (branch === 'winner' ? donor.winnerMatchUpId : donor.loserMatchUpId))
@@ -436,10 +445,21 @@ export function receive(draw: ClaimDraw, feed: Feed, policy: Policy, projected =
     positions.find((p) => p !== position),
   );
   if (!peer) return undefined;
+  // A default entered against the only player already has its points.
+  // Seating the other player awards that same result without rewriting it.
+  const completesDefault =
+    !match.tieMatchUps &&
+    !match.collectionId &&
+    claim.kind === 'entrant' &&
+    peer.kind === 'exit' &&
+    peer.status === DEFAULTED &&
+    !!peer.participantId &&
+    !match.winningSide &&
+    isRecordedHere(match);
   const stored = {
     matchUpStatus: match.matchUpStatus,
     winningSide: match.winningSide,
-    scoreHasValue: checkScoreHasValue({ score: match.score }),
+    scoreHasValue: !completesDefault && checkScoreHasValue({ score: match.score }),
   };
   // A carried claim keeps its origin through intervening BYEs and further crossings.
   const incomingCarry = claim.kind === 'exit' && !!claim.participantId;

@@ -1,3 +1,4 @@
+import { collapseDoubleExitStatus } from '@Mutate/matchUps/matchUpStatus/sideExitProvenance';
 import { APPLY_VALUES, bareResultRequest, indexed, propagatesSingleExit, sideDrawPosition } from './planShared';
 import { hasSourceOrigin, holdsPosition, winnerClaimEdge, type ClaimDraw } from './placementClaims';
 import { carriedExitStatus, isRecordedHere } from '@Helpers/drawTopology/sideExitProvenance';
@@ -377,16 +378,53 @@ function standingAward(args: PlanArgs, draw: ClaimDraw, loser: HydratedMatchUp):
   const player = loser.sides?.find((s) => s.sideNumber === 3 - winningSide)?.participantId;
   if (
     view.isTeam ||
-    (next?.winningSide !== 1 && next?.winningSide !== 2) ||
+    !next ||
     next.matchUpId !== loser.loserMatchUpId ||
     next.winnerMatchUpId ||
     next.loserMatchUpId ||
     next.score ||
     !player ||
-    !holdsPosition(next, player, edges?.loserTargetDrawPosition) ||
-    next.sides?.find((s) => s.sideNumber === 3 - next.winningSide!)?.participantId !== player
+    !holdsPosition(next, player, edges?.loserTargetDrawPosition)
   )
     return;
+  const side = next.sides?.find((s) => s.participantId === player)?.sideNumber;
+  if (side !== 1 && side !== 2) return;
+  if (!next.winningSide && isDoubleExit(next.matchUpStatus)) {
+    // The opposing loss still stands. Only this receipt changes and
+    // the two labels together decide the terminal double exit.
+    const origin = next.sideExitProvenance?.[side];
+    const opposite = next.sideExitProvenance?.[3 - side];
+    const held = carriedExitStatus(opposite);
+    const key = view.retainedReceiptKey?.(next, side);
+    if (
+      !key ||
+      !held ||
+      origin?.sourceMatchUpId !== loser.matchUpId ||
+      origin.previousMatchUpStatus !== loser.matchUpStatus ||
+      carriedExitStatus(origin) !== loser.matchUpStatus ||
+      !opposite?.sourceMatchUpId ||
+      indexed(view, opposite.sourceMatchUpId)?.loserMatchUpId !== next.matchUpId ||
+      !view.retainedReceiptKey?.(next, 3 - side) ||
+      collapseDoubleExitStatus([held, loser.matchUpStatus]) !== next.matchUpStatus
+    )
+      return;
+    ops.push(
+      {
+        op: 'setMatchUpResult',
+        matchUpId: next.matchUpId,
+        matchUpStatus: collapseDoubleExitStatus([held, matchUpStatus]),
+        retainedExitPlanned: true,
+      },
+      {
+        op: 'mergeSideExitProvenance',
+        matchUpId: next.matchUpId,
+        provenance: { [key]: { ...origin, matchUpStatus, previousMatchUpStatus: matchUpStatus } },
+      },
+      { op: 'stampUpdatedAt', entity: 'matchUp', id: next.matchUpId },
+    );
+    return ops;
+  }
+  if ((next.winningSide !== 1 && next.winningSide !== 2) || next.winningSide === side) return;
   const other = 3 - next.winningSide;
   const carried = next.sideExitProvenance?.[other];
   const nextKey = view.retainedReceiptKey?.(next, other);
