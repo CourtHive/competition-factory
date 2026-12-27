@@ -1,5 +1,5 @@
 import { getAllStructureMatchUps } from '@Query/matchUps/getAllStructureMatchUps';
-import { setMatchUpState } from '@Mutate/matchUps/matchUpStatus/setMatchUpState';
+import { setMatchUpStatus } from '@Mutate/matchUps/matchUpStatus/setMatchUpStatus';
 import { getStructureMatchUps } from '@Query/structure/getStructureMatchUps';
 import { getRoundMatchUps } from '@Query/matchUps/getRoundMatchUps';
 import { parseScoreString } from '@Scoring/parse/parseScoreString';
@@ -38,7 +38,6 @@ export function completeMatchUp(
   const { drawDefinition, roundPosition, matchUpStatus, roundNumber, scoreString, structureId, winningSide } = params;
   // an empty score string records no sets, exactly as an omitted one does
   const sets = scoreString ? parseScoreString({ scoreString }) : undefined;
-  const score = { sets };
   const { matchUp: targetMatchUp } = findMatchUpByRoundNumberAndPosition({
     drawDefinition: params.drawDefinition,
     roundPosition,
@@ -47,14 +46,12 @@ export function completeMatchUp(
   });
   const { matchUpId } = targetMatchUp;
 
-  const { matchUp, error, success } = setMatchUpState({
+  const { success, error } = setMatchUpStatus({
     drawDefinition,
-    matchUpStatus,
-    winningSide,
     matchUpId,
-    score,
+    outcome: { winningSide, matchUpStatus, ...(sets && { score: { sets } }) },
   });
-  return { success, error, matchUp, matchUpId };
+  return { success, error, matchUpId };
 }
 
 export function findMatchUpByRoundNumberAndPosition(params: MatchLocation & { inContext?: boolean; event?: Event }) {
