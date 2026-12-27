@@ -37,6 +37,7 @@ import type {
   DualCall,
   LandingView,
   OutcomePlan,
+  PlanArgs,
   OutcomeRequest,
   OutcomeView,
   PlanShape,
@@ -78,7 +79,7 @@ function playedWin(request: OutcomeRequest, view: OutcomeView): OutcomeRequest {
  * The call planned against the view (§ 3.1 step 3): the route, the write on the matchUp and the direction, then the plan as ops behind the fail-closed allowlist, then the working view after them and
  * the settle passes' has-work predicates. A plan that leaves a pass work abstains `settle`.
  */
-function planCall(args: BuildViewArgs, view: OutcomeView) {
+function planCall(args: BuildViewArgs, view: OutcomeView, composing?: Pick<PlanArgs, 'outerDual'>) {
   // v1's refusal of the call on a copy, where the recorder ran it whole and v1 refused
   let refusedOnCopy: ResultType | undefined;
   args = { ...args, clockFree: getCapturedClock() === undefined, request: playedWin(args.request, view) };
@@ -133,11 +134,15 @@ function planCall(args: BuildViewArgs, view: OutcomeView) {
     rebuild: rebuildView(args, view, effective),
     project: projectOutcome(args, view),
     landing: landingView(args, view),
-    recordWhole: () => {
-      refusedBeforeRecording = changedReceiptRefusal(args, view, direction, plan);
-      if (refusedBeforeRecording) return;
-      return recordWholeCall(args, (refusal) => (refusedOnCopy = refusal));
-    },
+    outerDual: composing?.outerDual,
+    step: planStep(args, view, composing),
+    recordWhole: composing
+      ? undefined
+      : () => {
+          refusedBeforeRecording = changedReceiptRefusal(args, view, direction, plan);
+          if (refusedBeforeRecording) return;
+          return recordWholeCall(args, (refusal) => (refusedOnCopy = refusal));
+        },
     dual,
     request: effective,
     write: plan,
@@ -168,6 +173,29 @@ function planCall(args: BuildViewArgs, view: OutcomeView) {
   return { outcome, phases: phases && replayableEffectScope(args, phases) ? phases : undefined, route, refusedOnCopy };
 }
 
+// A correction may need both complete decisions, including the first
+// decision's cleanup. Neither step can start another replacement or
+// consult a writer. Both decisions are folded before either is applied.
+function planStep(args: BuildViewArgs, view: OutcomeView, composing?: Pick<PlanArgs, 'outerDual'>): PlanArgs['step'] {
+  if (composing) return;
+  return (prefix, request, options = {}) => {
+    const working = prefix.length ? projectOutcome(args, view, true)(prefix) : undefined;
+    if (prefix.length && !working) return;
+    const next: BuildViewArgs = {
+      ...args,
+      request,
+      inContextDrawMatchUps: working?.inContextDrawMatchUps ?? view.inContextDrawMatchUps,
+      drawDefinition: working?.drawDefinition ?? args.drawDefinition,
+      matchUpsMap: working?.matchUpsMap ?? args.matchUpsMap,
+      structural: view.structural,
+      temporal: working?.temporal,
+    };
+    const rebuilt = buildOutcomeView(next);
+    if (refuseOutcome(request, rebuilt)) return;
+    return planCall(next, rebuilt, options).outcome;
+  };
+}
+
 /**
  * A plan's composition point (`RebuildView`): the call's view with `ops` folded into a working view (§ 3.2), read again as
  * an outcome view, and the direction the route plans there. No hydration: the working view re-derives what the ops
@@ -190,11 +218,12 @@ function rebuildView(args: BuildViewArgs, view: OutcomeView, request: OutcomeReq
 }
 
 /** Fold only the supplied program; routing and source admission keep their original entry facts. */
-function projectOutcome(args: BuildViewArgs, view: OutcomeView): ProjectOutcome {
+function projectOutcome(args: BuildViewArgs, view: OutcomeView, completeStep = false): ProjectOutcome {
   return (prefix) => {
     if (!args.drawDefinition || !args.matchUpsMap || !view.inContextDrawMatchUps) return undefined;
-    // Until the continuation's clock phase is explicit, its timestamp cannot be treated as already written here.
-    if (args.clockFree && prefix.some((op) => op.op === 'setMatchUpResult')) return undefined;
+    // A complete decision passes its temporal projection to the next.
+    // A partial prefix cannot yet treat its timestamps as written.
+    if (!completeStep && args.clockFree && prefix.some((op) => op.op === 'setMatchUpResult')) return undefined;
     const working = createWorkingView({
       clockFree: args.clockFree,
       inContextDrawMatchUps: view.inContextDrawMatchUps,

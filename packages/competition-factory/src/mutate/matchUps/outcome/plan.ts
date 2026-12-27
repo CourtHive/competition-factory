@@ -1743,7 +1743,37 @@ function correctedResult(args: PlanArgs, plan: OutcomePlan): OutcomePlan | undef
     withTeamsLineUps(args, standingReentry(args)) ??
     repeatedTeamResult(args);
   if (changed) return changed;
-  return unassignedDefault(args);
+  return unassignedDefault(args) ?? enteredAfterClear(args);
+}
+
+// Reconsider the result on the draw left by a complete clear. A
+// downstream hold or an incomplete step rules out this composition.
+function enteredAfterClear(args: PlanArgs): OutcomePlan | undefined {
+  const { view, request, write, route, step } = args;
+  if (!step || view.isTeam || view.line || !write || !request.matchUpId) return;
+  if (indexed(view, request.matchUpId)?.tieMatchUps) return;
+  if (
+    !view.existing.winningSide &&
+    !isDoubleExit(view.existing.matchUpStatus) &&
+    view.existing.matchUpStatus !== ABANDONED
+  )
+    return;
+  if (route === CLEAR_SCORE || route === REMOVE_DIRECTED || route === 'noop') return;
+  const cleared = step([], {
+    matchUpId: request.matchUpId,
+    matchUpStatus: TO_BE_PLAYED,
+    score: { sets: [] },
+    flags: { propagateRetirementAsExit: request.flags.propagateRetirementAsExit },
+  });
+  if (!cleared?.ops?.length) return;
+  const entered = step(cleared.ops, {
+    ...request,
+    matchUpStatus: write.matchUpStatus,
+    flags: { ...request.flags, allowChangePropagation: false },
+  });
+  if (!entered?.ops) return;
+  const ops = [...cleared.ops, ...entered.ops];
+  return args.settles?.(ops) ? undefined : { ops, shape: entered.shape };
 }
 
 /**
