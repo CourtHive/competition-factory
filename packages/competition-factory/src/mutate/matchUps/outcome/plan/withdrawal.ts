@@ -867,6 +867,7 @@ function deferFirstMatchBye(
     !view.isTeam &&
     !view.line &&
     state.deferredByes &&
+    !from.tieMatchUps &&
     from.roundNumber === 1 &&
     !win.winningSide &&
     win.matchUpStatus === TO_BE_PLAYED &&

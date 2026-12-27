@@ -1200,7 +1200,7 @@ function restoresPairedBye(view: OutcomeView, op: OutcomeOp, arrivals: OutcomeOp
   return (
     arrivals.some((a) => a.op === 'setMatchUpBye' && a.matchUpId === op.matchUpId) &&
     arrivals.some(
-      (a) => a.op === 'assignBye' && a.structureId === prior.structureId && a.drawPosition === op.drawPositions[0],
+      (a) => a.op === 'assignBye' && a.structureId === prior.structureId && op.drawPositions.includes(a.drawPosition),
     )
   );
 }
@@ -2923,7 +2923,8 @@ function clearPastBye(args: PlanArgs, unwound: OutcomeOp[]) {
       (op) =>
         op.op === 'setMatchUpResult' &&
         op.matchUpStatus === TO_BE_PLAYED &&
-        indexed(view, op.matchUpId)?.matchUpStatus === BYE,
+        indexed(view, op.matchUpId)?.matchUpStatus === BYE &&
+        !unwound.some((other) => other.op === 'clearMatchUpBye' && other.matchUpId === op.matchUpId),
     )
   )
     return clearedResult(args);
