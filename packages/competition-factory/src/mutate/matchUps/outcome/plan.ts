@@ -106,6 +106,7 @@ import {
   initialRelayLineUpOps,
   dualTallyOps,
   lineExitReason,
+  lineValidToScore,
   lineUpCarry,
   withKeptLineUps,
   winnerAssignmentLineUps,
@@ -1527,6 +1528,15 @@ function recordedWhole(args: PlanArgs, plan: OutcomePlan): OutcomePlan {
   // planned ops that settle clean are the call's plan; the fold that asks is the one `finalizePlan` then takes
   const needsRecording = plan.ops ? args.settles?.(plan.ops) : RECORDED_WHOLE.has(plan.abstain);
   if (!needsRecording) return plan;
+  const corrected = correctedResult(args, plan) ?? correctedDual(args);
+  if (corrected) return corrected;
+  const recorded = args.recordWhole?.();
+  if (!recorded) return plan;
+  return { ops: writtenProgram(recorded.ops), shape: 'local', recordedResult: recorded.written };
+}
+
+/** What a call changes, where its own plan does not state it: taken back, then entered on the draw that leaves. */
+function correctedResult(args: PlanArgs, plan: OutcomePlan): OutcomePlan | undefined {
   // The seat program can leave a held exit unresolved. Try both claims
   // together and require the replacement to settle on its own.
   if (plan.ops && args.route === DOUBLE_EXIT) {
@@ -1560,11 +1570,40 @@ function recordedWhole(args: PlanArgs, plan: OutcomePlan): OutcomePlan {
     withTeamsLineUps(args, standingReentry(args)) ??
     repeatedTeamResult(args);
   if (changed) return changed;
-  const incomplete = unassignedDefault(args);
-  if (incomplete) return incomplete;
-  const recorded = args.recordWhole?.();
-  if (!recorded) return plan;
-  return { ops: writtenProgram(recorded.ops), shape: 'local', recordedResult: recorded.written };
+  return unassignedDefault(args);
+}
+
+/** A line changes its team match as a call on that match would: the match's own correction, and the line's result. */
+function correctedDual(args: PlanArgs): OutcomePlan | undefined {
+  const { dual, view, write, request, drawDefinition } = args;
+  const { line } = view;
+  if (!dual || !line || !write || !drawDefinition || !request.matchUpId || line.autoCalcDisabled) return;
+  if (!lineValidToScore(view, request)) return;
+  // read as the match's own call, which writes both teams' line-ups where they stand
+  const nested: PlanArgs = { ...nestedDual({ ...args, dual, drawDefinition }, line, write), asDual: undefined };
+  const plan = correctedResult(nested, planOps(nested));
+  if (!plan?.ops) return;
+  const undecided = !nested.write?.winningSide && line.projectedStatus;
+  const ops = [
+    ...scheduleOps(args, request.matchUpId),
+    ...lineResultOps(request, write, request.matchUpId),
+    ...talliedOps(args, line, plan.ops).map((op): OutcomeOp =>
+      undecided && op.op === 'setMatchUpResult' && op.matchUpId === line.dualMatchUpId
+        ? { ...op, matchUpStatus: undecided }
+        : op,
+    ),
+  ];
+  const { winningSide } = dual.request;
+  const winner = winningSide && dual.view.targets.sideParticipantIds[winningSide as 1 | 2];
+  const lineUps = arrivedLineUpOps(
+    { project: args.project, view: dual.view },
+    drawDefinition,
+    ops,
+    winner || undefined,
+  );
+  if (!lineUps) return;
+  ops.push(...lineUps);
+  return args.settles?.(ops) ? undefined : { ops, shape: args.route === APPLY_VALUES ? 'local' : plan.shape };
 }
 
 // With both assignments empty no participant can travel along either edge.
@@ -1645,11 +1684,11 @@ function carriedWhole(args: PlanArgs, plan: OutcomePlan): OutcomePlan {
  * tieFormat the line's write ensures. A dual in a round robin is tallied in its group with the line in place among its
  * lines.
  */
-function lineDualPlan(
+function nestedDual(
   args: PlanArgs & { dual: DualCall; drawDefinition: DrawDefinition },
   line: NonNullable<OutcomeView['line']>,
   write: MatchUpWrite,
-): OutcomePlan {
+): PlanArgs {
   const { dual, request, drawDefinition } = args;
   const group = dual.view.group && {
     ...dual.view.group,
@@ -1669,7 +1708,7 @@ function lineDualPlan(
   };
   // Lines that leave a group's dual level have drawn it, and its standings are read from that.
   const drawn = dual.write && !dual.write.winningSide && line.projectedStatus === COMPLETED;
-  const nested: PlanArgs = {
+  return {
     clockFree: args.clockFree,
     tournamentRecord: args.tournamentRecord,
     direction: dual.direction,
@@ -1682,10 +1721,22 @@ function lineDualPlan(
     drawDefinition,
     asDual: true,
   };
+}
+
+function lineDualPlan(
+  args: PlanArgs & { dual: DualCall; drawDefinition: DrawDefinition },
+  line: NonNullable<OutcomeView['line']>,
+  write: MatchUpWrite,
+): OutcomePlan {
+  const nested = nestedDual(args, line, write);
   const plan = planOps(nested);
   const dualPlan = plan.abstain === 'cascade' ? (clearDirectedDual(nested, plan.abstain) ?? plan) : plan;
-  if (!dualPlan.ops) return dualPlan;
-  const ops = dualPlan.ops.map((op): OutcomeOp => {
+  return dualPlan.ops ? { ...dualPlan, ops: talliedOps(args, line, dualPlan.ops) } : dualPlan;
+}
+
+/** the team match's own result is written as its tally */
+function talliedOps(args: PlanArgs, line: NonNullable<OutcomeView['line']>, dualOps: OutcomeOp[]): OutcomeOp[] {
+  return dualOps.map((op): OutcomeOp => {
     if (op.op !== 'setMatchUpResult' || op.matchUpId !== line.dualMatchUpId) return op;
     // the tally write is handed no reasons (`updateTieMatchUpScore`): none written, no kept reason deleted. A line's
     // call does not name the playoff its dual's group feeds
@@ -1701,7 +1752,6 @@ function lineDualPlan(
       },
     };
   });
-  return { ...dualPlan, ops };
 }
 
 /**

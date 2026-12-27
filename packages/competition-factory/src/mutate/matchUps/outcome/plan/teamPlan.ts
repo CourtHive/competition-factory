@@ -226,7 +226,7 @@ function manualLineReason(
  * its sides hold a participant; or the scoring policy does not require participants; or one side does and the line is
  * ad hoc, DEFAULTED, or a single exit.
  */
-function lineValidToScore(view: OutcomeView, request: OutcomeRequest): boolean {
+export function lineValidToScore(view: OutcomeView, request: OutcomeRequest): boolean {
   const { count, requireForScoring } = view.participants;
   if (count === 2 || !requireForScoring) return true;
   if (count !== 1) return false;
@@ -653,11 +653,13 @@ export function arrivedLineUpOps(
   { corrected, project, view }: ArrivedLineUpArgs,
   drawDefinition: DrawDefinition,
   ops: OutcomeOp[],
+  winner?: string,
 ): OutcomeOp[] | undefined {
   const reached = project?.(ops)?.inContextDrawMatchUps;
   if (!reached) return undefined;
   const lineUps = firstClassOrExtension({ element: drawDefinition, attribute: 'lineUps', name: LINEUPS }) ?? {};
   const seated = new Set(ops.flatMap((op) => (op.op === 'assignPosition' ? [op.participantId] : [])));
+  if (winner) seated.add(winner);
   return reached.flatMap(({ matchUpId, sides }) => {
     const before = indexed(view, matchUpId)?.sides;
     return (sides ?? []).flatMap(({ participantId, drawPosition, sideNumber }): OutcomeOp[] => {
