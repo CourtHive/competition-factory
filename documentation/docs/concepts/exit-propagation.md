@@ -113,6 +113,19 @@ A direct double exit needs both seats reached; only the cascade's own write may 
 seat nobody has reached. The rules for who may receive the exit are in
 [the outcome pipeline § 2.1](./outcome-pipeline.md#21-who-may-receive-a-directing-outcome).
 
+### Entering a result again
+
+A walkover or default that was carried on can be entered again for the same winner, with the same status or with the
+other of the two:
+
+| Call                           | What was carried on                               |
+| ------------------------------ | ------------------------------------------------- |
+| `propagateExitStatus: true`    | is carried on under the status now entered        |
+| `propagateExitStatus` left out | stays carried on, under the status now entered    |
+| `propagateExitStatus: false`   | is taken back, and the loser is directed normally |
+
+A call that would take a carried exit back from beneath a result already entered further on is refused.
+
 ## BYE provenance: `byeFromPropagation`
 
 When a double exit means nobody can arrive in a downstream slot, the cascade places a **BYE** there.

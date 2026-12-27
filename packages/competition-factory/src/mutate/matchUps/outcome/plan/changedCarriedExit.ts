@@ -11,8 +11,9 @@ import type { PlanArgs } from '../types';
 export function changedCarriedExit(args: PlanArgs) {
   const { request, view, write } = args;
   const { existing, targets } = view;
-  // A team's winner may have played on: that path stays, and only the loser's exit is carried again.
-  const playedOn = view.isTeam && relabelsWhereWinnerStands(view, args.route, write);
+  // The winner may have played on: that path stays, and only the loser's exit is carried again, or taken back.
+  const withdraws = request.flags.propagateExitStatus === false;
+  const playedOn = (view.isTeam || withdraws) && relabelsWhereWinnerStands(view, args.route, write);
   if (!view.draw.storesEdges || !(playedOn || (!view.isTeam && reentersWinner(view, args.route, write)))) return;
   if (!targets.loserTargetSeat?.participantId || targets.byeTarget || (view.activeDownstream && !playedOn)) return;
   if (view.group || view.draw.tallied || view.draw.winRatio) return;

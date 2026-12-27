@@ -17,6 +17,7 @@ import { advanceAfterBye } from './plan/advanceAfterBye';
 import { recordWholeCall } from './plan/recordedCall';
 import { replayableEffectScope } from './effectScope';
 import { isDoubleExit, isExit } from '@Validators/isExit';
+import { exitCarriedFrom } from '@Helpers/drawTopology/sideExitProvenance';
 import { withCapturedClock } from '@Tools/clock';
 import { buildOutcomeView } from './view';
 import { chooseRoute } from './route';
@@ -220,6 +221,18 @@ function landingView(args: BuildViewArgs, view: OutcomeView): LandingView {
  * (`error`, `info`, `context`). A call whose complete plan is a shape v2 owns is written by v2; any other is handed back
  * (`{}`), and the entry runs v1's writers on it.
  */
+/**
+ * A walkover changed to a default, or a default to a walkover, for the same winner, without a word on carrying it: an
+ * exit that was carried on stays carried, under its new status.
+ */
+function changesCarriedExit({ matchUpId, matchUpStatus, winningSide, flags }: OutcomeRequest, view: OutcomeView) {
+  const { existing } = view;
+  if (flags.propagateExitStatus !== undefined || !winningSide || winningSide !== existing.winningSide) return false;
+  if (matchUpStatus !== WALKOVER && matchUpStatus !== DEFAULTED) return false;
+  if (existing.matchUpStatus !== (matchUpStatus === WALKOVER ? DEFAULTED : WALKOVER)) return false;
+  return !!view.inContextDrawMatchUps?.some((m) => exitCarriedFrom({ sourceMatchUpId: matchUpId, matchUp: m }));
+}
+
 export function decideOutcomeV2(args: BuildViewArgs): {
   refused?: ResultType;
   owned?: ResultType;
@@ -228,7 +241,12 @@ export function decideOutcomeV2(args: BuildViewArgs): {
   /** v1's refusal of the call, met on a copy before any write (`plan/recordedCall.ts`), returned as it stands */
   refusedOnCopy?: ResultType;
 } {
-  const view = buildOutcomeView(args);
+  let view = buildOutcomeView(args);
+  if (changesCarriedExit(args.request, view)) {
+    const flags = { ...args.request.flags, propagateExitStatus: true };
+    args = { ...args, request: { ...args.request, flags } };
+    view = buildOutcomeView(args);
+  }
   const refusal: Refusal | undefined = refuseOutcome(args.request, view);
   if (refusal) return { refused: toResult(refusal, args) };
   // a call whose complete plan is a shape v2 owns is written by v2, and v1 is not asked (fail-closed)

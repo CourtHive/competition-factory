@@ -266,7 +266,7 @@ it.each([SINGLES, DOUBLES] as const)(
     enter(at('Main', 1, 3), change);
     const start = structuredClone(storedRecord());
     const close = () => enter(at('Main', 3), { matchUpStatus: DOUBLE_WALKOVER });
-    correct(source, change);
+    correct(source, change, false);
     close();
     const fresh = snapshot().record;
 
@@ -274,7 +274,7 @@ it.each([SINGLES, DOUBLES] as const)(
     enter(source, { matchUpStatus: WALKOVER, winningSide: 2 });
     close();
     expect(stored(rematch).matchUpStatus).toBe(BYE);
-    expect(correct(source, change)).toStrictEqual({ success: true });
+    expect(correct(source, change, false)).toStrictEqual({ success: true });
     expect(stored(rematch).matchUpStatus).toBe(DEAD_RUBBER);
     expect(snapshot().record).toStrictEqual(fresh);
   },

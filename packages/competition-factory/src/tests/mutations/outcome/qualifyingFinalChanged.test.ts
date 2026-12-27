@@ -87,6 +87,23 @@ describe('a decided qualifying final is changed', () => {
     expect(qualifying(2, 1).winningSide).toBe(2);
   });
 
+  it.each(otherWinner)(
+    '%s for the other side is given no second place where only placing is automatic',
+    (_name, outcome) => {
+      const { winner, loser } = decidedFinal({ autoPlaceQualifiers: true });
+      const progression = { autoPlaceQualifiers: true };
+      const result = planned(() => enter(2, 1, outcome, progression));
+      expect(result.qualifierPlaced).toBeUndefined();
+      expect(places()).toEqual([winner]);
+
+      // once the result is cleared the place is open, and the new winner takes one
+      planned(() => enter(2, 1, { matchUpStatus: TO_BE_PLAYED }, progression));
+      expect(places()).toEqual([]);
+      expect(planned(() => enter(2, 1, outcome, progression)).qualifierPlaced).toBe(true);
+      expect(places()).toEqual([loser]);
+    },
+  );
+
   it.each([DOUBLE_WALKOVER, DOUBLE_DEFAULT] as const)('to %s: the place is open again', (matchUpStatus) => {
     decidedFinal({ autoPlaceQualifiers: true });
     planned(() => enter(2, 1, { matchUpStatus }));

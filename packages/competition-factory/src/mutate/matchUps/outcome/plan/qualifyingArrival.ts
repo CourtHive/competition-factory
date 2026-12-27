@@ -107,8 +107,10 @@ export function qualifyingArrival(args: PlanArgs): Place | undefined {
     };
   }
   if (!automatic) return { kind: 'qualification', ops: [] };
-  // a participant who holds a place keeps it, and takes no second one
-  if (placed) return { kind: 'qualification', ops: [] };
+  // a participant who holds a place keeps it, and takes no second one; nor does one final send two players on: while the
+  // winner it had before keeps a place, the new one is not given another
+  if (placed || (previous && seats.some((s) => s.participantId === previous)))
+    return { kind: 'qualification', ops: [] };
   if (!recordDraws) return;
   const positions = availablePositions(round, seats, drawDefinition, inContextDrawMatchUps);
   if (!positions) return;

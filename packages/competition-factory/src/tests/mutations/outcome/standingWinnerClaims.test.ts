@@ -249,7 +249,7 @@ it.each([RETIRED, DEFAULTED] as const)(
     const fresh = play(change, false);
     play({ winningSide: 1, matchUpStatus: WALKOVER }, true);
     expect(stored(receiver).matchUpStatus).toBe(WALKOVER);
-    expect(reenter(source, change)).toStrictEqual({ success: true });
+    expect(reenter(source, change, false)).toStrictEqual({ success: true });
     expect(stored(receiver).matchUpStatus).toBe(TO_BE_PLAYED);
     expect(snapshot().record).toStrictEqual(fresh);
   },
