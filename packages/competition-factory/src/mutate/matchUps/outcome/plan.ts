@@ -20,6 +20,7 @@ import { relabelKeepsReservation } from './plan/standingReservation';
 import { doubleExitSeatOps, keptOutByeChain } from './plan/byeChain';
 import { pendingExitOps, unawardedExit } from './plan/pendingExit';
 import { restoredReservation } from './plan/restoredReservation';
+import { linkedRoundResults } from './plan/linkedRoundResults';
 import { isClearOutcome } from '@Query/matchUp/isClearOutcome';
 import { changedCarriedExit } from './plan/changedCarriedExit';
 import { qualifyingArrival, qualifyingDoubleExit } from './plan/qualifyingArrival';
@@ -1514,9 +1515,10 @@ function keepsLineUps(args: PlanArgs, plan: OutcomePlan): OutcomePlan {
 
 function planResult(args: PlanArgs): OutcomePlan {
   const plan =
-    args.route === RESULT_TO_DOUBLE_EXIT && !args.view.targets.qualifierRound
+    linkedRoundProgram(args) ??
+    (args.route === RESULT_TO_DOUBLE_EXIT && !args.view.targets.qualifierRound
       ? resultToDoubleExit(args)
-      : (repeatedTeamExit(args) ?? repeatExit(args) ?? changedPath(args) ?? enteredPlan(args));
+      : (repeatedTeamExit(args) ?? repeatExit(args) ?? changedPath(args) ?? enteredPlan(args)));
   // The outer line owns both finishing order and whole-call recording.
   if (args.asDual) return carriedWhole(args, plan);
   const ordered = plan.ops ? { ...plan, ops: withFinishingOrder(plan.ops, args.drawDefinition) } : plan;
@@ -2082,8 +2084,45 @@ function leavesClaim({ drawDefinition, request, view }: PlanArgs, removed: Outco
   );
 }
 
+// With two outside feeders the seat on one path depends on the
+// other arrival. Resolve them together before taking a local plan.
+function linkedRoundProgram(args: PlanArgs) {
+  const { route, request, view } = args;
+  if (
+    !route ||
+    !view.targets.winnerLink ||
+    args.asDual ||
+    request.carries?.notes !== undefined ||
+    request.carries?.schedule ||
+    request.matchUpFormat
+  )
+    return;
+  const arrivals = linkedRoundResults(args);
+  if (!arrivals || args.drawDefinition?.structures?.some((s) => matchUpsOf(s)?.some(hasPositionalReceipts))) return;
+  if (route === CLEAR_SCORE || route === REMOVE_DIRECTED) return clearedResult(args, arrivals);
+  if (
+    route === RESULT_TO_DOUBLE_EXIT ||
+    (route === DOUBLE_EXIT && isDoubleExit(view.existing.matchUpStatus)) ||
+    (route === 'winner' &&
+      (isDoubleExit(view.existing.matchUpStatus) ||
+        (view.existing.winningSide && view.existing.winningSide !== request.winningSide)))
+  )
+    return replacedResult(args, arrivals);
+  if (route !== 'winner' && route !== DOUBLE_EXIT && route !== APPLY_VALUES) return;
+  return linkedEntry(args, arrivals);
+}
+
+function linkedEntry(args: PlanArgs, arrivals: OutcomeOp[]) {
+  return firstResultProgram(
+    { ...args, keepsLoserClaim: true },
+    arrivals,
+    args.route === 'winner' ? 'direction' : 'local',
+    args.view,
+  );
+}
+
 // A cleared result was never played. Everything it sent on is taken back, on both links.
-function clearedResult(args: PlanArgs): OutcomePlan | undefined {
+function clearedResult(args: PlanArgs, linked?: OutcomeOp[]): OutcomePlan | undefined {
   const { drawDefinition, request, route, view, write } = args;
   const { existing } = view;
   if (view.line || !drawDefinition || !write) return;
@@ -2100,6 +2139,7 @@ function clearedResult(args: PlanArgs): OutcomePlan | undefined {
       bareResultRequest(result);
     if (statusReasons?.input.submitted || !(keepsPoints || clearsToPlay(result, write))) return;
   } else if (!reopensPlay(args)) return;
+  if (linked) return linkedEntry(args, linked);
   if (view.activeDownstream) return;
   const local =
     existing.hasSideExitProvenance && isRecordedHere(indexed(view, request.matchUpId)) && plansSourceReceipt(args);
@@ -2159,7 +2199,7 @@ function canReplaceDouble(view: OutcomeView, localAward: boolean, relabel: boole
 }
 
 // Withdraw both placements before replacing the decision. An independent result still blocks it.
-function replacedResult(args: PlanArgs): OutcomePlan | undefined {
+function replacedResult(args: PlanArgs, linked?: OutcomeOp[]): OutcomePlan | undefined {
   const { view, route, request, drawDefinition } = args;
   const { existing } = view;
   const { winningSide } = request;
@@ -2171,6 +2211,7 @@ function replacedResult(args: PlanArgs): OutcomePlan | undefined {
   if (!double && winningSide !== 1 && winningSide !== 2) return;
   if (!existing.winningSide && !isDoubleExit(existing.matchUpStatus)) return;
   if (!relabel && existing.winningSide === winningSide && !changesExit(args)) return;
+  if (linked) return linkedEntry(args, linked);
   if (!canWithdrawResult(args, localAward)) return;
   if (drawDefinition.structures?.some((s) => matchUpsOf(s)?.some(hasPositionalReceipts))) return;
 
