@@ -1501,6 +1501,17 @@ export function planOutcome(args: PlanArgs): OutcomePlan {
   return plan;
 }
 
+/** A team keeps its line-up in each match it is still in, though its place there was taken back and given again. */
+function keepsLineUps(args: PlanArgs, plan: OutcomePlan): OutcomePlan {
+  const { view, drawDefinition } = args;
+  if (!view.isTeam || !plan.ops || plan.recordedResult || !drawDefinition) return plan;
+  const takesBack = plan.ops.some(
+    (op) => op.op === 'clearPosition' || (op.op === 'setMatchUpDrawPositions' && !!op.removedDrawPosition),
+  );
+  const ops = takesBack && withKeptLineUps(args, drawDefinition, plan.ops);
+  return !ops || ops.length === plan.ops.length || args.settles?.(ops) ? plan : { ...plan, ops };
+}
+
 function planResult(args: PlanArgs): OutcomePlan {
   const plan =
     args.route === RESULT_TO_DOUBLE_EXIT && !args.view.targets.qualifierRound
@@ -1509,7 +1520,7 @@ function planResult(args: PlanArgs): OutcomePlan {
   // The outer line owns both finishing order and whole-call recording.
   if (args.asDual) return carriedWhole(args, plan);
   const ordered = plan.ops ? { ...plan, ops: withFinishingOrder(plan.ops, args.drawDefinition) } : plan;
-  return wholeCarry(args, ordered);
+  return keepsLineUps(args, wholeCarry(args, ordered));
 }
 
 /**
