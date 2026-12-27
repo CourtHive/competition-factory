@@ -1735,6 +1735,19 @@ function playedExitOps({ view, write, request }: DualCall): OutcomeOp[] {
   });
 }
 
+/** What a match had sent on when its lines leave it undecided: taken back as on a clear, its lines kept as they are. */
+function reopenedByLine(args: PlanArgs): OutcomePlan | undefined {
+  const { request, route, write } = args;
+  if (route !== REMOVE_DIRECTED || !write) return;
+  const { flags, matchUpId } = request;
+  return clearedResult({
+    ...args,
+    request: { flags, matchUpId, matchUpStatus: TO_BE_PLAYED },
+    write: { ...write, matchUpStatus: TO_BE_PLAYED },
+    outerDual: true,
+  });
+}
+
 /** A line changes its team match as a call on that match would: the match's own correction, and the line's result. */
 function correctedDual(args: PlanArgs): OutcomePlan | undefined {
   const { dual, view, write, request, drawDefinition } = args;
@@ -1743,15 +1756,20 @@ function correctedDual(args: PlanArgs): OutcomePlan | undefined {
   if (!lineValidToScore(view, request)) return;
   // read as the match's own call, which writes both teams' line-ups where they stand
   const nested: PlanArgs = { ...nestedDual({ ...args, dual, drawDefinition }, line, write), outerDual: undefined };
-  const plan = correctedResult(nested, planOps(nested)) ?? movedAsPlayers(nested);
-  if (!plan?.ops) return;
   const undecided = !nested.write?.winningSide && line.projectedStatus;
+  // left open, the match stands at the score of its other lines
+  const [openTally] = undecided ? dualTallyOps(line, args.route) : [];
+  const plan =
+    correctedResult(nested, planOps(nested)) ??
+    movedAsPlayers(nested) ??
+    (undecided ? reopenedByLine(nested) : undefined);
+  if (!plan?.ops) return;
   const ops = [
     ...scheduleOps(args, request.matchUpId),
     ...lineResultOps(request, write, request.matchUpId),
     ...talliedOps(args, line, plan.ops).map((op): OutcomeOp =>
-      undecided && op.op === 'setMatchUpResult' && op.matchUpId === line.dualMatchUpId
-        ? { ...op, matchUpStatus: undecided }
+      openTally?.op === 'setMatchUpResult' && op.op === 'setMatchUpResult' && op.matchUpId === line.dualMatchUpId
+        ? { ...openTally, removesWinningSide: true }
         : op,
     ),
   ];
