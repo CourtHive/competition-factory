@@ -4,7 +4,7 @@ import { checkScoreHasValue } from '@Scoring/analysis/checkScoreHasValue';
 import { liveWinnerAward, type LiveAward } from './awardedWinner';
 import { withdrawsEarlierCarry } from './pendingCarry';
 import { isDoubleExit } from '@Validators/isExit';
-import { firstMatchBye } from './firstMatchBye';
+import { doubleExitKeepsFirstMatchBye, firstMatchBye } from './firstMatchBye';
 import { holdsReasons } from '../reasons';
 import {
   claimAssignment,
@@ -901,7 +901,7 @@ function releaseFirstMatchBye(
   // The new double exit can use exactly the same bye. Releasing it
   // would temporarily take an award away from the opposite player.
   if (isDoubleExit(request.matchUpStatus) && indexed(view, match.winnerMatchUpId)?.winningSide)
-    return !!view.draw.propagatesByeOnDoubleExit;
+    return doubleExitKeepsFirstMatchBye(view);
   deferred.push({ match, position });
   return true;
 }

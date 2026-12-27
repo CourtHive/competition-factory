@@ -435,6 +435,27 @@ describe.each([SINGLES, DOUBLES])('standing claims in %s', (eventType) => {
     expect(state()).toStrictEqual({ record: actual.record, standings: actual.standings });
   });
 
+  it('replaces a semifinal walkover after an opening win became a walkover', () => {
+    const { play, restore } = bracket(FIRST_MATCH_LOSER_CONSOLATION, 8, 8, 70000089, false);
+    function openers() {
+      play(1, 3, walkedSecond);
+      play(1, 1, scored(2), false);
+      play(1, 4, walkedSecond);
+    }
+    openers();
+    play(1, 2, scored(2), null);
+    play(2, 1, walkedSecond, false);
+    play(1, 2, walkedSecond);
+    play(2, 2, out, false);
+    const actual = play(2, 1, both);
+    restore();
+    openers();
+    play(1, 2, walkedSecond);
+    play(2, 2, out, false);
+    play(2, 1, both);
+    expect(state()).toStrictEqual({ record: actual.record, standings: actual.standings });
+  });
+
   it('withdraws the earlier walkover before the opposite loss changes', () => {
     const { play, restore } = bracket(OLYMPIC, 8, 7, 70000223);
     play(1, 3, loss, false);
