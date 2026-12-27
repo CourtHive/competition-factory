@@ -422,7 +422,7 @@ const WALKS: [string, Record<string, unknown>, number][] = [
 const CLEARED = { matchUpStatus: TO_BE_PLAYED, score: { scoreStringSide1: '', scoreStringSide2: '' } };
 
 /** the walk's next call, on the draw as it stands */
-function nextCall(random: () => number): Call & { manualLine?: boolean; byeClear?: boolean } {
+function nextCall(random: () => number): Call & { manualLine?: boolean; byeClear?: boolean; exitLineClear?: boolean } {
   const pick = <T>(items: T[]) => items[Math.floor(random() * items.length)];
   const side = pick([1, 2]);
   const all = duals();
@@ -459,7 +459,12 @@ function nextCall(random: () => number): Call & { manualLine?: boolean; byeClear
     { allowChangePropagation: true },
   ]);
   const byeClear = dual.matchUpStatus === BYE && 'matchUpStatus' in outcome && outcome.matchUpStatus === TO_BE_PLAYED;
-  return { matchUpId: dual.matchUpId, outcome, params: { ...carried, ...flags }, byeClear };
+  // a clear that takes a line's double exit with it
+  const exitLineClear =
+    'matchUpStatus' in outcome &&
+    outcome.matchUpStatus === TO_BE_PLAYED &&
+    dual.tieMatchUps.some((line: any) => [DOUBLE_WALKOVER, DOUBLE_DEFAULT].includes(line.matchUpStatus));
+  return { matchUpId: dual.matchUpId, outcome, params: { ...carried, ...flags }, byeClear, exitLineClear };
 }
 
 // Each walk is played twice per step: about 4s alone, and 16-31s under CI's coverage instrumentation, where
@@ -481,7 +486,7 @@ describe('recorded calls and manual lines agree on a seeded walk of a TEAM draw'
       const next = stored();
       const v2 = play(record, [call]);
       record = next;
-      if (!v2.asked && !call.manualLine && !call.byeClear) continue;
+      if (!v2.asked && !call.manualLine && !call.byeClear && !call.exitLineClear) continue;
       const context = `step ${step}: ${JSON.stringify(call)}`;
       expect(v2.results, context).toEqual(v1.results);
       expect(v2.record, context).toEqual(v1.record);
@@ -494,7 +499,7 @@ describe('recorded calls and manual lines agree on a seeded walk of a TEAM draw'
       total.made += v2.made;
       if (v2.made && !v2.v1Writes) total.owned += 1;
     }
-    // Keep checking the manual lines and BYE clears after they move off the recorder.
+    // Keep checking the manual lines and these clears after they move off the recorder.
     expect(total.made + total.native).toBeGreaterThanOrEqual(20);
     expect(total.owned + total.native).toBeGreaterThanOrEqual(20);
   });
