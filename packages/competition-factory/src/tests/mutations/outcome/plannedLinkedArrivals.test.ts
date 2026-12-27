@@ -289,7 +289,14 @@ function matchUpUpdates(play: ReturnType<typeof playCall>) {
 const arrival: Step = ['Consolation|2|2', { winningSide: 1 }];
 const finalAddress = 'Consolation|4|1';
 
-function openFinal() {
+function openFinal(afterClear = true) {
+  const standing: Step[] = [
+    ['Main|1|3', { winningSide: 2 }],
+    ['Main|2|1', { matchUpStatus: RETIRED, winningSide: 2 }],
+    ['Main|2|2', { matchUpStatus: WALKOVER, winningSide: 2 }],
+    ['Main|3|1', { matchUpStatus: DOUBLE_WALKOVER }],
+  ];
+  if (afterClear) standing.push(['Consolation|2|2', { matchUpStatus: DOUBLE_WALKOVER }], ['Consolation|2|2', clear]);
   return prepare(
     {
       drawType: FEED_IN_CHAMPIONSHIP,
@@ -298,14 +305,7 @@ function openFinal() {
       doubleExitPropagateBye: false,
       propagateExitStatus: true,
     },
-    [
-      ['Main|1|3', { winningSide: 2 }],
-      ['Main|2|1', { matchUpStatus: RETIRED, winningSide: 2 }],
-      ['Main|2|2', { matchUpStatus: WALKOVER, winningSide: 2 }],
-      ['Main|3|1', { matchUpStatus: DOUBLE_WALKOVER }],
-      ['Consolation|2|2', { matchUpStatus: DOUBLE_WALKOVER }],
-      ['Consolation|2|2', clear],
-    ],
+    standing,
     arrival,
   );
 }
@@ -331,20 +331,29 @@ function finalOf(call: RecordedCall) {
   return final;
 }
 
+it('keeps the independent final bye after either clear, as on the four standing results alone', () => {
+  // The two histories last touched the final on different calls.
+  function standingFinal(call: RecordedCall) {
+    const { updatedAt: _updatedAt, ...final } = finalOf(call);
+    return final;
+  }
+  const fresh = standingFinal(openFinal(false));
+  expect(fresh.matchUpStatus).toBe(BYE);
+  const cleared = openFinal();
+  expect(standingFinal(cleared)).toStrictEqual(fresh);
+  expect(standingFinal(clearAndRepeat(cleared))).toStrictEqual(fresh);
+});
+
 it.each(['first entry', 're-entry'])(
   'plans the conversion of a playable final holding a propagated BYE on %s',
   (entry) => {
     let call = openFinal();
-    if (entry === 're-entry') {
-      call = clearAndRepeat(call);
-      // A previously missed conversion survived the clear in the second history. This is the sole
-      // difference between that stored input and the one produced by a correctly settled first entry.
-      const final = finalOf(call);
-      expect(final.matchUpStatus).toBe(BYE);
-      final.matchUpStatus = TO_BE_PLAYED;
-    }
+    if (entry === 're-entry') call = clearAndRepeat(call);
+    // Both clears keep the independent bye. Reproduce a previously saved
+    // final that lost its status while the assignment stayed in place.
     const final = finalOf(call);
-    expect(final.matchUpStatus).toBe(TO_BE_PLAYED);
+    expect(final.matchUpStatus).toBe(BYE);
+    final.matchUpStatus = TO_BE_PLAYED;
     const whole = vi.spyOn(recording, 'recordWholeCall');
     const result = playCall(call);
     expect(whole).not.toHaveBeenCalled();
