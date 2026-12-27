@@ -1,3 +1,4 @@
+import { stored } from './clearRecord';
 import {
   expectPlayedParity,
   playCall,
@@ -77,30 +78,30 @@ function repeatedWinner(drawType: typeof DOUBLE_ELIMINATION | typeof SINGLE_ELIM
   });
 }
 
-function compare(call: RecordedCall, native: boolean) {
+function compare(call: RecordedCall) {
   const recorder = vi.spyOn(recording, 'recordWholeCall');
-  if (native) recorder.mockReturnValue(undefined);
+  recorder.mockReturnValue(undefined);
   const writer = vi.spyOn(stateWriter, 'setMatchUpState');
   const reference = playCall(call);
   expect(reference.result.success).toBe(true);
   {
     writer.mockClear();
     const actual = playCall(call);
-    if (native) expect(writer).not.toHaveBeenCalled();
+    expect(writer).not.toHaveBeenCalled();
     expectReturnParity(actual, reference);
     expect(actual.arrayStack).toBe(reference.arrayStack);
     expect(actual.record).toEqual(reference.record);
     expect(actual.graph).toEqual(reference.graph);
     expect(actual.notices).toEqual(reference.notices);
   }
-  expect(recorder.mock.calls.length === 0).toBe(native);
+  expect(recorder).not.toHaveBeenCalled();
   return reference;
 }
 
 it.each([DOUBLE_ELIMINATION, SINGLE_ELIMINATION] as const)(
   '%s repeats a completed winner with a standing exit award',
   (drawType) => {
-    compare(repeatedWinner(drawType), true);
+    compare(repeatedWinner(drawType));
   },
 );
 
@@ -160,15 +161,18 @@ it.each([1, 2] as const)('keeps the first-match reservation when side %i wins ag
   expect(main(3, 1).sides?.filter((side) => side.participantId === player)).toHaveLength(1);
 });
 
-it('records the re-entry when a stored arrival label needs refreshing', () => {
+it('refreshes a stale arrival label when the winner is entered again', () => {
   const call = repeatedWinner(SINGLE_ELIMINATION);
   const matches = matchUpsOf(call.prepared.events![0].drawDefinitions![0].structures![0])!;
   const entry = matches
     .flatMap((m) => Object.values(m.sideExitProvenance ?? {}))
     .find((e) => e.sourceMatchUpId === call.params.matchUpId && e.previousMatchUpStatus === COMPLETED);
   expect(entry).toBeDefined();
+  const landing = matches.find((m) => Object.values(m.sideExitProvenance ?? {}).includes(entry!))!;
+  const receipts = structuredClone(landing.sideExitProvenance);
   entry!.previousMatchUpStatus = WALKOVER;
-  compare(call, false);
+  compare(call);
+  expect(stored(landing.matchUpId).sideExitProvenance).toStrictEqual(receipts);
 });
 
 it.each([COMPASS, CURTIS_CONSOLATION] as const)(

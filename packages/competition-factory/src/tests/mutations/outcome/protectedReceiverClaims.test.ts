@@ -77,10 +77,10 @@ const oneFailures: [string, (ctx: Input) => void][] = [
     },
   ],
   [
-    'a missing onward pointer in the receiving structure',
+    'a missing onward pointer at the resulting award',
     ({ args }) => {
       const receiver = args.drawDefinition.structures!.find((s) => s.structureName === 'Consolation')!;
-      const match = matchUpsOf(receiver)!.find((m) => m.roundNumber === 2 && m.roundPosition === 1)!;
+      const match = matchUpsOf(receiver)!.find((m) => m.roundNumber === 2 && m.roundPosition === 2)!;
       expect(match.winnerMatchUpId).toBeDefined();
       delete match.winnerMatchUpId;
     },
@@ -148,6 +148,20 @@ const oneFailures: [string, (ctx: Input) => void][] = [
     },
   ],
 ];
+
+it('does not follow or supply a missing onward pointer at the unplayed opposite feeder', () => {
+  const current = input(oneReceiver());
+  const original = current.plan();
+  expect(original?.length).toBeGreaterThan(0);
+  const receiver = current.args.drawDefinition.structures!.find((s) => s.structureName === 'Consolation')!;
+  const match = matchUpsOf(receiver)!.find((m) => m.roundNumber === 2 && m.roundPosition === 1)!;
+  expect(match.winnerMatchUpId).toBeDefined();
+  delete match.winnerMatchUpId;
+  const before = objectGraph(current.args.drawDefinition);
+  expect(current.plan()).toStrictEqual(original);
+  expect(current.recorder).not.toHaveBeenCalled();
+  expect(objectGraph(current.args.drawDefinition)).toStrictEqual(before);
+});
 
 it.each(oneFailures)('the one-receiver claim yields to %s', (_why, change) => check(oneReceiver(), change));
 

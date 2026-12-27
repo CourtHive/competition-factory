@@ -1,7 +1,9 @@
+import * as replacement from '@Mutate/matchUps/outcome/plan/awardedWinner';
+import { withPreviousExitWriter } from '@Tests/testHarness/outcome/previousExitWriter';
 import { expectPlayedParity, playCall, prepareCall } from '@Tests/testHarness/outcome/recordedCallHarness';
 import * as stateWriter from '@Mutate/matchUps/matchUpStatus/setMatchUpState';
 import { drawInvariants } from '@Tests/testHarness/outcome/drawInvariants';
-import * as replacement from '@Mutate/matchUps/outcome/plan/awardedWinner';
+import * as planner from '@Mutate/matchUps/outcome/plan';
 import * as recording from '@Mutate/matchUps/outcome/plan/recordedCall';
 import { storedRecord } from '@Tests/testHarness/outcome/objectGraph';
 import { setSubscriptions } from '@Global/state/globalState';
@@ -80,7 +82,10 @@ function check(scenario: Scenario, correction: Step = scenario.steps[0], reopene
   const writer = vi.spyOn(stateWriter, 'setMatchUpState');
   const whole = vi.spyOn(recording, 'recordWholeCall');
   const held = vi.spyOn(replacement, 'liveWinnerAward').mockReturnValue(undefined);
-  const old = playCall(call);
+  const plan = planner.planOutcome;
+  const reentry = vi.spyOn(planner, 'planOutcome').mockImplementation((args) => plan({ ...args, step: undefined }));
+  const old = withPreviousExitWriter(() => playCall(call));
+  reentry.mockRestore();
   held.mockRestore();
   expect(drawInvariants(storedRecord(), call.prepared)).toEqual([]);
   expect(old.result.success).toBe(true);

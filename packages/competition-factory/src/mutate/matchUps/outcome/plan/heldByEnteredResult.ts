@@ -1,7 +1,7 @@
 import { hasEarnedResult, standingMatchUp } from '@Mutate/matchUps/drawPositions/relabelLoserExit';
 import { exitCarriedFrom } from '@Helpers/drawTopology/sideExitProvenance';
 import { heldByPlayedLine, linesInPlay } from '@Query/matchUp/tieMatchUpScore/playedLines';
-import { indexed, SINGLE_EXITS } from './planShared';
+import { indexed, propagatesSingleExit, SINGLE_EXITS } from './planShared';
 import { isAnyExit } from '@Validators/isExit';
 
 // constants and types
@@ -29,6 +29,39 @@ function enteredFrom(view: OutcomeView, matchUp?: HydratedMatchUp): string | und
     matchUp = indexed(view, matchUp.winnerMatchUpId);
   }
   return undefined;
+}
+
+// A loser can carry an exit through a BYE. Withdrawing the award
+// would undo the opponent's advance, even in a draw that otherwise
+// lets the players exchange positions under later results.
+export function heldByWithdrawnAward(request: OutcomeRequest, view: OutcomeView) {
+  if (
+    view.isTeam ||
+    view.line ||
+    !request.matchUpId ||
+    !view.existing.winningSide ||
+    request.winningSide === view.existing.winningSide ||
+    !request.winningSide ||
+    propagatesSingleExit(request)
+  )
+    return;
+  const sourceMatchUpId = request.matchUpId;
+  let match = indexed(view, view.targets.loserMatchUpId);
+  if (match?.matchUpStatus !== BYE) return;
+  const seen = new Set<string>();
+  while (match && match.matchUpStatus === BYE) {
+    if (seen.has(match.matchUpId) || !exitCarriedFrom({ sourceMatchUpId, matchUp: match })) return;
+    seen.add(match.matchUpId);
+    match = indexed(view, match.winnerMatchUpId);
+  }
+  if (
+    !match?.winningSide ||
+    !SINGLE_EXITS.has(match.matchUpStatus) ||
+    match.sideExitProvenance?.[3 - match.winningSide]?.sourceMatchUpId !== sourceMatchUpId ||
+    entered(match)
+  )
+    return;
+  return enteredFrom(view, indexed(view, match.winnerMatchUpId));
 }
 
 /**

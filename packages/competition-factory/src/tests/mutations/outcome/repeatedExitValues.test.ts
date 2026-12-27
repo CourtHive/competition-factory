@@ -69,9 +69,9 @@ function repeat(status: typeof WALKOVER | typeof DEFAULTED | typeof RETIRED) {
   });
 }
 
-function compare(call: RecordedCall, native: boolean) {
+function compare(call: RecordedCall) {
   const recorder = vi.spyOn(recording, 'recordWholeCall');
-  if (native) recorder.mockReturnValue(undefined);
+  recorder.mockReturnValue(undefined);
   const writer = vi.spyOn(stateWriter, 'setMatchUpState');
   const route = vi.spyOn(direction, 'planDirection');
   const reference = playCall(call);
@@ -79,7 +79,7 @@ function compare(call: RecordedCall, native: boolean) {
   {
     writer.mockClear();
     const actual = playCall(call);
-    if (native) expect(writer).not.toHaveBeenCalled();
+    expect(writer).not.toHaveBeenCalled();
     expectReturnParity(actual, reference);
     expect(actual.arrayStack).toBe(reference.arrayStack);
     expect(actual.record).toBe(reference.record);
@@ -91,23 +91,31 @@ function compare(call: RecordedCall, native: boolean) {
       ([request, , name]) => name === 'apply-values' && request.matchUpId === call.params.matchUpId,
     ),
   ).toBe(true);
-  expect(recorder.mock.calls.length === 0).toBe(native);
+  expect(recorder).not.toHaveBeenCalled();
   return reference;
 }
 
 it.each([WALKOVER, DEFAULTED, RETIRED] as const)('repeats %s under a played-on winner', (status) => {
-  compare(repeat(status), true);
+  compare(repeat(status));
 });
 
-it('records a repeat when the loser carries a different label', () => {
+it('refreshes only the repeated loser’s receipt when two walkovers meet', () => {
   const call = repeat(WALKOVER);
   const matches = call.prepared.events![0].drawDefinitions![0].structures!.flatMap((s) => matchUpsOf(s) ?? []);
   const carry = matches
     .flatMap((m) => Object.values(m.sideExitProvenance ?? {}))
     .find((e) => e.sourceMatchUpId === call.params.matchUpId && e.matchUpStatus === WALKOVER);
   expect(carry).toBeDefined();
+  const landing = matches.find((m) => Object.values(m.sideExitProvenance ?? {}).includes(carry!))!;
+  expect(landing.matchUpStatus).toBe(DOUBLE_WALKOVER);
+  const receipts = structuredClone(landing.sideExitProvenance);
+  expect(Object.keys(receipts!)).toHaveLength(2);
   carry!.matchUpStatus = DEFAULTED;
-  compare(call, false);
+  compare(call);
+  const after = stored(landing.matchUpId);
+  expect(after.sideExitProvenance).toStrictEqual(receipts);
+  expect(after.matchUpStatus).toBe(DOUBLE_WALKOVER);
+  expect(after.drawPositions).toStrictEqual(landing.drawPositions);
 });
 
 it('rescores the retirement beneath the played-on winner', () => {
@@ -121,7 +129,7 @@ it('rescores the retirement beneath the played-on winner', () => {
       sets: [{ side1Score: 6, side2Score: 2 }],
     },
   };
-  compare(call, true);
+  compare(call);
 });
 
 /**
@@ -182,7 +190,7 @@ function byeHeldRepeat() {
 }
 
 it('repeats the carry through a BYE into the later convergence', () => {
-  compare(byeHeldRepeat(), true);
+  compare(byeHeldRepeat());
 });
 
 it('repairs only the stale carry on the intervening BYE when the standing label matches', () => {
@@ -195,7 +203,7 @@ it('repairs only the stale carry on the intervening BYE when the standing label 
   expect(held.matchUpStatus).toBe(WALKOVER);
   held.matchUpStatus = DEFAULTED;
   held.previousMatchUpStatus = DEFAULTED;
-  const reference = compare(call, true);
+  const reference = compare(call);
   const after = JSON.parse(reference.record) as typeof call.prepared;
   const repaired = after
     .events![0].drawDefinitions![0].structures!.flatMap((s) => matchUpsOf(s) ?? [])
@@ -213,7 +221,7 @@ it('repeating the unscored East walkover leaves the score absent', () => {
       .find((m) => m.matchUpId === call.params.matchUpId)!;
   expect(source(call.prepared).matchUpStatus).toBe(WALKOVER);
   expect(Object.hasOwn(source(call.prepared), 'score')).toBe(false);
-  const reference = compare(call, true);
+  const reference = compare(call);
   expect(Object.hasOwn(source(JSON.parse(reference.record)), 'score')).toBe(false);
   assertResultNotices({ ...reference, recordBefore: JSON.stringify(call.prepared) });
 });
@@ -235,7 +243,7 @@ it.each(['JSON null', 'own undefined', 'absent'] as const)(
     const kept = structuredClone(provenance[second]);
     if (slot === 'absent') delete provenance[first];
     else Object.assign(provenance, { [first]: slot === 'JSON null' ? null : undefined });
-    const reference = compare(call, true);
+    const reference = compare(call);
     assertResultNotices({ ...reference, recordBefore: JSON.stringify(call.prepared) });
     expect(reference.notices).toHaveLength(2);
     const after = JSON.parse(reference.record) as typeof call.prepared;

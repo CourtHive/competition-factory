@@ -29,6 +29,7 @@ import {
   claimEdges,
   crossStructurePosition,
   claimAssignment,
+  closedLoss,
   holdsPosition,
   receive,
   winnerClaimEdge,
@@ -538,9 +539,13 @@ export function deciderSettleOps(
   write: MatchUpWrite,
   direction?: DirectionPlan,
 ): OutcomeOp[] {
-  const seats = route === 'winner' ? deciderSeats(view, write, direction) : undefined;
-  if (!seats || seats.decider.matchUpStatus === view.targets.winner?.matchUpStatus) return [];
-  const { matchUpId, matchUpStatus } = seats.decider;
+  // A changed final exchanges the two seats in place. The losing
+  // finalist's prior losses decide whether a new match is needed.
+  const swap = route === 'swap' && !view.isTeam && !view.line && view.targets.swap?.relabels;
+  if (!swap && route !== 'winner') return [];
+  const decider = swap ? direction?.decider : deciderSeats(view, write, direction)?.decider;
+  if (!decider || decider.matchUpStatus === view.targets.winner?.matchUpStatus) return [];
+  const { matchUpId, matchUpStatus } = decider;
   return [
     {
       op: 'setMatchUpResult',
@@ -621,11 +626,17 @@ const awardDraws = new Set<string | undefined>([PLAYOFF, FEED_IN_CHAMPIONSHIP_TO
 /** Only the loser carrying an exit into another exit takes a reason with them.
  * A double exit sends nobody and a rematch is decided by loss counts. */
 function placementRequest({ view, request, direction }: PlanArgs) {
-  if (!request.statusReasons?.input.submitted?.sideStatusCodes) return request;
+  // A format submitted with a double exit belongs to the source alone.
   if (
-    !view.targets.loserMatchUpId &&
-    (view.targets.winnerLink || view.isTeam || view.line || !isDoubleExit(request.matchUpStatus))
+    !view.isTeam &&
+    !view.line &&
+    isDoubleExit(request.matchUpStatus) &&
+    !request.statusReasons?.input.submitted &&
+    request.matchUpFormat
   )
+    return { ...request, matchUpFormat: undefined };
+  if (!request.statusReasons?.input.submitted?.sideStatusCodes) return request;
+  if (!view.targets.loserMatchUpId && (view.isTeam || view.line || !isDoubleExit(request.matchUpStatus)))
     return request;
   if (!isDoubleExit(request.matchUpStatus) && !SINGLE_EXITS.has(request.matchUpStatus)) return request;
   if (!plansSubmittedReasons(request, view, direction)) return request;
@@ -814,6 +825,23 @@ function firstFeeds(args: PlanArgs, draw: ClaimDraw): Feed[] | undefined {
   )
     return undefined;
   if (!entrant.arrives && !entrant.bye) return undefined;
+  // A hand-placed BYE closes the seat even if the other arm later
+  // supplies an exit. Only the winning path remains to be placed.
+  const offered = claimAssignment(draw, dest, position);
+  if (!view.isTeam && offered?.bye && !offered.byeFromPropagation && !offered.participantId) {
+    const opposite = dest.drawPositions?.find((p) => p && p !== position);
+    if (!opposite || !claimAssignment(draw, dest, opposite)?.byeFromPropagation) return feeds;
+    if (!entrant.arrives || entrant.exit) return;
+    feeds.push({
+      feeder: source,
+      match: dest,
+      linked: true,
+      position: opposite,
+      claim: { kind: 'entrant', participantId: loser.participantId },
+      previous: status,
+    });
+    return feeds;
+  }
   const claim: Claim = entrant.arrives ? loserClaim(status, loser.participantId, request.flags) : { kind: 'bye' };
   if ((entrant.converged || (!view.isTeam && dest.matchUpStatus === BYE)) && claim.kind === 'exit')
     claim.reason = submittedExitReason(request, write);
@@ -1345,7 +1373,8 @@ function outgoing(projection: Projection, receiver: Receiver, double: boolean): 
   const edges = winnerClaimEdge(draw, feeder);
   if (!edges) return undefined;
   const { loserMatchUp, loserTargetDrawPosition } = edges.targetMatchUps;
-  if (loserMatchUp?.matchUpId !== feeder.loserMatchUpId) return undefined;
+  if (loserMatchUp?.matchUpId !== feeder.loserMatchUpId && !(!loserMatchUp && closedLoss(draw, feeder)))
+    return undefined;
   if (feedsDecider(feeder) && result.onward?.kind === 'entrant')
     return loneFinalist(receiver, edges, projection.view.draw.propagatesByeOnDoubleExit);
   const feeds = winnerFeeds(projection, receiver, edges, double);
@@ -1415,7 +1444,7 @@ function intactFeeds(
       if (!m.roundNumber || hasPositionalReceipts(m)) return false;
       if (!m.matchUpStatus)
         return holdsOddRound && !visited.has(m.matchUpId) && !m.winningSide && !m.sideExitProvenance;
-      // An unplayed match in an independent structure supplies no winner.
+      // An unplayed match away from the path supplies no winner.
       // Its missing pointer is neither followed nor filled in by this plan.
       const targets = inferred?.get(m.matchUpId) ?? m;
       if (local && (targets.loserMatchUpId || (targets.winnerMatchUpId && !local.has(targets.winnerMatchUpId))))
@@ -1430,7 +1459,7 @@ function intactFeeds(
         return true;
       if (
         !targets.winnerMatchUpId &&
-        (touched || m.matchUpStatus !== TO_BE_PLAYED) &&
+        (visited.has(m.matchUpId) || m.matchUpStatus !== TO_BE_PLAYED) &&
         winnerFeedWidth(sizes.get(m.roundNumber) ?? 0, sizes.get(m.roundNumber + 1) ?? 0)
       )
         return false;
@@ -1864,7 +1893,13 @@ function prepareReceiver(projection: Projection, feed: Feed) {
   const champion =
     claim.kind === 'entrant' && feedsDecider(feed.feeder) && !projection.view.draw.propagatesByeOnDoubleExit;
   let release: OutcomeOp[] | undefined;
-  if (feed.linked && position && (closing || champion) && claimAssignment(projection.draw, match, position)?.bye) {
+  const paired = feed.linked && claim.kind === 'entrant' && !projection.view.isTeam && match.sides?.every((s) => s.bye);
+  if (
+    feed.linked &&
+    position &&
+    (closing || champion || paired) &&
+    claimAssignment(projection.draw, match, position)?.bye
+  ) {
     release = releaseLinkedBye(projection, match, position);
     if (!release) return false;
   } else {
@@ -2034,10 +2069,14 @@ export function clearedLoserByes(args: PlanArgs, before: OutcomeView) {
   const draw = { drawDefinition, inContextDrawMatchUps: view.inContextDrawMatchUps };
   const feeds = pendingLoserByes(draw, view, before);
   if (!feeds) return;
-  // A cleared winner can leave just one carried exit. There is no
-  // replacement BYE unless that exit comes directly from a double exit.
+  // Clearing either a winner or a double exit can leave just one
+  // carried loss. A real player still occupies that side. Only a
+  // remaining double exit can owe the next link a replacement BYE.
   if (!feeds.length)
-    return before.existing.winningSide && !before.isTeam && !before.line && args.request.matchUpStatus === TO_BE_PLAYED
+    return (before.existing.winningSide || isDoubleExit(before.existing.matchUpStatus)) &&
+      !before.isTeam &&
+      !before.line &&
+      args.request.matchUpStatus === TO_BE_PLAYED
       ? []
       : undefined;
   return projectArrivals(args, draw, feeds, args.request.flags.propagateExitStatus, before);

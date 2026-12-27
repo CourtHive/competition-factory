@@ -10,7 +10,7 @@ import { PREDICTED_CALL, predictSettleWork, type SettleSite } from './settleWork
 import { APPLY_VALUES, CLEAR_SCORE, REMOVE_DIRECTED } from './plan/planShared';
 import { topLevelStructureId } from '@Mutate/notifications/drawNotifications';
 import { createWorkingView, type WorkingView } from './overlay';
-import { heldByEnteredResult } from './plan/heldByEnteredResult';
+import { heldByEnteredResult, heldByWithdrawnAward } from './plan/heldByEnteredResult';
 import { reservePendingSeat } from './plan/restoredReservation';
 import { getCapturedClock } from '@Global/state/globalState';
 import { freshByeCarry, planDirection } from './direction';
@@ -23,12 +23,17 @@ import { exitCarriedFrom } from '@Helpers/drawTopology/sideExitProvenance';
 import { lineValidToScore } from './plan/teamPlan';
 import { withCapturedClock } from '@Tools/clock';
 import { buildOutcomeView } from './view';
+import { positionAssignmentsOf } from '@Helpers/drawTopology/structureMembers';
 import { chooseRoute } from './route';
 import { planOutcome } from './plan';
 import { planWrite } from './write';
 
 // constants and types
-import { MISSING_ASSIGNMENTS, RESULTS_DOWNSTREAM } from '@Constants/errorConditionConstants';
+import {
+  EXISTING_PARTICIPANT_DRAW_POSITION_ASSIGNMENT,
+  MISSING_ASSIGNMENTS,
+  RESULTS_DOWNSTREAM,
+} from '@Constants/errorConditionConstants';
 import { COMPLETED, DEFAULTED, TO_BE_PLAYED, WALKOVER } from '@Constants/matchUpStatusConstants';
 import type { ResultType } from '@Types/factoryTypes';
 import type { OutcomeOp } from './ops';
@@ -101,7 +106,7 @@ function planCall(args: BuildViewArgs, view: OutcomeView, composing?: Pick<PlanA
   const effective = inherited ? { ...planned, matchUpStatus: plan.matchUpStatus } : planned;
   if (inherited) view = buildOutcomeView({ ...args, request: effective });
   const direction = route ? planDirection(effective, view, route) : undefined;
-  const conflict = carriedFeederRefusal(effective, view, route, direction?.loser);
+  const conflict = conflictingArrival(args, view, route, effective, plan, direction);
   if (conflict) return { refused: conflict };
   // Two exits converging in the next round must replace the standing single
   // exit. Check that receiver's stored keys before asking for any writes.
@@ -142,7 +147,7 @@ function planCall(args: BuildViewArgs, view: OutcomeView, composing?: Pick<PlanA
           refusedBeforeRecording =
             changedReceiptRefusal(args, view, direction, plan) ?? heldTeamMatchRefusal(args, view);
           if (refusedBeforeRecording) return;
-          return recordWholeCall(args, (refusal) => (refusedOnCopy = refusal));
+          return args.writeOnCopy && recordWholeCall(args, (refusal) => (refusedOnCopy = refusal));
         },
     dual,
     request: effective,
@@ -172,6 +177,48 @@ function planCall(args: BuildViewArgs, view: OutcomeView, composing?: Pick<PlanA
   // Keep an exact phase program when available. Other native plans can use one
   // captured instant, just as they do inside an engine call.
   return { outcome, phases: phases && replayableEffectScope(args, phases) ? phases : undefined, route, refusedOnCopy };
+}
+
+function conflictingArrival(
+  args: BuildViewArgs,
+  view: OutcomeView,
+  route: Route | undefined,
+  effective: OutcomeRequest,
+  plan: ReturnType<typeof planWrite>,
+  direction: ReturnType<typeof planDirection>,
+): ResultType | undefined {
+  if (route === 'swap' && plan) {
+    const blocker = heldByWithdrawnAward({ ...effective, matchUpStatus: plan.matchUpStatus }, view);
+    if (blocker) return toResult(heldTeams(effective, view, blocker), args);
+  }
+  if (route === 'winner' && duplicateLoss(view, direction?.loser))
+    return { error: EXISTING_PARTICIPANT_DRAW_POSITION_ASSIGNMENT };
+  return carriedFeederRefusal(effective, view, route, direction?.loser);
+}
+
+// A contradictory position change can leave the replacement loser
+// occupying a different seat. Refuse before taking back either advance.
+function duplicateLoss(view: OutcomeView, loser?: { arrives?: boolean; participantId?: string }) {
+  const { targets, existing } = view;
+  if (
+    view.isTeam ||
+    view.line ||
+    !existing.winningSide ||
+    !loser?.arrives ||
+    !loser.participantId ||
+    !targets.loserStructureId ||
+    !targets.loserTargetDrawPosition ||
+    targets.loserStructureId === targets.source.structureId ||
+    targets.winnerMatchUpId === targets.loserMatchUpId
+  )
+    return false;
+  const previous = targets.sideParticipantIds[existing.winningSide === 1 ? 2 : 1];
+  if (!previous || previous === loser.participantId || previous !== targets.loserTargetSeat?.participantId)
+    return false;
+  const target = view.drawDefinition?.structures?.find((s) => s.structureId === targets.loserStructureId);
+  return positionAssignmentsOf(target)?.some(
+    (a) => a.drawPosition !== targets.loserTargetDrawPosition && a.participantId === loser.participantId,
+  );
 }
 
 // A correction may need both complete decisions, including the first
@@ -532,7 +579,8 @@ function settleSites(args: BuildViewArgs, view: OutcomeView, working: WorkingVie
     propagateExitStatus: args.request.flags.propagateExitStatus,
     // In a pre-feed round neither route sends a participant until advancement is chosen.
     loserLinked: !!view.targets.loserLink && (view.isTeam || !!view.line || !view.targets.luckyPreFeed),
-    loserSeatStandsAsBye: !!view.targets.loserTargetSeat?.bye && !!view.targets.loserTargetSeat?.byeFromPropagation,
+    loserSeatStandsAsBye:
+      !!view.targets.loserTargetSeat?.bye && (!view.isTeam || !!view.targets.loserTargetSeat.byeFromPropagation),
     // doubleExitAdvancement stops in a lucky-based draw or a group. A line's targets belong
     // to its dual, and a final without a winner target has nowhere to produce an exit.
     contained:

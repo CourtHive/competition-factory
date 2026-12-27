@@ -72,14 +72,11 @@ export function plansSubmittedReasons(request: OutcomeRequest, view: OutcomeView
     existing.scoreHasValue
   )
     return false;
-  // A BYE relaying another side's exit can bring two earlier reasons together.
-  // That requires both input receipts, not the source's submitted codes.
+  // A reason already waiting beyond an empty BYE belongs to its
+  // own receipt. Only an exit on the BYE itself needs a second relay.
   if (isDoubleExit(request.matchUpStatus)) {
     const target = indexed(view, view.targets.loserMatchUpId);
-    if (target?.matchUpStatus === BYE) {
-      const next = indexed(view, target.winnerMatchUpId);
-      if (target.sideExitProvenance || next?.sideStatusCodes) return false;
-    }
+    if (target?.matchUpStatus === BYE && target.sideExitProvenance) return false;
   }
   // Both finalists go to one receiver. Its need for a rematch is decided by their loss counts.
   if (direction?.decider || isDoubleExit(request.matchUpStatus) || !propagatesSingleExit(request)) return true;

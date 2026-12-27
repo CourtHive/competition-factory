@@ -1,3 +1,4 @@
+import { usePreviousExitWriter } from '@Tests/testHarness/outcome/previousExitWriter';
 import * as stateWriter from '@Mutate/matchUps/matchUpStatus/setMatchUpState';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { storedRecord } from '@Tests/testHarness/outcome/objectGraph';
@@ -155,7 +156,10 @@ function playThroughSix() {
 
 describe.each([false, true])('Curtis consolation, force previous writer %s', (previous) => {
   beforeEach(() => {
-    if (previous) vi.spyOn(decision, 'decideOutcomeV2').mockReturnValue({});
+    if (previous) {
+      usePreviousExitWriter();
+      vi.spyOn(decision, 'decideOutcomeV2').mockReturnValue({});
+    }
   });
 
   describe.each([false, true])('propagate exits %s', (propagate) => {

@@ -1206,6 +1206,7 @@ function swapFeedEligibility({
   event?: Event;
 }): boolean | { feederId: string; eligibleAfter: boolean } {
   const flippedRoundNumber = inContextMatchUp.roundNumber ?? 0;
+  let directLoss = false;
   if (loserTargetLink?.linkCondition === FIRST_MATCHUP) {
     const before = teamLevelMatchUps(
       inContextDrawMatchUps.filter(
@@ -1217,7 +1218,10 @@ function swapFeedEligibility({
     const oldLoserId = inContextMatchUp.sides?.find((side) => side.drawPosition === positionB)?.participantId;
     const { structure: target } = findStructure({ drawDefinition, structureId: loserTargetLink.target?.structureId });
     const oldLoserSeated = !!oldLoserId && !!positionAssignmentsOf(target)?.some((a) => a.participantId === oldLoserId);
-    if (eligibleNew !== oldLoserSeated) return false;
+    if (eligibleNew !== oldLoserSeated) {
+      if (eligibleNew || inContextMatchUp.tieMatchUps || inContextMatchUp.collectionId) return false;
+      directLoss = true;
+    }
   }
   const changes = relabelledPathFeedChanges({
     existingWinnerDrawPosition: positionA,
@@ -1232,6 +1236,7 @@ function swapFeedEligibility({
     matchUp,
     event,
   });
+  if (directLoss) return changes.length ? false : { feederId: inContextMatchUp.matchUpId, eligibleAfter: false };
   if (changes.length !== 1) return !changes.length;
   const [{ feed, eligibleAfter }] = changes;
   return { feederId: feed.inContextMatchUp.matchUpId, eligibleAfter };

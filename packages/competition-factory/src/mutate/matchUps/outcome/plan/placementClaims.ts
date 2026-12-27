@@ -1,3 +1,4 @@
+import { getTargetMatchUp } from '@Query/matchUps/getTargetMatchUp';
 import { feederReceiptKey, sideOfWinnerFeederKey } from '@Helpers/drawTopology/feederReceipts';
 import { collapseDoubleExitStatus } from '@Mutate/matchUps/matchUpStatus/sideExitProvenance';
 import { isPropagatedExit, isRecordedHere } from '@Helpers/drawTopology/sideExitProvenance';
@@ -66,6 +67,29 @@ export type ClaimDraw = { drawDefinition: DrawDefinition; inContextDrawMatchUps:
 
 export function claimEdges(draw: ClaimDraw, matchUp: HydratedMatchUp) {
   return positionTargets({ ...draw, matchUpId: matchUp.matchUpId, inContextMatchUp: matchUp, asReferences: true });
+}
+
+// A manually closed seat no longer receives its link. The stored
+// edge still names the match, so prove which assignment disabled it.
+export function closedLoss(draw: ClaimDraw, feeder: HydratedMatchUp) {
+  if (!feeder.loserMatchUpId || feeder.tieMatchUps || feeder.collectionId) return false;
+  const targetLink = claimEdges(draw, feeder).targetLinks?.loserTargetLink;
+  const target = draw.inContextDrawMatchUps.find((m) => m.matchUpId === feeder.loserMatchUpId);
+  if (!target || !targetLink || targetLink.target.structureId !== target.structureId) return false;
+  const sourceRoundMatchUpCount = draw.inContextDrawMatchUps.filter(
+    (m) => m.structureId === feeder.structureId && !m.collectionId && m.roundNumber === feeder.roundNumber,
+  ).length;
+  const { disabledDrawPosition } = getTargetMatchUp({
+    ...draw,
+    sourceRoundMatchUpCount,
+    targetLink,
+    sourceRoundPosition: feeder.roundPosition,
+  });
+  return (
+    !!disabledDrawPosition &&
+    !!target.drawPositions?.includes(disabledDrawPosition) &&
+    !!claimAssignment(draw, target, disabledDrawPosition)?.bye
+  );
 }
 
 /** Resolve the assignment in the owning structure separately from the side exposed by a match. */
