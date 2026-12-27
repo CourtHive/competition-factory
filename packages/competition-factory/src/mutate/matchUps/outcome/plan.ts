@@ -1495,7 +1495,7 @@ function recordedWhole(args: PlanArgs, plan: OutcomePlan): OutcomePlan {
     }
   }
   const refresh = newlyCarriedLoss(args) ?? changedCarriedExit(args);
-  const carry = refresh && replaceHeldCarry(args, refresh);
+  const carry = refresh && replaceHeldCarry(args, refresh, args.route === APPLY_VALUES ? 'local' : 'direction');
   if (carry) return carry;
   const replaced =
     replacedResult(args) ??

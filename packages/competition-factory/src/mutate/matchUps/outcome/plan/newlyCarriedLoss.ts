@@ -1,4 +1,11 @@
-import { bareResultRequest, propagatesSingleExit, reentersWinner } from './planShared';
+import {
+  SINGLE_EXITS,
+  bareResultRequest,
+  propagatesSingleExit,
+  reentersWinner,
+  relabelsWhereWinnerStands,
+} from './planShared';
+import { exitCarriedFrom } from '@Helpers/drawTopology/sideExitProvenance';
 import { refreshWinnerReceipts } from './directionOps';
 
 // constants and types
@@ -9,11 +16,18 @@ import type { PlanArgs } from '../types';
  * same seats, but the loser can no longer play the linked match. */
 export function newlyCarriedLoss(args: PlanArgs) {
   const { request, view, route, write } = args;
-  if (view.isTeam || view.matchUpTieId || !reentersWinner(view, route, write)) return;
+  // only where the winner has played on: the winner's path stays, the loser's exit goes on
+  const playedOn = view.isTeam && relabelsWhereWinnerStands(view, route, write);
+  if (view.matchUpTieId || !(playedOn || (!view.isTeam && reentersWinner(view, route, write)))) return;
   if (view.group || view.draw.tallied || view.draw.winRatio || !view.draw.storesEdges) return;
-  if (view.existing.matchUpStatus !== COMPLETED || view.existing.hasSideExitProvenance || view.existing.carriedExit)
-    return;
+  const { matchUpStatus, hasSideExitProvenance, carriedExit } = view.existing;
+  // A team's exit entered before without being carried on is carried on now.
+  const uncarried = view.isTeam && SINGLE_EXITS.has(matchUpStatus) && !carriesFrom(args);
+  if ((matchUpStatus !== COMPLETED && !uncarried) || hasSideExitProvenance || carriedExit) return;
   if (!view.targets.loserTargetSeat?.participantId || !propagatesSingleExit(request) || !bareResultRequest(request))
     return;
   return refreshWinnerReceipts(args);
 }
+
+const carriesFrom = ({ view, request }: PlanArgs) =>
+  !!view.inContextDrawMatchUps?.some((matchUp) => exitCarriedFrom({ sourceMatchUpId: request.matchUpId, matchUp }));
