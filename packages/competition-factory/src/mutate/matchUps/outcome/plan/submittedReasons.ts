@@ -83,17 +83,28 @@ function carriedReasons(matchUp: HydratedMatchUp, before: HydratedMatchUp | unde
   for (const side of SIDES) {
     if (matchUp.winningSide === side) continue;
     const receipt = matchUp.sideExitProvenance?.[side];
+    let reason: string | undefined;
+    if (carriedExitStatus(receipt))
+      reason = isDoubleExit(receipt?.previousMatchUpStatus)
+        ? producedReason(before, side)
+        : reasonAtSource(view, receipt);
     // a reason entered on the match itself, for an exit nothing carried there
-    const entered = !receipt && !before?.sideExitProvenance?.[side] ? matchUp.sideStatusCodes?.[side] : undefined;
-    const reason = carriedExitStatus(receipt) ? reasonAtSource(view, receipt) : entered;
+    else if (!receipt && !before?.sideExitProvenance?.[side]) reason = matchUp.sideStatusCodes?.[side];
     if (reason) reasons[side] = reason;
   }
   return reasons;
 }
 
 /**
- * The reason where the exit was entered: a player can carry it on past a BYE, and out of a match it lost for them. A
- * double exit sends nobody on: what it produces is no player's exit and has no reason.
+ * What a double exit produced is no player's exit and has no reason of its own. One already on that side stays while an
+ * exit still stands there.
+ */
+function producedReason(before: HydratedMatchUp | undefined, side: 1 | 2): string | undefined {
+  return carriedExitStatus(before?.sideExitProvenance?.[side]) ? before?.sideStatusCodes?.[side] : undefined;
+}
+
+/**
+ * The reason where the exit was entered: a player can carry it on past a BYE, and out of a match it lost for them.
  */
 function reasonAtSource(view: OutcomeView, receipt?: SideExitProvenanceEntry): string | undefined {
   const passed = new Set<string>();

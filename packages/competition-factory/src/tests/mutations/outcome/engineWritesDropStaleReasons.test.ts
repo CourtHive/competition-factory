@@ -532,9 +532,10 @@ describe('a re-sort under the winner keeps the reason on the side that exited', 
  * A double exit loses one side's exit when that side's position is removed or its source is cleared, and a produced
  * exit is relabelled when the exit opposite it is withdrawn. The matchUp is still an exit, so the stamp keeps its
  * reasons for the write that settles it, and these are the writes that settle it. The withdrawn side's reason goes: a
- * `DOUBLE_WALKOVER` reduced to a `WALKOVER` keeps only the reason of the side that still exited. A walkover that a
- * double exit produced sent no player on: it holds no reason. Each row was found by the reason-bearing random sweep and
- * shrunk to the steps that still left the reason, or that reach the reduction.
+ * `DOUBLE_WALKOVER` reduced to a `WALKOVER` keeps only the reason of the side that still exited. A produced exit left
+ * pending, with no winner until its opponent arrives, keeps the reason of the exit its provenance still holds and no
+ * other. Each row was found by the reason-bearing random sweep and shrunk to the steps that still left the reason; the
+ * two pending rows that keep one were shrunk to the steps that reach the reduction.
  */
 const walkover = (winningSide: 1 | 2) => ({
   matchUpStatus: WALKOVER,
@@ -549,7 +550,7 @@ const defaulted = (winningSide: 1 | 2) => ({
 const doubleDefault = { matchUpStatus: DOUBLE_DEFAULT, sideStatusCodes: { 1: 'DM', 2: 'DM' } };
 const REDUCTION_ROWS: [string, Row][] = [
   [
-    'a double walkover reduced to the pending walkover a double exit produced holds no reason',
+    "a double walkover reduced to a pending walkover when one exit's source is cleared keeps the standing exit's reason",
     {
       drawType: MODIFIED_FEED_IN_CHAMPIONSHIP,
       drawSize: 16,
@@ -565,10 +566,11 @@ const REDUCTION_ROWS: [string, Row][] = [
         { at: 'Main|2|1', outcome: { matchUpStatus: TO_BE_PLAYED, score: blank }, planned: true },
       ],
       then: ['Consolation|2|4', WALKOVER],
+      kept: { 2: 'W1' },
     },
   ],
   [
-    'a double exit reduced by the explicit clear to the walkover a double exit produced holds no reason',
+    "a double exit reduced to a pending walkover by the explicit clear keeps the standing exit's reason",
     {
       drawType: OLYMPIC,
       drawSize: 8,
@@ -588,6 +590,7 @@ const REDUCTION_ROWS: [string, Row][] = [
         },
       ],
       then: ['West|2|1', WALKOVER],
+      kept: { 2: 'DM' },
     },
   ],
   [
