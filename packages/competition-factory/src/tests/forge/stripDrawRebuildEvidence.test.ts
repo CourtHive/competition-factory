@@ -12,6 +12,7 @@ it('masks provenance and writer clocks independently across nested structures, r
     sideExitProvenance: { 1: { sourceMatchUpId: 'source' } },
     schedule: { scoredTime: stamp, scheduledTime: '11:00', official: 'ref' },
     timeItems: [{ createdAt: stamp, itemDate: stamp, itemType: 'SCHEDULE.ASSIGNMENT.OFFICIAL', itemValue: 'ref' }],
+    // a record written before 8.0.0: a call refuses `matchUpStatusCodes`, send `sideStatusCodes` or `matchUpStatusCode`
     matchUpStatusCodes: [{ sideNumber: 1, previousMatchUpStatus: 'WALKOVER', code: 'illness' }, 'reason'],
     extensions: [{ name: 'vendor', createdAt: stamp, value: { updatedAt: 'provider metadata' } }],
   };
@@ -49,6 +50,7 @@ it('masks provenance and writer clocks independently across nested structures, r
     schedule: { scheduledTime: '11:00', official: 'ref' },
     timeItems: [{ itemType: 'SCHEDULE.ASSIGNMENT.OFFICIAL', itemValue: 'ref' }],
     extensions: [{ name: 'vendor', value: { updatedAt: 'provider metadata' } }],
+    // a record written before 8.0.0: a call refuses `matchUpStatusCodes`, send `sideStatusCodes` or `matchUpStatusCode`
     matchUpStatusCodes: [{ sideNumber: 1, code: 'illness' }, 'reason'],
   });
   expect(positionAssignmentsOf(inner)).toEqual([{ drawPosition: 1, bye: true }]);

@@ -73,6 +73,7 @@ it('stamps per-side provenance on a matchUp fed by a double exit, attributed to 
 it('does NOT derive provenance from the legacy array — the fallback is removed', () => {
   const legacyOnly: any = {
     matchUpId: 'm1',
+    // a record written before 8.0.0: a call refuses `matchUpStatusCodes`, send `sideStatusCodes` or `matchUpStatusCode`
     matchUpStatusCodes: [
       { matchUpStatus: WALKOVER, previousMatchUpStatus: DOUBLE_WALKOVER, sideNumber: 1 },
       { matchUpStatus: DEFAULTED, previousMatchUpStatus: DOUBLE_DEFAULT, sideNumber: 2 },
@@ -87,6 +88,7 @@ it('does NOT derive provenance from the legacy array — the fallback is removed
 it('ignores the policy and wrapped element shapes, which are not provenance', () => {
   const notProvenance: any = {
     matchUpId: 'm2',
+    // a record written before 8.0.0: a call refuses `matchUpStatusCodes`, send `sideStatusCodes` or `matchUpStatusCode`
     matchUpStatusCodes: [{ matchUpStatusCode: 'OA', label: 'Abandoned match' }, { code: 'WO' }, 'WO', ''],
   };
   expect(getSideExitProvenance({ matchUp: notProvenance })).toBeUndefined();
@@ -97,6 +99,7 @@ it('reads the native field, and the legacy array beside it changes nothing', () 
   const both: any = {
     matchUpId: 'm3',
     sideExitProvenance: { 1: { previousMatchUpStatus: DOUBLE_DEFAULT, sourceMatchUpId: 'native-source' } },
+    // a record written before 8.0.0: a call refuses `matchUpStatusCodes`, send `sideStatusCodes` or `matchUpStatusCode`
     matchUpStatusCodes: [{ matchUpStatus: WALKOVER, previousMatchUpStatus: DOUBLE_WALKOVER, sideNumber: 1 }],
   };
   const provenance: any = getSideExitProvenance({ matchUp: both });

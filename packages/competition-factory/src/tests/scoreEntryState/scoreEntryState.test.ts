@@ -425,6 +425,7 @@ describe('hydrateScoreEntryState', () => {
 
     // The positional fallback, for records written before `sideStatusCodes` existed.
     expect(
+      // a record written before 8.0.0: a call refuses `matchUpStatusCodes`, send `sideStatusCodes` or `matchUpStatusCode`
       hydrateScoreEntryState({ matchUpStatus: WALKOVER, winningSide: 1, matchUpStatusCodes: ['W1'] }).reasonCode,
     ).toBe('W1');
   });
