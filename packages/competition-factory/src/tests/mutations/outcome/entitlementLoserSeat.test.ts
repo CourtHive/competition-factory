@@ -160,8 +160,10 @@ it.each([TO_BE_PLAYED, DOUBLE_DEFAULT])(
     const draw = storedRecord().events![0].drawDefinitions![0];
     const destination = draw.structures!.find((s) => s.structureName === 'Consolation')!;
     const vacated = positionAssignmentsOf(destination)!.find((s) => s.drawPosition === 1)!;
-    expect(Object.hasOwn(vacated, 'participantId')).toBe(false);
-    if (matchUpStatus === DOUBLE_DEFAULT) expect(vacated.bye).toBe(true);
+    if (matchUpStatus === DOUBLE_DEFAULT) {
+      expect(vacated.bye).toBe(true);
+      expect(vacated.participantId).toBeUndefined();
+    } else expect(Object.hasOwn(vacated, 'participantId')).toBe(false);
   },
 );
 

@@ -1,5 +1,5 @@
 import { firstClassOrExtension } from '@Helpers/extensions/firstClassOrExtension';
-import { matchUpsOf, structuresOf } from '@Helpers/drawTopology/structureMembers';
+import { matchUpsOf, positionAssignmentsOf, structuresOf } from '@Helpers/drawTopology/structureMembers';
 import { storedRecord } from '@Tests/testHarness/outcome/objectGraph';
 import { defined } from '@Tests/helpers/defined';
 import { isDeepStrictEqual } from 'node:util';
@@ -75,6 +75,22 @@ export function snapshot(withoutSeats = false) {
     }
   }
   return { record, entities };
+}
+
+// A first placement and a correction can store an empty BYE differently.
+// Ignore only an undefined participantId at this specific propagated position.
+export function expectConsolationBye(fresh: ReturnType<typeof snapshot>['record'], drawPosition: number) {
+  const actual = snapshot().record;
+  for (const record of [fresh, actual]) {
+    const structure = record.events?.[0].drawDefinitions?.[0].structures?.find(
+      (s) => s.structureName === 'Consolation',
+    );
+    const bye = defined(positionAssignmentsOf(structure)?.find((a) => a.drawPosition === drawPosition));
+    expect(bye).toMatchObject({ bye: true, byeFromPropagation: true });
+    expect(bye.participantId).toBeUndefined();
+    delete bye.participantId;
+  }
+  expect(actual).toStrictEqual(fresh);
 }
 
 export const frozenInstant = '2026-05-01T12:00:00.000Z';
