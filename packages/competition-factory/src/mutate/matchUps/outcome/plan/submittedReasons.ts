@@ -84,7 +84,10 @@ function carriedReasons(matchUp: HydratedMatchUp, before: HydratedMatchUp | unde
     if (matchUp.winningSide === side) continue;
     const receipt = matchUp.sideExitProvenance?.[side];
     let reason: string | undefined;
-    if (carriedExitStatus(receipt))
+    // A default or walkover entered for a waiting player is its own
+    // source, even when the other side later exits as well.
+    if (receipt?.sourceMatchUpId === matchUp.matchUpId) reason = matchUp.sideStatusCodes?.[side];
+    else if (carriedExitStatus(receipt))
       reason = isDoubleExit(receipt?.previousMatchUpStatus)
         ? producedReason(before, side)
         : reasonAtSource(view, receipt);
@@ -116,7 +119,8 @@ function reasonAtSource(view: OutcomeView, receipt?: SideExitProvenanceEntry): s
     const { winningSide, matchUpStatus, sideStatusCodes, sideExitProvenance = {} } = source;
     const carried = winningSide ? [sideExitProvenance[3 - winningSide]] : Object.values(sideExitProvenance);
     receipt = carried.find((entry) => carriedExitStatus(entry));
-    if (!receipt) return winningSide && isExit(matchUpStatus) ? sideStatusCodes?.[3 - winningSide] : undefined;
+    if (!receipt || receipt.sourceMatchUpId === source.matchUpId)
+      return winningSide && isExit(matchUpStatus) ? sideStatusCodes?.[3 - winningSide] : undefined;
   }
   return undefined;
 }
