@@ -46,7 +46,6 @@ import {
   DIRECTED_STATUSES,
   bareResultRequest,
   exitWriteIsV1s,
-  plansSubmittedReasons,
   submittedExitReason,
   cleanByeHome,
   propagatesSingleExit,
@@ -628,9 +627,7 @@ const winnerDraws = new Set<string | undefined>([
 // The two shortened feed-in draws also route convergences here.
 const awardDraws = new Set<string | undefined>([PLAYOFF, FEED_IN_CHAMPIONSHIP_TO_QF, FEED_IN_CHAMPIONSHIP_TO_R16]);
 
-/** Only the loser carrying an exit into another exit takes a reason with them.
- * A double exit sends nobody and a rematch is decided by loss counts. */
-function placementRequest({ view, request, direction }: PlanArgs) {
+function placementRequest({ view, request }: PlanArgs) {
   // A format submitted with a double exit belongs to the source alone.
   if (
     !view.isTeam &&
@@ -640,20 +637,7 @@ function placementRequest({ view, request, direction }: PlanArgs) {
     request.matchUpFormat
   )
     return { ...request, matchUpFormat: undefined };
-  if (!request.statusReasons?.input.submitted?.sideStatusCodes) return request;
-  if (!view.targets.loserMatchUpId && (view.isTeam || view.line || !isDoubleExit(request.matchUpStatus)))
-    return request;
-  if (!isDoubleExit(request.matchUpStatus) && !SINGLE_EXITS.has(request.matchUpStatus)) return request;
-  if (!plansSubmittedReasons(request, view, direction)) return request;
-  if (
-    !direction?.decider &&
-    propagatesSingleExit(request) &&
-    direction?.loser?.arrives &&
-    !direction.loser.converged &&
-    (view.isTeam || view.targets.loserMatchUpStatus !== BYE)
-  )
-    return request;
-  return { ...request, statusReasons: undefined, matchUpFormat: undefined };
+  return request;
 }
 
 /** Nothing decided yet. A dual's score is the tally of its lines, and stands while they are played. */
