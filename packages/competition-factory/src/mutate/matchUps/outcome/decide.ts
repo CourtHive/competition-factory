@@ -24,6 +24,7 @@ import { lineValidToScore } from './plan/teamPlan';
 import { withCapturedClock } from '@Tools/clock';
 import { buildOutcomeView } from './view';
 import { positionAssignmentsOf } from '@Helpers/drawTopology/structureMembers';
+import { withoutReasons, withReasons } from './plan/submittedReasons';
 import { chooseRoute } from './route';
 import { planOutcome } from './plan';
 import { planWrite } from './write';
@@ -85,6 +86,22 @@ function playedWin(request: OutcomeRequest, view: OutcomeView): OutcomeRequest {
  * the settle passes' has-work predicates. A plan that leaves a pass work abstains `settle`.
  */
 function planCall(args: BuildViewArgs, view: OutcomeView, composing?: Pick<PlanArgs, 'outerDual'>) {
+  return planWithReasons(args, view, composing) ?? planSubmitted(args, view, composing);
+}
+
+/** A call with submitted reasons, planned as the same call without them. Undefined leaves it to be planned as it is. */
+function planWithReasons(args: BuildViewArgs, view: OutcomeView, composing?: Pick<PlanArgs, 'outerDual'>) {
+  const request = withoutReasons(args.request);
+  if (!request) return undefined;
+  const call = planSubmitted({ ...args, writeOnCopy: undefined, request }, view, composing);
+  const { outcome, route } = call;
+  if (!outcome?.ops || !route || call.phases) return undefined;
+  const after = () => rebuildView(args, view, request)(outcome.ops, route)?.view;
+  const ops = withReasons({ request: args.request, ops: outcome.ops, view, after });
+  return ops && { ...call, outcome: { ...outcome, ops } };
+}
+
+function planSubmitted(args: BuildViewArgs, view: OutcomeView, composing?: Pick<PlanArgs, 'outerDual'>) {
   // v1's refusal of the call on a copy, where the recorder ran it whole and v1 refused
   let refusedOnCopy: ResultType | undefined;
   args = { ...args, clockFree: getCapturedClock() === undefined, request: playedWin(args.request, view) };

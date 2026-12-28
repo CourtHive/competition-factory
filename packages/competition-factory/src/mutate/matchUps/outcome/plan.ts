@@ -2009,8 +2009,17 @@ function enteredAfterClear(args: PlanArgs): OutcomePlan | undefined {
     flags: { ...request.flags, allowChangePropagation: false },
   });
   if (!entered?.ops) return;
-  const ops = [...cleared.ops, ...entered.ops];
+  const ops = [...cleared.ops, ...withPointsPlayed(args, entered.ops)];
   return args.settles?.(ops) ? undefined : { ops, shape: entered.shape };
+}
+
+/** The points already played stay with a status that keeps them, though the result they gave was taken back. */
+function withPointsPlayed({ request, view, write }: PlanArgs, ops: OutcomeOp[]): OutcomeOp[] {
+  const { score, scoreHasValue } = view.existing;
+  if (request.score || !score || !scoreHasValue || !write || write.resetsScore || write.omitsScore) return ops;
+  return ops.map((op) =>
+    op.op === 'setMatchUpResult' && op.matchUpId === request.matchUpId ? { ...op, resetsScore: undefined, score } : op,
+  );
 }
 
 /**
