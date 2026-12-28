@@ -597,6 +597,8 @@ const lineFlags = ({ flags }: OutcomeRequest): OutcomeRequest['flags'] => ({
   enableAutoCalc: false,
 });
 
+const ONLY_SCORE = 'only-score';
+
 /** A line can decide its dual, or withdraw a direction its earlier tally earned. */
 function dualCallFor(route: Route | undefined, args: BuildViewArgs, view: OutcomeView): DualCall | undefined {
   const line = view.line;
@@ -607,11 +609,11 @@ function dualCallFor(route: Route | undefined, args: BuildViewArgs, view: Outcom
   const decided = !!line?.projectedWinningSide || !isDoubleExit(line?.dualMatchUpStatus);
   // The last line can end level and still complete a dual that its total decides.
   // So can a line that both sides leave, where the match was opened again with its other lines played.
-  const undecided = route === REMOVE_DIRECTED || route === APPLY_VALUES || route === 'only-score';
+  const undecided = route === REMOVE_DIRECTED || route === APPLY_VALUES || route === ONLY_SCORE;
   const levels = !!line?.projectedWinningSide && !replacing && undecided;
   if (levels) return decidedDualCall(args, view);
   // Lines played in a match entered as a walkover replace it, also where the winner has played on.
-  const replays = !!line?.relabelsDualExit && route === APPLY_VALUES;
+  const replays = !!line?.relabelsDualExit && (route === APPLY_VALUES || route === ONLY_SCORE);
   if ((route === 'winner' && decided) || replays || (replacing && (route === REMOVE_DIRECTED || route === CLEAR_SCORE)))
     return decidedDualCall(args, view);
   // The double exit a line already has changes nothing when it is entered again.
@@ -621,7 +623,7 @@ function dualCallFor(route: Route | undefined, args: BuildViewArgs, view: Outcom
   if (line && entered && !line.projectedWinningSide && isDoubleExit(line.dualMatchUpStatus))
     return reopenedDualCall(args, view, line.dualMatchUpId);
   // A line removed, left unfinished or given a double exit can take back the decision the lines had made.
-  const takesBack = route === REMOVE_DIRECTED || route === 'only-score' || route === APPLY_VALUES;
+  const takesBack = route === REMOVE_DIRECTED || route === ONLY_SCORE || route === APPLY_VALUES;
   if (route === 'line-score' || (takesBack && line?.dualLineDecided)) return undecidedDualCall(args, view);
   return undefined;
 }
