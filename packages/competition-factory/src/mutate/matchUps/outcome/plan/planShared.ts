@@ -53,37 +53,6 @@ export const bareResultRequest = (request: OutcomeRequest): boolean =>
 export const feedsOnStandings = (view: OutcomeView): boolean =>
   !!view.draw.winRatio && !(view.draw.standsAlone || view.group);
 
-/** An exit reason belongs to its side. Only an actual loser carrying
- * that exit can take the reason to another match. */
-export function plansSubmittedReasons(request: OutcomeRequest, view: OutcomeView, direction?: DirectionPlan): boolean {
-  const submitted = request.statusReasons?.input.submitted;
-  if (!submitted) return false;
-  if (!submitted.sideStatusCodes || !isAnyExit(request.matchUpStatus)) return true;
-  if (!view.targets.loserMatchUpId && !view.targets.loserLink) return true;
-  const { existing } = view;
-  if (
-    view.isTeam ||
-    view.line ||
-    view.group ||
-    existing.matchUpStatus !== TO_BE_PLAYED ||
-    existing.winningSide ||
-    existing.hasSideExitProvenance ||
-    existing.carriedExit ||
-    existing.scoreHasValue
-  )
-    return false;
-  // A reason already waiting beyond an empty BYE belongs to its
-  // own receipt. Only an exit on the BYE itself needs a second relay.
-  if (isDoubleExit(request.matchUpStatus)) {
-    const target = indexed(view, view.targets.loserMatchUpId);
-    if (target?.matchUpStatus === BYE && target.sideExitProvenance) return false;
-  }
-  // Both finalists go to one receiver. Its need for a rematch is decided by their loss counts.
-  if (direction?.decider || isDoubleExit(request.matchUpStatus) || !propagatesSingleExit(request)) return true;
-  const loser = direction?.loser;
-  return !!loser && (!loser.arrives || !!loser.exit || !!loser.converged);
-}
-
 export function submittedExitReason(request: OutcomeRequest, { winningSide }: MatchUpWrite): string | undefined {
   return winningSide ? request.statusReasons?.input.submitted?.sideStatusCodes?.[3 - winningSide] : undefined;
 }
