@@ -24,7 +24,7 @@ import { lineValidToScore } from './plan/teamPlan';
 import { withCapturedClock } from '@Tools/clock';
 import { buildOutcomeView } from './view';
 import { positionAssignmentsOf } from '@Helpers/drawTopology/structureMembers';
-import { withoutReasons, withReasons } from './plan/submittedReasons';
+import { holdsReasons, withCarriedReasons, withoutReasons, withReasons } from './plan/submittedReasons';
 import { chooseRoute } from './route';
 import { planOutcome } from './plan';
 import { planWrite } from './write';
@@ -86,19 +86,20 @@ function playedWin(request: OutcomeRequest, view: OutcomeView): OutcomeRequest {
  * the settle passes' has-work predicates. A plan that leaves a pass work abstains `settle`.
  */
 function planCall(args: BuildViewArgs, view: OutcomeView, composing?: Pick<PlanArgs, 'outerDual'>) {
-  return planWithReasons(args, view, composing) ?? planSubmitted(args, view, composing);
+  const call = planWithReasons(args, view, composing) ?? planSubmitted(args, view, composing);
+  const { outcome, route, phases } = call;
+  if (!outcome?.ops || outcome.recordedResult || !route || phases || !holdsReasons(args.request, view)) return call;
+  const after = rebuildView(args, view, args.request)(outcome.ops, route)?.view;
+  return { ...call, outcome: { ...outcome, ops: withCarriedReasons(args.request, view, outcome.ops, after) } };
 }
 
 /** A call with submitted reasons, planned as the same call without them. Undefined leaves it to be planned as it is. */
 function planWithReasons(args: BuildViewArgs, view: OutcomeView, composing?: Pick<PlanArgs, 'outerDual'>) {
   const request = withoutReasons(args.request);
-  if (!request) return undefined;
-  const call = planSubmitted({ ...args, writeOnCopy: undefined, request }, view, composing);
-  const { outcome, route } = call;
-  if (!outcome?.ops || !route || call.phases) return undefined;
-  const after = () => rebuildView(args, view, request)(outcome.ops, route)?.view;
-  const ops = withReasons({ request: args.request, ops: outcome.ops, view, after });
-  return ops && { ...call, outcome: { ...outcome, ops } };
+  const call = request && planSubmitted({ ...args, writeOnCopy: undefined, request }, view, composing);
+  if (!call?.outcome?.ops || call.phases) return undefined;
+  const ops = withReasons(args.request, view, call.outcome.ops);
+  return ops && { ...call, outcome: { ...call.outcome, ops } };
 }
 
 function planSubmitted(args: BuildViewArgs, view: OutcomeView, composing?: Pick<PlanArgs, 'outerDual'>) {
@@ -257,7 +258,11 @@ function planStep(args: BuildViewArgs, view: OutcomeView, composing?: Pick<PlanA
     };
     const rebuilt = buildOutcomeView(next);
     if (refuseOutcome(request, rebuilt)) return;
-    return planCall(next, rebuilt, options).outcome;
+    const { outcome } = planCall(next, rebuilt, options);
+    // the whole program's own cleanup clears a scored time, after its last write
+    return outcome?.ops
+      ? { ...outcome, ops: outcome.ops.filter(({ op }) => op !== 'clearMatchUpScoredTime') }
+      : outcome;
   };
 }
 

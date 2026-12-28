@@ -102,6 +102,8 @@ export type OutcomeOp =
       statusReasons?: CallStatusReasons;
       /** A carried exit brings the source's reason to the participant's side at this landing. */
       carriedReason?: { sideNumber: 1 | 2; code: string };
+      /** The reasons of the exits standing here, in place of what the matchUp holds. */
+      sideReasons?: Record<number, string>;
       /** The pending produced exit lost its winner key in the settle pass after a retained BYE relay. */
       deletesWinningSide?: true;
       /** Settle restores the retained carrier origin and removes its old winner before replaying the result. */
@@ -727,6 +729,11 @@ function dropBlankExitScore(matchUp: MatchUp) {
   if (blank) delete matchUp.score;
 }
 
+function replaceSideReasons(matchUp: MatchUp, sideReasons: Record<number, string>) {
+  if (Object.keys(sideReasons).length) matchUp.sideStatusCodes = { ...sideReasons };
+  else delete matchUp.sideStatusCodes;
+}
+
 function setMatchUpResult(matchUp: MatchUp, op: Extract<OutcomeOp, { op: 'setMatchUpResult' }>, context: FoldContext) {
   const { phase, bindResultInputs } = context;
   if (op.dualTally?.keepsDecision) return keepDualDecision(matchUp, context);
@@ -772,6 +779,7 @@ function setMatchUpResult(matchUp: MatchUp, op: Extract<OutcomeOp, { op: 'setMat
     const { sideNumber, code } = op.carriedReason;
     matchUp.sideStatusCodes = { ...matchUp.sideStatusCodes, [sideNumber]: code };
   }
+  if (op.sideReasons) replaceSideReasons(matchUp, op.sideReasons);
   if (op.notes) Object.assign(matchUp, { notes: op.notes });
   // The ordinary phased writer applies its time after the arrival notice.
   if (ordinary) return;
