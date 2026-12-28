@@ -36,7 +36,7 @@ import { lineValidToScore, recordsLineAlone } from './plan/teamPlan';
 import { withCapturedClock } from '@Tools/clock';
 import { buildOutcomeView } from './view';
 import { getMatchUpsMap } from '@Query/matchUps/getMatchUpsMap';
-import { positionAssignmentsOf } from '@Helpers/drawTopology/structureMembers';
+import { positionAssignmentsOf, structuresOf } from '@Helpers/drawTopology/structureMembers';
 import { holdsReasons, withCarriedReasons, withoutReasons, withReasons } from './plan/submittedReasons';
 import { chooseRoute } from './route';
 import { planOutcome } from './plan';
@@ -56,7 +56,7 @@ import {
 } from '@Constants/errorConditionConstants';
 import { BYE, COMPLETED, DEFAULTED, IN_PROGRESS, TO_BE_PLAYED, WALKOVER } from '@Constants/matchUpStatusConstants';
 import { SINGLES } from '@Constants/matchUpTypes';
-import type { DrawDefinition } from '@Types/tournamentTypes';
+import type { DrawDefinition, Structure } from '@Types/tournamentTypes';
 import type { ResultType } from '@Types/factoryTypes';
 import type { OutcomeOp } from './ops';
 import type {
@@ -402,6 +402,11 @@ function drawOfPlayers(drawDefinition: DrawDefinition): DrawDefinition {
   const copy = structuredClone(drawDefinition);
   copy.matchUpType = SINGLES;
   delete copy.tieFormat;
+  const playersOnly = (structure: Structure) => {
+    if (structure.matchUpType) structure.matchUpType = SINGLES;
+    structuresOf(structure)?.forEach(playersOnly);
+  };
+  copy.structures?.forEach(playersOnly);
   for (const matchUp of getMatchUpsMap({ drawDefinition: copy }).drawMatchUps) {
     if (!matchUp.tieMatchUps) continue;
     delete matchUp.tieMatchUps;
