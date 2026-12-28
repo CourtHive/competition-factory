@@ -15,7 +15,14 @@ import { hasStaleDualScoredTime, hasStaleScoredTime } from '@Mutate/matchUps/mat
 import { changedReceiptRefusal, unmigratedProvenanceRefusal } from './provenanceWrite';
 import { reservationSettleOps, withoutOwnSeatWrite } from './plan/reservationSettle';
 import { applyOwnedPlan, applyTemporalPhases, compileTemporalPhases } from './apply';
-import { blockedCorrection, carriedFeederRefusal, refuseOutcome, heldTeams, refuse } from './refusals';
+import {
+  blockedCorrection,
+  carriedFeederRefusal,
+  refuseOutcome,
+  heldTeams,
+  refuse,
+  refuseClosedTeamFeed,
+} from './refusals';
 import { recordSettleEvent } from '@Mutate/matchUps/matchUpStatus/settleTelemetry';
 import { PREDICTED_CALL, predictSettleWork, type SettleSite } from './settleWork';
 import { unopposedAward } from './plan/withdrawal';
@@ -205,7 +212,8 @@ function planSubmitted(args: BuildViewArgs, view: OutcomeView, composing?: Pick<
             damagedArrival(view, effective, route, direction) ??
             crowdedArrival(dual ?? { view, route, direction, request: effective }) ??
             refusedDual(dual) ??
-            refusedCarry(args, effective, view);
+            refusedCarry(args, effective, view) ??
+            closedTeamFeed(args, effective, view);
           if (refusedBeforeRecording) return;
           return args.writeOnCopy && recordWholeCall(args, (refusal) => (refusedOnCopy = refusal));
         },
@@ -820,6 +828,11 @@ function refusedCarry(args: BuildViewArgs, request: OutcomeRequest, view: Outcom
   return blocker
     ? toResult(blockedCorrection(request, { ...view, correctionKindBlockedBy: blocker }), args)
     : undefined;
+}
+
+function closedTeamFeed(args: BuildViewArgs, request: OutcomeRequest, view: OutcomeView): ResultType | undefined {
+  const refusal = refuseClosedTeamFeed(request, view);
+  return refusal && toResult(refusal, args);
 }
 
 /** A line that decides its match is refused, as the match's own result is, where a place its teams go to is taken. */

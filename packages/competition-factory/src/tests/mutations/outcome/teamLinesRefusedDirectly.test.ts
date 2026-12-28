@@ -4,11 +4,20 @@ import tournamentEngine from '@Engines/syncEngine';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
 // constants
-import { FEED_IN_CHAMPIONSHIP_TO_SF, FIRST_MATCH_LOSER_CONSOLATION } from '@Constants/drawDefinitionConstants';
-import { DOUBLE_WALKOVER, IN_PROGRESS, WALKOVER } from '@Constants/matchUpStatusConstants';
+import {
+  DOUBLE_ELIMINATION,
+  FEED_IN_CHAMPIONSHIP_TO_SF,
+  FIRST_MATCH_LOSER_CONSOLATION,
+} from '@Constants/drawDefinitionConstants';
+import { DEFAULTED, DOUBLE_WALKOVER, IN_PROGRESS, WALKOVER } from '@Constants/matchUpStatusConstants';
 import { POLICY_TYPE_SCORING } from '@Constants/policyConstants';
 import { TEAM } from '@Constants/eventConstants';
-import { CANNOT_CHANGE_OUTCOME, DRAW_POSITION_OCCUPIED, type ErrorType } from '@Constants/errorConditionConstants';
+import {
+  CANNOT_CHANGE_OUTCOME,
+  DRAW_POSITION_OCCUPIED,
+  INVALID_VALUES,
+  type ErrorType,
+} from '@Constants/errorConditionConstants';
 
 const drawId = 'draw';
 const policyDefinitions = { progression: { doubleExitPropagateBye: false } };
@@ -27,11 +36,11 @@ const send = (matchUpId: string, outcome: any, params = {}) =>
 const enter = (matchUpId: string, outcome: any, params = {}) =>
   expect(send(matchUpId, outcome, params).error).toBeUndefined();
 
-function generate(drawType: string) {
+function generate(drawType: string, profile: any = {}, nonRandom = 1) {
   const singles = { collectionName: 'Singles', matchUpType: 'SINGLES', matchUpCount: 3, matchUpValue: 1 };
   const tieFormat = { collectionDefinitions: [{ ...singles, collectionId: 'singles' }], winCriteria: { valueGoal: 2 } };
-  const drawProfiles: any[] = [{ eventType: TEAM, drawSize: 8, tieFormat, drawType, drawId }];
-  mocksEngine.generateTournamentRecord({ setState: true, nonRandom: 1, drawProfiles });
+  const drawProfiles: any[] = [{ eventType: TEAM, drawSize: 8, tieFormat, drawType, drawId, ...profile }];
+  mocksEngine.generateTournamentRecord({ setState: true, drawProfiles, nonRandom });
   const scoring = { [POLICY_TYPE_SCORING]: { requireParticipantsForScoring: false } };
   tournamentEngine.attachPolicies({ policyDefinitions: scoring });
 }
@@ -74,4 +83,17 @@ it('refuses to carry a walkover over a line two teams have played', () => {
   enter(met.tieMatchUps[0].matchUpId, { winningSide: 1 });
   expect(at('Consolation', 1, 2).matchUpStatus).toEqual(IN_PROGRESS);
   expectRefused(CANNOT_CHANGE_OUTCOME, () => send(at('Main', 1, 4).matchUpId, walkover, { propagateExitStatus: true }));
+});
+
+it('refuses to carry a default of a team into a place closed by hand', () => {
+  generate(DOUBLE_ELIMINATION, { participantsCount: 6 }, 91000857);
+  const carried = { propagateExitStatus: true };
+  enter(at('Main', 1, 2).matchUpId, { matchUpStatus: WALKOVER, winningSide: 2 }, carried);
+  const { structureId } = at('Backdraw', 1, 1);
+  expect(tournamentEngine.assignDrawPositionBye({ drawPosition: 2, structureId, drawId }).success).toEqual(true);
+  recorded.mockClear();
+  const defaulted = { matchUpStatus: DEFAULTED, winningSide: 2 };
+  let refused: any;
+  expectRefused(INVALID_VALUES, () => (refused = send(at('Main', 2, 1).matchUpId, defaulted, carried)));
+  expect(refused.info).toMatch(/hand-placed BYE at draw position 2 blocks the losing team/);
 });

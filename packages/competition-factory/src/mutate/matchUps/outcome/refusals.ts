@@ -300,9 +300,17 @@ function enteredBeyondHandBye(request: OutcomeRequest, view: OutcomeView) {
 // A carried exit needs the loser's own feed. The other position
 // belongs to the winner of the preceding round, even when still open.
 function refuseClosedFeed(request: OutcomeRequest, view: OutcomeView): Refusal | undefined {
+  return view.isTeam ? undefined : closedFeed(request, view);
+}
+
+/** The same for a team match, asked where its result has no plan: one that is planned is written as planned. */
+export function refuseClosedTeamFeed(request: OutcomeRequest, view: OutcomeView): Refusal | undefined {
+  return view.isTeam ? closedFeed(request, view) : undefined;
+}
+
+function closedFeed(request: OutcomeRequest, view: OutcomeView): Refusal | undefined {
   const { loserTargetSeat: seat, loserTargetDrawPosition: position, loserMatchUpId } = view.targets;
   if (
-    view.isTeam ||
     view.line ||
     view.targets.loserLink?.linkCondition ||
     !seat?.bye ||
@@ -323,7 +331,7 @@ function refuseClosedFeed(request: OutcomeRequest, view: OutcomeView): Refusal |
   )
     return;
   return refuse(5, INVALID_VALUES, {
-    info: `A hand-placed BYE at draw position ${position} blocks the losing player's exit into matchUp ${target.matchUpId}.`,
+    info: `A hand-placed BYE at draw position ${position} blocks the losing ${view.isTeam ? 'team' : 'player'}'s exit into matchUp ${target.matchUpId}.`,
   });
 }
 
