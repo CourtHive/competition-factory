@@ -92,7 +92,6 @@ import {
   structureStamps,
   positionsOf,
   winnerStandsPastUndecided,
-  plansSubmittedReasons,
   feedsOnStandings,
 } from './plan/planShared';
 import {
@@ -402,7 +401,9 @@ function abstainReason(args: PlanArgs): AbstainReason | ArrivalProgram | SeatObl
   if (converted) return converted;
   if (scheduleReason(args)) return 'schedule';
   if (notesReason(request, view, args.route)) return 'notes';
-  if (request.statusReasons?.input.submitted && !plansSubmittedReasons(request, view, direction)) return 'status-codes';
+  // planWithReasons already tried this result without the submitted reasons.
+  // Reasons describe a placement. They cannot make a failed placement possible.
+  if (request.statusReasons?.input.submitted) return 'status-codes';
   if (view.line?.autoCalcDisabled) return lineExitReason(view, write);
   // a TEAM line's double exit (`only-score`), written as it stands: it directs nothing of its own, its targets being
   // its dual's, and its dual is tallied without it. A line's single exit still meets `exitReason` (a DEFAULTED under a
