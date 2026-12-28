@@ -2399,7 +2399,10 @@ function enteredOnReopenedMatch(args: PlanArgs): OutcomePlan | undefined {
   const ofLine = (op: OutcomeOp) =>
     ('matchUpId' in op && !!op.matchUpId && lines.has(op.matchUpId)) ||
     (op.op === 'stampUpdatedAt' && op.entity === 'matchUp' && lines.has(op.id));
-  const opened = cleared?.ops && { ops: cleared.ops.filter((op) => !ofLine(op)) };
+  // nor does it lose the format its lines were played in
+  const played = (op: OutcomeOp): OutcomeOp =>
+    op.op === 'setMatchUpResult' && op.matchUpId === matchUpId ? { ...op, clearsInheritedTieFormat: undefined } : op;
+  const opened = cleared?.ops && { ops: cleared.ops.filter((op) => !ofLine(op)).map(played) };
   if (!opened?.ops?.length) return;
   const entered = step(
     opened.ops,
@@ -2455,7 +2458,7 @@ function withLinesAndLineUps(args: PlanArgs, moved?: OutcomePlan): OutcomePlan |
   const clears = clearsToPlay({ ...args.request, statusReasons: undefined }, write);
   const lines = clears ? withFinishingOrder(clearedLineOps(args, drawDefinition), drawDefinition) : [];
   const departing = departedLineUpOps({ ...args, route: REMOVE_DIRECTED }, drawDefinition, moved.ops);
-  const kept = withKeptLineUps(args, drawDefinition, [...lines, ...departing, ...moved.ops]);
+  const kept = withKeptLineUps(args, drawDefinition, [...lines, ...departing, ...withPointsPlayed(args, moved.ops)]);
   if (!kept) return;
   const { winningSide } = write;
   const winner = winningSide && view.targets.sideParticipantIds[winningSide as 1 | 2];
