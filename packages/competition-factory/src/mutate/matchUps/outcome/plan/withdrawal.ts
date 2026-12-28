@@ -84,7 +84,12 @@ export function reopensPlay({ route, request, view, write }: PlanArgs) {
   if (!bareResultRequest(rest) || (score && !checkScoreHasValue({ score }))) return false;
   const status = write.matchUpStatus;
   return (
-    status === request.matchUpStatus && (status === IN_PROGRESS || status === INCOMPLETE || status === AWAITING_RESULT)
+    status === request.matchUpStatus &&
+    (status === IN_PROGRESS ||
+      status === INCOMPLETE ||
+      status === AWAITING_RESULT ||
+      status === CANCELLED ||
+      status === ABANDONED)
   );
 }
 
