@@ -16,6 +16,7 @@ import { canonicalJson } from '@Tools/canonicalJson';
 import tournamentEngine from '@Engines/syncEngine';
 import mocksEngine from '@Assemblies/engines/mock';
 import { setClock } from '@Tools/clock';
+import { snapshot } from './clearRecord';
 
 // constants and types
 import { CONSOLATION, FIRST_MATCH_LOSER_CONSOLATION, MAIN, QUALIFYING } from '@Constants/drawDefinitionConstants';
@@ -25,7 +26,6 @@ import type { RecordedCall } from '@Tests/testHarness/outcome/recordedCallHarnes
 import { BYE, COMPLETED, TO_BE_PLAYED, WALKOVER } from '@Constants/matchUpStatusConstants';
 import { RESULTS_DOWNSTREAM } from '@Constants/errorConditionConstants';
 import { POLICY_TYPE_PROGRESSION } from '@Constants/policyConstants';
-import type { AbstainReason } from '@Mutate/matchUps/outcome/types';
 import type { Tournament } from '@Types/tournamentTypes';
 import { TEAM_MATCHUP } from '@Constants/matchUpTypes';
 import { TEAM_EVENT } from '@Constants/eventConstants';
@@ -80,9 +80,6 @@ vi.mock('@Mutate/matchUps/matchUpStatus/settleAfterWrite', async (original) => {
  * - `reconcileLinkAdvancements` finds work the pass does not have. No call leaves that state any more (a qualifier's
  *   clear held back by play in MAIN is refused), so it is covered on a PLANTED record: the stored record is edited to
  *   leave a qualifier in MAIN from a qualifying final with no result, and a legal call is then made on it.
- * - A pass that DOES have work left on v1's write: a BYE holding a result (planted, as records stored before 8.0.0
- *   held one) beside the matchUp scored. v1 writes the BYE back and its passes would announce it again if asked
- *   again; the recording is that write, once.
  */
 
 afterEach(() => {
@@ -291,7 +288,7 @@ function playWithNoticeKeys(call: RecordedCall) {
 }
 
 /** PLANTED: a first-round BYE of a FIRST_MATCH_LOSER_CONSOLATION holds a result; the matchUp beside it is scored */
-function byeHoldingAResult() {
+function besideBye(planted: boolean) {
   tournamentEngine.reset();
   mocksEngine.generateTournamentRecord({
     drawProfiles: [{ drawType: FIRST_MATCH_LOSER_CONSOLATION, participantsCount: 6, drawSize: 8, drawId: 'd' }],
@@ -302,22 +299,35 @@ function byeHoldingAResult() {
   const main = tournamentRecord.events[0].drawDefinitions[0].structures.find(({ stage }: any) => stage === MAIN);
   const [bye, adjacent] = main.matchUps;
   expect(bye.matchUpStatus).toEqual(BYE);
-  Object.assign(bye, { matchUpStatus: COMPLETED, winningSide: 1 });
+  if (planted) Object.assign(bye, { matchUpStatus: COMPLETED, winningSide: 1 });
   expect(tournamentEngine.setState(tournamentRecord).success).toEqual(true);
   return { drawId: 'd', matchUpId: adjacent.matchUpId, outcome: { winningSide: 1 } };
 }
 
-describe('a recording a settle predicate finds work on is kept as v1 wrote it', () => {
-  const KEPT: [string, AbstainReason, () => Record<string, unknown>, string[]][] = [
-    [
-      'PLANTED: a qualifier left in MAIN by an edited record, another qualifier removed',
-      'link',
-      plantedHeldBack,
-      PLANTED_ISSUES,
-    ],
-    ['PLANTED: a BYE holding a result beside the matchUp scored', 'settle', byeHoldingAResult, []],
-  ];
+it('scoring beside a BYE removes its imported result without recording a copy', () => {
+  const fresh = playCall(prepareCall(() => besideBye(false)));
+  expect(fresh.result.success).toBe(true);
+  const standing = snapshot().record;
 
+  const call = prepareCall(() => besideBye(true));
+  recorder.asked = 0;
+  settle.onCopy = 0;
+  const played = playCall(call);
+  expect(played.v1Writes).toBe(0);
+  expect(recorder.asked).toBe(0);
+  expect(settle.onCopy).toBe(0);
+  expect(played.result).toStrictEqual(fresh.result);
+  expectStoredResult(played.record, String(call.params.matchUpId), call.params.outcome as Record<string, unknown>);
+  assertResultNotices({ ...played, recordBefore: canonicalJson(call.prepared) });
+  const main = storedRecord().events![0].drawDefinitions![0].structures!.find((s) => s.stage === MAIN)!;
+  const bye = matchUpsOf(main)![0];
+  expect(bye.matchUpStatus).toBe(BYE);
+  expect(bye).not.toHaveProperty('winningSide');
+  expect(snapshot().record).toStrictEqual(standing);
+  expect(issues()).toEqual([]);
+});
+
+describe('a recording a settle predicate finds work on is kept as v1 wrote it', () => {
   // The `link` family's last recorded member: the clear is refused, and nothing is recorded, written or announced
   it('a qualifier whose removal play downstream holds back is refused, the record left as it was', () => {
     const call = prepareCall(qualifierHeldBack);
@@ -380,8 +390,8 @@ describe('a recording a settle predicate finds work on is kept as v1 wrote it', 
   });
 
   // The recorded call settles once on the copy, then delivers the result changes.
-  it.each(KEPT)('%s (%s)', (_label, reason, build, left) => {
-    const call = prepareCall(build);
+  it('removing a qualifier keeps the other qualifier left in MAIN by an edited record', () => {
+    const call = prepareCall(plantedHeldBack);
     recorder.asked = 0;
     settle.onCopy = 0;
     const played = playCall(call);
@@ -390,17 +400,10 @@ describe('a recording a settle predicate finds work on is kept as v1 wrote it', 
     expect(recorder.asked).toBe(1);
     expectStoredResult(played.record, String(call.params.matchUpId), call.params.outcome as Record<string, unknown>);
     assertResultNotices({ ...played, recordBefore: canonicalJson(call.prepared) });
-    const main = storedRecord().events![0].drawDefinitions![0].structures!.find((s) => s.stage === MAIN)!;
-    if (reason === 'settle') {
-      const bye = matchUpsOf(main)![0];
-      expect(bye.matchUpStatus).toBe(BYE);
-      expect(bye.winningSide).toBeUndefined();
-    } else {
-      const winner = matchUps().find((match) => match.stage === MAIN && match.matchUpStatus === COMPLETED);
-      expect(winner?.winningSide).toBe(1);
-    }
+    const winner = matchUps().find((match) => match.stage === MAIN && match.matchUpStatus === COMPLETED);
+    expect(winner?.winningSide).toBe(1);
     expect(settle.onCopy).toEqual(1);
-    expect(issues()).toEqual(left);
+    expect(issues()).toEqual(PLANTED_ISSUES);
   });
 });
 

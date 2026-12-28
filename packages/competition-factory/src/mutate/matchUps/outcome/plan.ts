@@ -1892,7 +1892,7 @@ function olderRecord(args: PlanArgs, plan: OutcomePlan): OutcomePlan | undefined
   if (!plan.ops && plan.abstain === 'tallied') return importedFinishingRounds(args, source);
   const prefix: OutcomeOp[] = [];
   if (route === REMOVE_DIRECTED && source.winningSide && winnerStandsPastUndecided(view)) {
-    const pos = view.targets.sideDrawPositions[source.winningSide === 1 ? 1 : 2];
+    const pos = sideDrawPosition(view, source.winningSide === 1 ? 1 : 2);
     let next = indexed(view, source.winnerMatchUpId);
     const seen = new Set<string>();
     while (pos && next?.winnerMatchUpId && next.structureId === source.structureId && !seen.has(next.matchUpId)) {
