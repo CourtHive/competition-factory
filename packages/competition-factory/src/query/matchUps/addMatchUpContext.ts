@@ -365,6 +365,8 @@ export function addMatchUpContext({
   const sourceMatchUp = makeDeepCopy(onlyDefined(matchUp), true, true);
   const sourceSchedule = sourceMatchUp.schedule;
   delete sourceMatchUp.schedule;
+  // notes are written for those who run the event: published matchUps leave them out
+  if (usePublishState) delete sourceMatchUp.notes;
   const mergedSchedule = mergeSourceScheduleFields(schedule, sourceSchedule);
 
   const matchUpWithContext = {

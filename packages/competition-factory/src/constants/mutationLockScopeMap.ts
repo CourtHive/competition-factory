@@ -146,6 +146,7 @@ export const methodScopeMap: Record<string, MutationLockScope> = {
   checkInParticipant: 'MATCHUPS',
   setParticipantCheckInState: 'MATCHUPS',
   setMatchUpFormat: 'MATCHUPS',
+  setMatchUpNotes: 'MATCHUPS',
 
   // SCORING — scoreGovernor/mutate
   createMatchUp: 'SCORING',
