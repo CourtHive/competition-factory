@@ -7,6 +7,7 @@ import { getTargetsDownstream } from '@Query/drawDefinition/isActiveDownstream';
 import { getPositionAssignments } from '@Query/drawDefinition/positionsGetter';
 import { firstRoundFeedersWon } from '@Query/matchUp/firstRoundFeedersWon';
 import { matchUpsOf } from '@Helpers/drawTopology/structureMembers';
+import { correctHeldCarry } from './carriedExit';
 import { plansSourceReceipt } from './sourceReceipt';
 import { isDoubleExit } from '@Validators/isExit';
 
@@ -357,9 +358,15 @@ function standingAward(args: PlanArgs, draw: ClaimDraw, loser: HydratedMatchUp):
     return;
 
   const ops: OutcomeOp[] = [];
-  const relabel = (matchUpId: string, winningSide: 1 | 2, side: string, origin: NonNullable<typeof receipt>) => {
+  const relabel = (
+    matchUpId: string,
+    winningSide: 1 | 2 | undefined,
+    side: string,
+    origin: NonNullable<typeof receipt>,
+  ) => {
+    if (winningSide)
+      ops.push({ op: 'setMatchUpResult', matchUpId, matchUpStatus, winningSide, retainedExitPlanned: true });
     ops.push(
-      { op: 'setMatchUpResult', matchUpId, matchUpStatus, winningSide, retainedExitPlanned: true },
       {
         op: 'mergeSideExitProvenance',
         matchUpId,
@@ -389,54 +396,45 @@ function standingAward(args: PlanArgs, draw: ClaimDraw, loser: HydratedMatchUp):
     return;
   const side = next.sides?.find((s) => s.participantId === player)?.sideNumber;
   if (side !== 1 && side !== 2) return;
-  if (!next.winningSide && isDoubleExit(next.matchUpStatus)) {
-    // The opposing loss still stands. Only this receipt changes and
-    // the two labels together decide the terminal double exit.
-    const origin = next.sideExitProvenance?.[side];
-    const opposite = next.sideExitProvenance?.[3 - side];
+  const origin = next.sideExitProvenance?.[side];
+  const nextKey = view.retainedReceiptKey?.(next, side);
+  if (
+    !nextKey ||
+    origin?.sourceMatchUpId !== matchUpId ||
+    origin.previousMatchUpStatus !== loser.matchUpStatus ||
+    carriedExitStatus(origin) !== loser.matchUpStatus
+  )
+    return;
+  if (next.winningSide === 1 || next.winningSide === 2) {
+    if (next.winningSide === side || next.matchUpStatus !== loser.matchUpStatus) return;
+    relabel(next.matchUpId, next.winningSide, nextKey, origin);
+    return ops;
+  }
+  if (next.winningSide) return;
+  const opposite = next.sideExitProvenance?.[3 - side];
+  if (next.matchUpStatus === BYE) {
+    // The player still passes the BYE. Only the receipt changes.
+    if (opposite || !next.sides?.some((s) => s.bye)) return;
+  } else {
+    // Two losses still decide this match together.
     const held = carriedExitStatus(opposite);
-    const key = view.retainedReceiptKey?.(next, side);
     if (
-      !key ||
+      !isDoubleExit(next.matchUpStatus) ||
       !held ||
-      origin?.sourceMatchUpId !== loser.matchUpId ||
-      origin.previousMatchUpStatus !== loser.matchUpStatus ||
-      carriedExitStatus(origin) !== loser.matchUpStatus ||
       !opposite?.sourceMatchUpId ||
       indexed(view, opposite.sourceMatchUpId)?.loserMatchUpId !== next.matchUpId ||
       !view.retainedReceiptKey?.(next, 3 - side) ||
       collapseDoubleExitStatus([held, loser.matchUpStatus]) !== next.matchUpStatus
     )
       return;
-    ops.push(
-      {
-        op: 'setMatchUpResult',
-        matchUpId: next.matchUpId,
-        matchUpStatus: collapseDoubleExitStatus([held, matchUpStatus]),
-        retainedExitPlanned: true,
-      },
-      {
-        op: 'mergeSideExitProvenance',
-        matchUpId: next.matchUpId,
-        provenance: { [key]: { ...origin, matchUpStatus, previousMatchUpStatus: matchUpStatus } },
-      },
-      { op: 'stampUpdatedAt', entity: 'matchUp', id: next.matchUpId },
-    );
-    return ops;
+    ops.push({
+      op: 'setMatchUpResult',
+      matchUpId: next.matchUpId,
+      matchUpStatus: collapseDoubleExitStatus([held, matchUpStatus]),
+      retainedExitPlanned: true,
+    });
   }
-  if ((next.winningSide !== 1 && next.winningSide !== 2) || next.winningSide === side) return;
-  const other = 3 - next.winningSide;
-  const carried = next.sideExitProvenance?.[other];
-  const nextKey = view.retainedReceiptKey?.(next, other);
-  if (
-    !nextKey ||
-    next.matchUpStatus !== loser.matchUpStatus ||
-    carried?.sourceMatchUpId !== loser.matchUpId ||
-    carried.previousMatchUpStatus !== loser.matchUpStatus ||
-    carriedExitStatus(carried) !== next.matchUpStatus
-  )
-    return;
-  relabel(next.matchUpId, next.winningSide, nextKey, carried);
+  relabel(next.matchUpId, undefined, nextKey, origin);
   return ops;
 }
 
@@ -501,6 +499,19 @@ export function standingWinnerClaims(args: PlanArgs): OutcomeOp[] | undefined {
     playedLoss(draw, loser, id, position)
   )
     return [];
+  // The same player can hold a receipt on the BYE and on the award beyond it.
+  if (
+    loser.matchUpStatus === BYE &&
+    (request.matchUpStatus === WALKOVER || request.matchUpStatus === DEFAULTED) &&
+    (existing.matchUpStatus === WALKOVER || existing.matchUpStatus === DEFAULTED) &&
+    request.matchUpStatus !== existing.matchUpStatus &&
+    id &&
+    position &&
+    holdsPosition(loser, id, position)
+  ) {
+    const held = correctHeldCarry(args, true);
+    if (held?.length) return held;
+  }
   const claims = standingOrigins(args, draw, winner, loser);
   if (!claims) return;
   if (direction?.loser?.bye) return reservedSeat(targets, direction.loser) ? claims : undefined;
