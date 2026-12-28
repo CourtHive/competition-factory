@@ -93,7 +93,8 @@ export function reopensPlay({ route, request, view, write }: PlanArgs) {
   );
 }
 
-const unplayed = (m: HydratedMatchUp) => scoreless(m) && !holdsReasons(m) && !m.collectionId;
+const unplayed = (m: HydratedMatchUp, replacingReasons = false) =>
+  scoreless(m) && (replacingReasons || !holdsReasons(m)) && !m.collectionId;
 
 function withdrawableReceipt(final: HydratedMatchUp, match: HydratedMatchUp) {
   if (!match.sideExitProvenance) return true;
@@ -1222,7 +1223,7 @@ function priorDouble(
     const award = side ? winner.sideExitProvenance?.[3 - side] : undefined;
     const ownAward =
       reopening &&
-      unplayed(source) &&
+      unplayed(source, !view.isTeam) &&
       unplayed(winner) &&
       award?.sourceMatchUpId === source.matchUpId &&
       award.previousMatchUpStatus === source.matchUpStatus &&
@@ -1250,10 +1251,14 @@ function priorDouble(
   if (winner.matchUpId === loser.matchUpId) return !bye && releaseDecider(state, source, winner);
   const fed = ordinary && (!!request.winningSide || (!view.isTeam && reopening)) && loser.hasFedDrawPosition;
   return withdrawDoubleFeeds(state, source, view, winner, loser, position, {
-    // The source write handles points on a new winner, a clear or an explicit set of replacement reasons.
+    // An unfinished result without points replaces the old source reasons
+    // just as a clear does. Nothing was entered on the award itself.
     replacesDetails:
       request.matchUpStatus === TO_BE_PLAYED ||
       (!view.isTeam && !!request.winningSide && !holdsReasons(source)) ||
+      (!view.isTeam &&
+        (request.matchUpStatus === CANCELLED || request.matchUpStatus === ABANDONED) &&
+        scoreless(source)) ||
       (scoreless(source) && !!request.statusReasons?.input.submitted),
     carries: received(loser),
     reopening: !!reopening,
@@ -1276,6 +1281,25 @@ function advancesPlayer(view: OutcomeView, loser: HydratedMatchUp) {
   return false;
 }
 
+// A hand BYE can hold the source's receipt, or sit opposite a player
+// supplied by the other feeder. The placement itself belongs to neither exit.
+function independentBye(
+  draw: ClaimDraw,
+  source: HydratedMatchUp,
+  loser: HydratedMatchUp,
+  position: number,
+  carries: boolean,
+  player?: string,
+) {
+  if (loser.matchUpStatus !== BYE) return false;
+  if (!carries && (!player || source.sides?.some((s) => s.participantId === player))) return false;
+  return positionsOf(loser).some((p) => {
+    if ((p === position) !== carries) return false;
+    const seat = claimAssignment(draw, loser, p);
+    return seat?.bye && !seat.byeFromPropagation;
+  });
+}
+
 // Give back only advances that depend on the old result.
 function withdrawDoubleFeeds(
   state: Withdrawal,
@@ -1293,7 +1317,13 @@ function withdrawDoubleFeeds(
 ) {
   const bye = view.draw.propagatesByeOnDoubleExit;
   const seat = claimAssignment(state.draw, loser, position);
-  if (!seat || seat.participantId || seat.qualifier || seat.disableLinks) return false;
+  if (!seat || seat.qualifier || seat.disableLinks) return false;
+  if (reopening && !view.isTeam && independentBye(state.draw, source, loser, position, carries, seat.participantId)) {
+    state.queue.push({ from: source, match: winner });
+    if (carries) state.queue.push({ from: source, match: loser, linked: true });
+    return true;
+  }
+  if (seat.participantId) return false;
   state.linkedRepeat = new Map();
   // The last Backdraw feed arm can hold a propagated BYE beside a
   // pending exit even when ordinary loser seats take the exit itself.
@@ -1315,7 +1345,7 @@ function withdrawDoubleFeeds(
       !reopening ||
       !returnsToFinal ||
       !cleanByeHome(loser) ||
-      !unplayed(source) ||
+      !unplayed(source, !view.isTeam) ||
       !unplayed(winner) ||
       positionsOf(winner).length !== 1 ||
       receipt?.sourceMatchUpId !== source.matchUpId ||
