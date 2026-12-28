@@ -171,7 +171,7 @@ function planSubmitted(args: BuildViewArgs, view: OutcomeView, composing?: Pick<
     landing: landingView(args, view),
     outerDual: composing?.outerDual,
     step: planStep(args, view, composing),
-    asPlayers: view.isTeam ? plannedAsPlayers(args, effective) : undefined,
+    asPlayers: plannedAsPlayers(args, effective, view),
     recordWhole: composing
       ? undefined
       : () => {
@@ -332,9 +332,13 @@ function planStep(args: BuildViewArgs, view: OutcomeView, composing?: Pick<PlanA
 }
 
 /** The call on a team match, planned from the start on the same draw with each team as one player. */
-function plannedAsPlayers(args: BuildViewArgs, request: OutcomeRequest): PlanArgs['asPlayers'] {
+function plannedAsPlayers(
+  args: BuildViewArgs,
+  request: OutcomeRequest,
+  { isTeam }: OutcomeView,
+): PlanArgs['asPlayers'] {
   return () => {
-    if (!args.drawDefinition) return undefined;
+    if (!args.drawDefinition || !isTeam) return undefined;
     const drawDefinition = drawOfPlayers(args.drawDefinition);
     const next: BuildViewArgs = {
       ...args,
@@ -609,7 +613,7 @@ function undecidedDualCall(args: BuildViewArgs, view: OutcomeView): DualCall | u
     write: route ? planWrite(request, dualView, route) : undefined,
     direction: route ? planDirection(request, dualView, route) : undefined,
     rebuild: rebuildView(args, dualView, request),
-    asPlayers: plannedAsPlayers(args, request),
+    asPlayers: plannedAsPlayers(args, request, dualView),
     view: dualView,
     request,
     route,
@@ -682,7 +686,7 @@ function reopenedDualCall(args: BuildViewArgs, view: OutcomeView, matchUpId: str
   return {
     write: route ? planWrite(request, dualView, route) : undefined,
     rebuild: rebuildView({ ...args, request }, dualView, request),
-    asPlayers: plannedAsPlayers(args, request),
+    asPlayers: plannedAsPlayers(args, request, dualView),
     view: dualView,
     request,
     route,
@@ -718,7 +722,7 @@ function decidedDualCall(args: BuildViewArgs, view: OutcomeView): DualCall | und
     direction: route ? planDirection(request, dualView, route) : undefined,
     // Following a reversal this rebuild must read the dual, not the edited line.
     rebuild: rebuildView({ ...args, request }, dualView, request),
-    asPlayers: plannedAsPlayers(args, request),
+    asPlayers: plannedAsPlayers(args, request, dualView),
     view: dualView,
     request,
     route,
