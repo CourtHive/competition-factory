@@ -215,7 +215,8 @@ export function linkedAwardBlocker(request: PlanArgs['request'], view: PlanArgs[
     next &&
     next.matchUpId === award?.matchUpId &&
     request.winningSide === source?.winningSide &&
-    request.matchUpStatus === source?.matchUpStatus &&
+    (request.matchUpStatus === source?.matchUpStatus ||
+      (source?.matchUpStatus === WALKOVER && request.matchUpStatus === DEFAULTED)) &&
     propagatesSingleExit(request) &&
     source.sides?.length === 2 &&
     source.sides.every((s) => s.participantId && next.sides?.some((p) => p.participantId === s.participantId))
