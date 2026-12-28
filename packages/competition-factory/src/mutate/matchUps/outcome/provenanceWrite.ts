@@ -1,7 +1,7 @@
 import type { BuildViewArgs, DirectionPlan, MatchUpWrite, OutcomeView } from './types';
 import { hasPositionalReceipts } from '@Helpers/drawTopology/feederReceipts';
 import type { MatchUp, SideExitProvenance } from '@Types/tournamentTypes';
-import { BYE, TO_BE_PLAYED } from '@Constants/matchUpStatusConstants';
+import { BYE, INCOMPLETE, TO_BE_PLAYED } from '@Constants/matchUpStatusConstants';
 import { INVALID_VALUES } from '@Constants/errorConditionConstants';
 import { indexed, propagatesSingleExit } from './plan/planShared';
 import { claimAssignment, claimEdges, otherLossStands } from './plan/placementClaims';
@@ -30,7 +30,7 @@ function handByeConflict(
   // linked position is a hand-placed BYE. Use the stored feeder list.
   const seat = targets.loserTargetSeat;
   if (
-    existing.matchUpStatus === TO_BE_PLAYED &&
+    (existing.matchUpStatus === TO_BE_PLAYED || (!view.isTeam && existing.matchUpStatus === INCOMPLETE)) &&
     direction?.loser?.exit &&
     seat?.bye &&
     !seat.byeFromPropagation &&
