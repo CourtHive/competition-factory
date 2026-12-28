@@ -2095,7 +2095,7 @@ function enteredOnReopenedMatch(args: PlanArgs): OutcomePlan | undefined {
       : { ...request, matchUpStatus: write.matchUpStatus, flags: { ...flags, allowChangePropagation: false } },
   );
   if (!entered?.ops) return;
-  const ops = [...opened.ops, ...entered.ops];
+  const ops = [...opened.ops, ...(line ? entered.ops : withPointsPlayed(args, entered.ops))];
   return args.settles?.(ops) ? undefined : { ops, shape: entered.shape };
 }
 
@@ -3054,7 +3054,8 @@ function firstResultProgram(
   // A fresh exit has no played points to reset. The transport blank on
   // walkovers must not become a score on the source or its receivers.
   const { resetsScore, ...write } = args.write;
-  if (request.score && (resetsScore || !checkScoreHasValue({ score: request.score }))) {
+  const blank = !!request.score && !checkScoreHasValue({ score: request.score });
+  if (request.score && (resetsScore || blank)) {
     const { score: _score, ...unscored } = request;
     args = { ...args, request: unscored };
   }
@@ -3083,10 +3084,11 @@ function firstResultProgram(
     }
     if (op.op === 'setMatchUpResult' || op.op === 'mergeSideExitProvenance' || op.op === 'setMatchUpDrawPositions')
       op.omitUndefinedResultKeys ??= true;
-    // A played score survives a re-entry unless this result asks to reset it.
+    // A played score survives a re-entry unless this result asks to reset it, or submits an empty one.
     // A correction plans on the reopened draw, where that score is already gone.
     const scored = (before ?? args.corrected ?? view).existing.scoreHasValue;
-    if (op.op === 'setMatchUpResult' && op.matchUpId === id && resetsScore && scored) op.initializesScore = true;
+    if (op.op === 'setMatchUpResult' && op.matchUpId === id && (resetsScore || blank) && scored)
+      op.initializesScore = true;
     // The final's linked seats and status are explicit. No independent
     // carry is due on top of those assignments.
     if (

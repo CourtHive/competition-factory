@@ -26,7 +26,9 @@ import {
   RETIRED,
   WALKOVER,
 } from '@Constants/matchUpStatusConstants';
+import { POLICY_TYPE_SCORING } from '@Constants/policyConstants';
 import type { MatchUpOutcome } from '@Types/factoryTypes';
+import { TEAM } from '@Constants/eventConstants';
 
 const drawId = 'reasons';
 const generate = (drawType: string) =>
@@ -203,4 +205,43 @@ describe('the points already played', () => {
       }
     },
   );
+
+  it.each(statuses)('stay with a team match marked %s', (status) => {
+    const { outcome } = mocks.generateOutcomeFromScoreString({
+      matchUpFormat: FORMAT_STANDARD,
+      scoreString: '6-2 6-2',
+      winningSide: 1,
+    });
+    const tieFormat = {
+      collectionDefinitions: [
+        {
+          collectionId: 'singles',
+          collectionName: 'Singles',
+          matchUpType: 'SINGLES',
+          matchUpCount: 3,
+          matchUpValue: 1,
+          matchUpFormat: FORMAT_STANDARD,
+        },
+      ],
+      winCriteria: { valueGoal: 2 },
+    };
+    mocks.generateTournamentRecord({
+      drawProfiles: [{ drawSize: 8, drawType: SINGLE_ELIMINATION, drawId, eventType: TEAM, tieFormat } as any],
+      nonRandom: 1,
+      setState: true,
+    });
+    engine.attachPolicies({ policyDefinitions: { [POLICY_TYPE_SCORING]: { requireParticipantsForScoring: false } } });
+    const dual = () =>
+      defined(drawMatchUps().find((m) => !m.collectionId && m.roundNumber === 1 && m.roundPosition === 2));
+    for (const line of dual().tieMatchUps?.slice(0, 2) ?? [])
+      expect(engine.setMatchUpStatus({ matchUpId: line.matchUpId, outcome, drawId }).success).toBe(true);
+    expect(dual().winningSide).toBe(1);
+    const { matchUpId } = dual();
+    expect(engine.setMatchUpStatus({ outcome: { matchUpStatus: status }, matchUpId, drawId }).success).toBe(true);
+    expect([dual().matchUpStatus, dual().winningSide, dual().score?.scoreStringSide1]).toEqual([
+      status,
+      undefined,
+      '2-0',
+    ]);
+  });
 });
