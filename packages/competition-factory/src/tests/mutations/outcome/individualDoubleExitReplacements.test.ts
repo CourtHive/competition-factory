@@ -18,6 +18,7 @@ import {
   DEFAULTED,
   DOUBLE_DEFAULT,
   DOUBLE_WALKOVER,
+  RETIRED,
   TO_BE_PLAYED,
   WALKOVER,
 } from '@Constants/matchUpStatusConstants';
@@ -27,6 +28,7 @@ import {
   FIRST_ROUND_LOSER_CONSOLATION,
   DOUBLE_ELIMINATION,
   FIRST_MATCH_LOSER_CONSOLATION,
+  OLYMPIC,
   SINGLE_ELIMINATION,
 } from '@Constants/drawDefinitionConstants';
 import { MODIFY_DRAW_DEFINITION, MODIFY_MATCHUP } from '@Constants/topicConstants';
@@ -41,13 +43,14 @@ afterEach(() => {
   setClock();
 });
 
-function submit(doubleExitPropagateBye: boolean, propagateExitStatus?: boolean) {
+function submit(doubleExitPropagateBye: boolean, propagateExitStatus?: boolean, allowChangePropagation = false) {
   return (matchUpId: string, result: MatchUpOutcome) => {
     const { stack, ...answer } = engine.setMatchUpStatus({
       drawId,
       matchUpId,
       outcome: structuredClone(result),
       ...(propagateExitStatus !== undefined && { propagateExitStatus }),
+      ...(allowChangePropagation && { allowChangePropagation }),
       policyDefinitions: { progression: { doubleExitPropagateBye } },
     });
     expect(answer.success, JSON.stringify(answer.error)).toBe(true);
@@ -310,5 +313,86 @@ for (const eventType of [SINGLES, DOUBLES] as const) {
     enter(peer, { matchUpStatus: DOUBLE_DEFAULT });
     expect(stored(at(3, 1))).toMatchObject({ matchUpStatus: DEFAULTED, winningSide: 1 });
     checkCorrection(standing, expected, cancel);
+  });
+}
+for (const eventType of [SINGLES, DOUBLES] as const) {
+  for (const status of [CANCELLED, ABANDONED] as const) {
+    it(`${eventType} keeps the other semifinal's default code when the final reopens after ${status}`, () => {
+      setClock(frozenInstant);
+      const drawProfiles = [{ eventType, drawType: OLYMPIC, drawId, drawSize: 8, participantsCount: 7 }];
+      expect(mocks.generateTournamentRecord({ drawProfiles, nonRandom: 87000841, setState: true }).success).toBe(true);
+      const east = draw().structures!.find((s) => s.structureName === 'East')!;
+      const at = (round: number, position: number) =>
+        matchUpsOf(east)!.find((m) => m.roundNumber === round && m.roundPosition === position)!.matchUpId;
+      const source = at(1, 2),
+        peer = at(2, 2),
+        final = at(3, 1);
+      const north = matchUpsOf(draw().structures!.find((s) => s.structureName === 'North')!)![0].matchUpId;
+      const start = structuredClone(storedRecord());
+      const enter = submit(true, true, true);
+      const played = mocks.generateOutcomeFromScoreString({ scoreString: '6-1 6-1', winningSide: 2 }).outcome!;
+      const advance = () => enter(source, played);
+      const otherHalf = () => {
+        submit(true)(at(1, 3), { matchUpStatus: WALKOVER, winningSide: 1 });
+        submit(true)(at(1, 4), { matchUpStatus: WALKOVER, winningSide: 2 });
+        enter(peer, { matchUpStatus: DEFAULTED, winningSide: 1, sideStatusCodes: { 2: 'DM' } });
+      };
+      otherHalf();
+      const expected = advance();
+      expect(stored(north).sideStatusCodes).toStrictEqual({ 2: 'DM' });
+      const standing = snapshot();
+      expect(engine.setState(start).success).toBe(true);
+      submit(true)(source, {
+        matchUpStatus: DOUBLE_WALKOVER,
+        sideStatusCodes: { 1: 'WOWO', 2: 'WOWO' },
+        score: { sets: [] },
+      });
+      otherHalf();
+      submit(true, true)(final, { matchUpStatus: status });
+      expect(stored(final)).toMatchObject({ matchUpStatus: status, drawPositions: [1, 5] });
+      // The BYE relays the loss. Its reason belongs on North only after the BYE leaves.
+      expect(stored(peer).sideStatusCodes).toStrictEqual({ 2: 'DM' });
+      expect(stored(north).matchUpStatus).toBe(BYE);
+      expect(stored(north)).not.toHaveProperty('sideStatusCodes');
+      checkCorrection(standing, expected, advance);
+    });
+  }
+}
+
+for (const eventType of [SINGLES, DOUBLES] as const) {
+  it(`${eventType} keeps the other walkover reason when retirement replaces a double default`, () => {
+    setClock(frozenInstant);
+    const drawProfiles = [
+      { eventType, drawType: FIRST_ROUND_LOSER_CONSOLATION, drawId, drawSize: 8, participantsCount: 6 },
+    ];
+    expect(mocks.generateTournamentRecord({ drawProfiles, nonRandom: 87000427, setState: true }).success).toBe(true);
+    const [main, consolation] = draw().structures!;
+    const at = (round: number, pos: number) =>
+      matchUpsOf(main)!.find((m) => m.roundNumber === round && m.roundPosition === pos)!.matchUpId;
+    const source = at(1, 2),
+      other = at(1, 3),
+      last = at(3, 1);
+    const receiver = matchUpsOf(consolation)!.find((m) => m.roundNumber === 2)!.matchUpId;
+    const start = structuredClone(storedRecord());
+    const enter = submit(true, true);
+    const retire: MatchUpOutcome = { matchUpStatus: RETIRED, winningSide: 2, score: { sets: [] } };
+    const sibling = () => {
+      enter(other, { matchUpStatus: WALKOVER, winningSide: 2, sideStatusCodes: { 1: 'W1' }, score: { sets: [] } });
+      submit(true)(at(2, 2), mocks.generateOutcomeFromScoreString({ scoreString: '6-1 6-1', winningSide: 2 }).outcome!);
+    };
+    sibling();
+    // The player who still exits keeps the original default reason.
+    const expected = enter(source, { ...retire, sideStatusCodes: { 1: 'DM' } });
+    expect(stored(receiver).sideStatusCodes).toStrictEqual({ 2: 'W1' });
+    const standing = snapshot();
+    expect(engine.setState(start).success).toBe(true);
+    submit(
+      true,
+      true,
+      true,
+    )(source, { matchUpStatus: DOUBLE_DEFAULT, sideStatusCodes: { 1: 'DM', 2: 'DM' }, score: { sets: [] } });
+    sibling();
+    submit(true)(last, { matchUpStatus: CANCELLED, score: { sets: [] } });
+    checkCorrection(standing, expected, () => enter(source, retire));
   });
 }
