@@ -27,6 +27,7 @@ import {
   CURTIS_CONSOLATION,
   FIRST_ROUND_LOSER_CONSOLATION,
   DOUBLE_ELIMINATION,
+  FEED_IN_CHAMPIONSHIP,
   FIRST_MATCH_LOSER_CONSOLATION,
   OLYMPIC,
   SINGLE_ELIMINATION,
@@ -229,6 +230,112 @@ for (const eventType of [SINGLES, DOUBLES] as const) {
       submit(true)(semi, played);
       expect(stored(loser).matchUpStatus).toBe(WALKOVER);
       checkCorrection(standing, expected, enter);
+    });
+  }
+}
+
+for (const eventType of [SINGLES, DOUBLES] as const) {
+  for (const matchUpStatus of [CANCELLED, ABANDONED] as const) {
+    it(`${eventType} takes back a carried walkover past two BYEs when the next award led to ${matchUpStatus}`, () => {
+      setClock(frozenInstant);
+      const drawProfiles = [{ eventType, drawType: FEED_IN_CHAMPIONSHIP, drawId, drawSize: 8, participantsCount: 6 }];
+      expect(mocks.generateTournamentRecord({ drawProfiles, nonRandom: 85000224, setState: true }).success).toBe(true);
+      const [main, back] = draw().structures!;
+      const at = (stage: typeof main, r: number, p = 1) =>
+        matchUpsOf(stage)!.find((m) => m.roundNumber === r && m.roundPosition === p)!.matchUpId;
+      const source = at(main, 1, 2);
+      const award = at(back, 3);
+      const final = at(back, 4);
+      const replace = () =>
+        submit(false, false)(source, { matchUpStatus: DEFAULTED, winningSide: 1, sideStatusCodes: { 2: 'DM' } });
+      const finish = () => {
+        submit(false, false)(at(main, 2), { matchUpStatus: WALKOVER, winningSide: 2 });
+        submit(false, true)(at(main, 1, 3), { matchUpStatus: DOUBLE_DEFAULT, sideStatusCodes: { 1: 'DM', 2: 'DM' } });
+        submit(false)(at(main, 3), { matchUpStatus: WALKOVER, winningSide: 2 });
+      };
+      const start = structuredClone(storedRecord());
+      replace();
+      finish();
+      const standing = snapshot();
+      expect(stored(award).matchUpStatus).toBe(TO_BE_PLAYED);
+      expect(engine.setState(start).success).toBe(true);
+      submit(false, true)(source, { matchUpStatus: WALKOVER, winningSide: 1, sideStatusCodes: { 2: 'W1' } });
+      finish();
+      expect(stored(award).matchUpStatus).toBe(WALKOVER);
+      submit(false)(final, { matchUpStatus });
+      checkCorrection(standing, { success: true }, replace);
+    });
+  }
+}
+
+for (const eventType of [SINGLES, DOUBLES] as const) {
+  for (const matchUpStatus of [CANCELLED, ABANDONED] as const) {
+    it(`${eventType} reopens the final after ${matchUpStatus} when a second exit removes its finalist`, () => {
+      setClock(frozenInstant);
+      const drawProfiles = [{ eventType, drawType: COMPASS, drawId, drawSize: 8, participantsCount: 8 }];
+      expect(mocks.generateTournamentRecord({ drawProfiles, nonRandom: 85000800, setState: true }).success).toBe(true);
+      const [main, back] = draw().structures!;
+      const at = (stage: typeof main, r: number, p = 1) =>
+        matchUpsOf(stage)!.find((m) => m.roundNumber === r && m.roundPosition === p)!.matchUpId;
+      const source = at(main, 1, 4);
+      const award = at(back, 1, 2);
+      const final = at(back, 2);
+      const played = (winningSide: number) =>
+        mocks.generateOutcomeFromScoreString({ scoreString: '6-1 6-1', winningSide }).outcome!;
+      const replace = (first = false) =>
+        submit(true, true)(source, {
+          matchUpStatus: DEFAULTED,
+          winningSide: 2,
+          sideStatusCodes: { 1: 'DM' },
+          ...(first && { score: played(2).score }),
+        });
+      const finish = () => {
+        submit(true, false)(at(main, 2, 2), { matchUpStatus: WALKOVER, winningSide: 2, sideStatusCodes: { 1: 'W1' } });
+        submit(true)(at(main, 1, 2), played(2));
+        submit(true, true)(at(back, 1), { matchUpStatus: WALKOVER, winningSide: 1, sideStatusCodes: { 2: 'W1' } });
+      };
+      submit(true)(at(main, 1), played(1));
+      submit(true, true)(at(main, 1, 3), { matchUpStatus: WALKOVER, winningSide: 2, sideStatusCodes: { 1: 'W1' } });
+      const start = structuredClone(storedRecord());
+      // A default with no new score retains the points already played.
+      const expected = replace(true);
+      finish();
+      const standing = snapshot();
+      expect(stored(award).matchUpStatus).toBe(DOUBLE_WALKOVER);
+      expect(engine.setState(start).success).toBe(true);
+      submit(true)(source, played(2));
+      finish();
+      expect(stored(award).matchUpStatus).toBe(WALKOVER);
+      submit(true)(final, { matchUpStatus });
+      checkCorrection(standing, expected, replace);
+    });
+  }
+}
+
+for (const eventType of [SINGLES, DOUBLES] as const) {
+  for (const matchUpStatus of [CANCELLED, ABANDONED] as const) {
+    it(`${eventType} clears a walkover that sent the other player to a final marked ${matchUpStatus}`, () => {
+      setClock(frozenInstant);
+      const drawProfiles = [{ eventType, drawType: COMPASS, drawId, drawSize: 8, participantsCount: 8 }];
+      expect(mocks.generateTournamentRecord({ drawProfiles, nonRandom: 87000736, setState: true }).success).toBe(true);
+      const [main, back] = draw().structures!;
+      const at = (stage: typeof main, r: number, p = 1) =>
+        matchUpsOf(stage)!.find((m) => m.roundNumber === r && m.roundPosition === p)!.matchUpId;
+      const source = at(main, 1);
+      const final = at(back, 2);
+      const match = at(back, 1);
+      for (const p of [2, 3, 4]) submit(true)(at(main, 1, p), { winningSide: 2 });
+      submit(true, true)(at(back, 1, 2), { matchUpStatus: WALKOVER, winningSide: 1, sideStatusCodes: { 2: 'W1' } });
+      const standing = snapshot();
+      submit(true, true)(source, {
+        matchUpStatus: WALKOVER,
+        winningSide: 2,
+        sideStatusCodes: { 1: 'W1' },
+        score: { sets: [] },
+      });
+      expect(stored(match).matchUpStatus).toBe(WALKOVER);
+      submit(true, true)(final, { matchUpStatus });
+      checkCorrection(standing, { success: true, connectedStructures: undefined }, () => submit(true)(source, clear));
     });
   }
 }
