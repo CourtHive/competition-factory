@@ -421,10 +421,32 @@ function occupant(draw: ClaimDraw, match: HydratedMatchUp, position?: number): C
   return { kind: seat.qualifier ? 'qualifier' : 'open' };
 }
 
+// A hand BYE can cover an earlier double exit. At the end of the link,
+// filling the other seat changes neither that placement nor its receipt.
+function heldBehindBye(draw: ClaimDraw, { match, claim, linked, feeder }: Feed, side: Side, position: number) {
+  if (!linked || claim.kind !== 'entrant' || match.tieMatchUps || match.winnerMatchUpId || match.loserMatchUpId)
+    return false;
+  const mark = match.sideExitProvenance?.[side];
+  if (mark?.previousMatchUpStatus !== DOUBLE_DEFAULT && mark?.previousMatchUpStatus !== DOUBLE_WALKOVER) return false;
+  if (claimAssignment(draw, match, position)?.byeFromPropagation) return false;
+  const donor = draw.inContextDrawMatchUps.find((m) => m.matchUpId === mark.sourceMatchUpId);
+  if (!donor || donor.loserMatchUpId !== match.matchUpId || donor.matchUpId === feeder.matchUpId) return false;
+  const target = claimEdges(draw, donor).targetMatchUps;
+  return (
+    target?.loserTargetDrawPosition === position &&
+    target.loserMatchUp?.matchUpId === match.matchUpId &&
+    donor.matchUpStatus === mark.previousMatchUpStatus &&
+    !donor.winningSide &&
+    mark.matchUpStatus === (donor.matchUpStatus === DOUBLE_DEFAULT ? DEFAULTED : WALKOVER) &&
+    Object.keys(match.sideExitProvenance ?? {}).length === 1
+  );
+}
+
 function opposite(draw: ClaimDraw, feed: Feed, side: Side, other?: number): Claim | undefined {
   const { match } = feed;
   const peer = occupant(draw, match, other);
   const status = match.matchUpStatus;
+  if (status === BYE && other && peer.kind === 'bye' && heldBehindBye(draw, feed, side, other)) return peer;
   if (status !== DEFAULTED && status !== WALKOVER) return match.sideExitProvenance ? undefined : peer;
   // Receipts describe the seat before this placement. Sorting in a new
   // reservation can move an existing carrier to the opposite side.
