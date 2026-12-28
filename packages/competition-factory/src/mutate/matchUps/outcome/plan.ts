@@ -3334,10 +3334,16 @@ function retainsByeKey(view: OutcomeView, before: OutcomeView, op: Extract<Outco
     return false;
   const structure = before.drawDefinition?.structures?.find((s) => s.structureId === op.structureId);
   const seat = positionAssignmentsOf(structure)?.find((s) => s.drawPosition === op.drawPosition);
-  // An empty onward place was never occupied by the player being withdrawn.
-  // Its first BYE keeps the same explicit vacancy as an initial placement.
+  // A loser advanced through a BYE also vacates the place beyond it.
+  // Only an open receiver leaves the onward vacancy a first placement.
   if (!isDoubleExit(before.existing.matchUpStatus))
-    return !!before.existing.winningSide && !!seat && !seat.bye && !seat.participantId;
+    return (
+      !!before.existing.winningSide &&
+      before.targets.loserMatchUpStatus === TO_BE_PLAYED &&
+      !!seat &&
+      !seat.bye &&
+      !seat.participantId
+    );
   return seat?.byeFromPropagation && Object.hasOwn(seat, 'participantId');
 }
 
