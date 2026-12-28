@@ -24,7 +24,7 @@ import { replayableEffectScope } from './effectScope';
 import { isClearOutcome } from '@Query/matchUp/isClearOutcome';
 import { isDoubleExit, isExit } from '@Validators/isExit';
 import { exitCarriedFrom } from '@Helpers/drawTopology/sideExitProvenance';
-import { lineValidToScore } from './plan/teamPlan';
+import { lineValidToScore, recordsLineAlone } from './plan/teamPlan';
 import { withCapturedClock } from '@Tools/clock';
 import { buildOutcomeView } from './view';
 import { getMatchUpsMap } from '@Query/matchUps/getMatchUpsMap';
@@ -555,7 +555,7 @@ const lineFlags = ({ flags }: OutcomeRequest): OutcomeRequest['flags'] => ({
 function dualCallFor(route: Route | undefined, args: BuildViewArgs, view: OutcomeView): DualCall | undefined {
   const line = view.line;
   // With automatic scoring off, no line decides or reopens its dual.
-  if (line?.autoCalcDisabled) return undefined;
+  if (line?.autoCalcDisabled || recordsLineAlone(view)) return undefined;
   // Removing a line can also reveal a different winner under the remaining tally.
   const replacing = line?.projectedWinningSide && (line.dualWinningSide || isDoubleExit(line.dualMatchUpStatus));
   const decided = !!line?.projectedWinningSide || !isDoubleExit(line?.dualMatchUpStatus);

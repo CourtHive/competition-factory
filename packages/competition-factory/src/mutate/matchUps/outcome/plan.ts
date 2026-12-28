@@ -118,6 +118,7 @@ import {
   arrivedLineUpOps,
   calledOffPointsOps,
   leavesDualAlone,
+  recordsLineAlone,
   dualLineUpOps,
   seatedLineUp,
   initialRelayLineUpOps,
@@ -2443,12 +2444,13 @@ function enteredOnReopenedMatch(args: PlanArgs): OutcomePlan | undefined {
   if (!decided || (!line && (route === CLEAR_SCORE || route === REMOVE_DIRECTED || route === 'noop'))) return;
   const { flags } = request;
   const matchUpId = line ? line.dualMatchUpId : request.matchUpId;
-  const cleared = step([], {
+  const reset = step([], {
     flags: { propagateRetirementAsExit: flags.propagateRetirementAsExit },
     matchUpStatus: TO_BE_PLAYED,
     score: { sets: [] },
     matchUpId,
   });
+  const cleared = reset?.ops || !line ? reset : withoutCarries(args, matchUpId);
   // the match is opened, not reset: what a clear takes from its lines they keep
   const lines = new Set(indexed(view, matchUpId)?.tieMatchUps?.map((tieMatchUp) => tieMatchUp.matchUpId));
   const ofLine = (op: OutcomeOp) =>
@@ -2468,6 +2470,30 @@ function enteredOnReopenedMatch(args: PlanArgs): OutcomePlan | undefined {
   if (!entered?.ops) return;
   const ops = [...opened.ops, ...(line ? entered.ops : withPointsPlayed(args, entered.ops))];
   return args.settles?.(ops) ? undefined : { ops, shape: entered.shape };
+}
+
+/**
+ * The exits carried into a match, taken back where each was entered: its result stands and is no longer carried on. That
+ * is what a line played in the match does.
+ */
+function withoutCarries({ view, step, request }: PlanArgs, matchUpId?: string): OutcomePlan | undefined {
+  const receipts = Object.values(indexed(view, matchUpId)?.sideExitProvenance ?? {});
+  const sources = new Set(receipts.map((receipt) => receipt?.sourceMatchUpId));
+  const ops: OutcomeOp[] = [];
+  for (const id of sources) {
+    const source = indexed(view, id);
+    const winningSide = source?.winningSide as 1 | 2 | undefined;
+    if (!step || !source || !winningSide) return;
+    const { propagateRetirementAsExit } = request.flags;
+    const flags = { propagateRetirementAsExit, propagateExitStatus: false };
+    const withdrawn = step(ops, { matchUpStatus: source.matchUpStatus, winningSide, matchUpId: id, flags });
+    if (!withdrawn?.ops) return;
+    ops.push(...withdrawn.ops);
+  }
+  const ofSource = (op: OutcomeOp) =>
+    ('matchUpId' in op && sources.has(op.matchUpId)) ||
+    (op.op === 'stampUpdatedAt' && op.entity === 'matchUp' && sources.has(op.id));
+  return { ops: ops.filter((op) => !ofSource(op)), shape: 'local' };
 }
 
 /**
@@ -3364,6 +3390,7 @@ function recordsPendingExit({ request, view }: PlanArgs): boolean {
   return (
     !flags.propagatingExit &&
     !!winningSide &&
+    !recordsLineAlone(view) &&
     (matchUpStatus === WALKOVER || matchUpStatus === DEFAULTED) &&
     view.participants.count === 1 &&
     (view.participants.exitAwardable || waitsForOtherLoser(view, request))

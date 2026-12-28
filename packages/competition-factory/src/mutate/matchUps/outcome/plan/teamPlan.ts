@@ -9,7 +9,7 @@ import { ensuredDualSides } from '@Mutate/matchUps/lineUps/ensureSideLineUps';
 import { hasPositionalReceipts } from '@Helpers/drawTopology/feederReceipts';
 import { planWinnerLineUp } from '@Mutate/matchUps/lineUps/planWinnerLineUp';
 import { isClearOutcome } from '@Query/matchUp/isClearOutcome';
-import { isDoubleExit, isExit } from '@Validators/isExit';
+import { isAnyExit, isDoubleExit, isExit } from '@Validators/isExit';
 import { makeDeepCopy } from '@Tools/makeDeepCopy';
 import { linkedArrivalSeat } from './linkedWinner';
 
@@ -133,6 +133,7 @@ export function teamReason({
   if (route === 'winner' && !lineValidToScore(view, request)) return 'team';
   // a round robin's group tally is re-read from the dual the line writes (`groupTally`, the group read off the dual)
   if (view.draw.tallied && !view.group) return 'team';
+  if (recordsLineAlone(view)) return undefined;
   // A winner entered directly on the dual stands until the lines decide.
   // A changed decision needs the dual's own direction plan, beyond a tally alone.
   if (line.dualWinningSide && line.projectedWinningSide !== line.dualWinningSide && !dual) return 'team';
@@ -149,7 +150,10 @@ export function teamReason({
 
 /** The line is written and its dual stays as it is. */
 export const leavesDualAlone = (view: OutcomeView, route?: Route, dual?: DualCall, status?: string) =>
-  standsBeneathDoubleExit(view, route, dual, status) || waitsBeneathExit(view, dual);
+  recordsLineAlone(view) || standsBeneathDoubleExit(view, route, dual, status) || waitsBeneathExit(view, dual);
+
+/** A dual an exit reached before both its teams did: a line entered there is recorded, and the exit stands. */
+export const recordsLineAlone = ({ line }: OutcomeView) => !!line?.missesTeam && isAnyExit(line.dualMatchUpStatus);
 
 /** A dual called off during play keeps the points its lines had earned. A line cleared afterwards takes its points
  * with it, and with none left the dual stores no score. */
