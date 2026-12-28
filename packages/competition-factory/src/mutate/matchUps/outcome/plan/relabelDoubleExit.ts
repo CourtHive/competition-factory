@@ -9,7 +9,7 @@ import { holdsReasons } from '../reasons';
 // constants and types
 import { FIRST_MATCHUP } from '@Constants/drawDefinitionConstants';
 import type { MatchUpStatusUnion } from '@Types/tournamentTypes';
-import { BYE } from '@Constants/matchUpStatusConstants';
+import { ABANDONED, BYE, CANCELLED } from '@Constants/matchUpStatusConstants';
 import type { HydratedMatchUp } from '@Types/hydrated';
 import type { PlanArgs } from '../types';
 import type { OutcomeOp } from '../ops';
@@ -84,7 +84,13 @@ export function relabelledAward(args: PlanArgs): OutcomeOp[] | undefined {
   const source = indexed(view, request.matchUpId);
   const next = indexed(view, targets.winnerMatchUpId);
   const matches = view.inContextDrawMatchUps;
-  if (!source || !matches || (holdsReasons(source) && !next?.winningSide)) return;
+  if (!source || !matches) return;
+  if (holdsReasons(source)) {
+    // A relabel keeps the awarded player in a called-off match. Let the
+    // source write replace the codes without withdrawing that player.
+    const later = next?.winningSide && indexed(view, next.winnerMatchUpId);
+    if (!later || (later.matchUpStatus !== CANCELLED && later.matchUpStatus !== ABANDONED) || !scoreless(later)) return;
+  }
   const loser = indexed(view, targets.loserMatchUpId);
   const others = matches.filter((m) => m.matchUpId !== next?.matchUpId && m.matchUpId !== loser?.matchUpId);
   if (hasSourceOrigin(others, source.matchUpId)) return;
