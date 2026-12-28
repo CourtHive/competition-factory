@@ -241,6 +241,7 @@ export type Resolution = {
 type Policy = Pick<OutcomeFlags, 'propagateExitStatus'> & {
   doubleExitPropagateBye?: boolean;
   carryReasonPastBye?: boolean;
+  firstArrival?: boolean;
 };
 type Stored = { matchUpStatus?: MatchUpStatusUnion; winningSide?: number; scoreHasValue?: boolean };
 
@@ -330,6 +331,7 @@ export type Receiver = {
   side: Side;
   peer: Claim;
   result: Resolution;
+  reopens?: boolean;
   carriedReason?: { sideNumber: Side; code: string };
 };
 
@@ -451,7 +453,19 @@ function opposite(draw: ClaimDraw, feed: Feed, side: Side, other?: number): Clai
   // Receipts describe the seat before this placement. Sorting in a new
   // reservation can move an existing carrier to the opposite side.
   const occupied = other && match.sides?.find((s) => s.drawPosition === other)?.sideNumber;
-  if (!standingExit(draw, feed, occupied === 1 || occupied === 2 ? occupied : side, peer)) return undefined;
+  // Reserving an empty seat beside a pending exit changes no result.
+  // The marked player stays put, even if an earlier BYE stored its
+  // receipt on the other side.
+  const reserved =
+    feed.claim.kind === 'open' &&
+    !match.winningSide &&
+    peer.kind === 'entrant' &&
+    !match.tieMatchUps &&
+    !match.collectionId &&
+    occupied === side &&
+    match.sideExitProvenance?.[side]?.matchUpStatus === status;
+  if (!reserved && !standingExit(draw, feed, occupied === 1 || occupied === 2 ? occupied : side, peer))
+    return undefined;
   if (peer.kind === 'entrant') return { kind: 'exit', status, participantId: peer.participantId };
   if (peer.kind === 'open') return { kind: 'exit', status };
   return undefined;
@@ -515,14 +529,14 @@ export function receive(draw: ClaimDraw, feed: Feed, policy: Policy, projected =
     isRecordedHere(match);
   // The opponent a team was waiting for takes the empty seat. The lines decided there stand, and the match goes on.
   const waits = claim.kind === 'entrant' && teamWaits(match);
+  // A new player can arrive directly or through a BYE. A scoreless
+  // cancellation belongs to the old pairing, including its reason.
+  const reopens =
+    policy.carryReasonPastBye &&
+    (claim.kind === 'exit' || (claim.kind === 'entrant' && policy.firstArrival)) &&
+    (match.matchUpStatus === INCOMPLETE || match.matchUpStatus === ABANDONED || match.matchUpStatus === CANCELLED);
   const stored = {
-    matchUpStatus:
-      waits ||
-      (policy.carryReasonPastBye &&
-        claim.kind === 'exit' &&
-        (match.matchUpStatus === INCOMPLETE || match.matchUpStatus === ABANDONED || match.matchUpStatus === CANCELLED))
-        ? TO_BE_PLAYED
-        : match.matchUpStatus,
+    matchUpStatus: waits || reopens ? TO_BE_PLAYED : match.matchUpStatus,
     // No winner went on from the vacant seat. The two losses now decide the match together.
     winningSide:
       feed.awardWithdrawal && claim.kind === 'exit' && match.winningSide === side ? undefined : match.winningSide,
@@ -538,7 +552,7 @@ export function receive(draw: ClaimDraw, feed: Feed, policy: Policy, projected =
     waits && resolved.status === TO_BE_PLAYED
       ? { ...resolved, status: IN_PROGRESS as typeof resolved.status }
       : resolved;
-  const receiver: Receiver = { feed, positions, side, peer, result };
+  const receiver: Receiver = { feed, positions, side, peer, result, reopens };
   // A side code comes from the losing player, but their seat here decides the key.
   if (claim.kind === 'exit' && claim.reason && (result.status !== BYE || !policy.carryReasonPastBye)) {
     if (peer.kind !== 'exit' || stored.matchUpStatus === result.status) return undefined;

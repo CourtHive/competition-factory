@@ -4,6 +4,7 @@ import { carriedExitStatus } from '@Helpers/drawTopology/sideExitProvenance';
 import { pairedWinnerReceipt } from './directionOps';
 import { hasSourceOrigin } from './placementClaims';
 import { isDoubleExit } from '@Validators/isExit';
+import { reservedFirstMatchBye } from './firstMatchBye';
 import { holdsReasons } from '../reasons';
 
 // constants and types
@@ -85,7 +86,7 @@ export function relabelledAward(args: PlanArgs): OutcomeOp[] | undefined {
   const next = indexed(view, targets.winnerMatchUpId);
   const matches = view.inContextDrawMatchUps;
   if (!source || !matches) return;
-  if (holdsReasons(source)) {
+  if (holdsReasons(source) && !reservedFirstMatchBye(view)) {
     // A relabel keeps the awarded player in a called-off match. Let the
     // source write replace the codes without withdrawing that player.
     const later = next?.winningSide && indexed(view, next.winnerMatchUpId);

@@ -4,7 +4,7 @@ import { checkScoreHasValue } from '@Scoring/analysis/checkScoreHasValue';
 import { liveWinnerAward, type LiveAward } from './awardedWinner';
 import { withdrawsEarlierCarry } from './pendingCarry';
 import { isDoubleExit } from '@Validators/isExit';
-import { doubleExitKeepsFirstMatchBye, firstMatchBye } from './firstMatchBye';
+import { doubleExitKeepsFirstMatchBye, firstMatchBye, reservedFirstMatchBye } from './firstMatchBye';
 import { holdsReasons } from '../reasons';
 import {
   claimAssignment,
@@ -120,17 +120,29 @@ function releaseClosedBye(
   match: HydratedMatchUp,
   crossed?: Set<string>,
 ) {
+  // The other path can already have sent the automatic winner into
+  // the rematch. Its place belongs to the same award as the BYE.
+  const awarded =
+    crossed &&
+    final.winningSide &&
+    pendingExitSide(final) === 3 - final.winningSide &&
+    !match.tieMatchUps &&
+    !match.collectionId &&
+    final.sides?.find((s) => s.sideNumber === final.winningSide)?.participantId;
   if (
-    (!isDoubleExit(final.matchUpStatus) && !(crossed?.has(final.matchUpId) && pendingExitSide(final))) ||
-    (positionsOf(final).length && !(crossed && isDoubleExit(final.matchUpStatus))) ||
-    match.sides?.some((s) => s.participantId || s.qualifier)
+    !awarded &&
+    ((!isDoubleExit(final.matchUpStatus) && !(crossed?.has(final.matchUpId) && pendingExitSide(final))) ||
+      (positionsOf(final).length && !(crossed && isDoubleExit(final.matchUpStatus))))
   )
     return false;
+  if (match.sides?.some((s) => s.qualifier || (s.participantId && s.participantId !== awarded))) return false;
   const byes = positionsOf(match).filter((p) => claimAssignment(draw, match, p)?.bye);
   const [drawPosition] = byes;
   if (byes.length !== 1 || !drawPosition || !claimAssignment(draw, match, drawPosition)?.byeFromPropagation)
     return false;
   const { matchUpId, structureId } = match;
+  const place = awarded && match.sides?.find((s) => s.participantId === awarded)?.drawPosition;
+  if (place) ops.push({ op: 'clearPosition', structureId, drawPosition: place, participantId: awarded });
   ops.push(
     { op: 'withdrawBye', structureId, drawPosition, announcesAssignments: false },
     { op: 'clearMatchUpBye', matchUpId, drawPosition },
@@ -309,6 +321,25 @@ function followClaim(state: Withdrawal, feed: Branch) {
       (r) => r.sourceMatchUpId === from.matchUpId && !carriedExitStatus(r),
     ) &&
     pairedExit(state.draw, from, match);
+  // Withdrawing the award can remove its winner from an unfinished
+  // match one round on. A scoreless label belongs to the old pairing.
+  if (
+    state.replacedCarry &&
+    open &&
+    match.matchUpStatus === INCOMPLETE &&
+    !match.winningSide &&
+    !match.sideExitProvenance &&
+    !holdsReasons(match) &&
+    position &&
+    loss.positions.has(position) &&
+    from.winningSide &&
+    from.sideExitProvenance &&
+    !match.tieMatchUps
+  ) {
+    state.ops.push({ op: 'setMatchUpResult', matchUpId: id, matchUpStatus: TO_BE_PLAYED, clearsResult: true });
+    state.lost.set(id, loss);
+    return true;
+  }
   if (!open || (!automatic(match) && !paired) || !loserSettled(state, match)) return false;
   if (paired) {
     state.ops.push({ op: 'setSideExitProvenance', matchUpId: id });
@@ -1386,6 +1417,7 @@ function withdrawDoubleFeeds(
     returned = old;
   }
   state.queue.push({ from: source, match: winner, position: returned });
+  if (reservedFirstMatchBye(view) && !carries) return true;
   if (
     !view.isTeam &&
     !view.line &&

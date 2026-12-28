@@ -1,4 +1,6 @@
 import { buildSideExitProvenance, buildCarriedExitProvenance } from '@Mutate/matchUps/matchUpStatus/sideExitProvenance';
+import { getHeldExit } from '@Mutate/drawDefinitions/positionGovernor/heldExitWork';
+import { callStatusReasons } from '@Mutate/matchUps/matchUpStatus/sideStatusCodes';
 import { recordedExitReceiptKey } from '@Helpers/drawTopology/feederReceipts';
 import { carriedExitStatus, isRecordedHere } from '@Helpers/drawTopology/sideExitProvenance';
 import { directLoserSeat, keyDirectLoserReceipt } from '@Query/matchUps/exitReceiptSides';
@@ -20,7 +22,7 @@ import { notesReason, scheduleReason } from './schedulePlan';
 import { plannedWinnerReceipt } from './producedTarget';
 import { scheduleArrivals } from './scheduleArrivals';
 import { isDoubleExit } from '@Validators/isExit';
-import { doubleExitKeepsFirstMatchBye, firstMatchBye } from './firstMatchBye';
+import { doubleExitKeepsFirstMatchBye, firstMatchBye, reservedFirstMatchBye } from './firstMatchBye';
 import { unusedDecider } from '../pendingFinal';
 import { arrivalSeed } from './seededArrival';
 import { withFirstWin } from './withFirstWin';
@@ -48,7 +50,6 @@ import {
   exitWriteIsV1s,
   submittedExitReason,
   cleanByeHome,
-  propagatesSingleExit,
   sideDrawPosition,
   indexed,
   positionsOf,
@@ -669,9 +670,6 @@ function freshWinner(args: PlanArgs) {
   if (view.activeDownstream && !teamWaits(indexed(view, targets.winnerMatchUpId))) return false;
   const unfinished =
     !view.isTeam &&
-    (!existing.scoreHasValue || write.resetsScore) &&
-    propagatesSingleExit(request) &&
-    direction?.loser?.arrives &&
     (existing.matchUpStatus === CANCELLED ||
       existing.matchUpStatus === ABANDONED ||
       existing.matchUpStatus === INCOMPLETE);
@@ -1099,6 +1097,11 @@ function departedSeat(released: number | undefined, added: boolean) {
   return added ? { removedDrawPosition: released } : { releasedDrawPosition: released };
 }
 
+function reopenedResult({ reopens, feed: { match } }: Receiver, status: MatchUpStatusUnion) {
+  if (!reopens || (status !== TO_BE_PLAYED && !match.matchUpStatusCode)) return;
+  return { clearsResult: true as const, statusReasons: callStatusReasons(match.matchUpId, { clear: true }, match) };
+}
+
 function resultWrites(projection: Projection, receiver: Receiver) {
   const { feed, positions, result } = receiver;
   const { match, claim, position } = feed;
@@ -1145,6 +1148,7 @@ function resultWrites(projection: Projection, receiver: Receiver) {
       // A fresh exit has no points to reset. Resetting would create an empty score.
       matchUpStatus: status,
       ...(closed && emptyScore(match) && { initializesScore: true }),
+      ...reopenedResult(receiver, status),
       carriedReason: receiver.carriedReason,
       ...(result.winner ? { winningSide: result.winner } : { removesWinningSide: true }),
     });
@@ -1659,21 +1663,38 @@ function fixedDoubleFeeds({ isTeam, draw, targets }: OutcomeView) {
   return !targets.winnerLink && !!(targets.loserLink ?? targets.winnerMatchUpId);
 }
 
+export function priorExitArrivals(args: PlanArgs, ops: OutcomeOp[]) {
+  // A BYE placed between the two results can leave an earlier exit
+  // waiting. Read its winner link after both new claims have arrived.
+  const { view } = args;
+  const working = args.project?.(ops);
+  if (!working) return;
+  for (const matchUp of working.inContextDrawMatchUps) {
+    if (matchUp.matchUpStatus !== BYE || !matchUp.sideExitProvenance) continue;
+    const held = getHeldExit({ ...working, matchUp });
+    if (!held) continue;
+    const { holder, origin } = held;
+    const previous = origin.previousMatchUpStatus;
+    if (previous !== DOUBLE_DEFAULT && previous !== DOUBLE_WALKOVER) return;
+    const match = working.inContextDrawMatchUps.find((m) => m.matchUpId === holder.winnerMatchUpId);
+    const position = holder.sides?.find((s) => !s.bye)?.drawPosition;
+    if (!match || !position || match.structureId !== holder.structureId) return;
+    return projectArrivals({ view, project: (more) => args.project?.([...ops, ...more]) }, working, [
+      {
+        feeder: holder,
+        match,
+        position,
+        previous,
+        originId: origin.sourceMatchUpId,
+        claim: { kind: 'exit', status: previous === DOUBLE_DEFAULT ? DEFAULTED : WALKOVER },
+      },
+    ]);
+  }
+  return undefined;
+}
+
 function retainsFirstMatchBye({ corrected, view }: PlanArgs) {
-  const { targets } = view;
-  // Neither player can lose a first match here. The reserved place
-  // was a BYE before this result and still has no eligible loser.
-  if (
-    !view.isTeam &&
-    !view.line &&
-    targets.loserLink?.linkCondition === FIRST_MATCHUP &&
-    targets.priorWinsBefore[1] > 0 &&
-    targets.priorWinsBefore[2] > 0 &&
-    targets.loserMatchUpStatus === BYE &&
-    targets.loserTargetSeat?.bye &&
-    targets.loserTargetSeat.byeFromPropagation
-  )
-    return true;
+  if (reservedFirstMatchBye(view)) return true;
   return (
     corrected &&
     firstMatchBye(corrected) &&
@@ -2105,7 +2126,9 @@ function projectReceiver(projection: Projection, feed: Feed, policy: Parameters<
         !!target &&
         target.structureId === feed.match.structureId &&
         !target.winningSide) ||
-      (!feed.match.winnerMatchUpId && !feed.match.loserMatchUpId && feed.match.matchUpStatus === BYE) ||
+      (!feed.match.winnerMatchUpId &&
+        !feed.match.loserMatchUpId &&
+        (feed.match.matchUpStatus === BYE || feed.match.matchUpStatus === TO_BE_PLAYED)) ||
       (!!feed.match.sideExitProvenance && !feed.match.winningSide) ||
       (!!final && final.structureId !== feed.match.structureId && feedsDecider(final));
   }
@@ -2276,6 +2299,15 @@ function finishAward(projection: Projection, receiver: Receiver, landing?: Landi
   return 'follow';
 }
 
+function arrivalPolicy(view: OutcomeView, propagateExitStatus?: boolean, previous?: OutcomeView) {
+  return {
+    propagateExitStatus,
+    doubleExitPropagateBye: view.draw.propagatesByeOnDoubleExit,
+    carryReasonPastBye: !view.isTeam && !view.line,
+    firstArrival: !previous && !view.existing.winningSide,
+  };
+}
+
 /** the result replaced was won by the same player */
 function entersWinnerAgain({ claim }: Feed, corrected?: OutcomeView) {
   const side = corrected?.existing.winningSide as 1 | 2 | undefined;
@@ -2307,11 +2339,7 @@ export function projectArrivals(
     ops: [],
   };
   const { ops, visited } = projection;
-  const policy = {
-    propagateExitStatus,
-    doubleExitPropagateBye: view.draw.propagatesByeOnDoubleExit,
-    carryReasonPastBye: !view.isTeam && !view.line,
-  };
+  const policy = arrivalPolicy(view, propagateExitStatus, before ?? corrected);
   // If both finish at a BYE, the two placements settle the result
   // without awarding a match or sending either player any further.
   const terminalByes =

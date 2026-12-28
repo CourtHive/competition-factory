@@ -38,6 +38,7 @@ import { waitsForOtherLoser, entersCarriedLoss, pendingExitOps, unawardedExit } 
 import { restoredReservation } from './plan/restoredReservation';
 import { isClearOutcome } from '@Query/matchUp/isClearOutcome';
 import { changedCarriedExit } from './plan/changedCarriedExit';
+import { heldByEnteredResult } from './plan/heldByEnteredResult';
 import { isAnyExit, isDoubleExit } from '@Validators/isExit';
 import { awardeePlayedOn } from './plan/unchangedExitClaims';
 import { convergedReason } from './plan/carriedConvergence';
@@ -154,6 +155,7 @@ import {
   arrivalReturnOps,
   emptyScore,
   planDoubleExitArrivals,
+  priorExitArrivals,
   planWinnerArrivals,
   repeatedLoserArrival,
   seatedDecider,
@@ -1418,6 +1420,19 @@ function repeatedTeamResult(args: PlanArgs): OutcomePlan | undefined {
 // The losing player can still return to play when the exit is withdrawn.
 function withdrawRepeatedExit(args: PlanArgs) {
   const { view, request, route, write } = args;
+  // A repeated retirement that sent no exit leaves the loser's
+  // entered match in place, even when the caller asks to propagate.
+  if (
+    !view.isTeam &&
+    write?.matchUpStatus === RETIRED &&
+    view.existing.matchUpStatus === RETIRED &&
+    !propagatesSingleExit(request) &&
+    !view.targets.loserMatchUpCarriesSourceExit &&
+    !view.existing.hasSideExitProvenance &&
+    view.targets.loserMatchUpStatus === COMPLETED &&
+    individualReentry(args)
+  )
+    return firstResultProgram(args, [], 'local');
   // An uncarried retirement still directs the same players. Withdraw the
   // old exit before the loser can be awarded a later match by mistake.
   if (
@@ -1620,7 +1635,11 @@ function firstDoubleExit(args: PlanArgs, before?: OutcomeView): OutcomePlan | un
   }
   const arrivals = planDoubleExitArrivals(args);
   if (!arrivals) return undefined;
-  return arrivalProgram(args, arrivals, 'local', before);
+  if (view.isTeam || view.line || before) return arrivalProgram(args, arrivals, 'local', before);
+  const entered = firstResultProgram({ ...args, settles: undefined }, arrivals, 'local');
+  if (!entered?.ops || !args.settles?.(entered.ops)) return entered;
+  const tail = priorExitArrivals(args, entered.ops);
+  return tail && firstResultProgram(args, [...arrivals, ...tail], 'local');
 }
 
 export function planOutcome(args: PlanArgs): OutcomePlan {
@@ -1715,6 +1734,15 @@ function recordedWhole(args: PlanArgs, plan: OutcomePlan): OutcomePlan {
     correctedDual(args) ??
     enteredOnReopenedMatch(args);
   if (corrected) return corrected;
+  // A correction held by an entered match has no downstream write.
+  // Give finalizePlan the local change only when its existing check
+  // will name that match and refuse the call before any write.
+  const { view, request } = args;
+  if (!view.isTeam && !request.flags.propagatingExit && individualReentry(args)) {
+    const local = firstResultProgram({ ...args, settles: undefined }, [], 'local');
+    const after = local?.ops && args.project?.(local.ops);
+    if (local && after && heldByEnteredResult(request, view, after.matchUpsMap.drawMatchUps)) return local;
+  }
   const recorded = args.recordWhole?.();
   if (!recorded) return plan;
   return { ops: writtenProgram(recorded.ops), shape: 'local', recordedResult: recorded.written };
@@ -2283,7 +2311,13 @@ function releasesCalledOff({ view, write }: PlanArgs): boolean {
 function beforeUnfinishedMatch(args: PlanArgs, planned?: OutcomePlan): OutcomePlan | undefined {
   const { view, request, write, step, settles } = args;
   const double = isDoubleExit(view.existing.matchUpStatus);
-  if (!step || view.isTeam || view.line || !(view.existing.winningSide || double)) return;
+  if (
+    !step ||
+    view.isTeam ||
+    view.line ||
+    !(view.existing.winningSide || double || write?.winningSide || isDoubleExit(write?.matchUpStatus))
+  )
+    return;
   const open: Extract<OutcomeOp, { op: 'setMatchUpResult' }>[] = [];
   const receivers = new Set([view.targets.winnerMatchUpId, view.targets.loserMatchUpId]);
   for (const id of receivers) {
@@ -2301,7 +2335,9 @@ function beforeUnfinishedMatch(args: PlanArgs, planned?: OutcomePlan): OutcomePl
     }
     if (
       !target ||
-      (target.matchUpStatus !== ABANDONED && target.matchUpStatus !== CANCELLED) ||
+      (target.matchUpStatus !== ABANDONED &&
+        target.matchUpStatus !== CANCELLED &&
+        (target.matchUpStatus !== INCOMPLETE || view.existing.winningSide || double)) ||
       target.winningSide ||
       !scoreless(target)
     )
