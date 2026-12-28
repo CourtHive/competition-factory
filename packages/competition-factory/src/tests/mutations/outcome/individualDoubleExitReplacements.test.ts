@@ -86,6 +86,153 @@ function checkChange(expected: unknown, apply: () => unknown) {
   expect(old).not.toHaveBeenCalled();
 }
 
+// The semifinal already has a result. The other side of the draw
+// still has to lose the old exit, including its copy beyond the BYE.
+for (const eventType of [SINGLES, DOUBLES] as const) {
+  for (const matchUpStatus of [DEFAULTED, WALKOVER] as const) {
+    it(`${eventType} withdraws a carried ${matchUpStatus} past a BYE when the semifinal holds the winner`, () => {
+      setClock(frozenInstant);
+      const drawProfiles = [{ eventType, drawType: DOUBLE_ELIMINATION, drawId, drawSize: 8, participantsCount: 6 }];
+      expect(mocks.generateTournamentRecord({ drawProfiles, nonRandom: 79000022, setState: true }).success).toBe(true);
+      const [main, back] = draw().structures!;
+      const at = (stage: typeof main, round: number, position: number) =>
+        matchUpsOf(stage)!.find((m) => m.roundNumber === round && m.roundPosition === position)!.matchUpId;
+      const source = at(main, 1, 3);
+      const held = at(main, 2, 2);
+      const next = at(main, 1, 2);
+      const bye = at(back, 1, 1);
+      const waiting = at(back, 2, 1);
+      const played = mocks.generateOutcomeFromScoreString({ scoreString: '6-1 6-1', winningSide: 2 }).outcome!;
+      const award = () => submit(true, false)(held, { matchUpStatus: DEFAULTED, winningSide: 2 });
+      const finish = () => submit(true)(next, { matchUpStatus: DOUBLE_DEFAULT, sideStatusCodes: { 1: 'DM', 2: 'DM' } });
+      const start = structuredClone(storedRecord());
+      expect(submit(true)(source, played)).toStrictEqual({ success: true, context: {} });
+      award();
+      const standing = snapshot();
+      const last = finish();
+      const final = snapshot();
+
+      expect(engine.setState(start).success).toBe(true);
+      const code = matchUpStatus === DEFAULTED ? 'DM' : 'W1';
+      submit(true, true)(source, { matchUpStatus, winningSide: 2, sideStatusCodes: { 1: code } });
+      award();
+      expect(stored(bye).matchUpStatus).toBe(BYE);
+      expect(stored(waiting).matchUpStatus).toBe(matchUpStatus);
+      expect(stored(waiting).sideStatusCodes).toStrictEqual({ 2: code });
+      // A local update of the same winner returns success without placement context.
+      checkCorrection(standing, { success: true }, () => submit(true)(source, played));
+      expect(stored(bye)).not.toHaveProperty('sideExitProvenance');
+      expect(stored(waiting)).not.toHaveProperty('sideExitProvenance');
+      expect(stored(waiting)).not.toHaveProperty('sideStatusCodes');
+      checkCorrection(final, last, finish);
+    });
+  }
+}
+
+for (const eventType of [SINGLES, DOUBLES] as const) {
+  it(`${eventType} removes the earlier award in the loser draw when the winner has already played again`, () => {
+    setClock(frozenInstant);
+    const drawProfiles = [{ eventType, drawType: DOUBLE_ELIMINATION, drawId, drawSize: 8, participantsCount: 8 }];
+    expect(mocks.generateTournamentRecord({ drawProfiles, nonRandom: 85000006, setState: true }).success).toBe(true);
+    const [main, back] = draw().structures!;
+    const at = (round: number, position: number) =>
+      matchUpsOf(main)!.find((m) => m.roundNumber === round && m.roundPosition === position)!.matchUpId;
+    const source = at(1, 4);
+    const other = at(1, 3);
+    const semi = at(2, 2);
+    const loser = matchUpsOf(back)!.find((m) => m.roundNumber === 1 && m.roundPosition === 1)!.matchUpId;
+    const played = mocks.generateOutcomeFromScoreString({ scoreString: '6-1 6-1', winningSide: 1 }).outcome!;
+    const finish = () => {
+      submit(true, false)(other, { matchUpStatus: WALKOVER, winningSide: 2, sideStatusCodes: { 1: 'W1' } });
+      submit(true, true)(at(1, 2), { matchUpStatus: DOUBLE_WALKOVER });
+      submit(true)(semi, { matchUpStatus: WALKOVER, winningSide: 2, sideStatusCodes: { 1: 'W1' } });
+    };
+    const start = structuredClone(storedRecord());
+    submit(true, true)(source, played);
+    finish();
+    const standing = snapshot();
+    expect(stored(loser).matchUpStatus).toBe(TO_BE_PLAYED);
+    expect(engine.setState(start).success).toBe(true);
+    submit(true, true)(source, { matchUpStatus: DEFAULTED, winningSide: 1, sideStatusCodes: { 2: 'DM' } });
+    finish();
+    expect(stored(loser).matchUpStatus).toBe(DEFAULTED);
+    expect(stored(loser).winningSide).toBe(1);
+    checkCorrection(standing, { success: true }, () => submit(true, true)(source, played));
+  });
+}
+
+for (const eventType of [SINGLES, DOUBLES] as const) {
+  for (const retire of [false, true]) {
+    it(`${eventType} keeps the opposite default after a ${retire ? 'retirement' : 'played score'} takes back a carried walkover`, () => {
+      setClock(frozenInstant);
+      const drawProfiles = [{ eventType, drawType: DOUBLE_ELIMINATION, drawId, drawSize: 8, participantsCount: 8 }];
+      expect(mocks.generateTournamentRecord({ drawProfiles, nonRandom: 79000747, setState: true }).success).toBe(true);
+      const [main, back] = draw().structures!;
+      const at = (r: number, p: number) =>
+        matchUpsOf(main)!.find((m) => m.roundNumber === r && m.roundPosition === p)!.matchUpId;
+      const source = at(1, 3);
+      const peer = at(1, 4);
+      const semi = at(2, 2);
+      const loser = matchUpsOf(back)!.find((m) => m.roundNumber === 1 && m.roundPosition === 1)!.matchUpId;
+      const replacement: MatchUpOutcome = retire
+        ? { matchUpStatus: RETIRED, winningSide: 1, sideStatusCodes: { 2: 'RJ' }, score: { sets: [] } }
+        : mocks.generateOutcomeFromScoreString({ scoreString: '6-1 6-1', winningSide: 1 }).outcome!;
+      const enter = () => submit(true, retire ? undefined : false)(source, replacement);
+      const finish = () => {
+        submit(true, true)(peer, { matchUpStatus: DEFAULTED, winningSide: 2, sideStatusCodes: { 1: 'DM' } });
+        submit(true)(semi, { matchUpStatus: DOUBLE_WALKOVER, sideStatusCodes: { 1: 'WOWO', 2: 'WOWO' } });
+      };
+      const start = structuredClone(storedRecord());
+      enter();
+      finish();
+      const standing = snapshot();
+      expect(stored(loser).sideStatusCodes).toStrictEqual({ 2: 'DM' });
+      expect(engine.setState(start).success).toBe(true);
+      submit(true, true)(source, { matchUpStatus: WALKOVER, winningSide: 1, sideStatusCodes: { 2: 'W1' } });
+      finish();
+      expect(stored(loser).matchUpStatus).toBe(DOUBLE_WALKOVER);
+      checkCorrection(standing, { success: true }, enter);
+    });
+  }
+}
+
+for (const eventType of [SINGLES, DOUBLES] as const) {
+  for (const empty of [false, true]) {
+    it(`${eventType} replaces played points with a carried walkover beside another walkover, empty score ${empty}`, () => {
+      setClock(frozenInstant);
+      const drawProfiles = [{ eventType, drawType: DOUBLE_ELIMINATION, drawId, drawSize: 8, participantsCount: 8 }];
+      expect(mocks.generateTournamentRecord({ drawProfiles, nonRandom: 79000369, setState: true }).success).toBe(true);
+      const [main, back] = draw().structures!;
+      const at = (r: number, p: number) =>
+        matchUpsOf(main)!.find((m) => m.roundNumber === r && m.roundPosition === p)!.matchUpId;
+      const source = at(1, 3);
+      const peer = at(1, 4);
+      const semi = at(2, 2);
+      const loser = matchUpsOf(back)!.find((m) => m.roundNumber === 1 && m.roundPosition === 1)!.matchUpId;
+      const played = mocks.generateOutcomeFromScoreString({ scoreString: '6-1 6-1', winningSide: 1 }).outcome!;
+      const enter = () =>
+        submit(true, true)(source, {
+          matchUpStatus: WALKOVER,
+          winningSide: 1,
+          sideStatusCodes: { 2: 'W1' },
+          ...(empty && { score: { sets: [] } }),
+        });
+      submit(true, true)(peer, { matchUpStatus: WALKOVER, winningSide: 2, sideStatusCodes: { 1: 'W1' } });
+      const start = structuredClone(storedRecord());
+      const expected = enter();
+      submit(true)(semi, played);
+      const standing = snapshot();
+      expect(stored(loser).matchUpStatus).toBe(DOUBLE_WALKOVER);
+      expect(stored(source)).not.toHaveProperty('score');
+      expect(engine.setState(start).success).toBe(true);
+      submit(true)(source, played);
+      submit(true)(semi, played);
+      expect(stored(loser).matchUpStatus).toBe(WALKOVER);
+      checkCorrection(standing, expected, enter);
+    });
+  }
+}
+
 const clear: MatchUpOutcome = { matchUpStatus: TO_BE_PLAYED, score: { sets: [] }, clearStatusCodes: true };
 
 const replacements: MatchUpOutcome[] = [
