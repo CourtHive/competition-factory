@@ -566,7 +566,9 @@ function dualCallFor(route: Route | undefined, args: BuildViewArgs, view: Outcom
   const replacing = line?.projectedWinningSide && (line.dualWinningSide || isDoubleExit(line.dualMatchUpStatus));
   const decided = !!line?.projectedWinningSide || !isDoubleExit(line?.dualMatchUpStatus);
   // The last line can end level and still complete a dual that its total decides.
-  const levels = !!line?.projectedWinningSide && !replacing && (route === REMOVE_DIRECTED || route === APPLY_VALUES);
+  // So can a line that both sides leave, where the match was opened again with its other lines played.
+  const undecided = route === REMOVE_DIRECTED || route === APPLY_VALUES || route === 'only-score';
+  const levels = !!line?.projectedWinningSide && !replacing && undecided;
   if (levels) return decidedDualCall(args, view);
   // Lines played in a match entered as a walkover replace it, also where the winner has played on.
   const replays = !!line?.relabelsDualExit && route === APPLY_VALUES;
@@ -770,6 +772,7 @@ function settleSites(args: BuildViewArgs, view: OutcomeView, working: WorkingVie
     contained:
       !!view.draw.luckyBased || (!!view.group && !view.group.adHoc) || !!view.line || !view.targets.winnerMatchUpId,
     inContextDrawMatchUps: view.inContextDrawMatchUps,
+    dualMatchUpId: view.line?.dualMatchUpId,
     matchUpId: args.request.matchUpId,
     tournamentRecord: args.tournamentRecord,
     drawDefinition: args.drawDefinition,
