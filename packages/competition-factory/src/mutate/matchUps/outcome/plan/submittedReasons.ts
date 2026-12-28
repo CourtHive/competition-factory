@@ -132,10 +132,11 @@ function carriedReasons(matchUp: HydratedMatchUp, before: HydratedMatchUp | unde
     // A default or walkover entered for a waiting player is its own
     // source, even when the other side later exits as well.
     if (receipt?.sourceMatchUpId === matchUp.matchUpId) reason = matchUp.sideStatusCodes?.[side];
-    else if (carriedExitStatus(receipt))
-      reason = isDoubleExit(receipt?.previousMatchUpStatus)
-        ? producedReason(before, side, receipt?.sourceMatchUpId)
-        : reasonAtSource(view, receipt);
+    else if (carriedExitStatus(receipt)) {
+      // A double exit sends no player on to carry a previous reason.
+      if (!isDoubleExit(receipt?.previousMatchUpStatus)) reason = reasonAtSource(view, receipt);
+      else if (view.isTeam || view.line) reason = producedReason(before, side, receipt?.sourceMatchUpId);
+    }
     // a reason entered on the match itself, for an exit nothing carried there
     else if (!receipt && !before?.sideExitProvenance?.[side]) reason = matchUp.sideStatusCodes?.[side];
     if (reason) reasons[side] = reason;

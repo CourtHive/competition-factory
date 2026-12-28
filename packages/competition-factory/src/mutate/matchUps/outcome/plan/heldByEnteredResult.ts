@@ -5,7 +5,7 @@ import { indexed, propagatesSingleExit, SINGLE_EXITS } from './planShared';
 import { isAnyExit, isDoubleExit } from '@Validators/isExit';
 
 // constants and types
-import { BYE, DEFAULTED, IN_PROGRESS, RETIRED, WALKOVER } from '@Constants/matchUpStatusConstants';
+import { BYE, DEFAULTED, INCOMPLETE, IN_PROGRESS, RETIRED, WALKOVER } from '@Constants/matchUpStatusConstants';
 import type { OutcomeRequest, OutcomeView } from '../types';
 import type { HydratedMatchUp } from '@Types/hydrated';
 import type { MatchUp } from '@Types/tournamentTypes';
@@ -100,6 +100,51 @@ function carriedOverPlayedLine({ matchUpId }: OutcomeRequest, view: OutcomeView,
   )?.matchUpId;
 }
 
+// An explicitly unfinished Decider belongs to the players too, even before the first point.
+export function enteredDecider(match: HydratedMatchUp) {
+  return !match.tieMatchUps && (match.matchUpStatus === INCOMPLETE || hasEarnedResult(match));
+}
+
+// The player who won this award went on to play. An earlier exchange
+// relabelled both the loss and a place in the rematch. The award itself
+// has to stand for those entered results to remain possible.
+function tradedAward(request: OutcomeRequest, view: OutcomeView, award: MatchUp) {
+  const { swap } = view.targets;
+  if (
+    view.isTeam ||
+    view.line ||
+    !request.flags.allowChangePropagation ||
+    !request.winningSide ||
+    request.winningSide === view.existing.winningSide ||
+    !swap?.relabels ||
+    !award.winningSide
+  )
+    return false;
+  const before = indexed(view, award.matchUpId);
+  if (
+    before?.winningSide !== award.winningSide ||
+    before.matchUpStatus !== award.matchUpStatus ||
+    !swap.relabels.some(
+      (r) =>
+        r.structureId === before.structureId &&
+        before.sides?.some(
+          (s) =>
+            s.sideNumber !== before.winningSide &&
+            s.drawPosition === r.drawPosition &&
+            s.participantId !== r.participantId,
+        ),
+    ) ||
+    !enteredFrom(view, indexed(view, before.winnerMatchUpId))
+  )
+    return false;
+  return swap.pathMatchUpIds.some((id) => {
+    const final = indexed(view, id);
+    if (!final?.winnerMatchUpId || final.winnerMatchUpId !== final.loserMatchUpId) return false;
+    const rematch = indexed(view, final.winnerMatchUpId);
+    return rematch && enteredDecider(rematch) && swap.relabels?.some((r) => r.structureId === rematch.structureId);
+  });
+}
+
 /**
  * AN ENTERED RESULT FURTHER ON HOLDS THOSE WHO ARE IN IT. A corrected result can owe a change there: the exit it had
  * carried on taken back, or a new one carried on. Where such a result stands in the way the plan leaves the draw beyond as
@@ -125,6 +170,7 @@ export function heldByEnteredResult(request: OutcomeRequest, view: OutcomeView, 
       (source.matchUpStatus === WALKOVER || source.matchUpStatus === DEFAULTED);
     const withdraws = !view.line && (request.flags.propagateExitStatus === false || replacesExit);
     if (SINGLE_EXITS.has(status) && !withdraws) return undefined;
+    if (carriedTo.length === 1 && tradedAward(request, view, carriedTo[0])) return;
     return enteredFrom(view, indexed(view, carriedTo[0].matchUpId));
   }
   if (view.line || !request.flags.propagateExitStatus || (status !== WALKOVER && status !== DEFAULTED))

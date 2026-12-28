@@ -39,7 +39,7 @@ import { waitsForOtherLoser, entersCarriedLoss, pendingExitOps, unawardedExit } 
 import { restoredReservation } from './plan/restoredReservation';
 import { isClearOutcome } from '@Query/matchUp/isClearOutcome';
 import { changedCarriedExit } from './plan/changedCarriedExit';
-import { heldByEnteredResult } from './plan/heldByEnteredResult';
+import { enteredFrom, heldByEnteredResult } from './plan/heldByEnteredResult';
 import { isAnyExit, isDoubleExit } from '@Validators/isExit';
 import { awardeePlayedOn } from './plan/unchangedExitClaims';
 import { convergedReason } from './plan/carriedConvergence';
@@ -1308,13 +1308,7 @@ function relabelResult(args: PlanArgs, refresh: OutcomeOp[]) {
   if (args.drawDefinition?.structures?.some((s) => matchUpsOf(s)?.some(hasPositionalReceipts))) return undefined;
   const removal = withdrawnClaims(args, 'loser-only');
   if (!removal?.length) return undefined;
-  const swap = swaps.filter(
-    (op) =>
-      op.op !== 'relabelPosition' ||
-      !removal.some(
-        (c) => c.op === 'clearPosition' && c.structureId === op.structureId && c.drawPosition === op.drawPosition,
-      ),
-  );
+  const swap = remainingRelabels(swaps, removal);
   const stays = args.route === APPLY_VALUES && view.targets.loserMatchUpStatus === TO_BE_PLAYED;
   return replaceLoser({ ...args, write: source }, [...removal, ...swap, ...refresh], effect, stays);
 }
@@ -2266,6 +2260,87 @@ function changedLossLabel(args: PlanArgs) {
   return firstResultProgram(args, ops, route === 'winner' ? 'direction' : 'local', view);
 }
 
+// A cleared position is assigned again when its new loser arrives.
+function remainingRelabels(swaps: OutcomeOp[], removal: OutcomeOp[]) {
+  return swaps.filter(
+    (op) =>
+      op.op !== 'relabelPosition' ||
+      !removal.some(
+        (c) => c.op === 'clearPosition' && c.structureId === op.structureId && c.drawPosition === op.drawPosition,
+      ),
+  );
+}
+
+// When taking away this award would unseat somebody who played on,
+// do the exchange without sending a second exit into it.
+function holdsExchangedPlace(view: OutcomeView, match: HydratedMatchUp) {
+  return (
+    match.winningSide &&
+    match.sideExitProvenance &&
+    match.sides?.some(
+      (s) => s.sideNumber === match.winningSide && s.drawPosition === view.targets.loserTargetDrawPosition,
+    ) &&
+    enteredFrom(view, indexed(view, match.winnerMatchUpId))
+  );
+}
+
+function exchangedAward(
+  match: HydratedMatchUp,
+  prior: MatchUpStatusUnion,
+  status: typeof WALKOVER | typeof DEFAULTED,
+  other?: MatchUpStatusUnion,
+): OutcomeOp | undefined {
+  const { matchUpStatus, matchUpId, winningSide } = match;
+  if (other ? !isDoubleExit(matchUpStatus) : matchUpStatus !== prior) return;
+  const updated = other ? collapseDoubleExitStatus([other, status]) : status;
+  if (other && updated !== matchUpStatus) return;
+  return {
+    op: 'setMatchUpResult',
+    matchUpId,
+    matchUpStatus: updated,
+    winningSide: winningSide === 1 || winningSide === 2 ? winningSide : undefined,
+    retainedExitPlanned: true,
+  };
+}
+
+// Follow a carried loss through its BYEs and any subsequent loser
+// link. Only a receipt from this path can change the next award.
+function exchangedCarry(view: OutcomeView, sourceId: string, status: typeof WALKOVER | typeof DEFAULTED) {
+  const ops: OutcomeOp[] = [];
+  let match = indexed(view, view.targets.loserMatchUpId);
+  let origin = sourceId;
+  const seen = new Set<string>();
+  while (match && !seen.has(match.matchUpId)) {
+    const { matchUpId, sideExitProvenance: exits, winningSide } = match;
+    const side = ([1, 2] as const).find((n) => exits?.[n]?.sourceMatchUpId === origin);
+    const prior = side && exits?.[side];
+    const previous = carriedExitStatus(prior);
+    if (!prior || !side || !previous) break;
+    const key = view.retainedReceiptKey?.(match, side);
+    if (!key || !scoreless(match) || side === winningSide) return;
+    seen.add(matchUpId);
+    const bye = match.matchUpStatus === BYE;
+    const other = carriedExitStatus(exits?.[3 - side]);
+    if (!bye) {
+      const update = exchangedAward(match, previous, status, other);
+      if (!update) return;
+      ops.push(update);
+    }
+    ops.push(
+      {
+        op: 'mergeSideExitProvenance',
+        matchUpId,
+        provenance: { [key]: { ...prior, matchUpStatus: status, previousMatchUpStatus: status } },
+      },
+      { op: 'stampUpdatedAt', entity: 'matchUp', id: matchUpId },
+    );
+    if (other) break;
+    if (!bye) origin = matchUpId;
+    match = indexed(view, bye ? match.winnerMatchUpId : match.loserMatchUpId);
+  }
+  return ops.length ? ops : undefined;
+}
+
 // In an allowed exchange, later results belong to the positions they
 // were entered on. Only the players move. A pending carry can leave
 // without disturbing the player who advanced through a BYE.
@@ -2299,9 +2374,18 @@ function standingSwap(args: PlanArgs) {
     view.inContextDrawMatchUps?.filter((m) => exitCarriedFrom({ sourceMatchUpId: origin, matchUp: m })) ?? [];
   const propagate = propagatesSingleExit({ ...request, matchUpStatus: write.matchUpStatus });
   if (!carried.length) {
-    // the exit meets what was only awarded there; a result somebody entered stands
-    if (propagate && !hasEarnedResult(match)) return;
-  } else if (propagate) return;
+    if (propagate && !hasEarnedResult(match) && !holdsExchangedPlace(view, match)) return;
+  } else if (propagate) {
+    if (write.matchUpStatus !== WALKOVER && write.matchUpStatus !== DEFAULTED) return;
+    const updated = exchangedCarry(view, origin, write.matchUpStatus);
+    if (!updated) return;
+    return firstResultProgram(args, [...arrivals, ...updated], 'local', view);
+  }
+  if (isDoubleExit(match.matchUpStatus) && carried.length === 1 && carried[0].matchUpId === match.matchUpId) {
+    const removal = withdrawnClaims(args, HELD_LOSER);
+    if (!removal?.length) return;
+    return replaceLoser(args, [...removal, ...remainingRelabels(arrivals, removal)], 'local');
+  }
   if (carried.some((target) => target.winningSide)) {
     const removed = withdrawnClaims(args, HELD_LOSER);
     if (
