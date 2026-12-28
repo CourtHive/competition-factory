@@ -123,7 +123,7 @@ function carriedReasons(matchUp: HydratedMatchUp, before: HydratedMatchUp | unde
     if (receipt?.sourceMatchUpId === matchUp.matchUpId) reason = matchUp.sideStatusCodes?.[side];
     else if (carriedExitStatus(receipt))
       reason = isDoubleExit(receipt?.previousMatchUpStatus)
-        ? producedReason(before, side)
+        ? producedReason(before, side, receipt?.sourceMatchUpId)
         : reasonAtSource(view, receipt);
     // a reason entered on the match itself, for an exit nothing carried there
     else if (!receipt && !before?.sideExitProvenance?.[side]) reason = matchUp.sideStatusCodes?.[side];
@@ -133,11 +133,20 @@ function carriedReasons(matchUp: HydratedMatchUp, before: HydratedMatchUp | unde
 }
 
 /**
- * What a double exit produced is no player's exit and has no reason of its own. One already on that side stays while an
- * exit still stands there.
+ * A double exit sends nobody on. Retain a saved code for the same
+ * double exit, never a reason belonging to a player withdrawn here.
  */
-function producedReason(before: HydratedMatchUp | undefined, side: 1 | 2): string | undefined {
-  return carriedExitStatus(before?.sideExitProvenance?.[side]) ? before?.sideStatusCodes?.[side] : undefined;
+function producedReason(before: HydratedMatchUp | undefined, side: 1 | 2, sourceId?: string): string | undefined {
+  const prior = before?.sideExitProvenance?.[side];
+  if (
+    prior &&
+    prior.sourceMatchUpId === sourceId &&
+    !isDoubleExit(prior.previousMatchUpStatus) &&
+    !isDoubleExit(before?.matchUpStatus) &&
+    before?.sides?.some((s) => s.sideNumber === side && s.participantId)
+  )
+    return;
+  return carriedExitStatus(prior) ? before?.sideStatusCodes?.[side] : undefined;
 }
 
 /**

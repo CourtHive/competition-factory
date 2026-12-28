@@ -1738,6 +1738,8 @@ function recordedWhole(args: PlanArgs, plan: OutcomePlan): OutcomePlan {
     correctedDual(args) ??
     enteredOnReopenedMatch(args);
   if (corrected) return corrected;
+  const completed = finishHeldExit(args, plan);
+  if (completed) return completed;
   // A correction held by an entered match has no downstream write.
   // Give finalizePlan the local change only when its existing check
   // will name that match and refuse the call before any write.
@@ -1750,6 +1752,28 @@ function recordedWhole(args: PlanArgs, plan: OutcomePlan): OutcomePlan {
   const recorded = args.recordWhole?.();
   if (!recorded) return plan;
   return { ops: writtenProgram(recorded.ops), shape: 'local', recordedResult: recorded.written };
+}
+
+// Once the new pairing is known, a separate exit held behind a BYE
+// can have an opponent. Finish both paths before publishing either.
+function finishHeldExit(args: PlanArgs, plan: OutcomePlan): OutcomePlan | undefined {
+  const { view } = args;
+  if (
+    view.isTeam ||
+    view.line ||
+    view.group ||
+    !args.settles ||
+    !args.project ||
+    !view.inContextDrawMatchUps?.some((m) => m.sideExitProvenance && m.sides?.some((s) => s.bye))
+  )
+    return;
+  const open = { ...args, settles: undefined };
+  const candidate = plan.ops ? plan : (correctedResult(open, plan) ?? enteredPlan(open));
+  if (!candidate?.ops) return;
+  const tail = priorExitArrivals(args, candidate.ops);
+  if (!tail?.length) return;
+  const ops = [...candidate.ops, ...tail];
+  return args.settles(ops) ? undefined : { ...candidate, ops };
 }
 
 // Both links from a final reach the same rematch. A repeated win
@@ -2047,7 +2071,7 @@ function releasedArrival({ view, step, request, route, settles }: PlanArgs) {
 function repeatedAward(args: PlanArgs) {
   const { request, view, write } = args;
   if (
-    args.route !== APPLY_VALUES ||
+    (args.route !== APPLY_VALUES && args.route !== 'winner') ||
     view.line ||
     view.isTeam ||
     !write ||
@@ -2056,7 +2080,7 @@ function repeatedAward(args: PlanArgs) {
     write.winningSide !== view.existing.winningSide ||
     write.matchUpStatus !== view.existing.matchUpStatus ||
     request.statusReasons?.input.submitted ||
-    view.targets.loserMatchUpId
+    (view.targets.loserMatchUpId && !view.targets.loserTargetSeat?.bye)
   )
     return;
   const source = indexed(view, request.matchUpId);
@@ -2068,7 +2092,7 @@ function repeatedAward(args: PlanArgs) {
     carriedExitStatus(source.sideExitProvenance?.[side]) !== write.matchUpStatus
   )
     return;
-  return firstResultProgram(args, [], 'local');
+  return firstResultProgram(args, [], args.route === 'winner' ? 'direction' : 'local');
 }
 
 // The player was already put out here by the director. Changing the
@@ -2677,7 +2701,7 @@ function correctedDual(args: PlanArgs): OutcomePlan | undefined {
 // within this structure without a participant assignment.
 function unnamedWinner(args: PlanArgs) {
   const { view, write, route } = args;
-  const { source, winner, winnerMatchUpId, sideDrawPositions: places } = view.targets;
+  const { source, winner, winnerMatchUpId } = view.targets;
   if (
     view.isTeam ||
     view.line ||
@@ -2688,7 +2712,7 @@ function unnamedWinner(args: PlanArgs) {
     view.existing.matchUpStatus !== TO_BE_PLAYED ||
     source.roundNumber !== 1 ||
     view.targets.sideParticipantIds[write.winningSide as 1 | 2] ||
-    !places[write.winningSide as 1 | 2] ||
+    !sideDrawPosition(view, write.winningSide as 1 | 2) ||
     !winnerMatchUpId ||
     !winner ||
     winner.structureId !== source.structureId ||

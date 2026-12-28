@@ -323,6 +323,12 @@ function playedLoss(draw: ClaimDraw, match: HydratedMatchUp, id: string, positio
     if (!next || next.roundNumber !== (match.roundNumber ?? 0) + 1 || !holdsPosition(next, id, position)) return false;
     match = next;
   }
+  // The director already entered this player's loss here. The carried
+  // exit needs no second receipt against that same player.
+  if (!match.winningSide && isRecordedHere(match)) {
+    const side = match.sides?.find((s) => s.participantId === id)?.sideNumber;
+    return !!side && match.sideExitProvenance?.[side]?.sourceMatchUpId === match.matchUpId;
+  }
   if (!match.winningSide && !isDoubleExit(match.matchUpStatus)) return false;
   if (!match.sideExitProvenance || isRecordedHere(match))
     return match.sides?.filter((side) => side.participantId).length === 2;
