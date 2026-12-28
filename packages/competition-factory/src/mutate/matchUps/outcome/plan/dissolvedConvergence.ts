@@ -100,6 +100,9 @@ export function publishedRemoval(
     if (op.op !== 'setMatchUpResult' || op.matchUpStatus !== TO_BE_PLAYED) return true;
     const prior = indexed(view, op.matchUpId);
     if (!prior || (prior.matchUpStatus !== WALKOVER && prior.matchUpStatus !== DEFAULTED)) return true;
+    // A reason travels back with the player. The old receiver must let it
+    // go even if a newly produced exit leaves the same label here.
+    if (!view.isTeam && !view.line && prior.sideStatusCodes && op.withdrawsCarry) return true;
     // A correction keeping both players can change the exit label through
     // a BYE without changing who won the award or when it was earned.
     if (prior.winningSide && !sameWinner && op.matchUpId !== continuingReceiver) return true;

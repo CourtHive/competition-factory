@@ -374,6 +374,8 @@ export type OutcomeOp =
     }
   | {
       op: 'setMatchUpBye';
+      /** A waiting player takes their reason to the next match when the opposite seat becomes a BYE. */
+      blankExitSide?: 1 | 2;
       /** The direct BYE service preserves this field; result-writer paths clear it. */
       preservesOrderOfFinish?: true;
       /** the matchUp the reserved seat is in: BYE, its score and winner removed (v1's `setMatchUpStatusBYE`) */
@@ -411,7 +413,7 @@ export type OutcomeOp =
       matchUpId: string;
       drawPosition: number;
       /** A carried exit waits when the BYE goes. A later award writes its own result. */
-      rederived?: { matchUpStatus: MatchUpStatusUnion };
+      rederived?: { matchUpStatus: MatchUpStatusUnion; reason?: { side: number; code: string } };
       /** the relayed copy converged onward: its surviving origin is retained by the unwind's separate ops */
       retainedOnwardMatchUpId?: string;
       /**
@@ -770,6 +772,7 @@ function setMatchUpResult(matchUp: MatchUp, op: Extract<OutcomeOp, { op: 'setMat
   if (op.statusReasons && own) writeStatusReasons(matchUp, op.statusReasons);
   if (op.carriedReason) {
     const { sideNumber, code } = op.carriedReason;
+    delete matchUp.matchUpStatusCode;
     matchUp.sideStatusCodes = { ...matchUp.sideStatusCodes, [sideNumber]: code };
   }
   if (op.notes) Object.assign(matchUp, { notes: op.notes });
@@ -1158,6 +1161,7 @@ function foldAssignBye(
 function foldSetMatchUpBye(op: OpOf<'setMatchUpBye'>, { matchUps }: DrawIndex, context: FoldContext): Folded {
   const matchUp = matchUps.get(op.matchUpId);
   if (!matchUp) return { error: `setMatchUpBye: no matchUp ${op.matchUpId}` };
+  if (op.blankExitSide) blankSideExitCode(matchUp, op.blankExitSide);
   matchUp.matchUpStatus = BYE;
   if (matchUp.matchUpFormat === undefined) delete matchUp.matchUpFormat;
   delete matchUp.score;
@@ -1193,6 +1197,8 @@ function foldClearMatchUpBye(op: OpOf<'clearMatchUpBye'>, { matchUps }: DrawInde
   const matchUp = matchUps.get(op.matchUpId);
   if (!matchUp) return { error: `clearMatchUpBye: no matchUp ${op.matchUpId}` };
   matchUp.matchUpStatus = op.rederived?.matchUpStatus ?? TO_BE_PLAYED;
+  const reason = op.rederived?.reason;
+  if (reason) matchUp.sideStatusCodes = { [reason.side]: reason.code };
   delete matchUp.winningSide;
   // positionClear clears the side record before restoring the retained entry, so its own key moves last.
   const retained = op.rederived && matchUp.sideExitProvenance ? { ...matchUp.sideExitProvenance } : undefined;
