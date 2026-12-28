@@ -228,6 +228,7 @@ function heldCarryAt(
   participantId: string,
   sourceMatchUpId: string,
   drawPosition: number,
+  relabelling = false,
 ): HeldCarryAt | undefined {
   const sideNumber = sideOf(entry, drawPosition);
   const side = entry.sides?.find((candidate) => candidate.sideNumber === sideNumber);
@@ -240,7 +241,12 @@ function heldCarryAt(
     !SINGLE_EXITS.has(origin.previousMatchUpStatus) ||
     (origin.matchUpStatus !== WALKOVER && origin.matchUpStatus !== DEFAULTED) ||
     Object.keys(entry.sideExitProvenance ?? {}).length !== 1 ||
-    holdsReasons(entry) ||
+    // Only the carried side can keep a reason when its award changes label.
+    (holdsReasons(entry) &&
+      (!relabelling ||
+        entry.matchUpStatus === BYE ||
+        entry.matchUpStatusCode ||
+        entry.sideStatusCodes?.[3 - sideNumber])) ||
     !scoreless(entry)
   )
     return undefined;
@@ -274,7 +280,13 @@ export function talliedWithdrawal(view: OutcomeView, sourceId: string): OutcomeO
 }
 
 /** Follow the participant's already-held BYE passage to the single carried award it left. */
-function heldByeCarry(view: OutcomeView, sourceMatchUpId: string, participantId: string, drawPosition: number) {
+function heldByeCarry(
+  view: OutcomeView,
+  sourceMatchUpId: string,
+  participantId: string,
+  drawPosition: number,
+  relabelling = false,
+) {
   const { loserMatchUpId, loserStructureId } = view.targets;
   const relays: HeldCarryAt[] = [];
   const visited = new Set<string>();
@@ -282,7 +294,7 @@ function heldByeCarry(view: OutcomeView, sourceMatchUpId: string, participantId:
   while (entry && visited.size < SETTLE_PASS_LIMITS.exitLevels) {
     if (visited.has(entry.matchUpId) || entry.structureId !== loserStructureId) return undefined;
     visited.add(entry.matchUpId);
-    const at = heldCarryAt(entry, participantId, sourceMatchUpId, drawPosition);
+    const at = heldCarryAt(entry, participantId, sourceMatchUpId, drawPosition, relabelling);
     if (!at) return undefined;
     if (entry.matchUpStatus !== BYE) {
       const status = entry.matchUpStatus;
@@ -485,7 +497,7 @@ function isolatedByeReceipt(args: ExitReasonArgs): OutcomeOp[] | undefined {
   ];
 }
 
-export function correctHeldCarry(args: ExitReasonArgs): OutcomeOp[] | undefined {
+export function correctHeldCarry(args: ExitReasonArgs, relabelling = false): OutcomeOp[] | undefined {
   const { view, request, write, direction } = args;
   const { targets, existing } = view;
   const participantId = direction?.loser?.participantId;
@@ -503,7 +515,7 @@ export function correctHeldCarry(args: ExitReasonArgs): OutcomeOp[] | undefined 
     targets.loserMatchUpId === targets.winnerMatchUpId
   )
     return undefined;
-  const held = heldByeCarry(view, request.matchUpId, participantId, drawPosition);
+  const held = heldByeCarry(view, request.matchUpId, participantId, drawPosition, relabelling);
   if (!held) return undefined;
   const { relays, landing } = held;
   const entered = request.matchUpStatus;

@@ -30,24 +30,15 @@ export function notesReason(request: OutcomeRequest, view: OutcomeView, route?: 
   return !NOTED_ROUTES.has(route);
 }
 
-const PLANNED_SCHEDULE = new Set(['scheduledDate', 'scheduledTime', 'courtId', 'venueId', 'courtOrder', 'timeOrder']);
-
-// Start, stop, resume and end are stored as time items. Apply them
-// together with the schedule before the result receives its scored time.
-const PLAY_TIMES = new Set(['startTime', 'stopTime', 'resumeTime', 'endTime']);
 export function scheduleReason(args: PlanArgs): boolean {
-  const schedule = args.request.carries?.schedule;
-  if (!schedule) return false;
-  const timing = !args.view.isTeam && !args.view.line && args.route === 'winner';
-  if (Object.keys(schedule).some((key) => !PLANNED_SCHEDULE.has(key) && !(timing && PLAY_TIMES.has(key)))) return true;
-  return !scheduledFor(args);
+  return !!args.request.carries?.schedule && !scheduledFor(args);
 }
 
 /** the schedule the plan writes, once per request: the reason and the ops both read it */
 type ScheduleWrite = { schedule: MatchUpSchedule; timeItems?: MatchUp['timeItems'] };
 const scheduled = new WeakMap<OutcomeRequest, ScheduleWrite | undefined>();
 
-/** Validate against the linked draw, then use the scheduling module on
+/** The view validated the linked draw. Use the scheduling module on
  * the one match to collect its schedule and ordered time items. */
 function scheduledFor({ tournamentRecord, drawDefinition, request, view }: PlanArgs): ScheduleWrite | undefined {
   if (scheduled.has(request)) return scheduled.get(request);
@@ -56,11 +47,10 @@ function scheduledFor({ tournamentRecord, drawDefinition, request, view }: PlanA
   let written: ScheduleWrite | undefined;
   if (schedule && drawDefinition && tournamentRecord && matchUpId) {
     const args = { tournamentRecord, matchUpId, schedule, disableNotice: true };
-    const check = addMatchUpScheduleItems({ ...args, drawDefinition, validateOnly: true });
     // A line's schedule belongs to the line. Keep the dual as its
     // container while resolving the nested schedule.
     const dual = view.line?.dualMatchUpId;
-    const structure = check.error ? undefined : holdingStructure(drawDefinition.structures, dual ?? matchUpId);
+    const structure = view.scheduleRefusal ? undefined : holdingStructure(drawDefinition.structures, dual ?? matchUpId);
     const stored = matchUpsOf(structure)?.find((matchUp) => matchUp.matchUpId === (dual ?? matchUpId));
     if (structure && stored) {
       const copy = cloneData(stored);
@@ -68,11 +58,10 @@ function scheduledFor({ tournamentRecord, drawDefinition, request, view }: PlanA
       const result = addMatchUpScheduleItems({ ...args, drawDefinition: scratch });
       const target = dual ? copy.tieMatchUps?.find((line) => line.matchUpId === matchUpId) : copy;
       if (!result.error && target) {
-        const timed = Object.keys(schedule).some((key) => PLAY_TIMES.has(key));
-        written = {
-          schedule: target.schedule ?? {},
-          ...(timed && target.timeItems ? { timeItems: target.timeItems } : {}),
-        };
+        // play times and court allocations are stored as time items, beside the schedule
+        const held = dual ? stored.tieMatchUps?.find((line) => line.matchUpId === matchUpId) : stored;
+        const timed = target.timeItems?.length !== held?.timeItems?.length;
+        written = { schedule: target.schedule ?? {}, ...(timed && { timeItems: target.timeItems }) };
       }
     }
   }

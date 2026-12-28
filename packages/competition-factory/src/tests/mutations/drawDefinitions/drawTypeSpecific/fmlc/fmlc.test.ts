@@ -3,7 +3,7 @@ import { defined } from '@Tests/helpers/defined';
 import { completeMatchUp, verifyMatchUps } from '@Tests/mutations/drawDefinitions/primitives/verifyMatchUps';
 import { generateFMLC } from '@Tests/mutations/drawDefinitions/primitives/firstMatchLoserConsolation';
 import { verifyStructure } from '@Tests/mutations/drawDefinitions/primitives/verifyStructure';
-import { setMatchUpState } from '@Mutate/matchUps/matchUpStatus/setMatchUpState';
+import { setMatchUpStatus } from '@Mutate/matchUps/matchUpStatus/setMatchUpStatus';
 import { publicFindDrawMatchUp } from '@Acquire/findDrawMatchUp';
 import { getDrawMatchUps } from '@Query/matchUps/drawMatchUps';
 import { getDrawStructures } from '@Acquire/findStructure';
@@ -278,27 +278,33 @@ it('can direct winners and losers', () => {
 
   const [matchUp] = completedMatchUps ?? [];
   const { matchUpId } = matchUp;
-  result = setMatchUpState({
-    // @ts-expect-error invalid matchUpStatus
-    matchUpStatus: 'BOGUS',
+  result = setMatchUpStatus({
     drawDefinition,
     matchUpId,
+    outcome: {
+      // @ts-expect-error invalid matchUpStatus
+      matchUpStatus: 'BOGUS',
+    },
   });
   let hasErrors = Boolean(result?.error);
   expect(hasErrors).toEqual(true);
 
-  result = setMatchUpState({
-    matchUpStatus: BYE,
+  result = setMatchUpStatus({
     drawDefinition,
     matchUpId,
+    outcome: {
+      matchUpStatus: BYE,
+    },
   });
   hasErrors = Boolean(result?.error);
   expect(hasErrors).toEqual(true);
 
-  result = setMatchUpState({
-    matchUpStatus: RETIRED,
+  result = setMatchUpStatus({
     drawDefinition,
     matchUpId,
+    outcome: {
+      matchUpStatus: RETIRED,
+    },
   });
   hasErrors = Boolean(result?.error);
   expect(hasErrors).toEqual(false);

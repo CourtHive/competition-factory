@@ -12,6 +12,8 @@ import { unearnedLinkedSeats } from '@Query/matchUps/exitReceiptSides';
 import { resultOppositeAByeDetail } from '@Query/matchUp/clearsABye';
 import { clearRefusal } from '@Query/drawDefinition/clearRefusal';
 import { validateScore } from '@Scoring/analysis/validateScore';
+import { heldBeyondDoubleExit } from './plan/heldByEnteredResult';
+import { entersCarriedLoss } from './plan/pendingExit';
 import { linkedAwardBlocker } from './plan/linkedRoundResults';
 import { awaitedSides } from './plan/awaitedOpponent';
 import { isClearOutcome } from '@Query/matchUp/isClearOutcome';
@@ -179,7 +181,7 @@ function refuseAgainstExisting(request: OutcomeRequest, view: OutcomeView): Refu
     winningSide,
     score,
   });
-  if (rewrite && !request.flags.propagatingExit)
+  if (rewrite && !request.flags.propagatingExit && !entersCarriedLoss(request, view))
     return refuse(20, CANNOT_CHANGE_OUTCOME, {
       info: 'a carried exit is changed at its origin',
       context: { matchUpStatus: existing.matchUpStatus },
@@ -285,8 +287,10 @@ function refuseAgainstDraw(request: OutcomeRequest, view: OutcomeView): Refusal 
       });
     return blockedCorrection(request, { ...view, correctionKindBlockedBy: linked.blockingMatchUpId });
   }
-  if (view.correctionKindBlockedBy && (!linked || view.correctionKindBlockedBy !== view.targets.loserMatchUpId))
-    return blockedCorrection(request, view);
+  if (view.correctionKindBlockedBy && (!linked || view.correctionKindBlockedBy !== view.targets.loserMatchUpId)) {
+    const held = view.correctionKindBlockedBy === view.targets.loserMatchUpId && heldBeyondDoubleExit(request, view);
+    return blockedCorrection(request, held ? { ...view, correctionKindBlockedBy: held } : view);
+  }
 
   if (view.feedEligibilityBlockedBy)
     return refuse(12, CANNOT_CHANGE_FEED_ELIGIBILITY, {

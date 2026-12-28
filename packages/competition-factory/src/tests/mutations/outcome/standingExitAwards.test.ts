@@ -13,7 +13,14 @@ import engine from '@Engines/syncEngine';
 import { setClock } from '@Tools/clock';
 
 // constants and types
-import { WALKOVER, DEFAULTED, DOUBLE_DEFAULT, DOUBLE_WALKOVER, TO_BE_PLAYED } from '@Constants/matchUpStatusConstants';
+import {
+  BYE,
+  WALKOVER,
+  DEFAULTED,
+  DOUBLE_DEFAULT,
+  DOUBLE_WALKOVER,
+  TO_BE_PLAYED,
+} from '@Constants/matchUpStatusConstants';
 import { SINGLES, DOUBLES } from '@Constants/eventConstants';
 import type { MatchUpOutcome } from '@Types/factoryTypes';
 import {
@@ -306,5 +313,38 @@ it('carries the submitted reason past a bye to meet a second default', () => {
   enter(other, b, true);
   expect(check(first, a, true)).toStrictEqual({ success: true, context: {} });
   expect(stored(meeting).matchUpStatus).toBe(DOUBLE_DEFAULT);
+  expect(snapshot().record).toStrictEqual(fresh);
+});
+
+it.each([SINGLES, DOUBLES] as const)('%s replaces a BYE that carried an exit into a decided final', (eventType) => {
+  setClock('2026-10-25T00:01:00.000Z');
+  mocks.generateTournamentRecord({
+    drawProfiles: [{ drawId, drawType: FIRST_MATCH_LOSER_CONSOLATION, participantsCount: 6, drawSize: 8, eventType }],
+    setState: true,
+    nonRandom: 14,
+  });
+  const start = structuredClone(storedRecord());
+  const structureId = start.events![0].drawDefinitions![0].structures!.find(
+    (s) => s.structureName === 'Consolation',
+  )!.structureId;
+  const final = at(3, 1, 'Consolation');
+  const meeting = at(2, 2, 'Consolation');
+  const loss = { matchUpStatus: WALKOVER, winningSide: 2 } as const;
+  function prepare(bye: boolean) {
+    engine.setState(structuredClone(start));
+    enter(at(1, 3), loss, true);
+    if (bye) expect(engine.assignDrawPositionBye({ drawId, structureId, drawPosition: 2 }).success).toBe(true);
+    enter(at(1, 2), { winningSide: 2 });
+    enter(at(2, 1), loss, true);
+  }
+  prepare(false);
+  enter(at(2, 2), loss, true);
+  const fresh = snapshot().record;
+  prepare(true);
+  expect(stored(meeting).matchUpStatus).toBe(BYE);
+  expect(stored(final)).toMatchObject({ matchUpStatus: WALKOVER, winningSide: 1, drawPositions: [4, 5] });
+  expect(check(at(2, 2), loss, true)).toMatchObject({ success: true });
+  expect(stored(meeting).matchUpStatus).toBe(DOUBLE_WALKOVER);
+  expect(stored(final)).toMatchObject({ matchUpStatus: WALKOVER, winningSide: 1, drawPositions: [4] });
   expect(snapshot().record).toStrictEqual(fresh);
 });

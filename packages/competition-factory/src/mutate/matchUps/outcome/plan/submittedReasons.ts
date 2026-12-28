@@ -55,6 +55,8 @@ export function withCarriedReasons(
   after?: OutcomeView,
 ): OutcomeOp[] {
   if (!after) return ops;
+  const relayed = repeatedRelay(request, before, after);
+  if (relayed) ops = [asItStands(relayed, {}), stamp(relayed), ...ops];
   const touched = new Set(ops.flatMap((op) => (writesMatchUp(op) ? [op.matchUpId] : [])));
   touched.delete(request.matchUpId ?? '');
   const reasons = new Map<string, SideReasons>();
@@ -78,15 +80,50 @@ export function withCarriedReasons(
     .toReversed();
 }
 
+// A hand BYE between two submissions can advance the other player's
+// exit without its reason. Follow just that receipt to the waiting match.
+function repeatedRelay(request: OutcomeRequest, before: OutcomeView, after: OutcomeView) {
+  if (
+    before.isTeam ||
+    before.line ||
+    !isDoubleExit(request.matchUpStatus) ||
+    request.matchUpStatus !== before.existing.matchUpStatus
+  )
+    return;
+  const first = indexed(after, before.targets.loserMatchUpId);
+  if (first?.matchUpStatus !== BYE) return;
+  const origin = SIDES.find((side) => first.sideExitProvenance?.[side]?.sourceMatchUpId === request.matchUpId);
+  if (!origin || !first.sides?.find((s) => s.sideNumber === origin)?.bye) return;
+  const donor = first.sideExitProvenance?.[3 - origin];
+  const reason = reasonAtSource(after, donor);
+  if (!reason || !donor?.sourceMatchUpId || !carriedExitStatus(donor)) return;
+  const seen = new Set<string>();
+  let match = first;
+  while (match.matchUpStatus === BYE) {
+    if (seen.has(match.matchUpId)) return;
+    seen.add(match.matchUpId);
+    const next = indexed(after, match.winnerMatchUpId);
+    if (!next || next.structureId !== first.structureId) return;
+    const side = SIDES.find((s) => next.sideExitProvenance?.[s]?.sourceMatchUpId === donor.sourceMatchUpId);
+    if (!side || next.sideExitProvenance?.[side]?.matchUpStatus !== donor.matchUpStatus) return;
+    if (next.matchUpStatus === donor.matchUpStatus && !next.winningSide && !next.sideStatusCodes?.[side]) return next;
+    match = next;
+  }
+  return undefined;
+}
+
 function carriedReasons(matchUp: HydratedMatchUp, before: HydratedMatchUp | undefined, view: OutcomeView) {
   const reasons: SideReasons = {};
   for (const side of SIDES) {
     if (matchUp.winningSide === side) continue;
     const receipt = matchUp.sideExitProvenance?.[side];
     let reason: string | undefined;
-    if (carriedExitStatus(receipt))
+    // A default or walkover entered for a waiting player is its own
+    // source, even when the other side later exits as well.
+    if (receipt?.sourceMatchUpId === matchUp.matchUpId) reason = matchUp.sideStatusCodes?.[side];
+    else if (carriedExitStatus(receipt))
       reason = isDoubleExit(receipt?.previousMatchUpStatus)
-        ? producedReason(before, side)
+        ? producedReason(before, side, receipt?.sourceMatchUpId)
         : reasonAtSource(view, receipt);
     // a reason entered on the match itself, for an exit nothing carried there
     else if (!receipt && !before?.sideExitProvenance?.[side]) reason = matchUp.sideStatusCodes?.[side];
@@ -96,11 +133,20 @@ function carriedReasons(matchUp: HydratedMatchUp, before: HydratedMatchUp | unde
 }
 
 /**
- * What a double exit produced is no player's exit and has no reason of its own. One already on that side stays while an
- * exit still stands there.
+ * A double exit sends nobody on. Retain a saved code for the same
+ * double exit, never a reason belonging to a player withdrawn here.
  */
-function producedReason(before: HydratedMatchUp | undefined, side: 1 | 2): string | undefined {
-  return carriedExitStatus(before?.sideExitProvenance?.[side]) ? before?.sideStatusCodes?.[side] : undefined;
+function producedReason(before: HydratedMatchUp | undefined, side: 1 | 2, sourceId?: string): string | undefined {
+  const prior = before?.sideExitProvenance?.[side];
+  if (
+    prior &&
+    prior.sourceMatchUpId === sourceId &&
+    !isDoubleExit(prior.previousMatchUpStatus) &&
+    !isDoubleExit(before?.matchUpStatus) &&
+    before?.sides?.some((s) => s.sideNumber === side && s.participantId)
+  )
+    return;
+  return carriedExitStatus(prior) ? before?.sideStatusCodes?.[side] : undefined;
 }
 
 /**
@@ -116,7 +162,8 @@ function reasonAtSource(view: OutcomeView, receipt?: SideExitProvenanceEntry): s
     const { winningSide, matchUpStatus, sideStatusCodes, sideExitProvenance = {} } = source;
     const carried = winningSide ? [sideExitProvenance[3 - winningSide]] : Object.values(sideExitProvenance);
     receipt = carried.find((entry) => carriedExitStatus(entry));
-    if (!receipt) return winningSide && isExit(matchUpStatus) ? sideStatusCodes?.[3 - winningSide] : undefined;
+    if (!receipt || receipt.sourceMatchUpId === source.matchUpId)
+      return winningSide && isExit(matchUpStatus) ? sideStatusCodes?.[3 - winningSide] : undefined;
   }
   return undefined;
 }

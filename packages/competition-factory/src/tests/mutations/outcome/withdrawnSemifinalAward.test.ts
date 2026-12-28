@@ -98,7 +98,7 @@ for (const shape of ['scored line', 'original BYE', 'persisted stale finalist', 
   });
 }
 
-it('preserves a finalist when the stored award has a different feeder', () => {
+it('withdraws a finalist whose semifinal is open again, also when the stored award names a different feeder', () => {
   const { source, semi, other } = setup(false);
   const origins = semi.sideExitProvenance!;
   const feeder = matches()[0];
@@ -117,8 +117,12 @@ it('preserves a finalist when the stored award has a different feeder', () => {
 
   const result = engine.setMatchUpStatus(outcome(source.matchUpId, WALKOVER, 2));
   expect(result.success).toBe(true);
-  expect(matches()[6].drawPositions).toEqual([1, 5]);
-  // and the call's settle makes the feeder the BYE again, its line cleared
+  // the semifinal is to be played again, so its earlier winner is not in the final, whatever the receipt names
+  expect([matches()[4].matchUpStatus, matches()[4].winningSide]).toEqual([TO_BE_PLAYED, undefined]);
+  expect(matches()[4].drawPositions).toEqual([1, 4]);
+  expect(matches()[6].drawPositions).toEqual([5]);
+  expect(engine.getDrawInconsistencies({ drawId }).inconsistencies).toEqual([]);
+  // and the feeder is the BYE again, its line cleared
   expect(matches()[0].matchUpStatus).toBe(BYE);
   expect(matches()[0].tieMatchUps![0].winningSide).toBeUndefined();
 });

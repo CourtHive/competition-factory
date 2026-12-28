@@ -1,12 +1,10 @@
 import { findTarget, MAIN } from '@Tests/testHarness/outcome/directionFixtures';
-import { positionAssignmentsOf } from '@Helpers/drawTopology/structureMembers';
 import * as recording from '@Mutate/matchUps/outcome/plan/recordedCall';
 import { prepareDraw } from '@Tests/testHarness/exitPropagation/sweep';
 import { storedRecord } from '@Tests/testHarness/outcome/objectGraph';
-import { frozenInstant, snapshot, stored } from './clearRecord';
+import { expectConsolationBye, frozenInstant, snapshot, stored } from './clearRecord';
 import { setSubscriptions } from '@Global/state/globalState';
 import { afterEach, expect, it, vi } from 'vitest';
-import { defined } from '@Tests/helpers/defined';
 import engine from '@Engines/syncEngine';
 import { setClock } from '@Tools/clock';
 
@@ -56,14 +54,6 @@ it.each([
   standing();
   enter(correction, { matchUpStatus: next });
   const fresh = snapshot().record;
-  // A first entry can leave an own undefined on a propagated BYE.
-  // Replacing the assignment must leave the key absent.
-  const structure = fresh.events?.[0].drawDefinitions?.[0].structures?.find((s) => s.structureName === 'Consolation');
-  const bye = defined(positionAssignmentsOf(structure)?.find((a) => a.drawPosition === 6));
-  expect(bye.byeFromPropagation).toBe(true);
-  expect(bye.participantId).toBeUndefined();
-  delete bye.participantId;
-
   expect(engine.setState(opening, false).success).toBe(true);
   enter(correction, { matchUpStatus: previous });
   standing();
@@ -72,5 +62,5 @@ it.each([
   expect(recorder).not.toHaveBeenCalled();
   expect(stored(correction).matchUpStatus).toBe(next);
   expect(stored(final).drawPositions).toEqual([6]);
-  expect(snapshot().record).toStrictEqual(fresh);
+  expectConsolationBye(fresh, 6);
 });

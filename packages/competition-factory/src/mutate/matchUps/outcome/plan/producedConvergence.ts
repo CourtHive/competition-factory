@@ -5,7 +5,6 @@ import { convergedLoser, type LandingService } from './directionOps';
 import { isDoubleExit } from '@Validators/isExit';
 import { convergedWrite } from './convergedWrite';
 import { releaseWalk } from '../unwindWalk';
-import { currentLinkedSeat } from '../view';
 import { holdsReasons } from '../reasons';
 import {
   plannedWinnerReceipt,
@@ -103,38 +102,9 @@ export function producedConvergedReason(
   const seat = targets.onwardLoserSeat;
   const onwardBye = onwardLinked ? unfillableByeChain(view, onward.entry, { seat, levels: seat?.levels }) : undefined;
   if (onwardLinked && !onwardBye) return undefined;
-  if (onwardBye && !reenteredBye(view, context, planned, onward.entry, onwardBye)) return undefined;
+  // a re-entry that writes can clear a BYE the chain was read past
+  if (onwardBye && reentry.ops.length) return undefined;
   return apart({ ...planned, onward, onwardBye });
-}
-
-/**
- * Under the policy off the landing's re-entry (L2) writes between the entry view this chain is planned on and v1's
- * placement (DEA:1052), which reads the live record: its reclaim can clear a BYE the chain reads and does not write
- * (`byeChainProgram`'s terminal level). Certified where the chain planned on the cursor after the re-entry emits the same
- * ops; a re-entry that writes nothing leaves the entry plan as it is
- */
-function reenteredBye(
-  view: OutcomeView,
-  context: ConvergedContext,
-  planned: ConvergedWrite & { reentry: LandingService },
-  onward: HydratedMatchUp,
-  onwardBye: ByeChain,
-): boolean {
-  const { reentry, landing, matchUpStatus } = planned;
-  if (!reentry.ops.length) return true;
-  const seat = view.targets.onwardLoserSeat;
-  const working = context.landing?.(
-    [...reentryPrefix(view, context, planned), ...reentry.ops],
-    landing.matchUpId,
-    matchUpStatus,
-  )?.working;
-  const current = working && seat && currentLinkedSeat(working, working.matchUpsMap, seat);
-  const entry = working?.inContextDrawMatchUps.find((matchUp) => matchUp.matchUpId === onward.matchUpId);
-  if (!working || !current || !entry) return false;
-  const cursor = { ...view, inContextDrawMatchUps: working.inContextDrawMatchUps };
-  const replanned = unfillableByeChain(cursor, entry, current);
-  const ops = (chain?: ByeChain) => chain && JSON.stringify([chain.assigns, chain.writes, chain.matchUpIds]);
-  return ops(replanned) === ops(onwardBye);
 }
 
 /**

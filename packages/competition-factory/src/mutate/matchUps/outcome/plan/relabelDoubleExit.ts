@@ -4,12 +4,13 @@ import { carriedExitStatus } from '@Helpers/drawTopology/sideExitProvenance';
 import { pairedWinnerReceipt } from './directionOps';
 import { hasSourceOrigin } from './placementClaims';
 import { isDoubleExit } from '@Validators/isExit';
+import { reservedFirstMatchBye } from './firstMatchBye';
 import { holdsReasons } from '../reasons';
 
 // constants and types
 import { FIRST_MATCHUP } from '@Constants/drawDefinitionConstants';
 import type { MatchUpStatusUnion } from '@Types/tournamentTypes';
-import { BYE } from '@Constants/matchUpStatusConstants';
+import { ABANDONED, BYE, CANCELLED } from '@Constants/matchUpStatusConstants';
 import type { HydratedMatchUp } from '@Types/hydrated';
 import type { PlanArgs } from '../types';
 import type { OutcomeOp } from '../ops';
@@ -65,7 +66,7 @@ function replacesDoubleExit({ view, request, write }: PlanArgs) {
 }
 
 /** A relabel sends no new player along either link. Keep any existing
- * loser BYE and change only the exit or award owed by the winner link. */
+ * loser BYE, updating its receipt if the exit arrived there first. */
 export function relabelledAward(args: PlanArgs): OutcomeOp[] | undefined {
   const { view, request, route } = args;
   if (route !== DOUBLE_EXIT || view.isTeam || !view.drawDefinition || !replacesDoubleExit(args)) return;
@@ -80,21 +81,59 @@ export function relabelledAward(args: PlanArgs): OutcomeOp[] | undefined {
     return;
   const seat = targets.loserTargetSeat;
   const feedsLoser = targets.loserMatchUpId || targets.loserLink;
-  if (feedsLoser && (targets.loserMatchUpStatus !== BYE || !seat?.bye || !seat.byeFromPropagation)) return;
+  if (feedsLoser && (targets.loserMatchUpStatus !== BYE || !seat?.bye)) return;
   const source = indexed(view, request.matchUpId);
   const next = indexed(view, targets.winnerMatchUpId);
-  if (!source || holdsReasons(source)) return;
-  // A receipt beyond the winner link must come from the award.
-  // A second direct receipt from the source needs the two-path plan.
   const matches = view.inContextDrawMatchUps;
+  if (!source || !matches) return;
+  // A BYE can carry a double exit into the final. Changing its label
+  // does not withdraw the finalist already seated in the rematch.
   if (
-    !matches ||
-    hasSourceOrigin(
-      matches.filter((m) => m.matchUpId !== next?.matchUpId),
-      source.matchUpId,
-    )
-  )
-    return;
+    !feedsLoser &&
+    next?.matchUpStatus === BYE &&
+    !next.winningSide &&
+    request.matchUpStatus &&
+    !next.loserMatchUpId &&
+    !next.sides?.some((s) => s.participantId)
+  ) {
+    const final = indexed(view, next.winnerMatchUpId);
+    if (
+      final?.winningSide &&
+      final.winnerMatchUpId &&
+      final.winnerMatchUpId === final.loserMatchUpId &&
+      !hasSourceOrigin(
+        matches.filter((m) => m !== next && m !== final),
+        source.matchUpId,
+      )
+    ) {
+      const award = relabelFeed(view, source, final, request.matchUpStatus, new Set());
+      const held = award && relabelFeed(view, source, next, request.matchUpStatus, new Set(), true);
+      if (award && held) return [...held, ...award];
+    }
+  }
+  if (holdsReasons(source) && !reservedFirstMatchBye(view)) {
+    // A relabel keeps the awarded player in a called-off match. Let the
+    // source write replace the codes without withdrawing that player.
+    const later = next?.winningSide && indexed(view, next.winnerMatchUpId);
+    if (!later || (later.matchUpStatus !== CANCELLED && later.matchUpStatus !== ABANDONED) || !scoreless(later)) return;
+  }
+  const loser = indexed(view, targets.loserMatchUpId);
+  const others = matches.filter((m) => m.matchUpId !== next?.matchUpId && m.matchUpId !== loser?.matchUpId);
+  if (hasSourceOrigin(others, source.matchUpId)) return;
+  const award = relabelWinner(args, source, matches, next);
+  if (!award || !loser || !hasSourceOrigin([loser], source.matchUpId)) return award;
+  if (seat?.byeFromPropagation || !request.matchUpStatus || loser.matchUpStatus !== BYE) return;
+  const held = relabelFeed(view, source, loser, request.matchUpStatus, new Set(), true);
+  return held && [...award, ...held];
+}
+
+function relabelWinner(
+  { view, request }: PlanArgs,
+  source: HydratedMatchUp,
+  matches: HydratedMatchUp[],
+  next?: HydratedMatchUp,
+): OutcomeOp[] | undefined {
+  const { existing, targets } = view;
   if (!targets.winnerMatchUpId && !targets.winnerLink) return [];
   if (!next || !request.matchUpStatus || !scoreless(next) || holdsReasons(next)) return;
   if (isDoubleExit(next.matchUpStatus) || hasSourceOrigin(matches, next.matchUpId))
@@ -139,12 +178,13 @@ export function relabelledAward(args: PlanArgs): OutcomeOp[] | undefined {
 
 // A changed exit can meet another one, or award a player who then
 // advances. Only a receipt naming the changed result follows it.
-function relabelFeed(
+export function relabelFeed(
   view: PlanArgs['view'],
   from: HydratedMatchUp,
   match: HydratedMatchUp,
   status: MatchUpStatusUnion,
   seen: Set<string>,
+  handBye = false,
 ): OutcomeOp[] | undefined {
   const { matchUpId, winningSide, sideExitProvenance: marks } = match;
   if (winningSide !== undefined && winningSide !== 1 && winningSide !== 2) return;
@@ -169,10 +209,11 @@ function relabelFeed(
   )
     return;
   if (marks?.[3 - side] && !view.retainedReceiptKey?.(match, 3 - side)) return;
+  receipt.matchUpStatus = producedExitStatus(status);
+  if (handBye) return matchUpId === from.loserMatchUpId || matchUpId === from.winnerMatchUpId ? ops : undefined;
   const other = carriedExitStatus(marks?.[3 - side]);
   const previous = other ? collapseDoubleExitStatus([entry.matchUpStatus, other]) : entry.matchUpStatus;
   if (match.matchUpStatus !== previous || (other && winningSide)) return;
-  receipt.matchUpStatus = producedExitStatus(status);
   const updated = other ? collapseDoubleExitStatus([receipt.matchUpStatus, other]) : receipt.matchUpStatus;
   if (!updated) return;
   if (updated === previous) return ops;

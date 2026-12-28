@@ -1,6 +1,6 @@
 import { findTarget, MAIN } from '@Tests/testHarness/outcome/directionFixtures';
 import { positionAssignmentsOf } from '@Helpers/drawTopology/structureMembers';
-import { clear, draw, frozenInstant, snapshot, stored } from './clearRecord';
+import { clear, draw, expectConsolationBye, frozenInstant, snapshot, stored } from './clearRecord';
 import * as recording from '@Mutate/matchUps/outcome/plan/recordedCall';
 import { prepareDraw } from '@Tests/testHarness/exitPropagation/sweep';
 import { storedRecord } from '@Tests/testHarness/outcome/objectGraph';
@@ -61,12 +61,6 @@ it.each([TO_BE_PLAYED, DOUBLE_WALKOVER, DOUBLE_DEFAULT] as const)(
     const clearing = matchUpStatus === TO_BE_PLAYED;
     if (!clearing) enter(id, { matchUpStatus });
     const fresh = snapshot().record;
-    if (!clearing) {
-      // A first entry may leave an own undefined. A replacement must drop the previous participant key.
-      const bye = consolationSeat(defined(fresh.events?.[0].drawDefinitions?.[0]));
-      expect(bye.participantId).toBeUndefined();
-      delete bye.participantId;
-    }
     expect(engine.setState(initial, false).success).toBe(true);
     enter(
       id,
@@ -84,7 +78,8 @@ it.each([TO_BE_PLAYED, DOUBLE_WALKOVER, DOUBLE_DEFAULT] as const)(
     expect(recorder).not.toHaveBeenCalled();
     expect(Object.hasOwn(stored(id), 'score')).toBe(false);
     expect(consolationSeat().byeFromPropagation).toBe(clearing ? undefined : true);
-    expect(snapshot().record).toStrictEqual(fresh);
+    if (clearing) expect(snapshot().record).toStrictEqual(fresh);
+    else expectConsolationBye(fresh, 1);
   },
 );
 

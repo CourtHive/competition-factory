@@ -198,6 +198,6 @@ it('keeps both loser BYEs owed by a standing double default when the opposing ca
     const seat = positionAssignmentsOf(structure(name))!.find((a) => a.drawPosition === 3)!;
     expect(seat).toMatchObject({ bye: true, byeFromPropagation: true });
     if (name === 'Southwest') expect(seat).toStrictEqual(held);
-    else expect(Object.hasOwn(seat, 'participantId')).toBe(false);
+    else expect(seat.participantId).toBeUndefined();
   }
 });

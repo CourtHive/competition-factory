@@ -4,6 +4,7 @@ import type { MatchUp, SideExitProvenance } from '@Types/tournamentTypes';
 import { BYE, TO_BE_PLAYED } from '@Constants/matchUpStatusConstants';
 import { INVALID_VALUES } from '@Constants/errorConditionConstants';
 import { indexed, propagatesSingleExit } from './plan/planShared';
+import { claimEdges, otherLossStands } from './plan/placementClaims';
 import { isDoubleExit } from '@Validators/isExit';
 import type { OutcomeOp } from './ops';
 
@@ -17,6 +18,75 @@ export function unmigratedProvenanceRefusal(matchUp?: MatchUp) {
   return undefined;
 }
 
+function handByeConflict(
+  args: BuildViewArgs,
+  view: OutcomeView,
+  direction: DirectionPlan | undefined,
+  write: MatchUpWrite,
+) {
+  const { existing, targets } = view;
+  // A carry cannot be attributed to the opposite seat when its own
+  // linked position is a hand-placed BYE. Use the stored feeder list.
+  const seat = targets.loserTargetSeat;
+  if (
+    existing.matchUpStatus === TO_BE_PLAYED &&
+    direction?.loser?.exit &&
+    seat?.bye &&
+    !seat.byeFromPropagation &&
+    !targets.loserLink?.linkCondition &&
+    (!seat.opponentHeld || seat.opponentBye) &&
+    args.matchUpsMap
+  )
+    return feederConflict(direction.loser.matchUpId, args.matchUpsMap.drawMatchUps);
+  // Changing the award can send its loser link to a place already
+  // used by the other feeder. That player crossed a hand BYE, so a
+  // new receipt on this side cannot be attributed to the award.
+  if (
+    direction?.produced &&
+    isDoubleExit(existing.matchUpStatus) &&
+    isDoubleExit(write.matchUpStatus) &&
+    existing.matchUpStatus !== write.matchUpStatus &&
+    args.matchUpsMap &&
+    args.drawDefinition &&
+    view.inContextDrawMatchUps
+  ) {
+    const award = indexed(view, direction.produced.matchUpId);
+    const receiver = indexed(view, award?.loserMatchUpId);
+    if (award?.winningSide && receiver?.matchUpStatus === BYE) {
+      const draw = { drawDefinition: args.drawDefinition, inContextDrawMatchUps: view.inContextDrawMatchUps };
+      const position = claimEdges(draw, award).targetMatchUps?.loserTargetDrawPosition;
+      if (otherLossStands(draw, award, receiver, position))
+        return feederConflict(receiver.matchUpId, args.matchUpsMap.drawMatchUps);
+    }
+  }
+  return undefined;
+}
+
+function incomingReceiptRefusal(
+  args: BuildViewArgs,
+  view: OutcomeView,
+  direction: DirectionPlan | undefined,
+  write: MatchUpWrite,
+) {
+  const { existing, targets } = view;
+  const conflict = handByeConflict(args, view, direction, write);
+  if (conflict) return conflict;
+  // A first double exit replaces the waiting loser's receipt as it
+  // closes the other seat. Its side alone cannot identify that feeder.
+  if (
+    direction?.produced &&
+    existing.matchUpStatus === TO_BE_PLAYED &&
+    isDoubleExit(write.matchUpStatus) &&
+    targets.loserLink &&
+    targets.loserTargetSeat?.free &&
+    targets.loserMatchUpCarriesExit
+  ) {
+    const receiver = args.matchUpsMap?.drawMatchUps.find((m) => m.matchUpId === targets.loserMatchUpId);
+    return unmigratedProvenanceRefusal(receiver);
+  }
+  return undefined;
+}
+
 // A changed result withdraws the loser's old exit and refreshes its
 // arrival on the next winner edge. Check stored keys, not projected sides.
 export function changedReceiptRefusal(
@@ -26,6 +96,15 @@ export function changedReceiptRefusal(
   write?: MatchUpWrite,
 ) {
   if (args.force || view.isTeam || view.line || !write) return;
+  return incomingReceiptRefusal(args, view, direction, write) ?? replacedReceiptRefusal(args, view, direction, write);
+}
+
+function replacedReceiptRefusal(
+  args: BuildViewArgs,
+  view: OutcomeView,
+  direction: DirectionPlan | undefined,
+  write: MatchUpWrite,
+) {
   const { existing, targets } = view;
   const correction =
     direction?.loser?.arrives &&
@@ -38,6 +117,7 @@ export function changedReceiptRefusal(
   const source = args.request.matchUpId;
   for (const match of args.matchUpsMap?.drawMatchUps ?? []) {
     if (!hasPositionalReceipts(match)) continue;
+
     const marks = match.sideExitProvenance;
     for (const mark of [marks?.[1], marks?.[2]]) {
       if (!mark?.sourceMatchUpId) continue;

@@ -2,20 +2,88 @@ import { feederReceiptKey, recordedExitReceiptKey } from '@Helpers/drawTopology/
 import { buildCarriedExitProvenance } from '@Mutate/matchUps/matchUpStatus/sideExitProvenance';
 import { isRecordedHere } from '@Helpers/drawTopology/sideExitProvenance';
 import { noScoreSubmitted, omitExitScore } from '../noScoreSubmitted';
-import { CLEAR_SCORE, indexed } from './planShared';
+import { bareResultRequest, CLEAR_SCORE, indexed } from './planShared';
 
 // constants and types
-import { TO_BE_PLAYED, WALKOVER, DEFAULTED } from '@Constants/matchUpStatusConstants';
+import { TO_BE_PLAYED, WALKOVER, DEFAULTED, INCOMPLETE, CANCELLED, ABANDONED } from '@Constants/matchUpStatusConstants';
 import type { DrawDefinition } from '@Types/tournamentTypes';
 import type { HydratedMatchUp } from '@Types/hydrated';
 import type { PlanArgs } from '../types';
 import type { OutcomeOp } from '../ops';
 
+// A loser can be seated before the other feeder is decided. Optional
+// participants permit the award, but the vacant side cannot advance yet.
+export function waitsForOtherLoser(view: PlanArgs['view'], request: PlanArgs['request']) {
+  if (
+    view.isTeam ||
+    view.line ||
+    view.participants.requireForScoring ||
+    view.targets.loserMatchUpId ||
+    view.existing.winningSide ||
+    !request.winningSide ||
+    !bareResultRequest(request)
+  )
+    return false;
+  const match = indexed(view, request.matchUpId);
+  const empty = match?.sides?.find((s) => s.sideNumber === request.winningSide);
+  const player = match?.sides?.find((s) => s.sideNumber !== request.winningSide)?.participantId;
+  return (
+    !!player &&
+    !!empty &&
+    !empty.participantId &&
+    !empty.qualifier &&
+    !empty.bye &&
+    !!view.inContextDrawMatchUps?.some(
+      (m) =>
+        m.loserMatchUpId === request.matchUpId &&
+        m.winningSide &&
+        m.sides?.some((s) => s.sideNumber !== m.winningSide && s.participantId === player),
+    )
+  );
+}
+
+// Recording the same exit against the sole player is an independent
+// decision. It stays in force if that player's feeder is corrected.
+export function entersCarriedLoss(request: PlanArgs['request'], view: PlanArgs['view']) {
+  const { matchUpId, matchUpStatus, winningSide } = request;
+  if (
+    view.isTeam ||
+    view.line ||
+    !winningSide ||
+    !matchUpId ||
+    request.flags.propagatingExit ||
+    !bareResultRequest(request) ||
+    !view.existing.carriedExit ||
+    view.existing.winningSide ||
+    view.existing.scoreHasValue ||
+    view.existing.matchUpStatus !== matchUpStatus ||
+    (matchUpStatus !== WALKOVER && matchUpStatus !== DEFAULTED) ||
+    view.participants.count !== 1
+  )
+    return false;
+  const match = indexed(view, matchUpId);
+  const side = 3 - winningSide;
+  const mark = match?.sideExitProvenance?.[side];
+  const empty = match?.sides?.find((s) => s.sideNumber === winningSide);
+  return (
+    !!match &&
+    !!empty &&
+    !empty.participantId &&
+    !empty.bye &&
+    !empty.qualifier &&
+    !!match.sides?.some((s) => s.sideNumber === side && s.participantId) &&
+    mark?.matchUpStatus === matchUpStatus &&
+    mark.previousMatchUpStatus === matchUpStatus &&
+    indexed(view, mark.sourceMatchUpId)?.loserMatchUpId === matchUpId &&
+    !!view.retainedReceiptKey?.(match, side)
+  );
+}
+
 /** With no award the exit waits on this match. The next entrant reopens it. */
 export function unawardedExit({ request, route, view, write, direction }: PlanArgs): boolean {
   const { existing, participants } = view;
   if (view.isTeam || view.line || participants.count !== 1) return false;
-  if (route === CLEAR_SCORE) {
+  if (route === CLEAR_SCORE || route === 'clear') {
     // With no award, a locally entered exit has sent nobody along either link.
     // A receipt from another match still needs its feeder.
     return (
@@ -23,7 +91,12 @@ export function unawardedExit({ request, route, view, write, direction }: PlanAr
       !view.activeDownstream &&
       !direction &&
       (existing.matchUpStatus === WALKOVER || existing.matchUpStatus === DEFAULTED) &&
-      write?.matchUpStatus === TO_BE_PLAYED &&
+      !!write &&
+      (write.matchUpStatus === TO_BE_PLAYED ||
+        (route === 'clear' &&
+          (write.matchUpStatus === CANCELLED ||
+            write.matchUpStatus === ABANDONED ||
+            write.matchUpStatus === INCOMPLETE))) &&
       !write.winningSide &&
       noScoreSubmitted(existing.score) &&
       noScoreSubmitted(request.score) &&
@@ -41,10 +114,22 @@ export function unawardedExit({ request, route, view, write, direction }: PlanAr
   if (!write || direction || request.flags.propagatingExit || request.winningSide || write.winningSide) return false;
   if (existing.score || !noScoreSubmitted(request.score)) return false;
   const status = write.matchUpStatus;
-  return (
-    request.matchUpStatus === status &&
-    (status === WALKOVER || (status === DEFAULTED && !view.draw.defaultProcessCodes))
-  );
+  return request.matchUpStatus === status && (status === WALKOVER || status === DEFAULTED);
+}
+
+function pendingKey(
+  { view, request }: PlanArgs,
+  match: HydratedMatchUp,
+  side: number,
+  player: string,
+  takeover: boolean,
+) {
+  const matches = view.inContextDrawMatchUps;
+  if (!matches) return;
+  if (takeover) return view.retainedReceiptKey?.(match, side);
+  return view.isTeam || waitsForOtherLoser(view, request)
+    ? dualReceiptKey(matches, match.matchUpId, side, player)
+    : recordedExitReceiptKey(matches, match.matchUpId, side);
 }
 
 // Two losers can feed the same dual. Only the team already there can own the exit.
@@ -82,13 +167,15 @@ export function pendingExitOps(args: PlanArgs, drawDefinition: DrawDefinition): 
     return undefined;
   const match = indexed(view, matchUpId);
   if (!match) return;
+  const takeover = entersCarriedLoss(request, view);
   const pending =
-    !view.isTeam &&
-    (existing.matchUpStatus === WALKOVER || existing.matchUpStatus === DEFAULTED) &&
-    isRecordedHere(match) &&
-    !existing.scoreHasValue;
+    takeover ||
+    (!view.isTeam &&
+      (existing.matchUpStatus === WALKOVER || existing.matchUpStatus === DEFAULTED) &&
+      isRecordedHere(match) &&
+      !existing.scoreHasValue);
   if (!pending && (existing.matchUpStatus !== TO_BE_PLAYED || existing.hasSideExitProvenance)) return undefined;
-  if (existing.winningSide || existing.carriedExit) return undefined;
+  if (existing.winningSide || (existing.carriedExit && !takeover)) return undefined;
   // A submitted default score belongs to this match whether or not the loser carries the exit onward.
   if (matchUpStatus === WALKOVER && request.score?.sets?.length) return undefined;
   const omitScore = omitExitScore(existing.score, request);
@@ -107,9 +194,7 @@ export function pendingExitOps(args: PlanArgs, drawDefinition: DrawDefinition): 
     matchUpStatus,
   })?.[exitingSideNumber as 1 | 2];
   if (!entry) return undefined;
-  const key = view.isTeam
-    ? dualReceiptKey(view.inContextDrawMatchUps, matchUpId, exitingSideNumber, exiting.participantId)
-    : recordedExitReceiptKey(view.inContextDrawMatchUps, matchUpId, exitingSideNumber);
+  const key = pendingKey(args, match, exitingSideNumber, exiting.participantId, takeover);
   if (!key) return undefined;
   if (pending && view.retainedReceiptKey?.(match, exitingSideNumber) !== key) return undefined;
   return [

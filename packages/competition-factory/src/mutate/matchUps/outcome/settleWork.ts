@@ -25,7 +25,7 @@ import {
 
 // constants and types
 import type { DrawDefinition, Event, MatchUpStatusUnion, Tournament } from '@Types/tournamentTypes';
-import { RETIRED } from '@Constants/matchUpStatusConstants';
+import { RETIRED, TO_BE_PLAYED } from '@Constants/matchUpStatusConstants';
 import type { HydratedMatchUp } from '@Types/hydrated';
 import type { WorkingView } from './overlay';
 import type { OutcomeOp } from './ops';
@@ -108,6 +108,8 @@ type SettleWorkArgs = {
   loserSeatStandsAsBye?: boolean;
   /** the call's own matchUp, which `settleRederivedDoubleExits` leaves to the call's own write */
   matchUpId?: string;
+  /** the team match of the line the call is for */
+  dualMatchUpId?: string;
   tournamentRecord?: Tournament;
   working: WorkingView;
   ops: OutcomeOp[];
@@ -136,6 +138,9 @@ export function predictSettleWork(args: SettleWorkArgs): SettleSite[] {
         : [],
     ),
   );
+  // a line opens its decided team match with a whole clear, which has taken back what the double exit sent on
+  const dualResult = args.dualMatchUpId && results.find((op) => op.matchUpId === args.dualMatchUpId);
+  if (dualResult && dualResult.matchUpStatus === TO_BE_PLAYED && args.dualMatchUpId) rederived.add(args.dualMatchUpId);
   const work: Record<SettleSite, () => boolean> = {
     // SCOPE: the double exits the call changes but its own (`settleRederivedDoubleExits` skips the call's matchUp, whose
     // write decided it) and but those it re-derives itself, and the stale origins the write leaves

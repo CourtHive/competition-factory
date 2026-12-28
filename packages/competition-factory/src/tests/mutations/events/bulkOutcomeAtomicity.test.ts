@@ -22,9 +22,8 @@ import { MODIFY_MATCHUP } from '@Constants/topicConstants';
  * refusal invariant checks each item at its own boundary (`bulkItem`): a refused item must leave the record, stamps
  * included, exactly as it found it.
  *
- * The late refusal is forced in the schedule write that `setMatchUpState` makes AFTER it has written the outcome's
- * score (`addMatchUpScheduleItems`, applied once the outcome is accepted): before this change the score stayed written under
- * the refusal. The unit is now planned on a copy (`planUnit`), so the refusal is met there.
+ * The scheduling module refuses one item. Its validation must run before committing the score,
+ * even with rollback off. The other items keep their own outcomes.
  */
 const forced = vi.hoisted(() => ({ matchUpId: undefined as string | undefined, hits: 0 }));
 const FORCED = { code: 'ERR_FORCED', message: 'forced by the test' };
