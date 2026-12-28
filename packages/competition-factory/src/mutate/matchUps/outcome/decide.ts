@@ -54,7 +54,15 @@ import {
   DRAW_POSITION_ASSIGNED,
   INVALID_MATCHUP,
 } from '@Constants/errorConditionConstants';
-import { BYE, COMPLETED, DEFAULTED, IN_PROGRESS, TO_BE_PLAYED, WALKOVER } from '@Constants/matchUpStatusConstants';
+import {
+  BYE,
+  COMPLETED,
+  DEAD_RUBBER,
+  DEFAULTED,
+  IN_PROGRESS,
+  TO_BE_PLAYED,
+  WALKOVER,
+} from '@Constants/matchUpStatusConstants';
 import { SINGLES } from '@Constants/matchUpTypes';
 import type { DrawDefinition, Structure } from '@Types/tournamentTypes';
 import type { ResultType } from '@Types/factoryTypes';
@@ -379,12 +387,25 @@ function conflictingArrival(
   direction: ReturnType<typeof planDirection>,
 ): ResultType | undefined {
   if (route === 'swap' && plan) {
-    const blocker = heldByWithdrawnAward({ ...effective, matchUpStatus: plan.matchUpStatus }, view);
+    const blocker =
+      heldByWithdrawnAward({ ...effective, matchUpStatus: plan.matchUpStatus }, view) ?? playedDecider(view);
     if (blocker) return toResult(heldTeams(effective, view, blocker), args);
   }
   if (route === 'winner' && duplicateLoss(view, direction?.loser))
     return { error: EXISTING_PARTICIPANT_DRAW_POSITION_ASSIGNMENT };
   return carriedFeederRefusal(effective, view, route, direction?.loser);
+}
+
+/**
+ * Both players of a final can meet once more, and only where the unbeaten one lost it. Exchanged, the final asks for no
+ * further match: what was entered on that match has to be cleared first.
+ */
+function playedDecider({ targets, ...view }: OutcomeView): string | undefined {
+  if (!targets.winnerMatchUpId || targets.winnerMatchUpId !== targets.loserMatchUpId) return undefined;
+  const decider = view.inContextDrawMatchUps?.find((matchUp) => matchUp.matchUpId === targets.winnerMatchUpId);
+  const open = [TO_BE_PLAYED, BYE, DEAD_RUBBER].includes(decider?.matchUpStatus ?? TO_BE_PLAYED);
+  const carried = Object.values(decider?.sideExitProvenance ?? {}).some(Boolean);
+  return decider && !open && !carried ? decider.matchUpId : undefined;
 }
 
 // A contradictory position change can leave the replacement loser
