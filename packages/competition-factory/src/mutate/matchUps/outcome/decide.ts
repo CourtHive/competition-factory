@@ -27,6 +27,8 @@ import { exitCarriedFrom } from '@Helpers/drawTopology/sideExitProvenance';
 import { lineValidToScore } from './plan/teamPlan';
 import { withCapturedClock } from '@Tools/clock';
 import { buildOutcomeView } from './view';
+import { linesInPlay } from '@Query/matchUp/tieMatchUpScore/playedLines';
+import { getMatchUpsMap } from '@Query/matchUps/getMatchUpsMap';
 import { positionAssignmentsOf } from '@Helpers/drawTopology/structureMembers';
 import { holdsReasons, withCarriedReasons, withoutReasons, withReasons } from './plan/submittedReasons';
 import { chooseRoute } from './route';
@@ -42,7 +44,9 @@ import {
   MISSING_DRAW_POSITION,
   INCOMPATIBLE_MATCHUP_STATUS,
 } from '@Constants/errorConditionConstants';
-import { BYE, COMPLETED, DEFAULTED, TO_BE_PLAYED, WALKOVER } from '@Constants/matchUpStatusConstants';
+import { BYE, COMPLETED, DEFAULTED, IN_PROGRESS, TO_BE_PLAYED, WALKOVER } from '@Constants/matchUpStatusConstants';
+import { SINGLES } from '@Constants/matchUpTypes';
+import type { DrawDefinition } from '@Types/tournamentTypes';
 import type { ResultType } from '@Types/factoryTypes';
 import type { OutcomeOp } from './ops';
 import type {
@@ -167,6 +171,7 @@ function planSubmitted(args: BuildViewArgs, view: OutcomeView, composing?: Pick<
     landing: landingView(args, view),
     outerDual: composing?.outerDual,
     step: planStep(args, view, composing),
+    asPlayers: view.isTeam ? plannedAsPlayers(args, effective) : undefined,
     recordWhole: composing
       ? undefined
       : () => {
@@ -324,6 +329,46 @@ function planStep(args: BuildViewArgs, view: OutcomeView, composing?: Pick<PlanA
       ? { ...outcome, ops: outcome.ops.filter(({ op }) => op !== 'clearMatchUpScoredTime') }
       : outcome;
   };
+}
+
+/** The call on a team match, planned from the start on the same draw with each team as one player. */
+function plannedAsPlayers(args: BuildViewArgs, request: OutcomeRequest): PlanArgs['asPlayers'] {
+  return () => {
+    if (!args.drawDefinition) return undefined;
+    const drawDefinition = drawOfPlayers(args.drawDefinition);
+    const next: BuildViewArgs = {
+      ...args,
+      event: args.event && { ...args.event, eventType: SINGLES, tieFormat: undefined, tieFormatId: undefined },
+      matchUpsMap: getMatchUpsMap({ drawDefinition }),
+      inContextDrawMatchUps: undefined,
+      writeOnCopy: undefined,
+      structural: undefined,
+      drawDefinition,
+      request,
+    };
+    const { outcome } = planSubmitted(next, buildOutcomeView(next));
+    // lines played in another match hold its teams, which this draw does not show
+    const begun = args.matchUpsMap?.drawMatchUps.filter(({ tieMatchUps }) => linesInPlay(tieMatchUps)) ?? [];
+    const held = new Set(begun.map((matchUp) => matchUp.matchUpId).filter((id) => id !== request.matchUpId));
+    const reaches = outcome?.ops?.some((op) => 'matchUpId' in op && !!op.matchUpId && held.has(op.matchUpId));
+    return reaches ? undefined : outcome;
+  };
+}
+
+/** A copy of the draw without lines. A match that they have only begun is still open, and has no points. */
+function drawOfPlayers(drawDefinition: DrawDefinition): DrawDefinition {
+  const copy = structuredClone(drawDefinition);
+  copy.matchUpType = SINGLES;
+  delete copy.tieFormat;
+  for (const matchUp of getMatchUpsMap({ drawDefinition: copy }).drawMatchUps) {
+    if (!matchUp.tieMatchUps) continue;
+    delete matchUp.tieMatchUps;
+    delete matchUp.tieFormat;
+    delete matchUp.score;
+    matchUp.matchUpType = SINGLES;
+    if (matchUp.matchUpStatus === IN_PROGRESS && !matchUp.winningSide) matchUp.matchUpStatus = TO_BE_PLAYED;
+  }
+  return copy;
 }
 
 /**
@@ -564,6 +609,7 @@ function undecidedDualCall(args: BuildViewArgs, view: OutcomeView): DualCall | u
     write: route ? planWrite(request, dualView, route) : undefined,
     direction: route ? planDirection(request, dualView, route) : undefined,
     rebuild: rebuildView(args, dualView, request),
+    asPlayers: plannedAsPlayers(args, request),
     view: dualView,
     request,
     route,
@@ -634,6 +680,7 @@ function reopenedDualCall(args: BuildViewArgs, view: OutcomeView, matchUpId: str
   return {
     write: route ? planWrite(request, dualView, route) : undefined,
     rebuild: rebuildView({ ...args, request }, dualView, request),
+    asPlayers: plannedAsPlayers(args, request),
     view: dualView,
     request,
     route,
@@ -669,6 +716,7 @@ function decidedDualCall(args: BuildViewArgs, view: OutcomeView): DualCall | und
     direction: route ? planDirection(request, dualView, route) : undefined,
     // Following a reversal this rebuild must read the dual, not the edited line.
     rebuild: rebuildView({ ...args, request }, dualView, request),
+    asPlayers: plannedAsPlayers(args, request),
     view: dualView,
     request,
     route,

@@ -2417,7 +2417,13 @@ function movedAsPlayers(args: PlanArgs): OutcomePlan | undefined {
       ? resultToDoubleExit(next)
       : (repeatExit(next) ?? changedPath(next) ?? enteredPlan(next));
   const moved = plan.ops && !args.settles?.(plan.ops) ? plan : correctedResult(next, plan);
-  if (!moved?.ops) return;
+  return withLinesAndLineUps(args, moved?.ops ? moved : args.asPlayers?.());
+}
+
+/** What only a team has: the lines of a match that is cleared, and the line-ups of the teams that moved. */
+function withLinesAndLineUps(args: PlanArgs, moved?: OutcomePlan): OutcomePlan | undefined {
+  const { view, drawDefinition, write } = args;
+  if (!moved?.ops || !write || !drawDefinition) return;
   const clears = clearsToPlay({ ...args.request, statusReasons: undefined }, write);
   const lines = clears ? withFinishingOrder(clearedLineOps(args, drawDefinition), drawDefinition) : [];
   const departing = departedLineUpOps({ ...args, route: REMOVE_DIRECTED }, drawDefinition, moved.ops);
@@ -2649,6 +2655,7 @@ function nestedDual(
     tournamentRecord: args.tournamentRecord,
     direction: dual.direction,
     request: dual.request,
+    asPlayers: dual.asPlayers,
     rebuild: dual.rebuild,
     project: args.project,
     write: drawn && dual.write ? { ...dual.write, matchUpStatus: COMPLETED } : dual.write,
