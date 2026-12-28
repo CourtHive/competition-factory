@@ -11,6 +11,7 @@ import {
 import { hasStaleExitOrigins } from '@Mutate/matchUps/matchUpStatus/reconcileStaleExitOrigins';
 import { byeMatchUpsHoldingResults } from '@Mutate/matchUps/matchUpStatus/reconcileByeResults';
 import { findOwedByeAdvance } from '@Mutate/matchUps/matchUpStatus/reconcileByeAdvancements';
+import { enteredDecider } from './plan/heldByEnteredResult';
 import { hasForwardWork } from '@Mutate/matchUps/matchUpStatus/forwardWork';
 import { findOwedCarry } from '@Mutate/matchUps/matchUpStatus/owedCarry';
 import { findReservationWork } from '@Query/drawDefinition/consolationReservations';
@@ -116,6 +117,47 @@ type SettleWorkArgs = {
   event?: Event;
 };
 
+// Re-sorting the two players can reverse the side numbers when they
+// meet again. The result stands if its winner is the one who inherited
+// that path, including a finalist outside the exchange.
+function exchangedDecider(args: SettleWorkArgs, finalId: string) {
+  const { ops, working, inContextDrawMatchUps: before } = args;
+  if (finalId === args.matchUpId || !ops.some((op) => op.op === 'exchangeDrawPositions')) return false;
+  const source = before.find((m) => m.matchUpId === args.matchUpId);
+  const [a, b] = source?.sides?.map((s) => s.participantId) ?? [];
+  if (!a || !b || source?.tieMatchUps) return false;
+  function trade(id: string) {
+    if (id === a) return b;
+    return id === b ? a : id;
+  }
+  const original = before.find((m) => m.matchUpId === finalId);
+  const winner = original?.sides?.find((s) => s.sideNumber === original.winningSide)?.participantId;
+  const final = working.inContextDrawMatchUps.find((m) => m.matchUpId === finalId);
+  if (
+    !winner ||
+    !final?.winnerMatchUpId ||
+    final.winnerMatchUpId !== final.loserMatchUpId ||
+    final.sides?.find((s) => s.sideNumber === final.winningSide)?.participantId !== trade(winner)
+  )
+    return false;
+
+  const match = working.inContextDrawMatchUps.find((m) => m.matchUpId === final.winnerMatchUpId);
+  if (!match || !enteredDecider(match)) return false;
+  const prior = before.find((m) => m.matchUpId === match.matchUpId);
+  return (
+    prior?.matchUpStatus === match.matchUpStatus &&
+    prior?.winningSide === match.winningSide &&
+    prior?.sides?.some((side) => {
+      const id = side.participantId;
+      return (
+        id &&
+        id !== trade(id) &&
+        match.sides?.some((s) => s.drawPosition === side.drawPosition && s.participantId === trade(id))
+      );
+    })
+  );
+}
+
 /** the settle passes the working view says have work, in v1's order */
 export function predictSettleWork(args: SettleWorkArgs): SettleSite[] {
   const { working, ops } = args;
@@ -176,8 +218,10 @@ export function predictSettleWork(args: SettleWorkArgs): SettleSite[] {
         deciderSnapshotBefore: getDeciderSnapshot(args.drawDefinition),
         mutatedMatchUpId: args.matchUpId,
         drawDefinition: draw,
-      }).some((trigger) =>
-        deciderHasWork({ ...trigger, drawDefinition: draw }, { inContextDrawMatchUps: view, matchUpsMap: map }),
+      }).some(
+        (trigger) =>
+          !exchangedDecider(args, trigger.matchUpId) &&
+          deciderHasWork({ ...trigger, drawDefinition: draw }, { inContextDrawMatchUps: view, matchUpsMap: map }),
       ),
     settleForwardConsequences: () =>
       hasForwardWork({

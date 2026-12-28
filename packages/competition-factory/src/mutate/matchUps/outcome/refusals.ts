@@ -14,6 +14,8 @@ import { clearRefusal } from '@Query/drawDefinition/clearRefusal';
 import { validateScore } from '@Scoring/analysis/validateScore';
 import { heldBeyondDoubleExit } from './plan/heldByEnteredResult';
 import { entersCarriedLoss } from './plan/pendingExit';
+import { hasEarnedResult } from '@Mutate/matchUps/drawPositions/relabelLoserExit';
+import { planDirection } from './direction';
 import { linkedAwardBlocker } from './plan/linkedRoundResults';
 import { relabelledAward } from './plan/relabelDoubleExit';
 import { withoutReasons } from './plan/submittedReasons';
@@ -26,6 +28,7 @@ import { isDoubleExit, isExit } from '@Validators/isExit';
 import { feederConflict } from './provenanceWrite';
 
 // constants and types
+import { FIRST_MATCHUP } from '@Constants/drawDefinitionConstants';
 import type { DirectionPlan, OutcomeRequest, OutcomeView, Refusal, Route } from './types';
 import type { ErrorType } from '@Constants/errorConditionConstants';
 import type { HydratedMatchUp } from '@Types/hydrated';
@@ -261,6 +264,61 @@ function keepsEnteredResult(request: OutcomeRequest, view: OutcomeView) {
   return route && relabelledAward({ view, request: outcome, route, write: planWrite(outcome, view, route) });
 }
 
+// A first loss can fill a position the director closed by hand. The
+// player who went through that BYE may already have played the final.
+function enteredBeyondHandBye(request: OutcomeRequest, view: OutcomeView) {
+  const { targets } = view;
+  const seat = targets.loserTargetSeat;
+  if (
+    view.isTeam ||
+    view.line ||
+    view.group ||
+    view.existing.winningSide ||
+    !request.winningSide ||
+    !seat?.bye ||
+    seat.byeFromPropagation ||
+    targets.loserLink?.linkCondition !== FIRST_MATCHUP
+  )
+    return;
+  const loss = planDirection(request, view, 'winner')?.loser;
+  if (!loss?.arrives) return;
+  const receiver = indexed(view, loss.matchUpId);
+  if (receiver?.matchUpStatus !== BYE) return;
+  const player = receiver.sides?.find((side) => !side.bye)?.participantId;
+  const next = indexed(view, receiver.winnerMatchUpId);
+  if (
+    player &&
+    next &&
+    !next.winnerMatchUpId &&
+    next.structureId === receiver.structureId &&
+    next.sides?.some((side) => side.participantId === player) &&
+    (hasEarnedResult(next) || isRecordedHere(next))
+  )
+    return next.matchUpId;
+  return undefined;
+}
+
+function refuseLinkedChange(request: OutcomeRequest, view: OutcomeView): Refusal | undefined {
+  const { winningSide } = request;
+  const blockingMatchUpId = enteredBeyondHandBye(request, view);
+  if (blockingMatchUpId) return refuse(10, RESULTS_DOWNSTREAM, { context: { blockingMatchUpId } });
+  // row 22, asked just before row 12
+  const linked = linkedAwardBlocker(request, view);
+  if (linked?.blockingMatchUpId) {
+    if (winningSide !== view.existing.winningSide)
+      return refuse(14, CANNOT_CHANGE_WINNING_SIDE, {
+        context: { winningSide, blockingMatchUpId: linked.blockingMatchUpId },
+        namesMatchUp: true,
+      });
+    return blockedCorrection(request, { ...view, correctionKindBlockedBy: linked.blockingMatchUpId });
+  }
+  if (view.correctionKindBlockedBy && (!linked || view.correctionKindBlockedBy !== view.targets.loserMatchUpId)) {
+    const held = view.correctionKindBlockedBy === view.targets.loserMatchUpId && heldBeyondDoubleExit(request, view);
+    return blockedCorrection(request, held ? { ...view, correctionKindBlockedBy: held } : view);
+  }
+  return undefined;
+}
+
 /** § 2.1 (row 6's second clause), row 12, and row 9's two downstream conditions */
 function refuseAgainstDraw(request: OutcomeRequest, view: OutcomeView): Refusal | undefined {
   const { matchUpStatus, winningSide, flags } = request;
@@ -290,20 +348,8 @@ function refuseAgainstDraw(request: OutcomeRequest, view: OutcomeView): Refusal 
   if (participants.requireForScoring && !flags.propagatingExit && view.line?.winnerSeatEmpty)
     return refuse(33, MISSING_ASSIGNMENTS, lineWinnerSeatEmptyDetail(winningSide));
 
-  // row 22, asked where v1 asks it: just before row 12
-  const linked = linkedAwardBlocker(request, view);
-  if (linked?.blockingMatchUpId) {
-    if (winningSide !== view.existing.winningSide)
-      return refuse(14, CANNOT_CHANGE_WINNING_SIDE, {
-        context: { winningSide, blockingMatchUpId: linked.blockingMatchUpId },
-        namesMatchUp: true,
-      });
-    return blockedCorrection(request, { ...view, correctionKindBlockedBy: linked.blockingMatchUpId });
-  }
-  if (view.correctionKindBlockedBy && (!linked || view.correctionKindBlockedBy !== view.targets.loserMatchUpId)) {
-    const held = view.correctionKindBlockedBy === view.targets.loserMatchUpId && heldBeyondDoubleExit(request, view);
-    return blockedCorrection(request, held ? { ...view, correctionKindBlockedBy: held } : view);
-  }
+  const blocked = refuseLinkedChange(request, view);
+  if (blocked) return blocked;
 
   if (view.feedEligibilityBlockedBy)
     return refuse(12, CANNOT_CHANGE_FEED_ELIGIBILITY, {
