@@ -60,6 +60,7 @@ function converged(codes?: string[]) {
   const { tournamentRecord } = tournamentEngine.getTournament();
   if (codes)
     for (const structure of tournamentRecord.events[0].drawDefinitions[0].structures)
+      // a record written before 8.0.0: a call refuses `matchUpStatusCodes`, send `sideStatusCodes` or `matchUpStatusCode`
       for (const matchUp of structure.matchUps ?? []) matchUp.matchUpStatusCodes = [...codes];
   expect(tournamentEngine.setState(tournamentRecord).success).toEqual(true);
 }

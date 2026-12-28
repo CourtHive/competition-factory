@@ -359,6 +359,7 @@ describe('reason codes on a recorded matchUp', () => {
     expect(recordedStatusCode({ matchUpStatus: DOUBLE_WALKOVER, sideStatusCodes: { 1: 'W1' } })).toEqual('W1');
     expect(recordedStatusCode({ matchUpStatus: SUSPENDED, matchUpStatusCode: 'RAIN' })).toEqual('RAIN');
     expect(
+      // a record written before 8.0.0: a call refuses `matchUpStatusCodes`, send `sideStatusCodes` or `matchUpStatusCode`
       recordedStatusCode({ matchUpStatus: RETIRED, winningSide: 2, matchUpStatusCodes: [{ code: 'RJ' }] }),
     ).toEqual('RJ');
     expect(recordedStatusCode({ matchUpStatus: RETIRED, matchUpStatusCodes: [''] })).toBeUndefined();

@@ -404,6 +404,7 @@ function addChildEvidence(draw: DrawDefinition, matchUpId: string, evidence: Rec
           previousMatchUpStatus: evidence === 'paired-bye' ? 'BYE' : 'DEFAULTED',
           sourceMatchUpId: matchUpId,
         };
+  // a record written before 8.0.0: a call refuses `matchUpStatusCodes`, send `sideStatusCodes` or `matchUpStatusCode`
   child.matchUpStatusCodes = ['W1'];
   child.sideStatusCodes = { 1: 'W1' };
 }

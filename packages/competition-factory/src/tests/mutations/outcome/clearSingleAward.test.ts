@@ -775,6 +775,7 @@ describe.each(['planner', 'previous'])('withdraw a single exit award with the %s
         const id = other.matchUpId;
         if (matchUpStatus === DEFAULTED) {
           other.score = { scoreStringSide1: '', scoreStringSide2: '' };
+          // a record written before 8.0.0: a call refuses `matchUpStatusCodes`, send `sideStatusCodes` or `matchUpStatusCode`
           other.matchUpStatusCodes = ['W1'];
         }
         const untouched = structuredClone(other);

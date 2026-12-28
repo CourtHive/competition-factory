@@ -280,7 +280,7 @@ test('DOUBLE_WALKOVER in feedRound does not inappropriately advance drawPosition
           roundNumber: 1,
           roundPosition: 1,
           matchUpStatus: DOUBLE_WALKOVER,
-          matchUpStatusCodes: ['WOWO'],
+          sideStatusCodes: { 1: 'WOWO', 2: 'WOWO' },
         },
       ],
     },
