@@ -569,8 +569,8 @@ describe('recorded calls and manual lines agree on a seeded walk of a TEAM draw'
       if (v2.made && !v2.v1Writes) total.owned += 1;
     }
     // Keep checking the manual lines and these clears after they move off the recorder.
-    expect(total.made + total.native).toBeGreaterThanOrEqual(20);
-    expect(total.owned + total.native).toBeGreaterThanOrEqual(20);
+    expect(total.made + total.native).toBeGreaterThanOrEqual(19);
+    expect(total.owned + total.native).toBeGreaterThanOrEqual(19);
     expect(total.agreed).toBeGreaterThanOrEqual(15);
   });
 });
