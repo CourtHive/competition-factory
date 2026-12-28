@@ -2,6 +2,7 @@ import { hasEarnedResult } from '@Mutate/matchUps/drawPositions/relabelLoserExit
 import { addFinishingRounds } from '@Query/structure/addFinishingRounds';
 import { byeMatchUpsHoldingResults } from '@Mutate/matchUps/matchUpStatus/reconcileByeResults';
 import { getMatchUpsMap } from '@Query/matchUps/getMatchUpsMap';
+import { callStatusReasons } from '@Mutate/matchUps/matchUpStatus/sideStatusCodes';
 import { takeAdmittedCarry, withPendingCarry, withdrawsEarlierCarry, type CarrySource } from './plan/pendingCarry';
 import { obsoleteOpponentExit, settledWinnerReentry, standingWinnerClaims } from './plan/settledWinnerReentry';
 import { carriedExitStatus, exitCarriedFrom, isRecordedHere } from '@Helpers/drawTopology/sideExitProvenance';
@@ -89,6 +90,7 @@ import {
   relabelsWhereWinnerStands,
   satisfiedDoubleExit,
   seatBye,
+  scoreless,
   sideDrawPosition,
   structureStamps,
   positionsOf,
@@ -1698,9 +1700,14 @@ function recordedWhole(args: PlanArgs, plan: OutcomePlan): OutcomePlan {
   if (!args.route) return plan;
   // planned ops that settle clean are the call's plan; the fold that asks is the one `finalizePlan` then takes
   const needsRecording = plan.ops ? args.settles?.(plan.ops) : RECORDED_WHOLE.has(plan.abstain);
-  if (!needsRecording) return plan;
+  if (!needsRecording) {
+    // A linked placement can lose a player without changing its draw position.
+    if (plan.ops?.some((op) => op.op === 'clearPosition')) return beforeUnfinishedMatch(args, plan) ?? plan;
+    return plan;
+  }
   const corrected =
     enteredOnUnfinished(args) ??
+    beforeUnfinishedMatch(args) ??
     correctedResult(args, plan) ??
     movedAsPlayers(args) ??
     correctedDual(args) ??
@@ -2251,6 +2258,66 @@ function withPointsPlayed({ request, view, write }: PlanArgs, ops: OutcomeOp[]):
 }
 
 const UNFINISHED = new Set<string | undefined>([INCOMPLETE, ABANDONED, CANCELLED, SUSPENDED]);
+
+// An unfinished match without points holds neither place. Plan on the open places,
+// but remove the label and its reason only if the players actually change.
+function beforeUnfinishedMatch(
+  { view, request, write, step, settles }: PlanArgs,
+  planned?: OutcomePlan,
+): OutcomePlan | undefined {
+  if (!step || view.isTeam || view.line || !view.existing.winningSide) return;
+  const open: Extract<OutcomeOp, { op: 'setMatchUpResult' }>[] = [];
+  const receivers = new Set([view.targets.winnerMatchUpId, view.targets.loserMatchUpId]);
+  for (const id of receivers) {
+    const target = indexed(view, id);
+    if (target?.matchUpStatus === BYE) {
+      receivers.add(target.winnerMatchUpId);
+      continue;
+    }
+    if (
+      !target ||
+      (target.matchUpStatus !== ABANDONED && target.matchUpStatus !== CANCELLED) ||
+      target.winningSide ||
+      !scoreless(target)
+    )
+      continue;
+    if (target.sideExitProvenance || target.tieMatchUps) continue;
+    const { matchUpId } = target;
+    open.push({
+      op: 'setMatchUpResult',
+      matchUpId,
+      matchUpStatus: TO_BE_PLAYED,
+      clearsResult: true,
+      statusReasons: callStatusReasons(matchUpId, { clear: true }, target),
+    });
+  }
+  if (!open.length) return;
+  const entered = planned ?? step(open, request);
+  if (!entered?.ops) return;
+  // Replacing an exit can take the winner back and immediately seat the same
+  // player. Those two temporary moves must not cancel the receiver's own status.
+  const stays =
+    write?.winningSide === view.existing.winningSide && open.some((m) => m.matchUpId === view.targets.winnerMatchUpId);
+  const steps = stays
+    ? entered.ops.filter((op) => {
+        if (op.op === 'setMatchUpDrawPositions') return op.matchUpId !== view.targets.winnerMatchUpId;
+        return op.op !== 'stampUpdatedAt' || op.entity !== 'matchUp' || op.id !== view.targets.winnerMatchUpId;
+      })
+    : entered.ops;
+  const reset = open.filter(({ matchUpId }) => {
+    const target = indexed(view, matchUpId)!;
+    return steps.some((op) =>
+      op.op === 'clearPosition'
+        ? op.structureId === target.structureId && target.sides?.some((s) => s.participantId === op.participantId)
+        : (op.op === 'setMatchUpDrawPositions' || op.op === 'setMatchUpResult' || op.op === 'setMatchUpBye') &&
+          op.matchUpId === matchUpId,
+    );
+  });
+  if (planned && !reset.length && !stays) return;
+
+  const ops = [...reset, ...steps];
+  return settles?.(ops) ? undefined : { ops, shape: entered.shape };
+}
 
 /**
  * A match called unfinished has no winner and has sent nobody on: a result on it, or on one of its lines, is planned as
@@ -3260,7 +3327,6 @@ function retainsByeKey(view: OutcomeView, before: OutcomeView, op: Extract<Outco
     (op.structureId !== landing?.structureId || op.drawPosition !== before.targets.loserTargetDrawPosition)
   )
     return true;
-  if (!isDoubleExit(before.existing.matchUpStatus)) return false;
   // Replacing the direct reservation drops the empty key. A later
   // award can put back its own separate vacancy without changing it.
   const { loserMatchUpId, loserTargetDrawPosition } = before.targets;
@@ -3268,6 +3334,10 @@ function retainsByeKey(view: OutcomeView, before: OutcomeView, op: Extract<Outco
     return false;
   const structure = before.drawDefinition?.structures?.find((s) => s.structureId === op.structureId);
   const seat = positionAssignmentsOf(structure)?.find((s) => s.drawPosition === op.drawPosition);
+  // An empty onward place was never occupied by the player being withdrawn.
+  // Its first BYE keeps the same explicit vacancy as an initial placement.
+  if (!isDoubleExit(before.existing.matchUpStatus))
+    return !!before.existing.winningSide && !!seat && !seat.bye && !seat.participantId;
   return seat?.byeFromPropagation && Object.hasOwn(seat, 'participantId');
 }
 
