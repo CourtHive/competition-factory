@@ -128,7 +128,7 @@ function expectSettledBye() {
 }
 
 type Route = 'direct' | 'queue-off' | 'queue-on';
-function check(call: RecordedCall, route: Route, accepted: boolean) {
+function check(call: RecordedCall, route: Route, accepted: boolean, code = 'ERR_EXISTING_POSITION_ASSIGNMENT') {
   setSubscriptions({ subscriptions: {} });
   expect(engine.setState(structuredClone(call.prepared)).success).toBe(true);
   deleteNotices();
@@ -147,7 +147,7 @@ function check(call: RecordedCall, route: Route, accepted: boolean) {
     expect(result.success).toBe(true);
     expect(batches).toContain('modifyMatchUp');
   } else {
-    expect(result.error?.code).toBe('ERR_EXISTING_POSITION_ASSIGNMENT');
+    expect(result.error?.code).toBe(code);
     expect(storedGraph()).toStrictEqual(before);
     expect(batches).toEqual([]);
     if (route !== 'direct') expect(result.rolledBack).toBe(route === 'queue-on');
@@ -173,15 +173,11 @@ it.each(['direct', 'queue-off', 'queue-on'] as const)(
     at(sparse.prepared, 2, 1).drawPositions!.length = 2;
     check(sparse, route, true);
     expectSettledBye();
-    // Full receivers can still release this relabel's own advance or an orphan neither feeder holds.
-    for (const releasable of [3, 7]) {
+    // whichever positions the next match holds, a BYE that won keeps the double exit beside it as it is
+    for (const other of [3, 7]) {
       const call = historicalClinch();
-      at(call.prepared, 2, 1).drawPositions = [1, releasable];
-      check(call, route, true);
-      expect(at(stored(), 2, 1).drawPositions).toEqual([1]);
-      // a BYE that won is not settled: it is reported, and left as it stands
-      expect([at(stored(), 1, 1).matchUpStatus, at(stored(), 1, 1).winningSide]).toEqual(['COMPLETED', 2]);
-      expect(byeWithResult()).toContain(at(stored(), 1, 1).matchUpId);
+      at(call.prepared, 2, 1).drawPositions = [1, other];
+      check(call, route, false, 'ERR_INVALID_MATCHUP');
     }
   },
 );
@@ -207,16 +203,31 @@ it.each(['direct', 'queue-off', 'queue-on'] as const)(
 );
 
 it.each(['LUCKY_DRAW', 'ADAPTIVE'] as const)(
-  'a %s double exit is local even with both positions at the next dual',
+  'a BYE that won keeps the double exit beside it in a %s too',
   (drawType) => {
     const call = historicalClinch();
     call.prepared.events![0].drawDefinitions![0].drawType = drawType;
-    for (const route of ['direct', 'queue-off', 'queue-on'] as const) {
-      check(call, route, true);
-      expect(at(stored(), 2, 1).drawPositions).toEqual([1, 2]);
-    }
+    for (const route of ['direct', 'queue-off', 'queue-on'] as const) check(call, route, false, 'ERR_INVALID_MATCHUP');
   },
 );
+
+it.each([
+  ['the double exit', 2],
+  ['the match the BYE won', 1],
+])('%s can still be cleared where a BYE won', (_label, position) => {
+  const { prepared } = historicalClinch();
+  engine.setState(structuredClone(prepared));
+  const { matchUpId } = at(prepared, 1, position);
+  const result = engine.setMatchUpStatus({ drawId, matchUpId, outcome: { matchUpStatus: 'TO_BE_PLAYED' } });
+  expect(result.error).toBeUndefined();
+  expect(at(stored(), 1, position).winningSide).toBeUndefined();
+  // the draw is whole again: the BYE stands in no later match, and its opponent goes on
+  expectSettledBye();
+  expect(at(stored(), 2, 1).drawPositions).toEqual([1]);
+  expect(at(stored(), 1, 2).matchUpStatus).toBe(position === 2 ? 'TO_BE_PLAYED' : 'DOUBLE_WALKOVER');
+  expect(at(stored(), 3, 1).matchUpStatus).toBe('TO_BE_PLAYED');
+  expect(at(stored(), 3, 1).drawPositions).toEqual(position === 2 ? [] : [1]);
+});
 
 it('relabelling a double exit in a round robin group succeeds without a bracket receiver', () => {
   const call = prepareCall(() => {

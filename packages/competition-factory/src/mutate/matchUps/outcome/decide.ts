@@ -290,7 +290,9 @@ function crowdedArrival({
   direction,
   request,
 }: Pick<DualCall, 'view' | 'route' | 'direction' | 'request'>) {
-  if ((route !== 'winner' && route !== DOUBLE_EXIT_ROUTE) || view.draw.luckyBased) return undefined;
+  const wonByBye = byeThatWon(view, request);
+  if (view.draw.luckyBased) return wonByBye;
+  if (route !== 'winner' && route !== DOUBLE_EXIT_ROUTE) return undefined;
   const places = (matchUp?: HydratedMatchUp) => matchUp?.drawPositions?.filter(Boolean) ?? [];
   const matchUps = view.inContextDrawMatchUps ?? [];
   const next = indexed(view, view.targets.winnerMatchUpId);
@@ -299,7 +301,73 @@ function crowdedArrival({
   if (next && other?.structureId === next.structureId && taken.length > 1) return { error: DRAW_POSITION_ASSIGNED };
   const { loserStructureId } = view.targets;
   const overfull = (m: HydratedMatchUp) => m.structureId === loserStructureId && places(m).length > 2;
-  return loserStructureId && direction?.loser && matchUps.some(overfull) ? { error: INVALID_MATCHUP } : undefined;
+  return loserStructureId && direction?.loser && matchUps.some(overfull) ? { error: INVALID_MATCHUP } : wonByBye;
+}
+
+/**
+ * An older line result could decide a match that holds a BYE. While one stands beside a double exit, which player goes
+ * on is not known, and the double exit keeps its kind until it is cleared.
+ */
+function byeThatWon(view: OutcomeView, { matchUpId, matchUpStatus }: OutcomeRequest): ResultType | undefined {
+  if (!isDoubleExit(matchUpStatus) || !isDoubleExit(view.existing.matchUpStatus)) return undefined;
+  const [won] = byesThatWon(view, matchUpId);
+  return won && { error: INVALID_MATCHUP, info: `matchUp ${won.matchUpId} holds a BYE and a winner: clear it first.` };
+}
+
+/** The matches of the call's own round that hold a BYE and a winner. */
+function byesThatWon(view: OutcomeView, matchUpId?: string): HydratedMatchUp[] {
+  const own = indexed(view, matchUpId);
+  return (view.inContextDrawMatchUps ?? []).filter(
+    (m) =>
+      m.structureId === own?.structureId &&
+      m.roundNumber === own?.roundNumber &&
+      m.winningSide &&
+      m.sides?.some((side) => side.bye),
+  );
+}
+
+/**
+ * Such a draw can always be cleared. The match is the BYE again, the BYE stands in no later match, and the clear is
+ * planned on the draw that leaves.
+ */
+function clearWhereByeWon(args: BuildViewArgs, view: OutcomeView): ReturnType<typeof planCall> | undefined {
+  const { request } = args;
+  if (request.winningSide || request.matchUpStatus !== TO_BE_PLAYED || view.line) return undefined;
+  const ops: OutcomeOp[] = byesThatWon(view, request.matchUpId).flatMap((won) => [
+    { op: 'setMatchUpBye' as const, matchUpId: won.matchUpId },
+    { op: 'stampUpdatedAt' as const, entity: 'matchUp' as const, id: won.matchUpId },
+    ...withoutByeBeyond(view, won),
+  ]);
+  if (!ops.length) return undefined;
+  const cleared = planStep(args, view)?.(ops, request);
+  if (!cleared?.ops) return undefined;
+  return {
+    outcome: { ops: [...ops, ...cleared.ops], shape: cleared.shape },
+    route: chooseRoute(request, view),
+    refusedOnCopy: undefined,
+    phases: undefined,
+  };
+}
+
+function withoutByeBeyond(view: OutcomeView, won: HydratedMatchUp): OutcomeOp[] {
+  const position = won.sides?.find((side) => side.bye)?.drawPosition;
+  const ops: OutcomeOp[] = [];
+  const seen = new Set<string>();
+  let next = indexed(view, won.winnerMatchUpId);
+  while (position && next && next.structureId === won.structureId && !seen.has(next.matchUpId)) {
+    const { matchUpId, drawPositions } = next;
+    seen.add(matchUpId);
+    if (drawPositions?.includes(position)) {
+      const left = drawPositions.filter((other) => other && other !== position);
+      if (next.matchUpStatus === BYE) ops.push({ op: 'clearMatchUpBye', matchUpId, drawPosition: position });
+      ops.push(
+        { op: 'setMatchUpDrawPositions', matchUpId, drawPositions: left },
+        { op: 'stampUpdatedAt', entity: 'matchUp', id: matchUpId },
+      );
+    }
+    next = indexed(view, next.winnerMatchUpId);
+  }
+  return ops;
 }
 
 function conflictingArrival(
@@ -553,7 +621,9 @@ export function decideOutcomeV2(args: BuildViewArgs): {
     view = buildOutcomeView(args);
   }
   const refusal: Refusal | undefined = refuseOutcome(args.request, view);
-  const replacement = refusal?.row === 22 ? replacePastBye(args, view) : undefined;
+  let replacement: ReturnType<typeof planCall> | undefined;
+  if (refusal?.row === 22) replacement = replacePastBye(args, view);
+  else if (!refusal) replacement = clearWhereByeWon(args, view);
   if (refusal && !replacement) return { refused: toResult(refusal, args) };
   // a call whose complete plan is a shape v2 owns is written by v2, and v1 is not asked (fail-closed)
   const decision = replacement ?? planCall(args, view);
