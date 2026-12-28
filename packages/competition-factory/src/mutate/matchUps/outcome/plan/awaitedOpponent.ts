@@ -20,19 +20,18 @@ const sendsLater = (matchUp: HydratedMatchUp) => {
 /**
  * The sides of a matchUp whose participant still has to come from another matchUp: a qualifier not yet known, or the
  * winner or loser of a matchUp not yet decided. A place nobody has been named for is not one of them, nor is a side that
- * nobody will reach, its feeder having ended in a double exit.
+ * nobody will reach, its feeder having ended in a double exit. `settled` answers for the empty sides alone, before the
+ * draw is searched for who can still come.
  */
-export function awaitedSides(view: OutcomeView, matchUpId?: string): number[] {
+export function awaitedSides(view: OutcomeView, matchUpId?: string, settled?: (empty: number[]) => boolean): number[] {
   const matchUp = indexed(view, matchUpId);
   if (!matchUp || matchUp.matchUpStatus === BYE) return [];
   const empty = [1, 2].filter((sideNumber) => !filled(sideOf(matchUp, sideNumber)));
-  if (!empty.length) return [];
-  const qualifiers = empty.filter((sideNumber) => sideOf(matchUp, sideNumber)?.qualifier);
-  const feeders = (view.inContextDrawMatchUps ?? []).filter(
-    (m) =>
-      !m.collectionId &&
-      (m.winnerMatchUpId === matchUp.matchUpId || m.loserMatchUpId === matchUp.matchUpId) &&
-      sendsLater(m),
-  );
-  return feeders.length ? empty : qualifiers;
+  if (!empty.length || settled?.(empty)) return [];
+  const sendsHere = (m: HydratedMatchUp) =>
+    !m.collectionId &&
+    (m.winnerMatchUpId === matchUp.matchUpId || m.loserMatchUpId === matchUp.matchUpId) &&
+    sendsLater(m);
+  if (view.inContextDrawMatchUps?.some(sendsHere)) return empty;
+  return empty.filter((sideNumber) => sideOf(matchUp, sideNumber)?.qualifier);
 }

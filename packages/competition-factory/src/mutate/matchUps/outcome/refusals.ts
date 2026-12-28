@@ -573,11 +573,11 @@ function refuseAwaitedOpponent(request: OutcomeRequest, view: OutcomeView): Refu
   if (view.line || flags.propagatingExit) return undefined;
   const exit = !!matchUpStatus && EXITS.has(matchUpStatus);
   if (!winningSide && !exit && !checkScoreHasValue({ score })) return undefined;
-  const awaited = awaitedSides(view, request.matchUpId);
-  if (!awaited.length) return undefined;
   // named without a winner, it waits for the arrival as well
   const single = exit && !isDoubleExit(matchUpStatus);
-  if (single && awaited.length === 1 && (!winningSide || awaited.includes(winningSide))) return undefined;
+  const allowed = (sides: number[]) => single && sides.length === 1 && (!winningSide || sides.includes(winningSide));
+  const awaited = awaitedSides(view, request.matchUpId, allowed);
+  if (!awaited.length || allowed(awaited)) return undefined;
   return refuse(33, MISSING_ASSIGNMENTS, { info: 'an opponent still has to come from another matchUp' });
 }
 

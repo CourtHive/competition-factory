@@ -787,12 +787,18 @@ function reserveFirstMatch(view: OutcomeView, match: HydratedMatchUp, side: 1 | 
   return true;
 }
 
+/** The seat's assignment, looked up only where the match does not already show the seat without a BYE. */
+const closedSeat = (draw: ClaimDraw, match: HydratedMatchUp, position: number) =>
+  match.sides?.some((side) => side.drawPosition === position && !side.bye)
+    ? undefined
+    : claimAssignment(draw, match, position);
+
 // A first-match feed owns the reserved seat. Other links take the
 // available place beside a structural BYE, if there is one.
 function linkedSeat(view: OutcomeView, draw: ClaimDraw, dest: HydratedMatchUp, position: number) {
   if (view.isTeam || (view.targets.loserLink?.linkCondition === FIRST_MATCHUP && dest.roundNumber === 2))
     return position;
-  const offered = claimAssignment(draw, dest, position);
+  const offered = closedSeat(draw, dest, position);
   if (!offered?.bye || offered.byeFromPropagation || offered.participantId) return position;
   const other = dest.drawPositions?.find((p) => p && p !== position);
   if (!other) return;
@@ -1938,7 +1944,7 @@ function prepareReceiver(projection: Projection, feed: Feed) {
   const champion =
     claim.kind === 'entrant' && feedsDecider(feed.feeder) && !projection.view.draw.propagatesByeOnDoubleExit;
   let release: OutcomeOp[] | undefined;
-  const assignment = position && feed.linked && claimAssignment(projection.draw, match, position);
+  const assignment = position && feed.linked && closedSeat(projection.draw, match, position);
   const arrives =
     !projection.view.isTeam &&
     assignment &&
