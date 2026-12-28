@@ -1,3 +1,4 @@
+import { withPreviousExitWriter } from './previousExitWriter';
 import * as placement from '@Mutate/matchUps/outcome/plan/directionOps';
 import { vi } from 'vitest';
 
@@ -6,7 +7,7 @@ import { vi } from 'vitest';
 export function withoutWinnerArrivals<T>(play: () => T): T {
   const arrivals = vi.spyOn(placement, 'planWinnerArrivals').mockReturnValue(undefined);
   try {
-    return play();
+    return withPreviousExitWriter(play);
   } finally {
     arrivals.mockRestore();
   }

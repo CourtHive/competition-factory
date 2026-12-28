@@ -786,6 +786,8 @@ export type SeatObligation = { kind: 'double-exit-seats'; targetMatchUpId?: stri
  * for it, and the composition points a plan folds one step on another with.
  */
 export type PlanArgs = {
+  /** Plan a complete call after these ops. An outer dual leaves its lines to the caller. */
+  step?: (prefix: OutcomeOp[], request: OutcomeRequest, options?: { outerDual?: true }) => OutcomePlan | undefined;
   force?: boolean;
   recordDraws?: RecordDraws;
   clockFree?: boolean;

@@ -1,3 +1,4 @@
+import { itWithBothExitWriters } from '@Tests/testHarness/outcome/previousExitWriter';
 import { getDrawMatchUps, observeMutation } from '@Tests/testHarness/exitPropagation/transitions';
 import { prepareDraw, replayFailure as replay } from '@Tests/testHarness/exitPropagation/sweep';
 import { POLICY_TYPE_PROGRESSION } from '@Constants/policyConstants';
@@ -69,7 +70,7 @@ function drawAfter(steps: Step[], drawId: string) {
   );
 }
 
-it('the census schedule un-decides nothing', () => {
+itWithBothExitWriters('the census schedule un-decides nothing', () => {
   setSubscriptions({});
   expect(replay(CONFIG, SCHEDULE, 'dissolved-convergence-byes', POLICY_OFF)).toBeNull();
 });
@@ -80,7 +81,7 @@ it('the loser seat of the matchUp the convergence decided is open again', () => 
   expect(draw['Southwest|1|1'].matchUpStatus).toEqual(TO_BE_PLAYED);
 });
 
-it('the correction reaches the draw the played win entered directly reaches', () => {
+itWithBothExitWriters('the correction reaches the draw the played win entered directly reaches', () => {
   const corrected = drawAfter(SCHEDULE, 'dissolved-convergence-byes-corrected');
   const direct = drawAfter(
     SCHEDULE.filter((_, index) => index !== 2 && index !== 5),

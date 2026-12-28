@@ -71,7 +71,38 @@ export function clearedMeeting(args: PlanArgs, removed: OutcomeOp[]) {
         )
           return true;
       }
-      if (seats.some((m) => m.loserMatchUpId)) return false;
+      // The other feeder can have left a pending exit behind this
+      // BYE. Its player now waits here, with no award or advance.
+      const waiting = seats.length === 1 && indexed(after.view, seats[0].matchUpId);
+      if (
+        waiting &&
+        !view.isTeam &&
+        !view.line &&
+        !waiting.winningSide &&
+        waiting.sideExitProvenance &&
+        Object.keys(waiting.sideExitProvenance).length === 1 &&
+        waiting.sides?.some((s) => s.participantId && s.drawPosition !== op.drawPosition) &&
+        removed.some(
+          (step) =>
+            step.op === 'clearMatchUpBye' &&
+            step.matchUpId === waiting.matchUpId &&
+            step.drawPosition === op.drawPosition &&
+            step.rederived?.matchUpStatus === waiting.matchUpStatus,
+        )
+      )
+        return true;
+      // A withdrawn reservation can itself have reserved the empty
+      // loser seat on the next link. Both must have been released.
+      if (
+        seats.some(
+          (m) =>
+            m.loserMatchUpId &&
+            (view.isTeam ||
+              view.line ||
+              !removed.some((step) => step.op === 'clearMatchUpBye' && step.matchUpId === m.loserMatchUpId)),
+        )
+      )
+        return false;
       if (seats.length === 1 && positionsOf(seats[0]).length === 1 && !seats[0].winnerMatchUpId) return true;
       if (view.isTeam) return false;
       const held = after.view.inContextDrawMatchUps?.filter(

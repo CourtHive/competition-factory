@@ -1,3 +1,5 @@
+import { stored } from './clearRecord';
+import { withPreviousExitWriter } from '@Tests/testHarness/outcome/previousExitWriter';
 import * as planner from '@Mutate/matchUps/outcome/plan';
 import { expectPlayedParity, playCall, prepareCall } from '@Tests/testHarness/outcome/recordedCallHarness';
 import { storedRecord } from '@Tests/testHarness/outcome/objectGraph';
@@ -51,7 +53,7 @@ function check(build: Parameters<typeof prepareCall>[0], unscored = false) {
   const writer = vi.spyOn(stateWriter, 'setMatchUpState');
   const whole = vi.spyOn(recording, 'recordWholeCall');
   const held = vi.spyOn(planner, 'planOutcome').mockReturnValue({ abstain: 'exit' });
-  const old = playCall(call);
+  const old = withPreviousExitWriter(() => playCall(call));
   if (unscored) expectUnscoredDefault();
   expect(drawInvariants(storedRecord(), call.prepared)).toEqual([]);
   held.mockRestore();
@@ -135,18 +137,23 @@ it.each([WALKOVER, DEFAULTED])('re-entering a pending exit with %s keeps its ori
   expect(match(3, 1).schedule?.scoredTime).toBe(stamp);
 });
 
-it('keeps a saved draw with a broken winner path recorded', () => {
+it('leaves an unplayed match’s missing winner path alone', () => {
   const call = prepareCall(() => ({ ...beforeReplacement(), outcome: { matchUpStatus: WALKOVER, winningSide: 1 } }));
   const id = findTarget({ structureName: 'Main', roundNumber: 3, roundPosition: 1 });
   const main = call.prepared.events![0].drawDefinitions![0].structures!.find((s) => s.structureName === 'Main')!;
   if (!('matchUps' in main)) throw Error('expected a main draw');
   const third = main.matchUps!.find((m) => m.matchUpId === id)!;
   expect(third.winnerMatchUpId).toBeTruthy();
+  expect(playCall(call).result.success).toBe(true);
+  const positions = structuredClone(stored(id).drawPositions);
+  expect(positions).toStrictEqual([7]);
   delete third.winnerMatchUpId;
   const whole = vi.spyOn(recording, 'recordWholeCall');
   expect(playCall(call).result.success).toBe(true);
   expect(drawInvariants(storedRecord(), call.prepared)).toEqual([]);
-  expect(whole).toHaveReturnedWith(expect.anything());
+  expect(whole).not.toHaveBeenCalled();
+  expect(stored(id)).not.toHaveProperty('winnerMatchUpId');
+  expect(stored(id).drawPositions).toStrictEqual(positions);
 });
 
 it('declines a saved draw where the new loser already occupies another consolation position', () => {

@@ -1,7 +1,8 @@
 import { currentReceiptKey, directLoserSeat, keyDirectLoserReceipt } from '@Query/matchUps/exitReceiptSides';
 import { getSideExitProvenance, carriedExitStatus } from '@Helpers/drawTopology/sideExitProvenance';
 import { getSideStatusCode } from '@Mutate/matchUps/matchUpStatus/sideStatusCodes';
-import { setMatchUpState } from '@Mutate/matchUps/matchUpStatus/setMatchUpState';
+import { plannedExitWrite } from '@Mutate/matchUps/matchUpStatus/plannedExitWrite';
+import type { RetainedStatusCodes } from '@Mutate/matchUps/matchUpStatus/sideStatusCodes';
 import { keyWinnerFeederReceipt } from '@Helpers/drawTopology/feederReceipts';
 import { modifyMatchUpNotice } from '@Mutate/notifications/drawNotifications';
 import { decorateResult } from '@Functions/global/decorateResult';
@@ -76,7 +77,18 @@ export type CarriedExitContext = {
 };
 
 /** what records an exit on the matchUp it arrives in, and sends on whoever that decides */
-export type ExitWriter = (params: Parameters<typeof setMatchUpState>[0]) => ResultType;
+export type ExitWriter = (params: {
+  drawDefinition: DrawDefinition;
+  tournamentRecord?: Tournament;
+  event?: Event;
+  matchUpId: string;
+  matchUpStatus: MatchUpStatusUnion;
+  winningSide?: number;
+  retainedStatusCodes?: RetainedStatusCodes;
+  propagateExitStatus?: boolean;
+  allowChangePropagation: true;
+  propagatingExit: true;
+}) => ResultType;
 
 export function progressExitStatus({
   immediateFeederId = '',
@@ -91,7 +103,7 @@ export function progressExitStatus({
   loserMatchUp,
   matchUpsMap,
   event,
-  write = setMatchUpState,
+  write = plannedExitWrite,
 }: CarriedExitContext & {
   propagateExitStatus?: boolean;
   drawDefinition: DrawDefinition;
@@ -355,7 +367,7 @@ export function progressExitStatus({
   pushGlobalLog({
     method: stack,
     color: 'brightmagenta',
-    action: 'calling_setMatchUpState',
+    action: 'writing_exit',
     loserMatchUpId: updatedLoserMatchUp.matchUpId,
     finalStatus: loserMatchUpStatus,
     finalWinningSide: winningSide,
@@ -381,7 +393,7 @@ export function progressExitStatus({
     // THE CASCADE IDENTIFIES ITSELF. `checkParticipants` waives the two-participant requirement for
     // a one-sided exit, and until now it waived it on `propagateExitStatus` — a REQUEST FLAG any
     // caller can set — so a directly-entered WALKOVER could be awarded to an empty side and was.
-    // This is the only propagation caller of `setMatchUpState`, so the waiver belongs to it by name.
+    // Only a propagated exit can use this exception.
     // RULE 2 above is why the waiver has to exist at all: the side WITHOUT the exit wins, and that
     // side is empty until the opponent arrives.
     propagatingExit: true,
@@ -392,7 +404,7 @@ export function progressExitStatus({
     event,
   });
   if (!result.error) {
-    // stamped AFTER the state write: setMatchUpState clears provenance wherever it blanks the codes
+    // Stamp after the result. Clearing old reasons also clears the receipts
     // the provenance describes (#4816), so writing first would be undone.
     // The map is rebuilt here rather than reusing the `matchUpsMap` threaded through the
     // propagation context. Measured — stamping onto the context map wrote to an object no

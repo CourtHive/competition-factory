@@ -1,3 +1,4 @@
+import { itWithBothExitWriters } from '@Tests/testHarness/outcome/previousExitWriter';
 import { clearOutcome, getDrawMatchUps, observeMutation } from '@Tests/testHarness/exitPropagation/transitions';
 import { prepareDraw, replay } from '@Tests/testHarness/exitPropagation/sweep';
 import * as recording from '@Mutate/matchUps/outcome/plan/recordedCall';
@@ -148,7 +149,7 @@ it('the shrunk schedule and its probes leave the draw they found', () => {
   });
 });
 
-it('the full census schedule passes', () => {
+itWithBothExitWriters('the full census schedule passes', () => {
   setSubscriptions({});
   expect(replay(CONFIG, CENSUS_SCHEDULE, 'relabel-bye-held-full', POLICY_OFF)).toMatchObject({
     verdict: 'clean',

@@ -9,12 +9,13 @@ import { isDoubleExit } from '@Validators/isExit';
 import type { ExitWriter } from '@Mutate/matchUps/drawPositions/progressExitStatus';
 import type { OutcomeOp } from '@Mutate/matchUps/outcome/ops';
 import type { CallStatusReasons } from './sideStatusCodes';
-import { SUCCESS } from '@Constants/resultConstants';
+import { MATCHUP_NOT_FOUND, STRUCTURE_NOT_FOUND } from '@Constants/errorConditionConstants';
 
 /**
  * AN EXIT THAT ARRIVES WITH ITS PLAYER, recorded on the matchUp they reach. With nobody opposite it waits there and
  * sends nobody on, so that matchUp is all that is written. Where it decides the matchUp, the planner sends its players
- * on. The older writer takes the few arrivals the planner does not own yet.
+ * on. The older writer takes the few arrivals the planner does not own yet. The receipt itself is keyed by the caller
+ * after this write succeeds.
  */
 export const plannedExitWrite: ExitWriter = (params) => {
   const { propagateExitStatus, tournamentRecord, drawDefinition, matchUpStatus, winningSide, matchUpId, event } =
@@ -22,7 +23,8 @@ export const plannedExitWrite: ExitWriter = (params) => {
   const matchUpsMap = getMatchUpsMap({ drawDefinition });
   const stored = matchUpsMap.drawMatchUps.find((matchUp) => matchUp.matchUpId === matchUpId);
   const structureId = topLevelStructureId(drawDefinition, matchUpId);
-  if (!stored || !matchUpStatus || !structureId) return setMatchUpState(params);
+  if (!stored) return { error: MATCHUP_NOT_FOUND };
+  if (!structureId) return { error: STRUCTURE_NOT_FOUND };
 
   // the reason comes with the side that exited, beside any the matchUp holds for the other
   const carried = params.retainedStatusCodes?.sideStatusCodes;
@@ -58,5 +60,6 @@ export const plannedExitWrite: ExitWriter = (params) => {
 
   const tournamentRecords = tournamentRecord ? { [tournamentRecord.tournamentId]: tournamentRecord } : {};
   const decided = decideOutcomeV2({ ...args, tournamentRecords });
-  return decided.owned ? { ...SUCCESS, ...decided.owned } : setMatchUpState(params);
+  // an owned plan can still be refused at the write, so its own answer is passed on
+  return decided.owned ?? decided.refused ?? setMatchUpState(params);
 };

@@ -3,12 +3,16 @@ import { hasStaleDualScoredTime, hasStaleScoredTime } from '@Mutate/matchUps/mat
 import { findMissedLinkAdvancements } from '@Mutate/matchUps/matchUpStatus/reconcileMissedLinkAdvancements';
 import { findMisplacedProvenance } from '@Mutate/matchUps/matchUpStatus/reconcileProvenanceSides';
 import { hasHeldExitWork } from '@Mutate/drawDefinitions/positionGovernor/heldExitWork';
-import { getUnearnedLinkAdvancements } from '@Query/drawDefinition/getUnearnedLinkAdvancements';
+import { positionAssignmentsOf } from '@Helpers/drawTopology/structureMembers';
+import {
+  getUnearnedLinkAdvancements,
+  type UnearnedLinkAdvancement,
+} from '@Query/drawDefinition/getUnearnedLinkAdvancements';
 import { hasStaleExitOrigins } from '@Mutate/matchUps/matchUpStatus/reconcileStaleExitOrigins';
 import { byeMatchUpsHoldingResults } from '@Mutate/matchUps/matchUpStatus/reconcileByeResults';
 import { findOwedByeAdvance } from '@Mutate/matchUps/matchUpStatus/reconcileByeAdvancements';
-import { hasForwardWork } from '@Mutate/matchUps/matchUpStatus/settleForwardConsequences';
-import { findOwedCarry } from '@Mutate/matchUps/matchUpStatus/reconcileCarriesPastByes';
+import { hasForwardWork } from '@Mutate/matchUps/matchUpStatus/forwardWork';
+import { findOwedCarry } from '@Mutate/matchUps/matchUpStatus/owedCarry';
 import { findReservationWork } from '@Query/drawDefinition/consolationReservations';
 import { carriedExitStatus } from '@Helpers/drawTopology/sideExitProvenance';
 import { getDeciderFinals } from '@Query/drawDefinition/deciderStructures';
@@ -59,6 +63,32 @@ export type SettleSite =
 
 /** the marker a call's predictions are recorded under, so a call that predicts no work is still seen */
 export const PREDICTED_CALL = '(call)';
+
+// A reset preserves the player in a reserved qualifier seat.
+// A player may also have won into this round within the receiving
+// structure. Neither seat came from the undecided match across the link.
+function placedIndependently(
+  before: DrawDefinition,
+  playingStructureId: string | undefined,
+  matches: HydratedMatchUp[],
+  { participantId, targetMatchUp, link }: UnearnedLinkAdvancement,
+) {
+  if (targetMatchUp.tieMatchUps || targetMatchUp.collectionId) return false;
+  const structure = before.structures?.find((s) => s.structureId === targetMatchUp.structureId);
+  if (
+    playingStructureId === targetMatchUp.structureId &&
+    positionAssignmentsOf(structure)?.some((a) => a.qualifier && a.participantId === participantId)
+  )
+    return true;
+  return matches.some(
+    (m) =>
+      m.structureId === targetMatchUp.structureId &&
+      m.roundNumber === link.target.roundNumber - 1 &&
+      m.winnerMatchUpId === targetMatchUp.matchUpId &&
+      !!m.winningSide &&
+      m.sides?.some((s) => s.sideNumber === m.winningSide && s.participantId === participantId),
+  );
+}
 
 type SettleWorkArgs = {
   /** the draw as the call found it, stored shape */
@@ -155,7 +185,15 @@ export function predictSettleWork(args: SettleWorkArgs): SettleSite[] {
       }),
     reconcileLinkAdvancements: () =>
       !!draw.links?.length &&
-      !!getUnearnedLinkAdvancements({ inContextDrawMatchUps: view, drawDefinition: draw }).length,
+      getUnearnedLinkAdvancements({ inContextDrawMatchUps: view, drawDefinition: draw }).some(
+        (arrival) =>
+          !placedIndependently(
+            args.drawDefinition,
+            args.matchUpId ? before.get(args.matchUpId)?.structureId : undefined,
+            view,
+            arrival,
+          ),
+      ),
     // EXACT: the pass's own detector (`departedTeamDuals`), the teams each dual held read off the draw as the call found it
     reconcileDepartedTeamLines: () =>
       !!departedTeamDuals({ teamsBefore: dualTeams(args.drawDefinition), drawDefinition: draw }).length,

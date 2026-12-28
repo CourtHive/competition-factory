@@ -102,6 +102,8 @@ export type OutcomeOp =
       statusReasons?: CallStatusReasons;
       /** A carried exit brings the source's reason to the participant's side at this landing. */
       carriedReason?: { sideNumber: 1 | 2; code: string };
+      /** The reasons of the exits standing here, in place of what the matchUp holds. */
+      sideReasons?: Record<number, string>;
       /** The pending produced exit lost its winner key in the settle pass after a retained BYE relay. */
       deletesWinningSide?: true;
       /** Settle restores the retained carrier origin and removes its old winner before replaying the result. */
@@ -374,6 +376,8 @@ export type OutcomeOp =
     }
   | {
       op: 'setMatchUpBye';
+      /** The reasons of the exits standing here, in place of what the matchUp holds. */
+      sideReasons?: Record<number, string>;
       /** The direct BYE service preserves this field; result-writer paths clear it. */
       preservesOrderOfFinish?: true;
       /** the matchUp the reserved seat is in: BYE, its score and winner removed (v1's `setMatchUpStatusBYE`) */
@@ -404,6 +408,8 @@ export type OutcomeOp =
     }
   | {
       op: 'clearMatchUpBye';
+      /** The reasons of the exits standing here, in place of what the matchUp holds. */
+      sideReasons?: Record<number, string>;
       /**
        * the matchUp a withdrawn BYE stood in, to be played again, announced as `removeDrawPosition-<drawPosition>`
        * with neither event nor tournament
@@ -1280,6 +1286,16 @@ export function applyOutcomeOps(
 }
 
 function foldOne(op: OutcomeOp, index: DrawIndex, drawDefinition: DrawDefinition, context: FoldContext): Folded {
+  const folded = foldWrite(op, index, drawDefinition, context);
+  const matchUp = 'sideReasons' in op && op.sideReasons && index.matchUps.get(op.matchUpId);
+  if (!folded.error && matchUp) {
+    if (Object.keys(op.sideReasons ?? {}).length) matchUp.sideStatusCodes = { ...op.sideReasons };
+    else delete matchUp.sideStatusCodes;
+  }
+  return folded;
+}
+
+function foldWrite(op: OutcomeOp, index: DrawIndex, drawDefinition: DrawDefinition, context: FoldContext): Folded {
   switch (op.op) {
     case 'setMatchUpResult':
     case 'setMatchUpDrawPositions':

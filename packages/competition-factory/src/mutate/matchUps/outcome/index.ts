@@ -2,7 +2,7 @@ export { buildOutcomeView } from './view';
 export { refuseOutcome } from './refusals';
 export { chooseRoute } from './route';
 export { planDirection } from './direction';
-export { planWrite, observeWrite } from './write';
+export { planWrite } from './write';
 export type {
   DirectionPlan,
   MatchUpWrite,

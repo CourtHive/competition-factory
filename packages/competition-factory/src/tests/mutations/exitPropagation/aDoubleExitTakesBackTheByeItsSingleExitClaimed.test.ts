@@ -1,3 +1,4 @@
+import { itWithBothExitWriters } from '@Tests/testHarness/outcome/previousExitWriter';
 import { getDrawMatchUps, observeMutation } from '@Tests/testHarness/exitPropagation/transitions';
 import { prepareDraw, replayFailure as replay } from '@Tests/testHarness/exitPropagation/sweep';
 import { POLICY_TYPE_PROGRESSION } from '@Constants/policyConstants';
@@ -98,7 +99,7 @@ function drawAfter(steps: Step[], drawId: string) {
   );
 }
 
-it('the census schedule un-decides nothing', () => {
+itWithBothExitWriters('the census schedule un-decides nothing', () => {
   setSubscriptions({});
   expect(replay(CONFIG, SCHEDULE, 'double-exit-bye-census', POLICY_OFF)).toBeNull();
 });

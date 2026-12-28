@@ -2,6 +2,7 @@ import { getPositionAssignments } from '@Query/drawDefinition/positionsGetter';
 import { positionTargets } from '@Query/matchUp/positionTargets';
 import { indexed, positionsOf, scoreless } from './planShared';
 import { buildTargetIndex } from '@Query/matchUp/targetIndex';
+import { closedLoss } from './placementClaims';
 import { isDoubleExit } from '@Validators/isExit';
 import { holdsReasons } from '../reasons';
 
@@ -85,7 +86,14 @@ export function liveWinnerAward(
     if (
       !targetMatchUps ||
       targetMatchUps.winnerMatchUp?.matchUpId !== matchUp.winnerMatchUpId ||
-      targetMatchUps.loserMatchUp?.matchUpId !== matchUp.loserMatchUpId
+      // A BYE with a disabled seat keeps its stored link but has no live loser target.
+      (targetMatchUps.loserMatchUp?.matchUpId !== matchUp.loserMatchUpId &&
+        !(
+          replacingSource &&
+          !view.isTeam &&
+          !targetMatchUps.loserMatchUp &&
+          closedLoss({ drawDefinition, inContextDrawMatchUps }, matchUp)
+        ))
     )
       return undefined;
   }

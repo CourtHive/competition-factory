@@ -219,8 +219,9 @@ function activeBelow(params: DownstreamArgs, walk: Walk): boolean {
   // both links to find results entered below it, including the loser's path.
   const loserMatchUpExit =
     isLoserMatchUpWO &&
-    (walk.carriedExitsAreInert || !propagatedLoserParticipant || (walk.clearing && !isRecordedHere(loserMatchUp))) &&
-    isPropagatedExit({ matchUp: loserMatchUp });
+    (walk.carriedExitsAreInert || !propagatedLoserParticipant || walk.clearing) &&
+    // one entered there while its player waited, which the opponent has since come to and won by, is a result
+    carriedHere(loserMatchUp);
 
   //to identify a propagated exit (WO/DEFAULT) for matches that are WO/DEFAULT, have a winning side,
   //and have only one participant (the WO/DF player).

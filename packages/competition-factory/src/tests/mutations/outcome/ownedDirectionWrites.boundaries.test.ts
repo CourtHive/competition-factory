@@ -1,3 +1,4 @@
+import { withPreviousExitWriter } from '@Tests/testHarness/outcome/previousExitWriter';
 import { matchUpsOf, structuresOf, positionAssignmentsOf } from '@Helpers/drawTopology/structureMembers';
 import { applyOutcomeOps, type OutcomeOp } from '@Mutate/matchUps/outcome/ops';
 import * as recording from '@Mutate/matchUps/outcome/plan/recordedCall';
@@ -153,7 +154,7 @@ describe('exit propagation and its limits', () => {
     const saved = SETTLE_PASS_LIMITS.exitLevels;
     SETTLE_PASS_LIMITS.exitLevels = 1;
     try {
-      expectRefusal(scenario, SETTLE_BOUND_REACHED.code);
+      withPreviousExitWriter(() => expectRefusal(scenario, SETTLE_BOUND_REACHED.code));
     } finally {
       SETTLE_PASS_LIMITS.exitLevels = saved;
     }
@@ -170,7 +171,7 @@ describe('exit propagation and its limits', () => {
     const saved = SETTLE_PASS_LIMITS.exitLevels;
     SETTLE_PASS_LIMITS.exitLevels = 2;
     try {
-      expectRefusal(scenario, SETTLE_BOUND_REACHED.code);
+      withPreviousExitWriter(() => expectRefusal(scenario, SETTLE_BOUND_REACHED.code));
     } finally {
       SETTLE_PASS_LIMITS.exitLevels = saved;
     }

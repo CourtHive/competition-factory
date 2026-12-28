@@ -1,0 +1,140 @@
+import { carriedExitStatus } from '@Helpers/drawTopology/sideExitProvenance';
+import { isAnyExit, isDoubleExit, isExit } from '@Validators/isExit';
+import { indexed } from './planShared';
+
+// constants and types
+import type { SideExitProvenanceEntry } from '@Types/tournamentTypes';
+import type { OutcomeRequest, OutcomeView } from '../types';
+import { BYE } from '@Constants/matchUpStatusConstants';
+import type { HydratedMatchUp } from '@Types/hydrated';
+import type { OutcomeOp } from '../ops';
+
+type ResultOp = Extract<OutcomeOp, { op: 'setMatchUpResult' }>;
+type SideReasons = Record<number, string>;
+const SIDES = [1, 2] as const;
+
+type MatchUpOp = Extract<OutcomeOp, { op: 'setMatchUpResult' | 'setMatchUpBye' | 'clearMatchUpBye' }>;
+const writesMatchUp = (op: OutcomeOp): op is MatchUpOp =>
+  op.op === 'setMatchUpResult' || op.op === 'setMatchUpBye' || op.op === 'clearMatchUpBye';
+
+/**
+ * A submitted reason describes a result and decides nothing. The call is planned as the same call without it
+ * (`withoutReasons`), and the reason is then written on the source (`withReasons`).
+ */
+export function withoutReasons(request: OutcomeRequest): OutcomeRequest | undefined {
+  const reasons = request.statusReasons;
+  if (!reasons?.input.submitted) return undefined;
+  return { ...request, statusReasons: { ...reasons, input: { ...reasons.input, submitted: undefined } } };
+}
+
+/** Undefined when the program leaves the source with another result than its own: nothing to write the reason on. */
+export function withReasons(request: OutcomeRequest, view: OutcomeView, ops: OutcomeOp[]): OutcomeOp[] | undefined {
+  const { matchUpId, statusReasons } = request;
+  const isOwn = (op: OutcomeOp): op is ResultOp => op.op === 'setMatchUpResult' && op.matchUpId === matchUpId;
+  if (ops.some(isOwn)) return ops.map((op) => (isOwn(op) ? { ...op, statusReasons } : op));
+
+  // the same result entered again writes nothing but its reasons
+  const source = indexed(view, matchUpId);
+  if (!source || request.matchUpStatus !== source.matchUpStatus || request.score || request.matchUpFormat) return;
+  if ((request.winningSide ?? undefined) !== source.winningSide) return;
+  return [asItStands(source, { statusReasons }), stamp(source), ...ops];
+}
+
+/** Whether a reason can be written or left behind: most draws hold none. */
+export const holdsReasons = (request: OutcomeRequest, view: OutcomeView): boolean =>
+  !!request.statusReasons?.input.submitted || !!view.inContextDrawMatchUps?.some((m) => m.sideStatusCodes);
+
+/**
+ * A carried exit has the reason of the match it came from, wherever it lands, for as long as it stands there. Read
+ * from the draw the program leaves, so the order the exits were entered in makes no difference.
+ */
+export function withCarriedReasons(
+  request: OutcomeRequest,
+  before: OutcomeView,
+  ops: OutcomeOp[],
+  after?: OutcomeView,
+): OutcomeOp[] {
+  if (!after) return ops;
+  const touched = new Set(ops.flatMap((op) => (writesMatchUp(op) ? [op.matchUpId] : [])));
+  touched.delete(request.matchUpId ?? '');
+  const reasons = new Map<string, SideReasons>();
+  for (const matchUpId of touched) {
+    const matchUp = indexed(after, matchUpId);
+    if (!matchUp || (!isAnyExit(matchUp.matchUpStatus) && matchUp.matchUpStatus !== BYE)) continue;
+    // a BYE an exit passes on its way holds the receipt and no reason
+    const sideReasons = matchUp.matchUpStatus === BYE ? {} : carriedReasons(matchUp, indexed(before, matchUpId), after);
+    const held = matchUp.sideStatusCodes ?? {};
+    if (SIDES.some((side) => sideReasons[side] !== held[side])) reasons.set(matchUpId, sideReasons);
+  }
+  // written with the last result each match is given
+  return ops
+    .toReversed()
+    .map((op): OutcomeOp => {
+      const sideReasons = writesMatchUp(op) && reasons.get(op.matchUpId);
+      if (!sideReasons || !writesMatchUp(op)) return op;
+      reasons.delete(op.matchUpId);
+      return { ...op, sideReasons };
+    })
+    .toReversed();
+}
+
+function carriedReasons(matchUp: HydratedMatchUp, before: HydratedMatchUp | undefined, view: OutcomeView) {
+  const reasons: SideReasons = {};
+  for (const side of SIDES) {
+    if (matchUp.winningSide === side) continue;
+    const receipt = matchUp.sideExitProvenance?.[side];
+    let reason: string | undefined;
+    if (carriedExitStatus(receipt))
+      reason = isDoubleExit(receipt?.previousMatchUpStatus)
+        ? producedReason(before, side)
+        : reasonAtSource(view, receipt);
+    // a reason entered on the match itself, for an exit nothing carried there
+    else if (!receipt && !before?.sideExitProvenance?.[side]) reason = matchUp.sideStatusCodes?.[side];
+    if (reason) reasons[side] = reason;
+  }
+  return reasons;
+}
+
+/**
+ * What a double exit produced is no player's exit and has no reason of its own. One already on that side stays while an
+ * exit still stands there.
+ */
+function producedReason(before: HydratedMatchUp | undefined, side: 1 | 2): string | undefined {
+  return carriedExitStatus(before?.sideExitProvenance?.[side]) ? before?.sideStatusCodes?.[side] : undefined;
+}
+
+/**
+ * The reason where the exit was entered: a player can carry it on past a BYE, and out of a match it lost for them.
+ */
+function reasonAtSource(view: OutcomeView, receipt?: SideExitProvenanceEntry): string | undefined {
+  const passed = new Set<string>();
+  while (receipt?.sourceMatchUpId && !isDoubleExit(receipt.previousMatchUpStatus)) {
+    if (passed.has(receipt.sourceMatchUpId)) return undefined;
+    passed.add(receipt.sourceMatchUpId);
+    const source = indexed(view, receipt.sourceMatchUpId);
+    if (!source) return undefined;
+    const { winningSide, matchUpStatus, sideStatusCodes, sideExitProvenance = {} } = source;
+    const carried = winningSide ? [sideExitProvenance[3 - winningSide]] : Object.values(sideExitProvenance);
+    receipt = carried.find((entry) => carriedExitStatus(entry));
+    if (!receipt) return winningSide && isExit(matchUpStatus) ? sideStatusCodes?.[3 - winningSide] : undefined;
+  }
+  return undefined;
+}
+
+/** a matchUp's own result written as it stands */
+function asItStands({ matchUpId, matchUpStatus, winningSide }: HydratedMatchUp, reasons: Partial<ResultOp>): ResultOp {
+  return {
+    op: 'setMatchUpResult',
+    matchUpId,
+    matchUpStatus: matchUpStatus as ResultOp['matchUpStatus'],
+    omitUndefinedResultKeys: 'keepScore',
+    ...(winningSide ? { winningSide: winningSide as 1 | 2 } : {}),
+    ...reasons,
+  };
+}
+
+const stamp = ({ matchUpId }: HydratedMatchUp): OutcomeOp => ({
+  op: 'stampUpdatedAt',
+  entity: 'matchUp',
+  id: matchUpId,
+});

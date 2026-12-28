@@ -1,3 +1,5 @@
+import { teamWaits } from './planShared';
+import { getTargetMatchUp } from '@Query/matchUps/getTargetMatchUp';
 import { feederReceiptKey, sideOfWinnerFeederKey } from '@Helpers/drawTopology/feederReceipts';
 import { collapseDoubleExitStatus } from '@Mutate/matchUps/matchUpStatus/sideExitProvenance';
 import { isPropagatedExit, isRecordedHere } from '@Helpers/drawTopology/sideExitProvenance';
@@ -11,9 +13,13 @@ import { findStructure } from '@Acquire/findStructure';
 import type { DrawDefinition, MatchUpStatusUnion } from '@Types/tournamentTypes';
 import type { DirectionPlan, OutcomeFlags, OutcomeView } from '../types';
 import { SINGLE_ELIMINATION } from '@Constants/drawDefinitionConstants';
+import type { OutcomeOp } from '../ops';
 import type { HydratedMatchUp } from '@Types/hydrated';
 import {
   BYE,
+  INCOMPLETE,
+  CANCELLED,
+  ABANDONED,
   DEFAULTED,
   DOUBLE_DEFAULT,
   DOUBLE_WALKOVER,
@@ -66,6 +72,29 @@ export type ClaimDraw = { drawDefinition: DrawDefinition; inContextDrawMatchUps:
 
 export function claimEdges(draw: ClaimDraw, matchUp: HydratedMatchUp) {
   return positionTargets({ ...draw, matchUpId: matchUp.matchUpId, inContextMatchUp: matchUp, asReferences: true });
+}
+
+// A manually closed seat no longer receives its link. The stored
+// edge still names the match, so prove which assignment disabled it.
+export function closedLoss(draw: ClaimDraw, feeder: HydratedMatchUp) {
+  if (!feeder.loserMatchUpId || feeder.tieMatchUps || feeder.collectionId) return false;
+  const targetLink = claimEdges(draw, feeder).targetLinks?.loserTargetLink;
+  const target = draw.inContextDrawMatchUps.find((m) => m.matchUpId === feeder.loserMatchUpId);
+  if (!target || !targetLink || targetLink.target.structureId !== target.structureId) return false;
+  const sourceRoundMatchUpCount = draw.inContextDrawMatchUps.filter(
+    (m) => m.structureId === feeder.structureId && !m.collectionId && m.roundNumber === feeder.roundNumber,
+  ).length;
+  const { disabledDrawPosition } = getTargetMatchUp({
+    ...draw,
+    sourceRoundMatchUpCount,
+    targetLink,
+    sourceRoundPosition: feeder.roundPosition,
+  });
+  return (
+    !!disabledDrawPosition &&
+    !!target.drawPositions?.includes(disabledDrawPosition) &&
+    !!claimAssignment(draw, target, disabledDrawPosition)?.bye
+  );
 }
 
 /** Resolve the assignment in the owning structure separately from the side exposed by a match. */
@@ -290,6 +319,8 @@ export type Feed = {
   originId?: string;
   released?: number;
   awarded?: boolean;
+  /** A loss awarded to the still vacant side. Take back only the loser that award sent on. */
+  awardWithdrawal?: OutcomeOp[];
   passes?: number;
 };
 
@@ -343,6 +374,7 @@ function standingExit(draw: ClaimDraw, feed: Feed, side: Side, peer: Claim) {
       entries.length === 1
     );
   if (entries.length) return supportedExit(draw, match, side, feeder.matchUpId);
+  if (feed.awardWithdrawal) return peer.kind === 'entrant' && match.winningSide !== side;
   return peer.kind === 'open' && bracketWalkover(draw, feed);
 }
 
@@ -456,17 +488,30 @@ export function receive(draw: ClaimDraw, feed: Feed, policy: Policy, projected =
     !!peer.participantId &&
     !match.winningSide &&
     isRecordedHere(match);
+  // The opponent a team was waiting for takes the empty seat. The lines decided there stand, and the match goes on.
+  const waits = claim.kind === 'entrant' && teamWaits(match);
   const stored = {
-    matchUpStatus: match.matchUpStatus,
-    winningSide: match.winningSide,
-    scoreHasValue: !completesDefault && checkScoreHasValue({ score: match.score }),
+    matchUpStatus:
+      waits ||
+      (policy.carryReasonPastBye &&
+        claim.kind === 'exit' &&
+        (match.matchUpStatus === INCOMPLETE || match.matchUpStatus === ABANDONED || match.matchUpStatus === CANCELLED))
+        ? TO_BE_PLAYED
+        : match.matchUpStatus,
+    // No winner went on from the vacant seat. The two losses now decide the match together.
+    winningSide: feed.awardWithdrawal && match.winningSide === side ? undefined : match.winningSide,
+    scoreHasValue: !completesDefault && !waits && checkScoreHasValue({ score: match.score }),
   };
   // A carried claim keeps its origin through intervening BYEs and further crossings.
   const incomingCarry = claim.kind === 'exit' && !!claim.participantId;
   const effective = { ...policy, propagateExitStatus: incomingCarry || carriesOn(match, policy.propagateExitStatus) };
-  const result =
+  const resolved =
     side === 1 ? resolveReceiver(claim, peer, stored, effective) : resolveReceiver(peer, claim, stored, effective);
-  if (!result) return undefined;
+  if (!resolved) return undefined;
+  const result =
+    waits && resolved.status === TO_BE_PLAYED
+      ? { ...resolved, status: IN_PROGRESS as typeof resolved.status }
+      : resolved;
   const receiver: Receiver = { feed, positions, side, peer, result };
   // A side code comes from the losing player, but their seat here decides the key.
   if (claim.kind === 'exit' && claim.reason && (result.status !== BYE || !policy.carryReasonPastBye)) {

@@ -1,3 +1,4 @@
+import { itWithBothExitWriters } from '@Tests/testHarness/outcome/previousExitWriter';
 import {
   getDrawDefinition,
   getDrawMatchUps,
@@ -136,11 +137,14 @@ it('the same results entered last to first reach the same matchUp', () => {
   expect(reverse.named('South|3|1')).toEqual(forwardProvenance);
 });
 
-it('a double walkover where the first carrier awaits an arrival, and its clear, return the draw as it was', () => {
-  const drawId = 'awaited-seat-round-trip';
-  const { enter } = play(SCHEDULE, drawId);
-  const before = roundTrip(drawId);
-  enter(PROBE);
-  enter({ ...PROBE, outcome: CLEAR });
-  expect(roundTrip(drawId)).toEqual(before);
-});
+itWithBothExitWriters(
+  'a double walkover where the first carrier awaits an arrival, and its clear, return the draw as it was',
+  () => {
+    const drawId = 'awaited-seat-round-trip';
+    const { enter } = play(SCHEDULE, drawId);
+    const before = roundTrip(drawId);
+    enter(PROBE);
+    enter({ ...PROBE, outcome: CLEAR });
+    expect(roundTrip(drawId)).toEqual(before);
+  },
+);

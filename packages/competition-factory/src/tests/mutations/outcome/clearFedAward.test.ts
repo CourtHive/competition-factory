@@ -1,3 +1,4 @@
+import { usePreviousExitWriter } from '@Tests/testHarness/outcome/previousExitWriter';
 import { matchUpsOf, positionAssignmentsOf } from '@Helpers/drawTopology/structureMembers';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as recording from '@Mutate/matchUps/outcome/plan/recordedCall';
@@ -132,7 +133,10 @@ function convergence(pair: number) {
 
 describe.each(['planner', 'previous'] as const)('withdraw a fed award with the %s writer', (writer) => {
   beforeEach(() => {
-    if (writer === 'previous') vi.spyOn(decision, 'decideOutcomeV2').mockReturnValue({});
+    if (writer === 'previous') {
+      usePreviousExitWriter();
+      vi.spyOn(decision, 'decideOutcomeV2').mockReturnValue({});
+    }
   });
 
   describe.each([FIRST_MATCH_LOSER_CONSOLATION, FIRST_ROUND_LOSER_CONSOLATION, COMPASS])(

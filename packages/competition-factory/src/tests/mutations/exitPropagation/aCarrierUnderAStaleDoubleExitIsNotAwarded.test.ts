@@ -1,3 +1,4 @@
+import { itWithBothExitWriters } from '@Tests/testHarness/outcome/previousExitWriter';
 import { getDrawDefinition, getDrawMatchUps, observeMutation } from '@Tests/testHarness/exitPropagation/transitions';
 import { prepareDraw, replayFailure as replay } from '@Tests/testHarness/exitPropagation/sweep';
 import { getDrawInconsistencies } from '@Query/drawDefinition/getDrawInconsistencies';
@@ -96,7 +97,7 @@ it.each([false, true])('allowChangePropagation %s: the carrier in West|3|1 conve
   expect(corrected.draw).toEqual(play(direct, 'stale-double-exit-direct').draw);
 });
 
-it('the schedule replays clean on the arm that reported it', () => {
+itWithBothExitWriters('the schedule replays clean on the arm that reported it', () => {
   process.env.ALLOW_CHANGE_PROPAGATION = '1';
   setSubscriptions({});
   const steps = schedule.map(([key, outcome]) => {

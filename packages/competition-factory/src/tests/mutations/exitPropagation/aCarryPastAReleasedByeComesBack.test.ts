@@ -1,9 +1,10 @@
+import { itWithBothExitWriters } from '@Tests/testHarness/outcome/previousExitWriter';
 import { getDrawDefinition, getDrawMatchUps } from '@Tests/testHarness/exitPropagation/transitions';
 import { getDrawInconsistencies } from '@Query/drawDefinition/getDrawInconsistencies';
 import { prepareDraw } from '@Tests/testHarness/exitPropagation/sweep';
 import { setSubscriptions } from '@Global/state/globalState';
 import tournamentEngine from '@Engines/syncEngine';
-import { expect, it } from 'vitest';
+import { expect } from 'vitest';
 
 // constants
 import { DEFAULTED, DOUBLE_WALKOVER, WALKOVER } from '@Constants/matchUpStatusConstants';
@@ -69,7 +70,7 @@ function play(drawId: string, steps: Step[]) {
   for (const step of steps) expect(apply(drawId, step).error, step[0]).toBeUndefined();
 }
 
-it('the carrier comes back from Consolation|4|1 when the BYE she passed is taken back', () => {
+itWithBothExitWriters('the carrier comes back from Consolation|4|1 when the BYE she passed is taken back', () => {
   play('released', SETUP);
   const semifinal = at('released', 'Consolation|3|1');
   const final = at('released', 'Consolation|4|1');
@@ -79,7 +80,7 @@ it('the carrier comes back from Consolation|4|1 when the BYE she passed is taken
   expect(getDrawInconsistencies({ drawDefinition: getDrawDefinition('released') }).inconsistencies ?? []).toEqual([]);
 });
 
-it('the correction that re-derives Consolation|3|1 is accepted and seats its winner', () => {
+itWithBothExitWriters('the correction that re-derives Consolation|3|1 is accepted and seats its winner', () => {
   play('corrected', SETUP);
   const corrected = apply('corrected', CORRECTION);
   expect(corrected.error).toBeUndefined();
