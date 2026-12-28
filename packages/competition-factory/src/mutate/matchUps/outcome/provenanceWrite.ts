@@ -2,7 +2,7 @@ import type { BuildViewArgs, DirectionPlan, MatchUpWrite, OutcomeView } from './
 import { hasPositionalReceipts } from '@Helpers/drawTopology/feederReceipts';
 import type { MatchUp, SideExitProvenance } from '@Types/tournamentTypes';
 import { BYE, INCOMPLETE, IN_PROGRESS, TO_BE_PLAYED } from '@Constants/matchUpStatusConstants';
-import { INVALID_VALUES } from '@Constants/errorConditionConstants';
+import { DRAW_POSITION_OCCUPIED, DRAW_POSITION_ASSIGNED, INVALID_VALUES } from '@Constants/errorConditionConstants';
 import { indexed, propagatesSingleExit } from './plan/planShared';
 import { claimAssignment, claimEdges, otherLossStands } from './plan/placementClaims';
 import { carriedExitStatus } from '@Helpers/drawTopology/sideExitProvenance';
@@ -16,6 +16,55 @@ export function unmigratedProvenanceRefusal(matchUp?: MatchUp) {
       info: 'The matchUp has unmigrated sideExitProvenance. Migrate it or pass force: true.',
     };
   }
+  return undefined;
+}
+
+// With a hand bye beside the destination, the other feeder can
+// already occupy the only place, or have advanced through it.
+export function occupiedFeed(view: OutcomeView, request: BuildViewArgs['request'], direction?: DirectionPlan) {
+  const { targets, existing, drawDefinition, inContextDrawMatchUps } = view;
+  const { loserTargetSeat: seat, loserTargetDrawPosition: position } = targets;
+  const own = indexed(view, request.matchUpId);
+  const match = indexed(view, targets.loserMatchUpId);
+  const side = request.winningSide;
+  if (
+    !side ||
+    existing.winningSide ||
+    !seat?.opponentBye ||
+    !position ||
+    !direction?.loser?.arrives ||
+    !own ||
+    !match ||
+    !drawDefinition ||
+    !inContextDrawMatchUps ||
+    match.matchUpStatus !== BYE ||
+    !match.sides?.some(
+      (s) =>
+        s.bye &&
+        s.drawPosition &&
+        !claimAssignment({ drawDefinition, inContextDrawMatchUps }, match, s.drawPosition)?.byeFromPropagation,
+    )
+  )
+    return;
+  if (seat.participantId && seat.participantId !== direction.loser.participantId) {
+    const loserTargetLink = claimEdges({ drawDefinition, inContextDrawMatchUps }, own).targetLinks?.loserTargetLink;
+    if (!loserTargetLink) return;
+    const loserDrawPosition = own.sides?.find((s) => s.sideNumber === 3 - side)?.drawPosition;
+    return {
+      error: DRAW_POSITION_OCCUPIED,
+      context: { loserDrawPosition, loserTargetLink, targetDrawPositionIsUnfilled: false },
+    };
+  }
+  const next = indexed(view, match.winnerMatchUpId);
+  if (
+    seat.free &&
+    !propagatesSingleExit(request) &&
+    next?.winningSide &&
+    next.sideExitProvenance &&
+    next.drawPositions?.includes(position) &&
+    Object.values(match.sideExitProvenance ?? {}).some((r) => isDoubleExit(r.previousMatchUpStatus))
+  )
+    return { error: DRAW_POSITION_ASSIGNED, context: { drawPosition: position } };
   return undefined;
 }
 
