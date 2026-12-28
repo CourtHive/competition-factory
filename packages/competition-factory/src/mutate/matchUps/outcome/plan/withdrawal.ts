@@ -1256,8 +1256,10 @@ function priorDouble(
     replacesDetails:
       request.matchUpStatus === TO_BE_PLAYED ||
       (!view.isTeam && !!request.winningSide && !holdsReasons(source)) ||
+      // A second award has its own advances. Leave that chain to the full unwind.
       (!view.isTeam &&
         (request.matchUpStatus === CANCELLED || request.matchUpStatus === ABANDONED) &&
+        !indexed(view, winner.winnerMatchUpId)?.winningSide &&
         scoreless(source)) ||
       (scoreless(source) && !!request.statusReasons?.input.submitted),
     carries: received(loser),
