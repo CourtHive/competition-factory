@@ -1611,6 +1611,19 @@ function enteredPlan(args: PlanArgs): OutcomePlan {
     const cleared = clearedResult(args);
     if (cleared) return cleared;
   }
+  // A carried loss can wait beyond a BYE. Exchanging the players
+  // alone would leave that receipt on the replacement player.
+  if (
+    args.route === 'swap' &&
+    !view.isTeam &&
+    !view.line &&
+    view.targets.loserMatchUpCarriesSourceExit &&
+    view.targets.loserMatchUpStatus === BYE &&
+    args.request.flags.propagateExitStatus === false
+  ) {
+    const swapped = standingSwap(args);
+    if (swapped) return swapped;
+  }
   const plan = planOps(args);
   if (
     plan.abstain === 'link' &&
@@ -2116,9 +2129,53 @@ function repeatedAward(args: PlanArgs) {
   return firstResultProgram(args, [], args.route === 'winner' ? 'direction' : 'local');
 }
 
+// A hand BYE can leave no seat for the loser. A player who passed
+// the BYEs can also have a result of their own beyond them.
+function lossStopsAtBye({ route, view, request, write }: PlanArgs) {
+  const { targets, existing } = view;
+  if (
+    route !== APPLY_VALUES ||
+    view.line ||
+    view.isTeam ||
+    !write?.winningSide ||
+    existing.winningSide !== write.winningSide ||
+    existing.matchUpStatus !== COMPLETED ||
+    !propagatesSingleExit(request) ||
+    targets.loserMatchUpStatus !== BYE ||
+    !targets.loserTargetSeat?.opponentBye
+  )
+    return false;
+  let match = indexed(view, targets.loserMatchUpId);
+  if (!match || match.sideExitProvenance) return false;
+  if (targets.loserTargetSeat.bye) return true;
+  const loser = targets.sideParticipantIds[write.winningSide === 1 ? 2 : 1];
+  if (!loser || targets.loserTargetSeat.participantId !== loser) return false;
+  const seen = new Set<string>();
+  while (match?.matchUpStatus === BYE && !match.sideExitProvenance && !seen.has(match.matchUpId)) {
+    seen.add(match.matchUpId);
+    match = indexed(view, match.winnerMatchUpId);
+  }
+  return (
+    match?.matchUpStatus === INCOMPLETE &&
+    !match.winningSide &&
+    !match.sideExitProvenance &&
+    match.sides?.some((s) => s.participantId === loser)
+  );
+}
+
 // The player was already put out here by the director. Changing the
 // feeder's carry does not withdraw that decision or create a second loss.
 function retainedLocalLoss(args: PlanArgs) {
+  if (lossStopsAtBye(args)) {
+    const refresh = refreshWinnerReceipts(args);
+    if (refresh)
+      return firstResultProgram(
+        { ...args, keepsLoserClaim: true },
+        refresh,
+        args.direction?.loser?.arrives ? 'direction' : 'local',
+        args.view,
+      );
+  }
   const { view, request, write, route } = args;
   const { targets, existing } = view;
   const side = write?.winningSide;
@@ -3908,7 +3965,18 @@ function quietUnderReconcile(
  * Only the BYE on this exact loser link discharges the claim. */
 function assignsLoserBye({ direction, view }: PlanArgs, arrivals?: OutcomeOp[]) {
   const loser = direction?.loser;
-  if (!arrivals || !loser?.bye) return false;
+  if (!loser?.bye) return false;
+  if (
+    !view.isTeam &&
+    !view.line &&
+    view.targets.loserTargetSeat?.bye &&
+    view.targets.loserTargetDrawPosition === loser.bye.drawPosition &&
+    !loser.arrives &&
+    view.targets.loserMatchUpStatus === BYE &&
+    indexed(view, loser.matchUpId)?.structureId === loser.bye.structureId
+  )
+    return true;
+  if (!arrivals) return false;
   const structureId = indexed(view, loser.matchUpId)?.structureId;
   return arrivals.some(
     (op) =>

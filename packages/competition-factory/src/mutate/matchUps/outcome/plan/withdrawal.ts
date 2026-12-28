@@ -170,7 +170,14 @@ function releaseDecider(
   if (!unplayed(match) || match.winningSide) return false;
   if (!withdrawableReceipt(final, match)) return false;
   if (match.winnerMatchUpId || match.loserMatchUpId) return false;
-  if (matchUpStatus !== TO_BE_PLAYED && matchUpStatus !== DEAD_RUBBER && matchUpStatus !== BYE) return false;
+  const abandoned =
+    clearing &&
+    matchUpStatus === ABANDONED &&
+    !match.tieMatchUps &&
+    match.sides?.filter((s) => s.participantId && final.sides?.some((f) => f.participantId === s.participantId))
+      .length === 2;
+  if (!abandoned && matchUpStatus !== TO_BE_PLAYED && matchUpStatus !== DEAD_RUBBER && matchUpStatus !== BYE)
+    return false;
   // A clear has no arrival pass to withdraw a propagated BYE. Do not
   // remove the champion alone and strand the BYE on the other seat.
   // A double exit closed both routes. Its propagated vacancy belongs
@@ -187,6 +194,7 @@ function releaseDecider(
         seat.participantId !== champion &&
         !(
           seatedPair ||
+          abandoned ||
           (matchUpStatus === DEAD_RUBBER && final.sides?.some((s) => s.participantId === seat.participantId))
         )
       )
@@ -195,7 +203,7 @@ function releaseDecider(
     }
     if (seat.bye && (!seat.byeFromPropagation || matchUpStatus !== BYE)) return false;
   }
-  if (matchUpStatus === DEAD_RUBBER)
+  if (abandoned || matchUpStatus === DEAD_RUBBER)
     ops.push({ op: 'setMatchUpResult', matchUpId, matchUpStatus: TO_BE_PLAYED, initializesScore: true });
   return true;
 }
@@ -786,6 +794,18 @@ function releaseLinkedBye(
       return true;
     }
     if (!positionsOf(next).includes(former)) {
+      // Two BYEs can meet with neither position passed to the next
+      // match. There is no advance to take back in that case.
+      if (
+        state.replacedDouble &&
+        next.structureId === structureId &&
+        next.matchUpStatus === TO_BE_PLAYED &&
+        !next.winningSide &&
+        !next.sideExitProvenance &&
+        !positionsOf(next).length &&
+        unplayed(next)
+      )
+        return true;
       if (!state.deferredByes || !state.replacedDouble)
         return moveReservation(state, next, position, current, peer.drawPosition);
       if (!peer.drawPosition || !positionsOf(next).includes(peer.drawPosition)) return false;
@@ -1245,7 +1265,15 @@ function withdrawSeatedLoser(
   if (assigned?.participantId !== participantId) {
     if (!state.deferredByes || view.isTeam || view.line || !handPlacedBye(match, assigned)) return false;
     const other = match.sides?.find((s) => s.participantId === participantId)?.drawPosition;
-    if (!other) return match.sides?.filter((s) => s.bye).length === 2 && !match.sideExitProvenance;
+    if (!other)
+      return (
+        !match.sideExitProvenance &&
+        (match.sides?.filter((s) => s.bye).length === 2 ||
+          (view.targets.loserLink?.linkCondition === FIRST_MATCHUP &&
+            !state.draw.inContextDrawMatchUps.some(
+              (m) => m.structureId === match.structureId && m.sides?.some((s) => s.participantId === participantId),
+            )))
+      );
     if (claimAssignment(state.draw, match, other)?.participantId !== participantId) return false;
     held = other;
   }

@@ -956,7 +956,7 @@ function returningLoser({ before }: Projection, feed: Feed) {
   return feed.claim.kind === 'exit' && !!feed.claim.participantId && feed.feeder.structureId !== feed.match.structureId;
 }
 
-function receipt(projection: Projection, { feed, positions, side }: Receiver) {
+function receipt(projection: Projection, { feed, positions, side }: Pick<Receiver, 'feed' | 'positions' | 'side'>) {
   const { draw, project, ops } = projection;
   let { view } = projection;
   const { feeder, match, claim, previous, linked, position } = feed;
@@ -1458,6 +1458,34 @@ function winnerFeeds(projection: Projection, receiver: Receiver, edges: Edges, d
   return [forwardClaim(projection, receiver, target, position)];
 }
 
+// A double exit sends a receipt but no player. When the terminal
+// match already has a player beside a BYE, both assignments stay.
+function sendLoss(projection: Projection, loss: Feed, feeds: Feed[]) {
+  const { match, position, claim } = loss;
+  const { view } = projection;
+  const occupant = match.sides?.find((s) => s.drawPosition === position);
+  if (
+    claim.kind !== 'exit' ||
+    claim.participantId ||
+    match.matchUpStatus !== BYE ||
+    view.isTeam ||
+    view.line ||
+    match.winnerMatchUpId ||
+    match.loserMatchUpId ||
+    !match.sides?.some((s) => s.bye) ||
+    !occupant?.participantId
+  ) {
+    feeds.push(loss);
+    return true;
+  }
+  const side = occupant.sideNumber;
+  if ((side !== 1 && side !== 2) || match.sideExitProvenance) return false;
+  const provenance = receipt(projection, { feed: loss, side, positions: positionsOf(match) });
+  if (!provenance || Object.hasOwn(provenance, side)) return false;
+  projection.ops.push({ op: 'mergeSideExitProvenance', matchUpId: match.matchUpId, provenance });
+  return true;
+}
+
 function outgoing(projection: Projection, receiver: Receiver, double: boolean): Feed[] | undefined {
   const { draw } = projection;
   const { feed, result } = receiver;
@@ -1496,14 +1524,15 @@ function outgoing(projection: Projection, receiver: Receiver, double: boolean): 
         : result.loser;
     const claim = earnedLoser(draw, receiver, loser, edges.targetLinks.loserTargetLink?.linkCondition);
     if (!claim || !loserTargetDrawPosition) return undefined;
-    feeds.push({
+    const loss: Feed = {
       feeder,
       match: loserMatchUp,
       previous: result.status,
       position: loserTargetDrawPosition,
       linked: true,
       claim,
-    });
+    };
+    if (!sendLoss(projection, loss, feeds)) return;
   }
   return feeds;
 }
@@ -1958,31 +1987,48 @@ function releaseLinkedBye(
   return clearReservation(draw, match, drawPosition, ops, view) ? ops : undefined;
 }
 
-// Withdraw only the relayed exit from this terminal match. The
-// opponent keeps their place and any independent exit.
+// Withdraw only what the BYE sent to the final. A player who
+// received an automatic win and an exit can each have passed it.
 function splitReservation(
   view: OutcomeView | undefined,
   next: HydratedMatchUp,
-  mark: SideExitProvenance[string],
-  other: number,
+  mark: SideExitProvenance[string] | undefined,
+  other: number | undefined,
   ops: OutcomeOp[],
 ) {
-  const source = mark?.sourceMatchUpId;
+  if (!other && !mark) return true;
+  if (other && !next.drawPositions?.includes(other)) return !mark;
   if (
     !view ||
     view.isTeam ||
     view.line ||
-    !source ||
     checkScoreHasValue({ score: next.score }) ||
     next.winnerMatchUpId ||
-    next.loserMatchUpId ||
-    (!isDoubleExit(next.matchUpStatus) && next.matchUpStatus !== mark.matchUpStatus)
+    next.loserMatchUpId
   )
     return false;
+  if (!other && (next.winningSide || next.drawPositions?.some(Boolean))) return false;
+  const copies = Object.values(next.sideExitProvenance ?? {});
+  if (!mark) {
+    // The winner arrived via the BYE. The opposite exit stays.
+    if (
+      !other ||
+      !next.winningSide ||
+      copies.length !== 1 ||
+      !carriedExitStatus(copies[0]) ||
+      copies[0].matchUpStatus !== next.matchUpStatus ||
+      next.sides?.find((s) => s.sideNumber === next.winningSide)?.drawPosition !== other ||
+      next.sideExitProvenance?.[3 - next.winningSide] !== copies[0]
+    )
+      return false;
+    return removeClaims(view, { match: next, positions: new Set([other]), sources: new Set() }, ops, false);
+  }
+  const source = mark.sourceMatchUpId;
+  if (!source || (!isDoubleExit(next.matchUpStatus) && next.matchUpStatus !== mark.matchUpStatus)) return false;
   // An award decided solely by the relayed exit is withdrawn with
   // that receipt. An entered result never has that losing origin.
   if (next.winningSide) {
-    if (Object.keys(next.sideExitProvenance ?? {}).length !== 1) return false;
+    if (copies.length !== 1) return false;
     const side = next.winningSide === 1 ? 2 : 1;
     if (
       next.sides?.find((s) => s.sideNumber === side)?.drawPosition !== other ||
@@ -1990,13 +2036,21 @@ function splitReservation(
     )
       return false;
   }
-  const copies = Object.values(next.sideExitProvenance ?? {});
   if (
     !copies.every((c) => !!carriedExitStatus(c)) ||
     !copies.some((c) => c.sourceMatchUpId === source && c.matchUpStatus === mark.matchUpStatus)
   )
     return false;
-  return removeClaims(view, { match: next, positions: new Set([other]), sources: new Set([source]) }, ops, false);
+  return removeClaims(
+    view,
+    { match: next, positions: new Set(other ? [other] : []), sources: new Set([source]) },
+    ops,
+    false,
+  );
+}
+
+function singleExitReceipt(marks: SideExitProvenance[string][]) {
+  return marks.length === 1 && !!marks[0]?.sourceMatchUpId && !!marks[0].matchUpStatus;
 }
 
 // When two BYEs meet, either of their positions can already be reserved
@@ -2012,7 +2066,7 @@ function clearReservation(
   const other = match.drawPositions?.find((p) => p && p !== drawPosition);
   const marks = Object.values(match.sideExitProvenance ?? {});
   const mark = marks[0];
-  if (marks.length && (marks.length !== 1 || !mark?.sourceMatchUpId || !mark.matchUpStatus)) return false;
+  if (marks.length && !singleExitReceipt(marks)) return false;
   const peer = other ? claimAssignment(draw, match, other) : undefined;
   // If the opposite BYE stands, this match is still a BYE. Only
   // its assignment and the exit it relays change.
@@ -2030,7 +2084,8 @@ function clearReservation(
   if (next.structureId !== match.structureId) return false;
   if (other && peer?.bye) return releasePairedReservation(draw, next, drawPosition, other, ops);
   if (next.drawPositions?.includes(drawPosition)) return false;
-  if (!other || !next.drawPositions?.includes(other)) return !mark;
+  // An exit can cross an empty seat without advancing a position.
+  if (!other || !next.drawPositions?.includes(other)) return splitReservation(view, next, mark, other, ops);
   if (!peer || peer.qualifier) return false;
   if (peer.participantId && !mark && claimAssignment(draw, match, drawPosition)?.byeFromPropagation)
     return holdsPosition(next, peer.participantId, other);
