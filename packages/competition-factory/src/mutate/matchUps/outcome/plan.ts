@@ -166,14 +166,17 @@ import type { HydratedMatchUp } from '@Types/hydrated';
 import type { OutcomeOp } from './ops';
 import {
   ABANDONED,
+  CANCELLED,
   BYE,
   COMPLETED,
   DEAD_RUBBER,
   DOUBLE_DEFAULT,
   DOUBLE_WALKOVER,
   DEFAULTED,
+  INCOMPLETE,
   IN_PROGRESS,
   RETIRED,
+  SUSPENDED,
   TO_BE_PLAYED,
   WALKOVER,
 } from '@Constants/matchUpStatusConstants';
@@ -1663,7 +1666,11 @@ function recordedWhole(args: PlanArgs, plan: OutcomePlan): OutcomePlan {
   const needsRecording = plan.ops ? args.settles?.(plan.ops) : RECORDED_WHOLE.has(plan.abstain);
   if (!needsRecording) return plan;
   const corrected =
-    correctedResult(args, plan) ?? movedAsPlayers(args) ?? correctedDual(args) ?? enteredOnReopenedMatch(args);
+    enteredOnUnfinished(args) ??
+    correctedResult(args, plan) ??
+    movedAsPlayers(args) ??
+    correctedDual(args) ??
+    enteredOnReopenedMatch(args);
   if (corrected) return corrected;
   const recorded = args.recordWhole?.();
   if (!recorded) return plan;
@@ -2021,6 +2028,32 @@ function withPointsPlayed({ request, view, write }: PlanArgs, ops: OutcomeOp[]):
   return ops.map((op) =>
     op.op === 'setMatchUpResult' && op.matchUpId === request.matchUpId ? { ...op, resetsScore: undefined, score } : op,
   );
+}
+
+const UNFINISHED = new Set<string | undefined>([INCOMPLETE, ABANDONED, CANCELLED, SUSPENDED]);
+
+/**
+ * A match called unfinished has no winner and has sent nobody on: a result on it, or on one of its lines, is planned as
+ * on a match still to be played. The points and the lines it holds stay until that result replaces them.
+ */
+function enteredOnUnfinished({ view, request, write, step, route, settles }: PlanArgs): OutcomePlan | undefined {
+  const matchUpId = view.line ? view.line.dualMatchUpId : request.matchUpId;
+  const matchUp = indexed(view, matchUpId);
+  if (!step || !write || !matchUp || matchUp.winningSide || !UNFINISHED.has(matchUp.matchUpStatus)) return;
+  if (UNFINISHED.has(write.matchUpStatus) || view.line?.autoCalcDisabled || route === 'noop') return;
+  const started = matchUp.score?.sets?.length || matchUp.tieMatchUps?.some((line) => line.winningSide);
+  const open: OutcomeOp[] = [
+    {
+      op: 'setMatchUpResult',
+      omitUndefinedResultKeys: 'keepScore',
+      matchUpStatus: started ? IN_PROGRESS : TO_BE_PLAYED,
+      matchUpId: matchUp.matchUpId,
+    },
+  ];
+  const entered = step(open, request);
+  if (!entered?.ops) return;
+  const ops = [...open, ...entered.ops];
+  return settles?.(ops) ? undefined : { ops, shape: entered.shape };
 }
 
 /**
