@@ -1,4 +1,3 @@
-import { getSideStatusCode } from '@Mutate/matchUps/matchUpStatus/sideStatusCodes';
 import { teamWaits } from './planShared';
 import { getTargetMatchUp } from '@Query/matchUps/getTargetMatchUp';
 import { feederReceiptKey, sideOfWinnerFeederKey } from '@Helpers/drawTopology/feederReceipts';
@@ -41,23 +40,6 @@ export function awaitsPlacement(view: OutcomeView, direction: DirectionPlan | un
     return false;
   if (place === 'qualifier') return !targets.winnerLink;
   return !!direction && !targets.winner && !!targets.winnerLink && !view.draw.autoPlacesQualifiers;
-}
-
-// When a BYE goes, the player stops here again. Restore only their
-// own reason from the recorded loss, on the side they now occupy.
-export function reopenedExit(
-  match: HydratedMatchUp,
-  position: number,
-  matchUpStatus: MatchUpStatusUnion,
-  source?: HydratedMatchUp,
-) {
-  const side = match.sides?.find((s) => s.participantId && s.drawPosition !== position);
-  if (!source?.winningSide || match.tieMatchUps || match.collectionId || !side?.sideNumber) return { matchUpStatus };
-  const loser = 3 - source.winningSide;
-  const code =
-    source.sides?.some((s) => s.sideNumber === loser && s.participantId === side.participantId) &&
-    getSideStatusCode({ matchUp: source, sideNumber: loser });
-  return { matchUpStatus, ...(code && { reason: { side: side.sideNumber, code } }) };
 }
 
 /** A participant holds a seat only at the claimed draw position. */
@@ -349,7 +331,6 @@ export type Receiver = {
   peer: Claim;
   result: Resolution;
   carriedReason?: { sideNumber: Side; code: string };
-  relayedSide?: Side;
 };
 
 function receivedSide(draw: ClaimDraw, feed: Feed, positions: number[]) {
@@ -532,20 +513,9 @@ export function receive(draw: ClaimDraw, feed: Feed, policy: Policy, projected =
       ? { ...resolved, status: IN_PROGRESS as typeof resolved.status }
       : resolved;
   const receiver: Receiver = { feed, positions, side, peer, result };
-  // If the second feeder supplies a BYE, a waiting player takes the
-  // reason on their old side through it, just as if they had arrived last.
-  if (policy.carryReasonPastBye && result.status === BYE && peer.kind === 'exit' && peer.participantId) {
-    const oldSide = match.sides?.find((s) => s.participantId === peer.participantId)?.sideNumber;
-    const reason = getSideStatusCode({ matchUp: match, sideNumber: oldSide });
-    if (reason && (oldSide === 1 || oldSide === 2)) {
-      peer.reason = reason;
-      receiver.relayedSide = oldSide;
-    }
-  }
   // A side code comes from the losing player, but their seat here decides the key.
   if (claim.kind === 'exit' && claim.reason && (result.status !== BYE || !policy.carryReasonPastBye)) {
-    if (stored.matchUpStatus === result.status || (peer.kind !== 'exit' && !policy.carryReasonPastBye))
-      return undefined;
+    if (peer.kind !== 'exit' || stored.matchUpStatus === result.status) return undefined;
     receiver.carriedReason = { sideNumber: side, code: claim.reason };
   }
   return receiver;
