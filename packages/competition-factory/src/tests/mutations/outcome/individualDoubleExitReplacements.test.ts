@@ -1073,6 +1073,102 @@ for (const eventType of [SINGLES, DOUBLES] as const) {
     expect(stored(back(2, 3)).sideStatusCodes).toStrictEqual({ 1: 'W1' });
   });
 
+  it(`${eventType} withdraws the loser opposite a hand-placed BYE and leaves the BYE in place`, () => {
+    const { main, back } = heldDraw(FEED_IN_CHAMPIONSHIP_TO_SF, 8, 79000561);
+    const id = main(1, 2);
+    const enter = submit(true);
+    enter(id, { matchUpStatus: CANCELLED });
+    placeBye(4);
+    enter(id, clear);
+    const standing = snapshot();
+    enter(id, played(2));
+    expect(stored(back(1)).matchUpStatus).toBe(BYE);
+    expect(stored(back(2)).drawPositions).toStrictEqual([1, 3]);
+    checkCorrection(standing, { success: true, connectedStructures: undefined }, () => enter(id, clear));
+  });
+
+  it(`${eventType} releases only the propagated BYE when the loser link holds a hand-placed BYE`, () => {
+    const { main, back } = heldDraw(FEED_IN_CHAMPIONSHIP_TO_SF, 8, 79000561);
+    const id = main(1, 2);
+    const enter = submit(true);
+    enter(id, { matchUpStatus: CANCELLED });
+    placeBye(4);
+    enter(id, clear);
+    const standing = snapshot();
+    enter(id, defaults);
+    expect(stored(back(1)).matchUpStatus).toBe(BYE);
+    expect(stored(back(2, 2)).matchUpStatus).toBe(BYE);
+    checkCorrection(standing, { success: true }, () => enter(id, clear));
+  });
+
+  it(`${eventType} replaces a played winner beside a hand-placed BYE with the same double default as a fresh draw`, () => {
+    const { main, back, restart } = heldDraw(FEED_IN_CHAMPIONSHIP, 8, 85000952);
+    const id = main(1, 4);
+    const enter = submit(false, false);
+    const start = () => {
+      enter(id, { matchUpStatus: CANCELLED });
+      placeBye(7);
+      enter(id, clear);
+    };
+    start();
+    enter(id, defaults);
+    const standing = snapshot();
+    expect(stored(back(1, 2)).matchUpStatus).toBe(DEFAULTED);
+    restart();
+    start();
+    enter(id, { winningSide: 1 });
+    expect(stored(back(1, 2)).matchUpStatus).toBe(BYE);
+    checkCorrection(standing, { success: true }, () => enter(id, defaults));
+  });
+
+  it(`${eventType} withdraws a saved default code with its award when the other player has won`, () => {
+    const { main } = heldDraw(FIRST_ROUND_LOSER_CONSOLATION, 8, 84000944);
+    const id = main(1);
+    const enter = submit(true, true);
+    enter(main(1, 2), played(2));
+    const standing = snapshot();
+    enter(id, defaults);
+    // An imported award can already carry the code of the double exit.
+    const saved = structuredClone(storedRecord());
+    const semi = matchUpsOf(saved.events![0].drawDefinitions![0].structures![0])!.find((m) => m.matchUpId === main(2))!;
+    semi.sideStatusCodes = { 1: 'DM' };
+    expect(engine.setState(saved, false).success).toBe(true);
+    expect(stored(main(2)).sideStatusCodes).toStrictEqual({ 1: 'DM' });
+    checkCorrection(standing, { success: true }, () => enter(id, clear));
+  });
+
+  it(`${eventType} keeps the hand-placed BYE on the next loser link when the award is withdrawn`, () => {
+    const { main, restart } = heldDraw(MODIFIED_FEED_IN_CHAMPIONSHIP, 6, 79000689);
+    restart();
+    placeBye(1);
+    const standing = snapshot();
+    const enter = submit(true);
+    enter(main(1, 3), { matchUpStatus: DOUBLE_DEFAULT });
+    expect(stored(main(2, 2)).matchUpStatus).toBe(DEFAULTED);
+    checkCorrection(standing, { success: true }, () => enter(main(1, 3), clear));
+  });
+
+  it(`${eventType} removes the walkover past a hand-placed BYE when the same player wins without an exit`, () => {
+    const { main, back, restart } = heldDraw(FEED_IN_CHAMPIONSHIP_TO_SF, 8, 79000561);
+    const id = main(1, 2);
+    const enter = submit(false, true);
+    const start = () => {
+      enter(id, { matchUpStatus: CANCELLED });
+      placeBye(4);
+      enter(id, clear);
+    };
+    const win = () => submit(false)(id, { winningSide: 2 });
+    start();
+    const expected = win();
+    const standing = snapshot();
+    expect(stored(back(2)).matchUpStatus).toBe(TO_BE_PLAYED);
+    restart();
+    start();
+    enter(id, { matchUpStatus: WALKOVER, winningSide: 2 });
+    expect(stored(back(2)).matchUpStatus).toBe(WALKOVER);
+    checkCorrection(standing, expected, win);
+  });
+
   it(`${eventType} withdraws an award from an unfinished match and a linked consolation`, () => {
     const { main, back, restart } = heldDraw(COMPASS, 16, 85000830, 16);
     const enter = submit(true, true);

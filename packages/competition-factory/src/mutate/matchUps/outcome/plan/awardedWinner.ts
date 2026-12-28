@@ -33,16 +33,21 @@ export function liveWinnerAward(
   const [own, indirect] = targets.unwindLoserSeats?.map((level) => level.loserSeat) ?? [];
   if (!award?.winningSide || !own?.seat?.byeFromPropagation || !own.seat.bye || own.matchUpId !== source.loserMatchUpId)
     return undefined;
+  // An individual withdrawal can drop the code on the carried exit.
+  // The opposite player's own code and any hand-placed BYE stay theirs.
+  const withdrawing = replacingSource && !view.isTeam;
   if (
     award.structureId !== source.structureId ||
     own.structureId === source.structureId ||
     !scoreless(award) ||
-    holdsReasons(award)
+    (holdsReasons(award) && (!withdrawing || award.matchUpStatusCode || award.sideStatusCodes?.[award.winningSide]))
   )
     return undefined;
   if (
     indirect &&
-    (!indirect.seat?.byeFromPropagation || !indirect.seat.bye || indirect.matchUpId !== award.loserMatchUpId)
+    (!indirect.seat?.bye ||
+      (!indirect.seat.byeFromPropagation && !withdrawing) ||
+      indirect.matchUpId !== award.loserMatchUpId)
   )
     return undefined;
   const origin = award.sideExitProvenance?.[3 - award.winningSide];
@@ -89,8 +94,7 @@ export function liveWinnerAward(
       // A BYE with a disabled seat keeps its stored link but has no live loser target.
       (targetMatchUps.loserMatchUp?.matchUpId !== matchUp.loserMatchUpId &&
         !(
-          replacingSource &&
-          !view.isTeam &&
+          withdrawing &&
           !targetMatchUps.loserMatchUp &&
           closedLoss({ drawDefinition, inContextDrawMatchUps }, matchUp)
         ))
