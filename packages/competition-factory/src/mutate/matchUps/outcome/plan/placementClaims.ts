@@ -196,16 +196,29 @@ function supportedExit(draw: ClaimDraw, receiver: HydratedMatchUp, side: number,
     Object.keys(donor.sideExitProvenance ?? {}).length !== 2
   )
     return false;
+  const reserved = origin.targetPosition && claimAssignment(draw, origin.landing, origin.targetPosition);
+  const besideBye =
+    reserved &&
+    reserved.bye &&
+    !reserved.byeFromPropagation &&
+    origin.landing.matchUpStatus === BYE &&
+    !!carrier?.participantId &&
+    origin.landing.sides?.some(
+      (s) =>
+        s.participantId === carrier.participantId &&
+        s.drawPosition === carrier.drawPosition &&
+        s.drawPosition !== origin.targetPosition,
+    );
   if (
     double
-      ? donor.winningSide || carrier?.participantId
+      ? donor.winningSide || (carrier?.participantId && !besideBye)
       : !donor.winningSide ||
         !carrier?.participantId ||
         donor.sides?.find((s) => s.sideNumber === 3 - donor.winningSide!)?.participantId !== carrier.participantId ||
-        origin.targetPosition !== carrier.drawPosition
+        (origin.targetPosition !== carrier.drawPosition && !besideBye)
   )
     return false;
-  return !!exitOriginRelays(draw, origin, receiver, carrier?.participantId);
+  return !!exitOriginRelays(draw, origin, receiver, carrier?.participantId, !!besideBye);
 }
 
 type ExitOrigin = NonNullable<ReturnType<typeof exitOriginLanding>>;
@@ -217,7 +230,13 @@ type OriginRelay = {
 
 /** Trace an existing claim from its actual landing to the receiver. A topology edge alone carries no
  * exit. Each intervening BYE must still name the donor, status and carrier on the marked side. */
-export function exitOriginRelays(draw: ClaimDraw, origin: ExitOrigin, receiver: HydratedMatchUp, carrierId?: string) {
+export function exitOriginRelays(
+  draw: ClaimDraw,
+  origin: ExitOrigin,
+  receiver: HydratedMatchUp,
+  carrierId?: string,
+  besideBye = false,
+) {
   const relays: OriginRelay[] = [];
   let match: HydratedMatchUp | undefined = origin.landing;
   while (match && match.matchUpId !== receiver.matchUpId) {
@@ -233,7 +252,12 @@ export function exitOriginRelays(draw: ClaimDraw, origin: ExitOrigin, receiver: 
         entry?.sourceMatchUpId === origin.donor.matchUpId &&
         entry.matchUpStatus === origin.mark.matchUpStatus &&
         entry.previousMatchUpStatus === origin.mark.previousMatchUpStatus &&
-        relay.sides?.find((s) => s.sideNumber === Number(key))?.participantId === carrierId,
+        (relay.sides?.find((s) => s.sideNumber === Number(key))?.participantId === carrierId ||
+          (besideBye &&
+            relay === origin.landing &&
+            relay.sides?.some(
+              (s) => s.sideNumber === Number(key) && s.bye && s.drawPosition === origin.targetPosition,
+            ))),
     );
     const edge = winnerClaimEdge(draw, relay);
     if (!marked || !edge) return undefined;
@@ -475,7 +499,8 @@ function occupant(draw: ClaimDraw, match: HydratedMatchUp, position?: number): C
 
 // A hand BYE can cover a double exit, directly or after the exit
 // crossed another BYE. The earlier receipt still names its source.
-function heldBehindBye(draw: ClaimDraw, { match, feeder }: Feed, position: number) {
+function heldBehindBye(draw: ClaimDraw, feed: Feed, position: number) {
+  const { match, feeder } = feed;
   if (match.tieMatchUps || match.collectionId) return false;
   const side = match.sideExitProvenance?.[1] ? 1 : 2;
   const mark = match.sideExitProvenance?.[side];
@@ -487,9 +512,20 @@ function heldBehindBye(draw: ClaimDraw, { match, feeder }: Feed, position: numbe
     return false;
   const origin = exitOriginLanding(draw, { ...match, matchUpStatus: mark.matchUpStatus }, side, 'loser');
   if (!origin || origin.donor.winningSide || origin.donor.matchUpId === feeder.matchUpId) return false;
-  if (origin.landing.matchUpId === match.matchUpId)
-    return origin.targetPosition === position && !claimAssignment(draw, match, position)?.byeFromPropagation;
-  return !!exitOriginRelays(draw, origin, match);
+  if (origin.landing.matchUpId !== match.matchUpId) return !!exitOriginRelays(draw, origin, match);
+  if (claimAssignment(draw, match, position)?.byeFromPropagation) return false;
+  if (origin.targetPosition === position) return true;
+  // At the end of both paths the double exit can reach the vacant
+  // place first. Its receipt stays when the player arrives beside the BYE.
+  return (
+    feed.linked &&
+    feed.claim.kind === 'entrant' &&
+    !match.winnerMatchUpId &&
+    !match.loserMatchUpId &&
+    !!feed.position &&
+    origin.targetPosition === feed.position &&
+    match.sides?.find((s) => s.sideNumber === side)?.drawPosition === feed.position
+  );
 }
 
 function opposite(draw: ClaimDraw, feed: Feed, side: Side, other?: number): Claim | undefined {

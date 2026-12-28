@@ -90,7 +90,9 @@ function admitLoss({ view }: PlanArgs, loss: Loss, participantId: string) {
 // The later loss must be entered against the freed position.
 // Its own exit may be carried, and another feeder can already be waiting.
 function arrivingLoss(args: PlanArgs, loss: Loss, participantId: string) {
-  const { match, position, seat, previous, feeder } = loss;
+  const { match, position, seat, feeder } = loss;
+  const previous = loss.direct ? args.write?.matchUpStatus : loss.previous;
+  if (!previous) return;
   const carry = propagatesSingleExit({ ...args.request, matchUpStatus: previous });
   if (!carry && !match.sideExitProvenance) return admitLoss(args, loss, participantId);
   if (!seat.bye || !seat.byeFromPropagation || seat.participantId || match.matchUpStatus !== BYE) return;
@@ -196,7 +198,9 @@ export function swappedFeed(args: PlanArgs, plan: (next: PlanArgs) => OutcomePla
   if (!loss) return;
   const { change, match, position } = loss;
   const oldWinner = write.winningSide === 1 ? 2 : 1;
-  const side = change.eligibleAfter || loss.direct ? write.winningSide : oldWinner;
+  // The direct loser was the old winner. At a later loss the new
+  // winner is the one inheriting that result.
+  const side = change.eligibleAfter !== loss.direct ? write.winningSide : oldWinner;
   const participantId = view.targets.sideParticipantIds[side];
   if (!participantId) return;
   // An exchange of sides alone can leave the old unscored status in force.
