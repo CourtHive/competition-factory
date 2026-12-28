@@ -63,7 +63,7 @@ function chooseCall(random: () => number) {
 
 it.each(SWEEP_DRAW_TYPES)('%s: the older writer takes every call, mostly as it is planned', (drawType) => {
   const total = { asked: 0, agreed: 0 };
-  for (let seed = 1; seed <= 14; seed += 1) {
+  for (let seed = 1; seed <= 20; seed += 1) {
     const random = rng(seed * 104_729);
     const drawSize = seed % 3 ? 8 : 16;
     const participantsCount = seed % 2 ? drawSize : drawSize - 1 - Math.floor(random() * (drawSize / 2 - 1));
@@ -76,7 +76,8 @@ it.each(SWEEP_DRAW_TYPES)('%s: the older writer takes every call, mostly as it i
     for (let step = 0; step < STEPS; step += 1) {
       const call = chooseCall(random);
       if (!call) break;
-      const params = { ...call, policyDefinitions };
+      // every third call may change who won beneath later results
+      const params = { ...call, policyDefinitions, ...(step % 3 === 2 && { allowChangePropagation: true }) };
       const before = structuredClone(engine.getState());
       const planned = engine.setMatchUpStatus(structuredClone(params));
       const left = structuredClone(engine.getState());
