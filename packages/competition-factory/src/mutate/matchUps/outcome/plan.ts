@@ -2647,13 +2647,17 @@ function playedExitOps({ view, write, request }: DualCall): OutcomeOp[] {
 
 /** What a match had sent on when its lines leave it undecided: taken back as on a clear, its lines kept as they are. */
 function reopenedByLine(args: PlanArgs): OutcomePlan | undefined {
-  const { request, route, write } = args;
-  if (route !== REMOVE_DIRECTED || !write) return;
+  const { request, route, view, write } = args;
+  // exits carried here are taken back with the lines played over them (`playedExitOps`), and hold up no clear
+  const carried = view.existing.hasSideExitProvenance && isDoubleExit(view.existing.matchUpStatus);
+  if (!write || (route !== REMOVE_DIRECTED && !(carried && route === CLEAR_SCORE))) return;
   const { flags, matchUpId } = request;
+  const existing = { ...view.existing, hasSideExitProvenance: false, carriedExit: false };
   return clearedResult({
     ...args,
     request: { flags, matchUpId, matchUpStatus: TO_BE_PLAYED },
     write: { ...write, matchUpStatus: TO_BE_PLAYED },
+    view: carried ? { ...view, existing } : view,
     outerDual: true,
   });
 }

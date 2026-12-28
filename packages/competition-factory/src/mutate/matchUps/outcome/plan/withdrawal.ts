@@ -1339,7 +1339,8 @@ function canWithdrawWinner(
   const award = side ? winner.sideExitProvenance?.[3 - side] : undefined;
   const ownAward =
     reopening &&
-    unplayed(source, !view.isTeam) &&
+    // the reasons of the match itself leave with what it held
+    unplayed(source, true) &&
     unplayed(winner, !view.isTeam) &&
     award?.sourceMatchUpId === source.matchUpId &&
     award.previousMatchUpStatus === source.matchUpStatus &&
