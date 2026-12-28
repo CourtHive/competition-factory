@@ -1686,7 +1686,17 @@ function planResult(args: PlanArgs): OutcomePlan {
   // The outer line owns both finishing order and whole-call recording.
   if (outerDual) return carriedWhole(args, plan);
   const ordered = plan.ops ? { ...plan, ops: withFinishingOrder(plan.ops, args.drawDefinition) } : plan;
-  return keepsLineUps(args, wholeCarry(args, ordered));
+  return withPlayedExits(args, keepsLineUps(args, wholeCarry(args, ordered)));
+}
+
+/** Lines can confirm the team a carried exit had let win. Nothing moves then, and the exit goes all the same. */
+function withPlayedExits({ view }: PlanArgs, plan: OutcomePlan): OutcomePlan {
+  const { line } = view;
+  if (!line || !plan.ops || plan.recordedResult || plan.ops.some((op) => op.op === 'setSideExitProvenance'))
+    return plan;
+  const matchUpStatus = line.keepsDualDecision ? line.dualMatchUpStatus : line.projectedStatus;
+  const taken = matchUpStatus ? spentByeCarries(view, line.dualMatchUpId, matchUpStatus) : [];
+  return taken.length ? { ...plan, ops: [...plan.ops, ...taken] } : plan;
 }
 
 /**
@@ -2714,11 +2724,18 @@ function withLinesAndLineUps(args: PlanArgs, moved?: OutcomePlan): OutcomePlan |
  * there its record goes from the BYE's match too: left standing, it would be carried on again over the lines.
  */
 function playedExitOps({ view, write, request }: DualCall): OutcomeOp[] {
-  if (!view.existing.hasSideExitProvenance || !write || isAnyExit(write.matchUpStatus)) return [];
-  const dual = indexed(view, request.matchUpId);
+  return view.existing.hasSideExitProvenance && write
+    ? spentByeCarries(view, request.matchUpId, write.matchUpStatus)
+    : [];
+}
+
+function spentByeCarries(view: OutcomeView, dualMatchUpId?: string, matchUpStatus?: string): OutcomeOp[] {
+  if (isAnyExit(matchUpStatus)) return [];
+  const dual = indexed(view, dualMatchUpId);
   const sources = Object.values(dual?.sideExitProvenance ?? {}).flatMap((receipt) =>
     carriedExitStatus(receipt) && receipt.sourceMatchUpId ? [receipt.sourceMatchUpId] : [],
   );
+  if (!sources.length) return [];
   return (view.inContextDrawMatchUps ?? []).flatMap((m): OutcomeOp[] => {
     if (m.matchUpStatus !== BYE || m.structureId !== dual?.structureId) return [];
     if (!sources.some((sourceMatchUpId) => exitCarriedFrom({ matchUp: m, sourceMatchUpId }))) return [];
