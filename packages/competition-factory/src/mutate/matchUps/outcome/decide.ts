@@ -331,7 +331,7 @@ function linkedConflict(
     route === 'winner' &&
     existing.matchUpStatus === WALKOVER &&
     exiting?.drawPosition &&
-    exiting.drawPosition === receiver.drawPositions?.[1] &&
+    exiting.sideNumber === 2 &&
     receiver.sideStatusCodes?.[losingSide] &&
     targets.loserMatchUpCarriesSourceExit &&
     (request.winningSide !== existing.winningSide || request.matchUpStatus === DEFAULTED)
