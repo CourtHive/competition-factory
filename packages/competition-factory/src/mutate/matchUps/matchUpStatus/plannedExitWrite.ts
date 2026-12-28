@@ -61,6 +61,7 @@ export const plannedExitWrite: ExitWriter = (params) => {
 
   const tournamentRecords = tournamentRecord ? { [tournamentRecord.tournamentId]: tournamentRecord } : {};
   const decided = decideOutcomeV2({ ...args, tournamentRecords });
-  if (decided.owned) return { ...SUCCESS, ...decided.owned };
+  // a plan the draw refuses is owned too, and has written nothing
+  if (decided.owned) return decided.owned.error ? decided.owned : { ...SUCCESS, ...decided.owned };
   return decided.refused ?? setMatchUpState(params);
 };

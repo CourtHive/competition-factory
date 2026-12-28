@@ -2,9 +2,21 @@ import { setMatchUpStatus } from '@Mutate/matchUps/matchUpStatus/setMatchUpStatu
 import { INVALID_VALUES, INVALID_WINNING_SIDE } from '@Constants/errorConditionConstants';
 import { captureNotices } from '../notifications/noticeConformance/harness';
 import { matchUpsOf } from '@Helpers/drawTopology/structureMembers';
-import { FIRST_MATCH_LOSER_CONSOLATION } from '@Constants/drawDefinitionConstants';
+import {
+  COMPASS,
+  DOUBLE_ELIMINATION,
+  FIRST_MATCH_LOSER_CONSOLATION,
+  FIRST_ROUND_LOSER_CONSOLATION,
+} from '@Constants/drawDefinitionConstants';
 import { MUTATIONS } from '@Constants/topicConstants';
-import { BYE, COMPLETED, DOUBLE_WALKOVER, WALKOVER } from '@Constants/matchUpStatusConstants';
+import {
+  BYE,
+  COMPLETED,
+  DEFAULTED,
+  DOUBLE_DEFAULT,
+  DOUBLE_WALKOVER,
+  WALKOVER,
+} from '@Constants/matchUpStatusConstants';
 import type { Tournament } from '@Types/tournamentTypes';
 import mocksEngine from '@Assemblies/engines/mock';
 import { setClock } from '@Tools/clock';
@@ -328,3 +340,72 @@ it('forcing a clean placement through a double exit preserves the resulting draw
   expect(standard.topics.length).toBeGreaterThan(0);
   expect(place(true)).toEqual(standard);
 });
+
+it.each([
+  ...[1, 2].map((winningSide) => ({
+    outcome: { matchUpStatus: DOUBLE_DEFAULT },
+    drawType: DOUBLE_ELIMINATION,
+    drawSize: 4,
+    winningSide,
+  })),
+  ...[COMPASS, DOUBLE_ELIMINATION, FIRST_MATCH_LOSER_CONSOLATION, FIRST_ROUND_LOSER_CONSOLATION].flatMap((drawType) => [
+    { drawType, outcome: { matchUpStatus: DEFAULTED, winningSide: 1 } },
+    { drawType, outcome: { matchUpStatus: WALKOVER, winningSide: 2 } },
+    { drawType, outcome: { matchUpStatus: DOUBLE_DEFAULT } },
+  ]),
+])(
+  '$drawType: an exit that would travel onto an unmigrated match is refused, and the refusal reports no success: $outcome.matchUpStatus',
+  ({
+    drawType,
+    outcome,
+    drawSize = 8,
+    winningSide = 1,
+  }: {
+    drawType: string;
+    outcome: object;
+    drawSize?: number;
+    winningSide?: number;
+  }) => {
+    const drawId = 'refused-carry';
+    mocksEngine.generateTournamentRecord({
+      drawProfiles: [{ drawSize, drawType, drawId }],
+      setState: true,
+      nonRandom: 1,
+    });
+    const at = (roundPosition: number) =>
+      defined(
+        engine
+          .allDrawMatchUps({ drawId, inContext: true })
+          .matchUps?.find((m) => m.stage === 'MAIN' && m.roundNumber === 1 && m.roundPosition === roundPosition),
+        'match',
+      );
+    const enter = (roundPosition: number, entered: object) =>
+      engine.setMatchUpStatus({
+        matchUpId: at(roundPosition).matchUpId,
+        propagateExitStatus: true,
+        outcome: entered,
+        drawId,
+      });
+    expect(enter(1, { matchUpStatus: WALKOVER, winningSide }).success).toBe(true);
+
+    // the receipt where the first loser waits, as an older version stored it: under the side alone
+    const { tournamentRecord } = engine.getTournament();
+    const { structures } = defined(tournamentRecord.events?.[0].drawDefinitions?.[0], 'draw');
+    const waiting = defined(
+      structures
+        ?.slice(1)
+        .flatMap((s) => matchUpsOf(s) ?? [])
+        .find((m) => m.sideExitProvenance),
+      'waiting match',
+    );
+    const [receipt] = Object.values(waiting.sideExitProvenance ?? {});
+    waiting.sideExitProvenance = { 1: receipt };
+    engine.setState(tournamentRecord);
+    const before = structuredClone(engine.getTournament().tournamentRecord);
+
+    const result = enter(2, outcome);
+    expect(result.error).toEqual(INVALID_VALUES);
+    expect(result.success).toBeUndefined();
+    expect(engine.getTournament().tournamentRecord).toEqual(before);
+  },
+);
