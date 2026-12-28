@@ -2,7 +2,7 @@ import { hasEarnedResult, standingMatchUp } from '@Mutate/matchUps/drawPositions
 import { exitCarriedFrom } from '@Helpers/drawTopology/sideExitProvenance';
 import { heldByPlayedLine, linesInPlay } from '@Query/matchUp/tieMatchUpScore/playedLines';
 import { indexed, propagatesSingleExit, SINGLE_EXITS } from './planShared';
-import { isAnyExit } from '@Validators/isExit';
+import { isAnyExit, isDoubleExit } from '@Validators/isExit';
 
 // constants and types
 import { BYE, DEFAULTED, IN_PROGRESS, RETIRED, WALKOVER } from '@Constants/matchUpStatusConstants';
@@ -28,6 +28,29 @@ export function enteredFrom(view: OutcomeView, matchUp?: HydratedMatchUp): strin
     seen.add(matchUp.matchUpId);
     matchUp = indexed(view, matchUp.winnerMatchUpId);
   }
+  return undefined;
+}
+
+// A played result in place of an exit separates two losses. Follow
+// the award that the pair produced to the first result entered on it.
+export function heldBeyondDoubleExit(request: OutcomeRequest, view: OutcomeView) {
+  if (
+    view.isTeam ||
+    view.line ||
+    !request.matchUpId ||
+    !request.winningSide ||
+    request.winningSide !== view.existing.winningSide ||
+    !SINGLE_EXITS.has(view.existing.matchUpStatus) ||
+    (request.matchUpStatus && isAnyExit(request.matchUpStatus))
+  )
+    return;
+  const target = indexed(view, view.targets.loserMatchUpId);
+  if (
+    target &&
+    isDoubleExit(target.matchUpStatus) &&
+    exitCarriedFrom({ sourceMatchUpId: request.matchUpId, matchUp: target })
+  )
+    return enteredFrom(view, indexed(view, target.winnerMatchUpId));
   return undefined;
 }
 
@@ -95,5 +118,19 @@ export function heldByEnteredResult(request: OutcomeRequest, view: OutcomeView, 
   const loserId = sideParticipantIds[source.winningSide === 1 ? 2 : 1];
   if (!loserStructureId || !loserId || request.winningSide !== source.winningSide) return undefined;
   const standing = standingMatchUp(view.inContextDrawMatchUps, loserStructureId, loserId);
+  // An exit entered against the sole player still stands. The new
+  // carry takes nobody out of a match that has been played.
+  if (
+    !view.isTeam &&
+    standing &&
+    standing.matchUpId === view.targets.loserMatchUpId &&
+    after.some(
+      (m) =>
+        m.matchUpId === standing.matchUpId &&
+        !m.winningSide &&
+        Object.values(m.sideExitProvenance ?? {}).some((mark) => mark.sourceMatchUpId === m.matchUpId),
+    )
+  )
+    return undefined;
   return standing && entered(standing) ? standing.matchUpId : undefined;
 }

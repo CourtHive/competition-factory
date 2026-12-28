@@ -318,7 +318,8 @@ export type Feed = {
   originId?: string;
   released?: number;
   awarded?: boolean;
-  /** A loss awarded to the still vacant side. Take back only the loser that award sent on. */
+  /** An award for a still vacant side. When another loss arrives, take back
+   * any loser that award had already sent on. An entrant keeps the placement. */
   awardWithdrawal?: OutcomeOp[];
   passes?: number;
 };
@@ -501,7 +502,8 @@ export function receive(draw: ClaimDraw, feed: Feed, policy: Policy, projected =
         ? TO_BE_PLAYED
         : match.matchUpStatus,
     // No winner went on from the vacant seat. The two losses now decide the match together.
-    winningSide: feed.awardWithdrawal && match.winningSide === side ? undefined : match.winningSide,
+    winningSide:
+      feed.awardWithdrawal && claim.kind === 'exit' && match.winningSide === side ? undefined : match.winningSide,
     scoreHasValue: !completesDefault && !waits && checkScoreHasValue({ score: match.score }),
   };
   // A carried claim keeps its origin through intervening BYEs and further crossings.
