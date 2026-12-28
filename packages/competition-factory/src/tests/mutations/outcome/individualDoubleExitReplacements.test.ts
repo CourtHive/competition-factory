@@ -1,5 +1,5 @@
 import { deleteNotices, setSubscriptions } from '@Global/state/globalState';
-import { matchUpsOf } from '@Helpers/drawTopology/structureMembers';
+import { matchUpsOf, positionAssignmentsOf } from '@Helpers/drawTopology/structureMembers';
 import { storedRecord } from '@Tests/testHarness/outcome/objectGraph';
 import * as recording from '@Mutate/matchUps/outcome/plan/recordedCall';
 import * as writer from '@Mutate/matchUps/matchUpStatus/setMatchUpState';
@@ -56,6 +56,11 @@ function submit(doubleExitPropagateBye: boolean, propagateExitStatus?: boolean) 
 }
 
 function checkCorrection(standing: ReturnType<typeof snapshot>, expected: unknown, apply: () => unknown) {
+  checkChange(expected, apply);
+  expectRestored(standing);
+}
+
+function checkChange(expected: unknown, apply: () => unknown) {
   const prior = snapshot();
   const changed = new Set<string>();
   deleteNotices();
@@ -69,9 +74,8 @@ function checkCorrection(standing: ReturnType<typeof snapshot>, expected: unknow
   const old = vi.spyOn(writer, 'setMatchUpState');
   const copied = vi.spyOn(recording, 'recordWholeCall');
   expect(apply()).toStrictEqual(expected);
-  expectRestored(standing);
   expect(changed.has('draw')).toBe(true);
-  for (const [key, { content }] of standing.entities) {
+  for (const [key, { content }] of snapshot().entities) {
     if (key.startsWith('match ') && !isDeepStrictEqual(content, prior.entities.get(key)?.content))
       expect(changed.has(key.slice(6)), key).toBe(true);
   }
@@ -237,11 +241,30 @@ for (const eventType of [SINGLES, DOUBLES] as const) {
       const playOff = draw().structures!.find((s) => s.structureName === 'Play Off')!;
       submit(false, false)(at(1, 2), { winningSide: 2 });
       const start = structuredClone(storedRecord());
+      const receiver = matchUpsOf(playOff)![0].matchUpId;
       const place = () => {
         expect(
           engine.assignDrawPositionBye({ drawId, structureId: playOff.structureId, drawPosition: 1 }).success,
         ).toBe(true);
-        if (occupied) submit(false, false)(peer, { winningSide: 1 });
+        if (!occupied) return;
+        const receipt = structuredClone(stored(receiver).sideExitProvenance);
+        expect(stored(receiver).matchUpStatus).toBe(BYE);
+        expect(Object.values(receipt ?? {})).toContainEqual(expect.objectContaining({ sourceMatchUpId: source }));
+        const losingPosition = stored(peer).drawPositions![1];
+        const player = positionAssignmentsOf(draw().structures![0])!.find(
+          (p) => p.drawPosition === losingPosition,
+        )!.participantId;
+        expect(player).toBeTruthy();
+        checkChange({ success: true, context: {} }, () => submit(false, false)(peer, { winningSide: 1 }));
+        const placed = draw().structures!.find((s) => s.structureId === playOff.structureId)!;
+        expect(positionAssignmentsOf(placed)).toStrictEqual([
+          { drawPosition: 1, bye: true },
+          { drawPosition: 2, participantId: player },
+        ]);
+        expect(stored(receiver)).toMatchObject({ matchUpStatus: BYE, drawPositions: [1, 2] });
+        expect(stored(receiver).sideExitProvenance).toStrictEqual(receipt);
+        expect(stored(receiver)).not.toHaveProperty('winningSide');
+        expect(stored(receiver)).not.toHaveProperty('score');
       };
       const walkover = () => submit(false)(source, { matchUpStatus: DOUBLE_WALKOVER });
       const expected = walkover();
@@ -249,7 +272,6 @@ for (const eventType of [SINGLES, DOUBLES] as const) {
       // Placing the BYE alone leaves the former walkover's scoredTime.
       // Saving a standing result settles that time even with no opponent.
       if (!occupied) submit(false, false)(at(1, 2), { winningSide: 2 });
-      const receiver = matchUpsOf(playOff)![0].matchUpId;
       expect(stored(receiver).matchUpStatus).toBe(BYE);
       expect(stored(receiver).schedule?.scoredTime).toBeUndefined();
       const standing = snapshot();
