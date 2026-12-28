@@ -179,6 +179,12 @@ export function linkedByeOps(working: WorkingView, original: OutcomeView, source
   return reservation;
 }
 
+function canAdvanceThrough(receiver: ReturnType<typeof indexed>, original: OutcomeView) {
+  return (
+    cleanByeHome(receiver) && (!original.isTeam || !receiver.winnerMatchUpId) && receiver.sides?.some((s) => s.bye)
+  );
+}
+
 function seatOps(working: WorkingView, seat: Seat, original: OutcomeView) {
   const { targetStructureId: structureId, targetDrawPosition: drawPosition, targetMatchUpId: matchUpId } = seat;
   if (!matchUpId) return undefined;
@@ -201,13 +207,8 @@ function seatOps(working: WorkingView, seat: Seat, original: OutcomeView) {
     if (original.targets.loserMatchUpCarriesSourceExit) return;
     const [position, extra] = others;
     const receiver = next && working.inContextDrawMatchUps.find((m) => m.matchUpId === next.matchUpId);
-    // A team can advance into the last match beside its existing BYE.
-    const lastBye =
-      original.isTeam &&
-      seat.expected === 'BYE' &&
-      cleanByeHome(receiver) &&
-      !receiver.winnerMatchUpId &&
-      receiver.sides?.some((side) => side.bye);
+    // A newly placed reservation can itself feed another BYE.
+    const lastBye = seat.expected === 'BYE' && canAdvanceThrough(receiver, original);
     if (
       !position ||
       extra ||
@@ -293,7 +294,16 @@ function reservationBesideExit(
   )
     return;
   const next = indexed(view, match.winnerMatchUpId);
-  if (!next || next.winningSide || next.structureId !== structureId) return;
+  if (!next || next.structureId !== structureId) return;
+  const awarded = !!next.winningSide;
+  if (
+    awarded &&
+    (seat.expected !== 'OPEN' ||
+      next.winnerMatchUpId ||
+      next.sideStatusCodes ||
+      !next.sides?.some((s) => s.sideNumber === next.winningSide && s.participantId))
+  )
+    return;
   if (seat.expected === 'BYE') {
     const feeder = indexed(view, original.targets.winnerMatchUpId);
     if (!feeder || feeder.loserMatchUpId !== matchUpId || match.matchUpStatus !== status) return;
@@ -311,7 +321,7 @@ function reservationBesideExit(
     next.matchUpStatus !== status ||
     positionsOf(next).length > 1 ||
     positionsOf(next).includes(position) ||
-    next.sides?.some((s) => s.participantId || s.qualifier) ||
+    next.sides?.some((s) => (s.participantId && !awarded) || s.qualifier) ||
     next.score ||
     next.loserMatchUpId
   )
@@ -325,6 +335,7 @@ function reservationBesideExit(
       matchUpId: next.matchUpId,
       drawPositions: [...positionsOf(next), position].sort((a, b) => a - b),
       clearsPendingExit: true,
+      ...(awarded && { withdrawsPendingAward: true }),
     },
     { op: 'stampUpdatedAt', entity: 'matchUp', id: next.matchUpId },
     { op: 'stampUpdatedAt', entity: 'structure', id: structureId },
