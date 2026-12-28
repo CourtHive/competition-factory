@@ -254,16 +254,17 @@ describe.each(['planner', 'previous'] as const)('clear a result with the %s writ
         expect(engine.setState(initial, false).success).toBe(true);
         enter(matchUpId, { matchUpStatus });
         const fresh = snapshot().record;
-        // Direct entry can leave an own undefined key on its propagated BYE.
-        // The correction must remove the former participant altogether.
+        // Both paths leave the BYE unoccupied. Storage drops an undefined participantId.
         const propagated = (record: typeof fresh) =>
           record.events?.[0].drawDefinitions?.[0].structures
             ?.flatMap((s) => ('positionAssignments' in s ? (s.positionAssignments ?? []) : []))
             .filter((seat) => seat.byeFromPropagation);
-        const seat = defined(propagated(fresh)?.[0]);
-        expect(seat.participantId).toBeUndefined();
-        delete seat.participantId;
-        expect(Object.hasOwn(defined(propagated(actual)?.[0]), 'participantId')).toBe(false);
+        for (const record of [fresh, actual]) {
+          const seat = defined(propagated(record)?.[0]);
+          expect(seat.bye).toBe(true);
+          expect(seat.participantId).toBeUndefined();
+          delete seat.participantId;
+        }
         expect(actual).toStrictEqual(fresh);
       }
     });
