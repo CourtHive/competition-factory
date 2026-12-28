@@ -1,3 +1,4 @@
+import { hasEarnedResult } from '@Mutate/matchUps/drawPositions/relabelLoserExit';
 import { takeAdmittedCarry, withPendingCarry, withdrawsEarlierCarry, type CarrySource } from './plan/pendingCarry';
 import { obsoleteOpponentExit, settledWinnerReentry, standingWinnerClaims } from './plan/settledWinnerReentry';
 import { carriedExitStatus, exitCarriedFrom, isRecordedHere } from '@Helpers/drawTopology/sideExitProvenance';
@@ -1964,7 +1965,8 @@ function standingSwap(args: PlanArgs) {
     view.inContextDrawMatchUps?.filter((m) => exitCarriedFrom({ sourceMatchUpId: origin, matchUp: m })) ?? [];
   const propagate = propagatesSingleExit({ ...request, matchUpStatus: write.matchUpStatus });
   if (!carried.length) {
-    if (propagate && !match.winningSide) return;
+    // the exit meets what was only awarded there; a result somebody entered stands
+    if (propagate && !hasEarnedResult(match)) return;
   } else if (propagate) return;
   if (carried.some((target) => target.winningSide)) {
     const removed = withdrawnClaims(args, HELD_LOSER);

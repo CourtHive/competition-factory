@@ -472,6 +472,8 @@ function undecidedDualCall(args: BuildViewArgs, view: OutcomeView): DualCall | u
 function heldTeamMatchRefusal(args: BuildViewArgs, view: OutcomeView): ResultType | undefined {
   const { line, existing, isTeam } = view;
   if ((!isTeam && !line) || line?.autoCalcDisabled) return undefined;
+  // the caller asks for the change to go through beneath later results
+  if (args.request.flags.allowChangePropagation) return undefined;
   const winner = line ? line.dualWinningSide : existing.winningSide;
   const decided = winner || isDoubleExit(line ? line.dualMatchUpStatus : existing.matchUpStatus);
   if (!decided || (winner && winner === (line ? line.projectedWinningSide : args.request.winningSide)))
