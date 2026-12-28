@@ -864,7 +864,8 @@ function firstFeeds(args: PlanArgs, draw: ClaimDraw): Feed[] | undefined {
   if (!seat) return feeds;
   if (seat !== position && !entrant.arrives) return;
   const claim: Claim = entrant.arrives ? loserClaim(status, loser.participantId, request.flags) : { kind: 'bye' };
-  if ((entrant.converged || !view.isTeam) && claim.kind === 'exit') claim.reason = submittedExitReason(request, write);
+  if ((entrant.converged || (!view.isTeam && dest.matchUpStatus === BYE)) && claim.kind === 'exit')
+    claim.reason = submittedExitReason(request, write);
   const feed: Feed = { feeder: source, match: dest, linked: true, position: seat, claim, previous: status };
   if (
     !view.isTeam &&
@@ -1026,10 +1027,7 @@ export function pairedWinnerReceipt(
 /** A directly submitted exit has an origin even when the opposite double
  * exit left a reserved position. An ordinary placement into two positions
  * does not itself decide a side. */
-function owesWinnerOrigin(
-  { source, before, corrected, view, ops }: Projection,
-  { feed, positions, peer, side }: Receiver,
-) {
+function owesWinnerOrigin({ source, before, corrected, view }: Projection, { feed, positions, peer, side }: Receiver) {
   const direct = feed.feeder.matchUpId === source.feeder.matchUpId;
   if (positions.length === 1) {
     // A standing BYE delivers the winning position without a winningSide
@@ -1042,17 +1040,6 @@ function owesWinnerOrigin(
       !peer.participantId &&
       isDoubleExit(feed.match.sideExitProvenance?.[3 - side]?.previousMatchUpStatus) &&
       indexed(before ?? view, feed.feeder.matchUpId)?.matchUpStatus === BYE
-    )
-      return true;
-    // The entrant just won past an empty exit. If a second such exit
-    // awards the next match, name the feeder that supplied this win too.
-    if (
-      !view.isTeam &&
-      peer.kind === 'exit' &&
-      !peer.participantId &&
-      ops.some(
-        (op) => op.op === 'setMatchUpDrawPositions' && op.matchUpId === feed.feeder.matchUpId && op.placementOrigin,
-      )
     )
       return true;
     const standing = before ?? corrected;
@@ -1144,8 +1131,7 @@ function resultWrites(projection: Projection, receiver: Receiver) {
       { op: 'stampUpdatedAt', entity: 'matchUp', id: matchUpId },
     );
   }
-  if (changed && result.status === BYE)
-    ops.push({ op: 'setMatchUpBye', matchUpId, ...(receiver.relayedSide && { blankExitSide: receiver.relayedSide }) });
+  if (changed && result.status === BYE) ops.push({ op: 'setMatchUpBye', matchUpId });
   else if (changed)
     ops.push({
       op: 'setMatchUpResult',

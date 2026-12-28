@@ -1,7 +1,6 @@
 import { blankScore, indexed, positionsOf, scoreless, seatKey, sideOf, undecided, unwoundClean } from './planShared';
 import { collapseDoubleExitStatus } from '@Mutate/matchUps/matchUpStatus/sideExitProvenance';
 import { carriedExitStatus } from '@Helpers/drawTopology/sideExitProvenance';
-import { reopenedExit } from './placementClaims';
 import { plannedWinnerReceipt } from './producedTarget';
 import { isDoubleExit } from '@Validators/isExit';
 import { holdsReasons } from '../reasons';
@@ -312,15 +311,10 @@ export type UnwindRelay = {
  * a BYE matchUp with a next matchUp sent the carrier on, and taking them back is v1's. Returns the re-derived state.
  */
 function carriedBesideBye(
-  view: OutcomeView,
   byeMatchUp: HydratedMatchUp,
   drawPosition: number,
 ): { matchUpStatus: MatchUpStatusUnion } | undefined {
-  if (byeMatchUp.winnerMatchUpId) return;
-  const exit = carriedOpposite(byeMatchUp, drawPosition);
-  if (!exit || view.isTeam || view.line) return exit;
-  const [mark] = Object.values(byeMatchUp.sideExitProvenance ?? {});
-  return reopenedExit(byeMatchUp, drawPosition, exit.matchUpStatus, indexed(view, mark?.sourceMatchUpId));
+  return byeMatchUp.winnerMatchUpId ? undefined : carriedOpposite(byeMatchUp, drawPosition);
 }
 
 /**
@@ -967,7 +961,7 @@ function unwoundSeatProgram(
   const relayed = !!relay && ownCarryAlone(byeMatchUp, relay.sourceId);
   // ...or a participant's carried exit beside the BYE in the structure's last round, which stands once the BYE goes: v1
   // re-derives the matchUp to it (`carriedBesideBye`); a carrier the BYE sent on (a next matchUp) is v1's
-  const rederived = relayed ? undefined : carriedBesideBye(view, byeMatchUp, drawPosition);
+  const rederived = relayed ? undefined : carriedBesideBye(byeMatchUp, drawPosition);
   // ...or a carrier the BYE sent on into the next matchUp, whom v1 releases back out of it, the carry with them, and the
   // loser then arrives beside the carry and is awarded it (`carrierSentOn`, `unwoundAwardOps`)
   const singleClear = clearOnly && !view.isTeam;

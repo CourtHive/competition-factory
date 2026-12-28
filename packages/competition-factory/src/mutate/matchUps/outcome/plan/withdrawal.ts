@@ -8,7 +8,6 @@ import { doubleExitKeepsFirstMatchBye, firstMatchBye } from './firstMatchBye';
 import { holdsReasons } from '../reasons';
 import {
   claimAssignment,
-  reopenedExit,
   closedLoss,
   exitOriginRelays,
   crossStructurePosition,
@@ -758,12 +757,11 @@ function reopenBye(state: Withdrawal, match: HydratedMatchUp, position: number) 
   }
   if (!pending && !loserSettled(state, match, true)) return false;
   const status = carriedExitStatus(mark);
-  const source = status && state.draw.inContextDrawMatchUps.find((m) => m.matchUpId === mark?.sourceMatchUpId);
   state.ops.push({
     op: 'clearMatchUpBye',
     matchUpId: match.matchUpId,
     drawPosition: position,
-    ...(status && { rederived: reopenedExit(match, position, status, source) }),
+    ...(status && { rederived: { matchUpStatus: status } }),
   });
   return true;
 }
