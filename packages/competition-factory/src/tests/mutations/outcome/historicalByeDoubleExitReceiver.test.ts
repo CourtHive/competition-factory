@@ -211,6 +211,41 @@ it.each(['LUCKY_DRAW', 'ADAPTIVE'] as const)(
   },
 );
 
+it('lines played beside a BYE are not a BYE that won: the call keeps the answer it had', () => {
+  const call = prepareCall(() => {
+    mocks.generateTournamentRecord({
+      drawProfiles: [
+        { tieFormat: resolveTieFormat('DOMINANT_DUO'), participantsCount: 7, eventType: 'TEAM', drawSize: 8, drawId },
+      ],
+      nonRandom: 289,
+      setState: true,
+    });
+    expect(generateAndAttachLineUps(engine, { drawId, useDefaultEventRanking: true }).success).toBe(true);
+    const bye = main(stored()).find((m) => m.matchUpStatus === 'BYE')!;
+    const [first, second] = main(stored()).filter(
+      (m) => m.roundNumber === 1 && Math.ceil(m.roundPosition! / 2) !== Math.ceil(bye.roundPosition! / 2),
+    );
+    for (const [matchUp, matchUpStatus] of [
+      [first, 'DOUBLE_DEFAULT'],
+      [second, 'DOUBLE_WALKOVER'],
+    ] as const)
+      expect(
+        engine.setMatchUpStatus({ matchUpId: matchUp.matchUpId, outcome: { matchUpStatus }, drawId }).success,
+      ).toBe(true);
+    // older versions let a line be played beside the BYE, and stored receipts by side number
+    const beside = main(stored()).find((m) => m.matchUpId === bye.matchUpId)!;
+    Object.assign(beside.tieMatchUps![0], { matchUpStatus: 'DEFAULTED', winningSide: 2 });
+    beside.matchUpStatus = 'IN_PROGRESS';
+    const met = main(stored()).find((m) => m.matchUpId === first.winnerMatchUpId)!;
+    met.sideExitProvenance = Object.fromEntries(Object.values(met.sideExitProvenance ?? {}).map((r, i) => [i + 1, r]));
+    return { ...relabel(first.matchUpId), outcome: { matchUpStatus: 'DOUBLE_WALKOVER' } };
+  });
+  expect(engine.setState(structuredClone(call.prepared)).success).toBe(true);
+  const result = engine.setMatchUpStatus(structuredClone(call.params));
+  expect(result.error?.code).toBe('ERR_INVALID_VALUES');
+  expect(result.info).toMatch(/unmigrated/);
+});
+
 it.each([
   ['the double exit', 2],
   ['the match the BYE won', 1],

@@ -218,6 +218,22 @@ function supportedExit(draw: ClaimDraw, receiver: HydratedMatchUp, side: number,
         (origin.targetPosition !== carrier.drawPosition && !besideBye)
   )
     return false;
+  // A team arriving through a single BYE can leave its only receipt on
+  // the receiver. The donor, its loser and the position are proven above.
+  if (
+    receiver.tieMatchUps &&
+    !double &&
+    carrier?.participantId &&
+    !origin.landing.sideExitProvenance &&
+    origin.landing.matchUpStatus === BYE &&
+    !origin.landing.winningSide &&
+    origin.landing.sides?.some((s) => s.bye) &&
+    origin.landing.sides?.some(
+      (s) => s.participantId === carrier.participantId && s.drawPosition === carrier.drawPosition,
+    ) &&
+    winnerClaimEdge(draw, origin.landing)?.targetMatchUps.winnerMatchUp?.matchUpId === receiver.matchUpId
+  )
+    return true;
   return !!exitOriginRelays(draw, origin, receiver, carrier?.participantId, !!besideBye);
 }
 

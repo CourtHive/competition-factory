@@ -2,7 +2,7 @@ import { findReservationSeats } from '@Query/drawDefinition/consolationReservati
 import { getPositionAssignments } from '@Query/drawDefinition/positionsGetter';
 import { topLevelStructureId } from '@Mutate/notifications/drawNotifications';
 import { carriedExitStatus } from '@Helpers/drawTopology/sideExitProvenance';
-import { indexed, positionsOf, seatBye, unwoundClean } from './planShared';
+import { cleanByeHome, indexed, positionsOf, seatBye, unwoundClean } from './planShared';
 import { isDoubleExit } from '@Validators/isExit';
 import { winnerClaimEdge } from './placementClaims';
 import { projectArrivals } from './directionOps';
@@ -98,7 +98,11 @@ export function withoutOwnSeatWrite(
     planned = withoutStampedWrite(planned, moves[0], before.matchUpId);
     if (!writes) return [...planned, ...correction.reservation];
   } else if (next && holdsAdvance(working, structureId, target, next)) return;
-  const [change, extra] = planned.filter((op) => op.op === matchUpOp);
+  // A team correction can also open its own loser's place. Keep
+  // that write when cancelling the change to this reservation.
+  const [change, extra] = planned.filter(
+    (op) => op.op === matchUpOp && (!original.isTeam || op.matchUpId === matchUpId),
+  );
   if (writes !== 2 || !change || extra) return;
   const kept = withoutStampedWrite(planned, change, matchUpId).filter((op) => !own(op));
   // the structure's assignments are announced only where another of the plan's writes still changes them, and the
@@ -197,6 +201,13 @@ function seatOps(working: WorkingView, seat: Seat, original: OutcomeView) {
     if (original.targets.loserMatchUpCarriesSourceExit) return;
     const [position, extra] = others;
     const receiver = next && working.inContextDrawMatchUps.find((m) => m.matchUpId === next.matchUpId);
+    // A team can advance into the last match beside its existing BYE.
+    const lastBye =
+      original.isTeam &&
+      seat.expected === 'BYE' &&
+      cleanByeHome(receiver) &&
+      !receiver.winnerMatchUpId &&
+      receiver.sides?.some((side) => side.bye);
     if (
       !position ||
       extra ||
@@ -206,9 +217,8 @@ function seatOps(working: WorkingView, seat: Seat, original: OutcomeView) {
       !assignments.some((a) => a.drawPosition === position && a.participantId && !a.bye && !a.qualifier) ||
       !receiver ||
       receiver.structureId !== structureId ||
-      receiver.matchUpStatus !== TO_BE_PLAYED ||
       receiver.winningSide ||
-      !unwoundClean(receiver, new Set())
+      (!lastBye && (receiver.matchUpStatus !== TO_BE_PLAYED || !unwoundClean(receiver, new Set())))
     )
       return;
     const held = positionsOf(receiver);

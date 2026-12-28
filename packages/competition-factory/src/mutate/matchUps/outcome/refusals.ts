@@ -270,7 +270,6 @@ function enteredBeyondHandBye(request: OutcomeRequest, view: OutcomeView) {
   const { targets } = view;
   const seat = targets.loserTargetSeat;
   if (
-    view.isTeam ||
     view.line ||
     view.group ||
     view.existing.winningSide ||
@@ -300,9 +299,19 @@ function enteredBeyondHandBye(request: OutcomeRequest, view: OutcomeView) {
 // A carried exit needs the loser's own feed. The other position
 // belongs to the winner of the preceding round, even when still open.
 function refuseClosedFeed(request: OutcomeRequest, view: OutcomeView): Refusal | undefined {
+  return view.isTeam ? undefined : closedFeed(request, view);
+}
+
+/** The same for a team match, asked where its result has no plan: one that is planned is written as planned. */
+export function refuseClosedTeamFeed(request: OutcomeRequest, view: OutcomeView): Refusal | undefined {
+  const blockingMatchUpId = enteredBeyondHandBye(request, view);
+  if (blockingMatchUpId) return refuse(10, RESULTS_DOWNSTREAM, { context: { blockingMatchUpId } });
+  return closedFeed(request, view);
+}
+
+function closedFeed(request: OutcomeRequest, view: OutcomeView): Refusal | undefined {
   const { loserTargetSeat: seat, loserTargetDrawPosition: position, loserMatchUpId } = view.targets;
   if (
-    view.isTeam ||
     view.line ||
     view.targets.loserLink?.linkCondition ||
     !seat?.bye ||
@@ -315,21 +324,16 @@ function refuseClosedFeed(request: OutcomeRequest, view: OutcomeView): Refusal |
   const target = indexed(view, loserMatchUpId);
   if (!target?.hasFedDrawPosition || target.matchUpStatus !== BYE || !target.winnerMatchUpId) return;
   const loss = planDirection(request, view, 'winner')?.loser;
-  if (!loss?.arrives || loss.matchUpId !== target.matchUpId) return;
-  if (
-    !view.inContextDrawMatchUps?.some(
-      (m) => m.structureId === target.structureId && m.winnerMatchUpId === target.matchUpId,
-    )
-  )
-    return;
+  // A double exit can leave a winner with no loser to send.
+  if (!loss?.arrives) return;
   return refuse(5, INVALID_VALUES, {
-    info: `A hand-placed BYE at draw position ${position} blocks the losing player's exit into matchUp ${target.matchUpId}.`,
+    info: `A hand-placed BYE at draw position ${position} blocks the losing ${view.isTeam ? 'team' : 'player'}'s exit into matchUp ${target.matchUpId}.`,
   });
 }
 
 function refuseLinkedChange(request: OutcomeRequest, view: OutcomeView): Refusal | undefined {
   const { winningSide } = request;
-  const blockingMatchUpId = enteredBeyondHandBye(request, view);
+  const blockingMatchUpId = !view.isTeam && enteredBeyondHandBye(request, view);
   if (blockingMatchUpId) return refuse(10, RESULTS_DOWNSTREAM, { context: { blockingMatchUpId } });
   // row 22, asked just before row 12
   const linked = linkedAwardBlocker(request, view);

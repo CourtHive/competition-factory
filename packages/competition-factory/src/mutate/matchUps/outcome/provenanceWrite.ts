@@ -1,7 +1,7 @@
 import type { BuildViewArgs, DirectionPlan, MatchUpWrite, OutcomeView } from './types';
 import { hasPositionalReceipts } from '@Helpers/drawTopology/feederReceipts';
 import type { MatchUp, SideExitProvenance } from '@Types/tournamentTypes';
-import { BYE, TO_BE_PLAYED } from '@Constants/matchUpStatusConstants';
+import { BYE, INCOMPLETE, IN_PROGRESS, TO_BE_PLAYED } from '@Constants/matchUpStatusConstants';
 import { INVALID_VALUES } from '@Constants/errorConditionConstants';
 import { indexed, propagatesSingleExit } from './plan/planShared';
 import { claimAssignment, claimEdges, otherLossStands } from './plan/placementClaims';
@@ -19,18 +19,16 @@ export function unmigratedProvenanceRefusal(matchUp?: MatchUp) {
   return undefined;
 }
 
-function handByeConflict(
-  args: BuildViewArgs,
-  view: OutcomeView,
-  direction: DirectionPlan | undefined,
-  write: MatchUpWrite,
-) {
+export function closedFeederRefusal(args: BuildViewArgs, view: OutcomeView, direction?: DirectionPlan) {
   const { existing, targets } = view;
   // A carry cannot be attributed to the opposite seat when its own
   // linked position is a hand-placed BYE. Use the stored feeder list.
   const seat = targets.loserTargetSeat;
   if (
-    existing.matchUpStatus === TO_BE_PLAYED &&
+    (existing.matchUpStatus === TO_BE_PLAYED ||
+      (view.isTeam
+        ? existing.matchUpStatus === IN_PROGRESS || isDoubleExit(existing.matchUpStatus)
+        : existing.matchUpStatus === INCOMPLETE)) &&
     direction?.loser?.exit &&
     seat?.bye &&
     !seat.byeFromPropagation &&
@@ -39,6 +37,18 @@ function handByeConflict(
     args.matchUpsMap
   )
     return feederConflict(direction.loser.matchUpId, args.matchUpsMap.drawMatchUps);
+  return undefined;
+}
+
+function handByeConflict(
+  args: BuildViewArgs,
+  view: OutcomeView,
+  direction: DirectionPlan | undefined,
+  write: MatchUpWrite,
+) {
+  const conflict = closedFeederRefusal(args, view, direction);
+  if (conflict) return conflict;
+  const { existing, targets } = view;
   // Withdrawing one of two carried exits awards the match to that
   // player. The other loss cannot pass into a seat closed by hand.
   if (

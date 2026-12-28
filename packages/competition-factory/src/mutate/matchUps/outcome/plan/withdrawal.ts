@@ -384,6 +384,18 @@ function followClaim(state: Withdrawal, feed: Branch) {
   return match.matchUpStatus === TO_BE_PLAYED || !match.winnerMatchUpId || followAward(state, feed, loss, !!paired);
 }
 
+// An exit entered against a single player belongs to that player.
+function leavesWithPlayer(match: HydratedMatchUp, positions: Set<number>) {
+  return (
+    !match.winningSide &&
+    scoreless(match) &&
+    [...positions].some((position) => {
+      const side = sideOf(match, position);
+      return side && match.sideExitProvenance?.[side]?.sourceMatchUpId === match.matchUpId;
+    })
+  );
+}
+
 // Withdraw once per receiver, after the two paths have met. The opposite
 // receipt stays keyed by its feeder, independently of this request's flags.
 export function removeClaims(
@@ -407,8 +419,12 @@ export function removeClaims(
     ops.push(releasePositions(current, positions));
   }
   if (!receipts) return true;
+  const departing = !clearing && !view.isTeam && leavesWithPlayer(match, positions);
   const kept = Object.entries(receipts).filter(
-    ([, entry]) => carriedExitStatus(entry) && !sources.has(entry.sourceMatchUpId ?? ''),
+    ([, entry]) =>
+      carriedExitStatus(entry) &&
+      !sources.has(entry.sourceMatchUpId ?? '') &&
+      !(departing && entry.sourceMatchUpId === matchUpId),
   );
   if (kept.length > 1) return false;
   const [side, entry] = kept[0] ?? [];
@@ -1552,6 +1568,29 @@ function openBesideBye(view: OutcomeView, loser: HydratedMatchUp, fed: boolean) 
   return !fed && !view.isTeam && loser.matchUpStatus === BYE && !!seat?.free && seat.opponentBye;
 }
 
+// A team double exit may have passed straight through an independent
+// BYE. Withdraw the receipt at the match that actually holds it.
+function withdrawAtBye(
+  state: Withdrawal,
+  view: OutcomeView,
+  source: HydratedMatchUp,
+  winner: HydratedMatchUp,
+  loser: HydratedMatchUp,
+  carries: boolean,
+) {
+  state.queue.push({ from: source, match: winner });
+  if (carries) {
+    state.queue.push({ from: source, match: loser, linked: true });
+    return;
+  }
+  const next = indexed(view, loser.winnerMatchUpId);
+  if (
+    next?.tieMatchUps &&
+    Object.values(next.sideExitProvenance ?? {}).some((r) => r.sourceMatchUpId === source.matchUpId)
+  )
+    state.queue.push({ from: source, match: next, linked: true });
+}
+
 // Give back only advances that depend on the old result.
 function withdrawDoubleFeeds(
   state: Withdrawal,
@@ -1574,8 +1613,7 @@ function withdrawDoubleFeeds(
     reopening &&
     independentBye(state.draw, source, loser, position, { view, carries, fed, player: seat.participantId })
   ) {
-    state.queue.push({ from: source, match: winner });
-    if (carries) state.queue.push({ from: source, match: loser, linked: true });
+    withdrawAtBye(state, view, source, winner, loser, carries);
     return true;
   }
   if (seat.participantId) return false;

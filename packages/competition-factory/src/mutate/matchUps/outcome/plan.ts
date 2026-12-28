@@ -1,4 +1,4 @@
-import { hasEarnedResult } from '@Mutate/matchUps/drawPositions/relabelLoserExit';
+import { hasEarnedResult, standingMatchUp } from '@Mutate/matchUps/drawPositions/relabelLoserExit';
 import { addFinishingRounds } from '@Query/structure/addFinishingRounds';
 import { byeMatchUpsHoldingResults } from '@Mutate/matchUps/matchUpStatus/reconcileByeResults';
 import { getMatchUpsMap } from '@Query/matchUps/getMatchUpsMap';
@@ -1802,7 +1802,9 @@ function recordedWhole(args: PlanArgs, plan: OutcomePlan): OutcomePlan {
   // Give finalizePlan the local change only when its existing check
   // will name that match and refuse the call before any write.
   const { view, request } = args;
-  if (!view.isTeam && !request.flags.propagatingExit && individualReentry(args)) {
+  const withdrawingSwap =
+    args.route === 'swap' && request.flags.propagateExitStatus === false && view.targets.loserMatchUpCarriesSourceExit;
+  if (!view.isTeam && !request.flags.propagatingExit && (individualReentry(args) || withdrawingSwap)) {
     const local = firstResultProgram({ ...args, settles: undefined }, [], 'local');
     const after = local?.ops && args.project?.(local.ops);
     if (local && after && heldByEnteredResult(request, view, after.matchUpsMap.drawMatchUps)) return local;
@@ -2360,13 +2362,19 @@ function remainingRelabels(swaps: OutcomeOp[], removal: OutcomeOp[]) {
 // When taking away this award would unseat somebody who played on,
 // do the exchange without sending a second exit into it.
 function holdsExchangedPlace(view: OutcomeView, match: HydratedMatchUp) {
+  // A BYE passes the same position to its first opponent.
+  const player = view.targets.loserTargetSeat?.participantId;
+  const award =
+    match.matchUpStatus === BYE && player && match.structureId
+      ? standingMatchUp(view.inContextDrawMatchUps, match.structureId, player)
+      : match;
   return (
-    match.winningSide &&
-    match.sideExitProvenance &&
-    match.sides?.some(
-      (s) => s.sideNumber === match.winningSide && s.drawPosition === view.targets.loserTargetDrawPosition,
+    award?.winningSide &&
+    award.sideExitProvenance &&
+    award.sides?.some(
+      (s) => s.sideNumber === award.winningSide && s.drawPosition === view.targets.loserTargetDrawPosition,
     ) &&
-    enteredFrom(view, indexed(view, match.winnerMatchUpId))
+    enteredFrom(view, indexed(view, award.winnerMatchUpId))
   );
 }
 
@@ -2481,7 +2489,10 @@ function standingSwap(args: PlanArgs) {
       removed[0].drawPosition !== view.targets.loserTargetDrawPosition
     )
       return;
-    return firstResultProgram(args, [...removed.slice(1), ...arrivals], 'local', view);
+    // The exchanged loser keeps this seat. A later seat earned only
+    // by the withdrawn award is no longer theirs to exchange.
+    const released = removed.slice(1);
+    return firstResultProgram(args, [...released, ...remainingRelabels(arrivals, released)], 'local', view);
   }
   for (const target of carried) {
     if (target.winningSide || target.score || (target.matchUpStatus !== BYE && !SINGLE_EXITS.has(target.matchUpStatus)))

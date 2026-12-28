@@ -293,14 +293,13 @@ export const standingOpposite = (entry: HydratedMatchUp, drawPosition: number): 
  * A loser fed across a link onto the seat opposite a participant whose exit was recorded before anybody stood beside
  * them (`waitingExitArrival`, on the loser's link): v1's `assignDrawPosition` awards the waiting exit to the arrival
  * and sends their position on. Only the one participant standing there, exactly one provenance entry that is not a
- * double exit's, no result, score, codes or BYE, and a clean onward arrival (or the last round). A further loser
- * link needs the losing team's full continuation.
+ * double exit's, no result, score, code on the arriving side or BYE, and a clean onward arrival (or the last round).
+ * A further loser link needs the losing team's full continuation.
  */
 function waitingLoserArrival(view: OutcomeView, entry: HydratedMatchUp, drawPosition: number) {
   if (entry.loserMatchUpId && (!view.isTeam || view.targets.carryLevels?.levels[0]?.fromMatchUpId !== entry.matchUpId))
     return undefined;
   if (entry.matchUpStatus !== WALKOVER && entry.matchUpStatus !== DEFAULTED) return undefined;
-  if (entry.winningSide || !scoreless(entry) || holdsReasons(entry)) return undefined;
   if (entry.sides?.some((side) => side.bye)) return undefined;
   const positions = positionsOf(entry);
   const others = positions.filter((position) => position !== drawPosition);
@@ -310,6 +309,13 @@ function waitingLoserArrival(view: OutcomeView, entry: HydratedMatchUp, drawPosi
     ? sideOf(entry, drawPosition)
     : opposite?.sideNumber && ((3 - opposite.sideNumber) as 1 | 2);
   if (!side || !opposite?.participantId || opposite.sideNumber !== 3 - side) return undefined;
+  // The final keeps the waiting exit's reason. A further link still
+  // needs the full projection to take that reason on with the loser.
+  const otherReason =
+    view.isTeam || entry.winnerMatchUpId || entry.loserMatchUpId
+      ? holdsReasons(entry)
+      : entry.matchUpStatusCode || entry.sideStatusCodes?.[side];
+  if (entry.winningSide || !scoreless(entry) || otherReason) return undefined;
   const origins = Object.values(entry.sideExitProvenance ?? {});
   if (origins.length !== 1 || origins[0]?.matchUpStatus !== entry.matchUpStatus) return undefined;
   if (isDoubleExit(origins[0].previousMatchUpStatus)) return undefined;

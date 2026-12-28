@@ -5,6 +5,7 @@ import { withDefaultCodes } from './plan/defaultCodes';
 import { processCompetitionMatchUp } from '@Mutate/drawDefinitions/competition/processCompetitionMatchUp';
 import {
   arrivedLineUpOps,
+  carriedByeDualSides,
   emptiedLineOps,
   keptLineUpOps,
   reopenedTallyOps,
@@ -12,10 +13,18 @@ import {
   strandedPlayedLine,
 } from './plan/teamPlan';
 import { hasStaleDualScoredTime, hasStaleScoredTime } from '@Mutate/matchUps/matchUpStatus/reconcileScoredTimes';
-import { changedReceiptRefusal, unmigratedProvenanceRefusal } from './provenanceWrite';
+import { changedReceiptRefusal, closedFeederRefusal, unmigratedProvenanceRefusal } from './provenanceWrite';
+import { priorExitArrivals } from './plan/directionOps';
 import { reservationSettleOps, withoutOwnSeatWrite } from './plan/reservationSettle';
 import { applyOwnedPlan, applyTemporalPhases, compileTemporalPhases } from './apply';
-import { blockedCorrection, carriedFeederRefusal, refuseOutcome, heldTeams, refuse } from './refusals';
+import {
+  blockedCorrection,
+  carriedFeederRefusal,
+  refuseOutcome,
+  heldTeams,
+  refuse,
+  refuseClosedTeamFeed,
+} from './refusals';
 import { recordSettleEvent } from '@Mutate/matchUps/matchUpStatus/settleTelemetry';
 import { PREDICTED_CALL, predictSettleWork, type SettleSite } from './settleWork';
 import { unopposedAward } from './plan/withdrawal';
@@ -205,7 +214,8 @@ function planSubmitted(args: BuildViewArgs, view: OutcomeView, composing?: Pick<
             damagedArrival(view, effective, route, direction) ??
             crowdedArrival(dual ?? { view, route, direction, request: effective }) ??
             refusedDual(dual) ??
-            refusedCarry(args, effective, view);
+            refusedCarry(args, effective, view) ??
+            closedTeamFeed(args, dual ?? { request: effective, view, direction });
           if (refusedBeforeRecording) return;
           return args.writeOnCopy && recordWholeCall(args, (refusal) => (refusedOnCopy = refusal));
         },
@@ -331,6 +341,7 @@ function byesThatWon(view: OutcomeView, matchUpId?: string): HydratedMatchUp[] {
     (m) =>
       m.structureId === own?.structureId &&
       m.roundNumber === own?.roundNumber &&
+      !m.collectionId &&
       m.winningSide &&
       m.sides?.some((side) => side.bye),
   );
@@ -482,21 +493,25 @@ function plannedAsPlayers(
 ): PlanArgs['asPlayers'] {
   return () => {
     if (!args.drawDefinition || !isTeam) return undefined;
-    const drawDefinition = drawOfPlayers(args.drawDefinition);
-    const next: BuildViewArgs = {
-      ...args,
-      event: args.event && { ...args.event, eventType: SINGLES, tieFormat: undefined, tieFormatId: undefined },
-      matchUpsMap: getMatchUpsMap({ drawDefinition }),
-      inContextDrawMatchUps: undefined,
-      writeOnCopy: undefined,
-      structural: undefined,
-      drawDefinition,
-      request,
-    };
+    const next = playerArgs(args, request, args.drawDefinition);
     const { outcome } = planSubmitted(next, buildOutcomeView(next));
     if (!outcome?.ops) return outcome;
     // more is still added to this plan, and the clean-up at its end follows from the whole
     return { ...outcome, ops: outcome.ops.filter(({ op }) => op !== 'clearMatchUpScoredTime') };
+  };
+}
+
+function playerArgs(args: BuildViewArgs, request: OutcomeRequest, draw: DrawDefinition): BuildViewArgs {
+  const drawDefinition = drawOfPlayers(draw);
+  return {
+    ...args,
+    event: args.event && { ...args.event, eventType: SINGLES, tieFormat: undefined, tieFormatId: undefined },
+    matchUpsMap: getMatchUpsMap({ drawDefinition }),
+    inContextDrawMatchUps: undefined,
+    writeOnCopy: undefined,
+    structural: undefined,
+    drawDefinition,
+    request,
   };
 }
 
@@ -815,10 +830,36 @@ function lineRefusal(request: OutcomeRequest, view: OutcomeView, route?: Route, 
 
 /** A walkover is not carried over a result entered for the team it was given against. */
 function refusedCarry(args: BuildViewArgs, request: OutcomeRequest, view: OutcomeView): ResultType | undefined {
-  const blocker = enteredWhereCarried(request, view);
+  // Withdrawing a carried loss also withdraws its opponent's award.
+  // A line played further on holds that award in place.
+  const withdraws =
+    view.isTeam &&
+    request.winningSide === view.existing.winningSide &&
+    request.flags.propagateExitStatus === false &&
+    view.targets.loserMatchUpCarriesSourceExit;
+  const blocker = withdraws
+    ? enteredFrom(view, indexed(view, view.targets.loserMatchUpId))
+    : enteredWhereCarried(request, view);
   return blocker
     ? toResult(blockedCorrection(request, { ...view, correctionKindBlockedBy: blocker }), args)
     : undefined;
+}
+
+function closedTeamFeed(
+  args: BuildViewArgs,
+  { request, view, direction }: Pick<DualCall, 'request' | 'view' | 'direction'>,
+): ResultType | undefined {
+  if (!view.isTeam || args.force) return undefined;
+  const refusal = refuseClosedTeamFeed(request, view);
+  if (refusal) return toResult(refusal, args);
+  // The original result came from lines. If both places are closed,
+  // check the corrected team result against the same seats as players.
+  const seat = view.targets.loserTargetSeat;
+  if (view.existing.winningSide && seat?.bye && seat.opponentBye && args.drawDefinition) {
+    const players = playerArgs(args, request, args.drawDefinition);
+    return buildOutcomeView(players).heldSeat;
+  }
+  return closedFeederRefusal(args, view, direction);
 }
 
 /** A line that decides its match is refused, as the match's own result is, where a place its teams go to is taken. */
@@ -1061,22 +1102,30 @@ function settledFold(
   const reservation =
     owed[0] === 'settleForwardConsequences' &&
     (!!winningSide || matchUpStatus === TO_BE_PLAYED || isDoubleExit(matchUpStatus));
-  if (!advance && !reservation && owed[0] !== 'reconcileConsolationReservations') return unsettled;
+  const held = view.line && owed[0] === 'settleHeldExits';
+  if (!advance && !reservation && !held && owed[0] !== 'reconcileConsolationReservations') return unsettled;
   const clean = (found: SettleSite[]) => !found.some((site) => site !== 'reconcileScoredTimes');
   const plan = owed[0] === 'reconcileConsolationReservations' ? withoutOwnSeatWrite(working, ops, view) : undefined;
   if (plan) {
     const rewritten = fresh();
+    const winner = reservedTeamWinner(view, working, plan);
     if (rewritten.apply(plan).error) return unsettled;
-    const lineUps = settledLineUps(args, view, rewritten, plan);
+    // Keeping a reserved BYE can leave a newly arrived team to advance through it.
+    const through = view.isTeam && advanceAfterBye(rewritten, view);
+    if (through) {
+      if (rewritten.apply(through).error) return unsettled;
+      plan.push(...through);
+    }
+    const lineUps = settledLineUps(args, view, rewritten, plan, winner);
     if (rewritten.apply(lineUps).error) return unsettled;
     const after = owedSites(args, view, rewritten, [...plan, ...lineUps]);
     return clean(after) ? { working: rewritten, sites: after, settled: lineUps, plan } : unsettled;
   }
   const advancePosition = reservation ? reservePendingSeat : advanceAfterBye;
-  const settled =
-    advance || reservation
-      ? advancePosition(working, view, ops, args.request.flags.propagateExitStatus)
-      : reservationSettleOps(working, ops, view);
+  let settled: OutcomeOp[] | undefined;
+  if (advance || reservation) settled = advancePosition(working, view, ops, args.request.flags.propagateExitStatus);
+  else if (held) settled = priorExitArrivals({ view, project: projectOutcome(args, view) }, ops);
+  else settled = reservationSettleOps(working, ops, view);
   if (!settled || working.apply(settled).error) return unsettled;
   const lineUps = settledLineUps(args, view, working, [...ops, ...settled]);
   if (working.apply(lineUps).error) return unsettled;
@@ -1085,15 +1134,29 @@ function settledFold(
   return clean(after) ? { working, sites: after, settled: placed } : unsettled;
 }
 
+// A carried award may put the other team through a reserved BYE. Number
+// the two sides of the award and carry its winner's line-up on both hops.
+function reservedTeamWinner(view: OutcomeView, working: WorkingView, plan: OutcomeOp[]) {
+  if (!view.isTeam) return;
+  const entry = working.inContextDrawMatchUps.find((m) => m.matchUpId === view.targets.loserMatchUpId);
+  if (!entry?.winningSide || indexed(view, entry.winnerMatchUpId)?.matchUpStatus !== BYE) return;
+  const index = plan.findIndex((op) => op.op === 'setMatchUpResult' && op.matchUpId === entry.matchUpId);
+  const award = plan[index];
+  if (award?.op !== 'setMatchUpResult') return;
+  plan[index] = { ...award, ensuredSides: carriedByeDualSides(working.drawDefinition, entry) };
+  return entry.sides?.find((s) => s.sideNumber === entry.winningSide)?.participantId;
+}
+
 /** A team settled into a dual takes its line-up there, and one that is still in its dual keeps the one it had. */
 function settledLineUps(
   { drawDefinition }: BuildViewArgs,
   view: OutcomeView,
   working: WorkingView,
   ops: OutcomeOp[],
+  winner?: string,
 ): OutcomeOp[] {
   if (!drawDefinition || (!view.isTeam && !view.line)) return [];
-  const arrived = arrivedLineUpOps({ project: () => working, view }, working.drawDefinition, ops) ?? [];
+  const arrived = arrivedLineUpOps({ project: () => working, view }, working.drawDefinition, ops, winner) ?? [];
   const missing = arrived.filter(
     (op) =>
       op.op === 'setSideLineUp' &&

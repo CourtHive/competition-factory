@@ -1005,16 +1005,32 @@ export function reopenedTallyOps(
     const opened = after.matchUps.find((matchUp) => matchUp.matchUpId === matchUpId);
     if (!target?.tieMatchUps || !opened || opened.winningSide || opened.matchUpStatus !== TO_BE_PLAYED) return [];
     if (target.matchUpStatus === TO_BE_PLAYED || !linesInPlay(opened.tieMatchUps)) return [];
-    if (!sameTeams(target, opened, after.drawDefinition)) return [];
+    // A line may be played before the first team arrives. Withdrawing
+    // the double exit lets its loser through the BYE to that line.
+    const bye = indexed(view, view.targets.loserMatchUpId);
+    const arrival =
+      bye?.matchUpStatus === BYE &&
+      bye.winnerMatchUpId === matchUpId &&
+      !target.sides?.some((s) => s.participantId) &&
+      ops.find(
+        (op) =>
+          op.op === 'assignPosition' &&
+          op.structureId === target.structureId &&
+          op.drawPosition === view.targets.loserTargetDrawPosition,
+      );
+    if (!arrival && !sameTeams(target, opened, after.drawDefinition)) return [];
     const tally = view.reopenedTally?.(target);
     if (!tally) return [];
+    const first = arrival && arrival.op === 'assignPosition' ? arrival : undefined;
+    const sides = first && ensuredArrival(after.drawDefinition, target, first.drawPosition, first.participantId);
     return [
+      ...(first ? seatedLineUp(after.drawDefinition, bye, first.drawPosition, first.participantId) : []),
       {
         op: 'setMatchUpResult',
         matchUpId,
         matchUpStatus: IN_PROGRESS,
         score: tally.score,
-        dualTally: { tieFormat: tally.tieFormat, unreturned: true },
+        dualTally: { sides, tieFormat: tally.tieFormat, unreturned: true },
       },
       { op: 'stampUpdatedAt', entity: 'matchUp', id: matchUpId },
     ];
