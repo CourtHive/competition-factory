@@ -3308,7 +3308,14 @@ function linkedRoundProgram(args: PlanArgs) {
   const arrivals = linkedRoundResults(args);
   if (!arrivals || args.drawDefinition?.structures?.some((s) => matchUpsOf(s)?.some(hasPositionalReceipts))) return;
   if (release) return linkedEntry(args, [...release, ...arrivals]);
-  if (route === CLEAR_SCORE || route === REMOVE_DIRECTED) return clearedResult(args, arrivals);
+  if (
+    route === 'swap' &&
+    request.flags.allowChangePropagation &&
+    (arrivals.some((op) => op.op === 'relabelPosition') ||
+      UNFINISHED.has(indexed(view, view.targets.loserMatchUpId)?.matchUpStatus))
+  )
+    return linkedEntry(args, arrivals);
+  if (route === CLEAR_SCORE || route === REMOVE_DIRECTED || reopensPlay(args)) return clearedResult(args, arrivals);
   if (
     route === RESULT_TO_DOUBLE_EXIT ||
     (route === DOUBLE_EXIT && isDoubleExit(view.existing.matchUpStatus)) ||
@@ -3323,7 +3330,7 @@ function linkedRoundProgram(args: PlanArgs) {
 
 function linkedEntry(args: PlanArgs, arrivals: OutcomeOp[]) {
   return firstResultProgram(
-    { ...args, keepsLoserClaim: true },
+    { ...args, keepsLoserClaim: true, linkedExit: isDoubleExit(args.write?.matchUpStatus) },
     arrivals,
     args.route === 'winner' ? 'direction' : 'local',
     args.view,
@@ -3696,8 +3703,12 @@ function omitsSubmittedScore(args: PlanArgs, blank: boolean, reset?: boolean) {
   return reset || (blank && !reopensPlay(args));
 }
 
+function sameReceiver({ targets }: OutcomeView) {
+  return targets.winnerMatchUpId && targets.winnerMatchUpId === targets.loserMatchUpId;
+}
+
 function firstResultProgram(
-  args: PlanArgs & { keepsLoserClaim?: true },
+  args: PlanArgs & { keepsLoserClaim?: true; linkedExit?: boolean },
   arrivals: OutcomeOp[],
   shape: 'direction' | 'local',
   before?: OutcomeView,
@@ -3738,12 +3749,7 @@ function firstResultProgram(
       op.initializesScore = true;
     // The final's linked seats and status are explicit. No independent
     // carry is due on top of those assignments.
-    if (
-      op.op === 'setMatchUpResult' &&
-      op.matchUpId === id &&
-      view.targets.winnerMatchUpId &&
-      view.targets.winnerMatchUpId === view.targets.loserMatchUpId
-    )
+    if (op.op === 'setMatchUpResult' && op.matchUpId === id && (args.linkedExit || sameReceiver(view)))
       op.retainedExitPlanned = true;
   }
   if (prefix) ops.unshift(...prefix);
@@ -3795,6 +3801,11 @@ function manualLinePlan(args: PlanArgs, drawDefinition: DrawDefinition): Outcome
   };
 }
 
+function holdsByeCodes({ view, request }: PlanArgs) {
+  const match = indexed(view, request.matchUpId);
+  return !match || !!match.sideStatusCodes || !!match.matchUpStatusCode;
+}
+
 // A BYE or a line of a BYE dual has no result to clear. The route
 // already excludes scores with games. A schedule and a dual's own
 // side line-ups are independent of the result.
@@ -3807,7 +3818,7 @@ function clearByePlan(args: PlanArgs): OutcomePlan | undefined {
     request.matchUpFormat ||
     request.carries?.notes !== undefined ||
     request.statusReasons?.input.submitted ||
-    request.statusReasons?.input.clear ||
+    (request.statusReasons?.input.clear && holdsByeCodes(args)) ||
     flags.enableAutoCalc ||
     flags.disableAutoCalc !== undefined ||
     scheduleReason(args)

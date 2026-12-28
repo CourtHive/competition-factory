@@ -13,7 +13,12 @@ import {
   strandedPlayedLine,
 } from './plan/teamPlan';
 import { hasStaleDualScoredTime, hasStaleScoredTime } from '@Mutate/matchUps/matchUpStatus/reconcileScoredTimes';
-import { changedReceiptRefusal, closedFeederRefusal, unmigratedProvenanceRefusal } from './provenanceWrite';
+import {
+  changedReceiptRefusal,
+  closedFeederRefusal,
+  feederConflict,
+  unmigratedProvenanceRefusal,
+} from './provenanceWrite';
 import { priorExitArrivals } from './plan/directionOps';
 import { reservationSettleOps, withoutOwnSeatWrite } from './plan/reservationSettle';
 import { applyOwnedPlan, applyTemporalPhases, compileTemporalPhases } from './apply';
@@ -28,7 +33,14 @@ import {
 import { recordSettleEvent } from '@Mutate/matchUps/matchUpStatus/settleTelemetry';
 import { PREDICTED_CALL, predictSettleWork, type SettleSite } from './settleWork';
 import { unopposedAward } from './plan/withdrawal';
-import { APPLY_VALUES, CLEAR_SCORE, REMOVE_DIRECTED, indexed, bareResultRequest } from './plan/planShared';
+import {
+  APPLY_VALUES,
+  CLEAR_SCORE,
+  REMOVE_DIRECTED,
+  indexed,
+  bareResultRequest,
+  propagatesSingleExit,
+} from './plan/planShared';
 import { topLevelStructureId } from '@Mutate/notifications/drawNotifications';
 import { createWorkingView, type WorkingView } from './overlay';
 import { heldByEnteredResult, heldByWithdrawnAward } from './plan/heldByEnteredResult';
@@ -169,7 +181,8 @@ function planSubmitted(args: BuildViewArgs, view: OutcomeView, composing?: Pick<
   const effective = inherited ? { ...planned, matchUpStatus: plan.matchUpStatus } : planned;
   if (inherited) view = buildOutcomeView({ ...args, request: effective });
   const direction = route ? planDirection(effective, view, route) : undefined;
-  const conflict = conflictingArrival(args, view, route, effective, plan, direction);
+  const conflict =
+    conflictingArrival(args, view, route, effective, plan, direction) ?? linkedConflict(args, view, route, effective);
   if (conflict) return { refused: conflict };
   // Two exits converging in the next round must replace the standing single
   // exit. Check that receiver's stored keys before asking for any writes.
@@ -248,6 +261,83 @@ function planSubmitted(args: BuildViewArgs, view: OutcomeView, composing?: Pick<
   // Keep an exact phase program when available. Other native plans can use one
   // captured instant, just as they do inside an engine call.
   return { outcome, phases: phases && replayableEffectScope(args, phases) ? phases : undefined, route, refusedOnCopy };
+}
+
+function handBye(view: OutcomeView, match: HydratedMatchUp) {
+  if (match.matchUpStatus !== BYE) return false;
+  const structure = view.drawDefinition?.structures?.find((s) => s.structureId === match.structureId);
+  return structure && positionAssignmentsOf(structure)?.some((seat) => seat.bye && !seat.byeFromPropagation);
+}
+
+function closedArrival(view: OutcomeView, request: OutcomeRequest, receiver: HydratedMatchUp, next: HydratedMatchUp) {
+  const carrying = propagatesSingleExit(request);
+  if (carrying && handBye(view, receiver)) return receiver;
+  if (!handBye(view, next)) return;
+  if (carrying && receiver.sides?.some((s) => s.participantId)) return next;
+  const previous = view.existing.matchUpStatus;
+  if (
+    isDoubleExit(previous) &&
+    isDoubleExit(request.matchUpStatus) &&
+    request.matchUpStatus !== previous &&
+    Object.values(receiver.sideExitProvenance ?? {}).some((receipt) => isDoubleExit(receipt.previousMatchUpStatus))
+  )
+    return next;
+  return undefined;
+}
+
+// Two independently linked rounds can share a final. Check the two
+// existing receipts before either arrival can displace the other.
+function linkedConflict(
+  args: BuildViewArgs,
+  view: OutcomeView,
+  route: Route | undefined,
+  request: OutcomeRequest,
+): ResultType | undefined {
+  const { targets, existing } = view;
+  if (
+    args.force ||
+    view.isTeam ||
+    view.line ||
+    !targets.winnerLink ||
+    !args.matchUpsMap ||
+    targets.source.roundNumber !== 1
+  )
+    return;
+  const next = indexed(view, targets.winnerMatchUpId);
+  if (!next || next.roundNumber !== 1) return;
+  const receiver = indexed(view, targets.loserMatchUpId);
+  if (!receiver || receiver.winnerMatchUpId !== next.matchUpId) return;
+  const closed = closedArrival(view, request, receiver, next);
+  if (closed) return feederConflict(closed.matchUpId, args.matchUpsMap.drawMatchUps);
+  if (
+    !propagatesSingleExit(request) ||
+    !receiver.winningSide ||
+    !existing.winningSide ||
+    !isExit(existing.matchUpStatus)
+  )
+    return;
+  if (
+    route === APPLY_VALUES &&
+    request.matchUpStatus !== existing.matchUpStatus &&
+    !targets.loserMatchUpCarriesSourceExit
+  )
+    return toResult(blockedCorrection(request, { ...view, correctionKindBlockedBy: receiver.matchUpId }), args);
+  // An unfixed feed fills the first vacancy. When the exiting player
+  // arrived second, replaying its coded exit over the occupied first
+  // place is an existing placement conflict.
+  const losingSide = 3 - receiver.winningSide;
+  const exiting = receiver.sides?.find((side) => side.sideNumber === losingSide);
+  if (
+    route === 'winner' &&
+    existing.matchUpStatus === WALKOVER &&
+    exiting?.drawPosition &&
+    exiting.drawPosition === receiver.drawPositions?.[1] &&
+    receiver.sideStatusCodes?.[losingSide] &&
+    targets.loserMatchUpCarriesSourceExit &&
+    (request.winningSide !== existing.winningSide || request.matchUpStatus === DEFAULTED)
+  )
+    return feederConflict(receiver.matchUpId, args.matchUpsMap.drawMatchUps);
+  return undefined;
 }
 
 // The planner has already tried to establish a single placement. A
