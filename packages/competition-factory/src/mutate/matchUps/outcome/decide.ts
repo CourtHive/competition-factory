@@ -801,7 +801,11 @@ function writesLineAlone({ line }: OutcomeView, { matchUpId }: OutcomeRequest, o
 }
 
 function settleSites(args: BuildViewArgs, view: OutcomeView, working: WorkingView, ops: OutcomeOp[]): SettleSite[] {
-  if (writesLineAlone(view, args.request, ops)) return [];
+  return writesLineAlone(view, args.request, ops) ? [] : owedSites(args, view, working, ops);
+}
+
+/** What the draw owes on the view the call's ops leave, whoever left it owed. */
+function owedSites(args: BuildViewArgs, view: OutcomeView, working: WorkingView, ops: OutcomeOp[]): SettleSite[] {
   if (!args.drawDefinition || !view.inContextDrawMatchUps) return [];
   // AS WRITTEN: a whole-call recording is v1's own write, its settle passes run. What they left owed is what v1 leaves
   // owed on the stored record, for the next call's settle; the predicates have nothing to add to it
@@ -870,8 +874,9 @@ function settleFold(args: BuildViewArgs, view: OutcomeView, ops: OutcomeOp[]): S
     });
   const working = fresh();
   const { error } = working.apply(ops);
-  const first: SettleFold = error ? { error } : settledFold(args, view, working, ops, fresh);
-  const fold = first.error === undefined ? (withLeftovers(args, view, ops, first, fresh) ?? first) : first;
+  const alone = writesLineAlone(view, args.request, ops);
+  const first: SettleFold = error ? { error } : foldSettled(args, view, working, ops, fresh, alone);
+  const fold = first.error === undefined ? (withLeftovers(args, view, ops, first, fresh, alone) ?? first) : first;
   settleFolds.set(ops, fold);
   return fold;
 }
@@ -885,16 +890,35 @@ function withLeftovers(
   ops: OutcomeOp[],
   { sites }: { sites: SettleSite[] },
   fresh: () => WorkingView,
+  alone: boolean,
 ): SettleFold | undefined {
   const crowded = view.inContextDrawMatchUps?.some((matchUp) => (matchUp.drawPositions?.length ?? 0) > 2);
-  if (!args.drawDefinition || (!crowded && !sites.some((site) => LEFTOVERS.has(site)))) return;
+  // a line written alone reports no sites, and what another match still holds is cleaned with it all the same
+  if (!args.drawDefinition || (!crowded && !alone && !sites.some((site) => LEFTOVERS.has(site)))) return;
   const working = fresh();
   if (working.apply(ops).error) return;
   const left = [...(crowded ? provenPlaceOps(ops, working) : []), ...emptiedLineOps(args.drawDefinition, working)];
   if (!left.length || working.apply(left).error) return;
-  const fold = settledFold(args, view, working, [...ops, ...left], fresh);
+  const fold = foldSettled(args, view, working, [...ops, ...left], fresh, alone);
   // a rewritten program holds them already
   return fold.error === undefined && !fold.plan ? { ...fold, settled: [...left, ...fold.settled] } : fold;
+}
+
+/** A line written alone settles what the draw owes where that is one clean placement, and is not held up by the rest. */
+function foldSettled(
+  args: BuildViewArgs,
+  view: OutcomeView,
+  working: WorkingView,
+  ops: OutcomeOp[],
+  fresh: () => WorkingView,
+  alone: boolean,
+): SettleFold {
+  const fold = settledFold(args, view, working, ops, fresh);
+  if (!alone || fold.error !== undefined || !fold.sites.some((site) => site !== 'reconcileScoredTimes')) return fold;
+  // the attempt may have written on its view
+  const own = fresh();
+  const { error } = own.apply(ops);
+  return error ? { error } : { working: own, sites: [], settled: [] };
 }
 
 /**
@@ -909,7 +933,7 @@ function settledFold(
   ops: OutcomeOp[],
   fresh: () => WorkingView,
 ): SettleFold {
-  const sites = settleSites(args, view, working, ops);
+  const sites = owedSites(args, view, working, ops);
   const unsettled: SettleFold = { working, sites, settled: [] };
   const owed = sites.filter((site) => site !== 'reconcileScoredTimes');
   if (owed.length !== 1) return unsettled;
@@ -926,7 +950,7 @@ function settledFold(
     if (rewritten.apply(plan).error) return unsettled;
     const lineUps = settledLineUps(args, view, rewritten, plan);
     if (rewritten.apply(lineUps).error) return unsettled;
-    const after = settleSites(args, view, rewritten, [...plan, ...lineUps]);
+    const after = owedSites(args, view, rewritten, [...plan, ...lineUps]);
     return clean(after) ? { working: rewritten, sites: after, settled: lineUps, plan } : unsettled;
   }
   const advancePosition = reservation ? reservePendingSeat : advanceAfterBye;
@@ -938,7 +962,7 @@ function settledFold(
   const lineUps = settledLineUps(args, view, working, [...ops, ...settled]);
   if (working.apply(lineUps).error) return unsettled;
   const placed = [...settled, ...lineUps];
-  const after = settleSites(args, view, working, [...ops, ...placed]);
+  const after = owedSites(args, view, working, [...ops, ...placed]);
   return clean(after) ? { working, sites: after, settled: placed } : unsettled;
 }
 
