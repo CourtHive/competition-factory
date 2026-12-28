@@ -2282,9 +2282,9 @@ function beforeUnfinishedMatch(args: PlanArgs, planned?: OutcomePlan): OutcomePl
   const receivers = new Set([view.targets.winnerMatchUpId, view.targets.loserMatchUpId]);
   for (const id of receivers) {
     const target = indexed(view, id);
-    // A double exit can award the next match to the other player. Its winner,
-    // like a player advancing through a BYE, can be the one leaving a later match.
-    const award = double && target?.winningSide ? target.sideExitProvenance?.[3 - target.winningSide] : undefined;
+    // Removing an automatic award can take its winner out of a later
+    // match even when the original winner stays in place.
+    const award = target?.winningSide ? target.sideExitProvenance?.[3 - target.winningSide] : undefined;
     if (
       target &&
       (target.matchUpStatus === BYE ||
@@ -3383,9 +3383,24 @@ function retainsByeKey(view: OutcomeView, before: OutcomeView, op: Extract<Outco
   return seat?.byeFromPropagation && Object.hasOwn(seat, 'participantId');
 }
 
-// A new winner who splits both meeting exits reissues their onward
-// byes as fresh arrivals. None of these seats replaces the direct loser.
-function reissuesByes(before: OutcomeView, args: PlanArgs) {
+function reissuesByes(before: OutcomeView, args: PlanArgs, arrivals: OutcomeOp[]) {
+  // The same winner can now send a second exit against an existing one.
+  // Their meeting sends a new BYE down its own loser link.
+  if (
+    !before.isTeam &&
+    !before.line &&
+    before.existing.winningSide &&
+    before.existing.winningSide === args.write?.winningSide
+  ) {
+    return arrivals.some(
+      (op) =>
+        op.op === 'setMatchUpResult' &&
+        op.matchUpId === before.targets.loserMatchUpId &&
+        isDoubleExit(op.matchUpStatus),
+    );
+  }
+  // A new winner who splits both meeting exits also reissues their
+  // onward BYEs. None of these seats replaces the direct loser.
   return (
     args.route === 'winner' &&
     !before.isTeam &&
@@ -3428,7 +3443,7 @@ function firstResultProgram(
       // same explicit empty seat as the original two-way placement.
       if (
         op.op === 'assignBye' &&
-        !reissuesByes(before, args) &&
+        !reissuesByes(before, args, arrivals) &&
         (view.isTeam || args.route !== DOUBLE_EXIT || !retainsByeKey(view, before, op))
       )
         op.omitsParticipant = true;
