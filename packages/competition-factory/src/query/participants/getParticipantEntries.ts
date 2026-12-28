@@ -470,6 +470,10 @@ function processEvent({
         event: eventWithDerivedGoesTo(readEvent),
       })?.matchUps ?? [];
 
+    // this read hydrates its matchUps without the publish state: their notes are left out here
+    if (usePublishState)
+      for (const matchUp of eventMatchUps.flatMap((dual) => [dual, ...(dual.tieMatchUps ?? [])])) delete matchUp.notes;
+
     // a line is listed for its players once, with its dual, which gives it its team context; its own flattened copy
     // stands for it only when its dual is not among these matchUps
     const linesWithDual = new Set(eventMatchUps.flatMap((matchUp) => matchUp.tieMatchUps ?? []).map(getMatchUpId));

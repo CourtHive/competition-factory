@@ -299,6 +299,7 @@ export const GOVERNOR_METHOD_NAMES: Readonly<Record<string, readonly string[]>> 
     'resolveHomeParticipantId',
     'setDelegatedOutcome',
     'setMatchUpFormat',
+    'setMatchUpNotes',
     'setMatchUpStatus',
     'setOrderOfFinish',
     'setParticipantCheckInState',
