@@ -1,5 +1,5 @@
 import { validMatchUps } from '@Validators/validMatchUp';
-import { enteredFrom } from './plan/heldByEnteredResult';
+import { enteredFrom, enteredWhereCarried } from './plan/heldByEnteredResult';
 import { withDefaultCodes } from './plan/defaultCodes';
 
 import { processCompetitionMatchUp } from '@Mutate/drawDefinitions/competition/processCompetitionMatchUp';
@@ -203,7 +203,9 @@ function planSubmitted(args: BuildViewArgs, view: OutcomeView, composing?: Pick<
             changedReceiptRefusal(args, view, direction, plan) ??
             heldTeamMatchRefusal(args, view) ??
             damagedArrival(view, effective, route, direction) ??
-            crowdedArrival(dual ?? { view, route, direction, request: effective });
+            crowdedArrival(dual ?? { view, route, direction, request: effective }) ??
+            refusedDual(dual) ??
+            refusedCarry(args, effective, view);
           if (refusedBeforeRecording) return;
           return args.writeOnCopy && recordWholeCall(args, (refusal) => (refusedOnCopy = refusal));
         },
@@ -809,6 +811,20 @@ function lineRefusal(request: OutcomeRequest, view: OutcomeView, route?: Route, 
     if (refusal?.error === RESULTS_DOWNSTREAM) return refusal;
   }
   return route === 'winner' && !lineValidToScore(view, request) ? refuse(33, MISSING_ASSIGNMENTS) : undefined;
+}
+
+/** A walkover is not carried over a result entered for the team it was given against. */
+function refusedCarry(args: BuildViewArgs, request: OutcomeRequest, view: OutcomeView): ResultType | undefined {
+  const blocker = enteredWhereCarried(request, view);
+  return blocker
+    ? toResult(blockedCorrection(request, { ...view, correctionKindBlockedBy: blocker }), args)
+    : undefined;
+}
+
+/** A line that decides its match is refused, as the match's own result is, where a place its teams go to is taken. */
+function refusedDual(dual?: DualCall): ResultType | undefined {
+  const taken = dual?.request.winningSide ? dual.view.heldSeat : undefined;
+  return taken && { error: taken.error, context: taken.context };
 }
 
 /**

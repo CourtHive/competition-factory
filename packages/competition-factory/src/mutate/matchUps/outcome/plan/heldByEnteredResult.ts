@@ -87,6 +87,22 @@ export function heldByWithdrawnAward(request: OutcomeRequest, view: OutcomeView)
   return enteredFrom(view, indexed(view, match.winnerMatchUpId));
 }
 
+/** A match of two teams on the loser's way, past any BYE, whose entered result an exit entered here would replace. */
+export function enteredWhereCarried(request: OutcomeRequest, view: OutcomeView): string | undefined {
+  if (!view.isTeam || !propagatesSingleExit(request)) return undefined;
+  const seen = new Set<string>();
+  let target = indexed(view, view.targets.loserMatchUpId);
+  while (target?.matchUpStatus === BYE && !seen.has(target.matchUpId)) {
+    seen.add(target.matchUpId);
+    target = indexed(view, target.winnerMatchUpId);
+  }
+  const loser = request.winningSide && view.targets.sideParticipantIds[request.winningSide === 1 ? 2 : 1];
+  const teams = target?.sides?.flatMap((side) => side.participantId ?? []) ?? [];
+  return target && loser && teams.length === 2 && teams.includes(loser) && entered(target)
+    ? target.matchUpId
+    : undefined;
+}
+
 /** The match of two teams, with a line one of them has won, that an exit would now decide over it. */
 function carriedOverPlayedLine({ matchUpId }: OutcomeRequest, view: OutcomeView, after: MatchUp[]) {
   const exits = new Set(after.flatMap((m) => (isAnyExit(m.matchUpStatus) ? [m.matchUpId] : [])));
