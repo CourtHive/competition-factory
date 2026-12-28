@@ -64,3 +64,40 @@ it('a line played where two carried walkovers met takes back the award they had 
   expect(next().sideExitProvenance).toBeUndefined();
   expect(next().sides.map((side: any) => side.participantId)).toContain(participantId);
 });
+
+it.each([
+  ['with a reason', { sideStatusCodes: { 1: 'W1' } }],
+  ['without one', {}],
+])('lines won by the team a walkover %s was carried for take its opponent back', (_label, reason) => {
+  const singles = { collectionName: 'Singles', matchUpType: 'SINGLES', matchUpCount: 3, matchUpValue: 1 };
+  const tieFormat = { collectionDefinitions: [{ ...singles, collectionId: 'singles' }], winCriteria: { valueGoal: 2 } };
+  const drawProfile: any = { drawType: DOUBLE_ELIMINATION, eventType: TEAM, drawSize: 8, tieFormat, drawId };
+  mocksEngine.generateTournamentRecord({ drawProfiles: [drawProfile], nonRandom: 1, setState: true });
+  const scoring = { [POLICY_TYPE_SCORING]: { requireParticipantsForScoring: false } };
+  tournamentEngine.attachPolicies({ policyDefinitions: scoring });
+  const enter = (matchUpId: string, outcome: any, propagateExitStatus?: boolean) =>
+    expect(
+      tournamentEngine.setMatchUpStatus({ propagateExitStatus, matchUpId, outcome, drawId }).error,
+    ).toBeUndefined();
+
+  enter(at('Main', 1, 4).matchUpId, { winningSide: 1 });
+  enter(at('Main', 1, 3).matchUpId, { matchUpStatus: WALKOVER, winningSide: 2, ...reason }, true);
+  const position = [1, 2].find((roundPosition) => at('Backdraw', 1, roundPosition).matchUpStatus === WALKOVER);
+  const met = () => at('Backdraw', 1, position as number);
+  const lost = met().winningSide;
+  // the lines are won by the team the walkover was given against, while the next match of the main draw has begun
+  const winningSide = 3 - lost;
+  const { participantId } = met().sides[winningSide - 1];
+  enter(met().tieMatchUps[0].matchUpId, { winningSide });
+  enter(at('Main', 2, 2).tieMatchUps[2].matchUpId, { winningSide: 2 });
+
+  const recorded = vi.spyOn(recording, 'recordWholeCall');
+  enter(met().tieMatchUps[2].matchUpId, { winningSide }, true);
+  expect(recorded).not.toHaveBeenCalled();
+  expect(met().winningSide).toEqual(winningSide);
+  expect(met().sideStatusCodes).toBeUndefined();
+  const teams = at('Backdraw', 2, 1)
+    .sides.concat(at('Backdraw', 2, 2).sides)
+    .map((side: any) => side.participantId);
+  expect(teams.filter(Boolean)).toEqual([participantId]);
+});

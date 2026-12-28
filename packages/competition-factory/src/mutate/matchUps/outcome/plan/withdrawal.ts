@@ -95,6 +95,19 @@ export function reopensPlay({ route, request, view, write }: PlanArgs) {
   );
 }
 
+/** The match holds reasons for no side but the one an exit was carried to from `source`. They leave with that exit. */
+function reasonsCameWith(
+  source: HydratedMatchUp,
+  { sideExitProvenance, sideStatusCodes, matchUpStatusCode }: HydratedMatchUp,
+) {
+  const sides = Object.keys(sideStatusCodes ?? {});
+  return (
+    !matchUpStatusCode &&
+    sides.length > 0 &&
+    sides.every((side) => sideExitProvenance?.[Number(side)]?.sourceMatchUpId === source.matchUpId)
+  );
+}
+
 const unplayed = (m: HydratedMatchUp, replacingReasons = false) =>
   scoreless(m) && (replacingReasons || !holdsReasons(m)) && !m.collectionId;
 
@@ -325,7 +338,9 @@ function followClaim(state: Withdrawal, feed: Branch) {
   }
   if (previous) return true;
   // Replacing the automatic result also drops its stale reasons on stamp.
-  const open = state.linkedRepeat ? scoreless(match) && !match.collectionId : unplayed(match);
+  const open = state.linkedRepeat
+    ? scoreless(match) && !match.collectionId
+    : unplayed(match, reasonsCameWith(from, match));
   const paired =
     state.clearing &&
     !linked &&
