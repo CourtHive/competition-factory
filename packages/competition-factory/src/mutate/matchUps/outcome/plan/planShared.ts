@@ -74,7 +74,7 @@ export const LOCAL_STATUSES = new Set<string | undefined>([
  * `apply-values`, it is written where the matchUp stands and sends nobody on
  */
 export const entersDrawnResult = (view: OutcomeView, route?: Route, write?: MatchUpWrite): boolean =>
-  route === APPLY_VALUES &&
+  (route === APPLY_VALUES || route === 'team-round-robin') &&
   write?.matchUpStatus === COMPLETED &&
   !write.winningSide &&
   !view.existing.winningSide &&

@@ -120,6 +120,8 @@ export function teamReason({
   const rewriting = route === APPLY_VALUES || route === 'only-score' || isDoubleExit(request.matchUpStatus);
   if (!removing && !undeciding && !drawn && route !== 'winner' && !rewriting) return 'team';
   if (line.dualRewrite.scoreReported || !line.projectedScore) return 'team';
+  // the double exit it already holds, entered again
+  if (route === 'noop' && isDoubleExit(view.existing.matchUpStatus)) return undefined;
   // a line given a winner whose own sides do not both hold a participant (no line-up assigned): v1 refuses it before
   // its first write (`directParticipants` → `attemptToModifyScore`'s `validToScore`, MISSING_ASSIGNMENTS)
   if (route === 'winner' && !lineValidToScore(view, request)) return 'team';

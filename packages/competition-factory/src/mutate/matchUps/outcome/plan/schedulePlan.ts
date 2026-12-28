@@ -30,17 +30,8 @@ export function notesReason(request: OutcomeRequest, view: OutcomeView, route?: 
   return !NOTED_ROUTES.has(route);
 }
 
-const PLANNED_SCHEDULE = new Set(['scheduledDate', 'scheduledTime', 'courtId', 'venueId', 'courtOrder', 'timeOrder']);
-
-// Start, stop, resume and end are stored as time items. Apply them
-// together with the schedule before the result receives its scored time.
-const PLAY_TIMES = new Set(['startTime', 'stopTime', 'resumeTime', 'endTime']);
 export function scheduleReason(args: PlanArgs): boolean {
-  const schedule = args.request.carries?.schedule;
-  if (!schedule) return false;
-  const timing = !args.view.isTeam && !args.view.line && args.route === 'winner';
-  if (Object.keys(schedule).some((key) => !PLANNED_SCHEDULE.has(key) && !(timing && PLAY_TIMES.has(key)))) return true;
-  return !scheduledFor(args);
+  return !!args.request.carries?.schedule && !scheduledFor(args);
 }
 
 /** the schedule the plan writes, once per request: the reason and the ops both read it */
@@ -68,11 +59,10 @@ function scheduledFor({ tournamentRecord, drawDefinition, request, view }: PlanA
       const result = addMatchUpScheduleItems({ ...args, drawDefinition: scratch });
       const target = dual ? copy.tieMatchUps?.find((line) => line.matchUpId === matchUpId) : copy;
       if (!result.error && target) {
-        const timed = Object.keys(schedule).some((key) => PLAY_TIMES.has(key));
-        written = {
-          schedule: target.schedule ?? {},
-          ...(timed && target.timeItems ? { timeItems: target.timeItems } : {}),
-        };
+        // play times and court allocations are stored as time items, beside the schedule
+        const held = dual ? stored.tieMatchUps?.find((line) => line.matchUpId === matchUpId) : stored;
+        const timed = target.timeItems?.length !== held?.timeItems?.length;
+        written = { schedule: target.schedule ?? {}, ...(timed && { timeItems: target.timeItems }) };
       }
     }
   }
