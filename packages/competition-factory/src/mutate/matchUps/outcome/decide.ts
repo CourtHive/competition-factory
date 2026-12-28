@@ -1,5 +1,5 @@
 import { validMatchUps } from '@Validators/validMatchUp';
-import { enteredFrom } from './plan/heldByEnteredResult';
+import { enteredFrom, enteredWhereCarried } from './plan/heldByEnteredResult';
 import { withDefaultCodes } from './plan/defaultCodes';
 
 import { processCompetitionMatchUp } from '@Mutate/drawDefinitions/competition/processCompetitionMatchUp';
@@ -54,7 +54,15 @@ import {
   DRAW_POSITION_ASSIGNED,
   INVALID_MATCHUP,
 } from '@Constants/errorConditionConstants';
-import { BYE, COMPLETED, DEFAULTED, IN_PROGRESS, TO_BE_PLAYED, WALKOVER } from '@Constants/matchUpStatusConstants';
+import {
+  BYE,
+  COMPLETED,
+  DEAD_RUBBER,
+  DEFAULTED,
+  IN_PROGRESS,
+  TO_BE_PLAYED,
+  WALKOVER,
+} from '@Constants/matchUpStatusConstants';
 import { SINGLES } from '@Constants/matchUpTypes';
 import type { DrawDefinition, Structure } from '@Types/tournamentTypes';
 import type { ResultType } from '@Types/factoryTypes';
@@ -195,7 +203,9 @@ function planSubmitted(args: BuildViewArgs, view: OutcomeView, composing?: Pick<
             changedReceiptRefusal(args, view, direction, plan) ??
             heldTeamMatchRefusal(args, view) ??
             damagedArrival(view, effective, route, direction) ??
-            crowdedArrival(dual ?? { view, route, direction, request: effective });
+            crowdedArrival(dual ?? { view, route, direction, request: effective }) ??
+            refusedDual(dual) ??
+            refusedCarry(args, effective, view);
           if (refusedBeforeRecording) return;
           return args.writeOnCopy && recordWholeCall(args, (refusal) => (refusedOnCopy = refusal));
         },
@@ -290,7 +300,9 @@ function crowdedArrival({
   direction,
   request,
 }: Pick<DualCall, 'view' | 'route' | 'direction' | 'request'>) {
-  if ((route !== 'winner' && route !== DOUBLE_EXIT_ROUTE) || view.draw.luckyBased) return undefined;
+  const wonByBye = byeThatWon(view, request);
+  if (view.draw.luckyBased) return wonByBye;
+  if (route !== 'winner' && route !== DOUBLE_EXIT_ROUTE) return undefined;
   const places = (matchUp?: HydratedMatchUp) => matchUp?.drawPositions?.filter(Boolean) ?? [];
   const matchUps = view.inContextDrawMatchUps ?? [];
   const next = indexed(view, view.targets.winnerMatchUpId);
@@ -299,7 +311,73 @@ function crowdedArrival({
   if (next && other?.structureId === next.structureId && taken.length > 1) return { error: DRAW_POSITION_ASSIGNED };
   const { loserStructureId } = view.targets;
   const overfull = (m: HydratedMatchUp) => m.structureId === loserStructureId && places(m).length > 2;
-  return loserStructureId && direction?.loser && matchUps.some(overfull) ? { error: INVALID_MATCHUP } : undefined;
+  return loserStructureId && direction?.loser && matchUps.some(overfull) ? { error: INVALID_MATCHUP } : wonByBye;
+}
+
+/**
+ * An older line result could decide a match that holds a BYE. While one stands beside a double exit, which player goes
+ * on is not known, and the double exit keeps its kind until it is cleared.
+ */
+function byeThatWon(view: OutcomeView, { matchUpId, matchUpStatus }: OutcomeRequest): ResultType | undefined {
+  if (!isDoubleExit(matchUpStatus) || !isDoubleExit(view.existing.matchUpStatus)) return undefined;
+  const [won] = byesThatWon(view, matchUpId);
+  return won && { error: INVALID_MATCHUP, info: `matchUp ${won.matchUpId} holds a BYE and a winner: clear it first.` };
+}
+
+/** The matches of the call's own round that hold a BYE and a winner. */
+function byesThatWon(view: OutcomeView, matchUpId?: string): HydratedMatchUp[] {
+  const own = indexed(view, matchUpId);
+  return (view.inContextDrawMatchUps ?? []).filter(
+    (m) =>
+      m.structureId === own?.structureId &&
+      m.roundNumber === own?.roundNumber &&
+      m.winningSide &&
+      m.sides?.some((side) => side.bye),
+  );
+}
+
+/**
+ * Such a draw can always be cleared. The match is the BYE again, the BYE stands in no later match, and the clear is
+ * planned on the draw that leaves.
+ */
+function clearWhereByeWon(args: BuildViewArgs, view: OutcomeView): ReturnType<typeof planCall> | undefined {
+  const { request } = args;
+  if (request.winningSide || request.matchUpStatus !== TO_BE_PLAYED || view.line) return undefined;
+  const ops: OutcomeOp[] = byesThatWon(view, request.matchUpId).flatMap((won) => [
+    { op: 'setMatchUpBye' as const, matchUpId: won.matchUpId },
+    { op: 'stampUpdatedAt' as const, entity: 'matchUp' as const, id: won.matchUpId },
+    ...withoutByeBeyond(view, won),
+  ]);
+  if (!ops.length) return undefined;
+  const cleared = planStep(args, view)?.(ops, request);
+  if (!cleared?.ops) return undefined;
+  return {
+    outcome: { ops: [...ops, ...cleared.ops], shape: cleared.shape },
+    route: chooseRoute(request, view),
+    refusedOnCopy: undefined,
+    phases: undefined,
+  };
+}
+
+function withoutByeBeyond(view: OutcomeView, won: HydratedMatchUp): OutcomeOp[] {
+  const position = won.sides?.find((side) => side.bye)?.drawPosition;
+  const ops: OutcomeOp[] = [];
+  const seen = new Set<string>();
+  let next = indexed(view, won.winnerMatchUpId);
+  while (position && next && next.structureId === won.structureId && !seen.has(next.matchUpId)) {
+    const { matchUpId, drawPositions } = next;
+    seen.add(matchUpId);
+    if (drawPositions?.includes(position)) {
+      const left = drawPositions.filter((other) => other && other !== position);
+      if (next.matchUpStatus === BYE) ops.push({ op: 'clearMatchUpBye', matchUpId, drawPosition: position });
+      ops.push(
+        { op: 'setMatchUpDrawPositions', matchUpId, drawPositions: left },
+        { op: 'stampUpdatedAt', entity: 'matchUp', id: matchUpId },
+      );
+    }
+    next = indexed(view, next.winnerMatchUpId);
+  }
+  return ops;
 }
 
 function conflictingArrival(
@@ -313,10 +391,35 @@ function conflictingArrival(
   if (route === 'swap' && plan) {
     const blocker = heldByWithdrawnAward({ ...effective, matchUpStatus: plan.matchUpStatus }, view);
     if (blocker) return toResult(heldTeams(effective, view, blocker), args);
+    const decider = playedDecider(view);
+    if (decider)
+      return toResult({ ...heldTeams(effective, view, decider.matchUpId), info: resultToSave(args, decider) }, args);
   }
   if (route === 'winner' && duplicateLoss(view, direction?.loser))
     return { error: EXISTING_PARTICIPANT_DRAW_POSITION_ASSIGNMENT };
   return carriedFeederRefusal(effective, view, route, direction?.loser);
+}
+
+/**
+ * Both players of a final can meet once more, and whether they do follows from who won it. A result entered there was
+ * played, or meant to be. A corrected final takes it out of the draw, so it is cleared first, by whoever can save it.
+ */
+function playedDecider({ targets, inContextDrawMatchUps }: OutcomeView): HydratedMatchUp | undefined {
+  if (!targets.winnerMatchUpId || targets.winnerMatchUpId !== targets.loserMatchUpId) return undefined;
+  const decider = inContextDrawMatchUps?.find((matchUp) => matchUp.matchUpId === targets.winnerMatchUpId);
+  const open = [TO_BE_PLAYED, BYE, DEAD_RUBBER].includes(decider?.matchUpStatus ?? TO_BE_PLAYED);
+  const carried = Object.values(decider?.sideExitProvenance ?? {}).some(Boolean);
+  return open || carried ? undefined : decider;
+}
+
+function resultToSave({ tournamentRecord }: BuildViewArgs, matchUp: HydratedMatchUp): string {
+  const { matchUpStatus, score, sides, winningSide } = matchUp;
+  const participantId = sides?.find((side) => side.sideNumber === winningSide)?.participantId;
+  const winner = tournamentRecord?.participants?.find((participant) => participant.participantId === participantId);
+  const points = winningSide === 2 ? score?.scoreStringSide2 : score?.scoreStringSide1;
+  const result = [matchUpStatus === COMPLETED ? undefined : matchUpStatus, points].filter(Boolean).join(' ');
+  const won = winner?.participantName ? `, won by ${winner.participantName}` : '';
+  return `The match these participants played next has a result: ${result || matchUpStatus}${won}. Note it if you want to keep it, then clear it first.`;
 }
 
 // A contradictory position change can leave the replacement loser
@@ -553,7 +656,9 @@ export function decideOutcomeV2(args: BuildViewArgs): {
     view = buildOutcomeView(args);
   }
   const refusal: Refusal | undefined = refuseOutcome(args.request, view);
-  const replacement = refusal?.row === 22 ? replacePastBye(args, view) : undefined;
+  let replacement: ReturnType<typeof planCall> | undefined;
+  if (refusal?.row === 22) replacement = replacePastBye(args, view);
+  else if (!refusal) replacement = clearWhereByeWon(args, view);
   if (refusal && !replacement) return { refused: toResult(refusal, args) };
   // a call whose complete plan is a shape v2 owns is written by v2, and v1 is not asked (fail-closed)
   const decision = replacement ?? planCall(args, view);
@@ -706,6 +811,20 @@ function lineRefusal(request: OutcomeRequest, view: OutcomeView, route?: Route, 
     if (refusal?.error === RESULTS_DOWNSTREAM) return refusal;
   }
   return route === 'winner' && !lineValidToScore(view, request) ? refuse(33, MISSING_ASSIGNMENTS) : undefined;
+}
+
+/** A walkover is not carried over a result entered for the team it was given against. */
+function refusedCarry(args: BuildViewArgs, request: OutcomeRequest, view: OutcomeView): ResultType | undefined {
+  const blocker = enteredWhereCarried(request, view);
+  return blocker
+    ? toResult(blockedCorrection(request, { ...view, correctionKindBlockedBy: blocker }), args)
+    : undefined;
+}
+
+/** A line that decides its match is refused, as the match's own result is, where a place its teams go to is taken. */
+function refusedDual(dual?: DualCall): ResultType | undefined {
+  const taken = dual?.request.winningSide ? dual.view.heldSeat : undefined;
+  return taken && { error: taken.error, context: taken.context };
 }
 
 /**

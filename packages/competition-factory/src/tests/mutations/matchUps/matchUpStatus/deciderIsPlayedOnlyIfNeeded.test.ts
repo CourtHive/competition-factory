@@ -20,8 +20,8 @@ import {
  * The rule: *"set it to a DEAD_RUBBER when it is unnecessary so that clients don't see
  * TO_BE_PLAYED matchUps; changing the winningSide of the final can clear the DEAD_RUBBER if the
  * decider becomes necessary. If someone wanted to clear the DEAD_RUBBER and play the decider 'just
- * for fun', there's no reason to prevent that."* And of a decider played before its final changed:
- * *"it should be destroyed."*
+ * for fun', there's no reason to prevent that."* A decider that was played before its final changed is
+ * cleared first: its result is information, and whoever corrects the final can save it.
  *
  * Each clause is its own test, because each can fail alone. DOUBLE_ELIMINATION 8/8, `nonRandom: 7001`:
  * the Main final is `Main|4|1`, side 1 the undefeated finalist and side 2 the Backdraw champion.
@@ -139,14 +139,19 @@ it('becomes a DEAD_RUBBER when the final is changed and the decider stops being 
   expect(occupants(decider())).toEqual([undefeatedId, championId]);
 });
 
-it('destroys a decider result when the final it followed from is changed', () => {
+it('asks for a decider result to be cleared before the final it followed from is changed', () => {
   playToFinal(2);
   score(decider(), { score: STRAIGHT_SETS, matchUpStatus: COMPLETED, winningSide: 1 });
-  // CONTROL: there is a result to destroy
   expect(decider().winningSide).toEqual(1);
   expect(decider().score?.sets?.length).toEqual(2);
   expect(decider().schedule?.scoredTime).toBeDefined();
 
+  const change = { matchUpId: final().matchUpId, outcome: { winningSide: 1 }, drawId: DRAW_ID };
+  const refused: any = tournamentEngine.setMatchUpStatus({ ...change, allowChangePropagation: true });
+  expect(refused.error?.code).toEqual('ERR_UNCHANGED_CANNOT_CHANGE_WINNING_SIDE');
+  expect(decider().winningSide).toEqual(1);
+
+  score(decider(), { matchUpStatus: TO_BE_PLAYED, winningSide: undefined });
   score(final(), { winningSide: 1 }, { allowChangePropagation: true });
 
   expect(decider().matchUpStatus).toEqual(DEAD_RUBBER);

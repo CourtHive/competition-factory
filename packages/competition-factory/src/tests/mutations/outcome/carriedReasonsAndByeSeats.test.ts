@@ -5,7 +5,6 @@ import * as recording from '@Mutate/matchUps/outcome/plan/recordedCall';
 import { afterEach, expect, it, vi } from 'vitest';
 import mocks from '@Assemblies/engines/mock';
 import engine from '@Engines/syncEngine';
-import { isDoubleExit } from '@Validators/isExit';
 import { setClock } from '@Tools/clock';
 import { draw, drawId, frozenInstant, snapshot, stored } from './clearRecord';
 
@@ -67,16 +66,6 @@ function start(
   return { find, play, restart };
 }
 
-/** the record without the reasons on what a double exit produced, which sent nobody on */
-function withoutProducedReasons(record: ReturnType<typeof snapshot>['record']) {
-  const copy = structuredClone(record);
-  for (const structure of copy.events?.[0].drawDefinitions?.[0].structures ?? [])
-    for (const m of matchUpsOf(structure) ?? [])
-      if (Object.values(m.sideExitProvenance ?? {}).some((exit) => isDoubleExit(exit.previousMatchUpStatus)))
-        delete m.sideStatusCodes;
-  return copy;
-}
-
 function watch() {
   const changes = new Set<string>();
   let announced = false;
@@ -129,8 +118,7 @@ for (const eventType of [SINGLES, DOUBLES] as const) {
     const delivered = watch();
     expect(play(right, walk)).toStrictEqual(answer);
     delivered(right.matchUpId, meeting);
-    // the player who waited beyond the BYE left their reason with the exit that stands there now
-    expect(withoutProducedReasons(snapshot().record)).toStrictEqual(withoutProducedReasons(standing));
+    expect(snapshot().record).toStrictEqual(standing);
   });
 
   it(`${eventType} carries the reason past a BYE after a double default in the other semifinal`, () => {

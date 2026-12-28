@@ -1,3 +1,4 @@
+import { noScoreSubmitted } from '../noScoreSubmitted';
 import { carriedExitStatus } from '@Helpers/drawTopology/sideExitProvenance';
 import { isAnyExit, isDoubleExit, isExit } from '@Validators/isExit';
 import { indexed } from './planShared';
@@ -35,7 +36,17 @@ export function withReasons(request: OutcomeRequest, view: OutcomeView, ops: Out
 
   // the same result entered again writes nothing but its reasons
   const source = indexed(view, matchUpId);
-  if (!source || request.matchUpStatus !== source.matchUpStatus || request.score || request.matchUpFormat) return;
+  if (!source || request.matchUpStatus !== source.matchUpStatus || request.matchUpFormat) return;
+  // An empty score beside an unscored exit still leaves just its reasons to write.
+  if (
+    request.score &&
+    (view.isTeam ||
+      view.line ||
+      view.existing.scoreHasValue ||
+      !isAnyExit(request.matchUpStatus) ||
+      !noScoreSubmitted(request.score))
+  )
+    return;
   if ((request.winningSide ?? undefined) !== source.winningSide) return;
   return [asItStands(source, { statusReasons }), stamp(source), ...ops];
 }
@@ -121,10 +132,11 @@ function carriedReasons(matchUp: HydratedMatchUp, before: HydratedMatchUp | unde
     // A default or walkover entered for a waiting player is its own
     // source, even when the other side later exits as well.
     if (receipt?.sourceMatchUpId === matchUp.matchUpId) reason = matchUp.sideStatusCodes?.[side];
-    else if (carriedExitStatus(receipt))
-      reason = isDoubleExit(receipt?.previousMatchUpStatus)
-        ? producedReason(before, side, receipt?.sourceMatchUpId)
-        : reasonAtSource(view, receipt);
+    else if (carriedExitStatus(receipt)) {
+      // A double exit sends no player on to carry a previous reason.
+      if (!isDoubleExit(receipt?.previousMatchUpStatus)) reason = reasonAtSource(view, receipt);
+      else if (view.isTeam || view.line) reason = producedReason(before, side, receipt?.sourceMatchUpId);
+    }
     // a reason entered on the match itself, for an exit nothing carried there
     else if (!receipt && !before?.sideExitProvenance?.[side]) reason = matchUp.sideStatusCodes?.[side];
     if (reason) reasons[side] = reason;

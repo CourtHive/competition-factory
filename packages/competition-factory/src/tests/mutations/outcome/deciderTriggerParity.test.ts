@@ -53,7 +53,7 @@ afterEach(() => {
   setClock();
 });
 
-function prepare(finalWinner: number, playDecider = false) {
+function prepare(finalWinner: number) {
   setSubscriptions({ subscriptions: {} });
   setClock('2026-11-08T10:00:00.000Z');
   mocksEngine.generateTournamentRecord({
@@ -77,15 +77,6 @@ function prepare(finalWinner: number, playDecider = false) {
   const decider = all().find((m) => m.structureName === 'Decider');
   expect(final.winningSide).toBe(finalWinner);
   expect(decider.matchUpStatus).toBe(finalWinner === 1 ? DEAD_RUBBER : TO_BE_PLAYED);
-  if (playDecider) {
-    expect(
-      tournamentEngine.setMatchUpStatus({
-        drawId: 'd',
-        matchUpId: decider.matchUpId,
-        outcome: { winningSide: 1, matchUpStatus: COMPLETED, score },
-      }).success,
-    ).toBe(true);
-  }
   return { record: structuredClone(tournamentEngine.getTournament().tournamentRecord), final, decider };
 }
 
@@ -138,15 +129,15 @@ for (const action of ['clear-unneeded', 'play-needed']) {
   });
 }
 
-for (const action of ['enable-needed', 'disable-unneeded', 'destroy-played']) {
+for (const action of ['enable-needed', 'disable-unneeded']) {
   it(`retains actual decider work: ${action}`, () => {
-    const prepared = prepare(action === 'enable-needed' ? 1 : 2, action === 'destroy-played');
+    const prepared = prepare(action === 'enable-needed' ? 1 : 2);
     const outcome = { winningSide: action === 'enable-needed' ? 2 : 1 };
     const reference = replay(prepared.record, prepared.final.matchUpId, outcome);
     expect(reference.result.success).toBe(true);
     const recorder = vi.spyOn(recording, 'recordWholeCall');
     expect(replay(prepared.record, prepared.final.matchUpId, outcome)).toEqual({ ...reference, writes: 0 });
-    if (action !== 'destroy-played') expect(recorder).not.toHaveBeenCalled();
+    expect(recorder).not.toHaveBeenCalled();
     expect(replay(prepared.record, prepared.final.matchUpId, outcome)).toEqual(reference);
     const stored = JSON.parse(reference.record)
       .events[0].drawDefinitions[0].structures.flatMap((s: any) => s.matchUps ?? [])

@@ -253,7 +253,7 @@ function reservationBesideExit(
   seat: ReservationSeat,
   original: OutcomeView,
 ): OutcomeOp[] | undefined {
-  if (original.line || original.isTeam || !original.targets.swap) return;
+  if (original.line || original.isTeam || (!original.targets.swap && seat.expected !== 'OPEN')) return;
   const { targetStructureId: structureId, targetDrawPosition: position, targetMatchUpId: matchUpId } = seat;
   const view = {
     ...original,
@@ -299,7 +299,9 @@ function reservationBesideExit(
     carriedExitStatus(copy) !== status ||
     copy.previousMatchUpStatus !== donor.matchUpStatus ||
     next.matchUpStatus !== status ||
-    positionsOf(next).length ||
+    positionsOf(next).length > 1 ||
+    positionsOf(next).includes(position) ||
+    next.sides?.some((s) => s.participantId || s.qualifier) ||
     next.score ||
     next.loserMatchUpId
   )
@@ -308,7 +310,12 @@ function reservationBesideExit(
     { op: 'withdrawBye', structureId, drawPosition: position },
     { op: 'clearMatchUpBye', matchUpId, drawPosition: position, rederived: { matchUpStatus: status } },
     { op: 'stampUpdatedAt', entity: 'matchUp', id: matchUpId },
-    { op: 'setMatchUpDrawPositions', matchUpId: next.matchUpId, drawPositions: [position], clearsPendingExit: true },
+    {
+      op: 'setMatchUpDrawPositions',
+      matchUpId: next.matchUpId,
+      drawPositions: [...positionsOf(next), position].sort((a, b) => a - b),
+      clearsPendingExit: true,
+    },
     { op: 'stampUpdatedAt', entity: 'matchUp', id: next.matchUpId },
     { op: 'stampUpdatedAt', entity: 'structure', id: structureId },
     { op: 'stampUpdatedAt', entity: 'drawDefinition', id: working.drawDefinition.drawId },
