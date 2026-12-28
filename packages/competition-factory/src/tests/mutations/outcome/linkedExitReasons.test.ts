@@ -326,6 +326,27 @@ it.each([DOUBLES, TEAM] as const)('%s cannot score a final once the award that s
   }
 });
 
+it('a relabel underneath an entered final leaves a carried default, which can only be changed at its source', () => {
+  const start = open(SINGLES);
+  const fromDefault = () => {
+    const result = refused(award, { matchUpStatus: WALKOVER, winningSide: 2 }, CANNOT_CHANGE_OUTCOME);
+    expect(result).toStrictEqual({ matchUpStatus: DEFAULTED });
+    expect(match(award).matchUpStatus).toBe(DEFAULTED);
+    expect(match(award).sideStatusCodes).toStrictEqual({ 1: 'DM' });
+    return decisions();
+  };
+  enter(first, walkover);
+  enter(other, retiredOne);
+  enter(final, walkover);
+  enter(first, defaultTwo, true, { allowChangePropagation: true, propagateExitStatus: undefined });
+  const changed = fromDefault();
+  engine.setState(structuredClone(start), false);
+  enter(first, defaultTwo);
+  enter(other, retiredOne);
+  enter(final, walkover);
+  expect(fromDefault()).toStrictEqual(changed);
+});
+
 it('a loser already beside a hand bye keeps that place when the other winner arrives', () => {
   open(DOUBLES);
   const policyDefinitions = { progression: { doubleExitPropagateBye: false } };

@@ -1,7 +1,7 @@
 import { unearnedLinkedSeats, linkedRoundFeeds, type LinkedRoundFeed as Feed } from '@Query/matchUps/exitReceiptSides';
 import { positionAssignmentsOf } from '@Helpers/drawTopology/structureMembers';
 import { isRecordedHere } from '@Helpers/drawTopology/sideExitProvenance';
-import { APPLY_VALUES, indexed, propagatesSingleExit, scoreless } from './planShared';
+import { indexed, propagatesSingleExit, scoreless } from './planShared';
 import { resolveReceiver, type Claim } from './placementClaims';
 import { isDoubleExit } from '@Validators/isExit';
 import { chooseRoute } from '../route';
@@ -362,10 +362,6 @@ function settle(args: PlanArgs, match: HydratedMatchUp, changes: Map<string, Adv
   // receipt after placing both sides, just as on a first arrival.
   if (match.matchUpStatusCode || (match.sideStatusCodes && !match.sideExitProvenance) || !scoreless(match))
     return false;
-  if (args.route === APPLY_VALUES && match.winningSide && match.sideStatusCodes) {
-    const beyond = indexed(view, match.winnerMatchUpId);
-    if (beyond?.winningSide && (!beyond.sideExitProvenance || isRecordedHere(beyond))) return false;
-  }
   const current = match.matchUpStatus;
   if (
     current !== TO_BE_PLAYED &&
