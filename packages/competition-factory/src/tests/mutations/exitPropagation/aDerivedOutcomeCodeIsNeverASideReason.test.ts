@@ -137,6 +137,7 @@ it('refuses the positional array of earlier versions before anything is written'
   });
   const before = JSON.stringify(tournamentEngine.getTournament().tournamentRecord);
   const result: any = tournamentEngine.setMatchUpStatus({
+    // 8.x refuses the positional `matchUpStatusCodes`: send `sideStatusCodes` or `matchUpStatusCode` instead
     outcome: { matchUpStatus: DEFAULTED, winningSide: 1, matchUpStatusCodes: ['', 'DM'] },
     matchUpId: 'm-1-1',
     drawId: 'refused',

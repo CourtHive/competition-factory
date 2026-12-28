@@ -49,6 +49,7 @@ test('the walk baseline is read from the record as loaded, not from what the own
   final.matchUpStatus = WALKOVER;
   final.score = undefined;
   // the legacy positional array: index 0 is side 1, here the winner's side
+  // a record written before 8.0.0: a call refuses `matchUpStatusCodes`, send `sideStatusCodes` or `matchUpStatusCode`
   final.matchUpStatusCodes = final.winningSide === 1 ? ['W3'] : [undefined, 'W3'];
 
   tournamentEngine.setState(structuredClone(tournamentRecord));

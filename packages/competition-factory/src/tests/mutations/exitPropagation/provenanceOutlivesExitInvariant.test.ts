@@ -24,6 +24,7 @@ it('does NOT fire on a still-standing exit whose codes were emptied by the coerc
       matchUpId: 'a',
       matchUpStatus: WALKOVER,
       winningSide: 1,
+      // the shape of records written before 8.0.0; a call refuses `matchUpStatusCodes`
       matchUpStatusCodes: [],
       sideExitProvenance: provenance,
     }),

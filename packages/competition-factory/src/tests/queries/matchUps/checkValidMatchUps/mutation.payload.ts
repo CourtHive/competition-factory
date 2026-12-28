@@ -1,3 +1,4 @@
+// A draw as it was sent in 2020, kept as it was. Do not copy its shape: 8.x has no positional `matchUpStatusCodes`.
 export const mutation = {
   tournamentId: '36EA9520-9153-4487-8574-D0472DDD1C32',
   timestamp: 1607691116152,

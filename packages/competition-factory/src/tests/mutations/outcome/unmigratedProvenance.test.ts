@@ -54,6 +54,7 @@ function load(mark: 'source' | 'receiver' | 'unrelated' | 'codes') {
     drawProfiles: [{ drawSize: 8 }],
   });
   const positions = seats(tournamentRecord);
+  // a record written before 8.0.0: a call refuses `matchUpStatusCodes`, send `sideStatusCodes` or `matchUpStatusCode`
   if (mark === 'codes') positions.source.matchUpStatusCodes = ['', 'DM'];
   else
     positions[mark].sideExitProvenance = {

@@ -97,6 +97,7 @@ test('detects an exit code sitting on the winning side', () => {
   // corrupt: move the code onto the winning side (side 1) on the deep-copied drawDefinition
   const { drawDefinition } = tournamentEngine.getEvent({ drawId });
   const stored = drawDefinition.structures[0].matchUps.find((m) => m.matchUpId === matchUpAt(drawId, 1, 1).matchUpId);
+  // a record written before 8.0.0: a call refuses `matchUpStatusCodes`, send `sideStatusCodes` or `matchUpStatusCode`
   stored.matchUpStatusCodes = ['W1', ''];
 
   const result: any = getStructureInconsistencies({ drawDefinition });
