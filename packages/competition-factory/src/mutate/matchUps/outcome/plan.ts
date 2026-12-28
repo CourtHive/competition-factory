@@ -2579,9 +2579,20 @@ function exchangedAward(
   match: HydratedMatchUp,
   prior: MatchUpStatusUnion,
   status: typeof WALKOVER | typeof DEFAULTED,
+  beyondBye: boolean,
   other?: MatchUpStatusUnion,
 ): OutcomeOp | undefined {
   const { matchUpStatus, matchUpId, winningSide } = match;
+  // A hand BYE can leave the player's receipt waiting on its own beyond
+  // the BYE. Give it the corrected status without awarding a winner.
+  if (beyondBye && !other && !winningSide && matchUpStatus === TO_BE_PLAYED)
+    return {
+      op: 'setMatchUpResult',
+      matchUpId,
+      matchUpStatus: status,
+      removesWinningSide: true,
+      retainedExitPlanned: true,
+    };
   if (other ? !isDoubleExit(matchUpStatus) : matchUpStatus !== prior) return;
   const updated = other ? collapseDoubleExitStatus([other, status]) : status;
   if (other && updated !== matchUpStatus) return;
@@ -2600,6 +2611,7 @@ function exchangedCarry(view: OutcomeView, sourceId: string, status: typeof WALK
   const ops: OutcomeOp[] = [];
   let match = indexed(view, view.targets.loserMatchUpId);
   let origin = sourceId;
+  let beyondBye = false;
   const seen = new Set<string>();
   while (match && !seen.has(match.matchUpId)) {
     const { matchUpId, sideExitProvenance: exits, winningSide } = match;
@@ -2613,7 +2625,7 @@ function exchangedCarry(view: OutcomeView, sourceId: string, status: typeof WALK
     const bye = match.matchUpStatus === BYE;
     const other = carriedExitStatus(exits?.[3 - side]);
     if (!bye) {
-      const update = exchangedAward(match, previous, status, other);
+      const update = exchangedAward(match, previous, status, beyondBye, other);
       if (!update) return;
       ops.push(update);
     }
@@ -2625,7 +2637,8 @@ function exchangedCarry(view: OutcomeView, sourceId: string, status: typeof WALK
       },
       { op: 'stampUpdatedAt', entity: 'matchUp', id: matchUpId },
     );
-    if (other) break;
+    if (!bye && other) break;
+    beyondBye = bye;
     if (!bye) origin = matchUpId;
     match = indexed(view, bye ? match.winnerMatchUpId : match.loserMatchUpId);
   }
