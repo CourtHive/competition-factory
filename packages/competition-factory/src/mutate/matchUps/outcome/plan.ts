@@ -2729,7 +2729,7 @@ function playedExitOps({ view, write, request }: DualCall): OutcomeOp[] {
     : [];
 }
 
-function spentByeCarries(view: OutcomeView, dualMatchUpId?: string, matchUpStatus?: string): OutcomeOp[] {
+function spentByeCarries(view: OutcomeView, dualMatchUpId?: string, matchUpStatus?: MatchUpStatusUnion): OutcomeOp[] {
   if (isAnyExit(matchUpStatus)) return [];
   const dual = indexed(view, dualMatchUpId);
   const sources = Object.values(dual?.sideExitProvenance ?? {}).flatMap((receipt) =>
