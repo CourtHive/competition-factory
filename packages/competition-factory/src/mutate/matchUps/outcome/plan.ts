@@ -21,7 +21,7 @@ import {
   withdrawnClaims,
 } from './plan/withdrawal';
 import { producedExitOps, producedReason, staysInGroup } from './plan/producedConvergence';
-import { matchUpsOf, positionAssignmentsOf } from '@Helpers/drawTopology/structureMembers';
+import { matchUpsOf } from '@Helpers/drawTopology/structureMembers';
 import { retainedCarriedAwardOps, terminalOccupiedWinnerOps } from './plan/terminalAward';
 import { needsTallyWithdrawal, unadvancedDoubleExit } from './plan/unadvancedDoubleExit';
 import { qualifyingArrival, qualifyingDoubleExit } from './plan/qualifyingArrival';
@@ -3345,71 +3345,6 @@ function withLineUps(args: PlanArgs, entered: OutcomePlan | undefined): OutcomeP
   return args.settles?.(ops) ? undefined : { ops, shape: entered.shape };
 }
 
-function retainsByeKey(view: OutcomeView, before: OutcomeView, op: Extract<OutcomeOp, { op: 'assignBye' }>) {
-  // A retirement still passing through the newly vacated seat keeps
-  // the same explicit vacancy as an initial placement of both claims.
-  const landing = indexed(view, view.targets.loserMatchUpId);
-  if (
-    landing?.loserMatchUpId ||
-    Object.values(landing?.sideExitProvenance ?? {}).some(
-      (r) => r.previousMatchUpStatus === RETIRED && carriedExitStatus(r) === WALKOVER,
-    )
-  )
-    return true;
-  // Releasing an award to an empty seat leaves the other links
-  // untouched. Their new BYEs have the keys of a first placement.
-  if (
-    vacantAward(before) &&
-    (op.structureId !== landing?.structureId || op.drawPosition !== before.targets.loserTargetDrawPosition)
-  )
-    return true;
-  // Replacing the direct reservation drops the empty key. A later
-  // award can put back its own separate vacancy without changing it.
-  const { loserMatchUpId, loserTargetDrawPosition } = before.targets;
-  if (op.drawPosition === loserTargetDrawPosition && indexed(before, loserMatchUpId)?.structureId === op.structureId)
-    return false;
-  const structure = before.drawDefinition?.structures?.find((s) => s.structureId === op.structureId);
-  const seat = positionAssignmentsOf(structure)?.find((s) => s.drawPosition === op.drawPosition);
-  // A loser advanced through a BYE also vacates the place beyond it.
-  // Only an open receiver leaves the onward vacancy a first placement.
-  if (!isDoubleExit(before.existing.matchUpStatus))
-    return (
-      !!before.existing.winningSide &&
-      before.targets.loserMatchUpStatus === TO_BE_PLAYED &&
-      !!seat &&
-      !seat.bye &&
-      !seat.participantId
-    );
-  return seat?.byeFromPropagation && Object.hasOwn(seat, 'participantId');
-}
-
-function reissuesByes(before: OutcomeView, args: PlanArgs, arrivals: OutcomeOp[]) {
-  // The same winner can now send a second exit against an existing one.
-  // Their meeting sends a new BYE down its own loser link.
-  if (
-    !before.isTeam &&
-    !before.line &&
-    before.existing.winningSide &&
-    before.existing.winningSide === args.write?.winningSide
-  ) {
-    return arrivals.some(
-      (op) =>
-        op.op === 'setMatchUpResult' &&
-        op.matchUpId === before.targets.loserMatchUpId &&
-        isDoubleExit(op.matchUpStatus),
-    );
-  }
-  // A new winner who splits both meeting exits also reissues their
-  // onward BYEs. None of these seats replaces the direct loser.
-  return (
-    args.route === 'winner' &&
-    !before.isTeam &&
-    isDoubleExit(before.existing.matchUpStatus) &&
-    isDoubleExit(before.targets.loserMatchUpStatus) &&
-    isDoubleExit(indexed(before, before.targets.winnerMatchUpId)?.matchUpStatus)
-  );
-}
-
 function firstResultProgram(
   args: PlanArgs & { keepsLoserClaim?: true },
   arrivals: OutcomeOp[],
@@ -3439,14 +3374,7 @@ function firstResultProgram(
   ];
   for (const op of ops) {
     if (before && (view.drawType !== DOUBLE_ELIMINATION || args.route === DOUBLE_EXIT)) {
-      // A propagated vacancy on a continuing loser link has the
-      // same explicit empty seat as the original two-way placement.
-      if (
-        op.op === 'assignBye' &&
-        !reissuesByes(before, args, arrivals) &&
-        (view.isTeam || args.route !== DOUBLE_EXIT || !retainsByeKey(view, before, op))
-      )
-        op.omitsParticipant = true;
+      if (view.isTeam && op.op === 'assignBye') op.omitsParticipant = true;
       // Seating the winner completes a pending award. Its old reset
       // strings cannot describe the result just awarded.
       if (op.op === 'setMatchUpDrawPositions' && op.awardedSide && emptyScore(indexed(view, op.matchUpId)))
