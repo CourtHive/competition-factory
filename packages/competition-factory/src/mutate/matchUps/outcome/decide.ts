@@ -54,7 +54,15 @@ import {
   DRAW_POSITION_ASSIGNED,
   INVALID_MATCHUP,
 } from '@Constants/errorConditionConstants';
-import { BYE, COMPLETED, DEFAULTED, IN_PROGRESS, TO_BE_PLAYED, WALKOVER } from '@Constants/matchUpStatusConstants';
+import {
+  BYE,
+  COMPLETED,
+  DEAD_RUBBER,
+  DEFAULTED,
+  IN_PROGRESS,
+  TO_BE_PLAYED,
+  WALKOVER,
+} from '@Constants/matchUpStatusConstants';
 import { SINGLES } from '@Constants/matchUpTypes';
 import type { DrawDefinition, Structure } from '@Types/tournamentTypes';
 import type { ResultType } from '@Types/factoryTypes';
@@ -381,10 +389,35 @@ function conflictingArrival(
   if (route === 'swap' && plan) {
     const blocker = heldByWithdrawnAward({ ...effective, matchUpStatus: plan.matchUpStatus }, view);
     if (blocker) return toResult(heldTeams(effective, view, blocker), args);
+    const decider = playedDecider(view);
+    if (decider)
+      return toResult({ ...heldTeams(effective, view, decider.matchUpId), info: resultToSave(args, decider) }, args);
   }
   if (route === 'winner' && duplicateLoss(view, direction?.loser))
     return { error: EXISTING_PARTICIPANT_DRAW_POSITION_ASSIGNMENT };
   return carriedFeederRefusal(effective, view, route, direction?.loser);
+}
+
+/**
+ * Both players of a final can meet once more, and whether they do follows from who won it. A result entered there was
+ * played, or meant to be. A corrected final takes it out of the draw, so it is cleared first, by whoever can save it.
+ */
+function playedDecider({ targets, inContextDrawMatchUps }: OutcomeView): HydratedMatchUp | undefined {
+  if (!targets.winnerMatchUpId || targets.winnerMatchUpId !== targets.loserMatchUpId) return undefined;
+  const decider = inContextDrawMatchUps?.find((matchUp) => matchUp.matchUpId === targets.winnerMatchUpId);
+  const open = [TO_BE_PLAYED, BYE, DEAD_RUBBER].includes(decider?.matchUpStatus ?? TO_BE_PLAYED);
+  const carried = Object.values(decider?.sideExitProvenance ?? {}).some(Boolean);
+  return open || carried ? undefined : decider;
+}
+
+function resultToSave({ tournamentRecord }: BuildViewArgs, matchUp: HydratedMatchUp): string {
+  const { matchUpStatus, score, sides, winningSide } = matchUp;
+  const participantId = sides?.find((side) => side.sideNumber === winningSide)?.participantId;
+  const winner = tournamentRecord?.participants?.find((participant) => participant.participantId === participantId);
+  const points = winningSide === 2 ? score?.scoreStringSide2 : score?.scoreStringSide1;
+  const result = [matchUpStatus === COMPLETED ? undefined : matchUpStatus, points].filter(Boolean).join(' ');
+  const won = winner?.participantName ? `, won by ${winner.participantName}` : '';
+  return `The match these participants played next has a result: ${result || matchUpStatus}${won}. Note it if you want to keep it, then clear it first.`;
 }
 
 // A contradictory position change can leave the replacement loser
