@@ -139,7 +139,7 @@ export function relabelledAward(args: PlanArgs): OutcomeOp[] | undefined {
 
 // A changed exit can meet another one, or award a player who then
 // advances. Only a receipt naming the changed result follows it.
-function relabelFeed(
+export function relabelFeed(
   view: PlanArgs['view'],
   from: HydratedMatchUp,
   match: HydratedMatchUp,

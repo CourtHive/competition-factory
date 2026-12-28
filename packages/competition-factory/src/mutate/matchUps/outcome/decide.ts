@@ -10,7 +10,8 @@ import { applyOwnedPlan, applyTemporalPhases, compileTemporalPhases } from './ap
 import { blockedCorrection, carriedFeederRefusal, refuseOutcome, heldTeams, refuse } from './refusals';
 import { recordSettleEvent } from '@Mutate/matchUps/matchUpStatus/settleTelemetry';
 import { PREDICTED_CALL, predictSettleWork, type SettleSite } from './settleWork';
-import { APPLY_VALUES, CLEAR_SCORE, REMOVE_DIRECTED, indexed } from './plan/planShared';
+import { unopposedAward } from './plan/withdrawal';
+import { APPLY_VALUES, CLEAR_SCORE, REMOVE_DIRECTED, indexed, bareResultRequest } from './plan/planShared';
 import { topLevelStructureId } from '@Mutate/notifications/drawNotifications';
 import { createWorkingView, type WorkingView } from './overlay';
 import { heldByEnteredResult, heldByWithdrawnAward } from './plan/heldByEnteredResult';
@@ -401,6 +402,50 @@ function changesCarriedExit({ matchUpId, matchUpStatus, winningSide, flags }: Ou
   return !!view.inContextDrawMatchUps?.some((m) => exitCarriedFrom({ sourceMatchUpId: matchUpId, matchUp: m }));
 }
 
+// A player can reach an unopposed award through a BYE. A replacement
+// takes that player and their award back together. Both calls must
+// succeed on the projected draw before any part of either is written.
+function replacePastBye(args: BuildViewArgs, view: OutcomeView): ReturnType<typeof planCall> | undefined {
+  const { request } = args;
+  if (
+    view.isTeam ||
+    view.line ||
+    !request.winningSide ||
+    !view.existing.winningSide ||
+    request.winningSide === view.existing.winningSide ||
+    !bareResultRequest(request)
+  )
+    return;
+  const bye = indexed(view, view.targets.loserMatchUpId);
+  const award = indexed(view, view.correctionKindBlockedBy);
+  const loser = view.targets.sideParticipantIds[view.existing.winningSide === 1 ? 2 : 1];
+  if (
+    !award ||
+    !loser ||
+    bye?.matchUpStatus !== BYE ||
+    bye.winnerMatchUpId !== award.matchUpId ||
+    !unopposedAward(view, award) ||
+    !award.sides?.some((s) => s.participantId === loser)
+  )
+    return;
+  const step = planStep(args, view);
+  const cleared = step?.([], {
+    matchUpId: award.matchUpId,
+    matchUpStatus: TO_BE_PLAYED,
+    score: { sets: [] },
+    flags: { propagateRetirementAsExit: request.flags.propagateRetirementAsExit },
+  });
+  if (!cleared?.ops?.length) return;
+  const replacement = step?.(cleared.ops, request);
+  if (!replacement?.ops) return;
+  return {
+    outcome: { ops: [...cleared.ops, ...replacement.ops], shape: replacement.shape },
+    phases: undefined,
+    refusedOnCopy: undefined,
+    route: chooseRoute(request, { ...view, activeDownstream: false }),
+  };
+}
+
 export function decideOutcomeV2(args: BuildViewArgs): {
   refused?: ResultType;
   owned?: ResultType;
@@ -416,9 +461,10 @@ export function decideOutcomeV2(args: BuildViewArgs): {
     view = buildOutcomeView(args);
   }
   const refusal: Refusal | undefined = refuseOutcome(args.request, view);
-  if (refusal) return { refused: toResult(refusal, args) };
+  const replacement = refusal?.row === 22 ? replacePastBye(args, view) : undefined;
+  if (refusal && !replacement) return { refused: toResult(refusal, args) };
   // a call whose complete plan is a shape v2 owns is written by v2, and v1 is not asked (fail-closed)
-  const decision = planCall(args, view);
+  const decision = replacement ?? planCall(args, view);
   if (decision.refused) return { refused: decision.refused };
   const { outcome, phases, route, refusedOnCopy } = decision;
   // A REFUSAL CHANGES NOTHING: v1 on the copy refused the call, as v1 on the stored record would, after its writes

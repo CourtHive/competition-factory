@@ -1,4 +1,5 @@
 import { buildSideExitProvenance, buildCarriedExitProvenance } from '@Mutate/matchUps/matchUpStatus/sideExitProvenance';
+import { recordedExitReceiptKey } from '@Helpers/drawTopology/feederReceipts';
 import { carriedExitStatus, isRecordedHere } from '@Helpers/drawTopology/sideExitProvenance';
 import { directLoserSeat, keyDirectLoserReceipt } from '@Query/matchUps/exitReceiptSides';
 import { linkedArrivalSeat, linkedDepartureSeat, linkedSeatOps } from './linkedWinner';
@@ -9,7 +10,7 @@ import { getDrawPositionWinCount } from '@Query/matchUp/getDrawPositionWinCount'
 import { getPositionAssignments } from '@Query/drawDefinition/positionsGetter';
 import { hasPositionalReceipts } from '@Helpers/drawTopology/feederReceipts';
 import { checkScoreHasValue } from '@Scoring/analysis/checkScoreHasValue';
-import { directedPath, removeClaims, supersededLoss, withdrawnClaims } from './withdrawal';
+import { directedPath, removeClaims, supersededLoss, unopposedAward, withdrawnClaims } from './withdrawal';
 import { tiebreakPointsWarnings } from '@Scoring/analysis/validateScore';
 import { winnerFeedWidth } from '@Helpers/drawTopology/winnerFeedWidth';
 import { withPendingCarry, type CarrySource } from './pendingCarry';
@@ -993,6 +994,16 @@ function addPairedReceipt(
   { feed, side, peer }: Receiver,
   origin: SideExitProvenance,
 ) {
+  if (feed.awardWithdrawal && carriesLoser(feed.claim) && peer.kind === 'exit') {
+    // This loss was entered here. Its seat came from the other feeder,
+    // which need not be first in the index. Keep both individual labels.
+    const { matchUpId } = feed.match;
+    const others = draw.inContextDrawMatchUps.filter((m) => m.matchUpId !== feed.feeder.matchUpId);
+    const key = recordedExitReceiptKey(others, matchUpId, 3 - side);
+    if (!key || Object.hasOwn(origin, key)) return false;
+    origin[key] = { sourceMatchUpId: matchUpId, matchUpStatus: peer.status, previousMatchUpStatus: peer.status };
+    return true;
+  }
   if (feed.claim.kind !== 'exit' || feed.claim.participantId || feed.linked || feed.originId) return true;
   if (peer.kind !== 'entrant' && peer.kind !== 'bye') return true;
   const pair = draw.inContextDrawMatchUps.filter(
@@ -1435,6 +1446,17 @@ function outgoing(projection: Projection, receiver: Receiver, double: boolean): 
   if (!feeds) return undefined;
   if (!result.loser || pendingRelay(receiver) || (result.status === BYE && feeder.matchUpStatus === BYE)) return feeds;
   if (loserMatchUp) {
+    // A loss already placed by an award to the vacant side stays
+    // where it was sent when the winner takes that side.
+    if (
+      feed.awardWithdrawal &&
+      result.winner &&
+      result.winner === feeder.winningSide &&
+      receiver.peer.kind === 'exit' &&
+      receiver.peer.participantId &&
+      holdsPosition(loserMatchUp, receiver.peer.participantId, loserTargetDrawPosition)
+    )
+      return feeds;
     // Only a feed arm converts the exit to a BYE here. The final's
     // two links lead to a conditional rematch governed by the policy.
     const loser: Claim =
@@ -1945,6 +1967,14 @@ function prepareReceiver(projection: Projection, feed: Feed) {
     if (!feed.position) return false;
   }
   const { position, claim, match } = feed;
+  // The losing player can arrive through another match. The award
+  // at this seat still belongs to the sole player who was here.
+  if (
+    !feed.awardWithdrawal &&
+    (claim.kind === 'entrant' || (feed.linked && carriesLoser(claim) && !match.loserMatchUpId)) &&
+    unopposedAward(projection.view, match)
+  )
+    feed.awardWithdrawal = [];
   const closing = claim.kind === 'exit' && !claim.participantId;
   const champion =
     claim.kind === 'entrant' && feedsDecider(feed.feeder) && !projection.view.draw.propagatesByeOnDoubleExit;
