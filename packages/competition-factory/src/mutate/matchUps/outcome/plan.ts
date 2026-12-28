@@ -2041,12 +2041,14 @@ function enteredOnUnfinished({ view, request, write, step, route, settles }: Pla
   const matchUp = indexed(view, matchUpId);
   if (!step || !write || !matchUp || matchUp.winningSide || !UNFINISHED.has(matchUp.matchUpStatus)) return;
   if (UNFINISHED.has(write.matchUpStatus) || view.line?.autoCalcDisabled || route === 'noop') return;
-  const started = matchUp.score?.sets?.length || matchUp.tieMatchUps?.some((line) => line.winningSide);
+  // two players who both default leave no points behind
+  const drops = isDoubleExit(write.matchUpStatus) && !matchUp.tieMatchUps;
+  const played = matchUp.score?.sets?.length || matchUp.tieMatchUps?.some((line) => line.winningSide);
   const open: OutcomeOp[] = [
     {
       op: 'setMatchUpResult',
-      omitUndefinedResultKeys: 'keepScore',
-      matchUpStatus: started ? IN_PROGRESS : TO_BE_PLAYED,
+      ...(drops ? { clearsResult: true } : { omitUndefinedResultKeys: 'keepScore' }),
+      matchUpStatus: played && !drops ? IN_PROGRESS : TO_BE_PLAYED,
       matchUpId: matchUp.matchUpId,
     },
   ];
