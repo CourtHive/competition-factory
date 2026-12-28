@@ -794,7 +794,14 @@ function toResult(refusal: Refusal, args: BuildViewArgs): ResultType {
 
 /** Fold the complete program, append final cleanup, and return the authoritative executable plan and view. */
 /** the settle has-work predicates on a working view the call's ops leave, as `finalizePlan` reads them */
+/** A line that sends nobody on: what else the draw may owe was owed before, and is not this call's to settle. */
+function writesLineAlone({ line }: OutcomeView, { matchUpId }: OutcomeRequest, ops: OutcomeOp[]) {
+  const own = new Set([matchUpId, line?.dualMatchUpId]);
+  return !!line && ops.every((op) => 'entity' in op || ('matchUpId' in op && own.has(op.matchUpId)));
+}
+
 function settleSites(args: BuildViewArgs, view: OutcomeView, working: WorkingView, ops: OutcomeOp[]): SettleSite[] {
+  if (writesLineAlone(view, args.request, ops)) return [];
   if (!args.drawDefinition || !view.inContextDrawMatchUps) return [];
   // AS WRITTEN: a whole-call recording is v1's own write, its settle passes run. What they left owed is what v1 leaves
   // owed on the stored record, for the next call's settle; the predicates have nothing to add to it
