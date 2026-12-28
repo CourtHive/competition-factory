@@ -2218,7 +2218,7 @@ function standingSwap(args: PlanArgs) {
 
 // Reconsider the result on the draw left by a complete clear. A
 // downstream hold or an incomplete step rules out this composition.
-function enteredAfterClear(args: PlanArgs): OutcomePlan | undefined {
+function enteredAfterClear(args: PlanArgs, open: OutcomeOp[] = []): OutcomePlan | undefined {
   const { view, request, write, route, step } = args;
   if (!step || view.isTeam || view.line || !write || !request.matchUpId) return;
   if (indexed(view, request.matchUpId)?.tieMatchUps) return;
@@ -2232,21 +2232,21 @@ function enteredAfterClear(args: PlanArgs): OutcomePlan | undefined {
   // The same player still occupies the losing seat, so a separate
   // clear must not take back the award against that player.
   if (write.winningSide && write.winningSide === view.existing.winningSide && vacantAward(view)) return;
-  const cleared = step([], {
+  const cleared = step(open, {
     matchUpId: request.matchUpId,
     matchUpStatus: TO_BE_PLAYED,
     score: { sets: [] },
     flags: { propagateRetirementAsExit: request.flags.propagateRetirementAsExit },
   });
   if (!cleared?.ops?.length) return;
-  const entered = step(cleared.ops, {
+  const entered = step([...open, ...cleared.ops], {
     ...request,
     matchUpStatus: write.matchUpStatus,
     flags: { ...request.flags, allowChangePropagation: false },
   });
   if (!entered?.ops) return;
   const ops = [...cleared.ops, ...withPointsPlayed(args, entered.ops)];
-  return args.settles?.(ops) ? undefined : { ops, shape: entered.shape };
+  return args.settles?.(open.length ? [...open, ...ops] : ops) ? undefined : { ops, shape: entered.shape };
 }
 
 /** The points already played stay with a status that keeps them, though the result they gave was taken back. */
@@ -2274,10 +2274,8 @@ function releasesCalledOff({ view, write }: PlanArgs): boolean {
 
 // An unfinished match without points holds neither place. Plan on the open places,
 // but remove the label and its reason only if the players actually change.
-function beforeUnfinishedMatch(
-  { view, request, write, step, settles }: PlanArgs,
-  planned?: OutcomePlan,
-): OutcomePlan | undefined {
+function beforeUnfinishedMatch(args: PlanArgs, planned?: OutcomePlan): OutcomePlan | undefined {
+  const { view, request, write, step, settles } = args;
   const double = isDoubleExit(view.existing.matchUpStatus);
   if (!step || view.isTeam || view.line || !(view.existing.winningSide || double)) return;
   const open: Extract<OutcomeOp, { op: 'setMatchUpResult' }>[] = [];
@@ -2313,7 +2311,10 @@ function beforeUnfinishedMatch(
     });
   }
   if (!open.length) return;
-  const entered = planned ?? step(open, request);
+  let entered = planned ?? step(open, request);
+  // A new winner may first need both feeds of the former double exit
+  // cleared. The called-off match must be open for both steps.
+  if (!entered?.ops && double && write?.winningSide) entered = enteredAfterClear(args, open);
   if (!entered?.ops) return;
   // Replacing an exit can take the winner back and immediately seat the same
   // player. Those two temporary moves must not cancel the receiver's own status.
